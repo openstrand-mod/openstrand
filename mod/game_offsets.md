@@ -15520,24 +15520,39 @@ Open questions, each for a live look (`others_gearlooks_apply`):
 
 ## Vehicle tackle damage (F4, static)
 
-Verified in build 13300582 (from Stranded Together, native/mod/tackle_rules.hpp, partner_tackle.cpp@937adbe).
+Verified in build 13300582 (from Stranded Together, native/mod/tackle_rules.hpp, partner_tackle.cpp@937adbe; the emitter
+ABI, caller and lock facts below were re-resolved in the pinned atlas on 2026-12-12).
 
 | Address or layout | What | Verdict |
 |---|---|---|
-| `0x2f8abf0` (`VehicleTackleEmit`) | Checks `[V+0x560] & 0x10 == 0`, `[V+0x8b0] != 0x1fffff || [V+0x4cc] == 4`, `[[V+0x330]+0xf0] > 15.0f` (km/h); above `30.0f` km/h passes 10000 damage instead of 100 | Confirmed (decompile and pinned bytes); exact C signature and caller/lock ownership **unknown**. |
-| `0x29934e0` | Attack sphere query used by direct tackle path (`0x157` slot `+0x9e0` for trucks, `0x158` slot `+0xa00` for all vehicles); also reached via `0x2993c70` -> `0x29934e0` | Confirmed (pinned bytes); exact C signature, filter parameter and attack-slot struct layout **unknown**. |
+| `0x2f8abf0` (`VehicleTackleEmit`) | `void __fastcall(VehicleEntity* v)`. Only RCX is read; RDX at the game's call site is a stale leftover. Checks `[V+0x560] & 0x10 == 0`, global `[0x147bf6e88+8] & 0x40 == 0`, `[V+0x8b0] != 0x1fffff || [V+0x4cc] == 4`, `[V+0x560] & 0x100 == 0`, `[[V+0x330]+0xf0] > 15.0f` (km/h); above `30.0f` km/h it passes 10000 damage instead of 100. Builds an attack event, writes a non-`0x1fffff` driver id into the slot owner at `[slot+0x18]+0x120`, and calls `0x2993440`. | ABI and caller/lock facts confirmed (disassembly and pinned bytes); the attack-event/slot internals it builds are native-owned. |
+| `0x2f78dc0` (`VehicleEntity::OnMsgEntityUpdate`) | The emitter's only direct caller; the call is at `0x2f794de` with only `RCX = vehicle`. Reached from the per-subtype message handlers (`0x2f77620` motorbike, `0x2f78200` speed car, `0x2f78710` truck) and the `0x2fa8710` thunk. The caller's SRW lock at `vehicle+0x318` is taken after the call and protects `+0x314`; no lock covers `+0x4cc` or `[V+0x330]+0xf0` around the emitter. | Confirmed: game-thread entity-message context, no internal lock. |
+| `0x2993440` (`AttackSphereDeliver`) | `void __fastcall(AttackEvent* ev, double centre[3], float radius, float damage, void* physicsFilter, const float dir[4], int mode, float scale, int maxHits)`. Forwards `ev+0x38-0x20`, the centre, the two floats and the stack arguments to `0x29934e0` with a null hit callback, a zero source vector and no result array. | Confirmed. |
+| `0x29934e0` (`AttackSphereQuery`) | `uint32_t __fastcall(AttackEventContext* ctx, double centre[3], float radius, float damage, void* physicsFilter, Callback cb, void* user, const float sourceDir[4], const float dir[4], int mode, float scale, int maxHits, HitResult* results, int resultCapacity)`; returns the hit count. It runs the physics sphere query `0x1c21050` and delivers through the game's message path. The callback and result array are optional (null/0). | ABI confirmed (disassembly). The direct path's attack-event/filter construction is **not** proven. |
+| `V+0x9e0`, `V+0xa00` | Attack slots: `+0x9e0` is `0x157` (`MULE`/NPC driver with ride state != 4), `0xa00` is `0x158` (player vehicle, including the ride-state-4 bracket). `[V+slot]` is a pointer; `[[V+slot]+0x18]+0x120` is the owner id the emitter writes for a non-`0x1fffff` driver. | Pointer/owner layout confirmed; validity predicate is "readable and non-null" (`readVehicle` reports it). |
 | `0x271bc00` (`DSPlayerEntity` `MsgDamage`, `samdamage.h`) | Local victim filter on `DamageInfo` (`msg+0x20`: `+0x28` ref, `+0x40` ctx -> `+0x68 - 0x20` attacker, `+0x78` amount, `+0x80` hit) | Confirmed (pinned detour); active in `vehicletackle.cpp` for tracked driven followers (`vehicle_drive_apply`). Live confirmation pending that vehicle tackle `MsgDamage` sets `attacker == vehicleEntity` and what `ref` it carries. |
 
-Runtime status (`mod/vehicletackle.{h,cpp}`, `mod/mod_runtime_vehicletackle.cpp`): the proven `samdamage` victim filter and read-only vehicle/telemetry evaluation are wired into the game-thread tick (`tickVehicleTackle`, after `tickShots`), while native invocation of `0x2f8abf0` and `0x29934e0` remains disabled (`nativeEmitReady() == false`).
+Runtime status (`mod/vehicletackle.{h,cpp}`, `mod/mod_runtime_vehicletackle.cpp`): the proven `samdamage` victim filter and
+read-only vehicle/telemetry evaluation are wired into the game-thread tick (`tickVehicleTackle`, after `tickShots`).
+Automatic native invocation of `0x2f8abf0` and `0x29934e0` remains disabled (`nativeEmitReady() == false`). A lab-only,
+one-shot bracket call (`vehicletackle fire ID`) is implemented on top of the resolved single-argument ABI: it temporarily
+sets ride state `+0x4cc = 4` and caps `[[V+0x330]+0xf0]` to 29.5 km/h when above 30, calls `0x2f8abf0` once per process,
+and restores both fields. A one-shot read-only acceptance observer (`vehicletackle arm ID`) records the first readable
+`MsgDamage` whose attacker resolves to that tracked vehicle and reports `attacker/ref/ctx/amount/applied`. The direct
+`0x29934e0` invocation stays disabled.
 
-Exact evidence required before activating direct (`0x29934e0`) or bracket (`0x2f8abf0`) native emission:
+Remaining unknowns (live evidence):
 
-1. Exact x64 ABI parameter lists and return types of `0x2f8abf0` (`VehicleTackleEmit`) and `0x29934e0` (`AttackSphereQuery`) from disassembly/decompile of build 13300582.
-2. Callers, execution thread (game thread vs vehicle physics worker) and locks protecting `V+0x4cc` and `[V+0x330]+0xf0` around `0x2f8abf0`.
-3. Memory layout of attack slots `V+0x9e0` (`0x157`) and `V+0xa00` (`0x158`) (pointer vs inline struct, valid-slot predicate for `hasMuleSlot`).
-4. Vehicle/resource offsets supplying the tackle sphere local offset (`float[3]`) and radius (`float`), and how `0x29934e0` filters targets so bystanders/NPCs/cargo are not damaged.
-5. Live lab observation (`puppet_probe` + `vehicle_drive_apply` + `hostile`, `VEHICLE-TACKLE samdamage ...`) confirming whether vehicle tackle `MsgDamage` at `0x271bc00` reports `attacker == followerEntity` and what `ref`/`amount` it delivers.
-6. The follower's driver id at `[V+0x8b0]` after `drivenative` attach. `tickVehicleTackle` only syncs a follower whose snapshot reads `0x1fffff` (`NoActor`); the lite attach supplies that, but a full attach stores the controller's id and has not been observed live. If full-attach followers read a real id, the tick drops them from the victim filter without a signal.
+1. The direct path's attack-event and physics-filter construction (the `0x382fd30` object and the filter the physics
+   query receives) is native-owned; an external caller cannot safely build it yet.
+2. Whether the bracket call's tackle `MsgDamage` reports `attacker == vehicle entity` and what `ref`/`amount` it
+   delivers: `VEHICLE-TACKLE accept ...` (or `VEHICLE-TACKLE samdamage ...`) answers this from the one-shot observer.
+3. The follower's driver id at `[V+0x8b0]` after `drivenative` attach. `tickVehicleTackle` only syncs a follower whose
+   snapshot reads `0x1fffff` (`NoActor`); the lite attach supplies that, but a full attach stores the controller's id and
+   has not been observed live. If full-attach followers read a real id, the tick drops them from the victim filter
+   without a signal.
+4. The vehicle/resource offsets supplying the direct tackle sphere local offset (`float[3]`) and radius (`float`), and
+   how `0x29934e0` filters bystanders/NPCs/cargo for the direct path (the bracket path reuses the game's own values).
 
 ## Gazer update and death edges (A7, static)
 

@@ -45,11 +45,99 @@ void testPathsAndSpeed() {
     assert(bracketSpeed(std::numeric_limits<float>::quiet_NaN()) < 0.0f);
     assert(bracketSpeed(std::numeric_limits<float>::infinity()) < 0.0f);
 
-    // Production native emission remains disabled until signatures & caller ownership are verified.
+    // Automatic native emission remains disabled; the static ABI is resolved and acceptance is still unproven.
     assert(!nativeEmitReady());
+    assert(nativeAbiResolved());
+    assert(!nativeAcceptanceProven());
     const std::string why = nativeEmitBlockedReason();
     assert(why.find("0x2f8abf0") != std::string::npos);
     assert(why.find("0x29934e0") != std::string::npos);
+    assert(why.find("bracket ABI resolved") != std::string::npos);
+}
+
+void testBracketPlan() {
+    BracketEmitInput in;
+    in.labEnabled = true;
+    in.gameThread = true;
+    in.pinned = true;
+    in.tracked = true;
+    in.remoteDriven = true;
+    in.rideStateKnown = true;
+    in.rideState = 2;
+    in.speedKnown = true;
+    in.speedKmh = 42.0;
+    in.playerSlotReady = true;
+
+    auto p = planBracketEmit(in);
+    assert(p.allow && p.abort == BracketAbort::None);
+    assert(p.writeSpeed && std::fabs(p.speedWrite - BracketCapKmh) < 1e-4f);
+    assert(p.rideWrite == RideStateBracket);
+
+    // The native emitter passes 100 (not 10000) when the temporary speed is below 30.
+    in.speedKmh = 20.0;
+    p = planBracketEmit(in);
+    assert(p.allow && !p.writeSpeed);
+    assert(p.rideWrite == RideStateBracket);
+
+    // Every gate refuses (kills VEHICLETACKLE_BRACKET_UNGATED and VEHICLETACKLE_BRACKET_REPEAT).
+    auto refuse = [&](BracketAbort want, auto mutate) {
+        auto x = in;
+        mutate(x);
+        const auto r = planBracketEmit(x);
+        assert(!r.allow && r.abort == want);
+    };
+    refuse(BracketAbort::ReleaseBuild, [](BracketEmitInput& x) { x.releaseBuild = true; });
+    refuse(BracketAbort::OptInOff, [](BracketEmitInput& x) { x.labEnabled = false; });
+    refuse(BracketAbort::NotGameThread, [](BracketEmitInput& x) { x.gameThread = false; });
+    refuse(BracketAbort::NotPinned, [](BracketEmitInput& x) { x.pinned = false; });
+    refuse(BracketAbort::AlreadyUsed, [](BracketEmitInput& x) { x.alreadyUsed = true; });
+    refuse(BracketAbort::NotTracked, [](BracketEmitInput& x) { x.tracked = false; });
+    refuse(BracketAbort::NotRemoteDriven, [](BracketEmitInput& x) { x.remoteDriven = false; });
+    refuse(BracketAbort::TackleFlagOff, [](BracketEmitInput& x) { x.tackleFlagBlocked = true; });
+    refuse(BracketAbort::Unreadable, [](BracketEmitInput& x) { x.rideStateKnown = false; });
+    refuse(BracketAbort::Unreadable, [](BracketEmitInput& x) { x.speedKnown = false; });
+    refuse(BracketAbort::Slow, [](BracketEmitInput& x) { x.speedKmh = MinSpeedKmh; });
+    refuse(BracketAbort::Slow, [](BracketEmitInput& x) { x.speedKmh = std::numeric_limits<double>::quiet_NaN(); });
+    refuse(BracketAbort::Slow, [](BracketEmitInput& x) { x.speedKmh = std::numeric_limits<double>::infinity(); });
+    refuse(BracketAbort::NoPlayerSlot, [](BracketEmitInput& x) { x.playerSlotReady = false; });
+
+    // No Windows lab build here: the invoker refuses instead of calling native code.
+    mod::discovery::Sampler empty([](uint64_t, void*, size_t) { return false; }, 0);
+    BracketEmitPlan allowed;
+    allowed.allow = true;
+    std::string why;
+    assert(!invokeBracketEmitOnce(empty, 0, allowed, why));
+    assert(!why.empty());
+}
+
+void testLabCommand() {
+    const std::string stamp = "S1";
+    {
+        const auto c = parseLabCommand("vehicletackle arm 101 S1", stamp);
+        assert(c.ok && c.kind == LabCommandKind::Arm && c.vehicleId == 101);
+    }
+    {
+        const auto c = parseLabCommand("  vehicletackle fire 7 S1  ", stamp);
+        assert(c.ok && c.kind == LabCommandKind::Fire && c.vehicleId == 7);
+    }
+    {
+        const auto c = parseLabCommand("vehicletackle status S1", stamp);
+        assert(c.ok && c.kind == LabCommandKind::Status && c.vehicleId == 0);
+    }
+    {
+        const auto c = parseLabCommand("vehicletackle reset", stamp);
+        assert(c.ok && c.kind == LabCommandKind::Reset && c.vehicleId == 0);
+    }
+    // Malformed commands are refused before any guard or native write is reached.
+    assert(!parseLabCommand("vehicletackle", stamp).ok);
+    assert(!parseLabCommand("vehicletackle nope 1 S1", stamp).ok);
+    assert(!parseLabCommand("vehicletackle arm S1", stamp).ok);
+    assert(!parseLabCommand("vehicletackle arm 101 X", stamp).ok);
+    assert(!parseLabCommand("vehicletackle arm 0 S1", stamp).ok);
+    assert(!parseLabCommand("vehicletackle arm 101 S1 extra", stamp).ok);
+    assert(!parseLabCommand("vehicletackle fire 999999999999999999999 S1", stamp).ok);
+    assert(!parseLabCommand("other arm 101 S1", stamp).ok);
+    assert(!parseLabCommand("vehicletackle status S1 extra", stamp).ok);
 }
 
 void testSphereAndCrash() {
@@ -525,6 +613,150 @@ void testSamDamageFilter() {
     resetBridge();
 }
 
+void testAcceptanceObserver() {
+    Coordinator c;
+    const uint64_t porter = 0x60000ull;
+    const uint64_t vehA = 0x90000ull;
+    const uint64_t vehB = 0x91000ull;
+    c.setWorld(porter, true, 7000.0);
+    assert(c.syncVehicle(101, vehA, ds::Truck, true, true, 7000.0));
+    assert(c.syncVehicle(102, vehB, ds::Motorbike, true, false, 7000.0));
+
+    SamContext ctx;
+    ctx.online = true;
+    ctx.porterEntity = porter;
+    ctx.hostileOn = true;
+    ctx.facts = activeHostileFacts();
+    ctx.haveSam = true;
+    ctx.samRoot[0] = 10.0;
+    ctx.samRoot[1] = 20.0;
+    ctx.samRoot[2] = 5.0;
+    ctx.nowMs = 7100.0;
+
+    mod::samdamage::View v;
+    v.sam = porter;
+    v.msg = 0x70000ull;
+    v.attacker = vehA;
+    v.ref = 0x1234ull;
+    v.ctx = 0x5678ull;
+    v.amount = 10000.0f;  // the game's lethal tackle amount: the victim-side cap must land it as 100
+    v.hit[0] = 10.2;
+    v.hit[1] = 20.0;
+    v.hit[2] = 6.0;
+    v.readable = true;
+
+    AcceptanceArm arm;
+    arm.enabled = true;
+    arm.gameThread = true;
+    arm.pinned = true;
+    arm.online = true;
+    arm.porterEntity = porter;
+    arm.vehicleId = 101;
+    arm.vehicleEntity = vehA;
+    arm.tracked = true;
+    arm.remoteDriven = true;
+    arm.expectedAttack = mod::hostiledmg::AttackTacklePlayer;
+
+    // Off by default: the observer cannot be armed without the explicit opt-in.
+    auto off = arm;
+    off.enabled = false;
+    assert(c.armAcceptance(off) == AcceptanceRefusal::Disabled);
+    assert(c.acceptanceState() == AcceptanceState::Refused);
+    assert(c.stats().acceptRefused == 1);
+
+    // Every guard refuses and keeps the observer off.
+    auto refuse = [&](AcceptanceRefusal want, auto mutate) {
+        auto x = arm;
+        mutate(x);
+        assert(c.armAcceptance(x) == want);
+        assert(!c.acceptanceArmed());
+    };
+    refuse(AcceptanceRefusal::NotGameThread, [](AcceptanceArm& x) { x.gameThread = false; });
+    refuse(AcceptanceRefusal::NotPinned, [](AcceptanceArm& x) { x.pinned = false; });
+    refuse(AcceptanceRefusal::Offline, [](AcceptanceArm& x) { x.online = false; });
+    refuse(AcceptanceRefusal::NoPorter, [](AcceptanceArm& x) { x.porterEntity = 0; });
+    refuse(AcceptanceRefusal::NoVehicle, [](AcceptanceArm& x) { x.vehicleId = 0; });
+    refuse(AcceptanceRefusal::NoVehicle, [](AcceptanceArm& x) { x.vehicleEntity = 0; });
+    refuse(AcceptanceRefusal::NotTracked, [](AcceptanceArm& x) { x.tracked = false; });
+    refuse(AcceptanceRefusal::NotRemoteDriven, [](AcceptanceArm& x) { x.remoteDriven = false; });
+
+    assert(c.armAcceptance(arm) == AcceptanceRefusal::None);
+    assert(c.acceptanceArmed());
+    // Re-arming while armed is refused (kills VEHICLETACKLE_ACCEPT_REPEAT).
+    assert(c.armAcceptance(arm) == AcceptanceRefusal::AlreadyArmed);
+    assert(c.acceptanceArmed());
+
+    // A message from another tracked vehicle does not consume the one shot (or the damage budget).
+    auto other = v;
+    other.attacker = vehB;
+    other.amount = 0.0f;
+    uint64_t matched = 0;
+    (void)c.decideSamDamage(other, ctx, &matched);
+    assert(matched == 102);
+    assert(c.acceptanceArmed());
+    assert(!c.takeAcceptance().seen);
+
+    // An unreadable matching message cannot prove the attacker/ref/amount fields (kills VEHICLETACKLE_ACCEPT_UNGATED).
+    auto unread = v;
+    unread.readable = false;
+    (void)c.decideSamDamage(unread, ctx, &matched);
+    assert(matched == 101);
+    assert(c.acceptanceArmed());
+
+    // The first readable matching message is recorded and disarms; the verdict is untouched.
+    const auto res = c.decideSamDamage(v, ctx, &matched);
+    assert(matched == 101);
+    assert(res.verdict == mod::samdamage::Verdict::keep && std::fabs(res.amount - 100.0f) < 1e-4f);
+    assert(c.acceptanceState() == AcceptanceState::Seen);
+    const auto obs = c.takeAcceptance();
+    assert(obs.seen && obs.sam == porter && obs.attacker == vehA && obs.ref == 0x1234ull && obs.ctx == 0x5678ull);
+    assert(obs.vehicleId == 101 && obs.vehicleEntity == vehA);
+    assert(obs.expectedAttack == mod::hostiledmg::AttackTacklePlayer);
+    assert(obs.readable && obs.amount == 10000.0f && std::fabs(obs.appliedAmount - 100.0f) < 1e-4f);
+    assert(obs.verdict == mod::samdamage::Verdict::keep && obs.capped);
+    assert(!c.takeAcceptance().seen);  // one report only
+
+    // The report is one shot: a second matching message cannot overwrite it.
+    auto second = v;
+    second.amount = 50.0f;
+    (void)c.decideSamDamage(second, ctx, &matched);
+    assert(c.acceptance().amount == 10000.0f && c.stats().acceptSeen == 1);
+    assert(c.armAcceptance(arm) == AcceptanceRefusal::AlreadySeen);
+
+    // A world reset disarms/clears the observer.
+    assert(c.setWorld(porter + 0x1000, true, 7200.0));
+    assert(c.acceptanceState() == AcceptanceState::Off);
+    assert(!c.takeAcceptance().seen);
+
+    // Victim authority is unchanged: with hostile mode off the same matched message is still dropped, and the
+    // observer records the arrival without changing the verdict.
+    Coordinator c2;
+    c2.setWorld(porter, true, 8000.0);
+    assert(c2.syncVehicle(101, vehA, ds::Truck, true, true, 8000.0));
+    auto armed = arm;
+    assert(c2.armAcceptance(armed) == AcceptanceRefusal::None);
+    auto offCtx = ctx;
+    offCtx.nowMs = 8100.0;
+    offCtx.hostileOn = false;
+    const auto dropped = c2.decideSamDamage(v, offCtx, &matched);
+    assert(dropped.verdict == mod::samdamage::Verdict::drop && matched == 101);
+    assert(c2.acceptanceState() == AcceptanceState::Seen);
+    const auto seenOff = c2.takeAcceptance();
+    assert(seenOff.seen && seenOff.verdict == mod::samdamage::Verdict::drop);
+
+    // Bridge arm/state/disarm share the same observer.
+    resetBridge();
+    bridgeSetWorld(porter, true, 9000.0);
+    assert(bridgeSyncVehicle(101, vehA, ds::Truck, true, true, 9000.0));
+    auto barm = arm;
+    assert(bridgeArmAcceptance(barm) == AcceptanceRefusal::None);
+    assert(bridgeAcceptanceState() == AcceptanceState::Armed);
+    assert(!bridgeTakeAcceptance().seen);
+    bridgeDisarmAcceptance();
+    assert(bridgeAcceptanceState() == AcceptanceState::Off);
+    resetBridge();
+}
+
 void testPins() {
     const uint64_t base = 0x140000000ull;
     std::map<uint64_t, std::vector<uint8_t>> mem;
@@ -554,12 +786,15 @@ void testPins() {
 
 int main() {
     testPathsAndSpeed();
+    testBracketPlan();
+    testLabCommand();
     testSphereAndCrash();
     testGate();
     testLimiterTable();
     testReadVehicle();
     testCoordinatorGuards();
     testSamDamageFilter();
+    testAcceptanceObserver();
     testPins();
     std::cout << "vehicletackle-test: OK\n";
     return 0;

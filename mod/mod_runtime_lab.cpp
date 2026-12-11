@@ -410,6 +410,9 @@ namespace mod_runtime {
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("HUNTERTAR refused: needs puppet_probe (the lab's command files)\n");
                     else runHunterTar(gameContext);}
                     break;}
+                case Lab::VehicleTackle:{
+                runVehicleTackle(text,gameContext,now);
+                    break;}
                 case Lab::ArenaKinds:{
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
                     const auto u=mod::ui::read(*sampler,sampler->base,cache.available);

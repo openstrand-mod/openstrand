@@ -38,6 +38,31 @@ namespace mod::vehicletackle {
 constexpr uint64_t EmitRva = 0x2f8abf0;
 constexpr uint64_t SphereQueryRva = 0x29934e0;
 
+// ---- Resolved native ABI (build 13300582, static atlas; resolved 2026-12-12) --------------------------------------
+// VehicleTackleEmit 0x2f8abf0: void __fastcall(VehicleEntity* vehicle). Only RCX is read at the entry; the second
+// argument the game's call site (0x2f794de) leaves in RDX is a stale leftover from the previous call. Its only direct
+// caller is VehicleEntity::OnMsgEntityUpdate 0x2f78dc0, reached from the per-subtype OnMsgEntityUpdate handlers
+// (0x2f77620 motorbike, 0x2f78200 speed car, 0x2f78710 truck, thunk 0x2fa8710) on the game thread. The emitter takes
+// no lock itself: the SRW lock the caller takes at vehicle+0x318 protects +0x314 after the call and does not cover it.
+// It reads +0x560 (flags), +0x8b0 (driver id), +0x4cc (ride state) and [[+0x330]+0xf0] (physics speed in km/h)
+// directly, and for a driver id other than NoActor (0x1fffff) writes that id into the attack-slot owner at
+// [slot+0x18]+0x120. The slot is +0x9e0 (0x157) for an NPC driver with ride state != 4, else +0xa00 (0x158); the
+// bracket below forces ride state 4 for a NoActor-driven follower, so it uses +0xa00/0x158.
+//
+// AttackSphereDeliver 0x2993440: void __fastcall(AttackEvent* ev, double centre[3], float radius, float damage,
+//     void* physicsFilter, const float dir[4], int mode, float scale, int maxHits). It forwards ev+0x38-0x20, the
+//     centre, the two floats and the stack arguments to 0x29934e0 with a null hit callback, a zero source vector and
+//     no result array.
+// AttackSphereQuery 0x29934e0 returns the hit count: (AttackEventContext* ctx, double centre[3], float radius,
+//     float damage, void* physicsFilter, Callback cb, void* user, const float sourceDir[4], const float dir[4],
+//     int mode, float scale, int maxHits, HitResult* results, int resultCapacity). The callback, source vector and
+//     result array are optional (null/0). The direct path's attack-event and physics-filter construction is not
+//     proven, so the mod never calls it. The bracket path builds its own event and reaches it through 0x2993440.
+constexpr uint64_t EmitCallerRva = 0x2f78dc0;      // VehicleEntity::OnMsgEntityUpdate (game-thread entity message)
+constexpr uint64_t EmitCallSiteRva = 0x2f794de;    // call 0x2f8abf0 with only RCX = vehicle
+constexpr uint64_t SphereDeliverRva = 0x2993440;   // attack-event forwarder used by the emitter
+constexpr uint64_t UpdateHandlerThunkRva = 0x2fa8710;  // VehicleEntity::OnMsgEntityUpdate thunk
+
 // Confirmed read-only vehicle entity fields (game_offsets.md "Vehicle tackle damage (F4, static)", drivenative.cpp).
 constexpr uint64_t OffVehicleFlags = 0x560;
 constexpr uint32_t FlagTackleDisabled = 0x10;
@@ -73,6 +98,118 @@ uint16_t attackForPath(Path p, bool hasMuleSlot);
 
 // Bracket path speed clamp: returns BracketCapKmh (29.5) if speedKmh > LethalSpeedKmh (30), else -1 (leave unchanged).
 float bracketSpeed(float speedKmh);
+
+// ---- Guarded one-shot bracket call --------------------------------------------------------------------------------
+// The resolved bracket ABI makes a single explicit lab call possible, but only once per process, only on the game
+// thread, only with the disposable lab opt-in, and never in a release build. planBracketEmit is pure: it decides
+// whether the call may be made and which temporary writes it needs (ride state 4, and 29.5 km/h when above 30 so the
+// game passes 100 rather than 10000 damage). The caller restores both fields immediately after the call. The direct
+// 0x29934e0 invocation stays disabled: its attack-event/filter construction is still unproven.
+enum class BracketAbort : uint8_t {
+    None = 0,
+    ReleaseBuild,
+    OptInOff,
+    NotGameThread,
+    NotPinned,
+    AlreadyUsed,
+    NotTracked,
+    NotRemoteDriven,
+    TackleFlagOff,
+    Unreadable,
+    Slow,
+    NoPlayerSlot,
+};
+const char* bracketAbortName(BracketAbort);
+
+struct BracketEmitInput {
+    bool releaseBuild = false;
+    bool labEnabled = false;
+    bool gameThread = false;
+    bool pinned = false;
+    bool alreadyUsed = false;
+    bool tracked = false;
+    bool remoteDriven = false;
+    bool tackleFlagBlocked = false;
+    bool rideStateKnown = false;
+    uint32_t rideState = 0;
+    bool speedKnown = false;
+    double speedKmh = 0.0;
+    bool playerSlotReady = false;
+};
+struct BracketEmitPlan {
+    bool allow = false;
+    BracketAbort abort = BracketAbort::OptInOff;
+    bool writeSpeed = false;
+    float speedWrite = BracketCapKmh;
+    uint32_t rideWrite = RideStateBracket;
+};
+BracketEmitPlan planBracketEmit(const BracketEmitInput&);
+// The one explicit lab call: writes ride state 4 (and 29.5 km/h when the plan asks), calls 0x2f8abf0 with only the
+// vehicle pointer, then restores both fields. Windows lab builds only; other builds refuse with `why`. The caller
+// enforces one-shot use; this function itself does no tracking and is not called by normal play or automatic paths.
+bool invokeBracketEmitOnce(const discovery::Sampler&, uint64_t vehicleEntity, const BracketEmitPlan&, std::string& why);
+
+// `vehicletackle arm ID | fire ID | status | reset`, with an optional trailing run stamp. Pure: the runtime executes
+// it on the game thread only after this parser and every guard below accept it.
+enum class LabCommandKind : uint8_t { None = 0, Arm, Fire, Status, Reset };
+struct LabCommand {
+    bool ok = false;
+    LabCommandKind kind = LabCommandKind::None;
+    uint64_t vehicleId = 0;
+};
+LabCommand parseLabCommand(const std::string& line, const std::string& stamp);
+
+// ---- One-shot acceptance observer ---------------------------------------------------------------------------------
+// Read-only proof for the remaining live unknown: whether the game's own tackle delivers a MsgDamage whose attacker
+// resolves to the tracked follower vehicle, and with what ref/amount. It never invokes native code and never changes
+// a verdict. It arms only with the explicit lab opt-in, a pinned build, the game thread, a tracked remote-driven
+// vehicle and the local porter; it records the first readable matching message and then disarms (one shot, disposable).
+enum class AcceptanceState : uint8_t { Off = 0, Armed, Seen, Refused };
+const char* acceptanceStateName(AcceptanceState);
+
+enum class AcceptanceRefusal : uint8_t {
+    None = 0,
+    Disabled,
+    NotGameThread,
+    NotPinned,
+    Offline,
+    NoPorter,
+    NoVehicle,
+    NotTracked,
+    NotRemoteDriven,
+    AlreadyArmed,
+    AlreadySeen,
+};
+const char* acceptanceRefusalName(AcceptanceRefusal);
+
+struct AcceptanceArm {
+    bool enabled = false;        // explicit lab opt-in (puppet_probe plus a lab command)
+    bool gameThread = false;
+    bool pinned = false;
+    bool online = false;
+    uint64_t porterEntity = 0;
+    uint64_t vehicleId = 0;
+    uint64_t vehicleEntity = 0;
+    bool tracked = false;
+    bool remoteDriven = false;
+    uint16_t expectedAttack = 0;  // 0x158 for the bracket, 0x157 for a MULE slot; informational
+};
+struct AcceptanceObservation {
+    bool seen = false;
+    uint64_t sam = 0;
+    uint64_t attacker = 0;
+    uint64_t ref = 0;
+    uint64_t ctx = 0;
+    uint64_t vehicleId = 0;
+    uint64_t vehicleEntity = 0;
+    uint16_t expectedAttack = 0;
+    float amount = 0.0f;
+    float appliedAmount = -1.0f;
+    double hit[3] = {0.0, 0.0, 0.0};
+    bool readable = false;
+    bool capped = false;
+    samdamage::Verdict verdict = samdamage::Verdict::keep;
+};
 
 // Attack sphere centre in world space from vehicle pos, 3x3 row-major basis (right, forward, up), local offset, and signed speed.
 // When reversing (signedSpeed < 0), the forward (y) component of localOffset is negated.
@@ -273,6 +410,9 @@ struct Stats {
     uint64_t samDropped = 0;
     uint64_t samHoldOffDropped = 0;
     uint64_t samCapped = 0;
+    uint64_t acceptArmed = 0;
+    uint64_t acceptRefused = 0;
+    uint64_t acceptSeen = 0;
     Block lastBlock = Block::Off;
 };
 
@@ -290,6 +430,15 @@ public:
     EvalOut evaluate(const EvalIn& in, const EmitFn& emit = {});
     samdamage::Result decideSamDamage(const samdamage::View& v, const SamContext& ctx, uint64_t* matchedVehicleId = nullptr);
 
+    // One-shot disposable acceptance observer (read-only; see the type comment above).
+    AcceptanceRefusal armAcceptance(const AcceptanceArm& arm);
+    void disarmAcceptance();
+    AcceptanceState acceptanceState() const { return acceptance_.state; }
+    bool acceptanceArmed() const { return acceptance_.state == AcceptanceState::Armed; }
+    AcceptanceObservation acceptance() const { return acceptance_.obs; }
+    // The first report of a Seen transition; an empty observation when nothing new was seen.
+    AcceptanceObservation takeAcceptance();
+
     size_t trackedCount() const { return tracked_.size(); }
     size_t limiterCount() const { return limiters_.size(); }
     uint64_t porterEntity() const { return porterEntity_; }
@@ -299,8 +448,15 @@ public:
     const Stats& stats() const { return stats_; }
 
 private:
+    struct Acceptance {
+        AcceptanceState state = AcceptanceState::Off;
+        AcceptanceArm arm;
+        AcceptanceObservation obs;
+        bool report = false;
+    };
     const TrackedVehicle* matchEntity(uint64_t entity, double nowMs) const;
     bool isStale(const TrackedVehicle& tv, double nowMs) const;
+    void observeAcceptance(const samdamage::View& v, uint64_t matchedVehicleId, const samdamage::Result& res);
 
     uint64_t porterEntity_ = 0;
     bool online_ = false;
@@ -310,15 +466,22 @@ private:
     LimiterTable limiters_;
     hostiledmg::Budget budget_;
     Stats stats_;
+    Acceptance acceptance_;
 };
 
 // Static code pins for VehicleTackleEmit (0x2f8abf0) and AttackSphereQuery (0x29934e0) in build 13300582.
 codepins::Table pins();
 std::string verify(const discovery::Sampler&);
 
-// Native adapter readiness: false until 0x2f8abf0 and 0x29934e0 signatures, caller/lock ownership, and sphere layout are verified.
+// Automatic native emission: false. The bracket ABI, caller and lock facts are now resolved and pinned, but live
+// acceptance is still unproven and the direct path's attack-event/filter construction is unknown. The explicit lab
+// one-shot is the only possible caller until a live run answers that.
 bool nativeEmitReady();
 const char* nativeEmitBlockedReason();
+// True: the static ABI, caller and lock facts in the comment at the top of this file are pinned by pins().
+bool nativeAbiResolved();
+// True only after a live run proves the native tackle's MsgDamage (attacker == the vehicle entity, ref and amount).
+bool nativeAcceptanceProven();
 
 // ---- Runtime bridge (shared by game-thread tick and Windows samdamage filter) ----
 double clockMs();
@@ -333,6 +496,20 @@ void bridgeUntrackVehicle(uint64_t vehicleId);
 void bridgePruneStale(double nowMs);
 EvalOut bridgeEvaluate(const EvalIn& in);
 std::vector<ObservedDamage> bridgeTakeObserved();
+// One-shot acceptance observer, shared with the samdamage filter thread.
+AcceptanceRefusal bridgeArmAcceptance(const AcceptanceArm& arm);
+void bridgeDisarmAcceptance();
+AcceptanceState bridgeAcceptanceState();
+AcceptanceObservation bridgeTakeAcceptance();
+// Whether the bridge currently tracks this vehicle id, and the entity/kind it holds.
+struct TrackedView {
+    bool found = false;
+    uint64_t entity = 0;
+    uint8_t kind = 0;
+    bool remoteDriven = false;
+    bool hasMuleSlot = false;
+};
+TrackedView bridgeFindTracked(uint64_t vehicleId);
 struct BridgeSummary {
     Stats stats;
     size_t tracked = 0;
@@ -340,6 +517,9 @@ struct BridgeSummary {
     uint64_t worldEpoch = 0;
     bool samFilterOn = false;
     bool nativeEmitOn = false;
+    bool abiResolved = false;
+    bool acceptanceProven = false;
+    AcceptanceState acceptance = AcceptanceState::Off;
 };
 BridgeSummary bridgeSummary();
 

@@ -81,6 +81,19 @@ void Runtime::tickVehicleTackle(uint64_t now) {
         (void)vt::bridgeTakeObserved();
     }
 
+    // The one-shot acceptance observer's report: the first readable MsgDamage whose attacker resolved to the armed
+    // vehicle. It is read-only and never changes a verdict.
+    if (const auto acc = vt::bridgeTakeAcceptance(); acc.seen) {
+        std::ostringstream o;
+        o << "VEHICLE-TACKLE accept vehicle=" << acc.vehicleId << " entity=0x" << std::hex << acc.vehicleEntity
+          << " attacker=0x" << acc.attacker << " ref=0x" << acc.ref << " ctx=0x" << acc.ctx << std::dec
+          << " amount=" << std::fixed << std::setprecision(1) << acc.amount
+          << " applied=" << acc.appliedAmount << " verdict="
+          << (acc.verdict == mod::samdamage::Verdict::drop ? "drop" : "keep") << " capped=" << (acc.capped ? 1 : 0)
+          << " hit=" << acc.hit[0] << "," << acc.hit[1] << "," << acc.hit[2] << "\n";
+        note(o.str().c_str());
+    }
+
     if (!online || !anchor.entity) return;
 
     const bool applyReady = config.vehicleDriveApply && parkedApi && driveApi;
@@ -176,6 +189,149 @@ void Runtime::tickVehicleTackle(uint64_t now) {
     }
 }
 
+void Runtime::runVehicleTackle(const std::string& line, bool gameContext, uint64_t now) {
+    namespace vt = mod::vehicletackle;
+    auto& st = *vehicleTackleState;
+    (void)now;
+
+    const auto cmd = vt::parseLabCommand(line, mod::runStamp());
+    if (!cmd.ok) {
+        note("VEHICLE-TACKLE refused: expected vehicletackle arm|fire ID [STAMP] or status|reset [STAMP]\n");
+        return;
+    }
+    const uint64_t vehicleId = cmd.vehicleId;
+
+#ifdef COOP_RELEASE
+    note("VEHICLE-TACKLE refused: lab only (release build)\n");
+    return;
+#else
+    if (!config.puppetProbe) {
+        note("VEHICLE-TACKLE refused: needs puppet_probe (the lab's command files)\n");
+        return;
+    }
+
+    if (!gameContext) {
+        note("VEHICLE-TACKLE refused: not on the game thread\n");
+        return;
+    }
+    if (!sampler) {
+        note("VEHICLE-TACKLE refused: no sampler\n");
+        return;
+    }
+
+    if (cmd.kind == vt::LabCommandKind::Status) {
+        const auto sum = vt::bridgeSummary();
+        const auto& s = sum.stats;
+        std::ostringstream o;
+        o << "VEHICLE-TACKLE status abi=" << (sum.abiResolved ? "resolved" : "unresolved")
+          << " acceptance=" << vt::acceptanceStateName(sum.acceptance)
+          << " acceptance_proven=" << (sum.acceptanceProven ? 1 : 0)
+          << " native_emit=" << (sum.nativeEmitOn ? "on" : "off")
+          << " one_shot=" << (st.oneShotUsed ? "used" : "unused")
+          << " one_shot_vehicle=" << st.oneShotVehicle
+          << " pins=" << (st.pinsOk ? "ok" : (st.pinsTried ? "mismatch" : "unchecked"))
+          << " tracked=" << sum.tracked << " limiters=" << sum.limiters
+          << " accept_armed=" << s.acceptArmed << " accept_seen=" << s.acceptSeen
+          << " accept_refused=" << s.acceptRefused << "\n";
+        note(o.str().c_str());
+        return;
+    }
+    if (cmd.kind == vt::LabCommandKind::Reset) {
+        vt::bridgeDisarmAcceptance();
+        st.oneShotUsed = false;
+        st.oneShotVehicle = 0;
+        note("VEHICLE-TACKLE reset\n");
+        return;
+    }
+
+    // The same once-per-image pin check the tick performs; the bracket ABI may not be called on a different build.
+    if (!st.pinsTried) {
+        st.pinsTried = true;
+        st.pinsWhy = vt::verify(*sampler);
+        st.pinsOk = st.pinsWhy.empty();
+    }
+    if (!st.pinsOk) {
+        note(("VEHICLE-TACKLE refused: static pins differ: " + st.pinsWhy + "\n").c_str());
+        return;
+    }
+    // Victim authority: the local Sam MsgDamage filter must be installed, so a delivered tackle is capped and
+    // refused outside hostile mode rather than landing raw.
+    if (!vt::samFilterInstalled()) {
+        note("VEHICLE-TACKLE refused: the local Sam damage filter is not installed (vehicle_drive_apply)\n");
+        return;
+    }
+
+    const auto tv = vt::bridgeFindTracked(vehicleId);
+    if (!tv.found) {
+        note("VEHICLE-TACKLE refused: vehicle is not tracked by the victim filter\n");
+        return;
+    }
+    const auto anchor = anchorNow();
+    const bool online = crowd && crowd->client().online();
+
+    vt::AcceptanceArm arm;
+    arm.enabled = true;
+    arm.gameThread = gameContext;
+    arm.pinned = st.pinsOk;
+    arm.online = online;
+    arm.porterEntity = anchor.entity;
+    arm.vehicleId = vehicleId;
+    arm.vehicleEntity = tv.entity;
+    arm.tracked = tv.found;
+    arm.remoteDriven = tv.remoteDriven;
+    arm.expectedAttack = vt::attackForPath(vt::Path::Bracket, tv.hasMuleSlot);
+    const auto armed = vt::bridgeArmAcceptance(arm);
+    if (armed != vt::AcceptanceRefusal::None && armed != vt::AcceptanceRefusal::AlreadyArmed) {
+        note((std::string("VEHICLE-TACKLE refused: acceptance observer ") + vt::acceptanceRefusalName(armed) + "\n").c_str());
+        return;
+    }
+    if (cmd.kind == vt::LabCommandKind::Arm) {
+        std::ostringstream o;
+        o << "VEHICLE-TACKLE acceptance armed vehicle=" << vehicleId << " entity=0x" << std::hex << tv.entity << std::dec
+          << " attack=0x" << std::hex << arm.expectedAttack << std::dec << "\n";
+        note(o.str().c_str());
+        return;
+    }
+
+    // fire: one explicit bracket call. The direct 0x29934e0 path stays disabled.
+    const auto reader = vt::liveReader();
+    const auto snap = vt::readVehicle(reader, sampler->base, tv.entity, tv.kind);
+    vt::BracketEmitInput bi;
+    bi.releaseBuild = false;
+    bi.labEnabled = config.puppetProbe;
+    bi.gameThread = gameContext;
+    bi.pinned = st.pinsOk;
+    bi.alreadyUsed = st.oneShotUsed;
+    bi.tracked = tv.found;
+    // NoActor only: the emitter must take the +0xa00/0x158 branch and must not write a driver id into a slot owner.
+    bi.remoteDriven = tv.remoteDriven && snap.valid && snap.unmannedOrNpc;
+    bi.tackleFlagBlocked = snap.valid && snap.tackleFlagBlocked;
+    bi.rideStateKnown = snap.valid;
+    bi.rideState = snap.rideState;
+    bi.speedKnown = snap.valid && snap.havePhysicsSpeed;
+    bi.speedKmh = snap.valid && snap.havePhysicsSpeed ? std::fabs(double(snap.physicsSpeedKmh)) : 0.0;
+    bi.playerSlotReady = snap.valid && snap.slotPlayerNonZero;
+    const auto plan = vt::planBracketEmit(bi);
+    if (!plan.allow) {
+        note((std::string("VEHICLE-TACKLE fire refused: ") + vt::bracketAbortName(plan.abort) + "\n").c_str());
+        return;
+    }
+
+    // One shot even when the call itself fails: a second `fire` must not repeat the native write.
+    st.oneShotUsed = true;
+    st.oneShotVehicle = vehicleId;
+    std::string why;
+    const bool ok = vt::invokeBracketEmitOnce(*sampler, tv.entity, plan, why);
+    std::ostringstream o;
+    o << "VEHICLE-TACKLE fire vehicle=" << vehicleId << " entity=0x" << std::hex << tv.entity << std::dec
+      << " speed=" << std::fixed << std::setprecision(1) << bi.speedKmh
+      << " capped=" << (plan.writeSpeed ? 1 : 0) << " result=" << (ok ? "called" : "refused");
+    if (!ok) o << " why=" << why;
+    o << "\n";
+    note(o.str().c_str());
+#endif
+}
+
 std::string Runtime::vehicleTackleStatusJson() const {
     namespace vt = mod::vehicletackle;
     const auto& st = *vehicleTackleState;
@@ -187,7 +343,15 @@ std::string Runtime::vehicleTackleStatusJson() const {
       << ",\"hostile_on\":" << (st.hostileOn ? "true" : "false")
       << ",\"pins_ok\":" << (st.pinsOk ? "true" : "false")
       << ",\"sam_filter_on\":" << (sum.samFilterOn ? "true" : "false")
+      << ",\"native_abi_resolved\":" << (sum.abiResolved ? "true" : "false")
       << ",\"native_emit_ready\":" << (sum.nativeEmitOn ? "true" : "false")
+      << ",\"native_acceptance_proven\":" << (sum.acceptanceProven ? "true" : "false")
+      << ",\"acceptance_state\":\"" << vt::acceptanceStateName(sum.acceptance) << "\""
+      << ",\"one_shot_used\":" << (st.oneShotUsed ? "true" : "false")
+      << ",\"one_shot_vehicle\":" << st.oneShotVehicle
+      << ",\"accept_armed\":" << s.acceptArmed
+      << ",\"accept_seen\":" << s.acceptSeen
+      << ",\"accept_refused\":" << s.acceptRefused
       << ",\"tracked\":" << sum.tracked
       << ",\"limiters\":" << sum.limiters
       << ",\"world_epoch\":" << sum.worldEpoch

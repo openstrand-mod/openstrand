@@ -5,6 +5,7 @@
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <sstream>
 #ifdef _WIN32
 #include "safecopy.h"
 #endif
@@ -64,6 +65,111 @@ float bracketSpeed(float speedKmh) {
 #else
     return speedKmh > float(LethalSpeedKmh) ? BracketCapKmh : -1.0f;
 #endif
+}
+
+const char* bracketAbortName(BracketAbort a) {
+    switch (a) {
+        case BracketAbort::None: return "ready";
+        case BracketAbort::ReleaseBuild: return "release_build";
+        case BracketAbort::OptInOff: return "opt_in_off";
+        case BracketAbort::NotGameThread: return "not_game_thread";
+        case BracketAbort::NotPinned: return "not_pinned";
+        case BracketAbort::AlreadyUsed: return "already_used";
+        case BracketAbort::NotTracked: return "not_tracked";
+        case BracketAbort::NotRemoteDriven: return "not_remote_driven";
+        case BracketAbort::TackleFlagOff: return "tackle_flag_off";
+        case BracketAbort::Unreadable: return "unreadable";
+        case BracketAbort::Slow: return "slow";
+        case BracketAbort::NoPlayerSlot: return "no_player_slot";
+    }
+    return "unknown";
+}
+
+BracketEmitPlan planBracketEmit(const BracketEmitInput& in) {
+    BracketEmitPlan p;
+#ifndef MUTANT_VEHICLETACKLE_BRACKET_UNGATED
+    if (in.releaseBuild) { p.abort = BracketAbort::ReleaseBuild; return p; }
+    if (!in.labEnabled) { p.abort = BracketAbort::OptInOff; return p; }
+    if (!in.gameThread) { p.abort = BracketAbort::NotGameThread; return p; }
+    if (!in.pinned) { p.abort = BracketAbort::NotPinned; return p; }
+#endif
+#ifndef MUTANT_VEHICLETACKLE_BRACKET_REPEAT
+    if (in.alreadyUsed) { p.abort = BracketAbort::AlreadyUsed; return p; }
+#endif
+#ifndef MUTANT_VEHICLETACKLE_BRACKET_UNGATED
+    if (!in.tracked) { p.abort = BracketAbort::NotTracked; return p; }
+    if (!in.remoteDriven) { p.abort = BracketAbort::NotRemoteDriven; return p; }
+    if (in.tackleFlagBlocked) { p.abort = BracketAbort::TackleFlagOff; return p; }
+    if (!in.rideStateKnown || !in.speedKnown) { p.abort = BracketAbort::Unreadable; return p; }
+    if (!std::isfinite(in.speedKmh) || !(in.speedKmh > MinSpeedKmh) || in.speedKmh > MaxReasonableSpeedKmh) {
+        p.abort = BracketAbort::Slow;
+        return p;
+    }
+    if (!in.playerSlotReady) { p.abort = BracketAbort::NoPlayerSlot; return p; }
+#endif
+    p.allow = true;
+    p.abort = BracketAbort::None;
+    p.writeSpeed = in.speedKmh > LethalSpeedKmh;
+    p.speedWrite = BracketCapKmh;
+    p.rideWrite = RideStateBracket;
+    return p;
+}
+
+LabCommand parseLabCommand(const std::string& line, const std::string& stamp) {
+    LabCommand c;
+    std::istringstream in(line);
+    std::string word, sub, a, b, extra;
+    if (!(in >> word >> sub) || word != "vehicletackle") return c;
+    if (!(in >> a)) a.clear();
+    if (!(in >> b)) b.clear();
+    if (in >> extra) return c;
+    auto isStamp = [&](const std::string& s) { return s.empty() || (!stamp.empty() && s == stamp); };
+    if (sub == "status" || sub == "reset") {
+        if (!a.empty() && !b.empty()) return c;
+        if (!isStamp(a) || !isStamp(b)) return c;
+        c.ok = true;
+        c.kind = sub == "status" ? LabCommandKind::Status : LabCommandKind::Reset;
+        return c;
+    }
+    if (sub != "arm" && sub != "fire") return c;
+    if (a.empty() || a.size() > 20 || a.find_first_not_of("0123456789") != std::string::npos || !isStamp(b)) return c;
+    try {
+        const auto id = std::stoull(a);
+        if (!id) return c;
+        c.vehicleId = id;
+    } catch (...) {
+        return c;
+    }
+    c.ok = true;
+    c.kind = sub == "arm" ? LabCommandKind::Arm : LabCommandKind::Fire;
+    return c;
+}
+
+const char* acceptanceStateName(AcceptanceState s) {
+    switch (s) {
+        case AcceptanceState::Off: return "off";
+        case AcceptanceState::Armed: return "armed";
+        case AcceptanceState::Seen: return "seen";
+        case AcceptanceState::Refused: return "refused";
+    }
+    return "unknown";
+}
+
+const char* acceptanceRefusalName(AcceptanceRefusal r) {
+    switch (r) {
+        case AcceptanceRefusal::None: return "ready";
+        case AcceptanceRefusal::Disabled: return "disabled";
+        case AcceptanceRefusal::NotGameThread: return "not_game_thread";
+        case AcceptanceRefusal::NotPinned: return "not_pinned";
+        case AcceptanceRefusal::Offline: return "offline";
+        case AcceptanceRefusal::NoPorter: return "no_porter";
+        case AcceptanceRefusal::NoVehicle: return "no_vehicle";
+        case AcceptanceRefusal::NotTracked: return "not_tracked";
+        case AcceptanceRefusal::NotRemoteDriven: return "not_remote_driven";
+        case AcceptanceRefusal::AlreadyArmed: return "already_armed";
+        case AcceptanceRefusal::AlreadySeen: return "already_seen";
+    }
+    return "unknown";
 }
 
 std::array<double, 3> sphereCentre(const std::array<double, 3>& pos, const std::array<float, 9>& rows,
@@ -280,12 +386,82 @@ void Coordinator::resetAll() {
     tracked_.clear();
     limiters_.clear();
     budget_.reset();
+    acceptance_ = Acceptance{};
     ++worldEpoch_;
     ++stats_.resets;
 }
 
+AcceptanceRefusal Coordinator::armAcceptance(const AcceptanceArm& arm) {
+    // A refused re-arm must not erase an arm in flight or an observation already taken.
+    auto refuse = [&](AcceptanceRefusal r) {
+        if (acceptance_.state != AcceptanceState::Armed && acceptance_.state != AcceptanceState::Seen)
+            acceptance_.state = AcceptanceState::Refused;
+        ++stats_.acceptRefused;
+        return r;
+    };
+    if (!arm.enabled) return refuse(AcceptanceRefusal::Disabled);
+    if (!arm.gameThread) return refuse(AcceptanceRefusal::NotGameThread);
+    if (!arm.pinned) return refuse(AcceptanceRefusal::NotPinned);
+    if (!arm.online) return refuse(AcceptanceRefusal::Offline);
+    if (!arm.porterEntity) return refuse(AcceptanceRefusal::NoPorter);
+    if (!arm.vehicleId || !arm.vehicleEntity) return refuse(AcceptanceRefusal::NoVehicle);
+    if (!arm.tracked) return refuse(AcceptanceRefusal::NotTracked);
+    if (!arm.remoteDriven) return refuse(AcceptanceRefusal::NotRemoteDriven);
+#ifndef MUTANT_VEHICLETACKLE_ACCEPT_REPEAT
+    if (acceptance_.state == AcceptanceState::Armed) return refuse(AcceptanceRefusal::AlreadyArmed);
+    if (acceptance_.state == AcceptanceState::Seen) return refuse(AcceptanceRefusal::AlreadySeen);
+#endif
+    acceptance_ = Acceptance{};
+    acceptance_.state = AcceptanceState::Armed;
+    acceptance_.arm = arm;
+    ++stats_.acceptArmed;
+    return AcceptanceRefusal::None;
+}
+
+void Coordinator::disarmAcceptance() {
+    acceptance_ = Acceptance{};
+}
+
+void Coordinator::observeAcceptance(const samdamage::View& v, uint64_t matchedVehicleId, const samdamage::Result& res) {
+    if (acceptance_.state != AcceptanceState::Armed) return;
+    if (!matchedVehicleId || matchedVehicleId != acceptance_.arm.vehicleId) return;
+#ifndef MUTANT_VEHICLETACKLE_ACCEPT_UNGATED
+    // A proof needs a readable message: an unreadable view cannot establish the attacker/ref/amount fields.
+    if (!v.readable) return;
+#endif
+    AcceptanceObservation obs;
+    obs.seen = true;
+    obs.sam = v.sam;
+    obs.attacker = v.attacker;
+    obs.ref = v.ref;
+    obs.ctx = v.ctx;
+    obs.vehicleId = acceptance_.arm.vehicleId;
+    obs.vehicleEntity = acceptance_.arm.vehicleEntity;
+    obs.expectedAttack = acceptance_.arm.expectedAttack;
+    obs.amount = v.amount;
+    obs.appliedAmount = res.amount;
+    obs.hit[0] = v.hit[0];
+    obs.hit[1] = v.hit[1];
+    obs.hit[2] = v.hit[2];
+    obs.readable = v.readable;
+    obs.capped = res.verdict == samdamage::Verdict::keep && res.amount >= 0.0f && res.amount < v.amount;
+    obs.verdict = res.verdict;
+    acceptance_.obs = obs;
+    acceptance_.state = AcceptanceState::Seen;
+    acceptance_.report = true;
+    ++stats_.acceptSeen;
+}
+
+AcceptanceObservation Coordinator::takeAcceptance() {
+    if (!acceptance_.report) return {};
+    acceptance_.report = false;
+    return acceptance_.obs;
+}
+
 bool Coordinator::setWorld(uint64_t porterEntity, bool online, double nowMs) {
     (void)nowMs;
+    // An arm belongs to one live world and one local porter; lose either and it is gone.
+    if (!online || !porterEntity) acceptance_ = Acceptance{};
     const bool changed = (!online && online_) || (porterEntity != porterEntity_) || (!porterEntity && !tracked_.empty());
     online_ = online;
     porterEntity_ = porterEntity;
@@ -530,25 +706,34 @@ samdamage::Result Coordinator::decideSamDamage(const samdamage::View& v, const S
     samdamage::Result drop;
     drop.verdict = samdamage::Verdict::drop;
 
+    uint64_t matchedId = 0;
+    // One exit for the acceptance observer: it sees the same result the filter returns and never changes it.
+    auto finish = [&](samdamage::Result res) {
+        observeAcceptance(v, matchedId, res);
+        return res;
+    };
+
     const bool localMatch = ctx.online && ctx.porterEntity != 0 && v.sam == ctx.porterEntity;
     const TrackedVehicle* tv = localMatch ? matchEntity(v.attacker, ctx.nowMs) : nullptr;
     if (!tv) {
+        if (matchedVehicleId) *matchedVehicleId = 0;
 #ifdef MUTANT_VEHICLETACKLE_OWN_DAMAGE_DROPPED
         ++stats_.samDropped;
-        return drop;
+        return finish(drop);
 #else
         ++stats_.samKeptOwn;
-        return keep;
+        return finish(keep);
 #endif
     }
 
-    if (matchedVehicleId) *matchedVehicleId = tv->vehicleId;
+    matchedId = tv->vehicleId;
+    if (matchedVehicleId) *matchedVehicleId = matchedId;
     ++stats_.samMatched;
 
 #ifndef MUTANT_VEHICLETACKLE_UNREAD_ALLOWED
     if (!v.readable) {
         ++stats_.samDropped;
-        return drop;
+        return finish(drop);
     }
 #endif
 
@@ -556,7 +741,7 @@ samdamage::Result Coordinator::decideSamDamage(const samdamage::View& v, const S
     if (!std::isfinite(ctx.nowMs) || ctx.nowMs < limiters_.holdOffUntil(tv->vehicleId)) {
         ++stats_.samHoldOffDropped;
         ++stats_.samDropped;
-        return drop;
+        return finish(drop);
     }
 #endif
 
@@ -576,14 +761,14 @@ samdamage::Result Coordinator::decideSamDamage(const samdamage::View& v, const S
         samdamage::Result capped;
         capped.verdict = samdamage::Verdict::keep;
         capped.amount = dec.amount;
-        return capped;
+        return finish(capped);
     }
     if (dec.verdict == hostiledmg::Verdict::keep) {
         ++stats_.samKeptOwn;
-        return keep;
+        return finish(keep);
     }
     ++stats_.samDropped;
-    return drop;
+    return finish(drop);
 }
 
 codepins::Table pins() {
@@ -592,6 +777,14 @@ codepins::Table pins() {
          {0x40, 0x55, 0x53, 0x48, 0x8d, 0x6c, 0x24, 0x88, 0x48, 0x81, 0xec, 0x78, 0x01, 0x00, 0x00, 0x48, 0x8b, 0x05}},
         {"attack_sphere_query", SphereQueryRva,
          {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8d, 0xac, 0x24, 0xc8, 0xf4, 0xff, 0xff, 0x48}},
+        // The only caller and its single-argument call, the attack-event forwarder the emitter uses, and the
+        // game-thread message handler that reaches the caller. Together they pin the resolved caller/lock facts.
+        {"vehicle_tackle_emit_caller", EmitCallerRva,
+         {0x40, 0x53, 0x57, 0x48, 0x81, 0xec, 0x08, 0x01, 0x00, 0x00, 0x48, 0x8b, 0x05, -1, -1, -1}},
+        {"vehicle_tackle_emit_call_site", EmitCallSiteRva, {0xe8, 0x0d, 0x17, 0x01, 0x00}},  // call 0x2f8abf0
+        {"attack_sphere_deliver", SphereDeliverRva,
+         {0x4c, 0x8b, 0xdc, 0x48, 0x81, 0xec, 0x98, 0x00, 0x00, 0x00, 0x4c, 0x8b, 0x41, 0x38, 0x45, 0x33}},
+        {"vehicle_entity_on_msg_entity_update", UpdateHandlerThunkRva, {0xe9, 0xab, 0x06, 0xfd, 0xff}},  // jmp 0x2f78dc0
     };
 }
 
@@ -604,10 +797,60 @@ std::string verify(const discovery::Sampler& s) {
 #endif
 }
 
+bool invokeBracketEmitOnce(const discovery::Sampler& s, uint64_t vehicleEntity, const BracketEmitPlan& plan, std::string& why) {
+#if defined(_WIN32) && !defined(COOP_RELEASE)
+    if (!plan.allow) { why = bracketAbortName(plan.abort); return false; }
+    if (!s.base || !vehicleEntity) { why = "no pinned image or vehicle entity"; return false; }
+    uint32_t savedRide = 0;
+    if (!s.read(vehicleEntity + OffVehicleRideState, &savedRide, sizeof savedRide)) {
+        why = "ride state unreadable";
+        return false;
+    }
+    volatile uint32_t* ride = reinterpret_cast<volatile uint32_t*>(vehicleEntity + OffVehicleRideState);
+    float* speed = nullptr;
+    float savedSpeed = 0.0f;
+    if (plan.writeSpeed) {
+        uint64_t physics = 0;
+        if (!s.read(vehicleEntity + OffVehiclePhysics, &physics, sizeof physics) || !physics) {
+            why = "physics pointer unreadable";
+            return false;
+        }
+        if (!s.read(physics + OffPhysicsSpeedKmh, &savedSpeed, sizeof savedSpeed)) {
+            why = "physics speed unreadable";
+            return false;
+        }
+        speed = reinterpret_cast<float*>(physics + OffPhysicsSpeedKmh);
+    }
+    // No game-thread lock covers the emitter; the game's own caller runs in VehicleEntity::OnMsgEntityUpdate and this
+    // call is made from our game-thread tick. The two temporary fields are visible only to game-thread readers during
+    // the call and are restored immediately afterwards.
+    *ride = plan.rideWrite;
+    if (speed) *speed = plan.speedWrite;
+    using Fn = void (*)(uint64_t);
+    reinterpret_cast<Fn>(s.base + EmitRva)(vehicleEntity);
+    if (speed) *speed = savedSpeed;
+    *ride = savedRide;
+    return true;
+#else
+    (void)s;
+    (void)vehicleEntity;
+    (void)plan;
+    why = "bracket emit needs a Windows lab build";
+    return false;
+#endif
+}
+
 bool nativeEmitReady() { return false; }
 
+bool nativeAbiResolved() { return true; }
+
+bool nativeAcceptanceProven() { return false; }
+
 const char* nativeEmitBlockedReason() {
-    return "0x2f8abf0 (VehicleTackleEmit) and 0x29934e0 (AttackSphereQuery) signatures, caller/lock ownership, attack-slot layout (+0x9e0/+0xa00), and tackle-sphere offset/radius fields are not yet verified";
+    return "bracket ABI resolved (0x2f8abf0 takes only VehicleEntity*; VehicleEntity::OnMsgEntityUpdate 0x2f78dc0 on the "
+           "game thread at 0x2f794de is the only caller and no internal lock covers it; slot +0xa00/0x158 for the "
+           "ride-state-4 bracket), but direct 0x29934e0 attack-event/filter construction is unresolved and a live run has "
+           "not yet proven the tackle MsgDamage (attacker == vehicle entity, ref, amount); automatic emission stays off";
 }
 
 // ---- Runtime bridge ------------------------------------------------------------------------------------------------
@@ -762,6 +1005,40 @@ std::vector<ObservedDamage> bridgeTakeObserved() {
     return out;
 }
 
+AcceptanceRefusal bridgeArmAcceptance(const AcceptanceArm& arm) {
+    std::lock_guard<std::mutex> lock(gBridgeLock);
+    return coordLocked().armAcceptance(arm);
+}
+
+void bridgeDisarmAcceptance() {
+    std::lock_guard<std::mutex> lock(gBridgeLock);
+    if (gCoord) gCoord->disarmAcceptance();
+}
+
+AcceptanceState bridgeAcceptanceState() {
+    std::lock_guard<std::mutex> lock(gBridgeLock);
+    return gCoord ? gCoord->acceptanceState() : AcceptanceState::Off;
+}
+
+AcceptanceObservation bridgeTakeAcceptance() {
+    std::lock_guard<std::mutex> lock(gBridgeLock);
+    return gCoord ? gCoord->takeAcceptance() : AcceptanceObservation{};
+}
+
+TrackedView bridgeFindTracked(uint64_t vehicleId) {
+    std::lock_guard<std::mutex> lock(gBridgeLock);
+    TrackedView out;
+    if (!gCoord || !vehicleId) return out;
+    if (const auto* tv = gCoord->findTracked(vehicleId)) {
+        out.found = true;
+        out.entity = tv->entity;
+        out.kind = tv->kind;
+        out.remoteDriven = tv->remoteDriven;
+        out.hasMuleSlot = tv->hasMuleSlot;
+    }
+    return out;
+}
+
 BridgeSummary bridgeSummary() {
     std::lock_guard<std::mutex> lock(gBridgeLock);
     BridgeSummary s;
@@ -770,9 +1047,12 @@ BridgeSummary bridgeSummary() {
         s.tracked = gCoord->trackedCount();
         s.limiters = gCoord->limiterCount();
         s.worldEpoch = gCoord->worldEpoch();
+        s.acceptance = gCoord->acceptanceState();
     }
     s.samFilterOn = gSamFilterOn.load(std::memory_order_acquire);
     s.nativeEmitOn = nativeEmitReady();
+    s.abiResolved = nativeAbiResolved();
+    s.acceptanceProven = nativeAcceptanceProven();
     return s;
 }
 

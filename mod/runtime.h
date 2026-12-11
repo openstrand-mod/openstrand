@@ -621,6 +621,9 @@ struct Runtime final {
     void runLabAsset(const std::string& line, uint64_t now);
 #endif
     void runLabLine(bool gameContext,uint64_t now);   // one puppet.cargo line, routed by its verb (labverbs.h, mod_runtime_lab.cpp)
+    // `vehicletackle arm|fire|status|reset ...` (vehicletackle.h, F4; lab, game thread): the explicit one-shot bracket
+    // call and its read-only acceptance observer. Normal play never calls this.
+    void runVehicleTackle(const std::string& line, bool gameContext, uint64_t now);
     void muleFixDump(const std::string& uuid,const char* when);   // `wcargo mulefix`: that MULE's category 4/5 records now and, once, about 2 s later
     std::string muleFixUuid;uint64_t muleFixLogAt=0;
     void tickBtProbe(bool gameContext);

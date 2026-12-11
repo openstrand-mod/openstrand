@@ -18,6 +18,9 @@ struct Runtime::VehicleTackleState {
     std::string samWhy;
     bool hostileOn = false;
     uint64_t notedAt = 0;
+    // Lab one-shot bracket emit (`vehicletackle fire`): one per process, cleared only by `vehicletackle reset`.
+    bool oneShotUsed = false;
+    uint64_t oneShotVehicle = 0;
 };
 #ifndef _WIN32
 #pragma GCC visibility pop

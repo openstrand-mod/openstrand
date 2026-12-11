@@ -45,7 +45,11 @@ per hit and 150 per second, never while down, outside the world, or in the start
 decides and applies it. The game's own damage (MULEs, falls, the game's vehicles) is never touched.
 
 Vehicle tackles (`VehicleTackle` 0x157 into slot +0x9E0, `VehicleTacklePlayer` 0x158 into +0xA00) have their slot and attack rules in
-`mod/hostiledmg.h` and the slots are checked against the game's code, but no tackle is replayed yet.
+`mod/hostiledmg.h` and the slots are checked against the game's code. The emitter's ABI and its game-thread caller are resolved
+(`0x2F8ABF0` takes only the vehicle pointer; `VehicleEntity::OnMsgEntityUpdate` is the sole caller and no lock covers it), but
+automatic emission stays off until a live run proves the tackle's `MsgDamage` fields. A lab-only, one-shot bracket call
+(`vehicletackle fire ID`) and its read-only acceptance observer (`vehicletackle arm ID`) are the path for that proof; the direct
+`0x29934E0` call remains disabled.
 
 ## Limits
 
