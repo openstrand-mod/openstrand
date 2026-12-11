@@ -133,6 +133,24 @@ void testTarGate() {
     assert(tarGate(beach).action == TarAction::Out && tarGate(beach).reason == TarReason::HmNotReady);
 }
 
+void testCrowdTypes() {
+    // The game's own target test is (id & 0x1fe000) != 0 (0x29d925b), not `id != NoActor`. Live target 0 has no
+    // actor bits, so the crowd follows the local player; NoActor is a separate sentinel (kills MUTANT_HUNTERTAR_TARGET_ANY).
+    assert(!crowdTargetHasActorBits(0));
+    assert(!crowdTargetHasActorBits(0x123));
+    assert(crowdTargetHasActorBits(0x2000a));
+    assert(crowdTargetHasActorBits(GameActor::NoActor));   // NoActor has the bits set; the mask is not a NoActor test
+
+    // The comp+0x150 field is one byte: 0 Normal, 1 Blocker, 2 Gold, 3 Catcher, 4 Hideo (kills MUTANT_HUNTERTAR_KIND_WIDE).
+    assert(std::string(crowdKindName(HunterCrowd::KindNormal)) == "normal");
+    assert(std::string(crowdKindName(HunterCrowd::KindBlocker)) == "blocker");
+    assert(std::string(crowdKindName(HunterCrowd::KindGold)) == "gold");
+    assert(std::string(crowdKindName(HunterCrowd::KindCatcher)) == "catcher");
+    assert(std::string(crowdKindName(HunterCrowd::KindHideo)) == "hideo");
+    assert(std::string(crowdKindName(5)) == "unknown");
+    assert(std::string(crowdKindName(0x41)) == "unknown");
+}
+
 void testCrowdAndHold() {
     // Local crowd check: comp+0x48 == hm+0x140 - 0x20 (kills MUTANT_HUNTERTAR_CROWD_LOCAL_OFF).
     assert(crowdIsLocal(0x5000 - 0x20, 0x5000));
@@ -194,14 +212,18 @@ void testSnapshotAndPins() {
     m.writeVal(hm + HunterManager::CrowdCount, int32_t(1));
     m.writeVal(hm + HunterManager::Crowds, crowdsArr);
     m.writeVal(crowdsArr, comp + HunterCrowd::EntryOffset);
+    m.writeVal(comp, base + HunterCrowd::Vtable);
     m.writeVal(comp + HunterCrowd::AreaRef, area - HunterCrowd::AreaRefOffset);
-    m.writeVal(comp + HunterCrowd::Target, uint32_t(0x123));
-    m.writeVal(comp + HunterCrowd::Kind, int32_t(1));
+    m.writeVal(comp + HunterCrowd::State, uint8_t(1));
+    m.writeVal(comp + HunterCrowd::Target, uint32_t(0x2000a));
+    // One dword at +0x150: kind byte 2 (Gold), flag byte 1; +0x153 is 0x41 and must not become part of the kind.
+    m.writeVal(comp + HunterCrowd::Kind, uint32_t(0x41000102));
     m.writeVal(comp + HunterCrowd::Outside, uint8_t(0));
     std::array<double, 3> centre{11.0, 22.0, 33.0};
     m.writeVal(comp + HunterCrowd::Centre, centre);
     m.writeVal(comp + HunterCrowd::Radius, 12.0f);
     m.writeVal(comp + HunterCrowd::Members, int32_t(3));
+    m.writeVal(comp + HunterCrowd::OwnTar, TarRecord{{11.0, 22.0, 33.0}, 4.0f, 2.0f});
 
     m.writeVal(base + GazerManager::Slot, gm);
     m.writeVal(gm + GazerManager::VoidoutResource, uint64_t(0x9999));
@@ -216,9 +238,19 @@ void testSnapshotAndPins() {
     assert(snap->tarList == ListRead::Read && snap->crowdList == ListRead::Read);
     assert(snap->tars.size() == 1 && snap->tars[0].radius == 8.0f);
     assert(snap->crowds.size() == 1 && snap->crowds[0].local && snap->crowds[0].localKnown &&
-           snap->crowds[0].complete && snap->crowds[0].target == 0x123 && snap->crowds[0].members == 3);
+           snap->crowds[0].complete && snap->crowds[0].target == 0x2000a && !snap->crowds[0].targetIsNoActor &&
+           snap->crowds[0].targetHasActorBits && snap->crowds[0].kind == HunterCrowd::KindGold &&
+           snap->crowds[0].state == 1 && snap->crowds[0].flag == 1 && snap->crowds[0].members == 3 &&
+           snap->crowds[0].ownTar.radius == 4.0f && snap->crowds[0].ownTar.height == 2.0f &&
+           snap->crowds[0].classProven && snap->crowds[0].vtable == base + HunterCrowd::Vtable);
     assert(snap->gazerKnown && snap->voidoutResource == 0x9999 && std::fabs(snap->concentration - 0.5f) < 1e-6f);
     assert(lockState.tries == 2 && lockState.releases == 2);
+
+    // A first qword that is not the DSHunterCrowdComponent vtable must not be reported as proven
+    // (kills MUTANT_HUNTERTAR_CROWD_CLASS_ANY).
+    m.writeVal(comp, base + HunterCrowd::Vtable + 8);
+    snap = readHunterSnapshot(s, base, groundedLocks());
+    assert(snap.has_value() && snap->crowds.size() == 1 && !snap->crowds[0].classProven);
 
     // Pins must fail on missing/mismatched bytes (kills MUTANT_HUNTERTAR_PINS_UNCHECKED).
     assert(!verify(s).empty());
@@ -253,13 +285,16 @@ void testSnapshotSafety() {
     m.writeVal(hm + HunterManager::CrowdCount, int32_t(1));
     m.writeVal(hm + HunterManager::Crowds, crowdsArr);
     m.writeVal(crowdsArr, comp + HunterCrowd::EntryOffset);
+    m.writeVal(comp, base + HunterCrowd::Vtable);
     m.writeVal(comp + HunterCrowd::AreaRef, area - HunterCrowd::AreaRefOffset);
-    m.writeVal(comp + HunterCrowd::Target, uint32_t(0x123));
-    m.writeVal(comp + HunterCrowd::Kind, int32_t(1));
+    m.writeVal(comp + HunterCrowd::State, uint8_t(0));
+    m.writeVal(comp + HunterCrowd::Target, uint32_t(0));
+    m.writeVal(comp + HunterCrowd::Kind, uint32_t(0x41000001));
     m.writeVal(comp + HunterCrowd::Outside, uint8_t(0));
     m.writeVal(comp + HunterCrowd::Centre, std::array<double, 3>{1.0, 2.0, 3.0});
     m.writeVal(comp + HunterCrowd::Radius, 4.0f);
     m.writeVal(comp + HunterCrowd::Members, int32_t(1));
+    m.writeVal(comp + HunterCrowd::OwnTar, TarRecord{{1.0, 2.0, 3.0}, 4.0f, 0.0f});
 
     auto s = m.makeSampler();
     FakeLockState lockState;
@@ -297,6 +332,7 @@ void testSnapshotSafety() {
     assert(snap.has_value());
     assert(snap->tarList == ListRead::Read && snap->crowdList == ListRead::Read);
     assert(snap->tars.size() == 1 && snap->crowds.size() == 1);
+    assert(!snap->crowds[0].targetHasActorBits && !snap->crowds[0].targetIsNoActor);   // live target 0
     assert(lockState.tries == 2 && lockState.releases == 2);
 
     // Counts above the pinned bounds are refused, never iterated (kills MUTANT_HUNTERTAR_SNAPSHOT_COUNT_UNBOUNDED).
@@ -332,6 +368,7 @@ int main() {
     testInsideTest();
     testTarList();
     testTarGate();
+    testCrowdTypes();
     testCrowdAndHold();
     testSnapshotAndPins();
     testSnapshotSafety();

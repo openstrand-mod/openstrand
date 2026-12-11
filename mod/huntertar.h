@@ -91,6 +91,14 @@ TarVerdict tarGate(const TarGateIn& in);
 // the game's crowd component stores area - 0x20 in comp+0x48.
 bool crowdIsLocal(uint64_t compAreaRef, uint64_t activeArea);
 
+// The game's own test on comp+0x140 (0x29d925b: `test dword [comp+0x140], 0x1fe000`). An id without those bits (0
+// included) means no target: the crowd follows the local player. NoActor (0x1fffff) also has the bits set, so this mask
+// is not a NoActor test; keep the two questions separate.
+bool crowdTargetHasActorBits(uint32_t target);
+
+// Name of the comp+0x150 resource selector. 0..4 are the DSHunterManagerResource refs; anything else is "unknown".
+const char* crowdKindName(uint8_t kind);
+
 // The fields that make a crowd component identifiable across a world change. A reused address with another kind or
 // member count is not the object a hold was armed on, so its original target must not be restored into it.
 struct CrowdIdentity {
@@ -136,15 +144,22 @@ struct SnapshotLocks {
 // Read-only snapshot of HunterManager and extra GazerManager fields.
 struct CrowdInfo {
     uint64_t comp = 0;
+    uint64_t vtable = 0;
+    bool classProven = false;    // comp's first qword is base + HunterCrowd::Vtable (DSHunterCrowdComponent)
     bool local = false;
     bool localKnown = false;     // comp+0x48 and hm+0x140 both read
     bool complete = false;       // every field below read
     uint32_t target = game::GameActor::NoActor;
-    int32_t kind = 0;
-    uint8_t outside = 0;
+    bool targetHasActorBits = false;   // (target & TargetActorMask) != 0, the game's own test
+    bool targetIsNoActor = false;      // target == NoActor; the mask above does not answer this
+    uint8_t kind = 0;            // comp+0x150 resource selector (0..4), one byte
+    uint8_t state = 0;           // comp+0x108 crowd state
+    uint8_t flag = 0;            // comp+0x151 start-request flag
+    uint8_t outside = 0;         // comp+0x228: centre farther than radius from the target actor
     std::array<double, 3> centre{};
     float radius = 0.0f;
     int32_t members = 0;
+    TarRecord ownTar{};          // comp+0x288: the crowd-owned record the game puts in the manager tar list
 };
 
 struct HunterSnapshot {

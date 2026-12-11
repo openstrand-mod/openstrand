@@ -42,7 +42,8 @@ NONEMPTY_HT_LINES = [
     'HUNTERTAR tars read count=1 read=1',
     'HUNTERTAR tar 0 pos=669.50,253.25,174.10 radius=7.50 height=2.00',
     'HUNTERTAR crowds read count=1 read=1',
-    'HUNTERTAR crowd 0 comp=0x600000 local=1 complete=1 target=0x123 kind=1 members=3 centre=669.50,253.25,174.10 radius=12.00',
+    'HUNTERTAR crowd 0 comp=0x600000 vtable=0x3da7f58 class=proven local=1 complete=1 target=0x2000a actorbits=1 noactor=0 kind=1 kindname=blocker '
+    'state=1 flag=0 members=3 centre=669.50,253.25,174.10 radius=12.00 tarpos=669.50,253.25,174.10 tarradius=10.00 tarheight=0.00',
     'HUNTERTAR gazer manager=0x300000 voidout=0x9999 concentration=0.85',
     'HUNTERTAR unknown: hunter manager class unknown (no RTTI/vtable in the pinned layout)',
 ]
@@ -284,7 +285,7 @@ class FakeProbe:
         self.readers.append((script, list(args)))
         if script == 'bt.py':
             return BT_ACTIVE_HANDS_TEXT if (self.in_hunt or self.caught) else BT_ACTIVE_TEXT
-        if script == 'group_play_read.py' and args[:1] == ('entity',):
+        if script == 'group_play_read.py' and args[:1] == ('entitydump',):
             return json.dumps(ENTITY_DUMP)
         return ''
 
@@ -376,8 +377,21 @@ class Pure(unittest.TestCase):
         self.assertFalse(full['empty_clean'])
         self.assertEqual(full['tars'][0]['radius'], 7.5)
         self.assertEqual(full['crowds'][0]['comp'], '0x600000')
-        self.assertTrue(full['crowds'][0]['local'] and full['crowds'][0]['target_is_actor'])
+        c = full['crowds'][0]
+        self.assertTrue(c['local'] and c['target_has_actor_bits'])
+        self.assertFalse(c['target_is_no_actor'])
+        self.assertTrue(c['class_proven'])
+        self.assertEqual((c['kind'], c['kind_name'], c['state'], c['flag'], c['members']), (1, 'blocker', 1, 0, 3))
+        self.assertEqual(c['tar']['radius'], 10.0)
         self.assertEqual(ht.active_entity_from_area(full['active_area']), '0x700000')
+
+        # The game's own test is the 0x1fe000 mask, not `target != NoActor`: live target 0 is no target at all.
+        zero = [l.replace('target=0x2000a actorbits=1 noactor=0', 'target=0x0 actorbits=0 noactor=0')
+                for l in NONEMPTY_HT_LINES]
+        z = ht.parse_huntertar(zero)['crowds'][0]
+        self.assertFalse(z['target_has_actor_bits'])
+        self.assertFalse(z['target_is_no_actor'])
+        self.assertFalse(z['target_has_actor_bits_expected'])
 
         busy = ht.parse_huntertar(BUSY_HT_LINES)
         self.assertEqual((busy['tar_status'], busy['crowd_status']), ('busy', 'busy'))
@@ -402,8 +416,29 @@ class Pure(unittest.TestCase):
         self.assertEqual(xc['hands_entities'], ['0x700000'])
         self.assertEqual(len(xc['crowd_class_matches']), 1)
         m = xc['crowd_class_matches'][0]
-        self.assertTrue(m['entity_match'])
+        self.assertTrue(m['entity_match'] and m['class_proven'])
         self.assertEqual((m['comp'], m['cls'], m['owner']), ('0x600000', 'DSHunterCrowdComponent', '0x700000'))
+
+        # A pose-only dump (the old `group_play_read.py entity`) has no component addresses, so the pointer cannot
+        # match: this is the live "component pointer did not match an entity snapshot" observation, not a data mismatch.
+        pose_only = {k: v for k, v in ENTITY_DUMP.items() if k != 'components'}
+        xc_pose = ht.cross_check([snap], [btp], [pose_only])
+        self.assertFalse(xc_pose['crowd_class_matches'][0]['entity_match'])
+        # A line whose actor flag disagrees with the 0x1fe000 mask is recorded, never silently trusted.
+        bad = [l.replace('target=0x2000a actorbits=1', 'target=0x2000a actorbits=0') for l in NONEMPTY_HT_LINES]
+        summary = ht.summarise(dict(baseline=ht.parse_huntertar(EMPTY_HT_LINES),
+                                    active_samples=[ht.parse_huntertar(bad)], after=None))
+        self.assertTrue(any('disagrees with the 0x1fe000 mask' in u for u in summary['unknowns']))
+        self.assertFalse(ht.target_has_actor_bits(0))
+        self.assertTrue(ht.target_has_actor_bits(ht.NO_ACTOR))
+
+        # The crowd's own TarRecord (+0x288) is how a tar row survives a release: a matching row is tagged with its
+        # comp, a different one is not.
+        full = ht.parse_huntertar(NONEMPTY_HT_LINES)
+        own = dict(pos=[669.50, 253.25, 174.10], radius=10.0, height=0.0)
+        self.assertEqual(ht.crowd_owning_tar(own, full['crowds']), '0x600000')
+        other = dict(pos=[700.0, 253.25, 174.10], radius=10.0, height=0.0)
+        self.assertIsNone(ht.crowd_owning_tar(other, full['crowds']))
 
         uc = ht.parse_unitcensus([UNITCENSUS_LINE])
         self.assertTrue(uc['parsed'])
@@ -486,7 +521,7 @@ class Dry(unittest.TestCase):
             "pad 'wait 1000'",
             'cmd puppet.cargo huntertar',
             'cmd puppet.cargo btprobe list',
-            'group_play_read.py <pid of s0> entity',
+            'group_play_read.py <pid of s0> entitydump',
             'cmd puppet.cargo unitcensus json lines=2000',
             'cmd puppet.cargo handswatch off',
             'ds.py 0 dry1-huntertar stop',

@@ -9,7 +9,7 @@ transitions:
   3. released/dead: VITALS returns to `caught=0` (and `attached 0x0`) or `dead=1`
 
 At each transition the probe sends only read-only A5/BT commands (`huntertar`, `btprobe list`, `handswatch on/off`,
-optional `unitcensus json lines=2000`) and read-only process readers (`bt.py`, `group_play_read.py entity`), with no
+optional `unitcensus json lines=2000`) and read-only process readers (`bt.py`, `group_play_read.py entitydump`), with no
 force/hide/godmode/huntnear calls, no gameplay writes, and no new memory offsets. Runs on one disposable copy (s0)
 under probekit's standard save redirection, save comparison, slot verification, clean mod.json restore, ep1 restore,
 and the lab proxy's enforced network policy.
@@ -63,15 +63,30 @@ RE_HT_TAR = re.compile(
     r'radius=(-?[\d.eE+-]+) height=(-?[\d.eE+-]+)'
 )
 RE_HT_CROWD = re.compile(
-    r'^HUNTERTAR crowd (\d+) comp=(0x[0-9a-fA-F]+) local=([01])(?: \((unknown)\))? '
-    r'complete=([01]) target=(0x[0-9a-fA-F]+) kind=(-?\d+) members=(-?\d+) '
-    r'centre=(-?[\d.eE+-]+),(-?[\d.eE+-]+),(-?[\d.eE+-]+) radius=(-?[\d.eE+-]+)'
+    r'^HUNTERTAR crowd (\d+) comp=(0x[0-9a-fA-F]+) vtable=(0x[0-9a-fA-F]+) class=(\S+) '
+    r'local=([01])(?: \((unknown)\))? complete=([01]) target=(0x[0-9a-fA-F]+) '
+    r'actorbits=([01]) noactor=([01]) kind=(\d+) kindname=(\S+) '
+    r'state=(\d+) flag=(\d+) members=(-?\d+) '
+    r'centre=(-?[\d.eE+-]+),(-?[\d.eE+-]+),(-?[\d.eE+-]+) radius=(-?[\d.eE+-]+) '
+    r'tarpos=(-?[\d.eE+-]+),(-?[\d.eE+-]+),(-?[\d.eE+-]+) tarradius=(-?[\d.eE+-]+) tarheight=(-?[\d.eE+-]+)'
 )
+TARGET_ACTOR_MASK = 0x1FE000
+CROWD_KINDS = ('normal', 'blocker', 'gold', 'catcher', 'hideo')
 RE_HT_GAZER = re.compile(
     r'^HUNTERTAR gazer manager=(0x[0-9a-fA-F]+) voidout=(0x[0-9a-fA-F]+) concentration=(\S+)'
 )
 NO_ACTOR = 0x1FFFFF
 AREA_WEAK_BIAS = 0x20
+
+
+def target_has_actor_bits(target):
+    """The game's own test on the crowd target (0x29d925b: test dword [comp+0x140], 0x1fe000).
+
+    Zero and any other id without those bits means no target (the crowd follows the local player). NoActor (0x1fffff)
+    also has the bits set, so this is not the NoActor test; the probe reports both separately. Comparing with NoActor
+    alone wrongly called the live target 0 an actor.
+    """
+    return (int(target) & TARGET_ACTOR_MASK) != 0
 
 
 def _point(name, default, env):
@@ -221,19 +236,33 @@ def parse_huntertar(lines):
             continue
         m = RE_HT_CROWD.match(line)
         if m:
-            target_int = int(m.group(6), 16)
+            target_int = int(m.group(8), 16)
             out['crowds'].append(dict(
                 index=int(m.group(1)),
                 comp=m.group(2).lower(),
-                local=m.group(3) == '1',
-                local_known=m.group(4) is None,
-                complete=m.group(5) == '1',
-                target=m.group(6).lower(),
-                target_is_actor=target_int != NO_ACTOR,
-                kind=int(m.group(7)),
-                members=int(m.group(8)),
-                centre=[float(m.group(9)), float(m.group(10)), float(m.group(11))],
-                radius=float(m.group(12)),
+                vtable=m.group(3).lower(),
+                class_state=m.group(4),
+                class_proven=m.group(4) == 'proven',
+                local=m.group(5) == '1',
+                local_known=m.group(6) is None,
+                complete=m.group(7) == '1',
+                target=m.group(8).lower(),
+                target_has_actor_bits=m.group(9) == '1',
+                target_has_actor_bits_expected=target_has_actor_bits(target_int),
+                target_is_no_actor=m.group(10) == '1',
+                target_is_no_actor_expected=target_int == NO_ACTOR,
+                kind=int(m.group(11)),
+                kind_name=m.group(12),
+                state=int(m.group(13)),
+                flag=int(m.group(14)),
+                members=int(m.group(15)),
+                centre=[float(m.group(16)), float(m.group(17)), float(m.group(18))],
+                radius=float(m.group(19)),
+                tar=dict(
+                    pos=[float(m.group(20)), float(m.group(21)), float(m.group(22))],
+                    radius=float(m.group(23)),
+                    height=float(m.group(24)),
+                ),
             ))
             continue
         m = RE_HT_GAZER.match(line)
@@ -393,10 +422,15 @@ def cross_check(snaps, btprobe_batches, entity_dumps):
             info = comp_index.get(comp)
             matches.append(dict(
                 comp=comp,
+                crowd_vtable=c.get('vtable'),
+                class_proven=c.get('class_proven'),
                 local=c.get('local'),
                 target=c.get('target'),
-                target_is_actor=c.get('target_is_actor'),
+                target_has_actor_bits=c.get('target_has_actor_bits'),
+                target_is_no_actor=c.get('target_is_no_actor'),
                 kind=c.get('kind'),
+                kind_name=c.get('kind_name'),
+                state=c.get('state'),
                 members=c.get('members'),
                 entity_match=info is not None,
                 cls=info['cls'] if info else None,
@@ -409,6 +443,32 @@ def cross_check(snaps, btprobe_batches, entity_dumps):
         active_area_matches_hands_entity=area_matches_hands,
         crowd_class_matches=matches,
     )
+
+
+def crowd_owning_tar(tar, crowds, pos_tol=0.75, radius_tol=0.5):
+    """The comp whose own TarRecord (+0x288) this manager tar row is, or None.
+
+    The game appends each crowd's record at comp+0x288 to the manager tar list. A row seen right after a release is
+    usually that record: its position follows the hands entity and the release path (0x29b9660) does not unlink it; the
+    component's PrepareForRemoval does.
+    """
+    for c in crowds or []:
+        own = c.get('tar') or {}
+        if not own:
+            continue
+        if all(abs(tar['pos'][i] - own['pos'][i]) <= pos_tol for i in range(3)) and \
+           abs(tar.get('radius', 0.0) - own.get('radius', 0.0)) <= radius_tol:
+            return c.get('comp')
+    return None
+
+
+def _tag_tars(tars, crowds):
+    rows = []
+    for t in tars:
+        row = dict(t)
+        row['crowd'] = crowd_owning_tar(t, crowds)
+        rows.append(row)
+    return rows
 
 
 def summarise(data):
@@ -430,6 +490,24 @@ def summarise(data):
         for u in snap.get('unknown') or []:
             if u not in unknowns:
                 unknowns.append(u)
+        for c in snap.get('crowds') or []:
+            if c.get('complete') and not c.get('class_proven'):
+                u = f'{label}: crowd class not proven (vtable {c.get("vtable")})'
+                if u not in unknowns:
+                    unknowns.append(u)
+            if c.get('kind') not in range(len(CROWD_KINDS)):
+                u = f'{label}: crowd kind {c.get("kind")} outside 0..{len(CROWD_KINDS) - 1}'
+                if u not in unknowns:
+                    unknowns.append(u)
+            if c.get('target_has_actor_bits') != c.get('target_has_actor_bits_expected'):
+                u = (f'{label}: crowd target actor-bits flag {c.get("target_has_actor_bits")} disagrees with the '
+                     f'0x{TARGET_ACTOR_MASK:x} mask')
+                if u not in unknowns:
+                    unknowns.append(u)
+            if c.get('target_is_no_actor') != c.get('target_is_no_actor_expected'):
+                u = f'{label}: crowd NoActor flag {c.get("target_is_no_actor")} disagrees with 0x{NO_ACTOR:x}'
+                if u not in unknowns:
+                    unknowns.append(u)
     xc = cross_check(active, data.get('active_btprobe') or [], data.get('entity_dumps') or [])
     baseline = data.get('baseline')
     after = data.get('after')
@@ -444,6 +522,8 @@ def summarise(data):
         peak_tar_count=max((s.get('tar_count') or 0 for s in active if s.get('tar_status') == 'read'), default=0),
         peak_crowd_count=max((s.get('crowd_count') or 0 for s in active if s.get('crowd_status') == 'read'), default=0),
         tar_rows=tars,
+        tar_owners=[_tag_tars(s.get('tars') or [], s.get('crowds') or []) for s in active],
+        after_tar_rows=_tag_tars((after or {}).get('tars') or [], (after or {}).get('crowds') or []),
         crowd_rows=crowds,
         crowd_class_matches=xc['crowd_class_matches'],
         hands_entities_seen=xc['hands_entities'],
@@ -501,7 +581,7 @@ def _sample_btprobe(p, label, settle=0.3):
 
 def _read_entity(p, entity_hex):
     """Read-only process dump of an entity's Decima RTTI class and component table via group_play_read.py."""
-    raw = p.reader('group_play_read.py', 'entity', entity_hex)
+    raw = p.reader('group_play_read.py', 'entitydump', entity_hex)
     if p.dry:
         return None
     try:
@@ -680,7 +760,7 @@ def _sample_active_window(p, data, trigger, mark):
     # Read-only external process reads after the fast in-process burst: Decima RTTI class/component dump + bt.py.
     if O['entity_dump']:
         if p.dry:
-            p.reader('group_play_read.py', 'entity', '<hex(activeArea - 0x20)>')
+            p.reader('group_play_read.py', 'entitydump', '<hex(activeArea - 0x20)>')
         else:
             candidates = []
             for s in active_samples:
@@ -931,7 +1011,7 @@ class HunterTarProbe(Probe):
             options=dict(O),
             transitions=['area_active', 'hunt_attached (H+0x140 != 0)', 'caught (VITALS caught=1)', 'released / dead'],
             read_only_commands=['huntertar', 'btprobe list', 'handswatch on/off', 'unitcensus json lines=2000'],
-            read_only_readers=['bt.py', 'group_play_read.py entity'],
+            read_only_readers=['bt.py', 'group_play_read.py entitydump'],
             network_policy='enforce (lab proxy default; offline single copy, no online_server)',
         )
         if self.dry:

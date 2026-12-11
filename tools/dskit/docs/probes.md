@@ -164,12 +164,23 @@ runs strictly read-only A5 sampling with no `force`, `hide`, `godmode`, `huntnea
     or `VITALS known=1 dead=0 caught=1` stops the walker, holds the porter idle (`pad wait 1000`), burst-samples `huntertar`
     (`HUNTERTAR_BURST_SAMPLES` 3 every `HUNTERTAR_BURST_PERIOD` 2 s, firing immediately on a subsequent `caught=1` edge),
     takes `btprobe list` (`kind=hands` + `DSHunterCrowdComponent` + gazer rows), dumps `activeArea - 0x20` via read-only
-    `group_play_read.py entity` to cross-check `HUNTERTAR crowd comp` against Decima RTTI component classes, waits up to
-    `HUNTERTAR_POST_WAIT` (60 s) for native release, takes a post-hunt teardown snapshot (`huntertar`, `btprobe list`, optional
-    `unitcensus json lines=2000`), and disarms `handswatch off`.
+    `group_play_read.py entitydump` (the component table; `entity` is pose-only) to cross-check `HUNTERTAR crowd comp`
+    against Decima RTTI component classes, waits up to `HUNTERTAR_POST_WAIT` (60 s) for native release, takes a post-hunt
+    teardown snapshot (`huntertar`, `btprobe list`, optional `unitcensus json lines=2000`), and disarms `handswatch off`.
+- **Crowd fields**: each `HUNTERTAR crowd` row reports the pinned widths from `mod/bt_layout.h`: `vtable`/`class`
+  prove the component is `DSHunterCrowdComponent` (base + `0x3da7f58`); `target` is the start
+  request's `u32` actor id and `actorbits` is the game's own `(id & 0x1fe000) != 0` test (`0` means no target; `noactor`
+  separately says whether it is `0x1fffff`); `kind` is the **one-byte** `DSHunterManagerResource` selector (`0` normal,
+  `1` blocker, `2` gold, `3` catcher, `4` hideo) with `kindname`; `state` is `+0x108`; `flag` is `+0x151`. The old 32-bit
+  read at `+0x150` also included uninitialised `+0x153`, which is where a live `0x41000000` came from, not a float kind.
+  `tarpos/tarradius/tarheight` are the crowd's own `TarRecord` at `+0x288`, the record the game appends to the manager
+  tar list; it is unlinked only by the component's `OnMsgPrepareForRemoval`, so a tar row can still be present right
+  after the crowd is released.
 - **Report**: `<evidence>/probe-TAG-huntertar.json` stores `huntertar` (raw parsed snapshots, `btprobe` batches, `entity_dumps`,
   walks) and `huntertar_summary` (`transitions_seen`, `nonempty_tar_observed`, `nonempty_crowd_observed`, `peak_tar_count`,
-  `peak_crowd_count`, `crowd_class_matches`, `refusals`, `unknowns`).
+  `peak_crowd_count`, `crowd_class_matches`, `tar_owners`, `after_tar_rows`, `refusals`, `unknowns`). `tar_owners` /
+  `after_tar_rows` tag each manager tar row with the crowd `comp` whose own `TarRecord +0x288` it matches. A crowd kind
+  outside `0..4`, an unproven crowd class, or a line whose actor flags disagree with the mask is recorded in `unknowns`.
 - **Launch and dry check**:
   ```sh
   dskit probe huntertar TAG --dry     # game-free plan check (no launch, no writes)

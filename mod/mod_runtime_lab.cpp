@@ -109,10 +109,15 @@ namespace mod_runtime {
         note(("HUNTERTAR crowds "+std::string(mod::huntertar::listReadName(snap->crowdList))+
               " count="+std::to_string(snap->crowdCount)+" read="+std::to_string(snap->crowds.size())+"\n").c_str());
         for(size_t i=0;i<snap->crowds.size();++i){const auto& c=snap->crowds[i];std::ostringstream r;
-            r<<"HUNTERTAR crowd "<<i<<" comp=0x"<<std::hex<<c.comp<<std::dec<<" local="<<(c.local?1:0)
+            r<<"HUNTERTAR crowd "<<i<<" comp=0x"<<std::hex<<c.comp<<" vtable=0x"<<c.vtable<<std::dec
+             <<" class="<<(c.classProven?"proven":"unknown")<<" local="<<(c.local?1:0)
              <<(c.localKnown?"":" (unknown)")<<" complete="<<(c.complete?1:0)<<" target=0x"<<std::hex<<c.target
-             <<std::dec<<" kind="<<c.kind<<" members="<<c.members<<" centre="<<std::fixed<<std::setprecision(2)
-             <<c.centre[0]<<","<<c.centre[1]<<","<<c.centre[2]<<" radius="<<c.radius<<"\n";note(r.str().c_str());}
+             <<std::dec<<" actorbits="<<(c.targetHasActorBits?1:0)<<" noactor="<<(c.targetIsNoActor?1:0)<<" kind="<<unsigned(c.kind)
+             <<" kindname="<<mod::huntertar::crowdKindName(c.kind)<<" state="<<unsigned(c.state)
+             <<" flag="<<unsigned(c.flag)<<" members="<<c.members<<" centre="<<std::fixed<<std::setprecision(2)
+             <<c.centre[0]<<","<<c.centre[1]<<","<<c.centre[2]<<" radius="<<c.radius
+             <<" tarpos="<<c.ownTar.pos[0]<<","<<c.ownTar.pos[1]<<","<<c.ownTar.pos[2]
+             <<" tarradius="<<c.ownTar.radius<<" tarheight="<<c.ownTar.height<<"\n";note(r.str().c_str());}
         if(snap->gazerKnown){std::ostringstream g;
             g<<"HUNTERTAR gazer manager=0x"<<std::hex<<snap->gazerManager<<std::dec<<" voidout=0x"
              <<std::hex<<snap->voidoutResource<<std::dec<<" concentration="<<snap->concentration<<"\n";note(g.str().c_str());}

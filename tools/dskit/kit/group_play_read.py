@@ -6,7 +6,9 @@ mod_status export. This requires CREATE_THREAD/VM_OPERATION/VM_WRITE as well as
 read access: only a temporary thunk and JSON buffer are written, never gameplay
 state. Exact process creation time is checked before the call. A timeout fails
 closed and leaves the buffer allocated until the recorded game is stopped.
-PID camera|body|struggle|probe|stack|cameraprobe|entity [ENTITY_HEX] and the watch modes use query/read access only.
+PID camera|body|struggle|probe|stack|cameraprobe|entity|entitydump [ENTITY_HEX] and the watch modes use query/read access
+only. `entity` prints only the pose; `entitydump` reads the Decima class, the component table (each component's address,
+class and owner) and the entity's type-id table, which is what a component-pointer cross-check needs.
 Isolated Windows Python (-I) needs this folder explicitly on sys.path.
 """
 import argparse
@@ -438,7 +440,7 @@ def clock_gap(pair):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('pid', type=int)
-    p.add_argument('kind', choices=('status', 'camera', 'body', 'struggle', 'probe', 'stack', 'cameraprobe', 'entity', 'watchbody', 'watchstruggle', 'watchprobe'))
+    p.add_argument('kind', choices=('status', 'camera', 'body', 'struggle', 'probe', 'stack', 'cameraprobe', 'entity', 'entitydump', 'watchbody', 'watchstruggle', 'watchprobe'))
     p.add_argument('extra', nargs='*'); p.add_argument('--stop', help='owned watcher stop file'); args = p.parse_args()
     if args.kind == 'status':
         if len(args.extra) not in (1, 3): p.error('status requires CREATED_HEX [PID2 CREATED2_HEX]')
@@ -504,9 +506,10 @@ def main():
                         previous = signature
                     time.sleep(.05)
                 return
-            functions = dict(camera=camera, body=body, struggle=struggle, probe=probe, stack=camera_stack, cameraprobe=camera_probe, entity=entity_pose)
-            extra = [int(args.extra[0], 16)] if args.kind in ('body', 'entity') and len(args.extra) == 1 else []
-            if args.kind in ('body', 'entity') and not extra: p.error(args.kind + ' requires ENTITY_HEX')
+            functions = dict(camera=camera, body=body, struggle=struggle, probe=probe, stack=camera_stack,
+                             cameraprobe=camera_probe, entity=entity_pose, entitydump=entity_dump)
+            extra = [int(args.extra[0], 16)] if args.kind in ('body', 'entity', 'entitydump') and len(args.extra) == 1 else []
+            if args.kind in ('body', 'entity', 'entitydump') and not extra: p.error(args.kind + ' requires ENTITY_HEX')
             print(json.dumps(functions[args.kind](process.read, process.base, *extra)))
         finally: process.close()
 

@@ -112,6 +112,25 @@ bool crowdIsLocal(uint64_t compAreaRef, uint64_t activeArea) {
 #endif
 }
 
+bool crowdTargetHasActorBits(uint32_t target) {
+#ifdef MUTANT_HUNTERTAR_TARGET_ANY
+    return target != game::GameActor::NoActor;   // the old guess: any non-sentinel value is an actor
+#else
+    return (target & game::HunterCrowd::TargetActorMask) != 0;   // 0x29d925b: test dword [comp+0x140], 0x1fe000
+#endif
+}
+
+const char* crowdKindName(uint8_t kind) {
+    switch (kind) {
+        case game::HunterCrowd::KindNormal: return "normal";
+        case game::HunterCrowd::KindBlocker: return "blocker";
+        case game::HunterCrowd::KindGold: return "gold";
+        case game::HunterCrowd::KindCatcher: return "catcher";
+        case game::HunterCrowd::KindHideo: return "hideo";
+    }
+    return "unknown";
+}
+
 std::optional<uint32_t> CrowdTargetHold::begin(uint64_t crowdComp, uint32_t curTarget, uint64_t worldEpoch,
                                                 const CrowdIdentity& at) {
 #ifndef MUTANT_HUNTERTAR_HOLD_REBEGIN
@@ -313,17 +332,35 @@ std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler& s, ui
                                 const uint64_t comp = entry - game::HunterCrowd::EntryOffset;
                                 CrowdInfo ci;
                                 ci.comp = comp;
+                                bool complete = readVal(s, comp, ci.vtable);
+#ifdef MUTANT_HUNTERTAR_CROWD_CLASS_ANY
+                                ci.classProven = true;   // the mutant accepts any first qword as the class
+#else
+                                ci.classProven = ci.vtable == base + game::HunterCrowd::Vtable;
+#endif
                                 uint64_t areaRef = 0;
                                 bool areaRead = readVal(s, comp + game::HunterCrowd::AreaRef, areaRef);
                                 ci.localKnown = areaRead && snap.activeAreaKnown;
                                 ci.local = ci.localKnown && crowdIsLocal(areaRef, snap.activeArea);
-                                bool complete = true;
+                                complete &= readVal(s, comp + game::HunterCrowd::State, ci.state);
                                 complete &= readVal(s, comp + game::HunterCrowd::Target, ci.target);
-                                complete &= readVal(s, comp + game::HunterCrowd::Kind, ci.kind);
+#ifdef MUTANT_HUNTERTAR_KIND_WIDE
+                                // The mutant reads the whole dword and keeps its high byte: that is the old 32-bit
+                                // over-read (live 0x41000000 printed +0x153 = 0x41 as the kind), not the field.
+                                uint32_t wideKind = 0;
+                                complete &= readVal(s, comp + game::HunterCrowd::Kind, wideKind);
+                                ci.kind = static_cast<uint8_t>(wideKind >> 24);
+#else
+                                complete &= readVal(s, comp + game::HunterCrowd::Kind, ci.kind);   // one byte
+#endif
+                                complete &= readVal(s, comp + game::HunterCrowd::Flag, ci.flag);
                                 complete &= readVal(s, comp + game::HunterCrowd::Outside, ci.outside);
                                 complete &= readVal(s, comp + game::HunterCrowd::Centre, ci.centre);
                                 complete &= readVal(s, comp + game::HunterCrowd::Radius, ci.radius);
                                 complete &= readVal(s, comp + game::HunterCrowd::Members, ci.members);
+                                complete &= readVal(s, comp + game::HunterCrowd::OwnTar, ci.ownTar);
+                                ci.targetHasActorBits = crowdTargetHasActorBits(ci.target);
+                                ci.targetIsNoActor = ci.target == game::GameActor::NoActor;
                                 ci.complete = complete && areaRead;
                                 if (!ci.complete)
                                     snap.unknown.emplace_back("crowd[" + std::to_string(i) +

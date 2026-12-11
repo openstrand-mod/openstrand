@@ -15539,7 +15539,10 @@ Verified in build 13300582 (from Stranded Together, native/mod/bt_tar.cpp, bt_hu
 | `0x280aebb`, `0x280aedd` | Locomotion tar read inside `0x28097c0`: loads `[0x7becbd0]`, tests non-null, calls `0x29be1f0` without checking `+0x138` | Confirmed (disassembly). |
 | `0x29b8d60` | Hunt start `(hm, const double pos[3], ...)` — returns 0 if `hm+0x138 == 0`, locks `+0x128`, requires `hm+0x140 != 0` | Confirmed (decompile). |
 | `0x29c49d0` | Hunt FOUND handler | Confirmed (decompile). |
-| `HunterCrowd` (`comp = entry - 0x230`) | area ref `+0x48` (local when `comp+0x48 == hm+0x140 - 0x20`), target actor id `+0x140`, kind `+0x150`, outside `+0x228`, centre `f64[3]` `+0x260`, radius `f32` `+0x278`, members `+0x2b0` | Confirmed (`0x29b44f0` initializes `[rdi+0x140] = 0x1fffff`, `GameActor::NoActor`). |
+| `HunterCrowd` (`comp = entry - 0x230`, a `DSHunterCrowdComponent`, RTTI vtable `0x3da7f58`) | area ref `+0x48` (local when `comp+0x48 == hm+0x140 - 0x20`); state `u8 +0x108` (0 start, 1 follow, 2 waiting, 3 removal); target `u32 +0x140`; kind `u8 +0x150`; request flag `u8 +0x151`; outside `u8 +0x228`; centre `f64[3] +0x260`; radius `f32 +0x278`; max/outside radius `f32 +0x280`; own `TarRecord +0x288`; member count `i32 +0x2b0`, member pointers `+0x2c0` | Confirmed. `0x29b44f0` initializes `+0x140` to `0x1fffff` (`GameActor::NoActor`). The start handler `0x29beb50` copies 32 request bytes to `+0x128` (pos, then target at `+0x18`) and 16 bytes to `+0x148` (Ref at `+0x20`, kind at `+0x28`, flag at `+0x29`). `0x29b9180` uses request `+0x28` as the `DSHunterManagerResource` selector. |
+| `HunterCrowd` target `+0x140` | `u32` actor id from the start request. The game's own test is `(id & 0x1fe000) != 0` (`0x29d925b`), not `id != NoActor`: `0` has no actor bits (the crowd follows the local player), while `0x1fffff` also has them. The callback `0x29e29e0` copies it to `+0x1f8`. | Confirmed (disassembly `0x29d925b`, `0x29e29e0`). Live target `0` is therefore "no target actor", not a valid actor id. |
+| `HunterCrowd` kind `+0x150` | One `u8` resource selector: `0` Normal, `1` Blocker, `2` Gold, `3` Catcher, `4` Hideo (`DSHunterManagerResource +0x20/+0x28/+0x30/+0x38/+0x40`). `0x29b8b50` passes `3`, the gazer path `0x29b8f80` passes `4`, `0x29b8d60` passes `0`..`2`. `0x29e29e0`/`0x29e5d50` branch on `3` and `4`; `MsgDsNotify` removes a kind-4 crowd when its target matches. | Confirmed. `+0x151` is a separate flag byte, `+0x152` another; the ctor only zeroes a word at `+0x150` and a byte at `+0x152`, so a 32-bit read at `+0x150` includes uninitialised `+0x153` and is not a type. Live `0x41000000` was that over-read (kind byte 0, `+0x153` 0x41), not a float. |
+| `HunterCrowd` outside `+0x228`, centre/radius and own tar | `0x29e29e0` sets `+0x228` when the centre is farther than `+0x278` from the target actor, fills `+0x288` (`TarRecord`: pos three `f64`, radius `f32` = `+0x110 * 10`, height `f32` = `+0x114`) from the component's `StaticMeshInstance`, and `0x29beb50` appends `+0x288` to `hm+0xc0/+0xd0`. `0x29e5d50` uses the centre/radius/member count to spawn and maintain members. The release path `0x29b9660` does not unlink the record; the component's `OnMsgPrepareForRemoval` handler `0x29d1290` swap-removes `comp+0x288` from `hm+0xd0` under `hm+0x130`. | Confirmed (`0x29e29e0`, `0x29beb50`, `0x29e5d50`, `0x29d1290`). A tar row seen after a release is the crowd's own record at `comp+0x288` until the component is destroyed. |
 | `GazerManager` `[image+0x7bebec0]` extra fields | voidout resource `+0x68`, concentration `+0x230`, field map `+0x1750`; gazer trigger config ptr is on `DSGazerGameActor+0x388` (trigger radius `f32` at `+0x98`) | Confirmed (`+0x68` and `DSGazerGameActor+0x388 -> +0x98` confirmed in `DSGazerGameActor::vfunc_28` `0x2995210`). |
 
 The read-only lab observer (`huntertar`, `mod/huntertar.*`; opt-in with `puppet_probe`) takes one bounded snapshot:
@@ -15548,11 +15551,13 @@ lists are read only on the game thread and only after `TryAcquireSRWLockShared` 
 `hm+0x128` (hunt/crowd); a busy or unavailable lock is refused, never waited on, and the row says `busy`, `no_lock`,
 `not_game_thread`, `bad_count`, `bad_array` or `lock_unreadable`. `HunterManager` is built inline with no RTTI/vtable, so the observer
 cannot prove the manager's class; the snapshot reports `class=unknown` and treats only the guarded reads as evidence.
-It makes no writes and does not arm the crowd target hold.
+It makes no writes and does not arm the crowd target hold. The crowd row reports the fields with their pinned widths
+(`vtable`/`class` against `DSHunterCrowdComponent`, `state`, `actorbits`, `noactor`, the byte `kind` and its name,
+`flag`, centre/radius, member count and the crowd's own tar record), so a wide read cannot turn `+0x153` into a kind.
 
 Live observation case for nonempty tar and crowd records: `dskit probe huntertar TAG` (`tools/dskit/kit/probe_huntertar.py`;
 `--dry` checks the plan without a game). On one disposable copy (`ep3-28h`, BT area `668 252 175`, timed non-saved `rain 900`,
 enforced network policy, no `godmode`/`huntnear`/forced writes), it captures a pre-hunt baseline, walks into `lod 2` gazers until
 `HANDSWATCH` reports `attached 0x[1-9a-f]+` (`H+0x140 != 0`) or `VITALS known=1 dead=0 caught=1`, burst-samples `huntertar` and
-`btprobe list`, cross-checks `HUNTERTAR crowd comp` against `group_play_read.py entity <activeArea - 0x20>`, and captures
-post-hunt teardown.
+`btprobe list`, cross-checks `HUNTERTAR crowd comp` against `group_play_read.py entitydump <activeArea - 0x20>` (the
+component table; `entity` alone is pose-only and cannot match a component pointer), and captures post-hunt teardown.

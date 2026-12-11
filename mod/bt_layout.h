@@ -25,11 +25,29 @@ constexpr uint64_t Hands=0x00,Strength=0x04,Dir=0x08,Level=0x10,Grab=0x14,CrowdC
     Tars=0xd0,HuntLock=0x128,TarLock=0x130,Resource=0x138,CrowdWeak=0x140,Gold=0x244;
 constexpr int TarCapacity=10;
 }
-// One hunter crowd component (comp = hm+0x58[i] - 0x230): local when comp+0x48 == area - 0x20; target actor id +0x140
-// (0x1fffff = GameActor::NoActor), kind +0x150, outside +0x228, centre f64[3] +0x260, radius f32 +0x278, members +0x2b0.
+// One hunter crowd component (comp = hm+0x58[i] - 0x230), a DSHunterCrowdComponent (RTTI vtable 0x3da7f58). Local when
+// comp+0x48 == area - 0x20. Field types come from the start request handler 0x29beb50, the hunt requests 0x29b8b50 /
+// 0x29b8d60 / 0x29b8f80 and the crowd callbacks 0x29e29e0 / 0x29e5d50 (build 13300582):
+//   +0x108 u8  crowd state (0 start, 1 follow, 2 waiting, 3 removal; removal sets 2);
+//   +0x140 u32 target actor id from the start request. The game tests it with TargetActorMask, not against NoActor:
+//         (id & 0x1fe000) == 0 means "no target actor" (0 included), 0x1fffff is the ctor's NoActor sentinel;
+//   +0x150 u8  kind: the DSHunterManagerResource resource selector 0 Normal, 1 Blocker, 2 Gold, 3 Catcher, 4 Hideo.
+//         It is ONE byte: +0x151 is the request flag and +0x152 another flag, so a 32-bit read at +0x150 includes
+//         bytes the ctor does not initialise (0x153) and is meaningless;
+//   +0x151 u8  start-request flag (0x29b8d60 writes 1 for the blocker/forced request path);
+//   +0x228 u8  outside bool: 0x29e29e0 sets it when the centre is farther than radius from the target actor;
+//   +0x260 f64[3] centre; +0x278 f32 radius; +0x280 f32 maximum/outside radius (ctor 1e6);
+//   +0x288 TarRecord the crowd's own tar record: 0x29e29e0 fills pos/radius/height from the component's
+//         StaticMeshInstance and 0x29beb50 appends it to hm+0xc0/+0xd0. The release path 0x29b9660 leaves it in the
+//         list; the component's PrepareForRemoval handler 0x29d1290 swap-removes it, so a row can be seen between a
+//         release and the component's destruction;
+//   +0x2b0 i32 member count; +0x2c0 array of member component pointers.
 namespace HunterCrowd {
-constexpr uint64_t EntryOffset=0x230,AreaRef=0x48,AreaRefOffset=0x20,Target=0x140,Kind=0x150,Outside=0x228,
-    Centre=0x260,Radius=0x278,Members=0x2b0;
+constexpr uint64_t Vtable=0x3da7f58;   // DSHunterCrowdComponent RTTI vtable; the component itself has a class check
+constexpr uint64_t EntryOffset=0x230,AreaRef=0x48,AreaRefOffset=0x20,State=0x108,Target=0x140,Kind=0x150,
+    Flag=0x151,Outside=0x228,Centre=0x260,Radius=0x278,MaxRadius=0x280,OwnTar=0x288,Members=0x2b0;
+constexpr uint32_t TargetActorMask=0x1fe000;
+constexpr uint8_t KindNormal=0,KindBlocker=1,KindGold=2,KindCatcher=3,KindHideo=4,KindMax=KindHideo;
 }
 // One tar record in HunterManager::Tars (stride 0x20): f64 pos[3] +0x00, f32 radius +0x18, f32 height +0x1c.
 namespace TarRecordLayout {
