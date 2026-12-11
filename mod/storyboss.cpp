@@ -505,6 +505,31 @@ void StoryBoss::noteHit(Hit h,uint64_t now){
     ring_.push_back({h,now});++counters_.hitsSent;
 }
 
+unsigned StoryBoss::activePlayers(uint64_t now) const {
+    if(role_!=Role::Owner)return 0;
+    unsigned players=1;
+    for(auto& [id,vi]:visitors_)if(now<vi.lastHeardAt+VisitorFreshMs)++players;
+    return players;
+}
+
+float StoryBoss::activeDamageScale(uint64_t now) const {
+#ifdef MUTANT_STORYBOSS_SCALE_OFF
+    (void)now;return 1.f;
+#else
+#ifdef MUTANT_STORYBOSS_SCALE_VISITOR
+    if(!settings_.scale||role_==Role::None)return 1.f;
+    const unsigned players=role_==Role::Owner?activePlayers(now):2u;
+    return mod::bossmirror::damageScale(players);
+#else
+    if(role_!=Role::Owner)return 1.f;
+#ifndef MUTANT_STORYBOSS_SCALE_IGNORE_CONFIG
+    if(!settings_.scale)return 1.f;
+#endif
+    return mod::bossmirror::damageScale(activePlayers(now));
+#endif
+#endif
+}
+
 void StoryBoss::takeHits(const Report& r,VisitorInfo& v,uint64_t source,const Local& l,uint64_t now){
     namespace mb=mod::bossmirror;
     if(!settings_.hits||parts_.empty()||!isHumanKind(kind_))return;
@@ -536,10 +561,8 @@ void StoryBoss::takeHits(const Report& r,VisitorInfo& v,uint64_t source,const Lo
         std::array<double,3> at=l.hasBossPos?l.bossPos:std::array<double,3>{};
         for(unsigned k=0;k<3;++k)at[k]+=h.offset[k];
         Hit scaled=h;
-        if(settings_.scale){
-            unsigned players=1;for(auto& [id,vi]:visitors_)if(now<vi.lastHeardAt+VisitorFreshMs)++players;
-            scaled.amount=h.amount*mb::damageScale(players);
-        }
+        const float s=activeDamageScale(now);
+        if(s<1.f)scaled.amount=h.amount*s;
         if(api_.applyHit(parts_[0],scaled,at)){++counters_.hitsApplied;
             log_("STORYBOSS player "+std::to_string(source)+"'s hit (attack "+std::to_string(h.attack)+") applied through the game's hit path\n");}
         else{++counters_.hitsRefused;log_("STORYBOSS player "+std::to_string(source)+"'s hit did not deliver\n");}

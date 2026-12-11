@@ -12,16 +12,28 @@
 #include <string>
 
 namespace mod::bossmirror {
-struct GlueSettings {bool mirror=true,hits=true,finish=true;};
+struct GlueSettings {bool mirror=true,hits=true,finish=true,scale=true;};
+// Pure decision for arming A4 applier-level scaling on the owner's native Cliff/Higgs boss.
+struct ScalePlan {
+    bool active=false;
+    Kind kind=Kind::Cliff;
+    uint64_t target=0;                     // Cliff: actor (comp+0x60); Higgs: entity (comp+0x48)
+    float factor=1.f;
+    unsigned players=0;
+};
+ScalePlan scalePlanFor(bool scaleEnabled,bool hookInstalled,storyboss::Role role,const storyboss::Local& l,unsigned players,float factor);
 class Glue {
 public:
     Glue(discovery::Sampler&,GlueSettings,std::function<void(const std::string&)> log);
+    ~Glue();
     // The pieces of the story boss API this adds (empty when the game's calls differ).
     std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array<double,3>&)> applyHit();
     std::function<bool(const storyboss::Part&)> finishPart();
     std::function<bool(const bts::Catcher&)> finishCatcher();
     // Each story boss look: fills the owner's frame in `l`, drives a visitor's copy, takes captured hits. cutscene: a cutscene plays.
     void tick(storyboss::Local& l,storyboss::StoryBoss&,uint64_t now,bool cutscene);
+    // Syncs A4 applier-level damage scaling with the current StoryBoss ownership and fresh-visitor count (called before and after StoryBoss::tick).
+    void syncScale(const storyboss::Local& l,const storyboss::StoryBoss&,uint64_t now);
     // Every look: repeats the finishing hits of catchers still living, and the real defeat of a visitor's copy.
     void finishTick(uint64_t now);
     // Lab: one hit on `entity` through the game's own path (the copy's applier then sees it like a weapon's hit).
@@ -39,5 +51,6 @@ private:
     struct Defeat {Kind kind=Kind::Cliff;uint64_t actor=0,entity=0,nextAt=0;unsigned tries=0;bool on=false;} defeat_;
     bool hookTried_=false;
     bool applyTold_=false;
+    ScalePlan scaleLast_;
 };
 }

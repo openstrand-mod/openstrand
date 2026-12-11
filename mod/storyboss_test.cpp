@@ -293,6 +293,28 @@ static void relayedHits(){
     own.game.mirror=m;
     // the crowd: with one visitor in the fight the hit counts 1/1.5 of what it did in the visitor's game
     CHECK(own.game.hitsApplied.empty()||std::fabs(own.game.hitsApplied[0].amount-12.5f/1.5f)<0.01f);
+    CHECK(own.boss->activePlayers(s.clock(own))==2&&std::fabs(own.boss->activeDamageScale(s.clock(own))-1.f/1.5f)<1e-5f);
+    CHECK(vis.boss->activePlayers(s.clock(vis))==0&&vis.boss->activeDamageScale(s.clock(vis))==1.f);
+    // A second visitor brings activePlayers to 3 -> scale 0.5; with group_boss_scale off the owner stays at 1.0.
+    {Sim q;storyboss::Settings off=humans;off.scale=false;
+     auto& o3=q.add(20,{2,0,0},humans);auto& v3a=q.add(21,{10,0,0},humans);auto& v3b=q.add(22,{14,0,0},humans);
+     q.run(1000);
+     for(auto* p:{&o3,&v3a,&v3b}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCliff,1,true,false);p->game.mirror=m;p->game.bossLife=500;}
+     q.run(2500);
+     CHECK(o3.boss->role()==storyboss::Role::Owner&&v3a.boss->joined()&&v3b.boss->joined());
+     CHECK(o3.boss->activePlayers(q.clock(o3))==3&&std::fabs(o3.boss->activeDamageScale(q.clock(o3))-0.5f)<1e-5f);
+     CHECK(v3a.boss->activeDamageScale(q.clock(v3a))==1.f&&v3b.boss->activeDamageScale(q.clock(v3b))==1.f);
+     // Visitors going silent past VisitorFreshMs returns solo scale 1.0.
+     v3a.gone=true;v3b.gone=true;q.run(storyboss::VisitorFreshMs+500);
+     CHECK(o3.boss->activePlayers(q.clock(o3))==1&&o3.boss->activeDamageScale(q.clock(o3))==1.f);
+     // Scale explicitly disabled: stays 1.0 even with a fresh visitor.
+     Sim r;auto& oOff=r.add(30,{2,0,0},off);auto& vOff=r.add(31,{10,0,0},off);r.run(1000);
+     for(auto* p:{&oOff,&vOff}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCliff,1,true,false);p->game.mirror=m;p->game.bossLife=500;}
+     r.run(2500);
+     CHECK(oOff.boss->role()==storyboss::Role::Owner&&vOff.boss->joined());
+     CHECK(oOff.boss->activePlayers(r.clock(oOff))==2&&oOff.boss->activeDamageScale(r.clock(oOff))==1.f);
+     vOff.boss->noteHit(aHit(0),r.clock(vOff));r.run(1500);
+     CHECK(oOff.game.hitsApplied.size()==1&&std::fabs(oOff.game.hitsApplied[0].amount-12.5f)<0.01f);}
     // the lethal guard: a hit while the boss's life is at 1 is refused unless group_boss_hits_lethal
     own.game.bossLife=1;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
     own.game.bossLife=500;

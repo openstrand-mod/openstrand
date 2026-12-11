@@ -974,9 +974,9 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         return nullptr;
 #else
-        if(!bossGlue&&!bossGlueTried&&sampler&&(config.groupBossMirror||config.groupBossHits||config.groupBossFinish)){
+        if(!bossGlue&&!bossGlueTried&&sampler&&(config.groupBossMirror||config.groupBossHits||config.groupBossFinish||config.groupBossScale)){
             bossGlueTried=true;
-            mod::bossmirror::GlueSettings g;g.mirror=config.groupBossMirror;g.hits=config.groupBossHits;g.finish=config.groupBossFinish;
+            mod::bossmirror::GlueSettings g;g.mirror=config.groupBossMirror;g.hits=config.groupBossHits;g.finish=config.groupBossFinish;g.scale=config.groupBossScale;
             bossGlue=std::make_unique<mod::bossmirror::Glue>(*sampler,g,[this](const std::string& row){note(row.c_str());});
         }
         return bossGlue.get();
@@ -1024,6 +1024,9 @@ namespace mod_runtime {
         if(auto* g=bossGlueGet())g->tick(l,*storyBoss,now,cache.gated);   // the owner's frame in l; a visitor's copy; hits captured since
 #endif
         storyBoss->tick(l,crowd->client(),now);
+#ifndef MOD_FAKE_NETWORK
+        if(auto* g=bossGlueGet())g->syncScale(l,*storyBoss,now);   // refresh A4 applier scale after new reports/role changes, before OnMsgEntityUpdate
+#endif
 #ifndef MOD_FAKE_NETWORK
         // The actor units once per refused BossBattle, when it is refused (not while a fight is still starting).
         if(storyBoss->counters().refusedUnknown!=refusedBefore&&!storyBossUnitsDumped){

@@ -156,15 +156,18 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   point within 8 m of the boss, the boss not dead, asleep, immune or in phase 3, at most 10 hits a second from one visitor, and, unless
   `group_boss_hits_lethal`, not when the boss's life is at 1 or less. A hit that passes is applied through the game's own path
   (`damageapply.h`: an attack context, one DamageInfo, the boss's `OnHit`), so the game's damage, stagger and credit rules run. With
-  `group_boss_scale` the amount counts for 1/(1+0.5(n-1)) when n players share the boss (`damageScale`), so a crowd does not end the
-  one boss as fast as one player; the owner's own hits are not scaled.
+  `group_boss_scale`, when n >= 2 players share the boss (`damageScale`: 1/(1+0.5(n-1)), floor 0.1), the owner's applier detours
+  (`0x2fb6fb0` Cliff `entry+0x00`, `0x2fea2e0` Higgs `entry+0x40`, leaving Higgs phase-2 special `kind == 6` untouched) scale the
+  native life-damage entry for the owner's active Cliff or Higgs actor/entity (both bosses ignore `DamageInfo.amount` and derive damage
+  from the attack id). Solo fights, visitors, unrelated actors, disabled `group_boss_scale` and unpinned builds pass untouched. Static
+  and game-free fake oracle verified; not yet verified live.
 - **The finish** (`group_boss_finish`). A visitor whose damage reaches the end of a catcher's life used to leave it at the 0.05 percent floor
   (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
   attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
   The Titan has the same path but the static check only; it is not different code.
 - **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names) on this game's own Cliff or Higgs through the game's hit path: on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`.
-- **Tests.** `bossmirror_rules_test.cpp` (5 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
-  (the DamageInfo sequence over a fake memory, 3 mutants), and the hit, mirror and finish cases of `storyboss_test.cpp` and
+- **Tests.** `bossmirror_rules_test.cpp` (8 mutants), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling fake oracle, 8 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
+  (the DamageInfo sequence over a fake memory, 4 mutants), and the hit, mirror and finish cases of `storyboss_test.cpp` and
   `fights_test.cpp` (`FIGHT_FINISH_OFF`).
 - **Live checks** (1, 2 and 3 run on 2026-12-10; the results are in `mod/game_offsets.md`; 4 to 6 not run; check 2's mapping was disproved: the amount is ignored, the attack decides the damage): (1) a visitor's Cliff freezes on `Occupied{1}`, follows the owner and is released on `Occupied{0}`; (2) a relayed
   applier-level damage through `DamageInfo.amount` takes the same life off the owner's boss as it took in the visitor's game (the mapping

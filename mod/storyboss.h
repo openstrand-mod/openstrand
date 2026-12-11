@@ -260,6 +260,10 @@ public:
     uint32_t fight() const {return fight_;}
     uint8_t kind() const {return kind_;}
     bool joined() const {return role_==Role::Visitor&&joined_;}
+    // Players currently sharing this fight when this game owns it (1 owner + fresh visitors); 0 when not owning.
+    unsigned activePlayers(uint64_t now) const;
+    // A4: damage scale for this owner's boss now (1.0 when not owning, scale off, or alone).
+    float activeDamageScale(uint64_t now) const;
     const Counters& counters() const {return counters_;}
     const hostile::DamageLedger& damage() const {return damage_;}
     // A visitor: a hit this game's player landed on its copy (the applier detour captured it); it rides in the next reports.

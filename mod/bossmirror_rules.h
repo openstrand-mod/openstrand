@@ -248,8 +248,8 @@ inline HitR hitGate(const HitIn& h){
 #endif
     return HitR::Applied;
 }
-// A4: what one relayed hit counts for when `players` fight the boss (the owner and the visitors still in the fight): the boss's life
-// is one for all of them, so a hit from a crowd must not end it as fast as a lone player's. 1 for one player, 1/(1+k(n-1)) after (k 0.5:
+// A4: what one hit counts for when `players` fight the boss (the owner and the visitors still in the fight): the boss's life
+// is one for all of them, so a crowd must not end it as fast as a lone player. 1 for one player, 1/(1+k(n-1)) after (k 0.5:
 // two players 0.67, three 0.5, ten 0.18); never below 0.1.
 inline constexpr float ScaleStep=0.5f,ScaleMin=0.1f;
 inline float damageScale(unsigned players){
@@ -260,6 +260,23 @@ inline float damageScale(unsigned players){
 #else
     (void)players;return 1.f;
 #endif
+}
+// Sanitizes an applier damage scale: a valid reduction stays in [ScaleMin, 1.0]; non-finite, <= 0 or >= 1 becomes a no-op (1.0).
+inline float sanitizeScale(float s){
+#ifndef MUTANT_MIRROR_SCALE_CLAMP
+    if(!std::isfinite(s)||s<=0.f||s>=1.f)return 1.f;
+    return s<ScaleMin?ScaleMin:s;
+#else
+    return s;
+#endif
+}
+// Scales one positive finite life-damage value by a sanitized scale in (0, 1]; non-positive, non-finite, scale >= 1, or
+// underflow to zero returns the original unchanged (a positive hit never vanishes).
+inline float scaleDamage(float damage,float scale){
+    const float s=sanitizeScale(scale);
+    if(s>=1.f||!std::isfinite(damage)||!(damage>0.f))return damage;
+    const float out=damage*s;
+    return std::isfinite(out)&&out>0.f?out:damage;
 }
 // With the lethal guard on, the most life damage one hit may do so that the boss's life stays at 1 or more (the applier detour caps
 // the entry to it). coef: the life function's largest multiplier (100 when unreadable).

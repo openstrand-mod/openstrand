@@ -4,17 +4,53 @@
 #include "providers.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 namespace mod::bossmirror {
 namespace {
 bool human(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs||kind==ds::broadcast::StoryBossCliff;}
 Kind kindOf(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs?Kind::Higgs:Kind::Cliff;}
+Kind otherKind(Kind k){return k==Kind::Cliff?Kind::Higgs:Kind::Cliff;}
 constexpr unsigned DefeatTries=5;
 constexpr uint64_t DefeatWaitMs=1000;
+}
+ScalePlan scalePlanFor(bool scaleEnabled,bool hookInstalled,storyboss::Role role,const storyboss::Local& l,unsigned players,float factor){
+    ScalePlan plan;
+    if(!scaleEnabled||!hookInstalled||role!=storyboss::Role::Owner||!human(l.kind)||l.parts.empty())return plan;
+    const auto& p=l.parts[0];
+    if(!p.humanActor||!p.humanEntity)return plan;
+    const float s=sanitizeScale(factor);
+    if(players<=1||!(s<1.f))return plan;
+    plan.active=true;
+    plan.kind=kindOf(l.kind);
+    plan.target=hook::scaleTargetOf(plan.kind,p.humanActor,p.humanEntity);
+    plan.factor=s;
+    plan.players=players;
+    return plan;
 }
 Glue::Glue(discovery::Sampler& s,GlueSettings g,std::function<void(const std::string&)> log):s_(s),settings_(g),log_(log?std::move(log):[](const std::string&){}){
     try{ops_=damageapply::nativeOps(s_);ready_=true;}
     catch(const std::exception& e){log_(std::string("BOSSMIRROR the game's hit path is not available: ")+e.what()+"\n");}
+}
+Glue::~Glue(){
+    hook::scale(Kind::Cliff,0,1.f);hook::scale(Kind::Higgs,0,1.f);
+    if(engine_)hook::watch(engineKind_,0);
+}
+void Glue::syncScale(const storyboss::Local& l,const storyboss::StoryBoss& sb,uint64_t now){
+    const ScalePlan plan=scalePlanFor(settings_.scale,hook::installed(),sb.role(),l,sb.activePlayers(now),sb.activeDamageScale(now));
+    if(plan.active){
+        hook::scale(otherKind(plan.kind),0,1.f);
+        hook::scale(plan.kind,plan.target,plan.factor);
+        if(!scaleLast_.active||scaleLast_.kind!=plan.kind||scaleLast_.target!=plan.target||scaleLast_.players!=plan.players||std::fabs(scaleLast_.factor-plan.factor)>1e-4f){
+            char pct[32];std::snprintf(pct,sizeof pct,"%.2f",double(plan.factor));
+            log_(std::string("BOSSMIRROR ")+profile(plan.kind).name+" damage scale: "+pct+" ("+std::to_string(plan.players)+" players)\n");
+        }
+        scaleLast_=plan;
+    }else{
+        hook::scale(Kind::Cliff,0,1.f);hook::scale(Kind::Higgs,0,1.f);
+        if(scaleLast_.active)log_(std::string("BOSSMIRROR ")+profile(scaleLast_.kind).name+" damage scale: off\n");
+        scaleLast_=ScalePlan{};
+    }
 }
 uint64_t Glue::entityOfCatcher(uint64_t lifeAddress) const {
     uint64_t vt=0,entity=0;
@@ -99,7 +135,7 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
         // The owner's boss, read for the frame it posts and for the lethal guard.
         View v=nativeView(s_,k,actor,entity);
         if(v.realized){l.mirror=mirrorOf(v);l.bossLife=v.life;}
-        if(settings_.hits&&!hookTried_){
+        if((settings_.hits||settings_.scale)&&!hookTried_){
             hookTried_=true;
             try{hook::install(s_);}catch(const std::exception& e){log_(std::string("BOSSMIRROR the damage hooks are not installed: ")+e.what()+"\n");}
         }
@@ -131,5 +167,6 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
             }
         }else if(engine_&&(engine_->frozen()||engine_->defeated())){engine_->leave("the fight is over");hook::watch(engineKind_,0);sb.setLifeOwned(false);}
     }else if(engine_){engine_->leave("no boss copy here");hook::watch(engineKind_,0);sb.setLifeOwned(false);engine_.reset();}
+    syncScale(l,sb,now);
 }
 }

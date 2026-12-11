@@ -106,6 +106,11 @@ void hits(){
     CHECK(lifeCoef(1,1)==1&&lifeCoef(0.1f,10)==10&&lifeCoef(5,4)==20&&lifeCoef(-1,1)==100&&lifeCoef(100,1)==100);
     CHECK(damageScale(0)==1&&damageScale(1)==1&&std::fabs(damageScale(2)-1.f/1.5f)<1e-6f&&std::fabs(damageScale(3)-0.5f)<1e-6f&&damageScale(100)==ScaleMin);
     CHECK(damageScale(2)<1&&damageScale(5)<damageScale(2));
+    CHECK(sanitizeScale(NAN)==1.f&&sanitizeScale(0.f)==1.f&&sanitizeScale(-0.5f)==1.f&&sanitizeScale(1.f)==1.f&&sanitizeScale(2.f)==1.f);
+    CHECK(std::fabs(sanitizeScale(0.01f)-ScaleMin)<1e-6f&&std::fabs(sanitizeScale(0.5f)-0.5f)<1e-6f);
+    CHECK(std::fabs(scaleDamage(505.f,damageScale(2))-505.f/1.5f)<1e-3f&&scaleDamage(505.f,1.f)==505.f&&scaleDamage(505.f,2.f)==505.f);
+    CHECK(scaleDamage(0.f,0.5f)==0.f&&scaleDamage(-5.f,0.5f)==-5.f&&std::isnan(scaleDamage(NAN,0.5f)));
+    CHECK(scaleDamage(1e-38f,0.1f)>0.f);
     CHECK(pointUsable(1,2,3)&&pointUsable(0,0,1)&&!pointUsable(0,0,0)&&!pointUsable(NAN,0,0)&&!pointUsable(1,INFINITY,0));
     CHECK(profile(Kind::Cliff).gauge&&!profile(Kind::Higgs).gauge&&text(HitR::Lethal)[0]=='l'&&text(Why::Phase)[0]=='a');
 }

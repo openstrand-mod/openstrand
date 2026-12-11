@@ -510,6 +510,7 @@ namespace mod_runtime {
         try{stopEntityListener();}catch(...){}   // the world's listener list points into this module: out of it first
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::moverclamp::installed())mod::moverclamp::uninstall();
+        if(mod::bossmirror::hook::installed()){mod::bossmirror::hook::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).

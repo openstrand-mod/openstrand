@@ -1,0 +1,420 @@
+// A4 native boss damage scaling fake oracle (bossmirror_hook.h, bossmirror_glue.h, storyboss.h):
+// Models the live-proven native Cliff (0x2fb6fb0) and Higgs (0x2fea2e0) damage pipelines where OnMsgDamage ignores
+// DamageInfo.amount and derives the queued entry's life damage from the attack id (505 for Cliff 0x47, 1190 for Higgs 0x104;
+// mod/game_offsets.md). Proves that applier-level scaling reduces owner boss damage by damageScale(players) for 2+ players,
+// preserves visitor watch/drop ownership, Higgs phase-2 special finish (kind 6), solo/disabled/unrelated-actor passthrough,
+// scale sanitization bounds, and unknown-build prologue pin refusal.
+#include "bossmirror_glue.h"
+#include "bossmirror_hook.h"
+#include "boss_layout.h"
+#include "damageapply.h"
+#include "storyboss.h"
+#include "../world/relay.h"
+#include "../common/test_support.h"
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <memory>
+#include <vector>
+
+using namespace mod;
+namespace bc=ds::broadcast;
+namespace mb=mod::bossmirror;
+namespace da=mod::damageapply;
+using namespace mod::game;
+
+namespace {
+const std::array<uint8_t,16> Build{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+bool near(float a,float b,float tol=0.05f){return std::fabs(a-b)<=tol;}
+
+// Fake native boss instance matching the verified layouts in mod/boss_layout.h and mod/game_offsets.md:
+// OnHit -> OnMsgDamage ignores DamageInfo.amount and queues an applier entry whose damage is derived solely from attack id;
+// drainUpdate() models OnMsgEntityUpdate calling the detoured applier (dispatchCliff / dispatchHiggs) and then the native body.
+struct FakeNativeBoss {
+    mb::Kind kind=mb::Kind::Cliff;
+    uint64_t actor=0,entity=0,onHit=0x7000,ctx=0x10000,params=0x10000+DamageApply::ParamsFromCtx,resource=0x30000;
+    float life=3000.f,maxLife=3000.f,stamina=500.f;
+    uint8_t phase=0,downLatch=0;
+    bool watched=false;
+    uint32_t serial=0;
+    std::map<uint64_t,uint8_t> mem;
+    std::vector<std::array<uint8_t,BossApplier::EntryBytes>> queue;
+    std::vector<mb::hook::Action> actions;
+
+    FakeNativeBoss(mb::Kind k,uint64_t a,uint64_t e,float hp):kind(k),actor(a),entity(e),life(hp),maxLife(hp){
+        const uint64_t recv=entity+DamageApply::ReceiverOfEntity,vt=entity+0x400;
+        put<uint64_t>(recv,vt);
+        put<uint8_t>(recv+DamageApply::ReceiverTag,1);
+        put<uint64_t>(vt+DamageApply::ReceiverVt,onHit);
+    }
+    template<class T> void put(uint64_t at,T v){
+        for(size_t i=0;i<sizeof v;++i)mem[at+i]=reinterpret_cast<const uint8_t*>(&v)[i];
+    }
+    template<class T> T get(uint64_t at) const {
+        T v{};for(size_t i=0;i<sizeof v;++i){auto it=mem.find(at+i);reinterpret_cast<uint8_t*>(&v)[i]=it!=mem.end()?it->second:0;}
+        return v;
+    }
+    // Native attack-id-derived damage matching the 2026-12-10 live measurements (DamageInfo.amount is deliberately ignored).
+    static float nativeDamageFor(mb::Kind k,uint16_t attack){
+        if(k==mb::Kind::Cliff)return attack==0x47?505.f:200.f;
+        return attack==0x104?1190.f:300.f;
+    }
+    void enqueueFromAttack(uint16_t attack,uint32_t higgsKind=0){
+        std::array<uint8_t,BossApplier::EntryBytes> entry{};
+        const float dmg=nativeDamageFor(kind,attack);
+        if(kind==mb::Kind::Cliff){
+            const float stam=80.f;
+            std::memcpy(entry.data()+BossApplier::CliffDamage,&dmg,4);
+            std::memcpy(entry.data()+BossApplier::CliffStamina,&stam,4);
+            std::memcpy(entry.data()+BossApplier::CliffAttack,&attack,2);
+        }else{
+            std::memcpy(entry.data()+BossApplier::HiggsDamage,&dmg,4);
+            std::memcpy(entry.data()+BossApplier::HiggsAttack,&attack,2);
+            std::memcpy(entry.data()+BossApplier::HiggsKind,&higgsKind,4);
+        }
+        queue.push_back(entry);
+    }
+    // Delivers a hit through damageapply::apply -> OnHit -> OnMsgDamage (ignoring DamageInfo.amount).
+    bool deliverViaDamageApply(uint16_t attack,float diAmount){
+        da::Ops o;
+        o.read=[this](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i)reinterpret_cast<uint8_t*>(out)[i]=get<uint8_t>(a+i);return true;};
+        o.write=[this](uint64_t a,const void* in,size_t n){for(size_t i=0;i<n;++i)mem[a+i]=reinterpret_cast<const uint8_t*>(in)[i];return true;};
+        o.ctxCreate=[this](uint64_t,uint16_t){return ctx;};
+        o.ctxParams=[this](uint64_t){return params;};
+        o.attackEntry=[this](uint16_t a){put<uint16_t>(resource+DamageApply::AttackId,a);return resource;};
+        o.damageInfoInit=[](void*,uint64_t,float,const float*,float,uint32_t){};
+        o.onHit=[this](uint64_t,void*){
+            // DSCliffDamageComponent::OnMsgDamage (0x2fc8160) / DSHiggsDamageComponent::OnMsgDamage (0x2fc8ce0):
+            // ignores DamageInfo.amount and queues the attack-id-derived entry for OnMsgEntityUpdate.
+            const uint16_t atk=get<uint16_t>(params+DamageApply::ParamAttack);
+            enqueueFromAttack(atk,0);
+        };
+        o.release=[](void*){};
+        o.onHitAddress=onHit;
+        da::Request req;req.attack=attack;req.amount=diAmount;req.point[0]=1;req.point[1]=2;req.point[2]=3;
+        return da::apply(o,entity,0,0x1001,req,serial).delivered;
+    }
+    // Models OnMsgEntityUpdate (0x2fda110 / 0x2fdb010) draining queued hits through the detoured applier.
+    void drainUpdate(){
+        auto pending=std::move(queue);queue.clear();
+        for(auto& e:pending){
+            if(kind==mb::Kind::Cliff){
+                const auto act=mb::hook::dispatchCliff(actor,watched,e.data());
+                actions.push_back(act);
+                if(act==mb::hook::Action::Drop)continue;
+                // Native Cliff applier 0x2fb6fb0 -> 0x2fe9c10: subtracts entry+0x00 from actor+0x160 and entry+0x08 from stamina.
+                float d=0,st=0;
+                std::memcpy(&d,e.data()+BossApplier::CliffDamage,4);
+                std::memcpy(&st,e.data()+BossApplier::CliffStamina,4);
+                life=std::max(0.f,life-d);
+                stamina=std::max(0.f,stamina-st);
+            }else{
+                const auto act=mb::hook::dispatchHiggs(entity,watched,e.data());
+                actions.push_back(act);
+                if(act==mb::hook::Action::Drop)continue;
+                // Native Higgs applier 0x2fea2e0: subtracts entry+0x40 from actor+0x158; phase 2 floors at 1.0 unless kind == 6.
+                float d=0;uint32_t k=0;
+                std::memcpy(&d,e.data()+BossApplier::HiggsDamage,4);
+                std::memcpy(&k,e.data()+BossApplier::HiggsKind,4);
+                if(phase==2&&k==BossApplier::HiggsKindSpecial){
+                    life=0.f;
+                }else if(phase==2){
+                    const float next=life-d;
+                    if(next<=1.f){life=1.f;downLatch=1;}else life=next;
+                }else{
+                    life=std::max(0.f,life-d);
+                }
+            }
+        }
+    }
+};
+
+storyboss::Local humanLocal(mb::Kind k,const FakeNativeBoss& b,const std::array<double,3>& porterAt){
+    storyboss::Local l;
+    l.inBoss=true;l.understood=true;l.available=true;
+    l.kind=k==mb::Kind::Cliff?bc::StoryBossCliff:bc::StoryBossHiggs;
+    l.at=porterAt;l.hasBossPos=true;l.bossPos={0,0,0};
+    l.bossDistance=std::sqrt(porterAt[0]*porterAt[0]+porterAt[1]*porterAt[1]+porterAt[2]*porterAt[2]);
+    storyboss::Part p;
+    p.address=b.actor+(k==mb::Kind::Cliff?DSCliffGameActor::Life:DSHiggsGameActor::Life);
+    p.percent=b.maxLife>0?b.life/b.maxLife*100.f:0.f;
+    p.humanActor=b.actor;p.humanEntity=b.entity;p.humanKind=l.kind;p.humanPhase=b.phase;
+    l.parts={p};
+    storyboss::Mirror m;m.state=1;m.poseKnown=true;m.pos={0,0,0};
+    l.mirror=m;l.bossLife=b.life;
+    return l;
+}
+
+// End-to-end 2- and 3-player Cliff/Higgs fight over real StoryBoss + world::Relay + FakeNativeBoss + bossmirror::hook.
+void endToEndHumanScaling(mb::Kind kind){
+    mb::hook::resetState();
+    const uint16_t atk=mb::profile(kind).testAttack;
+    const float rawDmg=FakeNativeBoss::nativeDamageFor(kind,atk);
+    const float startHp=kind==mb::Kind::Cliff?3000.f:6000.f;
+
+    struct Peer {
+        uint64_t id=0;world::RelayAddress addr{};std::array<double,3> at{};
+        std::unique_ptr<bc::Client> client;
+        std::unique_ptr<storyboss::StoryBoss> boss;
+        std::unique_ptr<FakeNativeBoss> native;
+        bool gone=false;
+    };
+    struct Net {
+        struct Packet {bool up=false;world::RelayAddress addr;std::vector<uint8_t> bytes;};
+        uint64_t now=100000;
+        std::deque<Packet> q;
+        std::vector<std::unique_ptr<Peer>> peers;
+        static world::RelayConfig cfg(){world::RelayConfig c;c.token="k";c.seed=7;c.maxPlayers=16;return c;}
+        world::Relay relay{cfg(),[this](const world::RelayAddress& to,const uint8_t* d,size_t n){q.push_back({false,to,{d,d+n}});}};
+        Peer& add(mb::Kind k,uint64_t id,std::array<double,3> at,float hp,storyboss::Settings s){
+            auto p=std::make_unique<Peer>();p->id=id;p->at=at;p->addr={0x7f000001,uint16_t(43000+peers.size())};
+            p->native=std::make_unique<FakeNativeBoss>(k,0xA00000+id*0x1000,0xE00000+id*0x1000,hp);
+            bc::ClientConfig cc;cc.token="k";cc.nickname="P"+std::to_string(id);cc.id=id;cc.build=Build;
+            auto addr=p->addr;
+            p->client=std::make_unique<bc::Client>(cc,[this,addr](const uint8_t* d,size_t n){q.push_back({true,addr,{d,d+n}});});
+            Peer* raw=p.get();
+            storyboss::Api api;
+            api.applyHit=[raw](const storyboss::Part&,const storyboss::Hit& h,const std::array<double,3>&){
+                return raw->native->deliverViaDamageApply(h.attack,h.amount);
+            };
+            p->boss=std::make_unique<storyboss::StoryBoss>(s,std::move(api),nullptr);
+            peers.push_back(std::move(p));
+            return *peers.back();
+        }
+        void syncOwnerScale(mb::Kind k,Peer& owner,bool scaleSetting){
+            auto l=humanLocal(k,*owner.native,owner.at);
+            auto plan=mb::scalePlanFor(scaleSetting,true,owner.boss->role(),l,owner.boss->activePlayers(now),owner.boss->activeDamageScale(now));
+            if(plan.active)mb::hook::scale(plan.kind,plan.target,plan.factor);
+            else mb::hook::scale(k,0,1.f);
+        }
+        void step(mb::Kind k,bool scaleSetting,uint64_t dt=50){
+            now+=dt;
+            for(auto& p:peers){
+                if(p->gone)continue;
+                p->client->setPosition(p->at,0);
+                p->client->tick(now);p->client->takeEvents();
+                auto l=humanLocal(k,*p->native,p->at);
+                p->boss->tick(l,*p->client,now);
+                if(p->boss->role()==storyboss::Role::Owner){
+                    syncOwnerScale(k,*p,scaleSetting);
+                }else if(p->boss->joined()){
+                    // Visitor's copy is watched and never arms scaling.
+                    CHECK(p->boss->activeDamageScale(now)==1.f);
+                    auto visPlan=mb::scalePlanFor(scaleSetting,true,p->boss->role(),l,p->boss->activePlayers(now),p->boss->activeDamageScale(now));
+                    CHECK(!visPlan.active);
+                    p->native->watched=true;
+                    p->boss->setLifeOwned(true);
+                }
+            }
+            for(auto& p:peers)if(!p->gone)p->native->drainUpdate();
+            size_t n=q.size();
+            for(size_t i=0;i<n;++i){
+                auto pkt=std::move(q.front());q.pop_front();
+                if(pkt.up){relay.receive(pkt.addr,pkt.bytes.data(),pkt.bytes.size(),now);continue;}
+                for(auto& p:peers)if(!p->gone&&p->addr==pkt.addr)p->client->receive(pkt.bytes.data(),pkt.bytes.size(),now);
+            }
+            relay.tick(now);
+        }
+        void run(mb::Kind k,bool scaleSetting,uint64_t ms){for(uint64_t t=0;t<ms;t+=50)step(k,scaleSetting,50);}
+    };
+
+    Net net;
+    storyboss::Settings s;s.cliff=(kind==mb::Kind::Cliff);s.higgs=(kind==mb::Kind::Higgs);s.scale=true;
+    auto& own=net.add(kind,1,{2,0,0},startHp,s);
+    auto& vis=net.add(kind,2,{12,0,0},startHp,s);
+    net.run(kind,true,2500);
+    CHECK(own.boss->role()==storyboss::Role::Owner&&vis.boss->joined());
+    CHECK(own.boss->activePlayers(net.now)==2);
+
+    // 1) Visitor strikes his frozen copy: copy drops local damage (life untouched), captures unscaled hit, relays to owner.
+    vis.native->enqueueFromAttack(atk);
+    vis.native->drainUpdate();
+    CHECK(vis.native->life==startHp);
+    auto caps=mb::hook::take();
+    CHECK(caps.size()==1&&caps[0].kind==kind&&caps[0].attack==atk&&caps[0].amount==mb::HitAmountMax);
+    storyboss::Hit h;h.attack=caps[0].attack;h.amount=caps[0].amount;
+    vis.boss->noteHit(h,net.now);
+    net.run(kind,true,1200);
+    // Owner's OnMsgDamage ignored DamageInfo.amount (queued rawDmg), and the applier detour scaled it by 1/1.5!
+    const float d2=rawDmg*mb::damageScale(2);
+    CHECK(near(own.native->life,startHp-d2,0.1f));
+    if(kind==mb::Kind::Cliff)CHECK(near(own.native->stamina,500.f-80.f,0.01f));   // stamina untouched by life scaling
+    CHECK(mb::hook::scaled()==1&&mb::hook::dropped()==1);
+
+    // 2) Owner strikes his own boss directly with 2 players active: symmetric scaling (also rawDmg / 1.5).
+    own.native->enqueueFromAttack(atk);
+    own.native->drainUpdate();
+    CHECK(near(own.native->life,startHp-2.f*d2,0.1f)&&mb::hook::scaled()==2);
+
+    // 3) Third player joins: 3 players -> damageScale(3) == 0.5.
+    auto& vis2=net.add(kind,3,{15,0,0},startHp,s);
+    net.run(kind,true,2500);
+    CHECK(vis2.boss->joined()&&own.boss->activePlayers(net.now)==3);
+    const float before3=own.native->life;
+    own.native->enqueueFromAttack(atk);
+    own.native->drainUpdate();
+    const float d3=rawDmg*mb::damageScale(3);
+    CHECK(near(own.native->life,before3-d3,0.1f)&&std::fabs(d3-rawDmg*0.5f)<0.01f);
+
+    // 4) Both visitors leave / go stale: returns to solo (1 player) -> full unscaled rawDmg!
+    vis.gone=true;vis2.gone=true;
+    net.run(kind,true,storyboss::VisitorFreshMs+600);
+    CHECK(own.boss->activePlayers(net.now)==1&&own.boss->activeDamageScale(net.now)==1.f);
+    const float beforeSolo=own.native->life;
+    own.native->enqueueFromAttack(atk);
+    own.native->drainUpdate();
+    CHECK(near(own.native->life,beforeSolo-rawDmg,0.1f));
+
+    // 5) With group_boss_scale disabled in StoryBoss settings, activeDamageScale stays 1.0 even with 2 players
+    //    and the native applier passes full rawDmg untouched.
+    mb::hook::resetState();
+    Net offNet;
+    storyboss::Settings sOff=s;sOff.scale=false;
+    auto& ownOff=offNet.add(kind,10,{2,0,0},startHp,sOff);
+    auto& visOff=offNet.add(kind,11,{12,0,0},startHp,sOff);
+    offNet.run(kind,true,2500);   // glue scaleEnabled=true, relying on StoryBoss::activeDamageScale(now)==1.0
+    CHECK(ownOff.boss->role()==storyboss::Role::Owner&&visOff.boss->joined()&&ownOff.boss->activePlayers(offNet.now)==2);
+    CHECK(ownOff.boss->activeDamageScale(offNet.now)==1.f);
+    ownOff.native->enqueueFromAttack(atk);
+    ownOff.native->drainUpdate();
+    CHECK(near(ownOff.native->life,startHp-rawDmg,0.1f)&&mb::hook::scaled()==0);
+}
+
+void higgsSpecialAndPhase2Floor(){
+    mb::hook::resetState();
+    FakeNativeBoss higgs(mb::Kind::Higgs,0xB1000,0xE1000,2000.f);
+    higgs.phase=2;
+    mb::hook::scale(mb::Kind::Higgs,mb::hook::scaleTargetOf(mb::Kind::Higgs,higgs.actor,higgs.entity),mb::damageScale(3));
+
+    // Normal hit in phase 2: scaled by 0.5 (1190 -> 595).
+    higgs.enqueueFromAttack(0x104,0);
+    higgs.drainUpdate();
+    CHECK(near(higgs.life,2000.f-595.f,0.1f)&&higgs.downLatch==0&&mb::hook::scaled()==1);
+
+    // Another normal hit exceeding remaining life in phase 2: scaled, still floors at 1.0 and sets down latch.
+    higgs.life=200.f;
+    higgs.enqueueFromAttack(0x104,0);
+    higgs.drainUpdate();
+    CHECK(higgs.life==1.f&&higgs.downLatch==1&&mb::hook::scaled()==2);
+
+    // Phase-2 special finish (kind == 6, HiggsKindSpecial): MUST NOT be scaled (Action::Pass), finishes to 0!
+    std::array<uint8_t,BossApplier::EntryBytes> special{};
+    const float dmg=500.f;const uint16_t atk=0x104;const uint32_t kind6=BossApplier::HiggsKindSpecial;
+    std::memcpy(special.data()+BossApplier::HiggsDamage,&dmg,4);
+    std::memcpy(special.data()+BossApplier::HiggsAttack,&atk,2);
+    std::memcpy(special.data()+BossApplier::HiggsKind,&kind6,4);
+    const auto act=mb::hook::dispatchHiggs(higgs.entity,false,special.data());
+    float afterDmg=0;std::memcpy(&afterDmg,special.data()+BossApplier::HiggsDamage,4);
+    CHECK(act==mb::hook::Action::Pass&&afterDmg==500.f&&mb::hook::scaled()==2);
+
+    higgs.enqueueFromAttack(0x104,BossApplier::HiggsKindSpecial);
+    higgs.drainUpdate();
+    CHECK(higgs.life==0.f&&mb::hook::scaled()==2);
+}
+
+void isolationOwnershipAndBounds(){
+    mb::hook::resetState();
+    // 1) Unrelated Cliff actor and unrelated Higgs entity must never be scaled.
+    FakeNativeBoss ownerCliff(mb::Kind::Cliff,0xC1000,0xD1000,3000.f);
+    FakeNativeBoss otherCliff(mb::Kind::Cliff,0xC2000,0xD2000,3000.f);
+    mb::hook::scale(mb::Kind::Cliff,mb::hook::scaleTargetOf(mb::Kind::Cliff,ownerCliff.actor,ownerCliff.entity),0.5f);
+    otherCliff.enqueueFromAttack(0x47);
+    otherCliff.drainUpdate();
+    CHECK(near(otherCliff.life,3000.f-505.f,0.01f)&&mb::hook::scaled()==0);
+    ownerCliff.enqueueFromAttack(0x47);
+    ownerCliff.drainUpdate();
+    CHECK(near(ownerCliff.life,3000.f-252.5f,0.01f)&&mb::hook::scaled()==1);
+
+    FakeNativeBoss ownerHiggs(mb::Kind::Higgs,0xC3000,0xD3000,6000.f);
+    FakeNativeBoss otherHiggs(mb::Kind::Higgs,0xC4000,0xD4000,6000.f);
+    mb::hook::scale(mb::Kind::Higgs,mb::hook::scaleTargetOf(mb::Kind::Higgs,ownerHiggs.actor,ownerHiggs.entity),0.5f);
+    otherHiggs.enqueueFromAttack(0x104);
+    otherHiggs.drainUpdate();
+    CHECK(near(otherHiggs.life,6000.f-1190.f,0.01f)&&mb::hook::scaled()==1);
+
+    // 2) Watched visitor copy MUST drop and capture unscaled even if scale were also set on the same target.
+    ownerCliff.watched=true;
+    const float beforeWatch=ownerCliff.life;
+    ownerCliff.enqueueFromAttack(0x47);
+    ownerCliff.drainUpdate();
+    CHECK(ownerCliff.life==beforeWatch&&mb::hook::dropped()==1&&mb::hook::scaled()==1);
+    auto caps=mb::hook::take();
+    CHECK(caps.size()==1&&caps[0].amount==mb::HitAmountMax);
+
+    ownerHiggs.watched=true;
+    const float beforeHiggsWatch=ownerHiggs.life;
+    ownerHiggs.enqueueFromAttack(0x104);
+    ownerHiggs.drainUpdate();
+    CHECK(ownerHiggs.life==beforeHiggsWatch&&mb::hook::dropped()==2&&mb::hook::scaled()==1);
+    caps=mb::hook::take();
+    CHECK(caps.size()==1&&caps[0].amount==mb::HitAmountMax);
+
+    // 3) ScalePlan refuses when scale disabled, hook not installed (unknown build), visitor, solo, or non-human boss.
+    auto cliffL=humanLocal(mb::Kind::Cliff,ownerCliff,{2,0,0});
+    CHECK(mb::scalePlanFor(true,true,storyboss::Role::Owner,cliffL,2,mb::damageScale(2)).active);
+    CHECK(!mb::scalePlanFor(false,true,storyboss::Role::Owner,cliffL,2,mb::damageScale(2)).active);
+    CHECK(!mb::scalePlanFor(true,false,storyboss::Role::Owner,cliffL,2,mb::damageScale(2)).active);
+    CHECK(!mb::scalePlanFor(true,true,storyboss::Role::Visitor,cliffL,2,mb::damageScale(2)).active);
+    CHECK(!mb::scalePlanFor(true,true,storyboss::Role::None,cliffL,2,mb::damageScale(2)).active);
+    CHECK(!mb::scalePlanFor(true,true,storyboss::Role::Owner,cliffL,1,1.f).active);
+    auto whaleL=cliffL;whaleL.kind=bc::StoryBossWhale;
+    CHECK(!mb::scalePlanFor(true,true,storyboss::Role::Owner,whaleL,3,0.5f).active);
+
+    // 4) Bounds sanitization: amplifying (>1), zero, negative, NaN scales are rejected as no-op; sub-floor clamps to ScaleMin.
+    mb::hook::resetState();
+    FakeNativeBoss b(mb::Kind::Cliff,0xC5000,0xD5000,5000.f);
+    for(float bad:{2.f,0.f,-0.5f,NAN}){
+        mb::hook::scale(mb::Kind::Cliff,b.actor,bad);
+        const float before=b.life;
+        b.enqueueFromAttack(0x47);b.drainUpdate();
+        CHECK(near(b.life,before-505.f,0.01f)&&mb::hook::scaled()==0);
+    }
+    mb::hook::scale(mb::Kind::Cliff,b.actor,0.01f);   // below ScaleMin (0.1) -> clamped to 0.1
+    const float beforeMin=b.life;
+    b.enqueueFromAttack(0x47);b.drainUpdate();
+    CHECK(near(b.life,beforeMin-505.f*mb::ScaleMin,0.05f)&&mb::hook::scaled()==1);
+}
+
+void unknownBuildPinRefusal(){
+    constexpr uint64_t Base=0x140000000ull;
+    static const uint8_t CliffBytes[]={0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x81,0xec,0x80,0x00,0x00,0x00};
+    static const uint8_t HiggsBytes[]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20};
+    std::map<uint64_t,uint8_t> mem;
+    for(size_t i=0;i<sizeof CliffBytes;++i)mem[Base+BossApplier::Cliff+i]=CliffBytes[i];
+    for(size_t i=0;i<sizeof HiggsBytes;++i)mem[Base+BossApplier::Higgs+i]=HiggsBytes[i];
+    auto makeSampler=[&](bool exec){
+        discovery::Sampler s([&mem](uint64_t a,void* out,size_t n){
+            for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;reinterpret_cast<uint8_t*>(out)[i]=it->second;}
+            return true;
+        },Base);
+        s.sections.push_back({Base+0x1000,0x4000000,exec});
+        return s;
+    };
+    std::string why;
+    auto okS=makeSampler(true);
+    CHECK(mb::hook::verifyPins(okS,why)&&why.empty());
+    // Non-executable section refused.
+    auto noExec=makeSampler(false);
+    CHECK(!mb::hook::verifyPins(noExec,why)&&!why.empty());
+    // Any altered byte in Cliff or Higgs prologue refused (unknown build).
+    mem[Base+BossApplier::Cliff+5]^=0x01;
+    CHECK(!mb::hook::verifyPins(okS,why)&&!why.empty());
+    mem[Base+BossApplier::Cliff+5]^=0x01;
+    mem[Base+BossApplier::Higgs+10]^=0x01;
+    CHECK(!mb::hook::verifyPins(okS,why)&&!why.empty());
+}
+}
+
+int main(){
+    endToEndHumanScaling(mb::Kind::Cliff);
+    endToEndHumanScaling(mb::Kind::Higgs);
+    higgsSpecialAndPhase2Floor();
+    isolationOwnershipAndBounds();
+    unknownBuildPinRefusal();
+    if(failures){std::fprintf(stderr,"bossmirror hook: %u failure(s)\n",failures);return 1;}
+    std::puts("bossmirror hook: Cliff and Higgs native applier scaling, ownership, phase-2 special, bounds and pins hold");
+    return 0;
+}

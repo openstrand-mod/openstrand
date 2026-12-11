@@ -15117,7 +15117,9 @@ here.
   - **Damage mapping (hypothesis disproved):** the `DamageInfo` amount is ignored by both bosses. Cliff takes 505 life from attack `0x47` for amounts 20, 50, 100
     and 200 alike, and Higgs 1190 from attack `0x104`; the applier's entry carries that damage (505 reaches Cliff's applier as 500 after the
     relay's cap), not the amount. A relayed hit therefore takes exactly the life of a direct hit of the same attack (505 = 505; 1190 = 1190), whatever
-    amount it carries; `group_boss_scale` (which scales the amount) has no effect on Cliff or Higgs.
+    amount it carries; scaling `DamageInfo.amount` alone had no effect on Cliff or Higgs. `group_boss_scale` now scales the owner's boss's entry
+    life damage directly at the pinned applier detours (`0x2fb6fb0` Cliff `entry+0x00` for `comp+0x60 == actor`, `0x2fea2e0` Higgs `entry+0x40` for
+    `comp+0x48 == entity`, skipping Higgs `entry+0x68 == 6` phase-2 special finish; `bossmirror_hook.cpp`, static and fake-oracle verified, live check pending).
   - **The applier entry's point** (`+0x50` for Cliff) is 0,0,0 for a hit made through the game's own path with no weapon: not a hit point (the gate
     read it as 300 m away). A real weapon's point is not measured.
   - **A catcher's last hit:** a hematic `0x168` hit (amount 100, no owner) on a catcher already at the floor ends it through the game's own death

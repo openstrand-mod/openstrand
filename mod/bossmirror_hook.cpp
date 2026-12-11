@@ -10,9 +10,16 @@
 #include <stdexcept>
 namespace mod::bossmirror::hook {
 namespace {
+using namespace mod::game;
+uint32_t floatBits(float f){uint32_t u=0;std::memcpy(&u,&f,4);return u;}
+float bitsFloat(uint32_t u){float f=0;std::memcpy(&f,&u,4);return f;}
+constexpr uint32_t OneBits=0x3f800000u;
 std::atomic<bool> hooked{false};
 std::atomic<uint64_t> watched[2]{{0},{0}};
+std::atomic<uint64_t> scaledTarget[2]{{0},{0}};
+std::atomic<uint32_t> scaledBits[2]{{OneBits},{OneBits}};
 std::atomic<uint64_t> droppedCount{0};
+std::atomic<uint64_t> scaledCount{0};
 std::mutex lock;
 std::vector<Captured> captured;
 void push(const Captured& c){
@@ -20,14 +27,105 @@ void push(const Captured& c){
     if(captured.size()>=64)captured.erase(captured.begin());
     captured.push_back(c);
 }
+float clampAmount(float v){return std::isfinite(v)?std::clamp(v,0.f,HitAmountMax):0.f;}
+float loadScale(size_t i){return bitsFloat(scaledBits[i].load(std::memory_order_acquire));}
+const codepins::Table& applierPins(){
+    static const codepins::Table pins={
+        {"cliff damage applier",BossApplier::Cliff,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x81,0xec,0x80,0x00,0x00,0x00}},
+        {"higgs damage applier",BossApplier::Higgs,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20}}};
+    return pins;
 }
-void watch(Kind k,uint64_t actor){watched[k==Kind::Cliff?0:1].store(actor);}
+}
+bool verifyPins(discovery::Sampler& s,std::string& why){
+    why=codepins::check(s,applierPins());
+    return why.empty();
+}
+void watch(Kind k,uint64_t actor){watched[k==Kind::Cliff?0:1].store(actor,std::memory_order_release);}
+void scale(Kind k,uint64_t target,float factor){
+    const size_t i=k==Kind::Cliff?0:1;
+    const float s=sanitizeScale(factor);
+    if(!target||!(s<1.f)){
+        scaledTarget[i].store(0,std::memory_order_release);
+        scaledBits[i].store(OneBits,std::memory_order_release);
+        return;
+    }
+    scaledBits[i].store(floatBits(s),std::memory_order_release);
+    scaledTarget[i].store(target,std::memory_order_release);
+}
+Action dispatchCliff(uint64_t actualActor,bool watchedMatch,uint8_t* entry){
+    if(!entry)return Action::Pass;
+    if(watchedMatch){
+#ifndef MUTANT_APPLIER_SCALE_WATCHED
+        Captured c;c.kind=Kind::Cliff;
+        float f0=0,pt[3]={};uint16_t a=0;
+        std::memcpy(&f0,entry+BossApplier::CliffDamage,4);std::memcpy(&a,entry+BossApplier::CliffAttack,2);
+        std::memcpy(pt,entry+BossApplier::CliffPoint,12);
+        c.attack=a;c.amount=clampAmount(f0);
+        c.hasPoint=pointUsable(pt[0],pt[1],pt[2]);if(c.hasPoint)c.point={pt[0],pt[1],pt[2]};
+        push(c);++droppedCount;return Action::Drop;
+#endif
+    }
+    const uint64_t target=scaledTarget[0].load(std::memory_order_acquire);
+#ifdef MUTANT_APPLIER_ANY_TARGET
+    const bool match=target!=0;
+#else
+    const bool match=target!=0&&actualActor==target;
+#endif
+    if(match){
+        const float factor=loadScale(0);
+#ifndef MUTANT_APPLIER_NO_SCALE
+        if(factor<1.f){
+            float f0=0;std::memcpy(&f0,entry+BossApplier::CliffDamage,4);
+            const float out=scaleDamage(f0,factor);
+            if(out!=f0){std::memcpy(entry+BossApplier::CliffDamage,&out,4);++scaledCount;return Action::Scaled;}
+        }
+#endif
+    }
+    return Action::Pass;
+}
+Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry){
+    if(!entry)return Action::Pass;
+    if(watchedMatch){
+#ifndef MUTANT_APPLIER_SCALE_WATCHED
+        Captured c;c.kind=Kind::Higgs;float d=0;uint16_t a=0;
+        std::memcpy(&d,entry+BossApplier::HiggsDamage,4);std::memcpy(&a,entry+BossApplier::HiggsAttack,2);
+        c.attack=a;c.amount=clampAmount(d);push(c);++droppedCount;return Action::Drop;
+#endif
+    }
+    const uint64_t target=scaledTarget[1].load(std::memory_order_acquire);
+#ifdef MUTANT_APPLIER_ANY_TARGET
+    const bool match=target!=0;
+#else
+    const bool match=target!=0&&actualEntity==target;
+#endif
+    if(match){
+        uint32_t kind=0;std::memcpy(&kind,entry+BossApplier::HiggsKind,4);
+#ifndef MUTANT_APPLIER_SCALE_SPECIAL
+        if(kind==BossApplier::HiggsKindSpecial)return Action::Pass;
+#endif
+        const float factor=loadScale(1);
+#ifndef MUTANT_APPLIER_NO_SCALE
+        if(factor<1.f){
+            float d=0;std::memcpy(&d,entry+BossApplier::HiggsDamage,4);
+            const float out=scaleDamage(d,factor);
+            if(out!=d){std::memcpy(entry+BossApplier::HiggsDamage,&out,4);++scaledCount;return Action::Scaled;}
+        }
+#endif
+    }
+    return Action::Pass;
+}
 std::vector<Captured> take(){std::lock_guard<std::mutex> l(lock);auto out=std::move(captured);captured.clear();return out;}
 uint64_t dropped(){return droppedCount.load();}
+uint64_t scaled(){return scaledCount.load();}
 bool installed(){return hooked.load();}
+void resetState(){
+    watched[0].store(0,std::memory_order_release);watched[1].store(0,std::memory_order_release);
+    scale(Kind::Cliff,0,1.f);scale(Kind::Higgs,0,1.f);
+    droppedCount.store(0);scaledCount.store(0);
+    std::lock_guard<std::mutex> l(lock);captured.clear();
+}
 #ifdef _WIN32
 namespace {
-using namespace mod::game;
 uint64_t image=0;
 uint8_t* cliffTrampoline=nullptr;uint8_t* higgsTrampoline=nullptr;
 codepatch::Group group("bossmirror");
@@ -40,45 +138,32 @@ uint8_t* trampoline(uint8_t*& piece,uint64_t at,const uint8_t* bytes,size_t n){
     std::memcpy(piece,bytes,n);const auto back=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(piece)+n,at+n);
     std::memcpy(piece+n,back.data(),back.size());codepatch::process().flush(piece,n+back.size());return piece;}
 codepatch::Item patch(const char* what,uint64_t at,uint64_t to,size_t n){return codepatch::code(what,at,codepatch::jump(codepatch::Jump::Rax12,at,to,n));}
-float clampAmount(float v){return std::isfinite(v)?std::clamp(v,0.f,HitAmountMax):0.f;}
 // Cliff: applier(comp, entry): the actor is comp+0x60; entry floats +0 (life damage) +4 +8 (stamina), attack u16 +0xc, hit point +0x50.
 void cliffApply(uint64_t comp,uint8_t* entry){
-    const uint64_t want=watched[0].load();
-    if(want&&*reinterpret_cast<uint64_t*>(comp+DSCliffDamageComponent::Actor)==want){
-        Captured c;c.kind=Kind::Cliff;
-        float f0=0,pt[3]={};uint16_t a=0;
-        std::memcpy(&f0,entry+BossApplier::CliffDamage,4);std::memcpy(&a,entry+BossApplier::CliffAttack,2);
-        std::memcpy(pt,entry+BossApplier::CliffPoint,12);
-        c.attack=a;c.amount=clampAmount(f0);
-        c.hasPoint=pointUsable(pt[0],pt[1],pt[2]);if(c.hasPoint)c.point={pt[0],pt[1],pt[2]};
-        push(c);++droppedCount;return;
-    }
+    const uint64_t actor=*reinterpret_cast<uint64_t*>(comp+DSCliffDamageComponent::Actor);
+    const uint64_t want=watched[0].load(std::memory_order_acquire);
+    if(dispatchCliff(actor,want!=0&&actor==want,entry)==Action::Drop)return;
     reinterpret_cast<void(*)(uint64_t,uint8_t*)>(cliffTrampoline)(comp,entry);
 }
-// Higgs: applier(comp, entry): the entity is comp+0x48 (its id at +0x314 names the actor); life damage float +0x40, attack u16 +0x5c.
+// Higgs: applier(comp, entry): the entity is comp+0x48 (its id at +0x314 names the actor); life damage float +0x40, attack u16 +0x5c, kind +0x68.
 void higgsApply(uint64_t comp,uint8_t* entry){
-    const uint64_t want=watched[1].load();
-    if(want){
+    const uint64_t entity=*reinterpret_cast<uint64_t*>(comp+BossApplier::HiggsComponentEntity);
+    const uint64_t want=watched[1].load(std::memory_order_acquire);
+    bool isWatched=false;
+    if(want&&entity){
         // The actor of this component: the copy's entity (comp+0x48) must be the watched actor's entity (its id +0x314 = the actor's id +0x8).
-        uint64_t entity=*reinterpret_cast<uint64_t*>(comp+BossApplier::HiggsComponentEntity);
         uint32_t id=0,mine=0;
-        if(entity)std::memcpy(&id,reinterpret_cast<void*>(entity+Entity::ActorId),4);
+        std::memcpy(&id,reinterpret_cast<void*>(entity+Entity::ActorId),4);
         std::memcpy(&mine,reinterpret_cast<void*>(want+GameActor::Id),4);
-        if(entity&&id==mine){
-            Captured c;c.kind=Kind::Higgs;float d=0;uint16_t a=0;
-            std::memcpy(&d,entry+BossApplier::HiggsDamage,4);std::memcpy(&a,entry+BossApplier::HiggsAttack,2);
-            c.attack=a;c.amount=clampAmount(d);push(c);++droppedCount;return;
-        }
+        isWatched=(id==mine);
     }
+    if(dispatchHiggs(entity,isWatched,entry)==Action::Drop)return;
     reinterpret_cast<void(*)(uint64_t,uint8_t*)>(higgsTrampoline)(comp,entry);
 }
 }
 void install(discovery::Sampler& s){
     if(installed())return;
-    static const codepins::Table pins={
-        {"cliff damage applier",BossApplier::Cliff,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x81,0xec,0x80,0x00,0x00,0x00}},
-        {"higgs damage applier",BossApplier::Higgs,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20}}};
-    static codepins::Once checked;checked.require(s,pins,"boss damage appliers");
+    static codepins::Once checked;checked.require(s,applierPins(),"boss damage appliers");
     image=s.base;
     uint8_t cb[CliffBytes],hb[HiggsBytes];
     if(!s.read(image+BossApplier::Cliff,cb,sizeof cb)||!s.read(image+BossApplier::Higgs,hb,sizeof hb))throw std::runtime_error("boss damage appliers are not readable");
@@ -91,10 +176,12 @@ void install(discovery::Sampler& s){
 }
 void uninstall(){
     if(!hooked.exchange(false))return;
-    watched[0]=0;watched[1]=0;group.restore();
+    watched[0].store(0,std::memory_order_release);watched[1].store(0,std::memory_order_release);
+    scale(Kind::Cliff,0,1.f);scale(Kind::Higgs,0,1.f);
+    group.restore();
 }
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the boss damage hooks need the game");}
-void uninstall(){hooked=false;watched[0]=0;watched[1]=0;}
+void uninstall(){hooked=false;watched[0]=0;watched[1]=0;scale(Kind::Cliff,0,1.f);scale(Kind::Higgs,0,1.f);}
 #endif
 }

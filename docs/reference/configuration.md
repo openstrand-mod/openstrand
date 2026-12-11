@@ -622,8 +622,9 @@ A config names the players' own server; the players of a group meet on it:
   placed at the owner's boss every tick, and its life and (Cliff's) gauge follow the owner's. `group_boss_hits`: a hit a visitor
   lands on his copy goes to the owner's game and is applied there through the game's own hit path, once each, at most 10 a second
   per visitor. `group_boss_finish`: a visitor whose damage reaches the end of the owner's catcher lands a real hematic hit instead
-  of leaving it at 0.05 percent. `group_boss_scale`: a relayed hit counts for 1/(1+0.5(n-1)) of its amount when n players
-  (the owner and the visitors heard in the last 2.5 s) share the boss, never below a tenth
+  of leaving it at 0.05 percent. `group_boss_scale`: scales life damage on the owner's Cliff or Higgs by 1/(1+0.5(n-1))
+  (never below a tenth) at the damage applier when n >= 2 players (the owner and visitors heard in the last 2.5 s) share
+  the boss (Higgs phase-2 special finish `kind == 6` is never scaled; static and fake-oracle verified, not yet run live)
 - `group_boss_hits_lethal`: **false by default.** A relayed hit that would take the owner's Cliff or Higgs to 0 life is refused
   (Cliff: capped to leave 1); true lets it through
 - `group_boss_higgs_unit_rva`, `group_boss_cliff_unit_rva`: exact actor-unit vtable RVAs for the respective human boss,
