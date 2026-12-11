@@ -573,9 +573,19 @@ done` after `DELIVERY done: ... counts 0 0 0 0 0 0 (saves open)`, order 14 compl
 six save-gate list counts at mission system `+0x814f0..+0x81540` all 0 (read-only), the server's `u<mission>.0..3`
 all `delivered`, and the standard ending (real-save comparison, both slots verified, ep1 restored). The harness never
 writes the save-gate fields or any other game memory: it sends lab verbs and reads the log and process memory. Missing
-seed saves or a missing destination stance are named exactly and nothing is launched. Switches: `DELIVER_ORDER`,
-`DELIVER_MISSION`, `DELIVER_BASELINE`, `DELIVER_WORLD`, `DELIVER_DEST`, `DELIVER_TRAVEL_S`, `DELIVER_AREA`,
-`DELIVER_ARRIVE_S`, `DELIVER_RUN_S`. Test: `tests/test_deliver_smoke.py`.
+seed saves or a missing destination stance are named exactly and nothing is launched.
+
+After the six lists read zero, the harness observes the game's own normal checkpoint/autosave: before the chain it
+reads the newest save with the pinned `puppet.story state 0`, then runs `puppet.story watch` for `DELIVER_SAVE_S`
+(default 60 s, at most 600) and requires a watch line whose save request and pending type are clear and whose newest
+save changed. It then rereads `missions.py`: order 120 still completed, no cargo record of it, the six lists still
+zero. `DELIVER_SAVE_STIMULUS=1` is an opt-in fallback: when no automatic save is seen it asks the pinned native
+checkpoint `puppet.story save 1`; the report marks that evidence limited (it proves the save path and the reread after
+the job, not that the game saves by itself after a delivery), and the run is not reported live-verified on it. The
+save verbs act only in the copy's redirected save tree; the standard ending still compares the real saves and verifies
+both slots. Switches: `DELIVER_ORDER`, `DELIVER_MISSION`, `DELIVER_BASELINE`, `DELIVER_WORLD`, `DELIVER_DEST`,
+`DELIVER_TRAVEL_S`, `DELIVER_AREA`, `DELIVER_ARRIVE_S`, `DELIVER_RUN_S`, `DELIVER_SAVE_S`, `DELIVER_SAVE_STIMULUS`.
+Test: `tests/test_deliver_smoke.py`.
 
 ## vehicles2
 

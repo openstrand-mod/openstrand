@@ -59,14 +59,20 @@ class Plan(unittest.TestCase):
                 self.assertIn(key, plan['config_keys'])
             self.assertTrue(any('deliver' in command for command in plan['commands']))
             for name in ('chain_done', 'order_done', 'cargo_deleted', 'lists_reset_process', 'ledger_all_delivered',
-                         'original_saves_isolated'):
+                         'save_job_observed', 'save_job_completed', 'order_done_after_save',
+                         'cargo_deleted_after_save', 'lists_reset_after_save', 'original_saves_isolated'):
                 self.assertIn("'%s'" % name, plan['assertions'])
             self.assertEqual(plan['seed_baselines'], ['story-20-order14-split', 'story-20-order14-split-s1',
                                                       'story-22-order14-friends-done/server-world.json'])
             self.assertEqual(plan['order']['display'], 14)
             self.assertEqual(plan['destination']['stance'], 'port-kc')
+            self.assertEqual(plan['stages'], ['setup', 'arrive', 'deliver', 'verify', 'save'])
+            self.assertEqual(plan['save']['bound_s'], 60)
+            self.assertTrue(plan['save']['stimulus'].startswith('off'))
             self.assertTrue(any('destination stance' in step and 'port-kc' in step for step in plan['steps']))
             self.assertTrue(any('story-order key' in step for step in plan['steps']))
+            self.assertTrue(any('puppet.story watch' in step and 'autosave' in step for step in plan['steps']))
+            self.assertTrue(any('reread missions.py after the save job' in step for step in plan['steps']))
             self.assertTrue(plan['steps'])
             self.assertEqual(list(Path(folder).iterdir()), [])
 
@@ -79,21 +85,47 @@ class Plan(unittest.TestCase):
         source = SMOKE.read_text()
         self.assertNotIn('WriteProcessMemory', source)
         self.assertNotIn('def put(', source)
+        # The save verbs go through the mod's own redirected save tree (slot isolation), never a real save folder.
+        self.assertIn('DELIVER_SAVE_STIMULUS', source)
+        for real in ('KojimaProductions', 'AppData', 'snapshot_saves', 'save-before.json'):
+            self.assertNotIn(real, source)
 
     def test_switches(self):
         out = run('example', '--dry', DELIVER_ORDER='10', DELIVER_MISSION='77', DELIVER_ARRIVE_S='30', DELIVER_RUN_S='40',
-                  DELIVER_BASELINE='my-save', DELIVER_WORLD='my-world', DELIVER_DEST='wind-farm', DELIVER_TRAVEL_S='10')
+                  DELIVER_BASELINE='my-save', DELIVER_WORLD='my-world', DELIVER_DEST='wind-farm', DELIVER_TRAVEL_S='10',
+                  DELIVER_SAVE_S='30', DELIVER_SAVE_STIMULUS='1')
         self.assertEqual(out.returncode, 0, out.stderr)
         plan = json.loads(out.stdout)
         self.assertEqual(plan['order']['mission'], 77)
         self.assertEqual(plan['baseline'], 'my-save --per-slot')
         self.assertEqual(plan['destination']['stance'], 'wind-farm')
         self.assertEqual(plan['seed_baselines'], ['my-save', 'my-save-s1', 'my-world/server-world.json'])
+        self.assertEqual(plan['save']['bound_s'], 30)
+        self.assertIn('limited evidence', plan['save']['stimulus'])
         for bad in (dict(DELIVER_ORDER='0'), dict(DELIVER_MISSION='0'), dict(DELIVER_ARRIVE_S='1'),
                     dict(DELIVER_RUN_S='9999'), dict(DELIVER_BASELINE='bad/name'), dict(DELIVER_AREA='70000'),
-                    dict(DELIVER_DEST='bad/name'), dict(DELIVER_TRAVEL_S='1'), dict(DELIVER_TRAVEL_S='999')):
+                    dict(DELIVER_DEST='bad/name'), dict(DELIVER_TRAVEL_S='1'), dict(DELIVER_TRAVEL_S='999'),
+                    dict(DELIVER_SAVE_S='1'), dict(DELIVER_SAVE_S='601'), dict(DELIVER_SAVE_STIMULUS='maybe')):
             with self.subTest(bad=bad):
                 self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
+
+    def test_save_observation_is_bounded_and_the_stimulus_is_opt_in(self):
+        # Default: the game's own automatic save, bounded, with no stimulus; the scenario's old defaults stay.
+        default = smoke.settings({})
+        self.assertEqual(default['save_s'], 60)
+        self.assertFalse(default['stimulus'])
+        self.assertEqual((default['display'], default['mission'], default['baseline'], default['world'],
+                          default['destination']),
+                         (14, 120, 'story-20-order14-split', 'story-22-order14-friends-done', 'port-kc'))
+        plan = json.loads(run('example', '--dry').stdout)
+        self.assertTrue(plan['save']['automatic'].startswith('after the six save-gate lists read zero'))
+        self.assertIn('DELIVER_SAVE_STIMULUS=1', plan['save']['stimulus'])
+        # Opt-in only: the pinned native checkpoint as the fallback, and the plan says its evidence is limited.
+        self.assertTrue(smoke.settings({'DELIVER_SAVE_STIMULUS': '1'})['stimulus'])
+        fallback = json.loads(run('example', '--dry', DELIVER_SAVE_STIMULUS='1').stdout)
+        self.assertIn('puppet.story save 1', fallback['save']['stimulus'])
+        self.assertIn('limited evidence', fallback['save']['stimulus'])
+        self.assertIn("'puppet.story', 'save', '1'", SMOKE.read_text())
 
     def test_a_live_run_needs_a_valid_tag(self):
         self.assertNotEqual(run().returncode, 0)
@@ -157,6 +189,60 @@ class Missions(unittest.TestCase):
         self.assertIsNone(smoke.parse_goal('ORDER goal done 1'))
         missing = smoke.parse_goal('ORDER goal id 78 no 14 state 4 result 2 none: no resource')
         self.assertIsNone(missing['at'])
+
+
+class Autosave(unittest.TestCase):
+    """The pinned story state/watch parsing: an automatic save after delivery is a changed newest save with a clear
+    save job; an unchanged or still-pending job is not."""
+    BASE = ('autosave0', 100, 1000)
+
+    @staticmethod
+    def line(requests=0, pending=255, newest=('autosave0', 100, 1000), prefix='STORY watch: porter=1 event=0 '):
+        state = 'readable=1 in_game=1 requests=%d pending_type=%d module_state=3' % (requests, pending)
+        if newest is None:
+            return prefix + state + ' newest=none'
+        return prefix + state + ' newest=%s size=%d time=%d' % newest
+
+    def test_state_and_newest_parsing(self):
+        state = smoke.story_activity(self.line(requests=1, pending=4))
+        self.assertEqual(state, dict(readable=True, in_game=True, requests=True, pending=True))
+        self.assertEqual(smoke.story_activity('STORY test: state readable=1 in_game=1 requests=0 pending_type=255 '
+                                              'module_state=3 newest=none'),
+                         dict(readable=True, in_game=True, requests=False, pending=False))
+        self.assertIsNone(smoke.story_activity('DELIVERY done'))
+        self.assertEqual(smoke.story_newest(self.line(newest=('autosave1', 200, 2000))),
+                         ('autosave1', 200, 2000))
+        self.assertIsNone(smoke.story_newest(self.line(newest=None)))
+
+    def test_automatic_save_after_delivery(self):
+        lines = [self.line(),                                     # the baseline (unchanged)
+                 self.line(requests=1, pending=4),                # the game is writing it
+                 self.line(newest=('autosave1', 200, 2000))]      # finished: new save, job clear
+        got = smoke.save_job_finished(lines, self.BASE)
+        self.assertEqual(got['index'], 2)
+        self.assertEqual(got['newest'], ('autosave1', 200, 2000))
+        self.assertTrue(got['clear'])
+        self.assertIn('newest save changed', got['why'])
+
+    def test_unchanged_newest_is_not_a_save(self):
+        self.assertIsNone(smoke.save_job_finished([self.line(), self.line()], self.BASE))
+        # A changed newest is still not finished while the save request or pending type says writing.
+        self.assertIsNone(smoke.save_job_finished([self.line(requests=1, newest=('autosave1', 200, 2000))], self.BASE))
+        self.assertIsNone(smoke.save_job_finished([self.line(pending=4, newest=('autosave1', 200, 2000))], self.BASE))
+
+    def test_no_readable_save_folder(self):
+        # The pre-state had no readable save folder: only a request seen and cleared is the mod's own evidence.
+        lines = [self.line(newest=None), self.line(requests=1, pending=4, newest=None), self.line(newest=None)]
+        got = smoke.save_job_finished(lines, None)
+        self.assertIsNone(got['newest'])
+        self.assertIn('save request cleared', got['why'])
+        self.assertIsNone(smoke.save_job_finished([self.line(newest=None)], None))
+
+    def test_a_save_folder_appearing_from_none_is_a_save(self):
+        got = smoke.save_job_finished([self.line(newest=None),
+                                       self.line(newest=('autosave0', 100, 1000))], None)
+        self.assertEqual(got['newest'], ('autosave0', 100, 1000))
+        self.assertIn('save folder appeared', got['why'])
 
 
 class Delivery(unittest.TestCase):
