@@ -216,6 +216,7 @@ struct Config {
     bool jobArenaBosses=false;unsigned jobArenaPreloadMetres=500;
     bool shotSync=true;   // shot_sync: other players' gunfire is seen on every screen (shotsync.h; replay with the game's own CreateBullet, harmless to this world)
     bool warShells=false; // war_shells: the war sections' launchers are observed and the authority's shells are sent on the throw channel (warshell.h); off, not yet run live
+    bool throwPropsApply=false; // throw_props_apply: opt-in receiver-only cinematic visual props for exact received throws (throwprops.h); off by default, fails closed on unsupported kinds
     bool hostile=false;unsigned hostileKey=0;   // hostile: hostile mode's consent (hostile.h; off, also in test mode); hostile_key: the shove's key (0: puppet.job shove only)
     bool strandbox=false;unsigned strandboxKey=0;   // strandbox: the job editor (jobeditor.h; on in test mode); strandbox_key: its own key (F6 with strandbox; 0: F7 only)
     unsigned jobBoardKey=0;                         // job_board_key: the job board's own key (jobboard.h; 0: F7's Job board only)

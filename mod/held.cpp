@@ -476,6 +476,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         attach(e,parent,helper.c_str(),false);return true;};
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
     a.alive=identity;
+    a.forgetWorld=[made]{made->clear();};
     a.end=[sp,made,identity,realize,cancel,removeEntity,say](uint64_t token,uint64_t entity){
         auto it=made->find(token);if(it==made->end())return;
         const Made m=it->second;

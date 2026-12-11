@@ -4,6 +4,7 @@
 #include "shotrules.h"
 #include "shotsync.h"
 #include "throwrules.h"
+#include "throwprops.h"
 #include "warshell.h"
 
 namespace mod_runtime {
@@ -21,6 +22,8 @@ struct Runtime::ShotsState {
     std::map<std::string,uint64_t> refusals;
     // Thrown items ride the same channel (throwrules.h, payload magic "TH"): tickShots hands them to the channel, tickThrows sends and ages them.
     mod::throwrules::Channel throws;mod::throwrules::Sent lastSent=mod::throwrules::Sent::None;uint64_t throwsNotedAt=0,throwsNotedHeard=0;
+    // Receiver-only visual props for exact throw descriptors (throwprops.h; opt-in config throw_props_apply, off by default).
+    std::unique_ptr<mod::throwprops::Manager> throwProps;bool throwPropsFailed=false;uint64_t throwPropsPorter=0,throwPropsNotedAt=0;
     // War shells (warshell.h): the opt-in observation detour on the launcher fire, and the flight of the shells this game started.
     // tickWarShells drains the detour's fires, decides whose launcher it is, tracks the shell and queues samples into `throws`; the
     // samples then go out in tickThrows with the throws. No freeze: a game that is not the authority only stops sending.

@@ -15395,8 +15395,12 @@ throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md
 - The weapon id to kind table is the partner's data (EDSWeaponId: 5 grenade, 6-8 blood, 9-11 electric, 13-14 smoke, 15 and 17 other, 18-21 EX, 39, 40
   and 62 launchers, 66, 75, 83-85 and 88 enemy grenades). Not re-derived here: the ids come from the partner's enum read; a live throw of each
   kind will check the ones that matter.
-- Our design (`throwrules.h`): the samples ride the shot channel (SHOT 118 / SHOTTED 119) with the payload magic `TH`, one table per source. The
-  blast stays in the thrower's world. No new wire type.
+- Our design (`throwrules.h`, `throwprops.h`): the samples ride the shot channel (SHOT 118 / SHOTTED 119) with the payload magic `TH`, one table per source. The
+  blast stays in the thrower's world. No new wire type. Opt-in receiver-only visual placement (`throw_props_apply`, off by default) reuses the pinned cinematic
+  `DSControlledEntity` spawner (`held.h`) and pinned `Entity_ExportedSetWorldTransform` (`0x2361ea0`) for the five exact `demo_*` descriptors (`w_grenade`,
+  `w_blood_grenade`, `w_electric_grenade`, `w_smoke_grenade`, `w_multi_rod`), failing closed on non-exact kinds (`WarShell`, `Ex`, `Shell`, `Enemy`, `Other`)
+  whose exact cinematic resource path and GUID are not proved. Live verification of free unattached `demo_*` movement under `Entity_ExportedSetWorldTransform`
+  remains open.
 
 **War shells** (from Stranded Together, native/mod/war_gimmicks.cpp, war_rules.hpp@937adbe)
 

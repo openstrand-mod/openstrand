@@ -119,6 +119,7 @@ struct Api {
     std::function<void(uint64_t entity,bool shown)> visible;
     std::function<void(uint64_t token,uint64_t entity)> end;                  // removes the prop (or cancels the load) and lets the token go
     std::function<bool(uint64_t entity)> alive;                               // still the entity we made
+    std::function<void()> forgetWorld;                                       // discard identities without native calls
 };
 // Local, bounded use of the same native spawner without a parent body.
 struct AssetCommand {

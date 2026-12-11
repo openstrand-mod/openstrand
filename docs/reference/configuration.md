@@ -137,7 +137,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `others_gearlooks` | bool | false | How each piece of another player's gear looks (variations, shader variables) and his BB's stress as the pod's light; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
 | `others_gearlooks_apply` | bool | false | The native calls that change a copy's variations and variables; requires `others_gearlooks`; off until proven in a game, then the change is only logged | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
 | `shot_sync` | bool | true | Other players' gunfire replayed on every screen with the game's own CreateBullet from their drawn bodies, harmless to this world (their own game decides damage); a replay that hits your Sam lands only in hostile mode, capped | [doc](features/shot-sync.md) |
-| `war_shells` | bool | false | The war sections' shell launchers are observed (valid launcher fire only) and the authority's shells go out as throw samples on the shot channel; no freeze and no receiver prop yet; requires `shot_sync`, the game provider, `game_thread` and the relay; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
+| `war_shells` | bool | false | The war sections' shell launchers are observed (valid launcher fire only) and the authority's shells go out as throw samples on the shot channel; no freeze and no exact war-shell prop yet; requires `shot_sync`, the game provider, `game_thread` and the relay; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
+| `throw_props_apply` | bool | false | Receiver-only visual placement and cleanup for exact pre-existing cinematic throw props (`Lethal`, `Hematic`, `Electric`, `Smoke`, `Spear`); fails closed on unsupported kinds including war shells; requires `shot_sync`, the game provider and `game_thread`; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |
@@ -415,6 +416,8 @@ Values and combinations:
 - `others_weapon requires others_gear (the weapon is one of the copies on the body)`
 - `others_carry requires others_gear (the cases hang on the copy of the backpack)`
 - `others_gearlooks requires others_gear (the gear looks go with the gear set)`
+- `war_shells requires shot_sync, the game provider and game_thread`
+- `throw_props_apply requires shot_sync, the game provider and game_thread`
 - `others_gearlooks_apply requires others_gearlooks`
 - `others_gear requires others and the game provider`
 - `virtual_pad requires a ticking mod (self_tick or game_thread), no discovery and required true`

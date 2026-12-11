@@ -110,6 +110,53 @@ void Runtime::tickThrows(uint64_t now){
     auto& st=*shotsState;auto& th=st.throws;
     th.expire(double(now));   // the bounded receiver lifecycle on the game-thread clock: stale ends, retained ends retire, owners leave
     const bool online=crowd->client().online();
+    // Opt-in receiver-only visual placement and cleanup for exact throw descriptors (throwprops.h, off by default).
+    if(config.throwPropsApply&&config.gameThread&&sampler){
+        const auto anchor=anchorNow();
+        const bool settled=online&&inWorldNow()&&anchor.entity!=0&&anchor.pose.available&&!inEvent&&!photoGuard.paused();
+        st.throwPropsPorter=anchor.entity;
+        if(!st.throwProps&&!st.throwPropsFailed){
+            mod::throwprops::Api api;
+#ifdef MOD_FAKE_NETWORK
+            {uint64_t next=0x60000000;
+             api.begin=[next](const mod::held::Prop&,const mod::puppet::Transform&)mutable->uint64_t{return next+=0x10;};
+             api.poll=[](uint64_t tok,uint64_t& e)->mod::held::Poll{e=tok+8;return mod::held::Poll::Ready;};
+             api.place=[](uint64_t,const mod::puppet::Transform&){return true;};
+             api.visible=[](uint64_t,bool){};
+             api.end=[](uint64_t,uint64_t){};
+             api.alive=[](uint64_t){return true;};
+             st.throwProps=std::make_unique<mod::throwprops::Manager>(std::move(api));}
+#else
+            try{
+                api=mod::throwprops::nativeApi(*sampler,[this]{return shotsState->throwPropsPorter;},[this](const std::string& row){note(row.c_str());});
+                st.throwProps=std::make_unique<mod::throwprops::Manager>(std::move(api));
+                note("THROWPROPS on: exact cinematic props placed for received throws (unsupported kinds fail closed)\n");
+            }catch(const std::exception& e){
+                st.throwPropsFailed=true;
+                note((std::string("THROWPROPS off: ")+e.what()+"\n").c_str());
+            }
+#endif
+        }
+        if(st.throwProps){
+            mod::throwprops::Frame f;
+            f.settled=settled;f.world=anchor.entity;f.self=config.playerId;f.nowMs=now;
+            if(anchor.pose.available)f.sam=anchor.pose.position;
+            st.throwProps->tick(true,f,th.table());
+            const auto& pc=st.throwProps->counters();
+            if(now>=st.throwPropsNotedAt+30000&&(pc.begun||pc.unsupported||pc.badOwner||pc.tooFar||pc.expired||pc.capFull||pc.failed||pc.lost)){
+                st.throwPropsNotedAt=now;
+                note(("THROWPROPS active "+std::to_string(st.throwProps->active())+" ready "+std::to_string(st.throwProps->ready())
+                    +" begun "+std::to_string(pc.begun)+" realized "+std::to_string(pc.realized)+" placed "+std::to_string(pc.placed)
+                    +" ended "+std::to_string(pc.ended)+" unsupported "+std::to_string(pc.unsupported)+" bad_owner "+std::to_string(pc.badOwner)
+                    +" far "+std::to_string(pc.tooFar)+" expired "+std::to_string(pc.expired)+" cap_full "+std::to_string(pc.capFull)
+                    +" failed "+std::to_string(pc.failed)+" lost "+std::to_string(pc.lost)+"\n").c_str());
+            }
+        }
+    } else if(st.throwProps){
+        const auto anchor=anchorNow();
+        mod::throwprops::Frame f;f.settled=false;f.world=anchor.entity;f.self=config.playerId;f.nowMs=now;
+        st.throwProps->tick(false,f,th.table());
+    }
     if(!online){th.clearOut();return;}
     if(th.waiting()){
         size_t n=0;const auto payload=th.peek(n);
