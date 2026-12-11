@@ -8,7 +8,8 @@ the garage truck out and sits in it; in the visitor's game (s1), judged from mem
    (0.43 right, 0.82 ahead, 1.94 up) within 0.2 m; a picture for the record only;
  3 carried: the host drives 30 m, the rider stays within 0.3 m of the seat;
  4 height: placed 6 m above the seat, back on it within about a second;
- 5 release: J again; Is_Vehicle clear, mover free, set down on the ground beside the truck, not falling;
+ 5 release: J again (with VEHICLES2_CAMERA_GUARD=1, the normal save asked while riding ends the ride first);
+   Is_Vehicle clear, mover free, set down on the ground beside the truck, not falling;
  6 push: the visitor drives his own garage truck (no bike is established for him in ep3-28h) into the host's parked
    truck; never inside its box for more than a tick, his truck pushed out and upright. Optional: VEHICLES2_PUSH=try
    (default: run and reported, not counted), required (counted), skip.
@@ -23,11 +24,32 @@ the host's driven truck to the local actor-backed follower ydrive-201. Before F,
 the game's native offer (the RIDEPROMPT icon match); it tries the current spot and the follower's doors, presses F
 through pad.script, and keeps the seat, capsule and release checks. A missing offer, press or board is reported with its
 exact RIDEPROMPT and VEHICLE-DRIVE reason, and the default J path is unchanged when the switch is off.
+VEHICLES2_CAMERA_GUARD=1 adds the scoped passenger camera/save guard acceptance on the visitor only (the host keeps the
+mod's defaults): the visitor's config gets ride_camera and save_guard, and the smoke reads the mod's own status through
+the kit's read-only status reader: ride_camera.on/active, the truck's parameter 0x2B, the published vehicle entity equal
+to the vehicle it just verified and boarded, feeds and write_failures, and after release active false, vehicle 0,
+parameter 0 with no further feed. The save guard is judged only through an established normal save path; the kit's is
+`puppet.story save 1` (the game's DSCreateSaveGame automatic save through the DS save manager, used by the ledger and
+debug-menu lab verbs), never a pause-menu UI recipe invented here: while riding it must log `PASSENGER off: the game is
+saving` before the STORY watch shows the save job finished, and save_guard.ride_ends must rise. If that path reports
+unavailable, the exact readiness/counters are recorded and a missing UI recipe is named instead of guessing. It works on
+the native F staging (with VEHICLES2_NATIVE_PROMPT=1) and on the unchanged J fallback, and is off by default.
 """
 import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 from feature_smoke import entry, Runtime
-entry('vehicles2', __doc__, __file__)
+
+SAVE_GUARD_PATH = 'puppet.story save 1'   # the kit's established normal save: the game's own automatic save (story::nativeSave)
+
+def guard_plan(env=os.environ):
+    """The game-free plan of VEHICLES2_CAMERA_GUARD (never reads a slot, the checkout or the game)."""
+    on = env.get('VEHICLES2_CAMERA_GUARD') == '1'
+    native = env.get('VEHICLES2_NATIVE_PROMPT') == '1'
+    return dict(camera_guard=dict(on=on, native_prompt=native, apply_slots=[1] if on else [],
+                                  config=dict(ride_camera=True, save_guard=True) if on else {},
+                                  save_path=SAVE_GUARD_PATH, save_established=True),
+                apply=dict(vehicle_drive_apply=[1] if native else []))
+entry('vehicles2', __doc__, __file__, guard_plan)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vehicles2_read as geo
 N = __import__('kitenv').N + ''; DS = __import__('kitenv').DS + ''; TOOLS = Path(__import__('kitenv').TOOLS); W = Path(__import__('kitenv').W)
@@ -41,6 +63,7 @@ HEIGHT_S = float(os.environ.get('VEHICLES2_HEIGHT_S', '1.5'))
 DRIVE_M = float(os.environ.get('VEHICLES2_DRIVE_M', '30'))
 PUSH = os.environ.get('VEHICLES2_PUSH', 'try')
 NATIVE_PROMPT = os.environ.get('VEHICLES2_NATIVE_PROMPT') == '1'
+CAMERA_GUARD = os.environ.get('VEHICLES2_CAMERA_GUARD') == '1'
 BOARD_KEY = 'F' if NATIVE_PROMPT else 'J'
 ATTACH_S = float(os.environ.get('VEHICLES2_ATTACH_S', '60'))
 OFFER_S = float(os.environ.get('VEHICLES2_OFFER_S', '20'))
@@ -155,6 +178,26 @@ class Watch:
 def rows(data):   # (t, porter position, mover state, Is_Vehicle byte, entity poses) with the porter read
     return [s for s in data['samples'] if s[1] is not None]
 runtime = Runtime('vehicles2', base, N, DS, TOOLS, W, LAB, RUN)
+def status(slot):
+    """The mod's own status through the kit's read-only status reader (mod_status; the smoke writes no game memory)."""
+    r = run(slot)
+    return runtime.reader(slot, 'group_play_read.py', 'status', f"{r['created']:x}")['status']
+def story_newest(line):
+    """The newest save folder/size/time a mod STORY line printed, or None."""
+    m = re.search(r'newest=(\S+) size=(\d+) time=(\d+)', line or '')
+    return m.groups() if m else None
+def save_job_finished(start, before):
+    """Where the save asked at `start` finished, told only from the mod's own STORY lines: a changed newest save, else
+    (when no save folder was readable) a request/pending that cleared after it was seen. None until it can be told."""
+    text = log(1)[start:]; pending = False
+    for m in re.finditer(r'^STORY (?:test: asked; after|watch): [^\n]*', text, re.M):
+        line = m.group(0)
+        if re.search(r'requests=true|pending_type=(?!255\b)\d+', line): pending = True
+        now = story_newest(line)
+        if now and before and now != before: return dict(index=start + m.start(), why='newest save changed: ' + now[0])
+        if before is None and pending and 'requests=false' in line and 'pending_type=255' in line:
+            return dict(index=start + m.start(), why='the save request cleared (no save folder was readable)')
+    return None
 mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; session = 0
 ACCOUNTS = ('hostsam', 'visitsam')
@@ -164,11 +207,16 @@ def configure(i):
     c.update(server='127.0.0.1', session=session, game_thread=True, puppet_probe=True, partner_tag=True, others=32, relay=f'127.0.0.1:{RPORT}', relay_key=KEY, relay_mode='broadcast', player_id=201 + i,
              nickname=('Host Sam', 'Visiting Sam')[i], online_server=f'http://127.0.0.1:{PORT}/{KEY}/k/{ACCOUNTS[i]}/auth/ds', virtual_pad=True, strand_token=tokens[i], strand_notices=True,
              others_vehicles=True, rider_pose=True, vehicle_push=True)
+    # The scoped camera/save guard acceptance is visitor only: never inherit either key from a slot's base config.
+    c.pop('ride_camera', None); c.pop('save_guard', None)
     if NATIVE_PROMPT and i == 1:
         # The visitor's game promotes the host's driven truck to the local actor-backed follower ydrive-201; the
         # config's own guard requires all three (mod/config.cpp: vehicle_drive_apply requires vehicle_drive,
         # others_vehicles and parked_vehicles), and the follower's local GameActor is the prompt target's only source.
         c.update(vehicle_drive=True, vehicle_drive_apply=True, parked_vehicles=True)
+    if CAMERA_GUARD and i == 1:
+        # Scoped acceptance: the visitor only (the host keeps the mod's defaults, so its status is the comparison).
+        c.update(ride_camera=True, save_guard=True)
     t = mods[i].with_suffix('.tmp'); t.write_text(json.dumps(c)); t.replace(mods[i])
 def launch(slot):
     report[f'launch{slot}-{tag}'] = ds(slot, 'launch')[-60:]
@@ -384,10 +432,59 @@ try:
     check('height_back_in_time', back is not None and off[back][0] - off[lifted][0] <= HEIGHT_S)
     check('height_on_seat_after', bool(off) and abs(off[-1][1]) <= 0.3 and off[-1][2] == 2)
 
-    # 5. Release: J again; standing, mover free, set down on the ground beside the truck and not falling.
-    mark = len(log(1))
-    w = Watch(1, 10, shown); check('watch_ready_release', w.ready); time.sleep(0.5)
-    ds(1, 'pad', 'key J 150', 'wait 300')
+    # 4b. The passenger camera and save guard, visitor only (VEHICLES2_CAMERA_GUARD=1): the mod's own status is the
+    # read-only reader; the identity is the exact vehicle the staging above verified and boarded.
+    if CAMERA_GUARD:
+        cg = until(lambda: (lambda s: s if s.get('ride_camera', {}).get('active') else None)(status(1)), 20, 1) or status(1)
+        cam, sg = cg.get('ride_camera', {}), cg.get('save_guard', {}); host = status(0)
+        report['camera_guard_status'] = dict(ride_camera=cam, save_guard=sg, host_ride_camera=host.get('ride_camera'),
+                                             host_save_guard=host.get('save_guard'), verified_vehicle=shown)
+        report['camera_guard_lines'] = [l for l in log(1).splitlines() if l.startswith(('RIDECAM', 'SAVEGUARD'))][-6:]
+        check('ride_camera_ready', 'RIDECAM ready' in log(1))
+        check('save_guard_ready', 'SAVEGUARD ready' in log(1))
+        check('camera_guard_visitor_only', not host.get('ride_camera', {}).get('on') and not host.get('save_guard', {}).get('on'))
+        check('ride_camera_on', cam.get('on') is True)
+        check('ride_camera_active', cam.get('active') is True)
+        check('ride_camera_parameter_truck', cam.get('parameter') == 0x2b)
+        check('ride_camera_vehicle_identity', int(cam.get('vehicle') or 0) == int(shown, 16))
+        check('ride_camera_feeds', int(cam.get('feeds') or 0) >= 1)
+        check('ride_camera_no_write_failures', int(cam.get('write_failures') or 0) == 0)
+        check('save_guard_on', sg.get('on') is True)
+
+    # 5. Release: with the guard on, the kit's established normal save (the game's own automatic save) asked while
+    # riding must end the ride before the save job; otherwise J again. Then: standing, mover free, set down on the
+    # ground beside the truck and not falling.
+    mark = len(log(1)); guard_asked = False; guard_off = guard_done = None
+    w = Watch(1, 40 if CAMERA_GUARD else 10, shown); check('watch_ready_release', w.ready); time.sleep(0.5)
+    if CAMERA_GUARD:
+        state_mark = len(log(1))
+        ds(1, 'cmd', 'puppet.story', 'state', '0')   # the newest save now, for the job-finished comparison
+        state_line = until(lambda: (re.findall(r'^STORY test: state [^\n]*', log(1)[state_mark:], re.M) or [None])[-1], 10, .5)
+        baseline = story_newest(state_line or '')
+        report['story_state_before'] = state_line
+        save_mark = len(log(1))
+        ds(1, 'cmd', 'puppet.story', 'save', '1')    # DSCreateSaveGame(Automatic), the kit's normal save path
+        guard_asked = bool(until(lambda: 'STORY test: asking for a checkpoint' in log(1)[save_mark:], 20, .5))
+        ask_line = (re.findall(r'^STORY test: asking for a checkpoint; before: [^\n]*', log(1)[save_mark:], re.M) or [None])[-1]
+        baseline = story_newest(ask_line or '') or baseline
+        report['save_guard_ask'] = dict(asked=guard_asked, state=state_line, line=ask_line,
+            missing='STORY save request unavailable' in log(1)[save_mark:] or 'STORY test: save not asked (unavailable)' in log(1)[save_mark:],
+            lines=re.findall(r'^STORY (?:test|watch): [^\n]*', log(1)[save_mark:], re.M)[-6:])
+        if not guard_asked:
+            # No established normal save path (or not in the world): never invent a pause-menu UI recipe here. Collect
+            # the exact readiness/counters and release with J so the seat checks still run.
+            report['save_guard_missing_ui_recipe'] = (
+                'no established normal save path in the disposable kit: `puppet.story save 1` was not asked (unavailable '
+                'or not in the world); the readiness and counters above are recorded; authorise a pause-menu Save UI recipe '
+                'before judging the native kick')
+            ds(1, 'pad', 'key J 150', 'wait 300')
+        else:
+            guard_off = bool(until(lambda: 'PASSENGER off: the game is saving' in log(1)[mark:], 20, .5))
+            guard_done = until(lambda: save_job_finished(save_mark, baseline), 45, 1)
+            report['save_guard_release'] = dict(off=guard_off, done=guard_done,
+                lines=re.findall(r'^STORY (?:test|watch): [^\n]*', log(1)[mark:], re.M)[-8:])
+    else:
+        ds(1, 'pad', 'key J 150', 'wait 300')
     data = rows(w.result()); after = log(1)[mark:]
     down = re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground', after)
     report['set_down_line'] = down.group(0) if down else [l for l in after.splitlines() if l.startswith('PASSENGER')][-6:]
@@ -408,6 +505,24 @@ try:
         check('released_not_falling', bool(window) and window[-1][0] - window[0][0] >= 2.8 and drop <= 0.5)
     else:
         report['released']['window_s'] = 0; check('released_not_falling', False)
+
+    if CAMERA_GUARD:
+        # Stop/reset through the same read-only status: after the ride the camera is off, its vehicle and parameter go,
+        # and no further feed is counted.
+        stop = until(lambda: (lambda c: c if c.get('active') is False and int(c.get('vehicle') or 0) == 0 and
+                              int(c.get('parameter') or 0) == 0 else None)(status(1).get('ride_camera', {})), 15, 1) \
+               or status(1).get('ride_camera', {})
+        report['ride_camera_stopped'] = stop
+        check('ride_camera_stopped', stop.get('active') is False and int(stop.get('vehicle') or 0) == 0 and int(stop.get('parameter') or 0) == 0)
+        check('ride_camera_no_feeds_after_stop', int(stop.get('feeds') or 0) == int(cam.get('feeds') or 0))
+        if guard_asked:
+            off_index = log(1).find('PASSENGER off: the game is saving', mark)
+            check('save_guard_released_ride', bool(guard_off))
+            check('save_guard_before_save_job', bool(guard_done) and 0 <= off_index < guard_done['index'])
+            sg_end = status(1).get('save_guard', {}); report['save_guard_end'] = sg_end
+            check('save_guard_ride_ends', int(sg_end.get('ride_ends') or 0) >= 1)
+        else:
+            note('save_guard_ride_ends', 'not counted: no established normal save path (see save_guard_missing_ui_recipe)')
 
     # 6. Push: the visitor drives his own garage truck into the host's parked one.
     if PUSH == 'skip':

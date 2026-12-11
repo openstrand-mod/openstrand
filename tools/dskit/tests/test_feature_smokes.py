@@ -152,6 +152,71 @@ class Vehicles2Plan(unittest.TestCase):
             self.assertIn(repr(name), joined)
         self.assertTrue(any(c == "ds(1, 'pad', f'key {BOARD_KEY} 300', 'wait 500')" for c in plan['commands']))
 
+    def guard_plan(self, **env):
+        r = subprocess.run([sys.executable, '-B', str(KIT / 'vehicles2_smoke.py'), 'example', '--dry'],
+                           env=dict(offline_env(), **env), capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_camera_guard_plan_opts_in_the_visitor_only_and_names_the_established_save_path(self):
+        plan = self.guard_plan(VEHICLES2_CAMERA_GUARD='1')
+        guard = plan['camera_guard']
+        self.assertTrue(guard['on']); self.assertFalse(guard['native_prompt'])
+        self.assertEqual(guard['config'], dict(ride_camera=True, save_guard=True))
+        self.assertEqual(guard['apply_slots'], [1])
+        self.assertEqual(guard['save_path'], 'puppet.story save 1')
+        self.assertTrue(guard['save_established'])
+        # Apply off: the native follower is not promoted; the guard acceptance rides the unchanged J fallback.
+        self.assertEqual(plan['apply']['vehicle_drive_apply'], [])
+        self.assertTrue(any(c == "ds(1, 'pad', f'key {BOARD_KEY} 150', 'wait 300')" for c in plan['commands']))
+        self.assertTrue({'ride_camera', 'save_guard'} <= set(plan['config_keys']))
+        joined = ' '.join(plan['assertions'])
+        for name in ('ride_camera_ready', 'save_guard_ready', 'camera_guard_visitor_only', 'ride_camera_on',
+                     'ride_camera_active', 'ride_camera_parameter_truck', 'ride_camera_vehicle_identity',
+                     'ride_camera_feeds', 'ride_camera_no_write_failures', 'save_guard_on', 'ride_camera_stopped',
+                     'ride_camera_no_feeds_after_stop', 'save_guard_released_ride', 'save_guard_before_save_job',
+                     'save_guard_ride_ends'):
+            self.assertIn(repr(name), joined)
+        self.assertIn("ds(1, 'cmd', 'puppet.story', 'state', '0')", plan['commands'])
+        self.assertIn("ds(1, 'cmd', 'puppet.story', 'save', '1')", plan['commands'])
+        # The config keys are applied under `CAMERA_GUARD and i == 1` (the visitor only), and the save is asked only in
+        # the guard case: the default J fallback's commands are unchanged.
+        tree = ast.parse((KIT / 'vehicles2_smoke.py').read_text())
+        branch = next(n for n in ast.walk(tree) if isinstance(n, ast.If)
+                      and 'CAMERA_GUARD' in ast.unparse(n.test) and 'i == 1' in ast.unparse(n.test))
+        self.assertIn('c.update(ride_camera=True, save_guard=True)', ast.unparse(branch))
+        save_branch = next(n for n in ast.walk(tree) if isinstance(n, ast.If) and ast.unparse(n.test) == 'CAMERA_GUARD'
+                           and any(isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == 'ds'
+                                   and 'puppet.story' in ast.unparse(c) and 'save' in ast.unparse(c) for c in ast.walk(n)))
+        self.assertTrue(any(isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == 'ds'
+                            and "ds(1, 'cmd', 'puppet.story', 'save', '1')" == ast.unparse(c) for c in ast.walk(save_branch)))
+
+    def test_camera_guard_off_keeps_the_defaults_and_the_j_fallback(self):
+        plan = self.guard_plan()
+        self.assertFalse(plan['camera_guard']['on'])
+        self.assertEqual(plan['camera_guard']['config'], {})
+        self.assertEqual(plan['camera_guard']['apply_slots'], [])
+        self.assertEqual(plan['apply']['vehicle_drive_apply'], [])
+        # No native staging (apply off): boarding stays the unchanged J path.
+        self.assertTrue(any(c == "ds(1, 'pad', f'key {BOARD_KEY} 150', 'wait 300')" for c in plan['commands']))
+        native = self.guard_plan(VEHICLES2_NATIVE_PROMPT='1')
+        self.assertFalse(native['camera_guard']['on'])
+        self.assertEqual(native['camera_guard']['config'], {})
+        self.assertEqual(native['apply']['vehicle_drive_apply'], [1])
+        self.assertIn('native_follower_attached', ' '.join(native['assertions']))
+
+    def test_camera_guard_with_the_native_staging_keeps_both_visitor_opt_ins(self):
+        plan = self.guard_plan(VEHICLES2_CAMERA_GUARD='1', VEHICLES2_NATIVE_PROMPT='1')
+        guard = plan['camera_guard']
+        self.assertTrue(guard['on'] and guard['native_prompt'])
+        self.assertEqual(guard['apply_slots'], [1])
+        self.assertEqual(plan['apply']['vehicle_drive_apply'], [1])
+        self.assertTrue({'vehicle_drive', 'vehicle_drive_apply', 'parked_vehicles', 'ride_camera', 'save_guard'}
+                        <= set(plan['config_keys']))
+        self.assertTrue(any('vehicle_drive_apply=True' in configuration for configuration in plan['configuration']))
+        self.assertTrue(any(c == "ds(1, 'pad', f'key {BOARD_KEY} 300', 'wait 500')" for c in plan['commands']))
+        self.assertIn("ds(1, 'cmd', 'puppet.story', 'save', '1')", plan['commands'])
+
 
 class LockersDiscovery(unittest.TestCase):
     def dry(self, **env):

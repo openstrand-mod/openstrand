@@ -107,7 +107,7 @@ to get past the refusal. Keys keep the feature parser's spelling:
 | `signs` | `group_signs` |
 | `zipline` | `group_ziplines` |
 | `gestures` | `gestures` |
-| `vehicles2` | `rider_pose`, `vehicle_push`, `others_vehicles` |
+| `vehicles2` | `rider_pose`, `vehicle_push`, `others_vehicles`; with `VEHICLES2_CAMERA_GUARD=1` also `ride_camera`, `save_guard` |
 | `collide` | `others_collision` |
 | `deathphoto`, `spectate`, `pullfree`, `together` | `others_death_pose`, `spectate`, `group_pull_free`, `route_together` |
 
@@ -603,6 +603,18 @@ before accepting the board; the seat, capsule and release checks are the same. W
 published, the game offers no icon, its start call
 does not match, or the board does not hold, the report keeps the exact `VEHICLE-DRIVE`/`RIDEPROMPT` line and the reason.
 `VEHICLES2_ATTACH_S` (60) and `VEHICLES2_OFFER_S` (20) bound those waits.
+
+`VEHICLES2_CAMERA_GUARD=1` adds the visitor-only passenger camera and save guard acceptance, on the native staging above
+or on the unchanged J fallback. The host keeps the mod's defaults. The visitor's config gets `ride_camera` and
+`save_guard`, and the smoke reads the mod's own status through the kit's read-only status reader: `ride_camera.on`,
+`active`, the truck's parameter `0x2B`, the published vehicle entity equal to the exact follower (native) or display
+truck (J) it verified and boarded, `feeds` at least 1 and `write_failures` 0; after the ride, `active` false, `vehicle`
+0 and `parameter` 0 with no further feed. The save guard is judged only through an established normal save path: the
+kit's `puppet.story save 1` (the game's `DSCreateSaveGame` automatic save through the DS save manager, as the ledger and
+debug-menu lab verbs use). Asked while riding, it must log `PASSENGER off: the game is saving` before the `STORY watch`
+lines show the save job finished, and `save_guard.ride_ends` must rise. If that path reports unavailable, the report keeps
+the exact readiness/counters and names the missing UI recipe (a pause-menu Save recipe is not invented here) and the seat
+checks finish with J.
 
 Assumptions: `puppet.ride place` moves a porter the mover holds (step 4; if the hold puts him straight back,
 `height_lifted_seen` is false and the reseat is untested). The mod's `PASSENGER riding at ... seat at ...` lines compare a

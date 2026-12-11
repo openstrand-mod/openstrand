@@ -66,7 +66,10 @@ FEATURES = {
     'zipline': ('group_ziplines', 'Own and two other builders\' ziplines link both ways; deletion removes stale links.'),
     'gestures': ('gestures', 'Played gestures reach the visitor body with matching animation controls and end.'),
     'vehicles2': ('rider_pose', 'A porter is kept out of another player\'s truck, seated in its cab, carried, put back on the seat, '
-                  'set down on the ground; optionally his own vehicle is pushed out of the other\'s box (vehicle_push).'),
+                  'set down on the ground; optionally his own vehicle is pushed out of the other\'s box (vehicle_push). '
+                  'VEHICLES2_CAMERA_GUARD=1 adds the visitor-only passenger camera (ride_camera: parameter and vehicle identity '
+                  'through the mod status, stopped/reset after the ride) and save guard (save_guard: a normal save asked while '
+                  'riding ends the ride before the save job; a missing save path is a recorded readiness/counter skip).'),
     'caseledger': ('case_ledger', 'One crate across two games through the server\'s case ledger: one copy in the other game, vetoed while the first stands at it, taken once it walks away (the copy deleted), one record in the end.'),
     'storyledger': ('case_ledger', 'Story units in the case ledger, two games on order 10: one game holds the four units, sets one down (the other shows it lying), the other takes it, the first hands in the three as a partial delivery (arrived copies in the other game), the other completes the order, then the first with the arrived copy.'),
     'ledgerstorage': ('case_ledger', 'A ledger case in the porter\'s own storage across two games: the crate on his back, loaded onto his truck, taken back, stored in a terminal locker (the load and the locker put run only with their pad scripts), the server\'s place and holder, no copy in the other game, the same after a reload.'),
