@@ -522,6 +522,16 @@ story cargo and the early finish through the ledger, three or more players, a po
 
 **Live once (2026-11-20, two games on one server, friends rules):** resins the host set down reached the server and stood in the visitor's game 4 s later; a stand-in player took the crate through the server and both games removed theirs. Not covered: two players taking one crate within the same 3 s (each keeps one), a crate's heading, and on a world that is the server's the cargo goes into the save
 
+### Cargo menu private-locker veto
+
+**2026-12-11, live, two copies on one PC, Episode 3 save.** Both porters saw the new cargo case
+converge to one server ledger entry held by the sender. The native shelf hook matched all three
+binary pins. With the private-locker veto enabled, the game's menu called the hook and recorded
+373 vetoes. The tracked crate remained on the porter, the ledger still named the same holder,
+and the sender returned to gameplay. The follow-up run with the hook off left the crate on the
+porter after the scripted menu selected a different action. Both copies passed fault and
+isolation checks and the original saves matched. The allowed store and MULE-post move remain open.
+
 ### MULE cargo (`share_world_cargo`, `case_ledger`)
 
 **2026-12-05, game-free.** The MULE census, identity reader and ledger core passed. The two-game fake-world scenario
