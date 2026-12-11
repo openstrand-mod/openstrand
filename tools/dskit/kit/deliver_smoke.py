@@ -52,6 +52,7 @@ import time
 from pathlib import Path
 
 from feature_smoke import entry
+from story_save_read import story_activity, story_newest
 
 DISPLAY_ORDER = 14
 MISSION_DEFAULT = 120           # 0x78: display order 14 in the test save
@@ -70,11 +71,6 @@ GATE_ROW = re.compile(r'^save gate counts (?P<counts>-?\d+(?: -?\d+){5})$', re.M
 GOAL_ROW = re.compile(r'^ORDER goal id (?P<id>[0-9a-f]+) no (?P<no>-?\d+) state (?P<state>-?\d+) result (?P<result>-?\d+)(?P<rest>.*)$')
 DONE_ROW = re.compile(r'^DELIVERY done: the order is completed and counts (?P<counts>-?\d+(?: -?\d+){5}) \(saves open\)$', re.M)
 FINAL_ROW = re.compile(r'^DELIVERY (done|failed: .*)$')
-# The mod's own save state (mod_runtime_events.cpp storyState): `... readable=1 in_game=1 requests=0 pending_type=255
-# module_state=3 newest=<folder> size=<bytes> time=<stamp>` (the newest part is absent while no save folder is readable).
-STORY_STATE = re.compile(r'\breadable=(?P<readable>[01]) in_game=(?P<in_game>[01]) requests=(?P<requests>[01]) '
-                         r'pending_type=(?P<pending>\d+)')
-STORY_NEWEST = re.compile(r'\bnewest=(?P<folder>\S+) size=(?P<size>\d+) time=(?P<time>\d+)')
 
 
 def settings(env=os.environ):
@@ -251,24 +247,6 @@ def parse_goal(line):
     return dict(id=int(m['id'], 16), no=int(m['no']), state=int(m['state']), result=int(m['result']),
                 at=tuple(float(at[i]) for i in (1, 2, 3)) if at else None,
                 text=line.strip())
-
-
-def story_newest(line):
-    """The newest save a mod STORY state/watch line printed: (folder, size, time), or None."""
-    m = STORY_NEWEST.search(line or '')
-    return (m['folder'], int(m['size']), int(m['time'])) if m else None
-
-
-def story_activity(line):
-    """A mod STORY state/watch line's save state, or None for another line.
-
-    readable/in_game/requests are the mod's SaveState; pending says the DS save manager holds a save type other
-    than 0xff (the game is still writing)."""
-    m = STORY_STATE.search(line or '')
-    if not m:
-        return None
-    return dict(readable=m['readable'] == '1', in_game=m['in_game'] == '1',
-                requests=m['requests'] == '1', pending=int(m['pending']) != 255)
 
 
 def save_job_finished(lines, baseline):

@@ -37,6 +37,7 @@ the native F staging (with VEHICLES2_NATIVE_PROMPT=1) and on the unchanged J fal
 """
 import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
+from story_save_read import story_activity, story_newest
 from feature_smoke import entry, Runtime
 
 SAVE_GUARD_PATH = 'puppet.story save 1'   # the kit's established normal save: the game's own automatic save (story::nativeSave)
@@ -182,20 +183,22 @@ def status(slot):
     """The mod's own status through the kit's read-only status reader (mod_status; the smoke writes no game memory)."""
     r = run(slot)
     return runtime.reader(slot, 'group_play_read.py', 'status', f"{r['created']:x}")['status']
-def story_newest(line):
-    """The newest save folder/size/time a mod STORY line printed, or None."""
-    m = re.search(r'newest=(\S+) size=(\d+) time=(\d+)', line or '')
-    return m.groups() if m else None
 def save_job_finished(start, before):
     """Where the save asked at `start` finished, told only from the mod's own STORY lines: a changed newest save, else
     (when no save folder was readable) a request/pending that cleared after it was seen. None until it can be told."""
     text = log(1)[start:]; pending = False
     for m in re.finditer(r'^STORY (?:test: asked; after|watch): [^\n]*', text, re.M):
         line = m.group(0)
-        if re.search(r'requests=true|pending_type=(?!255\b)\d+', line): pending = True
-        now = story_newest(line)
-        if now and before and now != before: return dict(index=start + m.start(), why='newest save changed: ' + now[0])
-        if before is None and pending and 'requests=false' in line and 'pending_type=255' in line:
+        activity = story_activity(line)
+        if not activity or not activity['readable'] or not activity['in_game']:
+            continue
+        if activity['requests'] or activity['pending']:
+            pending = True
+            continue
+        newest = story_newest(line)
+        if newest and newest != before:
+            return dict(index=start + m.start(), why='newest save changed: ' + newest[0])
+        if before is None and pending:
             return dict(index=start + m.start(), why='the save request cleared (no save folder was readable)')
     return None
 mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
@@ -512,9 +515,13 @@ try:
         stop = until(lambda: (lambda c: c if c.get('active') is False and int(c.get('vehicle') or 0) == 0 and
                               int(c.get('parameter') or 0) == 0 else None)(status(1).get('ride_camera', {})), 15, 1) \
                or status(1).get('ride_camera', {})
+        time.sleep(2)
+        settled = status(1).get('ride_camera', {})
         report['ride_camera_stopped'] = stop
-        check('ride_camera_stopped', stop.get('active') is False and int(stop.get('vehicle') or 0) == 0 and int(stop.get('parameter') or 0) == 0)
-        check('ride_camera_no_feeds_after_stop', int(stop.get('feeds') or 0) == int(cam.get('feeds') or 0))
+        report['ride_camera_settled'] = settled
+        check('ride_camera_stopped', all(c.get('active') is False and c.get('vehicle') == 0 and c.get('parameter') == 0
+                                         for c in (stop, settled)))
+        check('ride_camera_no_feeds_after_stop', 'feeds' in stop and stop.get('feeds') == settled.get('feeds'))
         if guard_asked:
             off_index = log(1).find('PASSENGER off: the game is saving', mark)
             check('save_guard_released_ride', bool(guard_off))

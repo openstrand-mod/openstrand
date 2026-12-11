@@ -210,25 +210,25 @@ class Autosave(unittest.TestCase):
                                               'module_state=3 newest=none'),
                          dict(readable=True, in_game=True, requests=False, pending=False))
         self.assertIsNone(smoke.story_activity('DELIVERY done'))
-        self.assertEqual(smoke.story_newest(self.line(newest=('autosave1', 200, 2000))),
-                         ('autosave1', 200, 2000))
+        self.assertEqual(smoke.story_newest(self.line(newest=('autosave1', 200, -4640687173000000000))),
+                         ('autosave1', 200, -4640687173000000000))
         self.assertIsNone(smoke.story_newest(self.line(newest=None)))
 
     def test_automatic_save_after_delivery(self):
         lines = [self.line(),                                     # the baseline (unchanged)
                  self.line(requests=1, pending=4),                # the game is writing it
-                 self.line(newest=('autosave1', 200, 2000))]      # finished: new save, job clear
+                 self.line(newest=('autosave1', 200, -4640687173000000000))]      # finished: new save, job clear
         got = smoke.save_job_finished(lines, self.BASE)
         self.assertEqual(got['index'], 2)
-        self.assertEqual(got['newest'], ('autosave1', 200, 2000))
+        self.assertEqual(got['newest'], ('autosave1', 200, -4640687173000000000))
         self.assertTrue(got['clear'])
         self.assertIn('newest save changed', got['why'])
 
     def test_unchanged_newest_is_not_a_save(self):
         self.assertIsNone(smoke.save_job_finished([self.line(), self.line()], self.BASE))
         # A changed newest is still not finished while the save request or pending type says writing.
-        self.assertIsNone(smoke.save_job_finished([self.line(requests=1, newest=('autosave1', 200, 2000))], self.BASE))
-        self.assertIsNone(smoke.save_job_finished([self.line(pending=4, newest=('autosave1', 200, 2000))], self.BASE))
+        self.assertIsNone(smoke.save_job_finished([self.line(requests=1, newest=('autosave1', 200, -4640687173000000000))], self.BASE))
+        self.assertIsNone(smoke.save_job_finished([self.line(pending=4, newest=('autosave1', 200, -4640687173000000000))], self.BASE))
 
     def test_no_readable_save_folder(self):
         # The pre-state had no readable save folder: only a request seen and cleared is the mod's own evidence.
