@@ -122,6 +122,7 @@ tools/dskit/kit/warm.py                  kit-live
 tools/dskit/kit/trio.py                  kit-live
 tools/dskit/kit/fast.py                  kit-live
 tools/dskit/kit/dialog.py                kit-live
+tools/dskit/kit/ordertimers_native.py    orders story
 tools/dskit/launch_instance.py           kit-live
 tools/dskit/stop_instance.py             kit-live
 tools/dskit/deploy_redirect.py           kit-live

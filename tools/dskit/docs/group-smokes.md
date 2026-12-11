@@ -476,8 +476,9 @@ It is a cold two-copy run: both games on one loopback `openstrand-server` (frien
 `group_orders`, `share_story_cases` (the case ledger) and `story_timers`, and both entering the same timed order. The
 only order it starts is native mission `0x10e` (270), display no. 38, `[URGENT] Emergency Provisions Delivery: South KC`,
 a 20-minute main story order. The smoke checks the native ID and display number before it accepts the order. A story order is shared through the case
-ledger, not the group-order party (that party is only for standard orders), so both copies start it themselves with the
-lab entry point `puppet.cargo order 270`.
+ledger, not the group-order party (that party is only for standard orders), so both copies start it themselves. The
+default start is the lab entry point `puppet.cargo order 270`; `ORDERTIMERS_START=native` opts into the game's terminal
+UI (below).
 
 The default baseline `ep3-28h` offers the order as Available. `ORDERTIMERS_SAVE` selects another
 (`NAME` or `NAME --only SAVE`). Before requesting the order, the smoke reads both order tables, timer managers,
@@ -492,6 +493,17 @@ the countdown starts only when the order's mission graph runs its `StartMissionE
 calls the timer's `Start` virtual (vtable +0x8, 0x3350e80). The lab entry point `puppet.cargo order` uses the game's
 start request (0x33b80a0), which queues the order and runs no graph, so the timer is left StandBy and the order never
 gets the countdown. The smoke does not force a start or a `SetCurTime` of its own: it names the missing stage and skips.
+
+**Opt-in native UI start (`ORDERTIMERS_START=native`).** The default stays the lab request. The opt-in path uses the
+game's own terminal UI at the order's confirmed sender, Lake Knot City Distribution Center, on the confirmed checkpoint
+`ep3-28h` (the read-only ordertimers census of 2026-12-11 saw display no. 38 Available there). Both copies run the guarded sequence
+`Take on Orders` -> `Orders for Sam` -> the exact `[Order No. 38] Emergency Provisions Delivery: South KC` row ->
+summary -> Select -> `Accept Order(s)` -> Delivery Preparation -> `Head out?`. Every ENTER is taken only after the UI
+line names the exact row or the exact order; other rows are scrolled past and never selected. A missing terminal, menu,
+row, summary (its `Delivery Volume` label), Select or Head out stops with a `skipped` outcome and the exact UI state, and
+the reader checks that native mission `0x10e` reached Progress while no other order newly did. The fixture still writes
+no timer: if the countdown has not started after Head out, the read-only census and the missing-stage skip are recorded.
+It refuses a different `ORDERTIMERS_SAVE`, because the sender and checkpoint are only confirmed for `ep3-28h`.
 
 **Story sharing prerequisites.** The order is shared through `share_story_cases`, not a group-order party: each game needs
 at least two case rows of the order, one goal point, and a fresh `caseready` announcement from another player. The
@@ -509,8 +521,9 @@ timers start in step, no write is needed and that is recorded as a skip of that 
 the only write is the mod's own `SetCurTime`, gated by `TIMERS on`. The ending is the standard one (stop, configs
 restored, crash records, real-save comparison, both slots verified, ep1 restored, server trace deleted).
 
-Switches: `ORDERTIMERS_ORDER` (only `order-38`), `ORDERTIMERS_SAVE`, `_STAGGER_S`, `_OBSERVE_S`, `_TOLERANCE_S`,
-`_STEP_S`, `_START_WAIT_S`, `_TIMER_WAIT_S`, `_ADMIT_WAIT_S`, `_SET_WAIT_S`, `_READ_WAIT_S`, `_CENSUS_WAIT_S`.
+Switches: `ORDERTIMERS_ORDER` (only `order-38`), `ORDERTIMERS_START` (`lab`, the default, or `native`), `ORDERTIMERS_SAVE`,
+`_STAGGER_S`, `_OBSERVE_S`, `_TOLERANCE_S`, `_STEP_S`, `_START_WAIT_S`, `_TIMER_WAIT_S`, `_ADMIT_WAIT_S`, `_SET_WAIT_S`,
+`_READ_WAIT_S`, `_CENSUS_WAIT_S`. `ORDERTIMERS_START=native` requires `ORDERTIMERS_SAVE=ep3-28h`.
 Test: `tests/test_ordertimers_smoke.py`.
 
 

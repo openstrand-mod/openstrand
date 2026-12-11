@@ -18,6 +18,7 @@ sys.path.insert(0, str(KIT))
 import feature_smoke  # noqa: E402
 import ordertimers_smoke as smoke  # noqa: E402
 import ordertimers_read as reader  # noqa: E402
+import ordertimers_native as native  # noqa: E402
 
 SMOKE = KIT / 'ordertimers_smoke.py'
 MOD_CONFIG = Path(__file__).resolve().parents[3] / 'mod' / 'config.cpp'
@@ -99,6 +100,37 @@ class Plan(unittest.TestCase):
         source = SMOKE.read_text()
         self.assertNotIn('WriteProcessMemory', source)
         self.assertNotIn('setElapsed', source)
+
+    def test_native_start_is_opt_in_and_guarded(self):
+        lab = json.loads(run('example', '--dry').stdout)
+        self.assertEqual(lab['start_mode'], 'lab')
+        self.assertFalse(lab['native']['enabled'])
+        self.assertIn("'puppet.cargo', 'order'", ' '.join(lab['commands']))
+        native_plan = json.loads(run('example', '--dry', ORDERTIMERS_START='native').stdout)
+        self.assertEqual(native_plan['start_mode'], 'native')
+        info = native_plan['native']
+        self.assertTrue(info['enabled'])
+        self.assertFalse(info['writes_timers'])
+        self.assertEqual(info['order'], dict(display=38, mission=0x10e, title=native.ORDER_TITLE,
+                                            name='[URGENT] Emergency Provisions Delivery: South KC'))
+        self.assertEqual(info['sender_terminal']['name'], 'Lake Knot City Distribution Center')
+        self.assertEqual(info['sender_terminal']['stance'], [1052.25, 410.97, 143.63, 291.1])
+        self.assertEqual(info['checkpoint']['save'], 'ep3-28h')
+        self.assertIn('exact Order No. 38 + full title', info['guards'])
+        self.assertTrue(any('Accept Order(s)' in command for command in info['commands']))
+        self.assertTrue(any('orders for Sam' in step or 'Orders for Sam' in step for step in info['steps']))
+        self.assertTrue(any('native UI start' in step for step in native_plan['steps']))
+        self.assertFalse(any("'puppet.cargo', 'order'" in command for command in info['commands']))
+        for unsafe in ('setElapsed', 'WriteProcessMemory', 'SetCurTime', 'TIMERS set', 'TIMERS hold'):
+            self.assertNotIn(unsafe, ' '.join(info['commands']))
+            self.assertNotIn(unsafe, (KIT / 'ordertimers_native.py').read_text())
+
+    def test_native_start_refuses_a_bad_mode_or_unconfirmed_checkpoint(self):
+        for bad in (dict(ORDERTIMERS_START='ui'),
+                    dict(ORDERTIMERS_START='native', ORDERTIMERS_SAVE='full'),
+                    dict(ORDERTIMERS_START='native', ORDERTIMERS_SAVE='ep3-28h --only autosave6')):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
 
 
 class Parsers(unittest.TestCase):
@@ -195,6 +227,17 @@ def started(mission=0x10e, timer_id=3, state=0, limit=1200.0, elapsed=5.0, ask=0
 
 
 class Decisions(unittest.TestCase):
+    def test_newly_progress_names_only_other_orders_that_changed(self):
+        before = dict(entries={'10E': dict(id=0x10e, state=1), '14': dict(id=0x14, state=4),
+                               '82': dict(id=0x82, state=1)})
+        after = dict(entries={'10E': dict(id=0x10e, state=4), '14': dict(id=0x14, state=4),
+                              '82': dict(id=0x82, state=4), '96': dict(id=0x96, state=4)})
+        rows = smoke.newly_progress(before, after, 0x10e)
+        self.assertEqual([row['id'] for row in rows], [0x82, 0x96])
+        self.assertEqual(smoke.newly_progress(before, before, 0x10e), [])
+        self.assertEqual(smoke.newly_progress({'entries': {'10E': dict(id=0x10e, state=1)}},
+                                              {'entries': {'10E': dict(id=0x10e, state=4)}}, 0x10e), [])
+
     def test_start_decision(self):
         self.assertEqual(smoke.start_decision(doc(), doc(), 0x10e), dict(action='start', start0=True, start1=True))
         both = smoke.start_decision(doc(state=4, result=2), doc(state=4, result=2), 0x10e)
@@ -317,6 +360,206 @@ class Decisions(unittest.TestCase):
         wrong = smoke.admission(dict(view, events=[dict(event, data=[3.0, 900.0, 6.0, 1.0])]), 0x10e, timer)
         self.assertFalse(wrong['ok'])
         self.assertIsNone(smoke.timer_event(dict(view, events=[dict(event, key=1)]), 0x10e, 3))
+
+
+def native_line(menu='Mission', focus='', text='', dialog='none', flags='TerminalOperation+Cutscene'):
+    return (f'UI state: menu flags={flags} page=0:ui_device_menu_view phase=2 layers=14/0 world=1 item=unknown '
+            f'menu={menu} focus={focus} text="{text}" dialog={dialog}')
+
+
+ORDER = dict(key='order-38', mission=0x10e, display=38, name='[URGENT] Emergency Provisions Delivery: South KC',
+             title='Emergency Provisions Delivery: South KC')
+STARTING = native_line(menu='unknown', focus='', text='', flags='Loading')
+FIRST = native_line(menu='Delivery', focus='itm_delivery_first_menu#0',
+                     text='Take on delivery requests.|Take on Orders|Take on Orders')
+SECOND = native_line(menu='Delivery', focus='itm_delivery_second_menu#0', text='Orders for Sam|Orders for Sam')
+LIST_38 = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                      text='Order for Sam / Main|[Order No. 38] Emergency Provisions Delivery: South KC|20 min')
+SUMMARY_38 = native_line(menu='Mission', focus='pnl_mission_summary#1',
+                         text='Order for Sam / Main|Delivery Volume|[Order No. 38] Emergency Provisions Delivery: South KC')
+SELECTED_38 = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                          text='Order for Sam / Main|[Order No. 38] Emergency Provisions Delivery: South KC|Selected')
+HEAVY = native_line(menu='Mission', focus='lst_item_mission_menu_confirmation_dialog_ok#0',
+                    dialog='pnl_mission_menu_confirmation_dialog')
+BAGGAGE = native_line(menu='Baggage', focus='lst_item_baggage_menu_top#0')
+ACTION = native_line(menu='Baggage', focus='itm_baggage_menu_action_list_item#0')
+HEAD_OUT = native_line(menu='Preparation', focus='pnl_dvc_prep_accept_confirm_ok#0',
+                       dialog='pnl_dvc_prep_accept_confirm')
+
+
+def through_summary(flow):
+    for line in (FIRST, SECOND, LIST_38):
+        flow.step(line)
+    return flow.step(SUMMARY_38)
+
+
+class NativeFlow(unittest.TestCase):
+    def test_ui_fields_exact_order_and_summary_marker(self):
+        fields = native.ui_fields(LIST_38)
+        self.assertEqual((fields['menu'], fields['focus_id'], fields['dialog']),
+                         ('Mission', 'lst_item_mission_list', 'none'))
+        self.assertIn('[Order No. 38]', fields['text'])
+        self.assertTrue(native.exact_order('[Order No. 38] Emergency Provisions Delivery: South KC', ORDER))
+        self.assertTrue(native.exact_order('Order No. 38 | [URGENT] Emergency Provisions Delivery: South KC', ORDER))
+        self.assertFalse(native.exact_order('[Order No. 39] Emergency Provisions Delivery: South KC', ORDER))
+        self.assertFalse(native.exact_order('[Order No. 38] Smart Drug Delivery', ORDER))
+        self.assertFalse(native.exact_order('', ORDER))
+        self.assertTrue(native.summary_marker(SUMMARY_38))
+        self.assertFalse(native.summary_marker(LIST_38))
+
+    def test_flow_reaches_accept_only_on_the_exact_order(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        self.assertEqual(flow.step(FIRST)['action'], 'enter')
+        self.assertEqual(flow.step(SECOND)['action'], 'enter')
+        opened = flow.step(LIST_38)
+        self.assertEqual((opened['action'], flow.phase), ('enter', 'summary_wait'))
+        selected = flow.step(SUMMARY_38)
+        self.assertEqual((selected['action'], flow.phase), ('enter', 'select_wait'))
+        accepted = flow.step(SELECTED_38)
+        self.assertEqual((accepted['action'], flow.phase), ('accept', 'accept'))
+        self.assertTrue(native.exact_order(native.ui_fields(flow.selected_ui)['text'], ORDER))
+        self.assertEqual(flow.evidence()['rows'][0]['focus'], 'lst_item_mission_list#0')
+
+    def test_flow_scrolls_past_other_orders(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(SECOND)
+        other = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                            text='Order for Sam / Main|[Order No. 39] Escape the Battlefield|unstated')
+        self.assertEqual(flow.step(other)['action'], 'down')
+        self.assertEqual(flow.step(LIST_38)['action'], 'enter')
+
+    def test_flow_refuses_a_title_or_number_mismatch(self):
+        wrong_number = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                                   text='[Order No. 39] Emergency Provisions Delivery: South KC')
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(SECOND)
+        with self.assertRaises(native.NativeStop) as caught:
+            flow.step(wrong_number)
+        self.assertEqual(caught.exception.kind, 'order_number_mismatch')
+        wrong_title = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                                  text='[Order No. 38] Smart Drug Delivery')
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(SECOND)
+        with self.assertRaises(native.NativeStop) as caught:
+            flow.step(wrong_title)
+        self.assertEqual(caught.exception.kind, 'order_title_mismatch')
+
+    def test_flow_records_a_missing_order_instead_of_accepting(self):
+        flow = native.GuardedOrderFlow(ORDER, max_list_scrolls=2)
+        flow.step(FIRST); flow.step(SECOND)
+        other = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                            text='[Order No. 39] Escape the Battlefield')
+        self.assertEqual(flow.step(other)['action'], 'down')
+        self.assertEqual(flow.step(other)['action'], 'down')
+        with self.assertRaises(native.NativeStop) as caught:
+            flow.step(other)
+        self.assertEqual(caught.exception.kind, 'order_not_in_list')
+        self.assertEqual(caught.exception.evidence['list_scrolls'], 3)
+        self.assertTrue(caught.exception.evidence['rows'])
+
+    def test_flow_never_selects_without_the_summary_marker(self):
+        flow = native.GuardedOrderFlow(ORDER, max_waits=3)
+        flow.step(FIRST); flow.step(SECOND); flow.step(LIST_38)
+        actions = []
+        for _ in range(12):
+            try:
+                actions.append(flow.step(LIST_38)['action'])
+            except native.NativeStop as reason:
+                self.assertEqual(reason.kind, 'ui_state_not_reached')
+                break
+        else:
+            self.fail('the flow never stopped on a summary without Delivery Volume')
+        self.assertNotIn('accept', actions)
+        self.assertEqual(flow.phase, 'summary_wait')
+
+    def test_flow_refuses_the_cancel_dialog(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(SECOND); flow.step(LIST_38); flow.step(SUMMARY_38)
+        cancel = native_line(menu='Mission', focus='lst_item_mission_list#0',
+                             text='Cancel the selected order?')
+        with self.assertRaises(native.NativeStop) as caught:
+            flow.step(cancel)
+        self.assertEqual(caught.exception.kind, 'cancel_dialog')
+
+    def test_terminal_metadata_names_the_confirmed_sender_and_checkpoint(self):
+        self.assertEqual(native.SENDER_TERMINAL['name'], 'Lake Knot City Distribution Center')
+        self.assertEqual(native.SENDER_TERMINAL['stance'], (1052.25, 410.97, 143.63, 291.1))
+        self.assertEqual(native.CHECKPOINT['save'], 'ep3-28h')
+        self.assertIn('2026-12-11', native.CHECKPOINT['source'])
+        self.assertIn('ep3-28h', native.CHECKPOINT['source'])
+
+
+class ScriptedLive:
+    """The UI/pad calls prepare_after_accept makes, one scripted UI line per pad script."""
+
+    def __init__(self, lines):
+        self.lines, self.at, self.pads = list(lines), 0, []
+
+    def ui(self, slot):
+        return self.lines[min(self.at, len(self.lines) - 1)]
+
+    def pad_done(self, slot, lines, timeout=60):
+        self.pads.append(list(lines))
+        self.at += 1
+        return 'PAD script finished'
+
+
+class SequenceLive(ScriptedLive):
+    """A ScriptedLive with the ds/wait_ui calls the full native driver makes."""
+
+    def __init__(self, lines):
+        super().__init__(lines)
+        self.ds_calls = []
+
+    def ds(self, slot, *args, timeout=600):
+        self.ds_calls.append((slot, args))
+        return ''
+
+    def wait_ui(self, slot, predicate, timeout, step=.25):
+        while self.at < len(self.lines):
+            line = self.lines[self.at]
+            if predicate(line):
+                return line
+            self.at += 1
+        return None
+
+
+class Preparation(unittest.TestCase):
+    def test_preparation_reaches_head_out_through_the_known_states(self):
+        live = ScriptedLive([LIST_38, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertTrue(result['ok'], result)
+        self.assertIn('head_out', result['steps'])
+        self.assertIn('accept', result['steps'])
+        self.assertIn('heavy_ok', result['steps'])
+        self.assertIn('load_all', result['steps'])
+
+    def test_preparation_refuses_a_mission_row_for_another_order(self):
+        live = ScriptedLive([native_line(menu='Mission', focus='lst_item_mission_list#0',
+                                         text='[Order No. 39] Escape the Battlefield')])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertFalse(result['ok'])
+        self.assertEqual(result['kind'], 'accept_order_not_focused')
+        self.assertEqual(live.pads, [])
+
+
+class NativeDriver(unittest.TestCase):
+    def test_accept_order_drives_the_guarded_sequence(self):
+        live = SequenceLive([STARTING, FIRST, SECOND, LIST_38, SUMMARY_38, SELECTED_38, HEAVY, BAGGAGE, ACTION,
+                             BAGGAGE, HEAD_OUT])
+        evidence = native.accept_order(live, 0, ORDER,
+                                       read_order=lambda slot: dict(state=1, state_name='Available'),
+                                       aside=[1])
+        padded = [' | '.join(script) for script in live.pads]
+        self.assertTrue(any('key F 2000' in script for script in padded))
+        self.assertTrue(any('tap ENTER' in script for script in padded))
+        self.assertTrue(any('point 0.28 0.578' in script for script in padded))
+        self.assertIn('terminal_try', evidence)
+        self.assertEqual(evidence['order_before']['state'], 1)
+        self.assertEqual(evidence['flow']['rows'][0]['focus'], 'lst_item_mission_list#0')
+        self.assertEqual(evidence['prep']['steps'][-1], 'head_out')
+        self.assertTrue(any(args[:3] == ('cmd', 'puppet.ride', 'place') for slot, args in live.ds_calls))
+        self.assertIn((1, ('cmd', 'puppet.ride', 'place', '1057.25', '413.97', '143.63', '291.1')), live.ds_calls)
 
 
 class FakeMemory:

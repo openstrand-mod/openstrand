@@ -68,6 +68,7 @@ import time
 import traceback
 
 from feature_smoke import entry
+import ordertimers_native as native
 
 # The only timed order this kit starts. Source: the private research order book (2026-12-05), whose display
 # number -> native id table comes from the lab goal dump. Do not add a display number without a native id.
@@ -75,6 +76,8 @@ TIMED_ORDERS = {
     'order-38': dict(
         key='order-38', mission=0x10e, display=38, limit_s=1200.0,
         name='[URGENT] Emergency Provisions Delivery: South KC',
+        title='Emergency Provisions Delivery: South KC',
+        sender='lake-knot-dc', checkpoint='ep3-28h',
         source='private research order book (2026-12-05): display no. 38 maps to native mission 0x10e'),
 }
 DEFAULT_ORDER = 'order-38'
@@ -102,6 +105,15 @@ def settings():
         raise ValueError(f'ORDERTIMERS_ORDER: {" or ".join(TIMED_ORDERS)} (validated timed orders only)')
     order = dict(TIMED_ORDERS[key])
     baseline = parse_baseline(os.environ.get('ORDERTIMERS_SAVE', DEFAULT_SAVE))
+    start_mode = os.environ.get('ORDERTIMERS_START', 'lab').strip().lower()
+    if start_mode not in ('lab', 'native'):
+        raise ValueError('ORDERTIMERS_START: lab (the default, puppet.cargo order) or native (the guarded terminal UI)')
+    if start_mode == 'native':
+        confirmed = native.CHECKPOINT['save']
+        if baseline != [confirmed]:
+            raise ValueError(f'ORDERTIMERS_START=native needs the confirmed checkpoint {confirmed} '
+                             f'(ORDERTIMERS_SAVE={confirmed}); {native.SENDER_TERMINAL["name"]} is the order\'s '
+                             'confirmed terminal')
     stagger = float(os.environ.get('ORDERTIMERS_STAGGER_S', '3'))
     observe = float(os.environ.get('ORDERTIMERS_OBSERVE_S', '12'))
     tolerance = float(os.environ.get('ORDERTIMERS_TOLERANCE_S', '1'))
@@ -126,26 +138,59 @@ def settings():
         if not low <= value <= high:
             raise ValueError(f'ORDERTIMERS_{name} must be {low}..{high}')
     settle = max(2.0, min(observe - 3.0, stagger + 2.0))
-    return dict(order=order, mission=order['mission'], baseline=baseline, stagger_s=stagger, observe_s=observe,
-                settle_s=settle, tolerance_s=tolerance, step_s=step, start_wait_s=start_wait,
-                timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
+    return dict(order=order, mission=order['mission'], baseline=baseline, start_mode=start_mode,
+                stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
+                start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
                 read_wait_s=read_wait, census_wait_s=census_wait)
 
 
 def plan_extra():
     s = settings()
     o = s['order']
+    native_ui = s['start_mode'] == 'native'
+    start_steps = [
+        'leader (s0): puppet.cargo order 270 through the game\'s own start request; wait for Progress',
+        f'wait {s["stagger_s"]:g} s (natural divergence: the follower\'s timer starts late)',
+        'follower (s1): puppet.cargo order 270; wait for Progress and for both timer rows',
+    ]
+    if native_ui:
+        start_steps = [
+            f'leader (s0): native UI start at {native.SENDER_TERMINAL["name"]} (stance '
+            f'{", ".join(str(v) for v in native.SENDER_TERMINAL["stance"])}); hold F and verify TerminalOperation',
+            'leader (s0): guarded Take on Orders -> Orders for Sam; scan for the exact [Order No. 38] '
+            f'{native.ORDER_TITLE} row (never another row), summary -> Select -> Accept Order(s) -> Head out',
+            'leader (s0): verify native order 0x10e is Progress and no other order became Progress; otherwise skip',
+            f'wait {s["stagger_s"]:g} s (natural divergence: the follower\'s timer starts late)',
+            'follower (s1): the same guarded native acceptance after the leader; verify the exact order and no '
+            'other newly-Progress order, or skip with the missing UI state',
+        ]
     return dict(settings=s, writes_game=True, live_verified=False, copies=2, baseline=' '.join(s['baseline']),
+                start_mode=s['start_mode'],
                 order=dict(key=o['key'], mission=o['mission'], mission_hex=format(o['mission'], 'X'),
                            display=o['display'], limit_s=o['limit_s'], name=o['name'], source=o['source']),
+                native=dict(enabled=native_ui, writes_timers=False,
+                            sender_terminal=dict(native.SENDER_TERMINAL),
+                            checkpoint=dict(native.CHECKPOINT),
+                            order=dict(display=o['display'], mission=o['mission'], title=native.ORDER_TITLE,
+                                       name=o['name']),
+                            steps=['hold F at the confirmed terminal and verify TerminalOperation',
+                                   'Take on Orders -> Orders for Sam',
+                                   'scroll to the exact [Order No. 38] title and verify number+title before ENTER',
+                                   'summary -> Select; verify the exact title is still shown',
+                                   'Accept Order(s) only with the exact row focused; Delivery Preparation -> Head out',
+                                   'read the order table: 0x10e Progress and no other order newly Progress'],
+                            guards=['exact Order No. 38 + full title', 'exact Take on Orders row',
+                                    'exact Orders for Sam row', 'exact summary title', 'no cancel dialog',
+                                    'no other order accepted'],
+                            commands=['puppet.ride place', 'pad.script: tap C/key F 2000/tap ENTER/tap DOWN/tap UP',
+                                      'pad.script: point 0.28 0.578 LMB (Accept Order(s))',
+                                      'ordertimers_read.py --all-orders (read-only order transitions)']),
                 steps=[
                     'both: launch on one loopback server with group_orders, share_story_cases, case_ledger and story_timers on',
                     'both: wait for TIMERS on (or its exact refusal), a TIMERS census line and a readable timer manager',
                     'both: read the order row of native mission 0x10e (display no. 38) and the timer manager (read-only census)',
                     'absent/not Available: record the census and the blocker, make no write, end as skipped',
-                    'leader (s0): puppet.cargo order 270 through the game\'s own start request; wait for Progress',
-                    f'wait {s["stagger_s"]:g} s (natural divergence: the follower\'s timer starts late)',
-                    'follower (s1): puppet.cargo order 270; wait for Progress and for both timer rows',
+                    *start_steps,
                     'read both games\' timers: same id/limit, both Running, within 1.0 s, neither ended',
                     'timer not Running: record the read-only missing-stage evidence (units, cargo, goal point, caseready roster) and skip; never force a start',
                     'wait for the mod\'s TIMERS set/hold line on the follower; it must say SetCurTime called when a write is needed',
@@ -157,6 +202,7 @@ def plan_extra():
                           'timer pair (id, mission, limit, elapsed, difference, state) per sample',
                           'follower write (TIMERS set/hold line with SetCurTime called or not called)',
                           'server admission (party, age, data) for both directions',
+                          'native acceptance (terminal UI, exact-order guards, preparation steps, order transitions)',
                           'skip_or_refusal (exact blocker when a premise is absent)'])
 
 
@@ -217,6 +263,19 @@ def order_entry(data, mission):
     """The order row of a reader document, or None."""
     orders = data.get('orders') or {}
     return (orders.get('entries') or {}).get(mission_key(mission))
+
+
+def newly_progress(before, after, mission):
+    """The other orders that reached Progress between two `--all-orders` documents (never MISSION itself)."""
+    old = (before or {}).get('entries') or {}
+    rows = []
+    for key, row in ((after or {}).get('entries') or {}).items():
+        if row.get('state') != 4 or int(row.get('id') or -1) == int(mission):
+            continue
+        previous = old.get(key)
+        if previous is None or previous.get('state') != 4:
+            rows.append(row)
+    return sorted(rows, key=lambda row: row.get('id') or 0)
 
 
 def start_decision(s0, s1, mission):
@@ -728,18 +787,72 @@ def run():
                                   report.get('census_before'))
             return bool(found)
 
+        def read_all_orders(slot):
+            """Every order row in one process (`ordertimers_read.py --all-orders`, read-only)."""
+            data = runtime.reader(slot, 'ordertimers_read.py', '--all-orders')
+            return data.get('orders') or {}
+
+        def native_start(slot):
+            """Accept the exact Order 38 through the game's terminal UI, then verify only it became Progress."""
+            before, before_note = None, None
+            try:
+                before = read_all_orders(slot)
+                before_note = len(before.get('entries') or {})
+            except Exception as error:   # evidence, never a reason to skip the guarded exact-order checks
+                before_note = repr(error)[-300:]
+            evidence = dict(slot=slot, start_mode='native', sender=dict(native.SENDER_TERMINAL),
+                            checkpoint=dict(native.CHECKPOINT), all_orders_before=before_note)
+            try:
+                result = native.accept_order(live, slot, s['order'],
+                                             read_order=lambda target: order_entry(snapshot()[target], mission),
+                                             aside=[other for other in (0, 1) if other != slot],
+                                             max_seconds=max(90.0, s['start_wait_s'] * 6), evidence=evidence)
+            except native.NativeStop as reason:
+                evidence.update(kind=reason.kind, why=str(reason))
+                evidence.update(reason.evidence)
+                report.setdefault('native', {})[f's{slot}'] = evidence
+                raise SkipPremise(reason.kind, f's{slot}: {reason}', evidence)
+            evidence = result
+            report.setdefault('native', {})[f's{slot}'] = evidence
+            if not wait_progress(slot, s['start_wait_s']):
+                row = order_entry(snapshot()[slot], mission)
+                raise SkipPremise('order_not_under_way',
+                                  f's{slot} after native acceptance: {row or "not in the table"}', evidence)
+            after, after_note = None, None
+            try:
+                after = read_all_orders(slot)
+                after_note = len(after.get('entries') or {})
+            except Exception as error:
+                after_note = repr(error)[-300:]
+            result['all_orders_after'] = after_note
+            if before is not None and after is not None:
+                wrong = newly_progress(before, after, mission)
+                result['newly_progress'] = wrong
+                if wrong:
+                    raise SkipPremise('wrong_order_accepted',
+                                      f's{slot}: native acceptance also made Progress '
+                                      + ', '.join(row['id_hex'] for row in wrong), evidence)
+            return True
+
+        start = native_start if s['start_mode'] == 'native' else start_here
+        report['start_mode'] = s['start_mode']
         if decision['start0']:
-            report['leader_request_seen'] = start_here(0)
+            report['leader_request_seen' if s['start_mode'] == 'lab' else 'leader_native_seen'] = start(0)
         else:
             report['leader_already_under_way'] = True
         if decision['start0'] and s['stagger_s']:
             time.sleep(s['stagger_s'])
         if decision['start1']:
-            report['follower_request_seen'] = start_here(1)
+            report['follower_request_seen' if s['start_mode'] == 'lab' else 'follower_native_seen'] = start(1)
         else:
             report['follower_already_under_way'] = True
         live.check('order_progress_s0', (order_entry(snapshot()[0], mission) or {}).get('state') == 4)
         live.check('order_progress_s1', (order_entry(snapshot()[1], mission) or {}).get('state') == 4)
+        if s['start_mode'] == 'native':
+            if decision['start0']:
+                live.check('native_order_s0', bool((report.get('native') or {}).get('s0')))
+            if decision['start1']:
+                live.check('native_order_s1', bool((report.get('native') or {}).get('s1')))
 
         # Both timers, and the follower brought to the leader by the feature's own SetCurTime.
         def both_diagnosed():

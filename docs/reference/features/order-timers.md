@@ -78,6 +78,14 @@ observes the elapsed difference stay within 1 s, and checks that neither order e
 the first pair is more than the feature's 0.5 s threshold apart, the follower must log
 `TIMERS set ... (SetCurTime called)`.
 
+`ORDERTIMERS_START=native` opts into the game's own terminal UI instead of the lab request, so the mission graph can
+start the order's countdown. It is confirmed only for the `ep3-28h` checkpoint and the order's sender, Lake Knot City
+Distribution Center. Both copies must take the exact `[Order No. 38] Emergency Provisions Delivery: South KC` row through
+`Take on Orders` -> `Orders for Sam` -> summary -> Select -> `Accept Order(s)` -> Delivery Preparation -> `Head out?`.
+Every selection is guarded by the UI line; a missing terminal, menu, row, summary, Select or Head out is recorded with
+its exact state and the run is skipped. The harness writes no timer; if the countdown still does not run, the read-only
+census and the missing-stage skip stand.
+
 The game creates the order's timer with the order, but only the order's mission graph starts its countdown: the graph's
 `StartMissionEventTimer` command looks the timer up and calls its `Start` virtual, which the timer update turns into
 Running. The lab start request queues the order and runs no graph, so the timer can stay StandBy with elapsed 0. The
