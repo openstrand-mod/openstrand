@@ -56,7 +56,7 @@ class Plan(unittest.TestCase):
                          'visitor_applied_hidden', 'server_handed_to_visitor', 'server_own_not_handed',
                          'refusal_bad_key_400', 'refusal_flood_429'):
                 self.assertIn("'%s'" % name, plan['assertions'])
-            self.assertTrue(any("'puppet.story', 'orderhide'" in command for command in plan['commands']))
+            self.assertTrue(any("'puppet.cargo', 'orderhide'" in command for command in plan['commands']))
             self.assertTrue(any("'puppet.cargo', 'order'" in command for command in plan['commands']))
             self.assertTrue(any('read-only capture' in step for step in plan['steps']))
             self.assertTrue(any('skipped' in step or 'skip' in step for step in plan['steps']))
@@ -89,7 +89,7 @@ class Plan(unittest.TestCase):
     def test_commands_never_write_game_memory(self):
         plan = json.loads(run('example', '--dry').stdout)
         commands = ' '.join(plan['commands'])
-        self.assertIn("'puppet.story', 'orderhide'", commands)
+        self.assertIn("'puppet.cargo', 'orderhide'", commands)
         for unsafe in ('memwrite', 'WriteProcessMemory', 'nativeSet(', 'SetShown'):
             self.assertNotIn(unsafe, commands)
         source = SMOKE.read_text()
