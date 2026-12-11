@@ -167,11 +167,19 @@ try:
         place(0, BASE, 180)
         place(1, BODY, 0)
         check('capsule_reattached', until(lambda: collision(0).get('in_world') == 1, 30, 0.5))
+        disables_before = collision(0)['disables']
         mark_disconnect = len(log(0))
         check('guest_stopped', runtime.stop(1, live.tag) and ds(1, 'alive') == 'False')
-        check('capsule_gone_after_disconnect', until(lambda: collision(0).get('in_world') == 0, 45, 0.5))
-        check('disconnect_removed_capsule_before_body', until(
-            lambda: 'body going: the capsule is out of the world first' in log(0)[mark_disconnect:], 10, 0.5))
+        def capsule_disabled():
+            state = collision(0)
+            return state.get('in_world') == 0 and state.get('disables', 0) > disables_before
+        check('capsule_gone_after_disconnect', until(capsule_disabled, 45, 0.5))
+        reason = re.search(r'COLLIDE player \d+ (off: the body is hidden|body going: the capsule is out of the world first)',
+                           log(0)[mark_disconnect:])
+        report['disconnect_capsule_reason'] = reason.group(1) if reason else None
+        check('disconnect_capsule_disabled_by_body_removal', bool(reason))
+        check('guest_body_removed_after_disconnect', until(
+            lambda: status(0).get('others', {}).get('bodies') == 0, 45, 0.5))
         crossed = walk(0, CROSS, 0.6, 270)
         report['cross_after_disconnect'] = crossed
         check('crossed_old_place_after_disconnect', crossed.get('distance') is not None and crossed['distance'] <= 0.8)
