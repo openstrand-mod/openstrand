@@ -70,7 +70,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                     release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False,
                     newgame=False, ng_accept=True, ng_same=True, ng_lock=True, ng_world=True,
                     start_dialog=True, difficulty_confirm=True, dialog_default='cancel', unknown_dialog_focus=False,
-                    break_after=None, row_name=True):
+                    break_after=None, row_name=True, direct=False, guest_directive=True):
     """A fake title screen and server. Mutants switch one keyword argument off.
 
     The New Game panels follow titleflow_ui.stage_plan: the plain title, the start dialog, the difficulty list, the
@@ -101,6 +101,8 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
 
     def status(w, slot, args):
         directive = 'allow_load#2(Host Sam)' if state['allowed'] else 'gate_load#1(Host Sam)' if state['gated'] else None
+        if direct and ng.get('directed') and slot == 1 and guest_directive:
+            directive = 'start_newgame#7(Host Sam)'
         if slot not in observers:
             observation = 'ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0'
         elif slot == 1 and w.ui(slot) == WORLD and not stale_observation:
@@ -118,7 +120,21 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                     w.ui_states[0] = WORLD
             else:
                 observation += ' ng_accept=0 ng_world=0'
-        w.log(slot, status_line(directive) + ' ' + observation)
+        head = status_line(directive)
+        if direct and slot == 0:
+            head = head.replace('leader=0 owner_seen=0', 'leader=1 owner_seen=1')
+        w.log(slot, head + ' ' + observation)
+        return ''
+
+    def direct_command(w, slot, args):
+        if args[-2] == 'newgame':
+            ng['directed'] = True
+            w.log(0, 'TITLEFLOW lab newgame: phase=start_newgame session=1 nonce=7 leader=1 owner_seen=1')
+        elif args[-1] == '7' and ng['stage'] == 'text_size':
+            ng['accepted'] = ng_accept
+            w.log(0, 'TITLEFLOW direct dispatched (none): accepted')
+        else:
+            w.log(0, 'TITLEFLOW direct aborted (malformed_nonce): refused')
         return ''
 
     def gate(w, slot, args):
@@ -208,6 +224,11 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
     w.on_ds(r'titleflow observe (on|off)', observe)
     w.on_ds(r'titleflow gate', gate)
     w.on_ds(r'titleflow allow', allow)
+    if direct:
+        w.on_ds(r'titleflow (newgame|direct)', direct_command)
+        w.on_ds(r'titleflow adapter', lambda w, slot, args: w.log(
+            slot, 'TITLEFLOW adapter: ng_adapter=disposable_no_auto ng_panel_fontsize=1 '
+                  'ng_start_type_now=-1 ng_diff_byte=2 ng_cue=0x1a2b ng_fade_cb=0x3c4d ng_lock_now=0') or '')
     w.on_ds(r'^pad ', pad)
     w.route('GET', r'/coop/policy', policy)
     return w
@@ -477,6 +498,18 @@ class Scenario(unittest.TestCase):
         self.assertEqual(report['newgame_preaccept']['ng_start_type_now'], '-1')
         self.assertEqual(report['newgame_preaccept']['ng_diff_byte'], '2')
         self.assertEqual(report['newgame_preaccept']['ng_lock_now'], '0')
+
+    def test_direct_newgame_requires_guest_receipt_and_replaces_the_last_pad_input(self):
+        env = {'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_DIRECT': '1'}
+        for guest_directive in (True, False):
+            with self.subTest(guest_directive=guest_directive):
+                w = titleflow_world(newgame=True, direct=True, guest_directive=guest_directive)
+                report, code = run_smoke('titleflow', w, env=env)
+                self.assertEqual(code, 0 if guest_directive else 1, report.get('error', report))
+                commands = ' '.join(titleflow_commands(w))
+                self.assertIn('titleflow newgame 2', commands)
+                self.assertEqual('titleflow direct 7' in commands, guest_directive)
+                self.assertFalse(any(r['stage'] == 'text_size_accept_pad' for r in report['newgame_stages']))
 
     def test_newgame_preflight_refuses_an_actual_accept_as_the_sentinel(self):
         # A start type 1 at the preflight means the native start already happened: the dry fixture must fail closed

@@ -431,7 +431,7 @@ static void titleNewGameAdapter(){
            ts.lockKnown&&!ts.lockHeld);}
     // The pinned sentinel: -1 from the constructor/page init is pre-accept; 0 is inert; an accept (1) or another flow
     // (3) is not. No title-memory write is involved.
-    CHECK(newGamePreAcceptStartType(TitleStartTypeIdle)&&newGamePreAcceptStartType(0));
+    CHECK(newGamePreAcceptStartType(TitleStartTypeIdle)&&!newGamePreAcceptStartType(0));
     CHECK(!newGamePreAcceptStartType(TitleStartTypeNewGame)&&!newGamePreAcceptStartType(TitleStartTypeOtherFlow));
     CHECK(!newGamePreAcceptStartType(4));
     {NewGameFake bad=fake;bad.titleVtableOk=false;CHECK(!readNewGameTitleState(bad.sampler(),bad.titleObj).readable);}
@@ -559,7 +559,7 @@ static void titleNewGameAdapter(){
     {auto in=baseValid;in.textSizePanel=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::NotTextSizePanel);}
     // Title object state: idle sentinel accepted, already started, unreadable, null cue/fade/owner/callback.
     {auto in=baseValid;in.titleState.startType=TitleStartTypeIdle;CHECK(validateNewGameDispatch(in).allow);}
-    {auto in=baseValid;in.titleState.startType=0;CHECK(validateNewGameDispatch(in).allow);}
+    {auto in=baseValid;in.titleState.startType=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
     {auto in=baseValid;in.acceptAlreadyLatched=true;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
     {auto in=baseValid;in.titleState.startType=TitleStartTypeNewGame;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
     {auto in=baseValid;in.titleState.startType=TitleStartTypeOtherFlow;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}

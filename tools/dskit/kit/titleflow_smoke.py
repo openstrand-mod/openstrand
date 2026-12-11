@@ -42,6 +42,10 @@ which presses nothing, must report `ng_accept=0` and stay on the title. Both cop
 ending stops the games, restores their configs, checks fault records, compares the real saves (`saves_unchanged`, the
 original-save isolation), verifies both copies and restores ep1.
 
+`TITLEFLOW_NEWGAME_DIRECT=1` with `TITLEFLOW_NEWGAME=1` replaces the host's last Enter with the one-shot
+disposable lab call. It requires the same native pre-accept fields, host authority, and the guest's receipt
+of the host's nonce. The guest remains unready and stays on title.
+
 Tuning: `TITLEFLOW_NEWGAME_ROW` (default 1), `TITLEFLOW_NEWGAME_STEP_SECONDS` (default 25 per stage),
 `TITLEFLOW_NEWGAME_DIALOG_TRIES` (default 2 focus moves) and `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; the game's
 dialogs focus the last button, so an OK is reached from a Cancel focus by moving left).
@@ -56,6 +60,7 @@ import os
 import re
 import sys
 import traceback
+from functools import partial
 
 from titleflow_ui import (button_kind, focus_id, parse_ui, stage_of, stage_plan, title_continue,
                           title_row)
@@ -69,8 +74,14 @@ def newgame_plan():
     if os.environ.get('TITLEFLOW_NEWGAME') != '1':
         return {}
     row = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
-    return {'newgame': {'row': row, 'stages': stage_plan(row),
-                        'preflight': os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1',
+    direct = os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
+    stages = stage_plan(row)
+    if direct:
+        stages[-1]['input'] = 'titleflow direct NONCE after the guest receives the directive'
+    return {'newgame': {'row': row, 'stages': stages,
+                        'accept': 'one-shot lab direct call' if direct else 'native pad Enter',
+                        'accept_commands': ['titleflow newgame DIFF', 'titleflow direct NONCE'] if direct else [],
+                        'preflight': direct or os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1',
                         'preaccept': ('start type -1 (the pinned constructor sentinel), the Normal/coordinated '
                                       'difficulty byte, nonzero cue/fade pointers and a known-clear input lock'),
                         'proves': 'the native New Game accept (start type 1 on the observed title instance), the input '
@@ -86,9 +97,10 @@ check, report, ds, log = live.check, live.report, live.ds, live.log
 
 TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
-NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'   # a normal pad New Game on s0 instead of the Continue gate
+NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'
+NG_DIRECT = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
 NEWGAME_ROW = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
-NG_PREFLIGHT = os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1'
+NG_PREFLIGHT = NG_DIRECT or os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1'
 NG_STEP_TIMEOUT = float(os.environ.get('TITLEFLOW_NEWGAME_STEP_SECONDS', '25'))
 NG_DIALOG_TRIES = int(os.environ.get('TITLEFLOW_NEWGAME_DIALOG_TRIES', '2') or 2)
 NG_DIALOG_KEY = (os.environ.get('TITLEFLOW_NEWGAME_DIALOG_KEY', 'LEFT') or 'LEFT').strip().upper()
@@ -113,6 +125,8 @@ def configure(c, slot):
     # No automatic load: both copies must stop at the title. The server rules are set in setup() and checked from it.
     c.update(auto_continue=False, auto_load='', skip_logos=True,
              title_flow=True, title_flow_apply=True, title_flow_session='titleflow-smoke')
+    if NG_DIRECT and slot == 0:
+        c.update(title_flow_newgame_lab=True)
 
 
 def title_menu(state):
@@ -302,7 +316,7 @@ def run_newgame():
     input and an unknown screen fails closed. `pad.script` runs over the game's own ticks, so the status polls below
     happen between inputs; the accept's input lock is short, so the mod's opt-in observation callback latches it
     (`ng_lock_seen`) while the title is still up and every status poll reports the latch. The guest presses nothing
-    and must not report an accept. Nothing here calls or replays the native start.
+    and must not report an accept. Direct mode substitutes the guarded lab call for the host's last Enter.
     """
     flow = StagedNewGame()
     try:
@@ -381,8 +395,26 @@ def run_newgame():
                           state)
             check('newgame_preaccept_sentinel', True)
 
-        # 4. ENTER accepts the focused text size: the native OnPressAcceptFontSize start (0x3279dd0).
-        flow.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])
+        if NG_DIRECT:
+            send_title = partial(ds, 0, 'cmd', 'puppet.cargo', 'titleflow')
+            live.require('newgame_direct_host_authority', wait_status(0, 'leader=1 owner_seen=1', 30))
+            mark = len(log(0))
+            send_title('newgame', str(diff))
+            directive = until(lambda: re.search(r'TITLEFLOW lab newgame: phase=start_newgame[^\n]*\bnonce=([1-9]\d*)\b',
+                                                log(0)[mark:]), 20, .5)
+            live.require('newgame_direct_directive_sent', bool(directive))
+            nonce = int(directive[1])
+            report['newgame_direct_nonce'] = nonce
+            live.require('newgame_direct_guest_heard', wait_status(1, f'directive=start_newgame#{nonce}(', 35))
+            live.require('newgame_direct_host_still_unaccepted', 'ng_accept=0' in read_status(0))
+            mark = len(log(0))
+            send_title('direct', str(nonce))
+            receipt = until(lambda: re.search(r'^TITLEFLOW direct (dispatched|aborted) \([^\n]*', log(0)[mark:], re.M),
+                            20, .5)
+            report['newgame_direct_receipt'] = receipt[0] if receipt else ''
+            live.require('newgame_direct_dispatched', bool(receipt) and receipt[1] == 'dispatched')
+        else:
+            flow.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])
         flow.note('text_size_accept_ui', flow.fresh_ui() or flow.last_ui)
 
         def accepted():

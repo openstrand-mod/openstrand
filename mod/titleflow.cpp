@@ -796,8 +796,7 @@ bool newGamePreAcceptStartType(int type){
 #ifdef MUTANT_TITLEFLOW_NG_START_IDLE
     (void)type;return true;   // mutant: an actual accept (or another flow) passes as the pre-accept sentinel
 #else
-    // -1 is the pinned constructor/page-init sentinel; 0 is an inert default. Neither is an accept or another flow.
-    return type==TitleStartTypeIdle||type==0;
+    return type==TitleStartTypeIdle;
 #endif
 }
 
@@ -942,7 +941,7 @@ NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput& in){
     if(in.acceptAlreadyLatched)return fail(NewGameAbort::FlowAlreadyStarted);
 #ifndef MUTANT_TITLEFLOW_NG_TITLE_STATE
     if(!in.titleState.readable||in.titleState.instance!=in.observe.instance)return fail(NewGameAbort::TitleStateUnready);
-    // -1 is the pinned pre-accept sentinel (the constructor writes 0x02ff at +0x130); 0 is an inert default. A 1
+    // -1 is the pinned pre-accept sentinel (the constructor writes 0x02ff at +0x130). A 1
     // (the native accept) or 3 (another flow) means the flow already started.
     if(!newGamePreAcceptStartType(in.titleState.startType))return fail(NewGameAbort::FlowAlreadyStarted);
     if(in.titleState.cueArg==0||in.titleState.fadeTarget==0||in.titleState.fadeOwner==0||in.titleState.fadeCallback==0)

@@ -75,7 +75,7 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   `[this+0x131] = 2` (Normal), nonzero cue `[this+0x110]` and fade callback `[[this+0x50]+0xD0]`, and a known-clear
   input lock. The sentinel is pinned statically: both `DSUITitleMenuFunction::ctor_impl` (`0x326F220`) and the title
   page init (vfunc_13 `0x3278430`) write the word `0x02FF` at `+0x130` (`0xFF` = -1 and `0x02` = Normal), and
-  `newGamePinsDiffer` checks both instructions. `newGamePreAcceptStartType` accepts -1 (and 0 as an inert default) as
+  `newGamePinsDiffer` checks both instructions. `newGamePreAcceptStartType` accepts only -1 as
   pre-accept and refuses start type 1 (the accept) or 3 (another flow). The accept latch is per title instance: an
   `ng_lock_seen=1` left over from an earlier title instance does not block (`newGameAcceptAlreadyLatched`).
   The same opt-in callback observes a normal native New Game accept and flow completion without calling or replaying

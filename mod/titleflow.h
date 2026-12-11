@@ -357,8 +357,7 @@ std::optional<uint32_t> parseNewGameNonce(const std::string&);
 // True only when the UI reader (read with focus=true) proves ordinary New Game preparation has reached the text-size
 // (+0xB8) panel inside TitleMenu (page 8, no modal dialog open, focused text-size element).
 bool isNewGameTextSizePanel(const ui::State&);
-// True for the pre-accept start type [this+0x130]: -1 (the pinned constructor/page-init sentinel) or 0 (an inert
-// default). The native accept (1) and another flow (3) are never pre-accept. Never a reason to write title memory.
+// True for the pinned pre-accept start type [this+0x130]: -1, the constructor and page-init sentinel.
 bool newGamePreAcceptStartType(int type);
 // Read-only snapshot of the exact DSUITitleMenuFunction fields OnPressAcceptFontSize (0x3279dd0) reads/writes, plus the
 // bounded UIHub input lock. Never writes title memory and never calls the game; only call on a validated live instance.
