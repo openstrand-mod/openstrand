@@ -23,7 +23,7 @@ namespace mod_runtime {
                 const bool ok=mod::titleflow::titleLoad(*sampler,*ssLoadSpec);
                 if(autoLoadPace.calls()==1||ok)note(ok?"TITLE auto_load: asked the game to load the save\n":"TITLE auto_load: the title is not up yet\n");}}
         if(config.strandToken.empty())return;
-        if(config.titleFlow)groupCourier();   // pump /coop/events on the title screen before gameplay starts
+        if(config.titleFlow||config.orderGate||config.orderHide||config.settingMatch||config.subtitleRelay)groupCourier();   // pump /coop/events for the small story features even before gameplay or without other consumers
         if(config.titleFlow&&!tfInit){
             tfInit=true;
             tfCoord.configure(true,mod::titleflow::sessionKeyOf(config.titleFlowSession));
@@ -134,7 +134,7 @@ namespace mod_runtime {
             smAt=now+5000;
             if(auto d=sm::readDifficulty(*sampler)){
                 smBook.mine(sm::Difficulty,*d);
-                if(*d!=smSaid||now>=smSaidAt+60000){smSaid=*d;smSaidAt=now;say.push_back(sm::toEvent(sm::Difficulty,*d));}}
+                if(sm::shouldSay(*d,smSaid,now,smSaidAt)){smSaid=*d;smSaidAt=now;say.push_back(sm::toEvent(sm::Difficulty,*d));}}
             auto w=smBook.warn(sm::Difficulty);if(!w.empty())note(("SETTINGS "+w+" (a warning only: nobody is refused)\n").c_str());}
         // ---- The subtitles.
         if(config.subtitleRelay){

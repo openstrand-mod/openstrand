@@ -57,7 +57,7 @@ class Plan(unittest.TestCase):
             code, plan = dry()
             self.assertEqual(code, 0, plan)
             self.assertEqual(plan['feature'], 'settingmatch')
-            self.assertEqual(plan['baseline'], 'ep1')
+            self.assertEqual(plan['baseline'], 'ep3-28h')
             self.assertEqual(plan['copies'], 2)
             self.assertFalse(plan['writes_game'])
             self.assertFalse(plan['live_verified'])
@@ -254,15 +254,18 @@ def subtitle_event(slot):
 
 def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal=False, subtitle=True,
                   subtitle_lines=True, would=True, wrong_warning=False, stale=False, shown_line=False,
-                  subrelay=True):
+                  subrelay=True, shown=True, stale_slot=None, out_of_phase=False, subtitle_slots=(0, 1),
+                  subtitle_transient=False, bad_subtitle=False):
     """A fake two-copy run. Mutants switch one answer off or break it."""
     w = World()
     w.ui_state = WORLD
     docs = {slot: difficulty_doc(slot, values[slot]) for slot in (0, 1)}
     reads = {slot: 0 for slot in (0, 1)}
+    views_seen = {0: 0, 1: 0}
 
     def launch(w, slot, args):
-        w.log(slot, SHOWN)
+        if shown:
+            w.log(slot, SHOWN)
         if subtitle:
             w.log(slot, ON if subrelay else 'SUBRELAY unavailable: the game\'s subtitle code differs')
         if warn and values[0] != values[1]:
@@ -289,13 +292,23 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
 
     def view(w, body, token):
         slot = 0 if str(token).endswith('0') else 1
+        views_seen[slot] += 1
+        poll = views_seen[slot]
         events = []
         if relay:
-            events.append(peer_event(slot, values[1 - slot]))
-        if subtitle and subtitle_lines:
-            events.append(subtitle_event(slot))
-        if stale and events:
-            events[0]['age'] = 90
+            ev = peer_event(slot, values[1 - slot])
+            if out_of_phase:
+                # Reproduces sequential-launch renewal phase offset: s0 and s1 are never fresh on the same poll.
+                ev['age'] = 1 if (poll == 1 and slot == 0) or (poll == 2 and slot == 1) else 49
+            if stale or stale_slot == slot:
+                ev['age'] = 90
+            events.append(ev)
+        if subtitle and subtitle_lines and slot in subtitle_slots:
+            if not subtitle_transient or poll == 1:
+                sev = subtitle_event(slot)
+                if bad_subtitle and slot == 0:
+                    sev['age'] = 90
+                events.append(sev)
         return {'events': events, 'on': True, 'orders': True, 'you': slot + 1}
 
     w.on_ds(r'^launch$', launch)
@@ -305,7 +318,7 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
     return w
 
 
-DIFFERENT_CHECKS = ['world_ui_s0', 'world_ui_s1', 'difficulty_read_s0', 'difficulty_read_s1',
+DIFFERENT_CHECKS = ['both_shown', 'world_ui_s0', 'world_ui_s1', 'difficulty_read_s0', 'difficulty_read_s1',
                     'difficulty_values_differ', 'warnings_both_ways', 'warning_s0_names_peer', 'warning_s1_names_peer',
                     'warning_s0_here_is_own', 'warning_s1_here_is_own', 'warning_s0_exact_suffix',
                     'warning_s1_exact_suffix', 'server_relay_s0', 'server_relay_s1', 'server_token_authenticated_s0',
@@ -316,8 +329,10 @@ DIFFERENT_CHECKS = ['world_ui_s0', 'world_ui_s1', 'difficulty_read_s0', 'difficu
                     'subrelay_apply_off_s0', 'subrelay_apply_off_s1', 'subtitle_no_replay_while_off',
                     'subtitle_relayed_to_server', 'subtitle_receiver_apply_off', 'subtitle_event_admitted_s0',
                     'subtitle_event_admitted_s1', 'alive']
-SAME_CHECKS = ['world_ui_s0', 'world_ui_s1', 'difficulty_values_same', 'no_difference_warning_s0', 'no_difference_warning_s1',
-               'server_relay_s0', 'server_relay_s1', 'difficulty_unchanged_s0', 'difficulty_unchanged_s1',
+SAME_CHECKS = ['both_shown', 'world_ui_s0', 'world_ui_s1', 'difficulty_values_same', 'no_difference_warning_s0',
+               'no_difference_warning_s1', 'server_relay_s0', 'server_relay_s1', 'server_token_authenticated_s0',
+               'server_token_authenticated_s1', 'server_peer_not_own_s0', 'server_peer_not_own_s1',
+               'server_event_fresh_s0', 'server_event_fresh_s1', 'difficulty_unchanged_s0', 'difficulty_unchanged_s1',
                'subtitle_no_replay_while_off', 'alive']
 
 
@@ -350,6 +365,46 @@ class Scenario(unittest.TestCase):
         report = self.verdict(setting_world((3, 3)), SAME_CHECKS)
         self.assertEqual(report['mode'], 'same')
         self.assertEqual(report['server']['s0']['event']['value'], 3)
+        self.assertEqual(report['subtitle_evidence']['would_show_lines'], 1)   # log polling must not duplicate lines
+
+    def test_out_of_phase_renewals_admit_both_slots_without_lowering_freshness(self):
+        for mode, values, checks in (('same', (2, 2), SAME_CHECKS), ('different', (2, 4), DIFFERENT_CHECKS)):
+            with self.subTest(mode=mode):
+                report = self.verdict(setting_world(values, out_of_phase=True), checks)
+                self.assertEqual(report['mode'], mode)
+                self.assertEqual(report['server_admission_s0']['event']['age'], 1)
+                self.assertEqual(report['server_admission_s1']['event']['age'], 1)
+
+    def test_per_slot_different_saves_do_not_require_proximity_bodies(self):
+        checks = [c for c in DIFFERENT_CHECKS if c != 'both_shown']
+        report = self.verdict(setting_world((2, 4), shown=False), checks,
+                              env={'SETTINGMATCH_SAVE': 'savepair --per-slot'})
+        self.assertIs(report['both_shown'], False)
+        self.assertEqual(report['mode'], 'different')
+
+    def test_transient_subtitle_seen_during_relay_polling_is_preserved(self):
+        report = self.verdict(setting_world((2, 2), subtitle_transient=True), SAME_CHECKS)
+        self.assertIs(report['subtitle_relayed_to_server'], True)
+        self.assertIs(report['subtitle_event_admitted_s0'], True)
+        self.assertIs(report['subtitle_event_admitted_s1'], True)
+        self.assertEqual(report['subtitle_evidence']['events'], 2)
+
+    def test_one_way_subtitle_admits_emitting_direction_and_skips_silent_peer(self):
+        report = self.verdict(setting_world((2, 2), subtitle_slots=(1,)), SAME_CHECKS)
+        self.assertIs(report['subtitle_relayed_to_server'], True)
+        self.assertIs(report['subtitle_event_admitted_s1'], True)
+        self.assertNotIn('subtitle_event_admitted_s0', report)
+        self.assertEqual(report['optional']['subtitle_event_admitted_s0']['result'], 'skipped')
+
+    def test_early_removed_subtitle_records_apply_off_and_skips_server_capture(self):
+        w = setting_world((2, 2), subtitle_slots=(), would=True)
+        report, code = run_smoke('settingmatch', w, env={})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertIs(report['subtitle_no_replay_while_off'], True)
+        self.assertIs(report['subtitle_receiver_apply_off'], True)
+        self.assertNotIn('subtitle_relayed_to_server', report)
+        self.assertEqual(report['optional']['subtitle_server_capture']['result'], 'skipped')
+        self.assertEqual(report['subtitle_evidence']['would_show_lines'], 1)
 
     def test_an_unavailable_subtitle_hook_is_a_skip(self):
         report, code = run_smoke('settingmatch', setting_world((2, 4), subrelay=False), env={})
@@ -375,9 +430,12 @@ class Scenario(unittest.TestCase):
     def test_mutants_fail_the_named_check(self):
         cases = [
             ('no_peer_event', dict(relay=False), DIFFERENT_CHECKS, 'server_relay_s0', None),
+            ('no_visible_bodies', dict(shown=False), SAME_CHECKS, 'both_shown', {'SETTINGMATCH_MODE': 'same'}),
             ('one_warning', dict(warn=False), DIFFERENT_CHECKS, 'warnings_both_ways', None),
             ('wrong_warning', dict(wrong_warning=True), DIFFERENT_CHECKS, 'warning_s0_names_peer', None),
             ('stale_event', dict(stale=True), DIFFERENT_CHECKS, 'server_relay_s0', None),
+            ('one_slot_stale', dict(stale_slot=0), SAME_CHECKS, 'server_relay_s0', {'SETTINGMATCH_MODE': 'same'}),
+            ('bad_subtitle_event', dict(bad_subtitle=True), DIFFERENT_CHECKS, 'subtitle_event_admitted_s0', None),
             ('difficulty_mutated', dict(mutate=True), DIFFERENT_CHECKS, 'difficulty_unchanged_s0', None),
             ('refusal_line', dict(refusal=True), DIFFERENT_CHECKS, 'no_feature_refusal_s0', None),
             ('shown_while_off', dict(shown_line=True), DIFFERENT_CHECKS, 'subtitle_no_replay_while_off', None),

@@ -239,6 +239,11 @@ static void titleEpoch(){
 static Event setting(int64_t id,int64_t v,int64_t party,const char* name){Event e=mod::settingsmatch::toEvent(id,v);e.party=party;e.name=name;return e;}
 static void match(){
     using namespace mod::settingsmatch;
+    const uint64_t renewMs=uint64_t(of::SettingRenewSeconds)*1000;
+    CHECK(shouldSay(2,-1,1000,0));                               // first read says at once
+    CHECK(!shouldSay(2,2,1000+renewMs-1,1000));                  // quiet before SettingRenewSeconds
+    CHECK(shouldSay(2,2,1000+renewMs,1000));                     // renews at SettingRenewSeconds (30 s)
+    CHECK(shouldSay(4,2,1500,1000));                             // value change says at once
     Book b;b.mine(Difficulty,1);
     CHECK(b.differences(Difficulty).empty()&&b.warn(Difficulty).empty());
     b.hear(setting(1,1,2,"Ann"));CHECK(b.differences(1).empty());

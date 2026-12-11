@@ -12,6 +12,14 @@ std::optional<int> readDifficulty(const discovery::Sampler& s){
     return b<=4?int(b):2;
 }
 groupevents::Event toEvent(int64_t id,int64_t value){groupevents::Event e;e.kind="setting";e.key=id;e.value=value;return e;}
+bool shouldSay(int value,int lastValue,uint64_t nowMs,uint64_t lastAtMs){
+    if(value!=lastValue)return true;
+#ifndef MUTANT_SETTINGSMATCH_RENEW
+    return nowMs>=lastAtMs+uint64_t(world::orderflags::SettingRenewSeconds)*1000;
+#else
+    return nowMs>=lastAtMs+uint64_t(world::orderflags::SettingRenewSeconds)*2000;
+#endif
+}
 void Book::hear(const groupevents::Event& e){
     if(e.kind!="setting"||e.own||e.party<=0||e.key<1||e.key>world::orderflags::SettingIdMost||e.value<0||e.value>world::orderflags::SettingValueMost)return;
     others_[e.key][e.party]={e.name.empty()?"player "+std::to_string(e.party):e.name,e.value};

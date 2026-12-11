@@ -15,6 +15,8 @@ namespace mod::settingsmatch {
 constexpr int64_t Difficulty=1;
 constexpr uint64_t ProfileGetRva=0x2dd4170,ByteReadRva=0x2dc8ec0;
 groupevents::Event toEvent(int64_t id,int64_t value);
+// True when this game should say its setting now: first read, value changed, or SettingRenewSeconds elapsed.
+bool shouldSay(int value,int lastValue,uint64_t nowMs,uint64_t lastAtMs);
 constexpr uint64_t ProfileGlobalRva=0x7be6a48,ForcedGlobalRva=0x7bf83c0;
 // Forced difficulty: the flag byte and the value byte; the profile's block +0x260 and the byte table +0xa0 in it; the type's byte 6.
 constexpr uint64_t ForcedOn=0x614,ForcedValue=0x615,ProfileBlock=0x260,ProfileBytes=0xa0,TypeByte=6;

@@ -98,13 +98,13 @@ def settings(env=os.environ):
     sub_mode = str(env.get('SETTINGMATCH_SUBTITLE', 'observe')).strip().lower()
     if sub_mode not in SUB_MODES:
         raise ValueError('SETTINGMATCH_SUBTITLE: observe or off')
-    baseline = parse_baseline(env.get('SETTINGMATCH_SAVE', 'ep1'))
+    baseline = parse_baseline(env.get('SETTINGMATCH_SAVE', 'ep3-28h'))
     expected = {slot: _difficulty_value(f'SETTINGMATCH_DIFFICULTY_S{slot}', env.get(f'SETTINGMATCH_DIFFICULTY_S{slot}'))
                 for slot in (0, 1)}
     try:
         world_wait = float(env.get('SETTINGMATCH_WORLD_WAIT_S', '300'))
         read_wait = float(env.get('SETTINGMATCH_READ_WAIT_S', '60'))
-        warn_wait = float(env.get('SETTINGMATCH_WARN_WAIT_S', '40'))
+        warn_wait = float(env.get('SETTINGMATCH_WARN_WAIT_S', '75'))
         same_wait = float(env.get('SETTINGMATCH_SAME_WAIT_S', '12'))
         subtitle_wait = float(env.get('SETTINGMATCH_SUBTITLE_WAIT_S', '20'))
         fresh_s = int(env.get('SETTINGMATCH_FRESH_S', '15'))
@@ -283,7 +283,7 @@ def run():
         c.update(setting_match=True, subtitle_relay=True, subtitle_relay_apply=False, auto_continue=True)
 
     def pump(slot):
-        texts[slot] += live.log(slot)
+        texts[slot] = live.log(slot)
         return texts[slot]
 
     def wait_log(slot, predicate, seconds, step=.5):
@@ -299,11 +299,29 @@ def run():
         del bucket[:-20]
         return data
 
+    captured_sub_events = {0: [], 1: []}
+    captured_sub_seen = {0: set(), 1: set()}
+    captured_sub_admission = {0: None, 1: None}
+
+    def capture_subtitles(slot, view):
+        rows = subtitle_events(view)
+        if not rows:
+            return
+        for event in rows:
+            ident = (event.get('party'), event.get('key'), event.get('stamp'))
+            if ident not in captured_sub_seen[slot]:
+                captured_sub_seen[slot].add(ident)
+                captured_sub_events[slot].append(event)
+        row = subtitle_admission(view, s['fresh_s'])
+        if row['ok'] or captured_sub_admission[slot] is None or not captured_sub_admission[slot]['ok']:
+            captured_sub_admission[slot] = row
+
     def read_views():
         out = {}
         for slot in (0, 1):
             try:
                 out[slot] = live.http('GET', '/coop/events', token=live.tokens[slot], header='X-Coop-Token')
+                capture_subtitles(slot, out[slot])
             except Exception as error:
                 out[slot] = dict(error=repr(error)[-300:], events=[], on=False)
         return out
@@ -338,7 +356,10 @@ def run():
         def shown():
             both_texts()
             return all(re.search(shown_pattern(2), texts[slot]) for slot in (0, 1))
-        report['both_shown'] = bool(until(shown, 90))   # information: the server events below prove both signed in
+        if '--per-slot' in s['baseline']:
+            report['both_shown'] = bool(until(shown, 30))   # per-slot saves may stand apart; server events prove both signed in
+        else:
+            live.require('both_shown', bool(until(shown, 90)))
         # The exact state the setting is read in: ordinary gameplay, not a title, menu, terminal, pause or load.
         for slot in (0, 1):
             state = live.wait_ui(slot, lambda value: value.startswith('UI state: gameplay') and 'world=1' in value, 60)
@@ -384,6 +405,48 @@ def run():
                               'difficulty is equal on both (SETTINGMATCH_MODE=auto runs the different path)', evidence())
         mode = requested if requested in ('different', 'same') else ('different' if differ else 'same')
         report['mode'], report['difficulty'] = mode, values
+        def collect_setting_relay():
+            """Latch each copy's fresh token-authenticated peer setting event independently over the renewal window.
+
+            The two copies launch sequentially, so their periodic setting renewals can be out of phase by more than
+            fresh_s; latching each slot once its own view admits a fresh peer event preserves strict freshness
+            (0..fresh_s) without requiring both renewals to coincide on the same poll."""
+            admitted, last = {}, {}
+            def ask():
+                views = read_views()
+                for slot in (0, 1):
+                    last[slot] = views[slot]
+                    if slot not in admitted:
+                        row = event_admission(views[slot], NAMES[peer[slot]], values[peer[slot]], s['fresh_s'])
+                        if row['ok']:
+                            admitted[slot] = (views[slot], row)
+                return admitted if len(admitted) == 2 else None
+            until(ask, s['warn_wait_s'], .5)
+            views, rows = {}, {}
+            for slot in (0, 1):
+                if slot in admitted:
+                    views[slot], rows[slot] = admitted[slot]
+                else:
+                    views[slot] = last.get(slot) or read_views()[slot]
+                    rows[slot] = event_admission(views[slot], NAMES[peer[slot]], values[peer[slot]], s['fresh_s'])
+            return views, rows
+
+        def check_setting_relay(views, rows):
+            report['server'] = {f's{slot}': dict(you=views[slot].get('you'), event=setting_event(views[slot]),
+                                                error=views[slot].get('error')) for slot in (0, 1)}
+            live.check('server_relay_s0', rows[0]['ok'])
+            live.check('server_relay_s1', rows[1]['ok'])
+            for slot in (0, 1):
+                row = rows[slot]
+                report[f'server_admission_s{slot}'] = row
+                live.check(f'server_token_authenticated_s{slot}', isinstance(views[slot].get('you'), int)
+                           and views[slot].get('you') > 0)
+                event = row['event'] or {}
+                live.check(f'server_peer_not_own_s{slot}', bool(event) and event.get('party') != views[slot].get('you')
+                           and not event.get('own'))
+                live.check(f'server_event_fresh_s{slot}', isinstance(event.get('age'), (int, float))
+                           and 0 <= event.get('age') <= s['fresh_s'])
+
         if mode == 'different':
             live.check('difficulty_values_differ', differ)
             def peer_warning(slot):
@@ -404,43 +467,19 @@ def run():
                     '(a warning only: nobody is refused)')))
                 live.check(f'warning_s{slot}_does_not_name_self', not warning_named(texts[slot], NAMES[slot]))
                 live.check(f'no_feature_refusal_s{slot}', not SETTING_REFUSAL.search(texts[slot]))
+            views, admitted_rows = collect_setting_relay()
+            check_setting_relay(views, admitted_rows)
         else:
             live.check('difficulty_values_same', not differ)
-            # Wait for the relay first (it is the same fresh event path), then the bounded no-warning window.
-            def relayed():
-                views = read_views()
-                return views if all(event_admission(views[slot], NAMES[peer[slot]], values[peer[slot]],
-                                                    s['fresh_s'])['ok'] for slot in (0, 1)) else None
-            views = until(relayed, s['warn_wait_s'], .5) or read_views()
-            report['server'] = {f's{slot}': dict(you=views[slot].get('you'), event=setting_event(views[slot]),
-                                                error=views[slot].get('error')) for slot in (0, 1)}
-            time.sleep(s['same_wait_s'])
+            # Wait for the relay first (the same fresh event path), then the bounded no-warning window (still polling
+            # views so short-lived native subtitles during the window are captured before remove/expiry).
+            views, admitted_rows = collect_setting_relay()
+            until(lambda: (both_texts(), read_views(), False)[-1], s['same_wait_s'], .5)
             both_texts()
             for slot in (0, 1):
                 live.check(f'no_difference_warning_s{slot}', not warnings(texts[slot]))
                 live.check(f'no_feature_refusal_s{slot}', not SETTING_REFUSAL.search(texts[slot]))
-            live.check('server_relay_s0', event_admission(views[0], NAMES[1], values[1], s['fresh_s'])['ok'])
-            live.check('server_relay_s1', event_admission(views[1], NAMES[0], values[0], s['fresh_s'])['ok'])
-
-        if mode == 'different':
-            def admitted():
-                views = read_views()
-                return views if all(event_admission(views[slot], NAMES[peer[slot]], values[peer[slot]],
-                                                    s['fresh_s'])['ok'] for slot in (0, 1)) else None
-            views = until(admitted, s['warn_wait_s'], .5) or read_views()
-            report['server'] = {f's{slot}': dict(you=views[slot].get('you'), event=setting_event(views[slot]),
-                                                error=views[slot].get('error')) for slot in (0, 1)}
-            for slot in (0, 1):
-                row = event_admission(views[slot], NAMES[peer[slot]], values[peer[slot]], s['fresh_s'])
-                live.check(f'server_relay_s{slot}', row['ok'])
-                report[f'server_admission_s{slot}'] = row
-                live.check(f'server_token_authenticated_s{slot}', isinstance(views[slot].get('you'), int)
-                           and views[slot].get('you') > 0)
-                event = row['event'] or {}
-                live.check(f'server_peer_not_own_s{slot}', bool(event) and event.get('party') != views[slot].get('you')
-                           and not event.get('own'))
-                live.check(f'server_event_fresh_s{slot}', isinstance(event.get('age'), (int, float))
-                           and 0 <= event.get('age') <= s['fresh_s'])
+            check_setting_relay(views, admitted_rows)
 
         # No gameplay mutation by the feature: the whole setting read is exactly as it was, and no refusal was logged.
         after = {}
@@ -473,20 +512,25 @@ def run():
                     live.check(f'subrelay_apply_off_s{slot}', 'subtitle_relay_apply' in ready[slot]['detail'])
             def activity():
                 both_texts()
-                views = read_views()
-                return any(would_show(texts[slot]) for slot in (0, 1)) or any(subtitle_events(view) for view in views.values())
+                read_views()
+                return any(captured_sub_admission[slot] and captured_sub_admission[slot]['ok'] for slot in (0, 1))
             if not unavailable:
-                until(activity, s['subtitle_wait_s'], 1)
+                until(activity, s['subtitle_wait_s'], .5)
+                if any(captured_sub_events.values()) and not any(would_show(texts[slot]) for slot in (0, 1)):
+                    until(lambda: (both_texts() and any(would_show(texts[slot]) for slot in (0, 1))), 3, .5)
             if not unavailable:
                 both_texts()
                 views = read_views()
                 would = {slot: would_show(texts[slot]) for slot in (0, 1)}
                 shown = {slot: shown_lines(texts[slot]) for slot in (0, 1)}
-                events = {slot: subtitle_events(views[slot]) for slot in (0, 1)}
+                events = {slot: list(captured_sub_events[slot]) for slot in (0, 1)}
                 total_events = len({event.get('key') for rows in events.values() for event in rows})
                 total_would = sum(len(rows) for rows in would.values())
                 total_shown = sum(len(rows) for rows in shown.values())
-                admission = {slot: subtitle_admission(views[slot], s['fresh_s']) for slot in (0, 1)}
+                admission = {slot: (captured_sub_admission[slot]
+                                    if captured_sub_admission[slot] is not None
+                                    else subtitle_admission(views[slot], s['fresh_s']))
+                             for slot in (0, 1)}
                 report['subtitle_evidence'] = dict(
                     would_show={f's{slot}': would[slot][-8:] for slot in (0, 1)},
                     shown={f's{slot}': shown[slot][-8:] for slot in (0, 1)},
@@ -501,6 +545,13 @@ def run():
                     live.skip('subtitle_observe', 'no native subtitle request was captured in either copy in '
                               f'{s["subtitle_wait_s"]:.0f} s: this save\'s load plays no native cutscene/talk with subtitles. '
                               'Drive an existing native cutscene/talk, then rerun; no replay is claimed here')
+                elif total_events == 0:
+                    live.check('subtitle_receiver_apply_off', total_shown == 0)
+                    live.skip('subtitle_server_capture',
+                              'the receiver logged would-show line(s) from an earlier short-lived native subtitle, but no '
+                              'active subtitle show event remained on GET /coop/events during polling (the game removes a '
+                              'finished subtitle with value=0 and the server keeps it at most 20 s); no server-view '
+                              'admission is claimed here')
                 else:
                     live.check('subtitle_relayed_to_server', total_events > 0)
                     if total_would > 0:
@@ -511,7 +562,12 @@ def run():
                                   'may have played the same scene itself (the relay suppresses a line it plays locally) or the '
                                   'line never reached the receiver. No line was replayed (apply is off); the exact gap is recorded')
                     for slot in (0, 1):
-                        live.check(f'subtitle_event_admitted_s{slot}', admission[slot]['ok'])
+                        if events[slot]:
+                            live.check(f'subtitle_event_admitted_s{slot}', admission[slot]['ok'])
+                        else:
+                            live.skip(f'subtitle_event_admitted_s{slot}',
+                                      f's{peer[slot]} emitted no native subtitle in the bounded window; only the emitting '
+                                      'direction is present on GET /coop/events')
 
         live.check('alive', live.alive())
 

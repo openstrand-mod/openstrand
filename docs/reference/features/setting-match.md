@@ -8,7 +8,7 @@ Configuration: `setting_match` (on; needs the notice token).
 
 ## What it does
 
-Every 5 s the difficulty is read from memory as the game's getter 0x142E1EF10 gives it (forced value at `[0x147BF83C0]+0x614/+0x615`, else the profile byte 6; 0..4, else 2) and said (`setting`, key 1) when it changes and every 60 s. A difference with another player is logged once per change (`SETTINGS ...`).
+Every 5 s the difficulty is read from memory as the game's getter 0x142E1EF10 gives it (forced value at `[0x147BF83C0]+0x614/+0x615`, else the profile byte 6; 0..4, else 2) and said (`setting`, key 1) when it changes and every 30 s (`SettingRenewSeconds`). A difference with another player is logged once per change (`SETTINGS ...`).
 
 ## Not yet
 

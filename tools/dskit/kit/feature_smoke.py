@@ -122,7 +122,7 @@ def bosses_baseline(env=os.environ):
         return 'full --only ' + env.get('BOSSES_ROOM_SAVE', 'autosave6')
     return 'full --only ' + env.get('BOSSES_SAVE', 'quicksave21,quicksave22')
 BASELINES = {'bosses': bosses_baseline(), 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1',
-             'deliver': 'story-20-order14-split --per-slot', 'ordergate': 'story-20-order14-split --per-slot', 'settingmatch': 'ep1'}
+             'deliver': 'story-20-order14-split --per-slot', 'ordergate': 'story-20-order14-split --per-slot'}
 
 
 def config_keys(source):

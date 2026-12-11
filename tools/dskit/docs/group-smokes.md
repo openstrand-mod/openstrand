@@ -928,7 +928,7 @@ and byte 6 (an out-of-range byte reads as 2, as the mod does). The run reports t
   standard ending compares the real saves and verifies both copies. The feature itself only reads memory and posts
   events.
 
-The default baseline is `ep1` (equal difficulty, so the same control runs). A different-value run needs two saves whose
+The default baseline is `ep3-28h` (equal difficulty, both copies side by side so `both_shown` is required). A different-value run needs two saves whose
 native difficulty differs: `SETTINGMATCH_SAVE='NAME --per-slot'` and, when known, `SETTINGMATCH_DIFFICULTY_S0`/
 `SETTINGMATCH_DIFFICULTY_S1` pin the expected values; a mismatch skips instead of writing anything.
 
