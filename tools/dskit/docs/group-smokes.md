@@ -25,6 +25,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [MULE authority: mulesam](#mule-authority-mulesam)
 - [Cutscene vote: cutvote](#cutscene-vote-cutvote)
 - [Title flow: titleflow](#title-flow-titleflow)
+- [Named-save startup, logo skip and room wake: titleboot](#named-save-startup-logo-skip-and-room-wake-titleboot)
 - [Order gate: ordergate](#order-gate-ordergate)
 - [Setting match: settingmatch](#setting-match-settingmatch)
 - [Backlog smokes and the live-proof backlog](#backlog-smokes-and-the-live-proof-backlog)
@@ -913,6 +914,39 @@ live); the lab `titleflow newgame`/`ready` verbs are never used. The pure reader
 mutants for the title state, the detour install, the refusal (its reason and slot), the release, the world entry, the
 server rules, a failed standard ending, an unknown New Game stage (no further input), an unknown dialog focus, and the
 New Game accept, instance, input lock and world evidence.
+
+## Named-save startup, logo skip and room wake: titleboot
+
+Separate B9/B10 acceptance for `auto_load`, `skip_logos` and `roomwake`
+([title-flow.md](../../../docs/reference/features/title-flow.md)), independent of synchronized New Game and
+`titleflow_smoke.py`: both copies set `title_flow`, `title_flow_apply`, `title_flow_session` and `auto_continue` off,
+preserving all production defaults.
+
+Both disposable copies receive the same two-checkpoint baseline (`TITLEBOOT_BASELINE`, default
+`full --only autosave6,manualsave0`), where `autosave6` (type 4, slot 6, `(-439.58, 264.16, 136.52)`) is newer than
+`manualsave0` (type 1, slot 0, `(1052.25, 410.97, 143.63)`). Copy 0 configures `auto_load="1 0"` with `skip_logos` on;
+copy 1 configures `auto_load="4 6"` with `skip_logos` off (the apply-off control).
+
+- **Named-save startup (`named_save`)**: verifies on both copies that `auto_load` logs its exact pinned
+  `ESaveGameType` and slot without `ignored`, logs native acceptance (`TITLE auto_load: asked the game to load the
+  save`), reaches `UI state: gameplay ... world=1`, and lands at the checkpoint's pinned process-read coordinates
+  (`puppet.cargo muleat 1`) far from the other checkpoint's place.
+- **Boot-logo skip (`logo_skip`)**: verifies `TITLE boot-logo skip installed` on copy 0 and its absence on copy 1, then
+  scans both startup `UI state:` traces for exact `SplashScreenMenu` (`page=9`) UI state. When `page=9` is observable on
+  apply-off copy 1, asserts apply-on copy 0 avoided `page=9`; otherwise records the full startup traces and skips the UI
+  comparison rather than guessing.
+- **Private-room wake (`room_wake`)**: reuses `bosses_smoke.py`'s normal terminal room-entry pad staging on copy 1
+  (`autosave6`) to reach settled `PrivateRoom+StayPrivateRoom` twice, then runs read-only `puppet.cargo roomexit_state`.
+  `roomwake ID` is called only when an explicit `TITLEBOOT_ROOM_ID` is pinned and matches the live `P+0xfeb0` facility
+  id found in the construction list (`0x2c57350`), and requires both `ROOM roomwake ID: called` and actual post-wake UI
+  and flow/listener transition evidence. Without a pinned matching room ID, it records the read-only census and exact
+  missing prerequisite, makes no write, and ends skipped (`live_verified: false`).
+
+Switches: `TITLEBOOT_PARTS` (`named_save,logo_skip,room_wake`), `TITLEBOOT_BASELINE`, `TITLEBOOT_SAVE_S0`,
+`TITLEBOOT_SAVE_S1`, `TITLEBOOT_SAVE_CHECK`, `TITLEBOOT_ROOM_ID`, `TITLEBOOT_ROOM_ENTRY`, `TITLEBOOT_ROOM_SUB`,
+`TITLEBOOT_WAITUI`, `TITLEBOOT_SKIP_TRIES`, `TITLEBOOT_WORLD_SECONDS`, `TITLEBOOT_ROOM_SECONDS`,
+`TITLEBOOT_WAKE_SECONDS`, `TITLEBOOT_PLACE_RADIUS_M`, `TITLEBOOT_PLACE_HEIGHT_M`. Test: `tests/test_titleboot_smoke.py`
+(the `--dry` plan, registration, config-key guard, pure parsers/judges, fake two-copy scenarios and mutants).
 
 ## Order gate: ordergate
 

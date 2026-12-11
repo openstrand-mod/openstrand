@@ -495,6 +495,7 @@ smoke ledgerdeath    covers: ledger rescue
 smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
+smoke titleboot      covers: mod-core story
 smoke orderhide      covers: orders story
 smoke settingmatch   covers: group-settings groups story
 smoke ordertimers    covers: orders story
