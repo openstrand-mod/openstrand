@@ -533,9 +533,8 @@ static void titleNewGameAdapter(){
     {auto in=makeValidInput(guest,2250,NewGameRuntimeProofVerified);
      const auto v=validateNewGameDispatch(in);
      CHECK(!v.allow&&v.abort==NewGameAbort::RuntimeProofMissing);
-     CHECK(v.detail.find("0x131")!=std::string::npos&&
-           v.detail.find("OnPressAcceptFontSize")!=std::string::npos&&
-           v.detail.find("one-shot direct")!=std::string::npos);}
+     CHECK(v.detail.find("authenticated host's one-shot direct call")!=std::string::npos&&
+           v.detail.find("Paired same-nonce acceptance and independent world readback")!=std::string::npos);}
     {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;
      CHECK(validateNewGameDispatch(in).allow);}
     {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;in.releaseBuild=true;
