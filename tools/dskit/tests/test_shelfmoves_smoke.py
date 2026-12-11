@@ -255,6 +255,24 @@ TRUCK_ACTIONS = ['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Place in P
 
 
 class Staging(unittest.TestCase):
+    def test_popup_wrap_uses_the_action_label_and_index_despite_live_weight_text(self):
+        fake = FakeLockerMenu([
+            dict(label='Resins (40)', index=14, actions=LOCKER_ACTIONS_NO_PLACE),
+            dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS),
+        ], list_end='confirm')
+
+        def read_ui():
+            row = fake.read_ui()
+            if fake.screen == 'popup':
+                row = row.replace('|61.7', f'|{len(fake.pad_calls)}.2')
+            return row
+
+        candidates = []
+        result = H.stage_private_locker_store(read_ui, fake.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
+        self.assertTrue(result.startswith('PAD script finished'), result)
+        self.assertEqual([row['kind'] for row in candidates], ['locker', 'carried_back'])
+        self.assertEqual(fake.executed, [(1, 20, 'Resins (40)', 'Place in Private Locker')])
+
     def test_skips_locker_resins_row_14_and_stores_carried_resins_confirm_end(self):
         # Row #14 is Resins (40) with only Attach to Suit / Carry by Hand / Load onto Truck / Offload,
         # while the carried-on-back Resins (40) crate sits later in the carried section with Place in Private Locker.

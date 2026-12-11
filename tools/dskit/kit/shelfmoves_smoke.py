@@ -201,8 +201,9 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
                     return None, '', info, 'pad failed waiting for action popup: %s' % res
                 continue
             return None, '', info, 'action list did not open for Resins (40)'
-        first_sig = (info['row'], info['index'], info['raw_text'])
+        first_sig = (info['index'], info['label'])
         prev_sig = first_sig
+        visited = {first_sig}
         actions = [info['label']]
         unchanged = 0
         ended = ''
@@ -213,7 +214,7 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
             _, info = sample()
             if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_action_list_item'):
                 return None, '', info, 'action list lost focus while inspecting Resins (40)'
-            sig = (info['row'], info['index'], info['raw_text'])
+            sig = (info['index'], info['label'])
             if sig == prev_sig:
                 unchanged += 1
                 if unchanged >= STUCK_LIMIT:
@@ -221,9 +222,10 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
                     break
                 continue
             unchanged = 0
-            if sig == first_sig:
+            if sig in visited:
                 ended = 'wrap'
                 break
+            visited.add(sig)
             actions.append(info['label'])
             prev_sig = sig
         if not ended:
@@ -250,7 +252,7 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
     def select_and_confirm(popup_ended, info):
         direction = 'UP' if popup_ended == 'stuck' else 'DOWN'
         if not locker_action(info['row'], info['label']):
-            first_sig = (info['row'], info['index'], info['raw_text'])
+            first_sig = (info['index'], info['label'])
             prev_sig = first_sig
             unchanged = 0
             found = False
@@ -264,7 +266,7 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
                 if locker_action(info['row'], info['label']):
                     found = True
                     break
-                sig = (info['row'], info['index'], info['raw_text'])
+                sig = (info['index'], info['label'])
                 if sig == prev_sig:
                     unchanged += 1
                     if unchanged >= STUCK_LIMIT:

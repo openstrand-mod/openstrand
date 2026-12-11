@@ -311,9 +311,11 @@ def run():
 
     def body_props(slot, player):
         """Read the player's body on SLOT and its attached film props with the existing held reader; None when no body."""
-        rows = ds(slot, 'cmd', 'puppet.gear', 'gear', '9')
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.cargo', 'gear', '9')
+        body = until(lambda: parse_gearbody(log(slot)[mark:], player), 12, .25)
+        rows = log(slot)[mark:]
         report['gearbody_s%d' % slot] = rows[-400:]
-        body = parse_gearbody(rows, player)
         if not body:
             return None, 'no GEARBODY row for player %d on s%d' % (player, slot)
         return live.reader(slot, 'held_read.py', 'props', hex(body)), None

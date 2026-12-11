@@ -132,9 +132,12 @@ def run():
         return live.pad_done(slot, lines, timeout=60)
 
     def body_of(slot, player):
-        rows = ds(slot, 'cmd', 'puppet.gear', 'gear', '9')
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.cargo', 'gear', '9')
+        body = until(lambda: parse_garment(log(slot)[mark:], player), 12, .25)
+        rows = log(slot)[mark:]
         report['gearbody_s%d' % slot] = rows[-400:]
-        return parse_garment(rows, player)
+        return body
 
     def props(slot, body):
         return live.reader(slot, 'held_read.py', 'props', hex(body))

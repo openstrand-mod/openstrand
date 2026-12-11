@@ -5,7 +5,7 @@ Usage:
                                      cutscene prop, with its hand helper, visibility, resource path, world position,
                                      distance from the body and the local offset from the hand helper.
 
-The body of another player is the entity the mod made for him (`puppet.gear gear 9` prints `GEARBODY player ID body
+The body of another player is the entity the mod made for him (`puppet.cargo gear 9` prints `GEARBODY player ID body
 DEC`). A film prop is an entity whose resource path starts with `ds/entities/cinematics/`; the mod makes one for the item
 a player holds from the path/GUID in held.cpp's prop table and hangs it on `MTP_R_Hand_a` / `MTP_L_Hand_a`. Nothing is
 written: this is the read-only identity and placement check of an acceptance run.
