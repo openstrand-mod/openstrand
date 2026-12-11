@@ -962,6 +962,7 @@ def live(tag):
         report['error'] = traceback.format_exc()[-800:]
     finally:
         runtime.cleanup(mods, originals, check)
+        report['ending'] = runtime.ending
         report['pass'] = ok
         report['live_verified'] = ok
         report['seconds'] = round(time.time() - started)

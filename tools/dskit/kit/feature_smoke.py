@@ -415,8 +415,15 @@ class Runtime:
             return r.returncode == 0 and json.loads(r.stdout).get('changes') == []
         def verify(slot):
             peers = [a for s in self.others(slot) for a in ('--peer-instance', str(self.lab / f's{s}'))]
-            return subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(self.lab / f's{slot}'), *peers],
-                                  cwd=self.cwd, capture_output=True, timeout=120).returncode == 0
+            try:
+                result = subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(self.lab / f's{slot}'), *peers],
+                                        cwd=self.cwd, capture_output=True, text=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                self.ending[f'verify_s{slot}'] = 'isolation verification timed out after 120 s'
+                return False
+            if result.returncode:
+                self.ending[f'verify_s{slot}'] = (result.stderr or result.stdout).strip()[-500:]
+            return result.returncode == 0
         def ep1(slot):
             return subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', 'ep1'], capture_output=True, timeout=120).returncode == 0
         def slots():   # both verifies, then both restores (a verify reads its peer's folder)
