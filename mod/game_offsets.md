@@ -15559,6 +15559,9 @@ Verified in build 13300582 (from Stranded Together, native/mod/carrier_rules.hpp
 |---|---|---|
 | `0x2f5a260` | Vehicle battery notify: checks `[param_1+0x48] & 1`, fires `0x284a7d0(0x70b73cde, ...)`, clears bit 0; battery value at vehicle entity `+0x5a4` | Confirmed (decompile and pinned bytes). |
 | `0x2d6eea0` | Garage store export: checks `RTTI<VehicleEntity>` on `param_1`, drives garage manager `[0x7bf5798]` | Confirmed (decompile and pinned bytes). |
+| `0x2d6db60` (`GetStoringVehicleToParking`) | Returns `*(actor+0x68)-0x20` for `actor = [manager+0x470]`, only when `[manager+0xc0] & 1`; otherwise null. The manager is `[image+0x7bf5798]` | Confirmed (disassembly; `garage_get_storing_vehicle` pin). |
+| `0x2d6dbb0` (`GetVehicleOnParkingLift`) | Returns `*(actor+0x68)-0x20` for `actor = [manager+0x460]`; null when either is null | Confirmed (disassembly; `garage_get_vehicle_on_lift` pin). |
+| `DSParkingMenuInfo` at `[image+0x7bf5798]` (0x7a0, RTTI) | Store/retrieve state: status `u32 +0xc0` (bit 0 = a storing vehicle exists), state byte `u8 +0xc8` (read by `0x2d6eea0` before its two branches), actor on the lift `+0x460`, actor being stored `+0x470` | Confirmed (disassembly of the two getters and the store export; `vehicleextra::readGarage` reads these fields only). |
 | `0x2f70020` | Unowned-vehicle save filter: the source, driven bit, carrier-record field and 150 m check below; the same predicate is repeated at `0x2f6c450` to count a scene's vehicles | Confirmed (decompile, disassembly, pinned bytes; 2026-12-11). |
 | `0x2f70081..0x2f700a7` | The source-2 carrier branch of `0x2f70020`: `test ecx,ecx; js keep` (bit 31), `mov rax,[rdi+0x140]; test rax,rax; je distance`, `vmovss xmm1,[rax+0xc]; vxorps; vcomiss; ja keep` | Confirmed against the pinned executable (`vehicle_persist_carrier_check`). |
 | `0x3bd83d8` | `22500.0f` = 150², compared as `22500.0 > squaredDistance` (`vdpps 0x7f`, f32) | Confirmed (disassembly). |
@@ -15592,6 +15595,22 @@ record `+0`, `+0x38` and `+0xc`, actor `+0x8`), validates the record type (3 tru
 and returns `Unknown` only for source 2 that is not driven, not near, and whose carrier branch was not validated.
 `parked::saveKeeps`, the `parked` copies and the `UnitActor` probe use those inputs; `vehicleextra::pins()` checks
 the prologue and the carrier branch bytes before the parked vehicle API is used, and nothing here is written.
+
+**Garage persistence, read-only (2026-12-12).** The store export `0x2d6eea0` takes a `VehicleEntity` but selects the
+manager's state rather than storing the argument directly: it reads status/state and either the lift or the storing
+slot before returning 1. The exact state is reachable without calling it. `vehicleextra::readGarage` resolves
+`[image+0x7bf5798]`, validates the manager, reads `+0xc0`/`+0xc8`, then resolves both slots exactly as the game's own
+getters do: `actor = [manager+0x460]` (lift) or `[manager+0x470]` (storing, declared only when `+0xc0 & 1`), and
+`entity = *(actor+GameActor::EntityWeak) - WeakPtrRTTITarget::Bias`. A slot is `Vehicle` only when the actor id
+(`GameActor::Id +0x8`) is valid, the actor's vtable is a pinned `DSVehicle*GameActor`, the body pointer is canonical,
+the body's vtable is a pinned `DSVehicle*` class, and `Entity::ActorId (+0x314)` equals the actor id; a bodyless actor
+is `Actor` (kind from its actor class), and any failed pointer or mismatch is `Unknown`, never `Empty` or a guessed
+vehicle. `compareGarageVehicle` compares the persistent GUID `+0x188` when both sides carry a nonzero one, else the
+live actor id (the live garage truck and online bike carry a zero GUID, H2); Empty/Empty is Same, Empty against a
+vehicle is Different, and Unknown is never Same. `garage_accept.py` (kit) captures this state and the bounded vehicle
+census and compares a before/after pair for `same`, `stored` (lift -> declared storing) or `retrieved`
+(storing -> lift); its `--dry` self-check uses fake memory. The terminal's native store/retrieve pad route is not
+established, so no UI action is claimed and no native function is called.
 
 ## Hunter manager, tar list, crowds and hunt start (A5, static)
 

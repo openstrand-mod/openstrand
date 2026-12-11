@@ -231,12 +231,24 @@ namespace VehicleManager {
 constexpr uint64_t Slot=0x7bfecc0;
 constexpr uint64_t Units=0x28;
 }
+// The parking menu (DSParkingMenuInfo, 0x7a0, RTTI) at *(image+0x7bf5798). The game's own read-only accessors, both
+// resolved in this session's static pass (2026-12-12; 0x2d6db60 and 0x2d6dbb0 disassembly):
+//   GetStoringVehicleToParking 0x2d6db60: null unless [manager+0xc0] & 1; then actor [manager+0x470], body
+//   *(actor+0x68)-0x20. GetVehicleOnParkingLift 0x2d6dbb0: actor [manager+0x460], body *(actor+0x68)-0x20.
+// StoreVehicleToParking 0x2d6eea0 reads the state byte +0xc8 before its two branches. Nothing here writes.
+namespace ParkingManager {
+constexpr uint64_t Slot=0x7bf5798,Status=0xc0,State=0xc8,LiftActor=0x460,StoringActor=0x470;
+constexpr uint32_t StatusStoring=0x1;
+}
 // A vehicle entity: its EVehicleType +0x4c4, variant +0x4c8, appearance +0x664, and the real vehicle's GameActor at
 // +0x8a8 (0 on the pooled display vehicle, which bypasses the actor layer; subsystem-vehicles 2.4 and the game's ride
 // path 0x279de00, which reads it before offering the ride prompt).
 namespace VehicleEntity {
 constexpr uint64_t Type=0x4c4,Variant=0x4c8,Appearance=0x664,Actor=0x8a8;
 }
+// A vehicle actor's persistent identity and save flags (subsystem-vehicles 2.3): the 16-byte GUID +0x188 (spawn/load
+// copy it; zero on the garage truck and online bike, live H2) and the flags +0x198 (bits 11-12 source, bit 31 driven).
+namespace VehicleGameActor { constexpr uint64_t Guid=0x188,Flags=0x198; }
 namespace DSVehicleMotorbike { constexpr uint64_t Vtable=0x3e25db8,GetRTTI=0x2f6bb60,Descriptor=0x4ca65a0; }
 namespace DSVehicleTruck { constexpr uint64_t Vtable=0x3e26790,GetRTTI=0x2f6bcb0,Descriptor=0x4ca6d60; }
 namespace DSVehicleSpeedCar { constexpr uint64_t Vtable=0x3e274d8,GetRTTI=0x2f6bc10,Descriptor=0x4ca7660; }
@@ -244,6 +256,7 @@ namespace DSVehicleMotorbikeGameActorUnit { constexpr uint64_t Vtable=0x3e261c0;
 namespace DSVehicleTruckGameActorUnit { constexpr uint64_t Vtable=0x3e26b98; }
 namespace DSVehicleMotorbikeGameActor { constexpr uint64_t Vtable=0x3e26070; }
 namespace DSVehicleTruckGameActor { constexpr uint64_t Vtable=0x3e26a48; }
+namespace DSVehicleSpeedCarGameActor { constexpr uint64_t Vtable=0x3e27790; }
 
 // EVehicleType (RTTI enum): the game's numbering, at VehicleEntity::Type and in the vehicle manager's unit table.
 // The wire numbering is ds::VehicleKind (core.h: Motorbike 1, Truck 2, Car 3); convert only through these.

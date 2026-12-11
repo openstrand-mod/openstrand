@@ -206,6 +206,112 @@ void testCarrierState() {
     assert(readCarrierState(s, Actor, 0).read == CarrierRead::Unknown);
     assert(readCarrierState(s, 0, 1).read == CarrierRead::Unknown);
 }
+
+void testGarageProof() {
+    // The exact manager layout the game's own getters use: [image+0x7bf5798], status +0xc0, state +0xc8, lift actor
+    // +0x460, storing actor +0x470; each body is *(actor+0x68) - 0x20.
+    constexpr uint64_t Base = 0x140000000ull;
+    constexpr uint64_t Manager = 0x700000, Truck = 0x710000, TruckBody = 0x720000, Bike = 0x730000, BikeBody = 0x740000;
+    std::map<uint64_t, std::vector<uint8_t>> mem;
+    auto put = [&](uint64_t at, const void* src, size_t n) {
+        auto& v = mem[at]; v.resize(n); std::memcpy(v.data(), src, n);
+    };
+    auto put64 = [&](uint64_t at, uint64_t v) { put(at, &v, 8); };
+    auto put32 = [&](uint64_t at, uint32_t v) { put(at, &v, 4); };
+    auto put8 = [&](uint64_t at, uint8_t v) { put(at, &v, 1); };
+    mod::discovery::Sampler s(
+        [&](uint64_t a, void* out, size_t n) -> bool {
+            auto it = mem.find(a);
+            if (it == mem.end() || it->second.size() != n) return false;
+            std::memcpy(out, it->second.data(), n);
+            return true;
+        },
+        Base);
+    s.sections.push_back({Base, 0x4000000ull, true});
+
+    put64(Base + GarageManagerRva, Manager);
+    put32(Manager + GarageStatusOffset, GarageStatusStoringBit);
+    put8(Manager + GarageStateOffset, 0x5a);
+    put64(Manager + GarageLiftActorOffset, Truck);
+    put64(Manager + GarageStoringActorOffset, Bike);
+    put64(Truck, Base + mod::game::DSVehicleTruckGameActor::Vtable);
+    put32(Truck + mod::game::GameActor::Id, 0x2000bu);
+    put64(Truck + mod::game::GameActor::EntityWeak, TruckBody + mod::game::WeakPtrRTTITarget::Bias);
+    put32(Truck + mod::game::VehicleGameActor::Flags, 0x20011100u);
+    const std::array<uint8_t, 16> truckGuid{0x10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0x11};
+    put(Truck + mod::game::VehicleGameActor::Guid, truckGuid.data(), truckGuid.size());
+    put64(TruckBody, Base + mod::game::DSVehicleTruck::Vtable);
+    put32(TruckBody + mod::game::Entity::ActorId, 0x2000bu);
+    put64(Bike, Base + mod::game::DSVehicleMotorbikeGameActor::Vtable);
+    put32(Bike + mod::game::GameActor::Id, 0x1e001u);
+    put64(Bike + mod::game::GameActor::EntityWeak, BikeBody + mod::game::WeakPtrRTTITarget::Bias);
+    const std::array<uint8_t, 16> bikeGuid{0x20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0x21};
+    put(Bike + mod::game::VehicleGameActor::Guid, bikeGuid.data(), bikeGuid.size());
+    put64(BikeBody, Base + mod::game::DSVehicleMotorbike::Vtable);
+    put32(BikeBody + mod::game::Entity::ActorId, 0x1e001u);
+
+    const auto g = readGarage(s);
+    assert(g.managerKnown && g.manager == Manager);
+    assert(g.statusKnown && g.status == GarageStatusStoringBit && g.storingDeclared);   // kills GARAGE_NO_STATUS
+    assert(g.stateKnown && g.stateByte == 0x5a);
+    assert(g.lift.read == GarageRead::Vehicle && g.lift.actor == Truck && g.lift.entity == TruckBody);   // kills SLOT_SWAP
+    assert(g.lift.actorId == 0x2000bu && g.lift.kind == GarageKindTruck);
+    assert(g.lift.vtableRva == mod::game::DSVehicleTruck::Vtable);
+    assert(g.lift.guidKnown && g.lift.guid == truckGuid);   // kills GARAGE_NO_GUID
+    assert(g.lift.flagsKnown && g.lift.flags == 0x20011100u);
+    assert(g.storing.read == GarageRead::Vehicle && g.storing.kind == GarageKindBike);
+    assert(g.storing.actorId == 0x1e001u && g.storing.guid == bikeGuid);
+
+    // A bodyless actor is exact through its id/GUID and its actor class, not reported as Empty or guessed as a body.
+    put64(Truck + mod::game::GameActor::EntityWeak, 0);
+    auto bodyless = readGarage(s);
+    assert(bodyless.lift.read == GarageRead::Actor && bodyless.lift.actorId == 0x2000bu);
+    assert(bodyless.lift.kind == GarageKindTruck && bodyless.lift.guidKnown);
+    put64(Truck + mod::game::GameActor::EntityWeak, TruckBody + mod::game::WeakPtrRTTITarget::Bias);
+
+    // An id mismatch, a non-vehicle body, an unreadable body and a non-canonical slot are Unknown, never a vehicle.
+    put32(TruckBody + mod::game::Entity::ActorId, 0x2000cu);
+    assert(readGarage(s).lift.read == GarageRead::Unknown);   // kills GARAGE_NO_ACTOR_ID
+    put32(TruckBody + mod::game::Entity::ActorId, 0x2000bu);
+    put64(TruckBody, Base + mod::game::Entity::Vtable);
+    assert(readGarage(s).lift.read == GarageRead::Unknown);   // kills GARAGE_ANY_VTABLE
+    put64(TruckBody, Base + mod::game::DSVehicleTruck::Vtable);
+    mem.erase(TruckBody + mod::game::Entity::ActorId);
+    assert(readGarage(s).lift.read == GarageRead::Unknown);
+    put32(TruckBody + mod::game::Entity::ActorId, 0x2000bu);
+    put64(Manager + GarageLiftActorOffset, Truck + 4);
+    assert(readGarage(s).lift.read == GarageRead::Unknown);
+    put64(Manager + GarageLiftActorOffset, Truck);
+
+    // Null slots are Empty; a missing manager and a missing status are reported, and the status bit gates `storing`.
+    put64(Manager + GarageLiftActorOffset, 0);
+    put64(Manager + GarageStoringActorOffset, 0);
+    auto empty = readGarage(s);
+    assert(empty.lift.read == GarageRead::Empty && empty.storing.read == GarageRead::Empty);
+    put32(Manager + GarageStatusOffset, 0);
+    assert(readGarage(s).statusKnown && !readGarage(s).storingDeclared);
+    mem.erase(Base + GarageManagerRva);
+    assert(!readGarage(s).managerKnown && readGarage(s).lift.read == GarageRead::Unknown);
+
+    // The exact-vehicle comparison: persistent GUID first, else the live actor id; Empty and Unknown never become Same.
+    GarageVehicle a; a.read = GarageRead::Vehicle; a.actorId = 0x2000bu; a.kind = GarageKindTruck; a.guidKnown = true; a.guid = truckGuid;
+    GarageVehicle b = a;
+    assert(compareGarageVehicle(a, b) == GarageSame::Same);
+    b.guid[0] ^= 0xff;
+    assert(compareGarageVehicle(a, b) == GarageSame::Different);   // kills GARAGE_COMPARE_ANY, GARAGE_COMPARE_GUID_IGNORED
+    b = a; b.actorId = 0x1e001u; b.kind = GarageKindBike;
+    assert(compareGarageVehicle(a, b) == GarageSame::Different);   // same (zero) GUID is not written; the actor id decides
+    a.guid.fill(0); b = a; b.actorId = 0x1e001u;
+    assert(compareGarageVehicle(a, b) == GarageSame::Different);
+    b = a;
+    assert(compareGarageVehicle(a, b) == GarageSame::Same);
+    GarageVehicle emptyA; emptyA.read = GarageRead::Empty;
+    GarageVehicle emptyB = emptyA;
+    assert(compareGarageVehicle(emptyA, emptyB) == GarageSame::Same);
+    assert(compareGarageVehicle(emptyA, a) == GarageSame::Different);
+    GarageVehicle unknown;
+    assert(compareGarageVehicle(unknown, a) == GarageSame::Unknown);
+}
 }  // namespace
 
 int main() {
@@ -214,6 +320,7 @@ int main() {
     testPersistAndPins();
     testPersistClassification();
     testCarrierState();
+    testGarageProof();
     std::cout << "vehicleextra-test: OK\n";
     return 0;
 }

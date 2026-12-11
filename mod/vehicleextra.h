@@ -97,6 +97,70 @@ PersistKeep classifyPersist(const PersistFacts&);
 std::optional<float> persistDistanceSquared(const std::array<double, 3>& actor,
                                             const std::array<double, 3>& player);
 
+// ---- Native garage storage (read-only exact manager/vehicle proof)
+// DSParkingMenuInfo [image+0x7bf5798] is where the game's garage store/retrieve state lives. The game's own accessors
+// resolve the vehicle it is storing (0x2d6db60, gated on status bit 0, actor +0x470) and the vehicle on the parking lift
+// (0x2d6dbb0, actor +0x460), each as *(actor+0x68) - 0x20. The store export 0x2d6eea0 itself takes a VehicleEntity but
+// its only other inputs are this manager and the UI (it selects the vehicle through that state); neither its native
+// input contract nor the terminal's store/retrieve pad route is proven, so this header proves the state read-only and
+// never calls the export. Nothing here writes. Evidence: mod/game_offsets.md "Smaller vehicle items and MULE trucks",
+// state/death-stranding/re/subsystem-vehicles.md 1 (both getters and the manager offsets, static).
+constexpr uint64_t GarageManagerRva = game::ParkingManager::Slot;
+constexpr uint64_t GarageStatusOffset = game::ParkingManager::Status;
+constexpr uint64_t GarageStateOffset = game::ParkingManager::State;
+constexpr uint64_t GarageLiftActorOffset = game::ParkingManager::LiftActor;
+constexpr uint64_t GarageStoringActorOffset = game::ParkingManager::StoringActor;
+constexpr uint32_t GarageStatusStoringBit = game::ParkingManager::StatusStoring;
+// The game's own EVehicleType values at VehicleEntity +0x4c4; a bodyless actor's class is told by its actor vtable.
+constexpr uint8_t GarageKindBike = 1, GarageKindTruck = 2, GarageKindCar = 3;
+
+enum class GarageRead : uint8_t { Unknown = 0, Empty, Actor, Vehicle };
+const char* garageReadName(GarageRead);
+enum class GarageSlot : uint8_t { Lift = 0, Storing };
+const char* garageSlotName(GarageSlot);
+// One manager slot, resolved exactly as the game's accessor does. `Empty`: null actor. `Actor`: the actor and its id
+// were read but it has no body now (entity weak +0x68 null), so its kind is from the actor vtable when known. `Vehicle`:
+// the body pointer is canonical, its vtable is one of the three DSVehicle* classes, and Entity::ActorId (+0x314) equals
+// the actor's GameActor::Id (+0x8); entity is the object (*(actor+0x68)-0x20). Anything else is Unknown, never guessed.
+struct GarageVehicle {
+    GarageRead read = GarageRead::Unknown;
+    uint64_t actor = 0, entity = 0;
+    uint64_t actorVtableRva = 0, vtableRva = 0;
+    uint32_t actorId = 0;
+    uint8_t kind = 0;                       // 0 unknown, 1 bike, 2 truck, 3 speed car
+    std::array<uint8_t, 16> guid{};
+    bool guidKnown = false;
+    uint32_t flags = 0;
+    bool flagsKnown = false;
+};
+// Manager status +0xc0 (u32; bit 0 is what GetStoringVehicleToParking tests), the state byte +0xc8 read by the store
+// export before its branches, and both slots. `storingDeclared` is exact: it is status bit 0, not an inference from the
+// +0x470 pointer (the accessor refuses the slot when the bit is clear).
+struct GarageState {
+    bool managerKnown = false;
+    uint64_t manager = 0;
+    bool statusKnown = false;
+    uint32_t status = 0;
+    bool stateKnown = false;
+    uint8_t stateByte = 0;
+    bool storingDeclared = false;
+    GarageVehicle lift, storing;
+};
+// Bounded, no-throw read of the singleton and both slots: the manager pointer, +0xc0, +0xc8, actor pointers +0x460/
+// +0x470, actor id/GUID/flags, its entity weak pointer and the body's vtable/GameActor id. No other pointer is followed.
+GarageState readGarage(const discovery::Sampler&);
+// The kind a vtable RVA names: a DSVehicle* entity (1 bike, 2 truck, 3 speed car) or a DSVehicle*GameActor (same), 0
+// when the RVA is not one of the pinned classes.
+uint8_t garageKindOfVtable(uint64_t vtableRva);
+
+enum class GarageSame : uint8_t { Unknown = 0, Same, Different };
+const char* garageSameName(GarageSame);
+// The exact-vehicle comparison. Both Empty is Same; Empty against a vehicle is Different; any Unknown is Unknown. When
+// both GUIDs are known and at least one is nonzero, only equal GUIDs are Same (the persistent identity across a store/
+// retrieve, where the actor may be released and made again). With zero/unknown GUIDs the live GameActor id decides
+// (the live garage truck and online bike carry a zero GUID); a different id is Different, never Same.
+GarageSame compareGarageVehicle(const GarageVehicle&, const GarageVehicle&);
+
 // ---- Battery helpers
 float clampBattery(float value, float maxBattery = 100.0f);
 bool shouldSyncBattery(float current, float target, float minDelta = 0.01f);

@@ -99,6 +99,27 @@ copy at its place, back removes it, a take is the taker's, a vehicle he leaves r
 with `cargo=off`). Not known until a live run: that the request makes a drivable vehicle at the place asked, the "Use"
 prompt, its battery, and whether a load keeps the copy's id.
 
+## Garage persistence (read-only acceptance)
+
+The game's garage store state is in `DSParkingMenuInfo` at `[image+0x7bf5798]`: status `u32 +0xc0` (bit 0: a storing
+vehicle exists), state byte `+0xc8` (the store export `0x2d6eea0` reads it before its two branches), the actor on the
+parking lift `+0x460` and the actor being stored `+0x470`. The game's own accessors `0x2d6dbb0` and `0x2d6db60`
+resolve each actor's body as `*(actor+0x68)-0x20`; the store export itself is not called. `vehicleextra::readGarage`
+reads the manager and both slots only after validating the manager pointer, the actor id (`+0x8`), the actor class
+(`DSVehicle*GameActor`), the body class (`DSVehicle*`) and `Entity::ActorId (+0x314) == actor id`; a bodyless stored
+actor is exact through its id, GUID (`+0x188`) and actor class, and any unreadable or mismatched pointer is `unknown`,
+never an empty slot or a guessed vehicle. `vehicleextra::compareGarageVehicle` compares the persistent GUID when both
+sides carry a nonzero one, else the live GameActor id (the live garage truck and online bike carry a zero GUID).
+
+The kit's `garage_accept.py` is the acceptance: `capture PID BASE OUT.json` writes the manager state and the bounded
+vehicle census `[image+0x7bfecc0]`; `compare BEFORE.json AFTER.json --expect same|stored|retrieved` exits 0 for the
+same exact vehicle (stored: lift to the declared storing slot; retrieved: storing to the lift), 1 for different and 2
+for unknown/unavailable. `pins --exe DS.EXE` checks the three `vehicleextra` garage pin byte sequences in a disposable
+copy's executable, and `--dry` runs the map, the source pins and a fake-memory self-check without Windows. The
+terminal's native store/retrieve pad route is not established, so no UI action is claimed and no native function is
+called. Game-free checks: `make -C mod vehicleextra-test` (23 mutants) and `garage_accept.py --dry`;
+`tools/dskit/tests/test_garage_accept.py` covers the reader, comparison and pin checks.
+
 ## Floating carriers in group play
 
 Configuration: `others_carts` (on in the launcher's group play).
