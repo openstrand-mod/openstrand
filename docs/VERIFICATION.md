@@ -645,8 +645,13 @@ edge and restored its hook. The visitor's log recorded the same gazer disappeari
 copies stopped without fault records, and the original saves matched.
 
 **2026-12-11, live, one disposable copy.** The hunter snapshot reported the hunter and gazer managers with zero tar and
-crowd entries. Class identity and nonempty lists remain unverified. The probe recorded zero faults, and the original
-saves matched.
+crowd entries. The probe recorded zero faults, and the original saves matched.
+
+**2026-12-11, live, one disposable copy, natural BT catch.** The baseline tar and crowd lists were empty.
+During the catch, the hunter census read one tar row and one local crowd row with eight members.
+The active area matched the entity observed by the hands watcher. The probe observed the subsequent
+release. The crowd class and target identity remain unverified, and one tar row remained after release.
+The original saves matched, both isolation checks passed and no fault records appeared.
 
 ### MULE camp authority and copies
 
