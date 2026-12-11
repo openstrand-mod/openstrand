@@ -63,7 +63,7 @@ class Live:
 LINES = {'cliff': 'BOSSMIRROR cliff damage scale: 0.67 (2 players)', 'higgs': 'BOSSMIRROR higgs damage scale: 0.67 (2 players)'}
 
 
-class Game:
+class BossApplierFixture:
     """A fake owner/visitor pair and a mod that answers `bossstrike` and `bossapplier`; the receipt is the switch."""
     def __init__(self, kind='cliff', out=336.6667, raw=505.0, attack=0x47, factor=0.6667, target=True, scaled=True,
                  scale_line=True, visitors=1, phase=0):
@@ -172,7 +172,7 @@ class Readers(unittest.TestCase):
 
 class Stage(unittest.TestCase):
     def test_scaled_two_players_matches_the_configured_applier_scale(self):
-        g = Game()
+        g = BossApplierFixture()
         live, report = run_stage(g)
         self.assertTrue(live.ok, live.report)
         self.assertAlmostEqual(report['applier_measured']['delta'], 505.0 * 2 / 3, delta=0.5)
@@ -185,25 +185,25 @@ class Stage(unittest.TestCase):
         self.assertEqual(g.sent, ['bossapplier', 'bossstrike 500', 'bossapplier'])
 
     def test_scaled_higgs_delta(self):
-        live, report = run_stage(Game(kind='higgs', out=1190.0 * 2 / 3, raw=1190.0, attack=0x104))
+        live, report = run_stage(BossApplierFixture(kind='higgs', out=1190.0 * 2 / 3, raw=1190.0, attack=0x104))
         self.assertTrue(live.ok, live.report)
         self.assertAlmostEqual(report['applier_measured']['delta'], 1190.0 * 2 / 3, delta=0.5)
 
     def test_a_no_op_scale_is_not_accepted(self):
         # The applier saw the known attack but did not scale it (unarmed/unchanged): the raw delta must fail.
-        live, _ = run_stage(Game(out=505.0, target=False, scaled=False))
+        live, _ = run_stage(BossApplierFixture(out=505.0, target=False, scaled=False))
         self.assertFalse(live.ok)
         self.assertFalse(live.report.get('applier_target'))
         self.assertFalse(live.report.get('applier_not_solo_raw'))
 
     def test_a_wrong_attack_or_raw_damage_is_a_structural_failure(self):
         for switch, check in ((dict(attack=0x46), 'applier_attack'), (dict(raw=500.0, out=500.0), 'applier_raw')):
-            live, _ = run_stage(Game(**switch))
+            live, _ = run_stage(BossApplierFixture(**switch))
             self.assertFalse(live.ok, switch)
             self.assertFalse(live.report.get(check), switch)
 
     def test_control_with_two_players_is_the_raw_solo_delta(self):
-        live, report = run_stage(Game(out=1190.0, raw=1190.0, attack=0x104, factor=1.0, target=False, scaled=False,
+        live, report = run_stage(BossApplierFixture(out=1190.0, raw=1190.0, attack=0x104, factor=1.0, target=False, scaled=False,
                                       scale_line=False, kind='higgs'), APPLIER='control')
         self.assertTrue(live.ok, live.report)
         self.assertTrue(live.report['applier_control_is_raw'])
@@ -212,18 +212,18 @@ class Stage(unittest.TestCase):
 
     def test_control_rejects_a_scaled_drop(self):
         # A scaled drop under the disabled setting is not the raw baseline: the acceptance must fail.
-        live, _ = run_stage(Game(out=793.3333, raw=1190.0, attack=0x104, factor=1.0, target=False, scaled=False,
+        live, _ = run_stage(BossApplierFixture(out=793.3333, raw=1190.0, attack=0x104, factor=1.0, target=False, scaled=False,
                                  scale_line=False, kind='higgs'), APPLIER='control')
         self.assertFalse(live.ok)
         self.assertFalse(live.report.get('applier_life_delta'))
 
     def test_a_missing_second_player_fails_before_the_hit(self):
-        live, _ = run_stage(Game(scale_line=False, visitors=0))
+        live, _ = run_stage(BossApplierFixture(scale_line=False, visitors=0))
         self.assertFalse(live.ok)
         self.assertFalse(live.report.get('applier_two_players'))
 
     def test_higgs_phase_two_is_refused_before_the_hit(self):
-        live, _ = run_stage(Game(kind='higgs', out=1190.0 * 2 / 3, raw=1190.0, attack=0x104, phase=2))
+        live, _ = run_stage(BossApplierFixture(kind='higgs', out=1190.0 * 2 / 3, raw=1190.0, attack=0x104, phase=2))
         self.assertFalse(live.ok)
         self.assertFalse(live.report.get('applier_higgs_phase'))
 
