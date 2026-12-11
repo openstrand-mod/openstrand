@@ -364,7 +364,7 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 - **A save never records a rider at the seat (`save_guard`)** (id `save-guard`): In development; needs two PCs. [status](../STATUS.md#save-guard) · [record](VERIFICATION.md#vehicles-in-group-play)
   - Task: Save (pause menu Save, then an autosave) while riding along and check the ride ends first and the file has the porter on the ground beside the vehicle (built and tested without a game; not run live): whether replacing the save system's kick vtable entry works and whether autosaves are still taken.
 - **Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`)** (id `sound-sync`): Experimental; needs two PCs. [status](../STATUS.md#sound-sync) · [record](VERIFICATION.md#other-players-sound-and-voice)
-  - Task: Two copies matched footsteps and foley to sender events and stopped playing beyond range. Confirm foley replay provenance and repeat with clean isolation verification. Native voice playback remains unverified.
+  - Task: Verify native voice playback and repeat the sound check with more players. Two copies verified per-sender playback, echo prevention and the distance cutoff.
 - **Quick chat wheel, hold X (`quick_chat`)** (id `quick-chat`): In development; needs two PCs. [status](../STATUS.md#quick-chat) · [record](VERIFICATION.md#quick-chat-in-group-play)
   - Task: Run quick chat in the real game: the wheel on the game's telop, picking a line and the line over the sender's name tag are unrun.
 - **Proximity voice chat (rule `voice`)** (id `voice`): In development; needs two PCs. [status](../STATUS.md#voice) · [record](VERIFICATION.md#proximity-voice-chat)

@@ -243,7 +243,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="ride-camera"></a>A passenger's camera follows the vehicle (`ride_camera`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="save-guard"></a>A save never records a rider at the seat (`save_guard`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
-| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | Yes (undated) | [record](docs/VERIFICATION.md#other-players-sound-and-voice) |
+| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#other-players-sound-and-voice) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
 | <a id="free-build"></a>Free build (rule `free_build`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
