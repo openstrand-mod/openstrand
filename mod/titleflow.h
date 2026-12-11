@@ -45,6 +45,12 @@ constexpr size_t LoadPrologueBytes=6;             // 40 56 41 54 41 57 (push rsi
 // runs NewGameFlowRva = DSUITitleMenuFunction::OnStartGameFlowImpl (script thunk 0x3268fb0; RTTI method, no arguments), whose
 // New Game branch calls the area write and the world start.
 constexpr uint64_t NewGameStartRva=0x3279dd0,NewGameFlowRva=0x327b1a0,NewGameSetAreaRva=0x32cc050,NewGameStartWorldRva=0x3669400;
+// [this+0x130] start type: DSUITitleMenuFunction::ctor_impl 0x326f220 (instruction at 0x326f2d3) and the title page
+// init (vfunc_13 0x3278430, instruction at 0x32786bb) both write the word 0x02ff at +0x130, i.e. start type 0xff
+// (-1, the pre-accept sentinel) and difficulty byte 2 (Normal) at +0x131. OnPressAcceptFontSize 0x3279dd0 writes 1
+// (its New Game accept); FUN_14327b140 writes 3 for another flow. The live 2026-12-11 text-size-panel read saw -1/2.
+constexpr int TitleStartTypeIdle=-1,TitleStartTypeNewGame=1,TitleStartTypeOtherFlow=3;
+constexpr uint64_t TitleStartTypeCtorSite=0x326f2d3,TitleStartTypeInitSite=0x32786bb;
 // The seven direct call/jump sites inside OnPressAcceptFontSize and their targets (build 13300582), checked read-only by
 // newGamePinsDiffer. The UI-globals target is the layout name game::UIHub::Getter.
 constexpr uint64_t NewGameCueSite=0x3279de4,NewGameCueRva=0x3284870,NewGameFadeSite=0x3279dfe,NewGameFadeRva=0x1b56940,
@@ -65,10 +71,12 @@ constexpr uint64_t TitleObserveCurrentMs=2000;   // an Update this recent means 
 // "ds_world" asset. Read-only: OpenStrand never writes or guesses title-menu fields.
 constexpr uint64_t TitleStartType=0x130,TitleDifficulty=0x131,TitleFadeTarget=0xa0,TitleFadeOwner=0x50,
     TitleFadeOwnerSlot=0xd0,TitleCueArg=0x110;
-// Exact live runtime proof gate for direct native OnPressAcceptFontSize (0x3279dd0) invocation. Remains false (keeping
-// live dispatch and automatic invocation fail-closed) until a disposable run proves: (1) input-lock latch ng_lock_seen=1
-// live, (2) pre-accept fields [this+0x130]==0, [this+0x131]==difficulty, [this+0x110]!=0 and [[this+0x50]+0xd0]!=0 on the
-// text-size panel, and (3) a guarded direct call to 0x3279dd0 from that panel.
+// Exact live runtime proof gate for automatic direct native OnPressAcceptFontSize (0x3279dd0) invocation. Remains false
+// (keeping automatic and release dispatch disabled and the normal launch path fail-closed) until a disposable run
+// exercises the explicit one-shot lab direct call (`titleflow direct`) and observes the accept and the world. The
+// pre-accept fields are now observed live on the text-size panel (2026-12-11: start type -1 from the pinned
+// constructor, difficulty 2, nonzero cue/fade, input lock clear), and the native pad accept is proven; only the live
+// direct-call proof is missing.
 constexpr bool NewGameRuntimeProofVerified=false;
 
 struct Spec {
@@ -281,6 +289,10 @@ struct ObserveStatus {bool armed=false,valid=false;uint64_t instance=0,ticks=0;d
     int acceptStartType=0;
     double acceptAgeMs=-1,flowMs=-1;};
 ObserveStatus titleObservation(const discovery::Sampler&,uint64_t nowMs);
+// True when the accept latch belongs to the title instance observed now. The separate input-lock latch (`ng_lock_seen`)
+// is evidence that survives the title->world transition; on its own it never blocks, because it can be left over from an
+// earlier title instance (live 2026-12-11: start type -1 and every pre-accept field ready while ng_lock_seen=1).
+bool newGameAcceptAlreadyLatched(const ObserveStatus&);
 // "ng_observe=... ng_instance=..." for `titleflow status` (an address is printed only when valid); the accept/flow
 // tokens are appended only when they have something to report.
 std::string observeStatusText(const ObserveStatus&);
@@ -345,6 +357,9 @@ std::optional<uint32_t> parseNewGameNonce(const std::string&);
 // True only when the UI reader (read with focus=true) proves ordinary New Game preparation has reached the text-size
 // (+0xB8) panel inside TitleMenu (page 8, no modal dialog open, focused text-size element).
 bool isNewGameTextSizePanel(const ui::State&);
+// True for the pre-accept start type [this+0x130]: -1 (the pinned constructor/page-init sentinel) or 0 (an inert
+// default). The native accept (1) and another flow (3) are never pre-accept. Never a reason to write title memory.
+bool newGamePreAcceptStartType(int type);
 // Read-only snapshot of the exact DSUITitleMenuFunction fields OnPressAcceptFontSize (0x3279dd0) reads/writes, plus the
 // bounded UIHub input lock. Never writes title memory and never calls the game; only call on a validated live instance.
 struct NewGameTitleState {
@@ -364,7 +379,7 @@ std::string unresolvedNewGamePrerequisites();
 enum class NewGameAbort : uint8_t {
     None,ReleaseBuild,OptInOff,AutomaticDisabled,WrongPhase,LocalNotReady,MalformedNonce,DuplicateNonce,
     InvalidDifficulty,BuildNotPinned,NotOnTitle,StaleInstance,NotTextSizePanel,TitleStateUnready,
-    FlowAlreadyStarted,DifficultyNotConfirmed,InputLockHeld,RuntimeProofMissing,NoInvoker,InvokeFailed
+    FlowAlreadyStarted,DifficultyNotConfirmed,InputLockHeld,RuntimeProofMissing,LabProofUsed,NoInvoker,InvokeFailed
 };
 const char* newGameAbortCode(NewGameAbort);
 const char* newGameAbortText(NewGameAbort);
@@ -376,9 +391,11 @@ struct NewGameDispatchInput {
     bool disposableOptIn=false;       // config.titleFlowNewGameLab (explicit disposable opt-in)
     bool automaticInvocation=true;    // automatic invocation stays disabled until exact live runtime proof exists
     bool runtimeProofVerified=false;  // false in live builds while NewGameRuntimeProofVerified is false
+    bool explicitLabCall=false;       // the explicit one-shot lab direct invocation; the only way past the proof gate
+                                      // while NewGameRuntimeProofVerified is false. Never automatic, never release.
     bool titleReady=false;            // newGameTitleReady(s): GameModule==null and app vtable non-null
     bool textSizePanel=false;         // isNewGameTextSizePanel(ui): ordinary New Game prep at text-size panel
-    bool acceptAlreadyLatched=false;  // native accept or input-lock latch already seen on this title
+    bool acceptAlreadyLatched=false;  // native accept already latched on the title instance observed now
     Coordinator::NewGameCoordView coord{};
     ObserveInput observe{};           // live DSUITitleMenuFunction observation (validated via validateTitleObservation)
     NewGameTitleState titleState{};   // read-only fields of the observed title instance + input lock
@@ -397,12 +414,14 @@ NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput&);
 
 // Smallest guarded single-shot dispatch seam: evaluates every prerequisite fail-closed, invokes the bound callback at
 // most once per monotonic nonce with the verified live `this` pointer, and resets its dispatched nonce on epoch change.
+// The explicit one-shot lab call is additionally at most once per adapter process (labCallUsed_).
 class NewGameLaunchAdapter {
 public:
     using Invoker=std::function<bool(uint64_t instance)>;
-    void reset(){dispatchedNonce_=0;epochGen_=0;last_=NewGameDispatchVerdict{};}
+    void reset(){dispatchedNonce_=0;epochGen_=0;labCallUsed_=false;last_=NewGameDispatchVerdict{};}
     void syncEpoch(uint64_t epochGen){if(epochGen!=epochGen_){epochGen_=epochGen;dispatchedNonce_=0;}}
     uint32_t dispatchedNonce() const {return dispatchedNonce_;}
+    bool labCallUsed() const {return labCallUsed_;}
     const NewGameDispatchVerdict& lastVerdict() const {return last_;}
     NewGameDispatchVerdict evaluate(NewGameDispatchInput in) const {
         in.dispatchedNonce=dispatchedNonce_;
@@ -412,6 +431,7 @@ public:
 private:
     uint32_t dispatchedNonce_=0;
     uint64_t epochGen_=0;
+    bool labCallUsed_=false;
     NewGameDispatchVerdict last_{};
 };
 
@@ -424,6 +444,19 @@ NewGameDispatchInput buildLiveNewGameDispatchInput(const discovery::Sampler&,con
 NewGameDispatchVerdict dispatchNewGameNative(NewGameLaunchAdapter&,const discovery::Sampler&,const Coordinator&,
     const ui::State&,uint64_t nowMs,bool applyEnabled,bool disposableOptIn,bool automaticInvocation,
     uint64_t requestedNonce,const NewGameLaunchAdapter::Invoker& invoker={});
+// The explicit one-shot lab-only direct invocation (`titleflow direct`): builds the live input, marks the call explicit
+// (the only path past the runtime-proof gate while NewGameRuntimeProofVerified is false), and dispatches it with the
+// invoker. It still refuses release builds, automatic invocation and every nonce/readiness/pin/panel/lock guard; the
+// adapter allows one explicit call per process. Empty invoker: no call, NoInvoker.
+NewGameDispatchVerdict dispatchNewGameLabOnce(NewGameLaunchAdapter&,const discovery::Sampler&,const Coordinator&,
+    const ui::State&,uint64_t nowMs,bool applyEnabled,bool disposableOptIn,uint64_t requestedNonce,
+    const NewGameLaunchAdapter::Invoker& invoker={});
+// The one-shot MinGW fault-guarded direct call to OnPressAcceptFontSize 0x3279dd0. Immediately before the call it
+// re-checks the pins, title readiness and the observed instance's pre-accept fields (idle start type, expected
+// difficulty, nonzero cue/fade, input lock known clear). A one-shot vectored-exception guard returns to the caller
+// instead of the game's crash handler if the pinned start faults. Lab only: `titleflow direct` is the only caller; it
+// never sets NewGameRuntimeProofVerified. False with `why` set when anything is not ready or the call faulted.
+bool invokeNewGameNativeGuarded(const discovery::Sampler&,uint64_t instance,uint8_t expectedDifficulty,std::string& why);
 // Status tokens for `titleflow status` / `titleflow adapter`: returns "ng_adapter=off" when disposableOptIn is false
 // (preserving the existing status format), or detailed readiness/prerequisite tokens when opted in or inspected.
 std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&,bool textSizePanel,

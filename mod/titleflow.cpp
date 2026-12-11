@@ -12,7 +12,94 @@
 #include <sstream>
 #include <stdexcept>
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #include "providers.h"
+// One-shot fault-guarded native call trampoline (MinGW has no __try/__except). It saves every non-volatile register the
+// Windows x64 ABI requires, calls the one function once, and returns 1. On a first-chance fault inside the game image
+// the vectored handler below restores the saved frame and resumes at mod_ng_call_fault, which restores the registers and
+// returns 0. mod_ng_frame is the frame the handler restores (layout: 0x20 shadow, 0x38 non-volatile GPRs, 0xa0 XMM6-15;
+// the 0x100-byte frame keeps the call's 16-byte alignment). It never runs on another thread or without arming.
+extern "C" bool mod_ng_guarded_call(void (*fn)(uint64_t), uint64_t arg);
+extern "C" const char mod_ng_call_begin[], mod_ng_call_fault[];
+extern "C" uint64_t mod_ng_frame;
+asm(".text\n"
+    ".p2align 4\n"
+    ".globl mod_ng_guarded_call\n.globl mod_ng_call_begin\n.globl mod_ng_call_fault\n"
+    "mod_ng_guarded_call:\n"
+    "    push %rbp\n"
+    "    mov %rsp,%rbp\n"
+    "    sub $0x100,%rsp\n"
+    "    mov %rbp,mod_ng_frame(%rip)\n"
+    "    mov %rbx,-0xe0(%rbp)\n"
+    "    mov %rsi,-0xd8(%rbp)\n"
+    "    mov %rdi,-0xd0(%rbp)\n"
+    "    mov %r12,-0xc8(%rbp)\n"
+    "    mov %r13,-0xc0(%rbp)\n"
+    "    mov %r14,-0xb8(%rbp)\n"
+    "    mov %r15,-0xb0(%rbp)\n"
+    "    movdqu %xmm6,-0xa8(%rbp)\n"
+    "    movdqu %xmm7,-0x98(%rbp)\n"
+    "    movdqu %xmm8,-0x88(%rbp)\n"
+    "    movdqu %xmm9,-0x78(%rbp)\n"
+    "    movdqu %xmm10,-0x68(%rbp)\n"
+    "    movdqu %xmm11,-0x58(%rbp)\n"
+    "    movdqu %xmm12,-0x48(%rbp)\n"
+    "    movdqu %xmm13,-0x38(%rbp)\n"
+    "    movdqu %xmm14,-0x28(%rbp)\n"
+    "    movdqu %xmm15,-0x18(%rbp)\n"
+    "    mov %rcx,%rax\n"
+    "    mov %rdx,%rcx\n"
+    "mod_ng_call_begin:\n"
+    "    call *%rax\n"
+    "    movdqu -0xa8(%rbp),%xmm6\n"
+    "    movdqu -0x98(%rbp),%xmm7\n"
+    "    movdqu -0x88(%rbp),%xmm8\n"
+    "    movdqu -0x78(%rbp),%xmm9\n"
+    "    movdqu -0x68(%rbp),%xmm10\n"
+    "    movdqu -0x58(%rbp),%xmm11\n"
+    "    movdqu -0x48(%rbp),%xmm12\n"
+    "    movdqu -0x38(%rbp),%xmm13\n"
+    "    movdqu -0x28(%rbp),%xmm14\n"
+    "    movdqu -0x18(%rbp),%xmm15\n"
+    "    mov -0xe0(%rbp),%rbx\n"
+    "    mov -0xd8(%rbp),%rsi\n"
+    "    mov -0xd0(%rbp),%rdi\n"
+    "    mov -0xc8(%rbp),%r12\n"
+    "    mov -0xc0(%rbp),%r13\n"
+    "    mov -0xb8(%rbp),%r14\n"
+    "    mov -0xb0(%rbp),%r15\n"
+    "    add $0x100,%rsp\n"
+    "    pop %rbp\n"
+    "    mov $1,%eax\n"
+    "    ret\n"
+    "mod_ng_call_fault:\n"
+    "    movdqu -0xa8(%rbp),%xmm6\n"
+    "    movdqu -0x98(%rbp),%xmm7\n"
+    "    movdqu -0x88(%rbp),%xmm8\n"
+    "    movdqu -0x78(%rbp),%xmm9\n"
+    "    movdqu -0x68(%rbp),%xmm10\n"
+    "    movdqu -0x58(%rbp),%xmm11\n"
+    "    movdqu -0x48(%rbp),%xmm12\n"
+    "    movdqu -0x38(%rbp),%xmm13\n"
+    "    movdqu -0x28(%rbp),%xmm14\n"
+    "    movdqu -0x18(%rbp),%xmm15\n"
+    "    mov -0xe0(%rbp),%rbx\n"
+    "    mov -0xd8(%rbp),%rsi\n"
+    "    mov -0xd0(%rbp),%rdi\n"
+    "    mov -0xc8(%rbp),%r12\n"
+    "    mov -0xc0(%rbp),%r13\n"
+    "    mov -0xb8(%rbp),%r14\n"
+    "    mov -0xb0(%rbp),%r15\n"
+    "    leave\n"
+    "    xor %eax,%eax\n"
+    "    ret\n");
+extern "C" { uint64_t mod_ng_frame=0; }
 #endif
 namespace mod::titleflow {
 namespace of=world::orderflags;
@@ -491,6 +578,10 @@ const codepins::Table& newGamePins(){
         {"native New Game flow end (DSUITitleMenuFunction::OnStartGameFlowImpl)",NewGameFlowRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8}},
         {"native New Game starting area",NewGameSetAreaRva,{0x48,0x89,0x0d,-1,-1,-1,-1,0xc3}},
         {"native New Game world start",NewGameStartWorldRva,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x48,0x8b,0xfa}},
+        // The pre-accept sentinel: both the constructor and the title page init write 0x02ff at +0x130 (start type
+        // 0xff = -1, difficulty 2 = Normal). The live text-size-panel read on 2026-12-11 saw exactly -1/2.
+        {"native New Game start type sentinel (constructor)",TitleStartTypeCtorSite,{0x66,0xc7,0x83,0x30,0x01,0x00,0x00,0xff,0x02}},
+        {"native New Game start type sentinel (page init)",TitleStartTypeInitSite,{0x66,0xc7,0x83,0x30,0x01,0x00,0x00,0xff,0x02}},
     };
     return t;
 }
@@ -596,6 +687,15 @@ std::string observeStatusText(const ObserveStatus& o){
     if(o.world)s<<" ng_flow_ms="<<static_cast<long long>(o.flowMs);
     return s.str();
 }
+bool newGameAcceptAlreadyLatched(const ObserveStatus& o){
+#ifdef MUTANT_TITLEFLOW_NG_STALE_LOCK
+    return o.accept||o.lockSeen;   // mutant: a stale input-lock latch from an earlier title instance blocks again
+#else
+    // Only an accept on the instance observed now is a started flow. lockSeen is the accept's separate input-lock
+    // evidence and survives the title->world transition; on a fresh title instance it is not an accept.
+    return o.accept&&o.instance!=0&&o.acceptInstance==o.instance;
+#endif
+}
 
 // ---- Native New Game accept/flow observation (pure side) -------------------------------------------------------------
 bool latchNewGameAccept(NewGameAccept& out,const NewGameStepInput& in){
@@ -692,6 +792,14 @@ bool isNewGameTextSizePanel(const ui::State& u){
     return hasFontWord(u.focusName)||hasFontWord(u.focusText);
 #endif
 }
+bool newGamePreAcceptStartType(int type){
+#ifdef MUTANT_TITLEFLOW_NG_START_IDLE
+    (void)type;return true;   // mutant: an actual accept (or another flow) passes as the pre-accept sentinel
+#else
+    // -1 is the pinned constructor/page-init sentinel; 0 is an inert default. Neither is an accept or another flow.
+    return type==TitleStartTypeIdle||type==0;
+#endif
+}
 
 NewGameTitleState readNewGameTitleState(const discovery::Sampler& s,uint64_t instance){
     NewGameTitleState out;
@@ -717,11 +825,11 @@ NewGameTitleState readNewGameTitleState(const discovery::Sampler& s,uint64_t ins
 }
 
 std::string unresolvedNewGamePrerequisites(){
-    return "unresolved runtime prerequisites: (1) pre-accept DSUITitleMenuFunction fields on the text-size panel "
-           "([this+0x130]==0, [this+0x131]==coordinated difficulty, [this+0x110]!=0, [[this+0x50]+0xd0]!=0) "
-           "were not observed live before the accept (the live smoke saw ng_lock_seen=1, the fade and the world only after Enter); "
-           "(2) the input lock was not observed known and released on the text-size panel before the accept; "
-           "(3) OnPressAcceptFontSize (0x3279dd0) has no live direct-call proof or MinGW fault guard";
+    return "unresolved runtime proof: a live one-shot direct OnPressAcceptFontSize (0x3279dd0) call through the guarded "
+           "lab path has not been run; the pre-accept fields are observed live on the text-size panel (start type -1 "
+           "from the pinned constructor, difficulty byte 0x131 Normal/coordinated, nonzero cue [0x110] and fade "
+           "callback [[0x50]+0xd0], input lock known clear) and the native pad accept is proven. Automatic and release "
+           "dispatch stay disabled until that direct-call run reaches the world.";
 }
 
 const char* newGameAbortCode(NewGameAbort a){
@@ -744,6 +852,7 @@ const char* newGameAbortCode(NewGameAbort a){
     case NewGameAbort::DifficultyNotConfirmed:return "difficulty_not_confirmed";
     case NewGameAbort::InputLockHeld:return "input_lock_held";
     case NewGameAbort::RuntimeProofMissing:return "runtime_proof_missing";
+    case NewGameAbort::LabProofUsed:return "lab_proof_used";
     case NewGameAbort::NoInvoker:return "no_invoker";
     case NewGameAbort::InvokeFailed:return "invoke_failed";
     }
@@ -770,6 +879,7 @@ const char* newGameAbortText(NewGameAbort a){
     case NewGameAbort::DifficultyNotConfirmed:return "live title difficulty byte [this+0x131] is unreadable or does not match the coordinated difficulty";
     case NewGameAbort::InputLockHeld:return "title UI input lock is unreadable or already held";
     case NewGameAbort::RuntimeProofMissing:return "exact live runtime proof is missing for direct OnPressAcceptFontSize invocation";
+    case NewGameAbort::LabProofUsed:return "the one-shot lab-only direct New Game invocation was already used in this process";
     case NewGameAbort::NoInvoker:return "no native New Game invoker is bound";
     case NewGameAbort::InvokeFailed:return "native New Game invoker returned false";
     }
@@ -832,7 +942,9 @@ NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput& in){
     if(in.acceptAlreadyLatched)return fail(NewGameAbort::FlowAlreadyStarted);
 #ifndef MUTANT_TITLEFLOW_NG_TITLE_STATE
     if(!in.titleState.readable||in.titleState.instance!=in.observe.instance)return fail(NewGameAbort::TitleStateUnready);
-    if(in.titleState.startType!=0)return fail(NewGameAbort::FlowAlreadyStarted);
+    // -1 is the pinned pre-accept sentinel (the constructor writes 0x02ff at +0x130); 0 is an inert default. A 1
+    // (the native accept) or 3 (another flow) means the flow already started.
+    if(!newGamePreAcceptStartType(in.titleState.startType))return fail(NewGameAbort::FlowAlreadyStarted);
     if(in.titleState.cueArg==0||in.titleState.fadeTarget==0||in.titleState.fadeOwner==0||in.titleState.fadeCallback==0)
         return fail(NewGameAbort::TitleStateUnready);
 #endif
@@ -844,8 +956,10 @@ NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput& in){
 #ifndef MUTANT_TITLEFLOW_NG_INPUT_LOCK
     if(!in.titleState.lockKnown||in.titleState.lockHeld)return fail(NewGameAbort::InputLockHeld);
 #endif
-#ifndef MUTANT_TITLEFLOW_NG_PROOF
-    if(!in.runtimeProofVerified)return fail(NewGameAbort::RuntimeProofMissing,unresolvedNewGamePrerequisites());
+#if !defined(MUTANT_TITLEFLOW_NG_PROOF) && !defined(MUTANT_TITLEFLOW_NG_LAB_PROOF)
+    // The explicit one-shot lab call is the only way past this gate while NewGameRuntimeProofVerified is false; the
+    // release and automatic checks above still refuse it. Every other caller stays fail-closed.
+    if(!in.runtimeProofVerified&&!in.explicitLabCall)return fail(NewGameAbort::RuntimeProofMissing,unresolvedNewGamePrerequisites());
 #endif
     NewGameDispatchVerdict ok;
     ok.allow=true;ok.abort=NewGameAbort::None;
@@ -857,12 +971,21 @@ NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput& in){
 
 NewGameDispatchVerdict NewGameLaunchAdapter::dispatch(NewGameDispatchInput in,const Invoker& invoke){
     in.dispatchedNonce=dispatchedNonce_;
+#ifndef MUTANT_TITLEFLOW_NG_LAB_ONCE
+    if(in.explicitLabCall&&labCallUsed_){
+        last_=NewGameDispatchVerdict{};last_.allow=false;last_.abort=NewGameAbort::LabProofUsed;
+        last_.detail=newGameAbortText(NewGameAbort::LabProofUsed);
+        return last_;
+    }
+#endif
     last_=validateNewGameDispatch(in);
     if(!last_.allow)return last_;
     if(!invoke){
         last_.allow=false;last_.abort=NewGameAbort::NoInvoker;last_.detail=newGameAbortText(NewGameAbort::NoInvoker);
         return last_;
     }
+    // One-shot even when the call faults or fails: a second explicit lab call is always refused.
+    if(in.explicitLabCall)labCallUsed_=true;
     if(!invoke(last_.instance)){
         last_.allow=false;last_.abort=NewGameAbort::InvokeFailed;last_.detail=newGameAbortText(NewGameAbort::InvokeFailed);
         return last_;
@@ -992,6 +1115,65 @@ void forgetTitleObservation(){
     observeLockSeen=false;
 }
 }
+// The one-shot handler behind invokeNewGameNativeGuarded: only the armed thread, only a fault inside the game image,
+// and only exception kinds that mean the call cannot continue. It restores the trampoline's frame and returns through
+// mod_ng_call_fault, which returns 0 to the caller (the same effect as the partner's MSVC __try/__except around this
+// one call). The game's own first-chance handler is registered earlier, so this later first-position handler runs first.
+// The process-wide handler is inert when no call is armed.
+namespace {
+std::atomic<DWORD> ngGuardTid{0};
+std::atomic<uint64_t> ngGuardImage{0},ngGuardImageEnd{0};
+LONG CALLBACK ngGuardHandler(EXCEPTION_POINTERS* e){
+    const DWORD tid=ngGuardTid.load(std::memory_order_acquire);
+    if(!tid||GetCurrentThreadId()!=tid)return EXCEPTION_CONTINUE_SEARCH;
+    if(!e||!e->ExceptionRecord||!e->ContextRecord)return EXCEPTION_CONTINUE_SEARCH;
+    auto* r=e->ExceptionRecord;auto* c=e->ContextRecord;
+    switch(r->ExceptionCode){
+    case EXCEPTION_ACCESS_VIOLATION:case EXCEPTION_IN_PAGE_ERROR:case EXCEPTION_ILLEGAL_INSTRUCTION:
+    case EXCEPTION_PRIV_INSTRUCTION:case EXCEPTION_INT_DIVIDE_BY_ZERO:case EXCEPTION_INT_OVERFLOW:break;
+    default:return EXCEPTION_CONTINUE_SEARCH;
+    }
+    const uint64_t image=ngGuardImage.load(std::memory_order_acquire),end=ngGuardImageEnd.load(std::memory_order_acquire);
+    if(!image||!end||c->Rip<image||c->Rip>=end)return EXCEPTION_CONTINUE_SEARCH;
+    ngGuardTid.store(0,std::memory_order_release);
+    c->Rip=reinterpret_cast<DWORD64>(mod_ng_call_fault);
+    c->Rsp=mod_ng_frame;
+    c->Rbp=mod_ng_frame;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+struct NgGuardRegistration{
+    PVOID handle=nullptr;
+    NgGuardRegistration(){handle=AddVectoredExceptionHandler(1,ngGuardHandler);}
+    ~NgGuardRegistration(){if(handle)RemoveVectoredExceptionHandler(handle);}
+};
+bool ngGuardReady(){static NgGuardRegistration reg;return reg.handle!=nullptr;}
+}
+bool invokeNewGameNativeGuarded(const discovery::Sampler& s,uint64_t instance,uint8_t expectedDifficulty,std::string& why){
+    why.clear();
+    if(!s.base||!instance){why="no live title instance";return false;}
+    if(auto d=newGamePinsDiffer(s);!d.empty()){why="the New Game pins differ: "+d;return false;}
+    if(!newGameTitleReady(s)){why="the game is not on the title";return false;}
+    if(!isNewGameTextSizePanel(ui::read(s,s.base,false,true))){why="the exact text-size panel is not focused";return false;}
+    const auto ts=readNewGameTitleState(s,instance);
+    if(!ts.readable||ts.instance!=instance){why="the live title instance is not readable";return false;}
+    if(!newGamePreAcceptStartType(ts.startType)){why="the title is no longer in the pre-accept state";return false;}
+    if(!ts.difficultyKnown||ts.difficulty>uint8_t(of::TitleDiffMost)||ts.difficulty!=expectedDifficulty){
+        why="the live title difficulty byte does not match the coordinated difficulty";return false;}
+    if(ts.cueArg==0||ts.fadeTarget==0||ts.fadeOwner==0||ts.fadeCallback==0){
+        why="a pre-accept cue/fade pointer is null";return false;}
+    if(!ts.lockKnown||ts.lockHeld){why="the title input lock is not known clear";return false;}
+    if(!ngGuardReady()){why="the one-shot fault guard could not be installed";return false;}
+    if(ngGuardTid.load(std::memory_order_acquire)!=0){why="another guarded native call is active";return false;}
+    uint64_t end=0;for(const auto& sec:s.sections)if(sec.executable&&sec.address+sec.size>end)end=sec.address+sec.size;
+    if(!end||end<=s.base){why="the game image range is unknown";return false;}
+    ngGuardImage.store(s.base,std::memory_order_release);
+    ngGuardImageEnd.store(end,std::memory_order_release);
+    ngGuardTid.store(GetCurrentThreadId(),std::memory_order_release);
+    const bool ok=mod_ng_guarded_call(reinterpret_cast<void(*)(uint64_t)>(s.base+NewGameStartRva),instance);
+    ngGuardTid.store(0,std::memory_order_release);
+    if(!ok){why="the direct native New Game start faulted; the one-shot guard returned to the caller";return false;}
+    return true;
+}
 bool titleLoad(const discovery::Sampler& s,const Spec& sp){
     if(!verifyLoad(s).empty())return false;
     // Same guard as Application_sExportedContinueLastSave (0x2642a00): refuse while a game module runs, and pass the static
@@ -1115,7 +1297,8 @@ NewGameDispatchInput buildLiveNewGameDispatchInput(const discovery::Sampler& s,c
     in.requestedNonce=requestedNonce;
     ObserveStatus obs;
     sampleTitleObservation(s,nowMs,in.observe,obs);
-    in.acceptAlreadyLatched=obs.accept||obs.lockSeen;
+    // Only an accept on the instance observed now blocks; a lockSeen left by an earlier title instance does not.
+    in.acceptAlreadyLatched=newGameAcceptAlreadyLatched(obs);
     // Never dereference the recorded instance unless the observation already proved it live and current on the title.
     if(obs.valid&&obs.instance!=0)in.titleState=readNewGameTitleState(s,obs.instance);
     return in;
@@ -1142,6 +1325,8 @@ std::string skipLogosReceipt(){
 }
 #else
 bool titleLoad(const discovery::Sampler&,const Spec&){return false;}
+bool invokeNewGameNativeGuarded(const discovery::Sampler&,uint64_t,uint8_t,std::string& why){
+    why="the one-shot guarded native New Game start requires the game";return false;}
 std::string installTitleGate(discovery::Sampler&){return "the title load gate requires the game";}
 void uninstallTitleGate(){}
 bool titleGateInstalled(){return false;}
@@ -1184,6 +1369,15 @@ NewGameDispatchVerdict dispatchNewGameNative(NewGameLaunchAdapter& adapter,const
                                              uint64_t requestedNonce,const NewGameLaunchAdapter::Invoker& invoker){
     adapter.syncEpoch(coord.epochGeneration());
     const auto in=buildLiveNewGameDispatchInput(s,coord,u,nowMs,applyEnabled,disposableOptIn,automaticInvocation,requestedNonce);
+    return adapter.dispatch(in,invoker);
+}
+NewGameDispatchVerdict dispatchNewGameLabOnce(NewGameLaunchAdapter& adapter,const discovery::Sampler& s,
+                                              const Coordinator& coord,const ui::State& u,uint64_t nowMs,
+                                              bool applyEnabled,bool disposableOptIn,uint64_t requestedNonce,
+                                              const NewGameLaunchAdapter::Invoker& invoker){
+    adapter.syncEpoch(coord.epochGeneration());
+    auto in=buildLiveNewGameDispatchInput(s,coord,u,nowMs,applyEnabled,disposableOptIn,false,requestedNonce);
+    in.explicitLabCall=true;
     return adapter.dispatch(in,invoker);
 }
 }

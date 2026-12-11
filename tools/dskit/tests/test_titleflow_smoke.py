@@ -351,6 +351,13 @@ class Plan(unittest.TestCase):
         self.assertIn("'newgame_world'", plan['assertions'])
         self.assertNotIn("'titleflow', 'newgame'", ' | '.join(plan['commands']))
 
+    def test_newgame_preflight_plan_states_the_exact_preaccept_expectation(self):
+        code, plan = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PREFLIGHT': '1'})
+        self.assertEqual(code, 0, plan)
+        self.assertTrue(plan['newgame']['preflight'])
+        self.assertIn('start type -1', plan['newgame']['preaccept'])
+        self.assertIn('input lock', plan['newgame']['preaccept'])
+
     def test_config_keys_are_in_the_mods_guard(self):
         code, plan = dry()
         self.assertEqual(code, 0, plan)
@@ -459,14 +466,31 @@ class Scenario(unittest.TestCase):
     def test_newgame_preflight_records_native_fields_before_accept(self):
         w = titleflow_world(newgame=True)
         def adapter(world, slot, args):
-            world.log(slot, 'TITLEFLOW adapter: ng_adapter=off ng_launch_ready=0 ng_panel_fontsize=1 '
-                             'ng_start_type_now=0 ng_diff_byte=2 ng_cue=0x0 ng_fade_cb=0x20 ng_lock_now=0')
+            # The exact 2026-12-11 text-size-panel values (the pinned -1 sentinel, Normal 2, nonzero cue/fade, lock 0).
+            world.log(slot, 'TITLEFLOW adapter: ng_adapter=off ng_launch_ready=0 ng_launch_why=runtime_proof_missing '
+                             'ng_panel_fontsize=1 ng_start_type_now=-1 ng_diff_byte=2 '
+                             'ng_cue=0x2c2c5804a00 ng_fade_cb=0x2c2c8a558e0 ng_lock_now=0')
             return ''
         w.on_ds(r'titleflow adapter', adapter)
-        report = self.verdict(w, [*NEWGAME_CHECKS, 'newgame_preaccept_read'],
+        report = self.verdict(w, [*NEWGAME_CHECKS, 'newgame_preaccept_read', 'newgame_preaccept_sentinel'],
                               env={'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PREFLIGHT': '1'})
+        self.assertEqual(report['newgame_preaccept']['ng_start_type_now'], '-1')
         self.assertEqual(report['newgame_preaccept']['ng_diff_byte'], '2')
         self.assertEqual(report['newgame_preaccept']['ng_lock_now'], '0')
+
+    def test_newgame_preflight_refuses_an_actual_accept_as_the_sentinel(self):
+        # A start type 1 at the preflight means the native start already happened: the dry fixture must fail closed
+        # before the text-size accept input is sent.
+        w = titleflow_world(newgame=True)
+        def adapter(world, slot, args):
+            world.log(slot, 'TITLEFLOW adapter: ng_adapter=off ng_launch_ready=0 ng_panel_fontsize=1 '
+                             'ng_start_type_now=1 ng_diff_byte=2 ng_cue=0x1a2b ng_fade_cb=0x3c4d ng_lock_now=1')
+            return ''
+        w.on_ds(r'titleflow adapter', adapter)
+        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PREFLIGHT': '1'})
+        self.assertEqual(code, 1)
+        self.assertEqual(report['newgame_failed_stage'], 'preaccept_sentinel')
+        self.assertFalse(any(r['stage'] == 'text_size_accept_pad' for r in report['newgame_stages']))
 
     def test_newgame_preflight_stops_before_accept_when_fields_are_missing(self):
         w = titleflow_world(newgame=True)

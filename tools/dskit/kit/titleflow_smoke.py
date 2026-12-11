@@ -71,6 +71,8 @@ def newgame_plan():
     row = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
     return {'newgame': {'row': row, 'stages': stage_plan(row),
                         'preflight': os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1',
+                        'preaccept': ('start type -1 (the pinned constructor sentinel), the Normal/coordinated '
+                                      'difficulty byte, nonzero cue/fade pointers and a known-clear input lock'),
                         'proves': 'the native New Game accept (start type 1 on the observed title instance), the input '
                                   'lock it takes, and the world the flow end starts'}}
 
@@ -362,6 +364,22 @@ def run_newgame():
             if fields.get('ng_panel_fontsize') != '1' or not required <= fields.keys():
                 flow.fail('preaccept_read', 'the native text-size panel fields were unreadable', state)
             check('newgame_preaccept_read', True)
+            # The exact live values documented on 2026-12-11: the pinned constructor/page-init sentinel -1, the
+            # Normal difficulty byte, nonzero cue/fade pointers and a clear (known) input lock. The old lockSeen
+            # latch is separate evidence and must not be treated as a started flow by the guard.
+            try:
+                diff = int(fields.get('ng_diff_byte', ''), 0)
+            except ValueError:
+                diff = -1
+            if (fields.get('ng_start_type_now') != '-1' or not 0 <= diff <= 4
+                    or fields.get('ng_cue') in (None, '0x0', '0') or fields.get('ng_fade_cb') in (None, '0x0', '0')
+                    or fields.get('ng_lock_now') != '0'):
+                flow.fail('preaccept_sentinel',
+                          'the text-size panel is not the documented pre-accept state '
+                          f'(start type {fields.get("ng_start_type_now")}, difficulty {fields.get("ng_diff_byte")}, '
+                          f'cue {fields.get("ng_cue")}, fade {fields.get("ng_fade_cb")}, lock {fields.get("ng_lock_now")})',
+                          state)
+            check('newgame_preaccept_sentinel', True)
 
         # 4. ENTER accepts the focused text size: the native OnPressAcceptFontSize start (0x3279dd0).
         flow.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])

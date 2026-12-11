@@ -232,6 +232,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `skip_logos` | bool | false | Skips the boot logos (patches the splash page's update); needs `game_thread`; for test copies | [doc](features/title-flow.md) |
 | `title_flow` | bool | false | Opt-in shared-playthrough title flow: synchronized New Game coordination and Continue/Load gating on the title screen; needs `game_thread`, `online_server` and `strand_token` | [doc](features/title-flow.md) |
 | `title_flow_apply` | bool | false | Installs the Continue/Load gate detour on `0x142624A70` and applies synchronized title loads; off until a live run proves it; needs `title_flow` | [doc](features/title-flow.md) |
+| `title_flow_newgame_lab` | bool | false | Enables the disposable lab-only synchronized New Game adapter and the explicit one-shot `titleflow direct` command; automatic invocation and release builds stay refused; needs `title_flow` and `title_flow_apply`; refused in release builds | [doc](features/title-flow.md) |
 | `title_flow_session` | string | "" | Optional title-flow cohort name (at most 64 printable ASCII bytes; empty uses default session key `1`) | [doc](features/title-flow.md) |
 | `story_steps` | bool | true | The mission graph's steps said to the server as a story event stream; a record, nothing is replayed or held | [doc](features/story-steps.md) |
 | `story_timers` | bool | true | The mission event timers of orders done together kept in step: the leader of an order is the authority, a follower's timer is set to his; used with `group_orders`, the server's rule `cargo` and the notice token | [doc](features/order-timers.md) |
@@ -354,6 +355,7 @@ Values and combinations:
 - `cutscene_state`, `story_timers`, `cutscene_follow`, `story_steps`, `story_facts`, `order_gate`, `order_hide`, `setting_match` and `subtitle_relay` set to `true` require online_server and strand_token
 - `title_flow requires game_thread, online_server and strand_token`
 - `title_flow_apply requires title_flow`
+- `title_flow_newgame_lab requires title_flow and title_flow_apply` / `refused in release builds`
 - `title_flow_session must be at most 64 bytes` / `printable ASCII`
 - `build_social requires build_received and game_thread`
 - `others must be 0..32`

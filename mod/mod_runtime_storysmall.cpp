@@ -231,7 +231,7 @@ namespace mod_runtime {
                       +" detail=\""+dv.detail+"\" "+mod::titleflow::unresolvedNewGamePrerequisites()+"\n").c_str());
                 return;
             }
-            if(sub=="launch"){
+            if(sub=="launch"||sub=="direct"){
 #ifdef COOP_RELEASE
                 note("TITLEFLOW launch aborted (release_build): disposable New Game launch adapter is refused in release builds\n");
                 return;
@@ -256,10 +256,24 @@ namespace mod_runtime {
                 }
                 const bool inW=inWorldNow();
                 const auto uFocus=mod::ui::read(*sampler,sampler->base,inW,true);
-                const auto dv=mod::titleflow::dispatchNewGameNative(tfNewGameAdapter,*sampler,tfCoord,uFocus,nowU,
-                    config.titleFlowApply,config.titleFlowNewGameLab,false,reqNonce);
-                note((std::string("TITLEFLOW launch ")+(dv.allow?"dispatched":"aborted")+
-                      " ("+mod::titleflow::newGameAbortCode(dv.abort)+"): "+dv.detail+"\n").c_str());
+                if(sub=="launch"){
+                    // The ordinary explicit launch path: still fail-closed at the runtime-proof gate; it never calls.
+                    const auto dv=mod::titleflow::dispatchNewGameNative(tfNewGameAdapter,*sampler,tfCoord,uFocus,nowU,
+                        config.titleFlowApply,config.titleFlowNewGameLab,false,reqNonce);
+                    note((std::string("TITLEFLOW launch ")+(dv.allow?"dispatched":"aborted")+
+                          " ("+mod::titleflow::newGameAbortCode(dv.abort)+"): "+dv.detail+"\n").c_str());
+                }else{
+                    // The one-shot lab-only direct invocation: the only path past the proof gate, guarded by the
+                    // MinGW VEH trampoline in titleflow.cpp. It never runs automatically and only once per process.
+                    const auto cv=tfCoord.newGameState(double(nowU));
+                    std::string why;
+                    const auto dv=mod::titleflow::dispatchNewGameLabOnce(tfNewGameAdapter,*sampler,tfCoord,uFocus,nowU,
+                        config.titleFlowApply,config.titleFlowNewGameLab,reqNonce,
+                        [&](uint64_t inst){return mod::titleflow::invokeNewGameNativeGuarded(*sampler,inst,cv.directiveDifficulty,why);});
+                    note((std::string("TITLEFLOW direct ")+(dv.allow?"dispatched":"aborted")+
+                          " ("+mod::titleflow::newGameAbortCode(dv.abort)+"): "+dv.detail+
+                          (why.empty()?"":(" ["+why+"]"))+"\n").c_str());
+                }
                 return;
 #endif
             }
@@ -298,7 +312,7 @@ namespace mod_runtime {
                 else if(auto sp=mod::titleflow::parse(rest))err=tfCoord.allowLoad(*sp,nowMs);
                 else err="expected continue, any, or TYPE INDEX";
             }else if(sub=="cancel"){err=tfCoord.cancel(nowMs);}
-            else err="expected status, observe [on|off], adapter, launch [NONCE], ready [DIFF], newgame [DIFF], gate, allow [continue|any|TYPE INDEX], or cancel";
+            else err="expected status, observe [on|off], adapter, launch [NONCE], direct [NONCE], ready [DIFF], newgame [DIFF], gate, allow [continue|any|TYPE INDEX], or cancel";
             if(!err.empty()){note(("TITLEFLOW lab refused: "+err+"\n").c_str());return;}
             ssAt=0;   // run tickStorySmall on the next game tick to publish the gate, send events and dispatch any trigger
             note(("TITLEFLOW lab "+sub+": "+tfCoord.describe(nowMs)+"\n").c_str());

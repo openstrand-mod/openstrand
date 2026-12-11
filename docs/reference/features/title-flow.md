@@ -20,7 +20,7 @@ opted in):
 - `title_flow_apply` (bool, false; installs the Continue/Load gate detour on `0x142624A70` and applies released loads; needs `title_flow`)
 - `title_flow_session` (string, `""`; optional cohort name hashed to a 52-bit session key, empty uses default key `1`)
 
-Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|off]|ready [DIFF]|newgame [DIFF]|gate|allow [continue|any|TYPE INDEX]|cancel`.
+Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|off]|adapter|launch [NONCE]|direct [NONCE]|ready [DIFF]|newgame [DIFF]|gate|allow [continue|any|TYPE INDEX]|cancel`.
 
 ## What it does
 
@@ -71,6 +71,13 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   Update prologue and the New Game candidate pins), the title menu context (`GameModule` null and the title page up) and
   a current Update (the recorded pointer still carries the title vtable and updated within 2 s) all hold; otherwise it
   reports `ng_instance=0` and a short reason.
+  The exact pre-accept read on the text-size panel (2026-12-11) is start type `[this+0x130] = -1`, difficulty byte
+  `[this+0x131] = 2` (Normal), nonzero cue `[this+0x110]` and fade callback `[[this+0x50]+0xD0]`, and a known-clear
+  input lock. The sentinel is pinned statically: both `DSUITitleMenuFunction::ctor_impl` (`0x326F220`) and the title
+  page init (vfunc_13 `0x3278430`) write the word `0x02FF` at `+0x130` (`0xFF` = -1 and `0x02` = Normal), and
+  `newGamePinsDiffer` checks both instructions. `newGamePreAcceptStartType` accepts -1 (and 0 as an inert default) as
+  pre-accept and refuses start type 1 (the accept) or 3 (another flow). The accept latch is per title instance: an
+  `ng_lock_seen=1` left over from an earlier title instance does not block (`newGameAcceptAlreadyLatched`).
   The same opt-in callback observes a normal native New Game accept and flow completion without calling or replaying
   the start: on every Update it reads four fixed fields of the live title instance (`[this]`, `[this+0x130]`, `[this+0xa0]`,
   `[this+0x50]`) and latches the first start type 1 on the pinned title vtable (`titleflow::latchNewGameAccept`). The
@@ -83,12 +90,20 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   while `GameModule` is still null and latches a held read; the status read alone is not enough, because a status request
   that arrives after the flow end sees the world module and can no longer reach the (by then released) lock. The latch
   therefore survives the title-to-world transition (`titleflow::latchNewGameLock`). A start type 3 (another flow) and a
-  normal Continue never latch. `startNewGameNative` still fails closed and automatic entry stays off until this
-  observation is confirmed on a live callback run. The partner's MSVC `__try/__except` fault guard has no MinGW
-  equivalent; the observation does not rely on it (the Update dispatcher's own dereference of `this`, fixed reads of that
-  live object, and the fault-safe sampler for the UI hub's lock flag are the only reads), and a half-run New Game
-  sequence would still need another guard. Players start New Game on the title screen once coordinated. Addresses and
-  reasoning: [game_offsets.md](../../../mod/game_offsets.md).
+  normal Continue never latch. The normal launch path (`titleflow launch`) and automatic synchronized New Game stay
+  fail-closed at `RuntimeProofMissing` (`NewGameRuntimeProofVerified` remains false). The explicit one-shot lab verb
+  `titleflow direct [NONCE]` is the only path that may call `0x3279DD0` while that proof is missing: it requires the
+  disposable `title_flow_newgame_lab` opt-in, an explicit matching nonce in an active `StartNewGame` directive, local
+  readiness, the text-size panel, the pinned build, a current observed instance, the -1/0 pre-accept start type, the
+  coordinated difficulty byte, nonzero cue/fade and a known-clear input lock, and runs at most once per process.
+  `titleflow.cpp` calls it through a MinGW one-shot vectored-exception trampoline (MinGW has no `__try`): a
+  first-chance fault inside the game image restores the saved frame and returns to the caller instead of the game's
+  crash handler. A fault can leave partial New Game state (for example the input lock still held), so a lab copy that
+  takes one should be stopped, not reused. Built and cross-compiled; not yet run live. Automatic and release dispatch
+  stay disabled, and the
+  read-only observation does not rely on the guard (the Update dispatcher's own dereference of `this`, fixed reads of
+  that live object, and the fault-safe sampler for the UI hub's lock flag are the only reads). Players start New Game on
+  the title screen once coordinated. Addresses and reasoning: [game_offsets.md](../../../mod/game_offsets.md).
 - The flashback-movie skip is not written.
 
 ## Live checks
@@ -135,18 +150,25 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
 
 `TITLEFLOW_NEWGAME_PREFLIGHT=1` adds a read-only check to the staged manual New Game. Once the text-size
 panel is open, the smoke records the native start state, difficulty byte, cue, fade callback and input
-lock before pressing Enter. The synchronized launch adapter stays disabled pending native call evidence.
+lock before pressing Enter, and requires the documented pre-accept state: start type -1 (the pinned
+constructor/page-init sentinel), a Normal/coordinated difficulty byte, nonzero cue/fade callbacks and a
+known-clear input lock. The separate `ng_lock_seen` latch is historical evidence and is never treated as a
+started flow. The synchronized launch adapter stays disabled pending live direct-call evidence; `titleflow
+direct [NONCE]` is the explicit one-shot lab path that collects it.
 
 ## Tests
 
-- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 24 mutants: spec parse, splash decision, title UI
+- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 43 mutants: spec parse, splash decision, title UI
   classification, Continue/Load gate decisions, `0x142624A70` detour trampoline/restore on fake memory, N-player
   coordinator idempotency, stale/foreign/non-leader/in-world guards, server-epoch reset, native New Game candidate
   pin/readiness and fail-closed, the title menu Update vtable/prologue pin plus the observation's pinned-build,
-  title-context and current-lifetime checks, and the native New Game accept/flow observation: the start type 1 latch
-  on the pinned instance, first-wins, the instance/vtable guard, the input-lock field
+  title-context and current-lifetime checks, the -1 start-type sentinel pins and the pre-accept idle classifier, the
+  per-instance accept latch (a stale `ng_lock_seen` never blocks), and the native New Game accept/flow observation: the
+  start type 1 latch on the pinned instance, first-wins, the instance/vtable guard, the input-lock field
   (`[*(U+0x158)+0x20]` bit 3) and its latch that must survive the title-to-world transition, the flow's world and
-  elapsed-time verdict, and the appended status tokens).
+  elapsed-time verdict, and the appended status tokens; the explicit one-shot lab dispatch: the proof-gate bypass is
+  lab-only, release/opt-in/automatic/nonce/readiness/pin/panel/title-state/difficulty/lock guards still refuse, and the
+  adapter spends exactly one explicit call per process).
 - `world/story_events_test.cpp` (`make -C world build/story-events-test` and `world/test_mutants.py story_events_test.cpp`
   with 12 `TITLEFLOW_*` server mutants).
 - `mod/groupevents_test.cpp`, `mod/labverbs_test.cpp`, `mod/unit.cpp` (`CONFIG_TITLE_FLOW*` mutants).

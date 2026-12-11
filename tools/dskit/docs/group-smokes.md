@@ -910,8 +910,12 @@ keep the last screen and status on a timeout. It requires `ng_accept=1 ng_start_
 equal to the title instance read before the press and `ng_same_instance=1`, the input lock the accept takes
 (`ng_lock_seen=1`, latched by the mod's opt-in observation callback while the title is up so it is still reported
 after the world starts), then `ng_world=1 ng_flow_ms=...` when the flow end starts the world; the guest presses nothing,
-must report `ng_accept=0` and stays on the title; both disarm. The row and panel order are static RE only (not run
-live); the lab `titleflow newgame`/`ready` verbs are never used. The pure reader/classifier is
+must report `ng_accept=0` and stays on the title; both disarm. `TITLEFLOW_NEWGAME_PREFLIGHT=1` reads the read-only
+adapter line at the text-size panel and requires the documented pre-accept state: start type `-1` (the pinned
+constructor/page-init sentinel), a Normal/coordinated difficulty byte, nonzero cue and fade-callback pointers, and a
+known-clear input lock. The separate `ng_lock_seen` latch is historical evidence and is not treated as a started flow.
+The row and panel order are static RE only (not run live); the lab `titleflow newgame`/`ready` verbs are never used.
+The pure reader/classifier is
 `tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and
 `TITLEFLOW_NEWGAME=1`, with the stage list), the reader, and runs both scenarios in `tests/bsmoke_fake.py`, with
 mutants for the title state, the detour install, the refusal (its reason and slot), the release, the world entry, the

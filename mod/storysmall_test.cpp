@@ -19,13 +19,15 @@ struct NewGameFake {
     std::vector<uint8_t> area{0x48,0x89,0x0d,0x11,0x22,0x33,0x44,0xc3};
     std::vector<uint8_t> world{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,0x11,0x22,0x33,0x44,0x00,0x48,0x8b,0xfa};
     std::vector<uint8_t> update{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40};
+    // The pre-accept sentinel both the constructor (0x326f2d3) and the page init (0x32786bb) write: WORD 0x02ff at +0x130.
+    std::vector<uint8_t> startTypeSentinel{0x66,0xc7,0x83,0x30,0x01,0x00,0x00,0xff,0x02};
     uint64_t updateSlot=0;   // 0: the pinned Update; else what the vtable slot holds
     // The UI hub chain the New Game accept's input lock goes through: U -> [U+0x158] -> flags at +0x20, bit 3.
     uint64_t uiHub=0x5000,uiLocks=0x6000,uiLockFlags=0;bool uiHubVtableOk=true;
     // Live DSUITitleMenuFunction fake object for read-only pre-accept field inspection (no title-memory writes).
     uint64_t titleObj=0x9000,titleCueArg=0x9110,titleFadeTarget=0x90a0,titleFadeOwner=0x9050,titleFadeCallback=0x90d0;
     bool titleVtableOk=true,titleFadeOwnerReadable=true;
-    int8_t titleStartType=0;
+    int8_t titleStartType=-1;   // the pinned pre-accept sentinel (the ctor/page init write 0x02ff at +0x130)
     uint8_t titleDiff=3;
     bool read(uint64_t at,void* out,size_t n){
         auto copy=[&](const std::vector<uint8_t>& v){if(n>v.size())return false;std::memcpy(out,v.data(),n);return true;};
@@ -36,6 +38,8 @@ struct NewGameFake {
         if(at==base+mod::titleflow::NewGameFlowRva)return copy(flow);
         if(at==base+mod::titleflow::NewGameSetAreaRva)return copy(area);
         if(at==base+mod::titleflow::NewGameStartWorldRva)return copy(world);
+        if(at==base+mod::titleflow::TitleStartTypeCtorSite||at==base+mod::titleflow::TitleStartTypeInitSite)
+            return copy(startTypeSentinel);
         // OnPressAcceptFontSize's seven direct call/jump targets, encoded as the exe has them.
         struct Site{uint64_t at,target;bool tail;const char* name;};
         static const Site sites[]={
@@ -99,6 +103,8 @@ static void title(){
      CHECK(verifyNewGame(s).find("not confirmed")!=std::string::npos);}
     {NewGameFake f;f.badTarget=true;auto s=f.sampler();  // a moved start-chain call target is refused by name
      CHECK(newGamePinsDiffer(s).find("profile set target differs")!=std::string::npos);}
+    {NewGameFake f;f.startTypeSentinel[7]=0;auto s=f.sampler();   // the -1 sentinel byte is pinned, not guessed
+     CHECK(newGamePinsDiffer(s).find("start type sentinel")!=std::string::npos);}
     {   // unreadable memory is never mistaken for a pinned candidate
         mod::discovery::Sampler dummy([](uint64_t,void*,size_t){return false;},0x140000000ull);
         std::string why;CHECK(!verifyNewGame(dummy).empty()&&!startNewGameNative(dummy,2,why)&&why.find("not confirmed")!=std::string::npos);}
@@ -375,6 +381,14 @@ static void titleNewGameObserve(){
      CHECK(t.find("ng_accept=1 ng_accept_this=0x9000 ng_start_type=1")!=std::string::npos);
      CHECK(t.find("ng_same_instance=1 ng_lock=1 ng_lock_seen=1 ng_world=1 ng_flow_ms=123")!=std::string::npos);
      o.lockKnown=false;CHECK(observeStatusText(o).find("ng_lock=?")!=std::string::npos);}
+    // The accept latch blocks only the instance observed now. The stale input-lock latch from an earlier title
+    // instance (live 2026-12-11: start type -1, all pre-accept fields ready, ng_lock_seen=1) is not a started flow.
+    {ObserveStatus o;o.lockSeen=true;CHECK(!newGameAcceptAlreadyLatched(o));}
+    {ObserveStatus o;o.accept=true;o.instance=0x9000;o.acceptInstance=0x9000;CHECK(newGameAcceptAlreadyLatched(o));}
+    {ObserveStatus o;o.accept=true;o.instance=0x9000;o.acceptInstance=0x9100;CHECK(!newGameAcceptAlreadyLatched(o));}
+    {ObserveStatus o;o.accept=true;o.instance=0;o.acceptInstance=0;CHECK(!newGameAcceptAlreadyLatched(o));}
+    {ObserveStatus o;o.accept=true;o.instance=0x9000;o.acceptInstance=0x9000;o.lockSeen=true;
+     CHECK(newGameAcceptAlreadyLatched(o));}
 }
 static void titleNewGameAdapter(){
     using namespace mod::titleflow;
@@ -411,10 +425,15 @@ static void titleNewGameAdapter(){
     const auto s=fake.sampler();
     {const auto ts=readNewGameTitleState(s,fake.titleObj);
      CHECK(ts.readable&&ts.instance==fake.titleObj&&ts.vtable==fake.base+TitleMenuVtableRva&&
-           ts.startType==0&&ts.difficultyKnown&&ts.difficulty==3&&
+           ts.startType==TitleStartTypeIdle&&ts.difficultyKnown&&ts.difficulty==3&&
            ts.cueArg==fake.titleCueArg&&ts.fadeTarget==fake.titleFadeTarget&&
            ts.fadeOwner==fake.titleFadeOwner&&ts.fadeCallback==fake.titleFadeCallback&&
            ts.lockKnown&&!ts.lockHeld);}
+    // The pinned sentinel: -1 from the constructor/page init is pre-accept; 0 is inert; an accept (1) or another flow
+    // (3) is not. No title-memory write is involved.
+    CHECK(newGamePreAcceptStartType(TitleStartTypeIdle)&&newGamePreAcceptStartType(0));
+    CHECK(!newGamePreAcceptStartType(TitleStartTypeNewGame)&&!newGamePreAcceptStartType(TitleStartTypeOtherFlow));
+    CHECK(!newGamePreAcceptStartType(4));
     {NewGameFake bad=fake;bad.titleVtableOk=false;CHECK(!readNewGameTitleState(bad.sampler(),bad.titleObj).readable);}
     {NewGameFake bad=fake;bad.titleFadeOwnerReadable=false;CHECK(!readNewGameTitleState(bad.sampler(),bad.titleObj).readable);}
     CHECK(!readNewGameTitleState(s,0).readable);
@@ -465,14 +484,27 @@ static void titleNewGameAdapter(){
     const auto baseValid=makeValidInput(guest,2250,true);
     CHECK(validateNewGameDispatch(baseValid).allow);
 
-    // Real production default: NewGameRuntimeProofVerified is false -> MUST fail closed and label unresolved prerequisites.
+    // Real production default: NewGameRuntimeProofVerified is false -> the ordinary path MUST fail closed; only the
+    // explicit one-shot lab call may pass the proof gate, and it is still refused in release builds and when automatic.
     CHECK(!NewGameRuntimeProofVerified);
     {auto in=makeValidInput(guest,2250,NewGameRuntimeProofVerified);
      const auto v=validateNewGameDispatch(in);
      CHECK(!v.allow&&v.abort==NewGameAbort::RuntimeProofMissing);
-     CHECK(v.detail.find("ng_lock_seen")!=std::string::npos&&
-           v.detail.find("0x131")!=std::string::npos&&
-           v.detail.find("OnPressAcceptFontSize")!=std::string::npos);}
+     CHECK(v.detail.find("0x131")!=std::string::npos&&
+           v.detail.find("OnPressAcceptFontSize")!=std::string::npos&&
+           v.detail.find("one-shot direct")!=std::string::npos);}
+    {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;
+     CHECK(validateNewGameDispatch(in).allow);}
+    {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;in.releaseBuild=true;
+     CHECK(validateNewGameDispatch(in).abort==NewGameAbort::ReleaseBuild);}
+    {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;in.automaticInvocation=true;
+     CHECK(validateNewGameDispatch(in).abort==NewGameAbort::AutomaticDisabled);}
+    {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;in.coord.localReady=false;
+     CHECK(validateNewGameDispatch(in).abort==NewGameAbort::LocalNotReady);}
+    {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;in.requestedNonce=99;
+     CHECK(validateNewGameDispatch(in).abort==NewGameAbort::MalformedNonce);}
+    {auto in=makeValidInput(guest,2250,false);in.explicitLabCall=true;in.observe.pinnedBuild=false;
+     CHECK(validateNewGameDispatch(in).abort==NewGameAbort::BuildNotPinned);}
 
     // Live helper always keeps runtimeProofVerified=false and never invokes on host/unproved builds.
     {NewGameLaunchAdapter liveAd;
@@ -480,6 +512,9 @@ static void titleNewGameAdapter(){
      const auto v=dispatchNewGameNative(liveAd,s,guest,fontPanel,2250,true,true,false,1,
                                         [&](uint64_t){++calls;return true;});
      CHECK(!v.allow&&calls==0&&liveAd.dispatchedNonce()==0);}
+    // The live builder never marks a call explicit: only dispatchNewGameLabOnce/the lab verb may do that.
+    {const auto in=buildLiveNewGameDispatchInput(s,guest,fontPanel,2250,true,true,true,1);
+     CHECK(!in.explicitLabCall);}
 
     // Every single guard must abort cleanly and never allow dispatch:
     // Release build
@@ -522,10 +557,13 @@ static void titleNewGameAdapter(){
     {auto in=baseValid;in.titleState.instance=fake.titleObj+0x10;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
     // Ordinary New Game preparation: not on text-size panel
     {auto in=baseValid;in.textSizePanel=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::NotTextSizePanel);}
-    // Title object state: already started, unreadable, null cue/fade/owner/callback
+    // Title object state: idle sentinel accepted, already started, unreadable, null cue/fade/owner/callback.
+    {auto in=baseValid;in.titleState.startType=TitleStartTypeIdle;CHECK(validateNewGameDispatch(in).allow);}
+    {auto in=baseValid;in.titleState.startType=0;CHECK(validateNewGameDispatch(in).allow);}
     {auto in=baseValid;in.acceptAlreadyLatched=true;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
-    {auto in=baseValid;in.titleState.startType=1;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
-    {auto in=baseValid;in.titleState.startType=3;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
+    {auto in=baseValid;in.titleState.startType=TitleStartTypeNewGame;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
+    {auto in=baseValid;in.titleState.startType=TitleStartTypeOtherFlow;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
+    {auto in=baseValid;in.titleState.startType=4;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
     {auto in=baseValid;in.titleState.readable=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
     {auto in=baseValid;in.titleState.cueArg=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
     {auto in=baseValid;in.titleState.fadeTarget=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
@@ -591,7 +629,28 @@ static void titleNewGameAdapter(){
      CHECK(verbose.find("ng_adapter=disposable_no_auto")==0);
      CHECK(verbose.find("ng_launch_ready=0")!=std::string::npos);
      CHECK(verbose.find("ng_panel_fontsize=1")!=std::string::npos);
-     CHECK(verbose.find("ng_start_type_now=0 ng_diff_byte=3")!=std::string::npos);
+     CHECK(verbose.find("ng_start_type_now=-1 ng_diff_byte=3")!=std::string::npos);   // the pinned pre-accept sentinel
      CHECK(verbose.find("ng_lock_now=0")!=std::string::npos);}
+
+    // The explicit one-shot lab call: allowed once even while the proof gate is off, then LabProofUsed; reset clears it.
+    {NewGameLaunchAdapter lab;
+     auto in=baseValid;in.runtimeProofVerified=false;in.explicitLabCall=true;
+     int calls=0;uint64_t calledWith=0;
+     const auto v=lab.dispatch(in,[&](uint64_t inst){++calls;calledWith=inst;return true;});
+     CHECK(v.allow&&v.abort==NewGameAbort::None&&calls==1&&calledWith==fake.titleObj&&lab.labCallUsed());
+     const auto v2=lab.dispatch(in,[&](uint64_t){++calls;return true;});
+     CHECK(!v2.allow&&v2.abort==NewGameAbort::LabProofUsed&&calls==1);
+     lab.reset();
+     CHECK(!lab.labCallUsed()&&lab.dispatchedNonce()==0);
+     const auto v3=lab.dispatch(in,[&](uint64_t){++calls;return true;});
+     CHECK(v3.allow&&calls==2);}
+    // A failing explicit lab invoker still spends the one shot (the proof is one attempt, not a retry loop).
+    {NewGameLaunchAdapter lab;
+     auto in=baseValid;in.runtimeProofVerified=false;in.explicitLabCall=true;
+     int calls=0;
+     const auto v=lab.dispatch(in,[&](uint64_t){++calls;return false;});
+     CHECK(!v.allow&&v.abort==NewGameAbort::InvokeFailed&&calls==1&&lab.labCallUsed());
+     const auto v2=lab.dispatch(in,[&](uint64_t){++calls;return true;});
+     CHECK(!v2.allow&&v2.abort==NewGameAbort::LabProofUsed&&calls==1);}
 }
 int main(){title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

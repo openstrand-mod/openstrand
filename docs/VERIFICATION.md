@@ -1297,6 +1297,15 @@ The second copy entered its private room through the terminal and reported facil
 construction list on a settled room state. The room-wake call remained disarmed. Both copies passed
 fault and isolation checks, and the original save hashes matched.
 
+**2026-12-12, game-free, static RE and unit tests.** The −1 pre-accept start type is the pinned
+constructor and page-init value: `DSUITitleMenuFunction::ctor_impl` (`0x326F220`) and vfunc_13
+(`0x3278430`) write the word `0x02FF` at `+0x130` (`0xFF` = −1, `0x02` = Normal), both now checked by
+`titleflow::newGamePins`. The pre-accept guard accepts −1 (and 0) and still refuses start type 1/3,
+a held or unknown input lock, and an accept latched on the observed instance; a stale `ng_lock_seen`
+from an earlier title instance no longer blocks. The explicit one-shot `titleflow direct [NONCE]`
+lab path and a MinGW vectored-exception guard were built and cross-compiled. Unit and mutant checks
+pass; no game was launched, so the live direct call is still unverified.
+
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
 
