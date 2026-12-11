@@ -439,10 +439,10 @@ Api nativeApi(discovery::Sampler& s,std::function<std::vector<uint64_t>(const Ta
         }
         if(!isVtable(*sp,sv,SvVtable))return false;
         float values[4]{0,0,0,0};for(unsigned i=0;i<v.count;++i)values[i]=fromHalf(v.half[i]);
-        uint32_t hash=v.hash;int32_t n=0;
+        uint32_t hash=v.hash;int32_t n=0;const uint32_t part=gamePart(v.part);
         if(!sp->read(sv+SvCount,&n,4))return false;
-        if((exists(sv,&hash,v.part)&0xff)!=0)set(sv,&hash,values,v.count,v.part);
-        else if(n<48)add(sv,&hash,values,v.count,v.part);   // the game's own gear has one to eight entries
+        if((exists(sv,&hash,int32_t(part))&0xff)!=0)set(sv,&hash,values,v.count,int32_t(part));
+        else if(n<48)add(sv,&hash,values,v.count,int32_t(part));   // the game's own gear has one to eight entries
         else return false;
         return true;};
     return a;

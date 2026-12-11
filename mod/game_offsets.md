@@ -15434,14 +15434,40 @@ credit: Stranded Together (native/mod/gear_look.cpp, bb_state.cpp, bb_rules.hpp 
 | `0x22bd420`, `0x22bd8c0`, `0x22bdcc0` | add / exists / set `(component, u32* hash, f32* values, count, part)` | Confirmed (decompile); first bytes pinned in `gearlook.cpp` (wildcards on the cookie displacement). |
 | `0x2716f60` | the BB's own rule: stress `[Sam+0x54c0]+0x4334` divided by the maximum `+0xfb0` below 1.0, with the flag byte `+0x45dd & 2` | Stress and maximum confirmed. |
 | Pod entity at inventory `+0x4d48`; its "black" bit at inventory `+0x4c81` mask 8 | the partner's reading | **Unverified.** `+0x4d48` is read in about twenty functions but none was identified as the pod. `0x2716f60` checks a different byte (`[inventory+0x4d30]+0x1d9 & 8`, "not blacked out") and `+0x4c81` is a bitfield whose bits are copied to other state (`0x27bfb62`: the bit at `+0x4c81` shifted into `+0x55d`, mask 8): the mask 8 as "black" is not confirmed. A wrong black bit only turns the pod's light off. |
-| Light shader variables `0x0978e0a1` (colour) and `0x2b11751d` (intensity) | the partner says Sam's visual update `0x14272a070` uses them | **Disagree / unverified.** The only immediates of these hashes in the executable are in vehicle code (`0x2f82020`, `0x2f8b3f0` DSVehicleTruck, `0x2f581a0`, `0x2f59e40`); none in Sam's code. The pod may use other variables or an ArtPartsVariation (`DSBBPodComponentResource.ArtPartsVariations` at `+0x58`, `DSBBPodCinematicDollCustomizationComponentResource.ArtPartsVariations`). |
+| `DSPlayerBBPodAnimatedShaderFloat3EventResource` (descriptor `0x4be2070`, vtable `0x3d9e808`), `TargetParam: EDSBBPodShaderFloat3Type` at `+0x48` | enum `LightColor`=0, `BottomLightColor`=1 | **Confirmed** (RTTI + decompile): its `vfunc_13` `0x291a210` makes the helper whose slot 4 `0x293be60` picks the variable, 0 → `0x4358c509`, 1 → `0x0978e0a1`. |
+| `DSPlayerBBPodAnimatedShaderEventResource` (descriptor `0x4be2210`, vtable `0x3d9ea40`), `TargetParam: EDSBBPodShaderFloat1Type` at `+0x38` | enum `GridMask`=0, `Black`=1, `LightIntensity`=2, `BottomLightIntensity`=3, `FadeRange`=4 | **Confirmed** (RTTI + decompile): its `vfunc_13` `0x291a1b0` makes the helper whose slot 4 `0x293bdc0` picks 0 → `0x0e31c57a`, 1 → `0x79c2f0fa`, 2 → `0x381eb25b`, 3 → `0x2b11751d`, 4 → `0x00094f9e`. |
+| `0x4358c509` / `0x381eb25b` | the BB pod's stress-driven inside light (`LightColor` / `LightIntensity`) | **Confirmed static.** The pod update `0x27f9290` (called from `0x27eec30`) reads stress `[params+0x4334]/[+0xfb0]`, chooses `DSPlayerInventoryComponentResource.BBPodInsideColorNormal/Caution/Danger` (`+0x220/0x240/0x260`) and `BBPodInsideIntensityNormal/Caution/Danger` (`+0x230/0x250/0x270`), and writes these two keys into the porter's visual table (paragraph below) through `0x1426b8a00`/`0x1426b8a70`. |
+| `0x0978e0a1` / `0x2b11751d` | the pod's static bottom light (`BottomLightColor` / `BottomLightIntensity`), not its stress light | **Confirmed static.** `0x269d0f0` (called from `0x26bb160`) initialises them from `DSPlayerInventoryComponentResource.DisplayColorBlue` (`+0x160`) and `IntensityRYB.y` (`+0x188`), through `0x14269f0c0`/`0x14269eed0` and the ArtParts add/set calls. The same hashes in `DSVehicleTruck` (`0x2f82020`, `0x2f8b3f0`, `0x2f581a0`, `0x2f59e40`) are the truck's own light variables, not Sam's. |
+
+**The BB pod light key, exactly.** The hashes are data constants, not instruction immediates (`code.py imm` finds none in Sam's
+code because the code reads them with `mov eax,[rip+…]`). The executable holds them at `0x4bcf45c` (`GridMask` `0x0e31c57a`),
+`0x4bcf520` (`LightColor` `0x4358c509`), `0x4bcf524` (`LightIntensity` `0x381eb25b`), `0x4bcf528` (`FadeRange` `0x00094f9e`),
+`0x4bcf52c` (`Black` `0x79c2f0fa`), `0x4bcf530` (`BottomLightColor` `0x0978e0a1`) and `0x4bcf534` (`BottomLightIntensity`
+`0x2b11751d`). The two event resources above select them by `TargetParam`. The earlier **Disagree** was about the partner's *name*
+for the pair: the pod does use `0x0978e0a1`/`0x2b11751d`, but as its static bottom light; the light that changes with the BB's
+stress is `0x4358c509`/`0x381eb25b`. Read-only acceptance: `dskit looks_read.py PID bb` prints the stress and both pairs (separate
+candidates); `bbwatch SECONDS` samples them while the stress changes.
+
+**Where the stress light is written.** `0x27f9290` does not touch ArtParts: it writes the porter entity's visual shader-variable
+table at `porter+0xa60`, bank 0 (`+0x2150`, 9 entries of `0x50`, hash at `+0x20`, target colour at `+0x00`, target values at
+`+0x28`/`+0x2c`, flags at `+0x38` bit 2; the current colour at `+0x10` and current scalars at `+0x24`/`+0x30`/`+0x34` are what
+`0x1426998b0`/`0x142697fc0`/`0x142699830` read). The pod entity's ArtParts entries (`0x22bd420`/`0x22bdcc0`) are the accessor
+`gearlook.cpp` uses; whether the renderer reads them for the pod's copy is the still-open acceptance question. The diagnostic
+reads both tables, so a live run shows whether ArtParts agrees with the game's own visual table.
+
+**The calls' `part` argument.** `0x22bd420`/`0x22bd8c0`/`0x22bdcc0` take a model-part *index*; the game passes `0xffffffff` for
+"every part" (`0x22b32e0` special-cases only `-1`; `0x1ff` would index part 511). It resolves `-1` to the three 9-bit `0x1ff`
+fields of the entry key, which is why the mod's wire/part sentinel `0x1ff` must be passed back as `0xffffffff`
+(`gearlook.h` `gamePart`).
 
 What the mod does: the sender reads each shown piece's applied variation components and live shader variable entries (owner and
 back links checked, removed entries and the camera's dither `0x42a726aa` and the suit colour `0x2967e719` left out), the BB's
 percent and the pod's presence. The receiver finds each wanted variation resource among the resources of this porter's own piece,
 its copy and this porter (applied variation components' resources, and the references the components' own resources hold in
 their first 0x200 bytes), applies it with `0x22bc100` and removes an unwanted one with `0x235b910`, then adds or sets the shader
-variables. It never loads a resource.
+variables. The pod's copy gets the stress pair `0x4358c509`/`0x381eb25b` in its ArtParts entries (the bottom pair is the copy's
+own static light); whether the renderer reads the copy's ArtParts for that light is the open question above. It never loads a
+resource.
 
 Open questions, each for a live look (`others_gearlooks_apply`):
 
@@ -15449,7 +15475,9 @@ Open questions, each for a live look (`others_gearlooks_apply`):
   item infos, the backpack and baggage configurations as well; those sources are not searched yet): the log says
   `variation 0x... on piece N is not held by this game`.
 - That a variation change keeps the shader variables (the mod sets them again after any change it finds).
-- That the pod's copy shows anything for the light variables (see the table), and which byte is the pod's black bit.
+- That the pod's copy shows the stress pair: `0x27f9290` writes the game's own value into the porter's visual table, while the mod
+  writes the copy's ArtParts; `looks_read.py PID bb` reads both (they are kept apart in its output), and the native light write has
+  not run live. Also unknown: which byte is the pod's black bit.
 - That `0x22bd420` may be called on a copy whose ArtPartsData has no entries yet (the partner added only while the component held
   fewer than 48 entries: the mod's limit too).
 

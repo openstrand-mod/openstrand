@@ -236,8 +236,13 @@ no new state kind and an older game ignores nothing but the extra events it cann
   about is left as it is. One change per body every 250 ms, after the piece's looks have held 0.5 s; every 2 s a piece is read back
   and set again if the game changed it. Without the apply key only what would be done is logged (`GEARLOOK player N shows ...`).
 - **The BB.** The stress in percent (steps of 5) becomes a tier (calm below 35, uneasy from 35, stressed from 70, with 5 points of
-  hysteresis; not working when the pod is blacked out) and the tier a light colour and intensity on the pod's copy
-  (`0x0978E0A1` and `0x2B11751D`). Whether the pod's copy shows that light is unknown (game_offsets.md).
+  hysteresis; not working when the pod is blacked out) and the tier a light colour and intensity on the pod's copy. The
+  stress-driven inside light is `0x4358C509` (`EDSBBPodShaderFloat3Type.LightColor`) and `0x381EB25B`
+  (`EDSBBPodShaderFloat1Type.LightIntensity`); the pair `0x0978E0A1`/`0x2B11751D` is the pod's static bottom light
+  (`BottomLightColor`/`BottomLightIntensity`, from the inventory resource's display colour), not its stress light
+  (game_offsets.md, "Gear looks and the BB pod light"). The game writes its own stress light into the porter's visual table,
+  while the mod writes the pod copy's ArtParts; whether the copy shows it is still unknown live. `dskit looks_read.py PID bb`
+  (or `bbwatch SECONDS`) reads the stress and both candidate pairs from both tables on a running copy.
 - **Limits.** At most 3 variations and 6 variables per piece, and what fits in the blob's 40 events behind the gear set (the BB
   first); the rest is left out. Not yet: variations the receiving game holds only in the accessory table, the item infos or the
   backpack and baggage configurations (the receiver looks through its own piece, its copy and its porter).

@@ -7,6 +7,12 @@ Usage:
   looks_read.py PID heads ADDR_HEX|porter  every direct child of a body (or the local porter) with its helper, visibility,
                                            component resource name/hash, cap/glasses role, live shader variables and applied
                                            ArtPartsVariation components (read-only head-item acceptance check)
+  looks_read.py PID bb [PORTER_HEX]        the BB's stress, the porter's visual light table (where the game's stress
+                                           update writes LightColor/LightIntensity) and the pod's ArtParts light entries
+                                           (the mod's accessor), with the stress-driven inside pair and the static
+                                           bottom pair kept apart (read-only)
+  looks_read.py PID bbwatch SECONDS [PORTER_HEX]  sample `bb` for SECONDS: first, last and which candidate values changed
+                                           (read-only; raise the BB's stress while it runs)
   looks_read.py PID snapshot [BODY_HEX]    one read-only JSON snapshot of porter, porter_heads, and (with BODY_HEX) body
                                            and body_heads
   looks_read.py PID set KEY=N [KEY=N..]    write the porter's bytes (read-modify-write, one byte each); keys: suit cap exos
@@ -36,6 +42,7 @@ import math
 import os
 import struct
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from progress_read import Proc, porter_entity  # noqa: E402
@@ -51,6 +58,25 @@ APD_VTABLE, VARIATION_VTABLE, VARIATION_RESOURCE_VTABLE, SV_VTABLE = 0x3cf2b18, 
 VARIATION_APPLIED, RESOURCE_GUID = 0x50, 0x08
 HASH_DITHER = 0x42a726aa
 MAX_LIVE_ENTRIES = 128
+# The BB pod's light shader variables (mod/gearlook.h; game_offsets.md "Gear looks and the BB pod light"). The pod's
+# animated shader event resources select them by TargetParam: EDSBBPodShaderFloat3Type.LightColor/BottomLightColor and
+# EDSBBPodShaderFloat1Type.LightIntensity/BottomLightIntensity. The game's pod update 0x27F9290 changes the inside light
+# (the `light` pair) with the BB's stress; the bottom pair comes from the inventory resource's display colour and stays.
+BB_PARAMS, BB_STRESS, BB_MAX = 0x54c0, 0x4334, 0xfb0
+BB_POD = 0x4d48
+BB_POD_VTABLE = 0x3da3700
+BB_LIGHT = {'colour': 0x4358c509, 'intensity': 0x381eb25b}
+BB_BOTTOM = {'colour': 0x0978e0a1, 'intensity': 0x2b11751d}
+BB_PARAM_HASHES = {0x0e31c57a: 'GridMask', 0x79c2f0fa: 'Black', 0x00094f9e: 'FadeRange',
+                   0x4358c509: 'LightColor', 0x381eb25b: 'LightIntensity',
+                   0x0978e0a1: 'BottomLightColor', 0x2b11751d: 'BottomLightIntensity'}
+# The game's own stress update (`0x27F9290`) writes the pod light into the porter's visual shader-variable table, not the
+# pod entity's ArtParts: `porter+0xa60`, bank 0 at +0x2150, 9 entries of 0x50. Entry: target colour +0x00 (0x1426B8A00),
+# hash +0x20, target values +0x28/+0x2c (0x1426B8A70), flags +0x38 (bit 2 live); the getters read the current values at
+# +0x10 (0x1426998B0), +0x24 (0x142697FC0) and +0x30/+0x34 (0x142699830). The pod's ArtParts entries are read too (the
+# accessor mod/gearlook.cpp uses), so the diagnostic shows whether the two agree.
+BB_VISUAL, BB_VISUAL_ENTRY, BB_VISUAL_STRIDE, BB_VISUAL_ENTRIES = 0xa60, 0x2150, 0x50, 9
+BB_VISUAL_HASH, BB_VISUAL_FLAGS = 0x20, 0x38
 # The accessory component resource names the game hashes (0x190D040) and compares/maps: 0x284CEB0 colours only the
 # first three; 0x283EF40 knows all seven (cap00/cap01/cap02 and glasses_a..d). The values are the CRC32C, 31 bits.
 TAGS = {0x6322d3ac: 'cap00', 0x114950af: 'cap01', 0x0219a35b: 'cap02',
@@ -169,6 +195,124 @@ def variations_state(p, entity, limit=64):
             continue
         out.append({'component': hex(c), 'resource': hex(res), 'guid': guid.hex(), 'guid_id': hex(fnv1a64(guid))})
     out.sort(key=lambda r: (r['guid_id'], r['component']))
+    return out
+
+
+def f32(p, address):
+    """One little-endian float, None when unreadable."""
+    raw = p.rd(address, 4)
+    return struct.unpack('<f', raw)[0] if len(raw) == 4 else None
+
+
+def is_pod(p, entity):
+    """True when a component of ENTITY is a DSBBPodComponent (mod/gearlook.cpp isPodEntity)."""
+    if not entity:
+        return False
+    count, array = p.u32(entity + 0x90), p.q(entity + 0x98)
+    if not array or count > 512:
+        return False
+    base = getattr(p, 'base', 0)
+    for i in range(count):
+        comp = p.q(array + 8 * i)
+        if comp and p.q(comp) == base + BB_POD_VTABLE:
+            return True
+    return False
+
+
+def bb_visual_table(p, porter):
+    """The porter's visual shader-variable table entries by hash (read-only; mod/game_offsets.md addresses)."""
+    out = {}
+    if not porter:
+        return out
+    base = porter + BB_VISUAL + BB_VISUAL_ENTRY
+    for i in range(BB_VISUAL_ENTRIES):
+        at = base + i * BB_VISUAL_STRIDE
+        h = p.u32(at + BB_VISUAL_HASH)
+        if not h:
+            continue
+        raw = p.rd(at + BB_VISUAL_FLAGS, 1)
+        flags = raw[0] if raw else 0
+
+        def f(off):
+            v = f32(p, at + off)
+            return round(v, 4) if v is not None and math.isfinite(v) else None
+
+        out[h] = {'hash': hex(h), 'name': BB_PARAM_HASHES.get(h), 'entry': hex(at),
+                  'flags': hex(flags), 'live': bool(flags & 2),
+                  # target values the game writes, and the current values its getters read
+                  'target_colour': [f(0x00), f(0x04), f(0x08)], 'target_values': [f(0x28), f(0x2c)],
+                  'current_colour': [f(0x10), f(0x14), f(0x18)], 'current_values': [f(0x24), f(0x30), f(0x34)]}
+    return out
+
+
+def bb_state(p, porter=0):
+    """The porter's BB stress and the pod's light shader variables (read-only).
+
+    Two tables are reported because the game and the mod use different ones:
+      visual  porter+0xa60: where the game's stress update 0x27F9290 writes LightColor/LightIntensity (the target and
+              current fields); the game's own pod uses this.
+      art     the pod entity's ArtPartsShaderVariableComponent: the accessor mod/gearlook.cpp reads and writes.
+    Both are split into the two candidates:
+      light  (inside): 0x4358C509 LightColor,         0x381EB25B LightIntensity         - the game's stress light
+      bottom:          0x0978E0A1 BottomLightColor,  0x2B11751D BottomLightIntensity - the static bottom light
+    Run it at two stress levels, or run bbwatch, to see which pair the game changes. Nothing is written."""
+    if not porter:
+        porter = porter_entity(p, p.base)
+    out = {'porter': hex(porter) if porter else None, 'params': None, 'inventory': None, 'pod': None,
+           'pod_is_pod': False, 'stress': None, 'max': None, 'percent': None,
+           'visual': {'entries': [], 'candidates': {'light': {}, 'bottom': {}}},
+           'art': {'data': None, 'holder': None, 'entries': [], 'candidates': {'light': {}, 'bottom': {}}}}
+    if not porter:
+        return out
+    params, inv = p.q(porter + BB_PARAMS), p.q(porter + INV)
+    out['params'] = hex(params) if params else None
+    out['inventory'] = hex(inv) if inv else None
+    if params:
+        stress, maximum = f32(p, params + BB_STRESS), f32(p, params + BB_MAX)
+        if stress is not None and maximum is not None and math.isfinite(stress) and math.isfinite(maximum):
+            out['stress'], out['max'] = round(stress, 4), round(maximum, 4)
+            if maximum > 0:
+                out['percent'] = int(round(min(1.0, max(0.0, stress / maximum)) * 20) * 5)
+    visual = bb_visual_table(p, porter)
+    out['visual']['entries'] = [visual[h] for h in sorted(visual)]
+    for name, pair in (('light', BB_LIGHT), ('bottom', BB_BOTTOM)):
+        for role, h in pair.items():
+            row = visual.get(h)
+            out['visual']['candidates'][name][role] = {'hash': hex(h), 'name': BB_PARAM_HASHES.get(h),
+                                                       'present': row is not None, 'entry': row}
+    pod = p.q(inv + BB_POD) if inv else 0
+    out['pod'] = hex(pod) if pod else None
+    out['pod_is_pod'] = is_pod(p, pod)
+    art, holder, entries = shader_vars_state(p, pod) if pod else (0, 0, [])
+    out['art']['data'] = hex(art) if art else None
+    out['art']['holder'] = hex(holder) if holder else None
+    out['art']['entries'] = [{'hash': e['hash'], 'name': BB_PARAM_HASHES.get(int(e['hash'], 16)),
+                              'part': e['part'], 'count': e['count'], 'floats': e['floats']} for e in entries]
+    by_hash = {int(e['hash'], 16): e for e in entries}
+    for name, pair in (('light', BB_LIGHT), ('bottom', BB_BOTTOM)):
+        for role, h in pair.items():
+            row = by_hash.get(h)
+            out['art']['candidates'][name][role] = {'hash': hex(h), 'name': BB_PARAM_HASHES.get(h),
+                                                    'present': row is not None,
+                                                    'part': row['part'] if row else None,
+                                                    'count': row['count'] if row else None,
+                                                    'floats': row['floats'] if row else None}
+    return out
+
+
+def bb_diff(before, after):
+    """Values that differ between two bb_state snapshots, e.g. {'visual_light_intensity': {before, after}}.
+
+    The key starts with the table (`visual` for the game's own stress update, `art` for the mod's accessor) so a run
+    shows both which candidate the stress moves and whether the ArtParts copy agrees."""
+    out = {}
+    for table in ('visual', 'art'):
+        for name in ('light', 'bottom'):
+            for role in ('colour', 'intensity'):
+                a = before.get(table, {}).get('candidates', {}).get(name, {}).get(role, {})
+                b = after.get(table, {}).get('candidates', {}).get(name, {}).get(role, {})
+                if a != b:
+                    out[f'{table}_{name}_{role}'] = {'before': a, 'after': b}
     return out
 
 
@@ -299,6 +443,18 @@ def main(argv):
         elif mode == 'heads':
             target = porter_entity(p, p.base) if len(argv) > 3 and argv[3] == 'porter' else int(argv[3], 16)
             print(json.dumps(heads_state(p, target) if target else []))
+        elif mode == 'bb':
+            porter = int(argv[3], 16) if len(argv) > 3 else 0
+            print(json.dumps(bb_state(p, porter)))
+        elif mode == 'bbwatch':
+            seconds = float(argv[3]) if len(argv) > 3 else 2.0
+            porter = int(argv[4], 16) if len(argv) > 4 else 0
+            first = bb_state(p, porter)
+            last, deadline = first, time.time() + max(0.0, seconds)
+            while time.time() < deadline:
+                time.sleep(0.25)
+                last = bb_state(p, porter)
+            print(json.dumps({'first': first, 'last': last, 'changed': bb_diff(first, last)}))
         elif mode == 'snapshot':
             body = int(argv[3], 16) if len(argv) > 3 else 0
             print(json.dumps(snapshot_state(p, body)))

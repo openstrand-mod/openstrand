@@ -55,9 +55,17 @@ constexpr uint64_t PorterParams=0x54c0,PorterInventory=0x54c8,ParamsVtable=game:
     InventoryPod=0x4d48,InventoryBlack=0x4c81;
 constexpr uint8_t BlackMask=0x08;
 constexpr unsigned MaxVariations=3,MaxVars=6,MaxPartsMask=0x1ff;
+// The wire's 9-bit part field: 0x1ff is the resolved value of the game's "every part" (-1). The game's shader-variable
+// calls index a model part, so the sentinel must go back to -1 there (gamePart below; game_offsets.md, same section).
 constexpr uint16_t AllParts=0x1ff;
+constexpr uint32_t gamePart(uint16_t part){return part==AllParts?0xffffffffu:part;}   // SvAdd/SvSet/SvExists part argument
 // Shader variables that are never copied: the camera's dither / fade (every part, the watcher's own), the suit colour (looks.h).
-constexpr uint32_t HashDither=0x42a726aa,HashSuit=0x2967e719,HashLightColour=0x0978e0a1,HashLightIntensity=0x2b11751d;
+// The BB pod's animated shader events (game_offsets.md, "Gear looks and the BB pod light"): TargetParam
+// EDSBBPodShaderFloat3Type.LightColor / EDSBBPodShaderFloat1Type.LightIntensity are the stress-driven inside light. The
+// pair below the light is the pod's static bottom light (BottomLightColor/BottomLightIntensity, from the inventory
+// resource's display colour), which a copy already has and which is not sent.
+constexpr uint32_t HashDither=0x42a726aa,HashSuit=0x2967e719,HashLightColour=0x4358c509,HashLightIntensity=0x381eb25b,
+    HashBottomLightColour=0x0978e0a1,HashBottomLightIntensity=0x2b11751d;
 // ---- Values ----
 // A half float (1-5-10), the wire's size for a shader value. Nothing: not finite or beyond 65504.
 std::optional<uint16_t> toHalf(float);

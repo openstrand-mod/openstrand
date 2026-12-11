@@ -187,6 +187,12 @@ int main(){
         auto calm=lightOf(Tier::Calm),stressed=lightOf(Tier::Stressed),out=lightOf(Tier::Out);
         CHECK(calm.on&&stressed.on&&out.on&&out.intensity==0&&stressed.rgb[0]==1.0f&&stressed.rgb[1]<calm.rgb[1]&&stressed.intensity>calm.intensity);
         auto vars=lightVars(stressed);CHECK(vars.size()==2&&vars[0].hash==HashLightColour&&vars[0].count==3&&vars[1].hash==HashLightIntensity&&vars[1].count==1&&fromHalf(vars[1].half[0])==2.5f);
+        // The stress-driven inside light is not the pod's static bottom light (game_offsets.md, "Gear looks and the BB pod light").
+        CHECK(HashLightColour==0x4358c509&&HashLightIntensity==0x381eb25b);
+        CHECK(HashBottomLightColour==0x0978e0a1&&HashBottomLightIntensity==0x2b11751d);
+        CHECK(HashLightColour!=HashBottomLightColour&&HashLightIntensity!=HashBottomLightIntensity);
+        // The game's part argument is a model-part index; 0xffffffff is every part, the wire's 0x1ff sentinel.
+        CHECK(gamePart(AllParts)==0xffffffffu&&gamePart(0)==0&&gamePart(3)==3&&gamePart(MaxPartsMask)==0xffffffffu);
         CHECK(lightVars(Light{}).empty());
         CHECK(std::string(tierName(Tier::Out))=="not working");
     }

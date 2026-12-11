@@ -219,6 +219,128 @@ class HeadAppearance(unittest.TestCase):
         self.assertIn(f'VariationResourceVtable={lr.VARIATION_RESOURCE_VTABLE:#x}', gearlook)
         self.assertIn(f'SvVtable={lr.SV_VTABLE:#x}', gearlook)
         self.assertIn(f'HashDither={lr.HASH_DITHER:#x}', gearlook)
+        # The BB pod light trace: the stress-driven pair and the static bottom pair are separate constants.
+        self.assertIn(f'PorterParams={lr.BB_PARAMS:#x}', gearlook)
+        self.assertIn(f'ParamStress={lr.BB_STRESS:#x}', gearlook)
+        self.assertIn(f'ParamMax={lr.BB_MAX:#x}', gearlook)
+        self.assertIn(f'InventoryPod={lr.BB_POD:#x}', gearlook)
+        self.assertIn(f'PodVtable={lr.BB_POD_VTABLE:#x}', gearlook)
+        self.assertIn(f'HashLightColour=0x{lr.BB_LIGHT["colour"]:08x}', gearlook)
+        self.assertIn(f'HashLightIntensity=0x{lr.BB_LIGHT["intensity"]:08x}', gearlook)
+        self.assertIn(f'HashBottomLightColour=0x{lr.BB_BOTTOM["colour"]:08x}', gearlook)
+        self.assertIn(f'HashBottomLightIntensity=0x{lr.BB_BOTTOM["intensity"]:08x}', gearlook)
+
+
+class BbLight(unittest.TestCase):
+    """The read-only BB pod diagnostic: stress, the inside-light pair and the static bottom pair kept apart, in the
+    game's visual table (where its own stress update writes) and the pod's ArtParts (the mod's accessor)."""
+    PORTER, PARAMS, INV, POD = 0x1000, 0x2000, 0x3000, 0x4000
+    APD, SV, ENTRIES, ARR, COMP = 0x5000, 0x6000, 0x7000, 0x8000, 0x9000
+    ROWS = [(0x4358c509, 0x1ff, [1.0, 0.5, 0.1]),      # LightColor, all parts
+            (0x381eb25b, 0x1ff, [1.0]),                # LightIntensity
+            (0x0978e0a1, 0x1ff, [0.1, 0.2, 0.9]),      # BottomLightColor
+            (0x2b11751d, 0x1ff, [0.3]),                # BottomLightIntensity
+            (0x0e31c57a, 0x1ff, [1.0]),                # GridMask
+            (0x11223344, 2, [9.0])]                    # something else
+
+    @staticmethod
+    def _entry(p, at, hash_, part, floats, count=None, removed=0):
+        key = hash_ | ((part & 0x1ff) << 50)
+        vals = list(floats) + [0.0] * (4 - len(floats))
+        p.put(at, struct.pack('<QI4f', key, hash_, *vals[:4]))
+        p.put(at + 0x1c, bytes([len(floats) if count is None else count, 0, 0, 0, removed]))
+
+    @staticmethod
+    def _visual(p, i, hash_, target_colour, target_values, current_colour, current_values, flags=2):
+        at = BbLight.PORTER + lr.BB_VISUAL + lr.BB_VISUAL_ENTRY + i * lr.BB_VISUAL_STRIDE
+        p.put32(at + lr.BB_VISUAL_HASH, hash_)
+        p.put(at + 0x00, struct.pack('<3f', *target_colour))
+        p.put(at + 0x10, struct.pack('<3f', *current_colour))
+        p.put(at + 0x24, struct.pack('<f', current_values[0]))
+        p.put(at + 0x28, struct.pack('<2f', *target_values))
+        p.put(at + 0x30, struct.pack('<2f', *current_values[1:]))
+        p.put(at + lr.BB_VISUAL_FLAGS, bytes([flags]))
+
+    def setUp(self):
+        p = FakeProc(base=BASE)
+        p.putq(self.PORTER + lr.BB_PARAMS, self.PARAMS)
+        p.putq(self.PORTER + lr.INV, self.INV)
+        p.put(self.PARAMS + lr.BB_STRESS, struct.pack('<f', 30.0))
+        p.put(self.PARAMS + lr.BB_MAX, struct.pack('<f', 100.0))
+        p.putq(self.INV + lr.BB_POD, self.POD)
+        # The porter's visual table: the game's stress update 0x27F9290 writes the target fields.
+        self._visual(p, 0, 0x4358c509, [1.0, 0.5, 0.1], [0.0, 0.0], [1.0, 0.5, 0.1], [0.0, 0.0, 0.0])
+        self._visual(p, 1, 0x381eb25b, [0.0, 0.0, 0.0], [1.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0])
+        self._visual(p, 2, 0x0978e0a1, [0.1, 0.2, 0.9], [0.0, 0.0], [0.1, 0.2, 0.9], [0.0, 0.0, 0.0])
+        self._visual(p, 3, 0x2b11751d, [0.0, 0.0, 0.0], [0.3, 0.3], [0.0, 0.0, 0.0], [0.3, 0.0, 0.0])
+        self._visual(p, 4, 0x0e31c57a, [0.0, 0.0, 0.0], [1.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0])
+        # The pod entity, with its DSBBPodComponent and its ArtPartsData -> shader variable component.
+        p.put32(self.POD + 0x90, 1)
+        p.putq(self.POD + 0x98, self.ARR)
+        p.putq(self.ARR, self.COMP)
+        p.putq(self.COMP, BASE + lr.BB_POD_VTABLE)
+        p.putq(self.POD + lr.ENTITY_APD, self.APD)
+        p.putq(self.APD, BASE + lr.APD_VTABLE)
+        p.putq(self.APD + lr.APD_OWNER, self.POD)
+        p.putq(self.APD + lr.APD_SV, self.SV)
+        p.putq(self.SV, BASE + lr.SV_VTABLE)
+        p.putq(self.SV + lr.SV_APD, self.APD)
+        p.puti32(self.SV + lr.SV_COUNT, len(self.ROWS))
+        p.putq(self.SV + lr.SV_ENTRIES, self.ENTRIES)
+        for i, row in enumerate(self.ROWS):
+            self._entry(p, self.ENTRIES + i * lr.SV_ENTRY_SIZE, *row)
+        self.p = p
+
+    def test_the_inside_light_and_the_bottom_light_are_separate_candidates(self):
+        s = lr.bb_state(self.p, self.PORTER)
+        self.assertEqual((s['porter'], s['pod'], s['pod_is_pod']), (hex(self.PORTER), hex(self.POD), True))
+        self.assertEqual((s['stress'], s['max'], s['percent']), (30.0, 100.0, 30))
+        # The game's own table: the target fields it writes and the current fields it reads.
+        light = s['visual']['candidates']['light']
+        self.assertEqual((light['colour']['hash'], light['colour']['name']), (hex(0x4358c509), 'LightColor'))
+        self.assertEqual(light['colour']['entry']['target_colour'], [1.0, 0.5, 0.1])
+        self.assertEqual(light['colour']['entry']['current_colour'], [1.0, 0.5, 0.1])
+        self.assertEqual(light['intensity']['entry']['target_values'], [1.0, 1.0])
+        self.assertEqual(light['intensity']['entry']['current_values'][0], 1.0)
+        bottom = s['visual']['candidates']['bottom']
+        self.assertEqual((bottom['colour']['name'], bottom['colour']['entry']['target_colour']),
+                         ('BottomLightColor', [0.1, 0.2, 0.9]))
+        self.assertEqual((bottom['intensity']['name'], bottom['intensity']['entry']['target_values'][0]),
+                         ('BottomLightIntensity', 0.3))
+        self.assertEqual({e['name'] for e in s['visual']['entries']},
+                         {'LightColor', 'LightIntensity', 'BottomLightColor', 'BottomLightIntensity', 'GridMask'})
+        # The pod's ArtParts (the mod's accessor): the same hashes, separate values.
+        art = s['art']['candidates']['light']
+        self.assertEqual((art['colour']['name'], art['colour']['floats']), ('LightColor', [1.0, 0.5, 0.1]))
+        self.assertEqual((art['intensity']['name'], art['intensity']['floats']), ('LightIntensity', [1.0]))
+        self.assertEqual(s['art']['candidates']['bottom']['intensity']['floats'], [0.3])
+        self.assertEqual({e['part'] for e in s['art']['entries']}, {2, 0x1ff})
+
+    def test_a_stress_change_moves_the_inside_light_not_the_bottom(self):
+        first = lr.bb_state(self.p, self.PORTER)
+        # The game's stress update writes the visual table's target LightColor and LightIntensity; the bottom pair stays.
+        self._visual(self.p, 0, 0x4358c509, [1.0, 0.04, 0.02], [0.0, 0.0], [1.0, 0.04, 0.02], [0.0, 0.0, 0.0])
+        self._visual(self.p, 1, 0x381eb25b, [0.0, 0.0, 0.0], [2.5, 2.5], [0.0, 0.0, 0.0], [2.5, 0.0, 0.0])
+        second = lr.bb_state(self.p, self.PORTER)
+        self.assertEqual(set(lr.bb_diff(first, second)), {'visual_light_colour', 'visual_light_intensity'})
+        # The pod's ArtParts is a separate table: moving it is reported on its own (the accessor the mod writes).
+        self._entry(self.p, self.ENTRIES + 0 * lr.SV_ENTRY_SIZE, 0x4358c509, 0x1ff, [0.2, 0.3, 0.4])
+        self._entry(self.p, self.ENTRIES + 1 * lr.SV_ENTRY_SIZE, 0x381eb25b, 0x1ff, [0.9])
+        third = lr.bb_state(self.p, self.PORTER)
+        self.assertEqual(set(lr.bb_diff(second, third)), {'art_light_colour', 'art_light_intensity'})
+        # Moving the bottom light later is reported on its own.
+        self._visual(self.p, 3, 0x2b11751d, [0.0, 0.0, 0.0], [0.7, 0.7], [0.0, 0.0, 0.0], [0.7, 0.0, 0.0])
+        fourth = lr.bb_state(self.p, self.PORTER)
+        self.assertEqual(set(lr.bb_diff(third, fourth)), {'visual_bottom_intensity'})
+
+    def test_no_pod_still_reports_the_stress_and_the_visual_table(self):
+        self.p.putq(self.INV + lr.BB_POD, 0)
+        s = lr.bb_state(self.p, self.PORTER)
+        self.assertEqual((s['pod'], s['pod_is_pod']), (None, False))
+        self.assertEqual(s['percent'], 30)
+        self.assertTrue(s['visual']['candidates']['light']['colour']['present'])
+        self.assertFalse(any(r['present'] for pair in s['art']['candidates'].values() for r in pair.values()))
+        self.assertEqual(lr.bb_state(FakeProc(), 0)['porter'], None)
 
 
 if __name__ == '__main__':
