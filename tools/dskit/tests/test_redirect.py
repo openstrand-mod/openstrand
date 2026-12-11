@@ -502,6 +502,23 @@ class RedirectTests(Fixture):
         with mock.patch.object(dsconfig,'SESSION','someone-else'):
             with self.assertRaises(ValueError):stop_instance.stop(self.profile,out,bridge)
 
+    def test_a_deferred_stop_keeps_the_identity_kill_and_leaves_the_scans_to_the_grouped_ending(self):
+        self.deploy();self.proof();out=self.root/'run-deferred.json'
+        launched=launch_instance.launch(self.profile,self.slot,[],self.baseline,out,FakeBridge())
+        scans=[]
+        with mock.patch.object(stop_instance,'verify_sources',side_effect=lambda *a,**k:scans.append('source')), \
+             mock.patch.object(stop_instance,'compare_now',side_effect=lambda *a,**k:scans.append('saves') or {'ok':True,'changes':[]}):
+            bridge=FakeBridge()
+            stopped=stop_instance.stop(self.profile,out,bridge,verify=False,compare_saves=False)
+            self.assertEqual(scans,[])                                          # no scan inside either concurrent stop
+            self.assertEqual(stopped['verification'],'deferred to the grouped ending')
+            self.assertEqual(stopped['saves'],'deferred to the grouped ending')
+            self.assertEqual(stopped['pid'],launched['pid'])                    # still the recorded process
+            self.assertEqual(bridge.events[-1][0],'stopped')                    # killed by identity, not by name
+            # The standalone stop (ds.py stop's default) still makes both checks, as before.
+            stop_instance.stop(self.profile,out,FakeBridge())
+            self.assertEqual(scans,['source','saves'])
+
     def test_launch_refuses_each_missing_gate_before_start(self):
         bridge=FakeBridge();out=self.root/'run.json'
         with self.assertRaises(ValueError):launch_instance.launch(self.profile,self.slot,[],self.baseline,out,bridge)

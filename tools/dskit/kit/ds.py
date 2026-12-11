@@ -3,7 +3,7 @@
 launch: existing launch gates (baseline, probes, enforce network) + COOP_THREAD_TRACE=1 + COOP_VIRTUAL_PAD=1 + COOP_BACKGROUND_FPS (DS_BACKGROUND_FPS, default 2; 0 = off)
 + COOP_MUTE_AUDIO=1 + COOP_EXIT_TRACE=1 (DS_TEST_QUIET=0 leaves them off).
 Input only through the mod's stamp-guarded pad.script; stop only by recorded process identity.
-Usage: ds.py SLOT TAG launch|enter|pad LINE...|wait REGEX SECS|log [N]|shot NAME|crowd N|alive|stop"""
+Usage: ds.py SLOT TAG launch|enter|pad LINE...|wait REGEX SECS|log [N]|shot NAME|crowd N|alive|stop [--defer-verification]"""
 import json, os, re, subprocess, sys, time
 import smokelib
 from pathlib import Path
@@ -142,4 +142,6 @@ elif cmd == 'stop':
     except Exception as e: print('dialog check failed:', e)
     from stop_instance import stop
     from common import load_profile
-    print(json.dumps(stop(load_profile(), run_file))[:600])
+    # --defer-verification: the grouped ending stops every copy at once and verifies them once afterwards.
+    defer = '--defer-verification' in args
+    print(json.dumps(stop(load_profile(), run_file, verify=not defer, compare_saves=not defer))[:600])

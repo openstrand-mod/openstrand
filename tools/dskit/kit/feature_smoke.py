@@ -381,8 +381,9 @@ class Runtime:
 
     def cleanup(self, mods, originals, check):
         """Attempt every ending check even when an earlier stop/restore fails. Independent parts run at once (the two
-        slots' stops; the real-save compare with its settle wait beside both slots' verify and ep1 restore); the checks
-        are reported in the same order as before. In a warm run: only the between-smokes check (warm down ends it)."""
+        slots' identity-checked stops; the real-save compare with its settle wait beside both slots' verify and ep1
+        restore); the source and real-save scans happen once after the stops, never inside both concurrent stops. The
+        checks are reported in the same order as before. In a warm run: only the between-smokes check (warm down ends it)."""
         if self.warm is not None:
             return self.between(check)
         results = {}
@@ -399,7 +400,9 @@ class Runtime:
                 stops.setdefault(slot, []).append(tag)
         def stop_slot(slot):
             for tag in stops[slot]:   # the newest launch first; another slot's at the same time
-                attempt(f'stop_s{slot}_{tag}', lambda tag=tag: self.stop(slot, tag))
+                # Identity-checked only: the grouped source verification and the real-save compare below run once,
+                # after every copy has stopped, instead of a full scan inside each concurrent stop (Errno 12).
+                attempt(f'stop_s{slot}_{tag}', lambda tag=tag: self.stop(slot, tag, verify=False))
         parallel([lambda slot=slot: stop_slot(slot) for slot in stops])
         for child, executable in self.helpers:
             def stop_helper(child=child, executable=executable):
@@ -454,9 +457,14 @@ class Runtime:
         for name in dict.fromkeys(order):
             check(name, results.get(name, False))
 
-    def stop(self, slot, tag):
-        result = subprocess.run(['python3', '-B', str(self.tools / 'ds.py'), str(slot), tag, 'stop'],
-                                capture_output=True, text=True, cwd=self.cwd, timeout=180)
+    def stop(self, slot, tag, verify=True):
+        """Stop one launched copy by identity. verify=False keeps only the identity-checked stop and leaves the source
+        and real-save scans to cleanup()'s grouped ending; a standalone caller (verify=True, the default) runs them
+        in the stop, as ds.py stop always has."""
+        command = ['python3', '-B', str(self.tools / 'ds.py'), str(slot), tag, 'stop']
+        if not verify:
+            command.append('--defer-verification')
+        result = subprocess.run(command, capture_output=True, text=True, cwd=self.cwd, timeout=180)
         if result.returncode:
             self.ending[f'stop_s{slot}_{tag}'] = (result.stdout + result.stderr).strip()[-400:]
         return result.returncode == 0

@@ -264,3 +264,7 @@ s of hashing. It now takes 3 to 4 s:
 `prepare_instances.py --verify-group S0 --verify-group S1` (or `verify_group(states, profile)`) verifies the pair with one
 shared source scan. The group smokes' ending does the same, and `deploy-mod` verifies the pair once before touching either. The
 other smokes' per-slot `--verify` loops still work and are just faster. `DSKIT_SETTLE` defaults to 0.
+
+The ending's stops run at once and are identity-only (`ds.py stop --defer-verification`): the grouped source scan and the
+real-save compare run once after every copy has stopped, so a teardown never runs two installation scans concurrently (a 1 MiB
+digest could fail with Errno 12 while two games exited). A standalone `ds.py stop` still verifies and compares in the stop.

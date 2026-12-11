@@ -50,6 +50,12 @@ def fake_runtime(folder, warm_session=None):
     return runtime
 
 
+def stops_are_deferred(commands):
+    """Every stop command of the ending is identity-only; the grouped verification runs once afterwards."""
+    stops = [c for c in commands if 'stop' in c]
+    return bool(stops) and all(c[-1] == '--defer-verification' for c in stops)
+
+
 def session_dict(**extra):
     s = dict(tag='w1', owner='me', status='up', run='/x/run', port=47945, relay=47946, key='warmwuw1', ids=['A', 'B'],
              tokens=['t0', 't1'], originals=[json.dumps(dict(session=7, provider='real'))] * 2, baseline=['full', '--only', 'autosave6'],
@@ -604,7 +610,9 @@ class BothAtOnce(unittest.TestCase):
                 runtime.runfile(slot, tag).write_text(json.dumps(dict(pid=1, created=2)))
             spans = {}
             verifies = []
+            commands = []
             def run(command, **kwargs):
+                commands.append(command)
                 if 'stop' in command:
                     began = time.monotonic(); time.sleep(.3); spans[(command[3], command[4])] = (began, time.monotonic())
                 if 'snapshot_saves.py' in command:
@@ -627,6 +635,33 @@ class BothAtOnce(unittest.TestCase):
             self.assertTrue(all(v for k, v in checks.items() if not k.startswith('no_fault')), checks)
             self.assertEqual(len(verifies), 1)
             self.assertEqual(verifies[0].count('--verify-group'), 2)
+            # Both concurrent stops are identity-only; the one grouped verify above is the source scan.
+            self.assertTrue(stops_are_deferred(commands), commands)
+
+    def test_mutant_a_stop_that_ignores_the_deferral_would_scan_both_copies_at_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder); runtime = fake_runtime(folder)
+            runtime.started = [(1, 'ta'), (0, 'ta')]
+            commands = []
+            def run(command, **kwargs):
+                commands.append(command)
+                if 'snapshot_saves.py' in command:
+                    return subprocess.CompletedProcess(command, 0, '{"changes": []}', '')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            def ending(r):
+                commands.clear()
+                with patch.object(smoke.subprocess, 'run', side_effect=run):
+                    r.cleanup([folder / 'm0', folder / 'm1'], ['a', 'b'], lambda *a: None)
+                return list(commands)
+            for slot, tag in runtime.started:
+                runtime.runfile(slot, tag).write_text(json.dumps(dict(pid=1, created=2)))
+            self.assertTrue(stops_are_deferred(ending(runtime)))   # the real Runtime defers
+            # The mutant: Runtime.stop drops cleanup's verify=False, so each concurrent stop scans the installation.
+            def stop_ignoring_deferral(slot, tag, verify=True):
+                return smoke.Runtime.stop(runtime, slot, tag)   # always verify=True
+            runtime.stop = stop_ignoring_deferral
+            with self.assertRaises(AssertionError):
+                self.assertTrue(stops_are_deferred(ending(runtime)))
 
 
 class Plans(unittest.TestCase):

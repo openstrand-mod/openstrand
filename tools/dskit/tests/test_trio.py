@@ -398,12 +398,14 @@ class Down(Folders):
             return trio.down(self.places, env or self.env, runtime_factory=factory or (lambda s: real_ending(self, s)), lab=self.lab, ev=self.ev)
 
     def stops(self):
-        return [c for c in self.cmds if len(c) > 4 and c[-1] == 'stop']
+        # The grouped ending asks for the identity-checked stop only; the copies are verified once afterwards.
+        return [c for c in self.cmds if len(c) > 6 and c[5] == 'stop']
 
     def test_only_the_recorded_games_are_stopped_and_the_server_by_its_path(self):
         self.assertEqual(self.go(), 0)
         stops = self.stops()
         self.assertEqual(sorted((c[3], c[4]) for c in stops), [('0', 't1a'), ('1', 't1a'), ('2', 't1a')])
+        self.assertTrue(all(c[-1] == '--defer-verification' for c in stops), stops)
         self.assertFalse(any('stray' in ' '.join(c) for c in self.cmds))
         ps = [c for c in self.cmds if c[0] == 'powershell.exe']
         self.assertEqual(len(ps), 1); self.assertIn("$_.Path -eq 'C:\\run\\openstrand-server.exe'", ps[0][-1])   # exact image path, no name-wide kill
