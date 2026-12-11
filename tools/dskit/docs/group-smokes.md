@@ -440,7 +440,7 @@ is recorded as the observed key rather than assumed (a mismatch is a skip, never
 copy with the lab entry point `puppet.cargo order 226007` and waits for state Progress.
 
 The cuff's own hide/show input binding is not established, so the smoke does not pretend to press it. It uses the
-validated lab verb `puppet.story orderhide 226007 1|0`, which calls the same native `SetShown` setter (`0x143344CE0`)
+validated lab verb `puppet.cargo orderhide 226007 1|0`, which calls the same native `SetShown` setter (`0x143344CE0`)
 the cuff's toggle ends in. The leader hides the order; the smoke waits for the leader's `ORDERHIDE order N hidden here:
 said to the group`, the visitor's `ORDERHIDE hid order N`, and then reads the hidden bit (`DSMissionInfo +0x30` bit 19)
 back in both processes with `orderhide_read.py PID --mission 372D7` (read-only). It then shows it again and reads the

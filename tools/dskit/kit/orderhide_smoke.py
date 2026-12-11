@@ -7,7 +7,7 @@ Two group-play copies on one loopback openstrand-server (friends rules, `cargo` 
 display 414 and detail 2; `jobs_smoke.py` records it as available on `ep3-28h`). It reads the order's live display
 number and category from both order tables before touching it: a standard category 2 or 3 and a readable display
 number are required, and the display number is recorded as the observed key, never assumed. It then exercises the
-game's own hidden setter through the existing validated lab verb `puppet.story orderhide ORDER 1|0` (the cuff
+game's own hidden setter through the existing validated lab verb `puppet.cargo orderhide ORDER 1|0` (the cuff
 hide/show menu binding is not established; the lab verb calls native 0x143344CE0, the same call the cuff's toggle
 ends in), and reads the hidden bit (DSMissionInfo +0x30 bit 19) back in both processes.
 Usage: orderhide_smoke.py TAG [--dry|--plan] (dskit smoke orderhide TAG).
@@ -28,7 +28,7 @@ in both processes, the readiness and ORDERHIDE lines, the server's event view) a
 blocker. A skip never claims the feature was verified.
 
 Documented assumptions (not proven live):
- 1. `puppet.cargo order 372d7` starts the standard order through the game's own request on `ep3-28h` (the lab start
+ 1. `puppet.cargo order 226007` starts the standard order through the game's own request on `ep3-28h` (the lab start
     entry point; jobs_smoke.py uses the same order on the same baseline).
  2. The lab verb `orderhide` reaches the order's record through the same reader the follow uses (`readLocals`), so it
     sets the bit the visitor's follow then applies. The cuff's own hide/show input is not used.
@@ -105,12 +105,12 @@ def plan_extra():
                     'both: wait for ORDERHIDE on (or its exact refusal) and a readable static order table',
                     'both: read the target order\'s observed display/category key (read-only; no guess)',
                     'target absent/not Available/not Progress: record the read-only capture and the blocker, make no write, end skipped',
-                    'both: puppet.cargo order 372d7 (the game\'s own start request); wait for state Progress',
+                    'both: puppet.cargo order 226007 (the game\'s own start request); wait for state Progress',
                     'both: read the target again; it must be hideable (state 4, a standard category 2 or 3) and its live display number is recorded',
-                    'leader (s0): puppet.story orderhide 372d7 1 through the native SetShown setter 0x143344CE0',
+                    'leader (s0): puppet.cargo orderhide 226007 1 through the native SetShown setter 0x143344CE0',
                     'leader: ORDERHIDE order N hidden here: said to the group; visitor: ORDERHIDE hid order N',
                     'read both processes: the hidden bit (DSMissionInfo +0x30 bit 19) is 1 in both; server hands the event to the visitor only',
-                    'leader: puppet.story orderhide 372d7 0; visitor: ORDERHIDE showed order N and both hidden bits return to 0',
+                    'leader: puppet.cargo orderhide 226007 0; visitor: ORDERHIDE showed order N and both hidden bits return to 0',
                     'server: GET /coop/events admission (kind orderhide, key, value, party, fresh age, name) in both directions',
                     'server: refuse a bad key/value (400) and the flood window (429) directly; expiry recorded from its constant',
                     'ending: stop, configs restored, fault records, saves, both slots verified, ep1 restored'],
@@ -453,9 +453,9 @@ def run():
         def lab_here(slot, hide):
             mark = len(texts[slot])
             try:
-                live.ds(slot, 'cmd', 'puppet.story', 'orderhide', str(mission), '1' if hide else '0')
+                live.ds(slot, 'cmd', 'puppet.cargo', 'orderhide', str(mission), '1' if hide else '0')
             except Exception as error:
-                raise RuntimeError(f'puppet.story orderhide on s{slot} failed: {error}')
+                raise RuntimeError(f'puppet.cargo orderhide on s{slot} failed: {error}')
             def answer():
                 pump(slot)
                 return lab(texts[slot][mark:])
