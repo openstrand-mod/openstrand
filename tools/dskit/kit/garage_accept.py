@@ -15,15 +15,16 @@ never calls a game function and never writes game memory.
 
 capture writes JSON; compare exits 0 for a pass, 1 for different, 2 for unknown/unavailable (a harness must never read
 2 as a pass). The exact-vehicle comparison follows the mod's `vehicleextra::compareGarageVehicle`: an Unknown or a
-missing manager is never Same; with a known nonzero GUID the GUID decides, otherwise the live GameActor id. A zero GUID
-is the garage/online case (live H2: the garage truck and online bike have +0x188 zero), so that fallback is expected
-and is named in the output, not treated as proof of a persistent id.
+missing manager is never Same. Known nonzero GUIDs can identify a vehicle across processes. A live GameActor id
+identifies it only in captures with the same process ID and creation time. A zero GUID has been observed on the
+garage truck and online bike.
 
 The census reads the vehicle manager [image+0x7bfecc0] -> unit t at +0x28+8t -> actor count +0x40 / array +0x48, bounded
 to 512 actors per unit and the three vehicle types; per actor: id +0x8, live +0x20, LOD +0x24, entity weak +0x68,
 GUID +0x188, flags +0x198. Offsets are game_offsets.md "Smaller vehicle items and MULE trucks" and
 subsystem-vehicles.md 2.1-2.3. Read-only; no game launch.
 """
+from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -338,6 +339,26 @@ def pick(garage, slot=None):
     return None
 
 
+def process_identity(doc):
+    process = doc.get('process')
+    if not isinstance(process, dict):
+        return None
+    pid, created = process.get('pid'), process.get('created')
+    if type(pid) is int and pid > 0 and type(created) is int and created > 0:
+        return pid, created
+    return None
+
+
+def compare_capture_vehicle(a, b, before, after):
+    ga, gb = a.get('guid'), b.get('guid')
+    if ga is not None and gb is not None and (any(ga) or any(gb)):
+        return compare_vehicle(a, b), 'guid'
+    identity = process_identity(before)
+    if identity and identity == process_identity(after):
+        return compare_vehicle(a, b), 'actor_id'
+    return 'unknown', None
+
+
 def compare_snapshots(before, after, expect='same', slot=None):
     """The acceptance answer. before/after are capture documents (or their `garage` objects). Returns a dict and exits
     never; the CLI maps the verdict to 0/1/2. Unknown/unavailable is never a pass."""
@@ -365,9 +386,7 @@ def compare_snapshots(before, after, expect='same', slot=None):
             out['verdict'] = 'different'
             return out
         a = ga['storing']; out['after'] = a
-        out['comparison'] = compare_vehicle(b, a)
-        out['verdict'] = out['comparison']
-        out['reason'] = 'the exact vehicle is in the declared storing slot' if out['verdict'] == 'same' else 'the storing vehicle differs'
+        match = 'the exact vehicle is in the declared storing slot'
     elif expect == 'retrieved':
         if not b:
             out['reason'] = 'no exact vehicle before to retrieve'
@@ -377,24 +396,27 @@ def compare_snapshots(before, after, expect='same', slot=None):
             out['verdict'] = 'different'
             return out
         a = ga['lift']; out['after'] = a
-        out['comparison'] = compare_vehicle(b, a)
-        out['verdict'] = out['comparison']
-        out['reason'] = 'the exact vehicle is on the parking lift' if out['verdict'] == 'same' else 'the lift vehicle differs'
+        match = 'the exact vehicle is on the parking lift'
     else:
         if not b or not a:
             out['reason'] = 'no exact vehicle in one of the captures'
             out['verdict'] = 'different' if (b or a) else 'unknown'
             return out
-        out['comparison'] = compare_vehicle(b, a)
-        out['verdict'] = out['comparison']
-        out['reason'] = 'the exact vehicle is present in both captures' if out['verdict'] == 'same' else 'the vehicle differs'
+        match = 'the exact vehicle is present in both captures'
+    out['comparison'], out['identity'] = compare_capture_vehicle(b, a, before, after)
+    out['verdict'] = out['comparison']
+    if out['verdict'] == 'unknown':
+        out['reason'] = 'no usable vehicle identity for these captures'
+    elif out['verdict'] == 'different':
+        out['reason'] = 'the vehicle differs'
+    else:
+        out['reason'] = match
     if out['verdict'] == 'same':
-        # The exact vehicle must also be in the before/after census under the same actor id (when a census was captured).
         bl = (before.get('census') or {}).get('actors') or []
         al = (after.get('census') or {}).get('actors') or []
-        ids = {a.get('actorId') for a in al}
-        out['census_match'] = bool(bl and al and any(x.get('actorId') == a.get('actorId') for x in bl) and
-                                   a.get('actorId') in ids)
+        # A persistent GUID can keep its identity while the actor ID changes across captures.
+        out['census_match'] = (any(x.get('actor') == b.get('actor') and x.get('actorId') == b.get('actorId') for x in bl)
+                               and any(x.get('actor') == a.get('actor') and x.get('actorId') == a.get('actorId') for x in al))
         if bl and al and not out['census_match']:
             out['verdict'] = 'unknown'
             out['reason'] = 'the exact vehicle is not in both censuses'
@@ -447,10 +469,13 @@ def self_check():
 
 
 # ---- Windows reader (capture only) ----------------------------------------------------------------------------------
+@contextmanager
 def win_reader(pid):
     import ctypes
     kernel32 = ctypes.WinDLL('kernel32')
     kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.GetProcessTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     kernel32.ReadProcessMemory.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
                                            ctypes.POINTER(ctypes.c_size_t)]
     handle = kernel32.OpenProcess(0x0410, False, pid)   # QUERY_INFORMATION | VM_READ
@@ -463,12 +488,21 @@ def win_reader(pid):
         if not kernel32.ReadProcessMemory(handle, ctypes.c_void_p(addr), buf, size, ctypes.byref(got)):
             return None
         return buf.raw if got.value == size else None
-    return reader
+    try:
+        times = [ctypes.c_uint64() for _ in range(4)]
+        created = times[0]
+        process = None
+        if kernel32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]) and created.value:
+            process = dict(pid=pid, created=created.value)
+        yield reader, process
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def _capture(pid, base, out_path, reader=None):
-    reader = reader or win_reader(pid)
-    doc = dict(format='garage-accept-1', base=base, garage=read_garage(reader, base), census=read_census(reader, base))
+    with (win_reader(pid) if reader is None else nullcontext((reader, None))) as (read, process):
+        doc = dict(format='garage-accept-1', base=base, process=process,
+                   garage=read_garage(read, base), census=read_census(read, base))
     with open(out_path, 'w') as handle:
         json.dump(doc, handle, indent=1)
         handle.write('\n')

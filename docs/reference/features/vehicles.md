@@ -114,7 +114,9 @@ sides carry a nonzero one, else the live GameActor id (the live garage truck and
 The kit's `garage_accept.py` is the acceptance: `capture PID BASE OUT.json` writes the manager state and the bounded
 vehicle census `[image+0x7bfecc0]`; `compare BEFORE.json AFTER.json --expect same|stored|retrieved` exits 0 for the
 same exact vehicle (stored: lift to the declared storing slot; retrieved: storing to the lift), 1 for different and 2
-for unknown/unavailable. `pins --exe DS.EXE` checks the three `vehicleextra` garage pin byte sequences in a disposable
+for unknown/unavailable. An actor ID requires the same process ID and creation time in both captures. A persistent
+GUID can identify a vehicle across captures even when each census has a different actor ID for it.
+`pins --exe DS.EXE` checks the three `vehicleextra` garage pin byte sequences in a disposable
 copy's executable, and `--dry` runs the map, the source pins and a fake-memory self-check without Windows. The
 terminal's native store/retrieve pad route is not established, so no UI action is claimed and no native function is
 called. Game-free checks: `make -C mod vehicleextra-test` (23 mutants) and `garage_accept.py --dry`;

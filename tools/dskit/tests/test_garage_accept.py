@@ -161,6 +161,33 @@ class Compare(unittest.TestCase):
         self.assertEqual(ga.compare_snapshots(doc, bad)['verdict'], 'unknown')
 
 
+    def test_snapshot_actor_id_is_scoped_to_a_process_creation(self):
+        _, read = memory()
+        doc = dict(garage=ga.read_garage(read, BASE), census=ga.read_census(read, BASE),
+                   process=dict(pid=500, created=123))
+        doc['garage']['lift']['guid'] = [0] * 16
+        same = ga.compare_snapshots(doc, doc, slot='lift')
+        self.assertEqual((same['verdict'], same['identity']), ('same', 'actor_id'))
+        for other_process in (None, {'pid': 501, 'created': 123}, {'pid': 500, 'created': 456}):
+            after = dict(doc, process=other_process)
+            self.assertEqual(ga.compare_snapshots(doc, after, slot='lift')['verdict'], 'unknown')
+
+    def test_persistent_guid_uses_each_capture_own_census_actor(self):
+        _, read = memory()
+        before = dict(garage=ga.read_garage(read, BASE), census=ga.read_census(read, BASE))
+        after = json.loads(json.dumps(before))
+        original = before['garage']['lift']
+        moved = after['garage']['lift']
+        moved['actorId'] = original['actorId'] + 1
+        moved['actor'] = original['actor'] + 0x1000
+        corresponding = next(a for a in after['census']['actors'] if a['actor'] == original['actor'])
+        corresponding.update(actor=moved['actor'], actorId=moved['actorId'])
+        same = ga.compare_snapshots(before, after, slot='lift')
+        self.assertEqual((same['verdict'], same['identity'], same['census_match']), ('same', 'guid', True))
+        corresponding['actor'] = original['actor']
+        self.assertEqual(ga.compare_snapshots(before, after, slot='lift')['verdict'], 'unknown')
+
+
 class Pins(unittest.TestCase):
     def test_source_pins_are_the_garage_ones(self):
         pins = ga.pins_from_source(ga.mod_checkout())
