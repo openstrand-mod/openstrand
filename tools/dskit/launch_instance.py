@@ -21,6 +21,34 @@ from redirect_support import (Bridge, DEPLOY, load_state, proxy_name, variant_of
 from snapshot_saves import compare_now
 
 
+def validate_probe_evidence(profile, instance, dep):
+    """Require isolation and network evidence for the current proxy and policies."""
+    proxy_hash = digest(instance/proxy_name(dep))
+    proof = json.loads((instance/'.ds-probe.json').read_text())
+    if not proof.get('ok') or proof.get('proxy_sha256') != proxy_hash:
+        raise ValueError('matching successful probe required')
+    if proof.get('instance') != str(instance.resolve()): raise ValueError('probe instance mismatch')
+    # Probes from before reads/queries were redirected prove writes only; the game would see the real tree.
+    if proof.get('query_redirect') is not True or 'decoy_read_error' not in (proof.get('report') or {}):
+        raise ValueError('probe predates query redirection (decoy read, readback, enumeration); run a fresh probe')
+    if proof.get('module_policy', 'strict') != module_mode(profile, instance):
+        raise ValueError('probe policy differs from instance config')
+    if module_mode(profile, instance) != 'strict' and proof.get('module_matrix') is not True:
+        raise ValueError('non-strict policy requires six-case module probe')
+    # The modded instance must stay off the game's online service (redirect/network_policy.h): a launch needs a
+    # network probe of THIS proxy, in THIS slot, under the slot's current policy and peers (run_net_probe.py).
+    net = network_policy(profile, instance)
+    net_proof_file = instance/'.ds-net-probe.json'
+    if not net_proof_file.exists(): raise ValueError('network probe proof required (run_net_probe.py)')
+    net_proof = json.loads(net_proof_file.read_text())
+    if not net_proof.get('ok') or net_proof.get('proxy_sha256') != proxy_hash:
+        raise ValueError('matching successful network probe required')
+    if net_proof.get('instance') != str(instance.resolve()): raise ValueError('network probe instance mismatch')
+    if net_proof.get('network_policy') != net['mode'] or net_proof.get('peers') != net['peers']:
+        raise ValueError('network probe policy differs from instance config')
+    return net
+
+
 def launch(profile, instance, peers, baseline, run_file, bridge=None):
     instance = safe_destination(instance, profile)
     if not instance.is_dir(): raise ValueError('instance missing')
@@ -40,28 +68,7 @@ def launch(profile, instance, peers, baseline, run_file, bridge=None):
         if not saves['ok']: warnings.append('save baseline mismatch before launch: '+json.dumps(saves['changes'][:20]))
     except (OSError, ValueError) as e:
         warnings.append('no usable real-save baseline before launch: '+str(e)[:200])
-    proof = json.loads((instance/'.ds-probe.json').read_text())
-    if not proof.get('ok') or proof.get('proxy_sha256') != digest(instance/proxy_name(dep)):
-        raise ValueError('matching successful probe required')
-    if proof.get('instance') != str(instance.resolve()): raise ValueError('probe instance mismatch')
-    # Probes from before reads/queries were redirected prove writes only; the game would see the real tree.
-    if proof.get('query_redirect') is not True or 'decoy_read_error' not in (proof.get('report') or {}):
-        raise ValueError('probe predates query redirection (decoy read, readback, enumeration); run a fresh probe')
-    if proof.get('module_policy', 'strict') != module_mode(profile, instance):
-        raise ValueError('probe policy differs from instance config')
-    if module_mode(profile, instance) != 'strict' and proof.get('module_matrix') is not True:
-        raise ValueError('non-strict policy requires six-case module probe')
-    # The modded instance must stay off the game's online service (redirect/network_policy.h): a launch needs a
-    # network probe of THIS proxy, in THIS slot, under the slot's current policy and peers (run_net_probe.py).
-    net = network_policy(profile, instance)
-    net_proof_file = instance/'.ds-net-probe.json'
-    if not net_proof_file.exists(): raise ValueError('network probe proof required (run_net_probe.py)')
-    net_proof = json.loads(net_proof_file.read_text())
-    if not net_proof.get('ok') or net_proof.get('proxy_sha256') != digest(instance/proxy_name(dep)):
-        raise ValueError('matching successful network probe required')
-    if net_proof.get('instance') != str(instance.resolve()): raise ValueError('network probe instance mismatch')
-    if net_proof.get('network_policy') != net['mode'] or net_proof.get('peers') != net['peers']:
-        raise ValueError('network probe policy differs from instance config')
+    net = validate_probe_evidence(profile, instance, dep)
     run_file = safe_destination(run_file, profile)
     pid_file = run_file.with_suffix('.pid')
     config_file = run_file.with_suffix('.start.json')

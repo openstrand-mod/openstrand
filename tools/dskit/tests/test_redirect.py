@@ -197,6 +197,10 @@ class RedirectTests(Fixture):
             launch_instance.launch(self.profile,self.slot,[],self.baseline,self.root/'run.json',FakeBridge())
         with self.assertRaisesRegex(ValueError,'unchanged'):
             support.upgrade_proxy(self.profile,self.slot,replacement,apply=True)
+        retry=support.upgrade_proxy(self.profile,self.slot,replacement,apply=True,allow_current=True)
+        self.assertFalse(retry['probe_invalidated'])
+        with self.assertRaisesRegex(ValueError,'matching successful probe'):
+            launch_instance.validate_probe_evidence(self.profile,self.slot,retry['deployment'])
 
     def test_upgrade_refuses_changed_exports_and_shared_metadata(self):
         self.deploy();replacement=self.root/'replacement.dll';replacement.write_bytes(b'new proxy')

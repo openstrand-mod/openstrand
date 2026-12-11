@@ -120,11 +120,16 @@ deploy() {   # deploy TAG (DSKIT_NO_BUILD=1: the binaries already in the checkou
     for f in mod/build/mod.dll redirect/build/d3dcompiler_47.dll; do [ -f "$W/$f" ] || { echo "dskit: no $W/$f (DSKIT_NO_BUILD)" >&2; return 1; }; done
   else build || return 1; fi
   [ "$(running)" = 0 ] || { echo "dskit: a test copy's ds.exe is running (or Windows could not be asked): stop the copies first" >&2; return 1; }
+  t0=$SECONDS
   if [ "$(sha $SLOTS/s0/d3dcompiler_47.dll)" != "$(sha "$W/redirect/build/d3dcompiler_47.dll")" ] || [ "$(sha $SLOTS/s1/d3dcompiler_47.dll)" != "$(sha "$W/redirect/build/d3dcompiler_47.dll")" ]; then
-    t0=$SECONDS
-    (cd "$T" && python3 -B deploy-proxy.py "$tag-$$" && python3 -B slot-probes.py 0 "$tag-$$" && python3 -B slot-probes.py 1 "$tag-$$") || { echo "dskit: proxy deploy or probes failed" >&2; return 1; }
-    tp=$((SECONDS - t0))
+    (cd "$T" && python3 -B deploy-proxy.py "$tag-$$") || { echo "dskit: proxy deploy failed" >&2; return 1; }
   fi
+  for f in 0 1; do
+    if ! python3 -B "$T/slot-probes.py" "$f" --check; then
+      python3 -B "$T/slot-probes.py" "$f" "$tag-$$" || { echo "dskit: slot $f probes failed" >&2; return 1; }
+    fi
+  done
+  tp=$((SECONDS - t0))
   if [ "$(sha $SLOTS/s0/redirect-data/mod/mod.dll)" != "$(sha "$W/mod/build/mod.dll")" ] || [ "$(sha $SLOTS/s1/redirect-data/mod/mod.dll)" != "$(sha "$W/mod/build/mod.dll")" ]; then
     t0=$SECONDS
     (cd "$T" && python3 -B deploy-mod.py "$tag-$$") || { echo "dskit: mod deploy failed" >&2; return 1; }

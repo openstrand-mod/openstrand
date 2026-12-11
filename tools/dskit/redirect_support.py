@@ -223,7 +223,7 @@ def switch_variant(profile, instance, proxy, variant, peers=(), apply=False):
     return {'ok': True, 'deployment': record, 'from': current, 'to': variant, 'probe_invalidated': True}
 
 
-def upgrade_proxy(profile, instance, proxy, peers=(), apply=False):
+def upgrade_proxy(profile, instance, proxy, peers=(), apply=False, *, allow_current=False):
     """Replace only an already private deployed proxy, never its linked source.
 
     Requires the verifier to stop this instance first. A crash between the two
@@ -249,6 +249,8 @@ def upgrade_proxy(profile, instance, proxy, peers=(), apply=False):
         raise ValueError('upgrade exports differ from original')
     updated = dict(deployment, proxy_sha256=digest(proxy))
     if updated['proxy_sha256'] == deployment['proxy_sha256']:
+        if apply and allow_current:
+            return {'ok': True, 'deployment': deployment, 'probe_invalidated': False}
         raise ValueError('proxy hash unchanged')
     if not apply: return {'ok': True, 'old_sha256': deployment['proxy_sha256'], 'new_sha256': updated['proxy_sha256']}
     temp_proxy = safe_destination(instance/'.ds-proxy-upgrade.tmp', profile)
