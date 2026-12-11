@@ -136,6 +136,22 @@ class Vehicles2Plan(unittest.TestCase):
                            capture_output=True, text=True, timeout=10)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_native_prompt_plan_boards_the_local_follower_with_f(self):
+        r = subprocess.run([sys.executable, '-B', str(KIT / 'vehicles2_smoke.py'), 'example', '--dry'],
+                           env=dict(offline_env(), VEHICLES2_NATIVE_PROMPT='1'), capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        plan = json.loads(r.stdout)
+        self.assertTrue({'vehicle_drive', 'vehicle_drive_apply', 'parked_vehicles'} <= set(plan['config_keys']))
+        self.assertTrue(any('vehicle_drive_apply=True' in configuration for configuration in plan['configuration']))
+        joined = ' '.join(plan['assertions'])
+        for name in ('native_follower_attached', 'native_drive_slot_active', 'native_follower_copy',
+                     'native_follower_ydrive_host', 'native_follower_local_actor', 'native_follower_native_backing',
+                     'native_follower_pose', 'native_target_published', 'native_target_proximity',
+                     'native_target_kind_truck', 'native_offer_seen', 'native_board_pressed',
+                     'boarded_through_use_vehicle', 'on_truck'):
+            self.assertIn(repr(name), joined)
+        self.assertTrue(any(c == "ds(1, 'pad', f'key {BOARD_KEY} 300', 'wait 500')" for c in plan['commands']))
+
 
 class LockersDiscovery(unittest.TestCase):
     def dry(self, **env):

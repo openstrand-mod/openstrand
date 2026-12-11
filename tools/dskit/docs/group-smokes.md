@@ -432,6 +432,19 @@ for him on `ep3-28h`): placed where the host stood to get in, F, out of the gara
 parked truck 30 m ahead. `VEHICLES2_PUSH=try` (default) reports it without counting it, `required` counts it, `skip` leaves
 it out. A counted push means the truck driven into the host's parked one is pushed out within a tick and stays upright.
 
+`VEHICLES2_NATIVE_PROMPT=1` boards through the game's own Use Vehicle input (F), not the passenger key J. The visitor's
+copy then also runs `vehicle_drive`, `vehicle_drive_apply` and `parked_vehicles`, so `vehicle_drive` promotes the host's
+driven truck to the local actor-backed follower `ydrive-201`. Before F, the smoke waits for that follower's DriveSlot
+(`VEHICLE-DRIVE attached a follower to ydrive-201`, its `following` stage with `apply=1 parked=1 drive=1
+copy=entity_live`) and reads the bounded `RIDEPROMPT` line: the copy's own local GameActor id and entity, whether the id
+is a valid local actor (never the display's `0x1fffff` sentinel), the porter-to-follower distance against the 4.5 m
+reach, and the game's own ride icon match (slot 3/6, icon 5, the same actor and a fresh offer). It then tries the current
+spot and the follower's doors, presses F through `pad.script`, and requires `PASSENGER board pressed through Use Vehicle`
+before accepting the board; the seat, capsule and release checks are the same. When no follower attaches, no target is
+published, the game offers no icon, its start call
+does not match, or the board does not hold, the report keeps the exact `VEHICLE-DRIVE`/`RIDEPROMPT` line and the reason.
+`VEHICLES2_ATTACH_S` (60) and `VEHICLES2_OFFER_S` (20) bound those waits.
+
 Assumptions: `puppet.ride place` moves a porter the mover holds (step 4; if the hold puts him straight back,
 `height_lifted_seen` is false and the reseat is untested). The mod's `PASSENGER riding at ... seat at ...` lines compare a
 tick-start pose with the previous tick's target, so at speed one frame of lag (about 0.3 m at 10 m/s) can exceed 0.3 m

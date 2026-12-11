@@ -14,8 +14,15 @@ the garage truck out and sits in it; in the visitor's game (s1), judged from mem
    (default: run and reported, not counted), required (counted), skip.
 Authored game-free; live run pending. Usage: vehicles2_smoke.py TAG [--dry|--plan].
 Environment: VEHICLES2_TICK_S (0.25) longest time inside a box, VEHICLES2_HEIGHT_S (1.5) back on the seat,
-VEHICLES2_DRIVE_M (30) the host's drive. VEHICLES2_NATIVE_PROMPT=1 boards with the game's Use Vehicle input (F)
-and requires the native boarding and capsule readouts.
+VEHICLES2_DRIVE_M (30) the host's drive, VEHICLES2_ATTACH_S (60) for the follower and its RIDEPROMPT line,
+VEHICLES2_OFFER_S (20) for the game's own ride icon at each door.
+VEHICLES2_NATIVE_PROMPT=1 boards with the game's Use Vehicle input (F) instead of the passenger key J. The visitor's
+copy then runs vehicle_drive_apply (with vehicle_drive, others_vehicles and parked_vehicles), so vehicle_drive promotes
+the host's driven truck to the local actor-backed follower ydrive-201. Before F, the smoke observes the exact DriveSlot
+(VEHICLE-DRIVE attached/following for ydrive-201), the follower's own local GameActor id and entity, its proximity and
+the game's native offer (the RIDEPROMPT icon match); it tries the current spot and the follower's doors, presses F
+through pad.script, and keeps the seat, capsule and release checks. A missing offer, press or board is reported with its
+exact RIDEPROMPT and VEHICLE-DRIVE reason, and the default J path is unchanged when the switch is off.
 """
 import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -35,6 +42,11 @@ DRIVE_M = float(os.environ.get('VEHICLES2_DRIVE_M', '30'))
 PUSH = os.environ.get('VEHICLES2_PUSH', 'try')
 NATIVE_PROMPT = os.environ.get('VEHICLES2_NATIVE_PROMPT') == '1'
 BOARD_KEY = 'F' if NATIVE_PROMPT else 'J'
+ATTACH_S = float(os.environ.get('VEHICLES2_ATTACH_S', '60'))
+OFFER_S = float(os.environ.get('VEHICLES2_OFFER_S', '20'))
+REACH = 4.5                 # mod::passenger::Reach, the Use Vehicle prompt's ground reach
+NO_ACTOR = 0x1fffff         # mod::rideprompt::NoActor, the pooled display body's sentinel
+DOORS = (('left', -2.4, 0.8), ('right', 2.4, 0.8))   # vehdrive's truck doors: metres right and forward of its origin
 if PUSH not in ('try', 'required', 'skip'): raise SystemExit('VEHICLES2_PUSH must be try, required or skip')
 TRUCK = 0x3e26790
 WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '418.5', None), ('1055.2', '418.5', '35')]
@@ -86,6 +98,41 @@ def still(slot, entity, secs=15):
         return p if p and prev and math.dist(p['pos'], prev['pos']) < 0.05 else None
     return until(same, secs, 1) or last[0]
 def at(p): return [f'{v:.2f}' for v in p]
+def rideprompt(text):
+    """The newest bounded RIDEPROMPT line, parsed (game-free): the local actor-backed follower copy, its published
+    target or the mod's exact refusal, and the game's own icon/start counters. None until the mod has a candidate."""
+    lines = re.findall(r'^RIDEPROMPT [^\n]*', text, re.M)
+    if not lines: return None
+    line = lines[-1]
+    copy = re.search(r'follower ydrive-(\d+) actor (0x[0-9a-f]+) id (0x[0-9a-f]+) \((\w+)\) entity (0x[0-9a-f]+);', line)
+    target = re.search(r'follower target (0x[0-9a-f]+) entity (0x[0-9a-f]+) kind (\d+) distance ([\d.]+);', line)
+    refused = re.search(r'follower target refused: ([^;]+);', line)
+    icons = re.search(r'icons (\d+)/(\d+) ride (\d+) offer (0x[0-9a-f]+) last slot (-?\d+) icon (-?\d+) actor (0x[0-9a-f]+) \(([^)]*)\)', line)
+    starts = re.search(r'starts (\d+)/(\d+)/(\d+) actor (0x[0-9a-f]+) \(([^)]*)\)', line)
+    takes = re.search(r'takes (\d+)/(\d+)', line)
+    return dict(line=line,
+                copy=dict(player=int(copy.group(1)), actor=copy.group(2), id=copy.group(3), backing=copy.group(4), entity=copy.group(5)) if copy else None,
+                target=dict(actor=target.group(1), entity=target.group(2), kind=int(target.group(3)), distance=float(target.group(4))) if target else None,
+                refused=refused.group(1) if refused else None,
+                icons=dict(icons=int(icons.group(1)), matches=int(icons.group(2)), ride=int(icons.group(3)), offer=icons.group(4),
+                           slot=int(icons.group(5)), icon=int(icons.group(6)), actor=icons.group(7), mismatch=icons.group(8)) if icons else None,
+                starts=dict(starts=int(starts.group(1)), accepted=int(starts.group(2)), pressed=int(starts.group(3)),
+                            actor=starts.group(4), mismatch=starts.group(5)) if starts else None,
+                takes=dict(takes=int(takes.group(1)), hits=int(takes.group(2))) if takes else None)
+def native_target(state):
+    """The RIDEPROMPT line published the follower's own local actor id for its own entity (the exact local copy)."""
+    return bool(state and state.get('copy') and state.get('target')
+                and state['copy']['backing'] == 'native'
+                and state['target']['actor'] == state['copy']['id']
+                and state['target']['entity'] == state['copy']['entity'])
+def native_offer(state, actor):
+    """The game's own ride icon (slot 3/6, icon 5) matched that actor now: the native Use Vehicle offer, not J."""
+    i = state and state.get('icons')
+    if not native_target(state) or not i: return None
+    if i['matches'] < 1 or i['ride'] < 1 or i['slot'] not in (3, 6) or i['icon'] != 5: return None
+    if i['mismatch'] != 'match' or i['actor'] != actor or i['offer'] != actor: return None
+    return i
+def heading_to(a, b): return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 360
 class Watch:
     """vehicles2_read.py watch in the background: the porter and entities sampled every few ms (one game tick is
     16 to 33 ms) while the smoke acts; result() is the JSON."""
@@ -110,6 +157,11 @@ def configure(i):
     c.update(server='127.0.0.1', session=session, game_thread=True, puppet_probe=True, partner_tag=True, others=32, relay=f'127.0.0.1:{RPORT}', relay_key=KEY, relay_mode='broadcast', player_id=201 + i,
              nickname=('Host Sam', 'Visiting Sam')[i], online_server=f'http://127.0.0.1:{PORT}/{KEY}/k/{ACCOUNTS[i]}/auth/ds', virtual_pad=True, strand_token=tokens[i], strand_notices=True,
              others_vehicles=True, rider_pose=True, vehicle_push=True)
+    if NATIVE_PROMPT and i == 1:
+        # The visitor's game promotes the host's driven truck to the local actor-backed follower ydrive-201; the
+        # config's own guard requires all three (mod/config.cpp: vehicle_drive_apply requires vehicle_drive,
+        # others_vehicles and parked_vehicles), and the follower's local GameActor is the prompt target's only source.
+        c.update(vehicle_drive=True, vehicle_drive_apply=True, parked_vehicles=True)
     t = mods[i].with_suffix('.tmp'); t.write_text(json.dumps(c)); t.replace(mods[i])
 def launch(slot):
     report[f'launch{slot}-{tag}'] = ds(slot, 'launch')[-60:]
@@ -177,15 +229,99 @@ try:
 
     # 2. Seated: board within 4.5 m on the cab seat's side.
     ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 2.8, 0, 1))); time.sleep(4)
-    for attempt in range(3):
-        ds(1, 'pad', f'key {BOARD_KEY} 150', 'wait 300'); time.sleep(2.5)
-        if 'PASSENGER on player' in log(1): break
-        report.setdefault('not_now', []).extend(re.findall(r'PASSENGER key: not now [^\n]*', log(1))[-1:])
+    if NATIVE_PROMPT:
+        # The local actor-backed follower vehicle_drive_apply promotes for the host (F3), not the pooled display body:
+        # wait for its DriveSlot to attach and follow, and for its exact local GameActor id and entity in the bounded
+        # RIDEPROMPT line. Then stand at its own door, see the game's own ride icon for that actor, and press F.
+        attach = until(lambda: (re.findall(r'^VEHICLE-DRIVE attached a follower to (ydrive-\d+)\s*$', log(1), re.M) or [None])[-1], 15, 1)
+        if not attach:
+            # Step 0's drive out of the garage was too short for a follower: one more W burst gives vehicle_drive the
+            # frames it attaches on (the F1 path drives longer); then the display's refreshed place is used below.
+            keys(0, 'tap:7C', 'wait:300', 'hold:W:4000', 'wait:4000')
+            truck = still(1, shown) or truck
+            ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 2.8, 0, 1))); time.sleep(4)
+            attach = until(lambda: (re.findall(r'^VEHICLE-DRIVE attached a follower to (ydrive-\d+)\s*$', log(1), re.M) or [None])[-1], ATTACH_S, 1)
+        check('native_follower_attached', bool(attach))
+        stage = until(lambda: (lambda rows: rows[-1] if rows and re.search(r'\bfollowing\b.*\bapply=1 parked=1 drive=1 copy=entity_live\b', rows[-1]) else None)(
+            re.findall(r'^VEHICLE-DRIVE stage ydrive-\d+: [^\n]*', log(1), re.M)), ATTACH_S, 1)
+        check('native_drive_slot_active', bool(stage))
+        missing_stage = (re.findall(r'^VEHICLE-DRIVE stage ydrive-\d+: [^\n]*', log(1), re.M) or [None])[-1]
+        report['native_drive'] = dict(id=attach, stage=stage or missing_stage,
+                                      lines=re.findall(r'^VEHICLE-DRIVE [^\n]*', log(1), re.M)[-8:])
+        fresh = until(lambda: (lambda s: s if native_target(s) else None)(rideprompt(log(1))), ATTACH_S, 1)
+        state = fresh or rideprompt(log(1))
+        report['native_rideprompt'] = state and state['line']
+        check('native_follower_copy', bool(state and state.get('copy')))
+        if state and state.get('copy'):
+            cp = state['copy']
+            check('native_follower_ydrive_host', cp['player'] == 201 and bool(attach) and attach == f"ydrive-{cp['player']}")
+            check('native_follower_local_actor', 0 < int(cp['id'], 16) < NO_ACTOR)
+            check('native_follower_native_backing', cp['backing'] == 'native')
+            check('native_follower_entity', bool(int(cp['entity'], 16)))
+            shown = cp['entity']   # the exact real vehicle behind the prompt; the seat checks below read it
+            pose = until(lambda: truck_of(1, shown), 15, 1)
+            check('native_follower_pose', bool(pose))
+            check('native_follower_class', bool(pose) and pose.get('vt') == TRUCK)
+            pose = pose or truck
+            report['native_follower'] = dict(actor=cp['id'], actor_ptr=cp['actor'], backing=cp['backing'], entity=cp['entity'],
+                                             pose=pose and pose['pos'], target=fresh and fresh['target'], refused=state['refused'])
+            # Each try records the exact state seen before its F: whether the game offered the icon for this actor,
+            # the target's distance/kind, and after the press the game's start counters and any PASSENGER reason.
+            tries = []
+            for door, right, forward in (('current', None, None),) + DOORS:
+                if right is None:
+                    at_door, heading = None, None
+                else:
+                    at_door = geo.point(pose, right, forward, 0); at_door[2] = pose['pos'][2] + 0.5
+                    to_seat = geo.point(pose, 0, forward, 0); heading = heading_to(at_door, to_seat)
+                    ds(1, 'cmd', 'puppet.ride', 'place', *at(at_door), f'{heading:.1f}'); time.sleep(3)
+                offer = until(lambda: (lambda s: s if native_offer(s, cp['id']) else None)(rideprompt(log(1))), OFFER_S, 1)
+                before = len(log(1))
+                ds(1, 'pad', f'key {BOARD_KEY} 300', 'wait 500')
+                pressed = until(lambda: 'PASSENGER board pressed through Use Vehicle' in log(1)[before:], 8, 0.5)
+                joined = until(lambda: 'PASSENGER on player' in log(1)[before:], 8, 0.5)
+                after = rideprompt(log(1))
+                tries.append(dict(door=door, at=at_door and [round(v, 2) for v in at_door], heading=heading and round(heading, 1),
+                                  offer=bool(offer), offer_state=offer,
+                                  target=offer and offer['target'], refused=(offer and offer['refused']) or (after and after['refused']),
+                                  pressed=bool(pressed), joined=bool(joined),
+                                  rideprompt=after and after['line'], starts=after and after['starts'], takes=after and after['takes'],
+                                  press_line=(re.findall(r'PASSENGER board pressed through Use Vehicle[^\n]*', log(1)[before:]) or [None])[-1],
+                                  not_now=(re.findall(r'PASSENGER key: not now [^\n]*', log(1)[before:]) or [None])[-1]))
+                if joined: break
+            report['native_tries'] = tries
+            targets = [t['target'] for t in tries if t['target']]
+            near = (fresh and fresh['target']) or (targets[0] if targets else None)
+            check('native_target_published', bool(fresh) or bool(targets))
+            check('native_target_proximity', bool(near) and near['distance'] <= REACH)
+            check('native_target_kind_truck', bool(near) and near['kind'] == 2)
+            check('native_offer_seen', any(t['offer'] for t in tries))
+            check('native_board_pressed', any(t['pressed'] for t in tries))
+            after = rideprompt(log(1))
+            report['native_after'] = dict(rideprompt=after and after['line'], starts=after and after['starts'], takes=after and after['takes'],
+                                          off=re.findall(r'PASSENGER off: [^\n]*', log(1))[-3:],
+                                          passenger=[l for l in log(1).splitlines() if l.startswith('PASSENGER')][-8:])
+    else:
+        for attempt in range(3):
+            ds(1, 'pad', f'key {BOARD_KEY} 150', 'wait 300'); time.sleep(2.5)
+            if 'PASSENGER on player' in log(1): break
+            report.setdefault('not_now', []).extend(re.findall(r'PASSENGER key: not now [^\n]*', log(1))[-1:])
     check('on_truck', "PASSENGER on player 201's truck" in log(1))
     if NATIVE_PROMPT:
         check('native_prompt_ready', 'PASSENGER native Use Vehicle prompt ready' in log(1))
         check('boarded_through_use_vehicle', 'PASSENGER board pressed through Use Vehicle' in log(1))
         check('capsule_disabled', 'PASSENGER capsule disabled for the seat' in log(1))
+        # The first exact reason the native path did not offer, press or board, beside the raw lines above.
+        why = []
+        if not report.get('native_follower_attached'): why.append('no ydrive-201 follower attach (native_drive.stage)')
+        if not report.get('native_follower_copy'): why.append('no local actor-backed follower copy (native_rideprompt)')
+        elif report.get('native_follower_native_backing') is False: why.append('the follower actor id is not native')
+        if not report.get('native_target_published'): why.append('the follower target was not published (native_rideprompt.refused)')
+        if not report.get('native_target_proximity'): why.append('the follower is not within the 4.5 m reach')
+        if not report.get('native_offer_seen'): why.append('the game offered no Use Vehicle icon for the follower')
+        if not report.get('native_board_pressed'): why.append('the game start did not match the offer (native_after.starts)')
+        if not report.get('on_truck'): why.append('the board did not hold (native_after.off)')
+        report['native_why'] = why
         report['rideprompt_diag'] = re.findall(r'RIDEPROMPT [^\n]*', log(1))[-6:]   # isolates an absent game prompt
     if not report['on_truck']: raise SystemExit
     check('seated_logged', bool(until(lambda: "PASSENGER seated: the game's riding pose" in log(1), 10, 1)))
