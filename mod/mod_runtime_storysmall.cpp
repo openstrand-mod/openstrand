@@ -27,7 +27,8 @@ namespace mod_runtime {
         if(config.titleFlow&&!tfInit){
             tfInit=true;
             tfCoord.configure(true,mod::titleflow::sessionKeyOf(config.titleFlowSession));
-            note(("TITLEFLOW on: opt-in shared-playthrough title flow (session "+std::to_string(tfCoord.sessionKey())+(config.titleFlowApply?", apply on":", observe/coordinate only (title_flow_apply is off)")+")\n").c_str());
+            tfNewGameAdapter.reset();
+            note(("TITLEFLOW on: opt-in shared-playthrough title flow (session "+std::to_string(tfCoord.sessionKey())+(config.titleFlowApply?", apply on":", observe/coordinate only (title_flow_apply is off)")+(config.titleFlowNewGameLab?", newgame_lab on (automatic invocation disabled)":"")+")\n").c_str());
             if(auto ng=mod::titleflow::verifyNewGame(*sampler);!ng.empty())note(("TITLEFLOW note: "+ng+"\n").c_str());
         }
         if(config.titleFlow&&config.titleFlowApply&&!tfGateTried){
@@ -41,6 +42,7 @@ namespace mod_runtime {
             if(config.titleFlow){   // a server restart (a new process epoch) forgets the peers and the local title phase
                 const auto split=a.version.rfind('-');
                 tfCoord.hearEpoch(a.version.substr(0,split));
+                tfNewGameAdapter.syncEpoch(tfCoord.epochGeneration());
             }
             if(a.you>0){ssYou=a.you;if(config.titleFlow)tfCoord.setMe(a.you);}
             for(auto& e:a.events){
@@ -78,9 +80,16 @@ namespace mod_runtime {
             }
             if(step.triggerNewGame){
                 if(config.titleFlowApply){
-                    std::string why;
-                    const bool ok=mod::titleflow::startNewGameNative(*sampler,step.newGameDifficulty,why);
-                    note((std::string("TITLEFLOW synchronized New Game nonce ")+std::to_string(step.newGameNonce)+" difficulty "+std::to_string(step.newGameDifficulty)+(ok?": started\n":(": native starter unavailable ("+why+") — start New Game manually on the title screen\n"))).c_str());
+                    if(config.titleFlowNewGameLab){
+                        const auto uFocus=mod::ui::read(*sampler,sampler->base,inWorld,true);
+                        const auto v=mod::titleflow::dispatchNewGameNative(tfNewGameAdapter,*sampler,tfCoord,uFocus,now,
+                            config.titleFlowApply,config.titleFlowNewGameLab,true,step.newGameNonce);
+                        note((std::string("TITLEFLOW synchronized New Game nonce ")+std::to_string(step.newGameNonce)+" difficulty "+std::to_string(step.newGameDifficulty)+": adapter aborted ("+mod::titleflow::newGameAbortCode(v.abort)+": "+v.detail+") — automatic invocation is disabled\n").c_str());
+                    }else{
+                        std::string why;
+                        const bool ok=mod::titleflow::startNewGameNative(*sampler,step.newGameDifficulty,why);
+                        note((std::string("TITLEFLOW synchronized New Game nonce ")+std::to_string(step.newGameNonce)+" difficulty "+std::to_string(step.newGameDifficulty)+(ok?": started\n":(": native starter unavailable ("+why+") — start New Game manually on the title screen\n"))).c_str());
+                    }
                 }else note(("TITLEFLOW would start New Game (nonce "+std::to_string(step.newGameNonce)+" difficulty "+std::to_string(step.newGameDifficulty)+"; title_flow_apply is off)\n").c_str());
             }
         }
@@ -184,13 +193,72 @@ namespace mod_runtime {
             std::string sub;in>>sub;const double nowMs=double(mod::nowMs());
             if(sub.empty()||sub=="status"){
                 // Read-only: the pinned native New Game candidate (nothing is called) and the title readiness a future
-                // adapter would require. The adapter itself stays off until a live instance and call evidence exist.
+                // adapter would require. Automatic entry stays off; ng_adapter stays "off" unless title_flow_newgame_lab is set.
+                const uint64_t nowU=mod::nowMs();
                 const auto ngPin=mod::titleflow::newGamePinsDiffer(*sampler);
-                const auto obs=mod::titleflow::titleObservation(*sampler,mod::nowMs());
+                const auto obs=mod::titleflow::titleObservation(*sampler,nowU);
+                std::string adapterText="ng_adapter=off";
+                if(config.titleFlowNewGameLab){
+                    tfNewGameAdapter.syncEpoch(tfCoord.epochGeneration());
+                    const bool inW=inWorldNow();
+                    const auto uFocus=mod::ui::read(*sampler,sampler->base,inW,true);
+                    const auto cv=tfCoord.newGameState(double(nowU));
+                    const auto din=mod::titleflow::buildLiveNewGameDispatchInput(*sampler,tfCoord,uFocus,nowU,
+                        config.titleFlowApply,config.titleFlowNewGameLab,false,cv.directiveNonce);
+                    const auto dv=tfNewGameAdapter.evaluate(din);
+                    adapterText=mod::titleflow::adapterStatusText(true,dv,din.textSizePanel,din.titleState);
+                }
                 note(("TITLEFLOW status: "+tfCoord.describe(nowMs)+" apply="+(config.titleFlowApply?"1":"0")+" gate_hook="+(mod::titleflow::titleGateInstalled()?"1":"0")
                       +" ng_candidate="+(ngPin.empty()?"pinned":"differs")+" ng_title_ready="+(mod::titleflow::newGameTitleReady(*sampler)?"1":"0")
-                      +" "+mod::titleflow::observeStatusText(obs)+" ng_adapter=off\n").c_str());
+                      +" "+mod::titleflow::observeStatusText(obs)+" "+adapterText+"\n").c_str());
                 return;
+            }
+            if(sub=="adapter"){
+                // Read-only pre-accept diagnostic: inspects the text-size panel, live title fields, input lock, and
+                // coordinator readiness, plus names every unresolved runtime prerequisite. Never calls the game.
+                const uint64_t nowU=mod::nowMs();
+                tfNewGameAdapter.syncEpoch(tfCoord.epochGeneration());
+                const bool inW=inWorldNow();
+                const auto uFocus=mod::ui::read(*sampler,sampler->base,inW,true);
+                const auto cv=tfCoord.newGameState(double(nowU));
+                const auto din=mod::titleflow::buildLiveNewGameDispatchInput(*sampler,tfCoord,uFocus,nowU,
+                    config.titleFlowApply,config.titleFlowNewGameLab,false,cv.directiveNonce);
+                const auto dv=tfNewGameAdapter.evaluate(din);
+                note(("TITLEFLOW adapter: "+mod::titleflow::adapterStatusText(config.titleFlowNewGameLab,dv,din.textSizePanel,din.titleState,true)
+                      +" detail=\""+dv.detail+"\" "+mod::titleflow::unresolvedNewGamePrerequisites()+"\n").c_str());
+                return;
+            }
+            if(sub=="launch"){
+#ifdef COOP_RELEASE
+                note("TITLEFLOW launch aborted (release_build): disposable New Game launch adapter is refused in release builds\n");
+                return;
+#else
+                if(!config.titleFlow||!config.titleFlowApply||!config.titleFlowNewGameLab){
+                    note("TITLEFLOW launch aborted (opt_in_off): explicit disposable opt-in (title_flow, title_flow_apply, title_flow_newgame_lab) is required\n");
+                    return;
+                }
+                const uint64_t nowU=mod::nowMs();
+                std::string rest;std::getline(in,rest);
+                const auto first=rest.find_first_not_of(" \t");
+                uint64_t reqNonce=0;
+                if(first!=std::string::npos){
+                    auto parsed=mod::titleflow::parseNewGameNonce(rest.substr(first));
+                    if(!parsed){
+                        note("TITLEFLOW launch aborted (malformed_nonce): expected decimal nonce 1..4294967295\n");
+                        return;
+                    }
+                    reqNonce=*parsed;
+                }else{
+                    reqNonce=tfCoord.newGameState(double(nowU)).directiveNonce;
+                }
+                const bool inW=inWorldNow();
+                const auto uFocus=mod::ui::read(*sampler,sampler->base,inW,true);
+                const auto dv=mod::titleflow::dispatchNewGameNative(tfNewGameAdapter,*sampler,tfCoord,uFocus,nowU,
+                    config.titleFlowApply,config.titleFlowNewGameLab,false,reqNonce);
+                note((std::string("TITLEFLOW launch ")+(dv.allow?"dispatched":"aborted")+
+                      " ("+mod::titleflow::newGameAbortCode(dv.abort)+"): "+dv.detail+"\n").c_str());
+                return;
+#endif
             }
             if(sub=="observe"){
                 // The one opt-in lab observation of the live DSUITitleMenuFunction: patches only its Update vtable slot,
@@ -227,7 +295,7 @@ namespace mod_runtime {
                 else if(auto sp=mod::titleflow::parse(rest))err=tfCoord.allowLoad(*sp,nowMs);
                 else err="expected continue, any, or TYPE INDEX";
             }else if(sub=="cancel"){err=tfCoord.cancel(nowMs);}
-            else err="expected status, ready [DIFF], newgame [DIFF], gate, allow [continue|any|TYPE INDEX], or cancel";
+            else err="expected status, observe [on|off], adapter, launch [NONCE], ready [DIFF], newgame [DIFF], gate, allow [continue|any|TYPE INDEX], or cancel";
             if(!err.empty()){note(("TITLEFLOW lab refused: "+err+"\n").c_str());return;}
             ssAt=0;   // run tickStorySmall on the next game tick to publish the gate, send events and dispatch any trigger
             note(("TITLEFLOW lab "+sub+": "+tfCoord.describe(nowMs)+"\n").c_str());

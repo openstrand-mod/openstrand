@@ -148,6 +148,7 @@ void Coordinator::configure(bool enabled,int64_t sessionKey){
     localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
     lastSaidAt_=-1e9;dirty_=false;
     executedNewGameNonce_=0;executedLoadNonce_=0;cancelledNonce_=0;notedNewGameNonce_=0;
+    ++epochGen_;
     me_=0;isLeader_=false;sawOwner_=false;epoch_.clear();epochReset_=false;
 }
 
@@ -223,6 +224,7 @@ void Coordinator::hearEpoch(const std::string& epoch){
     localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
     lastSaidAt_=-1e9;dirty_=false;
     executedNewGameNonce_=0;executedLoadNonce_=0;cancelledNonce_=0;notedNewGameNonce_=0;
+    ++epochGen_;
     epochReset_=true;
 #endif
 }
@@ -439,6 +441,23 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
     return out;
 }
 
+Coordinator::NewGameCoordView Coordinator::newGameState(double nowMs) const {
+    NewGameCoordView v;
+    v.enabled=enabled_;v.onTitle=onTitle_;v.inWorld=inWorld_;
+    v.localPhase=localPhase_;
+    v.cancelledNonce=cancelledNonce_;v.executedNewGameNonce=executedNewGameNonce_;
+    if(!enabled_)return v;
+    v.localDirecting=of::titleLeaderPhase(int64_t(localPhase_))&&localNonce_>cancelledNonce_;
+    v.localReady=v.localDirecting||localPhase_==of::TitleReadyNewGame;
+    const PeerState* peerDir=activeDirective(nowMs);
+    if(v.localDirecting&&(!peerDir||localNonce_>=peerDir->nonce)){
+        v.hasDirective=true;v.directivePhase=localPhase_;v.directiveNonce=localNonce_;v.directiveDifficulty=localDifficulty_;
+    }else if(peerDir){
+        v.hasDirective=true;v.directivePhase=peerDir->phase;v.directiveNonce=peerDir->nonce;v.directiveDifficulty=peerDir->difficulty;
+    }
+    return v;
+}
+
 std::string Coordinator::describe(double nowMs) const {
     std::ostringstream o;
     o<<"phase="<<phaseName(localPhase_)<<" session="<<sessionKey_<<" nonce="<<localNonce_
@@ -516,8 +535,8 @@ std::string verifyNewGame(const discovery::Sampler& s){
     if(auto why=newGamePinsDiffer(s);!why.empty())
         return "native New Game callback candidate is not confirmed on this build: "+why;
     return "native New Game path (DSUITitleMenuFunction::OnPressAcceptFontSize 0x3279dd0 -> OnStartGameFlowImpl 0x327b1a0) is "
-           "pinned, but automatic entry is off: no verified live DSUITitleMenuFunction instance (this; the title Update 0x3278ab0 "
-           "is not hooked) and no live call evidence (start New Game on the title screen)";
+           "pinned, but automatic entry is off: live DSUITitleMenuFunction instance requires opt-in observation and "
+           +unresolvedNewGamePrerequisites();
 }
 bool startNewGameNative(const discovery::Sampler& s,uint8_t,std::string& why){
     why=verifyNewGame(s);return false;
@@ -632,6 +651,244 @@ bool latchNewGameLock(bool& seen,const NewGameLockInput& in){
     if(!in.accepted||!in.moduleKnown||!in.gameModuleNull)return false;   // only the title's own accept, before the world
     if(!in.lockKnown||!in.lockHeld)return false;
     seen=true;return true;
+}
+
+// ---- B9 Synchronized New Game native launch adapter (pure side) ------------------------------------------------------
+std::optional<uint32_t> parseNewGameNonce(const std::string& s){
+    size_t i=0;while(i<s.size()&&s[i]==' ')++i;
+    size_t end=s.size();while(end>i&&s[end-1]==' ')--end;
+    if(i==end)return std::nullopt;
+    uint64_t v=0;
+    for(size_t k=i;k<end;++k){
+        const unsigned char c=static_cast<unsigned char>(s[k]);
+        if(c<'0'||c>'9')return std::nullopt;
+        v=v*10+uint64_t(c-'0');
+        if(v>uint64_t(of::TitleNonceMost))return std::nullopt;
+    }
+    if(v<1)return std::nullopt;
+    return uint32_t(v);
+}
+
+namespace {
+bool hasFontWord(const std::string& text){
+    std::string word;
+    auto check=[&]()->bool{
+        return word=="font"||word=="fontsize"||word=="size"||word=="large";
+    };
+    for(unsigned char ch:text){
+        if(std::isalnum(ch))word+=char(std::tolower(ch));
+        else{if(!word.empty()&&check())return true;word.clear();}
+    }
+    return !word.empty()&&check();
+}
+}
+
+bool isNewGameTextSizePanel(const ui::State& u){
+#ifdef MUTANT_TITLEFLOW_NG_PANEL
+    return !u.inWorld&&u.menuKnown&&u.page!=0&&u.pageId==TitlePageId;   // mutant: any TitleMenu focus counts as text-size
+#else
+    if(u.inWorld||!u.menuKnown||!u.page||u.pageId!=TitlePageId)return false;
+    if(!u.focusRead||!u.focusKnown||!u.focusTag||u.dialogTag!=0)return false;
+    return hasFontWord(u.focusName)||hasFontWord(u.focusText);
+#endif
+}
+
+NewGameTitleState readNewGameTitleState(const discovery::Sampler& s,uint64_t instance){
+    NewGameTitleState out;
+    out.instance=instance;
+    if(!instance)return out;
+    uint64_t vtable=0;
+    if(!s.read(instance,&vtable,8)||vtable!=s.base+TitleMenuVtableRva)return out;
+    out.vtable=vtable;
+    int8_t st=0;uint8_t diff=uint8_t(of::TitleDiffNone);
+    uint64_t cue=0,fade=0,owner=0,cb=0;
+    if(!s.read(instance+TitleStartType,&st,1))return out;
+    if(!s.read(instance+TitleDifficulty,&diff,1))return out;
+    if(!s.read(instance+TitleCueArg,&cue,8))return out;
+    if(!s.read(instance+TitleFadeTarget,&fade,8))return out;
+    if(!s.read(instance+TitleFadeOwner,&owner,8))return out;
+    if(owner&&!s.read(owner+TitleFadeOwnerSlot,&cb,8))return out;
+    out.startType=int(st);
+    out.difficultyKnown=true;out.difficulty=diff;
+    out.cueArg=cue;out.fadeTarget=fade;out.fadeOwner=owner;out.fadeCallback=cb;
+    out.lockHeld=readTitleInputLock(s,out.lockKnown);
+    out.readable=true;
+    return out;
+}
+
+std::string unresolvedNewGamePrerequisites(){
+    return "unresolved runtime prerequisites: (1) pre-accept DSUITitleMenuFunction fields on the text-size panel "
+           "([this+0x130]==0, [this+0x131]==coordinated difficulty, [this+0x110]!=0, [[this+0x50]+0xd0]!=0) "
+           "were not observed live before the accept (the live smoke saw ng_lock_seen=1, the fade and the world only after Enter); "
+           "(2) the input lock was not observed known and released on the text-size panel before the accept; "
+           "(3) OnPressAcceptFontSize (0x3279dd0) has no live direct-call proof or MinGW fault guard";
+}
+
+const char* newGameAbortCode(NewGameAbort a){
+    switch(a){
+    case NewGameAbort::None:return "ready";
+    case NewGameAbort::ReleaseBuild:return "release_build";
+    case NewGameAbort::OptInOff:return "opt_in_off";
+    case NewGameAbort::AutomaticDisabled:return "automatic_disabled";
+    case NewGameAbort::WrongPhase:return "wrong_phase";
+    case NewGameAbort::LocalNotReady:return "local_not_ready";
+    case NewGameAbort::MalformedNonce:return "malformed_nonce";
+    case NewGameAbort::DuplicateNonce:return "duplicate_nonce";
+    case NewGameAbort::InvalidDifficulty:return "invalid_difficulty";
+    case NewGameAbort::BuildNotPinned:return "build_not_pinned";
+    case NewGameAbort::NotOnTitle:return "not_on_title";
+    case NewGameAbort::StaleInstance:return "stale_instance";
+    case NewGameAbort::NotTextSizePanel:return "not_text_size_panel";
+    case NewGameAbort::TitleStateUnready:return "title_state_unready";
+    case NewGameAbort::FlowAlreadyStarted:return "flow_already_started";
+    case NewGameAbort::DifficultyNotConfirmed:return "difficulty_not_confirmed";
+    case NewGameAbort::InputLockHeld:return "input_lock_held";
+    case NewGameAbort::RuntimeProofMissing:return "runtime_proof_missing";
+    case NewGameAbort::NoInvoker:return "no_invoker";
+    case NewGameAbort::InvokeFailed:return "invoke_failed";
+    }
+    return "unknown";
+}
+
+const char* newGameAbortText(NewGameAbort a){
+    switch(a){
+    case NewGameAbort::None:return "guarded synchronized New Game dispatch is ready";
+    case NewGameAbort::ReleaseBuild:return "disposable New Game launch adapter is refused in release builds";
+    case NewGameAbort::OptInOff:return "explicit disposable opt-in (title_flow, title_flow_apply, title_flow_newgame_lab) is off";
+    case NewGameAbort::AutomaticDisabled:return "automatic synchronized New Game invocation is disabled";
+    case NewGameAbort::WrongPhase:return "coordinator is not in an active StartNewGame phase on the title screen";
+    case NewGameAbort::LocalNotReady:return "local player has not explicitly readied for synchronized New Game";
+    case NewGameAbort::MalformedNonce:return "synchronized New Game nonce is malformed, cancelled, or mismatches the active directive";
+    case NewGameAbort::DuplicateNonce:return "synchronized New Game nonce was already dispatched";
+    case NewGameAbort::InvalidDifficulty:return "coordinated New Game difficulty is outside 0..4";
+    case NewGameAbort::BuildNotPinned:return "native New Game or title menu Update code pins are not confirmed";
+    case NewGameAbort::NotOnTitle:return "game is not on the title screen (GameModule non-null or application uninitialized)";
+    case NewGameAbort::StaleInstance:return "live DSUITitleMenuFunction instance is missing, invalid, or stale";
+    case NewGameAbort::NotTextSizePanel:return "ordinary New Game preparation has not reached the text-size panel";
+    case NewGameAbort::TitleStateUnready:return "live DSUITitleMenuFunction pre-accept fields (cue/fade/owner) are unreadable or null";
+    case NewGameAbort::FlowAlreadyStarted:return "a native New Game or title transition flow is already active on this title instance";
+    case NewGameAbort::DifficultyNotConfirmed:return "live title difficulty byte [this+0x131] is unreadable or does not match the coordinated difficulty";
+    case NewGameAbort::InputLockHeld:return "title UI input lock is unreadable or already held";
+    case NewGameAbort::RuntimeProofMissing:return "exact live runtime proof is missing for direct OnPressAcceptFontSize invocation";
+    case NewGameAbort::NoInvoker:return "no native New Game invoker is bound";
+    case NewGameAbort::InvokeFailed:return "native New Game invoker returned false";
+    }
+    return "unknown";
+}
+
+NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput& in){
+    auto fail=[](NewGameAbort a,std::string detail={}){
+        NewGameDispatchVerdict v;v.allow=false;v.abort=a;
+        v.detail=detail.empty()?std::string(newGameAbortText(a)):std::move(detail);
+        return v;
+    };
+#ifndef MUTANT_TITLEFLOW_NG_RELEASE
+    if(in.releaseBuild)return fail(NewGameAbort::ReleaseBuild);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_OPTIN
+    if(!in.titleFlowEnabled||!in.applyEnabled||!in.disposableOptIn)return fail(NewGameAbort::OptInOff);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_NO_AUTO
+    if(in.automaticInvocation)return fail(NewGameAbort::AutomaticDisabled,
+        std::string(newGameAbortText(NewGameAbort::AutomaticDisabled))+"; "+unresolvedNewGamePrerequisites());
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_PHASE
+    if(!in.coord.enabled||in.coord.inWorld||!in.coord.onTitle||!in.coord.hasDirective||
+       in.coord.directivePhase!=of::TitleStartNewGame)
+        return fail(NewGameAbort::WrongPhase);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_READY
+    if(!in.coord.localReady)return fail(NewGameAbort::LocalNotReady);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_NONCE
+    if(in.coord.directiveNonce<1||uint64_t(in.coord.directiveNonce)>uint64_t(of::TitleNonceMost)||
+       in.requestedNonce<1||in.requestedNonce>uint64_t(of::TitleNonceMost)||
+       in.requestedNonce!=uint64_t(in.coord.directiveNonce)||
+       in.coord.directiveNonce<=in.coord.cancelledNonce)
+        return fail(NewGameAbort::MalformedNonce);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_DUPLICATE
+    if(in.coord.directiveNonce<=in.dispatchedNonce)return fail(NewGameAbort::DuplicateNonce);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_DIFFICULTY
+    if(in.coord.directiveDifficulty>uint8_t(of::TitleDiffMost))return fail(NewGameAbort::InvalidDifficulty);
+#endif
+    if(!in.observe.armed||!in.observe.observed||in.observe.instance==0){
+#ifndef MUTANT_TITLEFLOW_NG_STALE
+        return fail(NewGameAbort::StaleInstance,std::string(newGameAbortText(NewGameAbort::StaleInstance))+" (observation_off_or_empty)");
+#endif
+    }
+    if(!in.observe.pinnedBuild)return fail(NewGameAbort::BuildNotPinned);
+    if(!in.titleReady)return fail(NewGameAbort::NotOnTitle);
+#ifndef MUTANT_TITLEFLOW_NG_STALE
+    {const auto ov=validateTitleObservation(in.observe);
+     if(!ov.valid)return fail(NewGameAbort::StaleInstance,std::string(newGameAbortText(NewGameAbort::StaleInstance))+" ("+ov.why+")");}
+    if(in.titleState.instance!=0&&in.titleState.instance!=in.observe.instance)
+        return fail(NewGameAbort::StaleInstance,"title instance changed between observation and field read");
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_PANEL
+    if(!in.textSizePanel)return fail(NewGameAbort::NotTextSizePanel);
+#endif
+    if(in.acceptAlreadyLatched)return fail(NewGameAbort::FlowAlreadyStarted);
+#ifndef MUTANT_TITLEFLOW_NG_TITLE_STATE
+    if(!in.titleState.readable||in.titleState.instance!=in.observe.instance)return fail(NewGameAbort::TitleStateUnready);
+    if(in.titleState.startType!=0)return fail(NewGameAbort::FlowAlreadyStarted);
+    if(in.titleState.cueArg==0||in.titleState.fadeTarget==0||in.titleState.fadeOwner==0||in.titleState.fadeCallback==0)
+        return fail(NewGameAbort::TitleStateUnready);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_DIFF_MATCH
+    if(!in.titleState.difficultyKnown||in.titleState.difficulty>uint8_t(of::TitleDiffMost)||
+       in.titleState.difficulty!=in.coord.directiveDifficulty)
+        return fail(NewGameAbort::DifficultyNotConfirmed);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_INPUT_LOCK
+    if(!in.titleState.lockKnown||in.titleState.lockHeld)return fail(NewGameAbort::InputLockHeld);
+#endif
+#ifndef MUTANT_TITLEFLOW_NG_PROOF
+    if(!in.runtimeProofVerified)return fail(NewGameAbort::RuntimeProofMissing,unresolvedNewGamePrerequisites());
+#endif
+    NewGameDispatchVerdict ok;
+    ok.allow=true;ok.abort=NewGameAbort::None;
+    ok.instance=in.observe.instance;
+    ok.nonce=in.coord.directiveNonce;
+    ok.difficulty=in.coord.directiveDifficulty;
+    return ok;
+}
+
+NewGameDispatchVerdict NewGameLaunchAdapter::dispatch(NewGameDispatchInput in,const Invoker& invoke){
+    in.dispatchedNonce=dispatchedNonce_;
+    last_=validateNewGameDispatch(in);
+    if(!last_.allow)return last_;
+    if(!invoke){
+        last_.allow=false;last_.abort=NewGameAbort::NoInvoker;last_.detail=newGameAbortText(NewGameAbort::NoInvoker);
+        return last_;
+    }
+    if(!invoke(last_.instance)){
+        last_.allow=false;last_.abort=NewGameAbort::InvokeFailed;last_.detail=newGameAbortText(NewGameAbort::InvokeFailed);
+        return last_;
+    }
+    dispatchedNonce_=last_.nonce;
+    return last_;
+}
+
+std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict& v,bool textSizePanel,
+                              const NewGameTitleState& ts,bool verbose){
+    if(!disposableOptIn&&!verbose)return "ng_adapter=off";
+    std::ostringstream s;
+    s<<"ng_adapter="<<(disposableOptIn?"disposable_no_auto":"off")
+     <<" ng_launch_ready="<<(v.allow?1:0)
+     <<" ng_launch_why="<<newGameAbortCode(v.abort)
+     <<" ng_panel_fontsize="<<(textSizePanel?1:0);
+    if(ts.readable){
+        char cue[32],cb[32];
+        std::snprintf(cue,sizeof cue,"0x%llx",static_cast<unsigned long long>(ts.cueArg));
+        std::snprintf(cb,sizeof cb,"0x%llx",static_cast<unsigned long long>(ts.fadeCallback));
+        s<<" ng_start_type_now="<<ts.startType
+         <<" ng_diff_byte="<<int(ts.difficulty)
+         <<" ng_cue="<<cue<<" ng_fade_cb="<<cb
+         <<" ng_lock_now="<<(ts.lockKnown?(ts.lockHeld?"1":"0"):"?");
+    }
+    return s.str();
 }
 
 bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
@@ -780,13 +1037,14 @@ void uninstallTitleObservation(){
     forgetTitleObservation();
 }
 bool titleObservationArmed(){return observeInstalled.load();}
-ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
-    ObserveStatus out;
+namespace {
+void sampleTitleObservation(const discovery::Sampler& s,uint64_t nowMs,ObserveInput& in,ObserveStatus& out){
+    out=ObserveStatus{};
+    in=ObserveInput{};
     out.armed=observeInstalled.load(std::memory_order_relaxed);
     out.instance=observeInstance.load(std::memory_order_relaxed);
     out.ticks=observeTicks.load(std::memory_order_relaxed);
-    if(!out.armed){out.why="observation_off";return out;}
-    ObserveInput in;
+    if(!out.armed){out.why="observation_off";return;}
     in.armed=true;in.observed=out.ticks>0;in.instance=out.instance;
     in.lastMs=observeLastMs.load(std::memory_order_relaxed);in.nowMs=nowMs;
     // Pinned build: the Update prologue and its vtable slot (our stub while armed) and the New Game candidate pins.
@@ -826,7 +1084,38 @@ ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
     out.lockKnown=fi.lockKnown;out.lockHeld=fi.lockHeld;out.lockSeen=observeLockSeen;
     const auto fv=validateNewGameFlow(fi);
     out.acceptSameInstance=fv.sameInstance;out.world=fv.world;out.flowMs=fv.flowMs;
+}
+}
+ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
+    ObserveInput in;ObserveStatus out;
+    sampleTitleObservation(s,nowMs,in,out);
     return out;
+}
+NewGameDispatchInput buildLiveNewGameDispatchInput(const discovery::Sampler& s,const Coordinator& coord,
+                                                   const ui::State& u,uint64_t nowMs,bool applyEnabled,
+                                                   bool disposableOptIn,bool automaticInvocation,
+                                                   uint64_t requestedNonce){
+    NewGameDispatchInput in;
+#ifdef COOP_RELEASE
+    in.releaseBuild=true;
+#else
+    in.releaseBuild=false;
+#endif
+    in.titleFlowEnabled=coord.enabled();
+    in.applyEnabled=applyEnabled;
+    in.disposableOptIn=disposableOptIn;
+    in.automaticInvocation=automaticInvocation;
+    in.runtimeProofVerified=NewGameRuntimeProofVerified;
+    in.titleReady=newGameTitleReady(s);
+    in.textSizePanel=isNewGameTextSizePanel(u);
+    in.coord=coord.newGameState(double(nowMs));
+    in.requestedNonce=requestedNonce;
+    ObserveStatus obs;
+    sampleTitleObservation(s,nowMs,in.observe,obs);
+    in.acceptAlreadyLatched=obs.accept||obs.lockSeen;
+    // Never dereference the recorded instance unless the observation already proved it live and current on the title.
+    if(obs.valid&&obs.instance!=0)in.titleState=readNewGameTitleState(s,obs.instance);
+    return in;
 }
 bool roomWake(const discovery::Sampler& s,uint32_t id){if(!verifyRoom(s).empty())return false;reinterpret_cast<void(*)(uint32_t)>(s.base+RoomWakeRva)(id);return true;}
 std::string installSkipLogos(discovery::Sampler& s){
@@ -853,5 +1142,37 @@ std::string installTitleObservation(discovery::Sampler&){return "the title menu 
 void uninstallTitleObservation(){}
 bool titleObservationArmed(){return false;}
 ObserveStatus titleObservation(const discovery::Sampler&,uint64_t){ObserveStatus out;out.why="requires_game";return out;}
+NewGameDispatchInput buildLiveNewGameDispatchInput(const discovery::Sampler& s,const Coordinator& coord,
+                                                   const ui::State& u,uint64_t nowMs,bool applyEnabled,
+                                                   bool disposableOptIn,bool automaticInvocation,
+                                                   uint64_t requestedNonce){
+    NewGameDispatchInput in;
+#ifdef COOP_RELEASE
+    in.releaseBuild=true;
+#else
+    in.releaseBuild=false;
 #endif
+    in.titleFlowEnabled=coord.enabled();
+    in.applyEnabled=applyEnabled;
+    in.disposableOptIn=disposableOptIn;
+    in.automaticInvocation=automaticInvocation;
+    in.runtimeProofVerified=NewGameRuntimeProofVerified;
+    in.titleReady=newGameTitleReady(s);
+    in.textSizePanel=isNewGameTextSizePanel(u);
+    in.coord=coord.newGameState(double(nowMs));
+    in.requestedNonce=requestedNonce;
+    in.observe.pinnedBuild=titleMenuPinsDiffer(s).empty()&&newGamePinsDiffer(s).empty();
+    in.observe.gameModuleNull=in.titleReady;
+    in.observe.titlePage=isTitleUi(u,false,true);
+    return in;
+}
+#endif
+NewGameDispatchVerdict dispatchNewGameNative(NewGameLaunchAdapter& adapter,const discovery::Sampler& s,
+                                             const Coordinator& coord,const ui::State& u,uint64_t nowMs,
+                                             bool applyEnabled,bool disposableOptIn,bool automaticInvocation,
+                                             uint64_t requestedNonce,const NewGameLaunchAdapter::Invoker& invoker){
+    adapter.syncEpoch(coord.epochGeneration());
+    const auto in=buildLiveNewGameDispatchInput(s,coord,u,nowMs,applyEnabled,disposableOptIn,automaticInvocation,requestedNonce);
+    return adapter.dispatch(in,invoker);
+}
 }

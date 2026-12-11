@@ -1948,7 +1948,7 @@ struct Runtime final {
     mod::orderhide::Follow ohFollow;std::function<void(uint64_t,bool)> ohSet;bool ohTried=false,ohOn=false;std::string ohWhy;
     mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;
     std::optional<mod::titleflow::Spec> ssLoadSpec;mod::AutoContinue autoLoadPace;
-    mod::titleflow::Coordinator tfCoord;bool tfInit=false,tfGateTried=false,tfOnTitle=false;std::string tfWhy;
+    mod::titleflow::Coordinator tfCoord;mod::titleflow::NewGameLaunchAdapter tfNewGameAdapter;bool tfInit=false,tfGateTried=false,tfOnTitle=false;std::string tfWhy;
     void tickStorySmall(uint64_t now);void runStorySmallLab(const std::string& text,bool gameContext);
     void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();

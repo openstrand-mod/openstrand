@@ -457,8 +457,8 @@ int main() {
         assert(refused(withKeys(token,"\"order_gate_wide_s\":301"))&&refused(withKeys(token,"\"order_gate\":false,\"order_gate_apply\":true"))&&refused(withKeys(token,"\"order_hide\":false,\"order_hide_apply\":true"))&&refused(withKeys(token,"\"subtitle_relay\":false,\"subtitle_relay_apply\":true")));
         assert(refused(withKeys(online,"\"order_gate\":true"))&&refused(withKeys(online,"\"order_hide\":true"))&&refused(withKeys(online,"\"subtitle_relay\":true"))&&refused(withKeys(online,"\"setting_match\":true")));
         assert(mod::parseConfig(withKeys(token,"\"auto_load\":\"3 12\"")).autoLoad=="3 12"&&refused(withKeys(token,"\"auto_load\":3"))&&mod::parseConfig(withKeys(token,"\"skip_logos\":true")).skipLogos);
-        // Opt-in B9 title flow (title_flow, title_flow_apply, title_flow_session): all off by default, preserves existing flow outside opt-in.
-        assert(!g.titleFlow&&!g.titleFlowApply&&g.titleFlowSession.empty());
+        // Opt-in B9 title flow (title_flow, title_flow_apply, title_flow_newgame_lab, title_flow_session): all off by default, preserves existing flow outside opt-in.
+        assert(!g.titleFlow&&!g.titleFlowApply&&!g.titleFlowNewGameLab&&g.titleFlowSession.empty());
         assert(mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlow&&!mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlowApply);
         assert(mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_session\":\"camp-a\"")).titleFlowApply&&mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_session\":\"camp-a\"")).titleFlowSession=="camp-a");
         assert(refused(withKeys(online,"\"title_flow\":true"))&&refused(withKeys(game,"\"title_flow\":true"))&&refused(withKeys(token,"\"title_flow\":1")));
@@ -467,6 +467,12 @@ int main() {
         assert(refused(withKeys(online,"\"strand_token\":\"a-b\",\"title_flow\":true")));
         assert(refused(withKeys(withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77\""),"\"strand_token\":\"abcDEF123\",\"title_flow\":true")));
         assert(refused(withKeys(token,"\"title_flow_apply\":true"))&&refused(withKeys(token,"\"title_flow\":false,\"title_flow_apply\":true")));
+        assert(refused(withKeys(token,"\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":1")));
+#ifdef COOP_RELEASE
+        assert(refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":true")));
+#else
+        assert(mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":true")).titleFlowNewGameLab);
+#endif
         assert(refused(withKeys(token,"\"title_flow_session\":1"))&&refused(withKeys(token,"\"title_flow_session\":\"bad\\nname\""))&&refused(withKeys(token,"\"title_flow_session\":\""+std::string(65,'a')+"\"")));}
        {auto d2=mod::parseConfig(token);assert(d2.cutsceneState&&d2.storyTimers);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_state\":false")).cutsceneState&&!mod::parseConfig(withKeys(token,"\"story_timers\":false")).storyTimers);

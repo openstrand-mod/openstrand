@@ -22,6 +22,11 @@ struct NewGameFake {
     uint64_t updateSlot=0;   // 0: the pinned Update; else what the vtable slot holds
     // The UI hub chain the New Game accept's input lock goes through: U -> [U+0x158] -> flags at +0x20, bit 3.
     uint64_t uiHub=0x5000,uiLocks=0x6000,uiLockFlags=0;bool uiHubVtableOk=true;
+    // Live DSUITitleMenuFunction fake object for read-only pre-accept field inspection (no title-memory writes).
+    uint64_t titleObj=0x9000,titleCueArg=0x9110,titleFadeTarget=0x90a0,titleFadeOwner=0x9050,titleFadeCallback=0x90d0;
+    bool titleVtableOk=true,titleFadeOwnerReadable=true;
+    int8_t titleStartType=0;
+    uint8_t titleDiff=3;
     bool read(uint64_t at,void* out,size_t n){
         auto copy=[&](const std::vector<uint8_t>& v){if(n>v.size())return false;std::memcpy(out,v.data(),n);return true;};
         if(at==base+mod::titleflow::TitleUpdateRva)return copy(update);
@@ -50,6 +55,15 @@ struct NewGameFake {
         if(uiHub&&at==uiHub){uint64_t v=uiHubVtableOk?base+mod::game::UIHub::Vtable:0;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         if(uiHub&&at==uiHub+mod::game::UIHub::InputLock){if(n>8)return false;std::memcpy(out,&uiLocks,n);return true;}
         if(uiLocks&&at==uiLocks+mod::game::UIHub::InputLockFlags){if(n>8)return false;std::memcpy(out,&uiLockFlags,n);return true;}
+        if(titleObj&&at==titleObj){uint64_t v=titleVtableOk?base+mod::titleflow::TitleMenuVtableRva:0x1234;if(n>8)return false;std::memcpy(out,&v,n);return true;}
+        if(titleObj&&at==titleObj+mod::titleflow::TitleStartType){if(n>1)return false;std::memcpy(out,&titleStartType,n);return true;}
+        if(titleObj&&at==titleObj+mod::titleflow::TitleDifficulty){if(n>1)return false;std::memcpy(out,&titleDiff,n);return true;}
+        if(titleObj&&at==titleObj+mod::titleflow::TitleCueArg){if(n>8)return false;std::memcpy(out,&titleCueArg,n);return true;}
+        if(titleObj&&at==titleObj+mod::titleflow::TitleFadeTarget){if(n>8)return false;std::memcpy(out,&titleFadeTarget,n);return true;}
+        if(titleObj&&at==titleObj+mod::titleflow::TitleFadeOwner){if(n>8)return false;std::memcpy(out,&titleFadeOwner,n);return true;}
+        if(titleFadeOwner&&at==titleFadeOwner+mod::titleflow::TitleFadeOwnerSlot){
+            if(!titleFadeOwnerReadable||n>8)return false;
+            std::memcpy(out,&titleFadeCallback,n);return true;}
         std::memset(out,0xcc,n);return true;
     }
     mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},base);s.sections={{base,0x4000000,true}};return s;}
@@ -362,4 +376,222 @@ static void titleNewGameObserve(){
      CHECK(t.find("ng_same_instance=1 ng_lock=1 ng_lock_seen=1 ng_world=1 ng_flow_ms=123")!=std::string::npos);
      o.lockKnown=false;CHECK(observeStatusText(o).find("ng_lock=?")!=std::string::npos);}
 }
-int main(){title();titleObserve();titleNewGameObserve();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+static void titleNewGameAdapter(){
+    using namespace mod::titleflow;
+    // 1. Strict nonce parser for lab commands: 1..TitleNonceMost only; rejects 0, signs, overflow, non-digits.
+    CHECK(parseNewGameNonce("1")==1u&&parseNewGameNonce(" 42 ")==42u&&parseNewGameNonce("4294967295")==4294967295u);
+    CHECK(!parseNewGameNonce("")&&!parseNewGameNonce("   ")&&!parseNewGameNonce("0")&&!parseNewGameNonce("-1")&&
+          !parseNewGameNonce("+1")&&!parseNewGameNonce("4294967296")&&!parseNewGameNonce("99999999999999")&&
+          !parseNewGameNonce("1 2")&&!parseNewGameNonce("1a")&&!parseNewGameNonce("abc"));
+
+    // 2. Ordinary New Game preparation: text-size (+0xB8) panel classifier (page 8, focusRead, no dialog, font-size words).
+    //    The focus names are the ones the live smoke saw: itm_title_menu_fontsize_large on the text-size panel and
+    //    itm_title_menu_difficulty_normal on the difficulty panel.
+    auto makeTitleUi=[](const char* focusName,const char* focusText,uint64_t dialogTag=0){
+        mod::ui::State u;
+        u.menuKnown=true;u.page=0x2000;u.pageId=TitlePageId;u.inWorld=false;
+        u.focusRead=true;u.focusKnown=true;u.focusTag=0x3000;u.dialogTag=dialogTag;
+        u.focusName=focusName;u.focusText=focusText;
+        return u;
+    };
+    const auto fontPanel=makeTitleUi("itm_title_menu_fontsize_large","Large|Large");
+    CHECK(isNewGameTextSizePanel(fontPanel));
+    CHECK(isNewGameTextSizePanel(makeTitleUi("itm_font_size_normal","Normal")));
+    CHECK(!isNewGameTextSizePanel(makeTitleUi("itm_continue","Continue|Continue")));
+    CHECK(!isNewGameTextSizePanel(makeTitleUi("itm_new_game","New Game|New Game")));
+    CHECK(!isNewGameTextSizePanel(makeTitleUi("itm_title_menu_difficulty_normal","Normal|Normal")));
+    CHECK(!isNewGameTextSizePanel(makeTitleUi("itm_font_size_normal","Normal",0x4000)));   // modal dialog still open
+    {auto u=fontPanel;u.focusRead=false;CHECK(!isNewGameTextSizePanel(u));}
+    {auto u=fontPanel;u.focusKnown=false;CHECK(!isNewGameTextSizePanel(u));}
+    {auto u=fontPanel;u.inWorld=true;CHECK(!isNewGameTextSizePanel(u));}
+    {auto u=fontPanel;u.pageId=SaveLoadPageId;CHECK(!isNewGameTextSizePanel(u));}
+
+    // 3. Read-only pre-accept DSUITitleMenuFunction state inspection (zero title-memory writes).
+    NewGameFake fake;
+    const auto s=fake.sampler();
+    {const auto ts=readNewGameTitleState(s,fake.titleObj);
+     CHECK(ts.readable&&ts.instance==fake.titleObj&&ts.vtable==fake.base+TitleMenuVtableRva&&
+           ts.startType==0&&ts.difficultyKnown&&ts.difficulty==3&&
+           ts.cueArg==fake.titleCueArg&&ts.fadeTarget==fake.titleFadeTarget&&
+           ts.fadeOwner==fake.titleFadeOwner&&ts.fadeCallback==fake.titleFadeCallback&&
+           ts.lockKnown&&!ts.lockHeld);}
+    {NewGameFake bad=fake;bad.titleVtableOk=false;CHECK(!readNewGameTitleState(bad.sampler(),bad.titleObj).readable);}
+    {NewGameFake bad=fake;bad.titleFadeOwnerReadable=false;CHECK(!readNewGameTitleState(bad.sampler(),bad.titleObj).readable);}
+    CHECK(!readNewGameTitleState(s,0).readable);
+
+    // 4. Coordinator integration: host starts New Game (difficulty 3, nonce 1), guest readies explicitly.
+    const int64_t sess=sessionKeyOf("ng-adapter");
+    Coordinator host(true,sess),guest(true,sess);
+    host.hearEpoch("srv1");guest.hearEpoch("srv1");
+    host.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);
+    guest.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,2),1000);
+    guest.hear(titleMsg(sess,of::TitleWaiting,0,10,true,false,1),1000);
+    (void)host.step(true,false,1000);
+    (void)guest.step(true,false,1000);
+    CHECK(host.startNewGame(3,2000).empty());
+    (void)host.step(true,false,2000);
+    guest.hear(titleMsg(sess,of::TitleStartNewGame,1,10,true,false,10,0,3),2100);
+    (void)guest.step(true,false,2100);
+
+    // Helper building a fully satisfied NewGameDispatchInput (for post-proof testing) from guest + fake.
+    auto makeValidInput=[&](const Coordinator& c,double nowMs,bool withProof){
+        NewGameDispatchInput in;
+        in.releaseBuild=false;
+        in.titleFlowEnabled=c.enabled();
+        in.applyEnabled=true;
+        in.disposableOptIn=true;
+        in.automaticInvocation=false;
+        in.runtimeProofVerified=withProof;
+        in.titleReady=newGameTitleReady(s);
+        in.textSizePanel=isNewGameTextSizePanel(fontPanel);
+        in.acceptAlreadyLatched=false;
+        in.coord=c.newGameState(nowMs);
+        in.observe.armed=true;in.observe.observed=true;in.observe.gameModuleNull=true;in.observe.titlePage=true;
+        in.observe.pinnedBuild=true;in.observe.vtableMatches=true;
+        in.observe.instance=fake.titleObj;in.observe.lastMs=uint64_t(nowMs-50);in.observe.nowMs=uint64_t(nowMs);
+        in.titleState=readNewGameTitleState(s,fake.titleObj);
+        in.requestedNonce=in.coord.directiveNonce;
+        return in;
+    };
+
+    // Unreadied guest MUST abort with LocalNotReady even if every other prerequisite is ready.
+    {const auto in=makeValidInput(guest,2100,true);
+     const auto v=validateNewGameDispatch(in);
+     CHECK(!v.allow&&v.abort==NewGameAbort::LocalNotReady);}
+
+    // Guest explicitly readies for synchronized New Game.
+    CHECK(guest.readyNewGame(3,2200).empty());
+    (void)guest.step(true,false,2200);
+    const auto baseValid=makeValidInput(guest,2250,true);
+    CHECK(validateNewGameDispatch(baseValid).allow);
+
+    // Real production default: NewGameRuntimeProofVerified is false -> MUST fail closed and label unresolved prerequisites.
+    CHECK(!NewGameRuntimeProofVerified);
+    {auto in=makeValidInput(guest,2250,NewGameRuntimeProofVerified);
+     const auto v=validateNewGameDispatch(in);
+     CHECK(!v.allow&&v.abort==NewGameAbort::RuntimeProofMissing);
+     CHECK(v.detail.find("ng_lock_seen")!=std::string::npos&&
+           v.detail.find("0x131")!=std::string::npos&&
+           v.detail.find("OnPressAcceptFontSize")!=std::string::npos);}
+
+    // Live helper always keeps runtimeProofVerified=false and never invokes on host/unproved builds.
+    {NewGameLaunchAdapter liveAd;
+     int calls=0;
+     const auto v=dispatchNewGameNative(liveAd,s,guest,fontPanel,2250,true,true,false,1,
+                                        [&](uint64_t){++calls;return true;});
+     CHECK(!v.allow&&calls==0&&liveAd.dispatchedNonce()==0);}
+
+    // Every single guard must abort cleanly and never allow dispatch:
+    // Release build
+    {auto in=baseValid;in.releaseBuild=true;const auto v=validateNewGameDispatch(in);
+     CHECK(!v.allow&&v.abort==NewGameAbort::ReleaseBuild);}
+    // Opt-in off (any of the three flags off)
+    {auto in=baseValid;in.disposableOptIn=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::OptInOff);}
+    {auto in=baseValid;in.applyEnabled=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::OptInOff);}
+    {auto in=baseValid;in.titleFlowEnabled=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::OptInOff);}
+    // Automatic invocation disabled
+    {auto in=baseValid;in.automaticInvocation=true;const auto v=validateNewGameDispatch(in);
+     CHECK(!v.allow&&v.abort==NewGameAbort::AutomaticDisabled);}
+    // Wrong phase (waiting, gate_load, allow_load, off-title, in-world, no directive)
+    {auto in=baseValid;in.coord.directivePhase=of::TitleWaiting;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::WrongPhase);}
+    {auto in=baseValid;in.coord.directivePhase=of::TitleGateLoad;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::WrongPhase);}
+    {auto in=baseValid;in.coord.directivePhase=of::TitleAllowLoad;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::WrongPhase);}
+    {auto in=baseValid;in.coord.hasDirective=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::WrongPhase);}
+    {auto in=baseValid;in.coord.onTitle=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::WrongPhase);}
+    {auto in=baseValid;in.coord.inWorld=true;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::WrongPhase);}
+    // Malformed / mismatched / cancelled nonce
+    {auto in=baseValid;in.requestedNonce=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::MalformedNonce);}
+    {auto in=baseValid;in.requestedNonce=uint64_t(of::TitleNonceMost)+1;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::MalformedNonce);}
+    {auto in=baseValid;in.requestedNonce=2;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::MalformedNonce);}
+    {auto in=baseValid;in.coord.directiveNonce=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::MalformedNonce);}
+    {auto in=baseValid;in.coord.cancelledNonce=1;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::MalformedNonce);}
+    // Duplicate nonce
+    {auto in=baseValid;in.dispatchedNonce=1;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::DuplicateNonce);}
+    // Invalid difficulty
+    {auto in=baseValid;in.coord.directiveDifficulty=5;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::InvalidDifficulty);}
+    // Unpinned build & not on title
+    {auto in=baseValid;in.observe.pinnedBuild=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::BuildNotPinned);}
+    {auto in=baseValid;in.titleReady=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::NotOnTitle);}
+    // Stale / invalid / drifted instance
+    {auto in=baseValid;in.observe.armed=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    {auto in=baseValid;in.observe.observed=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    {auto in=baseValid;in.observe.instance=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    {auto in=baseValid;in.observe.vtableMatches=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    {auto in=baseValid;in.observe.lastMs=0;in.observe.nowMs=TitleObserveCurrentMs+1;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    {auto in=baseValid;in.observe.lastMs=5000;in.observe.nowMs=4999;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    {auto in=baseValid;in.titleState.instance=fake.titleObj+0x10;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::StaleInstance);}
+    // Ordinary New Game preparation: not on text-size panel
+    {auto in=baseValid;in.textSizePanel=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::NotTextSizePanel);}
+    // Title object state: already started, unreadable, null cue/fade/owner/callback
+    {auto in=baseValid;in.acceptAlreadyLatched=true;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
+    {auto in=baseValid;in.titleState.startType=1;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
+    {auto in=baseValid;in.titleState.startType=3;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::FlowAlreadyStarted);}
+    {auto in=baseValid;in.titleState.readable=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
+    {auto in=baseValid;in.titleState.cueArg=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
+    {auto in=baseValid;in.titleState.fadeTarget=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
+    {auto in=baseValid;in.titleState.fadeOwner=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
+    {auto in=baseValid;in.titleState.fadeCallback=0;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::TitleStateUnready);}
+    // Difficulty byte [this+0x131] must match coordinated difficulty (no guessing/overwriting)
+    {auto in=baseValid;in.titleState.difficultyKnown=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::DifficultyNotConfirmed);}
+    {auto in=baseValid;in.titleState.difficulty=2;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::DifficultyNotConfirmed);}
+    // Input lock (ea480546): must be known and not held
+    {auto in=baseValid;in.titleState.lockKnown=false;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::InputLockHeld);}
+    {auto in=baseValid;in.titleState.lockHeld=true;CHECK(validateNewGameDispatch(in).abort==NewGameAbort::InputLockHeld);}
+
+    // 5. Smallest guarded dispatch seam: single-shot dispatch, no-invoker/failed-invoker safety, and epoch reset.
+    {NewGameLaunchAdapter ad;
+     ad.syncEpoch(guest.epochGeneration());
+     // Empty invoker fails closed without latching dispatchedNonce.
+     auto v0=ad.dispatch(baseValid,{});
+     CHECK(!v0.allow&&v0.abort==NewGameAbort::NoInvoker&&ad.dispatchedNonce()==0);
+     // Failing invoker does not latch dispatchedNonce.
+     int calls=0;uint64_t calledWith=0;
+     auto vFail=ad.dispatch(baseValid,[&](uint64_t inst){++calls;calledWith=inst;return false;});
+     CHECK(!vFail.allow&&vFail.abort==NewGameAbort::InvokeFailed&&calls==1&&calledWith==fake.titleObj&&ad.dispatchedNonce()==0);
+     // Passing invoker fires ONCE with the verified live instance and latches dispatchedNonce.
+     calls=0;calledWith=0;
+     auto vOk=ad.dispatch(baseValid,[&](uint64_t inst){++calls;calledWith=inst;return true;});
+     CHECK(vOk.allow&&vOk.abort==NewGameAbort::None&&vOk.instance==fake.titleObj&&vOk.nonce==1&&vOk.difficulty==3);
+     CHECK(calls==1&&calledWith==fake.titleObj&&ad.dispatchedNonce()==1);
+     // Repeat dispatch of the same nonce MUST abort with DuplicateNonce and never call again.
+     auto vDup=ad.dispatch(baseValid,[&](uint64_t){++calls;return true;});
+     CHECK(!vDup.allow&&vDup.abort==NewGameAbort::DuplicateNonce&&calls==1);
+     // Aborted guard call never touches invoker.
+     auto bad=baseValid;bad.requestedNonce=99;
+     auto vBad=ad.dispatch(bad,[&](uint64_t){++calls;return true;});
+     CHECK(!vBad.allow&&vBad.abort==NewGameAbort::MalformedNonce&&calls==1);
+     // Server restart (epoch change) resets both Coordinator and adapter dispatchedNonce.
+     guest.hearEpoch("srv2");
+     ad.syncEpoch(guest.epochGeneration());
+     CHECK(ad.dispatchedNonce()==0);}
+
+    // 6. Existing Continue/Load gating is completely preserved even alongside an active/cancelled New Game adapter.
+    {CHECK(host.cancel(3000).empty());
+     (void)host.step(true,false,3000);
+     CHECK(host.gateLoad(3100).empty());
+     (void)host.step(true,false,3100);
+     guest.hear(titleMsg(sess,of::TitleWaiting,0,10,true,false,100),3100);
+     guest.hear(titleMsg(sess,of::TitleGateLoad,2,10,true,false,101),3100);
+     auto gsGate=guest.step(true,false,3100);
+     CHECK(gsGate.gate.gating&&!gsGate.gate.allowed);
+     LoadInput li;li.enabled=true;li.gating=gsGate.gate.gating;li.allowed=gsGate.gate.allowed;li.requested=ContinueSpec;
+     CHECK(!decideLoad(li).allow&&decideLoad(li).why==GateWhy::WaitingForLeader);
+     guest.hear(titleMsg(sess,of::TitleAllowLoad,3,10,true,false,102,0,255,15,255),3200);
+     auto gsAllow=guest.step(true,false,3200);
+     CHECK(!gsAllow.gate.gating&&gsAllow.gate.allowed&&gsAllow.triggerLoad&&gsAllow.loadSpec==ContinueSpec);
+     // And attempting New Game launch during AllowLoad aborts with WrongPhase.
+     auto inAllow=makeValidInput(guest,3250,true);
+     CHECK(!validateNewGameDispatch(inAllow).allow&&validateNewGameDispatch(inAllow).abort==NewGameAbort::WrongPhase);}
+
+    // 7. Status text formatting: preserves exact "ng_adapter=off" when opt-in is off; emits full diagnostics when opted in.
+    {const auto v=validateNewGameDispatch(makeValidInput(guest,2250,false));
+     const auto ts=readNewGameTitleState(s,fake.titleObj);
+     CHECK(adapterStatusText(false,v,true,ts)=="ng_adapter=off");
+     const auto verbose=adapterStatusText(true,v,true,ts);
+     CHECK(verbose.find("ng_adapter=disposable_no_auto")==0);
+     CHECK(verbose.find("ng_launch_ready=0")!=std::string::npos);
+     CHECK(verbose.find("ng_panel_fontsize=1")!=std::string::npos);
+     CHECK(verbose.find("ng_start_type_now=0 ng_diff_byte=3")!=std::string::npos);
+     CHECK(verbose.find("ng_lock_now=0")!=std::string::npos);}
+}
+int main(){title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

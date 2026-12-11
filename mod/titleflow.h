@@ -59,9 +59,17 @@ constexpr uint64_t TitleMenuVtableRva=0x3e94be8,TitleUpdateRva=0x3278ab0;
 constexpr uint64_t TitleUpdateSlot=14;
 constexpr uint64_t TitleObserveCurrentMs=2000;   // an Update this recent means the recorded instance is live now
 // DSUITitleMenuFunction fields the New Game start reads/writes (build 13300582, size 0x148): OnPressAcceptFontSize
-// writes the start type 1 at +0x130 (FUN_14327b140 writes 3 for another flow), after starting the root fade with
-// [this+0xa0] and [[this+0x50]+0xd0]; OnStartGameFlowImpl reads +0x130 and its 1 branch starts the "ds_world" asset.
-constexpr uint64_t TitleStartType=0x130,TitleFadeTarget=0xa0,TitleFadeOwner=0x50;
+// reads [this+0x110] for the start cue (0x3284870), starts the root fade with [this+0xa0] and [[this+0x50]+0xd0],
+// writes the start type 1 at +0x130 (FUN_14327b140 writes 3 for another flow), takes the UI input lock, and writes
+// [this+0x131] as profile difficulty type 6 (0x2dcf930); OnStartGameFlowImpl reads +0x130 and its 1 branch starts the
+// "ds_world" asset. Read-only: OpenStrand never writes or guesses title-menu fields.
+constexpr uint64_t TitleStartType=0x130,TitleDifficulty=0x131,TitleFadeTarget=0xa0,TitleFadeOwner=0x50,
+    TitleFadeOwnerSlot=0xd0,TitleCueArg=0x110;
+// Exact live runtime proof gate for direct native OnPressAcceptFontSize (0x3279dd0) invocation. Remains false (keeping
+// live dispatch and automatic invocation fail-closed) until a disposable run proves: (1) input-lock latch ng_lock_seen=1
+// live, (2) pre-accept fields [this+0x130]==0, [this+0x131]==difficulty, [this+0x110]!=0 and [[this+0x50]+0xd0]!=0 on the
+// text-size panel, and (3) a guarded direct call to 0x3279dd0 from that panel.
+constexpr bool NewGameRuntimeProofVerified=false;
 
 struct Spec {
     uint32_t type=0,index=0;
@@ -172,6 +180,19 @@ public:
     std::string allowLoad(std::optional<Spec> slot,double nowMs);
     std::string cancel(double nowMs);
 
+    struct NewGameCoordView {
+        bool enabled=false,onTitle=false,inWorld=false;
+        Phase localPhase=world::orderflags::TitleIdle;
+        bool localDirecting=false,localReady=false;
+        bool hasDirective=false;
+        Phase directivePhase=world::orderflags::TitleIdle;
+        uint32_t directiveNonce=0;
+        uint8_t directiveDifficulty=uint8_t(world::orderflags::TitleDiffNone);
+        uint32_t cancelledNonce=0,executedNewGameNonce=0;
+    };
+    // Read-only snapshot of coordinator state for the synchronized New Game launch adapter (no state mutation).
+    NewGameCoordView newGameState(double nowMs) const;
+    uint64_t epochGeneration() const {return epochGen_;}
     // Advance one tick on the game thread.
     Step step(bool onTitle,bool inWorld,double nowMs);
     std::string describe(double nowMs) const;
@@ -197,6 +218,7 @@ private:
     uint32_t executedLoadNonce_=0;
     uint32_t cancelledNonce_=0;
     uint32_t notedNewGameNonce_=0;
+    uint64_t epochGen_=0;
     std::string epoch_;              // the server process the state above came from ("" before the first answer)
     bool epochReset_=false;          // the next step says a restart was seen
     std::map<int64_t,PeerState> peers_;
@@ -315,6 +337,97 @@ struct NewGameLockInput {
 // frontend; `seen` must stay true after the flow end starts the world module (the status read no longer reaches the
 // lock there). True only when this call newly latched it.
 bool latchNewGameLock(bool& seen,const NewGameLockInput&);
+
+// ---- B9 Synchronized New Game native launch adapter (explicit disposable opt-in, automatic invocation disabled) ------
+// Strict decimal nonce parser for lab commands (`titleflow launch NONCE`): accepts 1..TitleNonceMost only; rejects 0,
+// signs, non-digits, overflow and trailing tokens.
+std::optional<uint32_t> parseNewGameNonce(const std::string&);
+// True only when the UI reader (read with focus=true) proves ordinary New Game preparation has reached the text-size
+// (+0xB8) panel inside TitleMenu (page 8, no modal dialog open, focused text-size element).
+bool isNewGameTextSizePanel(const ui::State&);
+// Read-only snapshot of the exact DSUITitleMenuFunction fields OnPressAcceptFontSize (0x3279dd0) reads/writes, plus the
+// bounded UIHub input lock. Never writes title memory and never calls the game; only call on a validated live instance.
+struct NewGameTitleState {
+    bool readable=false;
+    uint64_t instance=0,vtable=0;
+    int startType=-1;                                                     // [this+0x130]: 0 idle, 1 New Game, 3 other flow
+    bool difficultyKnown=false;
+    uint8_t difficulty=uint8_t(world::orderflags::TitleDiffNone);         // [this+0x131]: profile difficulty passed to 0x2dcf930
+    uint64_t cueArg=0;                                                    // [this+0x110]: start cue arg to 0x3284870
+    uint64_t fadeTarget=0,fadeOwner=0,fadeCallback=0;                     // [this+0xa0], [this+0x50], [[this+0x50]+0xd0]
+    bool lockKnown=false,lockHeld=false;                                  // UIHub input lock (readTitleInputLock)
+};
+NewGameTitleState readNewGameTitleState(const discovery::Sampler&,uint64_t instance);
+// Human-readable list of the exact runtime proofs still missing before direct native OnPressAcceptFontSize invocation.
+std::string unresolvedNewGamePrerequisites();
+
+enum class NewGameAbort : uint8_t {
+    None,ReleaseBuild,OptInOff,AutomaticDisabled,WrongPhase,LocalNotReady,MalformedNonce,DuplicateNonce,
+    InvalidDifficulty,BuildNotPinned,NotOnTitle,StaleInstance,NotTextSizePanel,TitleStateUnready,
+    FlowAlreadyStarted,DifficultyNotConfirmed,InputLockHeld,RuntimeProofMissing,NoInvoker,InvokeFailed
+};
+const char* newGameAbortCode(NewGameAbort);
+const char* newGameAbortText(NewGameAbort);
+
+struct NewGameDispatchInput {
+    bool releaseBuild=false;          // true in COOP_RELEASE (disposable opt-in always refused)
+    bool titleFlowEnabled=false;      // config.titleFlow
+    bool applyEnabled=false;          // config.titleFlowApply
+    bool disposableOptIn=false;       // config.titleFlowNewGameLab (explicit disposable opt-in)
+    bool automaticInvocation=true;    // automatic invocation stays disabled until exact live runtime proof exists
+    bool runtimeProofVerified=false;  // false in live builds while NewGameRuntimeProofVerified is false
+    bool titleReady=false;            // newGameTitleReady(s): GameModule==null and app vtable non-null
+    bool textSizePanel=false;         // isNewGameTextSizePanel(ui): ordinary New Game prep at text-size panel
+    bool acceptAlreadyLatched=false;  // native accept or input-lock latch already seen on this title
+    Coordinator::NewGameCoordView coord{};
+    ObserveInput observe{};           // live DSUITitleMenuFunction observation (validated via validateTitleObservation)
+    NewGameTitleState titleState{};   // read-only fields of the observed title instance + input lock
+    uint64_t requestedNonce=0;        // explicit nonce (1..TitleNonceMost, must match coord.directiveNonce)
+    uint32_t dispatchedNonce=0;       // highest nonce already dispatched in this epoch (at-most-once guard)
+};
+struct NewGameDispatchVerdict {
+    bool allow=false;
+    NewGameAbort abort=NewGameAbort::OptInOff;
+    uint64_t instance=0;
+    uint32_t nonce=0;
+    uint8_t difficulty=uint8_t(world::orderflags::TitleDiffNone);
+    std::string detail;
+};
+NewGameDispatchVerdict validateNewGameDispatch(const NewGameDispatchInput&);
+
+// Smallest guarded single-shot dispatch seam: evaluates every prerequisite fail-closed, invokes the bound callback at
+// most once per monotonic nonce with the verified live `this` pointer, and resets its dispatched nonce on epoch change.
+class NewGameLaunchAdapter {
+public:
+    using Invoker=std::function<bool(uint64_t instance)>;
+    void reset(){dispatchedNonce_=0;epochGen_=0;last_=NewGameDispatchVerdict{};}
+    void syncEpoch(uint64_t epochGen){if(epochGen!=epochGen_){epochGen_=epochGen;dispatchedNonce_=0;}}
+    uint32_t dispatchedNonce() const {return dispatchedNonce_;}
+    const NewGameDispatchVerdict& lastVerdict() const {return last_;}
+    NewGameDispatchVerdict evaluate(NewGameDispatchInput in) const {
+        in.dispatchedNonce=dispatchedNonce_;
+        return validateNewGameDispatch(in);
+    }
+    NewGameDispatchVerdict dispatch(NewGameDispatchInput in,const Invoker& invoke);
+private:
+    uint32_t dispatchedNonce_=0;
+    uint64_t epochGen_=0;
+    NewGameDispatchVerdict last_{};
+};
+
+// Assemble a read-only dispatch input from live game/coordinator/UI state (runtimeProofVerified is always
+// NewGameRuntimeProofVerified=false; dereferences the title instance ONLY when the observation is currently valid).
+NewGameDispatchInput buildLiveNewGameDispatchInput(const discovery::Sampler&,const Coordinator&,const ui::State&,
+    uint64_t nowMs,bool applyEnabled,bool disposableOptIn,bool automaticInvocation,uint64_t requestedNonce);
+// Run the guarded adapter on live state; without live runtime proof (NewGameRuntimeProofVerified=false) this always
+// fails closed without calling the game.
+NewGameDispatchVerdict dispatchNewGameNative(NewGameLaunchAdapter&,const discovery::Sampler&,const Coordinator&,
+    const ui::State&,uint64_t nowMs,bool applyEnabled,bool disposableOptIn,bool automaticInvocation,
+    uint64_t requestedNonce,const NewGameLaunchAdapter::Invoker& invoker={});
+// Status tokens for `titleflow status` / `titleflow adapter`: returns "ng_adapter=off" when disposableOptIn is false
+// (preserving the existing status format), or detailed readiness/prerequisite tokens when opted in or inspected.
+std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&,bool textSizePanel,
+    const NewGameTitleState&,bool verbose=false);
 
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);
