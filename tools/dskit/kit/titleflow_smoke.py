@@ -65,7 +65,7 @@ this kit (game-free plan and fake-game tests only); the exact dialog button name
 panel order are static RE only; synchronized New Game; the host's release reaching a guest that does not run the
 coordinator's own authorized load. Port: 48023; the server's own loopback port pair.
 """
-from feature_smoke import entry
+from feature_smoke import entry, parallel
 import os
 import re
 import sys
@@ -644,8 +644,8 @@ def run_newgame_paired():
                          bool(again) and again.group(1) == 'aborted'
                          and again.group(2) in ('lab_proof_used', 'duplicate_nonce'))
 
-        # Independent readback of each copy's own accept, input lock and world.
-        for slot in (1, 0):
+        def read_native_world(slot):
+            # Capture both native world starts before waiting for either game's first-run menus or intro.
             flow = flows[slot]
 
             def accepted(flow=flow):
@@ -669,8 +669,12 @@ def run_newgame_paired():
             live.require(f'newgame_paired_world_s{slot}', world)
             check(f'newgame_paired_flow_ms_s{slot}', bool(re.search(r'\bng_flow_ms=[1-9]\d*\b', world or '')))
             check(f'newgame_paired_lock_final_s{slot}', flow.seen_lock or 'ng_lock_seen=1' in (world or ''))
-            # The status world and the game's own UI line are read independently; a long load is not a failure.
-            check(f'newgame_paired_in_world_s{slot}', wait_for_paired_gameplay(slot))
+
+        parallel(lambda slot=slot: read_native_world(slot) for slot in (0, 1))
+        gameplay = parallel(lambda slot=slot: wait_for_paired_gameplay(slot) for slot in (0, 1))
+        for slot, state in enumerate(gameplay):
+            report[f'newgame_paired_gameplay_ui_s{slot}'] = state or ''
+            check(f'newgame_paired_in_world_s{slot}', state)
 
         # No fifth Enter on either copy: the direct call replaced the text-size accept.
         for slot in (0, 1):
