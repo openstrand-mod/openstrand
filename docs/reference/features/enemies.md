@@ -325,9 +325,9 @@ space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK).
 
 ## Thrown items and war shells
 
-Status: In development (2026-12-11). Game-free coverage includes the war shell producer, the bounded receiver lifecycle,
-and opt-in visual placement for five cinematic props. Player throw capture, the exact war shell prop resource, and
-launcher freeze are planned.
+Status: In development (2026-12-12). Game-free coverage includes the war shell producer, the player throw sender for
+grenades and the multi-rod, the bounded receiver lifecycle, and opt-in visual placement for five cinematic props. The
+exact war shell prop resource and launcher freeze are planned.
 
 The channel is wired (`Runtime::tickThrows`, row "tickThrows" of the tick table, with `shot_sync`; `tickShots` hands every SHOTTED payload with the magic `TH`
 to `throwrules::Channel`, which decodes it strictly into the per-source table, and the samples a game queues go out as SHOT 118 in turn with the shots, one
@@ -335,16 +335,29 @@ shared rate: a shot goes first unless a throw is waiting and the last payload se
 producer (config `war_shells`, off by default): a detour on `0x2df9460` observes a valid launcher fire and always calls the original, reads the newest shell
 from the launcher unit's shell list after it, checks the DSShell (or known derived shell) vtable and tracks its root once a tick; `Runtime::tickWarShells` queues the flight as `TH`
 samples and `tickThrows` sends them. It does not freeze or suppress a fire: a game that is not the launcher's authority only stops sending, so every game's
-own launchers still fire natively and a screen can show both its own shells and the authority's. `tickThrows` also runs the receiver's bounded lifecycle every
-game tick, online or not, on the game-thread clock, and when `throw_props_apply` is enabled drives `throwprops::Manager` to place and clean up exact safe visual props. The detours on the other throwables and the launcher freeze are not built. The logs
-say `THROWS sent .. heard ..`, `THROWPROPS ...` (when `throw_props_apply` is on) and `WARSHELLS fires .. sent ..` every 30 s once anything is heard or sent. `mod/throwrules.h` holds the pure rules, tested
+own launchers still fire natively and a screen can show both its own shells and the authority's. The player throw sender is the channel's second producer (config
+`throw_send`, off by default): a detour on `0x291a750`, the one function in the pinned game that writes `DSThrowable+0x430`, always calls the original, checks the
+returned entity's `DSThrowable`/`DSJavelin` vtable and reads its weapon, ammo, thrower and root; `Runtime::tickThrowsSend` tracks the entity once a tick and queues
+only this game's own Sam's throws as `TH` samples. `tickThrows` also runs the receiver's bounded lifecycle every game tick, online or not, on the game-thread clock,
+and when `throw_props_apply` is enabled drives `throwprops::Manager` to place and clean up exact safe visual props. The launcher freeze and the other throwable
+sources (enemy and puppet throws, airplanes and fixed guns) are not built. The logs say `THROWS sent .. heard ..`, `THROWPROPS ...` (when `throw_props_apply` is on),
+`WARSHELLS fires .. sent ..` and `THROWSEND ejects .. sent ..` every 30 s once anything is heard or sent. `mod/throwrules.h` holds the pure rules, tested
 without a game (`throwrules_test.cpp`, 18 mutants, the channel's four and the lifecycle's four among them); `mod/throwprops.h` holds the receiver-only visual placement and cleanup rules, bounded manager and code pin (`throwprops_test.cpp`, 14 mutants); `mod/warshell.h` holds the fire's authoritative
-chain, the authority gate, the flight tracker and the observation detour (`warshell_test.cpp`, 12 mutants).
+chain, the authority gate, the flight tracker and the observation detour (`warshell_test.cpp`, 12 mutants); `mod/throwsend.h` holds the native ejector's chain, the
+own-authoritative gate, the flight tracker and the observation detour (`throwsend_test.cpp`, 14 mutants).
 
 - **Thrown items on the other screens.** Grenades, blood, electric, smoke and EX grenades, launcher shells, a MULE's spear and war shells are entities of
   their own, not bullets, so the shot replay does not carry them. The thrower's game streams the flight as samples inside the shot channel's
   payload (magic `TH`, no new wire type); the others draw a collision-off prop along the arc and never create a throwable, so a receiver cannot be hurt.
   One table per source, 16 throws a source, a stale throw ends after 1.5 s, a far one is not drawn.
+- **Opt-in player throw capture (`throw_send`, off by default).** `mod/throwsend.h` observes the native ejector `0x291a750` (the one writer of
+  `DSThrowable+0x430`) with an `R11_13` detour that always calls the original and never writes: after it returns, the hook reads the entity (vtable must be
+  `DSThrowable` `0x3d9c520` or `DSJavelin` `0x3e026c8`), `+0x430` weapon, `+0x431` ammo, `+0x358` thrower (`[+0x358]-0x20`) and the root at `+0xC8`.
+  `Runtime::tickThrowsSend` sends a valid eject only when it is this game's own Sam's (`thrower == local porter`), online, settled, a weapon kind with an exact
+  receiver prop (`Lethal`, `Hematic`, `Electric`, `Smoke`, `Spear`), within `SendRangeM` (200 m) and under the live cap. Enemy, AI and puppet throws fail closed
+  (`NotOurs`), as do unknown classes/weapons and every non-exact kind. The flight is bounded (`Tracker::Max` 16, `MaxLifeMs` 15 s, one sample per 100 ms of
+  movement or 500 ms at rest); a throw ends with `FlagGone` when its vtable or root becomes unreadable, or without it after the lifespan. It creates no prop and
+  writes no game object (no damage, ownership or attach).
 - **Bounded receiver lifecycle.** Even with `throw_props_apply` off, the table retires its own rows: an ended throw keeps its final sample for
   `RetainMs` (1 s) for a downstream drawer and then frees its slot; an ended id is remembered `TombstoneMs` (60 s), so a frame after an impact is a duplicate
   and a frame after the throw went stale is refused as stale instead of restarting the retired throw; owner id 0 is not a player and is refused; an owner
@@ -364,8 +377,8 @@ chain, the authority gate, the flight tracker and the observation detour (`warsh
 - **Missing proofs before live or broader prop support.** (a) Exact `DSControlledEntityResource` path and GUID for `DSShell`, `DSMortarShell`,
   `DSPoisonGasShell` (and `Ex`, `Shell`, `Enemy`, `Other`): until proved, those kinds stay fail-closed; (b) live verification that an unattached `demo_*`
   cinematic prop moves cleanly under `Entity_ExportedSetWorldTransform` without collision or a mover overriding it, and that `held::parseGuid` byte order
-  realizes live; and (c) the `DSThrowable` sender detour for player grenades/spears and the war shell's transform at `shell+0xE0` read into the sample
-  (currently identity orientation).
+  realizes live; (c) the war shell's transform at `shell+0xE0` read into the sample (currently identity orientation), and a live run of the player throw
+  sender, which is static-only so far.
 - **Whose hit.** A thrown case (attacks 0x104..0x106) and a throwable's blast name no attacker; the porter within 40 m of the target, or whose throw landed
   within 30 m in the last 15 s, gets the credit; two about equal get none.
 - **War shells.** In WW1, WW2 and Vietnam each game runs its own shell launchers. The rule: the porter nearest to a launcher (within 600 m, with a hold

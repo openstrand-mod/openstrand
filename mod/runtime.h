@@ -1962,6 +1962,7 @@ struct Runtime final {
     struct ShotsState;mod::FeatureState<ShotsState> shotsState;
     void tickShots(uint64_t now);
     void tickWarShells(uint64_t now);   // war shells (warshell.h): opt-in launcher-fire observation, queues the authority's shells into the throw channel
+    void tickThrowsSend(uint64_t now);   // player throwables (throwsend.h): opt-in observation of the native DSThrowable ejector, queues this game's own Sam's throws
     void tickThrows(uint64_t now);   // thrown items on the shot channel (throwrules.h): sends the queued samples in turn with the shots, ages the throws heard
     // Hostile vehicle tackle (vehicletackle.h, F4): VehicleTackleState in runtime_vehicletackle.h, read by mod_runtime_vehicletackle.cpp alone.
     struct VehicleTackleState;mod::FeatureState<VehicleTackleState> vehicleTackleState;

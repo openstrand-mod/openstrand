@@ -139,6 +139,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `shot_sync` | bool | true | Other players' gunfire replayed on every screen with the game's own CreateBullet from their drawn bodies, harmless to this world (their own game decides damage); a replay that hits your Sam lands only in hostile mode, capped | [doc](features/shot-sync.md) |
 | `war_shells` | bool | false | The war sections' shell launchers are observed (valid launcher fire only) and the authority's shells go out as throw samples on the shot channel; no freeze and no exact war-shell prop yet; requires `shot_sync`, the game provider, `game_thread` and the relay; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
 | `throw_props_apply` | bool | false | Receiver-only visual placement and cleanup for exact pre-existing cinematic throw props (`Lethal`, `Hematic`, `Electric`, `Smoke`, `Spear`); fails closed on unsupported kinds including war shells; requires `shot_sync`, the game provider and `game_thread`; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
+| `throw_send` | bool | false | This game observes its own native DSThrowable/DSJavelin ejects and sends only its own Sam's grenades and multi-rod as throw samples on the shot channel; enemy, AI and puppet throws and non-exact kinds are not sent; requires `shot_sync`, the game provider and `game_thread`; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |
@@ -420,6 +421,7 @@ Values and combinations:
 - `others_gearlooks requires others_gear (the gear looks go with the gear set)`
 - `war_shells requires shot_sync, the game provider and game_thread`
 - `throw_props_apply requires shot_sync, the game provider and game_thread`
+- `throw_send requires shot_sync, the game provider and game_thread`
 - `others_gearlooks_apply requires others_gearlooks`
 - `others_gear requires others and the game provider`
 - `virtual_pad requires a ticking mod (self_tick or game_thread), no discovery and required true`

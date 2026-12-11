@@ -11,6 +11,7 @@
 #include "gamelayout.h"
 #include "bt_layout.h"
 #include "gazerhook.h"
+#include "throwsend.h"
 #include "warshell.h"
 #include "cargo_snapshot.h"
 #include "recprobe.h"
@@ -161,7 +162,7 @@ namespace mod_runtime {
         TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),
         TICK_ROW(tickGroupMaterials,Game,tickGroupMaterials(now)),TICK_ROW(tickGroupTogether,Game,tickGroupTogether(now)),
         TICK_ROW(tickGroupWear,Game,tickGroupWear(now)),TICK_ROW(tickMuleGoto,Game,tickMuleGoto(now)),
-        TICK_ROW(tickCatchFeed,Game,tickCatchFeed(now)),TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),TICK_ROW(tickShots,Game,tickShots(now)),TICK_ROW(tickWarShells,Game,tickWarShells(now)),TICK_ROW(tickVehicleTackle,Game,tickVehicleTackle(now)),TICK_ROW(tickThrows,Game,tickThrows(now)),
+        TICK_ROW(tickCatchFeed,Game,tickCatchFeed(now)),TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),TICK_ROW(tickShots,Game,tickShots(now)),TICK_ROW(tickWarShells,Game,tickWarShells(now)),TICK_ROW(tickThrowsSend,Game,tickThrowsSend(now)),TICK_ROW(tickVehicleTackle,Game,tickVehicleTackle(now)),TICK_ROW(tickThrows,Game,tickThrows(now)),
         Stage("story"),
         TICK_ROW(tickStory,Game,tickStory(now)),TICK_ROW(tickGuard,Always,tickGuard()),
         TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
@@ -490,6 +491,7 @@ namespace mod_runtime {
         vehicleTackleReset(nullptr);
         mod::gazerhook::uninstall();   // A7 observation (if a lab line installed it): the update detour back, queued events dropped
         if(mod::warshell::installed())mod::warshell::uninstall();   // the launcher fire's observation detour back (war_shells)
+        if(mod::throwsend::installed())mod::throwsend::uninstall();   // the throwable ejector's observation detour back (throw_send)
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back

@@ -15396,12 +15396,35 @@ throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md
 - The weapon id to kind table is the partner's data (EDSWeaponId: 5 grenade, 6-8 blood, 9-11 electric, 13-14 smoke, 15 and 17 other, 18-21 EX, 39, 40
   and 62 launchers, 66, 75, 83-85 and 88 enemy grenades). Not re-derived here: the ids come from the partner's enum read; a live throw of each
   kind will check the ones that matter.
-- Our design (`throwrules.h`, `throwprops.h`): the samples ride the shot channel (SHOT 118 / SHOTTED 119) with the payload magic `TH`, one table per source. The
-  blast stays in the thrower's world. No new wire type. Opt-in receiver-only visual placement (`throw_props_apply`, off by default) reuses the pinned cinematic
-  `DSControlledEntity` spawner (`held.h`) and pinned `Entity_ExportedSetWorldTransform` (`0x2361ea0`) for the five exact `demo_*` descriptors (`w_grenade`,
-  `w_blood_grenade`, `w_electric_grenade`, `w_smoke_grenade`, `w_multi_rod`), failing closed on non-exact kinds (`WarShell`, `Ex`, `Shell`, `Enemy`, `Other`)
-  whose exact cinematic resource path and GUID are not proved. Live verification of free unattached `demo_*` movement under `Entity_ExportedSetWorldTransform`
+- Our design (`throwrules.h`, `throwprops.h`, `throwsend.h`): the samples ride the shot channel (SHOT 118 / SHOTTED 119) with the payload magic `TH`, one table per
+  source. The blast stays in the thrower's world. No new wire type. Opt-in receiver-only visual placement (`throw_props_apply`, off by default) reuses the pinned
+  cinematic `DSControlledEntity` spawner (`held.h`) and pinned `Entity_ExportedSetWorldTransform` (`0x2361ea0`) for the five exact `demo_*` descriptors
+  (`w_grenade`, `w_blood_grenade`, `w_electric_grenade`, `w_smoke_grenade`, `w_multi_rod`), failing closed on non-exact kinds (`WarShell`, `Ex`, `Shell`,
+  `Enemy`, `Other`) whose exact cinematic resource path and GUID are not proved. Opt-in player throw capture (`throw_send`, off by default) observes the native
+  ejector below and sends only this game's own Sam's throws. Live verification of free unattached `demo_*` movement under `Entity_ExportedSetWorldTransform`
   remains open.
+
+**The native player throwable source** (static, atlas and pinned bytes, 2026-12-12; nothing called in a game)
+
+- Confirmed: `0x291a750` is the only function in the pinned executable whose code writes `DSThrowable+0x430`: `code.py disp 0x430 --write` lists the single byte
+  write `0x291a868` (`mov [rbx+0x430],al`; `0x291a85f` reads `[rdi+0x12]`, the weapon id). The ammo byte is the next store, `0x291a874` (`mov [rbx+0x431],al`).
+- Confirmed: it returns the created entity in `rax` (both returns are `return lVar6`), so after the original returns the caller has the DSThrowable/DSJavelin.
+  It sets `+0x358` to `[param_1+0x300]+0x20` at `0x291a8d4..0x291a8f7` (`thrower+0x20`); `Throwable_ExportedGetThrower` `0x35fcdb0` returns `[this+0x358]-0x20`,
+  so the thrower is the porter entity. `+0xC8` (Entity `Orientation.Position`, three doubles) is written before the return by `FUN_1422dff80(lVar6,param_2)` at
+  `0x291a91f` and the mover calls.
+- Confirmed signature: `longlong FUN_14291a750(longlong param_1,ulonglong param_2,undefined1 (*param_3)[16],undefined4 param_4,char param_5,int param_6)`
+  (decompile); the call sites (e.g. the calls at `0x2fd756c`, `0x2b486e3`) set rcx, rdx, r8, xmm3 and the 5th/6th arguments in the caller's shadow/stack
+  slots (`[rsp+0x20]`/`[rsp+0x28]` before the call; `[rsp+0x28]`/`[rsp+0x30]` at the function entry). The hook keeps that exact six-argument signature.
+- Entry: `4c 8b dc 55 53 57 49 8d ab b8 fe ff ff` (`mov r11,rsp; push rbp; push rbx; push rdi; lea rbp,[r11-0x148]`), 13 whole bytes and no rip-relative
+  operand: `R11_13` fits. A 41-byte pin (the entry plus the rest of the prologue through `mov [r11+0x20],rsi`; the `mov rax,[rip+...]` displacement is a
+  wildcard) occurs once in the executable sections (`0x291a750`; the 13 entry bytes alone occur twice more).
+- Why not `OnMsgEntityInit` `0x292cb20`: its 11-byte prologue `48 8b c4 53 57 41 56 48 83 ec 50` is `mov rax,rsp; push rbx; push rdi; push r14; sub rsp,0x50`,
+  and the following stores address `[rax+...]`; moving them into a trampoline with a different stack changes the frame, so `detour::trampoline` cannot carry it.
+  The ejector is also the one writer of `+0x430` and returns the entity after setting the fields; the init handler has neither.
+- The entity classes are `DSThrowable` (vtable `0x3d9c520`) and `DSJavelin` (vtable `0x3e026c8`, the multi-rod); `throwsend.cpp` accepts only those vtables,
+  reads the five fields above and never writes. Its callers include a player path (`0x2916de0`, which references `DSPlayerEntity`) and AI weapon components
+  (`DSMuleWeaponComponent`, `DSHiggsWeaponComponent`, `DSCliffUmbilicalCordComponent`), so enemy, AI and puppet ejects are read but never sent: the runtime
+  requires `thrower == local Sam`.
 
 **War shells** (from Stranded Together, native/mod/war_gimmicks.cpp, war_rules.hpp@937adbe)
 

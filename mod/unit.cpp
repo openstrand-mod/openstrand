@@ -111,10 +111,13 @@ int main() {
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true,\"others_held_apply\":true")).othersHeldApply&&!mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true")).othersHeldApply);
      // Opt-in receiver-only visual throw props (throwprops.h) and war shell observation (warshell.h): off by default, require shot_sync, game provider and game_thread.
      assert(!mod::parseConfig(porter).throwPropsApply&&!mod::parseConfig(good).throwPropsApply&&!mod::parseConfig(porter).warShells);
+     assert(!mod::parseConfig(porter).throwSend&&!mod::parseConfig(good).throwSend);
      assert(mod::parseConfig(withKeys(porter,"\"throw_props_apply\":true")).throwPropsApply);
      assert(mod::parseConfig(withKeys(porter,"\"war_shells\":true")).warShells);
+     assert(mod::parseConfig(withKeys(porter,"\"throw_send\":true")).throwSend);
      assert(refused(withKeys(porter,"\"shot_sync\":false,\"throw_props_apply\":true"))&&refused(withKeys(good,"\"throw_props_apply\":true"))&&refused(withKeys(porter,"\"throw_props_apply\":1")));
      assert(refused(withKeys(porter,"\"shot_sync\":false,\"war_shells\":true"))&&refused(withKeys(good,"\"war_shells\":true")));
+     assert(refused(withKeys(porter,"\"shot_sync\":false,\"throw_send\":true"))&&refused(withKeys(good,"\"throw_send\":true"))&&refused(withKeys(porter,"\"throw_send\":1")));
      assert(refused(withKeys(o,"\"others_looks\":true"))&&refused(withKeys(o,"\"others_gear\":true,\"others_looks\":1")));   // looks go with the gear set
      // The gear looks (gearlook.h) go with the gear set, and their native writes with them.
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_gearlooks\":true")).othersGearLooks&&!mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersGearLooks);

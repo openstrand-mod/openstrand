@@ -5,6 +5,7 @@
 #include "shotsync.h"
 #include "throwrules.h"
 #include "throwprops.h"
+#include "throwsend.h"
 #include "warshell.h"
 
 namespace mod_runtime {
@@ -31,6 +32,12 @@ struct Runtime::ShotsState {
     mod::warshell::Tracker warTracker;uint64_t warWorld=0;int warArea=-1;
     std::map<uint64_t,std::pair<uint64_t,uint64_t>> warAuthorities;   // launcher actor -> (authority player, last fire ms)
     uint64_t warFires=0,warSent=0,warSamples=0,warEnded=0,warNotAuthority=0,warNoAuthority=0,warTooFar=0,warFull=0,warQueueFull=0,warNotedAt=0;
+    // Player throwables (throwsend.h): the opt-in observation detour on the native DSThrowable ejector, and the flight of
+    // the throws this game's own Sam started. tickThrowsSend drains the ejects, decides whose throw it is, tracks the
+    // entity and queues samples into `throws`; the samples then go out in tickThrows with the other throws.
+    bool throwTried=false,throwOn=false;std::string throwWhy;
+    mod::throwsend::Tracker throwTracker;uint64_t throwWorld=0;
+    uint64_t throwEjects=0,throwSent=0,throwSamples=0,throwEnded=0,throwNotOurs=0,throwNoSam=0,throwNoKind=0,throwUnsupported=0,throwTooFar=0,throwFull=0,throwQueueFull=0,throwRefused=0,throwNotedAt=0;
     static constexpr size_t OutMax=64,SourcesKept=64,ReplaysPerTick=8,WarAuthoritiesMax=16;
 };
 #ifndef _WIN32
