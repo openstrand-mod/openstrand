@@ -23,6 +23,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [MULE authority: mulesam](#mule-authority-mulesam)
 - [Cutscene vote: cutvote](#cutscene-vote-cutvote)
 - [Title flow: titleflow](#title-flow-titleflow)
+- [Order gate: ordergate](#order-gate-ordergate)
 - [Backlog smokes and the live-proof backlog](#backlog-smokes-and-the-live-proof-backlog)
 
 ## Running a group smoke
@@ -60,6 +61,7 @@ the scenario without executing those expressions.
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
 | `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck or bike, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; opt-in `VEHFOLLOW_SCENARIO` (`turn`, `handover`, `turn_handover`) adds steering/yaw tracking and driver dismount plus parked-owner handover checks with exact local GameActor ids |
 | `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
+| `ordergate` | Two copies on the C1 Port Knot order (native 120, display 14): the guest Continue/Load is refused through `pad.script` while the host holds the titleflow gate; one copy claims the shared order (`ORDERGATE claimed order 120`) and the other follows (`... is held by ...`); the stopped holder's 40 s claim lease expires and the follower claims; with `order_gate_apply` off the log says the detours are off and no refusal is possible; the wide lock is a read-only capture naming the exact missing proof |
 | `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
 | `signs` | A served sign appears once in both sign managers with the same owner, kind, place and phrases; its like update is observed; deletion removes it without touching own signs |
@@ -783,6 +785,41 @@ the `--dry` plan (default and `TITLEFLOW_NEWGAME=1`, with the pad tokens) and ru
 `tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the refusal (its reason and slot), the
 release, the world entry, the server rules, a failed standard ending, and the New Game accept, instance, input lock and
 world evidence.
+
+## Order gate: ordergate
+
+B8 acceptance for the order gate and the wide lock ([order-gate.md](../../../docs/reference/features/order-gate.md)). It
+uses the C1 checkpoint and order key: `story-20-order14-split` (copy 1 from its `-s1` save) and the
+`story-22-order14-friends-done` server world. The shared story order under way is native mission 120 (`0x78`), display
+order 14, at Port Knot City. Both copies run `order_gate`, `share_story_cases`, `case_ledger`, `group_orders` and
+`cutscene_follow`; the server is the friends preset with `cargo=on`.
+
+The default run (`ORDERGATE_APPLY=on`) reuses the titleflow recipe for the load refusal: both copies stop on the title
+(`auto_continue` off, `auto_load` empty) with `title_flow_apply`; the host sends `titleflow gate`, the guest's ordinary
+Continue is pressed through `pad.script` and refused (`TITLEFLOW refused title load slot 15 255 ...`), the host sends
+`titleflow allow continue`, and both copies enter the world with their own saves. In the world, the holder rule makes one
+copy log `ORDERGATE claimed order 120` and the other `ORDERGATE order 120 is held by NAME: this game follows`; the
+follower's `GET /coop/events` view is checked for the claim event when it answers. Expiration stops the holder by its
+recorded identity only (`ds.py stop`); after the 40 s claim lease (`ClaimKeepSeconds`) the follower logs
+`ORDERGATE claimed order 120` itself. `ORDERGATE_RELEASE=giveup` instead gives the order up from the holder through the
+game's own fail request (`puppet.cargo order <mission+2e9>`): the holder logs `ORDERGATE let go of order 120` and the
+follower claims at once. The order table is read with the read-only `ordertimers_read.py`.
+
+The wide lock is captured, not driven. Opening it needs a followed cutscene end (`CUTFOLLOW the followed cutscene ...
+is over here`) and a native story-order start/success call inside `order_gate_wide_s`. This checkpoint has no
+followed-cutscene trigger (the `order16` story recipe needs order 15 done and mission 130 not started), and the C1
+delivery chain is the mod's own call (thread-local Bypass). When no `ORDERGATE refused ... the wide lock ...` line is
+seen, the run records the exact missing proof and reports the item as skipped; it never claims the lock ran.
+
+The second run (`ORDERGATE_APPLY=off`) launches the same copies with `order_gate` on and `order_gate_apply` off. Both
+must log `ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)`, claims are
+still said and counted, and no refusal line can exist because no detour is installed. Independent passage is reported
+as a skip naming the missing native call, not as a bypass of the save or progression guard.
+
+Switches: `ORDERGATE_APPLY` (`on`/`off`), `ORDERGATE_RELEASE` (`expiry`/`giveup`), `ORDERGATE_MISSION`,
+`ORDERGATE_DISPLAY`, `ORDERGATE_BASELINE`, `ORDERGATE_WORLD`, `ORDERGATE_PER_SLOT`, `ORDERGATE_WIDE_S`,
+`ORDERGATE_TITLE_WAIT_S`, `ORDERGATE_WORLD_WAIT_S`, `ORDERGATE_CLAIM_WAIT_S`, `ORDERGATE_EXPIRY_WAIT_S`. Test: `tests/test_ordergate_smoke.py` (the `--dry` plan, parsers,
+the fake two-copy run and mutants).
 
 ## Backlog smokes and the live-proof backlog
 

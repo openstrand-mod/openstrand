@@ -190,6 +190,7 @@ launcher/*                               launcher-ui
 mod/mod_runtime_storystate.cpp           story cutscenes
 mod/runtime_storystate.*                 story cutscenes
 mod/story*                              story
+mod/ordergate.*                          orders story cutscenes
 mod/orderload.*                          orders story
 mod/orders.*                             orders
 mod/ordertimers.*                        orders story
@@ -481,6 +482,7 @@ smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
 smoke ordertimers    covers: orders story
+smoke ordergate      covers: orders story cutscenes mod-core
 area sound-sync             : other players' footsteps, foley and voice sync (soundsync)
 mod/mod_runtime_sound.cpp                sound-sync
 mod/runtime_sound.*                      sound-sync

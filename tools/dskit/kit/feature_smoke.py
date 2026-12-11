@@ -57,6 +57,7 @@ FEATURES = {
     'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
     'vehfollow': ('vehicle_drive_apply', 'A real follower vehicle in the other game attaches to a remote driver\'s stream and tracks his driven vehicle (straight default; opt-in VEHFOLLOW_SCENARIO=turn, handover, or turn_handover for steering/yaw and driver dismount+parked-owner handover).'),
     'deliver': ('case_ledger', 'The terminal\'s delivery chain with no terminal completes an order from the case ledger\'s arrived copies, deletes the cargo, resets the save-gate lists and leaves the real saves unchanged.'),
+    'ordergate': ('order_gate', 'Two copies on the C1 Port Knot order (native 120, display 14): the title Continue/Load gate refuses the guest pad.script load, one copy holds the shared order and the other follows, the stopped holder claim expires and the follower claims, and with order_gate_apply off the detours are absent so nothing is held back; the wide lock after a followed cutscene is a read-only capture naming the exact missing proof.'),
     'ordertimers': ('story_timers', 'Two games in one timed order: the follower\'s countdown follows the leader\'s within 1 s through its SetCurTime, both timers reach the server, and neither order ends early; a missing timed baseline is reported as a read-only census and a skip.'),
     'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),
     'signs': ('group_signs', 'A served sign appears once with its kind and phrases, gets likes and is removed.'),
@@ -114,7 +115,7 @@ def bosses_baseline(env=os.environ):
         return 'full --only ' + env.get('BOSSES_ROOM_SAVE', 'autosave6')
     return 'full --only ' + env.get('BOSSES_SAVE', 'quicksave21,quicksave22')
 BASELINES = {'bosses': bosses_baseline(), 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1',
-             'deliver': 'story-20-order14-split --per-slot'}
+             'deliver': 'story-20-order14-split --per-slot', 'ordergate': 'story-20-order14-split --per-slot'}
 
 
 def config_keys(source):

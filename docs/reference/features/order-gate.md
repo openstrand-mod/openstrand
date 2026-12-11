@@ -18,6 +18,24 @@ The detours and the wide lock have not run in a game. A refused start in a share
 
 Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORDERGATE claimed order N`, the other `... is held by NAME: this game follows`. (2) The follower's mission graph success shows `ORDERGATE refused success of order N: another player holds the order` and the game stays stable. (3) The holder completes it; the follower's order completes through the group within a few seconds. (4) Let the holder quit: after 40 s the follower claims. (5) After a followed cutscene, no story order starts for the wide window.
 
+- **Focused two-copy acceptance (dskit):** `dskit smoke ordergate TAG` runs two copies on the C1 Port Knot checkpoint
+  (`story-20-order14-split` per slot and the `story-22-order14-friends-done` server world; native mission 120, display
+  order 14). The default run reuses the titleflow recipe: the host holds `titleflow gate`, the guest's own `pad.script`
+  Continue is refused, the host releases Continue/Load and both copies enter the world with their own saves. In the
+  world one copy logs `ORDERGATE claimed order 120` and the other `ORDERGATE order 120 is held by NAME: this game
+  follows` (the follower's `GET /coop/events` is read for the claim when it answers). The holder is then stopped by its
+  recorded identity only; after the 40 s claim lease the follower logs `ORDERGATE claimed order 120`.
+  `ORDERGATE_RELEASE=giveup` instead gives the order up from the holder through the game's own fail request and the
+  follower claims at once (`ORDERGATE let go of order 120`). A second run with
+  `ORDERGATE_APPLY=off` requires the log line that the detours are off, still sees claims said and counted, and
+  requires that no refusal line exists. The order table is read with the read-only `ordertimers_read.py`; no order is
+  completed and no save or mission field is written.
+- **Wide lock, capture only:** the smoke cannot open the wide lock on this checkpoint. A followed cutscene end
+  (`CUTFOLLOW the followed cutscene ... is over here`) and a native story-order start/success call inside the wide
+  window are both missing: the `order16` story recipe needs a save with order 15 done and mission 130 not started, and
+  the C1 delivery chain is the mod's own call (thread-local Bypass). When the run sees no `ORDERGATE refused ... the
+  wide lock ...` line it records that exact missing proof as a skip; the wide lock is not claimed as verified.
+
 ## Tests
 
-`world/story_events_test.cpp` (claims, limits, `make -C world story-events-test`, mutants in `world/test_mutants.py`), `mod/ordergate_test.cpp` (verdicts, claims, holder, wide lock, hooks; `make -C mod ordergate-test` with mutants including the stale-claim and first-claim mutants of `orderflags.h`).
+`world/story_events_test.cpp` (claims, limits, `make -C world story-events-test`, mutants in `world/test_mutants.py`), `mod/ordergate_test.cpp` (verdicts, claims, holder, wide lock, hooks; `make -C mod ordergate-test` with mutants including the stale-claim and first-claim mutants of `orderflags.h`). Kit: `dskit smoke ordergate TAG --dry` (the plan; game-free) and `tools/dskit/tests/test_ordergate_smoke.py` (the plan, parsers, fake two-copy scenario and mutants).

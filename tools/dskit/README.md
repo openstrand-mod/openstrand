@@ -267,6 +267,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `ledgerplaces`, `ledgerdeath`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, on a cart, in the private room, through a death; the native hand-over prompt |
 | `deliver` | The terminal's delivery chain with no terminal: the ledger's arrived copies complete the order, the cargo is deleted, the six save-gate lists end below 1 and the real saves are unchanged |
 | `titleflow` | The native Continue/Load gate on the title: both copies stopped on the title menu, a guest Continue refused while the host holds the gate, and the world after the host releases it. `TITLEFLOW_OBSERVE=1` adds the title-instance observation; `TITLEFLOW_NEWGAME=1` observes a normal pad New Game's native accept, input lock and world start (read-only, no automatic entry) |
+| `ordergate` | The order gate on the C1 Port Knot order (native 120, display 14): the guest pad.script load refused on the title, one copy claims the shared order and the other follows, the stopped holder lease expires to the follower, apply off shows the detours absent, and the wide lock is captured read-only with the exact missing proof |
 
 ### One copy, reads before writes
 
