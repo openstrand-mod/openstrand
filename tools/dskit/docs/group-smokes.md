@@ -940,13 +940,22 @@ must report `ng_accept=0` and stays on the title; both disarm. `TITLEFLOW_NEWGAM
 adapter line at the text-size panel and requires the documented pre-accept state: start type `-1` (the pinned
 constructor/page-init sentinel), a Normal/coordinated difficulty byte, nonzero cue and fade-callback pointers, and a
 known-clear input lock. The separate `ng_lock_seen` latch is historical evidence and is not treated as a started flow.
-The row and panel order are static RE only (not run live); the lab `titleflow newgame`/`ready` verbs are never used.
+The row and panel order are static RE only (not run live); the default mode never calls the lab `titleflow
+newgame`/`ready` verbs. `TITLEFLOW_NEWGAME_DIRECT=1` is the unready single-host control (only the host's last Enter is
+replaced; the guest stays on the title). `TITLEFLOW_NEWGAME_PAIRED=1` (never together with `..._DIRECT`) is the
+paired acceptance: both copies walk to their own text-size panel at the same difficulty byte, the host leader directs
+`titleflow newgame DIFF`, the unready guest's first `titleflow direct N` is refused `local_not_ready` without
+spending its one-shot proof, the guest readies explicitly for that nonce, and each copy then spends one bounded
+`titleflow direct N` (a second same-nonce call is refused). Each copy's own status must report its accept instance,
+start type, input lock and world; neither copy sends the fifth Enter; automatic and release dispatch stay off.
 The pure reader/classifier is
 `tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and
-`TITLEFLOW_NEWGAME=1`, with the stage list), the reader, and runs both scenarios in `tests/bsmoke_fake.py`, with
-mutants for the title state, the detour install, the refusal (its reason and slot), the release, the world entry, the
-server rules, a failed standard ending, an unknown New Game stage (no further input), an unknown dialog focus, and the
-New Game accept, instance, input lock and world evidence.
+`TITLEFLOW_NEWGAME=1`, with the stage list, and the paired plan), the reader, and runs the scenarios in
+`tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the refusal (its reason and slot), the
+release, the world entry, the server rules, a failed standard ending, an unknown New Game stage (no further input), an
+unknown dialog focus, and the New Game accept, instance, input lock and world evidence; the paired mutants are a
+mismatched panel difficulty, an unready guest that dispatches anyway, a guest that never readies and a slot without its
+world.
 
 ## Named-save startup, logo skip and room wake: titleboot
 

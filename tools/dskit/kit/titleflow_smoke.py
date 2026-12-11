@@ -44,7 +44,16 @@ original-save isolation), verifies both copies and restores ep1.
 
 `TITLEFLOW_NEWGAME_DIRECT=1` with `TITLEFLOW_NEWGAME=1` replaces the host's last Enter with the one-shot
 disposable lab call. It requires the same native pre-accept fields, host authority, and the guest's receipt
-of the host's nonce. The guest remains unready and stays on title.
+of the host's nonce. The guest remains unready and stays on title. This is the unready single-host control.
+
+`TITLEFLOW_NEWGAME_PAIRED=1` (with `TITLEFLOW_NEWGAME=1`, never together with `..._DIRECT`) is the separate paired
+acceptance. Both copies walk the same staged native panels to their own text-size panel and must read the same
+difficulty byte. The host (leader) directs `titleflow newgame DIFF`; the guest hears the authenticated nonce but stays
+unready, and its first `titleflow direct NONCE` is refused (`local_not_ready`) without spending its one-shot proof.
+The guest then readies explicitly for that nonce, and each copy spends exactly one bounded direct call on the same
+nonce (a second same-nonce call on either is refused). The direct call replaces the fifth Enter on both copies, so
+neither sends it. Each copy's own status must report start type 1 on the instance observed before the walk, the input
+lock it took and its own world with a nonzero flow time; release builds and ordinary/automatic dispatch stay off.
 
 Tuning: `TITLEFLOW_NEWGAME_ROW` (default 1), `TITLEFLOW_NEWGAME_STEP_SECONDS` (default 25 per stage),
 `TITLEFLOW_NEWGAME_DIALOG_TRIES` (default 2 focus moves) and `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; the game's
@@ -75,17 +84,40 @@ def newgame_plan():
         return {}
     row = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
     direct = os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
+    paired = os.environ.get('TITLEFLOW_NEWGAME_PAIRED') == '1'
+    if direct and paired:
+        raise ValueError('TITLEFLOW_NEWGAME_DIRECT and TITLEFLOW_NEWGAME_PAIRED are separate opt-ins; choose one')
     stages = stage_plan(row)
     if direct:
+        accept, accept_commands = 'one-shot lab direct call', ['titleflow newgame DIFF', 'titleflow direct NONCE']
+    elif paired:
+        accept = 'one lab direct call per copy for one nonce'
+        accept_commands = ['titleflow newgame DIFF (host leader)',
+                           'titleflow direct NONCE (guest, refused before Ready)',
+                           'titleflow ready DIFF (guest)', 'titleflow direct NONCE (guest)',
+                           'titleflow direct NONCE (host)']
+    else:
+        accept, accept_commands = 'native pad Enter', []
+    result = {'newgame': {'row': row, 'stages': stages, 'accept': accept, 'accept_commands': accept_commands,
+                          'preflight': direct or paired or os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1',
+                          'preaccept': ('start type -1 (the pinned constructor sentinel), the Normal/coordinated '
+                                        'difficulty byte, nonzero cue/fade pointers and a known-clear input lock'),
+                          'proves': 'the native New Game accept (start type 1 on the observed title instance), the input '
+                                    'lock it takes, and the world the flow end starts'}}
+    if direct:
         stages[-1]['input'] = 'titleflow direct NONCE after the guest receives the directive'
-    return {'newgame': {'row': row, 'stages': stages,
-                        'accept': 'one-shot lab direct call' if direct else 'native pad Enter',
-                        'accept_commands': ['titleflow newgame DIFF', 'titleflow direct NONCE'] if direct else [],
-                        'preflight': direct or os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1',
-                        'preaccept': ('start type -1 (the pinned constructor sentinel), the Normal/coordinated '
-                                      'difficulty byte, nonzero cue/fade pointers and a known-clear input lock'),
-                        'proves': 'the native New Game accept (start type 1 on the observed title instance), the input '
-                                  'lock it takes, and the world the flow end starts'}}
+    elif paired:
+        stages[-1]['input'] = 'stop at the text-size panel on both copies: the paired direct call replaces the last Enter'
+        result['newgame']['paired'] = {
+            'both_slots': [0, 1],
+            'difficulty': 'the native difficulty byte read on both text-size panels; the two must match',
+            'commands': ['titleflow newgame DIFF (host leader)', 'titleflow direct NONCE (guest before Ready: refused)',
+                         'titleflow ready DIFF (guest)', 'titleflow direct NONCE (guest)', 'titleflow direct NONCE (host)',
+                         'titleflow direct NONCE again on each copy (refused)'],
+            'requires': 'the guest Ready carries the host directive nonce; each copy reports its own accept, input lock '
+                        'and world; neither copy sends the fifth Enter',
+            'proves': 'two native start calls on one authenticated synchronized nonce after explicit readiness'}
+    return result
 
 
 entry('titleflow', __doc__, __file__, extra=newgame_plan)
@@ -99,8 +131,11 @@ TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'
 NG_DIRECT = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
+NG_PAIRED = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_PAIRED') == '1'
+if NG_DIRECT and NG_PAIRED:
+    raise SystemExit('TITLEFLOW_NEWGAME_DIRECT and TITLEFLOW_NEWGAME_PAIRED are separate opt-ins; choose one')
 NEWGAME_ROW = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
-NG_PREFLIGHT = NG_DIRECT or os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1'
+NG_PREFLIGHT = NG_DIRECT or NG_PAIRED or os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1'
 NG_STEP_TIMEOUT = float(os.environ.get('TITLEFLOW_NEWGAME_STEP_SECONDS', '25'))
 NG_DIALOG_TRIES = int(os.environ.get('TITLEFLOW_NEWGAME_DIALOG_TRIES', '2') or 2)
 NG_DIALOG_KEY = (os.environ.get('TITLEFLOW_NEWGAME_DIALOG_KEY', 'LEFT') or 'LEFT').strip().upper()
@@ -114,6 +149,7 @@ REFUSED = re.compile(r'TITLEFLOW refused title load slot (\d+) (\d+): (.*)')
 RELEASED = re.compile(r'TITLEFLOW synchronized load nonce (\d+) slot (\d+) (\d+): asked the game to load')
 STATUS = re.compile(r'TITLEFLOW status: (.*)')
 ADAPTER = re.compile(r'^TITLEFLOW adapter: ([^\n]+)', re.M)
+DIRECT_RECEIPT = re.compile(r'^TITLEFLOW direct (dispatched|aborted) \(([a-z_]+)\): ([^\n]*)', re.M)
 
 
 def pad_continue():
@@ -125,10 +161,10 @@ def configure(c, slot):
     # No automatic load: both copies must stop at the title. The server rules are set in setup() and checked from it.
     c.update(auto_continue=False, auto_load='', skip_logos=True,
              title_flow=True, title_flow_apply=True, title_flow_session='titleflow-smoke')
-    if NG_DIRECT:
+    if NG_DIRECT or NG_PAIRED:
         live.keys_configure(c, slot)
-        if slot == 0:
-            c.update(title_flow_newgame_lab=True)
+    if (NG_DIRECT and slot == 0) or NG_PAIRED:
+        c.update(title_flow_newgame_lab=True)
 
 
 def title_menu(state):
@@ -191,15 +227,21 @@ class StagedNewGame:
 
     The flow never sends the next input from a blind plan: each `press` first waits for its pad script to finish and
     then for the expected screen. A timeout or an unrecognized screen records the last UI/status and raises before the
-    next input.
+    next input. SLOT selects the copy; PREFIX names this walk's checks and report keys, so the paired mode can walk both
+    copies independently while the single-copy mode keeps its original `newgame_*` names.
     """
 
-    def __init__(self):
+    def __init__(self, slot=0, prefix='newgame'):
+        self.slot = slot
+        self.prefix = prefix
         self.stages = []
         self.last_ui = ''
         self.last_status = ''
         self.seen_lock = False
-        report['newgame_stages'] = self.stages
+        report[self.key('stages')] = self.stages
+
+    def key(self, suffix):
+        return f'{self.prefix}_{suffix}'
 
     def note(self, stage, state='', **extra):
         record = {'stage': stage}
@@ -207,24 +249,24 @@ class StagedNewGame:
             record['ui'] = state[:700]
         record.update(extra)
         self.stages.append(record)
-        report['newgame_stages'] = self.stages
+        report[self.key('stages')] = self.stages
         if state:
             self.last_ui = state
-            report['newgame_last_observation'] = state[:900]
+            report[self.key('last_observation')] = state[:900]
         return record
 
     def status(self, timeout=8):
-        line = read_status(0, timeout=timeout)
+        line = read_status(self.slot, timeout=timeout)
         if line:
             self.last_status = line
-            report['newgame_last_status'] = line[:900]
+            report[self.key('last_status')] = line[:900]
             if 'ng_lock_seen=1' in line:
                 self.seen_lock = True
         return line
 
     def fresh_ui(self):
         try:
-            return live.ui(0, timeout=3)
+            return live.ui(self.slot, timeout=3)
         except Exception:
             return ''
 
@@ -232,22 +274,22 @@ class StagedNewGame:
         # Save the freshest observation before anything raises: a timed-out flow must still leave the screen it saw.
         state = state or self.fresh_ui() or self.last_ui
         self.note('failed_' + stage, state, why=why)
-        report['newgame_failed_stage'] = stage
-        report['newgame_failure'] = why
-        check('newgame_stage_' + stage, False)
-        raise RuntimeError('newgame_' + stage)
+        report[self.key('failed_stage')] = stage
+        report[self.key('failure')] = why
+        check(self.key('stage_' + stage), False)
+        raise RuntimeError(self.key(stage))
 
     def wait(self, stage, predicate, timeout):
-        state = live.wait_ui(0, predicate, timeout)
+        state = live.wait_ui(self.slot, predicate, timeout)
         if not state:
             self.fail(stage, f'{stage}: no expected UI within {timeout} s')
         self.note(stage, state)
-        check('newgame_stage_' + stage, True)
+        check(self.key('stage_' + stage), True)
         return state
 
     def run_pad(self, stage, script):
         """Run one pad script and fail closed when the mod did not finish (or refused) it."""
-        result = live.pad_done(0, script, timeout=15)
+        result = live.pad_done(self.slot, script, timeout=15)
         self.note(stage + '_pad', pad=' '.join(script), result=result or '')
         if not result or result.startswith('no PAD') or 'FAILED' in result or 'refused' in result:
             self.fail(stage, f'the pad script did not run: {result}', self.fresh_ui())
@@ -283,10 +325,14 @@ class StagedNewGame:
                                NG_STEP_TIMEOUT)
             tries += 1
 
+    def enter_pads(self):
+        """How many pad scripts this walk sent with an ENTER (the direct modes must not send the fifth)."""
+        return sum('tap ENTER' in r.get('pad', '') for r in self.stages)
+
     def finish(self):
-        report['newgame_last_observation'] = self.last_ui[:900] if self.last_ui else '(no UI line)'
-        report['newgame_last_status'] = self.last_status[:900] if self.last_status else '(no status line)'
-        report['newgame_stages'] = self.stages
+        report[self.key('last_observation')] = self.last_ui[:900] if self.last_ui else '(no UI line)'
+        report[self.key('last_status')] = self.last_status[:900] if self.last_status else '(no status line)'
+        report[self.key('stages')] = self.stages
 
 
 def _changed(previous, state):
@@ -311,6 +357,87 @@ def _after_stage(previous, *expected):
     return predicate
 
 
+def read_preaccept(flow, state):
+    """The read-only adapter line at the text-size panel (preflight): the documented pre-accept fields or a fail-closed."""
+    prefix = flow.prefix
+    mark = len(log(flow.slot))
+    ds(flow.slot, 'cmd', 'puppet.cargo', 'titleflow', 'adapter')
+    observed = until(lambda: ADAPTER.search(log(flow.slot)[mark:]), 15, .5)
+    fields = dict(re.findall(r'\b(ng_[a-z_]+)=([^ ]+)', observed[1])) if observed else {}
+    report[prefix + '_preaccept'] = fields
+    required = {'ng_start_type_now', 'ng_diff_byte', 'ng_cue', 'ng_fade_cb', 'ng_lock_now'}
+    if fields.get('ng_panel_fontsize') != '1' or not required <= fields.keys():
+        flow.fail('preaccept_read', 'the native text-size panel fields were unreadable', state)
+    check(prefix + '_preaccept_read', True)
+    # The exact live values documented on 2026-12-11: the pinned constructor/page-init sentinel -1, the
+    # Normal difficulty byte, nonzero cue/fade pointers and a clear (known) input lock. The old lockSeen
+    # latch is separate evidence and must not be treated as a started flow by the guard.
+    try:
+        diff = int(fields.get('ng_diff_byte', ''), 0)
+    except ValueError:
+        diff = -1
+    if (fields.get('ng_start_type_now') != '-1' or not 0 <= diff <= 4
+            or fields.get('ng_cue') in (None, '0x0', '0') or fields.get('ng_fade_cb') in (None, '0x0', '0')
+            or fields.get('ng_lock_now') != '0'):
+        flow.fail('preaccept_sentinel',
+                  'the text-size panel is not the documented pre-accept state '
+                  f'(start type {fields.get("ng_start_type_now")}, difficulty {fields.get("ng_diff_byte")}, '
+                  f'cue {fields.get("ng_cue")}, fade {fields.get("ng_fade_cb")}, lock {fields.get("ng_lock_now")})',
+                  state)
+    check(prefix + '_preaccept_sentinel', True)
+    return fields
+
+
+def walk_to_text_size(flow):
+    """Walk one copy's own native New Game panels up to the text-size panel (never the final Enter).
+
+    The stage order and evidence are titleflow_ui.stage_plan; every input waits for the observed next screen, and an
+    unknown screen fails closed before the next input. The paired mode calls this for both copies; the single-copy mode
+    for s0 only. Returns the final UI line and the preflight's read-only fields (empty without NG_PREFLIGHT).
+    """
+    prefix = flow.prefix
+    # 0. The plain title with Continue focused (live: focus=itm_continue#0 text="Continue|Continue").
+    state = flow.wait('title_continue', lambda s: title_continue(parse_ui(s)), NG_STEP_TIMEOUT)
+    check(prefix + '_title_continue', True)
+
+    # 1. Move the title list focus to the New Game row, reading the focus after every DOWN.
+    for i in range(1, max(1, NEWGAME_ROW) + 1):
+        previous = state
+        state = flow.press(['tap DOWN', 'wait 350'], f'title_row_{i}', _after_title_move(previous), NG_STEP_TIMEOUT)
+    ui = parse_ui(state)
+    if not title_row(ui, NEWGAME_ROW):
+        flow.fail('title_row', f'the title focus did not reach row {NEWGAME_ROW} (focus={ui.focus_name if ui else "?"} '
+                               f'text="{ui.focus_text if ui else ""}")', state)
+    check(prefix + '_row_selected', True)
+    report[prefix + '_row'] = {'index': ui.focus_index, 'name': ui.focus_name, 'text': ui.focus_text}
+
+    # 2. ENTER on New Game: the "start a new game?" dialog (or, on a build that skips it, the difficulty list).
+    previous = state
+    state = flow.press(['tap ENTER', 'wait 400'], 'dialog', _after_stage(previous, 'dialog', 'difficulty'), NG_STEP_TIMEOUT)
+    report[prefix + '_start_dialog'] = stage_of(state) == 'dialog'
+    if stage_of(state) == 'dialog':
+        state = flow.dialog_ok('dialog_ok', _after_stage(state, 'difficulty'))
+    else:
+        flow.note('dialog_ok_skipped', state, why='the row ENTER went straight to a list')
+    ui = parse_ui(state)
+    flow.note('difficulty', state, kind=stage_of(state), focus=ui.focus_text)
+    check(prefix + '_difficulty_seen', True)
+
+    # 3. ENTER accepts the focused difficulty: the difficulty's confirm dialog (kind 2), or the text-size list.
+    previous = state
+    state = flow.press(['tap ENTER', 'wait 400'], 'difficulty_accept', _after_stage(previous, 'dialog', 'fontsize'), NG_STEP_TIMEOUT)
+    if stage_of(state) == 'dialog':
+        state = flow.dialog_ok('confirm_ok', _after_stage(state, 'fontsize'))
+    else:
+        flow.note('confirm_ok_skipped', state, why='the difficulty ENTER went straight to the text-size list')
+    ui = parse_ui(state)
+    flow.note('text_size', state, kind=stage_of(state), focus=ui.focus_text)
+    check(prefix + '_text_size_seen', True)
+
+    fields = read_preaccept(flow, state) if NG_PREFLIGHT else {}
+    return state, fields
+
+
 def run_newgame():
     """TITLEFLOW_NEWGAME=1: a normal pad New Game on s0 while both title instances are observed (no lab verb).
 
@@ -332,70 +459,11 @@ def run_newgame():
             pre[slot] = m.group(1) if m else ''
         report['newgame_instances_before'] = {str(k): v for k, v in pre.items()}
 
-        # 0. The plain title with Continue focused (live: focus=itm_continue#0 text="Continue|Continue").
-        state = flow.wait('title_continue', lambda s: title_continue(parse_ui(s)), NG_STEP_TIMEOUT)
-        check('newgame_title_continue', True)
-
-        # 1. Move the title list focus to the New Game row, reading the focus after every DOWN.
-        for i in range(1, max(1, NEWGAME_ROW) + 1):
-            previous = state
-            state = flow.press(['tap DOWN', 'wait 350'], f'title_row_{i}', _after_title_move(previous), NG_STEP_TIMEOUT)
-        ui = parse_ui(state)
-        if not title_row(ui, NEWGAME_ROW):
-            flow.fail('title_row', f'the title focus did not reach row {NEWGAME_ROW} (focus={ui.focus_name if ui else "?"} '
-                                   f'text="{ui.focus_text if ui else ""}")', state)
-        check('newgame_row_selected', True)
-        report['newgame_row'] = {'index': ui.focus_index, 'name': ui.focus_name, 'text': ui.focus_text}
-
-        # 2. ENTER on New Game: the "start a new game?" dialog (or, on a build that skips it, the difficulty list).
-        previous = state
-        state = flow.press(['tap ENTER', 'wait 400'], 'dialog', _after_stage(previous, 'dialog', 'difficulty'), NG_STEP_TIMEOUT)
-        report['newgame_start_dialog'] = stage_of(state) == 'dialog'
-        if stage_of(state) == 'dialog':
-            state = flow.dialog_ok('dialog_ok', _after_stage(state, 'difficulty'))
-        else:
-            flow.note('dialog_ok_skipped', state, why='the row ENTER went straight to a list')
-        ui = parse_ui(state)
-        flow.note('difficulty', state, kind=stage_of(state), focus=ui.focus_text)
-        check('newgame_difficulty_seen', True)
-
-        # 3. ENTER accepts the focused difficulty: the difficulty's confirm dialog (kind 2), or the text-size list.
-        previous = state
-        state = flow.press(['tap ENTER', 'wait 400'], 'difficulty_accept', _after_stage(previous, 'dialog', 'fontsize'), NG_STEP_TIMEOUT)
-        if stage_of(state) == 'dialog':
-            state = flow.dialog_ok('confirm_ok', _after_stage(state, 'fontsize'))
-        else:
-            flow.note('confirm_ok_skipped', state, why='the difficulty ENTER went straight to the text-size list')
-        ui = parse_ui(state)
-        flow.note('text_size', state, kind=stage_of(state), focus=ui.focus_text)
-        check('newgame_text_size_seen', True)
-
-        if NG_PREFLIGHT:
-            mark = len(log(0))
-            ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'adapter')
-            observed = until(lambda: ADAPTER.search(log(0)[mark:]), 15, .5)
-            fields = dict(re.findall(r'\b(ng_[a-z_]+)=([^ ]+)', observed[1])) if observed else {}
-            report['newgame_preaccept'] = fields
-            required = {'ng_start_type_now', 'ng_diff_byte', 'ng_cue', 'ng_fade_cb', 'ng_lock_now'}
-            if fields.get('ng_panel_fontsize') != '1' or not required <= fields.keys():
-                flow.fail('preaccept_read', 'the native text-size panel fields were unreadable', state)
-            check('newgame_preaccept_read', True)
-            # The exact live values documented on 2026-12-11: the pinned constructor/page-init sentinel -1, the
-            # Normal difficulty byte, nonzero cue/fade pointers and a clear (known) input lock. The old lockSeen
-            # latch is separate evidence and must not be treated as a started flow by the guard.
-            try:
-                diff = int(fields.get('ng_diff_byte', ''), 0)
-            except ValueError:
-                diff = -1
-            if (fields.get('ng_start_type_now') != '-1' or not 0 <= diff <= 4
-                    or fields.get('ng_cue') in (None, '0x0', '0') or fields.get('ng_fade_cb') in (None, '0x0', '0')
-                    or fields.get('ng_lock_now') != '0'):
-                flow.fail('preaccept_sentinel',
-                          'the text-size panel is not the documented pre-accept state '
-                          f'(start type {fields.get("ng_start_type_now")}, difficulty {fields.get("ng_diff_byte")}, '
-                          f'cue {fields.get("ng_cue")}, fade {fields.get("ng_fade_cb")}, lock {fields.get("ng_lock_now")})',
-                          state)
-            check('newgame_preaccept_sentinel', True)
+        state, fields = walk_to_text_size(flow)
+        try:
+            diff = int(fields.get('ng_diff_byte', ''), 0) if NG_PREFLIGHT else 2
+        except ValueError:
+            diff = -1
 
         if NG_DIRECT:
             send_title = partial(ds, 0, 'cmd', 'puppet.cargo', 'titleflow')
@@ -458,9 +526,150 @@ def run_newgame():
         flow.finish()
 
 
+def send_titleflow(slot, *args):
+    """One supported `titleflow` lab command on SLOT (the plan lists them in the paired dry plan)."""
+    return ds(slot, 'cmd', 'puppet.cargo', 'titleflow', *args)
+
+
+def run_newgame_paired():
+    """TITLEFLOW_NEWGAME_PAIRED=1: both copies accept one synchronized New Game nonce through the lab direct call.
+
+    Both copies walk their own native panels to the text-size panel with the same staged inputs (walk_to_text_size) and
+    must read the same difficulty byte there. The host (leader) directs `titleflow newgame DIFF`, which authenticates the
+    shared nonce. The guest hears it but is unready: its first `titleflow direct NONCE` is refused `local_not_ready` and
+    does not spend its one-shot proof. It then readies explicitly for that same nonce, and each copy spends exactly one
+    direct call on the nonce. A second same-nonce call on either copy is refused, so the process's one-shot proof bounds
+    it. The guest goes first: once the host's next frame sees its own world it withdraws from the shared title flow, and
+    the guest's only directive would disappear with it. Each copy's status is read independently for its own accept
+    instance, start type, input lock, world and flow time; neither copy sends the fifth Enter (the direct call replaces
+    it). Ordinary/automatic dispatch stays fail-closed (the mod's runtime proof is not set by this lab-only mode).
+    """
+    flows = {slot: StagedNewGame(slot, f'newgame_s{slot}') for slot in (0, 1)}
+    try:
+        pre = {}
+        for slot in (0, 1):
+            prefix = flows[slot].prefix
+            line = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
+            live.require(prefix + '_observe_before', line)
+            live.require(prefix + '_no_accept_before', 'ng_accept=0' in (line or ''))
+            m = re.search(r'ng_this=(0x[0-9a-f]+)', line or '')
+            live.require(prefix + '_instance_before', m)
+            pre[slot] = m.group(1) if m else ''
+        report['newgame_paired_instances_before'] = {str(k): v for k, v in pre.items()}
+
+        panels = {}
+        for slot in (0, 1):
+            _state, panels[slot] = walk_to_text_size(flows[slot])
+        both_fontsize = all(fields.get('ng_panel_fontsize') == '1' for fields in panels.values())
+        check('newgame_paired_both_fontsize', both_fontsize)
+        try:
+            diffs = {slot: int(fields.get('ng_diff_byte', ''), 0) for slot, fields in panels.items()}
+        except ValueError:
+            diffs = {0: -1, 1: -2}
+        report['newgame_paired_difficulties'] = {str(k): v for k, v in diffs.items()}
+        check('newgame_paired_matching_difficulty', diffs[0] == diffs[1] and 0 <= diffs[0] <= 4)
+        if not (both_fontsize and diffs[0] == diffs[1] and 0 <= diffs[0] <= 4):
+            check('newgame_paired_panels_ready', False)
+            raise RuntimeError('newgame_paired_panels')
+        check('newgame_paired_panels_ready', True)
+        diff = diffs[0]
+
+        # The leader directs the panel difficulty; the guest hears the authenticated nonce but has not readied.
+        live.require('newgame_paired_host_authority', wait_status(0, 'leader=1 owner_seen=1', 30))
+        mark = len(log(0))
+        send_titleflow(0, 'newgame', str(diff))
+        directive = until(lambda: re.search(r'TITLEFLOW lab newgame: phase=start_newgame[^\n]*\bnonce=([1-9]\d*)\b',
+                                            log(0)[mark:]), 20, .5)
+        live.require('newgame_paired_directive_sent', bool(directive))
+        nonce = int(directive[1])
+        report['newgame_paired_nonce'] = nonce
+        heard = wait_status(1, f'directive=start_newgame#{nonce}(', 35)
+        live.require('newgame_paired_guest_heard', heard)
+        live.require('newgame_paired_guest_unready', 'phase=waiting' in heard and 'ready=0' in heard)
+
+        # Blind before Ready: the guest's direct call is refused and its one-shot proof is still unspent.
+        mark = len(log(1))
+        send_titleflow(1, 'direct', str(nonce))
+        blind = until(lambda: DIRECT_RECEIPT.search(log(1)[mark:]), 20, .5)
+        report['newgame_paired_unready_receipt'] = blind.group(0) if blind else ''
+        live.require('newgame_paired_unready_refusal',
+                     bool(blind) and blind.group(1) == 'aborted' and blind.group(2) == 'local_not_ready')
+        live.require('newgame_paired_unready_no_accept', 'ng_accept=0' in read_status(1))
+
+        # The explicit Ready carries the leader's nonce; the host is already ready as the directing leader.
+        send_titleflow(1, 'ready', str(diff))
+        ready = wait_status(1, 'phase=ready_newgame', 20)
+        live.require('newgame_paired_guest_ready', ready and f'nonce={nonce}' in ready)
+        live.require('newgame_paired_ready_same_directive', f'directive=start_newgame#{nonce}(' in ready)
+        host_same = wait_status(0, 'phase=start_newgame', 20)
+        live.require('newgame_paired_host_same_nonce', host_same and f'nonce={nonce}' in host_same)
+
+        # One bounded direct call per copy on the same nonce; the guest first (see the docstring).
+        for slot in (1, 0):
+            mark = len(log(slot))
+            send_titleflow(slot, 'direct', str(nonce))
+            receipt = until(lambda slot=slot, mark=mark: DIRECT_RECEIPT.search(log(slot)[mark:]), 20, .5)
+            report[f'newgame_paired_direct_receipt_s{slot}'] = receipt.group(0) if receipt else ''
+            live.require(f'newgame_paired_direct_s{slot}',
+                         bool(receipt) and receipt.group(1) == 'dispatched' and receipt.group(2) == 'none')
+        # A second call with the same nonce on each copy is refused: each process spends its one-shot proof once.
+        for slot in (1, 0):
+            mark = len(log(slot))
+            send_titleflow(slot, 'direct', str(nonce))
+            again = until(lambda slot=slot, mark=mark: DIRECT_RECEIPT.search(log(slot)[mark:]), 20, .5)
+            report[f'newgame_paired_repeat_receipt_s{slot}'] = again.group(0) if again else ''
+            live.require(f'newgame_paired_repeat_s{slot}',
+                         bool(again) and again.group(1) == 'aborted'
+                         and again.group(2) in ('lab_proof_used', 'duplicate_nonce'))
+
+        # Independent readback of each copy's own accept, input lock and world.
+        for slot in (1, 0):
+            flow = flows[slot]
+
+            def accepted(flow=flow):
+                line = flow.status()
+                return line if 'ng_accept=1' in line else None
+            accept = until(accepted, NEWGAME_TIMEOUT, .2)
+            report[f'newgame_paired_accept_status_s{slot}'] = (accept or '')[:500]
+            live.require(f'newgame_paired_accept_s{slot}', accept)
+            check(f'newgame_paired_start_type_s{slot}', 'ng_start_type=1' in accept)
+            m = re.search(r'ng_accept_this=(0x[0-9a-f]+)', accept)
+            report[f'newgame_paired_accept_this_s{slot}'] = m.group(1) if m else ''
+            check(f'newgame_paired_same_instance_s{slot}',
+                  bool(m) and m.group(1) == pre[slot] and 'ng_same_instance=1' in accept)
+            check(f'newgame_paired_lock_s{slot}', flow.seen_lock or 'ng_lock_seen=1' in accept)
+
+            def worlded(flow=flow):
+                line = flow.status()
+                return line if 'ng_world=1' in line else None
+            world = until(worlded, WORLD_TIMEOUT, .5)
+            report[f'newgame_paired_world_status_s{slot}'] = (world or '')[:500]
+            live.require(f'newgame_paired_world_s{slot}', world)
+            check(f'newgame_paired_flow_ms_s{slot}', bool(re.search(r'ng_flow_ms=\d+', world or '')))
+            check(f'newgame_paired_lock_final_s{slot}', flow.seen_lock or 'ng_lock_seen=1' in (world or ''))
+            # The status world and the game's own UI line are read independently; a long load is not a failure.
+            check(f'newgame_paired_in_world_s{slot}', live.wait_ui(slot, in_world, WORLD_TIMEOUT))
+
+        # No fifth Enter on either copy: the direct call replaced the text-size accept.
+        for slot in (0, 1):
+            enters = flows[slot].enter_pads()
+            report[f'newgame_paired_pad_enters_s{slot}'] = enters
+            check(f'newgame_paired_no_extra_enter_s{slot}', enters == 4)
+            check(f'newgame_paired_no_text_size_accept_s{slot}',
+                  not any(r['stage'] == 'text_size_accept_pad' for r in flows[slot].stages))
+
+        for slot in (0, 1):
+            ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
+            check(f'newgame_s{slot}_observation_disarmed', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
+        check('alive', live.alive())
+    finally:
+        for flow in flows.values():
+            flow.finish()
+
+
 try:
     server_args = ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on')
-    if NG_DIRECT:
+    if NG_DIRECT or NG_PAIRED:
         live.start_server = partial(live.start_keys_server, owned=True)
         server_args += ('--policy-set', 'identity=keys')
     live.setup(configure, server_args, launch=False)
@@ -490,7 +699,9 @@ try:
             report[f'title_observation_s{slot}'] = observed
             live.require(f'title_menu_instance_s{slot}', observed and re.search(
                 r'ng_this=0x[1-9a-f][0-9a-f]* ng_ticks=[1-9][0-9]*', observed))
-    if NEWGAME:
+    if NG_PAIRED:
+        run_newgame_paired()
+    elif NEWGAME:
         run_newgame()
     else:
         # 1. The host holds the gate; the guest hears it and is gated.

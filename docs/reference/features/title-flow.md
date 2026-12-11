@@ -111,6 +111,12 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   read-only observation does not rely on the guard (the Update dispatcher's own dereference of `this`, fixed reads of
   that live object, and the fault-safe sampler for the UI hub's lock flag are the only reads). Players start New Game on
   the title screen once coordinated. Addresses and reasoning: [game_offsets.md](../../../mod/game_offsets.md).
+  `TITLEFLOW_NEWGAME_PAIRED=1` (with `TITLEFLOW_NEWGAME=1`, never together with `..._DIRECT`) is the separate paired
+  acceptance of this explicit path: both copies walk the same staged panels to their own text-size panel at the same
+  difficulty byte; the leader directs the nonce, the unready guest's direct call is refused (`local_not_ready`), the
+  guest readies explicitly for the same nonce, then each copy spends one bounded direct call (a second same-nonce call
+  is refused) and reports its own accept, input lock and world; neither copy sends the fifth Enter. Automatic and
+  release dispatch stay off; the mode is lab-only.
 - The flashback-movie skip is not written.
 
 ## Live checks
@@ -163,6 +169,16 @@ known-clear input lock. The separate `ng_lock_seen` latch is historical evidence
 started flow. The synchronized launch adapter stays disabled pending live direct-call evidence; `titleflow
 direct [NONCE]` is the explicit one-shot lab path that collects it.
 
+`TITLEFLOW_NEWGAME_PAIRED=1 dskit smoke titleflow TAG` is the paired version (never with
+`TITLEFLOW_NEWGAME_DIRECT=1`): every copy arms `titleflow observe on` and walks its own panels to the text-size
+screen with the same staged inputs and the same difficulty byte. The host then logs the leader directive
+(`titleflow newgame DIFF`); the guest hears `directive=start_newgame#N` but is unready, and its `titleflow direct N`
+is refused `local_not_ready` without spending its one-shot proof. The guest sends `titleflow ready DIFF`, which adopts
+the leader's nonce, and each copy then sends `titleflow direct N` once (the guest first, while the host's directive is
+still local). Each copy's own status must report `ng_accept=1 ng_start_type=1`, the title instance observed before the
+walk, `ng_lock_seen=1` and `ng_world=1 ng_flow_ms=...`; a second `titleflow direct N` on either copy is refused
+(`lab_proof_used`), and neither copy sends the fifth Enter. Automatic and release dispatch remain off.
+
 ## Tests
 
 - `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 43 mutants: spec parse, splash decision, title UI
@@ -184,8 +200,11 @@ direct [NONCE]` is the explicit one-shot lab path that collects it.
   `title_flow_apply` on; the guest's Continue through `pad.script` refused while the host holds `titleflow gate`, then
   the world after `titleflow allow continue` (`TITLEFLOW_RELEASE=any` instead releases the guest's own second
   `pad.script` Continue). `TITLEFLOW_NEWGAME=1` is the opt-in staged normal-New-Game observation mode (see the live
-  checks; `TITLEFLOW_NEWGAME_ROW` selects the row and the smoke reads the screen after each input). The pure reader and
+  checks; `TITLEFLOW_NEWGAME_ROW` selects the row and the smoke reads the screen after each input).
+  `TITLEFLOW_NEWGAME_PAIRED=1` is the separate two-copy paired direct acceptance. The pure reader and
   stage classifier is `tools/dskit/kit/titleflow_ui.py`; its `--dry` plan and fake-game tests are game-free. The
   fake-game staged scenario and its mutants (an unknown stage stops before the next input, an unknown dialog focus, a
   missing accept with the last observation saved, another instance, no input lock, no world) live in
-  `tools/dskit/tests/test_titleflow_smoke.py`. See the [live checks](#live-checks) for the two-copy results.
+  `tools/dskit/tests/test_titleflow_smoke.py`; the paired scenario adds both panels and their matching difficulty, the
+  unready refusal, the explicit Ready on the leader's nonce, one bounded direct call per copy, both worlds, and no
+  fifth Enter. See the [live checks](#live-checks) for the two-copy results.

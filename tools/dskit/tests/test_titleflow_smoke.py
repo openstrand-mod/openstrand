@@ -70,20 +70,28 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                     release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False,
                     newgame=False, ng_accept=True, ng_same=True, ng_lock=True, ng_world=True,
                     start_dialog=True, difficulty_confirm=True, dialog_default='cancel', unknown_dialog_focus=False,
-                    break_after=None, row_name=True, direct=False, guest_directive=True):
+                    break_after=None, row_name=True, direct=False, guest_directive=True, paired=False,
+                    paired_guest_ready=True, paired_guest_diff=None, paired_unready_dispatches=False,
+                    paired_world=(True, True)):
     """A fake title screen and server. Mutants switch one keyword argument off.
 
     The New Game panels follow titleflow_ui.stage_plan: the plain title, the start dialog, the difficulty list, the
     difficulty confirm, the text-size list, then the accept. `dialog_default` is the focused button on both dialogs
     ('cancel' is the game's last-button default); `break_after` replaces the screen after that new stage with an
-    unreadable one, so the smoke must stop before the next input.
+    unreadable one, so the smoke must stop before the next input. PAIRED stages both copies and gives each its own
+    title state, accept latch and world; its mutants are an unready guest that dispatches anyway, a guest panel of a
+    different difficulty, a guest that never readies and a slot whose world never arrives.
     """
     w = World()
     w.ui_state = start_state
+    stage_slots = (0, 1) if paired else (0,)
     if newgame and start_state == TITLE:
-        w.ui_states[0] = TITLE_CONTINUE
+        for slot in stage_slots:
+            w.ui_states[slot] = TITLE_CONTINUE
     state = {'gated': False, 'allowed': False}
-    ng = {'accepted': False, 'reads': 0, 'stage': 'continue'}
+    ngs = {slot: {'accepted': False, 'reads': 0, 'stage': 'continue', 'directed': False,
+                  'ready': False, 'dispatched': False, 'world': False}
+           for slot in stage_slots}
 
     def launch(w, slot, args):
         if gate_installed:
@@ -100,41 +108,78 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
         return ''
 
     def status(w, slot, args):
+        ng = ngs.get(slot)
         directive = 'allow_load#2(Host Sam)' if state['allowed'] else 'gate_load#1(Host Sam)' if state['gated'] else None
-        if direct and ng.get('directed') and slot == 1 and guest_directive:
+        if direct and slot == 1 and (ngs.get(0) or {}).get('directed') and guest_directive:
             directive = 'start_newgame#7(Host Sam)'
         if slot not in observers:
             observation = 'ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0'
+        elif ng and ng['accepted'] and ng_accept:
+            # The latch survives the title-to-world transition. The second read after the accept is the flow end's
+            # world module (the same count the single-copy mode used); PAIRED_WORLD can hold one slot's world back.
+            ng['reads'] += 1
+            if ng_world and ng['reads'] >= 2 and paired_world[slot if paired else 0]:
+                ng['world'] = True
+                w.ui_states[slot] = WORLD
+            this = '0x10000' if ng_same else '0xdead00'
+            tokens = (f'ng_accept=1 ng_accept_this={this} ng_start_type=1 ng_fade=0x1a2b ng_fade_owner=0x3c4d '
+                      f'ng_accept_age_ms=5 ng_same_instance={1 if ng_same else 0} '
+                      f'ng_lock={1 if ng_lock else 0} ng_lock_seen={1 if ng_lock else 0}')
+            if ng['world']:
+                observation = (f'ng_observe=1 ng_instance=0 ng_instance_why=world loaded {tokens} '
+                               'ng_world=1 ng_flow_ms=800')
+            else:
+                observation = f'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3 ng_age_ms=1 {tokens} ng_world=0'
         elif slot == 1 and w.ui(slot) == WORLD and not stale_observation:
             observation = 'ng_observe=1 ng_instance=0 ng_instance_why=world loaded ng_accept=0 ng_world=0'
         else:
-            observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3 ng_age_ms=1'
-            if newgame and slot == 0 and ng['accepted'] and ng_accept:
-                this = '0x10000' if ng_same else '0xdead00'
-                observation += (f' ng_accept=1 ng_accept_this={this} ng_start_type=1 ng_fade=0x1a2b ng_fade_owner=0x3c4d '
-                                f'ng_accept_age_ms=5 ng_same_instance={1 if ng_same else 0} '
-                                f'ng_lock={1 if ng_lock else 0} ng_lock_seen={1 if ng_lock else 0}')
-                ng['reads'] += 1
-                if ng_world and ng['reads'] >= 2:
-                    observation += ' ng_world=1 ng_flow_ms=800'
-                    w.ui_states[0] = WORLD
-            else:
-                observation += ' ng_accept=0 ng_world=0'
+            observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3 ng_age_ms=1 ng_accept=0 ng_world=0'
         head = status_line(directive)
-        if direct and slot == 0:
+        host_directed = (ngs.get(0) or {}).get('directed')
+        if paired and ng:
+            if slot == 0:
+                head = ('TITLEFLOW status: phase=start_newgame session=1 nonce=7 leader=1 owner_seen=1 on_title=1 '
+                        'in_world=0 peers=1 ready=1') if host_directed else \
+                       head.replace('leader=0 owner_seen=0', 'leader=1 owner_seen=1')
+            else:
+                head = ('TITLEFLOW status: phase=ready_newgame session=1 nonce=7 leader=0 owner_seen=1 on_title=1 '
+                        'in_world=0 peers=1 ready=1') if ng['ready'] else \
+                       ('TITLEFLOW status: phase=waiting session=1 nonce=0 leader=0 owner_seen=1 on_title=1 '
+                        'in_world=0 peers=1 ready=0')
+                if host_directed:
+                    head += ' directive=start_newgame#7(Host Sam)'
+        elif direct and slot == 0:
             head = head.replace('leader=0 owner_seen=0', 'leader=1 owner_seen=1')
         w.log(slot, head + ' ' + observation)
         return ''
 
     def direct_command(w, slot, args):
+        ng = ngs.get(slot)
         if args[-2] == 'newgame':
             ng['directed'] = True
             w.log(0, 'TITLEFLOW lab newgame: phase=start_newgame session=1 nonce=7 leader=1 owner_seen=1')
-        elif args[-1] == '7' and ng['stage'] == 'text_size':
-            ng['accepted'] = ng_accept
-            w.log(0, 'TITLEFLOW direct dispatched (none): accepted')
+        elif args[-2] == 'ready' and paired and slot == 1 and paired_guest_ready:
+            ng['ready'] = True
+            w.log(slot, 'TITLEFLOW lab ready: phase=ready_newgame session=1 nonce=7 leader=0 owner_seen=1 '
+                        'on_title=1 in_world=0 peers=1 ready=1')
+        elif args[-1] == '7':
+            if ng['dispatched']:
+                w.log(slot, 'TITLEFLOW direct aborted (lab_proof_used): refused')
+            elif paired and slot == 1 and not ng['ready']:
+                if paired_unready_dispatches:
+                    ng['accepted'] = ng_accept
+                    ng['dispatched'] = True
+                    w.log(slot, 'TITLEFLOW direct dispatched (none): accepted')
+                else:
+                    w.log(slot, 'TITLEFLOW direct aborted (local_not_ready): refused')
+            elif ng['stage'] == 'text_size' or paired:
+                ng['accepted'] = ng_accept
+                ng['dispatched'] = True
+                w.log(slot, 'TITLEFLOW direct dispatched (none): accepted')
+            else:
+                w.log(slot, 'TITLEFLOW direct aborted (not_text_size_panel): refused')
         else:
-            w.log(0, 'TITLEFLOW direct aborted (malformed_nonce): refused')
+            w.log(slot, 'TITLEFLOW direct aborted (malformed_nonce): refused')
         return ''
 
     def gate(w, slot, args):
@@ -156,56 +201,57 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
 
     def pad(w, slot, args):
         text = ' '.join(args)
-        if newgame and slot == 0:
+        ng = ngs.get(slot)
+        if newgame and ng:
             stage = ng['stage']
             if 'tap DOWN' in text:
                 if stage == 'continue':
                     ng['stage'] = 'newgame'
-                    w.ui_states[0] = TITLE_NEWGAME if row_name else TITLE_NEWGAME.replace(
+                    w.ui_states[slot] = TITLE_NEWGAME if row_name else TITLE_NEWGAME.replace(
                         'focus=itm_new_game#1 text="New Game|New Game"', 'focus=lst_item#1 text="Item 2"')
                 elif stage == 'newgame':
                     ng['stage'] = 'load'
-                    w.ui_states[0] = TITLE_LOAD
+                    w.ui_states[slot] = TITLE_LOAD
             elif 'tap LEFT' in text:
                 if stage == 'start_dialog':
-                    w.ui_states[0] = DIALOG_START_OK
+                    w.ui_states[slot] = DIALOG_START_OK
                 elif stage == 'confirm':
-                    w.ui_states[0] = DIALOG_CONFIRM_OK
+                    w.ui_states[slot] = DIALOG_CONFIRM_OK
             elif 'tap ENTER' in text:
                 if stage == 'newgame':
                     if start_dialog:
                         ng['stage'] = 'start_dialog'
-                        w.ui_states[0] = (DIALOG_START_MESSAGE if unknown_dialog_focus else
-                                          DIALOG_START_OK if dialog_default == 'ok' else DIALOG_START_CANCEL)
+                        w.ui_states[slot] = (DIALOG_START_MESSAGE if unknown_dialog_focus else
+                                             DIALOG_START_OK if dialog_default == 'ok' else DIALOG_START_CANCEL)
                     else:
                         ng['stage'] = 'difficulty'
-                        w.ui_states[0] = DIFFICULTY
+                        w.ui_states[slot] = DIFFICULTY
                 elif stage == 'start_dialog':
                     if unknown_dialog_focus:
                         pass                        # ENTER on a message-only focus is not an OK
-                    elif focused_ok(w.ui_states[0]):
+                    elif focused_ok(w.ui_states[slot]):
                         ng['stage'] = 'difficulty'
-                        w.ui_states[0] = DIFFICULTY
+                        w.ui_states[slot] = DIFFICULTY
                     else:
                         ng['stage'] = 'newgame'     # ENTER on a focused Cancel cancels the dialog
-                        w.ui_states[0] = TITLE_NEWGAME
+                        w.ui_states[slot] = TITLE_NEWGAME
                 elif stage == 'difficulty':
                     if difficulty_confirm:
                         ng['stage'] = 'confirm'
-                        w.ui_states[0] = DIALOG_CONFIRM_OK if dialog_default == 'ok' else DIALOG_CONFIRM_CANCEL
+                        w.ui_states[slot] = DIALOG_CONFIRM_OK if dialog_default == 'ok' else DIALOG_CONFIRM_CANCEL
                     else:
                         ng['stage'] = 'text_size'
-                        w.ui_states[0] = TEXT_SIZE
+                        w.ui_states[slot] = TEXT_SIZE
                 elif stage == 'confirm':
-                    if focused_ok(w.ui_states[0]):
+                    if focused_ok(w.ui_states[slot]):
                         ng['stage'] = 'text_size'
-                        w.ui_states[0] = TEXT_SIZE
+                        w.ui_states[slot] = TEXT_SIZE
                 elif stage == 'text_size':
                     ng['accepted'] = ng_accept
                     ng['stage'] = 'starting'
-                    w.ui_states[0] = LOADING
+                    w.ui_states[slot] = LOADING
             if break_after and ng['stage'] == break_after:
-                w.ui_states[0] = UI_UNKNOWN
+                w.ui_states[slot] = UI_UNKNOWN
             return ''
         if slot != 1 or 'tap ENTER' not in text:
             return ''
@@ -224,11 +270,15 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
     w.on_ds(r'titleflow observe (on|off)', observe)
     w.on_ds(r'titleflow gate', gate)
     w.on_ds(r'titleflow allow', allow)
-    if direct:
-        w.on_ds(r'titleflow (newgame|direct)', direct_command)
-        w.on_ds(r'titleflow adapter', lambda w, slot, args: w.log(
-            slot, 'TITLEFLOW adapter: ng_adapter=disposable_no_auto ng_panel_fontsize=1 '
-                  'ng_start_type_now=-1 ng_diff_byte=2 ng_cue=0x1a2b ng_fade_cb=0x3c4d ng_lock_now=0') or '')
+    def adapter(w, slot, args):
+        diff = paired_guest_diff if paired and slot == 1 and paired_guest_diff is not None else 2
+        w.log(slot, 'TITLEFLOW adapter: ng_adapter=disposable_no_auto ng_panel_fontsize=1 '
+                    f'ng_start_type_now=-1 ng_diff_byte={diff} ng_cue=0x1a2b ng_fade_cb=0x3c4d ng_lock_now=0')
+        return ''
+
+    if direct or paired:
+        w.on_ds(r'titleflow (newgame|direct|ready)', direct_command)
+        w.on_ds(r'titleflow adapter', adapter)
     w.on_ds(r'^pad ', pad)
     w.route('GET', r'/coop/policy', policy)
     return w
@@ -259,6 +309,32 @@ NEWGAME_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 
                   'newgame_lock_seen_final', 'guest_no_newgame_accept', 'guest_still_on_title',
                   'title_observation_disarmed_s0', 'title_observation_disarmed_s1', 'alive', 'crash_records_clean',
                   'saves_unchanged', 'slots_verified', 'servers_stopped']
+# TITLEFLOW_NEWGAME_PAIRED=1: both copies walk to the text-size panel and accept one nonce through the lab direct call.
+PAIRED_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 'on_title_s1', 'gate_installed_s0',
+                 'gate_installed_s1', 'host_coord_on_title', 'guest_coord_on_title', 'title_menu_instance_s0',
+                 'title_menu_instance_s1',
+                 'newgame_paired_both_fontsize', 'newgame_paired_matching_difficulty', 'newgame_paired_panels_ready',
+                 'newgame_paired_host_authority', 'newgame_paired_directive_sent', 'newgame_paired_guest_heard',
+                 'newgame_paired_guest_unready', 'newgame_paired_unready_refusal', 'newgame_paired_unready_no_accept',
+                 'newgame_paired_guest_ready', 'newgame_paired_ready_same_directive', 'newgame_paired_host_same_nonce',
+                 'newgame_paired_direct_s0', 'newgame_paired_direct_s1', 'newgame_paired_repeat_s0',
+                 'newgame_paired_repeat_s1', 'alive', 'crash_records_clean', 'saves_unchanged', 'slots_verified',
+                 'servers_stopped']
+for _slot in (0, 1):
+    PAIRED_CHECKS += [f'newgame_s{_slot}_observe_before', f'newgame_s{_slot}_no_accept_before',
+                      f'newgame_s{_slot}_instance_before', f'newgame_s{_slot}_stage_title_continue',
+                      f'newgame_s{_slot}_title_continue', f'newgame_s{_slot}_stage_title_row_1',
+                      f'newgame_s{_slot}_row_selected', f'newgame_s{_slot}_stage_dialog',
+                      f'newgame_s{_slot}_start_dialog', f'newgame_s{_slot}_stage_dialog_ok',
+                      f'newgame_s{_slot}_difficulty_seen', f'newgame_s{_slot}_stage_difficulty_accept',
+                      f'newgame_s{_slot}_stage_confirm_ok', f'newgame_s{_slot}_text_size_seen',
+                      f'newgame_s{_slot}_preaccept_read', f'newgame_s{_slot}_preaccept_sentinel',
+                      f'newgame_paired_accept_s{_slot}', f'newgame_paired_start_type_s{_slot}',
+                      f'newgame_paired_same_instance_s{_slot}', f'newgame_paired_lock_s{_slot}',
+                      f'newgame_paired_world_s{_slot}', f'newgame_paired_flow_ms_s{_slot}',
+                      f'newgame_paired_lock_final_s{_slot}', f'newgame_paired_in_world_s{_slot}',
+                      f'newgame_paired_no_extra_enter_s{_slot}', f'newgame_paired_no_text_size_accept_s{_slot}',
+                      f'newgame_s{_slot}_observation_disarmed']
 
 
 def offline_env():
@@ -378,6 +454,35 @@ class Plan(unittest.TestCase):
         self.assertTrue(plan['newgame']['preflight'])
         self.assertIn('start type -1', plan['newgame']['preaccept'])
         self.assertIn('input lock', plan['newgame']['preaccept'])
+
+    def test_paired_plan_stops_both_copies_at_the_text_size_panel(self):
+        code, plan = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PAIRED': '1'})
+        self.assertEqual(code, 0, plan)
+        self.assertTrue(plan['newgame']['preflight'])
+        self.assertIn('one lab direct call per copy', plan['newgame']['accept'])
+        self.assertEqual(plan['newgame']['paired']['both_slots'], [0, 1])
+        self.assertIn('must match', plan['newgame']['paired']['difficulty'])
+        stages = plan['newgame']['stages']
+        self.assertEqual([s['stage'] for s in stages],
+                         ['title_continue', 'title_row', 'dialog', 'dialog_ok', 'difficulty', 'confirm_ok', 'text_size'])
+        # The fifth Enter is replaced by the direct call on both copies.
+        self.assertEqual(sum('tap ENTER' in s['input'] for s in stages), 4)
+        self.assertIn('both copies', stages[-1]['input'])
+        commands = plan['newgame']['accept_commands']
+        self.assertIn('titleflow newgame DIFF (host leader)', commands)
+        self.assertIn('titleflow ready DIFF (guest)', commands)
+        self.assertIn('titleflow direct NONCE (guest)', commands)
+        self.assertIn('titleflow direct NONCE (host)', commands)
+        self.assertIn("'newgame_paired_matching_difficulty'", plan['assertions'])
+        self.assertIn("'newgame_paired_unready_refusal'", plan['assertions'])
+        # Per-slot checks are f-strings in the plan's AST listing.
+        self.assertTrue(any('no_extra_enter' in a for a in plan['assertions']), plan['assertions'])
+
+    def test_paired_and_direct_opt_ins_are_mutually_exclusive(self):
+        code, out = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_DIRECT': '1',
+                         'TITLEFLOW_NEWGAME_PAIRED': '1'})
+        self.assertNotEqual(code, 0)
+        self.assertIn('separate opt-ins', str(out))
 
     def test_config_keys_are_in_the_mods_guard(self):
         code, plan = dry()
@@ -588,6 +693,54 @@ class Scenario(unittest.TestCase):
     def test_newgame_without_a_world_fails(self):
         self.verdict(titleflow_world(newgame=True, ng_world=False), NEWGAME_CHECKS,
                      env={'TITLEFLOW_NEWGAME': '1'}, failing='newgame_world')
+
+    # TITLEFLOW_NEWGAME_PAIRED=1: both copies reach their own text-size panel and accept one synchronized nonce.
+    def paired_env(self):
+        return {'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PAIRED': '1'}
+
+    def test_paired_both_copies_accept_the_same_nonce_and_reach_their_own_world(self):
+        w = titleflow_world(newgame=True, direct=True, paired=True)
+        report = self.verdict(w, PAIRED_CHECKS, env=self.paired_env())
+        commands = titleflow_commands(w)
+        self.assertIn('titleflow newgame 2', commands)
+        self.assertIn('titleflow ready 2', commands)
+        # The guest's blind call, then one call per copy, then one refused repeat per copy.
+        self.assertEqual(commands.count('titleflow direct 7'), 5, commands)
+        directs = [i for i, command in enumerate(commands) if command == 'titleflow direct 7']
+        ready_at = commands.index('titleflow ready 2')
+        self.assertLess(directs[0], ready_at)          # the blind call comes before the explicit Ready
+        self.assertGreater(directs[1], ready_at)       # the first accepting call comes after it
+        self.assertEqual(report['newgame_paired_nonce'], 7)
+        self.assertEqual(report['newgame_paired_difficulties'], {'0': 2, '1': 2})
+        self.assertEqual(report['newgame_paired_pad_enters_s0'], 4)
+        self.assertEqual(report['newgame_paired_pad_enters_s1'], 4)
+        self.assertIn('ng_world=1', report['newgame_paired_world_status_s0'])
+        self.assertIn('ng_world=1', report['newgame_paired_world_status_s1'])
+        self.assertIn('local_not_ready', report['newgame_paired_unready_receipt'])
+        self.assertIn('lab_proof_used', report['newgame_paired_repeat_receipt_s0'])
+        self.assertIn('lab_proof_used', report['newgame_paired_repeat_receipt_s1'])
+        # Four ENTER pads and two LEFT moves on each copy; the fifth ENTER is never sent.
+        for slot in (0, 1):
+            scripts = [pad_text(c) for c in pads(w) if c[1] == slot]
+            self.assertEqual(sum('tap ENTER' in s for s in scripts), 4, scripts)
+            self.assertEqual(sum('tap LEFT' in s for s in scripts), 2, scripts)
+            self.assertFalse(any(r['stage'] == 'text_size_accept_pad' for r in report[f'newgame_s{slot}_stages']))
+
+    def test_paired_unready_guest_that_dispatches_fails_the_refusal(self):
+        self.verdict(titleflow_world(newgame=True, direct=True, paired=True, paired_unready_dispatches=True),
+                     PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_unready_refusal')
+
+    def test_paired_different_panel_difficulties_fail(self):
+        self.verdict(titleflow_world(newgame=True, direct=True, paired=True, paired_guest_diff=3),
+                     PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_matching_difficulty')
+
+    def test_paired_guest_that_never_readies_fails(self):
+        self.verdict(titleflow_world(newgame=True, direct=True, paired=True, paired_guest_ready=False),
+                     PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_guest_ready')
+
+    def test_paired_one_copy_without_its_world_fails(self):
+        self.verdict(titleflow_world(newgame=True, direct=True, paired=True, paired_world=(True, False)),
+                     PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_world_s1')
 
 
 if __name__ == '__main__':
