@@ -585,7 +585,7 @@ def run_newgame_paired():
         report['newgame_paired_nonce'] = nonce
         heard = wait_status(1, f'directive=start_newgame#{nonce}(', 35)
         live.require('newgame_paired_guest_heard', heard)
-        live.require('newgame_paired_guest_unready', 'phase=waiting' in heard and 'ready=0' in heard)
+        live.require('newgame_paired_guest_unready', 'phase=waiting ' in heard and 'owner_seen=1 ' in heard)
 
         # Blind before Ready: the guest's direct call is refused and its one-shot proof is still unspent.
         mark = len(log(1))
@@ -599,10 +599,11 @@ def run_newgame_paired():
         # The explicit Ready carries the leader's nonce; the host is already ready as the directing leader.
         send_titleflow(1, 'ready', str(diff))
         ready = wait_status(1, 'phase=ready_newgame', 20)
-        live.require('newgame_paired_guest_ready', ready and f'nonce={nonce}' in ready)
+        live.require('newgame_paired_guest_ready', ready and f'nonce={nonce} ' in ready)
         live.require('newgame_paired_ready_same_directive', f'directive=start_newgame#{nonce}(' in ready)
         host_same = wait_status(0, 'phase=start_newgame', 20)
-        live.require('newgame_paired_host_same_nonce', host_same and f'nonce={nonce}' in host_same)
+        live.require('newgame_paired_host_same_nonce', host_same and f'nonce={nonce} ' in host_same)
+        live.require('newgame_paired_host_heard_ready', wait_status(0, 'ready=2 ', 20))
 
         # One bounded direct call per copy on the same nonce; the guest first (see the docstring).
         for slot in (1, 0):
@@ -611,7 +612,7 @@ def run_newgame_paired():
             receipt = until(lambda slot=slot, mark=mark: DIRECT_RECEIPT.search(log(slot)[mark:]), 20, .5)
             report[f'newgame_paired_direct_receipt_s{slot}'] = receipt.group(0) if receipt else ''
             live.require(f'newgame_paired_direct_s{slot}',
-                         bool(receipt) and receipt.group(1) == 'dispatched' and receipt.group(2) == 'none')
+                         bool(receipt) and receipt.group(1) == 'dispatched' and receipt.group(2) == 'ready')
         # A second call with the same nonce on each copy is refused: each process spends its one-shot proof once.
         for slot in (1, 0):
             mark = len(log(slot))
@@ -645,7 +646,7 @@ def run_newgame_paired():
             world = until(worlded, WORLD_TIMEOUT, .5)
             report[f'newgame_paired_world_status_s{slot}'] = (world or '')[:500]
             live.require(f'newgame_paired_world_s{slot}', world)
-            check(f'newgame_paired_flow_ms_s{slot}', bool(re.search(r'ng_flow_ms=\d+', world or '')))
+            check(f'newgame_paired_flow_ms_s{slot}', bool(re.search(r'\bng_flow_ms=[1-9]\d*\b', world or '')))
             check(f'newgame_paired_lock_final_s{slot}', flow.seen_lock or 'ng_lock_seen=1' in (world or ''))
             # The status world and the game's own UI line are read independently; a long load is not a failure.
             check(f'newgame_paired_in_world_s{slot}', live.wait_ui(slot, in_world, WORLD_TIMEOUT))

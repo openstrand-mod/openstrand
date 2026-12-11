@@ -139,13 +139,13 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
         if paired and ng:
             if slot == 0:
                 head = ('TITLEFLOW status: phase=start_newgame session=1 nonce=7 leader=1 owner_seen=1 on_title=1 '
-                        'in_world=0 peers=1 ready=1') if host_directed else \
+                        f'in_world=0 peers=1 ready={2 if (ngs.get(1) or {}).get("ready") else 1}') if host_directed else \
                        head.replace('leader=0 owner_seen=0', 'leader=1 owner_seen=1')
             else:
                 head = ('TITLEFLOW status: phase=ready_newgame session=1 nonce=7 leader=0 owner_seen=1 on_title=1 '
-                        'in_world=0 peers=1 ready=1') if ng['ready'] else \
+                        'in_world=0 peers=1 ready=2') if ng['ready'] else \
                        ('TITLEFLOW status: phase=waiting session=1 nonce=0 leader=0 owner_seen=1 on_title=1 '
-                        'in_world=0 peers=1 ready=0')
+                        f'in_world=0 peers=1 ready={1 if host_directed else 0}')
                 if host_directed:
                     head += ' directive=start_newgame#7(Host Sam)'
         elif direct and slot == 0:
@@ -169,13 +169,13 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                 if paired_unready_dispatches:
                     ng['accepted'] = ng_accept
                     ng['dispatched'] = True
-                    w.log(slot, 'TITLEFLOW direct dispatched (none): accepted')
+                    w.log(slot, 'TITLEFLOW direct dispatched (ready): accepted')
                 else:
                     w.log(slot, 'TITLEFLOW direct aborted (local_not_ready): refused')
             elif ng['stage'] == 'text_size' or paired:
                 ng['accepted'] = ng_accept
                 ng['dispatched'] = True
-                w.log(slot, 'TITLEFLOW direct dispatched (none): accepted')
+                w.log(slot, 'TITLEFLOW direct dispatched (ready): accepted')
             else:
                 w.log(slot, 'TITLEFLOW direct aborted (not_text_size_panel): refused')
         else:
