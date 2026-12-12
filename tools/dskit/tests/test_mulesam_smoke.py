@@ -303,6 +303,11 @@ class Lines(unittest.TestCase):
         self.assertEqual(H.world_not_adopted(far, far, n), set()); self.assertEqual(n, {})
         self.assertEqual(H.world_copy_max_m(far, own), 40.0); self.assertIsNone(H.world_copy_max_m(far, own, skip={'k1'}))
         held = dict(k1=dict(mk(202, False, at=(40, 0, 0)), native=False)); self.assertEqual(H.world_not_adopted(far, held, {}), set())   # a disagreement is no grace
+        n = {}
+        for read in range(3):
+            young = H.world_not_adopted(own, far, n)
+            near = H.world_by_nearness(own, far, (40, 0, 0), (0, 0, 0), skip=young)
+            self.assertEqual(near['wrong'], [] if read < 2 else ['k1'])
         self.assertEqual(H.world_asleep_both(a, b), [])
         self.assertEqual(H.world_asleep_both(a, dict(b, k1=mk(201, False, True))), [])
         self.assertEqual(H.world_asleep_both(dict(a, k2=mk(202, False, True)), b), [])
@@ -486,16 +491,30 @@ class FakeWorld:
                 self.later(late, lambda s=s, e=e, w=want, m=m: m['view'].__setitem__(s, (w, e)))
 
     def camp_rows(self, slot):
+        # Match worldmules::select: beyond the other Sam's presence radius neither game tracks native camp actors.
+        stuck = self.mutant in ('camp_slow', 'camp_both_asleep', 'camp_stays_asleep')
+        if math.dist(self.porter[0][:2], self.porter[1][:2]) > 280 and not stuck:
+            return []
         out = []
+        counts = self.__dict__.setdefault('camp_reads', [0, 0]); counts[slot] += 1
         for m in self.camp:
+            if math.dist(self.porter[slot][:2], m['pos'][:2]) > 140 and self.mutant != 'camp_guest_never_retires' and not stuck:
+                continue
             who, e = m['view'][slot]
+            if self.mutant == 'camp_guest_never_retires' and slot == 1 and self.porter[1][0] == 1570.0:
+                who, e = m['view'][0]
             if self.mutant == 'camp_rejects_unchanged_epoch' and slot == 1 and self.porter[1][0] == 1325.0:
                 who, e = None, 0
+            if self.mutant == 'camp_host_changes_epoch_away' and slot == 0 and self.porter[1][0] == 1570.0:
+                e += 1
             asleep = who is not None and who != slot and math.hypot(self.porter[slot][0] - m['pos'][0], self.porter[slot][1] - m['pos'][1]) <= 80   # far: native
             if self.mutant == 'camp_both_asleep': asleep = who is not None
             if self.mutant == 'camp_stays_asleep' and slot == 1:
                 m['slept1'] = m['slept1'] or asleep; asleep = m['slept1']
             x, y, z = m['pos'] if who in (slot, None) else [m['pos'][0] + (5.0 if self.mutant == 'camp_copy_far' else 0.3), m['pos'][1], m['pos'][2]]
+            if self.mutant in ('camp_adopting', 'camp_adopting_stuck') and slot == 0 and m is self.camp[-1] and counts[slot] >= 5:
+                if counts[slot] == 5 or self.mutant == 'camp_adopting_stuck':
+                    who, asleep, x = None, False, 1349.0   # a new native copy, before its authority places it
             out.append(f"WORLDMULE key 0x{m['key']:x} player {'-' if who is None else 201 + who} epoch {e} mine {'yes' if who == slot else 'no'} "
                        f"asleep {'yes' if asleep else 'no'} native {'yes' if who is None else 'no'} at {x:.1f} {y:.1f} {z:.1f}")
         return out
@@ -684,7 +703,11 @@ class FakeWorld:
             else: self.say(slot, 'GODMODE on (lab_godmode): state kept')
         elif c == 'worldmules':
             if self.mutant == 'no_worldmules': return
-            self.say(slot, *self.camp_rows(slot), f'WORLDMULE row=end members {len(self.camp)}')
+            if self.mutant == 'camp_return_unanswered' and self.porter[1][0] == 1570.0: return
+            rows = self.camp_rows(slot)
+            if self.mutant == 'camp_return_incomplete' and self.porter[1][0] == 1570.0 and slot == 0:
+                self.say(slot, *rows); return
+            self.say(slot, *rows, f'WORLDMULE row=end members {len(rows)}')
         elif c == 'authority':
             lines = []
             for i, m in enumerate(self.members):
@@ -1064,13 +1087,36 @@ class Scenario(unittest.TestCase):
         _, live, code = play(env=env)
         self.assertEqual((code, failed(live)), (0, set()))
         result = live.report['values']['camp']['return']
-        self.assertEqual(result['away_position'][0], 1770)
+        self.assertEqual(result['away_position'][0], 1570)
+        self.assertEqual(result['apart_m'], 215)
         self.assertEqual(result['position'][0], 1325)
         self.assertTrue(result['retained'] and result['followed'])
         self.assertTrue(set(result['followed']) <= set(result['retained']))
+        self.assertTrue(set(result['retained']) <= set(result['before']))
+        self.assertIsNotNone(live.report['values']['camp']['leave']['seconds'])
         _, live, code = play('camp_rejects_unchanged_epoch', env)
         self.assertEqual((code, failed(live)), (1, {'camp_reentered_unchanged_epoch'}))
         self.assertEqual(live.report['values']['camp']['return']['followed'], [])
+
+    def test_camp_return_requires_a_tracked_then_absent_guest_actor(self):
+        for mutant in ('camp_guest_never_retires', 'camp_host_changes_epoch_away', 'camp_return_unanswered', 'camp_return_incomplete'):
+            with self.subTest(mutant=mutant):
+                _, live, code = play(mutant, {'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'})
+                self.assertEqual((code, failed(live)), (1, {'camp_reentered_unchanged_epoch'}))
+                self.assertEqual(live.report['values']['camp']['return']['retained'], {})
+        with patch(__name__ + '.SOURCE', SOURCE.replace('45.0, 200.0, 30.0, 8.0', '45.0, 400.0, 30.0, 8.0')):
+            _, live, code = play(env={'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'})
+        self.assertEqual((code, failed(live)), (1, {'camp_reentered_unchanged_epoch'}))
+
+    def test_camp_nearness_waits_for_adoption_but_does_not_hide_a_stuck_copy(self):
+        _, live, code = play('camp_adopting', {'MULESAM_CAMP': '1'})
+        self.assertEqual((code, failed(live)), (0, set()))
+        self.assertTrue(any(s['adopting'] for s in live.report['values']['camp']['samples']))
+        with patch(__name__ + '.SOURCE', SOURCE.replace('p0, p1, skip=young)', 'p0, p1)')):
+            _, live, code = play('camp_adopting', {'MULESAM_CAMP': '1'})
+        self.assertEqual((code, failed(live)), (1, {'camp_holders_by_nearness'}))
+        _, live, code = play('camp_adopting_stuck', {'MULESAM_CAMP': '1'})
+        self.assertEqual((code, failed(live)), (1, {'camp_holders_by_nearness', 'camp_copies_within_2m_15s'}))
 
     def test_camp_return_is_an_opt_in_camp_route(self):
         self.assertIn('settings_error', H.plan({'MULESAM_CAMP_RETURN': '1'})['mulesam'])

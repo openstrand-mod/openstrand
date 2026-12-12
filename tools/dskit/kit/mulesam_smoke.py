@@ -85,8 +85,9 @@ camp          WORLD camp MULEs (only with MULESAM_CAMP=1: that run is camp only,
               (30 m apart); every key listed in both has the same player in both within 10 s; each key's copies within 2 m for 15 s
               (pairs read at once); members clearly nearer (8 m) one Sam are that Sam's (mine there, not in the other game); none
               asleep in both games; then s1 goes 400 m east: within 8 s every member is s0's or native in s0's game and none is
-              asleep in s1's. MULESAM_CAMP_RETURN=1 then brings s1 back on s0's side and checks that it follows a host-owned
-              actor at the same epoch the host held during the absence.
+              asleep in s1's. Before that final departure, MULESAM_CAMP_RETURN=1 moves s1 200 m east of the camp (still within
+              the host's presence radius), requires a previously followed actor to disappear from s1's tracked list while
+              s0 keeps its epoch, then returns s1 on s0's side and checks that it follows that actor at the unchanged epoch.
 LAB RULE EXCEPTION: the far-Sam rule (25 m) is about targeting. punch and swing are about damage delivery (a Sam who hits or stands
 beside a puppet), so s1 is put at the member on purpose and no `far_ge_25m` check is made; s1 is 40 m away only until the MULE
 fights s0. camp has no fight.
@@ -120,7 +121,8 @@ PUNCH_M, PUNCH_REPLACE_M = 1.4, 2.0     # where s1 is put from the member, and h
 BESIDE_M, STAND_S, SWING_FIGHT_M = 1.5, 20.0, 2.0
 CAMP_SIDE_M, CAMP_AWAY_M, CAMP_NEAR_MARGIN_M = 15.0, 400.0, 8.0
 CAMP_SAME_S, CAMP_COPY_M, CAMP_WINDOW_S, CAMP_LEAVE_S, CAMP_MIN_PAIRS = 10.0, 2.0, 15.0, 8.0, 6
-CAMP_RETURN_M, CAMP_RETURN_S, CAMP_RETURN_POSITION_M = 45.0, 30.0, 8.0
+CAMP_RETURN_M, CAMP_RETURN_AWAY_M, CAMP_RETURN_S, CAMP_RETURN_POSITION_M = 45.0, 200.0, 30.0, 8.0
+CAMP_RETURN_PARTNER_M = 250.0       # worldmules::OtherM: reacquiring a retired key still needs a nearby player
 WORLD_VERB = 'worldmules'
 NICKS = CT.NICKS
 HIT_VERB = 'enemyhit'            # enemyhit tag K member M LIFE STAMINA KIND (not in the mod yet)
@@ -200,7 +202,8 @@ def places(S):
     cx, cy, cz = S['camp_at']
     camp = lambda dx: [cx + dx, cy, cz]
     return dict(start0=at(0, 0), start1=at(-6, 0), area=at(40, 0), mules=at(55, 0),
-                camp0=camp(-CAMP_SIDE_M), camp1=camp(CAMP_SIDE_M), camp_away=camp(CAMP_AWAY_M), camp_return=camp(-CAMP_RETURN_M))
+                camp0=camp(-CAMP_SIDE_M), camp1=camp(CAMP_SIDE_M), camp_away=camp(CAMP_AWAY_M),
+                camp_depart=camp(CAMP_RETURN_AWAY_M), camp_return=camp(-CAMP_RETURN_M))
 
 
 def job_doc(stage, S):
@@ -230,6 +233,7 @@ def script(stage, S):
         return dict(prelude=[('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')],
                     place=[('s0', 'puppet.ride', 'goto ' + CT.words(P['camp0'])), ('s1', 'puppet.ride', 'goto ' + CT.words(P['camp1']))],
                     act=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_away']))],
+                    depart=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_depart']))] if S['camp_return'] else [],
                     reenter=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_return']))] if S['camp_return'] else [],
                     end=[('both', 'puppet.job', 'unload')],
                     reads=[('read', 'puppet.cargo', WORLD_VERB), ('read', 'puppet.cargo', 'porterstate')])
@@ -271,7 +275,7 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'act', 'reenter', 'restore', 'end', 'reads') for c in parts.get(k, [])]
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
 
 
 COMMON = [('STAGE_reset_clean', 'mreset answered clean in both (soft)'), ('STAGE_ready_both', 'the job loaded and ready in both'),
@@ -694,7 +698,7 @@ def worldmule_rows(text):
             else:
                 i += 1
         out[m.group(1).lower()] = dict(player=row.get('player'), epoch=row.get('epoch'), mine=row.get('mine'), asleep=row.get('asleep'),
-                                       native=row.get('native'), at=row.get('at'))
+                                       native=row.get('native'), at=row.get('at'), heard_ms=row.get('heard_ms'), engaged=row.get('engaged'))
     return out
 
 
@@ -732,11 +736,11 @@ def world_asleep_both(rows0, rows1):
     return sorted(k for k in set(rows0) & set(rows1) if rows0[k]['asleep'] and rows1[k]['asleep'])
 
 
-def world_by_nearness(rows0, rows1, p0, p1, margin=CAMP_NEAR_MARGIN_M):
-    """Shared keys by which Sam is clearly (margin m) nearer, using the place s0's copy shows: dict(near0, near1, wrong): wrong are
-    those not mine in the near Sam's game or still mine in the other's."""
+def world_by_nearness(rows0, rows1, p0, p1, margin=CAMP_NEAR_MARGIN_M, skip=()):
+    """Shared keys outside skip by which Sam is clearly (margin m) nearer, using the place s0's copy shows: dict(near0, near1,
+    wrong): wrong are those not mine in the near Sam's game or still mine in the other's. skip is the bounded adoption grace."""
     near0, near1, wrong = [], [], []
-    for k in sorted(set(rows0) & set(rows1)):
+    for k in sorted((set(rows0) & set(rows1)) - set(skip)):
         at = rows0[k]['at'] or rows1[k]['at']
         if not at:
             continue
@@ -772,6 +776,12 @@ def camp_return_followed(retained, host, guest):
     return {key for key, (player, epoch) in retained.items() if current.get(key) == (player, epoch)
             and key in guest and (guest[key]['player'], guest[key]['epoch']) == (player, epoch)
             and guest[key]['mine'] is False and guest[key]['asleep'] is True and guest[key]['native'] is False}
+
+
+def camp_departed_epochs(before, host, guest):
+    """An actor previously followed by the guest is absent there while its host keeps the exact owner and epoch."""
+    current = retained_camp_epochs(host)
+    return {key: owner for key, owner in before.items() if current.get(key) == owner and key not in guest}
 
 
 from feature_smoke import entry, parallel
@@ -1417,12 +1427,64 @@ def swing(ctx):
 def world_read(slot):
     """`worldmules` of this game: (rows by key, when, verb_answer) or (None, None, answer) unanswered."""
     mark = len(log(slot))
-    text, at, rtt = ask(slot, WORLD_VERB, PFX + r'WORLDMULE\b', 8)
+    # A missing key proves retirement only after the complete list's final summary, never after its first actor line.
+    text, at, rtt = ask(slot, WORLD_VERB, PFX + r'WORLDMULE (?:\d+ member\(s\)|row=end\b)', 8)
     if not text:
         return None, None, dict(answered=False, line=None, why='no answer line')
-    time.sleep(0.25)
     text = log(slot)[mark:]
     return worldmule_rows(text), at, verb_answer(text, 'WORLDMULE')
+
+
+def camp_reentry(parts, P, v):
+    # Leaving the other player's presence radius makes BOTH copies native. Instead leave the actor's range while
+    # staying near the host, then prove that a previously adopted key disappeared only from the guest's tracked list.
+    name = CAMP_RETURN_CHECK[0]
+    v['return'] = result = dict(before={}, retained={}, followed=[])
+    def ready():
+        host, guest = both(world_read)
+        if host[0] is None or guest[0] is None:
+            return False
+        owned = retained_camp_epochs(host[0])
+        followed = camp_return_followed(owned, host[0], guest[0])
+        result['before'] = {key: owned[key] for key in followed}
+        return bool(followed)
+    if not until(ready, CAMP_RETURN_S, step=POLL_S):
+        check(name, False)
+        return
+    send(parts['depart'])
+    def departed():
+        porters = both(porter_read)
+        positions = [p[0] and p[0]['position'] for p in porters]
+        at = positions[1]
+        result['away_position'] = at
+        result['departed_porters'] = positions
+        result['apart_m'] = CT.flat_m(*positions) if all(positions) else None
+        host, guest = both(world_read)
+        if (result['apart_m'] is None or result['apart_m'] > CAMP_RETURN_PARTNER_M or not at
+                or CT.flat_m(at, P['camp_depart']) > CAMP_RETURN_POSITION_M or host[0] is None or guest[0] is None):
+            return False
+        result['retained'] = camp_departed_epochs(result['before'], host[0], guest[0])
+        return bool(result['retained'])
+    if not until(departed, CAMP_RETURN_S, step=POLL_S):
+        check(name, False)
+        return
+    send(parts['reenter'])
+    def returned_position():
+        porter, _, _ = porter_read(1)
+        at = porter and porter['position']
+        return at if at and CT.flat_m(at, P['camp_return']) <= CAMP_RETURN_POSITION_M else None
+    at = until(returned_position, CAMP_RETURN_S, step=POLL_S)
+    result['position'] = at
+    last = set()
+    def followed_twice():
+        nonlocal last
+        host, guest = both(world_read)
+        followed = camp_return_followed(result['retained'], host[0], guest[0]) if host[0] is not None and guest[0] is not None else set()
+        confirmed = followed & last
+        result['followed'] = sorted(confirmed)
+        last = followed
+        return bool(confirmed)
+    check(name, bool(at) and bool(until(followed_twice, CAMP_RETURN_S, step=POLL_S)))
 
 
 def camp(ctx):
@@ -1467,20 +1529,24 @@ def camp(ctx):
     p1 = pos[1][0]['position'] if pos[1][0] and pos[1][0]['position'] else P['camp1']
     maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
     adopting, adopted = {}, set()
+    v['samples'] = []
     while time.monotonic() < end:
-        rows = rows_of(both(world_read))
+        reads = both(world_read); rows = rows_of(reads)
         young = world_not_adopted(*rows, adopting); adopted |= young
+        v['samples'].append(dict(rows=rows, at=[r[1] for r in reads], adopting=sorted(young)))
         m = world_copy_max_m(*rows, skip=young)
         if m is not None:
             maxes.append(m)
         asleep |= set(world_asleep_both(*rows))
-        nb = world_by_nearness(rows[0], rows[1], p0, p1)
+        nb = world_by_nearness(rows[0], rows[1], p0, p1, skip=young)
         near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
     v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, asleep_both=sorted(asleep), near_s0=sorted(near0),
                        near_s1=sorted(near1), wrong=sorted(wrong), porters=[p0, p1], not_followed_yet=sorted(adopted))
     check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
     check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
     check('camp_none_asleep_in_both', not asleep)
+    if S['camp_return']:
+        camp_reentry(parts, P, v)
     sent = time.monotonic(); send(parts['act']); left = {}
     def gone():
         r = both(world_read); rows = rows_of(r)
@@ -1489,37 +1555,6 @@ def camp(ctx):
     ok = until(gone, CAMP_LEAVE_S + 4, step=POLL_S)
     v['leave'] = dict(seconds=round(left['at'] - sent, 2) if ok and left.get('at') is not None else None, **left.get('res', {}))
     check('camp_leave_in_8s', bool(ok) and left.get('at') is not None and left['at'] - sent <= CAMP_LEAVE_S)
-    if not S['camp_return']:
-        return
-
-    # A missing native row is inconclusive. Require positive departure and a host owner before starting the return.
-    name = CAMP_RETURN_CHECK[0]
-    away, _, _ = porter_read(1)
-    away_position = away and away['position']
-    retained = retained_camp_epochs(left.get('rows', [{}, {}])[0]) if ok else {}
-    v['return'] = dict(away_position=away_position, retained=retained, followed=[])
-    if not away_position or CT.flat_m(away_position, P['camp_away']) > CAMP_RETURN_POSITION_M or not retained:
-        check(name, False)
-        return
-    send(parts['reenter'])
-    def returned_position():
-        porter, _, _ = porter_read(1)
-        at = porter and porter['position']
-        return at if at and CT.flat_m(at, P['camp_return']) <= CAMP_RETURN_POSITION_M else None
-
-    at = until(returned_position, CAMP_RETURN_S, step=POLL_S)
-    v['return']['position'] = at
-    last = set()
-    def followed_twice():
-        nonlocal last
-        host, guest = rows_of(both(world_read))
-        followed = camp_return_followed(retained, host, guest)
-        confirmed = followed & last
-        v['return']['followed'] = sorted(confirmed)
-        last = followed
-        return bool(confirmed)
-
-    check(name, bool(at) and bool(until(followed_twice, CAMP_RETURN_S, step=POLL_S)))
 
 
 try:
