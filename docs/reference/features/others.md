@@ -247,6 +247,12 @@ no new state kind and an older game ignores nothing but the extra events it cann
   first); the rest is left out. Not yet: variations the receiving game holds only in the accessory table, the item infos or the
   backpack and baggage configurations (the receiver looks through its own piece, its copy and its porter).
 
+A live check of a real applied change (`dskit smoke gearlooks TAG`) needs two same-facility checkpoints whose worn
+gear differs (backpack paint, rain cover level or shield variation) for the ArtParts part, and two distinct physical BB
+stress tiers or a validated `GEARLOOKS_STRESS_PAD` for the pod light. The shared `ep3-28h` baseline has identical worn
+gear, so a single-baseline run reports the exact missing pair instead of claiming a change. The first candidate pair is
+`story-24-order15-taken` and `story-25-order15-done` (both at Capital Knot City).
+
 ## Bodies far away
 
 Configuration: `body_detail_metres` (default 30), `body_hide_metres` (default 0 = off).

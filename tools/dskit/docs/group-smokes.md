@@ -668,6 +668,16 @@ smoke verifies:
   stressed). When neither is present, reports the exact missing input and known baseline and skips the stress-change
   check without claiming `live_verified`.
 
+**Live route and what a real change needs.** The current baselines (`ep3-28h` and the story saves) hold identical
+worn-gear ArtParts variations, so an ArtParts apply change cannot be proven with a single shared baseline. Use two
+checkpoints from the same facility: the first candidate pair is `story-24-order15-taken` and
+`story-25-order15-done` (both at Capital Knot City; order 15's equipment trial may leave the BB at a different stress
+tier). Pass `GEARLOOKS_SAVE_S0="story-24-order15-taken" GEARLOOKS_SAVE_S1="story-25-order15-done"` together with
+`GEARLOOKS_APPLY=1 GEARLOOKS_REQUIRE_ART=1 GEARLOOKS_REQUIRE_STRESS_CHANGE=1`; the run then proves the ArtParts and
+pod-light changes or fails/skips naming the exact missing pair. If the pair is identical, capture two same-facility
+checkpoints whose Private Room backpack customization differs (paint, rain cover level or shield variation) and pass
+them the same way; there is no lab writer for a worn-gear ArtParts variation, so the save pair is the cheapest route.
+
 Switches: `GEARLOOKS_SAVE` (`NAME`, `NAME --only SAVE`, or trailing `--per-slot`), `GEARLOOKS_SAVE_S0`,
 `GEARLOOKS_SAVE_S1`, `GEARLOOKS_APPLY` (`0`/`off`/`passive` default, `1`/`receiver`, `both`), `GEARLOOKS_STRESS_PAD`,
 `GEARLOOKS_REQUIRE_ART`, `GEARLOOKS_REQUIRE_STRESS_CHANGE`, `GEARLOOKS_BBWATCH_S`, `GEARLOOKS_WAIT_S`,

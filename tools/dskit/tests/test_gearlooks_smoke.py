@@ -144,6 +144,19 @@ class Plan(unittest.TestCase):
             self.assertTrue(any("'puppet.cargo', 'gear', '9'" in c for c in plan['commands']))
             self.assertEqual(list(Path(folder).iterdir()), [])
 
+    def test_candidate_same_facility_pair_plan(self):
+        out = run_cli('example', '--dry',
+                      GEARLOOKS_APPLY='1', GEARLOOKS_REQUIRE_ART='1', GEARLOOKS_REQUIRE_STRESS_CHANGE='1',
+                      GEARLOOKS_SAVE_S0='story-24-order15-taken',
+                      GEARLOOKS_SAVE_S1='story-25-order15-done')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        plan = json.loads(out.stdout)
+        self.assertEqual((plan['baseline_s0'], plan['baseline_s1']),
+                         ('story-24-order15-taken', 'story-25-order15-done'))
+        self.assertEqual(plan['mode'], 'apply')
+        self.assertTrue(plan['settings']['require_art'])
+        self.assertTrue(plan['settings']['require_stress_change'])
+
     def test_opt_in_apply_and_switches_and_refusals(self):
         out = run_cli('example', '--dry',
                       GEARLOOKS_APPLY='1',
