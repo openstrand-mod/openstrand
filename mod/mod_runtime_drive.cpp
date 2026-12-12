@@ -105,7 +105,9 @@ namespace mod_runtime {
                 }
             }
 #endif
-            Observation o;o.now=now;o.play=now>150?now-150:0;o.ownerPresent=kept;o.ownerDriving=kept;o.kind=kind;
+            Observation o;o.now=now;o.play=now>150?now-150:0;o.kind=kind;
+            bool seen=false;for(auto& x:othersShown)if(x.id==it->first)seen=x.connected&&x.visible&&x.render.visible;
+            const Owner owner=ownerOf(seen,c!=nullptr,kept);o.ownerPresent=owner.present;o.ownerDriving=owner.driving;
             o.local=(localVehicle.riding&&entity&&localVehicle.entity==entity)?Seat::Driver:rider.riding()?Seat::Passenger:Seat::None;
             const bool alive=applyReady&&entity&&driveApi->alive(entity,o.kind);
             o.vehicleLive=!config.vehicleDriveApply||alive;

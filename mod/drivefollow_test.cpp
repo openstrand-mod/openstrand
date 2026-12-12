@@ -210,6 +210,13 @@ static void lifecycle(){
     {Rig r=attachedRig();r.o.ownerDriving=false;r.feed();auto a=r.tick();CHECK(!a.detach);r.o.ownerDriving=true;r.feed();CHECK(!r.tick().detach);
      r.o.ownerDriving=false;Step s;for(int i=0;i<40&&!s.detach;++i){r.feed();s=r.tick();}CHECK(s.detach&&s.why==Why::OwnerGotOff&&s.handOver);}
     // the hand-over settles the vehicle onto the owner's last place when it is off by more than 0.3 m
+    // Late presence hides the driver for a second: the vehicle stays; unseen for GoneMs it goes; seen out of the seat it goes after GotOffMs.
+    {Rig r=attachedRig();const auto see=[&](bool seen,bool on){const Owner w=ownerOf(seen,on,true);r.o.ownerPresent=w.present;r.o.ownerDriving=w.driving;};
+     const auto run=[&](bool seen,bool on,double ms){Step s;const double from=double(r.now);while(double(r.now)-from<ms&&!s.detach){see(seen,on);r.feed();s=r.tick();}return s;};
+     CHECK(!run(false,false,GotOffMs+300).detach);CHECK(!run(true,true,200).detach);
+     auto gone=run(false,false,GoneMs+300);CHECK(gone.detach&&gone.why==Why::OwnerGone);}
+    {Rig r=attachedRig();Step s;const double from=double(r.now);while(double(r.now)-from<GotOffMs+200&&!s.detach){const Owner w=ownerOf(true,false,false);r.o.ownerPresent=true;r.o.ownerDriving=w.driving;r.feed();s=r.tick();}
+     CHECK(s.detach&&s.why==Why::OwnerGotOff);CHECK(!ownerOf(true,true,false).driving&&ownerOf(true,true,true).driving);}
     {Rig r=attachedRig();r.o.pos={0,0.8,0};r.o.ownerDriving=false;Step s;for(int i=0;i<40&&!s.detach;++i){r.f.push(frame(r.now-100+33,0,0,0,true,0,0));s=r.tick();r.o.pos={0,0.8,0};}
      CHECK(s.handOver&&s.settle&&near(s.errM,0.8,1e-6)&&near(s.to[1],0,1e-6));}
     {Rig r=attachedRig();r.o.pos={0,0.1,0};r.o.ownerDriving=false;Step s;for(int i=0;i<40&&!s.detach;++i){r.f.push(frame(r.now-100+33,0,0,0,true,0,0));s=r.tick();r.o.pos={0,0.1,0};}

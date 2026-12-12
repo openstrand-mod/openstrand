@@ -166,6 +166,16 @@ constexpr double StallEndMs=1500.0,StallEndCarriedMs=4500.0;   // no new frame t
 constexpr uint64_t RearmMs=1500;                  // after a release, no new attach sooner
 constexpr unsigned MaxAttachFailures=3;
 constexpr double SettleM=0.3,SettleDeg=10.0;      // a hand-over puts the vehicle on its final place when it is further off
+// What this game knows of a follower's owner. `seen`: his presence is fresh and shown; `onVehicle`: it says he drives; `chosen`: he
+// is one of the drivers followed here. A player out of sight for a moment (late presence) has not got off: he is absent, and has
+// GoneMs to come back. Only a presence that is seen can say that he left the seat.
+struct Owner {bool present=false,driving=false;};
+inline Owner ownerOf(bool seen,bool onVehicle,bool chosen){
+#ifndef MUTANT_DRIVEFOLLOW_UNSEEN_OFF
+    if(!seen)return {false,true};
+#endif
+    const bool on=seen&&onVehicle&&chosen;return {on,on};
+}
 struct Observation {
     uint64_t now=0,play=0;                        // the tick's clock (ms) and the stream's play time
     bool ownerPresent=false,ownerDriving=false;   // connected and in this world / his presence says he is on a vehicle

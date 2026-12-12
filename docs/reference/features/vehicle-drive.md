@@ -20,7 +20,8 @@ display vehicle made from the game's pools and moved by the vehicle mover's tran
 `mod/drivefollow.{h,cpp}` (portable rules, tested without the game): the owner's stream with Hermite interpolation and 250 ms
 of dead reckoning, a velocity/steer/throttle controller that feeds the owner's own input bytes to a real vehicle and corrects
 its chassis velocity, snap rules (far, angle, stuck, stopped; wider while carrying a passenger), footprint clearance for a
-teleport, hand-over when the owner leaves (the vehicle stays where he left it), never driving a vehicle the local player
+teleport, hand-over when the owner leaves (the vehicle stays where he left it; a driver whose presence is late for a moment has
+1.5 s to come back before his vehicle goes), never driving a vehicle the local player
 sits in, and at most four followers at a time (they are real vehicles).
 
 `mod/drivenative.{h,cpp}` (the game calls, Windows only, pinned by bytes in `mod/drivepins.h`): the game's NPC drive
