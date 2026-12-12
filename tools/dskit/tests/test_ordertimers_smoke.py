@@ -117,6 +117,9 @@ class Plan(unittest.TestCase):
         self.assertEqual(info['sender_terminal']['stance'], [1052.25, 410.97, 143.63, 291.1])
         self.assertEqual(info['checkpoint']['save'], 'ep3-28h')
         self.assertIn('exact Order No. 38 + full title', info['guards'])
+        self.assertEqual(info['page_keys'], list(native.TAB_KEYS))
+        self.assertEqual(info['page_keys'], ['RB', 'LB'])
+        self.assertTrue(any('press RB' in command for command in info['commands']))
         self.assertTrue(any('Accept Order(s)' in command for command in info['commands']))
         self.assertTrue(any('orders for Sam' in step or 'Orders for Sam' in step for step in info['steps']))
         self.assertTrue(any('native UI start' in step for step in native_plan['steps']))
@@ -413,6 +416,24 @@ REAL_SELECT_UNNAMED = native_line(menu='Mission', focus='itm_mission_menu_select
 # and name. Its Select dialog may still repeat only Select/Cancel, so the row text is the identity that was verified.
 REAL_LIST_38 = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='11/0',
                            text='38|Emergency Provisions Delivery: South KC|20 min')
+# The real two-row Orders-for-Sam list from the live evidence (2026-12-12, ep3-28h at the Distribution Centre South of
+# Lake Knot City). DOWN at itm_mission_menu_list_item#2 wraps back to #1 on the next press, so a naive scan bounces
+# between 36 and 37 until its timeout.
+REAL_LIST_36 = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='11/0',
+                           text='36|Retrieval: Sticky Guns|Retrieval: Sticky Guns|≈901')
+REAL_LIST_37 = native_line(menu='Mission', focus='itm_mission_menu_list_item#2', layers='11/0',
+                           text='37|Sewing Kit Delivery: Cosplayer|Sewing Kit Delivery: Cosplayer|≈29')
+# The same row after a tab/page key that did not move the list; only the read counters differ.
+REAL_LIST_36_AGAIN = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='12/0',
+                                 text='36|Retrieval: Sticky Guns|Retrieval: Sticky Guns|≈901')
+# A later tab of the same Mission page whose list holds the exact order (a page fixture; the live run has not shown
+# this tab yet).
+REAL_LIST_38_ON_NEXT_TAB = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='12/0',
+                                       text='38|Emergency Provisions Delivery: South KC|'
+                                            'Emergency Provisions Delivery: South KC|20 min')
+REAL_SELECTED_38_ON_NEXT_TAB = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='12/0',
+                                           text='38|Emergency Provisions Delivery: South KC|'
+                                                'Emergency Provisions Delivery: South KC|Selected')
 REAL_SELECT_38_UNNAMED = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
                                      dialog='pnl_mission_menu_select', dialogtext='Select|Cancel')
 
@@ -570,11 +591,54 @@ class NativeFlow(unittest.TestCase):
         flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
         flow.step(REAL_MISSION_ROW_1); flow.step(REAL_SELECT_39); flow.step(REAL_MISSION_ROW_1)
         flow.step(REAL_MISSION_ROW_2); flow.step(REAL_SELECT_39); flow.step(REAL_MISSION_ROW_2)
+        # The next DOWN wraps back to #1: a positive end, never a second open of a row already rejected.
+        wrapped = flow.step(REAL_MISSION_ROW_1)
+        self.assertEqual((wrapped['action'], wrapped['key']), ('tab_next', 'RB'))
+        # Neither tab key moves the list: the walk names the end instead of re-opening or looping.
+        same = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', text='', layers='12/0')
+        self.assertEqual(flow.step(same)['key'], 'LB')
         with self.assertRaises(native.NativeStop) as caught:
-            flow.step(REAL_MISSION_ROW_1)
+            flow.step(native_line(menu='Mission', focus='itm_mission_menu_list_item#1', text='', layers='13/0'))
         self.assertEqual(caught.exception.kind, 'order_not_in_list')
         self.assertEqual(caught.exception.evidence['opened_rows'],
                          ['itm_mission_menu_list_item#1', 'itm_mission_menu_list_item#2'])
+
+    def test_live_two_row_list_wrap_pages_to_the_next_tab_and_accepts_the_exact_order(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
+        self.assertEqual(flow.step(REAL_LIST_36)['action'], 'down')
+        self.assertEqual(flow.step(REAL_LIST_37)['action'], 'down')
+        wrapped = flow.step(REAL_LIST_36)
+        self.assertEqual((wrapped['action'], wrapped['key']), ('tab_next', 'RB'))
+        evidence = flow.evidence()
+        self.assertEqual(evidence['wraps'], 1)
+        self.assertEqual(evidence['list_scrolls'], 2)
+        self.assertEqual([row['focus'] for row in evidence['scopes'][0]['rows']],
+                         ['itm_mission_menu_list_item#1', 'itm_mission_menu_list_item#2'])
+        opened = flow.step(REAL_LIST_38_ON_NEXT_TAB)
+        self.assertEqual((opened['action'], flow.phase), ('enter', 'summary_wait'))
+        self.assertEqual(flow.tab_moves, 1)
+        self.assertEqual(flow.evidence()['tabs_scanned'], 2)
+        self.assertEqual(flow.evidence()['verified_focus'], 'itm_mission_menu_list_item#1')
+
+    def test_live_two_row_list_bounce_ends_named_instead_of_timing_out(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
+        flow.step(REAL_LIST_36); flow.step(REAL_LIST_37)
+        self.assertEqual(flow.step(REAL_LIST_36)['action'], 'tab_next')
+        # A tab key that leaves the same row focused tries the other key, then names the end: the old walk pressed
+        # DOWN 109 times to its timeout here.
+        first = flow.step(REAL_LIST_36_AGAIN)
+        self.assertEqual((first['action'], first['key']), ('tab_next', 'LB'))
+        with self.assertRaises(native.NativeStop) as caught:
+            flow.step(REAL_LIST_36_AGAIN)
+        self.assertEqual(caught.exception.kind, 'order_not_in_list')
+        evidence = caught.exception.evidence
+        self.assertEqual(evidence['list_scrolls'], 2)
+        self.assertEqual(evidence['wraps'], 1)
+        self.assertEqual(evidence['scopes'][0]['tab_keys'], ['RB', 'LB'])
+        self.assertIn('36 retrieval: sticky guns', evidence['scopes'][0]['rows'][0]['text'])
+        self.assertIn('37 sewing kit delivery: cosplayer', evidence['scopes'][0]['rows'][1]['text'])
 
     def test_exact_order_reads_the_real_number_field_and_dialog_popup(self):
         self.assertEqual(native.order_number('38|Emergency Provisions Delivery: South KC|20 min'), 38)
@@ -680,6 +744,19 @@ class NativeDriver(unittest.TestCase):
         self.assertTrue(any(args[:3] == ('cmd', 'puppet.ride', 'place') for slot, args in live.ds_calls))
         self.assertIn((1, ('cmd', 'puppet.ride', 'place', '1057.25', '413.97', '143.63', '291.1')), live.ds_calls)
 
+    def test_accept_order_presses_the_shoulder_button_to_page_a_wrapped_list(self):
+        live = SequenceLive([STARTING, FIRST, REAL_ORDERS_FOR_SAM_DESCRIPTION, REAL_LIST_36, REAL_LIST_37,
+                             REAL_LIST_36, REAL_LIST_38_ON_NEXT_TAB, SUMMARY_38, REAL_SELECTED_38_ON_NEXT_TAB,
+                             HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        evidence = native.accept_order(live, 0, ORDER,
+                                       read_order=lambda slot: dict(state=1, state_name='Available'))
+        padded = [' | '.join(script) for script in live.pads]
+        self.assertTrue(any('press RB 150' in script for script in padded), padded)
+        self.assertFalse(any('tap RB' in script for script in padded), padded)
+        self.assertEqual(evidence['flow']['wraps'], 1)
+        self.assertEqual(evidence['flow']['tabs_scanned'], 2)
+        self.assertEqual(evidence['prep']['steps'][-1], 'head_out')
+
     def test_accept_order_verifies_a_real_unlabelled_row_from_its_select_dialog(self):
         live = SequenceLive([STARTING, FIRST, REAL_ORDERS_FOR_SAM_DESCRIPTION, REAL_MISSION_ROW_1, REAL_SELECT_38,
                              REAL_MISSION_ROW_1, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
@@ -706,11 +783,50 @@ def wrong_dialog_problems():
         [f'another order dialog became {verdict["action"]}/{flow.phase}']
 
 
+def bounce_problems():
+    """The protection the bounce mutant must break: the two-row list's wrap must page, never step DOWN forever."""
+    flow = native.GuardedOrderFlow(ORDER)
+    flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
+    actions = [flow.step(REAL_LIST_36)['action'], flow.step(REAL_LIST_37)['action']]
+    try:
+        for line in (REAL_LIST_36, REAL_LIST_36_AGAIN, REAL_LIST_36_AGAIN):
+            actions.append(flow.step(line)['action'])
+    except native.NativeStop:
+        pass
+    return [] if 'tab_next' in actions else [f'a wrapping list never paged: {actions}']
+
+
+def page_problems():
+    """The protection the missed-page mutant must break: the exact order on the next tab must be reached."""
+    flow = native.GuardedOrderFlow(ORDER)
+    try:
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
+        flow.step(REAL_LIST_36); flow.step(REAL_LIST_37)
+        wrapped = flow.step(REAL_LIST_36)
+        if wrapped['action'] != 'tab_next':
+            return [f'the list wrap did not page: {wrapped["action"]}']
+        verdict = flow.step(REAL_LIST_38_ON_NEXT_TAB)
+    except native.NativeStop as reason:
+        return [f'the next tab was never scanned: {reason.kind}']
+    return [] if (verdict['action'], flow.phase) == ('enter', 'summary_wait') else \
+        [f'the exact order on the next tab became {verdict["action"]}/{flow.phase}']
+
+
 class NativeMutants(unittest.TestCase):
     def test_the_dialog_identity_mutant_is_caught(self):
         self.assertEqual(wrong_dialog_problems(), [])
         with mock.patch.object(native, 'exact_order', lambda text, order: True):
             self.assertNotEqual(wrong_dialog_problems(), [], 'a mutant that ignores the dialog identity survived')
+
+    def test_the_bounce_mutant_is_caught(self):
+        self.assertEqual(bounce_problems(), [])
+        with mock.patch.object(native, 'scan_progress', lambda rows, ident: 'new'):
+            self.assertNotEqual(bounce_problems(), [], 'a mutant that never sees the list wrap survived')
+
+    def test_the_missed_page_mutant_is_caught(self):
+        self.assertEqual(page_problems(), [])
+        with mock.patch.object(native, 'TAB_KEYS', ()):
+            self.assertNotEqual(page_problems(), [], 'a mutant that never pages the list survived')
 
 
 class FakeMemory:

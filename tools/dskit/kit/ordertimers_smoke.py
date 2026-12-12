@@ -16,8 +16,10 @@ in the lab goal dump). No other timed order there has a native id, so this smoke
 tries a second. A story order is shared through the case ledger (`share_story_cases`), not the group-order
 party (that party is only for standard orders); both copies therefore start it themselves.
 
-The default baseline `ep3-28h` offers this order as Available. `ORDERTIMERS_SAVE` selects another baseline
-(`NAME` or `NAME --only SAVE`). The smoke reads both order tables and timer managers before it requests the order.
+The default baseline `ep3-28h` reads this order's table state as Available. That state is not takeability: only the
+sender terminal's own list decides what it offers (a live walk found the table Available for an order the terminal
+did not list). `ORDERTIMERS_SAVE` selects another baseline (`NAME` or `NAME --only SAVE`). The smoke reads both order
+tables and timer managers before it requests the order.
 If the order is unavailable, the timer never appears, or its countdown stays StandBy, paused or ended, the smoke
 records a read-only census (both games' timer managers and their `TIMERS` lines, the order rows, the
 order's unit/cargo rows, its goal point, the other player's caseready announcements, the server's event view and
@@ -175,14 +177,20 @@ def plan_extra():
                                        name=o['name']),
                             steps=['hold F at the confirmed terminal and verify TerminalOperation',
                                    'Take on Orders -> Orders for Sam',
-                                   'scroll to the exact [Order No. 38] title and verify number+title before ENTER',
+                                   'scan the list monotonically for the exact [Order No. 38] title and verify '
+                                   'number+title before ENTER; a repeated row is a positive wrap, then page the '
+                                   "Mission page's tabs (RB/LB, at most four) and scan the next list",
                                    'summary -> Select; verify the exact title is still shown',
                                    'Accept Order(s) only with the exact row focused; Delivery Preparation -> Head out',
                                    'read the order table: 0x10e Progress and no other order newly Progress'],
                             guards=['exact Order No. 38 + full title', 'exact Take on Orders row',
                                     'exact Orders for Sam row', 'exact summary title', 'no cancel dialog',
-                                    'no other order accepted'],
-                            commands=['puppet.ride place', 'pad.script: tap C/key F 2000/tap ENTER/tap DOWN/tap UP',
+                                    'no other order accepted', 'monotonic scan: no row or tab is visited twice',
+                                    'a list wrap is a positive end, never a scroll timeout',
+                                    'tab paging is bounded to the four Mission tab slots'],
+                            page_keys=list(native.TAB_KEYS),
+                            commands=['puppet.ride place',
+                                      'pad.script: tap C/key F 2000/tap ENTER/tap DOWN/tap UP/press RB/press LB',
                                       'pad.script: point 0.28 0.578 LMB (Accept Order(s))',
                                       'ordertimers_read.py --all-orders (read-only order transitions)']),
                 steps=[

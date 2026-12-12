@@ -9,15 +9,26 @@ Delivery Preparation -> Head out. Nothing here writes a timer, game memory or an
 the mod's pad scripts and every decision is read back from the UI line first.
 
 Only the confirmed sender and checkpoint are used. The order book puts the order's start at Lake Knot City
-Distribution Center (PPX source, 2026-12-05), and ep3-28h is the checkpoint the read-only census (2026-12-11) saw offering
-display no. 38 as Available. The caller refuses any other baseline before it launches a game.
+Distribution Center (PPX source, 2026-12-05), and ep3-28h is the checkpoint whose read-only census (2026-12-11) read
+display no. 38's table state as Available. That table state is not takeability: a live walk on 2026-12-12 found the
+terminal's Orders-for-Sam list holding only display nos. 36 and 37, so this walk names what it actually saw instead of
+assuming the order is offered. The caller refuses any other baseline before it launches a game.
 
 Guards. A selection is made only when the UI line names the exact order (its `Order No. 38` marker and its full title)
-or the exact known menu row (`Take on Orders`, `Orders for Sam`). Any other list row is scrolled past, never selected;
-a missing menu, an order that does not appear, a summary that never opens, a Select that does not return to the list,
-or a focus on another order stops with `NativeStop` and the exact UI state, never with blind input. The preparation
-phase turns the accepted order into Progress and finishes at 'Head out?'; it is the same menu walk as
-storyplay.after_accept, with the order guard added to every Accept Order(s) click.
+or the exact known menu row (`Take on Orders`, `Orders for Sam`). Any other list row is scanned past, never selected.
+The scan is monotonic and bounded: a row is remembered by its focus element and shown text, a repeated read of the
+same row is a stall, and a repeat of an earlier row is the list's positive wrap/end. DOWN on the native list wraps at
+its last row, so a short list cycles forever under a naive scan. At a wrap the walk pages the Mission page's tabs with
+the shoulder buttons (`TAB_KEYS`) and scans the next list, up to the page's four tab slots; it never re-visits a row or
+a tab it already rejected. A missing menu, an order that does not appear in any tab, a summary that never opens, a
+Select that does not return to the list, or a focus on another order stops with `NativeStop` and the exact UI state,
+never with blind input. The preparation phase turns the accepted order into Progress and finishes at 'Head out?'; it
+is the same menu walk as storyplay.after_accept, with the order guard added to every Accept Order(s) click.
+
+The Mission page is a tabbox: `DSUIDeviceMissionMenuFunction` keeps its current tab at +0x140 and the tab count at
++0x141 (set in `OnVisibleOnTabDetail`), and `OnNextTabDetail`/`OnPreviousTabDetail` wrap the index over four tab slots
+(+0x144..+0x147). The game's menu input enum maps those to TAB_PREVIOUS/NEXT, so the pad's shoulder buttons are the
+page inputs; DOWN and UP only step the rows and wrap at the ends.
 
 The native Mission page's order rows are `itm_mission_menu_list_item#N`. Their readable text is not always available:
 the row carries its decorative panels and cursor variants before its text panel, more than the reader's per-line node
@@ -70,6 +81,12 @@ MAX_MENU_SCROLLS = 12
 MAX_LIST_SCROLLS = 200
 MAX_WAITS = 40
 MAX_PREP_UNKNOWN = 14
+# The Mission page's tabbox has four slots. At a list wrap the walk pages it with the shoulder buttons, in this
+# order, and scans the next list; two keys cover both directions when a press does not move the page.
+TAB_KEYS = ('RB', 'LB')
+MAX_LIST_TABS = 4
+MAX_LIST_STALLS = 3
+MAX_END_WAITS = 3
 
 
 class NativeStop(Exception):
@@ -158,6 +175,24 @@ def identity_text(fields):
     return '|'.join(part for part in (fields.get('text', ''), fields.get('dialogtext', '')) if part)
 
 
+def row_identity(fields):
+    """A list row's identity for the monotonic scan: its focus element and its shown text (which may be empty)."""
+    return (fields.get('focus', ''), plain(fields.get('text', '')))
+
+
+def scan_progress(rows, ident):
+    """Where IDENT sits in the rows already scanned: `new`, `same` (the last row read again) or `earlier` (a wrap).
+
+    `same` is a dialog closing back onto its row or a key that has not taken effect yet, not a wrap: the live driver
+    only returns a changed UI line, but a cancel animation can show the row again for a tick. `earlier` can only be
+    the list's own wrap to its first row, because the scan steps in one direction only."""
+    if not rows:
+        return 'new'
+    if ident == rows[-1]['identity']:
+        return 'same'
+    return 'earlier' if any(row['identity'] == ident for row in rows) else 'new'
+
+
 def positive_item(fields):
     """Whether the focused dialog item means Select/OK (not Cancel)."""
     focus_id = fields.get('focus_id', '')
@@ -195,15 +230,144 @@ class GuardedOrderFlow:
         self.seen = []
         self.row_focus = None          # the row whose own Select dialog was opened
         self.verified_focus = None     # the row whose dialog named this exact order and was selected
-        self.opened_rows = set()       # rows opened and cancelled, never selected
+        self.opened_rows = set()       # rows opened and cancelled in this list tab, never selected
         self.order_verified = False    # the exact order was named by a dialog before any selection
+        self.scopes = []               # each order-list tab scanned: its rows, scrolls and tab keys
+        self.scope = 0                 # index into SCOPES of the tab being scanned
+        self.wraps = 0                 # lists seen to wrap (a positive end, never a timeout)
+        self.stalls = 0                # reads of the same row with no move yet
+        self.tab_moves = 0             # order-list tabs paged to
+        self.end = None                # the page state after a detected wrap
 
     def evidence(self):
         return dict(phase=self.phase, menu_scrolls=self.menu_scrolls, list_scrolls=self.list_scrolls,
                     list_ui=self.list_ui, summary_ui=self.summary_ui, selected_ui=self.selected_ui,
                     row_focus=self.row_focus, verified_focus=self.verified_focus,
                     opened_rows=sorted(self.opened_rows), order_verified=self.order_verified,
-                    rows=self.list_rows[-20:], seen=self.seen[-10:])
+                    rows=self.list_rows[-20:], seen=self.seen[-10:],
+                    scopes=[dict(scope) for scope in self.scopes], tabs_scanned=len(self.scopes),
+                    wraps=self.wraps, tab_moves=self.tab_moves,
+                    end=dict(self.end) if self.end is not None else None)
+
+    def new_scope(self):
+        """Start the evidence record for the next order-list tab.
+
+        A tab is its own list: a row focus identity such as `itm_mission_menu_list_item#1` may name another order
+        there, so the open-once set and the current row are cleared with the scan. The old tab's opened rows stay in
+        its SCOPES evidence."""
+        self.scopes.append(dict(rows=[], scrolls=0, tab_keys=[], wrapped=False, start=None, opened=[]))
+        self.scope = len(self.scopes) - 1
+        self.stalls = 0
+        self.opened_rows = set()
+        self.row_focus = None
+        return self.scopes[self.scope]
+
+    def current_scope(self):
+        return self.scopes[self.scope] if self.scopes else self.new_scope()
+
+    def bump_scroll(self, why):
+        """Count one row step, against both the tab's and the whole run's bound."""
+        self.current_scope()['scrolls'] += 1
+        self.list_scrolls += 1
+        if self.list_scrolls > self.max_list_scrolls:
+            self.fail('order_not_in_list',
+                      f'no row for display no. {self.order["display"]} in {self.max_list_scrolls} rows')
+        return self.act('down', why)
+
+    def scan_row(self, fields, line):
+        """Record a row in the monotonic scan; return an action when it is a stall or a wrap, else None.
+
+        A row is never looked at twice: `earlier` is the list's own wrap, and the walk then pages to another tab
+        instead of stepping DOWN through the same rows forever."""
+        scope = self.current_scope()
+        ident = row_identity(fields)
+        progress = scan_progress(scope['rows'], ident)
+        if progress == 'same':
+            self.stalls += 1
+            if self.stalls > MAX_LIST_STALLS:
+                self.fail('list_did_not_move', 'the order list did not move after repeated DOWN presses')
+            return self.bump_scroll('the list focus has not moved yet')
+        if progress == 'earlier':
+            return self.begin_wrap(fields, line)
+        self.stalls = 0
+        if scope['start'] is None:
+            if any(older.get('start') == ident for older in self.scopes[:-1]):
+                self.fail('order_not_in_list',
+                          'the order-list tabs wrapped back to a list already scanned')
+            scope['start'] = ident
+        scope['rows'].append(dict(focus=fields['focus'], text=plain(fields['text'])[:200], identity=ident))
+        self.bump_scroll('scan the order list for the exact order')
+        return None
+
+    def begin_wrap(self, fields, line):
+        """The focused row repeats one already scanned: the list ended. Page to the next tab."""
+        scope = self.current_scope()
+        scope['wrapped'] = True
+        scope['opened'] = sorted(self.opened_rows)
+        self.wraps += 1
+        self.end = dict(at=(line or '')[:500], row=row_identity(fields), tried=[], waits=0)
+        return self.request_tab()
+
+    def request_tab(self, why=None):
+        """Ask for the next tab key; when both keys failed to move the page, name the missing order."""
+        end = self.end
+        if end is None:
+            self.fail('order_not_in_list', 'the order list ended without a page state')
+        if not TAB_KEYS:
+            self.fail('order_not_in_list',
+                      'the order list wrapped and no page key is configured: display no. '
+                      f'{self.order["display"]} is not in this list')
+        if len(end['tried']) < len(TAB_KEYS):
+            key = TAB_KEYS[len(end['tried'])]
+        else:
+            self.fail('order_not_in_list',
+                      f'no row for display no. {self.order["display"]} in {len(self.scopes)} order-list tab(s): '
+                      'every list wrapped (a table state of Available does not mean the terminal offers the order)')
+        end['tried'].append(key)
+        self.current_scope()['tab_keys'].append(key)
+        return dict(self.act('tab_next', why or 'the order list wrapped; page to another tab'),
+                    key=key)
+
+    def end_step(self, line, fields):
+        """One read after a tab key. None means a new tab's list row was accepted; else the next action."""
+        end = self.end
+        raw = (line or '')[:500]
+        if raw == end['at']:
+            end['waits'] += 1
+            if end['waits'] <= MAX_END_WAITS:
+                return self.wait('the order-list tab key has not changed the page yet')
+            return self.request_tab('the page did not change; try the other tab key')
+        is_row = fields['menu'] == 'Mission' and fields['focus_id'] in ROW_ELEMENTS
+        if is_row:
+            if row_identity(fields) == end['row']:
+                return self.request_tab('the tab key did not change the focused row; try the other tab key')
+            if self.tab_moves >= MAX_LIST_TABS - 1:
+                self.fail('order_not_in_list',
+                          f'no row for display no. {self.order["display"]} in {MAX_LIST_TABS} order-list tabs')
+            self.tab_moves += 1
+            self.end = None
+            self.new_scope()
+            return None
+        if fields['menu'] == 'Mission':
+            end['waits'] += 1
+            if end['waits'] <= MAX_END_WAITS:
+                return self.wait('the switched order-list tab shows no order row yet')
+            if self.tab_moves >= MAX_LIST_TABS - 1:
+                self.fail('order_not_in_list',
+                          f'no row for display no. {self.order["display"]} in {MAX_LIST_TABS} order-list tabs')
+            self.tab_moves += 1
+            self.new_scope()
+            end['waits'] = 0
+            end['tried'] = []
+            end['at'] = raw
+            end['row'] = None
+            return self.request_tab('the order-list tab is empty; page to the next tab')
+        end['waits'] += 1
+        if end['waits'] <= MAX_END_WAITS:
+            return self.wait('the order list is changing pages')
+        self.fail('order_list_tab_lost',
+                  f'the order-list tab key {end["tried"][-1] if end["tried"] else "?"} left the Mission page '
+                  f'(menu={fields["menu"]})')
 
     def fail(self, kind, why, line=None):
         evidence = self.evidence()
@@ -298,6 +462,11 @@ class GuardedOrderFlow:
                     return self.wait('the order list is not up')
                 if fields['dialog'] not in ('', 'none'):
                     return self.wait(f'the order list shows dialog {fields["dialog"]}')
+                if self.end is not None:
+                    verdict = self.end_step(line, fields)
+                    if verdict is not None:
+                        return verdict
+                    # A cleared END means a tab key landed on another list; its first row is handled below.
                 self.list_rows.append(dict(focus=fields['focus'], text=plain(fields['text'])[:200]))
                 if exact_order(fields['text'], self.order):
                     self.list_ui = line
@@ -310,6 +479,11 @@ class GuardedOrderFlow:
                     self.fail('order_title_mismatch', 'the order number matches but the focused title does not')
                 if order_number(fields['text']) is not None and plain(ORDER_TITLE) in plain(fields['text']):
                     self.fail('order_number_mismatch', 'the order title matches but the focused number does not')
+                # The monotonic scan: a new row is recorded and stepped past, a repeated read of the last row is a
+                # stall, and a repeat of an earlier row is the list's positive wrap (DOWN wraps at the last row).
+                verdict = self.scan_row(fields, line)
+                if verdict is not None:
+                    return verdict
                 if fields['focus_id'] in ROW_ELEMENTS and order_number(fields['text']) is None:
                     # The native row's readable text can be empty: its decorative panels and cursor variants are
                     # followed before its text panel, beyond the screen reader's per-line node budget. Open the row's
@@ -329,10 +503,6 @@ class GuardedOrderFlow:
                     self.verified_focus = None
                     self.phase = 'row_open'
                     return self.act('enter', 'open the row whose title the reader does not show')
-                self.list_scrolls += 1
-                if self.list_scrolls > self.max_list_scrolls:
-                    self.fail('order_not_in_list',
-                              f'no row for display no. {self.order["display"]} in {self.max_list_scrolls} rows')
                 return self.act('down', 'scan the order list for the exact order')
 
             if phase == 'row_open':
@@ -620,7 +790,10 @@ def accept_order(live, slot, order, read_order=None, aside=(), max_seconds=240.0
         if time.monotonic() > deadline:
             flow.fail('accept_timeout', f'the guarded native acceptance did not reach Accept Order(s) in {max_seconds:g} s')
         verdict = flow.step(line)
-        steps.append(dict(action=verdict['action'], phase=verdict['phase'], why=verdict['why'], ui=(line or '')[:500]))
+        step = dict(action=verdict['action'], phase=verdict['phase'], why=verdict['why'], ui=(line or '')[:500])
+        if 'key' in verdict:
+            step['key'] = verdict['key']
+        steps.append(step)
         if verdict['action'] == 'wait':
             time.sleep(1)
             line = live.ui(slot)
@@ -635,6 +808,10 @@ def accept_order(live, slot, order, read_order=None, aside=(), max_seconds=240.0
             pad = ['tap UP 150', 'wait 700']
         elif verdict['action'] == 'escape':
             pad = ['tap ESC 150', 'wait 1200']
+        elif verdict['action'] == 'tab_next':
+            # The order list wrapped at its last row: page the Mission page's tabs (TAB_PREVIOUS/NEXT). The shoulder
+            # buttons are gamepad buttons, so the pad line is `press`, not the keyboard `tap` the arrows use.
+            pad = [f'press {verdict["key"]} 150', 'wait 1200']
         else:
             flow.fail('unknown_action', f'no pad script for {verdict["action"]}')
         live.pad_done(slot, pad, timeout=45)
