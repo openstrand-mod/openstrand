@@ -153,6 +153,9 @@ A deadline is kept absolute in the state (when the question was asked plus 60 s,
 
 - **Mod:** `mod_status` field `story_state`; the lab's `puppet.storyview` (with `puppet_probe`): `print 1` logs the
   document as one `STORYSTATE` line, `replay FILE` shows a recorded file instead of the live state, `live 1` ends it.
+  `facts 1` logs the read-only fact diagnosis and the mirror's decisions; `set NAME VALUE` is the lab's one-fact
+  acceptance setter (the game's own boolean setter and readback, refusing a name not on the allow-list, a value out of
+  range, or a fact with no loaded sequence network BooleanFact object).
   Debug menu: World, time and weather, **Story: log the group story state** and **Story: end a story state replay**.
 - **Server:** `GET .../coop/story-state` ([server API](../reference/server-api.md#route-challenges-collections-and-live-web-dashboard)),
   with the dashboard's credentials and rule: the owner, and under `dashboard=players` a player of the server who is not

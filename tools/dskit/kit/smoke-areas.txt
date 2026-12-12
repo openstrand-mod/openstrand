@@ -490,6 +490,7 @@ smoke crowd          covers: crowd
 smoke cutvote        covers: cutscenes story
 smoke caseledger     covers: ledger
 smoke storyledger    covers: story ledger orders
+smoke storyfacts     covers: story
 smoke deliver        covers: story orders cargo-server
 smoke ledgerstorage  covers: ledger
 smoke shelfmoves     covers: ledger mod-core

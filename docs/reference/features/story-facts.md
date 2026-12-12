@@ -71,6 +71,14 @@ FactDatabase probe. Next check that an order step changes an allow-listed fact a
 receive it. A native setter check requires a loaded BooleanFact object and known mission context
 for a success fact.
 
+The dskit acceptance is `dskit smoke storyfacts TAG`: two copies on one save, `story_facts` on, the writes off in s0
+and on in s1, `story_steps` on. It reads `puppet.storyview facts 1` in both (the diagnosis and the mission context),
+then sets one F-class allow-listed fact through the lab setter `puppet.storyview "set NAME 1"` (the game's own boolean
+setter and readback) on s0 and requires the receiver's own `STORYFACTS set NAME 0 -> 1` and FactDatabase readback, once
+and still set after the stability wait; it also refuses a play fact by name. A scene that has no loaded sequence network
+BooleanFact object leaves every candidate map-only: the run is then a skip naming that blocker (drive a story cutscene
+whose network holds an allow-listed fact, then rerun).
+
 ## Tests
 
 `world/storyfacts_test.cpp` (list, merge, HTTP surface, leader, persistence, story state; `make -C world storyfacts-test`, mutants in `world/test_mutants.py`), `mod/storyfacts_test.cpp` (list against the server's, wire, rules, several games with the server's merge, resolver over fake memory; `make -C mod storyfacts-test` with mutants), `tools/gen_story_facts.py --check`.

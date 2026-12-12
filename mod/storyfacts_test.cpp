@@ -605,8 +605,30 @@ void missionMemoryAndEvidence(){
     CHECK(hasRefused20);
 }
 }
+static void labSet(){
+    // The lab's exact setter: only a name on the allow-list and a value in its range; an unknown name (a play fact) is
+    // refused, never mapped to a fact. The live command is the same call (puppet.storyview "set NAME VALUE").
+    LabSet s;std::string why;
+    const std::string first=info(0).name;
+    CHECK(parseLabSet((first+" 1").c_str(),s,why)&&s.idx==0&&s.value==1&&why.empty());
+    CHECK(parseLabSet((first+" 0").c_str(),s,why)&&s.idx==0&&s.value==0);
+    CHECK(!parseLabSet((first+" 2").c_str(),s,why)&&why.find("outside 0..1")!=std::string::npos);   // a bool fact
+    CHECK(!parseLabSet((first+" x").c_str(),s,why)&&!why.empty());
+    CHECK(!parseLabSet(first.c_str(),s,why)&&!why.empty());
+    CHECK(!parseLabSet((first+" 1 extra").c_str(),s,why)&&!why.empty());
+    CHECK(!parseLabSet(nullptr,s,why)&&!why.empty());
+    // A play fact is not on the list (the allow-list's build excludes every row's play fact).
+    CHECK(!parseLabSet("ldfp_00270_progress_nuclear_event 1",s,why)&&why.find("not on the allow-list")!=std::string::npos);
+    // The integer fact's larger range, and its boundary.
+    int intFact=-1;for(int i=0;i<count();++i)if(info(i).isInt){intFact=i;break;}
+    CHECK(intFact>=0);
+    const std::string intName=info(intFact).name;
+    CHECK(parseLabSet((intName+" 1000000").c_str(),s,why)&&s.idx==intFact&&s.value==1000000);
+    CHECK(!parseLabSet((intName+" 1000001").c_str(),s,why)&&why.find("outside 0..1000000")!=std::string::npos);
+    CHECK(!parseLabSet((intName+" -1").c_str(),s,why)&&!why.empty());
+}
 int main(){
-    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();guidRead();diagnosis();missionContext();missionMemoryAndEvidence();
+    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();guidRead();diagnosis();missionContext();missionMemoryAndEvidence();labSet();
     if(failures)std::printf("%d failures\n",failures);else std::printf("storyfacts ok\n");
     return failures?1:0;
 }

@@ -93,6 +93,27 @@ int indexOfGuid(const uint8_t* g){
     std::array<uint8_t,16> key{};std::memcpy(key.data(),g,16);
     auto f=m.find(key);return f==m.end()?-1:f->second;
 }
+bool parseLabSet(const char* args,LabSet& out,std::string& why){
+    out=LabSet{};why.clear();
+    std::istringstream in(args?args:"");
+    std::string name,extra;long long value=0;
+    if(!(in>>name>>value)||(in>>extra)){why="expected NAME VALUE";return false;}
+    int idx=-1;
+    for(int i=0;i<count();++i)if(name==info(i).name){idx=i;break;}
+#ifndef MUTANT_FACTS_LAB_UNKNOWN
+    if(idx<0){why=name+" is not on the allow-list (a play fact is never mirrored)";return false;}
+#else
+    if(idx<0)idx=0;   // mutant: an unknown name is taken as the first fact
+#endif
+    const Info& f=info(idx);
+    const long long most=f.isInt?world::storyfacts::ValueMax:1;
+#ifndef MUTANT_FACTS_LAB_RANGE
+    if(value<0||value>most){why="value "+std::to_string(value)+" is outside 0.."+std::to_string(most);return false;}
+#else
+    (void)most;
+#endif
+    out.idx=idx;out.value=int(value);return true;
+}
 bool successName(const char* name){
     if(!name)return false;
 #ifdef MUTANT_FACTS_SUCSSES

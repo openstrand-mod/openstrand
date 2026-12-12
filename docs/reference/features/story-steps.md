@@ -35,6 +35,11 @@ through the lab verb on a story save ran no handler (`STEPS` counters stayed 0),
 answer messages. The log line now also says `handler runs N` (every handler entry the hook saw, including global ones), so a quiet stream
 can be told from a hook that is not hit. Not run: three games, a second step type.
 
+The dskit acceptance for the "several nodes" recipe is the last stage of `dskit smoke storyfacts TAG`: after the
+fact-mirror stages it starts the validated standard order 0x372d7 through the game's own request and bounds the
+`STEPS handler runs ... said ... heard ...` counters. Two or more new said nodes and at least one heard node pass; a
+quiet stream is a skip that names the exact counters, never a pass.
+
 ## Tests
 
 `missionsteps_test.cpp` (wire, stream, the walk over fake memory, the ring, the pin; 5 mutants), `make missionsteps-test` in `mod/`,

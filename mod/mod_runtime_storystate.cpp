@@ -91,6 +91,24 @@ void Runtime::tickStoryView(){
     if(!config.puppetProbe||!commandWaiting(storyViewCommand))return;
     const auto text=takeCommand(storyViewCommand,"storyview");const auto stamp=mod::runStamp();
     if(mod::commands::arguments(text,"print",stamp)){note(("STORYSTATE "+storyStateDocument().dump()+"\n").c_str());return;}
+    // The lab's exact fact setter (storyfacts.h parseLabSet): ONE fact of the allow-list through the game's own boolean
+    // setter, read back. Refused for a name not on the list (a play fact is never mirrored), a value out of range, or a
+    // fact with no loaded sequence network BooleanFact object (the FactDatabase maps are read-only). Acceptance
+    // instrumentation only: nothing in a normal game calls it.
+    if(auto args=mod::commands::arguments(text,"set",stamp)){
+        if(!sfResolver){note("STORYFACTS lab set: no resolver here (the story fact mirror is off: see the STORYFACTS lines)\n");return;}
+        mod::storyfacts::LabSet set;std::string why;
+        if(!mod::storyfacts::parseLabSet(args->c_str(),set,why)){note(("STORYFACTS lab set refused: "+why+"\n").c_str());return;}
+        const auto before=sfResolver->read(set.idx);
+        const bool ok=sfResolver->set(set.idx,set.value);
+        const auto after=sfResolver->read(set.idx);
+        std::ostringstream o;
+        o<<"STORYFACTS lab set "<<mod::storyfacts::info(set.idx).name<<" "
+         <<(before.known?std::to_string(before.value):std::string("?"))<<" -> "<<set.value
+         <<", reads "<<(after.known?std::to_string(after.value):std::string("?"))
+         <<(ok?"":" (failed: no loaded sequence network BooleanFact object here; the FactDatabase maps are read-only)")<<"\n";
+        note(o.str().c_str());
+        return;}
     // The resolution diagnosis: the network failure classes (missing manager/list, a wrong-typed first match), the
     // FactDatabase global-context maps, the read-only mission context and order-record evidence capture, and the
     // mirror's decisions of the known facts. Read-only: it scans memory and never sets a fact.

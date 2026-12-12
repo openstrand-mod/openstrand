@@ -73,6 +73,11 @@ FEATURES = {
                   'riding ends the ride before the save job; a missing save path is a recorded readiness/counter skip).'),
     'caseledger': ('case_ledger', 'One crate across two games through the server\'s case ledger: one copy in the other game, vetoed while the first stands at it, taken once it walks away (the copy deleted), one record in the end.'),
     'storyledger': ('case_ledger', 'Story units in the case ledger, two games on order 10: one game holds the four units, sets one down (the other shows it lying), the other takes it, the first hands in the three as a partial delivery (arrived copies in the other game), the other completes the order, then the first with the arrived copy.'),
+    'storyfacts': ('story_facts', 'Two copies with the story fact mirror on and the writes off in s0 and on in s1: the '
+                   'read-only diagnosis and the mission-context probe in both; one F-class allow-listed fact set on s0 '
+                   'through the game\'s own boolean setter reaches the server and is set once by s1\'s native setter, '
+                   'read back in its FactDatabase and still set after the stability wait; a play fact is refused by name; '
+                   'the mission step stream\'s counters and the other copy\'s heard nodes after a real order start.'),
     'ledgerstorage': ('case_ledger', 'A ledger case in the porter\'s own storage across two games: the crate on his back, loaded onto his truck, taken back, stored in a terminal locker (the load and the locker put run only with their pad scripts), the server\'s place and holder, no copy in the other game, the same after a reload.'),
     'handprompt': ('handover_prompt', 'The game\'s own action HUD shows what H does: the giver row only with another player within 4 m (none 20 m apart), the offer shown as Take Back to the giver and Take Cargo to the taker, none after the hand-over; the HANDPROMPT lines, the status and a cropped picture of each HUD.'),
     'ledgerdeath': ('case_ledger', 'A ledger case through its porter\'s death across two games: the crate on his back, the deathphoto fatal fall and respawn, then what the server and both games say of it (put, lose or gone, its place, the copies) recorded; at most one live case and one record in each game, no CASES refusal, no fault.'),
@@ -112,7 +117,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks'}
+GROUP_BATCH = {'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.

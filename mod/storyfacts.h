@@ -44,6 +44,13 @@ int count();
 const Info& info(int idx);                 // idx 0..count()-1
 int indexOfId(int64_t id);                 // the wire id (world/storyfacts.h): -1 not on the list
 int indexOfGuid(const uint8_t* guid16);    // -1 not on the list
+// ---- The lab's exact fact setter (acceptance instrumentation, lab builds only) ----------------------------------------
+// `puppet.storyview "set NAME VALUE"` sets one fact of the allow-list through the game's own boolean setter and reads
+// it back (mod/mod_runtime_storystate.cpp). It refuses a name that is not on the list (a play fact is not, so it can
+// never be set this way), a value outside the fact's range, and a fact that has no loaded sequence network BooleanFact
+// object (the FactDatabase maps are read-only). The mirror then sees the local change and says it like any other.
+struct LabSet {int idx=-1;int value=0;};
+bool parseLabSet(const char* args,LabSet& out,std::string& why);
 bool successName(const char* name);        // C15 of the partner: a mission's success-class fact (including the game's _sucsses spelling)
 int missionOfName(const char* name);       // ldfp_00130_success -> 130 (mission folder number, NOT display order number); ldf_ / ldfn_ / ldfp_ then five digits and `_`; -1 none
 bool multiMissionName(const char* name);   // true when extra numeric mission tokens follow the 5-digit folder number (e.g. ldfp_00590_530_540_560_cleared)
