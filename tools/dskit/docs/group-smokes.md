@@ -508,11 +508,15 @@ game's own terminal UI at the order's confirmed sender, Lake Knot City Distribut
 `ep3-28h` (the read-only ordertimers census of 2026-12-11 saw display no. 38 Available there). Both copies run the guarded sequence
 `Take on Orders` -> `Orders for Sam` -> the exact `[Order No. 38] Emergency Provisions Delivery: South KC` row ->
 summary -> Select -> `Accept Order(s)` -> Delivery Preparation -> `Head out?`. Every ENTER is taken only after the UI
-line names the exact row or the exact order; other rows are scrolled past and never selected. A missing terminal, menu,
-row, summary (its `Delivery Volume` label), Select or Head out stops with a `skipped` outcome and the exact UI state, and
-the reader checks that native mission `0x10e` reached Progress while no other order newly did. The fixture still writes
-no timer: if the countdown has not started after Head out, the read-only census and the missing-stage skip are recorded.
-It refuses a different `ORDERTIMERS_SAVE`, because the sender and checkpoint are only confirmed for `ep3-28h`.
+line names the exact row or the exact order; other rows are scrolled past and never selected. A native Mission row is
+`itm_mission_menu_list_item#N`; its decorative panels and cursor variants precede its text panel, so the screen reader's
+per-line budget covers the whole row. If a build still shows `text=""`, such a row is opened, not selected: its own
+Select dialog must name the exact order number and title before Select is pressed, and a dialog naming another order
+(or nothing) is cancelled with ESC and the next row is opened. A missing terminal, menu, row, summary (its
+`Delivery Volume` label), Select or Head out stops with a `skipped` outcome and the exact UI state, and the reader checks
+that native mission `0x10e` reached Progress while no other order newly did. The fixture still writes no timer: if the
+countdown has not started after Head out, the read-only census and the missing-stage skip are recorded. It refuses a
+different `ORDERTIMERS_SAVE`, because the sender and checkpoint are only confirmed for `ep3-28h`.
 
 **Story sharing prerequisites.** The order is shared through `share_story_cases`, not a group-order party: each game needs
 at least two case rows of the order, one goal point, and a fresh `caseready` announcement from another player. The

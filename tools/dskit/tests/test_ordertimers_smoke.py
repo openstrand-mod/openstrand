@@ -362,9 +362,13 @@ class Decisions(unittest.TestCase):
         self.assertIsNone(smoke.timer_event(dict(view, events=[dict(event, key=1)]), 0x10e, 3))
 
 
-def native_line(menu='Mission', focus='', text='', dialog='none', flags='TerminalOperation+Cutscene'):
-    return (f'UI state: menu flags={flags} page=0:ui_device_menu_view phase=2 layers=14/0 world=1 item=unknown '
+def native_line(menu='Mission', focus='', text='', dialog='none', dialogtext='', layers='14/0',
+                flags='TerminalOperation+Cutscene'):
+    line = (f'UI state: menu flags={flags} page=0:ui_device_menu_view phase=2 layers={layers} world=1 item=unknown '
             f'menu={menu} focus={focus} text="{text}" dialog={dialog}')
+    if dialogtext:
+        line += f' dialogtext="{dialogtext}"'
+    return line
 
 
 ORDER = dict(key='order-38', mission=0x10e, display=38, name='[URGENT] Emergency Provisions Delivery: South KC',
@@ -385,6 +389,32 @@ BAGGAGE = native_line(menu='Baggage', focus='lst_item_baggage_menu_top#0')
 ACTION = native_line(menu='Baggage', focus='itm_baggage_menu_action_list_item#0')
 HEAD_OUT = native_line(menu='Preparation', focus='pnl_dvc_prep_accept_confirm_ok#0',
                        dialog='pnl_dvc_prep_accept_confirm')
+
+# The native lines a live run records at Lake Knot City Distribution Center (2026-12-12, save ep3-28h). The Orders for
+# Sam submenu names only its description at row 0. The Mission page's rows are itm_mission_menu_list_item#N; at the
+# time the evidence was recorded the screen reader showed text="" for them because the row's decorative panels and
+# cursor variants come before its text panel and exceeded its 64-node budget. The row's own Select dialog is the
+# small page that names the order.
+REAL_ORDERS_FOR_SAM_DESCRIPTION = native_line(
+    menu='Delivery', focus='itm_delivery_second_menu#0',
+    text="Take on orders for which Sam's services in particular have been requested.|"
+         "Take on orders for which Sam's services in pa")
+REAL_MISSION_ROW_1 = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', text='', layers='11/0')
+REAL_MISSION_ROW_2 = native_line(menu='Mission', focus='itm_mission_menu_list_item#2', text='', layers='11/0')
+REAL_SELECT_38 = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
+                             dialog='pnl_mission_menu_select',
+                             dialogtext='Select|Cancel|Order No. 38|Emergency Provisions Delivery: South KC')
+REAL_SELECT_39 = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
+                             dialog='pnl_mission_menu_select',
+                             dialogtext='Select|Cancel|Order No. 39|Escape the Battlefield')
+REAL_SELECT_UNNAMED = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
+                                  dialog='pnl_mission_menu_select', dialogtext='Select|Cancel')
+# With the reader's node budget covering the row's decorative children, the same live row shows its own number field
+# and name. Its Select dialog may still repeat only Select/Cancel, so the row text is the identity that was verified.
+REAL_LIST_38 = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='11/0',
+                           text='38|Emergency Provisions Delivery: South KC|20 min')
+REAL_SELECT_38_UNNAMED = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
+                                     dialog='pnl_mission_menu_select', dialogtext='Select|Cancel')
 
 
 def through_summary(flow):
@@ -501,6 +531,82 @@ class NativeFlow(unittest.TestCase):
         self.assertIn('2026-12-11', native.CHECKPOINT['source'])
         self.assertIn('ep3-28h', native.CHECKPOINT['source'])
 
+    def test_real_mission_rows_open_their_select_dialog_and_accept_only_that_order(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        self.assertEqual(flow.step(FIRST)['action'], 'enter')
+        self.assertEqual(flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)['action'], 'enter')
+        opened = flow.step(REAL_MISSION_ROW_1)
+        self.assertEqual((opened['action'], flow.phase), ('enter', 'row_open'))
+        self.assertEqual(flow.row_focus, 'itm_mission_menu_list_item#1')
+        selected = flow.step(REAL_SELECT_38)
+        self.assertEqual((selected['action'], flow.phase), ('enter', 'select_done'))
+        self.assertTrue(flow.order_verified)
+        self.assertEqual(flow.verified_focus, 'itm_mission_menu_list_item#1')
+        accepted = flow.step(REAL_MISSION_ROW_1)
+        self.assertEqual((accepted['action'], flow.phase), ('accept', 'accept'))
+        flow.force_accept_guard(REAL_MISSION_ROW_1)
+
+    def test_real_mission_dialog_for_another_order_is_cancelled_and_scanned_past(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION); flow.step(REAL_MISSION_ROW_1)
+        cancelled = flow.step(REAL_SELECT_39)
+        self.assertEqual((cancelled['action'], flow.phase), ('escape', 'row_cancel'))
+        self.assertFalse(flow.order_verified)
+        scrolled = flow.step(REAL_MISSION_ROW_1)
+        self.assertEqual((scrolled['action'], flow.phase), ('down', 'list'))
+        self.assertIn('itm_mission_menu_list_item#1', flow.opened_rows)
+        opened = flow.step(REAL_MISSION_ROW_2)
+        self.assertEqual((opened['action'], flow.phase), ('enter', 'row_open'))
+
+    def test_real_mission_dialog_without_the_order_name_is_cancelled(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION); flow.step(REAL_MISSION_ROW_1)
+        cancelled = flow.step(REAL_SELECT_UNNAMED)
+        self.assertEqual((cancelled['action'], flow.phase), ('escape', 'row_cancel'))
+        self.assertFalse(flow.order_verified)
+
+    def test_real_mission_rows_are_never_reopened(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
+        flow.step(REAL_MISSION_ROW_1); flow.step(REAL_SELECT_39); flow.step(REAL_MISSION_ROW_1)
+        flow.step(REAL_MISSION_ROW_2); flow.step(REAL_SELECT_39); flow.step(REAL_MISSION_ROW_2)
+        with self.assertRaises(native.NativeStop) as caught:
+            flow.step(REAL_MISSION_ROW_1)
+        self.assertEqual(caught.exception.kind, 'order_not_in_list')
+        self.assertEqual(caught.exception.evidence['opened_rows'],
+                         ['itm_mission_menu_list_item#1', 'itm_mission_menu_list_item#2'])
+
+    def test_exact_order_reads_the_real_number_field_and_dialog_popup(self):
+        self.assertEqual(native.order_number('38|Emergency Provisions Delivery: South KC|20 min'), 38)
+        self.assertTrue(native.exact_order('38|Emergency Provisions Delivery: South KC|20 min', ORDER))
+        self.assertTrue(native.exact_order('Select|Cancel|Order No. 38|'
+                                           'Emergency Provisions Delivery: South KC', ORDER))
+        self.assertFalse(native.exact_order('39|Emergency Provisions Delivery: South KC', ORDER))
+        self.assertFalse(native.exact_order('38|Another Delivery', ORDER))
+        self.assertFalse(native.exact_order('57.7|155.0|Emergency Provisions Delivery: South KC', ORDER))
+        self.assertFalse(native.exact_order('Emergency Provisions Delivery: South KC|0', ORDER))
+
+    def test_readable_real_row_accepts_through_the_select_dialog(self):
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION)
+        opened = flow.step(REAL_LIST_38)
+        self.assertEqual((opened['action'], flow.phase), ('enter', 'summary_wait'))
+        self.assertTrue(flow.order_verified)
+        self.assertEqual(flow.verified_focus, 'itm_mission_menu_list_item#1')
+        selected = flow.step(REAL_SELECT_38_UNNAMED)
+        self.assertEqual((selected['action'], flow.phase), ('enter', 'select_done'))
+        accepted = flow.step(REAL_LIST_38)
+        self.assertEqual((accepted['action'], flow.phase), ('accept', 'accept'))
+        flow.force_accept_guard(REAL_LIST_38)
+
+    def test_ui_fields_reads_the_dialog_text(self):
+        fields = native.ui_fields(REAL_SELECT_38)
+        self.assertEqual((fields['menu'], fields['focus_id'], fields['dialog']),
+                         ('Mission', 'itm_mission_menu_select1', 'pnl_mission_menu_select'))
+        self.assertEqual(fields['text'], 'Select')
+        self.assertIn('Order No. 38', fields['dialogtext'])
+        self.assertIn('Emergency Provisions Delivery: South KC', fields['dialogtext'])
+
 
 class ScriptedLive:
     """The UI/pad calls prepare_after_accept makes, one scripted UI line per pad script."""
@@ -573,6 +679,38 @@ class NativeDriver(unittest.TestCase):
         self.assertEqual(evidence['prep']['steps'][-1], 'head_out')
         self.assertTrue(any(args[:3] == ('cmd', 'puppet.ride', 'place') for slot, args in live.ds_calls))
         self.assertIn((1, ('cmd', 'puppet.ride', 'place', '1057.25', '413.97', '143.63', '291.1')), live.ds_calls)
+
+    def test_accept_order_verifies_a_real_unlabelled_row_from_its_select_dialog(self):
+        live = SequenceLive([STARTING, FIRST, REAL_ORDERS_FOR_SAM_DESCRIPTION, REAL_MISSION_ROW_1, REAL_SELECT_38,
+                             REAL_MISSION_ROW_1, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        evidence = native.accept_order(live, 0, ORDER,
+                                       read_order=lambda slot: dict(state=1, state_name='Available'),
+                                       aside=[1])
+        self.assertTrue(evidence['flow']['order_verified'])
+        self.assertEqual(evidence['flow']['verified_focus'], 'itm_mission_menu_list_item#1')
+        self.assertEqual(evidence['flow']['opened_rows'], [])
+        self.assertEqual(evidence['prep']['steps'][-1], 'head_out')
+        self.assertEqual(evidence['order_before']['state'], 1)
+        padded = [' | '.join(script) for script in live.pads]
+        self.assertFalse(any('tap ESC' in script for script in padded))
+        self.assertTrue(any('tap ENTER' in script for script in padded))
+        self.assertTrue(any('point 0.28 0.578' in script for script in padded))
+
+
+def wrong_dialog_problems():
+    """The protection the identity mutant must break: a dialog naming another order is cancelled, not selected."""
+    flow = native.GuardedOrderFlow(ORDER)
+    flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION); flow.step(REAL_MISSION_ROW_1)
+    verdict = flow.step(REAL_SELECT_39)
+    return [] if (verdict['action'], flow.phase) == ('escape', 'row_cancel') else \
+        [f'another order dialog became {verdict["action"]}/{flow.phase}']
+
+
+class NativeMutants(unittest.TestCase):
+    def test_the_dialog_identity_mutant_is_caught(self):
+        self.assertEqual(wrong_dialog_problems(), [])
+        with mock.patch.object(native, 'exact_order', lambda text, order: True):
+            self.assertNotEqual(wrong_dialog_problems(), [], 'a mutant that ignores the dialog identity survived')
 
 
 class FakeMemory:

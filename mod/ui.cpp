@@ -56,7 +56,11 @@ std::string tagText(const discovery::Sampler& s,uint64_t tag){
 // MaxTexts of them, MaxTextNodes tags looked at and MaxShownText characters.
 std::string textsUnder(const discovery::Sampler& s,uint64_t base,uint64_t root){
     std::vector<uint64_t> stack{root};std::string out;unsigned looked=0,found=0;
+#ifndef MUTANT_UI_TEXT_NODES
     while(!stack.empty()&&looked<MaxTextNodes&&found<MaxTexts){
+#else
+    while(!stack.empty()&&looked<64&&found<MaxTexts){
+#endif
         uint64_t tag=stack.back();stack.pop_back();++looked;
         uint64_t vtable=0;if(!s.read(tag,&vtable,8))continue;
 #ifndef MUTANT_UI_TEXT_CLASS

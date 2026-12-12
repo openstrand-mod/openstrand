@@ -182,6 +182,27 @@ int main(){
         CHECK(sawPath&&sawModal&&sawDialog);
         // The dialog closed: back to the list.
         d(layers+LayerCountB,0);q(layers+ModalDialog,0);CHECK(read(s,base,true,true).focusTag==row2&&matches(read(s,base,true,true),"dialog:none"));
+        // A real order list row carries its decorative panels and cursor variants before its text panel: more than
+        // 64 tags. The reader must reach the text, not stop at 64 nodes (the Mission rows' text= was empty live).
+        {
+            const uint64_t deepList=tagAt(20),deep=tagAt(21),deepText=tagAt(102);
+            uint64_t decorParent[40],decorChild[40];
+            for(unsigned i=0;i<40;++i){decorParent[i]=tagAt(22+i);decorChild[i]=tagAt(62+i);}
+            tag(20,itemVtable,root,resource_(20,"lst_deep"),{deep});
+            std::vector<uint64_t> kids;for(unsigned i=0;i<40;++i)kids.push_back(decorParent[i]);kids.push_back(deepText);
+            tag(21,itemVtable,deepList,resource_(21,"itm_mission_menu_list_item"),kids);
+            for(unsigned i=0;i<40;++i){
+                tag(22+i,itemVtable,deep,resource_(22,"pnl_decor"),{decorChild[i]});
+                tag(62+i,itemVtable,decorParent[i],resource_(23,"txu_decor"),{});
+            }
+            tag(102,textVtable,deep,resource_(24,"txt_mission_menu_list_item_name_listfocus"),{},
+                wide(30,u"Emergency Provisions Delivery: South KC"));
+            entry(path,0,deep);entry(path,1,deepList);entry(path,2,root);
+            auto many=read(s,base,true,true);
+            CHECK(many.focusName=="itm_mission_menu_list_item"&&
+                  many.focusText.find("Emergency Provisions Delivery: South KC")!=std::string::npos);
+            entry(path,0,row2);entry(path,1,list_);entry(path,2,root);
+        }
         for(const char* good:{"menu:Mission","focus:lst_item","dialog:none","!dialog:any+menu:Top"})CHECK(validExpression(good));
         for(const char* bad:{"menu:","focus:a b","dialog:x-y","menu:Mission!"})CHECK(!validExpression(bad));
     }

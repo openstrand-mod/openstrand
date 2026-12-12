@@ -37,7 +37,7 @@ constexpr uint64_t PathStride=0x18, TagEmbedded=0x40, ModalDialog=0x38;
 constexpr uint64_t TagChildCount=0x20, TagChildren=0x28, TagParent=0x30, TagResource=0x50, ElementName=0x20;
 constexpr uint64_t TextTagVtable=0x3bc9aa0, TextTagText=0x100, WideLength=0x8, WideChars=0x10;
 constexpr uint64_t DeviceVtable=0x3e6aaa8, DeviceSubPage=0x63;
-constexpr unsigned SubPageCount=37, MaxChildren=256, MaxElementName=64, MaxTextNodes=64, MaxTexts=4, MaxTextChars=120, MaxShownText=120;
+constexpr unsigned SubPageCount=37, MaxChildren=256, MaxElementName=64, MaxTextNodes=256, MaxTexts=4, MaxTextChars=120, MaxShownText=120;
 constexpr int PagePhotoMode=16;   // EDSUIMenuPageId::PhotoModeMenu (game_offsets.md)
 // The mask of the game's own "an event is stopping the game" test (0x2dd3760).
 constexpr uint64_t StoppingMask=0x184f407fe47f7full;

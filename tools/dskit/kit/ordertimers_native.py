@@ -18,6 +18,15 @@ a missing menu, an order that does not appear, a summary that never opens, a Sel
 or a focus on another order stops with `NativeStop` and the exact UI state, never with blind input. The preparation
 phase turns the accepted order into Progress and finishes at 'Head out?'; it is the same menu walk as
 storyplay.after_accept, with the order guard added to every Accept Order(s) click.
+
+The native Mission page's order rows are `itm_mission_menu_list_item#N`. Their readable text is not always available:
+the row carries its decorative panels and cursor variants before its text panel, more than the reader's per-line node
+budget, so a live row can be `text=""` (observed at Lake Knot City Distribution Center, 2026-12-12; the reader's budget
+now covers the whole row). Such a row is still identified before anything is selected: ENTER opens that row's own
+Select dialog, whose popup carries the order number and name. A row whose own text already names the order is confirmed
+through the same dialog. A dialog speaking for another order (or naming none when the row did not name one) is cancelled
+with ESC and the next row is opened. The load-bearing `Accept Order(s)` click then requires the row verified from its
+dialog (or its own text) to still be focused.
 """
 import re
 import time
@@ -50,6 +59,13 @@ ACCEPT_CLICK = 'point 0.28 0.578 1200 LMB'
 # A list row can already carry the category `Order for Sam / Main`, so only the summary's own Delivery Volume label
 # separates the list from the summary. Without it the flow waits and then names the missing summary; it never selects.
 SUMMARY_MARKERS = ('delivery volume',)
+# The native order list row and its Select dialog. An unreadable row title is opened (not selected) and its dialog
+# must name the exact order before the Select item is pressed.
+ROW_ELEMENTS = ('itm_mission_menu_list_item', 'lst_item_mission_list')
+SELECT_ITEM = 'itm_mission_menu_select1'
+CANCEL_ITEM = 'itm_mission_menu_select2'
+POSITIVE_ITEMS = (SELECT_ITEM, 'lst_mission_menu_confirmation_dialog_ok', 'itm_mission_menu_confirmation_dialog_ok')
+MAX_ROW_OPENS = 8
 MAX_MENU_SCROLLS = 12
 MAX_LIST_SCROLLS = 200
 MAX_WAITS = 40
@@ -65,7 +81,8 @@ class NativeStop(Exception):
 
 
 def ui_fields(line):
-    """The menu fields of a mod `UI state:` line: menu, focus (and its element id), dialog, item, page and focus text."""
+    """The menu fields of a mod `UI state:` line: menu, focus (and its element id), dialog, item, page, focus text and
+    the dialog's own text."""
     text = line or ''
     out = {}
     for name in ('menu', 'focus', 'dialog', 'item', 'page'):
@@ -75,6 +92,8 @@ def ui_fields(line):
     tail = text[text.find(' focus='):] if ' focus=' in text else ''
     match = re.search(r'\btext="([^"]*)"', tail)
     out['text'] = match.group(1) if match else ''
+    match = re.search(r'\bdialogtext="([^"]*)"', text)
+    out['dialogtext'] = match.group(1) if match else ''
     return out
 
 
@@ -84,9 +103,27 @@ def plain(text):
 
 
 def order_number(text):
-    """The `Order No. N` display number the text names, or None."""
-    match = re.search(r'\bOrder\s+No\.?\s*0*(\d+)\b', str(text or ''), re.I)
-    return int(match.group(1)) if match else None
+    """The display number the text names, or None.
+
+    The game shows the number in its own list field (`txt_mission_menu_list_item_order_num`) next to the name, so the
+    reader's `|`-joined text can carry it as a bare field: `38|Emergency Provisions Delivery: South KC|...`. A labelled
+    `Order No. 38` (the select dialog's popup) is accepted too. A number only counts together with the exact title,
+    which `exact_order` also requires."""
+    text = str(text or '')
+    match = re.search(r'\bOrder\s+No\.?\s*0*(\d+)\b', text, re.I)
+    if match:
+        return int(match.group(1))
+    fields = text.split('|')
+    for at, field in enumerate(fields):
+        field = field.strip()
+        if not field.isdigit():
+            continue
+        # A bare number is the row's own number column (its first field) or the select dialog's num/name popup, where
+        # the next field is the order title. A weight or like count elsewhere is not an identifier.
+        nxt = fields[at + 1].strip() if at + 1 < len(fields) else ''
+        if at == 0 or plain(nxt) == plain(ORDER_TITLE):
+            return int(field)
+    return None
 
 
 def order_title(order):
@@ -116,6 +153,27 @@ def known_row(line, phrase):
     return phrase in plain(ui_fields(line)['text'])
 
 
+def identity_text(fields):
+    """Everything the line shows about the current row/dialog: the focused row's text and the dialog's text."""
+    return '|'.join(part for part in (fields.get('text', ''), fields.get('dialogtext', '')) if part)
+
+
+def positive_item(fields):
+    """Whether the focused dialog item means Select/OK (not Cancel)."""
+    focus_id = fields.get('focus_id', '')
+    text = plain(fields.get('text', ''))
+    return (focus_id in POSITIVE_ITEMS or focus_id.endswith('_ok') or
+            text.startswith(('select', 'accept', 'ok')))
+
+
+def order_dialog(fields):
+    """Whether the line is the native order Select dialog (its panel or its Select/Cancel items)."""
+    dialog = fields.get('dialog', '')
+    focus_id = fields.get('focus_id', '')
+    return (dialog.startswith('pnl_mission_menu_select') or
+            focus_id in (SELECT_ITEM, CANCEL_ITEM) or focus_id.startswith('itm_mission_menu_select'))
+
+
 class GuardedOrderFlow:
     """The native order acceptance as a guarded state machine over one `UI state:` line per step.
 
@@ -135,10 +193,16 @@ class GuardedOrderFlow:
         self.list_ui = self.summary_ui = self.selected_ui = None
         self.list_rows = []
         self.seen = []
+        self.row_focus = None          # the row whose own Select dialog was opened
+        self.verified_focus = None     # the row whose dialog named this exact order and was selected
+        self.opened_rows = set()       # rows opened and cancelled, never selected
+        self.order_verified = False    # the exact order was named by a dialog before any selection
 
     def evidence(self):
         return dict(phase=self.phase, menu_scrolls=self.menu_scrolls, list_scrolls=self.list_scrolls,
                     list_ui=self.list_ui, summary_ui=self.summary_ui, selected_ui=self.selected_ui,
+                    row_focus=self.row_focus, verified_focus=self.verified_focus,
+                    opened_rows=sorted(self.opened_rows), order_verified=self.order_verified,
                     rows=self.list_rows[-20:], seen=self.seen[-10:])
 
     def fail(self, kind, why, line=None):
@@ -154,6 +218,13 @@ class GuardedOrderFlow:
         if self.waits[self.phase] > self.max_waits:
             self.fail('ui_state_not_reached', f'{self.phase}: {why}')
         return self.act('wait', why)
+
+    def wait_select_item(self, why):
+        """Wait a few reads for the Select item's row text/focus to settle, then refuse the unguarded dialog."""
+        if self.waits.get('select_item_focus', 0) < 5:
+            self.waits['select_item_focus'] = self.waits.get('select_item_focus', 0) + 1
+            return self.wait(why)
+        self.fail('select_item_not_focused', why)
 
     def step(self, line):
         while True:
@@ -230,21 +301,124 @@ class GuardedOrderFlow:
                 self.list_rows.append(dict(focus=fields['focus'], text=plain(fields['text'])[:200]))
                 if exact_order(fields['text'], self.order):
                     self.list_ui = line
+                    self.row_focus = fields['focus']
+                    self.verified_focus = fields['focus']   # the row's own text names the order
+                    self.order_verified = True
                     self.phase = 'summary_wait'
                     return self.act('enter', 'open the exact order summary')
                 if order_number(fields['text']) == int(self.order['display']):
                     self.fail('order_title_mismatch', 'the order number matches but the focused title does not')
                 if order_number(fields['text']) is not None and plain(ORDER_TITLE) in plain(fields['text']):
                     self.fail('order_number_mismatch', 'the order title matches but the focused number does not')
+                if fields['focus_id'] in ROW_ELEMENTS and order_number(fields['text']) is None:
+                    # The native row's readable text can be empty: its decorative panels and cursor variants are
+                    # followed before its text panel, beyond the screen reader's per-line node budget. Open the row's
+                    # own Select dialog; nothing is selected until that dialog names this order.
+                    focus = fields['focus']
+                    if not focus:
+                        return self.wait('the order row has no focus identity')
+                    if focus in self.opened_rows:
+                        self.fail('order_not_in_list',
+                                  f'no row for display no. {self.order["display"]}: every visible row opened '
+                                  'without its dialog naming that order')
+                    if len(self.opened_rows) >= MAX_ROW_OPENS:
+                        self.fail('order_not_in_list',
+                                  f'no row for display no. {self.order["display"]} in {MAX_ROW_OPENS} opened rows')
+                    self.row_focus = focus
+                    self.order_verified = False
+                    self.verified_focus = None
+                    self.phase = 'row_open'
+                    return self.act('enter', 'open the row whose title the reader does not show')
                 self.list_scrolls += 1
                 if self.list_scrolls > self.max_list_scrolls:
                     self.fail('order_not_in_list',
                               f'no row for display no. {self.order["display"]} in {self.max_list_scrolls} rows')
                 return self.act('down', 'scan the order list for the exact order')
 
+            if phase == 'row_open':
+                if fields['dialog'] not in ('', 'none'):
+                    if ((self.order_verified and order_dialog(fields)) or
+                            exact_order(identity_text(fields), self.order)):
+                        self.order_verified = True
+                        if self.verified_focus is None:
+                            self.verified_focus = self.row_focus
+                        if fields['focus_id'] == CANCEL_ITEM or plain(fields['text']).startswith('cancel'):
+                            self.phase = 'select_confirm'
+                            return self.act('up', 'move from Cancel to Select')
+                        if positive_item(fields):
+                            self.phase = 'select_done'
+                            return self.act('enter', 'Select the order named in its dialog')
+                        return self.wait_select_item('the dialog names the exact order but its Select item is not focused')
+                    self.phase = 'row_cancel'
+                    return self.act('escape', 'cancel the dialog that does not name this order')
+                if fields['menu'] == 'Mission':
+                    # A page transition can show the list again for a tick after ENTER; give the row's dialog three
+                    # reads to appear before treating the row as a heading that cannot be opened.
+                    grace = 'row_open_grace:' + str(self.row_focus)
+                    if self.waits.get(grace, 0) < 3:
+                        self.waits[grace] = self.waits.get(grace, 0) + 1
+                        return self.wait('the row dialog has not opened yet')
+                    self.opened_rows.add(self.row_focus)
+                    self.phase = 'list'
+                    return self.act('down', 'scan past a row that opened no order dialog')
+                if fields['menu'] == 'Delivery':
+                    self.phase = 'second_menu'
+                    continue
+                return self.wait('the row dialog has not opened')
+
+            if phase == 'select_confirm':
+                if fields['dialog'] in ('', 'none'):
+                    return self.wait('the Select dialog closed before its Select item was confirmed')
+                if not self.order_verified and not exact_order(identity_text(fields), self.order):
+                    self.fail('order_identity_changed', 'the select dialog no longer names the exact order')
+                if not positive_item(fields):
+                    return self.wait('the Select item is not focused in the order dialog')
+                self.phase = 'select_done'
+                return self.act('enter', 'Select the order named in its dialog')
+
+            if phase == 'row_cancel':
+                if fields['dialog'] not in ('', 'none'):
+                    return self.wait('the cancelled order dialog is still open')
+                if fields['menu'] == 'Mission':
+                    self.opened_rows.add(self.row_focus)
+                    self.phase = 'list'
+                    return self.act('down', 'scan past the row whose dialog was not this order')
+                if fields['menu'] == 'Delivery':
+                    self.phase = 'second_menu'
+                    continue
+                return self.wait('the order list has not returned after cancel')
+
+            if phase == 'select_done':
+                if fields['dialog'] not in ('', 'none'):
+                    if (order_dialog(fields) and positive_item(fields) and
+                            self.waits.get('select_retry', 0) < 2 and self.waits.get(phase, 0) >= 2):
+                        self.waits['select_retry'] = self.waits.get('select_retry', 0) + 1
+                        return self.act('enter', 'retry Select on the exact order dialog')
+                    return self.wait('the Select dialog has not closed')
+                if fields['menu'] == 'Mission':
+                    if fields['focus'] and self.verified_focus and fields['focus'] != self.verified_focus:
+                        self.fail('selected_row_changed', 'the focused row changed after Select; refusing Accept')
+                    self.selected_ui = line
+                    self.phase = 'accept'
+                    return self.act('accept', 'click Accept Order(s) with the exact order verified in its dialog')
+                if fields['menu'] in ('Baggage', 'Preparation'):
+                    self.fail('selected_row_changed',
+                              'the game left the order list after Select without the guarded Accept page')
+                return self.wait('the order list has not returned after Select')
+
             if phase == 'summary_wait':
                 if fields['dialog'] not in ('', 'none') and 'Cancel the selected order' in (line or ''):
                     self.fail('cancel_dialog', 'the game asked to cancel the selected order')
+                if order_dialog(fields):
+                    # The native list opens the Select dialog directly; its popup may not repeat the order name, but
+                    # this row's own text already named it before ENTER.
+                    if fields['focus_id'] == CANCEL_ITEM or plain(fields['text']).startswith('cancel'):
+                        self.phase = 'select_confirm'
+                        return self.act('up', 'move from Cancel to Select')
+                    if positive_item(fields):
+                        self.phase = 'select_done'
+                        return self.act('enter', 'Select the exact order in its dialog')
+                    return self.wait_select_item('the order Select dialog does not focus its Select item')
                 if exact_order(fields['text'], self.order) and summary_marker(line):
                     self.summary_ui = line
                     self.phase = 'select_wait'
@@ -276,17 +450,27 @@ class GuardedOrderFlow:
             if phase == 'accept':
                 if fields['menu'] != 'Mission' or fields['dialog'] not in ('', 'none'):
                     self.fail('accept_not_ready', 'the Accept Order(s) page is no longer the guarded list')
-                if not exact_order(fields['text'], self.order):
+                if self.order_verified:
+                    if fields['focus'] and self.verified_focus and fields['focus'] != self.verified_focus:
+                        self.fail('accept_not_focused', 'the focused row is not the order verified in its dialog')
+                elif not exact_order(fields['text'], self.order):
                     self.fail('accept_not_focused', 'the focused row is not the exact order')
                 return self.act('accept', 'click Accept Order(s) with the exact order selected')
 
             self.fail('unknown_phase', f'no handler for phase {phase}')
 
     def force_accept_guard(self, line):
-        """The last check before the Accept click: the exact order row is focused on the plain order list."""
+        """The last check before the Accept click: the exact order row is focused on the plain order list.
+
+        A row verified from its own Select dialog keeps that proof; its focus identity must not have changed, because
+        the row text may still be empty. Every other row must carry the exact order number and title."""
         fields = ui_fields(line)
         if fields['menu'] != 'Mission' or fields['dialog'] not in ('', 'none'):
             self.fail('accept_not_ready', 'the Accept Order(s) page is no longer the guarded list', line)
+        if self.order_verified:
+            if fields['focus'] and self.verified_focus and fields['focus'] != self.verified_focus:
+                self.fail('accept_not_focused', 'the focused row is not the order verified in its dialog', line)
+            return
         if not exact_order(fields['text'], self.order):
             self.fail('accept_not_focused', 'the focused row is not the exact order', line)
 
@@ -330,12 +514,13 @@ def open_terminal(live, slot, evidence=None, aside=()):
                      dict(tries=tries, stance=list(stance), terminal=dict(SENDER_TERMINAL)))
 
 
-def prepare_after_accept(live, slot, order, limit=60):
+def prepare_after_accept(live, slot, order, limit=60, verified_focus=None):
     """From the order list (exact order selected) to 'Head out?' OK, as storyplay.after_accept, with the order guard.
 
     The Accept Order(s) click and the preparation menus are only pressed on the known UI states. A focused Mission row
-    that is not the exact order is refused; an unrecognised state is waited out at most MAX_PREP_UNKNOWN times and then
-    reported. Returns ok, the steps and bounded evidence."""
+    that is not the exact order is refused; a row VERIFIED_FOCUS was proven by its own Select dialog, whose text may be
+    the only place the order is named, so that exact focused row is accepted instead. An unrecognised state is waited
+    out at most MAX_PREP_UNKNOWN times and then reported. Returns ok, the steps and bounded evidence."""
     done, loaded, seen, unknown = [], False, [], 0
 
     def stop(kind, why):
@@ -389,7 +574,11 @@ def prepare_after_accept(live, slot, order, limit=60):
             done.append('fabricate_confirm')
             continue
         if menu == 'Mission' and dialog in ('', 'none'):
-            if not exact_order(text, order):
+            if verified_focus is not None:
+                if focus and focus != verified_focus:
+                    return stop('accept_order_not_focused',
+                                'the list before Accept Order(s) is not the row verified in its dialog')
+            elif not exact_order(text, order):
                 return stop('accept_order_not_focused',
                             'the list before Accept Order(s) is not focused on the exact order')
             live.pad_done(slot, [ACCEPT_CLICK, 'wait 6000'], timeout=40)
@@ -444,6 +633,8 @@ def accept_order(live, slot, order, read_order=None, aside=(), max_seconds=240.0
             pad = ['tap DOWN 150', 'wait 700']
         elif verdict['action'] == 'up':
             pad = ['tap UP 150', 'wait 700']
+        elif verdict['action'] == 'escape':
+            pad = ['tap ESC 150', 'wait 1200']
         else:
             flow.fail('unknown_action', f'no pad script for {verdict["action"]}')
         live.pad_done(slot, pad, timeout=45)
@@ -455,7 +646,7 @@ def accept_order(live, slot, order, read_order=None, aside=(), max_seconds=240.0
                   f'the exact order is {row.get("state_name")} (state {row.get("state")}) before Accept Order(s)', line)
     live.pad_done(slot, [ACCEPT_CLICK, 'wait 6000'], timeout=90)
     steps.append(dict(action='click_accept', phase='accept', why='Accept Order(s)', ui=(line or '')[:500]))
-    prep = prepare_after_accept(live, slot, order)
+    prep = prepare_after_accept(live, slot, order, verified_focus=flow.verified_focus)
     evidence.update(steps=steps[-80:], flow=flow.evidence(), prep=prep, order_before=row)
     if not prep.get('ok'):
         raise NativeStop(prep.get('kind') or 'preparation_not_reached',
