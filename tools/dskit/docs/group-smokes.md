@@ -766,6 +766,16 @@ debug-menu lab verbs use). Asked while riding, it must log `PASSENGER off: the g
 lines show the save job finished, and `save_guard.ride_ends` must rise. If that path reports unavailable, the report keeps
 the exact readiness/counters and names the missing UI recipe and the seat checks finish with J.
 
+`VEHICLES2_SAVE_FLOW=1` (with `VEHICLES2_CAMERA_GUARD=1`) adds the game's own pause-menu Save while the visitor rides,
+through the story driver's established map > System > Save recipe (`storyplay.save`): `pause_save_completed`, the
+`PASSENGER off: the game is saving` line, a rising `save_guard.ride_ends`, the camera reset, and the newest save's pinned
+type/index (`pause_save_checkpoint_readable`). It then loads that exact checkpoint at the next launch through the mod's
+`auto_load` (a visitor relaunch) and requires the porter back within 1 m across the ground and 2 m up of the set-down
+place the save captured (`reload_position_restored`, `reload_not_in_vehicle`): a save that captured the cab seat is
+metres away and fails. A natural autosave is not staged: `ep3-28h` has no established game event that autosaves the
+seated copy's own game (an order completion in the passenger's game or a pinned autosave trigger on the route would be
+needed).
+
 Assumptions: `puppet.ride place` moves a porter the mover holds (step 4; if the hold puts him straight back,
 `height_lifted_seen` is false and the reseat is untested). The mod's `PASSENGER riding at ... seat at ...` lines compare a
 tick-start pose with the previous tick's target, so at speed one frame of lag (about 0.3 m at 10 m/s) can exceed 0.3 m

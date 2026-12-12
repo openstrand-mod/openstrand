@@ -34,6 +34,12 @@ debug-menu lab verbs): while riding it must log `PASSENGER off: the game is savi
 save job finished, and save_guard.ride_ends must rise. If that path reports unavailable, the exact readiness/counters
 are recorded and a missing UI recipe is named instead of guessing. It works on the native F staging (with
 VEHICLES2_NATIVE_PROMPT=1) and on the unchanged J fallback, and is off by default.
+VEHICLES2_SAVE_FLOW=1 (needs VEHICLES2_CAMERA_GUARD=1) adds the game's own pause-menu Save, through the story driver's
+established map > System > Save recipe (`storyplay.save`), while the visitor rides: the guard must set him down before
+the save completes, `save_guard.ride_ends` must rise and the camera must reset. It then loads the exact checkpoint the
+pause save wrote through the mod's `auto_load` at the next launch and requires the porter back within 1 m across the
+ground (2 m up) of the set-down place the save captured, not at the cab seat. A natural autosave is not staged: ep3-28h
+has no established game event that autosaves the seated copy's own game.
 VEHICLES2_KIND=bike runs the F3 bike staging: the host spawns and mounts a debug-menu bike (the F1 bike run's recipe)
 instead of driving the garage truck out; the seat is passenger.h's motorbike seat, Vehicle_Type is 0.0 and the Use
 Vehicle target kind is 1. It needs the native F staging for the boarding check and leaves the push out.
@@ -42,17 +48,24 @@ import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 from story_save_read import save_job_observed, story_activity, story_newest
 from feature_smoke import entry, Runtime
+import storyplay
+from titleboot_smoke import pinned_save_spec
 
 SAVE_GUARD_PATH = 'puppet.story save 1'   # the kit's established normal save: the game's own automatic save (story::nativeSave)
 
 def guard_plan(env=os.environ):
-
+    """The game-free plan of VEHICLES2_CAMERA_GUARD, VEHICLES2_SAVE_FLOW and VEHICLES2_KIND (never reads a slot, the
+    checkout or the game)."""
     on = env.get('VEHICLES2_CAMERA_GUARD') == '1'
     native = env.get('VEHICLES2_NATIVE_PROMPT') == '1'
+    flow = env.get('VEHICLES2_SAVE_FLOW') == '1'
     kind = env.get('VEHICLES2_KIND', 'truck').strip() or 'truck'
     return dict(camera_guard=dict(on=on, native_prompt=native, apply_slots=[1] if on else [],
                                   config=dict(ride_camera=True, save_guard=True) if on else {},
                                   save_path=SAVE_GUARD_PATH, save_established=True),
+                save_flow=dict(on=flow, need=('VEHICLES2_CAMERA_GUARD=1', 'the visitor\'s save_guard'),
+                               pause_menu='storyplay.save (the established map > System > Save recipe)',
+                               reload='the pause save\'s own checkpoint through the mod auto_load at the next launch'),
                 kind=dict(name=kind, ride=1 if kind == 'bike' else 2,
                           host='a debug-menu bike spawned and mounted' if kind == 'bike' else 'the garage truck driven out'),
                 apply=dict(vehicle_drive_apply=[1] if native else []))
@@ -72,6 +85,7 @@ PUSH = os.environ.get('VEHICLES2_PUSH', 'try')
 KIND = (os.environ.get('VEHICLES2_KIND') or 'truck').strip()
 NATIVE_PROMPT = os.environ.get('VEHICLES2_NATIVE_PROMPT') == '1'
 CAMERA_GUARD = os.environ.get('VEHICLES2_CAMERA_GUARD') == '1'
+SAVE_FLOW = os.environ.get('VEHICLES2_SAVE_FLOW') == '1'
 BOARD_KEY = 'F' if NATIVE_PROMPT else 'J'
 ATTACH_S = float(os.environ.get('VEHICLES2_ATTACH_S', '60'))
 OFFER_S = float(os.environ.get('VEHICLES2_OFFER_S', '20'))
@@ -90,6 +104,7 @@ DOORS = (('left', -1.1, 0.0), ('right', 1.1, 0.0)) if BIKE else (('left', -2.4, 
 SPAWN_AT = [float(v) for v in (os.environ.get('VEHICLES2_SPAWN_AT') or '1145,295,165').split(',')]
 VISITOR_AT = [float(v) for v in (os.environ.get('VEHICLES2_VISITOR_AT') or '1151,295,165').split(',')]
 if len(SPAWN_AT) != 3 or len(VISITOR_AT) != 3: raise SystemExit('VEHICLES2_SPAWN_AT/VEHICLES2_VISITOR_AT are X,Y,Z')
+if SAVE_FLOW and not CAMERA_GUARD: raise SystemExit('VEHICLES2_SAVE_FLOW needs VEHICLES2_CAMERA_GUARD=1 (the visitor\'s save_guard)')
 if BIKE and CAMERA_GUARD: raise SystemExit('VEHICLES2_CAMERA_GUARD is the truck camera acceptance; a bike has no parameter 0x2B')
 WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '418.5', None), ('1055.2', '418.5', '35')]
 def check(name, value):
@@ -241,7 +256,7 @@ def save_job_finished(start, before):
             return dict(index=start + m.start(), why='the save request cleared (no save folder was readable)')
     return None
 mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
-tokens = [None, None]; session = 0
+tokens = [None, None]; session = 0; auto_load = None   # a relaunch's named checkpoint (VEHICLES2_SAVE_FLOW)
 ACCOUNTS = ('hostsam', 'visitsam')
 def configure(i):
     global session
@@ -259,6 +274,8 @@ def configure(i):
     if CAMERA_GUARD and i == 1:
         # Scoped acceptance: the visitor only (the host keeps the mod's defaults, so its status is the comparison).
         c.update(ride_camera=True, save_guard=True)
+    if auto_load and i == 1:
+        c['auto_load'] = auto_load   # the pause save's own checkpoint, loaded at the title (titleflow.h)
     t = mods[i].with_suffix('.tmp'); t.write_text(json.dumps(c)); t.replace(mods[i])
 def launch(slot):
     report[f'launch{slot}-{tag}'] = ds(slot, 'launch')[-60:]
@@ -620,6 +637,72 @@ try:
             check('save_guard_ride_ends', int(sg_end.get('ride_ends') or 0) >= 1)
         else:
             note('save_guard_ride_ends', 'no native checkpoint was admitted; see save_guard_attempts')
+
+    # 5b. The pause-menu save and the restored position (VEHICLES2_SAVE_FLOW=1): map > System > Save is the story
+    # driver's established recipe (storyplay.save), so the game itself makes the save while the visitor rides. The
+    # guard must set him down before the capture, and the same checkpoint loaded through the mod's auto_load must put
+    # him back at that set-down place, not at the cab seat (the reason the guard exists).
+    if SAVE_FLOW:
+        def reboard():
+            mark = len(log(1)); tried = []
+            for name, right, forward in (('current', None, None),) + DOORS:
+                if right is not None:
+                    at_door = geo.point(truck, right, forward, 0); at_door[2] = truck['pos'][2] + 0.5
+                    place_at(1, at_door, heading_to(at_door, geo.point(truck, 0, forward, 0)))
+                if NATIVE_PROMPT:
+                    offer = until(lambda: (lambda s: s if native_offer(s, native_actor) else None)(rideprompt(log(1))), OFFER_S, 1)
+                    tried.append(dict(door=name, offer=bool(offer)))
+                    if not offer: continue
+                ds(1, 'pad', f'key {BOARD_KEY} 300', 'wait 500')
+                if until(lambda: 'PASSENGER on player' in log(1)[mark:], 8, 0.5): return True
+            report['pause_reboard_tries'] = tried
+            return False
+        check('pause_reboarded', reboard())
+        if report.get('pause_reboarded'):
+            mark = len(log(1)); sg_before = status(1).get('save_guard', {})
+            saved = storyplay.save(tag, 1)
+            report['pause_save_result'] = saved
+            check('pause_save_completed', saved is True)
+            check('pause_save_released_ride', bool(until(lambda: 'PASSENGER off: the game is saving' in log(1)[mark:], 20, 0.5)))
+            down = until(lambda: re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground',
+                                           log(1)[mark:]), 20, 1)
+            check('pause_save_set_down', bool(down))
+            sg_after = status(1).get('save_guard', {})
+            report['pause_save_guard'] = dict(before=sg_before, after=sg_after)
+            check('pause_save_ride_ends', int(sg_after.get('ride_ends') or 0) > int(sg_before.get('ride_ends') or 0))
+            cam = until(lambda: (lambda c: c if c.get('active') is False and int(c.get('vehicle') or 0) == 0
+                                 and int(c.get('parameter') or 0) == 0 else None)(status(1).get('ride_camera', {})), 15, 1) \
+                  or status(1).get('ride_camera', {})
+            check('pause_save_camera_stopped', cam.get('active') is False and int(cam.get('vehicle') or 0) == 0)
+            # Which checkpoint the pause save wrote, from the mod's own newest-save line and its pinned name.
+            state_mark = len(log(1))
+            ds(1, 'cmd', 'puppet.story', 'state', '0')
+            state_line = until(lambda: (re.findall(r'^STORY test: state [^\n]*', log(1)[state_mark:], re.M) or [None])[-1], 10, .5)
+            newest = story_newest(state_line or '')
+            spec = None
+            try: spec = pinned_save_spec(newest[0]) if newest else None
+            except ValueError as error: report['pause_save_spec_error'] = str(error)[-200:]
+            report['pause_save_checkpoint'] = dict(newest=newest, spec=spec, line=state_line)
+            check('pause_save_checkpoint_readable', bool(spec))
+            saved_position = [float(down.group(i)) for i in (3, 4, 5)] if down else None
+            report['pause_save_position'] = saved_position
+            if spec and saved_position:
+                auto_load = spec['auto_load']   # module level: configure() puts it in the visitor's next config
+                ds(1, 'stop', '--defer-verification'); time.sleep(3)
+                configure(1)
+                tag = base + 'c'
+                check('reload_launched', launch(1))
+                asked = ds(1, 'wait', r'TITLE auto_load: asked the game to load the save', '120')
+                check('reload_auto_load_asked', 'asked' in (asked or ''))
+                check('reload_in_world', 'AUTO in game' in (ds(1, 'wait', 'AUTO in game', '240') or ''))
+                here = until(lambda: (lambda s: s if isinstance(s, dict) and 'pos' in s else None)(read(1)), 30, 2) or {}
+                verdict = geo.reload_verdict(here.get('pos'), saved_position)
+                report['reload'] = dict(here=here.get('pos'), expected=saved_position, verdict=verdict,
+                                        mover_state=here.get('mover_state'), is_vehicle=here.get('is_vehicle_bit'))
+                check('reload_position_restored', verdict['ok'])
+                check('reload_not_in_vehicle', here.get('is_vehicle_bit') is False and here.get('mover_state') == 0)
+            else:
+                note('reload_position_restored', 'the pause save did not name a pinned checkpoint; see pause_save_checkpoint')
 
     # 6. Push: the visitor drives his own garage truck into the host's parked one.
     if PUSH == 'skip' or BIKE:

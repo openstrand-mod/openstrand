@@ -109,6 +109,15 @@ def kind_of(vehicle):
     return 'bike' if vt in BIKE_VTABLES else 'truck' if vt in TRUCK_VTABLES else None
 
 
+def reload_verdict(here, expected, flat_m=1.0, height_m=2.0):
+    """The pause-save reload rule (pure): the porter the loaded checkpoint restores is within FLAT_M across the ground
+    and HEIGHT_M up of the place the save captured while he was set down beside the vehicle. A save that captured the
+    seat instead is metres away."""
+    if not (here and expected and len(here) == 3 and len(expected) == 3):
+        return dict(ok=False, flat_m=None, height_m=None)
+    flat = math.hypot(here[0] - expected[0], here[1] - expected[1]); up = abs(here[2] - expected[2])
+    return dict(ok=flat <= flat_m and up <= height_m, flat_m=round(flat, 3), height_m=round(up, 3))
+
 def as_pose(p):
     """A pose dict, or a watch sample's flat [x, y, z, r0..r8]."""
     if isinstance(p, dict):

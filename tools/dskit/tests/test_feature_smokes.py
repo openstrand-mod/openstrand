@@ -200,6 +200,18 @@ class Vehicles2Plan(unittest.TestCase):
             self.assertIn(repr(name), joined)
         self.assertIn('debug_menu', plan['config_keys'])
 
+    def test_save_flow_plan_names_the_established_pause_save_and_the_reload(self):
+        plan = self.guard_plan(VEHICLES2_CAMERA_GUARD='1', VEHICLES2_SAVE_FLOW='1')
+        self.assertTrue(plan['save_flow']['on'])
+        self.assertIn('storyplay.save', plan['save_flow']['pause_menu'])
+        joined = ' '.join(plan['assertions'])
+        for name in ('pause_reboarded', 'pause_save_completed', 'pause_save_released_ride', 'pause_save_set_down',
+                     'pause_save_ride_ends', 'pause_save_camera_stopped', 'pause_save_checkpoint_readable',
+                     'reload_launched', 'reload_auto_load_asked', 'reload_in_world', 'reload_position_restored',
+                     'reload_not_in_vehicle'):
+            self.assertIn(repr(name), joined)
+        self.assertIn('auto_load', plan['config_keys'])
+
     def test_camera_guard_off_keeps_the_defaults_and_the_j_fallback(self):
         plan = self.guard_plan()
         self.assertFalse(plan['camera_guard']['on'])
@@ -496,6 +508,17 @@ class Vehicles2Reader(unittest.TestCase):
         longest, runs, ended = v2.longest_run([0, .1, .2], [False, False, True])
         self.assertEqual((runs, ended), (1, False))
         self.assertEqual(v2.longest_run([0, 1], [False, False]), (0.0, 0, True))
+
+    def test_reload_rule_accepts_the_set_down_place_and_the_seat_mutant_fails(self):
+        import vehicles2_read as v2
+        expected = [1052.0, 410.0, 143.0]
+        self.assertTrue(v2.reload_verdict([1052.4, 410.2, 143.1], expected)['ok'])
+        # The mutant: the save captured the cab seat instead, about 2 m from the set-down place. The check must fail.
+        seat = [1050.6, 410.9, 144.2]
+        verdict = v2.reload_verdict(seat, expected)
+        self.assertFalse(verdict['ok'])
+        self.assertGreater(verdict['flat_m'], 1.0)
+        self.assertFalse(v2.reload_verdict(None, expected)['ok'])
 
     def test_kind_of_reads_the_bike_and_truck_vtables(self):
         import vehicles2_read as v2
