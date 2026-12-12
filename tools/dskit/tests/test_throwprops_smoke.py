@@ -430,6 +430,22 @@ class Receipts(unittest.TestCase):
         self.assertIsNone(smoke.parse_throws('THROWS sent 0 heard 0\n'))
         self.assertIsNone(smoke.parse_props('THROWPROPS active 1\n'))
 
+    def test_the_eject_tick_note_is_not_the_receipt_the_next_note_with_samples_is(self):
+        # d7-wheel8: the note printed in the eject's own tick read samples 0 (tracked 1); the flight came 30 s later.
+        smoke = load_smoke()
+        tail = ' | not ours 0 no sam 0 no kind 0 unsupported 0 far 0 full 0 queue full 0 refused 0 tracked {t} lost 0\n'
+        eject = 'THROWSEND ejects 1 sent 1 samples 0 ended 0' + tail.format(t=1)
+        flight = 'THROWSEND ejects 1 sent 14 samples 12 ended 1' + tail.format(t=0)
+        base = smoke.zeros(smoke.SENDER_KEYS)
+        self.assertIsNotNone(smoke.parse_sender(eject))
+        row, ok = smoke.sender_receipt(eject, base)
+        self.assertFalse(ok)
+        self.assertEqual(row['samples'], 0)
+        row, ok = smoke.sender_receipt(eject + flight, base)
+        self.assertTrue(ok)
+        self.assertEqual((row['samples'], row['ended']), (12, 1))
+        self.assertEqual(smoke.sender_receipt('nothing', base), (None, False))
+
     def test_fresh_sender_and_receiver_receipts_need_movement(self):
         smoke = load_smoke()
         base_sender = smoke.zeros(smoke.SENDER_KEYS)

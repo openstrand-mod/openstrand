@@ -222,6 +222,7 @@ WHEEL_OPEN_WAIT = 3.0     # one positive `WeaponSelector` read per probe, bounde
 WHEEL_OPEN_STEP = 0.5
 # storyplay.catcher's throw pad (`key RMB 1500`, `key RMB+LMB 600`, `key RMB 300`, `wait 2500`).
 THROW_PAD = ['key RMB 1500', 'key RMB+LMB 600', 'key RMB 300', 'wait 2500']
+SAMPLE_WAIT = 40   # a throw's samples reach the next THROWSEND note, one 30 s cadence after the eject's own note
 RECEIPT_WAIT = 35   # the sender and prop notes repeat every 30 s; one cadence after an earlier note must still be fresh
 MAX_PROPS = 8   # mod/throwprops.h Manager::MaxProps
 # The five exact receiver descriptors. Items and classes are held.cpp's Cores names and class names; the prop key and
@@ -278,6 +279,19 @@ def supported_item(text):
 def parse_sender(text):
     rows = _rows(THROWSEND, text, SENDER_KEYS)
     return rows[-1] if rows else None
+
+
+def sender_receipt(text, before):
+    """The fresh THROWSEND row that proves the throw's flight, else the newest fresh row (or None).
+
+    The mod notes THROWSEND in the very tick that takes the eject, before the tracker has read a flight sample; its
+    next note comes one 30 s cadence later. The first fresh row alone can therefore read samples 0 for a real throw:
+    the receipt is the first fresh row whose evidence is complete, and the caller waits for it."""
+    rows = _rows(THROWSEND, text, SENDER_KEYS)
+    for row in rows:
+        if sender_evidence(before, row)['ok']:
+            return row, True
+    return (rows[-1], False) if rows else (None, False)
 
 
 def parse_throws(text):
@@ -811,7 +825,8 @@ def run():
         if not pad.startswith('PAD script finished'):
             result['error'] = 'throw pad did not finish: ' + pad
             return result
-        sender_line = until(lambda: parse_sender(log(sender)[marks[sender]:]), RECEIPT_WAIT, .5)
+        until(lambda: sender_receipt(log(sender)[marks[sender]:], before_sender)[1], SAMPLE_WAIT, .5)
+        sender_line = sender_receipt(log(sender)[marks[sender]:], before_sender)[0]
         if not sender_line:
             result['error'] = 'no fresh THROWSEND sender receipt within %d s' % RECEIPT_WAIT
             return result
