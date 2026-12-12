@@ -663,6 +663,54 @@ class BothAtOnce(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 self.assertTrue(stops_are_deferred(ending(runtime)))
 
+    def test_a_failed_grouped_verify_falls_back_to_one_scan_at_a_time(self):
+        # F1 turnpark: both per-slot verifies failed together while the saves were unchanged, because two full source
+        # scans ran at once under memory pressure. The fallback after a failed group verify must not repeat that.
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder); runtime = fake_runtime(folder)
+            runtime.started = [(0, 'ta'), (1, 'ta')]
+            spans, verifies = {}, []
+            def run(command, **kwargs):
+                if 'snapshot_saves.py' in command:
+                    return subprocess.CompletedProcess(command, 0, '{"changes": []}', '')
+                if 'prepare_instances.py' in command:
+                    group = '--verify-group' in command
+                    verifies.append(command)
+                    if group:
+                        return subprocess.CompletedProcess(command, 1, '', 'source changed: data/x')
+                    began = time.monotonic(); time.sleep(.3)
+                    spans[command[4].rsplit('/', 1)[-1]] = (began, time.monotonic())
+                return subprocess.CompletedProcess(command, 0, '', '')
+            checks = {}
+            with patch.object(smoke.subprocess, 'run', side_effect=run):
+                runtime.cleanup([folder / 'm0', folder / 'm1'], ['a', 'b'], checks.__setitem__)
+            self.assertEqual(len(verifies), 3)                       # one grouped try, then each copy
+            self.assertEqual(verifies[0].count('--verify-group'), 2)
+            self.assertTrue(checks['verify_s0'] and checks['verify_s1'], checks)
+            (a0, b0), (a1, b1) = spans['s0'], spans['s1']
+            self.assertLessEqual(b0, a1 + .02)                       # the fallback verifies never overlap
+
+    def test_mutant_a_parallel_isolation_fallback_would_scan_both_copies_at_once(self):
+        # The mutant: the old parallel fallback (the two full source scans at once that failed in F1 turnpark).
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder); runtime = fake_runtime(folder)
+            runtime.started = [(0, 'ta'), (1, 'ta')]
+            spans = {}
+            def run(command, **kwargs):
+                if 'snapshot_saves.py' in command:
+                    return subprocess.CompletedProcess(command, 0, '{"changes": []}', '')
+                if 'prepare_instances.py' in command:
+                    if '--verify-group' in command:
+                        return subprocess.CompletedProcess(command, 1, '', 'source changed: data/x')
+                    began = time.monotonic(); time.sleep(.3)
+                    spans[command[4].rsplit('/', 1)[-1]] = (began, time.monotonic())
+                return subprocess.CompletedProcess(command, 0, '', '')
+            checks = {}
+            with patch.object(smoke, 'serial', smoke.parallel), patch.object(smoke.subprocess, 'run', side_effect=run):
+                runtime.cleanup([folder / 'm0', folder / 'm1'], ['a', 'b'], checks.__setitem__)
+            (a0, b0), (a1, b1) = spans['s0'], spans['s1']
+            self.assertLess(max(a0, a1), min(b0, b1))                # the mutant scans the two copies together
+
 
 class Plans(unittest.TestCase):
     def dry(self, *args, **env):

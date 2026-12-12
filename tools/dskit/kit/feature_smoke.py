@@ -291,6 +291,11 @@ def parallel(actions):
         return [f.result() for f in futures]
 
 
+def serial(actions):
+    """Run the callables one after another: the isolation fallback's order (both scans are heavy and share memory)."""
+    return [a() for a in actions]
+
+
 class Runtime:
     warm, relaunching = None, False   # a cold run unless __init__ (or warm.py) says otherwise
     slots = (0, 1)                    # the copies of the run (trio.py: (0, 1, 2)); pairs by default
@@ -453,7 +458,10 @@ class Runtime:
             if len(self.slots) > 1 and verify(group, 'verify_group'):
                 results.update({f'verify_s{slot}': True for slot in self.slots})
             else:
-                parallel([lambda slot=slot: attempt(f'verify_s{slot}', lambda: verify_slot(slot)) for slot in self.slots])
+                # One at a time: two concurrent full source scans can fail together under memory pressure. In the
+                # F1 turnpark run both verifies came back false while the saves were unchanged and the copies were
+                # sound; the scans, not isolation, were the failure. Serial keeps a real difference attributable.
+                serial([lambda slot=slot: attempt(f'verify_s{slot}', lambda: verify_slot(slot)) for slot in self.slots])
             parallel([lambda slot=slot: attempt(f'ep1_restored_s{slot}', lambda: ep1(slot)) for slot in self.slots])
         order += ['saves_unchanged'] + [f'{n}_s{s}' for s in self.slots for n in ('verify', 'ep1_restored')]
         parallel([lambda: attempt('saves_unchanged', saves), slots])
