@@ -483,7 +483,7 @@ Test: `tests/test_orderhide_smoke.py`.
 `ordertimers` is the acceptance harness for order timers (`story_timers`, [order-timers.md](../../../docs/reference/features/order-timers.md)).
 It is a cold two-copy run: both games on one loopback `openstrand-server` (friends rules, `cargo` on), both with
 `group_orders`, `share_story_cases` (the case ledger) and `story_timers`, and both entering the same timed order. The
-only order it starts is native mission `0x10e` (270), display no. 38, `[URGENT] Emergency Provisions Delivery: South KC`,
+only order it starts is native mission `0x10e` (270), display no. 38, `[URGENT] Emergency Provisions Delivery: South Knot City`,
 a 20-minute main story order. The smoke checks the native ID and display number before it accepts the order. A story order is shared through the case
 ledger, not the group-order party (that party is only for standard orders), so both copies start it themselves. The
 default start is the lab entry point `puppet.cargo order 270`; `ORDERTIMERS_START=native` opts into the game's terminal
@@ -509,7 +509,7 @@ read-only ordertimers census of 2026-12-11 read display no. 38's table state as 
 Available state is not takeability: only the terminal's own order list decides what it offers. A live walk of
 2026-12-12 found the Distribution Center south of Lake Knot City, the first fixture, holding only display nos. 36 and
 37, so the fixture moved to Lake Knot City itself. Both copies run the guarded sequence
-`Take on Orders` -> `Orders for Sam` -> the exact `[Order No. 38] Emergency Provisions Delivery: South KC` row ->
+`Take on Orders` -> `Orders for Sam` -> the exact `[Order No. 38] Emergency Provisions Delivery: South Knot City` row ->
 summary -> Select -> `Accept Order(s)` -> Delivery Preparation -> `Head out?`. Every ENTER is taken only after the UI
 line names the exact row or the exact order; other rows are scanned past and never selected.
 

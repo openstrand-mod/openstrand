@@ -10,7 +10,7 @@ server (`GET /coop/events`, kind `timer`) with a fresh age. Usage: ordertimers_s
 (dskit smoke ordertimers TAG).
 
 The order. Only one timed order with a validated native id is used: display no. 38, `[URGENT] Emergency
-Provisions Delivery: South KC`, a 20-minute main story order whose native mission is 0x10e (270). The display
+Provisions Delivery: South Knot City`, a 20-minute main story order whose native mission is 0x10e (270). The display
 number/native-id pair comes from the private research order book (2026-12-05; it maps display no. 38 to 0x10e
 in the lab goal dump). No other timed order there has a native id, so this smoke never guesses one and never
 tries a second. A story order is shared through the case ledger (`share_story_cases`), not the group-order
@@ -79,8 +79,8 @@ import ordertimers_native as native
 TIMED_ORDERS = {
     'order-38': dict(
         key='order-38', mission=0x10e, display=38, limit_s=1200.0,
-        name='[URGENT] Emergency Provisions Delivery: South KC',
-        title='Emergency Provisions Delivery: South KC',
+        name='[URGENT] Emergency Provisions Delivery: South Knot City',
+        title='Emergency Provisions Delivery: South Knot City',
         sender='lake-knot', checkpoint='ep3-28h',
         source='private research order book (2026-12-05): display no. 38 maps to native mission 0x10e'),
 }

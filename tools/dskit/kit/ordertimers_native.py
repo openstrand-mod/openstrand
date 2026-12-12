@@ -4,7 +4,7 @@
 The smoke's default start is the lab request (`puppet.cargo order 270`). The lab request queues the order but runs no
 mission graph, so the game's mission event timer stays StandBy and the smoke can only report the missing native stage.
 `ORDERTIMERS_START=native` opts into the game's own terminal UI instead: Take on Orders -> Orders for Sam -> the exact
-`[Order No. 38] [URGENT] Emergency Provisions Delivery: South KC` row -> summary -> Select -> Accept Order(s) ->
+`[Order No. 38] [URGENT] Emergency Provisions Delivery: South Knot City` row -> summary -> Select -> Accept Order(s) ->
 Delivery Preparation -> Head out. Nothing here writes a timer, game memory or an order state: every input goes through
 the mod's pad scripts and every decision is read back from the UI line first.
 
@@ -55,8 +55,8 @@ import time
 
 ORDER_DISPLAY = 38
 ORDER_MISSION = 0x10e
-ORDER_NAME = '[URGENT] Emergency Provisions Delivery: South KC'
-ORDER_TITLE = 'Emergency Provisions Delivery: South KC'
+ORDER_NAME = '[URGENT] Emergency Provisions Delivery: South Knot City'
+ORDER_TITLE = 'Emergency Provisions Delivery: South Knot City'
 ORDER_SOURCE = 'private research order book (2026-12-05): display no. 38 maps to native mission 0x10e'
 
 # Static delivery-point geometry, read-only from the game's archives (build 13300582), ds/location/area02/NNN:
@@ -193,7 +193,7 @@ def order_number(text):
     """The display number the text names, or None.
 
     The game shows the number in its own list field (`txt_mission_menu_list_item_order_num`) next to the name, so the
-    reader's `|`-joined text can carry it as a bare field: `38|Emergency Provisions Delivery: South KC|...`. A labelled
+    reader's `|`-joined text can carry it as a bare field: `38|Emergency Provisions Delivery: South Knot City|...`. A labelled
     `Order No. 38` (the select dialog's popup) is accepted too. A number only counts together with the exact title,
     which `exact_order` also requires."""
     text = str(text or '')

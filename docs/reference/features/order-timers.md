@@ -71,7 +71,7 @@ Every line is read-only except the `SetCurTime` call itself, and each names whic
 
 Not verified live yet. The kit's `dskit smoke ordertimers TAG` automates the two-copy path (dry: `--dry`). It enters the
 only timed order whose display number and native id are both recorded: display no. 38, `[URGENT] Emergency Provisions
-Delivery: South KC`, native mission `0x10e`, a 20-minute main story order. Both games start it with the lab start
+Delivery: South Knot City`, native mission `0x10e`, a 20-minute main story order. Both games start it with the lab start
 request; the leader starts first and the follower a few seconds later. The smoke reads both games' timer rows, unit
 (case) rows and order cargo (`ordertimers_read.py`, read-only), waits for the server to hand each game the other's timer,
 observes the elapsed difference stay within 1 s, and checks that neither order ends while the other's timer runs. When
@@ -80,7 +80,7 @@ the first pair is more than the feature's 0.5 s threshold apart, the follower mu
 
 `ORDERTIMERS_START=native` opts into the game's own terminal UI instead of the lab request, so the mission graph can
 start the order's countdown. It is confirmed only for the `ep3-28h` checkpoint and the order's sender, Lake Knot City
-Distribution Center. Both copies must take the exact `[Order No. 38] Emergency Provisions Delivery: South KC` row through
+itself (the Distribution Center south of it does not offer it). Both copies must take the exact `[Order No. 38] Emergency Provisions Delivery: South Knot City` row through
 `Take on Orders` -> `Orders for Sam` -> summary -> Select -> `Accept Order(s)` -> Delivery Preparation -> `Head out?`.
 Every selection is guarded by the UI line; a missing terminal, menu, row, summary, Select or Head out is recorded with
 its exact state and the run is skipped. The harness writes no timer; if the countdown still does not run, the read-only

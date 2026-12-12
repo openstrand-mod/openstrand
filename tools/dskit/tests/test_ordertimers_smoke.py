@@ -114,7 +114,7 @@ class Plan(unittest.TestCase):
         self.assertTrue(info['enabled'])
         self.assertFalse(info['writes_timers'])
         self.assertEqual(info['order'], dict(display=38, mission=0x10e, title=native.ORDER_TITLE,
-                                            name='[URGENT] Emergency Provisions Delivery: South KC'))
+                                            name='[URGENT] Emergency Provisions Delivery: South Knot City'))
         self.assertEqual(info['sender_terminal']['name'], 'Lake Knot City')
         self.assertEqual(info['sender_terminal']['key'], 'lake-knot')
         self.assertEqual(info['sender_terminal']['goal'], [2587.29, 2013.84, 208.63])
@@ -385,18 +385,18 @@ def _offset_direction(goal, stance):
     return round(math.degrees(math.atan2(stance[1] - goal[1], stance[0] - goal[0])) % 360, 1)
 
 
-ORDER = dict(key='order-38', mission=0x10e, display=38, name='[URGENT] Emergency Provisions Delivery: South KC',
-             title='Emergency Provisions Delivery: South KC')
+ORDER = dict(key='order-38', mission=0x10e, display=38, name='[URGENT] Emergency Provisions Delivery: South Knot City',
+             title='Emergency Provisions Delivery: South Knot City')
 STARTING = native_line(menu='unknown', focus='', text='', flags='Loading')
 FIRST = native_line(menu='Delivery', focus='itm_delivery_first_menu#0',
                      text='Take on delivery requests.|Take on Orders|Take on Orders')
 SECOND = native_line(menu='Delivery', focus='itm_delivery_second_menu#0', text='Orders for Sam|Orders for Sam')
 LIST_38 = native_line(menu='Mission', focus='lst_item_mission_list#0',
-                      text='Order for Sam / Main|[Order No. 38] Emergency Provisions Delivery: South KC|20 min')
+                      text='Order for Sam / Main|[Order No. 38] Emergency Provisions Delivery: South Knot City|20 min')
 SUMMARY_38 = native_line(menu='Mission', focus='pnl_mission_summary#1',
-                         text='Order for Sam / Main|Delivery Volume|[Order No. 38] Emergency Provisions Delivery: South KC')
+                         text='Order for Sam / Main|Delivery Volume|[Order No. 38] Emergency Provisions Delivery: South Knot City')
 SELECTED_38 = native_line(menu='Mission', focus='lst_item_mission_list#0',
-                          text='Order for Sam / Main|[Order No. 38] Emergency Provisions Delivery: South KC|Selected')
+                          text='Order for Sam / Main|[Order No. 38] Emergency Provisions Delivery: South Knot City|Selected')
 HEAVY = native_line(menu='Mission', focus='lst_item_mission_menu_confirmation_dialog_ok#0',
                     dialog='pnl_mission_menu_confirmation_dialog')
 BAGGAGE = native_line(menu='Baggage', focus='lst_item_baggage_menu_top#0')
@@ -417,7 +417,7 @@ REAL_MISSION_ROW_1 = native_line(menu='Mission', focus='itm_mission_menu_list_it
 REAL_MISSION_ROW_2 = native_line(menu='Mission', focus='itm_mission_menu_list_item#2', text='', layers='11/0')
 REAL_SELECT_38 = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
                              dialog='pnl_mission_menu_select',
-                             dialogtext='Select|Cancel|Order No. 38|Emergency Provisions Delivery: South KC')
+                             dialogtext='Select|Cancel|Order No. 38|Emergency Provisions Delivery: South Knot City')
 REAL_SELECT_39 = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
                              dialog='pnl_mission_menu_select',
                              dialogtext='Select|Cancel|Order No. 39|Escape the Battlefield')
@@ -426,7 +426,7 @@ REAL_SELECT_UNNAMED = native_line(menu='Mission', focus='itm_mission_menu_select
 # With the reader's node budget covering the row's decorative children, the same live row shows its own number field
 # and name. Its Select dialog may still repeat only Select/Cancel, so the row text is the identity that was verified.
 REAL_LIST_38 = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='11/0',
-                           text='38|Emergency Provisions Delivery: South KC|20 min')
+                           text='38|Emergency Provisions Delivery: South Knot City|20 min')
 # The real two-row Orders-for-Sam list from the live evidence (2026-12-12, ep3-28h at the Distribution Centre South of
 # Lake Knot City). DOWN at itm_mission_menu_list_item#2 wraps back to #1 on the next press, so a naive scan bounces
 # between 36 and 37 until its timeout.
@@ -440,11 +440,11 @@ REAL_LIST_36_AGAIN = native_line(menu='Mission', focus='itm_mission_menu_list_it
 # A later tab of the same Mission page whose list holds the exact order (a page fixture; the live run has not shown
 # this tab yet).
 REAL_LIST_38_ON_NEXT_TAB = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='12/0',
-                                       text='38|Emergency Provisions Delivery: South KC|'
-                                            'Emergency Provisions Delivery: South KC|20 min')
+                                       text='38|Emergency Provisions Delivery: South Knot City|'
+                                            'Emergency Provisions Delivery: South Knot City|20 min')
 REAL_SELECTED_38_ON_NEXT_TAB = native_line(menu='Mission', focus='itm_mission_menu_list_item#1', layers='12/0',
-                                           text='38|Emergency Provisions Delivery: South KC|'
-                                                'Emergency Provisions Delivery: South KC|Selected')
+                                           text='38|Emergency Provisions Delivery: South Knot City|'
+                                                'Emergency Provisions Delivery: South Knot City|Selected')
 REAL_SELECT_38_UNNAMED = native_line(menu='Mission', focus='itm_mission_menu_select1', text='Select',
                                      dialog='pnl_mission_menu_select', dialogtext='Select|Cancel')
 
@@ -474,9 +474,9 @@ class NativeFlow(unittest.TestCase):
         self.assertEqual((fields['menu'], fields['focus_id'], fields['dialog']),
                          ('Mission', 'lst_item_mission_list', 'none'))
         self.assertIn('[Order No. 38]', fields['text'])
-        self.assertTrue(native.exact_order('[Order No. 38] Emergency Provisions Delivery: South KC', ORDER))
-        self.assertTrue(native.exact_order('Order No. 38 | [URGENT] Emergency Provisions Delivery: South KC', ORDER))
-        self.assertFalse(native.exact_order('[Order No. 39] Emergency Provisions Delivery: South KC', ORDER))
+        self.assertTrue(native.exact_order('[Order No. 38] Emergency Provisions Delivery: South Knot City', ORDER))
+        self.assertTrue(native.exact_order('Order No. 38 | [URGENT] Emergency Provisions Delivery: South Knot City', ORDER))
+        self.assertFalse(native.exact_order('[Order No. 39] Emergency Provisions Delivery: South Knot City', ORDER))
         self.assertFalse(native.exact_order('[Order No. 38] Smart Drug Delivery', ORDER))
         self.assertFalse(native.exact_order('', ORDER))
         self.assertTrue(native.summary_marker(SUMMARY_38))
@@ -505,7 +505,7 @@ class NativeFlow(unittest.TestCase):
 
     def test_flow_refuses_a_title_or_number_mismatch(self):
         wrong_number = native_line(menu='Mission', focus='lst_item_mission_list#0',
-                                   text='[Order No. 39] Emergency Provisions Delivery: South KC')
+                                   text='[Order No. 39] Emergency Provisions Delivery: South Knot City')
         flow = native.GuardedOrderFlow(ORDER)
         flow.step(FIRST); flow.step(SECOND)
         with self.assertRaises(native.NativeStop) as caught:
@@ -692,14 +692,14 @@ class NativeFlow(unittest.TestCase):
         self.assertIn('37 sewing kit delivery: cosplayer', evidence['scopes'][0]['rows'][1]['text'])
 
     def test_exact_order_reads_the_real_number_field_and_dialog_popup(self):
-        self.assertEqual(native.order_number('38|Emergency Provisions Delivery: South KC|20 min'), 38)
-        self.assertTrue(native.exact_order('38|Emergency Provisions Delivery: South KC|20 min', ORDER))
+        self.assertEqual(native.order_number('38|Emergency Provisions Delivery: South Knot City|20 min'), 38)
+        self.assertTrue(native.exact_order('38|Emergency Provisions Delivery: South Knot City|20 min', ORDER))
         self.assertTrue(native.exact_order('Select|Cancel|Order No. 38|'
-                                           'Emergency Provisions Delivery: South KC', ORDER))
-        self.assertFalse(native.exact_order('39|Emergency Provisions Delivery: South KC', ORDER))
+                                           'Emergency Provisions Delivery: South Knot City', ORDER))
+        self.assertFalse(native.exact_order('39|Emergency Provisions Delivery: South Knot City', ORDER))
         self.assertFalse(native.exact_order('38|Another Delivery', ORDER))
-        self.assertFalse(native.exact_order('57.7|155.0|Emergency Provisions Delivery: South KC', ORDER))
-        self.assertFalse(native.exact_order('Emergency Provisions Delivery: South KC|0', ORDER))
+        self.assertFalse(native.exact_order('57.7|155.0|Emergency Provisions Delivery: South Knot City', ORDER))
+        self.assertFalse(native.exact_order('Emergency Provisions Delivery: South Knot City|0', ORDER))
 
     def test_readable_real_row_accepts_through_the_select_dialog(self):
         flow = native.GuardedOrderFlow(ORDER)
@@ -751,7 +751,7 @@ class NativeFlow(unittest.TestCase):
                          ('Mission', 'itm_mission_menu_select1', 'pnl_mission_menu_select'))
         self.assertEqual(fields['text'], 'Select')
         self.assertIn('Order No. 38', fields['dialogtext'])
-        self.assertIn('Emergency Provisions Delivery: South KC', fields['dialogtext'])
+        self.assertIn('Emergency Provisions Delivery: South Knot City', fields['dialogtext'])
 
 
 class ScriptedLive:
