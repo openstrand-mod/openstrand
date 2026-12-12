@@ -67,7 +67,7 @@ class Plan(unittest.TestCase):
             self.assertIn('others_held', plan['config_keys'])
             self.assertTrue(any('others_held_apply=slot == receiver' in c for c in plan['configuration']))
             stages = plan['stages']
-            self.assertEqual(sorted(stages), sorted(['draw', 'identity', 'cleanup', 'clean']))
+            self.assertEqual(sorted(stages), sorted(['draw', 'target', 'identity', 'cleanup', 'clean']))
             for name in ('sender_transport_readback', 'receiver_made_prop', 'receiver_hung_prop',
                          'prop_right_hand_exact', 'prop_helper_is_hand', 'prop_visible',
                          'prop_near_verified_joint', 'apply_off_control_no_prop', 'apply_off_control_logged',
@@ -129,6 +129,29 @@ class Props(unittest.TestCase):
         self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, sent=1)])['no_echo'])
         self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, refused=1)])['no_refusal'])
         self.assertIsNone(smoke.shot_transfer([sender, receiver], [baseline, baseline]))
+
+
+class Target(unittest.TestCase):
+    def test_place_on_the_line_of_fire(self):
+        smoke = load_held_smoke()
+        at = [float(v) for v in smoke.in_line_of_fire(dict(origin=[10, 20, 5], dir=[-.6, -.8, .1]), 2.5)]
+        self.assertEqual(at, [8.5, 18.0, 5.0])
+        self.assertRaises(ValueError, smoke.in_line_of_fire, dict(origin=[0, 0, 0], dir=[.1, .1, .99]))
+
+    def test_dropped_hits_come_from_the_sam_counter(self):
+        smoke = load_held_smoke()
+        row = 'SHOTS sent 0 heard 5 replayed 5 refused 0 dupes 0 rate-dropped 0; hits dropped 9, BT reactions 0, on our Sam dropped %d\n'
+        self.assertIsNone(smoke.sam_dropped('hits dropped 9\n'))
+        self.assertEqual(smoke.sam_dropped(row % 0 + row % 4), 4)
+
+    def test_hurt_by_health_or_blood_and_never_guessed(self):
+        smoke = load_held_smoke()
+        one = dict(porter_health=dict(damage=3.), porter_blood=dict(value=100.))
+        self.assertTrue(smoke.unhurt(one, one))
+        self.assertFalse(smoke.unhurt(one, dict(one, porter_health=dict(damage=4.))))
+        self.assertFalse(smoke.unhurt(one, dict(one, porter_blood=dict(value=90.))))
+        for bad in (None, {}, dict(one, porter_health={}), dict(one, porter_blood=dict(error='x'))):
+            self.assertIsNone(smoke.unhurt(one, bad))
 
 
 class Cleanup(unittest.TestCase):

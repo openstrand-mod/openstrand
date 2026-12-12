@@ -20,8 +20,12 @@ position is known.
 save, moves both outdoors and draws the assault rifle (no shot leaves the handgun indoors). One copy fires through
 `pad.script`, and fresh per-copy counters must show capture, delivery and replay with no return echo. The mod's bounded
 `SHOTCAP`/`SHOTR` readouts then prove the tracer alignment: the replay origin is the shooter's drawn body root + the sent anchor
-in its yaw frame (the same call `prepare()` makes), checked offline by `shots_align.py`. The hit filter is not exercised: no
-target is on the line of fire this run (the counters report `hits dropped`, and a run with a 0 has nothing to suppress).
+in its yaw frame (the same call `prepare()` makes), checked offline by `shots_align.py`. No target is on the line of fire
+then, so the hit filter has nothing to drop.
+
+`HELD_SHOTS=target` goes on from there: the receiver is moved onto the measured line of fire, 2.5 m in front of the muzzle, and
+the sender fires again, aimed a little lower each time (three bursts at most). Hard: the receiver's `on our Sam dropped`
+counter rises (the replayed bullets did reach his Sam) and his health and blood are the same as before.
 
 Stages:
   draw     both copies draw the handgun (existing exact wheel recipe); hard: the sender logs the transport readback.
@@ -41,13 +45,14 @@ real saves.
 from feature_smoke import entry
 entry('held', __doc__, __file__)
 import json
+import math
 import os
 import re
 import time
 import traceback
 
 from group_live import Live, until
-from shots_align import align as shots_align
+from shots_align import align as shots_align, shotcaps
 
 # held.cpp Props: the eight items whose film prop is their own model (ds/entities/cinematics/...).
 EXACT_PROPS = {
@@ -81,6 +86,11 @@ SHOT_SENDER_PAD = ['key 1 1000', 'key 1 2000 mouse -3000 2400', 'key 1+LMB 300 m
                    'key 1 300 mouse -3000 2400', 'wait 1500']
 SHOT_AT = (('1145', '295', '165'), ('1185', '295', '165'))   # sender, receiver
 SHOT_PAD = ['key R 500', 'wait 1800', 'key RMB 1200 mouse 0 -280', 'key RMB+LMB 2400', 'key RMB 400', 'wait 500']
+SHOT_MODES = ('1', 'target')
+# The hit filter's bursts: the same rifle, loaded again, each aimed lower than the one before (recoil and the first burst aim up).
+TARGET_M = 2.5
+TARGET_PADS = [['key R 500', 'wait 2500', 'key RMB 1200 mouse 0 %d' % dy, 'key RMB+LMB 1500', 'key RMB 400', 'wait 500'] for dy in (150, 150, 150)]
+SAM_DROPPED = re.compile(r'^SHOTS sent .*, on our Sam dropped (\d+)', re.M)
 SHOT_COUNTERS = re.compile(r'^SHOTS sent (\d+) heard (\d+) replayed (\d+) refused (\d+)\b', re.M)
 # The game's own body census (mod_runtime_presence.cpp `OTHERS near N connected C bodies made M shown D`). A sender who
 # moved away is `near 0` and his body is gone (`bodies made 0`). `connected` counts presence samples heard within 3 s
@@ -102,7 +112,7 @@ def expected_prop(item, cls):
 def sender_pad(env=os.environ):
     raw = env.get('HELD_SENDER_PAD', '').strip()
     return [p.strip() for p in raw.split('|') if p.strip()] if raw else \
-        list(SHOT_SENDER_PAD if env.get('HELD_SHOTS') == '1' else DEFAULT_SENDER_PAD)
+        list(SHOT_SENDER_PAD if env.get('HELD_SHOTS') in SHOT_MODES else DEFAULT_SENDER_PAD)
 
 
 def parse_sending(text):
@@ -140,6 +150,26 @@ def shot_counters(text):
     return dict(zip(('sent', 'heard', 'replayed', 'refused'), map(int, match[-1].groups()))) if match else None
 
 
+def sam_dropped(text):
+    """The receiver's count of replayed hits dropped on his own Sam, from the last `SHOTS` line, or None."""
+    found = SAM_DROPPED.findall(text)
+    return int(found[-1]) if found else None
+
+
+def in_line_of_fire(cap, metres=TARGET_M):
+    """The place METRES in front of a captured shot's muzzle, level with it (`goto` lets the porter down), as text."""
+    x, y, z = cap['origin']; dx, dy, _ = cap['dir']; flat = math.hypot(dx, dy)
+    if flat < .5: raise ValueError('the shot does not go along the ground')
+    return tuple('%.2f' % v for v in (x + dx / flat * metres, y + dy / flat * metres, z))
+
+
+def unhurt(before, after):
+    """Whether the porter lost no health and no blood between two `bossprobe_read actors` reads. None: one was not read."""
+    rows = [((r.get('porter_health') or {}).get('damage'), (r.get('porter_blood') or {}).get('value')) for r in (before or {}, after or {})]
+    if any(None in row for row in rows): return None
+    return rows[1][0] <= rows[0][0] + .01 and rows[1][1] >= rows[0][1] - .01
+
+
 def shot_transfer(before, after):
     if not all(row is not None for row in (*before, *after)):
         return None
@@ -161,7 +191,8 @@ def run():
     check, report, ds, log = live.check, live.report, live.ds, live.log
     sender, receiver = 0, 1
     sender_id, receiver_id = 201, 202
-    shots = os.environ.get('HELD_SHOTS') == '1'
+    shots = os.environ.get('HELD_SHOTS') in SHOT_MODES
+    target = os.environ.get('HELD_SHOTS') == 'target'
 
     def configure(c, slot):
         c.update(others_gear=True, others_held=True, others_carry=4, others_held_apply=(slot == receiver))
@@ -251,6 +282,37 @@ def run():
                 live.check('shots_tracer_aligned', a['ok'])
             else:
                 live.skip('shots_tracer_aligned', a['why'] or 'no anchored replay pair: an older build, or the replay came from another source')
+
+        if target:
+            with live.stage('target'):
+                caps = shotcaps(log(sender)[marks[sender]:])
+                live.require('target_line_of_fire_known', bool(caps))
+                at = in_line_of_fire(caps[min(caps)])
+                report['target_at'] = at
+                mark = len(log(receiver))
+                ds(receiver, 'cmd', 'puppet.ride', 'on'); ds(receiver, 'cmd', 'puppet.ride', 'goto', *at)
+                live.require('target_in_place', bool(until(lambda: 'RIDE goto done' in log(receiver)[mark:], 60, 1)))
+                time.sleep(8)   # his place reaches the sender, and he stands
+                live.require('target_seen', bool(shown(sender, len(log(sender)))))
+
+                def health():
+                    return live.runtime.reader(receiver, 'bossprobe_read.py', 'actors', '1')
+                dropped = until(lambda: sam_dropped(log(receiver)), 45, 1) if sam_dropped(log(receiver)) is None else sam_dropped(log(receiver))
+                first = health()
+                report['target_before'] = dict(dropped=dropped, health=first.get('porter_health'), blood=first.get('porter_blood'))
+                hits = None
+                for lines in TARGET_PADS:
+                    mark = len(log(receiver))
+                    live.require('target_pad_finished', (pad(sender, lines) or '').startswith('PAD script finished'))
+                    until(lambda: sam_dropped(log(receiver)[mark:]) is not None, 45, 1)
+                    time.sleep(1)
+                    now_dropped = sam_dropped(log(receiver))
+                    hits = None if None in (now_dropped, dropped) else now_dropped - dropped
+                    if hits: break
+                last = health()
+                report['target_after'] = dict(hits=hits, health=last.get('porter_health'), blood=last.get('porter_blood'))
+                live.check('shots_hit_our_sam_and_dropped', bool(hits))
+                live.check('shots_do_not_hurt', unhurt(first, last) is True)
 
         if expected is not None:
             with live.stage('identity'):
