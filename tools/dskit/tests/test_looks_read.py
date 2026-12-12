@@ -226,6 +226,7 @@ class HeadAppearance(unittest.TestCase):
         self.assertIn(f'ParamStress={lr.BB_STRESS:#x}', gearlook)
         self.assertIn(f'ParamMax={lr.BB_MAX:#x}', gearlook)
         self.assertIn(f'InventoryPod={lr.BB_POD:#x}', gearlook)
+        self.assertIn(f'EntityReference={lr.ENTITY_REFERENCE:#x}', gearlook)
         self.assertIn(f'PodVtable={lr.BB_POD_VTABLE:#x}', gearlook)
         self.assertIn(f'HashLightColour=0x{lr.BB_LIGHT["colour"]:08x}', gearlook)
         self.assertIn(f'HashLightIntensity=0x{lr.BB_LIGHT["intensity"]:08x}', gearlook)
@@ -289,7 +290,7 @@ class BbLight(unittest.TestCase):
         p.putq(self.INV + lr.COMPONENT_OWNER, self.PORTER)
         p.put(self.PARAMS + lr.BB_STRESS, struct.pack('<f', 30.0))
         p.put(self.PARAMS + lr.BB_MAX, struct.pack('<f', 100.0))
-        p.putq(self.INV + lr.BB_POD, self.POD)
+        p.putq(self.INV + lr.BB_POD, self.POD + lr.ENTITY_REFERENCE)
         # The porter's visual table: the game's stress update 0x27F9290 writes the target fields.
         self._visual(p, 0, 0x4358c509, [1.0, 0.5, 0.1], [0.0, 0.0], [1.0, 0.5, 0.1], [0.0, 0.0, 0.0])
         self._visual(p, 1, 0x381eb25b, [0.0, 0.0, 0.0], [1.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0])
@@ -417,7 +418,7 @@ class PodGuard(unittest.TestCase):
         # The retest proof: +0x4d48 is nonzero but has no DSBBPodComponent, while a porter gear child does.
         p = self._porter()
         fake_pod = 0x5000
-        p.putq(self.INV + lr.BB_POD, fake_pod)
+        p.putq(self.INV + lr.BB_POD, fake_pod + lr.ENTITY_REFERENCE)
         p.put32(fake_pod + 0x90, 3)
         p.putq(fake_pod + 0x98, 0x5100)
         for i in range(3):
@@ -446,7 +447,7 @@ class PodGuard(unittest.TestCase):
     def test_unverified_inventory_is_not_trusted_even_with_a_pod_shaped_pointer(self):
         p = self._porter(base_writer=False)      # the inventory vtable/owner do not check out
         pod = 0x5000
-        p.putq(self.INV + lr.BB_POD, pod)
+        p.putq(self.INV + lr.BB_POD, pod + lr.ENTITY_REFERENCE)
         p.put32(pod + 0x90, 1)
         p.putq(pod + 0x98, 0x5100)
         p.putq(0x5100, 0x5200)

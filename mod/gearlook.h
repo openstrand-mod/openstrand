@@ -49,10 +49,11 @@ constexpr unsigned MaxLiveEntries=128;
 constexpr uint64_t ApplyVariationCall=0x22bc100,RemoveComponentCall=0x235b910,SvCreateCall=0x22b03c0,SvAddCall=0x22bd420,
     SvExistsCall=0x22bd8c0,SvSetCall=0x22bdcc0;
 // The porter's BB (RE atlas: 0x2716f60 reads stress +4334 and max +fb0 of the parameter component the porter holds at +54c0):
-// parameter component vtable 3d7cb10; the inventory (+54c8) has the pod entity at +4d48 and, by the partner's reading, the
+// parameter component vtable 3d7cb10; the inventory (+54c8) has a reference to the pod at +4d48
+// (the game's entity reference: the entity's address + 0x20, the same in 28 live readings) and, by the partner's reading, the
 // pod's "blacked out" bit at +4c81 mask 8 (not seen in the executable: unverified).
 constexpr uint64_t PorterParams=0x54c0,PorterInventory=0x54c8,ParamsVtable=game::DSPlayerParamComponent::Vtable,ParamStress=0x4334,ParamMax=0xfb0,
-    InventoryPod=0x4d48,InventoryBlack=0x4c81;
+    InventoryPod=0x4d48,EntityReference=0x20,InventoryBlack=0x4c81;
 constexpr uint8_t BlackMask=0x08;
 constexpr unsigned MaxVariations=3,MaxVars=6,MaxPartsMask=0x1ff;
 // The wire's 9-bit part field: 0x1ff is the resolved value of the game's "every part" (-1). The game's shader-variable

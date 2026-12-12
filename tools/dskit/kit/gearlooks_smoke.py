@@ -21,7 +21,7 @@ left over from an earlier load cannot stand in for this baseline. Zero native wr
 views remain hard failures; a body/native appearance that never settles is reported `inconclusive` (the game changing
 on its own while apply is off), never fabricated into a pass and never blamed on the mod. The BB reference reports the
 exact pod guard's verdict (`pod_guard`, `pod_component_count`, `inventory_verified`) and the porter's verified loaded
-`gear_pod`, because the inventory pointer at `+0x4d48` is unverified in `game_offsets.md`.
+`gear_pod`, which the inventory's reference at `+0x4d48` (the entity + 0x20) must name too.
 
 Guarded opt-in receiver verification (`GEARLOOKS_APPLY=1`, or `receiver` for s1 only, or `both` for s0 and s1). With
 `GEARLOOKS_APPLY=1`, only s1 enables `others_gearlooks_apply=True` while s0 stays apply-off as a live control on the
@@ -254,7 +254,7 @@ def plan_extra():
         'would-apply receipts to the settled sender counts, before each distinct control snapshot; report a body or '
         'appearance that never settles as inconclusive (zero writes and a change between settled views stay failures)',
         'both: report the exact pod guard (component count/vtable plus inventory vtable/owner, pod_guard, '
-        'pod_component_count, inventory_verified) and the porter\'s verified loaded gear_pod; +0x4d48 is unverified',
+        'pod_component_count, inventory_verified) and the porter\'s verified loaded gear_pod',
     ]
     if apply_slots:
         steps.extend([

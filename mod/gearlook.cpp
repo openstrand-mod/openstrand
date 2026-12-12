@@ -168,7 +168,10 @@ std::optional<Bb> readBb(const discovery::Sampler& s,uint64_t porter){
     uint64_t params=0,inv=0,owner=0,pod=0;float stress=0,max=0;uint8_t black=0;
     if(!q(s,porter+PorterParams,params)||!params||!isVtable(s,params,ParamsVtable)||!q(s,params+ComponentOwner,owner)||owner!=porter)return std::nullopt;
     if(!q(s,porter+PorterInventory,inv)||!inv||!isVtable(s,inv,gear::InventoryVtable)||!q(s,inv+ComponentOwner,owner)||owner!=porter)return std::nullopt;
-    if(!q(s,inv+InventoryPod,pod)||!pod)return std::nullopt;                  // no pod: no BB to show
+    if(!q(s,inv+InventoryPod,pod)||pod<=EntityReference)return std::nullopt;   // no pod: no BB to show
+#ifndef MUTANT_GEARLOOK_POD_REFERENCE
+    pod-=EntityReference;
+#endif
     if(!isPodEntity(s,pod))return std::nullopt;
     Bb b;b.flags=FlagPod;
     if(s.read(inv+InventoryBlack,&black,1)&&(black&BlackMask))b.flags|=FlagBlack;

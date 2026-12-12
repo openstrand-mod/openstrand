@@ -170,7 +170,7 @@ int main(){
     {
         Mem m;uint64_t porter=m.alloc(0x6000),params=m.alloc(0x8400),inv=m.alloc(0x5000),pod=m.alloc(0x200),arr=m.alloc(32),comp=m.alloc(0x40);
         m.put(porter+PorterParams,params);m.put(porter+PorterInventory,inv);m.put(params,Image+ParamsVtable);m.put(params+ComponentOwner,porter);
-        m.put(inv,Image+mod::gear::InventoryVtable);m.put(inv+ComponentOwner,porter);m.put(inv+InventoryPod,pod);
+        m.put(inv,Image+mod::gear::InventoryVtable);m.put(inv+ComponentOwner,porter);m.put(inv+InventoryPod,pod+0x20);
         m.put<uint32_t>(pod+mod::gear::ComponentCount,1);m.put(pod+mod::gear::ComponentArray,arr);m.put(arr,comp);m.put(comp,Image+PodVtable);
         m.put<float>(params+ParamStress,37.f);m.put<float>(params+ParamMax,100.f);
         auto b=readBb(m.sampler,porter);CHECK(b&&b->pct==35&&b->flags==FlagPod);   // 37 percent, in steps of 5
@@ -182,7 +182,7 @@ int main(){
         m.put<float>(params+ParamMax,0.f);CHECK(readBb(m.sampler,porter)->pct==PctUnknown);
         m.put<float>(params+ParamMax,100.f);
         // No pod, a pod entity that is not one, other components.
-        m.put<uint64_t>(inv+InventoryPod,0);CHECK(!readBb(m.sampler,porter));m.put(inv+InventoryPod,pod);
+        m.put<uint64_t>(inv+InventoryPod,0);CHECK(!readBb(m.sampler,porter));m.put(inv+InventoryPod,pod+0x20);
         m.put(comp,Image+0x1234);CHECK(!readBb(m.sampler,porter));m.put(comp,Image+PodVtable);
         m.put(params+ComponentOwner,uint64_t(1));CHECK(!readBb(m.sampler,porter));m.put(params+ComponentOwner,porter);
         m.put(inv+ComponentOwner,uint64_t(1));CHECK(!readBb(m.sampler,porter));

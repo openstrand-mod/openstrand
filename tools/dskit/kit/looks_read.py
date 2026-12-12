@@ -76,6 +76,7 @@ GEAR_MAX_PIECES = 24
 # (the `light` pair) with the BB's stress; the bottom pair comes from the inventory resource's display colour and stays.
 BB_PARAMS, BB_STRESS, BB_MAX = 0x54c0, 0x4334, 0xfb0
 BB_POD = 0x4d48
+ENTITY_REFERENCE = 0x20    # the inventory holds the game's entity reference: the pod entity's address + 0x20 (28 live readings)
 BB_BLACK, BB_BLACK_MASK = 0x4c81, 0x08   # unverified in game_offsets.md; read passively only
 BB_POD_VTABLE = 0x3da3700
 # The exact guards mod/gearlook.cpp readBb/isPodEntity use before trusting the porter's pod pointer.
@@ -319,7 +320,7 @@ def pod_components(p, entity):
 
 def find_pod_child(p, root, limit=64):
     """First direct child of ROOT (the porter or a partner body) that carries a DSBBPodComponent, by is_pod. This is
-    the pod the game actually loaded under the entity hierarchy; the inventory pointer at +0x4d48 is unverified."""
+    the pod the game actually loaded under the entity hierarchy; the inventory's own reference (+0x4d48) names the same one."""
     child, n = p.q(root + 0x78), 0
     while child and n < limit:
         if is_pod(p, child):
@@ -409,6 +410,7 @@ def bb_state(p, porter=0):
             out['visual']['candidates'][name][role] = {'hash': hex(h), 'name': BB_PARAM_HASHES.get(h),
                                                        'present': row is not None, 'entry': row}
     pod = p.q(inv + BB_POD) if inv else 0
+    pod = pod - ENTITY_REFERENCE if pod > ENTITY_REFERENCE else 0
     out['pod'] = hex(pod) if pod else None
     # The exact isPodEntity guard, but only after the inventory component itself passes readBb's vtable/owner check
     # (the mod returns no BB at all when that fails).
