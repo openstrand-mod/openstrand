@@ -20,6 +20,9 @@ struct Runtime::ShotsState {
     struct Source {mod::shotrules::Dedupe dedupe;mod::shotrules::RateCap cap{mod::shotrules::SourceCap};};
     std::map<uint64_t,Source> sources;mod::shotrules::Pending pending;
     uint64_t sent=0,heard=0,replayed=0,refused=0,badPayload=0,rateDropped=0,dupes=0;uint64_t notedAt=0;
+    // The D4 live readouts (bounded to the first eight of each): a captured shot as sent, and a replay with the drawn body
+    // root, the body yaw and the origin it was actually made at, so an offline reader can align the tracer from process state.
+    uint64_t capNoted=0,replayNoted=0;
     std::map<std::string,uint64_t> refusals;
     // Thrown items ride the same channel (throwrules.h, payload magic "TH"): tickShots hands them to the channel, tickThrows sends and ages them.
     mod::throwrules::Channel throws;mod::throwrules::Sent lastSent=mod::throwrules::Sent::None;uint64_t throwsNotedAt=0,throwsNotedHeard=0;

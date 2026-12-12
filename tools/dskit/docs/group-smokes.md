@@ -99,7 +99,10 @@ Private Locker, reads the exact take action label before pressing, and equips it
 and placement receipts.
 
 Set `HELD_SHOTS=1` to check captured, delivered and replayed shot counts after the equip step. The shooter must see no
-return echo. The test records the replay call and leaves tracer alignment and native hit suppression for separate tests.
+return echo. It then checks the tracer alignment from the mod's bounded `SHOTCAP`/`SHOTR` lines (`shots_align.py`): the replay
+origin must be the drawn body root + the sent anchor in the body's yaw frame, within 1.5 m (a replay that used the real root
+fails). Native hit suppression is left for a run with a target on the line of fire: the report records `hits dropped`, and no
+target means there is nothing to suppress.
 
 The remaining smokes have their own sections: [`bosses`](#bosses), [`vehicles2`](#vehicles2),
 [the case ledger family](#case-ledger-smokes), [`jobconvoy` and `convoytraps`](#convoy-and-job-smokes),

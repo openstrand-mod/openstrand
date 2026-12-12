@@ -50,6 +50,11 @@ void Runtime::tickShots(uint64_t now){
         if(weapon&&st.pull.first(c.ms,weapon))s.flags|=sr::Muzzle;
         const double age=clock-c.ms;s.ageMs=uint16_t(age<0?0:age>60000?60000:age);
         if(haveMe)ss::anchorShot(s,myRoot,myYaw);
+        if(st.capNoted++<8){   // D4: the shot as this game sends it (origin, direction, the anchor from the drawn root)
+            std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTCAP id "<<s.id<<" attack 0x"<<std::hex<<s.attack<<std::dec
+                <<" weapon "<<int(s.weapon)<<" mag "<<int(s.magazine)<<" origin "<<s.origin[0]<<" "<<s.origin[1]<<" "<<s.origin[2]
+                <<" dir "<<s.dir[0]<<" "<<s.dir[1]<<" "<<s.dir[2]<<" speed "<<s.speed<<" anchor "<<s.anchor[0]<<" "<<s.anchor[1]<<" "<<s.anchor[2]
+                <<" yaw "<<s.yaw<<" flags "<<int(s.flags)<<"\n";note(o.str().c_str());}
         if(st.out.size()>=ShotsState::OutMax)st.out.erase(st.out.begin());
         st.out.push_back(s);}
     if(online&&!st.out.empty()&&mod::throwrules::shotMaySend(st.throws.waiting(),st.lastSent)){
@@ -86,7 +91,14 @@ void Runtime::tickShots(uint64_t now){
         const auto p=ss::prepare(rd,it.shot,origin,in);
         if(!p.ok){refuse(sr::name(p.why));continue;}
         std::string why;
-        if(ss::replay(p,it.source,why))++st.replayed;else refuse(why);}
+        if(ss::replay(p,it.source,why)){
+            ++st.replayed;
+            if(st.replayNoted++<8){   // D4: where the tracer was made: the drawn body root, its yaw, the origin actually used
+                std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTR from "<<it.source<<" id "<<it.shot.id<<" attack 0x"<<std::hex<<it.shot.attack<<std::dec
+                    <<" origin "<<p.origin[0]<<" "<<p.origin[1]<<" "<<p.origin[2]<<" dir "<<it.shot.dir[0]<<" "<<it.shot.dir[1]<<" "<<it.shot.dir[2]
+                    <<" body "<<root[0]<<" "<<root[1]<<" "<<root[2]<<" bodyyaw "<<yaw<<" anchor "<<it.shot.anchor[0]<<" "<<it.shot.anchor[1]<<" "<<it.shot.anchor[2]
+                    <<" have_body "<<(in.haveBody?"yes":"no")<<"\n";note(o.str().c_str());}}
+        else refuse(why);}
     if(now>=st.notedAt+30000&&(st.sent||st.heard||(config.puppetProbe&&online))){
         st.notedAt=now;const auto s=ss::stats();
         std::string r;for(const auto& [k,v]:st.refusals)r+=" ["+k+" "+std::to_string(v)+"]";

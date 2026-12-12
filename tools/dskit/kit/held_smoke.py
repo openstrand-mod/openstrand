@@ -17,8 +17,10 @@ other path is substituted. `HELD_SENDER_PAD` (pipe-separated pad lines) changes 
 position is known.
 
 `HELD_SHOTS=1` adds a D4 check while the equipped firearm and both bodies are still present. One copy fires through
-`pad.script`, and fresh per-copy counters must show capture, delivery and replay with no return echo. This measures the
-transport and replay call. Tracer alignment and native hit suppression require their own evidence.
+`pad.script`, and fresh per-copy counters must show capture, delivery and replay with no return echo. The mod's bounded
+`SHOTCAP`/`SHOTR` readouts then prove the tracer alignment: the replay origin is the shooter's drawn body root + the sent anchor
+in its yaw frame (the same call `prepare()` makes), checked offline by `shots_align.py`. The hit filter is not exercised: no
+target is on the line of fire this run (the counters report `hits dropped`, and a run with a 0 has nothing to suppress).
 
 Stages:
   draw     both copies draw the handgun (existing exact wheel recipe); hard: the sender logs the transport readback.
@@ -44,6 +46,7 @@ import time
 import traceback
 
 from group_live import Live, until
+from shots_align import align as shots_align
 
 # held.cpp Props: the eight items whose film prop is their own model (ds/entities/cinematics/...).
 EXACT_PROPS = {
@@ -224,6 +227,14 @@ def run():
             live.require('shots_capture_delivery_and_replay', bool(transfer))
             live.check('shots_no_return_echo', transfer['no_echo'])
             live.check('shots_no_refusals', transfer['no_refusal'])
+            # D4 tracer alignment: the receiver's replay origin against its own drawn body root + the sent anchor (shots_align.py).
+            a = shots_align(log(sender)[marks[sender]:], log(receiver)[marks[receiver]:])
+            report['shot_tracer'] = a
+            report['shot_hits_dropped'] = [int(m.group(1)) if (m := re.search(r'hits dropped (\d+)', log(s))) else None for s in live.slots]
+            if a['pairs']:
+                live.check('shots_tracer_aligned', a['ok'])
+            else:
+                live.skip('shots_tracer_aligned', a['why'] or 'no anchored replay pair: an older build, or the replay came from another source')
 
         if expected is not None:
             with live.stage('identity'):
