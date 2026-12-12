@@ -65,8 +65,10 @@ def settings(env=os.environ):
     # ep3-28h has no hematic grenade on the weapon wheel (nine throws beside the catcher took nothing, a6-live5):
     # name a save that has, for the defeat.
     save = env.get('CATCHFEED_SAVE', '').strip()
+    locker = env.get('CATCHFEED_LOCKER', '').strip() == '1'
     return dict(hook_wait_s=hook_wait, edge_wait_s=edge_wait, kill_wait_s=kill_wait, alive_wait_s=alive_wait,
-                arrive_s=arrive, throws=throws, kill=kill, baseline=save or BASELINE, save=save or DEFAULT_SAVE)
+                arrive_s=arrive, throws=throws, kill=kill, baseline=save or BASELINE, save=save or DEFAULT_SAVE,
+                locker=locker)
 
 
 def plan_extra():
@@ -77,7 +79,8 @@ def plan_extra():
                        'uses it) annihilation reach the feed as edges',
                 env=dict(hook_wait='CATCHFEED_HOOK_WAIT_S', edge_wait='CATCHFEED_EDGE_WAIT_S',
                          kill_wait='CATCHFEED_KILL_WAIT_S', alive_wait='CATCHFEED_ALIVE_WAIT_S', throws='CATCHFEED_THROWS',
-                         kill='CATCHFEED_KILL', save='CATCHFEED_SAVE'),
+                         kill='CATCHFEED_KILL', save='CATCHFEED_SAVE',
+                         locker='CATCHFEED_LOCKER'),
                 notes=['the defeat is the game\'s own: hematic grenades through storyplay.catcher, never a health setter',
                        'the annihilate hash has never been seen live: its absence is a skip, never a failure',
                        'the copy is god-moded so the catcher cannot end the run'],
@@ -120,7 +123,27 @@ def run_recipe(live, tag, throws):
         at = [float(v) for v in row.get('actor_place', '').split(',') if v]
         if len(at) == 3:
             live.ds(0, 'cmd', 'puppet.ride', 'goto', f'{at[0]:.2f}', f'{at[1] - 4:.2f}', f'{at[2] + 1:.2f}')
-    return storyplay.catcher(tag, 0, throws, come=come)
+    ring = None
+    if live.report.get('locker'):
+        from throwprops_smoke import WHEEL_DIRS, WHEEL_PAGES
+        ring = [(dx, dy, turns) for turns in WHEEL_PAGES for dx, dy in WHEEL_DIRS]
+    return storyplay.catcher(tag, 0, throws, come=come, ring=ring)
+
+
+def take_grenade(live):
+    """CATCHFEED_LOCKER=1: one Hematic Grenade (Lv. 1) from the Private Locker into the pouch, by the throw check's own
+    recipe (d7-life10), at the terminal of ep3-28h's facility. Returns the recipe's result."""
+    from ordertimers_native import SENDERS, NativeStop, open_terminal
+    from throwprops_smoke import leave_menus, take_from_private_locker
+    pad = lambda lines, timeout=15: live.pad_done(0, lines, timeout=timeout)
+    evidence = {}
+    try:
+        open_terminal(live, 0, evidence, sender=SENDERS['lake-knot-dc'])
+    except NativeStop as failure:
+        return dict(ok=False, why=str(failure), terminal=evidence)
+    result = take_from_private_locker(lambda: live.ui(0), pad)
+    result['leave'] = leave_menus(lambda: live.ui(0), pad)
+    return result
 
 
 def run():
@@ -170,7 +193,12 @@ def run():
         import storyplay
         # The game's catcher comes only in an active BT area (fight_smoke's and huntertar's place, with rain that is not saved).
         mark = len(live.log(0))
-        live.ds(0, 'cmd', 'puppet.ride', 'on'); time.sleep(3); live.ds(0, 'cmd', 'puppet.ride', 'goto', *BT_AT)
+        live.ds(0, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
+        if s['locker']:
+            report['locker'] = take_grenade(live)
+            live.require('grenade_taken', bool(report['locker'].get('ok')))
+            mark = len(live.log(0))
+        live.ds(0, 'cmd', 'puppet.ride', 'goto', *BT_AT)
         live.require('bt_place_reached', bool(wait_log(lambda text: 'RIDE goto done' in text[mark:], 60)))
         time.sleep(s['arrive_s'])
         live.ds(0, 'cmd', 'puppet.cargo', 'rain', '900')

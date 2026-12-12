@@ -613,7 +613,7 @@ def bt_text(runtime, slot):
                           capture_output=True, text=True, errors='replace', timeout=90).stdout
 
 
-def catcher(tag, slot, max_throws=30, log=print, come=None):
+def catcher(tag, slot, max_throws=30, log=print, come=None, ring=None):
     """Throws Lv. 1 hematic grenades at the nearest catcher until its life reaches 0 or it is gone (order 16; the loop
     a scratch driver used). Each try probes (`btprobe list`), and throws only within CATCHER_NEAR (a hit at dist
     < ~6 m takes about 17 of the catcher's 100). A Lv. 1 grenade has 5 throws, so after five (or four throws with no life
@@ -651,10 +651,12 @@ def catcher(tag, slot, max_throws=30, log=print, come=None):
             pad_done(tag, slot, ['wait 2500'], timeout=20)
             continue
         idle = 0
-        if since_equip >= 5 or dry >= 4:
-            dx, dy = CATCHER_WHEEL_DIRS[di % len(CATCHER_WHEEL_DIRS)]
-            log(f'equip {dx} {dy}')
-            equip(tag, slot, dx, dy)
+        # RING ((dx, dy, page turns), ...): the grenades' slot is not known, so one throw from each in turn, from the first.
+        if (ring and (since_equip >= 1 or not throws)) or (not ring and (since_equip >= 5 or dry >= 4)):
+            dirs = ring or [(dx, dy, 0) for dx, dy in CATCHER_WHEEL_DIRS]
+            dx, dy, turns = dirs[di % len(dirs)]
+            log(f'equip {dx} {dy} {turns}')
+            equip(tag, slot, dx, dy, turns)
             di += 1; since_equip = 0; dry = 0
         # A longer LMB throws further (`key RMB 1500`, `key RMB+LMB 600`, `key RMB 300`).
         pad_done(tag, slot, ['key RMB 1500', 'key RMB+LMB 600', 'key RMB 300', 'wait 2500'], timeout=30)

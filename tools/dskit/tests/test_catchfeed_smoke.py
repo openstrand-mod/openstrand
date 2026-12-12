@@ -88,7 +88,7 @@ class Kill:
     def __init__(self, world, ok=True):
         self.world, self.ok = world, ok
 
-    def __call__(self, tag, slot, throws, come=None):
+    def __call__(self, tag, slot, throws, come=None, ring=None):
         come(dict(dist='30.6', actor_place='693.86,268.02,156.54'))   # out of range: the smoke goes to it
         self.world.log(slot, 'BTPROBE row=end bts=0 all=1 unplaced=0 near_m=150 porter=1,2,3')
         if self.ok:
