@@ -302,6 +302,10 @@ class Lines(unittest.TestCase):
         self.assertEqual([H.world_not_adopted(far, own, n) for _ in range(3)], [{'k1'}, {'k1'}, set()])   # a copy that stays unfollowed counts
         self.assertEqual(H.world_not_adopted(far, far, n), set()); self.assertEqual(n, {})
         self.assertEqual(H.world_copy_max_m(far, own), 40.0); self.assertIsNone(H.world_copy_max_m(far, own, skip={'k1'}))
+        # Both games claim one key: the split the live fighting camp showed (each ran an awake copy until the id tie-break).
+        self.assertEqual(H.world_double_claim(dict(k1=mk(201, True), k2=mk(201, True)), dict(k1=mk(202, True), k2=mk(202, False))), ['k1'])
+        self.assertEqual(H.world_double_claim(dict(k1=mk(201, True)), dict(k1=mk(201, False))), [])
+        self.assertEqual(H.world_double_claim({}, {}), [])
         held = dict(k1=dict(mk(202, False, at=(40, 0, 0)), native=False)); self.assertEqual(H.world_not_adopted(far, held, {}), set())   # a disagreement is no grace
         n = {}
         for read in range(3):
@@ -1098,6 +1102,8 @@ class Scenario(unittest.TestCase):
         self.assertLessEqual(v['same_player']['seconds'], 10); self.assertLessEqual(v['leave']['seconds'], 8)
         self.assertLessEqual(v['window']['max_copy_m'], 2); self.assertGreaterEqual(v['window']['pairs'], 6)
         self.assertTrue(v['window']['near_s0'] and v['window']['near_s1'] and not v['window']['wrong'])
+        self.assertEqual(v['window']['double_claim'], [])                 # one authority per key in a calm camp
+        self.assertEqual(len(v['window']['engaged']), 2)                  # the engaged words of both games are recorded
         gotos = [x[3] for x in w.sent if isinstance(x, tuple) and x[0] == 'camp' and x[2] == 'puppet.ride' and x[3].startswith('goto')]
         self.assertEqual(gotos, ['goto 1355 216 150', 'goto 1385 216 150', 'goto 1770 216 150'])
         self.assertGreaterEqual(w.now - 1000, 15 + 4)

@@ -720,6 +720,13 @@ def world_copy_max_m(rows0, rows1, skip=()):
     return round(max(ds), 2) if ds else None
 
 
+def world_double_claim(rows0, rows1):
+    """Shared keys both games report as theirs (`mine yes` in both). Live 2026-12-12: a fighting camp's unheld MULEs were
+    first claimed by both games at epoch 1, each ran an awake native copy until the id tie-break arrived (AUTHORITY ... took
+    it, was ...), and the two copies stood 25-36 m apart. A split, not an asleep puppet left behind: the report records it."""
+    return sorted(k for k in set(rows0) & set(rows1) if rows0[k]['mine'] is True and rows1[k]['mine'] is True)
+
+
 CAMP_ADOPT_READS = 2
 
 
@@ -1577,6 +1584,7 @@ def camp(ctx):
     p1 = pos[1][0]['position'] if pos[1][0] and pos[1][0]['position'] else P['camp1']
     maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
     adopting, adopted = {}, set()
+    double, engaged0, engaged1 = set(), set(), set()
     v['samples'] = []
     while time.monotonic() < end:
         reads = both(world_read); rows = rows_of(reads)
@@ -1586,10 +1594,14 @@ def camp(ctx):
         if m is not None:
             maxes.append(m)
         asleep |= set(world_asleep_both(*rows))
+        double |= set(world_double_claim(*rows))
+        engaged0 |= {r['engaged'] for r in rows[0].values() if r.get('engaged')}
+        engaged1 |= {r['engaged'] for r in rows[1].values() if r.get('engaged')}
         nb = world_by_nearness(rows[0], rows[1], p0, p1, skip=young)
         near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
     v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, asleep_both=sorted(asleep), near_s0=sorted(near0),
-                       near_s1=sorted(near1), wrong=sorted(wrong), porters=[p0, p1], not_followed_yet=sorted(adopted))
+                       near_s1=sorted(near1), wrong=sorted(wrong), porters=[p0, p1], not_followed_yet=sorted(adopted),
+                       double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)])
     check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
     check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
     check('camp_none_asleep_in_both', not asleep)
