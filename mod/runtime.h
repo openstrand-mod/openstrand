@@ -1227,7 +1227,7 @@ struct Runtime final {
 #ifdef MOD_FAKE_NETWORK
     mod::drivenative::Api fakeDriveApi(){
         mod::drivenative::Api a;
-        a.own=[](uint64_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
+        a.own=[](uint64_t,uint8_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
         a.body=[](int)->std::optional<mod::drivenative::Body>{return mod::drivenative::Body{};};
         a.setVelocity=[](int,const std::array<float,3>&,double){return true;};a.steer=[](int){return 0.0;};a.inputUpdates=[](int){return uint64_t(0);};
         a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};

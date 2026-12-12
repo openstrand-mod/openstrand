@@ -9,6 +9,7 @@
 #include "boss_layout.h"
 #include "damageapply.h"
 #include "storyboss.h"
+#include "bt_layout.h"
 #include "../world/relay.h"
 #include "../common/test_support.h"
 #include <array>
@@ -446,7 +447,24 @@ void unknownBuildPinRefusal(){
 }
 }
 
+void catcherIdentity(){
+    using namespace mod::game;
+    testsup::Memory mem;
+    constexpr uint64_t base=0x140000000,component=0x10000,entity=0x20000,vt=base+0x30000;
+    constexpr uint32_t actor=17;
+    mod::discovery::Sampler s([&](uint64_t at,void* out,size_t n){return mem.read(at,out,n);},base);
+    mem.put(component,base+DSCatcherBaseComponent::Vtable);mem.put(component+EntityComponent::Owner,entity);
+    mem.put(entity,vt);mem.put(entity+Entity::ActorId,actor);
+    auto live=[&]{return mb::catcherStillLive(s,entity,component+DSCatcherBaseComponent::Life,vt,actor);};
+    CHECK(live());
+    mem.put(component,uint64_t(0));CHECK(!live());mem.put(component,base+DSCatcherBaseComponent::Vtable);
+    mem.put(component+EntityComponent::Owner,entity+8);CHECK(!live());mem.put(component+EntityComponent::Owner,entity);
+    mem.put(entity,vt+8);CHECK(!live());mem.put(entity,vt);
+    mem.put(entity+Entity::ActorId,actor+1);CHECK(!live());mem.put(entity+Entity::ActorId,actor);
+    mem.deny(entity,8);CHECK(!live());
+}
 int main(){
+    catcherIdentity();
     endToEndHumanScaling(mb::Kind::Cliff);
     endToEndHumanScaling(mb::Kind::Higgs);
     higgsSpecialAndPhase2Floor();

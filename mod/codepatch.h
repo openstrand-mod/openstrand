@@ -14,6 +14,7 @@
 #include "hotload.h"
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -21,11 +22,29 @@
 namespace mod::codepatch {
 // How a write of n bytes at `at` is stored. Atomic8: inside one aligned 8-byte word, one 8-byte compare-exchange that
 // keeps the word's other bytes (no thread can see half a patch). Single: a 2-, 4- or 8-byte store inside one cache line
-// (one store, as the HUD and replay hooks did). Copy: anything else, a plain copy.
+// (one store, as the HUD and replay hooks did). Copy: anything else.
 enum class Store : uint8_t { Atomic8, Single, Copy };
 Store storeFor(uint64_t at,size_t n);
 // Stores n bytes at `at` the way storeFor says (the caller made the bytes writable).
-void store(uint64_t at,const void* in,size_t n);
+void store(uint64_t at,const void* in,size_t n,bool executable=false);
+namespace detail {
+// The copy callback lets tests observe the entry while the tail is being written.
+template<class Copy> void copyExecutable(uint64_t at,const void* in,size_t n,Copy copy){
+    auto* out=reinterpret_cast<uint8_t*>(at);
+    // A two-byte store crossing a cache line cannot be atomic: retain the plain copy in that case.
+    if(n<2||(at&63)==63){copy(out,in,n);return;}
+    uint16_t first;std::memcpy(&first,in,2);
+#ifndef MUTANT_CODEPATCH_COPY_UNGUARDED
+    __atomic_store_n(reinterpret_cast<uint16_t*>(out),uint16_t(0xfeeb),__ATOMIC_SEQ_CST); // EB FE: wait here
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+#endif
+    copy(out+2,static_cast<const uint8_t*>(in)+2,n-2);
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    __atomic_store_n(reinterpret_cast<uint16_t*>(out),first,__ATOMIC_SEQ_CST);
+}
+}
+// Executable copies park new entrants at EB FE until the tail is ready, including during restore. A thread already
+// past the first instruction can still execute bytes being changed; this does not suspend or quiesce such threads.
 
 // The game's memory as patches see it. write() of code makes the range writable (an executable page stays
 // executable, a read-only table page becomes read-write), stores (store() above), puts the old protection back and

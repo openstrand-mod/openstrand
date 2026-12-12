@@ -155,7 +155,7 @@ struct Env {
 };
 struct Act {
     enum Kind {StartFact,StartIdle,Pull,Restore,Note} kind=Note;
-    int row=-1;Probe probe;std::array<double,3> to{};bool value=false;std::string text;
+    int row=-1;Probe probe;std::array<double,3> to{};bool value=false;std::string text;uint64_t worldIdentity=0;
 };
 // The plans the others said, as records of this game: one per row (several leaders of one row make one record), each with its
 // own windows, so a game that cannot take a plan lets it go by itself and no other player's plan waits for it.
@@ -165,7 +165,7 @@ public:
     struct Rec {
         int row=-1;State state=Waiting;std::string why;Plan plan;std::set<int64_t> leaders,ended;std::map<int64_t,double> heard;
         double first=0,pulledAt=0,askedAt=0,beganAt=0,quietAt=0,doneAt=0;unsigned pulls=0;
-        bool restore=false;uint64_t fact=0;bool was=false;double restoreAt=0;bool restoreDue=false;
+        bool restore=false;uint64_t fact=0,restoreWorld=0;bool was=false;double restoreAt=0;bool restoreDue=false;
         // The exact completion fact sampled (0, "false") before this game started the follow, and the area the sample
         // was taken in. The true is used only while the same area is active; already true at the start (a saved fact)
         // is completionStale and never ends this follow.
@@ -212,6 +212,8 @@ public:
     struct Sights {bool ok=false;std::vector<Sight> sights;};
     Sights read(const std::function<int(uint64_t)>& get);
     Probe probe(int row,const std::function<int(uint64_t)>& get);
+    // Re-resolve a delayed restore in the current world; a gone or replaced fact is never written.
+    bool restore(const Act&,const Api&,uint64_t worldIdentity);
     int area() const;                                   // the area manager's area (-1 not read)
     // Every BooleanFact a loaded network's resource holds in a boolean-fact node, by the fact's GUID (read only; the nodes of a
     // resource are read once while it stays loaded). The story fact mirror (storyfacts.h) finds its facts here.

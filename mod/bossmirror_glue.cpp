@@ -1,6 +1,7 @@
 #include "bossmirror_glue.h"
 #include "bt_layout.h"
 #include "gamelayout.h"
+#include "cutfollow.h"
 #include "providers.h"
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,18 @@ Kind kindOf(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs?Kind::Higgs
 Kind otherKind(Kind k){return k==Kind::Cliff?Kind::Higgs:Kind::Cliff;}
 constexpr unsigned DefeatTries=5;
 constexpr uint64_t DefeatWaitMs=1000;
+}
+bool catcherStillLive(const discovery::Sampler& s,uint64_t entity,uint64_t life,uint64_t vtable,uint32_t actor){
+#ifndef MUTANT_FINISH_CATCHER_IDENTITY
+    if(!entity||!vtable||life<game::DSCatcherBaseComponent::Life)return false;
+    const uint64_t component=life-game::DSCatcherBaseComponent::Life;
+    uint64_t vt=0,owner=0;uint32_t id=0;
+    return s.read(component,&vt,8)&&vt==s.base+game::DSCatcherBaseComponent::Vtable
+        &&s.read(component+game::EntityComponent::Owner,&owner,8)&&owner==entity
+        &&s.read(entity,&vt,8)&&vt==vtable&&s.read(entity+game::Entity::ActorId,&id,4)&&id==actor;
+#else
+    (void)s;(void)entity;(void)life;(void)vtable;(void)actor;return true;
+#endif
 }
 ScalePlan scalePlanFor(bool scaleEnabled,bool hookInstalled,storyboss::Role role,const storyboss::Local& l,unsigned players,float factor){
     ScalePlan plan;
@@ -83,7 +96,7 @@ std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
     if(!ready_||!settings_.finish)return nullptr;
     return [this](const bts::Catcher& c){
         const uint64_t entity=entityOfCatcher(c.life);if(!entity)return false;
-        const bool ok=finisher_.start(entity,c.life,mod::nowMs(),[this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);});
+        const bool ok=startFinish(entity,c.life);
         return ok;};
 }
 std::function<bool(const storyboss::Part&)> Glue::finishPart(){
@@ -95,12 +108,30 @@ bool Glue::finishNow(const storyboss::Part& p){
     if(p.titanDamage||!p.address)return false;
     const uint64_t entity=entityOfCatcher(p.address);
     if(!entity){log_("BOSSMIRROR finish: the part's life is not a catcher component's (no entity)\n");return false;}
-    const bool ok=finisher_.start(entity,p.address,mod::nowMs(),[this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);});
+    const bool ok=startFinish(entity,p.address);
     log_(std::string("BOSSMIRROR finish: the finishing hit ")+(ok?"was delivered":"was not delivered")+"\n");
     return ok;
 }
+bool Glue::finishWorld(){
+    const auto world=cutfollow::nativeWorld(s_);
+    if(!world)return false; // No sample: do not retry a native hit.
+    finisher_.world(*world);
+    if(finishWorld_!=*world){defeat_=Defeat{};finishWorld_=*world;}
+    return *world!=0;
+}
+bool Glue::startFinish(uint64_t entity,uint64_t life){
+    if(!finishWorld())return false;
+    uint64_t vt=0;uint32_t actor=0;
+    if(!s_.read(entity,&vt,8)||!vt||!s_.read(entity+game::Entity::ActorId,&actor,4))return false;
+    return finisher_.start(entity,life,mod::nowMs(),
+        [this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);},
+        [this,entity,life,vt,actor]{
+            return catcherStillLive(s_,entity,life,vt,actor);
+        });
+}
 void Glue::finishTick(uint64_t now){
     if(!ready_)return;
+    if(!finishWorld())return;
     if(finisher_.pending())finisher_.tick(now,
         [this](uint64_t life,float& out){return s_.read(life,&out,4);},
         [this](uint64_t entity,uint16_t attack){return hit(entity,attack,damageapply::FinishAmount);});

@@ -34,7 +34,7 @@ namespace mod_runtime {
     void Runtime::driveSay(uint64_t now){
         if(!crowd||!localVehicle.riding||!localVehicle.entity||localVehicle.at+1500<=now||(localVehicle.kind!=1&&localVehicle.kind!=2))return;
         if(!driveReady()||!driveApi->own)return;
-        auto own=driveApi->own(localVehicle.entity);
+        auto own=driveApi->own(localVehicle.entity,localVehicle.kind);
         if(!own){++driveUnread;return;}
         mod::drivewire::Frame f;f.kind=localVehicle.kind;f.clock=uint32_t(now);f.inputs=own->inputs;
         if(own->body){f.haveBody=true;f.vel=own->body->vel;f.ang=own->body->ang;}

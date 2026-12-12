@@ -59,15 +59,18 @@ struct Ops {
 constexpr uint16_t finishAttack(unsigned tries){return tries==0?FinishAttack:tries==1?FinishAttack:FinishAttackAlt;}
 class Finisher {
 public:
-    struct Job {uint64_t entity=0,life=0;unsigned tries=0;uint64_t nextAt=0;};
+    struct Job {uint64_t entity=0,life=0;unsigned tries=0;uint64_t nextAt=0;std::function<bool()> live;};
     // A catcher to finish: its entity and the address of its life. The first hit is made by the caller (start); this class repeats.
-    bool start(uint64_t entity,uint64_t life,uint64_t now,const std::function<bool(uint64_t entity,uint16_t attack)>& hit);
+    bool start(uint64_t entity,uint64_t life,uint64_t now,const std::function<bool(uint64_t entity,uint16_t attack)>& hit,const std::function<bool()>& live);
+    // A confirmed world change (including leaving for loading/title) drops all cached addresses.
+    void world(uint64_t identity);
     // Each tick: a catcher whose life is gone (<= 0.011 of its own units or unreadable) is done; one still living gets the next hit.
     void tick(uint64_t now,const std::function<bool(uint64_t life,float& out)>& readLife,const std::function<bool(uint64_t entity,uint16_t attack)>& hit);
     size_t pending() const {return jobs_.size();}
     uint64_t gaveUp=0,ended=0;
 private:
     std::vector<Job> jobs_;
+    uint64_t world_=0;
 };
 // Applies `r` to the entity (receiver = entity+0x38) with `owner` (0: none) as the context's owner and `credit` as the attacker id.
 // `serial`: the caller's counter, advanced. Returns how far it got.

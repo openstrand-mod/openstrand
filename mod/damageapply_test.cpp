@@ -86,18 +86,32 @@ void refused(){
     CHECK(!requestOk([]{Request r;r.attack=0;r.amount=1;return r;}())&&!requestOk([]{Request r;r.attack=1;r.amount=-1;return r;}())&&requestOk(req()));
 }
 void finisher(){
+    // Mapped old addresses must not survive a world change or a changed catcher identity.
+    for(bool worldChange:{false,true}){
+        Finisher stale;unsigned hits=0,reads=0;bool live=true;
+        auto hit=[&](uint64_t,uint16_t){++hits;return true;};
+        stale.world(42);CHECK(stale.start(7,0x100,0,hit,[&]{return live;}));
+        stale.world(42);CHECK(stale.pending()==1);
+        if(worldChange)stale.world(43);else live=false;
+        stale.tick(1000,[&](uint64_t,float& out){++reads;out=50;return true;},hit);
+        CHECK(stale.pending()==0&&hits==1&&reads==0);
+    }
+    {Finisher f;unsigned hits=0;f.world(42);
+     auto hit=[&](uint64_t,uint16_t){++hits;return true;};
+     CHECK(f.start(7,0x100,0,hit,[]{return true;}));f.world(0);CHECK(f.pending()==0&&hits==1);}
+
     Finisher f;float life=50;std::vector<uint16_t> hits;
     auto hit=[&](uint64_t,uint16_t a){hits.push_back(a);return true;};
     auto read=[&](uint64_t,float& out){out=life;return true;};
-    CHECK(f.start(7,0x100,0,hit)&&hits.size()==1&&hits[0]==FinishAttack&&f.pending()==1);
-    CHECK(!f.start(7,0x100,10,hit)&&hits.size()==1);                                   // one job per catcher
+    CHECK(f.start(7,0x100,0,hit,[]{return true;})&&hits.size()==1&&hits[0]==FinishAttack&&f.pending()==1);
+    CHECK(!f.start(7,0x100,10,hit,[]{return true;})&&hits.size()==1);                                   // one job per catcher
     f.tick(500,read,hit);CHECK(hits.size()==1);                                        // not before a second
     f.tick(1000,read,hit);CHECK(hits.size()==2&&hits[1]==FinishAttack);
     f.tick(2000,read,hit);CHECK(hits.size()==3&&hits[2]==FinishAttackAlt);             // the third try: the alternate attack
     f.tick(3000,read,hit);CHECK(hits.size()==3&&f.pending()==0&&f.gaveUp==1);          // three tries, then his own hit ends it
-    hits.clear();Finisher g;g.start(8,0x200,0,hit);life=0;g.tick(1000,read,hit);       // ended by the first hit: nothing more
+    hits.clear();Finisher g;g.start(8,0x200,0,hit,[]{return true;});life=0;g.tick(1000,read,hit);       // ended by the first hit: nothing more
     CHECK(hits.size()==1&&g.pending()==0&&g.ended==1);
-    life=50;Finisher h;h.start(9,0x300,0,hit);g.tick(0,[](uint64_t,float&){return false;},hit);
+    life=50;Finisher h;h.start(9,0x300,0,hit,[]{return true;});g.tick(0,[](uint64_t,float&){return false;},hit);
     h.tick(1000,[](uint64_t,float&){return false;},hit);CHECK(h.pending()==0);        // unreadable: done, never hit again
 }
 }

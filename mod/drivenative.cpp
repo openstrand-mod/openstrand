@@ -104,8 +104,8 @@ Api nativeApi(discovery::Sampler& s){
         reinterpret_cast<void(*)(uint64_t,const Transform*,uint8_t,uint8_t)>(b+Teleport)(e,&t,0,0);
         return true;};
     // The chassis body of a vehicle entity: its id and motion record (cached in the slot, re-checked on each read).
-    auto findBody=[sp,b](uint64_t e,uint32_t& id,uint64_t& motion)->bool{
-        int idx=-1;const uint64_t inst=reinterpret_cast<uint64_t(*)(uint64_t,int*)>(b+FirstInst)(e,&idx);
+    auto findBody=[sp,b,api](uint64_t e,uint8_t kind,uint32_t& id,uint64_t& motion)->bool{
+        int idx=-1;const uint64_t inst=firstInstance(api,e,kind,&idx,reinterpret_cast<uint64_t(*)(uint64_t,int*)>(b+FirstInst));
         auto inImage=[&](uint64_t p){for(auto& sec:sp->sections)if(p>=sec.address&&p-sec.address<sec.size)return true;return false;};
         auto inText=[&](uint64_t p){for(auto& sec:sp->sections)if(sec.executable&&p>=sec.address&&p-sec.address<sec.size)return true;return false;};
         uint64_t vt=0,act=0;
@@ -196,12 +196,12 @@ Api nativeApi(discovery::Sampler& s){
     api.body=[=](int h)->std::optional<Body>{
         auto* sl=slotOf(h);if(!sl||!api.bodyPinned)return std::nullopt;
         uint32_t id=0;uint64_t motion=0;
-        if(!findBody(sl->entity,id,motion))return std::nullopt;
+        if(!findBody(sl->entity,sl->kind,id,motion))return std::nullopt;
         sl->id=id;sl->motion=motion;Body out;if(!readMotion(motion,out))return std::nullopt;return out;};
     api.setVelocity=[=](int h,const std::array<float,3>& v,double wz){
         auto* sl=slotOf(h);if(!sl||!api.bodyPinned)return false;
         uint32_t id=0;uint64_t motion=0;Body cur;
-        if(!findBody(sl->entity,id,motion)||!readMotion(motion,cur))return false;
+        if(!findBody(sl->entity,sl->kind,id,motion)||!readMotion(motion,cur))return false;
         const float lin[3]={v[0],v[1],v[2]};const float ang[3]={cur.ang[0],cur.ang[1],float(wz)};
         for(float x:lin)if(!std::isfinite(x)||std::fabs(x)>150.0f)return false;
         reinterpret_cast<void(*)(uint32_t,const float*,const float*)>(b+SetVel)(id,lin,ang);
@@ -225,14 +225,15 @@ Api nativeApi(discovery::Sampler& s){
             }
         }
         codepatch::releasePages(blk);sl->block=0;sl->entity=0;};
-    api.own=[=](uint64_t e)->std::optional<Own>{
+    api.own=[=](uint64_t e,uint8_t kind)->std::optional<Own>{
         // the local porter's own vehicle: the 48 input bytes [vehicle+0x528]+0x08.. read twice and equal, and the chassis velocities
         uint64_t ptr=0;if(!e||!q(*sp,e+Input,ptr)||!ptr)return std::nullopt;
         Own o;uint8_t a[drivefollow::InputBytes],c[drivefollow::InputBytes];
         if(!sp->read(ptr+8,a,sizeof a)||!sp->read(ptr+8,c,sizeof c)||std::memcmp(a,c,sizeof a))return std::nullopt;
         std::memcpy(o.inputs.bytes.data(),a,sizeof a);o.inputs.bytes[47]=0;o.inputs.valid=drivefollow::inputsOk(o.inputs);
         if(!o.inputs.valid)return std::nullopt;
-        if(api.bodyPinned){uint32_t id=0;uint64_t motion=0;Body bd;if(findBody(e,id,motion)&&readMotion(motion,bd))o.body=bd;}
+        if(!api.alive(e,kind))return std::nullopt;
+        if(api.bodyPinned){uint32_t id=0;uint64_t motion=0;Body bd;if(findBody(e,kind,id,motion)&&readMotion(motion,bd))o.body=bd;}   // no motion: the inputs are still said
         return o;};
     return api;
 }
