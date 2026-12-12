@@ -2089,6 +2089,11 @@ mission id at `+0x08`, graph at `+0x10`); the graph's StartScript programs at gr
 - The area manager's area: `[image+0x7ae90e8]+0x48` (u16, 0xffff none).
 - The mission handler run: `0x33a5b50(entry, args, ret)` is entered once per message a mission graph answers; its first six bytes (`push rbx; sub rsp,0x40`) are whole instructions, so a watch-only entry jump (rel32 to an arena stub, the six bytes in a trampoline) leaves it unchanged. The mission system `[image+0x7c0aff8]` (and `0x7c0aff0`) `+0x38` is the graph service: `+8` its map (slots of 0x18: used `u32`, mission id `u64` at `+8`, graph at `+0x10`), `+0x14` the slot count; a graph holds its handler entries (0x28 each) as a count at `+0x20` and an array at `+0x28`; an entry's first qword is the handler resource, the message hash is at its `+0x20`. No handler runs in the partner's delivery-order tests, so the stream is not universal.
 
+BooleanFact (size 0x38, constructor `0x1af89c0`, vtable `0x3bbaf58`): GUID `+0x8`, reference count `+0x18`, name `+0x20`
+(empty string `0x4562cb0`), Persistent `+0x28`, DefaultValue `+0x30`. The Global value maps hold only facts that were ever set:
+the setter inserts the entry (`0x1b07580`) with the fact's GUID, and its notify (vtable `+0x98`, `0x1af96b0`) hands the object to
+the listeners. So an object in this layout can raise a fact whose resource is not loaded (`mod/storyfacts.cpp` `standIn`). Not yet run live.
+
 ## Save sections: the game's own serialization over a memory buffer
 
 **Evidence:** Static; one section run live (2026-11-12).

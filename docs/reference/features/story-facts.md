@@ -16,10 +16,13 @@ live, the FactDatabase maps from a once-a-second snapshot) and says a change to 
 The server keeps one value per fact (`world/storyfacts.h`, saved in the world file) and every game reads them all. The local
 values come from two read-only sources: the BooleanFact nodes of the loaded sequence
 networks (the cutscene follow's reader), and the Global context's bool and int value maps in the game's FactDatabase (the
-runtime's fact lists), which also hold facts that no loaded network references, such as the order facts. A fact absent from its
-map still reads its resource default in the game; that default is not known here, so the fact stays unresolved rather than
-being guessed. With `story_facts_apply` on, a game sets the differences with the game's own setters (bool set `0x1afd260`,
-integer set `0x1afce50`); a set needs a network BooleanFact object, so a map-only fact is read, not written.
+runtime's fact lists), which also hold facts that no loaded network references, such as the order facts. The maps hold only facts
+that were ever set. A boolean that only rises and is absent from a readable map has not risen in this game, so it reads 0; any
+other absent fact stays unresolved, because its resource default is not known. With `story_facts_apply` on, a game sets the differences with the game's own setters (bool set `0x1afd260`,
+integer set `0x1afce50`); the setter takes a BooleanFact object. When a loaded network holds the fact, its
+own object is used. Otherwise the mod raises a rising boolean through an object of its own in the layout of the game's constructor
+(`0x1af89c0`, pinned): the fact's GUID, its saved flag from the list and default 0. A set counts only when the game's map then
+holds the value. Scene conditions, the integer and any lowering still need the game's own object.
 
 ## Merge rules (the server)
 
@@ -39,9 +42,8 @@ digest) next to the checkpoint fields (`docs/design/group-story-state.md`).
 
 ## Not yet
 
-A fact absent from both sources is "not resolved here": the lookup does not guess a resource default. The partner's
-scene-condition walk is not ported. Writing a fact needs a
-BooleanFact object from a loaded network; the FactDatabase maps are read-only here. `puppet.storyview facts 1` (with
+A scene condition or the integer that is absent from both sources is "not resolved here": the lookup does not guess a resource
+default. The partner's scene-condition walk is not ported. Setting one needs the game's own object from a loaded network. `puppet.storyview facts 1` (with
 `puppet_probe`) logs a read-only diagnosis of a resolution pass: whether the network registry (the manager) and each resource's
 node list were readable, whether the FactDatabase's context table and the Global context's two value maps were readable, how
 many allow-list facts each source matched and their type (the first network match is named), and whether the mission context is
@@ -68,16 +70,14 @@ two resolved facts changed while the other game played. Not run: three games, `s
 
 The [story fact mirror verification](../../VERIFICATION.md#story-fact-mirror-reads) records the
 FactDatabase probe. Next check that an order step changes an allow-listed fact and the other games
-receive it. A native setter check requires a loaded BooleanFact object and known mission context
-for a success fact.
+receive it. A native setter check of a success fact requires known mission context.
 
 The dskit acceptance is `dskit smoke storyfacts TAG`: two copies on one save, `story_facts` on, the writes off in s0
 and on in s1, `story_steps` on. It reads `puppet.storyview facts 1` in both (the diagnosis and the mission context),
 then sets one F-class allow-listed fact through the lab setter `puppet.storyview "set NAME 1"` (the game's own boolean
 setter and readback) on s0 and requires the receiver's own `STORYFACTS set NAME 0 -> 1` and FactDatabase readback, once
-and still set after the stability wait; it also refuses a play fact by name. A scene that has no loaded sequence network
-BooleanFact object leaves every candidate map-only: the run is then a skip naming that blocker (drive a story cutscene
-whose network holds an allow-listed fact, then rerun).
+and still set after the stability wait; it also refuses a play fact by name. Any story point has candidates,
+because a rising fact the game never set reads 0 and can be raised.
 
 ## Tests
 

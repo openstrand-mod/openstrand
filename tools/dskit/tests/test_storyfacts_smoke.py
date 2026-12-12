@@ -53,7 +53,7 @@ class Plan(unittest.TestCase):
                      "'play_fact_refused'", "'steps_handler_ran'", "'alive'"):
             self.assertIn(name, plan['assertions'])
         self.assertTrue(any('mission context' in skip for skip in plan['skips']))
-        self.assertTrue(any('map-only' in skip for skip in plan['skips']))
+        self.assertTrue(any('read back 1' in skip for skip in plan['skips']))
 
     def test_switches_and_refusals(self):
         code, plan = dry(STORYFACTS_SAVE='full --only autosave6', STORYFACTS_STABLE_S='10',
@@ -108,6 +108,10 @@ class Parsers(unittest.TestCase):
                     dict(idx=1, name=SECOND, group='0', here='1', note=''),
                     dict(idx=2, name='ldfp_00020_success', group='0', here='0', note='')]
         self.assertEqual(smoke.choose_candidates(describe, allow, 8), [CHOICE])
+        describe[0]['group'] = '?'   # never said by anyone: still a candidate; raised in the group: not one
+        self.assertEqual(smoke.choose_candidates(describe, allow, 8), [CHOICE])
+        describe[0]['group'] = '1'
+        self.assertEqual(smoke.choose_candidates(describe, allow, 8), [])
 
     def test_steps(self):
         rows = [dict(name='Host Sam', mission=10, message=588835585)]
@@ -213,7 +217,7 @@ class Scenario(unittest.TestCase):
         self.assertEqual(code, 0, report.get('error'))
         self.assertEqual(report['outcome'], 'skipped')
         self.assertEqual(report['skipped']['kind'], 'fact_not_settable')
-        self.assertIn('map-only', report['skipped']['why'])
+        self.assertIn('read back 1', report['skipped']['why'])
 
     def test_mission_context_unavailable_is_a_skip(self):
         report, code = run(world(mission_context='unavailable'))

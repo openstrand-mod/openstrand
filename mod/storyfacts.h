@@ -33,7 +33,7 @@ namespace mod::storyfacts {
 // ---- The list ---------------------------------------------------------------------------------------------------------
 enum Cls:int {C=0,P=1,F=2,G=3};
 struct Info {
-    int idx=-1;const char* name="";bool isInt=false;int cls=C;bool rising=false;int64_t id=0;
+    int idx=-1;const char* name="";bool isInt=false;int cls=C;bool rising=false;bool persistent=false;int64_t id=0;   // persistent: the game keeps it in the save
     bool success=false;int mission=-1;     // an order's "success" fact (_success, _sucsses, _cleared, mission_success, porter_rescued) and the mission folder number its name carries (NOT an order display number)
     bool multiMission=false;               // true when the name lists more than one mission (e.g. ldfp_00590_530_540_560_cleared): refused for single-order classification
     uint64_t orderId=0;                    // verified exact native DSMissionInfo order-record id (+0x38), or 0 when unverified
@@ -47,8 +47,7 @@ int indexOfGuid(const uint8_t* guid16);    // -1 not on the list
 // ---- The lab's exact fact setter (acceptance instrumentation, lab builds only) ----------------------------------------
 // `puppet.storyview "set NAME VALUE"` sets one fact of the allow-list through the game's own boolean setter and reads
 // it back (mod/mod_runtime_storystate.cpp). It refuses a name that is not on the list (a play fact is not, so it can
-// never be set this way), a value outside the fact's range, and a fact that has no loaded sequence network BooleanFact
-// object (the FactDatabase maps are read-only). The mirror then sees the local change and says it like any other.
+// never be set this way), a value outside the fact's range, and a fact the resolver cannot set (Resolver::set). The mirror then sees the local change and says it like any other.
 struct LabSet {int idx=-1;int value=0;};
 bool parseLabSet(const char* args,LabSet& out,std::string& why);
 bool successName(const char* name);        // C15 of the partner: a mission's success-class fact (including the game's _sucsses spelling)
@@ -196,6 +195,13 @@ private:
 // switches the native part off, with one line in the log. (The bool pair is cutfollow.h's; the integer pair is from
 // Stranded Together story_jump.cpp, read in the RE atlas: get(db, ctx, IntegerFact*) -> i32, set(db, ctx, IntegerFact*, i32).)
 constexpr uint64_t IntGet=0x1afc710,IntSet=0x1afce50;
+// A BooleanFact of the mod's own (StandIn), for a fact whose resource no loaded network holds. The setter (0x1afd260) reads the
+// fact's GUID, persistent flag and default, and its notify (vtable +0x98, 0x1af96b0) hands the object to the listeners; the
+// layout is the constructor's (0x1af89c0, pinned). The reference count starts so high that no release can free it.
+constexpr uint64_t BoolFactCtor=0x1af89c0,EmptyString=0x4562cb0;
+constexpr size_t StandInBytes=0x38;constexpr uint32_t StandInRefs=0x10000000;
+using StandIn=std::array<uint8_t,StandInBytes>;
+StandIn standIn(uint64_t imageBase,const Info&);
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
 struct Api {
@@ -203,6 +209,7 @@ struct Api {
     std::function<bool(uint64_t fact,bool v)> setBool;
     std::function<int64_t(uint64_t fact)> getInt;              // INT64_MIN failed
     std::function<bool(uint64_t fact,int32_t v)> setInt;
+    std::function<uint64_t(const Info&)> standIn;              // the address of this fact's StandIn, kept for the life of the game; 0 none
 };
 Api nativeApi(const discovery::Sampler&);   // throws when verify fails or off Windows
 // Read one BooleanFact's value by its 16-byte resource GUID from the FactDatabase Global context's bool value map: the
@@ -214,14 +221,15 @@ int readBoolFact(const discovery::Sampler&,const uint8_t guid16[16],int absent);
 // Finds the fact objects of the allow-list in the loaded sequence networks (the BooleanFact nodes of their resources, cutfollow.h's
 // registry), checks each before every use (its class vtable and GUID), and reads and sets through the Api. It also reads the
 // Global context's FactDatabase value maps directly (read-only): those maps are the runtime's fact lists, and they hold the
-// order and other story facts that no loaded sequence network references. Integer facts come from the integer map. A fact the
-// maps do not hold (it still reads its resource default in the game) stays "not resolved here": no default offset is guessed.
+// order and other story facts that no loaded sequence network references. Integer facts come from the integer map. The map holds
+// only facts that were ever set: a boolean that only rises and is not in a readable map has not risen here, so it reads 0.
+// Any other absent fact stays "not resolved here": its resource default is not known.
 class Resolver {
 public:
     Resolver(cutfollow::Reader& reader,Api api,const discovery::Sampler& s):reader_(&reader),api_(std::move(api)),s_(&s){}
     void refresh();                         // the registry and the maps, at most once a second by the caller
     Look read(int idx);
-    bool set(int idx,int value);            // only a network BooleanFact object: the maps are read-only
+    bool set(int idx,int value);            // through the network's own BooleanFact, else a StandIn (only to raise a rising boolean)
     int resolved() const;                   // the network facts and the map facts, the union
     // Why this game resolves what it does, read-only (no set and no game write): the loaded networks, resources, nodes and
     // fact objects, the FactDatabase global context's two value maps, the allow-list matches split by type, and
@@ -246,11 +254,12 @@ public:
     Diagnosis diagnose(const MissionContext& mission) const;
 private:
     struct MapSource {
-        bool database=false,context=false,readable=false;
+        bool database=false,context=false,readable=false,bools=false;   // bools: the boolean map itself was read
         int boolEntries=0,intEntries=0;
         std::map<int,int> values;            // allow-list index -> value read from the global context's maps
     };
     MapSource readMaps() const;              // one bounded, validated, read-only pass over the two maps
+    void refreshMaps();
     bool valid(int idx,uint64_t fact) const;
     cutfollow::Reader* reader_;Api api_;const discovery::Sampler* s_;
     std::map<int,uint64_t> fact_;

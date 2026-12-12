@@ -13,8 +13,9 @@ Stages (each depends on the one before; a missing proof is a documented skip, ne
          lines (each fact's group and local value) are kept. No fact is written in this stage.
   set    one exact fact: from the F-class facts both copies resolve at 0, the smoke calls the lab setter
          (`puppet.storyview "set NAME 1"`, the game's own boolean setter and readback) on s0, one candidate after the
-         other (bounded) until one reads back 1. A fact with no loaded sequence network BooleanFact object fails with
-         the mod's own `failed` line and the next candidate is tried. The chosen fact must then be said to the server,
+         other (bounded) until one reads back 1. The FactDatabase holds only facts that were ever set; the mod reads
+         an absent rising fact as 0 and raises it through a fact object of its own, so any story point has candidates.
+         A fact that does not read back fails with the mod's own `failed` line and the next candidate is tried. The chosen fact must then be said to the server,
          set ONCE by s1 through its own native setter (`STORYFACTS set NAME 0 -> 1`), read back 1 in s1's FactDatabase
          after a bounded settle, still be 1 after the stability wait, and s0 (writes off) must never set it. A play fact
          (`ldfp_00270_progress_nuclear_event`) must be refused by name: play facts are never mirrored.
@@ -127,9 +128,7 @@ def plan_extra():
                          settle='STORYFACTS_SETTLE_S', stable='STORYFACTS_STABLE_S', steps_wait='STORYFACTS_STEPS_WAIT_S',
                          candidates='STORYFACTS_MAX_CANDIDATES'),
                 skips=['no fact mirror (STORYFACTS unavailable)', 'the mission context is unavailable (the static order '
-                       'table was not read)', 'no F-class fact resolves at 0 to try', 'every candidate is map-only: no '
-                       'loaded sequence network BooleanFact object exists in this scene, so the native setter cannot be '
-                       'proven (drive a story cutscene whose network holds an allow-listed fact, then rerun)',
+                       'table was not read)', 'no F-class fact reads 0 to try', 'no candidate read back 1 after the native setter',
                        'no allow-listed fact changed: nothing was said or set', 'the order start fired no mission handler'])
 
 
@@ -199,13 +198,14 @@ def step_players(text):
 
 
 def choose_candidates(describe, allow, limit):
-    """F-class allow-list facts both copies resolve at 0, one name once, in a stable order (the sender's world decides)."""
+    """F-class allow-list facts the sender reads at 0 and the group does not hold raised (0, or `?`: never said), in a
+    stable order."""
     out = []
     for row in describe:
         info = allow.get(row['name'])
         if not info or info['cls'] != 'F' or info['is_int']:
             continue
-        if row['here'] != '0' or row['group'] != '0':
+        if row['here'] != '0' or row['group'] not in ('0', '?'):
             continue
         if row['name'] not in out:
             out.append(row['name'])
@@ -324,8 +324,7 @@ def run():
         report['candidates'] = candidates
         if not candidates:
             raise SkipPremise('no_candidate_fact',
-                              'no F-class allow-listed fact resolves at 0 in s0 here: nothing can be raised without '
-                              'inventing a fact; check the resolved/describe lines in facts', report['facts'])
+                              'no F-class allow-listed fact reads 0 in s0 here: nothing can be raised; check the resolved/describe lines in facts', report['facts'])
         attempts, chosen = [], None
         for name in candidates:
             mark = len(texts[0])
@@ -340,9 +339,7 @@ def run():
         report['set_attempts'] = attempts
         if chosen is None:
             storyview(0, 'set', PLAY_FACT, '1', wait=s['set_wait_s'])   # the play-fact refusal is still checked below
-            why = 'every candidate is map-only: no loaded sequence network BooleanFact object exists in this scene, so ' \
-                  'the native setter cannot be proven (drive a story cutscene whose network holds an allow-listed fact, ' \
-                  'then rerun)'
+            why = 'no candidate read back 1 after the native setter: see set_attempts'
             raise SkipPremise('fact_not_settable', why, attempts)
         report['chosen_fact'] = chosen
         live.check('fact_set_on_sender', True)

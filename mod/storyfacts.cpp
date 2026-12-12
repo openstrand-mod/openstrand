@@ -14,8 +14,8 @@ namespace sc=st::storycat;
 namespace {
 // The FactDatabase's Global-context value maps: the same open-addressed tables the game's own bool (0x1afcc10) and integer
 // (0x1afc710) getters use (mod/game_offsets.md, "Story progress"). The resolver's bounded, read-only pass reads only the
-// documented offsets; an absent key reads as the fact resource's default in the game, which is not known here, so it stays
-// unresolved instead of being guessed.
+// documented offsets; an absent key reads as the fact resource's default in the game, which is known only for a rising
+// boolean (Resolver::read).
 constexpr uint32_t FactMapMax=4096;
 constexpr uint64_t DbContexts=0x20,DbContextCapacity=0x2c,DbContextStride=0x20,DbContextGuid=8,DbContextRecord=0x18;
 constexpr uint64_t CtxBoolMap=0xb0,CtxBoolCapacity=0xbc,CtxIntMap=0x50,CtxIntCapacity=0x5c;
@@ -72,7 +72,7 @@ const char* missionRefusalWhy(MissionVerdict v){
 std::vector<Info> build(){
     std::vector<Info> out;
     for(int i=0;i<sc::kMFactCount;++i){
-        const sc::MFactRow& r=sc::kMirrorFacts[i];Info x;x.idx=i;x.name=r.name;x.isInt=r.kind==sc::kMFactInt;x.cls=r.cls;x.rising=r.rising!=0;
+        const sc::MFactRow& r=sc::kMirrorFacts[i];Info x;x.idx=i;x.name=r.name;x.isInt=r.kind==sc::kMFactInt;x.cls=r.cls;x.rising=r.rising!=0;x.persistent=r.persistent!=0;
         std::memcpy(x.guid.data(),r.guid,16);x.id=world::storyfacts::keyOfGuid(r.guid);
         x.success=r.cls!=C&&successName(r.name);x.mission=missionOfName(r.name);
         x.multiMission=multiMissionName(r.name);
@@ -646,8 +646,20 @@ const codepins::Table& pins(){
         codepins::Table x=cutfollow::pins();
         x.push_back({"FactDatabase int get",IntGet,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x18,0x48,0x8b,0xf9,0x48,0x8b,0xcb,0x49,0x8b,0xf0,0x48,0x8b,0xea,0xff,0x15,-1,-1,-1,-1,0x84,0xc0,0x75,0x09,0x48,0x8b,0xcb}});
         x.push_back({"FactDatabase int set",IntSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40,0x48,0x8d,0x59,0x18,0x44,0x89,0x4c,0x24,0x38,0x48,0x8b,0xe9,0xc6,0x44,0x24,0x30,0x00}});
+        x.push_back({"BooleanFact constructor",BoolFactCtor,{0x48,0x85,0xd2,0x74,0x36,0x48,0xc7,0x42,0x08,0,0,0,0,0x48,0x8d,0x05,0xdc,0xa2,0xa6,0x02,0xc7,0x42,0x10,0,0,0,0,0x48,0xc7,0x42,0x14,0,0,0,0,0x48,0x89,0x42,0x20,0x48,0x8d,0x05,0x6a,0x25,0x0c,0x02,0x48,0x89,0x02,0x66,0xc7,0x42,0x28,0x00,0x01,0xc6,0x42,0x30,0x00,0xc3}});
         return x;}();
     return t;
+}
+StandIn standIn(uint64_t imageBase,const Info& f){
+    StandIn o{};
+    auto q=[&](size_t at,uint64_t v){std::memcpy(o.data()+at,&v,8);};
+    q(0,imageBase+cutfollow::BoolFactVtable);std::memcpy(o.data()+cutfollow::FactGuid,f.guid.data(),16);
+    std::memcpy(o.data()+0x18,&StandInRefs,4);q(0x20,imageBase+EmptyString);
+#ifndef MUTANT_FACTS_STANDIN_SAVED
+    o[0x28]=f.persistent?1:0;   // Fact.Persistent: a saved fact lasts in this player's own save
+#endif
+    o[0x29]=1;o[0x30]=0;        // as the constructor leaves them; DefaultValue 0: a rising fact starts low
+    return o;
 }
 std::string verify(const discovery::Sampler& s){
     static codepins::Once once;
@@ -662,6 +674,12 @@ Api nativeApi(const discovery::Sampler& s){
     auto db=[B]()->uint64_t{return *reinterpret_cast<uint64_t*>(B+cutfollow::FactDatabase);};
     a.getBool=[B,db](uint64_t fact){const uint64_t d=db();if(!d||!fact)return -1;return reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+cutfollow::BoolGet)(d,B+cutfollow::FactContext,fact)?1:0;};
     a.setBool=[B,db](uint64_t fact,bool v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+cutfollow::BoolSet)(d,B+cutfollow::FactContext,fact,v?1:0);return true;};
+    a.standIn=[B](const Info& f)->uint64_t{   // one for each fact, never freed: a listener may hold the pointer after the call
+        alignas(16) static std::array<std::array<uint8_t,64>,512> kept;static std::array<bool,512> made{};
+        if(f.idx<0||size_t(f.idx)>=kept.size())return 0;
+        auto& k=kept[size_t(f.idx)];
+        if(!made[size_t(f.idx)]){const StandIn o=standIn(B,f);std::memcpy(k.data(),o.data(),o.size());made[size_t(f.idx)]=true;}
+        return reinterpret_cast<uint64_t>(k.data());};
     a.getInt=[B,db](uint64_t fact)->int64_t{const uint64_t d=db();if(!d||!fact)return INT64_MIN;return reinterpret_cast<int32_t(*)(uint64_t,uint64_t,uint64_t)>(B+IntGet)(d,B+cutfollow::FactContext,fact);};
     a.setInt=[B,db](uint64_t fact,int32_t v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,int32_t)>(B+IntSet)(d,B+cutfollow::FactContext,fact,v);return true;};
     return a;
@@ -697,7 +715,7 @@ Resolver::MapSource Resolver::readMaps() const{
            !s_->read(context+capOff,&n,4)||n==0||n>FactMapMax||(n&(n-1))!=0)return;
         std::vector<uint8_t> rows(size_t(n)*FactMapStride);
         if(!s_->read(entries,rows.data(),rows.size()))return;
-        m.readable=true;
+        m.readable=true;if(!integer)m.bools=true;
         for(uint32_t i=0;i<n;++i){
             const uint8_t* e=rows.data()+size_t(i)*FactMapStride;
             if(load32(e)==0)continue;                                  // an empty slot
@@ -754,7 +772,9 @@ void Resolver::refresh(){
     for(int i=0;i<count();++i){
         if(info(i).isInt)continue;
         auto f=facts.find(info(i).guid);if(f!=facts.end())now[i]=f->second;}
-    fact_.swap(now);
+    fact_.swap(now);refreshMaps();
+}
+void Resolver::refreshMaps(){
 #ifndef MUTANT_FACTS_MAPS
     MapSource maps=readMaps();
     // A good pass (the Global context and at least one value map were read, empty or not) replaces the snapshot. A pass
@@ -773,7 +793,12 @@ Look Resolver::read(int idx){
         const int v=api_.getBool(f->second);
         if(v>=0){l.known=true;l.value=v;return l;}}
     auto m=map_.values.find(idx);
-    if(m!=map_.values.end()){l.known=true;l.value=m->second;}
+    if(m!=map_.values.end()){l.known=true;l.value=m->second;return l;}
+#ifndef MUTANT_FACTS_ABSENT_TWOWAY
+    if(map_.bools&&idx>=0&&idx<count()&&!info(idx).isInt&&info(idx).rising){l.known=true;l.value=0;}
+#else
+    if(map_.bools&&idx>=0&&idx<count()){l.known=true;l.value=0;}
+#endif
     return l;
 }
 int Resolver::resolved() const{
@@ -783,8 +808,19 @@ int Resolver::resolved() const{
 }
 bool Resolver::set(int idx,int value){
     auto f=fact_.find(idx);
-    if(f==fact_.end()||!valid(idx,f->second)||!api_.setBool||(value!=0&&value!=1))return false;
-    return api_.setBool(f->second,value==1);
+    if(!api_.setBool||(value!=0&&value!=1))return false;
+    if(f!=fact_.end()&&valid(idx,f->second))return api_.setBool(f->second,value==1);
+    // No object of the game's here: only a readable map that shows the rising fact low may be raised, through our own.
+    if(idx<0||idx>=count()||!api_.standIn)return false;
+    const Info& x=info(idx);
+    if(x.isInt||!map_.bools)return false;
+#ifndef MUTANT_FACTS_STANDIN_RISING
+    if(!x.rising||value!=1)return false;
+#endif
+    const uint64_t own=api_.standIn(x);
+    if(!own||!api_.setBool(own,value==1))return false;
+    refreshMaps();   // read back from the game's map, not assumed
+    return read(idx).value==value;
 }
 Resolver::Diagnosis Resolver::diagnose(const MissionContext& mission) const{
     Diagnosis d=diagnose(mission.available());

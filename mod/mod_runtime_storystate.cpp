@@ -93,7 +93,7 @@ void Runtime::tickStoryView(){
     if(mod::commands::arguments(text,"print",stamp)){note(("STORYSTATE "+storyStateDocument().dump()+"\n").c_str());return;}
     // The lab's exact fact setter (storyfacts.h parseLabSet): ONE fact of the allow-list through the game's own boolean
     // setter, read back. Refused for a name not on the list (a play fact is never mirrored), a value out of range, or a
-    // fact with no loaded sequence network BooleanFact object (the FactDatabase maps are read-only). Acceptance
+    // fact the resolver cannot set (no object of the game's here, and not a rising boolean to raise). Acceptance
     // instrumentation only: nothing in a normal game calls it.
     if(auto args=mod::commands::arguments(text,"set",stamp)){
         if(!sfResolver){note("STORYFACTS lab set: no resolver here (the story fact mirror is off: see the STORYFACTS lines)\n");return;}
@@ -106,7 +106,7 @@ void Runtime::tickStoryView(){
         o<<"STORYFACTS lab set "<<mod::storyfacts::info(set.idx).name<<" "
          <<(before.known?std::to_string(before.value):std::string("?"))<<" -> "<<set.value
          <<", reads "<<(after.known?std::to_string(after.value):std::string("?"))
-         <<(ok?"":" (failed: no loaded sequence network BooleanFact object here; the FactDatabase maps are read-only)")<<"\n";
+         <<(ok?"":" (failed: no BooleanFact object of the game's here, and not a rising boolean to raise)")<<"\n";
         note(o.str().c_str());
         return;}
     // The resolution diagnosis: the network failure classes (missing manager/list, a wrong-typed first match), the

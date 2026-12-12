@@ -299,34 +299,51 @@ void resolver(){
     Fake h;h.setup(p);Reader reader3(h.sampler);Resolver r3(reader3,api,h.sampler);h.deny(h.base+cf::NetRegistry,8);r3.refresh();CHECK(r3.resolved()==0);
     const int gi=firstWhere([](const Info& x){return x.isInt;});Fake k;k.setup(gi);Reader reader4(k.sampler);Resolver r4(reader4,api,k.sampler);r4.refresh();CHECK(r4.resolved()==0);
     // The FactDatabase's global-context maps are the second source: a bool fact no loaded network references and the
-    // integer fact resolve from them; the network's own object still wins; an absent key stays unknown (its default is not
-    // guessed) and the maps are read-only.
+    // integer fact resolve from them; the network's own object still wins; a rising boolean the map does not hold has not
+    // risen (0), any other absent fact stays unknown, and without a fact object of our own nothing is set.
     Api anyApi;anyApi.getBool=[&](uint64_t a){return a?0:-1;};anyApi.setBool=[&](uint64_t,uint64_t){return false;};
     const int absent=firstP(1);
     {Fake m;m.setup(p);m.setupMaps(p,1,gi,7);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
      CHECK(rm.resolved()==2);
      auto x=rm.read(p);CHECK(x.known&&x.value==0);                                  // the network BooleanFact wins over the map
      x=rm.read(gi);CHECK(x.known&&x.value==7);                                      // the integer map resolves an integer fact
-     CHECK(!rm.read(absent).known&&!rm.set(absent,1));}
+     x=rm.read(absent);CHECK(x.known&&x.value==0&&!rm.set(absent,1));}
     {Fake m;m.setup(p);m.setupMaps(absent,1,gi,7);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
      auto x=rm.read(absent);CHECK(x.known&&x.value==1);                             // a fact no loaded network references
-     CHECK(!rm.read(firstP(2)).known);
+     x=rm.read(firstP(2));CHECK(x.known&&x.value==0);
+     const int scene=firstWhere([](const Info& y){return y.cls==C;});CHECK(!rm.read(scene).known);      // a two-way fact's default is not known
      auto d=rm.diagnose(false);CHECK(d.database&&d.context&&d.mapResolved==2&&d.boolEntries==1&&d.intEntries==1);
      CHECK(d.detail.find("FactDatabase global maps")!=std::string::npos);}
     {Fake m;m.setupMaps(absent,1,gi,7);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
      CHECK(rm.resolved()==2);
      auto d=rm.diagnose(false);CHECK(d.category==std::string("resolved")&&!d.manager&&d.mapResolved==2);}
+    // A fact no loaded network holds is raised through our own object, in the constructor's layout, and read back from the map.
+    {Fake m;m.setup(p);m.setupMaps(-1,0,gi,7);Reader rd(m.sampler);StandIn last{};int calls=0;bool stores=true;
+     Api own;own.getBool=[&](uint64_t){return 0;};
+     own.standIn=[&](const Info& y){last=standIn(m.base,y);return uint64_t(0xabc0);};
+     own.setBool=[&](uint64_t a,bool v){++calls;if(a!=0xabc0)return false;if(stores){m.put(m.boolMap,uint32_t(0x80000002));m.put_bytes(m.boolMap+4,last.data()+8,16);m.put(m.boolMap+0x14,uint8_t(v));}return true;};
+     Resolver rm(rd,own,m.sampler);CHECK(!rm.set(absent,1)&&calls==0);                                  // the map was not read yet
+     rm.refresh();
+     const int scene=firstWhere([](const Info& y){return y.cls==C;});
+     CHECK(!rm.set(absent,0)&&!rm.set(scene,1)&&!rm.set(gi,1)&&!rm.set(-1,1)&&!rm.set(count(),1)&&calls==0);   // never lowered, never a scene condition or an integer
+     stores=false;CHECK(!rm.set(absent,1)&&calls==1);                                                  // the game did not take it: not set
+     stores=true;CHECK(rm.set(absent,1)&&calls==2&&rm.read(absent).value==1);
+     uint64_t vt=0,text=0;uint32_t refs=0;std::memcpy(&vt,last.data(),8);std::memcpy(&refs,last.data()+0x18,4);std::memcpy(&text,last.data()+0x20,8);
+     CHECK(vt==m.base+cf::BoolFactVtable&&text==m.base+EmptyString&&refs==StandInRefs&&last[0x29]==1&&last[0x30]==0);
+     CHECK(std::memcmp(last.data()+8,info(absent).guid.data(),16)==0);
+     int saved=0,kept=0;for(int i=0;i<count();++i){const auto o=standIn(m.base,info(i));CHECK(o[0x28]==(info(i).persistent?1:0));++(info(i).persistent?saved:kept);}
+     CHECK(saved>0&&kept>0);}
     // A broken map header, a missing database and an empty (hash zero) slot resolve nothing extra.
     {Fake m;m.setup(p);m.setupMaps(absent,1,gi,7);m.put(m.db+0x2c,uint32_t(3));Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
      CHECK(rm.resolved()==1&&!rm.read(absent).known&&!rm.read(gi).known);}
     {Fake m;m.setup(p);m.setupMaps(absent,1,gi,7);m.deny(m.db+0x20,8);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
      CHECK(rm.resolved()==1&&!rm.read(absent).known);}
     {Fake m;m.setupMaps(absent,1,gi,7);m.put(m.boolMap,uint32_t(0));Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
-     CHECK(rm.resolved()==1&&!rm.read(absent).known&&rm.read(gi).known);}
+     CHECK(rm.resolved()==1&&rm.read(absent).value==0&&rm.read(gi).known);}   // the emptied slot's 1 is not read
     {Fake m;m.setupMaps(-1,0,-1,0);m.put(m.intMap,uint32_t(0x80000004));m.put_bytes(m.intMap+4,info(absent).guid.data(),16);m.put(m.intMap+0x14,uint32_t(1));
-     Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();CHECK(rm.resolved()==0&&!rm.read(absent).known);}
-    // The pins: the cutscene follow's four and the integer pair.
-    CHECK(pins().size()==6);Fake z;CHECK(!verify(z.sampler).empty());
+     Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();CHECK(rm.resolved()==0&&rm.read(absent).value==0);}   // a boolean in the integer map is not taken
+    // The pins: the cutscene follow's four, the integer pair and the fact constructor.
+    CHECK(pins().size()==7);Fake z;CHECK(!verify(z.sampler).empty());
 #ifndef _WIN32
     bool threw=false;try{nativeApi(z.sampler);}catch(const std::exception&){threw=true;}CHECK(threw);
 #endif
