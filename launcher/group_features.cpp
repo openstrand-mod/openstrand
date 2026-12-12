@@ -229,7 +229,12 @@ std::string groupChoicesConfig(const Session& s) {
         json+=",\"group_boss_higgs\":true,\"group_boss_cliff\":true";
 #endif
     }
-    if(c.enemyAuthority&&others&&token)json+=",\"group_enemy_authority\":true";
+    if(c.enemyAuthority&&others&&token){json+=",\"group_enemy_authority\":true";
+#ifndef MUTANT_CHOICES_ENEMY_APPLY
+        // with it: a tie-up counts in the game that runs the MULE, and enemies notice, aim at and chase every player
+        json+=",\"group_enemy_restrain\":true,\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true";
+#endif
+    }
 #else
     if(c.spectate)json+=",\"spectate\":true";
     if(c.storyBosses)json+=",\"group_bosses\":true,\"group_boss_higgs\":true,\"group_boss_cliff\":true";
@@ -264,6 +269,9 @@ std::string groupChoicesConfig(const Session& s) {
             met=false;
 #endif
             if(met)json+=",\""+k+"\":true";
+#ifndef MUTANT_CHOICES_DRIVE_APPLY
+            if(met&&others&&k=="parked_vehicles")json+=",\"vehicle_drive_apply\":true";   // the others' vehicles as real ones; the mod needs the parked vehicles for it
+#endif
         }
     }
 #ifndef MUTANT_CHOICES_BODY_DEFAULT

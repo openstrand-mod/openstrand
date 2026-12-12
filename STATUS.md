@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 26 | 49 | 0 | 75 |
+| [New — please test](#new--please-test) | 0 | 29 | 46 | 0 | 75 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 31 | 33 | 18 | 82 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 29 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 65 | 82 | 18 | 208 |
+| All | 43 | 72 | 75 | 18 | 208 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -79,7 +79,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-orders"></a>Orders taken together (`group_orders`) | <a id="both-orders"></a>Both | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="group-together"></a>Deliveries made together (`group_together`) | Both | In development | — | [record](docs/VERIFICATION.md#deliveries-made-together-in-group-play) |
 | <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | <a id="both-enemies"></a>Both | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
-| <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#mule-camp-authority-and-copies) |
+| <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#mule-camp-authority-and-copies) |
 | <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Both | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
 | <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
 | <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
@@ -96,14 +96,14 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`) | Story (shared) | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#story-cutscenes-started-together) |
 | <a id="story-steps"></a>Mission steps said as a story event stream (`story_steps`) | Story (shared) | In development | — | [reference](docs/reference/features/story-steps.md#live-checks) |
 | <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#story-fact-mirror-reads) |
-| <a id="order-gate"></a>Order gate: the server decides who leads a story order (`order_gate`, `order_gate_apply`, `order_gate_wide_s`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-story-order-claim-gate) |
-| <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#cuff-order-visibility) |
+| <a id="order-gate"></a>Order gate: the server decides who leads a story order (`order_gate`, `order_gate_apply`, `order_gate_wide_s`) | Story (shared) | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#shared-story-order-claim-gate) |
+| <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`) | Story (shared) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#cuff-order-visibility) |
 | <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#held-item-replication) |
-| <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | In development | — | [record](docs/VERIFICATION.md#gear-looks-and-bb-pod-lighting) |
+| <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#gear-looks-and-bb-pod-lighting) |
 | <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |
 | <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
 | <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
@@ -239,11 +239,11 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | In development | — | [reference](docs/reference/features/shot-sync.md#hostile-damage-on-our-sam) |
 | <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
-| <a id="others-collision"></a>Other players' bodies stop you (`others_collision`) | Both | In development | — | [record](docs/VERIFICATION.md#collision-with-other-players) |
-| <a id="ride-camera"></a>A passenger's camera follows the vehicle (`ride_camera`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
-| <a id="save-guard"></a>A save never records a rider at the seat (`save_guard`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="others-collision"></a>Other players' bodies stop you (`others_collision`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#collision-with-other-players) |
+| <a id="ride-camera"></a>A passenger's camera follows the vehicle (`ride_camera`) | Both | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="save-guard"></a>A save never records a rider at the seat (`save_guard`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
-| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#other-players-sound-and-voice) |
+| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#other-players-sound-and-voice) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
 | <a id="free-build"></a>Free build (rule `free_build`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
@@ -252,7 +252,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="collections-without-server"></a>Collections without a server | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="collections-loadouts"></a>Collections of cargo and equipment loadouts | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="received-respect-own"></a>Received structures that respect the player's own structures | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
-| <a id="group-enemy-perceive"></a>Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet) | Both | In development (built and wired to the tick, tested without the game, nothing written to the game by default) | — | [record](docs/VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
+| <a id="group-enemy-perceive"></a>Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet) | Both | Experimental (stage 1: noticed, not yet aimed at) | 2026-12-13 | [record](docs/VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | <a id="remote-delivery"></a>Delivering an order's cargo in the game that owns the order, with no terminal | Both | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#remote-delivery-through-the-terminal-chain) |
 | <a id="shelf-move-hook"></a>A veto on the cargo menu's move for shelves the case ledger controls | Both | In development | — | [record](docs/VERIFICATION.md#cargo-menu-private-locker-veto) |
 | <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |

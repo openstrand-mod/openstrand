@@ -1,7 +1,7 @@
 # Driven vehicles of other players (`vehicle_drive`, `vehicle_drive_apply`)
 
 Status: Experimental. See [STATUS.md](../../../STATUS.md). `vehicle_drive` sends driver and chassis samples by default.
-`vehicle_drive_apply` enables the native follower and is off by default.
+`vehicle_drive_apply` enables the native follower; the launcher writes it in a group with Vehicles left for the others on.
 
 ## What main does for another player's vehicle today
 

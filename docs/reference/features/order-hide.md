@@ -4,7 +4,7 @@ The cuff's order list follows the group: hiding an order in one game hides it in
 server side: [server-api.md](../server-api.md#world-events) (kind `orderhide`). Status: In development, see [STATUS.md](../../../STATUS.md).
 The hidden getter 0x1433423D0, setter 0x143344CE0 and marker refresh 0x1433E1270 come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/order_relay.cpp`), re-made for many players. Credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration: `order_hide` (on; needs the notice token), `order_hide_apply` (off until a live run proves the setter).
+Configuration: `order_hide` (on; needs the notice token), `order_hide_apply` (the setter; on in the launcher's group play).
 
 ## What it does
 

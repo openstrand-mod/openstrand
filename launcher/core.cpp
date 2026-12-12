@@ -166,6 +166,12 @@ std::string config(const Session& s) {
             // What other players wear and carry, on their bodies (../mod/README.md, "Other players' gear and carried cases").
             +",\"others_gear\":true,\"others_looks\":true,\"others_held\":true,\"others_gearlooks\":true,\"others_carry\":"+std::to_string(GroupCarried)
 #endif
+#ifndef MUTANT_GROUP_NO_APPLY
+            // The parts that change the game, each proven in a live run: gear looks and the BB light, held props, steps and
+            // voice from the others' bodies, and the grenades they throw (../docs/reference/features/others.md, sound-sync.md).
+            +",\"others_gearlooks_apply\":true,\"others_held_apply\":true,\"others_sound_apply\":true,\"others_voice_apply\":true"
+            +",\"throw_send\":true,\"throw_props_apply\":true"
+#endif
             +",\"relay\":\""+relayAddress(s)+"\",\"relay_key\":\""+key+"\",\"player_id\":"+std::to_string(s.playerId)
 #ifndef MUTANT_GROUP_PAIRS
             +",\"relay_mode\":\"broadcast\""   // publish once, the server copies to everyone near (../mod/README.md, "The broadcast mode")
@@ -188,7 +194,7 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_VEHICLES
             +",\"others_vehicles\":true"   // other players' trucks and bikes, and riding along (J)
             +",\"others_carts\":true"      // the floating carriers other players tow
-            +",\"others_collision\":true,\"ride_camera\":true,\"save_guard\":true"   // other players' bodies stop you, a passenger's ride camera, no save while riding (../mod/collide.h, ridecam.h, saveguard.h; not run live)
+            +",\"others_collision\":true,\"ride_camera\":true,\"save_guard\":true"   // other players' bodies stop you, a passenger's ride camera, no save while riding (../mod/collide.h, ridecam.h, saveguard.h)
 #endif
 #if !defined(MUTANT_GROUP_NO_PINGS)&&!defined(MUTANT_GROUP_PAIRS)   // pings need the broadcast mode: the mod refuses them over pairs
             +",\"group_pings\":true"   // B pings where this porter stands, L likes the nearest player, through the relay
@@ -206,6 +212,9 @@ std::string config(const Session& s) {
 #endif
 #ifndef MUTANT_GROUP_NO_ORDERS
                 +",\"group_orders\":true"   // standard orders taken together by the players at one terminal
+#endif
+#ifndef MUTANT_GROUP_NO_ORDER_APPLY
+                +",\"order_gate_apply\":true,\"order_hide_apply\":true"   // one player leads a story order, and the cuff's order list follows the group
 #endif
 #if !defined(MUTANT_GROUP_NO_TOGETHER)&&!defined(MUTANT_GROUP_PAIRS)
                 +",\"group_together\":true"   // deliveries made with players near credited; the server's rule `together` decides

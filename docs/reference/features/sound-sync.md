@@ -4,7 +4,7 @@ How other players' footsteps, gear sounds and voice lines are heard from their d
 repository root; a file name without a folder is in `mod/`. Configuration keys: [configuration.md](../configuration.md). Wire: [wire-protocol.md](../wire-protocol.md#sound-and-voice-sound).
 Status: [STATUS.md](../../../STATUS.md).
 
-Configuration: `others_sound`, `others_voice` (on by default), `others_sound_apply`, `others_voice_apply` (native writes, off until a live run proves them).
+Configuration: `others_sound`, `others_voice` (on by default), `others_sound_apply`, `others_voice_apply` (native writes, on in the launcher's group play).
 
 Built and tested without a game. Nothing here has run in the game. Design from Stranded Together's sound and voice mirrors (`partner_sound.cpp`,
 `partner_voice.cpp`, `self_voice.cpp`, same game build), rebuilt for many players and for a server that culls by distance.

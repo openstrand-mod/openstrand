@@ -4,7 +4,7 @@ In a shared story the server decides who leads a main or sub order, so two games
 server side: [server-api.md](../server-api.md#world-events) (kind `orderclaim`). Status: In development, see [STATUS.md](../../../STATUS.md).
 The order start and success addresses, the guest lock and the wide lock after a followed cutscene come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/story_lock.cpp`, `cut_diff.cpp`, `story_rules.hpp`), re-made for many players with no host. Credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration: `order_gate` (on; needs the notice token), `order_gate_apply` (off until a live run proves the detours), `order_gate_wide_s` (30; 0 off, 300 most). Shared story is `share_story_cases`.
+Configuration: `order_gate` (on; needs the notice token), `order_gate_apply` (the detours; on in the launcher's group play), `order_gate_wide_s` (30; 0 off, 300 most). Shared story is `share_story_cases`.
 
 ## What it does
 

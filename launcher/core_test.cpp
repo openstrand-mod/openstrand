@@ -718,8 +718,18 @@ int main(int argc,char** argv) {
             auto s=base(group,token);s.choices=none;auto before=launcher::config(s);
             {auto d=base(group,token);   // split story cargo is always on in group play: nothing is ever written as false
              require_exit_msg(launcher::groupChoicesConfig(d).find("\"share_story_cases\":false")==std::string::npos&&mod::parseConfig(launcher::config(d)).shareStoryCases==token,"split story cargo is on with the token, whatever the choices");}
-            require_exit_msg(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_dialogs\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
+            require_exit_msg(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_dialogs\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true,\"group_enemy_restrain\":true,\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
             require_exit_msg(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");require_exit_msg(mod::parseConfig(before).shareStoryCases==token&&mod::parseConfig(before).groupOrders==token&&mod::parseConfig(before).caseLedger==token,"split story cargo is written with the token; the case ledger is on with the token");
+            {   // the parts that change the game, each proven live, are on for players: read back by the mod's own parser
+                auto d=base(group,token);auto g=mod::parseConfig(launcher::config(d));
+                require_exit_msg(g.othersGearLooksApply&&g.othersHeldApply&&g.othersSoundApply&&g.othersVoiceApply&&g.throwSend&&g.throwPropsApply,"gear looks, held props, steps, voice and thrown grenades show on the other players' bodies");
+                require_exit_msg(g.orderGateApply==token&&g.orderHideApply==token,"one player leads a story order and the order list follows the group, with the token");
+                require_exit_msg(g.groupEnemyRestrain==token&&g.groupEnemyPerceiveApply==token&&g.groupEnemyPerceivePickApply==token,"tie-ups count and enemies notice everyone, where the MULEs react to every Sam");
+                require_exit_msg(g.vehicleDriveApply==token&&g.parkedVehicles==token,"the others' vehicles are real ones, with the parked vehicles");
+                require_exit_msg(!g.storyFactsApply&&!g.subtitleRelayApply&&!g.groupEnemyNativeDamage&&!g.groupCorpseApply&&!g.groupBaggageGateApply&&!g.warShells&&!g.titleFlowApply,"what no live run has proven stays off");
+                d.choices.enemyAuthority=false;d.choices.parkedVehicles=false;g=mod::parseConfig(launcher::config(d));
+                require_exit_msg(!g.groupEnemyRestrain&&!g.groupEnemyPerceiveApply&&!g.groupEnemyPerceivePickApply&&!g.vehicleDriveApply,"off with the choice they belong to");
+            }
             s.choices.enemyAuthority=false;require_exit_msg(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;require_exit_msg(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
             auto text=launcher::config(s);auto parsed=mod::parseConfig(text);

@@ -584,6 +584,12 @@ autosave appeared. After release, the feed count held at 530 and the camera bind
 copies passed isolation and fault checks, and the original saves matched. Pause-menu saves,
 unprompted autosaves and the rider's position after reloading remain open.
 
+**2026-12-13, live, two copies on one PC, bike.** The guest boarded the host's bike through the game's own Use Vehicle
+prompt, sat on the bike's seat while it moved, and got off onto the ground with his capsule and mover back.
+
+**2026-12-13, live, two copies on one PC, saves.** After a ride the guest saved from the map menu on foot and loaded that
+save: he stood 0.5 m from the saved place, not in a vehicle. Opening the pause menu kept him seated. The game did not
+open the map while he was seated. An unprompted autosave during a ride stays unverified.
 
 ### Other players' sound and voice
 
@@ -601,6 +607,9 @@ detour and zero malformed sound payloads. The far listener stopped its earlier e
 from a new walk at 148.98 m. Voice playback was off and both sentence censuses were readable.
 Both copies passed isolation and fault checks, and the original saves matched.
 
+**2026-12-13, live, two copies on one PC, voice on.** The walking porter's shout was captured once, sent, and played from
+his body in the other game, with no echo back and no refusal. Steps and foley passed again, and the far listener played
+nothing. Both copies passed isolation and fault checks, and the original saves matched.
 
 ### Collision with other players
 
@@ -616,6 +625,10 @@ rose while the guest's body became hidden. The collision readback showed zero ca
 then the body count reached zero. The host walked within 0.34 m of the old body position. Both copies
 passed isolation checks and the original save hashes matched. Vehicle entry and ladder use remain
 unverified.
+
+**2026-12-13, live, two copies on one PC, vehicle entry.** With a shown body and its capsule beside a vehicle, the porter
+got in and the vehicle was driven and returned. The later walk past the body's old place did not cross it in that run, so the run as
+a whole is not a pass. Ladder use stays unverified.
 
 ### Driven vehicles of other players
 
@@ -711,6 +724,10 @@ or ran them natively within 0.78 s. This run covered placement, ownership and de
 and restrain gauge remain unverified by this check.
 
 <a id="mules-in-the-same-place-in-group-play"></a>
+
+**2026-12-13, live, two copies on one PC, hits and tie-ups relayed.** The guest hit and tied a MULE the host's game runs. The
+host's MULE lost life and its tie gauge filled. With `group_enemy_restrain` off the gauge stayed empty. Both copies passed isolation and fault checks, and the original saves matched.
+
 ### MULEs in the same place in group play (`group_enemy_positions`, opt-in, with `group_enemies`; the relay's STEER, types 106 and 107)
 
 Retired after v0.3.7 (superseded by `group_enemy_authority`); this record is kept as history. Its tests
@@ -749,6 +766,14 @@ other, outside every weapon and area radius) and asserts the distance from the p
 > other body is not read (unknown), and the MULE was never seen reacting to him. **Cost**: the sensor detour's own part averages
 > 140 to 240 microseconds per call (maximum 2.5 ms; about 150 calls a second on the AI threads, while a stimulus is held), the guard
 > about 50 ns per call; read from `PERCEIVE stimuli ... sensor detour calls N ns N max ns N`.
+
+**2026-12-13, live, two copies on one PC, stimulus and pick on.** The host stood 160 m from a MULE and the guest 8 m from it.
+The host's game made one stimulus for the guest's body, and the MULE's player channel held a record of it under the
+guest's player id. Both copies passed isolation and fault checks, and the original saves matched. Aim, turn and walk toward that body
+are not built.
+
+**2026-12-13, static and game-free.** The resource's height offset is one float (`0x242f340`). The mod had read three, and in
+some runs the two after it were not zero and moved the stimulus out of the world. Fixed with a mutant test.
 
 ### MULEs that react to every Sam (`group_enemy_authority`, on by default in the launcher, with `group_enemies`)
 
@@ -843,6 +868,11 @@ The follower started the same scene through its play fact and restored the fact.
 completion and catcher spawn. The follower's own trigger stayed unset. Its UI still showed the
 cutscene and boss-battle flags after completion, and the wide lock never opened.
 
+**2026-12-12, live, two copies on one PC, Order 16 again.** After the completion was tied to the story's own fact, the followed
+cutscene ended in both games, the wide window opened and closed, and the followed order itself was allowed during it.
+With `order_gate_apply` off the same run logged no refusal. Both copies passed isolation and fault checks, and the original
+saves matched.
+
 ### Shared order timers
 
 **2026-12-11, live, two copies on one PC.** Both games started Order 38 (native record 270) through the
@@ -866,6 +896,12 @@ and native subtitle playback remain open.
 appearance snapshots from the matched partner bodies. Both received fresh would-apply receipts and
 recorded zero native writes. Isolation and fault checks passed, and the original saves matched.
 Native appearance changes and BB lighting under stress remain open.
+
+**2026-12-13, live, two copies on one PC, apply on in the guest.** The guest's copy of the host took the sender's
+variations and shader variables on its worn pieces and held them. The pod's inside light matched the sender's BB in two
+runs, lit for a calm BB and dark for a blacked-out one, and its bottom light was left to the game. The host, with apply
+off, recorded zero native writes. Both copies passed isolation and fault checks, and the original saves matched. A light changing while a BB gets upset was not
+seen.
 
 ### Story fact mirror reads
 

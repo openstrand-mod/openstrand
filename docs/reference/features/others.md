@@ -220,8 +220,7 @@ OTHERS_LABEL_NAME; and CONFIG_OTHERS in the unit test.
 
 ## Gear looks and the BB pod light
 
-Configuration: `others_gearlooks`, `others_gearlooks_apply` (the first on in the launcher's group play, the second off until
-proven in a game).
+Configuration: `others_gearlooks`, `others_gearlooks_apply` (both on in the launcher's group play).
 
 The gear copies on another player's body are made from this porter's own pieces, so a gold backpack, the rain cover's level, a
 shield's or a case's colours and the pod's light would show this player's state, not that player's. With `"others_gearlooks": true`

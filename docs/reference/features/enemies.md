@@ -167,7 +167,7 @@ are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits)
   `damageapply` line then carries the credited attacker id and the local porter's id, and the mulesam `relay` stage checks that
   the client's hit is credited to its body and never to the host's porter (with `MULESAM_NATIVE=off` as the host-only mutant).
   Game-free tests: `enemyhit-apply-test` (10 mutants), `enemyrelay-rules-test` (5 mutants), `damageapply-test` (4 mutants), `mulehit-test` (19 mutants).
-- **Restrain** (`group_enemy_restrain`, off). A relayed rope or bola hit (`FlagTied`) fills the authority's verified tie gauge (`+0x1f8` set to
+- **Restrain** (`group_enemy_restrain`, on in the launcher's group play). A relayed rope or bola hit (`FlagTied`) fills the authority's verified tie gauge (`+0x1f8` set to
   `+0x1e8`, the game's own fill at `0x2b26584`) and, when `+0x6d4` says a full gauge decays, holds it full across ticks for up to 15 s while
   this game stays authority and the MULE stays live (`enemyhit_apply.h`, `enemyrelay_rules.h`). With the key off, no gauge write runs and
   `restrain_guarded` counts the skipped hits. The mulesam `relay` stage sends a lab bola hit (`attack 0x1e`, which the lab turns into a
@@ -244,8 +244,8 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
 ## Enemies that perceive every Sam (group_enemy_perceive)
 
 Configuration: `group_enemy_perceive` (on by default, inert without `group_enemy_authority`), `group_enemy_perceive_apply` and
-`group_enemy_perceive_pick_apply` (both off by default: they write to the game). Status: In development, rules and driver tested
-without the game, nothing run in the game ([STATUS.md](../../../STATUS.md#group-enemy-perceive)). Reference for contributors.
+`group_enemy_perceive_pick_apply` (they write to the game; both on in the launcher's group play). Status: Experimental, the stimulus and
+its record in the player channel run live ([STATUS.md](../../../STATUS.md#group-enemy-perceive)). Reference for contributors.
 Stage 1 of taking the partner mod's enemy targeting: the mechanism is Stranded Together's (TrollTaylor, with their permission), see the addresses in game_offsets.md.
 
 **What the game does today, and what main already does.** An enemy sees a Sam through a visual stimulus in the AI manager's pool; a
@@ -342,7 +342,7 @@ producer (config `war_shells`, off by default): a detour on `0x2df9460` observes
 from the launcher unit's shell list after it, checks the DSShell (or known derived shell) vtable and tracks its root once a tick; `Runtime::tickWarShells` queues the flight as `TH`
 samples and `tickThrows` sends them. It does not freeze or suppress a fire: a game that is not the launcher's authority only stops sending, so every game's
 own launchers still fire natively and a screen can show both its own shells and the authority's. The player throw sender is the channel's second producer (config
-`throw_send`, off by default): a detour on `0x291a750`, the one function in the pinned game that writes `DSThrowable+0x430`, always calls the original, checks the
+`throw_send`, on in the launcher's group play): a detour on `0x291a750`, the one function in the pinned game that writes `DSThrowable+0x430`, always calls the original, checks the
 returned entity's `DSThrowable`/`DSJavelin` vtable and reads its weapon, ammo, thrower and root; `Runtime::tickThrowsSend` tracks the entity once a tick and queues
 only this game's own Sam's throws as `TH` samples. `tickThrows` also runs the receiver's bounded lifecycle every game tick, online or not, on the game-thread clock,
 and when `throw_props_apply` is enabled drives `throwprops::Manager` to place and clean up exact safe visual props. The launcher freeze and the other throwable
@@ -356,7 +356,7 @@ own-authoritative gate, the flight tracker and the observation detour (`throwsen
   their own, not bullets, so the shot replay does not carry them. The thrower's game streams the flight as samples inside the shot channel's
   payload (magic `TH`, no new wire type); the others draw a collision-off prop along the arc and never create a throwable, so a receiver cannot be hurt.
   One table per source, 16 throws a source, a stale throw ends after 1.5 s, a far one is not drawn.
-- **Opt-in player throw capture (`throw_send`, off by default).** `mod/throwsend.h` observes the native ejector `0x291a750` (the one writer of
+- **Player throw capture (`throw_send`, on in the launcher's group play).** `mod/throwsend.h` observes the native ejector `0x291a750` (the one writer of
   `DSThrowable+0x430`) with an `R11_13` detour that always calls the original and never writes: after it returns, the hook reads the entity (vtable must be
   `DSThrowable` `0x3d9c520` or `DSJavelin` `0x3e026c8`), `+0x430` weapon, `+0x431` ammo, `+0x358` thrower (`[+0x358]-0x20`) and the root at `+0xC8`.
   `Runtime::tickThrowsSend` sends a valid eject only when it is this game's own Sam's (`thrower == local porter`), online, settled, a weapon kind with an exact
@@ -369,7 +369,7 @@ own-authoritative gate, the flight tracker and the observation detour (`throwsen
   and a frame after the throw went stale is refused as stale instead of restarting the retired throw; owner id 0 is not a player and is refused; an owner
   with no rows left is forgotten `SourceIdleMs` (60 s) after its last frame, freeing one of `SourcesMax` for a new player. The windows are bounds: a frame
   older than `TombstoneMs` may start a new throw rather than be remembered forever. The duplicate-sequence rule is unchanged.
-- **Opt-in receiver visual placement (`throw_props_apply`, off by default).** `mod/throwprops.h` reuses the pinned cinematic prop spawner in `mod/held.h`
+- **Receiver visual placement (`throw_props_apply`, on in the launcher's group play).** `mod/throwprops.h` reuses the pinned cinematic prop spawner in `mod/held.h`
   (`CreateSpawner`, `StartSpawner`, `RealizeSpawner`, `CancelSpawner`, `RemoveEntity`, `SetVisible`, entity vtable+`ResourceRef` identity check and
   `teardownPlan`) plus pinned `Entity_ExportedSetWorldTransform` (`0x2361ea0`) to place and update free (unattached) `DSControlledEntity` film props along the
   predicted arc (`throwrules::predict`). Only the five exact pre-existing safe descriptors in `held.cpp` are accepted: `Kind::Lethal` (`w_grenade`,
