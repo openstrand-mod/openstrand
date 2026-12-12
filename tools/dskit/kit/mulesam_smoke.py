@@ -85,9 +85,11 @@ camp          WORLD camp MULEs (only with MULESAM_CAMP=1: that run is camp only,
               (30 m apart); every key listed in both has the same player in both within 10 s; each key's copies within 2 m for 15 s
               (pairs read at once); members clearly nearer (8 m) one Sam are that Sam's (mine there, not in the other game); none
               asleep in both games; then s1 goes 400 m east: within 8 s every member is s0's or native in s0's game and none is
-              asleep in s1's. Before that final departure, MULESAM_CAMP_RETURN=1 moves s1 200 m east of the camp (still within
-              the host's presence radius), requires a previously followed actor to disappear from s1's tracked list while
-              s0 keeps its epoch, then returns s1 on s0's side and checks that it follows that actor at the unchanged epoch.
+              asleep in s1's. Before that final departure, MULESAM_CAMP_RETURN=1 moves s1 to a point computed from the followed
+              members' places (beyond their KeepM plus a margin, inside the host's OtherM and the relay's leave distance, so
+              the host keeps following and both games stay on each other's roster), requires a previously followed actor to
+              disappear from s1's tracked list while s0 keeps its epoch, then returns s1 on s0's side and checks that it
+              follows that actor at the unchanged epoch.
 LAB RULE EXCEPTION: the far-Sam rule (25 m) is about targeting. punch and swing are about damage delivery (a Sam who hits or stands
 beside a puppet), so s1 is put at the member on purpose and no `far_ge_25m` check is made; s1 is 40 m away only until the MULE
 fights s0. camp has no fight.
@@ -121,8 +123,12 @@ PUNCH_M, PUNCH_REPLACE_M = 1.4, 2.0     # where s1 is put from the member, and h
 BESIDE_M, STAND_S, SWING_FIGHT_M = 1.5, 20.0, 2.0
 CAMP_SIDE_M, CAMP_AWAY_M, CAMP_NEAR_MARGIN_M = 15.0, 400.0, 8.0
 CAMP_SAME_S, CAMP_COPY_M, CAMP_WINDOW_S, CAMP_LEAVE_S, CAMP_MIN_PAIRS = 10.0, 2.0, 15.0, 8.0, 6
-CAMP_RETURN_M, CAMP_RETURN_AWAY_M, CAMP_RETURN_S, CAMP_RETURN_POSITION_M = 45.0, 200.0, 30.0, 8.0
+CAMP_RETURN_M, CAMP_RETURN_S, CAMP_RETURN_POSITION_M = 45.0, 30.0, 8.0
 CAMP_RETURN_PARTNER_M = 250.0       # worldmules::OtherM: reacquiring a retired key still needs a nearby player
+CAMP_KEEP_M = 140.0                 # worldmules::KeepM: a followed world MULE is kept to this far and no farther
+CAMP_DEPART_CLEAR_M = 20.0          # the guest goes past KeepM by this much, so it retires every followed key
+CAMP_DEPART_LIMIT_M = 190.0         # and stays inside the relay's 200 m leave distance of the host (and OtherM)
+CAMP_DEPART_STEP_M = 5.0
 WORLD_VERB = 'worldmules'
 NICKS = CT.NICKS
 HIT_VERB = 'enemyhit'            # enemyhit tag K member M LIFE STAMINA KIND (not in the mod yet)
@@ -203,7 +209,7 @@ def places(S):
     camp = lambda dx: [cx + dx, cy, cz]
     return dict(start0=at(0, 0), start1=at(-6, 0), area=at(40, 0), mules=at(55, 0),
                 camp0=camp(-CAMP_SIDE_M), camp1=camp(CAMP_SIDE_M), camp_away=camp(CAMP_AWAY_M),
-                camp_depart=camp(CAMP_RETURN_AWAY_M), camp_return=camp(-CAMP_RETURN_M))
+                camp_return=camp(-CAMP_RETURN_M))   # the excursion point is computed live from the camp's members
 
 
 def job_doc(stage, S):
@@ -233,7 +239,6 @@ def script(stage, S):
         return dict(prelude=[('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')],
                     place=[('s0', 'puppet.ride', 'goto ' + CT.words(P['camp0'])), ('s1', 'puppet.ride', 'goto ' + CT.words(P['camp1']))],
                     act=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_away']))],
-                    depart=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_depart']))] if S['camp_return'] else [],
                     reenter=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_return']))] if S['camp_return'] else [],
                     end=[('both', 'puppet.job', 'unload')],
                     reads=[('read', 'puppet.cargo', WORLD_VERB), ('read', 'puppet.cargo', 'porterstate')])
@@ -762,6 +767,39 @@ def world_after_leave(rows0, rows1):
     not_s0 = sorted(k for k, r in rows0.items() if not (r['mine'] is True or r['native'] is True))
     asleep = sorted(k for k, r in rows1.items() if r['asleep'])
     return dict(ok=not not_s0 and not asleep, not_s0=not_s0, asleep_s1=asleep)
+
+
+def camp_departure(host_at, members, keep_m=CAMP_KEEP_M, clear_m=CAMP_DEPART_CLEAR_M, limit_m=CAMP_DEPART_LIMIT_M,
+                   step_m=CAMP_DEPART_STEP_M):
+    """The guest's camp excursion point, from the host porter's place and the places of the followed camp members: farther
+    than keep_m+clear_m from every member (so the guest retires them all) and no farther than limit_m from the host (so it
+    is still inside worldmules::OtherM and the relay's leave distance, the host keeps following and the two games stay on
+    each other's roster). Directions are scanned in 5 degree steps and the nearest valid point on each is taken; the nearest
+    overall wins. A fixed offset from the start point is wrong: a camp's members are not centred on it (live 2026-12-12, a
+    camp 60-120 m east of the porters: 200 m east of the start was still inside a member's KeepM, so nothing retired).
+    dict(at=[x,y,z], host_m, min_member_m, keep_m, limit_m) or dict(at=None, reason=...)."""
+    if not host_at:
+        return dict(at=None, reason='the host porter has no place')
+    members = [m for m in members if m]
+    if not members:
+        return dict(at=None, reason='no followed camp member has a place')
+    need = keep_m + clear_m
+    best = None
+    for i in range(72):
+        angle = 2 * math.pi * i / 72.0
+        ux, uy = math.cos(angle), math.sin(angle)
+        d = step_m
+        while d <= limit_m + 1e-9:
+            at = [host_at[0] + ux * d, host_at[1] + uy * d, host_at[2]]
+            clear = min(CT.flat_m(at, m) for m in members)
+            if clear >= need:
+                if best is None or d < best['host_m']:
+                    best = dict(at=at, host_m=round(d, 2), min_member_m=round(clear, 2), keep_m=keep_m, limit_m=limit_m)
+                break
+            d += step_m
+    if best is None:
+        return dict(at=None, reason=f'no point within {limit_m:g} m of the host is {need:g} m from every followed member')
+    return best
 
 
 def retained_camp_epochs(rows):
@@ -1438,6 +1476,9 @@ def world_read(slot):
 def camp_reentry(parts, P, v):
     # Leaving the other player's presence radius makes BOTH copies native. Instead leave the actor's range while
     # staying near the host, then prove that a previously adopted key disappeared only from the guest's tracked list.
+    # The excursion point is computed from the followed members' places: a fixed offset from the start can stay inside
+    # a member's KeepM when the camp is not centred on the porters (live 2026-12-12: a camp 60-120 m east of them, 200 m
+    # east of the start was 98-139 m from its members, inside KeepM, so the guest retired nothing).
     name = CAMP_RETURN_CHECK[0]
     v['return'] = result = dict(before={}, retained={}, followed=[])
     def ready():
@@ -1447,11 +1488,18 @@ def camp_reentry(parts, P, v):
         owned = retained_camp_epochs(host[0])
         followed = camp_return_followed(owned, host[0], guest[0])
         result['before'] = {key: owned[key] for key in followed}
-        return bool(followed)
+        if not followed:
+            return False
+        porter = porter_read(0)[0]
+        result['host_position'] = porter['position'] if porter else None
+        result['departure'] = camp_departure(result['host_position'],
+                                             [host[0][key].get('at') for key in sorted(followed) if host[0][key].get('at')])
+        return result['departure']['at'] is not None
     if not until(ready, CAMP_RETURN_S, step=POLL_S):
         check(name, False)
         return
-    send(parts['depart'])
+    target = result['departure']['at']
+    send([('s1', 'puppet.ride', 'goto ' + CT.words(target))])
     def departed():
         porters = both(porter_read)
         positions = [p[0] and p[0]['position'] for p in porters]
@@ -1461,7 +1509,7 @@ def camp_reentry(parts, P, v):
         result['apart_m'] = CT.flat_m(*positions) if all(positions) else None
         host, guest = both(world_read)
         if (result['apart_m'] is None or result['apart_m'] > CAMP_RETURN_PARTNER_M or not at
-                or CT.flat_m(at, P['camp_depart']) > CAMP_RETURN_POSITION_M or host[0] is None or guest[0] is None):
+                or CT.flat_m(at, target) > CAMP_RETURN_POSITION_M or host[0] is None or guest[0] is None):
             return False
         result['retained'] = camp_departed_epochs(result['before'], host[0], guest[0])
         return bool(result['retained'])

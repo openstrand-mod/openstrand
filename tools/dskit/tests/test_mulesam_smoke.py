@@ -324,6 +324,27 @@ class Lines(unittest.TestCase):
         self.assertEqual(H.world_after_leave(dict(k1=mk(201, True)), dict(k1=mk(201, False, True)))['asleep_s1'], ['k1'])
         self.assertTrue(H.world_after_leave({}, {})['ok'])
 
+    def test_camp_departure_is_computed_from_the_members_not_a_fixed_offset(self):
+        # Live 2026-12-12: the camp's members sat 60-120 m east of the porters, so 200 m east of the start was 98-139 m
+        # from them, inside worldmules::KeepM 140: the guest retired nothing and the re-entry epoch could not be judged.
+        host = [1355.0, 216.0, 150.0]
+        members = [[1431.0, 216.0, 150.0], [1445.0, 220.0, 150.0], [1459.0, 216.0, 150.0], [1472.0, 212.0, 150.0]]
+        fixed = [host[0] + 200, host[1], host[2]]
+        self.assertLess(min(H.CT.flat_m(fixed, m) for m in members), H.CAMP_KEEP_M)      # the old point stayed inside KeepM
+        dep = H.camp_departure(host, members)
+        self.assertIsNotNone(dep['at'])
+        self.assertGreaterEqual(dep['min_member_m'], H.CAMP_KEEP_M + H.CAMP_DEPART_CLEAR_M)
+        self.assertLessEqual(dep['host_m'], H.CAMP_DEPART_LIMIT_M)
+        for m in members:
+            self.assertGreaterEqual(H.CT.flat_m(dep['at'], m), H.CAMP_KEEP_M + H.CAMP_DEPART_CLEAR_M)
+        self.assertLess(H.CT.flat_m(dep['at'], host), H.CAMP_RETURN_PARTNER_M)            # still inside OtherM
+        # A camp ringed around the host closer than KeepM+clear within the limit: refused with the reason, not a bad point.
+        ring = [[host[0] + 120 * math.cos(a), host[1] + 120 * math.sin(a), host[2]] for a in (i * math.pi / 12 for i in range(24))]
+        self.assertIsNone(H.camp_departure(host, ring)['at'])
+        self.assertIn('no point within', H.camp_departure(host, ring)['reason'])
+        self.assertIsNone(H.camp_departure(None, members)['at'])
+        self.assertIsNone(H.camp_departure(host, [])['at'])
+
     def test_agreement(self):
         a = H.agreement([row(0, True)], [row(0, False)], 0, 1)
         self.assertTrue(a['ok'] and a['epoch'] == 0)
@@ -393,6 +414,9 @@ class FakeWorld:
         # strike starts only from standing; the copy that is not the foreground window does not read the gamepad.
         self.resting, self.napping, self.strike_until = [False, True], [False, True], [0.0, 0.0]
         self.camp_x = 1370.0
+        # Set by a camp goto to a point beyond every member's KeepM and still near the host: the return check's excursion
+        # (the old fixed 200 m east of the start was inside a member's KeepM in a live camp, so nothing retired).
+        self.excursion = False
         self.camp = [dict(key=0x8000e6c4d0000 + i, pos=[self.camp_x + dx, 216.0, 150.0], holder=None, epoch=0, since=None, slept1=False,
                           view={0: (None, 0), 1: (None, 0)}) for i, dx in enumerate((-12.0, -6.0, 6.0, 12.0))]
 
@@ -501,11 +525,11 @@ class FakeWorld:
             if math.dist(self.porter[slot][:2], m['pos'][:2]) > 140 and self.mutant != 'camp_guest_never_retires' and not stuck:
                 continue
             who, e = m['view'][slot]
-            if self.mutant == 'camp_guest_never_retires' and slot == 1 and self.porter[1][0] == 1570.0:
+            if self.mutant == 'camp_guest_never_retires' and slot == 1 and self.excursion:
                 who, e = m['view'][0]
             if self.mutant == 'camp_rejects_unchanged_epoch' and slot == 1 and self.porter[1][0] == 1325.0:
                 who, e = None, 0
-            if self.mutant == 'camp_host_changes_epoch_away' and slot == 0 and self.porter[1][0] == 1570.0:
+            if self.mutant == 'camp_host_changes_epoch_away' and slot == 0 and self.excursion:
                 e += 1
             asleep = who is not None and who != slot and math.hypot(self.porter[slot][0] - m['pos'][0], self.porter[slot][1] - m['pos'][1]) <= 80   # far: native
             if self.mutant == 'camp_both_asleep': asleep = who is not None
@@ -624,6 +648,10 @@ class FakeWorld:
             if math.hypot(target[0] - m['pos'][0], target[1] - m['pos'][1]) > 25:
                 target = [m['pos'][0] - 10, m['pos'][1], m['pos'][2]]
         self.porter[slot] = target
+        if slot == 1:
+            self.excursion = (self.stage() == 'camp' and bool(self.camp)
+                              and all(math.hypot(target[0] - m['pos'][0], target[1] - m['pos'][1]) > H.CAMP_KEEP_M for m in self.camp)
+                              and math.hypot(target[0] - self.porter[0][0], target[1] - self.porter[0][1]) <= H.CAMP_RETURN_PARTNER_M)
 
     def cmd(self, slot, file, words):
         w = list(words)
@@ -703,9 +731,9 @@ class FakeWorld:
             else: self.say(slot, 'GODMODE on (lab_godmode): state kept')
         elif c == 'worldmules':
             if self.mutant == 'no_worldmules': return
-            if self.mutant == 'camp_return_unanswered' and self.porter[1][0] == 1570.0: return
+            if self.mutant == 'camp_return_unanswered' and self.excursion: return
             rows = self.camp_rows(slot)
-            if self.mutant == 'camp_return_incomplete' and self.porter[1][0] == 1570.0 and slot == 0:
+            if self.mutant == 'camp_return_incomplete' and self.excursion and slot == 0:
                 self.say(slot, *rows); return
             self.say(slot, *rows, f'WORLDMULE row=end members {len(rows)}')
         elif c == 'authority':
@@ -1084,11 +1112,17 @@ class Scenario(unittest.TestCase):
 
     def test_camp_return_proves_same_host_epoch_after_a_real_range_exit(self):
         env = {'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'}
-        _, live, code = play(env=env)
+        w, live, code = play(env=env)
         self.assertEqual((code, failed(live)), (0, set()))
         result = live.report['values']['camp']['return']
-        self.assertEqual(result['away_position'][0], 1570)
-        self.assertEqual(result['apart_m'], 215)
+        departure = result['departure']
+        self.assertIsNotNone(departure['at'])
+        self.assertGreaterEqual(departure['min_member_m'], H.CAMP_KEEP_M + H.CAMP_DEPART_CLEAR_M)
+        self.assertLessEqual(departure['host_m'], H.CAMP_DEPART_LIMIT_M)
+        self.assertEqual(result['away_position'], departure['at'])                 # the guest went to the computed point
+        self.assertAlmostEqual(min(math.hypot(result['away_position'][0] - m['pos'][0], result['away_position'][1] - m['pos'][1])
+                                   for m in w.camp), departure['min_member_m'], places=2)
+        self.assertLessEqual(result['apart_m'], H.CAMP_RETURN_PARTNER_M)
         self.assertEqual(result['position'][0], 1325)
         self.assertTrue(result['retained'] and result['followed'])
         self.assertTrue(set(result['followed']) <= set(result['retained']))
@@ -1104,9 +1138,12 @@ class Scenario(unittest.TestCase):
                 _, live, code = play(mutant, {'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'})
                 self.assertEqual((code, failed(live)), (1, {'camp_reentered_unchanged_epoch'}))
                 self.assertEqual(live.report['values']['camp']['return']['retained'], {})
-        with patch(__name__ + '.SOURCE', SOURCE.replace('45.0, 200.0, 30.0, 8.0', '45.0, 400.0, 30.0, 8.0')):
+        # No point can be both clear of every member and inside the host's limit: the check must fail rather than move
+        # the guest to a place inside KeepM of a member (the live failure a fixed offset hid).
+        with patch(__name__ + '.SOURCE', SOURCE.replace('CAMP_DEPART_LIMIT_M = 190.0', 'CAMP_DEPART_LIMIT_M = 50.0')):
             _, live, code = play(env={'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'})
         self.assertEqual((code, failed(live)), (1, {'camp_reentered_unchanged_epoch'}))
+        self.assertIn('no point within 50 m', live.report['values']['camp']['return'].get('departure', {}).get('reason', ''))
 
     def test_camp_nearness_waits_for_adoption_but_does_not_hide_a_stuck_copy(self):
         _, live, code = play('camp_adopting', {'MULESAM_CAMP': '1'})
