@@ -1638,6 +1638,7 @@ game-thread-test-6: build/game-thread-test build/ui-test build/auto-continue-tes
 	./build/ui-test
 	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 8 ui mutants
 	./build/auto-continue-test
+	python3 -B mutants.py --sources "auto_continue_test.cpp" --prefix build/mutant-autocontinue- AUTO_ONCE_IN_GAME AUTO_BESIDE_NAMED_LOAD && echo KILLED 2 auto continue mutants
 	./build/vitals-test
 	./build/bts-test
 	./build/pickuptarget-test

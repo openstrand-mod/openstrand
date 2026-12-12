@@ -12,10 +12,17 @@ public:
     static constexpr uint64_t FirstAfter=5000,Every=2000,GiveUpAfter=600000;   // ms since the mod started
     explicit AutoContinue(bool enabled=false):enabled_(enabled){}
     // One call per game-thread tick. True: ask the game to continue now.
-    bool tick(uint64_t sinceStart,bool porterInWorld){
+    // namedLoadPending: auto_load (titleflow.h) is loading its own save. Both requests at the title crashed the game 9 s
+    // after its start (ds.exe+0x1b89e00, a null write on a loader thread, 2026-12-12), so the named save goes alone.
+    bool tick(uint64_t sinceStart,bool porterInWorld,bool namedLoadPending=false){
         if(!enabled_||done_)return false;
 #ifndef MUTANT_AUTO_ONCE_IN_GAME
         if(porterInWorld){done_=true;return false;}
+#endif
+#ifndef MUTANT_AUTO_BESIDE_NAMED_LOAD
+        if(namedLoadPending)return false;
+#else
+        (void)namedLoadPending;
 #endif
         if(sinceStart<origin_)return false;
         sinceStart-=origin_;

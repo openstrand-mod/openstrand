@@ -26,7 +26,8 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
 
 - **`auto_load`** calls the game's title load `0x142624A70(app, type, index)` with the static application object
   `image+0x7BE6330` (only while `GameModule` at `image+0x7BE6318` is null, matching `Application_sExportedContinueLastSave`
-  `0x142642A00`) every 2 s from 5 s after start until the porter is in the world.
+  `0x142642A00`) every 2 s from 5 s after start until the porter is in the world. With `auto_continue` also on, the named
+  save goes alone: both requests at the title crashed the game while loading.
 - **`skip_logos`** patches the splash page's update (vtable `0x3E94988` slot 14, pinned to `vfunc_14`
   `0x3278770` and its prologue): in the pre-logo step (state 0 and next 1 from the page's `OnPageOn`, or state 1 and
   next 1 when the game ran its first update before the slot was patched; no settings-reset dialog) it does the game's

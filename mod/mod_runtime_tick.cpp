@@ -443,7 +443,8 @@ namespace mod_runtime {
             runFeature("auto continue",[&]{
             if(continueLastSave&&gameContext) {
                 if(continueAgain){continueAgain=false;autoContinue.again(now-startedAt);autoNoted=false;note("AUTO continue asked again (test command)\n");}
-                if(autoContinue.tick(now-startedAt,cache.available)){continueLastSave();if(autoContinue.calls()==1)note("AUTO continue: asking the game to load the last save\n");}
+                const bool named=!config.autoLoad.empty()&&(!ssLoadChecked||ssLoadSpec)&&!autoLoadPace.done();   // auto_load's save goes alone
+                if(autoContinue.tick(now-startedAt,cache.available,named)){continueLastSave();if(autoContinue.calls()==1)note("AUTO continue: asking the game to load the last save\n");}
                 if(autoContinue.done()&&!autoNoted){autoNoted=true;note(("AUTO in game after "+std::to_string((now-startedAt)/1000)+" s, "+std::to_string(autoContinue.calls())+" requests\n").c_str());}
             }
             });

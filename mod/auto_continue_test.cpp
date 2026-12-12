@@ -20,6 +20,12 @@ int main(){
         n=0;for(uint64_t t=106050;t<200000;t+=50)n+=a.tick(t,false);CHECK(n==0);
         AutoContinue off;off.again(5000);for(uint64_t t=5000;t<20000;t+=50)CHECK(!off.tick(t,false));   // never without the config
     }
+    {   // A named save (auto_load) goes alone: no continue beside it, still done in the world, and a later ask works again.
+        AutoContinue a(true);unsigned n=0;for(uint64_t t=0;t<60000;t+=50)n+=a.tick(t,false,true);CHECK(n==0&&!a.done());
+        CHECK(!a.tick(60000,true,true)&&a.done()&&a.calls()==0);
+        a.again(70000);CHECK(a.tick(70000,false,false));
+        AutoContinue bad(true);CHECK(!bad.tick(5000,false,true)&&bad.tick(5050,false,false));   // a refused auto_load value: the last save
+    }
     if(!failures)std::puts("auto continue checks passed");
     return failures?1:0;
 }
