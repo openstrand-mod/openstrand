@@ -112,7 +112,12 @@ def counters(text):
 def run_recipe(live, tag, throws):
     """The real kill recipe on the smoke's own copy: hematic grenades until the catcher's life is 0 or it is gone."""
     import storyplay
-    return storyplay.catcher(tag, 0, throws)
+    def come(row):
+        # It stayed 30 m away and left before a throw (a6-live4): put Sam 4 m south of it, a metre up.
+        at = [float(v) for v in row.get('actor_place', '').split(',') if v]
+        if len(at) == 3:
+            live.ds(0, 'cmd', 'puppet.ride', 'goto', f'{at[0]:.2f}', f'{at[1] - 4:.2f}', f'{at[2] + 1:.2f}')
+    return storyplay.catcher(tag, 0, throws, come=come)
 
 
 def run():

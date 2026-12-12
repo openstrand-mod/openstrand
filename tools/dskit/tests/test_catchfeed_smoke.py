@@ -87,7 +87,8 @@ class Kill:
     def __init__(self, world, ok=True):
         self.world, self.ok = world, ok
 
-    def __call__(self, tag, slot, throws):
+    def __call__(self, tag, slot, throws, come=None):
+        come(dict(dist='30.6', actor_place='693.86,268.02,156.54'))   # out of range: the smoke goes to it
         self.world.log(slot, 'BTPROBE row=end bts=0 all=1 unplaced=0 near_m=150 porter=1,2,3')
         if self.ok:
             self.world.log(slot, 'CATCHFEED defeat id 0x1e type 1 (notify)')
@@ -102,6 +103,7 @@ def world(*, hook=True, spawn=True, annihilate=True, kill=True, area=True):
     w.spawns = spawns
 
     def goto(w, slot, args):
+        spawns.setdefault('went', []).append(list(args[3:6]))
         w.log(slot, 'RIDE goto done')
         return ''
 
@@ -145,13 +147,15 @@ def run(world_, kill=True):
 
 class Scenario(unittest.TestCase):
     def test_the_real_edges_pass(self):
-        report, code = run(world(), kill=True)
+        w = world()
+        report, code = run(w, kill=True)
         self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
         self.assertTrue(report['pass'])
         for name in ('hook_in', 'spawn_edge', 'defeat_edge', 'gone_after_defeat', 'annihilate_edge', 'no_refusal',
                      'alive'):
             self.assertIs(report.get(name), True, name)
         self.assertEqual(report['kill']['why'], 'catcher life 0')
+        self.assertEqual(w.spawns['went'][-1], ['693.86', '264.02', '157.54'])   # beside the catcher
 
     def test_an_unavailable_hook_is_a_skip(self):
         report, code = run(world(hook=False), kill=True)

@@ -613,7 +613,7 @@ def bt_text(runtime, slot):
                           capture_output=True, text=True, errors='replace', timeout=90).stdout
 
 
-def catcher(tag, slot, max_throws=30, log=print):
+def catcher(tag, slot, max_throws=30, log=print, come=None):
     """Throws Lv. 1 hematic grenades at the nearest catcher until its life reaches 0 or it is gone (order 16; the loop
     a scratch driver used). Each try probes (`btprobe list`), and throws only within CATCHER_NEAR (a hit at dist
     < ~6 m takes about 17 of the catcher's 100). A Lv. 1 grenade has 5 throws, so after five (or four throws with no life
@@ -646,6 +646,8 @@ def catcher(tag, slot, max_throws=30, log=print):
             idle += 1
             if idle > 120:
                 out.update(ok=False, throws=throws, life=life, dist=dist, why='catcher stayed out of range'); return out
+            if come:
+                come(c)   # a lab check goes to it (the row's actor_place) instead of waiting to be found
             pad_done(tag, slot, ['wait 2500'], timeout=20)
             continue
         idle = 0
