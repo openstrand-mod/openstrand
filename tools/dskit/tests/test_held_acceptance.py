@@ -138,6 +138,13 @@ class Target(unittest.TestCase):
         self.assertEqual(at, [8.5, 18.0, 5.0])
         self.assertRaises(ValueError, smoke.in_line_of_fire, dict(origin=[0, 0, 0], dir=[.1, .1, .99]))
 
+    def test_the_last_census_says_whether_the_body_is_shown(self):
+        smoke = load_held_smoke()
+        on, off = ('OTHERS near 1 connected 1 bodies made 1 shown %d\n' % n for n in (1, 0))
+        self.assertTrue(smoke.body_shown(off + on + 'RIDE goto done\n'))
+        self.assertFalse(smoke.body_shown(on + off))
+        self.assertFalse(smoke.body_shown(''))
+
     def test_dropped_hits_come_from_the_sam_counter(self):
         smoke = load_held_smoke()
         row = 'SHOTS sent 0 heard 5 replayed 5 refused 0 dupes 0 rate-dropped 0; hits dropped 9, BT reactions 0, on our Sam dropped %d\n'

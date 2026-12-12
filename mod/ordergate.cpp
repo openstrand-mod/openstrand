@@ -7,6 +7,7 @@
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 #ifdef _WIN32
 #include "providers.h"
 #endif

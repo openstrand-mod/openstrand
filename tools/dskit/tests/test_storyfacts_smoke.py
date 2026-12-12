@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import smoketestenv  # noqa: F401  (a temporary DSKIT_CONFIG, before any kit module)
@@ -246,6 +247,16 @@ class Scenario(unittest.TestCase):
                 else:
                     self.assertEqual(code, 1, (name, report.get('error')))
                     self.assertIs(report.get(failing), False, (name, report))
+
+    def test_facts_alone_say_that_the_steps_were_not_checked(self):
+        with unittest.mock.patch.dict(os.environ, STORYFACTS_STAGES='facts,set'):
+            report, code = run(world(handler=False))
+            self.assertEqual(code, 0, report.get('error'))
+            self.assertEqual(report['optional']['mission_steps']['result'], 'skipped')
+            self.assertNotIn('steps_handler_ran', report)
+            report, code = run(world(handler=False, receiver_fails=True))
+            self.assertEqual(code, 1)
+        self.assertRaises(ValueError, smoke.settings, dict(STORYFACTS_STAGES='facts'))
 
     def test_registration(self):
         text = DSKIT.read_text()

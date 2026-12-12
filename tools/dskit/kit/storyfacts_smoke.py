@@ -23,6 +23,8 @@ Stages (each depends on the one before; a missing proof is a documented skip, ne
          s0, and a bounded wait for the mod's `STEPS handler runs .. said .. heard ..` counters; the other copy's
          `STEPS player ...` lines are counted. Several said nodes and at least one heard node pass; a quiet stream is a
          skip that names the exact counters (the recipe that fires several remains open), never a pass.
+         `STORYFACTS_STAGES=facts,set` leaves this stage out; the report then lists it as skipped. Order 0x372d7 ran no step
+         handler in the runs so far, so the facts alone are judged that way.
 
 Usage: storyfacts_smoke.py TAG [--dry|--plan] (`dskit smoke storyfacts TAG`).
 """
@@ -109,24 +111,27 @@ def settings(env=os.environ):
                                    ('STEPS_WAIT_S', steps_wait, 5, 300), ('MAX_CANDIDATES', max_candidates, 1, 32)):
         if not low <= value <= high:
             raise ValueError(f'STORYFACTS_{name} must be {low}..{high}')
+    stages = env.get('STORYFACTS_STAGES', 'facts,set,steps')
+    if stages not in ('facts,set,steps', 'facts,set'):
+        raise ValueError('STORYFACTS_STAGES: facts,set,steps or facts,set')
     allow = load_allowlist()
     if PLAY_FACT in allow:
         raise ValueError(f'the allow-list unexpectedly holds the play fact {PLAY_FACT}')
     return dict(baseline=baseline, apply_slot=APPLY_SLOT, read_wait_s=read_wait, set_wait_s=set_wait,
                 settle_s=settle, stable_s=stable, steps_wait_s=steps_wait, max_candidates=max_candidates,
-                allowlist=len(allow), play_fact=PLAY_FACT)
+                allowlist=len(allow), play_fact=PLAY_FACT, stages=stages.split(','))
 
 
 def plan_extra():
     s = settings()
     return dict(copies=2, baseline=' '.join(s['baseline']), apply_slot=s['apply_slot'],
                 allowlist_facts=s['allowlist'], play_fact=s['play_fact'],
-                stages=['facts', 'set', 'steps'], live_verified=False,
+                stages=s['stages'], live_verified=False,
                 proves='one allow-listed fact set through the game\'s own setter on one copy reaches the other copy\'s '
                        'FactDatabase through the server, once; the mission-context probe; the mission step stream',
                 env=dict(save='STORYFACTS_SAVE', read_wait='STORYFACTS_READ_WAIT_S', set_wait='STORYFACTS_SET_WAIT_S',
                          settle='STORYFACTS_SETTLE_S', stable='STORYFACTS_STABLE_S', steps_wait='STORYFACTS_STEPS_WAIT_S',
-                         candidates='STORYFACTS_MAX_CANDIDATES'),
+                         candidates='STORYFACTS_MAX_CANDIDATES', stages='STORYFACTS_STAGES'),
                 skips=['no fact mirror (STORYFACTS unavailable)', 'the mission context is unavailable (the static order '
                        'table was not read)', 'no F-class fact reads 0 to try', 'no candidate read back 1 after the native setter',
                        'no allow-listed fact changed: nothing was said or set', 'the order start fired no mission handler'])
@@ -376,8 +381,11 @@ def run():
         live.check('play_fact_refused', bool(refused_line) and 'not on the allow-list' in refused_line[-1])
 
         # -- steps: the mission graph's nodes from the game's own order start ---------------------------------------
-        found = wait_log(0, lambda text: STEP_ON.search(text) is not None, s['read_wait_s'])
-        if not found:
+        wanted = 'steps' in s['stages']
+        found = wanted and wait_log(0, lambda text: STEP_ON.search(text) is not None, s['read_wait_s'])
+        if not wanted:
+            live.skip('mission_steps', 'left out by STORYFACTS_STAGES: the step stream was not checked')
+        elif not found:
             live.skip('mission_steps', 'no `STEPS on` line in s0: the step stream is unavailable (see the STEPS line)')
         else:
             pump(0)

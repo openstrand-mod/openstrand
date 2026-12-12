@@ -156,6 +156,12 @@ def sam_dropped(text):
     return int(found[-1]) if found else None
 
 
+def body_shown(text):
+    """Whether the last body census of a log has the other player's body made and shown."""
+    rows = re.findall(r'^OTHERS near \d+ connected \d+ bodies made \d+ shown \d+', text, re.M)
+    return bool(rows) and rows[-1].endswith('bodies made 1 shown 1')
+
+
 def in_line_of_fire(cap, metres=TARGET_M):
     """The place METRES in front of a captured shot's muzzle, level with it (`goto` lets the porter down), as text."""
     x, y, z = cap['origin']; dx, dy, _ = cap['dir']; flat = math.hypot(dx, dy)
@@ -215,6 +221,10 @@ def run():
 
     def shown(slot, mark=0):
         return until(lambda: re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(slot)[mark:]), 90, 2)
+
+    def shown_now(slot):
+        """The census line is written when it changes: the last one says what holds now."""
+        return until(lambda: body_shown(log(slot)), 60, 1)
 
     report['sender_pad'] = sender_pad()
     report.update(shots_report(shots))
@@ -293,7 +303,7 @@ def run():
                 ds(receiver, 'cmd', 'puppet.ride', 'on'); ds(receiver, 'cmd', 'puppet.ride', 'goto', *at)
                 live.require('target_in_place', bool(until(lambda: 'RIDE goto done' in log(receiver)[mark:], 60, 1)))
                 time.sleep(8)   # his place reaches the sender, and he stands
-                live.require('target_seen', bool(shown(sender, len(log(sender)))))
+                live.require('target_seen', bool(shown_now(sender)))
 
                 def health():
                     return live.runtime.reader(receiver, 'bossprobe_read.py', 'actors', '1')
