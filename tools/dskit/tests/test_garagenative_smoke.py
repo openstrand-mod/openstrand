@@ -15,6 +15,7 @@ from unittest import mock
 KIT = Path(__file__).resolve().parents[1] / 'kit'
 sys.path.insert(0, str(KIT))
 import garage_native as gn  # noqa: E402
+import garage_read  # noqa: E402
 import garagenative_smoke as smoke  # noqa: E402
 
 MODULE = KIT / 'garagenative_smoke.py'
@@ -103,6 +104,15 @@ class Registration(unittest.TestCase):
         self.assertNotRegex(text, r"ds\([^\n]*['\"]shot['\"]")
         # Cold only: a warm session is refused before anything is launched.
         self.assertIn('if live.warm:', text)
+
+    def test_the_capture_runs_in_the_windows_python_and_reads_read_only(self):
+        # The WSL smoke cannot call ctypes.WinDLL: the capture is the native Windows reader (garage_read.py).
+        text = MODULE.read_text()
+        self.assertIn("runtime.reader(slot, 'garage_read.py')", text)
+        self.assertNotIn('gn.win_capture', text)
+        self.assertEqual(garage_read.main(['--help']), 0)
+        self.assertEqual(garage_read.main([]), 2)
+        self.assertEqual(garage_read.main(['not-a-pid']), 2)
 
 
 GAMEPLAY = 'UI state: gameplay flags=- page=none world=1 menu=- focus=none dialog=none'

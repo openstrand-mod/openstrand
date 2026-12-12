@@ -3,7 +3,8 @@
 
 The terminal's `Garage` row opens the `Vehicle` sub-page, whose row labels are not pinned. This smoke is the live entry
 point of the bounded recipe in garage_native.py: it owns the launch, the configuration and the standard ending, and
-runs the recipe's store/retrieve stages against the copy with garage_accept's read-only capture.
+runs the recipe's store/retrieve stages against the copy. Each before/after capture is read-only, in the copy's native
+Windows Python through garage_read.py (garage_accept's parking-manager and census reads).
 
 Usage: dskit smoke garagenative TAG [--dry|--plan].
 
@@ -145,8 +146,7 @@ def main():
                                   retrieve_confirm=settings['retrieve_confirm'])
 
         def capture(slot):
-            with gn.win_capture(runtime.run(slot)['pid']) as document:
-                return document
+            return runtime.reader(slot, 'garage_read.py')   # the native Windows Python reads the process, read-only
 
         report['result'] = run_recipe(live, 0, capture, settings, report)
         check('alive', live.ds(0, 'alive') == 'True')

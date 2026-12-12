@@ -141,7 +141,8 @@ pass, and an unreadable capture is unknown, never a pass. The recipe never calls
 never writes game memory; `--dry` prints the plan, the source pins and the fake-memory self-checks without Windows.
 The smoke's first run has no pinned labels: the `Vehicle` rows it reads are written to `discovery.vehicle_rows` in the
 report and the run is a documented skip, so the labels can be chosen from them. A labeled run passes only when both
-exact receipts pass.
+exact receipts pass. Each capture is read in the copy's native Windows Python by `garage_read.py`, which prints the same
+read-only `garage-accept-1` document; the WSL smoke never opens the game process itself.
 Game-free checks: `tools/dskit/tests/test_garage_native.py` and `tools/dskit/tests/test_garagenative_smoke.py`.
 
 ## Floating carriers in group play
