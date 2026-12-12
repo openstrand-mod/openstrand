@@ -872,11 +872,17 @@ class Preparation(unittest.TestCase):
         command = ('UI state: menu flags=TerminalOperation+Subspace+StaySubspace page=0:ui_device_menu_view phase=2 '
                    'layers=13/0 world=1 item=unknown menu=Vehicle focus=itm_vehicle_menu_command_list_item#0 '
                    'text="Retrieve Vehicle" dialog=none')
-        live = ScriptedLive([vehicle, vehicle, command, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        confirm = ('UI state: menu flags=TerminalOperation+Subspace+StaySubspace page=0:ui_device_menu_view phase=2 '
+                   'layers=10/0 world=1 item=unknown menu=Vehicle focus=pnl_vehicle_menu_accept#0 text="Confirm" '
+                   'dialog=none')
+        live = ScriptedLive([vehicle, vehicle, command, confirm, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
         result = native.prepare_after_accept(live, 0, ORDER)
         self.assertTrue(result['ok'], result)
-        self.assertEqual(result['steps'][:3], ['vehicle_skip', 'vehicle_take:Reverse Trike: Long Range',
-                                               'vehicle_retrieve'])
+        self.assertEqual(result['steps'][:4], ['vehicle_skip', 'vehicle_take:Reverse Trike: Long Range',
+                                               'vehicle_retrieve', 'vehicle_accept'])
+        # The Confirm panel before any retrieve, or a second time, is reported and never pressed.
+        result = native.prepare_after_accept(ScriptedLive([confirm]), 0, ORDER)
+        self.assertEqual(result['kind'], 'preparation_vehicle_accept')
         # Pressed once only: the same command list again is reported, never pressed twice.
         live = ScriptedLive([command, command])
         result = native.prepare_after_accept(live, 0, ORDER)

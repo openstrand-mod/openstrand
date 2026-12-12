@@ -848,6 +848,13 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_
                 done.append('vehicle_retrieve')
                 continue
             return stop('preparation_vehicle_command', f'the vehicle command list shows {text[:60]!r}')
+        if menu == 'Vehicle' and dialog in ('', 'none') and focus.startswith('pnl_vehicle_menu_accept'):
+            # b7-retrieve5: after Retrieve Vehicle the page asks Confirm (a panel, not a dialog); pressed once.
+            if plain(text) == 'confirm' and 'vehicle_retrieve' in done and 'vehicle_accept' not in done:
+                live.pad_done(slot, ['tap ENTER 150', 'wait 6000'], timeout=40)
+                done.append('vehicle_accept')
+                continue
+            return stop('preparation_vehicle_accept', f'the vehicle Confirm panel shows {text[:60]!r} again or early')
         if menu == 'Vehicle' and dialog not in ('', 'none'):
             # A confirmation after Retrieve Vehicle: only an OK/Yes focus is pressed.
             if 'vehicle_retrieve' in done and any(word in focus.lower() for word in ('_ok', 'yes')):
