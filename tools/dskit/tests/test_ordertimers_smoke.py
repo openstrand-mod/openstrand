@@ -403,6 +403,7 @@ BAGGAGE = native_line(menu='Baggage', focus='lst_item_baggage_menu_top#0')
 ACTION = native_line(menu='Baggage', focus='itm_baggage_menu_action_list_item#0')
 HEAD_OUT = native_line(menu='Preparation', focus='pnl_dvc_prep_accept_confirm_ok#0',
                        dialog='pnl_dvc_prep_accept_confirm')
+IN_WORLD = 'UI state: gameplay flags=AllowPathRecord page=unknown world=1 item=unknown menu=unknown focus=unknown dialog=unknown'
 
 # The native lines a live run records at Lake Knot City Distribution Center (2026-12-12, save ep3-28h). The Orders for
 # Sam submenu names only its description at row 0. The Mission page's rows are itm_mission_menu_list_item#N; at the
@@ -836,7 +837,7 @@ class OpeningTerminalLive(SilentTerminalLive):
 
 class Preparation(unittest.TestCase):
     def test_preparation_reaches_head_out_through_the_known_states(self):
-        live = ScriptedLive([LIST_38, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        live = ScriptedLive([LIST_38, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
         result = native.prepare_after_accept(live, 0, ORDER)
         self.assertTrue(result['ok'], result)
         self.assertIn('head_out', result['steps'])
@@ -850,12 +851,12 @@ class Preparation(unittest.TestCase):
                    'layers=12/0 world=1 item=unknown menu=Vehicle focus=itm_vechicle_menu_list_item#3 '
                    'text="Reverse Trike: Long Range|Reverse Trike: Long Range|Reverse Trike: Long Range|Reverse Trike: '
                    'Long Range" dialog=none')
-        live = ScriptedLive([vehicle, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        live = ScriptedLive([vehicle, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
         result = native.prepare_after_accept(live, 0, ORDER)
         self.assertTrue(result['ok'], result)
         self.assertEqual(result['steps'][0], 'vehicle_skip')
         self.assertEqual(live.pads[0], ['tap ESC 150', 'wait 3000'])
-        live = ScriptedLive([vehicle, vehicle, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        live = ScriptedLive([vehicle, vehicle, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
         result = native.prepare_after_accept(live, 0, ORDER)
         self.assertTrue(result['ok'], result)
         self.assertEqual(result['steps'][:2], ['vehicle_skip', 'vehicle_take:Reverse Trike: Long Range'])
@@ -875,7 +876,7 @@ class Preparation(unittest.TestCase):
         confirm = ('UI state: menu flags=TerminalOperation+Subspace+StaySubspace page=0:ui_device_menu_view phase=2 '
                    'layers=10/0 world=1 item=unknown menu=Vehicle focus=pnl_vehicle_menu_accept#0 text="Confirm" '
                    'dialog=none')
-        live = ScriptedLive([vehicle, vehicle, command, confirm, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        live = ScriptedLive([vehicle, vehicle, command, confirm, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
         result = native.prepare_after_accept(live, 0, ORDER)
         self.assertTrue(result['ok'], result)
         self.assertEqual(result['steps'][:4], ['vehicle_skip', 'vehicle_take:Reverse Trike: Long Range',
@@ -892,6 +893,18 @@ class Preparation(unittest.TestCase):
         result = native.prepare_after_accept(ScriptedLive([other]), 0, ORDER)
         self.assertEqual(result['kind'], 'preparation_vehicle_command')
 
+    def test_head_out_that_returns_to_baggage_is_driven_again_and_bounded(self):
+        # b7-wait7: after Head out OK (with a retrieved vehicle) the game showed Baggage again.
+        live = ScriptedLive([BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['steps'].count('head_out'), 2)
+        self.assertIn('head_out_returned:Baggage', result['steps'])
+        live = ScriptedLive([HEAD_OUT])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertEqual((result['ok'], result['kind']), (False, 'head_out_returned'))
+        self.assertEqual(result['steps'].count('head_out'), native.MAX_HEAD_OUTS)
+
     def test_preparation_refuses_a_mission_row_for_another_order(self):
         live = ScriptedLive([native_line(menu='Mission', focus='lst_item_mission_list#0',
                                          text='[Order No. 39] Escape the Battlefield')])
@@ -904,7 +917,7 @@ class Preparation(unittest.TestCase):
 class NativeDriver(unittest.TestCase):
     def test_accept_order_drives_the_guarded_sequence(self):
         live = SequenceLive([STARTING, FIRST, SECOND, LIST_38, SUMMARY_38, SELECTED_38, HEAVY, BAGGAGE, ACTION,
-                             BAGGAGE, HEAD_OUT])
+                             BAGGAGE, HEAD_OUT, IN_WORLD])
         evidence = native.accept_order(live, 0, ORDER,
                                        read_order=lambda slot: dict(state=1, state_name='Available'),
                                        aside=[1])
@@ -922,7 +935,7 @@ class NativeDriver(unittest.TestCase):
     def test_accept_order_presses_the_shoulder_button_to_page_a_wrapped_list(self):
         live = SequenceLive([STARTING, FIRST, REAL_ORDERS_FOR_SAM_DESCRIPTION, REAL_LIST_36, REAL_LIST_37,
                              REAL_LIST_36, REAL_LIST_38_ON_NEXT_TAB, SUMMARY_38, REAL_SELECTED_38_ON_NEXT_TAB,
-                             HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+                             HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
         evidence = native.accept_order(live, 0, ORDER,
                                        read_order=lambda slot: dict(state=1, state_name='Available'))
         padded = [' | '.join(script) for script in live.pads]
@@ -934,7 +947,7 @@ class NativeDriver(unittest.TestCase):
 
     def test_accept_order_verifies_a_real_unlabelled_row_from_its_select_dialog(self):
         live = SequenceLive([STARTING, FIRST, REAL_ORDERS_FOR_SAM_DESCRIPTION, REAL_MISSION_ROW_1, REAL_SELECT_38,
-                             REAL_MISSION_ROW_1, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+                             REAL_MISSION_ROW_1, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, IN_WORLD])
         evidence = native.accept_order(live, 0, ORDER,
                                        read_order=lambda slot: dict(state=1, state_name='Available'),
                                        aside=[1])

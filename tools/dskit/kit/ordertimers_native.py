@@ -769,6 +769,9 @@ def open_terminal(live, slot, evidence=None, aside=(), sender=None):
                           stance=list(stance), terminal=dict(sender)))
 
 
+MAX_HEAD_OUTS = 3   # Head out OK presses in one preparation (a retrieved vehicle can bring Baggage back once)
+
+
 def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_focus=None):
     """From the order list (exact order selected) to 'Head out?' OK, as storyplay.after_accept, with the order guard.
 
@@ -822,7 +825,18 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_
             if '_ok' in focus:
                 live.pad_done(slot, ['tap ENTER', 'wait 6000'], timeout=40)
                 done.append('head_out')
-                return dict(ok=True, steps=done, seen=seen[-12:])
+                # Head out is final only once the terminal has closed. b7-wait7: with a retrieved vehicle the game
+                # came back to the Baggage page (65.2 -> 100.7 kg) after OK; that page is driven again, at most
+                # MAX_HEAD_OUTS times in all.
+                after = live.ui(slot) or ''
+                seen.append(after[:400])
+                if 'TerminalOperation' not in after:
+                    return dict(ok=True, steps=done, seen=seen[-12:])
+                if done.count('head_out') >= MAX_HEAD_OUTS:
+                    return stop('head_out_returned', f'Head out OK {MAX_HEAD_OUTS} times and the terminal stayed open')
+                loaded = False   # the page that came back is loaded and confirmed again
+                done.append('head_out_returned:' + ui_fields(after)['menu'])
+                continue
             live.pad_done(slot, ['tap LEFT', 'wait 1200'], timeout=30)
             continue
         if menu == 'Wish' and dialog in ('', 'none'):
