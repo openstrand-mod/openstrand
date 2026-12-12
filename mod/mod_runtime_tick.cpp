@@ -236,6 +236,7 @@ namespace mod_runtime {
     bool Runtime::tickOnce(std::string& err,bool gameContext) {
         std::lock_guard<std::timed_mutex> guard(mutex);
         stages.tick("start",mod::nowUs());++tickId;
+        if(const auto line=stages.hitch(mod::nowUs());!line.empty())note(line.c_str());
         if(failed) {err=failure;return false;}
         try {
             if(gameContext)sampleCutscene(mod::cutscene::Callback::Tick);
@@ -294,8 +295,9 @@ namespace mod_runtime {
                         writePresence("{\"t_us\":"+std::to_string(mod::nowUs())+",\"animation\":\""+h+"\"}\n");};
                     othersGather.add(held,floats);auto mine=othersGather.current();
                     // The carts he tows; the copies shown here for others stay out.
-                    if(config.othersCarts&&a.pose.available){
+                    if(config.othersCarts&&a.pose.available&&cartScan.due(now)){
                         auto towed=mod::carts::towed(censusNow().carts(*sampler),mod::puppet::transform(a.pose).position,otherCartIds());
+                        cartScan.found(!towed.empty());
                         mine.cartCount=uint8_t(std::min(towed.size(),mine.carts.size()));for(size_t i=0;i<mine.cartCount;++i)mine.carts[i]=towed[i];
                         if(towed.size()!=groupCartsNoted){groupCartsNoted=towed.size();note(("CART this porter tows "+std::to_string(groupCartsNoted)+" floating carriers (to the others)\n").c_str());}}
                     if(others->animation(mine,now))record(mine);   // what the others were sent

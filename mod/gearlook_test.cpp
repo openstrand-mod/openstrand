@@ -347,6 +347,16 @@ int main(){
             d.step(targets,l,api,1600,nullptr);CHECK(w.sets==1);   // not before the next step
             d.step(targets,l,api,1750,nullptr);CHECK(w.sets==2);
         }
+        {   // a settled body is left alone until the recheck; any change is looked at at once
+            World w;setup(w);auto api=w.api();Dressers ds;Looks l;l.pieces={piece(0,{},{var(5,0,{1.f})})};
+            std::vector<Dressers::Wearer> on(1);on[0].key=7;on[0].targets={{0,0x100,0x900,false}};on[0].looks=l;
+            ds.tick(on,api,1000,nullptr);CHECK(!ds.settled(1000));ds.tick(on,api,1500,nullptr);CHECK(w.sets==1&&!ds.settled(1500));
+            ds.tick(on,api,1750,nullptr);CHECK(w.sets==1&&ds.settled(1750)&&ds.settled(1749+Dress::RecheckMs)&&!ds.settled(1750+Dress::RecheckMs));
+            const Idle::Shown a{7,l,{{0x900,0x100}}};auto other=a;other.copies[0].second=0x101;auto bb=a;bb.looks.bb=Bb{};
+            Idle idle;CHECK(!idle.skip(1,{a},true,1000));CHECK(idle.skip(1,{a},true,1250));
+            CHECK(!idle.skip(1,{a},false,1500));CHECK(!idle.skip(1,{other},true,1750));CHECK(!idle.skip(1,{bb},true,2000));
+            CHECK(!idle.skip(2,{bb},true,2250));CHECK(!idle.skip(2,{},true,2500));CHECK(idle.skip(2,{},true,2499+Dress::RecheckMs));
+            CHECK(!idle.skip(2,{},true,2500+Dress::RecheckMs));}
     }
     if(failures)return 1;
     std::printf("gearlook tests passed\n");

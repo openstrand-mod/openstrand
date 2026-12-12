@@ -13,7 +13,7 @@ namespace mod::perceive {
 Sensor::Sensor(const stim::Stimuli& s,const stim::Calls& c):stim_(s),calls_(c){}
 void Sensor::publish(uint64_t self,bool selfAble,const std::vector<View>& v){
     std::lock_guard<std::mutex> l(m_);self_=self;selfAble_=selfAble;views_=v;}
-void Sensor::clear(){std::lock_guard<std::mutex> l(m_);picker_.clear();views_.clear();}
+void Sensor::clear(){std::lock_guard<std::mutex> l(m_);picker_.clear();views_.clear();channelAt_.clear();}
 Sensor::Did Sensor::process(uint64_t n,uint64_t now){
     if(!stim_.anyPublished())return Did::Nothing;   // the usual case: no body of ours is perceived, the game's bucket stays as it is
     std::unique_lock<std::mutex> l(m_,std::try_to_lock);
@@ -24,11 +24,20 @@ Sensor::Did Sensor::process(uint64_t n,uint64_t now){
     if(!calls_.read(n+NoticeStoreChannels,&nb,4)||!calls_.read(n+NoticeStoreChannelList,&arr,8)){++c_.faults;return Did::Fault;}
     if(nb<=0||nb>ChannelsMax||!arr){++c_.noChannels;return Did::Nothing;}
     uint64_t bucket=0;
-    for(int32_t b=0;b<nb;++b){
+    // An enemy's channels keep their places: the one found last is looked at first, the whole list only when it is another now.
+    auto known=channelAt_.find(n);
+    if(known!=channelAt_.end()&&known->second<nb){
+        uint64_t bp=0;uint32_t type=0;
+        if(calls_.read(arr+8ull*uint64_t(known->second),&bp,8)&&bp&&calls_.read(bp+ChannelType,&type,4)
+#ifndef MUTANT_PERCEIVE_CHANNEL_UNCHECKED
+           &&type==BucketType
+#endif
+           )bucket=bp;}
+    for(int32_t b=0;!bucket&&b<nb;++b){
         uint64_t bp=0;uint32_t type=0;
         if(!calls_.read(arr+8ull*uint64_t(b),&bp,8)||!bp||!calls_.read(bp+ChannelType,&type,4))continue;
         if(type<64)c_.typesSeen|=1ull<<type;
-        if(type==BucketType){bucket=bp;break;}}
+        if(type==BucketType){bucket=bp;if(channelAt_.size()>=ChannelsKept)channelAt_.clear();channelAt_[n]=b;}}
     if(!bucket){++c_.noPlayerChannel;return Did::Nothing;}
     int32_t count=0;uint64_t recs=0;
     if(!calls_.read(bucket+ChannelCount,&count,4)||!calls_.read(bucket+ChannelRecords,&recs,8)){++c_.faults;return Did::Fault;}

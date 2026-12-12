@@ -79,6 +79,17 @@ int main() {
         const auto chat = row(l, "tickChat");
         CHECK(near(chat.max, 5.0) && l.find("tickChat", chat.at + 2) == std::string::npos);
     }
+    // A tick with a stage of 25 ms or more is said at once, with the stage, at most every 5 s; the time between ticks is not one.
+    {
+        Clock h;
+        h.tick("start", 1000); h.enter("tickA(now)", 2000); h.enter("idle", 42000); h.tick("start", 300000);
+        CHECK(h.hitch(300000) == "TICK hitch: tickA took 40.0 ms\n");
+        CHECK(h.hitch(300001).empty());
+        h.enter("tickB", 301000); h.enter("idle", 331000); h.tick("start", 400000);
+        CHECK(h.hitch(400000).empty() && h.hitch(5300000) == "TICK hitch: tickB took 30.0 ms\n");
+        h.enter("idle", 400100); h.enter("tickA(now)", 5400000); h.enter("idle", 5410000); h.tick("start", 11000000);
+        CHECK(h.hitch(11000000).empty());
+    }
     if (!failures) std::puts("tickstages: per-feature stages, per-tick values, costliest first, call names passed");
     return failures ? 1 : 0;
 }

@@ -526,6 +526,9 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             glNoted.clear();return;}
         if(now-glAt<mod::gearlook::Dress::StepMs)return;
         glAt=now;
+        std::vector<mod::gearlook::Idle::Shown> shown;
+        if(!away)for(auto& v:othersShown)if(v.gearLooks&&v.worn&&!v.gearLooks->empty())shown.push_back({v.id,*v.gearLooks,gears->copies(v.id)});
+        if(glIdle.skip(porter,std::move(shown),glDress&&glDress->settled(now),now))return;
         std::vector<mod::gearlook::Dressers::Wearer> wearers;std::vector<mod::gear::Node> nodes;bool haveNodes=false;
         if(!away)for(auto& v:othersShown){
             if(!v.gearLooks||!v.worn||v.gearLooks->empty())continue;

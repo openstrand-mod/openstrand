@@ -41,6 +41,7 @@ struct Clock {
     std::vector<std::string> names;      // one row per stage name (two literals with one name are one stage)
     std::vector<Stat> stats, now;        // whole ticks folded in by tick(); the tick in progress
     std::unordered_map<const char*, size_t> rows;
+    uint64_t worst = 0, hitchAt = 0; const std::string* worstName = nullptr;   // of the tick just folded in (valid until the next stage)
 
     size_t row(const char* n) {
         auto it = rows.find(n);
@@ -60,11 +61,21 @@ struct Clock {
     // A new tick starts with stage `first`: the tick before is folded in, one sample per stage it ran.
     void tick(const char* first, uint64_t us) {
         enter(first, us);
+        worst = 0; worstName = nullptr;
         for (size_t i = 0; i < now.size(); ++i) {
             if (!now[i].n) continue;
+            if (now[i].total > worst && names[i] != "idle") { worst = now[i].total; worstName = &names[i]; }
             auto& t = stats[i]; ++t.n; t.total += now[i].total; t.max = std::max(t.max, now[i].total); t.reads += now[i].reads;
             now[i] = {};
         }
+    }
+    // The slowest stage of the tick just folded in, when it took `fromUs` or more: what the player feels as a hitch. "" else, and for
+    // `quietUs` after a line. "idle" is the time between ticks.
+    std::string hitch(uint64_t us, uint64_t fromUs = 25000, uint64_t quietUs = 5000000) {
+        if (!worstName || worst < fromUs || (hitchAt && us - hitchAt < quietUs)) return {};
+        hitchAt = us;
+        std::ostringstream o; o << std::fixed << std::setprecision(1) << "TICK hitch: " << *worstName << " took " << worst / 1000. << " ms\n";
+        return o.str();
     }
     // A feature's call as a stage of its own; returns the stage to resume after it (end).
     const char* begin(const char* call, uint64_t us) { const char* outer = name; enter(call, us); return outer; }

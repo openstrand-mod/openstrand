@@ -321,6 +321,13 @@ struct Sense {
 };
 void sensor(){
     const uint64_t S=100;
+    // The player channel is found once per enemy and looked at first after that; when it is another channel now it is searched for again.
+    {Sense x;x.s.place(7,E1,Porter,{0,0,0},v0,1,0);x.sensor.publish(S,true,{{7,true,false}});x.records({});
+     const unsigned a=x.g.mem.reads;x.sensor.process(N,1000);const unsigned first=x.g.mem.reads-a;
+     x.sensor.process(N,1100);CHECK(x.g.mem.reads-a-first+2==first&&x.sensor.counters().emptyPlayerChannel==2);
+     x.g.mem.put<uint32_t>(Bk1,2);x.g.mem.put<uint32_t>(Bk2,1);x.g.mem.put<uint64_t>(Bk2+0x10,Recs);   // the two changed places
+     x.sensor.process(N,1200);CHECK(x.sensor.counters().emptyPlayerChannel==3&&x.sensor.counters().noPlayerChannel==0);
+     x.records({{GameStim,5.f}});x.sensor.process(N,1300);CHECK(x.sensor.counters().emptyPlayerChannel==4);}   // the old place's records are not the player's any more
     // Nothing published: the bucket is not even read.
     {Sense x;x.records({{GameStim,20.f}});x.sensor.publish(S,true,{{7,true,false}});const unsigned r=x.g.mem.reads;
      CHECK(x.sensor.process(N,1000)==Sensor::Did::Nothing&&x.g.mem.reads==r&&x.first()==GameStim);}

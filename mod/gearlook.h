@@ -163,6 +163,8 @@ public:
     // sender left out for room must not lose what the receiver's copy has).
     void step(const std::vector<Target>& targets,const Looks& looks,Api&,uint64_t now,const std::function<void(const std::string&)>& log);
     const Counters& counters() const {return n_;}
+    // Nothing to do before the next look at what the game itself changed (RecheckMs).
+    bool settled(uint64_t now) const {for(auto& [i,st]:states_)if(!st.done||now>=st.checkAt)return false;return true;}
     Tier tier() const {return tier_;}
 private:
     struct State {
@@ -182,8 +184,28 @@ public:
     void tick(const std::vector<Wearer>&,Api&,uint64_t now,const std::function<void(const std::string&)>& log);
     const Dress* of(uint64_t key) const {auto it=dresses_.find(key);return it==dresses_.end()?nullptr:&it->second;}
     size_t size() const {return dresses_.size();}
+    bool settled(uint64_t now) const {for(auto& [k,d]:dresses_)if(!d.settled(now))return false;return true;}
 private:
     std::map<uint64_t,Dress> dresses_;
+};
+// Whether a look at the bodies can be skipped: the same players with the same looks on the same copies as at the last one, every
+// dress settled, and that look less than RecheckMs ago. Finding a piece's copy reads the porter's whole gear.
+class Idle {
+public:
+    struct Shown {
+        uint64_t key=0;Looks looks;std::vector<std::pair<uint64_t,uint64_t>> copies;
+        bool operator==(const Shown& o) const {return key==o.key&&looks==o.looks&&copies==o.copies;}
+    };
+    bool skip(uint64_t porter,std::vector<Shown> shown,bool settled,uint64_t now){
+#ifndef MUTANT_GEARLOOK_IDLE_BLIND
+        const bool same=porter==porter_&&shown==shown_;
+#else
+        const bool same=true;(void)porter;
+#endif
+        if(at_&&same&&settled&&now-at_<Dress::RecheckMs)return true;
+        porter_=porter;shown_=std::move(shown);at_=now;return false;}
+private:
+    uint64_t porter_=0,at_=0;std::vector<Shown> shown_;
 };
 // Windows only: the pinned calls (refused when the bytes differ).
 Api nativeApi(discovery::Sampler&,std::function<std::vector<uint64_t>(const Target&)> sources);

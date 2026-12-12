@@ -41,6 +41,20 @@ std::vector<Cart> read(const discovery::Sampler&,uint64_t base);
 // The carts this porter tows (attached, not one of `shown`, the partner's carts drawn here), nearest first, at most
 // ds::AnimationCarts, as offsets from his root in mm; a cart further than the wire allows is left out.
 std::vector<ds::CartPose> towed(const std::vector<Cart>&,const std::array<double,3>& porter,const std::set<uint32_t>& shown);
+// When the world is searched for the carriers this porter tows: the search reads every actor unit, so a porter who tows none is
+// looked at four times a second; one who tows is read every tick (the others see his carriers move).
+class ScanGate {
+public:
+    static constexpr uint64_t EveryMs=250;
+    bool due(uint64_t now){
+#ifndef MUTANT_CARTS_SCAN_ALWAYS
+        if(!towing_&&at_&&now-at_<EveryMs)return false;
+#endif
+        at_=now;return true;}
+    void found(bool towing){towing_=towing;}
+private:
+    uint64_t at_=0;bool towing_=false;
+};
 struct Place { std::array<double,3> position{}; std::array<float,9> rotation{}; };
 // Where one of the partner's carts goes: his body plus the offset.
 Place place(const ds::CartPose&,const std::array<double,3>& body);

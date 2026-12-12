@@ -14,6 +14,7 @@
 #include "perceive_stim.h"
 #include <cstdint>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 namespace mod::perceive {
 // One player this game perceives: able (not down, caught, in a private room or cutscene), blocked (a stimulus that has not
@@ -45,6 +46,8 @@ private:
     const stim::Stimuli& stim_;stim::Calls calls_;
     mutable std::mutex m_;
     Picker picker_;uint64_t self_=0;bool selfAble_=true;std::vector<View> views_;SensorCounters c_;uint64_t lastPrune_=0;
+    std::unordered_map<uint64_t,int32_t> channelAt_;   // per notice store: where its player channel was last; checked before use
+    static constexpr size_t ChannelsKept=1024;
 };
 namespace hook {
 // The two detours: the game's World::RemoveEntityNow (the guard of stim::Stimuli::removing) and, when pick is set, the sensor

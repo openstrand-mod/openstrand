@@ -777,7 +777,7 @@ struct Runtime final {
     // (config others_gear: what that player wears, as that player sent it).
     std::filesystem::path gearCommand;std::unique_ptr<mod::gear::Mirrors> gears;bool gearOn=false;uint64_t gearPorter=0;
     // Other players' looks on those bodies (config others_looks; looks.h): one dress per body, the game's calls checked once.
-    std::unique_ptr<mod::gearlook::Dressers> glDress;std::unique_ptr<mod::gearlook::Api> glApi;bool glFailed=false;uint64_t glAt=0;std::map<uint64_t,mod::gearlook::Looks> glNoted;
+    std::unique_ptr<mod::gearlook::Dressers> glDress;std::unique_ptr<mod::gearlook::Api> glApi;bool glFailed=false;uint64_t glAt=0;mod::gearlook::Idle glIdle;std::map<uint64_t,mod::gearlook::Looks> glNoted;
     std::unique_ptr<mod::looks::Dressers> looksDress;std::unique_ptr<mod::looks::Api> looksApi;bool looksFailed=false,looksUnreadNoted=false;
 #ifdef MOD_FAKE_NETWORK
     // The fake world's gear: this porter has a backpack and a wrist cuff as direct children, each shown or hidden
@@ -1245,7 +1245,7 @@ struct Runtime final {
     // vehicle's class is one of the three player vehicles. The fake world moves its porter (his vehicle is under him).
     std::function<bool(uint64_t,const mod::puppet::Transform&)> vehiclePlacer();
     // The floating carriers other players tow (carts.h): one display per player, from his samples, at his body.
-    std::map<uint64_t,mod::carts::Display> otherCarts;size_t groupCartsNoted=0,otherCartsNoted=0;uint64_t otherCartsSummaryAt=0;
+    std::map<uint64_t,mod::carts::Display> otherCarts;size_t groupCartsNoted=0,otherCartsNoted=0;mod::carts::ScanGate cartScan;uint64_t otherCartsSummaryAt=0;
     // The other player's cart this porter rides, as the tick last found it (entity and cart id): the frame's passenger
     // move (movePassenger) takes the cart's place from it instead of walking the game's carriers every frame.
     uint64_t riddenCartEntity=0;uint32_t riddenCartId=0;

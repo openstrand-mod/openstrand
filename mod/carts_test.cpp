@@ -109,6 +109,9 @@ int main(){
         CHECK(!w.step(0x100,0x500,true));
         CHECK(w.step(0x200,0x500,true));                // another porter
         CHECK(w.step(0x200,0x600,true));}               // another actor manager
+    {   // a porter who tows nothing is searched for carriers four times a second, one who tows every tick
+        ScanGate g;CHECK(g.due(1000));g.found(false);CHECK(!g.due(1050)&&!g.due(1249)&&g.due(1250));
+        g.found(true);CHECK(g.due(1300)&&g.due(1350));g.found(false);CHECK(!g.due(1400)&&g.due(1600));}
     if(!failures)std::puts("carts read, towed, place and display checks passed");
     return failures?1:0;
 }
