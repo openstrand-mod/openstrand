@@ -367,6 +367,7 @@ CHECKS.update({
               ('swing_s1_blood_kept', 'with godmode off in s1 (the mod said so) s1\'s blood did not fall'),
               ('swing_swings_cut_or_not_hurt', 'swings_cut grew in s1\'s game, or (godmode off) nothing hurt s1')],
     'relay': [('relay_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
+              ('relay_client_copy_frozen', 'the client game\'s copy (a mine no puppet) reads frozen yes: the game\'s own Occupied message holds it (D1)'),
               ('relay_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
               ('relay_far_ge_25m', 'LAB RULE: the host (the Sam not fighting here) at least 25 m from the member'),
               ('relay_native_answered', 'the host applied the client\'s ordinary native hit through the D2 DamageInfo path while `mulehit replay off`: an ENEMYHIT damageapply line from the client'),
@@ -374,6 +375,7 @@ CHECKS.update({
               ('relay_native_member_hurt', 'the host\'s awake copy lost the life the client\'s hit carried (its authority row\'s life fell or an ENEMYHIT applied line)'),
               ('relay_restrain_applied', 'the client\'s bola hit filled the host copy\'s tie gauge (ENEMYHIT restrain tie gauge X -> Y) and mulehit stats restrain_applied grew')],
     'perceive': [('perceive_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
+                 ('perceive_client_copy_frozen', 'the client game\'s copy (a mine no puppet) reads frozen yes: the game\'s own Occupied message holds it (D1)'),
                  ('perceive_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
                  ('perceive_far_ge_25m', 'LAB RULE: the host (the Sam not near the enemy) at least 25 m from the member (it is 130 m)'),
                  ('perceive_resource_everlasting', 'the host\'s own visual stimulus resource reads life -1 (the game\'s remove takes only an everlasting node)'),
@@ -1467,6 +1469,13 @@ def first_life(rows, member=0):
     return row_life(next((r for r in rows or [] if r.get('member') == member), None))
 
 
+def far_copy_frozen(rows, member=0):
+    """The member's row says another game holds it (mine no) and this game's copy is held by the game's own Occupied message
+    (frozen yes): the native puppet freeze, D1."""
+    r = next((x for x in rows or [] if x.get('member') == member), None)
+    return bool(r) and r.get('mine') is False and r.get('frozen') is True
+
+
 def fight_ready(ctx, stage):
     """Wait until s0's authority row says engaged fighting (the MULE fights s0): records it; the stage goes on either way."""
     tags = ctx['tags']
@@ -1625,6 +1634,9 @@ def relay(ctx):
     pr = until(pinned, 12, step=0.5)
     v['pinned_rows'] = [x[0] for x in (pr or [([],), ([],)])] if pr else []
     check('relay_authority_pinned', bool(pr))
+    frz = until(lambda: (lambda r: r if far_copy_frozen(r[1][0]) else None)(both(lambda s: authority_plus(s, tags[s]))), 10, step=0.5)
+    v['client_copy'] = [x[0] for x in frz] if frz else []
+    check('relay_client_copy_frozen', bool(frz))
     before = both(mulehit_read)
     v['mulehit_before'] = before
 
@@ -1692,6 +1704,9 @@ def perceive(ctx):
         return r if pinned_rows(r[0][0], r[1][0]) else None
     pr = until(pinned, 12, step=0.5)
     check('perceive_authority_pinned', bool(pr))
+    frz = until(lambda: (lambda r: r if far_copy_frozen(r[1][0]) else None)(both(lambda s: authority_plus(s, tags[s]))), 10, step=0.5)
+    v['client_copy'] = [x[0] for x in frz] if frz else []
+    check('perceive_client_copy_frozen', bool(frz))
     seps, far_m = [], []
     end = time.monotonic() + PERCEIVE_S
     while time.monotonic() < end:

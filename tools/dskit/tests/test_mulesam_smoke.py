@@ -166,11 +166,11 @@ class Plan(unittest.TestCase):
         self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 0 0 0 attack 0x1e', relay)    # a tied (bola) hit: the restrain
         self.assertIn('s0: puppet.cargo mulehit replay on', relay)
         self.assertIn('member 0 auto', relay)
-        self.assertEqual((p['relay']['checks'][0].split(':')[0], len(p['relay']['checks'])), ('relay_authority_pinned', 7))
+        self.assertEqual((p['relay']['checks'][0].split(':')[0], len(p['relay']['checks'])), ('relay_authority_pinned', 8))
         perceive = ' | '.join(p['perceive']['commands'])
         self.assertIn('s0: puppet.cargo authority give tag {K0} member 0 {ID0}', perceive)
         self.assertIn('member 0 auto', perceive)
-        self.assertEqual((p['perceive']['checks'][0].split(':')[0], len(p['perceive']['checks'])), ('perceive_authority_pinned', 7))
+        self.assertEqual((p['perceive']['checks'][0].split(':')[0], len(p['perceive']['checks'])), ('perceive_authority_pinned', 8))
         self.assertIsNone(p['camp']['job']); self.assertIsNone(p['camp']['document'])
         camp = H.plan({'MULESAM_CAMP': '1'})['mulesam']
         self.assertEqual([k for k, v in camp['stages'].items() if v['selected']], ['camp'])
@@ -783,7 +783,8 @@ class FakeWorld:
                 lines.append(f"AUTHORITY tag:{w[2]} group 7 MULE member {i} key 0x{0x8000e6c4d8000 | (epoch << 40):x} player {who + 201} epoch {epoch} "
                              f"mine {'yes' if mine else 'no'} handovers {m['n']} claims 0 pin {m['pin'] or '-'} heard_ms 40{threats} "
                              f"cond up life {m['life'][slot]:.1f}/100 stamina {m['stamina'][slot]:.1f}/100 engaged {'fighting' if fight else 'calm'} noticed {'yes' if fight else 'no'} suspicion 1.00 "
-                             f"puppet {'no' if mine else 'yes'} asleep {'no' if mine else 'yes'} steps 0 snaps 0 sleeps 0 wakes 0")
+                             f"puppet {'no' if mine else 'yes'} asleep {'no' if mine else 'yes'} steps 0 snaps 0 sleeps 0 wakes 0 "
+                             f"frozen {'no' if mine or self.mutant == 'authority_not_frozen' else 'yes'}")
             self.say(slot, *lines, f'AUTHORITY {len(self.members)} member(s), this game player {slot + 201}, poses ignored 0, able yes')
             if self.stage() == 'perceive' and slot == 0:
                 self.emit_perceive()
@@ -1327,6 +1328,15 @@ class Scenario(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertLessEqual(set(want), failed(live), (mutant, failed(live)))
                 self.assertLessEqual(failed(live), set(want) | {'perceive_authority_pinned'}, (mutant, failed(live)))
+
+    def test_authority_not_frozen_fails_only_the_freeze_checks(self):
+        """D1's trap-stage protection: with the native freeze absent (the copy is only an asleep puppet), the client copy's
+        `frozen yes` is what fails, in both the relay and perceive stages."""
+        for stage, name in (('relay', 'relay_client_copy_frozen'), ('perceive', 'perceive_client_copy_frozen')):
+            with self.subTest(stage=stage):
+                w, live, code = play('authority_not_frozen', {'MULESAM_STAGES': stage}, options=SOFT)
+                self.assertEqual(code, 1)
+                self.assertEqual(failed(live), {name}, (stage, failed(live)))
 
     def test_a_warm_run_resumes_from_a_stage(self):
         w, live, code = play(env=dict(FAST, MULESAM_STAGES='hit,unable'), options=dict(warm=True, from_stage='unable'),
