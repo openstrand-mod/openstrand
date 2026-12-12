@@ -148,12 +148,17 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
     if read_baggage is None:
         return 'native baggage identity reader is required'
 
-    def native():
+    def native(allow_private_preview=False):
         try:
             data = read_baggage()
             target = data['target']
             if any(target.get(k) != tracked_record.get(k) for k in ('index', 'handle', 'item', 'loc', 'carrier')):
-                return None
+                # Focusing an action can move the piece into its preview slot before ENTER. Only the
+                # final store check accepts that destination; navigation and popup admission stay strict.
+                if not (allow_private_preview and stored_exactly(tracked_record, target)
+                        and target.get('slot90')
+                        and target.get('slot_carrier') == target.get('carrier')):
+                    return None
             return data
         except (OSError, RuntimeError, ValueError, KeyError, TypeError):
             return None
@@ -266,8 +271,8 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
             if not found:
                 close_popup()
                 return 'Place in Private Locker was not focusable on the carried Resins (40) row'
-        data = native()
-        if not (exact_focus(data) and data.get('selected') == [True]
+        data = native(allow_private_preview=True)
+        if not (exact_focus(data) and data.get('phase') == 2 and data.get('selected') == [True]
                 and data.get('action') == dict(code=0x73, disabled=0, index=info['index'])):
             return 'native selected record or private-locker action changed before execution'
         res, ok = send(['tap ENTER', 'wait 850'], timeout=10)

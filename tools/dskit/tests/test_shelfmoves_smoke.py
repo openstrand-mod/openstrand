@@ -2,6 +2,7 @@
 preflight), its registration, and the no-save promise. The live scenario itself is not run here: game clients are
 not allowed; `dskit smoke shelfmoves TAG` runs it later on the disposable copies."""
 import ast
+import copy
 import json
 import os
 from pathlib import Path
@@ -442,6 +443,127 @@ class Staging(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     result = stage(fake, helper=mutant, read_baggage=corrupt)
                     self.assertEqual(fake.executed, [], result)
+
+
+class PreviewLockerMenu(FakeLockerMenu):
+    """Reduced native reads: 37 rows, cargo #14 -> popup #0 -> locker action #3.
+
+    Record index, flags, phase, selection and action values follow the captured reads. Handles, slot
+    addresses and group keys are synthetic. Focusing #3 changes carrier/slot before ENTER, with the
+    same record, row count and selection. The veto popup omits #3 and leaves the piece on the back.
+    """
+    tracked = dict(index=122, handle=0x12345678, item=H.RESINS, loc=2, carrier=1,
+                   slot90=0x1000, slot_carrier=1, slot_type=1)
+
+    def __init__(self, refuse=False):
+        rows = [item('Other cargo', index=i) for i in range(37)]
+        rows[14] = item(target=True, actions=LOCKER_ACTIONS_NO_PLACE if refuse else CARRIED_BACK_ACTIONS)
+        super().__init__(rows)
+        self.snapshots = []
+
+    def send_pad(self, lines, timeout=10):
+        previous = self.screen
+        result = super().send_pad(lines, timeout)
+        if previous == 'first' and self.screen == 'baggage':
+            self.pos = 13
+        return result
+
+    def read_baggage(self):
+        data = super().read_baggage()
+        target = dict(self.tracked)
+        if data['action'] and self.popup_pos == 0:
+            data['action']['code'] = 0x54
+        if data['action'] and data['action']['code'] == 0x73:
+            target.update(carrier=7, slot90=0x2000, slot_carrier=7, slot_type=0x13)
+        flags = 63 if self.screen == 'popup' else 31 if self.pos == 14 else 15
+        data.update(mode=0, filters=10, target=target)
+        data['rows'][14].update(flags=flags, record=target)
+        data['matches'][0].update(flags=flags, record=target)
+        self.snapshots.append(copy.deepcopy(data))
+        return data
+
+
+class PreviewStaging(unittest.TestCase):
+    def replay(self, helper=H, change=None, early=False, refuse=False):
+        fake = PreviewLockerMenu(refuse=refuse)
+        def read():
+            data = fake.read_baggage()
+            if change and (early or (data['action'] and data['action']['code'] == 0x73)):
+                change(data)
+            return data
+        result = stage(fake, helper=helper, record=fake.tracked, read_baggage=read, expect_refusal=refuse)
+        return result, fake
+
+    def test_captured_preview_transition_stores_and_confirms_exact_record(self):
+        result, fake = self.replay()
+        self.assertTrue(result.startswith('PAD script finished'), result)
+        before, after = fake.snapshots[-2:]
+        self.assertEqual((before['focused'], after['focused'], len(after['rows'])), (14, 14, 37))
+        self.assertEqual((before['phase'], after['phase']), (2, 2))
+        self.assertEqual(before['selected'], after['selected'])
+        self.assertEqual(after['selected'], [True])
+        self.assertEqual(before['action'], dict(code=0x54, disabled=0, index=0))
+        self.assertEqual(after['action'], dict(code=0x73, disabled=0, index=3))
+        self.assertEqual(before['target'], fake.tracked)
+        self.assertEqual(after['target'], dict(fake.tracked, carrier=7, slot90=0x2000,
+                                               slot_carrier=7, slot_type=0x13))
+        self.assertEqual(fake.executed, [(14, 14, 'Resins (40)', 'Place in Private Locker')])
+        self.assertTrue(fake.confirmed)
+
+    def test_captured_refusal_still_does_not_execute_or_confirm(self):
+        result, fake = self.replay(refuse=True)
+        self.assertEqual(result, 'SHELFMOVE menu veto observed for exact record')
+        self.assertEqual(fake.snapshots[-1]['target'], fake.tracked)
+        self.assertEqual(fake.executed, [])
+        self.assertFalse(fake.confirmed)
+
+    def assert_rejected(self, change, helper=H, early=False):
+        result, fake = self.replay(helper, change, early)
+        self.assertFalse(result.startswith('PAD script finished'), result)
+        self.assertEqual(fake.executed, [], result)
+        self.assertFalse(fake.confirmed)
+
+    def test_preview_still_requires_same_record_and_private_destination(self):
+        for field, wrong in (('index', 123), ('handle', 1), ('item', 1), ('loc', 1),
+                             ('carrier', 6), ('slot_type', 0x14), ('slot_carrier', 14), ('slot90', 0)):
+            with self.subTest(field=field):
+                self.assert_rejected(lambda d: d['target'].update({field: wrong}))
+
+    def test_preview_still_requires_exact_selection_action_and_phase(self):
+        for change in (lambda d: d.update(phase=1), lambda d: d.update(selected=[True, False]),
+                       lambda d: d.update(focused=13), lambda d: d['action'].update(code=0x74),
+                       lambda d: d['action'].update(disabled=1), lambda d: d['action'].update(index=2)):
+            with self.subTest(change=change):
+                self.assert_rejected(change)
+
+    def test_private_destination_is_not_allowed_before_execution_check(self):
+        self.assert_rejected(lambda d: d['target'].update(carrier=7, slot90=0x2000,
+                                                          slot_carrier=7, slot_type=0x13), early=True)
+
+    def test_preview_protection_mutants_are_killed(self):
+        mutants = {
+            'MUTANT_SHELF_PREVIEW_DESTINATION': ('stored_exactly(tracked_record, target)', 'True',
+                lambda d: d['target'].update(slot_type=0x14), False),
+            'MUTANT_SHELF_PREVIEW_SLOT': ("target.get('slot90')", 'True',
+                lambda d: d['target'].update(slot90=0), False),
+            'MUTANT_SHELF_PREVIEW_CARRIER': ("target.get('slot_carrier') == target.get('carrier')", 'True',
+                lambda d: d['target'].update(slot_carrier=14), False),
+            'MUTANT_SHELF_PREVIEW_PHASE': ("data.get('phase') == 2", 'True',
+                lambda d: d.update(phase=1), False),
+            'MUTANT_SHELF_PREVIEW_SCOPE': ('allow_private_preview and stored_exactly', 'stored_exactly',
+                lambda d: d['target'].update(carrier=7, slot90=0x2000, slot_carrier=7, slot_type=0x13), True),
+        }
+        for name, (old, new, change, early) in mutants.items():
+            with self.subTest(mutant=name):
+                self.assertIn(old, SOURCE)
+                mutant = helpers(SOURCE.replace(old, new))
+                with self.assertRaises(AssertionError):
+                    self.assert_rejected(change, mutant, early)
+        # Restoring the original carrier comparison must break the captured successful-store oracle.
+        mutant = helpers(SOURCE.replace('native(allow_private_preview=True)', 'native()'))
+        result, fake = self.replay(mutant)
+        self.assertIn('changed before execution', result)
+        self.assertEqual(fake.executed, [])
 
 
 class NativeMemory:
