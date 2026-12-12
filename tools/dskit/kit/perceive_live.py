@@ -211,8 +211,9 @@ def main(argv):
     report['values']['resource_line'] = res[:1]
     report['values']['last_counters'] = last
     report['values']['expect'] = expect
-    channel = bucket_of(last)
+    channel = bucket_of(held_line[0] if held_line else '')   # the bucket while the far body was held (the last line may be after the release)
     report['values']['player_channel'] = channel
+    report['values']['player_channel_after_release'] = bucket_of(last)
     if expect == 'off':   # the host-only mutant: the key is off, nothing is written, no stimulus is made
         chk('off_nothing_made', not cnt and not res and not any('ready' in l for l in allp))
         chk('off_no_player_channel_record', channel is None or channel['count'] == 0)   # the sensor detour never reaches our bucket
