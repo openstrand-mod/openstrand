@@ -37,28 +37,6 @@ bool Stimuli::ours(const Rec& r) const {
 #else
     (void)agent;(void)res;return inLive(r.mgr,r.stimAt);}   // the mutant: any node at the address is taken for ours
 #endif
-// The thread-safe copies of a node (manager+ThreadSafeOff): the list the game's sensor reads. The create call puts the node there
-// with the values it was given (no id: the classifier would see "no actor"), and step 1 keeps them in step, so every update writes
-// them too: without that the sensor keeps the create-time place, visibility and id and the player channel stays empty. Matched by
-// agent and resource, as step 1 matches them. Returns false when a write failed.
-bool Stimuli::writeCopies(uint64_t mgr,uint64_t agent,uint64_t resource,const double* place,const float* velocity,float visibility,uint32_t id){
-#ifndef MUTANT_PERCEIVE_STIM_UPDATE_COPIES
-    uint64_t s=0;
-    if(!agent||!c_calls_.read(mgr+ThreadSafeOff,&s,8))return true;   // no copies (or not readable): nothing to update
-    bool ok=true;const uint8_t off=0;
-    for(unsigned n=0;s&&n<ListCap;++n){
-        uint64_t a=0,r=0,next=0;
-        if(c_calls_.read(s+SAgent,&a,8)&&c_calls_.read(s+SRes,&r,8)&&a==agent&&r==resource)
-            ok=c_calls_.write(s+SPlace0,place,24)&&c_calls_.write(s+SPlace1,place,24)&&c_calls_.write(s+SPlace2,place,24)
-                &&c_calls_.write(s+SVel,velocity,16)&&c_calls_.store32(s+SMul,bits(visibility))&&c_calls_.store32(s+SId,id)
-                &&c_calls_.write(s+SOff,&off,1)&&ok;
-        if(!c_calls_.read(s+SNext,&next,8))break;
-        s=next;}
-    return ok;
-#else
-    (void)mgr;(void)agent;(void)resource;(void)place;(void)velocity;(void)visibility;(void)id;return true;   // the mutant: the sensor keeps the create-time values
-#endif
-}
 // The first step: invisible. The multiplier 0 and the id "no actor" (the classifier rejects the node before it reads the agent),
 // the off byte, and the agent cleared by a compare-exchange (only while it still holds ours). Its thread-safe copies (matched by
 // agent and resource) get the multiplier and the id. Nothing is freed. Any thread: atomic stores only. Returns the faults.
@@ -133,7 +111,6 @@ std::string Stimuli::place(uint64_t player,uint64_t body,uint64_t porter,const V
             const uint8_t off=0;
             bool ok=c_calls_.write(r->stimAt+SPlace0,p3,24)&&c_calls_.write(r->stimAt+SPlace1,p3,24)&&c_calls_.write(r->stimAt+SPlace2,p3,24)
                 &&c_calls_.write(r->stimAt+SVel,vel.data(),16)&&c_calls_.store32(r->stimAt+SMul,bits(vis))&&c_calls_.store32(r->stimAt+SId,id)&&c_calls_.write(r->stimAt+SOff,&off,1);
-            if(ok)ok=writeCopies(mgr,r->agent,r->resource,p3,vel.data(),vis,id);
             if(ok)++c_.updated;else{++c_.faults;why="a write failed";}}
         c_calls_.lock(mgr,false);
         return why;}
@@ -169,8 +146,7 @@ std::string Stimuli::place(uint64_t player,uint64_t body,uint64_t porter,const V
             else{
                 Rec n;n.player=player;n.body=body;n.agent=agent;n.resource=resource;n.mgr=mgr;n.stimAt=stim;recs_[player]=n;
                 Pub& p=pub_[slot];p.player.store(player);p.agent.store(agent);p.entity.store(body);p.resource.store(resource);p.mgr.store(mgr);
-                p.stim.store(stim,std::memory_order_seq_cst);++c_.made;
-                if(!writeCopies(mgr,agent,resource,p3,v4,vis,id))++c_.faults;}}}
+                p.stim.store(stim,std::memory_order_seq_cst);++c_.made;}}}
     c_calls_.lock(mgr,false);
     return why;}
 void Stimuli::release(uint64_t player,uint64_t tick,bool now){
