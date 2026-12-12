@@ -7,8 +7,11 @@ No game functions are called. Failed, changed or short reads raise rather than s
 """
 import argparse
 import json
+import os
 import struct
+import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('__file__', os.curdir))))   # isolated Windows Python
 from groupstate import Process, count, pointer, unpack
 
 MAX_RECORDS = 0x1e98

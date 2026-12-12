@@ -9,8 +9,10 @@ state and the bounded vehicle census. It never calls a game function and never w
 reads this document. Game-free checks: tools/dskit/tests/test_garagenative_smoke.py.
 """
 import json
+import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('__file__', os.curdir))))   # isolated Windows Python
 import garage_native as gn
 
 
