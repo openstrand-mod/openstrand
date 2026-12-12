@@ -590,6 +590,16 @@ colour byte, if an explicit `LOOKS_EXPECT_*` colour does not match, or if both c
 records the full read-only census (porters, `HLP_Head` children, tags/roles, partner body if present, `LOOKS` lines)
 and ends with `outcome: skipped`, `live_verified: false` and the exact blocker.
 
+**Opt-in lab sender prep (`LOOKS_PREP=1`) is the cheapest same-baseline route.** When no save pair carries two
+distinct equipped accessory colours, `LOOKS_PREP=1` writes two distinct valid colours into the running senders with
+the existing lab reader `looks_read.py PID set` (one `cap=N` or `lens0`/`frame0`/`lens1`/`frame1` `=N` per copy),
+then re-reads and judges the receiver as below. It writes only on a copy that already carries the colourable head
+item; a missing or uncolourable item is still reported with the exact blocker, because the prep cannot equip one. The
+game is not told, so the sender's own head item does not render from these bytes; only the partner copy matters here.
+Values come from `LOOKS_PREP_CAP=A,B`, `LOOKS_PREP_GLASSES_A=L0:F0,L1:F1`, `LOOKS_PREP_GLASSES_B=...` (defaults
+`3,7`, `1:2,4:5`, `6:7,2:3`; `LOOKS_EXPECT_*` are reused when given). Without `LOOKS_PREP=1` the smoke stays
+zero-mutation, as above.
+
 **Receiver checks.** When both copies hold two distinct equipped colours (`A != B`): both copies must log
 `LOOKS sending ...` (without `outfit cannot be read`); read-only `puppet.cargo gear 9` discovers each partner body
 address (`GEARBODY player ID body DEC`); each receiver must log `LOOKS player ID cap colour N set` and/or
@@ -602,7 +612,9 @@ receiver's own local porter when the two porters differ (catching a `0x284CEB0` 
 
 Switches: `LOOKS_SAVE` (`NAME`, `NAME --only SAVE`, or trailing `--per-slot`), `LOOKS_SAVE_S0`, `LOOKS_SAVE_S1`,
 `LOOKS_ACCESSORY` (`any`, `cap`, `glasses_a`, `glasses_b`, `both`), `LOOKS_EXPECT_CAP` (`A,B`),
-`LOOKS_EXPECT_GLASSES_A` / `LOOKS_EXPECT_GLASSES_B` (`L0:F0,L1:F1`), `LOOKS_WAIT_S`, `LOOKS_HOLD_S`, `LOOKS_STEP_S`.
+`LOOKS_EXPECT_GLASSES_A` / `LOOKS_EXPECT_GLASSES_B` (`L0:F0,L1:F1`), `LOOKS_PREP` (`0` default, `1` lab sender set),
+`LOOKS_PREP_CAP` (`A,B`), `LOOKS_PREP_GLASSES_A` / `LOOKS_PREP_GLASSES_B` (`L0:F0,L1:F1`), `LOOKS_WAIT_S`,
+`LOOKS_HOLD_S`, `LOOKS_STEP_S`.
 Tests: `tests/test_looks_read.py`, `tests/test_looks_smoke.py`.
 
 

@@ -125,14 +125,37 @@ class Plan(unittest.TestCase):
 
     def test_zero_mutation_contract(self):
         source = SMOKE.read_text()
-        # No lab memory write call or WriteProcessMemory anywhere in looks_smoke.py.
+        # The only lab memory write is the opt-in sender prep, called from prep_accessories; the default plan writes nothing.
         self.assertNotIn('WriteProcessMemory', source)
-        self.assertNotRegex(source, r"looks_read\.py['\"],\s*['\"]set['\"]")
+        self.assertIn("runtime.reader(slot, 'looks_read.py', 'set', *args)", source)
+        self.assertIn('def prep_accessories', source)
         plan = json.loads(run_cli('example', '--dry').stdout)
+        self.assertFalse(plan['writes_game'])
         commands = ' '.join(plan['commands'])
         self.assertIn("'puppet.cargo', 'gear', '9'", commands)
         for forbidden in ('memwrite', 'WriteProcessMemory', "'set'"):
             self.assertNotIn(forbidden, commands)
+
+    def test_prep_plan_is_opt_in_sender_set(self):
+        plan = json.loads(run_cli('example', '--dry', LOOKS_PREP='1').stdout)
+        self.assertTrue(plan['writes_game'])
+        self.assertTrue(any('LOOKS_PREP=1' in step and 'looks_read.py set' in step for step in plan['steps']))
+        self.assertTrue(any('prep (LOOKS_PREP=1 only' in finding for finding in plan['findings']))
+        # Values are settable and reuse the expectation parser.
+        s = json.loads(run_cli('example', '--dry', LOOKS_PREP='1',
+                               LOOKS_PREP_CAP='2,12', LOOKS_PREP_GLASSES_A='0:3,5:6').stdout)['settings']
+        self.assertEqual(s['prep_cap'], [2, 12])
+        self.assertEqual(s['prep_glasses_a'], [[0, 3], [5, 6]])
+        for bad in (
+            dict(LOOKS_PREP='maybe'),
+            dict(LOOKS_PREP_CAP='3,7'),                      # without LOOKS_PREP
+            dict(LOOKS_PREP='1', LOOKS_PREP_CAP='3,3'),
+            dict(LOOKS_PREP='1', LOOKS_PREP_CAP='0,7'),
+            dict(LOOKS_PREP='1', LOOKS_PREP_GLASSES_A='1:2,1:2'),
+            dict(LOOKS_PREP='1', LOOKS_PREP_GLASSES_B='1:255,4:5'),
+        ):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(run_cli('example', '--dry', **bad).returncode, 0)
 
     @unittest.skipUnless(MOD_CONFIG.exists(), 'the mod checkout is not here')
     def test_config_keys_are_in_mods_guard(self):
@@ -250,6 +273,47 @@ class Decisions(unittest.TestCase):
             snap(cap=7, porter_heads=[head_row('cap', 'cap00')]),
             self._s(expect_cap=[2, 9]))
         self.assertEqual((d_exp['action'], d_exp['kind']), ('skip', 'unexpected_loadout_colour'))
+
+
+class Prep(unittest.TestCase):
+    def _s(self, **over):
+        base = dict(accessory='cap', prep=True, prep_cap=[3, 7], prep_glasses_a=None, prep_glasses_b=None,
+                    expect_cap=None, expect_glasses_a=None, expect_glasses_b=None)
+        base.update(over)
+        return base
+
+    def test_writes_two_distinct_colours_when_both_have_the_head_item(self):
+        writes = []
+        def write(slot, *args):
+            writes.append((slot, args))
+            return dict(written={k: True for k in args})
+        def read(slot):
+            return snap(cap=3 if slot == 0 else 7,
+                        porter_heads=[head_row('cap', 'cap00')])
+        first = {0: snap(cap=5, porter_heads=[head_row('cap', 'cap00')]),
+                 1: snap(cap=5, porter_heads=[head_row('cap', 'cap00')])}
+        out = smoke.prep_accessories(first, self._s(), write, read, settle_s=0)
+        self.assertEqual(writes, [(0, ('cap=3',)), (1, ('cap=7',))])
+        self.assertEqual(out['roles']['cap']['s0'], 3)
+        self.assertEqual(out['roles']['cap']['s1'], 7)
+        self.assertTrue(smoke.premise_decision(out['snapshots'][0], out['snapshots'][1], self._s())['action'] == 'compare')
+
+    def test_no_write_without_a_colourable_head_item(self):
+        writes = []
+        first = {0: snap(cap=0), 1: snap(cap=0)}   # no HLP_Head cap00 child
+        out = smoke.prep_accessories(first, self._s(), lambda *a: writes.append(a), lambda slot: first[slot], settle_s=0)
+        self.assertFalse(out['wrote'])
+        self.assertIn('no colourable cap00 head item', out['roles']['cap']['why'])
+
+    def test_prep_args_and_values(self):
+        self.assertEqual(smoke.prep_args('cap', 5), ['cap=5'])
+        self.assertEqual(smoke.prep_args('glasses_a', [1, 2]), ['lens0=1', 'frame0=2'])
+        self.assertEqual(smoke.prep_args('glasses_b', [6, 7]), ['lens1=6', 'frame1=7'])
+        vals = smoke.prep_values(dict(prep_cap=None, prep_glasses_a=None, prep_glasses_b=None,
+                                      expect_cap=[9, 10], expect_glasses_a=None, expect_glasses_b=[[1, 1], [2, 2]]))
+        self.assertEqual(vals['cap'], [9, 10])
+        self.assertEqual(vals['glasses_a'], [[1, 2], [4, 5]])
+        self.assertEqual(vals['glasses_b'], [[1, 1], [2, 2]])
 
 
 class Comparison(unittest.TestCase):
@@ -445,6 +509,38 @@ class Scenario(unittest.TestCase):
         self.assertFalse(rep['live_verified'])
         self.assertEqual(rep['skipped']['kind'], 'same_accessory_colour')
         self.assertTrue(all(args[0] == 'snapshot' for _, _, args in reader_calls))
+
+    def test_prep_turns_same_colour_into_distinct_and_passes(self):
+        logs = {
+            0: 'OTHERS near 1 connected 1 bodies made 1 shown 1\nLOOKS native calls checked\nLOOKS sending suit 0 cap 3 exos 255 (porter suit)\nGEARBODY player 202 body 4096\nLOOKS player 202 cap colour 7 set\n',
+            1: 'OTHERS near 1 connected 1 bodies made 1 shown 1\nLOOKS native calls checked\nLOOKS sending suit 0 cap 7 exos 255 (porter suit)\nGEARBODY player 201 body 8192\nLOOKS player 201 cap colour 3 set\n',
+        }
+        state = {0: 5, 1: 5}
+        set_calls = []
+
+        def snaps(slot, script, args, _n):
+            if args and args[0] == 'set':
+                set_calls.append((slot, args))
+                for kv in args[1:]:
+                    key, val = kv.split('=')
+                    if key == 'cap':
+                        state[slot] = int(val)
+                return dict(written={kv.split('=')[0]: True for kv in args[1:]}, now=dict(cap=state[slot]))
+            cap = state[slot]
+            body_cap = 7 if slot == 0 else 3   # s0's copy of s1 is 7; s1's copy of s0 is 3
+            return snap(cap=cap,
+                        porter_heads=[head_row('cap', 'cap00', shader_vars=[sv('0x22222222', [float(cap)])])],
+                        body_heads=[head_row('cap', 'cap00', shader_vars=[sv('0x22222222', [float(body_cap)])])])
+
+        rc, rep, reader_calls, ds_calls = self._run_fake(snaps, logs, env_extra={'LOOKS_PREP': '1'})
+        self.assertEqual(rc, 0, rep)
+        self.assertEqual(rep['outcome'], 'passed')
+        self.assertTrue(rep['live_verified'])
+        self.assertEqual(sorted(set_calls), [(0, ('set', 'cap=3')), (1, ('set', 'cap=7'))])
+        self.assertEqual(rep['premise_after_prep']['action'], 'compare')
+        # The lab sender set is the only mutation; the receiver reads are still snapshots.
+        self.assertTrue(all(args[0] in ('snapshot', 'set') for _, _, args in reader_calls))
+        self.assertTrue(any(args[0] == 'snapshot' for _, _, args in reader_calls))
 
     def test_dwell_local_overwrite_fails_run(self):
         logs = {

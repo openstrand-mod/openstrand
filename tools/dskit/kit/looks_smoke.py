@@ -13,9 +13,18 @@ Loadout and baselines. `LOOKS_SAVE` defaults to `ep3-28h` (`NAME`, `NAME --only 
 (`NAME` or `NAME --only SAVE`), so s0 and s1 can load two checkpoints captured from the Private Room wardrobe with
 different cap/glasses colours at the same facility. No validated local save pair is assumed to be pre-installed.
 
-Read-only premise and zero-mutation skip. This smoke never mutates game memory (never calls `looks_read.py set` or
-writes process memory). Before judging the receiver, it reads both porters' outfit bytes and direct `HLP_Head`
-children with `looks_read.py snapshot` (read-only; CRC32C computed when the string hash cache is -1). It verifies:
+Read-only premise and zero-mutation skip. By default this smoke never mutates game memory (never calls
+`looks_read.py set` or writes process memory). Before judging the receiver, it reads both porters' outfit bytes and
+direct `HLP_Head` children with `looks_read.py snapshot` (read-only; CRC32C computed when the string hash cache is -1).
+
+Opt-in lab sender prep (`LOOKS_PREP=1`, the cheapest same-baseline route). When no save pair carries two distinct
+equipped accessory colours, this writes two distinct valid colours into the running senders with the existing lab
+`looks_read.py set` (only on a copy that already carries the colourable head item; the game is not told), then
+re-reads. `LOOKS_PREP_CAP=A,B` / `LOOKS_PREP_GLASSES_A=L0:F0,L1:F1` / `LOOKS_PREP_GLASSES_B=...` pick the values
+(defaults 3/7, 1:2/4:5, 6:7/2:3; `LOOKS_EXPECT_*` are reused when given). It cannot equip a head item: a missing
+colourable item is still reported with the exact blocker. The receiver comparison below stays read-only either way.
+
+It verifies:
   1. Both copies log `LOOKS native calls checked` (a `LOOKS unavailable` refusal skips cleanly).
   2. Both porters wear a visible colourable head item (`cap00` with cap byte 1..14, and/or `glasses_a`/`glasses_b`
      with lens and frame bytes in 0..22, never 0xff, 0 for cap, or the special mesh-swap bytes 0x17/0x18).
@@ -66,6 +75,13 @@ HASH_DITHER = '0x42a726aa'
 UNCOLOURABLE_TAGS = frozenset({'cap01', 'cap02', 'glasses_c', 'glasses_d'})
 ROLE_TAGS = {'cap': 'cap00', 'glasses_a': 'glasses_a', 'glasses_b': 'glasses_b'}
 PLAYER_IDS = (201, 202)   # group_live.Live standard_config: 201 + slot
+# Opt-in lab sender prep (LOOKS_PREP=1): distinct valid outfit colours written into each running copy's porter with the
+# existing lab reader `looks_read.py set`. The receiver proof stays read-only; this only sources the two distinct senders
+# on the same baseline, the cheapest route when no save pair carries distinct equipped accessories. The game is not
+# told, so it renders neither porter's own head item from these bytes: only the partner copy matters here.
+PREP_CAP_DEFAULT = (3, 7)
+PREP_GLASSES_A_DEFAULT = ((1, 2), (4, 5))
+PREP_GLASSES_B_DEFAULT = ((6, 7), (2, 3))
 
 
 def parse_baseline(text, allow_per_slot=True):
@@ -129,6 +145,43 @@ def parse_expect_glasses(text, env_name):
     return tuple(pairs)
 
 
+def parse_prep_flag(text):
+    """LOOKS_PREP: opt-in lab sender-side set of distinct accessory colours (default off, zero mutation)."""
+    raw = str(text or '').strip().lower()
+    if raw in ('', '0', 'off', 'false', 'no'):
+        return False
+    if raw in ('1', 'on', 'true', 'yes'):
+        return True
+    raise ValueError('LOOKS_PREP must be 0 (default) or 1')
+
+
+def parse_prep_pair(text, default, parse_one):
+    """`A,B` defaults for LOOKS_PREP_*; the entries are parsed and validated by PARSE_ONE."""
+    raw = str(text or '').strip()
+    if not raw:
+        return tuple(default)
+    return parse_one(raw)
+
+
+def prep_values(s):
+    """Per role, the (s0, s1) valid values the lab prep writes (explicit LOOKS_PREP_*, else LOOKS_EXPECT_*, else defaults)."""
+    return dict(
+        cap=s['prep_cap'] or s['expect_cap'] or list(PREP_CAP_DEFAULT),
+        glasses_a=s['prep_glasses_a'] or s['expect_glasses_a'] or [list(p) for p in PREP_GLASSES_A_DEFAULT],
+        glasses_b=s['prep_glasses_b'] or s['expect_glasses_b'] or [list(p) for p in PREP_GLASSES_B_DEFAULT],
+    )
+
+
+def prep_args(role, value):
+    """`looks_read.py set` arguments for one role's colour value."""
+    if role == 'cap':
+        return [f'cap={int(value)}']
+    lens, frame = int(value[0]), int(value[1])
+    if role == 'glasses_a':
+        return [f'lens0={lens}', f'frame0={frame}']
+    return [f'lens1={lens}', f'frame1={frame}']
+
+
 def valid_cap_value(value):
     """Whether a porter's cap outfit byte is an ordinary cap00 colour (1..14, not 0, 0x17/0x18 or 0xff)."""
     if value is None:
@@ -179,6 +232,14 @@ def settings():
     expect_cap = parse_expect_cap(os.environ.get('LOOKS_EXPECT_CAP', ''))
     expect_ga = parse_expect_glasses(os.environ.get('LOOKS_EXPECT_GLASSES_A', ''), 'LOOKS_EXPECT_GLASSES_A')
     expect_gb = parse_expect_glasses(os.environ.get('LOOKS_EXPECT_GLASSES_B', ''), 'LOOKS_EXPECT_GLASSES_B')
+    prep = parse_prep_flag(os.environ.get('LOOKS_PREP', '0'))
+    prep_cap = parse_prep_pair(os.environ.get('LOOKS_PREP_CAP', ''), (), parse_expect_cap) or None
+    prep_ga = parse_prep_pair(os.environ.get('LOOKS_PREP_GLASSES_A', ''), (),
+                              lambda raw: parse_expect_glasses(raw, 'LOOKS_PREP_GLASSES_A')) or None
+    prep_gb = parse_prep_pair(os.environ.get('LOOKS_PREP_GLASSES_B', ''), (),
+                              lambda raw: parse_expect_glasses(raw, 'LOOKS_PREP_GLASSES_B')) or None
+    if not prep and (prep_cap or prep_ga or prep_gb):
+        raise ValueError('LOOKS_PREP_CAP/GLASSES_* need LOOKS_PREP=1')
     wait_s = float(os.environ.get('LOOKS_WAIT_S', '45'))
     hold_s = float(os.environ.get('LOOKS_HOLD_S', '15'))
     step_s = float(os.environ.get('LOOKS_STEP_S', '3'))
@@ -192,6 +253,10 @@ def settings():
                 accessory=accessory, expect_cap=list(expect_cap) if expect_cap else None,
                 expect_glasses_a=[list(p) for p in expect_ga] if expect_ga else None,
                 expect_glasses_b=[list(p) for p in expect_gb] if expect_gb else None,
+                prep=prep,
+                prep_cap=list(prep_cap) if prep_cap else None,
+                prep_glasses_a=[list(p) for p in prep_ga] if prep_ga else None,
+                prep_glasses_b=[list(p) for p in prep_gb] if prep_gb else None,
                 wait_s=wait_s, hold_s=hold_s, step_s=step_s)
 
 
@@ -199,7 +264,7 @@ def plan_extra():
     s = settings()
     return dict(
         settings=s,
-        writes_game=False,
+        writes_game=bool(s['prep']),
         live_verified=False,
         copies=2,
         baseline=' '.join(s['baseline']),
@@ -209,8 +274,13 @@ def plan_extra():
             'both: launch on one loopback server with others_gear and others_looks on (others_gearlooks off)',
             'both: wait for LOOKS native calls checked (or skip cleanly on LOOKS unavailable)',
             'both: read-only snapshot (looks_read.py snapshot) of each porter\'s outfit bytes and HLP_Head children',
-            'premise unmet (missing/uncolourable/hidden head item, special 0x17/0x18 value, or same colour on both): '
-            'record full read-only census and exact blocker, make no mutation, end as skipped',
+            ('prep (LOOKS_PREP=1): when a colourable head item exists on both copies but the colours are equal, missing '
+             'or a special 0x17/0x18 value, write two distinct valid colours with lab-only `looks_read.py set` on the '
+             'running senders, then re-read; receiver checks stay read-only. Same-baseline route when no save pair '
+             'carries distinct equipped accessory colours.'
+             if s['prep'] else
+             'premise unmet (missing/uncolourable/hidden head item, special 0x17/0x18 value, or same colour on both): '
+             'record full read-only census and exact blocker, make no mutation, end as skipped'),
             'both: verify LOOKS sending lines and discover each partner body address with read-only puppet.cargo gear 9',
             'both: wait for LOOKS player ID cap colour / glasses set lines matching the sender\'s equipped colour',
             'both: read-only looks_read.py snapshot BODY_HEX; compare receiver head-item copy shader vars/variations '
@@ -222,10 +292,12 @@ def plan_extra():
         ],
         findings=[
             'census_before (both porters\' outfit bytes, HLP_Head items, tags/roles, shader vars and variations)',
+            'prep (LOOKS_PREP=1 only: per copy the written bytes and the re-read outfit; a reversion or missing '
+            'colourable head item is reported, never counted as a pass)',
             'body_addresses (from read-only puppet.cargo gear 9)',
             'receiver_comparison (per role: colour A vs colour B receiver shader vars/variations, sender match, local overwrite)',
             'dwell_samples (persistence over LOOKS_HOLD_S without 0x284CEB0 reversion)',
-            'skipped (exact blocker when exact equipped two-colour setup is unavailable; zero mutation)',
+            'skipped (exact blocker when exact equipped two-colour setup is unavailable; zero mutation unless LOOKS_PREP=1)',
         ],
     )
 
@@ -488,6 +560,48 @@ def premise_decision(snap0, snap1, s):
                 same_colour_roles=same_colour, roles=per_role)
 
 
+def prep_accessories(snaps, s, write_bytes, read_snapshot, settle_s=1.2):
+    """Opt-in lab sender prep: write distinct valid accessory colours into the running copies.
+
+    Only a copy that already carries the colourable head item (cap00/glasses_a/glasses_b on HLP_Head) can be made
+    distinct here; a missing or uncolourable item is reported and never written. Returns the writes and, when anything
+    was written, freshly read snapshots. The receiver proof that follows stays read-only."""
+    values = prep_values(s)
+    mode = s['accessory']
+    roles = ROLES if mode in ('any', 'both') else (mode,)
+    wrote, roles_out = [], {}
+    for role in roles:
+        r0 = inspect_porter_accessory(snaps.get(0), role)
+        r1 = inspect_porter_accessory(snaps.get(1), role)
+        if r0['head'] is None or r1['head'] is None:
+            missing = [name for name, row in (('s0', r0), ('s1', r1)) if row['head'] is None]
+            roles_out[role] = dict(wrote=False, why=f'no colourable {ROLE_TAGS[role]} head item on {", ".join(missing)} '
+                                                    f'(the prep cannot equip one; use a save whose Private Room wardrobe '
+                                                    f'has it equipped)')
+            continue
+        want0, want1 = values[role]
+        did = []
+        for slot, want, current in ((0, want0, r0['value']), (1, want1, r1['value'])):
+            if current == want:
+                continue
+            args = prep_args(role, want)
+            try:
+                result = write_bytes(slot, *args)
+            except Exception as exc:   # the reader failed: report it, the premise decision still decides the run
+                result = dict(error=str(exc))
+            did.append(dict(slot=slot, args=args, result=result))
+        wrote.extend(did)
+        roles_out[role] = dict(wrote=bool(did), s0=want0, s1=want1,
+                               head0=r0['head'].get('child') if r0['head'] else None,
+                               head1=r1['head'].get('child') if r1['head'] else None)
+    fresh = dict(snaps)
+    if wrote:
+        time.sleep(settle_s)
+        for slot in (0, 1):
+            fresh[slot] = read_snapshot(slot)
+    return dict(wrote=wrote, roles=roles_out, snapshots=fresh)
+
+
 def _shared_keys_match(copy_sig, target_sig, eps=1e-3):
     """Compare every key present on COPY_SIG that also exists on TARGET_SIG. None when no keys overlap."""
     shared = sorted(set(copy_sig['vars']) & set(target_sig['vars']))
@@ -671,6 +785,16 @@ def run():
             first[slot] = snap
 
         decision = premise_decision(first[0], first[1], s)
+        if s['prep'] and decision['action'] == 'skip':
+            # Cheapest route to two distinct senders on one baseline: lab-only sender-side outfit bytes.
+            def write_bytes(slot, *args):
+                return runtime.reader(slot, 'looks_read.py', 'set', *args)
+            prep = prep_accessories(first, s, write_bytes, read_snapshot)
+            report['prep'] = prep
+            if prep['wrote']:
+                first = prep['snapshots']
+                decision = premise_decision(first[0], first[1], s)
+                report['premise_after_prep'] = decision
         report['premise'] = decision
         if decision['action'] == 'skip':
             # Best-effort read-only partner body census so the report captures full diagnostic evidence.
