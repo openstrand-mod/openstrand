@@ -844,6 +844,26 @@ class Preparation(unittest.TestCase):
         self.assertIn('heavy_ok', result['steps'])
         self.assertIn('load_all', result['steps'])
 
+    def test_the_garage_vehicle_page_is_skipped_then_its_vehicle_taken_and_then_reported(self):
+        # b7-cursor3: Lake Knot City's preparation showed the Vehicle page after the Fabricate confirm.
+        vehicle = ('UI state: menu flags=TerminalOperation+Subspace+StaySubspace page=0:ui_device_menu_view phase=2 '
+                   'layers=12/0 world=1 item=unknown menu=Vehicle focus=itm_vechicle_menu_list_item#3 '
+                   'text="Reverse Trike: Long Range|Reverse Trike: Long Range|Reverse Trike: Long Range|Reverse Trike: '
+                   'Long Range" dialog=none')
+        live = ScriptedLive([vehicle, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['steps'][0], 'vehicle_skip')
+        self.assertEqual(live.pads[0], ['tap ESC 150', 'wait 3000'])
+        live = ScriptedLive([vehicle, vehicle, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['steps'][:2], ['vehicle_skip', 'vehicle_take:Reverse Trike: Long Range'])
+        live = ScriptedLive([vehicle])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertEqual((result['ok'], result['kind']), (False, 'preparation_vehicle_page'))
+        self.assertEqual(len(live.pads), 2)
+
     def test_preparation_refuses_a_mission_row_for_another_order(self):
         live = ScriptedLive([native_line(menu='Mission', focus='lst_item_mission_list#0',
                                          text='[Order No. 39] Escape the Battlefield')])

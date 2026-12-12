@@ -769,7 +769,7 @@ def open_terminal(live, slot, evidence=None, aside=(), sender=None):
                           stance=list(stance), terminal=dict(sender)))
 
 
-def prepare_after_accept(live, slot, order, limit=60, verified_focus=None):
+def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_focus=None):
     """From the order list (exact order selected) to 'Head out?' OK, as storyplay.after_accept, with the order guard.
 
     The Accept Order(s) click and the preparation menus are only pressed on the known UI states. A focused Mission row
@@ -777,6 +777,7 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None):
     the only place the order is named, so that exact focused row is accepted instead. An unrecognised state is waited
     out at most MAX_PREP_UNKNOWN times and then reported. Returns ok, the steps and bounded evidence."""
     done, loaded, seen, unknown = [], False, [], 0
+    vehicle_tries = 0   # the Vehicle step after Fabricate at a garage facility (b7-cursor3, Lake Knot City)
 
     def stop(kind, why):
         return dict(ok=False, kind=kind, why=why, steps=done, seen=seen[-12:])
@@ -830,7 +831,7 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None):
             continue
         if menu == 'Mission' and dialog in ('', 'none'):
             if verified_focus is not None:
-                if focus and focus != verified_focus:
+                if focus and focus not in (verified_focus, also_focus):   # also: where the game moved it after Select
                     return stop('accept_order_not_focused',
                                 'the list before Accept Order(s) is not the row verified in its dialog')
             elif not exact_order(text, order):
@@ -839,6 +840,19 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None):
             live.pad_done(slot, [ACCEPT_CLICK, 'wait 6000'], timeout=40)
             done.append('accept')
             continue
+        if menu == 'Vehicle' and dialog in ('', 'none') and 'itm_vechicle_menu_list_item' in focus:
+            # A facility with a garage offers its vehicles during preparation. Skipping (ESC) is tried first; if the
+            # page comes back, the focused vehicle is taken (ENTER). Nothing else is pressed on this page.
+            vehicle_tries += 1
+            if vehicle_tries == 1:
+                live.pad_done(slot, ['tap ESC 150', 'wait 3000'], timeout=30)
+                done.append('vehicle_skip')
+                continue
+            if vehicle_tries == 2:
+                live.pad_done(slot, ['tap ENTER 150', 'wait 4000'], timeout=30)
+                done.append('vehicle_take:' + text.split('|')[0][:40])
+                continue
+            return stop('preparation_vehicle_page', 'the Vehicle page stayed after skipping and taking a vehicle')
         if menu in ('Baggage', 'Preparation') and dialog in ('', 'none'):
             if 'action_list_item' in focus:
                 live.pad_done(slot, ['key ENTER 1500', 'wait 4000'], timeout=40)
@@ -909,7 +923,8 @@ def accept_order(live, slot, order, read_order=None, aside=(), max_seconds=240.0
                   f'the exact order is {row.get("state_name")} (state {row.get("state")}) before Accept Order(s)', line)
     live.pad_done(slot, [ACCEPT_CLICK, 'wait 6000'], timeout=90)
     steps.append(dict(action='click_accept', phase='accept', why='Accept Order(s)', ui=(line or '')[:500]))
-    prep = prepare_after_accept(live, slot, order, verified_focus=flow.verified_focus)
+    prep = prepare_after_accept(live, slot, order, verified_focus=flow.verified_focus,
+                                also_focus=flow.focus_after_select)
     evidence.update(steps=steps[-80:], flow=flow.evidence(), prep=prep, order_before=row)
     if not prep.get('ok'):
         raise NativeStop(prep.get('kind') or 'preparation_not_reached',
