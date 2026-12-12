@@ -36,9 +36,13 @@ Guarded optional native New Game staging (`SETTINGMATCH_STAGE=newgame`, cold onl
   ``Hard`` on s1 by default, or `SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1`), moves are bounded and re-observed after every
   pad input (when the ordered axis does not move, the other axis is tried once under the same exact-label rule), and
   the exact target is required immediately before the accept. Any unpinned focus, unknown label, unmoved or wrapping
-  list, missing text-size panel, missing world or a native read that is not the selected target ends as a documented
-  skip naming the exact reason (the observed UI lines and steps stay in the report). After both
-  copies start, `settingmatch_read.py` reads the profile difficulty the accept wrote; it must equal the selected label
+  list, a missing text-size panel, an unpinned first-run screen or a native read that is not the selected target ends
+  as a documented skip naming the exact reason (the observed UI lines and steps stay in the report). After the
+  text-size accept the shared observed first-run driver (`titleflow_ui.complete_first_run`) leaves one input on each
+  pinned screen: Screen Brightness -> its Confirm -> birthday month/day "1|1" -> "Is this your birthday?" -> the DOOMS
+  text, then the game's opening cutscene. The positive world read is gameplay (world=1, no Setup/SystemPause) or that
+  cutscene, named in `stage_newgame_reached_state_sN`. After both copies start,
+  `settingmatch_read.py` reads the profile difficulty the accept wrote; it must equal the selected label
   and come from the profile source. The existing different-mode warning and token-authenticated event checks then run
   on those actual native values. Nothing writes raw memory or a setting: the only difficulty write is the game's own
   native New Game accept.
@@ -223,15 +227,16 @@ def plan_extra():
             targets={f's{slot}': targets[slot] for slot in (0, 1)},
             target_labels={f's{slot}': DIFFICULTY_LABELS[targets[slot]] for slot in (0, 1)},
             route='native title New Game panels: title row -> start dialog -> exact difficulty list -> difficulty '
-                  'confirm -> text-size -> native accept',
+                  'confirm -> text-size -> native accept -> observed first-run setup (brightness, birthday) -> '
+                  'opening cutscene or gameplay',
             guard='the focused difficulty option must be exactly the target label; bounded ordered moves are '
                   're-observed after every input and the other axis is tried once when the ordered one does not move; '
-                  'an unpinned panel, unknown focus, unmoved or wrapping list, a missing text-size panel, a missing '
-                  'world or a native read that is not the selected target is a documented skip with the observed UI '
-                  'in the report',
+                  'an unpinned panel, unknown focus, unmoved or wrapping list, a missing text-size panel, an unpinned '
+                  'first-run screen, a missing world or a native read that is not the selected target is a documented '
+                  'skip with the observed UI in the report',
             cold_only=True, raw_writes=False, synthetic_events=False,
             stages=['title_continue', 'title_row', 'start_dialog', 'difficulty_choose', 'difficulty_confirm',
-                    'text_size', 'native_accept', 'native_read'])
+                    'text_size', 'native_accept', 'first_run_setup', 'native_read'])
     elif staged:
         staging = dict(enabled=True, mode='ui', slot=f's{s["stage_slot"]}', route=s['stage_route'],
                        horizontal=s['stage_horizontal'],
@@ -1258,15 +1263,38 @@ def run():
             note(slot, 'text_size', state)
 
             send_pad(slot, 'text_size_accept', ['wait 120', 'tap ENTER', 'wait 800'])
-            world = live.wait_ui(slot, lambda line: line.startswith('UI state: gameplay') and 'world=1' in line,
-                                 s['world_wait_s'])
-            if not world:
+
+            def read_first_run(predicate, timeout):
+                return live.wait_ui(slot, predicate, timeout)
+
+            def send_first_run(key):
+                result = live.pad_done(slot, [f'tap {key}', 'wait 800'], timeout=15)
+                note(slot, f'first_run_{key.lower()}_pad', pad=f'tap {key} wait 800', result=(result or '')[:160])
+                return result if result and result.startswith('PAD script finished') else ''
+
+            # The same observed driver as the titleflow paired smoke: Screen Brightness -> its Confirm -> the
+            # birthday pages -> the opening cutscene. Only a pinned page gets one input; transitions are waited out.
+            first_state = live.wait_ui(
+                slot, lambda line: bool(titleflow_ui.first_run_reached(line))
+                or not titleflow_ui.first_run_transient(line), s['world_wait_s'])
+            if not first_state:
                 skip('stage_newgame_world_timeout',
-                     f's{slot}: the native New Game accept at {label} did not reach gameplay world=1 within '
-                     f'{s["world_wait_s"]} s (last UI: {read_ui(slot)!r})',
+                     f's{slot}: no first-run setup page or positive world appeared within '
+                     f'{s["world_wait_s"]} s after the native New Game accept at {label} '
+                     f'(last UI: {read_ui(slot)!r})',
                      'the world after the native New Game accept', slot)
-            note(slot, 'new_game_world', world)
-            report[f'world_ui_s{slot}'] = world[:200]
+            outcome = titleflow_ui.complete_first_run(first_state, read_first_run, send_first_run,
+                                                      step_seconds=step_s, settle_seconds=s['world_wait_s'])
+            rec.setdefault('first_run', {})[f's{slot}'] = [dict(step) for step in outcome.steps]
+            report[f'stage_newgame_reached_state_s{slot}'] = outcome.reached
+            if not outcome.done:
+                kind = outcome.skip_kind or 'world_timeout'
+                skip('stage_newgame_' + (kind if not kind.startswith('stage_newgame_') else kind),
+                     f's{slot}: the observed first-run setup after the native New Game accept at {label} did not '
+                     f'reach the world ({outcome.why or "no pinned screen"}); last UI: {read_ui(slot)!r}',
+                     'the world after the first-run setup (gameplay or the opening cutscene)', slot, outcome.last_ui)
+            note(slot, 'new_game_world', outcome.last_ui, reached=outcome.reached)
+            report[f'world_ui_s{slot}'] = outcome.last_ui[:200]
             live.require(f'in_world_s{slot}', True)
             live.require(f'world_ui_s{slot}', True)
             live.check(f'stage_newgame_world_s{slot}', True)

@@ -966,8 +966,14 @@ paired acceptance: both copies walk to their own text-size panel at the same dif
 `titleflow newgame DIFF`, the unready guest's first `titleflow direct N` is refused `local_not_ready` without
 spending its one-shot proof, the guest readies explicitly for that nonce, and each copy then spends one bounded
 `titleflow direct N` (a second same-nonce call is refused). Each copy's own status must report its accept instance,
-start type, input lock and world. On first launch, the smoke confirms the observed brightness screen and the
-disposable copies' default January 1 birthday after both calls. Both copies must reach gameplay.
+start type, input lock and world. After both calls, the shared observed first-run driver (`titleflow_ui.py`) leaves
+one input on each pinned screen it reads: Screen Brightness row (page 14) -> its Confirm panel -> birthday month
+"1|1" -> birthday day "1|1" -> "Is this your birthday?" -> the DOOMS text (page 11). No first-run page opens a common
+dialog (`dialog=none` throughout); the focused Confirm is a panel, so ENTER is the only later input. The exit the game
+actually shows is its opening cutscene (`UI state: cutscene flags=Cutscene+Movie ... world=1`, the intro with the
+"Rope"/"Stick" subtitle), not a gameplay UI, so the run proves that state on both copies and records which read was
+observed in `newgame_paired_reached_state_sN` (`gameplay` or `cutscene`). A screen that is not pinned stops the walk
+before the next input and is reported with its UI line and reason.
 The final title-panel input is the lab call. Automatic and release dispatch stay off.
 The pure reader/classifier is
 `tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and
@@ -1088,10 +1094,15 @@ routes are opt-in and cold-only:
   list -> difficulty confirm -> text-size -> native accept. The focused difficulty option must be exactly the target
   label; the default targets are Normal (2) on s0 and Hard (3) on s1 (`SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1`). Moves are
   bounded and re-observed, an unpinned axis is retried once on the other axis with the same exact-label rule, and the
-  target must be focused once more immediately before the accept. `settingmatch_read.py` must then read the profile
+  target must be focused once more immediately before the accept. After the accept the same shared observed driver as
+  the titleflow paired smoke leaves one input on each pinned first-run screen: Screen Brightness -> its Confirm ->
+  birthday month/day "1|1" -> "Is this your birthday?" -> the DOOMS text, then the opening cutscene. The positive
+  world read is gameplay (world=1, no Setup/SystemPause) or that cutscene, recorded in
+  `stage_newgame_reached_state_sN`. `settingmatch_read.py` must then read the profile
   difficulty the native accept wrote, equal to the label and from the profile source; the normal different-value warning
   and token-authenticated event checks run on those actual values. Any unpinned layout, unmoved or wrapping list,
-  missing text-size panel/world or mismatched read is a documented skip with the observed UI lines and exact reason.
+  missing text-size panel, unpinned first-run screen or mismatched read is a documented skip with the observed UI lines
+  and exact reason.
   Its default baseline is `ep1`; the run does not require `both_shown`.
 - `SETTINGMATCH_STAGE=ui` changes one disposable copy through the game's own exact `System` -> `Options` ->
   `Game Settings` -> `Game Difficulty` labels and a safe confirm, then re-reads both copies; every missing label,

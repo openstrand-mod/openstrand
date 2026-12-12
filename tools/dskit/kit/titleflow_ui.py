@@ -11,8 +11,21 @@ difficulty accept (0x3279da0) opens confirm kind 2; that confirm's OK shows the 
 accept (0x3279dd0) is the New Game start. The DOWN therefore needs five ENTERs in all: the row, the start dialog's OK,
 the difficulty accept, the difficulty confirm's OK and the text-size accept. The earlier four-press run did not see the native accept.
 
-This module parses the mod's ``UI state:`` line, including the first-run setup pages after native accept. It sends no input and imports no kit runtime,
-so the game-free tests can exercise it directly.
+This module parses the mod's ``UI state:`` line, including the first-run setup pages after native accept. It sends no
+input itself and imports no kit runtime: ``complete_first_run`` takes the caller's ``read`` and ``send`` callbacks, so
+the game-free tests exercise the same driver with scripted screens.
+
+First-run setup after the native accept (observed in both copies, build 13300582; see the report's evidence lines):
+
+    Screen Brightness (page 14 ui_sdr_config_menu_view, row 0) -> its Confirm (same page, panel 1)
+        -> birthday month (page 11 ui_birthday_menu_view, row 3, "1|1") -> birthday day (row 3, "1|1")
+        -> "Is this your birthday?" (panel 2) -> DOOMS text (panel 3)
+        -> loading/busy -> the opening cutscene (``UI state: cutscene flags=Cutscene+Movie ... world=1``)
+
+DOWN leaves the brightness row for its Confirm; ENTER leaves every later pinned page. The page after the DOOMS
+panel is the game's opening cinematic, not a gameplay UI: both same-tag logs stay in ``cutscene`` for the rest of the
+run, so "the world is reached" is a positive read of either a gameplay state without Setup/SystemPause or that
+cutscene state. Anything else is an unpinned screen and sends no further input.
 """
 from __future__ import annotations
 
@@ -45,6 +58,8 @@ _PAGE = re.compile(r'page=([^ :]+):([^ ]+)')
 _FOCUS = re.compile(r' focus=([^ ]+)(?: text="([^"]*)")?')
 _DIALOG = re.compile(r' dialog=([^ ]+)(?: dialogtext="([^"]*)")?')
 _KIND = re.compile(r'^UI state:\s*([a-z]+)')
+_FLAGS = re.compile(r' flags=([^ ]+)')
+_NEXT = re.compile(r' next=([^ ]+)')
 
 
 def _words(text: str) -> set[str]:
@@ -56,6 +71,8 @@ class Ui:
     """The fields of one ``UI state:`` line that the staged New Game flow judges. Missing/unknown stays empty/-1."""
     raw: str
     kind: str = 'unknown'
+    flags: frozenset = frozenset()
+    next_flags: frozenset = frozenset()
     page_id: Optional[int] = None
     page_name: str = ''
     world: bool = False
@@ -94,41 +111,158 @@ def focus_id(ui: Optional[Ui]) -> Optional[tuple]:
     return ui.focus_id if ui is not None else None
 
 
-def sdr_calibration_stage(state: str) -> str:
-    """The observed SDR setup page after native New Game has already built the world."""
+@dataclass(frozen=True)
+class FirstRunAction:
+    """One pinned first-run screen and the single key that leaves it.
+
+    The exact identity is the page id/name and the focused element's name and list index (and the focused text,
+    either exact or as a prefix where the live line truncates it). Flags Setup+SystemPause are required by
+    ``first_run_page`` for every page, so a normal options page with the same id is not accepted.
+    """
+    page: str
+    key: str
+    page_id: int
+    page_name: str
+    focus_name: str
+    focus_index: int
+    text: str
+    prefix: bool = False
+
+
+FIRST_RUN_ACTIONS = (
+    FirstRunAction('brightness', 'DOWN', 14, 'ui_sdr_config_menu_view', 'lst_item_sdr_config_sdr', 0,
+                   'Screen Brightness|Screen Brightness|', prefix=True),
+    FirstRunAction('brightness_confirm', 'ENTER', 14, 'ui_sdr_config_menu_view', 'pnl_config_menu_decide_panel', 1,
+                   'Confirm'),
+    FirstRunAction('birthday_month', 'ENTER', 11, 'ui_birthday_menu_view', 'itm_birthday_list_month', 3, '1|1'),
+    FirstRunAction('birthday_day', 'ENTER', 11, 'ui_birthday_menu_view', 'itm_birthday_list_date', 3, '1|1'),
+    FirstRunAction('birthday_confirm', 'ENTER', 11, 'ui_birthday_menu_view', 'pnl_birthday_menu_confirmation', 2,
+                   'Is this your birthday?'),
+    FirstRunAction('birthday_decided', 'ENTER', 11, 'ui_birthday_menu_view', 'pnl_birthday_menu_decided', 3,
+                   'Higher levels of DOOMS abilities ', prefix=True),
+)
+FIRST_RUN_PLAN = {action.page: action for action in FIRST_RUN_ACTIONS}
+FIRST_RUN_SETUP_FLAGS = frozenset({'Setup', 'SystemPause'})
+FIRST_RUN_MAX_STEPS = 12
+
+
+@dataclass(frozen=True)
+class FirstRunResult:
+    """The outcome of one bounded first-run walk. ``reached`` names the positive world read: gameplay or cutscene."""
+    done: bool
+    reached: str = ''
+    steps: tuple = ()
+    skip_kind: str = ''
+    why: str = ''
+    last_ui: str = ''
+
+
+def first_run_page(state: str, plan: Optional[dict] = None) -> str:
+    """The pinned first-run setup page this UI line is, else ''.
+
+    Every page requires a ``paused`` line in the world with no open dialog and both Setup and SystemPause flags.
+    Anything else is unpinned and must not receive input.
+    """
     ui = parse_ui(state)
-    if not ui or not ui.world or ui.kind != 'paused' or ui.page_id != 14 or ui.page_name != 'ui_sdr_config_menu_view':
+    if ui is None or not ui.world or ui.kind != 'paused' or ui.dialog_name != 'none':
         return ''
-    if ui.dialog_name != 'none':
+    if not FIRST_RUN_SETUP_FLAGS <= set(ui.flags):
         return ''
-    label = ui.focus_text.split('|', 1)[0].strip().casefold()
-    if (ui.focus_name, ui.focus_index, label) == ('lst_item_sdr_config_sdr', 0, 'screen brightness'):
-        return 'brightness'
-    if (ui.focus_name, ui.focus_index, label) == ('pnl_config_menu_decide_panel', 1, 'confirm'):
-        return 'confirm'
+    for action in (plan or FIRST_RUN_PLAN).values():
+        if (ui.page_id, ui.page_name, ui.focus_name, ui.focus_index) != (
+                action.page_id, action.page_name, action.focus_name, action.focus_index):
+            continue
+        if action.prefix:
+            if ui.focus_text.startswith(action.text):
+                return action.page
+        elif ui.focus_text == action.text:
+            return action.page
     return ''
 
 
-def newgame_setup_stage(state: str) -> str:
-    """Classify a known post-accept setup focus on a disposable copy's new world."""
-    calibration = sdr_calibration_stage(state)
-    if calibration:
-        return calibration
+def first_run_transient(state: str) -> bool:
+    """A loading/transition line between two first-run pages (never an input target)."""
     ui = parse_ui(state)
-    if not ui or not ui.world or ui.kind != 'paused' or ui.page_id != 11 or ui.page_name != 'ui_birthday_menu_view':
+    if ui is None:
+        return False
+    if ui.kind in ('loading', 'busy', 'frontend'):
+        return True
+    if ui.page_id == 7 or 'loading_screen' in ui.page_name:
+        return True
+    # The setup page is drawn before its list receives focus (live: page=14 layer 0/0 focus=none); no input is
+    # sent on that frame, so it is a transition too.
+    if 'Setup' in ui.flags and not ui.focus_known:
+        return True
+    return bool(({'Loading'} & set(ui.flags)) or ({'Loading'} & set(ui.next_flags)))
+
+
+def first_run_reached(state: str) -> str:
+    """The positive post-setup world read: 'gameplay' or the opening 'cutscene', else ''.
+
+    Gameplay must be world=1 with neither Setup nor SystemPause. The opening cinematic is a real world state the
+    game reports as ``cutscene flags=Cutscene[+Movie] ... world=1`` with no gameplay UI; it is accepted as the exit
+    of first-run setup, and the result names it so a caller can report which one it observed.
+    """
+    ui = parse_ui(state)
+    if ui is None or not ui.world:
         return ''
-    if ui.dialog_name != 'none':
-        return ''
-    focus = ui.focus_name, ui.focus_index
-    if focus == ('itm_birthday_list_month', 3) and ui.focus_text == '1|1':
-        return 'birthday_month'
-    if focus == ('itm_birthday_list_date', 3) and ui.focus_text == '1|1':
-        return 'birthday_day'
-    if focus == ('pnl_birthday_menu_confirmation', 2) and ui.focus_text == 'Is this your birthday?':
-        return 'birthday_confirm'
-    if focus == ('pnl_birthday_menu_decided', 3) and ui.focus_text.startswith('Higher levels of DOOMS abilities '):
-        return 'birthday_continue'
+    if ui.kind == 'gameplay' and not (FIRST_RUN_SETUP_FLAGS & set(ui.flags)):
+        return 'gameplay'
+    if ui.kind == 'cutscene' and 'Cutscene' in ui.flags:
+        return 'cutscene'
     return ''
+
+
+def complete_first_run(state: str, read, send, *, step_seconds: float = 25.0, settle_seconds: float = 120.0,
+                       max_steps: int = FIRST_RUN_MAX_STEPS, plan: Optional[dict] = None) -> FirstRunResult:
+    """Drive the observed first-run setup after the native New Game accept, one input per observed page.
+
+    ``read(predicate, timeout)`` returns the first UI line the predicate accepts (``None`` on timeout);
+    ``send(key)`` sends one pad input and returns a non-empty success string (``''``/``None`` on failure). The loop:
+
+    * reads the exact page identity before every press (``first_run_page``); an unknown/pinned-differently screen
+      stops with ``first_run_page_unpinned`` and sends nothing more;
+    * sends exactly the one key pinned for that page, then requires the page identity to change (``first_run_page_stuck``
+      if it does not within ``step_seconds``);
+    * waits through loading/busy/transition lines (bounded by ``settle_seconds``) and stops in a positive
+      ``first_run_reached`` state, named gameplay or cutscene;
+    * is bounded by ``max_steps`` observed inputs.
+
+    Mutating ``plan`` exercises the fail-closed paths in the game-free tests.
+    """
+    steps = []
+    current = state or ''
+    for _ in range(max_steps):
+        reached = first_run_reached(current)
+        if reached:
+            return FirstRunResult(True, reached, tuple(steps), last_ui=current)
+        if first_run_transient(current):
+            nxt = read(lambda line: not first_run_transient(line), settle_seconds)
+            if not nxt:
+                return FirstRunResult(False, '', tuple(steps), 'first_run_transient_timeout',
+                                      f'the first-run screen stayed in a loading/transition state for '
+                                      f'{settle_seconds} s', current)
+            current = nxt
+            continue
+        page = first_run_page(current, plan)
+        if not page:
+            return FirstRunResult(False, '', tuple(steps), 'first_run_page_unpinned',
+                                  f'the observed screen is not a pinned first-run page: {current[:300]!r}', current)
+        action = (plan or FIRST_RUN_PLAN)[page]
+        sent = send(action.key)
+        if not sent:
+            steps.append(dict(stage=page, key=action.key, before=current, after='', pad='', result='pad_failed'))
+            return FirstRunResult(False, '', tuple(steps), 'first_run_pad_failed',
+                                  f'the pad script for {page} ({action.key}) did not finish', current)
+        nxt = read(lambda line, page=page: first_run_page(line, plan) != page, step_seconds)
+        if not nxt:
+            steps.append(dict(stage=page, key=action.key, before=current, after='', pad=sent, result='stuck'))
+            return FirstRunResult(False, '', tuple(steps), 'first_run_page_stuck',
+                                  f'{page} did not change within {step_seconds} s after {action.key}', current)
+        steps.append(dict(stage=page, key=action.key, before=current, after=nxt, pad=sent))
+        current = nxt
+    return FirstRunResult(False, '', tuple(steps), 'first_run_budget',
+                          f'the first-run setup did not finish within {max_steps} observed inputs', current)
 
 
 def parse_ui(state: str) -> Optional[Ui]:
@@ -162,7 +296,15 @@ def parse_ui(state: str) -> Optional[Ui]:
     if d:
         dialog_name = d.group(1)
         dialog_text = d.group(2) or ''
-    return Ui(raw=state, kind=kind, page_id=page_id, page_name=page_name, world=' world=1' in state,
+
+    def flag_set(pattern):
+        found = pattern.search(state)
+        if not found or found.group(1) in ('-', 'unknown', '0'):
+            return frozenset()
+        return frozenset(part for part in found.group(1).split('+') if part)
+
+    return Ui(raw=state, kind=kind, flags=flag_set(_FLAGS), next_flags=flag_set(_NEXT),
+              page_id=page_id, page_name=page_name, world=' world=1' in state,
               focus_name=focus_name, focus_index=focus_index, focus_text=focus_text,
               dialog_name=dialog_name, dialog_text=dialog_text)
 

@@ -735,7 +735,7 @@ class NewGamePlan(unittest.TestCase):
         self.assertIn('exactly the target label', staging['guard'])
         self.assertEqual(staging['stages'],
                          ['title_continue', 'title_row', 'start_dialog', 'difficulty_choose',
-                          'difficulty_confirm', 'text_size', 'native_accept', 'native_read'])
+                          'difficulty_confirm', 'text_size', 'native_accept', 'first_run_setup', 'native_read'])
         self.assertTrue(any('own New Game panels' in step for step in plan['steps']))
         self.assertTrue(any('profile difficulty' in step for step in plan['steps']))
         self.assertTrue(any('native New Game trace' in finding for finding in plan['findings']))

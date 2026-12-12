@@ -33,6 +33,46 @@ MOD_CONFIG = ROOT / 'mod' / 'config.cpp'
 BASE = 0x140000000
 
 WORLD = 'UI state: gameplay flags=- next=- page=0 phase=0 layers=0/0 world=1 item=unknown'
+# The real title/New Game/first-run lines (same evidence as test_titleflow_smoke) for the opt-in newgame route.
+TITLE_CONTINUE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                  'item=unknown menu=- focus=itm_continue#0 text="Continue|Continue" dialog=none')
+TITLE_NEWGAME = TITLE_CONTINUE.replace('focus=itm_continue#0 text="Continue|Continue"',
+                                       'focus=itm_new_game#1 text="New Game|New Game"')
+DIALOG_START_CANCEL = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                       'item=unknown menu=- focus=itm_hdr_title_menu_common_dialog_ng#1 text="Cancel" '
+                       'dialog=pnl_title_menu_common_dialog dialogtext="Are you sure you want to start a new game?"')
+DIALOG_START_OK = DIALOG_START_CANCEL.replace('itm_hdr_title_menu_common_dialog_ng#1 text="Cancel"',
+                                              'itm_hdr_title_menu_common_dialog_ok#0 text="OK"')
+DIALOG_CONFIRM_CANCEL = DIALOG_START_CANCEL.replace(
+    'dialogtext="Are you sure you want to start a new game?"',
+    'dialogtext="Start the game at the selected difficulty level?"')
+DIALOG_CONFIRM_OK = DIALOG_CONFIRM_CANCEL.replace('itm_hdr_title_menu_common_dialog_ng#1 text="Cancel"',
+                                                  'itm_hdr_title_menu_common_dialog_ok#0 text="OK"')
+TEXT_SIZE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+             'item=unknown menu=- focus=itm_title_menu_fontsize_large#1 text="Large|Large" dialog=none')
+SDR = ('UI state: paused flags=Setup+SystemPause page=14:ui_sdr_config_menu_view phase=2 layers=6/0 '
+       'world=1 item=unknown menu=- focus=lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5" '
+       'dialog=none')
+SDR_CONFIRM = SDR.replace('lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"',
+                          'pnl_config_menu_decide_panel#1 text="Confirm"')
+SDR_UNPINNED = SDR.replace('focus=lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"',
+                           'focus=lst_item_sdr_config_sdr#1 text="Color Space"')
+BIRTHDAY_MONTH = SDR.replace('14:ui_sdr_config_menu_view', '11:ui_birthday_menu_view').replace(
+    'lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"', 'itm_birthday_list_month#3 text="1|1"')
+BIRTHDAY_DAY = BIRTHDAY_MONTH.replace('list_month', 'list_date')
+BIRTHDAY_CONFIRM = BIRTHDAY_MONTH.replace('itm_birthday_list_month#3 text="1|1"',
+                                          'pnl_birthday_menu_confirmation#2 text="Is this your birthday?"')
+BIRTHDAY_CONTINUE = BIRTHDAY_MONTH.replace('itm_birthday_list_month#3 text="1|1"',
+                                           'pnl_birthday_menu_decided#3 text="Higher levels of DOOMS abilities have been observed"')
+CUTSCENE = ('UI state: cutscene flags=Cutscene+Movie page=unknown world=1 item=unknown menu=unknown '
+            'focus=unknown dialog=unknown')
+
+
+def difficulty_line(value):
+    label = smoke.DIFFICULTY_LABELS[value]
+    return ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+            f'item=unknown menu=- focus=itm_title_menu_difficulty_{label.lower().replace(" ", "_")}#{value} '
+            f'text="{label}|{label}" dialog=none')
 SHOWN = 'OTHERS near 1 connected 1 bodies made 1 shown 1'
 ON = 'SUBRELAY on: this game\'s subtitles are said to the group (showing the group\'s is off: subtitle_relay_apply)'
 WOULD = 'SUBRELAY would show (subtitle_relay_apply is off): Bring it to the distribution centre.'
@@ -255,20 +295,24 @@ def subtitle_event(slot):
 def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal=False, subtitle=True,
                   subtitle_lines=True, would=True, wrong_warning=False, stale=False, shown_line=False,
                   subrelay=True, shown=True, stale_slot=None, out_of_phase=False, subtitle_slots=(0, 1),
-                  subtitle_transient=False, bad_subtitle=False):
+                  subtitle_transient=False, bad_subtitle=False, newgame=False, newgame_mutant=None):
     """A fake two-copy run. Mutants switch one answer off or break it."""
     w = World()
     w.ui_state = WORLD
     docs = {slot: difficulty_doc(slot, values[slot]) for slot in (0, 1)}
     reads = {slot: 0 for slot in (0, 1)}
     views_seen = {0: 0, 1: 0}
+    ng_stage = {0: 'title', 1: 'title'}
+    ng_target = {0: 2, 1: 3}
+    if newgame:
+        w.ui_states[0] = w.ui_states[1] = TITLE_CONTINUE
 
     def launch(w, slot, args):
         if shown:
             w.log(slot, SHOWN)
         if subtitle:
             w.log(slot, ON if subrelay else 'SUBRELAY unavailable: the game\'s subtitle code differs')
-        if warn and values[0] != values[1]:
+        if warn and values[0] != values[1] and not newgame:
             other = 1 - slot
             value = values[other] + (1 if wrong_warning and slot == 0 else 0)
             w.log(slot, f'SETTINGS setting 1 differs in the group (here {values[slot]}): '
@@ -289,6 +333,56 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
         if mutate and reads[slot] > 1:
             return difficulty_doc(slot, values[slot] + 1)
         return docs[slot]
+
+    def pad(w, slot, args):
+        """The native title/difficulty/first-run panels as the mod's real UI lines, one step per pad script."""
+        if not newgame:
+            return ''
+        text = ' '.join(args)
+        state = w.ui_states.get(slot)
+        stage = ng_stage[slot]
+        if stage == 'title' and 'tap DOWN' in text:
+            w.ui_states[slot] = TITLE_NEWGAME
+            ng_stage[slot] = 'row'
+        elif stage == 'row' and 'tap ENTER' in text:
+            w.ui_states[slot] = DIALOG_START_CANCEL
+            ng_stage[slot] = 'start'
+        elif stage == 'start' and 'tap LEFT' in text:
+            w.ui_states[slot] = DIALOG_START_OK
+        elif stage == 'start' and 'tap ENTER' in text and state == DIALOG_START_OK:
+            w.ui_states[slot] = difficulty_line(ng_target[slot])
+            ng_stage[slot] = 'difficulty'
+        elif stage == 'difficulty' and 'tap ENTER' in text:
+            w.ui_states[slot] = DIALOG_CONFIRM_CANCEL
+            ng_stage[slot] = 'confirm'
+        elif stage == 'confirm' and 'tap LEFT' in text:
+            w.ui_states[slot] = DIALOG_CONFIRM_OK
+        elif stage == 'confirm' and 'tap ENTER' in text and state == DIALOG_CONFIRM_OK:
+            w.ui_states[slot] = TEXT_SIZE
+            ng_stage[slot] = 'text_size'
+        elif stage == 'text_size' and 'tap ENTER' in text:
+            w.ui_states[slot] = SDR
+            ng_stage[slot] = 'first_run'
+        elif stage == 'first_run':
+            if newgame_mutant == 'stuck':
+                return ''
+            following = {SDR: SDR_CONFIRM, SDR_CONFIRM: BIRTHDAY_MONTH, BIRTHDAY_MONTH: BIRTHDAY_DAY,
+                         BIRTHDAY_DAY: BIRTHDAY_CONFIRM, BIRTHDAY_CONFIRM: BIRTHDAY_CONTINUE,
+                         BIRTHDAY_CONTINUE: CUTSCENE}
+            if state not in following:
+                return ''
+            nxt = following[state]
+            if newgame_mutant == 'wrong' and state == SDR:
+                nxt = SDR_UNPINNED
+            w.ui_states[slot] = nxt
+            if nxt == CUTSCENE:
+                ng_stage[slot] = 'world'
+                if warn and values[0] != values[1]:
+                    other = 1 - slot
+                    w.log(slot, f'SETTINGS setting 1 differs in the group (here {values[slot]}): '
+                                f'{("Host Sam", "Visiting Sam")[other]}={values[other]} '
+                                '(a warning only: nobody is refused)')
+        return ''
 
     def view(w, body, token):
         slot = 0 if str(token).endswith('0') else 1
@@ -313,6 +407,7 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
 
     w.on_ds(r'^launch$', launch)
     w.on_ds(r'^wait AUTO in game', wait)
+    w.on_ds(r'^pad ', pad)
     w.reader('settingmatch_read.py', read)
     w.route('GET', r'/coop/events', view)
     return w
@@ -366,6 +461,33 @@ class Scenario(unittest.TestCase):
         self.assertEqual(report['mode'], 'same')
         self.assertEqual(report['server']['s0']['event']['value'], 3)
         self.assertEqual(report['subtitle_evidence']['would_show_lines'], 1)   # log polling must not duplicate lines
+
+    def test_newgame_route_drives_the_first_run_setup_to_the_opening_cutscene(self):
+        """SETTINGMATCH_STAGE=newgame uses the same observed driver as titleflow after the native accept."""
+        report = self.verdict(setting_world((2, 3), newgame=True), [], env={'SETTINGMATCH_STAGE': 'newgame'})
+        for slot in (0, 1):
+            self.assertEqual(report[f'stage_newgame_reached_state_s{slot}'], 'cutscene')
+            self.assertIs(report[f'stage_newgame_world_s{slot}'], True)
+            self.assertEqual([step['stage'] for step in report['staging']['first_run'][f's{slot}']],
+                             ['brightness', 'brightness_confirm', 'birthday_month', 'birthday_day',
+                              'birthday_confirm', 'birthday_decided'])
+        self.assertEqual(report['difficulty'], {0: 2, 1: 3})
+
+    def test_newgame_first_run_page_that_never_changes_is_a_documented_skip(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 3), newgame=True, newgame_mutant='stuck'),
+                                 env={'SETTINGMATCH_STAGE': 'newgame'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertEqual(report['outcome'], 'skipped')
+        self.assertEqual(report['skipped']['kind'], 'stage_newgame_first_run_page_stuck')
+        self.assertEqual(report['staging']['skip_kind'], 'stage_newgame_first_run_page_stuck')
+        self.assertEqual([step['key'] for step in report['staging']['first_run']['s0']], ['DOWN'])
+
+    def test_newgame_wrong_first_run_press_that_lands_off_the_pin_is_a_documented_skip(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 3), newgame=True, newgame_mutant='wrong'),
+                                 env={'SETTINGMATCH_STAGE': 'newgame'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertEqual(report['outcome'], 'skipped')
+        self.assertEqual(report['skipped']['kind'], 'stage_newgame_first_run_page_unpinned')
 
     def test_out_of_phase_renewals_admit_both_slots_without_lowering_freshness(self):
         for mode, values, checks in (('same', (2, 2), SAME_CHECKS), ('different', (2, 4), DIFFERENT_CHECKS)):

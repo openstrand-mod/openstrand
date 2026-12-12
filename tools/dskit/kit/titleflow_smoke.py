@@ -53,8 +53,12 @@ unready, and its first `titleflow direct NONCE` is refused (`local_not_ready`) w
 The guest then readies explicitly for that nonce, and each copy spends exactly one bounded direct call on the same
 nonce (a second same-nonce call on either is refused). The direct call replaces the fifth Enter on both copies, so
 neither sends it. Each copy's own status must report start type 1 on the instance observed before the walk, the input
-lock it took and its own world with a nonzero flow time. After both calls, the smoke handles the native brightness
-and birthday setup if shown, using the default January 1 on the disposable copies. Release and automatic dispatch stay off.
+lock it took and its own world with a nonzero flow time. After both calls, the shared observed first-run driver
+(`titleflow_ui.complete_first_run`) leaves one input on each pinned screen: Screen Brightness row -> its Confirm ->
+birthday month "1|1" -> birthday day "1|1" -> "Is this your birthday?" -> the DOOMS text. The exit the game shows is
+its opening cutscene (`UI state: cutscene flags=Cutscene+Movie ... world=1`), not a gameplay UI, so the run proves
+that state on both copies (`newgame_paired_reached_state_sN` names gameplay or cutscene); an unpinned screen sends no
+further input and is reported with its UI line. Release and automatic dispatch stay off.
 
 Tuning: `TITLEFLOW_NEWGAME_ROW` (default 1), `TITLEFLOW_NEWGAME_STEP_SECONDS` (default 25 per stage),
 `TITLEFLOW_NEWGAME_DIALOG_TRIES` (default 2 focus moves) and `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; the game's
@@ -72,8 +76,8 @@ import sys
 import traceback
 from functools import partial
 
-from titleflow_ui import (button_kind, focus_id, newgame_setup_stage, parse_ui, stage_of, stage_plan, title_continue,
-                          title_row)
+from titleflow_ui import (button_kind, complete_first_run, first_run_reached, first_run_transient, focus_id, parse_ui,
+                          stage_of, stage_plan, title_continue, title_row)
 
 
 def newgame_plan():
@@ -185,23 +189,35 @@ def in_world(state):
 
 
 def wait_for_paired_gameplay(slot):
-    """After both native accepts, finish first-run setup using known controls and the default settings."""
-    state = live.wait_ui(slot, lambda ui: in_world(ui) or bool(newgame_setup_stage(ui)), WORLD_TIMEOUT)
-    if in_world(state) or not state:
-        return state
+    """After both native accepts, drive the observed first-run setup to its positive world read.
 
-    steps = []
-    report[f'newgame_paired_setup_s{slot}'] = steps
-    for stage, key in (('brightness', 'DOWN'), ('confirm', 'ENTER'), ('birthday_month', 'ENTER'),
-                       ('birthday_day', 'ENTER'), ('birthday_confirm', 'ENTER'), ('birthday_continue', 'ENTER')):
-        if newgame_setup_stage(state) != stage:
-            continue
-        pad = live.pad_done(slot, [f'tap {key}', 'wait 800'], timeout=15)
-        steps.append(dict(stage=stage, key=key, before=state, pad=pad))
-        if not pad or not pad.startswith('PAD script finished'):
-            return None
-        state = live.wait_ui(slot, lambda ui: in_world(ui) or newgame_setup_stage(ui) not in ('', stage), 12)
-    return state if in_world(state) else live.wait_ui(slot, in_world, WORLD_TIMEOUT)
+    The shared driver in titleflow_ui reads the exact pin of every screen before one input, re-reads after it, and
+    accepts either gameplay (world=1, no Setup/SystemPause) or the opening cutscene state the game actually shows.
+    Anything unpinned stops the walk with a documented reason and no further input.
+    """
+    def read(predicate, timeout):
+        return live.wait_ui(slot, predicate, timeout)
+
+    def send(key):
+        result = live.pad_done(slot, [f'tap {key}', 'wait 800'], timeout=15)
+        return result if result and result.startswith('PAD script finished') else ''
+
+    state = live.wait_ui(slot, lambda line: bool(first_run_reached(line)) or not first_run_transient(line),
+                         WORLD_TIMEOUT)
+    if not state:
+        report[f'newgame_paired_setup_s{slot}'] = []
+        report[f'newgame_paired_first_run_skip_s{slot}'] = dict(
+            kind='first_run_unavailable',
+            why=f'no first-run setup page or positive world appeared within {WORLD_TIMEOUT} s')
+        return ''
+    outcome = complete_first_run(state, read, send, step_seconds=NG_STEP_TIMEOUT, settle_seconds=WORLD_TIMEOUT)
+    report[f'newgame_paired_setup_s{slot}'] = [dict(step) for step in outcome.steps]
+    report[f'newgame_paired_reached_state_s{slot}'] = outcome.reached
+    report[f'newgame_paired_gameplay_ui_s{slot}'] = (outcome.last_ui or '')[:200]
+    if not outcome.done:
+        report[f'newgame_paired_first_run_skip_s{slot}'] = dict(kind=outcome.skip_kind, why=outcome.why)
+        return ''
+    return outcome.last_ui
 
 
 def title_state(slot):
@@ -673,8 +689,10 @@ def run_newgame_paired():
         parallel(lambda slot=slot: read_native_world(slot) for slot in (0, 1))
         gameplay = parallel(lambda slot=slot: wait_for_paired_gameplay(slot) for slot in (0, 1))
         for slot, state in enumerate(gameplay):
-            report[f'newgame_paired_gameplay_ui_s{slot}'] = state or ''
-            check(f'newgame_paired_in_world_s{slot}', state)
+            reached = report.get(f'newgame_paired_reached_state_s{slot}', '')
+            # The positive read is gameplay (world=1, no Setup/SystemPause) or the opening cutscene; the exact
+            # one this build showed is in newgame_paired_reached_state_sN.
+            check(f'newgame_paired_reached_s{slot}', bool(state) and reached in ('gameplay', 'cutscene'))
 
         # No fifth Enter on either copy: the direct call replaced the text-size accept.
         for slot in (0, 1):

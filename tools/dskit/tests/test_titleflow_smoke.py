@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import unittest
+from dataclasses import replace
 import smoketestenv  # noqa: F401  (a temporary DSKIT_CONFIG, before any kit module)
 from pathlib import Path
 
@@ -39,6 +40,13 @@ BIRTHDAY_CONFIRM = BIRTHDAY_MONTH.replace('itm_birthday_list_month#3 text="1|1"'
                                           'pnl_birthday_menu_confirmation#2 text="Is this your birthday?"')
 BIRTHDAY_CONTINUE = BIRTHDAY_MONTH.replace('itm_birthday_list_month#3 text="1|1"',
                                            'pnl_birthday_menu_decided#3 text="Higher levels of DOOMS abilities have been observed"')
+# The state both same-tag live logs settle in after the DOOMS panel (the opening cinematic, not a gameplay UI).
+CUTSCENE = 'UI state: cutscene flags=Cutscene+Movie page=unknown world=1 item=unknown menu=unknown focus=unknown dialog=unknown'
+SDR_UNPINNED = SDR.replace('focus=lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"',
+                           'focus=lst_item_sdr_config_sdr#1 text="Color Space"')
+# The live frame before the brightness list takes focus (page 14, layers 0/0, focus=none): a transition, not input.
+SDR_SETTLING = SDR.replace('layers=6/0', 'layers=0/0').replace(
+    'focus=lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"', 'focus=none')
 GATE = 'TITLEFLOW Continue/Load gate detour installed'
 REFUSE = 'TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load'
 RELEASE = 'TITLEFLOW synchronized load nonce 2 slot 15 255: asked the game to load'
@@ -132,7 +140,8 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
             if ng_world and ng['reads'] >= 2 and paired_world[slot if paired else 0] and not ng['world']:
                 ng['world'] = True
                 w.ui_states[slot] = {'unknown': SDR.replace('world=1', 'world=0'), 'confirm': SDR_CONFIRM,
-                                     'slider': SDR, 'first_run': SDR}.get(paired_sdr[slot], WORLD)
+                                     'slider': SDR, 'first_run': SDR, 'stuck': SDR, 'wrong': SDR}.get(
+                                         paired_sdr[slot], WORLD)
             this = '0x10000' if ng_same else '0xdead00'
             tokens = (f'ng_accept=1 ng_accept_this={this} ng_start_type=1 ng_fade=0x1a2b ng_fade_owner=0x3c4d '
                       f'ng_accept_age_ms=5 ng_same_instance={1 if ng_same else 0} '
@@ -217,14 +226,19 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
         if newgame and ng:
             stage = ng['stage']
             if ng['world'] and paired_sdr[slot]:
+                sdr_mode = paired_sdr[slot]
+                if sdr_mode == 'stuck':
+                    return ''                       # a page that never changes: the driver must stop, not keep pressing
                 if 'tap ENTER' in text:
                     ui = w.ui_states[slot]
-                    first_run = paired_sdr[slot] == 'first_run'
-                    following = {SDR_CONFIRM: BIRTHDAY_MONTH if first_run else WORLD, BIRTHDAY_MONTH: BIRTHDAY_DAY,
-                                 BIRTHDAY_DAY: BIRTHDAY_CONFIRM, BIRTHDAY_CONFIRM: BIRTHDAY_CONTINUE, BIRTHDAY_CONTINUE: WORLD}
+                    first_run = sdr_mode == 'first_run'
+                    following = {SDR_CONFIRM: BIRTHDAY_MONTH if first_run else CUTSCENE,
+                                 BIRTHDAY_MONTH: BIRTHDAY_DAY, BIRTHDAY_DAY: BIRTHDAY_CONFIRM,
+                                 BIRTHDAY_CONFIRM: BIRTHDAY_CONTINUE, BIRTHDAY_CONTINUE: CUTSCENE}
                     w.ui_states[slot] = following.get(ui, ui)
                 elif 'tap DOWN' in text and w.ui_states[slot] == SDR:
-                    w.ui_states[slot] = SDR_CONFIRM
+                    # 'wrong' lands on a screen the pin does not accept, proving the next press is refused.
+                    w.ui_states[slot] = SDR_UNPINNED if sdr_mode == 'wrong' else SDR_CONFIRM
                 return ''
             if 'tap DOWN' in text:
                 if stage == 'continue':
@@ -354,7 +368,7 @@ for _slot in (0, 1):
                       f'newgame_paired_accept_s{_slot}', f'newgame_paired_start_type_s{_slot}',
                       f'newgame_paired_same_instance_s{_slot}', f'newgame_paired_lock_s{_slot}',
                       f'newgame_paired_world_s{_slot}', f'newgame_paired_flow_ms_s{_slot}',
-                      f'newgame_paired_lock_final_s{_slot}', f'newgame_paired_in_world_s{_slot}',
+                      f'newgame_paired_lock_final_s{_slot}', f'newgame_paired_reached_s{_slot}',
                       f'newgame_paired_no_extra_enter_s{_slot}', f'newgame_paired_no_text_size_accept_s{_slot}',
                       f'newgame_s{_slot}_observation_disarmed']
 
@@ -459,6 +473,91 @@ class TitleflowUi(unittest.TestCase):
                          ['title_continue', 'title_row', 'dialog', 'dialog_ok', 'difficulty', 'confirm_ok', 'text_size'])
         self.assertIn('confirm', ' '.join(s['expect'] for s in stages).lower())
         self.assertEqual(sum('tap ENTER' in s['input'] for s in stages), 5)
+
+
+class FirstRunDriver(unittest.TestCase):
+    """The shared observed first-run driver (titleflow_ui.complete_first_run) on the real UI lines.
+
+    The scripted read/send callbacks stand in for the kit. The mutants are the three failure paths the live smoke
+    must never mistake for progress: a press that lands on an unpinned screen, a screen that never changes, and a
+    screen the pin does not know.
+    """
+
+    def drive(self, initial, following, *, plan=None, send_ok=True):
+        queue = list(following)
+        sent = []
+
+        def read(predicate, timeout):
+            while queue:
+                state = queue.pop(0)
+                if predicate(state):
+                    return state
+            return None
+
+        def send(key):
+            sent.append(key)
+            return 'PAD script finished' if send_ok else ''
+
+        outcome = titleflow_ui.complete_first_run(initial, read, send, plan=plan)
+        return outcome, sent
+
+    def test_real_sequence_ends_in_the_opening_cutscene(self):
+        outcome, sent = self.drive(SDR, [SDR_CONFIRM, BIRTHDAY_MONTH, BIRTHDAY_DAY, BIRTHDAY_CONFIRM,
+                                         BIRTHDAY_CONTINUE, LOADING, CUTSCENE])
+        self.assertTrue(outcome.done, outcome)
+        self.assertEqual(outcome.reached, 'cutscene')
+        self.assertEqual(sent, ['DOWN', 'ENTER', 'ENTER', 'ENTER', 'ENTER', 'ENTER'])
+        self.assertEqual([step['stage'] for step in outcome.steps],
+                         ['brightness', 'brightness_confirm', 'birthday_month', 'birthday_day', 'birthday_confirm',
+                          'birthday_decided'])
+        self.assertEqual(outcome.steps[0]['before'], SDR)
+        self.assertEqual(outcome.steps[-1]['after'], LOADING)
+
+    def test_the_focusless_settling_frame_is_waited_out_without_input(self):
+        outcome, sent = self.drive(SDR_SETTLING, [SDR, SDR_CONFIRM, BIRTHDAY_MONTH, BIRTHDAY_DAY, BIRTHDAY_CONFIRM,
+                                                  BIRTHDAY_CONTINUE, CUTSCENE])
+        self.assertTrue(outcome.done, outcome)
+        self.assertEqual(outcome.reached, 'cutscene')
+        self.assertEqual(sent, ['DOWN', 'ENTER', 'ENTER', 'ENTER', 'ENTER', 'ENTER'])
+
+    def test_a_gameplay_world_is_also_a_positive_read(self):
+        outcome, sent = self.drive(WORLD, [])
+        self.assertTrue(outcome.done)
+        self.assertEqual(outcome.reached, 'gameplay')
+        self.assertEqual(sent, [])
+
+    def test_an_unknown_page_sends_no_input(self):
+        outcome, sent = self.drive(BIRTHDAY_MONTH.replace('world=1', 'world=0'), [])
+        self.assertFalse(outcome.done)
+        self.assertEqual(outcome.skip_kind, 'first_run_page_unpinned')
+        self.assertEqual(sent, [])
+
+    def test_a_page_that_never_changes_stops_after_the_first_press(self):
+        outcome, sent = self.drive(SDR, [SDR, SDR])
+        self.assertFalse(outcome.done)
+        self.assertEqual(outcome.skip_kind, 'first_run_page_stuck')
+        self.assertEqual(sent, ['DOWN'])
+
+    def test_a_wrong_press_that_lands_off_the_pin_sends_no_second_input(self):
+        wrong = replace(titleflow_ui.FIRST_RUN_PLAN['brightness'], key='ENTER')
+        plan = dict(titleflow_ui.FIRST_RUN_PLAN, brightness=wrong)
+        outcome, sent = self.drive(SDR, [SDR_UNPINNED], plan=plan)
+        self.assertFalse(outcome.done)
+        self.assertEqual(outcome.skip_kind, 'first_run_page_unpinned')
+        self.assertEqual(sent, ['ENTER'])
+        self.assertEqual(len(outcome.steps), 1)
+
+    def test_a_pad_script_that_does_not_finish_stops(self):
+        outcome, sent = self.drive(SDR, [], send_ok=False)
+        self.assertFalse(outcome.done)
+        self.assertEqual(outcome.skip_kind, 'first_run_pad_failed')
+        self.assertEqual(sent, ['DOWN'])
+
+    def test_a_loading_screen_is_waited_out_but_bounded(self):
+        outcome, sent = self.drive(LOADING, [])
+        self.assertFalse(outcome.done)
+        self.assertEqual(outcome.skip_kind, 'first_run_transient_timeout')
+        self.assertEqual(sent, [])
 
 
 class Plan(unittest.TestCase):
@@ -805,16 +904,30 @@ class Scenario(unittest.TestCase):
 
     def test_paired_unknown_calibration_state_never_sends_input(self):
         world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=(None, 'unknown'))
-        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_in_world_s1')
-        self.assertNotIn('newgame_paired_setup_s1', result)
+        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_reached_s1')
+        self.assertEqual(result['newgame_paired_setup_s1'], [])
+        self.assertEqual(result['newgame_paired_first_run_skip_s1']['kind'], 'first_run_page_unpinned')
 
     def test_paired_first_run_uses_the_default_birthday_after_native_accept(self):
         world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=('first_run', 'first_run'))
         result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env())
-        steps = ['brightness', 'confirm', 'birthday_month', 'birthday_day', 'birthday_confirm', 'birthday_continue']
+        steps = ['brightness', 'brightness_confirm', 'birthday_month', 'birthday_day', 'birthday_confirm',
+                 'birthday_decided']
         for slot in (0, 1):
             self.assertEqual([step['stage'] for step in result[f'newgame_paired_setup_s{slot}']], steps)
             self.assertEqual(result[f'newgame_paired_pad_enters_s{slot}'], 4)
+            self.assertEqual(result[f'newgame_paired_reached_state_s{slot}'], 'cutscene')
+
+    def test_paired_a_first_run_page_that_never_changes_stops_before_the_next_press(self):
+        world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=('stuck', 'first_run'))
+        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_reached_s0')
+        self.assertEqual([step['key'] for step in result['newgame_paired_setup_s0']], ['DOWN'])
+        self.assertEqual(result['newgame_paired_first_run_skip_s0']['kind'], 'first_run_page_stuck')
+
+    def test_paired_a_wrong_first_run_press_that_lands_off_the_pin_fails(self):
+        world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=('wrong', 'first_run'))
+        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_reached_s0')
+        self.assertEqual(result['newgame_paired_first_run_skip_s0']['kind'], 'first_run_page_unpinned')
 
 
 if __name__ == '__main__':
