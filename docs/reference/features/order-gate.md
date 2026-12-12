@@ -37,8 +37,15 @@ Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORD
   precondition stops without moving either porter and names the exact checkpoint state needed. After the follower enters
   `cs02_s03300` through `CUTFOLLOW` with its own trigger untouched, the smoke checks `ORDERGATE wide lock opened for N s
   after followed cutscene ...` and `ORDERGATE wide lock closed (...)` on the follower (and none on the leader). With
-  `ORDERGATE_APPLY=on`, a native story-order start/success call inside the window must log `ORDERGATE refused ... the
-  wide lock after a followed cutscene` and leave the order unchanged while locked; with `ORDERGATE_APPLY=off`, detours
+  `ORDERGATE_APPLY=on`, a native call taking a different story order inside the window must log
+  `ORDERGATE refused ... the wide lock after a followed cutscene` and leave that order unchanged while locked.
+  The scene script starting the same followed order counts as shared progress: the smoke permits only mission
+  130/display 16 going from Available/result 1 to Progress/result 2, after the exact local `cs02_s03300` follow and
+  completion fact, with mission 130 also in Progress on the leader. Its verdict is `followed_order_allowed`, with
+  `suppression_proven=false`; a different-order refusal still needs a separate observation. The snapshots bracket
+  both the scene and the window, so they do not date the start request to the lock. A different order advancing fails
+  even if another call was refused or `ORDERGATE_EXPECT_NATIVE_MISSION` selects a specific order.
+  With `ORDERGATE_APPLY=off`, detours
   are absent (`installed=0`), zero refusals may appear, the same exact completion fact opens the
   wide-lock state, and native order-table transitions prove unblocked passage. When
   a checkpoint makes zero native story-order calls during the window, the smoke records the full read-only diagnostics

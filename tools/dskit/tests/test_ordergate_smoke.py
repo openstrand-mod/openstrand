@@ -520,12 +520,14 @@ WIDE_OFF_CHECKS = [
 ]
 
 
-def order16_orders(state130=1, result130=1):
+def order16_orders(state130=1, result130=1, state131=1):
     names = {1: 'Available', 4: 'Progress', 16: 'Success'}
-    return {'orders': {'ok': True, 'why': '', 'total': 2, 'entries': {
+    return {'orders': {'ok': True, 'why': '', 'total': 3, 'entries': {
         '78': {'id': 120, 'id_hex': '78', 'state': 16, 'state_name': 'Success', 'result': 4, 'flags': 0, 'display': 14, 'category': 0},
         '82': {'id': 130, 'id_hex': '82', 'state': state130, 'state_name': names.get(state130, str(state130)),
                'result': result130, 'flags': 0, 'display': 16, 'category': 0},
+        '83': {'id': 131, 'id_hex': '83', 'state': state131, 'state_name': names.get(state131, str(state131)),
+               'result': 2 if state131 == 4 else 1, 'flags': 0, 'display': 17, 'category': 0},
     }}}
 
 
@@ -534,7 +536,9 @@ def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, p
                completion_guid=None, follower_cutstate_stale=True,
                emit_wide_open=True, open_seconds=None,
                emit_wide_close=True, leader_opens_wide=False, native_call='refuse',
-               advance_despite_refusal=False, force_installed_on_off=False, stray_refusal_on_off=False):
+               advance_despite_refusal=False, force_installed_on_off=False, stray_refusal_on_off=False,
+               leader_progress=True, different_order_advanced=False, followed_result=2,
+               started_scene='cs02_s03300'):
     """A fake two-copy ORDERGATE_MODE=wide run driving storysteps order16 and wide-lock diagnostics."""
     w = World()
     w.ui_state = WORLD
@@ -579,8 +583,8 @@ def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, p
             st['phase'] = 'cutscene'
             w.ui_states[0] = CUTSCENE_UI
             w.ui_states[1] = CUTSCENE_UI
-            w.log(1, 'CUTFOLLOW this game starts cs02_s03300 by its play fact',
-                  'CUTFOLLOW the cutscene cs02_s03300 began here',
+            w.log(1, f'CUTFOLLOW this game starts {started_scene} by its play fact',
+                  f'CUTFOLLOW the cutscene {started_scene} began here',
                   'CUTFOLLOW the play fact of cs02_s03300 put back')
         return ''
 
@@ -612,6 +616,8 @@ def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, p
                         st['order130_state'], st['order130_result'] = 4, 2
                 elif native_call == 'slip':
                     st['order130_state'], st['order130_result'] = 4, 2
+                elif native_call == 'followed':
+                    st['order130_state'], st['order130_result'] = 4, followed_result
             else:
                 if stray_refusal_on_off:
                     w.log(1, 'ORDERGATE refused start of order 130: the wide lock after a followed cutscene')
@@ -655,7 +661,14 @@ def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, p
     w.on_ds(r'^pad ', pad)
     w.on_ds(r'ordergate status', og_status)
     w.reader('--json', read_obj)
-    w.reader('--mission', lambda w, slot, args: order16_orders(st['order130_state'], st['order130_result']) if slot == 1 else order16_orders())
+    def read_orders(w, slot, args):
+        after = st['phase'] in ('open', 'closed')
+        if slot == 1:
+            return order16_orders(st['order130_state'], st['order130_result'],
+                                  4 if after and different_order_advanced else 1)
+        return order16_orders(4, 2) if after and native_call == 'followed' and leader_progress else order16_orders()
+
+    w.reader('--mission', read_orders)
     w.route('GET', r'/coop/policy', lambda w, body, token: {'preset': 'friends', 'settings': [
         {'key': 'story_save', 'value': 'on'}, {'key': 'cargo', 'value': 'on'}, {'key': 'cutscene_skip', 'value': 'players'}]})
     return w
@@ -697,6 +710,38 @@ class WideScenario(unittest.TestCase):
         report = self.verdict(w, WIDE_OFF_CHECKS, env={'ORDERGATE_APPLY': 'off'})
         self.assertEqual(report['wide_verdict']['native']['status'], 'unblocked_control')
         self.assertEqual(report['wide_verdict']['native']['unblocked'][0]['mission'], 130)
+
+    def test_wide_allows_the_same_followed_order_without_claiming_suppression(self):
+        checks = [c for c in WIDE_ON_CHECKS if c != 'wide_lock_suppressed_native_call']
+        report = self.verdict(wide_world(native_call='followed'), checks + ['wide_lock_same_followed_order_allowed'])
+        native = report['wide_verdict']['native']
+        self.assertEqual(native['status'], 'followed_order_allowed')
+        self.assertEqual(native['allowed_followed_starts'][0]['mission'], 130)
+        self.assertFalse(native['suppression_proven'])
+        self.assertNotIn('wide_lock_suppressed_native_call', report)
+
+    def test_same_followed_order_mutants_fail_closed(self):
+        # Break one part of the permitted start. A separate refusal or an expected-mission filter must never
+        # conceal a different order's advance; these are fake-game mutants, like the other smoke protections.
+        cases = [
+            ('leader_did_not_start', dict(leader_progress=False), None),
+            ('wrong_result', dict(followed_result=4), None),
+            ('different_scene', dict(started_scene='cs02_s03400'), None),
+            ('no_local_completion', dict(emit_completion_fact=False), None),
+            ('wrong_local_completion', dict(completion_guid='11111111-2222-3333-4444-555555555555'), None),
+            ('follower_self_triggered', dict(follower_self_triggered=True), None),
+            ('different_order_also_started', dict(different_order_advanced=True), None),
+            ('expected_mission_hides_other_order', dict(different_order_advanced=True),
+             {'ORDERGATE_EXPECT_NATIVE_MISSION': '130'}),
+        ]
+        for name, kwargs, env in cases:
+            with self.subTest(name=name):
+                self.verdict(wide_world(native_call='followed', **kwargs), env=env,
+                             failing='wide_lock_suppressed_native_call')
+        for expect in (None, {'ORDERGATE_EXPECT_NATIVE_MISSION': '130'}):
+            with self.subTest(refusal_hides_other_order=expect):
+                self.verdict(wide_world(native_call='refuse', different_order_advanced=True), env=expect,
+                             failing='wide_lock_suppressed_native_call')
 
     def test_wide_apply_off_completion_fact_control(self):
         # The explicit apply-off control also proves the exact completion fact ends the stale Cutscene+BossBattle follow.

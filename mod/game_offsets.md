@@ -14428,6 +14428,38 @@ functions marked c). Status: built into mod.dll; checked offline only, nothing h
 | 0x2dd4170 / 0x2dc8ec0 | profile getter / byte read type 6 (difficulty) | partner signatures match; read from memory (nothing called) every 5 s by `setting_match`; built, not run |
 | 0x3634f70 | PlayMovie (their game hung on flashbacks) | not touched; the flashback skip is not written (out of scope) |
 
+### Order 16 start and the wide-lock observer
+
+Engineering reference for the Order 16 smoke. Independent atlas review of build 13300582, 2026-12-12;
+no additional hook is installed by this review.
+
+| RVA | Static fact | Method |
+|---|---|---|
+| `0x33c9c30` | `DSMissionLogicCommand_sRequestMissionStart`: resource UUID lookup through `0x333b890(S+0xa8, uuid)`, then `0x33b80a0(S, record+0x38, 0, 0)` | `code.py c`; script registration named in `0x33635a0` |
+| `0x33b80a0` | Validates through `0x33b0bc0`, then queues kind 1 at `S+0x814f0` (or the alternate queue `S+0x81530`). It does not write the record's Progress state. | `code.py c`; existing start pin (from Stranded Together, native/mod/story_lock.cpp@937adbe) |
+| `0x33b1750` | Drains the queued requests. Kind 1 creates an instance with `0x33a3e40`, calls `0x33505b0` (Ready), and sets record flags `\|=0x40`. Several later branches call `0x3348eb0`. | `code.py c` and `callers 0x33505b0` / `callers 0x3348eb0` |
+| `0x3348eb0` | Writes `*(u16 *)(instance->record+0x2c)=4`, marks the instance dirty and calls `0x33481f0`. | `code.py c` |
+| `0x24eec40` | `SequenceNetworkNodeGraphNodeInstance::vfunc_3`: gets the node's program at resource `+0x20`, creates the program instance through virtual `+0x68`, dispatches through `0x1dedb10` and `0x1ba2340`. | `code.py who SequenceNetworkNodeGraphNodeInstance`, `c 0x24eec40` |
+| `0x33a5b50` | B6 dispatches a mission handler entry, whose program instance is at entry `+0x10`. It also calls `0x1ba2340`, but is not the sequence-network node dispatcher above. | `code.py c`; existing B6 address (from Stranded Together, native/mod/mission_watch.cpp@937adbe) |
+
+Decoded scene metadata links `cs02_s03300`'s sequence network
+`e2d753ce-4ca6-7448-bb44-f216f87f63b7` to node `fb5cff8f-eaa5-5840-bb64-1056e023c754`,
+program `95cb4606-e44b-8046-a343-d9e72bcdf9a0`. Its constants include the mission-130 resource UUID,
+`ldfn_00130_demo_playing_Cs02s03300`, `ldfn_00130_spawned_catcher` and
+`ldfp_00130_demo_finished_Cs02s03300`. These references establish the candidate node and its order identity;
+they do not establish which native instructions read or write each parameter. Unknown: this program's compiled
+entry address and the exact request time relative to the wide-lock opening.
+
+`cutfollow::nativeApi` sets a play fact or starts an idle sequence network; `storyfacts::nativeApi` sets facts.
+Neither directly invokes a mission start. A scene-network script can run without producing a B6 handler event.
+A before-scene order snapshot and an inside-window snapshot cannot by themselves date the start request to the
+window: the request, queue processing and Ready-to-Progress transition are distinct operations.
+
+The wide-lock smoke permits the exact Available-to-Progress transition of mission 130/display 16 only after
+proving the local `cs02_s03300` follow and completion fact and matching leader progress. This implements shared
+progress for the followed order. It does not prove that another story order is refused; any different order's
+advance still fails, including when an unrelated refusal is present or an expected mission filter is set.
+
 ## Shared boss copy: the calls (static)
 
 **Evidence:** static only (2026-12-09); nothing here has run in a game. The sequences and addresses were first published by

@@ -39,9 +39,13 @@ Two scenarios:
      leader did not open a wide lock, and the follower logged `ORDERGATE wide lock opened for <N> s after followed
      cutscene ...` and closed it.
    - Native story-order call (`ORDERGATE_APPLY=on` vs `off`): with apply on, any native `0x1433B80A0`/`0x1433B82D0`
-     story-order call inside the window must log `ORDERGATE refused start|success of order M: the wide lock after a
-     followed cutscene` with `wide_refused >= 1` in `ordergate status` and must not advance the order while locked; a
-     story-order transition slipping past the lock fails the run. With apply off, detours are absent (`installed=0`),
+     call taking a different story order inside the window must log `ORDERGATE refused start|success of order M: the
+     wide lock after a followed cutscene` with `wide_refused >= 1` and must not advance that order while locked.
+     The same followed order's Available -> Progress transition is shared progress: for cs02_s03300 only, mission
+     130/display 16 may start when its exact local completion is proved and the leader also has it in Progress.
+     This is reported as `followed_order_allowed`, never as proof of native suppression. A different order advancing
+     fails even when another call was refused or ORDERGATE_EXPECT_NATIVE_MISSION selects mission 130.
+     With apply off, detours are absent (`installed=0`),
      zero refusal lines may appear, and native order-table transitions prove unblocked passage. If the checkpoint makes
      zero native story-order calls during the wide window, the smoke never fakes a call or uses `Bypass`: it records
      the full read-only diagnostics (`ordergate status`, before/during/after order tables, facts) and ends with
@@ -259,7 +263,7 @@ def plan_extra():
                         'preflight guard (read-only): ORDERGATE on, CUTFOLLOW on, ordergate status, ordertimers_read.py, and objectives.py --json order16 facts on both copies',
                         f'reuse story-recipes.json {s["recipe"]}: hold follower s{s["follower_slot"]} at DP 107 arrival, place 27 m outside trigger volume (B3/B4 staging), walk leader s{s["leader_slot"]} into cs02_s03300 trigger',
                         'verify follower trigger_once stayed 0, CUTFOLLOW started cs02_s03300 and ended it by its exact completion fact (false baseline before the local follow, true in the same area) while its UI still says Cutscene+BossBattle, leader did not open a wide lock, and follower logged ORDERGATE wide lock opened for ' + str(s['wide_s']) + ' s',
-                        ('apply on: verify exact native story-order refusal (ORDERGATE refused ... the wide lock after a followed cutscene, wide_refused >= 1, order unchanged while locked); fail if a story order slips past; skip with exact diagnostics if zero native calls fire'
+                        ('apply on: verify native refusal and unchanged order, or the exact same followed Order 16 start with matching leader progress (not suppression proof); fail if a different story order slips past; skip if neither is observed'
                          if s['apply'] == 'on' else
                          'apply off control: verify detours absent (installed=0), zero ORDERGATE refusals, and native order-table passage (or skip with exact diagnostics if zero native calls fire)'),
                         'ending: stop, configs restored, fault records, real saves compared, both slots verified, ep1 restored'],
@@ -475,7 +479,8 @@ def check_order16_preconditions(facts_by_slot, leader, follower):
 
 
 def judge_wide_run(apply, wide_s, leader_text, follower_text, status_before, status_active, status_after,
-                   orders_before, orders_during, orders_after, follower_trigger_after, expect_mission=None):
+                   orders_before, orders_during, orders_after, follower_trigger_after, expect_mission=None,
+                   leader_orders_after=None):
     """Pure verdict for ORDERGATE_MODE=wide (both apply=on and apply=off control)."""
     lev = wide_events(leader_text)
     fev = wide_events(follower_text)
@@ -499,14 +504,47 @@ def judge_wide_run(apply, wide_s, leader_text, follower_text, status_before, sta
         for row in fev['finished_by_fact'])
     no_leader_wide_lock = not lev['ended'] and not lev['opened']
 
-    during_diffs = story_order_diffs(orders_before, orders_during, expect_mission) if orders_during else []
-    after_diffs = story_order_diffs(orders_before, orders_after, expect_mission) if orders_after else []
+    # An expected mission selects refusal evidence, never hides an advance of a different order.
+    during_diffs = story_order_diffs(orders_before, orders_during) if orders_during else []
+    after_diffs = story_order_diffs(orders_before, orders_after) if orders_after else []
     before_story = story_orders(orders_before)
     during_story = story_orders(orders_during) if orders_during else {}
 
     if apply == 'on':
+        # The followed Order 16 starting here is shared progress. Snapshots straddle the scene AND the window;
+        # they cannot date the request to the lock. Require the exact local follow, start transition and leader's
+        # matching progress.
+        scene_proven = (follower_trigger_untouched and completion_fact_finished and no_leader_wide_lock and
+                        wide_lock_opened and wide_lock_closed and
+                        all(any(row['scene'] == COMPLETION_SCENE for row in fev[key])
+                            for key in ('started', 'began', 'ended')) and
+                        any(row['scene'] == COMPLETION_SCENE for row in matched_open))
+        leader_order = story_orders(leader_orders_after).get(WIDE_MISSION_DEFAULT) or {}
+
+        def followed_start(diff):
+            return (scene_proven and diff['mission'] == WIDE_MISSION_DEFAULT and
+                    diff['category'] == 0 and diff['display'] == WIDE_DISPLAY_DEFAULT and
+                    (diff['before'] or {}).get('state') == 1 and
+                    (diff['before'] or {}).get('result') == 1 and
+                    (diff['after'] or {}).get('state') == 4 and
+                    (diff['after'] or {}).get('result') == 2 and not diff['succeeded'] and
+                    leader_order.get('state') == 4 and leader_order.get('category') == 0 and
+                    leader_order.get('display') == WIDE_DISPLAY_DEFAULT)
+
+        advances = [d for d in during_diffs if d['started'] or d['succeeded']]
+        allowed = [d for d in advances if followed_start(d)]
+        slipped = [d for d in advances if not followed_start(d)]
         wide_refs = [r for r in fev['wide_refusals'] if expect_mission is None or r['mission'] == expect_mission]
-        if wide_refs:
+        story_allowed_delta = ((status_after or {}).get('story_allowed', 0) -
+                               (status_before or {}).get('story_allowed', 0))
+        late_advance = not wide_refs and story_allowed_delta > 0 and any(
+            (d['started'] or d['succeeded']) and not followed_start(d) for d in after_diffs)
+        if slipped or late_advance:
+            native = dict(status='slipped_past_lock', suppressed_ok=False, refusals=wide_refs,
+                          slipped=slipped, allowed_followed_starts=allowed, story_allowed_delta=story_allowed_delta,
+                          during_diffs=during_diffs, after_diffs=after_diffs,
+                          why='a story order advanced without proof it is the same followed order; a separate refusal does not excuse it')
+        elif wide_refs:
             status_refused_ok = (status_after is None or status_after.get('wide_refused', 0) >= len(wide_refs))
             suppressed_held = True
             held_details = []
@@ -523,26 +561,22 @@ def judge_wide_run(apply, wide_s, leader_text, follower_text, status_before, sta
                           status_refused_ok=status_refused_ok, suppressed_held=suppressed_held,
                           refusals=wide_refs, held_details=held_details,
                           during_diffs=during_diffs, after_diffs=after_diffs)
+        elif allowed:
+            native = dict(status='followed_order_allowed', followed_order_ok=True,
+                          allowed_followed_starts=allowed, refusals=[],
+                          during_diffs=during_diffs, after_diffs=after_diffs,
+                          suppression_proven=False,
+                          why='the same followed order started on both copies; different-order refusal remains untested')
         else:
-            slipped = [d for d in during_diffs if d['started'] or d['succeeded']]
-            story_allowed_delta = 0
-            if status_after is not None:
-                story_allowed_delta = status_after.get('story_allowed', 0) - (status_before or {}).get('story_allowed', 0)
-            if slipped or (story_allowed_delta > 0 and any(d['started'] or d['succeeded'] for d in after_diffs)):
-                native = dict(status='slipped_past_lock', suppressed_ok=False, refusals=[],
-                              slipped=slipped, story_allowed_delta=story_allowed_delta,
-                              during_diffs=during_diffs, after_diffs=after_diffs,
-                              why='a native story-order call advanced during the wide lock without an ORDERGATE wide refusal')
-            else:
-                checked = (status_after or {}).get('checked', 0)
-                own = (status_after or {}).get('own', 0)
-                not_story = (status_after or {}).get('not_story', 0)
-                native = dict(status='missing_native_call', suppressed_ok=None, refusals=[],
-                              during_diffs=during_diffs, after_diffs=after_diffs,
-                              missing=(f'the followed cutscene opened and closed the configured {wide_s} s wide lock '
-                                       f'on the follower, but zero native story-order calls fired during the window '
-                                       f'(checked={checked} story_allowed={story_allowed_delta} own={own} '
-                                       f'not_story={not_story} refused=0). Need {WIDE_NATIVE_CALL_NEEDED}'))
+            checked = (status_after or {}).get('checked', 0)
+            own = (status_after or {}).get('own', 0)
+            not_story = (status_after or {}).get('not_story', 0)
+            native = dict(status='missing_native_call', suppressed_ok=None, refusals=[],
+                          during_diffs=during_diffs, after_diffs=after_diffs,
+                          missing=(f'the followed cutscene opened and closed the configured {wide_s} s wide lock '
+                                   f'on the follower, but no native story-order call was proved inside the window '
+                                   f'(checked={checked} story_allowed={story_allowed_delta} own={own} '
+                                   f'not_story={not_story} refused=0). Need {WIDE_NATIVE_CALL_NEEDED}'))
     else:
         all_refs = lev['all_refusals'] + fev['all_refusals']
         no_refusal_lines = (not all_refs and (status_after is None or status_after.get('refused', 0) == 0))
@@ -856,6 +890,7 @@ def run():
                 status_before[follower], status_active, status_after[follower],
                 orders_before[follower], orders_during, orders_after[follower],
                 follower_trigger_after, s['expect_mission'],
+                leader_orders_after=orders_after[leader],
             )
             report['wide_verdict'] = verdict
             check('follower_trigger_untouched', verdict['follower_trigger_untouched'])
@@ -873,6 +908,8 @@ def run():
             if s['apply'] == 'on':
                 if native['status'] == 'suppressed':
                     check('wide_lock_suppressed_native_call', native['suppressed_ok'])
+                elif native['status'] == 'followed_order_allowed':
+                    check('wide_lock_same_followed_order_allowed', native['followed_order_ok'])
                 elif native['status'] == 'slipped_past_lock':
                     check('wide_lock_suppressed_native_call', False)
                 else:
