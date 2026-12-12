@@ -10,7 +10,10 @@ transitions:
 
 At each transition the probe sends only read-only A5/BT commands (`huntertar`, `btprobe list`, `handswatch on/off`,
 optional `unitcensus json lines=2000`) and read-only process readers (`bt.py`, `group_play_read.py entitydump`), with no
-force/hide/godmode/huntnear calls, no gameplay writes, and no new memory offsets. Runs on one disposable copy (s0)
+force/hide/godmode/huntnear calls, no gameplay writes, and no new memory offsets. The summary carries the two A5 verdicts:
+`active_capture_proven` (the hunt attached, the manager's activeArea weak pointer resolves to the `hands` crowd entity,
+and the crowd list is nonempty) and `ownership_proven` (a manager tar row is the crowd component's own TarRecord at
++0x288, with the owning component in `owned_tar_rows`). Runs on one disposable copy (s0)
 under probekit's standard save redirection, save comparison, slot verification, clean mod.json restore, ep1 restore,
 and the lab proxy's enforced network policy.
 
@@ -511,6 +514,12 @@ def summarise(data):
     xc = cross_check(active, data.get('active_btprobe') or [], data.get('entity_dumps') or [])
     baseline = data.get('baseline')
     after = data.get('after')
+    tar_owners = [_tag_tars(s.get('tars') or [], s.get('crowds') or []) for s in active]
+    # The two A5 questions this probe exists to settle, each a single machine-readable verdict: the corrected active
+    # capture (the HunterManager's activeArea weak pointer resolves to a crowd entity the game calls `hands`, with a
+    # nonempty crowd record) and ownership (a manager tar row is the crowd component's own TarRecord at +0x288).
+    hunt_attached = 'hunt_attached' in (data.get('transitions_seen') or [])
+    ownership = [row for rows in tar_owners for row in rows if row.get('crowd')]
     return dict(
         transitions_seen=list(data.get('transitions_seen') or []),
         trigger=data.get('trigger'),
@@ -522,12 +531,17 @@ def summarise(data):
         peak_tar_count=max((s.get('tar_count') or 0 for s in active if s.get('tar_status') == 'read'), default=0),
         peak_crowd_count=max((s.get('crowd_count') or 0 for s in active if s.get('crowd_status') == 'read'), default=0),
         tar_rows=tars,
-        tar_owners=[_tag_tars(s.get('tars') or [], s.get('crowds') or []) for s in active],
+        tar_owners=tar_owners,
         after_tar_rows=_tag_tars((after or {}).get('tars') or [], (after or {}).get('crowds') or []),
         crowd_rows=crowds,
         crowd_class_matches=xc['crowd_class_matches'],
         hands_entities_seen=xc['hands_entities'],
         active_area_matches_hands_entity=xc['active_area_matches_hands_entity'],
+        hunt_attached_observed=hunt_attached,
+        active_capture_proven=bool(xc['active_area_matches_hands_entity'] and hunt_attached
+                                   and any(s.get('nonempty_crowds') for s in active)),
+        ownership_proven=bool(ownership),
+        owned_tar_rows=ownership,
         hunting_gazers_seen=list(data.get('hunting_gazers') or []),
         unit_census=data.get('unit_census'),
         refusals=refusals,

@@ -445,6 +445,41 @@ class Pure(unittest.TestCase):
         self.assertEqual(uc['classes']['Gazer']['live'], 12)
         self.assertEqual(uc['territories'], 1)
 
+    def test_the_two_a5_verdicts_are_single_readable_booleans(self):
+        # Active capture needs all three: the hunt attached, the manager's activeArea weak pointer resolving to the
+        # hands entity, and a nonempty crowd record. Ownership needs a tar row tagged as the crowd's own TarRecord.
+        # The manager tar row is the crowd's own TarRecord: the same place and the same radius (the fixture's manager
+        # row otherwise carries a different radius, which is a different record and must stay untagged).
+        own_lines = [l.replace('radius=7.50 height=2.00', 'radius=10.00 height=0.00') for l in NONEMPTY_HT_LINES]
+        snap = ht.parse_huntertar(own_lines)
+        btp = ht.parse_btprobe(BTPROBE_ACTIVE_LINES)
+        proven = ht.summarise(dict(transitions_seen=['area_active', 'hunt_attached', 'caught', 'released'],
+                                   baseline=ht.parse_huntertar(EMPTY_HT_LINES), active_samples=[snap],
+                                   active_btprobe=[btp], entity_dumps=[ENTITY_DUMP], after=None))
+        self.assertTrue(proven['hunt_attached_observed'])
+        self.assertTrue(proven['active_capture_proven'])
+        self.assertTrue(proven['ownership_proven'])
+        self.assertEqual([row['crowd'] for row in proven['owned_tar_rows']], ['0x600000'])
+        # No hunt-attached transition: the same crowd and tar do not claim an active capture (a mutant the verdict
+        # must fail, not silently pass).
+        no_hunt = ht.summarise(dict(transitions_seen=['area_active', 'caught'], baseline=ht.parse_huntertar(EMPTY_HT_LINES),
+                                    active_samples=[snap], active_btprobe=[btp], entity_dumps=[ENTITY_DUMP], after=None))
+        self.assertFalse(no_hunt['active_capture_proven'])
+        self.assertTrue(no_hunt['ownership_proven'])   # ownership does not depend on the transition
+        # A tar row at another place is not tagged: ownership stays unproven rather than being guessed.
+        moved = [l.replace('tar 0 pos=669.50,253.25,174.10', 'tar 0 pos=700.00,253.25,174.10') for l in own_lines]
+        unowned = ht.summarise(dict(transitions_seen=['hunt_attached'], baseline=None,
+                                    active_samples=[ht.parse_huntertar(moved)], after=None))
+        self.assertFalse(unowned['ownership_proven'])
+        self.assertEqual(unowned['owned_tar_rows'], [])
+        # No activeArea pointer match: the capture is not claimed even with a hunt and a crowd.
+        far = [l.replace('activeArea=0x700020', 'activeArea=0x900020') for l in NONEMPTY_HT_LINES]
+        far_summary = ht.summarise(dict(transitions_seen=['hunt_attached'], baseline=None,
+                                        active_samples=[ht.parse_huntertar(far)], active_btprobe=[btp],
+                                        entity_dumps=[ENTITY_DUMP], after=None))
+        self.assertFalse(far_summary['active_area_matches_hands_entity'])
+        self.assertFalse(far_summary['active_capture_proven'])
+
     def test_is_released_ignores_pre_trigger_free_and_detached_lines(self):
         pre = (
             'VITALS known=1 dead=0 caught=0 crouch=0\n'
