@@ -238,6 +238,21 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(smoke.carried_at(data, 7))
         self.assertIsNone(smoke.carried_at({}, 0x10e))
 
+    def test_goto_point_and_its_settings(self):
+        self.assertIsNone(smoke.parse_point(''))
+        self.assertEqual(smoke.parse_point('1437.8,-1230.6,142.4'), [1437.8, -1230.6, 142.4])
+        for bad in ('1,2', '1,2,3,4', 'a,b,c', '1,2,nan', '1,2,20000'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                smoke.parse_point(bad)
+        env = {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_GOTO': '1437.8,-1230.6,142.4'}
+        with mock.patch.dict(os.environ, env, clear=False):
+            s = smoke.settings()
+            self.assertEqual((s['goto'], s['arrive_wait_s']), ([1437.8, -1230.6, 142.4], 90.0))
+        for extra in ({'ORDERTIMERS_START': 'lab'}, {'ORDERTIMERS_DEPART_M': '150'}, {'ORDERTIMERS_ARRIVE_WAIT_S': '400'}):
+            with self.subTest(extra=extra), mock.patch.dict(os.environ, {**env, **extra}, clear=False):
+                with self.assertRaises(ValueError):
+                    smoke.settings()
+
     def test_depart_point_and_its_settings(self):
         self.assertEqual(smoke.depart_point(native.LAKE_KNOT_CITY, 150), [2587.29, 1863.84, 228.63])
         with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_DEPART_M': '150'}, clear=False):

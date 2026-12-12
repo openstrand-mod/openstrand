@@ -129,6 +129,14 @@ def settings():
     read_wait = float(os.environ.get('ORDERTIMERS_READ_WAIT_S', '40'))
     census_wait = float(os.environ.get('ORDERTIMERS_CENSUS_WAIT_S', '20'))
     depart = float(os.environ.get('ORDERTIMERS_DEPART_M', '0'))
+    goto = parse_point(os.environ.get('ORDERTIMERS_GOTO', ''))
+    if goto and start_mode != 'native':
+        raise ValueError('ORDERTIMERS_GOTO needs ORDERTIMERS_START=native (it moves the porter after Head out)')
+    if goto and depart:
+        raise ValueError('ORDERTIMERS_GOTO and ORDERTIMERS_DEPART_M are two ways to move; give one')
+    arrive_wait = float(os.environ.get('ORDERTIMERS_ARRIVE_WAIT_S', '90' if goto else '0'))
+    if not 0 <= arrive_wait <= 300:
+        raise ValueError('ORDERTIMERS_ARRIVE_WAIT_S must be 0..300')
     walk = float(os.environ.get('ORDERTIMERS_WALK_S', '0'))
     if not 0 <= walk <= 240:
         raise ValueError('ORDERTIMERS_WALK_S must be 0..240')
@@ -159,7 +167,22 @@ def settings():
                 stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
                 read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart,
-                walk_s=walk, walk_key=walk_key)
+                walk_s=walk, walk_key=walk_key, goto=goto, arrive_wait_s=arrive_wait)
+
+
+def parse_point(text):
+    """ORDERTIMERS_GOTO: 'X,Y,Z' in kit coordinates (Z up), or '' for none. Order 38's countdown starts only near the
+    tar-swamp scene by South Knot City (docs/reference/features/order-timers.md), far from the sender."""
+    text = (text or '').strip()
+    if not text:
+        return None
+    try:
+        point = [float(v) for v in text.split(',')]
+    except ValueError:
+        raise ValueError('ORDERTIMERS_GOTO must be X,Y,Z') from None
+    if len(point) != 3 or not all(math.isfinite(v) and abs(v) < 10000 for v in point):
+        raise ValueError('ORDERTIMERS_GOTO must be X,Y,Z, each finite and inside the map')
+    return point
 
 
 def depart_point(sender, metres):
@@ -693,6 +716,16 @@ def run():
         del bucket[:-20]   # the report keeps the newest 20 reads; the samples and the census carry the evidence
         return data
 
+    def order_facts():
+        """Order 38's countdown trigger facts in each copy (read-only, best effort: a failed read is recorded)."""
+        out = {}
+        for slot in (0, 1):
+            try:
+                out[f's{slot}'] = runtime.reader(slot, 'objectives.py', '--json', 'facts=order38')
+            except Exception as error:
+                out[f's{slot}'] = dict(error=repr(error)[-300:])
+        return out
+
     def snapshot():
         out = {}
         for slot in (0, 1):
@@ -919,10 +952,11 @@ def run():
             if decision['start1']:
                 live.check('native_order_s1', bool((report.get('native') or {}).get('s1')))
 
-        if s.get('depart_m'):
-            # Leave the sender (opt-in): both porters go out from the facility before the timers are read.
-            point = depart_point(native.sender_for(s['order']), s['depart_m'])
-            report['depart'] = dict(metres=s['depart_m'], at=point, lines={})
+        if s.get('depart_m') or s.get('goto'):
+            # Leave the sender (opt-in): both porters go out from the facility, or to an explicit point, before the
+            # timers are read.
+            point = s.get('goto') or depart_point(native.sender_for(s['order']), s['depart_m'])
+            report['depart'] = dict(metres=s.get('depart_m'), at=point, lines={})
             for slot in (0, 1):
                 got = None
                 for _ in range(4):
@@ -936,6 +970,21 @@ def run():
                 report['depart']['lines'][f's{slot}'] = got.group(0)[:200] if got else None
             live.check('departed_s0', (report['depart']['lines'].get('s0') or '').startswith('RIDE goto done'))
             live.check('departed_s1', (report['depart']['lines'].get('s1') or '').startswith('RIDE goto done'))
+
+        if s.get('arrive_wait_s'):
+            # After the move: wait (bounded, read-only) for each copy's countdown, with order 38's trigger facts
+            # before and after (objectives.py facts=order38).
+            arrive = report['arrive'] = dict(wait_s=s['arrive_wait_s'], facts_before=order_facts(), started={})
+            began = time.monotonic()
+            while time.monotonic() - began < s['arrive_wait_s']:
+                stage = timer_stage(snapshot(), mission)
+                for slot in (0, 1):
+                    if stage[f's{slot}']['running'] and f's{slot}' not in arrive['started']:
+                        arrive['started'][f's{slot}'] = round(time.monotonic() - began, 1)
+                if len(arrive['started']) == 2:
+                    break
+                time.sleep(3)
+            arrive['facts_after'] = order_facts()
 
         if s.get('walk_s'):
             # Walk out (opt-in): order 38's countdown belongs to its bomb-carry script, whose update counts the distance
