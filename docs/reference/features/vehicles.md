@@ -124,8 +124,9 @@ called. Game-free checks: `make -C mod vehicleextra-test` (23 mutants) and `gara
 
 ### Native store/retrieve acceptance
 
-`tools/dskit/kit/garage_native.py` is the bounded, cold, disposable recipe for the terminal route; it is authored
-and game-free tested, not yet run live. It reuses the
+`tools/dskit/kit/garage_native.py` is the bounded, cold, disposable recipe for the terminal route; its live entry
+point is the one-copy `garagenative` smoke (`dskit smoke garagenative TAG`), which owns the launch, the configuration
+and the standard ending. It reuses the
 Episode 3 garage truck, the confirmed Lake Knot terminal stance and walk-in tries, and the terminal first page's
 `Garage` row, and it requires the `Vehicle` sub-page identity (`menu=Vehicle`, sub-page `0x11`) before it reads a row.
 The Vehicle row labels and any confirmation popup are not pinned. With no `GARAGE_NATIVE_STORE_LABEL` and
@@ -138,7 +139,10 @@ storing slot (store) or the storing slot moving to the lift (retrieve), with the
 in the stage's post-state is residual and a skip, never a
 pass, and an unreadable capture is unknown, never a pass. The recipe never calls the store export `0x2d6eea0` and
 never writes game memory; `--dry` prints the plan, the source pins and the fake-memory self-checks without Windows.
-Game-free checks: `tools/dskit/tests/test_garage_native.py`.
+The smoke's first run has no pinned labels: the `Vehicle` rows it reads are written to `discovery.vehicle_rows` in the
+report and the run is a documented skip, so the labels can be chosen from them. A labeled run passes only when both
+exact receipts pass.
+Game-free checks: `tools/dskit/tests/test_garage_native.py` and `tools/dskit/tests/test_garagenative_smoke.py`.
 
 ## Floating carriers in group play
 

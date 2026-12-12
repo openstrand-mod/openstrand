@@ -28,6 +28,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [Named-save startup, logo skip and room wake: titleboot](#named-save-startup-logo-skip-and-room-wake-titleboot)
 - [Order gate: ordergate](#order-gate-ordergate)
 - [Setting match: settingmatch](#setting-match-settingmatch)
+- [Native garage: garagenative](#native-garage-garagenative)
 - [Backlog smokes and the live-proof backlog](#backlog-smokes-and-the-live-proof-backlog)
 
 ## Running a group smoke
@@ -63,6 +64,7 @@ the scenario without executing those expressions.
 | `mappins` | Three own pins (a single and a route) reach the server and the visitor map's state counters; the visitor's user-marker block stays empty; removing the route leaves one pin |
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
+| `garagenative` | One cold `ep3-28h` copy at Lake Knot, no server: the terminal `Garage` row opens the `Vehicle` sub-page. No `GARAGE_NATIVE_STORE_LABEL`: bounded read-only discovery, the focused rows are recorded in `discovery.vehicle_rows` and the run is a documented skip. With the store and retrieve labels it selects only exact whole text nodes, confirms only exact dialogs, and passes only when the `lift -> declared storing` and `storing -> lift` `garage_accept` receipts both name the same truck |
 | `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck or bike, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; opt-in `VEHFOLLOW_SCENARIO` (`turn`, `handover`, `turn_handover`) adds steering/yaw tracking and driver dismount plus parked-owner handover checks with exact local GameActor ids |
 | `orderhide` | Two games with the validated standard order `0x372d7` under way (its live display number and category are read and recorded): the leader hides and shows it through the native `SetShown` setter with the lab verb, the visitor's follow calls the same setter and reads the hidden bit back, the server hands the change only to the other game (party, fresh age, name), a bad key/value is 400 and the flood window 429; an absent order or setter is a read-only capture and a skip |
 | `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
@@ -1129,6 +1131,33 @@ Switches: `SETTINGMATCH_MODE` (`auto`/`different`/`same`), `SETTINGMATCH_SAVE`, 
 Tests: `tests/test_settingmatch_smoke.py` (the default `--dry` plan, parsers, read-only difficulty decoder, the fake
 two-copy run and mutants) and `tests/test_settingmatch_ui.py` (the guarded UI/New Game plans, fake walks and
 fail-closed mutants).
+
+## Native garage: garagenative
+
+The one-copy native-garage acceptance (F5). It is cold and disposable: one copy, `s0`, on `ep3-28h`, with no server,
+and it never runs on a warm session. Its recipe is `kit/garage_native.py`; the before/after receipts are
+`kit/garage_accept.py`'s read-only parking-manager and census reads.
+
+```sh
+dskit smoke garagenative example --dry       # game-free plan
+dskit smoke garagenative TAG                 # discovery: records the Vehicle rows, ends as a documented skip
+GARAGE_NATIVE_STORE_LABEL='<row>' GARAGE_NATIVE_RETRIEVE_LABEL='<row>' dskit smoke garagenative TAG
+```
+
+The first live run has no pinned Vehicle row labels. With no `GARAGE_NATIVE_STORE_LABEL` the smoke walks to the
+confirmed Lake Knot terminal stance, opens the terminal's exact `Garage` row and the `Vehicle` sub-page, and scrolls a
+bounded number of rows without pressing ENTER. The focused rows (their exact shown text) are written to
+`discovery.vehicle_rows` in the report, the two stages are recorded as `live.skip`, and `live_verified` stays false.
+Read those rows and rerun with the exact store row, and with the retrieve row once the vehicle is stored. The optional
+`GARAGE_NATIVE_STORE_CONFIRM` and `GARAGE_NATIVE_RETRIEVE_CONFIRM` name a confirmation dialog by its exact name, focus
+id or whole text node; an unmatched dialog is cancelled with ESC, never confirmed.
+
+A labeled run stores then retrieves and passes only when both `store_pass` and `retrieve_pass` hold and
+`acceptance_pass` names the same exact truck in both receipts; a residual garage state, an unreadable capture or a
+missing census is a skip or unknown, never a pass. The native store export `0x2d6eea0` is evidence only and is never
+called. The ending is the standard one: stop by identity, restore `mod.json`, compare the real saves (a warning only),
+verify `s0` and put it back on `ep1`. Tests: `tests/test_garagenative_smoke.py` (the `--dry` plan and a fake live
+driving discovery, store/retrieve pass and both failures) plus `tests/test_garage_native.py` for the recipe itself.
 
 ## Backlog smokes and the live-proof backlog
 

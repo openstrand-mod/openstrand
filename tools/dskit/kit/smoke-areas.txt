@@ -407,6 +407,7 @@ smoke cargosrv       covers: cargo-server
 smoke freebuild      covers: freebuild
 smoke loadtest       covers: bodies structures                       select: probe
 smoke vehicles       covers: vehicles
+smoke garagenative   covers: vehicles
 smoke carts          covers: carts
 smoke upgrade        covers: structures levels                       select: probe
 smoke groupenemies   covers: enemies

@@ -5,7 +5,8 @@
     "online-fast": {"smoke": "online", "args": ["--fast"], "why": "the online-server smoke with fast timers: the server's --test-fast-timers and the mod key together"},
     "ordergate-wide": {"smoke": "ordergate", "env": {"ORDERGATE_MODE": "wide", "ORDERGATE_APPLY": "on"}, "why": "the order-gate wide lock after a followed cutscene (order16 recipe and follower staging, order_gate_apply on)"},
     "ordergate-wide-off": {"smoke": "ordergate", "env": {"ORDERGATE_MODE": "wide", "ORDERGATE_APPLY": "off"}, "why": "the order-gate wide lock apply-off control (order16 recipe and follower staging, order_gate_apply off)"},
-    "vehicles2-camera": {"smoke": "vehicles2", "env": {"VEHICLES2_CAMERA_GUARD": "1", "VEHICLES2_NATIVE_PROMPT": "1", "VEHICLES2_PUSH": "skip"}, "why": "visitor-only native truck camera and save guard"}
+    "vehicles2-camera": {"smoke": "vehicles2", "env": {"VEHICLES2_CAMERA_GUARD": "1", "VEHICLES2_NATIVE_PROMPT": "1", "VEHICLES2_PUSH": "skip"}, "why": "visitor-only native truck camera and save guard"},
+    "garagenative": {"smoke": "garagenative", "why": "the native garage store/retrieve acceptance (F5): with no labels it reads the Vehicle sub-page rows and ends as a documented skip; with GARAGE_NATIVE_STORE_LABEL and GARAGE_NATIVE_RETRIEVE_LABEL it stores then retrieves and passes only on both exact garage_accept receipts"}
   },
   "features": {
     "group-bosses": {"smokes": ["bosses"], "two_pcs": false, "why": "bosses (campaign mode): both copies in the same BT story boss, each hit applied once", "setup": "the full baseline (candidate checkpoints), BOSSES_SAVE", "missing": "the defeat cutscene at the 0.05 % floor and the boss's stagger"},
