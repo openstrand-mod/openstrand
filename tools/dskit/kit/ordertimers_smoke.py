@@ -137,6 +137,9 @@ def settings():
     arrive_wait = float(os.environ.get('ORDERTIMERS_ARRIVE_WAIT_S', '90' if goto else '0'))
     if not 0 <= arrive_wait <= 300:
         raise ValueError('ORDERTIMERS_ARRIVE_WAIT_S must be 0..300')
+    bare = os.environ.get('ORDERTIMERS_BARE', '') == '1'
+    if bare and start_mode != 'native':
+        raise ValueError('ORDERTIMERS_BARE needs ORDERTIMERS_START=native (a control of the game\'s own order start)')
     walk = float(os.environ.get('ORDERTIMERS_WALK_S', '0'))
     if not 0 <= walk <= 240:
         raise ValueError('ORDERTIMERS_WALK_S must be 0..240')
@@ -167,7 +170,8 @@ def settings():
                 stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
                 read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart,
-                walk_s=walk, walk_key=walk_key, goto=goto, arrive_wait_s=arrive_wait)
+                walk_s=walk, walk_key=walk_key, goto=goto, arrive_wait_s=arrive_wait,
+                bare=bare)
 
 
 def parse_point(text):
@@ -195,6 +199,9 @@ def depart_point(sender, metres):
 
 
 WALK_CHUNK_MS = 10000
+# ORDERTIMERS_BARE: the story-sharing features a bare control run turns off (each is a config key of the mod).
+BARE_OFF = ('group_orders', 'share_story_cases', 'case_ledger', 'story_facts', 'story_steps', 'order_gate',
+            'order_hide', 'cutscene_follow')
 
 
 def carried_at(data, mission):
@@ -698,6 +705,10 @@ def run():
 
     def configure(c, slot):
         c.update(group_orders=True, share_story_cases=True, case_ledger=True, story_timers=True, strand_notices=True)
+        if s.get('bare'):
+            # Control (opt-in): the order's own start with every story-sharing feature off, so a fact or timer the game
+            # leaves unset is the game's, not ours. story_timers stays on: it only reads until a countdown runs.
+            c.update({key: False for key in BARE_OFF})
 
     def pump(slot):
         texts[slot] = live.log(slot)

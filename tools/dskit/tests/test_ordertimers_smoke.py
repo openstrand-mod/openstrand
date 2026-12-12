@@ -253,6 +253,19 @@ class Parsers(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     smoke.settings()
 
+    def test_bare_control_settings(self):
+        with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_BARE': '1'}, clear=False):
+            self.assertTrue(smoke.settings()['bare'])
+        with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'lab', 'ORDERTIMERS_BARE': '1'}, clear=False):
+            with self.assertRaises(ValueError):
+                smoke.settings()
+        config = Path(smoke.__file__).resolve().parents[3] / 'mod' / 'config.cpp'
+        if config.exists():
+            text = config.read_text()
+            for key in smoke.BARE_OFF:
+                self.assertIn(f'"{key}"', text, key)
+        self.assertNotIn('story_timers', smoke.BARE_OFF)
+
     def test_depart_point_and_its_settings(self):
         self.assertEqual(smoke.depart_point(native.LAKE_KNOT_CITY, 150), [2587.29, 1863.84, 228.63])
         with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_DEPART_M': '150'}, clear=False):
