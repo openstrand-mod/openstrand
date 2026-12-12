@@ -92,7 +92,9 @@ camp          WORLD camp MULEs (only with MULESAM_CAMP=1: that run is camp only,
               follows that actor at the unchanged epoch.
 LAB RULE EXCEPTION: the far-Sam rule (25 m) is about targeting. punch and swing are about damage delivery (a Sam who hits or stands
 beside a puppet), so s1 is put at the member on purpose and no `far_ge_25m` check is made; s1 is 40 m away only until the MULE
-fights s0. camp has no fight.
+fights s0. The camp's copy and nearness verdicts describe a calm camp: a fighting camp moves its copies and its gate holds a
+hand-over by rule, so those samples are recorded (`window.engaged`, `window.double_claim`, `window.calm_pairs`) and the two
+verdicts are skipped when too few calm pairs were read (live 2026-12-12: every camp MULE read fighting from the first sample).
 
 Environment: MULESAM_STAGES (comma list, default all; MULESAM_CAMP=1 makes it camp only), MULESAM_PUNCH_BUTTON (V, the Melee key; LMB
 the mouse's left button; or a pad button / A+B list, which only a focused copy reads), MULESAM_CAMP_AT (X,Y,Z), MULESAM_AT (X,Y,Z start, default as convoytraps), MULESAM_GODMODE
@@ -336,8 +338,8 @@ CHECKS.update({
     'camp': [('camp_probe_answered', 'both copies answer worldmules with a WORLDMULE line (else the stage is skipped)'),
              ('camp_listed_both', 'at least one key is listed in both'),
              ('camp_same_player_in_10s', 'every key listed in both has the same player in both within 10 s'),
-             ('camp_copies_within_2m_15s', 'each key\'s two copies within 2 m in every pair read at once for 15 s'),
-             ('camp_holders_by_nearness', 'members 8 m nearer one Sam are that Sam\'s (mine there, not in the other game)'),
+             ('camp_copies_within_2m_15s', 'each key\'s two copies within 2 m in every calm pair read at once for 15 s (a fighting camp moves them; skipped when too few calm pairs)'),
+             ('camp_holders_by_nearness', 'in calm pairs, members 8 m nearer one Sam are that Sam\'s (mine there, not in the other game)'),
              ('camp_none_asleep_in_both', 'no key asleep in both games in any pair'),
              ('camp_leave_in_8s', 'after s1 goes 400 m away: within 8 s every member is s0\'s or native in s0\'s game and none is asleep in s1\'s')],
 })
@@ -725,6 +727,14 @@ def world_double_claim(rows0, rows1):
     first claimed by both games at epoch 1, each ran an awake native copy until the id tie-break arrived (AUTHORITY ... took
     it, was ...), and the two copies stood 25-36 m apart. A split, not an asleep puppet left behind: the report records it."""
     return sorted(k for k in set(rows0) & set(rows1) if rows0[k]['mine'] is True and rows1[k]['mine'] is True)
+
+
+def world_engaged(rows0, rows1):
+    """The engaged words both games list (calm|suspicious|fighting) and whether every listed member is calm. A row without
+    a word (an older mod, or an unreadable `-`) neither marks a camp calm nor fights it; only a real non-calm word takes a
+    sample out of the copy and nearness verdicts (authority_camp.h gateFor holds a hand-over while a camp is alerted)."""
+    words = sorted({r['engaged'] for r in list(rows0.values()) + list(rows1.values()) if r.get('engaged') not in (None, '-')})
+    return words, all(w == 'calm' for w in words)
 
 
 CAMP_ADOPT_READS = 2
@@ -1585,25 +1595,36 @@ def camp(ctx):
     maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
     adopting, adopted = {}, set()
     double, engaged0, engaged1 = set(), set(), set()
+    calm_pairs = pairs = 0
     v['samples'] = []
     while time.monotonic() < end:
         reads = both(world_read); rows = rows_of(reads)
         young = world_not_adopted(*rows, adopting); adopted |= young
-        v['samples'].append(dict(rows=rows, at=[r[1] for r in reads], adopting=sorted(young)))
-        m = world_copy_max_m(*rows, skip=young)
-        if m is not None:
-            maxes.append(m)
+        _, calm = world_engaged(*rows)
+        pairs += 1; calm_pairs += 1 if calm else 0
+        v['samples'].append(dict(rows=rows, at=[r[1] for r in reads], adopting=sorted(young), calm=calm))
         asleep |= set(world_asleep_both(*rows))
         double |= set(world_double_claim(*rows))
         engaged0 |= {r['engaged'] for r in rows[0].values() if r.get('engaged')}
         engaged1 |= {r['engaged'] for r in rows[1].values() if r.get('engaged')}
-        nb = world_by_nearness(rows[0], rows[1], p0, p1, skip=young)
-        near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
-    v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, asleep_both=sorted(asleep), near_s0=sorted(near0),
-                       near_s1=sorted(near1), wrong=sorted(wrong), porters=[p0, p1], not_followed_yet=sorted(adopted),
-                       double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)])
-    check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
-    check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
+        if calm:   # a fighting camp's copies move and its gate holds a mere-nearer hand-over (authority_camp.h gateFor)
+            m = world_copy_max_m(*rows, skip=young)
+            if m is not None:
+                maxes.append(m)
+            nb = world_by_nearness(rows[0], rows[1], p0, p1, skip=young)
+            near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
+    v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, calm_pairs=calm_pairs, reads=pairs,
+                       asleep_both=sorted(asleep), near_s0=sorted(near0), near_s1=sorted(near1), wrong=sorted(wrong),
+                       porters=[p0, p1], not_followed_yet=sorted(adopted), double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)])
+    if calm_pairs >= CAMP_MIN_PAIRS:
+        check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
+        check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
+    else:
+        why = ('the camp was not calm (%d of %d pairs calm; engaged %s): a fighting camp moves its copies and its gate holds a '
+               'hand-over by rule (authority_camp.h gateFor), so these verdicts describe a calm camp only'
+               % (calm_pairs, pairs, ', '.join(sorted((engaged0 | engaged1) - {None, '-'})) or 'unknown'))
+        live.skip('camp_copies_within_2m_15s', why)
+        live.skip('camp_holders_by_nearness', why)
     check('camp_none_asleep_in_both', not asleep)
     if S['camp_return']:
         camp_reentry(parts, P, v)

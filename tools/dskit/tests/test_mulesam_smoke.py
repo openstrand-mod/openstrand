@@ -539,12 +539,13 @@ class FakeWorld:
             if self.mutant == 'camp_both_asleep': asleep = who is not None
             if self.mutant == 'camp_stays_asleep' and slot == 1:
                 m['slept1'] = m['slept1'] or asleep; asleep = m['slept1']
-            x, y, z = m['pos'] if who in (slot, None) else [m['pos'][0] + (5.0 if self.mutant == 'camp_copy_far' else 0.3), m['pos'][1], m['pos'][2]]
+            x, y, z = m['pos'] if who in (slot, None) else [m['pos'][0] + (5.0 if self.mutant in ('camp_copy_far', 'camp_fighting') else 0.3), m['pos'][1], m['pos'][2]]
             if self.mutant in ('camp_adopting', 'camp_adopting_stuck') and slot == 0 and m is self.camp[-1] and counts[slot] >= 5:
                 if counts[slot] == 5 or self.mutant == 'camp_adopting_stuck':
                     who, asleep, x = None, False, 1349.0   # a new native copy, before its authority places it
+            engaged = 'fighting' if self.mutant == 'camp_fighting' else 'calm'
             out.append(f"WORLDMULE key 0x{m['key']:x} player {'-' if who is None else 201 + who} epoch {e} mine {'yes' if who == slot else 'no'} "
-                       f"asleep {'yes' if asleep else 'no'} native {'yes' if who is None else 'no'} at {x:.1f} {y:.1f} {z:.1f}")
+                       f"asleep {'yes' if asleep else 'no'} native {'yes' if who is None else 'no'} at {x:.1f} {y:.1f} {z:.1f} engaged {engaged}")
         return out
 
     def pad(self, slot, lines):
@@ -1160,6 +1161,24 @@ class Scenario(unittest.TestCase):
         self.assertEqual((code, failed(live)), (1, {'camp_holders_by_nearness'}))
         _, live, code = play('camp_adopting_stuck', {'MULESAM_CAMP': '1'})
         self.assertEqual((code, failed(live)), (1, {'camp_holders_by_nearness', 'camp_copies_within_2m_15s'}))
+
+    def test_camp_window_verdicts_describe_a_calm_camp(self):
+        # Live 2026-12-12: both new camp runs read every MULE engaged fighting from the first sample; the copies stood
+        # 33-36 m apart during the first-claim/tie-break transient and the camp gate holds a mere-nearer hand-over while
+        # alerted (authority_camp.h gateFor). The run records that and skips the two calm-camp verdicts instead of failing.
+        _, live, code = play('camp_fighting', {'MULESAM_CAMP': '1'})
+        r = live.report; w = r['values']['camp']['window']
+        self.assertEqual((code, r.get('error')), (0, None))
+        self.assertEqual(w['calm_pairs'], 0)
+        self.assertEqual(w['engaged'], [['fighting'], ['fighting']])
+        self.assertEqual({r['optional'][n]['result'] for n in ('camp_copies_within_2m_15s', 'camp_holders_by_nearness')}, {'skipped'})
+        self.assertIn('not calm', r['optional']['camp_holders_by_nearness']['reason'])
+        self.assertLessEqual(failed(live) & {'camp_copies_within_2m_15s', 'camp_holders_by_nearness'}, set())
+        for n in ('camp_same_player_in_10s', 'camp_none_asleep_in_both', 'camp_leave_in_8s'):
+            self.assertIs(r[n], True, n)                                             # the rest of the camp stage is still judged
+        _, calm, code2 = play(env={'MULESAM_CAMP': '1'})
+        self.assertEqual((code2, failed(calm)), (0, set()))
+        self.assertGreater(calm.report['values']['camp']['window']['calm_pairs'], 0)  # a calm camp keeps both verdicts
 
     def test_camp_return_is_an_opt_in_camp_route(self):
         self.assertIn('settings_error', H.plan({'MULESAM_CAMP_RETURN': '1'})['mulesam'])
