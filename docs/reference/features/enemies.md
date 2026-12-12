@@ -256,8 +256,9 @@ actor lookups were refuted live and removed (research/multi-sam-authority.md).
   safe zone, has a fresh pose and has a realized awake enemy within 300 m (340 m kept), at most 8 at once, the mod makes a node in
   the visual pool with the game's own create call, this game's porter's resource, his id and the body's agent, and writes the
   body's place (+ the resource's head offset), velocity (finite difference, zero after a jump over 2 m, at most 12 m/s) and
-  visibility (0.6 crouched) every tick. The rules are `perceive.h` (`Tracker`): a body that may not be seen is released at once, one
-  that is only far or stale after 2 s.
+  visibility (0.6 crouched) every tick, on the node and on its thread-safe copies (the list the game's sensor reads; the create call
+  leaves the id "no actor" there, so an update that wrote only the live node left the player channel empty). The rules are
+  `perceive.h` (`Tracker`): a body that may not be seen is released at once, one that is only far or stale after 2 s.
 - **A two-step release.** The node names the body's agent, which goes away with the body. Step 1 makes it invisible (multiplier 0, id
   "no actor", off byte, agent cleared by a compare-exchange; its thread-safe copies too); step 2, two ticks later and only while the
   node is still the invisible one the mod made, resets the off byte and calls the game's remove under the pool lock. A detour of
@@ -281,9 +282,9 @@ the hit relay. Whether the first stage's notice makes an enemy react at all is n
 in the live list with the mod's agent and resource. The game's remove takes a node only when its resource lasts for ever, so a
 porter whose resource does not is never given a node.
 
-**Tests.** `perceive_test.cpp` (28 mutants, `make -C mod perceive-test`): eligibility and tracking, the motion, the pick, the bucket plan,
-the driver on a fake pool (the release order, the guard, a guard still writing while a remove is due, refusals) and the bucket on fake
-memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static).
+**Tests.** `perceive_test.cpp` (29 mutants, `make -C mod perceive-test`): eligibility and tracking, the motion, the pick, the bucket plan,
+the driver on a fake pool (the release order, the guard, a guard still writing while a remove is due, the thread-safe copies on every
+update, refusals) and the bucket on fake memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static).
 
 ## Corpses (group_corpses, group_corpse_apply)
 

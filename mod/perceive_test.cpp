@@ -201,6 +201,19 @@ void stimuli(){
      // An update writes the place (all three copies), the velocity and the multiplier; no second node.
      CHECK(s.place(7,E1,Porter,{11,21,31},{4,5,6,0},1.0f,1).empty());
      CHECK(g.created==1&&g.mem.get<double>(n+stim::SPlace2)==11&&g.mem.get<double>(n+stim::SPlace0+8)==21&&g.mem.get<float>(n+stim::SVel)==4.f&&g.mem.get<float>(n+stim::SMul)==1.0f&&s.counters().updated==1);
+     // The thread-safe copies (manager+ThreadSafeOff, the list the sensor reads) get the same values: the create call leaves the id
+     // "no actor" there, so without these writes the classifier never sees the node as a player's and the player channel stays empty.
+     {const uint64_t c1=0x60000000ULL,c2=0x60000100ULL;
+      g.mem.zero(c1,0xd0);g.mem.put<uint64_t>(c1+stim::SAgent,A1);g.mem.put<uint64_t>(c1+stim::SRes,Res);
+      g.mem.put<uint32_t>(c1+stim::SId,stim::NoActor);g.mem.put<uint8_t>(c1+stim::SOff,1);
+      g.mem.zero(c2,0xd0);g.mem.put<uint64_t>(c2+stim::SAgent,A2);g.mem.put<uint64_t>(c2+stim::SRes,Res);g.mem.put<uint32_t>(c2+stim::SId,stim::NoActor);
+      g.mem.put<uint64_t>(Mgr+stim::ThreadSafeOff,c1);g.mem.put<uint64_t>(c1+stim::SNext,c2);
+      CHECK(s.place(7,E1,Porter,{5,6,7},{1,2,3,0},0.6f,2).empty());
+      CHECK(g.mem.get<double>(c1+stim::SPlace0)==5&&g.mem.get<double>(c1+stim::SPlace1+8)==6&&g.mem.get<double>(c1+stim::SPlace2+16)==7);
+      CHECK(g.mem.get<float>(c1+stim::SVel+8)==3.f&&g.mem.get<float>(c1+stim::SMul)==0.6f&&g.mem.get<uint32_t>(c1+stim::SId)==0&&g.mem.get<uint8_t>(c1+stim::SOff)==0);
+      CHECK(g.mem.get<double>(c2+stim::SPlace0)==0&&g.mem.get<uint32_t>(c2+stim::SId)==stim::NoActor);   // another body's copy is not touched
+      CHECK(s.place(8,E2,Porter,{9,8,7},{4,5,6,0},1.0f,2).empty());   // the create path writes the copies too
+      CHECK(g.mem.get<double>(c2+stim::SPlace2)==9&&g.mem.get<float>(c2+stim::SVel)==4.f&&g.mem.get<uint32_t>(c2+stim::SId)==0&&g.mem.get<uint8_t>(c2+stim::SOff)==0);}
      // A second body: a node of its own.
      CHECK(s.place(8,E2,Porter,{0,0,0},v0,1.0f,1).empty()&&g.created==2&&s.ownerOfAgent(A2)==8&&s.count()==2);
      // Release: step 1 now (invisible, agent cleared), the remove two ticks later.

@@ -87,6 +87,7 @@ private:
     const Rec* find(uint64_t player) const;
     bool inLive(uint64_t mgr,uint64_t stim) const;
     bool ours(const Rec&) const;
+    bool writeCopies(uint64_t mgr,uint64_t agent,uint64_t resource,const double* place,const float* velocity,float visibility,uint32_t id);
     unsigned step1(uint64_t mgr,uint64_t stim,uint64_t agent,uint64_t resource);   // any thread: atomic stores and compare-exchange only; the faults
     void unpublish(size_t slot);
     bool quiet() const;
