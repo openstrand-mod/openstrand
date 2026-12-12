@@ -1549,6 +1549,7 @@ struct Runtime final {
     void tickTestMode(uint64_t now);
     bool dialogReady();
     bool inWorldNow();
+    std::optional<uint64_t> storyWorld();
     void tickDebugMenu(uint64_t now);
     // F7: the debug menu (debugmenu.h, docs/debug-menu.md), with debug_menu or test mode. Its commands go to the shared
     // command path (commandInbox); puppet.menu (lab): "open", "close", "key up|down|left|right|enter|back|pgup|pgdn",
@@ -1935,7 +1936,7 @@ struct Runtime final {
     // cutfollow.h: a story cutscene one player starts is started in the others' games. cfReads: the courier's answers; cfWhy: why it is off.
     std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;
     std::unique_ptr<mod::cutfollow::Reader> cfReader;std::optional<mod::cutfollow::Api> cfApi;std::string cfWhy;bool cfTried=false,cfOn=false;
-    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0;int cfArea=-1;int64_t cfYou=0;bool cfWasIn=false;
+    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0,cfWorld=0;int cfArea=-1;int64_t cfYou=0;
     void tickCutFollow(uint64_t now);
     // missionsteps.h: the mission graph's steps said to the server (record only). stepReads: the courier's answers.
     std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;
@@ -1947,7 +1948,7 @@ struct Runtime final {
     void tickStoryFacts(uint64_t now);
     // The small story features (mod_runtime_storysmall.cpp): ssReads are the courier's answers.
     std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssSplashReported=false,ssLoadChecked=false;
-    mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Wide ogWide;double ogDoneSeen=0;bool ogWideWasOn=false,ogTried=false,ogOn=false;std::string ogWhy;
+    mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Wide ogWide;uint64_t ogWorld=0;double ogDoneSeen=0;bool ogWideWasOn=false,ogTried=false,ogOn=false;std::string ogWhy;
     mod::orderhide::Follow ohFollow;std::function<void(uint64_t,bool)> ohSet;bool ohTried=false,ohOn=false;std::string ohWhy;
     mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;
     std::optional<mod::titleflow::Spec> ssLoadSpec;mod::AutoContinue autoLoadPace;

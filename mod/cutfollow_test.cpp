@@ -1,6 +1,7 @@
 // The cutscene follow (cutfollow.h): the rows that may be followed, the plan on the wire, the leader's watch and planner, the
 // follower's gate and records for several players, and the registry reader over fake memory.
 #include "cutfollow.h"
+#include "ui.h"
 #include "../data/story/native/story_catalogue.hpp"
 #include "../common/test_support.h"
 #include <cstdio>
@@ -193,9 +194,9 @@ void completionFollower(){
     auto start=[&](Follower& f,const Env& e){f.hear(heard(row,2),0);auto a=f.step(e,100);
         CHECK(a.size()==1&&a[0].kind==Act::StartFact);f.result(a[0],true,"",100);return a;};
     {   // a positively sampled false before the start, then a true in the same area while the cutscene kind stays set
-        int fact=0;Follower f;auto e=env();e.finished=[&](int r){return r==row?fact:-1;};
+        int fact=0;Follower f;auto e=env();e.worldIdentity=42;e.finished=[&](int r){return r==row?fact:-1;};
         start(f,e);
-        e.localCut=true;auto a=f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
+        e.localCut=true;e.inWorld=false;auto a=f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
         fact=1;a=f.step(e,1000);
         CHECK(f.records().at(row).state==Follower::Done);
         bool ended=false,byFact=false;
@@ -206,26 +207,30 @@ void completionFollower(){
         CHECK(ended&&byFact);
     }
     {   // a saved true at the start is not this follow's end: the record stays running
-        Follower f;Env e=env();int saved=1;e.finished=[&](int r){return r==row?saved:-1;};
+        Follower f;Env e=env();e.worldIdentity=42;int saved=1;e.finished=[&](int r){return r==row?saved:-1;};
         f.hear(heard(row,2),0);auto a=f.step(e,100);CHECK(a.size()==1);f.result(a[0],true,"",100);
-        CHECK(f.records().at(row).completionStale&&!f.records().at(row).completionKnown);
+        CHECK(f.records().at(row).completionStale&&!f.records().at(row).completionWorld);
         e.localCut=true;f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
         a=f.step(e,1000);CHECK(f.records().at(row).state==Follower::Running);
     }
     {   // a true with no false sample (the fact was not readable at the start) does not end it
-        int fact=-1;Follower f;auto e=env();e.finished=[&](int r){return r==row?fact:-1;};
+        int fact=-1;Follower f;auto e=env();e.worldIdentity=42;e.finished=[&](int r){return r==row?fact:-1;};
         f.hear(heard(row,2),0);auto a=f.step(e,100);CHECK(a.size()==1);f.result(a[0],true,"",100);
         e.localCut=true;f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
         fact=1;a=f.step(e,1000);CHECK(f.records().at(row).state==Follower::Running);
     }
     {   // a true after the area changed is not this scene's completion
-        int fact=0;Follower f;auto e=env();e.finished=[&](int r){return r==row?fact:-1;};
+        int fact=0;Follower f;auto e=env();e.worldIdentity=42;e.finished=[&](int r){return r==row?fact:-1;};
         start(f,e);e.localCut=true;f.step(e,500);
-        Env moved=e;moved.area=9;fact=1;auto a=f.step(moved,1000);
+        Env moved=e;moved.area=9;fact=1;f.step(moved,1000);
+        CHECK(f.records().at(row).state==Follower::Running);
+        moved=e;moved.worldIdentity=43;f.step(moved,1100);
+        CHECK(f.records().at(row).state==Follower::Running);
+        moved.worldIdentity=0;f.step(moved,1200);
         CHECK(f.records().at(row).state==Follower::Running);
     }
     {   // another row never takes the completion path, whatever the callback says
-        int fact=0;Follower f;auto e=env();e.finished=[&](int r){return r==firstFact?fact:-1;};
+        int fact=0;Follower f;auto e=env();e.worldIdentity=42;e.finished=[&](int r){return r==firstFact?fact:-1;};
         f.hear(heard(firstFact,2),0);auto a=f.step(e,100);CHECK(a.size()==1);f.result(a[0],true,"",100);
         e.localCut=true;f.step(e,500);CHECK(f.records().at(firstFact).state==Follower::Running);
         fact=1;a=f.step(e,1000);CHECK(f.records().at(firstFact).state==Follower::Running);
@@ -318,6 +323,28 @@ struct Fake : testsup::Memory {
         q(base+AreaManager,0x108000);put(0x108000+MgrArea,uint16_t(4));
     }
 };
+void worldContext(){
+    using namespace mod;
+    Fake f;
+    constexpr uint64_t module=0x201000,state=0x202000;
+    CHECK(!nativeWorld(f.sampler));
+    f.q(f.base+game::GameModule::Slot,0);
+    CHECK(nativeWorld(f.sampler)==0);
+    f.q(f.base+game::GameModule::Slot,module);
+    f.q(module,f.base+game::GameModule::Vtable);
+    f.q(f.base+game::DSGameState::Slot,state);
+    f.q(state,f.base+game::DSGameState::Vtable);
+    f.q(state+ui::FlagsNow,ui::bit(6)|ui::bit(15));  // Cutscene + BossBattle
+    f.q(state+ui::FlagsNext,0);
+    CHECK(nativeWorld(f.sampler)==module);
+    f.q(state+ui::FlagsNext,ui::LoadingMask);
+    CHECK(nativeWorld(f.sampler)==0);
+    f.q(state+ui::FlagsNext,0);
+    f.q(state+ui::FlagsNow,ui::bit(13));
+    CHECK(nativeWorld(f.sampler)==0);
+    f.q(state,0);
+    CHECK(!nativeWorld(f.sampler));
+}
 void registry(){
     Fake f;f.setup(firstFact,true,false);Reader r(f.sampler);
     int value=0;auto get=[&](uint64_t a){return a==f.fact?value:-1;};
@@ -350,7 +377,7 @@ void pinned(){
 }
 }
 int main(){
-    table();wire();watch();picking();planner();gating();spacing();completion();completionFollower();follower();registry();pinned();
+    table();wire();watch();picking();planner();gating();spacing();completion();completionFollower();follower();worldContext();registry();pinned();
     if(failures)std::printf("%d failures\n",failures);else std::printf("cutfollow ok\n");
     return failures?1:0;
 }

@@ -688,40 +688,44 @@ Resolver::MapSource Resolver::readMaps() const{
     readMap(CtxIntMap,CtxIntCapacity,true);
     return m;
 }
-int readBoolFact(const discovery::Sampler& s,const uint8_t guid16[16]){
-    if(!guid16)return -1;
+int readBoolFact(const discovery::Sampler& s,const uint8_t guid16[16],int absent){
+    // An unreadable database/context/map is unknown, never the resource default: a false baseline must be positive.
+    auto unreadable=[](){
+#ifdef MUTANT_FACTS_GUID_UNREADABLE
+        return 0;   // MUTANT_FACTS_GUID_UNREADABLE: an unreadable map reads as a positive default
+#else
+        return -1;
+#endif
+    };
+    if(!guid16)return unreadable();
     const uint64_t base=s.base;
     uint64_t db=0;
-    if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return -1;
+    if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return unreadable();
     uint64_t contexts=0;uint32_t cap=0;
     if(!s.read(db+DbContexts,&contexts,8)||!mapPointer(contexts)||
-       !s.read(db+DbContextCapacity,&cap,4)||cap==0||cap>FactMapMax||(cap&(cap-1))!=0)return -1;
+       !s.read(db+DbContextCapacity,&cap,4)||cap==0||cap>FactMapMax||(cap&(cap-1))!=0)return unreadable();
     std::vector<uint8_t> table(size_t(cap)*DbContextStride);
-    if(!s.read(contexts,table.data(),table.size()))return -1;
+    if(!s.read(contexts,table.data(),table.size()))return unreadable();
     std::array<uint8_t,16> key{};
-    if(!s.read(base+cutfollow::FactContext,key.data(),key.size()))return -1;
+    if(!s.read(base+cutfollow::FactContext,key.data(),key.size()))return unreadable();
     uint64_t context=0;
     for(uint32_t i=0;i<cap;++i){
         const uint8_t* e=table.data()+size_t(i)*DbContextStride;
         if(load32(e)==0)continue;
         if(std::memcmp(e+DbContextGuid,key.data(),16)==0){context=load64(e+DbContextRecord);break;}}
-    if(!mapPointer(context))return -1;
+    if(!mapPointer(context))return unreadable();
     uint64_t entries=0;uint32_t n=0;
     if(!s.read(context+CtxBoolMap,&entries,8)||!mapPointer(entries)||
-       !s.read(context+CtxBoolCapacity,&n,4)||n==0||n>FactMapMax||(n&(n-1))!=0)return -1;
+       !s.read(context+CtxBoolCapacity,&n,4)||n==0||n>FactMapMax||(n&(n-1))!=0)return unreadable();
     std::vector<uint8_t> rows(size_t(n)*FactMapStride);
-    if(!s.read(entries,rows.data(),rows.size()))return -1;
+    if(!s.read(entries,rows.data(),rows.size()))return unreadable();
     for(uint32_t i=0;i<n;++i){
         const uint8_t* e=rows.data()+size_t(i)*FactMapStride;
         if(load32(e)==0)continue;
         if(std::memcmp(e+FactMapGuid,guid16,16)==0){
             const int v=int(e[FactMapValue]);
-            return v==0||v==1?v:-1;}}
-#ifdef MUTANT_FACTS_GUID_ABSENT
-    return 0;   // MUTANT_FACTS_GUID_ABSENT: an absent fact reads as a positive false
-#else
-    return -1;
-#endif
+            return v==0||v==1?v:unreadable();}}
+    return absent;   // the game reads the fact resource's DefaultValue for a key it does not hold
 }
 void Resolver::refresh(){
     const auto facts=reader_->boolFacts();

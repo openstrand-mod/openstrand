@@ -151,7 +151,7 @@ constexpr size_t RingMax=64;
 void publish(std::shared_ptr<const View> v){std::lock_guard<std::mutex> g(viewLock);view=std::move(v);}
 void clearView(){
 #ifndef MUTANT_ORDERGATE_CLEAR
-    publish(std::make_shared<const View>());   // sharing off, no kinds, no holders
+    publish({});
 #endif
 }
 void setWide(double untilMs){wideUntil.store(untilMs);}

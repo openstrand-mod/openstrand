@@ -339,20 +339,22 @@ void guidRead(){
     const uint8_t other[16]={0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff,0x01};
     const uint8_t absent[16]={0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab};
     Fake f;f.setupMaps(p,0,-1,0);f.mapBool(other,1,1);f.mapBool(wanted,1,2);
-    CHECK(readBoolFact(f.sampler,wanted)==1);
-    CHECK(readBoolFact(f.sampler,other)==1);
-    // A fact key that is not in the map stays unknown (never a default, never a false baseline).
-    CHECK(readBoolFact(f.sampler,absent)==-1);
-    CHECK(readBoolFact(f.sampler,nullptr)==-1);
+    CHECK(readBoolFact(f.sampler,wanted,0)==1);
+    CHECK(readBoolFact(f.sampler,other,0)==1);
+    // A key a readable map does not hold reads the exact resource default the caller passes (the static table's
+    // DefaultValue), as the game itself does; that is the false baseline the completion needs.
+    CHECK(readBoolFact(f.sampler,absent,0)==0);
+    CHECK(readBoolFact(f.sampler,absent,1)==1);
+    CHECK(readBoolFact(f.sampler,nullptr,0)==-1);
     // A malformed or unreadable map is unknown too, even for a key that was present.
     {Fake g;g.setupMaps(p,0,-1,0);g.mapBool(wanted,1,1);g.put(g.ctx+0xbc,uint32_t(3));
-     CHECK(readBoolFact(g.sampler,wanted)==-1);}
+     CHECK(readBoolFact(g.sampler,wanted,0)==-1);}
     {Fake h;h.setupMaps(p,0,-1,0);h.mapBool(wanted,1,1);h.deny(h.boolMap,4*0x18);
-     CHECK(readBoolFact(h.sampler,wanted)==-1);}
+     CHECK(readBoolFact(h.sampler,wanted,0)==-1);}
     {Fake k;k.setupMaps(p,0,-1,0);k.mapBool(wanted,0,1);
-     CHECK(readBoolFact(k.sampler,wanted)==0);}
+     CHECK(readBoolFact(k.sampler,wanted,0)==0);}
     // A stored value outside a bool stays unknown rather than becoming true.
-    {Fake v;v.setupMaps(p,0,-1,0);v.mapBool(wanted,2,1);CHECK(readBoolFact(v.sampler,wanted)==-1);}
+    {Fake v;v.setupMaps(p,0,-1,0);v.mapBool(wanted,2,1);CHECK(readBoolFact(v.sampler,wanted,0)==-1);}
 }
 
 // The read-only diagnosis: the manager/list are there, then each way a pass finds nothing (the open world and the

@@ -1342,7 +1342,15 @@ passed.
 New Game directive and stayed unready at the title screen. The host's explicit lab call dispatched at
 the native font-size panel. The observer latched input lock and start type 1 on the same title instance.
 The host entered the world 1,127 ms after the call. Both copies passed isolation and fault checks,
-and the original saves matched. Paired dispatch and automatic New Game remain open.
+and the original saves matched. Automatic New Game remains open.
+
+**2026-12-12, live, paired lab dispatch.** The guest received the authenticated host's New Game
+directive and the mod refused its call before Ready. After Ready, both games accepted the same
+directive exactly once and refused a repeat. Each reported native start type 1, input lock and a
+world start on its own observed title instance. Both reached the first-run settings and then the
+opening cutscene with separate scripted input for those menus. Both copies passed isolation and
+fault checks, and the original saves matched. Automated first-run setup through playable gameplay
+remains to be checked in a live run.
 
 **2026-12-12, live, private room at facility 105.** The native lookup returned the construction
 record for the occupied room. The room's wake flag was already set and private-room flow mode 1

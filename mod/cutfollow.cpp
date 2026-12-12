@@ -1,4 +1,5 @@
 #include "cutfollow.h"
+#include "ui.h"
 #include "../common/hash.h"
 #include "../data/story/native/story_catalogue.hpp"
 #include <algorithm>
@@ -80,6 +81,24 @@ const char* completionFactName(int row){
 }
 const char* completionFactGuidText(int row){
     return *completionFactName(row)?CompletionGuidText:"";
+}
+
+std::optional<uint64_t> nativeWorld(const discovery::Sampler& s){
+    uint64_t module=0,state=0,vt=0;
+    std::array<uint64_t,2> flags{};
+    if(!rd(s,s.base+game::GameModule::Slot,module))return std::nullopt;
+    if(!module)return 0;
+    if(!pointerLike(module)||!rd(s,module,vt)||vt!=s.base+game::GameModule::Vtable)return std::nullopt;
+    if(!rd(s,s.base+game::DSGameState::Slot,state)||!pointerLike(state)||!rd(s,state,vt)
+       ||vt!=s.base+game::DSGameState::Vtable||!rd(s,state+ui::FlagsNow,flags))return std::nullopt;
+    const uint64_t active=flags[0]|flags[1];
+#ifndef MUTANT_CUTFOLLOW_WORLD_BARRIER
+    if(active&(ui::LoadingMask|ui::bit(13)))return 0;
+#endif
+#ifdef MUTANT_CUTFOLLOW_WORLD_CUTSCENE
+    if(active&ui::CutsceneMask)return 0;
+#endif
+    return module;
 }
 
 // ---- wire
@@ -308,10 +327,9 @@ std::vector<Act> Follower::step(const Env& env,double now){
             // exact local completion fact can end the follow here. A true is an end only after a false was sampled
             // before this game started the follow, in the same area and world: a saved true is not this play's, and a
             // world or area change has no sample. Every other row keeps the quiet end above.
-            if(env.finished&&completionFactName(r.row)&&*completionFactName(r.row)
-               &&r.completionKnown&&!r.completionStale
+            if(env.finished&&r.completionWorld&&!r.completionStale
 #ifndef MUTANT_CUTFOLLOW_COMPLETION_CONTEXT
-               &&env.inWorld&&!env.areaChanging&&r.completionArea>=0&&env.area==r.completionArea
+               &&env.worldIdentity==r.completionWorld&&!env.areaChanging&&env.area==r.completionArea
 #endif
               ){
                 if(env.finished(r.row)==1){finishHere(true);++it;continue;}
@@ -350,14 +368,10 @@ std::vector<Act> Follower::step(const Env& env,double now){
             if(env.finished&&completionFactName(r.row)&&*completionFactName(r.row)){
                 const int fin=env.finished(r.row);
 #ifdef MUTANT_CUTFOLLOW_COMPLETION_STALE
-                r.completionKnown=true;r.completionArea=env.area;   // MUTANT: a saved true is taken for this play
+                r.completionWorld=env.worldIdentity;r.completionArea=env.area;   // MUTANT: a saved true is taken for this play
 #else
                 if(fin==0){
-#ifndef MUTANT_CUTFOLLOW_COMPLETION_CONTEXT
-                    if(env.area>=0){r.completionKnown=true;r.completionArea=env.area;}
-#else
-                    r.completionKnown=true;r.completionArea=env.area;
-#endif
+                    if(env.area>=0){r.completionWorld=env.worldIdentity;r.completionArea=env.area;}
                 }else if(fin==1)r.completionStale=true;   // already saved true: not this follow's end
 #endif
             }

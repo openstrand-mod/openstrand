@@ -63,14 +63,8 @@ namespace mod_runtime {
         if(now<ssAt)return;
         ssAt=now+250;
         const bool inWorld=inWorldNow();
-        if(ssWasIn&&!inWorld){
-            // A world this game left is over: its claims, wide lock, followed-cutscene completion mark and published
-            // view must not gate (or open a wide lock in) the next one. The hooks read the view on the game's threads,
-            // so the empty view is published here rather than left from the old world.
-            ogHolder.newWorld();ogClaims.forget();ogWide.reset();
-            ogDoneSeen=0;ogWideWasOn=false;og::setWide(0);og::clearView();ohFollow.newWorld();}
+        if(ssWasIn&&!inWorld)ohFollow.newWorld();
         ssWasIn=inWorld;
-        if(!inWorld)og::setWide(0);   // also when the tick starts outside the world: no stale wide deadline survives a load
         std::vector<mod::groupevents::Event> say;
         // ---- Opt-in B9 shared-playthrough title flow (synchronized New Game & Continue/Load gating).
         if(config.titleFlow){
@@ -106,13 +100,21 @@ namespace mod_runtime {
         const auto orders=inWorld?orderSnap.orders(*sampler,sampler->base,now):std::vector<mod::orders::Order>{};
         // ---- The order gate.
         if(config.orderGate){
+            const auto world=storyWorld();
+            if(world){
+                if(ogWorld&&ogWorld!=*world){
+                    og::setWide(0);og::clearView();
+                    ogHolder.newWorld();ogClaims.forget();ogWide.reset();ogDoneSeen=0;ogWideWasOn=false;}
+                ogWorld=*world;
+            }
+            if(!world.value_or(0)){og::setWide(0);og::clearView();}
             if(!ogTried){ogTried=true;ogWhy=og::verify(*sampler);ogWide.configure(int(config.orderGateWideSeconds));
                 if(ogWhy.empty()&&config.orderGateApply){try{og::install(*sampler);}catch(const std::exception& e){ogWhy=e.what();}}
                 ogOn=ogWhy.empty();
                 note(ogOn?(config.orderGateApply?"ORDERGATE on: claims said, the others' story orders held back (detours installed)\n":"ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)\n")
                          :("ORDERGATE unavailable: "+(ogWhy.empty()?std::string("the order functions differ"):ogWhy)+"\n").c_str());
                 if(!ogOn)health.unsupported("order_gate","story orders are not led through the server here (the game's order code differs)",mod::nowMs());}
-            if(ogOn&&inWorld&&ssYou>0){
+            if(ogOn&&world.value_or(0)&&ssYou>0){
                 const bool sharing=config.shareStoryCases;
                 // The wide lock follows the story cutscenes this game followed (Asked/Running only; Held is not playing).
                 bool playing=false;int doneRow=-1;
@@ -132,11 +134,14 @@ namespace mod_runtime {
                 }
                 if(ogWideWasOn&&!wideNow)note(("ORDERGATE "+og::wideClosedLine(ogWide,og::counts())+"\n").c_str());
                 ogWideWasOn=wideNow;
-                auto view=std::make_shared<og::View>();view->sharing=sharing;view->me=ssYou;
-                for(auto& o:orders){auto k=og::kindOf(o.detail);if(k!=og::Kind::None)view->kinds[o.id]=k;}
-                view->holders=ogClaims.holders(t);
-                og::publish(view);
-                if(sharing){auto step=ogHolder.step(progressOf(orders),ogClaims,ssYou,t);
+                if(inWorld||wideNow){
+                    auto view=std::make_shared<og::View>();view->sharing=sharing;view->me=ssYou;
+                    const auto gateOrders=inWorld?orders:orderSnap.orders(*sampler,sampler->base,now);
+                    for(auto& o:gateOrders){auto k=og::kindOf(o.detail);if(k!=og::Kind::None)view->kinds[o.id]=k;}
+                    view->holders=ogClaims.holders(t);
+                    og::publish(view);
+                }else og::clearView();
+                if(inWorld&&sharing){auto step=ogHolder.step(progressOf(orders),ogClaims,ssYou,t);
                     for(auto& e:step.say)say.push_back(e);
                     for(auto& l:step.log)note(("ORDERGATE "+l+"\n").c_str());}
                 for(auto& r:og::takeRefusals())

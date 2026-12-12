@@ -1,6 +1,13 @@
 #include "runtime.h"
 // Story cutscenes started together (cutfollow.h) and the mission step stream (missionsteps.h).
 namespace mod_runtime {
+    std::optional<uint64_t> Runtime::storyWorld(){
+#ifdef MOD_FAKE_NETWORK
+        return cache.available?1:0;
+#else
+        return mod::cutfollow::nativeWorld(*sampler);
+#endif
+    }
     void Runtime::tickCutFollow(uint64_t now){
         namespace cf=mod::cutfollow;
         if(!config.cutsceneFollow||!config.cutsceneState||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified||!cutStateWhy.empty())return;
@@ -26,10 +33,12 @@ namespace mod_runtime {
         if(!cfOn||!cfReader||!cfApi)return;
         const auto& api=*cfApi;
         const bool inWorld=inWorldNow();
-        // A world change (a load, the title) ends every follow of the old one: its records, sampled completion
-        // baselines and watched rows must not leak into the new world.
-        if(cfWasIn&&!inWorld){cfFollower.newWorld();cfWatch.clear();}
-        cfWasIn=inWorld;
+        const auto world=storyWorld();
+        if(!world)return;
+        // Gameplay controls can be gated throughout the same world. A confirmed load or title clears its plans.
+        if(cfWorld&&cfWorld!=*world){cfFollower.newWorld();cfWatch.clear();cfPlanner=cf::Planner{};}
+        cfWorld=*world;
+        if(!cfWorld)return;
         // Where Sam stands (the porter's axes, as the move below takes them) and in which area; a change of area is a pause.
         const auto porter=mod::join::readPorter(*sampler,localNow());
         const int area=cfReader->area();
@@ -48,6 +57,7 @@ namespace mod_runtime {
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
         // The follower.
         cf::Env env;env.enabled=config.cutsceneFollow;env.inWorld=inWorld;env.areaChanging=changing;env.localCut=cut.on;env.area=area;
+        env.worldIdentity=cfWorld;
         env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
         env.probe=[&](int row){return cfReader->probe(row,api.get);};
         env.played=[&](int row){const auto p=cfReader->probe(row,api.get);return p.value;};
@@ -56,7 +66,7 @@ namespace mod_runtime {
         env.finished=[&](int row){
             cf::Guid guid{};
             if(!cf::completionFact(row,guid))return -1;
-            return mod::storyfacts::readBoolFact(*sampler,guid.data());
+            return mod::storyfacts::readBoolFact(*sampler,guid.data(),0);   // the checked table's DefaultValue
         };
         for(auto& a:cfFollower.step(env,t)){
             switch(a.kind){

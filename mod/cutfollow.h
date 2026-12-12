@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -146,7 +147,7 @@ private:
 };
 struct Env {
     bool enabled=true,inWorld=false,areaChanging=false,localCut=false,poseKnown=false;
-    int area=-1;std::array<double,3> pos{};int64_t me=0;
+    int area=-1;std::array<double,3> pos{};int64_t me=0;uint64_t worldIdentity=0;
     std::function<Probe(int row)> probe;      // what this game has of the row's network (read only)
     std::function<int(int row)> played;       // 1 played here, 0 not, -1 not read
     // The exact completion fact of the row (completionFact): 1 true, 0 false, -1 not read or no such fact. Read only.
@@ -168,7 +169,7 @@ public:
         // The exact completion fact sampled (0, "false") before this game started the follow, and the area the sample
         // was taken in. The true is used only while the same area is active; already true at the start (a saved fact)
         // is completionStale and never ends this follow.
-        bool completionKnown=false,completionStale=false;int completionArea=-1;
+        bool completionStale=false;int completionArea=-1;uint64_t completionWorld=0;
     };
     void hear(const Heard&,double nowMs);
     std::vector<Act> step(const Env&,double nowMs);
@@ -188,6 +189,8 @@ private:
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
 constexpr uint64_t NetRegistry=0x7bd3050,FactDatabase=game::FactDatabase::Slot,FactContext=0x48887b0,AreaManager=0x7ae90e8;
+// GameModule identity through a cutscene. Title, loading and Game Over yield zero. Unreadable state yields no sample.
+std::optional<uint64_t> nativeWorld(const discovery::Sampler&);
 constexpr uint64_t NotifyStart=0x33ca200,NetStart=0x24e8520,BoolGet=0x1afcc10,BoolSet=0x1afd260;
 constexpr uint64_t BoolNodeVtable=0x3d3fac0,BoolFactVtable=0x3bbaf58;
 constexpr uint64_t NetRes=0x50,NetBusyA=0x68,NetBusyB=0xd8,NetBusyC=0xe0,NetStarted=0x1f1,ResGuid=8,ResNodesN=0x28,ResNodes=0x30,NodeFact=0x20,FactGuid=8;
