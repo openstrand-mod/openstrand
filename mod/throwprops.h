@@ -51,7 +51,10 @@ struct Descriptor {
 std::optional<Descriptor> descriptorFor(throwrules::Kind);
 
 // Bounded limits for receiver visual placement.
-constexpr double MaxLifeMs = 15000.0;        // hard lifespan bound per materialized throw prop (ms)
+// Hard lifespan bound per materialized throw prop (ms): the senders' own tracker bound (throwsend.h and warshell.h
+// Tracker::MaxLifeMs, 15 s) plus one staleness window, so a sender's End always arrives first and this bound only
+// catches an End that was lost (d7-samples9: equal 15 s bounds raced and the receiver expired the prop a tick early).
+constexpr double MaxLifeMs = 15000.0 + throwrules::StaleMs;
 constexpr uint64_t LoadTimeoutMs = 5000;     // cancel a spawner that has not realized within 5 s
 constexpr size_t MaxProps = 8;               // total concurrent materialized props across all sources
 constexpr size_t PerSourceProps = 4;         // concurrent materialized props per remote player

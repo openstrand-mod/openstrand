@@ -1237,7 +1237,7 @@ test: throwrules-test
 # fail-closed on unsupported resources (including WarShell), identity, range, lifespan, caps, cleanup, world change, code pin.
 THROWPROPS_SRC = throwprops_test.cpp throwprops.cpp throwrules.cpp held.cpp discovery.cpp
 THROWPROPS_MUTANTS = THROWPROP_OFF THROWPROP_SELF THROWPROP_UNSUPPORTED THROWPROP_ENDED THROWPROP_LIFESPAN THROWPROP_POSE THROWPROP_RANGE THROWPROP_CAP THROWPROP_ALIVE THROWPROP_PLACE_FAIL THROWPROP_CLEANUP THROWPROP_WORLD_CHANGE THROWPROP_LOAD_TIMEOUT THROWPROP_QUAT_FALLBACK
-build/throwprops-test: $(THROWPROPS_SRC) throwprops.h throwrules.h held.h codepins.h discovery.h puppet.h | build
+build/throwprops-test: $(THROWPROPS_SRC) throwprops.h throwrules.h held.h codepins.h discovery.h puppet.h throwsend.h warshell.h | build
 	$(CXX) $(FLAGS) $(THROWPROPS_SRC) -o $@
 throwprops-test: build/throwprops-test
 	./build/throwprops-test

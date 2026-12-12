@@ -2,6 +2,8 @@
 // exact pre-existing cinematic descriptors, fail-closed on unsupported kinds (including WarShell),
 // identity, range, lifespan, bounded caps, cleanup, world change forget, load timeout, and code pin.
 #include "throwprops.h"
+#include "throwsend.h"
+#include "warshell.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -11,6 +13,9 @@
 #include "../common/test_support.h"
 using namespace mod::throwprops;
 namespace tr = mod::throwrules;
+// The receiver's bound outlasts every sender's own tracker bound by a staleness window: the sender ends a throw first.
+static_assert(mod::throwprops::MaxLifeMs >= double(mod::throwsend::Tracker::MaxLifeMs) + tr::StaleMs, "receiver outlives throw sender");
+static_assert(mod::throwprops::MaxLifeMs >= double(mod::warshell::Tracker::MaxLifeMs) + tr::StaleMs, "receiver outlives shell sender");
 namespace {
 tr::Sample makeSample(uint16_t id, uint16_t seq, tr::Kind k = tr::Kind::Lethal, tr::Type t = tr::Type::Sample,
                       float x = 10.0f, float y = 0.0f, float z = 5.0f, float vx = 0.0f) {
