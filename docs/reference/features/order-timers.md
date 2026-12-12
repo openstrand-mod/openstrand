@@ -92,16 +92,23 @@ Running. The lab start request queues the order and runs no graph, so the timer 
 smoke never forces a start or a `SetCurTime` of its own: a StandBy (or paused/ended) timer is a missing native stage.
 
 The countdown does not start at acceptance either. Native mission 270's `UpdateScript` (`0x147bc86`) starts timer 1 only
-after the tar-swamp demo scene has finished activating: the scene `scn_00270_demo_tar_01`
+when its outer guards are true and the tar-swamp demo scene has finished activating. The outer guard is
+`ldfp_00270_progress_nuclear_event`, which the mission graph's `StartScript` (`0x1478142`) sets through the script's
+`SetBooleanFact` import (the same import the tar scene's `MsgSceneDoneActivating` handler uses); `StartScript` also sets
+`ldfp_00270_start`. A mission whose start entry has not run leaves both facts false and the `UpdateScript` tick does
+nothing. The mission's own large scene (`mission_scenes_00270`, activation radius 9800 m) is gated by
+`ldfp_00270_mission_scene_activate`. The scene `scn_00270_demo_tar_01`
 (`cbb6d68d-b666-8e42-aece-b016f50bad66`) is at `(1740.5, -952.7, 115.0)` in kit coordinates with a 450 m activation
 radius and auto-starts while `ldfp_00270_progress` is set; its `MsgSceneDoneActivating` handler (`0xaf186`) sets
 `ldfp_00270_already_activateed_scene_for_Cs03S01290`, and a following `UpdateScript` tick calls
 `StartMissionEventTimer(270, 1)` (`0x147c2f4`). To reach it live, accept the order and carry the bomb to within 450 m of
 `(1740.5, -952.7)`; from the order's goal point `(1378.9, -1284.7)` that is about 40 m further on. Read
-`objectives.py PID facts=order38` before and after entering the radius: `already_activateed_scene_for_Cs03S01290` must
-flip true, `is_bomb_in_tar_swamp` must still be false, and the timer row must change from StandBy to Running. If the
-fact stays false the scene did not activate; if it flips and the timer stays StandBy, the remaining guards (the bomb's
-carry state, the `lds_00270` hash fact and the engine check at `0x147c271`) refused.
+`objectives.py PID facts=order38` before and after entering the radius: `progress`, `progress_nuclear_event` and
+`mission_scene_activate` must already be true, `already_activateed_scene_for_Cs03S01290` must flip true,
+`is_bomb_in_tar_swamp` must still be false, and the timer row must change from StandBy to Running. If the first three
+stay false the mission's start never ran and no scene can activate; if they are true and the activation fact stays
+false the scene did not activate; if it flips and the timer stays StandBy, the remaining guards (the bomb's carry
+state, the `lds_00270` hash fact and the engine check at `0x147c271`) refused.
 
 The `ep3-28h` baseline offers the order. If the order is unavailable, the timer never appears or the countdown
 does not start, the smoke records a read-only census of both

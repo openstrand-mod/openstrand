@@ -97,8 +97,10 @@ FACTS = {
     'ldfp_00120_start_lostbaggage_active': ('cb45e34f-279c-4817-87b3-d12ae097a0ba', 0, False, True),
     'ldfp_00120_success': ('a512b908-3c88-4af6-8bfa-a7fd0a7a0074', 0, False, True),
     'ldfp_00120_unload_mission_scene': ('87c6065b-9e91-4609-b1e5-c47c59a98416', 0, False, True),
-    # Order 38 / native mission 270 (ldf_00270.core). The countdown starts when the tar-swamp demo scene finishes
-    # activating, not at acceptance: facts=order38 shows the trigger and its guards live.
+    # Order 38 / native mission 270 (ldf_00270.core). progress is the mission resource's ProgressFact, written by the
+    # mission system on its start transition; progress_nuclear_event is written by the graph's StartScript. The
+    # countdown waits for both and for the tar-swamp scene's MsgSceneDoneActivating handler. facts=order38 shows every
+    # stage of that chain live.
     'ldfp_00270_progress': ('7a8578dd-e7ec-4a44-9b33-c21ebe241597', 0, False, True),
     'ldfp_00270_progress_nuclear_event': ('7f4ba842-e3d3-cd44-8e11-dcab5217e643', 0, False, True),
     'ldfp_00270_already_activateed_scene_for_Cs03S01290': ('daef2aff-867d-d144-b9f2-2bbe51cdbd8c', 0, False, True),
@@ -109,13 +111,15 @@ FACTS = {
     'ldfp_00270_success': ('ef89d6ef-c724-924a-9b6b-d7ba4be32ade', 0, False, True),
     'ldfp_00270_is_in_trigger_around_tar': ('89e2b617-a6a0-bd41-af7e-18182c176991', 0, False, True),
     'ldfp_00270_mission_scene_activate': ('3e30a3c5-c1bb-024c-ba9e-3ade8a496ece', 0, False, True),
+    'ldfp_00270_mission_scene_unloading': ('5f87419e-6d9a-5540-b491-546745a3c87f', 0, False, True),
     'ldfn_00270_play_Cs03S01290': ('f56b16bc-0f17-3845-bc1c-e9136d6e6ef7', 0, False, False),
     'ldfn_00270_start_timer_at_232_sensor': ('59d135a3-d93f-ee4b-b413-4c77870ddce2', 0, False, False),
     'ldfn_00270_timer_call_count_at_232_sensor': ('fe6e44bd-0b1d-0b44-9073-ff5117a7c194', 0, True, False),
     'ldfn_00270_is_player_in_tar_swamp_when_throw_bomb': ('88d735eb-0c03-524f-a8e3-535fd4bc3576', 0, False, False),
     'ldfn_00270_nuclear_game_over_count': ('996a8d54-6716-0846-9964-fed7231c61f2', 0, True, False),
 }
-# Every fact of each source core (all 45 in ldf_00130.core, all 19 in ldf_00120.core); the table is keyed by name.
+# The facts of each source core that this table knows (all 45 of ldf_00130.core, all 19 of ldf_00120.core); the
+# table is keyed by name. ldf_00270.core holds 48, of which the countdown chain below is included.
 CORE_FACTS = {
     'ds/mission/main_sub_mission/00130/ldf_00130.core':
         sorted(n for n in FACTS if n.startswith(('ldfp_00130_', 'ldfn_00130_'))),
@@ -126,10 +130,15 @@ CORE_FACTS = {
 }
 ORDER16_FACTS = (CORE_FACTS['ds/mission/main_sub_mission/00130/ldf_00130.core'] +
                  ['ldfp_00120_start', 'ldfp_00120_success'])
-# Order 38's countdown trigger and its guards (all ldf_00270); read before and after entering the tar-swamp scene.
+# Order 38's countdown chain and its guards (all ldf_00270). Read before and after entering the tar-swamp scene:
+# progress and progress_nuclear_event say whether the mission's start ran, mission_scene_activate whether the
+# mission's large scene was activated, and already_activateed_scene_for_Cs03S01290 whether the tar scene finished.
 ORDER38_FACTS = ['ldfp_00270_progress', 'ldfp_00270_progress_nuclear_event',
-                 'ldfp_00270_already_activateed_scene_for_Cs03S01290', 'ldfp_00270_is_bomb_in_tar_swamp',
-                 'ldfp_00270_progress_nuclear_timer', 'ldfp_00270_start_nuclear_timer']
+                 'ldfp_00270_mission_scene_activate', 'ldfp_00270_start',
+                 'ldfp_00270_already_activateed_scene_for_Cs03S01290', 'ldfp_00270_is_in_trigger_around_tar',
+                 'ldfp_00270_is_bomb_in_tar_swamp', 'ldfp_00270_progress_nuclear_timer',
+                 'ldfp_00270_start_nuclear_timer', 'ldfn_00270_start_timer_at_232_sensor',
+                 'ldfn_00270_nuclear_game_over_count']
 PRESETS = {'order16': ORDER16_FACTS, 'order38': ORDER38_FACTS}
 
 

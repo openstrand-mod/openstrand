@@ -77,8 +77,21 @@ class Objectives(unittest.TestCase):
                          ('13c90736-2e0d-5646-8c79-a81a669cc8e2', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfp_00270_progress_nuclear_timer'],
                          ('c03ad77f-aed1-3e4b-b488-c636e9158713', 0, False, True))
+        self.assertEqual(objectives.FACTS['ldfp_00270_mission_scene_activate'],
+                         ('3e30a3c5-c1bb-024c-ba9e-3ade8a496ece', 0, False, True))
+        self.assertEqual(objectives.FACTS['ldfp_00270_mission_scene_unloading'],
+                         ('5f87419e-6d9a-5540-b491-546745a3c87f', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfn_00270_timer_call_count_at_232_sensor'],
                          ('fe6e44bd-0b1d-0b44-9073-ff5117a7c194', 0, True, False))
+        self.assertEqual(objectives.FACTS['ldfn_00270_nuclear_game_over_count'],
+                         ('996a8d54-6716-0846-9964-fed7231c61f2', 0, True, False))
+        for name in ('ldfp_00270_progress', 'ldfp_00270_progress_nuclear_event',
+                     'ldfp_00270_mission_scene_activate', 'ldfp_00270_start',
+                     'ldfp_00270_already_activateed_scene_for_Cs03S01290',
+                     'ldfp_00270_is_in_trigger_around_tar', 'ldfp_00270_is_bomb_in_tar_swamp',
+                     'ldfp_00270_progress_nuclear_timer', 'ldfp_00270_start_nuclear_timer',
+                     'ldfn_00270_start_timer_at_232_sensor', 'ldfn_00270_nuclear_game_over_count'):
+            self.assertIn(name, objectives.PRESETS['order38'])
         self.assertIn('ldfp_00270_already_activateed_scene_for_Cs03S01290', objectives.PRESETS['order38'])
         self.assertIn('ds/mission/main_sub_mission/00270/ldf_00270.core', objectives.CORE_FACTS)
         self.assertEqual(objectives.core_facts('ldf_00270.core'),

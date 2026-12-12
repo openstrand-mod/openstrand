@@ -1929,6 +1929,20 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   (`cbb6d68d-b666-8e42-aece-b016f50bad66`, world `(1740.52, -952.70, 115.0)`, activation radius 450, auto-start on
   `ldfp_00270_progress`): its `MsgSceneDoneActivating` handler `0xaf186` sets it and `MsgSceneLeaveState` `0x175eda`
   clears it. So the countdown begins when the player carries the bomb into that 450 m radius, not at acceptance.
+- Where the two master facts come from (ours, static read 2026-12-12). `ldfp_00270_progress` is the mission
+  resource's `ProgressFact` (`DSMainMissionResource+0x130`), not a graph fact: the mission system writes it with the
+  global FactDatabase context (`&DAT_1448887b0` = `image+0x48887b0`, the context `objectives.py` reads) in
+  `0x3348980` (true, from the start transition `0x33481f0`) and `0x3347ab0` (false). The graph's `StartScript`
+  (`0x1478142`) writes `ldfp_00270_progress_nuclear_event` (`7f4ba842-e3d3-cd44-8e11-dcab5217e643`),
+  `ldfp_00270_start`, `ldfp_00270_can_order` and `ldfp_00270_marker_dp_visible` through its `SetBooleanFact`
+  import slot (`[0x147c36988]`, calls at `0x147817e`..`0x14781ca`); the tar scene's `MsgSceneDoneActivating` handler
+  `0xaf186` uses the same slot. `UpdateScript` publishes the string facts `SdGSCarryingNuclearBombMissionActive`,
+  `SdGSDistanceFromSamToNukeBomb` and `SdGSMissionRemainingTime` through `[0x147c36c68]`/`[0x147c36c48]`. The
+  mission's large scene (`ds/mission/main_sub_mission/mission_scenes/mission_scenes_00270`, activation radius
+  9800 m) is gated by `ldfp_00270_mission_scene_activate`; the scene framework sets a scene's activation fact true
+  in `0x33bd000` and false in `0x33bd130`/`0x33bd1c0`. Live after a native acceptance the mission entry reached
+  state 4 while `progress` stayed absent, so the live order path (`0x339f0e0` -> `0x3346b90`/`0x3346c50`) had not run
+  that start transition.
 - `SetCurTime` is slot `+0x28` of both vtables: `0x33527d0` (also moves the notify index) and `0x3352830` (control mode 1, a plain
   store at `+0x38`). The mod calls it through the vtable once a second on a follower; nothing is patched.
 - The scene count timers (`DSCountTimerBase` at `[0x147bf83c0]+0x480`, find `0x345b2d0`, walk `0x345b300`) are pinned but not read yet.
