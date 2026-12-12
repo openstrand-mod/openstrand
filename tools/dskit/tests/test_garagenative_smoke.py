@@ -79,6 +79,33 @@ class Plan(unittest.TestCase):
         self.assertEqual(run('--dry', '--no-such-option').returncode, 2)
 
 
+class Config(unittest.TestCase):
+    """The solo config keeps the executable pin: without discovery_sha256 the mod refuses the config and the game exits
+    (the first live run, MOD_CONFIG_REFUSED)."""
+
+    def original(self):
+        return {'discovery': True, 'discovery_sha256': 'ab' * 32, 'discovery_hz': 30, 'session': 7, 'nickname': 'N',
+                'server': '127.0.0.1', 'relay': '127.0.0.1:1', 'online_server': 'http://x', 'group_bosses': True}
+
+    def test_pin_and_discovery_settings_survive(self):
+        c = self.original(); smoke.configure(c, 0)
+        self.assertEqual(c['discovery_sha256'], 'ab' * 32)
+        self.assertEqual((c['discovery'], c['discovery_hz']), (True, 30))
+        self.assertEqual((c['session'], c['nickname'], c['slot']), (7, 'N', 0))
+
+    def test_group_and_online_keys_are_left_out(self):
+        c = self.original(); smoke.configure(c, 0)
+        for key in ('server', 'relay', 'online_server', 'group_bosses'):
+            self.assertNotIn(key, c)
+
+    def test_a_configure_that_drops_the_pin_is_caught(self):
+        def mutant(c, slot=0):
+            c.clear(); c.update(slot=slot, provider='game')
+        with mock.patch.object(smoke, 'configure', mutant):
+            c = self.original(); smoke.configure(c, 0)
+            self.assertNotIn('discovery_sha256', c)   # what test_pin_and_discovery_settings_survive rejects
+
+
 class Registration(unittest.TestCase):
     def test_the_smoke_is_in_the_dskit_table_and_the_feature_smokes(self):
         text = DSKIT.read_text()

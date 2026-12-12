@@ -43,7 +43,11 @@ def configure(c, slot=0):
     leftover launcher key can make the mod refuse the run."""
     session = c.get('session') or 305419896
     nickname = c.get('nickname') or 'Sam'
+    # The executable pin and the discovery settings stay: the mod refuses a config without discovery_sha256
+    # (MOD_CONFIG_REFUSED, the game exits at once; the first live run did exactly that).
+    kept = {k: v for k, v in c.items() if k == 'discovery' or k.startswith('discovery_')}
     c.clear()
+    c.update(kept)
     c.update(slot=slot, provider='game', session=session, nickname=nickname, logging=True, required=True,
              game_thread=True, puppet_probe=True, virtual_pad=True)
 
