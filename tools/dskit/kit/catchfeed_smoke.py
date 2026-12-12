@@ -33,6 +33,7 @@ PORT = 48094
 BASELINE = 'ep3-28h'
 THROWS = 30
 DEFAULT_SAVE = 'ep3-28h'
+BT_AT = ('668', '252', '175')   # the BT area fight_smoke and the huntertar probe use
 
 HOOK_IN = re.compile(r'^CATCHFEED hook in on the catcher notify', re.M)
 HOOK_OFF = re.compile(r'^CATCHFEED the notify hook is unavailable: ?(.*)$', re.M)
@@ -51,6 +52,7 @@ def settings(env=os.environ):
         edge_wait = float(env.get('CATCHFEED_EDGE_WAIT_S', '30'))
         kill_wait = float(env.get('CATCHFEED_KILL_WAIT_S', '180'))
         alive_wait = float(env.get('CATCHFEED_ALIVE_WAIT_S', '60'))
+        arrive = float(env.get('CATCHFEED_ARRIVE_S', '20'))
         throws = int(env.get('CATCHFEED_THROWS', str(THROWS)))
     except (TypeError, ValueError):
         raise ValueError('CATCHFEED waits and THROWS must be numbers')
@@ -61,7 +63,7 @@ def settings(env=os.environ):
             raise ValueError(f'CATCHFEED_{name} must be {low}..{high}')
     kill = str(env.get('CATCHFEED_KILL', '1')).strip().lower() not in ('0', 'off', 'no')
     return dict(hook_wait_s=hook_wait, edge_wait_s=edge_wait, kill_wait_s=kill_wait, alive_wait_s=alive_wait,
-                throws=throws, kill=kill, baseline=BASELINE, save=DEFAULT_SAVE)
+                arrive_s=arrive, throws=throws, kill=kill, baseline=BASELINE, save=DEFAULT_SAVE)
 
 
 def plan_extra():
@@ -156,6 +158,17 @@ def run():
 
         # `AUTO in game` comes before the loading screen goes, and the world made next forgets a catcher asked for now.
         live.require('gameplay_s0', bool(wait_log(lambda text: (re.findall(r'^UI state: (\S+)', text, re.M) or [''])[-1] == 'gameplay', 90)))
+
+        import storyplay
+        # The game's catcher comes only in an active BT area (fight_smoke's and huntertar's place, with rain that is not saved).
+        mark = len(live.log(0))
+        live.ds(0, 'cmd', 'puppet.ride', 'on'); time.sleep(3); live.ds(0, 'cmd', 'puppet.ride', 'goto', *BT_AT)
+        live.require('bt_place_reached', bool(wait_log(lambda text: 'RIDE goto done' in text[mark:], 60)))
+        time.sleep(s['arrive_s'])
+        live.ds(0, 'cmd', 'puppet.cargo', 'rain', '900')
+        areas = until(lambda: next((n for n in re.findall(r'^active areas (\d+)', storyplay.bt_text(live.runtime, 0), re.M) if n != '0'), None), 90, 3)
+        report['bt_active_areas'] = areas
+        live.require('bt_area_active', areas is not None)
 
         # -- spawn ------------------------------------------------------------------------------------------------
         live.ds(0, 'cmd', 'puppet.cargo', 'catcher', '0')

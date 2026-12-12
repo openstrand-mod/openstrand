@@ -642,6 +642,9 @@ def _compare_direction(sender_snap, rx_snap):
     for (helper, ordinal), s_row in sorted(sender_worn.items(), key=lambda item: item[1]['worn_index']):
         local_row = rx_local.get((helper, ordinal))
         copy_row = rx_copies.get((helper, ordinal))
+        if copy_row is not None and bool(copy_row.get('is_pod')) != bool(s_row.get('is_pod')):
+            # Two pieces at one helper (the pod and its holder): the body lists its copies in another order.
+            copy_row = next((r for (h, _), r in sorted(rx_copies.items()) if h == helper and bool(r.get('is_pod')) == bool(s_row.get('is_pod'))), copy_row)
         sig_s = piece_signature(s_row)
         sig_local = piece_signature(local_row)
         sig_copy = piece_signature(copy_row)

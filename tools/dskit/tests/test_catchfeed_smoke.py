@@ -96,9 +96,18 @@ class Kill:
         return dict(ok=False, throws=throws, life=80, dist=9.0, why='throw limit reached')
 
 
-def world(*, hook=True, spawn=True, annihilate=True, kill=True):
+def world(*, hook=True, spawn=True, annihilate=True, kill=True, area=True):
     w = bsmoke_fake.World()
-    spawns = dict(n=0)
+    spawns = dict(n=0, rain=False, area=area)
+    w.spawns = spawns
+
+    def goto(w, slot, args):
+        w.log(slot, 'RIDE goto done')
+        return ''
+
+    def rain(w, slot, args):
+        spawns['rain'] = True
+        return ''
 
     def launch(w, slot, args):
         w.log(slot, 'CATCHFEED hook in on the catcher notify (capture only: it queues the event and calls on)'
@@ -113,7 +122,7 @@ def world(*, hook=True, spawn=True, annihilate=True, kill=True):
     def catcher(w, slot, args):
         if args[3] == '0':
             spawns['n'] += 1
-            if spawn:
+            if spawn and spawns['rain']:   # the game's catcher comes only in an active BT area
                 w.log(slot, f'CATCHFEED spawn id 0x{0x1e + spawns["n"]:x} type 1 (notify)')
         elif args[3] == '4' and annihilate:
             w.log(slot, 'CATCHFEED annihilate id 0x1f type 1 (notify)')
@@ -122,11 +131,15 @@ def world(*, hook=True, spawn=True, annihilate=True, kill=True):
     w.on_ds(r'^launch$', launch)
     w.on_ds(r'^wait AUTO in game', wait)
     w.on_ds(r'cmd puppet\.cargo catcher ', catcher)
+    w.on_ds(r'cmd puppet\.ride goto ', goto)
+    w.on_ds(r'cmd puppet\.cargo rain ', rain)
     return w
 
 
 def run(world_, kill=True):
-    with mock.patch.object(storyplay, 'catcher', Kill(world_, kill)):
+    def bt(runtime, slot):
+        return f"active areas {int(world_.spawns['rain'] and world_.spawns['area'])}\n"
+    with mock.patch.object(storyplay, 'catcher', Kill(world_, kill)), mock.patch.object(storyplay, 'bt_text', bt, create=True):
         return bsmoke_fake.run_smoke('catchfeed', world_)
 
 
@@ -161,6 +174,12 @@ class Scenario(unittest.TestCase):
         report, code = run(world(spawn=False), kill=True)
         self.assertEqual(code, 1, report.get('error'))
         self.assertIs(report.get('spawn_edge'), False)
+
+    def test_no_active_bt_area_stops_before_the_catcher(self):
+        report, code = run(world(area=False), kill=True)
+        self.assertEqual(code, 1)
+        self.assertIs(report.get('bt_area_active'), False)
+        self.assertNotIn('spawn_edge', report)
 
     def test_registration(self):
         text = DSKIT.read_text()

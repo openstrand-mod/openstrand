@@ -238,6 +238,15 @@ int main(){
         Looks vary=at(0.1f);vary.pieces[0].variations={idOf(1)};CHECK(!close(at(0.1f),vary));
     }
     // ---- dressing copies ----
+    {   // The game writes a variable of one piece itself: left to it after a few tries, and the next piece gets its own.
+        World w;w.alive={0x100,0x200};auto api=w.api();Dress d;std::vector<std::string> log;unsigned fought=0;
+        auto plain=api.setVar;api.setVar=[&](uint64_t e,const Var& v){if(e==0x100){++fought;return true;}return plain(e,v);};   // it says yes, the value is the game's again
+        Looks l;l.pieces={piece(0,{},{var(0x32d5ae44,AllParts,{0.5f})}),piece(1,{},{var(0x3a3714ed,AllParts,{13.f})})};
+        std::vector<Target> targets={{0,0x100,0x900,false},{1,0x200,0x901,false}};
+        uint64_t t=run(d,w,api,targets,l,1000,Dress::SettleMs+60000,&log);
+        CHECK(fought==5&&w.vars[0x200].size()==1&&std::any_of(log.begin(),log.end(),[](const std::string& r){return r.find("left to the game")!=std::string::npos;}));
+        l.pieces[0].vars[0]=var(0x32d5ae44,AllParts,{0.9f});run(d,w,api,targets,l,t,Dress::SettleMs+60000);CHECK(fought==10);   // another value is tried again
+    }
     {
         const uint64_t A=idOf(1),B=idOf(2),C=idOf(3);
         auto setup=[&](World& w){w.alive={0x100,0x200};w.held={{A,0x5001},{B,0x5002}};};

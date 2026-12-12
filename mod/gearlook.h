@@ -166,7 +166,11 @@ public:
 private:
     struct State {
         uint64_t copy=0,changedAt=0,checkAt=0,retryAt=0;Piece want;bool done=false;std::map<uint64_t,uint64_t> unresolved;
+        std::map<uint64_t,unsigned> lost;   // (hash, part) -> sets in a row that did not stay
     };
+    // A variable the game itself writes on the copy (live: the backpack's 0x32d5ae44, set some 70 times in a minute and 0
+    // again each time) is left to the game after this many sets in a row that did not stay, until another value is asked.
+    static constexpr unsigned MostLost=5;
     std::map<uint8_t,State> states_;uint64_t next_=0;Tier tier_=Tier::Calm;std::optional<Bb> bb_;Counters n_;
     bool piece(const Target&,State&,Api&,uint64_t now,const std::function<void(const std::string&)>& log,const Piece& want);
 };

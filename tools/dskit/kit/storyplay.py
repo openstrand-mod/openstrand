@@ -606,6 +606,13 @@ def equip(tag, slot, dx, dy, page_turns=0):
     return pad_done(tag, slot, steps, timeout=40)
 
 
+def bt_text(runtime, slot):
+    """bt.py's text for one copy: `active areas N`, gazers, catcher records (no JSON, so not runtime.reader)."""
+    tool = subprocess.check_output(['wslpath', '-w', str(runtime.tools / 'bt.py')], text=True).strip()
+    return subprocess.run([*__import__('kitenv').WINPY, tool, str(runtime.run(slot)['pid'])],
+                          capture_output=True, text=True, errors='replace', timeout=90).stdout
+
+
 def catcher(tag, slot, max_throws=30, log=print):
     """Throws Lv. 1 hematic grenades at the nearest catcher until its life reaches 0 or it is gone (order 16; the loop
     a scratch driver used). Each try probes (`btprobe list`), and throws only within CATCHER_NEAR (a hit at dist

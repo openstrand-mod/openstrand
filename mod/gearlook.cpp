@@ -368,9 +368,14 @@ bool Dress::piece(const Target& t,State& st,Api& api,uint64_t now,const std::fun
     auto live=api.vars?api.vars(t.copy):std::vector<Var>{};
     for(auto& v:wanted){
         auto it=std::find_if(live.begin(),live.end(),[&](const Var& o){return o.sameKey(v);});
-        if(it!=live.end()&&*it==v)continue;
+        const uint64_t lostKey=uint64_t(v.hash)<<16|v.part;
+        if(it!=live.end()&&*it==v){st.lost.erase(lostKey);continue;}
+#ifndef MUTANT_GEARLOOK_FIGHT_GAME
+        if(st.lost[lostKey]>=MostLost)continue;
+#endif
         if(now<st.retryAt)return false;
-        if(api.setVar&&api.setVar(t.copy,v)){++n_.vars;say("variable "+hex(v.hash)+" part "+std::to_string(v.part)+" set on piece "+std::to_string(t.index)+"\n");}
+        if(api.setVar&&api.setVar(t.copy,v)){++n_.vars;if(++st.lost[lostKey]==MostLost)say("variable "+hex(v.hash)+" part "+std::to_string(v.part)+" does not stay on piece "+std::to_string(t.index)+": left to the game\n");
+            say("variable "+hex(v.hash)+" part "+std::to_string(v.part)+" set on piece "+std::to_string(t.index)+"\n");}
         else{++n_.refused;st.retryAt=now+RetryMs;}
         return true;
     }
@@ -395,7 +400,7 @@ void Dress::step(const std::vector<Target>& targets,const Looks& looks,Api& api,
         if(want.empty()&&!light)continue;   // nothing sent for it: it keeps what it has
         State& st=states_[t.index];
         if(st.copy!=t.copy){st=State{};st.copy=t.copy;st.changedAt=now;}   // a new copy has nothing applied yet
-        if(st.want!=want){st.want=want;st.changedAt=now;st.done=false;st.unresolved.clear();}
+        if(st.want!=want){st.want=want;st.changedAt=now;st.done=false;st.unresolved.clear();st.lost.clear();}
 #ifndef MUTANT_GEARLOOK_SETTLE
         if(now-st.changedAt<SettleMs)continue;
 #endif

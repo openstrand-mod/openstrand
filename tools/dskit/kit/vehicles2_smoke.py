@@ -38,8 +38,7 @@ VEHICLES2_SAVE_FLOW=1 (needs VEHICLES2_CAMERA_GUARD=1) adds the game's own pause
 established map > System > Save recipe (`storyplay.save`), while the visitor rides: he must be set down before
 the save completes (opening the map ends the ride: a game event; else the guard does and `save_guard.ride_ends` rises)
 and the camera must reset. When the game opens no map for the
-seated visitor (`pause_menu_seated`), no save can be asked there: the map must then open on foot, and the save flow is
-reported as not run. It then loads the exact checkpoint the
+seated visitor (`pause_menu_seated`), he gets out first, the map must then open on foot, and the save is made there. It then loads the exact checkpoint the
 pause save wrote through the mod's `auto_load` at the next launch and requires the porter back within 1 m across the
 ground (2 m up) of the set-down place the save captured, not at the cab seat. A natural autosave is not staged: ep3-28h
 has no established game event that autosaves the seated copy's own game.
@@ -677,20 +676,21 @@ try:
                                                       esc=opens(['tap ESC 150', 'wait 2500']))
             menus['still_seated'] = 'PASSENGER off' not in log(1)[mark:]
             if not menus['map']['opened']:
-                # The same key on foot says whose refusal it is: the game's, for a porter in its carried mode, or this recipe's.
-                ds(1, 'pad', 'key J 150', 'wait 300')
-                until(lambda: 'PASSENGER mover state 0' in log(1)[mark:], 15, 0.5)
+                # The game opens no map for a porter in its carried mode (it did once, pressed half a second after boarding).
+                # He gets out, as a player would have to; the map must then open, and the save is made from the ground.
+                if menus['still_seated']:
+                    ds(1, 'pad', 'key J 150', 'wait 300')
+                until(lambda: 'PASSENGER off' in log(1)[mark:], 15, 0.5)
                 time.sleep(6)   # set down, and over any stumble: a falling porter opens no map
                 menus['map_on_foot'] = opens(['key TAB 600', 'wait 3000'])
                 check('pause_map_opens_on_foot', menus['map_on_foot']['opened'])
-                note('pause_save_flow', 'not run: the game opens no map for a seated passenger, so no save can be asked there; see pause_menu_seated')
-            else:
+            if menus['map']['opened'] or menus['map_on_foot']['opened']:
                 saved = storyplay.save(tag, 1)
                 report['pause_save_result'] = saved
                 check('pause_save_completed', saved is True)
                 # The map is a game event, and one ends a ride before any save can be asked (f2-saveflow2); the guard itself
                 # only acts when the save comes first. Either way he is on the ground before the checkpoint is written.
-                off = until(lambda: re.search(r'PASSENGER off: (the game is saving|not permitted here now \(game event)', log(1)[mark:]), 20, 0.5)
+                off = until(lambda: re.search(r'PASSENGER off: (the game is saving|not permitted here now \(game event|the passenger key)', log(1)[mark:]), 20, 0.5)
                 report['pause_save_release_reason'] = off.group(1) if off else None
                 check('pause_save_released_ride', bool(off))
                 down = until(lambda: re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground',

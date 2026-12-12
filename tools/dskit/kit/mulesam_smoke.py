@@ -1666,10 +1666,17 @@ def relay(ctx):
     sample_distance()
     v['damageapply'] = dmg[-4:]
     mine_hit = [d for d in dmg if d['source'] == ids[1]]
-    check('relay_native_answered', bool(mine_hit))
+    uncredited = re.findall(r"^ENEMYHIT damageapply key [^\n]*from %d [^\n]*body or actor id is not readable here[^\n]*" % ids[1], log(0)[mark:], re.M)
+    v['uncredited'] = uncredited[-2:]
+    if uncredited and not mine_hit:
+        # The mod's own bodies are entities, not game actors: there is no id to credit, and the hit takes the pools (judged below).
+        for name in ('relay_native_answered', 'relay_native_attributed'):
+            live.skip(name, 'the client\'s body has no actor id in the host\'s game: the mod refused the DamageInfo path and used the pools')
+    else:
+        check('relay_native_answered', bool(mine_hit))
     attributed = [d for d in mine_hit if d['attacker'] and d['attacker'] != d['local']]
     v['attributed'] = attributed[-2:]
-    check('relay_native_attributed', bool(attributed))
+    if mine_hit or not uncredited: check('relay_native_attributed', bool(attributed))
 
     mark2 = len(log(0)); send(parts['act3'], fillers(ctx))
     rest = until(lambda: restrain_lines(log(0)[mark2:]) or None, 15, step=0.25) or []

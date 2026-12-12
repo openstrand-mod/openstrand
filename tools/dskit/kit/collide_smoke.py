@@ -55,6 +55,12 @@ FAR = (1069.0, 410.0, 143.63)
 CROSS = (1054.0, 410.0, 143.63)
 VEHICLE = os.environ.get('COLLIDE_VEHICLE', '0').strip().lower() not in ('', '0', 'off', 'false', 'no')
 VEHICLE_WAIT_S = 35
+
+
+class VehicleOnly(Exception):
+    """The truck stage is done and nothing after it is judged in this run."""
+
+
 VEHICLE_AT = (1145.0, 295.0, 165.0)   # vehdrive_smoke's open ground, where the debug-menu truck is known to board
 VEHICLE_AWAY = (1185.0, 295.0, 165.0)   # the partner out of the truck's way for the control
 
@@ -249,8 +255,10 @@ try:
         except Exception as exc:   # a spawned-truck mismatch must not abort the proven collision checks
             check('vehicle_entry_stage', False)
             report['vehicle_entry_error'] = f'{type(exc).__name__}: {exc}'[-400:]
-        check('vehicle_returned', travel(0, BASE) and travel(1, BODY))   # the later stages' place
-        time.sleep(12)
+
+    if VEHICLE:   # the walks below are judged by the run without a truck: the long trip there and back leaves other ground
+        live.skip('later_stages', 'COLLIDE_VEHICLE=1 ends after the truck; the pillar and disconnect stages are the plain run\'s')
+        raise VehicleOnly
 
     # No pillar: the body leaves; its capsule must be out of the world, and the old place must be walkable across.
     old = where(1)
@@ -288,6 +296,8 @@ try:
         report['cross_after_disconnect'] = crossed
         check('crossed_old_place_after_disconnect', crossed.get('distance') is not None and crossed['distance'] <= 0.8)
         check('host_alive_after_disconnect', live.alive((0,)))
+except VehicleOnly:
+    pass
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
     report['error'] = traceback.format_exc()[-1200:]
