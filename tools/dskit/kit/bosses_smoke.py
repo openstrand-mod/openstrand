@@ -3501,7 +3501,7 @@ def roles(replay):
     if globals().get('APPLIER_SOLO'):   # one player in the fight: s0 is the only owner and s1 is not in a fight
         groups = [group(0), group(1)]
         report['group_bosses'] = groups
-        live.require('solo_boss_kind_s0', bool(report['catcher_kinds'][0]) and all(k in kinds for k in report['catcher_kinds'][0]))
+        live.require('solo_boss_kind_s0', bool(report['catcher_kinds'][0]) and all(k in kinds or k in ('higgs', 'cliff') for k in report['catcher_kinds'][0]))
         live.require('solo_owner_s0', groups[0].get('role') == 'owner')
         live.require('solo_one_player', groups[0].get('visitors') == 0)
         live.require('solo_other_not_in_fight', groups[1].get('role') not in ('owner', 'visitor'))

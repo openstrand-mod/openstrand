@@ -107,6 +107,7 @@ def world(*, hook=True, spawn=True, annihilate=True, kill=True):
         return ''
 
     def wait(w, slot, args):
+        w.log(slot, 'UI state: gameplay flags=AllowPathRecord page=unknown world=1 item=unknown')   # the loading screen is gone
         return 'AUTO in game'
 
     def catcher(w, slot, args):

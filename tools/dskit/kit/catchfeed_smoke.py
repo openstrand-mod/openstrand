@@ -154,6 +154,9 @@ def run():
                               '(the records fallback gives spawn/gone but is not a notify proof)', report['hook'])
         live.check('hook_in', True)
 
+        # `AUTO in game` comes before the loading screen goes, and the world made next forgets a catcher asked for now.
+        live.require('gameplay_s0', bool(wait_log(lambda text: (re.findall(r'^UI state: (\S+)', text, re.M) or [''])[-1] == 'gameplay', 90)))
+
         # -- spawn ------------------------------------------------------------------------------------------------
         live.ds(0, 'cmd', 'puppet.cargo', 'catcher', '0')
         spawn = wait_log(lambda text: edge_of(text, 'spawn'), s['edge_wait_s'])

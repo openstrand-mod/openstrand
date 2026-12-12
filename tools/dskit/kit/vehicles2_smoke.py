@@ -347,7 +347,8 @@ try:
         r = rides(0); check('host_in_truck', bool(r) and r[-1][0] == '2'); real = r[-1][1] if r else None
         report['door'] = door
         if not report['host_in_truck']: raise SystemExit
-    keys(0, 'tap:7C', 'wait:300', 'hold:W:6000', 'wait:4000')
+    # A bike runs 60 m in 6 s and ended against the rocks (f3-bike2): a short roll is enough for it to be shown moving.
+    keys(0, 'tap:7C', 'wait:300', 'hold:W:1200' if BIKE else 'hold:W:6000', 'wait:4000')
     made = until(lambda: re.search(rf'RIDE partner vehicle made kind={RIDE_KIND} entity=(0x[0-9a-f]+)', log(1)), 30)
     check('visitor_shows_truck', bool(made)); shown = made.group(1) if made else None
     if not shown: raise SystemExit
@@ -498,10 +499,12 @@ try:
     # 3. Carried: the host drives 30 m; the rider stays on the seat (the mod's own lines while moving, memory at rest).
     real_pose = truck_of(0, real); start = list(real_pose['pos']) if real_pose else None; rider_start = list(state['pos'])
     mark = len(log(1)); drove = 0.0; held_ms = 0
+    gear = 'W'; report['host_gears'] = []
     for _ in range(10):
-        keys(0, 'tap:7C', 'wait:300', 'hold:W:3000', 'wait:300'); held_ms += 3000
-        now = truck_of(0, real)
+        keys(0, 'tap:7C', 'wait:300', f'hold:{gear}:3000', 'wait:300'); held_ms += 3000; report['host_gears'].append(gear)
+        now = truck_of(0, real); before = drove
         drove = math.dist(now['pos'][:2], start[:2]) if now and start else 0.0
+        if abs(drove - before) < 1: gear = 'S' if gear == 'W' else 'W'   # against something: the other way
         if drove >= DRIVE_M: break
     time.sleep(5)   # rolls to a stop
     report['host_drove_m'] = round(drove, 1); report['host_w_ms'] = held_ms
