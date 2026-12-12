@@ -304,6 +304,7 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
     views_seen = {0: 0, 1: 0}
     ng_stage = {0: 'title', 1: 'title'}
     ng_target = {0: 2, 1: 3}
+    first_down_lost = {0: False, 1: False}   # 'lost_first_down': the game drops one DOWN on the drawn brightness page
     if newgame:
         w.ui_states[0] = w.ui_states[1] = TITLE_CONTINUE
 
@@ -366,6 +367,10 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
         elif stage == 'first_run':
             if newgame_mutant == 'stuck':
                 return ''
+            if (newgame_mutant == 'lost_first_down' and state == SDR and not first_down_lost[slot]
+                    and 'tap DOWN' in text):
+                first_down_lost[slot] = True
+                return ''                       # drawn but not yet taking input: the identical line stays up
             following = {SDR: SDR_CONFIRM, SDR_CONFIRM: BIRTHDAY_MONTH, BIRTHDAY_MONTH: BIRTHDAY_DAY,
                          BIRTHDAY_DAY: BIRTHDAY_CONFIRM, BIRTHDAY_CONFIRM: BIRTHDAY_CONTINUE,
                          BIRTHDAY_CONTINUE: CUTSCENE}
@@ -473,6 +478,22 @@ class Scenario(unittest.TestCase):
                               'birthday_confirm', 'birthday_decided'])
         self.assertEqual(report['difficulty'], {0: 2, 1: 3})
 
+    def test_newgame_lost_first_down_on_the_drawn_page_is_resent(self):
+        """The live case: the brightness page was up but the first DOWN over the native accept did not register.
+
+        The fake game drops one DOWN on the exact real ``SDR`` line and then follows the real pages. The shared driver
+        must re-send the same key and reach the opening cutscene on both copies.
+        """
+        report = self.verdict(setting_world((2, 3), newgame=True, newgame_mutant='lost_first_down'),
+                              [], env={'SETTINGMATCH_STAGE': 'newgame'})
+        for slot in (0, 1):
+            self.assertEqual(report[f'stage_newgame_reached_state_s{slot}'], 'cutscene')
+            steps = report['staging']['first_run'][f's{slot}']
+            self.assertEqual([step['stage'] for step in steps],
+                             ['brightness', 'brightness_confirm', 'birthday_month', 'birthday_day',
+                              'birthday_confirm', 'birthday_decided'])
+            self.assertEqual(steps[0]['attempts'], 2)
+
     def test_newgame_first_run_page_that_never_changes_is_a_documented_skip(self):
         report, code = run_smoke('settingmatch', setting_world((2, 3), newgame=True, newgame_mutant='stuck'),
                                  env={'SETTINGMATCH_STAGE': 'newgame'})
@@ -481,6 +502,8 @@ class Scenario(unittest.TestCase):
         self.assertEqual(report['skipped']['kind'], 'stage_newgame_first_run_page_stuck')
         self.assertEqual(report['staging']['skip_kind'], 'stage_newgame_first_run_page_stuck')
         self.assertEqual([step['key'] for step in report['staging']['first_run']['s0']], ['DOWN'])
+        self.assertEqual(report['staging']['first_run']['s0'][0]['attempts'],
+                         smoke.titleflow_ui.FIRST_RUN_RESENDS + 1)
 
     def test_newgame_wrong_first_run_press_that_lands_off_the_pin_is_a_documented_skip(self):
         report, code = run_smoke('settingmatch', setting_world((2, 3), newgame=True, newgame_mutant='wrong'),

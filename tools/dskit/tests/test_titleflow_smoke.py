@@ -478,27 +478,46 @@ class TitleflowUi(unittest.TestCase):
 class FirstRunDriver(unittest.TestCase):
     """The shared observed first-run driver (titleflow_ui.complete_first_run) on the real UI lines.
 
-    The scripted read/send callbacks stand in for the kit. The mutants are the three failure paths the live smoke
-    must never mistake for progress: a press that lands on an unpinned screen, a screen that never changes, and a
-    screen the pin does not know.
+    The scripted read/send callbacks stand in for the kit. The mutants are the failure paths the live smoke must
+    never mistake for progress: a press that lands on an unpinned screen, a screen that never changes, a screen the
+    pin does not know, and (the reverse) a press the game did not take while the same pinned page stays up, which the
+    driver must re-send rather than call stuck.
     """
 
-    def drive(self, initial, following, *, plan=None, send_ok=True):
-        queue = list(following)
+    def drive(self, initial, following, *, plan=None, send_ok=True, ignored=0, **kwargs):
+        """A scripted screen: each accepted press moves to the next FOLLOWING line; a settling line is waited out.
+
+        IGNORED presses are delivered as a finished pad script but leave the screen exactly as it was (the game has
+        not taken the page into its input loop yet), which is the live case this driver must survive. The callbacks
+        never sleep: a read returns the current screen if the predicate accepts it, or advances past a settling
+        screen; a lost press consumes nothing from FOLLOWING.
+        """
+        upcoming = list(following)
+        current = initial
         sent = []
 
         def read(predicate, timeout):
-            while queue:
-                state = queue.pop(0)
-                if predicate(state):
-                    return state
-            return None
+            nonlocal current
+            while True:
+                if predicate(current):
+                    return current
+                if upcoming and titleflow_ui.first_run_transient(current):
+                    current = upcoming.pop(0)
+                    continue
+                return None
 
         def send(key):
+            nonlocal current
             sent.append(key)
-            return 'PAD script finished' if send_ok else ''
+            if not send_ok:
+                return ''
+            if len(sent) <= ignored:
+                return 'PAD script finished'
+            if upcoming:
+                current = upcoming.pop(0)
+            return 'PAD script finished'
 
-        outcome = titleflow_ui.complete_first_run(initial, read, send, plan=plan)
+        outcome = titleflow_ui.complete_first_run(initial, read, send, plan=plan, **kwargs)
         return outcome, sent
 
     def test_real_sequence_ends_in_the_opening_cutscene(self):
@@ -532,11 +551,36 @@ class FirstRunDriver(unittest.TestCase):
         self.assertEqual(outcome.skip_kind, 'first_run_page_unpinned')
         self.assertEqual(sent, [])
 
-    def test_a_page_that_never_changes_stops_after_the_first_press(self):
-        outcome, sent = self.drive(SDR, [SDR, SDR])
+    def test_a_lost_first_press_on_the_drawn_page_is_resent(self):
+        """The live case: the pinned brightness line was up but the first DOWN over the native accept was lost.
+
+        The exact evidence line is ``SDR``; the game ignored one DOWN and then took the next one. The driver must
+        re-send the same pinned key (not declare the page stuck, and not press a second, different key) and finish.
+        """
+        outcome, sent = self.drive(SDR, [SDR_CONFIRM, BIRTHDAY_MONTH, BIRTHDAY_DAY, BIRTHDAY_CONFIRM,
+                                         BIRTHDAY_CONTINUE, LOADING, CUTSCENE], ignored=1)
+        self.assertTrue(outcome.done, outcome)
+        self.assertEqual(outcome.reached, 'cutscene')
+        self.assertEqual(sent[:2], ['DOWN', 'DOWN'])
+        self.assertEqual(sent[2:], ['ENTER'] * 5)
+        self.assertEqual(outcome.steps[0]['attempts'], 2)
+        self.assertEqual(outcome.steps[0]['before'], SDR)
+        self.assertEqual(outcome.steps[0]['after'], SDR_CONFIRM)
+
+    def test_mutant_without_the_resend_the_same_lost_press_is_stuck(self):
+        """Mutant: the pre-fix one-send behaviour (``resends=0``) must fail the lost-press fixture above."""
+        outcome, sent = self.drive(SDR, [SDR_CONFIRM, BIRTHDAY_MONTH, BIRTHDAY_DAY, BIRTHDAY_CONFIRM,
+                                         BIRTHDAY_CONTINUE, LOADING, CUTSCENE], ignored=1, resends=0)
         self.assertFalse(outcome.done)
         self.assertEqual(outcome.skip_kind, 'first_run_page_stuck')
         self.assertEqual(sent, ['DOWN'])
+
+    def test_a_page_that_never_changes_stops_after_bounded_resends(self):
+        outcome, sent = self.drive(SDR, [])
+        self.assertFalse(outcome.done)
+        self.assertEqual(outcome.skip_kind, 'first_run_page_stuck')
+        self.assertEqual(sent, ['DOWN'] * (titleflow_ui.FIRST_RUN_RESENDS + 1))
+        self.assertEqual(outcome.steps[0]['attempts'], titleflow_ui.FIRST_RUN_RESENDS + 1)
 
     def test_a_wrong_press_that_lands_off_the_pin_sends_no_second_input(self):
         wrong = replace(titleflow_ui.FIRST_RUN_PLAN['brightness'], key='ENTER')

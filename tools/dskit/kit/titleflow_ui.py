@@ -26,6 +26,13 @@ DOWN leaves the brightness row for its Confirm; ENTER leaves every later pinned 
 panel is the game's opening cinematic, not a gameplay UI: both same-tag logs stay in ``cutscene`` for the rest of the
 run, so "the world is reached" is a positive read of either a gameplay state without Setup/SystemPause or that
 cutscene state. Anything else is an unpinned screen and sends no further input.
+
+The first page after the native New Game accept can be drawn before the game takes pad input: a live run of the
+native accept (not the lab direct call) showed the identical pinned brightness line and the first DOWN was dropped
+(no UI change for the whole step). The driver therefore re-sends the pinned key while the page is still observed as
+exactly the same pinned page (``FIRST_RUN_RESENDS`` bounded sends, ``FIRST_RUN_RESEND_SECONDS`` apart, all inside
+``step_seconds``), instead of calling the page stuck after one lost input. It never resends after a page change or an
+unpinned screen, and a page that never answers still ends in the documented ``first_run_page_stuck`` skip.
 """
 from __future__ import annotations
 
@@ -144,6 +151,10 @@ FIRST_RUN_ACTIONS = (
 FIRST_RUN_PLAN = {action.page: action for action in FIRST_RUN_ACTIONS}
 FIRST_RUN_SETUP_FLAGS = frozenset({'Setup', 'SystemPause'})
 FIRST_RUN_MAX_STEPS = 12
+# A pinned page that does not change after its key is re-sent this many times (bounded, inside step_seconds), one
+# first_run_resend_seconds apart: the first page after the native pad accept can drop the first press.
+FIRST_RUN_RESENDS = 3
+FIRST_RUN_RESEND_SECONDS = 3.0
 
 
 @dataclass(frozen=True)
@@ -214,16 +225,21 @@ def first_run_reached(state: str) -> str:
 
 
 def complete_first_run(state: str, read, send, *, step_seconds: float = 25.0, settle_seconds: float = 120.0,
-                       max_steps: int = FIRST_RUN_MAX_STEPS, plan: Optional[dict] = None) -> FirstRunResult:
-    """Drive the observed first-run setup after the native New Game accept, one input per observed page.
+                       max_steps: int = FIRST_RUN_MAX_STEPS, plan: Optional[dict] = None,
+                       resends: int = FIRST_RUN_RESENDS,
+                       resend_seconds: float = FIRST_RUN_RESEND_SECONDS) -> FirstRunResult:
+    """Drive the observed first-run setup after the native New Game accept, one key per observed page.
 
     ``read(predicate, timeout)`` returns the first UI line the predicate accepts (``None`` on timeout);
     ``send(key)`` sends one pad input and returns a non-empty success string (``''``/``None`` on failure). The loop:
 
     * reads the exact page identity before every press (``first_run_page``); an unknown/pinned-differently screen
       stops with ``first_run_page_unpinned`` and sends nothing more;
-    * sends exactly the one key pinned for that page, then requires the page identity to change (``first_run_page_stuck``
-      if it does not within ``step_seconds``);
+    * sends the one key pinned for that page, then requires the page identity to change;
+    * when nothing changed, re-reads the current screen; if it is still exactly the same pinned page the press was
+      not taken (the game can still be taking the page into its input loop), so the same key is re-sent up to
+      ``resends`` times, ``resend_seconds`` apart and all inside ``step_seconds``. A screen that answers none of
+      them stops with ``first_run_page_stuck``;
     * waits through loading/busy/transition lines (bounded by ``settle_seconds``) and stops in a positive
       ``first_run_reached`` state, named gameplay or cutscene;
     * is bounded by ``max_steps`` observed inputs.
@@ -249,17 +265,41 @@ def complete_first_run(state: str, read, send, *, step_seconds: float = 25.0, se
             return FirstRunResult(False, '', tuple(steps), 'first_run_page_unpinned',
                                   f'the observed screen is not a pinned first-run page: {current[:300]!r}', current)
         action = (plan or FIRST_RUN_PLAN)[page]
-        sent = send(action.key)
-        if not sent:
-            steps.append(dict(stage=page, key=action.key, before=current, after='', pad='', result='pad_failed'))
-            return FirstRunResult(False, '', tuple(steps), 'first_run_pad_failed',
-                                  f'the pad script for {page} ({action.key}) did not finish', current)
-        nxt = read(lambda line, page=page: first_run_page(line, plan) != page, step_seconds)
+        budget, attempts, nxt, sent = step_seconds, 0, None, ''
+        while True:
+            attempts += 1
+            sent = send(action.key)
+            if not sent:
+                steps.append(dict(stage=page, key=action.key, before=current, after='', pad='',
+                                  result='pad_failed', attempts=attempts))
+                return FirstRunResult(False, '', tuple(steps), 'first_run_pad_failed',
+                                      f'the pad script for {page} ({action.key}) did not finish', current)
+            wait_for = budget if attempts > resends else min(resend_seconds, budget)
+            wait_for = max(0.0, wait_for)
+            nxt = read(lambda line, page=page: first_run_page(line, plan) != page, wait_for)
+            budget -= wait_for
+            if nxt:
+                break
+            if attempts > resends or budget <= 0:
+                break
+            # The page did not change: only re-send when a fresh read still shows exactly this pinned page (a press
+            # the game did not take). A changed/transition/unreadable screen is handled by the loop above/below.
+            probe = read(lambda line: True, 0.5)
+            if not probe:
+                break
+            if first_run_page(probe, plan) != page:
+                nxt = probe
+                break
         if not nxt:
-            steps.append(dict(stage=page, key=action.key, before=current, after='', pad=sent, result='stuck'))
+            steps.append(dict(stage=page, key=action.key, before=current, after='', pad=sent,
+                              result='stuck', attempts=attempts))
             return FirstRunResult(False, '', tuple(steps), 'first_run_page_stuck',
-                                  f'{page} did not change within {step_seconds} s after {action.key}', current)
-        steps.append(dict(stage=page, key=action.key, before=current, after=nxt, pad=sent))
+                                  f'{page} did not change within {step_seconds} s after {action.key} '
+                                  f'({attempts} sends)', current)
+        step = dict(stage=page, key=action.key, before=current, after=nxt, pad=sent)
+        if attempts > 1:
+            step['attempts'] = attempts
+        steps.append(step)
         current = nxt
     return FirstRunResult(False, '', tuple(steps), 'first_run_budget',
                           f'the first-run setup did not finish within {max_steps} observed inputs', current)
