@@ -25,7 +25,14 @@ static void scope(){
     {Share s;auto v=view();v.multipleGoals.insert(M);s.step(v,1000);CHECK(s.underWay().empty());}
     {Share s;auto v=view();v.loading=true;s.step(v,1000);CHECK(s.underWay().empty());v.loading=false;s.step(v,2000);CHECK(s.underWay().count(M));
      v.loading=true;s.step(v,3000);CHECK(s.underWay().empty());}
-    {Share s;auto v=view();s.step(v,1000);s.reset();CHECK(s.underWay().empty());}
+    {Share s;auto v=view();s.step(v,1000);s.reset();CHECK(s.underWay().empty()&&s.timed().empty());}
+    // An order's countdown is shared whatever its cargo: no case, one case, several goals; but only a story order in progress, while the story's orders are shared.
+    for(unsigned cases:{0u,1u,3u}){Share s;auto v=view(cases);s.step(v,1000);CHECK(s.timed()==std::set<uint64_t>{M});}
+    {Share s;auto v=view(0);v.multipleGoals.insert(M);s.step(v,1000);CHECK(s.timed().count(M)&&s.underWay().empty());}
+    {Share s;auto v=view(0);s.step(v,1000);v.sharing=false;s.step(v,2000);CHECK(s.timed().empty());}
+    {Share s;auto v=view(0);v.orders[0].detail=2;s.step(v,1000);CHECK(s.timed().empty());}
+    {Share s;auto v=view(0);s.step(v,1000);v.loading=true;s.step(v,2000);CHECK(s.timed().empty());}
+    {Share s;auto v=view(0);v.orders[0].state=orders::Available;s.step(v,1000);CHECK(s.timed().empty());}
 }
 static void restarts(){
     // After a PC restart the time since boot starts again: the sequences still grow, or the server would refuse every message.

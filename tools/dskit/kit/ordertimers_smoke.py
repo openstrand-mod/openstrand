@@ -47,9 +47,9 @@ The end hold is not exercised here: the mod's SetCurTime path writes only a foll
 leader's timer near its limit, so an end stage would need a new write. The observation stage's `no_premature_end` is
 the end-related check this smoke makes.
 
-The story sharing prerequisites. A story order is shared through `share_story_cases`, not a group-order party: each game
-needs at least two case rows of the order, one goal point, and a fresh `caseready` announcement from another player
-(mod/storycases.cpp). `puppet.cargo goal` (read-only) and the reader's unit/cargo rows record which are present, and
+The story sharing prerequisites. A story order's countdown is shared through `share_story_cases`, not a group-order party,
+and needs no cargo. Its cases are shared only with at least two case rows of the order, one goal point, and a fresh
+`caseready` announcement from another player (mod/storycases.cpp). `puppet.cargo goal` (read-only) and the reader's unit/cargo rows record which are present, and
 `GET /coop/events` records the announcements seen; a missing one is reported, never filled in by the harness.
 
 Readiness. Each game's `TIMERS on` (the SetCurTime gate and both vtables matched) or its exact refusal
@@ -1211,7 +1211,7 @@ def run():
             why = 'both timers exist but the server hands the other copy no fresh timer event'
             missing = (evidence.get('share_story_cases') or {}).get('missing') or []
             if missing:
-                why += '; share_story_cases is not satisfied: ' + '; '.join(missing)
+                why += "; the order's cases are not shared either (a timer does not need them): " + '; '.join(missing)
             raise SkipPremise('server_admission_absent', why, evidence)
         report['server_admission'] = dict(s0={k: admitted['s0'][k] for k in ('party', 'age', 'data', 'key')},
                                           s1={k: admitted['s1'][k] for k in ('party', 'age', 'data', 'key')})

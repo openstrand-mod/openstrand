@@ -37,10 +37,11 @@ namespace mod_runtime {
         auto own=ot::read(*sampler);if(!own.ok)return;
         std::vector<mod::groupevents::Event> say;size_t sharedCount=0;
         for(auto& t:own.timers){
-            // An order done together: a standard order of a group-order party, or a story order shared with players whose announcements are fresh.
+            // An order done together: a standard order of a group-order party, or a story order in progress while the story's orders are
+            // shared. Another player who says the same timer is in the same order; with nobody else in it nothing is heard or set.
             const bool leads=together&&together->leads(t.mission);
             const bool follows=together&&together->follows(t.mission);
-            const bool shared=leads||follows||(storyCases.underWay().count(t.mission)&&!storyCases.others(t.mission,now).empty());
+            const bool shared=leads||follows||storyCases.timed().count(t.mission);
             if(!shared)continue;   // each player's own
             ++sharedCount;
             const int64_t key=ot::keyOf(t.mission,t.id);if(!key)continue;

@@ -49,6 +49,9 @@ public:
     void reset();
     // For finishing early (earlyfinish.h): the orders shared here now, and the other players whose announcement for an order is fresh.
     const std::set<uint64_t>& underWay() const {return active_;}
+    // The story orders in progress here while the story's orders are shared, whatever their cargo: the rules about splitting cases
+    // and one goal point do not concern an order's countdown (mod_runtime_timers.cpp).
+    const std::set<uint64_t>& timed() const {return timed_;}
     bool announcementsRefused() const {return readyRefused_;}
     std::set<int64_t> others(uint64_t mission,uint64_t now) const;
     // For the group story state (../world/storystate.h): the announcements heard and not expired (said: when the sender said it,
@@ -63,7 +66,7 @@ private:
     std::map<uint64_t,int> readySaid_;std::map<uint64_t,std::pair<unsigned,unsigned>> readyTold_;
     std::map<uint64_t,Place> goals_;std::set<uint64_t> together_;bool readyRefused_=false,refusalTold_=false;
     std::string epoch_;std::set<std::string> oldEpochs_;
-    std::set<uint64_t> active_;
+    std::set<uint64_t> active_,timed_;
     uint64_t nextSay_=0,serial_=0;
 };
 }

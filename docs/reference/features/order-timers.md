@@ -23,7 +23,8 @@ Once a second each game reads its started timers and says each one that belongs 
 time to the authority's through the timer's own `SetCurTime`.
 
 An order is done together when this game is in a group-order party for it (`grouporders.h`, leading or following) or it is a story
-order shared with players whose announcements are fresh (`storycases.h`).
+order in progress while the story's orders are shared (`storycases.h` `timed`), whatever its cargo. Hearing the same timer from another
+player shows that this player is in the same order; with nobody else in it nothing is heard and nothing is set.
 
 ## The authority
 
@@ -137,7 +138,7 @@ With two players on one group server in one order that has a timer (a timed deli
 3. Pause the leader's timer with the game's pause (or an order step that pauses it): the follower's does not advance on its own beyond the authority's.
 4. Make the follower's timer run ahead (the lab's `SetCurTime`): the next second it is set back; nothing ends the order in the follower's game while the leader has time.
 5. The leader's time runs out: the order fails in both games (the follower's timer ends with his, not before).
-6. A timer of an order done alone is not touched and not said.
+6. A timer of an order done alone is not touched; a standard order's is not said either.
 
 ## The mission start probe (lab)
 

@@ -129,6 +129,11 @@ Step Share::step(const View& v,uint64_t now){
 #endif
         )missions.insert(o.id);
 #endif
+#ifndef MUTANT_STORYCASES_TIMED_ALONE
+    if(v.sharing)timed_=missions;else timed_.clear();
+#else
+    timed_=missions;
+#endif
 #ifndef MUTANT_STORYCASES_SINGLE
     // An order of one case cannot be split: its case stays each game's own (a story scene may need it where it is).
     {std::map<uint64_t,unsigned> cases;for(auto& u:v.units)++cases[u.mission];
@@ -221,5 +226,5 @@ std::vector<Share::Heard> Share::heard(uint64_t now) const {
     for(auto& [k,peer]:ready_)if(now<peer.expires)out.push_back({k.first,k.second,int(peer.e.value),peer.expires>HoldMs?peer.expires-HoldMs:0,peer.e.own,peer.e.name,peer.e.byName});   // the caseready name is the order's (ordernames.h)
     return out;
 }
-void Share::reset(){ready_.clear();readySaid_.clear();readyTold_.clear();goals_.clear();active_.clear();nextSay_=0;}
+void Share::reset(){ready_.clear();readySaid_.clear();readyTold_.clear();goals_.clear();active_.clear();timed_.clear();nextSay_=0;}
 }
