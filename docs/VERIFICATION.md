@@ -666,6 +666,11 @@ entity/class, actor weak-pointer, sentinel and above-21-bit ids, actor/entity mi
 copy, save busy, reach and height; mutants `RIDEPROMPT_FOLLOWER`, `RIDEPROMPT_FOLLOWER_KIND`,
 `RIDEPROMPT_FOLLOWER_ACTOR`, `RIDEPROMPT_FOLLOWER_REACH`).
 
+**2026-12-13, live, two copies on one PC, every new co-op feature on.** The host drove a truck 98 m through a left turn of 150
+degrees and got out. The guest's copy of the truck drove 97 m on its own physics and turned the same way. It was 4.6 m behind on
+average while the truck moved at 6 m/s, 11.6 m at most, and 0.25 m off once both stood. When the host got out, one parked vehicle stood at the same place in the guest's game, with no second copy in either. A build before this failed
+the hand-over: a driver whose state was late for a moment was taken for one who had got out.
+
 <a id="vehicles-left-for-the-others"></a>
 ### Vehicles left for the others (`parked_vehicles`; the server's rule `cargo`; `…/coop/vehicles`)
 
@@ -880,6 +885,10 @@ lab order command on the Episode 3 checkpoint. Each created a readable 1,200-sec
 at zero elapsed. The server returned no timer event to either game, and the native setter was never
 called. Both copies passed isolation checks with matching original save hashes. The normal countdown
 trigger and shared-order admission remain unverified.
+
+**2026-12-13, live, two copies on one PC, no cargo carried.** Both games had Order 38 in progress. The lab started the game's own
+timer in each. The server took both, the guest's game set its timer once to the host's (0.37 s to 3.93 s), and the two stayed
+within 1 s. The order stayed in progress in both. The game's own start of this countdown (a story scene) is still unverified.
 
 ### Difficulty relay and subtitle observation
 
@@ -1402,6 +1411,11 @@ The launcher wrote each test copy's config (`--dev-direct --prepare-only`, host 
 ### The mod's cost per frame (2026-11-09)
 
 A profiler logs, once a minute, every stage of the game-thread tick whose slowest run took over 1 ms. With two copies in the play setup the tick had cost about 105 ms (each memory read was two system calls, twice, and stages re-read the same chains); after caching region checks, reading aligned values once and reading each chain once per tick it costs about 5 ms on average in the same setup. The once-a-second read of the porter's gear (a few hundred scattered entities with an Episode 3 cargo stack) took 6-10 ms; with one copy per entity and a region cache that answers from any remembered region it takes about 2-3 ms. The signature checks that the cargo stack, likes and map markers run before their first native call (each reads the whole code section, about 200 ms) now run on a thread of their own instead of the game thread: their worst tick went from about 200 ms to under 4 ms.
+
+**2026-12-13, live, two copies on one PC, two bodies outdoors.** The foreground game ran at 91.9 and 88.7 fps with the optional
+co-op features off and at 86.1 and 83.8 fps with all of them on: about 6 percent, 0.7 ms a frame. Before the carrier search, the
+gear looks and the enemies' channel search were made cheaper the same day it was about 9 percent. The runs differ by about
+3 fps among themselves. The slowest part of a tick is now the case ledger (1.8 ms on average, up to 15 ms), which is on in both.
 
 <a id="signed-in-to-a-server-of-our-own"></a>
 ### Signed in to a server of our own (opt-in `online_server`, 2026-11-11)
