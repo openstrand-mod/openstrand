@@ -92,6 +92,98 @@ def parse_terminal_ui(line):
     return out
 
 
+# The terminal leaves a pending change behind: ESC on the baggage list asks
+# `Changes will be undone. Are you sure?|OK|Cancel` with Cancel highlighted (OK discards the take). The list's row
+# under the items, `item_baggage_menu_list_selector_ok` text="Confirm", commits the change.
+PENDING_CHANGE_DIALOG = 'pnl_baggage_menu_cancel_close_dialog'
+CONFIRM_ROW = 'item_baggage_menu_list_selector_ok'
+LEAVE_STEPS = 48        # storyplay.offload reaches the list's Confirm row with up to 40 DOWNs, plus transitions
+GOTO_RETRIES = 3        # a goto refused `in event` is retried at most this many extra times
+GOTO_UI_TRIES = 10      # each goto waits for a gameplay UI line at most this many reads
+GOTO_UI_SETTLE = 1.0
+GOTO_REFUSED = re.compile(r'^RIDE goto refused(?:: (.*))?$')
+
+
+def goto_refusal_reason(line):
+    """The reasons a `RIDE goto refused: ...` line names, or '' for done, unavailable or a bare refusal."""
+    m = GOTO_REFUSED.match(line or '')
+    return (m.group(1) or '') if m else ''
+
+
+def wait_for_gameplay(read_ui, tries=GOTO_UI_TRIES, settle=GOTO_UI_SETTLE, sleep=time.sleep):
+    """Read the UI until it names gameplay with nothing over it; returns the last line read.
+
+    `in_world` is the kit's own test (group_live): `UI state: gameplay`/`busy` with no Cutscene, TerminalOperation,
+    PauseMenu or Loading flag."""
+    line = ''
+    for attempt in range(tries):
+        line = read_ui() or ''
+        if in_world(line):
+            return line
+        if attempt + 1 < tries:
+            sleep(settle)
+    return line
+
+
+def goto_when_playable(read_ui, send_goto, *, retries=GOTO_RETRIES, tries=GOTO_UI_TRIES,
+                       settle=GOTO_UI_SETTLE, sleep=time.sleep):
+    """Send the goto only from a gameplay UI state; retry only a refusal whose reason names `in event`.
+
+    The mod refuses a goto while any menu or terminal is up (`inEvent`), so every send is preceded by a bounded wait
+    for a gameplay UI line and its state is recorded. A refusal naming `in event` means the menu was still closing
+    and is retried (bounded); no teleport, unreadable porter or bad coordinates are final. Returns
+    dict(ok, sent, line, why, states, attempts)."""
+    states, attempts = [], []
+    line, why = '', ''
+    for _ in range(retries + 1):
+        state = wait_for_gameplay(read_ui, tries=tries, settle=settle, sleep=sleep)
+        states.append(state)
+        if not in_world(state):
+            return dict(ok=False, sent=bool(attempts), line=line,
+                        why='not in gameplay: ' + (state or 'no UI line'), states=states, attempts=attempts)
+        line = send_goto() or ''
+        refusal = goto_refusal_reason(line)
+        attempts.append(dict(state=state, line=line))
+        if line.startswith('RIDE goto done'):
+            return dict(ok=True, sent=True, line=line, why='', states=states, attempts=attempts)
+        why = refusal or 'no answer'
+        if 'in event' not in refusal.casefold():
+            return dict(ok=False, sent=True, line=line, why=why, states=states, attempts=attempts)
+    return dict(ok=False, sent=True, line=line, why=why, states=states, attempts=attempts)
+
+
+def leave_menus(read_ui, send_pad, *, max_steps=LEAVE_STEPS):
+    """Positively leave the terminal and any menu, back to gameplay.
+
+    A locker take leaves a pending change: ESC on the baggage list opens `pnl_baggage_menu_cancel_close_dialog`
+    ("Changes will be undone"), whose highlighted Cancel keeps the change and whose OK discards it. This cancels that
+    dialog with ENTER (never OK), presses the focused Confirm row, walks the baggage list down to Confirm, and
+    otherwise backs out with ESC (TAB in the pause menu). Returns dict(ok, steps, states)."""
+    states = []
+    for _ in range(max_steps):
+        line = read_ui() or ''
+        states.append(line)
+        if in_world(line):
+            return dict(ok=True, steps=len(states) - 1, states=states)
+        info = parse_terminal_ui(line)
+        if info['valid'] and info['dialog'].startswith(PENDING_CHANGE_DIALOG):
+            send_pad(['tap ENTER', 'wait 700'])       # the highlighted Cancel keeps the change; OK would discard it
+        elif info['valid'] and info['row'] == CONFIRM_ROW:
+            send_pad(['tap ENTER', 'wait 1200'])      # the row under the list commits the pending change
+        elif info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none':
+            if info['row'].startswith('itm_baggage_menu_list_item'):
+                send_pad(['tap DOWN', 'wait 250'])    # walk to the Confirm row under the list
+            elif info['row'].startswith('lst_baggage_menu'):
+                send_pad(['wait 300'])                # the list is still transitioning
+            else:
+                send_pad(['tap ESC 150', 'wait 1500'])   # a command popup: close it without choosing
+        elif 'pause' in line.casefold() or 'SystemPause' in line:
+            send_pad(['tap TAB 150', 'wait 1500'])
+        else:
+            send_pad(['tap ESC 150', 'wait 1500'])
+    return dict(ok=False, steps=len(states) - 1, states=states)
+
+
 # The private locker's native rows and command popup, read from the shelfmoves acceptance: the terminal's seventh
 # page is `Place items into, or remove them from, a private locker.`, the cargo list rows are
 # `itm_baggage_menu_list_item#N text="ITEM|ITEM|..."`, and a locker item's command popup is `Attach to Suit` /
@@ -483,13 +575,26 @@ def run():
             return None, 'no %s on/off line within 30 s' % kind
         return line.group(0), None
 
-    def place(slot):
+    def leave(slot):
+        """Leave the terminal and any menu on SLOT, waiting for a gameplay UI line; records every state read."""
+        return leave_menus(lambda: live.ui(slot),
+                           lambda lines, timeout=15: live.pad_done(slot, lines, timeout=timeout))
+
+    def send_goto(slot):
         mark = len(log(slot))
-        ds(slot, 'cmd', 'puppet.ride', 'on')
-        time.sleep(2)
         ds(slot, 'cmd', 'puppet.ride', 'goto', *PLACES[slot])
         line = until(lambda: RIDE_DONE.search(log(slot)[mark:]), 40, .5)
         return line.group(0) if line else ''
+
+    def place(slot):
+        ds(slot, 'cmd', 'puppet.ride', 'on')
+        time.sleep(2)
+        # Positively leave any menu, and send only from a gameplay `UI state:` line (asked for, so the same-tag log
+        # and the report hold the state each copy was in at the goto). Only an `in event` refusal is retried.
+        left = leave(slot)
+        result = goto_when_playable(lambda: live.ui(slot), lambda: send_goto(slot))
+        result['left'] = left
+        return result
 
     def exact_read(slot, seconds=30):
         line = until(lambda: parse_held_source(log(slot), 'this porter holds') or None, seconds, .5)
@@ -524,20 +629,22 @@ def run():
         """Guarded alternative source: exactly one exact Hematic Grenade (Lv. 1) out of the Private Locker, then the
         caller equips it with the same weapon wheel and exact local readback as the fabrication route."""
         from ordertimers_native import NativeStop, open_terminal
-        from storyplay import to_gameplay, ui as read_ui
+        from storyplay import ui as read_ui
 
         evidence = {}
-        to_gameplay(live.tag, slot)   # leave whatever the failed fabrication route left open
+        before = leave(slot)   # leave whatever the failed fabrication route left open
         try:
             open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
         except NativeStop as failure:
-            return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
+            return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence}, leave=before)
         result = take_from_private_locker(lambda: read_ui(live.tag, slot),
                                           lambda lines, timeout: live.pad_done(slot, lines, timeout=timeout),
                                           FABRICATE_ITEM)
         result['terminal'] = evidence
+        result['leave_before'] = before
         if result.get('ok'):
-            to_gameplay(live.tag, slot)
+            # The take leaves a pending change; Confirm it and leave before the caller's goto.
+            result['leave'] = leave(slot)
             result['ui'] = read_ui(live.tag, slot)
         return result
 
@@ -555,8 +662,12 @@ def run():
                 return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
             result = fabricate(live.tag, slot, '', FABRICATE_ITEM, terminal_menu=menu, exact_item=True)
             result['terminal'] = evidence
-            if result['ok'] and not in_world(result.get('ui')):
-                result.update(ok=False, why='the Fabricate Equipment route did not return to gameplay')
+            if result['ok']:
+                # Positively leave the terminal after fabrication, not just a single to_gameplay attempt.
+                result['leave'] = leave(slot)
+                result['ui'] = result['leave']['states'][-1] if result['leave']['states'] else result.get('ui')
+                if not result['leave']['ok']:
+                    result.update(ok=False, why='the Fabricate Equipment route did not return to gameplay')
         if not result['ok']:
             made_why = result.get('why', 'unknown')
             locker = locker_throwable(slot)
@@ -651,11 +762,23 @@ def run():
                         fabrication_failure = (f'copy {slot} could not obtain {FABRICATE_ITEM}: '
                                                f'{result.get("why", "unknown")}')
                         break
+            left = {}
+            if fabrication_failure is None and fabrication_plan():
+                # Both copies must be out of the terminal and every menu before either goto.
+                left = {slot: leave(slot) for slot in live.slots}
+                report['left_menus'] = {str(slot): dict(ok=r['ok'], steps=r['steps'], states=r['states'][-4:])
+                                        for slot, r in left.items()}
+                report['left_menus_before_goto'] = all(r['ok'] for r in left.values())
             placed = {slot: place(slot) for slot in live.slots} if fabrication_failure is None else {}
-            report['open_ground'] = placed
+            report['open_ground'] = {str(slot): r['line'] for slot, r in placed.items()}
+            report['open_ground_evidence'] = {str(slot): dict(ok=r['ok'], sent=r['sent'], why=r['why'],
+                                                              states=r['states'], attempts=r['attempts'],
+                                                              left=r.get('left'))
+                                              for slot, r in placed.items()}
             if fabrication_failure is None:
-                live.require('open_ground_s0', placed[SENDER].startswith('RIDE goto done'))
-                live.require('open_ground_s1_control', placed[RECEIVER].startswith('RIDE goto done'))
+                live.require('open_ground_s0', placed[SENDER]['ok'] and placed[SENDER]['line'].startswith('RIDE goto done'))
+                live.require('open_ground_s1_control',
+                             placed[RECEIVER]['ok'] and placed[RECEIVER]['line'].startswith('RIDE goto done'))
                 sender_equip, sender_why = equip_supported(SENDER, expected)
             else:
                 sender_equip, sender_why = None, fabrication_failure

@@ -565,6 +565,7 @@ class Showcase(unittest.TestCase):
             self.assertEqual(s.death_sign('RIDE goto done\n' + line + '\nlater\n'), line)
         self.assertEqual(s.death_sign('GODMODE blood 0: a death the flags did not stop (porter 0x1)\n'), 'GODMODE blood 0: a death the flags did not stop (porter 0x1)')
         for fine in ('VITALS known=1 dead=0 caught=0 crouch=0', 'UI state: gameplay flags=none', 'RIDE goto done', 'RIDE place refused', 'RIDE goto refused',
+                     'RIDE goto refused: in event', 'RIDE goto refused: no teleport, porter unreadable',
                      'VITALS known=1 dead=0 caught=1 crouch=0', "GODMODE a catch ended: the porter's caught state asked to exit"):   # a catch godmode ends goes on
             self.assertIsNone(s.death_sign(fine + '\n'), fine)
         import probekit

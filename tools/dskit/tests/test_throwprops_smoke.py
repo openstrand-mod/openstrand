@@ -37,13 +37,19 @@ def offline_env():
             if not k.startswith(('COOP_', 'LAB_', 'DS_')) and k not in ('W', 'T', 'EV')}
 
 
+def real_in_world(state):
+    """group_live.in_world's exact test, copied so a mutant can import the smoke without the live kit."""
+    return bool(state) and state.startswith(('UI state: gameplay', 'UI state: busy')) and not any(
+        flag in state for flag in ('Cutscene', 'TerminalOperation', 'PauseMenu', 'Loading'))
+
+
 def load_smoke():
     """Import the smoke's pure functions without entry()/group_live (its module top parses argv for the live command)."""
     fake_entry = types.ModuleType('feature_smoke')
     fake_entry.entry = lambda *a, **k: None
     fake_live = types.ModuleType('group_live')
     fake_live.Live = object
-    fake_live.in_world = lambda state: bool(state and state.startswith('UI state: gameplay'))
+    fake_live.in_world = real_in_world
     fake_live.until = lambda *a, **k: None
     saved = {name: sys.modules.get(name) for name in ('feature_smoke', 'group_live')}
     sys.modules['feature_smoke'], sys.modules['group_live'] = fake_entry, fake_live
@@ -51,6 +57,29 @@ def load_smoke():
         spec = importlib.util.spec_from_file_location('throwprops_smoke_under_test', KIT / 'throwprops_smoke.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        return module
+    finally:
+        for name, old in saved.items():
+            if old is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old
+
+
+def load_smoke_source(source):
+    """Execute a deliberately broken copy of throwprops_smoke.py with the same fake imports (a mutant)."""
+    fake_entry = types.ModuleType('feature_smoke')
+    fake_entry.entry = lambda *a, **k: None
+    fake_live = types.ModuleType('group_live')
+    fake_live.Live = object
+    fake_live.in_world = real_in_world
+    fake_live.until = lambda *a, **k: None
+    saved = {name: sys.modules.get(name) for name in ('feature_smoke', 'group_live')}
+    sys.modules['feature_smoke'], sys.modules['group_live'] = fake_entry, fake_live
+    try:
+        module = types.ModuleType('throwprops_smoke_mutant')
+        module.__file__ = str(KIT / 'throwprops_smoke.py')
+        exec(compile(source, module.__file__, 'exec'), module.__dict__)
         return module
     finally:
         for name, old in saved.items():
@@ -533,6 +562,179 @@ class PrivateLockerSource(unittest.TestCase):
         self.assertTrue(result['ok'], result)
         self.assertTrue(fake.confirmed)
         self.assertEqual(len(fake.executed), 1)
+
+
+# The real UI lines the d7-locker-pouch run wrote (2026-12-12) at the refused goto: copy 0 and 1 were both still on
+# the Private Locker's baggage list, with the pending-change dialog one ESC away. The gameplay line is the run's own
+# returned state; the confirm row is the row under the list (seen live in other locker runs).
+GAMEPLAY = ('UI state: gameplay flags=AllowPathRecord page=unknown world=1 item=unknown menu=unknown '
+            'focus=unknown dialog=unknown')
+LIST_ROW = ('UI state: menu flags=TerminalOperation+BaggageSelect+Subspace+StaySubspace page=0:ui_device_menu_view '
+            'phase=2 layers=11/0 world=1 item=unknown menu=Baggage focus=itm_baggage_menu_list_item#9 '
+            'text="Blood Bag|Blood Bag|Blood Bag|Blood Bag" dialog=none')
+CONFIRM_ROW = ('UI state: menu flags=TerminalOperation+BaggageSelect+Subspace+StaySubspace page=0:ui_device_menu_view '
+               'phase=2 layers=12/0 world=1 item=unknown menu=Baggage focus=item_baggage_menu_list_selector_ok#0 '
+               'text="Confirm" dialog=none')
+PENDING_CHANGE = ('UI state: menu flags=TerminalOperation+BaggageSelect+Subspace+StaySubspace page=0:ui_device_menu_view '
+                  'phase=2 layers=11/4 world=1 item=unknown menu=Baggage '
+                  'focus=itm_baggage_menu_cancel_close_dialog_ng#1 text="Cancel" '
+                  'dialog=pnl_baggage_menu_cancel_close_dialog '
+                  'dialogtext="Changes will be undone. Are you sure?|OK|Cancel"')
+DONE = 'RIDE goto done'
+REFUSED_EVENT = 'RIDE goto refused: in event'
+REFUSED_PORTER = 'RIDE goto refused: porter unreadable'
+
+
+class GotoGate(unittest.TestCase):
+    def test_refusal_reason_parses_the_named_reasons_and_the_old_prefix_still_matches(self):
+        smoke = load_smoke()
+        self.assertEqual(smoke.goto_refusal_reason(REFUSED_EVENT), 'in event')
+        self.assertEqual(smoke.goto_refusal_reason('RIDE goto refused: no teleport, in event'), 'no teleport, in event')
+        self.assertEqual(smoke.goto_refusal_reason('RIDE goto refused'), '')
+        self.assertEqual(smoke.goto_refusal_reason(DONE), '')
+        self.assertEqual(smoke.goto_refusal_reason('RIDE goto unavailable: no game'), '')
+        self.assertIsNotNone(smoke.RIDE_DONE.search(REFUSED_EVENT + '\n'))   # the existing kit parsers keep matching
+
+    def test_the_mod_names_every_goto_refusal_reason_after_the_old_prefix(self):
+        source = (ROOT / 'mod' / 'mod_runtime_presence.cpp').read_text()
+        self.assertIn('RIDE goto refused: ', source)   # the prefix the kit parsers match stays first
+        for reason in ('no teleport', 'bad coordinates', 'porter unreadable', 'in event'):
+            self.assertIn('add("%s")' % reason, source, reason)
+
+    def test_a_goto_is_sent_once_from_gameplay(self):
+        smoke = load_smoke()
+        states = iter([LIST_ROW, GAMEPLAY])
+        sent = []
+        out = smoke.goto_when_playable(lambda: next(states), lambda: sent.append(1) or DONE, sleep=lambda s: None)
+        self.assertTrue(out['ok'])
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(out['states'], [GAMEPLAY])   # a menu read is waited out, never sent through
+        self.assertEqual(out['attempts'], [dict(state=GAMEPLAY, line=DONE)])
+
+    def test_mutant_a_goto_sent_while_the_ui_names_a_menu_is_killed(self):
+        smoke = load_smoke()
+        source = (KIT / 'throwprops_smoke.py').read_text()
+        guard = '        if not in_world(state):\n'
+        self.assertIn(guard, source)
+        mutant = load_smoke_source(source.replace(guard, '        if False:\n', 1))
+        sent = []
+        out = mutant.goto_when_playable(lambda: LIST_ROW, lambda: sent.append(1) or DONE, tries=1,
+                                        sleep=lambda s: None)
+        self.assertTrue(out['ok'])
+        self.assertEqual(len(sent), 1)   # the mutant sends a goto into a menu; the test fails such a build
+        sent.clear()
+        out = smoke.goto_when_playable(lambda: LIST_ROW, lambda: sent.append(1) or DONE, tries=1,
+                                       sleep=lambda s: None)
+        self.assertFalse(out['ok'])
+        self.assertFalse(out['sent'])
+        self.assertEqual(sent, [])
+        self.assertIn('not in gameplay', out['why'])
+
+    def test_an_in_event_refusal_is_retried_after_a_gameplay_ui_read(self):
+        smoke = load_smoke()
+        states, answers, sent = iter([GAMEPLAY, GAMEPLAY]), iter([REFUSED_EVENT, DONE]), []
+        out = smoke.goto_when_playable(lambda: next(states), lambda: sent.append(1) or next(answers),
+                                       sleep=lambda s: None)
+        self.assertTrue(out['ok'])
+        self.assertEqual(len(sent), 2)
+        self.assertEqual([attempt['line'] for attempt in out['attempts']], [REFUSED_EVENT, DONE])
+
+    def test_a_non_event_refusal_is_final(self):
+        smoke = load_smoke()
+        states, answers, sent = iter([GAMEPLAY, GAMEPLAY, GAMEPLAY]), iter([REFUSED_PORTER, DONE, DONE]), []
+        out = smoke.goto_when_playable(lambda: next(states), lambda: sent.append(1) or next(answers),
+                                       sleep=lambda s: None)
+        self.assertFalse(out['ok'])
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(out['why'], 'porter unreadable')
+
+    def test_mutant_a_retry_on_a_non_event_refusal_is_killed(self):
+        source = (KIT / 'throwprops_smoke.py').read_text()
+        guard = "        if 'in event' not in refusal.casefold():\n"
+        self.assertIn(guard, source)
+        mutant = load_smoke_source(source.replace(guard, '        if False:\n', 1))
+        states, answers, sent = iter([GAMEPLAY] * 4), iter([REFUSED_PORTER, DONE, DONE, DONE]), []
+        out = mutant.goto_when_playable(lambda: next(states), lambda: sent.append(1) or next(answers),
+                                        sleep=lambda s: None)
+        self.assertTrue(out['ok'])
+        self.assertEqual(len(sent), 2)   # the mutant retried a final refusal; the test fails such a build
+
+
+class LeavingMenus(unittest.TestCase):
+    """The d7-locker-pouch copies sat on the baggage list where ESC opens `Changes will be undone` and the next ESC
+    cancels it again, so a plain ESC loop never leaves. The list's Confirm row commits the take and gameplay follows."""
+
+    def fake_terminal(self, start, *, esc_toggles=False):
+        state = {'line': start}
+        pads = []
+
+        def read():
+            return state['line']
+
+        def send(lines, timeout=15):
+            pads.append(list(lines))
+            key = lines[0]
+            if key == 'tap DOWN' and state['line'] in (LIST_ROW, CONFIRM_ROW):
+                state['line'] = CONFIRM_ROW
+            elif key == 'tap ENTER' and state['line'] == CONFIRM_ROW:
+                state['line'] = GAMEPLAY
+            elif key == 'tap ENTER' and state['line'] == PENDING_CHANGE:
+                state['line'] = CONFIRM_ROW   # the highlighted Cancel keeps the change
+            elif esc_toggles and key.startswith('tap ESC') and state['line'] == LIST_ROW:
+                state['line'] = PENDING_CHANGE
+            elif esc_toggles and key.startswith('tap ESC') and state['line'] == PENDING_CHANGE:
+                state['line'] = LIST_ROW
+            return 'PAD script finished'
+
+        return read, send, pads, state
+
+    def test_the_baggage_list_is_walked_to_confirm_and_gameplay_waited_for(self):
+        smoke = load_smoke()
+        read, send, pads, _ = self.fake_terminal(LIST_ROW)
+        out = smoke.leave_menus(read, send)
+        self.assertTrue(out['ok'])
+        self.assertEqual(pads, [['tap DOWN', 'wait 250'], ['tap ENTER', 'wait 1200']])
+        self.assertEqual(out['states'], [LIST_ROW, CONFIRM_ROW, GAMEPLAY])
+
+    def test_the_walk_crosses_the_locker_rows_before_the_confirm_row(self):
+        smoke = load_smoke()
+        state, pads = {'left': 5, 'line': LIST_ROW}, []
+
+        def read():
+            return state['line']
+
+        def send(lines, timeout=15):
+            pads.append(list(lines))
+            if lines[0] == 'tap DOWN':
+                state['left'] -= 1
+                state['line'] = CONFIRM_ROW if state['left'] == 0 else LIST_ROW
+            elif lines[0] == 'tap ENTER' and state['line'] == CONFIRM_ROW:
+                state['line'] = GAMEPLAY
+            return 'PAD script finished'
+
+        out = smoke.leave_menus(read, send)
+        self.assertTrue(out['ok'])
+        self.assertEqual(sum(1 for pad in pads if pad[0] == 'tap DOWN'), 5)
+        self.assertEqual(pads[-1], ['tap ENTER', 'wait 1200'])
+
+    def test_the_pending_change_dialog_is_cancelled_with_its_highlighted_cancel_never_ok(self):
+        smoke = load_smoke()
+        read, send, pads, _ = self.fake_terminal(PENDING_CHANGE)
+        out = smoke.leave_menus(read, send)
+        self.assertTrue(out['ok'])
+        self.assertEqual(pads[0], ['tap ENTER', 'wait 700'])   # ENTER on Cancel keeps the change
+        self.assertFalse(any('LEFT' in line for pad in pads for line in pad))   # never selects OK (which discards)
+
+    def test_mutant_an_esc_only_leave_loops_on_the_real_list_and_dialog(self):
+        smoke = load_smoke()
+        read, send, _, state = self.fake_terminal(LIST_ROW, esc_toggles=True)
+        # The live log's ESC loop: list -> dialog -> list; a leave that only presses ESC never reaches gameplay.
+        for _ in range(4):
+            send(['tap ESC 150', 'wait 1500'])
+        self.assertEqual(state['line'], LIST_ROW)
+        self.assertFalse(smoke.in_world(state['line']))
+        self.assertFalse(smoke.in_world(PENDING_CHANGE))
+        self.assertTrue(smoke.in_world(GAMEPLAY))
 
 
 if __name__ == '__main__':

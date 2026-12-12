@@ -491,10 +491,18 @@ namespace mod_runtime {
                 if(!rideTeleport){try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("RIDE goto unavailable: ")+e.what()+"\n").c_str());}}
 #endif
                 double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler,localNow());
-                if(rideTeleport&&std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)
-                   &&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
+                const bool coords=std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z);
+                if(rideTeleport&&coords&&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
                     gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;note("RIDE goto done\n");}
-                else note("RIDE goto refused\n");
+                else{
+                    // Say which guard refused (the bare line left a live run unable to tell a menu from an unreadable porter).
+                    std::string why;
+                    auto add=[&why](const char* reason){if(!why.empty())why+=", ";why+=reason;};
+                    if(!rideTeleport)add("no teleport");
+                    if(!coords)add("bad coordinates");
+                    if(!porter.readable)add("porter unreadable");
+                    if(inEvent)add("in event");
+                    note(("RIDE goto refused: "+why+"\n").c_str());}
                 return;}
             else {note("RIDE ignored command for another process\n");return;}
             note(("RIDE command "+text.substr(0,text.find(' '))+"\n").c_str());
