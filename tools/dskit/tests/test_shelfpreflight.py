@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 KIT = Path(__file__).resolve().parents[1] / 'kit'
 TOOL = KIT / 'shelfpreflight.py'
@@ -31,24 +30,8 @@ class Table(unittest.TestCase):
         checks = pre.source_checks(MOD)
         self.assertTrue(checks)
         self.assertEqual(set(checks), {'move_hook', 'post_add', 'lab_verb', 'lab_handler', 'verify_read_only',
-                                       'ledger_observer', 'ledger_menu_reports', 'observer_shutdown',
                                        'ledger_post_shelf', 'ledger_post_carrier', 'post_carrier_type', 'post_slots',
                                        'baggage_fields', 'modfeat_abi', 'locker_pad', 'post_pad'})
-
-    def test_observer_wiring_mutants_are_killed(self):
-        read = Path.read_text
-        mutations = (
-            ('ledger_observer', 'mod/mod_runtime_cases.cpp', 'mod::shelfmove::observe(*sampler)', '(void)0'),
-            ('ledger_menu_reports', 'mod/mod_runtime_cases.cpp', 'caseCore->storageMoves(storage)', 'std::vector<Request>{}'),
-            ('observer_shutdown', 'mod/mod_runtime_tick.cpp', 'mod::shelfmove::uninstall()', '(void)0'),
-        )
-        for check, filename, old, new in mutations:
-            with self.subTest(check=check):
-                def changed(path, *args, **kwargs):
-                    source = read(path, *args, **kwargs)
-                    return source.replace(old, new) if path == MOD / filename else source
-                with mock.patch.object(Path, 'read_text', changed):
-                    self.assertFalse(pre.source_checks(MOD)[check])
 
 
 class Pins(unittest.TestCase):

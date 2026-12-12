@@ -13,7 +13,6 @@ namespace mod_runtime {
 struct Runtime::CaseState {
     uint64_t healthAt=0;bool worldCargoVetoUp=false;   // tickHealth's clock; the world cargo veto said up
     uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;bool caseUnavailableNoted=false,caseFeedNoted=false;
-    bool shelfObserverTried=false;uint64_t caseStorageReadAt=0;
     struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
     std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
     struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};

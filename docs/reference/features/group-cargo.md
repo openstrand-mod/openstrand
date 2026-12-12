@@ -141,23 +141,5 @@ In development, lab only (`deliver ID`, needs `puppet_probe`; not run in a game)
 
 ## The cargo menu's move
 
-Every take, store, swap and recycle at a locker, a post or a terminal goes through one game function. Its hook
-classifies the requested move by slot type and asks an installed veto policy. The case ledger keeps observation
-installed without a veto policy. The lab command `shelfmove off` disables the veto and retains ledger observation;
-without a ledger observer it removes the hook. These lab commands need `puppet_probe`. The separate
-`group_baggage_gate_apply` setting controls the MULE can-move check, not this observer.
-
-The menu also calls the mover to test feasibility. Those calls classify requests but do not establish a case move.
-The ledger reports actual storage changes from cargo records, including while terminal menus gate ordinary
-convergence. This restricted path sends `put` or `take` for an already mapped case held by this account, preserves
-its case id, and creates no game objects or game actions. Load, account and record identity checks still apply.
-
-`shelfmove verify` checks the pinned bytes of the move and the MULE post's add without installing another hook.
-The offsets are in `mod/game_offsets.md`; the original hook design is adapted from Stranded Together (see
-[CREDITS.md](../../../CREDITS.md)). The acceptance smoke is `dskit smoke shelfmoves TAG`
-([group-smokes.md](../../../tools/dskit/docs/group-smokes.md#case-ledger-smokes)): a refused private-locker store,
-then the same store with veto off, observation still installed, unchanged veto counts and the same ledger case on
-a shelf held by the storing account. It also compares a read-only MULE-post census in both games. Native MULE-post
-completion remains unknown. The read-only preflight
-`python3 tools/dskit/kit/shelfpreflight.py --exe <copy>/ds.exe` checks pins and source wiring without launching a game.
+In development, lab only (`shelfmove status | verify | veto BOX... | off`, needs `puppet_probe`; not run in a game). Every take, store, swap and recycle at a locker, a post or a terminal goes through one game function, so a hook on it can see each move of cargo between shelves and refuse it (the game's own "cannot move" answer, nothing moves). `shelfmove verify` is the read-only preflight: it checks the pinned bytes of the move and the MULE post's add in the running image and installs nothing. The hook classifies a move by its slot types (take, store, recycle; private or shared locker, postbox, MULE post, the terminal's recycle shelves) and asks an installed policy; with no policy it is not installed. The case ledger uses it to keep a shelf under its control from changing behind its back. The offsets are in `mod/game_offsets.md`; the idea is adapted from the Stranded Together mod (credit in `CREDITS.md`, added at integration). The live acceptance smoke is `dskit smoke shelfmoves TAG` ([group-smokes.md](../../../tools/dskit/docs/group-smokes.md#case-ledger-smokes)): two copies, a Resins crate on s0's back, `shelfmove verify`, a refused private-locker store with the record and ledger read back unchanged, the same store allowed after `shelfmove off`, and a read-only MULE-post census (`wcargo posts near 800`) in both games. The host-side read-only preflight `python3 tools/dskit/kit/shelfpreflight.py --exe <copy>/ds.exe` checks the three pinned byte sequences, the lab and ledger wiring and the verified pads in a checkout without launching a game. Neither has run live.
 

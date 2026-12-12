@@ -1278,65 +1278,7 @@ static void postCarrier(){
     auto o2=k.tick();const Request* p2=find(o2,Op::Put);
     CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
 }
-// The terminal gates ordinary convergence. Only real storage transitions of our mapped case may be sent there:
-// feasibility calls leave the record on the porter and cannot produce a report, even when the veto is off.
-static void menuStorage(){
-    auto snapshot=[](Game& g){Tick in;in.records=g.rs;in.account=g.me;in.world=g.world;in.loads=g.loads;
-        in.porter={4,5,6};in.area=g.area;in.now=g.now+=250;in.menu=Menu::Open;return in;};
-    auto carried=[](Game& g){boot(g);auto slot=ground(g,"c1",1);g.set(slot,2,100,100,20);
-        auto out=g.tick();const auto* take=find(out,Op::Take);CHECK(take);
-        if(take)g.core.reply(take->tag,200,okOf(cj("c1","porter",g.me,0,0,0,Crate,"",2)),g.now);
-        g.tick();return slot;};
-    for(uint8_t carrier:{uint8_t(7),uint8_t(14),uint8_t(17),uint8_t(3),uint8_t(2)}){
-        Game g("me");const auto slot=carried(g);g.menu=Menu::Open;
-        CHECK(g.core.storageMoves(snapshot(g)).empty());   // allowed and refused feasibility probes both leave this unchanged
-        CHECK(g.core.storageMoves(Tick{}).empty());
-        g.rec(slot)->carrier=carrier;g.rec(slot)->carrierId=4242;
-        auto in=snapshot(g);
-        // No stale mapping may cross a load, a missing/different world or a different signed-in account.
-        for(unsigned field=0;field<4;++field){auto bad=in;
-            if(field==0)++bad.loads;
-            if(field==1)++bad.world;
-            if(field==2)bad.world=0;
-            if(field==3)bad.account="other";
-            CHECK(g.core.storageMoves(bad).empty());}
-        for(unsigned field=0;field<3;++field){auto bad=in;
-            if(field==0)++bad.records.back().slot;
-            if(field==1)++bad.records.back().hash;
-            if(field==2)++bad.records.back().index;
-            CHECK(g.core.storageMoves(bad).empty());}
-        auto qs=g.core.storageMoves(in);const auto* put=find(qs,Op::Put);
-        const std::string where=carrier==3?"vehicle":carrier==2?"cart":"shelf";
-        const std::string storage=carrier==17?"private-room":carrier==3||carrier==2?"4242":"locker";
-        CHECK(qs.size()==1&&put&&put->id=="c1"&&put->where==where&&put->carrier==storage);
-        CHECK(put&&put->fromWhere=="porter"&&put->fromHolder=="me"&&put->at==in.porter&&put->area==g.area);
-        CHECK(g.core.caseOf(slot)=="c1"&&g.count(Crate)==1);
-        CHECK(g.core.storageMoves(snapshot(g)).empty());   // no duplicate while the courier awaits the answer
-        if(!put)continue;
-        auto c=json::parse(cj("c1",where,"me",0,0,0,Crate,"",3));c.set("carrier",storage);
-        g.core.reply(put->tag,200,okOf(c.dump()),g.now);
-        CHECK(g.core.storageMoves(snapshot(g)).empty());   // no echo after an accepted put
-        // An undo / real take returns to the same porter. Ground staging alone is never a take.
-        g.rec(slot)->carrier=mod::cargo::CarrierGround;
-        CHECK(g.core.storageMoves(snapshot(g)).empty());
-        g.rec(slot)->carrier=mod::cargo::CarrierPlayer;
-        qs=g.core.storageMoves(snapshot(g));const auto* take=find(qs,Op::Take);
-        CHECK(qs.size()==1&&take&&take->id=="c1"&&take->fromWhere==where&&take->fromHolder=="me");
-        if(take)g.core.reply(take->tag,200,okOf(cj("c1","porter","me",0,0,0,Crate,"",4)),g.now);
-        g.menu=Menu::Closed;auto out=g.tick();CHECK(!find(out,Op::Put)&&!find(out,Op::Take)&&out.actions.empty());
-    }
-    {Game g("me");auto slot=carried(g);g.rec(slot)->carrier=7;
-     g.core.feed(200,feedOf({cj("c1","porter","other",0,0,0,Crate,"",3)}),g.now);
-     CHECK(g.core.storageMoves(snapshot(g)).empty());}   // never report custody for another account
-    {Game g("me");auto slot=carried(g);g.rec(slot)->carrier=7;
-     Feed off;off.read=true;off.on=false;g.core.feed(off,g.now);
-     CHECK(g.core.storageMoves(snapshot(g)).empty());}   // the server's cargo switch still controls reports
-    {Game g("me");auto slot=carried(g);g.rec(slot)->carrier=7;auto qs=g.core.storageMoves(snapshot(g));
-     CHECK(qs.size()==1);if(!qs.empty())g.core.reply(qs[0].tag,0,"",g.now);
-     CHECK(g.core.storageMoves(snapshot(g)).empty());   // courier failure retains the normal retry delay
-     g.now+=g.core.config().retryMs;CHECK(g.core.storageMoves(snapshot(g)).size()==1);}
-}
-int main(){menuStorage();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

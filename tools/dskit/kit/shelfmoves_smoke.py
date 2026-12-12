@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""An exact native cargo record: private-locker veto, then the same store with veto off and observation on.
+"""An exact native cargo record: private-locker veto, then the same store with the hook off.
 
 Usage: dskit smoke shelfmoves TAG [--dry|--plan]. Cold only; baseline ep3-28h.
 
 Stages (two group-play copies, case_ledger on, server cargo=on):
  crate   Create one Resins (40) case and pick it up through the native pad. Latch its record index and handle;
          require one new ledger case held by the local porter and no copy in the other game.
- verify  Read-only shelfmove signature verification (the ledger already keeps observation installed).
+ verify  Read-only shelfmove signature verification before installing any hook.
  refuse  Open Private Locker, install shelfmove veto locker, and focus the exact record using the native row array.
          Inspect its popup without executing any cargo action. The game's feasibility check calls the hooked mover:
          the veto omits Place in Private Locker. Require native veto counters, unchanged exact record and ledger,
          no reported case move, a usable terminal and no duplicate case.
- store   Disable the veto, retain observation, reopen Private Locker and locate the same record. Check its sole native selection and
+ store   Remove the hook, reopen Private Locker and locate the same record. Check its sole native selection and
          enabled private-locker action 0x73 before selecting the positive label Place in Private Locker and Confirm.
          Require the same handle in native private slot 0x13, carrier 7 or 14, the same ledger case on a shelf held by
          the same account, and no duplicate case in the other game.
- posts   Compare read-only MULE-post records and enable/disable the veto policy; no post cargo move is attempted.
+ posts   Compare read-only MULE-post records and install/remove the veto policy; no post cargo move is attempted.
  clean   Both games alive, no faults, no case refusals, no save requested; standard cleanup verifies both copies.
 
 Native rows distinguish cargo, section headers and collapsed pages; UI sibling indices and names never identify a
@@ -426,7 +426,7 @@ def plan_extra(env=os.environ):
         native='cargo menu move 0x2d1a590; MULE post add thunk 0x2cd1350 -> body 0x2cd6270',
         lab='shelfmove verify | veto locker|shared|post|mule|recycle|donation | off (puppet_probe, game thread)',
         verify='read-only pin check first: shelfmove verify installs nothing',
-        locker_default='native row -> exact index/handle; veto omits action; veto off keeps observation and requires enabled action 0x73 and native private-slot proof',
+        locker_default='native row -> exact index/handle; veto omits action; hook off requires enabled action 0x73 and native private-slot proof',
         collapsed_page='SHELFMOVES_EXPAND_PAD: explicit SwitchBaggageList binding; unknown by default, fail closed',
         pads={n: bool(pad_script(n, env)) for n in PAD_NAMES},
         saves='read-only: no puppet.story save is requested; the standard ending compares the real saves'))
@@ -799,9 +799,7 @@ def stage_store():
         return
     off = shelfmove(0, 'off')
     report['off_line'] = off
-    live.require('veto_off_observing', off == 'SHELFMOVE observing (veto off)')
-    before = shelf_counts(shelfmove(0, 'status'))
-    live.require('store_hook_installed', before['hooked'])
+    live.require('hook_off', off.startswith('SHELFMOVE off'))
     r = crate_record(0)
     if not (r.get('loc') == 2 and r.get('carrier') == 1):
         live.skip('locker_store', 'the crate is not on s0\'s back after the refusal: %s' % {k: r.get(k) for k in ('loc', 'carrier')})
@@ -834,15 +832,11 @@ def stage_store():
     check('store_same_case_id', bool(cases) and cases[0].get('id') == report.get('case_id'))
     check('store_holder_is_s0', bool(cases) and cases[0].get('holder') == state['account'])
     report['store_cases_lines'] = lines(0, r'^CASES [^\n]*', mark)[:8]
-    after = shelf_counts(shelfmove(0, 'status'))
-    report['shelfmove_before_store'], report['shelfmove_after_store'] = before, after
-    check('store_observed_without_veto', after['hooked'] and after['touched'] > before['touched']
-          and after['vetoed'] == before['vetoed'])
     one_case_and_no_copy('store')
 
 
 def stage_posts():
-    """Read-only MULE-post preflight: both games name the same post records, and the MULE box veto turns on and off."""
+    """Read-only MULE-post preflight: both games name the same post records, and the MULE box policy installs and comes off."""
     report['left_terminal_before_posts'] = leave_terminal(0)
     rows0, facts0 = posts_near(0)
     rows1, facts1 = posts_near(1)
@@ -861,7 +855,7 @@ def stage_posts():
     check('post_veto_installed', veto.startswith('SHELFMOVE veto on'))
     off = shelfmove(0, 'off')
     report['post_off_line'] = off
-    check('post_veto_off_observing', off == 'SHELFMOVE observing (veto off)')
+    check('post_hook_off', off.startswith('SHELFMOVE off'))
     if not (POST_PAD and os.environ.get('SHELFMOVES_POST_STANCE')):
         live.skip('post_take', 'needs SHELFMOVES_POST_PAD and SHELFMOVES_POST_STANCE: no MULE-post menu stance is assumed')
         return

@@ -576,45 +576,6 @@ std::optional<Request> Core::give(uint64_t slot,const std::string& to,const std:
     en.opTag=send(q,Pending{});Request r=out_.requests.back();out_.requests.resize(n);
     return r;
 }
-std::vector<Request> Core::storageMoves(const Tick& in){
-    std::vector<Request> requests;
-    // A menu is not a load. Never reuse a mapping across a world/load/account change before hello reconciles it.
-#ifndef MUTANT_CASELEDGER_STORAGE_READY
-    if(!primed_||helloPending_||!on_||me_.empty())return requests;
-#endif
-#ifndef MUTANT_CASELEDGER_STORAGE_WORLD
-    if(in.account!=me_||!in.world||in.world!=world_||in.loads!=loads_)return requests;
-#endif
-    now_=in.now;
-    for(const auto& r:in.records){
-        auto l=locals_.find(r.slot);
-        if(l==locals_.end()||l->second.dead)continue;
-#ifndef MUTANT_CASELEDGER_STORAGE_IDENTITY
-        if(l->second.hash!=r.hash||l->second.index!=r.index)continue;
-#endif
-        auto e=cases_.find(l->second.id);if(e==cases_.end())continue;
-        auto& en=e->second;const auto& c=en.c;
-        if(en.slot!=r.slot)continue;
-#ifndef MUTANT_CASELEDGER_STORAGE_PENDING
-        if(en.opTag||now_<en.retryAt)continue;
-#endif
-#ifndef MUTANT_CASELEDGER_STORAGE_OTHER
-        if(c.holder!=me_)continue;
-#endif
-        if(c.where!="porter"&&!stored(c.where))continue;
-        const auto where=placeOf(r);const auto storage=storageOf(r);
-        Request q;
-        if(stored(where)&&(c.where!=placeName(where)||c.carrier!=storage)){
-            q=base(Op::Put,en);q.where=placeName(where);q.carrier=storage;q.at=in.porter;q.area=in.area;
-        }else if(stored(c.where)&&where==OnPorter&&r.carrier==cargo::CarrierPlayer)q=base(Op::Take,en);
-        else continue;   // previews, unchanged records, ground staging and vanished records report nothing
-#ifndef MUTANT_CASELEDGER_STORAGE_UNREPORTED
-        const size_t n=out_.requests.size();en.opTag=send(q,Pending{});
-        requests.push_back(out_.requests.back());out_.requests.resize(n);
-#endif
-    }
-    return requests;
-}
 
 // A give the server refused (409: the case is not where this game believed; 403: the receiver is too far, or the case is not
 // the giver's; 404: no such case). The case stays on the giver's back; he is told once per refusal.

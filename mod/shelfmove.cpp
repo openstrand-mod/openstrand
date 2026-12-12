@@ -67,22 +67,6 @@ Outcome judge(const Move_& m,const Policy& policy){
 #endif
     return o;
 }
-bool Mode::needed() const {
-#ifdef MUTANT_SHELFMOVE_OBSERVER_OFF
-    return bool(policy);
-#else
-    return observing||bool(policy);
-#endif
-}
-Mode Mode::withoutVeto() const {
-#ifdef MUTANT_SHELFMOVE_OFF_UNHOOKS
-    return {};
-#elif defined(MUTANT_SHELFMOVE_OFF_VETO)
-    return *this;
-#else
-    return {observing,nullptr};
-#endif
-}
 Policy vetoMask(uint32_t mask){
     return [mask](const Move_&,const Verdict& v){
 #ifdef MUTANT_SHELFMOVE_MASK
@@ -122,7 +106,8 @@ std::string verify(const discovery::Sampler& s){return checked.verify(s,pins());
 const std::vector<codepins::Pin>& pinTable(){return pins();}
 #ifdef _WIN32
 namespace {
-std::shared_ptr<const Mode> state=std::make_shared<Mode>();
+struct State { Policy policy; };
+std::shared_ptr<const State> state=std::make_shared<State>();
 std::atomic<bool> hooked{false};std::atomic<uint64_t> nMoves{0},nTouched{0},nVetoed{0},nUnread{0},nBox[BoxCount];
 uint64_t image=0;discovery::Sampler* reader=nullptr;uint8_t* trampolinePiece=nullptr;
 codepatch::Group entries("shelfmove");
@@ -142,7 +127,7 @@ bool readMove(uint64_t list,uint64_t dst,Move_& m){
 }
 uint64_t hook(void* list,void* dst,void* extra){
     ++nMoves;const auto st=std::atomic_load(&state);
-    if(st->needed()&&list){
+    if(st->policy&&list){
         Move_ m;
         if(!readMove(reinterpret_cast<uint64_t>(list),reinterpret_cast<uint64_t>(dst),m))++nUnread;   // an unreadable move is the game's own
         else{
@@ -172,14 +157,9 @@ void install(discovery::Sampler& s,Policy policy){
     }
     setPolicy(std::move(policy));
 }
-void observe(discovery::Sampler& s){
-    install(s,std::atomic_load(&state)->policy);
-    auto next=std::make_shared<Mode>(*std::atomic_load(&state));next->observing=true;
-    std::atomic_store(&state,std::shared_ptr<const Mode>(next));
-}
-void uninstall(){if(!hooked.exchange(false))return;std::atomic_store(&state,std::make_shared<const Mode>());entries.restore();}   // the trampoline stays: a move may be returning through it
+void uninstall(){if(!hooked.exchange(false))return;setPolicy(nullptr);entries.restore();}   // the trampoline stays: a move may be returning through it
 bool installed(){return hooked.load();}
-void setPolicy(Policy p){auto s=std::make_shared<Mode>(*std::atomic_load(&state));s->policy=std::move(p);std::atomic_store(&state,std::shared_ptr<const Mode>(s));}
+void setPolicy(Policy p){auto s=std::make_shared<State>();s->policy=std::move(p);std::atomic_store(&state,std::shared_ptr<const State>(s));}
 Counts counts(){Counts c;c.moves=nMoves;c.touched=nTouched;c.vetoed=nVetoed;c.unread=nUnread;for(unsigned i=0;i<BoxCount;++i)c.byBox[i]=nBox[i];return c;}
 uint64_t hookAddress(){return hooked.load()?reinterpret_cast<uint64_t>(&hook):0;}
 bool addToPost(discovery::Sampler& s,uint64_t bag,const uint8_t guid[16],std::string* why){
@@ -197,7 +177,6 @@ bool addToPost(discovery::Sampler& s,uint64_t bag,const uint8_t guid[16],std::st
 }
 #else
 void install(discovery::Sampler&,Policy){throw std::runtime_error("the cargo menu's move hook requires the game");}
-void observe(discovery::Sampler&){throw std::runtime_error("the cargo menu's move hook requires the game");}
 void uninstall(){}
 bool installed(){return false;}
 void setPolicy(Policy){}
@@ -217,13 +196,7 @@ std::string lab(discovery::Sampler& s,const std::string& args){
         const std::string why=verify(s);
         return why.empty()?"SHELFMOVE verify: ok ("+std::to_string(pinTable().size())+" pins match this image)":"SHELFMOVE verify: "+why;
     }
-    if(cmd=="off"){
-#ifdef _WIN32
-        const auto next=std::atomic_load(&state)->withoutVeto();
-        if(next.needed()){setPolicy(next.policy);return "SHELFMOVE observing (veto off)";}
-#endif
-        uninstall();return "SHELFMOVE off";
-    }
+    if(cmd=="off"){uninstall();return "SHELFMOVE off";}
     if(cmd=="veto"){
         uint32_t mask=0;size_t at=0;std::string bad;
         while(at<rest.size()){const auto j=rest.find(' ',at);const std::string w=rest.substr(at,j==std::string::npos?j:j-at);at=j==std::string::npos?rest.size():j+1;

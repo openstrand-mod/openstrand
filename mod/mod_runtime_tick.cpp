@@ -490,7 +490,6 @@ namespace mod_runtime {
         mod::catchfeed::uninstall();   // the notify's entry back (its trampoline stays mapped for a thread still inside)
         vehicleTackleReset(nullptr);
         mod::gazerhook::uninstall();   // A7 observation (if a lab line installed it): the update detour back, queued events dropped
-        mod::shelfmove::uninstall();   // ledger observation and any lab veto out before the sampler goes
         if(mod::warshell::installed())mod::warshell::uninstall();   // the launcher fire's observation detour back (war_shells)
         if(mod::throwsend::installed())mod::throwsend::uninstall();   // the throwable ejector's observation detour back (throw_send)
         stopHandPrompt("shutdown",mod::nowMs());

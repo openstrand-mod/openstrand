@@ -149,10 +149,6 @@ public:
     // One call per game tick; returns everything that is due, including what the answers and feeds since the last tick
     // asked for.
     Output tick(const Tick&);
-    // During a terminal/menu gate: only report actual storage transitions of already mapped cases held by this account.
-    // No game actions, creation, disappearance, load reconciliation or reporting of feasibility probes. Normal tick
-    // remains gated. The caller sends these requests through the ordinary courier and replies through reply().
-    std::vector<Request> storageMoves(const Tick&);
     // The server answered request `tag` (status 0: no answer).
     void reply(uint64_t tag,int status,const std::string& body,uint64_t now);
     void feed(const Feed&,uint64_t now);
