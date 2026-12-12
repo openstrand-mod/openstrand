@@ -306,8 +306,19 @@ ordertimers-test: build/ordertimers-test
 	./build/ordertimers-test
 	python3 -B mutants.py --sources "$(ORDERTIMERS_SRC)" --prefix build/mutant-ordertimers- $(ORDERTIMERS_MUTANTS)
 test: ordertimers-test
+MISSIONSTART_SRC = missionstart_test.cpp missionstart.cpp discovery.cpp
+MISSIONSTART_MUTANTS = MISSIONSTART_ALLOWLIST MISSIONSTART_RATE MISSIONSTART_BOUNDS MISSIONSTART_PINS MISSIONSTART_RING
+build/missionstart-test: $(MISSIONSTART_SRC) missionstart.h codepins.h discovery.h safecopy.h | build
+	$(CXX) $(FLAGS) -pthread $(MISSIONSTART_SRC) -o $@
+.PHONY: missionstart-test
+missionstart-test: build/missionstart-test
+	./build/missionstart-test
+	python3 -B mutants.py --sources "$(MISSIONSTART_SRC)" --prefix build/mutant-missionstart- $(MISSIONSTART_MUTANTS)
+test: missionstart-test
 SRC += mod_runtime_storysmall.cpp ordergate.cpp orderhide.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
 HEADERS += ordergate.h orderhide.h titleflow.h settingsmatch.h subrelay.h ../world/orderflags.h
+SRC += missionstart.cpp
+HEADERS += missionstart.h
 ORDERGATE_SRC = ordergate_test.cpp ordergate.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
 ORDERGATE_MUTANTS = ORDERGATE_OWN ORDERGATE_OFF ORDERGATE_STANDARD ORDERGATE_WIDE ORDERGATE_HELD ORDERGATE_MINE ORDERGATE_AGE ORDERGATE_RELEASE ORDERGATE_LOSER ORDERGATE_RENEW ORDERGATE_WIDE_ZERO ORDERGATE_WIDE_SUSPEND ORDERGATE_WIDE_EXTEND ORDERGATE_WIDE_CAP ORDERGATE_COUNT_STORY ORDERGATE_CLEAR ORDERFLAGS_STALE ORDERFLAGS_FIRST
 build/ordergate-test: $(ORDERGATE_SRC) ordergate.h codepins.h discovery.h groupevents.h codepatch.h ../world/orderflags.h | build

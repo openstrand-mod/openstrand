@@ -267,6 +267,28 @@ class Parsers(unittest.TestCase):
         self.assertNotIn('story_timers', smoke.BARE_OFF)
         self.assertNotIn('group_orders', smoke.BARE_OFF)
 
+    def test_mission_start_probe_setting(self):
+        """ORDERTIMERS_PROBE=1 sets the lab probe key on both copies and copies its MSTART lines into the report."""
+        with mock.patch.dict(os.environ, {}, clear=False):
+            for key in list(os.environ):
+                if key.startswith('ORDERTIMERS_'):
+                    del os.environ[key]
+            self.assertFalse(smoke.settings()['probe'])
+        with mock.patch.dict(os.environ, {'ORDERTIMERS_PROBE': '1'}, clear=False):
+            self.assertTrue(smoke.settings()['probe'])
+        config = {}
+        smoke.configure(config, 0, dict(probe=True))
+        self.assertTrue(config.get('lab_mission_start_probe'))
+        config = {}
+        smoke.configure(config, 0, dict(probe=False))
+        self.assertNotIn('lab_mission_start_probe', config)
+        self.assertEqual(smoke.mstart_lines('noise\nMSTART transition mission=270\nMSTART counters detail=1\n'),
+                         ['MSTART transition mission=270', 'MSTART counters detail=1'])
+        self.assertEqual(smoke.mstart_lines(''), [])
+        plan = json.loads(run('example', '--dry', ORDERTIMERS_PROBE='1').stdout)
+        self.assertIn('lab_mission_start_probe', plan['config_keys'])
+        self.assertTrue(plan['settings']['probe'])
+
     def test_depart_point_and_its_settings(self):
         self.assertEqual(smoke.depart_point(native.LAKE_KNOT_CITY, 150), [2587.29, 1863.84, 228.63])
         with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_DEPART_M': '150'}, clear=False):

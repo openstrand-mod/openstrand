@@ -9,6 +9,9 @@ through the timer's own SetCurTime (`TIMERS set ... (SetCurTime called)`), the t
 server (`GET /coop/events`, kind `timer`) with a fresh age. Usage: ordertimers_smoke.py TAG [--dry|--plan]
 (dskit smoke ordertimers TAG).
 
+`ORDERTIMERS_PROBE=1` also sets the mod's read-only `lab_mission_start_probe` on both copies and copies every
+`MSTART` line each copy wrote into the report (`mstart`).
+
 The order. Only one timed order with a validated native id is used: display no. 38, `[URGENT] Emergency
 Provisions Delivery: South Knot City`, a 20-minute main story order whose native mission is 0x10e (270). The display
 number/native-id pair comes from the private research order book (2026-12-05; it maps display no. 38 to 0x10e
@@ -102,6 +105,11 @@ def parse_baseline(text):
     raise ValueError('ORDERTIMERS_SAVE: NAME, or NAME --only SAVE (letters, digits, underscore, dot or dash)')
 
 
+def mstart_lines(text):
+    """The lab mission start probe's lines (MSTART) in one copy's log, in order."""
+    return [line for line in (text or '').splitlines() if line.startswith('MSTART')]
+
+
 def settings():
     """The scenario's inputs and waits from the environment; invalid values are refused before any live action."""
     key = os.environ.get('ORDERTIMERS_ORDER', DEFAULT_ORDER).strip()
@@ -140,6 +148,7 @@ def settings():
     bare = os.environ.get('ORDERTIMERS_BARE', '') == '1'
     if bare and start_mode != 'native':
         raise ValueError('ORDERTIMERS_BARE needs ORDERTIMERS_START=native (a control of the game\'s own order start)')
+    probe = os.environ.get('ORDERTIMERS_PROBE', '') == '1'
     walk = float(os.environ.get('ORDERTIMERS_WALK_S', '0'))
     if not 0 <= walk <= 240:
         raise ValueError('ORDERTIMERS_WALK_S must be 0..240')
@@ -171,7 +180,7 @@ def settings():
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
                 read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart,
                 walk_s=walk, walk_key=walk_key, goto=goto, arrive_wait_s=arrive_wait,
-                bare=bare)
+                bare=bare, probe=probe)
 
 
 def parse_point(text):
@@ -689,6 +698,19 @@ def read_views(live):
     return out
 
 
+def configure(c, slot, s):
+    """The config of both copies: group play, the timers and, with ORDERTIMERS_PROBE, the read-only mission start probe."""
+    c.update(group_orders=True, share_story_cases=True, case_ledger=True, story_timers=True, strand_notices=True)
+    if s.get('probe'):
+        # Lab only: read-only detours on the mission start transition; the mod writes no game memory for it.
+        c.update(lab_mission_start_probe=True)
+    if s.get('bare'):
+        # Control (opt-in): the order's own start with every story-sharing feature off, so a fact or timer the game
+        # leaves unset is the game's, not ours. story_timers and group_orders stay on: they only read until a countdown
+        # runs.
+        c.update({key: False for key in BARE_OFF})
+
+
 def run():
     tag = sys.argv[1]
     s = settings()
@@ -706,14 +728,6 @@ def run():
         def __init__(self, kind, why, evidence=None):
             self.kind, self.evidence = kind, evidence or {}
             super().__init__(why)
-
-    def configure(c, slot):
-        c.update(group_orders=True, share_story_cases=True, case_ledger=True, story_timers=True, strand_notices=True)
-        if s.get('bare'):
-            # Control (opt-in): the order's own start with every story-sharing feature off, so a fact or timer the game
-            # leaves unset is the game's, not ours. story_timers and group_orders stay on: they only read until a countdown
-            # runs.
-            c.update({key: False for key in BARE_OFF})
 
     def pump(slot):
         texts[slot] = live.log(slot)
@@ -825,7 +839,7 @@ def run():
         return evidence
 
     try:
-        live.setup(configure, baseline=tuple(s['baseline']), launch=False)
+        live.setup(lambda c, slot: configure(c, slot, s), baseline=tuple(s['baseline']), launch=False)
         # Launch one after the other, keeping every log byte: launch_both's `both_shown` poll would consume the early
         # `TIMERS on` and census lines through Live.log's tail.
         for slot in (1, 0):
@@ -1160,6 +1174,16 @@ def run():
         live.ok = False
         live.report['error'] = traceback.format_exc()[-2000:]
     finally:
+        if s.get('probe'):
+            # The lab probe's evidence: every MSTART line each copy wrote, copied before the ending restores the configs
+            # and stops the games.
+            mstart = {}
+            for slot in (0, 1):
+                try:
+                    mstart[f's{slot}'] = mstart_lines(live.log(slot))
+                except Exception as error:
+                    mstart[f's{slot}'] = [('log unreadable: ' + repr(error))[-300:]]
+            live.report['mstart'] = mstart
         runtime.cleanup(mods, originals, check)
         live.report['ending'] = runtime.ending
         live.report['pass'] = bool(live.ok)

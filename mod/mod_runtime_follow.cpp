@@ -133,4 +133,23 @@ namespace mod_runtime {
         if(now>=stepLogAt&&(stepSaid||stepHeard||stepRuns)){stepLogAt=now+60000;
             note(("STEPS handler runs "+std::to_string(stepRuns)+", said "+std::to_string(stepSaid)+", heard "+std::to_string(stepHeard)+", dropped "+std::to_string(stepStream.dropped()+ms::lost())+", unresolved "+std::to_string(stepReader->unresolved())+"\n").c_str());}
     }
+    void Runtime::tickMissionStartProbe(uint64_t now){
+        namespace mp=mod::missionstart;
+        if(!config.labMissionStartProbe||!sampler||!config.gameThread||!dispatchVerified)return;
+        if(!mspTried){
+            mspTried=true;
+            auto why=mp::verify(*sampler);
+            if(why.empty()){try{mp::install(*sampler);mspOn=true;}catch(const std::exception& e){why=e.what();}}
+            mspWhy=why;
+            note(mspOn?"MSTART probe on: the mission start transition is watched (read-only)\n":("MSTART probe not installed: "+why+"\n").c_str());
+        }
+        if(!mspOn)return;
+        for(auto& line:mp::drain())note((line+"\n").c_str());
+        const auto c=mp::counts();
+        const uint64_t total=c.calls[0]+c.calls[1]+c.calls[2];
+        if(total!=mspCounts&&(mspCountersAt==0||now>=mspCountersAt)){
+            mspCounts=total;mspCountersAt=now+2000;
+            note((mp::countersLine(c)+"\n").c_str());
+        }
+    }
 }

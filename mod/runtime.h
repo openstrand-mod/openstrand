@@ -1942,6 +1942,10 @@ struct Runtime final {
     std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;
     std::string stepWhy;bool stepTried=false,stepOn=false;uint64_t stepAt=0,stepSaid=0,stepRuns=0,stepHeard=0,stepLogAt=0;
     void tickSteps(uint64_t now);
+    // missionstart.h: the lab's read-only mission start probe. Its detours push bounded MSTART lines; the game thread
+    // drains them and logs the counters. mspTried/mspOn: the one install attempt; mspCounts: the counters last logged.
+    bool mspTried=false,mspOn=false;std::string mspWhy;uint64_t mspCountersAt=0,mspCounts=0;
+    void tickMissionStartProbe(uint64_t now);
     // storyfacts.h: the story fact mirror. sfReads: the courier's answers.
     std::vector<mod::groupevents::Answer> sfReads;mod::storyfacts::Mirror sfMirror;std::optional<mod::storyfacts::Api> sfApi;std::unique_ptr<mod::storyfacts::Resolver> sfResolver;
     std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0; int sfResolvedTold=-1;uint64_t sfResolvedLogAt=0;

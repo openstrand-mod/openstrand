@@ -140,6 +140,7 @@ namespace mod_runtime {
         TICK_ROW(tickTimers,Game,tickTimers(now)),
         TICK_ROW(tickCutFollow,Game,tickCutFollow(now)),
         TICK_ROW(tickSteps,Game,tickSteps(now)),
+        TICK_ROW(tickMissionStartProbe,Game,tickMissionStartProbe(now)),   // lab only: off unless lab_mission_start_probe
         TICK_ROW(tickStoryFacts,Game,tickStoryFacts(now)),
         TICK_ROW(tickStorySmall,Game,tickStorySmall(now)),
         TICK_ROW(tickHandin,Game,tickHandin()),
@@ -483,7 +484,7 @@ namespace mod_runtime {
     }
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
-        mod::missionsteps::uninstall();mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        mod::missionsteps::uninstall();mod::missionstart::uninstall();mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));
         // Capsules out of the world while their bodies still exist; the camera detours and the save kick's slot back before this module goes.
         try{if(collide&&collideApi)collide->releaseAll(*collideApi);}catch(...){}
         try{mod::ridecam::uninstall();mod::saveguard::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}

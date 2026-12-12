@@ -156,6 +156,7 @@ struct Config {
     bool groupPullFree=false;    // group_pull_free: N assists an active BT struggle before giving blood
     bool achievementGuard=true;  // achievement_guard (on by default): the game's Steam achievements and stats reach Steam in ordinary play and are held back while a test tool is in use and for the session after a spawn, a lab command or god mode (achievements.h)
     bool labGodmode=false;       // lab_godmode (lab, needs puppet_probe): godmode.h on in every settled world
+    bool labMissionStartProbe=false;   // lab_mission_start_probe: read-only detours on the mission start transition, MSTART lines (missionstart.h)
     bool groupRescue=false;      // group_rescue: N gives a downed or caught player within 3 m blood from this porter's (rescue.h)
     bool groupFootpaths=false;   // group_footpaths: the game asks again for other players' walked paths when the server has new ones (groupfootpaths.h)
     bool buildSocial=false;      // build_social: received structures show their builder's name and the server's likes, the game's like history read every 3 s (structure_social.h); with build_received

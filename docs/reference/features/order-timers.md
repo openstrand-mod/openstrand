@@ -128,6 +128,45 @@ With two players on one group server in one order that has a timer (a timed deli
 5. The leader's time runs out: the order fails in both games (the follower's timer ends with his, not before).
 6. A timer of an order done alone is not touched and not said.
 
+## The mission start probe (lab)
+
+`lab_mission_start_probe` (off by default, lab only) installs read-only detours on the three functions of the mission
+start transition after their pinned prologues match this build, and logs bounded `MSTART` lines. Each detour reads the
+arguments and structures below, then runs the original code unchanged; it never writes to the game.
+
+| Function | RVA | Arguments |
+|---|---|---|
+| Ready-to-Progress start transition | `0x33481f0` | `rcx` = instance |
+| Progress half, called from `0x33481f0+0x302` | `0x3348980` | `rcx` = the same instance |
+| StartScript runner | `0x33a6770` | `rcx` = graph cache `*(S+0x30)`, `rdx` = mission record |
+
+Instance at `+0x08` its resource, `+0x10` its record, `+0x20` u16 instance flags. Record at `+0x00` the resource,
+`+0x08` the instance, `+0x2a` u8 result, `+0x2c` u16 state, `+0x30` u32 flags, `+0x38` u64 mission id.
+`DSMainMissionResource+0x130` is the ProgressFact; its virtual `+0x160` is `mov rax,[rcx+0x130]; ret`, so the probe
+reads `+0x130` directly. A BooleanFact's ObjectUUID is its 16 bytes at `+0x08`; the FactDatabase pointer is
+`*(image+0x5794720)`. The graph cache has its slot array at `+0x08` and u32 slot count at `+0x14`; a 0x18-byte slot
+holds u32 used at `+0x00`, u64 mission id at `+0x08` and graph at `+0x10`; the graph's StartScript programs are at
+`+0x08` and `+0x10`.
+
+Only an allowlist of mission ids (270 by default) is logged in detail; other ids are counted. One detailed line per
+function and mission is written per second; the ring holds at most 256 lines.
+
+- `MSTART transition mission=270 state=4 result=2 flags=0x0 iflags=0x1`
+- `MSTART progress ... progress_fact=0x... fact_uuid=7a8578dd-e7ec-4a44-9b33-c21ebe241597 fact_db=1`
+- `MSTART programs ... found=1 graph=0x... prog1=0x... prog2=0x0`
+- `MSTART counters transition=1 progress=1 programs=1 detail=3 other=0 limited=0 ring_dropped=0`
+- `MSTART probe not installed: <why>`: a pinned prologue did not match; the probe is off.
+
+`ORDERTIMERS_PROBE=1` in the kit smoke sets the key on both copies and copies every `MSTART` line into the report
+(`mstart`). The live command is
+`ORDERTIMERS_PROBE=1 ORDERTIMERS_ARRIVE_WAIT_S=30 ORDERTIMERS_START_WAIT_S=60 ORDERTIMERS_START=native dskit smoke ordertimers TAG`.
+
+What the lines mean for order 38: `transition` and `progress` lines show that the Ready-to-Progress transition ran;
+`progress_fact` and `fact_db` show what the progress write had to work with. `programs` with `found=0` means the graph
+cache has no entry for mission 270, so no StartScript can run; `found=1 prog1=0 prog2=0` means the graph exists but
+holds no start program; `found=1` with a non-null program means the StartScript ran. No lines at all means the
+transition never ran or the probe was not installed (`MSTART probe not installed`).
+
 ## Tests
 
 `ordertimers_test.cpp` (fake memory: reader, census counts, pins, wire, election, a follower's authority including the ahead

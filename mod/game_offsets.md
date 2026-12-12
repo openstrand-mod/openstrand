@@ -2054,6 +2054,13 @@ a mismatched record/context. These alternatives remain unknown. Once the mission
 the separate bomb/tar-scene guards above determine whether timer 1 starts; travel cannot repair missing start
 facts by replaying the Ready transition.
 
+**Probe offsets (ours, static 2026-12-12).** The lab probe (`lab_mission_start_probe`, `MSTART`) reads these fields
+from the same functions: instance `I` at `+0x08` its resource, `+0x10` its record and `+0x20` u16 flags; record `R` at
+`+0x2a` u8 result, `+0x2c` u16 state, `+0x30` u32 flags and `+0x38` u64 mission id; `DSMainMissionResource+0x130` the
+ProgressFact whose virtual `+0x160` (`0x2f6c680`) is `mov rax,[rcx+0x130]; ret`; the FactDatabase global
+`image+0x5794720`; the graph cache's slot array at `+0x08`, u32 count at `+0x14`, and 0x18-byte slots (u32 used, u64
+mission id at `+0x08`, graph at `+0x10`); the graph's StartScript programs at graph `+0x08` and `+0x10`.
+
 ## Story cutscene follow and the mission handler
 
 **Evidence:** Static, read-only: each pinned function and layout below was matched byte for byte against the pinned executable (2026-12-09 and 2026-12-10). The addresses and layouts are from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/story_jump.cpp`, `cut_follow.cpp`, `mission_watch.cpp`; see [CREDITS.md](../CREDITS.md)), same build. **Live: not yet**; the checks are in [Cutscene follow](../docs/reference/features/cutscene-follow.md#live-checks) and [Mission steps](../docs/reference/features/story-steps.md#live-checks).
