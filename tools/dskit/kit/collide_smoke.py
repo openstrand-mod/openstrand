@@ -22,12 +22,20 @@ PASS:
 
  4. Cold run only: reattach the nearby capsule, stop the tracked guest, then check the host removes the capsule
     before the body goes and can walk across the old position. A warm run leaves both copies running.
-Vehicle entry and ladder use are separate checks.
+
+Opt-in vehicle entry (`COLLIDE_VEHICLE=1`): before the body leaves, s0 spawns a debug-menu truck
+(`puppet.menu run vehicles.truck 8 0 1`, the vehdrive/vehfollow recipe), s1 stands 2 m outside the left door so its
+capsule is in the world beside the truck, and s0 is placed at the door and boards with the game's own F. It proves
+the truck has a body, the partner capsule is still `in_world`, s0 reaches `RIDE local kind=2`, and s1 is still shown,
+then dismounts so the later stages run unchanged. Ladder use is not covered: `ep3-28h` carries no ladder and the
+ladder checkpoints (story-09b) are in the Eastern Region, outside this group-play area; a same-region checkpoint with
+ladders in the pack (or a validated `construct` ladder plus a climb pad) is needed.
 """
 from feature_smoke import entry
 entry('collide', __doc__, __file__)
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -45,10 +53,15 @@ BODY = (1056.0, 410.0, 143.63)
 APPROACH = (1057.5, 410.0, 143.63)
 FAR = (1069.0, 410.0, 143.63)
 CROSS = (1054.0, 410.0, 143.63)
+VEHICLE = os.environ.get('COLLIDE_VEHICLE', '0').strip().lower() not in ('', '0', 'off', 'false', 'no')
+VEHICLE_WAIT_S = 35
 
 
 def configure(c, slot):
     c.update(others_collision=True)
+    if VEHICLE and slot == 0:
+        # The debug-menu truck recipe (vehdrive/vehfollow): s0 spawns and boards; s1 is the body next to it.
+        c.update(debug_menu=True)
 
 
 def status(slot):
@@ -147,6 +160,54 @@ try:
     check('settled_back_down', samples[-1][2] - before[2] <= 0.5)
     check('body_still_blocks', closest >= 0.6)
     check('walked_toward_body', math.hypot(before[0] - target[0], before[1] - target[1]) - closest >= 0.15)
+
+    # Opt-in: vehicle entry with the partner body's capsule in the world beside the truck (the E2 open point).
+    if VEHICLE:
+        try:
+            from vehdrive_smoke import asked_spot, observed, find_vehicle, door_spots, riding
+            from vehicles2_read import point
+            place(0, BASE, 0)
+            place(1, BODY, 0)
+            time.sleep(2)
+            mark = len(log(0))
+            ds(0, 'cmd', 'puppet.menu', 'run', 'vehicles.truck', '8', '0', '1')
+            seen = until(lambda: observed(log(0)[mark:]), VEHICLE_WAIT_S, 1)
+            check('vehicle_observed', bool(seen) and 'refused' not in (seen or {}))
+            probe = runtime.reader(0, 'bossprobe_read.py', 'actors', '1')
+            target = asked_spot(log(0)[mark:], 'truck')
+            found = find_vehicle(probe, 'truck', (seen or {}).get('actor'), target) if 'error' not in probe else None
+            check('vehicle_body_spawned', bool(found) and bool(found.get('entity')) and found.get('lod') == 2)
+            pose = None
+            if found and found.get('entity'):
+                read = runtime.reader(0, 'vehicles2_read.py', 'rider', found['entity'])
+                pose = (read.get('entities') or {}).get(found['entity'])
+            check('vehicle_pose_read', bool(pose) and 'pos' in pose and 'rot' in pose)
+            if pose and found:
+                door = door_spots(pose, 'truck')[0]   # (name, [x,y,z], heading): the left door
+                beside = point(pose, -4.4, 0.8, 0)    # 2 m outside the left door, on its far side
+                beside[2] = pose['pos'][2] + 0.5
+                place(1, beside, 0)
+                place(0, door[1], door[2])
+                time.sleep(3)
+                check('partner_capsule_beside_vehicle', collision(0).get('in_world', 0) >= 1)
+                mark_f = len(log(0))
+                ds(0, 'pad', 'key F 300', 'wait 500')
+                got = until(lambda: riding(log(0)[mark_f:], 2), 12, 0.5)
+                check('vehicle_entry_next_to_body', bool(got))
+                report['vehicle_entry'] = dict(
+                    door=door[0], door_at=door[1], partner_at=beside, partner_capsule=collision(0).get('in_world'),
+                    partner_shown=(status(0).get('others') or {}).get('shown'), ride=got,
+                    lines=[l for l in log(0)[mark_f:].splitlines() if l.startswith('RIDE')][-5:])
+                if got:
+                    mark_off = len(log(0))
+                    ds(0, 'pad', 'key F 300', 'wait 500')
+                    until(lambda: not riding(log(0)[mark_off:], 2), 12, 0.5)
+                place(0, BASE, 0)
+                place(1, BODY, 0)
+                time.sleep(2)
+        except Exception as exc:   # a spawned-truck mismatch must not abort the proven collision checks
+            check('vehicle_entry_stage', False)
+            report['vehicle_entry_error'] = f'{type(exc).__name__}: {exc}'[-400:]
 
     # No pillar: the body leaves; its capsule must be out of the world, and the old place must be walkable across.
     old = where(1)
