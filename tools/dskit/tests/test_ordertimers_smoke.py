@@ -265,6 +265,7 @@ class Parsers(unittest.TestCase):
             for key in smoke.BARE_OFF:
                 self.assertIn(f'"{key}"', text, key)
         self.assertNotIn('story_timers', smoke.BARE_OFF)
+        self.assertNotIn('group_orders', smoke.BARE_OFF)
 
     def test_depart_point_and_its_settings(self):
         self.assertEqual(smoke.depart_point(native.LAKE_KNOT_CITY, 150), [2587.29, 1863.84, 228.63])

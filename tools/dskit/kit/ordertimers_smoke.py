@@ -200,8 +200,9 @@ def depart_point(sender, metres):
 
 WALK_CHUNK_MS = 10000
 # ORDERTIMERS_BARE: the story-sharing features a bare control run turns off (each is a config key of the mod).
-BARE_OFF = ('group_orders', 'share_story_cases', 'case_ledger', 'story_facts', 'story_steps', 'order_gate',
-            'order_hide', 'cutscene_follow')
+# group_orders stays on with story_timers: the timers feature says nothing without it (b7-bare14).
+BARE_OFF = ('share_story_cases', 'case_ledger', 'story_facts', 'story_steps', 'order_gate', 'order_hide',
+            'cutscene_follow')
 
 
 def carried_at(data, mission):
@@ -707,7 +708,8 @@ def run():
         c.update(group_orders=True, share_story_cases=True, case_ledger=True, story_timers=True, strand_notices=True)
         if s.get('bare'):
             # Control (opt-in): the order's own start with every story-sharing feature off, so a fact or timer the game
-            # leaves unset is the game's, not ours. story_timers stays on: it only reads until a countdown runs.
+            # leaves unset is the game's, not ours. story_timers and group_orders stay on: they only read until a countdown
+            # runs.
             c.update({key: False for key in BARE_OFF})
 
     def pump(slot):
