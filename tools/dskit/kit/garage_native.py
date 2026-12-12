@@ -590,14 +590,34 @@ def close_menu(live, slot, line, max_esc=MAX_ESC):
     raise NativeStop('menu_not_closed', f'the terminal did not close in {max_esc} ESC steps', {'line': (line or '')[:1000]})
 
 
-def _wait_receipt(capture, slot, before, stage, timeout=20.0, interval=1.0):
-    """Poll the read-only capture until the exact receipt passes/fails or the bound expires."""
-    deadline = time.monotonic() + timeout
+def garage_brief(doc):
+    """A compact garage state for the report: status bits, state byte and the two slots' actor ids."""
+    g = garage_of(doc) or {}
+
+    def slot(name):
+        v = g.get(name) or {}
+        return dict(read=v.get('read'), actorId=v.get('actorId'), kind=v.get('kind')) if _present(v) else None
+    census = (doc.get('census') or {}).get('actors') if isinstance(doc, dict) else None
+    return dict(manager=bool(g.get('managerKnown')), status=g.get('status'), declared=bool(g.get('storingDeclared')),
+                state=g.get('stateByte'), lift=slot('lift'), storing=slot('storing'),
+                census=len(census) if isinstance(census, list) else None)
+
+
+def _wait_receipt(capture, slot, before, stage, timeout=20.0, interval=1.0, timeline=None):
+    """Poll the read-only capture until the exact receipt passes, a precondition skips, or the bound expires.
+
+    A failing read is not final: the game's store/retrieve runs over several frames (the lift moves), so a fail is
+    only the verdict once the bound has expired. TIMELINE (a list) receives each poll's compact garage state."""
+    started = time.monotonic()
+    deadline = started + timeout
     last, verdict = None, None
     while True:
         last = capture(slot)
         verdict = receipt_verdict(before, last, stage)
-        if verdict['status'] in ('pass', 'fail', 'skip') or time.monotonic() >= deadline:
+        if timeline is not None:
+            timeline.append(dict(t=round(time.monotonic() - started, 1), verdict=verdict['status'],
+                                 **garage_brief(last)))
+        if verdict['status'] in ('pass', 'skip') or time.monotonic() >= deadline:
             return last, verdict
         time.sleep(interval)
 
@@ -649,12 +669,13 @@ def run_stage(live, slot, stage, capture, settings=None, receipt_timeout=20.0):
         result['evidence'] = evidence
         return result
     close_menu(live, slot, line)
-    after, receipt = _wait_receipt(capture, slot, before, stage, timeout=receipt_timeout)
+    timeline = []
+    after, receipt = _wait_receipt(capture, slot, before, stage, timeout=receipt_timeout, timeline=timeline)
     flow_evidence = flow.evidence()
     flow_evidence.update(status='pass', kind='exact_native_action',
                          why='the Vehicle sub-page was open and the exact configured row was selected')
     evidence.update(menu=menu.evidence(), vehicle=flow_evidence, native_identity=identity,
-                    before=before, after=after)
+                    before=before, after=after, garage_before=garage_brief(before), garage_timeline=timeline)
     result = stage_verdict(stage, receipt, flow_evidence)
     result['evidence'] = evidence
     return result

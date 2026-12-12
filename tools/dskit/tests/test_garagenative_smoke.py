@@ -250,7 +250,7 @@ class Recipe(unittest.TestCase):
         other['garage']['storing']['guid'] = [7] * 16
         live = FakeLive(STORE_LINES)
         report = live.report
-        result = smoke.run_recipe(live, 0, Captures(self.lift, other), self.settings, report)
+        result = smoke.run_recipe(live, 0, Captures(self.lift, other), self.settings, report, receipt_timeout=0.3)
         self.assertEqual(result['status'], 'fail')
         self.assertEqual(report['store']['receipt']['status'], 'fail')
         self.assertNotIn('retrieve', report)
@@ -263,13 +263,29 @@ class Recipe(unittest.TestCase):
         live = FakeLive(STORE_LINES + RETRIEVE_LINES)
         report = live.report
         result = smoke.run_recipe(live, 0, Captures(self.lift, self.stored, self.stored, other),
-                                  self.settings, report)
+                                  self.settings, report, receipt_timeout=0.3)
         self.assertEqual(result['status'], 'fail')
         self.assertEqual(report['retrieve']['receipt']['status'], 'fail')
         self.assertTrue(live.checks['store_pass'])
         self.assertFalse(live.checks['retrieve_pass'])
         self.assertFalse(live.checks['acceptance_pass'])
         self.assertFalse(live.ok)
+
+    def test_a_store_still_settling_is_polled_until_it_passes_and_the_timeline_is_kept(self):
+        settling = copy.deepcopy(self.stored)
+        settling['garage']['storingDeclared'] = False   # the lift still moving: not declared yet
+        settings = dict(self.settings, retrieve_label=None, retrieve_confirm=None)
+        live = FakeLive(STORE_LINES)
+        report = live.report
+        with mock.patch.object(gn.time, 'sleep', lambda _s: None):
+            smoke.run_recipe(live, 0, Captures(self.lift, settling, settling, self.stored), settings, report,
+                             receipt_timeout=30.0)
+        store = report['store']
+        self.assertEqual(store['receipt']['status'], 'pass')
+        self.assertEqual([p['verdict'] for p in store['garage_timeline']], ['fail', 'fail', 'pass'])
+        self.assertEqual([p['declared'] for p in store['garage_timeline']], [False, False, True])
+        self.assertTrue(store['garage_before']['lift'])
+        self.assertTrue(live.checks['store_pass'])
 
     def test_a_store_pass_without_a_retrieve_label_is_a_documented_skip(self):
         live = FakeLive(STORE_LINES)

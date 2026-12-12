@@ -87,6 +87,7 @@ def stage_report(result):
         flow={key: flow.get(key) for key in ('status', 'kind', 'why', 'selected_label', 'identity', 'scrolls',
                                              'aborted', 'rows', 'dialogs')},
         native_identity=evidence.get('native_identity'),
+        garage_before=evidence.get('garage_before'), garage_timeline=(evidence.get('garage_timeline') or [])[-40:],
         garage_rows=[row.get('text') for row in (evidence.get('menu') or {}).get('rows') or []],
         vehicle_rows=(evidence.get('vehicle') or {}).get('rows') or [])
 
