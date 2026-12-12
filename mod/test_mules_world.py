@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 from fakeworld import free_port, Game, KEY, oracle_for, others, run, wait_ready
+from mutants import parallel
 
 ROOT=Path(__file__).resolve().parent
 KEYS=(11,12,13,14)
@@ -89,9 +90,37 @@ def world_mules(library,world):
             wakes=state(a,KEYS[0])['wakes'];a.place((192,-200,0))
             oracle(run(games,30,lambda:all(not state(a,k)['asleep'] and not state(a,k)['followed'] for k in KEYS+(15,))),('Ann\'s slept copies were not woken when she went far',[(k,state(a,k)) for k in KEYS],a.log()[-1500:]))
             oracle(state(a,KEYS[0])['wakes']>=wakes+len(KEYS),('Ann\'s copies were not woken by the release',wakes,state(a,KEYS[0])))
-            # She comes back to the edge of the camp: they are slept again (Bob holds every one).
+            # She comes back to the edge of the camp: they are slept again (Bob holds every one). Bob's game may still be
+            # processing her far place from the leg above; when it reaches him he lets the camp go and takes it again,
+            # and every epoch moves. Wait for both the hand-back and a stable epoch set (the same epochs for a whole
+            # second of ticks): a re-take after a same-epoch tie is held by the camp's flap window, up to a minute.
             a.place((192,40,0))
-            oracle(run(games,30,bobs),('the camp did not go back to Bob\'s authority with Ann asleep',[(k,state(a,k),state(b,k)) for k in KEYS]))
+            settle={'epochs':None,'ticks':0}
+            def back():
+                cur={k:state(b,k)['epoch'] for k in KEYS}
+                if bobs() and cur==settle['epochs']:settle['ticks']+=1
+                else:settle['epochs'],settle['ticks']=cur,0
+                return bobs() and settle['ticks']>=100
+            oracle(run(games,75,back),('the camp did not settle back to Bob with Ann asleep',[(k,state(a,k),state(b,k)) for k in KEYS],b.log()[-1500:]))
+            # Leave the actors' KeepM (140 m), but stay within Bob's OtherM (250 m): only Ann retires the keys.
+            # Beyond OtherKeepM (280 m) BOTH games stop following, so there is no active epoch left to test.
+            epochs={k:state(b,k)['epoch'] for k in KEYS}
+            a.place((192,-50,0))
+            def departed():
+                # Retired: Ann's table no longer has the key (holder 0), so the epoch she kept is in its retired
+                # record and the return below comes back at Bob's unchanged epoch. Waiting for that (the tick after
+                # the last follow, when keep retires it) is what exercises the same-epoch return path.
+                return all(not state(a,k)['followed'] and not state(a,k)['asleep'] and state(a,k)['holder']==0 and state(a,k)['epoch']==0
+                           and state(b,k)['followed'] and state(b,k)['holder']==2 and state(b,k)['epoch']==epochs[k] for k in KEYS)
+            oracle(run(games,15,departed),('only Ann must retire the keys while Bob retains the epochs',[(k,state(a,k),state(b,k)) for k in KEYS]))
+            # The world list goes on the tick she stops following; the authority table keeps the keys until its
+            # keep (every 200 ms) runs with them absent. Hold her here a second so that retirement happens (the
+            # state's holder cannot show it once the world list is gone): the return then has to restore the
+            # retired epoch and adopt Bob's unchanged one.
+            run(games,1)
+            a.place((192,40,0))
+            oracle(run(games,15,lambda:bobs() and all(state(a,k)['epoch']==epochs[k] and state(b,k)['epoch']==epochs[k] for k in KEYS)),
+                   ('Ann must adopt Bob at his unchanged epoch',epochs,[(k,state(a,k),state(b,k)) for k in KEYS]))
             # Bob's game ends: Ann is alone, every MULE of her world (four slept copies) awake and native, nothing followed.
             wakes=state(a,KEYS[0])['wakes'];slept=sum(state(a,k)['asleep'] for k in KEYS)
             oracle(slept==len(KEYS),('Ann\'s four copies are asleep before Bob leaves',[state(a,k) for k in KEYS]))
@@ -115,8 +144,9 @@ if __name__=='__main__':
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
-        # The mutant: a game that stops following a MULE forgets it slept (never woken).
-        r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-worldmules-forget.so'),'world'],capture_output=True,text=True,timeout=400)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-worldmules-forget.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-worldmules-forget.so')
+        def mutant(library):
+            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/library),'world'],capture_output=True,text=True,timeout=400)
+            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED',library,r.returncode,r.stderr[-800:])
+            print('KILLED',library)
+        for _ in parallel(mutant,['fake-worldmules-forget.so','fake-worldmules-epoch.so']):pass
         print('The world\'s camp MULEs in the fake world through openstrand-server: each MULE has one authority, awake there and asleep elsewhere, put at its authority\'s place; a far player follows nothing; a hand-over; a game that ends wakes every MULE')

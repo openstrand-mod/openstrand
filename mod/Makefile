@@ -720,6 +720,9 @@ build/fake-drive-vitals-debug-only.so: $(SRC) $(HEADERS) | build
 # The world's MULEs with a slept copy forgotten when it is no longer followed (test_mules_world.py must fail on it).
 build/fake-worldmules-forget.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_WORLDMULES_FORGET_SLEPT -fPIC -shared $(SRC) -o $@
+# A returning copy refuses the still-active owner's unchanged epoch.
+build/fake-worldmules-epoch.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_AUTHORITY_UNOWNED_EPOCH -fPIC -shared $(SRC) -o $@
 # Timefall wear with any difference followed, not only one past the threshold (test_wear_group.py must fail on it).
 build/fake-wear-threshold.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPWEAR_THRESHOLD -fPIC -shared $(SRC) -o $@
