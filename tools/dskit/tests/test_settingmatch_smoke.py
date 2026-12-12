@@ -75,6 +75,7 @@ def difficulty_line(value):
             f'text="{label}|{label}" dialog=none')
 SHOWN = 'OTHERS near 1 connected 1 bodies made 1 shown 1'
 ON = 'SUBRELAY on: this game\'s subtitles are said to the group (showing the group\'s is off: subtitle_relay_apply)'
+ON_APPLY = 'SUBRELAY on: this game\'s subtitles are said to the group and the group\'s shown'
 WOULD = 'SUBRELAY would show (subtitle_relay_apply is off): Bring it to the distribution centre.'
 SHOWN_LINE = 'SUBRELAY Host Sam shown: Bring it to the distribution centre.'
 
@@ -111,6 +112,15 @@ class Plan(unittest.TestCase):
             self.assertTrue(any('read-only capture' in finding for finding in plan['findings']))
             self.assertTrue(any('no setting route' in finding for finding in plan['findings']))
             self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_playback_is_accepted_and_names_the_write_proof(self):
+        code, plan = dry(SETTINGMATCH_SUBTITLE='playback')
+        self.assertEqual(code, 0, plan)
+        self.assertEqual(plan['subtitle'], 'playback')
+        for name in ("f'subrelay_apply_on_s{slot}'", "'subtitle_played'", "f'subtitle_from_peer_s{slot}'",
+                     "f'subtitle_once_s{slot}'"):
+            self.assertIn(name, plan['assertions'])
+        self.assertTrue(any('subtitle_relay_apply' in line and 'playback' in line for line in plan['configuration']))
 
     def test_switches_and_refusals(self):
         code, plan = dry(SETTINGMATCH_MODE='different', SETTINGMATCH_SAVE='savepair --per-slot',
@@ -176,6 +186,13 @@ class Parsers(unittest.TestCase):
         self.assertEqual(smoke.would_show('x\n' + WOULD + '\n'), [WOULD])
         self.assertEqual(smoke.shown_lines(SHOWN_LINE), [SHOWN_LINE])
         self.assertEqual(smoke.shown_lines(WOULD), [])
+        # The write proof: the playback line is different from the observe line, and a shown line yields its text.
+        apply_on = smoke.subrelay_state(ON_APPLY)
+        self.assertTrue(smoke.subrelay_apply_on(apply_on))
+        self.assertFalse(smoke.subrelay_apply_on(smoke.subrelay_state(ON)))
+        self.assertFalse(smoke.subrelay_apply_on(None))
+        self.assertEqual(smoke.shown_texts(SHOWN_LINE), ['Bring it to the distribution centre.'])
+        self.assertEqual(smoke.shown_texts('SUBRELAY Visiting Sam not shown (no owner yet): later\n'), [])
 
     def test_event_admission(self):
         view = dict(you=1, events=[dict(kind='setting', key=1, value=4, party=2, name='Visiting Sam', age=1,
@@ -295,7 +312,8 @@ def subtitle_event(slot):
 def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal=False, subtitle=True,
                   subtitle_lines=True, would=True, wrong_warning=False, stale=False, shown_line=False,
                   subrelay=True, shown=True, stale_slot=None, out_of_phase=False, subtitle_slots=(0, 1),
-                  subtitle_transient=False, bad_subtitle=False, newgame=False, newgame_mutant=None):
+                  subtitle_transient=False, bad_subtitle=False, newgame=False, newgame_mutant=None,
+                  playback=False, playback_foreign=False, playback_repeat=False, playback_missing=False):
     """A fake two-copy run. Mutants switch one answer off or break it."""
     w = World()
     w.ui_state = WORLD
@@ -305,6 +323,7 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
     ng_stage = {0: 'title', 1: 'title'}
     ng_target = {0: 2, 1: 3}
     first_down_lost = {0: False, 1: False}   # 'lost_first_down': the game drops one DOWN on the drawn brightness page
+    playback_shown = {0: set(), 1: set()}    # the events a copy already replayed (a real run shows a line once)
     if newgame:
         w.ui_states[0] = w.ui_states[1] = TITLE_CONTINUE
 
@@ -312,7 +331,7 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
         if shown:
             w.log(slot, SHOWN)
         if subtitle:
-            w.log(slot, ON if subrelay else 'SUBRELAY unavailable: the game\'s subtitle code differs')
+            w.log(slot, (ON_APPLY if playback else ON) if subrelay else 'SUBRELAY unavailable: the game\'s subtitle code differs')
         if warn and values[0] != values[1] and not newgame:
             other = 1 - slot
             value = values[other] + (1 if wrong_warning and slot == 0 else 0)
@@ -408,6 +427,14 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
                 if bad_subtitle and slot == 0:
                     sev['age'] = 90
                 events.append(sev)
+                if playback and not playback_missing and sev.get('stamp') not in playback_shown[slot]:
+                    playback_shown[slot].add(sev.get('stamp'))
+                    # A line the other player emitted is replayed through this copy's own request. The mutants:
+                    # a foreign text (never the peer's line) and a repeat (the same line twice).
+                    text = ('synthesized text' if playback_foreign else sev['text'])
+                    w.log(slot, f'SUBRELAY {sev["name"]} shown: {text}')
+                    if playback_repeat:
+                        w.log(slot, f'SUBRELAY {sev["name"]} shown: {text}')
         return {'events': events, 'on': True, 'orders': True, 'you': slot + 1}
 
     w.on_ds(r'^launch$', launch)
@@ -434,6 +461,11 @@ SAME_CHECKS = ['both_shown', 'world_ui_s0', 'world_ui_s1', 'difficulty_values_sa
                'server_token_authenticated_s1', 'server_peer_not_own_s0', 'server_peer_not_own_s1',
                'server_event_fresh_s0', 'server_event_fresh_s1', 'difficulty_unchanged_s0', 'difficulty_unchanged_s1',
                'subtitle_no_replay_while_off', 'alive']
+PLAYBACK_CHECKS = ['both_shown', 'world_ui_s0', 'world_ui_s1', 'difficulty_values_differ',
+                   'warnings_both_ways', 'subrelay_on_s0', 'subrelay_on_s1', 'subrelay_apply_on_s0', 'subrelay_apply_on_s1',
+                   'subtitle_relayed_to_server', 'subtitle_played', 'subtitle_from_peer_s0', 'subtitle_from_peer_s1',
+                   'subtitle_once_s0', 'subtitle_once_s1', 'subtitle_event_admitted_s0', 'subtitle_event_admitted_s1',
+                   'alive']
 
 
 class Scenario(unittest.TestCase):
@@ -571,6 +603,34 @@ class Scenario(unittest.TestCase):
         self.assertEqual(code, 0, report.get('error'))
         self.assertEqual(report['outcome'], 'passed')
         self.assertEqual(report['optional']['subtitle_observe']['result'], 'skipped')
+
+    def test_playback_replays_the_peers_line_once(self):
+        report = self.verdict(setting_world((2, 4), playback=True, would=False), PLAYBACK_CHECKS,
+                              env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(report['subtitle_evidence']['apply'], 'on')
+        self.assertEqual(report['subtitle_evidence']['shown_lines'], 2)   # each copy replays the other's line
+        self.assertEqual(report['subtitle_evidence']['foreign'], {'s0': [], 's1': []})
+
+    def test_playback_mutant_foreign_text_is_not_the_peers_line(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), playback=True, playback_foreign=True, would=False),
+                                 env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(code, 1, report.get('error'))
+        self.assertIs(report.get('subtitle_from_peer_s0'), False)
+        self.assertEqual(report['subtitle_evidence']['foreign']['s0'], ['synthesized text'])
+
+    def test_playback_mutant_a_repeated_line_fails(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), playback=True, playback_repeat=True, would=False),
+                                 env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(code, 1, report.get('error'))
+        self.assertIs(report.get('subtitle_once_s0'), False)
+
+    def test_playback_without_a_native_line_is_a_skip(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), playback=True, subtitle_lines=False),
+                                 env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertEqual(report['outcome'], 'passed')
+        self.assertEqual(report['optional']['subtitle_playback']['result'], 'skipped')
+        self.assertNotIn('subtitle_played', report)
 
     def test_mutants_fail_the_named_check(self):
         cases = [

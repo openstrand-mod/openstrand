@@ -67,12 +67,18 @@ different from initial and peer is chosen (for `ep3-28h` Normal=2 -> Hard=3). Th
 `ep1`. `SETTINGMATCH_SAVE` takes savebase.py arguments (NAME, or `NAME --per-slot` for two different test
 saves).
 
-Subtitle evidence is observe-only and bounded (`SETTINGMATCH_SUBTITLE=observe`, the default; `off` omits it). It waits
+Subtitle evidence is bounded (`SETTINGMATCH_SUBTITLE=observe`, the default; `off` omits it). It waits
 for any native cutscene/talk the loaded save plays; it does not drive a story path, open a room or make a movie fact.
 With `subtitle_relay_apply` off in both copies, the receiver logs `SUBRELAY would show (subtitle_relay_apply is off):
 TEXT` and no `SUBRELAY NAME shown: TEXT` line. The report records the server's `subtitle` events, the would-show lines
 and the shown lines and the exact gap: the number of native lines the receiver did not replay. When no native subtitle
 is captured in the window, the item is a skip naming that proof; the smoke does not claim it.
+
+`SETTINGMATCH_SUBTITLE=playback` is the write proof: `subtitle_relay_apply` is on in both copies, and a line the other
+player emitted must be replayed through the game's own request. A replayed line must be one of the other player's own
+`subtitle` events in that copy's view (never a synthesized or locally played line), its text must match, and it must
+appear once. The run still passes no judgment on a scene both games play locally (the relay suppresses that duplicate);
+no native line in the window is a documented skip naming the missing proof.
 
 No gameplay mutation by the feature is checked as: the difficulty and its whole read source (forced flag/value or profile
 byte) unchanged before and after the observation (after any optional UI or native New Game staging completes), no
@@ -112,7 +118,7 @@ PORT = 48091
 SETTING_KEY = 1
 DIFFICULTY_MOST = 4
 MODES = ('auto', 'different', 'same')
-SUB_MODES = ('observe', 'off')
+SUB_MODES = ('observe', 'off', 'playback')
 STAGE_MODES = ('off', 'ui', 'newgame')
 STAGE_ROUTES = ('cuff', 'pause')
 NEWGAME_ROW = 1               # title row 1 is New Game (row 0 Continue, row 2 Load Game)
@@ -156,7 +162,7 @@ def settings(env=os.environ):
         raise ValueError('SETTINGMATCH_MODE: auto, different or same')
     sub_mode = str(env.get('SETTINGMATCH_SUBTITLE', 'observe')).strip().lower()
     if sub_mode not in SUB_MODES:
-        raise ValueError('SETTINGMATCH_SUBTITLE: observe or off')
+        raise ValueError('SETTINGMATCH_SUBTITLE: observe, playback or off')
     stage = str(env.get('SETTINGMATCH_STAGE', 'off')).strip().lower()
     if stage not in STAGE_MODES:
         raise ValueError('SETTINGMATCH_STAGE: off, ui or newgame')
@@ -392,6 +398,17 @@ def shown_lines(text):
     return [match.group(0) for match in SUB_SHOWN.finditer(text or '')]
 
 
+def shown_texts(text):
+    """The texts of the lines this game showed through the native request, oldest first."""
+    return [match.group('text') for match in SUB_SHOWN.finditer(text or '')]
+
+
+def subrelay_apply_on(state):
+    """The readiness line says the writes are on (the group's subtitles are shown here), not the observe-only line."""
+    return bool(state and state.get('kind') == 'on' and state.get('detail') ==
+                "this game's subtitles are said to the group and the group's shown")
+
+
 def subtitle_events(view):
     """The peer subtitle show events in one GET /coop/events answer."""
     return [event for event in (view.get('events') or [])
@@ -450,7 +467,9 @@ def run():
 
     def configure(c, slot):
         # The run's own config. Nothing here writes a setting: the mod only reads the difficulty and posts events.
-        c.update(setting_match=True, subtitle_relay=True, subtitle_relay_apply=False,
+        # playback turns the subtitles' writes on in both copies: a line heard from the other player is replayed
+        # through the game's own request; the feature itself is the only writer.
+        c.update(setting_match=True, subtitle_relay=True, subtitle_relay_apply=(s['subtitle'] == 'playback'),
                  auto_continue=(s['stage'] != 'newgame'))
         if s['stage'] == 'newgame':
             # Boot to the title so each copy can start the game's own New Game; no automatic load, no logo wait.
@@ -1637,6 +1656,78 @@ def run():
                             live.skip(f'subtitle_event_admitted_s{slot}',
                                       f's{peer[slot]} emitted no native subtitle in the bounded window; only the emitting '
                                       'direction is present on GET /coop/events')
+
+        # Bounded subtitle playback evidence: the writes are on in both copies, so a line heard from the other player
+        # must be replayed through the game's own request, once, with that player's text.
+        elif s['subtitle'] == 'playback':
+            ready = {}
+            for slot in (0, 1):
+                found = wait_log(slot, lambda text: subrelay_state(text) is not None, s['read_wait_s'])
+                ready[slot] = subrelay_state(texts[slot]) if found else None
+                live.require(f'subrelay_ready_s{slot}', ready[slot] is not None)
+            unavailable = [slot for slot in (0, 1) if ready[slot]['kind'] != 'on']
+            if unavailable:
+                live.skip('subtitle_playback', '; '.join(f's{slot}: {ready[slot]["line"]}' for slot in unavailable))
+            else:
+                for slot in (0, 1):
+                    live.check(f'subrelay_on_s{slot}', ready[slot]['kind'] == 'on')
+                    live.check(f'subrelay_apply_on_s{slot}', subrelay_apply_on(ready[slot]))
+
+                def playing():
+                    both_texts()
+                    read_views()
+                    return any(shown_lines(texts[slot]) for slot in (0, 1))
+                until(playing, s['subtitle_wait_s'], .5)
+                both_texts()
+                views = read_views()
+                shown = {slot: shown_lines(texts[slot]) for slot in (0, 1)}
+                shown_text = {slot: shown_texts(texts[slot]) for slot in (0, 1)}
+                events = {slot: list(captured_sub_events[slot]) for slot in (0, 1)}
+                total_events = len({event.get('key') for rows in events.values() for event in rows})
+                total_shown = sum(len(rows) for rows in shown.values())
+                # The lines the other player emitted, in this copy's own view (own false): a replayed line must be one
+                # of these and must carry its text, never a synthesized or locally played line.
+                peer_text = {slot: {event.get('text') for event in events[slot] if event.get('own') is False and event.get('text')}
+                             for slot in (0, 1)}
+                foreign = {slot: [text for text in shown_text[slot] if text not in peer_text[slot]] for slot in (0, 1)}
+                repeats = {slot: len(shown_text[slot]) - len(set(shown_text[slot])) for slot in (0, 1)}
+                report['subtitle_evidence'] = dict(
+                    shown={f's{slot}': shown[slot][-8:] for slot in (0, 1)},
+                    server_events={f's{slot}': events[slot][-8:] for slot in (0, 1)},
+                    peer_texts={f's{slot}': sorted(peer_text[slot])[-8:] for slot in (0, 1)},
+                    foreign={f's{slot}': foreign[slot][-8:] for slot in (0, 1)},
+                    apply='on', events=total_events, shown_lines=total_shown,
+                    gap=dict(native_lines_not_replayed=total_events - total_shown, shown_lines=total_shown,
+                             apply='on', why="subtitle_relay_apply is on in both copies: a line the other player's copy "
+                                              "emitted is replayed through the game's own request"))
+                if total_events == 0:
+                    live.skip('subtitle_playback', 'no native subtitle request reached the server in either copy in '
+                              f'{s["subtitle_wait_s"]:.0f} s: this save plays no native cutscene/talk with subtitles. '
+                              'Drive an existing native cutscene/talk, then rerun; no replay is claimed here')
+                else:
+                    live.check('subtitle_relayed_to_server', total_events > 0)
+                    for slot in (0, 1):
+                        if events[slot]:
+                            live.check(f'subtitle_event_admitted_s{slot}', subtitle_admission(views[slot], s['fresh_s'])['ok'])
+                        else:
+                            live.skip(f'subtitle_event_admitted_s{slot}',
+                                      f's{peer[slot]} emitted no native subtitle in the bounded window; only the emitting '
+                                      'direction is present on GET /coop/events')
+                    if total_shown == 0:
+                        live.skip('subtitle_playback',
+                                  'native subtitle lines reached the server but neither copy logged a replayed line: both '
+                                  'games may have played the same scene itself (a line a game plays locally is not shown '
+                                  'twice) or no subtitle owner existed yet. No playback is claimed; the exact gap is recorded')
+                    else:
+                        live.check('subtitle_played', total_shown > 0)
+                        for slot in (0, 1):
+                            if shown[slot]:
+                                live.check(f'subtitle_from_peer_s{slot}', not foreign[slot])
+                                live.check(f'subtitle_once_s{slot}', repeats[slot] == 0)
+                            else:
+                                live.skip(f'subtitle_from_peer_s{slot}',
+                                          f's{slot} replayed no line: the other copy emitted {len(events[slot])} '
+                                          'subtitle event(s) in this view; a line both games play locally is suppressed')
 
         live.check('alive', live.alive())
 

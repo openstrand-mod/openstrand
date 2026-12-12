@@ -26,6 +26,12 @@ Two games, `subtitle_relay_apply` on in the second. A talk with subtitles in the
   age), the would-show lines and the shown lines, and records the exact gap to native replay (the captured native lines
   minus the lines replayed through the game's request; zero with apply off). When no native subtitle is captured in the
   bounded window, the item is skipped with that exact missing proof; the replay path is not claimed.
+- **Bounded playback evidence (dskit):** `SETTINGMATCH_SUBTITLE=playback dskit smoke settingmatch TAG` turns
+  `subtitle_relay_apply` on in both copies. The readiness line must say the group's subtitles are shown here; each
+  replayed line must match the text of one of the other player's own `subtitle` events in that copy's view (never a
+  line it played locally or a synthesized text) and appear once. A scene both games play locally is suppressed by the
+  relay, so a window with no replayed line is a skip naming that proof, and one with no native line at all is a skip
+  naming the save's missing cutscene/talk.
 
 ## Tests
 
