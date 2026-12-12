@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "bts.h"
 #include "enemy_key.h"
 #include "census.h"
@@ -206,7 +207,7 @@ std::function<Bring(const std::array<double,3>&)> nativeBring(discovery::Sampler
     struct Pin {uint64_t rva;uint8_t bytes[10];};
     static const Pin pins[]={{game::CatcherNative::Request,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10}},{game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18}},
                              {game::CatcherNative::FightRuns,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20}},{game::CatcherNative::InSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08}}};
-    for(auto& p:pins){uint8_t got[10]{};if(!s.read(s.base+p.rva,got,10)||std::memcmp(got,p.bytes,10))throw std::runtime_error("catcher bring function differs");}
+    for(auto& p:pins){uint8_t got[10]{};if(!mod::codepins::read(s,s.base+p.rva,got,10)||std::memcmp(got,p.bytes,10))throw std::runtime_error("catcher bring function differs");}
     return [&s](const std::array<double,3>& place){
         uint64_t manager=0,actors=0;
         if(!s.read(s.base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(s.base+game::GameActorManager::Slot,&actors,8)||!actors)return Bring::NoTerritory;
@@ -232,7 +233,7 @@ std::function<Bring(const std::array<double,3>&)> nativeBring(discovery::Sampler
 std::function<void(uint8_t)> nativeCatcher(discovery::Sampler& s){
 #ifdef _WIN32
     static const uint8_t want[7]={0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9};uint8_t got[7]{};
-    if(!s.read(s.base+game::CatcherNative::Command,got,7)||std::memcmp(got,want,7))throw std::runtime_error("catcher command function differs");
+    if(!mod::codepins::read(s,s.base+game::CatcherNative::Command,got,7)||std::memcmp(got,want,7))throw std::runtime_error("catcher command function differs");
     auto f=reinterpret_cast<void(*)(uint8_t)>(s.base+game::CatcherNative::Command);
     return [f](uint8_t command){f(command);};
 #else

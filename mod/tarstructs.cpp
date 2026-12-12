@@ -1,4 +1,5 @@
 // Structures in a boss trap's tar (tarstructs.h).
+#include "codepins.h"
 #include "tarstructs.h"
 #include "discovery.h"
 #include <algorithm>
@@ -100,8 +101,8 @@ codepatch::Group patches("tarstructs");
 void install(discovery::Sampler& s){
     if(installed())return;
     uint8_t got[SiteBytes.size()]{},head[TarValueHead.size()]{},pad[12]{};
-    if(!s.read(s.base+Site-10,got,sizeof got)||std::memcmp(got,SiteBytes.data(),sizeof got))throw std::runtime_error("the structure tick's tar call differs");
-    if(!s.read(s.base+TarValue,head,sizeof head)||std::memcmp(head,TarValueHead.data(),sizeof head))throw std::runtime_error("the tar value function differs");
+    if(!mod::codepins::read(s,s.base+Site-10,got,sizeof got)||std::memcmp(got,SiteBytes.data(),sizeof got))throw std::runtime_error("the structure tick's tar call differs");
+    if(!mod::codepins::read(s,s.base+TarValue,head,sizeof head)||std::memcmp(head,TarValueHead.data(),sizeof head))throw std::runtime_error("the tar value function differs");
     if(!s.read(s.base+Stub,pad,sizeof pad))throw std::runtime_error("the padding is unreadable");
     for(auto c:pad)if(c!=0xcc)throw std::runtime_error("the padding is in use");
     tarOriginal=reinterpret_cast<TarFn>(s.base+TarValue);

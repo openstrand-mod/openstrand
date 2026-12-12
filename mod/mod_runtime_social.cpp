@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "runtime.h"
 #include "lostcargo.h"
 #include "othervehicles.h"
@@ -1149,7 +1150,7 @@ namespace mod_runtime {
         if(!localVehicle.riding||!localVehicle.entity||!sampler)return false;
 #ifdef _WIN32
         static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
-        if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
+        if(!mod::codepins::read(*sampler,sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
         auto shown=otherCartIds();
         const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=censusNow().carts(*sampler);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}

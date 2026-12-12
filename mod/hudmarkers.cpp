@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "hudmarkers.h"
 #include "../common/hash.h"
 #include <algorithm>
@@ -253,13 +254,13 @@ void install(discovery::Sampler& s,const Board& b){
     // The projector's camera getter: menu+8, then +0xd0, then +0x20 (the camera), each tested for null.
     static const uint8_t cameraHead[20]={0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f};
     uint8_t got[8]{},a[16]{},c[16]{},g[20]{},h[16]{},pad[12]{},cam[20]{};
-    if(!s.read(s.base+CallSite-3,got,8)||std::memcmp(got,site,8))throw std::runtime_error("HUD marker sort call differs");
-    if(!s.read(s.base+Add,a,16)||std::memcmp(a,addHead,16))throw std::runtime_error("HUD marker adder differs");
-    if(!s.read(s.base+Sort,c,16)||std::memcmp(c,sortHead,16))throw std::runtime_error("HUD marker sort differs");
-    if(!s.read(s.base+Assign,g,20)||std::memcmp(g,assignHead,20))throw std::runtime_error("HUD slot assignment differs");
-    if(!s.read(s.base+Shown,h,16)||std::memcmp(h,shownHead,16))throw std::runtime_error("HUD texture getter differs");
+    if(!mod::codepins::read(s,s.base+CallSite-3,got,8)||std::memcmp(got,site,8))throw std::runtime_error("HUD marker sort call differs");
+    if(!mod::codepins::read(s,s.base+Add,a,16)||std::memcmp(a,addHead,16))throw std::runtime_error("HUD marker adder differs");
+    if(!mod::codepins::read(s,s.base+Sort,c,16)||std::memcmp(c,sortHead,16))throw std::runtime_error("HUD marker sort differs");
+    if(!mod::codepins::read(s,s.base+Assign,g,20)||std::memcmp(g,assignHead,20))throw std::runtime_error("HUD slot assignment differs");
+    if(!mod::codepins::read(s,s.base+Shown,h,16)||std::memcmp(h,shownHead,16))throw std::runtime_error("HUD texture getter differs");
     // The camera getter is optional: without it the HUD works and an aimed ping falls back to the porter's place.
-    if(s.read(s.base+CameraGetter,cam,20)&&!std::memcmp(cam,cameraHead,20))cameraOf=reinterpret_cast<CameraFn>(s.base+CameraGetter);
+    if(mod::codepins::read(s,s.base+CameraGetter,cam,20)&&!std::memcmp(cam,cameraHead,20))cameraOf=reinterpret_cast<CameraFn>(s.base+CameraGetter);
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("HUD padding unreadable");for(auto x:pad)if(x!=0xcc)throw std::runtime_error("HUD padding in use");
     imageBase=s.base;sort=reinterpret_cast<SortFn>(s.base+Sort);add=reinterpret_cast<AddFn>(s.base+Add);
     assign=reinterpret_cast<AssignFn>(s.base+Assign);shown=reinterpret_cast<ShownFn>(s.base+Shown);board.store(&b,std::memory_order_release);

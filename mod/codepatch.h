@@ -61,6 +61,9 @@ struct Memory : hotload::Memory {
 Memory& process();                 // the process's own memory (Windows); elsewhere plain memory, no executable pages
 hotload::PatchTable& table();      // the mod's one table
 std::mutex& tableLock();           // held by every table operation here
+// Puts the original bytes into a copy of [at, at+n) where the copy holds the patches of the mod's table as they were written
+// (bytes someone else wrote over a patch stay as they are). For the build checks (codepins::read).
+void unpatch(uint64_t at,uint8_t* bytes,size_t n);
 
 // Data pages of the mod's own (read-write, zeroed), and their release: what features that need page-sized buffers use.
 uint8_t* dataPages(size_t bytes);

@@ -1,6 +1,7 @@
 // Code and slot patches in the game, one way (codepatch.h). The Windows backend below is the only place in the mod that
 // changes page protection, allocates executable pages or flushes the instruction cache (tools/codepatch_audit.py).
 #include "codepatch.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -104,6 +105,16 @@ Memory& process(){
     return m;}
 hotload::PatchTable& table(){static hotload::PatchTable t;return t;}
 std::mutex& tableLock(){static std::mutex m;return m;}
+void unpatch(uint64_t at,uint8_t* bytes,size_t n){
+    std::lock_guard<std::mutex> l(tableLock());
+    for(const auto& p:table().all()){
+        const uint64_t from=std::max(at,p.address),to=std::min(at+n,p.address+p.patched.size());
+        if(from>=to)continue;
+#ifndef MUTANT_CODEPATCH_UNPATCH_FOREIGN
+        if(std::memcmp(bytes+(from-at),p.patched.data()+(from-p.address),size_t(to-from)))continue;
+#endif
+        std::memcpy(bytes+(from-at),p.original.data()+(from-p.address),size_t(to-from));}
+}
 uint8_t* dataPages(size_t bytes){return process().pages(0,bytes,false);}
 void releasePages(void* p){process().release(p);}
 
@@ -184,6 +195,7 @@ bool Group::apply(const std::vector<Item>& items,std::string& why){
         mine.push_back(id);
     }
     ids_.insert(ids_.end(),mine.begin(),mine.end());
+    if(!table_)codepins::ownPatches.store(&unpatch,std::memory_order_release);
     if(m.protectionsLeft()>left)why=name_+": a page's protection was not put back";
     return true;}
 bool Group::restore(std::string& why){

@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "hudrow.h"
 #include <algorithm>
 #include <cmath>
@@ -220,7 +221,7 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
 
 namespace {
 bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n,uint8_t* got=nullptr){
-    uint8_t buf[32]{};if(n>sizeof buf||!s.read(s.base+rva,buf,n))return false;
+    uint8_t buf[32]{};if(n>sizeof buf||!codepins::read(s,s.base+rva,buf,n))return false;
     if(got)std::memcpy(got,buf,n);
     return !std::memcmp(buf,want,n);}
 }

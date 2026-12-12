@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "btprobe.h"
 #include "../common/hash.h"
 #include "codepatch.h"
@@ -232,7 +233,7 @@ std::string watchLine(const Bt& b,uint64_t,uint32_t ms,const std::optional<uint3
 
 // ---- pins ----
 namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t at,const uint8_t* want,size_t n){uint8_t got[32]{};if(n>sizeof got||!s.read(at,got,n))return false;return std::memcmp(got,want,n)==0;}
+bool bytesAre(const discovery::Sampler& s,uint64_t at,const uint8_t* want,size_t n){uint8_t got[32]{};if(n>sizeof got||!codepins::read(s,at,got,n))return false;return std::memcmp(got,want,n)==0;}
 // The pinned build's leading bytes [dis, read from the executable].
 constexpr uint8_t KnowledgeBytes[]={0x4c,0x8b,0xdc,0x41,0x56,0x48,0x81,0xec,0xe0,0x02,0x00,0x00,0x48,0x8b,0x05,0x5d};
 constexpr uint8_t ActorUpdateBytes[]={0x41,0x56,0x48,0x81,0xec,0xc0,0x01,0x00,0x00,0xc5,0xf8,0x29,0xbc,0x24,0x80,0x01};
@@ -260,7 +261,7 @@ std::string placeCheck(const discovery::Sampler& s,uint64_t base,uint64_t actor)
     if(slot!=base+FnActorPlace)return "the actor's placement slot holds another function (a detour is installed?)";
 #ifndef MUTANT_BTPROBE_PINS
     uint8_t got[sizeof moverclamp::ActorSetBytes]{};
-    if(!s.read(base+FnActorPlace,got,sizeof got)||std::memcmp(got,moverclamp::ActorSetBytes.data(),sizeof got))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
+    if(!mod::codepins::read(s,base+FnActorPlace,got,sizeof got)||std::memcmp(got,moverclamp::ActorSetBytes.data(),sizeof got))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
     if(!bytesAre(s,base+FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes))return "the entity transform setter 0x22dff80 differs from build 13300582";
 #endif
     return {};

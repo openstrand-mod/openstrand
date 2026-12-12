@@ -1,6 +1,7 @@
 // codepatch.h on fake memory: the store forms, the jump encoder, groups applied all or none and put back, restoreAll()
 // and the thunk arena. Each protection has a MUTANT_CODEPATCH_* macro this test must fail on (Makefile codepatch-test).
 #include "codepatch.h"
+#include "codepins.h"
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -149,8 +150,25 @@ void arenaPieces(){
     CHECK(!ar.take(0));
 }
 }
+// A build check that runs after the mod's own hook still sees the game's code; a patch by anything else is still refused.
+void ownPatches(){
+    namespace discovery=mod::discovery;namespace codepins=mod::codepins;
+    alignas(16) static uint8_t game[64];for(size_t i=0;i<sizeof game;++i)game[i]=uint8_t(i+1);
+    const uint64_t at=reinterpret_cast<uint64_t>(game);
+    discovery::Sampler s([](uint64_t a,void* out,size_t n){std::memcpy(out,reinterpret_cast<const void*>(a),n);return true;},at);
+    s.sections={{at,sizeof game,true}};
+    const codepins::Table pins={{"start",8,{9,10,11,12,13,14,15,16}}};
+    CHECK(codepins::check(s,pins).empty());
+    Group gate("gate");std::string why;CHECK(gate.apply({code("start",at+10,{0x90,0x90,0x90},{11,12,13})},why));
+    CHECK(game[10]==0x90&&codepins::check(s,pins).empty());
+    uint8_t got[4]{};CHECK(codepins::read(s,at+12,got,4)&&got[0]==13&&got[1]==14);          // a read that starts inside the patch
+    Group again("again");CHECK(!again.apply({code("start",at+10,{1,1,1},{11,12,13})},why));   // and no second patch on it
+    game[11]=0xcc;CHECK(!codepins::check(s,pins).empty());game[11]=0x90;                     // someone else wrote over ours
+    game[14]=0xcc;CHECK(!codepins::check(s,pins).empty());game[14]=15;                       // or beside it
+    CHECK(gate.restore()&&codepins::check(s,pins).empty());
+}
 int main(){
-    stores();encoder();allOrNone();expectAndAlign();restoring();arenaPieces();
+    stores();encoder();allOrNone();expectAndAlign();restoring();arenaPieces();ownPatches();
     if(failures){std::fprintf(stderr,"codepatch test: %d failures\n",failures);return 1;}
     std::puts("codepatch test: stores, jump encoder, groups all-or-none, restore, restoreAll, arena passed");
     return 0;

@@ -418,11 +418,11 @@ hotload-windows-test: build/hotload-host-test.exe build/hotload-spawn-test.exe $
 test: hotload-test
 # Code and slot patches (codepatch.h): store forms, jump encoder, groups all or none, restore, the arena; the Windows
 # backend on this process's own pages through interop; the audit that keeps page protection in codepatch.cpp.
-CODEPATCH_SRC = codepatch_test.cpp $(CODEPATCH_LIB)
+CODEPATCH_SRC = codepatch_test.cpp $(CODEPATCH_LIB) discovery.cpp
 CODEPATCH_MUTANTS = CODEPATCH_NEVER_ATOMIC CODEPATCH_REACH_UNCHECKED CODEPATCH_NO_ROLLBACK CODEPATCH_ALIGN_UNCHECKED CODEPATCH_ARENA_UNALIGNED CODEPATCH_RESTORE_ANY
-build/codepatch-test: $(CODEPATCH_SRC) codepatch.h hotload.h | build
+build/codepatch-test: $(CODEPATCH_SRC) codepatch.h codepins.h discovery.h hotload.h | build
 	$(CXX) $(FLAGS) $(CODEPATCH_SRC) -o $@
-CODEPATCH_MUTANTS += CODEPATCH_COPY_UNGUARDED
+CODEPATCH_MUTANTS += CODEPATCH_COPY_UNGUARDED CODEPATCH_UNPATCH_FOREIGN CODEPINS_OWN_PATCH
 build/codepatch-win-test.exe: codepatch_win_test.cpp codepatch.cpp hotload.cpp codepatch.h hotload.h | build
 	$(MINGW) $(WINFLAGS) codepatch_win_test.cpp codepatch.cpp hotload.cpp -o $@
 .PHONY: codepatch-test

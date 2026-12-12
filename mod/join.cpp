@@ -210,7 +210,7 @@ ProgressObservation ProgressReader::read() const {
         if(s.signatures.size()!=6||!s.region(s.base+p.missionSlot,8,true)||!s.region(s.base+p.factsSlot,8,true)||!s.region(s.base+p.scope,16,true))throw ReadFailure{};
         unsigned char code[8];const unsigned char missionPrefix[]={0x40,0x53,0x48,0x83,0xec,0x20};
         const unsigned char integer[]={0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57};
-        if(!s.readStrict(s.base+p.missionCode,code,6)||std::memcmp(code,missionPrefix,6)||!s.readStrict(s.base+p.integerCode,code,8)||std::memcmp(code,integer,8))throw ReadFailure{};
+        if(!mod::codepins::read(s,s.base+p.missionCode,code,6)||std::memcmp(code,missionPrefix,6)||!mod::codepins::read(s,s.base+p.integerCode,code,8)||std::memcmp(code,integer,8))throw ReadFailure{};
 #endif
         Observation o(s);
         auto mission=o.pointer(s.base+p.missionSlot),owner=o.pointer(mission+0x28),goals=o.pointer(owner+0x1f0);

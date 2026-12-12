@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "mule_goal.h"
 #include <cmath>
 #include <cstring>
@@ -200,7 +201,7 @@ AwareApi nativeAware(const discovery::Sampler& s){
     const Pin pins[]={{AlertPerfect,{0x48,0x83,0xec,0x38,0x48,0x85,0xc9,0x0f,0x84,0x92,0x00,0x00}},
                       {AiSleep,{0x0f,0xb6,0x51,0x48,0x83,0xea,0x01,0x74,0x13,0x83,0xea,0x01}},
                       {AiWake,{0x0f,0xb6,0x51,0x48,0x85,0xd2,0x74,0x13,0x83,0xea,0x02,0x74}}};
-    for(const auto& p:pins){uint8_t got[12]{};if(!s.read(s.base+p.rva,got,12)||std::memcmp(got,p.bytes,12))throw std::runtime_error("an AI function differs from the pinned image");}
+    for(const auto& p:pins){uint8_t got[12]{};if(!mod::codepins::read(s,s.base+p.rva,got,12)||std::memcmp(got,p.bytes,12))throw std::runtime_error("an AI function differs from the pinned image");}
     const uint64_t b=s.base;AwareApi a;
     a.alert=[b](uint64_t component,uint64_t entity){if(component&&entity)reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+AlertPerfect)(component,entity);};
     a.sleep=[b](uint64_t ai){if(ai)reinterpret_cast<void(*)(uint64_t)>(b+AiSleep)(ai);};

@@ -4,6 +4,8 @@
 // the copied "copy every executable section and search it for N signatures" loops re-proved it on every launch, about
 // 200 ms each, some on the game thread for each new body or vehicle. A table of {name, rva, first bytes} is checked by
 // reading only those bytes (a few dozen per pin): that still refuses a function another tool patched in memory.
+// The mod's own patches are not another build: a feature's hook on a function must not switch off a feature that calls
+// the function and checks it later. read() gives the game's own bytes where the mod's patch stands (codepatch.cpp).
 //
 // A table is checked once per image: the first caller pays the reads, every later caller (each new display vehicle,
 // each new body) only an atomic load. unique() is the offline proof, for a tool that has the pinned code section.
@@ -20,6 +22,18 @@ namespace mod::codepins {
 struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;};   // -1: any byte (a rip displacement)
 using Table=std::vector<Pin>;
 
+// Puts the game's bytes back into a copy of [at, at+n) where it holds a patch of the mod's own, as the patch was written.
+using OwnPatches=void(*)(uint64_t at,uint8_t* bytes,size_t n);
+inline std::atomic<OwnPatches> ownPatches{nullptr};   // set by codepatch with the first patch
+// The game's own code bytes at `at`: one copy, without the mod's own patches.
+inline bool read(const discovery::Sampler& s,uint64_t at,void* out,size_t n){
+    // One copy: others (the overlay, the mod) patch code while the game runs, a second copy may differ.
+    if(!s.readOnce(at,out,n))return false;
+#ifndef MUTANT_CODEPINS_OWN_PATCH
+    if(auto own=ownPatches.load(std::memory_order_acquire))own(at,static_cast<uint8_t*>(out),n);
+#endif
+    return true;
+}
 inline std::string hexRva(uint64_t rva){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(rva));return b;}
 // "" when every pin's bytes are at base+rva, inside an executable section; else why the first one is not.
 inline std::string check(const discovery::Sampler& s,const Table& pins){
@@ -29,8 +43,7 @@ inline std::string check(const discovery::Sampler& s,const Table& pins){
             code|=section.executable&&at>=section.address&&at-section.address<section.size&&p.bytes.size()<=section.size-(at-section.address);
         if(!code)return std::string(p.name)+" ("+hexRva(p.rva)+") is not in the game's code";
         std::vector<uint8_t> got(p.bytes.size());
-        // One copy: others (the overlay, the mod) patch code while the game runs, a second copy may differ.
-        if(!s.readOnce(at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
+        if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
         for(size_t i=0;i<got.size();++i)
 #ifndef MUTANT_CODEPINS_IGNORE_BYTES
             if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))

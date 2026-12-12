@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "replayhooks.h"
 #include "gamelayout.h"
 #include <atomic>
@@ -51,7 +52,7 @@ void install(discovery::Sampler& s){
         uint8_t c[5]{},head[8]{},pad[12]{};int32_t rel=0;
         if(!s.read(s.base+site.call,c,5)||c[0]!=0xe8)throw std::runtime_error("a replay call site differs");
         std::memcpy(&rel,c+1,4);if(int64_t(site.call)+5+rel!=int64_t(site.target))throw std::runtime_error("a replay call's target differs");
-        if(!s.read(s.base+site.target,head,8)||std::memcmp(head,site.head,8))throw std::runtime_error("a replay function differs");
+        if(!mod::codepins::read(s,s.base+site.target,head,8)||std::memcmp(head,site.head,8))throw std::runtime_error("a replay function differs");
         if(!s.read(s.base+site.pad,pad,12))throw std::runtime_error("padding unreadable");
         for(auto b:pad)if(b!=0xcc)throw std::runtime_error("padding in use");}
     imageBase=s.base;

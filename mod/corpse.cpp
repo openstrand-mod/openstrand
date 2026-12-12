@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "corpse.h"
 #include <cstring>
 #include <set>
@@ -132,7 +133,7 @@ std::function<void(uint64_t,bool)> nativeHide(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native corpse hide requires Windows");
 #else
     const uint8_t want[12]={0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x40};uint8_t got[12]{};
-    if(!s.read(s.base+RvaHide,got,12)||std::memcmp(got,want,12))throw std::runtime_error("MULE actor hide function differs");
+    if(!mod::codepins::read(s,s.base+RvaHide,got,12)||std::memcmp(got,want,12))throw std::runtime_error("MULE actor hide function differs");
     auto* sp=&s;
     return [sp](uint64_t actor,bool hidden){
         uint64_t vt=0,fn=0;

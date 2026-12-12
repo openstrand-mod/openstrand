@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "weaponslots.h"
 #include "codepatch.h"
 #include <atomic>
@@ -28,9 +29,9 @@ std::string verify(const discovery::Sampler& s){
     for(auto c:p)if(c!=0xcc)return "the padding 0x29470f2 is in use";
     // The inline scan around the patched branch: the loop (free id 0x5d, stride 0x530, 0x120 slots) and the found branch.
     static const uint8_t loop[]={0x41,0x80,0x7f,0x12,0x5d,0x74,0x27,0x48,0xff,0xc0,0x49,0x81,0xc7,0x30,0x05,0x00,0x00,0x48,0x3d,0x20,0x01,0x00,0x00,0x7c,0xe7};
-    uint8_t got[sizeof loop]{};if(!s.readStrict(s.base+0x2947641,got,sizeof got)||std::memcmp(got,loop,sizeof loop))return "the inline scan's loop 0x2947641 differs";
+    uint8_t got[sizeof loop]{};if(!mod::codepins::read(s,s.base+0x2947641,got,sizeof got)||std::memcmp(got,loop,sizeof loop))return "the inline scan's loop 0x2947641 differs";
     static const uint8_t found[]={0x49,0x63,0x46,0x10};   // movsxd rax,[r14+0x10] at the found branch
-    uint8_t f[4]{};if(!s.readStrict(s.base+InlineFound,f,4)||std::memcmp(f,found,4))return "the inline scan's found branch 0x294766f differs";
+    uint8_t f[4]{};if(!mod::codepins::read(s,s.base+InlineFound,f,4)||std::memcmp(f,found,4))return "the inline scan's found branch 0x294766f differs";
     return {};
 #endif
 }

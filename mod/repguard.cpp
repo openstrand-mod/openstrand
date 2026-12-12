@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "repguard.h"
 #include <array>
 #include <atomic>
@@ -35,7 +36,7 @@ void install(discovery::Sampler& s){
     if(!s.read(s.base+0x2730b20,stub,5)||stub[0]!=0xe9)throw std::runtime_error("rep update stub differs");
     std::memcpy(&rel,stub+1,4);if(0x2730b20+5+int64_t(rel)!=Handler)throw std::runtime_error("rep update stub target differs");
     static const uint8_t want[13]={0x4c,0x8b,0xdc,0x55,0x56,0x41,0x55,0x48,0x8d,0x6c,0x24,0x90,0x48};   // mov r11,rsp; push rbp; push rsi; push r13; lea rbp,[rsp-0x70]; ...
-    if(!s.read(s.base+Handler,head,13)||std::memcmp(head,want,13))throw std::runtime_error("rep update handler differs");
+    if(!mod::codepins::read(s,s.base+Handler,head,13)||std::memcmp(head,want,13))throw std::runtime_error("rep update handler differs");
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("padding in use");
     handler=reinterpret_cast<HandlerFn>(s.base+Handler);
     const auto to=codepatch::rel32(s.base+Jump+5,s.base+Stub);if(!to)throw std::runtime_error("code cannot be written");

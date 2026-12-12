@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "story.h"
 #include "gamelayout.h"
 #include "../common/fileio.h"
@@ -50,7 +51,7 @@ SaveState readSaveState(const discovery::Sampler& s,uint64_t base){
 namespace {
 struct Site{uint64_t rva;uint8_t bytes[16];};
 void pinned(discovery::Sampler& s,const Site* sites,size_t n,const char* what){
-    for(size_t i=0;i<n;++i){uint8_t got[16]{};if(!s.read(s.base+sites[i].rva,got,16)||std::memcmp(got,sites[i].bytes,16))throw std::runtime_error(what);}
+    for(size_t i=0;i<n;++i){uint8_t got[16]{};if(!mod::codepins::read(s,s.base+sites[i].rva,got,16)||std::memcmp(got,sites[i].bytes,16))throw std::runtime_error(what);}
 }
 }
 #endif

@@ -1,6 +1,7 @@
 #include "spawners.h"
 #include "ordergate.h"
 #include "codepatch.h"
+#include "codepins.h"
 #include "census.h"
 #include "bodypool.h"
 #include "multiboss.h"
@@ -28,7 +29,7 @@ using namespace detail;
 namespace detail {
 void check(discovery::Sampler& s,uint64_t rva,std::initializer_list<uint8_t> want,const char* what){
     std::vector<uint8_t> got(want.size());
-    if(!s.read(s.base+rva,got.data(),got.size())||!std::equal(got.begin(),got.end(),want.begin()))throw std::runtime_error(std::string(what)+" differs from the pinned image");
+    if(!codepins::read(s,s.base+rva,got.data(),got.size())||!std::equal(got.begin(),got.end(),want.begin()))throw std::runtime_error(std::string(what)+" differs from the pinned image");
 }
 }
 #endif
