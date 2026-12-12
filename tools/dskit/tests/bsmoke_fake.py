@@ -105,9 +105,10 @@ class FakeLive(Live):
     """The real Live's checks, stages, require/skip/optional and finish; the games, the server and the clock are fake."""
     world = None
 
-    def __init__(self, name, tag, port, session=None, keys=None):
+    def __init__(self, name, tag, port, session=None, keys=None, slots=None):
         w = self.world
         self.name, self.tag, self.port, self.relay, self.key = name, tag + 'a', port, port + 1, name + tag
+        self.slots = tuple(slots) if slots is not None else (0, 1)
         self.tools = self.mod = self.lab = self.run = Path('/nonexistent-fake')
         self.options, self.warm, self.soft = {}, None, False
         self.mods, self.originals = [Path('/nonexistent/s0'), Path('/nonexistent/s1')], ['{}', '{}']

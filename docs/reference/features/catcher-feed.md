@@ -67,3 +67,9 @@ memory, every edge rule, the pins, `OutcomeTracker`) with fifteen `CATCHFEED_*` 
 Not run in a game: the hook has never been installed, so the live checks are open: the log line "hook in", a SPAWN and a
 GONE edge from a real fight (for example `catcherat` and `catcherat_end 7`), whether `DEFEAT` (`0x4C8F5A9D`) and
 `ANNIHILATE` (`0x033DB880`) fire live in this build, and that the game runs on for a minute with the jump in place.
+
+The dskit acceptance is `dskit smoke catchfeed TAG`: one cold, god-moded copy reads the feed's own `CATCHFEED` lines.
+It requires the hook line and a spawn edge from `puppet.cargo catcher 0`; the defeat is the game's own
+(`storyplay.catcher` hematic grenades until life 0) and must emit a `defeat` edge, with the following `gone` recorded.
+A second fight is forced off (`catcher 4`) and ended (`catcherend 7`) for the never-yet-seen `annihilate` notify; its
+absence, or a kill recipe that does not end the catcher, is a documented skip naming the exact counters, never a pass.

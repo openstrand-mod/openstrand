@@ -487,6 +487,7 @@ smoke dashboard      covers: dashboard
 smoke bugmarks       covers: dashboard
 smoke playerkeys     covers: server-auth
 smoke crowd          covers: crowd
+smoke catchfeed      covers: bosses bts
 smoke cutvote        covers: cutscenes story
 smoke caseledger     covers: ledger
 smoke storyledger    covers: story ledger orders
