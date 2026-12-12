@@ -864,6 +864,28 @@ class Preparation(unittest.TestCase):
         self.assertEqual((result['ok'], result['kind']), (False, 'preparation_vehicle_page'))
         self.assertEqual(len(live.pads), 2)
 
+    def test_the_taken_vehicle_is_retrieved_once_through_its_command_list(self):
+        # b7-vehicle4: after ENTER on the trike the page showed its command list on 'Retrieve Vehicle'.
+        vehicle = ('UI state: menu flags=TerminalOperation+Subspace+StaySubspace page=0:ui_device_menu_view phase=2 '
+                   'layers=12/0 world=1 item=unknown menu=Vehicle focus=itm_vechicle_menu_list_item#3 '
+                   'text="Reverse Trike: Long Range|Reverse Trike: Long Range" dialog=none')
+        command = ('UI state: menu flags=TerminalOperation+Subspace+StaySubspace page=0:ui_device_menu_view phase=2 '
+                   'layers=13/0 world=1 item=unknown menu=Vehicle focus=itm_vehicle_menu_command_list_item#0 '
+                   'text="Retrieve Vehicle" dialog=none')
+        live = ScriptedLive([vehicle, vehicle, command, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['steps'][:3], ['vehicle_skip', 'vehicle_take:Reverse Trike: Long Range',
+                                               'vehicle_retrieve'])
+        # Pressed once only: the same command list again is reported, never pressed twice.
+        live = ScriptedLive([command, command])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertEqual((result['ok'], result['kind']), (False, 'preparation_vehicle_command'))
+        self.assertEqual(len(live.pads), 1)
+        other = command.replace('Retrieve Vehicle', 'Customize')
+        result = native.prepare_after_accept(ScriptedLive([other]), 0, ORDER)
+        self.assertEqual(result['kind'], 'preparation_vehicle_command')
+
     def test_preparation_refuses_a_mission_row_for_another_order(self):
         live = ScriptedLive([native_line(menu='Mission', focus='lst_item_mission_list#0',
                                          text='[Order No. 39] Escape the Battlefield')])

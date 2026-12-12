@@ -840,6 +840,21 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_
             live.pad_done(slot, [ACCEPT_CLICK, 'wait 6000'], timeout=40)
             done.append('accept')
             continue
+        if menu == 'Vehicle' and dialog in ('', 'none') and focus.startswith('itm_vehicle_menu_command_list_item'):
+            # b7-vehicle4: taking the vehicle opens its command list, focused on 'Retrieve Vehicle' (the garage's own
+            # retrieve). It is pressed once; any other command is never pressed.
+            if plain(text).startswith('retrieve vehicle') and 'vehicle_retrieve' not in done:
+                live.pad_done(slot, ['tap ENTER 150', 'wait 5000'], timeout=40)
+                done.append('vehicle_retrieve')
+                continue
+            return stop('preparation_vehicle_command', f'the vehicle command list shows {text[:60]!r}')
+        if menu == 'Vehicle' and dialog not in ('', 'none'):
+            # A confirmation after Retrieve Vehicle: only an OK/Yes focus is pressed.
+            if 'vehicle_retrieve' in done and any(word in focus.lower() for word in ('_ok', 'yes')):
+                live.pad_done(slot, ['tap ENTER 150', 'wait 5000'], timeout=40)
+                done.append('vehicle_confirm')
+                continue
+            return stop('preparation_vehicle_dialog', f'the Vehicle page shows dialog {dialog} focused on {focus}')
         if menu == 'Vehicle' and dialog in ('', 'none') and 'itm_vechicle_menu_list_item' in focus:
             # A facility with a garage offers its vehicles during preparation. Skipping (ESC) is tried first; if the
             # page comes back, the focused vehicle is taken (ENTER). Nothing else is pressed on this page.
