@@ -482,6 +482,13 @@ class PrivateLockerSource(unittest.TestCase):
         self.assertEqual(fake.executed, [(1, 'Hematic Grenade (Lv. 1)', 'Carry by Hand')])   # one row, one action
         self.assertTrue(result['evidence']['taken'])
 
+    def test_the_grenade_pouch_is_chosen_when_the_live_popup_offers_it(self):
+        live = ['Carry on Back', 'Hang on Tool Rack', 'Place in Grenade Pouch', 'Attach to Suit', 'Carry by Hand',
+                'Load onto Truck', 'Offload']   # the popup of the first live locker run (d7-locker-source)
+        result, fake = locker([dict(label='Hematic Grenade (Lv. 1)', index=9, actions=live)])
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(fake.executed, [(0, 'Hematic Grenade (Lv. 1)', 'Place in Grenade Pouch')])
+
     def test_mutant_a_carried_row_offering_place_in_private_locker_is_skipped(self):
         result, fake = locker([
             dict(label='Hematic Grenade (Lv. 1)', index=1, actions=list(CARRIED_ACTIONS)),

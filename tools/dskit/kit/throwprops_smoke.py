@@ -98,8 +98,11 @@ def parse_terminal_ui(line):
 # `Carry by Hand` / `Offload` (a carried-on-back row instead offers `Place in Private Locker`).
 LOCKER_MENU = 'place items into, or remove them from, a private locker.'
 # The take actions, in the order this fixture will use them. The exact label is read from the popup and checked again
-# immediately before ENTER; a row with none of them is refused, never substituted.
-TAKE_ACTIONS = ('carry by hand', 'attach to suit', 'equip')
+# immediately before ENTER; a row with none of them is refused, never substituted. `Place in Grenade Pouch` comes
+# first: only it puts the grenade on the weapon wheel. The first live locker run took it `Carry by Hand` (cargo in the
+# hand), and the wheel then offered no blood_grenade; that popup offered Carry on Back, Hang on Tool Rack, Place in
+# Grenade Pouch, Attach to Suit, Carry by Hand, Load onto Truck and Offload.
+TAKE_ACTIONS = ('place in grenade pouch', 'equip', 'carry by hand', 'attach to suit')
 LOCKER_MENU_STEPS = 12
 LOCKER_ROWS = 60
 LOCKER_ACTIONS = 12
