@@ -191,6 +191,15 @@ class Vehicles2Plan(unittest.TestCase):
         self.assertTrue(any(isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == 'ds'
                             and "ds(1, 'cmd', 'puppet.story', 'save', '1')" == ast.unparse(c) for c in ast.walk(save_branch)))
 
+    def test_bike_plan_names_the_debug_bike_staging_and_its_seat(self):
+        plan = self.guard_plan(VEHICLES2_KIND='bike')
+        self.assertEqual((plan['kind']['name'], plan['kind']['ride']), ('bike', 1))
+        joined = ' '.join(plan['assertions'])
+        for name in ('host_goto_bike', 'visitor_goto_bike', 'host_vehicle_spawned', 'host_vehicle_pose',
+                     'seated_vehicle_type_bike', 'seated_at_bike_seat', 'native_target_kind_bike'):
+            self.assertIn(repr(name), joined)
+        self.assertIn('debug_menu', plan['config_keys'])
+
     def test_camera_guard_off_keeps_the_defaults_and_the_j_fallback(self):
         plan = self.guard_plan()
         self.assertFalse(plan['camera_guard']['on'])
@@ -487,6 +496,13 @@ class Vehicles2Reader(unittest.TestCase):
         longest, runs, ended = v2.longest_run([0, .1, .2], [False, False, True])
         self.assertEqual((runs, ended), (1, False))
         self.assertEqual(v2.longest_run([0, 1], [False, False]), (0.0, 0, True))
+
+    def test_kind_of_reads_the_bike_and_truck_vtables(self):
+        import vehicles2_read as v2
+        self.assertEqual(v2.kind_of(dict(vt=0x3e25db8)), 'bike')
+        self.assertEqual(v2.kind_of(dict(vt=0x3e26790)), 'truck')
+        self.assertIsNone(v2.kind_of(dict(vt=0x1234)))
+        self.assertEqual(v2.BIKE_SEAT, (0.0, -1.17, 0.1))
 
 
 class NativeScripts(unittest.TestCase):
