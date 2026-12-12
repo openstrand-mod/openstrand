@@ -101,7 +101,10 @@ class BossApplierFixture:
 
 
 def run_stage(game, **constants):
-    consts = dict(APPLIER='1', APPLIER_KIND=game.kind, APPLIER_ATTACK={'cliff': 0x47, 'higgs': 0x104},
+    mode = constants.get('APPLIER', '1')
+    consts = dict(APPLIER='1', APPLIER_SOLO=False, APPLIER_FACTOR=(1.0 if mode in ('control', 'solo') else 2 / 3),
+                  APPLIER_KIND=game.kind,
+                  APPLIER_ATTACK={'cliff': 0x47, 'higgs': 0x104},
                   APPLIER_RAW={'cliff': 505.0, 'higgs': 1190.0}, APPLIER_TOL=1.0)
     consts.update(constants)
     s = scope(**consts)
@@ -112,7 +115,8 @@ def run_stage(game, **constants):
             value = pred()
             if value: return value
         return pred()
-    s.update(live=live, report=dict(owner_slot=0, visitor_slot=1), group=game.group, boss=game.boss, ds=game.ds, log=game.log,
+    s.update(live=live, report=dict(owner_slot=0, visitor_slot=None if consts['APPLIER_SOLO'] else 1),
+             group=game.group, boss=game.boss, ds=game.ds, log=game.log,
              full_log=game.full_log, until=until, time=clock, check=live.check)
     try: s['applier']()
     except RuntimeError as error:   # Live.run_stages catches the failed require, as the real run does
@@ -142,6 +146,15 @@ class Plan(unittest.TestCase):
         a = plan(BOSSES_REPLAY='290', BOSSES_APPLIER='control')['applier']
         self.assertEqual((a['kind'], a['attack'], a['raw'], a['players'], a['factor'], a['control'], a['expects']),
                          ('higgs', '0x104', 1190.0, 2, 1.0, True, 'raw (group_boss_scale false)'))
+
+    def test_solo_plan_is_the_one_player_control(self):
+        a = plan(BOSSES_REPLAY='290', BOSSES_APPLIER='solo')['applier']
+        self.assertEqual((a['kind'], a['attack'], a['raw'], a['players'], a['factor']), ('higgs', '0x104', 1190.0, 1, 1.0))
+        self.assertTrue(a['control'] and a['one_player'])
+        self.assertIn('one player in the fight', a['expects'])
+        # The other spellings are the same mode, and the one-player control needs the boss's reader on as well.
+        self.assertEqual(plan(BOSSES_REPLAY='292', BOSSES_APPLIER='one-player')['applier']['players'], 1)
+        self.assertTrue(refused(BOSSES_APPLIER='solo', BOSSES_REPLAY='290', BOSSES_HIGGS='0'))
 
     def test_the_option_needs_a_cliff_or_higgs_replay_and_their_reader(self):
         self.assertTrue(refused(BOSSES_APPLIER='1'))
@@ -188,6 +201,21 @@ class Stage(unittest.TestCase):
         live, report = run_stage(BossApplierFixture(kind='higgs', out=1190.0 * 2 / 3, raw=1190.0, attack=0x104))
         self.assertTrue(live.ok, live.report)
         self.assertAlmostEqual(report['applier_measured']['delta'], 1190.0 * 2 / 3, delta=0.5)
+
+    def test_solo_control_keeps_the_applier_unarmed_and_the_raw_delta(self):
+        g = BossApplierFixture(kind='higgs', out=1190.0, raw=1190.0, attack=0x104, factor=1.0,
+                               target=False, scaled=False, scale_line=False, visitors=0)
+        live, report = run_stage(g, APPLIER='solo', APPLIER_SOLO=True, APPLIER_FACTOR=1.0)
+        self.assertTrue(live.ok, live.report)
+        for name in ('applier_one_player', 'applier_scale_not_armed', 'applier_control_is_raw'):
+            self.assertTrue(live.report.get(name), name)
+        self.assertNotIn('applier_two_players', live.report)
+        self.assertAlmostEqual(report['applier_measured']['delta'], 1190.0, delta=0.5)
+        # A solo run that arms a two-player scale is not the control: the unarmed premise and the raw delta both fail.
+        armed = BossApplierFixture(kind='higgs', out=1190.0 * 2 / 3, raw=1190.0, attack=0x104, visitors=0)
+        live2, _ = run_stage(armed, APPLIER='solo', APPLIER_SOLO=True, APPLIER_FACTOR=1.0)
+        self.assertFalse(live2.ok)
+        self.assertFalse(live2.report.get('applier_scale_not_armed'))
 
     def test_a_no_op_scale_is_not_accepted(self):
         # The applier saw the known attack but did not scale it (unarmed/unchanged): the raw delta must fail.
