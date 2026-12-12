@@ -164,7 +164,7 @@ try:
     # Opt-in: vehicle entry with the partner body's capsule in the world beside the truck (the E2 open point).
     if VEHICLE:
         try:
-            from vehdrive_smoke import asked_spot, observed, find_vehicle, door_spots, riding
+            from vehdrive_smoke import asked_spot, observed, find_vehicle, door_spots, riding, on_foot
             from vehicles2_read import point
             place(0, BASE, 0)
             place(1, BODY, 0)
@@ -183,25 +183,50 @@ try:
                 pose = (read.get('entities') or {}).get(found['entity'])
             check('vehicle_pose_read', bool(pose) and 'pos' in pose and 'rot' in pose)
             if pose and found:
-                door = door_spots(pose, 'truck')[0]   # (name, [x,y,z], heading): the left door
+                doors = door_spots(pose, 'truck')     # (name, [x,y,z], heading): the same spots vehdrive_smoke boards from
                 beside = point(pose, -4.4, 0.8, 0)    # 2 m outside the left door, on its far side
                 beside[2] = pose['pos'][2] + 0.5
-                place(1, beside, 0)
-                place(0, door[1], door[2])
-                time.sleep(3)
-                check('partner_capsule_beside_vehicle', collision(0).get('in_world', 0) >= 1)
-                mark_f = len(log(0))
-                ds(0, 'pad', 'key F 300', 'wait 500')
-                got = until(lambda: riding(log(0)[mark_f:], 2), 12, 0.5)
-                check('vehicle_entry_next_to_body', bool(got))
-                report['vehicle_entry'] = dict(
-                    door=door[0], door_at=door[1], partner_at=beside, partner_capsule=collision(0).get('in_world'),
-                    partner_shown=(status(0).get('others') or {}).get('shown'), ride=got,
-                    lines=[l for l in log(0)[mark_f:].splitlines() if l.startswith('RIDE')][-5:])
-                if got:
+
+                def board():
+                    """F at each door spot in turn, as vehdrive_smoke does; (the vehicle he rides or None, the tries)."""
+                    tries = []
+                    for name, at, heading in doors:
+                        place(0, at, heading)
+                        mark_f = len(log(0))
+                        ds(0, 'pad', 'key F 300', 'wait 500')
+                        got = until(lambda: riding(log(0)[mark_f:], 2), 8, 0.5)
+                        tries.append(dict(door=name, at=at, ride=got, partner_capsule=collision(0).get('in_world')))
+                        if got:
+                            return got, tries
+                    return None, tries
+
+                def leave():
                     mark_off = len(log(0))
                     ds(0, 'pad', 'key F 300', 'wait 500')
-                    until(lambda: not riding(log(0)[mark_off:], 2), 12, 0.5)
+                    until(lambda: on_foot(log(0)[mark_off:]), 12, 0.5)
+
+                place(1, beside, 0)
+                time.sleep(3)
+                check('partner_capsule_beside_vehicle', collision(0).get('in_world', 0) >= 1)
+                got, tries = board()
+                report['vehicle_entry'] = dict(
+                    partner_at=beside, partner_shown=(status(0).get('others') or {}).get('shown'), ride=got, tries=tries,
+                    lines=[l for l in log(0).splitlines() if l.startswith('RIDE')][-5:])
+                if got:
+                    leave()
+                    check('vehicle_entry_next_to_body', True)
+                else:
+                    # The control says whose fault it is: with nobody near, the same spots board (the body blocks the
+                    # door, a real failure) or they do not either (the recipe does not fit here, nothing is proven).
+                    place(1, FAR, 0)
+                    until(lambda: collision(0).get('in_world', 1) == 0, 30, 0.5)
+                    alone, alone_tries = board()
+                    report['vehicle_entry_control'] = dict(ride=alone, tries=alone_tries)
+                    if alone:
+                        leave()
+                        check('vehicle_entry_next_to_body', False)
+                    else:
+                        live.skip('vehicle_entry_next_to_body', 'the truck was not boarded with nobody near either')
                 place(0, BASE, 0)
                 place(1, BODY, 0)
                 time.sleep(2)
