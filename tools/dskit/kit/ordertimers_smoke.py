@@ -199,6 +199,9 @@ def depart_point(sender, metres):
 
 
 WALK_CHUNK_MS = 10000
+# A persistent fact ep3-28h has set (order 16 is done there): read next to order 38's facts, it tells an unset fact from
+# a reader that finds none.
+CONTROL_FACT = 'ldfp_00120_success'
 # ORDERTIMERS_BARE: the story-sharing features a bare control run turns off (each is a config key of the mod).
 # group_orders stays on with story_timers: the timers feature says nothing without it (b7-bare14).
 BARE_OFF = ('share_story_cases', 'case_ledger', 'story_facts', 'story_steps', 'order_gate', 'order_hide',
@@ -730,11 +733,13 @@ def run():
         return data
 
     def order_facts():
-        """Order 38's countdown trigger facts in each copy (read-only, best effort: a failed read is recorded)."""
+        """Order 38's countdown trigger facts in each copy, with CONTROL_FACT (read-only, best effort: a failed read is
+        recorded)."""
         out = {}
         for slot in (0, 1):
             try:
-                out[f's{slot}'] = runtime.reader(slot, 'objectives.py', '--json', 'facts=order38')
+                out[f's{slot}'] = runtime.reader(slot, 'objectives.py', '--json', 'facts=order38',
+                                                 f'fact={CONTROL_FACT}')
             except Exception as error:
                 out[f's{slot}'] = dict(error=repr(error)[-300:])
         return out
