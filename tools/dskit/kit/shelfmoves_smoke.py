@@ -826,6 +826,13 @@ def stage_store():
     stored = until(native_stored, 30, 3)
     observe('record_after_store', stored or crate_record(0))
     check('stored_in_locker', bool(stored))
+    # While the store action has focus the game already shows the piece in the private slot (a preview that a cancel
+    # or veto takes back), so the record alone cannot prove the store and the ledger reports it only once the terminal
+    # is closed. Leave the terminal, then require the record still stored and the server told.
+    report['left_terminal_after_store'] = leave_terminal(0)
+    check('left_terminal_after_store', report['left_terminal_after_store'])
+    committed = until(native_stored, 15, 3) if stored else None
+    check('still_stored_after_leaving', bool(committed))
     cases = until(lambda: [c for c in server_cases(1) if c.get('id') == report.get('case_id') and c.get('where') == 'shelf'] or None, 30, 2) or []
     observe('server_after_store', [{k: c.get(k) for k in ('id', 'where', 'holder', 'carrier')} for c in server_cases(1)])
     check('server_says_shelf', bool(cases))
