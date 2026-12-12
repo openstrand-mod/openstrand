@@ -147,6 +147,12 @@ std::optional<Piece> readPiece(const discovery::Sampler& s,uint64_t entity,uint8
     Piece p;p.index=index;
     for(auto& a:appliedOf(s,entity))p.variations.push_back(a.id);
     p.vars=liveVars(s,entity);
+#ifndef MUTANT_GEARLOOK_POD_LIGHT
+    // The pod's lights are not its look: the inside one follows the BB (Bb above), the bottom one a copy already has. Sent as
+    // values they also took three of the MaxVars places and two real ones were cut (live e7-apply4).
+    if(isPodEntity(s,entity))p.vars.erase(std::remove_if(p.vars.begin(),p.vars.end(),[](const Var& v){
+        return v.hash==HashLightColour||v.hash==HashLightIntensity||v.hash==HashBottomLightColour||v.hash==HashBottomLightIntensity;}),p.vars.end());
+#endif
     normalise(p);
     if(p.variations.size()>MaxVariations)p.variations.resize(MaxVariations);
     if(p.vars.size()>MaxVars)p.vars.resize(MaxVars);

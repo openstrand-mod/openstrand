@@ -153,6 +153,16 @@ int main(){
         std::vector<Entry> lots;for(unsigned i=0;i<9;++i)lots.push_back({0x100+i,0x1ff,1,{1,0,0,0}});lots.push_back({0x999,0x1ff,5,{1,0,0,0}});
         auto many=makePiece(m,{{1,1},{2,1},{3,1},{4,1},{5,1}},lots);auto rm=readPiece(m.sampler,many.entity,0);
         CHECK(rm&&rm->vars.size()==MaxVars&&rm->variations.size()==MaxVariations);
+        {   // The BB pod as live: nine values, the four light ones left out, so the five of its look all fit. Another piece keeps them.
+            const std::vector<Entry> nine={{0x94f9e,0x1ff,1,{0.09f,0,0,0}},{HashBottomLightColour,0x1ff,3,{0.01f,0.1f,1.f,0}},{0xe31c57a,0x1ff,1,{1,0,0,0}},
+                {HashBottomLightIntensity,0x1ff,1,{200,0,0,0}},{0x32d5ae44,0x1ff,1,{0.01f,0,0,0}},{HashLightIntensity,0x1ff,1,{1100,0,0,0}},
+                {0x3a3714ed,0x1ff,1,{13,0,0,0}},{HashLightColour,0x1ff,3,{0.55f,0.3f,0.05f,0}},{0x79c2f0fa,0x1ff,1,{0,0,0,0}}};
+            auto podPiece=makePiece(m,{{60,1}},nine);uint64_t array=0,component=0;
+            m.sampler.read(podPiece.entity+mod::gear::ComponentArray,&array,8);m.sampler.read(array,&component,8);m.put(component,Image+PodVtable);
+            auto rp=readPiece(m.sampler,podPiece.entity,1);CHECK(rp&&rp->vars.size()==5);
+            for(uint32_t h:{0x94f9eu,0xe31c57au,0x32d5ae44u,0x3a3714edu,0x79c2f0fau})CHECK(rp&&std::any_of(rp->vars.begin(),rp->vars.end(),[&](const Var& v){return v.hash==h;}));
+            auto cuffs=makePiece(m,{{61,1}},{{HashBottomLightColour,1,3,{0.01f,0.1f,1.f,0}}});CHECK(readPiece(m.sampler,cuffs.entity,3)->vars.size()==1);
+        }
         // read(): only pieces with something to say, by index.
         Looks l=read(m.sampler,{p.entity,none.entity,bare.entity},0);CHECK(l.pieces.size()==2&&l.pieces[0].index==0&&l.pieces[1].index==2&&!l.bb);
     }

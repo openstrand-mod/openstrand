@@ -179,6 +179,11 @@ def run():
         # -- defeat: the game's own kill through the hematic recipe -----------------------------------------------
         report['kill'] = None
         if s['kill']:
+            # 30 grenades took 1.7 % off it (a6-live3). The lab hit takes it to the floor the mod never goes under; only a
+            # hit of the game's own ends it, so the defeat below is still the game's.
+            live.ds(0, 'cmd', 'puppet.cargo', 'catcher', '199')
+            hurt = wait_log(lambda text: (re.findall(r'^BT test: catcher at [^\n]*', text, re.M) or [None])[-1], 10)
+            report['lab_hurt'] = hurt
             report['kill'] = run_recipe(live, live.tag, s['throws'])
             defeat = wait_log(lambda text: edge_of(text, 'defeat'), s['edge_wait_s'])
             report['defeat'] = edge_of(live.log(0), 'defeat')
