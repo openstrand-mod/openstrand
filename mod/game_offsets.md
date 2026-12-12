@@ -1917,6 +1917,18 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   directly (it is only a vtable entry). The order start request `0x33b80a0` (the lab's `puppet.cargo order`) only queues the
   order into `MS+0x814f0`/`+0x81530`; it runs no mission graph, so a timer it creates stays stand-by (state 2, elapsed 0)
   until the order's own graph reaches that command.
+- Where order 38's countdown starts (ours, static read 2026-12-12). Native mission 270's `UpdateScript` (`0x147bc86`)
+  calls the two-argument timer-command import at `[0x147c35148]` with `(rcx=0x10e, rdx=1)` at `0x147c2f4` and
+  `0x147c6ae`; the import is the compiled-script module's resolution of export hash `0x2c448a39` (the only two-register
+  timer import; `[0x147c35118]`, hash `0x7bd19e76`, is the `GetCurrentTimeSecondsF` form with an out-float, called at
+  `0x147c3b3`). The start branch needs `ldfp_00270_progress_nuclear_event` (master gate at `0x147bcbc`/`0x147bcfa`),
+  `ldfp_00270_already_activateed_scene_for_Cs03S01290` true (`0x147c203`/`0x147c24b`), a true bool from the nuke-bomb
+  getter `[0x147c35070]`, `ldfp_00270_is_bomb_in_tar_swamp` false (`0x147c268`), the `lds_00270` hash fact false
+  (`0x147c25f`) and `[0x147c35438]()` true; it then sets `ldfp_00270_is_bomb_in_tar_swamp` and clears
+  `ldfp_00270_progress_nuclear_timer`. The trigger fact is set by the scene `scn_00270_demo_tar_01`
+  (`cbb6d68d-b666-8e42-aece-b016f50bad66`, world `(1740.52, -952.70, 115.0)`, activation radius 450, auto-start on
+  `ldfp_00270_progress`): its `MsgSceneDoneActivating` handler `0xaf186` sets it and `MsgSceneLeaveState` `0x175eda`
+  clears it. So the countdown begins when the player carries the bomb into that 450 m radius, not at acceptance.
 - `SetCurTime` is slot `+0x28` of both vtables: `0x33527d0` (also moves the notify index) and `0x3352830` (control mode 1, a plain
   store at `+0x38`). The mod calls it through the vtable once a second on a follower; nothing is patched.
 - The scene count timers (`DSCountTimerBase` at `[0x147bf83c0]+0x480`, find `0x345b2d0`, walk `0x345b300`) are pinned but not read yet.

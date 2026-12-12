@@ -1,6 +1,6 @@
 """Native Windows, read-only: one order's objective state, or named facts.
 Usage: objectives.py PID [mission=0x7f]
-       objectives.py PID [--json] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16]
+       objectives.py PID [--json] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16|order38]
 Prints the mission-system entry (state/mask/flags, DSMissionInfo 0xa0 bytes in the arrays at image+0x7c0aff8
 +0x108/+0x110/+0x118), the mission resource's ProgressFact, every BooleanFact/IntegerFact the order's mission graph
 exposes, and the todo nodes' display/state facts. Fact values come from the game's global FactDatabase
@@ -8,9 +8,11 @@ exposes, and the todo nodes' display/state facts. Fact values come from the game
 
 The fact options read outside the mission graph: fact=NAME (repeatable) prints one named BooleanFact/IntegerFact
 from the static FACTS table below; factfile=CORE_PATH prints every fact of a known ldf core (full path or
-basename); facts=order16 prints all 45 facts of ldf_00130.core plus ldfp_00120_start and ldfp_00120_success. The
-table embeds each resource's UUID and DefaultValue (built offline from ds/mission/main_sub_mission/00130 and 00120
-with offline core and RTTI readers), so a live Windows Python needs no core dump. The lookup is the same
+basename); facts=order16 prints all 45 facts of ldf_00130.core plus ldfp_00120_start and ldfp_00120_success;
+facts=order38 prints the facts that show when order 38's countdown starts (ldf_00270.core; see
+docs/reference/features/order-timers.md). The table embeds each resource's UUID and DefaultValue (built offline from
+ds/mission/main_sub_mission/00130, 00120 and 00270 with offline core and RTTI readers), so a live Windows Python
+needs no core dump. The lookup is the same
 FactDatabase lookup the mission graph uses, in the global context at image+0x48887b0 (the FactDatabaseGlobalContext
 the mission scripts pass): ldfp_ facts are persistent; ldfn_ facts are non-persistent per run and readable while
 set, otherwise their DefaultValue. Persistent and non-persistent facts share that context in the scripts.
@@ -95,6 +97,23 @@ FACTS = {
     'ldfp_00120_start_lostbaggage_active': ('cb45e34f-279c-4817-87b3-d12ae097a0ba', 0, False, True),
     'ldfp_00120_success': ('a512b908-3c88-4af6-8bfa-a7fd0a7a0074', 0, False, True),
     'ldfp_00120_unload_mission_scene': ('87c6065b-9e91-4609-b1e5-c47c59a98416', 0, False, True),
+    # Order 38 / native mission 270 (ldf_00270.core). The countdown starts when the tar-swamp demo scene finishes
+    # activating, not at acceptance: facts=order38 shows the trigger and its guards live.
+    'ldfp_00270_progress': ('7a8578dd-e7ec-4a44-9b33-c21ebe241597', 0, False, True),
+    'ldfp_00270_progress_nuclear_event': ('7f4ba842-e3d3-cd44-8e11-dcab5217e643', 0, False, True),
+    'ldfp_00270_already_activateed_scene_for_Cs03S01290': ('daef2aff-867d-d144-b9f2-2bbe51cdbd8c', 0, False, True),
+    'ldfp_00270_is_bomb_in_tar_swamp': ('13c90736-2e0d-5646-8c79-a81a669cc8e2', 0, False, True),
+    'ldfp_00270_progress_nuclear_timer': ('c03ad77f-aed1-3e4b-b488-c636e9158713', 0, False, True),
+    'ldfp_00270_start_nuclear_timer': ('c6034bd0-14ac-fb4c-921f-cc814e520505', 0, False, True),
+    'ldfp_00270_start': ('7230372f-3aeb-694a-b3f8-979c33d43bab', 0, False, True),
+    'ldfp_00270_success': ('ef89d6ef-c724-924a-9b6b-d7ba4be32ade', 0, False, True),
+    'ldfp_00270_is_in_trigger_around_tar': ('89e2b617-a6a0-bd41-af7e-18182c176991', 0, False, True),
+    'ldfp_00270_mission_scene_activate': ('3e30a3c5-c1bb-024c-ba9e-3ade8a496ece', 0, False, True),
+    'ldfn_00270_play_Cs03S01290': ('f56b16bc-0f17-3845-bc1c-e9136d6e6ef7', 0, False, False),
+    'ldfn_00270_start_timer_at_232_sensor': ('59d135a3-d93f-ee4b-b413-4c77870ddce2', 0, False, False),
+    'ldfn_00270_timer_call_count_at_232_sensor': ('fe6e44bd-0b1d-0b44-9073-ff5117a7c194', 0, True, False),
+    'ldfn_00270_is_player_in_tar_swamp_when_throw_bomb': ('88d735eb-0c03-524f-a8e3-535fd4bc3576', 0, False, False),
+    'ldfn_00270_nuclear_game_over_count': ('996a8d54-6716-0846-9964-fed7231c61f2', 0, True, False),
 }
 # Every fact of each source core (all 45 in ldf_00130.core, all 19 in ldf_00120.core); the table is keyed by name.
 CORE_FACTS = {
@@ -102,10 +121,16 @@ CORE_FACTS = {
         sorted(n for n in FACTS if n.startswith(('ldfp_00130_', 'ldfn_00130_'))),
     'ds/mission/main_sub_mission/00120/ldf_00120.core':
         sorted(n for n in FACTS if n.startswith(('ldfp_00120_', 'ldfn_00120_'))),
+    'ds/mission/main_sub_mission/00270/ldf_00270.core':
+        sorted(n for n in FACTS if n.startswith(('ldfp_00270_', 'ldfn_00270_'))),
 }
 ORDER16_FACTS = (CORE_FACTS['ds/mission/main_sub_mission/00130/ldf_00130.core'] +
                  ['ldfp_00120_start', 'ldfp_00120_success'])
-PRESETS = {'order16': ORDER16_FACTS}
+# Order 38's countdown trigger and its guards (all ldf_00270); read before and after entering the tar-swamp scene.
+ORDER38_FACTS = ['ldfp_00270_progress', 'ldfp_00270_progress_nuclear_event',
+                 'ldfp_00270_already_activateed_scene_for_Cs03S01290', 'ldfp_00270_is_bomb_in_tar_swamp',
+                 'ldfp_00270_progress_nuclear_timer', 'ldfp_00270_start_nuclear_timer']
+PRESETS = {'order16': ORDER16_FACTS, 'order38': ORDER38_FACTS}
 
 
 def crc32c(data, crc=0):
@@ -194,7 +219,7 @@ def show_named(rd, q, u32, db, ctx_key, name):
     """Print one static-table fact; False when NAME is not in the table."""
     facts, unknown = read_named_facts(rd, q, u32, db, ctx_key, [name])
     if unknown:
-        print(' unknown fact %s (not in the static table; try facts=order16 or factfile=CORE_PATH)' % name)
+        print(' unknown fact %s (not in the static table; try facts=order16/order38 or factfile=CORE_PATH)' % name)
         return False
     row = facts[name]
     print(' %-62s %s = %-3s (%s, %s, default %d)' %
@@ -212,7 +237,7 @@ def rstr(rd, q, addr):
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-        print('usage: objectives.py PID [--json] [mission=0x7f] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16]')
+        print('usage: objectives.py PID [--json] [mission=0x7f] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16|order38]')
         return 2
     pid = int(sys.argv[1])
     json_mode = '--json' in sys.argv[2:]
@@ -258,7 +283,7 @@ def main():
             if json_mode:
                 print(json.dumps(dict(ok=False, why='no valid facts requested', bad_presets=bad_presets, bad_cores=bad_cores)))
             else:
-                print('nothing to print: give fact=NAME, factfile=CORE_PATH or facts=order16')
+                print('nothing to print: give fact=NAME, factfile=CORE_PATH or facts=order16/order38')
             return 2
         if json_mode:
             facts, unknown = read_named_facts(rd, q, u32, db, ctx_key, ordered)
@@ -274,7 +299,7 @@ def main():
             if not show_named(rd, q, u32, db, ctx_key, name): bad = True
         return 2 if bad else 0
     if json_mode:
-        print(json.dumps(dict(ok=False, why='--json requires fact=NAME, factfile=CORE_PATH or facts=order16')))
+        print(json.dumps(dict(ok=False, why='--json requires fact=NAME, factfile=CORE_PATH or facts=order16/order38')))
         return 2
     if not S: print('no mission system (not in world?)'); return 1
     STATE = {1: 'Available', 2: 'Ready', 4: 'Progress', 8: 'Failed', 16: 'Success', 32: 'Cancel', 64: 'NotAvailable',

@@ -66,6 +66,24 @@ class Objectives(unittest.TestCase):
         self.assertIn('CompletionName="ldfp_00130_demo_finished_Cs02s03300"', header)
         self.assertIn('CompletionGuidText="def01188-4317-4648-aef4-4b0d10d6bc07"', header)
 
+    def test_the_order_38_trigger_facts_match_the_decoded_00270_core(self):
+        # The countdown trigger is the tar-swamp scene's activation fact, not the acceptance: the rows must be the
+        # exact ldf_00270.core resources, and the preset must expose them together.
+        self.assertEqual(objectives.FACTS['ldfp_00270_progress_nuclear_event'],
+                         ('7f4ba842-e3d3-cd44-8e11-dcab5217e643', 0, False, True))
+        self.assertEqual(objectives.FACTS['ldfp_00270_already_activateed_scene_for_Cs03S01290'],
+                         ('daef2aff-867d-d144-b9f2-2bbe51cdbd8c', 0, False, True))
+        self.assertEqual(objectives.FACTS['ldfp_00270_is_bomb_in_tar_swamp'],
+                         ('13c90736-2e0d-5646-8c79-a81a669cc8e2', 0, False, True))
+        self.assertEqual(objectives.FACTS['ldfp_00270_progress_nuclear_timer'],
+                         ('c03ad77f-aed1-3e4b-b488-c636e9158713', 0, False, True))
+        self.assertEqual(objectives.FACTS['ldfn_00270_timer_call_count_at_232_sensor'],
+                         ('fe6e44bd-0b1d-0b44-9073-ff5117a7c194', 0, True, False))
+        self.assertIn('ldfp_00270_already_activateed_scene_for_Cs03S01290', objectives.PRESETS['order38'])
+        self.assertIn('ds/mission/main_sub_mission/00270/ldf_00270.core', objectives.CORE_FACTS)
+        self.assertEqual(objectives.core_facts('ldf_00270.core'),
+                         objectives.CORE_FACTS['ds/mission/main_sub_mission/00270/ldf_00270.core'])
+
     def test_read_named_facts_returns_defaults_and_tracks_unknowns(self):
         facts, unknown = objectives.read_named_facts(
             lambda a, n: b'', lambda a: 0, lambda a: 0, 0, b'',
