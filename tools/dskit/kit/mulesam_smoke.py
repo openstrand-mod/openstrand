@@ -110,9 +110,9 @@ from smokehead import load_head
 
 CT = load_head('convoytraps_smoke.py')   # its readers and helpers (the smoke itself runs its scenario when imported)
 
-STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'relay', 'camp', 'lost')
+STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'relay', 'perceive', 'camp', 'lost')
 JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', threat='msthreat', hit='mshit', spread='msspread',
-            unable='msunable', lost='mslost', punch='mspunch', swing='msswing', relay='msrelay')   # camp has no job: the world's own camp
+            unable='msunable', lost='mslost', punch='mspunch', swing='msswing', relay='msrelay', perceive='msperceive')   # camp has no job: the world's own camp
 JOB_STAGES = tuple(s for s in STAGES if s in JOBS)
 PAD_BUTTONS = ('A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'LT', 'RT')
 MOUSE_PUNCH = {'LMB': 'click L', 'V': 'tap V'}   # keyboard and mouse presses (the pad script's raw-input path): the mouse's left
@@ -139,6 +139,7 @@ ABLE_VERB = 'authority able yes'
 LAB_FAR_MIN_M = 25.0             # the Sam that is not targeted stands at least this far from the fight
 COPY_M, COPY_WINDOW_S, COPY_MIN_PAIRS = 1.5, 10.0, 8   # the copies' places: pairs read at once for this long
 SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
+PERCEIVE_S = 30.0                # the perception window: the counters line comes every 10 s, the mod reads the sensor every 100 ms
 THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
 CARRY_FRACTION = 0.01            # threat: the woken copy's life within this share of full of the old authority's copy
 ASK_STEP_S = 0.05                # a read's answer is looked for in the log this often (a log read is cheap; 0.25 s made each read
@@ -162,6 +163,9 @@ ROLES = {   # near: the targeted Sam's slot, far: the other; metres from the mem
     # is pinned the authority (the lab pin is never blocked), so the binding rule holds: the client and host stay >= 150 m apart,
     # asserted from the two porters' own places. The client is near the member on purpose: it hits its puppet.
     'relay': dict(near=1, far=0, near_m=25.0, far_m=150.0, count=1),
+    # D3 stage 1: the host (s0) runs the enemy 130 m from its own Sam and 25 m from the client's body (s1), 155 m apart, so a
+    # notice of the body cannot be the host's own porter. The authority is pinned as in relay.
+    'perceive': dict(near=1, far=0, near_m=25.0, far_m=130.0, count=1),
 }
 HIT_RX = re.compile(r'\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?: (?:up|knocked|fainted|asleep|dead))?(?: attack [0-9a-f]+)?')
 DISCONNECT_RX = re.compile(r'(puppet\.(?:cargo|ride|job)) (\S+(?: \S+)*)')
@@ -185,9 +189,12 @@ def settings(env=os.environ):
         raise ValueError('MULESAM_GODMODE: on or off (lab_godmode of both copies)')
     native = env.get('MULESAM_NATIVE', 'on')
     restrain = env.get('MULESAM_RESTRAIN', 'on')
-    for name, value in (('MULESAM_NATIVE', native), ('MULESAM_RESTRAIN', restrain)):
+    perceive = env.get('MULESAM_PERCEIVE', 'on')
+    perceive_pick = env.get('MULESAM_PERCEIVE_PICK', 'on')
+    for name, value in (('MULESAM_NATIVE', native), ('MULESAM_RESTRAIN', restrain),
+                        ('MULESAM_PERCEIVE', perceive), ('MULESAM_PERCEIVE_PICK', perceive_pick)):
         if value not in ('on', 'off'):
-            raise ValueError(name + ': on or off (the relay stage\'s host config keys: the host-only mutant is off)')
+            raise ValueError(name + ': on or off (the relay/perceive stages\' host config keys: the host-only mutant is off)')
     kind = env.get('MULESAM_KIND', 'mule')
     if not re.fullmatch(r'[a-z0-9_]+', kind):
         raise ValueError('MULESAM_KIND: a walking spawn kind (lowercase word)')
@@ -199,7 +206,7 @@ def settings(env=os.environ):
     if disconnect and not DISCONNECT_RX.fullmatch(disconnect):
         raise ValueError('MULESAM_DISCONNECT: FILE LINE, e.g. puppet.cargo VERB')
     S = dict(stages=stages, at=CT.point(env.get('MULESAM_AT', '1145,295,165')), godmode=god, kind=kind, camp=camp,
-             camp_return=camp_return, punch_button=button, native=native, restrain=restrain,
+             camp_return=camp_return, punch_button=button, native=native, restrain=restrain, perceive=perceive, perceive_pick=perceive_pick,
              camp_at=CT.point(env.get('MULESAM_CAMP_AT', '1370,216,150')),
              agree_s=float(env.get('MULESAM_AGREE_S', '20')), settle_s=float(env.get('MULESAM_SETTLE', '15')),
              spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko,
@@ -285,6 +292,11 @@ def script(stage, S):
         parts['restore'] = [('s0', 'puppet.cargo', 'mulehit replay on'),
                             ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
                             ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
+    if stage == 'perceive':   # D3: pin the host's copy awake and keep the client near it; the mod makes the body's stimulus
+        parts['act'] = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'),
+                        ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
+        parts['restore'] = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
+                            ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
     if stage == 'punch':
         wait = max(0, PUNCH_EVERY_MS - PUNCH_MS - RELEASE_GAP_MS)
         press = MOUSE_PUNCH.get(S['punch_button'], 'press ' + S['punch_button'])
@@ -361,6 +373,13 @@ CHECKS.update({
               ('relay_native_attributed', 'that line names a nonzero attacker actor id, and it is not the host\'s own porter (the `local` id)'),
               ('relay_native_member_hurt', 'the host\'s awake copy lost the life the client\'s hit carried (its authority row\'s life fell or an ENEMYHIT applied line)'),
               ('relay_restrain_applied', 'the client\'s bola hit filled the host copy\'s tie gauge (ENEMYHIT restrain tie gauge X -> Y) and mulehit stats restrain_applied grew')],
+    'perceive': [('perceive_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
+                 ('perceive_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
+                 ('perceive_far_ge_25m', 'LAB RULE: the host (the Sam not near the enemy) at least 25 m from the member (it is 130 m)'),
+                 ('perceive_resource_everlasting', 'the host\'s own visual stimulus resource reads life -1 (the game\'s remove takes only an everlasting node)'),
+                 ('perceive_stimulus_made', 'the host made at least one stimulus for the client\'s drawn body (PERCEIVE stimuli made >= 1)'),
+                 ('perceive_far_body_in_player_channel', 'the game\'s player channel holds a record attributed to the client body (player 202), read while the body was held: the enemy\'s sensor sees it'),
+                 ('perceive_far_body_stimulus_has_player_id', 'that record\'s raw GameActorID is a player id, not the create\'s "no actor": the thread-safe copy was updated')],
     'camp': [('camp_probe_answered', 'both copies answer worldmules with a WORLDMULE line (else the stage is skipped)'),
              ('camp_listed_both', 'at least one key is listed in both'),
              ('camp_same_player_in_10s', 'every key listed in both has the same player in both within 10 s'),
@@ -607,6 +626,28 @@ def settled_lines(text):
 def settled_hurt(settles):
     """Some settled line shows life or stamina down, or a condition other than up."""
     return any(x['life'][1] < x['life'][0] - 1e-6 or x['stamina'][1] < x['stamina'][0] - 1e-6 or x['cond'] != 'up' for x in settles)
+
+
+PERCEIVE_RESOURCE_RX = re.compile(r'^PERCEIVE resource (\d+) life (-?[0-9.]+) pool count at start (-?\d+)', re.M)
+PERCEIVE_STIM_RX = re.compile(r'^PERCEIVE stimuli .*?\bmade (\d+)\b.*?\bbucket (\d+) self (\d+)((?: r\d+ p\d+@-?\d+dm id\d+)*)', re.M)
+PERCEIVE_LINE = re.compile(r'^PERCEIVE ', re.M)
+NO_ACTOR = 0x1FFFFF
+
+
+def perceive_bucket(line):
+    """The player channel the last sensor call read from a PERCEIVE stimuli line: dict(count, self, records=[{player, dm, id}]).
+    None when the line has no bucket readout (the apply or pick key is off, or an older build)."""
+    m = PERCEIVE_STIM_RX.search(line or '')
+    if not m:
+        return None
+    recs = [dict(player=int(r.group(2)), dm=int(r.group(3)), id=int(r.group(4)))
+            for r in re.finditer(r' r(\d+) p(\d+)@(-?\d+)dm id(\d+)', m.group(4) or '')]
+    return dict(count=int(m.group(2)), self=int(m.group(3)), records=recs)
+
+
+def perceive_lines(text):
+    """The mod's PERCEIVE lines (the resource once, then the counters every 10 s while a stimulus exists or is planned)."""
+    return [l for l in (text or '').splitlines() if l.startswith('PERCEIVE ')]
 
 
 DAMAGEAPPLY_RX = re.compile(r'^ENEMYHIT damageapply key 0x([0-9a-fA-F]+) from (\d+) seq (\d+) attack 0x([0-9a-fA-F]+) amount (-?[0-9.]+) '
@@ -941,6 +982,11 @@ def configure(c, slot):
         # D2: the authority's D2 path and the tie gauge, on the host; the same two keys off are the host-only mutant runs.
         c.update(group_enemies=True, group_enemy_authority=True,
                  group_enemy_native_damage=S['native'] == 'on', group_enemy_restrain=S['restrain'] == 'on')
+    if not S['camp'] and 'perceive' in S['stages']:
+        # D3 stage 1: the host's stimulus and the sensor detour. Both off is the host-only control: no node, no bucket readout.
+        c.update(group_enemies=True, group_enemy_authority=True, group_enemy_perceive=True,
+                 group_enemy_perceive_apply=S['perceive'] == 'on',
+                 group_enemy_perceive_pick_apply=S['perceive'] == 'on' and S['perceive_pick'] == 'on')
 
 
 def write_job(stage):
@@ -1621,6 +1667,60 @@ def relay(ctx):
     check('relay_far_ge_25m', bool(far_m) and min(far_m) >= LAB_FAR_MIN_M)
 
 
+def perceive(ctx):
+    """D3 stage 1: the host (s0) runs the member awake 130 m from its own Sam while the client's drawn body (s1) stands 25 m from
+    it, 155 m from the host. The host's mod makes a stimulus for that body; the game's sensor player channel must then hold a
+    record attributed to the client (the notice), with a player id on the node. Everything from the host's own PERCEIVE lines and
+    the two porters' places; a picture is never read."""
+    stage, R = 'perceive', ROLES['perceive']
+    begin(stage, ctx); v = values(stage)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    time.sleep(2)
+    parts, tags = script(stage, S), ctx['tags']
+    first = both(lambda s: authority_plus(s, tags[s]))
+    ctx['ids'] = ids = [x[3] for x in first]
+    v['player_ids'] = ids
+    ctx['restore_on'] = True
+    send(parts['act'], fillers(ctx))
+    def pinned_rows(rows0, rows1):
+        a = [r for r in rows0 or [] if r.get('member') == 0]
+        b = [r for r in rows1 or [] if r.get('member') == 0]
+        return bool(a and b) and a[0].get('mine') is True and b[0].get('mine') is False and a[0].get('player') == ids[0] \
+            and b[0].get('player') == ids[0] and a[0].get('pin') == ids[0]
+    def pinned():
+        r = both(lambda s: authority_plus(s, tags[s]))
+        return r if pinned_rows(r[0][0], r[1][0]) else None
+    pr = until(pinned, 12, step=0.5)
+    check('perceive_authority_pinned', bool(pr))
+    seps, far_m = [], []
+    end = time.monotonic() + PERCEIVE_S
+    while time.monotonic() < end:
+        ps = both(porter_read)
+        positions = [x[0] and x[0]['position'] for x in ps]
+        if all(positions):
+            seps.append(round(CT.flat_m(positions[0], positions[1]), 2))
+        ms = members_read(0, tags[0])[0]
+        if ms and isinstance(ms[0].get('porter_m'), (int, float)):
+            far_m.append(ms[0]['porter_m'])
+        time.sleep(1.5)
+    text = log(0)
+    res = PERCEIVE_RESOURCE_RX.findall(text)
+    lines = perceive_lines(text)
+    stim = [l for l in lines if l.startswith('PERCEIVE stimuli')]
+    buckets = [b for b in (perceive_bucket(l) for l in stim) if b]
+    far_recs = [r for b in buckets for r in b['records'] if r['player'] == ids[1]]
+    v.update(resource=res[:2], perceive_lines=lines[-8:], buckets=buckets[-4:], far_records=far_recs[-4:],
+             made=[int(m.group(1)) for m in PERCEIVE_STIM_RX.finditer('\n'.join(stim))][-4:])
+    check('perceive_resource_everlasting', any(float(life) == -1.0 for _, life, _ in res))
+    check('perceive_stimulus_made', any(int(m.group(1)) >= 1 for m in PERCEIVE_STIM_RX.finditer('\n'.join(stim))))
+    check('perceive_far_body_in_player_channel', bool(far_recs))
+    check('perceive_far_body_stimulus_has_player_id', bool(far_recs) and all(r['id'] != NO_ACTOR for r in far_recs))
+    v['separation_m'] = seps
+    check('perceive_separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
+    v['far_m'] = far_m
+    check('perceive_far_ge_25m', bool(far_m) and min(far_m) >= LAB_FAR_MIN_M)
+
+
 def world_read(slot):
     """`worldmules` of this game: (rows by key, when, verb_answer) or (None, None, answer) unanswered."""
     mark = len(log(slot))
@@ -1806,7 +1906,7 @@ try:
                      ('switch', stage_of('switch', switch)), ('threat', stage_of('threat', threat)), ('hit', stage_of('hit', hit)),
                      ('spread', stage_of('spread', spread)), ('unable', stage_of('unable', unable)),
                      ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('relay', stage_of('relay', relay)),
-                     ('camp', stage_of('camp', camp)),
+                     ('perceive', stage_of('perceive', perceive)), ('camp', stage_of('camp', camp)),
                      ('lost', stage_of('lost', lost))])   # last: s1 leaves the server
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):

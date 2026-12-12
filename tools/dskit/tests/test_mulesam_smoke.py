@@ -75,7 +75,8 @@ class Settings(unittest.TestCase):
         S = H.settings({})
         self.assertEqual((S['punch_button'], S['camp'], S['camp_at']), ('V', False, [1370.0, 216.0, 150.0]))   # the game's Melee key
         self.assertEqual((S['native'], S['restrain']), ('on', 'on'))                                             # the relay stage's host keys
-        self.assertEqual(H.STAGES[-4:], ('swing', 'relay', 'camp', 'lost'))                      # lost last: it drops s1's link
+        self.assertEqual((S['perceive'], S['perceive_pick']), ('on', 'on'))                                     # the perceive stage's host keys
+        self.assertEqual(H.STAGES[-4:], ('relay', 'perceive', 'camp', 'lost'))                    # lost last: it drops s1's link
         self.assertEqual(H.settings({'MULESAM_PUNCH_BUTTON': 'RB'})['punch_button'], 'RB')
         self.assertEqual(H.settings({'MULESAM_PUNCH_BUTTON': 'A+B'})['punch_button'], 'A+B')
         C = H.settings({'MULESAM_CAMP': '1', 'MULESAM_CAMP_AT': '1,2,3'})
@@ -166,6 +167,10 @@ class Plan(unittest.TestCase):
         self.assertIn('s0: puppet.cargo mulehit replay on', relay)
         self.assertIn('member 0 auto', relay)
         self.assertEqual((p['relay']['checks'][0].split(':')[0], len(p['relay']['checks'])), ('relay_authority_pinned', 7))
+        perceive = ' | '.join(p['perceive']['commands'])
+        self.assertIn('s0: puppet.cargo authority give tag {K0} member 0 {ID0}', perceive)
+        self.assertIn('member 0 auto', perceive)
+        self.assertEqual((p['perceive']['checks'][0].split(':')[0], len(p['perceive']['checks'])), ('perceive_authority_pinned', 7))
         self.assertIsNone(p['camp']['job']); self.assertIsNone(p['camp']['document'])
         camp = H.plan({'MULESAM_CAMP': '1'})['mulesam']
         self.assertEqual([k for k, v in camp['stages'].items() if v['selected']], ['camp'])
@@ -780,6 +785,8 @@ class FakeWorld:
                              f"cond up life {m['life'][slot]:.1f}/100 stamina {m['stamina'][slot]:.1f}/100 engaged {'fighting' if fight else 'calm'} noticed {'yes' if fight else 'no'} suspicion 1.00 "
                              f"puppet {'no' if mine else 'yes'} asleep {'no' if mine else 'yes'} steps 0 snaps 0 sleeps 0 wakes 0")
             self.say(slot, *lines, f'AUTHORITY {len(self.members)} member(s), this game player {slot + 201}, poses ignored 0, able yes')
+            if self.stage() == 'perceive' and slot == 0:
+                self.emit_perceive()
         elif c == 'lifestate':
             m = self.members[0]; life = 'down' if self.down_in(slot, m) else 'standing'
             self.say(slot, f'LIFESTATE row=member key=7 id=1 actor=2 body=mule live=1 read=1 state=alive flags=0 hp=100 life={life} fallen={int(life == "down")}',
@@ -822,6 +829,23 @@ class FakeWorld:
             self.lost.add(slot)
         else:
             raise AssertionError(w)
+
+    def emit_perceive(self):
+        """The host's PERCEIVE lines for the D3 stage: a stimulus made for the client body and, unless a mutant breaks it, the
+        sensor bucket holding a record attributed to player 202 with a player id."""
+        if self.mutant == 'perceive_off':
+            return
+        out = ['PERCEIVE resource 12345 life -1 pool count at start 55 head offset 0.00,0.00,1.60']
+        if self.mutant == 'perceive_no_record':
+            out.append('PERCEIVE stimuli pool count 55 held 1 made 1 updated 10 released 0 removed 0 lost 0 refused 0 guarded 0 faults 0 '
+                       'sensor calls 10 skipped 0 swapped 0 cleared 0 picks 5 changes 0 unknown records 0 no channels 0 no player channel 0 '
+                       'empty player channel 10 channel types seen 2 faults 0 bucket 0 self 201')
+        else:
+            rid = '2097151' if self.mutant == 'perceive_no_id' else '0'
+            out.append('PERCEIVE stimuli pool count 55 held 1 made 1 updated 10 released 0 removed 0 lost 0 refused 0 guarded 0 faults 0 '
+                       'sensor calls 10 skipped 0 swapped 1 cleared 0 picks 5 changes 1 unknown records 0 no channels 0 no player channel 0 '
+                       f'empty player channel 9 channel types seen 2 faults 0 bucket 1 self 201 r0 p202@40dm id{rid}')
+        self.say(0, *out)
 
 
 class FakeLive(group_live.Live):
@@ -1289,6 +1313,20 @@ class Scenario(unittest.TestCase):
                 w, live, code = play(mutant, {'MULESAM_STAGES': 'relay'}, options=SOFT)
                 self.assertEqual(code, 1)
                 self.assertEqual(failed(live), set(want), (mutant, failed(live)))
+
+    def test_perceive_mutants(self):
+        """D3 stage 1's host-only control: with the apply key off there is no stimulus and no bucket record; a bucket that never
+        holds the client body, or holds it with the create's no-actor id, must fail its own check."""
+        cases = (('perceive_off', {'perceive_resource_everlasting', 'perceive_stimulus_made', 'perceive_far_body_in_player_channel',
+                                   'perceive_far_body_stimulus_has_player_id'}),
+                 ('perceive_no_record', {'perceive_far_body_in_player_channel', 'perceive_far_body_stimulus_has_player_id'}),
+                 ('perceive_no_id', {'perceive_far_body_stimulus_has_player_id'}))
+        for mutant, want in cases:
+            with self.subTest(mutant=mutant):
+                w, live, code = play(mutant, {'MULESAM_STAGES': 'perceive'}, options=SOFT)
+                self.assertEqual(code, 1)
+                self.assertLessEqual(set(want), failed(live), (mutant, failed(live)))
+                self.assertLessEqual(failed(live), set(want) | {'perceive_authority_pinned'}, (mutant, failed(live)))
 
     def test_a_warm_run_resumes_from_a_stage(self):
         w, live, code = play(env=dict(FAST, MULESAM_STAGES='hit,unable'), options=dict(warm=True, from_stage='unable'),
