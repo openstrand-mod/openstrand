@@ -35,7 +35,7 @@ constexpr uint64_t RegistryGlobal=game::GameActorManager::Slot,LocalIdSlot=0x40;
 constexpr uint64_t SRes=0x08,SAgent=0x10,SPlace0=0x18,SPlace1=0x30,SPlace2=0x48,SOff=0x84,SId=0x88,SVel=0x90,SMul=0xa4,SNext=0xc8;
 constexpr uint64_t AgentVtEntityOf=0x10;   // agent vtable slot that returns the agent's entity
 constexpr uint32_t NoActor=0x1fffff;
-constexpr uint64_t EntityAgent=0x170,SamResourceRef=0x58,RefResource=0x3b0,ResourceLife=0x2c,ResourceOffset=0x4c;   // entity+; porter+0x58 is a streaming ref whose object +0x3b0 is the resource; resource+0x2c life, +0x4c offset f32[3]
+constexpr uint64_t EntityAgent=0x170,SamResourceRef=0x58,RefResource=0x3b0,ResourceLife=0x2c,ResourceHeight=0x4c;   // entity+; porter+0x58 is a streaming ref whose object +0x3b0 is the resource; resource+0x2c life (Duration), +0x4c HeightOffset, one f32 and the last member: the resource is 0x50 bytes
 constexpr unsigned ListCap=600;
 constexpr uint64_t ParkTicks=2;               // step 2 runs this many ticks after step 1
 // Pinned first bytes of the game's functions (checked before any use).

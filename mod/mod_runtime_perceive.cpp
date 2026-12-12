@@ -71,19 +71,19 @@ namespace mod_runtime {
         const auto orders=st.tracker.tick(now,gate,players);
         st.planned+=orders.size();
         if(st.bound&&st.stim){
-            const auto& calls=st.calls;   // for the resource's head offset only (reads)
-            std::array<float,3> off{0,0,0};
+            const auto& calls=st.calls;   // for the resource's height offset only (reads)
+            float height=0;
             const uint64_t res=calls.resource?calls.resource(anchor.entity):0;
-            if(res&&sampler)sampler->read(res+pc::stim::ResourceOffset,off.data(),12);
-            if(!st.resourceNoted&&anchor.entity){st.resourceNoted=true;float life=0;   // the live check of the resource: Sam+0x58 -> +0x3b0, its life (-1 for ever) and head offset
+            if(res&&sampler)sampler->read(res+pc::stim::ResourceHeight,&height,4);
+            if(!st.resourceNoted&&anchor.entity){st.resourceNoted=true;float life=0;   // the live check of the resource: Sam+0x58 -> +0x3b0, its life (-1 for ever) and height offset
                 if(res&&sampler)sampler->read(res+pc::stim::ResourceLife,&life,4);
                 uint64_t mgr0=0;int32_t pool0=-1;if(sampler&&sampler->read(sampler->base+pc::stim::ManagerGlobal,&mgr0,8)&&mgr0)sampler->read(mgr0+pc::stim::PoolOff+pc::stim::PoolCountOff,&pool0,4);
-                note(("PERCEIVE resource "+std::to_string(res)+" life "+std::to_string(life)+" pool count at start "+std::to_string(pool0)+" head offset "+std::to_string(off[0])+","+std::to_string(off[1])+","+std::to_string(off[2])+"\n").c_str());}
+                note(("PERCEIVE resource "+std::to_string(res)+" life "+std::to_string(life)+" pool count at start "+std::to_string(pool0)+" height offset "+std::to_string(height)+"\n").c_str());}
             for(const auto& o:orders)if(o.kind==pc::Order::Release)st.stim->release(o.player,tickId);
             for(size_t i=0;i<players.size();++i){
                 const auto& p=players[i];const auto& b=bodies[i];
                 if(!st.tracker.holds(p.id))continue;
-                const auto at=pc::stimulusPlace(b.at,off);
+                const auto at=pc::stimulusPlace(b.at,height);
                 const auto v=pc::velocity(st.motion[p.id],at,now);
                 const std::string refused=st.stim->place(p.id,b.entity,anchor.entity,at,v,b.crouched?0.6f:1.0f,tickId);
                 if(!refused.empty()){st.tracker.failed(p.id,now);if(++st.refusedNoted<=5)note(("PERCEIVE the stimulus of player "+std::to_string(p.id)+" was refused: "+refused+"\n").c_str());}

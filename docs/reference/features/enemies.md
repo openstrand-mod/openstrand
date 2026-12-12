@@ -261,7 +261,7 @@ actor lookups were refuted live and removed (research/multi-sam-authority.md).
 - **A stimulus per body** (`perceive_stim.h`). For each other player whose body this game draws, is able, not in a cutscene or a
   safe zone, has a fresh pose and has a realized awake enemy within 300 m (340 m kept), at most 8 at once, the mod makes a node in
   the visual pool with the game's own create call, this game's porter's resource, his id and the body's agent, and writes the
-  body's place (+ the resource's head offset), velocity (finite difference, zero after a jump over 2 m, at most 12 m/s) and
+  body's place (+ the resource's height offset), velocity (finite difference, zero after a jump over 2 m, at most 12 m/s) and
   visibility (0.6 crouched) every tick. The rules are `perceive.h` (`Tracker`): a body that may not be seen is released at once, one
   that is only far or stale after 2 s.
 - **A two-step release.** The node names the body's agent, which goes away with the body. Step 1 makes it invisible (multiplier 0, id

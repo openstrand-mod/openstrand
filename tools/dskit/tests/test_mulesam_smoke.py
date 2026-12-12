@@ -334,6 +334,12 @@ class Lines(unittest.TestCase):
         self.assertEqual(H.world_frozen_puppets(a, b), (['k1'], []))                       # held by 201, a frozen puppet for 202
         self.assertEqual(H.world_frozen_puppets(dict(k1=mk(201, True)), dict(k1=mk(201, False, True, frozen=False))), ([], ['k1']))
         self.assertEqual(H.world_frozen_puppets(dict(k1=mk(201, True)), dict(k1=mk(201, False, native=True))), ([], []))   # native, not a puppet
+        since = {}   # one read before the freeze lands is not a fault (live all-camp: 0.1 s); a second on end is
+        self.assertEqual(H.world_unfrozen_long(['k1'], since, 10.0), set())
+        self.assertEqual(H.world_unfrozen_long([], since, 10.1), set())
+        self.assertEqual(H.world_unfrozen_long(['k1'], since, 10.9), set())
+        self.assertEqual(H.world_unfrozen_long(['k1'], since, 11.8), set())
+        self.assertEqual(H.world_unfrozen_long(['k1'], since, 11.9), {'k1'})
         near = H.world_by_nearness(dict(k1=mk(201, True, at=(0, 0, 0)), k2=mk(202, False, at=(30, 0, 0))), dict(k1=mk(201, False, at=(0, 0, 0)), k2=mk(202, True, at=(30, 0, 0))),
                                    (0, 0, 0), (30, 0, 0))
         self.assertEqual((near['near0'], near['near1'], near['wrong']), (['k1'], ['k2'], []))
@@ -840,7 +846,7 @@ class FakeWorld:
         sensor bucket holding a record attributed to player 202 with a player id."""
         if self.mutant == 'perceive_off':
             return
-        out = ['PERCEIVE resource 12345 life -1 pool count at start 55 head offset 0.00,0.00,1.60']
+        out = ['PERCEIVE resource 12345 life -1 pool count at start 55 height offset 0.00']
         m = self.members[0] if self.members else None
         near = [s for s in (1, 0) if m and self.dist(s, m) <= 15]   # whose Sam the MULE could notice now
         if self.mutant == 'perceive_nobody' or (self.mutant == 'perceive_no_record' and 1 in near):

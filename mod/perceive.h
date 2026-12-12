@@ -66,8 +66,10 @@ private:
 constexpr double JumpM=2,SpeedMaxMps=12;
 struct Motion {bool have=false;Vec3 at{};uint64_t ms=0;};
 std::array<float,4> velocity(Motion&,const Vec3& at,uint64_t now);   // x, y, z, 0 (the game's record is four floats)
-// The stimulus's place: the body's place plus the offset the local Sam's own stimulus has from him (his head height).
-Vec3 stimulusPlace(const Vec3& body,const std::array<float,3>& offset);
+// The stimulus's place: the body's place raised by the resource's HeightOffset, as the game places the local Sam's own
+// (0x242f340). A height that is not a number or over HeightMaxM either way is not one: the body's place itself.
+constexpr float HeightMaxM=5;
+Vec3 stimulusPlace(const Vec3& body,float height);
 // ---- The pick -----------------------------------------------------------------------------------------------------
 // One player an enemy may attend to: this game's own Sam (self) or another player's body. seen: his stimulus is in the
 // sensor's result this call; metres: the distance the sensor measured; threat: authority::Table::threatOf (points, 0 when

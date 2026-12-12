@@ -73,7 +73,8 @@ void motion(){
     v=velocity(m,{5+JumpM+1.9,0.5,0},3100);CHECK(std::sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])<=SpeedMaxMps+1e-4&&v[0]>SpeedMaxMps-0.01);   // 19 m/s clamped to 12
     v=velocity(m,{8.5,0.5,0},5000);CHECK(v[0]==0);   // a gap over a second
     v=velocity(m,{NAN,0,0},5100);CHECK(v[0]==0&&!m.have);v=velocity(m,{1,1,1},5200);CHECK(v[0]==0&&m.have);
-    const Vec3 p=stimulusPlace({1,2,3},{0.f,0.f,1.6f});CHECK(p[0]==1&&p[1]==2&&std::fabs(p[2]-4.6)<1e-6);
+    const Vec3 p=stimulusPlace({1,2,3},1.6f);CHECK(p[0]==1&&p[1]==2&&std::fabs(p[2]-4.6)<1e-6);
+    for(float bad:{-1824609280.f,NAN,INFINITY}){const Vec3 q=stimulusPlace({1,2,3},bad);CHECK(q[0]==1&&q[1]==2&&q[2]==3);}   // what lies after the resource, seen live, never moves the place
 }
 Cand cand(uint64_t id,bool seen,double metres,bool self=false,double threat=0,uint64_t hit=0,bool able=true){Cand c;c.player=id;c.seen=seen;c.metres=metres;c.self=self;c.threat=threat;c.hitAt=hit;c.able=able;return c;}
 void picking(){

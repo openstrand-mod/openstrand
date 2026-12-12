@@ -96,7 +96,11 @@ std::array<float,4> velocity(Motion& m,const Vec3& at,uint64_t now){
 #endif
             v={float(vx),float(vy),float(vz),0};}}
     m.have=true;m.at=at;m.ms=now;return v;}
-Vec3 stimulusPlace(const Vec3& body,const std::array<float,3>& offset){return {body[0]+double(offset[0]),body[1]+double(offset[1]),body[2]+double(offset[2])};}
+Vec3 stimulusPlace(const Vec3& body,float height){
+#ifndef MUTANT_PERCEIVE_HEIGHT
+    if(!(std::fabs(height)<=HeightMaxM))height=0;   // a NaN fails the comparison too
+#endif
+    return {body[0],body[1],body[2]+double(height)};}
 const char* name(PickWhy w){
     switch(w){case PickWhy::None:return "none";case PickWhy::Only:return "only visible";case PickWhy::Sticky:return "sticky";case PickWhy::HitBy:return "hit by";
         case PickWhy::Nearer:return "nearer";case PickWhy::Default:return "default";case PickWhy::Gone:return "gone";}

@@ -392,7 +392,7 @@ CHECKS.update({
              ('camp_copies_within_2m_15s', 'each key\'s two copies within 2 m in every calm pair read at once for 15 s (a fighting camp moves them; skipped when too few calm pairs)'),
              ('camp_holders_by_nearness', 'in calm pairs, members 8 m nearer one Sam are that Sam\'s (mine there, not in the other game)'),
              ('camp_none_asleep_in_both', 'no key asleep in both games in any pair'),
-             ('camp_followed_puppets_frozen', 'a copy another game holds is a sleeping puppet here AND held by the game\'s own Occupied message (frozen yes); a puppet that is not frozen fails'),
+             ('camp_followed_puppets_frozen', 'a copy another game holds is a sleeping puppet here AND held by the game\'s own Occupied message (frozen yes); a puppet not frozen for a second on end fails'),
              ('camp_puppets_released_on_leave', 'after s1 goes 400 m away the puppets it followed are released: no frozen copy in its list, though one was frozen during the window'),
              ('camp_alert_gate_logged', 'while the camp fought, the camp gate named the alert hold (a member in caution or alert) instead of handing it to a nearer Sam'),
              ('camp_leave_in_8s', 'after s1 goes 400 m away: within 8 s every member is s0\'s or native in s0\'s game and none is asleep in s1\'s')],
@@ -879,6 +879,17 @@ def world_frozen_puppets(rows0, rows1):
             if a[k].get('mine') is True and b[k].get('puppet') is True:
                 (frozen if b[k].get('frozen') is True else not_frozen).add(k)
     return sorted(frozen), sorted(not_frozen)
+
+
+FREEZE_S = 1.0   # a new puppet is frozen by a message the game handles on a later tick: a copy is unfrozen when it stays so this long
+
+
+def world_unfrozen_long(thaw, since, now):
+    """The keys of THAW (world_frozen_puppets' not_frozen of one read at NOW) not frozen for FREEZE_S on end. SINCE keeps
+    when each was first read so; a key read frozen, or no longer a puppet, starts over."""
+    for k in set(since) - set(thaw):
+        del since[k]
+    return {k for k in thaw if now - since.setdefault(k, now) >= FREEZE_S}
 
 
 def world_by_nearness(rows0, rows1, p0, p1, margin=CAMP_NEAR_MARGIN_M, skip=()):
@@ -1902,7 +1913,7 @@ def camp(ctx):
     maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
     adopting, adopted = {}, set()
     double, engaged0, engaged1 = set(), set(), set()
-    frozen_seen, frozen_missing, puppet_seen = set(), set(), set()
+    frozen_seen, frozen_missing, puppet_seen, thawed = set(), set(), set(), {}
     calm_pairs = pairs = 0
     any_alert = False
     v['samples'] = []
@@ -1911,7 +1922,7 @@ def camp(ctx):
         young = world_not_adopted(*rows, adopting); adopted |= young
         _, calm = world_engaged(*rows)
         froz, thaw = world_frozen_puppets(*rows)
-        frozen_seen |= set(froz); frozen_missing |= set(thaw); puppet_seen |= set(world_puppet_keys(*rows))
+        frozen_seen |= set(froz); frozen_missing |= world_unfrozen_long(thaw, thawed, time.monotonic()); puppet_seen |= set(world_puppet_keys(*rows))
         if not calm: any_alert = True
         pairs += 1; calm_pairs += 1 if calm else 0
         v['samples'].append(dict(rows=rows, at=[r[1] for r in reads], adopting=sorted(young), calm=calm))

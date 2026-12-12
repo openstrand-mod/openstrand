@@ -265,7 +265,15 @@ def run():
                 body_rx = body_of(receiver, sender_id)
                 report['receiver_body'] = body_rx
                 live.require('receiver_body_found', bool(body_rx))
-                seen = props(receiver, body_rx) if body_rx else {'props': [], 'count': 0}
+                # Two games on one PC: the sender's game may run slowly behind the other window, his place goes stale and his
+                # body (with its prop) blinks off for a moment. The prop must be seen shown within 20 s, not at one read.
+                last = {}
+
+                def shown_prop():
+                    last['seen'] = props(receiver, body_rx)
+                    return (last['seen'].get('right') or {}).get('visible') is True
+                report['prop_shown_in_time'] = bool(until(shown_prop, 20, .5))
+                seen = last['seen']
                 report['receiver_props'] = seen
                 right = seen.get('right') or {}
                 live.check('prop_right_hand_exact', right.get('path') == expected)
