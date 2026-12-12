@@ -719,7 +719,7 @@ build/fake-ridecam-never.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDECAM_NEVER -fPIC -shared $(SRC) -o $@
 build/fake-collision-never.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_COLLISION_NEVER -fPIC -shared $(SRC) -o $@
-VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so
+VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so build/fake-pause-flag.so
 # Driven followers (test_drivefollow_group.py must fail on each): no body probe after spawn, dropping valid heard inputs
 # before Follower::push, and keeping a mismatched-kind ydrive copy instead of removing it.
 build/fake-drive-no-body-probe.so: $(SRC) $(HEADERS) | build

@@ -276,5 +276,6 @@ namespace mod::missionstart {
 void install(discovery::Sampler&){throw std::runtime_error("the mission start probe requires the game");}
 void uninstall(){}
 bool installed(){return false;}
+Counts counts(){return {};}
 }
 #endif

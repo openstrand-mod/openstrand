@@ -69,6 +69,13 @@ def vehicles(library,world):
             # Bob drives on 20 m: she goes with the truck.
             b.place((10,40,30))
             oracle(run(games,8,lambda:near(rider(a)['porter'],(10.43,40.82,31.94),.1)),('not carried with the truck',rider(a)))
+            # Her pause menu (PauseMenu and SystemPause, with the game's own event flag up) keeps her seat and Bob's truck; a real
+            # event (the flag without a pause) still ends the ride, see the save below for the other way off.
+            a.lib.mod_test_set_ui_flags.argtypes=[c.c_uint64];a.lib.mod_test_set_event.argtypes=[c.c_int]
+            a.lib.mod_test_set_ui_flags((1<<2)|(1<<28));run(games,.3);a.lib.mod_test_set_event(1);run(games,3)
+            oracle(rider(a)['riding'] and rider(a)['fake_vehicles']==1 and 'PASSENGER off' not in a.log(),('the pause menu ended the ride',rider(a),a.log()[-1500:]))
+            a.lib.mod_test_set_event(0);run(games,.3);a.lib.mod_test_set_ui_flags(0);run(games,1)
+            oracle(rider(a)['riding'] and rider(a)['seated'] and 'PASSENGER off' not in a.log(),('the ride ended as the pause menu closed',rider(a),a.log()[-1500:]))
             # Held above the seat by a roof: put back on it.
             a.lib.mod_test_set_roof(38);a.place((10.43,40.82,40))
             oracle(run(games,8,lambda:rider(a)['reseats']>=1 and near(rider(a)['porter'],(10.43,40.82,31.94),.1)),('not put back on the seat',rider(a),a.log()[-1500:]))
@@ -116,7 +123,7 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
         # The mutants: the rider never given the game's riding pose; other players' vehicles not solid on foot.
-        for mutant in ('fake-rider-stands.so','fake-vehicles-ghosts.so','fake-save-off-ignored.so','fake-ridecam-never.so','fake-collision-never.so'):
+        for mutant in ('fake-rider-stands.so','fake-vehicles-ghosts.so','fake-save-off-ignored.so','fake-ridecam-never.so','fake-collision-never.so','fake-pause-flag.so'):
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),'vehicles'],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
             print('KILLED '+mutant)
