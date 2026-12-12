@@ -251,7 +251,8 @@ A live check of a real applied change (`dskit smoke gearlooks TAG`) needs two sa
 gear differs (backpack paint, rain cover level or shield variation) for the ArtParts part, and two distinct physical BB
 stress tiers or a validated `GEARLOOKS_STRESS_PAD` for the pod light. The shared `ep3-28h` baseline has identical worn
 gear, so a single-baseline run reports the exact missing pair instead of claiming a change. The first candidate pair is
-`story-24-order15-taken` and `story-25-order15-done` (both at Capital Knot City).
+`story-24-order15-taken` and `story-25-order15-done`. They start too far apart to see each other, so a run with two
+checkpoints first moves both players to the same open ground of map area 100.
 
 ## Bodies far away
 

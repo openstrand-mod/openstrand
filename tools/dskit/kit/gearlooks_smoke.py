@@ -90,6 +90,9 @@ TIER_LIGHT_RAW = {
 }
 
 
+MEET = ((1145, 295, 165), (1148, 295, 165))   # s0, s1: open ground in map area 100 (group_play_smoke)
+
+
 def half_round(value):
     """Round a float through IEEE-754 binary16, matching mod::gearlook::toHalf / fromHalf."""
     f = float(value)
@@ -1276,6 +1279,21 @@ def run():
             live.ds(slot, 'launch')
             pump(slot)
             live.require(f'in_world_s{slot}', 'AUTO in game' in live.ds(slot, 'wait', 'AUTO in game', '240'))
+
+        if s['per_slot_explicit']:
+            # Two checkpoints start in two places: bring both to the same open ground of map area 100, as
+            # group_play_smoke does. The game refuses the move during a game event, so it is asked again.
+            def goto(slot, at):
+                for _ in range(12):
+                    mark = len(pump(slot))
+                    live.ds(slot, 'cmd', 'puppet.ride', 'goto', *map(str, at))
+                    answer = until(lambda: re.search(r'^RIDE goto (done|refused)', pump(slot)[mark:], re.M), 10)
+                    if answer and answer.group(1) == 'done':
+                        return True
+                    time.sleep(5)
+                return False
+            for slot, at in enumerate(MEET):
+                live.require(f'goto_done_s{slot}', goto(slot, at))
 
         def both_shown_now():
             for slot in (0, 1):
