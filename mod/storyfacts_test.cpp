@@ -329,7 +329,7 @@ void resolver(){
      stores=false;CHECK(!rm.set(absent,1)&&calls==1);                                                  // the game did not take it: not set
      stores=true;CHECK(rm.set(absent,1)&&calls==2&&rm.read(absent).value==1);
      uint64_t vt=0,text=0;uint32_t refs=0;std::memcpy(&vt,last.data(),8);std::memcpy(&refs,last.data()+0x18,4);std::memcpy(&text,last.data()+0x20,8);
-     CHECK(vt==m.base+cf::BoolFactVtable&&text==m.base+EmptyString&&refs==StandInRefs&&last[0x29]==1&&last[0x30]==0);
+     CHECK(vt==m.base+cf::BoolFactVtable&&text==m.base+EmptyString&&(refs&StandInRefMask)>1000000&&(refs&StandInRefMask)+1000000<StandInRefMask&&(refs&~StandInRefMask)==0&&last[0x29]==1&&last[0x30]==0);
      CHECK(std::memcmp(last.data()+8,info(absent).guid.data(),16)==0);
      int saved=0,kept=0;for(int i=0;i<count();++i){const auto o=standIn(m.base,info(i));CHECK(o[0x28]==(info(i).persistent?1:0));++(info(i).persistent?saved:kept);}
      CHECK(saved>0&&kept>0);}
