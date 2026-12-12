@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import struct
 import sys
 import tempfile
 import types
@@ -22,14 +23,15 @@ open(CFG, 'w').write(_json.dumps(dict(state=os.path.join(_HOME, 'state'))))
 os.environ['DSKIT_CONFIG'] = CFG
 
 import feature_smoke  # noqa: E402
+import shelfmoves_read as native_reader  # noqa: E402
 
 SMOKE = KIT / 'shelfmoves_smoke.py'
 SOURCE = SMOKE.read_text()
 
 
-def helpers():
+def helpers(source=SOURCE):
     """The smoke's game-free head (everything before its entry() call), run on its own."""
-    tree = ast.parse(SOURCE)
+    tree = ast.parse(source)
     stop = next(i for i, n in enumerate(tree.body) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
                 and getattr(n.value.func, 'id', '') == 'entry')
     scope = {'__name__': 'shelfmoves_head'}
@@ -74,17 +76,6 @@ class Pads(unittest.TestCase):
             focus = H.locker_focus(menu + f'focus={row}#2 text="{label}"')
             self.assertFalse(H.resin_item(*focus))
             self.assertFalse(H.locker_action(*focus))
-
-    def test_classify_cargo_actions_separates_carried_back_from_locker_and_other(self):
-        # A locker-section Resins (40) action loop lacks Place in Private Locker -> classified locker / non-storable.
-        self.assertEqual(H.classify_cargo_actions(['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Offload']), 'locker')
-        self.assertEqual(H.classify_cargo_actions(['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Load onto Truck']), 'locker')
-        # Carried on back: offers Place in Private Locker and omits Carry on Back (with or without truck in range).
-        self.assertEqual(H.classify_cargo_actions(['Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']), 'carried_back')
-        self.assertEqual(H.classify_cargo_actions(['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Place in Private Locker', 'Offload']), 'carried_back')
-        # Truck / suit / hand cargo: offers both Carry on Back and Place in Private Locker.
-        self.assertEqual(H.classify_cargo_actions(['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']), 'other_storable')
-        self.assertEqual(H.classify_cargo_actions([]), 'unknown')
 
     def test_the_environment_overrides_and_empty_disables_a_pad(self):
         self.assertEqual(H.pad_script('SHELFMOVES_LOCKER_PAD', {'SHELFMOVES_LOCKER_PAD': 'tap ESC;wait 100'}),
@@ -178,11 +169,26 @@ class FakeLockerMenu:
         if self.screen == 'popup':
             actions = self.items[self.pos]['actions']
             act = actions[self.popup_pos]
-            return base + f'menu=Baggage focus=itm_baggage_menu_action_list_item#{self.popup_pos} text="{act}|61.7" dialog={self.dialog}'
+            index = self.items[self.pos].get('action_indices', list(range(len(actions))))[self.popup_pos]
+            return base + f'menu=Baggage focus=itm_baggage_menu_action_list_item#{index} text="{act}|61.7" dialog={self.dialog}'
         it = self.items[self.pos]
         idx = self._item_index(self.pos)
         label = it['label']
         return base + f'menu=Baggage focus={it["row"]}#{idx} text="{label}|{label}" dialog={self.dialog}'
+
+    def read_baggage(self):
+        rows = [dict(index=i, kind=it.get('kind', 2), flags=5, key=it.get('key', '01130000'),
+                     page=it.get('page', 1), target=it.get('target', False) and it.get('kind', 2) == 2)
+                for i, it in enumerate(self.items)]
+        matches = [dict(r, kind=2, target=True) for r, it in zip(rows, self.items) if it.get('target')]
+        action = None
+        if self.screen == 'popup':
+            label = self.items[self.pos]['actions'][self.popup_pos]
+            action = dict(code=0x73 if label == 'Place in Private Locker' else 5,
+                          disabled=0, index=self.items[self.pos].get('action_indices', list(range(len(self.items[self.pos]['actions']))))[self.popup_pos])
+        return dict(target=dict(TRACKED_ON_BACK), focused=self.pos, rows=rows, matches=matches,
+                    filters=6, phase=1 if self.screen == 'baggage' else 2,
+                    selected=[True] if self.screen == 'popup' else [], action=action)
 
     def send_pad(self, lines, timeout=10):
         self.pad_calls.append(list(lines))
@@ -193,6 +199,8 @@ class FakeLockerMenu:
                 if self.screen == 'baggage':
                     self.confirmed = True
                 continue
+            if line == 'tap X' and self.screen == 'baggage':
+                self.items[self.pos].update(kind=2, label='Resins (40)')
             if line == 'tap DOWN':
                 if self.screen == 'first':
                     self.pos = (self.pos + 1) % len(self.first_menu)
@@ -248,165 +256,388 @@ class FakeLockerMenu:
         return 'PAD script finished (ok)'
 
 
-TRACKED_ON_BACK = dict(item=H.RESINS, loc=2, carrier=1)
+TRACKED_ON_BACK = dict(index=35, handle=0x12345678, item=H.RESINS, loc=2, carrier=1)
 LOCKER_ACTIONS_NO_PLACE = ['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Offload']
 CARRIED_BACK_ACTIONS = ['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Place in Private Locker', 'Offload']
 TRUCK_ACTIONS = ['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']
 
 
+def item(label='Resins (40)', *, target=False, index=14, actions=None, **extra):
+    return dict(label=label, target=target, index=index, actions=actions or CARRIED_BACK_ACTIONS, **extra)
+
+
+def stage(fake, helper=H, record=None, count=1, read_baggage=None, **kwargs):
+    return helper.stage_private_locker_store(fake.read_ui, fake.send_pad,
+        TRACKED_ON_BACK if record is None else record, count,
+        read_baggage=read_baggage or fake.read_baggage, **kwargs)
+
+
 class Staging(unittest.TestCase):
-    def test_popup_wrap_uses_the_action_label_and_index_despite_live_weight_text(self):
-        fake = FakeLockerMenu([
-            dict(label='Resins (40)', index=14, actions=LOCKER_ACTIONS_NO_PLACE),
-            dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS),
-        ], list_end='confirm')
-
-        def read_ui():
-            row = fake.read_ui()
-            if fake.screen == 'popup':
-                row = row.replace('|61.7', f'|{len(fake.pad_calls)}.2')
-            return row
-
+    def test_real_ui_popup_under_veto_does_not_classify_exact_record_as_locker(self):
+        # Captured UI: PCC #13 -> Resins #14 -> Ladder #15. Under veto the #14 popup wraps
+        # Attach to Suit #0 -> Carry by Hand #1 -> Offload #3 -> Attach to Suit #0. Native linkage is
+        # supplied by the fake; those captured UI lines alone cannot establish which record #14 holds.
+        fake = FakeLockerMenu([item('PCC (Lv. 2)', index=13),
+                               item(target=True, actions=['Attach to Suit', 'Carry by Hand', 'Offload'], action_indices=[0, 1, 3]),
+                               item('Ladder', index=15)])
         candidates = []
-        result = H.stage_private_locker_store(read_ui, fake.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
+        result = stage(fake, expect_refusal=True, candidates=candidates)
+        self.assertEqual(result, 'SHELFMOVE menu veto observed for exact record')
+        self.assertEqual(candidates[0]['record'], TRACKED_ON_BACK['index'])
+        self.assertEqual(candidates[0]['actions'], ['attach to suit', 'carry by hand', 'offload'])
+        self.assertEqual(fake.executed, [])
+        self.assertFalse(fake.confirmed)
+
+    def test_apply_off_stores_the_same_native_row_after_veto_removed(self):
+        for wrap in (True, False):
+            for after in ('list', 'confirm'):
+                with self.subTest(wrap=wrap, after=after):
+                    fake = FakeLockerMenu([item(index=14), item(target=True, index=20)],
+                                          popup_wrap=wrap, after_select=after)
+                    result = stage(fake)
+                    self.assertTrue(result.startswith('PAD script finished'), result)
+                    self.assertEqual(fake.executed, [(1, 20, 'Resins (40)', 'Place in Private Locker')])
+                    self.assertTrue(fake.confirmed)
+
+    def test_same_text_and_actions_never_substitute_for_record_identity(self):
+        fake = FakeLockerMenu([item(index=14), item(target=True, index=14)], recycle_index_cap=14)
+        result = stage(fake)
         self.assertTrue(result.startswith('PAD script finished'), result)
-        self.assertEqual([row['kind'] for row in candidates], ['locker', 'carried_back'])
-        self.assertEqual(fake.executed, [(1, 20, 'Resins (40)', 'Place in Private Locker')])
+        self.assertEqual(fake.executed[0][0], 1)
 
-    def test_skips_locker_resins_row_14_and_stores_carried_resins_confirm_end(self):
-        # Row #14 is Resins (40) with only Attach to Suit / Carry by Hand / Load onto Truck / Offload,
-        # while the carried-on-back Resins (40) crate sits later in the carried section with Place in Private Locker.
-        items = [dict(label=f'Locker Item {i}', index=i, actions=LOCKER_ACTIONS_NO_PLACE) for i in range(14)]
-        items.append(dict(label='Resins (40)', index=14, actions=LOCKER_ACTIONS_NO_PLACE))
-        items.extend(dict(label=f'Carried Item {i}', index=15 + i, actions=CARRIED_BACK_ACTIONS) for i in range(5))
-        items.append(dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS))
-        fake = FakeLockerMenu(items, list_end='confirm', popup_wrap=True, after_select='list')
-        candidates, trace = [], []
-        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1, trace=trace, candidates=candidates)
-        self.assertTrue(res.startswith('PAD script finished'), res)
-        self.assertEqual([(c['index'], c['kind']) for c in candidates], [(14, 'locker'), (20, 'carried_back')])
-        self.assertEqual(fake.executed, [(20, 20, 'Resins (40)', 'Place in Private Locker')])
-        self.assertTrue(fake.confirmed)
+    def test_popup_wrap_ignores_changing_live_weight(self):
+        fake = FakeLockerMenu([item(target=True)])
+        original = fake.read_ui
+        def read_ui():
+            return original().replace('|61.7', f'|{len(fake.pad_calls)}.2')
+        fake.read_ui = read_ui
+        self.assertTrue(stage(fake).startswith('PAD script finished'))
 
-    def test_wrapping_list_and_non_wrapping_popup_selects_carried_resins(self):
-        items = [
-            dict(label='Resins (40)', index=2, actions=LOCKER_ACTIONS_NO_PLACE),
-            dict(label='Ladder', index=3, actions=CARRIED_BACK_ACTIONS),
-            dict(label='Resins (40)', index=4, actions=['Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']),
-        ]
-        fake = FakeLockerMenu(items, list_end='wrap', popup_wrap=False, after_select='confirm')
-        candidates = []
-        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
-        self.assertTrue(res.startswith('PAD script finished'), res)
-        self.assertEqual([c['kind'] for c in candidates], ['locker', 'carried_back'])
-        self.assertEqual(fake.executed, [(2, 4, 'Resins (40)', 'Place in Private Locker')])
-        self.assertTrue(fake.confirmed)
+    def test_exact_page_expands_before_record_popup_and_preserves_other_sections(self):
+        fake = FakeLockerMenu([item('Locker cargo', index=1),
+                               item('', index=36, kind=4, target=True, page=2)])
+        result = stage(fake, expand_pad=['tap X'])
+        self.assertTrue(result.startswith('PAD script finished'), result)
+        self.assertIn(['tap X', 'wait 550'], fake.pad_calls)
+        self.assertEqual(fake.executed[0][0], 1)
 
-    def test_stuck_bottom_recycled_index_14_does_not_double_count_last_row(self):
-        items = [dict(label=f'Item {i}', index=i, actions=LOCKER_ACTIONS_NO_PLACE) for i in range(18)]
-        items.append(dict(label='Resins (40)', index=18, actions=CARRIED_BACK_ACTIONS))
-        fake = FakeLockerMenu(items, list_end='stuck', recycle_index_cap=14)
-        candidates = []
-        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
-        self.assertTrue(res.startswith('PAD script finished'), res)
-        self.assertEqual(len(candidates), 1)
-        self.assertEqual(candidates[0]['kind'], 'carried_back')
-        self.assertEqual(fake.executed, [(18, 14, 'Resins (40)', 'Place in Private Locker')])
-        self.assertTrue(fake.confirmed)
-
-    def test_ignores_truck_or_suit_resins_and_fails_closed_when_only_other_storable_exists(self):
-        # Truck/suit Resins (40) offers Carry on Back + Place in Private Locker -> classified other_storable, not carried_back.
-        items_both = [
-            dict(label='Resins (40)', index=5, actions=TRUCK_ACTIONS),
-            dict(label='Resins (40)', index=12, actions=CARRIED_BACK_ACTIONS),
-        ]
-        fake_both = FakeLockerMenu(items_both, list_end='confirm')
-        candidates = []
-        res = H.stage_private_locker_store(fake_both.read_ui, fake_both.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
-        self.assertTrue(res.startswith('PAD script finished'), res)
-        self.assertEqual([c['kind'] for c in candidates], ['other_storable', 'carried_back'])
-        self.assertEqual(fake_both.executed, [(1, 12, 'Resins (40)', 'Place in Private Locker')])
-        self.assertTrue(fake_both.confirmed)
-
-        # Without any carried_back row, other_storable alone fails closed with zero actions and zero confirm.
-        fake_only = FakeLockerMenu([dict(label='Resins (40)', index=5, actions=TRUCK_ACTIONS)], list_end='confirm')
-        res = H.stage_private_locker_store(fake_only.read_ui, fake_only.send_pad, TRACKED_ON_BACK, 1)
-        self.assertFalse(res.startswith('PAD script finished'))
-        self.assertIn('other_storable', res)
-        self.assertEqual(fake_only.executed, [])
-        self.assertFalse(fake_only.confirmed)
-
-    def test_fails_closed_when_only_locker_resins_exists_no_move_or_confirm(self):
-        items = [
-            dict(label='Metals (50)', index=0, actions=LOCKER_ACTIONS_NO_PLACE),
-            dict(label='Resins (40)', index=14, actions=LOCKER_ACTIONS_NO_PLACE),
-        ]
-        fake = FakeLockerMenu(items, list_end='confirm')
-        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1)
-        self.assertFalse(res.startswith('PAD script finished'))
-        self.assertIn('no carried Resins (40)', res)
-        self.assertIn('#14:locker', res)
+    def test_missing_expand_binding_fails_before_any_item_move(self):
+        fake = FakeLockerMenu([item('', kind=4, target=True, page=2)])
+        result = stage(fake)
+        self.assertIn('collapsed page', result)
         self.assertEqual(fake.executed, [])
         self.assertFalse(fake.confirmed)
 
-    def test_fails_closed_when_multiple_carried_resins_rows_are_ambiguous(self):
-        items = [
-            dict(label='Resins (40)', index=14, actions=CARRIED_BACK_ACTIONS),
-            dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS),
-        ]
-        fake = FakeLockerMenu(items, list_end='confirm')
-        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1)
-        self.assertFalse(res.startswith('PAD script finished'))
-        self.assertIn('ambiguous', res)
+    def test_wrong_section_cannot_be_expanded(self):
+        fake = FakeLockerMenu([item('', kind=4, target=True, page=2)])
+        def wrong_page():
+            data = fake.read_baggage()
+            data['matches'][0]['key'] = 'different-slot'
+            return data
+        self.assertIn('section/page is missing', stage(fake, read_baggage=wrong_page, expand_pad=['tap X']))
+        self.assertNotIn(['tap X', 'wait 550'], fake.pad_calls)
         self.assertEqual(fake.executed, [])
-        self.assertFalse(fake.confirmed)
 
-    def test_fails_closed_with_zero_pad_input_when_carried_count_or_record_ambiguous(self):
-        cases = (
-            (TRACKED_ON_BACK, 2, 'ambiguous carried Resins (40) count'),
-            (TRACKED_ON_BACK, 0, 'ambiguous carried Resins (40) count'),
-            (dict(item=H.RESINS, loc=2, carrier=7), 1, 'not on s0\'s back'),
-            (dict(item=0x1234, loc=2, carrier=1), 1, 'missing or unreadable'),
-            ({}, 1, 'missing or unreadable'),
-        )
-        for rec, count, expected in cases:
-            with self.subTest(rec=rec, count=count):
-                fake = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)])
-                res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, rec, count)
-                self.assertIn(expected, res)
-                self.assertEqual(fake.pad_calls, [])
+    def test_missing_or_reused_native_identity_never_moves_same_text(self):
+        for field in ('index', 'handle', 'item', 'loc', 'carrier'):
+            with self.subTest(field=field):
+                fake = FakeLockerMenu([item(target=True)])
+                def reused():
+                    data = fake.read_baggage()
+                    data['target'][field] += 1
+                    return data
+                self.assertIn('unreadable', stage(fake, read_baggage=reused))
+                self.assertEqual(fake.executed, [])
+                self.assertFalse(fake.confirmed)
+        fake = FakeLockerMenu([item()])
+        self.assertIn('missing or ambiguous', stage(fake))
+        self.assertEqual(fake.executed, [])
+
+    def test_popup_selection_and_native_action_must_still_be_exact(self):
+        for mutation in ('focus', 'selected', 'code', 'disabled'):
+            with self.subTest(mutation=mutation):
+                fake = FakeLockerMenu([item(target=True), item('Ladder')])
+                def changed():
+                    data = fake.read_baggage()
+                    if fake.screen == 'popup':
+                        if mutation == 'focus':
+                            data['focused'] = 1
+                        elif mutation == 'selected':
+                            data['selected'] = [True, False]
+                        else:
+                            data['action'][mutation] = 1
+                    return data
+                result = stage(fake, read_baggage=changed)
+                self.assertFalse(result.startswith('PAD script finished'), result)
                 self.assertEqual(fake.executed, [])
                 self.assertFalse(fake.confirmed)
 
-    def test_fails_closed_on_dialog_bound_overflow_missing_menu_or_bad_post_select(self):
-        # Missing Private Locker row on terminal first page: no ENTER into baggage, no move/confirm.
-        no_menu = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)], has_locker_menu=False)
-        res = H.stage_private_locker_store(no_menu.read_ui, no_menu.send_pad, TRACKED_ON_BACK, 1)
-        self.assertIn('private locker option was not observed', res)
-        self.assertEqual(no_menu.executed, [])
-        self.assertFalse(no_menu.confirmed)
+    def test_absent_action_is_not_a_store_and_present_action_is_not_a_veto(self):
+        fake = FakeLockerMenu([item(target=True, actions=LOCKER_ACTIONS_NO_PLACE)])
+        self.assertIn('did not offer', stage(fake))
+        self.assertFalse(fake.confirmed)
+        fake = FakeLockerMenu([item(target=True)])
+        self.assertIn('remained available under veto', stage(fake, expect_refusal=True))
+        self.assertEqual(fake.executed, [])
 
-        # Open dialog blocks scanning immediately.
-        dlg = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)], dialog='dlg_notice')
-        res = H.stage_private_locker_store(dlg.read_ui, dlg.send_pad, TRACKED_ON_BACK, 1)
-        self.assertIn('did not open', res)
-        self.assertEqual(dlg.executed, [])
-        self.assertFalse(dlg.confirmed)
+    def test_prerequisites_fail_without_pad_input(self):
+        for record, count in (({}, 1), (TRACKED_ON_BACK, 2),
+                              (dict(TRACKED_ON_BACK, handle=0), 1),
+                              (dict(TRACKED_ON_BACK, carrier=7), 1)):
+            fake = FakeLockerMenu([item(target=True)])
+            result = stage(fake, record=record, count=count)
+            self.assertFalse(result.startswith('PAD script finished'))
+            self.assertEqual(fake.pad_calls, [])
+        fake = FakeLockerMenu([item(target=True)])
+        self.assertIn('reader is required', H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1))
+        self.assertEqual(fake.pad_calls, [])
 
-        # Cargo list exceeding max_cargo bound fails closed without storing.
-        many = [dict(label=f'Item {i}', index=i, actions=LOCKER_ACTIONS_NO_PLACE) for i in range(10)]
-        many.append(dict(label='Resins (40)', index=10, actions=CARRIED_BACK_ACTIONS))
-        bounded = FakeLockerMenu(many, list_end='confirm')
-        res = H.stage_private_locker_store(bounded.read_ui, bounded.send_pad, TRACKED_ON_BACK, 1, max_cargo=5)
-        self.assertIn('exceeded 5-row scan bound', res)
-        self.assertEqual(bounded.executed, [])
-        self.assertFalse(bounded.confirmed)
+    def test_bounds_dialogs_missing_menu_and_no_progress_fail_closed(self):
+        for fake, kwargs in (
+            (FakeLockerMenu([item(target=True)], has_locker_menu=False), {}),
+            (FakeLockerMenu([item(target=True)], dialog='dlg_notice'), {}),
+            (FakeLockerMenu([item('Ladder'), item(target=True)]), dict(max_cargo=0)),
+            (FakeLockerMenu([item(target=True)], after_select='dialog'), {}),
+        ):
+            result = stage(fake, **kwargs)
+            self.assertFalse(result.startswith('PAD script finished'), result)
+            self.assertFalse(fake.confirmed)
+        fake = FakeLockerMenu([item('Ladder'), item(target=True)])
+        original = fake.send_pad
+        def stuck(lines, timeout=10):
+            return original([l for l in lines if l != 'tap DOWN' or fake.screen == 'first'], timeout)
+        fake.send_pad = stuck
+        self.assertIn('repeated', stage(fake))
+        self.assertEqual(fake.executed, [])
 
-        # Dialog opening after selecting Place in Private Locker refuses to click Confirm.
-        bad_after = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)], after_select='dialog')
-        res = H.stage_private_locker_store(bad_after.read_ui, bad_after.send_pad, TRACKED_ON_BACK, 1)
-        self.assertIn('did not return', res)
-        self.assertFalse(bad_after.confirmed)
+    def test_identity_and_action_mutants_are_killed(self):
+        # Execute deliberately broken helpers against the rejection scenarios above. Each mutant must make
+        # its oracle fail; these are source mutations, not mocks that merely repeat the implementation.
+        mutants = {
+            'MUTANT_SHELF_HANDLE': ("('index', 'handle', 'item', 'loc', 'carrier')", "('index', 'item', 'loc', 'carrier')", 'handle'),
+            'MUTANT_SHELF_POPUP_FOCUS': ("return data['rows'][data['focused']].get('target', False)", 'return True', 'focus'),
+            'MUTANT_SHELF_ACTION': ('code=0x73, disabled=0', 'code=1, disabled=0', 'code'),
+            'MUTANT_SHELF_DISABLED': ('code=0x73, disabled=0', 'code=0x73, disabled=1', 'disabled'),
+            'MUTANT_SHELF_SELECTED': ("data.get('selected') == [True]", "True", 'selected'),
+        }
+        for name, (old, new, field) in mutants.items():
+            with self.subTest(mutant=name):
+                self.assertIn(old, SOURCE)
+                mutant = helpers(SOURCE.replace(old, new))
+                fake = FakeLockerMenu([item(target=True), item('Ladder')])
+                def corrupt():
+                    data = fake.read_baggage()
+                    if field == 'handle':
+                        data['target']['handle'] += 1
+                    elif fake.screen == 'popup':
+                        if field == 'focus':
+                            data['focused'] = 1
+                        elif field == 'selected':
+                            # Only change at the final Store action; popup admission has its own guard.
+                            if data['action']['code'] == 0x73:
+                                data['selected'] = [True, False]
+                        else:
+                            data['action'][field] = 1
+                    return data
+                with self.assertRaises(AssertionError):
+                    result = stage(fake, helper=mutant, read_baggage=corrupt)
+                    self.assertEqual(fake.executed, [], result)
+
+
+class NativeMemory:
+    def __init__(self):
+        self.base, self.hub, self.menu, self.manager = 0x140000000, 0x10000, 0x20000, 0x40000
+        self.rows, self.items, self.slot = 0x30000, 0x31000, 0x32000
+        self.record = self.manager + 0x20 + TRACKED_ON_BACK['index'] * 0x240
+        self.bytes = {}
+        for address, size in ((self.menu, 0xcb00), (self.hub, 0x200), (self.rows, 32),
+                              (self.items, 0x90), (self.slot, 0x30), (self.record, 0x240)):
+            self.put(address, bytes(size))
+        self.pack(self.base + 0x7c00128, '<Q', self.hub)
+        self.pack(self.hub, '<Q', self.base + 0x3e37280)
+        self.pack(self.hub + 0x1b0, '<Q', self.menu)
+        self.pack(self.menu, '<Q', self.base + 0x3e74258)
+        self.pack(self.base + 0x7bf4968, '<Q', self.manager)
+        self.pack(self.manager, '<Q', self.base + 0x3dd9338)
+        self.pack(self.record, '<Q', self.base + 0x3dd8f60)
+        self.pack(self.record + 0x18, '<Q', TRACKED_ON_BACK['handle'])
+        self.pack(self.record + 0x21, '<B', 2)
+        self.pack(self.record + 0x80, '<B', 1)
+        self.pack(self.record + 0xc8, '<I', H.RESINS)
+        self.pack(self.record + 0x90, '<Q', self.slot)
+        self.pack(self.slot, '<BB', 1, 1)
+        self.pack(self.menu + 0x30, '<B', 1)
+        self.pack(self.menu + 0x78, '<I', 1)
+        self.pack(self.menu + 0x80, '<Q', self.items)
+        self.pack(self.menu + 0x9090, '<I', 1)
+        self.pack(self.menu + 0x9098, '<Q', self.rows)
+        self.pack(self.menu + 0xc904, '<I', 0xffffffff)
+        self.pack(self.rows, '<Q', self.items)
+        self.pack(self.items, '<BB', 2, 0x3f)
+        self.pack(self.items + 0x30, '<Q', self.record)
+
+    def put(self, address, data):
+        self.bytes.update({address + i: b for i, b in enumerate(data)})
+
+    def pack(self, address, fmt, *values):
+        self.put(address, struct.pack(fmt, *values))
+
+    def read(self, address, size):
+        try:
+            return bytes(self.bytes[address + i] for i in range(size))
+        except KeyError:
+            raise OSError('unreadable fixture address')
+
+    def snapshot(self):
+        return native_reader.snapshot(self.read, self.base, TRACKED_ON_BACK['index'])
+
+
+class NativeReader(unittest.TestCase):
+    def test_native_row_pointer_links_to_inline_record_and_handle(self):
+        mem = NativeMemory()
+        data = mem.snapshot()
+        self.assertEqual(data['target']['handle'], TRACKED_ON_BACK['handle'])
+        self.assertTrue(data['rows'][0]['target'])
+        self.assertEqual(data['selected'], [True])
+        # A pointer to another same-item record is not an exact match.
+        mem.pack(mem.items + 0x30, '<Q', mem.record + 0x240)
+        self.assertFalse(mem.snapshot()['rows'][0]['target'])
+        self.assertEqual(mem.snapshot()['matches'], [])
+
+    def test_collapsed_native_row_retains_exact_unflattened_item(self):
+        mem = NativeMemory()
+        placeholder = mem.items + 0x48
+        mem.pack(placeholder, '<BB', 4, 7)
+        mem.pack(placeholder + 0x20, '<I', 2)
+        mem.pack(mem.rows, '<Q', placeholder)
+        data = mem.snapshot()
+        self.assertEqual((data['rows'][0]['kind'], data['rows'][0]['page']), (4, 2))
+        self.assertEqual(len(data['matches']), 1)
+        self.assertNotIn('target', data['rows'][0])
+
+    def test_class_count_focus_and_short_read_protections(self):
+        corruptions = (
+            (lambda m: m.pack(m.hub, '<Q', 1)),
+            (lambda m: m.pack(m.menu, '<Q', 1)),
+            (lambda m: m.pack(m.manager, '<Q', 1)),
+            (lambda m: m.pack(m.record, '<Q', 1)),
+            (lambda m: m.pack(m.menu + 0x9090, '<i', -1)),
+            (lambda m: m.pack(m.menu + 0x78, '<I', 0x1e99)),
+            (lambda m: m.pack(m.menu + 0x90d0, '<I', 1)),
+            (lambda m: m.bytes.pop(m.items + 0x47)),
+        )
+        for corrupt in corruptions:
+            mem = NativeMemory()
+            corrupt(mem)
+            with self.subTest(corrupt=corrupt), self.assertRaises((OSError, ValueError)):
+                mem.snapshot()
+        for index in (-1, 0x1e98):
+            mem = NativeMemory()
+            with self.assertRaises(ValueError):
+                native_reader.snapshot(mem.read, mem.base, index)
+
+    def test_native_focus_change_during_read_is_not_a_snapshot(self):
+        mem = NativeMemory()
+        def read(address, size):
+            result = mem.read(address, size)
+            if address == mem.items:
+                mem.pack(mem.menu + 0x90d0, '<I', 1)
+            return result
+        with self.assertRaisesRegex(ValueError, 'changed during read'):
+            native_reader.snapshot(read, mem.base, TRACKED_ON_BACK['index'])
+
+    def test_native_action_code_and_disabled_state(self):
+        mem = NativeMemory()
+        mem.pack(mem.menu + 0x90a0, '<I', 1)
+        mem.pack(mem.menu + 0xc904, '<I', 0)
+        mem.pack(mem.menu + 0x90a8, '<Q', mem.rows + 8)
+        mem.pack(mem.rows + 8, '<BB', 0x73, 0)
+        self.assertEqual(mem.snapshot()['action'], dict(code=0x73, disabled=0, index=0))
+
+    def test_store_proof_requires_same_handle_and_native_private_slot(self):
+        mem = NativeMemory()
+        self.assertFalse(native_reader.stored_exactly(TRACKED_ON_BACK, mem.snapshot()['target']))
+        mem.pack(mem.record + 0x80, '<B', 14)
+        mem.pack(mem.slot, '<BB', 14, 0x13)
+        stored = native_reader.record_state(mem.read, mem.base, TRACKED_ON_BACK['index'])
+        self.assertTrue(native_reader.stored_exactly(TRACKED_ON_BACK, stored))
+        for field, wrong in (('handle', 1), ('index', 1), ('item', 1), ('loc', 1),
+                             ('carrier', 1), ('slot_carrier', 1), ('slot_type', 0x14)):
+            with self.subTest(field=field):
+                self.assertFalse(native_reader.stored_exactly(TRACKED_ON_BACK, dict(stored, **{field: wrong})))
+
+    def test_native_reader_mutants_are_killed(self):
+        source = Path(native_reader.__file__).read_text()
+        mutants = {
+            'MUTANT_SHELF_RECORD_CLASS': ("if pointer(read, record) != base + 0x3dd8f60:", 'if False:', 'class'),
+            'MUTANT_SHELF_NATIVE_FOCUS': ('or focused >= n', 'or False', 'focus'),
+            'MUTANT_SHELF_COHERENCE': ('before != header()', 'False', 'changed'),
+            'MUTANT_SHELF_RECORD_POINTER': ('bag == record', 'True', 'pointer'),
+        }
+        for name, (old, new, kind) in mutants.items():
+            with self.subTest(mutant=name):
+                self.assertIn(old, source)
+                scope = {'__name__': 'mutant'}
+                exec(compile(source.replace(old, new), str(native_reader.__file__), 'exec'), scope)
+                mem = NativeMemory()
+                if kind == 'class':
+                    mem.pack(mem.record, '<Q', 1)
+                elif kind == 'focus':
+                    mem.pack(mem.menu + 0x90d0, '<I', 1)
+                elif kind == 'pointer':
+                    mem.pack(mem.items + 0x30, '<Q', mem.record + 0x240)
+                def read(address, size):
+                    value = mem.read(address, size)
+                    if kind == 'changed' and address == mem.items:
+                        mem.pack(mem.menu + 0x90d0, '<I', 1)
+                    return value
+                with self.assertRaises(AssertionError):
+                    if kind == 'pointer':
+                        self.assertFalse(scope['snapshot'](read, mem.base, TRACKED_ON_BACK['index'])['rows'][0]['target'])
+                    else:
+                        with self.assertRaises((OSError, ValueError)):
+                            scope['snapshot'](read, mem.base, TRACKED_ON_BACK['index'])
+
+
+class TrackedRecord(unittest.TestCase):
+    def functions(self, source=SOURCE):
+        tree = ast.parse(source)
+        functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ('rec', 'crate_record')]
+        scope = dict(re=H.re, RESINS=H.RESINS, state=dict(index=None, handle=None), base=dict(records={0: set()}))
+        exec(compile(ast.Module(functions, []), str(SMOKE), 'exec'), scope)
+        return scope
+
+    def test_native_record_line_preserves_full_handle_and_index(self):
+        scope = self.functions()
+        line = ('CARGO rec 35 handle=0x12345678 state=0x207 loc=2 kind=7 item=0x10000 '
+                'hash=0x782598d carrier=0x1 holder84=0x8 slot90=0x23456 flags=0x0\n')
+        captured = []
+        scope.update(log=lambda _: ''.join(captured),
+                     ds=lambda *args: captured.append(line), until=lambda fn, *args: fn())
+        record = scope['rec'](0, 35)
+        self.assertEqual({k: record[k] for k in TRACKED_ON_BACK}, TRACKED_ON_BACK)
+
+    def assert_latched(self, scope):
+        current = dict(TRACKED_ON_BACK)
+        scope.update(resins=lambda _: {35: None}, rec=lambda *args: dict(current))
+        self.assertEqual(scope['crate_record'](0), current)
+        current['handle'] += 1
+        self.assertEqual(scope['crate_record'](0), {})
+
+    def test_index_reuse_cannot_replace_tracked_case_with_same_hash(self):
+        self.assert_latched(self.functions())
+
+    def test_multiple_new_records_are_not_guessed(self):
+        scope = self.functions()
+        scope.update(resins=lambda _: {35: None, 36: None}, rec=lambda *args: dict(TRACKED_ON_BACK))
+        self.assertEqual(scope['crate_record'](0), {})
+
+    def test_latched_handle_mutant_is_killed(self):
+        # MUTANT_SHELF_LATCHED_HANDLE
+        mutant = SOURCE.replace("r.get('handle') == state['handle']", 'True')
+        self.assertNotEqual(mutant, SOURCE)
+        with self.assertRaises(AssertionError):
+            self.assert_latched(self.functions(mutant))
 
 
 class Plan(unittest.TestCase):

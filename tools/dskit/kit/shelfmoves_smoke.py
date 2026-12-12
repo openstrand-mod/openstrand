@@ -1,46 +1,32 @@
 #!/usr/bin/env python3
-"""The cargo menu's move and the case ledger's shelves: a refused store and the same store allowed, between two real games.
+"""An exact native cargo record: private-locker veto, then the same store with the hook off.
 
-Usage: dskit smoke shelfmoves TAG [--dry|--plan]. Always cold (it leaves the crate in a locker on the disposable copies).
+Usage: dskit smoke shelfmoves TAG [--dry|--plan]. Cold only; baseline ep3-28h.
 
-Mod `shelfmove.*` (C2; game_offsets.md "The cargo menu's move") hooks the game's one move function `0x2d1a590`: every take,
-store, swap and recycle at a locker, a postbox or a terminal goes through it, and returning its own refusal value (3) leaves
-the menu with nothing moved. The lab verb `shelfmove verify | veto BOX... | off` installs that hook only for a test; with no
-policy it is not installed at all. This smoke proves the exact native path on the one thing the case ledger uses it for: a
-case held on a shelf stays on the shelf when the policy refuses the store, and the same store moves it (and the ledger) once
-the policy is off.
+Stages (two group-play copies, case_ledger on, server cargo=on):
+ crate   Create one Resins (40) case and pick it up through the native pad. Latch its record index and handle;
+         require one new ledger case held by the local porter and no copy in the other game.
+ verify  Read-only shelfmove signature verification before installing any hook.
+ refuse  Open Private Locker, install shelfmove veto locker, and focus the exact record using the native row array.
+         Inspect its popup without executing any cargo action. The game's feasibility check calls the hooked mover:
+         the veto omits Place in Private Locker. Require native veto counters, unchanged exact record and ledger,
+         no reported case move, a usable terminal and no duplicate case.
+ store   Remove the hook, reopen Private Locker and locate the same record. Check its sole native selection and
+         enabled private-locker action 0x73 before selecting the positive label Place in Private Locker and Confirm.
+         Require the same handle in native private slot 0x13, carrier 7 or 14, the same ledger case on a shelf held by
+         the same account, and no duplicate case in the other game.
+ posts   Compare read-only MULE-post records and install/remove the veto policy; no post cargo move is attempted.
+ clean   Both games alive, no faults, no case refusals, no save requested; standard cleanup verifies both copies.
 
-Two group-play copies (`group_live.Live`, baseline ep3-28h, `case_ledger` on in both, server rule `cargo=on`). Stages:
- crate   as ledgerstorage: s0 makes a Resins crate 2 m behind him and picks it up with the game's own E. Hard: exactly one
-         new ledger case, `porter`, s0's account; s1's game shows no copy within 40 s.
- verify  `shelfmove verify` (read-only, installs nothing): the three pins of the move and the MULE post's add match this
-         image. A mismatch records the reason and skips the hook stages; it never falls back to another address.
- refuse  s0 at the Lake Knot terminal, crate on his back. `shelfmove veto locker` then bounded fail-closed focus staging
-         of Private Locker (`itm_delivery_first_menu` -> Private Locker; read-only scan of the `menu=Baggage` list that
-         inspects every `Resins (40)` row's command popup to separate locker cargo from carried-on-back cargo, fails closed
-         with no store/confirm input if carried identity or carried-section matching is missing or ambiguous, then selects
-         `Place in Private Locker` on the unique carried row and confirms). `SHELFMOVES_LOCKER_PAD` overrides with a raw pad
-         script when explicitly set in the environment. Hard: the `SHELFMOVE` counters show a move that touched the private
-         locker and was vetoed; the record still reads loc 2, carrier 1 (on the porter); the ledger's case is still `porter`
-         with s0's account and the same id; the terminal is left and the game is in gameplay again; no `CASES put|take` line
-         names the case.
- store   `shelfmove off`; the same terminal and bounded fail-closed staging again, with no policy. Hard: the record reads loc 2
-         with carrier 14 (TerminalShelf) or 7 (the online terminal's own carrier), the server says the same case id is
-         `shelf`, s1's game still shows no copy, and there is still at most one new live case.
- posts   read-only: `wcargo posts near R` on both games names the same MULE-post records (construction id and slot kind,
-         item family and hash, place). Then `shelfmove veto mule` installs the MULE box policy (`SHELFMOVE veto on`) and
-         `off` removes it; nothing is moved. Driving a MULE post's own menu is marked a skip unless SHELFMOVES_POST_PAD and
-         SHELFMOVES_POST_STANCE are given: no post stance in the current area is assumed.
- clean   both alive, no crash/fault record, no `CASES` refusal and no `SHELFMOVE refused` line; no game save was asked for.
-         The standard ending compares the real saves (a warning only, per the lab profile).
-
-Pads are verified from ledgerstorage (the locker sequence) and are overridable: an empty variable turns a stage into a
-marked skip, never a fabricated pass. The pads count rows of the ep3-28h load; another save needs another count. Nothing
-here saves the game: the crate is left in the locker on the disposable copies and the standard ending stops them.
+Native rows distinguish cargo, section headers and collapsed pages; UI sibling indices and names never identify a
+record. The native SwitchBaggageList pad binding is unknown: a collapsed page requires SHELFMOVES_EXPAND_PAD, otherwise
+the fixture stops before moving anything. SHELFMOVES_LOCKER_PAD explicitly overrides staging with a raw pad script;
+an empty value disables it. SHELFMOVES_POST_PAD/STANCE remain reserved; no native MULE-post move is scripted.
 """
 from feature_smoke import entry
 import os
 import re
+from shelfmoves_read import stored_exactly
 
 
 def _downs(n, ms):
@@ -128,25 +114,6 @@ def baggage_list_row(row):
     return bool(row) and 'baggage_menu' in row and row not in ('itm_baggage_menu_action_list_item', 'item_baggage_menu_list_selector_ok')
 
 
-def classify_cargo_actions(actions):
-    """Classify a cargo row from the complete set of labels in its command popup.
-
-    - 'carried_back': offers 'place in private locker' and omits 'carry on back' (cargo currently on Sam's back).
-    - 'locker': omits 'place in private locker' (already in Private Locker, or non-storable; any move action on a
-      locker item is a Take from Box::Locker and would trip `shelfmove veto locker` on the wrong item).
-    - 'other_storable': offers both 'place in private locker' and 'carry on back' (truck, suit, or hand cargo).
-    - 'unknown': empty or unreadable action list.
-    """
-    labels = {a.strip().casefold() for a in actions if a and a.strip()}
-    if not labels:
-        return 'unknown'
-    if 'place in private locker' not in labels:
-        return 'locker'
-    if 'carry on back' in labels:
-        return 'other_storable'
-    return 'carried_back'
-
-
 def carried_resins_identity_error(tracked_record, carried_resins, expected_item=RESINS):
     """Fail-closed pre-check before touching the terminal UI: the tracked Resins crate must be the sole carried one on s0."""
     if not tracked_record or tracked_record.get('item') != expected_item:
@@ -154,6 +121,8 @@ def carried_resins_identity_error(tracked_record, carried_resins, expected_item=
     if not (tracked_record.get('loc') == 2 and tracked_record.get('carrier') == 1):
         return 'tracked Resins (40) cargo record is not on s0\'s back (loc=%s carrier=%s)' % (
             tracked_record.get('loc'), tracked_record.get('carrier'))
+    if not isinstance(tracked_record.get('index'), int) or not tracked_record.get('handle'):
+        return 'tracked cargo index/handle identity is missing'
     if carried_resins != 1:
         return 'ambiguous carried Resins (40) count: expected 1 on s0, read %r' % (carried_resins,)
     return ''
@@ -164,17 +133,35 @@ def _pad_ok(result):
 
 
 def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins, trace=None, candidates=None,
-                               max_menu=MAX_MENU_STEPS, max_cargo=MAX_CARGO_STEPS, max_actions=MAX_ACTION_STEPS):
-    """Bounded fail-closed staging of `Place in Private Locker` on the unique carried-on-back Resins (40) crate.
+                               max_menu=MAX_MENU_STEPS, max_cargo=MAX_CARGO_STEPS, max_actions=MAX_ACTION_STEPS,
+                               read_baggage=None, expand_pad=None, expect_refusal=False):
+    """Focus the exact native record, inspecting its popup only after index/handle linkage agrees.
 
-    Uses only the existing UI reader (`read_ui`) and pad runner (`send_pad`). Performs a read-only pass across the full
-    `menu=Baggage` list first (inspecting every `Resins (40)` row's action popup with ENTER/ESC, never executing a move),
-    separating locker cargo from carried-on-back cargo. Sends no store or confirm input when identity or section matching
-    is missing, contradictory, incomplete, or ambiguous.
+    Native flattened rows select sections/pages; UI text checks the action, never cargo identity.
+    Collapsed rows need an explicit pad binding for the native SwitchBaggageList control.
+    Under the veto, absence of the locker action is a refusal observation, never a successful store.
     """
     err = carried_resins_identity_error(tracked_record, carried_resins)
     if err:
         return err
+
+    if read_baggage is None:
+        return 'native baggage identity reader is required'
+
+    def native():
+        try:
+            data = read_baggage()
+            target = data['target']
+            if any(target.get(k) != tracked_record.get(k) for k in ('index', 'handle', 'item', 'loc', 'carrier')):
+                return None
+            return data
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError):
+            return None
+
+    def exact_focus(data):
+        if not data or not 0 <= data.get('focused', -1) < len(data['rows']):
+            return False
+        return data['rows'][data['focused']].get('target', False)
 
     def sample():
         line = read_ui() or ''
@@ -279,6 +266,10 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
             if not found:
                 close_popup()
                 return 'Place in Private Locker was not focusable on the carried Resins (40) row'
+        data = native()
+        if not (exact_focus(data) and data.get('selected') == [True]
+                and data.get('action') == dict(code=0x73, disabled=0, index=info['index'])):
+            return 'native selected record or private-locker action changed before execution'
         res, ok = send(['tap ENTER', 'wait 850'], timeout=10)
         if not ok:
             return 'pad failed pressing Place in Private Locker: %s' % res
@@ -341,103 +332,87 @@ def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins
             continue
         return 'private locker cargo list did not open'
 
-    # 2. Read-only bounded pass over the full cargo list to classify every Resins (40) row.
-    first_sig = None
-    prev_sig = None
-    unchanged = 0
-    section_hint = ''
-    ended = ''
-    steps_taken = 0
-    inspected = []
+    # 2. Navigate by native indices. The UI child index and text do not identify baggage.
+    seen = set()
+    expanded = set()
+    expansions = 0
     for step in range(max_cargo + 1):
-        if step > 0:
+        if step:
             _, info = sample()
-        if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'):
-            return 'unexpected UI state while scanning private locker cargo'
-        if confirm_item(info['row'], info['label']):
-            ended = 'confirm'
-            break
-        if not baggage_list_row(info['row']):
-            return 'unexpected focus while scanning private locker cargo: %s' % info['row']
-        sig = (info['row'], info['index'], info['raw_text'])
-        if step == 0:
-            first_sig = sig
+        if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'
+                and baggage_list_row(info['row'])):
+            return 'unexpected UI state while locating the exact cargo record'
+        data = native()
+        if not data or data.get('phase') != 1:
+            return 'native baggage identity or list phase is unreadable'
+        if len(data['matches']) != 1:
+            return 'exact cargo record is missing or ambiguous in native baggage items'
+        matches = [r for r in data['rows'] if r.get('target')]
+        if len(matches) > 1:
+            return 'exact cargo record has ambiguous native rows'
+        if matches:
+            goal = matches[0]
         else:
-            if sig == prev_sig:
-                unchanged += 1
-                if unchanged >= STUCK_LIMIT:
-                    ended = 'stuck'
-                    break
-            else:
-                unchanged = 0
-                if sig == first_sig:
-                    ended = 'wrap'
-                    break
-        if unchanged == 0:
-            if info['row'] != 'itm_baggage_menu_list_item':
-                section_hint = info['label']
-            elif resin_item(info['row'], info['label']):
-                actions, _, _, why = inspect_popup()
-                if why:
-                    return why
-                back_info, close_why = close_popup()
-                if close_why:
-                    return close_why
-                if not resin_item(back_info['row'], back_info['label']):
-                    return 'focus moved off Resins (40) after closing action popup'
-                kind = classify_cargo_actions(actions)
-                row_record = dict(step=step, index=info['index'], text=info['raw_text'],
-                                  section=section_hint, actions=actions, kind=kind)
-                inspected.append(row_record)
-                if candidates is not None:
-                    candidates.append(row_record)
-                info = back_info
-                sig = (info['row'], info['index'], info['raw_text'])
-        prev_sig = sig
-        if step == max_cargo:
-            break
-        res, ok = send(['tap DOWN', 'wait 220'], timeout=10)
-        if not ok:
-            return 'pad failed stepping cargo list: %s' % res
-        steps_taken += 1
-
-    # 3. Fail-closed decision gate: require complete scan and exactly one carried-on-back Resins (40) match.
-    if not ended:
-        return 'private locker cargo list exceeded %d-row scan bound without completing' % max_cargo
-    carried_matches = [c for c in inspected if c['kind'] == 'carried_back']
-    if not carried_matches:
-        if not inspected:
-            return 'the Resins (40) cargo row was not observed'
-        summary = ', '.join('#%s:%s(%s)' % (c['index'], c['kind'], '/'.join(c['actions'])) for c in inspected[:4])
-        return 'no carried Resins (40) row offered Place in Private Locker (observed: %s)' % summary
-    if len(carried_matches) > 1:
-        return 'ambiguous: %d carried Resins (40) rows offered Place in Private Locker' % len(carried_matches)
-
-    # 4. Return to the unique carried-on-back Resins (40) row, re-verify its popup, and select Place in Private Locker.
-    return_dir = 'DOWN' if ended == 'wrap' else 'UP'
-    for step in range(steps_taken + 4):
-        if step > 0:
-            res, ok = send([f'tap {return_dir}', 'wait 220'], timeout=10)
+            # Type 4 is a collapsed section/page, not a piece. The unflattened item's page number can be
+            # stale while collapsed (the native builder assigns it only when expanded). Inspect each page
+            # of its exact slot key, with no cargo commands, until the record pointer appears.
+            target = data['matches'][0]
+            pages = [r for r in data['rows'] if r['kind'] == 4 and r['key'] == target['key']
+                     and (r['key'], r['page'], r.get('group')) not in expanded]
+            if not pages:
+                return 'exact cargo section/page is missing (native filters=%#x)' % data['filters']
+            goal = pages[0]
+        if goal['flags'] & 5 != 5:
+            return 'exact cargo section/page is not focusable'
+        signature = (data['focused'], goal['index'], goal['kind'], len(data['rows']))
+        if signature in seen:
+            return 'native cargo navigation repeated without reaching the exact record'
+        seen.add(signature)
+        if data['focused'] != goal['index']:
+            if step == max_cargo:
+                break
+            direction = 'DOWN' if data['focused'] < goal['index'] else 'UP'
+            res, ok = send([f'tap {direction}', 'wait 220'])
             if not ok:
-                return 'pad failed returning to carried Resins (40) row: %s' % res
-            _, info = sample()
-        if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'):
-            return 'unexpected UI state while returning to carried Resins (40) row'
-        if step > 0 and confirm_item(info['row'], info['label']):
-            return 'could not re-acquire the carried Resins (40) row before Confirm'
-        if step > 0 and not baggage_list_row(info['row']):
-            return 'unexpected focus while returning to carried Resins (40) row: %s' % info['row']
-        if resin_item(info['row'], info['label']):
-            actions, popup_ended, popup_info, why = inspect_popup()
+                return 'pad failed stepping native cargo list: %s' % res
+            continue
+        if goal['kind'] == 4:
+            if not expand_pad:
+                return 'exact cargo is on a collapsed page: SHELFMOVES_EXPAND_PAD needs the SwitchBaggageList binding'
+            if expansions >= MAX_MENU_STEPS:
+                return 'native cargo page expansion exceeded bound'
+            res, ok = send(expand_pad + ['wait 550'])
+            if not ok:
+                return 'pad failed expanding exact cargo page: %s' % res
+            expansions += 1
+            expanded.add((goal['key'], goal['page'], goal.get('group')))
+            continue
+        if not resin_item(info['row'], info['label']):
+            return 'native exact record and focused Resins (40) UI row disagree'
+        # Re-read after ENTER/ESC and immediately before the move. The UI may recycle row tags or change
+        # focus during transitions; matching text and a previously observed native pointer are insufficient.
+        actions, popup_ended, popup_info, why = inspect_popup()
+        if why:
+            return why
+        data = native()
+        if not exact_focus(data) or data.get('selected') != [True]:
+            return 'native exact cargo selection changed while opening its popup'
+        row_record = dict(index=goal['index'], record=tracked_record['index'], handle=tracked_record['handle'],
+                          key=goal['key'], page=goal['page'], actions=actions)
+        if candidates is not None:
+            candidates.append(row_record)
+        offered = 'place in private locker' in actions
+        if expect_refusal:
+            _, why = close_popup()
             if why:
                 return why
-            if classify_cargo_actions(actions) == 'carried_back':
-                return select_and_confirm(popup_ended, popup_info)
-            back_info, close_why = close_popup()
-            if close_why:
-                return close_why
-            info = back_info
-    return 'could not re-acquire the carried Resins (40) row within step bound'
+            return ('SHELFMOVE menu veto observed for exact record' if not offered else
+                    'private-locker action remained available under veto')
+        if not offered:
+            close_popup()
+            return 'exact carried record did not offer Place in Private Locker'
+        return select_and_confirm(popup_ended, popup_info)
+    return 'native cargo list exceeded %d-row navigation bound' % max_cargo
 
 
 def plan_extra(env=os.environ):
@@ -446,7 +421,8 @@ def plan_extra(env=os.environ):
         native='cargo menu move 0x2d1a590; MULE post add thunk 0x2cd1350 -> body 0x2cd6270',
         lab='shelfmove verify | veto locker|shared|post|mule|recycle|donation | off (puppet_probe, game thread)',
         verify='read-only pin check first: shelfmove verify installs nothing',
-        locker_default='bounded fail-closed focus scan: exact carried-on-back Resins (40) vs locker cargo, no store input when missing or ambiguous',
+        locker_default='native row -> exact index/handle; veto omits action; hook off requires enabled action 0x73 and native private-slot proof',
+        collapsed_page='SHELFMOVES_EXPAND_PAD: explicit SwitchBaggageList binding; unknown by default, fail closed',
         pads={n: bool(pad_script(n, env)) for n in PAD_NAMES},
         saves='read-only: no puppet.story save is requested; the standard ending compares the real saves'))
 
@@ -487,7 +463,7 @@ def parse_posts(text):
 entry('shelfmoves', __doc__, __file__, lambda: dict(
     stages=['crate', 'verify', 'refuse', 'store', 'posts', 'clean'], baseline='ep3-28h', policy_set='cargo=on',
     pads={n: pad_script(n) for n in PAD_NAMES}, **plan_extra(),
-    unverified='the pads are ledgerstorage/ep3-28h row counts; the MULE post menu needs SHELFMOVES_POST_PAD and SHELFMOVES_POST_STANCE'))
+    unverified='native row linkage and apply-off store need live proof; collapsed pages need an explicit SwitchBaggageList pad binding; native MULE-post move remains open'))
 import subprocess
 import sys
 import time
@@ -511,7 +487,7 @@ SHELFMOVE_REFUSED = re.compile(r'^SHELFMOVE (?:refused|verify: [^\n]*differs)[^\
 LOCKER_PAD, POST_PAD = (pad_script(n) for n in PAD_NAMES)
 obs = report.setdefault('observations', {})   # facts recorded, never judged
 base = dict(ids=set(), records={0: set(), 1: set()}, carried={0: 0, 1: 0})
-state = dict(index=None, account='')
+state = dict(index=None, handle=None, account='')
 
 
 def configure(c, slot):
@@ -570,23 +546,27 @@ def rec(slot, index, secs=10):
         return {}
     text = line.group(0)
     out = {'line': text[:300]}
-    for key, pattern in (('loc', r' loc=(\d+)'), ('carrier', r' carrier=0x([0-9a-f]+)'), ('holder84', r' holder84=0x([0-9a-f]+)'),
+    for key, pattern in (('handle', r' handle=0x([0-9a-f]+)'), ('loc', r' loc=(\d+)'), ('carrier', r' carrier=0x([0-9a-f]+)'), ('holder84', r' holder84=0x([0-9a-f]+)'),
                          ('slot90', r' slot90=0x([0-9a-f]+)'), ('flags204', r' flags=0x([0-9a-f]+)'), ('item', r' hash=0x([0-9a-f]+)')):
         m = re.search(pattern, text)
         out[key] = (int(m[1]) if key == 'loc' else int(m[1], 16)) if m else None
+    out['index'] = index
     return out
 
 
 def crate_record(slot):
-    """The crate's record in s0's game: the remembered index while its item still reads resins, else the one new such record."""
-    if state['index'] is not None and rec(slot, state['index']).get('item') == RESINS:
-        return rec(slot, state['index'])
+    """Latch one new record's index and handle; refuse reuse of the index even for the same item hash."""
+    if state['index'] is not None:
+        r = rec(slot, state['index'])
+        return r if r.get('handle') == state['handle'] and r.get('item') == RESINS else {}
     now = resins(slot) or {}
     new = sorted(set(now) - base['records'][slot])
-    for index in new:
+    if len(new) == 1:
+        index = new[0]
         r = rec(slot, index)
-        if r.get('item') == RESINS:
+        if r.get('item') == RESINS and r.get('handle'):
             state['index'] = index
+            state['handle'] = r['handle']
             return r
     return {}
 
@@ -666,10 +646,23 @@ def store_locker(slot, phase, tracked_record=None, carried_resins=None):
         tracked_record = crate_record(slot)
     if carried_resins is None:
         carried_resins = carried(slot).get(RESINS, 0)
+    def read_baggage():
+        evidence = report.setdefault('locker_native', {}).setdefault(phase, [])
+        try:
+            data = runtime.reader(slot, 'shelfmoves_read.py', str(tracked_record['index']))
+        except Exception as error:
+            evidence.append(dict(error=str(error)[-500:]))
+            raise
+        evidence.append({k: v for k, v in data.items() if k != 'rows'})
+        evidence[-1].update(row_count=len(data['rows']), focus=data['rows'][data['focused']])
+        return data
     return stage_private_locker_store(
         read_ui=lambda: live.ui(slot),
         send_pad=lambda pad_lines, timeout=15: live.pad_done(slot, pad_lines, timeout=timeout),
         tracked_record=tracked_record,
+        read_baggage=read_baggage,
+        expand_pad=pad_script('SHELFMOVES_EXPAND_PAD'),
+        expect_refusal=phase == 'refuse',
         carried_resins=carried_resins,
         trace=report.setdefault('locker_focus', {}).setdefault(phase, []),
         candidates=report.setdefault('locker_candidates', {}).setdefault(phase, []),
@@ -769,7 +762,9 @@ def stage_refuse():
     live.require('veto_installed', veto.startswith('SHELFMOVE veto on'))
     mark = len(log(0))
     report['refuse_pad_result'] = store_locker(0, 'refuse', r, carried_now)
-    live.require('refuse_exact_menu_action', (report['refuse_pad_result'] or '').startswith('PAD script finished'))
+    exact_veto = report['refuse_pad_result'] == 'SHELFMOVE menu veto observed for exact record'
+    raw_override = 'SHELFMOVES_LOCKER_PAD' in os.environ and _pad_ok(report['refuse_pad_result'])
+    live.require('refuse_exact_menu_action', exact_veto or raw_override)
     after = shelf_counts(shelfmove(0, 'status'))
     report['shelfmove_before_refuse'], report['shelfmove_after_refuse'] = before, after
     check('refuse_move_seen', after['touched'] > before['touched'])
@@ -819,7 +814,11 @@ def stage_store():
     mark = len(log(0))
     report['store_pad_result'] = store_locker(0, 'store', r, carried_now)
     live.require('store_exact_menu_action', (report['store_pad_result'] or '').startswith('PAD script finished'))
-    stored = until(lambda: (lambda x: x if x.get('loc') == 2 and x.get('carrier') in (7, 14) else None)(crate_record(0)), 30, 3)
+    def native_stored():
+        after = runtime.reader(0, 'shelfmoves_read.py', str(r['index']), '--record-only')
+        observe('native_record_after_store', after)
+        return after if stored_exactly(r, after) else None
+    stored = until(native_stored, 30, 3)
     observe('record_after_store', stored or crate_record(0))
     check('stored_in_locker', bool(stored))
     cases = until(lambda: [c for c in server_cases(1) if c.get('id') == report.get('case_id') and c.get('where') == 'shelf'] or None, 30, 2) or []

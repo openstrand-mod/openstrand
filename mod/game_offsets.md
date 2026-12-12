@@ -8491,6 +8491,72 @@ request sets to 3 when it was 0.
 - Add to a MULE post / construction point: `0x2cd1350` is a 5-byte `jmp` thunk to the body `0x2cd6270(u32 piece, u8 slot, u64* point guid)` (the piece code is the record's index in the low 13 bits; slot `0x13`; the body enqueues a type 1 request with the construction manager, point type 20). The mod calls the body only through `shelfmove::addToPost`, which is not wired to a feature yet.
 - Unknown until a live run: that a veto at a locker, a post and the terminal's recycle leaves the menu in a clean state (no stuck selection), and what the post add does for a piece the menu already owns.
 
+### Cargo-menu sections and feasibility
+
+Engineering reference for `shelfmoves_read.py` and `shelfmoves_smoke.py`, build 13300582. Static atlas check
+2026-12-12; addresses below are RVAs. This extends the move-chain research from Stranded Together,
+`native/mod/store_guard.cpp@937adbe` (lines 32–46). The section/page layout and feasibility interpretation below
+come from the executable's decompiled functions; native execution of the revised fixture remains unknown.
+
+The UI hub `U = *(image+0x7c00128)` has table `0x3e37280`; `H = *(U+0x1b0)` is the baggage menu's backing
+state, with table `0x3e74258`, installed by constructor `0x3121710`. It is distinct from
+`DSUIDeviceBaggageMenuDataSource` (table `0x3e742b8`, constructor body `0x3121940`). Focus handler `0x3148690`
+reads the native list index, not the index of a text tag among its siblings.
+
+| Location | Meaning | Static reference |
+|---|---|---|
+| H `+0x20`, `+0x28`, `+0x30` | Menu mode (u32), filter flags (u32), phase (u8; 1 is cargo-list input) | `0x3141ce0`, `0x3144bd0` |
+| H `+0x78`, `+0x80` | Unflattened item count and array; stride `0x48` | `0x31829f0`, `0x31704e0` |
+| H `+0x9090`, `+0x9098`, `+0x90d0` | Flattened row count, pointer array, focused native index | `0x3142590`, `0x3160320` |
+| Row `+0`, `+1` | Kind and flags; `(flags & 5) == 5` is focusable; `(flags & 0x2b) == 0x2b` is selected | `0x313e7e0`, `0x316b800` |
+| Row `+4..+0x1f`, `+0x20` | Slot/group key and page number | `0x31430c0`, `0x316b0b0` |
+| Cargo row (kind 2) `+0x30` | Direct `DSBaggage2*`; its `+0x18` is the cargo handle | `0x3148690`, `0x3126aa0` |
+| H `+0x90a0`, `+0x90a8`, `+0xc904` | Action count, packed 8-byte action array, focused action index | `0x31423a0`, `0x3144af0` |
+| Action `+0`, `+1` | Native action code and disabled/reason byte (0 enabled) | `0x313d830`, `0x3144af0` |
+
+`0x3142590 -> 0x31427a0` builds the flattened list from slot groups. Kind 1 is a section header; kind 2 is a
+piece; kind 4 is a collapsed group/page placeholder; kind 6 is an empty-group row; kind 7 is a page header.
+Headers and placeholders can use the same UI element as cargo and have empty or repeated text. Native grouping
+keeps carrier/slot keys, not a fixed count of locker items followed by carried items. Backpack is Player/1;
+on-suit slots are Player/2..5; hands are Player/6..7; Private is slot `0x13`. These values are reflected in
+`EDSBaggage2CarrierType` and `EDSBaggage2SlotType`.
+
+`0x3141ce0` maps filter bits `0x2`/`0x4` into source selector 0/1/2 (both bits selects 2), and calls
+`0x31829f0` to enumerate cargo. `0x31430c0` splits groups above 14 items (32 for slot-family `0x44`);
+`0x316b0b0` subdivides by `0x31821c0`'s group classification and at 32 pieces per page. Expanded pieces get
+their page number written at `+0x20`; a collapsed piece's old page value is insufficient to locate its page.
+Inspect collapsed pages with the same full slot key until the exact record pointer appears. DOWN wraps through
+focusable rows; a completed DOWN loop does not establish that collapsed pages were inspected.
+
+Native `OnPressSwitchBaggageList` is thunk `0x311c3a0 -> 0x31533e0 -> 0x3132b90`: it toggles group state
+`+0x2c`, rebuilds the flattened list and restores focus. Mouse acceptance of kind 4 calls that same switch
+(`0x31157f0 -> 0x314da70`). `OnForwardBaggageList` (`0x3149810`) and backward (`0x3146930 -> 0x316a3c0`)
+skip sections; they do not prove a cargo identity. Unknown: the keyboard binding of SwitchBaggageList in the
+current menu resources. The fixture requires an explicit `SHELFMOVES_EXPAND_PAD` for collapsed pages.
+
+The terminal store action is **Place in Private Locker**: native action `0x73`, destination Terminal/Private
+(`7/0x13`, table in `0x31836b0`). `SelToStoragePrivate` is the reflected localized-resource field at `+0x148`.
+`0x31816c0` requires the destination carrier and slot to be available; availability is not established by a row's
+text. Absence of this action also does not classify cargo as already stored: action construction
+`0x313d830 -> 0x317fbf0 -> 0x317f100` calls `0x2d1a590` for feasibility, before command execution. Mover
+refusal 3 becomes reason `0x1a`, which `0x313d830` omits. A locker veto therefore removes the store action
+from an exact carried record's popup. Veto counters include feasibility probes, not only executed commands.
+
+The fixture latches the record index and handle, follows the native row pointer, requires exactly that piece
+selected and enabled action `0x73`, then checks the same handle in native slot `0x13`, location 2 and carrier
+Terminal (7) or TerminalShelf (14). The ledger must independently report that same case on a shelf.
+
+**MULE-post prerequisite:** `AddBaggageToDeliveryPoint` is thunk `0x2cd1350 -> 0x2cd6270` (from Stranded
+Together, `native/mod/store_guard.cpp@937adbe`, move-chain follow-up). The body copies a full 16-byte point GUID,
+piece code and slot byte into a type-1 request, enqueued at baggage manager `+0x46d9f0` through `0x2c2a9c0`
+(request stride `0x90`). It returns no completion receipt. `shelfmove::addToPost` validates the inline record
+address, masks its index to 13 bits and calls this body with slot `0x13`. It needs a resolved native post GUID,
+an exact live piece and a game-thread caller; construction ID or UI text alone cannot substitute for the GUID.
+No existing `shelfmove` verb calls `addToPost`: `verify`, `status`, `veto` and `off` only inspect or control the
+menu hook. A new guarded game-thread verb in the feature module could exercise the enqueue path, followed by
+native record/slot/GUID reads to prove completion. A veto at the menu mover does not establish that this separate
+enqueue path was refused. Native MULE-post completion remains unknown.
+
 ## Hand-in batch command gate
 
 Engineering reference for `handin_gate.*` and `handin_native.cpp`, build 13300582. Addresses are RVAs.
