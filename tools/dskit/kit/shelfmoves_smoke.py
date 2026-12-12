@@ -612,7 +612,7 @@ def shelfmove(slot, *words):
 
 def posts_near(slot, radius=800):
     """The `wcargo posts near R` rows of one game and its end-row facts (read-only)."""
-    mark = len(log(slot)); ds(slot, 'cmd', 'wcargo', 'posts', 'near', str(radius))
+    mark = len(log(slot)); ds(slot, 'cmd', 'puppet.cargo', 'wcargo', 'posts', 'near', str(radius))   # a puppet.cargo verb, not a file
     until(lambda: re.search(r'^WCARGO row=end posts=[^\n]*', log(slot)[mark:], re.M), 25, .5)
     return parse_posts(log(slot)[mark:])
 
