@@ -42,7 +42,7 @@ const std::vector<Entry>& table(){
         {sp::HiggsRelease,Lab::Spawner},{sp::MissionStart,Lab::Spawner},{"btarea",Lab::BtAreas},{"btarea_drop",Lab::BtAreas},
         {"btarea_state",Lab::BtAreas},{"btat",Lab::BtAreas},{"btinv",Lab::BtAreas},{"btrelease",Lab::BtAreas},{"snapshot",Lab::Snapshot},
         {"list",Lab::List},{"create",Lab::Create},{"titleload",Lab::StorySmall},{"titleflow",Lab::StorySmall},{"roomwake",Lab::StorySmall},{"ordergate",Lab::StorySmall},{"orderhide",Lab::StorySmall},
-        {"huntertar",Lab::HunterTar},{"vehicletackle",Lab::VehicleTackle},
+        {"huntertar",Lab::HunterTar},{"vehicletackle",Lab::VehicleTackle},{"timerstart",Lab::TimerStart},
     };
     return t;
 }

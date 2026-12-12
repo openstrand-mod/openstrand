@@ -78,7 +78,7 @@ class Plan(unittest.TestCase):
                     dict(ORDERTIMERS_SAVE='full --only'), dict(ORDERTIMERS_STAGGER_S='11'),
                     dict(ORDERTIMERS_OBSERVE_S='4'), dict(ORDERTIMERS_TOLERANCE_S='0'),
                     dict(ORDERTIMERS_TOLERANCE_S='3'), dict(ORDERTIMERS_STEP_S='0'),
-                    dict(ORDERTIMERS_START_WAIT_S='1')):
+                    dict(ORDERTIMERS_START_WAIT_S='1'), dict(ORDERTIMERS_START_TIMER='native')):
             with self.subTest(bad=bad):
                 self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
 
@@ -92,8 +92,10 @@ class Plan(unittest.TestCase):
         guard = feature_smoke.config_keys(MOD_CONFIG.read_text())
         self.assertFalse(set(plan['config_keys']) - guard, set(plan['config_keys']) - guard)
 
-    def test_commands_never_write_a_timer_or_other_game_state(self):
+    def test_default_commands_never_write_a_timer_or_other_game_state(self):
         plan = json.loads(run('example', '--dry').stdout)
+        # The opt-in lab start is listed in the plan's static commands, but the default run's setting keeps it off.
+        self.assertEqual(plan['settings']['start_timer'], '')
         commands = ' '.join(plan['commands'])
         self.assertIn("'puppet.cargo', 'order'", commands)
         for unsafe in ('unitlose', 'puppet.cargo unit', 'puppet.cargo finish', 'puppet.cargo deliver',
@@ -102,6 +104,29 @@ class Plan(unittest.TestCase):
         source = SMOKE.read_text()
         self.assertNotIn('WriteProcessMemory', source)
         self.assertNotIn('setElapsed', source)
+
+    def test_lab_timer_start_is_opt_in(self):
+        default = json.loads(run('example', '--dry').stdout)
+        self.assertEqual(default['settings']['start_timer'], '')
+        self.assertFalse(any('timerstart' in step for step in default['steps']))
+        self.assertFalse(default['native']['writes_timers'])
+        lab = json.loads(run('example', '--dry', ORDERTIMERS_START_TIMER='lab').stdout)
+        self.assertEqual(lab['settings']['start_timer'], 'lab')
+        self.assertTrue(lab['native']['writes_timers'])
+        self.assertTrue(any('timerstart' in step for step in lab['steps']))
+        self.assertIn("'puppet.cargo', 'timerstart'", ' '.join(lab['commands']))
+        for bad in (dict(ORDERTIMERS_START_TIMER='native'), dict(ORDERTIMERS_START_TIMER='1')):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
+
+    def test_lab_start_decision(self):
+        standby = dict(id=1, state=2)
+        running = dict(id=1, state=0)
+        self.assertEqual(smoke.lab_start_decision(standby, dict(id=1, state=2)), ('start', ''))
+        self.assertEqual(smoke.lab_start_decision(running, dict(id=1, state=0))[0], 'already')
+        self.assertEqual(smoke.lab_start_decision(standby, dict(id=2, state=2))[0], 'skip')
+        self.assertEqual(smoke.lab_start_decision(standby, running)[0], 'skip')
+        self.assertEqual(smoke.lab_start_decision(None, standby)[0], 'skip')
 
     def test_native_start_is_opt_in_and_guarded(self):
         lab = json.loads(run('example', '--dry').stdout)
@@ -215,6 +240,7 @@ class Parsers(unittest.TestCase):
             self.assertEqual(s['mission'], 0x10e)
             self.assertEqual(s['baseline'], ['ep3-28h'])
             self.assertEqual(s['tolerance_s'], 1.0)
+            self.assertEqual(s['start_timer'], '')
         with mock.patch.dict(os.environ, {'ORDERTIMERS_ORDER': 'order-38', 'ORDERTIMERS_SAVE': 'x'}, clear=False):
             self.assertEqual(smoke.settings()['order']['display'], 38)
         with mock.patch.dict(os.environ, {'ORDERTIMERS_ORDER': 'order-99'}, clear=False):

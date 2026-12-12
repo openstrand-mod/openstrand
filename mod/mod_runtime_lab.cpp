@@ -413,6 +413,33 @@ namespace mod_runtime {
                 case Lab::VehicleTackle:{
                 runVehicleTackle(text,gameContext,now);
                     break;}
+                case Lab::TimerStart:{
+                const std::string stamp=mod::runStamp();const std::string head="timerstart ";
+                if(!stamp.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+#ifdef COOP_RELEASE
+                    note("TIMERSTART refused: refused in a release build (lab only)\n");
+#else
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("TIMERSTART refused: needs puppet_probe (the lab's command files)\n");
+                    else if(!gameContext||!sampler)note("TIMERSTART refused: not on the game thread\n");
+                    else{
+                        const auto ask=mod::ordertimers::parseStart(text,stamp);
+                        if(!ask.ok)note("TIMERSTART usage: timerstart MISSION TIMER (each then the stamp)\n");
+                        else{
+                            const auto found=mod::ordertimers::find(*sampler,ask.mission,ask.id);
+                            if(!found.ok)note(("TIMERSTART refused: "+found.why+"\n").c_str());
+                            else if(auto why=mod::ordertimers::startWhy(*sampler,found.timer.address,found.timer);!why.empty())
+                                note(("TIMERSTART refused: "+why+"\n").c_str());
+                            else if(!mod::ordertimers::start(*sampler,found.timer.address))
+                                note("TIMERSTART refused: the game's Start could not be called\n");
+                            else{
+                                std::ostringstream o;o<<"TIMERSTART called the game's Start (vtable +0x8) on mission "<<ask.mission
+                                                      <<" timer "<<ask.id<<", state "<<found.timer.state<<"; the per-timer update starts it\n";
+                                note(o.str().c_str());}
+                        }
+                    }
+#endif
+                }
+                    break;}
                 case Lab::ArenaKinds:{
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
                     const auto u=mod::ui::read(*sampler,sampler->base,cache.available);

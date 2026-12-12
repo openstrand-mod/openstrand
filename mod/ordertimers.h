@@ -21,6 +21,7 @@ namespace mod::ordertimers {
 // The game's timer state (+0x20).
 enum State:int {Idle=-1,Running=0,Paused=1,StandBy=2,Ended=3};
 constexpr uint64_t Vtable=0x3eb8520,VtableMode1=0x3eb85b0,SetCurSlot=0x28,SetCur=0x33527d0,SetCurMode1=0x3352830;
+constexpr uint64_t StartSlot=0x8,StartFn=0x3350e80;   // the scripts' StartMissionEventTimer calls slot +0x8 (0x33c9780)
 constexpr uint64_t Timers=0x50,TimersCount=0,TimersList=8;                       // DSMissionSystem +0x50: i32 count, +8 the timer pointers
 constexpr uint64_t TRes=0x10,TId=0x1c,TState=0x20,TMission=0x28,TLimit=0x30,TElapsed=0x38,TAsk=0x58,ResDisplay=0x24;
 constexpr uint64_t LookupMissionMov=0x33ccdb0+27;   // in the scripts' timer lookup: mov rax,[DSMissionSystem slot] (RIP operand at +3, 7 long)
@@ -39,6 +40,10 @@ const codepins::Table& pins();
 // objects (a diagnostic for a build whose timer class we do not know, distinct from a timer that has not started).
 struct Read {bool ok=false;int32_t count=0,unsupported=0;std::vector<Timer> timers;const char* why="";};
 Read read(const discovery::Sampler&);
+// One exact timer by mission and id (state -1 not started included, which read() leaves out). A lab lookup: it is
+// what the Start verb below acts on, never part of the player build's path.
+struct Found {bool ok=false;bool unsupported=false;Timer timer;std::string why;};
+Found find(const discovery::Sampler&,uint32_t mission,int32_t id);
 // ---- the rules (pure) ----
 inline bool wouldEnd(int state,uint8_t ask,float limit,double elapsed){return state==Running&&(ask&AskOther)==0&&limit>0.0f&&static_cast<float>(elapsed)>=limit;}
 // The timer's elapsed and time left now, when the reading is `ageS` seconds old (a running timer counts on; no limit: left -1).
@@ -75,4 +80,20 @@ private:
 constexpr double MinGapMs=5000;
 // The game's SetCurTime on a timer of this game: false when the timer's vtable or slot is not the pinned one (or off Windows).
 bool setElapsed(const discovery::Sampler&,uint64_t timer,double elapsed);
+
+// ---- the lab's start verb (lab builds only) ----
+// "timerstart MISSION TIMER", the stamp last. A lab tool only: it calls the timer's own Start virtual, the function
+// the mission graph's StartMissionEventTimer calls, because the game's own script trigger may not run in a fixture.
+struct StartAsk {uint32_t mission=0;int32_t id=-1;bool ok=false;};
+StartAsk parseStart(const std::string& text,const std::string& stamp);
+// Why Start may not be called on this timer now, or "" when it may:
+//   state must be StandBy (2) or not started (-1); the request byte must not still ask for stand-by (0x10, which the
+//   update's 0x08 > 0x10 > 0x20 > 0x40 priority lets win over Start's 0x40). The flag byte is never written here.
+std::string startRefusal(const Timer&);
+// Why the Start virtual may not be called on TIMER now, or "": pins(), the pinned timer object, its Start slot and
+// startRefusal(). This is the check the verb logs; it makes no call.
+std::string startWhy(const discovery::Sampler&,uint64_t timer,const Timer&);
+// The game's Start virtual (vtable +0x8) on a timer startWhy() accepted: false when it could not be called (off Windows,
+// or the vtable/slot changed between the two checks).
+bool start(const discovery::Sampler&,uint64_t timer);
 }

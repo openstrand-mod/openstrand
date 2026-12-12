@@ -34,8 +34,18 @@ The countdown's native trigger. The game creates the order's `DSMissionEventTime
 order, but only the order's mission graph starts it: the graph's `StartMissionEventTimer` command (0x33c9780) looks the
 timer up (0x33ccdb0) and calls its `Start` virtual (vtable +0x8, 0x3350e80), which the per-timer update (0x3356720)
 turns into Running (and posts CountStart). The lab start request (0x33b80a0, what `puppet.cargo order` calls) only
-queues the order start and runs no graph. The smoke therefore never forces a start or a SetCurTime of its own: a
+queues the order start and runs no graph. By default the smoke never forces a start or a SetCurTime of its own: a
 StandBy timer is recorded as the missing native stage and the run is skipped.
+
+`ORDERTIMERS_START_TIMER=lab` opts in to a lab-only mod verb (`timerstart MISSION TIMER`) that calls the same Start
+virtual on one exact timer when both copies hold it at StandBy: s0 first, s1 after `ORDERTIMERS_STAGGER_S`, then the
+unchanged sync stages. Its report says `timer_start.native_trigger: false`, so such a run proves the timer sync, never
+the native trigger. The verb refuses unless the pins verify, the timer object and its Start slot are the pinned ones,
+and the state is StandBy (2) or not started (-1); it is refused in a release build.
+
+The end hold is not exercised here: the mod's SetCurTime path writes only a follower's timer, and no lab verb sets the
+leader's timer near its limit, so an end stage would need a new write. The observation stage's `no_premature_end` is
+the end-related check this smoke makes.
 
 The story sharing prerequisites. A story order is shared through `share_story_cases`, not a group-order party: each game
 needs at least two case rows of the order, one goal point, and a fresh `caseready` announcement from another player
@@ -175,7 +185,15 @@ def settings():
         if not low <= value <= high:
             raise ValueError(f'ORDERTIMERS_{name} must be {low}..{high}')
     settle = max(2.0, min(observe - 3.0, stagger + 2.0))
+    # Opt-in lab timer start (lab builds only): the order's own trigger may not run in a fixture. Empty or "none"
+    # keeps the smoke a proof of the native trigger; "lab" starts the timer through the lab verb and says so.
+    start_timer = os.environ.get('ORDERTIMERS_START_TIMER', '').strip().lower()
+    if start_timer in ('', 'none', 'off', '0'):
+        start_timer = ''
+    elif start_timer != 'lab':
+        raise ValueError('ORDERTIMERS_START_TIMER: lab (opt-in), or unset/empty')
     return dict(order=order, mission=order['mission'], baseline=baseline, start_mode=start_mode,
+                start_timer=start_timer,
                 stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
                 read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart,
@@ -245,11 +263,17 @@ def plan_extra():
             'follower (s1): the same guarded native acceptance after the leader; verify the exact order and no '
             'other newly-Progress order, or skip with the missing UI state',
         ]
+    if s['start_timer'] == 'lab':
+        start_steps.append(
+            'both: while both copies hold the order timer at StandBy, call the lab verb timerstart MISSION TIMER '
+            f'on s0, wait for it Running, then the same on s1 after {s["stagger_s"]:g} s; report '
+            'timer_start.native_trigger false (this is not a proof of the native trigger), then run the unchanged '
+            'sync stages')
     return dict(settings=s, writes_game=True, live_verified=False, copies=2, baseline=' '.join(s['baseline']),
-                start_mode=s['start_mode'],
+                start_mode=s['start_mode'], start_timer=s['start_timer'],
                 order=dict(key=o['key'], mission=o['mission'], mission_hex=format(o['mission'], 'X'),
                            display=o['display'], limit_s=o['limit_s'], name=o['name'], source=o['source']),
-                native=dict(enabled=native_ui, writes_timers=False,
+                native=dict(enabled=native_ui, writes_timers=s['start_timer'] == 'lab',
                             sender_terminal=dict(sender),
                             checkpoint=dict(native.CHECKPOINT),
                             order=dict(display=o['display'], mission=o['mission'], title=native.ORDER_TITLE,
@@ -287,6 +311,7 @@ def plan_extra():
                     'ending: stop, configs restored, fault records, saves, both slots verified, ep1 restored'],
                 findings=['census (both timer managers, both TIMERS lines, order rows, server events and rules)',
                           'missing native stage (timer state, unit/cargo rows, goal points, caseready roster)',
+                          'lab timer start when opted in (verb line, each copy\'s state after it, native_trigger false)',
                           'timer pair (id, mission, limit, elapsed, difference, state) per sample',
                           'follower write (TIMERS set/hold line with SetCurTime called or not called)',
                           'server admission (party, age, data) for both directions',
@@ -425,6 +450,22 @@ def running_timers(rows):
     return [t for t in rows if t.get('state') == RUNNING]
 
 
+def lab_start_decision(first, second):
+    """What the opt-in lab timer start does with the two copies' timer rows: 'start' (both StandBy, same id), 'already'
+    (both Running before the verb) or 'skip' with the reason. A mixed or absent pair is never started: it is not the
+    fixture the verb is for."""
+    if not first or not second:
+        return 'skip', 'the two copies do not both hold the order timer'
+    if first.get('id') != second.get('id'):
+        return 'skip', 'the two copies hold different timer ids'
+    states = (first.get('state'), second.get('state'))
+    if states == (RUNNING, RUNNING):
+        return 'already', 'both timers were already Running before the lab verb: the native trigger ran'
+    if states == (2, 2):
+        return 'start', ''
+    return 'skip', f'the timers are in states {states[0]} and {states[1]}, not both StandBy (2)'
+
+
 def timer_stage(data, mission):
     """Each copy's timer rows of MISSION and whether a countdown actually runs: the missing-stage verdict, read-only.
 
@@ -466,6 +507,10 @@ def stage_verdict(stage, evidence=None):
     missing = ((evidence or {}).get('share_story_cases') or {}).get('missing') or []
     if missing:
         why += ' share_story_cases is also not satisfied: ' + '; '.join(missing) + '.'
+    start = (evidence or {}).get('timer_start') or {}
+    if start.get('mode') == 'lab' and start.get('native_trigger') is False:
+        why += (' The opt-in lab timer-start verb was used (native_trigger false, result '
+                + str(start.get('result')) + '): this run is not evidence of the native trigger.')
     return 'timer_not_started', why
 
 
@@ -831,6 +876,7 @@ def run():
                 goals=goal_rows(texts[slot], mission),
                 under_way=under_way(texts[slot], mission))
         evidence['native_timer_start'] = NATIVE_START
+        evidence['timer_start'] = report.get('timer_start')
         evidence['share_story_cases'] = prereq
         # Only the rules this evidence needs, never the policy's player names.
         rules_seen = {key: rules[key] for key in ('cargo', 'story_cases', 'story_finish', 'story_early_finish')
@@ -1065,6 +1111,67 @@ def run():
         report['timer_pair'] = dict(leader=leader_timer, follower=follower_timer)
         live.check('timers_same_order', leader_timer.get('mission') == follower_timer.get('mission')
                    and leader_timer.get('id') == follower_timer.get('id'))
+
+        # Opt-in lab timer start (lab builds only). The game's own StartMissionEventTimer may not run in a fixture, so
+        # the countdown can stay StandBy. This starts it through the timer's own Start virtual, exactly as that command
+        # does, one copy at a time. The report says native_trigger false, so the run is never evidence of the native
+        # trigger; the existing sync stages below run unchanged.
+        timer_start = report['timer_start'] = dict(
+            mode=s['start_timer'] or 'none', native_trigger=True, result='not_requested', lines={}, started={})
+        if s['start_timer'] == 'lab':
+            def timer_rows():
+                data = snapshot()
+                out = {}
+                for slot in (0, 1):
+                    rows = timer_for(data[slot], mission)
+                    out[slot] = rows[0] if rows else None
+                return out
+
+            pair = until(lambda: (lambda rows: rows if all(rows.values()) else None)(timer_rows()),
+                         s['timer_wait_s'], 1)
+            action, why = lab_start_decision(pair.get(0) if pair else None, pair.get(1) if pair else None)
+            timer_start['decision'] = dict(action=action, why=why)
+            if action == 'already':
+                timer_start.update(result='already_running', why=why)
+            elif action == 'skip':
+                timer_start.update(result='skipped', why=why)
+            else:
+                timer_start['native_trigger'] = False   # the lab verb starts it: not a native-trigger proof
+                timer_id = pair[0]['id']
+                for n, slot in enumerate((0, 1)):
+                    if n and s['stagger_s']:
+                        time.sleep(s['stagger_s'])
+                    mark = len(texts[slot])
+                    try:
+                        live.ds(slot, 'cmd', 'puppet.cargo', 'timerstart', str(mission), str(timer_id))
+                    except Exception as error:
+                        timer_start.update(result='failed', why=f's{slot}: timerstart failed: {error!r}')
+                        break
+                    line = until(lambda: (pump(slot), next((row for row in reversed(texts[slot][mark:].splitlines())
+                                                             if row.startswith('TIMERSTART ')), None))[1], 15, .5)
+                    timer_start['lines'][f's{slot}'] = line
+                    if not line or not line.startswith('TIMERSTART '):
+                        timer_start.update(result='failed', why=f's{slot}: no TIMERSTART line')
+                        break
+                    if line.startswith('TIMERSTART refused'):
+                        timer_start.update(result='refused', why=f's{slot}: {line}')
+                        break
+                    began = time.monotonic()
+                    row = None
+                    while time.monotonic() - began < 20:
+                        row = timer_rows().get(slot)
+                        if row and row.get('state') == RUNNING:
+                            break
+                        time.sleep(1)
+                    if not row or row.get('state') != RUNNING:
+                        state = row.get('state_name') if row else 'absent'
+                        timer_start.update(result='not_running', why=f's{slot}: the timer is {state} after the Start call')
+                        break
+                    timer_start['started'][f's{slot}'] = round(time.monotonic() - began, 1)
+                else:
+                    timer_start['result'] = 'started'
+        report['native_trigger'] = timer_start['native_trigger']
+
         # A timer object is created with the order but its countdown starts only when the order's mission graph runs
         # StartMissionEventTimer. The lab start request leaves it StandBy (elapsed 0); that is a missing native stage,
         # not a timer pair to compare, and no write may start it. Record the bounded read-only evidence and skip.
