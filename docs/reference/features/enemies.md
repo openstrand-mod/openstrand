@@ -117,8 +117,9 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   they are.
 - **Saves.** Nothing save-backed is written: a puppet is asleep and placed with the MULE actor's teleport, as the retired positions option did.
   What the game's MULE manager saves of a MULE is unknown to change; `research/world-mule-authority.md` section 4 lists the question.
-- **Lab.** `worldmules STAMP` prints a `WORLDMULE key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no cond C
-  engaged E porter_m M heard_ms N` line per MULE and a summary; the log has `WORLDMULE` lines for each claim, and for a MULE followed for another game's place, sleep and wake and a
+- **Lab.** `worldmules STAMP` prints a `WORLDMULE key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no
+  frozen yes|no cond C engaged E porter_m M heard_ms N` line per MULE and a summary (`frozen`: the game's own Occupied message holds
+  that copy, `enemypuppet.h`; the same word ends each `AUTHORITY` member row); the log has `WORLDMULE` lines for each claim, and for a MULE followed for another game's place, sleep and wake and a
   summary every 10 s (`followed N mine N puppets N claims sleeps wakes forgotten looks`), `AUTHORITY world MULE` for each hand-over.
   The `ENEMYANIM` and `ENEMYHIT` lines count them with the trap members. With `puppet_probe` the `ENEMYPOSE`, `ENEMYREC`, `ENEMYLOOK` and `ENEMYWPN` dumps cover the two copies nearest this porter; `enemyanim dump all|off STAMP` (lab) switches all copies on or off.
 - **Tests.** `worldmules_test.cpp` (the fake herd, keys, which MULEs, the release, three games running a camp's MULEs one each, a hand-over by a hit,

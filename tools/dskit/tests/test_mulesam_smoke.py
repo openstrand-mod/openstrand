@@ -292,7 +292,9 @@ class Lines(unittest.TestCase):
         self.assertEqual(sorted(rows), ['0x1a', '0x1b'])
         self.assertEqual((rows['0x1a']['player'], rows['0x1a']['mine'], rows['0x1a']['at'], rows['0x1b']['player'], rows['0x1b']['native']),
                          (201, True, [1358.0, 216.0, 150.0], None, True))
-        mk = lambda player, mine, asleep=False, native=False, at=(0, 0, 0): dict(player=player, epoch=1, mine=mine, asleep=asleep, native=native, at=list(at))
+        mk = lambda player, mine, asleep=False, native=False, at=(0, 0, 0), puppet=None, frozen=None: dict(
+            player=player, epoch=1, mine=mine, asleep=asleep, native=native, at=list(at),
+            puppet=asleep if puppet is None else puppet, frozen=(asleep if puppet is None else puppet) if frozen is None else frozen)
         a, b = dict(k1=mk(201, True), k2=mk(202, False)), dict(k1=mk(201, False, True, at=(1, 0, 0)), k2=mk(202, True, False, at=(0, 1, 0)))
         self.assertTrue(H.world_same_player(a, b)['ok'])
         self.assertEqual(H.world_same_player(a, dict(k1=mk(202, False), k2=b['k2']))['differing'], ['k1'])
@@ -316,6 +318,9 @@ class Lines(unittest.TestCase):
         self.assertEqual(H.world_asleep_both(a, dict(b, k1=mk(201, False, True))), [])
         self.assertEqual(H.world_asleep_both(dict(a, k2=mk(202, False, True)), b), [])
         self.assertEqual(H.world_asleep_both(dict(k1=mk(201, False, True)), dict(k1=mk(201, False, True))), ['k1'])
+        self.assertEqual(H.world_frozen_puppets(a, b), (['k1'], []))                       # held by 201, a frozen puppet for 202
+        self.assertEqual(H.world_frozen_puppets(dict(k1=mk(201, True)), dict(k1=mk(201, False, True, frozen=False))), ([], ['k1']))
+        self.assertEqual(H.world_frozen_puppets(dict(k1=mk(201, True)), dict(k1=mk(201, False, native=True))), ([], []))   # native, not a puppet
         near = H.world_by_nearness(dict(k1=mk(201, True, at=(0, 0, 0)), k2=mk(202, False, at=(30, 0, 0))), dict(k1=mk(201, False, at=(0, 0, 0)), k2=mk(202, True, at=(30, 0, 0))),
                                    (0, 0, 0), (30, 0, 0))
         self.assertEqual((near['near0'], near['near1'], near['wrong']), (['k1'], ['k2'], []))
@@ -522,6 +527,10 @@ class FakeWorld:
         # Match worldmules::select: beyond the other Sam's presence radius neither game tracks native camp actors.
         stuck = self.mutant in ('camp_slow', 'camp_both_asleep', 'camp_stays_asleep')
         if math.dist(self.porter[0][:2], self.porter[1][:2]) > 280 and not stuck:
+            if self.mutant == 'puppet_stays_frozen' and slot == 1 and self.camp:   # a copy it should have released is still frozen
+                m = self.camp[0]
+                return [f"WORLDMULE key 0x{m['key']:x} player 201 epoch 0 mine no asleep yes frozen yes native no puppet yes "
+                        f"at {m['pos'][0]:.1f} {m['pos'][1]:.1f} {m['pos'][2]:.1f} engaged calm"]
             return []
         out = []
         counts = self.__dict__.setdefault('camp_reads', [0, 0]); counts[slot] += 1
@@ -544,8 +553,12 @@ class FakeWorld:
                 if counts[slot] == 5 or self.mutant == 'camp_adopting_stuck':
                     who, asleep, x = None, False, 1349.0   # a new native copy, before its authority places it
             engaged = 'fighting' if self.mutant == 'camp_fighting' else 'calm'
+            if self.mutant == 'camp_fighting':   # the gate's own reason the alert hold blocked a mere-nearer hand-over
+                self.say(slot, 'AUTHORITY camp 7: a member is in caution or alert: a nearer Sam was not given the camp')
+            frozen = asleep and self.mutant != 'puppet_not_frozen'
             out.append(f"WORLDMULE key 0x{m['key']:x} player {'-' if who is None else 201 + who} epoch {e} mine {'yes' if who == slot else 'no'} "
-                       f"asleep {'yes' if asleep else 'no'} native {'yes' if who is None else 'no'} at {x:.1f} {y:.1f} {z:.1f} engaged {engaged}")
+                       f"asleep {'yes' if asleep else 'no'} frozen {'yes' if frozen else 'no'} native {'yes' if who is None else 'no'} "
+                       f"puppet {'yes' if asleep else 'no'} at {x:.1f} {y:.1f} {z:.1f} engaged {engaged}")
         return out
 
     def pad(self, slot, lines):
@@ -1098,7 +1111,10 @@ class Scenario(unittest.TestCase):
         self.assertTrue(all(c['group_enemies'] and c['group_enemy_authority'] for c in w.configs))
         self.assertEqual({k for k, v in r['stages'].items() if v['result'] == 'passed' and k != 'camp' and r['optional'].get(k)}, set(H.STAGES) - {'camp'})
         for n, _ in H.CHECKS['camp']:
-            self.assertIs(r[n], True, n)
+            if n == 'camp_alert_gate_logged':
+                self.assertEqual(r['optional'][n]['result'], 'skipped')   # a calm camp has no alert hold to observe
+            else:
+                self.assertIs(r[n], True, n)
         v = r['values']['camp']
         self.assertLessEqual(v['same_player']['seconds'], 10); self.assertLessEqual(v['leave']['seconds'], 8)
         self.assertLessEqual(v['window']['max_copy_m'], 2); self.assertGreaterEqual(v['window']['pairs'], 6)
@@ -1174,11 +1190,16 @@ class Scenario(unittest.TestCase):
         self.assertEqual({r['optional'][n]['result'] for n in ('camp_copies_within_2m_15s', 'camp_holders_by_nearness')}, {'skipped'})
         self.assertIn('not calm', r['optional']['camp_holders_by_nearness']['reason'])
         self.assertLessEqual(failed(live) & {'camp_copies_within_2m_15s', 'camp_holders_by_nearness'}, set())
-        for n in ('camp_same_player_in_10s', 'camp_none_asleep_in_both', 'camp_leave_in_8s'):
+        for n in ('camp_same_player_in_10s', 'camp_none_asleep_in_both', 'camp_leave_in_8s',
+                  'camp_followed_puppets_frozen', 'camp_puppets_released_on_leave', 'camp_alert_gate_logged'):
             self.assertIs(r[n], True, n)                                             # the rest of the camp stage is still judged
+        self.assertIn('caution or alert', ' '.join(r['values']['camp']['alert_gate_lines']))   # D1 alert hold, from the gate's reason
         _, calm, code2 = play(env={'MULESAM_CAMP': '1'})
         self.assertEqual((code2, failed(calm)), (0, set()))
         self.assertGreater(calm.report['values']['camp']['window']['calm_pairs'], 0)  # a calm camp keeps both verdicts
+        self.assertEqual(calm.report['optional']['camp_alert_gate_logged']['result'], 'skipped')   # no alert, nothing to observe
+        for n in ('camp_followed_puppets_frozen', 'camp_puppets_released_on_leave'):
+            self.assertIs(calm.report[n], True, n)
 
     def test_camp_return_is_an_opt_in_camp_route(self):
         self.assertIn('settings_error', H.plan({'MULESAM_CAMP_RETURN': '1'})['mulesam'])
@@ -1189,12 +1210,17 @@ class Scenario(unittest.TestCase):
     def test_world_camp_mods_that_misbehave_fail_their_checks(self):
         for mutant, want in (('camp_slow', {'camp_same_player_in_10s', 'camp_leave_in_8s'}), ('camp_split_player', {'camp_same_player_in_10s'}),
                              ('camp_copy_far', {'camp_copies_within_2m_15s'}), ('camp_wrong_holder', {'camp_holders_by_nearness'}),
-                             ('camp_both_asleep', {'camp_none_asleep_in_both', 'camp_leave_in_8s'}), ('camp_stays_asleep', {'camp_leave_in_8s'})):
+                             ('camp_both_asleep', {'camp_none_asleep_in_both', 'camp_leave_in_8s'}), ('camp_stays_asleep', {'camp_leave_in_8s'}),
+                             ('puppet_not_frozen', {'camp_followed_puppets_frozen'}),
+                             ('puppet_stays_frozen', {'camp_puppets_released_on_leave'})):
             with self.subTest(mutant=mutant):
                 w, live, code = play(mutant, {'MULESAM_CAMP': '1'}, options=SOFT)
                 self.assertEqual(code, 1)
                 self.assertTrue(set(want) <= failed(live), (mutant, failed(live)))
-                side = {'camp_wrong_holder': {'camp_leave_in_8s'}, 'camp_split_player': {'camp_leave_in_8s'}}
+                side = {'camp_wrong_holder': {'camp_leave_in_8s'}, 'camp_split_player': {'camp_leave_in_8s'},
+                        'puppet_stays_frozen': {'camp_leave_in_8s'},
+                        'camp_both_asleep': {'camp_puppets_released_on_leave'},
+                        'camp_stays_asleep': {'camp_puppets_released_on_leave'}}
                 self.assertLessEqual(failed(live) - set(want), side.get(mutant, set()), (mutant, failed(live)))
 
     def test_punch_and_swing_mutants(self):

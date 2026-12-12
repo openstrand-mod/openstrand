@@ -27,6 +27,7 @@ public:
     void tick(const std::vector<GlueMember>&,uint64_t now,bool cutscene,bool off);
     void releaseAll(uint64_t now,const char* why);
     unsigned frozen() const {return fleet_.frozen();}
+    bool frozen(uint64_t key) const {return fleet_.frozen(key);}   // whether this member's copy is held by our Occupied message
     unsigned followed() const {return fleet_.followed();}
     const Counters& counters() const {return fleet_.counters();}
     bool broken() const {return broken_;}

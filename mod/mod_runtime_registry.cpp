@@ -648,6 +648,8 @@ namespace mod_runtime {
                         for(size_t j=0;j<places.size();++j){const auto mj=trapMemberKey(key,j);if(!mj||!places[j].second)continue;
                             CampMember c;c.key=*mj;c.actor=places[j].first;c.at=*places[j].second;c.loaded=trapAuth.mine(*mj,config.playerId);camp.push_back(c);}
                         gate=campGate(ts::trapOf(*mk),camp,sams,now);}
+                    if(gate&&gate->blockNearer&&gate->why&&*gate->why)
+                        noteLimited("camp-gate-"+std::to_string(ts::trapOf(*mk)),10000,"AUTHORITY camp "+std::to_string(ts::trapOf(*mk))+": "+gate->why+": a nearer Sam was not given the camp\n");
                     const auto why=lying||fallenOrStruck(*mk,now)?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now,gate?&*gate:nullptr);
                     if(why!=mod::authority::Why::None&&why!=mod::authority::Why::First)campNoted(ts::trapOf(*mk),now);
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("

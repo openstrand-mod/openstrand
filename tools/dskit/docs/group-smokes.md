@@ -887,12 +887,15 @@ mutants). The pure helpers of `convoytraps_smoke.py` are reused through `smokehe
 | `unable` | The `authority able` rule |
 | `punch` | s1's porter is put 1.4 m from the member's current place, facing it, and 12 presses of `MULESAM_PUNCH_BUTTON` (V, the game's Melee key) 500 ms apart follow; s1 is stood up first when he rests; each press is read back from his action flags. `mulehit stats` captured grows in s1 and replayed in s0, `ENEMYHIT replayed` from s1's id, the member is hurt, threat in both. Skipped unless `MULEHIT installed yes` in both |
 | `swing` | s1 1.5 m beside a MULE fighting s0, 20 s, authority pinned on s0, `godmode off` in s1: blood kept, swings cut |
-| `camp` | `MULESAM_CAMP=1` checks both copies' camp actors through `worldmules`. Add `MULESAM_CAMP_RETURN=1` for an actor-range exit and return before the final 400 m departure: the guest goes 200 m east of the camp while staying near the host, a previously followed actor must disappear only from the guest's tracked list, and two consecutive readings after return must show it following the host's unchanged epoch |
+| `camp` | `MULESAM_CAMP=1` checks both copies' camp actors through `worldmules`. Every copy another game holds that is a sleeping puppet here must also read `frozen yes` (the game's own Occupied message; D1), a puppet that is not frozen fails, and after s1's 400 m departure no copy it followed is still frozen. Add `MULESAM_CAMP_RETURN=1` for an actor-range exit and return before the final 400 m departure: the guest goes 200 m east of the camp while staying near the host, a previously followed actor must disappear only from the guest's tracked list, and two consecutive readings after return must show it following the host's unchanged epoch |
 | `lost` | Last: s1 leaves. Skips unless `MULESAM_DISCONNECT='FILE LINE'` names a lab verb that drops s1's relay link (the kit has none that stops no game) |
 
 The far-Sam rule is not applied to `punch` and `swing`, which are about damage delivery.
 
-The camp return checks ownership and adoption, with no targeting or damage assertion. Its porters start 30 m apart.
+The camp window also records the frozen puppets and the camp gate's alert reason. A fighting camp is by rule not handed to a merely
+nearer Sam (`authority_camp.h`), so the calm-only copy and nearness verdicts are skipped there; `camp_alert_gate_logged` requires the
+gate's own `a member is in caution or alert` line when a read was not calm, and is a documented skip on a calm camp. The camp return
+checks ownership and adoption, with no targeting or damage assertion. Its porters start 30 m apart.
 A 400 m departure makes both games release camp ownership because neither has another player within the 280 m
 presence limit; it cannot prove adoption of an active owner's unchanged epoch. The return route records its before,
 departed and followed keys separately. Camp samples retain both copies' keyed positions and epochs, read times and

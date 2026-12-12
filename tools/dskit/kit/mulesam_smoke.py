@@ -341,6 +341,9 @@ CHECKS.update({
              ('camp_copies_within_2m_15s', 'each key\'s two copies within 2 m in every calm pair read at once for 15 s (a fighting camp moves them; skipped when too few calm pairs)'),
              ('camp_holders_by_nearness', 'in calm pairs, members 8 m nearer one Sam are that Sam\'s (mine there, not in the other game)'),
              ('camp_none_asleep_in_both', 'no key asleep in both games in any pair'),
+             ('camp_followed_puppets_frozen', 'a copy another game holds is a sleeping puppet here AND held by the game\'s own Occupied message (frozen yes); a puppet that is not frozen fails'),
+             ('camp_puppets_released_on_leave', 'after s1 goes 400 m away the puppets it followed are released: no frozen copy in its list, though one was frozen during the window'),
+             ('camp_alert_gate_logged', 'while the camp fought, the camp gate named the alert hold (a member in caution or alert) instead of handing it to a nearer Sam'),
              ('camp_leave_in_8s', 'after s1 goes 400 m away: within 8 s every member is s0\'s or native in s0\'s game and none is asleep in s1\'s')],
 })
 CAMP_RETURN_CHECK = ('camp_reentered_unchanged_epoch',
@@ -705,7 +708,8 @@ def worldmule_rows(text):
             else:
                 i += 1
         out[m.group(1).lower()] = dict(player=row.get('player'), epoch=row.get('epoch'), mine=row.get('mine'), asleep=row.get('asleep'),
-                                       native=row.get('native'), at=row.get('at'), heard_ms=row.get('heard_ms'), engaged=row.get('engaged'))
+                                       native=row.get('native'), at=row.get('at'), heard_ms=row.get('heard_ms'), engaged=row.get('engaged'),
+                                       puppet=row.get('puppet'), frozen=row.get('frozen'))
     return out
 
 
@@ -756,6 +760,28 @@ def world_not_adopted(rows0, rows1, count):
 
 def world_asleep_both(rows0, rows1):
     return sorted(k for k in set(rows0) & set(rows1) if rows0[k]['asleep'] and rows1[k]['asleep'])
+
+
+def world_puppet_keys(rows0, rows1):
+    """The keys one game holds (mine yes) while the other's copy is a puppet (puppet yes): the copies the freeze should hold."""
+    keys = set()
+    for a, b in ((rows0, rows1), (rows1, rows0)):
+        for k in set(a) & set(b):
+            if a[k].get('mine') is True and b[k].get('puppet') is True:
+                keys.add(k)
+    return sorted(keys)
+
+
+def world_frozen_puppets(rows0, rows1):
+    """(frozen, not_frozen): the keys one game holds (mine yes) while the other's copy is a puppet (puppet yes) that is
+    held by the game's own Occupied message (frozen yes), or is a puppet that is not frozen. A read before the freeze
+    lands counts as not frozen only when the copy is already a sleeping puppet."""
+    frozen, not_frozen = set(), set()
+    for a, b in ((rows0, rows1), (rows1, rows0)):
+        for k in set(a) & set(b):
+            if a[k].get('mine') is True and b[k].get('puppet') is True:
+                (frozen if b[k].get('frozen') is True else not_frozen).add(k)
+    return sorted(frozen), sorted(not_frozen)
 
 
 def world_by_nearness(rows0, rows1, p0, p1, margin=CAMP_NEAR_MARGIN_M, skip=()):
@@ -1595,12 +1621,17 @@ def camp(ctx):
     maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
     adopting, adopted = {}, set()
     double, engaged0, engaged1 = set(), set(), set()
+    frozen_seen, frozen_missing, puppet_seen = set(), set(), set()
     calm_pairs = pairs = 0
+    any_alert = False
     v['samples'] = []
     while time.monotonic() < end:
         reads = both(world_read); rows = rows_of(reads)
         young = world_not_adopted(*rows, adopting); adopted |= young
         _, calm = world_engaged(*rows)
+        froz, thaw = world_frozen_puppets(*rows)
+        frozen_seen |= set(froz); frozen_missing |= set(thaw); puppet_seen |= set(world_puppet_keys(*rows))
+        if not calm: any_alert = True
         pairs += 1; calm_pairs += 1 if calm else 0
         v['samples'].append(dict(rows=rows, at=[r[1] for r in reads], adopting=sorted(young), calm=calm))
         asleep |= set(world_asleep_both(*rows))
@@ -1615,7 +1646,8 @@ def camp(ctx):
             near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
     v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, calm_pairs=calm_pairs, reads=pairs,
                        asleep_both=sorted(asleep), near_s0=sorted(near0), near_s1=sorted(near1), wrong=sorted(wrong),
-                       porters=[p0, p1], not_followed_yet=sorted(adopted), double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)])
+                       porters=[p0, p1], not_followed_yet=sorted(adopted), double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)],
+                       frozen=sorted(frozen_seen), not_frozen=sorted(frozen_missing), alert=any_alert)
     if calm_pairs >= CAMP_MIN_PAIRS:
         check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
         check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
@@ -1626,6 +1658,16 @@ def camp(ctx):
         live.skip('camp_copies_within_2m_15s', why)
         live.skip('camp_holders_by_nearness', why)
     check('camp_none_asleep_in_both', not asleep)
+    # D1: the copy another game holds is frozen by the game's own Occupied message (not merely an AI-asleep puppet), and the
+    # lease releases it when this game stops following the camp. The alert hold is the camp gate's own reason, logged while the
+    # camp fought (a fighting camp's copies move, so the calm-only nearness verdicts above are skipped, not weakened).
+    check('camp_followed_puppets_frozen', bool(frozen_seen) and not frozen_missing)
+    if any_alert:
+        gate_lines = [l for l in (new(0, ctx['marks']) + new(1, ctx['marks'])).splitlines() if 'a nearer Sam was not given the camp' in l]
+        v['alert_gate_lines'] = gate_lines[-4:]
+        check('camp_alert_gate_logged', any('caution or alert' in l for l in gate_lines))
+    else:
+        live.skip('camp_alert_gate_logged', 'the camp was calm for the whole window: there was no alert hold to observe')
     if S['camp_return']:
         camp_reentry(parts, P, v)
     sent = time.monotonic(); send(parts['act']); left = {}
@@ -1636,6 +1678,10 @@ def camp(ctx):
     ok = until(gone, CAMP_LEAVE_S + 4, step=POLL_S)
     v['leave'] = dict(seconds=round(left['at'] - sent, 2) if ok and left.get('at') is not None else None, **left.get('res', {}))
     check('camp_leave_in_8s', bool(ok) and left.get('at') is not None and left['at'] - sent <= CAMP_LEAVE_S)
+    guest_rows = (left.get('rows') or [{}, {}])[1]
+    thawed = sorted(k for k, r in guest_rows.items() if r.get('frozen') is True)
+    v['frozen_after_leave'] = thawed
+    check('camp_puppets_released_on_leave', bool(puppet_seen) and not thawed)
 
 
 try:

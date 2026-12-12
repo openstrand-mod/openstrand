@@ -530,6 +530,7 @@ struct Runtime final {
     // The frozen puppets (enemypuppet.h, config group_enemy_puppets): one Glue for the registry's members, one for the world's; null under the fake world.
     std::unique_ptr<mod::enemypuppet::Glue> puppetGlue[2];bool puppetGlueTried[2]={false,false};
     mod::enemypuppet::Glue* puppetGlueGet(bool world);
+    bool puppetFrozen(uint64_t key,bool world);   // this game's copy of a member is held by the game's own Occupied message now (a read)
     void tickPuppetFreeze(uint64_t now,bool world);
     // A camp's say in who holds its members (authority_camp.h, config group_enemy_camp_gate): the gate for Table::decide of the members of one group.
     struct CampMember {uint64_t key=0,actor=0;std::array<double,3> at{};bool loaded=false;};
