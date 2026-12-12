@@ -494,6 +494,14 @@ def win_reader(pid):
         process = None
         if kernel32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]) and created.value:
             process = dict(pid=pid, created=created.value)
+        # The image is relocated (ASLR): the main module's load address, never the preferred base.
+        modules = (ctypes.c_void_p * 1024)()
+        needed = ctypes.c_ulong()
+        psapi = ctypes.WinDLL('psapi')
+        psapi.EnumProcessModulesEx.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p,
+                                               ctypes.c_ulong]
+        if psapi.EnumProcessModulesEx(handle, modules, ctypes.sizeof(modules), ctypes.byref(needed), 3) and modules[0]:
+            process = dict(process or dict(pid=pid), base=modules[0])
         yield reader, process
     finally:
         kernel32.CloseHandle(handle)

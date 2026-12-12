@@ -307,5 +307,46 @@ class Recipe(unittest.TestCase):
                 self.test_a_different_vehicle_on_retrieve_fails_the_acceptance()
 
 
+class RelocatedBase(unittest.TestCase):
+    """The game is relocated (ASLR): a capture reads at the process's own main-module address."""
+
+    def fake_reader(self, process):
+        from contextlib import contextmanager
+        seen = []
+
+        @contextmanager
+        def win_reader(pid):
+            def read(addr, size):
+                seen.append(addr)
+                return None
+            yield read, process
+        return win_reader, seen
+
+    def test_capture_uses_the_process_base_not_the_preferred_base(self):
+        relocated = 0x7ff6d1530000
+        win_reader, seen = self.fake_reader(dict(pid=7, created=9, base=relocated))
+        with mock.patch.object(gn.ga, 'win_reader', win_reader):
+            with gn.win_capture(7) as doc:
+                pass
+        self.assertEqual(doc['base'], relocated)
+        self.assertIn(relocated + gn.ga.MANAGER_SLOT, seen)
+        self.assertNotIn(gn.ga.IMAGE_BASE + gn.ga.MANAGER_SLOT, seen)
+
+    def test_an_unknown_base_is_refused_not_read_at_the_preferred_base(self):
+        win_reader, seen = self.fake_reader(dict(pid=7, created=9))
+        with mock.patch.object(gn.ga, 'win_reader', win_reader):
+            with self.assertRaises(gn.ga.Refused):
+                with gn.win_capture(7):
+                    pass
+        self.assertEqual(seen, [])
+
+    def test_an_explicit_base_is_kept(self):
+        win_reader, seen = self.fake_reader(dict(pid=7, created=9, base=0x7ff600000000))
+        with mock.patch.object(gn.ga, 'win_reader', win_reader):
+            with gn.win_capture(7, 0x150000000) as doc:
+                pass
+        self.assertEqual(doc['base'], 0x150000000)
+
+
 if __name__ == '__main__':
     unittest.main()

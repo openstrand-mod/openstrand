@@ -388,9 +388,16 @@ def capture_document(reader, base=ga.IMAGE_BASE, process=None):
 
 
 @contextmanager
-def win_capture(pid, base=ga.IMAGE_BASE):
-    """A capture document from a running game through garage_accept's read-only Windows reader (capture hosts only)."""
+def win_capture(pid, base=None):
+    """A capture document from a running game through garage_accept's read-only Windows reader (capture hosts only).
+
+    BASE None reads at the process's own main-module address (the game is relocated); a capture whose base is unknown
+    is refused rather than read at the preferred base."""
     with ga.win_reader(pid) as (reader, process):
+        if base is None:
+            base = (process or {}).get('base')
+        if not base:
+            raise ga.Refused('the main module address of the game process is unknown')
         yield capture_document(reader, base, process)
 
 
