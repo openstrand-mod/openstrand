@@ -3449,7 +3449,7 @@ def replay_start():
     order = (0, 1)
     for attempt in (0, 1):
         slots = [s for s in (0, 1) if attempt == 0 or s in seen['retry_slots']]
-        if APPLIER_SOLO:   # one player in the fight: only s0 runs the replay (s1 stays in its private room)
+        if globals().get('APPLIER_SOLO'):   # one player in the fight: only s0 runs the replay (s1 stays in its private room)
             slots = [s for s in slots if s == 0] or [0]
         began = start_together(seen, slots, order)
         seen.setdefault('began', []).append({f's{s}': began[s] for s in slots})
@@ -3476,11 +3476,11 @@ def replay_start():
         times = seen['send_to_play_s']
         order = tuple(sorted((0, 1), key=lambda s: -(times[s] or 0)))   # the slower copy first
     seen['started'] = [any(b.get(f's{s}') for b in seen['began']) for s in (0, 1)]
-    battle = until(lambda: in_battle_one(0, True) if APPLIER_SOLO else in_battle(True), 90)
+    battle = until(lambda: in_battle_one(0, True) if globals().get('APPLIER_SOLO') else in_battle(True), 90)
     seen['died_at_end'] = [bool(died(s)) for s in (0, 1)]
     seen['pictures'] = [picture(s, f'replay{REPLAY}') for s in (0, 1)]
     seen['memory'] = brief()
-    if APPLIER_SOLO:   # the control's premise: s0's own fight is up and s1 never joined one
+    if globals().get('APPLIER_SOLO'):   # the control's premise: s0's own fight is up and s1 never joined one
         live.require('replay_began_s0', seen['started'][0])
         live.require('replay_catchers_s0', battle)
     else:
@@ -3498,7 +3498,7 @@ def roles(replay):
     kinds = (110, 111, 112, 113, 114)   # the replay of code 287 is a catcher fight (kind 110), joined live
     bosses()
     report['catcher_kinds'] = [[c['kind'] for c in s['catchers']] or ([human(s)] if human(s) else []) for s in report['latest_boss']]
-    if APPLIER_SOLO:   # one player in the fight: s0 is the only owner and s1 is not in a fight
+    if globals().get('APPLIER_SOLO'):   # one player in the fight: s0 is the only owner and s1 is not in a fight
         groups = [group(0), group(1)]
         report['group_bosses'] = groups
         live.require('solo_boss_kind_s0', bool(report['catcher_kinds'][0]) and all(k in kinds for k in report['catcher_kinds'][0]))
@@ -3549,7 +3549,7 @@ def applier():
     Never a health setter and never an attack id the mod did not pin."""
     owner, visitor = report['owner_slot'], report['visitor_slot']
     kind = APPLIER_KIND
-    if APPLIER_SOLO:
+    if globals().get('APPLIER_SOLO'):
         groups = [group(owner)]
         report['applier_group'] = dict(owner=groups[0])
         live.require('applier_owner_is_owner', groups[0].get('role') == 'owner')
@@ -3568,7 +3568,7 @@ def applier():
     # The configured scale: armed for the 2 players (scaled), or proven off (control/solo, the unarmed baseline).
     armed = applier_scale_line(full_log(owner), kind)
     report['applier_armed'] = armed
-    if APPLIER in ('control', 'solo'):
+    if globals().get('APPLIER') in ('control', 'solo'):
         check('applier_scale_not_armed', armed is None)   # damageScale(1) is 1.0: the detour stays unarmed
     else:
         armed = until(lambda: applier_scale_line(full_log(owner), kind), 45)
@@ -3576,7 +3576,7 @@ def applier():
         live.require('applier_scale_armed', bool(armed))
         live.require('applier_scale_two_players', bool(armed and armed['players'] == 2 and abs(armed['factor'] - damage_scale(2)) <= 0.01))
     raw, attack = APPLIER_RAW[kind], APPLIER_ATTACK[kind]
-    factor = APPLIER_FACTOR
+    factor = globals().get('APPLIER_FACTOR', 1.0)
     ds(owner, 'cmd', 'puppet.cargo', 'bossapplier')   # the count before the strike: the next read must be a new call
     def prior():
         text = log(owner)
@@ -3599,12 +3599,13 @@ def applier():
             life1 = value; break
     live.require('applier_life_dropped', life1 is not None)
     delta, expected = life0 - life1, raw * factor
-    report['applier_expected'] = dict(attack=hex(attack), raw=raw, factor=factor, delta=expected, solo_raw=raw, mode=APPLIER)
+    report['applier_expected'] = dict(attack=hex(attack), raw=raw, factor=factor, delta=expected, solo_raw=raw,
+                                      mode=globals().get('APPLIER', ''))
     report['applier_measured'] = dict(life_before=life0, life_after=life1, delta=delta, receipt=receipt)
     live.require('applier_receipt', bool(receipt))
     live.require('applier_attack', receipt['attack'] == attack)
     live.require('applier_raw', abs(receipt['raw'] - raw) <= 0.5)
-    unarmed = APPLIER in ('control', 'solo')
+    unarmed = globals().get('APPLIER') in ('control', 'solo')
     live.require('applier_target', receipt['target'] == (not unarmed))
     live.require('applier_scaled_flag', receipt['scaled'] == (not unarmed))
     live.require('applier_factor', abs(receipt['factor'] - factor) <= 1e-3)
