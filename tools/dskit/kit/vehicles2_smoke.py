@@ -36,7 +36,9 @@ are recorded and a missing UI recipe is named instead of guessing. It works on t
 VEHICLES2_NATIVE_PROMPT=1) and on the unchanged J fallback, and is off by default.
 VEHICLES2_SAVE_FLOW=1 (needs VEHICLES2_CAMERA_GUARD=1) adds the game's own pause-menu Save, through the story driver's
 established map > System > Save recipe (`storyplay.save`), while the visitor rides: the guard must set him down before
-the save completes, `save_guard.ride_ends` must rise and the camera must reset. It then loads the exact checkpoint the
+the save completes, `save_guard.ride_ends` must rise and the camera must reset. When the game opens no map for the
+seated visitor (`pause_menu_seated`), no save can be asked there: the map must then open on foot, and the save flow is
+reported as not run. It then loads the exact checkpoint the
 pause save wrote through the mod's `auto_load` at the next launch and requires the porter back within 1 m across the
 ground (2 m up) of the set-down place the save captured, not at the cab seat. A natural autosave is not staged: ep3-28h
 has no established game event that autosaves the seated copy's own game.
@@ -328,9 +330,7 @@ try:
         check('host_vehicle_pose', bool(vehicle))
         if not vehicle: raise SystemExit
         mounted = None
-        for name, right, forward in door_spots(vehicle, 'bike'):
-            at_door = geo.point(vehicle, right, forward, 0); at_door[2] = vehicle['pos'][2] + 0.5
-            seat_heading = heading_to(at_door, geo.point(vehicle, 0, forward, 0))
+        for name, at_door, seat_heading in door_spots(vehicle, 'bike'):   # the spot and heading, already in the world
             place_at(0, at_door, seat_heading)
             mark = len(log(0))
             pad(0, 'key F 300', 'wait 500')
@@ -660,49 +660,69 @@ try:
         check('pause_reboarded', reboard())
         if report.get('pause_reboarded'):
             mark = len(log(1)); sg_before = status(1).get('save_guard', {})
-            saved = storyplay.save(tag, 1)
-            report['pause_save_result'] = saved
-            check('pause_save_completed', saved is True)
-            check('pause_save_released_ride', bool(until(lambda: 'PASSENGER off: the game is saving' in log(1)[mark:], 20, 0.5)))
-            down = until(lambda: re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground',
-                                           log(1)[mark:]), 20, 1)
-            check('pause_save_set_down', bool(down))
-            sg_after = status(1).get('save_guard', {})
-            report['pause_save_guard'] = dict(before=sg_before, after=sg_after)
-            check('pause_save_ride_ends', int(sg_after.get('ride_ends') or 0) > int(sg_before.get('ride_ends') or 0))
-            cam = until(lambda: (lambda c: c if c.get('active') is False and int(c.get('vehicle') or 0) == 0
-                                 and int(c.get('parameter') or 0) == 0 else None)(status(1).get('ride_camera', {})), 15, 1) \
-                  or status(1).get('ride_camera', {})
-            check('pause_save_camera_stopped', cam.get('active') is False and int(cam.get('vehicle') or 0) == 0)
-            # Which checkpoint the pause save wrote, from the mod's own newest-save line and its pinned name.
-            state_mark = len(log(1))
-            ds(1, 'cmd', 'puppet.story', 'state', '0')
-            state_line = until(lambda: (re.findall(r'^STORY test: state [^\n]*', log(1)[state_mark:], re.M) or [None])[-1], 10, .5)
-            newest = story_newest(state_line or '')
-            spec = None
-            try: spec = pinned_save_spec(newest[0]) if newest else None
-            except ValueError as error: report['pause_save_spec_error'] = str(error)[-200:]
-            report['pause_save_checkpoint'] = dict(newest=newest, spec=spec, line=state_line)
-            check('pause_save_checkpoint_readable', bool(spec))
-            saved_position = [float(down.group(i)) for i in (3, 4, 5)] if down else None
-            report['pause_save_position'] = saved_position
-            if spec and saved_position:
-                auto_load = spec['auto_load']   # module level: configure() puts it in the visitor's next config
-                ds(1, 'stop', '--defer-verification'); time.sleep(3)
-                configure(1)
-                tag = base + 'c'
-                check('reload_launched', launch(1))
-                asked = ds(1, 'wait', r'TITLE auto_load: asked the game to load the save', '120')
-                check('reload_auto_load_asked', 'asked' in (asked or ''))
-                check('reload_in_world', 'AUTO in game' in (ds(1, 'wait', 'AUTO in game', '240') or ''))
-                here = until(lambda: (lambda s: s if isinstance(s, dict) and 'pos' in s else None)(read(1)), 30, 2) or {}
-                verdict = geo.reload_verdict(here.get('pos'), saved_position)
-                report['reload'] = dict(here=here.get('pos'), expected=saved_position, verdict=verdict,
-                                        mover_state=here.get('mover_state'), is_vehicle=here.get('is_vehicle_bit'))
-                check('reload_position_restored', verdict['ok'])
-                check('reload_not_in_vehicle', here.get('is_vehicle_bit') is False and here.get('mover_state') == 0)
+
+            def opens(keys):
+                """Whether KEYS take the visitor out of plain gameplay into a menu; he is back in gameplay after it."""
+                storyplay.pad_done(tag, 1, keys, timeout=30)
+                line = storyplay.ui(tag, 1)
+                if line.startswith('UI state: gameplay') or not line.startswith('UI state:'):
+                    return dict(opened=False, ui=line[:200])
+                storyplay.to_gameplay(tag, 1)
+                return dict(opened=True, ui=line[:200])
+            menus = report['pause_menu_seated'] = dict(map=opens(['key TAB 600', 'wait 3000']),
+                                                      esc=opens(['tap ESC 150', 'wait 2500']))
+            menus['still_seated'] = 'PASSENGER off' not in log(1)[mark:]
+            if not menus['map']['opened']:
+                # The same key on foot says whose refusal it is: the game's, for a porter in its carried mode, or this recipe's.
+                ds(1, 'pad', 'key J 150', 'wait 300')
+                until(lambda: 'PASSENGER mover state 0' in log(1)[mark:], 15, 0.5)
+                menus['map_on_foot'] = opens(['key TAB 600', 'wait 3000'])
+                check('pause_map_opens_on_foot', menus['map_on_foot']['opened'])
+                note('pause_save_flow', 'not run: the game opens no map for a seated passenger, so no save can be asked there; see pause_menu_seated')
             else:
-                note('reload_position_restored', 'the pause save did not name a pinned checkpoint; see pause_save_checkpoint')
+                saved = storyplay.save(tag, 1)
+                report['pause_save_result'] = saved
+                check('pause_save_completed', saved is True)
+                check('pause_save_released_ride', bool(until(lambda: 'PASSENGER off: the game is saving' in log(1)[mark:], 20, 0.5)))
+                down = until(lambda: re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground',
+                                               log(1)[mark:]), 20, 1)
+                check('pause_save_set_down', bool(down))
+                sg_after = status(1).get('save_guard', {})
+                report['pause_save_guard'] = dict(before=sg_before, after=sg_after)
+                check('pause_save_ride_ends', int(sg_after.get('ride_ends') or 0) > int(sg_before.get('ride_ends') or 0))
+                cam = until(lambda: (lambda c: c if c.get('active') is False and int(c.get('vehicle') or 0) == 0
+                                     and int(c.get('parameter') or 0) == 0 else None)(status(1).get('ride_camera', {})), 15, 1) \
+                      or status(1).get('ride_camera', {})
+                check('pause_save_camera_stopped', cam.get('active') is False and int(cam.get('vehicle') or 0) == 0)
+                # Which checkpoint the pause save wrote, from the mod's own newest-save line and its pinned name.
+                state_mark = len(log(1))
+                ds(1, 'cmd', 'puppet.story', 'state', '0')
+                state_line = until(lambda: (re.findall(r'^STORY test: state [^\n]*', log(1)[state_mark:], re.M) or [None])[-1], 10, .5)
+                newest = story_newest(state_line or '')
+                spec = None
+                try: spec = pinned_save_spec(newest[0]) if newest else None
+                except ValueError as error: report['pause_save_spec_error'] = str(error)[-200:]
+                report['pause_save_checkpoint'] = dict(newest=newest, spec=spec, line=state_line)
+                check('pause_save_checkpoint_readable', bool(spec))
+                saved_position = [float(down.group(i)) for i in (3, 4, 5)] if down else None
+                report['pause_save_position'] = saved_position
+                if spec and saved_position:
+                    auto_load = spec['auto_load']   # module level: configure() puts it in the visitor's next config
+                    ds(1, 'stop', '--defer-verification'); time.sleep(3)
+                    configure(1)
+                    tag = base + 'c'
+                    check('reload_launched', launch(1))
+                    asked = ds(1, 'wait', r'TITLE auto_load: asked the game to load the save', '120')
+                    check('reload_auto_load_asked', 'asked' in (asked or ''))
+                    check('reload_in_world', 'AUTO in game' in (ds(1, 'wait', 'AUTO in game', '240') or ''))
+                    here = until(lambda: (lambda s: s if isinstance(s, dict) and 'pos' in s else None)(read(1)), 30, 2) or {}
+                    verdict = geo.reload_verdict(here.get('pos'), saved_position)
+                    report['reload'] = dict(here=here.get('pos'), expected=saved_position, verdict=verdict,
+                                            mover_state=here.get('mover_state'), is_vehicle=here.get('is_vehicle_bit'))
+                    check('reload_position_restored', verdict['ok'])
+                    check('reload_not_in_vehicle', here.get('is_vehicle_bit') is False and here.get('mover_state') == 0)
+                else:
+                    note('reload_position_restored', 'the pause save did not name a pinned checkpoint; see pause_save_checkpoint')
 
     # 6. Push: the visitor drives his own garage truck into the host's parked one.
     if PUSH == 'skip' or BIKE:
