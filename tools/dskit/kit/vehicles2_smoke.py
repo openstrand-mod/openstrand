@@ -35,8 +35,9 @@ save job finished, and save_guard.ride_ends must rise. If that path reports unav
 are recorded and a missing UI recipe is named instead of guessing. It works on the native F staging (with
 VEHICLES2_NATIVE_PROMPT=1) and on the unchanged J fallback, and is off by default.
 VEHICLES2_SAVE_FLOW=1 (needs VEHICLES2_CAMERA_GUARD=1) adds the game's own pause-menu Save, through the story driver's
-established map > System > Save recipe (`storyplay.save`), while the visitor rides: the guard must set him down before
-the save completes, `save_guard.ride_ends` must rise and the camera must reset. When the game opens no map for the
+established map > System > Save recipe (`storyplay.save`), while the visitor rides: he must be set down before
+the save completes (opening the map ends the ride: a game event; else the guard does and `save_guard.ride_ends` rises)
+and the camera must reset. When the game opens no map for the
 seated visitor (`pause_menu_seated`), no save can be asked there: the map must then open on foot, and the save flow is
 reported as not run. It then loads the exact checkpoint the
 pause save wrote through the mod's `auto_load` at the next launch and requires the porter back within 1 m across the
@@ -686,13 +687,18 @@ try:
                 saved = storyplay.save(tag, 1)
                 report['pause_save_result'] = saved
                 check('pause_save_completed', saved is True)
-                check('pause_save_released_ride', bool(until(lambda: 'PASSENGER off: the game is saving' in log(1)[mark:], 20, 0.5)))
+                # The map is a game event, and one ends a ride before any save can be asked (f2-saveflow2); the guard itself
+                # only acts when the save comes first. Either way he is on the ground before the checkpoint is written.
+                off = until(lambda: re.search(r'PASSENGER off: (the game is saving|not permitted here now \(game event)', log(1)[mark:]), 20, 0.5)
+                report['pause_save_release_reason'] = off.group(1) if off else None
+                check('pause_save_released_ride', bool(off))
                 down = until(lambda: re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground',
                                                log(1)[mark:]), 20, 1)
                 check('pause_save_set_down', bool(down))
                 sg_after = status(1).get('save_guard', {})
                 report['pause_save_guard'] = dict(before=sg_before, after=sg_after)
-                check('pause_save_ride_ends', int(sg_after.get('ride_ends') or 0) > int(sg_before.get('ride_ends') or 0))
+                if off and off.group(1) == 'the game is saving':
+                    check('pause_save_ride_ends', int(sg_after.get('ride_ends') or 0) > int(sg_before.get('ride_ends') or 0))
                 cam = until(lambda: (lambda c: c if c.get('active') is False and int(c.get('vehicle') or 0) == 0
                                      and int(c.get('parameter') or 0) == 0 else None)(status(1).get('ride_camera', {})), 15, 1) \
                       or status(1).get('ride_camera', {})
