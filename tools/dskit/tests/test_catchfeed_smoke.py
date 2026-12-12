@@ -52,6 +52,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(code, 0, plan)
         self.assertEqual((plan['settings']['throws'], plan['settings']['edge_wait_s'], plan['settings']['kill']),
                          (5, 10.0, False))
+        self.assertEqual(dry(CATCHFEED_SAVE='story-25-order15-done')[1]['baseline'], 'story-25-order15-done')
         for bad in (dict(CATCHFEED_THROWS='0'), dict(CATCHFEED_THROWS='x'), dict(CATCHFEED_HOOK_WAIT_S='1'),
                     dict(CATCHFEED_EDGE_WAIT_S='0')):
             with self.subTest(bad=bad):

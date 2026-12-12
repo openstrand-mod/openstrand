@@ -62,8 +62,11 @@ def settings(env=os.environ):
         if not low <= value <= high:
             raise ValueError(f'CATCHFEED_{name} must be {low}..{high}')
     kill = str(env.get('CATCHFEED_KILL', '1')).strip().lower() not in ('0', 'off', 'no')
+    # ep3-28h has no hematic grenade on the weapon wheel (nine throws beside the catcher took nothing, a6-live5):
+    # name a save that has, for the defeat.
+    save = env.get('CATCHFEED_SAVE', '').strip()
     return dict(hook_wait_s=hook_wait, edge_wait_s=edge_wait, kill_wait_s=kill_wait, alive_wait_s=alive_wait,
-                arrive_s=arrive, throws=throws, kill=kill, baseline=BASELINE, save=DEFAULT_SAVE)
+                arrive_s=arrive, throws=throws, kill=kill, baseline=save or BASELINE, save=save or DEFAULT_SAVE)
 
 
 def plan_extra():
@@ -74,7 +77,7 @@ def plan_extra():
                        'uses it) annihilation reach the feed as edges',
                 env=dict(hook_wait='CATCHFEED_HOOK_WAIT_S', edge_wait='CATCHFEED_EDGE_WAIT_S',
                          kill_wait='CATCHFEED_KILL_WAIT_S', alive_wait='CATCHFEED_ALIVE_WAIT_S', throws='CATCHFEED_THROWS',
-                         kill='CATCHFEED_KILL'),
+                         kill='CATCHFEED_KILL', save='CATCHFEED_SAVE'),
                 notes=['the defeat is the game\'s own: hematic grenades through storyplay.catcher, never a health setter',
                        'the annihilate hash has never been seen live: its absence is a skip, never a failure',
                        'the copy is god-moded so the catcher cannot end the run'],
@@ -201,6 +204,9 @@ def run():
                 else:
                     live.skip('gone_after_defeat', 'the defeat edge came but no gone edge followed in the bounded window')
             else:
+                report['gone'] = edge_of(live.log(0), 'gone')
+                if report['gone'] is not None:
+                    live.check('gone_edge', True)   # it left by itself: the end notify without a defeat
                 live.skip('defeat_edge', f'the kill recipe did not end the catcher: {report["kill"]}; no defeat edge '
                           'in the bounded window')
         else:
