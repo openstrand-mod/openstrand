@@ -128,14 +128,18 @@ bool isEvent(const ds::CargoEvent&);       // one of the marked events
 // `pieces`: the gear set's size, an index at or past it is malformed.
 std::optional<Looks> decode(const std::vector<ds::CargoEvent>&,size_t pieces);
 // A change goes out only after it has held for Stable ms (the porter's gear and the BB settle after a load), the first time at
-// once when it has held, and again on `resend`.
+// once when it has held, and again on `resend`. A shader value that creeps (0x32d5ae44 went 0.0204 to 0.0231 in some
+// seconds, live) is never still: a read whose values are all within CreepStep of the one waited on counts as held, so a
+// look goes out at once and then at each step; what it exactly came to goes out when nothing has moved for ExactMs.
+constexpr float CreepStep=0.05f;
+bool close(const Looks&,const Looks&);   // equal but for shader values up to CreepStep apart
 class Sender {
 public:
-    static constexpr uint64_t Stable=2000;
+    static constexpr uint64_t Stable=2000,ExactMs=15000;
     bool due(const std::optional<Looks>& read,uint64_t now,bool resend);
     const std::optional<Looks>& sent() const {return sent_;}
 private:
-    std::optional<Looks> candidate_,sent_;uint64_t since_=0;
+    std::optional<Looks> candidate_,exact_,sent_;uint64_t since_=0,exactSince_=0;
 };
 // ---- Dressing the copies ----
 // The game's side (all on the game thread).

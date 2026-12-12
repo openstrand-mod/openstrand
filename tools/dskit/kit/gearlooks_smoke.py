@@ -428,6 +428,9 @@ def gearbody_address(text, player_id):
     return None
 
 
+CREEP_STEP = 0.06   # gearlook.h CreepStep (0.05): a value that creeps is sent a step at a time, so the copy may be that far behind
+
+
 # ---- Read-only comparison and verification helpers ------------------------------------------------------------------
 def floats_close(a, b, eps=1e-2):
     return len(a) == len(b) and all(abs(float(x) - float(y)) <= eps for x, y in zip(a, b))
@@ -909,7 +912,7 @@ def verify_receiver_art_variations(comparison_after, rx_text, sender_id, directi
                       if not (p['is_pod'] and int(k.split(':', 1)[0], 16) in (LIGHT_HASH_INTS | BOTTOM_HASH_INTS))}
             c_vars = sig_copy['vars']
             l_vars = sig_local['vars']
-            mismatched = [k for k, v in s_vars.items() if k not in c_vars or not floats_close(c_vars[k], v)]
+            mismatched = [k for k, v in s_vars.items() if k not in c_vars or not floats_close(c_vars[k], v, eps=CREEP_STEP)]
             differs_from_local = any(
                 k not in l_vars or not floats_close(c_vars.get(k, []), l_vars[k]) for k in s_vars
             )

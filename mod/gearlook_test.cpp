@@ -220,6 +220,23 @@ int main(){
         CHECK(s.due(b,8000,true)&&!s.due(b,9000,false));   // a resend
         CHECK(s.sent()&&*s.sent()==b);
     }
+    {   // A value that creeps all the time (live: 0x32d5ae44, 0.0204 to 0.0231): sent at once, then a step at a time.
+        Sender s;unsigned n=0;auto at=[&](float v){Looks l;l.pieces={piece(0,{},{var(0x32d5ae44,AllParts,{v}),var(0x3a3714ed,AllParts,{13.f})})};return l;};
+        for(uint64_t t=0;t<=10000;t+=1000)n+=s.due(at(0.02f+0.0003f*float(t/1000)),t,false);
+        CHECK(n==1&&s.sent());
+        for(uint64_t t=11000;t<=1000000;t+=1000)n+=s.due(at(0.02f+0.0003f*float(t/1000)),t,false);
+        CHECK(n>=5&&n<=8);                                              // 0.02 to 0.32: one per step, not one per second
+        CHECK(std::fabs(fromHalf(s.sent()->pieces[0].vars[0].half[0])-0.32f)<=0.05f);
+        const Looks rest=at(fromHalf(s.sent()->pieces[0].vars[0].half[0])+0.02f);n=0;   // it stops within a step of what was sent
+        for(uint64_t t=1001000;t<=1015000;t+=1000)n+=s.due(rest,t,false);
+        CHECK(n==0&&*s.sent()!=rest);
+        for(uint64_t t=1016000;t<=1100000;t+=1000)n+=s.due(rest,t,false);
+        CHECK(n==1&&*s.sent()==rest);   // the exact value once it rests
+        CHECK(!close(at(0.1f),at(0.2f))&&close(at(0.1f),at(0.12f)));
+        Looks other=at(0.1f);other.pieces[0].vars[1]=var(0x3a3714ed,AllParts,{22.f});CHECK(!close(at(0.1f),other));   // a choice, not a creep
+        Looks bb=at(0.1f);bb.bb=Bb{};CHECK(!close(at(0.1f),bb));
+        Looks vary=at(0.1f);vary.pieces[0].variations={idOf(1)};CHECK(!close(at(0.1f),vary));
+    }
     // ---- dressing copies ----
     {
         const uint64_t A=idOf(1),B=idOf(2),C=idOf(3);

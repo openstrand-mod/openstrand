@@ -283,15 +283,36 @@ std::optional<Looks> decode(const std::vector<ds::CargoEvent>& events,size_t pie
     for(auto& [i,p]:by){normalise(p);l.pieces.push_back(std::move(p));}
     return l;
 }
+bool close(const Looks& a,const Looks& b){
+#ifndef MUTANT_GEARLOOK_CREEP
+    if(a.bb!=b.bb||a.pieces.size()!=b.pieces.size())return false;
+    for(size_t i=0;i<a.pieces.size();++i){
+        const auto &x=a.pieces[i],&y=b.pieces[i];
+        if(x.index!=y.index||x.variations!=y.variations||x.vars.size()!=y.vars.size())return false;
+        for(size_t j=0;j<x.vars.size();++j){
+            const auto &v=x.vars[j],&w=y.vars[j];
+            if(!v.sameKey(w)||v.count!=w.count)return false;
+            for(unsigned k=0;k<v.count&&k<4;++k)if(std::fabs(fromHalf(v.half[k])-fromHalf(w.half[k]))>CreepStep)return false;
+        }
+    }
+    return true;
+#else
+    return a==b;
+#endif
+}
 bool Sender::due(const std::optional<Looks>& read,uint64_t now,bool resend){
     if(!read)return false;
-    if(!candidate_||*read!=*candidate_){candidate_=read;since_=now;}
+    if(!exact_||*read!=*exact_){exact_=read;exactSince_=now;}
+    if(!candidate_||!close(*read,*candidate_)){candidate_=read;since_=now;}
 #ifndef MUTANT_GEARLOOK_STABLE
     if(now-since_<Stable)return false;
 #endif
-    bool changed=!sent_||*candidate_!=*sent_;
+    bool changed=!sent_||!close(*read,*sent_);
+#ifndef MUTANT_GEARLOOK_EXACT_REST
+    if(sent_&&now-exactSince_>=ExactMs&&*read!=*sent_)changed=true;
+#endif
     if(!resend&&!changed)return false;
-    sent_=candidate_;return true;
+    sent_=read;return true;
 }
 // ---- Dressing ----
 bool Dress::piece(const Target& t,State& st,Api& api,uint64_t now,const std::function<void(const std::string&)>& log,const Piece& want){
