@@ -49,7 +49,7 @@ def configure(c, slot=0):
     c.clear()
     c.update(kept)
     c.update(slot=slot, provider='game', session=session, nickname=nickname, logging=True, required=True,
-             game_thread=True, puppet_probe=True, virtual_pad=True)
+             game_thread=True, puppet_probe=True, virtual_pad=True, auto_continue=True)   # unattended load of the save
 
 
 def plan_extra():

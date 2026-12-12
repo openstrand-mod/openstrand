@@ -92,6 +92,7 @@ class Config(unittest.TestCase):
         self.assertEqual(c['discovery_sha256'], 'ab' * 32)
         self.assertEqual((c['discovery'], c['discovery_hz']), (True, 30))
         self.assertEqual((c['session'], c['nickname'], c['slot']), (7, 'N', 0))
+        self.assertTrue(c['auto_continue'])   # without it the copy sat on the title's Continue (second live run)
 
     def test_group_and_online_keys_are_left_out(self):
         c = self.original(); smoke.configure(c, 0)
