@@ -221,6 +221,19 @@ class Parsers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 smoke.settings()
 
+    def test_walk_settings_and_carried_at(self):
+        with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_WALK_S': '90'}, clear=False):
+            self.assertEqual(smoke.settings()['walk_s'], 90.0)
+        for env in ({'ORDERTIMERS_START': 'native', 'ORDERTIMERS_WALK_S': '300'},
+                    {'ORDERTIMERS_START': 'lab', 'ORDERTIMERS_WALK_S': '30'}):
+            with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(ValueError):
+                    smoke.settings()
+        data = dict(cargo=dict(entries=[dict(mission=5, at=[1, 2, 3]), dict(mission=0x10e, at=[2586.96, 1864.04, 219.26])]))
+        self.assertEqual(smoke.carried_at(data, 0x10e), [2587.0, 1864.0, 219.3])
+        self.assertIsNone(smoke.carried_at(data, 7))
+        self.assertIsNone(smoke.carried_at({}, 0x10e))
+
     def test_depart_point_and_its_settings(self):
         self.assertEqual(smoke.depart_point(native.LAKE_KNOT_CITY, 150), [2587.29, 1863.84, 228.63])
         with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_DEPART_M': '150'}, clear=False):

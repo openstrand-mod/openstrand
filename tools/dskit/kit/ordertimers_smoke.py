@@ -129,6 +129,11 @@ def settings():
     read_wait = float(os.environ.get('ORDERTIMERS_READ_WAIT_S', '40'))
     census_wait = float(os.environ.get('ORDERTIMERS_CENSUS_WAIT_S', '20'))
     depart = float(os.environ.get('ORDERTIMERS_DEPART_M', '0'))
+    walk = float(os.environ.get('ORDERTIMERS_WALK_S', '0'))
+    if not 0 <= walk <= 240:
+        raise ValueError('ORDERTIMERS_WALK_S must be 0..240')
+    if walk and start_mode != 'native':
+        raise ValueError('ORDERTIMERS_WALK_S needs ORDERTIMERS_START=native (it walks out after Head out)')
     if not 0 <= depart <= 400:
         raise ValueError('ORDERTIMERS_DEPART_M must be 0..400')
     if depart and start_mode != 'native':
@@ -150,7 +155,8 @@ def settings():
     return dict(order=order, mission=order['mission'], baseline=baseline, start_mode=start_mode,
                 stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
-                read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart)
+                read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart,
+                walk_s=walk)
 
 
 def depart_point(sender, metres):
@@ -160,6 +166,15 @@ def depart_point(sender, metres):
     angle = math.radians(float(sender['front_deg']))
     x, y, z = sender['goal']
     return [round(x + math.cos(angle) * metres, 2), round(y + math.sin(angle) * metres, 2), round(z + 20.0, 2)]
+
+
+WALK_CHUNK_MS = 10000
+
+
+def carried_at(data, mission):
+    """Where MISSION's first cargo row is (the carried cargo moves with the porter), rounded; None when unread."""
+    rows = [c for c in ((data.get('cargo') or {}).get('entries') or []) if c.get('mission') == mission and c.get('at')]
+    return [round(float(v), 1) for v in rows[0]['at']] if rows else None
 
 
 def plan_extra():
@@ -918,6 +933,35 @@ def run():
                 report['depart']['lines'][f's{slot}'] = got.group(0)[:200] if got else None
             live.check('departed_s0', (report['depart']['lines'].get('s0') or '').startswith('RIDE goto done'))
             live.check('departed_s1', (report['depart']['lines'].get('s1') or '').startswith('RIDE goto done'))
+
+        if s.get('walk_s'):
+            # Walk out (opt-in): order 38's countdown belongs to its bomb-carry script, whose update counts the distance
+            # carried (FirstCountDistance / NextCountDistanceDifference); a goto covers none of it. Both porters hold
+            # forward in WALK_CHUNK_MS stretches and each copy's timer is read between them, read-only.
+            walk = report['walk'] = dict(seconds=s['walk_s'], chunks=[], started={})
+            walked = 0.0
+            while walked < s['walk_s']:
+                ms = int(min(WALK_CHUNK_MS, (s['walk_s'] - walked) * 1000))
+                for slot in (0, 1):
+                    live.ds(slot, 'pad', f'key W {ms}', 'wait 300')
+                time.sleep(ms / 1000.0 + 1.5)
+                walked += ms / 1000.0
+                data = snapshot()
+                stage = timer_stage(data, mission)
+                chunk = dict(walked_s=walked, at={})
+                for slot in (0, 1):
+                    row = stage[f's{slot}']
+                    chunk[f's{slot}'] = dict(states=row['states'], elapsed=[t.get('elapsed') for t in row['timers']])
+                    chunk['at'][f's{slot}'] = carried_at(data.get(slot) or {}, mission)
+                    if row['running'] and f's{slot}' not in walk['started']:
+                        walk['started'][f's{slot}'] = walked
+                walk['chunks'].append(chunk)
+                if all(stage[f's{slot}']['running'] for slot in (0, 1)):
+                    break
+            report.setdefault('optional', {})['walk_started_countdown'] = dict(
+                result='pass' if len(walk['started']) == 2 else 'skipped',
+                reason=f"countdown running after walking {walk['started']} s" if walk['started']
+                else f"no countdown after {walked:g} s of walking")
 
         # Both timers, and the follower brought to the leader by the feature's own SetCurTime.
         def both_diagnosed():
