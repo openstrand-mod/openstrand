@@ -300,6 +300,7 @@ class GuardedOrderFlow:
         self.seen = []
         self.row_focus = None          # the row whose own Select dialog was opened
         self.verified_focus = None     # the row whose dialog named this exact order and was selected
+        self.focus_after_select = None   # where the game moved the cursor after Select (the selection stays)
         self.opened_rows = set()       # rows opened and cancelled in this list tab, never selected
         self.order_verified = False    # the exact order was named by a dialog before any selection
         self.scopes = []               # each order-list tab scanned: its rows, scrolls and tab keys
@@ -313,7 +314,7 @@ class GuardedOrderFlow:
         return dict(phase=self.phase, menu_scrolls=self.menu_scrolls, list_scrolls=self.list_scrolls,
                     list_ui=self.list_ui, summary_ui=self.summary_ui, selected_ui=self.selected_ui,
                     row_focus=self.row_focus, verified_focus=self.verified_focus,
-                    opened_rows=sorted(self.opened_rows), order_verified=self.order_verified,
+                    focus_after_select=self.focus_after_select, opened_rows=sorted(self.opened_rows), order_verified=self.order_verified,
                     rows=self.list_rows[-20:], seen=self.seen[-10:],
                     scopes=[dict(scope) for scope in self.scopes], tabs_scanned=len(self.scopes),
                     wraps=self.wraps, tab_moves=self.tab_moves,
@@ -637,7 +638,10 @@ class GuardedOrderFlow:
                     return self.wait('the Select dialog has not closed')
                 if fields['menu'] == 'Mission':
                     if fields['focus'] and self.verified_focus and fields['focus'] != self.verified_focus:
-                        self.fail('selected_row_changed', 'the focused row changed after Select; refusing Accept')
+                        # b7-title2: after Select the game moves the cursor on to another row of the list by itself
+                        # (#1 order 38 -> #3 order 72). The selection stays on the verified row; Accept takes the
+                        # selected orders, and the caller's order-table check refuses any other order made Progress.
+                        self.focus_after_select = fields['focus']
                     self.selected_ui = line
                     self.phase = 'accept'
                     return self.act('accept', 'click Accept Order(s) with the exact order verified in its dialog')
@@ -691,13 +695,18 @@ class GuardedOrderFlow:
                 if fields['menu'] != 'Mission' or fields['dialog'] not in ('', 'none'):
                     self.fail('accept_not_ready', 'the Accept Order(s) page is no longer the guarded list')
                 if self.order_verified:
-                    if fields['focus'] and self.verified_focus and fields['focus'] != self.verified_focus:
+                    if fields['focus'] and self.verified_focus and fields['focus'] not in self.accept_focus():
                         self.fail('accept_not_focused', 'the focused row is not the order verified in its dialog')
                 elif not exact_order(fields['text'], self.order):
                     self.fail('accept_not_focused', 'the focused row is not the exact order')
                 return self.act('accept', 'click Accept Order(s) with the exact order selected')
 
             self.fail('unknown_phase', f'no handler for phase {phase}')
+
+    def accept_focus(self):
+        """The cursor rows Accept may be clicked on: the verified row, and the row the game itself moved the cursor
+        to right after Select (the selection stays on the verified row; the order table check follows Accept)."""
+        return {focus for focus in (self.verified_focus, self.focus_after_select) if focus}
 
     def force_accept_guard(self, line):
         """The last check before the Accept click: the exact order row is focused on the plain order list.
@@ -708,7 +717,7 @@ class GuardedOrderFlow:
         if fields['menu'] != 'Mission' or fields['dialog'] not in ('', 'none'):
             self.fail('accept_not_ready', 'the Accept Order(s) page is no longer the guarded list', line)
         if self.order_verified:
-            if fields['focus'] and self.verified_focus and fields['focus'] != self.verified_focus:
+            if fields['focus'] and self.verified_focus and fields['focus'] not in self.accept_focus():
                 self.fail('accept_not_focused', 'the focused row is not the order verified in its dialog', line)
             return
         if not exact_order(fields['text'], self.order):

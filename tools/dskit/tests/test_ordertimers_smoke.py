@@ -618,6 +618,22 @@ class NativeFlow(unittest.TestCase):
         self.assertEqual((accepted['action'], flow.phase), ('accept', 'accept'))
         flow.force_accept_guard(REAL_MISSION_ROW_1)
 
+    def test_the_cursor_the_game_moves_after_select_still_accepts_but_no_later_move_does(self):
+        # b7-title2: after Select the game moved the cursor from #1 (order 38) to #3 (order 72) by itself.
+        moved = ('UI state: menu flags=TerminalOperation+Cutscene page=0:ui_device_menu_view phase=2 layers=11/0 '
+                 'world=1 item=unknown menu=Mission focus=itm_mission_menu_list_item#3 '
+                 'text="72|[V] Recovery: Chip Stolen by MULEs|[V] Recovery: Chip Stolen by MULEs|\u224868" dialog=none')
+        elsewhere = moved.replace('itm_mission_menu_list_item#3', 'itm_mission_menu_list_item#2')
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION); flow.step(REAL_MISSION_ROW_1)
+        self.assertEqual(flow.step(REAL_SELECT_38)['action'], 'enter')
+        accepted = flow.step(moved)
+        self.assertEqual((accepted['action'], flow.phase), ('accept', 'accept'))
+        self.assertEqual(flow.evidence()['focus_after_select'], 'itm_mission_menu_list_item#3')
+        flow.force_accept_guard(moved)
+        with self.assertRaises(native.NativeStop):
+            flow.force_accept_guard(elsewhere)
+
     def test_real_mission_dialog_for_another_order_is_cancelled_and_scanned_past(self):
         flow = native.GuardedOrderFlow(ORDER)
         flow.step(FIRST); flow.step(REAL_ORDERS_FOR_SAM_DESCRIPTION); flow.step(REAL_MISSION_ROW_1)
