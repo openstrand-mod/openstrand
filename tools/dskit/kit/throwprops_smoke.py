@@ -3,10 +3,13 @@
 
 Two group-play copies on one loopback openstrand-server (friends rules), both with `shot_sync` and `throw_send` on.
 Only s1 has `throw_props_apply` on (the receiver); s0 is the apply-off control for the return throw. The fixture reuses
-the kit's existing exact weapon-wheel recipe (the held smoke's `key 1` push, storyplay's four wheel directions and page
-turn) and its exact local readback: `HELD this porter holds right ITEM (CLASS)` names what is equipped, and
-`HELD sending right ITEM (CLASS)` is the same item on the existing held wire. A supported item is one of the five exact
-receiver props in mod/throwprops.h (`grenade`, `blood_grenade`, `electrical_grenade`, `smoke_grenade`, `multi_rod`).
+the kit's existing exact weapon-wheel recipe (the held smoke's `key 1` push, storyplay's pushes and page turn) and its
+exact local readback: `HELD this porter holds right ITEM (CLASS)` names what is equipped, and
+`HELD sending right ITEM (CLASS)` is the same item on the existing held wire. A resting porter is stood up first and a
+`WeaponSelector` UI line proves the pad's held key reached the game; only then are all eight wheel directions tried,
+the one-turn page that holds the grenades first (the grenades sat at 3 o'clock, the push `3000 0`), then the unturned
+page. A supported item is one of the five exact receiver props in mod/throwprops.h (`grenade`, `blood_grenade`,
+`electrical_grenade`, `smoke_grenade`, `multi_rod`).
 If no supported throwable can be equipped, the run records an explicit skip; it never substitutes another item.
 `THROWPROPS_FABRICATE=1` first stages Hematic Grenade (Lv. 1) through the native terminal on both copies.
 The catalog walk reads every row of every tab, so the exact item is found below a tab's first row; if the fabrication
@@ -205,9 +208,18 @@ PORT = 48096
 # probekit.OUTDOORS (the regressions' open ground by Lake Knot), with the receiver 20 m east so a throw never starts
 # from the same spot. Both are well inside throwrules::DrawM (250 m).
 PLACES = {SENDER: ('1145', '295', '165'), RECEIVER: ('1165', '295', '165')}
-# storyplay.CATCHER_WHEEL_DIRS: the four pushes that found the grenades around the wheel's moving ring.
-WHEEL_DIRS = ((-1500, -3000), (-1500, 3000), (1500, 3000), (-3000, 0))
-WHEEL_PAGES = (0, 1)   # storyplay: page 2 (one page turn) has the grenades; page 1 is tried first
+# The live-proven wheel (storyplay, order 15): `key 1` holds the tools and weapons wheel open, its page 2 (one
+# `wheel 1 300 1` turn) holds the grenades, and the grenades sat at 3 o'clock, the push (3000, 0). storyplay's four
+# pushes found four slots around the moving ring; the other four cover the rest of the wheel's eight directions because
+# the ring moves as cargo changes. A push rides on the held key step; a separate mouse step does not move the selection.
+WHEEL_DIRS = ((3000, 0), (1500, -3000), (0, -3000), (-1500, -3000), (-3000, 0), (-1500, 3000), (0, 3000), (1500, 3000))
+# Page name is the `wheel 1 300 N` turn count: one turn is page 2, where the grenades are; the unturned page is the
+# fallback because the wheel opens on the equipped item's page (page 2 already when a weapon is equipped).
+WHEEL_PAGES = (1, 0)
+WHEEL_PROBE = ('key 1 1000', 'wait 200')   # proves the pad's held key reaches the game before any scan
+WHEEL_OPEN_TRIES = 3
+WHEEL_OPEN_WAIT = 3.0     # one positive `WeaponSelector` read per probe, bounded
+WHEEL_OPEN_STEP = 0.5
 # storyplay.catcher's throw pad (`key RMB 1500`, `key RMB+LMB 600`, `key RMB 300`, `wait 2500`).
 THROW_PAD = ['key RMB 1500', 'key RMB+LMB 600', 'key RMB 300', 'wait 2500']
 RECEIPT_WAIT = 35   # the sender and prop notes repeat every 30 s; one cadence after an earlier note must still be fresh
@@ -363,6 +375,121 @@ def parse_gearbody(text, player):
 
 def _pad_ok(result):
     return isinstance(result, str) and result.startswith('PAD script finished')
+
+
+WHEEL_FLAG = re.compile(r'^UI state: [^\n]*\bWeaponSelector\b', re.M)
+
+
+def wheel_opened(text):
+    """True when TEXT holds a `UI state:` line naming the weapon wheel's own WeaponSelector flag.
+
+    The mod logs the flag while key 1 is held (a UI change); `PAD script finished` only says the script ran, not that
+    the game received it. The d7 run that produced no held change had no such line at all (input did not open the
+    wheel), while the run that equipped every pushed slot had one per attempt."""
+    return bool(WHEEL_FLAG.search(text or ''))
+
+
+def _poll(predicate, wait, step, sleep):
+    """PREDICATE's first truthy value, asked once at once and at most WAIT/STEP more times (a fake passes sleep=no-op)."""
+    tries = max(1, int(float(wait) / float(step) + 0.5))
+    for _ in range(tries):
+        value = predicate()
+        if value:
+            return value
+        sleep(step)
+    return predicate()
+
+
+def stand_resting_porter(resting, stand_up, *, tries=WHEEL_OPEN_TRIES, sleep=time.sleep):
+    """Stand an idle porter up before the wheel, or report that he stays sitting.
+
+    The game's Is_TakeABreak (an idle Sam sits down and sleeps) makes the wheel ignore the held key; the d7 failing
+    run had `REST this porter sits down to rest` and `VITALS ... crouch=1` just before its wheel attempts. storyplay's
+    `resting`/`stand_up` are the live-proven pair (C wakes a sleeping porter, then stands him up). Returns
+    dict(ok, resting, attempts)."""
+    attempts = []
+    for _ in range(tries):
+        was = bool(resting()) if resting else False
+        attempts.append(was)
+        if not was:
+            return dict(ok=True, resting=False, attempts=attempts)
+        if stand_up is None:
+            return dict(ok=False, resting=True, attempts=attempts)
+        stand_up()
+        sleep(WHEEL_OPEN_STEP)
+    return dict(ok=not (bool(resting()) if resting else False), resting=bool(resting()) if resting else False,
+                attempts=attempts)
+
+
+def wheel_reaches_game(read_log, send_pad, *, tries=WHEEL_OPEN_TRIES, wait=WHEEL_OPEN_WAIT,
+                       step=WHEEL_OPEN_STEP, sleep=time.sleep):
+    """Prove the pad's held `key 1` reaches the game by reading the wheel's own UI flag before any scan.
+
+    READ_LOG returns the cumulative mod log; SEND_PAD(lines, timeout) runs a pad script. Each probe marks the log, opens
+    the wheel and reads only the new lines; one `WeaponSelector` line is the positive read. Returns
+    dict(ok, pads, states, mark)."""
+    states, pads = [], []
+    for _ in range(tries):
+        mark = len(read_log())
+        result = send_pad(list(WHEEL_PROBE), 15)
+        pads.append(result)
+        seen = _poll(lambda: wheel_opened(read_log()[mark:]) or None, wait, step, sleep)
+        states.append(bool(seen))
+        if seen:
+            return dict(ok=True, pads=pads, states=states, mark=mark)
+    return dict(ok=False, pads=pads, states=states, mark=len(read_log()))
+
+
+def equip_supported(read_ui, send_pad, read_log, held, *, expected=None, resting=None, stand_up=None,
+                    wheel_dirs=None, wheel_pages=None, sleep=time.sleep):
+    """Equip a known supported native throwable with the exact wheel recipe, or return (None, why).
+
+    READ_UI returns the current `UI state:` line (used for the failure evidence), SEND_PAD(lines, timeout) runs a pad
+    script, READ_LOG returns the cumulative mod log, and HELD() returns the last `HELD this porter holds` tuple or
+    None. The wheel only opens while key 1 is held, and the mod logs its WeaponSelector flag when it does: the smoke
+    proves that before it scans (eight wheel attempts produced no held change once when a resting porter never opened
+    the wheel). A resting porter is stood up first. The scan covers all eight directions, the one-turn page that holds the
+    grenades first, then the unturned page as the fallback, and requires the exact HELD readback after each attempt.
+    Returns (attempt or None, why); an attempt has page (the `wheel 1 300 N` turns), dx, dy, pad and any item read."""
+    wheel_dirs = WHEEL_DIRS if wheel_dirs is None else wheel_dirs
+    wheel_pages = WHEEL_PAGES if wheel_pages is None else wheel_pages
+    current = held()
+    if not current:
+        return None, 'no `HELD this porter holds` exact readback'
+    if current[1] in SUPPORTED and (expected is None or current[1] == expected):
+        return dict(initial=True, item=current[1], cls=current[2], supported=True), None
+    up = stand_resting_porter(resting, stand_up, sleep=sleep)
+    opened = wheel_reaches_game(read_log, send_pad, sleep=sleep)
+    if not opened['ok']:
+        state = ''
+        if read_ui:
+            try:
+                state = read_ui() or ''
+            except Exception:   # the evidence read must never hide the failure
+                state = ''
+        return None, ('the weapon wheel did not open: no WeaponSelector line after %d probes (the pad ran but the game '
+                      'did not take the held key; resting=%s, stood up=%s); last UI state: %s'
+                      % (len(opened['pads']), up.get('resting'), up.get('ok'), state or 'unreadable'))
+    attempts = []
+    for page in wheel_pages:
+        for dx, dy in wheel_dirs:
+            mark = len(read_log())
+            result = send_pad(wheel_recipe(dx, dy, page), 45)
+            attempt = dict(page=page, dx=dx, dy=dy, pad=result, wheel_opened=True)
+            if not _pad_ok(result):
+                attempts.append(attempt)
+                continue
+            line = _poll(lambda: parse_held_source(read_log()[mark:], 'this porter holds') or None,
+                         10, WHEEL_OPEN_STEP, sleep)
+            if line:
+                attempt.update(item=line[1], cls=line[2], supported=line[1] in SUPPORTED)
+            attempts.append(attempt)
+            if line and line[1] in SUPPORTED and (expected is None or line[1] == expected):
+                attempt.update(initial=False, probe=opened['states'], stood=up)
+                return attempt, None
+    return None, ('no %s equipped; wheel probe %s, stood %s, wheel attempts: %s'
+                  % (expected or 'supported throwable', opened['states'], up,
+                     json.dumps(attempts)))
 
 
 def take_from_private_locker(read_ui, send_pad, item=FABRICATE_ITEM, *, max_menu=LOCKER_MENU_STEPS,
@@ -600,30 +727,18 @@ def run():
         line = until(lambda: parse_held_source(log(slot), 'this porter holds') or None, seconds, .5)
         return line
 
-    def equip_supported(slot, expected=None):
-        """Equip a known supported native throwable with the existing exact wheel recipe, or return (None, why)."""
-        current = exact_read(slot, 30)
-        if not current:
-            return None, 'no `HELD this porter holds` exact readback within 30 s'
-        if current[1] in SUPPORTED and (expected is None or current[1] == expected):
-            return dict(initial=True, item=current[1], cls=current[2], supported=True), None
-        attempts = []
-        for page in WHEEL_PAGES:
-            for dx, dy in WHEEL_DIRS:
-                mark = len(log(slot))
-                result = live.pad_done(slot, wheel_recipe(dx, dy, page), timeout=45)
-                attempt = dict(page=page, dx=dx, dy=dy, pad=result)
-                if not result.startswith('PAD script finished'):
-                    attempts.append(attempt)
-                    continue
-                line = until(lambda: parse_held_source(log(slot)[mark:], 'this porter holds') or None, 10, .5)
-                if line:
-                    attempt.update(item=line[1], cls=line[2], supported=line[1] in SUPPORTED)
-                attempts.append(attempt)
-                if line and line[1] in SUPPORTED and (expected is None or line[1] == expected):
-                    attempt.update(initial=False)
-                    return attempt, None
-        return None, f'no {expected or "supported throwable"} equipped; wheel attempts: ' + json.dumps(attempts)
+    def equip(slot, expected=None):
+        """Equip a supported throwable on SLOT, reading its log, UI and storyplay resting helpers."""
+        from storyplay import resting, stand_up
+
+        return equip_supported(
+            lambda: live.ui(slot),
+            lambda lines, timeout=10: live.pad_done(slot, lines, timeout=timeout),
+            lambda: log(slot),
+            lambda: exact_read(slot, 30),
+            expected=expected,
+            resting=lambda: resting(live.tag, slot),
+            stand_up=lambda: stand_up(live.tag, slot))
 
     def locker_throwable(slot):
         """Guarded alternative source: exactly one exact Hematic Grenade (Lv. 1) out of the Private Locker, then the
@@ -779,7 +894,7 @@ def run():
                 live.require('open_ground_s0', placed[SENDER]['ok'] and placed[SENDER]['line'].startswith('RIDE goto done'))
                 live.require('open_ground_s1_control',
                              placed[RECEIVER]['ok'] and placed[RECEIVER]['line'].startswith('RIDE goto done'))
-                sender_equip, sender_why = equip_supported(SENDER, expected)
+                sender_equip, sender_why = equip(SENDER, expected)
             else:
                 sender_equip, sender_why = None, fabrication_failure
             report['sender_equip'] = sender_equip or sender_why
@@ -790,7 +905,7 @@ def run():
                 report['sender_transport_readback'] = transport
                 live.require('supported_throwable_readback', bool(transport))
                 live.require('sender_transport_readback', bool(transport and transport[1] == item))
-                receiver_equip, receiver_why = equip_supported(RECEIVER, expected)
+                receiver_equip, receiver_why = equip(RECEIVER, expected)
                 report['receiver_equip_control'] = receiver_equip or receiver_why
             else:
                 report['receiver_equip_control'] = receiver_why

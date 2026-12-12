@@ -188,7 +188,8 @@ class Reuse(unittest.TestCase):
         captured = []
         storyplay.pad_done = lambda tag, slot, lines, timeout=60: captured.append(list(lines)) or 'PAD script finished'
         storyplay.equip('t', 0, -1500, -3000, 1)
-        self.assertEqual(smoke.WHEEL_DIRS, storyplay.CATCHER_WHEEL_DIRS)
+        # storyplay's four live-proven catcher pushes stay in the smoke's eight-direction ring; the ring moves with cargo.
+        self.assertTrue(set(storyplay.CATCHER_WHEEL_DIRS) <= set(smoke.WHEEL_DIRS))
         self.assertEqual(captured[0], smoke.wheel_recipe(-1500, -3000, 1))
         self.assertEqual(smoke.wheel_recipe(-1500, -3000, 0)[:2], ['key 1 1000', 'key 1 2000 mouse -1500 -3000'])
         source = (KIT / 'storyplay.py').read_text()
@@ -225,6 +226,187 @@ class Reuse(unittest.TestCase):
         self.assertEqual(smoke.supported_item('HELD this porter holds right grenade (grenade) left -\n'), 'grenade')
         self.assertIsNone(smoke.supported_item('HELD this porter holds right hand_gun (handgun) left -\n'))
         self.assertIsNone(smoke.supported_item('HELD this porter holds right - left -\n'))
+
+
+# The real UI and HELD lines the 2026-12-12 d7 runs wrote. d7-locker-source (the grenade carried by hand) opened the
+# wheel on every attempt: `UI state: menu flags=WeaponSelector+AllowPathRecord ...` while key 1 was held, then
+# `gameplay`, then the item the push+LMB equipped. d7-goto-reason (the grenade in the pouch, after the terminal and the
+# goto) opened no wheel at all: each `PAD script started steps=5` was followed straight by `PAD script finished`, and
+# immediately before the attempts the copy's log said `REST this porter sits down to rest` and `VITALS known=1 dead=0
+# caught=0 crouch=1`.
+WHEEL_UI = ('UI state: menu flags=WeaponSelector+AllowPathRecord page=unknown world=1 item=unknown menu=unknown '
+            'focus=unknown dialog=unknown')
+WHEEL_GAMEPLAY = ('UI state: gameplay flags=AllowPathRecord page=unknown world=1 item=unknown menu=unknown '
+                  'focus=unknown dialog=unknown')
+HELD_EMPTY = 'HELD this porter holds right - left -'
+HELD_BUILDER = 'HELD this porter holds right builder (tool) left -'
+HELD_BLOOD = 'HELD this porter holds right blood_grenade (grenade) left -'
+REST_SITS = 'REST this porter sits down to rest'
+# storyplay.CATCHER_WHEEL_DIRS, the four pushes that found four slots of the moving ring before this run.
+OLD_WHEEL_DIRS = ((-1500, -3000), (-1500, 3000), (1500, 3000), (-3000, 0))
+
+
+class FakeWheel:
+    """In-memory weapon wheel with the two live pages and the game's resting state.
+
+    It writes the same lines the mod log holds: the WeaponSelector UI change while key 1 is held, the return to
+    gameplay, and a `HELD this porter holds` line only when a push+LMB changes the held item. The wheel opens on the
+    equipped item's page; one `wheel 1 300 N` turn switches pages. With RESTING the held key is ignored (the game's
+    Is_TakeABreak) until stand_up, modelling the d7-goto-reason copy. PAGE1's four items are the live d7-locker-source
+    readbacks; PAGE2 puts a blood grenade at 3 o'clock, the live order-15 fact."""
+
+    PAGE1 = {(-1500, -3000): ('builder', 'tool'), (-1500, 3000): ('ladder', 'tool'),
+             (1500, 3000): ('hand_gun', 'handgun'), (-3000, 0): ('pile', 'tool')}
+    PAGE2 = {(3000, 0): ('blood_grenade', 'grenade')}
+
+    def __init__(self, *, resting=False, opens=True, open_page=1):
+        self.resting, self.opens, self.open_page = resting, opens, open_page
+        self.pages = {1: dict(self.PAGE1), 2: dict(self.PAGE2)}
+        self.stand_ups, self.pads, self.scan_pages = 0, [], []
+        self.log = HELD_EMPTY + '\n'
+
+    def read_log(self):
+        return self.log
+
+    def held(self):
+        rows = re.findall(r'^HELD (this porter holds|sending) right (\S+)(?: \(([\w ]+)\))? left ',
+                          self.log, re.M)
+        rows = [row for row in rows if row[0] == 'this porter holds']
+        return rows[-1] if rows else None
+
+    def read_ui(self):
+        return WHEEL_GAMEPLAY
+
+    def resting_now(self):
+        return self.resting
+
+    def stand_up(self):
+        self.stand_ups += 1
+        self.resting = False
+        self.log += 'REST this porter is up again\n'
+        return True
+
+    def send_pad(self, lines, timeout=10):
+        lines = list(lines)
+        self.pads.append(lines)
+        self.log += 'PAD script started steps=%d\n' % len(lines)
+        if not self.opens or self.resting:   # the pad ran; the game ignored the held key: the failing run's lines
+            self.log += 'PAD script finished\n'
+            return 'PAD script finished'
+        self.log += WHEEL_UI + '\n'
+        if any(line.startswith('key 1+LMB') for line in lines):   # a scan: push + LMB equips the hovered slot
+            turns, direction = 0, None
+            for line in lines:
+                words = line.split()
+                if words and words[0] == 'wheel':
+                    turns += int(words[1])
+                if words and words[0] == 'key' and 'mouse' in words:
+                    direction = (int(words[4]), int(words[5]))
+            page = (1 if self.open_page == 2 else 2) if turns else self.open_page
+            self.scan_pages.append(page)
+            item = self.pages.get(page, {}).get(direction)
+            self.log += WHEEL_GAMEPLAY + '\n'
+            known = {('builder', 'tool'): HELD_BUILDER, ('blood_grenade', 'grenade'): HELD_BLOOD}
+            self.log += ((known.get(item) + '\n') if item in known else
+                         ('HELD this porter holds right %s (%s) left -\n' % item if item else HELD_EMPTY + '\n'))
+            if item:
+                self.open_page = page   # the wheel opens on the equipped item's page
+        else:   # the probe opens the wheel and releases it again
+            self.log += WHEEL_GAMEPLAY + '\n'
+        self.log += 'PAD script finished\n'
+        return 'PAD script finished'
+
+
+class WheelEquip(unittest.TestCase):
+    def equip(self, fake, smoke=None, **kwargs):
+        smoke = smoke or load_smoke()
+        return smoke.equip_supported(fake.read_ui, fake.send_pad, fake.read_log, fake.held,
+                                     resting=fake.resting_now, stand_up=fake.stand_up, sleep=lambda s: None,
+                                     **kwargs)
+
+    def test_the_eight_directions_cover_the_whole_ring_including_the_grenades_at_three_oclock(self):
+        smoke = load_smoke()
+        self.assertEqual(len(smoke.WHEEL_DIRS), 8)
+        self.assertEqual(len(set(smoke.WHEEL_DIRS)), 8)
+        self.assertIn((3000, 0), smoke.WHEEL_DIRS)   # 3 o'clock, where the order-15 playbook put the grenades
+        self.assertTrue(set(OLD_WHEEL_DIRS) <= set(smoke.WHEEL_DIRS))
+        for dx, dy in smoke.WHEEL_DIRS:
+            self.assertIn(abs(dx), (0, 1500, 3000))
+            self.assertIn(abs(dy), (0, 1500, 3000))
+            self.assertNotEqual((dx, dy), (0, 0))
+
+    def test_the_one_turn_page_that_holds_the_grenades_is_tried_first(self):
+        smoke = load_smoke()
+        self.assertEqual(smoke.WHEEL_PAGES[0], 1)   # one `wheel 1 300 1` turn reaches page 2
+        fake = FakeWheel()
+        out, why = self.equip(fake)
+        self.assertTrue(out and out['item'] == 'blood_grenade', (out, why))
+        self.assertEqual(out['page'], 1)
+        self.assertIn('wheel 1 300 1', fake.pads[1])   # pads[0] is the positive-read probe
+        self.assertEqual(fake.pads[1][-1], 'wait 1500')
+
+    def test_a_resting_porter_is_stood_up_and_the_wheel_then_opens(self):
+        fake = FakeWheel(resting=True)
+        out, why = self.equip(fake)
+        self.assertTrue(out and out['item'] == 'blood_grenade', (out, why))
+        self.assertEqual(fake.stand_ups, 1)
+        self.assertTrue(out['wheel_opened'])
+        self.assertFalse(out['initial'])
+
+    def test_the_real_failing_lines_never_scan_a_closed_wheel(self):
+        fake = FakeWheel(opens=False)
+        fake.log += REST_SITS + '\nVITALS known=1 dead=0 caught=0 crouch=1\n'
+        out, why = self.equip(fake)
+        self.assertIsNone(out)
+        self.assertIn('the weapon wheel did not open', why)
+        self.assertEqual(len(fake.pads), load_smoke().WHEEL_OPEN_TRIES)   # probes only; no direction was sent
+        self.assertFalse(any(line.startswith('key 1+LMB') for pad in fake.pads for line in pad))
+        self.assertIn('PAD script finished', fake.log)   # the pad did run; only the game ignored it
+
+    def test_wheel_opened_reads_the_real_selector_line_only(self):
+        smoke = load_smoke()
+        self.assertTrue(smoke.wheel_opened(WHEEL_UI))
+        self.assertTrue(smoke.wheel_opened('PAD script started steps=5\n' + WHEEL_UI + '\nPAD script finished\n'))
+        self.assertFalse(smoke.wheel_opened(WHEEL_GAMEPLAY))
+        self.assertFalse(smoke.wheel_opened('PAD script started steps=5\nPAD script finished\n'))
+
+    def test_mutant_a_closed_wheel_is_never_scanned(self):
+        fake = FakeWheel(opens=False)
+        out, why = self.equip(fake)
+        self.assertIsNone(out)
+        self.assertEqual(len(fake.pads), load_smoke().WHEEL_OPEN_TRIES)
+        source = (KIT / 'throwprops_smoke.py').read_text()
+        guard = "    if not opened['ok']:\n"
+        self.assertIn(guard, source)
+        mutant = load_smoke_source(source.replace(guard, '    if False:\n', 1))
+        f2 = FakeWheel(opens=False)
+        out2, why2 = self.equip(f2, smoke=mutant)
+        self.assertIsNone(out2)
+        self.assertGreater(len(f2.pads), len(fake.pads))   # the mutant scanned a wheel that never opened
+
+    def test_mutant_a_porter_left_resting_never_equips(self):
+        source = (KIT / 'throwprops_smoke.py').read_text()
+        guard = '    up = stand_resting_porter(resting, stand_up, sleep=sleep)\n'
+        self.assertIn(guard, source)
+        mutant = load_smoke_source(source.replace(guard, '    up = dict(ok=True, resting=False)\n', 1))
+        fake = FakeWheel(resting=True)
+        out, why = self.equip(fake, smoke=mutant)
+        self.assertIsNone(out)
+        self.assertEqual(fake.stand_ups, 0)
+        self.assertIn('the weapon wheel did not open', why)
+
+    def test_mutant_four_directions_miss_the_grenade_at_three_oclock(self):
+        source = (KIT / 'throwprops_smoke.py').read_text()
+        line = ('WHEEL_DIRS = ((3000, 0), (1500, -3000), (0, -3000), (-1500, -3000), (-3000, 0), (-1500, 3000), '
+                '(0, 3000), (1500, 3000))\n')
+        self.assertIn(line, source)
+        old = 'WHEEL_DIRS = ((-1500, -3000), (-1500, 3000), (1500, 3000), (-3000, 0))\n'
+        mutant = load_smoke_source(source.replace(line, old, 1))
+        fake = FakeWheel()
+        out, why = self.equip(fake, smoke=mutant)
+        self.assertIsNone(out)
+        self.assertIn('no supported throwable equipped', why)
+        self.assertNotIn((3000, 0), mutant.WHEEL_DIRS)
 
 
 class Receipts(unittest.TestCase):
