@@ -1914,9 +1914,10 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   clears pause and end, which the update turns into state 0.
 - The countdown starts only through the mission graph's script command `StartMissionEventTimer` (`0x33c9780`): it looks the
   timer up (`0x33ccdb0`) and calls the timer's Start virtual. No other function calls the lookup, and no code references Start
-  directly (it is only a vtable entry). The order start request `0x33b80a0` (the lab's `puppet.cargo order`) only queues the
-  order into `MS+0x814f0`/`+0x81530`; it runs no mission graph, so a timer it creates stays stand-by (state 2, elapsed 0)
-  until the order's own graph reaches that command.
+  directly (it is only a vtable entry). The order start request `0x33b80a0` queues the order into
+  `MS+0x814f0`/`+0x81530`. The request has no synchronous graph call, but mission update processes the request and
+  executes the start graph through the Ready-to-Progress transition described below. Timer creation and the
+  graph's later countdown command are separate stages.
 - Where order 38's countdown starts (ours, static read 2026-12-12). Native mission 270's `UpdateScript` (`0x147bc86`)
   calls the two-argument timer-command import at `[0x147c35148]` with `(rcx=0x10e, rdx=1)` at `0x147c2f4` and
   `0x147c6ae`; the import is the compiled-script module's resolution of export hash `0x2c448a39` (the only two-register
@@ -1940,15 +1941,118 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   `SdGSDistanceFromSamToNukeBomb` and `SdGSMissionRemainingTime` through `[0x147c36c68]`/`[0x147c36c48]`. The
   mission's large scene (`ds/mission/main_sub_mission/mission_scenes/mission_scenes_00270`, activation radius
   9800 m) is gated by `ldfp_00270_mission_scene_activate`; the scene framework sets a scene's activation fact true
-  in `0x33bd000` and false in `0x33bd130`/`0x33bd1c0`. Live after a native acceptance the mission entry reached
-  state 4 while `progress` stayed absent, so the live order path (`0x339f0e0` -> `0x3346b90`/`0x3346c50`) had not run
-  that start transition.
+  in `0x33bd000` and false in `0x33bd130`/`0x33bd1c0`. An absent fact in a later snapshot does not establish which
+  transition ran; the category checks below exclude `0x339f0e0` as a normal start path for a MainMission resource.
 - `SetCurTime` is slot `+0x28` of both vtables: `0x33527d0` (also moves the notify index) and `0x3352830` (control mode 1, a plain
   store at `+0x38`). The mod calls it through the vtable once a second on a follower; nothing is patched.
 - The scene count timers (`DSCountTimerBase` at `[0x147bf83c0]+0x480`, find `0x345b2d0`, walk `0x345b300`) are pinned but not read yet.
 - Rule (ours): the player who leads an order (started its group-order party) is the timer authority; the others' running
   timers are set to his time (counted on by the age of his last say) when more than 0.5 s off, and a follower ahead of him within
   2 s of his end is brought back so it cannot end first. Never more often than once per 5 s per timer.
+
+### Mission request processing and start scripts
+
+**Evidence:** Independent static review of build 13300582, 2026-12-12: decompiled functions, disassembly and RTTI
+field/vtable tables. These are native control-flow facts; the cause of an absent order-38 fact at runtime is unknown.
+Here `S` is the mission system, `R` a mission record, `M = *(R+0)` its resource, and `I = *(R+8)` its instance.
+
+**Request queues.** `S+0x814f0` is an `i32` count, `+0x814f4` capacity and `+0x814f8` data pointer. Records are
+16 bytes: mission id at `+0`, operation byte at `+8`, options at `+9`. `0x33b1750` swaps out and sorts a batch by
+display number (`0x33cbbd0`), processes it in passes, then repeats if those passes queued more work.
+
+`0x33b80a0(S,id,arg3,arg4)` validates through `0x33b0bc0`, removes the id from `S+0x81520`, and normally appends
+operation `0x01` once per id. Options are `0x04` when arg3 is nonzero and `0x20` when arg4 or
+`0x3440f30(*(image+0x7c0dd60))` is true. Thus `(S,id,0,0)` can still carry option `0x20`.
+For an id with bits 61/62 clear, when flow-system `+0x58` bit 0 and the current construction object's `+0xa9` bit 0
+are both set, it instead appends to `S+0x81530`/`+0x81538`. This alternate list uses different option encoding:
+its byte `+8` bit 1 carries the arg4/helper result. `0x33b7d80` promotes this list to operation `0x01`, translating
+alternate bits 0/1 into options `0x04`/`0x20`. Its direct caller is flow callback `0x3417040+0x1c8`, on argument 0
+with callback `+0x98` bit 7 clear; it is not a distance check in mission update.
+
+| Operation at request `+8` | Producer examples | Effect in `0x33b1750` |
+|---|---|---|
+| `0x01` | `0x33b80a0`, `0x33b79d0`, `0x33b7bd0`, `0x33b8c80`, alternate-list promotion | Register/start request: with `R.state < 2` and `M != 0`, create/reuse `I` through `0x33a3e40`, call `0x33505b0` (Available 1 to Ready 2), set record flag `0x40`. |
+| `0x02` | `0x33b72c0`, `0x339dfc0` | Cancel/remove pass, detailed below; clears all same-id requests in this batch and queues cleanup in `S+0x81500`, even when the cancellation call is skipped. |
+| `0x04` | `0x33b75e0` | If Ready with an instance, call `0x3348eb0` before failure `0x3346d10` and cleanup. |
+| `0x08` | `0x33b59d0`, combined with `0x10` by `0x33b82d0` | Result-menu handling after the state-changing passes. |
+| `0x10` | `0x33b82d0` | If Ready with an instance, call `0x3348eb0` at `0x33b1a8d`; the success list built by `0x33b51d0`/`0x33b2080` repeats that guard at `0x33b1b03` before `0x3348ee0`. |
+| `0x20` | `0x33b1410` | Delivery-result processing through `0x3345fa0`. |
+
+For operation `0x01`, option `0x02` sets record flag `0x10`; otherwise option `0x04` clears record `0x400` and
+sets `0x200`. An instance-creation failure clears record `0x210`. On success, option `0x20` also calls
+`0x3449170(...,id,4)`. None of these options is an area-entry condition.
+
+**Cancellation options.** The `M+0x74` bits 7/12, `M+0x46 == 5` and `0x2c650e0(R)` tests belong only to
+operation `0x02` (`0x33b1840..0x33b18fc`), not the registration or Ready-to-Progress guards. With `I != 0`,
+the following ordered tests choose `0x3344fb0(I,mode)` through distinct seven-byte wrappers which the decompiler
+gives the same name:
+
+| Option test at request `+9`, in priority order | Mode |
+|---|---|
+| `0x08` set | 1 (`0x3344f70`) |
+| `0x10` set | 2 (`0x3344f80`) |
+| `0x40` set | 3 (`0x3344f90`) |
+| `0x80` clear | 2 (`0x3344f80`) |
+| `0x80` set and special-category predicate true | 4 (`0x3344fa0`) |
+
+The last predicate is the OR of resource flag bits 7/12, category detail 5 (OnlineSupplyMission), and
+`0x2c650e0(R)`. Without a resource, the first two tests use mission-id bits 62/61. `0x2c650e0` returns true
+exactly for a resource with category `+0x44 == 2` (SimpleMission) and both resource flag bits 7/12 clear.
+If that last predicate is false, no cancellation wrapper runs, but same-id batch clearing and cleanup still run.
+
+**The normal start.** Operation `0x01` does not need a separate operation `0x10` to start. `0x33a3e40` attaches
+the instance through `0x333fc20`, which sets `I+0x20` bit 0 (dirty). Later in the same eligible mission update,
+the array walk at `0x33c4100` calls `0x3356b60(I)` for each dirty instance. That function clears dirty, refuses
+Failed/Success or record flag `0x80`, and dispatches by `I+0x22`. Modes 0/1 and mode 2 all run the start transition
+when `R.state == 2`: set Progress 4, mark dirty and call `0x33481f0`. The mode-0/1 body is `0x3328860`;
+mode 2 is `0x33287d0`. An already-Progress mode-2 instance with `I+0x28 != 0` instead updates its flow through
+`0x341aaf0`; it does not replay the start transition. The reviewed paths contain no automatic Progress-to-start
+retry triggered by leaving a facility, entering an area or saving.
+
+`0x33481f0+0x302` calls `0x3348980(I)`. That routine reads resource virtual `+0x160` (for DSMainMissionResource,
+the getter returns resource `+0x130`, ProgressFact), sets it true if present and the FactDatabase exists, creates
+the event timers through `0x3336710`, then calls `0x33a6770(*(S+0x30),R)`.
+The latter looks up the mission id in the graph cache and, for each non-null program at cache-value `+8`/`+0x10`,
+sets its `MissionId` input through `0x1ba5330` and executes it through `0x1ba2340`
+(call sites `0x33a681a`/`0x33a685f`). `0x3393c30` constructs those two program instances from graph-resource
+`+0x38` StartScript and `+0x40` StartScriptDontExecWhenEntry (RTTI). The graph cache is created by `0x33a4000`
+from `M+0x28` while attaching an instance. Unknown: whether that cache and those programs are present for mission
+270 in the affected runtime. The resource virtual `+0x118` near the end of `0x33481f0` is cargo creation
+(`0x336b300`), not the graph Start entry.
+
+**Simple-order recovery.** `0x339f0e0` returns unless `M+0x44 == 2` and resource flag bits 7/12 are clear
+(`0x339f11f..0x339f141`). It reconciles unit-delivery rows, not an Available-to-Progress start:
+`0x3346c50` changes Missing (`0x200`) to Progress with record flag `0x10000`, and `0x3346b90` changes Consign
+(`0x400`) to Progress with flag `0x8000`. These calls require those previous states. Other unit combinations
+enter Missing or Consign through `0x3348bd0`/`0x33486a0`. Its callers include cargo-change processing
+`0x339e230` and `0x33b0a20`; it is not confined to save loading.
+`DSMainMissionResource` constructor `0x3362a20` passes category/detail 0 to `0x3392fe0`, which stores them at
+resource `+0x44`/`+0x46`. Therefore this reconciliation path does not explain a normal mission-270 start.
+In particular, flags `0x14c` alone provide no evidence of either recovery setter.
+
+**Update eligibility.** `0x33c3aa0` is called through thunk `0x33c17b0` by `0x2e10e50+0x4f`, from the
+GameModule simulation/update path `0x263bad0 -> 0x263e480 -> 0x2e10e50`. It is a recurring update, not a
+one-shot order callback; static code does not establish its wall-clock cadence. Its initial guard requires
+`S+0x8170c` bit 0. The queue call at `0x33c408a`, the timer loop and the dirty-instance walk also require both:
+
+- `0x362d4d0(*(image+0x7be6318)+0x2a0)` false: no entry of kinds 6 through 15 in that state's stack;
+- `*(image+0x7ae90e8)` null or `0x1de1310` false. This predicate is true when the object's `+0x28` is neither
+  0 nor 5, or when its nonempty strings at `+0x18`/`+0x20` differ. Its operational state names are unknown.
+
+Loading-screen and GameModule `+0x44c` tests elsewhere in the function gate fact publication and message
+dispatch, not the queue call directly. No facility-distance or EventsRestricted bit test directly surrounds that
+call. A mod-induced pause can matter if it changes the two predicates or prevents the caller's update; that
+effect needs a runtime observation.
+
+**Read-only observation for order 38.** At native acceptance, observe the exact mission-270 record, its resource
+category/id, instance pointer, state, flags and dirty bit, plus both request queues and the update predicates.
+A queued `0x01`, followed by Ready with a dirty instance on an eligible update, predicts the start transition
+without travel. Observe that same record at `0x33481f0`, `0x3348980` and the StartScript execute site
+`0x33a681a`; check the cached program and its fact/context inputs if a fact remains absent. A later Progress
+snapshot with false facts cannot distinguish a skipped transition, missing graph program, later fact reset or
+a mismatched record/context. These alternatives remain unknown. Once the mission's start facts are established,
+the separate bomb/tar-scene guards above determine whether timer 1 starts; travel cannot repair missing start
+facts by replaying the Ready transition.
 
 ## Story cutscene follow and the mission handler
 
