@@ -120,6 +120,11 @@ Transform boardPlace(const Transform& vehicle,uint8_t kind,const Seat&,const std
 // lands, lastResort(): beside him at the vehicle's own height (the wheels' ground), put there exactly.
 constexpr double GroundBelow=2.5,GroundAbove=2.0,NoHit=0.005;
 std::vector<Transform> setDownPlaces(const Transform& vehicle,uint8_t kind,const std::optional<Transform>& porter);
+// The same places, those with an edge underfoot last: one step (FootRadius) from the place the ground is more than
+// FootStep higher or lower, or missing (live f2-saveflow3: put on a rock's edge, he slid 2.6 m down). groundAt(x, y, near z):
+// the ground's height there; a place whose own ground is not found keeps its turn (landed() judges it).
+constexpr double FootRadius=0.8,FootStep=0.7;
+std::vector<Transform> firmFirst(std::vector<Transform>,const std::function<std::optional<double>(double,double,double)>& groundAt);
 bool landed(const Transform& asked,double readHeight,double vehicleHeight);
 Transform lastResort(const Transform& vehicle,uint8_t kind,const std::optional<Transform>& porter);
 // Driving into a vehicle that has no collision (vehicle_push): the two boxes across the ground (separating axes). The

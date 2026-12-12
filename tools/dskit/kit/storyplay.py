@@ -87,7 +87,12 @@ def pad_done(tag, slot, lines, timeout=60):
     ds(tag, slot, 'pad', *lines)
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        m = re.search(r'PAD script (finished|FAILED|refused)[^\n]*', _modlog(tag, slot)[mark:])
+        # A `finished` before this script's own `started` belongs to the script before it (f2-saveflow3: the next keys then
+        # cut this script short).
+        text = _modlog(tag, slot)[mark:]
+        began = re.search(r'PAD script started', text)
+        m = re.search(r'PAD script (finished|FAILED|refused)[^\n]*', text[began.end():]) if began else \
+            re.search(r'PAD script (FAILED|refused)[^\n]*', text)
         if m:
             return m.group(0)
         time.sleep(0.5)

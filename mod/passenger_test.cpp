@@ -107,6 +107,14 @@ int main(){
       CHECK(std::fabs(ps[2].position[0]-(100-4.8))<1e-9&&std::fabs(ps[3].position[0]-(100+4.8))<1e-9&&std::fabs(ps[2].position[1]-200)<1e-9);   // behind and in front on its middle line
       for(auto& t:ps){CHECK(std::fabs(t.position[2]-(143.65+SetDownLift))<1e-9&&!pushOut(v,t.position,*box(2)));}
       CHECK(landed(ps[0],143.6,143.65)&&landed(ps[0],142.0,143.65)&&landed(ps[0],145.4,143.65));   // the ground within reach
+      {   // An edge underfoot: that place last, the others in their turn; nothing known about the ground: the order stays.
+          const double ex=ps[0].position[0],ey=ps[0].position[1];
+          auto ledge=[&](double x,double y,double)->std::optional<double>{return std::hypot(x-(ex+0.6),y-ey)<0.5?141.0:143.6;};
+          auto f=firmFirst(ps,ledge);CHECK(f.size()==4&&f[3].position==ps[0].position&&f[0].position==ps[1].position&&f[1].position==ps[2].position);
+          auto hole=[&](double x,double y,double)->std::optional<double>{if(std::hypot(x-(ex+0.6),y-ey)<0.5)return std::nullopt;return 143.6;};
+          CHECK(firmFirst(ps,hole)[3].position==ps[0].position);
+          auto slope=[&](double x,double,double)->std::optional<double>{return 143.6+(x-ex)*0.4;};CHECK(firmFirst(ps,slope)[0].position==ps[0].position);
+          CHECK(firmFirst(ps,[](double,double,double)->std::optional<double>{return std::nullopt;})[0].position==ps[0].position&&firmFirst(ps,{})[0].position==ps[0].position); }
       CHECK(!landed(ps[0],143.65+SetDownLift,143.65));                    // left where asked: nothing hit
       CHECK(!landed(ps[0],130.0,143.65)&&!landed(ps[0],146.0,143.65)&&!landed(ps[0],std::nan(""),143.65));   // a ledge far below, a roof
       auto last=lastResort(v,2,up);CHECK(std::fabs(last.position[2]-143.70)<1e-9&&std::fabs(last.position[1]-(200-2.5))<1e-9);

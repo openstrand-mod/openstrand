@@ -393,7 +393,7 @@ namespace mod_runtime {
     }
     void Runtime::setDownBeside(const std::optional<mod::puppet::Transform>& vehicle,uint8_t kind,const std::optional<mod::puppet::Transform>& here,uint64_t porterEntity){
         if(!vehicle){note("PASSENGER set-down: no place of the vehicle known\n");return;}
-        const auto places=mod::passenger::setDownPlaces(*vehicle,kind,here);
+        const auto places=mod::passenger::firmFirst(mod::passenger::setDownPlaces(*vehicle,kind,here),groundFn());
         for(size_t i=0;i<places.size();++i){
             ++rideCount.setDownTries;
             if(!movePorter(places[i],true)){note("PASSENGER set-down unavailable: no teleport\n");return;}

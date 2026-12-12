@@ -156,6 +156,19 @@ std::vector<Transform> setDownPlaces(const Transform& v,uint8_t kind,const std::
 #endif
     return out;
 }
+std::vector<Transform> firmFirst(std::vector<Transform> places,const std::function<std::optional<double>(double,double,double)>& groundAt){
+    if(!groundAt)return places;
+#ifndef MUTANT_PASSENGER_EDGE
+    std::stable_partition(places.begin(),places.end(),[&](const Transform& t){
+        const auto here=groundAt(t.position[0],t.position[1],t.position[2]);
+        if(!here)return true;
+        for(int k=0;k<8;++k){const double a=k*0.78539816339744831;
+            const auto z=groundAt(t.position[0]+FootRadius*std::cos(a),t.position[1]+FootRadius*std::sin(a),t.position[2]);
+            if(!z||std::fabs(*z-*here)>FootStep)return false;}
+        return true;});
+#endif
+    return places;
+}
 bool landed(const Transform& asked,double read,double vehicleZ){
     if(!std::isfinite(read))return false;
 #ifndef MUTANT_PASSENGER_LANDED

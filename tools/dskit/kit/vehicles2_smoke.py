@@ -680,6 +680,7 @@ try:
                 # The same key on foot says whose refusal it is: the game's, for a porter in its carried mode, or this recipe's.
                 ds(1, 'pad', 'key J 150', 'wait 300')
                 until(lambda: 'PASSENGER mover state 0' in log(1)[mark:], 15, 0.5)
+                time.sleep(6)   # set down, and over any stumble: a falling porter opens no map
                 menus['map_on_foot'] = opens(['key TAB 600', 'wait 3000'])
                 check('pause_map_opens_on_foot', menus['map_on_foot']['opened'])
                 note('pause_save_flow', 'not run: the game opens no map for a seated passenger, so no save can be asked there; see pause_menu_seated')
