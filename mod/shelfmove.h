@@ -5,7 +5,8 @@
 // cargo between shelves: the case ledger (docs/design/case-ledger.md) uses it to keep a shelf under its control (a locker or
 // post whose contents belong to the ledger's places) from changing behind its back. This module is the pure classification (what
 // a move is: take, store, recycle, and which box it touches), the policy a feature installs, and the detour. Nothing is vetoed
-// until a policy says so; with no policy the hook is not installed at all. Lab verb `shelfmove` (puppet_probe).
+// until a policy says so. The ledger keeps observation installed even with the veto off; reports use actual cargo records,
+// never the menu's feasibility calls. Lab verb `shelfmove` (puppet_probe).
 // Also the MULE post's own add (AddBaggageToDeliveryPoint, a construction point of type 20, slot 0x13, request type 1): the
 // encoding of its call, for the ledger to place a piece in a post the menu will not move into.
 #include "codepins.h"
@@ -48,6 +49,12 @@ Verdict classify(const Move_&);
 // What a policy answers for a move that touches a box.
 enum class Decision:uint8_t{Allow=0,Veto};
 using Policy=std::function<Decision(const Move_&,const Verdict&)>;
+// Observation and veto have separate lifetimes. Turning the veto off retains a ledger observer.
+struct Mode {
+    bool observing=false;Policy policy;
+    bool needed() const;
+    Mode withoutVeto() const;
+};
 // What the detour does with one move: the reason the game returns (0 handing the move on to the game, Refused) and whether the
 // policy ran. A move that does not touch a box never reaches the policy.
 struct Outcome { bool veto=false;Verdict verdict; };
@@ -71,6 +78,8 @@ std::string verify(const discovery::Sampler&);
 const std::vector<codepins::Pin>& pinTable();
 // Installs the detour with a policy (Windows, game thread). Throws with the reason when the pins differ or off Windows.
 void install(discovery::Sampler&,Policy);
+// Keeps the hook installed for the ledger, without changing any lab veto policy already installed.
+void observe(discovery::Sampler&);
 void uninstall();
 bool installed();
 // Replaces the policy of an installed detour (null: allow everything, the hook stays).

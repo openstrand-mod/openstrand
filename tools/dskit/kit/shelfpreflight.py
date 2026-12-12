@@ -117,6 +117,8 @@ def source_checks(mod):
     layout = read('mod/gamelayout.h')
     labverbs = read('mod/labverbs.cpp')
     runtime = read('mod/mod_runtime_lab.cpp')
+    cases = read('mod/mod_runtime_cases.cpp')
+    tick = read('mod/mod_runtime_tick.cpp')
     abi = read('mod/modfeat_abi.h')
     ledger_pads = read('tools/dskit/kit/ledgerstorage_smoke.py')
     storyplay = read('tools/dskit/kit/storyplay.py')
@@ -142,6 +144,9 @@ def source_checks(mod):
         lab_verb='{"shelfmove",Lab::ShelfMove}' in labverbs.replace(' ', ''),
         lab_handler='case Lab::ShelfMove' in runtime,
         verify_read_only='cmd=="verify"' in shelfmove.replace(' ', ''),
+        ledger_observer='mod::shelfmove::observe(*sampler)' in cases,
+        ledger_menu_reports=0 <= cases.find('caseCore->storageMoves(storage)') < cases.find('if(!cache.available||cache.gated||inEvent)return;'),
+        observer_shutdown='mod::shelfmove::uninstall()' in tick,
         ledger_post_shelf='case9:returnOnShelf;' in caseledger.replace(' ', ''),
         ledger_post_carrier='worldpost::carrier(r)' in caseledger,
         post_carrier_type='CarrierMulePost=9' in worldpost.replace(' ', ''),

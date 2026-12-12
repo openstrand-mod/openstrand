@@ -762,6 +762,59 @@ class TrackedRecord(unittest.TestCase):
             self.assert_latched(self.functions(mutant))
 
 
+class StoreStage(unittest.TestCase):
+    def run_stage(self, *, source=SOURCE, hooked=True, touched=3, vetoed=5):
+        tree = ast.parse(source)
+        stage = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'stage_store')
+        report, checks = {'case_id': 'c1'}, {}
+        record = dict(index=122, handle=0xfffffe0000000112, item=H.RESINS, loc=2, carrier=1)
+        statuses = iter(('SHELFMOVE hooked: 8 moves, 2 touched a box, 5 vetoed, 0 unread',
+                         f'SHELFMOVE {"hooked" if hooked else "not hooked"}: 16 moves, {touched} touched a box, {vetoed} vetoed, 0 unread'))
+        def require(name, ok, **kwargs):
+            checks[name] = bool(ok)
+            report[name] = bool(ok)
+            if not ok:
+                raise AssertionError(name)
+        def shelfmove(slot, command):
+            return 'SHELFMOVE observing (veto off)' if command == 'off' else next(statuses)
+        scope = dict(state=dict(verified=True, account='me'), LOCKER_PAD=True, report=report,
+                     shelfmove=shelfmove, shelf_counts=H.shelf_counts, RESINS=H.RESINS,
+                     live=types.SimpleNamespace(require=require, skip=lambda *args: self.fail(str(args))),
+                     crate_record=lambda slot: dict(record), carried=lambda slot: {H.RESINS: 1},
+                     carried_resins_identity_error=H.carried_resins_identity_error,
+                     observe=lambda *args: None, open_terminal=lambda slot: True, log=lambda slot: '',
+                     store_locker=lambda *args: 'PAD script finished', os=types.SimpleNamespace(environ={}),
+                     runtime=types.SimpleNamespace(reader=lambda *args: dict(record, carrier=7, slot_carrier=7, slot_type=0x13)),
+                     stored_exactly=native_reader.stored_exactly, until=lambda fn, *args: fn(),
+                     server_cases=lambda slot: [dict(id='c1', where='shelf', holder='me', carrier='locker')],
+                     check=lambda name, ok: checks.update({name: bool(ok)}),
+                     lines=lambda *args: ['CASES put c1 -> status 200'], one_case_and_no_copy=lambda *args: None)
+        exec(compile(ast.Module([stage], []), str(SMOKE), 'exec'), scope)
+        scope['stage_store']()
+        return checks
+
+    def test_store_keeps_observing_without_any_new_veto(self):
+        checks = self.run_stage()
+        self.assertTrue(all(checks.values()), checks)
+        self.assertTrue(checks['store_hook_installed'] and checks['store_observed_without_veto'])
+
+    def test_store_rejects_hook_removal_no_observation_and_a_veto(self):
+        for changes in (dict(hooked=False), dict(touched=2), dict(vetoed=6)):
+            with self.subTest(changes=changes):
+                self.assertFalse(self.run_stage(**changes)['store_observed_without_veto'])
+
+    def test_store_counter_protection_mutants_are_killed(self):
+        mutations = (
+            ("after['hooked'] and after['touched']", "True and after['touched']", dict(hooked=False)),
+            ("after['touched'] > before['touched']", "after['touched'] >= before['touched']", dict(touched=2)),
+            ("after['vetoed'] == before['vetoed']", "after['vetoed'] >= before['vetoed']", dict(vetoed=6)),
+        )
+        for old, new, changes in mutations:
+            with self.subTest(old=old):
+                self.assertIn(old, SOURCE)
+                self.assertTrue(self.run_stage(source=SOURCE.replace(old, new), **changes)['store_observed_without_veto'])
+
+
 class Plan(unittest.TestCase):
     def test_dry_plan_is_game_free_and_names_the_scenario(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -779,7 +832,8 @@ class Plan(unittest.TestCase):
         self.assertEqual(plan['prerequisites']['pads'], {'SHELFMOVES_LOCKER_PAD': True, 'SHELFMOVES_POST_PAD': False})
         self.assertIn('no puppet.story save', plan['prerequisites']['saves'])
         for name in ('shelfmove_verify_ok', 'veto_installed', 'refuse_vetoed', 'refused_record_still_on_porter',
-                     'refused_ledger_unchanged', 'refused_no_case_move_reported', 'hook_off', 'stored_in_locker',
+                     'refused_ledger_unchanged', 'refused_no_case_move_reported', 'veto_off_observing',
+                     'store_hook_installed', 'store_observed_without_veto', 'stored_in_locker',
                      'server_says_shelf', 'post_rows_agree_both', 'no_save_requested'):
             self.assertIn(repr(name), plan['assertions'])
         self.assertTrue(any("'shelfmove', *words" in c for c in plan['commands']))

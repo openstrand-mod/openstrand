@@ -49,6 +49,14 @@ int main(){
       Policy mule=[](const Move_&,const Verdict& v){return v.box==Box::Mule?Decision::Veto:Decision::Allow;};
       CHECK(!judge(mv({Back},Locker),mule).veto&&judge(mv({MulePost},Back),mule).veto&&judge(mv({Back},MulePost),mule).veto); }
     // ---- the lab's mask policy and box names
+    { Mode mode{true,vetoMask(parseBox("locker"))};
+      CHECK(mode.needed()&&judge(mv({Back},Locker),mode.policy).veto);
+      const auto off=mode.withoutVeto();
+      CHECK(off.observing&&off.needed()&&!off.policy);   // apply off retains the installed observer
+      const auto store=judge(mv({Back},Locker),off.policy);
+      CHECK(!store.veto&&store.verdict.kind==Kind::Store&&store.verdict.box==Box::Locker);
+      CHECK(!judge(mv({Locker},Back),off.policy).veto);
+      CHECK(!Mode{}.needed()&&!Mode{false,mode.policy}.withoutVeto().needed()); }
     { CHECK(parseBox("locker")==(1u<<unsigned(Box::Locker))&&parseBox("mule")==(1u<<unsigned(Box::Mule))&&parseBox("post")==(1u<<unsigned(Box::Post))&&parseBox("nothing")==0&&parseBox("none")==0);
       auto p=vetoMask(parseBox("locker")|parseBox("recycle"));
       CHECK(judge(mv({Back},Locker),p).veto&&judge(mv({Back},Recycle),p).veto&&!judge(mv({Back},Post),p).veto&&!judge(mv({Back},Ground),p).veto); }

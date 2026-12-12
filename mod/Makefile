@@ -894,6 +894,7 @@ CASELEDGER_MUTANTS += CASELEDGER_MULE_FIX_REPORT CASELEDGER_MULE_FIX_REPLACE CAS
 CASELEDGER_MUTANTS += CASELEDGER_ACCOUNT_LATE
 CASELEDGER_MUTANTS += CASELEDGER_MATERIALS_ONLY CASELEDGER_HELLO_UNBOUNDED CASELEDGER_WORLD_ITEM_MADE
 CASELEDGER_MUTANTS += CASELEDGER_COMPLETED_ARRIVED_KEPT CASELEDGER_ARRIVE_STALE_ORDER
+CASELEDGER_MUTANTS += CASELEDGER_STORAGE_UNREPORTED CASELEDGER_STORAGE_OTHER CASELEDGER_STORAGE_READY CASELEDGER_STORAGE_WORLD CASELEDGER_STORAGE_IDENTITY CASELEDGER_STORAGE_PENDING
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h mulecargo.h cargo.h orders.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
@@ -1404,7 +1405,7 @@ build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 	$(CXX) $(FLAGS) orders_test.cpp orders.cpp discovery.cpp -o $@
 # The cargo menu's move (shelfmove.h): the classification, the policy, the pins and the post add's code; one mutant per protection.
 SHELFMOVE_SRC = shelfmove_test.cpp shelfmove.cpp discovery.cpp
-SHELFMOVE_MUTANTS = SHELFMOVE_DST SHELFMOVE_NO_STORE SHELFMOVE_UNDO SHELFMOVE_ALL SHELFMOVE_INDEX SHELFMOVE_MASK
+SHELFMOVE_MUTANTS = SHELFMOVE_DST SHELFMOVE_NO_STORE SHELFMOVE_UNDO SHELFMOVE_ALL SHELFMOVE_INDEX SHELFMOVE_MASK SHELFMOVE_OBSERVER_OFF SHELFMOVE_OFF_UNHOOKS SHELFMOVE_OFF_VETO
 build/shelfmove-test: $(SHELFMOVE_SRC) shelfmove.h codepins.h codepatch.h | build
 	$(CXX) $(FLAGS) $(SHELFMOVE_SRC) codepatch.cpp hotload.cpp -o $@
 shelfmove-test: build/shelfmove-test

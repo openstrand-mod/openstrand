@@ -255,6 +255,13 @@ namespace mod_runtime {
                 [this](const std::string& s){note(s.c_str());});
             note(("CASES on: cargo is shared through the server's case ledger"+std::string(config.shareWorldCargo?"; generated lost cargo is shared too (share_world_cargo)":"")+"\n").c_str());
         }
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(!cases->shelfObserverTried){
+            cases->shelfObserverTried=true;
+            try{mod::shelfmove::observe(*sampler);note("SHELFMOVE ledger observation on (veto off unless a lab policy requests it)\n");}
+            catch(const std::exception& e){note((std::string("SHELFMOVE observation unavailable: ")+e.what()+"; record reconciliation remains on\n").c_str());}
+        }
+#endif
         // The answers and feeds that came in since the last tick, whatever the game is doing.
         for(auto& a:caseCourier->answers()){
             auto sent=cases->caseSent.find(a.tag);CaseState::CaseSent what;if(sent!=cases->caseSent.end()){what=sent->second;cases->caseSent.erase(sent);}
@@ -307,6 +314,17 @@ namespace mod_runtime {
                 if(loading&&!cases->caseLoadingNow)++cases->caseLoads;
                 cases->caseLoadingNow=loading;}}
 #endif
+        // TerminalOperation gates ordinary convergence, including its game writes. Actual record changes still belong
+        // in the ledger while the terminal remains open. This path only sends put/take for known, locally held cases;
+        // the mover's feasibility calls alone never send anything. Loading stays gated, even with reused handles.
+        if((cache.gated||inEvent)&&!cases->caseLoadingNow&&now-cases->caseStorageReadAt>=250){
+            cases->caseStorageReadAt=now;
+            Tick storage;storage.records=cases->caseRecords(false);storage.account=caseAccount;storage.world=anchorNow().entity;
+            storage.loads=cases->caseLoads;storage.now=now;storage.porter=cache.local.position;storage.area=int64_t(gameArea);
+            auto requests=caseCore->storageMoves(storage);
+            for(const auto& q:requests)cases->caseSent[q.tag]={q.op,q.id,0};
+            caseCourier->send(std::move(requests));
+        }
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
 #ifndef MOD_FAKE_NETWORK
