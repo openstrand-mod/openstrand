@@ -162,8 +162,8 @@ class Plan(unittest.TestCase):
         self.assertIn('member 0 auto', swing)
         relay = ' | '.join(p['relay']['commands'])
         self.assertIn('s0: puppet.cargo mulehit replay off', relay)          # force the D2 DamageInfo path
-        self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 40 0 0 attack 0x47', relay)   # an ordinary native hit
-        self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 0 0 0 attack 0x1e', relay)    # a tied (bola) hit: the restrain
+        self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 40 0 0 attack 47', relay)   # an ordinary native hit
+        self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 0 0 0 attack 1e', relay)    # a tied (bola) hit: the restrain
         self.assertIn('s0: puppet.cargo mulehit replay on', relay)
         self.assertIn('member 0 auto', relay)
         self.assertEqual((p['relay']['checks'][0].split(':')[0], len(p['relay']['checks'])), ('relay_authority_pinned', 8))
@@ -733,6 +733,8 @@ class FakeWorld:
                        auth_mine=int(m['view'][slot][0] == slot), puppet=int(m['view'][slot][0] != slot), ai='awake' if m['view'][slot][0] == slot else 'asleep')
                   for i, m in enumerate(self.members)]
             self.say(slot, 'SPAWNMEMBERS ' + json.dumps(dict(ask='tag ' + w[2], groups=[7], members=ms)))
+            if self.stage() == 'perceive' and slot == 0:   # the mod says it by itself every 10 s; here with each poll
+                self.emit_perceive()
         elif c == 'porterstate':
             self.say(slot, 'PORTER ' + json.dumps(dict(position=self.porter[slot], blood=dict(current=round(self.blood[slot], 2), full=100), alive=True, down=False)))
         elif c == 'animvars':
@@ -795,6 +797,8 @@ class FakeWorld:
         elif c == 'enemyhit':
             if self.mutant in ('no_hit_verb',): return
             k = int(w[2])
+            if 'attack' in w and not re.fullmatch(r'[0-9a-fA-F]{1,5}', w[w.index('attack') + 1]):
+                return   # enemyhit.cpp parse: bare hex only, anything else is dropped without a word
             attack = int(w[w.index('attack') + 1], 16) if 'attack' in w else None
             kind = w[w.index('attack') - 1] if attack is not None else w[-1]
             self.say(slot, f'ENEMYHIT tag {k} member {w[4]} kind {kind} ok')
@@ -837,15 +841,18 @@ class FakeWorld:
         if self.mutant == 'perceive_off':
             return
         out = ['PERCEIVE resource 12345 life -1 pool count at start 55 head offset 0.00,0.00,1.60']
-        if self.mutant == 'perceive_no_record':
-            out.append('PERCEIVE stimuli pool count 55 held 1 made 1 updated 10 released 0 removed 0 lost 0 refused 0 guarded 0 faults 0 '
-                       'sensor calls 10 skipped 0 swapped 0 cleared 0 picks 5 changes 0 unknown records 0 no channels 0 no player channel 0 '
-                       'empty player channel 10 channel types seen 2 faults 0 bucket 0 self 201')
-        else:
+        m = self.members[0] if self.members else None
+        near = [s for s in (1, 0) if m and self.dist(s, m) <= 15]   # whose Sam the MULE could notice now
+        if self.mutant == 'perceive_nobody' or (self.mutant == 'perceive_no_record' and 1 in near):
+            near = []
+        bucket = 'bucket 0 self 0'
+        if near:
+            self.picks = getattr(self, 'picks', 0) + 1
             rid = '2097151' if self.mutant == 'perceive_no_id' else '0'
-            out.append('PERCEIVE stimuli pool count 55 held 1 made 1 updated 10 released 0 removed 0 lost 0 refused 0 guarded 0 faults 0 '
-                       'sensor calls 10 skipped 0 swapped 1 cleared 0 picks 5 changes 1 unknown records 0 no channels 0 no player channel 0 '
-                       f'empty player channel 9 channel types seen 2 faults 0 bucket 1 self 201 r0 p202@40dm id{rid}')
+            bucket = f'bucket 1 self 201 r0 p{201 + near[0]}@80dm id{rid}'
+        out.append('PERCEIVE stimuli pool count 55 held 1 made 1 updated 10 released 0 removed 0 lost 0 refused 0 guarded 0 faults 0 '
+                   f'sensor calls 10 skipped 0 swapped 0 cleared 0 picks {getattr(self, "picks", 0)} changes 0 unknown records 0 no channels 0 '
+                   f'no player channel 0 empty player channel 9 channel types seen 2 faults 0 {bucket}')
         self.say(0, *out)
 
 
@@ -974,7 +981,7 @@ class Scenario(unittest.TestCase):
             sent = [(slot, file, norm(line)) for st, slot, file, line in [x for x in w.sent if isinstance(x, tuple)] if st == stage
                     and not line.startswith(reads)]
             self.assertEqual(sorted(set(sent)), sorted(set((s, f, l.replace('tag 0', 'tag {K}').replace('tag 1', 'tag {K}')) for s, f, l in expected)), stage)
-            order = [e for e in expected]
+            order = [e for e in expected if not (stage == 'perceive' and e[1:] in (('puppet.ride', 'goto {P}'),))]   # its sides and control depend on what the MULE notices
             it = iter(sent)
             self.assertTrue(all(e in it for e in order), (stage, sent, order))
 
@@ -1318,8 +1325,7 @@ class Scenario(unittest.TestCase):
     def test_perceive_mutants(self):
         """D3 stage 1's host-only control: with the apply key off there is no stimulus and no bucket record; a bucket that never
         holds the client body, or holds it with the create's no-actor id, must fail its own check."""
-        cases = (('perceive_off', {'perceive_resource_everlasting', 'perceive_stimulus_made', 'perceive_far_body_in_player_channel',
-                                   'perceive_far_body_stimulus_has_player_id'}),
+        cases = (('perceive_off', {'perceive_resource_everlasting', 'perceive_stimulus_made'}),
                  ('perceive_no_record', {'perceive_far_body_in_player_channel', 'perceive_far_body_stimulus_has_player_id'}),
                  ('perceive_no_id', {'perceive_far_body_stimulus_has_player_id'}))
         for mutant, want in cases:
@@ -1328,6 +1334,18 @@ class Scenario(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertLessEqual(set(want), failed(live), (mutant, failed(live)))
                 self.assertLessEqual(failed(live), set(want) | {'perceive_authority_pinned'}, (mutant, failed(live)))
+
+    def test_perceive_needs_a_mule_that_notices_somebody(self):
+        """The control: when the host's own Sam at the same spots is not noticed either, the two notice checks are skipped, never
+        failed and never passed; when he is, the other player's body is what is missing (perceive_no_record above)."""
+        w, live, code = play('perceive_nobody', {'MULESAM_STAGES': 'perceive'}, options=SOFT)
+        self.assertEqual(failed(live), set())
+        for name in ('perceive_far_body_in_player_channel', 'perceive_far_body_stimulus_has_player_id'):
+            self.assertEqual(live.report['optional'][name]['result'], 'skipped')
+        v = live.report['values']['perceive']
+        self.assertEqual([len(v['sides']), len(v['control'])], [4, 4])
+        w, live, code = play('perceive_no_record', {'MULESAM_STAGES': 'perceive'}, options=SOFT)
+        self.assertTrue(live.report['values']['perceive']['control'][0]['records'])
 
     def test_authority_not_frozen_fails_only_the_freeze_checks(self):
         """D1's trap-stage protection: with the native freeze absent (the copy is only an asleep puppet), the client copy's

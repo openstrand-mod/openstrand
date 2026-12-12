@@ -55,6 +55,8 @@ FAR = (1069.0, 410.0, 143.63)
 CROSS = (1054.0, 410.0, 143.63)
 VEHICLE = os.environ.get('COLLIDE_VEHICLE', '0').strip().lower() not in ('', '0', 'off', 'false', 'no')
 VEHICLE_WAIT_S = 35
+VEHICLE_AT = (1145.0, 295.0, 165.0)   # vehdrive_smoke's open ground, where the debug-menu truck is known to board
+VEHICLE_AWAY = (1185.0, 295.0, 165.0)   # the partner out of the truck's way for the control
 
 
 def configure(c, slot):
@@ -80,6 +82,18 @@ def where(slot):
 def place(slot, at, heading):
     ds(slot, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in at), f'{heading:g}')
     time.sleep(2)
+
+
+def travel(slot, at):
+    """puppet.ride goto, asked again while the game refuses it (a game event); True when the log says done."""
+    for _ in range(6):
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.ride', 'goto', *(f'{v:.2f}' for v in at))
+        answer = until(lambda: re.search(r'^RIDE goto (done|refused)', log(slot)[mark:], re.M), 10, 0.5)
+        if answer and answer.group(1) == 'done':
+            return True
+        time.sleep(5)
+    return False
 
 
 def walk(slot, at, tolerance=0.5, face=None):
@@ -166,9 +180,8 @@ try:
         try:
             from vehdrive_smoke import asked_spot, observed, find_vehicle, door_spots, riding, on_foot
             from vehicles2_read import point
-            place(0, BASE, 0)
-            place(1, BODY, 0)
-            time.sleep(2)
+            check('vehicle_ground_reached', travel(0, VEHICLE_AT) and travel(1, VEHICLE_AWAY))
+            time.sleep(12)   # the ground streams in, as vehdrive_smoke waits
             mark = len(log(0))
             ds(0, 'cmd', 'puppet.menu', 'run', 'vehicles.truck', '8', '0', '1')
             seen = until(lambda: observed(log(0)[mark:]), VEHICLE_WAIT_S, 1)
@@ -184,18 +197,26 @@ try:
             check('vehicle_pose_read', bool(pose) and 'pos' in pose and 'rot' in pose)
             if pose and found:
                 doors = door_spots(pose, 'truck')     # (name, [x,y,z], heading): the same spots vehdrive_smoke boards from
-                beside = point(pose, -4.4, 0.8, 0)    # 2 m outside the left door, on its far side
-                beside[2] = pose['pos'][2] + 0.5
+                def beside(name):
+                    """2 m outside door NAME, on its far side."""
+                    at = point(pose, -4.4 if name == 'left' else 4.4, 0.8, 0); at[2] = pose['pos'][2] + 0.5
+                    return at
 
-                def board():
-                    """F at each door spot in turn, as vehdrive_smoke does; (the vehicle he rides or None, the tries)."""
+                def board(partner):
+                    """F at each door spot in turn, as vehdrive_smoke does, PARTNER: the other player outside that same door;
+                    (the vehicle he rides or None, the tries)."""
                     tries = []
                     for name, at, heading in doors:
+                        if partner:
+                            place(1, beside(name), 0)
                         place(0, at, heading)
+                        if partner:
+                            until(lambda: collision(0).get('in_world', 0) >= 1, 12, 0.5)
+                        capsules = collision(0).get('in_world')   # before F: what stands at the door when he boards
                         mark_f = len(log(0))
                         ds(0, 'pad', 'key F 300', 'wait 500')
                         got = until(lambda: riding(log(0)[mark_f:], 2), 8, 0.5)
-                        tries.append(dict(door=name, at=at, ride=got, partner_capsule=collision(0).get('in_world')))
+                        tries.append(dict(door=name, at=at, ride=got, partner_capsule=capsules))
                         if got:
                             return got, tries
                     return None, tries
@@ -205,12 +226,10 @@ try:
                     ds(0, 'pad', 'key F 300', 'wait 500')
                     until(lambda: on_foot(log(0)[mark_off:]), 12, 0.5)
 
-                place(1, beside, 0)
-                time.sleep(3)
-                check('partner_capsule_beside_vehicle', collision(0).get('in_world', 0) >= 1)
-                got, tries = board()
+                got, tries = board(True)
+                check('partner_capsule_beside_vehicle', bool(tries) and (tries[-1]['partner_capsule'] or 0) >= 1)
                 report['vehicle_entry'] = dict(
-                    partner_at=beside, partner_shown=(status(0).get('others') or {}).get('shown'), ride=got, tries=tries,
+                    partner_shown=(status(0).get('others') or {}).get('shown'), ride=got, tries=tries,
                     lines=[l for l in log(0).splitlines() if l.startswith('RIDE')][-5:])
                 if got:
                     leave()
@@ -218,21 +237,20 @@ try:
                 else:
                     # The control says whose fault it is: with nobody near, the same spots board (the body blocks the
                     # door, a real failure) or they do not either (the recipe does not fit here, nothing is proven).
-                    place(1, FAR, 0)
+                    travel(1, VEHICLE_AWAY)
                     until(lambda: collision(0).get('in_world', 1) == 0, 30, 0.5)
-                    alone, alone_tries = board()
+                    alone, alone_tries = board(False)
                     report['vehicle_entry_control'] = dict(ride=alone, tries=alone_tries)
                     if alone:
                         leave()
                         check('vehicle_entry_next_to_body', False)
                     else:
                         live.skip('vehicle_entry_next_to_body', 'the truck was not boarded with nobody near either')
-                place(0, BASE, 0)
-                place(1, BODY, 0)
-                time.sleep(2)
         except Exception as exc:   # a spawned-truck mismatch must not abort the proven collision checks
             check('vehicle_entry_stage', False)
             report['vehicle_entry_error'] = f'{type(exc).__name__}: {exc}'[-400:]
+        check('vehicle_returned', travel(0, BASE) and travel(1, BODY))   # the later stages' place
+        time.sleep(12)
 
     # No pillar: the body leaves; its capsule must be out of the world, and the old place must be walkable across.
     old = where(1)

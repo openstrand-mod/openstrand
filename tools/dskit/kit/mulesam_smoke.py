@@ -139,7 +139,8 @@ ABLE_VERB = 'authority able yes'
 LAB_FAR_MIN_M = 25.0             # the Sam that is not targeted stands at least this far from the fight
 COPY_M, COPY_WINDOW_S, COPY_MIN_PAIRS = 1.5, 10.0, 8   # the copies' places: pairs read at once for this long
 SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
-PERCEIVE_S = 30.0                # the perception window: the counters line comes every 10 s, the mod reads the sensor every 100 ms
+PERCEIVE_S = 24.0                # one side's window: the counters line comes every 10 s, the mod reads the sensor every 100 ms
+PERCEIVE_SIDES = (('east', 1, 0), ('north', 0, 1), ('west', -1, 0), ('south', 0, -1))
 THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
 CARRY_FRACTION = 0.01            # threat: the woken copy's life within this share of full of the old authority's copy
 ASK_STEP_S = 0.05                # a read's answer is looked for in the log this often (a log read is cheap; 0.25 s made each read
@@ -163,9 +164,10 @@ ROLES = {   # near: the targeted Sam's slot, far: the other; metres from the mem
     # is pinned the authority (the lab pin is never blocked), so the binding rule holds: the client and host stay >= 150 m apart,
     # asserted from the two porters' own places. The client is near the member on purpose: it hits its puppet.
     'relay': dict(near=1, far=0, near_m=25.0, far_m=150.0, count=1),
-    # D3 stage 1: the host (s0) runs the enemy 130 m from its own Sam and 25 m from the client's body (s1), 155 m apart, so a
+    # D3 stage 1: the host (s0) runs the enemy 160 m from its own Sam while the client's body (s1) stands 8 m from it, on each
+    # side in turn (a calm MULE keeps its heading, so one side may be behind its back). The two stay at least 150 m apart, so a
     # notice of the body cannot be the host's own porter. The authority is pinned as in relay.
-    'perceive': dict(near=1, far=0, near_m=25.0, far_m=130.0, count=1),
+    'perceive': dict(near=1, far=0, near_m=8.0, far_m=160.0, count=1),
 }
 HIT_RX = re.compile(r'\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?: (?:up|knocked|fainted|asleep|dead))?(?: attack [0-9a-f]+)?')
 DISCONNECT_RX = re.compile(r'(puppet\.(?:cargo|ride|job)) (\S+(?: \S+)*)')
@@ -287,8 +289,8 @@ def script(stage, S):
         parts['act'] = [('s0', 'puppet.cargo', 'mulehit replay off'),
                         ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'),
                         ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
-        parts['act2'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 40 0 0 attack 0x47')]
-        parts['act3'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 0 0 0 attack 0x1e')]
+        parts['act2'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 40 0 0 attack 47')]   # bare hex: the mod's parser refuses 0x without a word
+        parts['act3'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 0 0 0 attack 1e')]
         parts['restore'] = [('s0', 'puppet.cargo', 'mulehit replay on'),
                             ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
                             ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
@@ -297,6 +299,8 @@ def script(stage, S):
                         ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
         parts['restore'] = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
                             ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
+        parts['side'] = [('s1', 'puppet.ride', 'goto {SIDE}')]
+        parts['control'] = [('s1', 'puppet.ride', 'goto {FAR}'), ('s0', 'puppet.ride', 'goto {SIDE}')]   # the host's own Sam, the client far
     if stage == 'punch':
         wait = max(0, PUNCH_EVERY_MS - PUNCH_MS - RELEASE_GAP_MS)
         press = MOUSE_PUNCH.get(S['punch_button'], 'press ' + S['punch_button'])
@@ -312,7 +316,7 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'act2', 'act3', 'restore', 'end', 'reads')
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'act2', 'act3', 'side', 'control', 'restore', 'end', 'reads')
             for c in parts.get(k, [])]
 
 
@@ -377,11 +381,11 @@ CHECKS.update({
     'perceive': [('perceive_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
                  ('perceive_client_copy_frozen', 'the client game\'s copy (a mine no puppet) reads frozen yes: the game\'s own Occupied message holds it (D1)'),
                  ('perceive_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
-                 ('perceive_far_ge_25m', 'LAB RULE: the host (the Sam not near the enemy) at least 25 m from the member (it is 130 m)'),
+                 ('perceive_far_ge_25m', 'LAB RULE: the host (the Sam not near the enemy) at least 25 m from the member while the client is near (it is 160 m)'),
                  ('perceive_resource_everlasting', 'the host\'s own visual stimulus resource reads life -1 (the game\'s remove takes only an everlasting node)'),
                  ('perceive_stimulus_made', 'the host made at least one stimulus for the client\'s drawn body (PERCEIVE stimuli made >= 1)'),
                  ('perceive_far_body_in_player_channel', 'the game\'s player channel holds a record attributed to the client body (player 202), read while the body was held: the enemy\'s sensor sees it'),
-                 ('perceive_far_body_stimulus_has_player_id', 'that record\'s raw GameActorID is a player id, not the create\'s "no actor": the thread-safe copy was updated')],
+                 ('perceive_far_body_stimulus_has_player_id', 'that record\'s raw GameActorID is a player id, not the create\'s "no actor"')],
     'camp': [('camp_probe_answered', 'both copies answer worldmules with a WORLDMULE line (else the stage is skipped)'),
              ('camp_listed_both', 'at least one key is listed in both'),
              ('camp_same_player_in_10s', 'every key listed in both has the same player in both within 10 s'),
@@ -645,6 +649,12 @@ def perceive_bucket(line):
     recs = [dict(player=int(r.group(2)), dm=int(r.group(3)), id=int(r.group(4)))
             for r in re.finditer(r' r(\d+) p(\d+)@(-?\d+)dm id(\d+)', m.group(4) or '')]
     return dict(count=int(m.group(2)), self=int(m.group(3)), records=recs)
+
+
+def perceive_picks(text, missing=0):
+    """The sensor's count of player-channel reads with a record, from the newest counters line of TEXT (MISSING without one)."""
+    found = re.findall(r'^PERCEIVE stimuli .*?\bpicks (\d+)', text or '', re.M)
+    return int(found[-1]) if found else missing
 
 
 def perceive_lines(text):
@@ -1680,13 +1690,13 @@ def relay(ctx):
 
 
 def perceive(ctx):
-    """D3 stage 1: the host (s0) runs the member awake 130 m from its own Sam while the client's drawn body (s1) stands 25 m from
-    it, 155 m from the host. The host's mod makes a stimulus for that body; the game's sensor player channel must then hold a
+    """D3 stage 1: the host (s0) runs the member awake 160 m from its own Sam while the client's drawn body (s1) stands 8 m from
+    it on each side in turn. When the MULE notices nobody, the host's own Sam takes the same spots as the control. The host's mod makes a stimulus for that body; the game's sensor player channel must then hold a
     record attributed to the client (the notice), with a player id on the node. Everything from the host's own PERCEIVE lines and
     the two porters' places; a picture is never read."""
     stage, R = 'perceive', ROLES['perceive']
     begin(stage, ctx); v = values(stage)
-    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    member = around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
     time.sleep(2)
     parts, tags = script(stage, S), ctx['tags']
     first = both(lambda s: authority_plus(s, tags[s]))
@@ -1708,28 +1718,61 @@ def perceive(ctx):
     v['client_copy'] = [x[0] for x in frz] if frz else []
     check('perceive_client_copy_frozen', bool(frz))
     seps, far_m = [], []
-    end = time.monotonic() + PERCEIVE_S
-    while time.monotonic() < end:
-        ps = both(porter_read)
-        positions = [x[0] and x[0]['position'] for x in ps]
-        if all(positions):
-            seps.append(round(CT.flat_m(positions[0], positions[1]), 2))
-        ms = members_read(0, tags[0])[0]
-        if ms and isinstance(ms[0].get('porter_m'), (int, float)):
-            far_m.append(ms[0]['porter_m'])
-        time.sleep(1.5)
+    def watch(player, host_far):
+        """One side's window: the channel's records of PLAYER the sensor read in it ([] when its read count did not grow)."""
+        mark, seen = len(log(0)), []
+        before = perceive_picks(log(0))
+        end = time.monotonic() + PERCEIVE_S
+        while time.monotonic() < end and not seen:
+            ps = both(porter_read)
+            positions = [x[0] and x[0]['position'] for x in ps]
+            if all(positions):
+                seps.append(round(CT.flat_m(positions[0], positions[1]), 2))
+            ms = members_read(0, tags[0])[0]
+            if host_far and ms and isinstance(ms[0].get('porter_m'), (int, float)):
+                far_m.append(ms[0]['porter_m'])
+            fresh = log(0)[mark:]
+            if perceive_picks(fresh, before) > before:   # the readout keeps the last records: only a grown count is this side's
+                seen = [r for l in perceive_lines(fresh) for r in (perceive_bucket(l) or dict(records=[]))['records'] if r['player'] == player]
+            time.sleep(1.5)
+        return seen
+    def spot(dx, dy):
+        return CT.words([member[0] + dx * R['near_m'], member[1] + dy * R['near_m'], member[2]])
+    sides = v['sides'] = []
+    far_recs = []
+    for name, dx, dy in PERCEIVE_SIDES:
+        send(parts['side'], dict(SIDE=spot(dx, dy)))
+        time.sleep(2)
+        far_recs = watch(ids[1], True)
+        sides.append(dict(side=name, records=far_recs[-2:]))
+        if far_recs:
+            break
+    control = None
+    if not far_recs:   # nobody noticed on any side: is it the other player's body, or would this calm MULE notice nobody here?
+        control = v['control'] = []
+        for name, dx, dy in PERCEIVE_SIDES:
+            send(parts['control'], dict(SIDE=spot(dx, dy), FAR=CT.words([member[0] - R['far_m'], member[1], member[2]])))
+            time.sleep(2)
+            own = watch(ids[0], False)
+            control.append(dict(side=name, records=own[-2:]))
+            if own:
+                break
     text = log(0)
     res = PERCEIVE_RESOURCE_RX.findall(text)
     lines = perceive_lines(text)
     stim = [l for l in lines if l.startswith('PERCEIVE stimuli')]
     buckets = [b for b in (perceive_bucket(l) for l in stim) if b]
-    far_recs = [r for b in buckets for r in b['records'] if r['player'] == ids[1]]
     v.update(resource=res[:2], perceive_lines=lines[-8:], buckets=buckets[-4:], far_records=far_recs[-4:],
              made=[int(m.group(1)) for m in PERCEIVE_STIM_RX.finditer('\n'.join(stim))][-4:])
     check('perceive_resource_everlasting', any(float(life) == -1.0 for _, life, _ in res))
     check('perceive_stimulus_made', any(int(m.group(1)) >= 1 for m in PERCEIVE_STIM_RX.finditer('\n'.join(stim))))
-    check('perceive_far_body_in_player_channel', bool(far_recs))
-    check('perceive_far_body_stimulus_has_player_id', bool(far_recs) and all(r['id'] != NO_ACTOR for r in far_recs))
+    if control is not None and not any(c['records'] for c in control):
+        why = "the MULE noticed nobody: the host's own Sam at the same four spots gave no record either (see sides and control)"
+        live.skip('perceive_far_body_in_player_channel', why)
+        live.skip('perceive_far_body_stimulus_has_player_id', why)
+    else:
+        check('perceive_far_body_in_player_channel', bool(far_recs))
+        check('perceive_far_body_stimulus_has_player_id', bool(far_recs) and all(r['id'] != NO_ACTOR for r in far_recs))
     v['separation_m'] = seps
     check('perceive_separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
     v['far_m'] = far_m
@@ -1896,7 +1939,10 @@ def camp(ctx):
     if any_alert:
         gate_lines = [l for l in (new(0, ctx['marks']) + new(1, ctx['marks'])).splitlines() if 'a nearer Sam was not given the camp' in l]
         v['alert_gate_lines'] = gate_lines[-4:]
-        check('camp_alert_gate_logged', any('caution or alert' in l for l in gate_lines))
+        if gate_lines:
+            check('camp_alert_gate_logged', any('caution or alert' in l for l in gate_lines))
+        else:   # the gate only speaks when it refuses a nearer Sam
+            live.skip('camp_alert_gate_logged', 'no nearer Sam was ever refused the camp while it was alert: there was no hold to observe')
     else:
         live.skip('camp_alert_gate_logged', 'the camp was calm for the whole window: there was no alert hold to observe')
     if S['camp_return']:

@@ -328,7 +328,9 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
     s1_played_ids = {ev.lower() for ev, n in d1['played_events'].items() if n > 0}
     s0_played_ids = {ev.lower() for ev, n in d0['played_events'].items() if n > 0}
     matched_seeded = sorted((s0_sent_ids & SEED_ALLOWED_EVENTS) & (s1_played_ids & SEED_ALLOWED_EVENTS))
-    unapproved_played = sorted((s1_played_ids - s0_sent_ids) | (s0_played_ids - s1_sent_ids))
+    # Against everything the sender ever said, not this window: a sound sent just before it plays in it.
+    ever = lambda snap: {ev.lower() for ev, n in ((snap or {}).get('sent_events') or {}).items() if n > 0}
+    unapproved_played = sorted((s1_played_ids - ever(after0)) | (s0_played_ids - ever(after1)))
     reflected_events = sorted(s0_sent_ids & s0_played_ids)
     # The normal trampoline bypasses capture. If a replay reached the detour, record the attempt.
     # The capture unit test checks the fallback discards it. Window-wide hash overlap cannot trace an occurrence.

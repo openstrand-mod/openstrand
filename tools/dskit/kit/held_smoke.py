@@ -16,7 +16,8 @@ builder, coating spray, strand, ...) is REPORTED as the exact unsupported item/c
 other path is substituted. `HELD_SENDER_PAD` (pipe-separated pad lines) changes the draw for an item whose wheel
 position is known.
 
-`HELD_SHOTS=1` adds a D4 check while the equipped firearm and both bodies are still present. One copy fires through
+`HELD_SHOTS=1` adds a D4 check while the equipped firearm and both bodies are still present. It starts from the `full`
+save, moves both outdoors and draws the assault rifle (no shot leaves the handgun indoors). One copy fires through
 `pad.script`, and fresh per-copy counters must show capture, delivery and replay with no return echo. The mod's bounded
 `SHOTCAP`/`SHOTR` readouts then prove the tracer alignment: the replay origin is the shooter's drawn body root + the sent anchor
 in its yaw frame (the same call `prepare()` makes), checked offline by `shots_align.py`. The hit filter is not exercised: no
@@ -73,7 +74,13 @@ DEFAULT_SENDER_PAD = ['key 1 1000', 'key 1 2000 mouse 3000 2400', 'key 1+LMB 300
 MAX_OFFSET_M = 1.5
 MAX_BODY_DIST_M = 2.0
 AWAY = ('1385.8', '247.3', '150')
-SHOT_PAD = ['key RMB 1500', 'key RMB+LMB 1300', 'key RMB 300', 'wait 500']
+# The shot run that worked (2026-12-10: 15 of 15 rounds captured, relayed and replayed): the `full` save's assault rifle,
+# outdoors, loaded first, aimed a little up. ep3-28h's handgun in the distribution centre fires nothing.
+SHOT_BASELINE = ('full', '--only', 'manualsave16')
+SHOT_SENDER_PAD = ['key 1 1000', 'key 1 2000 mouse -3000 2400', 'key 1+LMB 300 mouse -3000 2400',
+                   'key 1 300 mouse -3000 2400', 'wait 1500']
+SHOT_AT = (('1145', '295', '165'), ('1185', '295', '165'))   # sender, receiver
+SHOT_PAD = ['key R 500', 'wait 1800', 'key RMB 1200 mouse 0 -280', 'key RMB+LMB 2400', 'key RMB 400', 'wait 500']
 SHOT_COUNTERS = re.compile(r'^SHOTS sent (\d+) heard (\d+) replayed (\d+) refused (\d+)\b', re.M)
 # The game's own body census (mod_runtime_presence.cpp `OTHERS near N connected C bodies made M shown D`). A sender who
 # moved away is `near 0` and his body is gone (`bodies made 0`). `connected` counts presence samples heard within 3 s
@@ -94,7 +101,8 @@ def expected_prop(item, cls):
 
 def sender_pad(env=os.environ):
     raw = env.get('HELD_SENDER_PAD', '').strip()
-    return [p.strip() for p in raw.split('|') if p.strip()] if raw else list(DEFAULT_SENDER_PAD)
+    return [p.strip() for p in raw.split('|') if p.strip()] if raw else \
+        list(SHOT_SENDER_PAD if env.get('HELD_SHOTS') == '1' else DEFAULT_SENDER_PAD)
 
 
 def parse_sending(text):
@@ -181,8 +189,16 @@ def run():
     report.update(shots_report(shots))
     sending = report['sender_transport'] = None
     try:
-        live.setup(configure)
+        live.setup(configure, baseline=SHOT_BASELINE if shots else ('ep3-28h',))
         live.require('both_see_each_other', all(shown(s) for s in (sender, receiver)))
+        if shots:
+            for s, at in zip((sender, receiver), SHOT_AT):
+                mark = len(log(s))
+                ds(s, 'cmd', 'puppet.ride', 'on'); ds(s, 'cmd', 'puppet.ride', 'goto', *at)
+                live.require(f'shots_outdoors_s{s}', bool(until(lambda: 'RIDE goto done' in log(s)[mark:], 60, 1)))
+            time.sleep(20)   # the ground and the game event after the move
+            live.require('shots_see_each_other_outdoors', all(shown(s, len(log(s))) for s in (sender, receiver)))
+            pad(sender, ['key W 800', 'wait 1500'])
         draw_mark = {s: len(log(s)) for s in (sender, receiver)}
         empty_mark = {s: len(log(s)) for s in (sender, receiver)}
 
