@@ -90,6 +90,9 @@ if cmd == 'launch':
         problems = fast.preflight(__import__('kitenv').W, [inst / 'redirect-data' / 'mod' / 'mod.dll'])
         if problems: raise SystemExit('fast timers: ' + '; '.join(problems))
         fast.switch_on(inst / 'redirect-data' / 'mod' / 'mod.json')
+    import addconfig   # DSKIT_ADD_CONFIG: features run together in a smoke that was written for one of them
+    added, kept = addconfig.apply(inst / 'redirect-data' / 'mod' / 'mod.json')
+    if added or kept: print('mod.json: added ' + json.dumps(added) + ', the smoke\'s own kept ' + json.dumps(kept), file=sys.stderr)
     import launch_instance
     from common import load_profile
     original = launch_instance.redirect_env
