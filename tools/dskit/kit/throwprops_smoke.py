@@ -757,13 +757,15 @@ def run():
     def locker_throwable(slot):
         """Guarded alternative source: exactly one exact Hematic Grenade (Lv. 1) out of the Private Locker, then the
         caller equips it with the same weapon wheel and exact local readback as the fabrication route."""
-        from ordertimers_native import NativeStop, open_terminal
+        from ordertimers_native import SENDERS, NativeStop, open_terminal
         from storyplay import ui as read_ui
 
         evidence = {}
         before = leave(slot)   # leave whatever the failed fabrication route left open
         try:
-            open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
+            # This smoke runs at the save's own facility, the DC south of Lake Knot City: keep its terminal.
+            open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,),
+                          sender=SENDERS['lake-knot-dc'])
         except NativeStop as failure:
             return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence}, leave=before)
         result = take_from_private_locker(lambda: read_ui(live.tag, slot),
@@ -778,7 +780,7 @@ def run():
         return result
 
     def fabricate_throwable(slot):
-        from ordertimers_native import NativeStop, open_terminal
+        from ordertimers_native import SENDERS, NativeStop, open_terminal
         from storyplay import fabricate
 
         if os.environ.get('THROWPROPS_LOCKER') == '1':
@@ -786,7 +788,9 @@ def run():
         else:
             evidence = {}
             try:
-                menu = open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
+                # This smoke runs at the save's own facility, the DC south of Lake Knot City: keep its terminal.
+                menu = open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,),
+                                     sender=SENDERS['lake-knot-dc'])
             except NativeStop as failure:
                 return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
             result = fabricate(live.tag, slot, '', FABRICATE_ITEM, terminal_menu=menu, exact_item=True)

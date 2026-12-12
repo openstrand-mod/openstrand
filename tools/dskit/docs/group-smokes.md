@@ -504,13 +504,22 @@ start request (0x33b80a0), which queues the order and runs no graph, so the time
 gets the countdown. The smoke does not force a start or a `SetCurTime` of its own: it names the missing stage and skips.
 
 **Opt-in native UI start (`ORDERTIMERS_START=native`).** The default stays the lab request. The opt-in path uses the
-game's own terminal UI at the order's confirmed sender, Lake Knot City Distribution Center, on the confirmed checkpoint
-`ep3-28h` (the read-only ordertimers census of 2026-12-11 read display no. 38's table state as Available there). The
-order table's Available state is not takeability: only the terminal's own order list decides what it offers, so the
-walk names the rows it actually saw. Both copies run the guarded sequence
+game's own terminal UI at the order's confirmed sender, Lake Knot City, on the confirmed checkpoint `ep3-28h` (the
+read-only ordertimers census of 2026-12-11 read display no. 38's table state as Available there). The order table's
+Available state is not takeability: only the terminal's own order list decides what it offers. A live walk of
+2026-12-12 found the Distribution Center south of Lake Knot City, the first fixture, holding only display nos. 36 and
+37, so the fixture moved to Lake Knot City itself. Both copies run the guarded sequence
 `Take on Orders` -> `Orders for Sam` -> the exact `[Order No. 38] Emergency Provisions Delivery: South KC` row ->
 summary -> Select -> `Accept Order(s)` -> Delivery Preparation -> `Head out?`. Every ENTER is taken only after the UI
 line names the exact row or the exact order; other rows are scanned past and never selected.
+
+The terminal position is static. `data/story/places.txt` has `lake-knot 200 2587.29 2013.84 208.63`, which is delivery
+point 225's WorldTransform in `ds/location/area02/225` (locator `dp_db_city_2e`; position 2587.294,2013.842,208.632,
+Orientation.Col0 (0,-1,0) = 270 degrees). The three delivery-base stances proven live in the kit (Capital Knot City,
+Port Knot City and the DC) stand 1.5-2.55 m from their point, within 35 degrees of its +Col0 axis and facing it, so
++Col0 is the approach side. The walk starts 2.2 m and 1.4 m along Lake Knot City's +Col0, with and without a nudge, then tries a bounded ring
+of seven directions at each radius. Every stance it visits, its nudge and the UI line are recorded, so one live run
+names the stance that opened the terminal.
 
 The scan is monotonic and bounded. A list row is remembered by its focus element and shown text; a repeated read of
 the last row is a stall (a dialog closing back or a key not yet applied), and a repeat of an earlier row is the

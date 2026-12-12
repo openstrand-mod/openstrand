@@ -54,12 +54,13 @@ GARAGE_TRUCK = dict(
     source='tools/dskit/kit/vehicles_smoke.py and parked_smoke.py WAYPOINTS, garage_accept.FIXTURE',
 )
 
-# The confirmed Lake Knot terminal stance and walk-in tries (lockers_smoke, ledgerplaces_smoke, ordertimers_native).
+# The confirmed Distribution Center south of Lake Knot City terminal stance and walk-in tries (lockers_smoke,
+# ledgerplaces_smoke, ordertimers_native SENDERS['lake-knot-dc']).
 TERMINAL = dict(
     key='lake-knot-dc',
     name='Lake Knot City Distribution Center',
     stance=(1052.25, 410.97, 143.63, 291.1),
-    source='ledgerplaces_smoke TERMINAL and ordertimers_native SENDER_TERMINAL',
+    source="ledgerplaces_smoke TERMINAL and ordertimers_native SENDERS['lake-knot-dc']",
 )
 TERMINAL_TRIES = (
     ((1052.25, 410.97, 143.63, 291.1), ''),

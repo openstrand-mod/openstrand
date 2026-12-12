@@ -2,6 +2,7 @@
 TIMERS line parsers, the premise/refusal decisions, the paired-timer verdicts, the server admission, the reader's
 timer/order decode on fake process memory, and registration in dskit."""
 import json
+import math
 import os
 import struct
 import subprocess
@@ -26,6 +27,7 @@ MOD_TIMERS = Path(__file__).resolve().parents[3] / 'mod' / 'ordertimers.h'
 MOD_LAYOUT = Path(__file__).resolve().parents[3] / 'mod' / 'gamelayout.h'
 MOD_ORDERS = Path(__file__).resolve().parents[3] / 'mod' / 'orders.cpp'
 MOD_OFFSETS = Path(__file__).resolve().parents[3] / 'mod' / 'game_offsets.md'
+PLACES = Path(__file__).resolve().parents[3] / 'data' / 'story' / 'places.txt'
 BASE = 0x140000000
 
 
@@ -113,8 +115,10 @@ class Plan(unittest.TestCase):
         self.assertFalse(info['writes_timers'])
         self.assertEqual(info['order'], dict(display=38, mission=0x10e, title=native.ORDER_TITLE,
                                             name='[URGENT] Emergency Provisions Delivery: South KC'))
-        self.assertEqual(info['sender_terminal']['name'], 'Lake Knot City Distribution Center')
-        self.assertEqual(info['sender_terminal']['stance'], [1052.25, 410.97, 143.63, 291.1])
+        self.assertEqual(info['sender_terminal']['name'], 'Lake Knot City')
+        self.assertEqual(info['sender_terminal']['key'], 'lake-knot')
+        self.assertEqual(info['sender_terminal']['goal'], [2587.29, 2013.84, 208.63])
+        self.assertEqual(info['sender_terminal']['stance'], [2587.29, 2011.64, 208.63, 90.0])
         self.assertEqual(info['checkpoint']['save'], 'ep3-28h')
         self.assertIn('exact Order No. 38 + full title', info['guards'])
         self.assertEqual(info['page_keys'], list(native.TAB_KEYS))
@@ -122,7 +126,9 @@ class Plan(unittest.TestCase):
         self.assertTrue(any('press RB' in command for command in info['commands']))
         self.assertTrue(any('Accept Order(s)' in command for command in info['commands']))
         self.assertTrue(any('orders for Sam' in step or 'Orders for Sam' in step for step in info['steps']))
+        self.assertTrue(any('Lake Knot City' in step and 'walk-in search' in step for step in info['steps']))
         self.assertTrue(any('native UI start' in step for step in native_plan['steps']))
+        self.assertTrue(any('Lake Knot City' in step and 'walk-in search' in step for step in native_plan['steps']))
         self.assertFalse(any("'puppet.cargo', 'order'" in command for command in info['commands']))
         for unsafe in ('setElapsed', 'WriteProcessMemory', 'SetCurTime', 'TIMERS set', 'TIMERS hold'):
             self.assertNotIn(unsafe, ' '.join(info['commands']))
@@ -374,6 +380,11 @@ def native_line(menu='Mission', focus='', text='', dialog='none', dialogtext='',
     return line
 
 
+def _offset_direction(goal, stance):
+    """The compass direction from GOAL to STANCE, as the kit's `puppet.ride place` headings use it."""
+    return round(math.degrees(math.atan2(stance[1] - goal[1], stance[0] - goal[0])) % 360, 1)
+
+
 ORDER = dict(key='order-38', mission=0x10e, display=38, name='[URGENT] Emergency Provisions Delivery: South KC',
              title='Emergency Provisions Delivery: South KC')
 STARTING = native_line(menu='unknown', focus='', text='', flags='Loading')
@@ -546,11 +557,51 @@ class NativeFlow(unittest.TestCase):
         self.assertEqual(caught.exception.kind, 'cancel_dialog')
 
     def test_terminal_metadata_names_the_confirmed_sender_and_checkpoint(self):
-        self.assertEqual(native.SENDER_TERMINAL['name'], 'Lake Knot City Distribution Center')
-        self.assertEqual(native.SENDER_TERMINAL['stance'], (1052.25, 410.97, 143.63, 291.1))
+        sender = native.SENDER_TERMINAL
+        self.assertEqual((sender['key'], sender['name']), ('lake-knot', 'Lake Knot City'))
+        self.assertEqual(sender['goal'], (2587.29, 2013.84, 208.63))
+        self.assertEqual(sender['stance'], (2587.29, 2011.64, 208.63, 90.0))
+        self.assertEqual(sender['front_deg'], 270.0)
+        # The Distribution Center south of Lake Knot City stays a named sender, with its own proven tries.
+        self.assertEqual(native.SENDERS['lake-knot-dc']['stance'], (1052.25, 410.97, 143.63, 291.1))
         self.assertEqual(native.CHECKPOINT['save'], 'ep3-28h')
         self.assertIn('2026-12-11', native.CHECKPOINT['source'])
         self.assertIn('ep3-28h', native.CHECKPOINT['source'])
+
+    @unittest.skipUnless(PLACES.exists(), 'the data checkout is not here')
+    def test_sender_goal_matches_the_places_table(self):
+        line = next(row for row in PLACES.read_text().splitlines()
+                    if row.split('#', 1)[0].split()[:1] == ['lake-knot'])
+        fields = line.split('#', 1)[0].split()
+        self.assertEqual(int(fields[1]), 200)   # the central region ep3-28h loads
+        self.assertEqual(tuple(round(float(value), 2) for value in fields[2:5]),
+                         native.LAKE_KNOT_CITY['goal'])
+
+    def test_order_38_resolves_to_the_lake_knot_city_sender(self):
+        self.assertIs(native.sender_for({'sender': 'lake-knot'}), native.LAKE_KNOT_CITY)
+        self.assertIs(native.sender_for({}), native.SENDER_TERMINAL)
+        self.assertIs(native.sender_for({'sender': 'lake-knot-dc'}), native.LAKE_KNOT_DC)
+        with self.assertRaises(ValueError):
+            native.sender_for({'sender': 'not-a-terminal'})
+
+    def test_terminal_search_is_derived_from_the_delivery_point_and_bounded(self):
+        sender = native.LAKE_KNOT_CITY
+        tries = native.terminal_tries(sender)
+        self.assertLessEqual(len(tries), native.MAX_TERMINAL_TRIES)
+        # The first try is the statically derived stance: 2.2 m along the delivery point's +Col0 (270 deg).
+        self.assertEqual(tries[0], (sender['stance'], ''))
+        self.assertEqual(_offset_direction(sender['goal'], sender['stance']), 270.0)
+        spots = {spot for spot, _ in tries}
+        self.assertEqual(len(spots), 2 * 8)   # two radii, eight directions (the front one has a nudge twin)
+        for spot, _ in tries:
+            distance = math.hypot(spot[0] - sender['goal'][0], spot[1] - sender['goal'][1])
+            self.assertIn(round(distance, 1), native.STANCE_RADII)
+            want = math.degrees(math.atan2(sender['goal'][1] - spot[1], sender['goal'][0] - spot[0])) % 360
+            self.assertLess(abs((spot[3] - want + 180) % 360 - 180), 0.2, spot)
+        # The DC keeps its four explicitly proven tries.
+        dc = native.SENDERS['lake-knot-dc']
+        self.assertEqual(native.terminal_tries(dc), dc['tries'])
+        self.assertEqual(len(dc['tries']), 4)
 
     def test_real_mission_rows_open_their_select_dialog_and_accept_only_that_order(self):
         flow = native.GuardedOrderFlow(ORDER)
@@ -663,6 +714,37 @@ class NativeFlow(unittest.TestCase):
         self.assertEqual((accepted['action'], flow.phase), ('accept', 'accept'))
         flow.force_accept_guard(REAL_LIST_38)
 
+    def test_open_terminal_records_every_attempt_and_stops_bounded(self):
+        live = SilentTerminalLive()
+        tries = (((2587.29, 2011.64, 208.63, 90.0), ''),
+                 ((2587.29, 2012.44, 208.63, 90.0), 'key W 250;wait 800'))
+        with mock.patch.object(native, 'terminal_tries', lambda sender: tries), \
+             mock.patch.object(native.time, 'sleep', lambda seconds: None):
+            evidence = {}
+            with self.assertRaises(native.NativeStop) as caught:
+                native.open_terminal(live, 0, evidence)
+        self.assertEqual(caught.exception.kind, 'terminal_not_open')
+        attempts = caught.exception.evidence['attempts']
+        self.assertEqual([a['stance'] for a in attempts], [list(spot) for spot, _ in tries])
+        self.assertEqual([a['nudge'] for a in attempts], [nudge for _, nudge in tries])
+        self.assertTrue(all(a['ui'] == live.LINE for a in attempts))
+        self.assertIn('Lake Knot City', str(caught.exception))
+        self.assertEqual(live.pads[-1], ['tap ESC', 'wait 1500'])
+        self.assertEqual(len(live.ds_calls), len(tries))
+
+    def test_open_terminal_names_the_stance_that_opened_it(self):
+        live = OpeningTerminalLive()
+        spot = (2587.29, 2011.64, 208.63, 90.0)
+        with mock.patch.object(native, 'terminal_tries', lambda sender: ((spot, ''),)), \
+             mock.patch.object(native.time, 'sleep', lambda seconds: None):
+            evidence = {}
+            menu = native.open_terminal(live, 0, evidence)
+        self.assertEqual(menu, FIRST)
+        self.assertEqual(evidence['terminal_try'], 0)
+        self.assertEqual(evidence['terminal']['name'], 'Lake Knot City')
+        self.assertEqual(evidence['terminal_attempts'],
+                         [dict(attempt=0, stance=list(spot), nudge='', place='', ui=FIRST)])
+
     def test_ui_fields_reads_the_dialog_text(self):
         fields = native.ui_fields(REAL_SELECT_38)
         self.assertEqual((fields['menu'], fields['focus_id'], fields['dialog']),
@@ -707,6 +789,35 @@ class SequenceLive(ScriptedLive):
         return None
 
 
+class SilentTerminalLive:
+    """A live whose terminal never opens: every read stays a line without TerminalOperation."""
+    LINE = native_line(menu='-', focus='', text='', dialog='none', flags='Cutscene')
+
+    def __init__(self):
+        self.pads, self.ds_calls = [], []
+
+    def ds(self, slot, *args, timeout=600):
+        self.ds_calls.append((slot, args))
+        return ''
+
+    def pad_done(self, slot, lines, timeout=60):
+        self.pads.append(list(lines))
+        return 'PAD script finished'
+
+    def ui(self, slot):
+        return self.LINE
+
+    def wait_ui(self, slot, predicate, timeout, step=.25):
+        return self.LINE if predicate(self.LINE) else None
+
+
+class OpeningTerminalLive(SilentTerminalLive):
+    """A live whose first terminal open already shows the main menu."""
+
+    def wait_ui(self, slot, predicate, timeout, step=.25):
+        return FIRST if predicate(FIRST) else None
+
+
 class Preparation(unittest.TestCase):
     def test_preparation_reaches_head_out_through_the_known_states(self):
         live = ScriptedLive([LIST_38, HEAVY, BAGGAGE, ACTION, BAGGAGE, HEAD_OUT])
@@ -742,7 +853,7 @@ class NativeDriver(unittest.TestCase):
         self.assertEqual(evidence['flow']['rows'][0]['focus'], 'lst_item_mission_list#0')
         self.assertEqual(evidence['prep']['steps'][-1], 'head_out')
         self.assertTrue(any(args[:3] == ('cmd', 'puppet.ride', 'place') for slot, args in live.ds_calls))
-        self.assertIn((1, ('cmd', 'puppet.ride', 'place', '1057.25', '413.97', '143.63', '291.1')), live.ds_calls)
+        self.assertIn((1, ('cmd', 'puppet.ride', 'place', '2592.29', '2014.64', '208.63', '90.0')), live.ds_calls)
 
     def test_accept_order_presses_the_shoulder_button_to_page_a_wrapped_list(self):
         live = SequenceLive([STARTING, FIRST, REAL_ORDERS_FOR_SAM_DESCRIPTION, REAL_LIST_36, REAL_LIST_37,
@@ -812,6 +923,31 @@ def page_problems():
         [f'the exact order on the next tab became {verdict["action"]}/{flow.phase}']
 
 
+def sender_problems():
+    """The protection the wrong-terminal mutant must break: order 38 walks to Lake Knot City's own delivery base."""
+    sender = native.sender_for({'sender': native.DEFAULT_SENDER})
+    want = native.LAKE_KNOT_CITY
+    if all(sender.get(key) == want.get(key) for key in ('key', 'name', 'goal', 'stance', 'front_deg')):
+        return []
+    return [f'order 38 resolves to {sender.get("name")}']
+
+
+def search_problems(sender):
+    """The protection the far/unfaced stance mutants must break: every walk-in spot is close to and faces the point."""
+    problems = []
+    tries = native.terminal_tries(sender)
+    if len(tries) > native.MAX_TERMINAL_TRIES:
+        problems.append(f'{len(tries)} tries exceed {native.MAX_TERMINAL_TRIES}')
+    for spot, _ in tries:
+        distance = math.hypot(spot[0] - sender['goal'][0], spot[1] - sender['goal'][1])
+        if not 1.0 <= distance <= native.MAX_STANCE_M:
+            problems.append(f'{spot} is {distance:.1f} m from the delivery point')
+        want = math.degrees(math.atan2(sender['goal'][1] - spot[1], sender['goal'][0] - spot[0])) % 360
+        if abs((spot[3] - want + 180) % 360 - 180) > 0.2:
+            problems.append(f'{spot} does not face the delivery point')
+    return problems
+
+
 class NativeMutants(unittest.TestCase):
     def test_the_dialog_identity_mutant_is_caught(self):
         self.assertEqual(wrong_dialog_problems(), [])
@@ -827,6 +963,23 @@ class NativeMutants(unittest.TestCase):
         self.assertEqual(page_problems(), [])
         with mock.patch.object(native, 'TAB_KEYS', ()):
             self.assertNotEqual(page_problems(), [], 'a mutant that never pages the list survived')
+
+    def test_the_wrong_terminal_mutant_is_caught(self):
+        self.assertEqual(sender_problems(), [])
+        with mock.patch.dict(native.SENDERS, {'lake-knot': native.LAKE_KNOT_DC}):
+            self.assertNotEqual(sender_problems(), [], 'a mutant that walks to the DC terminal survived')
+
+    def test_the_far_stance_mutant_is_caught(self):
+        self.assertEqual(search_problems(native.LAKE_KNOT_CITY), [])
+        far = native.stance_at(native.LAKE_KNOT_CITY['goal'], 50.0, 270.0)
+        with mock.patch.object(native, 'terminal_tries', lambda sender: ((far, ''),)):
+            self.assertNotEqual(search_problems(native.LAKE_KNOT_CITY), [], 'a stance 50 m away survived')
+
+    def test_the_unfaced_stance_mutant_is_caught(self):
+        self.assertEqual(search_problems(native.LAKE_KNOT_CITY), [])
+        away = (2587.29, 2011.64, 208.63, 270.0)   # the point is at +Y, i.e. 90 deg
+        with mock.patch.object(native, 'terminal_tries', lambda sender: ((away, ''),)):
+            self.assertNotEqual(search_problems(native.LAKE_KNOT_CITY), [], 'a stance facing away survived')
 
 
 class FakeMemory:

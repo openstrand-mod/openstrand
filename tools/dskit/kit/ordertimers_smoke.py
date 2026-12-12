@@ -18,7 +18,9 @@ party (that party is only for standard orders); both copies therefore start it t
 
 The default baseline `ep3-28h` reads this order's table state as Available. That state is not takeability: only the
 sender terminal's own list decides what it offers (a live walk found the table Available for an order the terminal
-did not list). `ORDERTIMERS_SAVE` selects another baseline (`NAME` or `NAME --only SAVE`). The smoke reads both order
+did not list). The opt-in native start walks to Lake Knot City, the order's actual sender: the Distribution Center
+south of Lake Knot City held only display nos. 36 and 37 (live, 2026-12-12). `ORDERTIMERS_SAVE` selects another
+baseline (`NAME` or `NAME --only SAVE`). The smoke reads both order
 tables and timer managers before it requests the order.
 If the order is unavailable, the timer never appears, or its countdown stays StandBy, paused or ended, the smoke
 records a read-only census (both games' timer managers and their `TIMERS` lines, the order rows, the
@@ -79,7 +81,7 @@ TIMED_ORDERS = {
         key='order-38', mission=0x10e, display=38, limit_s=1200.0,
         name='[URGENT] Emergency Provisions Delivery: South KC',
         title='Emergency Provisions Delivery: South KC',
-        sender='lake-knot-dc', checkpoint='ep3-28h',
+        sender='lake-knot', checkpoint='ep3-28h',
         source='private research order book (2026-12-05): display no. 38 maps to native mission 0x10e'),
 }
 DEFAULT_ORDER = 'order-38'
@@ -112,10 +114,10 @@ def settings():
         raise ValueError('ORDERTIMERS_START: lab (the default, puppet.cargo order) or native (the guarded terminal UI)')
     if start_mode == 'native':
         confirmed = native.CHECKPOINT['save']
+        sender = native.sender_for(order)
         if baseline != [confirmed]:
             raise ValueError(f'ORDERTIMERS_START=native needs the confirmed checkpoint {confirmed} '
-                             f'(ORDERTIMERS_SAVE={confirmed}); {native.SENDER_TERMINAL["name"]} is the order\'s '
-                             'confirmed terminal')
+                             f'(ORDERTIMERS_SAVE={confirmed}); {sender["name"]} is the order\'s confirmed terminal')
     stagger = float(os.environ.get('ORDERTIMERS_STAGGER_S', '3'))
     observe = float(os.environ.get('ORDERTIMERS_OBSERVE_S', '12'))
     tolerance = float(os.environ.get('ORDERTIMERS_TOLERANCE_S', '1'))
@@ -149,6 +151,7 @@ def settings():
 def plan_extra():
     s = settings()
     o = s['order']
+    sender = native.sender_for(o)
     native_ui = s['start_mode'] == 'native'
     start_steps = [
         'leader (s0): puppet.cargo order 270 through the game\'s own start request; wait for Progress',
@@ -157,8 +160,9 @@ def plan_extra():
     ]
     if native_ui:
         start_steps = [
-            f'leader (s0): native UI start at {native.SENDER_TERMINAL["name"]} (stance '
-            f'{", ".join(str(v) for v in native.SENDER_TERMINAL["stance"])}); hold F and verify TerminalOperation',
+            f'leader (s0): native UI start at {sender["name"]} (stance '
+            f'{", ".join(str(v) for v in sender["stance"])}, then a bounded observed walk-in search '
+            f'from {", ".join(str(v) for v in sender["goal"])}); hold F and verify TerminalOperation',
             'leader (s0): guarded Take on Orders -> Orders for Sam; scan for the exact [Order No. 38] '
             f'{native.ORDER_TITLE} row (never another row), summary -> Select -> Accept Order(s) -> Head out',
             'leader (s0): verify native order 0x10e is Progress and no other order became Progress; otherwise skip',
@@ -171,11 +175,12 @@ def plan_extra():
                 order=dict(key=o['key'], mission=o['mission'], mission_hex=format(o['mission'], 'X'),
                            display=o['display'], limit_s=o['limit_s'], name=o['name'], source=o['source']),
                 native=dict(enabled=native_ui, writes_timers=False,
-                            sender_terminal=dict(native.SENDER_TERMINAL),
+                            sender_terminal=dict(sender),
                             checkpoint=dict(native.CHECKPOINT),
                             order=dict(display=o['display'], mission=o['mission'], title=native.ORDER_TITLE,
                                        name=o['name']),
-                            steps=['hold F at the confirmed terminal and verify TerminalOperation',
+                            steps=[f'hold F at the {sender["name"]} delivery terminal (bounded walk-in search '
+                                   'from the static delivery point) and verify TerminalOperation',
                                    'Take on Orders -> Orders for Sam',
                                    'scan the list monotonically for the exact [Order No. 38] title and verify '
                                    'number+title before ENTER; a repeated row is a positive wrap, then page the '
@@ -808,7 +813,7 @@ def run():
                 before_note = len(before.get('entries') or {})
             except Exception as error:   # evidence, never a reason to skip the guarded exact-order checks
                 before_note = repr(error)[-300:]
-            evidence = dict(slot=slot, start_mode='native', sender=dict(native.SENDER_TERMINAL),
+            evidence = dict(slot=slot, start_mode='native', sender=dict(native.sender_for(s['order'])),
                             checkpoint=dict(native.CHECKPOINT), all_orders_before=before_note)
             try:
                 result = native.accept_order(live, slot, s['order'],

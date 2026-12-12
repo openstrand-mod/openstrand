@@ -8,11 +8,21 @@ mission graph, so the game's mission event timer stays StandBy and the smoke can
 Delivery Preparation -> Head out. Nothing here writes a timer, game memory or an order state: every input goes through
 the mod's pad scripts and every decision is read back from the UI line first.
 
-Only the confirmed sender and checkpoint are used. The order book puts the order's start at Lake Knot City
-Distribution Center (PPX source, 2026-12-05), and ep3-28h is the checkpoint whose read-only census (2026-12-11) read
-display no. 38's table state as Available. That table state is not takeability: a live walk on 2026-12-12 found the
-terminal's Orders-for-Sam list holding only display nos. 36 and 37, so this walk names what it actually saw instead of
-assuming the order is offered. The caller refuses any other baseline before it launches a game.
+The sender. Order 38 starts at Lake Knot City, not at the Distribution Center south of Lake Knot City that the first
+fixture used: a live walk on 2026-12-12 found that terminal's Orders-for-Sam list holding only display nos. 36 and 37.
+Lake Knot City's terminal is read statically from the game's own data: `data/story/places.txt` has
+`lake-knot 200 2587.29 2013.84 208.63`, and delivery point 225's WorldTransform (`ds/location/area02/225`, build
+13300582) is position 2587.294,2013.842,208.632 with Orientation.Col0 (0,-1,0) = 270 degrees. The kit's three
+delivery-base stances that are proven live (Capital Knot City, Port Knot City and the DC) stand 1.5-2.55 m from their
+delivery point, within 35 degrees of its +Col0 axis and facing it, so +Col0 is the terminal's approach side. The walk
+starts 2.2 m and 1.4 m along Lake Knot City's +Col0, with and without a nudge, then tries a bounded ring of seven
+directions at each radius; every stance it visits is recorded, so one live run pins the terminal. ep3-28h loads in
+area 200, the region Lake Knot City is in, so `puppet.ride place` reaches it.
+
+Only the confirmed checkpoint is used. ep3-28h is the checkpoint whose read-only census (2026-12-11) read display no.
+38's table state as Available. That table state is not takeability: a live walk on 2026-12-12 found the DC's
+Orders-for-Sam list holding only display nos. 36 and 37, so this walk names what it actually saw instead of assuming
+the order is offered. The caller refuses any other baseline before it launches a game.
 
 Guards. A selection is made only when the UI line names the exact order (its `Order No. 38` marker and its full title)
 or the exact known menu row (`Take on Orders`, `Orders for Sam`). Any other list row is scanned past, never selected.
@@ -39,6 +49,7 @@ through the same dialog. A dialog speaking for another order (or naming none whe
 with ESC and the next row is opened. The load-bearing `Accept Order(s)` click then requires the row verified from its
 dialog (or its own text) to still be focused.
 """
+import math
 import re
 import time
 
@@ -48,21 +59,80 @@ ORDER_NAME = '[URGENT] Emergency Provisions Delivery: South KC'
 ORDER_TITLE = 'Emergency Provisions Delivery: South KC'
 ORDER_SOURCE = 'private research order book (2026-12-05): display no. 38 maps to native mission 0x10e'
 
-# The confirmed sender terminal. Coordinates are the kit's Lake Knot terminal stance (lockers_smoke/ledgerplaces_smoke),
-# which is also where ep3-28h loads the porter facing the terminal. The four tries are the same walk-in sequence those
-# smokes use: place, optional nudge, then a 2 s F hold.
-SENDER_TERMINAL = dict(
+# Static delivery-point geometry, read-only from the game's archives (build 13300582), ds/location/area02/NNN:
+#   225 Lake Knot City:             position 2587.294, 2013.842, 208.632; Orientation.Col0 (0,-1,0) = 270 deg
+#   226 DC south of Lake Knot City: position 1054.342,  409.506, 143.632; Col0 (-1,0,0) = 180 deg
+# The kit's three live delivery-base stances stand 1.5-2.55 m from their point, within 35 deg of its +Col0 axis and
+# facing it, so +Col0 is the approach side. A stance is placed on that side at a proven offset and faces the point.
+STANCE_RADII = (2.2, 1.4)
+STANCE_OFFSETS = (-45, 45, -90, 90, -135, 135, 180)
+MAX_TERMINAL_TRIES = 20
+MAX_STANCE_M = 3.0
+
+
+def stance_at(goal, radius, angle_deg):
+    """A stance RADIUS metres from GOAL at ANGLE_DEG, facing the point (the game's heading convention, as the kit's
+    live stances use it), at the goal's own ground height."""
+    angle = math.radians(angle_deg)
+    x, y = round(goal[0] + radius * math.cos(angle), 2), round(goal[1] + radius * math.sin(angle), 2)
+    heading = round(math.degrees(math.atan2(goal[1] - y, goal[0] - x)) % 360, 1)
+    return (x, y, round(goal[2], 2), heading)
+
+
+def terminal_tries(sender):
+    """The bounded walk-in spots for SENDER: the two proven offsets on its +Col0 (approach) side, with and without
+    the W nudge, then a ring of seven directions at each radius. Every spot faces the delivery point and is within
+    MAX_STANCE_M of it; the list is deterministic and at most MAX_TERMINAL_TRIES long."""
+    if sender.get('tries'):
+        return tuple(sender['tries'])
+    goal, front = sender['goal'], float(sender['front_deg'])
+    tries = []
+    for radius in STANCE_RADII:
+        spot = stance_at(goal, radius, front)
+        tries.append((spot, ''))
+        tries.append((spot, 'key W 250;wait 800'))
+        for offset in STANCE_OFFSETS:
+            tries.append((stance_at(goal, radius, front + offset), ''))
+    return tuple(tries)
+
+
+# Lake Knot City's delivery base: the order 38 sender. Place and optional nudge, then the 2 s F hold, are the same
+# walk-in sequence the kit's other terminal smokes use.
+LAKE_KNOT_CITY = dict(
+    key='lake-knot', name='Lake Knot City',
+    goal=(2587.29, 2013.84, 208.63), front_deg=270.0,
+    stance=(2587.29, 2011.64, 208.63, 90.0),
+    source="data/story/places.txt lake-knot (delivery base) and delivery point 225 (locator dp_db_city_2e) "
+           'WorldTransform (ds/location/area02/225, build 13300582); area 200 is the region ep3-28h loads')
+# The Distribution Center south of Lake Knot City: the first fixture. Its own Mission list holds only display nos. 36
+# and 37 (live, 2026-12-12), so it cannot take order 38; kept as a named sender and as the recorded wrong terminal.
+LAKE_KNOT_DC = dict(
     key='lake-knot-dc', name='Lake Knot City Distribution Center',
+    goal=(1054.34, 409.51, 143.63), front_deg=180.0,
     stance=(1052.25, 410.97, 143.63, 291.1),
-    source='private research order book (2026-12-05, PPX start facility) and the kit Lake Knot terminal stance')
+    tries=(
+        ((1052.25, 410.97, 143.63, 291.1), ''),
+        ((1052.25, 410.97, 143.63, 291.1), 'key W 250;wait 800'),
+        ((1052.25, 410.97, 143.63, 324.5), ''),
+        ((1052.25, 410.97, 143.63, 324.5), 'key W 250;wait 800'),
+    ),
+    source='private research order book (2026-12-05, PPX start facility) and the kit Lake Knot terminal stance; '
+           'its Mission list holds only display nos. 36 and 37 (live, 2026-12-12)')
+SENDERS = {sender['key']: sender for sender in (LAKE_KNOT_CITY, LAKE_KNOT_DC)}
+DEFAULT_SENDER = LAKE_KNOT_CITY['key']
+SENDER_TERMINAL = SENDERS[DEFAULT_SENDER]
 CHECKPOINT = dict(save='ep3-28h',
                   source='read-only ordertimers census (2026-12-11): ep3-28h offers display no. 38 as Available')
-TERMINAL_TRIES = (
-    ((1052.25, 410.97, 143.63, 291.1), ''),
-    ((1052.25, 410.97, 143.63, 291.1), 'key W 250;wait 800'),
-    ((1052.25, 410.97, 143.63, 324.5), ''),
-    ((1052.25, 410.97, 143.63, 324.5), 'key W 250;wait 800'),
-)
+
+
+def sender_for(order):
+    """The SENDER of ORDER by its `sender` key, or the default sender when the order names none. An unknown key is
+    refused: walking to a guessed terminal would not be a guarded action."""
+    key = (order or {}).get('sender') or DEFAULT_SENDER
+    if key not in SENDERS:
+        raise ValueError(f'unknown sender {key!r} (known: {", ".join(sorted(SENDERS))})')
+    return SENDERS[key]
+
 
 TAKE_ORDERS = 'take on orders'
 ORDERS_FOR_SAM = 'orders for sam'
@@ -651,21 +721,23 @@ def next_ui(live, slot, previous, timeout):
     return changed or live.ui(slot)
 
 
-def open_terminal(live, slot, evidence=None, aside=()):
-    """Open the confirmed sender terminal and return its main-menu UI line.
+def open_terminal(live, slot, evidence=None, aside=(), sender=None):
+    """Open SENDER's terminal (default SENDER_TERMINAL) and return its main-menu UI line.
 
     ASIDE copies are put 4 m off first, as storyplay.open_terminal does, so two bodies do not push each other off the
-    terminal. Each try is the kit's known Lake Knot sequence (place, optional nudge, 2 s F hold); a try that opens
-    something else is closed with ESC before the next one. Raises NativeStop with every try's line."""
+    terminal. Each try is the kit's known walk-in sequence (place, optional nudge, 2 s F hold); a try that opens
+    something else is closed with ESC before the next one. Every try's stance, nudge and UI line is recorded in the
+    evidence, so one live run names the stance that opened the terminal. Raises NativeStop with every attempt."""
     evidence = evidence if evidence is not None else {}
-    stance = SENDER_TERMINAL['stance']
+    sender = sender or SENDER_TERMINAL
+    stance = sender['stance']
     for other in aside:
         live.ds(other, 'cmd', 'puppet.ride', 'place', str(stance[0] + 4 + int(other)), str(stance[1] + 3),
                 str(stance[2]), str(stance[3]))
         time.sleep(2)
-    tries = []
-    for index, (spot, nudge) in enumerate(TERMINAL_TRIES):
-        live.ds(slot, 'cmd', 'puppet.ride', 'place', *[str(value) for value in spot])
+    attempts = []
+    for index, (spot, nudge) in enumerate(terminal_tries(sender)):
+        placed = live.ds(slot, 'cmd', 'puppet.ride', 'place', *[str(value) for value in spot])
         time.sleep(4)
         lines = ['tap C', 'wait 800', 'tap C', 'wait 800']
         if nudge:
@@ -673,15 +745,19 @@ def open_terminal(live, slot, evidence=None, aside=()):
         lines += ['key F 2000', 'wait 3500']
         live.pad_done(slot, lines, timeout=60)
         line = live.wait_ui(slot, lambda state: bool(state) and 'TerminalOperation' in state, 12)
-        tries.append((line or live.ui(slot))[:500])
+        shown = (line or live.ui(slot))[:500]
+        attempts.append(dict(attempt=index, stance=list(spot), nudge=nudge,
+                             place=(placed or '')[-300:], ui=shown))
         if line:
             menu = live.wait_ui(slot, lambda state: 'TerminalOperation' in state and 'ui_device_menu_view' in state, 180)
             if menu:
-                evidence.update(terminal_try=index, terminal_ui=menu[:500], terminal=dict(SENDER_TERMINAL))
+                evidence.update(terminal_try=index, terminal_ui=menu[:500], terminal=dict(sender),
+                                terminal_attempts=attempts)
                 return menu
         live.pad_done(slot, ['tap ESC', 'wait 1500'], timeout=20)
-    raise NativeStop('terminal_not_open', 'the confirmed Lake Knot terminal did not open',
-                     dict(tries=tries, stance=list(stance), terminal=dict(SENDER_TERMINAL)))
+    raise NativeStop('terminal_not_open', f'the confirmed {sender["name"]} terminal did not open',
+                     dict(attempts=attempts, tries=[attempt['ui'] for attempt in attempts],
+                          stance=list(stance), terminal=dict(sender)))
 
 
 def prepare_after_accept(live, slot, order, limit=60, verified_focus=None):
@@ -780,9 +856,10 @@ def accept_order(live, slot, order, read_order=None, aside=(), max_seconds=240.0
     READ_ORDER(slot) returns the order table row just before the Accept click; the row must be Available. The Accept
     click itself is guarded by `force_accept_guard`. Raises NativeStop for every missing state."""
     evidence = dict(evidence or {})
+    sender = sender_for(order)
     evidence.update(order=dict(key=order.get('key'), display=order['display'], mission=order['mission'],
-                               name=order['name'], sender=dict(SENDER_TERMINAL), checkpoint=dict(CHECKPOINT)))
-    line = open_terminal(live, slot, evidence, aside=aside)
+                               name=order['name'], sender=dict(sender), checkpoint=dict(CHECKPOINT)))
+    line = open_terminal(live, slot, evidence, aside=aside, sender=sender)
     flow = GuardedOrderFlow(order)
     steps = []
     deadline = time.monotonic() + max_seconds
