@@ -769,10 +769,11 @@ def open_terminal(live, slot, evidence=None, aside=(), sender=None):
                           stance=list(stance), terminal=dict(sender)))
 
 
+HEAD_OUT_TRANSITION_WAITS = 60   # 2 s reads after a Head out that kept the terminal open (its cutscene)
 MAX_HEAD_OUTS = 3   # Head out OK presses in one preparation (a retrieved vehicle can bring Baggage back once)
 
 
-def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_focus=None):
+def prepare_after_accept(live, slot, order, limit=150, verified_focus=None, also_focus=None):
     """From the order list (exact order selected) to 'Head out?' OK, as storyplay.after_accept, with the order guard.
 
     The Accept Order(s) click and the preparation menus are only pressed on the known UI states. A focused Mission row
@@ -792,8 +793,16 @@ def prepare_after_accept(live, slot, order, limit=60, verified_focus=None, also_
         menu, focus, dialog, text = fields['menu'], fields['focus'], fields['dialog'], fields['text']
         if 'TerminalOperation' not in (line or '') or menu in ('', 'unknown'):
             # A page transition can show an empty/unknown menu for a tick; only a terminal that stays gone is a stop.
+            # After a Head out that did not close the terminal the game plays a terminal cutscene first
+            # (b7-headout8: TerminalOperation+Cutscene, menu unknown, over 28 s; b7-wait7 then showed Baggage again).
+            if 'head_out' in done and line and 'TerminalOperation' not in line and 'UI state: ' in line:
+                done.append('terminal_closed')   # the post-Head-out transition ended in the world
+                return dict(ok=True, steps=done, seen=seen[-12:])
             unknown += 1
-            if unknown > MAX_PREP_UNKNOWN:
+            if 'head_out' in done and 'TerminalOperation' in (line or ''):
+                if unknown > HEAD_OUT_TRANSITION_WAITS:
+                    return stop('head_out_transition', 'the terminal stayed in its post-Head-out transition')
+            elif unknown > MAX_PREP_UNKNOWN:
                 return stop('preparation_left_terminal', 'the terminal closed before Head out')
             live.pad_done(slot, ['wait 2000'], timeout=15)
             done.append('wait:terminal_transition')

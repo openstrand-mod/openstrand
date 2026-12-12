@@ -905,6 +905,20 @@ class Preparation(unittest.TestCase):
         self.assertEqual((result['ok'], result['kind']), (False, 'head_out_returned'))
         self.assertEqual(result['steps'].count('head_out'), native.MAX_HEAD_OUTS)
 
+    def test_the_post_head_out_terminal_cutscene_is_waited_out(self):
+        # b7-headout8: after Head out the terminal showed TerminalOperation+Cutscene with no menu for over 28 s.
+        cut = ('UI state: menu flags=TerminalOperation+Cutscene page=unknown world=1 item=unknown menu=unknown '
+               'focus=unknown dialog=unknown')
+        live = ScriptedLive([BAGGAGE, ACTION, BAGGAGE, HEAD_OUT] + [cut] * 20 + [BAGGAGE, ACTION, BAGGAGE, HEAD_OUT]
+                            + [cut] * 3 + [IN_WORLD])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['steps'].count('head_out'), 2)
+        self.assertEqual(result['steps'][-1], 'terminal_closed')
+        live = ScriptedLive([BAGGAGE, ACTION, BAGGAGE, HEAD_OUT, cut])
+        result = native.prepare_after_accept(live, 0, ORDER)
+        self.assertEqual((result['ok'], result['kind']), (False, 'head_out_transition'))
+
     def test_preparation_refuses_a_mission_row_for_another_order(self):
         live = ScriptedLive([native_line(menu='Mission', focus='lst_item_mission_list#0',
                                          text='[Order No. 39] Escape the Battlefield')])
