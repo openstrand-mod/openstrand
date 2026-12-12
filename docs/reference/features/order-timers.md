@@ -89,7 +89,18 @@ census and the missing-stage skip stand.
 The game creates the order's timer with the order, but only the order's mission graph starts its countdown: the graph's
 `StartMissionEventTimer` command looks the timer up and calls its `Start` virtual, which the timer update turns into
 Running. The lab start request queues the order and runs no graph, so the timer can stay StandBy with elapsed 0. The
-smoke never forces a start or a `SetCurTime` of its own: a StandBy (or paused/ended) timer is a missing native stage.
+default smoke never forces a start or a `SetCurTime` of its own: a StandBy (or paused/ended) timer is a missing native
+stage.
+
+`ORDERTIMERS_START_TIMER=lab` opts in to a lab-only mod verb (`timerstart MISSION TIMER`) that calls the timer's own
+`Start` virtual on both copies when both hold it at StandBy (the same entry point `StartMissionEventTimer` uses). The
+verb refuses unless the pinned functions match, the timer is one of the two pinned objects with the pinned Start slot,
+and its state is StandBy or not started; it is refused in a player build. A run that uses it reports
+`timer_start.native_trigger` false: it proves the timer sync, not the native trigger.
+
+The end hold is not exercised by this smoke: the mod's `SetCurTime` path writes only a follower's timer, and no lab verb
+sets the leader's timer near its limit, so an end stage would need a new write. The observation stage's
+`no_premature_end` is the end-related check it makes.
 
 The countdown does not start at acceptance either. Native mission 270's `UpdateScript` (`0x147bc86`) starts timer 1 only
 when its outer guards are true and the tar-swamp demo scene has finished activating. The outer guard is
@@ -170,5 +181,6 @@ transition never ran or the probe was not installed (`MSTART probe not installed
 ## Tests
 
 `ordertimers_test.cpp` (fake memory: reader, census counts, pins, wire, election, a follower's authority including the ahead
-case, decision; 7 mutants) and the world's `timers_test.cpp` (9 mutants), run by `make ordertimers-test` in `mod/` and
-`make build/timers-test` in `world/`.
+case, decision, the lab start verb's lookup/refusals; 11 mutants) and the world's `timers_test.cpp` (9 mutants), run by
+`make ordertimers-test` in `mod/` and `make build/timers-test` in `world/`. The smoke's plan, settings and lab-start decision
+are covered by `tools/dskit/tests/test_ordertimers_smoke.py`.

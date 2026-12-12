@@ -2,7 +2,9 @@
 #include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <sstream>
 namespace mod::ordertimers {
 namespace {
 template<class T> bool rd(const discovery::Sampler& s,uint64_t at,T& out){return at&&s.read(at,&out,sizeof out);}
@@ -58,6 +60,31 @@ Read read(const discovery::Sampler& s){
         r.timers.push_back(t);
     }
     return r;
+}
+Found find(const discovery::Sampler& s,uint32_t mission,int32_t id){
+    Found f;uint64_t sys=0,mgr=0,list=0;int32_t n=0;
+    if(!rd(s,s.base+mod::game::DSMissionSystem::Slot,sys)||!pointerLike(sys)){f.why="no mission system";return f;}
+    if(!rd(s,sys+Timers,mgr)||!pointerLike(mgr)){f.why="no timer manager";return f;}
+    if(!rd(s,mgr+TimersCount,n)||!rd(s,mgr+TimersList,list)||n<0||n>512||(n&&!pointerLike(list))){f.why="timer list unreadable";return f;}
+    for(int32_t i=0;i<n;++i){
+        uint64_t p=0;if(!rd(s,list+8ull*uint32_t(i),p)||!pointerLike(p))continue;
+        int32_t tid=0;uint64_t tm=0;
+        if(!rd(s,p+TId,tid)||!rd(s,p+TMission,tm)||tid!=id||tm!=uint64_t(mission))continue;
+        uint64_t vt=0;if(!rd(s,p,vt)||!pointerLike(vt))continue;
+        if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1){f.unsupported=true;continue;}
+        int32_t state=0;uint64_t ask=0,res=0;float limit=0;double elapsed=0;
+        if(!rd(s,p+TState,state)||!rd(s,p+TLimit,limit)||!rd(s,p+TElapsed,elapsed))continue;
+        if(state<Idle||state>Ended||!std::isfinite(limit)||!std::isfinite(elapsed)||elapsed<0)continue;
+        // Start writes the request byte behind +0x58; a null or unreadable pointer would fault, so it is required here.
+        if(!rd(s,p+TAsk,ask)||!pointerLike(ask))continue;
+        Timer t;t.address=p;t.id=tid;t.mission=mission;t.state=state;t.limit=limit;t.elapsed=elapsed;
+        uint8_t b=0;if(!rd(s,ask,b))continue;t.ask=b;
+        if(rd(s,p+TRes,res)&&pointerLike(res)){uint8_t d=0;if(rd(s,res+ResDisplay,d))t.display=d>2?0:d;}
+        f.ok=true;f.timer=t;return f;
+    }
+    f.why=f.unsupported?"the timer with that mission and id is not a supported timer object"
+                        :"no timer with that mission and id";
+    return f;
 }
 double elapsedNow(const Timer& t,double ageS){
 #ifndef MUTANT_ORDERTIMERS_NOCOUNT
@@ -153,6 +180,54 @@ bool setElapsed(const discovery::Sampler& s,uint64_t timer,double elapsed){
     if(fn!=s.base+(vt==s.base+Vtable?SetCur:SetCurMode1))return false;
     if(!std::isfinite(elapsed)||elapsed<0)return false;
     reinterpret_cast<void(*)(void*,double)>(fn)(reinterpret_cast<void*>(timer),elapsed);
+    return true;
+#endif
+}
+StartAsk parseStart(const std::string& text,const std::string& stamp){
+    StartAsk a;std::istringstream in(text);std::string verb,m,i,tail,extra;
+    if(!(in>>verb>>m>>i>>tail)||(in>>extra)||verb!="timerstart"||tail!=stamp)return a;
+    auto number=[](const std::string& t,uint64_t max){
+        if(t.empty()||t.size()>10||t.find_first_not_of("0123456789")!=std::string::npos)return uint64_t(-1);
+        const uint64_t v=std::strtoull(t.c_str(),nullptr,10);return v>max?uint64_t(-1):v;};
+    const uint64_t mv=number(m,0xffffffffull),iv=number(i,0xfffff);
+    if(mv==uint64_t(-1)||iv==uint64_t(-1))return a;
+    a.mission=uint32_t(mv);a.id=int32_t(iv);a.ok=true;return a;
+}
+std::string startRefusal(const Timer& t){
+#ifndef MUTANT_ORDERTIMERS_START_STATE
+    if(t.state!=StandBy&&t.state!=Idle)return "the timer is not StandBy (2) or not started (-1)";
+#endif
+#ifndef MUTANT_ORDERTIMERS_START_ASK
+    if(t.ask&AskStandby)return "the game still asks for stand-by (request bit 0x10)";
+#endif
+    return {};
+}
+std::string startWhy(const discovery::Sampler& s,uint64_t timer,const Timer& t){
+    if(auto why=verify(s);!why.empty())return "pinned code differs: "+why;
+#ifndef MUTANT_ORDERTIMERS_START_VTABLE
+    if(!pointerLike(timer))return "no timer address";
+    uint64_t vt=0,fn=0;
+    if(!rd(s,timer,vt))return "the timer object is unreadable";
+    if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1)return "not one of the two pinned timer objects";
+    if(!rd(s,vt+StartSlot,fn))return "the timer's Start slot is unreadable";
+#ifndef MUTANT_ORDERTIMERS_START_SLOT
+    if(fn!=s.base+StartFn)return "the timer's Start slot is not the pinned Start";
+#endif
+#endif
+    return startRefusal(t);
+}
+bool start(const discovery::Sampler& s,uint64_t timer){
+#ifndef _WIN32
+    (void)s;(void)timer;return false;
+#else
+    if(!pointerLike(timer))return false;
+    uint64_t vt=0,fn=0;
+    if(!rd(s,timer,vt))return false;
+    if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1)return false;
+    if(!rd(s,vt+StartSlot,fn))return false;
+    if(fn!=s.base+StartFn)return false;
+    uint64_t ask=0;if(!rd(s,timer+TAsk,ask)||!pointerLike(ask))return false;
+    reinterpret_cast<void(*)(void*)>(fn)(reinterpret_cast<void*>(timer));
     return true;
 #endif
 }

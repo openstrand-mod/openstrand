@@ -86,6 +86,76 @@ void deciding(){
     // The rate.
     Limiter l;CHECK(l.allow(1,0)&&!l.allow(1,4999)&&l.allow(1,5000)&&l.allow(2,10));
 }
+void startLab(){
+    // find() by mission and id, including a timer that has not started (state -1), which read() leaves out.
+    struct TimerImage : testsup::Memory {
+        uint64_t base;mod::discovery::Sampler sampler;
+        const uint64_t sys=0x100000,mgr=0x110000,list=0x120000,res=0x130000,flag=0x140000;
+        explicit TimerImage(uint64_t b):base(b),sampler([this](uint64_t a,void* o,size_t n){return read(a,o,n);},b){
+            for(auto& p:pins())for(size_t i=0;i<p.bytes.size();++i)put(base+p.rva+i,p.bytes[i]>=0?uint8_t(p.bytes[i]):uint8_t(0));
+            put(base+LookupMissionMov+3,int32_t(int64_t(mod::game::DSMissionSystem::Slot)-int64_t(LookupMissionMov+7)));
+            put(base+Vtable+SetCurSlot,base+SetCur);put(base+VtableMode1+SetCurSlot,base+SetCurMode1);
+            put(base+Vtable+StartSlot,base+StartFn);
+            put(base+VtableMode1+StartSlot,base+0x18e9b10);   // the control-mode vtable's +0x8 is the shared stub
+            sampler.sections={{base,0x4000000,true}};
+            put(base+mod::game::DSMissionSystem::Slot,sys);put(sys+Timers,mgr);put(mgr+TimersList,list);
+        }
+        uint64_t timer(int i,uint64_t vt,uint64_t mission,int32_t id,int32_t state,float limit,double elapsed,uint8_t ask=0){
+            const uint64_t p=0x200000+0x1000ull*i;
+            put(p,base+vt);put(p+TId,id);put(p+TState,state);put(p+TMission,mission);put(p+TLimit,limit);put(p+TElapsed,elapsed);
+            put(p+TAsk,flag+i);put(flag+i,ask);put(p+TRes,res+0x100ull*i);put(res+0x100ull*i+ResDisplay,uint8_t(1));
+            put(list+8ull*i,p);put(mgr+TimersCount,int32_t(i+1));return p;
+        }
+    };
+    {TimerImage f(0x1b0000000);
+     f.timer(0,Vtable,270,1,StandBy,1200.0f,0.0);
+     f.timer(1,Vtable,270,2,Idle,1200.0f,0.0);
+     f.timer(2,Vtable,999,1,Running,60.0f,1.0);
+     auto found=find(f.sampler,270,2);
+     CHECK(found.ok&&found.timer.state==Idle&&found.timer.id==2&&found.timer.mission==270&&found.timer.address==0x201000);
+     auto first=find(f.sampler,270,1);CHECK(first.ok&&first.timer.address==0x200000&&first.timer.state==StandBy);
+     auto none=find(f.sampler,270,9);CHECK(!none.ok&&none.why=="no timer with that mission and id");
+     auto other=find(f.sampler,999,1);CHECK(other.ok&&other.timer.state==Running);}
+    // An unpinned timer object under a matching mission and id is named, not used.
+    {TimerImage f(0x1b1000000);
+     f.timer(0,0x3eb9999,270,1,StandBy,1200.0f,0.0);
+     auto found=find(f.sampler,270,1);
+     CHECK(!found.ok&&found.unsupported&&found.why=="the timer with that mission and id is not a supported timer object");}
+    // The verb's own line: two decimal numbers and the stamp.
+    {auto a=parseStart("timerstart 270 1 S1\n","S1");CHECK(a.ok&&a.mission==270&&a.id==1);
+     CHECK(!parseStart("timerstart 270 1 S2\n","S1").ok);
+     CHECK(!parseStart("timerstart 270 S1\n","S1").ok);
+     CHECK(!parseStart("timerstart 0x10e 1 S1\n","S1").ok);
+     CHECK(!parseStart("timerstart 270 1048576 S1\n","S1").ok);   // the id is the wire key's low 20 bits
+     CHECK(!parseStart("timerstart 4294967296 1 S1\n","S1").ok);}
+    // The state and stand-by-request refusals (never the flag byte written).
+    {Timer t;t.state=StandBy;t.ask=0;CHECK(startRefusal(t).empty());
+     t.state=Idle;CHECK(startRefusal(t).empty());
+     t.state=Running;CHECK(startRefusal(t)=="the timer is not StandBy (2) or not started (-1)");
+     t.state=Paused;CHECK(!startRefusal(t).empty());
+     t.state=Ended;CHECK(!startRefusal(t).empty());
+     t.state=StandBy;t.ask=AskStandby;CHECK(startRefusal(t)=="the game still asks for stand-by (request bit 0x10)");
+     t.ask=0x40;CHECK(startRefusal(t).empty());}
+    // startWhy: the pins, the two pinned objects and the pinned Start slot.
+    {TimerImage f(0x1b2000000);
+     const uint64_t a=f.timer(0,Vtable,270,1,StandBy,1200.0f,0.0);
+     const uint64_t m=f.timer(1,VtableMode1,270,2,StandBy,1200.0f,0.0);
+     const uint64_t u=f.timer(2,0x3eb9999,270,3,StandBy,1200.0f,0.0);
+     auto ta=find(f.sampler,270,1).timer;
+     auto tm=find(f.sampler,270,2).timer;
+     CHECK(startWhy(f.sampler,a,ta).empty());   // the normal timer: Start slot pinned
+     CHECK(startWhy(f.sampler,m,tm)=="the timer's Start slot is not the pinned Start");   // control mode 1: slot +0x8 is a stub
+     CHECK(startWhy(f.sampler,u,Timer{}).find("not one of the two pinned timer objects")!=std::string::npos);
+     ta.state=Running;CHECK(startWhy(f.sampler,a,ta)=="the timer is not StandBy (2) or not started (-1)");
+     ta.state=StandBy;ta.ask=AskStandby;CHECK(startWhy(f.sampler,a,ta)=="the game still asks for stand-by (request bit 0x10)");}
+    // A changed pin refuses before any call.
+    {TimerImage f(0x1b3000000);const uint64_t a=f.timer(0,Vtable,270,1,StandBy,1200.0f,0.0);
+     auto t=find(f.sampler,270,1).timer;
+     f.put(f.base+0x3356720+4,uint8_t(0));
+     CHECK(startWhy(f.sampler,a,t).rfind("pinned code differs: ",0)==0);}
+    // Off Windows nothing is called, whatever the memory says.
+    {TimerImage f(0x1b4000000);const uint64_t a=f.timer(0,Vtable,270,1,StandBy,1200.0f,0.0);CHECK(!start(f.sampler,a));}
+}
 void authorityAndHold(){
     using C=Candidate;
     const int64_t me=7;
@@ -121,7 +191,7 @@ void pinned(){
 }
 }
 int main(){
-    reading();rules();election();deciding();authorityAndHold();pinned();
+    reading();rules();election();deciding();authorityAndHold();startLab();pinned();
     if(failures)std::fprintf(stderr,"ordertimers: %u failures\n",failures);else std::puts("ordertimers: all checks passed");
     return failures?1:0;
 }

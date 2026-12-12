@@ -1911,7 +1911,20 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   flag byte (`0x20` pause, `0x10` stand-by, `0x08` end; `0x40` is the run request).
 - The end: the per-timer update `0x3356720` posts CountEnd when a running timer's elapsed reaches its limit with no change asked
   (the test is at `0x33568fe`). Start is `0x3350e80` (vtable slot `+0x8`): its body sets the run request `[+0x58] |= 0x40` and
-  clears pause and end, which the update turns into state 0.
+  clears pause (`0x20`) and end (`0x08`), which the update turns into state 0.
+- The update consumes the request byte once per tick: it clears `*(i32*)(this+0x54)` bytes at `[+0x58]` (here one byte) and
+  picks the requested state with the priority `0x08` End > `0x10` StandBy > `0x20` Pause > `0x40` Run (the bit scan at
+  `0x3356720+0x1a`..`+0x50`). Start sets `0x40` but does not clear `0x10`, so Start alone turns a StandBy timer Running only
+  when the request byte does not carry `0x10` as well. In the live fixture the StandBy timer's request byte was `0x00` (`ask: 0`
+  in the timer row), so Start alone is enough. No direct write of `0x10` to the request byte (`or`/`mov byte [reg],0x10`,
+  `and byte [reg],0xef`) exists in the pinned image near this class: its setters only ask for `0x40`, `0x20` and `0x08`, and the
+  update clears the byte. There is no separate "resume" function to pin; a lab tool must not poke the byte, so the timer-start
+  verb refuses when `0x10` is present instead.
+- Lab verb (2026-12-12, lab builds only): `timerstart MISSION TIMER` calls `0x3350e80` on one exact timer (the same slot the
+  mission graph's `StartMissionEventTimer` binding `0x33c9780` calls). It is refused in a player build, and unless every pin has
+  this build's bytes, the timer's vtable is one of the two pinned ones and its `+0x8` slot is `0x3350e80`, and the state is
+  StandBy (2) or not started (-1). The control-mode vtable `0x3eb85b0` has the shared stub `0x18e9b10` at `+0x8`, so the verb
+  refuses that class with a named reason instead of calling a no-op.
 - The countdown starts only through the mission graph's script command `StartMissionEventTimer` (`0x33c9780`): it looks the
   timer up (`0x33ccdb0`) and calls the timer's Start virtual. No other function calls the lookup, and no code references Start
   directly (it is only a vtable entry). The order start request `0x33b80a0` queues the order into
