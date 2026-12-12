@@ -224,6 +224,10 @@ class Parsers(unittest.TestCase):
     def test_walk_settings_and_carried_at(self):
         with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_WALK_S': '90'}, clear=False):
             self.assertEqual(smoke.settings()['walk_s'], 90.0)
+            self.assertEqual(smoke.settings()['walk_key'], 'S')
+        with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_WALK_KEY': 'q'}, clear=False):
+            with self.assertRaises(ValueError):
+                smoke.settings()
         for env in ({'ORDERTIMERS_START': 'native', 'ORDERTIMERS_WALK_S': '300'},
                     {'ORDERTIMERS_START': 'lab', 'ORDERTIMERS_WALK_S': '30'}):
             with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=False):

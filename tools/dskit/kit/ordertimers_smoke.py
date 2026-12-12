@@ -134,6 +134,9 @@ def settings():
         raise ValueError('ORDERTIMERS_WALK_S must be 0..240')
     if walk and start_mode != 'native':
         raise ValueError('ORDERTIMERS_WALK_S needs ORDERTIMERS_START=native (it walks out after Head out)')
+    walk_key = os.environ.get('ORDERTIMERS_WALK_KEY', 'S').strip().upper()
+    if walk_key not in ('W', 'A', 'S', 'D'):
+        raise ValueError('ORDERTIMERS_WALK_KEY: W, A, S or D (S, the default, walks away from the terminal it faces)')
     if not 0 <= depart <= 400:
         raise ValueError('ORDERTIMERS_DEPART_M must be 0..400')
     if depart and start_mode != 'native':
@@ -156,7 +159,7 @@ def settings():
                 stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
                 read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart,
-                walk_s=walk)
+                walk_s=walk, walk_key=walk_key)
 
 
 def depart_point(sender, metres):
@@ -936,14 +939,14 @@ def run():
 
         if s.get('walk_s'):
             # Walk out (opt-in): order 38's countdown belongs to its bomb-carry script, whose update counts the distance
-            # carried (FirstCountDistance / NextCountDistanceDifference); a goto covers none of it. Both porters hold
-            # forward in WALK_CHUNK_MS stretches and each copy's timer is read between them, read-only.
-            walk = report['walk'] = dict(seconds=s['walk_s'], chunks=[], started={})
+            # carried (FirstCountDistance / NextCountDistanceDifference); a goto covers none of it. Both porters hold the
+            # walk key in WALK_CHUNK_MS stretches and each copy's timer is read between them, read-only.
+            walk = report['walk'] = dict(seconds=s['walk_s'], key=s['walk_key'], chunks=[], started={})
             walked = 0.0
             while walked < s['walk_s']:
                 ms = int(min(WALK_CHUNK_MS, (s['walk_s'] - walked) * 1000))
                 for slot in (0, 1):
-                    live.ds(slot, 'pad', f'key W {ms}', 'wait 300')
+                    live.ds(slot, 'pad', f"key {s['walk_key']} {ms}", 'wait 300')
                 time.sleep(ms / 1000.0 + 1.5)
                 walked += ms / 1000.0
                 data = snapshot()
