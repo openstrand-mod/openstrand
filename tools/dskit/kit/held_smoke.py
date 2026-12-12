@@ -26,8 +26,12 @@ Stages:
            helper, visible, with its local offset from the helper within 1.5 m and its world position within 2 m of the
            body. The same check on s0 (apply off) must find none and s0's log must say `would draw; others_held_apply is
            off`. An unsupported item is recorded (not substituted), and its prop checks are skips.
-  cleanup  the sender moves far away (existing exact `puppet.ride goto` staging); s1 must stop listing his body and its
-           body must hold no film prop. Recorded with the exact reason when the move or the relay does not get there.
+  cleanup  the sender moves far away (existing exact `puppet.ride goto` staging); s1 must positively report that the
+           player is no longer near and that his body is no longer made (`OTHERS near 0 ... bodies made 0`), and a body
+           it can still read must hold no film prop. `connected` is the presence count (a sample within 3 s) and is 0
+           while the moved game loads, so it is not part of "his body is gone". Recorded with the exact reason when the
+           move or the relay does not get there.
+The shots stage is optional (`HELD_SHOTS=1`); its absence is not a check and is not written as a failed-looking flag.
 The standard ending stops both recorded games, checks crash records, restores configs and verifies both slots and the
 real saves.
 """
@@ -68,6 +72,13 @@ MAX_BODY_DIST_M = 2.0
 AWAY = ('1385.8', '247.3', '150')
 SHOT_PAD = ['key RMB 1500', 'key RMB+LMB 1300', 'key RMB 300', 'wait 500']
 SHOT_COUNTERS = re.compile(r'^SHOTS sent (\d+) heard (\d+) replayed (\d+) refused (\d+)\b', re.M)
+# The game's own body census (mod_runtime_presence.cpp `OTHERS near N connected C bodies made M shown D`). A sender who
+# moved away is `near 0` and his body is gone (`bodies made 0`). `connected` counts presence samples heard within 3 s
+# and drops to 0 while the moved game loads, so it is not evidence either way about the body; `bodies made` is the
+# positive read the cleanup requires.
+BODIES_GONE = re.compile(r'^OTHERS near 0 connected \d+ bodies made 0\b', re.M)
+# What the mod logs when its held-prop teardown asked the game to remove the prop entity (held.cpp nativeApi end).
+PROP_CLEARED = re.compile(r'^HELD native entity (?:left the world|removal requested)\b', re.M)
 
 
 def expected_prop(item, cls):
@@ -93,6 +104,24 @@ def parse_garment(text, player):
     """The body address `GEARBODY player ID body DEC` of a player, or 0."""
     found = re.findall(r'^GEARBODY player %d body (\d+)$' % player, text, re.M)
     return int(found[-1]) if found else 0
+
+
+def bodies_gone(text):
+    """Whether a game has positively reported that nobody else is near and no other body is made: the cleanup read. A
+    line with a body still made (`bodies made 1`), or with the body state missing, is not that read."""
+    return bool(BODIES_GONE.search(text))
+
+
+def prop_cleared(text):
+    """Whether the mod logged its held-prop teardown asking the game to remove the prop (recorded as evidence, not a
+    check: the game may unload the body and the prop with it before the mod's next tick)."""
+    return bool(PROP_CLEARED.search(text))
+
+
+def shots_report(shots):
+    """The report marker of the optional D4 shot stage: present only when HELD_SHOTS asked for it. It is a mode marker,
+    not a check, so an unrequested stage is never written as a `false` that a failed run's summary lists."""
+    return {'shots_requested': True} if shots else {}
 
 
 def shot_counters(text):
@@ -146,7 +175,7 @@ def run():
         return until(lambda: re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(slot)[mark:]), 90, 2)
 
     report['sender_pad'] = sender_pad()
-    report['shots_requested'] = shots
+    report.update(shots_report(shots))
     sending = report['sender_transport'] = None
     try:
         live.setup(configure)
@@ -233,12 +262,13 @@ def run():
                     ds(sender, 'cmd', 'puppet.ride', 'goto', *AWAY)
                 except Exception as error:
                     report['cleanup_move_error'] = str(error)[-200:]
-                gone = until(lambda: re.search(r'OTHERS near 0 connected 1 bodies made 0 shown 0', log(receiver)[empty_mark[receiver]:]), 60, 2)
+                gone = until(lambda: bodies_gone(log(receiver)[empty_mark[receiver]:]), 60, 2)
                 body_after = body_of(receiver, sender_id)
                 after = props(receiver, body_after) if body_after else {'props': [], 'count': 0}
-                report['cleanup_body_gone'] = bool(gone)
                 report['cleanup_body'] = body_after
                 report['cleanup_props'] = after
+                report['cleanup_mod_cleared'] = prop_cleared(log(receiver)[empty_mark[receiver]:])
+                live.check('cleanup_body_gone', bool(gone))
                 live.check('cleanup_prop_removed', bool(gone) and after.get('count') == 0)
 
         with live.stage('clean'):

@@ -71,8 +71,10 @@ class Plan(unittest.TestCase):
             for name in ('sender_transport_readback', 'receiver_made_prop', 'receiver_hung_prop',
                          'prop_right_hand_exact', 'prop_helper_is_hand', 'prop_visible',
                          'prop_near_verified_joint', 'apply_off_control_no_prop', 'apply_off_control_logged',
-                         'cleanup_prop_removed'):
+                         'cleanup_body_gone', 'cleanup_prop_removed'):
                 self.assertIn(repr(name), plan['assertions'])
+            # The optional shot stage (HELD_SHOTS=1) is a mode, not a check: no report field of it is asserted.
+            self.assertFalse(any('shots_requested' in assertion for assertion in plan['assertions']))
             self.assertFalse(plan['live_verified'])
 
     def test_default_sender_pad_is_the_documented_handgun_wheel_recipe(self):
@@ -127,6 +129,41 @@ class Props(unittest.TestCase):
         self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, sent=1)])['no_echo'])
         self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, refused=1)])['no_refusal'])
         self.assertIsNone(smoke.shot_transfer([sender, receiver], [baseline, baseline]))
+
+
+class Cleanup(unittest.TestCase):
+    def test_body_gone_reads_the_census_whatever_the_presence_count(self):
+        smoke = load_held_smoke()
+        # The cleanup line of the run whose sender was moved away: the moved game's presence had already dropped
+        # (connected 0) while its body was gone. This is a body-gone read; requiring connected 1 timed the stage out.
+        self.assertTrue(smoke.bodies_gone('OTHERS near 0 connected 0 bodies made 0 shown 0\n'))
+        self.assertTrue(smoke.bodies_gone('OTHERS near 0 connected 1 bodies made 0 shown 0\n'))
+        # The same census while the sender is still near is not a cleanup read.
+        self.assertFalse(smoke.bodies_gone('OTHERS near 1 connected 1 bodies made 0 shown 0\n'))
+
+    def test_body_gone_mutants_a_remaining_or_unread_body_is_never_gone(self):
+        smoke = load_held_smoke()
+        # Mutant: near 0 but the body is still made: the held prop may still be in the world.
+        self.assertFalse(smoke.bodies_gone('OTHERS near 0 connected 1 bodies made 1 shown 0\n'))
+        # Mutants: the body count is missing or the line is garbled, so "body gone" cannot be positively read.
+        self.assertFalse(smoke.bodies_gone('OTHERS near 0 connected 1\n'))
+        self.assertFalse(smoke.bodies_gone('OTHERS near 0 connected 0 bodies made 1\n'))
+        self.assertFalse(smoke.bodies_gone('OTHERS near 0 bodies made 0\n'))
+        self.assertFalse(smoke.bodies_gone(''))
+
+    def test_shots_is_an_optional_mode_marker_not_a_check(self):
+        smoke = load_held_smoke()
+        # A run without HELD_SHOTS writes no shots flag, so a failed run's `: false` summary never lists the
+        # unrequested stage as a failure; a requested one records the mode.
+        self.assertEqual(smoke.shots_report(False), {})
+        self.assertEqual(smoke.shots_report(True), {'shots_requested': True})
+
+    def test_prop_cleared_reads_the_mod_teardown_receipt(self):
+        smoke = load_held_smoke()
+        self.assertTrue(smoke.prop_cleared('HELD player 201 right: w_hand_gun is in the hand\n'
+                                           'HELD native entity left the world\n'))
+        self.assertTrue(smoke.prop_cleared('HELD native entity removal requested\n'))
+        self.assertFalse(smoke.prop_cleared('HELD player 201 right: w_hand_gun is in the hand\n'))
 
 
 class Reader(unittest.TestCase):
