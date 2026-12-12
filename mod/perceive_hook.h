@@ -24,7 +24,12 @@ constexpr uint64_t BucketType=1;                 // the player channel
 constexpr uint64_t NoticeStoreChannels=0x40,NoticeStoreChannelList=0x48;   // N+0x40: count (i32), N+0x48: the channels' array
 constexpr uint64_t ChannelType=0,ChannelCount=8,ChannelRecords=0x10,RecordSize=0x40,RecordStim=0,RecordMetres=0x20;
 constexpr int BucketMax=16,ChannelsMax=64;
-struct SensorCounters {uint64_t calls=0,skipped=0,swapped=0,cleared=0,faults=0,picks=0,changes=0,unknownRecords=0,noChannels=0,noPlayerChannel=0,emptyPlayerChannel=0,typesSeen=0;};   // the last four say where a call ended before the pick (typesSeen: a bit per channel type seen)
+struct SensorCounters {uint64_t calls=0,skipped=0,swapped=0,cleared=0,faults=0,picks=0,changes=0,unknownRecords=0,noChannels=0,noPlayerChannel=0,emptyPlayerChannel=0,typesSeen=0;   // the last four say where a call ended before the pick (typesSeen: a bit per channel type seen)
+    // The player channel as the last call read it, bounded to the first four records: whose the record was taken for (a published
+    // stimulus's player, this game's own when its agent is not one of ours), its metres, and the raw GameActorID the stimulus
+    // carries. The live check of D3 stage 1 reads these: an empty channel or a record of the wrong player is why the enemy did
+    // not notice the far body. Filled before the pick rearranges the bucket.
+    uint32_t lastCount=0,lastSelf=0;uint64_t lastOwners[4]={},lastStimIds[4]={};float lastMetres[4]={};};
 class Sensor {
 public:
     Sensor(const stim::Stimuli&,const stim::Calls&);

@@ -34,12 +34,17 @@ Sensor::Did Sensor::process(uint64_t n,uint64_t now){
     if(!calls_.read(bucket+ChannelCount,&count,4)||!calls_.read(bucket+ChannelRecords,&recs,8)){++c_.faults;return Did::Fault;}
     if(count<=0||!recs){++c_.emptyPlayerChannel;return Did::Nothing;}
     const size_t cnt=size_t(std::min(count,BucketMax));
-    std::vector<uint64_t> owners(cnt,self_);std::vector<float> metres(cnt,0.f);
+    std::vector<uint64_t> owners(cnt,self_);std::vector<float> metres(cnt,0.f);std::vector<uint64_t> ids(cnt,0);
     for(size_t i=0;i<cnt;++i){
         const uint64_t rec=recs+RecordSize*i;uint64_t s=0,agent=0;float d=0;
         if(calls_.read(rec+RecordMetres,&d,4)&&std::isfinite(d))metres[i]=d;
         if(!calls_.read(rec+RecordStim,&s,8)||!s||!calls_.read(s+stim::SAgent,&agent,8)){++c_.unknownRecords;continue;}   // not readable: the game's own record, taken as this game's porter's
+        uint32_t id=0;calls_.read(s+stim::SId,&id,4);ids[i]=id;
         if(const uint64_t o=stim_.ownerOfAgent(agent))owners[i]=o;}
+#ifndef MUTANT_PERCEIVE_SENSOR_DUMP
+    c_.lastCount=uint32_t(cnt);c_.lastSelf=uint32_t(self_);
+    for(size_t i=0;i<cnt&&i<4;++i){c_.lastOwners[i]=owners[i];c_.lastMetres[i]=metres[i];c_.lastStimIds[i]=ids[i];}
+#endif
     std::vector<Cand> cands;std::set<uint64_t> blocked;
     auto cand=[&](uint64_t id,bool able,bool self,double threat=0,uint64_t hitAt=0){
         Cand c;c.player=id;c.able=able;c.self=self;c.metres=1e9;c.threat=threat;c.hitAt=hitAt;
