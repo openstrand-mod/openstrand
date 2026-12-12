@@ -157,6 +157,9 @@ class Target(unittest.TestCase):
         self.assertTrue(smoke.unhurt(one, one))
         self.assertFalse(smoke.unhurt(one, dict(one, porter_health=dict(damage=4.))))
         self.assertFalse(smoke.unhurt(one, dict(one, porter_blood=dict(value=90.))))
+        porter = dict(porter_health=dict(d='0x0'), porter_blood=dict(value=1000.))   # as read live: no destructible part
+        self.assertTrue(smoke.unhurt(porter, porter))
+        self.assertFalse(smoke.unhurt(porter, dict(porter, porter_blood=dict(value=999.))))
         for bad in (None, {}, dict(one, porter_health={}), dict(one, porter_blood=dict(error='x'))):
             self.assertIsNone(smoke.unhurt(one, bad))
 

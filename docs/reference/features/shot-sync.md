@@ -62,8 +62,9 @@ automatic emission stays off until a live run proves the tackle's `MsgDamage` fi
   makes), within 1.5 m. The `held` smoke's `HELD_SHOTS=1` runs this check. A replay origin that is the shooter's real root while
   the drawn body stands elsewhere fails.
 - **The hit filter on a replay that hits** needs a target on the line of fire in the receiver's game. `HELD_SHOTS=target` moves
-  the receiver 2.5 m in front of the shooter's muzzle and fires again: his `on our Sam dropped` count must rise and his health
-  and blood must not fall. Not yet run live.
+  the receiver 2.5 m in front of the shooter's muzzle and fires again: his `on our Sam dropped` count must rise and his blood
+  must not fall. Live 2026-12-13: five hits on his Sam dropped, blood 1000 of 1000 before and after. Hostile mode, which keeps
+  such hits, has not run live.
 - Our Sam's life layout is unknown, so there is no lethal floor: the 100 cap per hit and the budget are the only limits.
 - Attack ids above 0x18C (one weapon's 0x191) are not replayed; the attack registry is not read.
 - The replay starts at the shooter's drawn root plus the sent anchor (not a hand joint); the drawn body lags the real one.

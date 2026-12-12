@@ -171,7 +171,11 @@ def in_line_of_fire(cap, metres=TARGET_M):
 
 def unhurt(before, after):
     """Whether the porter lost no health and no blood between two `bossprobe_read actors` reads. None: one was not read."""
-    rows = [((r.get('porter_health') or {}).get('damage'), (r.get('porter_blood') or {}).get('value')) for r in (before or {}, after or {})]
+    def row(r):
+        health = (r or {}).get('porter_health') or {}
+        # The porter has no destructible part (`d` 0): his blood is his health. One that is there must be read.
+        return 0. if health.get('d') == '0x0' else health.get('damage'), ((r or {}).get('porter_blood') or {}).get('value')
+    rows = [row(before), row(after)]
     if any(None in row for row in rows): return None
     return rows[1][0] <= rows[0][0] + .01 and rows[1][1] >= rows[0][1] - .01
 

@@ -2092,7 +2092,8 @@ mission id at `+0x08`, graph at `+0x10`); the graph's StartScript programs at gr
 BooleanFact (size 0x38, constructor `0x1af89c0`, vtable `0x3bbaf58`): GUID `+0x8`, reference count `+0x18` (low 22 bits), name `+0x20`
 (empty string `0x4562cb0`), Persistent `+0x28`, DefaultValue `+0x30`. The Global value maps hold only facts that were ever set:
 the setter inserts the entry (`0x1b07580`) with the fact's GUID, and its notify (vtable `+0x98`, `0x1af96b0`) hands the object to
-the listeners. So an object in this layout can raise a fact whose resource is not loaded (`mod/storyfacts.cpp` `standIn`). Not yet run live.
+the listeners. So an object in this layout can raise a fact whose resource is not loaded (`mod/storyfacts.cpp` `standIn`). Live 2026-12-13: a fact with no loaded
+object, raised this way in one game, was raised the same way in the other through the server, read back 1 and stayed 1.
 
 ## Save sections: the game's own serialization over a memory buffer
 

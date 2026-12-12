@@ -920,6 +920,11 @@ matching 60 of the 158 allow-listed facts. The loaded sequence networks matched 
 passed isolation checks, shut down without fault records, and left the original save hashes unchanged.
 Order context, delivery of a changed fact to other games and native setters remain unverified.
 
+**2026-12-13, live, two copies on one PC, Episode 3 save, `story_facts_apply` on in the guest.** Twice, once with every other
+co-op feature on: an allow-listed fact that neither game had loaded was raised in one game, went through the server, was raised
+once in the other game and still read 1 there a minute later. A fact outside the list was refused. No story step was played
+with the mirror on.
+
 ### Story cutscenes started together
 
 **2026-12-10, live, Order 16 with default settings.** Two copies on one PC used the server rule `players` and the
@@ -1213,6 +1218,11 @@ The lab counters report every 30 s. Tracer alignment and damage filtering on a r
 
 **2026-12-10, game-free, real loopback sockets.** The server forwarded the shot payload unchanged to every nearby
 test client shown the sender. The same check passed on Linux and Windows. This covers the relay with test clients.
+
+**2026-12-13, live, two copies on one PC, hits on a friend.** The guest stood 2.5 m in front of the host's muzzle and the host
+fired an assault rifle at him. All 35 shots of the run were replayed in the guest's game. Five of them hit his Sam and were
+dropped, and his blood read 1000 of 1000 before and after. The run's own verdict was a fail: it also asked for a destructible
+part, which the porter does not have; the check now goes by his blood. Hostile mode was off.
 
 ### Held-item replication
 
