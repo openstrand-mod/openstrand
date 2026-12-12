@@ -221,6 +221,16 @@ class Parsers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 smoke.settings()
 
+    def test_depart_point_and_its_settings(self):
+        self.assertEqual(smoke.depart_point(native.LAKE_KNOT_CITY, 150), [2587.29, 1863.84, 228.63])
+        with mock.patch.dict(os.environ, {'ORDERTIMERS_START': 'native', 'ORDERTIMERS_DEPART_M': '150'}, clear=False):
+            self.assertEqual(smoke.settings()['depart_m'], 150.0)
+        for env in ({'ORDERTIMERS_START': 'native', 'ORDERTIMERS_DEPART_M': '500'},
+                    {'ORDERTIMERS_START': 'lab', 'ORDERTIMERS_DEPART_M': '150'}):
+            with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(ValueError):
+                    smoke.settings()
+
 
 def doc(mission=0x10e, state=1, result=1, display=38, category=0, extra=None):
     entries = {format(mission, 'X'): dict(id=mission, id_hex=format(mission, 'X'), state=state, state_name='Available',

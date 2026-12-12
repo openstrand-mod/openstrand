@@ -128,6 +128,11 @@ def settings():
     set_wait = float(os.environ.get('ORDERTIMERS_SET_WAIT_S', '15'))
     read_wait = float(os.environ.get('ORDERTIMERS_READ_WAIT_S', '40'))
     census_wait = float(os.environ.get('ORDERTIMERS_CENSUS_WAIT_S', '20'))
+    depart = float(os.environ.get('ORDERTIMERS_DEPART_M', '0'))
+    if not 0 <= depart <= 400:
+        raise ValueError('ORDERTIMERS_DEPART_M must be 0..400')
+    if depart and start_mode != 'native':
+        raise ValueError('ORDERTIMERS_DEPART_M needs ORDERTIMERS_START=native (it leaves the sender after Head out)')
     if not 0 <= stagger <= 10:
         raise ValueError('ORDERTIMERS_STAGGER_S must be 0..10')
     if not 8 <= observe <= 90:
@@ -145,7 +150,16 @@ def settings():
     return dict(order=order, mission=order['mission'], baseline=baseline, start_mode=start_mode,
                 stagger_s=stagger, observe_s=observe, settle_s=settle, tolerance_s=tolerance, step_s=step,
                 start_wait_s=start_wait, timer_wait_s=timer_wait, admit_wait_s=admit_wait, set_wait_s=set_wait,
-                read_wait_s=read_wait, census_wait_s=census_wait)
+                read_wait_s=read_wait, census_wait_s=census_wait, depart_m=depart)
+
+
+def depart_point(sender, metres):
+    """The point METRES out from the sender's delivery point on its approach side (front_deg, 0 = +x, 90 = +y), 20 m
+    above it so the goto settles onto the ground. b7-cutscene9: after the native Head out both orders were Progress with
+    their timer at StandBy; the countdown may wait for the porter to leave the facility."""
+    angle = math.radians(float(sender['front_deg']))
+    x, y, z = sender['goal']
+    return [round(x + math.cos(angle) * metres, 2), round(y + math.sin(angle) * metres, 2), round(z + 20.0, 2)]
 
 
 def plan_extra():
@@ -886,6 +900,24 @@ def run():
                 live.check('native_order_s0', bool((report.get('native') or {}).get('s0')))
             if decision['start1']:
                 live.check('native_order_s1', bool((report.get('native') or {}).get('s1')))
+
+        if s.get('depart_m'):
+            # Leave the sender (opt-in): both porters go out from the facility before the timers are read.
+            point = depart_point(native.sender_for(s['order']), s['depart_m'])
+            report['depart'] = dict(metres=s['depart_m'], at=point, lines={})
+            for slot in (0, 1):
+                got = None
+                for _ in range(4):
+                    mark = len(live.log(slot))
+                    live.ds(slot, 'cmd', 'puppet.ride', 'goto', *('%.2f' % v for v in point))
+                    got = until(lambda: re.search(r'^RIDE goto (?:done|refused)[^\n]*', live.log(slot)[mark:], re.M),
+                                15, .5)
+                    if got and got.group(0).startswith('RIDE goto done'):
+                        break
+                    time.sleep(3)
+                report['depart']['lines'][f's{slot}'] = got.group(0)[:200] if got else None
+            live.check('departed_s0', (report['depart']['lines'].get('s0') or '').startswith('RIDE goto done'))
+            live.check('departed_s1', (report['depart']['lines'].get('s1') or '').startswith('RIDE goto done'))
 
         # Both timers, and the follower brought to the leader by the feature's own SetCurTime.
         def both_diagnosed():
