@@ -445,6 +445,7 @@ struct Runtime final {
     bool nativeReplay(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,const Vitals&,uint64_t now);
     bool nativeSettled(uint64_t key,const Vitals&,uint64_t now);
     void runMuleStats();
+    void runMuleReplay(const std::string& text);   // lab: `mulehit replay on|off` (the D2 fallback control)
     void runAble(const mod::authority::Ask&);
     // A MULE that notices a Sam (muleengage.h; sync=authority): each awake member of this game is given the notice that makes
     // its AI fight the local porter when the sight rule says he is seen or heard, when he hits it, and at a hand-over when its
@@ -530,6 +531,7 @@ struct Runtime final {
     // The frozen puppets (enemypuppet.h, config group_enemy_puppets): one Glue for the registry's members, one for the world's; null under the fake world.
     std::unique_ptr<mod::enemypuppet::Glue> puppetGlue[2];bool puppetGlueTried[2]={false,false};
     mod::enemypuppet::Glue* puppetGlueGet(bool world);
+    bool puppetFrozen(uint64_t key,bool world);   // this game's copy of a member is held by the game's own Occupied message now (a read)
     void tickPuppetFreeze(uint64_t now,bool world);
     // A camp's say in who holds its members (authority_camp.h, config group_enemy_camp_gate): the gate for Table::decide of the members of one group.
     struct CampMember {uint64_t key=0,actor=0;std::array<double,3> at{};bool loaded=false;};
@@ -1225,7 +1227,7 @@ struct Runtime final {
 #ifdef MOD_FAKE_NETWORK
     mod::drivenative::Api fakeDriveApi(){
         mod::drivenative::Api a;
-        a.own=[](uint64_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
+        a.own=[](uint64_t,uint8_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
         a.body=[](int)->std::optional<mod::drivenative::Body>{return mod::drivenative::Body{};};
         a.setVelocity=[](int,const std::array<float,3>&,double){return true;};a.steer=[](int){return 0.0;};a.inputUpdates=[](int){return uint64_t(0);};
         a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};

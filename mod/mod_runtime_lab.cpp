@@ -279,6 +279,7 @@ namespace mod_runtime {
                     break;}
                 case Lab::MuleHit:{
                 if(!mod::runStamp().empty()&&text.rfind("mulehit stats ",0)==0&&text.find(mod::runStamp())!=std::string::npos)runMuleStats();
+                else if(!mod::runStamp().empty()&&text.rfind("mulehit replay ",0)==0&&text.find(mod::runStamp())!=std::string::npos)runMuleReplay(text);
                     break;}
                 case Lab::PorterState:{
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();

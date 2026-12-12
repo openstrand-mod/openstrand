@@ -268,3 +268,6 @@ other smokes' per-slot `--verify` loops still work and are just faster. `DSKIT_S
 The ending's stops run at once and are identity-only (`ds.py stop --defer-verification`): the grouped source scan and the
 real-save compare run once after every copy has stopped, so a teardown never runs two installation scans concurrently (a 1 MiB
 digest could fail with Errno 12 while two games exited). A standalone `ds.py stop` still verifies and compares in the stop.
+If the grouped scan itself fails, the per-copy fallback then runs one copy at a time, so the failure stays attributable
+instead of repeating the concurrent scans that failed together in the F1 turnpark run (both verifies false while the copies
+and real saves were unchanged). Test: `tests/test_fastkit.py` (`test_a_failed_grouped_verify_falls_back_to_one_scan_at_a_time`).

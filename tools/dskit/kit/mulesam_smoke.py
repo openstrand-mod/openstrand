@@ -110,9 +110,9 @@ from smokehead import load_head
 
 CT = load_head('convoytraps_smoke.py')   # its readers and helpers (the smoke itself runs its scenario when imported)
 
-STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'camp', 'lost')
+STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'relay', 'perceive', 'camp', 'lost')
 JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', threat='msthreat', hit='mshit', spread='msspread',
-            unable='msunable', lost='mslost', punch='mspunch', swing='msswing')   # camp has no job: the world's own camp
+            unable='msunable', lost='mslost', punch='mspunch', swing='msswing', relay='msrelay', perceive='msperceive')   # camp has no job: the world's own camp
 JOB_STAGES = tuple(s for s in STAGES if s in JOBS)
 PAD_BUTTONS = ('A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'LT', 'RT')
 MOUSE_PUNCH = {'LMB': 'click L', 'V': 'tap V'}   # keyboard and mouse presses (the pad script's raw-input path): the mouse's left
@@ -139,6 +139,7 @@ ABLE_VERB = 'authority able yes'
 LAB_FAR_MIN_M = 25.0             # the Sam that is not targeted stands at least this far from the fight
 COPY_M, COPY_WINDOW_S, COPY_MIN_PAIRS = 1.5, 10.0, 8   # the copies' places: pairs read at once for this long
 SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
+PERCEIVE_S = 30.0                # the perception window: the counters line comes every 10 s, the mod reads the sensor every 100 ms
 THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
 CARRY_FRACTION = 0.01            # threat: the woken copy's life within this share of full of the old authority's copy
 ASK_STEP_S = 0.05                # a read's answer is looked for in the log this often (a log read is cheap; 0.25 s made each read
@@ -158,6 +159,13 @@ ROLES = {   # near: the targeted Sam's slot, far: the other; metres from the mem
     'lost': dict(near=1, far=0, near_m=8.0, far_m=40.0, count=1),
     'punch': dict(near=0, far=1, near_m=6.0, far_m=40.0, count=1),      # s1 is far only until the fight; the lab rule does not apply
     'swing': dict(near=0, far=1, near_m=SWING_FIGHT_M, far_m=40.0, count=1),
+    # D2: the client (s1) fights the member its own game shows while the host (s0) holds the awake copy, 175 m apart. The host
+    # is pinned the authority (the lab pin is never blocked), so the binding rule holds: the client and host stay >= 150 m apart,
+    # asserted from the two porters' own places. The client is near the member on purpose: it hits its puppet.
+    'relay': dict(near=1, far=0, near_m=25.0, far_m=150.0, count=1),
+    # D3 stage 1: the host (s0) runs the enemy 130 m from its own Sam and 25 m from the client's body (s1), 155 m apart, so a
+    # notice of the body cannot be the host's own porter. The authority is pinned as in relay.
+    'perceive': dict(near=1, far=0, near_m=25.0, far_m=130.0, count=1),
 }
 HIT_RX = re.compile(r'\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?: (?:up|knocked|fainted|asleep|dead))?(?: attack [0-9a-f]+)?')
 DISCONNECT_RX = re.compile(r'(puppet\.(?:cargo|ride|job)) (\S+(?: \S+)*)')
@@ -179,6 +187,14 @@ def settings(env=os.environ):
     god = env.get('MULESAM_GODMODE', 'on')
     if god not in ('on', 'off'):
         raise ValueError('MULESAM_GODMODE: on or off (lab_godmode of both copies)')
+    native = env.get('MULESAM_NATIVE', 'on')
+    restrain = env.get('MULESAM_RESTRAIN', 'on')
+    perceive = env.get('MULESAM_PERCEIVE', 'on')
+    perceive_pick = env.get('MULESAM_PERCEIVE_PICK', 'on')
+    for name, value in (('MULESAM_NATIVE', native), ('MULESAM_RESTRAIN', restrain),
+                        ('MULESAM_PERCEIVE', perceive), ('MULESAM_PERCEIVE_PICK', perceive_pick)):
+        if value not in ('on', 'off'):
+            raise ValueError(name + ': on or off (the relay/perceive stages\' host config keys: the host-only mutant is off)')
     kind = env.get('MULESAM_KIND', 'mule')
     if not re.fullmatch(r'[a-z0-9_]+', kind):
         raise ValueError('MULESAM_KIND: a walking spawn kind (lowercase word)')
@@ -190,7 +206,7 @@ def settings(env=os.environ):
     if disconnect and not DISCONNECT_RX.fullmatch(disconnect):
         raise ValueError('MULESAM_DISCONNECT: FILE LINE, e.g. puppet.cargo VERB')
     S = dict(stages=stages, at=CT.point(env.get('MULESAM_AT', '1145,295,165')), godmode=god, kind=kind, camp=camp,
-             camp_return=camp_return, punch_button=button,
+             camp_return=camp_return, punch_button=button, native=native, restrain=restrain, perceive=perceive, perceive_pick=perceive_pick,
              camp_at=CT.point(env.get('MULESAM_CAMP_AT', '1370,216,150')),
              agree_s=float(env.get('MULESAM_AGREE_S', '20')), settle_s=float(env.get('MULESAM_SETTLE', '15')),
              spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko,
@@ -265,8 +281,22 @@ def script(stage, S):
         parts['restore'] = [('s0', 'puppet.cargo', ABLE_VERB)]
     if stage == 'lost':
         parts['act'] = [('s1', *S['disconnect'])] if S['disconnect'] else []
-    if stage in ('punch', 'swing'):
+    if stage in ('punch', 'swing', 'relay'):
         parts['reads'] += [('read', 'puppet.cargo', 'mulehit stats')]
+    if stage == 'relay':   # D2: the host's record queue off (the lab control), the client's ordinary native hit, then a tied one
+        parts['act'] = [('s0', 'puppet.cargo', 'mulehit replay off'),
+                        ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'),
+                        ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
+        parts['act2'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 40 0 0 attack 0x47')]
+        parts['act3'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 0 0 0 attack 0x1e')]
+        parts['restore'] = [('s0', 'puppet.cargo', 'mulehit replay on'),
+                            ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
+                            ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
+    if stage == 'perceive':   # D3: pin the host's copy awake and keep the client near it; the mod makes the body's stimulus
+        parts['act'] = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'),
+                        ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
+        parts['restore'] = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
+                            ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
     if stage == 'punch':
         wait = max(0, PUNCH_EVERY_MS - PUNCH_MS - RELEASE_GAP_MS)
         press = MOUSE_PUNCH.get(S['punch_button'], 'press ' + S['punch_button'])
@@ -282,7 +312,8 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'act2', 'act3', 'restore', 'end', 'reads')
+            for c in parts.get(k, [])]
 
 
 COMMON = [('STAGE_reset_clean', 'mreset answered clean in both (soft)'), ('STAGE_ready_both', 'the job loaded and ready in both'),
@@ -335,12 +366,31 @@ CHECKS.update({
               ('swing_authority_stays_s0', 'for 20 s with s1 1.5 m beside the MULE the authority is s0 in both games (pinned on s0)'),
               ('swing_s1_blood_kept', 'with godmode off in s1 (the mod said so) s1\'s blood did not fall'),
               ('swing_swings_cut_or_not_hurt', 'swings_cut grew in s1\'s game, or (godmode off) nothing hurt s1')],
+    'relay': [('relay_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
+              ('relay_client_copy_frozen', 'the client game\'s copy (a mine no puppet) reads frozen yes: the game\'s own Occupied message holds it (D1)'),
+              ('relay_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
+              ('relay_far_ge_25m', 'LAB RULE: the host (the Sam not fighting here) at least 25 m from the member'),
+              ('relay_native_answered', 'the host applied the client\'s ordinary native hit through the D2 DamageInfo path while `mulehit replay off`: an ENEMYHIT damageapply line from the client'),
+              ('relay_native_attributed', 'that line names a nonzero attacker actor id, and it is not the host\'s own porter (the `local` id)'),
+              ('relay_native_member_hurt', 'the host\'s awake copy lost the life the client\'s hit carried (its authority row\'s life fell or an ENEMYHIT applied line)'),
+              ('relay_restrain_applied', 'the client\'s bola hit filled the host copy\'s tie gauge (ENEMYHIT restrain tie gauge X -> Y) and mulehit stats restrain_applied grew')],
+    'perceive': [('perceive_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
+                 ('perceive_client_copy_frozen', 'the client game\'s copy (a mine no puppet) reads frozen yes: the game\'s own Occupied message holds it (D1)'),
+                 ('perceive_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
+                 ('perceive_far_ge_25m', 'LAB RULE: the host (the Sam not near the enemy) at least 25 m from the member (it is 130 m)'),
+                 ('perceive_resource_everlasting', 'the host\'s own visual stimulus resource reads life -1 (the game\'s remove takes only an everlasting node)'),
+                 ('perceive_stimulus_made', 'the host made at least one stimulus for the client\'s drawn body (PERCEIVE stimuli made >= 1)'),
+                 ('perceive_far_body_in_player_channel', 'the game\'s player channel holds a record attributed to the client body (player 202), read while the body was held: the enemy\'s sensor sees it'),
+                 ('perceive_far_body_stimulus_has_player_id', 'that record\'s raw GameActorID is a player id, not the create\'s "no actor": the thread-safe copy was updated')],
     'camp': [('camp_probe_answered', 'both copies answer worldmules with a WORLDMULE line (else the stage is skipped)'),
              ('camp_listed_both', 'at least one key is listed in both'),
              ('camp_same_player_in_10s', 'every key listed in both has the same player in both within 10 s'),
              ('camp_copies_within_2m_15s', 'each key\'s two copies within 2 m in every calm pair read at once for 15 s (a fighting camp moves them; skipped when too few calm pairs)'),
              ('camp_holders_by_nearness', 'in calm pairs, members 8 m nearer one Sam are that Sam\'s (mine there, not in the other game)'),
              ('camp_none_asleep_in_both', 'no key asleep in both games in any pair'),
+             ('camp_followed_puppets_frozen', 'a copy another game holds is a sleeping puppet here AND held by the game\'s own Occupied message (frozen yes); a puppet that is not frozen fails'),
+             ('camp_puppets_released_on_leave', 'after s1 goes 400 m away the puppets it followed are released: no frozen copy in its list, though one was frozen during the window'),
+             ('camp_alert_gate_logged', 'while the camp fought, the camp gate named the alert hold (a member in caution or alert) instead of handing it to a nearer Sam'),
              ('camp_leave_in_8s', 'after s1 goes 400 m away: within 8 s every member is s0\'s or native in s0\'s game and none is asleep in s1\'s')],
 })
 CAMP_RETURN_CHECK = ('camp_reentered_unchanged_epoch',
@@ -580,6 +630,46 @@ def settled_hurt(settles):
     return any(x['life'][1] < x['life'][0] - 1e-6 or x['stamina'][1] < x['stamina'][0] - 1e-6 or x['cond'] != 'up' for x in settles)
 
 
+PERCEIVE_RESOURCE_RX = re.compile(r'^PERCEIVE resource (\d+) life (-?[0-9.]+) pool count at start (-?\d+)', re.M)
+PERCEIVE_STIM_RX = re.compile(r'^PERCEIVE stimuli .*?\bmade (\d+)\b.*?\bbucket (\d+) self (\d+)((?: r\d+ p\d+@-?\d+dm id\d+)*)', re.M)
+PERCEIVE_LINE = re.compile(r'^PERCEIVE ', re.M)
+NO_ACTOR = 0x1FFFFF
+
+
+def perceive_bucket(line):
+    """The player channel the last sensor call read from a PERCEIVE stimuli line: dict(count, self, records=[{player, dm, id}]).
+    None when the line has no bucket readout (the apply or pick key is off, or an older build)."""
+    m = PERCEIVE_STIM_RX.search(line or '')
+    if not m:
+        return None
+    recs = [dict(player=int(r.group(2)), dm=int(r.group(3)), id=int(r.group(4)))
+            for r in re.finditer(r' r(\d+) p(\d+)@(-?\d+)dm id(\d+)', m.group(4) or '')]
+    return dict(count=int(m.group(2)), self=int(m.group(3)), records=recs)
+
+
+def perceive_lines(text):
+    """The mod's PERCEIVE lines (the resource once, then the counters every 10 s while a stimulus exists or is planned)."""
+    return [l for l in (text or '').splitlines() if l.startswith('PERCEIVE ')]
+
+
+DAMAGEAPPLY_RX = re.compile(r'^ENEMYHIT damageapply key 0x([0-9a-fA-F]+) from (\d+) seq (\d+) attack 0x([0-9a-fA-F]+) amount (-?[0-9.]+) '
+                            r'serial 0x([0-9a-fA-F]+)(?: attacker 0x([0-9a-fA-F]+))? local 0x([0-9a-fA-F]+)', re.M)
+RESTRAIN_RX = re.compile(r'^ENEMYHIT restrain key 0x([0-9a-fA-F]+): tie gauge (-?[0-9.]+) -> (-?[0-9.]+)', re.M)
+
+
+def damageapply_lines(text):
+    """The host's `ENEMYHIT damageapply` receipts of the D2 path: dict(source, seq, attack, amount, serial, attacker (None when the
+    sender's body is not shown), local)."""
+    return [dict(key=m.group(1), source=int(m.group(2)), seq=int(m.group(3)), attack=int(m.group(4), 16), amount=float(m.group(5)),
+                 serial=m.group(6), attacker=(int(m.group(7), 16) if m.group(7) else None), local=int(m.group(8), 16))
+            for m in DAMAGEAPPLY_RX.finditer(text)]
+
+
+def restrain_lines(text):
+    """The host's `ENEMYHIT restrain ... tie gauge a -> b` receipts: dict(key, before, after)."""
+    return [dict(key=m.group(1), before=float(m.group(2)), after=float(m.group(3))) for m in RESTRAIN_RX.finditer(text)]
+
+
 def row_life(row):
     """The copy's life of an `authority` row (`life 90.0/100`), or None."""
     v = (row or {}).get('life')
@@ -705,7 +795,8 @@ def worldmule_rows(text):
             else:
                 i += 1
         out[m.group(1).lower()] = dict(player=row.get('player'), epoch=row.get('epoch'), mine=row.get('mine'), asleep=row.get('asleep'),
-                                       native=row.get('native'), at=row.get('at'), heard_ms=row.get('heard_ms'), engaged=row.get('engaged'))
+                                       native=row.get('native'), at=row.get('at'), heard_ms=row.get('heard_ms'), engaged=row.get('engaged'),
+                                       puppet=row.get('puppet'), frozen=row.get('frozen'))
     return out
 
 
@@ -756,6 +847,28 @@ def world_not_adopted(rows0, rows1, count):
 
 def world_asleep_both(rows0, rows1):
     return sorted(k for k in set(rows0) & set(rows1) if rows0[k]['asleep'] and rows1[k]['asleep'])
+
+
+def world_puppet_keys(rows0, rows1):
+    """The keys one game holds (mine yes) while the other's copy is a puppet (puppet yes): the copies the freeze should hold."""
+    keys = set()
+    for a, b in ((rows0, rows1), (rows1, rows0)):
+        for k in set(a) & set(b):
+            if a[k].get('mine') is True and b[k].get('puppet') is True:
+                keys.add(k)
+    return sorted(keys)
+
+
+def world_frozen_puppets(rows0, rows1):
+    """(frozen, not_frozen): the keys one game holds (mine yes) while the other's copy is a puppet (puppet yes) that is
+    held by the game's own Occupied message (frozen yes), or is a puppet that is not frozen. A read before the freeze
+    lands counts as not frozen only when the copy is already a sleeping puppet."""
+    frozen, not_frozen = set(), set()
+    for a, b in ((rows0, rows1), (rows1, rows0)):
+        for k in set(a) & set(b):
+            if a[k].get('mine') is True and b[k].get('puppet') is True:
+                (frozen if b[k].get('frozen') is True else not_frozen).add(k)
+    return sorted(frozen), sorted(not_frozen)
 
 
 def world_by_nearness(rows0, rows1, p0, p1, margin=CAMP_NEAR_MARGIN_M, skip=()):
@@ -867,6 +980,15 @@ def configure(c, slot):
     c.update(jobs=True, job_actions='boss', job_arena_bosses=True, lab_godmode=S['godmode'] == 'on', nickname=NICKS[slot])
     if S['camp']:   # the camp-only run: the world's own camp MULEs under the authority scheme (needs group play: broadcast relay, others)
         c.update(group_enemies=True, group_enemy_authority=True)
+    if not S['camp'] and 'relay' in S['stages']:
+        # D2: the authority's D2 path and the tie gauge, on the host; the same two keys off are the host-only mutant runs.
+        c.update(group_enemies=True, group_enemy_authority=True,
+                 group_enemy_native_damage=S['native'] == 'on', group_enemy_restrain=S['restrain'] == 'on')
+    if not S['camp'] and 'perceive' in S['stages']:
+        # D3 stage 1: the host's stimulus and the sensor detour. Both off is the host-only control: no node, no bucket readout.
+        c.update(group_enemies=True, group_enemy_authority=True, group_enemy_perceive=True,
+                 group_enemy_perceive_apply=S['perceive'] == 'on',
+                 group_enemy_perceive_pick_apply=S['perceive'] == 'on' and S['perceive_pick'] == 'on')
 
 
 def write_job(stage):
@@ -1347,6 +1469,13 @@ def first_life(rows, member=0):
     return row_life(next((r for r in rows or [] if r.get('member') == member), None))
 
 
+def far_copy_frozen(rows, member=0):
+    """The member's row says another game holds it (mine no) and this game's copy is held by the game's own Occupied message
+    (frozen yes): the native puppet freeze, D1."""
+    r = next((x for x in rows or [] if x.get('member') == member), None)
+    return bool(r) and r.get('mine') is False and r.get('frozen') is True
+
+
 def fight_ready(ctx, stage):
     """Wait until s0's authority row says engaged fighting (the MULE fights s0): records it; the stage goes on either way."""
     tags = ctx['tags']
@@ -1479,6 +1608,134 @@ def swing(ctx):
     check('swing_swings_cut_or_not_hurt', cut or (god_off and kept))
 
 
+def relay(ctx):
+    """D2: the client's hit relayed to the enemy's owner. The host (s0) is pinned the authority while 150 m from the member; the
+    client (s1) stands 25 m from it, 175 m from the host, and hits its own game's puppet. The host's record queue is forced off
+    (the lab control), so the ordinary hit takes the D2 DamageInfo path; a second, tied (bola) hit fills the tie gauge. Everything
+    judged from the two games' rows, their logs' own named receipts and `mulehit stats`, never a picture."""
+    stage, R = 'relay', ROLES['relay']
+    begin(stage, ctx); v = values(stage)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    time.sleep(2)
+    parts, tags = script(stage, S), ctx['tags']
+    first = both(lambda s: authority_plus(s, tags[s]))
+    ctx['ids'] = ids = [x[3] for x in first]
+    v['player_ids'] = ids
+    ctx['restore_on'] = True   # the lab replay switch and the pins are given back even when the stage ends early
+    send(parts['act'], fillers(ctx))
+    def pinned_rows(rows0, rows1):
+        a = [r for r in rows0 or [] if r.get('member') == 0]
+        b = [r for r in rows1 or [] if r.get('member') == 0]
+        return bool(a and b) and a[0].get('mine') is True and b[0].get('mine') is False and a[0].get('player') == ids[0] \
+            and b[0].get('player') == ids[0] and a[0].get('pin') == ids[0]
+    def pinned():
+        r = both(lambda s: authority_plus(s, tags[s]))
+        return r if pinned_rows(r[0][0], r[1][0]) else None
+    pr = until(pinned, 12, step=0.5)
+    v['pinned_rows'] = [x[0] for x in (pr or [([],), ([],)])] if pr else []
+    check('relay_authority_pinned', bool(pr))
+    frz = until(lambda: (lambda r: r if far_copy_frozen(r[1][0]) else None)(both(lambda s: authority_plus(s, tags[s]))), 10, step=0.5)
+    v['client_copy'] = [x[0] for x in frz] if frz else []
+    check('relay_client_copy_frozen', bool(frz))
+    before = both(mulehit_read)
+    v['mulehit_before'] = before
+
+    seps, far_m = [], []
+    def sample_distance():
+        ps = both(porter_read)
+        positions = [x[0] and x[0]['position'] for x in ps]
+        if all(positions):
+            seps.append(round(CT.flat_m(positions[0], positions[1]), 2))
+        ms = members_read(0, tags[0])[0]
+        if ms and isinstance(ms[0].get('porter_m'), (int, float)):
+            far_m.append(ms[0]['porter_m'])
+    sample_distance()
+
+    mark = len(log(0)); send(parts['act2'], fillers(ctx))
+    dmg = until(lambda: damageapply_lines(log(0)[mark:]) or None, 15, step=0.25) or []
+    sample_distance()
+    v['damageapply'] = dmg[-4:]
+    mine_hit = [d for d in dmg if d['source'] == ids[1]]
+    check('relay_native_answered', bool(mine_hit))
+    attributed = [d for d in mine_hit if d['attacker'] and d['attacker'] != d['local']]
+    v['attributed'] = attributed[-2:]
+    check('relay_native_attributed', bool(attributed))
+
+    mark2 = len(log(0)); send(parts['act3'], fillers(ctx))
+    rest = until(lambda: restrain_lines(log(0)[mark2:]) or None, 15, step=0.25) or []
+    sample_distance()
+    after = both(mulehit_read)
+    v['restrain'] = rest[-4:]
+    check('relay_restrain_applied', bool(rest) and counter_grew(before[0], after[0], 'restrain_applied'))
+    rows_after = both(lambda s: authority_plus(s, tags[s]))
+    v['rows_after'] = [x[0] for x in rows_after]
+    v['life_before'] = first_life(first[0][0]); v['life_after'] = first_life(rows_after[0][0])
+    hurt = (v['life_after'] is not None and v['life_before'] is not None and v['life_after'] < v['life_before'] - 1e-3) \
+        or bool(re.search(r'^ENEMYHIT applied key 0x[0-9a-fA-F]+ from %d ' % ids[1], log(0)[mark:], re.M))
+    check('relay_native_member_hurt', hurt)
+    v['separation_m'] = seps
+    check('relay_separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
+    v['far_m'] = far_m
+    check('relay_far_ge_25m', bool(far_m) and min(far_m) >= LAB_FAR_MIN_M)
+
+
+def perceive(ctx):
+    """D3 stage 1: the host (s0) runs the member awake 130 m from its own Sam while the client's drawn body (s1) stands 25 m from
+    it, 155 m from the host. The host's mod makes a stimulus for that body; the game's sensor player channel must then hold a
+    record attributed to the client (the notice), with a player id on the node. Everything from the host's own PERCEIVE lines and
+    the two porters' places; a picture is never read."""
+    stage, R = 'perceive', ROLES['perceive']
+    begin(stage, ctx); v = values(stage)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    time.sleep(2)
+    parts, tags = script(stage, S), ctx['tags']
+    first = both(lambda s: authority_plus(s, tags[s]))
+    ctx['ids'] = ids = [x[3] for x in first]
+    v['player_ids'] = ids
+    ctx['restore_on'] = True
+    send(parts['act'], fillers(ctx))
+    def pinned_rows(rows0, rows1):
+        a = [r for r in rows0 or [] if r.get('member') == 0]
+        b = [r for r in rows1 or [] if r.get('member') == 0]
+        return bool(a and b) and a[0].get('mine') is True and b[0].get('mine') is False and a[0].get('player') == ids[0] \
+            and b[0].get('player') == ids[0] and a[0].get('pin') == ids[0]
+    def pinned():
+        r = both(lambda s: authority_plus(s, tags[s]))
+        return r if pinned_rows(r[0][0], r[1][0]) else None
+    pr = until(pinned, 12, step=0.5)
+    check('perceive_authority_pinned', bool(pr))
+    frz = until(lambda: (lambda r: r if far_copy_frozen(r[1][0]) else None)(both(lambda s: authority_plus(s, tags[s]))), 10, step=0.5)
+    v['client_copy'] = [x[0] for x in frz] if frz else []
+    check('perceive_client_copy_frozen', bool(frz))
+    seps, far_m = [], []
+    end = time.monotonic() + PERCEIVE_S
+    while time.monotonic() < end:
+        ps = both(porter_read)
+        positions = [x[0] and x[0]['position'] for x in ps]
+        if all(positions):
+            seps.append(round(CT.flat_m(positions[0], positions[1]), 2))
+        ms = members_read(0, tags[0])[0]
+        if ms and isinstance(ms[0].get('porter_m'), (int, float)):
+            far_m.append(ms[0]['porter_m'])
+        time.sleep(1.5)
+    text = log(0)
+    res = PERCEIVE_RESOURCE_RX.findall(text)
+    lines = perceive_lines(text)
+    stim = [l for l in lines if l.startswith('PERCEIVE stimuli')]
+    buckets = [b for b in (perceive_bucket(l) for l in stim) if b]
+    far_recs = [r for b in buckets for r in b['records'] if r['player'] == ids[1]]
+    v.update(resource=res[:2], perceive_lines=lines[-8:], buckets=buckets[-4:], far_records=far_recs[-4:],
+             made=[int(m.group(1)) for m in PERCEIVE_STIM_RX.finditer('\n'.join(stim))][-4:])
+    check('perceive_resource_everlasting', any(float(life) == -1.0 for _, life, _ in res))
+    check('perceive_stimulus_made', any(int(m.group(1)) >= 1 for m in PERCEIVE_STIM_RX.finditer('\n'.join(stim))))
+    check('perceive_far_body_in_player_channel', bool(far_recs))
+    check('perceive_far_body_stimulus_has_player_id', bool(far_recs) and all(r['id'] != NO_ACTOR for r in far_recs))
+    v['separation_m'] = seps
+    check('perceive_separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
+    v['far_m'] = far_m
+    check('perceive_far_ge_25m', bool(far_m) and min(far_m) >= LAB_FAR_MIN_M)
+
+
 def world_read(slot):
     """`worldmules` of this game: (rows by key, when, verb_answer) or (None, None, answer) unanswered."""
     mark = len(log(slot))
@@ -1595,12 +1852,17 @@ def camp(ctx):
     maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
     adopting, adopted = {}, set()
     double, engaged0, engaged1 = set(), set(), set()
+    frozen_seen, frozen_missing, puppet_seen = set(), set(), set()
     calm_pairs = pairs = 0
+    any_alert = False
     v['samples'] = []
     while time.monotonic() < end:
         reads = both(world_read); rows = rows_of(reads)
         young = world_not_adopted(*rows, adopting); adopted |= young
         _, calm = world_engaged(*rows)
+        froz, thaw = world_frozen_puppets(*rows)
+        frozen_seen |= set(froz); frozen_missing |= set(thaw); puppet_seen |= set(world_puppet_keys(*rows))
+        if not calm: any_alert = True
         pairs += 1; calm_pairs += 1 if calm else 0
         v['samples'].append(dict(rows=rows, at=[r[1] for r in reads], adopting=sorted(young), calm=calm))
         asleep |= set(world_asleep_both(*rows))
@@ -1615,7 +1877,8 @@ def camp(ctx):
             near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
     v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, calm_pairs=calm_pairs, reads=pairs,
                        asleep_both=sorted(asleep), near_s0=sorted(near0), near_s1=sorted(near1), wrong=sorted(wrong),
-                       porters=[p0, p1], not_followed_yet=sorted(adopted), double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)])
+                       porters=[p0, p1], not_followed_yet=sorted(adopted), double_claim=sorted(double), engaged=[sorted(engaged0), sorted(engaged1)],
+                       frozen=sorted(frozen_seen), not_frozen=sorted(frozen_missing), alert=any_alert)
     if calm_pairs >= CAMP_MIN_PAIRS:
         check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
         check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
@@ -1626,6 +1889,16 @@ def camp(ctx):
         live.skip('camp_copies_within_2m_15s', why)
         live.skip('camp_holders_by_nearness', why)
     check('camp_none_asleep_in_both', not asleep)
+    # D1: the copy another game holds is frozen by the game's own Occupied message (not merely an AI-asleep puppet), and the
+    # lease releases it when this game stops following the camp. The alert hold is the camp gate's own reason, logged while the
+    # camp fought (a fighting camp's copies move, so the calm-only nearness verdicts above are skipped, not weakened).
+    check('camp_followed_puppets_frozen', bool(frozen_seen) and not frozen_missing)
+    if any_alert:
+        gate_lines = [l for l in (new(0, ctx['marks']) + new(1, ctx['marks'])).splitlines() if 'a nearer Sam was not given the camp' in l]
+        v['alert_gate_lines'] = gate_lines[-4:]
+        check('camp_alert_gate_logged', any('caution or alert' in l for l in gate_lines))
+    else:
+        live.skip('camp_alert_gate_logged', 'the camp was calm for the whole window: there was no alert hold to observe')
     if S['camp_return']:
         camp_reentry(parts, P, v)
     sent = time.monotonic(); send(parts['act']); left = {}
@@ -1636,6 +1909,10 @@ def camp(ctx):
     ok = until(gone, CAMP_LEAVE_S + 4, step=POLL_S)
     v['leave'] = dict(seconds=round(left['at'] - sent, 2) if ok and left.get('at') is not None else None, **left.get('res', {}))
     check('camp_leave_in_8s', bool(ok) and left.get('at') is not None and left['at'] - sent <= CAMP_LEAVE_S)
+    guest_rows = (left.get('rows') or [{}, {}])[1]
+    thawed = sorted(k for k, r in guest_rows.items() if r.get('frozen') is True)
+    v['frozen_after_leave'] = thawed
+    check('camp_puppets_released_on_leave', bool(puppet_seen) and not thawed)
 
 
 try:
@@ -1643,7 +1920,8 @@ try:
     live.run_stages([('engage_s0', stage_of('engage_s0', engage(0))), ('engage_s1', stage_of('engage_s1', engage(1))),
                      ('switch', stage_of('switch', switch)), ('threat', stage_of('threat', threat)), ('hit', stage_of('hit', hit)),
                      ('spread', stage_of('spread', spread)), ('unable', stage_of('unable', unable)),
-                     ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('camp', stage_of('camp', camp)),
+                     ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('relay', stage_of('relay', relay)),
+                     ('perceive', stage_of('perceive', perceive)), ('camp', stage_of('camp', camp)),
                      ('lost', stage_of('lost', lost))])   # last: s1 leaves the server
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):

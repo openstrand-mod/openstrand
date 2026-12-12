@@ -66,6 +66,22 @@ def perceive_lines(text):
     return [l for l in text.splitlines() if l.startswith('PERCEIVE')]
 
 
+NO_ACTOR = 0x1FFFFF   # the GameActorID the game's create leaves on a stimulus
+FAR_BODY_PLAYER = 202  # the client (s1) in this trio's config, the body the host's game must notice (authority rows: p202)
+
+
+def bucket_of(line):
+    """The player channel the last sensor call read, from a `PERCEIVE stimuli` line: dict(count, self, records=[{player, dm,
+    id}]) or None (the line predates the readout, or the detour never reached a bucket). The readout is bounded to the first
+    four records, in the bucket's own order before the pick rearranges them."""
+    m = re.search(r'\bbucket (\d+) self (\d+)((?: r\d+ p\d+@-?\d+dm id\d+)*)', line or '')
+    if not m:
+        return None
+    recs = [dict(player=int(r.group(2)), dm=int(r.group(3)), id=int(r.group(4)))
+            for r in re.finditer(r' r(\d+) p(\d+)@(-?\d+)dm id(\d+)', m.group(3) or '')]
+    return dict(count=int(m.group(1)), self=int(m.group(2)), records=recs)
+
+
 def main(argv):
     if not argv:
         print(__doc__)
@@ -195,8 +211,12 @@ def main(argv):
     report['values']['resource_line'] = res[:1]
     report['values']['last_counters'] = last
     report['values']['expect'] = expect
+    channel = bucket_of(held_line[0] if held_line else '')   # the bucket while the far body was held (the last line may be after the release)
+    report['values']['player_channel'] = channel
+    report['values']['player_channel_after_release'] = bucket_of(last)
     if expect == 'off':   # the host-only mutant: the key is off, nothing is written, no stimulus is made
         chk('off_nothing_made', not cnt and not res and not any('ready' in l for l in allp))
+        chk('off_no_player_channel_record', channel is None or channel['count'] == 0)   # the sensor detour never reaches our bucket
         if pin:
             chk('off_member_not_alerted_by_the_far_sams_body', not report['values']['alert_seen_in_host_game'])
     else:
@@ -212,6 +232,12 @@ def main(argv):
             chk('sensor_called', (num(last, 'sensor calls') or 0) > 0)
             if pin:
                 chk('sensor_picked_and_swapped_or_cleared', (num(last, 'picks') or 0) > 0 and ((num(last, 'swapped') or 0) + (num(last, 'cleared') or 0)) > 0)
+                # D3 stage 1, the notice itself: the game's player channel holds a record attributed to the far client's body
+                # (player 202 in this trio), not only this game's own porter. The raw id proves the thread-safe copy carried a
+                # player id (not the create's "no actor"), which is the update the sensor reads.
+                far = [r for r in (channel or {}).get('records', []) if r['player'] == FAR_BODY_PLAYER]
+                chk('far_body_in_player_channel', bool(far))
+                chk('far_body_stimulus_has_player_id', bool(far) and all(r['id'] != NO_ACTOR for r in far))
                 chk('member_alerted_by_the_far_sams_body', report['values']['alert_seen_in_host_game'])
     ok = all(report['checks'].values())
     report['ok'] = ok

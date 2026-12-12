@@ -36,7 +36,9 @@ namespace mod_runtime {
         const auto world=storyWorld();
         if(!world)return;
         // Gameplay controls can be gated throughout the same world. A confirmed load or title clears its plans.
-        if(cfWorld&&cfWorld!=*world){cfFollower.newWorld();cfWatch.clear();cfPlanner=cf::Planner{};}
+        if(cfWorld&&cfWorld!=*world){
+            for(const auto& kv:cfFollower.records())if(kv.second.restore)note("CUTFOLLOW play fact restore dropped: world changed\n");
+            cfFollower.newWorld();cfWatch.clear();cfPlanner=cf::Planner{};}
         cfWorld=*world;
         if(!cfWorld)return;
         // Where Sam stands (the porter's axes, as the move below takes them) and in which area; a change of area is a pause.
@@ -80,9 +82,9 @@ namespace mod_runtime {
                 note(("CUTFOLLOW "+a.text+"\n").c_str());
                 const bool ok=api.start&&api.start(a.probe.inst);
                 cfFollower.result(a,ok,ok?"":"the network could not be started",t);if(ok)++cfFollowed;break;}
-            case cf::Act::Restore:
-                if(api.set)api.set(a.probe.fact,a.value);
-                note(("CUTFOLLOW "+a.text+"\n").c_str());break;
+            case cf::Act::Restore:{
+                const bool ok=cfReader->restore(a,api,storyWorld().value_or(0));
+                note(("CUTFOLLOW "+(ok?a.text:"play fact restore dropped: world changed or fact gone or replaced")+"\n").c_str());break;}
             case cf::Act::Pull:{
                 note(("CUTFOLLOW "+a.text+"\n").c_str());
                 bool ok=false;

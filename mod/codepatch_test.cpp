@@ -37,6 +37,23 @@ struct FakeMemory final : Memory {
 std::vector<uint8_t> v(std::initializer_list<uint8_t> x){return x;}
 constexpr uint64_t A=0x140010000;
 void stores(){
+    // Both install and restore expose only a self-jump while the 14/16-byte tail changes.
+    for(size_t n:{14,16})for(size_t off:{0,1,62,63}){
+        alignas(64) uint8_t bytes[128];std::memset(bytes,0xcc,sizeof bytes);
+        uint8_t patch[16];std::memset(patch,0x90,sizeof patch);patch[0]=0xff;patch[1]=0x25;
+        for(bool restore:{false,true}){
+            uint8_t original[16];std::memset(original,0xcc,sizeof original);
+            const auto* src=restore?original:patch;bool copied=false;
+            detail::copyExecutable(reinterpret_cast<uint64_t>(bytes+off),src,n,[&](void* out,const void* in,size_t len){
+                copied=true;
+                if(off!=63){CHECK(bytes[off]==0xeb&&bytes[off+1]==0xfe);CHECK(out==bytes+off+2&&len==n-2);}
+                else CHECK(out==bytes+off&&len==n);
+                std::memcpy(out,in,len);
+            });
+            CHECK(copied&&std::memcmp(bytes+off,src,n)==0);
+        }
+        store(reinterpret_cast<uint64_t>(bytes+off),patch,n,false);CHECK(std::memcmp(bytes+off,patch,n)==0);
+    }
     CHECK(storeFor(A,8)==Store::Atomic8);
     CHECK(storeFor(A+2,6)==Store::Atomic8);        // 6 bytes inside one aligned word (godmode's branch)
     CHECK(storeFor(A+4,4)==Store::Atomic8);

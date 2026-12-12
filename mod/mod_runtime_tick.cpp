@@ -111,6 +111,7 @@ namespace mod_runtime {
                 if(const auto v=engageView(*mk))o<<" engaged "<<v->engaged<<" noticed "<<v->noticed<<" suspicion "<<std::fixed<<std::setprecision(2)<<v->suspicion;
                 if(w)o<<" puppet "<<(w->puppet?"yes":"no")<<" asleep "<<(w->slept||w->asleep?"yes":"no")<<" steps "<<w->puppetSteps<<" snaps "<<w->puppetSnaps<<" sleeps "<<w->sleeps<<" wakes "<<w->wakes;
                 else o<<" walker none";
+                o<<" frozen "<<(puppetFrozen(*mk,false)?"yes":"no");   // the game's own Occupied message holds this copy (enemypuppet.h)
                 o<<(a.give?" (pinned)":"")<<"\n";note(o.str().c_str());++n;}}
         note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+", able "+(ownAble()?"yes":"no")+(ableOverride>=0?" (lab override)":"")+"\n").c_str());
     }

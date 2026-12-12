@@ -303,7 +303,7 @@ std::vector<Act> Follower::step(const Env& env,double now){
         Rec& r=it->second;
         // The play fact the follower set is put back a moment after the network left its wait loop.
         if(r.restore&&r.restoreDue&&now>=r.restoreAt){
-            Act a;a.kind=Act::Restore;a.row=r.row;a.probe.fact=r.fact;a.value=r.was;a.text="the play fact of "+std::string(rowName(r.row))+" put back";acts.push_back(a);r.restore=false;}
+            Act a;a.kind=Act::Restore;a.row=r.row;a.probe.fact=r.fact;a.worldIdentity=r.restoreWorld;a.value=r.was;a.text="the play fact of "+std::string(rowName(r.row))+" put back";acts.push_back(a);r.restore=false;}
         double lastHeard=r.first;for(auto& kv:r.heard)lastHeard=std::max(lastHeard,kv.second);
         auto finishHere=[&](bool byFact){
             r.state=Done;r.doneAt=now;seen_.insert(r.row);
@@ -376,7 +376,7 @@ std::vector<Act> Follower::step(const Env& env,double now){
 #endif
             }
 #endif
-            Act a;a.kind=r.plan.kind==Kind::Idle||g.probe.here==Here::Ready?Act::StartIdle:Act::StartFact;a.row=r.row;a.probe=g.probe;
+            Act a;a.kind=r.plan.kind==Kind::Idle||g.probe.here==Here::Ready?Act::StartIdle:Act::StartFact;a.row=r.row;a.probe=g.probe;a.worldIdentity=env.worldIdentity;
             a.text="this game starts "+std::string(rowName(r.row))+(a.kind==Act::StartFact?" by its play fact":" as an idle network");
             r.state=Asked;r.askedAt=now;acts.push_back(a);break;}
         case Verdict::Pull:{
@@ -406,7 +406,7 @@ void Follower::result(const Act& a,bool ok,const std::string& why,double now){
         else{r.state=Held;r.why="the move was refused: "+why;r.doneAt=now;}
     }else if(a.kind==Act::StartFact||a.kind==Act::StartIdle){
         if(!ok){r.state=Held;r.why="the start was refused: "+why;r.doneAt=now;}
-        else if(a.kind==Act::StartFact){r.restore=true;r.fact=a.probe.fact;r.was=false;r.restoreDue=false;}
+        else if(a.kind==Act::StartFact){r.restore=true;r.fact=a.probe.fact;r.restoreWorld=a.worldIdentity;r.was=false;r.restoreDue=false;}
 #ifdef MUTANT_CUTFOLLOW_RESTORE
         r.restore=false;
 #endif
@@ -478,6 +478,17 @@ uint64_t Reader::factOf(const Net& net,int row) const{
         facts_[key]=fact;return fact;
     }
     return 0;
+}
+bool Reader::restore(const Act& a,const Api& api,uint64_t worldIdentity){
+#ifndef MUTANT_CUTFOLLOW_RESTORE_WORLD
+    if(!worldIdentity||worldIdentity!=a.worldIdentity)return false;
+#endif
+#ifndef MUTANT_CUTFOLLOW_RESTORE_STALE
+    facts_.clear(); // Even a readable old object may no longer be the loaded row's fact.
+    const auto live=probe(a.row,api.get);
+    if(!a.probe.fact||live.fact!=a.probe.fact)return false;
+#endif
+    return api.set&&api.set(a.probe.fact,a.value);
 }
 Reader::Sights Reader::read(const std::function<int(uint64_t)>& get){
     Sights out;std::vector<Net> all;

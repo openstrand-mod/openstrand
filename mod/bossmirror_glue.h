@@ -22,6 +22,8 @@ struct ScalePlan {
     unsigned players=0;
 };
 ScalePlan scalePlanFor(bool scaleEnabled,bool hookInstalled,storyboss::Role role,const storyboss::Local& l,unsigned players,float factor);
+// A pending finisher still names the same catcher component, owning entity and actor.
+bool catcherStillLive(const discovery::Sampler&,uint64_t entity,uint64_t life,uint64_t vtable,uint32_t actor);
 class Glue {
 public:
     Glue(discovery::Sampler&,GlueSettings,std::function<void(const std::string&)> log);
@@ -43,10 +45,13 @@ public:
 private:
     bool hit(uint64_t entity,uint16_t attack,float amount);
     bool finishNow(const storyboss::Part&);
+    bool startFinish(uint64_t entity,uint64_t life);
+    bool finishWorld();
     uint64_t entityOfCatcher(uint64_t lifeAddress) const;
     discovery::Sampler& s_;GlueSettings settings_;std::function<void(const std::string&)> log_;
     damageapply::Ops ops_;bool ready_=false;uint32_t serial_=0;
     damageapply::Finisher finisher_;
+    uint64_t finishWorld_=0;
     std::unique_ptr<Engine> engine_;Kind engineKind_=Kind::Cliff;uint64_t engineActor_=0,engineEntity_=0;
     struct Defeat {Kind kind=Kind::Cliff;uint64_t actor=0,entity=0,nextAt=0;unsigned tries=0;bool on=false;} defeat_;
     bool hookTried_=false;

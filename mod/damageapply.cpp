@@ -23,15 +23,25 @@ namespace {
 template<class T> T get(const Ops& o,uint64_t at,T dflt=T{}){T v=dflt;if(!o.read||!o.read(at,&v,sizeof v))return dflt;return v;}
 template<class T> void put(const Ops& o,uint64_t at,T v){if(o.write)o.write(at,&v,sizeof v);}
 }
-bool Finisher::start(uint64_t entity,uint64_t life,uint64_t now,const std::function<bool(uint64_t,uint16_t)>& hit){
+void Finisher::world(uint64_t identity){
+#ifndef MUTANT_FINISH_OLD_WORLD
+    if(identity!=world_)jobs_.clear();
+#endif
+    world_=identity;
+}
+bool Finisher::start(uint64_t entity,uint64_t life,uint64_t now,const std::function<bool(uint64_t,uint16_t)>& hit,const std::function<bool()>& live){
     for(auto& j:jobs_)if(j.entity==entity)return false;                 // one at a time per catcher
-    Job j;j.entity=entity;j.life=life;j.tries=1;j.nextAt=now+FinishWaitMs;
+    if(!live||!live())return false;
+    Job j;j.entity=entity;j.life=life;j.tries=1;j.nextAt=now+FinishWaitMs;j.live=live;
     jobs_.push_back(j);
     return hit(entity,finishAttack(0));
 }
 void Finisher::tick(uint64_t now,const std::function<bool(uint64_t,float&)>& readLife,const std::function<bool(uint64_t,uint16_t)>& hit){
     for(size_t i=0;i<jobs_.size();){
         Job& j=jobs_[i];
+#ifndef MUTANT_FINISH_STALE_ENTITY
+        if(!j.live()){jobs_.erase(jobs_.begin()+long(i));continue;}
+#endif
         float life=0;
         if(!readLife(j.life,life)||!(life>0.011f)){++ended;jobs_.erase(jobs_.begin()+long(i));continue;}   // ended (or no longer there)
         if(now<j.nextAt){++i;continue;}

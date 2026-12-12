@@ -22,7 +22,7 @@ Store storeFor(uint64_t at,size_t n){
     if((n==2||n==4||n==8)&&(at&63)+n<=64)return Store::Single;
     return Store::Copy;
 }
-void store(uint64_t at,const void* in,size_t n){
+void store(uint64_t at,const void* in,size_t n,bool executable){
     switch(storeFor(at,n)){
     case Store::Atomic8:{
         auto* word=reinterpret_cast<uint64_t*>(at&~uint64_t(7));
@@ -36,6 +36,7 @@ void store(uint64_t at,const void* in,size_t n){
         else {uint64_t v;std::memcpy(&v,in,8);*reinterpret_cast<volatile uint64_t*>(at)=v;}
         return;
     case Store::Copy:
+        if(executable){detail::copyExecutable(at,in,n,[](void* out,const void* src,size_t len){std::memcpy(out,src,len);});return;}
         std::memcpy(reinterpret_cast<void*>(at),in,n);return;
     }
 }
@@ -56,7 +57,7 @@ public:
         const bool code=(info.Protect&exec)!=0;
         DWORD old=0;
         if(!VirtualProtect(reinterpret_cast<void*>(a),n,code?PAGE_EXECUTE_READWRITE:PAGE_READWRITE,&old))return false;
-        store(a,in,n);
+        store(a,in,n,code);
         DWORD back=0;
         if(!VirtualProtect(reinterpret_cast<void*>(a),n,old,&back)){std::lock_guard<std::mutex> l(lock_);++left_;}
         if(code)FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(a),n);

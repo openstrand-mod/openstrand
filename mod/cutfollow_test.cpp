@@ -238,7 +238,7 @@ void completionFollower(){
 }
 void follower(){
     {Follower f;f.hear(heard(firstFact,2),0);
-     auto a=f.step(env(),100);
+     auto startEnv=env();startEnv.worldIdentity=42;auto a=f.step(startEnv,100);
      CHECK(a.size()==1&&a[0].kind==Act::StartFact&&a[0].probe.fact==0x99);
      f.result(a[0],true,"",100);
      CHECK(f.records().at(firstFact).restore);
@@ -246,6 +246,7 @@ void follower(){
      auto e=env();e.localCut=true;a=f.step(e,500);CHECK(a.size()==1&&a[0].kind==Act::Note);
      CHECK(f.records().at(firstFact).state==Follower::Running);
      a=f.step(e,1700);CHECK(a.size()==1&&a[0].kind==Act::Restore&&a[0].probe.fact==0x99&&!a[0].value);
+     CHECK(a[0].worldIdentity==42); // Restore carries the start's world, even if the current sample differs.
      // it is over: watched; a later plan for it is held
      e.localCut=false;f.step(e,2000);a=f.step(e,2000+QuietMs+1);CHECK(f.records().at(firstFact).state==Follower::Done&&f.watchedCount()==1);
      f.hear(heard(firstFact,2),5000);a=f.step(env(),5100);CHECK(a.empty());
@@ -352,6 +353,20 @@ void registry(){
     CHECK(s.ok&&s.sights.size()>=1);
     bool found=false;for(auto& x:s.sights)if(x.row==firstFact){found=true;CHECK(x.inst==f.inst&&x.hasFact&&x.value==0&&x.running);}CHECK(found);
     auto p=r.probe(firstFact,get);CHECK(p.here==Here::Waiting&&p.fact==f.fact&&p.inst==f.inst);
+    Act restore;restore.kind=Act::Restore;restore.row=firstFact;restore.probe=p;restore.worldIdentity=42;
+    Api api;api.get=get;unsigned writes=0;
+    api.set=[&](uint64_t fact,bool v){CHECK(fact==f.fact&&!v);++writes;return true;};
+    CHECK(r.restore(restore,api,42)&&writes==1);
+    CHECK(!r.restore(restore,api,43)&&writes==1);
+    CHECK(!r.restore(restore,api,0)&&writes==1);
+    // A valid cached fact survives in memory, but the loaded node now refers to another object with the same GUID.
+    const uint64_t replacement=f.fact+0x1000;
+    f.q(replacement,f.base+BoolFactVtable);f.put_bytes(replacement+FactGuid,sc::Demo(firstFact)->play,16);
+    f.q(f.node+NodeFact,replacement);CHECK(!r.restore(restore,api,42)&&writes==1);
+    f.q(f.node+NodeFact,f.fact);f.q(f.fact,0);CHECK(!r.restore(restore,api,42)&&writes==1);
+    f.q(f.fact,f.base+BoolFactVtable);f.put(f.fact+FactGuid,uint8_t(0x55));CHECK(!r.restore(restore,api,42)&&writes==1);
+    f.put_bytes(f.fact+FactGuid,sc::Demo(firstFact)->play,16);
+    f.put(f.reg,int32_t(0));CHECK(!r.restore(restore,api,42)&&writes==1);f.put(f.reg,int32_t(1));
     value=1;p=r.probe(firstFact,get);CHECK(p.here==Here::Played);
     value=-1;p=r.probe(firstFact,get);CHECK(p.here==Here::Unknown);
     CHECK(r.area()==4);

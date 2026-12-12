@@ -20,6 +20,9 @@ struct Runtime::HitState {
     // replayed now and the pools it had then (its condition is not said before the game's own update has run: 100 ms or
     // a change).
     bool muleAsked=false,muleTried=false;std::string muleWhy;std::deque<std::string> muleLast;
+    // Lab: `mulehit replay off` makes the authority refuse the native record queue and take the D2 DamageInfo path (which the
+    // stage needs to prove acceptingly); `on` is the default. Only a lab read changes it; nothing in a run does.
+    bool muleReplayOff=false;uint64_t replayOffLogged=0;
     struct NativeAt {uint64_t at=0;float life=0,stamina=0;};
     std::map<uint64_t,NativeAt> hitNative;
     // D2 native DamageInfo hit apply + restrain tie-gauge engine (enemyhit_apply.h).

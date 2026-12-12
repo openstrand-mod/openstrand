@@ -265,6 +265,7 @@ CUTFOLLOW_SRC = cutfollow_test.cpp cutfollow.cpp discovery.cpp groupevents.cpp
 CUTFOLLOW_MUTANTS = CUTFOLLOW_CHAIN CUTFOLLOW_BOSS CUTFOLLOW_WATCH_FIRST CUTFOLLOW_WATCH_EDGE CUTFOLLOW_WATCH_RUNNING CUTFOLLOW_PICK_TWO CUTFOLLOW_ENDED CUTFOLLOW_ONCE CUTFOLLOW_ROOT CUTFOLLOW_MOVIE CUTFOLLOW_GATE_WATCHED CUTFOLLOW_GATE_PLAYED CUTFOLLOW_GATE_AREA CUTFOLLOW_GATE_LOCALCUT CUTFOLLOW_GATE_ACTIVE CUTFOLLOW_GATE_NEAR CUTFOLLOW_SPACING CUTFOLLOW_RING CUTFOLLOW_RETAIN CUTFOLLOW_LEADERS CUTFOLLOW_TIMEOUT CUTFOLLOW_RESTORE CUTFOLLOW_BUSY CUTFOLLOW_COMPLETION CUTFOLLOW_COMPLETION_ANY CUTFOLLOW_COMPLETION_STALE CUTFOLLOW_COMPLETION_CONTEXT CUTFOLLOW_WORLD_BARRIER CUTFOLLOW_WORLD_CUTSCENE
 build/cutfollow-test: $(CUTFOLLOW_SRC) cutfollow.h cutstate.h ui.h codepins.h discovery.h groupevents.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
 	$(CXX) $(FLAGS) $(CUTFOLLOW_SRC) -o $@
+CUTFOLLOW_MUTANTS += CUTFOLLOW_RESTORE_STALE CUTFOLLOW_RESTORE_WORLD
 .PHONY: cutfollow-test
 cutfollow-test: build/cutfollow-test
 	./build/cutfollow-test
@@ -421,6 +422,7 @@ CODEPATCH_SRC = codepatch_test.cpp $(CODEPATCH_LIB)
 CODEPATCH_MUTANTS = CODEPATCH_NEVER_ATOMIC CODEPATCH_REACH_UNCHECKED CODEPATCH_NO_ROLLBACK CODEPATCH_ALIGN_UNCHECKED CODEPATCH_ARENA_UNALIGNED CODEPATCH_RESTORE_ANY
 build/codepatch-test: $(CODEPATCH_SRC) codepatch.h hotload.h | build
 	$(CXX) $(FLAGS) $(CODEPATCH_SRC) -o $@
+CODEPATCH_MUTANTS += CODEPATCH_COPY_UNGUARDED
 build/codepatch-win-test.exe: codepatch_win_test.cpp codepatch.cpp hotload.cpp codepatch.h hotload.h | build
 	$(MINGW) $(WINFLAGS) codepatch_win_test.cpp codepatch.cpp hotload.cpp -o $@
 .PHONY: codepatch-test
@@ -1191,6 +1193,15 @@ drivewire-test: build/drivewire-test
 	./build/drivewire-test
 	python3 -B mutants.py --sources "$(DRIVEWIRE_SRC)" --prefix build/mutant-drivewire- $(DRIVEWIRE_MUTANTS) && echo KILLED $(words $(DRIVEWIRE_MUTANTS)) drive payload mutants
 test: drivewire-test
+DRIVENATIVE_SRC = drivenative_test.cpp
+DRIVENATIVE_MUTANTS = DRIVE_STALE_NATIVE
+build/drivenative-test: $(DRIVENATIVE_SRC) drivenative.h drivefollow.h | build
+	$(CXX) $(FLAGS) $(DRIVENATIVE_SRC) -o $@
+.PHONY: drivenative-test
+drivenative-test: build/drivenative-test
+	./build/drivenative-test
+	python3 -B mutants.py --sources "$(DRIVENATIVE_SRC)" --prefix build/mutant-drivenative- $(DRIVENATIVE_MUTANTS)
+test: drivenative-test
 # A feature's state held by the runtime but declared in its own header (featurestate.h): made once on first use, gone with the runtime.
 FEATURESTATE_MUTANTS = FEATURESTATE_KEPT FEATURESTATE_EVERY_USE
 build/featurestate-test: featurestate_test.cpp featurestate.h ../common/test_support.h | build
@@ -2138,7 +2149,7 @@ test: muleengage-test
 # stimulus's velocity, the target pick, the bucket plan, the stimulus driver on a fake pool (the two-step release, the destroy
 # guard), the sensor result's bucket on fake memory and the pinned calls; also built for Windows (the detours compile there).
 PERCEIVE_SRC = perceive_test.cpp perceive.cpp perceive_stim.cpp perceive_hook.cpp discovery.cpp $(CODEPATCH_LIB)
-PERCEIVE_MUTANTS = PERCEIVE_SOFT_HARD PERCEIVE_SHOWN PERCEIVE_DOWN PERCEIVE_CUTSCENE PERCEIVE_SAFE PERCEIVE_RADIUS_KEEP PERCEIVE_SOFT_NOWAIT PERCEIVE_CAP PERCEIVE_RETRY PERCEIVE_JUMP PERCEIVE_SPEED PERCEIVE_PICK_THREAT PERCEIVE_PICK_UNABLE PERCEIVE_PICK_FRESH PERCEIVE_PICK_HIT_HOLD PERCEIVE_PICK_STICKY PERCEIVE_PICK_MINKEEP PERCEIVE_PICK_HYSTERESIS PERCEIVE_BUCKET_BLOCKED PERCEIVE_BUCKET_FRONT PERCEIVE_BUCKET_NOHOLD PERCEIVE_STIM_QUIET PERCEIVE_STIM_LIFE PERCEIVE_STIM_PARKCHECK PERCEIVE_STIM_COPIES PERCEIVE_STIM_OFF_RESET PERCEIVE_STIM_OWNS PERCEIVE_STIM_AGENT
+PERCEIVE_MUTANTS = PERCEIVE_SOFT_HARD PERCEIVE_SHOWN PERCEIVE_DOWN PERCEIVE_CUTSCENE PERCEIVE_SAFE PERCEIVE_RADIUS_KEEP PERCEIVE_SOFT_NOWAIT PERCEIVE_CAP PERCEIVE_RETRY PERCEIVE_JUMP PERCEIVE_SPEED PERCEIVE_PICK_THREAT PERCEIVE_PICK_UNABLE PERCEIVE_PICK_FRESH PERCEIVE_PICK_HIT_HOLD PERCEIVE_PICK_STICKY PERCEIVE_PICK_MINKEEP PERCEIVE_PICK_HYSTERESIS PERCEIVE_BUCKET_BLOCKED PERCEIVE_BUCKET_FRONT PERCEIVE_BUCKET_NOHOLD PERCEIVE_STIM_QUIET PERCEIVE_STIM_LIFE PERCEIVE_STIM_PARKCHECK PERCEIVE_STIM_COPIES PERCEIVE_STIM_OFF_RESET PERCEIVE_STIM_OWNS PERCEIVE_STIM_AGENT PERCEIVE_SENSOR_DUMP
 build/perceive-test: $(PERCEIVE_SRC) perceive.h perceive_stim.h perceive_hook.h authority.h discovery.h codepatch.h codepins.h wrapguard.h | build
 	$(CXX) $(FLAGS) $(PERCEIVE_SRC) -o $@
 build/perceive-test.exe: $(PERCEIVE_SRC) perceive.h perceive_stim.h perceive_hook.h | build
@@ -2293,6 +2304,7 @@ DAMAGEAPPLY_SRC = damageapply_test.cpp damageapply.cpp discovery.cpp
 DAMAGEAPPLY_MUTANTS = DAMAGE_RECEIVER DAMAGE_SERIAL DAMAGE_CREDIT FINISH_FOREVER
 build/damageapply-test: $(DAMAGEAPPLY_SRC) damageapply.h boss_layout.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(DAMAGEAPPLY_SRC) -o $@
+DAMAGEAPPLY_MUTANTS += FINISH_OLD_WORLD FINISH_STALE_ENTITY
 damageapply-test: build/damageapply-test
 	./build/damageapply-test
 	python3 -B mutants.py --sources "$(DAMAGEAPPLY_SRC)" --prefix build/mutant-damageapply- $(DAMAGEAPPLY_MUTANTS) && echo KILLED $(words $(DAMAGEAPPLY_MUTANTS)) damage apply mutants
@@ -2320,9 +2332,11 @@ bossmirror-rules-test: build/bossmirror-rules-test
 test: bossmirror-rules-test
 # A4 native boss applier scaling fake oracle (bossmirror_hook.h, bossmirror_glue.h, storyboss.h): Cliff and Higgs applier detours.
 BOSSMIRROR_HOOK_SRC = bossmirror_hook_test.cpp bossmirror_hook.cpp bossmirror_glue.cpp bossmirror.cpp damageapply.cpp storyboss.cpp bts.cpp config.cpp providers.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+BOSSMIRROR_HOOK_SRC += cutfollow.cpp groupevents.cpp
 BOSSMIRROR_HOOK_MUTANTS = APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED APPLIER_READ_RAW MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
 build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(BOSSMIRROR_HOOK_SRC) -o $@
+BOSSMIRROR_HOOK_MUTANTS += FINISH_CATCHER_IDENTITY
 bossmirror-hook-test: build/bossmirror-hook-test
 	./build/bossmirror-hook-test
 	python3 -B mutants.py --sources "$(BOSSMIRROR_HOOK_SRC)" --prefix build/mutant-bossmirror-hook- $(BOSSMIRROR_HOOK_MUTANTS) && echo KILLED $(words $(BOSSMIRROR_HOOK_MUTANTS)) boss mirror hook mutants

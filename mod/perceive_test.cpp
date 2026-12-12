@@ -311,7 +311,7 @@ struct Sense {
         g.mem.put<int32_t>(N+mod::perceive::NoticeStoreChannels,2);g.mem.put<uint64_t>(N+mod::perceive::NoticeStoreChannelList,Arr);
         g.mem.put<uint64_t>(Arr,Bk2);g.mem.put<uint64_t>(Arr+8,Bk1);
         g.mem.put<uint32_t>(Bk2,2);g.mem.put<int32_t>(Bk2+8,0);g.mem.put<uint32_t>(Bk1,1);g.mem.put<uint64_t>(Bk1+0x10,Recs);
-        g.mem.zero(GameStim,0xd0);g.mem.put<uint64_t>(GameStim+stim::SAgent,GameAgent);}
+        g.mem.zero(GameStim,0xd0);g.mem.put<uint64_t>(GameStim+stim::SAgent,GameAgent);g.mem.put<uint32_t>(GameStim+stim::SId,stim::NoActor);}
     void records(const std::vector<std::pair<uint64_t,float>>& rs){
         g.mem.put<int32_t>(Bk1+8,int32_t(rs.size()));
         for(size_t i=0;i<rs.size();++i){g.mem.zero(Recs+0x40*i,0x40);g.mem.put<uint64_t>(Recs+0x40*i,rs[i].first);g.mem.put<float>(Recs+0x40*i+0x20,rs[i].second);}}
@@ -329,6 +329,11 @@ void sensor(){
      x.records({{GameStim,50.f},{n,10.f}});
      CHECK(x.sensor.process(N,1000)==Sensor::Did::Swapped&&x.first()==n&&x.g.mem.get<uint64_t>(Recs+0x40)==GameStim&&x.g.mem.get<float>(Recs+0x20)==10.f&&x.g.mem.get<float>(Recs+0x40+0x20)==50.f);   // the whole 64 bytes moved
      CHECK(x.sensor.current(N)==7);
+     // The channel as the call read it (before the swap): the game's own record first, then the body's; the raw id shows which
+     // GameActorID the stimulus carried (the game's own 0x1FFFFF, our body's local player id 0 here).
+     const auto k0=x.sensor.counters();
+     CHECK(k0.lastCount==2&&k0.lastSelf==S&&k0.lastOwners[0]==S&&k0.lastOwners[1]==7&&k0.lastMetres[0]==50.f&&k0.lastMetres[1]==10.f
+           &&k0.lastStimIds[0]==stim::NoActor&&k0.lastStimIds[1]==0);
      // Next call: the game rebuilt the bucket in its order; the body is picked again (sticky) and brought to the front.
      x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1100)==Sensor::Did::Swapped&&x.first()==n);   // held 100 ms: the porter 35 m nearer does not take it yet
      x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1000+authority::MinKeepMs)==Sensor::Did::Nothing&&x.first()==GameStim&&x.sensor.current(N)==S);   // now the porter is the nearer: his record is first already

@@ -99,7 +99,10 @@ Private Locker, reads the exact take action label before pressing, and equips it
 and placement receipts.
 
 Set `HELD_SHOTS=1` to check captured, delivered and replayed shot counts after the equip step. The shooter must see no
-return echo. The test records the replay call and leaves tracer alignment and native hit suppression for separate tests.
+return echo. It then checks the tracer alignment from the mod's bounded `SHOTCAP`/`SHOTR` lines (`shots_align.py`): the replay
+origin must be the drawn body root + the sent anchor in the body's yaw frame, within 1.5 m (a replay that used the real root
+fails). Native hit suppression is left for a run with a target on the line of fire: the report records `hits dropped`, and no
+target means there is nothing to suppress.
 
 The remaining smokes have their own sections: [`bosses`](#bosses), [`vehicles2`](#vehicles2),
 [the case ledger family](#case-ledger-smokes), [`jobconvoy` and `convoytraps`](#convoy-and-job-smokes),
@@ -750,6 +753,11 @@ published, the game offers no icon, its start call
 does not match, or the board does not hold, the report keeps the exact `VEHICLE-DRIVE`/`RIDEPROMPT` line and the reason.
 `VEHICLES2_ATTACH_S` (60) and `VEHICLES2_OFFER_S` (20) bound those waits.
 
+`VEHICLES2_KIND=bike` runs the F3 bike staging: the host spawns a debug-menu bike (the F1 bike run's recipe) and mounts
+it at its door instead of driving the garage truck out; the seat is `passenger.h`'s motorbike seat
+(`BIKE_SEAT`, 1.17 m behind and 0.1 m up), `Vehicle_Type` is 0.0 and the Use Vehicle target kind is 1. It needs the
+native F staging for the boarding check and leaves the push out.
+
 `VEHICLES2_CAMERA_GUARD=1` adds the visitor-only passenger camera and save guard acceptance, on the native staging above
 or on the unchanged J fallback. The host keeps the mod's defaults. The visitor's config gets `ride_camera` and
 `save_guard`, and the smoke reads the mod's own status through the kit's read-only status reader: `ride_camera.on`,
@@ -759,8 +767,17 @@ truck (J) it verified and boarded, `feeds` at least 1 and `write_failures` 0; af
 kit's `puppet.story save 1` (the game's `DSCreateSaveGame` automatic save through the DS save manager, as the ledger and
 debug-menu lab verbs use). Asked while riding, it must log `PASSENGER off: the game is saving` before the `STORY watch`
 lines show the save job finished, and `save_guard.ride_ends` must rise. If that path reports unavailable, the report keeps
-the exact readiness/counters and names the missing UI recipe (a pause-menu Save recipe is not invented here) and the seat
-checks finish with J.
+the exact readiness/counters and names the missing UI recipe and the seat checks finish with J.
+
+`VEHICLES2_SAVE_FLOW=1` (with `VEHICLES2_CAMERA_GUARD=1`) adds the game's own pause-menu Save while the visitor rides,
+through the story driver's established map > System > Save recipe (`storyplay.save`): `pause_save_completed`, the
+`PASSENGER off: the game is saving` line, a rising `save_guard.ride_ends`, the camera reset, and the newest save's pinned
+type/index (`pause_save_checkpoint_readable`). It then loads that exact checkpoint at the next launch through the mod's
+`auto_load` (a visitor relaunch) and requires the porter back within 1 m across the ground and 2 m up of the set-down
+place the save captured (`reload_position_restored`, `reload_not_in_vehicle`): a save that captured the cab seat is
+metres away and fails. A natural autosave is not staged: `ep3-28h` has no established game event that autosaves the
+seated copy's own game (an order completion in the passenger's game or a pinned autosave trigger on the route would be
+needed).
 
 Assumptions: `puppet.ride place` moves a porter the mover holds (step 4; if the hold puts him straight back,
 `height_lifted_seen` is false and the reseat is untested). The mod's `PASSENGER riding at ... seat at ...` lines compare a
@@ -859,9 +876,14 @@ loaded (`load hostile hostile`) and started together by s0 (`go`): both running,
 job per stage whose spawn trap makes MULEs with `games=all owner=trigger sync=authority` (the mod's job documentation,
 "Authority"). `MULESAM_STAGES` picks stages. Everything is judged from `authority tag K`, `spawnmembers`, `porterstate`,
 `animvars`, `lifestate` and `mstate` reads, never from a picture. Targeting stages keep the Sam that is not targeted at least
-25 m from the fight, asserted from process state (`<stage>_far_ge_25m`). `--dry` prints the jobs, commands and checks. Ports
-48020 and 48021. Game-free: `python3 kit/runtests.py -k mulesam` (a fake pair of copies with the mod's authority rule and 15
-mutants). The pure helpers of `convoytraps_smoke.py` are reused through `smokehead.load_head`.
+25 m from the fight, asserted from process state (`<stage>_far_ge_25m`); the `relay` stage's damage check keeps the client and
+host at least 150 m apart. `--dry` prints the jobs, commands and checks. Ports
+48020 and 48021. Game-free: `python3 kit/runtests.py -k mulesam` (a fake pair of copies with the mod's authority rule and 21
+mutants). The pure helpers of `convoytraps_smoke.py` are reused through `smokehead.load_head`. Env: `MULESAM_STAGES`,
+`MULESAM_GODMODE`, `MULESAM_KIND`, `MULESAM_AT`, `MULESAM_AGREE_S`, `MULESAM_SETTLE`, `MULESAM_SPREAD_M`, `MULESAM_HIT_THREAT`,
+`MULESAM_HIT_KO`, `MULESAM_PUNCH_BUTTON`, `MULESAM_CAMP`, `MULESAM_CAMP_RETURN`, `MULESAM_CAMP_AT`, `MULESAM_NATIVE` and
+`MULESAM_RESTRAIN` (the relay stage's two host config keys, on by default; off is the host-only mutant), `MULESAM_PERCEIVE` and
+`MULESAM_PERCEIVE_PICK` (the perceive stage's host keys, on by default; off is the host-only control), `MULESAM_DISCONNECT`.
 
 | Stage | What it asserts |
 |---|---|
@@ -873,12 +895,17 @@ mutants). The pure helpers of `convoytraps_smoke.py` are reused through `smokehe
 | `unable` | The `authority able` rule |
 | `punch` | s1's porter is put 1.4 m from the member's current place, facing it, and 12 presses of `MULESAM_PUNCH_BUTTON` (V, the game's Melee key) 500 ms apart follow; s1 is stood up first when he rests; each press is read back from his action flags. `mulehit stats` captured grows in s1 and replayed in s0, `ENEMYHIT replayed` from s1's id, the member is hurt, threat in both. Skipped unless `MULEHIT installed yes` in both |
 | `swing` | s1 1.5 m beside a MULE fighting s0, 20 s, authority pinned on s0, `godmode off` in s1: blood kept, swings cut |
-| `camp` | `MULESAM_CAMP=1` checks both copies' camp actors through `worldmules`. Add `MULESAM_CAMP_RETURN=1` for an actor-range exit and return before the final 400 m departure: the guest goes 200 m east of the camp while staying near the host, a previously followed actor must disappear only from the guest's tracked list, and two consecutive readings after return must show it following the host's unchanged epoch |
+| `camp` | `MULESAM_CAMP=1` checks both copies' camp actors through `worldmules`. Every copy another game holds that is a sleeping puppet here must also read `frozen yes` (the game's own Occupied message; D1), a puppet that is not frozen fails, and after s1's 400 m departure no copy it followed is still frozen. Add `MULESAM_CAMP_RETURN=1` for an actor-range exit and return before the final 400 m departure: the guest goes 200 m east of the camp while staying near the host, a previously followed actor must disappear only from the guest's tracked list, and two consecutive readings after return must show it following the host's unchanged epoch |
+| `relay` | D2, hit relay to the enemy's owner. The host (`s0`, player 201) is pinned the member's authority while 150 m from it; the client (`s1`) stands 25 m from the member and 175 m from the host. `s0` is told `mulehit replay off` (a lab control that makes the authority refuse the native record queue), then `s1` sends an ordinary native hit (`enemyhit ... attack 0x47`) and a tied one (`attack 0x1e`, a bola): the host's `ENEMYHIT damageapply` receipt must name the client and a nonzero attacker actor id different from the host's own porter, the awake copy's life must fall, and the tied hit must fill the tie gauge (`ENEMYHIT restrain ... tie gauge X -> Y`, `mulehit stats restrain_applied` grew). The client and host at least 150 m apart and the host at least 25 m from the member are asserted from the porters' own places every read (LAB RULE). `MULESAM_NATIVE=off` and `MULESAM_RESTRAIN=off` are the host-only mutants: the same run must fail `relay_native_answered`/`relay_native_attributed` or `relay_restrain_applied`. The client's copy must also read `frozen yes` (the native puppet freeze, D1) |
+| `perceive` | D3 stage 1, the notice. The host (`s0`) is pinned the member's authority and runs it awake 130 m from its own Sam; the client's drawn body (`s1`) stands 25 m from the member, 155 m from the host. The host's `PERCEIVE` lines must show an everlasting stimulus resource, a stimulus made for the client body, and the game's player channel holding a record attributed to the client (player 202) whose raw GameActorID is a player id, not the create's "no actor". Read while the body is held; the client and host at least 150 m apart every read (LAB RULE). `MULESAM_PERCEIVE=off` is the host-only control (no stimulus, no bucket); `MULESAM_PERCEIVE_PICK=off` leaves the sensor detour out. The client's copy must read `frozen yes` (D1) |
 | `lost` | Last: s1 leaves. Skips unless `MULESAM_DISCONNECT='FILE LINE'` names a lab verb that drops s1's relay link (the kit has none that stops no game) |
 
 The far-Sam rule is not applied to `punch` and `swing`, which are about damage delivery.
 
-The camp return checks ownership and adoption, with no targeting or damage assertion. Its porters start 30 m apart.
+The camp window also records the frozen puppets and the camp gate's alert reason. A fighting camp is by rule not handed to a merely
+nearer Sam (`authority_camp.h`), so the calm-only copy and nearness verdicts are skipped there; `camp_alert_gate_logged` requires the
+gate's own `a member is in caution or alert` line when a read was not calm, and is a documented skip on a calm camp. The camp return
+checks ownership and adoption, with no targeting or damage assertion. Its porters start 30 m apart.
 A 400 m departure makes both games release camp ownership because neither has another player within the 280 m
 presence limit; it cannot prove adoption of an active owner's unchanged epoch. The return route records its before,
 departed and followed keys separately. Camp samples retain both copies' keyed positions and epochs, read times and

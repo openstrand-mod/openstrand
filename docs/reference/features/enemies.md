@@ -117,8 +117,9 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   they are.
 - **Saves.** Nothing save-backed is written: a puppet is asleep and placed with the MULE actor's teleport, as the retired positions option did.
   What the game's MULE manager saves of a MULE is unknown to change; `research/world-mule-authority.md` section 4 lists the question.
-- **Lab.** `worldmules STAMP` prints a `WORLDMULE key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no cond C
-  engaged E porter_m M heard_ms N` line per MULE and a summary; the log has `WORLDMULE` lines for each claim, and for a MULE followed for another game's place, sleep and wake and a
+- **Lab.** `worldmules STAMP` prints a `WORLDMULE key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no
+  frozen yes|no cond C engaged E porter_m M heard_ms N` line per MULE and a summary (`frozen`: the game's own Occupied message holds
+  that copy, `enemypuppet.h`; the same word ends each `AUTHORITY` member row); the log has `WORLDMULE` lines for each claim, and for a MULE followed for another game's place, sleep and wake and a
   summary every 10 s (`followed N mine N puppets N claims sleeps wakes forgotten looks`), `AUTHORITY world MULE` for each hand-over.
   The `ENEMYANIM` and `ENEMYHIT` lines count them with the trap members. With `puppet_probe` the `ENEMYPOSE`, `ENEMYREC`, `ENEMYLOOK` and `ENEMYWPN` dumps cover the two copies nearest this porter; `enemyanim dump all|off STAMP` (lab) switches all copies on or off.
 - **Tests.** `worldmules_test.cpp` (the fake herd, keys, which MULEs, the release, three games running a camp's MULEs one each, a hand-over by a hit,
@@ -161,12 +162,17 @@ are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits)
   Echo suppression is exact: `damageapply::Ops::noteSynthetic` records the serial of each injected hit before its `OnHit`, and
   `mulehit::Gate` drops only a captured event id equal to one of those recent serials, so a genuine native id that happens to share the
   `0x5A..0x5D` prefix is kept. A zero-amount rope/bola record still passes the local send gate (`FlagTied`), so its tie gauge may be filled.
-  `ENEMYHIT` and `mulehit stats` report the apply, echo, dedupe, guard, unattributed and restrain counters. Game-free tests:
-  `enemyhit-apply-test` (10 mutants), `enemyrelay-rules-test` (5 mutants), `damageapply-test` (4 mutants), `mulehit-test` (19 mutants).
+  `ENEMYHIT` and `mulehit stats` report the apply, echo, dedupe, guard, unattributed and restrain counters. The lab verb
+  `mulehit replay off|on` makes the authority refuse the native record queue, so the D2 path can be proved deterministically; the
+  `damageapply` line then carries the credited attacker id and the local porter's id, and the mulesam `relay` stage checks that
+  the client's hit is credited to its body and never to the host's porter (with `MULESAM_NATIVE=off` as the host-only mutant).
+  Game-free tests: `enemyhit-apply-test` (10 mutants), `enemyrelay-rules-test` (5 mutants), `damageapply-test` (4 mutants), `mulehit-test` (19 mutants).
 - **Restrain** (`group_enemy_restrain`, off). A relayed rope or bola hit (`FlagTied`) fills the authority's verified tie gauge (`+0x1f8` set to
   `+0x1e8`, the game's own fill at `0x2b26584`) and, when `+0x6d4` says a full gauge decays, holds it full across ticks for up to 15 s while
   this game stays authority and the MULE stays live (`enemyhit_apply.h`, `enemyrelay_rules.h`). With the key off, no gauge write runs and
-  `restrain_guarded` counts the skipped hits. The offsets are read from the code only.
+  `restrain_guarded` counts the skipped hits. The mulesam `relay` stage sends a lab bola hit (`attack 0x1e`, which the lab turns into a
+  native, tied record) at the pinned authority and checks `ENEMYHIT restrain ... tie gauge X -> Y` plus a rising `restrain_applied`
+  counter; `MULESAM_RESTRAIN=off` is the host-only mutant and must fail that check. The offsets are read from the code only.
 
 ## Gazers that notice every Sam (group_gazer_authority)
 
@@ -270,7 +276,7 @@ actor lookups were refuted live and removed (research/multi-sam-authority.md).
   `Sensor::process`, in a detour of `ProcessSensorResults`, swaps the picked player's record to the front (or empties the bucket for that
   call while the pick is hidden for a moment). A player's blows feed the pick from the authority table (the highest threat and the latest time any awake member this game runs has on him, `Table::threatOf`: one figure per player, not per enemy, because the sensor does not know which member an AI is).
 
-**Where it runs.** `Runtime::tickPerceive` (`mod_runtime_perceive.cpp`, row "tickPerceive" of the tick table, every 100 ms) builds each other player from `othersShown` (shown, able as the authority scheme reads it, the body's entity from the body pool, the pose's age), the awake members this game runs (`eachAuthMember`, not puppets, not asleep) for the distance to the nearest enemy, and `perceive::Tracker` orders the stimuli. A player is in a cutscene or event when the core hides his body without a private room; this game's loading, event or a game event on gates every body. **Safe zone: no reader exists** for another player's job zones, so that input is always false and a player in a start or finish zone is not yet kept out. Without `group_enemy_perceive_apply` the tick only plans and counts (a line `PERCEIVE` every 10 s); the fake world has no game calls, so it never writes.
+**Where it runs.** `Runtime::tickPerceive` (`mod_runtime_perceive.cpp`, row "tickPerceive" of the tick table, every 100 ms) builds each other player from `othersShown` (shown, able as the authority scheme reads it, the body's entity from the body pool, the pose's age), the awake members this game runs (`eachAuthMember`, not puppets, not asleep) for the distance to the nearest enemy, and `perceive::Tracker` orders the stimuli. A player is in a cutscene or event when the core hides his body without a private room; this game's loading, event or a game event on gates every body. **Safe zone: no reader exists** for another player's job zones, so that input is always false and a player in a start or finish zone is not yet kept out. Without `group_enemy_perceive_apply` the tick only plans and counts (a line `PERCEIVE` every 10 s); the fake world has no game calls, so it never writes. With the detour on, that line ends with the player channel the last sensor call read (bounded to four records: whose record it was taken for, its metres, the stimulus's raw GameActorID), so a live run can tell an empty channel from a channel holding only this game's porter: the stage 1 notice check (`kit/perceive_live.py`, `far_body_in_player_channel`, and the apply-off control `off_no_player_channel_record`).
 
 **What it does not do.** The enemy's aim (`CanShoot`), turn, range check and walk, and the MULE's cargo and carrier tasks, still resolve
 "the player" to this game's porter, so an enemy that perceives a body does not yet shoot at, turn to or walk to it. That is stage 2, with
@@ -281,7 +287,7 @@ the hit relay. Whether the first stage's notice makes an enemy react at all is n
 in the live list with the mod's agent and resource. The game's remove takes a node only when its resource lasts for ever, so a
 porter whose resource does not is never given a node.
 
-**Tests.** `perceive_test.cpp` (28 mutants, `make -C mod perceive-test`): eligibility and tracking, the motion, the pick, the bucket plan,
+**Tests.** `perceive_test.cpp` (29 mutants, `make -C mod perceive-test`): eligibility and tracking, the motion, the pick, the bucket plan,
 the driver on a fake pool (the release order, the guard, a guard still writing while a remove is due, refusals) and the bucket on fake
 memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static).
 

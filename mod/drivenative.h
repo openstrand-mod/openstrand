@@ -69,8 +69,15 @@ struct Api {
     std::function<std::optional<Transform>(uint64_t entity)> pose;
     std::function<bool(uint64_t entity,const Transform&)> teleport;         // deferred by the game; true: asked
     std::function<bool(uint64_t entity,uint8_t kind)> alive;                // still the vehicle class this kind made
-    std::function<std::optional<Own>(uint64_t entity)> own;                 // the local porter's own vehicle: inputs and body
+    std::function<std::optional<Own>(uint64_t entity,uint8_t kind)> own;    // the local porter's own vehicle: inputs and body
     bool litePinned=false,bodyPinned=false,npcPinned=false;               // which optional groups of calls are pinned
 };
+// Check immediately at the native-call boundary: a cached observation can outlive its vehicle.
+template<class First> uint64_t firstInstance(const Api& api,uint64_t entity,uint8_t kind,int* index,First first){
+#ifndef MUTANT_DRIVE_STALE_NATIVE
+    if(!api.alive||!api.alive(entity,kind))return 0;
+#endif
+    return first(entity,index);
+}
 Api nativeApi(discovery::Sampler&);
 }

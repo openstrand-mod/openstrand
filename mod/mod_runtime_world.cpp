@@ -193,6 +193,9 @@ namespace mod_runtime {
         return puppetGlue[i].get();
 #endif
     }
+    // The frozen state of one copy, for the lab rows (AUTHORITY, WORLDMULE): a read that never creates the glue.
+    bool Runtime::puppetFrozen(uint64_t key,bool world){
+        auto* g=puppetGlueGet(world);return g&&g->frozen(key);}
     // The members this game does not hold are frozen with the game's own Occupied message and given back by the lease rules; the pose stream
     // (enemyAnimPlaces) keeps placing them where it does, tickPuppets' slide elsewhere.
     void Runtime::tickPuppetFreeze(uint64_t now,bool world){
@@ -387,9 +390,9 @@ namespace mod_runtime {
         for(const auto& [key,i]:worldMules->worldInfo){
             const auto* e=trapAuth.find(key);const auto w=worldMules->worldWalkers.find(key);
             std::ostringstream o;o<<"WORLDMULE key "<<hexKey(key)<<" uuid "<<uuidText(i.uuid)<<" actor "<<hexKey(i.actor);
-            if(!e){o<<" player - epoch - mine no native yes puppet no asleep "<<(w!=worldMules->worldWalkers.end()&&w->second.slept?"yes":"no")<<" cond - engaged - porter_m "<<int(i.metres)<<" untracked";}
+            if(!e){o<<" player - epoch - mine no native yes puppet no asleep "<<(w!=worldMules->worldWalkers.end()&&w->second.slept?"yes":"no")<<" frozen no cond - engaged - porter_m "<<int(i.metres)<<" untracked";}
             else{o<<" player "<<(e->player?std::to_string(e->player):std::string("-"))<<" native "<<(e->player?"no":"yes")<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" puppet "<<(w!=worldMules->worldWalkers.end()&&w->second.puppet?"yes":"no")
-                <<" asleep "<<(w!=worldMules->worldWalkers.end()&&w->second.slept?"yes":"no");
+                <<" asleep "<<(w!=worldMules->worldWalkers.end()&&w->second.slept?"yes":"no")<<" frozen "<<(puppetFrozen(key,true)?"yes":"no");
                 std::string cond="-";if(const auto h=hitActorOf(key))if(const auto v=readVitals(*h))cond=mod::enemyhit::conditionName(v->cond);
                 const auto eng=engageView(key);
                 o<<" cond "<<cond<<" engaged "<<(eng?eng->engaged:std::string("-"))<<" porter_m "<<int(i.metres)<<" heard_ms "<<(now-e->heardAt);}
