@@ -408,6 +408,13 @@ def variable_events(text, player_id):
     return out
 
 
+def left_to_game(text, player_id):
+    """{(piece, 'hash:part')} the mod gave up on: `... does not stay on piece P: left to the game` (gearlook.h MostLost)."""
+    return {(int(m.group(3)), f'{_norm_hex(m.group(1))}:{int(m.group(2))}') for m in re.finditer(
+        rf'^GEARLOOK player {int(player_id)} variable (0x[0-9a-fA-F]+) part (\d+) does not stay on piece (\d+): left to the game$',
+        text, re.M)}
+
+
 def native_write_lines(text):
     """Any GEARLOOK line indicating native call pinning or a native variation/shader-var write."""
     pat = re.compile(
@@ -489,7 +496,10 @@ def sent_looks_summary(snap):
             continue
         pieces += 1
         variations += min(len(sig['variations']), MAX_VARIATIONS)
-        variables += min(len(sig['vars']), MAX_VARS)
+        # The pod's four light values are not sent (the BB's stress is), so they are not counted.
+        sent = [k for k in sig['vars'] if not (row.get('is_pod')
+                and int(k.split(':', 1)[0], 16) in (LIGHT_HASH_INTS | BOTTOM_HASH_INTS))]
+        variables += min(len(sent), MAX_VARS)
     bb = (snap or {}).get('bb') or {}
     pct = bb.get('percent') if bb.get('pod_is_pod') else None
     return dict(pieces=pieces, variations=variations, variables=variables, bb_pct=pct)
@@ -856,6 +866,7 @@ def verify_receiver_art_variations(comparison_after, rx_text, sender_id, directi
     pieces = side['pieces']
     var_logs = variation_events(rx_text, sender_id)
     sv_logs = variable_events(rx_text, sender_id)
+    given_up = left_to_game(rx_text, sender_id)
 
     checked_variations = []
     unresolved_reports = []
@@ -916,6 +927,9 @@ def verify_receiver_art_variations(comparison_after, rx_text, sender_id, directi
             c_vars = sig_copy['vars']
             l_vars = sig_local['vars']
             mismatched = [k for k, v in s_vars.items() if k not in c_vars or not floats_close(c_vars[k], v, eps=CREEP_STEP)]
+            # The game itself keeps setting these on the copy, and the mod leaves them to it: named, not a mismatch.
+            left = [k for k in mismatched if (idx, k) in given_up]
+            mismatched = [k for k in mismatched if k not in left]
             differs_from_local = any(
                 k not in l_vars or not floats_close(c_vars.get(k, []), l_vars[k]) for k in s_vars
             )
@@ -924,6 +938,7 @@ def verify_receiver_art_variations(comparison_after, rx_text, sender_id, directi
                 sender_vars=s_vars,
                 receiver_copy_vars={k: c_vars.get(k) for k in s_vars},
                 mismatched_keys=mismatched,
+                left_to_game=left,
                 differs_from_local=differs_from_local,
                 logged_var_sets=[e for e in sv_logs if e['piece'] == idx],
                 ok=(not mismatched and differs_from_local),
@@ -1021,7 +1036,11 @@ def verify_receiver_bb_light(sender_bb, rx_body_pod, rx_text, sender_id, before_
     logged_bb = any(e['tier'] == tier for e in bb_logs)
     logged_colour = any(int(e['hash'], 16) == 0x4358c509 and e['part'] == ALL_PARTS for e in sv_logs)
     logged_intensity = any(int(e['hash'], 16) == 0x381eb25b and e['part'] == ALL_PARTS for e in sv_logs)
-    bottom_writes = [e for e in sv_logs if int(e['hash'], 16) in BOTTOM_HASH_INTS]
+    # Only the pod's own bottom light: other worn pieces (piece 3 live) have variables of the same names that are
+    # part of their look. The pod is the piece the inside light went to.
+    pod_pieces = {e['piece'] for e in sv_logs if int(e['hash'], 16) in LIGHT_HASH_INTS}
+    bottom_writes = [e for e in sv_logs if int(e['hash'], 16) in BOTTOM_HASH_INTS
+                     and (not pod_pieces or e['piece'] in pod_pieces)]
     before_bottom = ((before_body_pod or {}).get('bb_candidates') or {}).get('bottom') if before_body_pod else None
     bottom_unchanged = (before_bottom is None) or (bottom == before_bottom)
     bottom_untouched = (len(bottom_writes) == 0) and bottom_unchanged

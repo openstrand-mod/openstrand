@@ -382,6 +382,10 @@ class PassiveAndVerification(unittest.TestCase):
         self.assertFalse(res_bot['ok'])
         self.assertFalse(res_bot['bottom_untouched'])
 
+        # The same variable on another worn piece is that piece's look, not the pod's light.
+        log_other = log_ok + '\nGEARLOOK player 201 variable 0x978e0a1 part 1 set on piece 3\n'
+        self.assertTrue(smoke.verify_receiver_bb_light(make_bb(stress=40.0), after_pod, log_other, 201, before_body_pod=before_pod)['ok'])
+
         # Mutating bottom light floats in memory MUST FAIL.
         mut_bot = gear_piece('HLP_Bbp', 0, None, is_pod=True,
                              bb_cands=pod_candidates(light_rgb=want_uneasy['rgb'], light_int=want_uneasy['intensity'], bottom_int=0.9))
@@ -446,15 +450,22 @@ class Staging(unittest.TestCase):
             gear_piece('HLP_Head', 6, 1, variations=('0xaaa',),
                        shader_vars=tuple(sv(hex(0x10 + i), [1.0]) for i in range(5))),
             gear_piece('HLP_Bbp', 0, 2, is_pod=True,
-                       shader_vars=tuple(sv(hex(0x20 + i), [1.0]) for i in range(9))),
+                       shader_vars=tuple(sv(hex(0x20 + i), [1.0]) for i in range(5)) + tuple(
+                           sv(h, [1.0]) for h in ('0x4358c509', '0x381eb25b', '0x978e0a1', '0x2b11751d'))),   # its lights are not sent
             gear_piece('HLP_Bbp', 1, 3),          # nothing to say
             gear_piece('HLP_Hcuf', 2, 4, shader_vars=tuple(sv(hex(0x30 + i), [1.0]) for i in range(4))),
             gear_piece('HLP_Boot', 0, 5),         # nothing to say
             gear_piece('HLP_Backpack', 0, 6, shader_vars=(sv('0x40', [1.0]), sv('0x41', [2.0]))),
         ]
         summary = smoke.sent_looks_summary(make_snap(porter_gear=rows))
-        self.assertEqual((summary['pieces'], summary['variations'], summary['variables']), (5, 1, 19))
+        self.assertEqual((summary['pieces'], summary['variations'], summary['variables']), (5, 1, 18))
         self.assertEqual((smoke.MAX_VARIATIONS, smoke.MAX_VARS), (3, 6))
+
+    def test_only_a_value_the_mod_gave_up_on_is_left_to_the_game(self):
+        line = 'GEARLOOK player 201 variable 0x32d5ae44 part 511 does not stay on piece 5: left to the game'
+        self.assertEqual(smoke.left_to_game(line, 201), {(5, '0x32d5ae44:511')})
+        self.assertEqual(smoke.left_to_game(line, 202), set())
+        self.assertEqual(smoke.left_to_game('GEARLOOK player 201 variable 0x32d5ae44 part 511 set on piece 5', 201), set())
 
     def test_receipt_matches_only_the_settled_sender_not_a_stale_row(self):
         summary = smoke.sent_looks_summary(make_snap(
