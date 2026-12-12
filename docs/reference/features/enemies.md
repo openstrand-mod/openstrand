@@ -162,12 +162,17 @@ are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits)
   Echo suppression is exact: `damageapply::Ops::noteSynthetic` records the serial of each injected hit before its `OnHit`, and
   `mulehit::Gate` drops only a captured event id equal to one of those recent serials, so a genuine native id that happens to share the
   `0x5A..0x5D` prefix is kept. A zero-amount rope/bola record still passes the local send gate (`FlagTied`), so its tie gauge may be filled.
-  `ENEMYHIT` and `mulehit stats` report the apply, echo, dedupe, guard, unattributed and restrain counters. Game-free tests:
-  `enemyhit-apply-test` (10 mutants), `enemyrelay-rules-test` (5 mutants), `damageapply-test` (4 mutants), `mulehit-test` (19 mutants).
+  `ENEMYHIT` and `mulehit stats` report the apply, echo, dedupe, guard, unattributed and restrain counters. The lab verb
+  `mulehit replay off|on` makes the authority refuse the native record queue, so the D2 path can be proved deterministically; the
+  `damageapply` line then carries the credited attacker id and the local porter's id, and the mulesam `relay` stage checks that
+  the client's hit is credited to its body and never to the host's porter (with `MULESAM_NATIVE=off` as the host-only mutant).
+  Game-free tests: `enemyhit-apply-test` (10 mutants), `enemyrelay-rules-test` (5 mutants), `damageapply-test` (4 mutants), `mulehit-test` (19 mutants).
 - **Restrain** (`group_enemy_restrain`, off). A relayed rope or bola hit (`FlagTied`) fills the authority's verified tie gauge (`+0x1f8` set to
   `+0x1e8`, the game's own fill at `0x2b26584`) and, when `+0x6d4` says a full gauge decays, holds it full across ticks for up to 15 s while
   this game stays authority and the MULE stays live (`enemyhit_apply.h`, `enemyrelay_rules.h`). With the key off, no gauge write runs and
-  `restrain_guarded` counts the skipped hits. The offsets are read from the code only.
+  `restrain_guarded` counts the skipped hits. The mulesam `relay` stage sends a lab bola hit (`attack 0x1e`, which the lab turns into a
+  native, tied record) at the pinned authority and checks `ENEMYHIT restrain ... tie gauge X -> Y` plus a rising `restrain_applied`
+  counter; `MULESAM_RESTRAIN=off` is the host-only mutant and must fail that check. The offsets are read from the code only.
 
 ## Gazers that notice every Sam (group_gazer_authority)
 

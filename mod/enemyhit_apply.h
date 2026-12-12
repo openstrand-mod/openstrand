@@ -111,6 +111,7 @@ public:
     void bind(Ops ops){ops_=std::move(ops);}
     bool damageReady() const {return ops_.damageReady;}
     const std::string& damageWhy() const {return ops_.damageWhy;}
+    uint32_t credit() const {return ops_.creditId?ops_.creditId():0;}   // this game's own porter's actor id (the credit a local hit gets; lab rows compare it)
 
     // Attempts native DamageInfo -> OnHit apply on the authority's awake MULE. `attackerBody` is the sender's body entity here (0: no
     // owner) and `attackerId` the attacker id the game credits (0: this game's own porter, damageapply::creditId). A relayed hit must

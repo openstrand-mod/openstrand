@@ -110,9 +110,9 @@ from smokehead import load_head
 
 CT = load_head('convoytraps_smoke.py')   # its readers and helpers (the smoke itself runs its scenario when imported)
 
-STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'camp', 'lost')
+STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'relay', 'camp', 'lost')
 JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', threat='msthreat', hit='mshit', spread='msspread',
-            unable='msunable', lost='mslost', punch='mspunch', swing='msswing')   # camp has no job: the world's own camp
+            unable='msunable', lost='mslost', punch='mspunch', swing='msswing', relay='msrelay')   # camp has no job: the world's own camp
 JOB_STAGES = tuple(s for s in STAGES if s in JOBS)
 PAD_BUTTONS = ('A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'LT', 'RT')
 MOUSE_PUNCH = {'LMB': 'click L', 'V': 'tap V'}   # keyboard and mouse presses (the pad script's raw-input path): the mouse's left
@@ -158,6 +158,10 @@ ROLES = {   # near: the targeted Sam's slot, far: the other; metres from the mem
     'lost': dict(near=1, far=0, near_m=8.0, far_m=40.0, count=1),
     'punch': dict(near=0, far=1, near_m=6.0, far_m=40.0, count=1),      # s1 is far only until the fight; the lab rule does not apply
     'swing': dict(near=0, far=1, near_m=SWING_FIGHT_M, far_m=40.0, count=1),
+    # D2: the client (s1) fights the member its own game shows while the host (s0) holds the awake copy, 175 m apart. The host
+    # is pinned the authority (the lab pin is never blocked), so the binding rule holds: the client and host stay >= 150 m apart,
+    # asserted from the two porters' own places. The client is near the member on purpose: it hits its puppet.
+    'relay': dict(near=1, far=0, near_m=25.0, far_m=150.0, count=1),
 }
 HIT_RX = re.compile(r'\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?: (?:up|knocked|fainted|asleep|dead))?(?: attack [0-9a-f]+)?')
 DISCONNECT_RX = re.compile(r'(puppet\.(?:cargo|ride|job)) (\S+(?: \S+)*)')
@@ -179,6 +183,11 @@ def settings(env=os.environ):
     god = env.get('MULESAM_GODMODE', 'on')
     if god not in ('on', 'off'):
         raise ValueError('MULESAM_GODMODE: on or off (lab_godmode of both copies)')
+    native = env.get('MULESAM_NATIVE', 'on')
+    restrain = env.get('MULESAM_RESTRAIN', 'on')
+    for name, value in (('MULESAM_NATIVE', native), ('MULESAM_RESTRAIN', restrain)):
+        if value not in ('on', 'off'):
+            raise ValueError(name + ': on or off (the relay stage\'s host config keys: the host-only mutant is off)')
     kind = env.get('MULESAM_KIND', 'mule')
     if not re.fullmatch(r'[a-z0-9_]+', kind):
         raise ValueError('MULESAM_KIND: a walking spawn kind (lowercase word)')
@@ -190,7 +199,7 @@ def settings(env=os.environ):
     if disconnect and not DISCONNECT_RX.fullmatch(disconnect):
         raise ValueError('MULESAM_DISCONNECT: FILE LINE, e.g. puppet.cargo VERB')
     S = dict(stages=stages, at=CT.point(env.get('MULESAM_AT', '1145,295,165')), godmode=god, kind=kind, camp=camp,
-             camp_return=camp_return, punch_button=button,
+             camp_return=camp_return, punch_button=button, native=native, restrain=restrain,
              camp_at=CT.point(env.get('MULESAM_CAMP_AT', '1370,216,150')),
              agree_s=float(env.get('MULESAM_AGREE_S', '20')), settle_s=float(env.get('MULESAM_SETTLE', '15')),
              spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko,
@@ -265,8 +274,17 @@ def script(stage, S):
         parts['restore'] = [('s0', 'puppet.cargo', ABLE_VERB)]
     if stage == 'lost':
         parts['act'] = [('s1', *S['disconnect'])] if S['disconnect'] else []
-    if stage in ('punch', 'swing'):
+    if stage in ('punch', 'swing', 'relay'):
         parts['reads'] += [('read', 'puppet.cargo', 'mulehit stats')]
+    if stage == 'relay':   # D2: the host's record queue off (the lab control), the client's ordinary native hit, then a tied one
+        parts['act'] = [('s0', 'puppet.cargo', 'mulehit replay off'),
+                        ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'),
+                        ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
+        parts['act2'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 40 0 0 attack 0x47')]
+        parts['act3'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 0 0 0 attack 0x1e')]
+        parts['restore'] = [('s0', 'puppet.cargo', 'mulehit replay on'),
+                            ('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'),
+                            ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
     if stage == 'punch':
         wait = max(0, PUNCH_EVERY_MS - PUNCH_MS - RELEASE_GAP_MS)
         press = MOUSE_PUNCH.get(S['punch_button'], 'press ' + S['punch_button'])
@@ -282,7 +300,8 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'act2', 'act3', 'restore', 'end', 'reads')
+            for c in parts.get(k, [])]
 
 
 COMMON = [('STAGE_reset_clean', 'mreset answered clean in both (soft)'), ('STAGE_ready_both', 'the job loaded and ready in both'),
@@ -335,6 +354,13 @@ CHECKS.update({
               ('swing_authority_stays_s0', 'for 20 s with s1 1.5 m beside the MULE the authority is s0 in both games (pinned on s0)'),
               ('swing_s1_blood_kept', 'with godmode off in s1 (the mod said so) s1\'s blood did not fall'),
               ('swing_swings_cut_or_not_hurt', 'swings_cut grew in s1\'s game, or (godmode off) nothing hurt s1')],
+    'relay': [('relay_authority_pinned', 'both games pin the host (s0, player 201) as the member\'s authority: its row is mine with pin 201'),
+              ('relay_separation_ge_150m_every_read', 'LAB RULE: the client (s1) and the host (s0) at least 150 m apart, from both porters\' own PORTER places, every read'),
+              ('relay_far_ge_25m', 'LAB RULE: the host (the Sam not fighting here) at least 25 m from the member'),
+              ('relay_native_answered', 'the host applied the client\'s ordinary native hit through the D2 DamageInfo path while `mulehit replay off`: an ENEMYHIT damageapply line from the client'),
+              ('relay_native_attributed', 'that line names a nonzero attacker actor id, and it is not the host\'s own porter (the `local` id)'),
+              ('relay_native_member_hurt', 'the host\'s awake copy lost the life the client\'s hit carried (its authority row\'s life fell or an ENEMYHIT applied line)'),
+              ('relay_restrain_applied', 'the client\'s bola hit filled the host copy\'s tie gauge (ENEMYHIT restrain tie gauge X -> Y) and mulehit stats restrain_applied grew')],
     'camp': [('camp_probe_answered', 'both copies answer worldmules with a WORLDMULE line (else the stage is skipped)'),
              ('camp_listed_both', 'at least one key is listed in both'),
              ('camp_same_player_in_10s', 'every key listed in both has the same player in both within 10 s'),
@@ -581,6 +607,24 @@ def settled_lines(text):
 def settled_hurt(settles):
     """Some settled line shows life or stamina down, or a condition other than up."""
     return any(x['life'][1] < x['life'][0] - 1e-6 or x['stamina'][1] < x['stamina'][0] - 1e-6 or x['cond'] != 'up' for x in settles)
+
+
+DAMAGEAPPLY_RX = re.compile(r'^ENEMYHIT damageapply key 0x([0-9a-fA-F]+) from (\d+) seq (\d+) attack 0x([0-9a-fA-F]+) amount (-?[0-9.]+) '
+                            r'serial 0x([0-9a-fA-F]+)(?: attacker 0x([0-9a-fA-F]+))? local 0x([0-9a-fA-F]+)', re.M)
+RESTRAIN_RX = re.compile(r'^ENEMYHIT restrain key 0x([0-9a-fA-F]+): tie gauge (-?[0-9.]+) -> (-?[0-9.]+)', re.M)
+
+
+def damageapply_lines(text):
+    """The host's `ENEMYHIT damageapply` receipts of the D2 path: dict(source, seq, attack, amount, serial, attacker (None when the
+    sender's body is not shown), local)."""
+    return [dict(key=m.group(1), source=int(m.group(2)), seq=int(m.group(3)), attack=int(m.group(4), 16), amount=float(m.group(5)),
+                 serial=m.group(6), attacker=(int(m.group(7), 16) if m.group(7) else None), local=int(m.group(8), 16))
+            for m in DAMAGEAPPLY_RX.finditer(text)]
+
+
+def restrain_lines(text):
+    """The host's `ENEMYHIT restrain ... tie gauge a -> b` receipts: dict(key, before, after)."""
+    return [dict(key=m.group(1), before=float(m.group(2)), after=float(m.group(3))) for m in RESTRAIN_RX.finditer(text)]
 
 
 def row_life(row):
@@ -893,6 +937,10 @@ def configure(c, slot):
     c.update(jobs=True, job_actions='boss', job_arena_bosses=True, lab_godmode=S['godmode'] == 'on', nickname=NICKS[slot])
     if S['camp']:   # the camp-only run: the world's own camp MULEs under the authority scheme (needs group play: broadcast relay, others)
         c.update(group_enemies=True, group_enemy_authority=True)
+    if not S['camp'] and 'relay' in S['stages']:
+        # D2: the authority's D2 path and the tie gauge, on the host; the same two keys off are the host-only mutant runs.
+        c.update(group_enemies=True, group_enemy_authority=True,
+                 group_enemy_native_damage=S['native'] == 'on', group_enemy_restrain=S['restrain'] == 'on')
 
 
 def write_job(stage):
@@ -1505,6 +1553,74 @@ def swing(ctx):
     check('swing_swings_cut_or_not_hurt', cut or (god_off and kept))
 
 
+def relay(ctx):
+    """D2: the client's hit relayed to the enemy's owner. The host (s0) is pinned the authority while 150 m from the member; the
+    client (s1) stands 25 m from it, 175 m from the host, and hits its own game's puppet. The host's record queue is forced off
+    (the lab control), so the ordinary hit takes the D2 DamageInfo path; a second, tied (bola) hit fills the tie gauge. Everything
+    judged from the two games' rows, their logs' own named receipts and `mulehit stats`, never a picture."""
+    stage, R = 'relay', ROLES['relay']
+    begin(stage, ctx); v = values(stage)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    time.sleep(2)
+    parts, tags = script(stage, S), ctx['tags']
+    first = both(lambda s: authority_plus(s, tags[s]))
+    ctx['ids'] = ids = [x[3] for x in first]
+    v['player_ids'] = ids
+    ctx['restore_on'] = True   # the lab replay switch and the pins are given back even when the stage ends early
+    send(parts['act'], fillers(ctx))
+    def pinned_rows(rows0, rows1):
+        a = [r for r in rows0 or [] if r.get('member') == 0]
+        b = [r for r in rows1 or [] if r.get('member') == 0]
+        return bool(a and b) and a[0].get('mine') is True and b[0].get('mine') is False and a[0].get('player') == ids[0] \
+            and b[0].get('player') == ids[0] and a[0].get('pin') == ids[0]
+    def pinned():
+        r = both(lambda s: authority_plus(s, tags[s]))
+        return r if pinned_rows(r[0][0], r[1][0]) else None
+    pr = until(pinned, 12, step=0.5)
+    v['pinned_rows'] = [x[0] for x in (pr or [([],), ([],)])] if pr else []
+    check('relay_authority_pinned', bool(pr))
+    before = both(mulehit_read)
+    v['mulehit_before'] = before
+
+    seps, far_m = [], []
+    def sample_distance():
+        ps = both(porter_read)
+        positions = [x[0] and x[0]['position'] for x in ps]
+        if all(positions):
+            seps.append(round(CT.flat_m(positions[0], positions[1]), 2))
+        ms = members_read(0, tags[0])[0]
+        if ms and isinstance(ms[0].get('porter_m'), (int, float)):
+            far_m.append(ms[0]['porter_m'])
+    sample_distance()
+
+    mark = len(log(0)); send(parts['act2'], fillers(ctx))
+    dmg = until(lambda: damageapply_lines(log(0)[mark:]) or None, 15, step=0.25) or []
+    sample_distance()
+    v['damageapply'] = dmg[-4:]
+    mine_hit = [d for d in dmg if d['source'] == ids[1]]
+    check('relay_native_answered', bool(mine_hit))
+    attributed = [d for d in mine_hit if d['attacker'] and d['attacker'] != d['local']]
+    v['attributed'] = attributed[-2:]
+    check('relay_native_attributed', bool(attributed))
+
+    mark2 = len(log(0)); send(parts['act3'], fillers(ctx))
+    rest = until(lambda: restrain_lines(log(0)[mark2:]) or None, 15, step=0.25) or []
+    sample_distance()
+    after = both(mulehit_read)
+    v['restrain'] = rest[-4:]
+    check('relay_restrain_applied', bool(rest) and counter_grew(before[0], after[0], 'restrain_applied'))
+    rows_after = both(lambda s: authority_plus(s, tags[s]))
+    v['rows_after'] = [x[0] for x in rows_after]
+    v['life_before'] = first_life(first[0][0]); v['life_after'] = first_life(rows_after[0][0])
+    hurt = (v['life_after'] is not None and v['life_before'] is not None and v['life_after'] < v['life_before'] - 1e-3) \
+        or bool(re.search(r'^ENEMYHIT applied key 0x[0-9a-fA-F]+ from %d ' % ids[1], log(0)[mark:], re.M))
+    check('relay_native_member_hurt', hurt)
+    v['separation_m'] = seps
+    check('relay_separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
+    v['far_m'] = far_m
+    check('relay_far_ge_25m', bool(far_m) and min(far_m) >= LAB_FAR_MIN_M)
+
+
 def world_read(slot):
     """`worldmules` of this game: (rows by key, when, verb_answer) or (None, None, answer) unanswered."""
     mark = len(log(slot))
@@ -1689,7 +1805,8 @@ try:
     live.run_stages([('engage_s0', stage_of('engage_s0', engage(0))), ('engage_s1', stage_of('engage_s1', engage(1))),
                      ('switch', stage_of('switch', switch)), ('threat', stage_of('threat', threat)), ('hit', stage_of('hit', hit)),
                      ('spread', stage_of('spread', spread)), ('unable', stage_of('unable', unable)),
-                     ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('camp', stage_of('camp', camp)),
+                     ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('relay', stage_of('relay', relay)),
+                     ('camp', stage_of('camp', camp)),
                      ('lost', stage_of('lost', lost))])   # last: s1 leaves the server
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):

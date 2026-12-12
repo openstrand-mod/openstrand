@@ -445,6 +445,7 @@ struct Runtime final {
     bool nativeReplay(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,const Vitals&,uint64_t now);
     bool nativeSettled(uint64_t key,const Vitals&,uint64_t now);
     void runMuleStats();
+    void runMuleReplay(const std::string& text);   // lab: `mulehit replay on|off` (the D2 fallback control)
     void runAble(const mod::authority::Ask&);
     // A MULE that notices a Sam (muleengage.h; sync=authority): each awake member of this game is given the notice that makes
     // its AI fight the local porter when the sight rule says he is seen or heard, when he hits it, and at a hand-over when its

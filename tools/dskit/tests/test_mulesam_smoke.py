@@ -74,7 +74,8 @@ class Settings(unittest.TestCase):
     def test_new_stage_settings(self):
         S = H.settings({})
         self.assertEqual((S['punch_button'], S['camp'], S['camp_at']), ('V', False, [1370.0, 216.0, 150.0]))   # the game's Melee key
-        self.assertEqual(H.STAGES[-4:], ('punch', 'swing', 'camp', 'lost'))                      # lost last: it drops s1's link
+        self.assertEqual((S['native'], S['restrain']), ('on', 'on'))                                             # the relay stage's host keys
+        self.assertEqual(H.STAGES[-4:], ('swing', 'relay', 'camp', 'lost'))                      # lost last: it drops s1's link
         self.assertEqual(H.settings({'MULESAM_PUNCH_BUTTON': 'RB'})['punch_button'], 'RB')
         self.assertEqual(H.settings({'MULESAM_PUNCH_BUTTON': 'A+B'})['punch_button'], 'A+B')
         C = H.settings({'MULESAM_CAMP': '1', 'MULESAM_CAMP_AT': '1,2,3'})
@@ -158,6 +159,13 @@ class Plan(unittest.TestCase):
         self.assertIn('s1: puppet.cargo godmode on', swing)                  # restored (godmode defaults on)
         self.assertNotIn('godmode on', ' | '.join(H.plan({'MULESAM_GODMODE': 'off'})['mulesam']['stages']['swing']['commands']))
         self.assertIn('member 0 auto', swing)
+        relay = ' | '.join(p['relay']['commands'])
+        self.assertIn('s0: puppet.cargo mulehit replay off', relay)          # force the D2 DamageInfo path
+        self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 40 0 0 attack 0x47', relay)   # an ordinary native hit
+        self.assertIn('s1: puppet.cargo enemyhit tag {K1} member 0 0 0 0 attack 0x1e', relay)    # a tied (bola) hit: the restrain
+        self.assertIn('s0: puppet.cargo mulehit replay on', relay)
+        self.assertIn('member 0 auto', relay)
+        self.assertEqual((p['relay']['checks'][0].split(':')[0], len(p['relay']['checks'])), ('relay_authority_pinned', 7))
         self.assertIsNone(p['camp']['job']); self.assertIsNone(p['camp']['document'])
         camp = H.plan({'MULESAM_CAMP': '1'})['mulesam']
         self.assertEqual([k for k, v in camp['stages'].items() if v['selected']], ['camp'])
@@ -417,7 +425,8 @@ class FakeWorld:
         self.pose_t, self.bound = None, set()
         self.hold = hold = {}
         self.stage = lambda: None
-        self.stats = [dict(builds=0, captured=0, rejected=0, passed=0, foreign=0, duplicates=0, mine=0, swings_cut=0, replayed=0) for _ in (0, 1)]
+        self.stats = [dict(builds=0, captured=0, rejected=0, passed=0, foreign=0, duplicates=0, mine=0, swings_cut=0, replayed=0,
+                           restrain_applied=0) for _ in (0, 1)]
         self.god, self.heading, self.seq, self.swing_acc, self.punch_button = [True, True], [0.0, 0.0], 0, [0.0, 0.0], 'RB' if mutant == 'button_rb' else 'V'
         # The porters' action state: an idle porter sits down and naps by himself (s1 waits idle while the MULE fights s0); a
         # strike starts only from standing; the copy that is not the foreground window does not read the gamepad.
@@ -455,6 +464,8 @@ class FakeWorld:
         late = 2.5 if self.mutant == 'double_claim' else self.SYNC
         self.say(slot, f'AUTHORITY group 1 mule member {self.members.index(m)}: this game takes it ({why}, epoch {e})')
         def heard():
+            if m not in self.members:   # the stage ended and its job was abandoned before the news arrived
+                return
             m['view'].__setitem__(o, (slot, e))
             self.say(o, f'AUTHORITY member {self.members.index(m)} of trap tag 0: player {201 + slot} took it (epoch {e}, was {201 + old})')
         self.later(late, heard)
@@ -735,13 +746,16 @@ class FakeWorld:
             self.say(slot, 'AUTHORITY give ok')
         elif c == 'mulehit':
             if self.mutant == 'no_mulehit_verb': return
+            if w[1:2] == ['replay']:
+                self.say(slot, f'MULEHIT replay {w[2]} (lab)'); return
             st = self.stats[slot]
             if self.mutant == 'no_mulehit' and slot == 1:
                 self.say(slot, 'MULEHIT installed no why: the damage component pins differ watched 0 builds 0 captured 0 rejected 0 passed 0 foreign 0 duplicates 0 '
                                'mine 0 swings_cut 0 replayed 0 replay_failed 0 said_native 0 ignored 0 ring_pushed 0 ring_dropped 0'); return
             self.say(slot, f"MULEHIT installed yes watched 1 builds {st['builds']} captured {st['captured']} rejected {st['rejected']} passed {st['passed']} "
                            f"foreign {st['foreign']} duplicates {st['duplicates']} mine {st['mine']} swings_cut {st['swings_cut']} replayed {st['replayed']} "
-                           f"replay_failed 0 said_native 0 ignored 0 ring_pushed 0 ring_dropped 0", 'MULEHIT last attack 0x1a joint 7 captured')
+                           f"replay_failed 0 said_native 0 ignored 0 ring_pushed 0 ring_dropped 0 restrain_applied {st['restrain_applied']}",
+                     'MULEHIT last attack 0x1a joint 7 captured')
         elif c == 'godmode':
             if self.mutant in ('no_godmode_verb', 'hurt_blind'): return
             if w[1] == 'off' and self.mutant != 'godmode_sticks': self.god[slot] = False; self.say(slot, 'GODMODE off: lab (fake)')
@@ -772,9 +786,28 @@ class FakeWorld:
                      'LIFESTATE row=end ask=tag groups=1')
         elif c == 'enemyhit':
             if self.mutant in ('no_hit_verb',): return
-            k = int(w[2]); kind = w[-1]
+            k = int(w[2])
+            attack = int(w[w.index('attack') + 1], 16) if 'attack' in w else None
+            kind = w[w.index('attack') - 1] if attack is not None else w[-1]
             self.say(slot, f'ENEMYHIT tag {k} member {w[4]} kind {kind} ok')
             m = self.members[int(w[4])]
+            if attack is not None and m['owner'] != slot:   # D2 relay: the client's native record reaches the pinned host
+                host, life = m['owner'], float(w[5])
+                key = 0x8000e6c4d8000 | (m['epoch'] << 40)
+                if life > 0:
+                    if self.mutant != 'relay_native_guarded':
+                        self.seq += 1
+                        self.say(host, f'ENEMYHIT damageapply key 0x{key:x} from {201 + slot} seq {self.seq} attack 0x{attack:x} amount {life:.1f} '
+                                       f'serial 0x5c123456 attacker 0x2222 local 0x1111')
+                    m['life'][host] = max(1.0, m['life'][host] - life)
+                    self.say(host, f'ENEMYHIT applied key 0x{key:x} from {201 + slot} seq {self.seq} life {m["life"][host] + life:.1f} -> '
+                                   f'{m["life"][host]:.1f} stamina 100.0 -> 100.0 cond up')
+                elif self.mutant == 'relay_restrain_guarded':
+                    self.say(host, f'ENEMYHIT restrain key 0x{key:x} skipped (group_enemy_restrain off; 1 so far)')
+                else:
+                    self.stats[host]['restrain_applied'] += 1
+                    self.say(host, f'ENEMYHIT restrain key 0x{key:x}: tie gauge 0.00 -> 100.00 (holding)')
+                return
             if kind == 'knocked':
                 m['down_at'][1 - slot] = self.now + (3.0 if self.mutant == 'hit_slow' else 0.4)
                 m['down_at'][slot] = self.now + (60.0 if self.mutant == 'hit_one_side' else 1.0)
@@ -904,7 +937,7 @@ class Scenario(unittest.TestCase):
         w, live, code = play(env=dict(FAST, MULESAM_DISCONNECT='puppet.cargo relaydrop'))
         S = H.settings(dict(FAST, MULESAM_DISCONNECT='puppet.cargo relaydrop'))
         fixed = {'goto ' + H.CT.words(p) for p in H.places(S).values()}
-        reads = ('authority tag', 'spawnmembers', 'porterstate', 'animvars', 'lifestate', 'mstate', 'mulehit', 'worldmules')
+        reads = ('authority tag', 'spawnmembers', 'porterstate', 'animvars', 'lifestate', 'mstate', 'mulehit stats', 'worldmules')
         def norm(line):
             if line.startswith('goto') and line not in fixed: return 'goto {P}'
             if line.startswith('place '): return 'place {P}'
@@ -1246,6 +1279,16 @@ class Scenario(unittest.TestCase):
                 w, live, code = play(mutant, env, options=SOFT)
                 self.assertEqual(code, 1)
                 self.assertEqual(failed(live), set(want) | ({'punch_s0_replayed_grew'} if mutant == 'never_fights' and False else set()), (mutant, failed(live)))
+
+    def test_relay_mutants(self):
+        """D2's host-only mutants: the same client hit with the host's D2 path off has no `damageapply` receipt (its pools still
+        hurt the copy), and with the restrain key off the tie gauge is skipped: each check must fail, the other must not."""
+        for mutant, want in (('relay_native_guarded', {'relay_native_answered', 'relay_native_attributed'}),
+                             ('relay_restrain_guarded', {'relay_restrain_applied'})):
+            with self.subTest(mutant=mutant):
+                w, live, code = play(mutant, {'MULESAM_STAGES': 'relay'}, options=SOFT)
+                self.assertEqual(code, 1)
+                self.assertEqual(failed(live), set(want), (mutant, failed(live)))
 
     def test_a_warm_run_resumes_from_a_stage(self):
         w, live, code = play(env=dict(FAST, MULESAM_STAGES='hit,unable'), options=dict(warm=True, from_stage='unable'),

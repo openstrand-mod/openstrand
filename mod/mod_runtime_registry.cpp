@@ -861,6 +861,7 @@ namespace mod_runtime {
                 std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT damageapply key "<<mod::bosstrap::hexText(h.key)<<" from "<<from<<" seq "<<h.seq
                     <<" attack 0x"<<std::hex<<out.attack<<std::dec<<" amount "<<out.amount<<" serial 0x"<<std::hex<<out.serial<<std::dec;
                 if(attackerBody)o<<" attacker 0x"<<std::hex<<attackerId<<std::dec;
+                o<<" local 0x"<<std::hex<<hits->hitApply.credit()<<std::dec;   // the authority's own porter: a relayed hit must never carry this credit
                 o<<"\n";note(o.str().c_str());
                 return;
             }
@@ -1015,6 +1016,11 @@ namespace mod_runtime {
     bool Runtime::nativeReplay(uint64_t from,const mod::enemyhit::Hit& h,uint64_t actor,const Vitals& v,uint64_t now){
         namespace mh=mod::mulehit;
         if(!mh::installed()||!sampler)return false;
+        if(hits->muleReplayOff){   // lab: the D2 DamageInfo path is what is being proved; the queue must not take the hit first
+            ++hitStat.replayFailed;
+            if(hits->replayOffLogged++<5||hits->replayOffLogged%50==0)
+                note(("ENEMYHIT replay key "+mod::bosstrap::hexText(h.key)+" seq "+std::to_string(h.seq)+" refused (mulehit replay off, lab): the DamageInfo path instead\n").c_str());
+            return false;}
         const auto m=mh::fromHit(h);   // the native part and the life amount beside it (replay validates both)
         if(!mh::replayable(m.attackId))return false;
         const uint64_t entity=mod::actorlayout::actorEntity(*sampler,actor);
@@ -1048,6 +1054,12 @@ namespace mod_runtime {
          <<" echoes "<<g.stats.echoes<<" "<<hits->hitApply.summary()<<"\n";
         note(o.str().c_str());
         for(const auto& l:hits->muleLast)note(("MULEHIT last "+l+"\n").c_str());}
+    void Runtime::runMuleReplay(const std::string& text){
+        const bool off=text.rfind("mulehit replay off ",0)==0,on=text.rfind("mulehit replay on ",0)==0;
+        if(!off&&!on)return;
+        hits->muleReplayOff=off;hits->replayOffLogged=0;
+        note(off?"MULEHIT replay off (lab): a native hit on this game's awake copy takes the D2 DamageInfo path, not the record queue\n"
+                 :"MULEHIT replay on (lab): the native record queue applies them as before\n");}
     // Who owns what, looked at before any hit of the tick is judged (the ACT payloads are read first): a member that became this game's
     // settles (Receiver::observe) before a retransmitted hit of it reaches the receiver, its condition is no longer heard; one that left says nothing more.
     void Runtime::hitOwnership(uint64_t now){
