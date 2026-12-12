@@ -1,11 +1,14 @@
 """Game-free tests for the D7 throw-props acceptance: its dry plan, exact held/wheel reuse, the five exact receiver
-throwables, the cumulative receipt parsers and the bounded placement/cleanup evidence.
+throwables, the cumulative receipt parsers, the bounded placement/cleanup evidence, the Fabricate catalog walk and its
+guarded Private Locker alternative source.
 
 The live run is not made here. These tests prove that the smoke asks for the right two-copy settings (sender and
 receiver on, apply on the receiver only), that a supported native throwable is required with the existing exact
 HELD readback and weapon-wheel recipe, that unknown setup is a skip and never a substitute, and that a fresh sender
-receipt plus a bounded receiver placement/cleanup snapshot are required. No game, slot, Windows tool or kit session is
-touched.
+receipt plus a bounded receiver placement/cleanup snapshot are required. The catalog fixtures are the real UI lines the
+D7 run read (the four tabs' first rows) and the live scrolled rows (#0 Blood Bag, #1 Bridges Boots (Lv. 1), #2 Hematic
+Grenade (Lv. 1)); the locker fixtures are the real Private Locker list and `Attach to Suit` / `Carry by Hand` / `Offload`
+popup lines. No game, slot, Windows tool or kit session is touched.
 """
 import atexit, json as _json, os as _os, shutil as _shutil, tempfile as _tempfile
 _CFG = _tempfile.mkdtemp(prefix='dskit-test-'); atexit.register(_shutil.rmtree, _CFG, True)
@@ -89,6 +92,19 @@ class Plan(unittest.TestCase):
             self.assertEqual(plan['copies'], [0, 1])
             self.assertEqual(plan['count_per_copy'], 1)
             self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_locker_switch_forces_the_private_locker_source_and_the_default_is_off(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = subprocess.run([sys.executable, '-B', str(KIT / 'throwprops_smoke.py'), 'example', '--dry'],
+                               env=dict(offline_env(), THROWPROPS_LOCKER='1'), cwd=folder,
+                               capture_output=True, text=True, check=True, timeout=20)
+            plan = json.loads(r.stdout)['fabrication']
+            self.assertEqual(plan['source'], 'private_locker')
+            self.assertEqual(plan['item'], 'Hematic Grenade (Lv. 1)')
+            default = subprocess.run([sys.executable, '-B', str(KIT / 'throwprops_smoke.py'), 'example', '--dry'],
+                                     env=offline_env(), cwd=folder, capture_output=True, text=True, check=True,
+                                     timeout=20)
+            self.assertNotIn('fabrication', json.loads(default.stdout))
 
     def test_plan_enables_the_sender_and_applies_props_on_the_receiver_only(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -262,6 +278,254 @@ class Helpers(unittest.TestCase):
         self.assertEqual(smoke.parse_gearbody('GEARBODY player 201 body 1234\nGEARBODY player 202 body 0\n', 201), 1234)
         self.assertEqual(smoke.parse_gearbody('nothing', 201), 0)
         self.assertEqual(smoke.zeros(('a', 'b')), {'a': 0, 'b': 0})
+
+
+# The exact UI line the D7 run wrote for every catalog tab it reached; the run read only #0 of each.
+WISH = ('UI state: menu flags=TerminalOperation+Cutscene page=0:ui_device_menu_view phase=2 layers=15/0 world=1 '
+        'item=unknown menu=Wish focus=grd_cel_wish_menu_catalog_list_item#%d text="%s" dialog=none')
+D7_TAB_FIRST_ROWS = ['Ladder|20|20|x0', 'Bridges Boots (Lv. 1)|8|8|x0', 'Bola Gun (Lv. 1)|32|32|80',
+                     'Floating Carrier (Lv. 1)|96|96|120']
+# The same catalog widget scrolled live (cuff-link Fabricate Equipment, 2026-12-12): DOWN moved #0 -> #1 -> #2.
+SCROLLED_ROWS = ['Blood Bag|6|6|6', 'Bridges Boots (Lv. 1)|8|8|x0', 'Hematic Grenade (Lv. 1)|4|4|4']
+
+
+class FakeCatalog:
+    """In-memory Fabricate catalog: one focused row per tab, DOWN wraps the tab's rows, E wraps the tabs."""
+
+    def __init__(self, tabs):
+        self.tabs, self.tab, self.pos, self.pad_calls = tabs, 0, 0, []
+
+    def read_ui(self):
+        return WISH % (self.pos, self.tabs[self.tab][self.pos])
+
+    def send_pad(self, lines, timeout=10):
+        self.pad_calls.append(list(lines))
+        for line in lines:
+            if line.startswith('wait '):
+                continue
+            if line.startswith('tap DOWN'):
+                self.pos = (self.pos + 1) % len(self.tabs[self.tab])
+            elif line == 'tap E':
+                self.tab, self.pos = (self.tab + 1) % len(self.tabs), 0
+            elif line.startswith('tap ENTER'):
+                pass   # no tutorial page in this fixture
+        return 'PAD script finished (ok)'
+
+
+class CatalogWalk(unittest.TestCase):
+    def test_the_walk_reads_every_row_and_takes_the_exact_item_below_the_first(self):
+        import storyplay
+        fake = FakeCatalog([['Ladder|20|20|x0'], ['Bridges Boots (Lv. 1)|8|8|x0'], list(SCROLLED_ROWS),
+                            ['Floating Carrier (Lv. 1)|96|96|120']])
+        result = storyplay.catalog_select(fake.read_ui, fake.send_pad, 'Hematic Grenade (Lv. 1)', exact_item=True)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual((result['tab'], result['index'], result['row']), (2, 2, 'Hematic Grenade (Lv. 1)'))
+        self.assertEqual([tab['first'] for tab in result['tabs']], ['Ladder', 'Bridges Boots (Lv. 1)', 'Blood Bag'])
+        self.assertEqual(result['tabs'][2]['rows'], ['Blood Bag', 'Bridges Boots (Lv. 1)', 'Hematic Grenade (Lv. 1)'])
+        self.assertTrue(any(any('tap DOWN' in line for line in pad) for pad in fake.pad_calls))
+        self.assertFalse(any(any('tap ENTER' in line for line in pad) for pad in fake.pad_calls))  # nothing selected yet
+
+    def test_mutant_a_first_row_only_walk_misses_the_item_below_the_first(self):
+        import storyplay
+        fake = FakeCatalog([['Ladder|20|20|x0'], ['Bridges Boots (Lv. 1)|8|8|x0'], list(SCROLLED_ROWS),
+                            ['Floating Carrier (Lv. 1)|96|96|120']])
+        result = storyplay.catalog_select(fake.read_ui, fake.send_pad, 'Hematic Grenade (Lv. 1)', exact_item=True,
+                                          max_rows=1)
+        self.assertFalse(result['ok'])
+        self.assertIn('no catalog tab names', result['why'])
+
+    def test_mutant_a_nearer_grenade_name_is_not_the_exact_item(self):
+        import storyplay
+        fake = FakeCatalog([['Custom Hematic Grenade|4|4|4', 'Hematic Grenade (Lv. 1)|4|4|4']])
+        result = storyplay.catalog_select(fake.read_ui, fake.send_pad, 'Hematic Grenade (Lv. 1)', exact_item=True)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual((result['index'], result['row']), (1, 'Hematic Grenade (Lv. 1)'))
+        absent = FakeCatalog([['Custom Hematic Grenade|4|4|4']])
+        result = storyplay.catalog_select(absent.read_ui, absent.send_pad, 'Hematic Grenade (Lv. 1)', exact_item=True)
+        self.assertFalse(result['ok'])
+
+    def test_the_d7_tabs_are_recorded_when_the_item_is_not_in_any_of_them(self):
+        import storyplay
+        fake = FakeCatalog([[row] for row in D7_TAB_FIRST_ROWS])
+        result = storyplay.catalog_select(fake.read_ui, fake.send_pad, 'Hematic Grenade (Lv. 1)', exact_item=True)
+        self.assertFalse(result['ok'])
+        self.assertEqual([tab['first'] for tab in result['tabs']],
+                         ['Ladder', 'Bridges Boots (Lv. 1)', 'Bola Gun (Lv. 1)', 'Floating Carrier (Lv. 1)'])
+
+    def test_catalog_row_parses_the_real_focus_line(self):
+        import storyplay
+        self.assertEqual(storyplay.catalog_row(WISH % (2, 'Hematic Grenade (Lv. 1)|4|4|4')),
+                         (2, 'Hematic Grenade (Lv. 1)|4|4|4'))
+        self.assertIsNone(storyplay.catalog_row('UI state: gameplay'))
+
+    def test_fabricate_uses_the_row_walk_and_records_the_tabs_it_read(self):
+        import storyplay
+        saved = storyplay.ui, storyplay.pad_done, storyplay.catalog_select
+        tabs = [dict(first='Bola Gun (Lv. 1)', rows=['Bola Gun (Lv. 1)', 'Hematic Grenade (Lv. 1)'])]
+        seen = {}
+        # One line satisfies both prefilters: the Fabricate row's `Use chiral printing` text and the catalog focus.
+        line = ('UI state: menu=Wish focus=grd_cel_wish_menu_catalog_list_item#0 '
+                'text="Use chiral printing|Bola Gun (Lv. 1)" dialog=none')
+        storyplay.ui = lambda tag, slot, timeout=8: line
+        storyplay.pad_done = lambda tag, slot, lines, timeout=60: 'PAD script finished'
+
+        def fake_select(read_ui, send_pad, item, **kwargs):
+            seen.update(item=item, kwargs=kwargs)
+            return dict(ok=False, why='no catalog tab names ' + item, ui=line, tabs=tabs)
+
+        storyplay.catalog_select = fake_select
+        try:
+            out = storyplay.fabricate('t', 0, '', 'Hematic Grenade (Lv. 1)', terminal_menu='menu', exact_item=True)
+        finally:
+            storyplay.ui, storyplay.pad_done, storyplay.catalog_select = saved
+        self.assertEqual(seen['item'], 'Hematic Grenade (Lv. 1)')
+        self.assertTrue(seen['kwargs']['exact_item'])
+        self.assertFalse(out['ok'])
+        self.assertEqual(out['catalog']['tabs'], tabs)   # the next live fabrication names the tabs and rows it read
+        self.assertIn('no catalog tab names', out['why'])
+
+
+TERM = ('UI state: menu flags=TerminalOperation+Cutscene page=0:ui_device_menu_view phase=2 layers=%d/0 world=1 '
+        'item=unknown menu=%s focus=%s text="%s" dialog=none')
+PRIVATE_LOCKER_ROW = ('Place items into, or remove them from, a private locker.|Place items into, or remove them from, '
+                      'a private locker.|Privat')
+LOCKER_ACTIONS = ['Attach to Suit', 'Carry by Hand', 'Offload']
+CARRIED_ACTIONS = ['Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']
+
+
+class FakeLockerTerminal:
+    """In-memory native terminal first menu + Private Locker list + per-row command popup.
+
+    The lines are the formats the C2 run wrote: the seventh first-menu row is the Private Locker, the cargo list rows
+    are `itm_baggage_menu_list_item#N text="ITEM|ITEM|..."`, and a locker item's popup is `Attach to Suit|<TS>kg`,
+    `Carry by Hand|<TS>kg`, `Offload|...` (a carried-on-back row adds `Place in Private Locker`)."""
+
+    FIRST_MENU = [('Take on delivery requests.|Take on delivery requests.|Take on Orders|Take on Orders', 0),
+                  ('Place items into, or remove them from, a share locker.|Share Lock', 6),
+                  (PRIVATE_LOCKER_ROW, 7)]
+    CONFIRM_ROW = 'Confirm'
+
+    def __init__(self, items, *, has_locker_row=True, wrong_label_on_reopen=False, after_take='list'):
+        self.items = [dict(row='itm_baggage_menu_list_item', **item) for item in items]
+        self.first_menu = list(self.FIRST_MENU if has_locker_row else self.FIRST_MENU[:2])
+        self.wrong_label_on_reopen, self.after_take = wrong_label_on_reopen, after_take
+        self.screen, self.pos, self.popup_pos = 'first', 0, 0
+        self.popup_opens = 0
+        self.pad_calls, self.executed, self.confirmed = [], [], False
+
+    def _row_text(self, item):
+        return '|'.join([item['label']] * 4)
+
+    def read_ui(self):
+        if self.screen == 'first':
+            text, index = self.first_menu[self.pos]
+            return TERM % (14, 'Delivery', f'itm_delivery_first_menu#{index}', text)
+        if self.screen == 'confirm':
+            return TERM % (11, 'Baggage', 'item_baggage_menu_list_selector_ok#0', self.CONFIRM_ROW)
+        if self.screen == 'popup':
+            item = self.items[self.pos]
+            label = item['actions'][self.popup_pos]
+            # A mutant popup that keeps showing the first label on the reopen: the exact-label guard must refuse.
+            if self.wrong_label_on_reopen and self.popup_opens > 1:
+                label = item['actions'][0]
+            return TERM % (10, 'Baggage', f'itm_baggage_menu_action_list_item#{self.popup_pos}', f'{label}|<TS>kg')
+        item = self.items[self.pos]
+        return TERM % (11, 'Baggage', f'{item["row"]}#{item.get("index", self.pos)}', self._row_text(item))
+
+    def send_pad(self, lines, timeout=10):
+        self.pad_calls.append(list(lines))
+        for line in lines:
+            if line.startswith('wait '):
+                continue
+            if line.startswith('tap DOWN'):
+                if self.screen == 'first':
+                    self.pos = (self.pos + 1) % len(self.first_menu)
+                elif self.screen == 'baggage':
+                    self.pos = (self.pos + 1) % len(self.items)
+                elif self.screen == 'popup':
+                    self.popup_pos = (self.popup_pos + 1) % len(self.items[self.pos]['actions'])
+            elif line.startswith('tap ENTER'):
+                if self.screen == 'first':
+                    if 'private locker' in self.first_menu[self.pos][0].lower():
+                        self.screen, self.pos = 'baggage', 0
+                elif self.screen == 'baggage':
+                    self.screen, self.popup_pos = 'popup', 0
+                    self.popup_opens += 1
+                elif self.screen == 'popup':
+                    item = self.items[self.pos]
+                    self.executed.append((self.pos, item['label'], item['actions'][self.popup_pos]))
+                    self.screen = 'confirm' if self.after_take == 'confirm' else 'baggage'
+                elif self.screen == 'confirm':
+                    self.confirmed, self.screen = True, 'baggage'
+            elif line.startswith('tap ESC') and self.screen == 'popup':
+                self.screen = 'baggage'
+        return 'PAD script finished (ok)'
+
+
+def locker(items, **kwargs):
+    smoke = load_smoke()
+    fake = FakeLockerTerminal(items, **kwargs)
+    result = smoke.take_from_private_locker(fake.read_ui, fake.send_pad)
+    return result, fake
+
+
+class PrivateLockerSource(unittest.TestCase):
+    def test_takes_exactly_one_exact_hematic_grenade_with_the_read_action(self):
+        result, fake = locker([
+            dict(label='Custom Hematic Grenade', index=1, actions=list(LOCKER_ACTIONS)),
+            dict(label='Hematic Grenade (Lv. 1)', index=9, actions=list(LOCKER_ACTIONS)),
+        ])
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['row'], '|'.join(['Hematic Grenade (Lv. 1)'] * 4))
+        self.assertEqual(result['action'], 'Carry by Hand|<TS>kg')
+        self.assertEqual(result['actions'], ['attach to suit', 'carry by hand', 'offload'])
+        self.assertEqual(fake.executed, [(1, 'Hematic Grenade (Lv. 1)', 'Carry by Hand')])   # one row, one action
+        self.assertTrue(result['evidence']['taken'])
+
+    def test_mutant_a_carried_row_offering_place_in_private_locker_is_skipped(self):
+        result, fake = locker([
+            dict(label='Hematic Grenade (Lv. 1)', index=1, actions=list(CARRIED_ACTIONS)),
+            dict(label='Hematic Grenade (Lv. 1)', index=9, actions=list(LOCKER_ACTIONS)),
+        ])
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(fake.executed, [(1, 'Hematic Grenade (Lv. 1)', 'Carry by Hand')])   # the locker row only
+        self.assertIn('place in private locker', result['evidence']['popups'][0]['actions'])
+
+    def test_mutant_only_carried_cargo_is_never_taken_from_the_private_locker(self):
+        result, fake = locker([dict(label='Hematic Grenade (Lv. 1)', index=1, actions=list(CARRIED_ACTIONS))])
+        self.assertFalse(result['ok'])
+        self.assertEqual(fake.executed, [])
+
+    def test_mutant_a_different_grenade_name_is_not_the_source(self):
+        result, fake = locker([dict(label='Custom Hematic Grenade', index=1, actions=list(LOCKER_ACTIONS))])
+        self.assertFalse(result['ok'])
+        self.assertEqual(fake.executed, [])
+
+    def test_mutant_a_row_with_no_take_action_presses_nothing(self):
+        result, fake = locker([dict(label='Hematic Grenade (Lv. 1)', index=1, actions=['Offload'])])
+        self.assertFalse(result['ok'])
+        self.assertEqual(fake.executed, [])
+        self.assertIn('offered no take action', result['why'])
+
+    def test_mutant_the_exact_action_label_must_be_focused_before_enter(self):
+        result, fake = locker([dict(label='Hematic Grenade (Lv. 1)', index=1, actions=list(LOCKER_ACTIONS))],
+                              wrong_label_on_reopen=True)
+        self.assertFalse(result['ok'])
+        self.assertIn('not focused before pressing', result['why'])
+        self.assertEqual(fake.executed, [])
+
+    def test_mutant_a_terminal_without_the_private_locker_row_takes_nothing(self):
+        result, fake = locker([dict(label='Hematic Grenade (Lv. 1)', index=1, actions=list(LOCKER_ACTIONS))],
+                              has_locker_row=False)
+        self.assertFalse(result['ok'])
+        self.assertEqual(fake.executed, [])
+
+    def test_the_take_confirmation_row_is_answered_once(self):
+        result, fake = locker([dict(label='Hematic Grenade (Lv. 1)', index=1, actions=list(LOCKER_ACTIONS))],
+                              after_take='confirm')
+        self.assertTrue(result['ok'], result)
+        self.assertTrue(fake.confirmed)
+        self.assertEqual(len(fake.executed), 1)
 
 
 if __name__ == '__main__':

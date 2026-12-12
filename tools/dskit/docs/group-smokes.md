@@ -92,8 +92,11 @@ the scenario without executing those expressions.
 | `gearlooks` | Two-copy native gear appearance acceptance (`others_gearlooks`, E7): preserves `others_gearlooks_apply=False` by default for a bounded passive inventory/reference comparison (`looks_read.py gearlooks` and `bbwatch`, zero native writes); opt-in `GEARLOOKS_APPLY=1` verifies receiver ArtParts variations and internal `LightColor`/`LightIntensity` (keeping `BottomLight*` untouched) and reports exact missing inputs or baselines if a physical stress change cannot be verified |
 
 For a cold `throwprops` run with no throwable in either copy's inventory, set `THROWPROPS_FABRICATE=1`.
-Both copies walk the native Fabricate Equipment menus for Hematic Grenade (Lv. 1). The smoke still
-requires the exact equipped item and fresh transport and placement receipts.
+Both copies walk the native Fabricate Equipment menus for Hematic Grenade (Lv. 1), reading every row of every
+catalog tab; if fabrication fails, a guarded alternative takes exactly one exact Hematic Grenade (Lv. 1) out of the
+Private Locker, reads the exact take action label before pressing, and equips it through the same weapon wheel;
+`THROWPROPS_LOCKER=1` forces that source alone. The smoke still requires the exact equipped item and fresh transport
+and placement receipts.
 
 Set `HELD_SHOTS=1` to check captured, delivered and replayed shot counts after the equip step. The shooter must see no
 return echo. The test records the replay call and leaves tracer alignment and native hit suppression for separate tests.

@@ -9,7 +9,11 @@ turn) and its exact local readback: `HELD this porter holds right ITEM (CLASS)` 
 receiver props in mod/throwprops.h (`grenade`, `blood_grenade`, `electrical_grenade`, `smoke_grenade`, `multi_rod`).
 If no supported throwable can be equipped, the run records an explicit skip; it never substitutes another item.
 `THROWPROPS_FABRICATE=1` first stages Hematic Grenade (Lv. 1) through the native terminal on both copies.
-The player must still equip the exact item and produce the normal native and wire receipts.
+The catalog walk reads every row of every tab, so the exact item is found below a tab's first row; if the fabrication
+still fails, a guarded alternative takes exactly one exact `Hematic Grenade (Lv. 1)` out of the Private Locker, after
+reading the row text and the exact take action label before pressing, and then equips it through the same native weapon
+wheel. `THROWPROPS_LOCKER=1` forces that alternative alone. The player must still equip the exact item and produce the
+normal native and wire receipts.
 
 The sender's `THROWSEND ejects .. sent ..` line and the receiver's `THROWS sent .. heard ..` line are the fresh transport
 receipts. Placement and cleanup are read from the receiver's own bounded counters, `THROWPROPS active .. ready ..
@@ -48,16 +52,57 @@ FABRICATE_ITEM = 'Hematic Grenade (Lv. 1)'
 
 
 def fabrication_plan():
-    if os.environ.get('THROWPROPS_FABRICATE') != '1':
+    fabricate_on = os.environ.get('THROWPROPS_FABRICATE') == '1'
+    locker_on = os.environ.get('THROWPROPS_LOCKER') == '1'
+    if not (fabricate_on or locker_on):
         return {}
+    route = ('the exact Private Locker take only' if locker_on and not fabricate_on
+             else 'confirmed Episode 3 terminal: exact Fabricate Equipment item, every catalog tab and row read; '
+                  'if that fails, exactly one exact Private Locker row taken with its exact action label read first')
     return {'fabrication': {'item': FABRICATE_ITEM, 'copies': [0, 1], 'count_per_copy': 1,
-                            'route': 'confirmed Episode 3 terminal, exact Fabricate Equipment item, Carry on Back',
+                            'source': 'private_locker' if locker_on and not fabricate_on
+                                      else 'fabricate_then_private_locker',
+                            'route': route,
                             'evidence': 'fresh local blood_grenade equip and matching held-wire item'}}
 
 
 entry('throwprops', __doc__, __file__, extra=fabrication_plan)
 
 from group_live import Live, in_world, until
+
+
+def parse_terminal_ui(line):
+    """One native terminal `UI state:` line as the shelfmoves/cargo-menu parser reads it (same fields and guards).
+
+    shelfmoves_smoke.parse_locker_ui has this format, but that module opens a live run at import; the four fields used
+    here are copied so this smoke can be imported and tested game-free. valid is False for a line outside the terminal
+    or without a focus element."""
+    out = dict(valid=False, menu='', row='', index=None, label='', raw_text='', dialog='')
+    if not line or not line.startswith('UI state: menu ') or 'TerminalOperation' not in line:
+        return out
+    menu = re.search(r' menu=([^ ]+)', line)
+    dialog = re.search(r' dialog=([^ ]+)', line)
+    focus = re.search(r' focus=([^# ]+)(?:#(\d+))? text="([^"]*)"', line)
+    if not focus:
+        return out
+    out.update(valid=True, menu=menu[1] if menu else '', row=focus[1],
+               index=int(focus[2]) if focus[2] is not None else None,
+               label=focus[3].split('|', 1)[0].strip().casefold(), raw_text=focus[3],
+               dialog=dialog[1] if dialog else '')
+    return out
+
+
+# The private locker's native rows and command popup, read from the shelfmoves acceptance: the terminal's seventh
+# page is `Place items into, or remove them from, a private locker.`, the cargo list rows are
+# `itm_baggage_menu_list_item#N text="ITEM|ITEM|..."`, and a locker item's command popup is `Attach to Suit` /
+# `Carry by Hand` / `Offload` (a carried-on-back row instead offers `Place in Private Locker`).
+LOCKER_MENU = 'place items into, or remove them from, a private locker.'
+# The take actions, in the order this fixture will use them. The exact label is read from the popup and checked again
+# immediately before ENTER; a row with none of them is refused, never substituted.
+TAKE_ACTIONS = ('carry by hand', 'attach to suit', 'equip')
+LOCKER_MENU_STEPS = 12
+LOCKER_ROWS = 60
+LOCKER_ACTIONS = 12
 
 SENDER, RECEIVER = 0, 1
 PLAYER_IDS = {SENDER: 201, RECEIVER: 202}
@@ -221,6 +266,199 @@ def parse_gearbody(text, player):
     return int(found[-1]) if found else 0
 
 
+def _pad_ok(result):
+    return isinstance(result, str) and result.startswith('PAD script finished')
+
+
+def take_from_private_locker(read_ui, send_pad, item=FABRICATE_ITEM, *, max_menu=LOCKER_MENU_STEPS,
+                             max_rows=LOCKER_ROWS, max_actions=LOCKER_ACTIONS):
+    """Take exactly one ITEM out of the Private Locker, or report exactly why not.
+
+    The terminal is already open on its first menu. READ_UI returns the current `UI state:` line; SEND_PAD(lines,
+    timeout) runs a pad script and returns its result. The Private Locker row is found by its exact focus text, the
+    item row by its exact first shown text (live: `Hematic Grenade (Lv. 1)|Hematic Grenade (Lv. 1)|...`), and its
+    command popup is read in full before any press: a row that offers `Place in Private Locker` is carried cargo, not
+    locker cargo, and is skipped. The take action is the first of TAKE_ACTIONS present, and its exact label is read
+    again immediately before ENTER; a row with no take action is refused. Bounded and fail-closed: it returns
+    dict(ok, why, row, action, actions, evidence) and presses ENTER on exactly one action."""
+    evidence = dict(item=item, menu=[], rows=[], popups=[], action='', taken=False)
+
+    def sample():
+        line = read_ui() or ''
+        return line, parse_terminal_ui(line)
+
+    def send(lines, timeout=10):
+        result = send_pad(lines, timeout)
+        return result, _pad_ok(result)
+
+    def action_row(info):
+        return (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'
+                and info['row'] == 'itm_baggage_menu_action_list_item')
+
+    def list_row(info):
+        return (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'
+                and 'baggage_menu' in info['row'] and info['row'] != 'itm_baggage_menu_action_list_item')
+
+    def open_popup():
+        _, ok = send(['tap ENTER', 'wait 700'])
+        if not ok:
+            return 'the cargo action popup did not open'
+        for _ in range(4):
+            _, info = sample()
+            if action_row(info):
+                return ''
+            send(['wait 350'])
+        return 'the cargo action list did not open'
+
+    def read_popup():
+        """Every action label, read without pressing one: DOWN until the first action repeats or the focus sticks."""
+        actions, seen, prev, unchanged = [], set(), None, 0
+        for _ in range(max_actions):
+            _, info = sample()
+            if not action_row(info):
+                return None, 'the cargo action list lost focus'
+            sig = (info['index'], info['label'])
+            if sig == prev:
+                unchanged += 1
+                if unchanged >= 2:
+                    return actions, ''
+            elif sig in seen:
+                return actions, ''
+            else:
+                seen.add(sig)
+                actions.append(dict(index=info['index'], label=info['label'], text=info['raw_text']))
+                prev, unchanged = sig, 0
+            _, ok = send(['tap DOWN', 'wait 200'])
+            if not ok:
+                return None, 'the cargo action list did not step'
+        return actions, ''
+
+    def close_popup():
+        _, ok = send(['tap ESC', 'wait 450'])
+        if not ok:
+            return 'the cargo action popup did not close'
+        for _ in range(4):
+            _, info = sample()
+            if list_row(info):
+                return ''
+            send(['wait 350'])
+        return 'the Private Locker list did not return after the cargo popup'
+
+    # 1. The terminal first menu -> the exact Private Locker row, dialog none. The menu may still be settling: read it
+    # again for a moment, never pressing a menu key before the first-menu row it expects is focused.
+    seen_menu = set()
+    info = None
+    for _ in range(4):
+        _, info = sample()
+        if info['valid'] and info['dialog'] == 'none' and info['row'] == 'itm_delivery_first_menu':
+            break
+        send(['wait 400'])
+    else:
+        return dict(ok=False, why='the terminal first menu was not read', evidence=evidence)
+    for _ in range(max_menu):
+        if not (info['valid'] and info['dialog'] == 'none' and info['row'] == 'itm_delivery_first_menu'):
+            return dict(ok=False, why='the terminal first menu was not read', evidence=evidence)
+        evidence['menu'].append(info['raw_text'])
+        if info['label'] == LOCKER_MENU:
+            break
+        sig = (info['index'], info['raw_text'])
+        if sig in seen_menu:
+            return dict(ok=False, why='the Private Locker row was not in the terminal menu', evidence=evidence)
+        seen_menu.add(sig)
+        _, ok = send(['tap DOWN', 'wait 300'])
+        if not ok:
+            return dict(ok=False, why='the terminal menu did not step', evidence=evidence)
+        _, info = sample()
+    else:
+        return dict(ok=False, why='the Private Locker row was not in the terminal menu', evidence=evidence)
+    _, ok = send(['tap ENTER', 'wait 1500'])
+    if not ok:
+        return dict(ok=False, why='the Private Locker did not open', evidence=evidence)
+    info = None
+    for _ in range(4):
+        _, info = sample()
+        if info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none':
+            break
+        send(['wait 400'])
+    else:
+        return dict(ok=False, why='the Private Locker cargo list did not open', evidence=evidence)
+
+    # 2. Bounded row scan: an exact item row whose popup is read in full before any take press.
+    seen_rows = set()
+    for _ in range(max_rows):
+        if not list_row(info):
+            return dict(ok=False, why='the Private Locker list left focus', evidence=evidence)
+        if info['row'] == 'item_baggage_menu_list_selector_ok':
+            break   # the Confirm row under the list
+        evidence['rows'].append(dict(index=info['index'], text=info['raw_text']))
+        if info['row'] == 'itm_baggage_menu_list_item' and info['label'] == item.casefold():
+            row_text = info['raw_text']
+            why = open_popup()
+            if why:
+                return dict(ok=False, why=why, evidence=evidence)
+            actions, why = read_popup()
+            if why:
+                return dict(ok=False, why=why, evidence=evidence)
+            labels = [action['label'] for action in actions]
+            evidence['popups'].append(dict(index=info['index'], text=info['raw_text'], actions=labels))
+            if 'place in private locker' in labels:
+                why = close_popup()   # carried cargo: never taken as locker cargo
+                if why:
+                    return dict(ok=False, why=why, evidence=evidence)
+                _, info = sample()
+                if not list_row(info):
+                    return dict(ok=False, why='the Private Locker list did not return after the cargo popup',
+                                evidence=evidence)
+            else:
+                choice = next((label for label in TAKE_ACTIONS if label in labels), '')
+                if not choice:
+                    close_popup()
+                    return dict(ok=False, why=f'the exact {item} row offered no take action: {labels}', evidence=evidence)
+                chosen = next(action for action in actions if action['label'] == choice)
+                why = close_popup()
+                if why:
+                    return dict(ok=False, why=why, evidence=evidence)
+                why = open_popup()
+                if why:
+                    return dict(ok=False, why=why, evidence=evidence)
+                for _ in range(chosen['index']):
+                    _, ok = send(['tap DOWN', 'wait 200'])
+                    if not ok:
+                        return dict(ok=False, why='the cargo action list did not step to the take action',
+                                    evidence=evidence)
+                _, focused = sample()
+                if not (action_row(focused) and focused['label'] == choice):
+                    return dict(ok=False, why='the exact take action label was not focused before pressing',
+                                evidence=evidence)
+                evidence['action'] = focused['raw_text']
+                _, ok = send(['tap ENTER', 'wait 1200'])
+                if not ok:
+                    return dict(ok=False, why='the take action did not run', evidence=evidence)
+                after = None
+                for _ in range(4):   # let the action leave its popup; a slower transition is not a second press
+                    _, after = sample()
+                    if not action_row(after):
+                        break
+                    send(['wait 400'])
+                if after and after['valid'] and after['menu'] == 'Baggage' and after['dialog'] == 'none' \
+                        and after['row'] == 'item_baggage_menu_list_selector_ok' and after['label'] == 'confirm':
+                    _, ok = send(['tap ENTER', 'wait 1200'])
+                    if not ok:
+                        return dict(ok=False, why='the take confirmation did not run', evidence=evidence)
+                evidence['taken'] = True
+                return dict(ok=True, item=item, row=row_text, action=evidence['action'], actions=labels,
+                            evidence=evidence)
+        sig = (info['index'], info['raw_text'])
+        if sig in seen_rows:
+            break
+        seen_rows.add(sig)
+        _, ok = send(['tap DOWN', 'wait 250'])
+        if not ok:
+            return dict(ok=False, why='the Private Locker list did not step', evidence=evidence)
+        _, info = sample()
+    return dict(ok=False, why=f'no exact {item} row in the Private Locker', evidence=evidence)
+
+
 def run():
     live = Live('throwprops', sys.argv[1], PORT)
     runtime, mods, originals = live.runtime, live.mods, live.originals
@@ -279,19 +517,53 @@ def run():
                     return attempt, None
         return None, f'no {expected or "supported throwable"} equipped; wheel attempts: ' + json.dumps(attempts)
 
+    def locker_throwable(slot):
+        """Guarded alternative source: exactly one exact Hematic Grenade (Lv. 1) out of the Private Locker, then the
+        caller equips it with the same weapon wheel and exact local readback as the fabrication route."""
+        from ordertimers_native import NativeStop, open_terminal
+        from storyplay import to_gameplay, ui as read_ui
+
+        evidence = {}
+        to_gameplay(live.tag, slot)   # leave whatever the failed fabrication route left open
+        try:
+            open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
+        except NativeStop as failure:
+            return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
+        result = take_from_private_locker(lambda: read_ui(live.tag, slot),
+                                          lambda lines, timeout: live.pad_done(slot, lines, timeout=timeout),
+                                          FABRICATE_ITEM)
+        result['terminal'] = evidence
+        if result.get('ok'):
+            to_gameplay(live.tag, slot)
+            result['ui'] = read_ui(live.tag, slot)
+        return result
+
     def fabricate_throwable(slot):
         from ordertimers_native import NativeStop, open_terminal
         from storyplay import fabricate
 
-        evidence = {}
-        try:
-            menu = open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
-        except NativeStop as failure:
-            return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
-        result = fabricate(live.tag, slot, '', FABRICATE_ITEM, terminal_menu=menu, exact_item=True)
-        result['terminal'] = evidence
-        if result['ok'] and not in_world(result.get('ui')):
-            result.update(ok=False, why='the Fabricate Equipment route did not return to gameplay')
+        if os.environ.get('THROWPROPS_LOCKER') == '1':
+            result = dict(item=FABRICATE_ITEM, count=1, ok=False, why='the Private Locker source was forced')
+        else:
+            evidence = {}
+            try:
+                menu = open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
+            except NativeStop as failure:
+                return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
+            result = fabricate(live.tag, slot, '', FABRICATE_ITEM, terminal_menu=menu, exact_item=True)
+            result['terminal'] = evidence
+            if result['ok'] and not in_world(result.get('ui')):
+                result.update(ok=False, why='the Fabricate Equipment route did not return to gameplay')
+        if not result['ok']:
+            made_why = result.get('why', 'unknown')
+            locker = locker_throwable(slot)
+            result['locker'] = locker
+            if locker.get('ok'):
+                result.update(ok=True, why='', via='private_locker')
+            elif os.environ.get('THROWPROPS_LOCKER') == '1':
+                result.update(why=f'the Private Locker source failed: {locker.get("why", "unknown")}')
+            else:
+                result.update(why=f'{made_why}; the Private Locker source failed: {locker.get("why", "unknown")}')
         return result
 
     def transport_read(slot, item, seconds=15):
@@ -373,7 +645,8 @@ def run():
                     result = fabricate_throwable(slot)
                     report['fabrication'][str(slot)] = result
                     if not result.get('ok'):
-                        fabrication_failure = f'copy {slot} could not fabricate {FABRICATE_ITEM}: {result.get("why", "unknown")}'
+                        fabrication_failure = (f'copy {slot} could not obtain {FABRICATE_ITEM}: '
+                                               f'{result.get("why", "unknown")}')
                         break
             placed = {slot: place(slot) for slot in live.slots} if fabrication_failure is None else {}
             report['open_ground'] = placed

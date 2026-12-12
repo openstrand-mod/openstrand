@@ -392,16 +392,83 @@ def _wish_count(line):
     return int(m.group(1)) if m else None
 
 
+CATALOG_ROW = 'grd_cel_wish_menu_catalog_list_item'
+CATALOG_TABS = 12    # E: a bounded full cycle of the catalog's tabs
+CATALOG_ROWS = 24    # DOWN: rows read from one tab before the walk moves on
+
+
+def catalog_row(line):
+    """(index, shown text) of the focused Fabricate catalog row, or None.
+
+    Live terminal lines name the row and its row index: focus=grd_cel_wish_menu_catalog_list_item#0
+    text="Bola Gun (Lv. 1)|32|32|80". DOWN moves the same widget down its rows (seen live in the cuff-link catalog:
+    #0 Blood Bag, #1 Bridges Boots (Lv. 1), #2 Hematic Grenade (Lv. 1))."""
+    match = re.search(r'focus=%s#(\d+) text="([^"]*)"' % CATALOG_ROW, line or '')
+    if not match:
+        return None
+    return int(match.group(1)), match.group(2)
+
+
+def catalog_select(read_ui, send_pad, item, *, exact_item=False, max_tabs=CATALOG_TABS, max_rows=CATALOG_ROWS):
+    """Select ITEM in an already open Fabricate catalog: E switches tabs, DOWN walks the focused tab's rows.
+
+    Each tab opens on its first row (live 2026-12-12 at the Lake Knot terminal: Ladder, Bridges Boots (Lv. 1),
+    Bola Gun (Lv. 1), Floating Carrier (Lv. 1)). A tab is only exhausted after every row has been read, because the
+    exact item is not always the first row: once the save had unlocked the Bola Gun, Hematic Grenade (Lv. 1) no longer
+    held the Weapons tab's first focus. A tutorial page over the catalog is answered with ENTER.
+
+    READ_UI returns the current `UI state:` line; SEND_PAD(lines, timeout) runs a pad script and returns its result.
+    Bounded by max_tabs tabs and max_rows rows each; the walk stops on a repeated tab-first row (a full cycle) and on a
+    row focus that wrapped back to the tab's first row. Returns dict(ok, why, ui, tab, index, row, tabs): TABS records
+    each tab's first row and every row read from it, so a failed walk names the tabs and rows it actually saw."""
+    tabs, first_rows, line = [], set(), ''
+    for tab in range(max_tabs):
+        for _ in range(6):
+            line = read_ui() or ''
+            if not _field(line, 'focus').startswith('pnl_wish_menu_tutorial_ok_button'):
+                break
+            send_pad(['tap ENTER 150', 'wait 2500'], 30)
+        row = catalog_row(line)
+        if row is None:
+            return dict(ok=False, why='no Fabricate catalog row', ui=line, tabs=tabs)
+        first = row[1].split('|', 1)[0].strip()
+        key = row[1].casefold() or '#%d' % tab
+        if key in first_rows:
+            return dict(ok=False, why=f'no catalog tab names {item}', ui=line, tabs=tabs)
+        first_rows.add(key)
+        seen = []
+        for _ in range(max_rows):
+            row = catalog_row(line)
+            if row is None:
+                break   # the focus left the row list after its last row: this tab is done
+            index, text = row
+            seen_text = text.split('|', 1)[0].strip()
+            matches = (seen_text.casefold() == item.casefold() if exact_item
+                       else item.casefold() in text.casefold())
+            if matches:
+                tabs.append(dict(first=first, rows=seen + [seen_text]))
+                return dict(ok=True, tab=tab, first=first, index=index, row=seen_text, ui=line, tabs=tabs)
+            if seen and index == 0 and seen_text.casefold() == first.casefold():
+                break   # DOWN wrapped back to the tab's first row: this tab is done
+            seen.append(seen_text)
+            send_pad(['tap DOWN 150', 'wait 500'], 20)
+            line = read_ui() or ''
+        tabs.append(dict(first=first, rows=seen))
+        send_pad(['tap E', 'wait 2000'], 20)
+        line = read_ui() or ''
+    return dict(ok=False, why=f'no catalog tab names {item}', ui=line, tabs=tabs)
+
+
 def fabricate(tag, slot, name, item, count=1, aside=(), *, terminal_menu=None, exact_item=False):
     """Fabricates COUNT of ITEM at the terminal at stance NAME and puts every case on the back (order 15's hematic
     grenades). The rows move, so the Fabricate row is found by its focus text (first_menu#10 text="Use chiral printing to
-    fabricate equipment and other items.|..."). E switches the catalog's tabs until the focused catalog row's text names
-    ITEM ("Hematic Grenade (Lv. 1)|4|4|4"; the Weapons tab has it). ENTER opens 'How many do you require?', which
-    starts at 1 and D/A raises/lowers it one a press; ENTER leaves the dialog, Confirm is a click at
-    0.278,0.807 and the product info dialog's OK answers to ENTER. The cases arrive on the Baggage page with 'Carry on
-    Back' focused: one ENTER carries each (the next item's action list takes the focus). The row under the list
-    is Confirm (click 0.234,0.803), then the terminal is left. Other porters in ASIDE are moved off first. Returns what
-    happened."""
+    fabricate equipment and other items.|..."). catalog_select then walks the catalog's tabs and their rows and selects
+    ITEM ("Hematic Grenade (Lv. 1)|4|4|4"; the Weapons tab has it, not always at its first row). ENTER opens 'How many
+    do you require?', which starts at 1 and D/A raises/lowers it one a press; ENTER leaves the dialog, Confirm is a
+    click at 0.278,0.807 and the product info dialog's OK answers to ENTER. The cases arrive on the Baggage page with
+    'Carry on Back' focused: one ENTER carries each (the next item's action list takes the focus). The row under the
+    list is Confirm (click 0.234,0.803), then the terminal is left. Other porters in ASIDE are moved off first. Returns
+    what happened, including the catalog tabs and rows read."""
     out = {'item': item, 'count': int(count)}
     if int(count) < 1:
         out.update(ok=False, why='COUNT must be at least 1'); return out
@@ -429,19 +496,14 @@ def fabricate(tag, slot, name, item, count=1, aside=(), *, terminal_menu=None, e
         pad_done(tag, slot, ['wait 2000'], timeout=20)
     else:
         out.update(ok=False, why='no Fabricate catalog', ui=line); return out
-    for _ in range(12):   # E: the catalog's tabs (Weapons, Vehicles & Bots, ...); the first row of each is focused
-        line = ui(tag, slot)
-        for _ in range(6):
-            if not _field(line, 'focus').startswith('pnl_wish_menu_tutorial_ok_button'):
-                break
-            pad_done(tag, slot, ['tap ENTER 150', 'wait 2500'], timeout=30); line = ui(tag, slot)
-        label = _focus_text(line).casefold()
-        matches = label.split('|', 1)[0].strip() == item.casefold() if exact_item else item.casefold() in label
-        if matches:
-            break
-        pad_done(tag, slot, ['tap E', 'wait 2000'], timeout=20)
-    else:
-        out.update(ok=False, why=f'no catalog tab names {item}', ui=line); return out
+    picked = catalog_select(lambda: ui(tag, slot),
+                            lambda lines, timeout=60: pad_done(tag, slot, lines, timeout=timeout),
+                            item, exact_item=exact_item)
+    out['catalog'] = dict(ok=picked['ok'], why=picked.get('why', ''), tab=picked.get('tab'),
+                          index=picked.get('index'), row=picked.get('row'), tabs=picked.get('tabs', []))
+    if not picked['ok']:
+        out.update(ok=False, why=picked['why'], ui=picked.get('ui', line)); return out
+    line = picked['ui']
     pad_done(tag, slot, ['tap ENTER', 'wait 3000'], timeout=30)   # the quantity dialog
     for _ in range(10):
         line = ui(tag, slot)
