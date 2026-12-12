@@ -278,6 +278,19 @@ def order_entry(data, mission):
     return (orders.get('entries') or {}).get(mission_key(mission))
 
 
+def order_changes(before, after, limit=24):
+    """Every order whose state, result or flags changed between two `--all-orders` documents (bounded evidence)."""
+    old = (before or {}).get('entries') or {}
+    rows = []
+    for key, row in sorted(((after or {}).get('entries') or {}).items()):
+        previous = old.get(key)
+        if previous is None or any(previous.get(k) != row.get(k) for k in ('state', 'result', 'flags')):
+            rows.append(dict(id_hex=key, display=row.get('display'),
+                             before={k: (previous or {}).get(k) for k in ('state', 'result', 'flags')},
+                             after={k: row.get(k) for k in ('state', 'result', 'flags')}))
+    return rows[:limit]
+
+
 def newly_progress(before, after, mission):
     """The other orders that reached Progress between two `--all-orders` documents (never MISSION itself)."""
     old = (before or {}).get('entries') or {}
@@ -829,6 +842,13 @@ def run():
             report.setdefault('native', {})[f's{slot}'] = evidence
             if not wait_progress(slot, s['start_wait_s']):
                 row = order_entry(snapshot()[slot], mission)
+                # What the acceptance did change, and where the game is now (b7-confirm6: Head out done, order 38
+                # still Available with flags 72 -> 76).
+                try:
+                    evidence['order_changes'] = order_changes(before, read_all_orders(slot))
+                except Exception as error:
+                    evidence['order_changes'] = repr(error)[-300:]
+                evidence['ui_after'] = (live.ui(slot) or '')[:400]
                 raise SkipPremise('order_not_under_way',
                                   f's{slot} after native acceptance: {row or "not in the table"}', evidence)
             after, after_note = None, None

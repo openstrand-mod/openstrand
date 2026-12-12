@@ -1266,5 +1266,17 @@ class Registration(unittest.TestCase):
         self.assertIn('ordertimers_read.py', docs)
 
 
+
+class OrderChanges(unittest.TestCase):
+    def test_only_changed_orders_are_listed(self):
+        before = dict(entries={'10E': dict(id=270, state=1, result=1, flags=72, display=38),
+                               '20': dict(id=32, state=4, result=1, flags=0, display=9)})
+        after = dict(entries={'10E': dict(id=270, state=1, result=1, flags=76, display=38),
+                              '20': dict(id=32, state=4, result=1, flags=0, display=9)})
+        rows = smoke.order_changes(before, after)
+        self.assertEqual(rows, [dict(id_hex='10E', display=38, before=dict(state=1, result=1, flags=72),
+                                     after=dict(state=1, result=1, flags=76))])
+
+
 if __name__ == '__main__':
     unittest.main()
