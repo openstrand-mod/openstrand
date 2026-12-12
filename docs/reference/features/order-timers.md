@@ -152,7 +152,7 @@ Only an allowlist of mission ids (270 by default) is logged in detail; other ids
 function and mission is written per second; the ring holds at most 256 lines.
 
 - `MSTART transition mission=270 state=4 result=2 flags=0x0 iflags=0x1`
-- `MSTART progress ... progress_fact=0x... fact_uuid=7a8578dd-e7ec-4a44-9b33-c21ebe241597 fact_db=1`
+- `MSTART progress ... progress_fact=0x... fact_uuid=dd78857a-ece7-444a-9b33-c21ebe241597 fact_db=1`
 - `MSTART programs ... found=1 graph=0x... prog1=0x... prog2=0x0`
 - `MSTART counters transition=1 progress=1 programs=1 detail=3 other=0 limited=0 ring_dropped=0`
 - `MSTART probe not installed: <why>`: a pinned prologue did not match; the probe is off.

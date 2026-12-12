@@ -70,21 +70,21 @@ class Objectives(unittest.TestCase):
         # The countdown trigger is the tar-swamp scene's activation fact, not the acceptance: the rows must be the
         # exact ldf_00270.core resources, and the preset must expose them together.
         self.assertEqual(objectives.FACTS['ldfp_00270_progress_nuclear_event'],
-                         ('7f4ba842-e3d3-cd44-8e11-dcab5217e643', 0, False, True))
+                         ('42a84b7f-d3e3-44cd-8e11-dcab5217e643', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfp_00270_already_activateed_scene_for_Cs03S01290'],
-                         ('daef2aff-867d-d144-b9f2-2bbe51cdbd8c', 0, False, True))
+                         ('ff2aefda-7d86-44d1-b9f2-2bbe51cdbd8c', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfp_00270_is_bomb_in_tar_swamp'],
-                         ('13c90736-2e0d-5646-8c79-a81a669cc8e2', 0, False, True))
+                         ('3607c913-0d2e-4656-8c79-a81a669cc8e2', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfp_00270_progress_nuclear_timer'],
-                         ('c03ad77f-aed1-3e4b-b488-c636e9158713', 0, False, True))
+                         ('7fd73ac0-d1ae-4b3e-b488-c636e9158713', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfp_00270_mission_scene_activate'],
-                         ('3e30a3c5-c1bb-024c-ba9e-3ade8a496ece', 0, False, True))
+                         ('c5a3303e-bbc1-4c02-ba9e-3ade8a496ece', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfp_00270_mission_scene_unloading'],
-                         ('5f87419e-6d9a-5540-b491-546745a3c87f', 0, False, True))
+                         ('9e41875f-9a6d-4055-b491-546745a3c87f', 0, False, True))
         self.assertEqual(objectives.FACTS['ldfn_00270_timer_call_count_at_232_sensor'],
-                         ('fe6e44bd-0b1d-0b44-9073-ff5117a7c194', 0, True, False))
+                         ('bd446efe-1d0b-440b-9073-ff5117a7c194', 0, True, False))
         self.assertEqual(objectives.FACTS['ldfn_00270_nuclear_game_over_count'],
-                         ('996a8d54-6716-0846-9964-fed7231c61f2', 0, True, False))
+                         ('548d6a99-1667-4608-9964-fed7231c61f2', 0, True, False))
         for name in ('ldfp_00270_progress', 'ldfp_00270_progress_nuclear_event',
                      'ldfp_00270_mission_scene_activate', 'ldfp_00270_start',
                      'ldfp_00270_already_activateed_scene_for_Cs03S01290',
@@ -96,6 +96,29 @@ class Objectives(unittest.TestCase):
         self.assertIn('ds/mission/main_sub_mission/00270/ldf_00270.core', objectives.CORE_FACTS)
         self.assertEqual(objectives.core_facts('ldf_00270.core'),
                          objectives.CORE_FACTS['ds/mission/main_sub_mission/00270/ldf_00270.core'])
+
+    @staticmethod
+    def wrong_byte_order(facts):
+        """Rows whose version-4 nibble is not in byte 6: copied from a little-endian text form, they match no live fact."""
+        return sorted(name for name, row in facts.items() if objectives.parse_uuid(row[0])[6] >> 4 != 4)
+
+    def test_every_fact_uuid_is_in_memory_byte_order(self):
+        self.assertEqual(self.wrong_byte_order(objectives.FACTS), [])
+        # The form the order 38 rows had on 2026-12-12: every one read as absent in a live game that had set it.
+        swapped = {'x': ('7f4ba842-e3d3-cd44-8e11-dcab5217e643', 0, False, True)}
+        self.assertEqual(self.wrong_byte_order(swapped), ['x'])
+
+    def test_facts_the_mod_also_mirrors_have_the_mods_bytes(self):
+        text = (KIT.parents[2] / 'data' / 'story' / 'native' / 'story_catalogue.inc').read_text()
+        rows = {}
+        for line in text.splitlines():
+            if line.startswith('ST_MFACT("'):
+                cells = [c.strip() for c in line[len('ST_MFACT('):].rstrip(')').split(',')]
+                rows[cells[0].strip('"')] = bytes(int(c, 16) for c in cells[-16:])
+        shared = sorted(set(rows) & set(objectives.FACTS))
+        self.assertIn('ldfp_00270_progress', shared)
+        for name in shared:
+            self.assertEqual(objectives.parse_uuid(objectives.FACTS[name][0]), rows[name], name)
 
     def test_read_named_facts_returns_defaults_and_tracks_unknowns(self):
         facts, unknown = objectives.read_named_facts(

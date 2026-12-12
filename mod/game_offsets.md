@@ -1930,11 +1930,16 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   (`cbb6d68d-b666-8e42-aece-b016f50bad66`, world `(1740.52, -952.70, 115.0)`, activation radius 450, auto-start on
   `ldfp_00270_progress`): its `MsgSceneDoneActivating` handler `0xaf186` sets it and `MsgSceneLeaveState` `0x175eda`
   clears it. So the countdown begins when the player carries the bomb into that 450 m radius, not at acceptance.
+- Live 2026-12-12 (`lab_mission_start_probe`, both copies): the start transition, the progress write and the start
+  program all ran once for mission 270 after the native acceptance (`fact_db=1`, `found=1`, one start program).
+  Earlier live reads that called the mission's facts absent were wrong: the kit's table held their GUIDs with the
+  first three groups byte-swapped. Fact maps key on the bytes in memory order; `data/story/*.txt` writes those three
+  groups little-endian.
 - Where the two master facts come from (ours, static read 2026-12-12). `ldfp_00270_progress` is the mission
   resource's `ProgressFact` (`DSMainMissionResource+0x130`), not a graph fact: the mission system writes it with the
   global FactDatabase context (`&DAT_1448887b0` = `image+0x48887b0`, the context `objectives.py` reads) in
   `0x3348980` (true, from the start transition `0x33481f0`) and `0x3347ab0` (false). The graph's `StartScript`
-  (`0x1478142`) writes `ldfp_00270_progress_nuclear_event` (`7f4ba842-e3d3-cd44-8e11-dcab5217e643`),
+  (`0x1478142`) writes `ldfp_00270_progress_nuclear_event` (`42a84b7f-d3e3-44cd-8e11-dcab5217e643` in memory byte order),
   `ldfp_00270_start`, `ldfp_00270_can_order` and `ldfp_00270_marker_dp_visible` through its `SetBooleanFact`
   import slot (`[0x147c36988]`, calls at `0x147817e`..`0x14781ca`); the tar scene's `MsgSceneDoneActivating` handler
   `0xaf186` uses the same slot. `UpdateScript` publishes the string facts `SdGSCarryingNuclearBombMissionActive`,

@@ -101,22 +101,22 @@ FACTS = {
     # mission system on its start transition; progress_nuclear_event is written by the graph's StartScript. The
     # countdown waits for both and for the tar-swamp scene's MsgSceneDoneActivating handler. facts=order38 shows every
     # stage of that chain live.
-    'ldfp_00270_progress': ('7a8578dd-e7ec-4a44-9b33-c21ebe241597', 0, False, True),
-    'ldfp_00270_progress_nuclear_event': ('7f4ba842-e3d3-cd44-8e11-dcab5217e643', 0, False, True),
-    'ldfp_00270_already_activateed_scene_for_Cs03S01290': ('daef2aff-867d-d144-b9f2-2bbe51cdbd8c', 0, False, True),
-    'ldfp_00270_is_bomb_in_tar_swamp': ('13c90736-2e0d-5646-8c79-a81a669cc8e2', 0, False, True),
-    'ldfp_00270_progress_nuclear_timer': ('c03ad77f-aed1-3e4b-b488-c636e9158713', 0, False, True),
-    'ldfp_00270_start_nuclear_timer': ('c6034bd0-14ac-fb4c-921f-cc814e520505', 0, False, True),
-    'ldfp_00270_start': ('7230372f-3aeb-694a-b3f8-979c33d43bab', 0, False, True),
-    'ldfp_00270_success': ('ef89d6ef-c724-924a-9b6b-d7ba4be32ade', 0, False, True),
-    'ldfp_00270_is_in_trigger_around_tar': ('89e2b617-a6a0-bd41-af7e-18182c176991', 0, False, True),
-    'ldfp_00270_mission_scene_activate': ('3e30a3c5-c1bb-024c-ba9e-3ade8a496ece', 0, False, True),
-    'ldfp_00270_mission_scene_unloading': ('5f87419e-6d9a-5540-b491-546745a3c87f', 0, False, True),
-    'ldfn_00270_play_Cs03S01290': ('f56b16bc-0f17-3845-bc1c-e9136d6e6ef7', 0, False, False),
-    'ldfn_00270_start_timer_at_232_sensor': ('59d135a3-d93f-ee4b-b413-4c77870ddce2', 0, False, False),
-    'ldfn_00270_timer_call_count_at_232_sensor': ('fe6e44bd-0b1d-0b44-9073-ff5117a7c194', 0, True, False),
-    'ldfn_00270_is_player_in_tar_swamp_when_throw_bomb': ('88d735eb-0c03-524f-a8e3-535fd4bc3576', 0, False, False),
-    'ldfn_00270_nuclear_game_over_count': ('996a8d54-6716-0846-9964-fed7231c61f2', 0, True, False),
+    'ldfp_00270_progress': ('dd78857a-ece7-444a-9b33-c21ebe241597', 0, False, True),
+    'ldfp_00270_progress_nuclear_event': ('42a84b7f-d3e3-44cd-8e11-dcab5217e643', 0, False, True),
+    'ldfp_00270_already_activateed_scene_for_Cs03S01290': ('ff2aefda-7d86-44d1-b9f2-2bbe51cdbd8c', 0, False, True),
+    'ldfp_00270_is_bomb_in_tar_swamp': ('3607c913-0d2e-4656-8c79-a81a669cc8e2', 0, False, True),
+    'ldfp_00270_progress_nuclear_timer': ('7fd73ac0-d1ae-4b3e-b488-c636e9158713', 0, False, True),
+    'ldfp_00270_start_nuclear_timer': ('d04b03c6-ac14-4cfb-921f-cc814e520505', 0, False, True),
+    'ldfp_00270_start': ('2f373072-eb3a-4a69-b3f8-979c33d43bab', 0, False, True),
+    'ldfp_00270_success': ('efd689ef-24c7-4a92-9b6b-d7ba4be32ade', 0, False, True),
+    'ldfp_00270_is_in_trigger_around_tar': ('17b6e289-a0a6-41bd-af7e-18182c176991', 0, False, True),
+    'ldfp_00270_mission_scene_activate': ('c5a3303e-bbc1-4c02-ba9e-3ade8a496ece', 0, False, True),
+    'ldfp_00270_mission_scene_unloading': ('9e41875f-9a6d-4055-b491-546745a3c87f', 0, False, True),
+    'ldfn_00270_play_Cs03S01290': ('bc166bf5-170f-4538-bc1c-e9136d6e6ef7', 0, False, False),
+    'ldfn_00270_start_timer_at_232_sensor': ('a335d159-3fd9-4bee-b413-4c77870ddce2', 0, False, False),
+    'ldfn_00270_timer_call_count_at_232_sensor': ('bd446efe-1d0b-440b-9073-ff5117a7c194', 0, True, False),
+    'ldfn_00270_is_player_in_tar_swamp_when_throw_bomb': ('eb35d788-030c-4f52-a8e3-535fd4bc3576', 0, False, False),
+    'ldfn_00270_nuclear_game_over_count': ('548d6a99-1667-4608-9964-fed7231c61f2', 0, True, False),
 }
 # The facts of each source core that this table knows (all 45 of ldf_00130.core, all 19 of ldf_00120.core); the
 # table is keyed by name. ldf_00270.core holds 48, of which the countdown chain below is included.
@@ -196,7 +196,8 @@ def fact_value(rd, q, u32, db, ctx_key, fact, integer):
 
 
 def parse_uuid(text):
-    """A canonical 8-4-4-4-12 UUID string as the 16 bytes the fact maps key on."""
+    """An 8-4-4-4-12 UUID string of this table as the 16 bytes the fact maps key on: the bytes in memory order, as the
+    MSTART log prints them. data/story/*.txt writes the first three groups little-endian; swap them when copying a row."""
     return bytes.fromhex(text.replace('-', ''))
 
 
