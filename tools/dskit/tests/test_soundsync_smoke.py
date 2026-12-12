@@ -291,6 +291,14 @@ class JudgesAndMutants(unittest.TestCase):
         echo = copy.deepcopy(a0)
         echo['native']['voices_played'] = 1
         self.assertFalse(smoke.judge_voice_play(b0, echo, b1, a1, self.s)[0]['s0_played_no_voice'])
+        # Voices both copies played before the shout are neither the replay nor an echo.
+        early0, early1, late0, late1 = (copy.deepcopy(x) for x in (b0, b1, a0, a1))
+        early0['native']['voices_played'] = late0['native']['voices_played'] = 2
+        early1['native']['voices_played'] = 3
+        late1['native']['voices_played'] = 4
+        self.assertTrue(all(smoke.judge_voice_play(early0, late0, early1, late1, self.s)[0].values()))
+        late1['native']['voices_played'] = 3
+        self.assertFalse(smoke.judge_voice_play(early0, late0, early1, late1, self.s)[0]['s1_played_voice'])
         # Mutant: the receiver refused the line.
         refused = copy.deepcopy(a1)
         refused['native']['voice_refused'] = 1

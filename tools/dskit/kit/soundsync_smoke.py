@@ -301,9 +301,10 @@ def judge_voice_play(before0, after0, before1, after1, s):
         s0_sent_voice=(d0['sent_items'] > 0 and _num((after0 or {}).get('capture'), 'voices') > 0),
         s1_received_voice=(d1['receive']['voice_items'] > 0),
         s1_planned_voice=(d1['receive']['voice_planned'] > 0),
-        s1_played_voice=(_num(n1, 'voices_played') > 0),
+        s1_played_voice=(d1['native']['voices_played'] > 0),
         s1_voice_not_refused=(_num(n1, 'voice_refused') == 0),
-        s0_played_no_voice=(_num(n0, 'voices_played') == 0),
+        # Counted over the shout only: s1's own Sam also talks by himself earlier, and s0 rightly plays that.
+        s0_played_no_voice=(d0['native']['voices_played'] == 0),
         no_self_heard_both=(_num(after0, 'heard_self') == 0 and _num(after1, 'heard_self') == 0),
         no_faults=(_num(n0, 'faults') == 0 and _num(n1, 'faults') == 0),
     )
@@ -405,8 +406,9 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
         ),
         no_faults_or_voice_writes=(
             _num(n0, 'faults') == 0 and _num(n1, 'faults') == 0
-            and _num(after0, 'voices') == 0 and _num(after1, 'voices') == 0
-            and _num(n0, 'voices_played') == 0 and _num(n1, 'voices_played') == 0
+            and (bool(s.get('voice_apply')) or (
+                _num(after0, 'voices') == 0 and _num(after1, 'voices') == 0
+                and _num(n0, 'voices_played') == 0 and _num(n1, 'voices_played') == 0))
         ),
     )
     summary = dict(
@@ -580,6 +582,7 @@ def run_live(tag):
             place(1, BASE_S1, 180)
             time.sleep(3)
             before0, before1 = sound_of(0), sound_of(1)
+            played_before = _num((before1 or {}).get('native'), 'voices_played')
             mark = len(log(0))
             ds(0, 'pad', f'key 5 {s["shout_ms"]}', 'wait 800')
             deadline = time.monotonic() + s['shout_ms'] / 1000.0 + 20.0
@@ -589,7 +592,7 @@ def run_live(tag):
 
             def played():
                 n = (sound_of(1).get('native') or {})
-                return _num(n, 'voices_played') > 0
+                return _num(n, 'voices_played') > played_before
             until(played, s['voice_wait_s'], 0.5)
             time.sleep(s['settle_s'])
             after0, after1 = sound_of(0), sound_of(1)
