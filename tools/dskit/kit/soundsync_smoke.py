@@ -11,6 +11,11 @@ Two group-play copies on openstrand-server (127.0.0.1, enforced lab network poli
     live sentence trigger/ID is approved yet; instead, both copies perform a game-thread read-only voice census of the
     resident `DSSituationSentenceGroupResource` and `DSTalkComponent` presence. Unknown audio and sentence IDs stay
     unapproved.
+  - Opt-in native voice replay (`SOUNDSYNC_VOICE_APPLY=1`): both copies install the talk detour and `PlaySentence`
+    (`others_voice_apply=true`). After the walk, `voice` has s0 hold the game's shout key (5) while s1 stands still;
+    it proves s0 captured and sent a talk, s1 received, planned and played a sentence with zero refusals, s0 played
+    none (no echo) and both have zero faults. The shout key and the sentence it queues the game validates; an absent
+    talk is a failure of that trigger, never a fabricated pass.
 
 Stages:
   setup     Both copies load ep3-28h on the loopback server, show each other, and are placed 6 m apart on open ground
@@ -75,6 +80,15 @@ SEED_STEPS_EVENTS = frozenset({
 SEED_ALLOWED_EVENTS = SEED_FOLEY_EVENTS | SEED_STEPS_EVENTS
 
 
+def _flag(text, name):
+    raw = str(text or '0').strip().lower()
+    if raw in ('', '0', 'off', 'false', 'no'):
+        return False
+    if raw in ('1', 'on', 'true', 'yes'):
+        return True
+    raise ValueError(f'{name} must be 0 or 1')
+
+
 def settings(env=None):
     env = os.environ if env is None else env
     walk_ms = int(env.get('SOUNDSYNC_WALK_MS', '3000'))
@@ -87,12 +101,17 @@ def settings(env=None):
     far_wait_s = float(env.get('SOUNDSYNC_FAR_WAIT_S', '9.5'))
     census_wait_s = float(env.get('SOUNDSYNC_CENSUS_WAIT_S', '15.0'))
     settle_s = float(env.get('SOUNDSYNC_SETTLE_S', '2.5'))
+    voice_apply = _flag(env.get('SOUNDSYNC_VOICE_APPLY', '0'), 'SOUNDSYNC_VOICE_APPLY')
+    shout_ms = int(env.get('SOUNDSYNC_SHOUT_MS', '1500'))
+    voice_wait_s = float(env.get('SOUNDSYNC_VOICE_WAIT_S', '15.0'))
     if (walk_ms < 1000 or far_walk_ms < 1000 or min_walk_m <= 0 or max_idle_drift_m < 0
             or min_sep_m < 1.5 or max_sep_m <= min_sep_m or max_sep_m > 95.0
-            or far_min_m <= 100.0 or far_wait_s < 8.5 or census_wait_s < 5.0 or settle_s < 0.5):
+            or far_min_m <= 100.0 or far_wait_s < 8.5 or census_wait_s < 5.0 or settle_s < 0.5
+            or shout_ms < 200 or shout_ms > 5000 or voice_wait_s < 3.0 or voice_wait_s > 60.0):
         raise ValueError(
             'SOUNDSYNC_WALK_MS/FAR_WALK_MS>=1000, MIN_WALK_M>0, MAX_IDLE_DRIFT_M>=0, '
-            '1.5<=MIN_SEP_M<MAX_SEP_M<=95, FAR_MIN_M>100, FAR_WAIT_S>=8.5, CENSUS_WAIT_S>=5, SETTLE_S>=0.5'
+            '1.5<=MIN_SEP_M<MAX_SEP_M<=95, FAR_MIN_M>100, FAR_WAIT_S>=8.5, CENSUS_WAIT_S>=5, SETTLE_S>=0.5, '
+            'SHOUT_MS 200..5000, VOICE_WAIT_S 3..60'
         )
     return dict(
         walk_ms=walk_ms,
@@ -105,6 +124,9 @@ def settings(env=None):
         far_wait_s=far_wait_s,
         census_wait_s=census_wait_s,
         settle_s=settle_s,
+        voice_apply=voice_apply,
+        shout_ms=shout_ms,
+        voice_wait_s=voice_wait_s,
     )
 
 
@@ -124,16 +146,28 @@ def plan_extra():
             seeded_foley_count=len(SEED_FOLEY_EVENTS),
             unseeded_approved=False,
         ),
-        voice_mode='read-only census (others_voice=true, others_voice_apply=false; no PlaySentence call)',
-        steps=[
-            'both: launch ep3-28h on loopback openstrand-server with others_sound, others_sound_apply, others_voice (others_voice_apply=false)',
+        voice_mode=('native voice replay (others_voice_apply=true: both install the talk detour and PlaySentence; '
+                    's0 shouts, s1 plays it, no echo)'
+                    if s['voice_apply'] else
+                    'read-only census (others_voice=true, others_voice_apply=false; no PlaySentence call)'),
+        steps=([
+            'both: launch ep3-28h on loopback openstrand-server with others_sound, others_sound_apply, others_voice '
+            + ('and others_voice_apply=true (native voice replay)' if s['voice_apply']
+               else '(others_voice_apply=false)'),
             f'place s0 at {list(BASE_S0)} heading 0 and s1 at {list(BASE_S1)} heading 180 (6 m apart); read mod_status sound',
-            'voice census (read-only): assert situations>0, sentences>0, bad==0, local_talker, remote_talkers>=1, voices==0 on both',
+            ('voice install: both games report SOUND installed voice=on, zero faults (no census-only assertion)'
+             if s['voice_apply'] else
+             'voice census (read-only): assert situations>0, sentences>0, bad==0, local_talker, remote_talkers>=1, voices==0 on both'),
             f'walk s0 via pad.script (key W {s["walk_ms"]}, wait 500, key S {s["walk_ms"]}, wait 500) while s1 stays still; read mod_status sound deltas',
             'assert observe (s0 sent seeded steps/foley, gear/bb==0), mirror (seeded event matches and each copy played only events its peer sent), no-echo (no self traffic or footsteps, zero replay calls at capture, every play attributed to its source)',
+        ] + ([
+            f'voice: re-place both 6 m apart; s0 holds the game shout key (pad.script key 5 {s["shout_ms"]}) while s1 stands still',
+            'assert s0 captured a talk (capture voices delta>0), s1 received and planned voice items and played at least one sentence '
+            '(native voices_played>0, voice_refused==0), s0 played none (no echo), zero faults both',
+        ] if s['voice_apply'] else []) + [
             f'move s1 to {list(FAR_S1)} (>100 m), wait {s["far_wait_s"]} s (>8 s StopAfterMs), walk s0 again; assert s1 stopped prior plays and mirrored 0 far items',
             'ending: alive, stop recorded games, restore configs, fault records, saves, verify both slots, restore ep1',
-        ],
+        ]),
     )
 
 
@@ -195,20 +229,25 @@ def flat_distance(a, b):
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
-def judge_install(s0, s1, log0, log1):
+def judge_install(s0, s1, log0, log1, expect_voice=False):
     def one(st, text):
         native = st.get('native') or {}
-        return (
+        common = (
             bool(st.get('on'))
             and bool(st.get('sound_installed'))
-            and not bool(st.get('voice_apply'))
-            and not bool(st.get('voice_installed'))
             and (st.get('why') or '') == ''
             and 'SOUND installed' in (text or '')
             and _num(native, 'faults') == 0
-            and _num(st, 'voices') == 0
-            and _num(native, 'voices_played') == 0
         )
+        if expect_voice:
+            return (common
+                    and bool(st.get('voice_apply'))
+                    and bool(st.get('voice_installed')))
+        return (common
+                and not bool(st.get('voice_apply'))
+                and not bool(st.get('voice_installed'))
+                and _num(st, 'voices') == 0
+                and _num(native, 'voices_played') == 0)
 
     return dict(
         sound_installed_s0=one(s0 or {}, log0),
@@ -216,16 +255,19 @@ def judge_install(s0, s1, log0, log1):
     )
 
 
-def judge_voice_census(s0, s1):
+def judge_voice_census(s0, s1, expect_voice=False):
     c0, c1 = (s0 or {}).get('voice_census') or {}, (s1 or {}).get('voice_census') or {}
     n0, n1 = (s0 or {}).get('native') or {}, (s1 or {}).get('native') or {}
     cap0, cap1 = (s0 or {}).get('capture') or {}, (s1 or {}).get('capture') or {}
     verdicts = dict(
-        voice_apply_off_both=(
+        voice_apply_state_both=(
             not bool((s0 or {}).get('voice_apply'))
             and not bool((s0 or {}).get('voice_installed'))
             and not bool((s1 or {}).get('voice_apply'))
             and not bool((s1 or {}).get('voice_installed'))
+        ) if not expect_voice else (
+            bool((s0 or {}).get('voice_apply')) and bool((s0 or {}).get('voice_installed'))
+            and bool((s1 or {}).get('voice_apply')) and bool((s1 or {}).get('voice_installed'))
         ),
         voice_census_readable_both=(
             _num(c0, 'reads') >= 1 and (c0.get('why') or '') == ''
@@ -243,9 +285,35 @@ def judge_voice_census(s0, s1):
             and _num(n0, 'voices_played') == 0 and _num(n1, 'voices_played') == 0
             and _num(n0, 'voice_refused') == 0 and _num(n1, 'voice_refused') == 0
             and _num(cap0, 'voices') == 0 and _num(cap1, 'voices') == 0
-        ),
+        ) if not expect_voice else True,   # native replay is the point of this mode; judge_voice_play proves it
     )
     summary = dict(s0=c0, s1=c1)
+    return verdicts, summary
+
+
+def judge_voice_play(before0, after0, before1, after1, s):
+    """Native voice replay proof: s0's talk captured and sent, s1 planned and played it, no echo, zero faults."""
+    d0 = counter_delta(before0, after0)
+    d1 = counter_delta(before1, after1)
+    n0, n1 = (after0 or {}).get('native') or {}, (after1 or {}).get('native') or {}
+    verdicts = dict(
+        s0_captured_voice=(_num((after0 or {}).get('capture'), 'voices') >= 1 and d0['capture']['voices'] > 0),
+        s0_sent_voice=(d0['sent_items'] > 0 and _num((after0 or {}).get('capture'), 'voices') > 0),
+        s1_received_voice=(d1['receive']['voice_items'] > 0),
+        s1_planned_voice=(d1['receive']['voice_planned'] > 0),
+        s1_played_voice=(_num(n1, 'voices_played') > 0),
+        s1_voice_not_refused=(_num(n1, 'voice_refused') == 0),
+        s0_played_no_voice=(_num(n0, 'voices_played') == 0),
+        no_self_heard_both=(_num(after0, 'heard_self') == 0 and _num(after1, 'heard_self') == 0),
+        no_faults=(_num(n0, 'faults') == 0 and _num(n1, 'faults') == 0),
+    )
+    summary = dict(
+        shout_ms=s['shout_ms'],
+        s0_delta=d0,
+        s1_delta=d1,
+        s0_native=n0,
+        s1_native=n1,
+    )
     return verdicts, summary
 
 
@@ -386,12 +454,12 @@ def judge_far(before0, after0, before1, after1, far_sep_m, far_walk_m, s):
     return verdicts, summary
 
 
-def configure(c, slot):
+def configure(c, slot, voice_apply=False):
     c.update(
         others_sound=True,
         others_sound_apply=True,
         others_voice=True,
-        others_voice_apply=False,
+        others_voice_apply=bool(voice_apply),
     )
 
 
@@ -440,7 +508,7 @@ def run_live(tag):
 
     try:
         def stage_setup():
-            live.setup(configure, baseline=(BASELINE,))
+            live.setup(lambda c, slot: configure(c, slot, s['voice_apply']), baseline=(BASELINE,))
             place(0, BASE_S0, 0)
             place(1, BASE_S1, 180)
             time.sleep(3)
@@ -452,7 +520,7 @@ def run_live(tag):
             live.require('both_show_the_other',
                          (st0.get('others') or {}).get('shown') == 1
                          and (st1.get('others') or {}).get('shown') == 1)
-            inst = judge_install(st0.get('sound'), st1.get('sound'), log(0), log(1))
+            inst = judge_install(st0.get('sound'), st1.get('sound'), log(0), log(1), expect_voice=s['voice_apply'])
             live.require('sound_installed_s0', inst['sound_installed_s0'])
             live.require('sound_installed_s1', inst['sound_installed_s1'])
 
@@ -466,9 +534,10 @@ def run_live(tag):
 
             pair = until(ready, s['census_wait_s'], 0.5)
             a, b = pair if pair else (sound_of(0), sound_of(1))
-            verdicts, summary = judge_voice_census(a, b)
+            verdicts, summary = judge_voice_census(a, b, expect_voice=s['voice_apply'])
             report['voice_census'] = summary
-            check('voice_apply_off_both', verdicts['voice_apply_off_both'])
+            check('voice_apply_on_both' if s['voice_apply'] else 'voice_apply_off_both',
+                  verdicts['voice_apply_state_both'])
             check('voice_census_readable_both', verdicts['voice_census_readable_both'])
             check('voice_census_no_bad_entries_both', verdicts['voice_census_no_bad_entries_both'])
             check('voice_census_talkers_present_both', verdicts['voice_census_talkers_present_both'])
@@ -499,6 +568,45 @@ def run_live(tag):
             check('no_echo_back_to_s0', verdicts['no_echo_back_to_s0'])
             check('no_faults_or_voice_writes', verdicts['no_faults_or_voice_writes'])
 
+        def stage_voice():
+            if not s['voice_apply']:
+                live.skip('voice_replay_live',
+                          'others_voice_apply stays off until a safe known live sentence trigger/ID is proven; '
+                          'read-only voice census verified resident sentence group and talk components instead. '
+                          'Set SOUNDSYNC_VOICE_APPLY=1 to run the native voice replay stage.')
+                return
+            # Back to the tested open ground, 6 m apart, s1 still.
+            place(0, BASE_S0, 0)
+            place(1, BASE_S1, 180)
+            time.sleep(3)
+            before0, before1 = sound_of(0), sound_of(1)
+            mark = len(log(0))
+            ds(0, 'pad', f'key 5 {s["shout_ms"]}', 'wait 800')
+            deadline = time.monotonic() + s['shout_ms'] / 1000.0 + 20.0
+            while time.monotonic() < deadline and 'PAD script finished' not in log(0)[mark:]:
+                time.sleep(0.5)
+            check('shout_pad_finished', 'PAD script finished' in log(0)[mark:])
+
+            def played():
+                n = (sound_of(1).get('native') or {})
+                return _num(n, 'voices_played') > 0
+            until(played, s['voice_wait_s'], 0.5)
+            time.sleep(s['settle_s'])
+            after0, after1 = sound_of(0), sound_of(1)
+            verdicts, summary = judge_voice_play(before0, after0, before1, after1, s)
+            report['voice_play'] = summary
+            check('voice_captured_s0', verdicts['s0_captured_voice'])
+            check('voice_sent_s0', verdicts['s0_sent_voice'])
+            check('voice_received_s1', verdicts['s1_received_voice'])
+            check('voice_planned_s1', verdicts['s1_planned_voice'])
+            check('voice_played_s1', verdicts['s1_played_voice'])
+            check('voice_not_refused_s1', verdicts['s1_voice_not_refused'])
+            check('voice_no_echo_s0', verdicts['s0_played_no_voice'])
+            check('voice_no_self_heard', verdicts['no_self_heard_both'])
+            check('voice_no_faults', verdicts['no_faults'])
+            report['voice_lines_s0'] = [l for l in log(0).splitlines() if 'SOUND' in l][-10:]
+            report['voice_lines_s1'] = [l for l in log(1).splitlines() if 'SOUND' in l][-10:]
+
         def stage_far():
             ds(1, 'cmd', 'puppet.ride', 'goto', *(f'{v:.2f}' for v in FAR_S1))
             live.require('far_listener_positioned', until(
@@ -517,15 +625,13 @@ def run_live(tag):
             check('far_no_faults', verdicts['far_no_faults'])
             report['sound_lines_s0'] = [l for l in log(0).splitlines() if l.startswith('SOUND')][-10:]
             report['sound_lines_s1'] = [l for l in log(1).splitlines() if l.startswith('SOUND')][-10:]
-            live.skip('voice_replay_live',
-                      'others_voice_apply stays off until a safe known live sentence trigger/ID is proven; '
-                      'read-only voice census verified resident sentence group and talk components instead')
             check('alive', live.alive())
 
         live.run_stages([
             ('setup', stage_setup),
             ('census', stage_census),
             ('walk', stage_walk),
+            ('voice', stage_voice),
             ('far', stage_far),
         ])
     except (Exception, SystemExit, KeyboardInterrupt):

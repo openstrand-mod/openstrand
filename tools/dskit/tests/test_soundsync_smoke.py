@@ -139,7 +139,8 @@ class PlanAndRegistration(unittest.TestCase):
             self.assertEqual(plan['copies'], 2)
             self.assertTrue(plan['writes_game'])
             self.assertFalse(plan['live_verified'])
-            self.assertEqual(plan['stages'], ['setup', 'census', 'walk', 'far'])
+            self.assertEqual(plan['stages'], ['setup', 'census', 'walk', 'voice', 'far'])
+            self.assertIn('read-only census', plan['voice_mode'])
             for key in ('others_sound', 'others_sound_apply', 'others_voice', 'others_voice_apply'):
                 self.assertIn(key, plan['config_keys'])
             for name in ("'sound_installed_s0'", "'voice_census_readable_both'", "'s0_observed_allowed_sound'",
@@ -156,6 +157,15 @@ class PlanAndRegistration(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         s = json.loads(out.stdout)['settings']
         self.assertEqual((s['walk_ms'], s['far_min_m'], s['far_wait_s']), (4000, 110.0, 10.0))
+        voice = json.loads(run('example', '--dry', SOUNDSYNC_VOICE_APPLY='1', SOUNDSYNC_SHOUT_MS='1800').stdout)
+        self.assertTrue(voice['settings']['voice_apply'])
+        self.assertEqual(voice['settings']['shout_ms'], 1800)
+        self.assertIn('native voice replay', voice['voice_mode'])
+        self.assertTrue(any('key 5' in step for step in voice['steps']))
+        for bad_voice in (dict(SOUNDSYNC_VOICE_APPLY='maybe'), dict(SOUNDSYNC_SHOUT_MS='100'),
+                          dict(SOUNDSYNC_VOICE_WAIT_S='1')):
+            with self.subTest(bad_voice=bad_voice):
+                self.assertNotEqual(run('example', '--dry', **bad_voice).returncode, 0)
         for bad in (
             dict(SOUNDSYNC_WALK_MS='200'),
             dict(SOUNDSYNC_MIN_WALK_M='0'),
@@ -243,6 +253,48 @@ class JudgesAndMutants(unittest.TestCase):
         bad4['native']['voices_played'] = 1
         v, _ = smoke.judge_voice_census(s0, bad4)
         self.assertFalse(v['voice_nothing_played_both'])
+
+    def test_voice_install_and_census_in_apply_mode(self):
+        s0, s1 = blank_sound(), blank_sound()
+        for st in (s0, s1):
+            st['voice_apply'] = True
+            st['voice_installed'] = True
+            st['native']['faults'] = 0
+        log = 'SOUND installed: sound=on voice=on\n'
+        self.assertTrue(all(smoke.judge_install(s0, s1, log, log, expect_voice=True).values()))
+        # Mutant: apply set but the detour did not install
+        bad = copy.deepcopy(s1)
+        bad['voice_installed'] = False
+        self.assertFalse(smoke.judge_install(s0, bad, log, log, expect_voice=True)['sound_installed_s1'])
+        # Census stays valid in apply mode (the readability/talker checks are unchanged).
+        verdicts, _ = smoke.judge_voice_census(s0, s1, expect_voice=True)
+        self.assertTrue(verdicts['voice_apply_state_both'])
+        self.assertTrue(verdicts['voice_census_readable_both'])
+
+    def test_voice_play_happy_and_mutants(self):
+        b0, b1 = blank_sound(), blank_sound()
+        a0, a1 = copy.deepcopy(b0), copy.deepcopy(b1)
+        a0['capture']['voices'] = 2
+        a0['sent_items'] = 2
+        a0['capture']['sent'] = 1
+        a1['receive']['voice_items'] = 2
+        a1['receive']['voice_planned'] = 2
+        a1['native']['voices_played'] = 2
+        verdicts, summary = smoke.judge_voice_play(b0, a0, b1, a1, self.s)
+        self.assertTrue(all(verdicts.values()), verdicts)
+        self.assertEqual(summary['s1_native']['voices_played'], 2)
+        # Mutant: nothing played on the receiver.
+        no_play = copy.deepcopy(a1)
+        no_play['native']['voices_played'] = 0
+        self.assertFalse(smoke.judge_voice_play(b0, a0, b1, no_play, self.s)[0]['s1_played_voice'])
+        # Mutant: the sender played a voice too (echo).
+        echo = copy.deepcopy(a0)
+        echo['native']['voices_played'] = 1
+        self.assertFalse(smoke.judge_voice_play(b0, echo, b1, a1, self.s)[0]['s0_played_no_voice'])
+        # Mutant: the receiver refused the line.
+        refused = copy.deepcopy(a1)
+        refused['native']['voice_refused'] = 1
+        self.assertFalse(smoke.judge_voice_play(b0, a0, b1, refused, self.s)[0]['s1_voice_not_refused'])
 
     def test_walk_observe_mirror_no_echo_happy_path(self):
         b0, a0, b1, a1 = walk_snapshots()
