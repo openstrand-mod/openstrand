@@ -26,14 +26,14 @@ Two scenarios:
    - fade: no cutscene. On the follower `cutwatch fade`, then `cutwatch fade hold N` (ORDERGATE_FADE_HOLD, default 12; the player view reads as
      down for N s). The `MOVEFADE state` lines must show black (1/2) and end at none (0), a `FadeInScreen` line must follow, and with the hold the
      fade in comes only after it; any `NOT faded in` fails.
-   - move: the follower waits at ORDERGATE_MOVE_AT (x,y,z; default 100 m from the order16 trigger) instead of 27 m from it. A
+   - move: the follower waits at ORDERGATE_MOVE_AT (x,y,z; default Capital Knot City's delivery base, 3.6 km from the trigger) instead of 27 m from it. A
      `CUTFOLLOW Sam is moved to the cutscene` line must come with a `MOVEFADE cover ... (a friend's cutscene)` line after it, the state back at 0
      and `the cutscene ... began here`. When no move happened the check is a skip naming the cause (scene loaded there: move farther;
-     beyond the distance: nearer).
+     beyond the distance or in another area: check the point).
    - room: the follower enters its private room (`puppet.cargo privateroom 1`) before the leader walks into the trigger. `CUTWATCH move guard
      on` must be logged, with no pull, no cover and no cutscene begun in the follower. Leaving the room is not driven here (the lab's room exit
      crashed the game); the 10 s after leaving is checked game-free (cutwatch_test).
-   ORDERGATE_WATCH_METRES sets `cutscene_watch_metres` (default: the mod's 120).
+   ORDERGATE_WATCH_METRES sets `cutscene_watch_metres` (default: the mod's 120; 0, no limit, in the move check).
 2. `ORDERGATE_MODE=wide` reuses the proven `order16` recipe (`story-recipes.json`, `storysteps.py`) and B3/B4 follower
    staging on `story-25-order15-done` (order 15 done, mission 130 not started, arrival cutscene `cs02_s03300` at Port KC
    distribution centre DP 107). Both copies run with `share_story_cases`, `case_ledger`, `group_orders`, `cutscene_state`,
@@ -89,9 +89,10 @@ WIDE_BASELINE_DEFAULT = 'story-25-order15-done'
 WIDE_RECIPE_DEFAULT = 'order16'
 WIDE_CUTSCENE_RULES = ('players', 'all', 'majority', 'host')
 WATCH_MODES = ('', 'fade', 'move', 'room')
-# Where the follower waits for the `move` check: 100 m from the order16 trigger, on the line from the trigger through the recipe's
-# arrival point, at the arrival's height (not verified: ORDERGATE_MOVE_AT replaces it; the check says when the scene was loaded there).
-MOVE_AT_DEFAULT = [-2025.6, -460.6, 139.0]
+# Where the follower waits for the `move` check: Capital Knot City's delivery base (data/story/places.txt `ckc`: area 100, the same area as the
+# order16 trigger, the delivery point's own transform from the game, so its height is the game's), about 3.6 km from DP 107. Its scene cannot be
+# loaded there, so the follow must move Sam (cutscene_watch_metres is 0 in this check: no distance limit). ORDERGATE_MOVE_AT replaces it.
+MOVE_AT_DEFAULT = [1431.92, 701.45, 136.46]
 PORT = 48088
 CONTINUE = (15, 255)               # world/orderflags.h TitleSaveContinueType/TitleSaveContinueIndex
 
@@ -176,12 +177,13 @@ def settings(env=os.environ):
     if watch and scenario != 'wide':
         raise ValueError('ORDERGATE_WATCH needs ORDERGATE_MODE=wide (it reuses the order16 recipe)')
     try:
-        watch_metres = int(env.get('ORDERGATE_WATCH_METRES', '0'))     # 0: the mod's own default (120)
+        raw_metres = str(env.get('ORDERGATE_WATCH_METRES', '')).strip()   # '': the mod's own default (120), except in the move check (0: no limit)
+        watch_metres = int(raw_metres) if raw_metres else (0 if watch == 'move' else None)
         fade_hold = int(env.get('ORDERGATE_FADE_HOLD', '12'))          # seconds the player view reads as down in the fade check (0: none)
         move_at = parse_point(env.get('ORDERGATE_MOVE_AT', ''))
     except (TypeError, ValueError):
         raise ValueError('ORDERGATE_WATCH_METRES and ORDERGATE_FADE_HOLD must be numbers, ORDERGATE_MOVE_AT "x,y,z"')
-    if not 0 <= watch_metres <= 100000:
+    if watch_metres is not None and not 0 <= watch_metres <= 100000:
         raise ValueError('ORDERGATE_WATCH_METRES must be 0..100000')
     if not 0 <= fade_hold <= 30:
         raise ValueError('ORDERGATE_FADE_HOLD must be 0..30')
@@ -318,7 +320,7 @@ def plan_extra():
                     baseline=' '.join(baseline_args(s)), seed_baselines=seeds,
                     leader_slot=s['leader_slot'], follower_slot=s['follower_slot'],
                     wide_s=s['wide_s'], wide_skip=s['wide_skip'], wide_observe_s=s['wide_observe_s'],
-                    watch=s['watch'] or None, watch_metres=s['watch_metres'] or None, fade_hold=s['fade_hold'] if s['watch'] == 'fade' else None,
+                    watch=s['watch'] or None, watch_metres=s['watch_metres'], fade_hold=s['fade_hold'] if s['watch'] == 'fade' else None,
                     move_at=s['move_at'] if s['watch'] == 'move' else None,
                     server=dict(port=PORT, policy=f'story_save=on cargo=on cutscene_skip={s["cutscene_rule"]}'),
                     order=dict(display=s['display'], mission=s['mission'], mission_hex=s['mission_hex'],
@@ -820,7 +822,7 @@ def run():
                  cutscene_follow=True, order_gate=True, story_lead='one', order_gate_wide_s=s['wide_s'], auto_load='', skip_logos=True)
         if s['watch']:
             c.update(cutscene_watch='near')
-            if s['watch_metres']:
+            if s['watch_metres'] is not None:
                 c.update(cutscene_watch_metres=s['watch_metres'])
         if s['scenario'] == 'wide':
             c.update(auto_continue=True, title_flow=False, title_flow_apply=False,
@@ -977,8 +979,8 @@ def run():
                 report['outcome'] = 'skipped'
                 live.skip('moved_follow', 'no move was made (%s): %s' % (verdict['status'],
                           'the scene was loaded where the follower stood, so its own play fact started it: set ORDERGATE_MOVE_AT farther from the trigger '
-                          '(40 m or more, within the watch distance)' if verdict['status'] == 'no_pull_started'
-                          else 'the follower was beyond cutscene_watch_metres (told); set ORDERGATE_MOVE_AT nearer' if verdict['status'] == 'told'
+                          '(a place whose scene the game does not stream)' if verdict['status'] == 'no_pull_started'
+                          else 'the follower was beyond cutscene_watch_metres (told): the move check sets 0 (no limit), so look at the watch status' if verdict['status'] == 'told'
                           else 'nothing started or moved the follower'))
 
     def run_room_enter(slot):

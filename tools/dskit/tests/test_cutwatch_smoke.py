@@ -40,11 +40,19 @@ class Settings(unittest.TestCase):
         s = og.settings(dict(WIDE, ORDERGATE_WATCH='move', ORDERGATE_MOVE_AT='-2000, -450, 140', ORDERGATE_WATCH_METRES='90'))
         self.assertEqual((s['move_at'], s['watch_metres']), ([-2000.0, -450.0, 140.0], 90))
 
-    def test_default_move_point_is_beyond_40_m_and_within_120_m_of_the_trigger(self):
+    def test_default_move_point_is_a_known_place_far_away_and_the_move_check_has_no_limit(self):
         import math
-        tx, ty = -1935.0, -503.0
-        d = math.hypot(og.MOVE_AT_DEFAULT[0] - tx, og.MOVE_AT_DEFAULT[1] - ty)
-        self.assertTrue(40 < d <= 120, d)
+        places = {}
+        for line in (KIT.parents[2] / 'data' / 'story' / 'places.txt').read_text().splitlines():
+            f = line.split('#')[0].split()
+            if len(f) == 5:
+                places[f[0]] = [float(v) for v in f[2:]] + [f[1]]
+        self.assertEqual(og.MOVE_AT_DEFAULT, places['ckc'][:3])         # the game's own transform of a delivery point
+        self.assertEqual(places['ckc'][3], '100')                         # the area the order16 trigger is in (places.txt: Capital / Port Knot City)
+        self.assertGreater(math.hypot(og.MOVE_AT_DEFAULT[0] + 1935.0, og.MOVE_AT_DEFAULT[1] + 503.0), 500)
+        self.assertEqual(og.settings(dict(WIDE, ORDERGATE_WATCH='move'))['watch_metres'], 0)
+        self.assertIsNone(og.settings(dict(WIDE, ORDERGATE_WATCH='room'))['watch_metres'])
+        self.assertEqual(og.settings(dict(WIDE, ORDERGATE_WATCH='move', ORDERGATE_WATCH_METRES='300'))['watch_metres'], 300)
 
     def test_plan_names_the_switch(self):
         env = dict(__import__('os').environ, ORDERGATE_MODE='wide', ORDERGATE_WATCH='room')
