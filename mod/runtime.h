@@ -1136,6 +1136,11 @@ struct Runtime final {
     // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
     // any other one was used up (`gone`, the core's own default).
     bool caseHandOver(const mod::handover::Choice&,const std::optional<mod::handover::Near>& target,uint64_t now);
+    // The order guard (orderstrip.h): a delete of a duplicate case of an order is held back when a delete of that order's cargo broke it
+    // in this world; otherwise the order's state is noted before it and read 3 s later.
+    bool orderStripHold(const mod::caseledger::Action&,uint64_t now);
+    void orderStripTick(uint64_t now);
+    mod::orderstrip::Guard orderStrip;uint64_t orderStripLoads=0;
     void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
     // One log line per key at most every everyMs (safe from any thread): a failure that is swallowed and tried again every tick still leaves a trace.

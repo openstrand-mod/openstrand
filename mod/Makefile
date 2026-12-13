@@ -316,7 +316,7 @@ missionstart-test: build/missionstart-test
 	./build/missionstart-test
 	python3 -B mutants.py --sources "$(MISSIONSTART_SRC)" --prefix build/mutant-missionstart- $(MISSIONSTART_MUTANTS)
 test: missionstart-test
-SRC += mod_runtime_storysmall.cpp ordergate.cpp orderhide.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
+SRC += mod_runtime_storysmall.cpp ordergate.cpp orderhide.cpp orderstrip.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
 HEADERS += ordergate.h orderhide.h titleflow.h settingsmatch.h subrelay.h ../world/orderflags.h
 SRC += missionstart.cpp
 HEADERS += missionstart.h
@@ -909,7 +909,7 @@ CASELEDGER_MUTANTS += CASELEDGER_LOAD_SCREEN_MISSED CASELEDGER_MULE_RULE
 CASELEDGER_MUTANTS += CASELEDGER_MULE_FIX_REPORT CASELEDGER_MULE_FIX_REPLACE CASELEDGER_MULE_FIX_CATEGORY CASELEDGER_MULE_FIX_MANY CASELEDGER_MULE_FIX_AGAIN
 CASELEDGER_MUTANTS += CASELEDGER_ACCOUNT_LATE
 CASELEDGER_MUTANTS += CASELEDGER_MATERIALS_ONLY CASELEDGER_HELLO_UNBOUNDED CASELEDGER_WORLD_ITEM_MADE
-CASELEDGER_MUTANTS += CASELEDGER_COMPLETED_ARRIVED_KEPT CASELEDGER_ARRIVE_STALE_ORDER
+CASELEDGER_MUTANTS += CASELEDGER_COMPLETED_ARRIVED_KEPT CASELEDGER_ARRIVE_STALE_ORDER CASELEDGER_DELETE_MISSION
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h mulecargo.h cargo.h orders.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
@@ -2779,6 +2779,16 @@ orderhide-test: build/orderhide-test
 	./build/orderhide-test
 	python3 -B mutants.py --sources "$(ORDERHIDE_SRC)" --prefix build/mutant-orderhide- $(ORDERHIDE_MUTANTS)
 test: orderhide-test
+
+ORDERSTRIP_SRC = orderstrip_test.cpp orderstrip.cpp
+ORDERSTRIP_MUTANTS = ORDERSTRIP_ENDED ORDERSTRIP_UNREAD ORDERSTRIP_BEFORE ORDERSTRIP_KEEP_FIRST ORDERSTRIP_NO_BLOCK
+build/orderstrip-test: $(ORDERSTRIP_SRC) orderstrip.h | build
+	$(CXX) $(FLAGS) $(ORDERSTRIP_SRC) -o $@
+.PHONY: orderstrip-test
+orderstrip-test: build/orderstrip-test
+	./build/orderstrip-test
+	python3 -B mutants.py --sources "$(ORDERSTRIP_SRC)" --prefix build/mutant-orderstrip- $(ORDERSTRIP_MUTANTS)
+test: orderstrip-test
 
 STORYMODE_SRC = storymode_test.cpp storycases.cpp groupevents.cpp
 STORYMODE_MUTANTS = STORYMODE_LAUNCHER STORYMODE_SERVER
