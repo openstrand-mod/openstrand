@@ -1074,6 +1074,8 @@ class GroupBatch(unittest.TestCase):
                           'receiver_values_held', 'alive'),
             'bodyrecover': ('others', 'see_each_other', 'place_gone', 'place_back', 'place_failed_said_once_with_5s', 'create_made_again',
                             'pause_wait_does_not_run', 'alive'),
+            'gazerhp': ('group_gazer_health', 'gazers_in_both', 'share_other_follows_in_time', 'share_not_counted_twice', 'share_never_raised_s1',
+                        'control_s1_stays', 'authority_not_counted_twice', 'alive'),
             'ownlook': ('keep_own_look', 'own_file_holds_the_save_look', 'look_in_memory_is_the_remembered_one', 'control_leaves_the_save_look',
                         'control_file_untouched', 'alive'),
         }

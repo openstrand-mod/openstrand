@@ -431,6 +431,7 @@ smoke collide        covers: bodies
 smoke looks          covers: bodies
 smoke bodyrecover    covers: bodies
 smoke ownlook        covers: bodies
+smoke gazerhp        covers: enemies bts
 smoke gearlooks      covers: bodies
 smoke held           covers: bodies groups
 smoke bodiesdefault  covers: bodies                                  select: probe
