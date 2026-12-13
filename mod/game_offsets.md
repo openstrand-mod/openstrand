@@ -9690,6 +9690,10 @@ ray points level or up, or lands beyond 290 m (the server takes a ping's place w
 the place is 290 m along the ray's heading at his height. The log names the row used (`camera row N`): a live run shows
 which row the game uses.
 
+The shot aim (`mod/shotaim.h`) reads the same camera block and takes the second row of its rotation as the view direction (from
+Stranded Together, `native/mod/nametags.cpp` `CameraView`@781ee2a, which reads the player's view object whose +0x28 place and +0x40 rows are
+this block's +0 and +0x18). Not run in a game here: a round that does not follow that row logs `not along the camera` and is left alone.
+
 ## Handing equipment over
 
 **Evidence:** Static, 2026-11-21, nothing called.

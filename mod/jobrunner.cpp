@@ -529,6 +529,11 @@ hostile::Facts Glue::hostileFacts() const {
         auto inside=[&](const jobs::Point& c,unsigned radius){const double dx=last_->at.x-c.x,dz=last_->at.z-c.z;return dx*dx+dz*dz<=double(radius)*radius;};
         const auto& j=r.job();f.safeZone=inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
     return f;}
+std::set<uint64_t> Glue::rivalIds() const {
+    std::set<uint64_t> r;
+    if(!runner_||runner_->mode()!=jobs::Mode::Hostile)return r;
+    for(auto& [id,st]:standings_)if(!st.out&&!st.finished)r.insert(id);
+    return r;}
 std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now,bool battery){
     if(!runner_)return "no job loaded";
     const auto& r=*runner_;
@@ -539,7 +544,7 @@ std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival
 #endif
     if(r.state()!=jobs::State::Running)return "the run is not under way";
     if(shoveAt_&&now<shoveAt_+hostile::ShoveEveryMs)return "one shove every 1.5 s";
-    std::set<uint64_t> runners;for(auto& [id,st]:standings_)if(!st.out&&!st.finished)runners.insert(id);
+    const auto runners=rivalIds();
     auto t=hostile::target({here.x,here.y,here.z},rivals,runners);
     if(!t)return "no rival within 3 m";
     if(++shoveSeq_==0)shoveSeq_=1;

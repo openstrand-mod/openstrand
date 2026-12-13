@@ -258,7 +258,7 @@ namespace mod_runtime {
         worldMules->puppetViewKnown=false;worldMules->puppetView.reset();
         if(worldOnly){   // the camera the HUD draws with, while a world copy may have to move far
             puppetWantCamera=!worldMules->worldWalkers.empty();
-            mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding());
+            mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding()||shotAimWantCamera);
             const auto anchor=anchorNow();
             if(puppetWantCamera&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;
                 mod::hudmarkers::Camera cam;bool got=false;

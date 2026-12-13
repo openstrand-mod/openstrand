@@ -33,6 +33,45 @@ void Runtime::tickShots(uint64_t now){
     {mod::hostiledmg::Facts f;bool on=false;
      if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;}
      ss::setHostile(on,f);}
+    // The aim at other players' bodies (shotaim.h): the camera and the bodies of the runners who can be hurt, published every tick while this
+    // player's hostile run with full damage is under way (else withdrawn: ordinary play and co-op gunfire are never bent).
+    {ss::AimView av;bool want=false;size_t bodies=0;bool camera=false;
+     if(jobGlue&&config.hostile&&otherBodies){
+         const auto h=jobGlue->hostile();
+         mod::shotaim::Gate g;g.optedIn=h.optedIn;g.hostileRun=h.hostileRun;g.running=h.running;g.inWorld=h.inWorld;g.down=h.down;g.safeZone=h.safeZone;g.level=h.damage;
+         want=mod::shotaim::active(g);
+         if(want){
+             mod::hudmarkers::Camera cam;bool got=false;
+#ifdef MOD_FAKE_NETWORK
+             if(fakeCamera){cam=*fakeCamera;got=true;st.aimFrameAt=ss::clock();}
+#else
+             got=mod::hudmarkers::camera(cam);
+             if(got&&cam.frame!=st.aimFrame){st.aimFrame=cam.frame;st.aimFrameAt=ss::clock();}   // the shot's clock when the HUD's camera last moved on
+#endif
+             double fwd[3]={};
+             if(got&&mod::shotaim::forward(cam.rot,fwd)){
+                 camera=true;av.t=st.aimFrameAt;for(int k=0;k<3;++k){av.cam.at[k]=cam.at[size_t(k)];av.cam.fwd[k]=fwd[k];}
+                 for(uint64_t id:jobGlue->rivalIds()){
+                     const uint64_t body=otherBodies->entity(id);uint64_t flags=0;
+                     if(!body||!sampler->read(body+mod::gear::Flags,&flags,8)||!(flags&mod::gear::FlagVisible))continue;
+                     const auto pose=mod::puppet::readEntityPose(*sampler,body);if(!(pose.available&&pose.coherent))continue;
+                     mod::shotaim::Body b;b.id=id;for(int k=0;k<3;++k)b.base[k]=b.top[k]=pose.position[size_t(k)];b.base[2]+=mod::shotaim::BaseUpM;b.top[2]+=mod::shotaim::TopUpM;
+                     av.bodies.push_back(b);}
+                 const double cx=av.cam.at[0],cy=av.cam.at[1],cz=av.cam.at[2];
+                 std::sort(av.bodies.begin(),av.bodies.end(),[&](const mod::shotaim::Body& a,const mod::shotaim::Body& b){
+                     auto d=[&](const mod::shotaim::Body& x){const double dx=x.base[0]-cx,dy=x.base[1]-cy,dz=x.base[2]-cz;return dx*dx+dy*dy+dz*dz;};return d(a)<d(b);});
+                 if(av.bodies.size()>mod::shotaim::MaxBodies)av.bodies.resize(mod::shotaim::MaxBodies);
+                 bodies=av.bodies.size();}
+             else ++st.aimNoCamera;}}
+     shotAimWantCamera=want;ss::setAim(av);
+     const int state=!want?0:camera?2:1;
+     if(state!=st.aimState){
+         st.aimState=state;
+         note(want?(camera?("SHOTAIM on: our rounds are aimed at the bodies of "+std::to_string(bodies)+" rival(s) the camera ray passes within 0.3 m of\n").c_str():"SHOTAIM on, but no camera read yet (the HUD's camera call)\n"):"SHOTAIM off\n");}
+     for(const auto& l:ss::takeAimLines()){
+         std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTAIM "<<mod::shotaim::name(l.verdict)<<" at "<<l.target<<" (the camera ray passes it at "<<l.along<<" m; the game's round met it at "<<(l.meet>1e8?-1.0:l.meet)<<" m, "<<l.gap<<" m apart)";
+         if(l.verdict==mod::shotaim::Verdict::fixed)o<<": turned "<<std::setprecision(1)<<l.degrees<<" deg onto the body";
+         o<<"\n";note(o.str().c_str());}}
     const auto rd=ss::liveReader();
     double me[3]={},myRoot[3]={};float myYaw=0;const bool haveMe=bodyAt(*sampler,anchor.entity,myRoot,myYaw);
     std::memcpy(me,myRoot,sizeof me);
@@ -104,7 +143,8 @@ void Runtime::tickShots(uint64_t now){
         std::string r;for(const auto& [k,v]:st.refusals)r+=" ["+k+" "+std::to_string(v)+"]";
         note(("SHOTS sent "+std::to_string(st.sent)+" heard "+std::to_string(st.heard)+" replayed "+std::to_string(st.replayed)+" refused "+std::to_string(st.refused)+r
             +" dupes "+std::to_string(st.dupes)+" rate-dropped "+std::to_string(st.rateDropped)+"; hits dropped "+std::to_string(s.droppedHits)+", BT reactions "+std::to_string(s.btDropped)
-            +", on our Sam dropped "+std::to_string(s.samDropped)+"\n").c_str());
+            +", on our Sam dropped "+std::to_string(s.samDropped)
+            +"; aim re-aimed "+std::to_string(s.aim[0])+" not at a body "+std::to_string(s.aim[1])+" nearer "+std::to_string(s.aim[2])+" not along camera "+std::to_string(s.aim[3])+" too big "+std::to_string(s.aim[4])+" stale "+std::to_string(s.aimStale)+" no camera "+std::to_string(st.aimNoCamera)+"\n").c_str());
         if(config.puppetProbe){
             const auto wire=crowd?crowd->client().counters():ds::broadcast::Counters{};
             note(("SHOTS capture online "+std::to_string(online)+" porter "+std::to_string(anchor.entity!=0)

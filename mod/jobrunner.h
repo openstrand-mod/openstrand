@@ -197,6 +197,8 @@ public:
     const std::vector<std::string>& refused() const {return refused_;}
     // Hostile mode's facts now, for the damage filter on our Sam (hostiledmg.h, shotsync.h): the same ones the shove's gate reads.
     hostile::Facts hostile() const {return hostileFacts();}
+    // The runners of this hostile race who can be hurt now (the ones the shove would pick among): not finished and not out.
+    std::set<uint64_t> rivalIds() const;
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}

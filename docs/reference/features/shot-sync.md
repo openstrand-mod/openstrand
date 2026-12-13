@@ -6,6 +6,7 @@ Other players' gunfire seen on every screen, and the rules for a shot that reach
 - [What it does](#what-it-does)
 - [Why a replay is harmless](#why-a-replay-is-harmless)
 - [Hostile damage on our Sam](#hostile-damage-on-our-sam)
+- [Shots at other players](#shots-at-other-players)
 - [Limits](#limits)
 - [Code](#code)
 - [Credit](#credit)
@@ -54,6 +55,34 @@ automatic emission stays off until a live run proves the tackle's `MsgDamage` fi
 (`vehicletackle fire ID`) and its read-only acceptance observer (`vehicletackle arm ID`) are the path for that proof; the direct
 `0x29934E0` call remains disabled.
 
+## Shots at other players
+
+The game aims a round at the place its camera ray (the reticle) first hits and fires it from the muzzle toward there. The bodies drawn for
+other players are clones of a Sam body with no collision shape the ray can meet (the capsule `mod/collide.h` adds does not meet bullets), so the
+ray passes through the body and the round goes toward whatever lies behind: from the muzzle, below and left of the camera, that line passes
+the chest 0.6 to 0.8 m off. In a hostile run with full damage, `mod/shotaim.*` re-aims our own Sam's round in the Enqueue capture, before the
+game copies the record (so our round and the one we send fly the same line):
+
+- The camera is the HUD's own (`mod/hudmarkers.h` `Camera`, one read a frame while wanted); its forward is the second row of the rotation, as for
+  a body. The bodies are the drawn bodies (`others.h` `Bodies`) of the runners of this hostile race who are not finished or out, each as an axis
+  from the root plus 0.1 m to the root plus 1.75 m.
+- The camera ray must pass within 0.3 m of a body's axis, 1 to 120 m ahead of the camera. With several bodies on the ray, the nearest along it
+  wins.
+- The round is turned only when the game's own round met the camera ray more than 0.75 m beyond that body (it aimed past it) and followed the camera
+  (within 0.5 m of the ray where they come nearest). A rock, an enemy or a vehicle the ray met in front still wins: the round is left alone. A
+  turn of more than 20 degrees is not made. The round keeps its speed.
+- Only while this player is in an active hostile run (opted in, running, in the world, up, outside the start and finish zones) and the server's
+  `hostile_damage` is `full` ([damage levels](jobs.md#damage-levels)). Otherwise nothing is published and no round is bent, so ordinary play and
+  co-op gunfire at enemies near a friend are never touched. The camera and bodies are used for 150 ms after they were published.
+- The victim's game still decides ([Hostile damage on our Sam](#hostile-damage-on-our-sam)); friends are not told apart here, so
+  `friendly_fire` does not cover gunfire.
+
+Log: `SHOTAIM on: ...`, then for the first twelve rounds the rule acted on or declined, `SHOTAIM re-aimed at ID (the camera ray passes it at A m; the
+game's round met it at B m, C m apart): turned D deg onto the body` (or `the game aimed nearer`, `not along the camera`, `too big a change`), and
+the counts in the 30 s `SHOTS` line (`aim re-aimed`, `not at a body`, `nearer`, `not along camera`, `too big`, `stale`, `no camera`). Unknown: the
+camera row convention in this build (Stranded Together used the second row; a round that does not follow it logs `not along the camera`), the
+height of a crouching or climbing body (its axis is a standing one), and whether the re-aimed round then hits the victim's own hit shape.
+
 ## Limits
 
 - The lab reports capture and replay counters every 30 s. Allow one full reporting interval per copy.
@@ -75,11 +104,11 @@ automatic emission stays off until a live run proves the tackle's `MsgDamage` fi
 ## Code
 
 `mod/shotrules.*` (pure rules, 25 mutants), `mod/shotsync.*` (the game side, tested on a fake game, 6 mutants), `mod/samdamage.*` (the Sam detour),
-`mod/hostiledmg.*` (the damage rules, 5 mutants), `mod/detour.*` (the inline detour helper, tested on the game's real prologue bytes),
+`mod/hostiledmg.*` (the damage rules, 8 mutants), `mod/shotaim.*` (the aim at other players' bodies, 5 mutants), `mod/detour.*` (the inline detour helper, tested on the game's real prologue bytes),
 `mod/mod_runtime_shots.cpp` (the tick), `core/broadcast*` and `world/relay*` (the datagrams). Static address checks are in
 [game_offsets.md](../../../mod/game_offsets.md).
 
 ## Credit
 
-From Stranded Together (TrollTaylor/stranded-together@937adbe): native/mod/shot_sync.cpp, shot_wire.hpp/.cpp, sam_damage.hpp/.cpp, partner_tackle.cpp,
+From Stranded Together (TrollTaylor/stranded-together@937adbe; the aim from @781ee2a): native/mod/shot_sync.cpp, shot_wire.hpp/.cpp, sam_damage.hpp/.cpp, partner_tackle.cpp,
 tackle_rules.hpp/.cpp, docs/enemy-sync.md. Rewritten for N players with the same game build.

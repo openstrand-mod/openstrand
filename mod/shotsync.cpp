@@ -162,6 +162,25 @@ bool hitProcReplay(const Reader& r,uint64_t bullet,uint64_t dummy,const shotrule
     if(!bullet||!rd(r,bullet+BulletHitFlag,flag)||!flag||!rd(r,bullet+BulletState,state)||state!=2)return false;
     const uint64_t oref=q(r,bullet+BulletOwner),ref=q(r,bullet+BulletRef);
     return ref&&shotrules::ownerIsDummy(oref?oref-RefDelta:0,dummy)&&set.find(ref,now);}
+AimResult reaim(const float (&ov)[8],const AimView& view,double nowMs){
+    AimResult r;
+    if(!(view.t>=0)||view.bodies.empty())return r;
+#ifndef MUTANT_SHOTSYNC_AIM_STALE
+    if(!(nowMs-view.t<=shotaim::FreshMs)||nowMs<view.t){r.stale=true;return r;}
+#endif
+    const double sp=std::sqrt(double(ov[4])*ov[4]+double(ov[5])*ov[5]+double(ov[6])*ov[6]);
+    if(!(sp>0.1)||!std::isfinite(sp))return r;
+    shotaim::Round round;
+    for(int k=0;k<3;++k){round.o[k]=ov[k];round.d[k]=float(ov[4+k]/sp);}
+    r.used=true;r.out=shotaim::aim(round,view.cam,view.bodies);
+    if(r.out.verdict!=shotaim::Verdict::fixed)return r;
+    double c=0;
+    for(int k=0;k<3;++k){r.velocity[k]=float(double(r.out.dir[k])*sp);c+=double(r.out.dir[k])*double(round.d[k]);}
+    r.degrees=std::acos(c>1?1:c<-1?-1:c)*57.29577951308232;
+#ifndef MUTANT_SHOTSYNC_AIM_UNWRITTEN
+    r.wrote=true;
+#endif
+    return r;}
 samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySet& set,const SamIn& in,hostiledmg::Budget& budget){
     samdamage::Result keep;
     const bool refMatch=set.find(v.ref,in.now)||set.find(v.ctx,in.now);
@@ -197,13 +216,29 @@ std::atomic<uint64_t> gDummy{0},gSam{0},gReg{0};std::atomic<bool> gCapture{false
 std::mutex setLock;shotrules::ReplaySet* gSet=nullptr;
 std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
 std::mutex samLock;hostiledmg::Budget gBudget;
-std::atomic<uint32_t> gFacts{0};
+std::atomic<uint32_t> gFacts{0};std::atomic<float> gHitCap{hostiledmg::AmountCap},gBudgetCap{hostiledmg::BudgetPerWindow};
+std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged=0;
+std::atomic<uint64_t> nAim[5]={},nAimStale{0};
 std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nBt{0};
 thread_local bool tReplaying=false,tHitReplay=false,tEnqueued=false;
 thread_local Prepared tPrep;thread_local uint64_t tRefs[shotrules::SetRefs]={};thread_local unsigned tN=0;
 bool replaysLive(double now){return now-gLastReplay.load(std::memory_order_relaxed)<shotrules::TtlMaxMs+1000.0;}
 void keepRef(uint64_t v){if(v&&tN<shotrules::SetRefs)tRefs[tN++]=v;}
 
+// One of our Sam's records (any thread): re-aimed at the body the camera ray passes, when the rule says so.
+void aimRecord(uint64_t rec){
+    AimView view;
+    {std::lock_guard<std::mutex> l(aimLock);if(!(gAim.t>=0))return;view=gAim;}
+    float ov[8]={};
+    if(!readSafe(rec+RecOrigin,ov,sizeof ov))return;
+    const AimResult r=reaim(ov,view,clockMs());
+    if(r.stale){nAimStale.fetch_add(1,std::memory_order_relaxed);return;}
+    if(!r.used)return;
+    nAim[unsigned(r.out.verdict)].fetch_add(1,std::memory_order_relaxed);
+    if(r.wrote)std::memcpy(reinterpret_cast<void*>(rec+RecVelocity),r.velocity,sizeof r.velocity);
+    if(r.out.verdict!=shotaim::Verdict::none){
+        std::lock_guard<std::mutex> l(aimLock);
+        if(gAimLogged<AimLinesMax){++gAimLogged;gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees});}}}
 int hookEnqueue(uint64_t sys,uint64_t rec){
     wrapguard::Scope scope;
     if(tReplaying){
@@ -224,6 +259,7 @@ int hookEnqueue(uint64_t sys,uint64_t rec){
     if(gCapture.load(std::memory_order_relaxed)&&sam){
         const uint64_t oref=q(readSafe,rec+RecOwner),owner=oref?oref-RefDelta:0;
         if(owner&&ownedBySam(readSafe,owner,sam)){
+            aimRecord(rec);   // before the capture and the game's own copy, so our round and the one we send fly the same line
             Captured c;
             if(readSafe(rec,c.rec,RecSize)){
                 c.owner=owner;c.ms=clockMs();
@@ -262,6 +298,7 @@ samdamage::Result samFilter(const samdamage::View& v){
     const uint32_t bits=gFacts.load(std::memory_order_relaxed);
     SamIn in;in.dummy=gDummy.load(std::memory_order_relaxed);in.now=now;in.hostileOn=bits&1;
     in.facts.optedIn=bits&2;in.facts.hostileRun=bits&4;in.facts.running=bits&8;in.facts.inWorld=bits&16;in.facts.down=bits&32;in.facts.safeZone=bits&64;
+    in.facts.level=(bits&128)?hostiledmg::Level::Full:hostiledmg::Level::Stamina;in.facts.hitCap=gHitCap.load(std::memory_order_relaxed);in.facts.budget=gBudgetCap.load(std::memory_order_relaxed);
     const uint64_t sam=gSam.load(std::memory_order_relaxed);
     if(sam&&readSafe(sam+EntityRoot,in.samRoot,sizeof in.samRoot)&&std::isfinite(in.samRoot[0])&&std::isfinite(in.samRoot[1])&&std::isfinite(in.samRoot[2]))in.haveSam=true;
     samdamage::Result r;
@@ -293,7 +330,10 @@ bool uninstall(std::string& why){
     gIn=false;return true;}
 void setCapture(bool on){gCapture.store(on&&gIn,std::memory_order_relaxed);}
 void setHostile(bool on,const hostiledmg::Facts& f){
-    gFacts.store((on?1u:0u)|(f.optedIn?2u:0u)|(f.hostileRun?4u:0u)|(f.running?8u:0u)|(f.inWorld?16u:0u)|(f.down?32u:0u)|(f.safeZone?64u:0u),std::memory_order_relaxed);}
+    gHitCap.store(f.hitCap,std::memory_order_relaxed);gBudgetCap.store(f.budget,std::memory_order_relaxed);
+    gFacts.store((on?1u:0u)|(f.optedIn?2u:0u)|(f.hostileRun?4u:0u)|(f.running?8u:0u)|(f.inWorld?16u:0u)|(f.down?32u:0u)|(f.safeZone?64u:0u)|(f.level==hostiledmg::Level::Full?128u:0u),std::memory_order_relaxed);}
+void setAim(const AimView& v){std::lock_guard<std::mutex> l(aimLock);gAim=v;}
+std::vector<AimLine> takeAimLines(){std::lock_guard<std::mutex> l(aimLock);std::vector<AimLine> out;out.swap(gAimLines);return out;}
 void tick(uint64_t base,uint64_t samEntity){
     gSam.store(samEntity,std::memory_order_relaxed);
     const uint64_t reg=registryOf(readSafe,base),d=reg?dummyOf(readSafe,reg):0;
@@ -317,7 +357,7 @@ bool replay(const Prepared& p,uint64_t who,std::string& why){
     gLastReplay.store(t,std::memory_order_relaxed);nReplayed.fetch_add(1,std::memory_order_relaxed);return true;}
 Stats stats(){
     Stats s;s.captured=nCaptured;s.captureFull=nFull;s.others=nOthers;s.replayed=nReplayed;s.replayRefused=nRefused;s.noEnqueue=nNoEnq;s.droppedHits=nDropped;
-    s.samDropped=samdamage::dropped(0);s.btDropped=nBt;return s;}
+    s.samDropped=samdamage::dropped(0);s.btDropped=nBt;for(int i=0;i<5;++i)s.aim[i]=nAim[i];s.aimStale=nAimStale;return s;}
 #else
 Reader liveReader(){return {};}
 double clock(){return 0;}
@@ -326,6 +366,8 @@ bool installed(){return false;}
 bool uninstall(std::string&){return true;}
 void setCapture(bool){}
 void setHostile(bool,const hostiledmg::Facts&){}
+void setAim(const AimView&){}
+std::vector<AimLine> takeAimLines(){return {};}
 void tick(uint64_t,uint64_t){}
 std::vector<Captured> takeCaptured(){return {};}
 uint64_t registry(){return 0;}
