@@ -6,6 +6,7 @@
 #include "gamelayout.h"
 #include "codepins.h"
 #include "character_rules.h"
+#include "runtime_characters.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -152,9 +153,17 @@ namespace mod_runtime {
 #ifdef _WIN32
         std::optional<std::array<double,3>> here;if(anchor.pose.available)here=mod::puppet::transform(anchor.pose).position;
         std::set<uint64_t> seen;size_t slowed=0;
+        struct Look {uint64_t e;uint64_t key;std::array<double,3> at;};
+        std::vector<Look> looks;
         for(auto& w:othersState->othersPlan.wants){
-            const uint64_t e=otherBodies->entity(w.key);if(!e)continue;seen.insert(e);if(!w.goal)continue;   // hidden: kept as it is, own values remembered
-            bool distant=perfFarMetres<=0;if(!distant&&here){double dx=w.goal->position[0]-(*here)[0],dy=w.goal->position[1]-(*here)[1],dz=w.goal->position[2]-(*here)[2];distant=dx*dx+dy*dy+dz*dz>perfFarMetres*perfFarMetres;}
+            const uint64_t e=otherBodies->entity(w.key);if(e)seen.insert(e);
+            if(e&&w.goal)looks.push_back({e,w.key,w.goal->position});   // hidden: kept as it is, own values remembered
+            // A character body (charbody.h) gets the same reduction as a Sam body: the shadow and cloth of one far away are not worth their cost.
+            if(const uint64_t c=charBodyOf(w.key)){seen.insert(c);if(auto at=charState->planner.where(w.key))looks.push_back({c,w.key,at->position});}
+        }
+        for(const auto& lk:looks){
+            const uint64_t e=lk.e;const std::array<double,3>& pos=lk.at;
+            bool distant=perfFarMetres<=0;if(!distant&&here){double dx=pos[0]-(*here)[0],dy=pos[1]-(*here)[1],dz=pos[2]-(*here)[2];distant=dx*dx+dy*dy+dz*dz>perfFarMetres*perfFarMetres;}
             auto [it,fresh]=perfApplied.try_emplace(e);auto& a=it->second;
             if(fresh){uint8_t r=0;if(!sampler->read(e+0x204,&r,1)||r>6){perfApplied.erase(it);continue;}a.ownRate=r;}
             const uint8_t rate=distant&&perfRate<=6?perfRate:a.ownRate;
@@ -163,7 +172,7 @@ namespace mod_runtime {
             {const uint32_t want=distant&&perfMinLod<99?perfMinLod:0;uint64_t r=0,back=0;
              if(want!=a.minLod&&sampler->read(e+0x60,&r,8)&&r&&sampler->read(r+0x80,&back,8)&&back==e){reinterpret_cast<void(*)(uint64_t,uint32_t)>(sampler->base+0x237c930)(r,want);a.minLod=want;}}
             // Shadow and cloth: the policy's, the lab's switches over it.
-            const auto look=mod::bodylod::look(bodyLod.state(w.key),mod::bodylod::Lab{perfShadow,perfPbd},distant);
+            const auto look=mod::bodylod::look(bodyLod.state(lk.key),mod::bodylod::Lab{perfShadow,perfPbd},distant);
             uint64_t m=0;std::optional<float> cloth;
             if(sampler->read(e+mod::game::Entity::Model,&m,8)&&m){float v=0;if(sampler->read(m+0x384,&v,4))cloth=v;}
             const auto change=a.look.step(look,cloth);

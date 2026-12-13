@@ -168,8 +168,8 @@ SRC += held.cpp entityspawn.cpp
 HEADERS += held.h entityspawn.h
 # Other players drawn as the characters they chose (charbody.h, docs/design/character-choice.md stage 3): the table, the
 # rules and the body lifecycle; mod_runtime_characters.cpp drives them from the presence tick.
-SRC += ../common/characters.cpp charbody.cpp mod_runtime_characters.cpp
-HEADERS += ../common/characters.h character_rules.h charbody.h runtime_characters.h
+SRC += ../common/characters.cpp charbody.cpp charplan.cpp mod_runtime_characters.cpp
+HEADERS += ../common/characters.h character_rules.h charbody.h charplan.h runtime_characters.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
@@ -3008,6 +3008,18 @@ character-rules-test: build/character-rules-test
 	python3 -B mutants.py --sources "$(CHARACTER_RULES_SRC)" --prefix build/mutant-character-rules- $(CHARACTER_RULES_MUTANTS) && echo KILLED $(words $(CHARACTER_RULES_MUTANTS)) character rules mutants
 .PHONY: character-rules-test
 test: character-rules-test
+
+# Who is drawn as which character on this game (charplan.h driving charbody.h, docs/design/character-choice.md stage 5): the
+# budget with 20 fake players, a cutscene, show_characters, the server rule on the receiver, the retry ladder and the load clock.
+CHARPLAN_SRC = charplan_test.cpp charplan.cpp charbody.cpp ../common/characters.cpp
+CHARPLAN_MUTANTS = CHARACTERS_BUDGET_OFF CHARACTERS_KINDS_OFF CHARACTERS_CUTSCENE_KEEPS_BODY CHARACTERS_RETRY_NEVER CHARACTERS_SHOW_OFF_IGNORED CHARACTERS_RULE_ON_RECEIVER_IGNORED
+build/charplan-test: $(CHARPLAN_SRC) charplan.h charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARPLAN_SRC) -o $@
+charplan-test: build/charplan-test
+	./build/charplan-test
+	python3 -B mutants.py --sources "$(CHARPLAN_SRC)" --prefix build/mutant-charplan- $(CHARPLAN_MUTANTS) && echo KILLED $(words $(CHARPLAN_MUTANTS)) charplan mutants
+.PHONY: charplan-test
+test: charplan-test
 
 # The character pick on the wire (charwire.h, docs/design/character-choice.md section 3.2): the event first in the Gear blob.
 SRC += charwire.cpp

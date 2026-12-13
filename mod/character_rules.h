@@ -28,6 +28,8 @@ struct Settings {
     unsigned stableMs = 1000;            // character_stable_ms
     double marginMetres = 5;             // a body is kept until another is this much nearer (or it is this far past the edge)
     unsigned retries = 5;                // character_retries, 0 = never retry
+    unsigned loadMs = 20000;             // character_load_ms: a load that takes longer (game running time) is given up
+    unsigned hideS = 30;                 // character_hide_s: a hidden player's body is removed after this long
     std::vector<unsigned> retryS = {60, 120, 300};  // character_retry_s
 };
 

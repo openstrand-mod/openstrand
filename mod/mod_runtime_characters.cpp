@@ -49,40 +49,30 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     auto& wants=othersState->othersPlan.wants;
     std::map<uint64_t,const mod::others::Shown*> byId;
     for(const auto& s:othersShown)byId[s.id]=&s;
-    const characters::Rule rule=serverRule(config.characters);
-    std::array<double,3> here{};bool haveHere=false;
-    if(anchor.pose.available){here=mod::puppet::transform(anchor.pose).position;haveHere=true;}
-    // Who is wanted as what: forced by the lab, or the player's pick, debounced.
-    std::vector<mod::characterrules::Candidate> candidates;
-    std::map<uint64_t,uint8_t> chosen;      // the id each player is drawn as (non-Sam ones only)
-    std::set<uint64_t> kept;
-    bool any=false;
+    // The numbers of config.json (section 3.9), as the budget, the debounce and the bodies read them.
+    {mod::characterrules::Settings s;
+     s.showCharacters=config.showCharacters;s.bodies=config.characterBodies;s.kinds=config.characterKinds;s.metres=config.characterMetres;
+     s.holdS=config.characterHoldS;s.stableMs=config.characterStableMs;s.retries=config.characterRetries;s.retryS=config.characterRetryS;
+     s.loadMs=config.characterLoadMs;s.hideS=config.characterHideS;
+     st.planner.settings(s);}
+    // A cutscene or other event (not Photo Mode, which keeps the bodies frozen) takes every body away; a pick, a hold or a
+    // retry does not outlive it, and the remake waits for the quiet time (charbody.h).
+    const bool away=event&&!photoGuard.paused();
+    mod::charplan::Frame frame;frame.now=now;frame.world=anchor.entity;frame.event=away;
+    frame.showCharacters=config.showCharacters;frame.rule=serverRule(config.characters);
+    if(anchor.pose.available)frame.here=mod::puppet::transform(anchor.pose).position;
+    std::vector<mod::charplan::Player> players;players.reserve(wants.size());
     for(const auto& w:wants){
-        kept.insert(w.key);
+        mod::charplan::Player p;p.id=w.key;
         auto s=byId.find(w.key);
-        if(w.goal)st.lastAt[w.key]=*w.goal;
-        uint8_t id=characters::SamId;
+        if(s!=byId.end())p.chose=characterEvent(*s->second);
+        if(w.goal)p.goal=*w.goal;
         auto f=st.forced.find(w.key);
-        if(f!=st.forced.end())id=f->second;
-        else if(st.forcedAll)id=st.forcedAll;
-        else if(s!=byId.end()){
-            const auto ev=characterEvent(*s->second);
-            const auto wanted=mod::characterrules::wantedFor(ev.has_value(),ev?*ev:characters::SamId,rule,config.showCharacters);
-            auto& stable=st.stable.try_emplace(w.key,st.settings.stableMs).first->second;
-            stable.push(wanted.id,now);
-            id=stable.shown();
-        }
-        if(id==characters::SamId)continue;
-        any=true;
-        if(f!=st.forced.end()||st.forcedAll){chosen[w.key]=id;continue;}   // the lab's pick is not rationed
-        mod::characterrules::Candidate c;c.player=w.key;c.id=id;
-        auto at=st.lastAt.find(w.key);
-        c.distance=haveHere&&at!=st.lastAt.end()?dist(here,at->second.position):0;
-        candidates.push_back(c);
+        p.forced=f!=st.forced.end()?f->second:st.forcedAll;
+        players.push_back(p);
     }
-    for(auto it=st.stable.begin();it!=st.stable.end();)if(kept.count(it->first))++it;else it=st.stable.erase(it);
-    for(auto it=st.lastAt.begin();it!=st.lastAt.end();)if(kept.count(it->first))++it;else it=st.lastAt.erase(it);
-    for(auto p:st.budget.select(candidates,st.settings,now))for(const auto& c:candidates)if(c.player==p)chosen[p]=c.id;
+    const std::vector<mod::charbody::Want> asked=st.planner.plan(frame,players);
+    bool any=false;for(const auto& a:asked)if(a.id!=characters::SamId)any=true;
     // Nothing is wanted as a character and nothing is made: nothing happens at all.
     if(!any&&(!st.bodies||st.bodies->size()==0))return;
     if(!st.bodies&&!st.tried){
@@ -93,28 +83,20 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
             api.detach=[this](uint64_t entity){if(charState->poser)charState->poser->detach(entity);};
             auto forget=api.forgetWorld;
             api.forgetWorld=[this,forget]{if(charState->poser)charState->poser->forget();if(forget)forget();};
-            st.bodies=std::make_unique<mod::charbody::Bodies>(std::move(api),st.settings,[this](const std::string& r){note(r.c_str());});
+            st.bodies=std::make_unique<mod::charbody::Bodies>(std::move(api),st.planner.settings(),[this](const std::string& r){note(r.c_str());});
             note("CHARACTER bodies ready: other players can be drawn as the characters they chose (unposed)\n");
         }catch(const std::exception& e){note((std::string("CHARACTER unavailable: ")+e.what()+" (every player stays Sam)\n").c_str());}
     }
     if(!st.bodies)return;
     st.porter=anchor.entity;
-    std::vector<mod::charbody::Want> asked;asked.reserve(wants.size());
-    for(const auto& w:wants){
-        auto at=st.lastAt.find(w.key);
-        if(at==st.lastAt.end())continue;   // never seen: nothing to place yet
-        mod::charbody::Want c;c.player=w.key;c.shown=w.goal!=nullptr;c.at=at->second;
-        auto id=chosen.find(w.key);c.id=id==chosen.end()?characters::SamId:id->second;
-        asked.push_back(c);
-    }
     mod::charbody::Context ctx;ctx.now=now;ctx.world=anchor.entity;
     ctx.stopped=(event||cache.gated)||!anchor.entity;
-    ctx.event=event&&!photoGuard.paused();
+    ctx.event=away;
     st.bodies->tick(ctx,asked);
     // A shown character body: the Sam body of that player is hidden (his goal cleared), and comes back the tick it goes.
     for(auto& w:wants)if(st.bodies->samHidden(w.key)){w.goal=nullptr;w.sample=nullptr;}
-    const std::array<size_t,3> state{{candidates.size()+st.forced.size(),st.bodies->size(),st.bodies->live()}};
+    const std::array<size_t,4> state{{st.planner.wanted(),st.planner.chosen(),st.bodies->size(),st.bodies->live()}};
     if(state!=st.noted&&now-st.notedAt>=2000){st.noted=state;st.notedAt=now;
-        note(("CHARACTER wanted "+std::to_string(state[0])+" bodies "+std::to_string(state[1])+" shown "+std::to_string(state[2])+"\n").c_str());}
+        note(("CHARACTER wanted "+std::to_string(state[0])+" budget "+std::to_string(state[1])+" bodies "+std::to_string(state[2])+" shown "+std::to_string(state[3])+(away?" (an event is on)":"")+"\n").c_str());}
 }
 }  // namespace mod_runtime
