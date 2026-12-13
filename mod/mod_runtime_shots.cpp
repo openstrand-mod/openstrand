@@ -36,7 +36,7 @@ void Runtime::tickShots(uint64_t now){
      ss::setHostile(on,f);}
     // The aim at other players' bodies (shotaim.h): the camera and the bodies of the runners who can be hurt, published every tick while this
     // player's hostile run with full damage is under way (else withdrawn: ordinary play and co-op gunfire are never bent).
-    {ss::AimView av;bool want=false;size_t bodies=0;bool camera=false;
+    {ss::AimView av;av.maxDegrees=double(config.hostileAimDegrees);bool want=false;size_t bodies=0;bool camera=false;
      if(jobGlue&&config.hostile&&otherBodies){
          const auto h=jobGlue->hostile();
          mod::shotaim::Gate g;g.optedIn=h.optedIn;g.hostileRun=h.hostileRun;g.running=h.running;g.inWorld=h.inWorld;g.down=h.down;g.safeZone=h.safeZone;g.level=h.damage;
@@ -88,6 +88,7 @@ void Runtime::tickShots(uint64_t now){
              note(o.str().c_str());continue;}
          std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTAIM "<<mod::shotaim::name(l.verdict)<<" at "<<l.target<<" (the camera ray passes it at "<<l.along<<" m; the game's round met it at "<<(l.meet>1e8?-1.0:l.meet)<<" m, "<<l.gap<<" m apart)";
          if(l.verdict==mod::shotaim::Verdict::fixed)o<<": turned "<<std::setprecision(1)<<l.degrees<<" deg onto the body";
+         if(l.verdict==mod::shotaim::Verdict::tooBig){if(l.measured>=0)o<<": the turn would be "<<std::setprecision(1)<<l.measured<<" deg, the limit "<<l.limit<<" deg (hostile_aim_degrees)";else o<<": the muzzle is at the body";}
          o<<"\n";note(o.str().c_str());}}
     const auto rd=ss::liveReader();
     double me[3]={},myRoot[3]={};float myYaw=0;const bool haveMe=bodyAt(*sampler,anchor.entity,myRoot,myYaw);

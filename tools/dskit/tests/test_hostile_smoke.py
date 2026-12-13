@@ -225,6 +225,13 @@ class Gunfire(unittest.TestCase):
         self.assertEqual((len(seen['fixed']), len(seen['left'])), (1, 2))
         self.assertEqual(H.aim_lines('SHOTAIM garbage at x\n'), [])
 
+    def test_a_too_big_line_carries_the_measured_turn(self):
+        text = ("SHOTAIM too big a change at 202 (the camera ray passes it at 4.00 m; the game's round met it at 30.00 m, 0.10 m apart): "
+                "the turn would be 31.2 deg, the limit 20.0 deg (hostile_aim_degrees)\n"
+                "SHOTAIM too big a change at 202 (the camera ray passes it at 4.00 m; the game's round met it at 30.00 m, 0.10 m apart): the muzzle is at the body\n")
+        rows = H.aim_lines(text)
+        self.assertEqual([(r['verdict'], r['would_turn'], r['limit']) for r in rows], [('too big a change', 31.2, 20.0), ('too big a change', None, None)])
+
     def test_the_aim_state_is_the_last_line(self):
         self.assertIsNone(H.aim_state('nothing'))
         self.assertEqual(H.aim_state('SHOTAIM on: our rounds are aimed at the bodies of 1 rival(s) the camera ray passes within 0.3 m of\n'), 'on')

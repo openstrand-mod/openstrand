@@ -172,7 +172,7 @@ AimResult reaim(const float (&ov)[8],const AimView& view,double nowMs){
     if(!(sp>0.1)||!std::isfinite(sp))return r;
     shotaim::Round round;
     for(int k=0;k<3;++k){round.o[k]=ov[k];round.d[k]=float(ov[4+k]/sp);}
-    r.used=true;r.out=shotaim::aim(round,view.cam,view.bodies);
+    r.used=true;r.out=shotaim::aim(round,view.cam,view.bodies,shotaim::RadiusM,view.maxDegrees);
     if(r.out.verdict!=shotaim::Verdict::fixed)return r;
     double c=0;
     for(int k=0;k<3;++k){r.velocity[k]=float(double(r.out.dir[k])*sp);c+=double(r.out.dir[k])*double(round.d[k]);}
@@ -240,9 +240,9 @@ void aimRecord(uint64_t rec){
     if(r.wrote)std::memcpy(reinterpret_cast<void*>(rec+RecVelocity),r.velocity,sizeof r.velocity);
     std::lock_guard<std::mutex> l(aimLock);
     if(r.out.verdict!=shotaim::Verdict::none){
-        if(gAimLogged<AimLinesMax){++gAimLogged;gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees});}}
+        if(gAimLogged<AimLinesMax){++gAimLogged;gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.degrees,r.out.limit});}}
     else if((gNoneSeen++%5)==0&&gNoneLogged<AimLinesMax){   // no body on the camera ray: every fifth round, the first twelve, with the nearest miss
-        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.miss,r.out.missAlong,r.out.missId});}}
+        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,-1,0,r.out.miss,r.out.missAlong,r.out.missId});}}
 int hookEnqueue(uint64_t sys,uint64_t rec){
     wrapguard::Scope scope;
     if(tReplaying){

@@ -94,6 +94,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `job_board_key` | integer 0..254 | 0 (off) | A key of its own that shows the job board (F7's **Job board** without it) | [doc](features/jobs.md#the-job-board-as-built) |
 | `hostile` | bool | false (also in test mode) | Consent to hostile mode: hostile races may be loaded, shoves sent and taken | [doc](features/jobs.md#hostile-mode) |
 | `hostile_damage` | string `stamina`, `full` | `stamina` | The level of hurt this player opted in to. A server whose `hostile_damage` rule is above it switches this player's hostile mode off; an older server that does not say the level counts as `stamina`. The caps (`hostile_hit_cap`, `hostile_budget`) come from the server | [doc](features/jobs.md#damage-levels) |
+| `hostile_aim_degrees` | integer 1 to 90 | `45` | The most one of this player's rounds is turned onto another player's body in a hostile run at full damage ([Shots at other players](features/shot-sync.md#shots-at-other-players)). A round that would need more is left alone and the log says the turn and this limit |  |
 | `hostile_key` | integer 0..254 | 0 (off) | A key for the shove (`puppet.job shove` without it) | [doc](features/jobs.md#hostile-mode) |
 
 With `job_token`, the server's job policy wins over `job_actions`, `job_saves` and `job_arena_fallback`, and its
@@ -467,6 +468,7 @@ Values and combinations:
 - `hostile_key requires hostile`
 - `hostile_damage must be stamina or full`
 - `hostile_damage requires hostile`
+- `hostile_aim_degrees must be 1..90`
 - `job_mode hostile requires hostile`
 - `job_actions must be message, weather, enemies or boss`
 - `job_token requires jobs and online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds); letters and digits, at most 64`

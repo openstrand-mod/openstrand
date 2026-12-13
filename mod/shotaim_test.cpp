@@ -29,9 +29,16 @@ void rule(){
     {   // a round that does not follow the camera: left alone
         Round r;r.o[0]=5;r.o[1]=0;r.o[2]=3.2;r.d[0]=0.1f;r.d[1]=0.995f;r.d[2]=0;auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::notRay&&o.gap>GapM);}
     {   // a turn of more than 20 degrees: left alone
-        const double o2[3]={-8,5,1.7};auto o=aim(toward(o2,behind),cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::tooBig);}
+        const double o2[3]={-8,5,1.7};auto o=aim(toward(o2,behind),cam(),{body(7,0,10)},RadiusM,20);CHECK(o.verdict==Verdict::tooBig&&o.degrees>20);
+        CHECK(aim(toward(o2,behind),cam(),{body(7,0,10)},RadiusM,60).verdict==Verdict::fixed);}
+    {   // a body 4 m along the camera ray, the muzzle 1.5 m short of it and 0.9 m beside: the turn is ~31 degrees. The default (45) turns it, Stranded Together's 20 would not
+        const double mz[3]={-0.9,2.5,1.3};auto r2=toward(mz,behind);
+        auto o=aim(r2,cam(),{body(7,0,4)});CHECK(o.verdict==Verdict::fixed&&o.degrees>29&&o.degrees<33&&o.limit==MaxDegrees);
+        auto s=aim(r2,cam(),{body(7,0,4)},RadiusM,20);CHECK(s.verdict==Verdict::tooBig&&s.degrees>29&&s.limit==20);   // the measured turn and the limit are reported
+        CHECK(aim(r2,cam(),{body(7,0,4)},RadiusM,90).verdict==Verdict::fixed&&aim(r2,cam(),{body(7,0,4)},RadiusM,1).verdict==Verdict::tooBig);
+        CHECK(MaxDegrees==45&&MaxDegrees<=MaxDegreesLimit);}
     {   // the muzzle at the body: nothing to turn toward
-        const double o2[3]={0,9.8,1.7};Round r=toward(o2,behind);CHECK(aim(r,cam(),{body(7,0,10)}).verdict==Verdict::tooBig);}
+        const double o2[3]={0,9.8,1.7};Round r=toward(o2,behind);auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::tooBig&&o.degrees<0);}
     {   // parallel to the camera ray: it meets it nowhere near the body, so it is turned
         Round r;r.o[0]=0.3;r.o[1]=0;r.o[2]=1.7;r.d[0]=0;r.d[1]=1;r.d[2]=0;auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::fixed&&o.meet>1e8);}
     // Which bodies count: on the ray within 0.3 m of the axis, ahead of the camera by 1 m or more, within 120 m.
