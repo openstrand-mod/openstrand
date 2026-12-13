@@ -725,6 +725,12 @@ struct Runtime final {
     // runtime_others.h, held in othersState (featurestate.h) and read by mod_runtime_presence.cpp and
     // mod_runtime_events.cpp alone.
     struct OthersState;mod::FeatureState<OthersState> othersState;
+    // Other players drawn as the characters they chose (charbody.h, mod_runtime_characters.cpp; CharactersState in
+    // runtime_characters.h). puppet.character is the lab's command to force one.
+    struct CharactersState;mod::FeatureState<CharactersState> charState;std::filesystem::path characterCommand;
+    void tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
+    void takeCharacterCommand();
+    uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when his Sam body is shown
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.

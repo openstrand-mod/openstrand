@@ -1033,6 +1033,7 @@ namespace mod_runtime {
         if(f=="puppet.job")return jobGlue&&has(jobCommand)?"":"needs jobs";
         if(f=="puppet.cargo")return has(cargoCommand)&&cargoCreate?"":lab;
         if(f=="puppet.ride")return has(rideCommand)?"":lab;
+        if(f=="puppet.character")return has(characterCommand)&&otherBodies?"":lab;
         if(f=="puppet.double")return has(twinCommand)&&twin?"":lab;
         if(f=="puppet.gear")return has(gearCommand)&&gears?"":"needs puppet_probe and the gear copies";
         if(f=="puppet.marker")return has(markerCommand)?"":lab;

@@ -164,6 +164,10 @@ test: saveguard-test
 # What other players hold in their hands (held.h): the item table, the hand read, the wire event, the sender and the props.
 SRC += held.cpp entityspawn.cpp
 HEADERS += held.h entityspawn.h
+# Other players drawn as the characters they chose (charbody.h, docs/design/character-choice.md stage 3): the table, the
+# rules and the body lifecycle; mod_runtime_characters.cpp drives them from the presence tick.
+SRC += ../common/characters.cpp charbody.cpp mod_runtime_characters.cpp
+HEADERS += ../common/characters.h character_rules.h charbody.h runtime_characters.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
@@ -2953,6 +2957,18 @@ soundsync-test: build/soundsync-test
 	python3 -B mutants.py --sources "$(SOUNDSYNC_SRC)" --prefix build/mutant-soundsync- $(SOUNDSYNC_MUTANTS) && echo KILLED $(words $(SOUNDSYNC_MUTANTS)) sound sync mutants
 .PHONY: soundsync-test
 test: soundsync-test
+
+# The life of a character body on another player (charbody.h, entityspawn.h): load clock, validation, collision, placement,
+# teardown in every state, the ladder, the world change and the fall back to the Sam body.
+CHARBODY_SRC = charbody_test.cpp charbody.cpp ../common/characters.cpp
+CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK
+build/charbody-test: $(CHARBODY_SRC) charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARBODY_SRC) -o $@
+charbody-test: build/charbody-test
+	./build/charbody-test
+	python3 -B mutants.py --sources "$(CHARBODY_SRC)" --prefix build/mutant-charbody- $(CHARBODY_MUTANTS) && echo KILLED $(words $(CHARBODY_MUTANTS)) charbody mutants
+.PHONY: charbody-test
+test: charbody-test
 
 # Which character each player is drawn as (character_rules.h, docs/design/character-choice.md): own pick, receiver
 # decision, debounce, budget with hysteresis and hold, retry ladder.

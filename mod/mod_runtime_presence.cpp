@@ -223,7 +223,7 @@ namespace mod_runtime {
 #endif
         std::vector<mod::collide::Body> bodies;bodies.reserve(shown.size());
         for(auto& s:shown){
-            mod::collide::Body b;b.key=s.id;b.entity=otherBodies->entity(s.id);b.shown=s.visible&&b.entity;b.inVehicle=s.render.state.vehicle!=0;
+            mod::collide::Body b;b.key=s.id;b.entity=charBodyOf(s.id)?charBodyOf(s.id):otherBodies->entity(s.id);b.shown=s.visible&&b.entity;b.inVehicle=s.render.state.vehicle!=0;
             if(b.entity){auto p=mod::puppet::readEntityPose(*sampler,b.entity);b.posOk=p.available&&p.coherent;if(b.posOk)b.at=mod::puppet::transform(p).position;}
             bodies.push_back(b);}
         collide->tick(sam,bodies,[this](uint64_t e)->std::optional<mod::puppet::Transform>{auto p=mod::puppet::readEntityPose(*sampler,e);
@@ -284,6 +284,7 @@ namespace mod_runtime {
         // freeze would otherwise take them away at once).
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
+        tickCharacters(anchor,event,now);   // character bodies: made, checked and placed; a player drawn as one has his Sam body hidden (Want::goal cleared)
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         runFeature("skeletonShow",[&]{skeletonShow(now);});   // each body shows its player's own skeleton (skeleton.h)
         perfBodies(anchor,now);

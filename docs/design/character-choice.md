@@ -532,6 +532,13 @@ Each stage names one live check and what the games must show.
   position (unposed), the Sam body parked, `[CHARACTER] spawned ... in N ms`, validation passed, 0 physics instances.
   Then A picks an id whose table row carries a deliberately wrong GUID (a test build): B keeps A as Sam and logs the
   refusal, and A's own screen is unchanged.
+- Built (game-free parts tested; the live check is still to do): `entityspawn.*` holds the spawner calls (`held.h` forwards to it),
+  `charbody.*` the lifecycle and the native checks, `mod_runtime_characters.cpp` the glue behind the presence tick. Until the
+  character event and the config keys are merged, nobody is wanted as anything but Sam (the two reads at the top of the glue are
+  the merge point) and the lab forces a character: write `character <player id | all> <key> <run stamp>` into `puppet.character`
+  (key `off` or `sam` clears it). The log carries `CHARACTER begun`, `spawned <key> for player <id> in N ms`, `validation`,
+  `census` (the `MsgModifyAnimatedPose` handler count and the physics instances), `memory` (private memory before and after),
+  `removed`, `refused`.
 
 ### Stage 4a: Retarget math (1.5 days)
 
