@@ -863,7 +863,7 @@ digest** (renaming a job keeps its board, moving a checkpoint starts a new one),
 ended) and their events and tracks. It reads a job only through the mod's own core (`mod/jobs.h`: the parser, the canonical form, the digest, the
 `DSJ1-` paste string, the `DJT1-` track and the `Runner` that replays it), so a game and the server never disagree on
 what a job says. A route challenge's `DSR1-` line publishes as a one-stage job; the challenges stay as they are. Policy:
-`jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` ([server rules](../hosting/server-rules.md)).
+`jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget`, `hostile_round_blood` ([server rules](../hosting/server-rules.md)).
 
 Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 

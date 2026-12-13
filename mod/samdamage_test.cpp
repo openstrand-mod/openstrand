@@ -81,6 +81,22 @@ void rules(){
     CHECK(with([](In& x){x.amount=0;}).verdict==Verdict::keep&&with([](In& x){x.amount=NAN;}).verdict==Verdict::keep&&with([](In& x){x.amount=0;}).reason==ReasonNoAmount);
     {Budget b;In x;x.replay=true;x.hostileOn=true;x.facts.optedIn=x.facts.hostileRun=x.facts.running=x.facts.inWorld=true;x.facts.level=Level::Full;x.amount=0;
      int landed=0;for(int i=0;i<30;++i)if(decide(x,b,0).verdict==Verdict::keep)++landed;CHECK(landed==15);}
+    // hostile_round_blood: blood on top of the game's own effect for a round whose own amount is 0, within the hit cap and the budget; 0 (the default) adds none
+    {In x=in;x.amount=0;Budget f0;CHECK(decide(x,f0,0).blood==0);                                     // the default: the game's own effect only
+     x.facts.roundBlood=40;Budget f1;auto r1=decide(x,f1,0);CHECK(r1.verdict==Verdict::keep&&r1.blood==40&&r1.reason==ReasonNoAmount);
+     x.facts.roundBlood=500;Budget f2;CHECK(decide(x,f2,0).blood==100);                                // bounded by hostile_hit_cap (100)
+     x.facts.hitCap=30;Budget f3;CHECK(decide(x,f3,0).blood==30);
+     x.facts.hitCap=100;x.facts.roundBlood=100;x.facts.budget=150;Budget f4;auto a1=decide(x,f4,0),a2=decide(x,f4,1),a3=decide(x,f4,2);
+     CHECK(a1.blood==100&&a2.blood==50&&a3.blood==0&&a3.verdict==Verdict::drop);                       // bounded by hostile_budget: 100, then 50, then none
+     x.facts.level=Level::Stamina;Budget f5;CHECK(decide(x,f5,0).blood==0);                            // only under full
+     x.facts.level=Level::Full;x.facts.down=true;Budget f6;CHECK(decide(x,f6,0).blood==0);            // never while down
+     x.facts.down=false;x.replay=false;Budget f7;CHECK(decide(x,f7,0).blood==0);                       // only a replayed round
+     x.replay=true;x.amount=7;Budget f8;CHECK(decide(x,f8,0).blood==0);                                // a round with its own amount is capped as before, no extra blood
+     x.amount=0;x.facts.roundBlood=NAN;Budget f9;CHECK(decide(x,f9,0).blood==0);}
+    // The floor: a loss never takes his blood below a fifth of the maximum, and a reading that is not a gauge takes nothing
+    CHECK(bloodAfter(1000,1000,100).value()==900&&bloodAfter(300,1000,100).value()==200&&bloodAfter(250,1000,100).value()==200);
+    CHECK(!bloodAfter(200,1000,100)&&!bloodAfter(100,1000,100)&&!bloodAfter(1000,1000,0)&&!bloodAfter(1000,1000,-5));
+    CHECK(!bloodAfter(NAN,1000,10)&&!bloodAfter(500,0,10)&&!bloodAfter(500,2e6f,10)&&!bloodAfter(1500,1000,10)&&!bloodAfter(0,1000,10));
     CHECK(tackleSlot(true,true)==0x9E0&&tackleSlot(false,true)==0xA00&&tackleSlot(true,false)==0xA00);
     CHECK(tackleAttack(0x9E0)==0x157&&tackleAttack(0xA00)==0x158&&tackleAttack(0xA20)==0&&tackleAttackIs(0x157)&&tackleAttackIs(0x158)&&!tackleAttackIs(0x159));
 }

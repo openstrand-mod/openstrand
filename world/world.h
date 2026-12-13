@@ -220,7 +220,7 @@ struct Policy {
 #else
     std::string hostileDamage="full";
 #endif
-    int64_t hostileHitCap=100,hostileBudget=150;   // hostile_hit_cap, hostile_budget: under full, the most one hit takes, and all hits together in a second (the game's own life points)
+    int64_t hostileHitCap=100,hostileBudget=150,hostileRoundBlood=0;   // hostile_hit_cap, hostile_budget: under full, the most one hit takes, and all hits together in a second (the game's own life points); hostile_round_blood: blood a landed round whose own amount is 0 takes, 0 (default): the game's own effect only
     std::string footpaths="everyone";int64_t footpathDays=30;   // footpaths everyone|members|nobody, footpath_days 0..365 (README "Footpaths walked together")
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else

@@ -181,7 +181,7 @@ AimResult reaim(const float (&ov)[8],const AimView& view,double nowMs){
     r.wrote=true;
 #endif
     return r;}
-samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySet& set,const SamIn& in,hostiledmg::Budget& budget,uint8_t* reason,double* missM){
+samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySet& set,const SamIn& in,hostiledmg::Budget& budget,uint8_t* reason,double* missM,float* blood){
     samdamage::Result keep;
     const bool refMatch=set.find(v.ref,in.now)||set.find(v.ctx,in.now);
 #ifdef MUTANT_SHOTSYNC_SAM_REPLAY
@@ -199,6 +199,7 @@ samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySe
     h.onSam=in.haveSam&&hostiledmg::hitIsSams(v.hit,c);
     if(missM)*missM=in.haveSam?std::sqrt((v.hit[0]-c[0])*(v.hit[0]-c[0])+(v.hit[1]-c[1])*(v.hit[1]-c[1])+(v.hit[2]-c[2])*(v.hit[2]-c[2])):-1;
     const auto o=hostiledmg::decide(h,budget,in.now);
+    if(blood)*blood=o.blood;
     if(reason)*reason=(!in.haveSam&&o.reason==hostiledmg::ReasonNotSam)?uint8_t(hostiledmg::ReasonNoSam):o.reason;
     if(o.verdict==hostiledmg::Verdict::cap){samdamage::Result k;k.amount=o.amount;return k;}
     return o.verdict==hostiledmg::Verdict::keep?keep:drop;}
@@ -218,7 +219,7 @@ std::atomic<uint64_t> gDummy{0},gSam{0},gReg{0};std::atomic<bool> gCapture{false
 std::mutex setLock;shotrules::ReplaySet* gSet=nullptr;
 std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
 std::mutex samLock;hostiledmg::Budget gBudget;
-std::atomic<uint32_t> gFacts{0};std::atomic<float> gHitCap{hostiledmg::AmountCap},gBudgetCap{hostiledmg::BudgetPerWindow};
+std::atomic<uint32_t> gFacts{0};std::atomic<float> gHitCap{hostiledmg::AmountCap},gBudgetCap{hostiledmg::BudgetPerWindow},gRoundBlood{0};float gPendingBlood=0;   // gPendingBlood: under samLock
 std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged[5]={},gNoneLogged=0;uint64_t gNoneSeen=0;
 std::atomic<uint64_t> nAim[5]={},nAimStale{0};std::atomic<uint64_t> nSamWhy[hostiledmg::ReasonCount]={};std::atomic<double> gMiss{-1};std::atomic<float> gAmount{0};std::atomic<bool> gMissKnown{false};
 std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nBt{0};
@@ -302,11 +303,11 @@ samdamage::Result samFilter(const samdamage::View& v){
     const uint32_t bits=gFacts.load(std::memory_order_relaxed);
     SamIn in;in.dummy=gDummy.load(std::memory_order_relaxed);in.now=now;in.hostileOn=bits&1;
     in.facts.optedIn=bits&2;in.facts.hostileRun=bits&4;in.facts.running=bits&8;in.facts.inWorld=bits&16;in.facts.down=bits&32;in.facts.safeZone=bits&64;
-    in.facts.level=(bits&128)?hostiledmg::Level::Full:hostiledmg::Level::Stamina;in.facts.hitCap=gHitCap.load(std::memory_order_relaxed);in.facts.budget=gBudgetCap.load(std::memory_order_relaxed);
+    in.facts.level=(bits&128)?hostiledmg::Level::Full:hostiledmg::Level::Stamina;in.facts.hitCap=gHitCap.load(std::memory_order_relaxed);in.facts.budget=gBudgetCap.load(std::memory_order_relaxed);in.facts.roundBlood=gRoundBlood.load(std::memory_order_relaxed);
     const uint64_t sam=gSam.load(std::memory_order_relaxed);
     if(sam&&readSafe(sam+EntityRoot,in.samRoot,sizeof in.samRoot)&&std::isfinite(in.samRoot[0])&&std::isfinite(in.samRoot[1])&&std::isfinite(in.samRoot[2]))in.haveSam=true;
     samdamage::Result r;
-    {std::lock_guard<std::mutex> l(setLock);std::lock_guard<std::mutex> b(samLock);if(!gSet)return {};uint8_t why=0;double miss=-2;r=samDecision(v,*gSet,in,gBudget,&why,&miss);if(r.verdict==samdamage::Verdict::drop||why||r.amount>=0){nSamWhy[why<hostiledmg::ReasonCount?why:0].fetch_add(1,std::memory_order_relaxed);}gAmount.store(v.amount,std::memory_order_relaxed);if(miss>-2){gMiss.store(miss,std::memory_order_relaxed);gMissKnown.store(true,std::memory_order_relaxed);}}
+    {std::lock_guard<std::mutex> l(setLock);std::lock_guard<std::mutex> b(samLock);if(!gSet)return {};uint8_t why=0;double miss=-2;float blood=0;r=samDecision(v,*gSet,in,gBudget,&why,&miss,&blood);if(blood>0&&gPendingBlood<1e6f)gPendingBlood+=blood;if(r.verdict==samdamage::Verdict::drop||why||r.amount>=0){nSamWhy[why<hostiledmg::ReasonCount?why:0].fetch_add(1,std::memory_order_relaxed);}gAmount.store(v.amount,std::memory_order_relaxed);if(miss>-2){gMiss.store(miss,std::memory_order_relaxed);gMissKnown.store(true,std::memory_order_relaxed);}}
     return r;}
 }
 Reader liveReader(){return readSafe;}
@@ -334,8 +335,9 @@ bool uninstall(std::string& why){
     gIn=false;return true;}
 void setCapture(bool on){gCapture.store(on&&gIn,std::memory_order_relaxed);}
 void setHostile(bool on,const hostiledmg::Facts& f){
-    gHitCap.store(f.hitCap,std::memory_order_relaxed);gBudgetCap.store(f.budget,std::memory_order_relaxed);
+    gHitCap.store(f.hitCap,std::memory_order_relaxed);gBudgetCap.store(f.budget,std::memory_order_relaxed);gRoundBlood.store(f.roundBlood,std::memory_order_relaxed);
     gFacts.store((on?1u:0u)|(f.optedIn?2u:0u)|(f.hostileRun?4u:0u)|(f.running?8u:0u)|(f.inWorld?16u:0u)|(f.down?32u:0u)|(f.safeZone?64u:0u)|(f.level==hostiledmg::Level::Full?128u:0u),std::memory_order_relaxed);}
+float takePendingBlood(){std::lock_guard<std::mutex> b(samLock);const float v=gPendingBlood;gPendingBlood=0;return v;}
 void setAim(const AimView& v){std::lock_guard<std::mutex> l(aimLock);gAim=v;}
 std::vector<AimLine> takeAimLines(){std::lock_guard<std::mutex> l(aimLock);std::vector<AimLine> out;out.swap(gAimLines);return out;}
 void tick(uint64_t base,uint64_t samEntity){
@@ -371,6 +373,7 @@ bool uninstall(std::string&){return true;}
 void setCapture(bool){}
 void setHostile(bool,const hostiledmg::Facts&){}
 void setAim(const AimView&){}
+float takePendingBlood(){return 0;}
 std::vector<AimLine> takeAimLines(){return {};}
 void tick(uint64_t,uint64_t){}
 std::vector<Captured> takeCaptured(){return {};}

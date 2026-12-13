@@ -624,13 +624,13 @@ static void server(){
         using mod::hostiledmg::Level;
         auto pol=[&](const char* extra){return policyOf(std::string(R"({"policy":{"jobs":"everyone","job_actions":"message","job_saves":"off","job_fallback":"off","job_board":"on","hostile":"on")")+extra+"}}");};
         auto facts=[&](Level consent,const std::optional<Policy>& q){mod::jobaction::Facts x;x.hostile=true;x.hostileConsent=consent;mod::jobclient::apply(q,x);return x;};
-        auto older=pol(""),stamina=pol(R"(,"hostile_damage":"stamina")"),full=pol(R"(,"hostile_damage":"full","hostile_hit_cap":40,"hostile_budget":90)"),odd=pol(R"(,"hostile_damage":"lethal")");
+        auto older=pol(""),stamina=pol(R"(,"hostile_damage":"stamina")"),full=pol(R"(,"hostile_damage":"full","hostile_hit_cap":40,"hostile_budget":90,"hostile_round_blood":25)"),odd=pol(R"(,"hostile_damage":"lethal")");
         CHECK(older&&older->damage==Level::Stamina&&older->hitCap==mod::hostiledmg::AmountCap&&older->budget==mod::hostiledmg::BudgetPerWindow);   // an older server: stamina, the default caps
-        CHECK(full&&full->damage==Level::Full&&full->hitCap==40&&full->budget==90);
+        CHECK(full&&full->damage==Level::Full&&full->hitCap==40&&full->budget==90&&full->roundBlood==25&&older->roundBlood==0);
         {auto x=facts(Level::Stamina,older);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}
         {auto x=facts(Level::Stamina,stamina);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}
         {auto x=facts(Level::Stamina,full);CHECK(!x.hostile&&x.hostileLevel==Level::Stamina);}                    // opted in to stamina: a server on full switches it off
-        {auto x=facts(Level::Full,full);CHECK(x.hostile&&x.hostileLevel==Level::Full&&x.hostileHitCap==40&&x.hostileBudget==90);}
+        {auto x=facts(Level::Full,full);CHECK(x.hostile&&x.hostileLevel==Level::Full&&x.hostileHitCap==40&&x.hostileBudget==90&&x.hostileRoundBlood==25);}
         {auto x=facts(Level::Full,stamina);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                      // opted in to full: a server on stamina costs no blood
         {auto x=facts(Level::Full,odd);CHECK(!x.hostile);}                                                         // a level this build does not know
         {auto x=facts(Level::Full,std::nullopt);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                 // the server has not said: stamina applies

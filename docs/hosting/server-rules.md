@@ -109,6 +109,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `hostile_damage` | `stamina`, `full` | `stamina` | `stamina` | `stamina` |
 | `hostile_hit_cap` | `1..1000` | `100` | `100` | `100` |
 | `hostile_budget` | `1..10000` | `150` | `150` | `150` |
+| `hostile_round_blood` | `0..1000` | `0` | `0` | `0` |
 
 ### Setting descriptions
 
@@ -235,6 +236,11 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   opted in under `stamina` are asked again and their hostile mode stays off until they do.
 - **`hostile_hit_cap`**, **`hostile_budget`**: under `full`, the most blood one hit takes, and the most all hits
   together take from one player in a second. The game's own life points.
+- **`hostile_round_blood`**: under `full`, the blood each replayed round that lands on a player takes from him on top of the game's own effect
+  when the round's own damage amount is 0, which is what rifle rounds read in the first live runs (the game's own effect on them is stamina, not
+  blood). `0`, the default, adds nothing. The blood goes through the game's own blood setter on the victim's own game, counts against
+  `hostile_hit_cap` and `hostile_budget`, and never takes him below a fifth of his blood (the game's own down rule is not read and stands as the
+  game has it). Unproven live.
 - **`friendly_fire`**: whether friends may use hostile actions on each other. A job with explicit `pvp` rules
   keeps friends protected even when this server rule is on.
 

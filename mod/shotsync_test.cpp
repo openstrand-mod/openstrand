@@ -132,6 +132,11 @@ void filtering(){
     samdamage::View unread=v;unread.readable=false;CHECK(samDecision(unread,set,in,b2).verdict==Verdict::drop);
     SamIn safe=in;safe.facts.safeZone=true;CHECK(samDecision(v,set,safe,b2).verdict==Verdict::drop);
     SamIn down=in;down.facts.down=true;CHECK(samDecision(v,set,down,b2).verdict==Verdict::drop);
+    {   // hostile_round_blood reaches the game thread through samDecision's blood out: only for a round whose own amount is 0, never untouched by default
+        samdamage::View z=v;z.amount=0;hostiledmg::Budget bz;float blood=-1;
+        samDecision(z,set,in,bz,nullptr,nullptr,&blood);CHECK(blood==0);
+        SamIn rb=in;rb.facts.roundBlood=30;samDecision(z,set,rb,bz,nullptr,nullptr,&blood);CHECK(blood==30);
+        samDecision(v,set,rb,bz,nullptr,nullptr,&blood);CHECK(blood==0);}
     {   // the reason a replay on our Sam did not land (the SHOTS line counts them) and how far the hit was from him
         uint8_t why=99;double miss=-5;hostiledmg::Budget b3;
         samDecision(v,set,in,b3,&why,&miss);CHECK(why==hostiledmg::ReasonLanded&&miss>0&&miss<1.5);

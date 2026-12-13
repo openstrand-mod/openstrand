@@ -18,6 +18,7 @@ std::optional<Policy> policyOf(const std::string& body){
     out.hostile=p.get("hostile").isString()&&p.get("hostile").string()=="on";   // an older server says nothing: off
     if(p.get("hostile_damage").isString()){if(auto l=hostiledmg::levelOf(p.get("hostile_damage").string()))out.damage=*l;else out.hostile=false;}   // a level this build does not know: no hostile mode
     {const auto c=p.get("hostile_hit_cap").integer(),b=p.get("hostile_budget").integer();if(c>=1&&c<=1000)out.hitCap=float(c);if(b>=1&&b<=10000)out.budget=float(b);}
+    {const auto r=p.get("hostile_round_blood").integer();if(r>=0&&r<=1000)out.roundBlood=float(r);}   // an older server says nothing: 0, the game's own effect only
     return out;
 }
 void apply(const std::optional<Policy>& p,jobaction::Facts& f){
@@ -27,7 +28,7 @@ void apply(const std::optional<Policy>& p,jobaction::Facts& f){
 #ifndef MUTANT_JOB_POLICY_CONSENT
     f.hostile=f.hostile&&hostiledmg::covers(f.hostileConsent,p->damage);   // a server above what this player opted in to: his hostile mode is off until he opts in again
 #endif
-    f.hostileLevel=f.hostile?p->damage:hostiledmg::Level::Stamina;f.hostileHitCap=p->hitCap;f.hostileBudget=p->budget;
+    f.hostileLevel=f.hostile?p->damage:hostiledmg::Level::Stamina;f.hostileHitCap=p->hitCap;f.hostileBudget=p->budget;f.hostileRoundBlood=p->roundBlood;
 #else
     (void)p;(void)f;   // the mutant: the config's tier and switches stand whatever the server says
 #endif

@@ -77,7 +77,7 @@ bool hitProcReplay(const Reader&,uint64_t bullet,uint64_t dummy,const shotrules:
 // The Sam MsgDamage filter's decision: a message that is not a replay's (its reference or context in the set AND its attacker the dummy)
 // is the game's own and kept untouched.
 struct SamIn {uint64_t dummy=0;double now=0;bool hostileOn=false;hostiledmg::Facts facts;bool haveSam=false;double samRoot[3]={};};
-samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&,const SamIn&,hostiledmg::Budget&,uint8_t* reason=nullptr,double* missM=nullptr);   // reason: hostiledmg::Reason of a replay on our Sam; missM: its hit point's distance from his centre
+samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&,const SamIn&,hostiledmg::Budget&,uint8_t* reason=nullptr,double* missM=nullptr,float* blood=nullptr);   // blood: what hostile_round_blood takes on top (hostiledmg::Out::blood)   // reason: hostiledmg::Reason of a replay on our Sam; missM: its hit point's distance from his centre
 // ---- The aim at other players' bodies (shotaim.h) -------------------------------------------------------------------------------------
 // The camera and the bodies the game thread publishes every tick (empty bodies, or t < 0: nothing to aim at); the Enqueue detour uses them
 // while they are at most shotaim::FreshMs old.
@@ -97,6 +97,8 @@ bool uninstall(std::string& why);
 void setCapture(bool on);                             // our own rounds are copied into the ring while on
 void setHostile(bool on,const hostiledmg::Facts&);    // hostile mode's facts, every tick
 void setAim(const AimView&);                          // the camera and the bodies our rounds may be aimed at, every tick (t < 0 withdraws them)
+// The blood the filter has promised since the last call (hostile_round_blood, under the budget); the game thread takes it and lowers the victim's own blood.
+float takePendingBlood();
 struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,measured=-1,limit=0,miss=-1,missAlong=-1;uint64_t missId=0;};
 std::vector<AimLine> takeAimLines();                  // the first re-aims and refusals of the rule (bounded), for the log
 void tick(uint64_t base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
