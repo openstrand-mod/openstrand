@@ -69,7 +69,7 @@ const Gazer* GazerSync::wanted(const std::vector<Gazer>& gazers,uint64_t k){
 namespace {
 uint16_t permilleOf(float life,float full){return uint16_t(std::max(1.f,std::min(1000.f,std::round(life/full*1000.f))));}
 }
-std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint64_t now,bool nearby,const Skip& skip){
+std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint64_t now,bool nearby,const Skip& skip,const Skip& mute){
     std::vector<Say> out;std::map<uint64_t,int> seen;std::set<uint64_t> alive;
     for(auto& g:gazers)++seen[key(g.uuid)];
     const bool arrived=nearby&&!near_;near_=nearby;
@@ -86,6 +86,9 @@ std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint
         if(!t.have){t.have=true;t.full=t.base=g.life;continue;}   // the first look learns
         if(g.life>t.full)t.full=g.life;
         if(g.life>t.base){t.base=g.life;continue;}                 // its own recovery
+#ifndef MUTANT_BT_HP_MUTE
+        if(mute&&mute(k)){t.base=std::min(t.base,g.life);continue;}   // a copy the authority runs: it learns, it does not say
+#endif
         const float step=std::max(t.full*HpStep,0.001f);
 #ifndef MUTANT_BT_HP_NOISE
         const bool drop=t.base-g.life>=step;
