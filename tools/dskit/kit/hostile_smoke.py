@@ -331,6 +331,17 @@ def reaimed(text):
     return dict(fixed=[r for r in rows if r['verdict'] == 're-aimed'], left=[r for r in rows if r['verdict'] != 're-aimed'])
 
 
+ROUND_BLOOD_LINE = re.compile(r'HOSTILE round blood: [^\n]*')
+
+
+def round_blood_env(text):
+    """HOSTILE_ROUND_BLOOD as the rule's value: '' or 0 is off (None); 1..1000; anything else stops the run."""
+    text = (text or '').strip()
+    if not text or text == '0': return None
+    if not text.isdigit() or not 1 <= int(text) <= 1000: raise SystemExit(f'HOSTILE_ROUND_BLOOD must be 0..1000, not {text!r}')
+    return int(text)
+
+
 def blood_of(read):
     """The porter's blood value from a `bossprobe_read.py actors` read, or None."""
     v = ((read or {}).get('porter_blood') or {}).get('value')
@@ -358,6 +369,9 @@ try: PART = parts()
 except ValueError as e: sys.exit(str(e))
 SERVED, HITS = served(PART), hits(PART)
 GUNFIRE = 'gunfire' in PART
+# HOSTILE_ROUND_BLOOD=N (gunfire only): the server's hostile_round_blood rule, the blood a landed amount-less round costs; then blood
+# lowering on s1 and the mod's `HOSTILE round blood` line are hard checks.
+ROUND_BLOOD = round_blood_env(os.environ.get('HOSTILE_ROUND_BLOOD', ''))
 
 g = GroupRun('hostile', sys.argv[1], 47997)
 runtime, mods, originals = g.runtime, g.mods, g.originals
@@ -445,7 +459,8 @@ def command(slot, *words, wait=6, text=None):
 
 
 try:
-    g.setup(configure, policy_sets=('hostile=on', *(('hostile_damage=full',) if GUNFIRE else ())),
+    g.setup(configure, policy_sets=('hostile=on', *(('hostile_damage=full',) if GUNFIRE else ()),
+                                         *((f'hostile_round_blood={ROUND_BLOOD}',) if GUNFIRE and ROUND_BLOOD else ())),
             baseline=GUN_BASELINE if GUNFIRE else ('ep3-28h',))
     g.require('jobs_on', until(lambda: all('JOBS on' in g.log(s) for s in (0, 1)), 60, 2))
     g.together()
@@ -668,7 +683,12 @@ try:
         check('aim_on_s0', state == 'on')
         check('reaimed_at_s1', bool(seen['fixed']))
         report['stamina_largest_fall_s1'] = stamina_hit(series)   # soft: a fall between two reads is a round that landed (run 8: 7 landed with amount 0; the game's own effect, not blood)
-        report['blood_lowered_s1'] = lowered   # soft: rounds that reach the gear he carries lower nothing
+        report['blood_lowered_s1'] = lowered   # soft unless HOSTILE_ROUND_BLOOD: rounds that reach the gear he carries lower nothing
+        if ROUND_BLOOD:
+            lines_rb = ROUND_BLOOD_LINE.findall(g.log(1)[marks[1]:])
+            report['round_blood_lines_s1'] = lines_rb[:6]
+            check('round_blood_line_s1', bool(lines_rb))
+            check('round_blood_lowered_s1', bool(lowered))
     for slot in (0, 1):
         command(slot, 'abandon', wait=2); command(slot, 'unload', wait=2)
     step('end', jobs=[job(s) for s in (0, 1)], ok_unloaded=all(job(s).get('on') is False for s in (0, 1)))

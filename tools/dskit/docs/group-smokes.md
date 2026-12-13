@@ -882,6 +882,8 @@ loaded (`load hostile hostile`) and started together by s0 (`go`): both running,
     s1 goes 8 m along it (the aiming camera is about 4 m behind the muzzle), 1 m lower, and the report keeps `gunfire_camera`, `gunfire_target_at` and `gunfire_hold_left_s` (negative: the hold ran out first). The step records `near_misses` (`SHOTAIM not at a body: the nearest is ID, its axis M m from the camera
     ray ...`, every fifth round). `not along the camera` for every round: the camera's forward row is not the one the mod reads; no `SHOTAIM`
     line, or `no camera`: the camera block was never read. Not run live.
+    `HOSTILE_ROUND_BLOOD=N` (1..1000) also sets the server's `hostile_round_blood` rule; then s1's `HOSTILE round blood: A -> B`
+    line and a lowered blood reading are hard checks (`round_blood_line_s1`, `round_blood_lowered_s1`).
 
 ## MULE authority: mulesam
 

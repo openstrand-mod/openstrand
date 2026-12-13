@@ -245,6 +245,25 @@ class Gunfire(unittest.TestCase):
         self.assertEqual(H.SAM_DROPPED.findall(line), ['3'])
         self.assertIsNone(H.aim_counts('SHOTS sent 1 heard 0\n'))
 
+    def test_round_blood_switch(self):
+        # HOSTILE_ROUND_BLOOD: off when empty or 0, the rule's value 1..1000, anything else stops the run
+        self.assertIsNone(H.round_blood_env(''))
+        self.assertIsNone(H.round_blood_env('0'))
+        self.assertEqual(H.round_blood_env(' 30 '), 30)
+        self.assertEqual(H.round_blood_env('1000'), 1000)
+        for bad in ('1001', '-5', 'x', '3.5'):
+            with self.assertRaises(SystemExit): H.round_blood_env(bad)
+        self.assertTrue(H.ROUND_BLOOD_LINE.search('HOSTILE round blood: 1000.0 -> 970.0 (rounds took 1)'))
+        # the rule reaches the server only in a gunfire run with the switch, and then both blood checks are hard
+        self.assertIn("f'hostile_round_blood={ROUND_BLOOD}'", SOURCE)
+        self.assertIn("check('round_blood_line_s1'", SOURCE)
+        self.assertIn("check('round_blood_lowered_s1'", SOURCE)
+
+    def test_round_blood_bad_value_stops_the_run(self):
+        r = run('t', HOSTILE_PARTS='gunfire', HOSTILE_ROUND_BLOOD='2000')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('HOSTILE_ROUND_BLOOD must be 0..1000', r.stdout + r.stderr)
+
     def test_blood_is_read_and_compared(self):
         self.assertEqual(H.blood_of({'porter_blood': {'value': 4000}}), 4000.0)
         self.assertIsNone(H.blood_of({'porter_blood': {'value': True}}))
