@@ -200,7 +200,7 @@ constexpr uint64_t IntGet=0x1afc710,IntSet=0x1afce50;
 // layout is the constructor's (0x1af89c0, pinned). The game counts references in the low 22 bits of +0x18 and
 // destroys the object at 0 (0x19f5e50), so the count starts in the middle of that range: no release can free it.
 constexpr uint64_t BoolFactCtor=0x1af89c0,EmptyString=0x4562cb0;
-constexpr size_t StandInBytes=0x38;constexpr uint32_t StandInRefMask=0x3fffff,StandInRefs=0x200000;
+constexpr size_t StandInBytes=0x38,StandInRefsAt=0x18,StandInNameAt=0x20,StandInPersistentAt=0x28;constexpr uint32_t StandInRefMask=0x3fffff,StandInRefs=0x200000;
 using StandIn=std::array<uint8_t,StandInBytes>;
 StandIn standIn(uint64_t imageBase,const Info&);
 const codepins::Table& pins();

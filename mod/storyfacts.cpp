@@ -654,9 +654,9 @@ StandIn standIn(uint64_t imageBase,const Info& f){
     StandIn o{};
     auto q=[&](size_t at,uint64_t v){std::memcpy(o.data()+at,&v,8);};
     q(0,imageBase+cutfollow::BoolFactVtable);std::memcpy(o.data()+cutfollow::FactGuid,f.guid.data(),16);
-    std::memcpy(o.data()+0x18,&StandInRefs,4);q(0x20,imageBase+EmptyString);
+    std::memcpy(o.data()+StandInRefsAt,&StandInRefs,4);q(StandInNameAt,imageBase+EmptyString);
 #ifndef MUTANT_FACTS_STANDIN_SAVED
-    o[0x28]=f.persistent?1:0;   // Fact.Persistent: a saved fact lasts in this player's own save
+    o[StandInPersistentAt]=f.persistent?1:0;   // Fact.Persistent: a saved fact lasts in this player's own save
 #endif
     o[0x29]=1;o[0x30]=0;        // as the constructor leaves them; DefaultValue 0: a rising fact starts low
     return o;

@@ -22,6 +22,7 @@
 // unit-tested in missionstart_test.cpp; the detours exist only on Windows and only after the pinned prologues match.
 #include "codepins.h"
 #include "discovery.h"
+#include "gamelayout.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -31,7 +32,7 @@
 namespace mod::missionstart {
 
 constexpr uint64_t TransitionRva=0x33481f0,ProgressRva=0x3348980,ProgramsRva=0x33a6770;
-constexpr uint64_t FactDatabaseRva=0x5794720;   // *(image+0x5794720), the global FactDatabase (0x145794720 absolute)
+constexpr uint64_t FactDatabaseRva=game::FactDatabase::Slot;   // *(image+this): the global FactDatabase
 constexpr uint64_t InstanceResource=0x08,InstanceRecord=0x10,InstanceFlags=0x20;
 constexpr uint64_t RecordResult=0x2a,RecordState=0x2c,RecordFlags=0x30,RecordMission=0x38;
 constexpr uint64_t ResourceProgressFact=0x130;

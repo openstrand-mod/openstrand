@@ -309,7 +309,7 @@ ordertimers-test: build/ordertimers-test
 test: ordertimers-test
 MISSIONSTART_SRC = missionstart_test.cpp missionstart.cpp discovery.cpp
 MISSIONSTART_MUTANTS = MISSIONSTART_ALLOWLIST MISSIONSTART_RATE MISSIONSTART_BOUNDS MISSIONSTART_PINS MISSIONSTART_RING
-build/missionstart-test: $(MISSIONSTART_SRC) missionstart.h codepins.h discovery.h safecopy.h | build
+build/missionstart-test: $(MISSIONSTART_SRC) missionstart.h gamelayout.h codepins.h discovery.h safecopy.h | build
 	$(CXX) $(FLAGS) -pthread $(MISSIONSTART_SRC) -o $@
 .PHONY: missionstart-test
 missionstart-test: build/missionstart-test
