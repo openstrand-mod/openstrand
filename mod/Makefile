@@ -1532,6 +1532,10 @@ build/roadshare-test: roadshare_test.cpp roadshare.cpp roadshare.h roads.h disco
 	$(CXX) $(FLAGS) roadshare_test.cpp roadshare.cpp discovery.cpp -o $@
 build/groupsupply-test: groupsupply_test.cpp groupsupply.cpp groupsupply.h groupevents.cpp groupevents.h own_strand.cpp own_strand.h structures.cpp discovery.cpp ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread groupsupply_test.cpp groupsupply.cpp groupevents.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
+GROUPEVENTS_MUTANTS = GROUPEVENTS_BOSSLIFE
+groupevents-mutants: build/groupevents-test
+	python3 -B mutants.py --sources "groupevents_test.cpp groupevents.cpp" --prefix build/mutant-groupevents- $(GROUPEVENTS_MUTANTS) && echo KILLED $(words $(GROUPEVENTS_MUTANTS)) groupevents mutants
+.PHONY: groupevents-mutants
 build/groupevents-test: groupevents_test.cpp groupevents.cpp groupevents.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread groupevents_test.cpp groupevents.cpp -o $@
 build/grouporders-test: grouporders_test.cpp grouporders.cpp grouporders.h groupevents.cpp groupevents.h orders.h ../world/json.h | build

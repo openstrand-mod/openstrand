@@ -25,6 +25,9 @@ Answer parse(const std::string& text){
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupEventsWaitMinMs),int64_t(t.groupEventsWaitMaxMs)));
         for(auto& e:d.get("events").items()){
             Event v;v.kind=e.get("kind").string();
+            #ifndef MUTANT_GROUPEVENTS_BOSSLIFE
+            if(v.kind=="bosslife"){v.key=e.get("key").integer();v.value=e.get("value").integer();if(e.get("key").isInt()&&v.value>=0&&v.value<=1000)a.events.push_back(v);continue;}   // a gazer's life share (bts.h GazerHp, key with the gazer bit) and a boss part's (groupreplay.h)
+#endif
             if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene"&&v.kind!="timer"&&v.kind!="cutplan"&&v.kind!="step"&&v.kind!="fact"&&v.kind!="orderclaim"&&v.kind!="orderhide"&&v.kind!="setting"&&v.kind!="subtitle"&&v.kind!="titleflow")||!e.get("key").isInt()||!e.get("value").isInt())continue;
             v.key=e.get("key").integer();v.value=e.get("value").integer();
             if(v.kind=="supply"){   // groupsupply.h: whose (party) and twelve counts

@@ -58,8 +58,8 @@ def edit_config(slot, **keys):
     temp = path.with_suffix('.tmp'); temp.write_text(json.dumps(c)); temp.replace(path)
 
 
-def restart(slots, suffix, **keys):
-    """Stop the copies, set KEYS in each, start them again under a new tag and wait for the world."""
+def restart(slots, suffix, keys):
+    """Stop the copies, set KEYS[slot] (a dict, None removes a key) in each, start them again under a new tag and wait for the world."""
     stopped = all([runtime.stop(s, runtime.active[s], verify=False) for s in slots])
     for s in slots:
         edit_config(s, **keys[s])
@@ -170,6 +170,7 @@ try:
         c = [counters(0), counters(1)]
         report['counters_share'] = c
         check('share_said_by_s0', bool(c[0] and c[0]['said'] > 0))
+        check('share_events_reached_s1', bool(c[1] and c[1].get('seen_gazer', 0) > 0))   # the transport: bosslife events with the gazer bit read from the server
         check('share_heard_and_written_by_s1', bool(c[1] and c[1]['heard'] > 0 and c[1]['written'] > 0))
 
     with live.stage('control'):

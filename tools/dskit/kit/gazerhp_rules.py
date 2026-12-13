@@ -9,7 +9,7 @@ ROW = re.compile(r'^GAZERHP row key (?P<key>0x[0-9a-fA-F]+) life (?P<life>-?[\d.
 END = re.compile(r'^GAZERHP row=end', re.M)
 HURT = re.compile(r'^GAZERHP hurt key (?P<key>0x[0-9a-fA-F]+) life (?P<a>[\d.]+) -> (?P<b>[\d.]+) (?P<m>\d+) m', re.M)
 HURT_NONE = re.compile(r'^GAZERHP hurt none', re.M)
-SAID = re.compile(r'^GAZERHP said (?P<said>\d+) heard (?P<heard>\d+) written (?P<written>\d+) pending (?P<pending>\d+) held (?P<held>\d+)(?P<off> \(option off\))?', re.M)
+SAID = re.compile(r'^GAZERHP said (?P<said>\d+) heard (?P<heard>\d+) written (?P<written>\d+) pending (?P<pending>\d+) held (?P<held>\d+)(?: seen (?P<seen>\d+) seen_gazer (?P<seen_gazer>\d+))?(?P<off> \(option off\))?', re.M)
 HEARD = re.compile(r'^BTHP another player hurt a gazer: key (?P<key>0x[0-9a-fA-F]+) life (?P<was>\d+) -> (?P<now>\d+)', re.M)
 
 DROP_NEAR = 0.05     # the other game's value is within this share of full (permille 50) of the drop the hurt game took
@@ -38,7 +38,7 @@ def hurt(text):
 def counters(text):
     """The last `GAZERHP said N heard N written N pending N held N` line of a `worldbts` answer: dict with `off` True when the option is off."""
     m = list(SAID.finditer(text or ''))
-    return None if not m else dict({k: int(v) for k, v in m[-1].groupdict().items() if k != 'off'}, off=bool(m[-1]['off']))
+    return None if not m else dict({k: int(v) for k, v in m[-1].groupdict().items() if k != 'off' and v is not None}, off=bool(m[-1]['off']))
 
 
 def permille_of(table, key):

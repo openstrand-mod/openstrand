@@ -260,8 +260,9 @@ namespace mod_runtime {
     // The lives other players said (`bosslife` with the gazer bit): this game's copies are lowered to the same share, never raised, never to 0.
     void Runtime::gazerHpHear(const std::vector<mod::groupevents::Answer>& reads,const std::vector<mod::bts::Gazer>& gazers,uint64_t now){
         if(!config.groupGazerHealth||!sampler)return;
-        for(const auto& a:reads)for(const auto& e:a.events)
-            if(e.kind=="bosslife"&&e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit)&&e.value>=1&&e.value<=1000)gazerHp.heard(uint64_t(e.key)&~mod::bts::HpKeyBit,uint16_t(e.value),now);
+        for(const auto& a:reads)for(const auto& e:a.events){
+            if(e.kind=="bosslife"){++gazerHpSeen;if(e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit))++gazerHpSeenGazer;}
+            if(e.kind=="bosslife"&&e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit)&&e.value>=1&&e.value<=1000)gazerHp.heard(uint64_t(e.key)&~mod::bts::HpKeyBit,uint16_t(e.value),now);}
         const auto skip=authorityGazers(*this,gazers);
         for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return skip.count(k)!=0;})){
             static const auto poke=mod::mulegoal::nativePoke();
@@ -315,7 +316,7 @@ namespace mod_runtime {
             +" sleeps "+std::to_string(wbt->wbtStat.sleeps)+" wakes "+std::to_string(wbt->wbtStat.wakes)+" forgotten "+std::to_string(wbt->wbtStat.forgotten)+" placed "+std::to_string(wbt->wbtStat.placed)
             +" hits_said "+std::to_string(wbt->wbtStat.hitsSaid)+" hits_applied "+std::to_string(wbt->wbtStat.hitsApplied)+", knowledge skipped "+std::to_string(bp::knowledgeSkipped())
             +(wbt->wbtPaused?" (paused: loading)":"")+(config.groupGazerAuthority?"":" (option off)")+" (now "+std::to_string(now)+")\n").c_str());
-        {const auto& c=gazerHp.counters();note(("GAZERHP said "+std::to_string(c.said)+" heard "+std::to_string(c.heard)+" written "+std::to_string(c.written)+" pending "+std::to_string(gazerHp.pending())+" held "+std::to_string(c.held)+(config.groupGazerHealth?"":" (option off)")+"\n").c_str());}}
+        {const auto& c=gazerHp.counters();note(("GAZERHP said "+std::to_string(c.said)+" heard "+std::to_string(c.heard)+" written "+std::to_string(c.written)+" pending "+std::to_string(gazerHp.pending())+" held "+std::to_string(c.held)+" seen "+std::to_string(gazerHpSeen)+" seen_gazer "+std::to_string(gazerHpSeenGazer)+(config.groupGazerHealth?"":" (option off)")+"\n").c_str());}}
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

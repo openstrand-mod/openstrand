@@ -134,6 +134,12 @@ static void events(){
      s.now+=ReplayKeepSeconds-10;tb=s.token("bob");ta=s.token("ann");CHECK(read(tb).get("events").items().size()==4);   // mule, camp, replay, bosslife
      s.now+=11;tb=s.token("bob");ta=s.token("ann");
      auto left=read(tb);bool gone=true;for(auto& e:left.get("events").items())if(e.get("kind").string()=="replay"||e.get("kind").string()=="bosslife")gone=false;CHECK(gone);
+     // A hurt gazer's share (mod/bts.h GazerHp): a bosslife whose key has the gazer bit (1<<52) set, one entry per gazer, the latest value replaces,
+     // read by the other player and not by the one who said it.
+     {tb=s.token("bob");ta=s.token("ann");const std::string v5=read(tb).get("version").string();
+      CHECK(say(ta,R"({"kind":"bosslife","key":4503599635370315,"value":700})")==200&&say(ta,R"({"kind":"bosslife","key":4503599635370315,"value":400})")==200);
+      auto g=read(tb,v5).get("events").items();CHECK(g.size()==1&&g[0].get("kind").string()=="bosslife"&&g[0].get("key").integer()==4503599635370315LL&&g[0].get("value").integer()==400);
+      bool mine=false;for(auto& e:read(ta).get("events").items())if(e.get("kind").string()=="bosslife")mine=true;CHECK(!mine);}
      Server off("friends",{"enemies=off"});off.signIn("cid","Cid");auto tc=off.token("cid");
      CHECK(off.raw("POST","/s3cret/coop/events",R"({"kind":"replay","key":1,"value":31})",{{"x-coop-token",tc}}).status==403);}
     // A structure's level (key: its online id's hash) stays a month; the rest go after an hour.

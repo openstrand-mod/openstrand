@@ -144,6 +144,10 @@ int main(){
         CHECK(posted.size()==2&&posted[0].find("\"mule\"")!=std::string::npos&&posted[1].find("\"camp\"")!=std::string::npos);
         CHECK(since.size()>=2&&since[0].empty()&&since[1]=="e-1"&&!reads.empty());
     }
+    {   // bosslife: a gazer's life share has the gazer bit (1<<52) in its key; it reaches the reader like any event (the reader had dropped the kind)
+     auto a=parse(R"({"format":1,"version":"v","events":[{"kind":"bosslife","key":4503599627370496,"value":700},{"kind":"bosslife","key":4503599627370497,"value":1000},{"kind":"bosslife","key":9007199254740991,"value":1},{"kind":"bosslife","key":5,"value":1001},{"kind":"bosslife","key":6,"value":-1},{"kind":"bosslife","key":"x","value":5},{"kind":"mule","key":3,"value":0}]})");
+     CHECK(a.read&&a.events.size()==4&&a.events[0].kind=="bosslife"&&a.events[0].key==(int64_t(1)<<52)&&a.events[0].value==700&&a.events[1].key==(int64_t(1)<<52)+1&&a.events[2].key==9007199254740991LL&&a.events[3].kind=="mule");
+    }
     if(failures){std::fprintf(stderr,"%u groupevents oracle failures\n",failures);return 1;}
     std::puts("groupevents oracles passed");return 0;
 }

@@ -3,8 +3,13 @@ import json
 import os
 import subprocess
 import sys
+import re
+import runpy
+import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import smoketestenv  # noqa: F401  (temporary DSKIT_CONFIG, before any kit import)
 
@@ -91,6 +96,165 @@ class Verdicts(unittest.TestCase):
         self.assertIsNone(rules.permille_of({'0x1': dict(permille=-1)}, '0x1'))   # full unknown
         self.assertEqual(rules.dropped(1000, 700), 300)
         self.assertIsNone(rules.dropped(None, 700))
+
+
+class World:
+    """Both copies as the smoke sees them: each game's log, the gazers of each, the mod's answers to `gazerhp read`/`hurt`/`worldbts`, the
+    restarts and the option keys. `behaviour` breaks one thing the mod must do. Time moves only when the smoke sleeps."""
+    KEY = '0xab896f2a3614b'
+
+    def __init__(self, behaviour=''):
+        self.behaviour, self.now, self.logs = behaviour, 0.0, ['', '']
+        self.life = [{self.KEY: 1000, '0x1': 1000}, {self.KEY: 1000, '0x1': 1000}]
+        self.config = [{}, {}]
+        self.calls, self.restarts, self.said, self.heard = [], [], [0, 0], [0, 0]
+        self.authority, self.launches = False, []
+
+    def say(self, slot, text):
+        self.logs[slot] += text
+
+    def hurt(self, pct):
+        self.life[0][self.KEY] = int(self.life[0][self.KEY] * (100 - pct) / 100)
+        self.say(0, f'GAZERHP hurt key {self.KEY} life 800.0 -> 560.0 33 m\n')
+        self.said[0] += 1
+        def follow():
+            if self.behaviour == 'never_shared' or self.config[1].get('group_gazer_health') is False:
+                return
+            self.heard[1] += 1
+            self.life[1][self.KEY] = min(self.life[1][self.KEY], self.life[0][self.KEY]) if self.behaviour != 'twice' else int(self.life[0][self.KEY] * 0.7)
+            if self.behaviour == 'raises':
+                self.later.append((self.now + 3, lambda: self.life[1].__setitem__(self.KEY, 1000)))
+        self.later.append((self.now + 1, follow))
+
+    later = None
+
+    def command(self, slot, words):
+        self.calls.append((slot, words))
+        if words[:2] == ['puppet.ride', 'on'] or words[0] == 'puppet.ride' or words[1:2] == ['rain']:
+            return
+        w = words[1:]
+        if w[:2] == ['gazerhp', 'read']:
+            rows = ''.join(f'GAZERHP row key {k} life {v:.1f} full 1000.0 permille {v} lod 2 m {5 + i}.0\n' for i, (k, v) in enumerate(self.life[slot].items()))
+            self.say(slot, rows + 'GAZERHP row=end\n')
+        elif w[:2] == ['gazerhp', 'hurt']:
+            self.hurt(int(w[2]))
+        elif w[0] == 'worldbts':
+            off = ' (option off)' if self.config[slot].get('group_gazer_health') is False else ''
+            self.say(slot, f'GAZERHP said {self.said[slot]} heard {self.heard[slot]} written {self.heard[slot]} pending 0 held 0 seen {self.heard[slot]} seen_gazer {self.heard[slot]}{off}\n')
+        else:
+            raise AssertionError(words)
+
+
+def walk(behaviour=''):
+    """The smoke's script run to its end against a fake pair of games: no game, no waiting. Returns (world, report, exit)."""
+    world = World(behaviour); world.later = []
+    report = {'tag': 'walk', 'live_verified': False}
+    checks = []
+
+    def tick(dt):
+        world.now += dt
+        for e in [e for e in world.later if e[0] <= world.now]:
+            world.later.remove(e); e[1]()
+
+    class Runtime:
+        active = {0: 't0', 1: 't1'}
+        def stop(self, slot, tag, verify=True):
+            return True
+        def ds(self, slot, tag, *args):
+            world.restarts.append((slot, tag, args))
+            if args == ('launch',):   # a new start: the keys the smoke wrote, and the gazers whole again
+                world.config[slot] = json.loads(live_mods[slot].read_text()); world.launches.append((slot, tag, dict(world.config[slot])))
+                world.life[slot] = {World.KEY: 1000, '0x1': 1000}; world.said[slot] = world.heard[slot] = 0
+            return 'AUTO in game'
+        def cleanup(self, mods, originals, check):
+            pass
+
+    live_mods = []
+
+    class Live:
+        def __init__(self, name, tag, port, **k):
+            self.runtime, self.report, self.ok = Runtime(), report, True
+            self.mods = [Path(tempfile.mkdtemp()) / 'mod.json' for _ in (0, 1)]
+            for m in self.mods:
+                m.write_text('{}')
+            live_mods[:] = self.mods
+            self.originals, self.tag = ['{}', '{}'], 'tg'
+        def setup(self, configure, *a, **k):
+            for slot in (0, 1):
+                c = {}; configure(c, slot); world.config[slot].update(c)
+        def check(self, name, value):
+            checks.append((name, bool(value))); report[name] = bool(value); self.ok = self.ok and bool(value); return bool(value)
+        def require(self, name, value, essential=True):
+            if not self.check(name, value):
+                raise RuntimeError(name)
+        def optional(self, name, value):
+            report.setdefault('optional', {})[name] = bool(value)
+        def skip(self, name, why): pass
+        def stage(self, name):
+            import contextlib
+            return contextlib.nullcontext()
+        def ds(self, slot, *args):
+            if args[0] == 'cmd':
+                world.command(slot, list(args[1:]))
+            return 'AUTO in game'
+        def log(self, slot): return world.logs[slot]
+        def reader(self, slot, kind, *a): return 1
+        def alive(self, slots=None): return True
+        def finish(self): pass
+
+    def until(fn, secs, step=0.5):
+        end = world.now + secs
+        while True:
+            v = fn()
+            if v:
+                return v
+            if world.now >= end:
+                return v
+            tick(step)
+
+    stubs = {'feature_smoke': types.SimpleNamespace(entry=lambda *a, **k: None), 'group_live': types.SimpleNamespace(Live=Live, until=until)}
+    real_restart_edit = None
+    with mock.patch.dict(sys.modules, stubs), mock.patch.object(sys, 'argv', ['gazerhp_smoke.py', 'walk']), \
+            mock.patch('time.sleep', lambda s: tick(s)), mock.patch('time.monotonic', lambda: world.now):
+        scope = runpy.run_path(str(SMOKE), run_name='gazerhp_walk')
+    world.checks = checks
+    # the restarts rewrote mod.json: the keys of each slot as written
+    return world, report, scope
+
+
+class Walk(unittest.TestCase):
+    def test_every_stage_runs_to_its_end_and_passes_against_a_mod_that_behaves(self):
+        world, report, scope = walk()
+        self.assertNotIn('error', report, report.get('error'))
+        failed = [n for n, v in world.checks if not v]
+        self.assertEqual(failed, [])
+        names = [n for n, _ in world.checks]
+        for want in ('share_other_follows_in_time', 'share_not_counted_twice', 'control_s1_stays', 'authority_not_counted_twice', 'alive'):
+            self.assertIn(want, names)
+        self.assertEqual([(r[0], r[1]) for r in world.restarts if r[2] == ('launch',)], [(0, 'tgc'), (1, 'tgc'), (0, 'tga'), (1, 'tga')])
+
+    def test_the_restart_keys_reach_each_copys_config(self):
+        world, report, scope = walk()
+        by_tag = {}
+        for slot, tag, config in world.launches:
+            by_tag.setdefault(tag, {})[slot] = config
+        self.assertIs(by_tag['tgc'][1].get('group_gazer_health'), False)           # the control: the option off in s1 only
+        self.assertNotIn('group_gazer_health', by_tag['tgc'][0])
+        for slot in (0, 1):
+            self.assertTrue(by_tag['tga'][slot].get('group_gazer_authority') and by_tag['tga'][slot].get('group_enemy_authority'))
+            self.assertNotIn('group_gazer_health', by_tag['tga'][slot])
+
+    def test_a_mod_that_never_shares_fails_the_follow_checks(self):
+        world, report, scope = walk('never_shared')
+        failed = {n for n, v in world.checks if not v}
+        self.assertIn('share_other_follows_in_time', failed)
+        self.assertIn('share_heard_and_written_by_s1', failed)
+
+    def test_a_double_count_and_a_raise_are_caught(self):
+        failed = {n for n, v in walk('twice')[0].checks if not v}
+        self.assertIn('share_not_counted_twice', failed)
+        failed = {n for n, v in walk('raises')[0].checks if not v}
+        self.assertTrue({'share_never_raised_s1'} & failed)
 
 
 if __name__ == '__main__':
