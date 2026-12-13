@@ -542,6 +542,9 @@ FADE_IN = re.compile(r'^MOVEFADE cover #(?P<n>\d+) \((?P<why>[^)]*)\): FadeInScr
 FADE_WAIT = re.compile(r'^MOVEFADE cover #\d+ \([^)]*\): still black: the player view is down; the fade in waits for it$', re.M)
 FADE_BAD = re.compile(r'^MOVEFADE (?:cover #\d+ \([^)]*\): (?:NOT faded in|not faded in by us)|unavailable|no fade|cover given up).*$', re.M)
 FADE_REFUSED = re.compile(r'^MOVEFADE (?:no fade here|the UI|the player view|the game\'s own fade|FadeOutScreen).*$', re.M)
+FADE_SETTLED = re.compile(r'^MOVEFADE cover #\d+ \([^)]*\): (?:the screen is back \(state none\)|the fade ended in state \d+: the game took it over)', re.M)
+FADE_UNSETTLED = re.compile(r'^MOVEFADE cover #\d+ \([^)]*\): NOT settled', re.M)
+FADE_AGAIN = re.compile(r'^MOVEFADE cover #\d+ \([^)]*\): still fading in', re.M)
 PULL = re.compile(r'^CUTFOLLOW Sam is moved to the cutscene (?P<scene>\S+) so its scene streams in$', re.M)
 GUARD_ON = re.compile(r'^CUTWATCH move guard on: (?P<why>.*?); no automatic move$', re.M)
 GUARD_OFF = re.compile(r'^CUTWATCH move guard off$', re.M)
@@ -583,7 +586,12 @@ def move_run(text):
                told=bool(TOLD.search(text)), bad=[m.group(0) for m in FADE_BAD.finditer(text)][:4])
     if pulls:
         out['covered_after_pull'] = bool(covers) and covers[0].start() > pulls[0].start()
-        out['returned'] = bool(ins) and bool(states) and states[-1] == 0
+        # Back to none (the state line or the cover's own 'screen is back' line), or the game took the fade over; or still 'fading in' when the
+        # cutscene began (its own screen is up: the fade in was taken and the follow went on). A fade that stays dim is the cover's own 'NOT settled'.
+        out['settled_line'] = bool(FADE_SETTLED.search(text))
+        out['asked_again'] = bool(FADE_AGAIN.search(text))
+        out['returned'] = bool(ins) and not FADE_UNSETTLED.search(text) and (
+            out['settled_line'] or (bool(states) and states[-1] == 0) or (bool(states) and states[-1] == 3 and out['began']))
         out['status'] = 'moved'
         out['ok'] = out['covered_after_pull'] and out['returned'] and not out['bad'] and out['began']
     else:
@@ -974,6 +982,9 @@ def run():
                 check('move_covered_after_pull', verdict['covered_after_pull'])
                 check('move_faded_back_to_none', verdict['returned'])
                 check('move_no_fade_failure', not verdict['bad'])
+                after = read_watch_status(slot)
+                report['watch_status_after_move'] = after
+                check('move_not_undone', bool(after) and after.get('undone', 0) == 0 and after.get('retried', 0) == 0)   # no fall, no retry, no undo
                 check('move_cutscene_began_here', verdict['began'])
             else:
                 report['outcome'] = 'skipped'

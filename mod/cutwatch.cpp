@@ -132,6 +132,7 @@ std::string cleaned(const std::string& name){
     return out;
 }
 }
+std::string friendName(const std::string& name){const auto who=cleaned(name);return who.empty()?"A friend":who;}
 std::string toldText(const std::string& name,bool otherArea,double metres,double east,double north){
     const auto who=cleaned(name);
     std::string where;

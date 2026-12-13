@@ -485,6 +485,9 @@ int main() {
         assert(mod::parseConfig(withKeys(token,"\"cutscene_short_seconds\":0")).cutsceneShortSeconds==0&&mod::parseConfig(withKeys(token,"\"cutscene_short_seconds\":600")).cutsceneShortSeconds==600);
         for(auto bad:{"\"cutscene_short_seconds\":601","\"cutscene_short_seconds\":-5","\"cutscene_short_seconds\":true"})assert(refused(withKeys(token,bad)));
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false,\"cutscene_watch\":\"anywhere\"")).cutsceneFollow);}   // the master switch stays off whatever the choice
+       {auto m=mod::parseConfig(token);assert(m.cutsceneMoveGround&&m.cutsceneMoveUndo);   // the move's safety net: on by default, each a setting
+        assert(!mod::parseConfig(withKeys(token,"\"cutscene_move_ground\":false")).cutsceneMoveGround&&!mod::parseConfig(withKeys(token,"\"cutscene_move_undo\":false")).cutsceneMoveUndo);
+        assert(refused(withKeys(token,"\"cutscene_move_ground\":1")));}
        {auto d3=mod::parseConfig(token);assert(d3.cutsceneFollow&&d3.storySteps);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false")).cutsceneFollow&&!mod::parseConfig(withKeys(token,"\"story_steps\":false")).storySteps);
         assert(refused(withKeys(online,"\"cutscene_follow\":true"))&&refused(withKeys(online,"\"story_steps\":true"))&&refused(withKeys(token,"\"story_steps\":1")));}

@@ -163,8 +163,9 @@ struct Env {
     std::function<int(int row)> finished;
 };
 struct Act {
-    enum Kind {StartFact,StartIdle,Pull,Restore,Note,Tell} kind=Note;   // Tell: text is a line for the player (a friend's cutscene he is not brought to)
-    int row=-1;Probe probe;std::array<double,3> to{};bool value=false;std::string text;uint64_t worldIdentity=0;
+    enum Kind {StartFact,StartIdle,Pull,Restore,Note,Tell,Back} kind=Note;   // Tell: text is a line for the player (a friend's cutscene he is not brought to); Back: the follow let go of a cutscene that never began after Sam was moved for it (text: the line for him)
+    int row=-1;Probe probe;std::array<double,3> to{},exact{};bool value=false;   // Pull: to the spot beside the leader, exact the leader's own point (cutmove.h retries there)
+    std::string text;uint64_t worldIdentity=0;
 };
 // The plans the others said, as records of this game: one per row (several leaders of one row make one record), each with its
 // own windows, so a game that cannot take a plan lets it go by itself and no other player's plan waits for it.
@@ -174,7 +175,7 @@ public:
     struct Rec {
         int row=-1;State state=Waiting;std::string why;Plan plan;std::set<int64_t> leaders,ended;std::map<int64_t,double> heard;
         double first=0,pulledAt=0,askedAt=0,beganAt=0,quietAt=0,doneAt=0;unsigned pulls=0;
-        double lengthS=-2;std::string leaderName;   // the row's length (-2 not looked up, -1 unknown) and the name the leader gave
+        bool backAsked=false;double lengthS=-2;std::string leaderName;   // the row's length (-2 not looked up, -1 unknown) and the name the leader gave
         bool restore=false;uint64_t fact=0,restoreWorld=0;bool was=false;double restoreAt=0;bool restoreDue=false;
         // The exact completion fact sampled (0, "false") before this game started the follow, and the area the sample
         // was taken in. The true is used only while the same area is active; already true at the start (a saved fact)

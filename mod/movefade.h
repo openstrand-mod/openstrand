@@ -20,6 +20,7 @@ constexpr double HoldMs=700;          // black this long after the move (the new
 constexpr double WaitLogMs=10000;     // the fade in has waited this long for the player view: said once in the log, the wait goes on
 constexpr double RetryMs=500;         // a fade in that did not take is asked again this often
 constexpr unsigned RetryMax=6;        // ... at most this many times
+constexpr double SettleMs=10000;      // a fade in that is still "fading in" this long after it was taken is asked again, once; then reported
 // The fade's state as the game reports it; -1 unreadable.
 constexpr int None=0,FadingOut=1,Black=2,FadingIn=3;
 struct Ops {
@@ -37,9 +38,12 @@ public:
     // Every tick: the fade in once the hold is over. Returns a log line or "".
     std::string tick(double nowMs,const Ops&);
     bool active() const {return on_;}
+    // After the fade in was taken the cover watches the state come back to none (a move streams a scene in and the game may stall for seconds, so
+    // the fade can finish late): settling() is true until it does, the game takes the fade over, or the report said it did not settle.
+    bool settling() const {return settle_;}
     unsigned covers() const {return n_;}
 private:
-    bool on_=false,waitSaid_=false;double outAt_=0,inAt_=0,nextTry_=0;unsigned tries_=0,n_=0;const char* why_="";
+    bool on_=false,settle_=false,waitSaid_=false;unsigned settleCalls_=0;double settleAt_=0;double outAt_=0,inAt_=0,nextTry_=0;unsigned tries_=0,n_=0;const char* why_="";
 };
 // The pins and the rip checks of the fade's code. verify: "" when every byte and every call or global the fade reads is this
 // build's, else the first mismatch; the first call of a session proves them.
