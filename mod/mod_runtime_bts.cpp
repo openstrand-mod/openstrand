@@ -293,10 +293,12 @@ namespace mod_runtime {
         std::sort(near.begin(),near.end(),[](const R& a,const R& b){return a.m<b.m;});
         if(hurt){
             for(const auto& r:near)if(r.g.lod==2){
+                {auto& lf=gazerHpLabFull[mod::bts::key(r.g.uuid)];lf=std::max(lf,r.g.life);}
                 const float now=std::max(r.g.life*(1.f-float(pct)/100.f),r.g.life*0.01f);static const auto poke=mod::mulegoal::nativePoke();poke(r.g.address+bp::ActorLife,&now,4);
                 note(("GAZERHP hurt key "+hexKey(mod::bts::key(r.g.uuid))+" life "+std::to_string(r.g.life)+" -> "+std::to_string(now)+" "+std::to_string(int(r.m))+" m\n").c_str());return;}
             note("GAZERHP hurt none\n");return;}
-        for(size_t i=0;i<near.size()&&i<8;++i){const auto& g=near[i].g;const uint64_t k=mod::bts::key(g.uuid);const float full=gazerHp.fullOf(k);
+        for(size_t i=0;i<near.size()&&i<8;++i){const auto& g=near[i].g;const uint64_t k=mod::bts::key(g.uuid);float full=gazerHp.fullOf(k);
+            if(!(full>0)){auto& lf=gazerHpLabFull[k];lf=std::max(lf,g.life);full=lf;}   // the option off, or the gazer one the authority follows: the lab keeps its own reference
             std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"GAZERHP row key "<<hexKey(k)<<" life "<<g.life<<" full "<<full<<" permille "<<(full>0?int(g.life/full*1000):-1)
                <<" lod "<<g.lod<<" m "<<near[i].m<<"\n";note(o.str().c_str());}
         note("GAZERHP row=end\n");}

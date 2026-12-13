@@ -65,6 +65,30 @@ class Rows(unittest.TestCase):
         self.assertIsNone(rules.pick(a, {}))
 
 
+class Listing(unittest.TestCase):
+    def test_pick_waits_for_a_known_share_in_both_games(self):
+        a = rules.rows(answer(row('0x1', 900, 1000, m=2.0)))
+        unknown = rules.rows('GAZERHP row key 0x1 life 900.0 full 0.0 permille -1 lod 2 m 3.0\nGAZERHP row=end\n')
+        self.assertIsNone(rules.pick(a, unknown))          # listed in both, but one game cannot say a share yet: read again
+        self.assertEqual(rules.pick(a, a), '0x1')
+        self.assertIn('no known full life', rules.missing(a, unknown))
+
+    def test_missing_names_what_the_tables_lack(self):
+        a = rules.rows(answer(row('0x1', 900, 1000)))
+        b = rules.rows(answer(row('0x2', 900, 1000)))
+        self.assertIn('no gazer key is listed by both', rules.missing(a, b))
+        self.assertIn('lists no gazer', rules.missing(a, {}))
+        self.assertIn('no body', rules.missing(rules.rows(answer(row('0x1', 900, 1000, lod=1))), a))
+        self.assertEqual(rules.missing(a, a), '')
+
+    def test_the_control_accepts_a_whole_value_kept_and_never_an_unlisted_one(self):
+        self.assertTrue(rules.stays(1000, 1000))
+        self.assertTrue(rules.stays(1000, 985))
+        self.assertFalse(rules.stays(1000, 700))
+        self.assertFalse(rules.stays(None, None))          # not listed at all
+        self.assertFalse(rules.stays(1000, None))
+
+
 class Verdicts(unittest.TestCase):
     def test_the_other_game_follows_by_the_share(self):
         self.assertTrue(rules.share_ok(300, 290))
@@ -168,7 +192,11 @@ def walk(behaviour='', stages=None):
             world.restarts.append((slot, tag, args))
             if args == ('launch',):   # a new start: the keys the smoke wrote, and the gazers whole again
                 world.config[slot] = json.loads(live_mods[slot].read_text()); world.launches.append((slot, tag, dict(world.config[slot])))
-                world.life[slot] = {World.KEY: 1000, '0x1': 1000}; world.said[slot] = world.heard[slot] = 0
+                world.life[slot] = {world.KEY: 1000, '0x1': 1000}; world.said[slot] = world.heard[slot] = 0
+                if world.behaviour == 'unlisted_after_restart' and slot == 1:
+                    world.life[1] = {'0x2': 1000}   # s1 lists none of the gazers the other game names
+                if world.behaviour == 'unlisted_after_restart' and slot == 0:
+                    world.life[0] = {world.KEY: 1000}
             return 'AUTO in game'
         def cleanup(self, mods, originals, check):
             pass
@@ -203,6 +231,7 @@ def walk(behaviour='', stages=None):
             return 'AUTO in game'
         def launch_both(self, slots=None, wait='240'):   # group_live.Live: the last slot first, each launched under the Live's current tag, then both showing each other
             world.launch_tags.append(self.tag)
+            world.KEY = f'0xab896f2a3614{len(world.launch_tags):x}'   # a restarted game's gazers are named again: its own key, whatever it was before
             for slot in (1, 0):
                 self.runtime.ds(slot, self.tag, 'launch')
         def log(self, slot): return world.logs[slot]
@@ -266,6 +295,19 @@ class Walk(unittest.TestCase):
         self.assertNotIn('control_s1_restarted', names)
         self.assertIn('authority_not_counted_twice', names)
         self.assertNotIn('error', report)
+
+    def test_a_restarted_stage_names_its_own_gazer_and_a_missing_one_fails_clearly(self):
+        world, report, scope = walk()
+        self.assertNotEqual(report['share_key'], report['control_hurt']['named'])
+        self.assertEqual(report['control_hurt']['named'], report['control_hurt']['key'])
+        self.assertFalse(report['control_key_is_the_share_key'])
+        self.assertFalse(report['authority_key_is_the_share_key'])
+        world, report, scope = walk('unlisted_after_restart', stages='control')
+        failed = [n for n, v in world.checks if not v]
+        self.assertEqual(failed, ['control_gazer_listed_in_both'])
+        self.assertIn('error', report)
+        self.assertIn('control_gazer_listed_in_both', report['error'])
+        self.assertIn('no gazer key is listed by both games', report['unlisted'])
 
     def test_a_mod_that_never_shares_fails_the_follow_checks(self):
         world, report, scope = walk('never_shared')
