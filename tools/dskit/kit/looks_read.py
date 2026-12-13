@@ -22,6 +22,8 @@ Usage:
   looks_read.py PID gearlooks [BODY_HEX]   one read-only JSON snapshot for E7: porter_gear, porter_held_variation_ids,
                                            bb (stress, visual table and local pod ArtParts), and (with BODY_HEX) body_gear
                                            and body_pod
+  looks_read.py PID accessories            the porter's outfit bytes and every cosmetic head accessory of its inventory (index, type, name,
+                                           worn flag): what the mod's own-look feature (mod/ownlook.h) reads and writes (read-only)
   looks_read.py PID set KEY=N [KEY=N..]    write the porter's bytes (read-modify-write, one byte each); keys: suit cap exos
                                            lens0 lens1 frame0 frame1 variant. A lab test of the SENDER side: the game is not told.
 Offsets: mod/looks.h (inventory +4bdc..+4be1, exos at porter +a60+3a50, streaming variant +74); the shader variable table is
@@ -471,6 +473,33 @@ def porter_state(p):
     return out
 
 
+# The inventory's accessory list (mod/ownlook.h, mod/game_offsets.md "The player's accessory list and own look"): 64 entries of 0x40 bytes
+# at +0x37F9, the type at +0, the worn flag at +0x1D. Only the head cosmetics the own-look feature keeps are listed.
+ACC_LIST, ACC_STRIDE, ACC_WORN, ACC_COUNT = 0x37f9, 0x40, 0x1d, 64
+COSMETIC = {0x0d: 'glasses_a', 0x0e: 'glasses_b', 0x0f: 'cap', 0x24: 'santa_cap', 0x31: 'headcrab', 0x32: 'hair_ornament', 0x35: 'cyphead'}
+
+
+def accessory_rows(raw):
+    """The cosmetic entries of the accessory list's bytes: [{index, type, name, worn}] in list order."""
+    rows = []
+    for i in range(len(raw) // ACC_STRIDE):
+        t, w = raw[i * ACC_STRIDE], raw[i * ACC_STRIDE + ACC_WORN]
+        if t in COSMETIC:
+            rows.append({'index': i, 'type': t, 'name': COSMETIC[t], 'worn': w})
+    return rows
+
+
+def accessories_state(p):
+    st = porter_state(p)
+    if not st or not st.get('inventory'):
+        return None
+    inv = int(st['inventory'], 16)
+    raw = p.rd(inv + ACC_LIST, ACC_COUNT * ACC_STRIDE)
+    out = {n: st[n] for n in NAMES if n in st}
+    out.update({'inventory': st['inventory'], 'accessories': accessory_rows(raw) if len(raw) == ACC_COUNT * ACC_STRIDE else []})
+    return out
+
+
 def body_state(p, body):
     vt = p.q(body)
     art = p.q(body + 0x180)
@@ -705,6 +734,8 @@ def main(argv):
         elif mode == 'gearlooks':
             body = int(argv[3], 16) if len(argv) > 3 else 0
             print(json.dumps(gearlooks_snapshot(p, body)))
+        elif mode == 'accessories':
+            print(json.dumps(accessories_state(p)))
         elif mode == 'set':
             ent = porter_entity(p, p.base)
             inv = p.q(ent + INV) if ent else 0
