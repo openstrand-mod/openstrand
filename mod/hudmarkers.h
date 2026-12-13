@@ -126,6 +126,13 @@ std::vector<FarName> farNames(const mapicons::Board::Picture&,const std::vector<
 // makes that same call once a frame, in the HUD's own job before the game's, and publishes the place and rotation.
 struct Camera {std::array<double,3> at{};std::array<float,9> rot{};uint64_t frame=0;};
 void wantCamera(bool);
+// Whether the HUD's hook (and so the camera) must be put in: any marker feature, or the shot aim at other players' bodies (shotaim.h),
+// which needs the camera and nothing else of the HUD. Without `aim` a hostile run with no marker feature on never got a camera.
+inline bool hookNeeded(bool distant,bool pings,bool watch,bool help,bool jobsMarked,bool aim){
+#ifdef MUTANT_HUDMARKERS_AIM_HOOK
+    aim=false;
+#endif
+    return distant||pings||watch||help||jobsMarked||aim;}
 bool camera(Camera&);   // the latest the hook read since it was last wanted; false: none
 struct Stats {uint64_t frames=0,added=0,kept=0,restyled=0;};   // kept: records the HUD's list took (the adder drops one beyond its kind's distance)
 // Windows: the HUD's sort call through the mod (every byte checked first, nothing changed on a mismatch). Throws when

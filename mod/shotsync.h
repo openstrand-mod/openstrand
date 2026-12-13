@@ -77,7 +77,7 @@ bool hitProcReplay(const Reader&,uint64_t bullet,uint64_t dummy,const shotrules:
 // The Sam MsgDamage filter's decision: a message that is not a replay's (its reference or context in the set AND its attacker the dummy)
 // is the game's own and kept untouched.
 struct SamIn {uint64_t dummy=0;double now=0;bool hostileOn=false;hostiledmg::Facts facts;bool haveSam=false;double samRoot[3]={};};
-samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&,const SamIn&,hostiledmg::Budget&);
+samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&,const SamIn&,hostiledmg::Budget&,uint8_t* reason=nullptr,double* missM=nullptr);   // reason: hostiledmg::Reason of a replay on our Sam; missM: its hit point's distance from his centre
 // ---- The aim at other players' bodies (shotaim.h) -------------------------------------------------------------------------------------
 // The camera and the bodies the game thread publishes every tick (empty bodies, or t < 0: nothing to aim at); the Enqueue detour uses them
 // while they are at most shotaim::FreshMs old.
@@ -90,7 +90,7 @@ AimResult reaim(const float (&ov)[8],const AimView&,double nowMs);
 // ---- Windows ----------------------------------------------------------------------------------------------------------------------------
 struct Captured {uint8_t rec[0xF0]={};uint64_t owner=0;double ms=0;};
 struct Stats {uint64_t captured=0,captureFull=0,others=0,replayed=0,replayRefused=0,noEnqueue=0,droppedHits=0,samHits=0,samDropped=0,samKept=0,btDropped=0,faults=0;
-    uint64_t aim[5]={},aimStale=0;};   // aim: by shotaim::Verdict (fixed, none, nearer, notRay, tooBig)
+    uint64_t aim[5]={},aimStale=0;uint64_t samWhy[hostiledmg::ReasonCount]={};double samMissM=-1;bool samKnown=false;};   // samWhy: replays on our Sam by hostiledmg::Reason; samMissM: the last hit point's distance from his centre (-1 none)   // aim: by shotaim::Verdict (fixed, none, nearer, notRay, tooBig)
 bool install(discovery::Sampler&,std::string& why);   // pins, five detours, the Sam filter: all or none; idempotent
 bool installed();
 bool uninstall(std::string& why);

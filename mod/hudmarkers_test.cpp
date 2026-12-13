@@ -92,6 +92,9 @@ int main(){
         CHECK(r.due(5,s,0x98,DownIcon,10));r.done(5,s,0x98,DownIcon,10);CHECK(!r.due(5,s,0x98,DownIcon,11));
         s.id=c;CHECK(r.due(5,s,0x98,CaughtIcon,12));
     }
+    // The hook goes in for the shot aim alone, and not for nothing.
+    CHECK(!hookNeeded(false,false,false,false,false,false)&&hookNeeded(false,false,false,false,false,true));
+    CHECK(hookNeeded(true,false,false,false,false,false)&&hookNeeded(false,true,false,false,false,false)&&hookNeeded(false,false,false,false,true,false));
     if(failures){std::fprintf(stderr,"%u hudmarkers oracle failures\n",failures);return 1;}
     std::puts("hudmarkers oracles passed");return 0;
 }

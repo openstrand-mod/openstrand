@@ -153,6 +153,7 @@ void Runtime::tickShots(uint64_t now){
         note(("SHOTS sent "+std::to_string(st.sent)+" heard "+std::to_string(st.heard)+" replayed "+std::to_string(st.replayed)+" refused "+std::to_string(st.refused)+r
             +" dupes "+std::to_string(st.dupes)+" rate-dropped "+std::to_string(st.rateDropped)+"; hits dropped "+std::to_string(s.droppedHits)+", BT reactions "+std::to_string(s.btDropped)
             +", on our Sam dropped "+std::to_string(s.samDropped)
+            +"; on our Sam: landed "+std::to_string(s.samWhy[0])+" not at him "+std::to_string(s.samWhy[1])+" no position for him "+std::to_string(s.samWhy[7])+" off "+std::to_string(s.samWhy[2])+" level "+std::to_string(s.samWhy[3])+" run state "+std::to_string(s.samWhy[4])+" budget "+std::to_string(s.samWhy[5])+" unread "+std::to_string(s.samWhy[6])+", last hit "+(s.samKnown?std::to_string(s.samMissM)+" m from his centre":std::string("never judged"))
             +"; aim re-aimed "+std::to_string(s.aim[0])+" not at a body "+std::to_string(s.aim[1])+" nearer "+std::to_string(s.aim[2])+" not along camera "+std::to_string(s.aim[3])+" too big "+std::to_string(s.aim[4])+" stale "+std::to_string(s.aimStale)+" no camera "+std::to_string(st.aimNoCamera)+"\n").c_str());
         if(config.puppetProbe){
             const auto wire=crowd?crowd->client().counters():ds::broadcast::Counters{};

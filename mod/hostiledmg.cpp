@@ -44,29 +44,29 @@ Out decide(const In& in,Budget& b,double now){
     if(!in.replay||!in.onSam){o.why="not a replay on our Sam";return o;}
 #else
     if(!in.replay){o.why="the game's own damage";return o;}
-    if(!in.onSam){o.verdict=Verdict::drop;o.why="a replay that is not at our Sam";return o;}
+    if(!in.onSam){o.verdict=Verdict::drop;o.reason=ReasonNotSam;o.why="a replay that is not at our Sam";return o;}
 #endif
     o.verdict=Verdict::drop;
 #ifndef MUTANT_HOSTILEDMG_OFF
-    if(!in.hostileOn){o.why="hostile mode is off";return o;}
-    if(!in.facts.optedIn){o.why="hostile mode is off here";return o;}
+    if(!in.hostileOn){o.reason=ReasonOff;o.why="hostile mode is off";return o;}
+    if(!in.facts.optedIn){o.reason=ReasonOff;o.why="hostile mode is off here";return o;}
 #endif
 #ifndef MUTANT_HOSTILEDMG_LEVEL
-    if(in.facts.level!=Level::Full){o.why="hostile damage is stamina only here";return o;}
+    if(in.facts.level!=Level::Full){o.reason=ReasonLevel;o.why="hostile damage is stamina only here";return o;}
 #endif
-    if(!in.facts.hostileRun){o.why="not in a hostile race";return o;}
-    if(!in.facts.running){o.why="the run is not under way";return o;}
-    if(!in.facts.inWorld){o.why="not in the world";return o;}
-    if(in.facts.down){o.why="down or caught";return o;}
+    if(!in.facts.hostileRun){o.reason=ReasonRun;o.why="not in a hostile race";return o;}
+    if(!in.facts.running){o.reason=ReasonRun;o.why="the run is not under way";return o;}
+    if(!in.facts.inWorld){o.reason=ReasonRun;o.why="not in the world";return o;}
+    if(in.facts.down){o.reason=ReasonRun;o.why="down or caught";return o;}
 #ifndef MUTANT_HOSTILEDMG_SAFE_ZONE
-    if(in.facts.safeZone){o.why="in the start or finish zone";return o;}
+    if(in.facts.safeZone){o.reason=ReasonRun;o.why="in the start or finish zone";return o;}
 #endif
     #ifndef MUTANT_HOSTILEDMG_SETTINGS
     const float a=b.take(now,capAmount(in.amount,in.facts.hitCap),in.facts.budget);
 #else
     const float a=b.take(now,capAmount(in.amount));   // the mutant: the server's caps are ignored
 #endif
-    if(!(a>0)){o.why="nothing left in the budget";return o;}
+    if(!(a>0)){o.reason=ReasonBudget;o.why="nothing left in the budget";return o;}
     o.verdict=Verdict::cap;o.amount=a;o.why="lands";return o;}
 uint32_t tackleSlot(bool npc,bool mule){return npc&&mule?SlotTackleMule:SlotTacklePlayer;}
 uint16_t tackleAttack(uint32_t slot){return slot==SlotTackleMule?AttackTackleMule:slot==SlotTacklePlayer?AttackTacklePlayer:uint16_t(0);}

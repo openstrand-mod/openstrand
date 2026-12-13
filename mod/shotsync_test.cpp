@@ -132,6 +132,15 @@ void filtering(){
     samdamage::View unread=v;unread.readable=false;CHECK(samDecision(unread,set,in,b2).verdict==Verdict::drop);
     SamIn safe=in;safe.facts.safeZone=true;CHECK(samDecision(v,set,safe,b2).verdict==Verdict::drop);
     SamIn down=in;down.facts.down=true;CHECK(samDecision(v,set,down,b2).verdict==Verdict::drop);
+    {   // the reason a replay on our Sam did not land (the SHOTS line counts them) and how far the hit was from him
+        uint8_t why=99;double miss=-5;hostiledmg::Budget b3;
+        samDecision(v,set,in,b3,&why,&miss);CHECK(why==hostiledmg::ReasonLanded&&miss>0&&miss<1.5);
+        samDecision(far,set,in,b3,&why,&miss);CHECK(why==hostiledmg::ReasonNotSam&&miss>20);
+        samDecision(v,set,noSam,b3,&why,&miss);CHECK(why==hostiledmg::ReasonNoSam&&miss<0);
+        samDecision(unread,set,in,b3,&why,&miss);CHECK(why==hostiledmg::ReasonUnread);
+        samDecision(v,set,safe,b3,&why,&miss);CHECK(why==hostiledmg::ReasonRun);
+        SamIn stam=in;stam.facts.level=hostiledmg::Level::Stamina;samDecision(v,set,stam,b3,&why,&miss);CHECK(why==hostiledmg::ReasonLevel);
+        SamIn off=in;off.facts.optedIn=false;samDecision(v,set,off,b3,&why,&miss);CHECK(why==hostiledmg::ReasonOff);}
     SamIn late=in;late.now=9000;CHECK(samDecision(v,set,late,b2).verdict==Verdict::keep);                                // the set entry is gone: not a replay
 }
 void sites(){

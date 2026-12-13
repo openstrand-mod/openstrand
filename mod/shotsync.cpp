@@ -181,7 +181,7 @@ AimResult reaim(const float (&ov)[8],const AimView& view,double nowMs){
     r.wrote=true;
 #endif
     return r;}
-samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySet& set,const SamIn& in,hostiledmg::Budget& budget){
+samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySet& set,const SamIn& in,hostiledmg::Budget& budget,uint8_t* reason,double* missM){
     samdamage::Result keep;
     const bool refMatch=set.find(v.ref,in.now)||set.find(v.ctx,in.now);
 #ifdef MUTANT_SHOTSYNC_SAM_REPLAY
@@ -191,13 +191,15 @@ samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySe
 #endif
     samdamage::Result drop;drop.verdict=samdamage::Verdict::drop;
 #ifndef MUTANT_SHOTSYNC_UNREAD
-    if(!v.readable)return drop;
+    if(!v.readable){if(reason)*reason=hostiledmg::ReasonUnread;return drop;}
 #endif
     hostiledmg::In h;h.replay=true;h.hostileOn=in.hostileOn;h.facts=in.facts;h.amount=v.amount;
     double c[3]={};
     if(in.haveSam)hostiledmg::samCentre(in.samRoot,c);
     h.onSam=in.haveSam&&hostiledmg::hitIsSams(v.hit,c);
+    if(missM)*missM=in.haveSam?std::sqrt((v.hit[0]-c[0])*(v.hit[0]-c[0])+(v.hit[1]-c[1])*(v.hit[1]-c[1])+(v.hit[2]-c[2])*(v.hit[2]-c[2])):-1;
     const auto o=hostiledmg::decide(h,budget,in.now);
+    if(reason)*reason=(!in.haveSam&&o.reason==hostiledmg::ReasonNotSam)?uint8_t(hostiledmg::ReasonNoSam):o.reason;
     if(o.verdict==hostiledmg::Verdict::cap){samdamage::Result k;k.amount=o.amount;return k;}
     return o.verdict==hostiledmg::Verdict::keep?keep:drop;}
 #ifdef _WIN32
@@ -218,7 +220,7 @@ std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
 std::mutex samLock;hostiledmg::Budget gBudget;
 std::atomic<uint32_t> gFacts{0};std::atomic<float> gHitCap{hostiledmg::AmountCap},gBudgetCap{hostiledmg::BudgetPerWindow};
 std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged=0;
-std::atomic<uint64_t> nAim[5]={},nAimStale{0};
+std::atomic<uint64_t> nAim[5]={},nAimStale{0};std::atomic<uint64_t> nSamWhy[hostiledmg::ReasonCount]={};std::atomic<double> gMiss{-1};std::atomic<bool> gMissKnown{false};
 std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nBt{0};
 thread_local bool tReplaying=false,tHitReplay=false,tEnqueued=false;
 thread_local Prepared tPrep;thread_local uint64_t tRefs[shotrules::SetRefs]={};thread_local unsigned tN=0;
@@ -302,7 +304,7 @@ samdamage::Result samFilter(const samdamage::View& v){
     const uint64_t sam=gSam.load(std::memory_order_relaxed);
     if(sam&&readSafe(sam+EntityRoot,in.samRoot,sizeof in.samRoot)&&std::isfinite(in.samRoot[0])&&std::isfinite(in.samRoot[1])&&std::isfinite(in.samRoot[2]))in.haveSam=true;
     samdamage::Result r;
-    {std::lock_guard<std::mutex> l(setLock);std::lock_guard<std::mutex> b(samLock);if(!gSet)return {};r=samDecision(v,*gSet,in,gBudget);}
+    {std::lock_guard<std::mutex> l(setLock);std::lock_guard<std::mutex> b(samLock);if(!gSet)return {};uint8_t why=0;double miss=-2;r=samDecision(v,*gSet,in,gBudget,&why,&miss);if(r.verdict==samdamage::Verdict::drop||why||r.amount>=0){nSamWhy[why<hostiledmg::ReasonCount?why:0].fetch_add(1,std::memory_order_relaxed);}if(miss>-2){gMiss.store(miss,std::memory_order_relaxed);gMissKnown.store(true,std::memory_order_relaxed);}}
     return r;}
 }
 Reader liveReader(){return readSafe;}
@@ -357,7 +359,7 @@ bool replay(const Prepared& p,uint64_t who,std::string& why){
     gLastReplay.store(t,std::memory_order_relaxed);nReplayed.fetch_add(1,std::memory_order_relaxed);return true;}
 Stats stats(){
     Stats s;s.captured=nCaptured;s.captureFull=nFull;s.others=nOthers;s.replayed=nReplayed;s.replayRefused=nRefused;s.noEnqueue=nNoEnq;s.droppedHits=nDropped;
-    s.samDropped=samdamage::dropped(0);s.btDropped=nBt;for(int i=0;i<5;++i)s.aim[i]=nAim[i];s.aimStale=nAimStale;return s;}
+    s.samDropped=samdamage::dropped(0);s.btDropped=nBt;for(int i=0;i<5;++i)s.aim[i]=nAim[i];s.aimStale=nAimStale;for(int i=0;i<hostiledmg::ReasonCount;++i)s.samWhy[i]=nSamWhy[i];s.samMissM=gMiss.load(std::memory_order_relaxed);s.samKnown=gMissKnown.load(std::memory_order_relaxed);return s;}
 #else
 Reader liveReader(){return {};}
 double clock(){return 0;}
