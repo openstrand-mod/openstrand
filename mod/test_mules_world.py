@@ -21,6 +21,7 @@ from mutants import parallel
 
 ROOT=Path(__file__).resolve().parent
 KEYS=(11,12,13,14)
+SETTLE_BACK_S=180   # the camp's hold and flap window (see the hand-back leg); usually 3 s
 oracle=oracle_for('mules-world')
 def at(g,key):
     out=(c.c_double*3)();oracle(g.lib.mod_test_mule_at(key,out)==1,('no such MULE',g.name,key));return tuple(out)
@@ -99,6 +100,11 @@ def world_mules(library,world):
             # processing her far place from the leg above; when it reaches him he lets the camp go and takes it again,
             # and every epoch moves. Wait for both the hand-back and a stable epoch set (the same epochs for a whole
             # second of ticks): a re-take after a same-epoch tie is held by the camp's flap window, up to a minute.
+            # When Bob's game was slow to see her far place (a loaded machine), both games take the camp unheld at one epoch and Ann's
+            # wins the tie; Bob then takes each member back only after the camp's 15 s hold and not while its two hand-overs of the last
+            # minute flag it as flapping (authority_camp.h HoldMs, FlipWindowMs, FlipMax). That ends in about two minutes (121.7 s in a
+            # measured run, with Bob's game left unpumped for 3 s to force it; the camp stays agreed in both games meanwhile, one holder
+            # per member), so the wait is longer than the usual 3 s the leg takes and a run that is not slowed still ends at once.
             a.place((192,40,0))
             settle={'epochs':None,'ticks':0}
             def back():
@@ -106,7 +112,7 @@ def world_mules(library,world):
                 if bobs() and cur==settle['epochs']:settle['ticks']+=1
                 else:settle['epochs'],settle['ticks']=cur,0
                 return bobs() and settle['ticks']>=100
-            oracle(run(games,75,back),('the camp did not settle back to Bob with Ann asleep',[(k,state(a,k),state(b,k)) for k in KEYS],b.log()[-1500:]))
+            oracle(run(games,SETTLE_BACK_S,back),('the camp did not settle back to Bob with Ann asleep',[(k,state(a,k),state(b,k)) for k in KEYS],b.log()[-1500:]))
             # Leave the actors' KeepM (140 m), but stay within Bob's OtherM (250 m): only Ann retires the keys.
             # Beyond OtherKeepM (280 m) BOTH games stop following, so there is no active epoch left to test.
             epochs={k:state(b,k)['epoch'] for k in KEYS}
