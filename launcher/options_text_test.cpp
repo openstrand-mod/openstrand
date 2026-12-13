@@ -99,7 +99,7 @@ int main(int argc,char** argv){
     keys.insert(launcher::advice::DefaultsKey);   // written by the one-time upgrade of the defaults (advice.h)
     add(launcher::playflow::hostPairs(launcher::playflow::HostSettings{}));
     {   // the job queue and the challenge write their own keys into the file's text
-        auto ini=launcher::jobs::remember("",launcher::jobs::Queue{"p","s","m"});
+        auto ini=launcher::jobs::remember("",launcher::jobs::Queue{"p","s","m",""});
         ini=launcher::challenges::choose(ini,"");
         for(auto& k:matches(ini,std::regex(R"(\n?([a-z_]+)=)")))keys.insert(k);
     }

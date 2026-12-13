@@ -88,6 +88,26 @@ int main(int argc,char** argv){
     s.jobActions="";require_exit_msg(refuses([&]{launcher::config(s);}),"unknown policy fails closed");s.jobActions="boss";
     auto hostile=job;hostile.modes.push_back(j::Mode::Hostile);
     require_exit_msg(!jb::refused(hostile,rules,j::Mode::Hostile).empty(),"server hostile opt-in");
+    {   // hostile_damage: the level a player opts in to is the one the server says now; another asks again; it reaches the mod's config as his consent
+        auto hp=policy();for(auto& s:hp.settings){if(s.key=="hostile")s.value="on";if(s.key=="jobs")s.value="everyone";}
+        auto level=[&](const char* v,const char* words){auto x=hp;if(v)x.settings.push_back({"hostile_damage",v,"stamina",words});return x;};
+        auto stamina=level("stamina","Hostile mode, stamina only: a hit costs stamina at most, never blood or cargo.");auto full=level("full","Hostile mode, full damage: gunfire costs blood.");
+        auto rs=jb::rules(stamina),rf=jb::rules(full),ro=jb::rules(hp),rx=jb::rules(level("lethal","?"));
+        require_exit_msg(rs.damage=="stamina"&&rf.damage=="full"&&ro.damage=="stamina"&&rx.damage.empty(),"the level: stamina, full, an older server's silence is stamina, an unknown level is none");
+        require_exit_msg(rs.damageText.find("never blood")!=std::string::npos&&rf.damageText.find("costs blood")!=std::string::npos,"the server's own words for the level reach the Jobs tab");
+        require_exit_msg(jb::refused(hostile,rf,j::Mode::Hostile).empty()&&!jb::refused(hostile,rx,j::Mode::Hostile).empty(),"an unknown level queues no hostile race");
+        require_exit_msg(jb::modeLabel(j::Mode::Hostile,rs).find("stamina only")!=std::string::npos&&jb::modeLabel(j::Mode::Hostile,rf).find("full damage")!=std::string::npos&&jb::modeLabel(j::Mode::Race,rf)=="Race","the mode names the level before the player opts in");
+        jb::Detail hd;hd.job=hostile;hd.paste=j::encodePaste(hostile);
+        auto qs=jb::queue(hd,rs,j::Mode::Hostile);auto qf=jb::queue(hd,rf,j::Mode::Hostile);
+        require_exit_msg(qs.damage=="stamina"&&qf.damage=="full"&&jb::queue(hd,rf,j::Mode::Race).damage.empty(),"the queue records the level opted in to, for a hostile race only");
+        auto ini=jb::remember("",qf);require_exit_msg(jb::remembered(ini).damage=="full"&&jb::remembered(jb::remember(ini,{})).damage.empty(),"the level is kept with the queue and cleared with it");
+        launcher::Session s;s.group=launcher::Group::Host;s.playerId=77;s.noticeToken="Ab12cd34";st::usePolicy(s,stamina);jb::use(s,qs);
+        auto cfg=mod::parseConfig(launcher::config(s));require_exit_msg(cfg.hostile&&cfg.hostileDamage=="stamina"&&cfg.jobMode=="hostile","opted in under stamina: the mod gets that consent");
+        st::usePolicy(s,full);require_exit_msg(refuses([&]{launcher::config(s);}),"opted in under stamina: a server now on full asks again");
+        jb::use(s,qf);cfg=mod::parseConfig(launcher::config(s));require_exit_msg(cfg.hostile&&cfg.hostileDamage=="full","opted in under full: the mod gets that consent");
+        st::usePolicy(s,stamina);require_exit_msg(refuses([&]{launcher::config(s);}),"opted in under full: the server changed to stamina, asks again");
+        jb::use(s,{qs.paste,qs.server,"hostile",""});st::usePolicy(s,stamina);require_exit_msg(refuses([&]{launcher::config(s);}),"a queue from before the level was recorded asks again");
+    }
     auto onlyRace=job;onlyRace.modes={j::Mode::Race};require_exit_msg(!jb::refused(onlyRace,rules,j::Mode::Coop).empty(),"job must offer selected mode");
     auto trap=job;j::Trigger t;t.id="trap";j::Action a;a.kind=j::ActionKind::BossTrap;a.boss="octopus";t.actions={a};trap.triggers={t};
     auto low=rules;low.actions=j::Tier::Message;require_exit_msg(!jb::refused(trap,low,j::Mode::Coop).empty(),"action tier protection");

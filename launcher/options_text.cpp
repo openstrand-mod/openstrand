@@ -89,6 +89,7 @@ const std::vector<Option> base{
     {"","queued_job","Queued job","The job your next game on a group server starts. It is cleared once the game has started.",W::NextGame,H::Me,S::InDevelopment},
     {"","queued_job_server","Server of the queued job","The server the queued job was chosen on. The job starts only there.",W::NextGame,H::Me,S::InDevelopment},
     {"","queued_job_mode","Mode of the queued job","How the queued job is played: together, as a race or as a hostile race.",W::NextGame,H::Me,S::InDevelopment},
+    {"","queued_job_damage","Damage you opted in to","For a queued hostile race: how hard runners can hurt each other, as the server's rule said when you queued it (stamina only, or full damage). A server that says another asks you again.",W::NextGame,H::Me,S::InDevelopment},
     // ---- Settings
     {"GamePath","game","Game folder","The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered.",W::NextStart,H::Me,S::Plain},
     {"OthersDrawn","others_drawn","Other players shown","How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map.",W::NextGame,H::Me,S::Plain},

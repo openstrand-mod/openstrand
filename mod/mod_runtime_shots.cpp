@@ -31,7 +31,7 @@ void Runtime::tickShots(uint64_t now){
     ss::setCapture(online);
     // Hostile mode's facts for the damage filter on our Sam: the filter drops every replayed hit unless hostile mode is on here.
     {mod::hostiledmg::Facts f;bool on=false;
-     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;}
+     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;}
      ss::setHostile(on,f);}
     const auto rd=ss::liveReader();
     double me[3]={},myRoot[3]={};float myYaw=0;const bool haveMe=bodyAt(*sampler,anchor.entity,myRoot,myYaw);

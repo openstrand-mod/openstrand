@@ -1314,7 +1314,8 @@ libraries, no `innerHTML`). For contributors (engineering reference). It makes t
 
 Hostile mode is the competitive job mode with contact: a job that lists `hostile` among its modes can be run as a **hostile race**. It is a race (independent
 progress, the server's referee and boards) started together, in which a runner may **shove** a rival standing within
-3 m. A shove costs stamina; an optional battery drain costs battery charge. Code: `mod/hostile.h/.cpp` (pure), the glue in
+3 m. A shove costs stamina; an optional battery drain costs battery charge. How much else hurts is the server's rule `hostile_damage`
+([Damage levels](#damage-levels)). Code: `mod/hostile.h/.cpp` (pure), the glue in
 `mod/jobrunner.h/.cpp` and `mod.cpp`, the relay in `world/relay.cpp`, the referee in `world/jobs.cpp`.
 
 ### Consent and gates
@@ -1326,7 +1327,9 @@ Off by default at every layer. A shove lands only when every gate below passes.
 | The job | `hostile` among its `modes` (never a default) | not listed |
 | The server | policy `hostile` (`on`, `off`), in every preset | `off` |
 | The server | policy `friendly_fire`: shoves between friends | `off` |
+| The server | policy `hostile_damage` (`stamina`, `full`) and the caps `hostile_hit_cap`, `hostile_budget` | `stamina` |
 | The shoved player's game | config `hostile` (also off in test mode); with `job_token`, the server's `hostile` too | off |
+| The shoved player's game | config `hostile_damage`: the level this player opted in to; a server above it switches his hostile mode off | `stamina` |
 | The run | loaded in mode `hostile`, started together (a convoy id), under way | |
 
 **The server's relay** (HostileHit 116, HostileAck 117, HostileBattery 118; `core/broadcast.h`) passes a shove only while `hostile` is on,
@@ -1350,6 +1353,24 @@ test mode's checked writer (the game thread, the porter readable, no game event,
 refills stamina by itself. A shove never writes blood, cargo, the save or anything that can kill: no death, no voidout.
 While a hostile race runs, `group_voidouts` neither says nor adds craters (held until the run ends). The shoved player
 reads "NAME shoved you."; the shover "Your shove landed on NAME." (only after the answer).
+
+### Damage levels
+
+The server's rule `hostile_damage` says how hard runners of a hostile race can hurt each other. It applies only to opted-in runners
+of one hostile race, and every gate above still applies on the victim's side (both opted in, a hostile run under way, not in the
+start or finish zone, not down, the server rule on).
+
+| Level | What it costs | Default |
+|---|---|---|
+| `stamina` | A shove costs stamina (above). No blood, no cargo. Gunfire between players does nothing: the victim's game drops the replayed hit and does not turn it into a stamina cost, because the stamina path belongs to the shove's gate (serial, immunity, answer) and a replayed bullet has none of those. | yes |
+| `full` | Replayed gunfire ([shot-sync.md](shot-sync.md#hostile-damage-on-our-sam)) and strikes cost blood, each hit at most `hostile_hit_cap` (default 100), all hits on one player together at most `hostile_budget` (default 150) in a second. The shove still costs stamina. Cargo is never damaged by players. | no |
+
+A player sees the level before he opts in: the Jobs tab names it in the mode (**Hostile: stamina only**, **Hostile: full damage**) and
+shows the server's own words for the rule. Queuing the mode is the opt-in, and it is for that level: the launcher keeps it with the
+queued job (`queued_job_damage`) and writes it as the config key `hostile_damage`. A launch on a server whose rule is now another
+level refuses with a reason and asks the player to queue again. In the game, a server whose level is above the player's
+`hostile_damage` switches his hostile mode off (the job does not load as hostile), and an older server that does not say the level
+is `stamina`. The consent never carries over to another server: the queue is bound to one server already.
 
 ### The shove
 
@@ -1409,7 +1430,7 @@ are not left out of the near cap in a crowd (his choice of who he is shown still
 
 ### The server
 
-`GET …/coop/jobs` `policy` has `hostile`. `job-run-start` with mode `hostile` is refused (403) while `hostile` is off,
+`GET …/coop/jobs` `policy` has `hostile`, `hostile_damage`, `hostile_hit_cap` and `hostile_budget`. `job-run-start` with mode `hostile` is refused (403) while `hostile` is off,
 for a job without that mode, and without a convoy id (a hostile race starts together). The run is refereed and ranked
 as a race; `GET jobs?mode=hostile` lists the jobs with the mode.
 
@@ -1425,7 +1446,7 @@ the real `openstrand-server` with `hostile=on`: both actions, the shared immunit
 score and the board's rows; a mutant build that drains stamina for a battery drain must fail it); `unit.cpp`
 (`CONFIG_HOSTILE_DEFAULT_ON`); `world/broadcast_test.cpp` (`RELAY_HOSTILE_POLICY`, `RELAY_HOSTILE_RATE`,
 `RELAY_HOSTILE_CONVOY`, `RELAY_HOSTILE_REACH`, `RELAY_HOSTILE_FRIENDS`, `RELAY_HOSTILE_ACTION`, `RELAY_NEAR_CONVOY`);
-`world/policy_test.cpp` (`POLICY_HOSTILE_DEFAULT`); `world/jobs_test.cpp` (`JOB_HOSTILE_POLICY`, `JOB_HOSTILE_ALONE`,
+`world/policy_test.cpp` (`POLICY_HOSTILE_DEFAULT`, `POLICY_DAMAGE_DEFAULT`); `mod/samdamage_test.cpp` (`HOSTILEDMG_LEVEL`, `HOSTILEDMG_CONSENT`, `HOSTILEDMG_SETTINGS`); `launcher/jobboard_test.cpp` (`JOBS_DAMAGE_ASK_AGAIN`); `world/jobs_test.cpp` (`JOB_HOSTILE_POLICY`, `JOB_HOSTILE_ALONE`,
 `JOB_SCORE_BOUNDS`, `JOB_HOSTILE_RULES`); `make -C world hostile-test` runs the server's hostile checks alone.
 
 ### Limits
@@ -1435,5 +1456,5 @@ score and the board's rows; a mutant build that drains stamina for a battery dra
 - A shove is a key or command, not the game's tackle: other players' bodies have no collision or damage component.
 - Unknown: what the game shows when the battery drops this way, and how fast it recharges.
 - The battery drain has no key: `puppet.job battery` only.
-- The launcher's Jobs tab sets `hostile` for a queued hostile job; there is no separate launcher switch.
+- The launcher's Jobs tab sets `hostile` and `hostile_damage` for a queued hostile job; there is no separate launcher switch.
 - Not done: a default key, cargo knocked off, blocking, hostile runs over a link.

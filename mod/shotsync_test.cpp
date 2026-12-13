@@ -124,7 +124,7 @@ void filtering(){
     SamIn noDummy=in;noDummy.dummy=0;CHECK(samDecision(v,set,noDummy,b).verdict==Verdict::keep);
     // a replay with hostile mode off: dropped
     CHECK(samDecision(v,set,in,b).verdict==Verdict::drop);
-    in.hostileOn=true;in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;
+    in.hostileOn=true;in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;in.facts.level=hostiledmg::Level::Full;
     auto k=samDecision(v,set,in,b);CHECK(k.verdict==Verdict::keep&&k.amount==hostiledmg::AmountCap);                    // lands, capped
     samdamage::View ctx=v;ctx.ref=0;ctx.ctx=0xAAA0;CHECK(samDecision(ctx,set,in,b).verdict==Verdict::keep);               // matched by its context
     hostiledmg::Budget b2;samdamage::View far=v;far.hit[0]=40;CHECK(samDecision(far,set,in,b2).verdict==Verdict::drop);  // not at our Sam

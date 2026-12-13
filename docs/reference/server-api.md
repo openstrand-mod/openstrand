@@ -862,7 +862,7 @@ digest** (renaming a job keeps its board, moving a checkpoint starts a new one),
 ended) and their events and tracks. It reads a job only through the mod's own core (`mod/jobs.h`: the parser, the canonical form, the digest, the
 `DSJ1-` paste string, the `DJT1-` track and the `Runner` that replays it), so a game and the server never disagree on
 what a job says. A route challenge's `DSR1-` line publishes as a one-stage job; the challenges stay as they are. Policy:
-`jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile` ([server rules](../hosting/server-rules.md)).
+`jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` ([server rules](../hosting/server-rules.md)).
 
 Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 
@@ -883,7 +883,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 <a id="job-call-fields"></a>Details of the calls:
 
 - **`jobs`:** each entry has id, version, digest, name, text, the author's name, modes, team, tier, traps, length, runs,
-  likes and the best three; `policy` has `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`.
+  likes and the best three; `policy` has `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`, `hostile_damage`, `hostile_hit_cap` and `hostile_budget` (an older server has none of the last three: `stamina`).
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.
 - **`job-token`:** runs and likes for that player, publishing too when `publish` is true (opt-in); the notice token's
   lifetimes; never accepted for anything else. The game sends it as the header `X-Coop-Job-Token`.

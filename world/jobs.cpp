@@ -69,7 +69,7 @@ bool inside(const Value& zone,const std::array<double,3>& at){
 std::string key(const std::string& id,const std::string& digest){return id+":"+digest;}
 // What a runner and the launcher are told of this server's rules for jobs (the mod's config job_actions and job_saves,
 // and whether its arena fallback may run here).
-Value policyView(const Policy& p){auto v=Value::object();v.set("jobs",p.jobs);v.set("job_actions",p.jobActions);v.set("job_saves",p.jobSaves);v.set("job_fallback",p.jobFallback);v.set("job_board",p.jobBoard);v.set("hostile",p.hostile);return v;}
+Value policyView(const Policy& p){auto v=Value::object();v.set("jobs",p.jobs);v.set("job_actions",p.jobActions);v.set("job_saves",p.jobSaves);v.set("job_fallback",p.jobFallback);v.set("job_board",p.jobBoard);v.set("hostile",p.hostile);v.set("hostile_damage",p.hostileDamage);v.set("hostile_hit_cap",p.hostileHitCap);v.set("hostile_budget",p.hostileBudget);return v;}
 // A race or a hostile race: independent progress, the referee's stamps rank it.
 bool racing(const std::string& mode){return mode=="race"||mode=="hostile";}
 // Owner decision: a public server's race boards rank only relay-verified runs; a friends server shows every run.

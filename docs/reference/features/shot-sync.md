@@ -40,8 +40,11 @@ this world sees it:
 ## Hostile damage on our Sam
 
 A replay that hits our Sam reaches the Sam's `MsgDamage` handler (a detour on `0x271BC00` with observers and filters). Its filter drops the
-message unless hostile mode is on here (config `hostile`, the server's policy and a hostile run) and then keeps it with the amount capped at 100
-per hit and 150 per second, never while down, outside the world, or in the start and finish zones; the hit point must be our Sam's. Our game
+message unless hostile mode is on here (config `hostile`, the server's policy and a hostile run) **and the server's rule `hostile_damage` is `full`**
+with this player's consent covering it ([damage levels](jobs.md#damage-levels)). Under `stamina`, the default, every replayed hit on our Sam is
+dropped and gunfire at another player costs nothing: the stamina path is the shove's, with its own serial and immunity, which a replayed bullet
+does not have. Under `full` it keeps the hit with the amount capped at the server's `hostile_hit_cap` (default 100) per hit and `hostile_budget`
+(default 150) per second, never while down, outside the world, or in the start and finish zones; the hit point must be our Sam's. Our game
 decides and applies it. The game's own damage (MULEs, falls, the game's vehicles) is never touched.
 
 Vehicle tackles (`VehicleTackle` 0x157 into slot +0x9E0, `VehicleTacklePlayer` 0x158 into +0xA00) have their slot and attack rules in

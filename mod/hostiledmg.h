@@ -8,23 +8,34 @@
 // not know to be a replay. The game's own damage (MULEs, falls, vehicles it drives) always passes untouched.
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <string>
 namespace mod::hostiledmg {
-constexpr float AmountCap=100.0f;               // one hit never takes more than this (the game's own tackle knock-down amount)
-constexpr float BudgetPerWindow=150.0f;         // all hostile hits together in BudgetWindowMs
+// How hard players can hurt each other: the server's rule hostile_damage. Stamina (what players were promised): a hit costs stamina
+// at most, never blood or cargo; replayed gunfire does nothing, because its damage message is dropped and the stamina path belongs to
+// the shove and to the strikes the victim's game decides itself. Full: replayed gunfire and strikes cost blood, within the caps below.
+enum class Level : uint8_t { Stamina, Full };
+const char* levelName(Level);
+std::optional<Level> levelOf(const std::string&);   // "stamina", "full"; nullopt for anything else (an older server's silence is the caller's: stamina)
+// The level a player's consent allows: consent to full covers both; consent to stamina covers stamina only.
+bool covers(Level consent,Level server);
+constexpr float AmountCap=100.0f;               // the default of the server's hostile_hit_cap: one hit never takes more than this (the game's own tackle knock-down amount)
+constexpr float BudgetPerWindow=150.0f;         // the default of hostile_budget: all hostile hits together in BudgetWindowMs
 constexpr double BudgetWindowMs=1000.0;
 constexpr double SamRadiusM=1.5,SamCentreUpM=1.0;   // a hit point is our Sam's within SamRadiusM of his root plus SamCentreUpM
-float capAmount(float amount);                  // NaN, negative and infinite become 0; above AmountCap becomes AmountCap
+float capAmount(float amount,float cap=AmountCap);   // NaN, negative and infinite become 0; above the cap (a non-finite or non-positive cap is the default) becomes the cap
 void samCentre(const double (&root)[3],double (&out)[3]);
 bool hitIsSams(const double (&hit)[3],const double (&centre)[3]);   // false for a non-finite point
 class Budget {
 public:
     // The part of `amount` still allowed in the window ending at now (0 once it is used up). A clock that went back starts over.
-    float take(double now,float amount);
+    float take(double now,float amount,float limit=BudgetPerWindow);
     void reset(){start_=-1e18;used_=0;}
 private:
     double start_=-1e18;float used_=0;
 };
-struct Facts {bool optedIn=false,hostileRun=false,running=false,inWorld=false,down=false,safeZone=false;};
+struct Facts {bool optedIn=false,hostileRun=false,running=false,inWorld=false,down=false,safeZone=false;
+    Level level=Level::Stamina;float hitCap=AmountCap,budget=BudgetPerWindow;};   // the server's hostile_damage, hostile_hit_cap and hostile_budget (once it said them)
 enum class Verdict : uint8_t { keep, drop, cap };
 struct In {
     bool replay=false;      // the hit's bullet (or tackle) is a replay of another player's

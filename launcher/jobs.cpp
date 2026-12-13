@@ -30,7 +30,20 @@ bool answer(const strand::Target& t,const strand::Transport& io,const std::strin
 }
 format::Mode readMode(const std::string& s){if(s=="coop")return format::Mode::Coop;if(s=="race")return format::Mode::Race;if(s=="hostile")return format::Mode::Hostile;bad("Choose convoy, race or hostile mode.");}
 }
-Rules rules(const strand::Policy& p){return {p.server,format::tierOf(p.value("job_actions")),p.value("job_saves")=="on",p.value("job_fallback")=="on",p.value("job_board")=="on",p.value("hostile")=="on"};}
+std::string damageOf(const strand::Policy& p){
+    const auto v=p.value("hostile_damage");
+    if(v.empty())return "stamina";
+    if(v!="stamina"&&v!="full")bad("This server's hostile_damage rule is not one this launcher knows.");
+    return v;}
+Rules rules(const strand::Policy& p){
+    Rules r{p.server,format::tierOf(p.value("job_actions")),p.value("job_saves")=="on",p.value("job_fallback")=="on",p.value("job_board")=="on",p.value("hostile")=="on","stamina",{}};
+    try{r.damage=damageOf(p);}catch(const std::exception&){r.damage="";}   // an unknown level queues nothing hostile
+    for(auto& s:p.settings)if(s.key=="hostile_damage")r.damageText=s.text;
+    return r;}
+std::string modeLabel(format::Mode m,const Rules& r){
+    if(m==format::Mode::Coop)return "Convoy";
+    if(m==format::Mode::Race)return "Race";
+    return r.damage=="full"?"Hostile: full damage (gunfire and hits cost blood)":"Hostile: stamina only";}
 std::string refused(const format::Job& j,const Rules& r,format::Mode m){
 #ifndef MUTANT_JOBS_POLICY_TIER
     if(!r.actions||format::tier(j)>*r.actions)return "This server's job_actions rule forbids this job's actions.";
@@ -44,6 +57,7 @@ std::string refused(const format::Job& j,const Rules& r,format::Mode m){
 #ifndef MUTANT_JOBS_POLICY_HOSTILE
     if(m==format::Mode::Hostile&&!r.hostile)return "This server's hostile rule forbids hostile mode.";
 #endif
+    if(m==format::Mode::Hostile&&r.damage!="stamina"&&r.damage!="full")return "This server's hostile_damage rule is not one this launcher knows.";
 #ifndef MUTANT_JOBS_MODE
     if(!j.has(m))return "This job does not offer that mode.";
 #endif
@@ -117,11 +131,11 @@ bool like(const strand::Target& t,const strand::Transport& io,const std::string&
 Queue queue(const Detail& d,const Rules& r,format::Mode m){
     auto checked=imported(d.paste);auto why=refused(checked.job,r,m);if(!why.empty())bad(why);
     if(r.server.empty())bad("Read this server's job rules first.");
-    return {checked.paste,r.server,format::modeName(m)};
+    return {checked.paste,r.server,format::modeName(m),m==format::Mode::Hostile?r.damage:std::string()};
 }
-Queue remembered(const std::string& ini){return {strand::iniGet(ini,"launcher","queued_job"),strand::iniGet(ini,"launcher","queued_job_server"),strand::iniGet(ini,"launcher","queued_job_mode")};}
-std::string remember(const std::string& ini,const Queue& q){auto s=strand::iniSet(ini,"launcher","queued_job",q.paste);s=strand::iniSet(s,"launcher","queued_job_server",q.server);return strand::iniSet(s,"launcher","queued_job_mode",q.mode);}
-void use(Session& s,const Queue& q){s.queuedJob=q.paste;s.queuedJobServer=q.server;s.queuedJobMode=q.mode;s.playJobs=!q.paste.empty();}
+Queue remembered(const std::string& ini){return {strand::iniGet(ini,"launcher","queued_job"),strand::iniGet(ini,"launcher","queued_job_server"),strand::iniGet(ini,"launcher","queued_job_mode"),strand::iniGet(ini,"launcher","queued_job_damage")};}
+std::string remember(const std::string& ini,const Queue& q){auto s=strand::iniSet(ini,"launcher","queued_job",q.paste);s=strand::iniSet(s,"launcher","queued_job_server",q.server);s=strand::iniSet(s,"launcher","queued_job_damage",q.damage);return strand::iniSet(s,"launcher","queued_job_mode",q.mode);}
+void use(Session& s,const Queue& q){s.queuedJob=q.paste;s.queuedJobServer=q.server;s.queuedJobMode=q.mode;s.queuedJobDamage=q.damage;s.playJobs=!q.paste.empty();}
 std::string launched(const std::string& ini,const Session& s,bool started){
 #ifndef MUTANT_JOBS_QUEUE_CONSUME
     if(!started||s.group==Group::None||!s.playJobs)return ini;
@@ -139,9 +153,14 @@ std::string configKeys(const Session& s){
 #ifndef MUTANT_JOBS_QUEUE_SERVER
     if(s.group==Group::None||s.jobRulesServer.empty()||s.queuedJobServer!=s.jobRulesServer)bad("The queued job belongs to another server. Clear it in Jobs or join that server.");
 #endif
-    Rules r{s.jobRulesServer,format::tierOf(s.jobActions),s.jobSaves,s.jobFallback,s.jobBoard,s.jobHostile};
-    auto q=queue(imported(s.queuedJob),r,readMode(s.queuedJobMode));
-    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);keys.set("hostile",q.mode=="hostile");
+    Rules r{s.jobRulesServer,format::tierOf(s.jobActions),s.jobSaves,s.jobFallback,s.jobBoard,s.jobHostile,s.jobHostileDamage,{}};
+    const auto mode=readMode(s.queuedJobMode);
+    auto q=queue(imported(s.queuedJob),r,mode);
+#ifndef MUTANT_JOBS_DAMAGE_ASK_AGAIN
+    // The player opted in to one level of hostile damage: a server (or a later change of its rule) that says another asks again.
+    if(mode==format::Mode::Hostile&&s.queuedJobDamage!=r.damage)bad("This server's hostile damage is now "+r.damage+", not "+(s.queuedJobDamage.empty()?std::string("what you queued the job under"):s.queuedJobDamage)+". Queue the job again to opt in to it.");
+#endif
+    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);keys.set("hostile",q.mode=="hostile");if(q.mode=="hostile")keys.set("hostile_damage",q.damage);
     if(!s.publishJobs){keys.set("jobs",true);if(!s.jobToken.empty())keys.set("job_token",s.jobToken);}
 #ifdef MUTANT_JOBS_QUEUE_DROPPED
     keys.set("job","");

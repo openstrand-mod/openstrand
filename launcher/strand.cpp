@@ -171,7 +171,7 @@ void usePolicy(Session& s,const Policy& p){
 #endif
     {auto f=advice::follow(p.value("play_style"),advice::Set{s.choices,s.quickChat});s.choices=f.choices;s.quickChat=f.quickChat;}
     s.jobRulesServer=p.server;s.jobActions=p.value("job_actions");s.jobSaves=p.value("job_saves")=="on";
-    s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";
+    s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";s.jobHostileDamage=p.value("hostile_damage").empty()?"stamina":p.value("hostile_damage");
 #ifndef MUTANT_STRAND_TEST_MODE
     s.serverTestMode=p.value("test_mode")=="on";
 #else

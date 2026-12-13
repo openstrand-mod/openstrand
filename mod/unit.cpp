@@ -631,6 +631,10 @@ int main() {
         assert(!mod::parseConfig(withKeys(probe,"\"jobs\":true")).hostile&&!t.hostile&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostile);
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_key\":71")).hostileKey==71);
         assert(refused(withKeys(probe,"\"hostile\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_key\":71"))&&refused(withKeys(probe,"\"jobs\":true,\"job_mode\":\"hostile\"")));
+        // hostile_damage: the level of hurt this player opted in to; stamina by default, it needs hostile, anything else is refused.
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostileDamage=="stamina"&&!mod::parseConfig(probe).hostile);
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_damage\":\"full\"")).hostileDamage=="full");
+        assert(refused(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_damage\":\"lethal\""))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_damage\":\"full\"")));
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
         assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));
         // The job board's own key (jobboard.h): 0 by default (F7 only); it needs jobs.

@@ -4,6 +4,7 @@
 // mod's own handlers (the lines the debug menu posts, commands.h) with its numbers checked against the menu's bounds, and
 // is posted only when its gates pass: the tier the server allows, save-writing actions, the fallback switch, the handler
 // being on here, the porter in the world, and a rate. Pure: no game.
+#include "hostiledmg.h"
 #include "jobs.h"
 #include <cstdint>
 #include <map>
@@ -43,7 +44,10 @@ struct Facts {
     bool spawner=false;                     // the open-world spawner commands are in this build (spawners.h: catcherat, mulereinforce)
     bool arenaBosses=false;                 // job_arena_bosses: a titan or whale trap may load its arena and fight here (bosstrap.h)
     bool cargoCommands=false;               // puppet_probe: the cargo command file's handlers run here
-    bool hostile=false;                     // a hostile race may be loaded: the config's `hostile` and, once it said, the server's
+    bool hostile=false;                     // a hostile race may be loaded: the config's `hostile` and, once it said, the server's (and this player's consent covers its hostile_damage)
+    hostiledmg::Level hostileConsent=hostiledmg::Level::Stamina;   // the config's hostile_damage: the level this player opted in to
+    hostiledmg::Level hostileLevel=hostiledmg::Level::Stamina;     // the level that applies: the server's, once it said, only when the consent covers it
+    float hostileHitCap=hostiledmg::AmountCap,hostileBudget=hostiledmg::BudgetPerWindow;   // the server's hostile_hit_cap and hostile_budget
     bool inWorld=false,inEvent=false,down=false;
 };
 class Gate {

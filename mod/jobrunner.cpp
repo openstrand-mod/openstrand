@@ -99,7 +99,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #ifndef MUTANT_HOSTILE_SCORE_RESET
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
 #endif
-    hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;
+    hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;
     order_=OrderWatch();orderTold_="-";dry_=false;started_=false;
     if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
     say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."));
@@ -393,7 +393,7 @@ void Glue::fallTick(const jobs::Sample& s,uint64_t now){
 }
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
-    last_=s;hostileOk_=f.hostile;down_=f.down;
+    last_=s;hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;down_=f.down;
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
     fallTick(s,now);
@@ -521,7 +521,7 @@ std::pair<unsigned,unsigned> Glue::place() const {
     if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty())return {0,0};
     return {hostile::place(mine_,standings_),hostile::field(standings_)};}
 hostile::Facts Glue::hostileFacts() const {
-    hostile::Facts f;f.optedIn=hostileOk_;
+    hostile::Facts f;f.optedIn=hostileOk_;f.damage=hostileLevel_;f.hitCap=hostileHitCap_;f.budget=hostileBudget_;
     if(!runner_)return f;
     const auto& r=*runner_;f.hostileRun=r.mode()==jobs::Mode::Hostile;f.running=r.state()==jobs::State::Running;f.team=r.team();
     if(last_){
