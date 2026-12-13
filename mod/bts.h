@@ -59,7 +59,9 @@ public:
     struct Write { uint64_t key=0,address=0;float life=0,was=0; };
     using Skip=std::function<bool(uint64_t key)>;
     // This game's gazers: the lowered ones to say (nothing while nobody is near; a rise only moves the baseline; the first look learns).
-    std::vector<Say> observe(const std::vector<Gazer>&,uint64_t now,bool nearby,const Skip& skip={});
+    // `skip`: not looked at at all. `mute`: looked at (full and baseline learned, a later apply works) but never said: a copy that is not
+    // the authority's, whose lost life goes to its authority as a hit and comes back as the authority's share.
+    std::vector<Say> observe(const std::vector<Gazer>&,uint64_t now,bool nearby,const Skip& skip={},const Skip& mute={});
     // A say heard (the key without HpKeyBit): kept for HpHoldMs until this game has the gazer.
     void heard(uint64_t key,uint16_t permille,uint64_t now);
     // The copies to lower now (their baselines move, so they are not said back); a heard say whose gazer is dead or refused leaves.

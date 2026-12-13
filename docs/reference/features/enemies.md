@@ -278,13 +278,17 @@ every gazer a player's game has, whatever the number of players:
 - **Written.** A game that has the gazer (a living one, not one the game made for the moment, with one locator in this game) lowers its copy to the same
   share of its own full life: never raised, never to 0 (a death is the `gazer` event's), a difference under 0.5 % of full left alone. A say for a gazer not streamed in
   is held for 30 s. The write moves the baseline, so it is not said back.
-- **With the authority.** A gazer `group_gazer_authority` follows is left to that scheme's hit path (a puppet's lost life goes to the authority as a hit): `GazerHp`
-  skips it both ways, so a blow is not counted twice.
+- **With the authority.** Under `group_gazer_authority` the scheme carries blows one way only: a puppet's lost life goes to the authority as a hit
+  (additive), and nothing sends the authority's life back to the puppets, so they showed full life. `GazerHp` closes that without counting a blow
+  twice: the authority's game says its gazer's share like any other; a puppet says no share (it learns the full life and takes the authority's
+  share, lowered only), and the authority's game takes no share from anyone (the hit already lowered it). A life written to a puppet is entered as
+  seen, so the hit path does not say it back as a blow. A game that does not run `group_gazer_authority` says and takes shares as before; its blows
+  do not reach an authority's game.
 - **Unknown.** The share is of the most life this game saw for the gazer; a game that first saw it already hurt takes that as full.
 - **Lab.** `gazerhp read STAMP` prints a `GAZERHP row key K life L full F permille P lod D m M` line per living gazer within 150 m and `GAZERHP row=end`;
   `gazerhp hurt PERCENT STAMP` lowers the nearest gazer with a body by that share (a test blow, then said as any drop); `worldbts` ends with `GAZERHP said N heard N written N pending N held N`.
   The log has `BTHP a gazer was hurt here` and `BTHP another player hurt a gazer`.
-- **Tests.** `bts_test.cpp` (three games, the gap, the step, not raised, not to 0, held, nearby, skipped; mutants BT_HP_DYNAMIC, SKIP, NOISE, GAP, NEAR, HOLD, ZERO, RAISE, ECHO). No run in a game yet.
+- **Tests.** `bts_test.cpp` (three games, the gap, the step, not raised, not to 0, held, nearby, skipped, a puppet that learns and says nothing; mutants BT_HP_DYNAMIC, SKIP, MUTE, NOISE, GAP, NEAR, HOLD, ZERO, RAISE, ECHO). No run in a game yet.
 
 ## Enemies that perceive every Sam (group_enemy_perceive)
 
