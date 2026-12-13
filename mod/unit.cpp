@@ -667,6 +667,9 @@ int main() {
         // hostile_damage: the level of hurt this player opted in to; stamina by default, it needs hostile, anything else is refused.
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostileDamage=="stamina"&&!mod::parseConfig(probe).hostile);
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_damage\":\"full\"")).hostileDamage=="full");
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostileAimDegrees==45);   // hostile_aim_degrees: 45 by default, 1..90
+        assert(mod::parseConfig(withKeys(probe,"\"hostile_aim_degrees\":20")).hostileAimDegrees==20);
+        assert(refused(withKeys(probe,"\"hostile_aim_degrees\":0"))&&refused(withKeys(probe,"\"hostile_aim_degrees\":91"))&&refused(withKeys(probe,"\"hostile_aim_degrees\":\"x\"")));
         assert(refused(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_damage\":\"lethal\""))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_damage\":\"full\"")));
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
         assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));

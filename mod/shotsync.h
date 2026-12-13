@@ -81,7 +81,7 @@ samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&
 // ---- The aim at other players' bodies (shotaim.h) -------------------------------------------------------------------------------------
 // The camera and the bodies the game thread publishes every tick (empty bodies, or t < 0: nothing to aim at); the Enqueue detour uses them
 // while they are at most shotaim::FreshMs old.
-struct AimView {double t=-1;shotaim::Camera cam;std::vector<shotaim::Body> bodies;};
+struct AimView {double t=-1;double maxDegrees=shotaim::MaxDegrees;shotaim::Camera cam;std::vector<shotaim::Body> bodies;};
 struct AimResult {bool used=false,stale=false,wrote=false;shotaim::Out out;double degrees=0;float velocity[3]={};};
 // One of our records' floats at +0x60 (origin x, y, z, one more, velocity x, y, z, one more): re-aimed when the view is fresh at `nowMs` and
 // the rule says so (`wrote`, with the new `velocity` of the same speed). Nothing is changed when the view is empty or stale, the speed is
@@ -97,7 +97,7 @@ bool uninstall(std::string& why);
 void setCapture(bool on);                             // our own rounds are copied into the ring while on
 void setHostile(bool on,const hostiledmg::Facts&);    // hostile mode's facts, every tick
 void setAim(const AimView&);                          // the camera and the bodies our rounds may be aimed at, every tick (t < 0 withdraws them)
-struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,miss=-1,missAlong=-1;uint64_t missId=0;};
+struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,measured=-1,limit=0,miss=-1,missAlong=-1;uint64_t missId=0;};
 std::vector<AimLine> takeAimLines();                  // the first re-aims and refusals of the rule (bounded), for the log
 void tick(uint64_t base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
 std::vector<Captured> takeCaptured();

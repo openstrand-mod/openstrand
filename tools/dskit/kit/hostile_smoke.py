@@ -291,7 +291,8 @@ def near_misses(text):
 
 AIM_LINE = re.compile(r"^SHOTAIM (re-aimed|not at a body|the game aimed nearer|not along the camera|too big a change) at (\d+) "
                       r"\(the camera ray passes it at (-?[\d.]+) m; the game's round met it at (-?[\d.]+) m, (-?[\d.]+) m apart\)"
-                      r"(?:: turned (-?[\d.]+) deg onto the body)?\s*$", re.M)
+                      r"(?:: turned (-?[\d.]+) deg onto the body)?"
+                      r"(?:: the turn would be (-?[\d.]+) deg, the limit (-?[\d.]+) deg \(hostile_aim_degrees\)|: the muzzle is at the body)?\s*$", re.M)
 AIM_COUNTS = re.compile(r'^SHOTS sent .*; aim re-aimed (\d+) not at a body (\d+) nearer (\d+) not along camera (\d+) too big (\d+) '
                         r'stale (\d+) no camera (\d+)', re.M)
 SAM_DROPPED = re.compile(r'^SHOTS sent .*, on our Sam dropped (\d+)', re.M)
@@ -300,7 +301,8 @@ SAM_DROPPED = re.compile(r'^SHOTS sent .*, on our Sam dropped (\d+)', re.M)
 def aim_lines(text):
     """The `SHOTAIM <verdict> at ID (...)` lines of a mod log as dicts (verdict, target, along, meet, gap, degrees)."""
     return [dict(verdict=m.group(1), target=int(m.group(2)), along=float(m.group(3)), meet=float(m.group(4)), gap=float(m.group(5)),
-                 degrees=float(m.group(6)) if m.group(6) else None) for m in AIM_LINE.finditer(text or '')]
+                 degrees=float(m.group(6)) if m.group(6) else None,
+                 would_turn=float(m.group(7)) if m.group(7) else None, limit=float(m.group(8)) if m.group(8) else None) for m in AIM_LINE.finditer(text or '')]
 
 
 def aim_state(text):
@@ -607,13 +609,13 @@ try:
         here0 = g.place(0)
         if here0: ds(0, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in here0), str(GUN_EAST_HEADING)); time.sleep(3)
         report['gunfire_faced_east'] = bool(here0)
-        until(lambda: (hostile_state(g.log(0)[marks[0]:]) or {}).get('safe_zone') is False, 20, .5)
-        clear = hostile_state(g.log(0)[marks[0]:]); report['gunfire_out_of_zone'] = dict(moved=moved_out, state=clear)
+        until(lambda: (hostile_state(g.log(0)) or {}).get('safe_zone') is False, 20, .5)   # the state line is written when it changes: the last one in the whole log says what holds now
+        clear = hostile_state(g.log(0)); report['gunfire_out_of_zone'] = dict(moved=moved_out, state=clear)
         check('gunfire_out_of_start_zone', all(moved_out) and bool(clear) and clear['safe_zone'] is False)
         drawn = pad(0, GUN_DRAW)
         # The first burst is one pad that holds RMB (aim): the camera read WHILE AIMING (over the shoulder, not the idle one) places s1, then
         # the same pad fires with RMB still held, so the camera has not moved. The pad runs on its own timer while this code works.
-        until(lambda: aim_state(g.log(0)[marks[0]:]) == 'on', 15, .5)
+        until(lambda: aim_state(g.log(0)) == 'on', 15, .5)   # likewise written on change: the last line in the whole log
         pad_mark = len(g.log(0)); ds(0, 'pad', *gun_aim_pad())
         time.sleep(GUN_RESERVE_MS / 1000)
         held_at = time.monotonic(); cam = None
@@ -632,8 +634,7 @@ try:
         first = m.group(0) if m else 'no PAD line in 60 s'
         caps = shotcaps(g.log(0)[marks[0]:])
         aimed = bool(caps)
-        until(lambda: aim_state(g.log(0)[marks[0]:]) == 'on', 15, .5)
-        state = aim_state(g.log(0)[marks[0]:])
+        state = aim_state(g.log(0))
         blood0, stamina0 = health(1), gauges(1).get('stamina')
         lowered, bursts = None, []
         for burst in GUN_BURSTS:

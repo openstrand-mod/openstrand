@@ -21,7 +21,8 @@ constexpr double MaxM=120.0;        // the camera ray's distance to the body at 
 constexpr double MinM=1.0;          // nearer than this along the ray is the camera's own surroundings (and a body behind the camera)
 constexpr double BeyondM=0.75;      // the game's round meets the camera ray this far beyond the body: it aimed past it
 constexpr double GapM=0.5;          // the game's round must pass this close to the camera ray, else it does not follow it: left alone
-constexpr double MaxDegrees=20.0;   // the most a round is turned
+constexpr double MaxDegrees=45.0;   // the most a round is turned (the setting hostile_aim_degrees; Stranded Together's 20 refuses a body 2 m from the muzzle: the camera sits ~2 m behind the muzzle and ~0.9 m beside it, so the turn is ~atan(0.9 / 2) = 24 degrees there)
+constexpr double MaxDegreesLimit=90.0;   // what the setting may be
 constexpr double FreshMs=150.0;     // a published camera and bodies older than this are not used
 constexpr double BaseUpM=0.1,TopUpM=1.75;   // a drawn body's axis: from its root up to its head (a standing Sam)
 constexpr size_t MaxBodies=32;      // the most bodies a view holds (the nearest to the camera)
@@ -36,8 +37,8 @@ enum class Verdict : uint8_t {
     tooBig,    // the change would be over MaxDegrees, or the muzzle is at the body: left alone
 };
 const char* name(Verdict);
-struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;double miss=-1,missAlong=-1;uint64_t missId=0;};   // miss: the nearest any body's axis comes to the camera ray (along it at missAlong, body missId), for the log when none is on it   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
-Out aim(const Round&,const Camera&,const std::vector<Body>&,double radius=RadiusM);
+struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;double degrees=-1,limit=0;double miss=-1,missAlong=-1;uint64_t missId=0;};   // miss: the nearest any body's axis comes to the camera ray (along it at missAlong, body missId), for the log when none is on it   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
+Out aim(const Round&,const Camera&,const std::vector<Body>&,double radius=RadiusM,double maxDegrees=MaxDegrees);   // Out::degrees: the turn it would make (-1: not measured), limit: maxDegrees
 // May our own rounds be bent at all: this player's hostile run is under way, he opted in, hostile damage is full here, he is in the world,
 // up and out of the start and finish zones.
 struct Gate {bool optedIn=false,hostileRun=false,running=false,inWorld=false,down=false,safeZone=false;hostiledmg::Level level=hostiledmg::Level::Stamina;};

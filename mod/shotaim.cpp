@@ -51,7 +51,7 @@ bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3
     if(miss)*miss=std::sqrt(d2);
     return d2<=radius*radius;}
 }
-Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double radius){
+Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double radius,double maxDegrees){
     Out out;
     if(!finite(in.o)||!finite(cam.at)||!finite(cam.fwd)||!std::isfinite(in.d[0])||!std::isfinite(in.d[1])||!std::isfinite(in.d[2]))return out;
     // The nearest body along the camera ray that the ray passes wins.
@@ -90,11 +90,15 @@ Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double
     double nd[3],n=0;
     for(int k=0;k<3;++k){nd[k]=aim[k]-in.o[k];n+=nd[k]*nd[k];}
     n=std::sqrt(n);
-    if(!(n>=0.5)){out.verdict=Verdict::tooBig;return out;}
+    out.limit=maxDegrees;
+#ifndef MUTANT_SHOTAIM_MUZZLE
+    if(!(n>=0.5)){out.verdict=Verdict::tooBig;return out;}   // the muzzle is at the body: no direction to turn toward (degrees stays -1)
+#endif
     double c=0;
     for(int k=0;k<3;++k){nd[k]/=n;c+=nd[k]*double(in.d[k]);}
+    out.degrees=std::acos(c>1?1:c<-1?-1:c)*57.29577951308232;
 #ifndef MUTANT_SHOTAIM_ANGLE
-    if(c<std::cos(MaxDegrees*3.14159265358979323846/180.0)){out.verdict=Verdict::tooBig;return out;}
+    if(out.degrees>maxDegrees){out.verdict=Verdict::tooBig;return out;}
 #endif
     for(int k=0;k<3;++k)out.dir[k]=float(nd[k]);
     out.verdict=Verdict::fixed;return out;}

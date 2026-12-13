@@ -70,7 +70,8 @@ game copies the record (so our round and the one we send fly the same line):
   wins.
 - The round is turned only when the game's own round met the camera ray more than 0.75 m beyond that body (it aimed past it) and followed the camera
   (within 0.5 m of the ray where they come nearest). A rock, an enemy or a vehicle the ray met in front still wins: the round is left alone. A
-  turn of more than 20 degrees is not made. The round keeps its speed.
+  turn of more than `hostile_aim_degrees` (default 45, 1 to 90; Stranded Together's rule used 20) is not made: the camera sits about 2 m behind the muzzle and
+  beside it, so a body 4 m along the ray and 1.5 m beyond the muzzle needs about 31 degrees. The log gives the turn it would make and the limit. The round keeps its speed.
 - Only while this player is in an active hostile run (opted in, running, in the world, up, outside the start and finish zones) and the server's
   `hostile_damage` is `full` ([damage levels](jobs.md#damage-levels)). Otherwise nothing is published and no round is bent, so ordinary play and
   co-op gunfire at enemies near a friend are never touched. The camera and bodies are used for 150 ms after they were published.
