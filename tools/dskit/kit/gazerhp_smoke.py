@@ -13,7 +13,7 @@ Stages:
  share     the default keys (`group_gazer_health` on, `group_gazer_authority` off). s0 hurts its nearest bodied gazer G that both games list;
            within SHARE_S (6) G's permille in s1 has dropped by what it dropped in s0 (within 5 % of full); for HOLD_S (15) more neither
            game's value for G rises; s0's `worldbts` counters say it said, s1's say it heard and wrote.
- control   s1 is restarted with `group_gazer_health` false (s0 keeps it on and hurts again after the same setup): s1's value for the hurt
+ control   s1 is restarted (both, the way setup started them: one after the other, until each shows the other) with `group_gazer_health` false in s1 (s0 keeps it on); then the same area setup as `setup` (porters, rain, wait for the BT area) and a fresh hurt: s1's value for the hurt
            gazer stays where it was within 2 % for CONTROL_S (10), s0's dropped, and s1's counters say the option is off.
  authority both are restarted with `group_enemy_authority` and `group_gazer_authority` true (and the health key on): the hurt gazer's
            permille in s1 never drops by more than a second share on top of what it dropped in s0 (not counted twice) and never rises. That it
@@ -36,6 +36,10 @@ live = Live('gazerhp', sys.argv[1], 48098)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.log
 
+FIRST_TAG = live.tag
+STAGES = [x.strip() for x in os.environ.get('GAZERHP_STAGES', 'share,control,authority').split(',') if x.strip()]
+if not STAGES or set(STAGES) - {'share', 'control', 'authority'}:
+    raise SystemExit('GAZERHP_STAGES: some of share, control, authority')
 SHARE_S = float(os.environ.get('GAZERHP_SHARE_S', '6'))
 HOLD_S = float(os.environ.get('GAZERHP_HOLD_S', '15'))
 CONTROL_S = float(os.environ.get('GAZERHP_CONTROL_S', '10'))
@@ -63,9 +67,12 @@ def restart(slots, suffix, keys):
     stopped = all([runtime.stop(s, runtime.active[s], verify=False) for s in slots])
     for s in slots:
         edit_config(s, **keys[s])
-    for s in slots:
-        runtime.ds(s, live.tag + suffix, 'launch')
-    return stopped and all('AUTO in game' in (live.ds(s, 'wait', 'AUTO in game', '240') or '') for s in slots)
+    live.tag = FIRST_TAG + suffix   # a started copy's tag is used once
+    try:
+        live.launch_both()   # the setup's own start: one copy after the other, each waited for, then both showing each other
+    except RuntimeError:
+        return False
+    return stopped
 
 
 def to_area():
@@ -157,53 +164,56 @@ try:
         report[stage + '_measured'] = {k: v for k, v in out.items() if k != 'h'}
         return out
 
-    with live.stage('share'):
-        m = share('share')
-        check('share_hurt_answered', m['answered'])
-        check('share_named_is_listed', m['listed'])
-        check('share_both_whole_before', m['whole'])
-        check('share_hurt_game_dropped', m.get('hurt_dropped'))
-        check('share_other_follows_in_time', m.get('follows'))
-        check('share_not_counted_twice', m.get('not_twice'))
-        check('share_never_raised_s1', m.get('raised_s1') is False)
-        check('share_never_raised_s0', m.get('raised_s0') is False)
-        c = [counters(0), counters(1)]
-        report['counters_share'] = c
-        check('share_said_by_s0', bool(c[0] and c[0]['said'] > 0))
-        check('share_events_reached_s1', bool(c[1] and c[1].get('seen_gazer', 0) > 0))   # the transport: bosslife events with the gazer bit read from the server
-        check('share_heard_and_written_by_s1', bool(c[1] and c[1]['heard'] > 0 and c[1]['written'] > 0))
+    if 'share' in STAGES:
+        with live.stage('share'):
+            m = share('share')
+            check('share_hurt_answered', m['answered'])
+            check('share_named_is_listed', m['listed'])
+            check('share_both_whole_before', m['whole'])
+            check('share_hurt_game_dropped', m.get('hurt_dropped'))
+            check('share_other_follows_in_time', m.get('follows'))
+            check('share_not_counted_twice', m.get('not_twice'))
+            check('share_never_raised_s1', m.get('raised_s1') is False)
+            check('share_never_raised_s0', m.get('raised_s0') is False)
+            c = [counters(0), counters(1)]
+            report['counters_share'] = c
+            check('share_said_by_s0', bool(c[0] and c[0]['said'] > 0))
+            check('share_events_reached_s1', bool(c[1] and c[1].get('seen_gazer', 0) > 0))   # the transport: bosslife events with the gazer bit read from the server
+            check('share_heard_and_written_by_s1', bool(c[1] and c[1]['heard'] > 0 and c[1]['written'] > 0))
 
-    with live.stage('control'):
-        check('control_s1_restarted', restart((0, 1), 'c', {0: dict(group_gazer_health=None), 1: dict(group_gazer_health=False)}))
-        live.require('control_area_active', to_area())
-        c = counters(1)
-        check('control_option_off_s1', bool(c and c['off']))
-        h = hurt_one()
-        report['control_hurt'] = h
-        check('control_hurt_answered', bool(h and h['named']))
-        key = h['named']
-        series = watch(key, CONTROL_S)
-        report['control_series'] = series
-        drop0 = rules.dropped(h['before'][0], series[0][-1] if series[0] else None)
-        check('control_s0_dropped', bool(drop0 and drop0 > 0))
-        check('control_s1_stays', rules.stayed(h['before'][1], series[1][-1] if series[1] else None))
-        c = counters(1)
-        report['counters_control'] = c
-        check('control_s1_wrote_nothing', bool(c and c['written'] == 0))
+    if 'control' in STAGES:
+        with live.stage('control'):
+            check('control_s1_restarted', restart((0, 1), 'c', {0: dict(group_gazer_health=None), 1: dict(group_gazer_health=False)}))
+            live.require('control_area_active', to_area())
+            c = counters(1)
+            check('control_option_off_s1', bool(c and c['off']))
+            h = hurt_one()
+            report['control_hurt'] = h
+            check('control_hurt_answered', bool(h and h['named']))
+            key = h['named']
+            series = watch(key, CONTROL_S)
+            report['control_series'] = series
+            drop0 = rules.dropped(h['before'][0], series[0][-1] if series[0] else None)
+            check('control_s0_dropped', bool(drop0 and drop0 > 0))
+            check('control_s1_stays', rules.stayed(h['before'][1], series[1][-1] if series[1] else None))
+            c = counters(1)
+            report['counters_control'] = c
+            check('control_s1_wrote_nothing', bool(c and c['written'] == 0))
 
-    with live.stage('authority'):
-        both = dict(group_gazer_health=None, group_enemy_authority=True, group_gazer_authority=True)
-        check('authority_restarted', restart((0, 1), 'a', {0: both, 1: both}))
-        live.require('authority_area_active', to_area())
-        m = share('authority')
-        check('authority_hurt_answered', m['answered'])
-        check('authority_hurt_game_dropped', m.get('hurt_dropped'))
-        check('authority_not_counted_twice', m.get('not_twice'))
-        check('authority_never_raised_s1', m.get('raised_s1') is False)
-        live.optional('authority_other_follows_in_time', m.get('follows'))   # soft: the lab's hurt is a poke, not a blow; the authority path may not carry it
-        c = [counters(0), counters(1)]
-        report['counters_authority'] = c
-        report['carried_by_authority'] = bool(c[1] and c[1]['written'] == 0)
+    if 'authority' in STAGES:
+        with live.stage('authority'):
+            both = dict(group_gazer_health=None, group_enemy_authority=True, group_gazer_authority=True)
+            check('authority_restarted', restart((0, 1), 'a', {0: both, 1: both}))
+            live.require('authority_area_active', to_area())
+            m = share('authority')
+            check('authority_hurt_answered', m['answered'])
+            check('authority_hurt_game_dropped', m.get('hurt_dropped'))
+            check('authority_not_counted_twice', m.get('not_twice'))
+            check('authority_never_raised_s1', m.get('raised_s1') is False)
+            live.optional('authority_other_follows_in_time', m.get('follows'))   # soft: the lab's hurt is a poke, not a blow; the authority path may not carry it
+            c = [counters(0), counters(1)]
+            report['counters_authority'] = c
+            report['carried_by_authority'] = bool(c[1] and c[1]['written'] == 0)
 
     with live.stage('clean'):
         check('alive', live.alive())
