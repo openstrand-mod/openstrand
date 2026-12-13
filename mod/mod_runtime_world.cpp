@@ -221,8 +221,8 @@ namespace mod_runtime {
         auto* g=puppetGlueGet(world);if(!g)return;
         const bool off=!config.groupEnemyPuppets||!config.groupEnemyAuthority;
         const auto anchor=anchorNow();
-        std::array<double,3> porter{};bool porterKnown=false;double porterZ=0;
-        if(anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;porter={p[0],p[1],p[2]};porterZ=p[2];porterKnown=true;}
+        std::array<double,3> porter{};bool porterKnown=false;
+        if(anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;porter={p[0],p[1],p[2]};porterKnown=true;}
         std::vector<mod::enemypuppet::GlueMember> list;
         eachAuthMember(now,false,[&](const AuthMember& a){
             if(a.world!=world||!a.w)return;
@@ -232,11 +232,22 @@ namespace mod_runtime {
             if(const auto w=steer->trapMirror.where(a.key,now)){m.heard=true;m.at=w->at;m.yaw=float(w->heading);sepCopy(a.actor,m.at);}
             const auto at=actorAt(a.actor);
             if(porterKnown&&at)m.distM=std::hypot((*at)[0]-porter[0],(*at)[1]-porter[1]);
-            if(porterKnown&&at&&!m.mine)sepClosest.look(a.key,mod::enemysep::At{porter[0],porter[1],porterZ},*at,now);   // the closest a followed copy comes to the local Sam (ENEMYSEP)
             list.push_back(m);});
-        if(const auto row=sepClosest.line(now);!row.empty())note(row.c_str());
         const bool cutscene=cache.gated;
         g->tick(list,now,cutscene,off);
+    }
+    // The closest a copy of another game's member (a trap member or a world MULE this game does not hold) comes to the local Sam: a look every 200 ms at
+    // every such copy, whatever the puppets do (no glue, no leash call and no slot is needed), and the ENEMYSEP line (enemysep.h Closest).
+    void Runtime::tickEnemySep(uint64_t now){
+        if(!sampler||!config.groupEnemyAuthority||now<sepAt)return;
+        sepAt=now+200;
+        const auto anchor=anchorNow();if(!anchor.pose.available)return;
+        const auto p=mod::puppet::transform(anchor.pose).position;
+        const mod::enemysep::At sam{p[0],p[1],p[2]};
+        eachAuthMember(now,false,[&](const AuthMember& a){
+            if(trapAuth.mine(a.key,config.playerId))return;
+            if(const auto at=actorAt(a.actor))sepClosest.look(a.key,sam,*at,now);});
+        if(const auto row=sepClosest.line(now);!row.empty())note(row.c_str());
     }
     // ---- A camp's say (authority_camp.h) --------------------------------------------------------------------------------------------
     std::optional<mod::authority::CampGate> Runtime::campGate(uint64_t group,const std::vector<CampMember>& members,const std::vector<mod::authority::Sam>& sams,uint64_t now){

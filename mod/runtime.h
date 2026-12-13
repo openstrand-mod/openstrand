@@ -544,7 +544,8 @@ struct Runtime final {
     mod::enemypuppet::Glue* puppetGlueGet(bool world);
     // A followed copy kept off the local Sam's body (enemysep.h; config enemy_separate, off); the closest approach is measured always (the ENEMYSEP log line).
     void sepCopy(uint64_t actor,std::array<double,3>& at);
-    mod::enemysep::Closest sepClosest;
+    mod::enemysep::Closest sepClosest;uint64_t sepAt=0;
+    void tickEnemySep(uint64_t now);
     bool puppetFrozen(uint64_t key,bool world);   // this game's copy of a member is held by the game's own Occupied message now (a read)
     void tickPuppetFreeze(uint64_t now,bool world);
     // A camp's say in who holds its members (authority_camp.h, config group_enemy_camp_gate): the gate for Table::decide of the members of one group.

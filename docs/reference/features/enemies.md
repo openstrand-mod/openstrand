@@ -179,10 +179,13 @@ are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits)
 A copy this game follows has no physics capsule, and the push of the local Sam's body on it is dropped, so a melee step can go into the copy's
 body (Stranded Together's issue #30). `enemysep.h` (game-free; `enemysep_test.cpp`, 6 mutants, `make -C mod enemysep-test`) has two parts.
 
-- **The measurement, always on.** Every look at a followed copy that this game does not hold records the horizontal distance to the local Sam
-  when the two are within 1.2 m in height. The log line `ENEMYSEP closest 0.31 m (copy N) of M looks on the Sam's level; K inside 0.6 m;
-  separation pushed P times, largest X m` is written when the closest distance improves by 5 cm, and at most every 30 s while looks change.
-  Copies inside 0.6 m with `enemy_separate` off mean the key is needed; none means it is not.
+- **The measurement, always on** (`tickEnemySep`, `mod_runtime_world.cpp`). Every 200 ms each copy of another game's member (trap members and world
+  MULEs this game does not hold) is looked at, whatever the puppets do: no glue, slot or leash call is needed. The horizontal distance to the local
+  Sam is kept for copies on the Sam's level (within 1.2 m in height) and, apart, at any height. The log line
+  `ENEMYSEP closest 0.31 m (copy N) on the Sam's level; nearest at any height 0.31 m (copy N, +0.1 m up); M looks, L on the level, K inside 0.6 m;
+  separation pushed P times, largest X m` is written at the first look, when either closest distance improves by 5 cm, and at most every 30 s
+  while looks go on (`closest none on the Sam's level` when every look was at another height). Copies inside 0.6 m with `enemy_separate` off
+  mean the key is needed; none, with the closest well over 0.6 m, means it is not.
 - **The separation, off by default.** With `enemy_separate` the place a copy is about to be put at (the frozen puppet's place, the slide of
   `placePuppet`, the pose stream's place) is moved away from the Sam along the line between them to 0.6 m, its height kept, for a standing,
   conscious copy only: never one that is down, asleep, hidden or dead, or held by a game sequence (a tie-up, a carry, a grab). The copy's
