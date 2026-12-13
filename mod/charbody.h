@@ -114,7 +114,14 @@ public:
     size_t live() const;
     // Every body removed now (the setting went off).
     void clear();
-    bool mayTry(uint8_t id,uint64_t now) const {return !refused_.count(id)&&ladder_.mayTry(id,now);}
+    bool mayTry(uint8_t id,uint64_t now) const {
+#ifdef MUTANT_CHARACTERS_RETRY_NEVER
+        return !refused_.count(id)&&ladder_.failures(id)==0;   // the mutant: a failed id is never tried again
+#else
+        return !refused_.count(id)&&ladder_.mayTry(id,now);
+#endif
+    }
+    const characterrules::Ladder& ladder() const {return ladder_;}
     bool refused(uint8_t id) const {return refused_.count(id)!=0;}
     struct Counters {unsigned begun=0,shown=0,removed=0,failed=0,timeouts=0,refusedBodies=0,lost=0,forgotten=0;};
     const Counters& counters() const {return n_;}

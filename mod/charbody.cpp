@@ -119,7 +119,7 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
         auto w=by.find(it->first);
         const bool keep=w!=by.end()&&w->second->id==it->second.id&&w->second->id!=characters::SamId&&characters::findById(w->second->id);
         if(!keep){
-            const char* why=w==by.end()?"the player is gone":w->second->id==characters::SamId?"the player is Sam again":"the player picked another character";
+            const char* why=w==by.end()?(c.event?"a cutscene or other event is on":"the player is gone"):w->second->id==characters::SamId?"the player is Sam again":"the player picked another character";
             remove(it->first,it->second,why);it=slots_.erase(it);
         }else ++it;
     }
@@ -138,7 +138,7 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
             if(!c.stopped)p=api_.poll?api_.poll(s.token,entity):entityspawn::Poll::Failed;   // nothing is realized while the game is stopped
             if(p==entityspawn::Poll::Failed){++n_.lost;fail(player,s,"the load failed",false);gone=true;}
             else if(p==entityspawn::Poll::Loading){
-                if(s.playedMs>=LoadMs){++n_.timeouts;fail(player,s,"the load timed out",false);gone=true;}
+                if(s.playedMs>=uint64_t(settings_.loadMs)){++n_.timeouts;fail(player,s,"the load timed out",false);gone=true;}
             }else{
                 s.entity=entity;
                 say("CHARACTER spawned "+s.key+" for player "+std::to_string(player)+" in "+std::to_string(c.now-s.startedAt)+" ms\n");
@@ -173,7 +173,7 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
             }else{
                 if(s.visible){if(api_.visible)api_.visible(s.entity,false);s.visible=false;}
                 if(!s.hiddenSince)s.hiddenSince=c.now;
-                if(c.now-s.hiddenSince>=HideMs){remove(player,s,"the player has been hidden too long");gone=true;}
+                if(c.now-s.hiddenSince>=uint64_t(settings_.hideS)*1000){remove(player,s,"the player has been hidden too long");gone=true;}
             }
         }
         if(gone)it=slots_.erase(it);else ++it;
