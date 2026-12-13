@@ -55,6 +55,19 @@ static void rule(){
     on.w.setPolicy([]{Policy p=presetPolicy("friends");p.identity="none";setPolicy(p,"cutscene_skip=each");return p;}());
     CHECK(on.read(xb,"cutplan").empty());                            // read under the rule too
 }
+// cutscene_watch off: no plan is taken (403) and none is read; near and anywhere hand plans out as before (the mods decide the distance); the
+// guard flag rides in the area number, which the server passes on untouched (it only checks the range).
+static void watchRule(){
+    Server off({"cutscene_watch=off"});auto ta=off.token("ann"),tb=off.token("bob");CHECK(off.say(ta,plan(5,2))==403&&off.read(tb,"cutplan").empty());
+    Server on;auto xa=on.token("ann"),xb=on.token("bob");CHECK(on.say(xa,plan(5,2,20003))==200);
+    auto got=on.read(xb,"cutplan");CHECK(got.size()==1&&got[0].get("data").items()[0].real()==20003);
+    on.w.setPolicy([]{Policy p=presetPolicy("friends");p.identity="none";setPolicy(p,"cutscene_watch=off");return p;}());
+    CHECK(on.read(xb,"cutplan").empty());                            // read under the rule too
+    for(auto name:{"friends","public","solo"})CHECK(presetPolicy(name).cutsceneWatch=="players");
+    Policy p=presetPolicy("friends");
+    for(auto v:{"players","off","near","anywhere"})setPolicy(p,std::string("cutscene_watch=")+v);
+    bool refused=false;try{setPolicy(p,"cutscene_watch=sideways");}catch(...){refused=true;}CHECK(refused);
+}
 // Cutscene follow is a default-on feature: a server on any preset with its default rule hands the plans out (only an explicit `each` turns them off).
 static void presets(){
     for(auto name:{"friends","public","solo"}){
@@ -272,4 +285,4 @@ static void titleflows(){
     kp.now+=of::TitleKeepSeconds-1;CHECK(kp.read(kb,"titleflow").size()==1);
     kp.now+=2;CHECK(kp.read(kb,"titleflow").empty());
 }
-int main(){presets();if(failures)return 1;plans();rule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();titleflows();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}
+int main(){presets();if(failures)return 1;plans();rule();watchRule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();titleflows();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}

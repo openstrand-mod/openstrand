@@ -177,6 +177,12 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   players in the cutscene vote to skip; `all` needs every one of them; `host` lets the host decide (a majority decides
   when the host is not in it). A player who holds skip for 3 s always skips alone. The mod reads changes while
   playing; one lost answer keeps the last good one for up to 60 s, then `players` applies.
+- **`cutscene_watch`**: Whether a friend's story cutscene starts in the players' games and brings them to it
+  ([cutscene follow](../reference/features/cutscene-follow.md#watching-together)). `players` uses each player's own
+  setting (default in every preset); `off` starts nobody's cutscene and moves nobody (the server refuses and hides the
+  plans); `near` brings only the players within their distance setting (120 m by default) and leaves the others
+  playing; `anywhere` brings everyone in the same area. The mod reads changes while playing; one lost answer keeps the
+  last good one for up to 60 s, then `players` applies.
 - **`play_style`**: whose group settings count. `players` (default in every preset) leaves each player their own; `story`,
   `together`, `own` or `everything` gives everyone who joins with the launcher that style for the session, and
   `+key=value` parts (as `together+group_bosses=1`) change single settings in it. Only the settings a group must agree on

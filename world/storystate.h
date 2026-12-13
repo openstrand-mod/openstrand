@@ -33,7 +33,7 @@ inline int64_t partyOf(const std::string& playerId){
 
 // ---- the facts ------------------------------------------------------------------------------------------------------
 // Rules as they apply now (the mod: its effective settings; the server: its policy, which may say `players`).
-struct Rules {std::string cases="players",finish="each",early="allow",save="off",cutscene="each";bool cargo=true,known=false;uint64_t readAt=0;};
+struct Rules {std::string cases="players",finish="each",early="allow",save="off",cutscene="each",watch="players";bool cargo=true,known=false;uint64_t readAt=0;};
 struct Player {int64_t party=0;std::string name;bool host=false;};
 // A story order under way in this game (the mod's own order table). saying: what this game announces (0 nothing, 1 under
 // way, 2 at the destination); latched: `together` saw everybody at the destination.
@@ -284,7 +284,7 @@ inline json::Value document(const State& s,uint64_t now,int64_t at,uint64_t revi
     if(!stable){d.set("at",at);d.set("revision",revision);}
     d.set("epoch",s.epoch);d.set("me",party(s.me));
     Value r=Value::object();r.set("story_cases",s.rules.cases);r.set("story_finish",s.rules.finish);r.set("story_early_finish",s.rules.early);
-    r.set("story_save",s.rules.save);r.set("cutscene_skip",s.rules.cutscene);r.set("cargo",s.rules.cargo);r.set("known",s.rules.known);
+    r.set("story_save",s.rules.save);r.set("cutscene_skip",s.rules.cutscene);r.set("cutscene_watch",s.rules.watch);r.set("cargo",s.rules.cargo);r.set("known",s.rules.known);
     if(!stable)r.set("age_ms",s.rules.readAt&&now>=s.rules.readAt?Value(int64_t(now-s.rules.readAt)):Value());
     d.set("rules",r);
     Value players=Value::array();

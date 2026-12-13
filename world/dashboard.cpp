@@ -132,7 +132,7 @@ Reply World::storyStateRead(const std::string& token,const std::string& signer,i
 #endif
     ss::Inputs in;in.source="server";in.epoch=epoch_;in.now=uint64_t(std::max<int64_t>(0,now))*1000;in.local=false;
     in.rules.cases=policy_.storyCases;in.rules.finish=policy_.storyFinish;in.rules.early=policy_.storyEarlyFinish;in.rules.save=policy_.storySave;
-    in.rules.cutscene=policy_.cutsceneSkip;in.rules.cargo=policy_.cargo=="on";in.rules.known=true;in.rules.readAt=in.now;
+    in.rules.cutscene=policy_.cutsceneSkip;in.rules.watch=policy_.cutsceneWatch;in.rules.cargo=policy_.cargo=="on";in.rules.known=true;in.rules.readAt=in.now;
     in.health.sharing=policy_.cargo=="on"&&policy_.storyCases!="off";
     // Story rows only while the rule cargo shares orders (as the events read; an entry said before it was switched off stays hidden).
 #ifndef MUTANT_STORYSTATE_CARGO_RULE

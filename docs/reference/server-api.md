@@ -570,8 +570,9 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
 - `cutplan`
   - Payload: `key` (52-bit hash of the cutscene row's play fact, or of its network when it has none), `value` (`1` an idle
     network's start, `2` a play fact, `3` the leader's cutscene is over), `data: [area, x, y, z]` (a whole area number -1..32000
-    and the leader's place)
-  - Rule: `cutscene_skip` other than `each` (`403` `cutplan-off`; nothing is handed out then)
+    and the leader's place; an area number from 20000 up is the area plus 20000 and says the leader's move guard held, which
+    the server passes on untouched, and an older mod reads it as another area and does not follow)
+  - Rule: `cutscene_skip` other than `each` and `cutscene_watch` other than `off` (`403` `cutplan-off`; nothing is handed out then)
   - Expiry / persistence: 30 seconds (memory); the mod says the plan again every 5 seconds while the leader's cutscene runs
   - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's `name`,
     never back to its sender. Cap: 8 entries/player (`429` `cutplan-limit`); 20 says per 10 s/player (`429` `cutplan-flood`).

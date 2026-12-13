@@ -15,7 +15,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     in.me=!caseAccount.empty()?ss::partyOf(caseAccount):early.self?early.self:cutvoteStep.tally.self;   // the ledger's account, or the party the server put on his events, or the one it said on its answer to the vote
     if(in.me&&!config.nickname.empty())in.players.push_back({in.me,config.nickname,cutvoteGroup.host});   // his own name, even with nothing on his back
     in.rules.cases=settings.sharing?"on":"off";in.rules.finish=settings.finish;in.rules.early=settings.earlyFinish;
-    in.rules.save=settings.storySave?"on":"off";in.rules.cutscene=world::cutscene::Rules[unsigned(cutvoteRule)&3];
+    in.rules.save=settings.storySave?"on":"off";in.rules.watch=cwPolicy.rule(now);in.rules.cutscene=world::cutscene::Rules[unsigned(cutvoteRule)&3];
     in.rules.cargo=!groupOrderOffTold;in.rules.readAt=storyPolicy.readAt();in.rules.known=in.rules.readAt!=0;
     in.health.serverOk=v.connected;in.health.sharing=v.sharing;in.health.loading=v.loading;
     in.health.announcementsRefused=storyCases.announcementsRefused();in.health.finishRefused=earlyRefused;

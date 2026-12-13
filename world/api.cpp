@@ -107,6 +107,10 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #ifdef MUTANT_CUTSCENE_TEXT
     if(key=="cutscene_skip")return key+" "+value;
 #endif
+    if(key=="cutscene_watch")return value=="players"?"Cutscene follow: each player's own setting applies.":
+        value=="off"?"Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.":
+        value=="near"?"Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.":
+        "Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.";
     if(key=="cutscene_skip")return value=="players"?"Cutscenes: each player's own skip setting applies.":
         value=="each"?"Cutscenes: every player skips his own; nobody votes.":
         value=="majority"?"Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.":
@@ -601,10 +605,14 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
     }
     // A story cutscene plan (mod/cutfollow.h): the leader's cutscene row, how it started and where he stands; the others' games
-    // start the same cutscene. The rule `cutscene_skip` decides (each: every player has his own cutscenes).
+    // start the same cutscene. The rules `cutscene_skip` (each: every player has his own cutscenes) and `cutscene_watch` (off) decide. In the
+    // area number, area+20000 says the leader's move guard held (a private room); a plan stays valid as before and is passed on as it came.
     if(kind=="cutplan"){
 #ifndef MUTANT_CUTPLAN_RULE
         if(policy_.cutsceneSkip=="each")return refuse(403,"cutplan-off","cutscenes are each player's own on this server");
+#endif
+#ifndef MUTANT_CUTWATCH_RULE
+        if(policy_.cutsceneWatch=="off")return refuse(403,"cutplan-off","a friend's cutscene starts nobody's game on this server (cutscene_watch off)");
 #endif
         const Value& v=d.get("data");
 #ifndef MUTANT_CUTPLAN_DATA
@@ -958,6 +966,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"))continue;
 #ifndef MUTANT_CUTPLAN_READ_RULE
         if(kind=="cutplan"&&policy_.cutsceneSkip=="each")continue;
+#endif
+#ifndef MUTANT_CUTWATCH_READ_RULE
+        if(kind=="cutplan"&&policy_.cutsceneWatch=="off")continue;
 #endif
 #ifndef MUTANT_TIMER_READ_RULE
         if(kind=="timer"&&!orders)continue;

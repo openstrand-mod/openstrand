@@ -11,6 +11,7 @@
     "story_early_finish": "allow",
     "story_save": "on",
     "cutscene_skip": "host",
+    "cutscene_watch": "players",
     "cargo": true,
     "known": true,
     "age_ms": 4000
