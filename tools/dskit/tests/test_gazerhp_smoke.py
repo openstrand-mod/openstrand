@@ -108,7 +108,7 @@ class World:
         self.life = [{self.KEY: 1000, '0x1': 1000}, {self.KEY: 1000, '0x1': 1000}]
         self.config = [{}, {}]
         self.calls, self.restarts, self.said, self.heard = [], [], [0, 0], [0, 0]
-        self.authority, self.launches = False, []
+        self.authority, self.launches, self.launch_tags = False, [], []
 
     def say(self, slot, text):
         self.logs[slot] += text
@@ -128,6 +128,10 @@ class World:
 
     later = None
 
+    @property
+    def restarts_area(self):
+        return [c for c in self.calls if c[0] == 0 and c[1][1:2] == ['rain']]   # one per area set up: the porters sent, the rain placed
+
     def command(self, slot, words):
         self.calls.append((slot, words))
         if words[:2] == ['puppet.ride', 'on'] or words[0] == 'puppet.ride' or words[1:2] == ['rain']:
@@ -145,7 +149,7 @@ class World:
             raise AssertionError(words)
 
 
-def walk(behaviour=''):
+def walk(behaviour='', stages=None):
     """The smoke's script run to its end against a fake pair of games: no game, no waiting. Returns (world, report, exit)."""
     world = World(behaviour); world.later = []
     report = {'tag': 'walk', 'live_verified': False}
@@ -197,6 +201,10 @@ def walk(behaviour=''):
             if args[0] == 'cmd':
                 world.command(slot, list(args[1:]))
             return 'AUTO in game'
+        def launch_both(self, slots=None, wait='240'):   # group_live.Live: the last slot first, each launched under the Live's current tag, then both showing each other
+            world.launch_tags.append(self.tag)
+            for slot in (1, 0):
+                self.runtime.ds(slot, self.tag, 'launch')
         def log(self, slot): return world.logs[slot]
         def reader(self, slot, kind, *a): return 1
         def alive(self, slots=None): return True
@@ -214,7 +222,7 @@ def walk(behaviour=''):
 
     stubs = {'feature_smoke': types.SimpleNamespace(entry=lambda *a, **k: None), 'group_live': types.SimpleNamespace(Live=Live, until=until)}
     real_restart_edit = None
-    with mock.patch.dict(sys.modules, stubs), mock.patch.object(sys, 'argv', ['gazerhp_smoke.py', 'walk']), \
+    with mock.patch.dict(sys.modules, stubs), mock.patch.object(sys, 'argv', ['gazerhp_smoke.py', 'walk']), mock.patch.dict(os.environ, {'GAZERHP_STAGES': stages} if stages else {}), \
             mock.patch('time.sleep', lambda s: tick(s)), mock.patch('time.monotonic', lambda: world.now):
         scope = runpy.run_path(str(SMOKE), run_name='gazerhp_walk')
     world.checks = checks
@@ -231,7 +239,9 @@ class Walk(unittest.TestCase):
         names = [n for n, _ in world.checks]
         for want in ('share_other_follows_in_time', 'share_not_counted_twice', 'control_s1_stays', 'authority_not_counted_twice', 'alive'):
             self.assertIn(want, names)
-        self.assertEqual([(r[0], r[1]) for r in world.restarts if r[2] == ('launch',)], [(0, 'tgc'), (1, 'tgc'), (0, 'tga'), (1, 'tga')])
+        self.assertEqual([(r[0], r[1]) for r in world.restarts if r[2] == ('launch',)], [(1, 'tgc'), (0, 'tgc'), (1, 'tga'), (0, 'tga')])   # the setup's way: the last slot first, one after the other
+        self.assertEqual(world.launch_tags, ['tgc', 'tga'])
+        self.assertEqual(len(world.restarts_area), 3)   # the area set up again after each start: setup, control, authority
 
     def test_the_restart_keys_reach_each_copys_config(self):
         world, report, scope = walk()
@@ -243,6 +253,19 @@ class Walk(unittest.TestCase):
         for slot in (0, 1):
             self.assertTrue(by_tag['tga'][slot].get('group_gazer_authority') and by_tag['tga'][slot].get('group_enemy_authority'))
             self.assertNotIn('group_gazer_health', by_tag['tga'][slot])
+
+    def test_one_variant_alone_is_a_cold_run_of_its_own(self):
+        world, report, scope = walk(stages='control')
+        names = [n for n, _ in world.checks]
+        self.assertNotIn('share_not_counted_twice', names)
+        self.assertNotIn('authority_restarted', names)
+        self.assertIn('control_s1_stays', names)
+        self.assertEqual([n for n, v in world.checks if not v], [])
+        world, report, scope = walk(stages='authority')
+        names = [n for n, _ in world.checks]
+        self.assertNotIn('control_s1_restarted', names)
+        self.assertIn('authority_not_counted_twice', names)
+        self.assertNotIn('error', report)
 
     def test_a_mod_that_never_shares_fails_the_follow_checks(self):
         world, report, scope = walk('never_shared')
