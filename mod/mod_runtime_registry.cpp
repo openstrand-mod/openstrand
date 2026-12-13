@@ -2,6 +2,7 @@
 #include "runtime_engage.h"
 #include "runtime_hits.h"
 #include "runtime_enemyanim.h"
+#include "runtime_others.h"
 #include "runtime_worldbts.h"
 #include "runtime_worldmules.h"
 #include "runtime_trapsteer.h"
@@ -1350,7 +1351,7 @@ namespace mod_runtime {
                 else note(("SKELETON lab: unknown command "+words+"\n").c_str());}}
         std::map<uint64_t,const mod::others::Shown*> by;for(const auto& s:othersShown)by[s.id]=&s;
         std::set<uint64_t> wanted;
-        for(const auto& w:othersPlan.wants){
+        for(const auto& w:othersState->othersPlan.wants){
             const uint64_t e=otherBodies->entity(w.key);if(!e)continue;
             auto& b=st.skelBodies[w.key];
             if(b.at.entity&&b.at.entity!=e){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({w.key,b.at});b=Runtime::EnemyAnimState::SkelBody{};}   // another body for this player
