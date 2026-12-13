@@ -236,17 +236,38 @@ namespace mod_runtime {
         const bool cutscene=cache.gated;
         g->tick(list,now,cutscene,off);
     }
+    // Where eachAuthMember loses members, counted (said only when no copy is measured): groups listed, alive, with an authority, their walkers, the walkers
+    // with an actor, those with an authority entry; the world's walkers, with an actor, with an entry, and fresh.
+    std::string Runtime::sepWhyCounts(){
+        size_t groups=0,alive=0,synced=0,walks=0,actors=0,entries=0;
+        for(const auto& [key,g]:spawnReg.groups()){++groups;if(g.state!=mod::spawnreg::State::Alive)continue;++alive;if(!syncAuthority(g))continue;++synced;
+            auto ws=walkers.find(key);if(ws==walkers.end())continue;
+            for(size_t i=0;i<ws->second.size();++i){++walks;if(!ws->second[i].actor)continue;++actors;const auto mk=trapMemberKey(key,i);if(mk&&trapAuth.find(*mk))++entries;}}
+        size_t world=0,wActors=0,wEntries=0,wFresh=0;
+        for(auto& [key,w]:worldMules->worldWalkers){++world;if(!w.actor)continue;++wActors;if(!trapAuth.find(key))continue;++wEntries;
+            const auto it=worldMules->worldInfo.find(key);if(it!=worldMules->worldInfo.end()&&mod::nowMs()<=it->second.seenAt+WorldFreshMs)++wFresh;}
+        return std::to_string(groups)+" group(s), "+std::to_string(alive)+" alive, "+std::to_string(synced)+" with an authority; walkers "+std::to_string(walks)+", with an actor "+std::to_string(actors)
+            +", with an authority entry "+std::to_string(entries)+"; world walkers "+std::to_string(world)+", with an actor "+std::to_string(wActors)+", with an entry "+std::to_string(wEntries)+", fresh "+std::to_string(wFresh);
+    }
     // The closest a copy of another game's member (a trap member or a world MULE this game does not hold) comes to the local Sam: a look every 200 ms at
     // every such copy, whatever the puppets do (no glue, no leash call and no slot is needed), and the ENEMYSEP line (enemysep.h Closest).
     void Runtime::tickEnemySep(uint64_t now){
         if(!sampler||!config.groupEnemyAuthority||now<sepAt)return;
         sepAt=now+200;
-        const auto anchor=anchorNow();if(!anchor.pose.available)return;
+        // Why nothing is measured, said when it changes and again every minute while it holds (a silent run said nothing before).
+        auto why=[&](const std::string& t){if(t==sepWhy&&now<sepWhyAt)return;sepWhy=t;sepWhyAt=now+60000;note(("ENEMYSEP "+t+"\n").c_str());};
+        if(!sepRan){sepRan=true;note("ENEMYSEP tick running (followed copies are measured every 200 ms)\n");}
+        const auto anchor=anchorNow();if(!anchor.pose.available){why("no porter pose yet, nothing measured");return;}
         const auto p=mod::puppet::transform(anchor.pose).position;
         const mod::enemysep::At sam{p[0],p[1],p[2]};
+        size_t seen=0,mine=0,noPlace=0,looked=0;
         eachAuthMember(now,false,[&](const AuthMember& a){
-            if(trapAuth.mine(a.key,config.playerId))return;
-            if(const auto at=actorAt(a.actor))sepClosest.look(a.key,sam,*at,now);});
+            ++seen;
+            if(trapAuth.mine(a.key,config.playerId)){++mine;return;}
+            if(const auto at=actorAt(a.actor)){sepClosest.look(a.key,sam,*at,now);++looked;}else ++noPlace;});
+        if(!looked)why(seen?"no followed copy to measure: "+std::to_string(seen)+" member(s) known, "+std::to_string(mine)+" run by this game, "+std::to_string(noPlace)+" without a place"
+                           :"no members known: "+sepWhyCounts());
+        else sepWhy.clear();
         if(const auto row=sepClosest.line(now);!row.empty())note(row.c_str());
     }
     // ---- A camp's say (authority_camp.h) --------------------------------------------------------------------------------------------

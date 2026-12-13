@@ -186,6 +186,9 @@ body (Stranded Together's issue #30). `enemysep.h` (game-free; `enemysep_test.cp
   separation pushed P times, largest X m` is written at the first look, when either closest distance improves by 5 cm, and at most every 30 s
   while looks go on (`closest none on the Sam's level` when every look was at another height). Copies inside 0.6 m with `enemy_separate` off
   mean the key is needed; none, with the closest well over 0.6 m, means it is not.
+  Two more lines say why nothing is measured: `ENEMYSEP tick running` once when the tick first runs, and, while no copy can be measured, one line naming
+  the reason (`no porter pose yet`, or the counts of groups, walkers, authority entries and world walkers that were left out, or members known but run by
+  this game or without a place), repeated when the reason changes and every minute while it holds.
 - **The separation, off by default.** With `enemy_separate` the place a copy is about to be put at (the frozen puppet's place, the slide of
   `placePuppet`, the pose stream's place) is moved away from the Sam along the line between them to 0.6 m, its height kept, for a standing,
   conscious copy only: never one that is down, asleep, hidden or dead, or held by a game sequence (a tie-up, a carry, a grab). The copy's
