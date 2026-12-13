@@ -43,7 +43,9 @@ struct In {
     bool hostileOn=false;   // hostile mode is on here (config, server policy, run)
     Facts facts;float amount=0;
 };
-struct Out {Verdict verdict=Verdict::keep;float amount=0;const char* why="";};
+// Why a replay did not land (Out::reason), counted in the SHOTS line: 0 landed or not ours to judge, then these.
+enum Reason : uint8_t { ReasonLanded=0, ReasonNotSam=1, ReasonOff=2, ReasonLevel=3, ReasonRun=4, ReasonBudget=5, ReasonUnread=6, ReasonNoSam=7, ReasonCount=8 };
+struct Out {Verdict verdict=Verdict::keep;float amount=0;const char* why="";uint8_t reason=ReasonLanded;};
 // keep: not ours to judge (the game's own damage). drop: a replay that may not land. cap: lands with `amount`.
 Out decide(const In&,Budget&,double now);
 // ---- vehicle tackles (partner_tackle.cpp, atlas: the add-to-world sites 0x2F7500D and 0x2F751E3 store 0x157 into +0x9E0 and

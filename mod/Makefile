@@ -1660,7 +1660,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 game-thread-test-5: build/hudmarkers-test build/carryplayer-test build/groupevents-test build/freebuild-test
 	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMIES_RIDES && echo KILLED 3 MULE move mutants
 	./build/hudmarkers-test
-	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK && echo KILLED 1 HUD markers mutant
+	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK HUDMARKERS_AIM_HOOK && echo KILLED 2 HUD markers mutants
 	./build/carryplayer-test
 	python3 -B mutants.py --sources "$(CARRYPLAYER_SRC)" --prefix build/mutant-carryplayer- $(CARRYPLAYER_MUTANTS) && echo KILLED 17 carry mutants
 	./build/groupevents-test
