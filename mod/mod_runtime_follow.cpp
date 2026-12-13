@@ -18,14 +18,26 @@ namespace mod_runtime {
             note(cwFade?"MOVEFADE on: the game's own screen fade covers a move of Sam made for a cutscene\n":("MOVEFADE unavailable: "+cwFadeWhy+"; moves are made without the fade\n").c_str());
             if(!cwFade)health.unsupported("cutscene_fade","the screen is not faded over a move for a friend's cutscene (the game's fade code differs)",mod::nowMs());}
         if(!cwFade)return false;
-        std::string log;const bool ok=cwCover.start(double(now),why,*cwFade,log);
+        std::string log;const bool ok=cwCover.start(double(now),why,fadeOps(now),log);
         note(("MOVEFADE "+log+"\n").c_str());
+        if(ok){cwSeenUntil=now+60000;cwState=-2;}
         return ok;
     }
+    mod::movefade::Ops Runtime::fadeOps(uint64_t now){
+        auto ops=*cwFade;
+        if(now<cwHoldUntil)ops.viewUp=[]{return false;};   // lab: the view reads as down, so the fade in has to wait
+        return ops;
+    }
     void Runtime::tickMoveFade(uint64_t now){
-        if(!cwFade||!cwCover.active())return;
-        const auto line=cwCover.tick(double(now),*cwFade);
+        if(!cwFade||(!cwCover.active()&&now>=cwSeenUntil))return;
+        const auto ops=fadeOps(now);
+        const bool was=cwCover.active();
+        const auto line=was?cwCover.tick(double(now),ops):std::string();
         if(!line.empty())note(("MOVEFADE "+line+"\n").c_str());
+        const int st=ops.state?ops.state():-1;
+        if(st!=cwState){cwState=st;static const char* const words[]={"none","fading out","black","fading in"};
+            note(("MOVEFADE state "+std::to_string(st)+" ("+(st>=0&&st<4?words[st]:"unreadable")+")\n").c_str());}
+        if(was&&!cwCover.active())cwSeenUntil=now+2000;   // the cover is over: 2 s more of watching the state come back to none
     }
     std::string Runtime::watchStatus(uint64_t now){
         const auto rule=cwPolicy.rule(now);

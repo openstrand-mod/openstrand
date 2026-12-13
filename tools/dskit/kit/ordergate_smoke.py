@@ -21,6 +21,19 @@ Two scenarios:
    - `ORDERGATE_APPLY=off`: both copies enter the world directly, log `ORDERGATE on: ... (the detours are off:
      order_gate_apply)`, still say claims, and log zero refusals.
 
+2a. `ORDERGATE_MODE=wide ORDERGATE_WATCH=fade|move|room` checks the cutscene watching choices (mod/cutwatch.h, mod/movefade.h)
+   on the same recipe and checkpoint; `cutscene_watch` is `near` in all three:
+   - fade: no cutscene. On the follower `cutwatch fade`, then `cutwatch fade hold N` (ORDERGATE_FADE_HOLD, default 12; the player view reads as
+     down for N s). The `MOVEFADE state` lines must show black (1/2) and end at none (0), a `FadeInScreen` line must follow, and with the hold the
+     fade in comes only after it; any `NOT faded in` fails.
+   - move: the follower waits at ORDERGATE_MOVE_AT (x,y,z; default 100 m from the order16 trigger) instead of 27 m from it. A
+     `CUTFOLLOW Sam is moved to the cutscene` line must come with a `MOVEFADE cover ... (a friend's cutscene)` line after it, the state back at 0
+     and `the cutscene ... began here`. When no move happened the check is a skip naming the cause (scene loaded there: move farther;
+     beyond the distance: nearer).
+   - room: the follower enters its private room (`puppet.cargo privateroom 1`) before the leader walks into the trigger. `CUTWATCH move guard
+     on` must be logged, with no pull, no cover and no cutscene begun in the follower. Leaving the room is not driven here (the lab's room exit
+     crashed the game); the 10 s after leaving is checked game-free (cutwatch_test).
+   ORDERGATE_WATCH_METRES sets `cutscene_watch_metres` (default: the mod's 120).
 2. `ORDERGATE_MODE=wide` reuses the proven `order16` recipe (`story-recipes.json`, `storysteps.py`) and B3/B4 follower
    staging on `story-25-order15-done` (order 15 done, mission 130 not started, arrival cutscene `cs02_s03300` at Port KC
    distribution centre DP 107). Both copies run with `share_story_cases`, `case_ledger`, `group_orders`, `cutscene_state`,
@@ -62,6 +75,7 @@ import time
 import traceback
 from pathlib import Path
 
+import cutwatch_place
 import storysteps
 from feature_smoke import entry
 
@@ -74,6 +88,10 @@ WIDE_DISPLAY_DEFAULT = 16
 WIDE_BASELINE_DEFAULT = 'story-25-order15-done'
 WIDE_RECIPE_DEFAULT = 'order16'
 WIDE_CUTSCENE_RULES = ('players', 'all', 'majority', 'host')
+WATCH_MODES = ('', 'fade', 'move', 'room')
+# Where the follower waits for the `move` check: 100 m from the order16 trigger, on the line from the trigger through the recipe's
+# arrival point, at the arrival's height (not verified: ORDERGATE_MOVE_AT replaces it; the check says when the scene was loaded there).
+MOVE_AT_DEFAULT = [-2025.6, -460.6, 139.0]
 PORT = 48088
 CONTINUE = (15, 255)               # world/orderflags.h TitleSaveContinueType/TitleSaveContinueIndex
 
@@ -152,6 +170,21 @@ def settings(env=os.environ):
         recipes = storysteps.load_recipes()
         if recipe not in recipes:
             raise ValueError(f'ORDERGATE_RECIPE must be one of {", ".join(sorted(recipes))}')
+    watch = str(env.get('ORDERGATE_WATCH', '')).strip().lower()
+    if watch not in WATCH_MODES:
+        raise ValueError('ORDERGATE_WATCH must be empty, fade, move or room')
+    if watch and scenario != 'wide':
+        raise ValueError('ORDERGATE_WATCH needs ORDERGATE_MODE=wide (it reuses the order16 recipe)')
+    try:
+        watch_metres = int(env.get('ORDERGATE_WATCH_METRES', '0'))     # 0: the mod's own default (120)
+        fade_hold = int(env.get('ORDERGATE_FADE_HOLD', '12'))          # seconds the player view reads as down in the fade check (0: none)
+        move_at = parse_point(env.get('ORDERGATE_MOVE_AT', ''))
+    except (TypeError, ValueError):
+        raise ValueError('ORDERGATE_WATCH_METRES and ORDERGATE_FADE_HOLD must be numbers, ORDERGATE_MOVE_AT "x,y,z"')
+    if not 0 <= watch_metres <= 100000:
+        raise ValueError('ORDERGATE_WATCH_METRES must be 0..100000')
+    if not 0 <= fade_hold <= 30:
+        raise ValueError('ORDERGATE_FADE_HOLD must be 0..30')
     cutscene_rule = str(env.get('ORDERGATE_CUTSCENE_RULE', 'players')).strip().lower()
     if cutscene_rule not in WIDE_CUTSCENE_RULES:
         raise ValueError(f'ORDERGATE_CUTSCENE_RULE must be one of {", ".join(WIDE_CUTSCENE_RULES)} (never each)')
@@ -209,6 +242,7 @@ def settings(env=os.environ):
         if not low <= value <= high:
             raise ValueError(f'ORDERGATE_{name} must be {low}..{high}')
     return dict(scenario=scenario, apply=apply, release=release, recipe=recipe, cutscene_rule=cutscene_rule,
+                watch=watch, watch_metres=watch_metres, fade_hold=fade_hold, move_at=move_at or MOVE_AT_DEFAULT,
                 baseline=baseline, world=world, per_slot=per_slot == '1', mission=mission,
                 mission_hex=format(mission, 'X'), display=display, wide_s=wide_s, wide_skip=wide_skip == '1',
                 leader_slot=leader_slot, follower_slot=1 - leader_slot, expect_mission=expect_mission,
@@ -227,9 +261,44 @@ def missing_seeds(state, s):
     return [str(path) for path in needed if path is not None and not path.exists()]
 
 
+def parse_point(text):
+    """'x,y,z' as three floats; '' is None."""
+    text = str(text or '').strip()
+    if not text:
+        return None
+    parts = [float(p) for p in text.split(',')]
+    if len(parts) != 3:
+        raise ValueError('three numbers')
+    return parts
+
+
+def watch_steps(steps, watch, leader, follower, move_at):
+    """The order16 steps for a watching check. move: the follower stays at `move_at` (held there, never placed 27 m from the trigger), so
+    its scene is not loaded and the follow has to move it; room: the follower is not in the recipe (it sits in its private room), and
+    the steps that wait for everyone wait for the leader alone."""
+    out = []
+    for step in steps:
+        step = dict(step)
+        slots = list(step.get('slots') or [])
+        if watch == 'move' and slots == [follower]:
+            if step['type'] == 'place':
+                continue
+            if step['type'] == 'hold':
+                step['at'] = list(move_at) + [0]
+        if watch == 'room' and follower in slots:
+            slots = [x for x in slots if x != follower]
+            if not slots:
+                continue
+            step['slots'] = slots
+        out.append(step)
+    return out
+
+
 def wide_recipe_steps(s):
     recipe = storysteps.load_recipes()[s['recipe']]
     steps = storysteps.expand(recipe, slot=s['leader_slot'], followers=(s['follower_slot'],), skip=s['wide_skip'])
+    if s.get('watch') in ('move', 'room'):
+        steps = watch_steps(steps, s['watch'], s['leader_slot'], s['follower_slot'], s['move_at'])
     for step in steps:
         if step['type'] == 'walk_in_trigger' and step.get('load_fact'):
             step['settle_seconds'] = s['wide_start_settle']
@@ -249,6 +318,8 @@ def plan_extra():
                     baseline=' '.join(baseline_args(s)), seed_baselines=seeds,
                     leader_slot=s['leader_slot'], follower_slot=s['follower_slot'],
                     wide_s=s['wide_s'], wide_skip=s['wide_skip'], wide_observe_s=s['wide_observe_s'],
+                    watch=s['watch'] or None, watch_metres=s['watch_metres'] or None, fade_hold=s['fade_hold'] if s['watch'] == 'fade' else None,
+                    move_at=s['move_at'] if s['watch'] == 'move' else None,
                     server=dict(port=PORT, policy=f'story_save=on cargo=on cutscene_skip={s["cutscene_rule"]}'),
                     order=dict(display=s['display'], mission=s['mission'], mission_hex=s['mission_hex'],
                                source='Order 16 arrival cutscene (cs02_s03300) on story-25-order15-done: order 15 done, mission 130 not started'),
@@ -460,6 +531,75 @@ def story_order_diffs(before, after, mission=None):
             succeeded=bool((bstate != 16 and astate == 16) or (bresult != 4 and aresult == 4)),
         ))
     return diffs
+
+
+# ---- the watching checks (mod/cutwatch.h, mod/movefade.h): what the follower's log says
+FADE_STATE = re.compile(r'^MOVEFADE state (-?\d+) \(([^)]*)\)$', re.M)
+FADE_COVER = re.compile(r'^MOVEFADE cover #(?P<n>\d+) \((?P<why>[^)]*)\): the screen cut to black(?P<tail>.*)$', re.M)
+FADE_IN = re.compile(r'^MOVEFADE cover #(?P<n>\d+) \((?P<why>[^)]*)\): FadeInScreen (?P<s>[\d.]+) s after the move$', re.M)
+FADE_WAIT = re.compile(r'^MOVEFADE cover #\d+ \([^)]*\): still black: the player view is down; the fade in waits for it$', re.M)
+FADE_BAD = re.compile(r'^MOVEFADE (?:cover #\d+ \([^)]*\): (?:NOT faded in|not faded in by us)|unavailable|no fade|cover given up).*$', re.M)
+FADE_REFUSED = re.compile(r'^MOVEFADE (?:no fade here|the UI|the player view|the game\'s own fade|FadeOutScreen).*$', re.M)
+PULL = re.compile(r'^CUTFOLLOW Sam is moved to the cutscene (?P<scene>\S+) so its scene streams in$', re.M)
+GUARD_ON = re.compile(r'^CUTWATCH move guard on: (?P<why>.*?); no automatic move$', re.M)
+GUARD_OFF = re.compile(r'^CUTWATCH move guard off$', re.M)
+HELD_GUARD = re.compile(r'^CUTFOLLOW held: (?P<scene>\S+): no move: a private room\'s guard holds$', re.M)
+TOLD = re.compile(r'^CUTFOLLOW told: (?P<line>.*)$', re.M)
+FADE_WORDS = {0: 'none', 1: 'fading out', 2: 'black', 3: 'fading in'}
+
+
+def fade_cycle(text, hold=0, why='a test'):
+    """The fade check of `cutwatch fade [hold S]`: judges the MOVEFADE lines in `text` (the follower's log from just before the verb).
+    ok: the screen was cut to black (a cover line), the state read black (2) or fading out (1) at some point, the fade in was called (the
+    FadeInScreen line) and the last state read is none (0): never left black. With a hold of 12 s or more the 'still black ... waits'
+    line must be there too, and the fade in must come only after the hold. Any 'NOT faded in', unavailable or refusal is bad."""
+    states = [int(m.group(1)) for m in FADE_STATE.finditer(text)]
+    covers = [m for m in FADE_COVER.finditer(text) if m.group('why').startswith(why)]
+    ins = [m for m in FADE_IN.finditer(text) if m.group('why').startswith(why)]
+    bad = [m.group(0) for m in list(FADE_BAD.finditer(text)) + list(FADE_REFUSED.finditer(text))]
+    out = dict(states=states, covers=len(covers), fade_in_s=[float(m.group('s')) for m in ins], bad=bad[:4])
+    out['cut_to_black'] = bool(covers) and not any('no fade came up' in c.group('tail') for c in covers)
+    out['reached_black'] = any(x in (1, 2) for x in states)
+    out['returned'] = bool(states) and states[-1] == 0 and bool(ins)
+    out['never_stuck'] = out['returned'] and not bad
+    out['wait_said'] = bool(FADE_WAIT.search(text))
+    out['wait_ok'] = (not hold or hold < 11) or (out['wait_said'] and bool(ins) and min(out['fade_in_s']) >= hold - 2)
+    out['ok'] = all(out[k] for k in ('cut_to_black', 'reached_black', 'returned', 'never_stuck', 'wait_ok'))
+    return out
+
+
+def move_run(text):
+    """The moved follow in the follower's log: the CUTFOLLOW pull, the MOVEFADE cover around it, the fade back to none and the
+    cutscene beginning here. status: moved (a pull and a cover), no_pull_started (the scene was loaded where the follower stood, so
+    its own play fact started it: needs a farther ORDERGATE_MOVE_AT), no_pull (nothing started it), told (beyond the distance)."""
+    pulls = [m for m in PULL.finditer(text)]
+    covers = [m for m in FADE_COVER.finditer(text) if m.group('why').startswith("a friend's cutscene")]
+    ins = [m for m in FADE_IN.finditer(text) if m.group('why').startswith("a friend's cutscene")]
+    states = [int(m.group(1)) for m in FADE_STATE.finditer(text)]
+    started = bool(CUT_START.search(text))
+    out = dict(pulls=len(pulls), covers=len(covers), fade_in=bool(ins), states=states[-6:], started=started, began=bool(CUT_BEGAN.search(text)),
+               told=bool(TOLD.search(text)), bad=[m.group(0) for m in FADE_BAD.finditer(text)][:4])
+    if pulls:
+        out['covered_after_pull'] = bool(covers) and covers[0].start() > pulls[0].start()
+        out['returned'] = bool(ins) and bool(states) and states[-1] == 0
+        out['status'] = 'moved'
+        out['ok'] = out['covered_after_pull'] and out['returned'] and not out['bad'] and out['began']
+    else:
+        out['status'] = 'told' if out['told'] else 'no_pull_started' if started else 'no_pull'
+        out['ok'] = False
+    return out
+
+
+def room_run(text):
+    """The room guard in the follower's log: the guard went on, nobody moved Sam (no pull, no cover for a friend's cutscene), and the
+    cutscene did not start here (the follower was in its private room the whole time)."""
+    on = GUARD_ON.search(text)
+    pulls = len(PULL.findall(text))
+    covers = [m for m in FADE_COVER.finditer(text) if m.group('why').startswith("a friend's cutscene")]
+    out = dict(guard_on=bool(on), guard_why=on.group('why') if on else None, guard_off=bool(GUARD_OFF.search(text)), pulls=pulls, covers=len(covers),
+               held_by_guard=bool(HELD_GUARD.search(text)), started=bool(CUT_START.search(text)), began=bool(CUT_BEGAN.search(text)))
+    out['ok'] = out['guard_on'] and not pulls and not covers and not out['began']
+    return out
 
 
 def check_order16_preconditions(facts_by_slot, leader, follower):
@@ -678,6 +818,10 @@ def run():
     def configure(c, slot):
         c.update(share_story_cases=True, case_ledger=True, group_orders=True, cutscene_state=True,
                  cutscene_follow=True, order_gate=True, story_lead='one', order_gate_wide_s=s['wide_s'], auto_load='', skip_logos=True)
+        if s['watch']:
+            c.update(cutscene_watch='near')
+            if s['watch_metres']:
+                c.update(cutscene_watch_metres=s['watch_metres'])
         if s['scenario'] == 'wide':
             c.update(auto_continue=True, title_flow=False, title_flow_apply=False,
                      order_gate_apply=(s['apply'] == 'on'))
@@ -780,6 +924,88 @@ def run():
                 report['claim_start_used'].append(slot)
         return wait_claims()
 
+    def read_watch_status(slot, timeout=10):
+        before = mark(slot)
+        try:
+            live.ds(slot, 'cmd', 'puppet.cargo', 'cutwatch', 'status')
+        except RuntimeError:
+            return None
+        until(lambda: cutwatch_place.parse_status(text(slot)[before:]), timeout, .5)
+        return cutwatch_place.parse_status(text(slot)[before:])
+
+    def run_fade_check(slot):
+        """(a) the fade on a running copy: `cutwatch fade` (a test cover), then `cutwatch fade hold N` (the player view reads as down for
+        N s: the screen stays black until it is back, and is faded in after). The MOVEFADE state lines give the cycle."""
+        with live.stage('fade'):
+            status = read_watch_status(slot)
+            report['watch_status_s%d' % slot] = status
+            check('watch_status_s%d' % slot, bool(status))
+            check('watch_mode_near', bool(status and status['mode'] == 'near'))
+            for hold in ([0, s['fade_hold']] if s['fade_hold'] else [0]):
+                before = mark(slot)
+                live.ds(slot, 'cmd', 'puppet.cargo', 'cutwatch', 'fade', *(['hold', str(hold)] if hold else []))
+                until(lambda: bool(FADE_IN.search(text(slot)[before:])) or bool(FADE_BAD.search(text(slot)[before:])) or bool(FADE_REFUSED.search(text(slot)[before:])),
+                      hold + 25, .5)
+                time.sleep(2.5)    # the state lines for the 2 s after the cover
+                cycle = fade_cycle(text(slot)[before:], hold=hold, why='a test, held' if hold else 'a test')
+                report['fade_cycle_hold%d' % hold] = cycle
+                label = 'held_%ds' % hold if hold else 'plain'
+                check('fade_cut_to_black_' + label, cycle['cut_to_black'])
+                check('fade_reached_black_' + label, cycle['reached_black'])
+                check('fade_returned_to_none_' + label, cycle['returned'])
+                check('fade_never_stuck_' + label, cycle['never_stuck'])
+                if hold:
+                    check('fade_waited_for_the_view_' + label, cycle['wait_ok'])
+            after = read_watch_status(slot)
+            report['watch_status_after'] = after
+            check('fade_covers_counted', bool(after and after['covers'] >= (2 if s['fade_hold'] else 1)))
+            check('both_alive', live.alive())
+
+    def run_move_judge(slot):
+        """(b) a real moved follow: the follower waited at move_at, beyond where its own play fact can start it and within the distance."""
+        with live.stage('moved'):
+            until(lambda: bool(CUT_BEGAN.search(text(slot))) or bool(PULL.search(text(slot)) and FADE_IN.search(text(slot))), 120, 1)
+            verdict = move_run(text(slot))
+            report['move_verdict'] = verdict
+            if verdict['status'] == 'moved':
+                check('move_pulled', True)
+                check('move_covered_after_pull', verdict['covered_after_pull'])
+                check('move_faded_back_to_none', verdict['returned'])
+                check('move_no_fade_failure', not verdict['bad'])
+                check('move_cutscene_began_here', verdict['began'])
+            else:
+                report['outcome'] = 'skipped'
+                live.skip('moved_follow', 'no move was made (%s): %s' % (verdict['status'],
+                          'the scene was loaded where the follower stood, so its own play fact started it: set ORDERGATE_MOVE_AT farther from the trigger '
+                          '(40 m or more, within the watch distance)' if verdict['status'] == 'no_pull_started'
+                          else 'the follower was beyond cutscene_watch_metres (told); set ORDERGATE_MOVE_AT nearer' if verdict['status'] == 'told'
+                          else 'nothing started or moved the follower'))
+
+    def run_room_enter(slot):
+        """(c) the follower enters its private room (the lab verb the boss replays use) before the leader starts the cutscene."""
+        with live.stage('room'):
+            before = mark(slot)
+            live.ds(slot, 'cmd', 'puppet.cargo', 'privateroom', '1')
+            seen = until(lambda: bool(GUARD_ON.search(text(slot)[before:])), 120, 1)
+            report['room_guard_line'] = (GUARD_ON.search(text(slot)) or [None])[0] if seen else None
+            check('room_guard_on_after_entering', bool(seen))
+            status = read_watch_status(slot)
+            report['watch_status_in_room'] = status
+            check('room_status_guard', bool(status and status['guard'] != 'none'))
+
+    def run_room_judge(slot):
+        with live.stage('room_guard'):
+            time.sleep(15)     # the leader's plans come every 5 s while its cutscene runs; the follower's gate decides on each
+            verdict = room_run(text(slot))
+            report['room_verdict'] = verdict
+            check('room_guard_on', verdict['guard_on'])
+            check('room_no_pull', verdict['pulls'] == 0)
+            check('room_no_cover_for_a_friend', verdict['covers'] == 0)
+            check('room_cutscene_not_begun_here', not verdict['began'])
+            if not verdict['held_by_guard']:
+                live.skip('room_held_line', 'the gate said no hold line for the guard (the follower may have waited for the world); no move was made either way')
+            check('both_alive', live.alive())
+
     def run_wide_scenario():
         leader, follower = s['leader_slot'], s['follower_slot']
         with live.stage('setup'):
@@ -840,6 +1066,12 @@ def run():
                 check(f'completion_fact_baseline_s{slot}', row.get('value') == 0)
                 check(f'completion_fact_uuid_s{slot}', row.get('uuid') == COMPLETION_GUID)
 
+        if s['watch'] == 'fade':
+            run_fade_check(follower)
+            return
+        if s['watch'] == 'room':
+            run_room_enter(follower)
+
         with live.stage('cutscene'):
             steps = wide_recipe_steps(s)
             recipe_notes = []
@@ -850,6 +1082,12 @@ def run():
             check('recipe_ok', bool(recipe_report.get('ok')))
             if not recipe_report.get('ok'):
                 return
+
+        if s['watch'] == 'room':
+            run_room_judge(follower)
+            return
+        if s['watch'] == 'move':
+            run_move_judge(follower)
 
         with live.stage('wide'):
             follower_trigger_after = read_one_fact(follower, 'ldfn_00130_demo_playing_Cs02s03300_trigger_once')

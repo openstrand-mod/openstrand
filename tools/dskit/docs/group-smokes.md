@@ -1161,6 +1161,23 @@ Switches: `ORDERGATE_MODE` (`lease`/`wide`), `ORDERGATE_APPLY` (`on`/`off`), `OR
 `ORDERGATE_EXPIRY_WAIT_S`. Test: `tests/test_ordergate_smoke.py` (the `--dry` plans, parsers, fake two-copy lease and
 wide scenarios and mutants).
 
+### Watching checks (`ORDERGATE_MODE=wide ORDERGATE_WATCH=fade|move|room`)
+
+The same checkpoint and recipe, with `cutscene_watch` `near`; backlog units `cutwatch-fade`, `cutwatch-move`, `cutwatch-room`. Switches:
+`ORDERGATE_WATCH_METRES` (`cutscene_watch_metres`, default the mod's 120), `ORDERGATE_FADE_HOLD` (seconds, default 12),
+`ORDERGATE_MOVE_AT` (`x,y,z`). Test: `tests/test_cutwatch_smoke.py`.
+
+- **`fade`** (no cutscene): on the follower `puppet.cargo cutwatch fade`, then `cutwatch fade hold N`, which makes the player view read as down
+  for N s so the fade in must wait. Passes when the `MOVEFADE state` lines reach black (1 or 2) and the last one is `0 (none)`, a
+  `FadeInScreen` line follows, no `NOT faded in` or `unavailable` line appears and, with the hold, the `still black ... waits` line is there and
+  the fade in comes after the hold. Disproved by a state that stays 2, a missing `FadeInScreen`, or `MOVEFADE unavailable` (a pin differs).
+- **`move`**: the follower waits at `ORDERGATE_MOVE_AT` (default 100 m from the order 16 trigger) instead of 27 m. Passes on
+  `CUTFOLLOW Sam is moved to the cutscene`, then `MOVEFADE cover ... (a friend's cutscene)`, the states back to `0 (none)`, and `the cutscene ...
+  began here`. When the follower started by its play fact instead (the scene was loaded there) the run is a skip that says so: move it farther.
+- **`room`**: the follower enters its private room, then the leader walks into the trigger. Passes on `CUTWATCH move guard on: this game is in
+  its private room` with no `Sam is moved`, no `MOVEFADE cover` and no cutscene begun in the follower. Leaving the room is not driven (the lab's
+  direct exit crashed the game); the 10 s after it is covered by `mod/cutwatch_test.cpp`.
+
 ## Setting match: settingmatch
 
 B10 acceptance for the group's difficulty match and a bounded subtitle observe-only capture
