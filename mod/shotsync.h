@@ -90,14 +90,14 @@ AimResult reaim(const float (&ov)[8],const AimView&,double nowMs);
 // ---- Windows ----------------------------------------------------------------------------------------------------------------------------
 struct Captured {uint8_t rec[0xF0]={};uint64_t owner=0;double ms=0;};
 struct Stats {uint64_t captured=0,captureFull=0,others=0,replayed=0,replayRefused=0,noEnqueue=0,droppedHits=0,samHits=0,samDropped=0,samKept=0,btDropped=0,faults=0;
-    uint64_t aim[5]={},aimStale=0;uint64_t samWhy[hostiledmg::ReasonCount]={};double samMissM=-1;bool samKnown=false;};   // samWhy: replays on our Sam by hostiledmg::Reason; samMissM: the last hit point's distance from his centre (-1 none)   // aim: by shotaim::Verdict (fixed, none, nearer, notRay, tooBig)
+    uint64_t aim[5]={},aimStale=0;uint64_t samWhy[hostiledmg::ReasonCount]={};double samMissM=-1;float samAmount=0;bool samKnown=false;};   // samWhy: replays on our Sam by hostiledmg::Reason; samMissM: the last hit point's distance from his centre (-1 none)   // aim: by shotaim::Verdict (fixed, none, nearer, notRay, tooBig)
 bool install(discovery::Sampler&,std::string& why);   // pins, five detours, the Sam filter: all or none; idempotent
 bool installed();
 bool uninstall(std::string& why);
 void setCapture(bool on);                             // our own rounds are copied into the ring while on
 void setHostile(bool on,const hostiledmg::Facts&);    // hostile mode's facts, every tick
 void setAim(const AimView&);                          // the camera and the bodies our rounds may be aimed at, every tick (t < 0 withdraws them)
-struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0;};
+struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,miss=-1,missAlong=-1;uint64_t missId=0;};
 std::vector<AimLine> takeAimLines();                  // the first re-aims and refusals of the rule (bounded), for the log
 void tick(uint64_t base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
 std::vector<Captured> takeCaptured();

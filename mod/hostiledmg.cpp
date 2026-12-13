@@ -61,6 +61,15 @@ Out decide(const In& in,Budget& b,double now){
 #ifndef MUTANT_HOSTILEDMG_SAFE_ZONE
     if(in.facts.safeZone){o.reason=ReasonRun;o.why="in the start or finish zone";return o;}
 #endif
+    // An amount the message does not carry (0, negative or not a number: the damage may be worked out later by the handler): the hit is
+    // not ours to size, so the game's own amount stands, and it takes one tenth of the hit cap from the budget so that gunfire stays bounded.
+    if(!std::isfinite(in.amount)||!(in.amount>0)){
+#ifndef MUTANT_HOSTILEDMG_NO_AMOUNT
+        float cap=in.facts.hitCap;if(!std::isfinite(cap)||cap<=0)cap=AmountCap;
+        if(b.take(now,cap/10,in.facts.budget)>0){o.verdict=Verdict::keep;o.reason=ReasonNoAmount;o.why="lands (the game's own amount)";return o;}
+        o.reason=ReasonBudget;o.why="nothing left in the budget";return o;
+#endif
+    }
     #ifndef MUTANT_HOSTILEDMG_SETTINGS
     const float a=b.take(now,capAmount(in.amount,in.facts.hitCap),in.facts.budget);
 #else

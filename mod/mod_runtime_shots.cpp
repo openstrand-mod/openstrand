@@ -78,6 +78,11 @@ void Runtime::tickShots(uint64_t now){
          st.aimState=state;
          note(want?(camera?("SHOTAIM on: our rounds are aimed at the bodies of "+std::to_string(bodies)+" rival(s) the camera ray passes within 0.3 m of\n").c_str():"SHOTAIM on, but no camera read yet (the HUD's camera call)\n"):"SHOTAIM off\n");}
      for(const auto& l:ss::takeAimLines()){
+         if(l.verdict==mod::shotaim::Verdict::none){
+             std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTAIM not at a body: ";
+             if(l.missId)o<<"the nearest is "<<l.missId<<", its axis "<<l.miss<<" m from the camera ray (the ray's nearest point to it is "<<l.missAlong<<" m along; a body counts within "<<mod::shotaim::RadiusM<<" m)\n";
+             else o<<"no body in the view (no rival drawn, or none between "<<mod::shotaim::MinM<<" and "<<mod::shotaim::MaxM<<" m along the ray)\n";
+             note(o.str().c_str());continue;}
          std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTAIM "<<mod::shotaim::name(l.verdict)<<" at "<<l.target<<" (the camera ray passes it at "<<l.along<<" m; the game's round met it at "<<(l.meet>1e8?-1.0:l.meet)<<" m, "<<l.gap<<" m apart)";
          if(l.verdict==mod::shotaim::Verdict::fixed)o<<": turned "<<std::setprecision(1)<<l.degrees<<" deg onto the body";
          o<<"\n";note(o.str().c_str());}}
@@ -153,7 +158,7 @@ void Runtime::tickShots(uint64_t now){
         note(("SHOTS sent "+std::to_string(st.sent)+" heard "+std::to_string(st.heard)+" replayed "+std::to_string(st.replayed)+" refused "+std::to_string(st.refused)+r
             +" dupes "+std::to_string(st.dupes)+" rate-dropped "+std::to_string(st.rateDropped)+"; hits dropped "+std::to_string(s.droppedHits)+", BT reactions "+std::to_string(s.btDropped)
             +", on our Sam dropped "+std::to_string(s.samDropped)
-            +"; on our Sam: landed "+std::to_string(s.samWhy[0])+" not at him "+std::to_string(s.samWhy[1])+" no position for him "+std::to_string(s.samWhy[7])+" off "+std::to_string(s.samWhy[2])+" level "+std::to_string(s.samWhy[3])+" run state "+std::to_string(s.samWhy[4])+" budget "+std::to_string(s.samWhy[5])+" unread "+std::to_string(s.samWhy[6])+", last hit "+(s.samKnown?std::to_string(s.samMissM)+" m from his centre":std::string("never judged"))
+            +"; on our Sam: landed "+std::to_string(s.samWhy[0])+" not at him "+std::to_string(s.samWhy[1])+" no position for him "+std::to_string(s.samWhy[7])+" off "+std::to_string(s.samWhy[2])+" level "+std::to_string(s.samWhy[3])+" run state "+std::to_string(s.samWhy[4])+" budget "+std::to_string(s.samWhy[5])+" unread "+std::to_string(s.samWhy[6])+" landed with the game's own amount "+std::to_string(s.samWhy[8])+" last amount "+std::to_string(s.samAmount)+", last hit "+(s.samKnown?std::to_string(s.samMissM)+" m from his centre":std::string("never judged"))
             +"; aim re-aimed "+std::to_string(s.aim[0])+" not at a body "+std::to_string(s.aim[1])+" nearer "+std::to_string(s.aim[2])+" not along camera "+std::to_string(s.aim[3])+" too big "+std::to_string(s.aim[4])+" stale "+std::to_string(s.aimStale)+" no camera "+std::to_string(st.aimNoCamera)+"\n").c_str());
         if(config.puppetProbe){
             const auto wire=crowd?crowd->client().counters():ds::broadcast::Counters{};

@@ -77,7 +77,8 @@ OPT_IN = ('gunfire',)                      # parts that `all` does not run (a di
 GUN_BASELINE = ('full', '--only', 'manualsave16')   # the held smoke's outdoor rifle save
 GUN_DRAW = ['key 1 1000', 'key 1 2000 mouse -3000 2400', 'key 1+LMB 300 mouse -3000 2400', 'key 1 300 mouse -3000 2400', 'wait 1500']
 GUN_FIRST = ['key R 500', 'wait 1800', 'key RMB 1200 mouse 0 -280', 'key RMB+LMB 2400', 'key RMB 400', 'wait 500']
-GUN_BURSTS = [['key R 500', 'wait 2500', 'key RMB 1200 mouse 0 150', 'key RMB+LMB 1500', 'key RMB 400', 'wait 500'] for _ in range(3)]
+GUN_BURSTS = [['key R 500', 'wait 2500', 'key RMB 1200', 'key RMB+LMB 1500', 'key RMB 400', 'wait 500'] for _ in range(3)]   # no pitch: the camera ray stays where it was read
+GUN_BODY_UP_M = 1.0   # the body's root this far under the camera ray's point: the ray meets the middle of the axis (root + 0.1 m to + 1.75 m)
 GUN_TARGET_M = 2.5
 ACCOUNTS = ('hostsam', 'visitsam')
 PVP = {'actions': ['shove', 'battery'], 'friendly_fire': False}
@@ -210,6 +211,27 @@ def line_of_fire(cap, metres=GUN_TARGET_M):
     x, y, z = cap['origin']; dx, dy, _ = cap['dir']; flat = math.hypot(dx, dy)
     if flat < .5: raise ValueError('the shot does not go along the ground')
     return [round(v, 2) for v in (x + dx / flat * metres, y + dy / flat * metres, z)]
+
+
+AIMCAM = re.compile(r'^AIMCAM at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) fwd (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) frame (\d+)', re.M)
+NOT_AT_BODY = re.compile(r'^SHOTAIM not at a body: the nearest is (\d+), its axis (-?[\d.]+) m from the camera ray \(the ray\'s nearest point to it is (-?[\d.]+) m along', re.M)
+
+
+def aimcam(text):
+    """The last `AIMCAM at X Y Z fwd A B C frame N` line (the mod's lab verb `puppet.map aimcam`) as dict(at, fwd, frame), or None."""
+    rows = AIMCAM.findall(text or '')
+    return dict(at=[float(v) for v in rows[-1][:3]], fwd=[float(v) for v in rows[-1][3:6]], frame=int(rows[-1][6])) if rows else None
+
+
+def on_camera_ray(cam, metres=GUN_TARGET_M, up=GUN_BODY_UP_M):
+    """Where a body's root goes so the camera ray passes the middle of its axis METRES along: the ray's point, UP lower (game axes, z up)."""
+    return [round(cam['at'][0] + cam['fwd'][0] * metres, 2), round(cam['at'][1] + cam['fwd'][1] * metres, 2),
+            round(cam['at'][2] + cam['fwd'][2] * metres - up, 2)]
+
+
+def near_misses(text):
+    """The `SHOTAIM not at a body: the nearest is ID, its axis M m from the camera ray ...` lines as dicts (target, miss, along)."""
+    return [dict(target=int(a), miss=float(b), along=float(c)) for a, b, c in NOT_AT_BODY.findall(text or '')]
 
 
 AIM_LINE = re.compile(r"^SHOTAIM (re-aimed|not at a body|the game aimed nearer|not along the camera|too big a change) at (\d+) "
@@ -526,7 +548,13 @@ try:
         caps = shotcaps(g.log(0)[marks[0]:])
         aimed, moved = bool(caps), False
         if aimed:
-            at = line_of_fire(caps[min(caps)]); report['gunfire_target_at'] = at
+            # s1 goes on the CAMERA ray (the aim's own camera read, `puppet.map aimcam`), not on the muzzle's line, which is off the ray
+            # by the camera's shoulder offset: a metre or more at 2.5 m.
+            cmark = len(g.log(0)); ds(0, 'cmd', 'puppet.map', 'aimcam')
+            cam = until(lambda: aimcam(g.log(0)[cmark:]), 10, .3)
+            report['gunfire_camera'] = cam
+            at = on_camera_ray(cam) if cam else line_of_fire(caps[min(caps)])
+            report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray' if cam else 'the muzzle line (no camera read)'
             moved = g.goto(1, *at); time.sleep(8)   # his place reaches s0, and he stands
         until(lambda: aim_state(g.log(0)[marks[0]:]) == 'on', 15, .5)
         state = aim_state(g.log(0)[marks[0]:])
@@ -540,7 +568,7 @@ try:
         shots0, shots1 = g.log(0)[marks[0]:], g.log(1)[marks[1]:]
         seen = reaimed(shots0)
         step('gunfire', drawn=drawn, first_burst=first, bursts=bursts, state=state, aim_lines=(seen['fixed'] + seen['left'])[-12:],
-             aim_counts=aim_counts(shots0), victim_dropped=SAM_DROPPED.findall(shots1)[-1:] or None, blood_before=blood_of(blood0),
+             aim_counts=aim_counts(shots0), near_misses=near_misses(shots0)[-12:], victim_dropped=SAM_DROPPED.findall(shots1)[-1:] or None, blood_before=blood_of(blood0),
              blood_after=blood_of(blood1), stamina_before=stamina0, stamina_after=stamina1,
              ok_fired=aimed, ok_moved=moved, ok_aim_on=state == 'on', ok_reaimed=bool(seen['fixed']), ok_stamina=not_lower(stamina0, stamina1))
         check('gunfire_fired', aimed)

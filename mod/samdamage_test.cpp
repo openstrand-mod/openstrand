@@ -77,7 +77,10 @@ void rules(){
     {Budget one;CHECK(one.take(0,500,NAN)==150&&one.take(2000,500,0)==150&&capAmount(500,NAN)==AmountCap&&capAmount(500,0)==AmountCap&&capAmount(500,5)==5);}   // a bad setting is the default
     CHECK(levelOf("stamina")==Level::Stamina&&levelOf("full")==Level::Full&&!levelOf("")&&!levelOf("Full")&&std::string(levelName(Level::Full))=="full");
     CHECK(covers(Level::Stamina,Level::Stamina)&&covers(Level::Full,Level::Stamina)&&covers(Level::Full,Level::Full)&&!covers(Level::Stamina,Level::Full));   // opting in to stamina never covers full
-    CHECK(with([](In& x){x.amount=0;}).verdict==Verdict::drop&&with([](In& x){x.amount=NAN;}).verdict==Verdict::drop);
+    // A message that carries no amount (0, NaN; the live run's replays on our Sam read so): the game's own amount stands (keep, untouched), a tenth of the cap from the budget each
+    CHECK(with([](In& x){x.amount=0;}).verdict==Verdict::keep&&with([](In& x){x.amount=NAN;}).verdict==Verdict::keep&&with([](In& x){x.amount=0;}).reason==ReasonNoAmount);
+    {Budget b;In x;x.replay=true;x.hostileOn=true;x.facts.optedIn=x.facts.hostileRun=x.facts.running=x.facts.inWorld=true;x.facts.level=Level::Full;x.amount=0;
+     int landed=0;for(int i=0;i<30;++i)if(decide(x,b,0).verdict==Verdict::keep)++landed;CHECK(landed==15);}
     CHECK(tackleSlot(true,true)==0x9E0&&tackleSlot(false,true)==0xA00&&tackleSlot(true,false)==0xA00);
     CHECK(tackleAttack(0x9E0)==0x157&&tackleAttack(0xA00)==0x158&&tackleAttack(0xA20)==0&&tackleAttackIs(0x157)&&tackleAttackIs(0x158)&&!tackleAttackIs(0x159));
 }

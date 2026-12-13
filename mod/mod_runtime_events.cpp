@@ -1,3 +1,4 @@
+#include "shotaim.h"
 #include "codepins.h"
 #include "runtime_storystate.h"
 #include "runtime_catchfeed.h"
@@ -322,6 +323,10 @@ namespace mod_runtime {
             auto text=takeCommand(mapCommand);std::istringstream in(text);std::vector<std::string> w;std::string one;while(in>>one)w.push_back(one);
             if(w.size()<2||w.back()!=mod::runStamp())note("MAP ignored command for another process\n");
             else if(w[0]=="kind"&&w.size()==3){mod::mapicons::setKind(uint8_t(std::strtoul(w[1].c_str(),nullptr,0)));note(("MAP kind "+w[1]+"\n").c_str());}
+            // aimcam: the camera the shot aim uses (the HUD's own read): its place, forward (row 1) and frame, as one AIMCAM line (lab, hostile smoke).
+            else if(w[0]=="aimcam"&&w.size()==2){mod::hudmarkers::Camera c;double f[3]={};
+                if(!mod::hudmarkers::camera(c)||!mod::shotaim::forward(c.rot,f))note("AIMCAM none (no camera read: the HUD hook is not in or the aim has not asked for it)\n");
+                else{char b[240];std::snprintf(b,sizeof b,"AIMCAM at %.3f %.3f %.3f fwd %.4f %.4f %.4f frame %llu\n",c.at[0],c.at[1],c.at[2],f[0],f[1],f[2],(unsigned long long)c.frame);note(b);}}
             else if(w[0]=="hudkind"&&w.size()==3){const auto k=uint8_t(std::strtoul(w[1].c_str(),nullptr,0));mod::hudmarkers::setKind(k);note(("HUD markers kind "+w[1]+(mod::hudmarkers::safeKind(k)?"":" refused")+"\n").c_str());}
             // hudicon KIND|off: the far players' markers drawn with another kind's icon (hudmarkers.h); hudicons: the
             // game's icon items, once, read only; hudnames N: names over the nearest N far players (0: none).

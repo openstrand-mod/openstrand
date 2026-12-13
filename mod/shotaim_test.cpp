@@ -37,6 +37,9 @@ void rule(){
     // Which bodies count: on the ray within 0.3 m of the axis, ahead of the camera by 1 m or more, within 120 m.
     auto r=toward(muzzle,behind);
     CHECK(aim(r,cam(),{body(1,1.0,10)}).verdict==Verdict::none);                       // 1 m to the side
+    {auto o=aim(r,cam(),{body(3,1.0,10),body(4,0.6,20)});   // nothing on the ray: the nearest miss is reported (body 4, 0.6 m off, 20 m along)
+     CHECK(o.verdict==Verdict::none&&o.missId==4&&std::fabs(o.miss-0.6)<1e-6&&std::fabs(o.missAlong-20)<1e-6);
+     CHECK(aim(r,cam(),{}).missId==0&&aim(r,cam(),{body(1,0,-5)}).missId==0);}   // no body in view: no miss
     CHECK(aim(r,cam(),{body(1,0.25,10)}).verdict==Verdict::fixed&&aim(r,cam(),{body(1,0.35,10)}).verdict==Verdict::none);   // the 0.3 m edge
     CHECK(aim(r,cam(),{body(1,0,-5)}).verdict==Verdict::none&&aim(r,cam(),{body(1,0,0.5)}).verdict==Verdict::none);        // behind the camera, nearer than 1 m
     CHECK(aim(r,cam(),{body(1,0,130)}).verdict==Verdict::none&&aim(r,cam(),{}).verdict==Verdict::none);

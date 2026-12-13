@@ -877,7 +877,9 @@ loaded (`load hostile hostile`) and started together by s0 (`go`): both running,
     Checks: `gunfire_fired`, `aim_on_s0` (`SHOTAIM on:`), `reaimed_at_s1` (a `SHOTAIM re-aimed at ID ...: turned D deg onto the
     body` line), `stamina_untouched_s1`. The step also records s0's `SHOTS ...; aim re-aimed N not at a body ...` counters, s1's
     `on our Sam dropped N` and s1's blood before and after (`blood_lowered_s1` is soft: rounds that reach the gear he carries
-    lower nothing). `not along the camera` for every round: the camera's forward row is not the one the mod reads; no `SHOTAIM`
+    lower nothing). s1 is placed on the camera ray, not the muzzle line: s0's `puppet.map aimcam` prints `AIMCAM at X Y Z fwd A B C frame N`
+    and s1 goes 2.5 m along it, 1 m lower. The step records `near_misses` (`SHOTAIM not at a body: the nearest is ID, its axis M m from the camera
+    ray ...`, every fifth round). `not along the camera` for every round: the camera's forward row is not the one the mod reads; no `SHOTAIM`
     line, or `no camera`: the camera block was never read. Not run live.
 
 ## MULE authority: mulesam

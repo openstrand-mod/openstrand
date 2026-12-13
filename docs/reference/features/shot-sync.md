@@ -78,8 +78,8 @@ game copies the record (so our round and the one we send fly the same line):
   `friendly_fire` does not cover gunfire.
 
 Log: `SHOTAIM on: ...`, then for the first twelve rounds the rule acted on or declined, `SHOTAIM re-aimed at ID (the camera ray passes it at A m; the
-game's round met it at B m, C m apart): turned D deg onto the body` (or `the game aimed nearer`, `not along the camera`, `too big a change`), and
-the counts in the 30 s `SHOTS` line (`aim re-aimed`, `not at a body`, `nearer`, `not along camera`, `too big`, `stale`, `no camera`). Unknown: the
+game's round met it at B m, C m apart): turned D deg onto the body` (or `the game aimed nearer`, `not along the camera`, `too big a change`), for a round with no body on the camera ray (every fifth, the first twelve) `SHOTAIM not at a body: the nearest is ID, its axis M m from the camera ray (...)`, and
+the counts in the 30 s `SHOTS` line (`on our Sam: landed ... not at him ... budget ...`, `aim re-aimed`, `not at a body`, `nearer`, `not along camera`, `too big`, `stale`, `no camera`). Unknown: the
 camera row convention in this build (Stranded Together used the second row; a round that does not follow it logs `not along the camera`), the
 height of a crouching or climbing body (its axis is a standing one), and whether the re-aimed round then hits the victim's own hit shape.
 
