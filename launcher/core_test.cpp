@@ -274,10 +274,10 @@ int main(int argc,char** argv) {
         auto shown=p.text();require_exit_msg(shown.find("What any player builds here may be shared. (the owner changed this from the preset's members)")!=std::string::npos&&shown.find("2 of 16 players")!=std::string::npos
                                   &&shown.find("act for any player")!=std::string::npos,"the policy in words, with what the owner changed and that there is no identity");
         auto d=st::defaults(p);require_exit_msg(d.offerBuilds=="ask"&&d.offerOld=="no","a player who chose nothing has the server's choices");
-        {   // Today's server lists 33 settings; a policy may hold up to 64, never more.
+        {   // A policy may hold up to 1024 settings (the server lists 64 now), never more.
             auto many=[&](size_t extra){std::string d=doc.substr(0,doc.size()-2);for(size_t i=0;i<extra;++i)d+=R"(,{"key":"rule)"+std::to_string(i)+R"(","value":"on","preset":"on","text":"A rule."})";return d+"]}";};
-            require_exit_msg(st::parsePolicy(many(29)).settings.size()==33&&st::parsePolicy(many(60)).settings.size()==64,"33 settings and up to 64 read");
-            bool refused=false;try{st::parsePolicy(many(61));}catch(const std::exception&){refused=true;}require_exit_msg(refused,"65 settings refused");}
+            require_exit_msg(st::parsePolicy(many(29)).settings.size()==33&&st::parsePolicy(many(60)).settings.size()==64&&st::parsePolicy(many(1020)).settings.size()==1024,"33, 64 and up to 1024 settings read");
+            bool refused=false;try{st::parsePolicy(many(1021));}catch(const std::exception&){refused=true;}require_exit_msg(refused,"1025 settings refused");}
         {   // Test mode: the server's rules decide for its games; a server without the setting (older) is off.
             launcher::Session g;st::usePolicy(g,p);require_exit_msg(!g.serverTestMode,"no test_mode setting: off");
             auto on=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"test_mode","value":"on","preset":"off","text":"Test mode: unlimited materials (U), stamina and blood for everyone here."}]})");
@@ -313,10 +313,10 @@ int main(int argc,char** argv) {
                         edit("\"key\":\"offer_builds\"","\"key\":\"offer_new\""),edit("Open to anyone.","Open\\u0007"),edit("\"value\":\"ask\"","\"value\":\"maybe\""),
                         edit("\"players\":{\"count\":2","\"players\":{\"count\":\"2\""),std::string("[]"),std::string("not json"),std::string()})
             rejects([&]{st::parsePolicy(wrong);});
-        {   // A server with more rules than before (openstrand-server has 33 since strand contracts) is read; more than 64 is refused.
+        {   // A server with more rules than before is read; more than 1024 is refused.
             auto many=[&](int n){std::string x=doc.substr(0,doc.size()-2);for(int i=0;i<n;++i)x+=R"(,{"key":"k)"+std::to_string(i)+R"(","value":"on","preset":"on","text":"A rule."})";return x+"]}";};
-            require_exit_msg(st::parsePolicy(many(60)).settings.size()==64,"64 settings: read");
-            rejects([&]{st::parsePolicy(many(61));});}
+            require_exit_msg(st::parsePolicy(many(60)).settings.size()==64&&st::parsePolicy(many(61)).settings.size()==65,"64 and 65 settings: read");
+            rejects([&]{st::parsePolicy(many(1021));});}
         // Kept per server: two servers, two sets of choices; the launcher's own settings untouched; another server
         // starts from its defaults.
         std::string ini="[launcher]\nname=Porter\nplayer_id=78\n";
