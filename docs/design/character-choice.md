@@ -596,6 +596,10 @@ Each stage names one live check and what the games must show.
 - Live check (two games): the tour runs on one game while the other watches one of each offered batch posed; the numbers are
   written into the stage's record.
 
+- Tool: `dskit chartour TAG` (`tools/dskit/kit/chartour.py`, README "Character tour") spawns every table body in turn on a warm
+  pair and writes the record (spawn time, validation, joints, layout, handlers, physics, memory, latch ratio, poses, verdict) as JSON and
+  a markdown table; it changes no `offered` flag, that follows from the record.
+
 ### Stages 7 to 9 (later, outlined)
 
 - **7 Gear on character bodies (4 days).** `mod/gear.*` copies attach to the character body (backpack, pouches, weapons on the
