@@ -36,7 +36,7 @@ enum class Verdict : uint8_t {
     tooBig,    // the change would be over MaxDegrees, or the muzzle is at the body: left alone
 };
 const char* name(Verdict);
-struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;};   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
+struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;double miss=-1,missAlong=-1;uint64_t missId=0;};   // miss: the nearest any body's axis comes to the camera ray (along it at missAlong, body missId), for the log when none is on it   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
 Out aim(const Round&,const Camera&,const std::vector<Body>&,double radius=RadiusM);
 // May our own rounds be bent at all: this player's hostile run is under way, he opted in, hostile damage is full here, he is in the world,
 // up and out of the start and finish zones.

@@ -35,7 +35,7 @@ namespace {
 bool finite(const double (&a)[3]){return std::isfinite(a[0])&&std::isfinite(a[1])&&std::isfinite(a[2]);}
 // The camera ray (cam + a fwd, a >= 0) against a body's axis segment: the distance along the ray of the nearest points, and how far
 // apart they are. Returns false when the body is not on the ray (behind, nearer than MinM, farther than MaxM, off its axis by radius).
-bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3]){
+bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3],double* miss=nullptr){
     double u[3],w0[3];
     for(int k=0;k<3;++k){u[k]=b.top[k]-b.base[k];w0[k]=c.at[k]-b.base[k];}
     double fu=0,uu=0,fw=0,uw=0;
@@ -48,6 +48,7 @@ bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3
     if(!std::isfinite(a)||!(a>=MinM)||a>MaxM)return false;
     double d2=0;
     for(int k=0;k<3;++k){aim[k]=c.at[k]+c.fwd[k]*a;const double e=aim[k]-(b.base[k]+u[k]*t);d2+=e*e;}
+    if(miss)*miss=std::sqrt(d2);
     return d2<=radius*radius;}
 }
 Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double radius){
@@ -57,8 +58,10 @@ Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double
     const Body* best=nullptr;double bestA=0,aim[3]={};
     for(const auto& b:bodies){
         if(!finite(b.base)||!finite(b.top))continue;
-        double a=0,p[3]={};
-        if(!onRay(cam,b,radius,a,p))continue;
+        double a=0,p[3]={},m=-1;
+        const bool on=onRay(cam,b,radius,a,p,&m);
+        if(m>=0&&(out.miss<0||m<out.miss)){out.miss=m;out.missAlong=a;out.missId=b.id;}
+        if(!on)continue;
 #ifdef MUTANT_SHOTAIM_FIRST
         if(best)continue;   // the mutant: the first listed body, not the nearest along the ray
 #else

@@ -140,6 +140,11 @@ void filtering(){
         samDecision(unread,set,in,b3,&why,&miss);CHECK(why==hostiledmg::ReasonUnread);
         samDecision(v,set,safe,b3,&why,&miss);CHECK(why==hostiledmg::ReasonRun);
         SamIn stam=in;stam.facts.level=hostiledmg::Level::Stamina;samDecision(v,set,stam,b3,&why,&miss);CHECK(why==hostiledmg::ReasonLevel);
+        // a message with no amount (0, negative, NaN): the game's own amount stands, a tenth of the cap each from the budget: 15 a window at the defaults
+        {samdamage::View z=v;hostiledmg::Budget bz;int landed=0,dropped=0;
+         for(float a:{0.f,-1.f,std::nanf("")}){z.amount=a;for(int i=0;i<6;++i){auto r=samDecision(z,set,in,bz,&why,&miss);if(r.verdict==Verdict::keep&&r.amount<0&&why==hostiledmg::ReasonNoAmount)++landed;else ++dropped;}}
+         CHECK(landed==15&&dropped==3);}
+        {hostiledmg::Budget fresh;samdamage::View w=v;w.amount=4.4f;auto r=samDecision(w,set,in,fresh,&why,&miss);CHECK(r.verdict==Verdict::keep&&r.amount>0&&r.amount<=hostiledmg::AmountCap&&why==hostiledmg::ReasonLanded);}   // a fresh victim at full takes a first hit under the cap
         SamIn off=in;off.facts.optedIn=false;samDecision(v,set,off,b3,&why,&miss);CHECK(why==hostiledmg::ReasonOff);}
     SamIn late=in;late.now=9000;CHECK(samDecision(v,set,late,b2).verdict==Verdict::keep);                                // the set entry is gone: not a replay
 }

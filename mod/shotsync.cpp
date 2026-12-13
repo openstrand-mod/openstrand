@@ -219,8 +219,8 @@ std::mutex setLock;shotrules::ReplaySet* gSet=nullptr;
 std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
 std::mutex samLock;hostiledmg::Budget gBudget;
 std::atomic<uint32_t> gFacts{0};std::atomic<float> gHitCap{hostiledmg::AmountCap},gBudgetCap{hostiledmg::BudgetPerWindow};
-std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged=0;
-std::atomic<uint64_t> nAim[5]={},nAimStale{0};std::atomic<uint64_t> nSamWhy[hostiledmg::ReasonCount]={};std::atomic<double> gMiss{-1};std::atomic<bool> gMissKnown{false};
+std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged=0,gNoneLogged=0;uint64_t gNoneSeen=0;
+std::atomic<uint64_t> nAim[5]={},nAimStale{0};std::atomic<uint64_t> nSamWhy[hostiledmg::ReasonCount]={};std::atomic<double> gMiss{-1};std::atomic<float> gAmount{0};std::atomic<bool> gMissKnown{false};
 std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nBt{0};
 thread_local bool tReplaying=false,tHitReplay=false,tEnqueued=false;
 thread_local Prepared tPrep;thread_local uint64_t tRefs[shotrules::SetRefs]={};thread_local unsigned tN=0;
@@ -238,9 +238,11 @@ void aimRecord(uint64_t rec){
     if(!r.used)return;
     nAim[unsigned(r.out.verdict)].fetch_add(1,std::memory_order_relaxed);
     if(r.wrote)std::memcpy(reinterpret_cast<void*>(rec+RecVelocity),r.velocity,sizeof r.velocity);
+    std::lock_guard<std::mutex> l(aimLock);
     if(r.out.verdict!=shotaim::Verdict::none){
-        std::lock_guard<std::mutex> l(aimLock);
-        if(gAimLogged<AimLinesMax){++gAimLogged;gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees});}}}
+        if(gAimLogged<AimLinesMax){++gAimLogged;gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees});}}
+    else if((gNoneSeen++%5)==0&&gNoneLogged<AimLinesMax){   // no body on the camera ray: every fifth round, the first twelve, with the nearest miss
+        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.miss,r.out.missAlong,r.out.missId});}}
 int hookEnqueue(uint64_t sys,uint64_t rec){
     wrapguard::Scope scope;
     if(tReplaying){
@@ -304,7 +306,7 @@ samdamage::Result samFilter(const samdamage::View& v){
     const uint64_t sam=gSam.load(std::memory_order_relaxed);
     if(sam&&readSafe(sam+EntityRoot,in.samRoot,sizeof in.samRoot)&&std::isfinite(in.samRoot[0])&&std::isfinite(in.samRoot[1])&&std::isfinite(in.samRoot[2]))in.haveSam=true;
     samdamage::Result r;
-    {std::lock_guard<std::mutex> l(setLock);std::lock_guard<std::mutex> b(samLock);if(!gSet)return {};uint8_t why=0;double miss=-2;r=samDecision(v,*gSet,in,gBudget,&why,&miss);if(r.verdict==samdamage::Verdict::drop||why||r.amount>=0){nSamWhy[why<hostiledmg::ReasonCount?why:0].fetch_add(1,std::memory_order_relaxed);}if(miss>-2){gMiss.store(miss,std::memory_order_relaxed);gMissKnown.store(true,std::memory_order_relaxed);}}
+    {std::lock_guard<std::mutex> l(setLock);std::lock_guard<std::mutex> b(samLock);if(!gSet)return {};uint8_t why=0;double miss=-2;r=samDecision(v,*gSet,in,gBudget,&why,&miss);if(r.verdict==samdamage::Verdict::drop||why||r.amount>=0){nSamWhy[why<hostiledmg::ReasonCount?why:0].fetch_add(1,std::memory_order_relaxed);}gAmount.store(v.amount,std::memory_order_relaxed);if(miss>-2){gMiss.store(miss,std::memory_order_relaxed);gMissKnown.store(true,std::memory_order_relaxed);}}
     return r;}
 }
 Reader liveReader(){return readSafe;}
@@ -359,7 +361,7 @@ bool replay(const Prepared& p,uint64_t who,std::string& why){
     gLastReplay.store(t,std::memory_order_relaxed);nReplayed.fetch_add(1,std::memory_order_relaxed);return true;}
 Stats stats(){
     Stats s;s.captured=nCaptured;s.captureFull=nFull;s.others=nOthers;s.replayed=nReplayed;s.replayRefused=nRefused;s.noEnqueue=nNoEnq;s.droppedHits=nDropped;
-    s.samDropped=samdamage::dropped(0);s.btDropped=nBt;for(int i=0;i<5;++i)s.aim[i]=nAim[i];s.aimStale=nAimStale;for(int i=0;i<hostiledmg::ReasonCount;++i)s.samWhy[i]=nSamWhy[i];s.samMissM=gMiss.load(std::memory_order_relaxed);s.samKnown=gMissKnown.load(std::memory_order_relaxed);return s;}
+    s.samDropped=samdamage::dropped(0);s.btDropped=nBt;for(int i=0;i<5;++i)s.aim[i]=nAim[i];s.aimStale=nAimStale;for(int i=0;i<hostiledmg::ReasonCount;++i)s.samWhy[i]=nSamWhy[i];s.samMissM=gMiss.load(std::memory_order_relaxed);s.samKnown=gMissKnown.load(std::memory_order_relaxed);s.samAmount=gAmount.load(std::memory_order_relaxed);return s;}
 #else
 Reader liveReader(){return {};}
 double clock(){return 0;}

@@ -251,6 +251,20 @@ class Gunfire(unittest.TestCase):
         self.assertEqual(H.line_of_fire({'origin': [10., 20., 5.], 'dir': [0., 1., 0.]}), [10.0, 22.5, 5.0])
         with self.assertRaises(ValueError): H.line_of_fire({'origin': [0, 0, 0], 'dir': [0., 0., 1.]})
 
+    def test_the_camera_line_and_the_body_on_its_ray(self):
+        text = 'AIMCAM none (x)\nAIMCAM at 10.000 20.000 31.500 fwd 0.0000 1.0000 0.0000 frame 77\n'
+        cam = H.aimcam(text)
+        self.assertEqual(cam, dict(at=[10.0, 20.0, 31.5], fwd=[0.0, 1.0, 0.0], frame=77))
+        self.assertIsNone(H.aimcam('AIMCAM none (no camera read)\n'))
+        self.assertEqual(H.on_camera_ray(cam, 4), [10.0, 24.0, 30.5])
+        self.assertEqual(H.on_camera_ray(dict(at=[0, 0, 10], fwd=[0.6, 0.0, -0.8], frame=1), 5, up=0), [3.0, 0.0, 6.0])
+
+    def test_the_near_miss_lines(self):
+        text = ("SHOTAIM not at a body: the nearest is 202, its axis 1.25 m from the camera ray (the ray's nearest point to it is 4.10 m along; a body counts within 0.30 m)\n"
+                "SHOTAIM not at a body: no body in the view (no rival drawn, or none between 1.00 and 120.00 m along the ray)\n")
+        self.assertEqual(H.near_misses(text), [dict(target=202, miss=1.25, along=4.1)])
+        self.assertEqual(H.aim_lines(text), [])   # not a verdict line of the others
+
     def test_the_plan_names_the_part(self):
         plan = json.loads(run('x', '--dry', HOSTILE_PARTS='gunfire').stdout)
         self.assertEqual(plan['parts'], ['shove', 'gunfire'])
