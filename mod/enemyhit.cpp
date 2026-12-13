@@ -537,6 +537,20 @@ std::optional<Heard> Conditions::latest(uint64_t key,uint64_t now) const {
     if(it==m_.end()||now<it->second.h.at||now-it->second.h.at>HeardMaxAgeMs)return std::nullopt;
     return it->second.h;
 }
+std::optional<Heard> Conditions::lastWord(uint64_t key,uint64_t now) const {
+    auto it=m_.find(key);
+#ifndef MUTANT_ENEMYHIT_LAST_WORD_GATED
+    constexpr uint64_t maxAge=LastWordMaxMs;
+#else
+    constexpr uint64_t maxAge=HeardMaxAgeMs;   // the mutant: the word expires as latest() does, just before the hand-over
+#endif
+#ifndef MUTANT_ENEMYHIT_LAST_WORD_FOREVER
+    if(it==m_.end()||now<it->second.h.at||now-it->second.h.at>maxAge)return std::nullopt;
+#else
+    if(it==m_.end())return std::nullopt;
+#endif
+    return it->second.h;
+}
 Action Conditions::decide(uint64_t key,uint8_t local,uint64_t now,bool hitsInFlight){
     auto it=m_.find(key);
     if(it==m_.end())return {};

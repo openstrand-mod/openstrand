@@ -912,7 +912,7 @@ namespace mod_runtime {
     // applyHit writes: the actor's pools and a realized copy's damage component's (its update writes them over the actor's).
     void Runtime::carryPools(uint64_t key,uint64_t actor,uint64_t now){
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
-        const auto said=hits->hitConds.latest(key,now);if(!said)return;
+        const auto said=hits->hitConds.lastWord(key,now);if(!said)return;   // not latest(): the silent authority's word has just expired
         const auto v=readVitals(actor);if(!v)return;
         const auto c=eh::carried(v->life,v->full,v->stamina,v->fullStamina,said->say);if(!c.changed)return;
         static const auto poke=mod::mulegoal::nativePoke();

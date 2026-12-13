@@ -345,6 +345,28 @@ void conditions(){
     // invalid says are dropped
     Conditions iv;Say bad=say(9,1);iv.hear(5,{bad},authority,0);CHECK(!iv.latest(1,0));
 }
+// A hurt member whose authority goes silent: latest() has forgotten the word by the time the silence hands the member over
+// (HeardMaxAgeMs == authority StaleMs), lastWord() has not, until a new authority speaks, the member is forgotten or a minute passes.
+void lastWordKept(){
+    auto say=[](uint8_t cond,uint8_t rev,uint16_t life){Say s;s.key=1;s.condition=cond;s.life=life;s.stamina=900;s.rev=rev;return s;};
+    uint64_t auth=5;auto authority=[&](uint64_t){return auth;};
+    Conditions c;c.hear(5,{say(en::Up,1,600)},authority,1000);
+    CHECK(c.latest(1,1000+HeardMaxAgeMs)&&c.lastWord(1,1000+HeardMaxAgeMs)->say.life==600);
+    const uint64_t handOver=1000+HeardMaxAgeMs+1;   // the silent authority is given up exactly as the word expires
+    CHECK(!c.latest(1,handOver)&&c.lastWord(1,handOver)&&c.lastWord(1,handOver)->from==5&&c.lastWord(1,handOver)->say.life==600);
+    CHECK(!c.lastWord(2,handOver)&&!c.lastWord(1,500));                                                      // another member; a clock that went back
+    CHECK(c.decide(1,en::Up,handOver,false).kind==Action::None);                                             // decide() still does not act on a stale word
+    CHECK(c.lastWord(1,1000+LastWordMaxMs)&&!c.lastWord(1,1001+LastWordMaxMs));                              // but not for ever
+    // two candidates in a row: the second never spoke, the first one's word still stands; when it speaks, its word replaces it
+    auth=6;c.hear(5,{say(en::Up,2,100)},authority,handOver);CHECK(c.lastWord(1,handOver)->say.life==600);   // the old authority back (older epoch): not the authority now, dropped
+    c.hear(6,{say(en::Up,1,550)},authority,handOver+10);CHECK(c.lastWord(1,handOver+10)->from==6&&c.lastWord(1,handOver+10)->say.life==550);
+    c.forget(1);CHECK(!c.lastWord(1,handOver+11));                                                           // used (or the member is gone): forgotten
+    // a defeated member: its word is a down condition with no life, the carried pools stay at the floor
+    auth=5;Conditions d;d.hear(5,{say(en::Dead,3,0)},authority,0);
+    Say s=d.lastWord(1,HeardMaxAgeMs+5)->say;auto k=carried(1500,1500,1500,1500,s);CHECK(s.condition==en::Dead&&k.life==Epsilon);
+    // the carried value only ever lowers: a word above the copy leaves it
+    Say hi=say(en::Up,1,1000);k=carried(700,1500,1500,1500,hi);CHECK(k.life==700);
+}
 // The member's engagement rides in its Say: set apart from the condition, a change advances rev (so it is heard), the wire
 // carries it, and a game hears it only from the authority.
 void engagement(){
@@ -694,7 +716,7 @@ void native(){
 }
 int main(){
     native();detecting();planning();carrying();threatOnly();able();parsing();
-    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();forged();admission();conditions();engagement();deciding();
+    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();forged();admission();conditions();lastWordKept();engagement();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}
     std::puts("enemyhit: all checks passed");return 0;

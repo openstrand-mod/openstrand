@@ -39,7 +39,7 @@ namespace mod::enemyhit {
 constexpr uint64_t KeyMax=enemyanim::KeyMax;
 constexpr size_t HitsMax=16,AcksMax=16,SaysMax=32,PendingMax=64,SeenMax=256;
 constexpr uint64_t ResendMs=150,ExpireMs=3000,MergeMs=100,ForgetMs=60000,AckKeepMs=1000,SayEveryMs=500,GraceMs=400,
-    SettleMs=800,HeardMaxAgeMs=3000;
+    SettleMs=800,HeardMaxAgeMs=3000,LastWordMaxMs=60000;
 constexpr float LifeMax=100000;
 constexpr size_t PeersMax=64,ElsewhereMax=512;   // senders the receiver remembers; acks heard from other games it remembers
 constexpr uint32_t AgeMax=60000;
@@ -219,6 +219,10 @@ public:
     // refreshes the time).
     void hear(uint64_t from,const std::vector<Say>&,const std::function<uint64_t(uint64_t)>& authorityOf,uint64_t now);
     std::optional<Heard> latest(uint64_t key,uint64_t now) const;   // not older than HeardMaxAgeMs
+    // The authority's last word, for a hand-over: a silent authority is given up (authority.h StaleMs) as its word expires
+    // (HeardMaxAgeMs), and the member that takes over still starts from it. Kept until the next authority speaks (it replaces it),
+    // forget() (used, the member gone, a reset) or LastWordMaxMs. Only carryPools reads it: decide() and the rest act on latest().
+    std::optional<Heard> lastWord(uint64_t key,uint64_t now) const;
     // wanted() once the difference has lasted GraceMs (the puppet's own animation finishes); never Up while a hit of ours
     // on the member is in flight (hitsInFlight).
     Action decide(uint64_t key,uint8_t local,uint64_t now,bool hitsInFlight=false);
