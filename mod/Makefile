@@ -291,7 +291,7 @@ cutwatch-test: build/cutwatch-test
 	python3 -B mutants.py --sources "$(CUTWATCH_SRC)" --prefix build/mutant-cutwatch- $(CUTWATCH_MUTANTS)
 test: cutwatch-test
 MOVEFADE_SRC = movefade_test.cpp movefade.cpp discovery.cpp
-MOVEFADE_MUTANTS = MOVEFADE_STACK MOVEFADE_OWN MOVEFADE_LAYER MOVEFADE_GIVEUP MOVEFADE_NOIN
+MOVEFADE_MUTANTS = MOVEFADE_STACK MOVEFADE_OWN MOVEFADE_LAYER MOVEFADE_GIVEUP MOVEFADE_NOIN MOVEFADE_SETTLE
 build/movefade-test: $(MOVEFADE_SRC) movefade.h codepins.h discovery.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(MOVEFADE_SRC) -o $@
 .PHONY: movefade-test

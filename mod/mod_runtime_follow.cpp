@@ -29,15 +29,15 @@ namespace mod_runtime {
         return ops;
     }
     void Runtime::tickMoveFade(uint64_t now){
-        if(!cwFade||(!cwCover.active()&&now>=cwSeenUntil))return;
+        if(!cwFade||(!cwCover.active()&&!cwCover.settling()&&now>=cwSeenUntil))return;
         const auto ops=fadeOps(now);
-        const bool was=cwCover.active();
+        const bool was=cwCover.active()||cwCover.settling();
         const auto line=was?cwCover.tick(double(now),ops):std::string();
         if(!line.empty())note(("MOVEFADE "+line+"\n").c_str());
         const int st=ops.state?ops.state():-1;
         if(st!=cwState){cwState=st;static const char* const words[]={"none","fading out","black","fading in"};
             note(("MOVEFADE state "+std::to_string(st)+" ("+(st>=0&&st<4?words[st]:"unreadable")+")\n").c_str());}
-        if(was&&!cwCover.active())cwSeenUntil=now+2000;   // the cover is over: 2 s more of watching the state come back to none
+        if(was&&!cwCover.active()&&!cwCover.settling())cwSeenUntil=now+2000;   // the cover is over: 2 s more of watching the state come back to none
     }
     // One move of this game's Sam for a friend's cutscene (or back from it): under the game's fade, with the game's ground placement when `ground`
     // (else exactly where asked). false when nothing was moved.

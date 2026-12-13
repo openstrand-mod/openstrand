@@ -54,12 +54,27 @@ bool Cover::start(double now,const char* why,const Ops& o,std::string& log){
 #endif
     if(!o.fadeOut()){log="FadeOutScreen could not be called";return false;}
     const int after=o.state();
-    on_=after==FadingOut||after==Black;
+    on_=after==FadingOut||after==Black;settle_=false;
     outAt_=now;inAt_=now+HoldMs;nextTry_=0;tries_=0;waitSaid_=false;why_=why;++n_;
     log="cover #"+std::to_string(n_)+" ("+why+"): the screen cut to black"+(on_?"; faded in after 0.7 s":" (no fade came up)");
     return on_;
 }
 std::string Cover::tick(double now,const Ops& o){
+    if(settle_&&!on_){
+        const int st=o.state?o.state():-1;
+        char b[32];std::snprintf(b,sizeof b,"%.2f",(now-settleAt_)/1000.0);
+        if(st==None){settle_=false;return "cover #"+std::to_string(n_)+" ("+why_+"): the screen is back (state none) "+b+" s after the fade in";}
+        if(st!=FadingIn){settle_=false;return "cover #"+std::to_string(n_)+" ("+why_+"): the fade ended in state "+std::to_string(st)+": the game took it over";}
+#ifndef MUTANT_MOVEFADE_SETTLE
+        if(now-settleAt_>=SettleMs*double(settleCalls_+1)){
+            if(settleCalls_>=1){settle_=false;return "cover #"+std::to_string(n_)+" ("+why_+"): NOT settled: still fading in "+b+" s after the fade in";}
+            ++settleCalls_;
+            if(o.viewUp&&o.viewUp()&&o.objectUp&&o.objectUp()&&o.fadeIn)o.fadeIn();
+            return "cover #"+std::to_string(n_)+" ("+why_+"): still fading in "+b+" s after the fade in: FadeInScreen again";
+        }
+#endif
+        return {};
+    }
     if(!on_||now<inAt_)return {};
     const int st=o.state?o.state():-1;
     // The game took the fade over (its own fade in, or none: a load), or it cannot be read: the cover is over.
@@ -88,7 +103,7 @@ std::string Cover::tick(double now,const Ops& o){
     // Taken: the state moves on from black (fading in) or to none; checked at the next tick, which ends the cover.
     if(ok){
         const int next=o.state?o.state():-1;
-        if(next==FadingIn||next==None){on_=false;char b[32];std::snprintf(b,sizeof b,"%.2f",(now-outAt_)/1000.0);return "cover #"+std::to_string(n_)+" ("+why_+"): FadeInScreen "+b+" s after the move";}
+        if(next==FadingIn||next==None){on_=false;settle_=next==FadingIn;settleAt_=now;settleCalls_=0;char b[32];std::snprintf(b,sizeof b,"%.2f",(now-outAt_)/1000.0);return "cover #"+std::to_string(n_)+" ("+why_+"): FadeInScreen "+b+" s after the move";}
     }
     return {};
 }

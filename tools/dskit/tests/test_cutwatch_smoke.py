@@ -143,7 +143,17 @@ class MoveRun(unittest.TestCase):
         lines = MOVED.splitlines(True)
         swapped = ''.join(lines[1:3] + lines[:1] + lines[3:])
         self.assertFalse(og.move_run(swapped)['ok'])
-        self.assertFalse(og.move_run(MOVED.replace('MOVEFADE state 0 (none)\n', ''))['ok'])
+        self.assertFalse(og.move_run(MOVED.replace('MOVEFADE state 0 (none)\n', '').replace('MOVEFADE state 3 (fading in)\n', ''))['ok'])   # never faded back (the fade-in state is gone too)
+
+    def test_a_fade_in_that_the_cutscene_began_over_is_returned(self):
+        dim = MOVED.replace('MOVEFADE state 0 (none)\n', '')           # the log ends at 'fading in' and the cutscene began (the live move run)
+        self.assertEqual(og.move_run(dim)['states'][-1], 3)
+        self.assertTrue(og.move_run(dim)['ok'])
+        self.assertFalse(og.move_run(dim.replace('CUTFOLLOW the cutscene cs02_s03300 began here\n', ''))['ok'])   # dim and nothing began: not accepted
+        stuck = dim + "MOVEFADE cover #1 (a friend's cutscene): NOT settled: still fading in 20.00 s after the fade in\n"
+        self.assertFalse(og.move_run(stuck)['ok'])                                                            # the cover itself says it did not settle
+        back = dim + "MOVEFADE cover #1 (a friend's cutscene): the screen is back (state none) 3.10 s after the fade in\n"
+        self.assertTrue(og.move_run(back)['ok'])
 
     def test_the_causes_of_no_move(self):
         self.assertEqual(og.move_run('CUTFOLLOW this game starts cs02_s03300 by its play fact\n')['status'], 'no_pull_started')

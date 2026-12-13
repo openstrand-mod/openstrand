@@ -58,6 +58,22 @@ void retry(){
      std::string last;for(unsigned i=0;i<RetryMax+3;++i){auto l=c.tick(HoldMs+i*RetryMs,o);if(!l.empty())last=l;}
      CHECK(f.ins==int(RetryMax)&&!c.active()&&last.find("NOT faded in")!=std::string::npos);}
 }
+void settle(){
+    // The fade in was taken and the state stays "fading in" (a scene stalls the game, the cutscene's own screen comes up): watched, asked again
+    // once after 10 s, and then reported, never silent.
+    {Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);c.tick(HoldMs,o);
+     CHECK(!c.active()&&c.settling()&&f.ins==1&&f.state==FadingIn);
+     CHECK(c.tick(HoldMs+5000,o).empty()&&f.ins==1);
+     auto again=c.tick(HoldMs+SettleMs,o);CHECK(f.ins==2&&again.find("FadeInScreen again")!=std::string::npos&&c.settling());
+     CHECK(c.tick(HoldMs+SettleMs+5000,o).empty()&&f.ins==2);
+     auto last=c.tick(HoldMs+2*SettleMs,o);CHECK(f.ins==2&&!c.settling()&&last.find("NOT settled")!=std::string::npos);}
+    {Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);c.tick(HoldMs,o);
+     f.state=None;auto done=c.tick(HoldMs+3000,o);CHECK(!c.settling()&&f.ins==1&&done.find("the screen is back")!=std::string::npos);}   // finished late: said, no second call
+    {Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);c.tick(HoldMs,o);
+     f.state=Black;auto l=c.tick(HoldMs+500,o);CHECK(!c.settling()&&f.ins==1&&l.find("took it over")!=std::string::npos);}              // a new fade of the game's own: not ours to end
+    {Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);c.tick(HoldMs,o);f.view=false;   // the view is down at the second call: not made
+     c.tick(HoldMs+SettleMs,o);CHECK(f.ins==1);}
+}
 void takenOver(){
     // The game fades in itself (a load, a mission's own fade): the cover ends without a call of ours.
     Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);f.state=FadingIn;
@@ -74,7 +90,7 @@ void pinShape(){
 }
 }
 int main(){
-    normal();refused();extended();giveUp();retry();takenOver();pinShape();
+    normal();settle();refused();extended();giveUp();retry();takenOver();pinShape();
     if(failures)return 1;
     std::puts("movefade ok");return 0;
 }
