@@ -69,6 +69,11 @@ def world_mules(library,world):
                     if apart(at(own,k),at(other,k))>1:return False
                 return True
             oracle(run(games,15,together),('a puppet never reached its authority\'s place',[(k,holders[k],at(a,k),at(b,k)) for k in KEYS]))
+            # The separation measurement runs on the real tick: each game says it runs and, holding copies of the other's MULEs (the camp split
+            # between the two), says the closest of them to its own Sam.
+            for g in (a,b):
+                oracle('ENEMYSEP tick running' in g.log(),('the ENEMYSEP tick never ran',g.name,g.lines('ENEMYSEP')[-3:]))
+                oracle(any('ENEMYSEP closest' in l for l in g.lines('ENEMYSEP')),('no ENEMYSEP closest line',g.name,g.lines('ENEMYSEP')[-3:]))
             # A MULE whose copy in Bob's world is 215 m away on its own patrol (Ann's is 15 m from her, 45 m from Bob): Bob follows it for the place
             # Ann says, its copy asleep and put there.
             for g,spot in [(a,(190,115,0)),(b,(190,330,0)),(d,(190,115,3000))]:g.lib.mod_test_mule(15,*spot,1)
