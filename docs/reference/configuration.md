@@ -93,6 +93,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `strandbox_key` | integer 0..254 | 117 (F6) with `strandbox`, else 0 | Strandbox's own key, without the debug menu; 0: off | [doc](features/strandbox.md) |
 | `job_board_key` | integer 0..254 | 0 (off) | A key of its own that shows the job board (F7's **Job board** without it) | [doc](features/jobs.md#the-job-board-as-built) |
 | `hostile` | bool | false (also in test mode) | Consent to hostile mode: hostile races may be loaded, shoves sent and taken | [doc](features/jobs.md#hostile-mode) |
+| `hostile_damage` | string `stamina`, `full` | `stamina` | The level of hurt this player opted in to. A server whose `hostile_damage` rule is above it switches this player's hostile mode off; an older server that does not say the level counts as `stamina`. The caps (`hostile_hit_cap`, `hostile_budget`) come from the server | [doc](features/jobs.md#damage-levels) |
 | `hostile_key` | integer 0..254 | 0 (off) | A key for the shove (`puppet.job shove` without it) | [doc](features/jobs.md#hostile-mode) |
 
 With `job_token`, the server's job policy wins over `job_actions`, `job_saves` and `job_arena_fallback`, and its
@@ -185,6 +186,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_enemy_puppets`, `group_enemy_camp_gate` | bool | true | With `group_enemy_authority`: another game's camp MULE is frozen with the game's own Occupied message and driven (puppets); a camp changes hands as a whole, held 15 s and not to a Sam that is only nearer while a member is in caution or alert (camp gate) | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_restrain` | bool | false | With `group_enemy_authority`: a rope on a puppet fills the authority's tie gauge; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_native_damage` | bool | false | With `group_enemy_authority` and `game_thread`: a relayed MULE hit the record queue does not cover is applied through the game's own `DamageInfo` -> `OnHit` path (a native write; off until proven in the game); with it off the record queue and pools apply the hit | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
+| `group_gazer_health` | bool | true | With `group_enemies`: a gazer another player hurt loses the same share of life here (no authority needed; a gazer the `group_gazer_authority` scheme follows is left to it) | [doc](features/enemies.md#a-gazer-another-player-hurt-group_gazer_health) |
+| `group_enemy_vitals` | bool | true | A MULE another game runs (a job trap with `sync=authority`; the world's camps with `group_enemy_authority`) shows its authority's life and stamina (not soldiers); a failed write turns only this off | [doc](features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
 | `group_enemy_perceive` | bool | true | Enemies perceive every Sam's body, not only this game's porter (stage 1: the stimulus and the pick); inert without `group_enemy_authority` | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | `group_enemy_perceive_apply` | bool | false | Writes to the game: a perception stimulus for each other player's body and a guard on the body's removal; needs `group_enemy_perceive` and `group_enemy_authority`; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | `group_enemy_perceive_pick_apply` | bool | false | Writes to the game: the sensor result's first player record is the picked player's; needs `group_enemy_perceive_apply`; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
@@ -449,6 +452,8 @@ Values and combinations:
 - `hostile requires jobs (a hostile race is a job's run)`
 - `hostile_key must be a virtual-key code 0..254 (0: off)`
 - `hostile_key requires hostile`
+- `hostile_damage must be stamina or full`
+- `hostile_damage requires hostile`
 - `job_mode hostile requires hostile`
 - `job_actions must be message, weather, enemies or boss`
 - `job_token requires jobs and online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds); letters and digits, at most 64`

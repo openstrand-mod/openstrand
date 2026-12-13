@@ -146,7 +146,7 @@ build/jobboard-test: $(JOBBOARD_TEST_SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(JOBBOARD_TEST_SRC) -o $@
 jobboard-unit-test: build/jobboard-test
 	./build/jobboard-test
-	python3 -B ../mod/mutants.py --sources "$(JOBBOARD_TEST_SRC)" --prefix build/mutant-jobboard- JOBS_POLICY_TIER JOBS_POLICY_SAVES JOBS_POLICY_FALLBACK JOBS_POLICY_HOSTILE JOBS_MODE JOBS_PASTE_CHECK JOBS_LIST_CHECK JOBS_DETAIL_CHECK JOBS_LIKE_REPLY JOBS_QUEUE_SERVER JOBS_QUEUE_DROPPED JOBS_QUEUE_OPTIN JOBS_FILTER JOBS_LIKE_AUTH JOBS_QUEUE_CONSUME && echo KILLED 15 launcher job board mutants
+	python3 -B ../mod/mutants.py --sources "$(JOBBOARD_TEST_SRC)" --prefix build/mutant-jobboard- JOBS_POLICY_TIER JOBS_POLICY_SAVES JOBS_POLICY_FALLBACK JOBS_POLICY_HOSTILE JOBS_DAMAGE_ASK_AGAIN JOBS_MODE JOBS_PASTE_CHECK JOBS_LIST_CHECK JOBS_DETAIL_CHECK JOBS_LIKE_REPLY JOBS_QUEUE_SERVER JOBS_QUEUE_DROPPED JOBS_QUEUE_OPTIN JOBS_FILTER JOBS_LIKE_AUTH JOBS_QUEUE_CONSUME && echo KILLED 15 launcher job board mutants
 jobboard-socket-test: build/jobboard-test ../world/build/openstrand-server
 	python3 -B test_jobboard.py build/jobboard-test ../world/build/openstrand-server
 jobboard-test: jobboard-unit-test jobboard-socket-test

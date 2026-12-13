@@ -197,6 +197,8 @@ public:
     const std::vector<std::string>& refused() const {return refused_;}
     // Hostile mode's facts now, for the damage filter on our Sam (hostiledmg.h, shotsync.h): the same ones the shove's gate reads.
     hostile::Facts hostile() const {return hostileFacts();}
+    // The runners of this hostile race who can be hurt now (the ones the shove would pick among): not finished and not out.
+    std::set<uint64_t> rivalIds() const;
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}
@@ -242,6 +244,7 @@ private:
     hostile::Gate hostileGate_;std::vector<Hit> hits_;std::map<uint32_t,std::pair<uint64_t,bool>> shovesOut_;   // serial -> the runner shoved
     uint8_t shoveSeq_=0;uint64_t shoveAt_=0,shoves_=0,landedOut_=0,hitsIn_=0,hitsLanded_=0,hitsRefused_=0;std::string hostileWhy_;
     double bossOwn_=0,bossTotal_=0,bossPrevOwn_=0,bossPrevTotal_=0;bool bossKnown_=false,bossPrimed_=false;
+    hostiledmg::Level hostileLevel_=hostiledmg::Level::Stamina;float hostileHitCap_=hostiledmg::AmountCap,hostileBudget_=hostiledmg::BudgetPerWindow;
     bool hostileOk_=false,down_=false;std::optional<jobs::Sample> last_;
     std::map<uint64_t,hostile::Standing> standings_;std::set<std::pair<uint64_t,uint16_t>> standSeen_;hostile::Standing mine_;
 };

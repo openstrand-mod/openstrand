@@ -29,6 +29,7 @@ struct Runtime::HitState {
     mod::enemyhitapply::Engine hitApply;
     bool hitApplyBound=false;
     uint16_t labHitSeq=0;
+    mod::enemyhit::FollowPin followPin;std::string followWhy;uint64_t followLogged=0;   // group_enemy_vitals: its writes that did not take, and why it is off
     uint64_t restrainGuardedLogged=0;
 };
 #ifndef _WIN32

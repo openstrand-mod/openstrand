@@ -422,11 +422,17 @@ struct Runtime final {
     bool hitFromAuthority(uint64_t from,uint64_t key,uint64_t now);
     std::set<uint64_t> rosterIds();                       // the players this game shows or the relay lists near (this game's own id not included)
     void hitOwnership(uint64_t now);                      // who owns what, told to the receiver before any hit of the tick is judged
-    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
-    struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;};
+    struct HitCounters {uint64_t followed=0,followSkipped=0,said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
+    struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;uint64_t comp=0;};   // comp: the MULE damage component whose pools these are (0: the actor's own; a soldier's warrior component is not one)
     std::optional<Vitals> readVitals(uint64_t actor);   // nullopt: not live, removed (state 5) or unreadable
     void tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out);
     void localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore);
+    // A followed copy (group_enemy_vitals): its authority's word on its life and stamina written into the pools, so that every screen shows the
+    // same health (enemyhit.h follow). Not a hit by this game's player (hitSeen moves with it); a MULE's damage component only (soldiers: read only).
+    void followVitals(uint64_t key,uint64_t actor,const Vitals& v,uint64_t now);
+    // Lab: `authority mute SECONDS`: this game sends nothing to the relay (STEER and ACT) for that long, as a dropped link would, so the others see its
+    // authority go silent; 0 ends it.
+    uint64_t labMuteUntil=0;
     // A member this game's player just hit, or that lies: not claimed by him yet. Live 2026-12-02: the blow that killed a soldier
     // also raised its threat, so his game took it as it died and its own copy, still up, became the one that counts. After a
     // hit the member is left with its authority until that game's word on it (Say) came, HitHoldMs at most.
@@ -508,6 +514,7 @@ struct Runtime final {
     struct PerceiveState;mod::FeatureState<PerceiveState> perceive;
     void tickPerceive(uint64_t now);
     void stopPerceive();   // every stimulus released and both detours out (the module is going away, or the world changed)
+    bool shotAimWantCamera=false;         // the camera is wanted for the shot aim at other players' bodies (shotaim.h), while a hostile run with full damage is under way
     bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)
     std::set<uint64_t> worldHandled;      // of the world MULEs followed, the ones (enemies::key) some game runs
     uint64_t enemyWorldIgnored=0;
@@ -1707,6 +1714,13 @@ struct Runtime final {
     mod::roads::Api roadApi;bool roadTried=false;
     std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
     mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
+    // A hurt gazer's life shared (bts.h GazerHp; config group_gazer_health): heard from the `bosslife` events with the gazer bit, written to this
+    // game's copies (mod_runtime_bts.cpp), and this game's drops said. A gazer the authority scheme follows is left to its hit path.
+    mod::bts::GazerHp gazerHp;uint64_t gazerHpLogged=0;
+    void gazerHpHear(const std::vector<mod::groupevents::Answer>& reads,const std::vector<mod::bts::Gazer>& gazers,uint64_t now);
+    void gazerHpSay(const std::vector<mod::bts::Gazer>& gazers,uint64_t now,std::vector<mod::groupevents::Event>& out);
+    void runGazerHp(const std::string& text);   // lab: `gazerhp read STAMP` (each nearby gazer: key, life, full, permille) and `gazerhp hurt PERCENT STAMP` (the nearest gazer with a body loses that share of its life)
+    bool wbtTracks(uint64_t memberKey) const;   // the authority scheme follows this gazer (btworld.h key)
     std::function<void(uint64_t)> btDestroy;std::function<void(uint64_t,uint32_t)> btDestroyAs;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
     mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;
     mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;

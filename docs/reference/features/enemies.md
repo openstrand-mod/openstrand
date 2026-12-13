@@ -241,6 +241,29 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
 
+## A gazer another player hurt (group_gazer_health)
+
+Configuration: `group_gazer_health` (on by default; acts with `group_enemies`, needs no `group_enemy_authority`). Status: In development ([STATUS.md](../../../STATUS.md#group-gazer-health)).
+Reference for contributors. The design is Stranded Together's BTHP (TrollTaylor, with their permission).
+
+Kills were shared already (`gazer` world events). Lost life was shared only under `group_gazer_authority`, off by default. `bts.h` `GazerHp` shares it for
+every gazer a player's game has, whatever the number of players:
+
+- **Said.** A game that sees one of its gazers lose 2 % or more of the most life seen for it says its share of life in permille, at most every 500 ms per
+  gazer, as a server `bosslife` event whose key is the gazer's key with bit 52 set. The server keeps one entry per key (the next say replaces it, 300 s);
+  a server or mod that knows no gazer life ignores a key it has no boss for, so older ones work unchanged and need no new event kind. Nothing is said while no
+  other player is near (the relay's roster); the baseline still follows, so a player who arrives is told at once, and a gazer that stays hurt is said again every 5 s.
+- **Written.** A game that has the gazer (a living one, not one the game made for the moment, with one locator in this game) lowers its copy to the same
+  share of its own full life: never raised, never to 0 (a death is the `gazer` event's), a difference under 0.5 % of full left alone. A say for a gazer not streamed in
+  is held for 30 s. The write moves the baseline, so it is not said back.
+- **With the authority.** A gazer `group_gazer_authority` follows is left to that scheme's hit path (a puppet's lost life goes to the authority as a hit): `GazerHp`
+  skips it both ways, so a blow is not counted twice.
+- **Unknown.** The share is of the most life this game saw for the gazer; a game that first saw it already hurt takes that as full.
+- **Lab.** `gazerhp read STAMP` prints a `GAZERHP row key K life L full F permille P lod D m M` line per living gazer within 150 m and `GAZERHP row=end`;
+  `gazerhp hurt PERCENT STAMP` lowers the nearest gazer with a body by that share (a test blow, then said as any drop); `worldbts` ends with `GAZERHP said N heard N written N pending N held N`.
+  The log has `BTHP a gazer was hurt here` and `BTHP another player hurt a gazer`.
+- **Tests.** `bts_test.cpp` (three games, the gap, the step, not raised, not to 0, held, nearby, skipped; mutants BT_HP_DYNAMIC, SKIP, NOISE, GAP, NEAR, HOLD, ZERO, RAISE, ECHO). No run in a game yet.
+
 ## Enemies that perceive every Sam (group_enemy_perceive)
 
 Configuration: `group_enemy_perceive` (on by default, inert without `group_enemy_authority`), `group_enemy_perceive_apply` and
@@ -290,6 +313,28 @@ porter whose resource does not is never given a node.
 **Tests.** `perceive_test.cpp` (29 mutants, `make -C mod perceive-test`): eligibility and tracking, the motion, the pick, the bucket plan,
 the driver on a fake pool (the release order, the guard, a guard still writing while a remove is due, refusals) and the bucket on fake
 memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static).
+
+## The same MULE health on every screen (group_enemy_vitals)
+
+Configuration: `group_enemy_vitals` (on by default; it acts on the members the authority scheme runs: a job trap with `sync=authority`, and with `group_enemy_authority` the world's camp MULEs). Status: In development ([STATUS.md](../../../STATUS.md#group-enemy-vitals)).
+Reference for contributors. The design is Stranded Together's VITALS (TrollTaylor, with their permission); the transport is the condition the authority already says.
+
+- **Who sends.** Only a member's authority. Its game says each member's condition, life and stamina (permille of full) in the ACT payload
+  (`enemyhit.h` Say, a change at once, every 500 ms otherwise), to the games that follow a copy. No new message.
+- **What a follower does.** `enemyhit::follow` turns the latest word (not older than 3 s) into the pools of a copy it does not run: life and
+  conscious pool of the MULE damage component (`+0x1EC`, `+0x1F0`) and the actor's, clamped to [1, full], a pool within 0.5 of the word left
+  alone, the value raised as well as lowered (regeneration). Nothing is written to a copy that is down, asleep or dead, when the authority says
+  it is down or a pool of it is at the floor (that is the condition's), while a hit of this game's player on the copy is not yet acked, or to a
+  soldier (its warrior damage component has another vtable: read only). The write moves `hitSeen`, so this game's player is not credited with a
+  hit; `localHit`'s restore puts back the same word. The sleep gauge (`+0x1F4`) is not sent.
+- **Hand-over.** A new authority starts from the old one's last word (`Conditions::lastWord`, kept up to 60 s until the next authority speaks,
+  the member is forgotten or reset), not the word the 3 s age limit has just dropped.
+- **Failure.** A write that does not read back in the component three times in a row turns `group_enemy_vitals` off (`ENEMYHIT vitals off: ...`); the rest of the enemy sync goes on.
+- **Lab.** `authority mute SECONDS STAMP` makes this game send nothing to the relay (STEER, ACT) for that long: its members' authority goes silent for the
+  others (`authority.h` StaleMs); 0 ends it. `ENEMYHIT followed key K from P life a -> b of F stamina c -> d of G` per write (first 8, then every 200th);
+  the `AUTHORITY` rows carry each copy's `life`/`stamina` now/full.
+- **Tests.** `enemyhit_test.cpp` (follow, FollowPin, lastWord; mutants FOLLOW_DOWN, FOLLOW_FLOOR, FOLLOW_CLAMP, FOLLOW_TOLERANCE, FOLLOW_PIN, LAST_WORD_GATED,
+  LAST_WORD_FOREVER, CARRY_RAISE), `authority_test.cpp` (the mute verb; mutant MUTE_RANGE). No run in a game yet.
 
 ## Corpses (group_corpses, group_corpse_apply)
 

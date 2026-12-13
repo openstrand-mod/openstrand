@@ -41,6 +41,8 @@ struct Runtime::ShotsState {
     bool throwTried=false,throwOn=false;std::string throwWhy;
     mod::throwsend::Tracker throwTracker;uint64_t throwWorld=0;
     uint64_t throwEjects=0,throwSent=0,throwSamples=0,throwEnded=0,throwNotOurs=0,throwNoSam=0,throwNoKind=0,throwUnsupported=0,throwTooFar=0,throwFull=0,throwQueueFull=0,throwRefused=0,throwNotedAt=0;
+    // The aim at other players' bodies (shotaim.h): the camera frame last seen and the shot clock when it moved on, the lines logged.
+    uint64_t aimFrame=0;double aimFrameAt=-1;uint64_t aimNoCamera=0;int aimState=0;   // aimState: 0 off, 1 on without a camera read, 2 on with one
     static constexpr size_t OutMax=64,SourcesKept=64,ReplaysPerTick=8,WarAuthoritiesMax=16;
 };
 #ifndef _WIN32

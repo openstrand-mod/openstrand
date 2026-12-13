@@ -63,6 +63,9 @@ void Runtime::tickVehicleTackle(uint64_t now) {
         facts.inWorld = h.inWorld;
         facts.down = h.down;
         facts.safeZone = h.safeZone;
+        facts.level = h.damage;
+        facts.hitCap = h.hitCap;
+        facts.budget = h.budget;
     }
     st.hostileOn = hostileOn;
     vt::bridgeSetSamContext(online, anchor.entity, hostileOn, facts, config.puppetProbe);

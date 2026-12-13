@@ -269,6 +269,10 @@ void parsing(){
     auto y=parse("authority able yes run","run");CHECK(y&&y->able&&y->ableSet==1&&!y->give);
     auto n=parse("authority able no run","run");CHECK(n&&n->able&&n->ableSet==0);
     auto u=parse("authority able auto run","run");CHECK(u&&u->able&&u->ableSet==-1);
+    auto mu=parse("authority mute 12 run","run");CHECK(mu&&mu->muteS==12&&!mu->able&&!mu->give);
+    CHECK(parse("authority mute 0 run","run")->muteS==0&&parse("authority mute 600 run","run")&&!parse("authority mute 601 run","run"));
+    CHECK(!parse("authority mute run","run")&&!parse("authority mute x run","run")&&!parse("authority mute 5 run","other")&&!parse("authority mute -1 run","run"));
+    CHECK(parse("authority run","run")->muteS==-1);
     CHECK(!parse("authority able maybe run","run"));CHECK(!parse("authority able yes run","other"));CHECK(!parse("authority able run","run"));
     CHECK(!parse("authority run","run")->able);
 }

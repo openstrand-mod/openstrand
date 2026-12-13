@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 29 | 46 | 0 | 75 |
+| [New — please test](#new--please-test) | 0 | 29 | 48 | 0 | 77 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 29 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 72 | 75 | 18 | 208 |
+| All | 43 | 72 | 77 | 18 | 210 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -131,6 +131,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-footpaths"></a>Footpaths walked together (`group_footpaths`; rules `footpaths`, `footpath_days`) | Both | In development | — | [record](docs/VERIFICATION.md#footpaths-walked-together) |
 | <a id="group-markers"></a>Map markers shared (`group_markers`) | Both | In development | — | [record](docs/VERIFICATION.md#map-markers-shared-in-group-play) |
 | <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | Both | In development (following and sleeping run live, hunts and grabs not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
+| <a id="group-enemy-vitals"></a>A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out (`group_enemy_vitals`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
+| <a id="group-gazer-health"></a>A gazer another player hurt loses the same share of life in your game, with no authority option needed (`group_gazer_health`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#a-gazer-another-player-hurt-group_gazer_health) |
 | <a id="group-corpses"></a>A dead MULE's corpse is shared: lying, carried by a porter or gone, in every game (`group_corpses`, `group_corpse_apply`) | Both | In development (built and tested without a game) | — | [reference](docs/reference/features/enemies.md#corpses-group_corpses-group_corpse_apply) |
 | <a id="group-baggage-gate"></a>No cargo moves into a MULE or a MULE post held for another game (`group_baggage_gate`, `group_baggage_gate_apply`) | Both | In development (built and tested without a game) | — | [reference](docs/reference/features/enemies.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply) |
 | <a id="fight-handoff"></a>Several visitors and fight hand-off (`fight_handoff`) | Both | In development | — | [record](docs/VERIFICATION.md#several-visitors-and-linked-fight-hand-off) |
@@ -234,7 +236,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="trap-options"></a>Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox) | Post-story | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#trap-options) |
 | <a id="patrol-paths"></a>Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | Post-story | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#patrol-paths) |
 | <a id="tar-structures"></a>Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | Post-story | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#tar-structures) |
-| <a id="hostile"></a>Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; rule `hostile`) | <a id="post-story-hostile"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
+| <a id="hostile"></a>Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`, `hostile_damage`; rules `hostile`, `hostile_damage`) | <a id="post-story-hostile"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
 | <a id="hostile-contact"></a>Hostile mode: cargo knocked off, blocking, the game's tackle | Post-story | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | In development | — | [reference](docs/reference/features/shot-sync.md#hostile-damage-on-our-sam) |

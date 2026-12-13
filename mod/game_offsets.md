@@ -173,7 +173,23 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
 
   - [The d3d12 early-load `_exit(0)` (a silent exit)](#the-d3d12-early-load-_exit0-a-silent-exit)
 - Enemy AI
+  - [Gazer health shared (Stranded Together BTHP)](#gazer-health-shared-stranded-together-bthp)
+  - [MULE vitals of the damage component (Stranded Together VITALS)](#mule-vitals-of-the-damage-component-stranded-together-vitals)
   - [Enemy perception of another player's body (Stranded Together D3 stage 1, static)](#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static)
+
+## MULE vitals of the damage component (Stranded Together VITALS)
+
+(from Stranded Together, `native/mod/enemy_combat.cpp`, `enemy_rules.hpp`@781ee2a.) `DSMuleDamageComponent` (vtable `0x3db9d28`): health `+0x1EC` and
+stamina `+0x1F0` (the limits `+0x1DC`, `+0x1E0`, both already read and written by `readVitals`, `applyHit` and `carryPools`), the sleep gauge `+0x1F4`
+(its limit `+0x1E4`; not read or written here). A warrior (WW1 soldier) has `DSWarriorDamageComponent` (vtable `0x143DC4988` in their numbering, `0x3DC4988`
+here), not this one: its vitals are read only. `followVitals` writes `+0x1EC`/`+0x1F0` as plain float stores, clamped to [1, limit] and verified by reading
+back; not run in a game.
+
+## Gazer health shared (Stranded Together BTHP)
+
+(from Stranded Together, `native/mod/bt_sync.cpp`, `bt_rules.hpp`@781ee2a.) A gazer actor's health is the float at `+0x180` (`btprobe.h` `ActorLife`, read by the census as
+`bts::Gazer::life`; the update's own field, which a destroy writes to 0). `GazerHp` (`bts.h`) lowers it with a plain float store through the mod's native poke, never to 0
+(the game's own destroy ends a gazer); the same offset the authority scheme's `wbtApplyHit` writes. Not run in a game.
 
 ## PE and name-reference method
 
@@ -9691,6 +9707,10 @@ at him; within 45 degrees, else no aim), follows it to the plane of the porter's
 ray points level or up, or lands beyond 290 m (the server takes a ping's place within 300 m of where it has the sender),
 the place is 290 m along the ray's heading at his height. The log names the row used (`camera row N`): a live run shows
 which row the game uses.
+
+The shot aim (`mod/shotaim.h`) reads the same camera block and takes the second row of its rotation as the view direction (from
+Stranded Together, `native/mod/nametags.cpp` `CameraView`@781ee2a, which reads the player's view object whose +0x28 place and +0x40 rows are
+this block's +0 and +0x18). Not run in a game here: a round that does not follow that row logs `not along the camera` and is left alone.
 
 ## Handing equipment over
 

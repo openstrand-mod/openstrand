@@ -17,6 +17,7 @@
 #include "detour.h"
 #include "hostiledmg.h"
 #include "samdamage.h"
+#include "shotaim.h"
 #include "shotrules.h"
 #include <array>
 #include <cstdint>
@@ -77,14 +78,27 @@ bool hitProcReplay(const Reader&,uint64_t bullet,uint64_t dummy,const shotrules:
 // is the game's own and kept untouched.
 struct SamIn {uint64_t dummy=0;double now=0;bool hostileOn=false;hostiledmg::Facts facts;bool haveSam=false;double samRoot[3]={};};
 samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&,const SamIn&,hostiledmg::Budget&);
+// ---- The aim at other players' bodies (shotaim.h) -------------------------------------------------------------------------------------
+// The camera and the bodies the game thread publishes every tick (empty bodies, or t < 0: nothing to aim at); the Enqueue detour uses them
+// while they are at most shotaim::FreshMs old.
+struct AimView {double t=-1;shotaim::Camera cam;std::vector<shotaim::Body> bodies;};
+struct AimResult {bool used=false,stale=false,wrote=false;shotaim::Out out;double degrees=0;float velocity[3]={};};
+// One of our records' floats at +0x60 (origin x, y, z, one more, velocity x, y, z, one more): re-aimed when the view is fresh at `nowMs` and
+// the rule says so (`wrote`, with the new `velocity` of the same speed). Nothing is changed when the view is empty or stale, the speed is
+// not a speed, or the rule leaves the round alone.
+AimResult reaim(const float (&ov)[8],const AimView&,double nowMs);
 // ---- Windows ----------------------------------------------------------------------------------------------------------------------------
 struct Captured {uint8_t rec[0xF0]={};uint64_t owner=0;double ms=0;};
-struct Stats {uint64_t captured=0,captureFull=0,others=0,replayed=0,replayRefused=0,noEnqueue=0,droppedHits=0,samHits=0,samDropped=0,samKept=0,btDropped=0,faults=0;};
+struct Stats {uint64_t captured=0,captureFull=0,others=0,replayed=0,replayRefused=0,noEnqueue=0,droppedHits=0,samHits=0,samDropped=0,samKept=0,btDropped=0,faults=0;
+    uint64_t aim[5]={},aimStale=0;};   // aim: by shotaim::Verdict (fixed, none, nearer, notRay, tooBig)
 bool install(discovery::Sampler&,std::string& why);   // pins, five detours, the Sam filter: all or none; idempotent
 bool installed();
 bool uninstall(std::string& why);
 void setCapture(bool on);                             // our own rounds are copied into the ring while on
 void setHostile(bool on,const hostiledmg::Facts&);    // hostile mode's facts, every tick
+void setAim(const AimView&);                          // the camera and the bodies our rounds may be aimed at, every tick (t < 0 withdraws them)
+struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0;};
+std::vector<AimLine> takeAimLines();                  // the first re-aims and refusals of the rule (bounded), for the log
 void tick(uint64_t base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
 std::vector<Captured> takeCaptured();
 // The replay set's room and the dummy, for prepare().

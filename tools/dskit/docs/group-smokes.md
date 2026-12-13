@@ -869,6 +869,14 @@ loaded (`load hostile hostile`) and started together by s0 (`go`): both running,
     `ms`), s0 told `Hostile result: 2 hits landed, 0 taken.`, the caption's last line read from the telop's lines (soft),
     `GET job-board` rows with `score` (`ms` = the row's), `puppet.job board`: `JOB board score`.
   - `rules`: a job with `"pvp": null` on s0: `JOB hostile battery not sent: action disabled by this job` (soft).
+  - `gunfire` (opt in: `HOSTILE_PARTS=gunfire`, never part of `all`): the `full manualsave16` outdoor rifle save, both copies with
+    `shot_sync` and `hostile_damage=full`, the server with `--policy-set hostile_damage=full`. In the running race s0 draws the
+    rifle and fires a first burst, s1 is moved 2.5 m onto the measured line of fire and s0 fires up to three bursts at it.
+    Checks: `gunfire_fired`, `aim_on_s0` (`SHOTAIM on:`), `reaimed_at_s1` (a `SHOTAIM re-aimed at ID ...: turned D deg onto the
+    body` line), `stamina_untouched_s1`. The step also records s0's `SHOTS ...; aim re-aimed N not at a body ...` counters, s1's
+    `on our Sam dropped N` and s1's blood before and after (`blood_lowered_s1` is soft: rounds that reach the gear he carries
+    lower nothing). `not along the camera` for every round: the camera's forward row is not the one the mod reads; no `SHOTAIM`
+    line, or `no camera`: the camera block was never read. Not run live.
 
 ## MULE authority: mulesam
 

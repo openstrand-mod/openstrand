@@ -243,6 +243,7 @@ Opened by **Change...** on **Play**.
 | Queued job | `queued_job` | The job your next game on a group server starts. It is cleared once the game has started. | next game start | me | In development — not ready for testing |
 | Server of the queued job | `queued_job_server` | The server the queued job was chosen on. The job starts only there. | next game start | me | In development — not ready for testing |
 | Mode of the queued job | `queued_job_mode` | How the queued job is played: together, as a race or as a hostile race. | next game start | me | In development — not ready for testing |
+| Damage you opted in to | `queued_job_damage` | For a queued hostile race: how hard runners can hurt each other, as the server's rule said when you queued it (stamina only, or full damage). A server that says another asks you again. | next game start | me | In development — not ready for testing |
 | Group key | `group_secret` | A secret number that makes your group's invite the same every time. Do not change it, or your friends need a new invite. | only as host | host | none |
 | Defaults upgraded | `defaults_version` | Remembers that this launcher turned the new co-op features on once, so it does not do it again. Do not change it. | next game start | me | none |
 | Player number | `player_id` | A random number the launcher made once so servers can tell players apart. It says nothing about you. Do not change it. | next game start | me | none |
@@ -278,7 +279,7 @@ Host-facing. The launcher exposes all of them in **Server owner** (a list of the
 | `voice` | Proximity voice on the relay | Server owner (list and value) | host |
 | `travel`, `travel_cases`, `travel_cooldown` | Fast travel to another player | Server owner (list and value) | host |
 | `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board` | Who publishes jobs and what jobs may do | Server owner (list and value) | host |
-| `hostile`, `friendly_fire` | Hostile mode and its protection of friends | Server owner (list and value) | host |
+| `hostile`, `friendly_fire`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` | Hostile mode, its protection of friends and how hard players can hurt each other | Server owner (list and value) | host |
 
 Not in the launcher, and not meant to be: the server program's command-line options (`--relay-players`, `--broadcast-near`, `--limit-loopback`, `--no-ip-limits`, the owner key file, the linking options). The launcher starts its own server with the options it needs; a rented server is set up with `deploy/vps`.
 
@@ -381,6 +382,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `job_arena_fallback` | false | written from the server rules (job_actions, job_saves, job_fallback, hostile) | not tracked | host |
 | `job_token` | absent | taken from the server before each game when Publish jobs is on | not tracked | me |
 | `hostile` | false (also in test mode) | written from the server rules (job_actions, job_saves, job_fallback, hostile) | Experimental 2026-11-23 | host |
+| `hostile_damage` | stamina | written with `hostile`: the level the player queued the hostile race under | In development | me |
 | `online_server` | absent | the launcher writes it in group play | Supported 2026-11-18 | me |
 | `strand_token` | absent | the launcher writes it in group play | not tracked | me |
 | `strand_notices` | false | the launcher writes it in group play | Supported 2026-11-17 | me |

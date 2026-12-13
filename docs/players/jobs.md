@@ -220,12 +220,16 @@ run and answers with a verdict, shown in the info log and the caption:
 
 Queuing a job in **hostile** mode in the launcher's **Jobs** tab enables `hostile`
 (off by default) for that group launch. The server must also enable its `hostile` rule, and the job must list that
-mode. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config, only when
+mode. The server's `hostile_damage` rule says how hard players can hurt each other, and the tab names it before you queue:
+**Hostile: stamina only** (a hit costs stamina at most, never blood or cargo, and gunfire at another player does nothing) or
+**Hostile: full damage** (gunfire, punches and kicks cost blood; the shove still costs stamina; cargo is never damaged).
+Queuing is your opt-in to that level only. If the server changes the rule, your queued race is refused at launch and you queue
+it again to opt in to the new level. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config, only when
 you want contact with rivals, and load the job in hostile mode.
 
 A shove reaches a shown rival within 3 m and takes 40 % of maximum stamina, leaving at least 20 %. A job can also
 allow battery drain: the same reach, drain and floor, applied to battery charge. Neither action touches blood or
-cargo. Use the configured shove key (`hostile_key`, off by default), or the stamped `puppet.job shove` and
+cargo, on any level. Use the configured shove key (`hostile_key`, off by default), or the stamped `puppet.job shove` and
 `puppet.job battery` commands. Battery drain requires a job published on this server.
 
 Both actions share a 1.5 s cooldown and 10 s of victim immunity. Contact is refused at the job's start and finish,

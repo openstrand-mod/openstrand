@@ -63,8 +63,12 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="job_saves")return value=="on"?"Job actions that change the save (a catcher's crater) are allowed.":"Job actions that would change a player's save are refused.";
     if(key=="job_fallback")return value=="on"?"A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).":
                                   "The private-room Boss Battle fallback for boss traps is off.";
-    if(key=="hostile")return value=="on"?"Hostile mode: runners of a hostile race may shove each other (it costs stamina, never blood or cargo), when both opted in.":
-                              "Hostile mode is off: nobody can shove another player.";
+    if(key=="hostile")return value=="on"?"Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.":
+                              "Hostile mode is off: nobody can shove or hurt another player.";
+    if(key=="hostile_damage")return value=="full"?"Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.":
+                                  "Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.";
+    if(key=="hostile_hit_cap")return "Under full hostile damage, one hit takes at most "+value+" of a player's blood.";
+    if(key=="hostile_budget")return "Under full hostile damage, all hits on one player together take at most "+value+" of his blood in a second.";
     if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
     if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";
     if(key=="challenges")return value=="members"?"Only members publish route challenges; everyone may run them.":

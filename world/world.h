@@ -214,6 +214,12 @@ struct Policy {
     std::string hostile="on";
 #endif
     std::string friendlyFire="off"; // friendly_fire on|off: in a hostile race, friends may shove each other too
+#ifndef MUTANT_POLICY_DAMAGE_DEFAULT
+    std::string hostileDamage="stamina";   // hostile_damage stamina|full: stamina (what players were promised: no blood, no cargo) or full (gunfire and hits cost blood)
+#else
+    std::string hostileDamage="full";
+#endif
+    int64_t hostileHitCap=100,hostileBudget=150;   // hostile_hit_cap, hostile_budget: under full, the most one hit takes, and all hits together in a second (the game's own life points)
     std::string footpaths="everyone";int64_t footpathDays=30;   // footpaths everyone|members|nobody, footpath_days 0..365 (README "Footpaths walked together")
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else

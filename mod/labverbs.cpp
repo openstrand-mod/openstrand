@@ -16,7 +16,7 @@ const std::vector<Entry>& table(){
         {"humanat",Lab::HumanLoad},{"cliffrelease",Lab::HumanLoad},{"cliffat",Lab::HumanLoad},{"humanloaded",Lab::HumanLoad},
         {"humanunload",Lab::HumanLoad},{"humanscene",Lab::HumanLoad},{"bosses",Lab::BossApi},{"bossplace",Lab::BossApi},{"bossrelease",Lab::BossApi},
         {"assetspawn",Lab::Asset},{"assetdrop",Lab::Asset},{"spawn",Lab::SpawnFront},{"spawned",Lab::SpawnFront},{"despawn",Lab::SpawnFront},{"mstate",Lab::MState},{"mreset",Lab::MReset},
-        {"spawnmembers",Lab::SpawnMembers},{"authority",Lab::Authority},{"worldmules",Lab::WorldMules},{"worldbts",Lab::WorldBts},
+        {"spawnmembers",Lab::SpawnMembers},{"authority",Lab::Authority},{"worldmules",Lab::WorldMules},{"worldbts",Lab::WorldBts},{"gazerhp",Lab::WorldBts},
         {"enemyhit",Lab::EnemyHit},{"muleengage",Lab::MuleEngage},{"mulehit",Lab::MuleHit},{"porterstate",Lab::PorterState},
         {"structstate",Lab::StructState},{"killgroup",Lab::KillGroup},{"lifestate",Lab::LifeState},{"enemyanim",Lab::EnemyAnim},
         {"lastrun",Lab::LastRun},{"jobdoc",Lab::JobDoc},{"boardstate",Lab::BoardState},{"memstate",Lab::MemState},{"peekq",Lab::PeekQ},

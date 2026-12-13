@@ -203,6 +203,60 @@ class Judged(unittest.TestCase):
             self.assertEqual(H.board_ok(nothing, 2), dict(carry=False, ms=False, scores=False))
 
 
+class Gunfire(unittest.TestCase):
+    AIM = ("SHOTAIM re-aimed at 202 (the camera ray passes it at 2.60 m; the game's round met it at 14.65 m, 0.00 m apart): "
+           "turned 6.3 deg onto the body\n"
+           "SHOTAIM not along the camera at 202 (the camera ray passes it at 2.60 m; the game's round met it at 9.00 m, 1.20 m apart)\n"
+           "SHOTAIM the game aimed nearer at 202 (the camera ray passes it at 6.00 m; the game's round met it at 3.00 m, 0.10 m apart)\n")
+
+    def test_gunfire_is_opt_in_and_never_part_of_all(self):
+        self.assertNotIn('gunfire', H.parts({}))
+        self.assertNotIn('gunfire', H.parts({'HOSTILE_PARTS': 'all'}))
+        self.assertEqual(H.parts({'HOSTILE_PARTS': 'gunfire'}), ('shove', 'gunfire'))
+        self.assertEqual(H.parts({'HOSTILE_PARTS': 'score gunfire'}), ('shove', 'score', 'gunfire'))
+        self.assertFalse(H.served(('shove', 'gunfire')))
+
+    def test_the_aim_lines_are_read(self):
+        rows = H.aim_lines(self.AIM)
+        self.assertEqual([r['verdict'] for r in rows], ['re-aimed', 'not along the camera', 'the game aimed nearer'])
+        self.assertEqual((rows[0]['target'], rows[0]['along'], rows[0]['meet'], rows[0]['gap'], rows[0]['degrees']), (202, 2.6, 14.65, 0.0, 6.3))
+        self.assertIsNone(rows[1]['degrees'])
+        seen = H.reaimed(self.AIM)
+        self.assertEqual((len(seen['fixed']), len(seen['left'])), (1, 2))
+        self.assertEqual(H.aim_lines('SHOTAIM garbage at x\n'), [])
+
+    def test_the_aim_state_is_the_last_line(self):
+        self.assertIsNone(H.aim_state('nothing'))
+        self.assertEqual(H.aim_state('SHOTAIM on: our rounds are aimed at the bodies of 1 rival(s) the camera ray passes within 0.3 m of\n'), 'on')
+        self.assertEqual(H.aim_state('SHOTAIM on, but no camera read yet (the HUD\'s camera call)\n'), 'on, no camera')
+        self.assertEqual(H.aim_state('SHOTAIM on: x\nSHOTAIM off\n'), 'off')
+
+    def test_the_counters_and_the_victims_drop_count(self):
+        line = ('SHOTS sent 4 heard 0 replayed 0 refused 0 dupes 0 rate-dropped 0; hits dropped 0, BT reactions 0, on our Sam dropped 3; '
+                'aim re-aimed 2 not at a body 1 nearer 0 not along camera 4 too big 0 stale 5 no camera 6\n')
+        self.assertEqual(H.aim_counts(line), dict(re_aimed=2, not_at_body=1, nearer=0, not_along_camera=4, too_big=0, stale=5, no_camera=6))
+        self.assertEqual(H.SAM_DROPPED.findall(line), ['3'])
+        self.assertIsNone(H.aim_counts('SHOTS sent 1 heard 0\n'))
+
+    def test_blood_is_read_and_compared(self):
+        self.assertEqual(H.blood_of({'porter_blood': {'value': 4000}}), 4000.0)
+        self.assertIsNone(H.blood_of({'porter_blood': {'value': True}}))
+        self.assertIsNone(H.blood_of({}))
+        self.assertTrue(H.blood_lowered(4000., 3950.))
+        self.assertFalse(H.blood_lowered(4000., 4000.))
+        self.assertFalse(H.blood_lowered(4000., 4100.))
+        self.assertIsNone(H.blood_lowered(None, 3.))
+
+    def test_the_target_is_on_the_line_of_fire(self):
+        self.assertEqual(H.line_of_fire({'origin': [10., 20., 5.], 'dir': [0., 1., 0.]}), [10.0, 22.5, 5.0])
+        with self.assertRaises(ValueError): H.line_of_fire({'origin': [0, 0, 0], 'dir': [0., 0., 1.]})
+
+    def test_the_plan_names_the_part(self):
+        plan = json.loads(run('x', '--dry', HOSTILE_PARTS='gunfire').stdout)
+        self.assertEqual(plan['parts'], ['shove', 'gunfire'])
+        self.assertIsNone(plan['pvp'])
+
+
 class FakeGames:
     """The two copies, the mod's hostile glue and the server as the smoke sees them (GroupRun's surface): lines appear
     in each copy's log at once, the clock moves only when the smoke sleeps. MUTANT breaks one behaviour."""
@@ -234,7 +288,7 @@ class FakeGames:
     def together(self): pass
     def status(self, slot): return dict(job=self.job(slot), others=dict(shown=1))
 
-    def setup(self, configure, policy_sets=()):
+    def setup(self, configure, policy_sets=(), baseline=("ep3-28h",)):
         self.policy_sets = policy_sets
         for slot in (0, 1):
             c = {'job_token': 'stale'}; configure(c, slot); self.configs[slot] = c

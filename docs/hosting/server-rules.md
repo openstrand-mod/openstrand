@@ -106,6 +106,9 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `job_board` | `on`, `off` | `on` | `on` | `on` |
 | `hostile` | `off`, `on` | `off` | `off` | `off` |
 | `friendly_fire` | `off`, `on` | `off` | `off` | `off` |
+| `hostile_damage` | `stamina`, `full` | `stamina` | `stamina` | `stamina` |
+| `hostile_hit_cap` | `1..1000` | `100` | `100` | `100` |
+| `hostile_budget` | `1..10000` | `150` | `150` | `150` |
 
 ### Setting descriptions
 
@@ -218,8 +221,15 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   temporary).
 - **`job_board`**: whether job boards and ranks are shown.
 - **`hostile`**: whether a job may run as a hostile race with stamina shoves and, if the job allows it, battery
-  drain. Both need each player's opt-in and never change blood or cargo
-  ([hostile mode](../reference/features/jobs.md#hostile-mode)).
+  drain. Both need each player's opt-in ([hostile mode](../reference/features/jobs.md#hostile-mode)). How hard
+  players can hurt each other beyond that is `hostile_damage`.
+- **`hostile_damage`**: `stamina` (default; what players were promised): a hit between runners costs stamina at most,
+  never blood or cargo, and gunfire at another player does nothing. `full`: gunfire, punches and kicks between
+  opted-in runners cost blood; the shove still costs stamina, and cargo is never damaged by players. Players see the
+  level in the launcher before they join a hostile race and opt in to exactly that level: when you change it, players who
+  opted in under `stamina` are asked again and their hostile mode stays off until they do.
+- **`hostile_hit_cap`**, **`hostile_budget`**: under `full`, the most blood one hit takes, and the most all hits
+  together take from one player in a second. The game's own life points.
 - **`friendly_fire`**: whether friends may use hostile actions on each other. A job with explicit `pvp` rules
   keeps friends protected even when this server rule is on.
 

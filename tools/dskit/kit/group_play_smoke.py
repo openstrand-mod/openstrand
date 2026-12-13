@@ -78,10 +78,11 @@ class GroupRun:
         except OSError: pass
         return None
 
-    def setup(self, configure, trace=False, policy_sets=(), rankings=False):
+    def setup(self, configure, trace=False, policy_sets=(), baseline=('ep3-28h',), rankings=False):
         # policy_sets: more of the server's settings (KEY=VALUE, --policy-set each), after the friends rules.
+        # baseline: savebase.py's arguments after the slot (the default is the distribution centre's save).
         for slot in (0, 1):
-            subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', 'ep3-28h'], check=True, capture_output=True)
+            subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', *baseline], check=True, capture_output=True)
         self.folder.mkdir(parents=True)
         shutil.copy(self.mod / 'world/build/openstrand-server.exe', self.folder / 'openstrand-server.exe')
         command = ['./openstrand-server.exe', '--port', str(self.port), '--data', 'world.json', '--log', 'events.log',

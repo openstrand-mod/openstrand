@@ -578,6 +578,7 @@ namespace mod_runtime {
                 // (order 15: a hematic kill after GoToBTArea) counts it here too, by its own script.
                 const uint32_t cause=mod::bts::causeOf(e.value);gazerSync.applied(uint64_t(e.key));btDestroyAs(g->address,cause);++btApplied;
                 std::ostringstream o;o<<"BT another player destroyed a gazer: gone here too (cause 0x"<<std::hex<<cause<<std::dec<<")\n";note(o.str().c_str());}
+        if(btDestroy)gazerHpHear(reads,gazers,now);
         auto mules=censusNow().mules(*sampler);
         auto camps=campAlert?censusNow().camps(*sampler):std::vector<mod::enemies::Camp>{};
         for(auto& a:reads)for(auto& e:a.events){
@@ -614,6 +615,7 @@ namespace mod_runtime {
             uint32_t cause=0;for(auto& g:gazers)if(mod::bts::key(g.uuid)==k)cause=g.cause;
             out.push_back({"gazer",int64_t(k),mod::bts::causeCode(cause)});
             std::ostringstream o;o<<"BT a gazer was destroyed here (cause 0x"<<std::hex<<cause<<std::dec<<") -> server\n";note(o.str().c_str());}
+        if(btDestroy)gazerHpSay(gazers,now,out);
         for(auto& d:enemySync.observe(mules)){out.push_back({"mule",int64_t(d.key),d.kind});std::ostringstream o;o<<"ENEMY a MULE went down here: kind "<<int(d.kind)<<" -> server\n";note(o.str().c_str());}
         if(config.groupCorpses){
             std::vector<mod::corpse::Look> looks;

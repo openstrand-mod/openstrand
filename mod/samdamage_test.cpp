@@ -56,7 +56,7 @@ void rules(){
     const double near[3]={10.5,20,31},far[3]={13,20,31},bad[3]={NAN,20,31};
     CHECK(hitIsSams(near,c)&&!hitIsSams(far,c)&&!hitIsSams(bad,c));
     In in;in.replay=true;in.onSam=true;in.hostileOn=true;in.amount=500;
-    in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;
+    in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;in.facts.level=Level::Full;
     Budget bb;Out o=decide(in,bb,0);CHECK(o.verdict==Verdict::cap&&o.amount==AmountCap);
     o=decide(in,bb,1);CHECK(o.verdict==Verdict::cap&&o.amount==50);                                  // the budget: 100 then 50 of 150
     o=decide(in,bb,2);CHECK(o.verdict==Verdict::drop);
@@ -70,6 +70,13 @@ void rules(){
     CHECK(with([](In& x){x.facts.inWorld=false;}).verdict==Verdict::drop);
     CHECK(with([](In& x){x.facts.down=true;}).verdict==Verdict::drop);
     CHECK(with([](In& x){x.facts.safeZone=true;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.level=Level::Stamina;}).verdict==Verdict::drop);                    // stamina only: gunfire costs nothing
+    {auto o2=with([](In& x){x.facts.hitCap=30;});CHECK(o2.verdict==Verdict::cap&&o2.amount==30);}    // the server's caps are the settings
+    {In x=in;x.facts.hitCap=80;x.facts.budget=100;Budget fresh;auto a=decide(x,fresh,0),b2=decide(x,fresh,1),c=decide(x,fresh,2);
+     CHECK(a.verdict==Verdict::cap&&a.amount==80&&b2.verdict==Verdict::cap&&b2.amount==20&&c.verdict==Verdict::drop);}
+    {Budget one;CHECK(one.take(0,500,NAN)==150&&one.take(2000,500,0)==150&&capAmount(500,NAN)==AmountCap&&capAmount(500,0)==AmountCap&&capAmount(500,5)==5);}   // a bad setting is the default
+    CHECK(levelOf("stamina")==Level::Stamina&&levelOf("full")==Level::Full&&!levelOf("")&&!levelOf("Full")&&std::string(levelName(Level::Full))=="full");
+    CHECK(covers(Level::Stamina,Level::Stamina)&&covers(Level::Full,Level::Stamina)&&covers(Level::Full,Level::Full)&&!covers(Level::Stamina,Level::Full));   // opting in to stamina never covers full
     CHECK(with([](In& x){x.amount=0;}).verdict==Verdict::drop&&with([](In& x){x.amount=NAN;}).verdict==Verdict::drop);
     CHECK(tackleSlot(true,true)==0x9E0&&tackleSlot(false,true)==0xA00&&tackleSlot(true,false)==0xA00);
     CHECK(tackleAttack(0x9E0)==0x157&&tackleAttack(0xA00)==0x158&&tackleAttack(0xA20)==0&&tackleAttackIs(0x157)&&tackleAttackIs(0x158)&&!tackleAttackIs(0x159));

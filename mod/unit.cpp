@@ -413,6 +413,8 @@ int main() {
        // game has a key of its own, off by default, and refused without what it stands on.
        assert(mod::parseConfig(enemies).groupEnemyPerceive&&!mod::parseConfig(enemies).groupEnemyPerceiveApply&&!mod::parseConfig(enemies).groupEnemyPerceivePickApply);
        assert(!mod::parseConfig(withKeys(enemies,"\"group_enemy_perceive\":false")).groupEnemyPerceive&&refused(withKeys(enemies,"\"group_enemy_perceive\":1")));
+       assert(mod::parseConfig(enemies).groupGazerHealth&&!mod::parseConfig(withKeys(enemies,"\"group_gazer_health\":false")).groupGazerHealth&&refused(withKeys(enemies,"\"group_gazer_health\":1")));   // gazer life shared: on, no authority needed
+       assert(mod::parseConfig(enemies).groupEnemyVitals&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_vitals\":false")).groupEnemyVitals&&refused(withKeys(enemies,"\"group_enemy_vitals\":1")));   // a followed MULE shows its authority's health: on, inert without the authority
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_perceive_apply\":true")).groupEnemyPerceiveApply);
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true")).groupEnemyPerceivePickApply);
        assert(refused(withKeys(enemies,"\"group_enemy_perceive_apply\":true"))&&refused(withKeys(camps,"\"group_enemy_perceive\":false,\"group_enemy_perceive_apply\":true")));   // no authority, or the feature off
@@ -640,6 +642,10 @@ int main() {
         assert(!mod::parseConfig(withKeys(probe,"\"jobs\":true")).hostile&&!t.hostile&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostile);
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_key\":71")).hostileKey==71);
         assert(refused(withKeys(probe,"\"hostile\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_key\":71"))&&refused(withKeys(probe,"\"jobs\":true,\"job_mode\":\"hostile\"")));
+        // hostile_damage: the level of hurt this player opted in to; stamina by default, it needs hostile, anything else is refused.
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostileDamage=="stamina"&&!mod::parseConfig(probe).hostile);
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_damage\":\"full\"")).hostileDamage=="full");
+        assert(refused(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_damage\":\"lethal\""))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_damage\":\"full\"")));
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
         assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));
         // The job board's own key (jobboard.h): 0 by default (F7 only); it needs jobs.

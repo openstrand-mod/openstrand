@@ -16,12 +16,18 @@ std::optional<Policy> policyOf(const std::string& body){
     if(auto t=jobs::tierOf(p.get("job_actions").string()))out.actions=*t;else return std::nullopt;
     out.saves=p.get("job_saves").string()=="on";out.fallback=p.get("job_fallback").string()=="on";out.board=p.get("job_board").string()!="off";
     out.hostile=p.get("hostile").isString()&&p.get("hostile").string()=="on";   // an older server says nothing: off
+    if(p.get("hostile_damage").isString()){if(auto l=hostiledmg::levelOf(p.get("hostile_damage").string()))out.damage=*l;else out.hostile=false;}   // a level this build does not know: no hostile mode
+    {const auto c=p.get("hostile_hit_cap").integer(),b=p.get("hostile_budget").integer();if(c>=1&&c<=1000)out.hitCap=float(c);if(b>=1&&b<=10000)out.budget=float(b);}
     return out;
 }
 void apply(const std::optional<Policy>& p,jobaction::Facts& f){
 #ifndef MUTANT_JOB_POLICY_LOCAL
     if(!p)return;
     f.limit=p->actions;f.saves=p->saves;f.fallback=p->fallback;f.hostile=f.hostile&&p->hostile;
+#ifndef MUTANT_JOB_POLICY_CONSENT
+    f.hostile=f.hostile&&hostiledmg::covers(f.hostileConsent,p->damage);   // a server above what this player opted in to: his hostile mode is off until he opts in again
+#endif
+    f.hostileLevel=f.hostile?p->damage:hostiledmg::Level::Stamina;f.hostileHitCap=p->hitCap;f.hostileBudget=p->budget;
 #else
     (void)p;(void)f;   // the mutant: the config's tier and switches stand whatever the server says
 #endif
