@@ -164,8 +164,12 @@ saveguard-test: build/saveguard-test
 .PHONY: saveguard-test
 test: saveguard-test
 # What other players hold in their hands (held.h): the item table, the hand read, the wire event, the sender and the props.
-SRC += held.cpp
-HEADERS += held.h
+SRC += held.cpp entityspawn.cpp
+HEADERS += held.h entityspawn.h
+# Other players drawn as the characters they chose (charbody.h, docs/design/character-choice.md stage 3): the table, the
+# rules and the body lifecycle; mod_runtime_characters.cpp drives them from the presence tick.
+SRC += ../common/characters.cpp charbody.cpp mod_runtime_characters.cpp
+HEADERS += ../common/characters.h character_rules.h charbody.h runtime_characters.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
@@ -2968,6 +2972,18 @@ soundsync-test: build/soundsync-test
 .PHONY: soundsync-test
 test: soundsync-test
 
+# The life of a character body on another player (charbody.h, entityspawn.h): load clock, validation, collision, placement,
+# teardown in every state, the ladder, the world change and the fall back to the Sam body.
+CHARBODY_SRC = charbody_test.cpp charbody.cpp ../common/characters.cpp
+CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK
+build/charbody-test: $(CHARBODY_SRC) charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARBODY_SRC) -o $@
+charbody-test: build/charbody-test
+	./build/charbody-test
+	python3 -B mutants.py --sources "$(CHARBODY_SRC)" --prefix build/mutant-charbody- $(CHARBODY_MUTANTS) && echo KILLED $(words $(CHARBODY_MUTANTS)) charbody mutants
+.PHONY: charbody-test
+test: charbody-test
+
 # Which character each player is drawn as (character_rules.h, docs/design/character-choice.md): own pick, receiver
 # decision, debounce, budget with hysteresis and hold, retry ladder.
 CHARACTER_RULES_SRC = character_rules_test.cpp ../common/characters.cpp
@@ -2981,8 +2997,8 @@ character-rules-test: build/character-rules-test
 test: character-rules-test
 
 # The character pick on the wire (charwire.h, docs/design/character-choice.md section 3.2): the event first in the Gear blob.
-SRC += charwire.cpp ../common/characters.cpp
-HEADERS += charwire.h ../common/characters.h
+SRC += charwire.cpp
+HEADERS += charwire.h
 CHARWIRE_SRC = charwire_test.cpp charwire.cpp ../common/characters.cpp gear.cpp looks.cpp held.cpp gearlook.cpp puppet.cpp pose.cpp discovery.cpp ../core/core.cpp
 CHARWIRE_MUTANTS = CHARWIRE_MARK_COLLIDES CHARWIRE_VERSION_ANY CHARWIRE_ID_RANGE
 build/charwire-test: $(CHARWIRE_SRC) charwire.h gear.h looks.h held.h gearlook.h ../common/characters.h ../common/test_support.h | build

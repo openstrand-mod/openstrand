@@ -16012,3 +16012,26 @@ detoured in a running game from this branch. Status: `mod/animpose.{h,cpp}`; eve
 SkinnedModel fields used: +0x48 entity, +0x170 two poses of 0x70 bytes, +0x250 index (0 or 1), +0x2e0 aabb, +0x308 bone boxes, +0x338 bounds on. Pose: +0x20 skeleton,
 +0x28 state (4 = model matrices done), +0x30/+0x38 local joints begin/end (0x30 bytes each: quaternion xyzw, translation xyz w, scale xyz w), +0x40/+0x48 model matrices
 begin/end (0x40 each). Our own earlier reads (`poseShape`: model +0x190 + 0x70 * idx = the skeleton, +0x1a0 = the local joints) are the same fields.
+
+## Character bodies on other players (from Stranded Together)
+
+**Evidence:** Addresses and checks taken from Stranded Together (TrollTaylor/stranded-together@781ee2a, `native/mod/real_body.cpp`
+`BeginByPathGuid`, `ResolveSpawn`, `Validate`, `Teardown`; `native/mod/vehicle_sync.cpp` `CollisionOff`, `kSetCollSig`;
+`docs/real-partner-body.md` sections 2, 2.1, 3.4). Same ds.exe: their VA minus 0x140000000 is our RVA. Checked in the RE atlas on
+2026-12-13 as marked; nothing here has run in a game from this branch (`charbody.cpp`, `entityspawn.cpp`; the live check is stage 3's).
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x2380870, 0x237df80, 0x2375ba0, 0x2372cb0, 0x235b8f0, 0x190aa00, 0x190ad20, 0x1ddb460, 0x1de3f30, 0x236cfce, 0x236d15c | the spawner by path and GUID (create, start, realize, cancel, remove, the String constructor and destructor, the streaming reference copy and register, the spawner constructor's vtable store and reference copy) | already ours (held items, E6, live for a film entity and a BB pod); the pins moved unchanged into `entityspawn.cpp` |
+| 0x234a530 | `Entity::SetCollisionEnabled` (entity vtable slot +0xF0): with false clears bit 14 of `+0x88` and sends `MsgDestroyCollisionVolume` to the components (the model's parts lose their physics instances) | confirmed: decompiled (`code.py c`), first bytes pinned, the slot is in many entity vtables including the porter's and the double's; the per-call vtable-slot check is ours (a class that overrides it is left alone) |
+| 0x3d0adb8 | `vtbl<SkinnedModel>`, the model at entity `+0xB8`; its back pointer to the entity at `+0x48` | confirmed (atlas vtable name; `0x2393380` reads `model+0x48` as the entity, the part count at `+0x58` and the part array at `+0x60`, 0x100 bytes a part) |
+| model `+0x250`, `+0x190 + 0x70 * k` | which of two poses is current, and its skeleton | already ours (btprobe `skeletonOf`) |
+| skeleton `+0x20`, `+0x28`, `+0x70` | joint count (ours), the joint array of 0x10 bytes whose first word is the name pointer, the layout hash | count confirmed; the array and the hash are the partner's (live: names read as `JNT_C_B_000_Root`, `JNT_C_B_001_Hips`, ..., `MTP_Global_c`); not checked in the atlas; the mod compares names with Sam's and never trusts the hash |
+| part `+0xD0` | the part's physics instance (non-zero: the part has physics) | the partner's (their `ReadColl`); not checked in the atlas; read back after the switch, a body whose count is not 0 is refused |
+| class names | `DSControlledEntityResource` (vtable `0x3def7a8`), the AI and controller component classes the partner refuses | resource class confirmed in the atlas (`code.py who`); the component names are theirs and read through the reflection name (`actorlayout::className`) |
+| `0x2361ea0`, `0x2361e90` | `Entity_ExportedSetWorldTransform`, `Entity_ExportedSetVisible` | already ours, pinned again in `charbody.cpp` |
+
+The partner's reasons, kept: a spawner made with priority 0 (any other comes back cancelled), the body made 60 m below its player so a half-made
+body is never seen, and its collision switched off before it is placed (a body that keeps its physics shapes pushed a player standing in it).
+Unknown until stage 3's live check: the number of `MsgModifyAnimatedPose` handlers on a spawned body, its physics instance count, and the memory a body costs; each is logged
+per body (`CHARACTER census ...`, `CHARACTER memory ...`).
