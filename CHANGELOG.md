@@ -3,6 +3,145 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.4.0 (2026-12-14, alpha)
+
+Most of this release brings in work from the partner mod [Stranded Together](https://github.com/TrollTaylor/stranded-together),
+ported with its author's permission and adapted to OpenStrand: any number of players, our own server, one owner chosen
+for each shared thing, and their fixed rules turned into settings. What was taken is listed in [CREDITS.md](CREDITS.md).
+Most of it was checked in two or three game copies on one PC only; each item says how far it got.
+
+### Added
+
+- **Character choice (`my_character`) — PLACEHOLDER: filled in when the feature lands.**
+- **Story bosses together: one boss for everyone (Experimental; `group_bosses`, on in group play; New — please test):**
+  Cliff and Higgs, and the catchers of the Boss Battle fights, are now one boss. One game runs the boss (the player
+  nearest to it); in every other game the boss follows it, in the same place, frozen to the owner's moves, with the
+  owner's health. A friend's hit on their copy goes to the owner's boss through the game's own hit path, so the damage,
+  stagger and credit rules of the game run. With two or more players the owner's damage is scaled down by the number
+  of players (`group_boss_scale`: two players take 1/1.5 of it, three take 1/2, never below a tenth), so a group does
+  not melt a boss. A friend whose hit would end a catcher finishes it for real. A friend's hit cannot take Cliff or
+  Higgs below 1 life (`group_boss_hits_lethal`, off); the owner's own hit ends it. Story cutscenes of a boss fight are
+  followed by the whole group. Checked live with Cliff, Higgs and the first catcher (Boss Battle replays); the real defeat
+  in a friend's game, a real weapon's hit, the titan and the whale are not yet checked.
+  ([doc](docs/reference/features/story-bosses.md))
+- **Story cutscenes started together (`cutscene_follow`, on; `cutscene_watch`; Experimental; New — please test):** when one
+  player's story cutscene begins, it starts in the games of the friends who are in the same area, and the game's own
+  screen fade covers the move to the scene. Three new rules in the launcher (**Watching a friend's cutscene**):
+  `cutscene_watch` is `near` (within `cutscene_watch_metres`, default 120 m; a friend further away is told in one line what
+  started and where), `anywhere` or `off`, and the default `auto` is near in a shared story and off when everyone plays
+  their own story; `cutscene_short_seconds` (default 15) keeps cutscenes shorter than that from moving anyone; and nobody
+  is moved while they, or the friend who started it, are in a private room. If a move drops Sam through the ground or
+  the cutscene never begins, he is put back and told. Radio calls, BB flashbacks, deaths, the private room and Knot
+  Space are never followed. The server's rule `cutscene_watch` can set it for everyone. `cutscene_state` (on) reads
+  which cutscene each player is in. Not yet checked: a spot inside a wall, and ground that has not loaded.
+  ([doc](docs/reference/features/cutscene-follow.md))
+- **Story orders: who starts and finishes them (`story_lead`, `order_gate`; Experimental; New — please test):** with
+  `story_lead` `each` (the default in every play style) everyone starts and finishes their own orders, and the group is told who
+  is on which; with `one`, the first player on a main or sub story order leads it, the others' games leave its start and
+  finish to him and take his result, and repeat their own finish if he leaves. After a followed cutscene every story
+  order waits 30 seconds (`order_gate_wide_s`) so no game runs ahead. The server's rule `story_lead` can set it for
+  everyone; the launcher has **Leading story orders**. The detours that hold others back (`order_gate_apply`) are on in group
+  play; claims and the hand-over of an order passed in a live check, the refusals of a start or finish have not been seen yet. ([doc](docs/reference/features/order-gate.md))
+- **Hiding an order follows the group (`order_hide`, `order_hide_apply`, on in group play; Experimental):** hiding or
+  showing a sub order on the cuff's list does the same for the group, in a shared story only. In a story of everyone's
+  own, and in the Own pace play style, nothing is said or changed. ([doc](docs/reference/features/order-hide.md))
+- **Timed orders kept in step (`story_timers`, on; In development):** the countdown of an order done together follows the
+  player who leads it; a follower's timer is never ahead of it. Needs the server rule `cargo`.
+  ([doc](docs/reference/features/order-timers.md))
+- **Story facts kept in step (`story_facts`, on; `story_facts_apply`, off; In development):** 158 story facts (scene
+  conditions, order states, earlier-demo flags and the story's progress number) are said to the server and counted
+  for the group. Putting the group's facts into your game stays off until a live run proves it.
+  ([doc](docs/reference/features/story-facts.md))
+- **Enemies that behave like one world (Experimental; `group_enemy_authority`, on in group play; New — please test):**
+  - **Human enemies in several games.** The camp MULE that another game runs is a puppet in yours: frozen with the game's own
+    hold, placed and posed where its game has it (`group_enemy_puppets`, on). A camp changes hands as a whole, held for
+    15 seconds after a hand-over, and not to a player who is merely nearer while a member is in caution or alert
+    (`group_enemy_camp_gate`, on).
+  - **Hits and ties.** A hit on a puppet goes to the game that runs the MULE; a bola or rope tie fills its tie gauge there
+    (`group_enemy_restrain`, on in group play). Hits applied through the game's own damage path
+    (`group_enemy_native_damage`) are off.
+  - **Enemies notice any player.** MULEs and Homo Demens see, aim at and chase every player's body, not only the
+    game's own porter (`group_enemy_perceive`, `group_enemy_perceive_apply`, on in group play).
+  - **Thrown items.** A grenade or multi-rod a player throws is shown thrown in every game (`throw_send`,
+    `throw_props_apply`, on in group play). The war sections' shells (`war_shells`) are off.
+  ([doc](docs/reference/features/enemies.md))
+- **The same enemy health on every screen (`group_enemy_vitals`, `group_gazer_health`, on; In development):** a MULE
+  run by another game shows its game's health and stamina, and a gazer another player hurt loses the same share of life
+  in your game. ([doc](docs/reference/features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals))
+- **Other players' gunfire seen everywhere (`shot_sync`, on; Experimental):** the tracer, muzzle flash and impacts of a
+  friend's rifle show in every game near, from his drawn body. A replayed round is harmless to your world; it reaches your
+  Sam only in a hostile race at full damage. ([doc](docs/reference/features/shot-sync.md))
+- **Hostile mode: how hard players can hurt each other (server rule `hostile_damage`; Experimental):** `stamina` (the default)
+  keeps hostile races to the shove and stamina, as promised; `full` lets gunfire, punches and kicks between opted-in
+  runners cost blood, within `hostile_hit_cap` (100) per hit and `hostile_budget` (150) a second. The launcher shows the
+  level before a player queues a hostile race, and opted-in players are asked again when it changes. A round is turned
+  toward a player's body by at most `hostile_aim_degrees` (default 45, 1 to 90). The server rule `hostile_round_blood`
+  (default 0) adds blood for a landed round; it has not been checked live.
+  ([doc](docs/reference/features/jobs.md#damage-levels))
+- **How other players look and sound (Experimental; on in group play):**
+  - **Suit and gear.** Another player's suit colour, exos variation, cap and glasses show on his body (`others_looks`),
+    and so do his gear's colours and the light of his BB's pod (`others_gearlooks`, `others_gearlooks_apply`). The weapons and tools he holds are in his hands (`others_held`, `others_held_apply`).
+  - **Solid bodies.** You cannot walk through another player, or climb onto him (`others_collision`). 
+  - **Footsteps and voice.** You hear his footsteps and gear and his voice lines from his body (`others_sound`,
+    `others_voice` and their `_apply` keys; the game plays its own sounds, nothing is sent as audio).
+  ([doc](docs/reference/features/others.md), [sound](docs/reference/features/sound-sync.md))
+- **Other players' vehicles driven for real (`vehicle_drive`, `vehicle_drive_apply`; Experimental; on with Vehicles left for the others):**
+  a truck or bike a friend drives is a real vehicle in your game (real wheels and physics), not a sliding model. Press **J**
+  next to it, or use the game's own **Use Vehicle** prompt, to ride as a passenger (`ride_camera`: your camera follows the
+  vehicle; `save_guard`: no save is written while a passenger is at the seat).
+  ([doc](docs/reference/features/vehicle-drive.md), [vehicles](docs/reference/features/vehicles.md))
+- **Your own look in the host's save (`keep_own_look`, New — please test):** your glasses, cap, suit colour and worn
+  head items are remembered, and put back once after a start from another player's save. A change at a locker is remembered.
+  The launcher has **Keep my own look in the host's save**. ([doc](docs/reference/features/own-look.md))
+- **Achievements stay yours (`achievement_guard`, on; In development):** Steam achievements and stats unlock in co-op as
+  in the unmodded game. They are held back, and reported to the game as done, while a test tool is in use (test mode, the
+  debug panel, a Strandbox draft) and for the session after a spawn, lab command or god mode, and in test copies.
+  ([doc](docs/reference/features/achievements.md))
+- **Launcher: crash notice.** After the game crashes, **Play** shows a notice once per crash with **Send diagnostics** (a zip on
+  your desktop with the game's own crash report; nothing is uploaded) and **Dismiss**.
+- **Plain connection help:** when a server refuses you (full, your player number already signed in from
+  another game, a different version) the game says so in words, and after 60 seconds of connecting the launcher shows a
+  short checklist. The game log has a `NET stats` line every 10 seconds. ([doc](docs/reference/features/link-stats.md))
+- **Steam sign-in guard (`login_ticket_guard`, on; In development):** a second game on the same Steam account (a laptop,
+  two copies on one PC) can no longer leave your game stuck on "connecting". ([doc](docs/reference/features/login-ticket-guard.md))
+- **Built, but off in group play until a live run proves them:** `story_facts_apply` (the group's facts written into your game),
+  `subtitle_relay_apply` (friends' cutscene subtitles shown in your game; `subtitle_relay`, on, only sends yours),
+  `title_flow_apply` (a synchronized New Game and Continue/Load at the title; `title_flow`), `group_enemy_native_damage`,
+  `group_corpse_apply` (a corpse another game carried off is hidden in yours; `group_corpses`, on, shares it),
+  `group_baggage_gate_apply` (no cargo moves into a MULE post held for another game), and `war_shells`.
+  `setting_match` (on) warns in the log when a friend plays another difficulty.
+- **For developers and server hosts (lab commands, not in normal play):** delivering an order's cargo in the game that owns it
+  with no terminal (`deliver`, order 14 completed in a test), a veto on the cargo menu's move (`shelfmove`), the game's area
+  change (`areachange`), a catcher event feed (`catch_feed`, capture only), and mission steps said to the server
+  (`story_steps`, a record only). ([delivery](docs/reference/features/group-cargo.md))
+
+### Changed
+
+- **Launcher backups:** **Back up** keeps the newest 5 backups it made and removes older ones. A backup is written to a
+  `.partial` folder and marked when it is whole, so a failed copy never looks finished; folders it did not make are left alone.
+- **Dialogs of OpenStrand no longer open the pause menu:** the Esc, Enter or Space that closes one (the early-finish
+  question, for example) is kept from the game's own controls until it is released.
+- **MULEs in the same place (`group_enemy_positions`) is retired:** MULEs react to every Sam now runs the same camp MULEs. An
+  old line in `launcher.ini` or a config is ignored.
+- **Servers:** the world file is written to a temporary file, checked and renamed, so a crash cannot lose it. The server
+  rules page lists `story_lead`, `cutscene_watch` and the four `hostile_` rules.
+
+### Fixed
+
+- **Another player's BB sat outside its pod** on his drawn body; it now sits in the pod where his own does.
+- A passenger is set down beside the vehicle on firm ground, not on a rock's edge, and a stale passenger state no longer
+  raises a fault in the game.
+- A removed duplicate of an order's cargo can no longer cancel the running order: the mod notices when a delete takes the
+  order out of progress and stops deleting its other pieces.
+
+### Removed
+
+- **The two-player lobby and link (legacy), retired on 2026-12-07.** The launcher's lobby rows, **Ready**, **Leave lobby**,
+  **Start from the host's save**, **Find games on my network**, **Find friends on Tailscale**, **Invite only**, **Shared
+  world** and the **Legacy** status are gone; **Host a game** and **Join** use a group server and a group invite. The
+  link's config keys (`peer`, `role`, `partner_*`, `share_*` and the rest) are accepted and ignored, so an old config
+  still loads. Save slots and group play are unchanged.
+
 ## v0.3.7 (2026-12-06, alpha)
 
 ### Added
