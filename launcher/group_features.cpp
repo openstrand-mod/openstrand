@@ -190,7 +190,7 @@ CharacterPick resolveCharacter(const std::string& saved,const std::string& serve
     const characters::Body* body=characters::findByKey(saved.c_str());
     if(!body){pick.note="Your character \""+saved+"\" is not known to this launcher: you appear as Sam.";return pick;}
 #ifndef MUTANT_LAUNCHER_CHARACTER_UNOFFERED
-    if(!characters::isOffered(body->id)){pick.note=std::string(body->label)+" is not offered yet: only Sam is, until the others are proven in game. You appear as Sam.";return pick;}
+    if(!characters::isOffered(body->id)){pick.note=std::string(body->label)+" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.";return pick;}
 #endif
 #ifndef MUTANT_LAUNCHER_CHARACTER_DISALLOWED
     {characters::Rule rule;std::string why;

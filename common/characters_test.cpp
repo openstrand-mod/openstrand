@@ -61,17 +61,18 @@ int main() {
     CHECK(findByKey("Sam") == findById(1));
     CHECK(!findByKey("") && !findByKey(nullptr) && !findByKey("fragil") && !findByKey("fragile_suitx") && !findByKey("nobody"));
 
-    // ---- the offered list: only Sam until the tour; the override is for tests
+    // ---- the offered list: what the tour proved (every body but the five that draw nothing and 86, not toured yet); the override is for tests
     clearOfferedOverride();
-    CHECK(isOffered(SamId) && offeredCount() == 1 && offeredAt(0).id == SamId);
-    CHECK(!isOffered(2) && !isOffered(0) && !isOffered(200));
+    CHECK(isOffered(SamId) && offeredCount() == count() - 6 && offeredAt(0).id == SamId && offeredAt(1).id == 2);
+    CHECK(isOffered(2) && isOffered(16) && !isOffered(0) && !isOffered(200));
+    for (std::uint8_t id : {20, 21, 38, 43, 45, 86}) CHECK(!isOffered(id));
     setOfferedOverride({16, 2, 3, 200});
     CHECK(isOffered(SamId) && isOffered(2) && isOffered(3) && isOffered(16) && !isOffered(4) && !isOffered(200));
     CHECK(offeredCount() == 4);
     CHECK(offeredAt(0).id == 1 && offeredAt(1).id == 2 && offeredAt(2).id == 3 && offeredAt(3).id == 16);
     CHECK(offeredAt(4).id == SamId);  // out of range
     clearOfferedOverride();
-    CHECK(offeredCount() == 1);
+    CHECK(offeredCount() == count() - 6);
 
     // ---- flags
     CHECK(findById(1)->flags & kRecommended && findById(2)->flags & kRecommended && findById(16)->flags & kRecommended);

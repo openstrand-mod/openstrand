@@ -368,7 +368,7 @@ int main(int argc,char** argv) {
            // the words when a pick is not kept
            require_exit_msg(launcher::resolveCharacter("sam","").note.empty()&&launcher::resolveCharacter("","sam").key=="sam","Sam: no note");
            require_exit_msg(launcher::resolveCharacter("fragile","").key=="fragile"&&launcher::resolveCharacter("fragile","").note.empty(),"kept: no note");
-           require_exit_msg(launcher::resolveCharacter("cliff","").note.find("not offered yet")!=std::string::npos&&launcher::resolveCharacter("zzz","").note.find("not known")!=std::string::npos,"not offered and unknown say so");
+           require_exit_msg(launcher::resolveCharacter("cliff","").note.find("is not offered")!=std::string::npos&&launcher::resolveCharacter("zzz","").note.find("not known")!=std::string::npos,"not offered and unknown say so");
            {auto n=launcher::resolveCharacter("fragile","porter,sam").note;require_exit_msg(n.find("does not allow Fragile")!=std::string::npos&&n.find("appear as Sam")!=std::string::npos,"not allowed says so");}
            // the drop-down's list: Sam, the recommended, then the rest by label; the unusable greyed with their reason
            {auto list=launcher::characterEntries("porter,fragile_suit");

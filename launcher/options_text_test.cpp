@@ -136,7 +136,7 @@ int main(int argc,char** argv){
     {   // My character and Show characters (character choice): personal, new, and the text says what the others see and what is offered
         auto o=op::forIni("my_character");
         check_msg(o&&o->who==op::Who::Me&&o->status==op::Status::New&&o->control==std::string("MyCharacter"),"My character is a personal new option");
-        check_msg(o&&std::string(o->what).find("Others see you as this character. You still see yourself as Sam.")==0&&std::string(o->what).find("Only Sam is offered until the others are proven in game")!=std::string::npos,"My character says what the others see and that only Sam is offered");
+        check_msg(o&&std::string(o->what).find("Others see you as this character. You still see yourself as Sam.")==0&&std::string(o->what).find("are not offered, and a server may allow only some")!=std::string::npos,"My character says what the others see and that only Sam is offered");
         auto t=op::forIni("show_characters");
         check_msg(t&&t->who==op::Who::Me&&t->status==op::Status::New&&t->control==std::string("ShowCharacters"),"Show characters is a personal new option");
     }

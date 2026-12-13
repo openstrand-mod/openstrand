@@ -232,7 +232,7 @@ void showCharacter(){
     for(size_t i=0;i<characterRows.size();++i)if(!characterRows[i].heading&&characterRows[i].key==pick.key){SendMessageW(child(MyCharacter),CB_SETCURSEL,WPARAM(i),0);break;}
     InvalidateRect(child(MyCharacter),nullptr,FALSE);
     SendMessageW(child(ShowCharacters),BM_SETCHECK,groupChoices.showCharacters?BST_CHECKED:BST_UNCHECKED,0);
-    std::string note="Others see you as this character. You still see yourself as Sam. Only Sam is offered until the others are proven in game.";
+    std::string note="Others see you as this character. You still see yourself as Sam.";
     if(!pick.note.empty())note+=" "+pick.note;
     if(!characterWhy.empty())note+=" "+characterWhy;
     set(298,wtext(note));

@@ -20,14 +20,17 @@ import json, re, sys, time
 from pathlib import Path
 
 CHARACTERS = Path(__file__).resolve().parents[3] / 'common' / 'characters.cpp'
-ROW = re.compile(r'^\s*\{(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*"([^"]*)",\s*"([^"]*)",\s*(true|false),\s*([^}]*)\}', re.M)
+ROW = re.compile(r'^\s*\{(\d+|CHAR_LAST_ID),\s*"([^"]*)",\s*"([^"]*)",\s*"([^"]*)",\s*"([^"]*)",\s*(true|false),\s*([^}]*)\}', re.M)
 SAM_LAYOUT = 'bc98a3ec'
 
 
 def table(path=CHARACTERS):
     """The rows of the character table, in table order: id, key, label, path, guid, porter_suit, flags."""
-    rows = [dict(id=int(m[1]), key=m[2], label=m[3], path=m[4], guid=m[5], porter_suit=m[6] == 'true', flags=m[7].strip())
-            for m in ROW.finditer(Path(path).read_text())]
+    text = Path(path).read_text()
+    last = re.findall(r'^#define CHAR_LAST_ID (\d+)', text, re.M)   # the last row names its id by a macro (a mutant changes it)
+    rows = [dict(id=int(m[1]) if m[1].isdigit() else int(last[-1]), key=m[2], label=m[3], path=m[4], guid=m[5],
+                 porter_suit=m[6] == 'true', flags=m[7].strip())
+            for m in ROW.finditer(text)]
     if not rows: raise SystemExit(f'chartour: no rows found in {path}')
     return rows
 
