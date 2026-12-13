@@ -181,6 +181,8 @@ struct Config {
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneState=true;       // cutscene_state: who is in which cutscene, read from each game's sequence and named from the story tables (cutstate.h); read only
     bool cutsceneFollow=true;      // cutscene_follow: a story cutscene one player starts is started in the others' games too (cutfollow.h), used with the server and cutscene_state
+    std::string cutsceneWatch="near";   // cutscene_watch: off | near | anywhere, how the others' story cutscenes are watched together (cutwatch.h); the server's rule of the same name may decide
+    unsigned cutsceneWatchMetres=120,cutsceneShortSeconds=15;   // cutscene_watch_metres 0..100000 (0: no limit), cutscene_short_seconds 0..600 (0: off): the distance of near, the shortest cutscene that moves anyone
     bool storySteps=true;          // story_steps: the mission graph's steps said to the server as a story event stream, record only (missionsteps.h)
     bool storyFacts=true;          // story_facts: the story facts of the allow-list kept in step through the server's fact set (storyfacts.h); this game's changes are said and the group's read
     bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it

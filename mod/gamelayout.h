@@ -169,10 +169,17 @@ namespace Menu { constexpr uint64_t Slot=0x57965f8; }
 namespace UIHub {
 constexpr uint64_t Slot=0x7c00128,Vtable=0x3e37280,Getter=0x30125a0;
 constexpr uint64_t ActionSource=0x58,Device=0x150,MenuData=0x318,MenuStack=0x390,MenuStackItems=0x398;
+constexpr uint64_t FadeObject=0x3e8;   // the screen fade object the mission scripts' FadeOutScreen / FadeInScreen use (movefade.h)
 // The input-lock state the title screen's New Game start and flow end take/release (0x300e240/0x300e270): the held
 // lock sets bit 3 of the 64-bit flags at [*(U+InputLock) + InputLockFlags]; MenuActionDisableNavigation uses the same
 // flag. Read-only.
 constexpr uint64_t InputLock=0x158,InputLockFlags=0x20,InputLockHeld=0x8;
+}
+// The screen fade the UI node graph bindings FadeOutScreen / FadeInScreen call (movefade.h): both take (u8 color, u8 time, float) and
+// get the fade object by ObjectGetter (UIHub::Slot, UIHub::FadeObject), then jump to the bodies OutBody / InBody, which read player 0's
+// PlayerGame::View through the player-number lookup. State(object): 0 none, 1 fading out, 2 black, 3 fading in.
+namespace ScreenFade {
+constexpr uint64_t FadeOut=0x30549a0,FadeIn=0x3054950,ObjectGetter=0x3012450,State=0x2fffcc0,OutBody=0x2fff260,InBody=0x2fff0f0;
 }
 // DSMissionSystem (0x81718, RTTI, no reflected members): the order records; +0xa8 the allocator's counter.
 namespace DSMissionSystem {

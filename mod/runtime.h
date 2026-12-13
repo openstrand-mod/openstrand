@@ -1940,6 +1940,12 @@ struct Runtime final {
     std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;
     std::unique_ptr<mod::cutfollow::Reader> cfReader;std::optional<mod::cutfollow::Api> cfApi;std::string cfWhy;bool cfTried=false,cfOn=false;
     uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0,cfWorld=0;int cfArea=-1;int64_t cfYou=0;
+    // cutwatch.h, movefade.h: how the others' cutscenes are watched (the server's rule, this player's room guard) and the game's own fade over a move.
+    mod::cutwatch::Policy cwPolicy;mod::cutwatch::Tracker cwTracker;mod::cutwatch::Mode cwMode=mod::cutwatch::Mode::Near;mod::movefade::Cover cwCover;
+    std::optional<mod::movefade::Ops> cwFade;std::string cwFadeWhy;bool cwFadeTried=false,cwGuardTold=false;uint64_t cwToldAt=0;
+    void tickMoveFade(uint64_t now);
+    bool coverMove(const char* why,uint64_t now);   // the game's fade over a move of this game's Sam: true when the screen was covered
+    std::string watchStatus(uint64_t now);          // the lab's `cutwatch` answer
     void tickCutFollow(uint64_t now);
     // missionsteps.h: the mission graph's steps said to the server (record only). stepReads: the courier's answers.
     std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;

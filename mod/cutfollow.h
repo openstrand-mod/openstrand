@@ -136,7 +136,7 @@ struct GateIn {
     cutwatch::Mode mode=cutwatch::Mode::Anywhere;double nearM=0;bool shortCut=false;const char* guard=nullptr;
 };
 // far: the cutscene is held because it is beyond the distance (or in another area) in `near` mode: the player is told.
-struct GateOut {Verdict verdict=Verdict::Wait;const char* why="";bool far=false;};
+struct GateOut {Verdict verdict=Verdict::Wait;const char* why="";bool notNear=false;};
 constexpr double NearM=40;    // farther from the leader's place than this: moved there first
 GateOut gate(const GateIn&);
 constexpr double StartWindowMs=3000,StreamWindowMs=15000,PlanMaxMs=30000,FreshMs=15000,RetainMs=60000,RunMaxMs=600000,QuietMs=1500,RestoreMs=1000,RestoreMaxMs=6000;

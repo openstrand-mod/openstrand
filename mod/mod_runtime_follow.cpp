@@ -8,8 +8,35 @@ namespace mod_runtime {
         return mod::cutfollow::nativeWorld(*sampler);
 #endif
     }
+    // The game's own screen fade over a move of this game's Sam (movefade.h): proven once per session by its pins; a failed pin only
+    // loses the fade. coverMove is called right before the move; tickMoveFade (every tick) fades the screen in again, whatever else
+    // happens, so the screen is never left black by this mod.
+    bool Runtime::coverMove(const char* why,uint64_t now){
+        if(!sampler||!config.gameThread)return false;
+        if(!cwFadeTried){cwFadeTried=true;
+            try{cwFade=mod::movefade::nativeOps(*sampler);}catch(const std::exception& e){cwFadeWhy=e.what();}
+            note(cwFade?"MOVEFADE on: the game's own screen fade covers a move of Sam made for a cutscene\n":("MOVEFADE unavailable: "+cwFadeWhy+"; moves are made without the fade\n").c_str());
+            if(!cwFade)health.unsupported("cutscene_fade","the screen is not faded over a move for a friend's cutscene (the game's fade code differs)",mod::nowMs());}
+        if(!cwFade)return false;
+        std::string log;const bool ok=cwCover.start(double(now),why,*cwFade,log);
+        note(("MOVEFADE "+log+"\n").c_str());
+        return ok;
+    }
+    void Runtime::tickMoveFade(uint64_t now){
+        if(!cwFade||!cwCover.active())return;
+        const auto line=cwCover.tick(double(now),*cwFade);
+        if(!line.empty())note(("MOVEFADE "+line+"\n").c_str());
+    }
+    std::string Runtime::watchStatus(uint64_t now){
+        const auto rule=cwPolicy.rule(now);
+        const char* why=cwTracker.guarded(double(now))?mod::cutwatch::guardWhy(cwTracker.in(double(now))):nullptr;
+        return "CUTWATCH mode="+std::string(mod::cutwatch::modeName(cwMode))+" server_rule="+rule+" own="+config.cutsceneWatch+" metres="+std::to_string(config.cutsceneWatchMetres)
+            +" short_s="+std::to_string(config.cutsceneShortSeconds)+" follow="+(config.cutsceneFollow?"1":"0")+" guard="+(why?why:"none")
+            +" fade="+(cwFade?"on":cwFadeTried?"off":"untried")+" covers="+std::to_string(cwCover.covers());
+    }
     void Runtime::tickCutFollow(uint64_t now){
         namespace cf=mod::cutfollow;
+        tickMoveFade(now);
         if(!config.cutsceneFollow||!config.cutsceneState||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified||!cutStateWhy.empty())return;
         const double t=double(now);
         groupCourier();   // the plans heard come through the courier; under cutscene_skip each nothing else pumps it (tickCutvote does not)
@@ -50,15 +77,28 @@ namespace mod_runtime {
         auto sights=cfReader->read(api.get);
         if(sights.ok)for(auto& s:cfWatch.feed(sights.sights,t))cfPlanner.note(s);
         const auto& o=cutTrack.now();
+        // How the others' cutscenes are watched: the server's rule beats this player's choice. The room guard follows this game's own private
+        // room (the game-flow bit and the state flags) and the private room's passages (the lift, the room's own cutscenes).
+        const auto mode=mod::cutwatch::effective(cwPolicy.rule(now),config.cutsceneWatch);
+        if(mode!=cwMode){cwMode=mode;note((std::string("CUTWATCH mode ")+mod::cutwatch::modeName(mode)+" (server rule "+cwPolicy.rule(now)+", own "+config.cutsceneWatch+")\n").c_str());}
+        {   // the room flags of the state (ui.h): PrivateRoom, DirectIntoPrivateRoom, StayPrivateRoom
+            constexpr uint64_t RoomFlags=(uint64_t(1)<<3)|(uint64_t(1)<<30)|(uint64_t(1)<<39);
+            const auto u=mod::ui::read(*sampler,sampler->base,inWorld);
+            const bool room=(u.flagsKnown&&(u.flags&RoomFlags))||inPrivateRoom()==1;
+            const bool passage=o.kind!=mod::cutstate::Kind::None&&o.rootKnown&&mod::cutwatch::roomPassage(o.root.data());
+            const bool was=cwTracker.guarded(t);
+            cwTracker.feed(t,room,passage);
+            if(cwTracker.guarded(t)!=was)note(cwTracker.guarded(t)?(std::string("CUTWATCH move guard on: ")+mod::cutwatch::guardWhy(cwTracker.in(t))+"; no automatic move\n").c_str():"CUTWATCH move guard off\n");}
         cf::Cut cut;cut.on=o.kind!=mod::cutstate::Kind::None;cut.kind=o.kind;cut.no=o.cutNo;cut.since=o.kindSince;cut.rootKnown=o.rootKnown;cut.root=o.root;
-        cf::Where where;where.known=porter.readable&&area>=0;where.area=area;where.pos=porter.position;
+        cf::Where where;where.known=porter.readable&&area>=0;where.area=area;where.pos=porter.position;where.guarded=cwTracker.guarded(t);
         auto out=cfPlanner.step(cut,where,t);
         for(auto& l:out.log)note((l+"\n").c_str());
+        if(mode==mod::cutwatch::Mode::Off)out.say.clear();   // off: this game's cutscenes bring nobody
         std::vector<mod::groupevents::Event> say;
         for(auto& p:out.say){say.push_back(cf::toEvent(p));if(!p.ended){cfFollower.watched(p.row);++cfPlanned;}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
         // The follower.
-        cf::Env env;env.enabled=config.cutsceneFollow;env.inWorld=inWorld;env.areaChanging=changing;env.localCut=cut.on;env.area=area;
+        cf::Env env;env.enabled=config.cutsceneFollow;env.watch={mode,double(config.cutsceneWatchMetres),int(config.cutsceneShortSeconds)};env.guard=cwTracker.in(t);env.inWorld=inWorld;env.areaChanging=changing;env.localCut=cut.on;env.area=area;
         env.worldIdentity=cfWorld;
         env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
         env.probe=[&](int row){return cfReader->probe(row,api.get);};
@@ -85,11 +125,16 @@ namespace mod_runtime {
             case cf::Act::Restore:{
                 const bool ok=cfReader->restore(a,api,storyWorld().value_or(0));
                 note(("CUTFOLLOW "+(ok?a.text:"play fact restore dropped: world changed or fact gone or replaced")+"\n").c_str());break;}
+            case cf::Act::Tell:{
+                note(("CUTFOLLOW told: "+a.text+"\n").c_str());
+                storyLines.push_back(mod::debugmenu::wide(a.text));
+                break;}
             case cf::Act::Pull:{
                 note(("CUTFOLLOW "+a.text+"\n").c_str());
                 bool ok=false;
                 if(porter.readable){
                     try{
+                        coverMove("a friend's cutscene",now);   // the game's own fade over the move; a refusal only loses the fade
                         mod::puppet::Transform tr;tr.position=a.to;tr.rotation=porter.rotation;
 #ifdef MOD_FAKE_NETWORK
                         fakePlace(tr,false);ok=true;

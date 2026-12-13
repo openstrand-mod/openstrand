@@ -455,6 +455,15 @@ int main() {
        assert(mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":10")).cutsceneWindowSeconds==10&&mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":600")).cutsceneWindowSeconds==600);
        for(auto bad:{"\"cutscene_window_seconds\":9","\"cutscene_window_seconds\":601"})assert(refused(withKeys(token,bad)));
        assert(mod::parseConfig(withKeys(token,"\"cutscene_together\":true")).cutsceneTogether&&refused(withKeys(token,"\"cutscene_together\":1")));
+       // How the others' cutscenes are watched (cutwatch.h): near within 120 m by default, a cutscene under 15 s moves nobody; cutscene_follow stays the master switch.
+       {auto w=mod::parseConfig(token);assert(w.cutsceneWatch=="near"&&w.cutsceneWatchMetres==120&&w.cutsceneShortSeconds==15&&w.cutsceneFollow);
+        for(auto mode:{"off","near","anywhere"})assert(mod::parseConfig(withKeys(token,std::string("\"cutscene_watch\":\"")+mode+"\"")).cutsceneWatch==mode);
+        for(auto bad:{"\"cutscene_watch\":\"players\"","\"cutscene_watch\":\"\"","\"cutscene_watch\":true","\"cutscene_watch\":1","\"cutscene_watch\":\"Near\"","\"cutscene_watch\":\"auto\""})assert(refused(withKeys(token,bad)));
+        assert(mod::parseConfig(withKeys(token,"\"cutscene_watch_metres\":0")).cutsceneWatchMetres==0&&mod::parseConfig(withKeys(token,"\"cutscene_watch_metres\":100000")).cutsceneWatchMetres==100000);
+        for(auto bad:{"\"cutscene_watch_metres\":100001","\"cutscene_watch_metres\":-1","\"cutscene_watch_metres\":\"120\"","\"cutscene_watch_metres\":1.5"})assert(refused(withKeys(token,bad)));
+        assert(mod::parseConfig(withKeys(token,"\"cutscene_short_seconds\":0")).cutsceneShortSeconds==0&&mod::parseConfig(withKeys(token,"\"cutscene_short_seconds\":600")).cutsceneShortSeconds==600);
+        for(auto bad:{"\"cutscene_short_seconds\":601","\"cutscene_short_seconds\":-5","\"cutscene_short_seconds\":true"})assert(refused(withKeys(token,bad)));
+        assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false,\"cutscene_watch\":\"anywhere\"")).cutsceneFollow);}   // the master switch stays off whatever the choice
        {auto d3=mod::parseConfig(token);assert(d3.cutsceneFollow&&d3.storySteps);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false")).cutsceneFollow&&!mod::parseConfig(withKeys(token,"\"story_steps\":false")).storySteps);
         assert(refused(withKeys(online,"\"cutscene_follow\":true"))&&refused(withKeys(online,"\"story_steps\":true"))&&refused(withKeys(token,"\"story_steps\":1")));}
@@ -487,7 +496,7 @@ int main() {
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_state\":false")).cutsceneState&&!mod::parseConfig(withKeys(token,"\"story_timers\":false")).storyTimers);
         assert(mod::parseConfig(withKeys(token,"\"cutscene_state\":true")).cutsceneState&&refused(withKeys(online,"\"story_timers\":true"))&&refused(withKeys(game,"\"cutscene_state\":true"))&&refused(withKeys(token,"\"cutscene_state\":1")));
         assert(!refused(withKeys(online,"\"cutscene_state\":false")));}
-       for(auto key:{"\"cutscene_skip\":\"all\"","\"cutscene_vote_seconds\":30","\"cutscene_window_seconds\":30","\"cutscene_together\":true"})assert(refused(withKeys(online,key))&&refused(withKeys(game,key)));}
+       for(auto key:{"\"cutscene_skip\":\"all\"","\"cutscene_vote_seconds\":30","\"cutscene_window_seconds\":30","\"cutscene_together\":true","\"cutscene_watch\":\"near\"","\"cutscene_watch_metres\":50","\"cutscene_short_seconds\":20"})assert(refused(withKeys(online,key))&&refused(withKeys(game,key)));}
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
       // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.

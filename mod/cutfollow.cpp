@@ -4,6 +4,7 @@
 #include "../data/story/native/story_catalogue.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
 namespace mod::cutfollow {
@@ -206,7 +207,8 @@ void Planner::decide(double begin,const Cut& cut,const Where& w,double now,Out& 
     if(sent_.size()>=PlansMax)return;
     Plan plan;plan.row=s.row;plan.kind=s.kind;plan.area=w.area;plan.pos=w.pos;plan.guarded=w.guarded;
     sent_.push_back({plan,now});o.say.push_back(plan);
-    o.log.push_back(head+"plan for "+rowName(s.row)+" ("+p.why+") said to the others"+(w.guarded?" (a private room's guard holds: nobody is moved to it)":""));
+    char at[96];std::snprintf(at,sizeof at," at area %d (%.1f, %.1f, %.1f)",w.area,w.pos[0],w.pos[1],w.pos[2]);   // where a second copy is placed to be near, far or in a room (tools/dskit)
+    o.log.push_back(head+"plan for "+rowName(s.row)+" ("+p.why+") said to the others"+at+(w.guarded?" (a private room's guard holds: nobody is moved to it)":""));
 }
 Planner::Out Planner::step(const Cut& cut,const Where& w,double now){
     Out o;
@@ -385,7 +387,7 @@ std::vector<Act> Follower::step(const Env& env,double now){
         case Verdict::Hold:
             hold(v.why);
 #ifndef MUTANT_CUTFOLLOW_TOLD
-            if(v.far){   // the player is told once, in one line, and keeps playing
+            if(v.notNear){   // the player is told once, in one line, and keeps playing
                 Act t;t.kind=Act::Tell;t.row=r.row;
                 t.text=cutwatch::toldText(r.leaderName,g.leaderArea>=0&&g.area>=0&&g.leaderArea!=g.area,g.dist,r.plan.pos[0]-env.pos[0],r.plan.pos[1]-env.pos[1]);
                 acts.push_back(t);}

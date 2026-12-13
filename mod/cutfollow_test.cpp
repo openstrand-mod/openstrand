@@ -175,20 +175,20 @@ Heard heard(int row,int64_t party,bool ended=false,Kind k=Kind::Fact){Heard h;h.
 void watching(){
     using mod::cutwatch::Mode;
     auto absent=[&]{auto g=base();g.probe.here=Here::Absent;g.dist=500;return g;};
-    {auto g=base();g.mode=Mode::Off;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&!o.far);}                       // off: nothing starts
+    {auto g=base();g.mode=Mode::Off;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&!o.notNear);}                       // off: nothing starts
     {auto g=absent();g.mode=Mode::Off;CHECK(gate(g).verdict==Verdict::Hold);}
     {auto g=base();g.mode=Mode::Anywhere;g.nearM=120;g.dist=5000;CHECK(gate(g).verdict==Verdict::Start);}          // anywhere ignores the distance
     // near: within the distance a copy that can start starts, and one whose scene is not loaded is brought; beyond it nothing happens
     {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=100;CHECK(gate(g).verdict==Verdict::Start);}
-    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=121;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.far);}
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=121;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.notNear);}
     {auto g=absent();g.mode=Mode::Near;g.nearM=120;g.dist=100;CHECK(gate(g).verdict==Verdict::Pull);}
-    {auto g=absent();g.mode=Mode::Near;g.nearM=120;g.dist=500;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.far);}
-    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.leaderArea=9;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.far);}   // another area is not near
+    {auto g=absent();g.mode=Mode::Near;g.nearM=120;g.dist=500;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.notNear);}
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.leaderArea=9;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.notNear);}   // another area is not near
     {auto g=base();g.mode=Mode::Near;g.nearM=0;g.dist=5000;CHECK(gate(g).verdict==Verdict::Start);}                // 0: no limit
     {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=-1;CHECK(gate(g).verdict==Verdict::Start);}                // unknown distance: not refused
     {auto g=base();g.mode=Mode::Near;g.nearM=120;g.areaChanging=true;g.dist=500;CHECK(gate(g).verdict==Verdict::Wait);}   // not judged while the area changes
     // a short cutscene and the guard refuse the move, never the start
-    {auto g=absent();g.shortCut=true;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&!o.far);}
+    {auto g=absent();g.shortCut=true;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&!o.notNear);}
     {auto g=base();g.shortCut=true;CHECK(gate(g).verdict==Verdict::Start);}
     {auto g=absent();g.guard="x";CHECK(gate(g).verdict==Verdict::Hold);}
     {auto g=base();g.guard="x";CHECK(gate(g).verdict==Verdict::Start);}
@@ -197,21 +197,21 @@ void watching(){
 void watchingFollower(){
     using mod::cutwatch::Mode;
     const int row=firstFact;
-    auto far=[&]{Env e=env();e.watch={Mode::Near,120,15};e.pos={1000,2,3};return e;};
+    auto distant=[&]{Env e=env();e.watch={Mode::Near,120,15};e.pos={1000,2,3};return e;};
     {   // near, beyond the distance: held with one line for the player and nothing started
         Follower f;auto h=heard(row,2);h.name="Bea";f.hear(h,0);
-        auto a=f.step(far(),100);
+        auto a=f.step(distant(),100);
         CHECK(f.records().at(row).state==Follower::Held);
         int tells=0;bool start=false;for(auto& x:a){if(x.kind==Act::Tell){++tells;CHECK(x.text.find("Bea started a cutscene")!=std::string::npos&&x.text.find("999 m")!=std::string::npos&&x.text.find("You keep playing")!=std::string::npos);}
             if(x.kind==Act::StartFact||x.kind==Act::StartIdle||x.kind==Act::Pull)start=true;}
         CHECK(tells==1&&!start);
-        a=f.step(far(),200);CHECK(a.empty());                                                                     // said once
-        f.hear(h,500);a=f.step(far(),600);CHECK(a.empty());                                                         // and not again by the next heartbeat
+        a=f.step(distant(),200);CHECK(a.empty());                                                                     // said once
+        f.hear(h,500);a=f.step(distant(),600);CHECK(a.empty());                                                         // and not again by the next heartbeat
     }
     {   // near, within the distance: started; anywhere and the old default: started from afar
-        Follower f;f.hear(heard(row,2),0);Env e=far();e.pos={50,2,3};auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
-    {   Follower f;f.hear(heard(row,2),0);Env e=far();e.watch.mode=Mode::Anywhere;auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
-    {   Follower f;f.hear(heard(row,2),0);Env e=far();e.watch.mode=Mode::Off;auto a=f.step(e,100);
+        Follower f;f.hear(heard(row,2),0);Env e=distant();e.pos={50,2,3};auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
+    {   Follower f;f.hear(heard(row,2),0);Env e=distant();e.watch.mode=Mode::Anywhere;auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
+    {   Follower f;f.hear(heard(row,2),0);Env e=distant();e.watch.mode=Mode::Off;auto a=f.step(e,100);
         CHECK(f.records().at(row).state==Follower::Held);for(auto& x:a)CHECK(x.kind==Act::Note);}                 // off: held, no line, nothing started
     // a pull: only when the row is long enough, nobody is in or just out of a private room, and the plan's leader was not either
     // the row's length comes from the tables: pick a long row and a short row

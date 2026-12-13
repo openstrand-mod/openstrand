@@ -1,12 +1,11 @@
 #pragma once
 // The game's own screen fade over an automatic move of this game's Sam (docs/reference/features/cutscene-follow.md "The fade").
-// The fade is the one the game's mission scripts call: the UI node graph bindings FadeOutScreen (0x30549a0) and FadeInScreen
-// (0x3054950) on the UI's fade object ([0x7c00128] +0x3e8), its state (0 none, 1 fading out, 2 black, 3 fading in) through
-// 0x2fffcc0. Nothing is drawn by the mod. Every address is pinned by its bytes; a failed pin turns off only the fade (the moves go
+// The fade is the one the game's mission scripts call: the UI node graph bindings FadeOutScreen and FadeInScreen (game::ScreenFade) on the
+// UI hub's fade object, its state (0 none, 1 fading out, 2 black, 3 fading in) through game::ScreenFade::State. Nothing is drawn by the mod. Every address is pinned by its bytes; a failed pin turns off only the fade (the moves go
 // on without it), with its reason.
 //
 // Cover is the rule (pure, with the game's side given as Ops): the screen is cut to black right before the move, faded in
-// HoldMs later, and never left black: while the UI layer the fade in needs is down the fade in waits (it is never called without
+// HoldMs later, and never left black: while the player view the fade in needs is down the fade in waits (it is never called without
 // it), a fade in that did not take is asked again, and a game that takes the fade over ends the cover. The addresses, the byte
 // checks and the hold come from Stranded Together (TrollTaylor/stranded-together@781ee2a, native/mod/move_fade.cpp), re-made on this
 // mod's pins and tests (CREDITS.md).
@@ -18,14 +17,14 @@
 #include <vector>
 namespace mod::movefade {
 constexpr double HoldMs=700;          // black this long after the move (the new place streams its first frames), then the fade in
-constexpr double WaitLogMs=10000;     // the fade in has waited this long for the UI layer: said once in the log, the wait goes on
+constexpr double WaitLogMs=10000;     // the fade in has waited this long for the player view: said once in the log, the wait goes on
 constexpr double RetryMs=500;         // a fade in that did not take is asked again this often
 constexpr unsigned RetryMax=6;        // ... at most this many times
 // The fade's state as the game reports it; -1 unreadable.
 constexpr int None=0,FadingOut=1,Black=2,FadingIn=3;
 struct Ops {
     std::function<bool()> objectUp;    // the UI's fade object is up
-    std::function<bool()> layerUp;     // the UI layer the fade draws on is up
+    std::function<bool()> viewUp;      // player 0's view, which the fade draws on, is up
     std::function<int()> state;        // None, FadingOut, Black, FadingIn, or -1
     std::function<bool()> fadeOut;     // FadeOutScreen(Black, Immediately)
     std::function<bool()> fadeIn;      // FadeInScreen(Black, Middle)
@@ -46,9 +45,11 @@ private:
 // build's, else the first mismatch; the first call of a session proves them.
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
-// The game's side for the Windows build (throws elsewhere or when verify fails). Reads go through the sampler first: the layer list
+// The game's side for the Windows build (throws elsewhere or when verify fails). Reads go through the sampler first: the player list
 // is walked here before the fade in is called, since the game's code dereferences it unchecked.
 Ops nativeOps(const discovery::Sampler&);
-constexpr uint64_t FadeOutRva=0x30549a0,FadeInRva=0x3054950,FadeObjGetRva=0x3012450,FadeStateRva=0x2fffcc0;
-constexpr uint64_t UiGlobal=0x7c00128,UiFadeObj=0x3e8,LayerList=0x7bc7568,LayerFindRva=0x23c60b0,OutBodyRva=0x2fff260,InBodyRva=0x2fff0f0;
+// The code sites the rip checks read: a call, a jump or a global's load whose target is part of the pinned build (verify).
+constexpr uint64_t BindingsFadeOut=0x3015418,BindingsFadeOutName=0x3015439,BindingsFadeIn=0x3015445,BindingsFadeInName=0x3015466,
+    NameFadeOut=0x3e419c0,NameFadeIn=0x3e41978,ObjectGlobalLoad=0x3012469,JumpOutThunk=0x2fff250,JumpInThunk=0x2fff0c0,FadeObjectLoad=0x3012494;
+constexpr unsigned CallAt=0x1a,JumpAt=0x3d,ListLoadAt=0x17,LookupCallAt=0x26;   // in the two bindings and the two bodies
 }

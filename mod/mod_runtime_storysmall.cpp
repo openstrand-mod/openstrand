@@ -200,6 +200,19 @@ namespace mod_runtime {
             std::string rest;std::getline(in,rest);auto spec=mod::titleflow::parse(rest);
             if(!spec){note("TITLE titleload refused: expected TYPE INDEX (type 0..15, index 0..999)\n");return;}
             note(mod::titleflow::titleLoad(*sampler,*spec)?"TITLE titleload: asked the game to load the save\n":"TITLE titleload: the title is not up (or the load code differs)\n");}
+        else if(verb=="cutwatch"){
+            // cutwatch [status]: the mode in force and why, the guard, the fade; cutwatch fade: a test cover now (the screen is cut to black and
+            // faded in 0.7 s later; its states are in the log as MOVEFADE lines). Lab only: refused in a release build.
+            std::string sub;in>>sub;const uint64_t nowU=mod::nowMs();
+            if(sub.empty()||sub=="status"){note((watchStatus(nowU)+"\n").c_str());return;}
+            if(sub=="fade"){
+#ifdef COOP_RELEASE
+                note("CUTWATCH fade refused: refused in a release build (lab only)\n");
+#else
+                const bool ok=coverMove("a test",nowU);note(ok?"CUTWATCH fade: the screen is covered\n":"CUTWATCH fade: no cover (see MOVEFADE)\n");
+#endif
+                return;}
+            note("CUTWATCH usage: cutwatch [status|fade] (then the stamp)\n");}
         else if(verb=="roomwake"){
             long id=-1;in>>id;
             if(id<0||id>0xffffff){note("ROOM roomwake refused: expected a room id\n");return;}

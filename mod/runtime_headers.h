@@ -37,6 +37,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "cutnames.h"
 #include "ordertimers.h"
 #include "cutfollow.h"
+#include "cutwatch.h"
+#include "movefade.h"
 #include "missionsteps.h"
 #include "missionstart.h"
 #include "storyfacts.h"

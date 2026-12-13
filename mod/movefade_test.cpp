@@ -1,17 +1,18 @@
 // The screen fade over an automatic move (movefade.h): the cover's rule against a fake UI, and the pins' shape.
 #include "movefade.h"
+#include "gamelayout.h"
 #include "../common/test_support.h"
 #include <cstring>
 using namespace mod::movefade;
 namespace {
-// A fake fade: the state the game reports, whether its object and layer are up, and what was called.
+// A fake fade: the state the game reports, whether its object and player view are up, and what was called.
 struct Fake {
-    bool object=true,layer=true,failOut=false;int state=None;int outs=0,ins=0,takeAfter=1;   // takeAfter: the fade in that takes (1 the first)
+    bool object=true,view=true,failOut=false;int state=None;int outs=0,ins=0,takeAfter=1;   // takeAfter: the fade in that takes (1 the first)
     Ops ops(){
         Ops o;
-        o.objectUp=[this]{return object;};o.layerUp=[this]{return layer;};o.state=[this]{return state;};
+        o.objectUp=[this]{return object;};o.viewUp=[this]{return view;};o.state=[this]{return state;};
         o.fadeOut=[this]{++outs;if(failOut)return false;state=Black;return true;};
-        o.fadeIn=[this]{++ins;if(!layer)state=-1000;   // the game would read a null here: the test fails below
+        o.fadeIn=[this]{++ins;if(!view)state=-1000;   // the game would read a null here: the test fails below
                         if(ins>=takeAfter){state=FadingIn;}
                         return true;};
         return o;
@@ -29,7 +30,7 @@ void normal(){
 void refused(){
     {Fake f;f.state=Black;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0&&log.find("own fade")!=std::string::npos);}   // the game's own fade runs
     {Fake f;f.object=false;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0);}
-    {Fake f;f.layer=false;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0);}
+    {Fake f;f.view=false;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0);}
     {Fake f;f.failOut=true;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&!c.active());}
     {Ops none;Cover c;std::string log;CHECK(!c.start(0,"x",none,log));}
 }
@@ -40,13 +41,13 @@ void extended(){
     c.tick(500+HoldMs,o);CHECK(f.ins==1&&!c.active());
 }
 void giveUp(){
-    // The UI layer goes down: the fade in is never called without it, the wait is said once, and the screen is faded in as soon as
-    // the layer is back, however late: never left black.
-    Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);f.layer=false;
+    // Player 0's view goes down: the fade in is never called without it, the wait is said once, and the screen is faded in as soon as
+    // the view is back, however late: never left black.
+    Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);f.view=false;
     CHECK(c.tick(HoldMs,o).empty()&&f.ins==0&&c.active());
     auto said=c.tick(WaitLogMs,o);CHECK(said.find("still black")!=std::string::npos&&f.ins==0&&c.active());
     CHECK(c.tick(WaitLogMs+1000,o).empty()&&c.tick(60000,o).empty()&&f.ins==0&&c.active());   // said once, still waiting
-    f.layer=true;auto done=c.tick(61000,o);CHECK(f.ins==1&&!c.active()&&done.find("FadeInScreen")!=std::string::npos&&f.state==FadingIn);
+    f.view=true;auto done=c.tick(61000,o);CHECK(f.ins==1&&!c.active()&&done.find("FadeInScreen")!=std::string::npos&&f.state==FadingIn);
 }
 void retry(){
     // A fade in that does not take is asked again, a limited number of times, and then reported.
@@ -68,7 +69,7 @@ void pinShape(){
     const auto& t=pins();CHECK(t.size()==8);
     for(const auto& p:t){CHECK(p.rva>0x1000&&p.bytes.size()>=7);bool concrete=false;for(auto b:p.bytes)concrete|=b>=0;CHECK(concrete);}
     // one pin per function the cover calls or reads
-    bool out=false,in=false,state=false;for(const auto& p:t){out|=p.rva==FadeOutRva;in|=p.rva==FadeInRva;state|=p.rva==FadeStateRva;}
+    bool out=false,in=false,state=false;for(const auto& p:t){out|=p.rva==mod::game::ScreenFade::FadeOut;in|=p.rva==mod::game::ScreenFade::FadeIn;state|=p.rva==mod::game::ScreenFade::State;}
     CHECK(out&&in&&state);
 }
 }

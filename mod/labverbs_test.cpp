@@ -49,6 +49,7 @@ int main(){
     CHECK(has(routed("bossstrike"),Lab::StoryBossHit)&&has(routed("bossapplier"),Lab::StoryBossHit));
     CHECK(routed("vehicletackle")==std::vector<Lab>{Lab::VehicleTackle});
     CHECK(routed("timerstart")==std::vector<Lab>{Lab::TimerStart});
+    CHECK(routed("cutwatch")==std::vector<Lab>{Lab::StorySmall});
     CHECK(routed("timerstartx").empty());
     CHECK(routed("assetspawn")==std::vector<Lab>{Lab::Asset});
     CHECK(routed("assetdrop")==std::vector<Lab>{Lab::Asset});

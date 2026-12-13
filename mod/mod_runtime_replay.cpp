@@ -364,7 +364,7 @@ namespace mod_runtime {
         if(storyPolicyRead.valid()&&storyPolicyRead.wait_for(std::chrono::seconds(0))==std::future_status::ready){
             auto r=storyPolicyRead.get();storyPolicy.read(r.status==200?r.body:std::string(),now);
             if(r.status!=200)noteLimited("storycases-policy",60000,"STORYCASES server policy read failed: status "+std::to_string(r.status)+(r.status?": "+r.body.substr(0,120):std::string(" (no answer)"))+"; the last known policy applies");
-            cutvotePolicy.read(r.status==200?r.body:std::string(),now);
+            cutvotePolicy.read(r.status==200?r.body:std::string(),now);cwPolicy.read(r.status==200?r.body:std::string(),now);
         }
         if(!storyPolicyRead.valid()&&now>=storyPolicyNext){
             storyPolicyNext=now+mod::storycases::PolicyReadMs;
