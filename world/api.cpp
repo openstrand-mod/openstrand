@@ -4,6 +4,7 @@
 #include "idtag.h"
 #include "storycases.h"
 #include "collection.h"
+#include "../common/characters.h"
 #include <algorithm>
 #include <algorithm>
 #include <cmath>
@@ -77,6 +78,9 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                                 value=="nobody"?"No route challenges are published here.":"Any player may publish a route challenge for the others to run.";
     if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps he alarms, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are his own.";
     if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles he leaves, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
+    if(key=="characters"){characters::Rule r;std::string why;
+        if(characters::parseRule(value,r,why))return characters::ruleText(r);
+        return "Characters: "+value;}
     if(key=="mule_restock_minutes")return "MULE loot restocks after "+value+" minutes.";
     if(key=="case_absent_seconds")return value=="0"?"Ledger cases stay carried while their porter is absent.":"Ledger cases return to ground after their porter is absent for "+value+" seconds.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":

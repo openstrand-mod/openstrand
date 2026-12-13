@@ -3,6 +3,7 @@
 #include "../common/fileio.h"
 #include "strand.h"
 #include "advice.h"
+#include "../common/characters.h"
 #include "../world/collection.h"
 #include <ctime>
 #include <fstream>
@@ -170,6 +171,13 @@ void usePolicy(Session& s,const Policy& p){
     if(s.group==Group::Join)
 #endif
     {auto f=advice::follow(p.value("play_style"),advice::Set{s.choices,s.quickChat});s.choices=f.choices;s.quickChat=f.quickChat;}
+    // The server's rule `characters` (common/characters.h) goes to the game as written by the server's own grammar; `all` is the mod's
+    // default and so nothing is written. A word this launcher cannot read is left out: the game then follows its own default.
+    s.serverCharacters.clear();
+#ifndef MUTANT_PLAYFLOW_CHARACTERS_DROPPED
+    {characters::Rule r;std::string why;
+     if(characters::parseRule(p.value("characters"),r,why)&&r.kind!=characters::Rule::Kind::All)s.serverCharacters=characters::formatRule(r);}
+#endif
     s.jobRulesServer=p.server;s.jobActions=p.value("job_actions");s.jobSaves=p.value("job_saves")=="on";
     s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";s.jobHostileDamage=p.value("hostile_damage").empty()?"stamina":p.value("hostile_damage");
 #ifndef MUTANT_STRAND_TEST_MODE

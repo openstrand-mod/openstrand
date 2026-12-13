@@ -28,14 +28,14 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 144 |
-| `launcher.ini` keys with an explanation | 78 |
-| Mod configuration keys listed | 128 |
-| Keys with a control of their own | 53 |
-| Keys the launcher writes automatically | 43 |
+| Launcher controls with an explanation | 146 |
+| `launcher.ini` keys with an explanation | 80 |
+| Mod configuration keys listed | 131 |
+| Keys with a control of their own | 55 |
+| Keys the launcher writes automatically | 44 |
 | Developer, lab and research keys (never exposed) | 26 |
 | Old key names kept in group play (not exposed) | 6 |
-| Server rules | 49 |
+| Server rules | 50 |
 
 Keys added to the launcher with this audit: 11 controls (the Group settings page: split story cargo and its two choices, the quick chat wheel, watching deliveries, story bosses together, MULEs in the same place, offering and joining fights, and the two distances for far characters). Added afterwards: 23 controls (the 19 built features that had none, the route, job board and shove keys, and the time within which players entering a cutscene vote together).
 
@@ -211,6 +211,8 @@ Opened by **Change...** on **Play**.
 | Signs at once | `group_signs` | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Mod status screen | `status_screen` | Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why. A short message also says when a feature stops working. Needs nothing else; works in every mode. | next game start | me | New — please test |
 | Keep my own look in the host's save | `keep_own_look` | Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered. Hats the save lacks are not put on. Needs nothing else; works in every mode. | next game start | me | New — please test |
+| My character | `my_character` | Others see you as this character. You still see yourself as Sam. Only Sam is offered until the others are proven in game, and a server may allow only some. | next game start | me | New — please test |
+| Show other players as their characters | `show_characters` | See the other players as the characters they chose. Off draws everyone as Sam, which is easier on a weak PC. | next game start | me | New — please test |
 | Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
 | Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on his own marker. Group play only. | next game start | me | New — please test |
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | In development — not ready for testing |
@@ -277,6 +279,7 @@ Host-facing. The launcher exposes all of them in **Server owner** (a list of the
 | `test_mode` | Test mode for everyone on the server | Server owner (list and value) | host |
 | `footpaths`, `footpath_days` | Whose walked paths are shared and how long they last | Server owner (list and value) | host |
 | `stats`, `dashboard` | Whose statistics players see; who reads the web dashboard | Server owner (list and value) | host |
+| `characters` | Which characters players may appear as: all, recommended, sam or a list of keys | Server owner (list and value; group Other) | host |
 | `rankings` | The game's own leaderboards; off in every preset because of a game crash in its gateway reader | Server owner (list and value); warns when set to on | host |
 | `voice` | Proximity voice on the relay | Server owner (list and value) | host |
 | `travel`, `travel_cases`, `travel_cooldown` | Fast travel to another player | Server owner (list and value) | host |
@@ -318,6 +321,9 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_signs` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `status_screen` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-05 | me |
 | `keep_own_look` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-13 | me |
+| `my_character` | sam (mod and launcher); written only for a character that is offered and allowed by the server's rule | Group settings: My character drop-down (Recommended, then All characters sorted by name; a character not offered or not allowed is grey with its reason) | not tracked | me |
+| `show_characters` | on (mod and launcher); written only when off | Group settings: its own box, under My character | not tracked | me |
+| `characters` | all (mod); written only when the server's rule is not all | automatic: the launcher copies the server's rule from its policy answer when it joins or hosts | not tracked | host |
 | `status_key` | 116 (F5) | no control; set in the game's config (0: no key) | Experimental 2026-12-05 | me |
 | `story_panel` | on (launcher) | Group settings: its own box under New — please test | Experimental | me |
 | `story_panel_key`, `story_card_terminal`, `story_card_cutscene` | 115 (F4), on, on | no control; set in the game's config | Experimental | me |
