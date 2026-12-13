@@ -753,7 +753,7 @@ Design: [enemies.md](reference/features/enemies.md#the-same-mule-health-on-every
 
 ### A gazer another player hurt (`group_gazer_health`)
 
-Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). No run in the game yet: the checks below are what the key waits for. `dskit smoke gazerhp TAG` runs the first, a control with the key off in the second game, and the repeat with `group_gazer_authority` (a cold run; the hurt there is a poke, so the authority stage judges not counted twice and never raised, and whether it follows is soft).
+Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). No run in the game yet: the checks below are what the key waits for. `dskit smoke gazerhp TAG` (its `worldbts` line ends `seen N seen_gazer N`: the `bosslife` events read from the server, and those with the gazer bit) runs the first, a control with the key off in the second game, and the repeat with `group_gazer_authority` (a cold run; the hurt there is a poke, so the authority stage judges not counted twice and never raised, and whether it follows is soft).
 
 | Check | Setup | Expect |
 |---|---|---|
