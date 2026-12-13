@@ -1363,7 +1363,7 @@ start or finish zone, not down, the server rule on).
 | Level | What it costs | Default |
 |---|---|---|
 | `stamina` | A shove costs stamina (above). No blood, no cargo. Gunfire between players does nothing: the victim's game drops the replayed hit and does not turn it into a stamina cost, because the stamina path belongs to the shove's gate (serial, immunity, answer) and a replayed bullet has none of those. | yes |
-| `full` | Replayed gunfire ([shot-sync.md](shot-sync.md#hostile-damage-on-our-sam)) and strikes cost blood, each hit at most `hostile_hit_cap` (default 100), all hits on one player together at most `hostile_budget` (default 150) in a second. The shove still costs stamina. Cargo is never damaged by players. | no |
+| `full` | Replayed gunfire ([shot-sync.md](shot-sync.md#hostile-damage-on-our-sam)) costs blood (punches, kicks and other blows between players are not relayed yet: [design](../../design/hostile-melee.md)), each hit at most `hostile_hit_cap` (default 100), all hits on one player together at most `hostile_budget` (default 150) in a second. The shove still costs stamina. Cargo is never damaged by players. | no |
 
 A player sees the level before he opts in: the Jobs tab names it in the mode (**Hostile: stamina only**, **Hostile: full damage**) and
 shows the server's own words for the rule. Queuing the mode is the opt-in, and it is for that level: the launcher keeps it with the
