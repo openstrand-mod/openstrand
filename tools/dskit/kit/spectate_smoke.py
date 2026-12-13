@@ -221,6 +221,10 @@ try:
     if key != '0': character(key, before, original)
     else: report['char_result'] = 'skipped: SPECTATE_CHARACTER=0'
     pops_before = spectate()['pops']
+    # The porter's camera again: A may have sat down idle since the first read (the character stage takes a minute or two),
+    # which lowers the camera by about 2 m; the range step must give back the camera as it was when that step began.
+    original = g.read(0, 'camera'); report['camera_before_range'] = original
+    before = g.read(0, 'stack')
 
     # Watch again, then send B beyond the relay's 200 m leave radius. A refusal now, after a pushed first watch, fails.
     try: s = watch('range_watch')
