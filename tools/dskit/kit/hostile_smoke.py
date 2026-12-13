@@ -54,7 +54,7 @@ gunfire  (opt in: `HOSTILE_PARTS=gunfire` or `shove,gunfire`; never part of `all
          `SHOTAIM re-aimed at ID (the camera ray passes it at A m; the game's round met it at B m, C m apart): turned D deg onto the
          body` (or the verdict that left the round alone), its `SHOTS ...; aim re-aimed N not at a body ...` counters; s1's
          `on our Sam dropped N`, its blood (`bossprobe_read.py actors 1`: porter_blood) and stamina (ui_game.py) before and after.
-         Checks: gunfire_fired, aim_on_s0, reaimed_at_s1, stamina_untouched_s1 (replayed gunfire costs no stamina); the report's
+         Checks: gunfire_fired, aim_on_s0, reaimed_at_s1, stamina_largest_fall_s1 in the report (soft: rounds that land have amount 0 in the message and the game's own effect is stamina, which recharges, so only a fall between two reads shows a hit; the first live run saw blood unchanged); the report's
          blood_lowered_s1 is soft (rounds that reach the gear he carries lower nothing). A re-aim line with `not along the camera`
          for every round means the camera's forward row is not the one the mod reads; no `SHOTAIM` line at all, or `no camera`,
          means the camera block was never read.
@@ -78,7 +78,7 @@ GUN_BASELINE = ('full', '--only', 'manualsave16')   # the held smoke's outdoor r
 GUN_DRAW = ['key 1 1000', 'key 1 2000 mouse -3000 2400', 'key 1+LMB 300 mouse -3000 2400', 'key 1 300 mouse -3000 2400', 'wait 1500']
 GUN_FIRST = ['key R 500', 'wait 1800', 'key RMB 1200 mouse 0 -280', 'key RMB+LMB 2400', 'key RMB 400', 'wait 500']
 GUN_BURSTS = [['key R 500', 'wait 2500', 'key RMB 1200', 'key RMB+LMB 1500', 'key RMB 400', 'wait 500'] for _ in range(3)]   # no pitch: the camera ray stays where it was read
-GUN_RAY_M = 4.0       # s1 stands this far along the camera ray (2.5 to 6 m keeps the rival in the aim's 1 to 120 m)
+GUN_RAY_M = 8.0       # s1 stands this far along the camera ray: the aiming camera is ~4 m behind the muzzle (run 8: camera 4.1 m from the muzzle, so a body 4 m along the ray stood at the muzzle: a 129 degree turn), so he is ~4 m beyond the muzzle
 GUN_HOLD_MS = 28000   # the first pad holds RMB (aim) this long: the camera is read, s1 placed and shown to s0, then it fires, camera unmoved
 GUN_RESERVE_MS = 3200 # the pad's reload, its wait and the aim's settling before the hold is steady
 GUN_OUT_M = 8.0      # s0 stands this far beyond the start zone's edge (the victim's gate drops hits inside it, and the aim is off there)
@@ -243,6 +243,14 @@ def out_of_zone(start, radius, east_m=GUN_OUT_M):
 def in_zone(at, start, radius):
     """Whether a place (game axes) is inside the zone the mod calls safe (flat distance, as jobrunner's safeZone)."""
     return math.hypot(at[0] - start[0], at[1] - start[1]) <= radius
+
+
+def stamina_hit(samples, min_drop=4.0):
+    """Stamina [value, maximum] samples read in time order during and after a burst: the stamina recharges by itself, so any fall between
+    two samples (by MIN_DROP or more) is a hit. Returns the largest fall, or 0.0 when it never fell."""
+    values = [s[0] for s in samples if isinstance(s, (list, tuple)) and len(s) > 1 and isinstance(s[0], (int, float)) and not isinstance(s[0], bool)]
+    falls = [a - b for a, b in zip(values, values[1:]) if a - b >= min_drop]
+    return max(falls) if falls else 0.0
 
 
 def facing(heading_deg):
@@ -630,7 +638,11 @@ try:
             report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray while aiming'
             moved = g.goto(1, *at); time.sleep(6)   # his place reaches s0, and he stands
         report['gunfire_hold_left_s'] = round(GUN_HOLD_MS / 1000 - (time.monotonic() - held_at), 1)
-        m = until(lambda: re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(0)[pad_mark:]), 60)
+        series = []   # s1's stamina read through the burst and after it: it recharges, so a fall between two reads is a hit (rounds cost stamina, not blood)
+        def pad_done():
+            series.append(gauges(1).get('stamina'))
+            return re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(0)[pad_mark:])
+        m = until(pad_done, 60, .2)
         first = m.group(0) if m else 'no PAD line in 60 s'
         caps = shotcaps(g.log(0)[marks[0]:])
         aimed = bool(caps)
@@ -638,7 +650,11 @@ try:
         blood0, stamina0 = health(1), gauges(1).get('stamina')
         lowered, bursts = None, []
         for burst in GUN_BURSTS:
-            bursts.append(pad(0, burst)); time.sleep(2)
+            bmark = len(g.log(0)); ds(0, 'pad', *burst)
+            def burst_done():
+                series.append(gauges(1).get('stamina'))
+                return re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(0)[bmark:])
+            mm = until(burst_done, 60, .2); bursts.append(mm.group(0) if mm else 'no PAD line in 60 s'); time.sleep(2)
             lowered = blood_lowered(blood_of(blood0), blood_of(health(1)))
             if lowered: break
         blood1, stamina1 = health(1), gauges(1).get('stamina')
@@ -647,11 +663,11 @@ try:
         step('gunfire', drawn=drawn, first_burst=first, bursts=bursts, state=state, aim_lines=(seen['fixed'] + seen['left'])[-12:],
              aim_counts=aim_counts(shots0), near_misses=near_misses(shots0)[-12:], victim_dropped=SAM_DROPPED.findall(shots1)[-1:] or None, blood_before=blood_of(blood0),
              blood_after=blood_of(blood1), stamina_before=stamina0, stamina_after=stamina1,
-             ok_fired=aimed, ok_moved=moved, ok_aim_on=state == 'on', ok_reaimed=bool(seen['fixed']), ok_stamina=not_lower(stamina0, stamina1))
+             ok_fired=aimed, ok_moved=moved, ok_aim_on=state == 'on', ok_reaimed=bool(seen['fixed']), ok_stamina=not_lower(stamina0, stamina1), stamina_series=series, stamina_largest_fall=stamina_hit(series), ok_stamina_fell=stamina_hit(series) > 0)
         check('gunfire_fired', aimed)
         check('aim_on_s0', state == 'on')
         check('reaimed_at_s1', bool(seen['fixed']))
-        check('stamina_untouched_s1', not_lower(stamina0, stamina1))
+        report['stamina_largest_fall_s1'] = stamina_hit(series)   # soft: a fall between two reads is a round that landed (run 8: 7 landed with amount 0; the game's own effect, not blood)
         report['blood_lowered_s1'] = lowered   # soft: rounds that reach the gear he carries lower nothing
     for slot in (0, 1):
         command(slot, 'abandon', wait=2); command(slot, 'unload', wait=2)

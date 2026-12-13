@@ -875,11 +875,11 @@ loaded (`load hostile hostile`) and started together by s0 (`go`): both running,
     level stays `stamina` and the aim never switches on: the first live run). In the running race s0 draws the
     rifle and fires a first burst, s1 is moved 2.5 m onto the measured line of fire and s0 fires up to three bursts at it.
     Checks: `gunfire_fired`, `aim_on_s0` (`SHOTAIM on:`), `reaimed_at_s1` (a `SHOTAIM re-aimed at ID ...: turned D deg onto the
-    body` line), `stamina_untouched_s1`. The step also records s0's `SHOTS ...; aim re-aimed N not at a body ...` counters, s1's
+    body` line), `stamina_largest_fall_s1` (soft: the rounds' own effect is on stamina, read as a fall between two reads of it while it recharges). The step also records s0's `SHOTS ...; aim re-aimed N not at a body ...` counters, s1's
     `on our Sam dropped N` and s1's blood before and after (`blood_lowered_s1` is soft: rounds that reach the gear he carries
     lower nothing). s1 is placed on the camera ray as it is while aiming, not on the muzzle line or the idle camera: one pad reloads, holds RMB for 28 s with
     no mouse movement and then fires with RMB still held; both copies first go east out of the start zone (`gunfire_out_of_start_zone`: s0's `HOSTILE state` says `safe zone no`), s0 turned to face east (`puppet.ride place` heading 90, from north toward east) so the camera looks away from the zone, and the run stops with `gunfire_target_outside_start_zone` (and the sentence in `gunfire_target_in_zone_why`) when the camera-ray target for s1 is still inside it; during the hold s0's mod log has a `SHOTAIM camera at X Y Z fwd A B C frame N` line each second while the aim has a camera (a command would not do: `puppet.map` is served only with `player_map`),
-    s1 goes 4 m along it, 1 m lower, and the report keeps `gunfire_camera`, `gunfire_target_at` and `gunfire_hold_left_s` (negative: the hold ran out first). The step records `near_misses` (`SHOTAIM not at a body: the nearest is ID, its axis M m from the camera
+    s1 goes 8 m along it (the aiming camera is about 4 m behind the muzzle), 1 m lower, and the report keeps `gunfire_camera`, `gunfire_target_at` and `gunfire_hold_left_s` (negative: the hold ran out first). The step records `near_misses` (`SHOTAIM not at a body: the nearest is ID, its axis M m from the camera
     ray ...`, every fifth round). `not along the camera` for every round: the camera's forward row is not the one the mod reads; no `SHOTAIM`
     line, or `no camera`: the camera block was never read. Not run live.
 
