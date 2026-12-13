@@ -2,6 +2,7 @@
 #include "runtime_shots.h"
 #include "runtime_others.h"
 #include <cmath>
+#include <cstdio>
 namespace mod_runtime {
 namespace {
 // A body's root and heading (entity +0xC8: three doubles, then the rotation's rows; the second row is forward).
@@ -63,6 +64,14 @@ void Runtime::tickShots(uint64_t now){
                  if(av.bodies.size()>mod::shotaim::MaxBodies)av.bodies.resize(mod::shotaim::MaxBodies);
                  bodies=av.bodies.size();}
              else ++st.aimNoCamera;}}
+     {   // one line when the state behind the aim changes: why it is on or off (the first blocking reason)
+         const auto h=jobGlue?jobGlue->hostile():mod::hostile::Facts{};
+         mod::shotaim::Gate g;g.optedIn=h.optedIn;g.hostileRun=h.hostileRun;g.running=h.running;g.inWorld=h.inWorld;g.down=h.down;g.safeZone=h.safeZone;g.level=h.damage;
+         const std::string w=!config.hostile?"hostile is off in the config":!jobGlue?"no job runner":!otherBodies?"no bodies for other players":mod::shotaim::why(g);
+         char b[320];std::snprintf(b,sizeof b,"HOSTILE state: level %s, opted in %s, hostile run %s, running %s, in world %s, down %s, safe zone %s; aim %s%s%s\n",
+             mod::hostiledmg::levelName(h.damage),h.optedIn?"yes":"no",h.hostileRun?"yes":"no",h.running?"yes":"no",h.inWorld?"yes":"no",h.down?"yes":"no",h.safeZone?"yes":"no",
+             w.empty()?"on":"off: ",w.c_str(),"");
+         if(w!=aimWhy_||h.damage!=aimLevel_){aimWhy_=w;aimLevel_=h.damage;note(b);}}
      shotAimWantCamera=want;ss::setAim(av);
      const int state=!want?0:camera?2:1;
      if(state!=st.aimState){

@@ -98,7 +98,7 @@ def parts(env=None):
 
 def served(chosen):
     """The job is the server's (published, fetched with a job token) when a part needs the server."""
-    return 'battery' in chosen or 'score' in chosen
+    return 'battery' in chosen or 'score' in chosen or 'gunfire' in chosen   # gunfire: the mod reads the server's hostile_damage only from its policy
 
 
 def hits(chosen):

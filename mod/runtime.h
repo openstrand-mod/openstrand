@@ -509,6 +509,7 @@ struct Runtime final {
     void tickPerceive(uint64_t now);
     void stopPerceive();   // every stimulus released and both detours out (the module is going away, or the world changed)
     bool shotAimWantCamera=false;         // the camera is wanted for the shot aim at other players' bodies (shotaim.h), while a hostile run with full damage is under way
+    std::string aimWhy_;mod::hostiledmg::Level aimLevel_=mod::hostiledmg::Level::Stamina;   // the last "HOSTILE state" line: why the aim is on or off
     bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)
     std::set<uint64_t> worldHandled;      // of the world MULEs followed, the ones (enemies::key) some game runs
     uint64_t enemyWorldIgnored=0;
