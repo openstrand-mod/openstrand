@@ -252,10 +252,10 @@ class Gunfire(unittest.TestCase):
         with self.assertRaises(ValueError): H.line_of_fire({'origin': [0, 0, 0], 'dir': [0., 0., 1.]})
 
     def test_the_camera_line_and_the_body_on_its_ray(self):
-        text = 'AIMCAM none (x)\nAIMCAM at 10.000 20.000 31.500 fwd 0.0000 1.0000 0.0000 frame 77\n'
+        text = 'SHOTAIM camera none (x)\nSHOTAIM camera at 10.000 20.000 31.500 fwd 0.0000 1.0000 0.0000 frame 77\n'
         cam = H.aimcam(text)
         self.assertEqual(cam, dict(at=[10.0, 20.0, 31.5], fwd=[0.0, 1.0, 0.0], frame=77))
-        self.assertIsNone(H.aimcam('AIMCAM none (no camera read)\n'))
+        self.assertIsNone(H.aimcam('SHOTAIM on, but no camera read yet\n'))
         self.assertEqual(H.on_camera_ray(cam, 4), [10.0, 24.0, 30.5])
         self.assertEqual(H.on_camera_ray(dict(at=[0, 0, 10], fwd=[0.6, 0.0, -0.8], frame=1), 5, up=0), [3.0, 0.0, 6.0])
 
@@ -274,6 +274,21 @@ class Gunfire(unittest.TestCase):
         # the ray passes the middle of an axis rooted there (root + 0.1 to root + 1.75 m)
         root = H.on_camera_ray(cam)
         self.assertTrue(root[2] + .1 <= 10.0 <= root[2] + 1.75)
+
+    def test_the_start_zone_and_the_state_line(self):
+        start = [100.0, 200.0, 50.0]
+        out = H.out_of_zone(start, 4)
+        self.assertEqual(out, [112.0, 200.0, 50.0])
+        self.assertFalse(H.in_zone(out, start, 4))
+        self.assertTrue(H.in_zone([103.0, 200.0, 50.0], start, 4))
+        self.assertTrue(H.in_zone([104.0, 200.0, 99.0], start, 4))   # flat: the height does not count
+        line = ('HOSTILE state: level full, opted in yes, hostile run yes, running yes, in world yes, down no, safe zone yes; '
+                'aim off: inside the start or finish zone\nHOSTILE state: level full, opted in yes, hostile run yes, running yes, in world yes, '
+                'down no, safe zone no; aim on\n')
+        s = H.hostile_state(line)
+        self.assertEqual((s['safe_zone'], s['aim'], s['why'], s['level']), (False, 'on', '', 'full'))
+        self.assertEqual(H.hostile_state(line.splitlines()[0])['why'], 'inside the start or finish zone')
+        self.assertIsNone(H.hostile_state('nothing'))
 
     def test_the_near_miss_lines(self):
         text = ("SHOTAIM not at a body: the nearest is 202, its axis 1.25 m from the camera ray (the ray's nearest point to it is 4.10 m along; a body counts within 0.30 m)\n"

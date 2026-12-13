@@ -49,7 +49,7 @@ rules    after the end: a second job file on s0 alone (the same line, `"pvp": nu
          `puppet.job battery`: `JOB hostile battery not sent: action disabled by this job` (a soft step only).
 gunfire  (opt in: `HOSTILE_PARTS=gunfire` or `shove,gunfire`; never part of `all`; the outdoor rifle save `full manualsave16` of the
          held smoke, both copies with `shot_sync`, `hostile_damage=full`, the server with `hostile_damage=full`) after the shove
-         steps, while the race runs: s0 draws the rifle (the held smoke's pad) and fires a first burst; s1 is moved onto the
+         steps, while the race runs: both copies first go out of the start zone, s0 draws the rifle (the held smoke's pad) and fires a first burst; s1 is moved onto the
          measured line of fire 2.5 m ahead of the muzzle; s0 fires bursts at it. Read: s0 `SHOTAIM on:` and
          `SHOTAIM re-aimed at ID (the camera ray passes it at A m; the game's round met it at B m, C m apart): turned D deg onto the
          body` (or the verdict that left the round alone), its `SHOTS ...; aim re-aimed N not at a body ...` counters; s1's
@@ -81,6 +81,7 @@ GUN_BURSTS = [['key R 500', 'wait 2500', 'key RMB 1200', 'key RMB+LMB 1500', 'ke
 GUN_RAY_M = 4.0       # s1 stands this far along the camera ray (2.5 to 6 m keeps the rival in the aim's 1 to 120 m)
 GUN_HOLD_MS = 28000   # the first pad holds RMB (aim) this long: the camera is read, s1 placed and shown to s0, then it fires, camera unmoved
 GUN_RESERVE_MS = 3200 # the pad's reload, its wait and the aim's settling before the hold is steady
+GUN_OUT_M = 8.0      # s0 stands this far beyond the start zone's edge (the victim's gate drops hits inside it, and the aim is off there)
 GUN_BODY_UP_M = 1.0   # the body's root this far under the camera ray's point: the ray meets the middle of the axis (root + 0.1 m to + 1.75 m)
 GUN_TARGET_M = 2.5
 ACCOUNTS = ('hostsam', 'visitsam')
@@ -216,7 +217,7 @@ def line_of_fire(cap, metres=GUN_TARGET_M):
     return [round(v, 2) for v in (x + dx / flat * metres, y + dy / flat * metres, z)]
 
 
-AIMCAM = re.compile(r'^AIMCAM at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) fwd (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) frame (\d+)', re.M)
+AIMCAM = re.compile(r'^SHOTAIM camera at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) fwd (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) frame (\d+)', re.M)
 NOT_AT_BODY = re.compile(r'^SHOTAIM not at a body: the nearest is (\d+), its axis (-?[\d.]+) m from the camera ray \(the ray\'s nearest point to it is (-?[\d.]+) m along', re.M)
 
 
@@ -232,8 +233,31 @@ def aim_pad_ok(hold_ms, reads_ms, place_ms, settle_ms):
     return reads_ms + place_ms + settle_ms <= hold_ms
 
 
+def out_of_zone(start, radius, east_m=GUN_OUT_M):
+    """Where a player goes to be clear of the start zone: east of its centre by the radius and EAST_M (game axes, z up)."""
+    return [round(start[0] + radius + east_m, 2), start[1], start[2]]
+
+
+def in_zone(at, start, radius):
+    """Whether a place (game axes) is inside the zone the mod calls safe (flat distance, as jobrunner's safeZone)."""
+    return math.hypot(at[0] - start[0], at[1] - start[1]) <= radius
+
+
+STATE_LINE = re.compile(r'^HOSTILE state: level (\w+), opted in (yes|no), hostile run (yes|no), running (yes|no), in world (yes|no), '
+                        r'down (yes|no), safe zone (yes|no); aim (on|off)(?:: ([^\n]*))?', re.M)
+
+
+def hostile_state(text):
+    """The last `HOSTILE state: ...` line of a mod log as dict(level, opted, run, running, in_world, down, safe_zone, aim, why), or None."""
+    rows = STATE_LINE.findall(text or '')
+    if not rows: return None
+    r = rows[-1]
+    return dict(level=r[0], opted=r[1] == 'yes', run=r[2] == 'yes', running=r[3] == 'yes', in_world=r[4] == 'yes', down=r[5] == 'yes',
+                safe_zone=r[6] == 'yes', aim=r[7], why=r[8])
+
+
 def aimcam(text):
-    """The last `AIMCAM at X Y Z fwd A B C frame N` line (the mod's lab verb `puppet.map aimcam`) as dict(at, fwd, frame), or None."""
+    """The last `SHOTAIM camera at X Y Z fwd A B C frame N` line (the mod logs one a second while the aim has a camera) as dict(at, fwd, frame), or None."""
     rows = AIMCAM.findall(text or '')
     return dict(at=[float(v) for v in rows[-1][:3]], fwd=[float(v) for v in rows[-1][3:6]], frame=int(rows[-1][6])) if rows else None
 
@@ -559,6 +583,12 @@ try:
             try: return runtime.reader(slot, 'bossprobe_read.py', 'actors', '1')
             except Exception as e: return {'error': str(e)[-200:]}
         marks = [len(g.log(s)) for s in (0, 1)]
+        # Both well out of the start zone first: inside it the aim is off and a hit on him is refused (the zone's radius is the job's).
+        out = out_of_zone(start, doc['start']['radius']); out1 = [out[0], out[1] + 2, out[2]]
+        moved_out = [g.goto(0, *out), g.goto(1, *out1)]
+        until(lambda: (hostile_state(g.log(0)[marks[0]:]) or {}).get('safe_zone') is False, 20, .5)
+        clear = hostile_state(g.log(0)[marks[0]:]); report['gunfire_out_of_zone'] = dict(moved=moved_out, state=clear)
+        check('gunfire_out_of_start_zone', all(moved_out) and bool(clear) and clear['safe_zone'] is False)
         drawn = pad(0, GUN_DRAW)
         # The first burst is one pad that holds RMB (aim): the camera read WHILE AIMING (over the shoulder, not the idle one) places s1, then
         # the same pad fires with RMB still held, so the camera has not moved. The pad runs on its own timer while this code works.
@@ -566,14 +596,12 @@ try:
         pad_mark = len(g.log(0)); ds(0, 'pad', *gun_aim_pad())
         time.sleep(GUN_RESERVE_MS / 1000)
         held_at = time.monotonic(); cam = None
-        for _ in range(8):
-            cmark = len(g.log(0)); ds(0, 'cmd', 'puppet.map', 'aimcam')
-            cam = until(lambda: aimcam(g.log(0)[cmark:]), 6, .3)
-            if cam: break
+        cmark = len(g.log(0))   # the mod logs the camera itself once a second while the aim has one (no command: puppet.map needs player_map)
+        cam = until(lambda: aimcam(g.log(0)[cmark:]), 12, .3)
         report['gunfire_camera'] = cam
         moved = False
         if cam:
-            at = on_camera_ray(cam); report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray while aiming'
+            at = on_camera_ray(cam); report['gunfire_target_in_zone'] = in_zone(at, start, doc['start']['radius']); report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray while aiming'
             moved = g.goto(1, *at); time.sleep(6)   # his place reaches s0, and he stands
         report['gunfire_hold_left_s'] = round(GUN_HOLD_MS / 1000 - (time.monotonic() - held_at), 1)
         m = until(lambda: re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(0)[pad_mark:]), 60)
