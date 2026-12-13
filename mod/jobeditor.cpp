@@ -31,7 +31,7 @@ std::string metres(double d){return std::to_string(long(std::lround(d)))+" m";}
 std::string unplaced(const Here& h){
     if(!h.known)return "your place is not known";
 #ifndef MUTANT_STRANDBOX_UNSETTLED
-    if(!h.settled)return "your porter's height is still changing (falling?): place it once he stands";
+    if(!h.settled)return "your porter's height is still changing (falling?): place it once they stand";
 #endif
     return {};
 }

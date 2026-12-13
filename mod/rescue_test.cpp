@@ -28,7 +28,7 @@ int main(){
         // 15 s to that player; an answer nobody asked for costs nothing.
         Asker k;const uint64_t t=1000000;
         CHECK(!k.press(t,std::nullopt,1.0,7).ask&&k.press(t,std::nullopt,1.0,7).refused.find("nobody")==0);
-        CHECK(!k.press(t,9,0.49,7).ask&&!k.press(t,9,std::nullopt,7).ask);   // less than half his blood; unknown
+        CHECK(!k.press(t,9,0.49,7).ask&&!k.press(t,9,std::nullopt,7).ask);   // less than half their blood; unknown
         auto p=k.press(t,9,0.5,7);CHECK(p.ask&&p.ask->target==9&&p.ask->serial==7&&p.refused.empty());
         CHECK(!k.press(t+2999,9,1.0,8).ask&&k.press(t+3000,12,1.0,8).ask);   // one every 3 s
         CHECK(k.pending(t+3000)==2);
@@ -61,7 +61,7 @@ int main(){
         CHECK(givenLine("",25)==u"You gave a player blood (25%)."&&receivedLine("",25)==u"A player gave you blood (25%).");
         CHECK(receivedLine("<b>Cy</b>",25).find(u'<')==std::u16string::npos);
         CHECK(refusedLine("nobody down or caught within 3 m")==u"Nobody near you is down or caught.");
-        CHECK(refusedLine("this porter has less than half his blood")==u"You have too little blood to give.");}
+        CHECK(refusedLine("this porter has less than half their blood")==u"You have too little blood to give.");}
     {   // The actual native guard and one-float writer against the game's layout, including stale snapshots. The live
         // chain (2026-11-22): porter E -> controller C = *(E+0x5460) -> player state P = *(C+0x54a0) -> drag T = *(P+0x8a0),
         // T+0x28 = C, T+0x30 = E, T+0x38 = *(E+0x54c0). E+0x54c8 is the inventory: owned by E, its +0x8a0 null (as live).

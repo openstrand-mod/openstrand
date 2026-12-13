@@ -38,7 +38,7 @@ double dist3(const std::array<double,3>& a,const std::array<double,3>& b){return
 std::string refusal(int row){
     const sc::DemoRow* d=sc::Demo(row);
     if(!d)return "no such row";
-    if(d->cls!=sc::kDemoStory)return "not a story cutscene (a death, Knot Space or another scene each player has of his own)";
+    if(d->cls!=sc::kDemoStory)return "not a story cutscene (a death, Knot Space or another scene each player has of their own)";
     if(d->mission<=0)return "not a mission's";
     if(sc::GuidZero(d->net))return "its network is not known";
     if(const char* boss=mission615(d->mission))return boss;

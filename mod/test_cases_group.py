@@ -112,7 +112,7 @@ class World:
             text[name]=files[0].read_text(encoding='utf-8');verify_chain(files[0])
         return text
     def set_down(self,g,hash,other,amount=None):
-        """`g` carries a new crate and sets it down at his feet; it is on the ledger and in `other`'s game."""
+        """`g` carries a new crate and sets it down at their feet; it is on the ledger and in `other`'s game."""
         command(g,'add %d carried'%hash)
         command(g,'life %d 1 1'%hash)
         if amount is not None:command(g,'amount %d %g'%(hash,amount))

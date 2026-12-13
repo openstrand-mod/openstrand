@@ -137,7 +137,7 @@ class Readers(unittest.TestCase):
         e = H.parse_event(f'CUTSCENE {hexid(77)} you voted to skip')
         self.assertEqual((e['kind'], e['id'], e['text']), ('planner', 77, 'you voted to skip'))
         self.assertEqual(H.parse_event(f'CUTSCENE {hexid(77)} skipped by vote: 2 of 2')['text'], 'skipped by vote: 2 of 2')
-        self.assertEqual(H.parse_event('CUTSCENE the server is not answering: every player skips for himself')['kind'], 'cutvote')
+        self.assertEqual(H.parse_event('CUTSCENE the server is not answering: every player skips for themselves')['kind'], 'cutvote')
         self.assertEqual(H.parse_event('CUTVOTE menu interception unavailable; each player\'s skip applies')['kind'], 'cutvote')
         self.assertEqual(H.parse_event(SCENE)['scene'], 'scene')
         for ignored in ('OTHERS near 1', 'ORDER test', 'PAD script finished', ''):
@@ -156,7 +156,7 @@ class Readers(unittest.TestCase):
 
     def test_error_and_feature_lines(self):
         log = '\n'.join(['CUTVOTE identity=x id=1 occurrence=1', f'CUTSCENE {hexid(1)} entered (movie, skippable)', 'CUTVOTE menu interception unavailable; each',
-                         f'CUTSCENE {hexid(1)} the game did not skip: skip it yourself', 'CUTSCENE the server is not answering: every player skips for himself',
+                         f'CUTSCENE {hexid(1)} the game did not skip: skip it yourself', 'CUTSCENE the server is not answering: every player skips for themselves',
                          'CUTVOTE exception in step', 'ORDER crash text', 'UI state: crash x'])
         self.assertEqual(len(H.error_lines(log)), 4)
         self.assertEqual(H.error_lines(f'CUTSCENE {hexid(1)} the vote ran out: skip again to skip alone\nCUTSCENE {hexid(1)} left'), [])

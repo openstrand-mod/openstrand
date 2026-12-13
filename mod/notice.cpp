@@ -18,7 +18,7 @@ std::u16string text(Kind kind,const std::string& playerName){
     switch(kind){
     case Kind::Liked:return name+u" sent you a like.";
     case Kind::Down:return name+u" is down.";
-    case Kind::Up:return name+u" is back on his feet.";
+    case Kind::Up:return name+u" is back on their feet.";
     case Kind::Caught:return name+u" has been caught by BTs.";
     case Kind::Free:return name+u" got free.";
     case Kind::Call:return name+u" is calling out.";

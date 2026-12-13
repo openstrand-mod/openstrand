@@ -192,7 +192,7 @@ inline constexpr uint32_t releaseUndoBits(const Profile& p,bool ownerKnown,bool 
 enum class HitR : uint8_t { Applied, NotShared, WrongId, Unrealized, Dead, Phase3, Asleep, TooFar, Attack, Values, Rate, Lethal, Failed, Immune, NoChange, Count };
 inline const char* text(HitR r){
     static const char* const k[]={"applied","not shared","not this boss","not realized here","dead","phase 3","asleep or hidden","the point is beyond 8 m of its root",
-        "an attack a hit cannot carry","values out of range","over 10 hits a second","lethal (his life <= 1, group_boss_hits_lethal off)","the apply did not deliver",
+        "an attack a hit cannot carry","values out of range","over 10 hits a second","lethal (the target's life <= 1, group_boss_hits_lethal off)","the apply did not deliver",
         "immune (its handler drops the hit)","no change (its life did not move)"};
     static_assert(sizeof k/sizeof k[0]==unsigned(HitR::Count),"HitR text");
     return unsigned(r)<unsigned(HitR::Count)?k[unsigned(r)]:"?";

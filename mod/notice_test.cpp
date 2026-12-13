@@ -7,7 +7,7 @@ struct Hud {std::vector<std::u16string> shown;std::vector<uint8_t> icons;bool th
     Api api(){Api a;a.show=[this](const std::u16string& t,uint8_t icon){if(!there)return false;shown.push_back(t);icons.push_back(icon);return true;};return a;}
     Notifier make(){return Notifier(api(),[this](const std::string& r){log.push_back(r);});}};
 int main(){
-    CHECK(text(Kind::Down,"Higgs")==u"Higgs is down.");CHECK(text(Kind::Up,"")==u"Your partner is back on his feet.");
+    CHECK(text(Kind::Down,"Higgs")==u"Higgs is down.");CHECK(text(Kind::Up,"")==u"Your partner is back on their feet.");
     CHECK(text(Kind::Caught,"<b>Sam{0}  ")==u"bSam0 has been caught by BTs.");   // markup characters never reach the UI
     CHECK(text(Kind::Free,"Higgs")==u"Higgs got free."&&text(Kind::Call,"Higgs")==u"Higgs is calling out.");
     CHECK(text(Kind::Chat,"Higgs").empty()&&text(Kind::Story,"Higgs").empty());   // finished lines carry their own text
@@ -19,7 +19,7 @@ int main(){
         n.tick(t+=100,true);CHECK(h.shown.size()==1&&h.shown[0]==u"Fragile is down.");
         n.tick(t+=100,true);CHECK(h.shown.size()==1);                                           // the gap
         uint64_t first=t-100;while(h.shown.size()<2&&t<first+10000)n.tick(t+=100,true);
-        CHECK(h.shown.size()==2&&h.shown[1]==u"Fragile is back on his feet."&&t-first>=Notifier::GapMs);
+        CHECK(h.shown.size()==2&&h.shown[1]==u"Fragile is back on their feet."&&t-first>=Notifier::GapMs);
         while(h.shown.size()<3&&t<first+20000)n.tick(t+=100,true);
         CHECK(h.shown.size()==3&&h.shown[2]==u"Fragile is calling out."&&n.pending()==0);
         CHECK(h.log.size()==3&&h.log[0]=="NOTICE shown: down\n"&&h.log[2]=="NOTICE shown: call\n");

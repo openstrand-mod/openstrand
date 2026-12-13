@@ -235,7 +235,7 @@ void Fights::report(const bc::FightNews& n,const Local& l){
 #endif
         // His hit killed his copy: the fight ends cleared here only if this game's catcher is at the floor too.
         if(floor&&!claimed_&&active_){api_.command(1);++counters_.commands;claimed_=true;++counters_.killsTaken;log_("FIGHT visitor "+std::to_string(n.source)+" landed the last hit: the fight ends here with the area cleared\n");}
-        else{++counters_.killsRefused;log_("FIGHT visitor "+std::to_string(n.source)+" says his hit killed his catcher; this game's is not at the floor: not taken\n");}}
+        else{++counters_.killsRefused;log_("FIGHT visitor "+std::to_string(n.source)+" says their hit killed their catcher; this game's is not at the floor: not taken\n");}}
 }
 // ---- The visitor -----------------------------------------------------------------------------------------------------
 void Fights::visit(const Local& l,bc::Client& client,uint64_t now){

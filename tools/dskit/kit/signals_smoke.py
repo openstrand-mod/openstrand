@@ -98,7 +98,7 @@ try:
     subprocess.Popen(['./coop-swarm.exe', '--relay', f'127.0.0.1:{RPORT}', '--key', KEY, '--mode', 'broadcast', '--count', '1', '--centre', str(here[0] + 2), str(here[1]), str(here[2]),
                       '--radius', '0', '--speed', '0', '--area', area, '--seconds', '180', '--signals', '--stop', win(stop)],
                      cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'swarm.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
-    lines = ['Sam 1001 is down.', 'Sam 1001 is back on his feet.', 'Sam 1001 has been caught by BTs.', 'Sam 1001 got free.', 'Sam 1001 is calling out.']
+    lines = ['Sam 1001 is down.', 'Sam 1001 is back on their feet.', 'Sam 1001 has been caught by BTs.', 'Sam 1001 got free.', 'Sam 1001 is calling out.']
     check('standin_shown', bool(until(lambda: re.search(r'OTHERS near 2 connected 2 bodies made 2 shown \d', log(0)[mark:]), 60)))
     shots = {'down': False, 'caught': False}
     def watch():

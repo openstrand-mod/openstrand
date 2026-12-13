@@ -545,7 +545,7 @@ namespace mod_runtime {
         if(!config.groupCarry||!crowd)return;
         auto& client=crowd->client();
         if(!carryNoted){carryNoted=true;carrySerials=mod::grouppings::Serials(uint32_t(nonce()^0xca77u));
-            note("CARRY on (group play): H carries a player within 3 m who is down or caught; again, sets him down\n");}
+            note("CARRY on (group play): H carries a player within 3 m who is down or caught; again, sets them down\n");}
         auto anchor=anchorNow();
         const bool play=cache.available&&!cache.gated&&!inEvent;
         std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
@@ -869,10 +869,10 @@ namespace mod_runtime {
                 const bool near=riding||(sampler->read(vehicle+mod::game::Entity::Position,at.data(),24)&&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])
                                           &&std::hypot(at[0]-place[0],at[1]-place[1],at[2]-place[2])<=mod::vehicleload::OwnReachMetres);
                 if(near)rode=mod::vehicleload::entityCarriers(*sampler,vehicle);
-                if(auto c=mod::vehicleload::ridden(d,rode,all)){said(*c,riding?" (the vehicle he rides)":" (the vehicle he last rode)");return mod::vehicleload::Own{c->placed?c->at:at,c->id,c->slot};}}
+                if(auto c=mod::vehicleload::ridden(d,rode,all)){said(*c,riding?" (the vehicle they ride)":" (the vehicle they last rode)");return mod::vehicleload::Own{c->placed?c->at:at,c->id,c->slot};}}
             std::set<uint64_t> drawn;if(fleet)for(auto& v:fleet->vehicles())drawn.insert(v.entity);
             if(auto c=mod::vehicleload::own(d,place,all,otherCartIds(),drawn)){said(*c,"");return mod::vehicleload::Own{c->at,c->id,c->slot};}
-            note(("LOAD no carrier of his found: "+mod::vehicleload::describe(all,rode)+"\n").c_str());
+            note(("LOAD no carrier of theirs found: "+mod::vehicleload::describe(all,rode)+"\n").c_str());
             if(d==mod::vehicleload::Dest::Vehicle&&riding)return mod::vehicleload::Own{localVehicle.position,0,mod::vehicleload::NoSlot};   // under him, its carrier not found
             return std::nullopt;};
         loadedOn=[this](uint32_t index)->std::optional<uint32_t>{uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return std::nullopt;return mod::vehicleload::holder(*sampler,m,index);};
@@ -1199,7 +1199,7 @@ namespace mod_runtime {
         if(!cartApi)return;
         {const auto u=mod::ui::read(*sampler,sampler->base,cache.available);if(cartsHold.held(u.flagsKnown,u.flags|u.next,now))return;}   // carts.h Hold
         // A copy this porter attached is the other player's, not his: it goes (made again at its owner).
-        {auto shown=otherCartIds();if(!shown.empty())for(auto& c:std::vector<mod::carts::Cart>(censusNow().carts(*sampler)))if(c.attached&&shown.count(c.id)){cartApi->remove(c.id);censusNow().invalidateCarts();note("CART this porter took another player's cart: removed, made again at him\n");}}
+        {auto shown=otherCartIds();if(!shown.empty())for(auto& c:std::vector<mod::carts::Cart>(censusNow().carts(*sampler)))if(c.attached&&shown.count(c.id)){cartApi->remove(c.id);censusNow().invalidateCarts();note("CART this porter took another player's cart: removed, made again at them\n");}}
         std::set<uint64_t> here;size_t withAnimation=0,cartsSent=0;
         for(auto& s:othersShown){
             std::vector<mod::carts::Place> places;
@@ -1261,7 +1261,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
             rideCamApi=fakeRideCamApi();
 #else
-            try{rideCamApi=mod::ridecam::nativeApi(*sampler,rideCamPub);note("RIDECAM ready: a passenger gets the ride camera of the vehicle he rides\n");}
+            try{rideCamApi=mod::ridecam::nativeApi(*sampler,rideCamPub);note("RIDECAM ready: a passenger gets the ride camera of the vehicle they ride\n");}
             catch(const std::exception& e){rideCamFailed=true;note((std::string("RIDECAM unavailable: ")+e.what()+"\n").c_str());
                 health.unavailable("ride_camera","a passenger keeps the on-foot camera (the game's camera code differs)",mod::nowMs());}
 #endif

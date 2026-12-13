@@ -407,7 +407,7 @@ namespace mod_runtime {
             if(mod::passenger::landed(places[i],z,vehicle->position[2])){
                 ++rideCount.setDowns;rideCount.setDownAt={places[i].position[0],places[i].position[1],z};
                 o<<"PASSENGER set down beside the vehicle (place "<<i+1<<" of "<<places.size()<<") at "<<places[i].position[0]<<","<<places[i].position[1]<<","<<z<<" on the ground";
-                if(here)o<<" (he was at "<<here->position[2]<<")";
+                if(here)o<<" (they were at "<<here->position[2]<<")";
                 o<<"\n";note(o.str().c_str());return;}
             o<<"PASSENGER set-down place "<<i+1<<": no ground near the vehicle's height (read back "<<z<<", asked "<<places[i].position[2]<<")\n";note(o.str().c_str());
         }
@@ -427,7 +427,7 @@ namespace mod_runtime {
                 std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"PASSENGER back on the seat: "<<here->position[2]-seat.position[2]<<" m off its height, moved "<<(moved?"":"(failed) ")<<"and held "<<(held?"":"(refused) ")<<"at "<<seat.position[2]<<"\n";note(o.str().c_str());
                 break;}
             case mod::passenger::Height::Do::GiveUp:
-                note("PASSENGER kept off the seat's height after five moves back: left as he is until he gets off\n");break;
+                note("PASSENGER kept off the seat's height after five moves back: left as they are until they get off\n");break;
             default:break;
         }
     }

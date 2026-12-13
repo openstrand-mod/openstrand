@@ -178,7 +178,7 @@ int main(){
             w.put(World::B+mod::game::DSCatcherTitanPath::Slot,P+TitanPathWeak);
             auto c=read(s);REQUIRE(c.titans.size()==1&&c.titans[0].known&&c.titans[0].component==K&&c.titans[0].moving==true&&c.titans[0].startMove==20.f&&c.titanPath.places.size()==3);
             t=look(35,0,0);REQUIRE(t.find("follows 35.0,0.0,0.0")!=std::string::npos&&t.find("start/end move 20.0/8.0 m")!=std::string::npos);
-            REQUIRE(t.find("his nearest path point 0.0,0.0,0.0 0.0 m from the titan")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
+            REQUIRE(t.find("their nearest path point 0.0,0.0,0.0 0.0 m from the titan")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
             t=look(0,-40,0);REQUIRE(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
             t=look(0,-40,TitanNoMove);REQUIRE(t.find("held (C+0x214 bit 3")!=std::string::npos&&t.find("no-move")!=std::string::npos);
             t=look(5,-17,0);REQUIRE(t.find("stays (porter within the start distance)")!=std::string::npos);

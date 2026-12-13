@@ -136,12 +136,12 @@ try:
     report['copy'] = copy
     check('copy_in_visitor_game', bool(copy) and copy['vt'] == hex(TRUCK))
     check('copy_at_truck', bool(copy and copy['pos'] and truck_at) and math.dist(copy['pos'], truck_at) < 3)
-    check('display_hidden', bool(until(lambda: 'his parked vehicle stands here for real' in log(1), 15)))
+    check('display_hidden', bool(until(lambda: 'their parked vehicle stands here for real' in log(1), 15)))
     check('host_world_has_no_copy', not any(v['id'] == vid for v in online(0)))
 
     # 2. The host gets in again: the copy goes from the visitor's world.
     check('host_in_again', host_in(real))
-    check('back_told', bool(until(lambda: f'drives his vehicle {vid} again' in log(0), 10)))
+    check('back_told', bool(until(lambda: f'drives their vehicle {vid} again' in log(0), 10)))
     check('copy_released', bool(until(lambda: copy_of(1, vid) is None, 20, 3)) and f'removed the copy of {vid}' in log(1))
     # 3. Out again; the visitor gets in the new copy (virtual pad), drives it: his.
     check('host_out_again', host_out())

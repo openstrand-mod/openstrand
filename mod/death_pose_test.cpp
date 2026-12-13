@@ -104,7 +104,7 @@ void edgeCases(){
      mod::others::plan({},true,true,true,p);tr.apply({},true,true,2000,p);CHECK(tr.size()==0);}
 }
 // A real death (live gn32): the dying player's game event marks his presence PrivateRoom before his Down arrives, so
-// here he is never visible and down at once. Connected, fresh and down while invisible is a death in his own event.
+// here he is never visible and down at once. Connected, fresh and down while invisible is a death in its own event.
 Shown privateRoom(uint64_t id,std::array<double,3> pos,bool down,bool connected=true){
     auto v=makePlayer(id,pos,down,false);v.connected=connected;v.render.stale=true;v.render.state.flags|=ds::PrivateRoom;return v;
 }
@@ -167,6 +167,6 @@ void lyingResidue(){
 int main(){
     geometry();lifecycle();edgeCases();privateRoomDeath();lyingResidue();
     if(failures){std::fprintf(stderr,"death_pose: %u checks failed\n",failures);return 1;}
-    std::puts("death_pose: pitch geometry, collapse -> lying -> hide -> respawn, first-seen lying, Seam return, poses off, prune, death in his own event, lying control left over passed");
+    std::puts("death_pose: pitch geometry, collapse -> lying -> hide -> respawn, first-seen lying, Seam return, poses off, prune, death in its own event, lying control left over passed");
     return 0;
 }

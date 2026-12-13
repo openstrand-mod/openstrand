@@ -298,7 +298,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             if(onPorter(recordAt(records,o.index),o.hash)){if(now-o.sentAt>mod::activeTimers().vehicleLoadRemoveWaitMs){o.phase=Phase::Done;note("LOAD "+o.id+": void, and the item never left the porter");}break;}
             {Act a;a.kind=Act::Drop;a.hash=o.hash;a.at=here;a.id=o.id;pending_.act.push_back(a);}
             ++counts_.restored;o.phase=Phase::Done;line(u"The load did not go through in time: the cargo is back at your feet.");
-            note("LOAD "+o.id+": void after removal, item set down at his feet");break;
+            note("LOAD "+o.id+": void after removal, item set down at their feet");break;
         default:break;}
         if(o.phase==Phase::Done)it=out_.erase(it);else ++it;}
     for(auto it=in_.begin();it!=in_.end();){
@@ -328,7 +328,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
                 note("LOAD "+i.id+": made as record "+std::to_string(i.index)+", received");
                 if(i.carrier&&i.slot!=NoSlot){Act a;a.kind=Act::Load;a.hash=i.hash;a.index=i.index;a.carrier=i.carrier;a.slot=i.slot;a.id=i.id;pending_.act.push_back(a);i.phase=Phase::Loading;i.sentAt=now;
                     std::ostringstream n;n<<"LOAD "<<i.id<<": loading record "<<i.index<<" onto carrier "<<i.carrier<<" slot "<<int(i.slot);note(n.str());}
-                else{++counts_.beside;i.phase=Phase::Done;line(whose(i.from)+u" cargo is beside your "+whatOf(i.dest)+u".");note("LOAD "+i.id+": no carrier of his found, left beside it");}}
+                else{++counts_.beside;i.phase=Phase::Done;line(whose(i.from)+u" cargo is beside your "+whatOf(i.dest)+u".");note("LOAD "+i.id+": no carrier of theirs found, left beside it");}}
              else if(now-i.sentAt>mod::activeTimers().vehicleLoadMakeWaitMs){i.phase=Phase::Stuck;line(u"Could not take "+whose(i.from)+u" load now: it waits for you on the server.");note("LOAD "+i.id+": nothing made, left on the server");}}
             break;
         case Phase::Loading:{

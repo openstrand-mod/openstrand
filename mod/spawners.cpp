@@ -1155,7 +1155,7 @@ void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3
             m.mode=PathMode::Toward;m.turn=turn*180/3.14159265358979323846;m.stretch=stretch;
             std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
             o<<"laid towards the porter at "<<text(*porter)<<" ("<<away<<" m from the point): turned "<<m.turn<<" deg, stretched x"<<stretch<<", from "<<text(placed.front())
-             <<" to "<<text(placed.back())<<" ("<<distance(placed.back(),*porter)<<" m past him)";
+             <<" to "<<text(placed.back())<<" ("<<distance(placed.back(),*porter)<<" m past them)";
             how=o.str();}
     }
 #ifndef MUTANT_SPAWNERS_PATH_FOLLOW

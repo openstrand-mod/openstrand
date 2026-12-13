@@ -1510,8 +1510,8 @@ namespace mod_runtime {
                         if(o.sees&&me::stimulus(in).seen){const auto blocked=me::terrainBlocks(ground,in.member,in.porter);if(blocked)in.lineOfSight=!*blocked;}   // terrain only; unknown: clear
                         ev=e.sight.step(in,now);}}
                 if(ev==me::Event::Noticed){++e.noticed;++eng->engageStat.noticed;
-                    std::ostringstream x;x<<std::fixed<<std::setprecision(2)<<"noticed him ("<<(hit?"a hit":o.alert?"aware=alert":"seen or heard")<<", suspicion "<<e.sight.suspicion()<<")";tell(x.str().c_str());}
-                else if(ev==me::Event::Lost){++eng->engageStat.lost;tell("lost him (not seen or heard beyond 60 m for 20 s)");}
+                    std::ostringstream x;x<<std::fixed<<std::setprecision(2)<<"noticed the porter ("<<(hit?"a hit":o.alert?"aware=alert":"seen or heard")<<", suspicion "<<e.sight.suspicion()<<")";tell(x.str().c_str());}
+                else if(ev==me::Event::Lost){++eng->engageStat.lost;tell("lost the porter (not seen or heard beyond 60 m for 20 s)");}
                 e.native=engageRead(e,w.actor);
                 if(eng->engageApi&&e.keeper.due(e.sight.noticed(),e.native,now)){
                     const auto why=eng->engageApi->inject(e.ai,porter);
