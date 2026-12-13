@@ -58,6 +58,7 @@ std::string fixed(double v){char b[32];std::snprintf(b,sizeof b,"%.1f",v);return
 size_t Bodies::live() const {size_t n=0;for(const auto& [p,s]:slots_)n+=s.state==State::Live;return n;}
 State Bodies::state(uint64_t player) const {auto it=slots_.find(player);return it==slots_.end()?State::None:it->second.state;}
 uint64_t Bodies::entity(uint64_t player) const {auto it=slots_.find(player);return it==slots_.end()?0:it->second.entity;}
+uint64_t Bodies::shownEntity(uint64_t player) const {auto it=slots_.find(player);return it!=slots_.end()&&it->second.state==State::Live&&it->second.visible?it->second.entity:0;}
 bool Bodies::samHidden(uint64_t player) const {
 #ifdef MUTANT_CHARBODY_NO_FALLBACK
     return slots_.count(player)!=0||failedPlayers_.count(player)!=0;   // the mutant: a failed or loading body leaves the player without one
@@ -69,6 +70,9 @@ bool Bodies::samHidden(uint64_t player) const {
 void Bodies::remove(uint64_t player,Slot& s,const char* why){
     // One `end` per body: the token is the spawner, the entity the body (0 while it still loads). The teardown steps are
     // entityspawn::teardownPlan's, taken by the native side from what it knows of the spawner.
+#ifndef MUTANT_CHARPOSE_DETACH_SKIPPED
+    if(api_.detach&&s.entity)api_.detach(s.entity);   // the pose hook lets go of the model before the entity can be freed
+#endif
 #ifndef MUTANT_CHARBODY_LEAK_ON_REMOVE
     if(api_.end)api_.end(s.token,s.entity);
 #ifdef MUTANT_CHARBODY_DOUBLE_RELEASE

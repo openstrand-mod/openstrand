@@ -20,7 +20,7 @@ struct Game {
     unsigned loadPolls=1,begins=0,ends=0,forgets=0,collisionCalls=0,doubleReleases=0,placeCalls=0,polls=0;
     bool refuseBegin=false,failLoad=false,neverLoad=false;
     Facts good;Collision collision{true,0,false};
-    std::vector<std::string> order;std::vector<Teardown> plans;
+    std::vector<std::string> order;std::vector<Teardown> plans;std::vector<uint64_t> detached;
     puppet::Transform lastBegin;std::map<uint64_t,puppet::Transform> placed;std::map<uint64_t,bool> shown;
     double mb=1000;std::vector<std::string> log;
     Game(){good.read=good.guidMatches=good.controlledResource=good.skinnedModel=good.namesMatch=true;good.joints=77;good.layout=0xbe39c83f;
@@ -42,6 +42,7 @@ struct Game {
         a.place=[this](uint64_t e,const puppet::Transform& t){++placeCalls;placed[e]=t;order.push_back("place");};
         a.visible=[this](uint64_t e,bool on){shown[e]=on;order.push_back(on?"show":"hide");};
         a.alive=[this](uint64_t e){for(auto& [t,s]:spawns)if(s.entity==e)return s.alive;return false;};
+        a.detach=[this](uint64_t e){order.push_back("detach");detached.push_back(e);};
         a.end=[this](uint64_t t,uint64_t e){
             ++ends;order.push_back("end");
             auto it=spawns.find(t);if(it==spawns.end())return;Spawn& s=it->second;
@@ -261,12 +262,16 @@ int main(){
         Run r;r.settle();
         std::vector<Want> w{want(7,Fragile)};
         r.run(w,500);const uint64_t e=r.b.entity(7);CHECK(r.g.shown[e]);
+        CHECK(r.b.shownEntity(7)==e);
         w[0].shown=false;r.tick(w);
+        CHECK(r.b.shownEntity(7)==0);   // hidden for now: not posed
         CHECK(!r.g.shown[e]&&r.b.samHidden(7));                           // the Sam body is hidden too (by the same rule), no flicker
         const unsigned places=r.g.placeCalls;r.run(w,10000);CHECK(r.g.placeCalls==places&&r.b.state(7)==State::Live);
         w[0].shown=true;r.tick(w);CHECK(r.g.shown[e]&&r.g.placeCalls>places);
         w[0].shown=false;r.run(w,HideMs-500);CHECK(r.b.state(7)==State::Live);
         r.run(w,1000);CHECK(r.b.state(7)==State::None&&!r.b.samHidden(7)&&r.g.ends==1);
+        // the pose registration is let go of first (stage 4b): detach comes right before end, for the made entity only
+        CHECK(r.g.detached==std::vector<uint64_t>{e}&&r.g.order.size()>=2&&r.g.order[r.g.order.size()-2]=="detach"&&r.g.order.back()=="end");
         CHECK(r.has("hidden too long"));
     }
     // ---- a hidden player gets no new body; a slow load keeps the Sam body until it is checked ----

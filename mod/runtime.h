@@ -733,6 +733,8 @@ struct Runtime final {
     struct CharactersState;mod::FeatureState<CharactersState> charState;std::filesystem::path characterCommand;
     void tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
     void takeCharacterCommand();
+    void tickCharacterPoses(uint64_t now);   // poses on the shown character bodies (charpose.h; mod_runtime_registry.cpp, after skeletonShow's own bodies)
+    void characterPoseDrop();                // every body out of the animate hook, their board entries cleared
     uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when his Sam body is shown
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that

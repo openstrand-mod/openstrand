@@ -1,7 +1,7 @@
 // Other players drawn as the characters they chose (docs/design/character-choice.md stage 3: spawn, validate, remove, place).
 // Driven from the presence tick (tickOthers), before the bodies are driven: for every shown player the wanted character is
 // decided (character_rules.h: the player's pick, the debounce, the budget), charbody.h makes and places the bodies, and a
-// player whose character body is shown has their Sam body hidden (their Want's goal cleared). The body is shown unposed.
+// player whose character body is shown has their Sam body hidden (their Want's goal cleared). The body is posed by tickCharacterPoses (charpose.h).
 // Nothing happens unless a player is wanted as a character other than Sam, which with the default settings nobody is.
 #include "runtime_characters.h"
 #include "runtime_others.h"
@@ -88,9 +88,12 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     if(!st.bodies&&!st.tried){
         st.tried=true;
         try{
-            st.bodies=std::make_unique<mod::charbody::Bodies>(
-                mod::charbody::nativeApi(*sampler,[this]{return charState->porter;},[this](const std::string& r){note(r.c_str());},[this]{return processMb();}),
-                st.settings,[this](const std::string& r){note(r.c_str());});
+            auto api=mod::charbody::nativeApi(*sampler,[this]{return charState->porter;},[this](const std::string& r){note(r.c_str());},[this]{return processMb();});
+            // The pose registration of a body goes first (before its entity is freed), and a new world forgets them too.
+            api.detach=[this](uint64_t entity){if(charState->poser)charState->poser->detach(entity);};
+            auto forget=api.forgetWorld;
+            api.forgetWorld=[this,forget]{if(charState->poser)charState->poser->forget();if(forget)forget();};
+            st.bodies=std::make_unique<mod::charbody::Bodies>(std::move(api),st.settings,[this](const std::string& r){note(r.c_str());});
             note("CHARACTER bodies ready: other players can be drawn as the characters they chose (unposed)\n");
         }catch(const std::exception& e){note((std::string("CHARACTER unavailable: ")+e.what()+" (every player stays Sam)\n").c_str());}
     }

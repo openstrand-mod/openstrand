@@ -125,6 +125,8 @@ public:
     // only when `awake` (the local porter is not loading or in a cutscene). How many it made.
     size_t tick(uint64_t nowMs,bool awake,uint32_t forceMs=ForceMsDefault);
     Counters counters() const;
+    // The poses written and refused for one registered model (false: not in the table).
+    bool bodyCounters(uint64_t model,uint64_t& written,uint64_t& refused) const;
     size_t slots() const {return size_;}
 private:
     struct Slot;
@@ -133,7 +135,7 @@ private:
     std::atomic<size_t> high_{0},used_{0};
     std::atomic<uint64_t> forcing_{0};   // the model the tick is forcing now: its animate is not the game's own update
     std::atomic<uint64_t> writes_{0},refusedCheck_{0},refusedPose_{0},unreadable_{0},gameUpdates_{0},forced_{0},overflow_{0},drainTimeouts_{0};
-    void run(Slot&,uint64_t model);
+    int run(Slot&,uint64_t model);   // 1 written, -1 refused, 0 nothing to write
     int find(uint64_t model) const;
 };
 

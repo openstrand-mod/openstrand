@@ -3,6 +3,7 @@
 #include "runtime_hits.h"
 #include "runtime_enemyanim.h"
 #include "runtime_others.h"
+#include "runtime_characters.h"
 #include "runtime_worldbts.h"
 #include "runtime_worldmules.h"
 #include "runtime_trapsteer.h"
@@ -1340,6 +1341,7 @@ namespace mod_runtime {
             if(!sampler||mod::posehook::detach(sampler->base,a.entity,alive,uint32_t(now)))it=st.skelLeft.erase(it);else ++it;}
         mod::posehook::tick(uint32_t(now));}
     void Runtime::skeletonDrop(){
+        characterPoseDrop();
         auto& st=*animState;const uint64_t now=mod::nowMs();
         for(auto& [id,b]:st.skelBodies){
             if(b.at.entity){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({id,b.at});}
@@ -1413,6 +1415,7 @@ namespace mod_runtime {
             if(it->second.at.entity){skeletonBoard().clear(it->second.at.entity);st.skelLeft.push_back({it->first,it->second.at});}
             if(it->second.animModel){skeletonBoard().clear(it->second.animEntity);skeletonAnimDrop(it->second.animModel);}
             it=st.skelBodies.erase(it);}
+        tickCharacterPoses(now);   // the character bodies (stage 4b): published and put in the hook before the forced updates
         if(auto* h=mod::animpose::hook()){
             if(!st.animLeft.empty()&&h->busy()==0)st.animLeft.clear();   // every detour that was inside has left
             if(st.animUp)h->tick(now,skelAwake,config.characterForceMs);}   // the game stopped animating a body: update it ourselves (only while the porter is awake)
@@ -1440,6 +1443,102 @@ namespace mod_runtime {
             if(!animState->animOverflowTold){animState->animOverflowTold=true;std::ostringstream o;o<<"SKELETON player "<<player<<"'s body could not be put in the animate hook's table (it holds "<<h->slots()<<"): his controls alone move it\n";note(o.str().c_str());}
             return false;}
         animModel=model;animEntity=entity;return true;}
+    // ---- Poses on the character bodies (charpose.h, docs/design/character-choice.md 3.5, 3.6; stage 4b) --------------------------
+    // After skeletonShow. For every player whose character body is shown, the received pose is decoded, blended and faded like
+    // the double's and published on the board under the BODY's entity; the Poser (charpose.h) puts the body in the animate hook
+    // (identity for a body on Sam's own Skeleton, else latch then fit). The player's Sam double is not given it meanwhile (its
+    // Want's goal is cleared: skeletonShow clears its board entry) and has it again the tick the body is gone. A game that runs
+    // skeleton_backend "handlers" (or without the hook) leaves the bodies unposed, said once.
+    namespace {
+    bool charReadPtr(mod::discovery::Sampler& s,uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&s.read(at,&v,8);}
+    // The skeleton of an entity's SkinnedModel, its model and pose index (false: it does not read as one).
+    bool charModelOf(mod::discovery::Sampler& s,uint64_t entity,uint64_t& model,uint64_t& skeleton){
+        int32_t k=0;model=skeleton=0;
+        return entity&&charReadPtr(s,entity+mod::game::Entity::Model,model)&&model&&s.read(model+mod::game::SkinnedModel::PoseIndex,&k,4)&&k>=0&&k<=1&&charReadPtr(s,model+mod::game::SkinnedModel::skeletonOf(k),skeleton)&&skeleton;}
+    bool charJointNames(mod::discovery::Sampler& s,uint64_t skeleton,uint16_t joints,std::vector<std::string>& names){
+        uint64_t list=0;names.clear();
+        if(!charReadPtr(s,skeleton+mod::game::Skeleton::Joints,list)||!list)return false;
+        for(uint16_t j=0;j<joints;++j){uint64_t at=0;char text[mod::charbody::MaxName+1]{};
+            if(!charReadPtr(s,list+mod::charbody::JointStride*j,at)||!s.read(at,text,mod::charbody::MaxName))return false;
+            names.push_back(text);}
+        return true;}
+    }
+    void Runtime::characterPoseDrop(){
+        auto& st=*charState;
+        if(st.poser)st.poser->forget();
+        for(auto& [player,b]:st.poseBody)if(b.entity)skeletonBoard().clear(b.entity);
+        st.poseBody.clear();}
+    void Runtime::tickCharacterPoses(uint64_t now){
+        auto& st=*charState;
+        auto* h=mod::animpose::hook();
+        if(!sampler||!st.bodies||!otherBodies||!config.partnerSkeleton)return;
+        const bool via=h&&animState->animUp&&config.skeletonBackend!="handlers";
+        std::map<uint64_t,const mod::others::Shown*> by;for(const auto& s:othersShown)by[s.id]=&s;
+        std::vector<mod::charpose::Player> players;std::set<uint64_t> live;
+        uint64_t porterModel=0,porterSkeleton=0;
+        for(const auto& w:othersState->othersPlan.wants){
+            const uint64_t e=st.bodies->samHidden(w.key)?st.bodies->entity(w.key):0;
+            if(!e)continue;
+            if(!via){if(!st.poseOffTold){st.poseOffTold=true;note("CHARACTER bodies stay unposed: the animate hook is not installed or skeleton_backend is handlers\n");}return;}
+            const bool shown=st.bodies->shownEntity(w.key)==e;
+            const auto* shape=poseShape(e);
+            mod::charpose::Player p;p.player=w.key;p.shown=shown;
+            uint64_t model=0,sk=0;
+            if(shape&&charModelOf(*sampler,e,model,sk)){
+                if(!porterSkeleton)charModelOf(*sampler,st.porter,porterModel,porterSkeleton);
+                p.body.entity=e;p.body.model=model;p.body.skeleton=sk;p.body.joints=shape->joints;
+                p.sameSkeleton=porterSkeleton&&sk==porterSkeleton;
+                if(const uint64_t d=otherBodies->entity(w.key)){uint64_t dm=0,ds=0;if(charModelOf(*sampler,d,dm,ds)){p.other.entity=d;p.other.model=dm;p.other.skeleton=ds;}}}
+            live.insert(w.key);
+            auto& pb=st.poseBody[w.key];
+            if(pb.entity!=e){if(pb.entity)skeletonBoard().clear(pb.entity);pb=CharactersState::PoseBody{};pb.entity=e;}
+            if(!shown||!p.body.entity){skeletonBoard().clear(e);pb.fade.reset();pb.last.reset();players.push_back(p);continue;}   // hidden: no pose, no write
+            if(w.freeze){players.push_back(p);continue;}   // Photo Mode: the body keeps the pose it shows
+            bool have=false;
+            const auto s=by.find(w.key);
+            if(!animState->skelLabOff&&s!=by.end()&&s->second->animation&&!s->second->animation->animation.pose.empty()){
+                const auto& sh=*s->second->animation;
+                auto a=mod::skeleton::decode(sh.animation.pose.data(),sh.animation.pose.size());
+                if(a&&shape->layout==a->layout&&shape->joints==a->joints){
+                    std::optional<mod::skeleton::Pose> next;
+                    if(sh.between&&!sh.next.pose.empty())next=mod::skeleton::decode(sh.next.pose.data(),sh.next.pose.size());
+                    pb.last=mod::skeleton::blend(*a,next?&*next:nullptr,sh.fraction);have=true;}
+                else if(a){++st.poseMismatch;
+                    if(!pb.mismatchTold){pb.mismatchTold=true;std::ostringstream o;o<<"CHARACTER pose: player "<<w.key<<"'s pose does not fit the body (sent layout 0x"<<std::hex<<a->layout<<std::dec<<" of "<<a->joints<<" joints, the body's "<<shape->joints<<"): it stays unposed\n";note(o.str().c_str());}}}
+            const float weight=pb.fade.step(have,now);
+            mod::enemypose::Snapshot snap;
+            if(weight>0&&pb.last&&mod::skeleton::toSnapshot(*pb.last,e,weight,snap)&&skeletonBoard().publish(e,snap)){p.posed=true;++st.posePublished;}
+            else skeletonBoard().clear(e);
+            players.push_back(p);}
+        for(auto it=st.poseBody.begin();it!=st.poseBody.end();){
+            if(live.count(it->first)){++it;continue;}
+            if(it->second.entity)skeletonBoard().clear(it->second.entity);
+            it=st.poseBody.erase(it);}
+        if(!via&&!st.poser)return;
+        if(!st.poser){
+            mod::charpose::Settings cs;cs.poseWaitMs=config.characterPoseWaitMs;cs.params.latchFrames=config.characterLatchFrames;
+            mod::charpose::Api api;
+            api.add=[](const mod::animpose::Registration& r){auto* hk=mod::animpose::hook();return hk&&hk->add(r);};
+            api.remove=[this](uint64_t model){auto* hk=mod::animpose::hook();if(!hk)return true;const bool ok=hk->remove(model);if(!ok)animState->animLeft.insert(model);return ok;};
+            api.counts=[](uint64_t model,uint64_t& w,uint64_t& r){if(auto* hk=mod::animpose::hook())hk->bodyCounters(model,w,r);};
+            api.names=[this](const mod::charpose::Target& t,std::vector<std::string>& n){return sampler&&charJointNames(*sampler,t.skeleton,t.joints,n);};
+            api.readLocal=[this](const mod::charpose::Target& t,mod::charfit::Frame& f){
+                uint64_t b=0;int32_t k=0;
+                if(!sampler||!t.model||!sampler->read(t.model+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!charReadPtr(*sampler,t.model+mod::game::SkinnedModel::jointsOf(k),b)||!b)return false;
+                std::vector<float> rec(size_t(t.joints)*12);
+                if(!sampler->read(b,rec.data(),rec.size()*sizeof(float)))return false;
+                f.assign(t.joints,mod::charfit::Joint{});
+                for(size_t j=0;j<t.joints;++j){const float* r=&rec[12*j];f[j].q={r[0],r[1],r[2],r[3]};f[j].t={r[4],r[5],r[6]};f[j].s={r[8],r[9],r[10]};}
+                return true;};
+            api.log=[this](const std::string& s){note(s.c_str());};
+            st.poser=std::make_unique<mod::charpose::Poser>(std::move(api),cs);}
+        // Sam's joint names, read again only when the porter's skeleton is another one (a new world).
+        if(porterSkeleton&&porterSkeleton!=st.samSkeleton){
+            std::vector<std::string> names;
+            if(charJointNames(*sampler,porterSkeleton,mod::charbody::JointCount,names)){st.samNames=std::move(names);st.samSkeleton=porterSkeleton;}}
+        st.poser->tick(now,players,st.samNames);
+        if(now>=st.poseNoteAt+30000&&!players.empty()){st.poseNoteAt=now;std::ostringstream o;
+            o<<"CHARACTER poses: "<<st.poser->status()<<"; published "<<st.posePublished<<", mismatched "<<st.poseMismatch<<"\n";note(o.str().c_str());}}
     // ---- The BT probe (btprobe.h; lab) -----------------------------------------------------------------------------------------
     void Runtime::tickBtProbe(bool gameContext){
         if(!gameContext||!sampler||!config.puppetProbe)return;

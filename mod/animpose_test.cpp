@@ -88,6 +88,7 @@ void writesOnlyRegistered(){
     g.put<int32_t>(a+0x338,0);h.afterAnimate(a);
     CHECK(g.matrices.size()==2&&g.bounds.size()==1);   // bounds only when the model has them on
     CHECK(h.counters().gameUpdates==2);
+    {uint64_t w=9,r=9;CHECK(h.bodyCounters(a,w,r)&&w==2&&r==0&&!h.bodyCounters(a+8,w,r));}   // this body's own count: two poses, none refused
     // a body that is not registered any more is left alone
     CHECK(h.remove(a));g.matrices.clear();h.afterAnimate(a);CHECK(g.matrices.empty()&&!h.has(a)&&h.used()==0);
     // pose index 1 is the pose being made: the second pose record

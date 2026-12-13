@@ -60,8 +60,8 @@ SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 SRC += delivery.cpp shelfmove.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
-SRC += animpose.cpp charfit.cpp
-HEADERS += animpose.h charfit.h
+SRC += animpose.cpp charfit.cpp charpose.cpp
+HEADERS += animpose.h charfit.h charpose.h
 HEADERS += earlyfinish.h
 SRC += mod_runtime_storystate.cpp
 HEADERS += ../world/storystate.h
@@ -2330,6 +2330,19 @@ animpose-test: build/animpose-test
 .PHONY: animpose-test
 test: animpose-test
 
+# Poses on character bodies (charpose.h, docs/design/character-choice.md stage 4b): the pose goes to the character body, identity
+# for a body on Sam's skeleton, latch then fit for any other, unposed with one log line when the latch fails, out of the hook
+# when the body goes.
+CHARPOSE_SRC = charpose_test.cpp charpose.cpp animpose.cpp skeleton.cpp enemypose.cpp charfit.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
+CHARPOSE_MUTANTS = CHARPOSE_WRONG_ENTITY CHARPOSE_NOT_REMOVED CHARPOSE_IDENTITY_SKIPPED CHARPOSE_LATCH_IGNORED CHARPOSE_FAIL_LOG_REPEATS CHARPOSE_WAIT_NOT_LOGGED
+build/charpose-test: $(CHARPOSE_SRC) charpose.h animpose.h charfit.h skeleton.h enemypose.h codepatch.h codepatch_fake.h codepins.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARPOSE_SRC) -o $@
+charpose-test: build/charpose-test
+	./build/charpose-test
+	python3 -B mutants.py --sources "$(CHARPOSE_SRC)" --prefix build/mutant-charpose- $(CHARPOSE_MUTANTS) && echo KILLED $(words $(CHARPOSE_MUTANTS)) charpose mutants
+.PHONY: charpose-test
+test: charpose-test
+
 # Pure BT identity, perception arbitration and ACT section 7. No runtime binding.
 BT_IDENTITY_SRC = bt_identity_test.cpp bt_identity.cpp
 BT_IDENTITY_MUTANTS = BT_ID_TRUNCATE BT_ID_REVISION BT_ID_COLLISION BT_ID_ABSENT_DEAD BT_ID_KEY BT_ID_VALID BT_ID_PEER
@@ -2975,7 +2988,7 @@ test: soundsync-test
 # The life of a character body on another player (charbody.h, entityspawn.h): load clock, validation, collision, placement,
 # teardown in every state, the ladder, the world change and the fall back to the Sam body.
 CHARBODY_SRC = charbody_test.cpp charbody.cpp ../common/characters.cpp
-CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK
+CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK CHARPOSE_DETACH_SKIPPED
 build/charbody-test: $(CHARBODY_SRC) charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARBODY_SRC) -o $@
 charbody-test: build/charbody-test

@@ -81,6 +81,7 @@ struct Api {
     std::function<void(uint64_t entity,bool shown)> visible;
     std::function<bool(uint64_t entity)> alive;                       // still the entity we made
     std::function<void(uint64_t token,uint64_t entity)> end;          // the teardown (entityspawn.h); once per body
+    std::function<void(uint64_t entity)> detach;                      // optional: just before `end` for a body that was made (its pose registration must go first)
     std::function<void()> forgetWorld;                                // discard identities without native calls
     std::function<double()> privateMb;                                // optional: the process's private memory, MB (0: unknown)
 };
@@ -107,6 +108,8 @@ public:
     bool samHidden(uint64_t player) const;
     State state(uint64_t player) const;
     uint64_t entity(uint64_t player) const;
+    // The body's entity while it is shown (live and visible: what is posed), else 0.
+    uint64_t shownEntity(uint64_t player) const;
     size_t size() const {return slots_.size();}
     size_t live() const;
     // Every body removed now (the setting went off).

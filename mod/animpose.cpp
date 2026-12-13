@@ -75,6 +75,7 @@ struct Hook::Slot {
     std::atomic<uint64_t> model{0};     // 0: free or closing; published last by add(), cleared first by remove()
     std::atomic<uint32_t> inside{0};    // detours reading this slot's data now
     std::atomic<uint64_t> animated{0};  // animate calls the game made for the model
+    std::atomic<uint64_t> wrote{0},refused{0};   // this body's poses written and refused (a snapshot of the global counters, per body)
     // the registration: written only while model is 0 and nobody is inside
     uint64_t entity=0,skeleton=0;uint16_t joints=0;float ratio=1.f;bool latched=false;
     std::array<int16_t,JointsMax> map{};
@@ -145,41 +146,42 @@ void Hook::afterAnimate(uint64_t model){
 #ifndef MUTANT_ANIMPOSE_WRITES_UNREGISTERED
     if(s.model.load(std::memory_order_seq_cst)!=model){s.inside.fetch_sub(1,std::memory_order_seq_cst);return;}   // removed (or another body) since the scan
 #endif
-    run(s,model);
+    const int done=run(s,model);
+    if(done>0)s.wrote.fetch_add(1,std::memory_order_relaxed);else if(done<0)s.refused.fetch_add(1,std::memory_order_relaxed);
     s.inside.fetch_sub(1,std::memory_order_seq_cst);}
 
-void Hook::run(Slot& s,uint64_t model){
+int Hook::run(Slot& s,uint64_t model){
     const Env& e=env_;
     uint64_t vt=0,owner=0;
-    if(!rd(e,model,vt)||!rd(e,model+layout::Entity,owner)){unreadable_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(!rd(e,model,vt)||!rd(e,model+layout::Entity,owner)){unreadable_.fetch_add(1,std::memory_order_relaxed);return -1;}
 #ifndef MUTANT_ANIMPOSE_NO_VTABLE_CHECK
-    if(vt!=e.vtable){refusedCheck_.fetch_add(1,std::memory_order_relaxed);return;}   // the game freed the model and reused the memory
+    if(vt!=e.vtable){refusedCheck_.fetch_add(1,std::memory_order_relaxed);return -1;}   // the game freed the model and reused the memory
 #endif
 #ifndef MUTANT_ANIMPOSE_NO_ENTITY_CHECK
-    if(owner!=s.entity){refusedCheck_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(owner!=s.entity){refusedCheck_.fetch_add(1,std::memory_order_relaxed);return -1;}
 #endif
     if(forcing_.load(std::memory_order_relaxed)!=model){s.animated.fetch_add(1,std::memory_order_relaxed);gameUpdates_.fetch_add(1,std::memory_order_relaxed);}
     int32_t idx=-1;
-    if(!rd(e,model+layout::PoseIndex,idx)){unreadable_.fetch_add(1,std::memory_order_relaxed);return;}
-    if(idx!=0&&idx!=1){refusedCheck_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(!rd(e,model+layout::PoseIndex,idx)){unreadable_.fetch_add(1,std::memory_order_relaxed);return -1;}
+    if(idx!=0&&idx!=1){refusedCheck_.fetch_add(1,std::memory_order_relaxed);return -1;}
     const uint64_t pose=model+layout::Poses+uint64_t(idx)*layout::PoseBytes;
     uint8_t hdr[layout::PoseBytes];
-    if(!e.read(e.ctx,pose,hdr,sizeof hdr)){unreadable_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(!e.read(e.ctx,pose,hdr,sizeof hdr)){unreadable_.fetch_add(1,std::memory_order_relaxed);return -1;}
     auto field=[&](size_t off,auto& v){std::memcpy(&v,hdr+off,sizeof v);};
     uint64_t skeleton=0,lb=0,le=0,mb=0,me=0;int32_t state=0;
     field(layout::Skeleton,skeleton);field(layout::State,state);field(layout::Local,lb);field(layout::LocalEnd,le);field(layout::Matrices,mb);field(layout::MatricesEnd,me);
     const size_t n=s.joints;
     if(!skeleton||skeleton!=s.skeleton||state!=layout::StateModel||!lb||le-lb!=n*layout::JointBytes||!mb||me-mb!=n*layout::MatrixBytes){
-        refusedCheck_.fetch_add(1,std::memory_order_relaxed);return;}
+        refusedCheck_.fetch_add(1,std::memory_order_relaxed);return -1;}
     enemypose::Snapshot snap;
-    if(board_.lookup(s.entity,snap)!=enemypose::Board::Find::Yes||snap.joints==0){refusedPose_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(board_.lookup(s.entity,snap)!=enemypose::Board::Find::Yes||snap.joints==0){refusedPose_.fetch_add(1,std::memory_order_relaxed);return -1;}
     if(snap.joints!=n||snap.hipsJoint>=snap.joints||!(snap.weight>=0.f&&snap.weight<=1.f)||!finite3(snap.hips.data())
        ||std::fabs(snap.hips[0])>enemypose::HipsMax||std::fabs(snap.hips[1])>enemypose::HipsMax||std::fabs(snap.hips[2])>enemypose::HipsMax){
-        refusedCheck_.fetch_add(1,std::memory_order_relaxed);return;}
-    if(snap.weight==0.f)return;
-    for(size_t j=1;j<n;++j)if(snap.has(unsigned(j))&&!unitQ(snap.q[j].data(),0.02f)){refusedPose_.fetch_add(1,std::memory_order_relaxed);return;}
+        refusedCheck_.fetch_add(1,std::memory_order_relaxed);return -1;}
+    if(snap.weight==0.f)return 0;
+    for(size_t j=1;j<n;++j)if(snap.has(unsigned(j))&&!unitQ(snap.q[j].data(),0.02f)){refusedPose_.fetch_add(1,std::memory_order_relaxed);return -1;}
     Rec cur[JointsMax];
-    if(!e.read(e.ctx,lb,cur,n*sizeof(Rec))){unreadable_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(!e.read(e.ctx,lb,cur,n*sizeof(Rec))){unreadable_.fetch_add(1,std::memory_order_relaxed);return -1;}
     const float w=snap.weight;
     if(s.latched)for(size_t j=1;j<n;++j){   // the body's own bind translations and scales (the root is the game's)
         for(size_t k=0;k<3;++k){cur[j].t[k]=s.latchT[j*3+k];cur[j].s[k]=s.latchS[j*3+k];}}
@@ -187,7 +189,7 @@ void Hook::run(Slot& s,uint64_t model){
         if(!snap.has(unsigned(j)))continue;
         const int t=s.map[j];
         if(t<1)continue;   // not on this body, or its root
-        if(!unitQ(cur[t].q,0.1f)){refusedPose_.fetch_add(1,std::memory_order_relaxed);return;}
+        if(!unitQ(cur[t].q,0.1f)){refusedPose_.fetch_add(1,std::memory_order_relaxed);return -1;}
         nlerp(cur[t].q,snap.q[j],w);}
     const int h=s.map[snap.hipsJoint];
     if(h>=1){
@@ -197,11 +199,11 @@ void Hook::run(Slot& s,uint64_t model){
         const float k=s.ratio;
 #endif
         for(size_t i=0;i<3;++i)cur[h].t[i]=cur[h].t[i]*(1.f-w)+snap.hips[i]*k*w;}
-    if(!e.write(e.ctx,lb,cur,n*sizeof(Rec))){unreadable_.fetch_add(1,std::memory_order_relaxed);return;}
+    if(!e.write(e.ctx,lb,cur,n*sizeof(Rec))){unreadable_.fetch_add(1,std::memory_order_relaxed);return -1;}
     int32_t boundsOn=0;rd(e,model+layout::BoundsOn,boundsOn);
     e.matrices(e.ctx,pose);
     if(boundsOn!=0)e.bounds(e.ctx,pose,model+layout::BoneBoxes,model+layout::Aabb);
-    writes_.fetch_add(1,std::memory_order_relaxed);}
+    writes_.fetch_add(1,std::memory_order_relaxed);return 1;}
 
 size_t Hook::tick(uint64_t now,bool awake,uint32_t forceMs){
     size_t made=0;
@@ -223,6 +225,10 @@ size_t Hook::tick(uint64_t now,bool awake,uint32_t forceMs){
         forcing_.store(0,std::memory_order_seq_cst);
         forced_.fetch_add(1,std::memory_order_relaxed);++made;}
     return made;}
+
+bool Hook::bodyCounters(uint64_t model,uint64_t& written,uint64_t& refused) const {
+    const int at=find(model);if(at<0)return false;
+    written=slots_[size_t(at)].wrote.load(std::memory_order_relaxed);refused=slots_[size_t(at)].refused.load(std::memory_order_relaxed);return true;}
 
 Counters Hook::counters() const {
     Counters c;
