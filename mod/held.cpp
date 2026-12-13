@@ -1,5 +1,6 @@
 #include "held.h"
 #include "codepins.h"
+#include "entityspawn.h"
 #include "bosstrap.h"
 #include "puppet.h"
 #include <algorithm>
@@ -370,147 +371,33 @@ void Hangers::tick(uint64_t world,const std::vector<Wearer>& wearers,uint64_t no
         }
     }
 }
-Teardown teardownPlan(bool realized,bool alive,bool loaded,bool canRemove,bool* release){
-    bool dummy=true;bool& r=release?*release:dummy;
-    r=true;
-    if(realized){
-        if(!alive)return Teardown::Nothing;
-        if(!canRemove){r=false;return Teardown::Leak;}
-        return Teardown::RemoveEntity;
-    }
-    if(loaded){
-        if(!canRemove){r=false;return Teardown::Leak;}
-        return Teardown::RealizeAndRemove;
-    }
-    return Teardown::Cancel;
-}
 Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::function<void(const std::string&)> log){
 #ifndef _WIN32
     (void)s;(void)porter;(void)log;throw std::runtime_error("native held-item API requires Windows");
 #else
-    // Every address was checked against the executable and in the RE atlas (game_offsets.md, "Held items and weapons on
-    // other players' bodies"). The calls run without a guard (no structured exceptions here), so every pointer a call reads
-    // is checked first, and the whole API is off until `others_held_apply` is set.
+    // The spawner's pinned calls are entityspawn.cpp's; what stays here is the prop's own: hanging it on a hand and showing it.
     static const codepins::Table entries={
-        {"create spawner",0x2380870,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x30,0x33,0xc0,0x48,0x8b,0xd9,0x48}},
-        {"start spawner",0x237df80,{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x30,0xbe,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x38,0x80,0xb9,0x6a,0x01,0x00,0x00,0x00}},
-        {"realize spawner",0x2375ba0,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0xc2,0xbc,0xff,0xff,0x48,0x8b,0x8b,0x70,0x01,0x00,0x00,0x33,0xd2,0x48,0x85,0xc9,0x48,0x8d,0x41,0xe0,0x48,0x0f}},
-        {"cancel spawner",0x2372cb0,{0x40,0x57,0x48,0x83,0xec,0x30,0x80,0xb9,0x69,0x01,0x00,0x00,0x00,0x48,0x8b,0xf9,0x0f,0x85,0x25,0x01,0x00,0x00,0x48,0x8b,0x81,0x50,0x01,0x00,0x00,0x48,0x85,0xc0}},
-        {"remove entity",0x235b8f0,{0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0,0x48,0x8b,0x01,0x48,0xff,0x60,0x20}},
-        {"string constructor",0x190aa00,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x01,0x00,0x00,0x00,0x00}},
-        {"string destructor",0x190ad20,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19,0x48,0x8d,0x05,0x70,0x7f,0xc5,0x02,0x48,0x83,0xeb,0x10,0x48,0x3b,0xd8,0x74,0x27,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f}},
-        {"streaming reference copy",0x1ddb460,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0x02,0x4c,0x8b,0xf2,0x48,0x8b,0xd9,0x48,0x8b,0x38,0x48,0x8b,0x01,0x48}},
-        {"streaming register",0x1de3f30,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x50,0x48,0x8d,0x59,0x68,0x48,0x8b,0xe9,0x48,0x8b,0xcb,0x4d,0x8b}},
-        {"spawner constructor vtable",0x236cfce,{0x48,0x8d,0x05,-1,-1,-1,-1,0x44,0x89,0x71,0x18}},
-        {"spawner constructor copies the reference",0x236d15c,{0x48,0x8d,0x8b,0x88,0x01,0x00,0x00,0xe8}},
         {"set parent and attach",0x234ceb0,{0x48,0x85,0xc9,0x0f,0x84,0xd8,0x00,0x00,0x00,0x53,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0x69,0x41,0xc1,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x48,0x48}},
         {"set visible",0x2361e90,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3}},
     };
     static codepins::Once checkedPins;checkedPins.require(s,entries,"held item functions");
-    constexpr uint64_t WorldGlobal=game::World::Slot,SpawnerRefCount=0x18,SpawnerLoaded=0x168,StreamStop=0x99;
-    {   // the spawner constructor's vtable store and the world global the removal reads
-        int32_t disp=0;
-        if(!s.readOnce(s.base+SpawnerCtorStore + 3,&disp,4)||uint64_t(SpawnerCtorStore + 7 + int64_t(disp))!=SpawnerVtable)throw std::runtime_error("held item functions: the spawner constructor stores another vtable");
-        if(!s.readOnce(s.base+bosstrap::leave::RemoveEntity + 9,&disp,4)||uint64_t(bosstrap::leave::RemoveEntity + 13 + int64_t(disp))!=WorldGlobal)throw std::runtime_error("held item functions: the removal reads another world global");
-    }
-    using CreateFn=void*(*)(void**,const void*,void*,void*,const void*);using SpawnerFn=void(*)(void*,void*);using RealizeFn=void*(*)(void*);
-    using EntityFn=void(*)(void*);using StrCtorFn=void(*)(void*,const char*);using StrDtorFn=void(*)(void*);using AttachFn=void(*)(uint64_t,uint64_t,const char*,bool);
-    using VisibleFn=void(*)(uint64_t,bool);
-    auto create=reinterpret_cast<CreateFn>(s.base+CreateSpawner);auto start=reinterpret_cast<SpawnerFn>(s.base+StartSpawner);auto realize=reinterpret_cast<RealizeFn>(s.base+RealizeSpawner);
-    auto cancel=reinterpret_cast<EntityFn>(s.base+CancelSpawner);auto removeEntity=reinterpret_cast<EntityFn>(s.base+bosstrap::leave::RemoveEntity);
-    auto strCtor=reinterpret_cast<StrCtorFn>(s.base+StrCtor);auto strDtor=reinterpret_cast<StrDtorFn>(s.base+StrDtor);
+    auto spawn=std::make_shared<entityspawn::Api>(entityspawn::nativeApi(s,std::move(porter),std::move(log),"HELD"));
+    using AttachFn=void(*)(uint64_t,uint64_t,const char*,bool);using VisibleFn=void(*)(uint64_t,bool);
     auto attach=reinterpret_cast<AttachFn>(s.base+AttachToParent);auto visible=reinterpret_cast<VisibleFn>(s.base+SetVisible);
-    auto* sp=&s;
-    struct Made {bool realized=false;uint64_t entity=0,vtable=0,resourceRef=0;};
-    auto made=std::make_shared<std::map<uint64_t,Made>>();   // by token (the spawner)
-    auto say=[log](const std::string& row){if(log)log(row);};
-    auto identity=[sp,made](uint64_t e){
-        if(!e)return false;
-        for(auto& [t,m]:*made)if(m.entity==e){uint64_t v=0,r=0;return q(*sp,e,v)&&v==m.vtable&&q(*sp,e+ResourceRef,r)&&r==m.resourceRef;}
-        return false;};
+    auto identity=[spawn](uint64_t e){return spawn->alive(e);};
     Api a;
-    a.begin=[sp,porter,made,create,start,strCtor,strDtor,say](const Prop& p,const puppet::Transform& at)->uint64_t{
+    a.begin=[spawn](const Prop& p,const puppet::Transform& at)->uint64_t{
         uint8_t guid[16];
-        if(!parseGuid(p.guid,guid)){say(std::string("HELD no GUID for ")+p.key+"\n");return 0;}
-        // The streaming manager is the local porter's own resource reference's.
-        uint64_t me=porter?porter():0,box=0,blk[2]{},mgr=0,vt=0;uint8_t stop=0;
-        if(!me||!q(*sp,me+ResourceRef,box)||!box||!sp->readOnce(box,blk,sizeof blk))return 0;
-        mgr=blk[1]&0xfffffffffffffull;
-        if(!mgr||!q(*sp,mgr,vt)||vt!=sp->base+StreamManagerVtable||(sp->readOnce(mgr+StreamStop,&stop,1)&&stop))return 0;
-        // A temporary entry {String path, i32 hash -1, GUID, object 0, count 0} and a handle {entry, manager | priority << 52}
-        // that reads as registered and not loaded: the spawner's own reference copy registers the path and GUID with the
-        // manager and queues the load. Priority 0: any other makes the spawn come back cancelled (partner, live).
-        struct Entry {void* str;int32_t hash;uint32_t pad;uint8_t guid[16];uint64_t object;int32_t count;int32_t pad2;};
-        static_assert(sizeof(Entry)==0x30,"entry layout");
-        Entry entry{};entry.hash=-1;std::memcpy(entry.guid,guid,16);
-        strCtor(&entry.str,p.path);
-        if(!entry.str)return 0;
-        uint64_t handle[2]={reinterpret_cast<uint64_t>(&entry),mgr};uint64_t field=reinterpret_cast<uint64_t>(handle);
-        struct Xf {double position[3];float rotation[9];float pad;} xf{};
-        for(unsigned i=0;i<3;++i)xf.position[i]=at.position[i];
-        for(unsigned i=0;i<9;++i)xf.rotation[i]=at.rotation[i];
-        static const uint8_t zeroGuid[16]={};
-        void* spawner=nullptr;
-        create(&spawner,&xf,&field,nullptr,zeroGuid);
-        uint64_t token=reinterpret_cast<uint64_t>(spawner),svt=0;
-        if(token&&(!q(*sp,token,svt)||svt!=sp->base+SpawnerVtable)){strDtor(&entry.str);return 0;}   // not the object we made: left alone
-        if(token)start(spawner,nullptr);
-        strDtor(&entry.str);   // the manager copied the string
-        if(token)(*made)[token]=Made{};
-        return token;};
-    a.poll=[sp,made,realize,say](uint64_t token,uint64_t& entity)->Poll{
-        auto it=made->find(token);if(it==made->end())return Poll::Failed;
-        Made& m=it->second;
-        if(m.realized){entity=m.entity;return Poll::Ready;}
-        uint8_t flags[2]{};
-        if(!sp->readOnce(token+SpawnerLoaded,flags,2))return Poll::Failed;
-        if(flags[1])return Poll::Failed;      // the game cancelled the load
-        if(!flags[0])return Poll::Loading;
-        uint64_t e=reinterpret_cast<uint64_t>(realize(reinterpret_cast<void*>(token)));
-        m.realized=true;
-        uint64_t vt=0,res=0;
-        if(!e||!q(*sp,e,vt)||!sp->region(vt,8,true)||!q(*sp,e+ResourceRef,res)){say("HELD a prop was loaded and realized no entity\n");return Poll::Failed;}
-        m.entity=e;m.vtable=vt;m.resourceRef=res;entity=e;return Poll::Ready;};
+        if(!parseGuid(p.guid,guid))return 0;
+        return spawn->begin(p.path,guid,at);};
+    a.poll=[spawn](uint64_t token,uint64_t& entity){return spawn->poll(token,entity);};
     a.attach=[identity,attach](uint64_t e,uint64_t parent,const std::string& helper){
         if(!identity(e)||!parent)return false;
         attach(e,parent,helper.c_str(),false);return true;};
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
     a.alive=identity;
-    a.forgetWorld=[made]{made->clear();};
-    a.end=[sp,made,identity,realize,cancel,removeEntity,say](uint64_t token,uint64_t entity){
-        auto it=made->find(token);if(it==made->end())return;
-        const Made m=it->second;
-        const bool alive=m.realized&&(entity?m.entity==entity:true)&&identity(m.entity);
-        made->erase(it);
-        uint64_t svt=0;int32_t rc=0;uint8_t flags[2]{};
-        if(!q(*sp,token,svt)||svt!=sp->base+SpawnerVtable||!sp->readOnce(token+SpawnerRefCount,&rc,4)||rc<1){say("HELD a spawner no longer looks like ours: left alone\n");return;}
-        sp->readOnce(token+SpawnerLoaded,flags,2);
-        // RemoveEntity reads the world's vtable unchecked: only with a world and a code slot.
-        uint64_t world=0,wvt=0,slot=0;
-        using namespace bosstrap::leave;
-        const bool canRemove=q(*sp,sp->base+WorldGlobal,world)&&world&&q(*sp,world,wvt)&&
-            wvt==sp->base+WorldClass&&q(*sp,wvt+WorldRemove,slot)&&slot==sp->base+WorldRemoveImpl;
-        bool release=true;
-        const Teardown plan=teardownPlan(m.realized,alive,flags[0]!=0,canRemove,&release);
-        switch(plan){
-        case Teardown::RemoveEntity:{
-            removeEntity(reinterpret_cast<void*>(m.entity));
-            uint64_t flags=0;
-            if(q(*sp,m.entity+EntityFlags,flags)&&!(flags&InWorld))say("HELD native entity left the world\n");
-            else say("HELD native entity removal requested\n");
-            break;}
-        case Teardown::RealizeAndRemove:{
-            void* e=realize(reinterpret_cast<void*>(token));uint64_t vt=0;
-            if(e&&q(*sp,reinterpret_cast<uint64_t>(e),vt)&&sp->region(vt,8,true))removeEntity(e);
-            break;}
-        case Teardown::Cancel:cancel(reinterpret_cast<void*>(token));break;
-        default:break;
-        }
-        if(!release){say("HELD a prop could not be removed: it and its spawner are left\n");return;}
-        // Our one reference to the spawner: the last one destroys it.
-        auto* count=reinterpret_cast<volatile LONG*>(token+SpawnerRefCount);
-        const LONG prev=InterlockedExchangeAdd(count,-1);
-        if(prev==1)(*reinterpret_cast<void(**)(void*,int)>(svt))(reinterpret_cast<void*>(token),1);};
+    a.forgetWorld=[spawn]{spawn->forgetWorld();};
+    a.end=[spawn](uint64_t token,uint64_t entity){spawn->end(token,entity);};
     return a;
 #endif
 }

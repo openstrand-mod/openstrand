@@ -26,6 +26,7 @@
 // The design and the prop table are from Stranded Together (TrollTaylor/stranded-together@937adbe, native/mod/
 // partner_gear.cpp, native/mod/held_rules.hpp, native/mod/partner_holo.cpp, docs/real-partner-body.md sections 17 and 31);
 // the addresses were checked in the RE atlas and the executable. Everything here is game-free except nativeApi (Windows).
+#include "entityspawn.h"
 #include "gear.h"
 #include "discovery.h"
 #include "../core/core.h"
@@ -39,11 +40,11 @@
 namespace mod::held {
 constexpr uint8_t WireType=7;                 // gear::GearWireType (static_assert in held.cpp)
 constexpr uint64_t WireMark=2ull<<32;         // the ref's high word: looks have 1
-// The game's spawner, prop and removal calls (RVAs) and the spawner and streaming manager vtables (build 13300582; the
-// bytes are pinned in held.cpp). RemoveEntity is bosstrap.h's.
-constexpr uint64_t CreateSpawner=0x2380870,StartSpawner=0x237df80,RealizeSpawner=0x2375ba0,CancelSpawner=0x2372cb0,
-    StrCtor=0x190aa00,StrDtor=0x190ad20,AttachToParent=0x234ceb0,SetVisible=0x2361e90,
-    SpawnerVtable=0x3d07fa8,StreamManagerVtable=0x3c1dec8,SpawnerCtorStore=0x236cfce;
+// The game's spawner, prop and removal calls (RVAs): the spawner's are entityspawn.h's (this file keeps their names), the
+// prop's (hang it on a hand, show it) are pinned in held.cpp. RemoveEntity is bosstrap.h's.
+constexpr uint64_t CreateSpawner=entityspawn::CreateSpawner,StartSpawner=entityspawn::StartSpawner,RealizeSpawner=entityspawn::RealizeSpawner,
+    CancelSpawner=entityspawn::CancelSpawner,StrCtor=entityspawn::StrCtor,StrDtor=entityspawn::StrDtor,AttachToParent=0x234ceb0,SetVisible=0x2361e90,
+    SpawnerVtable=entityspawn::SpawnerVtable,StreamManagerVtable=entityspawn::StreamManagerVtable,SpawnerCtorStore=entityspawn::SpawnerCtorStore;
 enum Hand:uint8_t {Right=0,Left=1,Hands=2};
 enum class Class:uint8_t {Unknown=0,Handgun,LongGun,Launcher,Grenade,Maser,Tool};
 constexpr uint8_t Other=0xfe;                 // a code: an item that is not in Cores, with its class
@@ -111,7 +112,7 @@ private:
 // ---- Props on bodies ----
 // The game's side, one function each (all on the game thread). A token stands for a prop being made (the spawner); the
 // entity exists once Poll says Ready.
-enum class Poll:uint8_t {Loading,Ready,Failed};
+using Poll=entityspawn::Poll;
 struct Api {
     std::function<uint64_t(const Prop&,const puppet::Transform& at)> begin;   // 0: refused, nothing was started
     std::function<Poll(uint64_t token,uint64_t& entity)> poll;
@@ -185,9 +186,9 @@ private:
 };
 // What a spawner made for a prop must be undone with: the steps the partner's teardown takes (partner_holo.cpp RemoveSteps).
 // realized: Realize has run (the entity exists); alive: that entity is still the one we made; loaded: the load finished.
-enum class Teardown:uint8_t {Nothing,RemoveEntity,RealizeAndRemove,Cancel,Leak};
+using Teardown=entityspawn::Teardown;
 // release: our one reference to the spawner may be let go afterwards (false: the entity may still be referenced; both leak).
-Teardown teardownPlan(bool realized,bool alive,bool loaded,bool canRemove,bool* release);
+inline Teardown teardownPlan(bool realized,bool alive,bool loaded,bool canRemove,bool* release){return entityspawn::teardownPlan(realized,alive,loaded,canRemove,release);}
 // Windows only: the pinned calls (refused when the bytes differ). `porter` gives this game's porter entity now (0: none),
 // whose resource reference holds the streaming manager.
 Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter,std::function<void(const std::string&)> log={});

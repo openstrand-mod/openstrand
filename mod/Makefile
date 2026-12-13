@@ -162,8 +162,8 @@ saveguard-test: build/saveguard-test
 .PHONY: saveguard-test
 test: saveguard-test
 # What other players hold in their hands (held.h): the item table, the hand read, the wire event, the sender and the props.
-SRC += held.cpp
-HEADERS += held.h
+SRC += held.cpp entityspawn.cpp
+HEADERS += held.h entityspawn.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
