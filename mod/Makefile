@@ -38,7 +38,7 @@ SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
 # Headers mod.dll reads that no list above names (the wire identity, build_id.py, hashes SRC and HEADERS).
 HEADERS += ../common/fileio.h ../common/hash.h ../common/http.h ../common/http_client.h ../common/json.h ../common/random.h ../common/utf8.h ../common/win_include.h ../core/api.h ../core/netstats.h ../world/storysave_format.h
-SRC += storyfinish.cpp
+SRC += storyfinish.cpp ownlook.cpp mod_runtime_ownlook.cpp
 SRC += drivewire.cpp drivefollow.cpp drivenative.cpp mod_runtime_drive.cpp
 HEADERS += drivewire.h drivefollow.h drivenative.h drivepins.h
 HEADERS += storyfinish.h ../world/storyfinish_format.h
@@ -87,7 +87,7 @@ HEADERS += vehicleextra.h
 SRC += huntertar.cpp
 HEADERS += huntertar.h
 SRC += mulecargo.cpp
-HEADERS += mulecargo.h retry.h
+HEADERS += mulecargo.h retry.h ownlook.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
 MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED MULECARGO_CARRIED_NAME MULECARGO_CARRIER_PTR_IGNORED MULECARGO_POSITION_FALLBACK_IGNORED
 MULECARGO_MUTANTS += MULECARGO_FIX_CLAIMED MULECARGO_FIX_AUTHORITY MULECARGO_FIX_SAME MULECARGO_FIX_DETACHED MULECARGO_REPLACE_DELETE_FIRST
@@ -785,7 +785,7 @@ unit-test: build/unit
 	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_OTHERS_LOOKS CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_COLLISION CONFIG_RIDE_CAMERA CONFIG_SAVE_GUARD CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_ENEMY_PERCEIVE CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_ACHIEVEMENT_DEFAULT CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS CONFIG_VEHICLE_DRIVE_APPLY CONFIG_CATCH_FEED_DEFAULT CONFIG_OTHERS_HELD CONFIG_OTHERS_HELD_APPLY CONFIG_OTHERS_GEARLOOKS CONFIG_OTHERS_GEARLOOKS_APPLY CONFIG_TITLE_FLOW CONFIG_TITLE_FLOW_APPLY CONFIG_TITLE_FLOW_NEWGAME_LAB CONFIG_THROW_PROPS_APPLY CONFIG_THROW_SEND CONFIG_TITLE_FLOW_SESSION CONFIG_GROUP_ENEMY_NATIVE_DAMAGE && echo KILLED the config mutants
 test: unit-test
 # Targets whose mutants nothing else reached (mutant_audit.py found them).
-test: cargo-test double-test retry-test recprobe-test
+test: cargo-test double-test retry-test ownlook-test recprobe-test
 # Every mutant guard in the sources is run by `make test`, and the audit itself catches an unlisted one.
 .PHONY: mutant-audit
 mutant-audit:
@@ -840,6 +840,13 @@ retry-test: build/retry-test
 	./build/retry-test
 	python3 -B mutants.py --sources "retry_test.cpp" --prefix build/mutant-retry- RETRY_CAP RETRY_WAIT RETRY_WORLD && echo KILLED 3 retry mutants
 .PHONY: retry-test
+
+build/ownlook-test: ownlook_test.cpp ownlook.cpp ownlook.h looks.h gamelayout.h discovery.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) ownlook_test.cpp ownlook.cpp -o $@
+ownlook-test: build/ownlook-test
+	./build/ownlook-test
+	python3 -B mutants.py --sources "ownlook_test.cpp ownlook.cpp" --prefix build/mutant-ownlook- OWNLOOK_RANGE OWNLOOK_MISSING OWNLOOK_ORDER OWNLOOK_HOLD OWNLOOK_CAP OWNLOOK_READBACK OWNLOOK_TYPE OWNLOOK_BUSY OWNLOOK_OWN_WORLD OWNLOOK_STABLE OWNLOOK_UNKNOWN OWNLOOK_SAVE OWNLOOK_FILE OWNLOOK_ROUNDS OWNLOOK_GATE && echo KILLED 15 own look mutants
+.PHONY: ownlook-test
 build/structures-test: structures_test.cpp structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) structures_test.cpp structures.cpp discovery.cpp -o $@
 build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build

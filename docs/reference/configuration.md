@@ -248,6 +248,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_roster` | bool | false | Hold O for the player list | [doc](features/roster.md) |
 | `story_panel` | bool | false (launcher: on in group play) | Story order strip and held group panel, drawn with the game's own text | [doc](features/story-panel.md) |
 | `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
+| `keep_own_look` | bool | true | The player's own look (glasses, cap, suit colour, worn head items) is remembered and put back once after a start from another player's save | [doc](features/own-look.md) |
+| `look_player` | int | 0 | The Steam account that plays, from the launcher; names the file the look is remembered in; 0: one file for this game; needs `keep_own_look` | [doc](features/own-look.md) |
+| `look_from_other` | bool | false | The launcher says this start loads another player's save (the host's, as taken); needs `keep_own_look` | [doc](features/own-look.md) |
 | `status_key` | int | 116 (F5) | Virtual-key code that opens the status screen and turns its pages; 0: no key; needs `status_screen` | [doc](features/status-screen.md) |
 | `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
@@ -402,6 +405,9 @@ Values and combinations:
 - `group_roster requires others, game_thread and puppet_probe`
 - `story_panel requires game_thread`
 - `status_key requires status_screen`
+- `look_player requires keep_own_look`
+- `look_from_other requires keep_own_look`
+- `look_player must be a Steam account number`
 - `status_key must be a virtual-key code 0..254 (0: off)`
 - `status_key is a key co-op or the game already uses`
 - `story_panel_key requires story_panel`

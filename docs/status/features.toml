@@ -1259,6 +1259,21 @@ needs = "game"
 priority = 1
 
 [[feature]]
+id = "own-look"
+name = "Your own look after a start from another player's save"
+pillar = "both"
+area = "together"
+keys = ["keep_own_look"]
+status = "Experimental"
+verified = "2026-12-13"
+record = "docs/reference/features/own-look.md"
+next = "live-test"
+task = "Check on two PCs that the glasses, cap, colours and worn head items come back after a start from the host's save, and that a locker change is kept (the rules and the file are tested without the game; nothing was run in a game)."
+test = "Setup: two players on one group server; the joiner has set a look (glasses, cap, suit colour) in their own game and played it for a minute; the host's save has another look. Do: the joiner starts from the host's save (host's save once, or host's newest) and waits in the world for ten seconds; then changes the cap at a locker and restarts. Expect: the log says OWNLOOK put back and read back; the joiner's Sam wears their own look, not the host's; after the restart the new cap, not the old one. F5 shows Your own look as remembered."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "achievements"
 name = "Steam achievements and stats stay yours, held back only after test tools"
 pillar = "both"

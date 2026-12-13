@@ -51,6 +51,8 @@ struct Looks {
 };
 // The exos index a receiver may use: only the porter suit's own list, 0..43; None otherwise.
 uint8_t usableExos(const Looks&);
+// The porter's inventory component when the porter and it check out (vtables, owner links); 0 otherwise.
+uint64_t inventoryOf(const discovery::Sampler&,uint64_t porter);
 // This porter's looks from the game's memory (nothing: the porter, its inventory or its streaming control do not check out).
 std::optional<Looks> read(const discovery::Sampler&,uint64_t porter);
 // ---- The wire ----

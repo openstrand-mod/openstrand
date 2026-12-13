@@ -4,6 +4,7 @@
 #include "runtime_headers.h"
 #include "drivenative.h"
 #include "drivewire.h"
+#include "ownlook.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -2044,6 +2045,9 @@ struct Runtime final {
     // "weapon ..." moves their weapon. The copies are hidden whenever the body is.
     void tickGear(const mod::puppet::Anchor& anchor,uint64_t now);
     void tickBodies(uint64_t now);
+    // The player's own look across a start from another player's save (ownlook.h; config keep_own_look): remembered, and put back once.
+    void tickOwnLook(uint64_t now);
+    std::unique_ptr<mod::ownlook::Keeper> ownLook;bool ownLookTried=false;mod::ownlook::Counters ownLookTold;
     bool tickOnce(std::string& err,bool gameContext=false);
     // One feature's part of a tick (a row of the tick's table, or FEATURE, in mod_runtime_tick.cpp), contained: an
     // exception stops that feature for the session, said once in the log and on the status screen (unavailable); the

@@ -31,6 +31,7 @@ const std::vector<Feature>& registry(){
         {"group_scan","","Players","Share Odradek scans"},
         {"spectate","","Players","Watch other players' deliveries"},
         {"others_bodies","","Players","Other players' characters"},
+        {"own_look","","Players","Your own look"},
         {"partner_tag","","Players","Names above other players"},
         {"chat","online_server","Players","Text chat"},
         {"travel","online_server","Players","Travel through the server page"},

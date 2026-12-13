@@ -167,6 +167,9 @@ struct Config {
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
     bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
     unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
+    bool keepOwnLook=true;       // keep_own_look: the player's own look is remembered and put back after a start from another player's save (ownlook.h); on in every mode
+    uint32_t lookPlayer=0;       // look_player: the Steam account the launcher says is playing (the look file's name); 0: not known
+    bool lookFromOther=false;    // look_from_other: this start loads another player's save (the host's, as taken)
     bool statusScreen=true;      // status_screen: the mod status screen (modstatus.h; on in every mode): what runs, what each feature changes, what is not working and why
     unsigned statusKey=0x74;     // status_key: opens it and turns its pages (F5 by default; 0: no key, the one-time notice still shows)
     bool storyCardTerminal=true,storyCardCutscene=true;   // story_card_terminal, story_card_cutscene: the hand-in card at the terminal and the vote card in a cutscene (storycards.h); both need story_panel

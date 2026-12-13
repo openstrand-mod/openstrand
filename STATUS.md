@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 29 | 46 | 0 | 75 |
+| [New — please test](#new--please-test) | 0 | 30 | 46 | 0 | 76 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 29 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 72 | 75 | 18 | 208 |
+| All | 43 | 73 | 75 | 18 | 209 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -69,6 +69,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-parts"></a><a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
 | <a id="story-case-markers"></a>Story cases on the map (`case_markers`) | Story (shared) | Experimental | Partly, 2026-12-05 | [reference](docs/reference/features/story-case-markers.md) |

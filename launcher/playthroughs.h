@@ -130,6 +130,10 @@ public:
     // The host's checkpoint becomes the newest (and only) save of that playthrough for that account, re-signed for it.
     // What was there goes to history\<time>\. Throws for anything that is not a checkpoint, anything over 16 MB.
     TakeResult takeHostSave(const std::string& id,uint32_t account,const std::string& hostFile);
+    // Whether the playthrough's save for that account is still exactly the host's save as taken (the one checkpoint, the file's checksum
+    // the one kept at the take): nothing of the player's own is saved over it. The mod then puts the player's own look back after the
+    // game loads it (the host's save carries the host's colours and worn items).
+    bool stillHostCopy(const std::string& id,uint32_t account) const;
     // Puts back the set the last takeHostSave replaced (the set now in place goes to history). False: nothing to undo.
     bool undo(const std::string& id,uint32_t account);
     std::vector<HistoryEntry> history(const std::string& id) const;   // newest first

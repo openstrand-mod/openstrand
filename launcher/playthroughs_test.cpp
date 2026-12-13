@@ -484,6 +484,14 @@ static void host_saves() {
     testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(31,21));
     auto played=s.takeHostSave(A,1001,host);
     CHECK(played.outcome==TakeResult::Installed&&played.replacedProgress&&s.history(A).size()==2);
+    // the host's copy is told from a save the player has played on: the mod puts the player's own look back only over the first
+    CHECK(s.stillHostCopy(A,1001)&&!s.stillHostCopy(A,2002)&&!s.stillHostCopy(A,0)&&!s.stillHostCopy("p-ffffffffffff",1001)&&s.stillHostCopy(B,1001));   // B took it too, and never played on it
+    {auto asTaken=get(w.tree()/"1001"/"manualsave0"/"checkpoint.dat");
+     testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(31,21));CHECK(!s.stillHostCopy(A,1001));   // saved over by play
+     testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",asTaken);CHECK(s.stillHostCopy(A,1001));
+     testsup::write_file(w.tree()/"1001"/"autosave1"/"checkpoint.dat",save(11,2));CHECK(!s.stillHostCopy(A,1001));   // a second save beside it: the player has saved
+     fs::remove_all(w.tree()/"1001"/"autosave1");CHECK(s.stillHostCopy(A,1001));
+     Store reopened(w.cfg());reopened.open();CHECK(reopened.stillHostCopy(A,1001));}   // known from the index, not only from memory
     // undo: the set before comes back, the one in place goes to history
     CHECK(s.undo(A,1001));
     tree=files(w.tree(),false);CHECK(tree.size()==2&&tree["1001/manualsave0/checkpoint.dat"]==save(31,21)&&s.history(A).size()==2);

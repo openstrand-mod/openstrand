@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 75 | 0 | 0 | 0 | 0 | 75 |
+| [New — please test](#new--please-test) | 76 | 0 | 0 | 0 | 0 | 76 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 3 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 140 | 3 | 12 | 6 | 2 | 163 |
+| All | 141 | 3 | 12 | 6 | 2 | 164 |
 
 ## New — please test
 
@@ -49,6 +49,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story cargo through the case ledger (`share_story_cases`, `story_finish`)** (id `shared-story-cases`) (shared): Experimental; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Play split orders after No. 5 and orders with several destinations over a real network, with a late joiner, a holder who disconnects and an older save loaded. Orders 1 and 5 passed with two and three games (2026-12-01), before the ledger carried the story cases; the ledger path has not run a story order live.
   - Test: Setup: players on one group server, the launcher's group play (story cargo is always split), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story.
+- **Your own look after a start from another player's save (`keep_own_look`)** (id `own-look`): Experimental; needs two PCs. [status](../STATUS.md#own-look) · [reference](reference/features/own-look.md)
+  - Task: Check on two PCs that the glasses, cap, colours and worn head items come back after a start from the host's save, and that a locker change is kept (the rules and the file are tested without the game; nothing was run in a game).
+  - Test: Setup: two players on one group server; the joiner has set a look (glasses, cap, suit colour) in their own game and played it for a minute; the host's save has another look. Do: the joiner starts from the host's save (host's save once, or host's newest) and waits in the world for ten seconds; then changes the cap at a locker and restarts. Expect: the log says OWNLOOK put back and read back; the joiner's Sam wears their own look, not the host's; after the restart the new cap, not the old one. F5 shows Your own look as remembered.
 - **Finishing a story order early (`story_early_finish`)** (id `story-early-finish`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-early-finish) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Verify the early finish with the ledger: the units others delivered are read from the ledger. Passed with the earlier transport (2026-12-01); the ledger path has not run live. Also with a controller, in other menus and on orders other than No. 1.
   - Test: Setup: three players on one group server with **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works.

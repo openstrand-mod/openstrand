@@ -206,6 +206,7 @@ Opened by **Change...** on **Play**.
 | Materials and repairs together | `group_materials` | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Signs at once | `group_signs` | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Mod status screen | `status_screen` | Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why. A short message also says when a feature stops working. Needs nothing else; works in every mode. | next game start | me | New — please test |
+| Keep my own look in the host's save | `keep_own_look` | Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered. Hats the save lacks are not put on. Needs nothing else; works in every mode. | next game start | me | New — please test |
 | Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
 | Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on his own marker. Group play only. | next game start | me | New — please test |
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | In development — not ready for testing |
@@ -311,6 +312,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_materials` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `group_signs` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `status_screen` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-05 | me |
+| `keep_own_look` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-13 | me |
 | `status_key` | 116 (F5) | no control; set in the game's config (0: no key) | Experimental 2026-12-05 | me |
 | `story_panel` | on (launcher) | Group settings: its own box under New — please test | Experimental | me |
 | `story_panel_key`, `story_card_terminal`, `story_card_cutscene` | 115 (F4), on, on | no control; set in the game's config | Experimental | me |

@@ -75,6 +75,7 @@ server authority and any number of players unless the row says otherwise.
 | research, code: hand classification, weapon-to-prop mapping and the film-prop spawner and teardown sequence | `native/mod/partner_gear.cpp`, `held_rules.hpp`, `held_items.cpp`, `partner_holo.cpp`, `real_body.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/held.h`](mod/held.h) |
 | research, code, design, test: gear variations and shader variables, BB stress tiers and pod lights, and gear wire test cases | `native/mod/gear_look.cpp`, `gear_look.hpp`, `bb_state.cpp`, `bb_rules.hpp`, `docs/real-partner-body.md@937adbe` | [`mod/gearlook.h`](mod/gearlook.h), [`mod/gearlook_test.cpp`](mod/gearlook_test.cpp) |
 | design and reverse engineering: spawn an entity by virtual path and GUID at streaming priority zero | `native/mod/real_body.cpp@937adbe` (`BeginByPathGuid`) | [Spawn by resource path and GUID](mod/README.md#spawn-by-resource-path-and-guid) |
+| design, code, research: a player's own look kept across a start from another player's save (the accessory list and outfit bytes of the inventory, the remembered look per player, the restore once the world has settled with rounds and held fields, accessories the save does not list never forced) | `native/mod/guest_cosmetics.cpp`, `guest_cosmetics.hpp`, `cosmetics_rules.hpp@781ee2a` | [`mod/ownlook.h`](mod/ownlook.h), [`mod/ownlook.cpp`](mod/ownlook.cpp), [`mod/ownlook_test.cpp`](mod/ownlook_test.cpp) |
 
 ### Gunfire and damage between players
 

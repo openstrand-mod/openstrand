@@ -1,0 +1,54 @@
+#include "runtime.h"
+#include "looks.h"
+#include "codepins.h"
+#include "../common/fileio.h"
+// The player's own look (ownlook.h): the game's side. The inventory is the porter's own, found through looks.h (vtables and owner links
+// checked); the only writes are the six outfit bytes and the worn flag of an accessory entry of that inventory, through ownlook.h's gate.
+namespace mod_runtime {
+    void Runtime::tickOwnLook(uint64_t now){
+        if(!config.keepOwnLook||config.onlineServer.empty()||!sampler||!config.gameThread)return;
+#if defined(MOD_FAKE_NETWORK)||!defined(_WIN32)
+        health.unsupported("own_look","your own look is not kept here (it needs the game)",mod::nowMs());
+        return;
+#else
+        namespace ol=mod::ownlook;
+        if(!ownLook){
+            if(ownLookTried||storyFolder.empty())return;   // the folder is known once the lab commands are set up
+            ownLookTried=true;
+            // The accessory list and the outfit bytes are read by the game's inventory update; the five sites say this build's layout is the one proven.
+            static const mod::codepins::Table pins={
+                {"inventory update: the accessory list's first worn flag",0x27f0fd9,{0x48,0x8d,0xbe,0x16,0x38,0x00,0x00}},
+                {"inventory update: glasses A worn test",0x27f0fe6,{0x80,0x78,0xe3,0x0d,0x75,0x15,0x44,0x38,0x20}},
+                {"inventory update: 64 accessory entries of 0x40 bytes",0x27f1001,{0x48,0xff,0xc2,0x48,0x83,0xc0,0x40,0x48,0x83,0xfa,0x40,0x7c,0xd8}},
+                {"inventory update: the cap's worn test",0x27f14b6,{0x80,0x78,0xe3,0x0f,0x75,0x19,0x44,0x38,0x20}},
+                {"inventory update: the cap colour",0x27f18eb,{0x0f,0xb6,0x96,0xe0,0x4b,0x00,0x00}}};
+            static mod::codepins::Once checked;
+            const auto why=checked.verify(*sampler,pins);
+            if(!why.empty()){
+                note(("OWNLOOK unavailable: "+why+"\n").c_str());
+                health.refuse("own_look","your own look is not put back after another player's save (the game's inventory code differs)",mod::nowMs());
+                return;}
+            ownLook=std::make_unique<ol::Keeper>(config.lookFromOther,ol::Store{
+                [this]{std::ifstream f(storyFolder/ol::fileName(config.lookPlayer),std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});},
+                [this](const std::string& text){std::string why;if(!common::replaceFile(storyFolder/ol::fileName(config.lookPlayer),text,why))note(("OWNLOOK your look could not be remembered: "+why+"\n").c_str());}},
+                [this](const std::string& row){note(("OWNLOOK "+row+"\n").c_str());});
+            note((std::string("OWNLOOK on: ")+(config.lookFromOther?"this start loads another player's save; your own look is put back once the world has settled":"this start is from your own save; your look is remembered")
+                  +(config.lookPlayer?"":" (the launcher did not say who plays: one file for this game)")+"\n").c_str());
+            health.available("own_look",mod::nowMs());
+        }
+        const auto anchor=anchorNow();
+        const uint64_t inv=anchor.pose.available?mod::looks::inventoryOf(*sampler,anchor.entity):0;
+        // Nothing while a menu, an event, Photo Mode or a loading screen is up: the porter is not readable then, or the game is rewriting it.
+        const bool busy=!inWorldNow()||inEvent||photoGuard.paused();
+        auto* sp=&*sampler;
+        ol::Inventory inventory;inventory.at=inv;inventory.read=[sp](uint64_t a,void* p,size_t n){return sp->read(a,p,n);};
+        inventory.write=[](uint64_t a,const void* p,size_t n){SIZE_T got=0;return a&&WriteProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(a),p,n,&got)&&got==n;};
+        ownLook->tick(now,inv?anchor.entity:0,inv?&inventory:nullptr,busy);
+        const auto& c=ownLook->counters();
+        if(c.gaveUp>ownLookTold.gaveUp)health.fail("own_look","a part of your look could not be put back (the game sets it back)",mod::nowMs());
+        if(c.failed>ownLookTold.failed&&c.gaveUp==ownLookTold.gaveUp)health.fail("own_look","a write of your look was refused",mod::nowMs());
+        ownLookTold=c;
+        health.nowText("own_look",ownLook->mine().valid?"remembered; put back "+std::to_string(c.restores)+(c.restores==1?" time":" times")+" this game":"nothing remembered yet");
+#endif
+    }
+}

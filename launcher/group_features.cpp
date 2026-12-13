@@ -38,7 +38,7 @@ const std::vector<Extra>& extras() {
         {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},{"fight_handoff",&GroupChoices::fightHandoff,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
-        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true}};
+        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"keep_own_look",&GroupChoices::keepOwnLook,true}};
     return v;
 }
 const std::vector<KeyOption>& keyOptions() {
@@ -173,6 +173,21 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
 }
+std::string ownLookConfig(const Session& s) {
+#ifndef MUTANT_OWN_LOOK_OFF_DROPPED
+    if(!s.choices.keepOwnLook)return ",\"keep_own_look\":false";
+#else
+    (void)s;
+#endif
+    std::string out;
+    if(s.account)out+=",\"look_player\":"+std::to_string(s.account);
+#ifndef MUTANT_OWN_LOOK_FROM_OTHER
+    if(s.lookFromOther)out+=",\"look_from_other\":true";
+#else
+    out+=",\"look_from_other\":true";   // the mutant: every start is told it loaded another player's save
+#endif
+    return out;
+}
 std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED
     return s.choices.statusScreen?std::string():std::string(",\"status_screen\":false");
@@ -250,7 +265,7 @@ std::string groupChoicesConfig(const Session& s) {
         const bool fights=c.hostFights||c.joinFights,bosses=c.storyBosses&&others;
         for(auto& e:extras()){
             std::string k=e.key;
-            if(k=="case_markers"||k=="status_screen")continue;   // written by the group config itself, true or false, with the case ledger
+            if(k=="case_markers"||k=="status_screen"||k=="keep_own_look")continue;   // written by the group config itself, true or false, with the case ledger
             if(!(c.*e.field))continue;
             bool met=true;
             if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;
