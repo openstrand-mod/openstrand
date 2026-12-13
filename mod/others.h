@@ -64,7 +64,7 @@ public:
     bool troubled() const {return own_.exhausted()||drive_.failing();}
     unsigned takeFailures(){return own_.takeRefusals()+drive_.takeFailures();}   // new failures since the last call
     void retryNow(){own_.retryNow();drive_.retryNow();}                          // the world was reloaded under the same porter
-    void force(unsigned place,unsigned create){if(place)drive_.forceFail(place);if(create)own_.forceRefuse(create);}   // lab
+    void force(unsigned place,unsigned create){if(place)drive_.forceFail(place);if(create){own_.forceRefuse(create);if(entity_)remove();}}   // lab: a made body is removed (the way a body goes away) so that the next creation is the refused one
     bool driving() const {return drive_.stage()==puppet::Double::Stage::Driving;}
     bool heavy() const {return heavy_;}     // the last tick made a heavy game call
 private:

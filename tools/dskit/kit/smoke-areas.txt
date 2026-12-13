@@ -303,6 +303,10 @@ mod/nametag.*                            bodies
 mod/gear.*                               bodies
 mod/gearlook.*                           bodies
 mod/looks.*                              bodies
+mod/ownlook.*                            bodies
+mod/mod_runtime_ownlook.cpp              bodies
+mod/retry.h                              bodies
+mod/enemysep.h                           enemies
 mod/walk.*                               bodies
 mod/double.*                             bodies
 mod/mule*                                mule-authority enemies
@@ -425,6 +429,8 @@ smoke reptrace       covers: replays bodies                          select: pro
 smoke bodies         covers: bodies
 smoke collide        covers: bodies
 smoke looks          covers: bodies
+smoke bodyrecover    covers: bodies
+smoke ownlook        covers: bodies
 smoke gearlooks      covers: bodies
 smoke held           covers: bodies groups
 smoke bodiesdefault  covers: bodies                                  select: probe

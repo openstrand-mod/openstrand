@@ -182,6 +182,14 @@ void failedBodies(){
         for(unsigned i=0;i<OwnBody::EventSettleTicks+Bodies::QuietTicks+400;++i){bodies.drive({w},world.anchor,now+=MakeEveryMs,false);world.frame();}
         CHECK(world.creates==1&&bodies.troubled()==0&&bodies.entity(50)!=0&&bodies.takeFailures()==OwnBody::MaxFailures);   // refused, waited 5 s, made
     }
+    {   // the lab's failcreate on a body that exists: it is removed, the next creations are refused, then made again after the wait
+        World world;auto bodies=make(world);uint64_t now=1000;settle(world,bodies,now);
+        const auto removed=world.removes;CHECK(bodies.entity(50)!=0&&world.creates==1);
+        bodies.force(0,OwnBody::MaxFailures);bodies.drive({w},world.anchor,now+=20,false);
+        CHECK(world.removes==removed+1&&bodies.entity(50)==0&&bodies.driving()==0);
+        for(unsigned i=0;i<OwnBody::EventSettleTicks+Bodies::QuietTicks+400;++i){bodies.drive({w},world.anchor,now+=MakeEveryMs,false);world.frame();}
+        CHECK(world.creates==2&&bodies.troubled()==0&&bodies.entity(50)!=0&&bodies.driving()==1&&bodies.takeFailures()>=OwnBody::MaxFailures);
+    }
 }
 // Bodies are made one at a time, MakeEveryMs apart, however many players arrive together.
 void making(){

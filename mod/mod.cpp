@@ -479,8 +479,10 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"event\":"<<(r.inEvent?"true":"false");
         {mod::others::Counters k;if(r.others)k=r.others->counters();
          o<<",\"others\":{\"on\":"<<(r.others?"true":"false")<<",\"mode\":\""<<"broadcast"<<"\",\"near\":"<<(r.others?r.others->size():0)<<",\"connected\":"<<(r.others?r.others->connected():0)
-          <<",\"bodies\":"<<(r.otherBodies?r.otherBodies->made():0)<<",\"shown\":"<<(r.otherBodies?r.otherBodies->driving():0)<<",\"removes\":"<<(r.otherBodies?r.otherBodies->removes():0)
+          <<",\"bodies\":"<<(r.otherBodies?r.otherBodies->made():0)<<",\"shown\":"<<(r.otherBodies?r.otherBodies->driving():0)<<",\"removes\":"<<(r.otherBodies?r.otherBodies->removes():0)<<",\"troubled\":"<<(r.otherBodies?r.otherBodies->troubled():0)
           <<",\"sent\":"<<k.sent<<",\"received\":"<<k.received<<",\"accepted\":"<<k.accepted<<",\"refused\":"<<k.refused<<",\"unknown\":"<<k.unknown<<",\"malformed\":"<<k.malformed<<"}";
+         o<<",\"own_look\":{\"on\":"<<(r.ownLook?"true":"false")<<",\"remembered\":"<<(r.ownLook&&r.ownLook->mine().valid?"true":"false")<<",\"restores\":"<<(r.ownLook?r.ownLook->counters().restores:0)
+          <<",\"writes\":"<<(r.ownLook?r.ownLook->counters().writes:0)<<",\"gave_up\":"<<(r.ownLook?r.ownLook->counters().gaveUp:0)<<",\"snapshots\":"<<(r.ownLook?r.ownLook->counters().snapshots:0)<<"}";
          o<<",\"death_pose\":{\"on\":"<<(r.config.othersDeathPose?"true":"false")<<",\"collapses\":"<<r.deathPose.collapses()<<",\"respawns\":"<<r.deathPose.respawns()<<",\"stages\":{";
          {bool first=true;for(const auto& [id,st]:r.deathPose.stages()){o<<(first?"":",")<<"\""<<id<<"\":\""<<mod::deathpose::stageName(st)<<"\"";first=false;}}
          o<<"},\"actions\":{";
