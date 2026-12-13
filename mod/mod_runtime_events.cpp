@@ -261,7 +261,9 @@ namespace mod_runtime {
             t.id=s.id;
             t.visible=s.connected&&s.visible&&!(s.render.state.flags&ds::PrivateRoom)&&!inEvent;
             t.name=s.name;
-            t.body=otherBodies?otherBodies->entity(s.id):0;
+            // A player drawn as a character: their Sam body is hidden, so the watch follows the character body.
+            const uint64_t asCharacter=charBodyOf(s.id);
+            t.body=asCharacter?asCharacter:otherBodies?otherBodies->entity(s.id):0;
             t.bodyAlive=t.body!=0&&t.visible;
             if(t.bodyAlive){
                 uint64_t flags=0;

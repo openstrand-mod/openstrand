@@ -12,7 +12,11 @@ the porter and the system assets, and the stack (report camera_probe), then the 
 SPECTATE_PROBE=photo: the same read, then with Photo Mode open on s0 (F8, SPECTATE_PHOTO_OPEN_PAD/CLOSE_PAD override:
 camera_probe_photo, with the UI page), and again after it closed (camera_probe_after_photo): is the system assets'
 camera resource the same pointer, still loaded, and does Photo Mode push a camera of its own.
-Usage: [SPECTATE_PROBE=1|photo] dskit smoke spectate TAG [--dry|--plan].
+Between the Esc and range steps, B drawn on A as a character (lab command puppet.character, SPECTATE_CHARACTER=KEY,
+default fragile_suit; 0 skips): a watch on B as Sam follows the character body when it appears, a new watch starts on the
+character body, and the watch follows B back to Sam (a player shown as a character hides their Sam body: the watch must
+take the character body, not refuse or end).
+Usage: [SPECTATE_PROBE=1|photo] [SPECTATE_CHARACTER=KEY|0] dskit smoke spectate TAG [--dry|--plan].
 """
 import math
 import os
@@ -89,6 +93,50 @@ def refused(mark, before, original):
     for step in ('esc_result', 'range_watch_result'): report[step] = 'skipped: refused'
     report['roster_marker'] = 'skipped: not established (the roster watch needs group_roster and O held; no status field read yet)'
     check('alive', all(ds(slot, 'alive') == 'True' for slot in (0, 1)))
+
+
+def follows_body(body, secs=15):
+    """The watch is active on a body other than `body` (the remade one), or None."""
+    return until(lambda: (lambda s: s if s['active'] and s['target_body'] and s['target_body'] != body else None)(spectate()), secs, .2)
+
+
+def escape(name):
+    g.require('active_before_' + name, spectate()['active'])
+    ds(0, 'keys', 'tap:ESC', 'wait:300')
+    g.require(name + '_releases_input', until(stopped, 10))
+
+
+def character(key, before, original):
+    """B drawn as character KEY on A: the watch follows the character body, starts on it, and follows B back to Sam."""
+    mark = len(g.log(0))
+    s = watch('char_watch'); sam_body = s['target_body']
+    ds(0, 'cmd', 'puppet.character', 'character', 'all', key)
+    g.require('char_spawned', until(lambda: f'CHARACTER validation {key} for player 202: ok' in g.log(0)[mark:], 60, .5))
+    s = follows_body(sam_body); report['char_follow_status'] = s or spectate()
+    check('char_watch_follows_character', bool(s) and 'SPECTATE body of 202 remade' in g.log(0)[mark:])
+    check('char_watch_not_ended', 'SPECTATE stopped' not in g.log(0)[mark:])
+    char_body = (s or {}).get('target_body')
+    if s:
+        rows = []
+        for _ in range(10):
+            cur = spectate()
+            if not cur['active']: break
+            rows.append(follow_gap(g.read(0, 'entity', hex(cur['camera'])), g.read(0, 'entity', hex(cur['target_body']))))   # a character body is not Sam's class
+            time.sleep(.2)
+        report['char_watch_geometry'] = rows
+        check('char_camera_follows', sum(abs(r['distance'] - 4.5) <= .6 and r['behind'] < -3 for r in rows) >= max(1, len(rows) // 2))
+    escape('char_esc')
+    s = watch('char_watch_new'); report['char_watch_new_status'] = s
+    check('char_watch_starts_on_character', s['active'] and s['target_body'] not in (0, sam_body))
+    mark2 = len(g.log(0))
+    ds(0, 'cmd', 'puppet.character', 'character', 'all', 'sam')
+    g.require('char_removed', until(lambda: f'CHARACTER removed {key} for player 202' in g.log(0)[mark2:], 30, .5))
+    s = follows_body(s['target_body']); report['char_back_status'] = s or spectate()
+    check('char_watch_follows_back_to_sam', bool(s) and 'SPECTATE stopped' not in g.log(0)[mark2:])
+    escape('char_back_esc')
+    after, depth, top = stack_back(before, original); report['char_stack'] = after
+    check('char_stack_depth_restored', depth); check('char_stack_top_restored', top)
+    check('char_alive', all(ds(slot, 'alive') == 'True' for slot in (0, 1)))
 
 
 class ProbeDone(Exception):
@@ -169,6 +217,11 @@ try:
     after = g.read(0, 'camera'); report['camera_after_esc'] = after
     check('esc_restores_camera', after['entity'] == original['entity'] and math.dist(after['pos'], original['pos']) < 1.5)
 
+    key = os.environ.get('SPECTATE_CHARACTER', 'fragile_suit')
+    if key != '0': character(key, before, original)
+    else: report['char_result'] = 'skipped: SPECTATE_CHARACTER=0'
+    pops_before = spectate()['pops']
+
     # Watch again, then send B beyond the relay's 200 m leave radius. A refusal now, after a pushed first watch, fails.
     try: s = watch('range_watch')
     except Refused: g.require('range_watch_stack_route', False)
@@ -179,7 +232,7 @@ try:
     s = until(stopped, 15); g.require('range_releases_input', s)
     report['range_stop'] = s
     check('range_stopped_on_target_loss', s['last_reason'] in LOSS and not s['camera_overridden'])
-    check('range_popped', s['pops'] == 2 and s['pop_skipped'] == 0)
+    check('range_popped', s['pops'] == pops_before + 1 and s['pop_skipped'] == 0)
     report['range_stack'], depth, top = stack_back(before, original)
     check('range_stack_depth_restored', depth); check('range_stack_top_restored', top)
     restored = g.read(0, 'camera'); report['camera_after_range'] = restored
