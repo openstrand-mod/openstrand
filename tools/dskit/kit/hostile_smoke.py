@@ -47,6 +47,17 @@ score    both walk the race by `puppet.ride goto` in 8 m hops (no teleport for a
          with `score` whose `ms` is the row's `ms`; `puppet.job board` on s0: `JOB board score {...}` in its log.
 rules    after the end: a second job file on s0 alone (the same line, `"pvp": null`), `load norules hostile`,
          `puppet.job battery`: `JOB hostile battery not sent: action disabled by this job` (a soft step only).
+gunfire  (opt in: `HOSTILE_PARTS=gunfire` or `shove,gunfire`; never part of `all`; the outdoor rifle save `full manualsave16` of the
+         held smoke, both copies with `shot_sync`, `hostile_damage=full`, the server with `hostile_damage=full`) after the shove
+         steps, while the race runs: s0 draws the rifle (the held smoke's pad) and fires a first burst; s1 is moved onto the
+         measured line of fire 2.5 m ahead of the muzzle; s0 fires bursts at it. Read: s0 `SHOTAIM on:` and
+         `SHOTAIM re-aimed at ID (the camera ray passes it at A m; the game's round met it at B m, C m apart): turned D deg onto the
+         body` (or the verdict that left the round alone), its `SHOTS ...; aim re-aimed N not at a body ...` counters; s1's
+         `on our Sam dropped N`, its blood (`bossprobe_read.py actors 1`: porter_blood) and stamina (ui_game.py) before and after.
+         Checks: gunfire_fired, aim_on_s0, reaimed_at_s1, stamina_untouched_s1 (replayed gunfire costs no stamina); the report's
+         blood_lowered_s1 is soft (rounds that reach the gear he carries lower nothing). A re-aim line with `not along the camera`
+         for every round means the camera's forward row is not the one the mod reads; no `SHOTAIM` line at all, or `no camera`,
+         means the camera block was never read.
 Every new check is a named check in the report with the lines it read in its step. When the run fails, `last_lines`
 keeps the last 60 JOB/HOSTILE lines of each copy.
 """
@@ -62,6 +73,12 @@ from feature_smoke import entry
 
 # ---- game-free: the parts, what the mod's lines say, what the rules allow (tests/test_hostile_smoke.py) ----
 PARTS = ('shove', 'battery', 'score', 'rules')
+OPT_IN = ('gunfire',)                      # parts that `all` does not run (a different save and server rule)
+GUN_BASELINE = ('full', '--only', 'manualsave16')   # the held smoke's outdoor rifle save
+GUN_DRAW = ['key 1 1000', 'key 1 2000 mouse -3000 2400', 'key 1+LMB 300 mouse -3000 2400', 'key 1 300 mouse -3000 2400', 'wait 1500']
+GUN_FIRST = ['key R 500', 'wait 1800', 'key RMB 1200 mouse 0 -280', 'key RMB+LMB 2400', 'key RMB 400', 'wait 500']
+GUN_BURSTS = [['key R 500', 'wait 2500', 'key RMB 1200 mouse 0 150', 'key RMB+LMB 1500', 'key RMB 400', 'wait 500'] for _ in range(3)]
+GUN_TARGET_M = 2.5
 ACCOUNTS = ('hostsam', 'visitsam')
 PVP = {'actions': ['shove', 'battery'], 'friendly_fire': False}
 IMMUNE_S, SHOVE_EVERY_S = 10, 1.5          # hostile.h: ImmuneMs, ShoveEveryMs
@@ -70,13 +87,13 @@ HOP_M = 8                                  # a goto this far is no teleport for 
 
 
 def parts(env=None):
-    """HOSTILE_PARTS: `all` (default) or names from PARTS (commas or spaces); the shove always runs. ValueError names
-    an unknown part."""
+    """HOSTILE_PARTS: `all` (default: PARTS, not the OPT_IN ones) or names from PARTS and OPT_IN (commas or spaces); the
+    shove always runs. ValueError names an unknown part."""
     words = (os.environ if env is None else env).get('HOSTILE_PARTS', 'all').replace(',', ' ').split()
     if not words or words == ['all']: return PARTS
-    unknown = [w for w in words if w not in PARTS]
-    if unknown: raise ValueError(f"HOSTILE_PARTS: unknown part {', '.join(unknown)} (parts: {', '.join(PARTS)}, or all)")
-    return tuple(p for p in PARTS if p == 'shove' or p in words)
+    unknown = [w for w in words if w not in PARTS + OPT_IN]
+    if unknown: raise ValueError(f"HOSTILE_PARTS: unknown part {', '.join(unknown)} (parts: {', '.join(PARTS + OPT_IN)}, or all)")
+    return tuple(p for p in PARTS + OPT_IN if p == 'shove' or p in words)
 
 
 def served(chosen):
@@ -188,6 +205,56 @@ def last_lines(text, count=60):
     return [l for l in text.splitlines() if l.startswith(('JOB', 'HOSTILE'))][-count:]
 
 
+def line_of_fire(cap, metres=GUN_TARGET_M):
+    """The place METRES in front of a captured shot's muzzle, level with it, as game-axes numbers (held_smoke.in_line_of_fire)."""
+    x, y, z = cap['origin']; dx, dy, _ = cap['dir']; flat = math.hypot(dx, dy)
+    if flat < .5: raise ValueError('the shot does not go along the ground')
+    return [round(v, 2) for v in (x + dx / flat * metres, y + dy / flat * metres, z)]
+
+
+AIM_LINE = re.compile(r"^SHOTAIM (re-aimed|not at a body|the game aimed nearer|not along the camera|too big a change) at (\d+) "
+                      r"\(the camera ray passes it at (-?[\d.]+) m; the game's round met it at (-?[\d.]+) m, (-?[\d.]+) m apart\)"
+                      r"(?:: turned (-?[\d.]+) deg onto the body)?\s*$", re.M)
+AIM_COUNTS = re.compile(r'^SHOTS sent .*; aim re-aimed (\d+) not at a body (\d+) nearer (\d+) not along camera (\d+) too big (\d+) '
+                        r'stale (\d+) no camera (\d+)', re.M)
+SAM_DROPPED = re.compile(r'^SHOTS sent .*, on our Sam dropped (\d+)', re.M)
+
+
+def aim_lines(text):
+    """The `SHOTAIM <verdict> at ID (...)` lines of a mod log as dicts (verdict, target, along, meet, gap, degrees)."""
+    return [dict(verdict=m.group(1), target=int(m.group(2)), along=float(m.group(3)), meet=float(m.group(4)), gap=float(m.group(5)),
+                 degrees=float(m.group(6)) if m.group(6) else None) for m in AIM_LINE.finditer(text or '')]
+
+
+def aim_state(text):
+    """The last `SHOTAIM on|off` line: 'on', 'on, no camera', 'off' or None (never logged)."""
+    rows = re.findall(r'^SHOTAIM (on: |on, but no camera read yet|off)', text or '', re.M)
+    return None if not rows else {'on: ': 'on', 'off': 'off'}.get(rows[-1], 'on, no camera')
+
+
+def aim_counts(text):
+    """The last `SHOTS ...; aim re-aimed N not at a body ...` counters as a dict, or None."""
+    rows = AIM_COUNTS.findall(text or '')
+    return dict(zip(('re_aimed', 'not_at_body', 'nearer', 'not_along_camera', 'too_big', 'stale', 'no_camera'), map(int, rows[-1]))) if rows else None
+
+
+def reaimed(text):
+    """The re-aim lines of a log: those that turned a round onto a body (fixed) and those that left it alone (left)."""
+    rows = aim_lines(text)
+    return dict(fixed=[r for r in rows if r['verdict'] == 're-aimed'], left=[r for r in rows if r['verdict'] != 're-aimed'])
+
+
+def blood_of(read):
+    """The porter's blood value from a `bossprobe_read.py actors` read, or None."""
+    v = ((read or {}).get('porter_blood') or {}).get('value')
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def blood_lowered(before, after):
+    """Blood read twice (numbers or None): True when it fell by more than a read's noise, None when one is missing."""
+    return None if before is None or after is None else after < before - .01
+
+
 def plan_extra():
     try: chosen = parts()
     except ValueError as e: return dict(parts_error=str(e))
@@ -198,10 +265,12 @@ def plan_extra():
 entry('hostile', __doc__, __file__, extra=plan_extra)
 from group_live import Live
 from group_play_smoke import GroupRun, until
+from shots_align import shotcaps
 
 try: PART = parts()
 except ValueError as e: sys.exit(str(e))
 SERVED, HITS = served(PART), hits(PART)
+GUNFIRE = 'gunfire' in PART
 
 g = GroupRun('hostile', sys.argv[1], 47997)
 runtime, mods, originals = g.runtime, g.mods, g.originals
@@ -218,6 +287,7 @@ def http(method, path, body=None, token=''):
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='message', hostile=True)
+    if GUNFIRE: c.update(shot_sync=True, hostile_damage='full')
     for key in ('job', 'job_mode', 'job_token', 'strandbox', 'strandbox_key', 'hostile_key', 'test_mode', 'debug_menu'):
         c.pop(key, None)
     if SERVED:   # called by setup once the server listens: a job token (may publish) for this copy's account
@@ -288,7 +358,8 @@ def command(slot, *words, wait=6, text=None):
 
 
 try:
-    g.setup(configure, policy_sets=('hostile=on',))
+    g.setup(configure, policy_sets=('hostile=on', *(('hostile_damage=full',) if GUNFIRE else ())),
+            baseline=GUN_BASELINE if GUNFIRE else ('ep3-28h',))
     g.require('jobs_on', until(lambda: all('JOBS on' in g.log(s) for s in (0, 1)), 60, 2))
     g.together()
     a, b = g.place(0), g.place(1)
@@ -441,6 +512,42 @@ try:
         check('board_rows_carry_score', judged['carry'] and judged['scores'])
         check('board_score_ms_is_row_ms', judged['ms'])
         check('mod_board_score_logged', has_ms(mod_score))
+    if GUNFIRE:
+        # Gunfire at the other body in the running race (shot-sync.md, "Shots at other players"): s0 fires, s1 stands on the line.
+        def pad(slot, lines):
+            mark = len(g.log(slot)); ds(slot, 'pad', *lines)
+            m = until(lambda: re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(slot)[mark:]), 60)
+            return m.group(0) if m else 'no PAD line in 60 s'
+        def health(slot):
+            try: return runtime.reader(slot, 'bossprobe_read.py', 'actors', '1')
+            except Exception as e: return {'error': str(e)[-200:]}
+        marks = [len(g.log(s)) for s in (0, 1)]
+        drawn = pad(0, GUN_DRAW); first = pad(0, GUN_FIRST)
+        caps = shotcaps(g.log(0)[marks[0]:])
+        aimed, moved = bool(caps), False
+        if aimed:
+            at = line_of_fire(caps[min(caps)]); report['gunfire_target_at'] = at
+            moved = g.goto(1, *at); time.sleep(8)   # his place reaches s0, and he stands
+        until(lambda: aim_state(g.log(0)[marks[0]:]) == 'on', 15, .5)
+        state = aim_state(g.log(0)[marks[0]:])
+        blood0, stamina0 = health(1), gauges(1).get('stamina')
+        lowered, bursts = None, []
+        for burst in GUN_BURSTS:
+            bursts.append(pad(0, burst)); time.sleep(2)
+            lowered = blood_lowered(blood_of(blood0), blood_of(health(1)))
+            if lowered: break
+        blood1, stamina1 = health(1), gauges(1).get('stamina')
+        shots0, shots1 = g.log(0)[marks[0]:], g.log(1)[marks[1]:]
+        seen = reaimed(shots0)
+        step('gunfire', drawn=drawn, first_burst=first, bursts=bursts, state=state, aim_lines=(seen['fixed'] + seen['left'])[-12:],
+             aim_counts=aim_counts(shots0), victim_dropped=SAM_DROPPED.findall(shots1)[-1:] or None, blood_before=blood_of(blood0),
+             blood_after=blood_of(blood1), stamina_before=stamina0, stamina_after=stamina1,
+             ok_fired=aimed, ok_moved=moved, ok_aim_on=state == 'on', ok_reaimed=bool(seen['fixed']), ok_stamina=not_lower(stamina0, stamina1))
+        check('gunfire_fired', aimed)
+        check('aim_on_s0', state == 'on')
+        check('reaimed_at_s1', bool(seen['fixed']))
+        check('stamina_untouched_s1', not_lower(stamina0, stamina1))
+        report['blood_lowered_s1'] = lowered   # soft: rounds that reach the gear he carries lower nothing
     for slot in (0, 1):
         command(slot, 'abandon', wait=2); command(slot, 'unload', wait=2)
     step('end', jobs=[job(s) for s in (0, 1)], ok_unloaded=all(job(s).get('on') is False for s in (0, 1)))
