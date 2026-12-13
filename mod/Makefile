@@ -60,6 +60,8 @@ SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 SRC += delivery.cpp shelfmove.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
+SRC += animpose.cpp charfit.cpp
+HEADERS += animpose.h charfit.h
 HEADERS += earlyfinish.h
 SRC += mod_runtime_storystate.cpp
 HEADERS += ../world/storystate.h
@@ -2311,6 +2313,18 @@ charfit-test: build/charfit-test
 	python3 -B mutants.py --sources "$(CHARFIT_SRC)" --prefix build/mutant-charfit- $(CHARFIT_MUTANTS) && echo KILLED $(words $(CHARFIT_MUTANTS)) charfit mutants
 .PHONY: charfit-test
 test: charfit-test
+
+# The SkinnedModel animate hook (animpose.h): the detour writes only registered, checked models; removal drains; forced
+# updates only when stale and awake; the install refuses a changed pin.
+ANIMPOSE_SRC = animpose_test.cpp animpose.cpp skeleton.cpp enemypose.cpp charfit.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
+ANIMPOSE_MUTANTS = ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN
+build/animpose-test: $(ANIMPOSE_SRC) animpose.h charfit.h skeleton.h enemypose.h codepatch.h codepatch_fake.h codepins.h | build
+	$(CXX) $(FLAGS) $(ANIMPOSE_SRC) -o $@
+animpose-test: build/animpose-test
+	./build/animpose-test
+	python3 -B mutants.py --sources "$(ANIMPOSE_SRC)" --prefix build/mutant-animpose- $(ANIMPOSE_MUTANTS) && echo KILLED $(words $(ANIMPOSE_MUTANTS)) animpose mutants
+.PHONY: animpose-test
+test: animpose-test
 
 # Pure BT identity, perception arbitration and ACT section 7. No runtime binding.
 BT_IDENTITY_SRC = bt_identity_test.cpp bt_identity.cpp

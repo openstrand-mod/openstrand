@@ -278,8 +278,16 @@ joints of his body (`skeleton.h`).
   The pose is written by the body's pose handlers on the game's animation workers ([posehook.h](../../../mod/posehook.h)),
   from a board of its own, as the enemy pose stream writes a puppet's. It fades in over 150 ms, holds the last pose
   300 ms when samples stop, then fades back to the body's own animation over 250 ms. Photo Mode keeps the pose shown.
+- **Bodies without pose handlers.** The game's resident double has none, so for it the pose is written inside one detour
+  on the game's SkinnedModel animate function ([animpose.h](../../../mod/animpose.h)): after the game poses a registered
+  body, the detour writes the pose over its local joints (rotations of the joints the pose sets, the hips scaled by the
+  body's fit ratio) and runs the game's own model-matrix and bounds steps for it. It is installed once at start-up when
+  `partner_skeleton` is on (`skeleton_backend` auto or animate), after every pinned byte matches this build; on any
+  difference it stays out (`SKELETON animate hook not installed: ...`) and the bodies keep their controls. A body the
+  game stops animating is updated by the mod after `character_force_ms`, only while the porter is awake. The table
+  holds `animpose_slots` bodies; more keep their controls. Ported with permission from Stranded Together.
 - **Log.** `SKELETON this porter's pose goes out: N joints (layout ...)` once per skeleton; every 30 s `SKELETON poses
-  sent ... shown ... mismatched ... refused ...`. Lab: `skeleton_log` adds `SKELPOSE` lines (this porter's and each
+  sent ... shown ... mismatched ... refused ...` (with the hook up it ends with `animate: bodies, writes, refused by check, forced, game updates, table full`). Lab: `skeleton_log` adds `SKELPOSE` lines (this porter's and each
   body's joint rotations every 200 ms) and the command file `puppet.skeleton off|on` (with the run stamp) makes the
   bodies show their controls alone or their poses again.
 

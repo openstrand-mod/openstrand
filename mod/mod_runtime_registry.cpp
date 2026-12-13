@@ -10,6 +10,8 @@
 #include "runtime_spawnreg.h"
 #include "runtime_arena.h"
 #include "codepatch.h"
+#include "animpose.h"
+#include "charfit.h"
 #include "gamelayout.h"
 
 namespace mod_runtime {
@@ -1215,6 +1217,8 @@ namespace mod_runtime {
         skeletonDrop();
         for(int i=0;i<200&&(!animState->poseLeft.empty()||skeletonLeft());++i){poseRetry(mod::nowMs());skeletonRetry(mod::nowMs());if(!animState->poseLeft.empty()||skeletonLeft())std::this_thread::sleep_for(std::chrono::milliseconds(1));}   // a worker holds an entity's lock for the length of a dispatch
         if(!animState->poseLeft.empty()||skeletonLeft())fail("an entity's pose handlers are still wrapped (a worker holds its lock)");
+        if(auto* h=mod::animpose::hook()){for(int i=0;i<50&&h->busy();++i)std::this_thread::sleep_for(std::chrono::milliseconds(1));if(h->busy())fail("a worker is still inside the animate hook");}
+        mod::animpose::uninstall();
         mod::posehook::callback(nullptr);
         mod::animmsg::watch({});
         // Every code patch and slot still in place (the MULE hit and animation message wraps, the knowledge pause, and
@@ -1337,10 +1341,21 @@ namespace mod_runtime {
         mod::posehook::tick(uint32_t(now));}
     void Runtime::skeletonDrop(){
         auto& st=*animState;const uint64_t now=mod::nowMs();
-        for(auto& [id,b]:st.skelBodies)if(b.at.entity){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({id,b.at});}
+        for(auto& [id,b]:st.skelBodies){
+            if(b.at.entity){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({id,b.at});}
+            if(b.animModel){if(b.animEntity)skeletonBoard().clear(b.animEntity);skeletonAnimDrop(b.animModel);}}
         st.skelBodies.clear();skeletonRetry(now);}
+    void Runtime::skeletonAnimDrop(uint64_t model){
+        auto* h=mod::animpose::hook();if(!model||!h)return;
+        if(!h->remove(model))animState->animLeft.insert(model);}   // a detour is inside: its entity must not go yet (asked again each tick)
     void Runtime::skeletonShow(uint64_t now){
         auto& st=*animState;
+        if(config.partnerSkeleton&&sampler&&!st.animTried&&config.skeletonBackend!="handlers"){   // once, at start-up: the detour is never put in mid-game
+            st.animTried=true;
+            mod::animpose::configure(config.animposeSlots,&skeletonBoard());
+            const auto why=mod::animpose::install(*sampler);
+            if(why.empty()){st.animUp=true;note(("SKELETON animate hook installed (table of "+std::to_string(config.animposeSlots)+" bodies, forced update after "+std::to_string(config.characterForceMs)+" ms)\n").c_str());}
+            else if(why!="Windows only")note(("SKELETON animate hook not installed: "+why+"; bodies without pose handlers keep their controls\n").c_str());}
         if(!config.partnerSkeleton||!sampler||!otherBodies){if(!st.skelBodies.empty())skeletonDrop();else if(!st.skelLeft.empty())skeletonRetry(now);return;}
         // Lab: `puppet.skeleton off|on` (this run's stamp): the bodies fade back to their controls alone, or show the poses again.
         if(!modFolder.empty()&&now>=st.skelCommandAt+250){st.skelCommandAt=now;const auto command=modFolder/"puppet.skeleton";
@@ -1354,15 +1369,21 @@ namespace mod_runtime {
         for(const auto& w:othersState->othersPlan.wants){
             const uint64_t e=otherBodies->entity(w.key);if(!e)continue;
             auto& b=st.skelBodies[w.key];
-            if(b.at.entity&&b.at.entity!=e){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({w.key,b.at});b=Runtime::EnemyAnimState::SkelBody{};}   // another body for this player
+            if((b.at.entity&&b.at.entity!=e)||(b.animModel&&b.animEntity!=e)){   // another body for this player
+                if(b.at.entity){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({w.key,b.at});}
+                if(b.animModel){skeletonBoard().clear(b.animEntity);skeletonAnimDrop(b.animModel);}
+                b=Runtime::EnemyAnimState::SkelBody{};}
             wanted.insert(w.key);
             if(w.freeze)continue;   // Photo Mode: the body keeps the pose it shows
             if(!w.goal){skeletonBoard().clear(e);b.fade.reset();b.last.reset();continue;}   // hidden
             mod::posehook::callback(&poseApply);
-            std::string why;const size_t n=mod::posehook::attach(sampler->base,e,why);   // each tick: handlers come and go
-            if(!n){if(why!=st.skelWhy&&why!="Windows only"){st.skelWhy=why;note(("SKELETON a body's pose is left to its controls: "+why+"\n").c_str());}
+            std::string why;const size_t n=config.skeletonBackend=="animate"?0:mod::posehook::attach(sampler->base,e,why);   // each tick: handlers come and go
+            // No pose handlers (the resident double, a cutscene actor): the animate hook poses it when it is installed (animpose.h).
+            bool viaAnimate=false;
+            if(!n&&st.animUp&&config.skeletonBackend!="handlers")viaAnimate=skeletonAnimRegister(w.key,e,b.animModel,b.animEntity,b.animTryAt,now);
+            if(!n&&!viaAnimate){if(why!=st.skelWhy&&why!="Windows only"){st.skelWhy=why;note(("SKELETON a body's pose is left to its controls: "+why+"\n").c_str());}
                 skeletonBoard().clear(e);continue;}
-            if(!b.at.entity){b.at.entity=e;uint64_t vt=0;if(sampler->read(e,&vt,8))b.at.vtable=vt;}
+            if(n&&!b.at.entity){b.at.entity=e;uint64_t vt=0;if(sampler->read(e,&vt,8))b.at.vtable=vt;}
             bool have=false;
             const auto s=by.find(w.key);
             if(!st.skelLabOff&&s!=by.end()&&s->second->animation&&!s->second->animation->animation.pose.empty()){
@@ -1390,11 +1411,35 @@ namespace mod_runtime {
         for(auto it=st.skelBodies.begin();it!=st.skelBodies.end();){
             if(wanted.count(it->first)){++it;continue;}
             if(it->second.at.entity){skeletonBoard().clear(it->second.at.entity);st.skelLeft.push_back({it->first,it->second.at});}
+            if(it->second.animModel){skeletonBoard().clear(it->second.animEntity);skeletonAnimDrop(it->second.animModel);}
             it=st.skelBodies.erase(it);}
+        if(auto* h=mod::animpose::hook()){
+            if(!st.animLeft.empty()&&h->busy()==0)st.animLeft.clear();   // every detour that was inside has left
+            if(st.animUp)h->tick(now,skelAwake,config.characterForceMs);}   // the game stopped animating a body: update it ourselves (only while the porter is awake)
         skeletonRetry(now);
         if(now>=st.skelNoteAt+30000&&(st.skelSaid||st.skelShown||st.skelMismatch||st.skelRefused)){st.skelNoteAt=now;std::ostringstream o;
             o<<"SKELETON poses sent "<<st.skelSaid<<" (no room "<<st.skelNoRoom<<", unreadable "<<st.skelUnreadable<<"), shown "<<st.skelShown<<", bodies "<<st.skelBodies.size()
-             <<", mismatched "<<st.skelMismatch<<", refused "<<st.skelRefused<<", pose calls "<<mod::posehook::stats().calls.load()<<"\n";note(o.str().c_str());}}
+             <<", mismatched "<<st.skelMismatch<<", refused "<<st.skelRefused<<", pose calls "<<mod::posehook::stats().calls.load();
+            if(const auto* h=mod::animpose::hook();h&&st.animUp){const auto c=h->counters();
+                o<<", animate: bodies "<<c.registered<<", writes "<<c.writes<<", refused by check "<<c.refusedCheck<<" (no whole pose "<<c.refusedPose<<", unreadable "<<c.unreadable<<"), forced "<<c.forced
+                 <<", game updates "<<c.gameUpdates<<", table full "<<c.overflow<<", drain timeouts "<<c.drainTimeouts;}
+            o<<"\n";note(o.str().c_str());}}
+    // Registers a body without pose handlers with the animate hook (animpose.h); true when it is in the table. Its own skeleton is
+    // the pose's (the resident double runs on Sam's), so the rig is the identity and the fit ratio 1 (charfit.h).
+    bool Runtime::skeletonAnimRegister(uint64_t player,uint64_t entity,uint64_t& animModel,uint64_t& animEntity,uint64_t& tryAt,uint64_t now){
+        auto* h=mod::animpose::hook();if(!h||!sampler)return false;
+        uint64_t model=0,sk=0;int32_t k=0;
+        const auto* shape=poseShape(entity);
+        if(!shape||!sampler->read(entity+mod::game::Entity::Model,&model,8)||!model||!sampler->read(model+0x250,&k,4)||k<0||k>1||!sampler->read(model+0x190+0x70ull*uint64_t(k),&sk,8)||!sk)return false;
+        if(animModel==model&&animEntity==entity&&h->has(model))return true;
+        if(now<tryAt)return false;
+        if(animModel&&animModel!=model){skeletonAnimDrop(animModel);animModel=0;}
+        mod::animpose::Registration r;r.entity=entity;r.model=model;r.skeleton=sk;r.joints=shape->joints;
+        r.rig=mod::animpose::identityRig(shape->joints);r.fit=mod::charfit::computeFit({},r.rig,mod::charfit::Params{},true);
+        if(!h->add(r)){tryAt=now+1000;
+            if(!animState->animOverflowTold){animState->animOverflowTold=true;std::ostringstream o;o<<"SKELETON player "<<player<<"'s body could not be put in the animate hook's table (it holds "<<h->slots()<<"): his controls alone move it\n";note(o.str().c_str());}
+            return false;}
+        animModel=model;animEntity=entity;return true;}
     // ---- The BT probe (btprobe.h; lab) -----------------------------------------------------------------------------------------
     void Runtime::tickBtProbe(bool gameContext){
         if(!gameContext||!sampler||!config.puppetProbe)return;

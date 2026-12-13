@@ -76,6 +76,9 @@ struct Config {
     unsigned passengerKey=0x4a;      // with others_vehicles: next to another player's truck this key gets on and off (passenger.h); 0: off
     bool partnerAnimation=true;      // partner_animation: the other players' own animation controls on their bodies (controls.h)
     bool partnerSkeleton=true;       // partner_skeleton: each player's whole final skeleton pose in his animation sample, written over his body's joints (skeleton.h); needs partner_animation
+    std::string skeletonBackend="auto";   // skeleton_backend: auto (the pose handlers where the body has them, else the animate hook), handlers, animate (animpose.h)
+    unsigned animposeSlots=64;       // animpose_slots: bodies the animate hook can pose at once (1..512); more keep their controls
+    unsigned characterForceMs=100;   // character_force_ms: a body the game has not animated for this long is updated by the mod (10..5000)
     bool skeletonLog=false;          // lab skeleton_log: this porter's and every body's joint rotations in the log every 200 ms (kit skeleton comparison)
     bool recordAnimation=false;      // lab: every animation sample sent also goes into the presence log (coop-swarm --replay --with-animation)
     bool partnerPoses=true;          // partner_poses: a downed or caught player in the game's own collapse and BT-drag poses (double.h DeadPoseBit); false: laid flat
