@@ -311,7 +311,9 @@ def run():
     def configure(c, slot):
         # Both copies run the feature; only the visitor needs the setter (apply) to follow. The shipped defaults are
         # untouched: this is the run's own config, as every group smoke writes one.
-        c.update(order_hide=True, order_hide_apply=True, story_shared=True, strand_notices=True)
+        # One shared story as the launcher writes it in a group: story_shared, and share_story_cases (with the server's story_cases
+        # `players` the player's own case sharing decides whether story orders are shared: mod storymode.h).
+        c.update(order_hide=True, order_hide_apply=True, story_shared=True, share_story_cases=True, strand_notices=True)
 
     def pump(slot):
         texts[slot] = live.log(slot)
