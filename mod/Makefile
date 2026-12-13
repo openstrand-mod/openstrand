@@ -2301,6 +2301,17 @@ skeleton-test: build/skeleton-test
 .PHONY: skeleton-test
 test: skeleton-test
 
+# The retargeting maths of character bodies (charfit.h): latch, fit (hips ratio, leg check, clamp), pose write.
+CHARFIT_SRC = charfit_test.cpp charfit.cpp
+CHARFIT_MUTANTS = CHARFIT_LEG_CHECK_OFF CHARFIT_NO_CLAMP CHARFIT_ROOT_WRITTEN CHARFIT_SCALE_WRITTEN CHARFIT_HIPS_UNSCALED CHARFIT_LATCH_ONE_FRAME
+build/charfit-test: $(CHARFIT_SRC) charfit.h skeleton.h enemypose.h | build
+	$(CXX) $(FLAGS) $(CHARFIT_SRC) skeleton.cpp enemypose.cpp ../core/core.cpp -o $@
+charfit-test: build/charfit-test
+	./build/charfit-test
+	python3 -B mutants.py --sources "$(CHARFIT_SRC)" --prefix build/mutant-charfit- $(CHARFIT_MUTANTS) && echo KILLED $(words $(CHARFIT_MUTANTS)) charfit mutants
+.PHONY: charfit-test
+test: charfit-test
+
 # Pure BT identity, perception arbitration and ACT section 7. No runtime binding.
 BT_IDENTITY_SRC = bt_identity_test.cpp bt_identity.cpp
 BT_IDENTITY_MUTANTS = BT_ID_TRUNCATE BT_ID_REVISION BT_ID_COLLISION BT_ID_ABSENT_DEAD BT_ID_KEY BT_ID_VALID BT_ID_PEER
