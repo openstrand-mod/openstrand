@@ -12,7 +12,6 @@ Most of it was checked in two or three game copies on one PC only; each item say
 
 ### Added
 
-- **Character choice (`my_character`) — PLACEHOLDER: filled in when the feature lands.**
 - **Story bosses together: one boss for everyone (Experimental; `group_bosses`, on in group play; New — please test):**
   Cliff and Higgs, and the catchers of the Boss Battle fights, are now one boss. One game runs the boss (the player
   nearest to it); in every other game the boss follows it, in the same place, frozen to the owner's moves, with the
