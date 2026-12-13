@@ -26,7 +26,7 @@ uses each player's own setting; any other value applies to everyone.
 
 | Value | A cutscene is skipped for the whole group when |
 |---|---|
-| `each` | never by a vote: each player skips for himself, as without this feature (the player default). It only means nobody votes: the cutscene is still read, so [cutscene follow](cutscene-follow.md) works under it (`tickMode` in `cutscenevote.h`; a server whose rule is `each` is another matter: it drops the plans) |
+| `each` | never by a vote: each player skips for themselves, as without this feature (the player default). It only means nobody votes: the cutscene is still read, so [cutscene follow](cutscene-follow.md) works under it (`tickMode` in `cutscenevote.h`; a server whose rule is `each` is another matter: it drops the plans) |
 | `majority` | more than half of the players in it voted to skip |
 | `all` | every player in it voted to skip |
 | `host` | the host voted to skip; if the host is not in it, more than half voted |
@@ -35,10 +35,10 @@ uses each player's own setting; any other value applies to everyone.
 - A vote can be taken back until the group has decided.
 - A player who leaves the cutscene, disconnects or is not heard for 45 s is taken out of the count.
 - When the required number is reached, every player in the group skips, including those who did not vote.
-- A player who enters a cutscene the group has already decided skips at once if his rule is the rule that decided it.
-  He never counts as a vote for the others.
+- A player who enters a cutscene the group has already decided skips at once if their rule is the rule that decided it.
+  They never count as a vote for the others.
 - `cutscene_vote_seconds` (10 to 120, default 60) is how long a vote waits. When it has run out the vote is withdrawn
-  and the player's own skip works, for him alone.
+  and the player's own skip works, for them alone.
 - Players whose rule is `each` say nothing and are not counted.
 
 ## Who is in the group
@@ -46,7 +46,7 @@ uses each player's own setting; any other value applies to everyone.
 A group is the players whose game is in the same cutscene (the 62-bit key of the game's id for it) and who entered it
 within `cutscene_window_seconds` (default 120) of each other. Consecutive entry times closer than the window form one
 group; every player computes the same group from the same events. A player in another cutscene, or in this one outside
-the window, or in an earlier viewing of it, is not in the group and his votes count for nothing. A cutscene that the
+the window, or in an earlier viewing of it, is not in the group and their votes count for nothing. A cutscene that the
 game does not let the player skip is not voted on and is never in a group.
 
 Personal death, faint and return scenes are never entered into the group. While the game state has
@@ -63,12 +63,12 @@ Each guarantee has a test and a mutant ([Tests](#tests)).
 
 | Guarantee | What happens |
 |---|---|
-| Holding skip for 3 s | The glue reports the held input separately; after 3 s the game's skip is triggered for this player alone, under every rule. He leaves without a vote. |
+| Holding skip for 3 s | The glue reports the held input separately; after 3 s the game's skip is triggered for this player alone, under every rule. They leave without a vote. |
 | Lost server connection | When the glue says the connection is lost, or nothing was heard for 15 s, the rule is `each`: the game's own skip works. |
 | Refused skip | The planner permits three requests; the game adapter caps native attempts at two per occurrence. After failure the player's own skip works. |
 | Vote expiry | After `cutscene_vote_seconds` the vote runs out; the player's own skip works. |
 | Cutscene end | Leaving the cutscene clears its votes; seeing it again starts a new generation and counts nobody from the earlier viewing. |
-| Alone | A player with nobody else in the group has his own skip at once. |
+| Alone | A player with nobody else in the group has their own skip at once. |
 | Disconnects | A player not heard for 45 s, or named gone by the glue, leaves the count. |
 
 ## The planner
@@ -79,7 +79,7 @@ Each guarantee has a test and a mutant ([Tests](#tests)).
 |---|---|
 | `Vote::enter(id,kind,skippable,now)` | The game enters a cutscene. `id` is the 64-bit hash of the game's identity for it; `kind` is movie, realtime or acting. Entering another cutscene leaves the first. |
 | `Vote::leave(id,why,now)` | The game leaves it (ended or skipped). |
-| `Vote::vote(id,skip,now)` | The player pressed skip (true) or took his vote back (false). Ignored for a cutscene this game is not in. |
+| `Vote::vote(id,skip,now)` | The player pressed skip (true) or took their vote back (false). Ignored for a cutscene this game is not in. |
 | `Vote::holdSkip(down,now)` | The separate hold-to-skip input is down or up. Held for 3 s it skips alone. |
 | `Vote::ready(id,view,now)` | Optional: `Go` or `Wait` before a cutscene may start ([Ready phase](#ready-phase)). |
 | `Vote::hear(answer,now)` | The server's events, as read by the courier. |

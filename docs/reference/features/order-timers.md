@@ -41,8 +41,8 @@ itself, skipped the write and the hold below could never run.
 `ordertimers.h` `decide` for a follower's running timer with the same limit as the authority's (read with its age, counted on):
 
 - more than 0.5 s off: set to the authority's time;
-- within 2 s of the authority's end and ahead of him: brought back (hold), so it cannot post the order's end first;
-- behind him near his end, or in step, or the game is already changing the timer (pause, stand-by or end asked): left alone.
+- within 2 s of the authority's end and ahead of them: brought back (hold), so it cannot post the order's end first;
+- behind them near their end, or in step, or the game is already changing the timer (pause, stand-by or end asked): left alone.
 
 At most one write per timer per 5 s. The first write of a timer tells the player in the info log. No code of the game is patched:
 the hold is the same `SetCurTime` call, made while the authority still has time.
@@ -137,7 +137,7 @@ With two players on one group server in one order that has a timer (a timed deli
 2. The leader starts the order; the follower joins it; the follower's countdown reads the leader's within 1 s of when it started.
 3. Pause the leader's timer with the game's pause (or an order step that pauses it): the follower's does not advance on its own beyond the authority's.
 4. Make the follower's timer run ahead (the lab's `SetCurTime`): the next second it is set back; nothing ends the order in the follower's game while the leader has time.
-5. The leader's time runs out: the order fails in both games (the follower's timer ends with his, not before).
+5. The leader's time runs out: the order fails in both games (the follower's timer ends with their, not before).
 6. A timer of an order done alone is not touched; a standard order's is not said either.
 
 ## The mission start probe (lab)

@@ -194,8 +194,8 @@ key never leaves the server. The launcher's **Server owner** window only manages
 
 - **`rotate-key`:** the old invite stops working at once. Players keep their keys, builds and choices; everyone needs
   the new invite.
-- **`kick`:** ends the player's game session, sign-in ticket, relay token and notice token at once; he is off the
-  relay at the next tick. He can come back by starting again from his launcher.
+- **`kick`:** ends the player's game session, sign-in ticket, relay token and notice token at once; they are off the
+  relay at the next tick. They can come back by starting again from their launcher.
 - **`ban`:** a kick, and while it holds no sign-in, no ticket, no relay token and no launcher call but reading the
   rules (`403`).
 - **`backup`:** the file holds the players' keys and passes: keep it private.

@@ -19,8 +19,8 @@ An order is shared by the players who were there when it was taken (`grouporders
   starts a **party**: the start is said to the server ([Orders taken together](../server-api.md#world-events)) with a fresh
   party number and where the porter stands. An order under way when the game loads starts none.
 - A game whose porter stands within 30 m of that place, within two minutes of the start, with the same order available
-  in his own world, takes it on too with the game's own start request and is in that
-  party; the game makes his own cargo for it. The info log says "A porter here took this order: it is under way for you
+  in their own world, takes it on too with the game's own start request and is in that
+  party; the game makes their own cargo for it. The info log says "A porter here took this order: it is under way for you
   too. Give it up to go alone." A start the game does not show within 15 s is dropped.
 - A unit anyone of the party hands in is marked delivered in the others' games (the row's packed word and the cargo's two condition values, then its state; only a row still not delivered),
   and their copy of that cargo lying in the world is removed (never one on a porter).

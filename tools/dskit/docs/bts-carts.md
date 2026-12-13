@@ -36,7 +36,7 @@ Per place:
 1. Wait until the UI state is the world with nothing over it. `AUTO in game` comes during the load, and a first goto sent
    then is refused.
 2. `puppet.ride goto` (retried up to three times, `goto_answers`), then `SPAWNPROBE_SETTLE` s (20).
-3. Where he landed (`muleat 1`), then `spawners_read.py --json` and, unless `SPAWNPROBE_PATHS=0`, `--json --paths`
+3. Where they landed (`muleat 1`), then `spawners_read.py --json` and, unless `SPAWNPROBE_PATHS=0`, `--json --paths`
    (`SPAWNPROBE_PATHS_TIMEOUT`), each saved as `<runtag>-spawners-<place>[-paths].json`.
 
 The report has a `summary` per place: the territories with a loaded unit, the ones holding the place, `spawnable`, the MULE
@@ -54,7 +54,7 @@ server, board, story, arena, spawn; default `race,traps,server,board,story`).
 
 | Part | What it does and asserts |
 |---|---|
-| `race` | A job file written where the porter stands. Along the way W takes him: Ridge 20 m, Pass 40 m, End 60 m, and an area at 30 m that says a line and posts `rain 60`. `puppet.job load smoke race`, `go`, W for 26 s: the states, both checkpoints, the rain posted and taken, `JOB result finished`. `JOBS_MOVE=goto` runs a convoy job of one moved by `puppet.ride goto` |
+| `race` | A job file written where the porter stands. Along the way W takes them: Ridge 20 m, Pass 40 m, End 60 m, and an area at 30 m that says a line and posts `rain 60`. `puppet.job load smoke race`, `go`, W for 26 s: the states, both checkpoints, the rain posted and taken, `JOB result finished`. `JOBS_MOVE=goto` runs a convoy job of one moved by `puppet.ride goto` |
 | `traps` | Goto the BT area by 668,252; a convoy job of one whose first stage fires a boss trap (a catcher at 728,252.5,159.8): `catcherat` posted, the fight started, `catcherat_end 101` at the stage's end and no cleared sphere added. Goto the camp by 1370,216: a MULE trap (`mulereinforce 2 1330 216 150`), MULEs made, `mulerelease 0` at the end and the ids out of the list; `JOB result finished` |
 | `server` | `openstrand-server.exe` on loopback (`JOBS_PORT` 47909) with a job token that may publish; `online_server` and `job_token` set before the launch. The race job is published (`puppet.job publish`), fetched by its id and run: `JOB report: run start`, `JOB verdict` place 1, the caption, `JOB board 1:` and the server's board |
 | `board` | Starts the server too. The job board page: `puppet.job page open` (`JOBBOARD open`, the server's list with the published id, a picture of the page); `page key enter` twice loads the newest community job (`JOB fetched ID`); `down, down, enter` asks its board (`JOB board`); `back, right, enter, enter` loads the story job `boss-octopus` from the story list (not started); closed, unloaded |
@@ -158,11 +158,11 @@ For the titan and the whale: `BOSSES_MAP=1 BOSSES_SPAWNFAR=1 BOSSES_MAP_CODES=33
 game (two debug vehicles; the save is put back to `ep1`) and needs a mod whose debug vehicles have a body. s0 (`ep3-28h`)
 has `debug_menu` and `virtual_pad`. Per kind (`VEHDRIVE_KINDS`, default `truck,bike`):
 
-1. Goto `VEHDRIVE_OPEN_AT` (1145,295,165, open ground); `VEHDRIVE_HEADING` places him facing that way. The bike is made
+1. Goto `VEHDRIVE_OPEN_AT` (1145,295,165, open ground); `VEHDRIVE_HEADING` places them facing that way. The bike is made
    facing away from the truck when it stands within 30 m.
 2. `puppet.menu run vehicles.KIND 8 0 1`: the posted X Y Z, `queued`, `observed: actor and entity (actor 0x..)`, that actor's
    body in the actor manager (`bossprobe_read.py`, LOD 2) and its pose (`vehicles2_read.py rider`).
-3. He is faced (`puppet.ride place`) and walked to with pad W legs (`VEHDRIVE_LEG_MS` 700, at most `VEHDRIVE_LEGS` 6, while
+3. They are faced (`puppet.ride place`) and walked to with pad W legs (`VEHDRIVE_LEG_MS` 700, at most `VEHDRIVE_LEGS` 6, while
    nearer; `VEHDRIVE_MOVE=place` skips the walk).
 4. Placed at a door (truck left then right of the cab, bike left then right) facing the seat, pad F: `RIDE local kind=2`
    (truck) or `1` (bike) within 12 s, `Is_Vehicle` and `Vehicle_Type` read, the RIDE vehicle is the spawned body.
@@ -179,7 +179,7 @@ tag prefix of its own) with a job token that may publish. s0 (`ep3-28h`) has `jo
 
 1. `puppet.menu run strandbox.new` opens the editor (picture); `key down, down, enter` opens the Points page (picture).
 2. Goto `STRANDBOX_OPEN_AT` (1145,295,165, open ground; a wall stands 2.6 m from the spawn) and two probe legs
-   (`STRANDBOX_PROBE_MS`). A leg that moves him under 1 m turns the camera and tries again (`STRANDBOX_TURNS`).
+   (`STRANDBOX_PROBE_MS`). A leg that moves them under 1 m turns the camera and tries again (`STRANDBOX_TURNS`).
 3. `puppet.job edit name Smoke box`, `edit rec start`, three pad walks of `STRANDBOX_SEGMENT_MS` (5000) with `edit cp 8`,
    then `edit area 8` and `edit message 0 0 30 Strandbox smoke.`, then `edit cp 8` and `edit mule 2 2 2 30 0` between them;
    `edit rec stop`, width 30 (`STRANDBOX_WIDTH`), grace 60.
@@ -323,7 +323,7 @@ BOSSES_MAP=1 BOSSES_MAP_CODES=33,42 BOSSES_ARENAKEEP=1 BOSSES_ARENAKEEP_FORCE=1 
 | `restore`, `snapshots.restored`, `data.restored`, then `restored_late` after 20 s | The territory is listed again with its held scene, the catcher unit remade, the body link re-streamed; no boss actor is needed in the room |
 | `drop`, `kept_after`, `alive` | `arenadrop`, then `catcherfar_drop 1`; no refusal, zero kept, game alive. Cleanup also runs after blocked routes |
 
-**The `storyload` route.** The titan's fight in the open world with the porter in his normal field state, by loading a WORLD
+**The `storyload` route.** The titan's fight in the open world with the porter in their normal field state, by loading a WORLD
 save with the arena held. Set `BOSSES_MAP=1 BOSSES_ARENAKEEP=1 BOSSES_ARENAKEEP_FORCE=1 BOSSES_ARENAKEEP_ROUTE=storyload`
 (one copy; game offsets in `mod/game_offsets.md`, "A held arena across a save load").
 
@@ -343,7 +343,7 @@ save with the arena held. Set `BOSSES_MAP=1 BOSSES_ARENAKEEP=1 BOSSES_ARENAKEEP_
 - Then `storyload-standing` (the ground check against the save's known place, `BOSSES_STORYLOAD_NEAR`: another save's world
   fails here), `storyload-ground` (`puppet.ride goto` `BOSSES_STORYLOAD_AT`, default the open ground 1145,295,165, and the
   ground check), `storyload-holds` (`catcherkept` before anything is listed), and the room-exit route's stages from
-  `arenarestore` on (the fight 40 m east of him), with `catcherat_end 107`. Pass adds `arenakeep_storyload`.
+  `arenarestore` on (the fight 40 m east of them), with `catcherat_end 107`. Pass adds `arenakeep_storyload`.
 - **The ground check** (`porter_ground`, both world routes, after every load or goto): `muleat 1` every 4 s until two reads
   agree (six at most), then the porter must be near the asked place on the map (`BOSSES_GROUND_RADIUS` 15 m for a goto, 60 m
   for a save's place) and within `BOSSES_GROUND_TOL` (30) m of the asked height. The smokes' gotos land 12 to 16 m below

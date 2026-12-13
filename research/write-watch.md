@@ -142,7 +142,7 @@ as an actor's LOD (2: has a body), so it may be written by the generic actor cod
 gazer`) has no area (`StrayConfig`) and never hunts, so none is spawned here: one would also be the nearest `gazer 0`.
 The gazer code (`0x2990000..0x29b0000`) has no store of the constant 2 to an actor's `+0x24` (read 2026-11-26), only
 compares (`0x29956a8`, `0x2997b69`, `0x299f018`, `0x29ab3b9`): the writer is elsewhere. Stand by 640,252 inside the
-area by 668,252, rain on it, watch the three resting gazers nearest the porter while he walks into them (four 8 s legs,
+area by 668,252, rain on it, watch the three resting gazers nearest the porter while they walk into them (four 8 s legs,
 as the live hand runs did), then the first hunting one (a data watch also reports a write of the same value, so a
 state rewritten every update shows its writer):
 

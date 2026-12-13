@@ -41,7 +41,7 @@ calm MULE woken by `move.engage` then behaved like a MULE that never slept.
   pose (see the section below for the walking attempt).
 - The yaw convention for a MULE's basis: the puppet uses double.h `fromState`'s (forward along the walk if the MULE's
   model faces local +y, as the Sam double's does).
-- Whether a woken copy picks its own porter up at once after a hand-over, or idles until its perception notices him.
+- Whether a woken copy picks its own porter up at once after a hand-over, or idles until its perception notices them.
 - How other players' porters' positions (the shown bodies, about 120 ms behind) differ between games near the 8 m
   margin; the epoch settles a disagreement, but how often it happens is not measured.
 - Soldiers and Demens were not measured asleep and moved.
@@ -140,7 +140,7 @@ a vehicle (`+0x8b0`); it is per group, not a per-AI gate (from-disassembly).
 ### Live: IsDummyAi does not stop a MULE's fight (2026-11-27)
 
 A follow-mode MULE spawned 50 m from the porter had the `IsDummyAi` byte of its AI resource (`*(AI+0x40)+0xb8`, shared
-by its kind) set 4 s later. It still walked to the porter (`Move` 1, `Speed` 1, 0.6 m away after 20 s) and fought him:
+by its kind) set 4 s later. It still walked to the porter (`Move` 1, `Speed` 1, 0.6 m away after 20 s) and fought them:
 `Posture_Alert` 1, `CombatID` 3 then 1, and the picture shows it hitting a crouched Sam. The byte was restored after.
 So a MULE's engagement is not only in the AI update that byte gates; the MULE actor code (agy's sequence flag
 `0x2b2fa40`, and the local-player lookups outside the AI update) is next. Until one of them pacifies an awake copy,
@@ -286,7 +286,7 @@ record-`0x38`) [dis]. The sites are direct `0x23c60b0` calls unless a wrapper is
   nothing [rec]. That is right here: a puppet's attack is for show, and the real hit happens in the authority game.
 - Crash risk on the body: none found in AI scope. The controller (`E+0x330`) and state-slot readers are BT catcher,
   aim and UI code [dis/rec].
-- Real risk: a puppet's physical swing could hit the **local** porter if he stands in reach. By the authority rule he
+- Real risk: a puppet's physical swing could hit the **local** porter if they stand in reach. By the authority rule they
   is the farther Sam, so this needs a test, not a guess.
 
 ### Not fixed by the redirect
@@ -297,7 +297,7 @@ record-`0x38`) [dis]. The sites are direct `0x23c60b0` calls unless a wrapper is
     (`0x2e961a0`) [inf].
 - **GameActorID targets.** Knowledge entries, `CheckGameActor` (`0x2f06270`), Shoot mode 1, the vehicle compare
   (`vehicle+0x8b0`) and `0x2ab36b5`'s actor `+0x374` resolve through `DSGameActorManager`, not `PM`. A target id that
-  names the local porter still resolves to him. The body has no GameActor (`0x1fffff`) [dis/rec].
+  names the local porter still resolves to them. The body has no GameActor (`0x1fffff`) [dis/rec].
 - **Cached pointers.** The PlayerInfo daemon (`[+0x18]`, `[+0x20]`) and the CP locator export (`[rbx+0x18]`) keep `P`
   or `B` after the call. Each stand-in `P` must therefore be permanent (one per remote body, never freed) and refreshed
   in place [dis/inf].
@@ -359,12 +359,12 @@ crash in about fifteen runs. What was measured:
   (`< 0x25dfea6 < 0x25de7a8 < 0x255cf0d < 0x25545bf < 0x2e828ce`).
 - **The GameActor resolver** `0x22fa980(manager, id)` (785 callers, 14-byte prologue) is hooked too. In a MULE's
   context it resolves about 470 ids a second. The porter's id is `0x0` (learned from the actor whose `+0x68` is the
-  porter's entity + 0x20). `actor on` returns a copy of his GameActor with the body's entity and place.
+  porter's entity + 0x20). `actor on` returns a copy of their GameActor with the body's entity and place.
 - **Result: the fight does not move.** A follow-mode MULE fights the porter (control lp9: `Posture_Alert` 1, `CombatID`
   1 then 3). With every per-AI and per-MULE entry redirected from the spawn (lp13: 8755 lookups redirected, the
   planner slot matched), and with the porter's actor id resolving to the body's stand-in (lp14: 812 replacements),
   the MULE still grapples the porter. Freed from the mod's follow steering after it engaged (lp15 control: it keeps
-  fighting him on its own for 45 s), and then redirected (lp16), it still fights the porter.
+  fighting them on its own for 45 s), and then redirected (lp16), it still fights the porter.
 - **Why: the global DS AI manager tick reads the local player for everyone.** Execute watches during a fight (lp17)
   show about 45 subsystems called from the manager tick `0x2e108b0` (`0x2e10869`..`0x2e10bba`). About 15 of them read
   the local player outside any per-AI update: `0x2e19fb0` (`P+0x520` via `0x283ecd1 < 0x2e1a02c`), `0x2e168b0`,
@@ -393,7 +393,7 @@ redirected live in a puppet context, with no crash:
   pooled MULEs, so a MULE the mod spawns belongs to no camp. Camps do not drive it.
 
 With all of these on, as well as both lookups, the AI and MULE slots, and the seven safe subsystems forced, a follow-mode
-MULE still fights the porter (lp30: `CombatID` 3 then 1, beside him for 45 s). What is left is the engine's generic
+MULE still fights the porter (lp30: `CombatID` 3 then 1, beside them for 45 s). What is left is the engine's generic
 perception and combat (Decima AI, `0x24f..0x2567`). There a stimulus carries its source entity and place directly, with
 no lookup or GameActorID, so a puppet perceives and fights the real porter. Two ways on:
 

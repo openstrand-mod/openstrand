@@ -97,7 +97,7 @@ lab command for any command file, stamped by the host), guarded `read` and `writ
 
 | Service | What the resident does for the module |
 |---|---|
-| `world` | The world as the resident's own lab gate reads it: lab, game thread, settled, the porter and his place |
+| `world` | The world as the resident's own lab gate reads it: lab, game thread, settled, the porter and their place |
 | `spawner_has`, `spawner` | One call of a family's spawner of the spawn registry (load, loaded, unload, place, alive, coming, release, refused) on a group in the registry's wire form ([spawnwire.h](../../mod/spawnwire.h)); a failure comes back as the spawner's text |
 | `weapon_slots`, `slots_text` | The weapon-slot count and the census line about them |
 | `boss` | One call of the Director's executor (`bossapi.h` Exec: arena load, loaded, unload, the keyed far fight, its entity, fighting, end, whale fix, hold and its check) during the Director step the resident asked of the module ([bossfront.h](../../mod/bossfront.h)) |

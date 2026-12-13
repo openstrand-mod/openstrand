@@ -18,16 +18,16 @@ in a group config over the broadcast relay (the rule of `group_pings`: `others`,
   `crowd.h`); then the far ones from the server's map list (`mapicons.h`, needs `online_server`, `strand_token` and
   the server's rule `map` on; independent of `player_map`), nearest first, those in another area of the map as
   "another region", those without a place last.
-  This porter is never listed, and a near player's map entry is left out. States, the first that applies: loading (his
+  This porter is never listed, and a near player's map entry is left out. States, the first that applies: loading (their
   presence does not arrive), in private room, down, caught by BTs, riding. A player straight above or below shows only
-  his distance; within 5 m, "here". Names are cut to 16 characters. **PgUp/PgDn** change the page, wrapping;
-  picking a player also opens his page. The caption stays short at 720p; its actual readability still needs a live check.
+  their distance; within 5 m, "here". Names are cut to 16 characters. **PgUp/PgDn** change the page, wrapping;
+  picking a player also opens their page. The caption stays short at 720p; its actual readability still needs a live check.
 - **Watch: ] and [** (while O is held) pick the next or previous player with a known place in this region, wrapping.
-  His row gets "> ", a line under the list says where he is ("Watching Bob: 320 m north-east"), his name tag reads
-  ">> Bob <<" (with `partner_tag`), and a marker stands at his place, independently of `player_hud` and `group_pings`
+  Their row gets "> ", a line under the list says where they are ("Watching Bob: 320 m north-east"), their name tag reads
+  ">> Bob <<" (with `partner_tag`), and a marker stands at their place, independently of `player_hud` and `group_pings`
   (the pings' set and look, `hudmarkers.h`). **Esc** stops watching (the game opens its pause menu too; whether the
   mod sees the menu as a game event and hides the list is a live check); letting go of O, a game event, or the player
-  leaving or losing his place stops it as well.
+  leaving or losing their place stops it as well.
 - **The camera stays with the porter.** The game's camera exports only turn the porter's own camera (heading, pitch, a
   world position to keep in view); nothing makes it follow another body (`game_offsets.md`, "Watching another
   player", with the live experiment for a camera turn).
@@ -44,7 +44,7 @@ in a group config over the broadcast relay (the rule of `group_pings`: `others`,
 
 Log lines: `ROSTER on (group play): hold O for the players, [ and ] watch one` (or `ROSTER off: O is another key of
 this game's config`), `ROSTER shown: N players`, `ROSTER watching ID (NAME)`, `ROSTER nobody to watch: ...`, `ROSTER
-watch off: Esc|released|a game event or menu|the player is gone|his place is not known here|closed`, `ROSTER hidden`,
+watch off: Esc|released|a game event or menu|the player is gone|their place is not known here|closed`, `ROSTER hidden`,
 `ROSTER at P X Y`, `ROSTER unavailable: ...`. The status has `group_roster` (`on`, `shown`, `watching`, `rows`, `left`,
 `page` (zero based), `opens`, `draws`, `picks`, `stops`, `title` and `body` as lines, `mark`: the watched player's HUD mark, and in the fake
 world `telop_up`).
@@ -57,8 +57,8 @@ gone, the HUD not ready, eight-row pages and page keys) with eighteen mutants (`
 `_PAGE_LIMIT`, `_PAGE_KEYS`, `_PICK_PAGE`); the config rule in
 `unit.cpp` (`CONFIG_GROUP_ROSTER`); and `test_roster_group.py`: four fake-world games through the real `openstrand-server`
 (relay and map list). Ann holds O (a pad script): her list has Bob (30 m east, down), Cee (40 m north) and Dee (only on
-the map, 2970 m above: "3.0 km"), never herself; ] watches Bob (his row, the watch line, ">> Bob <<" on his tag, the HUD
-mark at his place without `player_hud` or `group_pings`), ] again Cee, [ returns to Bob, Esc stops it,
+the map, 2970 m above: "3.0 km"), never herself; ] watches Bob (their row, the watch line, ">> Bob <<" on their tag, the HUD
+mark at their place without `player_hud` or `group_pings`), ] again Cee, [ returns to Bob, Esc stops it,
 then a new watch stops on release; nobody else's list opens and Dee has the option off. Far players appear without
 `player_map`. A second pad script checks F1 priority and return to O. The mutant build
 `fake-roster-group.so` (the list never given the players near) must fail it. The server-backed test and its mutant

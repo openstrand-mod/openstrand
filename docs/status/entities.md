@@ -68,7 +68,7 @@ A mark links to the record of the check behind it when there is one.
 - **Hands (hunters that drag)**, Spawns in the open world: inside a BT area only; through huntnear
 - **Hands (hunters that drag)**, Despawns instantly: SB-ENEMY-016
 - **Hands (hunters that drag)**, Many at once: one at a time, the game's own
-- **Hands (hunters that drag)**, AI awake and fighting: caught the porter; killed him with godmode off
+- **Hands (hunters that drag)**, AI awake and fighting: caught the porter; killed them with godmode off
 - **Hands (hunters that drag)**, Targets any player: a catch needs the local player's controller
 - **Hands (hunters that drag)**, Options in Strandbox: kind.radius needs a read
 - **Hands (hunters that drag)**, Placeable on a job route: needs a BT area at the point
@@ -220,7 +220,7 @@ A mark links to the record of the check behind it when there is one.
 - **Titan (giant catcher)**, Spawns in the open world: arena file streamed where the porter is
 - **Titan (giant catcher)**, Despawns instantly: 62-66 ms
 - **Titan (giant catcher)**, Many at once: 10 on hold at once; keyed fights up to 64
-- **Titan (giant catcher)**, AI awake and fighting: came onto the porter, hurt and killed him
+- **Titan (giant catcher)**, AI awake and fighting: came onto the porter, hurt and killed them
 - **Titan (giant catcher)**, Targets any player: games=all: a copy per game hunts its own Sam; not recorded live per kind
 - **Titan (giant catcher)**, Paths / patrols: hold ring, drawn route patrolled, follow
 - **Titan (giant catcher)**, Options in Strandbox: waves, lifetime, weather, tar.structures; damage, parts, phase not built
@@ -258,7 +258,7 @@ A mark links to the record of the check behind it when there is one.
 - **Octopus (the first catcher)**, Options in Strandbox: aware=calm, weather=off, abandon distance
 - **Octopus (the first catcher)**, Placeable on a job route: catcher boss traps near a BT area live; the octopus spawn kind in a job not recorded
 - **Octopus (the first catcher)**, Shown to other players: replay boss life shared live; placed copies built
-- **Ghost catcher (the grab)**: Its encounter is the grab: it lifts the porter and clears once he is free. One at a time (the game's unit has a pool of 1); godmode ends its grab at once, so it is tested with godmode off.
+- **Ghost catcher (the grab)**: Its encounter is the grab: it lifts the porter and clears once they are free. One at a time (the game's unit has a pool of 1); godmode ends its grab at once, so it is tested with godmode off.
 - **Ghost catcher (the grab)**, next: Research giving the ghost back at once and a second ghost (remaking its unit with a larger pool while none is alive).
 - **Ghost catcher (the grab)**, Spawns in the open world: twice at one point
 - **Ghost catcher (the grab)**, Despawns instantly: SB-ENEMY-016

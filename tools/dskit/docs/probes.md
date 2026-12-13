@@ -82,7 +82,7 @@ hands are added only when asked: the ghost's grab ends at once under godmode, an
   soldier, MULE and Demens groups 8, gazer and jellyfish groups 10. Two groups are at least the sum plus 2 m apart.
 - The BT groups are packed under one BT area (`SHOWCASE_BTAREA`: the registry's `spawn btarea`, the lab line `btarea` if
   that is refused). Everything is packed largest first (32 seeded tries), turned so the whale is beyond C from the porter
-  (east), the BT area around +y, the machines near the porter (210 degrees), people and MULEs leaning to his side, the
+  (east), the BT area around +y, the machines near the porter (210 degrees), people and MULEs leaning to their side, the
   enclosing circle centred on C: about 92 m for the default lineup (the bodies' areas alone make about 75).
 - The porter and `SHOWCASE_SAMS` (29) stand-ins stand on a sporadic ring 15 m wide from `SHOWCASE_RING` (default the scene's
   radius plus 4 m, about 96 m; refused when it is not 4 m clear of the scene), all facing C. `coop-swarm` turns a `--count 1`
@@ -93,14 +93,14 @@ hands are added only when asked: the ghost's grab ends at once under godmode, an
   (`SHOWCASE_FOG=on` keeps them).
 
 **Ground.** Every point's height comes from the mod's `groundz X1 Y1;X2 Y2..` in batches (no goto; cached points are not
-asked; the porter's one goto is to his ring point). A mod that does not answer `groundz` gets the drop survey: C, every ring
+asked; the porter's one goto is to their ring point). A mod that does not answer `groundz` gets the drop survey: C, every ring
 spot, every group's point, the BT area and the viewpoints are surveyed with one `puppet.ride goto` each, asked
-`SHOWCASE_SURVEY_LIFT` (25) m above his first height so he drops onto the ground; a lifted goto sends him back at the lifted
+`SHOWCASE_SURVEY_LIFT` (25) m above their first height so they drop onto the ground; a lifted goto sends them back at the lifted
 height. Heights are cached per world save and map area in `<state>/showcase-ground.json` (`SHOWCASE_SURVEY`: cache, full,
-off). A stand-in's spot more than `SHOWCASE_RISE` (10) m off C's ground, or where he slid, is redrawn, then moved beside a
+off). A stand-in's spot more than `SHOWCASE_RISE` (10) m off C's ground, or where they slid, is redrawn, then moved beside a
 good one, else left out (`ground_dropped`).
 
-**Order.** Survey, the porter on his ring point, the stand-ins (they walk while the groups spawn), `godmode on`
+**Order.** Survey, the porter on their ring point, the stand-ins (they walk while the groups spawn), `godmode on`
 (`SHOWCASE_GODMODE`, default on; also `lab_godmode`), the BT area, the groups. Then pictures (behind the porter, Photo Mode
 pulled back and up, then from each `SHOWCASE_VIEWS` point outside the ring, default 60 and 300 degrees), the frame rate, and a
 `[summary]` line per group (alive k of N, refused: why, gone: why). Then the hold (`SHOWCASE_HOLD`, default 3600 s, 0 none):
@@ -114,7 +114,7 @@ skipped. After Photo Mode off, the UI page is read until it is not Photo Mode's 
 **Speed** (about 11 min from launch to the pictures). `godmode on`, the BT area and every group's `spawn` line go out at once
 at the end of the ground step; a refused hold, asked with `hold?` or implied by no behaviour, is sent again at once as roam
 (the human kinds hold once the mod takes it). The stand-ins start while the mod loads them, then one `spawned` every 2 s
-serves all the groups. There are no fixed waits: the porter's goto and place are read until he stands, and frame rates are
+serves all the groups. There are no fixed waits: the porter's goto and place are read until they stand, and frame rates are
 marks read later (`[fps] ...`). Each step logs `[timing] STEP S s`, and before the hold `[timing] launch .., ground ..,
 crowd .., spawns .., pictures .., total ..` (report `timing`). `SHOWCASE_PICTURES=0` goes straight from the spawns to the
 hold.
@@ -242,7 +242,7 @@ These smokes cover group play over the checkout's own server with no second prog
 smokes are in [group-smokes.md](group-smokes.md).
 
 - **`group`** (two copies and 12 stand-ins, about 6 minutes). The relay runs on loopback; s0 and s1 get group configs (player
-  ids 101 and 102; s1 records the animation it sends). Both must be told the other is near, show him and draw his name; s1
+  ids 101 and 102; s1 records the animation it sends). Both must be told the other is near, show them and draw their name; s1
   walks. Then `coop-swarm.exe --replay --with-animation` (`GROUP_SWARM`, default 12) replays s1's walk around s0, which must
   show all of them, and the stand-ins must receive s0's animation. `GROUP_MODE=broadcast` is the default and the only mode:
   the mod refuses `relay_mode pairs`. Trap: the presence log's last line can be an animation row with no `local`; read the
@@ -262,7 +262,7 @@ smokes are in [group-smokes.md](group-smokes.md).
   names the porter's real Steam account id (the shared world's player key): do not publish it.
 - **`linked`** (about 5 minutes). Two copies, each on its own `openstrand-server` ("north" for s0, "south" for s1), the
   servers linked with `--link-presence yes`, both games in broadcast mode pointed only at their own server. Each must show the
-  other with his server in the name (the mod logs the name's length: 21 and 17 bytes), and stopping south must drop s1 from
+  other with their server in the name (the mod logs the name's length: 21 and 17 bytes), and stopping south must drop s1 from
   s0. Observed: the link carries about 1.1 kB/s each way, and the drop comes after 8.6 s.
 - **`fight`** (about 5 minutes): fights with visitors over the broadcast relay. s0 (`host_fights`) and s1 (`join_fights`) are
   in group configs at the BT area 668,252, each making rain (`FIGHT_RAIN=owner`: only s0). s0 summons the catcher, s1 must
@@ -302,8 +302,8 @@ smokes are in [group-smokes.md](group-smokes.md).
   - A partial hand-in uses keys at the Engineer's terminal; then the taker hands in the rest and the order is a success in
     both games.
 - An idle porter sits down to rest after a few minutes and stays seated through `puppet.ride place`. Seated, a held F is
-  "sleep" and the terminal never opens. When the last `REST this porter ...` line says `sits down`, `tap C` stands him up; a
-  C for a porter who stands makes him crouch instead, so two quick taps of C "to keep him awake" can leave him crouched.
+  "sleep" and the terminal never opens. When the last `REST this porter ...` line says `sits down`, `tap C` stands them up; a
+  C for a porter who stands makes them crouch instead, so two quick taps of C "to keep them awake" can leave them crouched.
 
 ## Traps
 

@@ -9,23 +9,23 @@ Configuration: `group_pings` (off by default).
 Pings (map pins) and likes for many players. With `"group_pings": true` in a group config over the broadcast relay (`grouppings.h`):
 
 - **B** pings where this porter stands. The ping goes to the server as a SIGNAL ([Pings and
-  likes](../wire-protocol.md#pings-and-likes)), which passes it to the players near who are shown him ([Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). In each of
+  likes](../wire-protocol.md#pings-and-likes)), which passes it to the players near who are shown them ([Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). In each of
   their games it is a HUD marker at that place for 30 s, with the kind the far players' markers use (0x98: drawn at any
   distance and pinned to the screen's edge; `hudmarkers.h`, a second set on the same hook with ids of its own), and a
-  line in the info log: "Ann pinged a place 120 m away." ("here" within 5 m). His own game shows his ping on his HUD
-  too. A player's newer ping replaces his older one; at most 16 are shown, each (sender, serial) once.
+  line in the info log: "Ann pinged a place 120 m away." ("here" within 5 m). Their own game shows their ping on their HUD
+  too. A player's newer ping replaces their older one; at most 16 are shown, each (sender, serial) once.
 - **B held** (0.5 s, 2026-11-21, not run in a game) pings **where the player looks** instead: while B is down the HUD
   markers' hook reads the camera the HUD projects with, with the game's own call (`hudmarkers.h` Camera;
   `game_offsets.md`, "Where the player looks"); the ray of the camera row that points at the porter meets the plane of
-  his feet (the ground under the point is not read), at most 290 m from him (the server's 300 m, less a margin), else
+  their feet (the ground under the point is not read), at most 290 m from them (the server's 300 m, less a margin), else
   290 m along the ray's heading. No camera read (the hook not on, its call not found, a camera not near the porter): the
-  ping goes where he stands. A tap is still the ping where he stands, now on release; one ping a second either way.
+  ping goes where they stand. A tap is still the ping where they stand, now on release; one ping a second either way.
   Log: `PING sent at X,Y,Z (aimed: camera row R, D m from the porter[, at the limit])` or `(aimed, but ...: where the
   porter stands)`; status `group_pings.aimed`. Tests: `grouppings_test.cpp` (PingPress, aim), mutants
   `GROUPPINGS_HOLD`, `_AIM_AXIS`, `_AIM_REACH`; `test_pings_group.py` `aimed` (the fake HUD's camera set by
   `mod_test_set_camera`).
 - **L** gives the nearest other player shown here within 25 m a like. The server passes it only to that player, while
-  he is near the sender, is shown him and is within 50 m of him; his game gives his porter the like the game's own way
+  they are near the sender, is shown them and is within 50 m of them; their game gives their porter the like the game's own way
   (`likes.h`, the like counter popup; real, saved likes), and the info log says "Ann sent you a like.".
   At most one like every 1.5 s is sent; a game gives each (sender, serial) once, at most 3 a minute from one sender and
   10 a minute in all. With nobody near: "Nobody is near enough to like." and nothing is sent.
@@ -33,7 +33,7 @@ Pings (map pins) and likes for many players. With `"group_pings": true` in a gro
   500 ms and 20 a minute leave a game, which the server holds to as well. F1 lists both keys.
 
 **Why the relay and not the server's events (`…/coop/events`).** The relay already knows who is near whom and who is
-shown whom: a ping reaches exactly the players who can see its porter, a player's choice of whom he sees (`show_others`,
+shown whom: a ping reaches exactly the players who can see its porter, a player's choice of whom they see (`show_others`,
 the server's cap) holds for pings and likes as for bodies, a like can be held to the players next to each other by the
 server's own record of where they are, nothing is stored, no policy setting is added, and it arrives within a datagram's
 time instead of the next two-second read. The events table keeps one value per kind and key and hands it to every
@@ -59,6 +59,6 @@ placeholder icon), that the info-log line and the like popup show, that B and L 
 keys (L is live in the game), and that a ping from 300 m shows at the screen's edge.
 A ping where the player looks: built (above), not run in a game; a live run must check which camera row the log names
 and that the marker lands where the screen's centre was. Not built: gestures. Others' bodies mirror their
-porters' animation controls in broadcast mode too, so a gesture the game plays on a porter may already show on his body
+porters' animation controls in broadcast mode too, so a gesture the game plays on a porter may already show on their body
 here; whether it does is unknown until a live run looks, and nothing plays one on a key.
 Gestures are the next section.

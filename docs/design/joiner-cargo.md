@@ -19,7 +19,7 @@ joining player gets twice, and ground items that have no stable key.
   story the game is started from the host's save, so the joiner's game already holds the host's carried and stored
   cargo. `adopt` only means the ledger does not know those items, so nothing removes them.
 - The ledger never turns an `adopt`ed item into a case (`world/cases.h:535-562` creates no case). The copy stays
-  private to the joiner's game until he sets it down; then it is a second, unrelated case.
+  private to the joiner's game until they set it down; then it is a second, unrelated case.
 - Later joins use the joiner's own playthrough and do not repeat it.
 - Ground records that were never set down in a session (no GUID, no ledger case) are in every game loaded from the same
   save and are never matched, so each game keeps its own copy.
@@ -45,17 +45,17 @@ in the launcher.
 
 **3. The server answers `adopt`.** `World::hello` (`world/cases.h:527-562`) starts every item at `adopt` (`:535`). An
 untagged item is `keep` only when the ledger already has a case of the same item that this account holds, or a
-`dropped` ground case of his (`:536-538`, `:549-553`). A new account has none, so every host-save item is `adopt`.
+`dropped` ground case of their (`:536-538`, `:549-553`). A new account has none, so every host-save item is `adopt`.
 The test pins this: a second item of the same kind, or a different item, is `adopt`, and so is the same item for
 another account (`world/cases_test.cpp:110-111`; an unknown tag, `:121`).
 
 **4. The mod does nothing with `adopt`.** `applyHello` maps only answers that carry a case (`mod/caseledger.cpp:548`,
-`:559`). The comment at `:559` ("adopt: his own, now in the ledger") is not what the server does: `hello` makes no case.
+`:559`). The comment at `:559` ("adopt: their own, now in the ledger") is not what the server does: `hello` makes no case.
 Such an item stays untracked. `convergeLocal` (`:661-690`) makes a case only from a record that this porter sets down
-(`fresh`, `putDown`, near the porter, settled): "what he picked up from the game is his own until he sets it down"
+(`fresh`, `putDown`, near the porter, settled): "what they picked up from the game is their own until they set it down"
 (`:674-675`).
 
-**Result.** The host holds item X in his game and in the ledger (when he set it down or moved it in a session). The
+**Result.** The host holds item X in their game and in the ledger (when they set it down or moved it in a session). The
 joiner holds a second X from the save. Neither is the other's. When either sets X down, the ledger gets one more case.
 
 **Not duplicated:**
@@ -64,7 +64,7 @@ joiner holds a second X from the save. Neither is the other's. When either sets 
 - Cargo the host set down earlier in a ledger session and that is still lying near the same place: `matchLedger`
   (`mod/caseledger.cpp:331-356`) maps the joiner's record to the host's ground case (same item, within
   `matchRange=0.5` m, same area).
-- With `story_start=mine` the joiner keeps his own save and gets no host cargo.
+- With `story_start=mine` the joiner keeps their own save and gets no host cargo.
 
 **Unknown:** whether untagged items in vehicles, carts and shelves later become shelf cases on the joiner's side
 (storage moves have game-free checks only; [case-ledger.md](case-ledger.md) header).
@@ -73,17 +73,17 @@ joiner holds a second X from the save. Neither is the other's. When either sets 
 
 | Who | First join (host save taken) | Later join (own save) |
 |---|---|---|
-| Joiner | Starts with a copy of the host's carried and stored cargo (and his old playthrough's cargo is not there at all). Sees no warning. | His own cargo; `hello` keeps it (`keep`) |
+| Joiner | Starts with a copy of the host's carried and stored cargo (and their old playthrough's cargo is not there at all). Sees no warning. | Their own cargo; `hello` keeps it (`keep`) |
 | Host | Sees nothing at the join. Sees an extra crate when the joiner sets a copy down, hands one over or loads it into a shared vehicle. | No change |
 | Other players | Same as the host. Each further joiner adds one more copy of whatever the host held at the time of the save. | No change |
 | Group total | Inflated by the host's cargo once per first join (N joiners: N copies). Bounded by `PerPlayer=200` and `MaxCases=20000` (`world/cases.h:16`). | No change |
 
-Nobody loses cargo. The harm is balance and trust in the shared world: free cargo, and "that crate is mine / his".
+Nobody loses cargo. The harm is balance and trust in the shared world: free cargo, and "that crate is mine / their".
 
 ## Options for joiner cargo
 
 All options keep the rule "never delete a player's own items without a backup and an explicit choice". The host's cargo
-in the joiner's game is not his own, but it sits in his playthrough, so the same rule is applied.
+in the joiner's game is not their own, but it sits in their playthrough, so the same rule is applied.
 
 ### (c) Current behaviour
 
@@ -107,12 +107,12 @@ carried and stored cargo.
 - Data the server needs:
   1. A first-hello marker for the account, saved in `world.json`. It must come from the launcher, not from the server
      guessing: the hello carries `origin: "host-save"` and the host-save generation id the take used
-     (`storysave` generation). Without that, a player who lost `world.json` or switched account would have his real
+     (`storysave` generation). Without that, a player who lost `world.json` or switched account would have their real
      cargo put aside. Rule: only an explicit `host-save` origin that the server has not seen for that account and
      generation can trigger it.
   2. A stash: the item, condition (`life`), amount, place and carrier of each item put aside, per account, so it can be
      restored. `Held` has no amount today (`mod/caseledger.h`, `struct Held`); it must gain one.
-  3. A restore operation (`restore`, from the stash to the porter or to the ground at his feet) and a way to ask for it
+  3. A restore operation (`restore`, from the stash to the porter or to the ground at their feet) and a way to ask for it
      (launcher button, or an in-game dialog).
 - Risks:
   - Put-aside is not deletion only if the stash is written and acknowledged by the server before the mod removes the
@@ -131,13 +131,13 @@ carried and stored cargo.
 The same marker as (b); the answer to the first hello is a question instead of an action. The player picks:
 - **Keep the host's cargo** = (c). The items stay and are made cases when set down.
 - **Start with the story's cargo only** = (b). The rest is put aside in the stash.
-- **Keep my own cargo.** His own cargo lives in his other playthrough and is not in this game. Two ways:
+- **Keep my own cargo.** Their own cargo lives in their other playthrough and is not in this game. Two ways:
   1. Join with `story_start=mine`. That exists today and shares the orders but not the host's world and save.
-  2. Bring his cargo into the host-save game: the launcher reads the item list from his own save, and the mod creates
-     the items on his back (create-at-holder, `H8` confirmed for the porter, subsystem notes). The launcher parsing
+  2. Bring their cargo into the host-save game: the launcher reads the item list from their own save, and the mod creates
+     the items on their back (create-at-holder, `H8` confirmed for the porter, subsystem notes). The launcher parsing
      cargo out of a save is **unknown**: `storysave::describe` reads title, place, play time and date; whether the
      cargo section can be read is not established. The alternative is the ledger itself: a player who was in this server
-     before has his cases saved by account (`world/cases.h`, `holder`), so a returning player already gets his own
+     before has their cases saved by account (`world/cases.h`, `holder`), so a returning player already gets their own
      back on `keep`. A first-time joiner has none to bring.
 - **Merge.** Keep what is not a duplicate. Define it as: put aside each host-save item that matches, by item and
   condition, a case the ledger holds for the host (`where` porter or shelf); keep the rest. The ledger can answer this
@@ -227,7 +227,7 @@ needs the usual `pick`, `docs/hosting/server-rules.md` row and launcher `owner_r
 
 | Setting | Values | Proposed default | Meaning |
 |---|---|---|---|
-| `joiner_cargo` | `host`, `order`, `merge`, `ask` | `ask` (owner decision) | What a player's first hello does with the host-save cargo in his game |
+| `joiner_cargo` | `host`, `order`, `merge`, `ask` | `ask` (owner decision) | What a player's first hello does with the host-save cargo in their game |
 | `joiner_cargo_fallback` | `host`, `order` | `host` (owner decision) | The answer when nobody can be asked (headless, timeout) |
 | `joiner_cargo_gear` | `keep`, `aside` | `keep` (owner decision) | Whether worn weapons and equipment are put aside by `order` and `merge` |
 | `joiner_cargo_timeout_seconds` | 10..600 | 120 (owner decision) | How long the question stays open |

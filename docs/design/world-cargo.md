@@ -25,10 +25,10 @@ unknown. Game addresses are RVAs in `ds.exe` build 13300582.
 
 ## The problem
 
-Every player runs his own copy of the game, and each copy makes its own world cargo from the same map data. Two
+Every player runs their own copy of the game, and each copy makes its own world cargo from the same map data. Two
 porters can each take the same crate lying by the road, each loot the same MULE post, and each deliver the same lost
-cargo. The case ledger shares only what a porter brought in himself (a crate he set down, a story unit): a world item a
-porter picks up is his own until he sets it down, and the other games keep their copy of it.
+cargo. The case ledger shares only what a porter brought in themselves (a crate they set down, a story unit): a world item a
+porter picks up is their own until they set it down, and the other games keep their copy of it.
 
 ## The rule
 
@@ -132,7 +132,7 @@ authority, `worldmules`). So the ledger names **the MULE's loot round**: `m<loca
   game's own MULE fill call; see [Untouched MULE item agreement](#untouched-mule-item-agreement) for what the live
   check must still confirm.
 - Stolen cargo: a ledger case a MULE takes from a porter moves to carrier 8. Today the core reads that as the case
-  leaving his back. New place `mule` (holder: the MULE's uuid): the authority game of that MULE reports `put` to
+  leaving their back. New place `mule` (holder: the MULE's uuid): the authority game of that MULE reports `put` to
   `mule` and, at the drop or the postbox delivery, `put` to `ground` or `shelf`; the other games show nothing on
   their asleep copy (the case is drawn by nothing until it lands).
 
@@ -376,7 +376,7 @@ it and every other game names the same case (the story-unit precedent, `u<missio
 | MULE knock-out item (category 16) | `m<32 hex>.d<k>` | the MULE whose actor handle the game stored at the spawn | as above, own round |
 | Order cargo of a shared order | `u<mission>.<unit>` | unchanged ([case ledger](case-ledger.md#story-units-in-the-ledger)) | unchanged |
 
-A record that has none of these keeps today's rule (a porter's own until he sets it down; then a `c` case).
+A record that has none of these keeps today's rule (a porter's own until they set it down; then a `c` case).
 
 ### Which records
 
@@ -389,9 +389,9 @@ with category 0 (the locator path never sets `+0x4c`; hypothesis, `W1`), the sam
 
 | Event | This game | Ledger |
 |---|---|---|
-| A porter picks up a world item | `make` with its id, `where` porter (the claim), in the frame it reaches his back; poke | first `make` creates the case `porter` him; a later one answers the existing case (`existing`) |
-| The claim answers another holder | delete the copy from his back, notice "Ann has it" | unchanged |
-| The claim answers `ground` elsewhere (someone set it down there) | delete his copy; the convergence loop shows the ledger's | he may `take` it there |
+| A porter picks up a world item | `make` with its id, `where` porter (the claim), in the frame it reaches their back; poke | first `make` creates the case `porter` them; a later one answers the existing case (`existing`) |
+| The claim answers another holder | delete the copy from their back, notice "Ann has it" | unchanged |
+| The claim answers `ground` elsewhere (someone set it down there) | delete their copy; the convergence loop shows the ledger's | they may `take` it there |
 | Set down, give, vehicle, shelf, deliver, lose | the case ledger's flows, unchanged | as for any case |
 | Used up, broken, delivered and freed | `gone` / `deliver` | the case ends and its id is **retired**: kept for good |
 | Another game streams the item in | reconcile deletes it (phase 1) or the creation veto drops it (phase 2) | — |
@@ -403,7 +403,7 @@ with category 0 (the locator path never sets `+0x4c`; hypothesis, `W1`), the sam
 - `/coop/cases` `make` with an `id` of a world form is idempotent by id, as `makeUnit` is; the server checks the form
   (prefix and length) only, because no game can prove where its item came from.
 - World cases do not count toward the 200 cases a player brings in. The total of live cases is not capped (the server
-  logs a warning above 20000), but one claimer may have at most 5000 live generated, map and MULE cases: his further
+  logs a warning above 20000), but one claimer may have at most 5000 live generated, map and MULE cases: their further
   claims are refused with 429 (a flood bound, far above any real play; logged once). Ended generated and MULE cases are
   kept in a done set of their own (20000, oldest first out) so they never push delivered story units out of theirs.
 - **Retired ids**: an ended world case leaves the case list after the 10 minutes as today, and its id with its place
@@ -448,7 +448,7 @@ Game-free first; each protection has a mutant that must fail.
 | Layer | Tests | Mutants |
 |---|---|---|
 | Server (`world/cases.h`) | world `make` by id: first makes, the rest get `existing`; form check per prefix; world cases outside the per-player count; retired list saved and loaded, in the feed by area and radius (`since` and full read); a `g` retirement that ends at its time; a `m` round that moves to `k+1` on a claim and reopens at its restock time; warnings past the soft limits, never a refusal; admin un-retire | world make not idempotent; retired id pruned after 10 minutes; retired list missing from a full read; a world case counted against the 200; a round not advanced on a claim; a `g` retirement that never ends |
-| Mod core (`mod/caseledger.h`) | world id from a record (GUID, generator node, MULE carrier); claim in the frame of the pick-up; a claim answered by another holder removes the copy; the world set deletes a streamed-in copy, never this game's own ledger copy; the tag written once to a ledger copy; `hello` by world id after a load; the kill switch | loser keeps his copy; a retired id made again is kept; the tag not written; the ledger's own copy deleted; hello names a world item by item hash only |
+| Mod core (`mod/caseledger.h`) | world id from a record (GUID, generator node, MULE carrier); claim in the frame of the pick-up; a claim answered by another holder removes the copy; the world set deletes a streamed-in copy, never this game's own ledger copy; the tag written once to a ledger copy; `hello` by world id after a load; the kill switch | loser keeps their copy; a retired id made again is kept; the tag not written; the ledger's own copy deleted; hello names a world item by item hash only |
 | MULE fix (`world/cases_test.cpp`, `mod/mulecargo_test.cpp`, `mod/caseledger_test.cpp`) | first writer, competing 409, feed, save/load, restock clearing; authority report, different-item replacement, equal-item no-op, retries and claimed-round keep-out | fix overwritten or allowed for another round; fix omitted from feed/save or retained at restock; authority, carried-record, equal-item or claimed-round checks removed; report or replacement omitted |
 | Fake world (`mod_test_cases`) | new commands: `place GUID HASH X Y Z` (a map locator), `stream` (the game's stream-in with the fill's rule: a locator is made unless an in-use record has its GUID), `gen ID HASH X Y Z` (a generator item), `mule UUID HASH` (a MULE carrying an item), `consume HASH` (used up) | `fake-world-no-tag.so` (copies not tagged: the stream makes a second one) |
 | Socket (`test_world_cargo.py`, two and three fake games on the real server) | `first` two porters at one map item: one keeps it; `stream` the other game streams the item in again and it is removed; `reload` the holder loads and keeps it; `consume` a used-up item never comes back in any game; `putdown` set down elsewhere, every game shows it there and nowhere else; `regen` a generator item retired for its period, then back; `mule` a MULE's drop taken in one game is gone from the other's asleep copy; `kill` `"world_cargo":false` leaves every game its own | the mutant builds above, and the server mutants through the socket |

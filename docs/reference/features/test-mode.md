@@ -29,7 +29,7 @@ A sandbox for alpha testers: material crates on a key; blood, stamina and the po
 
 **Materials.** One press asks the game for one crate of each material it has a hash for, with
 `CreateBaggage(hash, transform)` on the game thread, as the lab command `puppet.cargo` does: a row across the porter's
-back, two metres behind him, 1.2 m apart, half a metre up, upright (`testmode.h` `places`). At most one set every 5 s,
+back, two metres behind them, 1.2 m apart, half a metre up, upright (`testmode.h` `places`). At most one set every 5 s,
 and at most 20 of this player's crates on the ground: a crate counts from its request until 10 s pass without its
 record showing up, and then while a record of its item lies in the world within 2 m of where it was last seen (one
 record counts for one crate). A crate picked up (carried, location 2), used or gone stops counting. What lies there
@@ -68,7 +68,7 @@ with its reason. Most commands need `puppet_probe`; without it they say "off her
 `test_testmode.py` `panel` in the fake world. Live once (2026-11-22); what failed there and is fixed is in the doc.
 
 **The gate** (`testmode::refusal`) for every write and every set: the game thread (the feature ticks only from the
-game-thread callback), the porter readable, no game event (cutscene, private room, the cargo menu's hand-back), his
+game-thread callback), the porter readable, no game event (cutscene, private room, the cargo menu's hand-back), their
 state known, and neither down nor caught by BTs (`vitals.h`). The log says when it stops and starts again
 (`TESTMODE gauges not kept: a game event runs`, `TESTMODE gauges kept full`).
 
@@ -85,7 +85,7 @@ timefall, weight and balance, build restrictions.
 
 **Tests.** `testmode_test.cpp` (in `make -C mod game-thread-test`): where a set goes, one set every 5 s, the cap of 20
 (a partial set at the cap, nothing at 20, a picked-up crate and one never made stop counting, one record for one
-crate, another item or a far crate not his), the refill rule, the gate (each closed: nothing written), only this
+crate, another item or a far crate not their), the refill rule, the gate (each closed: nothing written), only this
 porter's block, only the switched-on gauges; mutants `TESTMODE_SHARED_RECORD`, `TESTMODE_FORGET`, `TESTMODE_RATE`,
 `TESTMODE_CAP`, `TESTMODE_ABOVE`, `TESTMODE_THREAD`, `TESTMODE_EVENT`, `TESTMODE_DEAD`, `TESTMODE_OWNER`. `unit.cpp`:
 the config (defaults, every refused key, malformed objects, the requirements); mutants `CONFIG_TEST_KEYS`,
@@ -105,7 +105,7 @@ One test copy, `ep3-28h` baseline, a config with `game_thread`, `puppet_probe`, 
    stamina bar should not fall). Jump from about 12 m: blood stays full. Open the cargo menu, sit down to rest, enter a
    private room: `TESTMODE gauges not kept: a game event runs` while it lasts, nothing written (watch S+0xc0).
 3. Let BTs catch the porter, or fall to death: `not kept` with the reason; after the respawn, `kept full` again.
-4. `pad.script` `tap U`: a resins crate two metres behind him (`list 5 <stamp>` to `puppet.cargo` logs a record `item=0x782598d` there with
+4. `pad.script` `tap U`: a resins crate two metres behind them (`list 5 <stamp>` to `puppet.cargo` logs a record `item=0x782598d` there with
    state `0x107`); the info log says "Test mode: materials dropped."; a second tap within 5 s: `refused: one set every
    5 s`. Pick the crate up (E) and walk: `on_ground` in the status goes down.
 5. The other five hashes: put a crate of each material from a terminal's storage on the ground (or find one), stand

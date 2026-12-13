@@ -147,7 +147,7 @@ not built.
   and `route_together` (**K** at a challenge's start), `discovery_sha256` (the pinned executable's SHA-256).
 - **With a notice token:** the token comes from `POST .../coop/notice-token` (signed under keys). `strand_token` reads
   only that player's own objects' states; a newer join invalidates the previous token. With `offer_strand` the game
-  reads the player's `offer_old` choice with the same token every 5 s and uploads the structures in his save one at a
+  reads the player's `offer_old` choice with the same token every 5 s and uploads the structures in their save one at a
   time, only while that choice is yes. Older servers without this endpoint give no token: these keys are omitted and
   the game still launches.
 - **`build_received`:** on by default, per player. Off writes `"build_received": false` and omits `build_social`.

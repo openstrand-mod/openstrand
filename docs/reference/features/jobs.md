@@ -121,7 +121,7 @@ server and the launcher (`mod/jobs.h`, pure, like `route.h`).
   `author`, `forked_from` and `version`, first 16 bytes. A board belongs to a digest: renaming a job keeps its board,
   moving a checkpoint starts a new one. Runs name `id`, `version` and the digest; the race signal uses its first
   32 bits as route challenges use the route's CRC.
-- `forked_from`: `{"id","version","author"}` when a player edits someone else's job and publishes his copy.
+- `forked_from`: `{"id","version","author"}` when a player edits someone else's job and publishes their copy.
 
 ### Kind
 
@@ -201,7 +201,7 @@ actions, run in order). Conditions:
 | `cases_below` | carried cases fall below N (phase 1); `damage_above` N % (phase 2) |
 
 `who`: `first` (the first runner of the team), `each` (once per runner), `all` (every runner of the team inside),
-`team` (the team's merged state). In race each runner's game evaluates his own triggers only.
+`team` (the team's merged state). In race each runner's game evaluates their own triggers only.
 
 Actions are **named kinds, never command lines** (a job from a stranger must not run `loadsave` or `voidout`). The
 mod maps each kind to one command of its own handlers through the one command path, with the numbers checked
@@ -232,12 +232,12 @@ matched across games (a job-scoped key; the trap members' authority below).
 
 - **coop**: one team, any number of players up to `team.max`. Objectives are the team's: a checkpoint counts when one
   member reaches it (`reach` with `"by": "any"`) or when all have (`"by": "all"`); `deliver` counts the team's cases;
-  `defeat` is the shared boss. A member who fails `each` restrictions drops out with his reason and the others go on;
+  `defeat` is the shared boss. A member who fails `each` restrictions drops out with their reason and the others go on;
   a `team` breach fails everyone. The run ends when the last stage is done; everyone still in it finishes with the
   team's time.
-- **race**: the same job, independent progress: every runner has his own state, his own triggers and his own result.
+- **race**: the same job, independent progress: every runner has their own state, their own triggers and their own result.
   The start is together (the countdown) or free; the server referees (below) and ranks the times. Arena actions in a
-  race put every runner in his own replay at his own moment (the bosses of runners who trigger close together are
+  race put every runner in their own replay at their own moment (the bosses of runners who trigger close together are
   shared, which is fine for a race: one life, more hands).
 - **hostile**: a race in which the runners may shove each other ([Hostile mode](#hostile-mode)). Never a default mode:
   a job lists it. `pvp` chooses the allowed contact actions; `null` keeps the original shove only.
@@ -293,7 +293,7 @@ track). The referee:
    start; a finish whose result arrives sooner than the route's length at 60 m/s after the start is refused.
 3. **Compares with the relay** (under identity keys, where a relay id is an account, as for statistics): the relay's
    place of the runner, about once a second, must lie within 30 m of the track's place at the same server time for
-   at least 90 % of the samples while he was on the relay; checkpoints are also stamped by the server when the relay
+   at least 90 % of the samples while they were on the relay; checkpoints are also stamped by the server when the relay
    place enters them, and race ranks use the **server's** checkpoint and finish stamps when it has them.
 4. Marks the result `verified` (1 to 3 passed), `track-only` (no relay places: identity none, or a player alone), or
    refuses it (403, the reason). Race boards show only `verified` under the public preset.
@@ -308,14 +308,14 @@ is not stopped; nothing more is claimed.
 |---|---|---|
 | `GET …/coop/jobs?sort=new\|runs\|likes\|near&x=&z=&mode=` | launcher, mod (token), dashboard | the list: id, version, name, author, mode, team, tier, rules summary, traps, length, runs, likes, best three |
 | `GET …/coop/job?id=&version=` | all | one version's JSON, digest and paste string; likes and the caller's `liked` state |
-| `POST …/coop/job-publish` `{"player","job"}` | signed (launcher) or the job token (mod) | a new job or a new version of his own; checked whole, tier against `job_actions`; answers `id`, `version`, `digest` |
+| `POST …/coop/job-publish` `{"player","job"}` | signed (launcher) or the job token (mod) | a new job or a new version of their own; checked whole, tier against `job_actions`; answers `id`, `version`, `digest` |
 | `POST …/coop/job-remove` `{"player","id"}` | author, or the owner's signed call | hides it (runs and boards stay readable to their players) |
 | `POST …/coop/job-like` `{"player","id","liked"?}` | signed or token | idempotent like (`liked` omitted or true) or unlike (false) |
 | `POST …/coop/job-run-start` `{"id","version","digest","mode","team"}` | token | `run`, `server_ms` |
 | `POST …/coop/job-run-event` `{"run","events":[…]}` | token | `ok`; the server's stamps for checkpoints it saw |
 | `POST …/coop/job-run-result` `{"run","outcome","ms","events","track"}` | token | the verdict and the place on the board, or 403 with the reason |
 | `GET …/coop/job-board?id=&digest=` | all | the board: name, ms, verified, when; the team for co-op |
-| `GET …/coop/job-runs?player=` | his own (signed or token) | his runs |
+| `GET …/coop/job-runs?player=` | their own (signed or token) | their runs |
 
 The notice token stays read-only. Writing from the game (publish from the editor, run reports) uses a **job token**
 the launcher takes before the game starts (`POST …/coop/job-token`, signed under keys), scoped to that player's own
@@ -388,7 +388,7 @@ Through the broadcast relay's signals (free kinds today; to allocate in `core/br
 | Kind | Sent | Carries |
 |---|---|---|
 | RaceStart 111, RaceGo 112 | as now, the job digest's 32 bits for the route CRC | the countdown |
-| JobJoin 113 | when a player loads a job and is at its start, every 2 s while there | digest, mode, his state |
+| JobJoin 113 | when a player loads a job and is at its start, every 2 s while there | digest, mode, their state |
 | JobEvent 114 | each team event: checkpoint, stage, trigger fired, objective progress, breach, end | digest, team id, event id, a sequence number |
 | JobLeave 115 | abandoned, failed out, left | digest, team id |
 
@@ -435,7 +435,7 @@ actions needs it. Text (names, messages) is typed with the chat's line input. Pa
 | **Catalogue** | (phase 2) the story entries: pick one as a story job, then add rules and triggers on top |
 
 While the editor is open the job's points near the porter are drawn as HUD markers (the nearest 16: start, finish,
-checkpoints, area centres, polygon corners), so a player sees what he placed. The status line shows the draft: points,
+checkpoints, area centres, polygon corners), so a player sees what they placed. The status line shows the draft: points,
 length, checkpoints, triggers, tier needed, and what is missing before it can be published ("no finish").
 
 The editor checks the draft as the parser does before it saves or publishes, and says what is wrong ("trigger t3: area
@@ -461,7 +461,7 @@ Tests (game-free first, one mutant per protection):
   and kinds refused), canonical form and digest stable across key order and rename; the runner: each objective and
   restriction, triggers by shape (circle, polygon edge and corner, height band), `once` and cooldown, stages, suspended
   states, the arena's sequence on fake facts; `Team` merges in any order, duplicates and losses; `verify` on tracks
-  with a teleport, a vehicle, a skipped checkpoint, an edited time, a convoy member's time shorter than his track, an
+  with a teleport, a vehicle, a skipped checkpoint, an edited time, a convoy member's time shorter than their track, an
   arena trip where no arena trap fires, back far from it or too long; the glue taking a convoy's events only from its
   members. Mutants such as `JOB_ORDER_IGNORED`, `JOB_ONCE_TWICE`, `JOB_POLYGON_OPEN`, `JOB_MERGE_DOUBLE`,
   `JOB_TIER_IGNORED`, `JOB_RAW_COMMAND` (an action that posts an arbitrary line), `JOB_SUSPEND_CHECKS`,
@@ -600,13 +600,13 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
 | Trap | The member who set it off | Each other member near |
 |---|---|---|
 | `mule_trap` | `mulereinforce N X Y Z K` | The same line with a key of its own, through the same gates: its own MULEs at the same place |
-| `boss_trap` (catcher) | `catcherat X Y Z TYPE`; the fight is his game's, offered with `host_fights` | No second fight: joins the offered fight as a visitor with `join_fights` ([fights.h](fights.md#fights-with-visitors)) |
+| `boss_trap` (catcher) | `catcherat X Y Z TYPE`; the fight is their game's, offered with `host_fights` | No second fight: joins the offered fight as a visitor with `join_fights` ([fights.h](fights.md#fights-with-visitors)) |
 | Cleanup (the trap's stage ends: the one it fired in or the one that must `defeat` it; or the run) | `catcherat_end 101`, `mulerelease 0 K` | `mulerelease 0 K` (its own key); `catcherat_end 101` only while this game shows a fight as a visitor |
 
 - **Why MULEs are made again, not shared:** MULEs of the reinforcement request (`0x2b2dce0`) belong to a unit's pool,
   not to a locator, so they have no locator UUID that `group_enemies` (put down by UUID) or `group_enemy_authority`
   (keyed by UUID) could match in another game; the other games do not have them at all. Each member's game makes its
-  own at the trap's place instead. What one member does to his MULEs is not seen in the others' games.
+  own at the trap's place instead. What one member does to their MULEs is not seen in the others' games.
 - **Why the boss is not made again:** two catcher fights would be two catchers with two lives. The fight one game owns
   is shared through fights with visitors, which already carry the catcher's life, the visitors' damage and the end.
 - **The stage of a convoy member's trap** is the convoy's (`Team::stagesDone`), which this runner may not have taken
@@ -636,7 +636,7 @@ the trap says which games make it (`Glue::makesHere`):
 | `all` | The game of who set it off and every member's game within `range` m (300 by default) of its place, bosses too: each game its own copy at the same place (the members' points are the same ring; each game puts them on its own ground) |
 | `trigger` | Only the game of who set it off |
 | `host` | Only the convoy's host: the member who started it together (RaceGo's sender; alone, this player) |
-| `player` | Only the game of the player named by `player` (his name, case ignored) |
+| `player` | Only the game of the player named by `player` (their name, case ignored) |
 
 The copies stay one trap through three JobEvent kinds of the convoy's (`EventKind`; never reported to the server):
 
@@ -658,7 +658,7 @@ Each game sends TrapGone or TrapDespawned once per trap, and acts on either once
 by the other event, was beaten, or already went (both despawned at once: each sends one and ignores the other's). The
 convoy's merge drops a repeated event (same player and sequence).
 
-A race keeps none of this: each runner's traps are his own. The same events serve a later structure or prop family:
+A race keeps none of this: each runner's traps are their own. The same events serve a later structure or prop family:
 TrapCleared, TrapGone and TrapDespawned name a trap, not a kind; TrapLife is for assets with a life.
 
 ### Trap members in the same place
@@ -697,7 +697,7 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   Sam takes over once it is within 80 m of the member, more than 8 m nearer than the authority's Sam, and has been for
   1.5 s; with no Sam within 80 m the member stays. Ties go to the lowest player id. A member starts with its trap's
   owner. A game does not claim a member while its authority still speaks and the authority's Sam is not among the Sams
-  this game knows (nobody can say it is farther); every connected player counts at his last known place.
+  this game knows (nobody can say it is farther); every connected player counts at their last known place.
   Also counted, as a player would expect: a Sam that hit the member counts 10 m nearer per point of threat (4 points
   at most; a score that halves every 6 s, broadcast to every game), is a candidate out to 150 m, and takes the member
   after 0.3 s instead of 1.5 s; a Sam that cannot be fought (down, dead, caught, in a cutscene or menu) is never
@@ -705,8 +705,8 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   against a mere 'nearer'; the members of one trap share out between Sams (3 m per member of the trap a Sam already
   holds, at most 9 m); a member nobody holds yet goes at once to the nearest able Sam within 80 m.
   Who can be fought: this game's own Sam is not while down, dead, caught, in a game event or cutscene, in a private room
-  or loading; another player's is read from the presence flags he already sends (down, caught, private room, which a
-  cutscene also sets). A Sam says it in the ACT container too (section 6, one byte) when his game knows better than his
+  or loading; another player's is read from the presence flags they already send (down, caught, private room, which a
+  cutscene also sets). A Sam says it in the ACT container too (section 6, one byte) when their game knows better than their
   flags (loading, the lab override) and for 1.5 s after it stops differing; a game hears it for 3 s. Each hand-over
   line logs the threat of every Sam (`player P threat T [unable]`).
 - **Agreement:** every game computes the same rule, but only the game whose Sam wins claims the member: the epoch one
@@ -727,7 +727,7 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   is the stream's delay (about 125 ms). Without fresh samples (an older build, a lost authority) the puppet is put
   toward the authority's STEER place by the MULE actor's teleport every 50 ms, at most 12 m/s (0.6 m a step), at once
   beyond 40 m, not within 0.3 m, facing its walk.
-- **Hits:** a player hits the copy in his own game, which on a puppet is asleep and not the enemy that thinks. Each
+- **Hits:** a player hits the copy in their own game, which on a puppet is asleep and not the enemy that thinks. Each
   tick the game thread polls every copy's life, stamina and condition (`mod/enemyhit.h`): a drop, or a change from up to
   down, on a puppet is a hit by this game's player. It is queued (`ENEMYHIT said key 0x.. seq N life .. stamina .. cond
   ..`), sent to the authority in the ACT container and resent every 150 ms until acked (3 s at most), and the puppet gets
@@ -771,10 +771,10 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   12 m in a vehicle; a Sam that is down is neither. Suspicion fades over 4 s, a noticed member is lost after 20 s without
   seeing or hearing him beyond 60 m. A hit by this game's Sam (his threat against the member rising), `aware` `alert`, or
   the wake of an `aware` `calm` member is noticing at once; `aware` `calm` and `target` `none` are never noticed by sight.
-  While noticed the notice is written again every second (every 3 s while the member fights, so it does not forget him).
+  While noticed the notice is written again every second (every 3 s while the member fights, so it does not forget them).
   The authority says each member's engagement (calm, suspicious, fighting: its phase and `Combat`, `CombatID` and
   `Posture_Alert` records) in the conditions section, one byte; at a hand-over the new authority wakes a member whose old
-  authority said suspicious or fighting (or whose claim came by threat) already noticing him, written at the wake and
+  authority said suspicious or fighting (or whose claim came by threat) already noticing them, written at the wake and
   again 0.2 s later, and a member that was calm is first reset (combat notices removed, phase, timer and target cleared).
   Experimental (2026-12-02): the notice struct, the pinned calls and the reset are static readings of the image, not yet measured live.
   Lab: `muleengage notice|calm tag K member M STAMP`, `muleengage off|on STAMP` (the sight rule; hits, hand-overs and the
@@ -824,7 +824,7 @@ loaded is never given back by the driver, and the driver's load is refused while
 | When | What the driver does |
 |---|---|
 | The run is loaded, ready or under way and the porter is within `job_arena_preload_metres` (default 500 m, flat) of a titan or whale trap's place whose trigger has not fired | Loads the arena ahead (`Load`, then `Poll` once a second until the territory is listed, its body data is in and it is kept); 100 m of slack once loading |
-| The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`, for a titan with `path=toward`: the titan path laid from the place through the porter, so it sets off towards him); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
+| The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`, for a titan with `path=toward`: the titan path laid from the place through the porter, so it sets off towards them); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
 | The fight runs | Nothing; the runner reads the fight's record and the boss's life by its actor id (`bossstate.h`) twice a second |
 | The trap's stage ends, the run ends (finished, failed, abandoned), the job is unloaded or another is loaded, or the trap moves out of reach before it fires | Releases: `catcherat_end 107` (the fight's actor released, no cleared area), `catcherfar_drop 0`, the kept references of the boss's type given back, `arenaunload BOSS`; for a keyed fight (below) `catcherat_end 107 ID` and `catcherfar_drop 0 K` |
 | A load or a Game Over (the game's loading, Game Over, Annihilation or PlayerDied flags, or the Game Over menu open) | Nothing runs until the world is back |
@@ -978,10 +978,10 @@ race, 3 hostile) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 tri
 8 area in, 9 area out, 10 finished, 11 failed, 12 trap life, 13 trap cleared, 14 trap gone) / JobLeave's reason (1 abandoned, 2 failed out, 3 finished, 4 left),
 bits 32..47 the argument (JobJoin: the runner's state, `stateName` order), bits 48..63 JobEvent's sequence (from 1, per
 player and run; 0 for the others). The relay (`world/relay.cpp`, built here): JobJoin to the players near who are shown
-the sender. A JobJoin naming a convoy (at the countdown) makes its sender a member: of the group of a member near him,
-or of a new group. A member's JobEvent and JobLeave go to the players near who are shown him and to every member of
-his group (anywhere on the server); a JobLeave ends his membership. Naming a convoy in a JobEvent does not join it:
-a non-member's events reach only the players near who are shown him, and the glue (`mod/jobrunner.cpp`) takes a
+the sender. A JobJoin naming a convoy (at the countdown) makes its sender a member: of the group of a member near them,
+or of a new group. A member's JobEvent and JobLeave go to the players near who are shown them and to every member of
+their group (anywhere on the server); a JobLeave ends their membership. Naming a convoy in a JobEvent does not join it:
+a non-member's events reach only the players near who are shown them, and the glue (`mod/jobrunner.cpp`) takes a
 convoy's events only from players whose JobJoin at the countdown named it. Their own rate: the mod sends one every 250 ms
 and 120 a minute; the server takes up to 8 in any second and 120 a minute per player (two that left 250 ms apart can
 arrive closer, and a refused JobEvent is lost to the convoy), apart from the pings' rate. Never across a link.
@@ -1025,7 +1025,7 @@ call a second (again after a 429), and `job-run-result` once (`finished` with th
 gives each load, never by the runner's address. A call posted while 64 wait is answered at once as "no answer" (status
 0), so a report never waits for an answer that will not come. The verdict (`verified`/`track-only` with the place and likes, or
 `refused` and why) is said in the info log, shown in the caption after the time and logged as `JOB verdict ...`. A
-convoy member's track holds only his part: `verify` in `coop` checks the rules over it and that the claimed time is
+convoy member's track holds only their part: `verify` in `coop` checks the rules over it and that the claimed time is
 not longer than its span (the convoy's objectives are not in one track). The digest a run names is the document's as
 given (`Runner::digest`): the rules a mode adds to the runner's own copy (a race's `no_fast_travel`, a line's corridor)
 are not part of it (live 2026-11-23: a race's run start was refused, "job digest does not match version"). Before this round the text below held:
@@ -1132,7 +1132,7 @@ porter stands):
 | `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad, 3 whale, 4 titan; 5..6 Higgs, Cliff are refused "needs the open-world spawner" |
 | `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
 | `spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH S [AT]` | a spawn trap ([spawn registry](spawn-registry.md)): KIND the registry's index (`spawnkinds.h` order), COUNT 1..the kind's ceiling, BEHAVIOUR 0 hold, 1 roam, 2 toward, SPREAD 0 the kind's own; a refused kind is refused with its reason; the draft becomes format 2 |
-| (every place "here") | the porter's place in the presence axes, his height as y (posted as the game's z); refused while his height is still changing (a fall: `HeightWatch`, more than 1.5 m within 1.5 s), so no trap or checkpoint keeps a height he only passed through |
+| (every place "here") | the porter's place in the presence axes, their height as y (posted as the game's z); refused while their height is still changing (a fall: `HeightWatch`, more than 1.5 m within 1.5 s), so no trap or checkpoint keeps a height they only passed through |
 | `message WHEN WHICH S TEXT`, `rain SECONDS WHEN WHICH S` | a message (`where: team`), timefall |
 | `spawnopt N OPTION VALUE` | an option of trigger N's spawn (0: the last spawn trap): OPTION its name or its `trapopts.h` index, VALUE its text (JSON-quoted for names with spaces, e.g. `spawnopt 0 player "Porter D"`), or a number (an enum's index, a patrol route's number; -1 or `-`: back to its default); `move.route` sets `move.mode` route too, and taking either away takes both; the draft becomes format 3 |
 | `rec path`, `pathmode N M`, `pathdel N` | record a patrol route (`r1`, `r2`, ...; `rec stop` keeps it); route N's mode (0 loop, 1 pingpong, 2 once); route N deleted (0 the last; refused while a spawn walks it) |
@@ -1329,19 +1329,19 @@ Off by default at every layer. A shove lands only when every gate below passes.
 | The server | policy `friendly_fire`: shoves between friends | `off` |
 | The server | policy `hostile_damage` (`stamina`, `full`) and the caps `hostile_hit_cap`, `hostile_budget`, `hostile_round_blood` | `stamina` |
 | The shoved player's game | config `hostile` (also off in test mode); with `job_token`, the server's `hostile` too | off |
-| The shoved player's game | config `hostile_damage`: the level this player opted in to; a server above it switches his hostile mode off | `stamina` |
+| The shoved player's game | config `hostile_damage`: the level this player opted in to; a server above it switches their hostile mode off | `stamina` |
 | The run | loaded in mode `hostile`, started together (a convoy id), under way | |
 
 **The server's relay** (HostileHit 116, HostileAck 117, HostileBattery 118; `core/broadcast.h`) passes a shove only while `hostile` is on,
 when the sender and the runner it names last said the same convoy and job (JobJoin, then JobEvent) and that convoy's
 JobJoin said mode 3 (hostile), when the runner is near, shown the sender and within 6 m of where the server has the
 sender (the shove reaches 3 m; the rest is movement between two presence updates), and when neither has the other
-among his friends unless `friendly_fire` is on. Its own rate: one every 1 s and 30 a minute from one player. The
+among their friends unless `friendly_fire` is on. Its own rate: one every 1 s and 30 a minute from one player. The
 answer (HostileAck) goes to the shover under the like's rule. Never across an OpenStrand link.
 
 **The shoved runner's game** (`hostile::Gate`) refuses a shove when this player did not opt in, when its own run is
 not a hostile race under way (at the start, in the countdown, suspended, over), when it names another convoy, when the
-porter is not in the world (loading, a cutscene, a menu event), down, caught or dead, when he stands in the job's
+porter is not in the world (loading, a cutscene, a menu event), down, caught or dead, when they stand in the job's
 start or finish zone, when the same shove arrived before (by sender and serial), and for 10 s after a shove landed (no
 stun-lock).
 
@@ -1365,11 +1365,11 @@ start or finish zone, not down, the server rule on).
 | `stamina` | A shove costs stamina (above). No blood, no cargo. Gunfire between players does nothing: the victim's game drops the replayed hit and does not turn it into a stamina cost, because the stamina path belongs to the shove's gate (serial, immunity, answer) and a replayed bullet has none of those. | yes |
 | `full` | Replayed gunfire ([shot-sync.md](shot-sync.md#hostile-damage-on-our-sam)) costs blood (punches, kicks and other blows between players are not relayed yet: [design](../../design/hostile-melee.md)), each hit at most `hostile_hit_cap` (default 100), all hits on one player together at most `hostile_budget` (default 150) in a second. The shove still costs stamina. Cargo is never damaged by players. | no |
 
-A player sees the level before he opts in: the Jobs tab names it in the mode (**Hostile: stamina only**, **Hostile: full damage**) and
+A player sees the level before they opt in: the Jobs tab names it in the mode (**Hostile: stamina only**, **Hostile: full damage**) and
 shows the server's own words for the rule. Queuing the mode is the opt-in, and it is for that level: the launcher keeps it with the
 queued job (`queued_job_damage`) and writes it as the config key `hostile_damage`. A launch on a server whose rule is now another
 level refuses with a reason and asks the player to queue again. In the game, a server whose level is above the player's
-`hostile_damage` switches his hostile mode off (the job does not load as hostile), and an older server that does not say the level
+`hostile_damage` switches their hostile mode off (the job does not load as hostile), and an older server that does not say the level
 is `stamina`. The consent never carries over to another server: the queue is bound to one server already.
 
 ### The shove
@@ -1425,8 +1425,8 @@ In a race or hostile race started together, each game ranks the runners from the
 finished first, or who has reached more checkpoints and stages while neither has finished; runners out (failed,
 abandoned) are not counted. The caption's third line shows it: "Hostile race - place 2 of 3". `mod_status` `job` has
 `place`, `field` and `hostile` (`on`, `shoves`, `landed_out`, `hits_in`, `hits_landed`, `hits_refused`,
-`immune_until`, `why`). The relay shows a player the runners of his own convoy first, as it does friends, so rivals
-are not left out of the near cap in a crowd (his choice of who he is shown still applies).
+`immune_until`, `why`). The relay shows a player the runners of their own convoy first, as it does friends, so rivals
+are not left out of the near cap in a crowd (their choice of who they are shown still applies).
 
 ### The server
 

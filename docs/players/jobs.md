@@ -97,7 +97,7 @@ and the caption gives the distance to it.
 
 | | Convoy | Race |
 |---|---|---|
-| Players | One team, between the job's minimum and maximum team size (1 to 32) | Each runner on his own |
+| Players | One team, between the job's minimum and maximum team size (1 to 32) | Each runner on their own |
 | Checkpoints and stages | Shared: a checkpoint counts for the team when one member reaches it (or, if the job says so, all) | Each runner's own |
 | Triggers | Fired once for the team, by the first member who sets them off | Each runner's own |
 | Fast travel | As the job's rules say | Always fails the run |
@@ -185,7 +185,7 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
 | Trap | The member who set it off | The other members within 300 m of the trap |
 |---|---|---|
 | MULE trap | MULEs at the trap's place | The same number of MULEs at the same place, in their own games |
-| Catcher boss trap | The catcher fight, which he owns | Join his fight as visitors: one fight, one catcher's life, damage from everyone |
+| Catcher boss trap | The catcher fight, which they own | Join their fight as visitors: one fight, one catcher's life, damage from everyone |
 
 - A member farther than 300 m from the trap's place when it fires does not get it.
 - Joining the fight needs fights with visitors: **host** on the game of the member who sets the trap off, **join** on

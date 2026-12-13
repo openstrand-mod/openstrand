@@ -44,8 +44,8 @@ and no "here". The mod sees its own orders exactly and the others only through w
 
 ## Players
 
-A player is named by his **party**: the number the server puts on every event of his (`supplyParty` in
-`world/world.cpp`, `partyOf` in `storystate.h`: a 52-bit FNV-1a hash of his player id). A document never carries an
+A player is named by their **party**: the number the server puts on every event of their (`supplyParty` in
+`world/world.cpp`, `partyOf` in `storystate.h`: a 52-bit FNV-1a hash of their player id). A document never carries an
 account, a player id, a token or an address. Names come from the server: in the server's document every player has
 one; in the mod's, only players whose name the mod was told (an early-finish asker, a ledger case's holder).
 `players[]` lists the names known; `me` is the reader's own party (0 when unknown).
@@ -198,7 +198,7 @@ changed document of a server. The mod shows the same files in the game (`replay 
 - Orders a game has not shared (a single case, sharing off) appear only in that game's document.
 - Guests' progress beyond what they announce: the server knows no game's order table.
 - Boss fights and their participants are not in the document.
-- The cutscene vote's deadline is given by the mod only: it counts down this player's own vote, or, before he has voted,
+- The cutscene vote's deadline is given by the mod only: it counts down this player's own vote, or, before they have voted,
   the first vote the others cast (`deadline_s` null while nobody voted, and in the server's documents). `voters` and
   `me` are the same server parties as `players[].party`; the mod learns its own from the event answer's `you`, and the
   voters' names from the `name` the server puts on each cutscene event.

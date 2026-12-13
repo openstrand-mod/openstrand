@@ -87,7 +87,7 @@ body is read.
   `+0x54e0`, `MsgDamage` handled there: [godmode.h](../mod/godmode.h)). The body is a `DSPlayerAKukanEntity` (a direct
   `Entity`, 46 of the first 60 virtuals differ from the porter's) without those components, so a hit on it probably
   does nothing. Not traced: how a MULE's melee or a soldier's shot finds what it hits.
-- **Catches.** A catcher's "holds him" test (`0x26eb610`) takes an entity and needs a `DSPlayerController` at entity
+- **Catches.** A catcher's "holds them" test (`0x26eb610`) takes an entity and needs a `DSPlayerController` at entity
   `+0x330` (less 0x20), then reads that player's state slot 16. The body has none (its class's own fields start at
   `+0x330`), so it cannot be caught. A catcher picks the local player (the boss notes, W4: 112 player-getter sites).
 

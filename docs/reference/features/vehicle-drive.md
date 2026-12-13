@@ -20,8 +20,8 @@ display vehicle made from the game's pools and moved by the vehicle mover's tran
 `mod/drivefollow.{h,cpp}` (portable rules, tested without the game): the owner's stream with Hermite interpolation and 250 ms
 of dead reckoning, a velocity/steer/throttle controller that feeds the owner's own input bytes to a real vehicle and corrects
 its chassis velocity, snap rules (far, angle, stuck, stopped; wider while carrying a passenger), footprint clearance for a
-teleport, hand-over when the owner leaves (the vehicle stays where he left it; a driver whose presence is late for a moment has
-1.5 s to come back before his vehicle goes), never driving a vehicle the local player
+teleport, hand-over when the owner leaves (the vehicle stays where they left it; a driver whose presence is late for a moment has
+1.5 s to come back before their vehicle goes), never driving a vehicle the local player
 sits in, and at most four followers at a time (they are real vehicles).
 
 `mod/drivenative.{h,cpp}` (the game calls, Windows only, pinned by bytes in `mod/drivepins.h`): the game's NPC drive
@@ -47,10 +47,10 @@ it never registers a driver or uses a remote or synthetic id, and the J path hol
 
 ## The wire
 
-A porter driving a truck or bike says his input bytes and chassis velocities (`DRIVE` 122, 80-byte payload `mod/drivewire.h`, at the
-tick's 20 Hz) while `vehicle_drive` is on; the relay passes `DRIVEN` 123 to the players near who are shown him
+A porter driving a truck or bike says their input bytes and chassis velocities (`DRIVE` 122, 80-byte payload `mod/drivewire.h`, at the
+tick's 20 Hz) while `vehicle_drive` is on; the relay passes `DRIVEN` 123 to the players near who are shown them
 ([wire-protocol.md](../wire-protocol.md#driven-vehicles-drive)). Old clients and servers refuse or never send the types. The
-sender's own read is of his vehicle's input object and chassis body (the game calls above), so it needs the pinned build. The
+sender's own read is of their vehicle's input object and chassis body (the game calls above), so it needs the pinned build. The
 follower puts the last frame heard (at most 300 ms old, for the same vehicle kind) into its position frames and attaches only while
 inputs arrive. Types 118..121 are other branches' (shots and sound).
 

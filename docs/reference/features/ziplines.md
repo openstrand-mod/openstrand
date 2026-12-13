@@ -20,7 +20,7 @@ that goes leaves a null entry, which the game skips). Taking a zipline down remo
 - **Others' ziplines can be linked to and ridden across** as soon as they stand in this game: `build_received` makes
   them as the game's own Net ziplines, the variant it makes for other players' (live for other kinds; not for a
   zipline yet), and the game links them like any other.
-- **A link one player makes between his zipline and another's reaches the others** without being sent: every game
+- **A link one player makes between their zipline and another's reaches the others** without being sent: every game
   that holds both ziplines links them itself. What has to travel is the ziplines (livebuild, at once) and their levels,
   because the reach follows the level.
 - **Removing one end breaks the link everywhere**: the server lists it as removed, each game's livebuild takes its copy

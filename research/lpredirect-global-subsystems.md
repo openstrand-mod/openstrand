@@ -388,7 +388,7 @@ What `0x2b21640` does, in order [dis]:
    - So `M+0x774` is "the porter's state for camp scans" and `M+0x778` is "the ground point under the porter" [dis/inf].
 4. `M+0x740` timers (5 floats) count down.
 5. `0x2b144c0(M, 750.0)`, unless `0x3409690(*0x7c0d6c0, 2)` returns true. **Far-from-porter cleanup.**
-   - It gets the porter's id (vt+0x40), resolves it and takes his position.
+   - It gets the porter's id (vt+0x40), resolves it and takes their position.
    - It walks the MULE records `M+0x38[M+0x30]` (record `+0x70` state in {3,4}, `+0x20` = actor id, actor `+0x124`
      bit 20).
    - Each record's spawn-area centre is `0x2c5ba60(*0x7bf4960, pos)` `+0x40..0x50`. When it lies more than 750 m from
@@ -446,7 +446,7 @@ The sub-object `S = CP+0x158` (`[S] = CP`) holds the camp's scan and intrusion s
     `P` was redirected for the in-wave test [dis].
 - `0x2b5fa00(CP, dt)` (call at `0x2b60ef5`): when `CP+0x214 == 5` (combat).
   - It takes the porter's position from `resolver(0)` (a literal 0, not vt+0x40) and the `B` bits 13 and 26 from the
-    `PM` lookup, and measures his distance to the camp `CP+0x290` and to the camp MULEs `CP+0x4c8[CP+0x4c0]`.
+    `PM` lookup, and measures their distance to the camp `CP+0x290` and to the camp MULEs `CP+0x4c8[CP+0x4c0]`.
   - It fills two DS-AI requests with `0x2e9fe20`:
     - `CP+0x370` (kind `0x56`): position = the porter, **target id = vt+0x40 = the porter**;
     - `CP+0x3f0` (kind `0x59`): position from `0x2b564c0`, target id = the porter.

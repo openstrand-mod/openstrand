@@ -12,15 +12,15 @@ over the broadcast relay (the same rule as `group_pings`: `others`, `game_thread
 
 - **No message of its own.** Every game already publishes its porter's presence flags Down, Caught and Call (`vitals.h`:
   raised after 0.4 s of the state, a call held 1.5 s) and Rest, and the server copies presence to every player near
-  who is shown him. Nothing new travels, the server is unchanged, and no rate budget is shared with pings and likes.
-- **The info log**, by name, for each player near (shown here, within 300 m): "Ann is down.", "Ann is back on his
+  who is shown them. Nothing new travels, the server is unchanged, and no rate budget is shared with pings and likes.
+- **The info log**, by name, for each player near (shown here, within 300 m): "Ann is down.", "Ann is back on their
   feet.", "Bob has been caught by BTs.", "Bob got free.", "Cee is calling out.". Each player's own edges: "up" and
-  "free" only close a line that was told; caught and then down is one story ("free" is not told while he is down); a
+  "free" only close a line that was told; caught and then down is one story ("free" is not told while they are down); a
   call at most once every 8 s per player. A player first seen while down is told down; one who goes out of reach is
-  forgotten without a line; one in a private room or cutscene keeps his state and is told nothing until he is shown
+  forgotten without a line; one in a private room or cutscene keeps their state and is told nothing until they are shown
   again. At most 12 lines a minute for everybody (an "up" or "free" is always told); this porter's own id never.
   The lines go through the notices' queue (`notice.h`: one line every 2.5 s, at most four waiting, the oldest dropped).
-- **The tags** (with `partner_tag`): each player's blood and stamina after his name, "Ann  B90 S30 heavy unsteady", a
+- **The tags** (with `partner_tag`): each player's blood and stamina after their name, "Ann  B90 S30 heavy unsteady", a
   new text at most every 2 s per player (`signals.h` label and LabelPacer). This porter's own are published in the
   presence bytes the core has for health and stamina (92 and 93, 255 when not sent; [wire-protocol.md](../wire-protocol.md)): a percent in
   bits 0..6 (127 when not read) and "carrying too much" / "off balance" in bit 7 (the game's `Is_Loading_Over`
@@ -34,11 +34,11 @@ over the broadcast relay (the same rule as `group_pings`: `others`, `game_thread
   player and 12 a minute in all, only in play.
 - **The bodies' poses** were there before: a player who is down lies in the collapse, one caught by BTs is dragged,
   one resting sits (`others.h` drive, from the same flags; `partner_poses`).
-- **A marker on him** (2026-11-21, not run in a game): each player near (shown, within 300 m) who is down, else caught,
-  has a HUD marker at his place for as long as his presence says so, gone the tick it ends (`groupsignals.h`
+- **A marker on them** (2026-11-21, not run in a game): each player near (shown, within 300 m) who is down, else caught,
+  has a HUD marker at their place for as long as their presence says so, gone the tick it ends (`groupsignals.h`
   helpMarks; `hudmarkers.h` attachHelp, a third set on the HUD markers' hook, installed with `group_signals` too). Kind
   0x98 like the far players' (any distance, pinned to the screen's edge), restyled with the game's MULE "fainted" icon
-  (0x95) while he is down and "restrained" (0x96) while BTs hold him (`game_offsets.md`, "Markers on a player who is down
+  (0x95) while they are down and "restrained" (0x96) while BTs hold them (`game_offsets.md`, "Markers on a player who is down
   or caught"). Log `SIGNALS help markers: N`; the fake world's status `group_help` (id, tag 0x4844 down / 0x4843 caught,
   place). Tests: `groupsignals_test.cpp`, mutants `GROUPSIGNALS_HELP_HIDDEN`, `_HELP_STAYS`, `_HELP_LOOK`;
   `hudmarkers_test.cpp`, mutant `HUDMARKERS_HELP_LOOK`; `test_signals_group.py` `help` (down at the two near, then caught,

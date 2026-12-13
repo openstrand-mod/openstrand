@@ -52,7 +52,7 @@ task = "Live-test a titan trap with games=all in a two-copy convoy: each copy fi
 spawn = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "arena file streamed where the porter is" }
 despawn = { state = "works", ref = "docs/VERIFICATION.md#bosses-at-will", note = "62-66 ms" }
 count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "10 on hold at once; keyed fights up to 64" }
-ai = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "came onto the porter, hurt and killed him" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "came onto the porter, hurt and killed them" }
 multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "games=all: a copy per game hunts its own Sam; not recorded live per kind" }
 pathing = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "hold ring, drawn route patrolled, follow" }
 options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "waves, lifetime, weather, tar.structures; damage, parts, phase not built" }
@@ -122,7 +122,7 @@ name = "Ghost catcher (the grab)"
 category = "boss"
 verified = "2026-11-25"
 record = "docs/VERIFICATION.md#spawn-registry"
-notes = "Its encounter is the grab: it lifts the porter and clears once he is free. One at a time (the game's unit has a pool of 1); godmode ends its grab at once, so it is tested with godmode off."
+notes = "Its encounter is the grab: it lifts the porter and clears once they are free. One at a time (the game's unit has a pool of 1); godmode ends its grab at once, so it is tested with godmode off."
 task = "Research giving the ghost back at once and a second ghost (remaking its unit with a larger pool while none is alive)."
 [entity.cells]
 spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "twice at one point" }
@@ -529,7 +529,7 @@ task = "Run the hands kind through the spawn registry live (not only huntnear), 
 spawn = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "inside a BT area only; through huntnear" }
 despawn = { state = "research", ref = "docs/design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed", note = "SB-ENEMY-016" }
 count = { state = "blocked", ref = "docs/reference/features/spawn-registry.md#kinds", note = "one at a time, the game's own" }
-ai = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "caught the porter; killed him with godmode off" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "caught the porter; killed them with godmode off" }
 multi_sam = { state = "research", ref = "research/multi-sam-targeting.md#damage-and-catches", note = "a catch needs the local player's controller" }
 pathing = { state = "n/a" }
 options = { state = "research", ref = "docs/reference/features/spawn-registry.md#kinds", note = "kind.radius needs a read" }

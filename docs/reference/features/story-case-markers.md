@@ -19,7 +19,7 @@ no game object and moves no case.
 Every case of an order this game has under way that lies on the ground within 300 m of the porter is added to the game's
 HUD marker list, at the case's place, with the label `Case K . dropped by NAME` (`Case K` when no name is known). `K` is
 the case's number in its order, as the story panel words it: the unit number plus one. A friend's marker (a far player on
-the HUD) gains `carries case K, L` for the cases he holds of those orders; no second marker is made for a player. The
+the HUD) gains `carries case K, L` for the cases they hold of those orders; no second marker is made for a player. The
 labels are the mod's own name records (`nametag.h`), like the names over far players; the markers use the far players'
 kind, and a marker of the game's is never touched.
 
@@ -48,7 +48,7 @@ is on the launcher's Group settings page as **Story cases on the map**; the conf
 ## Tests
 
 `casemarkers_test.cpp` (game-free) checks the labels, the 300 m range (a case at 400 m is not marked), a friend's marker
-gaining his cases and no marker or pin for a case on a porter, and the pin added and removed with stable keys; its two
+gaining their cases and no marker or pin for a case on a porter, and the pin added and removed with stable keys; its two
 mutants (`CASEMARKERS_RANGE`, `CASEMARKERS_PIN_KEEP`) must fail. The fake-world test `test_group_markers.py` adds one
 ground story case and checks its HUD marker and map pin, their place and label. `make -C mod casemarkers-test` runs the
 game-free suite.

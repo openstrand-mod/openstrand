@@ -25,9 +25,9 @@ notices.
 
 With `case_ledger` (on by default in group play; the server's rule `cargo` on) a porter's cargo is
 shared through the server's case ledger. One real object per case:
-a crate he sets down is a case on the ground for the others, whose games make it; one picked up is taken in
-the ledger the moment it reaches his back (standing beside a crate reserves nothing), the loser of two pick-ups has his copy removed and is told who has it; a load of his game is answered by `hello`, which
-keeps what he carries without a second copy. Design: [docs/design/case-ledger.md](../../design/case-ledger.md); server:
+a crate they set down is a case on the ground for the others, whose games make it; one picked up is taken in
+the ledger the moment it reaches their back (standing beside a crate reserves nothing), the loser of two pick-ups has their copy removed and is told who has it; a load of their game is answered by `hello`, which
+keeps what they carry without a second copy. Design: [docs/design/case-ledger.md](../../design/case-ledger.md); server:
 [server-api.md](../server-api.md#case-ledger-coopcases). Code: `caseledger.*` (the core), `casecourier.*` (the thread),
 `mod_runtime_cases.cpp` (the game side). The log says `CASES on`, `CASES hello sent/answered`, `CASES <op> <id> -> status N`,
 `CASES create/add/delete ...`. The core's decisions are in the log too: `CASES hello applied: N carried items asked, keep K, remove R, adopt A`,
@@ -55,7 +55,7 @@ not tell whether and when a generator makes its item again; the ended case stays
 hears late is still told to remove its copy.
 
 - **Untouched it is never sent.** Every game has its copy; the ledger knows nothing of it.
-- **The first porter to take it makes the case** (`make` by id, where `porter`; the frame the record reaches his back, the
+- **The first porter to take it makes the case** (`make` by id, where `porter`; the frame the record reaches their back, the
   cargo menu's staging carrier does not count). The answer to any later claim is that case, and the game that made it
   second deletes its copy and tells the porter who has it.
 - **Every other game deletes its copy of that round and keeps it deleted:** a record linked to that generator with the

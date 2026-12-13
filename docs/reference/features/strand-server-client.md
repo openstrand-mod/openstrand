@@ -135,7 +135,7 @@ ROLLBACK (`test_game_thread_mutants.py received`); the config in `unit.cpp` (mut
 
 A read-only reader for what in a game's memory is the player's own (the launcher's "My strand" and a live probe;
 `game_offsets.md`, "The player's own strand"): construction records whose owner byte says Player variant (built in
-this save, or handed back by a server as his), and online objects whose creator is the signed-in player (the
+this save, or handed back by a server as their), and online objects whose creator is the signed-in player (the
 game's user id 1, filed in an area's second list), joined by online id into one list with the server's letter, the
 area, the position and the level. Likes are not read from the game (where it keeps them is unknown); a server's
 counts are merged in by online id. Static research only: nothing of it has been read from a running game yet. Its
@@ -149,9 +149,9 @@ Configuration: `offer_strand` (off by default).
 
 The structures a save already holds were built before this server: some never reached any server (no online id),
 some have an id from the original online service. The owner's decision (2026-11-17): offering them is an option.
-The player says whether his older strand may be offered to a server (`offer_old` in the launcher, kept by the server:
-[The players' choices](../../hosting/server-rules.md#player-choices)); this option lets his game act on it. The launcher turns it on in
-every group config that has a notice token, so his choice on that server alone decides (`launcher/README.md`).
+The player says whether their older strand may be offered to a server (`offer_old` in the launcher, kept by the server:
+[The players' choices](../../hosting/server-rules.md#player-choices)); this option lets their game act on it. The launcher turns it on in
+every group config that has a notice token, so their choice on that server alone decides (`launcher/README.md`).
 
 What is live and what is not:
 

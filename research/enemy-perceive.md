@@ -27,11 +27,11 @@ flags), so the player channel holds a record for the body.
 ## Choices
 
 - **Per-body records, N players.** The partner has one remote body; here each other player is a record (`Tracker`) with a stimulus
-  slot, capped at 8 for the pool (512 nodes, shared). Eligibility is a pure rule: shown (his body is drawn), live body, able, not in a
+  slot, capped at 8 for the pool (512 nodes, shared). Eligibility is a pure rule: shown (their body is drawn), live body, able, not in a
   cutscene or safe zone, fresh pose, a realized awake enemy within 300 m.
 - **The pick reuses the authority's measure** (nearest with 8 m hysteresis, threat points worth 10 m, a 2.5 s keep) instead of a second
   rule, so the game that runs a member and the member's attention agree. A player the authority may not fight (`ableOfFlags`, a cutscene,
-  a safe zone, a body not shown) is never picked and his record is never first.
+  a safe zone, a body not shown) is never picked and their record is never first.
 - **Release in two steps, guarded on removal.** Kept from the partner's probe (their review rounds on thread safety are in
   `docs/enemy-sync.md` section 16.2): invisible first, removed two ticks later only while it is still the invisible node the mod made; a
   `RemoveEntityNow` detour does the first step on any thread; the remove waits while the guard is writing. Not ported yet: the

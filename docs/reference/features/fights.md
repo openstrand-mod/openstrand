@@ -14,7 +14,7 @@ Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md]
 
 Configuration: `host_fights`, `join_fights`.
 
-The owner's decision: each player plays his own save and story, and in a boss fight **one game owns the fight** while
+The owner's decision: each player plays their own save and story, and in a boss fight **one game owns the fight** while
 other players join it as **visitors**. This is the first step, for the catcher fight of a BT area, over the relay's
 broadcast mode: the fight channel ([Fight channel](../wire-protocol.md#fight-channel); [The fight channel](../server-api.md#fight-channel)) and
 `fights.h`. Config (both off by default; they need the game provider and `game_thread`):
@@ -36,8 +36,8 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
 - **A visitor's game** shows the owner's fight with its own catcher fight (the shown copy): started by the catcher
   command when the owner's state says the fight runs, its catchers' life taken down to the owner's, ended with the
   cleared command when the owner's state says cleared, or sent back without a cleared area when the visit ends
-  without a clear. Positions are not shared: where the visitor's catchers and gazers are, and what his BTs do, is
-  his game's.
+  without a clear. Positions are not shared: where the visitor's catchers and gazers are, and what their BTs do, is
+  their game's.
 - **Where the copy is brought.** The game starts a catcher fight only for a place inside a BT territory, and the
   catcher command uses this porter's place. A visitor near the owner but outside the territory (live: 164 and 170 m
   from the centre of a territory of radius 160, the owner at 132 m) got no copy. The copy is therefore brought at the
@@ -50,35 +50,35 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
 - **A kill's cleared area comes late.** The owner's game writes its cleared sphere a few seconds after its catcher's
   life reaches zero (the death animation). A fight that ends with every catcher at 1% or less waits up to 10 s for the
   sphere before it is reported; with no sphere by then it is lost.
-- **A visitor sends** (format 1, all counted since he joined): the life his own hits took off each catcher of his copy,
-  whether his hit killed it, how often he was caught (`vitals.h`; logged by the owner, nothing else yet), and the
-  gazers destroyed in his world (at most 16).
-- **A visitor never** announces a fight (not the one he shows, and not that copy after his visit), never applies
-  another visitor's report (the server sends him none, his client takes none), never destroys a gazer, and writes
-  nothing in his world but the shown copy's start, its catchers' life (down only, never below the floor) and the
+- **A visitor sends** (format 1, all counted since they joined): the life their own hits took off each catcher of their copy,
+  whether their hit killed it, how often they were caught (`vitals.h`; logged by the owner, nothing else yet), and the
+  gazers destroyed in their world (at most 16).
+- **A visitor never** announces a fight (not the one they show, and not that copy after their visit), never applies
+  another visitor's report (the server sends them none, their client takes none), never destroys a gazer, and writes
+  nothing in their world but the shown copy's start, its catchers' life (down only, never below the floor) and the
   cleared end of a fight the owner cleared or the return of its shown copy when the visit ends without a clear.
 
 ### How a visit ends
 
 | End | The visitor's game |
 |---|---|
-| The owner's fight is cleared (state "cleared") | The copy ends with the cleared command (a cleared sphere is left in his world: research below); the visit ends |
-| The owner's fight is lost (state "lost": he got away, died or voided out) | The copy is sent back with no cleared area left (the catcher command 1, then the new cleared sphere is taken out for 60 s), at the first look with the porter in play; a copy that ended by itself is left alone. The visit ends |
-| With hand-off off: the owner closes the fight, leaves the server, goes silent for 3 s or his game restarts (STATUS Closed or Gone) | The same: the copy is sent back; his game's own state is what it has |
-| The visitor goes more than 50 m beyond the fight's radius (Released), asks to leave, or his relay goes offline | The same |
-| His copy ends by his own hit (killed) or he gets away from it | He stays a visitor until the owner's fight ends; no second copy is started in that visit |
+| The owner's fight is cleared (state "cleared") | The copy ends with the cleared command (a cleared sphere is left in their world: research below); the visit ends |
+| The owner's fight is lost (state "lost": they got away, died or voided out) | The copy is sent back with no cleared area left (the catcher command 1, then the new cleared sphere is taken out for 60 s), at the first look with the porter in play; a copy that ended by itself is left alone. The visit ends |
+| With hand-off off: the owner closes the fight, leaves the server, goes silent for 3 s or their game restarts (STATUS Closed or Gone) | The same: the copy is sent back; their game's own state is what it has |
+| The visitor goes more than 50 m beyond the fight's radius (Released), asks to leave, or their relay goes offline | The same |
+| Their copy ends by their own hit (killed) or they get away from it | They stay a visitor until the owner's fight ends; no second copy is started in that visit |
 
-Nothing of a visit is written into the visitor's save that changes his story: no gazer, MULE, order or story state,
-and his own fights are never touched (next part). What the copy itself leaves (a catcher record while it runs, a
+Nothing of a visit is written into the visitor's save that changes their story: no gazer, MULE, order or story state,
+and their own fights are never touched (next part). What the copy itself leaves (a catcher record while it runs, a
 cleared sphere after a cleared end) is the game's own BT-area state; whether it is saved is research below.
 
 ### When a visitor's own story has the same boss
 
 Not decided (the owner's call). Today's rules keep both choices open: a game that runs a fight of its own takes no
-offer (its own comes first; counted as `own_first`); a fight of the visitor's own that starts while he visits, before
-the copy, ends his visit before anything is written to it; the server lets a player be the owner of one fight or the
-visitor of one, never both (a visitor whose game opens a fight leaves the one he visits). So the visitor's own boss
-state is untouched and he sees the owner's fight only while visiting. Shared progress (the owner's clear counting in
+offer (its own comes first; counted as `own_first`); a fight of the visitor's own that starts while they visit, before
+the copy, ends their visit before anything is written to it; the server lets a player be the owner of one fight or the
+visitor of one, never both (a visitor whose game opens a fight leaves the one they visit). So the visitor's own boss
+state is untouched and they see the owner's fight only while visiting. Shared progress (the owner's clear counting in
 the visitor's story, or a visitor's own boss joined as one fight) would be a later setting on top of this: the channel
 carries kind and place, so a story boss could be recognised as "the same" once its kind is known.
 
@@ -102,7 +102,7 @@ offered, but this game runs one of its own: not joined`, `FIGHT the server takes
 Tests: `fights_test.cpp` (game-free: every player a `Fights` over a real broadcast client and a `Sandbox`, a game
 without the game, through the real server in memory: one owner and nine visitors with a tenth refused for the cap, a
 player without `join_fights` and one beyond the fight untouched; one health bar both ways; three visitors hitting at
-once; a visitor whose reports are lost for two seconds (no heal, his damage arrives with the next); a gazer; a kill
+once; a visitor whose reports are lost for two seconds (no heal, their damage arrives with the next); a gazer; a kill
 claim refused, then the last hit taken; the owner leaving; a visitor that also hosts; a game with its own fight; the
 floor; a visitor released out of reach who joins the same fight again (nothing counted twice); the formats) with 9 mutants (FIGHT_VISITOR_HOSTS, FIGHT_OWN, FIGHT_HEAL, FIGHT_KILL, FIGHT_ECHO, FIGHT_DOUBLE,
 FIGHT_KILL_CLAIM, FIGHT_RELEASE, FIGHT_GONE_CLEARS); `test_fights.py` (five copies of the real mod in the fake world,
@@ -118,12 +118,12 @@ nothing more written) and its mutant builds `fake-fight-visitor-hosts.so`, `fake
 Live results are in [Verification](../../VERIFICATION.md#fights-with-visitors). Remaining checks and earlier
 observations:
 
-- whether the catcher command (0) starts a fight in a visitor's game where his own world has no active BT area (no
+- whether the catcher command (0) starts a fight in a visitor's game where their own world has no active BT area (no
   rain there, a cleared sphere, another episode's map state); live it started one "with no fight running and outside
   every cleared sphere" (`game_offsets.md`, "BTs: what destroys a gazer, and the catcher command live"), always
   where the area was active through shared rain. Live 2026-11-17 (second run): with rain at the owner's game only and
   no active area at the visitor's, the visitor's copy started, took hits both ways and ended cleared like the first
-  run; his cleared spheres stayed 0 (the owner's went to 1). Other episodes and a visitor inside a cleared sphere are
+  run; their cleared spheres stayed 0 (the owner's went to 1). Other episodes and a visitor inside a cleared sphere are
   still not looked at;
 - which catcher the visitor's game brings (its type, `+0x28`) and whether it matches the owner's (the life is shared by
   place: each game keeps each of its catchers, by record id, at the place it was first seen at in the manager's record
@@ -132,17 +132,17 @@ observations:
 - the place: the owner's fight is placed where its porter stood when it started, and offered within 300 m of that
   (in the relay's axes); whether a fight's tar area moves away from that point is unknown;
 - whether a cleared sphere left by the cleared command in a visitor's world (saved, a countdown from 300) matters to
-  his own story, and whether anything of a copy sent back when the visit ends without a clear is saved;
-- a visitor's own boss fight starting while he visits, at the same moment as the copy (the two cannot be told apart
+  their own story, and whether anything of a copy sent back when the visit ends without a clear is saved;
+- a visitor's own boss fight starting while they visit, at the same moment as the copy (the two cannot be told apart
   today: a fight that rises after the copy's command is taken for the copy);
 - story bosses (scripted fights, not BT-area catchers): not recognised; the kind field has only the catcher;
-- the visitor's hit converted to percent on his difficulty and taken off the owner's catcher on the owner's: the
+- the visitor's hit converted to percent on their difficulty and taken off the owner's catcher on the owner's: the
   percent compares across difficulties, but a hit's percent differs between two
   difficulties;
 - the delay: a visitor's hit reaches the owner and comes back as the owner's life within about 0.3 to 0.5 s on a LAN
   (one report interval, one state interval, two trips); how that looks with ten players is unknown;
 - gazers destroyed by visitors in the owner's world, reported at most 16 per visit;
-- `vitals.h` caught and dead read in a visitor's game while his copy runs, and what being caught does to a visit (his
+- `vitals.h` caught and dead read in a visitor's game while their copy runs, and what being caught does to a visit (their
   game may start a catcher fight of its own: the copy is then that fight);
 - the cost: five looks a second at the catcher manager (and the gazers while owning or visiting), on the game thread.
 
@@ -156,11 +156,11 @@ updates are counted before applying the next update, so that update cannot hide 
 
 `"fight_handoff": true` is an additional opt-in, off by default, requiring `host_fights` or `join_fights`. An owner
 with it publishes a committed health snapshot with the damage totals already accepted. A visitor with it allows the
-relay to promote his running copy when the owner leaves or stops keeping the fight. Other joined visitors follow
+relay to promote their running copy when the owner leaves or stops keeping the fight. Other joined visitors follow
 the new owner even when they have not opted into taking ownership themselves. The relay chooses the eligible
 visitor nearest the fight's place, breaking equal distances by relay id. It gives every participant the same new
 owner and fight id, retries the transfer until acknowledged, and refuses the old owner's delayed keeps. The successor
-imports the committed totals before accepting repeated reports, including his own outstanding hits. A visitor whose
+imports the committed totals before accepting repeated reports, including their own outstanding hits. A visitor whose
 copy has ended, who is unavailable, dead, or fighting a story boss does not offer to take ownership. Explicit closes
 and cleared/lost fights still end normally. Without an eligible successor the existing release behavior applies.
 

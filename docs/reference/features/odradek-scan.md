@@ -7,8 +7,8 @@ without a folder is in `mod/`. Configuration keys: [configuration.md](../configu
 Configuration: `group_scan` (off by default).
 
 With `"group_scan": true` in a group config (it needs the same as `group_pings`: `others`,
-`game_thread`, `puppet_probe`), this porter's Odradek scan goes to the players near him, and theirs come to
-him (`groupscan.h`; `game_offsets.md`, "Odradek scan"; the wire: `core/broadcast.h`, a SIGNAL of kind 69 with its
+`game_thread`, `puppet_probe`), this porter's Odradek scan goes to the players near them, and theirs come to
+them (`groupscan.h`; `game_offsets.md`, "Odradek scan"; the wire: `core/broadcast.h`, a SIGNAL of kind 69 with its
 marks; the server: [Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)). The launcher writes the key when it is chosen on Group settings (with other players shown).
 
 - **Sending.** The mod reads the porter's scan counter (read-only, ten times a second). When it goes up (never the first value seen, nor after an unreadable or lower one), it waits 3 s for
@@ -20,9 +20,9 @@ marks; the server: [Pings and likes](../server-api.md#signals-pings-likes-quick-
   likes included). The place sent is where the porter stood when the pulse fired.
 - **Receiving.** A scan from a player near who is shown here is told once in the info log: "Ann scanned: 2 BTs, 5
   cargo near you." (within the scan's range and 60 m), "Ann scanned 240 m away: 1 BT.", "Ann scanned: nothing found.";
-  its marks go on the HUD for 20 s with the pings (one scan per sender, his newer replacing his older, at most four
+  its marks go on the HUD for 20 s with the pings (one scan per sender, their newer replacing their older, at most four
   senders), a BT at the place of the same BT in this game when it is loaded (found by its UUID), else where the
-  sender's game had it; cargo where it lay in his game. The game's own reveal (the BT drawn, terrain colours) is not
+  sender's game had it; cargo where it lay in their game. The game's own reveal (the BT drawn, terrain colours) is not
   done: statically it is two calls whose arguments are only partly read, and the live experiment that would settle it
   is written in `game_offsets.md` ("Showing a scan from code").
 

@@ -17,7 +17,7 @@ Configuration: `group_bosses`.
 With `"group_bosses": true` (needs `others`, `game_thread` and `puppet_probe`;
 off by default), players near each other on the broadcast relay who are in the same campaign story boss fight
 (`BossBattle` bit 15 set, not a private-room replay where fact 12 is set) share one authoritative boss health bar while
-seeing each other fight through normal presence (`others`). Each player fights the boss in his own save: the mod never
+seeing each other fight through normal presence (`others`). Each player fights the boss in their own save: the mod never
 spawns a boss into a bystander's game and never ends a scripted boss with a catcher command.
 
 - **Relay fight kinds (110–114 only).** Uses the broadcast relay's existing fight channel (`core/broadcast.h` types
@@ -103,7 +103,7 @@ Configuration: `group_boss_replays`.
 
 A campaign BT boss is reached only from a save at that point of the story. To fight one on demand (for tests, and later
 for players), `"group_boss_replays": true` (needs `group_bosses`; off by default) lets the replay of the private room's
-Boss Battle menu count as a story boss: each player starts the same replay in his own game (the game loads the arena and
+Boss Battle menu count as a story boss: each player starts the same replay in their own game (the game loads the arena and
 spawns the boss itself), and the players near each other in it share one boss as above (kinds 111 whale, 112 titan,
 110 the other catchers; owner, visitors, hand-off, one life). `game_offsets.md`, "A story BT boss on demand", has why
 this route and not spawning a whale in the open world.
@@ -114,7 +114,7 @@ this route and not spawning a whale in the open world.
 - With `group_replays` on too, a replay one player starts still starts in the private rooms of the others (that
   feature's start), but `group_replays` neither says nor writes the boss's life: `group_bosses` owns it
   (`REPLAY the boss's life is left to group_bosses`), so one game never has two writers.
-- Each player's replay is his own game's: a menu row can mean another boss in another player's game, and the fight
+- Each player's replay is their own game's: a menu row can mean another boss in another player's game, and the fight
   is only shared when the kinds match. A player in a replay near a player in the campaign fight of the same kind (same
   arena) would share it too; nothing marks the two apart.
 
@@ -181,14 +181,14 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
 Configuration: `group_replays`, with `group_enemies`.
 
 The Director's Cut replays story bosses from the private room's Boss Battle menu (`game_offsets.md`, "Boss replays").
-With `"group_replays": true` each player still fights in his own game, and the mod shares two things through the
+With `"group_replays": true` each player still fights in their own game, and the mod shares two things through the
 server's world events (`world/README.md`, kinds `replay` and `bosslife`, kept five minutes):
 
-- **The start.** When a player starts a replay himself (fact 12 rises and the start the game checked last was one of
-  the 17 replay missions), the mission, a fight number his game picks and the menu code are said once. Another player
-  with the option on is told (the info log); when he is in his own private room and fights nothing, the mod writes the
+- **The start.** When a player starts a replay themselves (fact 12 rises and the start the game checked last was one of
+  the 17 replay missions), the mission, a fight number their game picks and the menu code are said once. Another player
+  with the option on is told (the info log); when they are in their own private room and fights nothing, the mod writes the
   same code to the room's blackboard, as the room's own logic does after the menu, and the room's script starts the
-  replay. Once per heard start, within five minutes, not within 10 s after a fight of his own; a start that has not
+  replay. Once per heard start, within five minutes, not within 10 s after a fight of their own; a start that has not
   begun after 30 s is given up. A replay the mod started is never said again.
 - **The boss's life,** for a fight shared that way: each game says its boss's life per part in permille, when it
   changes and every 4 s, and takes its own parts down to the lowest life heard for the same fight: never up, never

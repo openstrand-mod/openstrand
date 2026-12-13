@@ -21,7 +21,7 @@ therefore pushes a camera of its own (`game_offsets.md`, "Pushing a camera for t
 porter's camera: a copy of it crashed the game live, its components need the porter as parent), creates one
   camera from it through the same signature-checked creator the shown bodies use, at the follow pose, and pushes it on
   top with the game's ActivateCamera (`0x23c3070`, blend 0). Nobody else moves that camera; the mod writes it 4.5 m
-  behind and above the watched body every tick and frame. Every stop path (Esc, the player leaving range, his body
+  behind and above the watched body every tick and frame. Every stop path (Esc, the player leaving range, their body
   removed, private room, a local event, a world change, the game's own camera pushed over it, the camera driven by the
   game, a write failure, shutdown) pops exactly that camera with DeactivateCamera (`0x23c4b30`): the stack is read again
   first, and the pop happens only while the player is still a local player, the stack holds the camera and it is still
@@ -55,7 +55,7 @@ porter's camera: a copy of it crashed the game live, its components need the por
   - `spectate stop <stamp>`, `spectate 0 <stamp>`, `stop <stamp>` or `esc <stamp>` — return camera to own porter
   - `orbit <dx> <dy> <stamp>` — apply relative orbit deltas (clamped to ±2000)
 - **With the player list:** while `group_roster` watches a nearby player (O held, `[` or `]`), the free camera follows
-  him and his HUD marker is left out; letting go of O or Esc ends both. A far player (from the map list), one the
+  them and their HUD marker is left out; letting go of O or Esc ends both. A far player (from the map list), one the
   controller refuses, or one for whom the game kept its own camera over the free one (`cameraOverridden`) stays on the
   HUD marker for the rest of that watch (`roster::watchView`, unit-tested with mutant `ROSTER_VIEW`). While the camera
   watches, the list's own keys are read directly so holding O keeps it; the other features' keys stay held back.

@@ -188,7 +188,7 @@ Hunting another player's stand-in body inside one game needs the faction and `Al
 | `hold` R | Each member stays within R m of its home (put back when farther) |
 | `toward` | Comes at the porter |
 | `route` P | Walks route P drawn in Strandbox (`loop`, `pingpong` or `once`); P is a job `paths` entry |
-| `follow` | Keeps after the porter wherever he goes (a moving route) |
+| `follow` | Keeps after the porter wherever they go (a moving route) |
 
 `engage` R (0: the kind's own): the distance at which a member on `hold`, `route` or `point` turns on the porter.
 
@@ -213,7 +213,7 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | `hold` radius | octopus, quad, whale, ghost | Now: `move.radius` in `spawn`, the job and Strandbox (default 10 m; with hold only); the lab's `bossplace ... hold R` / `radius M` | S |
 | `roam` | all | Now (in its territory) | S |
 | `toward` | titan | Now: `path=toward` lays its route through the porter's place at the call | T1; S |
-| | whale | Now in effect: its AI keeps 200 m from the porter and closes on him | W1 |
+| | whale | Now in effect: its AI keeps 200 m from the porter and closes on them | W1 |
 | | octopus, quad, ghost | Missing: refused (`toward is the titan path's`) | XL |
 | `route` | titan | Now (live 2026-11-25): `move.mode=route` with `move.route`: its drawn route (up to 40 points) patrolled point by point (its own path a ring at the next point; a first attempt with the whole route as its path left it at the edge nearest the porter) | T2 |
 | | whale | Missing: its move and attack paths are AI facts (`whale_move_path`, `whale_attack_path`, W3) | XL |

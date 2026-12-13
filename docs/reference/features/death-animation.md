@@ -25,20 +25,20 @@ already set (skipping the game's collapse sub-state) and snaps upright as soon a
 3. **Respawning**: when `ds::Down` clears, hides the body (`goal = nullptr`) for `RespawnHideMs = 500` ms (counting
    any time already hidden in the Seam), then shows the body upright at the player's live position.
 
-A real death is a game event on the dying player's side (his death camera, then the Seam), and every game marks its
-presence `ds::PrivateRoom` during an event, which hides him from the others; his `ds::Down` (`vitals.h`, raised after
+A real death is a game event on the dying player's side (their death camera, then the Seam), and every game marks its
+presence `ds::PrivateRoom` during an event, which hides them from the others; their `ds::Down` (`vitals.h`, raised after
 0.4 s of the dead state) arrives only after that. In a live run with two real copies (2026-11-22) the watcher therefore
-never saw him visible and down at once and logged no `DEATH` line. So a player who is hidden here but still connected
-and whose presence says `ds::Down` is dying in his own event (`deathpose::privateDown`): if he was seen alive within
-`SeenRecentMs = 10000`, the collapse starts where he was last seen, or at his presence's spot when that is within
+never saw them visible and down at once and logged no `DEATH` line. So a player who is hidden here but still connected
+and whose presence says `ds::Down` is dying in their own event (`deathpose::privateDown`): if they were seen alive within
+`SeenRecentMs = 10000`, the collapse starts where they were last seen, or at their presence's spot when that is within
 `NearMetres = 10` horizontally (a fall ends below the last sighting), and the body lies there until `ds::Down` clears,
-however far his presence goes in the Seam. When it clears while he is still in his event (the respawn cutscene), the
-body goes to Respawning (hidden) and comes back upright when he is seen again. A player whose link is lost while dead
+however far their presence goes in the Seam. When it clears while they are still in their event (the respawn cutscene), the
+body goes to Respawning (hidden) and comes back upright when they are seen again. A player whose link is lost while dead
 goes to `hidden_dead`. Nothing is shown while the watcher's own game loads or plays a cutscene.
 
-Back alive, the body mirrors the player's own animation controls again, and his own porter keeps the dead state's
+Back alive, the body mirrors the player's own animation controls again, and their own porter keeps the dead state's
 `Temporary_Bool0` held after a respawn (live 2026-11-22: the body came back alive with it set). That control is masked
-out of his mirrored sample after a death until his sample shows it released; from then on it is mirrored as sent. The
+out of their mirrored sample after a death until their sample shows it released; from then on it is mirrored as sent. The
 mod's own pose writes (`Is_Dead`, `Temporary_Bool0`) are cleared whenever the body is hidden or released.
 
 The dying player needs no setting beyond group play: `ds::Down` is in every porter's presence (`vitals.h`, read with
@@ -49,7 +49,7 @@ Logs `DEATH player <id> collapsing|lying|hidden_dead|respawning|alive`; `mod_sta
 (`on`, `collapses`, `respawns`, `stages`).
 
 Game-free checks: `death_pose_test.cpp` (13 `DEATHPOSE_*` mutants; `DEATHPOSE_PRIVATE` ignores a death in the player's
-own event, `DEATHPOSE_PRIVATE_ANCHOR` lays the body at his Seam position, `DEATHPOSE_RESIDUE` mirrors the left-over
+own event, `DEATHPOSE_PRIVATE_ANCHOR` lays the body at their Seam position, `DEATHPOSE_RESIDUE` mirrors the left-over
 `Temporary_Bool0`), `unit.cpp` (`CONFIG_OTHERS_DEATH_POSE`), and
 `test_death_photo_group.py` through the real `openstrand-server` (with mutant `fake-death-pose-off.so`; its `death_in_event`
 property starts the dying game's event before its `ds::Down`, as live, and fails on a build without `privateDown`). Unknown until a live
