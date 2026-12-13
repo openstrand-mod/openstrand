@@ -250,7 +250,7 @@ void pulses(){
     ds::Animation towing;towing.floats[0]=0.25f;towing.cartCount=1;towing.carts[0].offset={1500,0,0};
     sim.step();sim.step();sim.step();CHECK(a.crowd->animation(towing,sim.clock(a)));
     sim.run(1500);CHECK(b.cartsFrom[1]==1);
-    // His skeleton pose travels with his controls through the server, byte for byte (skeleton.h reads it).
+    // Their skeleton pose travels with their controls through the server, byte for byte (skeleton.h reads it).
     ds::Animation posed=towing;posed.floats[1]=0.75f;posed.pose.assign(400,0);for(size_t i=0;i<posed.pose.size();++i)posed.pose[i]=uint8_t(i*7);
     sim.step();sim.step();sim.step();CHECK(a.crowd->animation(posed,sim.clock(a)));
     sim.run(1500);CHECK(b.poseFrom[1]==posed.pose);

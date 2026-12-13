@@ -172,7 +172,7 @@ bool Crowd::animation(const ds::Animation& a,uint64_t nowMs){
     x.cartCount=a.cartCount;x.carts=a.carts;
 #endif
 #ifndef MUTANT_CROWD_NO_POSE
-    // His whole skeleton pose (skeleton.h), when the sample still fits the server's limit with it (the caller sizes it).
+    // Their whole skeleton pose (skeleton.h), when the sample still fits the server's limit with it (the caller sizes it).
     if(!a.pose.empty()){x.pose=a.pose;if(ds::encodeAnimationPayload(x).size()>bc::AnimationMax){x.pose.clear();++poseDropped_;}}
 #endif
     bool taken=client_.offerAnimation(x,nowMs);

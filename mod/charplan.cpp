@@ -40,7 +40,7 @@ std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Playe
             st.push(w.id,f.now);id=st.shown();
         }
         if(id==characters::SamId)continue;
-        // A hidden player takes no new place in the budget (and no body is begun for one), but a body he has is kept.
+        // A hidden player takes no new place in the budget (and no body is begun for one), but a body they have is kept.
         if(!p.goal&&!budget_.has(p.id))continue;
         ++wanted_;
         characterrules::Candidate c;c.player=p.id;c.id=id;

@@ -844,8 +844,8 @@ area = "meeting"
 keys = ["partner_skeleton"]
 status = "In development"
 next = "live-test"
-task = "Walk around near another player and check his body matches his own game's pose joint for joint, also while climbing, carrying, aiming and riding (built and tested without a game; not run live)."
-test = "Setup: two players on one group server (**Play**, **Join a friend**). Do: one player walks, runs, climbs, crouches and aims a weapon while the other watches from a few metres. Expect: the watched body's arms, legs, head and hands match what that player sees on his own screen, with no jerks; press **F2** where they differ."
+task = "Walk around near another player and check their body matches their own game's pose joint for joint, also while climbing, carrying, aiming and riding (built and tested without a game; not run live)."
+test = "Setup: two players on one group server (**Play**, **Join a friend**). Do: one player walks, runs, climbs, crouches and aims a weapon while the other watches from a few metres. Expect: the watched body's arms, legs, head and hands match what that player sees on their own screen, with no jerks; press **F2** where they differ."
 needs = "two-pcs"
 
 [[feature]]

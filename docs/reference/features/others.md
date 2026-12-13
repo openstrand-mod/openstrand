@@ -261,7 +261,7 @@ tested without the game; not yet verified in the real game).
 The animation controls move a body the way the game's network turns them into a pose, which is close but not the
 porter's own pose: the game's IK, aim and the rest of its changes after the network are not in the controls. With
 `partner_skeleton` each game also sends its porter's whole final skeleton pose, and the other games write it over the
-joints of his body (`skeleton.h`).
+joints of their body (`skeleton.h`).
 
 - **What is read.** The porter's model's current pose record (the same record the enemy pose stream reads,
   [game_offsets.md "final pose destination"](../../../mod/game_offsets.md)): every joint's local rotation and the hips'
@@ -274,7 +274,7 @@ joints of his body (`skeleton.h`).
   budget, and a sample with no room for the pose's joints goes without it. A 77-joint pose is 329 bytes.
 - **What is shown.** The body shows the sample due at the presence's own presentation time, blended towards the next
   one, so the pose and the position stay in step. A pose whose layout differs from the body's skeleton is not used
-  (`SKELETON player N's pose does not fit his body here`, once per player); the body then moves by its controls alone.
+  (`SKELETON player N's pose does not fit their body here`, once per player); the body then moves by its controls alone.
   The pose is written by the body's pose handlers on the game's animation workers ([posehook.h](../../../mod/posehook.h)),
   from a board of its own, as the enemy pose stream writes a puppet's. It fades in over 150 ms, holds the last pose
   300 ms when samples stop, then fades back to the body's own animation over 250 ms. Photo Mode keeps the pose shown.

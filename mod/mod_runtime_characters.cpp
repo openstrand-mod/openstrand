@@ -93,7 +93,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     ctx.stopped=(event||cache.gated)||!anchor.entity;
     ctx.event=away;
     st.bodies->tick(ctx,asked);
-    // A shown character body: the Sam body of that player is hidden (his goal cleared), and comes back the tick it goes.
+    // A shown character body: the Sam body of that player is hidden (their goal cleared), and comes back the tick it goes.
     for(auto& w:wants)if(st.bodies->samHidden(w.key)){w.goal=nullptr;w.sample=nullptr;}
     const std::array<size_t,4> state{{st.planner.wanted(),st.planner.chosen(),st.bodies->size(),st.bodies->live()}};
     if(state!=st.noted&&now-st.notedAt>=2000){st.noted=state;st.notedAt=now;

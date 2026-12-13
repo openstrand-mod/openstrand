@@ -134,7 +134,7 @@ All are RVAs. "checked" means the code atlas agrees on the function and its role
 **Other players' bodies today.** `mod/others.h` `Bodies` holds one `Body` per other player (key = the server's player id). A
 `Body` is an `OwnBody` (a Sam made through the game's common entity creator from the resident double's resource,
 `mod/body.h`, `mod/puppet.cpp`) driven by a `Double` (`mod/double.h`): placed and posed each tick from the player's presence,
-his animation controls (`mod/controls.h`) feeding the game's own animation network, plus riding, death and drag poses.
+their animation controls (`mod/controls.h`) feeding the game's own animation network, plus riding, death and drag poses.
 `Bodies::drive` makes at most one new entity every `MakeEveryMs` and waits `QuietTicks` after an event (issue #10: a remake
 too soon crashed). Gear (`mod/gear.h`), looks (`mod/looks.h`: suit colour, exos, cap, glasses), held items (`mod/held.h`),
 carried cases, a collision capsule per body (`others_collision`) and name tags all hang on that body. `mod/bodylod.h` takes
@@ -295,8 +295,8 @@ than copying them). One `CharacterBody` per shown player, owned by the existing 
    hide the Sam body. The first show waits for the first usable pose (`character_pose_wait_ms`, default 3000) so a bind-pose
    body is never seen; if no pose comes, the player stays Sam.
 6. Lifetime. A body is removed (the `held::teardownPlan` steps: remove the entity if realized, cancel the load otherwise,
-   release the spawner only when safe, leak rather than free an entity the game may still hold) when its player leaves, his
-   pick changes (after the debounce), the setting or rule turns off, the budget drops him, this game starts a cutscene or
+   release the spawner only when safe, leak rather than free an entity the game may still hold) when its player leaves, their
+   pick changes (after the debounce), the setting or rule turns off, the budget drops them, this game starts a cutscene or
    event or a load (everything is forgotten without native calls on a new world), or the game removes echoes. After an event
    the remake waits `QuietTicks` like every other body.
 7. Failure ladder. A load that fails or times out refuses that id for this world and the player stays Sam; after
@@ -376,19 +376,19 @@ and the root rule.
    between two picks never respawns the body.
 3. **Budget and distance.** The nearest `character_bodies` players whose wanted id is not Sam and who are within
    `character_metres` get their body; the rest keep Sam. Defaults 8 bodies and 80 m (3.9; to be set from stage 6's
-   measurement). Selection uses a margin like `bodylod` (a player who has a body keeps it until he is more than 5 m past the
+   measurement). Selection uses a margin like `bodylod` (a player who has a body keeps it until they are more than 5 m past the
    boundary or another is clearly nearer, and a body is never dropped within `character_hold_s`, default 10 s, of its show), so
    people walking near the boundary do not respawn. A tie breaks on the lower player id, so every game picks the same.
    `character_kinds` (default 4, 0 = no limit) additionally limits the number of different characters loaded at once (a
    second player with a character already loaded costs less).
 4. **Hidden players.** A player who is stale, in a private room or a cutscene, or while this game is in an event or load, is
-   hidden by today's rule; his character body is hidden and not driven, and removed after `character_hide_s` (default 30).
+   hidden by today's rule; their character body is hidden and not driven, and removed after `character_hide_s` (default 30).
 5. Far bodies get the same shadow and cloth reduction as Sam bodies (`bodylod` works on any entity: the shadow call and the
    skinned model's cloth multiplier).
 
 ### 3.8 The self view (later stage, own setting)
 
-`self_character` (default **off**, launcher: "See myself as my character"): the local player also sees himself as his chosen
+`self_character` (default **off**, launcher: "See myself as my character"): the local player also sees themselves as their chosen
 character. It is built last because it is the part that went wrong most for the partner: the local Sam is hidden through the
 mesh controller's global part mask (reason 63; `0x26B4D80`/`0x26D9120`, checked as roles), the body is placed on Sam's world
 every frame (`follow`), posed from Sam's own capture of the frame before, and Sam's gear is left drawing on his invisible
@@ -582,7 +582,7 @@ Each stage names one live check and what the games must show.
 - Live check (three games, one PC if the machine allows it, else two plus a stand-in that posts presence and the character
   event): each of three picks a different character; each screen shows the other two as theirs with the right limit
   (`character_bodies` set to 1 for the test: the nearer is a character, the farther Sam); one starts a cutscene and the
-  others still show him as Sam-or-hidden as before.
+  others still show them as Sam-or-hidden as before.
 
 ### Stage 6: Tour, measure, offer (2 days)
 
@@ -606,7 +606,7 @@ Each stage names one live check and what the games must show.
   backpack, hip crate, the BB pod). The partner places each gear entity on the body's joints in its animate hook with a pose
   relative to a joint (their sections 12, 13, 26, 39); ours attaches copies with the game's attach call and a helper name,
   which may not exist on a cutscene actor (unknown). Files: `mod/gear.*`, `mod/charbody.*`, a fit column. Live check:
-  A as Die-Hardman with a loaded backpack; B sees the backpack on his back moving with his body.
+  A as Die-Hardman with a loaded backpack; B sees the backpack on the body's back moving with it.
 - **8 Looks, hood, head cover, exo carrier (3 days).** `mod/looks.*` suit colour and exos tint on bodies that wear the porter
   suit (`porter_suit` ids 1, 2, 15, 16, 23, 46, 52, 53), the rain hood only on those, `cover` rows (porter, guard, security,
   Demens, soldiers, Die-Hardman, Higgs hide Sam's cap and glasses), the exoskeleton on a body with its own skeleton through a

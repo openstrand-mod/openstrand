@@ -300,7 +300,7 @@ namespace mod_runtime {
                         cartScan.found(!towed.empty());
                         mine.cartCount=uint8_t(std::min(towed.size(),mine.carts.size()));for(size_t i=0;i<mine.cartCount;++i)mine.carts[i]=towed[i];
                         if(towed.size()!=groupCartsNoted){groupCartsNoted=towed.size();note(("CART this porter tows "+std::to_string(groupCartsNoted)+" floating carriers (to the others)\n").c_str());}}
-                    // His whole final skeleton pose (skeleton.h), in what the sample leaves of the server's limit.
+                    // Their whole final skeleton pose (skeleton.h), in what the sample leaves of the server's limit.
                     runFeature("skeletonSay",[&]{skeletonSay(a.entity,mine,now);});
                     if(others->animation(mine,now))record(mine);   // what the others were sent
                     othersGather.sent();}}

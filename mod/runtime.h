@@ -392,7 +392,7 @@ struct Runtime final {
     void poseSay(mod::enemyact::Payload&,uint64_t now);
     void poseTick(uint64_t now);                // wraps on this game's puppets, off the rest
     void poseFrame(uint64_t now);               // the pose to show now, published for the workers
-    // Other players' skeletons (skeleton.h, partner_skeleton): this porter's final pose goes into his animation sample
+    // Other players' skeletons (skeleton.h, partner_skeleton): this porter's final pose goes into their animation sample
     // (skeletonSay, in the controls pass), and each body shows its player's, written by its pose handlers on the animation
     // workers from a board of its own (skeletonShow, after the bodies are driven). skeletonDrop: every wrap undone.
     void skeletonSay(uint64_t porter,ds::Animation& mine,uint64_t now);
@@ -735,7 +735,7 @@ struct Runtime final {
     void takeCharacterCommand();
     void tickCharacterPoses(uint64_t now);   // poses on the shown character bodies (charpose.h; mod_runtime_registry.cpp, after skeletonShow's own bodies)
     void characterPoseDrop();                // every body out of the animate hook, their board entries cleared
-    uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when his Sam body is shown
+    uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when their Sam body is shown
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.

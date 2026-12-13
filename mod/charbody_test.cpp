@@ -257,7 +257,7 @@ int main(){
         r.tick({});
         CHECK(r.g.ends==1&&r.g.plans.size()==1&&r.g.plans[0]==Teardown::Cancel&&r.g.outstanding()==0);
     }
-    // ---- a hidden player: the body is hidden and not placed, removed after HideMs, shown again when he is ----
+    // ---- a hidden player: the body is hidden and not placed, removed after HideMs, shown again when they are ----
     {
         Run r;r.settle();
         std::vector<Want> w{want(7,Fragile)};

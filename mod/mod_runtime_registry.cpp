@@ -1399,8 +1399,8 @@ namespace mod_runtime {
                         if(shown.between&&!shown.next.pose.empty())next=mod::skeleton::decode(shown.next.pose.data(),shown.next.pose.size());
                         b.last=mod::skeleton::blend(*a,next?&*next:nullptr,shown.fraction);have=true;}
                     else{++st.skelMismatch;
-                        if(!b.mismatchTold){b.mismatchTold=true;std::ostringstream o;o<<"SKELETON player "<<w.key<<"'s pose does not fit his body here (sent layout 0x"<<std::hex<<a->layout<<std::dec<<" of "<<a->joints<<" joints, the body's "
-                            <<(shape?std::to_string(shape->joints):std::string("unreadable"))<<"): his controls alone move it\n";note(o.str().c_str());}}}}
+                        if(!b.mismatchTold){b.mismatchTold=true;std::ostringstream o;o<<"SKELETON player "<<w.key<<"'s pose does not fit their body here (sent layout 0x"<<std::hex<<a->layout<<std::dec<<" of "<<a->joints<<" joints, the body's "
+                            <<(shape?std::to_string(shape->joints):std::string("unreadable"))<<"): their controls alone move it\n";note(o.str().c_str());}}}}
             const float weight=b.fade.step(have,now);
             mod::enemypose::Snapshot snap;
             if(weight>0&&b.last&&mod::skeleton::toSnapshot(*b.last,e,weight,snap)&&skeletonBoard().publish(e,snap))++st.skelShown;
@@ -1440,7 +1440,7 @@ namespace mod_runtime {
         mod::animpose::Registration r;r.entity=entity;r.model=model;r.skeleton=sk;r.joints=shape->joints;
         r.rig=mod::animpose::identityRig(shape->joints);r.fit=mod::charfit::computeFit({},r.rig,mod::charfit::Params{},true);
         if(!h->add(r)){tryAt=now+1000;
-            if(!animState->animOverflowTold){animState->animOverflowTold=true;std::ostringstream o;o<<"SKELETON player "<<player<<"'s body could not be put in the animate hook's table (it holds "<<h->slots()<<"): his controls alone move it\n";note(o.str().c_str());}
+            if(!animState->animOverflowTold){animState->animOverflowTold=true;std::ostringstream o;o<<"SKELETON player "<<player<<"'s body could not be put in the animate hook's table (it holds "<<h->slots()<<"): their controls alone move it\n";note(o.str().c_str());}
             return false;}
         animModel=model;animEntity=entity;return true;}
     // ---- Poses on the character bodies (charpose.h, docs/design/character-choice.md 3.5, 3.6; stage 4b) --------------------------

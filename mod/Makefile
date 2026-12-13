@@ -2295,7 +2295,7 @@ enemypose-tsan: build/enemypose-test-tsan
 .PHONY: enemypose-test enemypose-tsan
 test: enemypose-test
 
-# A player's final skeleton pose in his animation sample (skeleton.h): wire, budget, blend, fade, the snapshot, and the
+# A player's final skeleton pose in their animation sample (skeleton.h): wire, budget, blend, fade, the snapshot, and the
 # way end to end through the core's animation payload and the board's apply helper.
 SKELETON_SRC = skeleton_test.cpp skeleton.cpp enemypose.cpp ../core/core.cpp
 SKELETON_MUTANTS = SKELETON_DECODE_SHAPE SKELETON_DECODE_PAD SKELETON_DECODE_LENGTH SKELETON_DECODE_HIPS SKELETON_BUDGET SKELETON_BLEND_LONG SKELETON_NO_HOLD SKELETON_NO_FADE SKELETON_SNAPSHOT_ROOT

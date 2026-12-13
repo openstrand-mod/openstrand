@@ -1,9 +1,9 @@
 #pragma once
-// A player's whole final skeleton pose, carried in his animation sample (core Animation::pose) and written over the
-// joints of his body in the other games (mod/README.md "Other players' skeleton"). The animation controls (controls.h)
+// A player's whole final skeleton pose, carried in their animation sample (core Animation::pose) and written over the
+// joints of their body in the other games (mod/README.md "Other players' skeleton"). The animation controls (controls.h)
 // make a body move like the porter to a degree or two where the game's network follows them; this carries the joints'
 // rotations themselves, as the porter's game posed them after its animation network, IK and the rest of its own changes
-// (the model's current pose record, game_offsets.md "final pose destination"), so the body shows his pose whatever the
+// (the model's current pose record, game_offsets.md "final pose destination"), so the body shows their pose whatever the
 // controls leave out.
 //
 // Each sample is a whole keyframe: the receiver needs no earlier sample, a lost one costs nothing, and the body shows the

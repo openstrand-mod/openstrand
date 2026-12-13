@@ -1,4 +1,4 @@
-// A player's final skeleton pose in his animation sample (skeleton.h): the wire is strict (and fuzzed); the pose is read
+// A player's final skeleton pose in their animation sample (skeleton.h): the wire is strict (and fuzzed); the pose is read
 // from the porter's joint records within a byte budget (every joint that matters, fingers while they fit, mount points
 // never); two samples blend the short way round; the body fades in, holds a lost sample and fades back to its own
 // animation; the root is never written. End to end through the core's animation payload and the board's apply helper, a

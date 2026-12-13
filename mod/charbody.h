@@ -104,7 +104,7 @@ public:
     Bodies(Api api,characterrules::Settings settings,std::function<void(const std::string&)> log):api_(std::move(api)),settings_(std::move(settings)),log_(std::move(log)) {}
     // One game-thread tick over every wanted player (players not listed lose their body).
     void tick(const Context&,const std::vector<Want>&);
-    // The body of that player is shown or only hidden for now: his Sam body is kept hidden (and nothing else) meanwhile.
+    // The body of that player is shown or only hidden for now: their Sam body is kept hidden (and nothing else) meanwhile.
     bool samHidden(uint64_t player) const;
     State state(uint64_t player) const;
     uint64_t entity(uint64_t player) const;
