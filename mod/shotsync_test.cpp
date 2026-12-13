@@ -124,7 +124,7 @@ void filtering(){
     SamIn noDummy=in;noDummy.dummy=0;CHECK(samDecision(v,set,noDummy,b).verdict==Verdict::keep);
     // a replay with hostile mode off: dropped
     CHECK(samDecision(v,set,in,b).verdict==Verdict::drop);
-    in.hostileOn=true;in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;
+    in.hostileOn=true;in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;in.facts.level=hostiledmg::Level::Full;
     auto k=samDecision(v,set,in,b);CHECK(k.verdict==Verdict::keep&&k.amount==hostiledmg::AmountCap);                    // lands, capped
     samdamage::View ctx=v;ctx.ref=0;ctx.ctx=0xAAA0;CHECK(samDecision(ctx,set,in,b).verdict==Verdict::keep);               // matched by its context
     hostiledmg::Budget b2;samdamage::View far=v;far.hit[0]=40;CHECK(samDecision(far,set,in,b2).verdict==Verdict::drop);  // not at our Sam
@@ -145,9 +145,24 @@ void sites(){
     // no hooked function is also pinned by something that a hook would change
     for(const auto& p:Pins)for(const auto* sp:{&EnqueueSite,&BulletASite,&BulletBSite,&HitProcSite,&BtSite})CHECK(!(p.rva>=sp->rva&&p.rva<sp->rva+sp->expect.size()));
 }
+// Our own round's record against the published camera and bodies (shotaim.h): a fresh view re-aims it keeping its speed, a stale or empty one leaves it.
+void aiming(){
+    AimView v;v.t=1000;v.cam.at[2]=1.7;v.cam.fwd[1]=1;
+    shotaim::Body b;b.id=4;b.base[1]=b.top[1]=10;b.base[2]=0.1;b.top[2]=1.75;v.bodies.push_back(b);
+    // origin (-0.4,-0.5,1.3) toward (0,30,1.7), 600 m/s
+    float ov[8]={-0.4f,-0.5f,1.3f,0, 0,0,0,0};{double n=std::sqrt(0.4*0.4+30.5*30.5+0.4*0.4);ov[4]=float(0.4/n*600);ov[5]=float(30.5/n*600);ov[6]=float(0.4/n*600);}
+    auto r=reaim(ov,v,1050);
+    CHECK(r.used&&r.wrote&&r.out.verdict==shotaim::Verdict::fixed&&r.out.target==4&&r.degrees>0.5&&r.degrees<5);
+    CHECK(std::fabs(std::sqrt(double(r.velocity[0])*r.velocity[0]+double(r.velocity[1])*r.velocity[1]+double(r.velocity[2])*r.velocity[2])-600)<0.01);   // the speed is the game's
+    CHECK(r.velocity[0]>ov[4]&&r.velocity[1]<ov[5]);                                                                                                     // turned toward the body at 10 m, not past it at 30 m
+    CHECK(!reaim(ov,v,1000+shotaim::FreshMs+1).wrote&&reaim(ov,v,1000+shotaim::FreshMs+1).stale&&!reaim(ov,v,900).wrote);                                // an old (or future) camera is not used
+    {AimView none=v;none.bodies.clear();auto e=reaim(ov,none,1050);CHECK(!e.used&&!e.wrote&&!e.stale);AimView off;CHECK(!reaim(ov,off,0).used);}       // withdrawn: nothing
+    {float still[8]={};still[0]=1;CHECK(!reaim(still,v,1050).used);float nan[8]={};std::memcpy(nan,ov,sizeof nan);nan[5]=NAN;CHECK(!reaim(nan,v,1050).used);}   // no speed, no aim
+    {AimView rock=v;rock.bodies[0].base[1]=rock.bodies[0].top[1]=40;auto e=reaim(ov,rock,1050);CHECK(e.used&&!e.wrote&&e.out.verdict==shotaim::Verdict::nearer);}   // the game's round met the ray in front of that body
+}
 }
 int main(){
-    reads();shots();preparing();judging();filtering();sites();
+    reads();shots();preparing();judging();filtering();aiming();sites();
     if(failures){std::fprintf(stderr,"shotsync test: %u failure(s)\n",failures);return 1;}
     std::puts("shotsync: all checks passed");return 0;
 }

@@ -20,6 +20,7 @@ mod::hostiledmg::Facts activeHostileFacts() {
     f.inWorld = true;
     f.down = false;
     f.safeZone = false;
+    f.level = mod::hostiledmg::Level::Full;
     return f;
 }
 

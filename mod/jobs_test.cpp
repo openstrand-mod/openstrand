@@ -620,6 +620,21 @@ static void server(){
     mod::jobaction::Facts g;g.limit=Tier::Boss;mod::jobclient::apply(std::nullopt,g);CHECK(g.limit==Tier::Boss);   // not said yet: the config stands
     {mod::jobaction::Facts h;h.limit=Tier::Boss;mod::jobclient::apply(p,h);mod::jobrunner::Glue glue(1);std::string why;CHECK(!glue.load(example(),"race",h,&why)&&why.find("tier")!=std::string::npos);}
     CHECK(!policyOf("{}")&&!policyOf("nope"));
+    {   // hostile_damage: the player's consent against the server's level (a hostile mode this player did not opt in to stays off)
+        using mod::hostiledmg::Level;
+        auto pol=[&](const char* extra){return policyOf(std::string(R"({"policy":{"jobs":"everyone","job_actions":"message","job_saves":"off","job_fallback":"off","job_board":"on","hostile":"on")")+extra+"}}");};
+        auto facts=[&](Level consent,const std::optional<Policy>& q){mod::jobaction::Facts x;x.hostile=true;x.hostileConsent=consent;mod::jobclient::apply(q,x);return x;};
+        auto older=pol(""),stamina=pol(R"(,"hostile_damage":"stamina")"),full=pol(R"(,"hostile_damage":"full","hostile_hit_cap":40,"hostile_budget":90)"),odd=pol(R"(,"hostile_damage":"lethal")");
+        CHECK(older&&older->damage==Level::Stamina&&older->hitCap==mod::hostiledmg::AmountCap&&older->budget==mod::hostiledmg::BudgetPerWindow);   // an older server: stamina, the default caps
+        CHECK(full&&full->damage==Level::Full&&full->hitCap==40&&full->budget==90);
+        {auto x=facts(Level::Stamina,older);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}
+        {auto x=facts(Level::Stamina,stamina);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}
+        {auto x=facts(Level::Stamina,full);CHECK(!x.hostile&&x.hostileLevel==Level::Stamina);}                    // opted in to stamina: a server on full switches it off
+        {auto x=facts(Level::Full,full);CHECK(x.hostile&&x.hostileLevel==Level::Full&&x.hostileHitCap==40&&x.hostileBudget==90);}
+        {auto x=facts(Level::Full,stamina);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                      // opted in to full: a server on stamina costs no blood
+        {auto x=facts(Level::Full,odd);CHECK(!x.hostile);}                                                         // a level this build does not know
+        {auto x=facts(Level::Full,std::nullopt);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                 // the server has not said: stamina applies
+    }
     auto l=listOf(listing);CHECK(l.size()==1&&l[0].id=="ab12cd34ef56"&&l[0].version==2&&l[0].tier=="weather");
     CHECK(serverId("ab12cd34ef56")&&!serverId("local-12345678")&&!serverId("AB12CD34EF56")&&!serverId("ab12cd34ef5i"));
     {std::string why;auto j=jobOf(R"({"job":{"format":1,"name":"x"},"digest":"d","paste":"DSJ1-0"})",&why);CHECK(j&&j->job=="{\"format\":1,\"name\":\"x\"}"&&j->digest=="d");CHECK(!jobOf("{}",&why));}

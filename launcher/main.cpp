@@ -1600,7 +1600,7 @@ void showJobRows(){
 }
 void showJobQueue(){
     auto q=jobs::remembered(readIni());
-    set(JQueued,wtext(q.paste.empty()?"No job queued.":"Queued for next group launch ("+(q.mode=="coop"?"convoy":q.mode)+"). Clear it to choose another server."));
+    set(JQueued,wtext(q.paste.empty()?"No job queued.":"Queued for next group launch ("+(q.mode=="coop"?"convoy":q.mode=="hostile"?(q.damage=="full"?"hostile, full damage":"hostile, stamina only"):q.mode)+"). Clear it to choose another server."));
 }
 void showJobActions(){
     for(int id:{JMode,JQueue})show(id,selectedTab==PageJobs&&jobConnected&&!jobModes.empty());
@@ -1615,11 +1615,13 @@ void showJobDetail(){
     if(jobDetail&&jobConnected)for(auto m:jobDetail->job.modes){
         auto reason=jobs::refused(jobDetail->job,jobRules,m);
         if(!reason.empty()){why=reason;continue;}
-        jobModes.push_back(m);auto name=wtext(m==mod::jobs::Mode::Coop?"Convoy":mod::jobs::modeName(m));
+        jobModes.push_back(m);auto name=wtext(jobs::modeLabel(m,jobRules));
         SendMessageW(child(JMode),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.c_str()));
     }
     SendMessageW(child(JMode),CB_SETCURSEL,0,0);
     showJobActions();
+    bool hostileListed=false;for(auto m:jobModes)hostileListed=hostileListed||m==mod::jobs::Mode::Hostile;
+    if(hostileListed)why+=(why.empty()?"":" ")+std::string("Hostile mode on this server: ")+jobRules.damageText+" Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.";
     set(JNote,wtext(why+(!jobRules.board&&jobConnected?" Results and ranks are hidden by job_board.":"")));
     showJobQueue();
 }

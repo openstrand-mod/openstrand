@@ -244,9 +244,11 @@ and digest. It copies paste strings and sends like/unlike requests. Queuing chec
 `job_actions`, `job_saves`, `job_fallback` and `hostile` rules. `job_board=off` hides results and ranks; the list
 remains available.
 
-`launcher.ini` stores `queued_job`, `queued_job_server` and `queued_job_mode`. At launch `jobs::configKeys` checks
-the server identity and current rules again, then writes the job and mode to the mod config. A queued hostile job
-sets `hostile` for that launch. Playing a queued job requests a run-only token unless publishing is separately
+`launcher.ini` stores `queued_job`, `queued_job_server`, `queued_job_mode` and, for a hostile race, `queued_job_damage`: the
+server's `hostile_damage` at the moment the player queued it (the mode's name in the tab says it, and the tab shows the server's
+own words for the rule). At launch `jobs::configKeys` checks the server identity and current rules again, then writes the job
+and mode to the mod config. A queued hostile job sets `hostile` and `hostile_damage` for that launch; a launch where the
+server's level is no longer the queued one refuses and asks the player to queue it again. Playing a queued job requests a run-only token unless publishing is separately
 enabled; it does not enable Strandbox publishing.
 
 `jobs::launched` clears the queue only after a successful group launch. Failed and solo launches keep

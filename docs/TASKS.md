@@ -487,7 +487,7 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 <a id="dev-polish"></a>
 ### Polish
 
-- **Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; rule `hostile`)** (id `hostile`): Experimental; needs two PCs. [status](../STATUS.md#hostile) · [record](VERIFICATION.md#hostile-mode)
+- **Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`, `hostile_damage`; rules `hostile`, `hostile_damage`)** (id `hostile`): Experimental; needs two PCs. [status](../STATUS.md#hostile) · [record](VERIFICATION.md#hostile-mode)
   - Task: Give the shove a default key (`hostile_key` is off by default) and record what the game shows when a shove or a drain lowers stamina or battery (unknown).
 
 ## Legacy (kept, not developed)

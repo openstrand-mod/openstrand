@@ -1,12 +1,25 @@
 #include "hostiledmg.h"
 #include <cmath>
 namespace mod::hostiledmg {
-float capAmount(float a){
+const char* levelName(Level l){return l==Level::Full?"full":"stamina";}
+std::optional<Level> levelOf(const std::string& s){
+    if(s=="stamina")return Level::Stamina;
+    if(s=="full")return Level::Full;
+    return std::nullopt;}
+bool covers(Level consent,Level server){
+#ifdef MUTANT_HOSTILEDMG_CONSENT
+    (void)consent;(void)server;return true;
+#else
+    return consent==Level::Full||server==Level::Stamina;
+#endif
+}
+float capAmount(float a,float cap){
     if(!std::isfinite(a)||a<=0)return 0;
+    if(!std::isfinite(cap)||cap<=0)cap=AmountCap;
 #ifdef MUTANT_HOSTILEDMG_CAP
     return a;
 #else
-    return a>AmountCap?AmountCap:a;
+    return a>cap?cap:a;
 #endif
 }
 void samCentre(const double (&root)[3],double (&out)[3]){out[0]=root[0];out[1]=root[1];out[2]=root[2]+SamCentreUpM;}
@@ -14,13 +27,14 @@ bool hitIsSams(const double (&h)[3],const double (&c)[3]){
     double d=0;
     for(int i=0;i<3;++i){if(!std::isfinite(h[i])||!std::isfinite(c[i]))return false;d+=(h[i]-c[i])*(h[i]-c[i]);}
     return d<=SamRadiusM*SamRadiusM;}
-float Budget::take(double now,float amount){
+float Budget::take(double now,float amount,float limit){
     if(!(amount>0))return 0;
+    if(!std::isfinite(limit)||limit<=0)limit=BudgetPerWindow;
     if(now<start_||now-start_>=BudgetWindowMs){start_=now;used_=0;}
 #ifdef MUTANT_HOSTILEDMG_BUDGET
     return amount;
 #else
-    const float room=BudgetPerWindow-used_;if(room<=0)return 0;
+    const float room=limit-used_;if(room<=0)return 0;
     const float got=amount>room?room:amount;used_+=got;return got;
 #endif
 }
@@ -37,6 +51,9 @@ Out decide(const In& in,Budget& b,double now){
     if(!in.hostileOn){o.why="hostile mode is off";return o;}
     if(!in.facts.optedIn){o.why="hostile mode is off here";return o;}
 #endif
+#ifndef MUTANT_HOSTILEDMG_LEVEL
+    if(in.facts.level!=Level::Full){o.why="hostile damage is stamina only here";return o;}
+#endif
     if(!in.facts.hostileRun){o.why="not in a hostile race";return o;}
     if(!in.facts.running){o.why="the run is not under way";return o;}
     if(!in.facts.inWorld){o.why="not in the world";return o;}
@@ -44,7 +61,11 @@ Out decide(const In& in,Budget& b,double now){
 #ifndef MUTANT_HOSTILEDMG_SAFE_ZONE
     if(in.facts.safeZone){o.why="in the start or finish zone";return o;}
 #endif
-    const float a=b.take(now,capAmount(in.amount));
+    #ifndef MUTANT_HOSTILEDMG_SETTINGS
+    const float a=b.take(now,capAmount(in.amount,in.facts.hitCap),in.facts.budget);
+#else
+    const float a=b.take(now,capAmount(in.amount));   // the mutant: the server's caps are ignored
+#endif
     if(!(a>0)){o.why="nothing left in the budget";return o;}
     o.verdict=Verdict::cap;o.amount=a;o.why="lands";return o;}
 uint32_t tackleSlot(bool npc,bool mule){return npc&&mule?SlotTackleMule:SlotTacklePlayer;}

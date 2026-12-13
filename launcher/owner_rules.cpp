@@ -89,8 +89,12 @@ std::vector<Rule> build() {
         {{"on","allowed (temporary fallback)"},{"off","off"}}));
     r.push_back(choice("job_board","Job boards and ranks",G::Story,"Whether job boards and ranks are shown.",
         {{"on","shown"},{"off","hidden; runs are kept for their players"}}));
-    r.push_back(choice("hostile","Hostile mode",G::Story,"Whether runners of a hostile race may shove each other when both opted in. It costs stamina, never blood or cargo.",
-        {{"off","nobody can shove another player"},{"on","allowed in hostile races"}}));
+    r.push_back(choice("hostile","Hostile mode",G::Story,"Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.",
+        {{"off","nobody can shove or hurt another player"},{"on","allowed in hostile races"}}));
+    r.push_back(choice("hostile_damage","Damage in hostile races",G::Story,"How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.",
+        {{"stamina","stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage"},{"full","full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged"}}));
+    r.push_back(number("hostile_hit_cap","Most blood one hit takes",G::Story,"Under full damage, the most blood one hit takes from a player.",1,1000,"blood"));
+    r.push_back(number("hostile_budget","Most blood a second",G::Story,"Under full damage, the most blood all hits together take from one player in a second.",1,10000,"blood"));
     r.push_back(choice("friendly_fire","Friends in hostile races",G::Story,"Whether friends may shove each other in a hostile race.",
         {{"off","no"},{"on","yes"}}));
     r.push_back(choice("challenges","Who may publish route challenges",G::Story,"Who publishes route challenges. Everyone may run them.",

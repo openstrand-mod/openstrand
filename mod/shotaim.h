@@ -1,0 +1,47 @@
+#pragma once
+// Our own rounds aimed at the bodies we draw for other players (docs/reference/features/shot-sync.md, "Shots miss other players").
+// The game aims a round at the place its camera ray (the reticle) first hits and fires it from the muzzle toward there. The bodies
+// drawn for other players are clones of a Sam body without a physics shape the ray can meet (the capsule collide.h adds does not meet
+// bullets), so the ray passes through the body and the round goes toward whatever lies behind: from the muzzle, below and left of the
+// camera, that line passes the chest 0.6 to 0.8 m off. shotaim::aim re-aims one of our records when the camera ray passes within
+// RadiusM of a drawn body's axis and the game's own round met the camera ray beyond that body (it aimed past it): the round then goes
+// from the muzzle to the camera ray's place nearest the body's axis, as it would at a body the ray can hit.
+// From Stranded Together's PartnerAimRule (native/mod/shot_wire.hpp, shot_sync.cpp), for any number of bodies: the nearest body along
+// the camera ray that it passes wins; whatever the game's round hit in front (a rock, an enemy, a vehicle) still wins.
+//
+// Off unless this player is in an active hostile run with full damage, and only at bodies of runners who can be hurt by him: ordinary
+// play and co-op gunfire at enemies near a friend are never bent (active()). Pure: no game, no sockets.
+#include "hostiledmg.h"
+#include <array>
+#include <cstdint>
+#include <vector>
+namespace mod::shotaim {
+constexpr double RadiusM=0.3;       // how far off a body's axis the camera ray may pass and still be on it
+constexpr double MaxM=120.0;        // the camera ray's distance to the body at which it stops counting
+constexpr double MinM=1.0;          // nearer than this along the ray is the camera's own surroundings (and a body behind the camera)
+constexpr double BeyondM=0.75;      // the game's round meets the camera ray this far beyond the body: it aimed past it
+constexpr double GapM=0.5;          // the game's round must pass this close to the camera ray, else it does not follow it: left alone
+constexpr double MaxDegrees=20.0;   // the most a round is turned
+constexpr double FreshMs=150.0;     // a published camera and bodies older than this are not used
+constexpr double BaseUpM=0.1,TopUpM=1.75;   // a drawn body's axis: from its root up to its head (a standing Sam)
+constexpr size_t MaxBodies=32;      // the most bodies a view holds (the nearest to the camera)
+struct Body {uint64_t id=0;double base[3]={},top[3]={};};   // a drawn body's axis: root (a little up) to head; the game's axes (z up)
+struct Round {double o[3]={};float d[3]={};};                // the round's start (the muzzle) and its direction (unit)
+struct Camera {double at[3]={},fwd[3]={};};                  // the camera's place and forward (unit)
+enum class Verdict : uint8_t {
+    fixed,     // re-aimed: Out::dir set
+    none,      // no body is on the camera ray (or it is behind the camera or too far)
+    nearer,    // the game's round meets the camera ray at or before the body: it hit something there
+    notRay,    // the game's round does not follow the camera ray: left alone
+    tooBig,    // the change would be over MaxDegrees, or the muzzle is at the body: left alone
+};
+const char* name(Verdict);
+struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;};   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
+Out aim(const Round&,const Camera&,const std::vector<Body>&,double radius=RadiusM);
+// May our own rounds be bent at all: this player's hostile run is under way, he opted in, hostile damage is full here, he is in the world,
+// up and out of the start and finish zones.
+struct Gate {bool optedIn=false,hostileRun=false,running=false,inWorld=false,down=false,safeZone=false;hostiledmg::Level level=hostiledmg::Level::Stamina;};
+bool active(const Gate&);
+// The camera's forward (row 1 of its rotation, the game's second row as for a body) as a unit vector; false when the rows are not a rotation.
+bool forward(const std::array<float,9>& rows,double (&out)[3]);
+}
