@@ -104,6 +104,7 @@ FEATURES = {
     'playerkeys': ('online_server', 'On player keys with a short ticket lifetime the game signs in again and still receives a structure.'),
     'crowd': ('others', 'Stand-in players around two real games: every one drawn with its name, no game stops, group features used at once.'),
     'bodyrecover': ('others', 'Another player\'s body that fails to be placed or made comes back by itself: the lab verbs failplace and failcreate take it away, the status says it is missing, it is shown again after 5 s of played time, once in the log, and not while the game is paused.'),
+    'gazerhp': ('group_gazer_health', 'A gazer one player hurt (lab gazerhp hurt 30) loses the same share of life in the other player\'s game, never raised back, not counted twice with group_gazer_authority, unchanged with group_gazer_health off.'),
     'ownlook': ('keep_own_look', 'A joiner\'s own glasses, cap, suit colour and worn head items are put back after a start from another player\'s save (the launcher\'s look_player and look_from_other), read back from the inventory in memory; the control with keep_own_look off leaves the save\'s look.'),
     'collide': ('others_collision', 'The capsule on the other body holds the keeper height (no Climb), fails to let the porter climb or pass through, and leaves no capsule behind when the body goes.'),
     'soundsync': ('others_sound_apply', 'Two copies 6 m apart with others_sound_apply on and others_voice_apply off: s0 walks on open ground while s1 stands still; s0 observes and sends proven seeded footstep/foley sounds, s1 mirrors the exact matched event(s) with zero echo and zero unapproved IDs, both run a read-only voice census, and s1 stops playing when s0 moves past 100 m.'),
@@ -123,7 +124,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks'}
+GROUP_BATCH = {'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.
