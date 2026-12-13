@@ -55,6 +55,12 @@ automatic emission stays off until a live run proves the tackle's `MsgDamage` fi
 (`vehicletackle fire ID`) and its read-only acceptance observer (`vehicletackle arm ID`) are the path for that proof; the direct
 `0x29934E0` call remains disabled.
 
+What a landed round does (live, 2026-12-14): the damage message of a replayed rifle round reads amount 0 at the filter, so the filter lets it
+through untouched (`landed with the game's own amount` in the `SHOTS` line, `last amount`), under the budget (a tenth of `hostile_hit_cap` each).
+The game's own effect of that round then applies. Seven such rounds reached the victim in one run and his blood did not move; Stranded
+Together's runs saw the same rounds cost stamina, which recharges. Whether a round costs blood at all is therefore unproven here. The
+`hostile_hit_cap` cap cannot bound a round whose amount is 0.
+
 ## Shots at other players
 
 The game aims a round at the place its camera ray (the reticle) first hits and fires it from the muzzle toward there. The bodies drawn for

@@ -219,7 +219,7 @@ std::mutex setLock;shotrules::ReplaySet* gSet=nullptr;
 std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
 std::mutex samLock;hostiledmg::Budget gBudget;
 std::atomic<uint32_t> gFacts{0};std::atomic<float> gHitCap{hostiledmg::AmountCap},gBudgetCap{hostiledmg::BudgetPerWindow};
-std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged=0,gNoneLogged=0;uint64_t gNoneSeen=0;
+std::mutex aimLock;AimView gAim;std::vector<AimLine> gAimLines;constexpr size_t AimLinesMax=12;unsigned gAimLogged[5]={},gNoneLogged=0;uint64_t gNoneSeen=0;
 std::atomic<uint64_t> nAim[5]={},nAimStale{0};std::atomic<uint64_t> nSamWhy[hostiledmg::ReasonCount]={};std::atomic<double> gMiss{-1};std::atomic<float> gAmount{0};std::atomic<bool> gMissKnown{false};
 std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nBt{0};
 thread_local bool tReplaying=false,tHitReplay=false,tEnqueued=false;
@@ -240,7 +240,7 @@ void aimRecord(uint64_t rec){
     if(r.wrote)std::memcpy(reinterpret_cast<void*>(rec+RecVelocity),r.velocity,sizeof r.velocity);
     std::lock_guard<std::mutex> l(aimLock);
     if(r.out.verdict!=shotaim::Verdict::none){
-        if(gAimLogged<AimLinesMax){++gAimLogged;gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.degrees,r.out.limit});}}
+        if(gAimLogged[unsigned(r.out.verdict)%5]<AimLinesMax){++gAimLogged[unsigned(r.out.verdict)%5];gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.degrees,r.out.limit});}}
     else if((gNoneSeen++%5)==0&&gNoneLogged<AimLinesMax){   // no body on the camera ray: every fifth round, the first twelve, with the nearest miss
         ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,-1,0,r.out.miss,r.out.missAlong,r.out.missId});}}
 int hookEnqueue(uint64_t sys,uint64_t rec){

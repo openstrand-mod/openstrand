@@ -264,6 +264,7 @@ class Gunfire(unittest.TestCase):
         self.assertEqual(cam, dict(at=[10.0, 20.0, 31.5], fwd=[0.0, 1.0, 0.0], frame=77))
         self.assertIsNone(H.aimcam('SHOTAIM on, but no camera read yet\n'))
         self.assertEqual(H.on_camera_ray(cam, 4), [10.0, 24.0, 30.5])
+        self.assertGreaterEqual(H.GUN_RAY_M, 7)   # the aiming camera is ~4 m behind the muzzle: a body 4 m along the ray stood at the muzzle (run 8)
         self.assertEqual(H.on_camera_ray(dict(at=[0, 0, 10], fwd=[0.6, 0.0, -0.8], frame=1), 5, up=0), [3.0, 0.0, 6.0])
 
     def test_the_first_burst_holds_aim_across_the_placement(self):
@@ -275,7 +276,7 @@ class Gunfire(unittest.TestCase):
         # the hold outlasts the camera read (up to 8 tries of 6 s is the worst case, a first read is ~1 s), the placement and the wait
         self.assertTrue(H.aim_pad_ok(H.GUN_HOLD_MS, 1000, 10000, 6000))
         self.assertFalse(H.aim_pad_ok(H.GUN_HOLD_MS, 1000, 25000, 6000))
-        self.assertTrue(2.5 <= H.GUN_RAY_M <= 6)
+        self.assertTrue(7 <= H.GUN_RAY_M <= 15)   # ~4 m behind the muzzle to the camera, then ~4 m beyond it
         cam = dict(at=[0.0, 0.0, 10.0], fwd=[0.0, 1.0, 0.0], frame=1)
         self.assertEqual(H.on_camera_ray(cam), [0.0, H.GUN_RAY_M, 10.0 - H.GUN_BODY_UP_M])
         # the ray passes the middle of an axis rooted there (root + 0.1 to root + 1.75 m)
@@ -315,6 +316,12 @@ class Gunfire(unittest.TestCase):
         self.assertTrue(H.target_clear(H.on_camera_ray(cam), start, 4)[0])
         facing_west = dict(at=cam['at'], fwd=[-1.0, 0.0, 0.0], frame=1)   # the risk the heading removes
         self.assertFalse(H.target_clear(H.on_camera_ray(facing_west, 12), start, 4)[0])
+
+    def test_a_stamina_fall_is_a_hit_and_a_recharge_is_not(self):
+        self.assertEqual(H.stamina_hit([[180, 1000], [200, 1000], [272, 1000]]), 0.0)
+        self.assertEqual(H.stamina_hit([[180, 1000], [200, 1000], [168, 1000], [190, 1000]]), 32.0)
+        self.assertEqual(H.stamina_hit([[180, 1000], [177, 1000]]), 0.0)   # under the 4 of a read's noise
+        self.assertEqual(H.stamina_hit([None, [1, 2], 'x', []]), 0.0)
 
     def test_the_near_miss_lines(self):
         text = ("SHOTAIM not at a body: the nearest is 202, its axis 1.25 m from the camera ray (the ray's nearest point to it is 4.10 m along; a body counts within 0.30 m)\n"
