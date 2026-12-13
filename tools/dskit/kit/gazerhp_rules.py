@@ -81,9 +81,30 @@ def stayed(before, later, slack=KEPT_NEAR):
 
 
 def pick(table_hurt, table_other):
-    """A gazer both games list that is whole in the hurt game's table and has a body (lod 2) there, nearest first; its key or None.
-    The lab's `hurt` takes the nearest lod-2 gazer of the hurt game, so this is the one it will name."""
+    """A gazer both games list with a known share, that has a body (lod 2) in the hurt game's table, nearest first; its key or None.
+    The lab's `hurt` takes the nearest lod-2 gazer of the hurt game, so this is the one it will name. A gazer one game does not list (a load
+    that has not streamed it yet) is not picked: the caller waits and reads again."""
     for key, r in sorted((table_hurt or {}).items(), key=lambda kv: kv[1]['m']):
-        if r['lod'] == 2 and key in (table_other or {}):
+        if r['lod'] == 2 and permille_of(table_hurt, key) is not None and permille_of(table_other, key) is not None:
             return key
     return None
+
+
+def missing(table_hurt, table_other):
+    """Why `pick` finds none: a sentence naming what the tables lack (for the report), '' when a gazer can be picked."""
+    if pick(table_hurt, table_other):
+        return ''
+    if not table_hurt or not table_other:
+        return 'a game lists no gazer (s0: %d, s1: %d)' % (len(table_hurt or {}), len(table_other or {}))
+    common = set(table_hurt) & set(table_other)
+    if not common:
+        return 'no gazer key is listed by both games (s0: %s, s1: %s)' % (sorted(table_hurt), sorted(table_other))
+    if not any(table_hurt[k]['lod'] == 2 for k in common):
+        return 'the gazers both list have no body in the hurt game yet'
+    return 'the gazers both list have no known full life'
+
+
+def stays(before, later, slack=KEPT_NEAR):
+    """The control: s1 keeps its own value. `before` and `later` are s1's permille readings of the key; both must be known (a gazer that is not
+    listed is a failure to find it, never a pass), and the value stays within `slack` of full of where it was."""
+    return stayed(before, later, slack)

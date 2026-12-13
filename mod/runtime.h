@@ -1729,7 +1729,7 @@ struct Runtime final {
     mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
     // A hurt gazer's life shared (bts.h GazerHp; config group_gazer_health): heard from the `bosslife` events with the gazer bit, written to this
     // game's copies (mod_runtime_bts.cpp), and this game's drops said. A gazer the authority scheme follows is left to its hit path.
-    mod::bts::GazerHp gazerHp;uint64_t gazerHpLogged=0,gazerHpSeen=0,gazerHpSeenGazer=0;   // seen: bosslife events read at all / with the gazer bit
+    mod::bts::GazerHp gazerHp;uint64_t gazerHpLogged=0,gazerHpSeen=0,gazerHpSeenGazer=0;std::map<uint64_t,float> gazerHpLabFull;   // lab only: the most life `gazerhp` saw per gazer, the reference when the option keeps no track of it   // seen: bosslife events read at all / with the gazer bit
     void gazerHpHear(const std::vector<mod::groupevents::Answer>& reads,const std::vector<mod::bts::Gazer>& gazers,uint64_t now);
     void gazerHpSay(const std::vector<mod::bts::Gazer>& gazers,uint64_t now,std::vector<mod::groupevents::Event>& out);
     void runGazerHp(const std::string& text);   // lab: `gazerhp read STAMP` (each nearby gazer: key, life, full, permille) and `gazerhp hurt PERCENT STAMP` (the nearest gazer with a body loses that share of its life)

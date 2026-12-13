@@ -112,6 +112,7 @@ def hurt_one(pct=rules.FIRST_HURT):
     """Hurt s0's nearest bodied gazer: the key it names, the permille of that gazer in both games before and the answer's lives."""
     got = until(pair, 90, 3)
     if not got:
+        report['unlisted'] = rules.missing(read(0), read(1))   # why no gazer could be named: the tables as they are now
         return None
     key, t0, t1 = got
     said = rules.hurt(ask(0, f'gazerhp hurt {pct}', rules.HURT, 6) or ask(0, 'gazerhp hurt none', rules.HURT_NONE, 1))
@@ -141,7 +142,11 @@ try:
         """Hurt once; read how the other game's value follows over SHARE_S and then HOLD_S. Returns the measurements (checks are the caller's)."""
         h = hurt_one()
         report[stage + '_hurt'] = h
-        out = dict(h=h, answered=bool(h and h['named']), listed=bool(h and h['named'] == h['key']), whole=bool(h and all(v is not None for v in h['before'])))
+        if stage == 'share' and h:
+            report['share_key'] = h['named']
+        if stage == 'authority' and h:
+            report['authority_key_is_the_share_key'] = h['named'] == report.get('share_key')
+        out = dict(h=h, listed_both=bool(h), answered=bool(h and h['named']), listed=bool(h and h['named'] == h['key']), whole=bool(h and all(v is not None for v in h['before'])))
         if not out['answered']:
             return out
         key, base = h['named'], h['before']
@@ -167,6 +172,7 @@ try:
     if 'share' in STAGES:
         with live.stage('share'):
             m = share('share')
+            check('share_gazer_listed_in_both', m['listed_both'])
             check('share_hurt_answered', m['answered'])
             check('share_named_is_listed', m['listed'])
             check('share_both_whole_before', m['whole'])
@@ -189,13 +195,17 @@ try:
             check('control_option_off_s1', bool(c and c['off']))
             h = hurt_one()
             report['control_hurt'] = h
-            check('control_hurt_answered', bool(h and h['named']))
+            check('control_gazer_listed_in_both', bool(h))   # named from the restarted games' own lists; the reason is report['unlisted']
+            if not h:
+                raise RuntimeError('control_gazer_listed_in_both: ' + report.get('unlisted', ''))
+            check('control_hurt_answered', bool(h['named']))
+            report['control_key_is_the_share_key'] = h['named'] == report.get('share_key')   # whether a gazer's key is the same after a restart
             key = h['named']
             series = watch(key, CONTROL_S)
             report['control_series'] = series
             drop0 = rules.dropped(h['before'][0], series[0][-1] if series[0] else None)
             check('control_s0_dropped', bool(drop0 and drop0 > 0))
-            check('control_s1_stays', rules.stayed(h['before'][1], series[1][-1] if series[1] else None))
+            check('control_s1_stays', rules.stays(h['before'][1], series[1][-1] if series[1] else None))
             c = counters(1)
             report['counters_control'] = c
             check('control_s1_wrote_nothing', bool(c and c['written'] == 0))
@@ -206,6 +216,9 @@ try:
             check('authority_restarted', restart((0, 1), 'a', {0: both, 1: both}))
             live.require('authority_area_active', to_area())
             m = share('authority')
+            check('authority_gazer_listed_in_both', m['listed_both'])
+            if not m['listed_both']:
+                raise RuntimeError('authority_gazer_listed_in_both: ' + report.get('unlisted', ''))
             check('authority_hurt_answered', m['answered'])
             check('authority_hurt_game_dropped', m.get('hurt_dropped'))
             check('authority_not_counted_twice', m.get('not_twice'))
