@@ -881,7 +881,7 @@ loaded (`load hostile hostile`) and started together by s0 (`go`): both running,
     no mouse movement and then fires with RMB still held; both copies first go east out of the start zone (`gunfire_out_of_start_zone`: s0's `HOSTILE state` says `safe zone no`), s0 turned to face east (`puppet.ride place` heading 90, from north toward east) so the camera looks away from the zone, and the run stops with `gunfire_target_outside_start_zone` (and the sentence in `gunfire_target_in_zone_why`) when the camera-ray target for s1 is still inside it; during the hold s0's mod log has a `SHOTAIM camera at X Y Z fwd A B C frame N` line each second while the aim has a camera (a command would not do: `puppet.map` is served only with `player_map`),
     s1 goes 8 m along it (the aiming camera is about 4 m behind the muzzle), 1 m lower, and the report keeps `gunfire_camera`, `gunfire_target_at` and `gunfire_hold_left_s` (negative: the hold ran out first). The step records `near_misses` (`SHOTAIM not at a body: the nearest is ID, its axis M m from the camera
     ray ...`, every fifth round). `not along the camera` for every round: the camera's forward row is not the one the mod reads; no `SHOTAIM`
-    line, or `no camera`: the camera block was never read. Not run live.
+    line, or `no camera`: the camera block was never read. Passed live 2026-12-13 (29 rounds re-aimed, 7 landed, stamina fell 140).
     `HOSTILE_ROUND_BLOOD=N` (1..1000) also sets the server's `hostile_round_blood` rule; then s1's `HOSTILE round blood: A -> B`
     line and a lowered blood reading are hard checks (`round_blood_line_s1`, `round_blood_lowered_s1`).
 
