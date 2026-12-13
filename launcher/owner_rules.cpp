@@ -19,7 +19,7 @@ std::vector<Rule> build() {
         {{"invite","by invitation: whoever has the group's key"},{"open","open to anyone (recorded only: the key is still needed)"}}));
     r.push_back(number("players","Most players",G::Joining,"How many player accounts this server takes. 1 makes it a personal archive.",1,65536,"players"));
     r.push_back(choice("identity","Player keys",G::Joining,"Whether players are told apart by the key their launcher made. With keys nobody can act in another player's name.",
-        {{"none","no keys: whoever has the group's key can act as any player (friends only)"},{"keys","keys: a player is the key his launcher made"}}));
+        {{"none","no keys: whoever has the group's key can act as any player (friends only)"},{"keys","keys: a player is the key their launcher made"}}));
     r.push_back(number("new_accounts","New accounts per address",G::Joining,"How many accounts one network address may create in the account window. Protects a public server from floods.",0,65536,"accounts","no cap"));
     r.push_back(number("account_window","Account window",G::Joining,"How long the new-account count runs before it starts again.",1,604800,"seconds"));
     r.push_back(number("player_rate","Requests per second",G::Joining,"How many requests a player account may make each second, across all addresses.",0,10000,"requests","no cap"));
@@ -29,13 +29,13 @@ std::vector<Rule> build() {
         {{"everyone","everyone's builds are shared"},{"members","only members' builds are shared"},{"nobody","nobody's builds are shared"}}));
     r.push_back(choice("accept_offers","When shared builds reach others",G::Building,"Whether what a player shares goes straight to the others or waits for you.",
         {{"auto","at once"},{"review","after your review (the waiting list)"},{"never","never: offers are kept for their builder"}}));
-    r.push_back(number("limit","Objects per player",G::Building,"How many of a player's objects are shared or waiting. Past that they are held for him.",0,4000,"objects","no limit"));
-    r.push_back(choice("withdrawal","When a player takes back what he built",G::Cleanup,"What the others see when a player withdraws what he shared.",
-        {{"stay","it stays for the others as a remnant under his name"},{"go","it is removed for everyone"}}));
-    r.push_back(choice("offer_builds","Players' default: share what they build",G::Building,"What a player who made no choice has chosen about sharing his builds here.",
+    r.push_back(number("limit","Objects per player",G::Building,"How many of a player's objects are shared or waiting. Past that they are held for the player.",0,4000,"objects","no limit"));
+    r.push_back(choice("withdrawal","When a player takes back what they built",G::Cleanup,"What the others see when a player withdraws what they shared.",
+        {{"stay","it stays for the others as a remnant under their name"},{"go","it is removed for everyone"}}));
+    r.push_back(choice("offer_builds","Players' default: share what they build",G::Building,"What a player who made no choice has chosen about sharing their builds here.",
         {{"yes","shared"},{"no","kept for the player alone"},{"ask","waits for the player's answer"}}));
-    r.push_back(choice("offer_old","Players' default: offer the older strand",G::Building,"Whether a player who made no choice offers the structures his save already holds.",
-        {{"yes","offered: his game uploads them one by one"},{"no","not offered"}}));
+    r.push_back(choice("offer_old","Players' default: offer the older strand",G::Building,"Whether a player who made no choice offers the structures their save already holds.",
+        {{"yes","offered: their game uploads them one by one"},{"no","not offered"}}));
     r.push_back(choice("order","Which objects come first",G::Building,"When an area holds more objects than a game asks for, which are handed first.",
         {{"newest","the newest first"},{"liked","a friend's, then the most liked"}}));
     r.push_back(number("per_builder","Objects per builder",G::Building,"At most this many objects of one builder of each kind in what a game is handed at once.",0,1000,"objects","no cap"));
@@ -45,7 +45,7 @@ std::vector<Rule> build() {
     r.push_back(choice("free_build","Free build",G::Building,"Switches off the game's rules on where a structure may stand.",
         {{"off","the game's usual rules"},{"on","structures can stand anywhere, on each other and inside walls"}}));
     r.push_back(choice("cargo","Shared cargo and vehicles",G::Building,"Whether cargo and vehicles one player leaves lie there for the others.",
-        {{"on","shared"},{"off","each player's stay in his own world"}}));
+        {{"on","shared"},{"off","each player's stay in their own world"}}));
     r.push_back(choice("world_cargo","Shared world cargo",G::Building,"Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.",
         {{"on","shared: the first who takes it has it"},{"off","each player's game keeps its own"}}));
     r.push_back(number("mule_restock_minutes","MULE loot restock",G::Building,"Server minutes before a MULE camp's loot is rolled again for the players.",0,43200,"minutes","restocks at once"));
@@ -55,7 +55,7 @@ std::vector<Rule> build() {
         {{"everyone","any player"},{"members","members"},{"owner","only you"},{"nobody","nobody"}}));
     r.push_back(choice("import_cost","Cost of importing",G::Building,"What importing a collection costs. Unfinished: the materials are recorded, but nothing is taken from the player.",
         {{"free","nothing"},{"materials","the materials an imported structure carried are recorded"}}));
-    r.push_back(choice("contracts","Strand contracts",G::Building,"Whether a player's strand contracts come first in what his game is handed.",
+    r.push_back(choice("contracts","Strand contracts",G::Building,"Whether a player's strand contracts come first in what their game is handed.",
         {{"on","their structures, signs, locker cases and lost cargo come first"},{"off","kept and listed, but they change no answer"}}));
     r.push_back(choice("footpaths","Walked paths",G::Building,"Whose walked paths the other players' games are shown.",
         {{"everyone","every player's"},{"members","members'"},{"nobody","nobody's: they stay in each player's own world"}}));
@@ -69,10 +69,10 @@ std::vector<Rule> build() {
         {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
     r.push_back(choice("story_finish","Finish story orders",G::Story,"Story cargo: finish independently, wait at each player's own destination, or let the story host hand in.",
         {{"players","each player's own finish setting applies"},{"each","each player finishes independently"},{"together","wait for everyone with the order at their destinations, then hand in"},{"host","the story host hands in; offer their finished save at the next start, keeping your present saves"}}));
-    r.push_back(choice("story_lead","Leading story orders",G::Story,"Whether one player leads each main or sub story order. With each nobody is refused: every player plays his own orders and the group is told who is on which.",
-        {{"players","each player's own setting applies"},{"each","nobody is refused: every player starts and finishes his own orders"},{"one","one player leads each order; the others' games leave its start and finish to him and take the outcome from the group"}}));
+    r.push_back(choice("story_lead","Leading story orders",G::Story,"Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.",
+        {{"players","each player's own setting applies"},{"each","nobody is refused: every player starts and finishes their own orders"},{"one","one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group"}}));
     r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"How the players who are in the same cutscene skip it.",
-        {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
+        {{"players","each player's own cutscene setting applies"},{"each","everyone skips for themselves: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
          {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));
     r.push_back(choice("cutscene_watch","Watching a friend's cutscene",G::Story,"Whether a story cutscene a friend starts is started in the others' games and brings them to it.",
         {{"players","each player's own setting applies (by default near in a shared story, never in a story of their own)"},{"off","no cutscene starts in anyone else's game and nobody is moved"},
@@ -99,7 +99,7 @@ std::vector<Rule> build() {
     r.push_back(choice("hostile_damage","Damage in hostile races",G::Story,"How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.",
         {{"stamina","stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage"},{"full","full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged"}}));
     r.push_back(number("hostile_hit_cap","Most blood one hit takes",G::Story,"Under full damage, the most blood one hit takes from a player.",1,1000,"blood"));
-    r.push_back(number("hostile_round_blood","Blood a landed round takes",G::Story,"Under full damage, the blood each round that lands on a player takes from him on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of his blood.",0,1000,"blood"));
+    r.push_back(number("hostile_round_blood","Blood a landed round takes",G::Story,"Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.",0,1000,"blood"));
     r.push_back(number("hostile_budget","Most blood a second",G::Story,"Under full damage, the most blood all hits together take from one player in a second.",1,10000,"blood"));
     r.push_back(choice("friendly_fire","Friends in hostile races",G::Story,"Whether friends may shove each other in a hostile race.",
         {{"off","no"},{"on","yes"}}));
@@ -108,12 +108,12 @@ std::vector<Rule> build() {
     r.push_back(choice("rankings","The game's leaderboards",G::Story,"Whether the game's own leaderboards (races, the firing range, ranking orders) rank a player among this server's players.",
         {{"on","on: each player is ranked among the players here"},{"off","off: the game is told no season is open"}},
         "The game can crash with this on."));
-    r.push_back(choice("enemies","Shared enemies",G::Story,"Whether enemies one player puts down, camps he alarms and timefall where he stands count for the others.",
-        {{"on","shared"},{"off","each player's enemies are his own"}}));
+    r.push_back(choice("enemies","Shared enemies",G::Story,"Whether enemies one player puts down, camps they alarm and timefall where they stand count for the others.",
+        {{"on","shared"},{"off","each player's enemies are their own"}}));
     r.push_back(choice("travel","Travel to another player",G::Story,"Who may travel to another player (player keys are required).",
         {{"everyone","everyone"},{"friends","friends"},{"nobody","nobody"}}));
-    r.push_back(number("travel_cases","Cases carried in travel",G::Story,"The most cases a player may carry when he travels.",0,1000,"cases"));
-    r.push_back(number("case_absent_seconds","Carried cases of an absent player",G::Story,"How long the cases a player carries stay his after he leaves. After that they lie where he was, for the others to pick up.",0,2592000,"seconds","they stay his"));
+    r.push_back(number("travel_cases","Cases carried in travel",G::Story,"The most cases a player may carry when they travel.",0,1000,"cases"));
+    r.push_back(number("case_absent_seconds","Carried cases of an absent player",G::Story,"How long the cases a player carries stay theirs after they leave. After that they lie where they were, for the others to pick up.",0,2592000,"seconds","they stay theirs"));
     r.push_back(number("travel_cooldown","Time between travels",G::Story,"How long a player waits between travel requests.",10,3600,"seconds"));
     r.push_back(choice("test_mode","Test mode",G::Story,"Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.",
         {{"off","the game plays as usual"},{"on","test mode for everyone here"}},"The game does not play as it should in test mode."));
@@ -121,12 +121,12 @@ std::vector<Rule> build() {
     r.push_back(choice("chat","Text chat",G::Chat,"Whether players can talk here with text chat.",{{"on","on"},{"off","off"}}));
     r.push_back(choice("voice","Proximity voice",G::Chat,"Whether proximity voice chat is on for players within 30 m. Players opt in under launcher Settings. It is not encrypted.",
         {{"on","on"},{"off","off"}}));
-    r.push_back(choice("map","Players on the map",G::Chat,"Whether every player is shown on the others' map, with the pins he puts down.",
+    r.push_back(choice("map","Players on the map",G::Chat,"Whether every player is shown on the others' map, with the pins they put down.",
         {{"on","shown"},{"off","not shown"}}));
-    r.push_back(number("near_cap","Players shown near you",G::Chat,"The most players near a player shown to him at once: friends first, then the nearest.",0,1024,"players","all of them"));
+    r.push_back(number("near_cap","Players shown near you",G::Chat,"The most players near a player shown to that player at once: friends first, then the nearest.",0,1024,"players","all of them"));
     // ---- Other
     r.push_back(choice("stats","Server statistics",G::Other,"Who sees the players' server statistics.",
-        {{"everyone","every player sees everyone's"},{"own","each player sees only his own"}}));
+        {{"everyone","every player sees everyone's"},{"own","each player sees only their own"}}));
     r.push_back(choice("dashboard","Web dashboard",G::Other,"Who may read the server's web dashboard.",
         {{"owner","only you"},{"players","the players"},{"off","nobody: it is off"}}));
 #ifdef MUTANT_OWNERRULES_TRIED_WORDS

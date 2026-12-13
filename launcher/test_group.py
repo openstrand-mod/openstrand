@@ -61,9 +61,9 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
         # A notice token for his game (what it is told about his builds there): his own, a new one with each join.
         notice=j['notice'][0];check(len(notice)>=16,'a notice token for the joiner\'s game: %r'%j)
         c.request('GET','/%s/coop/notices'%key,headers={'X-Coop-Token':notice});r=c.getresponse();told=json.loads(r.read())
-        check(r.status==200 and told['full'] and told['objects']==[],'the token reads his own builds there: %r'%told)
+        check(r.status==200 and told['full'] and told['objects']==[],'the token reads their own builds there: %r'%told)
         c.request('GET','/%s/coop/me?player=%s'%(key,account));r=c.getresponse();me=json.loads(r.read())
-        check(r.status==200 and me['choices']=={'offer_builds':'ask','offer_old':'yes'} and me['player']==join['user']['id'],'the server has his choices: %r'%me)
+        check(r.status==200 and me['choices']=={'offer_builds':'ask','offer_old':'yes'} and me['player']==join['user']['id'],'the server has their choices: %r'%me)
         # My strand on this server: what he built there, with its state; his offer and his withdrawal.
         c.request('POST','/%s/gate/e/createObject'%key,body=json.dumps({'t':'l','q':226,'px':1,'py':2,'pz':3}),headers={'Authorization':'Bearer '+join['session']['token']})
         r=c.getresponse();made=json.loads(r.read());check(r.status==200,'the joiner\'s game builds')

@@ -73,7 +73,7 @@ public:
         Offer& o=found->second;
         if(op=="accept")return accept(me,o,d,now);
         if(op=="received"){
-            if(o.taker!=me.id)return refused(403,"handover-not-yours","only its taker says he has it");
+            if(o.taker!=me.id)return refused(403,"handover-not-yours","only its taker says they have it");
             if(o.state==State::Released){o.state=State::Done;o.changed=now;++changes_;}
             if(o.state!=State::Done)return refused(409,"handover-state","it is "+std::string(name(o.state)));
             return done(o);}

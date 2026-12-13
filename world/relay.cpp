@@ -251,7 +251,7 @@ void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now,bool
 #ifndef MUTANT_LINK_PRESENCE_LOCAL_FIRST
     // A linked server's player has this id here: a player of this server takes it, and the other one is given
     // another with the next list from his server.
-    if(it!=players_.end()&&it->second.link){remove(id,"gave his id to a player here");it=players_.end();}
+    if(it!=players_.end()&&it->second.link){remove(id,"gave their id to a player here");it=players_.end();}
 #endif
     if(it!=players_.end()&&!(it->second.address==from)){
 #ifndef MUTANT_RELAY_REBIND
@@ -1492,7 +1492,7 @@ void Relay::linkDown(Link& l,const char* why){
         p.fightRoute=0;p.visits=0;p.fight=Player::Hosted{};p.election.clear();}
 
     std::vector<uint64_t> ids;for(auto& entry:l.remote)ids.push_back(entry.second);
-    for(auto id:ids)remove(id,"left with his server's link");
+    for(auto id:ids)remove(id,"left with their server's link");
     if(wasUp)note("link "+l.config.name+": presence lost ("+why+"), "+std::to_string(ids.size())+" of its players gone");
     l.up=false;l.peer=0;l.candidate=0;l.window={};l.cells.clear();l.cellsIn={};l.presentIn={};l.exported.clear();l.batch.clear();
     l.clock=false;l.samples.clear();l.sentT0.clear();l.echo=0;l.presentDue=false;
@@ -1658,7 +1658,7 @@ void Relay::linkPresent(Link& l,size_t index,const uint8_t* body,size_t n,uint64
     }
 #ifndef MUTANT_LINK_PRESENCE_GONE
     std::vector<uint64_t> gone;for(auto& [theirs,id]:l.remote)if(!listed.count(theirs))gone.push_back(id);
-    for(auto id:gone)remove(id,"is no longer sent by his server");
+    for(auto id:gone)remove(id,"is no longer sent by their server");
 #endif
 }
 // Updates of the linked server's players: on its clock, taken here on this one, then as any player's.

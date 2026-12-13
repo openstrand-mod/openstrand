@@ -335,7 +335,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             // The documents' bytes: an author's share, then the server's (the oldest removed entries make room).
             const size_t adding=d.canonical.size()+signature.size();
 #ifndef MUTANT_JOB_DOC_BYTES
-            if(documentBytes(account)+adding>JobAuthorBytesMax)fail(403,"job storage limit reached: this author's documents fill his share");
+            if(documentBytes(account)+adding>JobAuthorBytesMax)fail(403,"job storage limit reached: this author's documents fill their share");
 #endif
             while((existing==entries_.end()&&entries_.size()>=JobsMax)||documentBytes("")+adding>JobDocumentBytesMax){
                 const Entry* old=nullptr;

@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:
         check(status==200 and len(handed&{a1,a2,a3,a4})==3 and handed<={a1,a2,a3,a4,b1},'what Bob is handed (public: at most three of one builder): %r'%handed)
         # Public rules make the world the server's (policy world=server): Bob's own ladder, though rejected for the
         # others, stands in his world, handed back told as another builder's (neither his id nor Ann's).
-        check(b1 in handed and told[b1] not in (ids['Bob'][0],ids['Ann'][0]),'Bob\'s own handed back, not as his: %r'%told)
+        check(b1 in handed and told[b1] not in (ids['Bob'][0],ids['Ann'][0]),'Bob\'s own handed back, not as theirs: %r'%told)
         call('POST','/%s/gate/e/sendLike'%prefix,json.dumps({'oid':a1,'lp':2,'lp2':0,'lt':''}),{'Authorization':'Bearer '+ids['Bob'][1]})
         check({x['id']:x for x in owner('list')['players']}[ids['Ann'][0]]['likes']==2,'likes in the owner\'s list')
         # The rules on the running server: a setting changed, the preset's value beside it, the server's words.
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:
         r=owner('remove',ids['Ann'][0]);rows={x['id']:x for x in r['players']}
         check(r['ok'] and 'Removed 4 objects' in r['message'] and ids['Ann'][0] in rows and rows[ids['Ann'][0]]['shared']==0,'all of Ann\'s removed, her account kept: %r'%r)
         status,found=call('POST','/%s/gate/e/findQpidObjects'%prefix,json.dumps({'q':226}),{'Authorization':'Bearer '+ids['Bob'][1]})
-        check([o['id'] for o in found['n']['oa']]==[b1],'Bob is handed none of them now, only his own: %r'%found['n']['oa'])
+        check([o['id'] for o in found['n']['oa']]==[b1],'Bob is handed none of them now, only their own: %r'%found['n']['oa'])
         # An owner call sent again with the same nonce is refused, and so is one signed by a joiner.
         body=json.dumps({'player':ids['Bob'][0],'member':'yes'},separators=(',',':'))
         s=run('--keyed-signed',str(port),prefix,'POST','owner/member',body,hostKey);target,headers=one(s,'target'),dict(x.split(' ',1) for x in s['header'])

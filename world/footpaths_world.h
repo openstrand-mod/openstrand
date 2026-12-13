@@ -76,7 +76,7 @@ Reply World::footpathGateway(const Player& me,const std::string& name,const json
             if(found==roads_.end())continue;
 #endif
             roads_.erase(found);++gone;}
-        if(gone){dirty_=true;++changes_;note(std::to_string(gone)+" footpaths of "+me.name+" taken back by his game");}
+        if(gone){dirty_=true;++changes_;note(std::to_string(gone)+" footpaths of "+me.name+" taken back by their game");}
         return ok(Value::object());}
     handled=false;return ok(Value::object());
 }

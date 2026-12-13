@@ -55,11 +55,11 @@ def run(exe):
             oracle(status==200 and got['imported']==3 and got['source']=='North camp',got)
             own=b.upload(bob,'l',3000,2000,30);ownId=b.gate(bob,'getQpidObjects',{'ids':[own]})['n']['oa'][0]['c']
             handed=b.handed(bob)
-            oracle(set(got['ids'])<=set(handed) and own not in handed,('his game is handed what he imported, not what he built',got['ids'],list(handed)))
+            oracle(set(got['ids'])<=set(handed) and own not in handed,('their game is handed what they imported, not what they built',got['ids'],list(handed)))
             builders={handed[i]['c'] for i in got['ids']}
-            oracle(len(builders)==1 and ownId not in builders,('told another builder than his own id',builders,ownId))
+            oracle(len(builders)==1 and ownId not in builders,('told another builder than their own id',builders,ownId))
             users=b.gate(bob,'lookup',{'ids':list(builders)})['users']
-            oracle(len(users)==1 and users[0]['displayName']=='bob \u00b7 collection',('lookup names his collection builder',users))
+            oracle(len(users)==1 and users[0]['displayName']=='bob \u00b7 collection',('lookup names their collection builder',users))
             byKind={o['t']:o for o in handed.values()}
             oracle(near(place(byKind['l']),(1000,2000,30)) and near(place(byKind['e']),(1030,2000,30)) and near(place(byKind['b']),(1000,2040,30)),'at their places')
             oracle(byKind['l']['r'][2]==4500000 and byKind['b']['bi']=={'a':-111525} and byKind['b']['st']=='30' and byKind['e']['si']=={'r':1},'with their angles, level and blocks')
@@ -74,8 +74,8 @@ def run(exe):
             a.upload(a.game('cy'),'p',5100,7000,40,area=300)
             status,got=a.api('import',{'player':'bob','collection':text,'place':'here','relay_id':'4242'})
             oracle(status==200 and got['imported']==3 and got['anchor']['area']==300 and abs(got['anchor']['x']-5000)<0.05 and abs(got['anchor']['y']-7000)<0.05,(status,got))
-            mine=a.handed(bob,300);oracle(set(got['ids'])<=set(mine),('his game is handed what he imported here',got['ids'],list(mine)))
-            oracle(len({mine[i]['c'] for i in got['ids']})==1,'one collection builder for all he imported')
+            mine=a.handed(bob,300);oracle(set(got['ids'])<=set(mine),('their game is handed what they imported here',got['ids'],list(mine)))
+            oracle(len({mine[i]['c'] for i in got['ids']})==1,'one collection builder for all they imported')
             ladderHere=[o for o in mine.values() if o['t']=='l' and o['id'] in got['ids']][0]
             # The anchor of a collection made from named objects is their middle (1010, 2013.33, 30): the ladder was 10 m and 13.33 m from it.
             oracle(near(place(ladderHere),(4990,6986.67,40)),('the ladder kept its place from the middle of the three',place(ladderHere)))

@@ -108,5 +108,5 @@ int main(){
         CHECK(ids(r.get("credited"))==std::vector<int64_t>({int64_t(rb)})&&whys(r.get("refused"))==std::vector<std::string>({"self"}));
         CHECK(s.read(tb,1).get("credits").items().size()==1&&s.read(ta,rb).get("credits").items().empty());}
     if(failures){std::fprintf(stderr,"together: %u failures\n",failures);return 1;}
-    std::puts("together: credited near only (the terminal, the porter in the last minute), never himself, once; likes in the history; rule, token, porter there, limit, keys, kept a week, saved");
+    std::puts("together: credited near only (the terminal, the porter in the last minute), never the player's own, once; likes in the history; rule, token, porter there, limit, keys, kept a week, saved");
 }
