@@ -71,6 +71,11 @@ class Judge(unittest.TestCase):
         self.assertEqual(rules.creation_refusals(create), [None, None, 5])
         self.assertTrue(rules.creation_recovered(create) and rules.BODY_REMOVED.search(create))
         self.assertEqual(rules.creation_refusals('BODY creation refused; giving up for now, the resident double is used; trying again in 30 s\n'), [30])
+        # the game writes these through the others' log, with its prefix (live run 2026-12-13): the same lines
+        others = ''.join('OTHERS ' + line + '\n' for line in (self.PLACE + 'BODY placement works again: shown\n' + create).splitlines() if line)
+        self.assertEqual(rules.placement_failures(others), [('forced_failure', 5)])
+        self.assertTrue(rules.placement_recovered(others) and rules.creation_recovered(others) and rules.BODY_REMOVED.search(others))
+        self.assertEqual(rules.creation_refusals(others), [None, None, 5])
 
     def test_status(self):
         self.assertEqual(rules.bodies(STATUS_OK), (1, 1, 0))

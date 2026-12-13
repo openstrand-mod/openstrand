@@ -2,15 +2,15 @@
 body that failed to be placed or made, and came back (mod/retry.h, mod/double.h, mod/others.h). Nothing here touches a game."""
 import re
 
-PLACE_FAILED = re.compile(r'^BODY placement failed \((?P<why>[^)]*)\); trying again in (?P<s>\d+) s$', re.M)
-PLACE_AGAIN = re.compile(r'^BODY placement works again\b', re.M)
-PLACE_WORLD = re.compile(r'^BODY placement: a new world, trying again at once$', re.M)
-CREATE_REFUSED = re.compile(r'^BODY creation refused(?:; giving up for now, the resident double is used; trying again in (?P<s>\d+) s)?$', re.M)
-CREATE_AGAIN = re.compile(r'^BODY creation works again$', re.M)
-CREATE_RETRY = re.compile(r'^BODY trying to make the body again$', re.M)
-BODY_REMOVED = re.compile(r'^BODY own body removed$', re.M)
-LAB_PLACE = re.compile(r'^BODY lab: the next (?P<n>\d+) placements of other players\' bodies fail$', re.M)
-LAB_CREATE = re.compile(r'^BODY lab: the next (?P<n>\d+) creations of other players\' bodies fail$', re.M)
+PLACE_FAILED = re.compile(r'^(?:OTHERS )?BODY placement failed \((?P<why>[^)]*)\); trying again in (?P<s>\d+) s$', re.M)
+PLACE_AGAIN = re.compile(r'^(?:OTHERS )?BODY placement works again\b', re.M)
+PLACE_WORLD = re.compile(r'^(?:OTHERS )?BODY placement: a new world, trying again at once$', re.M)
+CREATE_REFUSED = re.compile(r'^(?:OTHERS )?BODY creation refused(?:; giving up for now, the resident double is used; trying again in (?P<s>\d+) s)?$', re.M)
+CREATE_AGAIN = re.compile(r'^(?:OTHERS )?BODY creation works again$', re.M)
+CREATE_RETRY = re.compile(r'^(?:OTHERS )?BODY trying to make the body again$', re.M)
+BODY_REMOVED = re.compile(r'^(?:OTHERS )?BODY own body removed$', re.M)
+LAB_PLACE = re.compile(r'^(?:OTHERS )?BODY lab: the next (?P<n>\d+) placements of other players\' bodies fail$', re.M)
+LAB_CREATE = re.compile(r'^(?:OTHERS )?BODY lab: the next (?P<n>\d+) creations of other players\' bodies fail$', re.M)
 # The wait before each retry, in seconds, by failure count (mod/retry.h retryWaitTicks: 5 s, 30 s, 60 s, 120 s, then 300 s).
 WAITS = (5, 30, 60, 120, 300)
 
