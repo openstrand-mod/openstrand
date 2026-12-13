@@ -38,7 +38,7 @@ Most of it was checked in two or three game copies on one PC only; each item say
 - **Story orders: who starts and finishes them (`story_lead`, `order_gate`; Experimental; New — please test):** with
   `story_lead` `each` (the default in every play style) everyone starts and finishes their own orders, and the group is told who
   is on which; with `one`, the first player on a main or sub story order leads it, the others' games leave its start and
-  finish to him and take his result, and repeat their own finish if he leaves. After a followed cutscene every story
+  finish to them and take their result, and repeat their own finish if they leave. After a followed cutscene every story
   order waits 30 seconds (`order_gate_wide_s`) so no game runs ahead. The server's rule `story_lead` can set it for
   everyone; the launcher has **Leading story orders**. The detours that hold others back (`order_gate_apply`) are on in group
   play; claims and the hand-over of an order passed in a live check, the refusals of a start or finish have not been seen yet. ([doc](docs/reference/features/order-gate.md))
@@ -69,20 +69,20 @@ Most of it was checked in two or three game copies on one PC only; each item say
   run by another game shows its game's health and stamina, and a gazer another player hurt loses the same share of life
   in your game. ([doc](docs/reference/features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals))
 - **Other players' gunfire seen everywhere (`shot_sync`, on; Experimental):** the tracer, muzzle flash and impacts of a
-  friend's rifle show in every game near, from his drawn body. A replayed round is harmless to your world; it reaches your
-  Sam only in a hostile race at full damage. ([doc](docs/reference/features/shot-sync.md))
+  friend's rifle show in every game near, from their drawn body. A replayed round is harmless to your world; it reaches your
+  Sam only in a hostile race at full damage. Checked live in a hostile race: rounds were re-aimed onto the other player's drawn body (29 re-aimed, 7 landed, costing stamina at the default level). ([doc](docs/reference/features/shot-sync.md))
 - **Hostile mode: how hard players can hurt each other (server rule `hostile_damage`; Experimental):** `stamina` (the default)
   keeps hostile races to the shove and stamina, as promised; `full` lets gunfire, punches and kicks between opted-in
   runners cost blood, within `hostile_hit_cap` (100) per hit and `hostile_budget` (150) a second. The launcher shows the
   level before a player queues a hostile race, and opted-in players are asked again when it changes. A round is turned
   toward a player's body by at most `hostile_aim_degrees` (default 45, 1 to 90). The server rule `hostile_round_blood`
-  (default 0) adds blood for a landed round; it has not been checked live.
+  (default 0) adds blood for a landed round; checked live: with the rule on, a landed round took blood from 1000 to 850 through the game's own setter and the game kept it.
   ([doc](docs/reference/features/jobs.md#damage-levels))
 - **How other players look and sound (Experimental; on in group play):**
-  - **Suit and gear.** Another player's suit colour, exos variation, cap and glasses show on his body (`others_looks`),
-    and so do his gear's colours and the light of his BB's pod (`others_gearlooks`, `others_gearlooks_apply`). The weapons and tools he holds are in his hands (`others_held`, `others_held_apply`).
-  - **Solid bodies.** You cannot walk through another player, or climb onto him (`others_collision`). 
-  - **Footsteps and voice.** You hear his footsteps and gear and his voice lines from his body (`others_sound`,
+  - **Suit and gear.** Another player's suit colour, exos variation, cap and glasses show on their body (`others_looks`),
+    and so do their gear's colours and the light of their BB's pod (`others_gearlooks`, `others_gearlooks_apply`). The weapons and tools they hold are in their hands (`others_held`, `others_held_apply`).
+  - **Solid bodies.** You cannot walk through another player, or climb onto them (`others_collision`). 
+  - **Footsteps and voice.** You hear their footsteps and gear and their voice lines from their body (`others_sound`,
     `others_voice` and their `_apply` keys; the game plays its own sounds, nothing is sent as audio).
   ([doc](docs/reference/features/others.md), [sound](docs/reference/features/sound-sync.md))
 - **Other players' vehicles driven for real (`vehicle_drive`, `vehicle_drive_apply`; Experimental; on with Vehicles left for the others):**
@@ -128,7 +128,7 @@ Most of it was checked in two or three game copies on one PC only; each item say
 
 ### Fixed
 
-- **Another player's BB sat outside its pod** on his drawn body; it now sits in the pod where his own does.
+- **Another player's BB sat outside its pod** on their drawn body; it now sits in the pod with their porter (checked live: within 0.03 m at three angles).
 - A passenger is set down beside the vehicle on firm ground, not on a rock's edge, and a stale passenger state no longer
   raises a fault in the game.
 - A removed duplicate of an order's cargo can no longer cancel the running order: the mod notices when a delete takes the
