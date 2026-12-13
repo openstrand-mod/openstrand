@@ -27,6 +27,7 @@ own mod log. Nothing in it completes an order by request.
 | `catcher SLOT [MAX_THROWS]` | Hematic grenades at the nearest catcher until its life is 0 (`btprobe`) |
 | `crystal SLOT X Y Z` | Collects the chiral crystal at X Y Z (a `wcargo crystals` row) |
 | `area SLOT VERB [ARGS]` | The game's own area change in one game (`areachange.py`): `state`, `go AREA [noaccept]`, `accept`, `stop` |
+| `cutwatch_place.py TAG SLOT near\|far\|room\|status [--metres M]` (run from `kit/`) | Places the second copy for the watching choices of a cutscene: 20 m from the leader's last plan (`near`), M + 80 m (`far`, M default 120), or in the private room (`room`); `status` prints the follower's `cutwatch` answer (mode, server rule, guard, fade). The leader's plan line gives the place |
 | `areas AREA [noaccept] [--slots 0,1,2]` | The area change in every listed game at once (`storysteps.py`) |
 | `trigger NAME [--slot N] [--followers 1,2] [--skip] [--dry]`, `recipes`, `show NAME` | A recipe of `kit/story-recipes.json`: teleport to the arrival, wait for the load fact, place Sam in the trigger volume, wait on a fact (`trigger order16`: the Port KC arrival cutscene) |
 | `steps FILE [--slot N]` | Steps from a JSON file: `facts`, `expect_fact`, `wait_fact`, `area`, `place`, `hold`, `walk_in_trigger`, `cutscene_wait`, `skip`, `note` |
