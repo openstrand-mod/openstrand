@@ -252,7 +252,9 @@ namespace mod_runtime {
     // The closest a copy of another game's member (a trap member or a world MULE this game does not hold) comes to the local Sam: a look every 200 ms at
     // every such copy, whatever the puppets do (no glue, no leash call and no slot is needed), and the ENEMYSEP line (enemysep.h Closest).
     void Runtime::tickEnemySep(uint64_t now){
-        if(!sampler||!config.groupEnemyAuthority||now<sepAt)return;
+        // Not gated on group_enemy_authority: a trap's own sync=authority option (the default trap MULEs) follows its members without
+        // that key, and the first live runs measured nothing because of it (2026-12-13).
+        if(!sampler||now<sepAt)return;
         sepAt=now+200;
         // Why nothing is measured, said when it changes and again every minute while it holds (a silent run said nothing before).
         auto why=[&](const std::string& t){if(t==sepWhy&&now<sepWhyAt)return;sepWhy=t;sepWhyAt=now+60000;note(("ENEMYSEP "+t+"\n").c_str());};
