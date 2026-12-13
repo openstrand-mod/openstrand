@@ -55,6 +55,7 @@ const std::vector<Feature>& registry(){
         {"group_voidouts","","World","Share voidout craters"},
         {"group_orders","","World","Standard orders taken together"},
         {"group_replays","","World","Boss Battle replays together"},
+        {"story_lead","","Story","Leading story orders"},
         {"cutscene_skip","","Story","Skipping cutscenes together"},
         {"story_dialogs","","Story","Questions as dialogs"},
         {"group_bosses","","Enemies","Story bosses together"},

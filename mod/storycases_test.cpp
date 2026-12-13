@@ -84,6 +84,19 @@ static void serverRules(){
         CHECK(q.settings(true,true,1001+PolicyAgeMs,own).finish==own);
     }
 }
+static void leadRule(){
+    // story_lead: the server's rule beats the player's own; players, a stale or a missing answer leave the player's own; a value this mod does not know is players.
+    auto body=[](const std::string& lead){return "{\"format\":1,\"settings\":[{\"key\":\"story_lead\",\"value\":\""+lead+"\"}]}";};
+    for(auto rule:{"players","each","one"})for(auto own:{"each","one"}){
+        Policy q;q.read(body(rule),1000);
+        CHECK(q.settings(true,true,1000,"each","allow",own).lead==(std::string(rule)=="players"?own:rule));
+        CHECK(q.settings(true,true,1001+PolicyAgeMs,"each","allow",own).lead==own);}
+    Policy none;CHECK(none.settings(true,true,1000).lead=="each"&&none.settings(true,true,1000,"each","allow","one").lead=="one");
+    Policy odd;odd.read(body("many"),1000);CHECK(odd.settings(true,true,1000,"each","allow","one").lead=="one");
+    Policy twice;twice.read("{\"format\":1,\"settings\":[{\"key\":\"story_lead\",\"value\":\"one\"},{\"key\":\"story_lead\",\"value\":\"each\"}]}",1000);
+    CHECK(twice.settings(true,true,1000,"each","allow","one").lead=="one");   // a doubled rule is not a policy: the player's own stands
+    Policy keep;keep.read(body("one"),1000);keep.read("not json",2000);CHECK(keep.settings(true,true,2000,"each","allow","each").lead=="one");
+}
 static groupevents::Event ready(int value=1,uint64_t stamp=1,int64_t player=99){auto e=groupevents::Event{"caseready",int64_t(M),value,player};e.stamp=stamp;return e;}
 static void finishTogether(){
     // The announcements are renewable. Terminal screens (no goal read) retain the goal.
@@ -143,4 +156,4 @@ static void orderText(){
     {Share s;auto v=view();v.goals[M]=*v.porter;   // no order text: empty fields, as an older reader leaves them
      for(auto& e:s.step(v,1000).say)if(e.kind=="caseready")CHECK(e.number==0&&e.category.empty()&&e.name.empty());}
 }
-int main(){earlyRule();finishTogether();orderText();restarts();serverRules();scope();if(failures)return 1;std::puts("storycases oracles passed");}
+int main(){earlyRule();finishTogether();orderText();restarts();serverRules();leadRule();scope();if(failures)return 1;std::puts("storycases oracles passed");}

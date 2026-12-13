@@ -219,13 +219,14 @@ name = "Order gate: the server decides who leads a story order"
 pillar = "story"
 variant = ["shared"]
 area = "story"
-keys = ["order_gate", "order_gate_apply", "order_gate_wide_s"]
+keys = ["order_gate", "story_lead", "order_gate_apply", "order_gate_wide_s"]
+rules = ["story_lead"]
 status = "Experimental"
 verified = "2026-12-12"
 record = "docs/VERIFICATION.md#shared-story-order-claim-gate"
 next = "live-test"
 task = "Order 14 claim and handover and the Order 16 followed cutscene with its wide window passed live. Check the native start and success refusals."
-test = "Setup: two players on one group server in a shared story. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after a followed cutscene no story order starts for the wide window."
+test = "Setup: two players on one group server in a shared story with story_lead one. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after the holder leaves, the second game repeats its refused success and the order completes; after a followed cutscene no story order starts for the wide window; with story_lead each nothing is refused."
 needs = "two-pcs"
 
 [[feature]]

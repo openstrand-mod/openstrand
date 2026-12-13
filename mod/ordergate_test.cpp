@@ -82,6 +82,55 @@ static void wide(){
     CHECK(r.on(t+29000)&&r.opened()==1&&r.extended()==1);
     r.reset();CHECK(!r.on(t+1000)&&r.until()==0&&r.opened()==0&&r.extended()==0&&r.suspended()==0);
 }
+static Refusal refusal(uint64_t mission,Call call,Why why=Why::Held,uint8_t a=0,uint8_t b=0){Refusal r;r.mission=mission;r.call=call;r.why=why;r.holder=9;r.kind=Kind::Main;r.a=a;r.b=b;return r;}
+static void repeats(){
+    const int64_t me=5;const std::map<uint64_t,int64_t> none,other{{130,9}};const std::map<uint64_t,Local> under{{130,Local::Progress}},fresh{{130,Local::Available}};
+    // the follower's success was refused while another player led the order: waits while he holds it, repeats once it is free, with the game's own flags
+    {Retry r;double t=1000;r.refused(refusal(130,Call::Success,Why::Held,3,0xfc),t);CHECK(r.pending()==1);
+     CHECK(r.step(t+1000,other,me,false,true,under).repeat.empty());                              // held: nothing
+     CHECK(r.step(t+60000,other,me,false,true,under).repeat.empty());                             // held for a long time: still waiting, never forgotten early
+     auto s=r.step(t+61000,none,me,false,true,under);CHECK(s.repeat.empty()&&r.pending()==1);       // free now: wait the settle time first
+     s=r.step(t+61000+RetryFreeMs-1,none,me,false,true,under);CHECK(s.repeat.empty());
+     s=r.step(t+61000+RetryFreeMs,none,me,false,true,under);
+     CHECK(s.repeat.size()==1&&s.repeat[0].call==Call::Success&&s.repeat[0].mission==130&&s.repeat[0].a==3&&s.repeat[0].b==0xfc&&s.repeat[0].attempt==1&&!s.log.empty()&&r.repeated()==1);
+     CHECK(r.step(t+61000+RetryFreeMs+1000,none,me,false,true,under).repeat.empty());              // not again at once
+     s=r.step(t+61000+RetryFreeMs+RetryEveryMs,none,me,false,true,under);CHECK(s.repeat.size()==1&&s.repeat[0].attempt==2);
+     // it worked: the order is not under way any more (completed here)
+     s=r.step(t+90000,none,me,false,true,{{130,Local::Other}});CHECK(s.repeat.empty()&&r.pending()==0&&r.dropped()==1);}
+    // this game holds it itself (the holder went quiet and this game took the claim): free
+    {Retry r;r.refused(refusal(130,Call::Success),0);CHECK(r.step(100,std::map<uint64_t,int64_t>{{130,me}},me,false,true,under).repeat.empty());
+     CHECK(r.step(100+RetryFreeMs,std::map<uint64_t,int64_t>{{130,me}},me,false,true,under).repeat.size()==1);}
+    // the group completed it here while the holder finished: dropped, never repeated (the order is not under way)
+    {Retry r;r.refused(refusal(130,Call::Success),0);auto s=r.step(500,none,me,false,true,{{130,Local::Other}});CHECK(s.repeat.empty()&&r.pending()==0&&r.dropped()==1&&s.log.size()==1);
+     r.refused(refusal(130,Call::Success),0);s=r.step(500,none,me,false,true,fresh);CHECK(s.repeat.empty()&&r.pending()==0);}   // not started: a success means nothing
+    // the group's own changes are still arriving: wait for them, the clock of the free time starts when they are done
+    {Retry r;r.refused(refusal(130,Call::Success),0);
+     for(double t=100;t<20000;t+=1000)CHECK(r.step(t,none,me,false,false,under).repeat.empty());
+     CHECK(r.step(20000,none,me,false,true,under).repeat.empty());CHECK(r.step(20000+RetryFreeMs,none,me,false,true,under).repeat.size()==1);}
+    // the wide lock holds a call too: repeated after it, not during
+    {Retry r;r.refused(refusal(130,Call::Success,Why::Wide),0);
+     for(double t=100;t<40000;t+=1000)CHECK(r.step(t,none,me,true,true,under).repeat.empty());
+     CHECK(r.step(40000,none,me,false,true,under).repeat.empty());CHECK(r.step(40000+RetryFreeMs,none,me,false,true,under).repeat.size()==1);}
+    // a refused start: repeated while the order is still not started here, dropped when it is under way
+    {Retry r;r.refused(refusal(131,Call::Start,Why::Held,0,1),0);
+     const std::map<uint64_t,Local> avail{{131,Local::Available}};
+     CHECK(r.step(0,none,me,false,true,avail).repeat.empty());   // free from now on
+     auto s=r.step(RetryFreeMs,none,me,false,true,avail);CHECK(s.repeat.size()==1&&s.repeat[0].call==Call::Start&&s.repeat[0].b==1);
+     s=r.step(RetryFreeMs+1000,none,me,false,true,{{131,Local::Progress}});CHECK(s.repeat.empty()&&r.pending()==0&&r.dropped()==1);}
+    // an order this game cannot see yet waits; the table may be unread for a moment
+    {Retry r;r.refused(refusal(132,Call::Success),0);CHECK(r.step(RetryFreeMs*3,none,me,false,true,{}).repeat.empty()&&r.pending()==1);}
+    // never more than RetryTries tries; then given up with a line, and forgotten
+    {Retry r;r.refused(refusal(130,Call::Success),0);double t=RetryFreeMs;unsigned n=0;
+     for(int i=0;i<10;++i){auto s=r.step(t,none,me,false,true,under);n+=unsigned(s.repeat.size());t+=RetryEveryMs;}
+     CHECK(n==RetryTries&&r.pending()==0&&r.gaveUp()==1&&r.repeated()==RetryTries);}
+    // a refusal that never frees is forgotten after a long time; a call asked again keeps one entry with the latest flags; the table is bounded
+    {Retry r;r.refused(refusal(130,Call::Success,Why::Held,1,2),0);r.refused(refusal(130,Call::Success,Why::Held,7,8),500);CHECK(r.pending()==1);
+     r.step(500,none,me,false,true,under);auto s=r.step(RetryFreeMs+500,none,me,false,true,under);CHECK(s.repeat.size()==1&&s.repeat[0].a==7&&s.repeat[0].b==8);
+     Retry q;q.refused(refusal(130,Call::Success),0);auto f=q.step(RetryForgetMs,other,me,false,true,under);CHECK(f.repeat.empty()&&q.pending()==0&&f.log.size()==1);
+     Retry big;for(uint64_t i=0;i<RetryMost+10;++i)big.refused(refusal(1000+i,Call::Success),0);CHECK(big.pending()==RetryMost);
+     big.newWorld();CHECK(big.pending()==0);
+     Retry other_;other_.refused(refusal(130,Call::Success,Why::Free),0);other_.refused(refusal(130,Call::Success,Why::Own),0);CHECK(other_.pending()==0);}   // only the refusals a holder or the wide lock made
+}
 static void hooks(){
     resetCounts();takeRefusals();
     CHECK(check(Call::Success,130,0).allow);                                                    // no view yet: nothing is refused
@@ -107,6 +156,8 @@ static void hooks(){
     // a world change clears the published view: an order refused in the old world is not refused in the next one
     publish(v);CHECK(!check(Call::Success,130,1000).allow);
     clearView();CHECK(check(Call::Success,130,1000).allow);
+    // the call's own two flags travel with a refusal, to be repeated with
+    publish(v);takeRefusals();check(Call::Success,130,2000,7,9);{const auto r2=takeRefusals();CHECK(r2.size()==1&&r2[0].a==7&&r2[0].b==9&&r2[0].call==Call::Success);}
     publish(nullptr);
 }
 static void diagnostics(){
@@ -114,13 +165,16 @@ static void diagnostics(){
     st.opened=1;st.extended=2;st.suspended=1;st.holding=3;
     st.counts={10,4,2,2,1,3,2};
     const auto line=statusLine(st);
-    CHECK(line=="on=1 apply=1 installed=1 sharing=1 wide_s=30 wide_on=1 wide_left_ms=28500 opened=1 extended=2 suspended=1 checked=10 story_allowed=1 own=3 not_story=2 refused=4 wide_refused=2 held_refused=2 holding=3");
+    CHECK(line=="on=1 apply=1 installed=1 sharing=1 wide_s=30 wide_on=1 wide_left_ms=28500 opened=1 extended=2 suspended=1 checked=10 story_allowed=1 own=3 not_story=2 refused=4 wide_refused=2 held_refused=2 holding=3 lead=one waiting=0 repeated=0 dropped=0 gave_up=0");
+    st.lead=false;st.waiting=2;st.repeated=3;st.dropped=1;st.gaveUp=1;
+    CHECK(statusLine(st).find("holding=3 lead=each waiting=2 repeated=3 dropped=1 gave_up=1")!=std::string::npos);st.lead=true;
     st.wideOn=false;st.installed=false;st.apply=false;
     const auto offLine=statusLine(st);
     CHECK(offLine.find("apply=0 installed=0")!=std::string::npos&&offLine.find("wide_on=0 wide_left_ms=0")!=std::string::npos);
     CHECK(wideOpenedLine(30,"cs02_s03300",true,true)=="wide lock opened for 30 s after followed cutscene cs02_s03300");
     CHECK(wideOpenedLine(30,"cs02_s03300",false,true)=="wide lock opened for 30 s after followed cutscene cs02_s03300 (detours off: order_gate_apply)");
     CHECK(wideOpenedLine(30,"cs02_s03300",true,false)=="wide lock not opened after followed cutscene cs02_s03300 (shared story is off)");
+    CHECK(wideOpenedLine(30,"cs02_s03300",true,true,false)=="wide lock not opened after followed cutscene cs02_s03300 (story_lead is each: nobody is refused)");
     CHECK(wideOpenedLine(0,"cs02_s03300",true,true)=="wide lock not opened after followed cutscene cs02_s03300 (order_gate_wide_s=0)");
     CHECK(wideOpenedLine(15,nullptr,true,true)=="wide lock opened for 15 s after followed cutscene unknown");
     Wide w;w.configure(10);w.followedEnded(1000);w.step(9000,false,true);
@@ -133,4 +187,4 @@ static void odds(){
     CHECK(claimEvent(130,true).value==1&&claimEvent(130,false).value==0&&claimEvent(130,true).kind=="orderclaim");
     for(Why w:{Why::Own,Why::Off,Why::NotStory,Why::Free,Why::Mine,Why::Held,Why::Wide})CHECK(*whyText(w));
 }
-int main(){verdicts();claims();holder();wide();hooks();diagnostics();odds();std::puts(failures?"ordergate FAILED":"ordergate ok");return failures?1:0;}
+int main(){verdicts();claims();holder();wide();repeats();hooks();diagnostics();odds();std::puts(failures?"ordergate FAILED":"ordergate ok");return failures?1:0;}

@@ -33,6 +33,7 @@ inline constexpr Text Table[]={
     {"style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.","Group settings"},
     {"show_all_settings","Show every setting","Shows each group setting with what your present choice means.","Group settings"},
     {"story_finish","Finish story orders","Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet).","Group settings"},
+    {"story_lead","Leading story orders","Each player starts and finishes his own story orders, or one player leads each main or sub order and the others leave it to him and take his result.","Group settings"},
     {"story_early_finish","Finishing early","Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case.","Group settings"},
     {"story_dialogs","Questions as dialogs","When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it.","Group settings"},
     {"cutscene_skip","Skipping cutscenes","Players in the same cutscene vote to skip it, or each skips alone.","Group settings"},

@@ -12,15 +12,15 @@ using Place=std::array<double,3>;
 constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000;
 // The public policy answer is refreshed without opening the server page. Failed/old answers mean players.
 constexpr uint64_t PolicyReadMs=groupevents::FailWaitMs,PolicyAgeMs=groupevents::WaitMaxMs;
-struct Settings {bool sharing=false,needsOrders=false;std::string finish="each";bool hostFinish=false,storySave=false;std::string earlyFinish="allow";bool earlyByServer=false;};
+struct Settings {bool sharing=false,needsOrders=false;std::string finish="each";bool hostFinish=false,storySave=false;std::string earlyFinish="allow";bool earlyByServer=false;std::string lead="each";};   // lead: each | one (story_lead: whether one player leads each story order)
 class Policy {
 public:
     void read(const std::string& body,uint64_t now);
     bool noticeOrders(const Settings&);   // once per session when the server asks for unavailable group orders
-    Settings settings(bool own,bool groupOrders,uint64_t now,const std::string& finish="each",const std::string& early="allow") const;
+    Settings settings(bool own,bool groupOrders,uint64_t now,const std::string& finish="each",const std::string& early="allow",const std::string& lead="each") const;
     uint64_t readAt() const {return read_?at_:0;}   // when the last good answer was read (0: none)
 private:
-    std::string finish_="players",early_="players",cases_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
+    std::string finish_="players",early_="players",cases_="players",lead_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
     bool hostFinish_=false,storySave_=false;
 };
 // An order's displayed number, category and localized name (mod/ordernames.h): the story document and the readiness

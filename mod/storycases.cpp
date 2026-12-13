@@ -9,18 +9,19 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
     // A lost or malformed answer keeps the last good one until it is stale (PolicyAgeMs): one dropped reply must not switch sharing off and
     // on again. A readable answer without a rule (an older server) means players.
-    std::string finish="players",early="players",cases="players";
+    std::string finish="players",early="players",cases="players",lead="players";
     try{
         auto d=json::parse(body);
         if(!d.get("format").isInt()||d.get("format").integer()!=1||!d.get("settings").isArray())throw std::runtime_error("not a policy");
         std::set<std::string> seen;
         for(auto& s:d.get("settings").items()){
             const auto key=s.get("key").string(),value=s.get("value").string();
-            if(key!="story_early_finish"&&key!="story_finish"&&key!="story_cases")continue;
+            if(key!="story_early_finish"&&key!="story_finish"&&key!="story_cases"&&key!="story_lead")continue;
             if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
             if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"||value=="host"))finish=value;
             if(key=="story_early_finish"&&(value=="players"||value=="allow"||value=="ask"||value=="all"))early=value;
             if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
+            if(key=="story_lead"&&(value=="players"||value=="each"||value=="one"))lead=value;
         }
         hostFinish_=d.get("story_finish_host").boolean();storySave_=false;
         for(auto& s:d.get("settings").items())if(s.get("key").string()=="story_save")storySave_=s.get("value").string()=="on";
@@ -33,7 +34,7 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
         return;
     }
-    finish_=finish;early_=early;cases_=cases;at_=now;read_=true;
+    finish_=finish;early_=early;cases_=cases;lead_=lead;at_=now;read_=true;
 }
 bool Policy::noticeOrders(const Settings& s){
     if(!s.needsOrders)return false;
@@ -42,7 +43,7 @@ bool Policy::noticeOrders(const Settings& s){
 #endif
     ordersTold_=true;return true;
 }
-Settings Policy::settings(bool own,bool groupOrders,uint64_t now,const std::string& finish,const std::string& early) const {
+Settings Policy::settings(bool own,bool groupOrders,uint64_t now,const std::string& finish,const std::string& early,const std::string& lead) const {
     bool fresh=read_&&now>=at_&&now-at_<=PolicyAgeMs;
 #ifdef MUTANT_STORY_POLICY_AGE
     fresh=read_;
@@ -52,6 +53,10 @@ Settings Policy::settings(bool own,bool groupOrders,uint64_t now,const std::stri
     s.earlyByServer=fresh&&early_!="players";s.earlyFinish=s.earlyByServer?early_:early;
 #ifdef MUTANT_EARLY_POLICY
     s.earlyFinish=early;
+#endif
+    s.lead=fresh&&lead_!="players"?lead_:lead;   // a stale or missing answer: the player's own choice
+#ifdef MUTANT_STORY_LEAD_POLICY
+    s.lead=lead;
 #endif
     s.hostFinish=fresh&&hostFinish_;s.storySave=fresh&&storySave_;
 #ifdef MUTANT_HOSTFINISH_OLD_SERVER

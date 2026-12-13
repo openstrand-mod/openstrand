@@ -136,6 +136,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
+    if(strand::iniGet(ini,"launcher","story_lead")=="one")c.storyLead="one";
     {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
     auto skip=strand::iniGet(ini,"launcher","cutscene_skip");
     if(skip=="majority"||skip=="all"||skip=="host")c.cutsceneSkip=skip;
@@ -167,7 +168,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
             {"story_dialogs",b(c.storyDialogs)},
             {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
-    pairs.push_back({"story_early_finish",c.storyEarly});
+    pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
@@ -198,6 +199,9 @@ std::string groupChoicesConfig(const Session& s) {
 #ifndef MUTANT_CHOICES_STORY_OPTIONS
 #ifndef MUTANT_CHOICES_STORY_FINISH
         json+=",\"story_finish\":\""+std::string(c.storyFinish=="host"?"host":c.storyFinish=="together"?"together":"each")+"\"";
+#endif
+#ifndef MUTANT_CHOICES_STORY_LEAD
+        json+=",\"story_lead\":\""+std::string(c.storyLead=="one"?"one":"each")+"\"";   // nobody is refused unless one player leads each order
 #endif
 #ifndef MUTANT_CHOICES_STORY_EARLY
         json+=",\"story_early_finish\":\""+std::string(c.storyEarly=="ask"||c.storyEarly=="all"?c.storyEarly:"allow")+"\"";

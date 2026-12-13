@@ -106,7 +106,7 @@ namespace mod_runtime {
             {"rider_pose",config.riderPose},{"others_carts",config.othersCarts},{"build_received",config.buildReceived},{"build_social",config.buildSocial},{"group_materials",config.groupMaterials},
             {"group_signs",config.groupSigns},{"group_ziplines",config.groupZiplines},{"group_roads",config.groupRoads},{"group_footpaths",config.groupFootpaths},{"group_wear",config.groupWear},
             {"group_voidouts",config.groupVoidouts},{"group_orders",config.groupOrders},{"group_replays",config.groupReplays},
-            {"cutscene_skip",config.cutsceneSkip!="each"},{"story_dialogs",config.storyDialogs},{"group_bosses",config.groupBosses},
+            {"story_lead",config.orderGateApply&&storyLeadOne},{"cutscene_skip",config.cutsceneSkip!="each"},{"story_dialogs",config.storyDialogs},{"group_bosses",config.groupBosses},
             {"host_fights",config.hostFights||config.joinFights},{"group_gazer_authority",config.groupGazerAuthority},{"catch_feed",config.catchFeed}};
          for(auto& a:asked)health.ask(a.first,a.second,now);}
         health.waiting("case_ledger",config.caseLedger&&!caseCore?"waiting for the server":"",now);

@@ -37,6 +37,14 @@ int main(){
         }
     }
     check_msg(ad::styleOf(none)==S::Own,"everything off is Own pace");
+    {   // story_lead: nobody is refused in any play style; a style takes a changed choice back; one is the host's to choose for everyone
+        for(auto st:{S::Story,S::Together,S::Own}){ad::Set led=none;led.choices.storyLead="one";
+            check_msg(ad::apply(st,led).choices.storyLead=="each"&&ad::valueOf(ad::apply(st,none),"story_lead")=="each","a play style has nobody refused");}
+        ad::Set led=ad::apply(S::Story,none);led.choices.storyLead="one";
+        check_msg(ad::styleOf(led)==S::Custom&&ad::differences(led).size()==1&&ad::differences(led)[0].find("Leading story orders: One player leads each order")==0,"one leader is a change from the style");
+        auto r=ad::rule(led);check_msg(r=="story+story_lead=one"&&ad::shared("story_lead"),"the host's choice travels: "+r);
+        auto g=ad::follow(r,none);check_msg(g.choices.storyLead=="one"&&ad::follow("story",led).choices.storyLead=="each","a joiner follows it and a plain style takes it back");
+        check_msg(ad::effect(led,"story_lead").find("leave")!=std::string::npos&&ad::setting("story_lead")->recommended=="each","each is the recommended choice");}
     {   auto s=ad::apply(S::Story,none);
         check_msg(s.choices.storyFinish=="each"&&s.choices.storyEarly=="ask"
               &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyAuthority&&s.choices.storyBosses&&s.quickChat&&s.choices.groupLoad&&s.choices.groupMaterials&&s.choices.groupSigns&&s.choices.groupSignals,"what Story with friends sets");

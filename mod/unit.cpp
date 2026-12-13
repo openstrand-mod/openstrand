@@ -436,6 +436,10 @@ int main() {
        assert(refused(withKeys(cases,"\"story_dialogs\":\"true\""))&&refused(withKeys(token,"\"story_dialogs\":true"))&&!mod::parseConfig(token).storyDialogs);
        for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
+       // Who leads a story order: nobody is refused (each) unless chosen; the server's rule may override it.
+       assert(defaults.storyLead=="each"&&mod::parseConfig(token).storyLead=="each");
+       for(auto mode:{"each","one"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_lead\":\"")+mode+"\"")).storyLead==mode);
+       for(auto bad:{"\"story_lead\":\"host\"","\"story_lead\":\"\"","\"story_lead\":\"players\"","\"story_lead\":true","\"story_lead\":1"})assert(refused(withKeys(cases,bad)));
        for(auto mode:{"allow","ask","all"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_early_finish\":\"")+mode+"\"")).storyEarlyFinish==mode);
        for(auto key:{"story_finish","story_early_finish"}){
          for(auto value:{"true","1","\"\"","\"bogus\""})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));

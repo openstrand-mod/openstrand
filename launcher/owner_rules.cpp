@@ -69,6 +69,8 @@ std::vector<Rule> build() {
         {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
     r.push_back(choice("story_finish","Finish story orders",G::Story,"Story cargo: finish independently, wait at each player's own destination, or let the story host hand in.",
         {{"players","each player's own finish setting applies"},{"each","each player finishes independently"},{"together","wait for everyone with the order at their destinations, then hand in"},{"host","the story host hands in; offer their finished save at the next start, keeping your present saves"}}));
+    r.push_back(choice("story_lead","Leading story orders",G::Story,"Whether one player leads each main or sub story order. With each nobody is refused: every player plays his own orders and the group is told who is on which.",
+        {{"players","each player's own setting applies"},{"each","nobody is refused: every player starts and finishes his own orders"},{"one","one player leads each order; the others' games leave its start and finish to him and take the outcome from the group"}}));
     r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"How the players who are in the same cutscene skip it.",
         {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
          {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));

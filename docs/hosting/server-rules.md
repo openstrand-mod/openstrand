@@ -161,6 +161,11 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   The game's own confirm remains available, including an early Min 1 finish. `host` hands in as `each` does;
   after the host finishes, friends are offered the covered save at their next start. Taking it keeps their present saves in history;
   independent finishing stays available. See [Host continuation](../reference/features/group-orders.md#finishing-through-the-story-host).
+- **`story_lead`**: Whether one player leads each main or sub story order ([order gate](../reference/features/order-gate.md)).
+  `players` uses each player's own setting (default in every preset and play style: `each`); `each` refuses nobody: every
+  player starts and finishes his own orders, and the group is told who is on which; `one` lets the first player on an
+  order lead it, the others' games leave its start and finish to him and take the outcome from the group, and repeat their
+  own finish if he leaves. The mod reads changes while playing.
 - **`story_early_finish`**: Story cargo. `players` uses each player's own setting; `allow` lets everyone hand in a shared
   story order with cases missing, as the game allows; `ask` needs the agreement of every player who has the order under
   way (they hold F10 for 1 s; 60 s to answer); `all` needs every case. Partial deliveries stay possible, and a player
