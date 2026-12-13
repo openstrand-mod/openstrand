@@ -259,6 +259,22 @@ class Gunfire(unittest.TestCase):
         self.assertEqual(H.on_camera_ray(cam, 4), [10.0, 24.0, 30.5])
         self.assertEqual(H.on_camera_ray(dict(at=[0, 0, 10], fwd=[0.6, 0.0, -0.8], frame=1), 5, up=0), [3.0, 0.0, 6.0])
 
+    def test_the_first_burst_holds_aim_across_the_placement(self):
+        pad = H.gun_aim_pad()
+        self.assertEqual(pad[:3], ['key R 500', 'wait 2500', f'key RMB {H.GUN_HOLD_MS}'])
+        self.assertEqual(pad[3], 'key RMB+LMB 1500')          # fires with RMB still held
+        self.assertTrue(all('mouse' not in line for line in pad))   # the camera does not move
+        self.assertEqual(H.gun_aim_pad(5000)[2], 'key RMB 5000')
+        # the hold outlasts the camera read (up to 8 tries of 6 s is the worst case, a first read is ~1 s), the placement and the wait
+        self.assertTrue(H.aim_pad_ok(H.GUN_HOLD_MS, 1000, 10000, 6000))
+        self.assertFalse(H.aim_pad_ok(H.GUN_HOLD_MS, 1000, 25000, 6000))
+        self.assertTrue(2.5 <= H.GUN_RAY_M <= 6)
+        cam = dict(at=[0.0, 0.0, 10.0], fwd=[0.0, 1.0, 0.0], frame=1)
+        self.assertEqual(H.on_camera_ray(cam), [0.0, H.GUN_RAY_M, 10.0 - H.GUN_BODY_UP_M])
+        # the ray passes the middle of an axis rooted there (root + 0.1 to root + 1.75 m)
+        root = H.on_camera_ray(cam)
+        self.assertTrue(root[2] + .1 <= 10.0 <= root[2] + 1.75)
+
     def test_the_near_miss_lines(self):
         text = ("SHOTAIM not at a body: the nearest is 202, its axis 1.25 m from the camera ray (the ray's nearest point to it is 4.10 m along; a body counts within 0.30 m)\n"
                 "SHOTAIM not at a body: no body in the view (no rival drawn, or none between 1.00 and 120.00 m along the ray)\n")
