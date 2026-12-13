@@ -2095,6 +2095,8 @@ the setter inserts the entry (`0x1b07580`) with the fact's GUID, and its notify 
 the listeners. So an object in this layout can raise a fact whose resource is not loaded (`mod/storyfacts.cpp` `standIn`). Live 2026-12-13: a fact with no loaded
 object, raised this way in one game, was raised the same way in the other through the server, read back 1 and stayed 1.
 
+**The screen fade over a move (Stranded Together, static).** From Stranded Together (TrollTaylor/stranded-together@781ee2a, `native/mod/move_fade.cpp`; virtual address minus `0x140000000`), same build; named in `mod/gamelayout.h` as `game::ScreenFade` and pinned in `mod/movefade.cpp`. FadeOutScreen `0x30549a0` and FadeInScreen `0x3054950` (the node graph bindings, registered at `0x3015418`/`0x3015445`) take `(u8 color, u8 time, float)`, get the fade object with `0x3012450` (the UI hub `*(image+0x7c00128)`, `+0x3e8`) and jump to the bodies `0x2fff260` and `0x2fff0f0`, which look up player 0 through `0x23c60b0` and use its view (`PlayerGame+0xd0`). The state getter `0x2fffcc0(object)` returns 0 none, 1 fading out, 2 black, 3 fading in. Atlas check (read-only `code.py`): only the shape of `0x30549a0` and `0x2fffcc0` was compared; the byte signatures in `movefade.cpp` are Stranded Together's and are checked at start by the pins. **Live: not yet.**
+
 ## Save sections: the game's own serialization over a memory buffer
 
 **Evidence:** Static; one section run live (2026-11-12).

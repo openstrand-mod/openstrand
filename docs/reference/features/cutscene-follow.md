@@ -8,8 +8,9 @@ Status: Experimental. See [STATUS.md](../../../STATUS.md). The addresses are in
 facts, the plan, the gate and the pull come from Stranded Together (TrollTaylor/stranded-together@937adbe), re-made for many
 players, credited in [CREDITS.md](../../../CREDITS.md). Their frame catch-up is not ported (`0x1424ae820` is not a frame seek).
 
-Configuration: `cutscene_follow` (on by default; needs `cutscene_state` and the notice token; the server's rule `cutscene_skip` must not be `each`: the
-default rule `players` and `majority`, `all` and `host` all let it work, so it works with a server's default policy).
+Configuration: `cutscene_follow` (the master switch, on by default; needs `cutscene_state` and the notice token) and `cutscene_watch`, which decides
+whether and how far a cutscene brings players ([Watching together](#watching-together)). The server's rule `cutscene_skip` set to `each`, or its rule
+`cutscene_watch` set to `off`, turns the plans off for the whole server; the default rules let it work.
 
 The player's own `cutscene_skip` (default `each`) does not switch it off. `each` means nobody votes and each player skips his own copy; the cutscene
 is still read every tick (`cutscenevote.h` `tickMode`: ReadOnly, which runs `cutStateTick` and leaves the vote idle), because the leader's plan and the
@@ -20,6 +21,8 @@ rule that votes. The test `followDefault` in `cutscenevote_test.cpp` and the mut
 - [The leader](#the-leader)
 - [The follower](#the-follower)
 - [Many players](#many-players)
+- [Watching together](#watching-together)
+- [The fade](#the-fade)
 - [Safety](#safety)
 - [Live checks](#live-checks)
 - [Tests](#tests)
@@ -66,6 +69,38 @@ it go by itself and no other record waits for it. A record lives while any leade
 leaders make one record. One followed cutscene at a time per game. Pulls are spaced (20 s apart, two a minute, two per plan).
 Rows watched here are kept (a row this game planned or followed is not followed again in this world). The server's rule
 `cutscene_skip` (only an explicit `each` turns it off; the server's default rule is `players`) and the vote of `cutscene_skip` for skipping are unchanged.
+The rule `cutscene_watch` (only `off` turns it off) is read the same way.
+
+## Watching together
+
+How a friend's cutscene is watched is the choice `cutscene_watch`: `off`, `near` or `anywhere`. A server rule of the same name (`players` leaves it to
+each player) wins over the player's own choice; the mod reads it with the other story rules and keeps the last good answer for 60 s. In the launcher the
+choice is `auto` by default: `near` in a shared story and `off` where the host chose each player's own story (the launcher knows that; the server does
+not), and the play styles set it: Story with friends and Try everything automatic, Stay together `anywhere`, Own pace `off`. Cutscene-follow does not
+depend on the player's own `cutscene_skip`.
+
+| Mode | A friend's cutscene |
+|---|---|
+| `off` | starts nothing in this game and this game's cutscenes bring nobody (no plan is said) |
+| `near` | starts and moves Sam when this Sam is in the leader's area and within `cutscene_watch_metres` (default 120, 0 = no limit); a player beyond keeps playing and is told in one line what a friend started and in which direction |
+| `anywhere` | the earlier behaviour: everyone in the same area is brought |
+
+Two guards apply to a move in either mode, never to a start that needs no move (a copy that starts where this Sam is, such as a play fact, is still
+started):
+
+- **Short cutscenes.** A cutscene shorter than `cutscene_short_seconds` (default 15, 0 = any length) moves nobody. The length is the longest root's
+  stop frame divided by 60 from `data/story/cut-roots.txt`, joined to the demo scene rows; an unknown length counts as long.
+- **Private rooms.** No automatic move while this player or the leader is in a private room, for 10 s after leaving one, or while a private-room passage
+  (the lift or the room's own cutscene) plays. A refused move is dropped, never made later. The leader's state travels in the plan's area number: the
+  area plus 20000 says the guard held (the server only checks the range, an older mod reads another area and does not follow). Nobody leads
+  the group; "the leader" is whoever sent the plan.
+
+## The fade
+
+A move that is made is covered by the game's own screen fade (`movefade.cpp`): the game's FadeOutScreen, 0.7 s of black, the move, then FadeInScreen.
+The module is from Stranded Together (credited in [CREDITS.md](../../../CREDITS.md)) and is checked with its own pins; a failed pin only loses the fade
+(`MOVEFADE unavailable` in the log, a status line, the move is made without it). The screen is never left black: the fade in waits for the player view
+it needs and is repeated if the game did not take it, and the cover ends quietly when the game takes the fade over.
 
 ## Safety
 
@@ -80,6 +115,11 @@ See [Story cutscenes started together](../../VERIFICATION.md#story-cutscenes-sta
 The Order 16 arrival recipe starts at Port Knot City's distribution centre. To test follow, start the scene in one
 game while the other player waits outside its trigger. Check the scene name in both games and watch for the follower's
 play-fact start. A follower far enough away to have the scene unloaded should move into streaming range before starting it.
+
+For the watching choices (not run live yet), place the second copy with `tools/dskit/kit/cutwatch_place.py` (`near`, `far` or `room`): the leader's
+log line `CUTFOLLOW ... plan for ... said to the others at area A (x, y, z)` gives the place. In `near` the follower logs `CUTFOLLOW ... Hold` and
+`told:` with a copy beyond the distance, and `MOVEFADE` lines around a move; in a private room it logs `CUTWATCH move guard on: ...` and no `Pull`.
+The lab verb `cutwatch` prints the mode in force, the server rule, the guard and the fade; `cutwatch fade` makes a test cover.
 
 ## Tests
 

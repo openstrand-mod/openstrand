@@ -173,6 +173,9 @@ Opened by **Change...** on **Play**.
 | Finish story orders | `story_finish` | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |
 | Finishing early | `story_early_finish` | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |
 | Questions as dialogs | `story_dialogs` | When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it. Needs Finishing early to ask. | next game start | me | New — please test |
+| Watching a friend's cutscene | `cutscene_watch` | A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere. Automatic is near in a shared story, never in your own. Private rooms and short cutscenes never move you. The host may have set this. | next game start | everyone in the group | New — please test |
+| Distance of near | `cutscene_watch_metres` | How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000. The default is 120. | next game start | everyone in the group | New — please test |
+| Shortest cutscene that moves you | `cutscene_short_seconds` | Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are. The default is 15. | next game start | everyone in the group | New — please test |
 | Skipping cutscenes | `cutscene_skip` | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | next game start | everyone in the group | New — please test |
 | Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | next game start | everyone in the group | New — please test |
 | Players in a cutscene together | `cutscene_window_seconds` | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | next game start | everyone in the group | New — please test |
@@ -320,6 +323,8 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `story_early_finish` | 'allow' | Group settings: Finish a story order early | In development | everyone |
 | `story_dialogs` | on (the mod: on with the split story cargo) | launcher.ini only (no box): `story_dialogs=0` turns the dialogs off | Experimental | me |
 | `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | Experimental | everyone |
+| `cutscene_watch` | 'auto' | Group settings: Watching a friend's cutscene | Experimental | everyone |
+| `cutscene_watch_metres`, `cutscene_short_seconds` | 120, 15 | launcher.ini only (no box) | Experimental | everyone |
 | `cutscene_vote_seconds` | 60 | Group settings: Waiting for votes | In development | everyone |
 | `group_signals` | false | Group settings: its own box under New — please test | In development | everyone |
 | `group_shout` | false | Group settings: its own box under New — please test | In development | everyone |

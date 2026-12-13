@@ -219,6 +219,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `cutscene_window_seconds` | int 10..600 | 120 | Players who enter the same cutscene within this many seconds of each other form a group | [doc](features/cutscene-vote.md) |
 | `cutscene_together` | bool | false | Wait for the players near before a cutscene starts. Not used yet: nothing in the mod acts on it, and the launcher has no control for it | [doc](features/cutscene-vote.md) |
 | `cutscene_state` | bool | true | Which cutscene each player is in, read from the sequence behind his entity and named from the story tables; read only; refused (`online_server` and `strand_token` required) only when set on without them | [doc](features/cutscene-state.md) |
+| `cutscene_watch` | string `off`, `near`, `anywhere` | `near` | How a friend's story cutscene is watched: `off` starts nobody's and moves nobody, `near` brings only the players within `cutscene_watch_metres`, `anywhere` everyone in the same area; the server's rule `cutscene_watch` may override it. The launcher writes `off` in a story of one's own (its own `auto`); `cutscene_follow` false turns the whole feature off. Needs `online_server` and `strand_token` | [doc](features/cutscene-follow.md#watching-together) |
+| `cutscene_watch_metres` | int 0..100000 | 120 | The distance of `near`; 0 is no limit | [doc](features/cutscene-follow.md#watching-together) |
+| `cutscene_short_seconds` | int 0..600 | 15 | A cutscene shorter than this moves nobody (it may still start where the player is); 0 is any length | [doc](features/cutscene-follow.md#watching-together) |
 | `cutscene_follow` | bool | true | A story cutscene one player starts is started in the others' games too (their own play fact, or Sam moved to the scene first so it streams in); needs `cutscene_state` and the notice token, and a server whose rule `cutscene_skip` is not `each` (the default rule `players` is fine) | [doc](features/cutscene-follow.md) |
 | `story_facts` | bool | true | The 158 allow-listed story facts kept in step through the server: this game's changes are said, the group's read and counted; needs the notice token | [doc](features/story-facts.md) |
 | `story_facts_apply` | bool | false | Sets the group's facts here with the game's own setters; off until a live run proves them; needs `story_facts` | [doc](features/story-facts.md) |
@@ -353,7 +356,9 @@ Values and combinations:
 - `cutscene_skip must be each, majority, all or host`
 - `cutscene_vote_seconds must be 10 to 120`
 - `cutscene_window_seconds must be 10 to 600`
-- `cutscene_skip`, `cutscene_vote_seconds`, `cutscene_window_seconds` and `cutscene_together` require online_server and strand_token
+- `cutscene_watch must be off, near or anywhere`
+- `cutscene_watch_metres must be 0 to 100000` and `cutscene_short_seconds must be 0 to 600`
+- `cutscene_skip`, `cutscene_vote_seconds`, `cutscene_window_seconds`, `cutscene_watch`, `cutscene_watch_metres`, `cutscene_short_seconds` and `cutscene_together` require online_server and strand_token
 - `cutscene_state`, `story_timers`, `cutscene_follow`, `story_steps`, `story_facts`, `order_gate`, `order_hide`, `setting_match` and `subtitle_relay` set to `true` require online_server and strand_token
 - `title_flow requires game_thread, online_server and strand_token`
 - `title_flow_apply requires title_flow`
@@ -700,6 +705,8 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `share_story_cases` (0) | `share_story_cases`, with `story_finish` and `story_early_finish` | with the notice token: `true` and both choices with their values, always (Split story cargo has no switch in the launcher; the mod's key stays for a hand-written config). The launcher does not write `story_take_cases`, `story_last_case` or `story_delivered_cargo`; the mod accepts and ignores them |
 | `story_early_finish` (`allow`) | `story_early_finish` | `allow`, `ask` or `all` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
+| `cutscene_watch` (`auto`) | `cutscene_watch` | `off` or `anywhere`; `auto` is `off` in a story of one's own (the mod's `near` is not written), with the notice token |
+| `cutscene_watch_metres` (120), `cutscene_short_seconds` (15) | the same names | not at their defaults, 0 to 100000 and 0 to 600, with the notice token |
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |
 | `cutscene_window_seconds` (120) | `cutscene_window_seconds` | 10 to 600 and not 120, with the notice token |
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
