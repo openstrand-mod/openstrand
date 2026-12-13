@@ -770,6 +770,18 @@ int main(int argc,char** argv) {
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         auto back=launcher::groupChoicesFromIni(ini);
         require_exit_msg(back.storyFinish=="together"&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
+        for(std::string mode:{"each","one"}){launcher::Session s2;s2.group=launcher::Group::Host;s2.server="100.70.1.2";s2.playerId=77;s2.noticeToken="token";s2.choices.storyLead=mode;
+         require_exit_msg(launcher::groupChoicesConfig(s2).find("\"story_lead\":\""+mode+"\"")!=std::string::npos&&mod::parseConfig(launcher::config(s2)).storyLead==mode,"the story lead choice reaches the mod");
+         std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
+         require_exit_msg(launcher::groupChoicesFromIni(kept).storyLead==mode,"the story lead choice is kept in the settings");
+         launcher::Session nt=s2;nt.noticeToken="";require_exit_msg(launcher::groupChoicesConfig(nt).find("story_lead")==std::string::npos,"no story lead without the notice token");}
+        // story_shared: the launcher's word that the group plays one shared story; written only when it is, and only with the notice token.
+        {launcher::Session s2;s2.group=launcher::Group::Host;s2.server="100.70.1.2";s2.playerId=77;s2.noticeToken="token";
+         require_exit_msg(launcher::groupChoicesConfig(s2).find("story_shared")==std::string::npos&&!mod::parseConfig(launcher::config(s2)).storyShared,"a group that is not one shared story does not say so");
+         s2.sharedStory=true;require_exit_msg(launcher::groupChoicesConfig(s2).find("\"story_shared\":true")!=std::string::npos&&mod::parseConfig(launcher::config(s2)).storyShared,"one shared story reaches the mod");
+         launcher::Session nt=s2;nt.noticeToken="";require_exit_msg(launcher::groupChoicesConfig(nt).find("story_shared")==std::string::npos,"no story_shared without the notice token");
+         launcher::Session solo=s2;solo.group=launcher::Group::None;require_exit_msg(launcher::groupChoicesConfig(solo).empty(),"solo writes no group choices");}
+        {auto bad=launcher::groupChoicesFromIni("[launcher]\nstory_lead=host\n");require_exit_msg(bad.storyLead=="each"&&launcher::groupChoicesFromIni("[launcher]\n").storyLead=="each","a story lead that is not valid, or absent, is each");}
         for(std::string mode:{"allow","ask","all"}){launcher::Session s2;s2.group=launcher::Group::Host;s2.noticeToken="token";s2.choices.storyEarly=mode;
          require_exit_msg(launcher::groupChoicesConfig(s2).find("\"story_early_finish\":\""+mode+"\"")!=std::string::npos,"the early-finish choice reaches the mod");
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);

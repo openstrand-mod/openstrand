@@ -187,6 +187,7 @@ struct Config {
     bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it
     bool orderGate=true,orderGateApply=false;     // order_gate, order_gate_apply: who leads a story order in a shared story (ordergate.h); the detours need the second
     unsigned orderGateWideSeconds=30;             // order_gate_wide_s: how long every story order waits after a followed cutscene (0 off, 300 most)
+    bool storyShared=false;                       // story_shared: the launcher put this player in the group's one shared story (storymode.h); false in every other mode
     bool orderHide=true,orderHideApply=false;     // order_hide, order_hide_apply: the cuff's order list follows the group (orderhide.h)
     bool settingMatch=true;                       // setting_match: the difficulty said and compared, a warning only (settingsmatch.h)
     bool subtitleRelay=true,subtitleRelayApply=false;   // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h)

@@ -203,6 +203,9 @@ std::string groupChoicesConfig(const Session& s) {
 #ifndef MUTANT_CHOICES_STORY_LEAD
         json+=",\"story_lead\":\""+std::string(c.storyLead=="one"?"one":"each")+"\"";   // nobody is refused unless one player leads each order
 #endif
+#ifndef MUTANT_CHOICES_STORY_SHARED
+        if(s.sharedStory)json+=",\"story_shared\":true";   // the mod's word that the story is one shared story (mod/storymode.h); nothing is written otherwise
+#endif
 #ifndef MUTANT_CHOICES_STORY_EARLY
         json+=",\"story_early_finish\":\""+std::string(c.storyEarly=="ask"||c.storyEarly=="all"?c.storyEarly:"allow")+"\"";
 #endif

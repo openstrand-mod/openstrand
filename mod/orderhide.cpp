@@ -36,7 +36,7 @@ void Follow::hear(const Heard& h,double now){
     x.party=h.party;x.stamp=h.stamp;x.hidden=h.hidden;x.heardAt=now-h.ageMs;
     if(heard_.size()>4096)heard_.clear();
 }
-Out Follow::step(const std::vector<Local>& locals,double now,bool apply){
+Out Follow::step(const std::vector<Local>& locals,double now,bool apply,bool share){
     Out out;
     std::set<uint64_t> here;
     for(const Local& l:locals){
@@ -52,11 +52,19 @@ Out Follow::step(const std::vector<Local>& locals,double now,bool apply){
                 false;
 #endif
             o.last=l.hidden;
-            if(!echo){o.changedAt=now;o.pending=-1;o.tries=0;out.say.push_back(toEvent(l.mission,l.hidden));++said_;
+#ifndef MUTANT_ORDERHIDE_SOLO_SAY
+            if(!echo&&!share){o.pending=-1;o.tries=0;}   // not one shared story: this game's own list, nothing said
+#else
+            if(false){}
+#endif
+            else if(!echo){o.changedAt=now;o.pending=-1;o.tries=0;out.say.push_back(toEvent(l.mission,l.hidden));++said_;
                 out.log.push_back(std::string("order ")+std::to_string(l.mission)+(l.hidden?" hidden":" shown")+" here: said to the group");}
             else{o.pending=-1;o.tries=0;}
         }
         // The group's latest change of this order from the others, when it is newer than this game's own.
+#ifndef MUTANT_ORDERHIDE_SOLO
+        if(!share)continue;
+#endif
         auto h=heard_.find(l.mission);if(h==heard_.end())continue;
         std::vector<world::orderflags::Hide> hides;
         for(auto& p:h->second){

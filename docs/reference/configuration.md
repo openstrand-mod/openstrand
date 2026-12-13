@@ -227,6 +227,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `order_gate_apply` | bool | false | Detours the order start and success; with `story_lead` `one` the others' games leave the order to its holder, with `each` every call passes; the launcher writes true in a group; needs `order_gate` | [doc](features/order-gate.md) |
 | `order_gate_wide_s` | number | 30 | Seconds every story order waits after a followed cutscene (0 off, 300 most) | [doc](features/order-gate.md) |
 | `order_hide` | bool | true | The cuff's order list follows the group: hide and show are said; needs the notice token | [doc](features/order-hide.md) |
+| `story_shared` | bool | false | The launcher says true when the group plays one shared story (the host's story, not "Each our own story" and not the Own pace play style); read by `order_hide` and by whatever else needs to know whether the story is shared. Nothing else turns on by it | [doc](features/order-hide.md) |
 | `order_hide_apply` | bool | false | Applies the group's hide with the game's own setter; the launcher writes true in a group; needs `order_hide` | [doc](features/order-hide.md) |
 | `setting_match` | bool | true | The difficulty is said to the group and a warning logged when it differs, never a refusal; needs the notice token | [doc](features/setting-match.md) |
 | `subtitle_relay` | bool | true | The subtitles this game shows are said to the group (the owner's vtable slots are patched to record them); needs the notice token | [doc](features/subtitle-relay.md) |
@@ -699,6 +700,8 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
 | `share_story_cases` (0) | `share_story_cases`, with `story_finish` and `story_early_finish` | with the notice token: `true` and both choices with their values, always (Split story cargo has no switch in the launcher; the mod's key stays for a hand-written config). The launcher does not write `story_take_cases`, `story_last_case` or `story_delivered_cargo`; the mod accepts and ignores them |
+| `story_shared` (not a launcher.ini key: set from the choices) | `story_shared` | `true` with the notice token when the group plays one shared story |
+| `story_lead` (`each`) | `story_lead` | `each` or `one`, with the notice token, always |
 | `story_early_finish` (`allow`) | `story_early_finish` | `allow`, `ask` or `all` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |

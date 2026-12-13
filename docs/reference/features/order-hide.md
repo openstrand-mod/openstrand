@@ -4,7 +4,9 @@ The cuff's order list follows the group: hiding an order in one game hides it in
 server side: [server-api.md](../server-api.md#world-events) (kind `orderhide`). Status: In development, see [STATUS.md](../../../STATUS.md).
 The hidden getter 0x1433423D0, setter 0x143344CE0 and marker refresh 0x1433E1270 come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/order_relay.cpp`), re-made for many players. Credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration: `order_hide` (on; needs the notice token), `order_hide_apply` (the setter; on in the launcher's group play).
+Configuration: `order_hide` (on; needs the notice token), `order_hide_apply` (the setter; on in the launcher's group play), `story_shared` (the launcher says it when the group plays one shared story).
+
+The group's hide is applied, and this player's own hides are said, only when the group shares one story (`story_shared` from the launcher and the server's `story_save` rule on: `storymode.h`). In "Each our own story" and in the Own pace play style every player keeps their own cuff list: nothing is said and nothing is applied, whatever `order_hide_apply` says. The log says `ORDERHIDE shared story` or `ORDERHIDE not a shared story: ...` once when it is known.
 
 ## What it does
 

@@ -311,7 +311,7 @@ def run():
     def configure(c, slot):
         # Both copies run the feature; only the visitor needs the setter (apply) to follow. The shipped defaults are
         # untouched: this is the run's own config, as every group smoke writes one.
-        c.update(order_hide=True, order_hide_apply=True, strand_notices=True)
+        c.update(order_hide=True, order_hide_apply=True, story_shared=True, strand_notices=True)
 
     def pump(slot):
         texts[slot] = live.log(slot)

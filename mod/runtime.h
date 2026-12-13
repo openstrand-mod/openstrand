@@ -1960,7 +1960,9 @@ struct Runtime final {
     mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;
     std::optional<mod::titleflow::Spec> ssLoadSpec;mod::AutoContinue autoLoadPace;
     mod::titleflow::Coordinator tfCoord;mod::titleflow::NewGameLaunchAdapter tfNewGameAdapter;bool tfInit=false,tfGateTried=false,tfOnTitle=false;std::string tfWhy;
-    void tickStorySmall(uint64_t now);void runStorySmallLab(const std::string& text,bool gameContext);
+    void tickStorySmall(uint64_t now);
+    bool sharedStoryNow(uint64_t now);   // this game plays the group's one shared story (storymode.h): the launcher says so (story_shared) and the server shares story orders
+    int ohSharedSeen=-1;void runStorySmallLab(const std::string& text,bool gameContext);
     void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();
     std::string cutvoteState() const;

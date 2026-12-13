@@ -42,6 +42,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "storyfacts.h"
 #include "ordergate.h"
 #include "orderhide.h"
+#include "storymode.h"
 #include "settingsmatch.h"
 #include "subrelay.h"
 #include "titleflow.h"

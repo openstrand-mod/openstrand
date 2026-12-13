@@ -436,6 +436,9 @@ int main() {
        assert(refused(withKeys(cases,"\"story_dialogs\":\"true\""))&&refused(withKeys(token,"\"story_dialogs\":true"))&&!mod::parseConfig(token).storyDialogs);
        for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
+       // story_shared (the launcher's word that the group plays one shared story): off unless it is said, a switch only.
+       assert(!defaults.storyShared&&mod::parseConfig(withKeys(cases,"\"story_shared\":true")).storyShared&&!mod::parseConfig(withKeys(cases,"\"story_shared\":false")).storyShared);
+       assert(refused(withKeys(cases,"\"story_shared\":\"yes\""))&&refused(withKeys(cases,"\"story_shared\":1")));
        // Who leads a story order: nobody is refused (each) unless chosen; the server's rule may override it.
        assert(defaults.storyLead=="each"&&mod::parseConfig(token).storyLead=="each");
        for(auto mode:{"each","one"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_lead\":\"")+mode+"\"")).storyLead==mode);

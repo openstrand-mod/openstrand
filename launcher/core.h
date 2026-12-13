@@ -42,6 +42,7 @@ struct Session {
     Group group=Group::None;
     std::string server="127.0.0.1";
     uint64_t playerId=0;
+    bool sharedStory=false;   // the group plays ONE shared story (the launcher works it out from the host's story choice or the playthrough, and the play style): the mod's story_shared
     // The rules of the group's server when the host's launcher makes a new world: friends, solo or public
     // (../world/README.md, "Server policy"). A world that exists keeps its own.
     std::string policy="friends";

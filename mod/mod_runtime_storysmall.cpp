@@ -9,6 +9,10 @@ namespace mod_runtime {
             for(auto& o:orders)if(mod::ordergate::kindOf(o.detail)!=mod::ordergate::Kind::None&&o.state==mod::orders::Progress)in.insert(o.id);
             return in;}
     }
+    bool Runtime::sharedStoryNow(uint64_t now){
+        const auto s=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish,config.storyEarlyFinish,config.storyLead);
+        return mod::storymode::shared({config.storyShared,s.sharing});
+    }
     void Runtime::tickStorySmall(uint64_t now){
         namespace og=mod::ordergate;namespace oh=mod::orderhide;namespace sm=mod::settingsmatch;namespace sr=mod::subrelay;namespace cf=mod::cutfollow;
         if(!sampler||!config.gameThread||!dispatchVerified)return;
@@ -178,7 +182,11 @@ namespace mod_runtime {
                 if(!ohOn)health.unsupported("order_hide","the cuff's order list does not follow the group here (the game's order code differs)",mod::nowMs());}
             if(ohOn&&ssYou>0){
                 std::map<uint64_t,uint8_t> details;for(auto& o:orders)details[o.id]=o.detail;
-                auto out=ohFollow.step(oh::readLocals(orderSnap.table(*sampler,sampler->base,now),details),t,config.orderHideApply&&bool(ohSet));
+                const bool shared=sharedStoryNow(now);
+                if(ohSharedSeen!=int(shared)){ohSharedSeen=int(shared);
+                    note(shared?"ORDERHIDE this group plays one shared story: the cuff's order list follows the group\n"
+                               :"ORDERHIDE this is not one shared story here (each our own story, Own pace, or a server that shares no story orders): the cuff's order list stays this game's own\n");}
+                auto out=ohFollow.step(oh::readLocals(orderSnap.table(*sampler,sampler->base,now),details),t,config.orderHideApply&&bool(ohSet),shared);
                 for(auto& e:out.say)say.push_back(e);
                 for(auto& l:out.log)note(("ORDERHIDE "+l+"\n").c_str());
                 for(auto& s:out.set){

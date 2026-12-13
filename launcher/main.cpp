@@ -64,7 +64,7 @@ bool &showAll=saved.showAll,&showAdvanced=saved.showAdvanced;   // every setting
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
 namespace ff=launcher::finishflow;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
-void prepareFinishContext(const Session&,const strand::Policy&,bool publisher);
+void prepareFinishContext(Session&,const strand::Policy&,bool publisher);
 bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
@@ -1085,7 +1085,11 @@ bool finishMode(const strand::Policy& rules,const Session& s){auto mode=rules.va
 void finishSay(const std::string& text){finishNote=text;lastState.clear();if(!text.empty()&&playStatus.find(text)==std::string::npos)playStatus+=(playStatus.empty()?"":" ")+text;}
 fs::path finishMod(){return options.data/"redirect-data"/"mod";}
 void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWrite(finishMod()/"story-finish-session.json",world::storyfinish::document(finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-session.json",e);}}
-void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publisher){
+// Whether this group plays ONE shared story (the host's story for everyone): the mod's story_shared. Not "Each our own story" and not the
+// Own pace play style, where every player keeps their own story and their own order list (mod/storymode.h).
+bool oneSharedStory(bool contextShared){return contextShared&&ad::styleOf(adviceSet())!=ad::Style::Own;}
+void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher){
+    s.sharedStory=false;
     // No waiting on the window's thread: a job of the earlier context that is still running drops its result (the epoch).
     ++finishEpoch;
     auto p=store?store->get(store->active()):std::nullopt;
@@ -1098,12 +1102,14 @@ void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publ
     if(publisher){
         // Whether this launcher may publish is decided by a background job (finishHostTick), with retries.
         finishContext.shared=hostSet.story==pf::Story::Shared;finishHostPending=true;
+        s.sharedStory=oneSharedStory(finishContext.shared);
         if(!finishContext.shared)finishContext.why="This group is set to each player's own story, so no finished save is shared.";
         else finishContext.why="Waiting to learn whether this launcher may publish for the group.";
     }else{
         auto start=pf::effectiveStart(pf::rulesOf(rules),p->start);
         const bool group=p->kind==pt::Kind::Shared&&p->serverId==rules.server;
         finishContext.shared=group&&start!=pt::Start::Mine;
+        s.sharedStory=oneSharedStory(finishContext.shared);
         if(!group)finishContext.why="This save set is not the group's story, so the host's finished saves are not offered.";
         else if(start==pt::Start::Mine)finishContext.why="Your start rule keeps your own save at every start, so the host's finished saves are not offered to you.";
         if(!finishContext.shared&&rules.hostFinish&&finishMode(rules,s))finishSay(finishContext.why);
