@@ -12,6 +12,22 @@ Most of it was checked in two or three game copies on one PC only; each item say
 
 ### Added
 
+- **My character (`my_character`, `show_characters`, `characters`; New — please test):** in the launcher's Group settings,
+  **My character** lets others see you as one of 80 characters from the game's cutscenes: Fragile, Die-Hardman, Deadman,
+  Heartman, Mama, Higgs, Cliff, Bridges staff, preppers, soldiers and more. **Recommended** comes first (Porter, Fragile in
+  a porter suit), then all characters (experimental). You still see yourself as Sam. It is off by default: everyone is Sam
+  unless they pick. **Show other players as their characters** (on) can be turned off to see everyone as Sam. A server
+  owner's rule `characters` (`all`, `recommended`, `sam` or a list) limits what may be chosen on that server. The body is
+  the game's own cutscene actor, posed every frame from the other player's whole skeleton (77 joints) and fitted to the
+  character's proportions. At most 8 character bodies show at once within 80 m, and at most 4 different characters
+  (`character_bodies`, `character_kinds`, `character_metres`). Bodies are removed during cutscenes and come back after.
+  Checked in two game copies on one PC: all 84 bodies spawned, passed their checks and were posed, with no crash (+0 to
+  77 MB each), and a walking player shown as Fragile was posed live (469 poses written, 0 refused). Not checked: how each
+  character looks body by body, and no human two-PC play. Gear (backpack, BB) is not on character bodies yet.
+  ([doc](docs/design/character-choice.md))
+- **Other players' whole skeleton (`partner_skeleton`, on; New — please test):** every other player's body, Sam or
+  character, now shows their exact pose joint for joint, through one hook on the game's model animation. Not run live.
+  ([doc](docs/reference/features/others.md#other-players-skeletons))
 - **Story bosses together: one boss for everyone (Experimental; `group_bosses`, on in group play; New — please test):**
   Cliff and Higgs, and the catchers of the Boss Battle fights, are now one boss. One game runs the boss (the player
   nearest to it); in every other game the boss follows it, in the same place, frozen to the owner's moves, with the
