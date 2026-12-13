@@ -1,6 +1,7 @@
 #include "core.h"
 #include "group_features.h"
 #include "advice.h"
+#include "../common/characters.h"
 #include "strand.h"
 #include "owner.h"
 #include "../world/collection.h"
@@ -345,6 +346,57 @@ int main(int argc,char** argv) {
           require_exit_msg(gc.offerStrand,"and offers the save's older strand while the server says yes to it");
           require_exit_msg(gc.serverWorld.empty(),"the save's structures stay unless the server's rules say otherwise");
           {auto own=g;own.serverWorld="a1b2c3d4e5f6a7b8";require_exit_msg(mod::parseConfig(launcher::config(own)).serverWorld=="a1b2c3d4e5f6a7b8","the server's world reaches its game");}
+          {   // My character (docs/design/character-choice.md 3.9): written only for a pick that is not Sam, offered and allowed
+           characters::setOfferedOverride({2,3,16});
+           auto text=[&](const launcher::Session& x){return launcher::config(x);};
+           auto has=[&](const launcher::Session& x,const char* what){return text(x).find(what)!=std::string::npos;};
+           launcher::Session c=g;
+           require_exit_msg(!has(c,"my_character")&&!has(c,"\"characters\"")&&!has(c,"show_characters"),"by default nothing about characters is written");
+           c.choices.myCharacter="sam";require_exit_msg(!has(c,"my_character"),"Sam is the mod's default: nothing is written for him");
+           c.choices.myCharacter="fragile";require_exit_msg(has(c,",\"my_character\":\"fragile\""),"an offered, allowed pick is written");
+           c.choices.myCharacter="cliff";require_exit_msg(!has(c,"my_character"),"a character not offered is Sam (nothing written)");
+           c.choices.myCharacter="nobody_at_all";require_exit_msg(!has(c,"my_character"),"an unknown key is Sam");
+           c.choices.myCharacter="fragile";c.serverCharacters="porter,fragile_suit,sam";
+           require_exit_msg(!has(c,"my_character")&&has(c,",\"characters\":\"porter,fragile_suit,sam\""),"a pick the server's list leaves out is Sam, and the rule goes to the game");
+           c.choices.myCharacter="fragile_suit";require_exit_msg(has(c,"\"my_character\":\"fragile_suit\"")&&has(c,"\"characters\":\"porter,fragile_suit,sam\""),"a listed pick is written beside the rule");
+           c.serverCharacters="recommended";c.choices.myCharacter="fragile";require_exit_msg(!has(c,"my_character"),"recommended: a character that is not recommended is Sam");
+           c.choices.myCharacter="porter";require_exit_msg(has(c,"\"my_character\":\"porter\""),"recommended: a recommended one stays");
+           c.serverCharacters="sam";require_exit_msg(!has(c,"my_character")&&has(c,"\"characters\":\"sam\""),"the server's sam: nobody changes");
+           c.serverCharacters.clear();c.choices.showCharacters=false;require_exit_msg(has(c,",\"show_characters\":false"),"Show characters off is written");
+           c.choices.showCharacters=true;require_exit_msg(!has(c,"show_characters"),"on is the mod's default: nothing is written");
+           {launcher::Session solo;solo.choices.myCharacter="fragile";require_exit_msg(!launcher::config(solo).empty()&&launcher::config(solo).find("my_character")==std::string::npos,"outside group play nothing is written");}
+           // the words when a pick is not kept
+           require_exit_msg(launcher::resolveCharacter("sam","").note.empty()&&launcher::resolveCharacter("","sam").key=="sam","Sam: no note");
+           require_exit_msg(launcher::resolveCharacter("fragile","").key=="fragile"&&launcher::resolveCharacter("fragile","").note.empty(),"kept: no note");
+           require_exit_msg(launcher::resolveCharacter("cliff","").note.find("not offered yet")!=std::string::npos&&launcher::resolveCharacter("zzz","").note.find("not known")!=std::string::npos,"not offered and unknown say so");
+           {auto n=launcher::resolveCharacter("fragile","porter,sam").note;require_exit_msg(n.find("does not allow Fragile")!=std::string::npos&&n.find("appear as Sam")!=std::string::npos,"not allowed says so");}
+           // the drop-down's list: Sam, the recommended, then the rest by label; the unusable greyed with their reason
+           {auto list=launcher::characterEntries("porter,fragile_suit");
+            require_exit_msg(list.size()==characters::count()&&list[0].key=="sam"&&list[0].usable,"the list: Sam first");
+            std::string last;bool inRest=false;size_t usable=0;
+            for(auto& e:list){if(e.usable)++usable;require_exit_msg(e.usable==e.why.empty(),"a reason exactly for the unusable");
+                if(e.key!="sam"&&!e.recommended){if(inRest)require_exit_msg(last<=e.label,"the rest sorted by label");inRest=true;last=e.label;}
+                else if(inRest)require_exit_msg(false,"Sam and the recommended come before the rest");}
+            require_exit_msg(usable==3,"the usable entries are exactly the offered and allowed: Sam, Porter, Fragile (porter suit)");
+            for(auto& e:list)if(e.key=="fragile")require_exit_msg(!e.usable&&e.why.find("does not allow")!=std::string::npos,"offered but not allowed: the server's reason");
+            for(auto& e:list)if(e.key=="cliff")require_exit_msg(!e.usable&&e.why.find("not offered")!=std::string::npos,"not offered: its reason");
+            size_t all=0;for(auto& e:launcher::characterEntries(""))all+=e.usable;require_exit_msg(all==4,"no rule: the offered ones (and Sam)");}
+           // saved in launcher.ini and read back; the host's style does not touch it
+           {launcher::GroupChoices k;k.myCharacter="fragile";k.showCharacters=false;std::string ini;
+            for(auto& kv:launcher::groupChoicesPairs(k))ini=st::iniSet(ini,"launcher",kv.first,kv.second);
+            auto back=launcher::groupChoicesFromIni(ini);require_exit_msg(back.myCharacter=="fragile"&&!back.showCharacters,"the choice is saved and read back");
+            auto fresh=launcher::groupChoicesFromIni("[launcher]\nmy_character=Not A Key\n");require_exit_msg(fresh.myCharacter=="sam"&&fresh.showCharacters,"a bad saved key and a missing one are the defaults");
+            launcher::advice::Set mine{back,false};
+            for(auto style:{launcher::advice::Style::Story,launcher::advice::Style::Together,launcher::advice::Style::Own}){auto after=launcher::advice::apply(style,mine);require_exit_msg(after.choices.myCharacter=="fragile"&&!after.choices.showCharacters,"a style never sets the character");}
+            auto followed=launcher::advice::follow("together+my_character=sam+show_characters=1",mine);require_exit_msg(followed.choices.myCharacter=="fragile"&&!followed.choices.showCharacters,"the host's rule never sets the character");}
+           // the server's rule reaches the config as the server wrote it; all and absent write nothing
+           {launcher::Session x=g;auto with=[&](const char* value){st::Policy q;q.settings.push_back({"characters",value,"all","Characters."});st::usePolicy(x,q);return x.serverCharacters;};
+            require_exit_msg(with("porter,sam")=="porter,sam"&&has(x,"\"characters\":\"porter,sam\""),"the rule from the policy answer reaches the game's config");
+            require_exit_msg(with("recommended")=="recommended"&&with("sam")=="sam"&&with("fragile,porter")=="fragile,porter","recommended, sam and a list");
+            require_exit_msg(with("all").empty()&&!has(x,"\"characters\""),"all: nothing is written");
+            require_exit_msg(with("porter,nobody_at_all").empty(),"a word this launcher cannot read is left out");
+            st::Policy none;st::usePolicy(x,none);require_exit_msg(x.serverCharacters.empty(),"a server without the rule (older): nothing is written");}
+           characters::clearOfferedOverride();}
           auto bare=mod::parseConfig(launcher::config(launcher::groupJoin(v,0,me)));require_exit_msg(bare.groupPings&&!bare.groupOrders&&!bare.groupTogether,"without a token: pings through the relay, no orders or deliveries together");require_exit_msg(!bare.chat&&!bare.caseLedger&&!bare.strandNotices&&!bare.offerStrand&&bare.strandToken.empty(),"without a token: no strand notices, nothing offered");require_exit_msg(!bare.playerStats,"without a token: no player statistics");require_exit_msg(!bare.travel,"without a token: no travel");require_exit_msg(!bare.playerColours,"without a token: no player colours");
           auto host=h;st::useNoticeToken(host,j.passes);auto hc2=mod::parseConfig(launcher::config(host));require_exit_msg(hc2.offerStrand&&hc2.strandNotices&&hc2.buildReceived,"the host's game the same");
           // Quick chat (hold X): the player's own setting, off by default, written only beside chat (it needs it).

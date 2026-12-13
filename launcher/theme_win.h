@@ -371,6 +371,10 @@ inline void drawItem(DRAWITEMSTRUCT* d) {
     if(inEdit&&d->CtlType==ODT_COMBOBOX&&!p.highContrast){paintCombo(d->hwndItem,dc);return;}
     Rgb bg=selected&&!inEdit?p.selection:p.card,ink=selected&&!inEdit?p.selectionInk:p.ink;
     if(!IsWindowEnabled(d->hwndItem))ink=p.disabledInk;
+    // A drop-down row that cannot be chosen (item data 2) is grey; a heading row (item data 1) is a group title, never selected.
+    const bool comboRow=d->CtlType==ODT_COMBOBOX&&!inEdit;
+    const LRESULT rowData=comboRow?SendMessageW(d->hwndItem,CB_GETITEMDATA,d->itemID,0):0;
+    if(rowData==2)ink=p.disabledInk;
     fill(dc,r,bg);
     wchar_t buf[1024]={};UINT getLen=d->CtlType==ODT_LISTBOX?LB_GETTEXTLEN:CB_GETLBTEXTLEN,get=d->CtlType==ODT_LISTBOX?LB_GETTEXT:CB_GETLBTEXT;
     LRESULT n=SendMessageW(d->hwndItem,getLen,d->itemID,0);
@@ -378,6 +382,7 @@ inline void drawItem(DRAWITEMSTRUCT* d) {
     if(n>0&&n<1023){SendMessageW(d->hwndItem,get,d->itemID,reinterpret_cast<LPARAM>(buf));text=buf;}
     else if(n>=1023){std::wstring big(size_t(n)+1,0);SendMessageW(d->hwndItem,get,d->itemID,reinterpret_cast<LPARAM>(big.data()));big.resize(size_t(n));text=big;}
     RECT t=r;t.left+=px(10);t.right-=px(8);
+    if(comboRow&&rowData==1){fill(dc,r,p.card);drawText(dc,t,text,state().strong,p.accent,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);return;}
     // A heading row (item data 1, set by the page that fills the list) is a group title, never selected.
     if(d->CtlType==ODT_LISTBOX&&SendMessageW(d->hwndItem,LB_GETITEMDATA,d->itemID,0)==1){
         fill(dc,r,p.card);drawText(dc,t,text,state().strong,p.accent,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);return;}

@@ -126,11 +126,11 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine};
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
 std::vector<int> headingIds;                  // static headings: a hairline runs from the text to the right edge (paintRules)
 std::wstring helpTexts[Pages];                // what the help strip shows on each page (helpFor, setHelpText)
@@ -205,6 +205,37 @@ void showChoices(){
     for(auto& l:StyleLists){auto x=ad::setting(l.second);auto now=ad::valueOf(a,l.second);for(size_t i=0;i<x->values.size();++i)if(x->values[i].value==now)SendMessageW(child(l.first),CB_SETCURSEL,WPARAM(i),0);InvalidateRect(child(l.first),nullptr,FALSE);}
     for(auto& b:StyleSwitches)SendMessageW(child(b.first),BM_SETCHECK,ad::valueOf(a,b.second)=="1"?BST_CHECKED:BST_UNCHECKED,0);
     for(auto& e:ExtraControls)SendMessageW(child(e.first),BM_SETCHECK,ad::valueOf(a,e.second)=="1"?BST_CHECKED:BST_UNCHECKED,0);
+}
+// My character (group_features.h): the drop-down lists Recommended, then All characters (experimental) sorted by label. A row that is
+// not offered, or that the last server's rule does not allow, is drawn grey (item data 2) and cannot be chosen; its reason is in the note.
+struct CharacterRow {std::string key,why;bool heading=false,usable=true;};
+std::vector<CharacterRow> characterRows;std::string characterRowsFor="\x01",characterWhy;   // the server rule the rows were made for
+std::string characterRuleNow(){return haveStrand?strandSession.serverCharacters:std::string();}
+void fillCharacters(){
+    auto rule=characterRuleNow();
+    if(rule==characterRowsFor&&!characterRows.empty())return;
+    characterRowsFor=rule;characterRows.clear();
+    auto list=launcher::characterEntries(rule);
+    auto combo=child(MyCharacter);SendMessageW(combo,CB_RESETCONTENT,0,0);
+    auto add=[&](const CharacterRow& r,const std::string& text){
+        characterRows.push_back(r);auto at=SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(text).c_str()));
+        SendMessageW(combo,CB_SETITEMDATA,WPARAM(at),r.heading?1:r.usable?0:2);};
+    add({"","",true,false},"Recommended");
+    for(auto& e:list)if(e.key=="sam"||e.recommended)add({e.key,e.why,false,e.usable},e.label+(e.usable?"":" ("+e.why+")"));
+    add({"","",true,false},"All characters (experimental)");
+    for(auto& e:list)if(e.key!="sam"&&!e.recommended)add({e.key,e.why,false,e.usable},e.label+(e.usable?"":" ("+e.why+")"));
+}
+// The row the saved pick sits on (Sam when the pick cannot be kept), and the note under the drop-down.
+void showCharacter(){
+    fillCharacters();
+    auto pick=launcher::resolveCharacter(groupChoices.myCharacter,characterRuleNow());
+    for(size_t i=0;i<characterRows.size();++i)if(!characterRows[i].heading&&characterRows[i].key==pick.key){SendMessageW(child(MyCharacter),CB_SETCURSEL,WPARAM(i),0);break;}
+    InvalidateRect(child(MyCharacter),nullptr,FALSE);
+    SendMessageW(child(ShowCharacters),BM_SETCHECK,groupChoices.showCharacters?BST_CHECKED:BST_UNCHECKED,0);
+    std::string note="Others see you as this character. You still see yourself as Sam. Only Sam is offered until the others are proven in game.";
+    if(!pick.note.empty())note+=" "+pick.note;
+    if(!characterWhy.empty())note+=" "+characterWhy;
+    set(298,wtext(note));
 }
 // The strip at the foot of every page: one or two lines that explain what is on screen (the text is set per page by helpFor
 // and shown by setHelpText; empty hides nothing, the strip keeps its place).
@@ -1898,6 +1929,9 @@ void layoutGroup(int W){
     at(StyleForAll,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow;
     set(StyleForAllFx,styleForAll?L"On: friends need no settings of their own, and cannot choose differently in your game. Their saved settings stay.":L"Off: each friend's own settings apply, and options marked \"everyone\" work only between players who both turn them on.");
     line(StyleForAllFx,30,10);
+    head(HMine);showCharacter();
+    row(297,MyCharacter,W-col);y-=2;line(298,col,10);
+    show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
     const bool edit=true;
     if(showAll){
@@ -1921,6 +1955,7 @@ void layoutGroup(int W){
     for(auto& t:StyleTiles)EnableWindow(child(t.first),edit);
     EnableWindow(child(StyleReset),edit);EnableWindow(child(StyleForAll),edit);
     for(auto& l:StyleLists)EnableWindow(child(l.first),edit);
+    for(int id:{MyCharacter,ShowCharacters})EnableWindow(child(id),edit);
     for(auto& b:StyleSwitches)EnableWindow(child(b.first),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
     for(int id:std::initializer_list<int>{BodyDetail,BodyHide,CutsceneVote,CutsceneWindow,RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
@@ -2413,6 +2448,11 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
             if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==2?"host":n==1?"together":"each";saveSettings();render();}
+            if(id==MyCharacter&&event==CBN_SELCHANGE){   // a heading or a grey row is not taken: the choice stays and the note says why
+                auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);
+                if(i>=0&&size_t(i)<characterRows.size()&&!characterRows[size_t(i)].heading&&characterRows[size_t(i)].usable){groupChoices.myCharacter=characterRows[size_t(i)].key;characterWhy.clear();saveSettings();}
+                else characterWhy=i>=0&&size_t(i)<characterRows.size()&&!characterRows[size_t(i)].heading?"That character cannot be chosen: "+characterRows[size_t(i)].why+".":std::string();
+                render();}
             if(id==StoryLead&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyLead=n==1?"one":"each";saveSettings();render();}
             if(id==StoryEarly&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyEarly=n==2?"all":n==1?"ask":"allow";saveSettings();render();}
             if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();render();}}
@@ -2496,6 +2536,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     takeStyle(t.second);showChoices();saveSettings();render();}
                 if(id==StyleReset){takeStyle(ad::Style::Story);showChoices();saveSettings();render();}
                 if(id==StyleForAll){styleForAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
+                if(id==ShowCharacters){groupChoices.showCharacters=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==ShowAllBox){showAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==AdvancedBox){showAdvanced=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 for(auto& e:ExtraControls)if(id==e.first){   // the built group features (group_features.h extras())
@@ -2609,6 +2650,8 @@ void buildControls(){
     control(PageGroup,StyleReset,L"BUTTON",L"Use the recommended settings",WS_GROUP);
     control(PageGroup,StyleForAll,L"BUTTON",L"When I host, everyone who joins uses my choices",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(StyleForAll),BM_SETCHECK,styleForAll?BST_CHECKED:BST_UNCHECKED,0);label(PageGroup,StyleForAllFx,L"");
     control(PageGroup,ShowAllBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
+    label(PageGroup,297,L"My character:");control(PageGroup,MyCharacter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,298,L"");
+    control(PageGroup,ShowCharacters,L"BUTTON",L"Show other players as their characters",BS_AUTOCHECKBOX);
     label(PageGroup,260,L"The host's server may set these for everyone. Each of you always hands in your own order at the terminal.");
     label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageGroup,293,L"Finishing early:");control(PageGroup,StoryEarly,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
@@ -2676,13 +2719,13 @@ void buildControls(){
     control(PageAbout,UpdatePre,L"BUTTON",L"Also offer pre-releases (release candidates)",BS_AUTOCHECKBOX);SendMessageW(child(UpdatePre),BM_SETCHECK,updateSettings.prereleases?BST_CHECKED:BST_UNCHECKED,0);
     for(size_t n=0;n<ad::settings().size();++n){label(PageGroup,EffectBase+int(n),L"");ui::kind(child(EffectBase+int(n)),ui::Kind::Caption);}
     for(auto& l:StyleLists){auto x=ad::setting(l.second);for(auto& v:x->values)SendMessageW(child(l.first),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(ad::listLabel(*x,v)).c_str()));}
-    showChoices();
+    showChoices();ui::kind(child(298),ui::Kind::Caption);showCharacter();
     // Look: group headings, quiet descriptions, the segmented choice, what the status lines are.
     heading(PageSaves,HSaves,L"Co-op saves");heading(PageSaves,HTests,L"Test saves");
     heading(PageChallenges,HMake,L"Make a challenge");heading(PageChallenges,HRun,L"Run a challenge");heading(PageChallenges,HRuns,L"Your runs");
     heading(PageJobs,HJobs,L"Community jobs");heading(PageJobs,HJobImport,L"Import and queue");
     heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
-    heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
+    heading(PageGroup,HMine,L"My character");heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
     for(int id:std::initializer_list<int>{260,263,264,267,276,StyleNote})dim(id);
     ui::kind(child(StyleWho),ui::Kind::Heading);ui::kind(child(PortFx),ui::Kind::Caption);ui::kind(child(StyleForAllFx),ui::Kind::Caption);ui::kind(child(StyleWatch),ui::Kind::Status);ui::tone(child(StyleWatch),th::Tone::Warn);
     heading(PageAbout,HAbout,L"About");heading(PageAbout,HUpdates,L"Updates");heading(PageAbout,HHelp,L"Help and support");

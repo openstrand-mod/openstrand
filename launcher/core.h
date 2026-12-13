@@ -85,6 +85,9 @@ struct Session {
     // (../mod/README.md, "A world that is the server's"); "" keeps the save's.
     std::string serverWorld;
     GroupChoices choices;          // the Group settings page: story cargo, experimental group play, far bodies (group_features.h)
+    // Group play: the server's rule `characters` as its policy answer gave it, "" when it is `all` (nothing is written then); the mod
+    // reads it as `characters` (common/characters.h). strand::usePolicy sets it.
+    std::string serverCharacters;
     bool serverFreeBuild=false;   // group play: the server's rule free_build (../mod/README.md, "Free build")
     bool serverVoice=false;       // group play: the server's rule voice (launcher/VOICE.md; launcher only, never mod.json)
     // A server chosen from the public list (publiclist.h) rather than a group invite: the ports and the path prefix the
