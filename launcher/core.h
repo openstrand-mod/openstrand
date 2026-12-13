@@ -31,6 +31,7 @@ inline uint64_t playerId(uint64_t random) {
 #endif
 }
 struct Session {
+    bool ownStory=false;   // this player's story is not the group's (the host chose Each our own story, or the save set joined is not the group's): cutscene_watch auto is off then
     std::string colour="auto";   // palette name, or keep this server's assignment
     std::string name="Porter";
     unsigned port=49000;

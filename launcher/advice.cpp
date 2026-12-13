@@ -39,10 +39,11 @@ Set apply(Style style,Set s) {
     if(style==Style::Custom)return s;
     const GroupChoices d;
     auto& c=s.choices;
-    c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;c.cutsceneSkip=d.cutsceneSkip;
+    c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;c.cutsceneSkip=d.cutsceneSkip;c.cutsceneWatch=d.cutsceneWatch;
     c.hostFights=c.joinFights=false;
     c.enemyAuthority=d.enemyAuthority;   // on in every style
     if(style==Style::Own){
+        c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
         // company only: the features that were not on before the new ones stay off, loading too
         c.spectate=c.storyBosses=false;s.quickChat=false;
         for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen";}
@@ -58,13 +59,16 @@ Set apply(Style style,Set s) {
         c.*e.field=e.on||unfinished(e.key);
 #endif
     }
-    if(style==Style::Together){c.storyFinish="together";c.storyEarly="all";c.cutsceneSkip="all";}
+    if(style==Style::Together){c.storyFinish="together";c.storyEarly="all";c.cutsceneSkip="all";c.cutsceneWatch="anywhere";}
     return s;
 }
 Style styleOf(const Set& s) {
     for(auto& t:styles()){
         auto want=apply(t.style,s);bool same=true;
-        for(auto& x:settings())same&=valueOf(s,x.key)==valueOf(want,x.key);
+        for(auto& x:settings()){
+            // A file from before cutscene_watch has "auto": for Own pace that is the same as its off (it is a way to play, not a leftover; upgradeDefaults)
+            if(x.key=="cutscene_watch"&&t.style==Style::Own&&valueOf(s,x.key)=="auto")continue;
+            same&=valueOf(s,x.key)==valueOf(want,x.key);}
         if(same)return t.style;
     }
     return Style::Custom;
@@ -85,6 +89,11 @@ const std::vector<Setting>& settings() {
                 {"majority","More than half vote to skip","One player cannot skip it for everyone, and one player cannot hold everyone up. Holding F10 for 3 seconds always skips it for you."},
                 {"all","Everyone votes to skip","Anyone who wants to watch decides for the group. Holding F10 for 3 seconds still skips it for you."},
                 {"host","The host decides","Only the host's vote counts. Holding F10 for 3 seconds still skips it for you."}}},
+            {"cutscene_watch","Watching a friend's cutscene","auto",{
+                {"auto","Near friends, and only in a shared story","A friend's cutscene starts for you when you are within a distance of it (120 m), and you are moved there. In a story of your own, nothing starts and nobody moves you."},
+                {"off","Never","A friend's cutscene never starts in your game and never moves you. You are told in one line that a friend started one."},
+                {"near","Near friends","A friend's cutscene starts for you when you are within a distance of it, and you are moved there. Others keep playing and are told where it is."},
+                {"anywhere","Always","Every friend's cutscene starts for you and moves you to it from any distance in the same area. Short ones and private rooms are still skipped."}}},
             {"group_enemy_authority","MULEs react to every Sam","1",{
                 {"1","On","A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone."},
                 {"0","Off","Each of you fights your own camp: your MULEs never go for a friend."}}},

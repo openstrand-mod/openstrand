@@ -762,6 +762,15 @@ int main(int argc,char** argv) {
             s.choices=none;s.choices.cutsceneSkip="each";s.choices.cutsceneVote=60;require_exit_msg(launcher::config(s)==before,"cutscene choices at the mod's defaults are not written");
             s.choices.cutsceneSkip="players";s.choices.cutsceneVote=9;require_exit_msg(launcher::config(s)==before,"a rule or a limit the mod would refuse is not written");
             s.choices.cutsceneVote=121;require_exit_msg(launcher::config(s)==before,"a limit above 120 s is not written");
+            // Watching a friend's cutscene: automatic is near in a shared story (the mod's default, not written) and off in each one's own; an explicit choice wins; the numbers when not at the defaults; with the token only
+            s.choices=none;parsed=mod::parseConfig(launcher::config(s));require_exit_msg(parsed.cutsceneWatch=="near"&&launcher::config(s)==before,"watching is near by default");
+            {auto own=s;own.ownStory=true;parsed=mod::parseConfig(launcher::config(own));require_exit_msg(parsed.cutsceneWatch==(token?"off":"near"),"automatic watching is off in a story of one's own, with the token");
+             own.choices.cutsceneWatch="near";parsed=mod::parseConfig(launcher::config(own));require_exit_msg(parsed.cutsceneWatch=="near","an explicit near wins over one's own story");
+             own.choices.cutsceneWatch="anywhere";parsed=mod::parseConfig(launcher::config(own));require_exit_msg(parsed.cutsceneWatch==(token?"anywhere":"near"),"an explicit anywhere wins over one's own story");}
+            for(auto w:{"off","anywhere"}){s.choices=none;s.choices.cutsceneWatch=w;parsed=mod::parseConfig(launcher::config(s));require_exit_msg(parsed.cutsceneWatch==(token?w:"near"),"every watching choice is written");}
+            s.choices=none;s.choices.cutsceneWatchMetres=0;s.choices.cutsceneShortSeconds=0;parsed=mod::parseConfig(launcher::config(s));
+            require_exit_msg(parsed.cutsceneWatchMetres==(token?0u:120u)&&parsed.cutsceneShortSeconds==(token?0u:15u),"the distance and the shortest length are written when they are not the defaults");
+            s.choices.cutsceneWatchMetres=100001;s.choices.cutsceneShortSeconds=601;require_exit_msg(launcher::config(s)==before,"a distance or a length the mod would refuse is not written");s.choices=none;
         }
         {launcher::Session solo;solo.choices.spectate=solo.choices.hostFights=true;solo.choices.bodyDetail=90;
          launcher::Session plain;
@@ -789,6 +798,10 @@ int main(int argc,char** argv) {
         auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");require_exit_msg(taken.storyFinish=="host","the story choices are read (a retired key in an old launcher.ini is ignored)");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
         require_exit_msg(defaulted.storyFinish=="each"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&defaulted.spectate,"values that are not valid are the defaults");
+        {auto w=launcher::groupChoicesFromIni("[launcher]\ncutscene_watch=anywhere\ncutscene_watch_metres=0\ncutscene_short_seconds=30\n");
+         require_exit_msg(w.cutsceneWatch=="anywhere"&&w.cutsceneWatchMetres==0&&w.cutsceneShortSeconds==30,"the watching choices are read from launcher.ini");
+         auto b=launcher::groupChoicesFromIni("[launcher]\ncutscene_watch=sideways\ncutscene_watch_metres=100001\ncutscene_short_seconds=601\n");
+         require_exit_msg(b.cutsceneWatch=="auto"&&b.cutsceneWatchMetres==120&&b.cutsceneShortSeconds==15,"watching values that are not valid are the defaults");}
         {auto bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_skip=players\ncutscene_vote_seconds=9\ncutscene_together=1\n");
          require_exit_msg(bad.cutsceneSkip=="each"&&bad.cutsceneVote==60,"cutscene values that are not valid are the defaults");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=121\n");require_exit_msg(bad.cutsceneVote==60,"a limit above 120 s is the default");

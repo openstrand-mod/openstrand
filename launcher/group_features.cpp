@@ -139,6 +139,9 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
     auto skip=strand::iniGet(ini,"launcher","cutscene_skip");
     if(skip=="majority"||skip=="all"||skip=="host")c.cutsceneSkip=skip;
+    {auto w=strand::iniGet(ini,"launcher","cutscene_watch");if(w=="off"||w=="near"||w=="anywhere")c.cutsceneWatch=w;}
+    {auto m=strand::iniGet(ini,"launcher","cutscene_watch_metres");if(!m.empty()&&m.size()<=6&&m.find_first_not_of("0123456789")==std::string::npos&&std::stoul(m)<=100000)c.cutsceneWatchMetres=unsigned(std::stoul(m));}
+    {auto m=strand::iniGet(ini,"launcher","cutscene_short_seconds");if(!m.empty()&&m.size()<=3&&m.find_first_not_of("0123456789")==std::string::npos&&std::stoul(m)<=600)c.cutsceneShortSeconds=unsigned(std::stoul(m));}
     auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
     if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
     c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.storyBosses=strand::iniGet(ini,"launcher","group_bosses")!="0";   // on unless turned off
@@ -161,7 +164,8 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
     std::vector<std::pair<std::string,std::string>> pairs{{"story_finish",c.storyFinish},
-            {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},
+            {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},{"cutscene_watch",c.cutsceneWatch},
+            {"cutscene_watch_metres",std::to_string(c.cutsceneWatchMetres)},{"cutscene_short_seconds",std::to_string(c.cutsceneShortSeconds)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_authority",b(c.enemyAuthority)},
             {"story_dialogs",b(c.storyDialogs)},
@@ -210,6 +214,16 @@ std::string groupChoicesConfig(const Session& s) {
     if(token) {
         const GroupChoices dflt;
         if(c.cutsceneSkip!=dflt.cutsceneSkip&&(c.cutsceneSkip=="majority"||c.cutsceneSkip=="all"||c.cutsceneSkip=="host"))json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\"";
+        {   // auto: near in a shared story, off in each one's own; the mod reads only off, near and anywhere. The server's rule still beats it.
+            const std::string watch=c.cutsceneWatch=="auto"?(s.ownStory?"off":"near"):c.cutsceneWatch;
+#ifdef MUTANT_CHOICES_WATCH_AUTO
+            const std::string watchUsed=c.cutsceneWatch=="auto"?"near":watch;
+#else
+            const std::string& watchUsed=watch;
+#endif
+            if(watchUsed!="near")json+=",\"cutscene_watch\":\""+watchUsed+"\"";
+            if(c.cutsceneWatchMetres!=dflt.cutsceneWatchMetres&&c.cutsceneWatchMetres<=100000)json+=",\"cutscene_watch_metres\":"+std::to_string(c.cutsceneWatchMetres);
+            if(c.cutsceneShortSeconds!=dflt.cutsceneShortSeconds&&c.cutsceneShortSeconds<=600)json+=",\"cutscene_short_seconds\":"+std::to_string(c.cutsceneShortSeconds);}
         if(c.cutsceneVote!=dflt.cutsceneVote&&c.cutsceneVote>=CutsceneVoteMin&&c.cutsceneVote<=CutsceneVoteMax)json+=",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote);
 #ifndef MUTANT_CHOICES_WINDOW_RANGE
         if(c.cutsceneWindow!=dflt.cutsceneWindow&&c.cutsceneWindow>=CutsceneWindowMin&&c.cutsceneWindow<=CutsceneWindowMax)

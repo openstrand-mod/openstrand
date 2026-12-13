@@ -16,6 +16,9 @@ struct GroupChoices {
     std::string storyFinish="each";             // story_finish: each | together | host
     std::string storyEarly="allow";           // story_early_finish: allow | ask | all
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
+    // cutscene_watch: how a friend's cutscene is watched together (mod/cutwatch.h): auto (near in a shared story, off in each one's own) | off | near | anywhere;
+    // cutscene_watch_metres is the distance of near (0: no limit), cutscene_short_seconds the length under which nobody is moved (0: any length); both ini-only
+    std::string cutsceneWatch="auto";unsigned cutsceneWatchMetres=120,cutsceneShortSeconds=15;
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
     bool spectate=true,storyBosses=true,hostFights=false,joinFights=false;
     bool enemyAuthority=true;                 // group_enemy_authority: on unless the player turned it off

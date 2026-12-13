@@ -64,7 +64,7 @@ bool &showAll=saved.showAll,&showAdvanced=saved.showAdvanced;   // every setting
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
 namespace ff=launcher::finishflow;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
-void prepareFinishContext(const Session&,const strand::Policy&,bool publisher);
+void prepareFinishContext(Session&,const strand::Policy&,bool publisher);
 bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
@@ -126,7 +126,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
@@ -196,7 +196,7 @@ namespace ad=launcher::advice;
 ad::Set adviceSet(){return ad::Set{groupChoices,quickChat};}
 void takeStyle(ad::Style st){auto a=ad::apply(st,adviceSet());groupChoices=a.choices;quickChat=a.quickChat;}
 const std::pair<int,ad::Style> StyleTiles[]={{StyleStory,ad::Style::Story},{StyleTogether,ad::Style::Together},{StyleOwn,ad::Style::Own}};
-const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{CutsceneSkip,"cutscene_skip"}};
+const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{CutsceneSkip,"cutscene_skip"},{CutsceneWatch,"cutscene_watch"}};
 const std::pair<int,const char*> StyleSwitches[]={{EnemyAuth,"group_enemy_authority"},{QuickChatBox,"quick_chat"},{Spectate,"spectate"},{StoryBosses,"group_bosses"},{FightsHost,"host_fights"},{FightsJoin,"join_fights"}};
 int effectId(const std::string& key){auto& v=ad::settings();for(size_t i=0;i<v.size();++i)if(v[i].key==key)return EffectBase+int(i);return 0;}
 // The choices as the controls show them (after a style, and when the page is made).
@@ -1085,7 +1085,8 @@ bool finishMode(const strand::Policy& rules,const Session& s){auto mode=rules.va
 void finishSay(const std::string& text){finishNote=text;lastState.clear();if(!text.empty()&&playStatus.find(text)==std::string::npos)playStatus+=(playStatus.empty()?"":" ")+text;}
 fs::path finishMod(){return options.data/"redirect-data"/"mod";}
 void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWrite(finishMod()/"story-finish-session.json",world::storyfinish::document(finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-session.json",e);}}
-void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publisher){
+void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher){
+    s.ownStory=publisher?hostSet.story==pf::Story::Own:false;   // the host's choice; a joiner's below, once the save set is known
     // No waiting on the window's thread: a job of the earlier context that is still running drops its result (the epoch).
     ++finishEpoch;
     auto p=store?store->get(store->active()):std::nullopt;
@@ -1103,6 +1104,7 @@ void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publ
     }else{
         auto start=pf::effectiveStart(pf::rulesOf(rules),p->start);
         const bool group=p->kind==pt::Kind::Shared&&p->serverId==rules.server;
+        s.ownStory=!group;   // not the group's story: a friend's cutscene (cutscene_watch auto) is not this game's business
         finishContext.shared=group&&start!=pt::Start::Mine;
         if(!group)finishContext.why="This save set is not the group's story, so the host's finished saves are not offered.";
         else if(start==pt::Start::Mine)finishContext.why="Your start rule keeps your own save at every start, so the host's finished saves are not offered to you.";
@@ -1892,7 +1894,7 @@ void layoutGroup(int W){
         head(HStory);line(260,0,6);
         list(278,StoryFinish,"story_finish");list(293,StoryEarly,"story_early_finish");   // story cargo is always split in group play
         head(HCutscenes);
-        list(269,CutsceneSkip,"cutscene_skip");
+        list(269,CutsceneSkip,"cutscene_skip");list(279,CutsceneWatch,"cutscene_watch");
         if(groupChoices.cutsceneSkip!="each"){row(270,CutsceneVote,100);row(277,CutsceneWindow,100);}
         head(HTogether);box(QuickChatBox,"quick_chat");box(GroupRoster,"group_roster");box(Spectate,"spectate");box(GestureBox,"gestures");
         head(HHelping);box(GroupPullFree,"group_pull_free");box(GroupCarry,"group_carry");box(GroupLoad,"group_load");
@@ -2402,6 +2404,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==2?"host":n==1?"together":"each";saveSettings();render();}
             if(id==StoryEarly&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyEarly=n==2?"all":n==1?"ask":"allow";saveSettings();render();}
             if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();render();}}
+            if(id==CutsceneWatch&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);auto x=ad::setting("cutscene_watch");if(x&&i>=0&&size_t(i)<x->values.size()){groupChoices.cutsceneWatch=x->values[size_t(i)].value;saveSettings();render();}}
             if(id==CutsceneVote&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 10..120 seconds; anything else is not taken
                 if(!v.empty()&&v.size()<=3&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)>=launcher::CutsceneVoteMin&&std::stoul(v)<=launcher::CutsceneVoteMax){groupChoices.cutsceneVote=unsigned(std::stoul(v));saveSettings();}}
             if(id==CutsceneWindow&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 10..600 seconds; anything else is not taken
@@ -2607,6 +2610,7 @@ void buildControls(){
     for(auto kv:{std::pair<int,bool>{QuickChatBox,quickChat},{Spectate,groupChoices.spectate},{StoryBosses,groupChoices.storyBosses},{EnemyAuth,groupChoices.enemyAuthority},{FightsHost,groupChoices.hostFights},{FightsJoin,groupChoices.joinFights}})
         SendMessageW(child(kv.first),BM_SETCHECK,kv.second?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,269,L"Skipping a cutscene:");control(PageGroup,CutsceneSkip,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    label(PageGroup,279,L"Watching a friend's cutscene:");control(PageGroup,CutsceneWatch,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageGroup,270,L"Waiting for votes (10 to 120 s)");control(PageGroup,CutsceneVote,L"EDIT",std::to_wstring(groupChoices.cutsceneVote).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(CutsceneVote),EM_SETLIMITTEXT,3,0);
     label(PageGroup,277,L"Players enter within (10 to 600 s)");control(PageGroup,CutsceneWindow,L"EDIT",std::to_wstring(groupChoices.cutsceneWindow).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(CutsceneWindow),EM_SETLIMITTEXT,3,0);
     label(PageGroup,264,L"Other players' characters far away (saves frame rate; 0 means never)");

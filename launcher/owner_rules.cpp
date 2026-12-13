@@ -72,6 +72,9 @@ std::vector<Rule> build() {
     r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"How the players who are in the same cutscene skip it.",
         {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
          {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));
+    r.push_back(choice("cutscene_watch","Watching a friend's cutscene",G::Story,"Whether a story cutscene a friend starts is started in the others' games and brings them to it.",
+        {{"players","each player's own setting applies (by default near in a shared story, never in a story of their own)"},{"off","no cutscene starts in anyone else's game and nobody is moved"},
+         {"near","players within their distance (120 m by default) are brought; the others keep playing and are told"},{"anywhere","everyone in the same area is brought, from any distance"}}));
     r.push_back(Rule{"play_style","Play style for everyone",G::Story,"Whose group settings count: each player's own, or the host's for everyone who joins with the launcher. Your launcher sets it when you host, unless you turn that off in Group settings.",Kind::Text,{},0,0,"","",""});
     r.push_back(choice("story_early_finish","Finish story orders early",G::Story,"Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.",
         {{"players","each player's own early-finish setting applies"},{"allow","as the game allows"},{"ask","only when everyone who has the order agrees (they hold F10)"},{"all","only with every case"}}));

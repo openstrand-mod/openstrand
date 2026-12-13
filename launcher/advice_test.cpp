@@ -45,6 +45,9 @@ int main(){
         check_msg(ad::styleOf(s)==S::Custom,"one change is Custom");
         auto d=ad::differences(s);check_msg(d.size()==1&&d[0]=="Finishing early: As the game allows (recommended: Only when everyone with the order agrees)","the difference in words: "+(d.empty()?std::string():d[0]));
         auto same=ad::apply(S::Custom,s);check_msg(same.choices.storyEarly=="allow","Custom changes nothing");
+        {auto st=ad::apply(S::Story,none),tg=ad::apply(S::Together,none),ow=ad::apply(S::Own,none);
+         {auto old=ow;old.choices.cutsceneWatch="auto";check_msg(ad::styleOf(old)==S::Own,"a file from before the watching choice is still Own pace");}
+         check_msg(st.choices.cutsceneWatch=="auto"&&tg.choices.cutsceneWatch=="anywhere"&&ow.choices.cutsceneWatch=="off","what each style sets for watching a friend's cutscene");}
         auto t=ad::apply(S::Together,none);check_msg(t.choices.storyFinish=="together"&&t.choices.storyEarly=="all"&&t.choices.cutsceneSkip=="all","what Stay together sets");
     }
     {   // owner, 2026-12-04: hand-over and loading are part of Story with friends and Stay together; Own pace has no loading;
@@ -69,7 +72,7 @@ int main(){
         for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.routeKey==0x77&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
     }
     // every group choice that is not a key or a number has an entry, with a consequence for each value
-    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version"},seen;
+    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version"},seen;
     for(auto& kv:launcher::groupChoicesPairs(launcher::GroupChoices{}))if(!own.count(kv.first))keys.insert(kv.first);
     for(auto& x:ad::settings()){
         check_msg(seen.insert(x.key).second&&keys.count(x.key),"one entry per choice, and only for a choice: "+x.key);
