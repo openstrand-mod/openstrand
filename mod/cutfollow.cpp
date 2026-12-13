@@ -367,7 +367,13 @@ std::vector<Act> Follower::step(const Env& env,double now){
             ++it;continue;}
         // Waiting. A leader that is not heard from for FreshMs, or has said it ended, no longer has a cutscene to join.
         bool live=false;for(int64_t p:r.leaders){auto f=r.heard.find(p);if(f!=r.heard.end()&&now-f->second<=FreshMs)live=true;}
-        auto hold=[&](const std::string& why){r.state=Held;r.why=why;r.doneAt=now;Act a;a.kind=Act::Note;a.row=r.row;a.text="held: "+std::string(rowName(r.row))+": "+why;acts.push_back(a);};
+        auto hold=[&](const std::string& why){r.state=Held;r.why=why;r.doneAt=now;Act a;a.kind=Act::Note;a.row=r.row;a.text="held: "+std::string(rowName(r.row))+": "+why;acts.push_back(a);
+#ifndef MUTANT_CUTFOLLOW_BACK
+            // Sam was moved for this cutscene and it never began here: he is put back (cutmove.h) and told, in one line.
+            if(r.pulls>0&&r.beganAt==0&&!r.backAsked){r.backAsked=true;Act b;b.kind=Act::Back;b.row=r.row;
+                b.text=cutwatch::friendName(r.leaderName)+"'s cutscene did not start here. You are back where you were.";acts.push_back(b);}
+#endif
+        };
 #ifndef MUTANT_CUTFOLLOW_LEADERS
         if(!live){hold("the leader's cutscene is over");++it;continue;}
 #endif
@@ -411,7 +417,7 @@ std::vector<Act> Follower::step(const Env& env,double now){
             a.text="this game starts "+std::string(rowName(r.row))+(a.kind==Act::StartFact?" by its play fact":" as an idle network");
             r.state=Asked;r.askedAt=now;acts.push_back(a);break;}
         case Verdict::Pull:{
-            Act a;a.kind=Act::Pull;a.row=r.row;a.probe=g.probe;a.to=Pulls::spot(r.plan.pos,env.me);a.to[2]+=1.0;
+            Act a;a.kind=Act::Pull;a.row=r.row;a.probe=g.probe;a.to=Pulls::spot(r.plan.pos,env.me);a.to[2]+=1.0;a.exact=r.plan.pos;a.exact[2]+=1.0;
             a.text="Sam is moved to the cutscene "+std::string(rowName(r.row))+" so its scene streams in";acts.push_back(a);
             // Counted when the glue says it was made (result); until then the next step would ask again, so mark the ask.
             r.pulledAt=now;break;}

@@ -187,6 +187,7 @@ struct Config {
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneState=true;       // cutscene_state: who is in which cutscene, read from each game's sequence and named from the story tables (cutstate.h); read only
+    bool cutsceneMoveGround=true,cutsceneMoveUndo=true;   // cutscene_move_ground: the move of a cutscene follow uses the game's ground placement (mode 2); cutscene_move_undo: a fall is retried at the leader's point and undone, a cutscene that never began puts Sam back
     bool cutsceneFollow=true;      // cutscene_follow: a story cutscene one player starts is started in the others' games too (cutfollow.h), used with the server and cutscene_state
     std::string cutsceneWatch="near";   // cutscene_watch: off | near | anywhere, how the others' story cutscenes are watched together (cutwatch.h); the server's rule of the same name may decide
     unsigned cutsceneWatchMetres=120,cutsceneShortSeconds=15;   // cutscene_watch_metres 0..100000 (0: no limit), cutscene_short_seconds 0..600 (0: off): the distance of near, the shortest cutscene that moves anyone

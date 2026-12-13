@@ -22,6 +22,7 @@ rule that votes. The test `followDefault` in `cutscenevote_test.cpp` and the mut
 - [The follower](#the-follower)
 - [Many players](#many-players)
 - [Watching together](#watching-together)
+- [The move's safety net](#the-moves-safety-net)
 - [The fade](#the-fade)
 - [Safety](#safety)
 - [Live checks](#live-checks)
@@ -94,6 +95,21 @@ started):
   (the lift or the room's own cutscene) plays. A refused move is dropped, never made later. The leader's state travels in the plan's area number: the
   area plus 20000 says the guard held (the server only checks the range, an older mod reads another area and does not follow). Nobody leads
   the group; "the leader" is whoever sent the plan.
+
+## The move's safety net
+
+The move is the game's player teleport with its ground placement (mode 2, as the travel, `goto` and vehicle set-down code call it; it probes 2 m up
+and down and does not stream ground in), to a spot 2.5 m from the leader's point and 1 m up. `cutscene_move_ground` (on by default) turns the ground
+placement off: the move is then exact (mode 0). `cutscene_move_undo` (on by default) turns the rest off. Game-free rules in `mod/cutmove.h`:
+
+- For 6 s after the move: Sam more than 3 m below the spot, or the game's state flags say he is down (died, fainted, game over): he is first put at the
+  leader's exact point (`CUTFOLLOW move retried at the leader's own point: ...`), and when that fails too back where he was before
+  (`CUTFOLLOW move undone: ...`), under the same fade. A load or area change after the move ends the check; after 6 s a drop is his own.
+- The cutscene never began here before the follow let go of it (15 s window): he is put back, while still within 25 m of the spot, and told in one line
+  ("<name>'s cutscene did not start here. You are back where you were."). A player who walked on is left alone.
+- `cutwatch` status shows `undone=`, `retried=`, `ground=` and `undo=`.
+
+Not covered: a spot inside a wall that does not drop Sam 3 m, and ground that is not loaded but holds him for 6 s. Not run live.
 
 ## The fade
 

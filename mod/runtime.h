@@ -1975,6 +1975,11 @@ struct Runtime final {
     // cwHoldUntil (lab only, `cutwatch fade hold SECONDS`): the player view reads as down until then, to see the cover wait and then end.
     uint64_t cwHoldUntil=0,cwSeenUntil=0;int cwState=-2;
     mod::movefade::Ops fadeOps(uint64_t now);
+    // cutmove.h: the safety net of the move. cwMoveRow: the row Sam was moved for (-1 none); cwMoveArea: the area he was moved in; cwBeforeRot: his
+    // rotation before it (the undo puts it back); cwGround: the game's player teleport with ground placement (mode 2), made once.
+    mod::cutmove::Move cwMove;int cwMoveRow=-1,cwMoveArea=-1;std::array<float,9> cwBeforeRot{};std::function<void(uint64_t,const mod::puppet::Transform&)> cwGround;bool cwGroundTried=false;
+    bool moveSam(const std::array<double,3>& to,const std::array<float,9>& rotation,bool ground,const char* why,uint64_t now);   // false: not moved (logged)
+    void tickMoveNet(uint64_t now,const mod::join::Porter& porter,bool down,int area);
     bool coverMove(const char* why,uint64_t now);   // the game's fade over a move of this game's Sam: true when the screen was covered
     std::string watchStatus(uint64_t now);          // the lab's `cutwatch` answer
     void tickCutFollow(uint64_t now);

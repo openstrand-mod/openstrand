@@ -39,12 +39,48 @@ namespace mod_runtime {
             note(("MOVEFADE state "+std::to_string(st)+" ("+(st>=0&&st<4?words[st]:"unreadable")+")\n").c_str());}
         if(was&&!cwCover.active())cwSeenUntil=now+2000;   // the cover is over: 2 s more of watching the state come back to none
     }
+    // One move of this game's Sam for a friend's cutscene (or back from it): under the game's fade, with the game's ground placement when `ground`
+    // (else exactly where asked). false when nothing was moved.
+    bool Runtime::moveSam(const std::array<double,3>& to,const std::array<float,9>& rotation,bool ground,const char* why,uint64_t now){
+        coverMove(why,now);   // the game's own fade over the move; a refusal only loses the fade
+        mod::puppet::Transform tr;tr.position=to;tr.rotation=rotation;
+        const auto porter=mod::join::readPorter(*sampler,localNow());
+        if(!porter.readable){note("CUTFOLLOW move failed: Sam is not readable\n");return false;}
+        try{
+#ifdef MOD_FAKE_NETWORK
+            fakePlace(tr,false);(void)ground;
+#elif defined(_WIN32)
+            if(ground&&!cwGroundTried){cwGroundTried=true;try{cwGround=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("CUTFOLLOW ground placement unavailable: ")+e.what()+"; moves are exact\n").c_str());}}
+            if(ground&&cwGround)cwGround(porter.player,tr);
+            else{if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);keepOut(porter.player,tr);}
+#else
+            (void)ground;throw std::runtime_error("no native move on this platform");
+#endif
+        }catch(const std::exception& e){note((std::string("CUTFOLLOW move failed: ")+e.what()+"\n").c_str());return false;}
+        return true;
+    }
+    // After a move for a cutscene (cutmove.h): a fall, a downed Sam or a cutscene that never began; the first is retried at the leader's own point,
+    // then (and for the others) Sam is put back where he was, under the same fade.
+    void Runtime::tickMoveNet(uint64_t now,const mod::join::Porter& porter,bool down,int area){
+        if(!cwMove.active())return;
+        if(cwMoveRow>=0){auto it=cfFollower.records().find(cwMoveRow);if(it!=cfFollower.records().end()&&it->second.beganAt>0)cwMove.began();}
+        mod::cutmove::Probe pr;pr.readable=porter.readable;pr.pos=porter.position;pr.down=down;pr.areaChanged=area>=0&&cwMoveArea>=0&&area!=cwMoveArea;
+        const auto o=cwMove.step(double(now),pr);
+        if(o.kind==mod::cutmove::Out::Wait)return;
+        if(o.kind==mod::cutmove::Out::Retry){
+            note(("CUTFOLLOW move retried at the leader's own point: "+o.why+"\n").c_str());
+            if(moveSam(o.to,porter.rotation,config.cutsceneMoveGround,"a friend's cutscene, again",now))cwMove.moved(double(now));
+            return;}
+        note(("CUTFOLLOW move undone: "+o.why+"\n").c_str());
+        if(moveSam(o.to,cwBeforeRot,false,"a friend's cutscene, undone",now))storyLines.push_back(u"You were moved back: the move to a friend's cutscene did not work.");
+    }
     std::string Runtime::watchStatus(uint64_t now){
         const auto rule=cwPolicy.rule(now);
         const char* why=cwTracker.guarded(double(now))?mod::cutwatch::guardWhy(cwTracker.in(double(now))):nullptr;
         return "CUTWATCH mode="+std::string(mod::cutwatch::modeName(cwMode))+" server_rule="+rule+" own="+config.cutsceneWatch+" metres="+std::to_string(config.cutsceneWatchMetres)
             +" short_s="+std::to_string(config.cutsceneShortSeconds)+" follow="+(config.cutsceneFollow?"1":"0")+" guard="+(why?why:"none")
-            +" fade="+(cwFade?"on":cwFadeTried?"off":"untried")+" covers="+std::to_string(cwCover.covers());
+            +" fade="+(cwFade?"on":cwFadeTried?"off":"untried")+" covers="+std::to_string(cwCover.covers())
+            +" undone="+std::to_string(cwMove.undone())+" retried="+std::to_string(cwMove.retries())+" ground="+(config.cutsceneMoveGround?"1":"0")+" undo="+(config.cutsceneMoveUndo?"1":"0");
     }
     void Runtime::tickCutFollow(uint64_t now){
         namespace cf=mod::cutfollow;
@@ -93,14 +129,18 @@ namespace mod_runtime {
         // room (the game-flow bit and the state flags) and the private room's passages (the lift, the room's own cutscenes).
         const auto mode=mod::cutwatch::effective(cwPolicy.rule(now),config.cutsceneWatch);
         if(mode!=cwMode){cwMode=mode;note((std::string("CUTWATCH mode ")+mod::cutwatch::modeName(mode)+" (server rule "+cwPolicy.rule(now)+", own "+config.cutsceneWatch+")\n").c_str());}
+        bool down=false;
         {   // the room flags of the state (ui.h): PrivateRoom, DirectIntoPrivateRoom, StayPrivateRoom
             constexpr uint64_t RoomFlags=(uint64_t(1)<<3)|(uint64_t(1)<<30)|(uint64_t(1)<<39);
             const auto u=mod::ui::read(*sampler,sampler->base,inWorld);
+            constexpr uint64_t DownFlags=(uint64_t(1)<<13)|(uint64_t(1)<<14)|(uint64_t(1)<<42)|(uint64_t(1)<<43);   // GameOver, Faint, PlayerDied, PlayerFainted
+            down=u.flagsKnown&&(u.flags&DownFlags);
             const bool room=(u.flagsKnown&&(u.flags&RoomFlags))||inPrivateRoom()==1;
             const bool passage=o.kind!=mod::cutstate::Kind::None&&o.rootKnown&&mod::cutwatch::roomPassage(o.root.data());
             const bool was=cwTracker.guarded(t);
             cwTracker.feed(t,room,passage);
             if(cwTracker.guarded(t)!=was)note(cwTracker.guarded(t)?(std::string("CUTWATCH move guard on: ")+mod::cutwatch::guardWhy(cwTracker.in(t))+"; no automatic move\n").c_str():"CUTWATCH move guard off\n");}
+        tickMoveNet(now,porter,down,area);
         cf::Cut cut;cut.on=o.kind!=mod::cutstate::Kind::None;cut.kind=o.kind;cut.no=o.cutNo;cut.since=o.kindSince;cut.rootKnown=o.rootKnown;cut.root=o.root;
         cf::Where where;where.known=porter.readable&&area>=0;where.area=area;where.pos=porter.position;where.guarded=cwTracker.guarded(t);
         auto out=cfPlanner.step(cut,where,t);
@@ -145,21 +185,20 @@ namespace mod_runtime {
                 note(("CUTFOLLOW "+a.text+"\n").c_str());
                 bool ok=false;
                 if(porter.readable){
-                    try{
-                        coverMove("a friend's cutscene",now);   // the game's own fade over the move; a refusal only loses the fade
-                        mod::puppet::Transform tr;tr.position=a.to;tr.rotation=porter.rotation;
-#ifdef MOD_FAKE_NETWORK
-                        fakePlace(tr,false);ok=true;
-#elif defined(_WIN32)
-                        if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);
-                        keepOut(porter.player,tr);ok=true;
-#else
-                        throw std::runtime_error("no native move on this platform");
-#endif
-                        }
-                    catch(const std::exception& e){note((std::string("CUTFOLLOW move failed: ")+e.what()+"\n").c_str());}}
+                    ok=moveSam(a.to,porter.rotation,config.cutsceneMoveGround,"a friend's cutscene",now);
+                    if(ok){cwMove.begin(double(now),porter.position,a.to,a.exact,config.cutsceneMoveUndo);cwMoveRow=a.row;cwMoveArea=area;cwBeforeRot=porter.rotation;}}
                 cfFollower.result(a,ok,ok?"":"Sam could not be moved",t);
                 if(ok)storyLines.push_back(u"Moved to a cutscene a teammate started.");
+                break;}
+            case cf::Act::Back:{
+                // The follow let go of a cutscene that never began here after Sam was moved for it: back where he was, if he is still where the move put him.
+                mod::cutmove::Probe pr;pr.readable=porter.readable;pr.pos=porter.position;pr.down=down;pr.areaChanged=area>=0&&cwMoveArea>=0&&area!=cwMoveArea;
+                const auto o=cwMove.neverBegan(double(now),pr);
+                if(o.kind==mod::cutmove::Out::Undo){
+                    note("CUTFOLLOW move undone: the cutscene never began here\n");
+                    note(("CUTFOLLOW told: "+a.text+"\n").c_str());
+                    if(moveSam(o.to,cwBeforeRot,false,"a friend's cutscene, undone",now))storyLines.push_back(mod::debugmenu::wide(a.text));
+                }else note("CUTFOLLOW the cutscene never began here; Sam is not moved back (he is elsewhere, or the undo is off)\n");
                 break;}
             }
         }

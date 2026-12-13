@@ -70,6 +70,8 @@ private:
 // ---- The line for a player who is not brought ------------------------------------------------------------------------------------
 // "Bea started a cutscene 340 m north-east. You keep playing." (otherArea: "in another area" in place of the distance and direction).
 // `name` is what the server calls the leader (control characters dropped, cut to 16 characters; empty: "A friend").
+// The leader's name as a line says it: no control characters, 16 characters at most; "A friend" when it has none.
+std::string friendName(const std::string&);
 std::string toldText(const std::string& name,bool otherArea,double metres,double east,double north);
 
 // ---- The plan's guard on the wire ----------------------------------------------------------------------------------------

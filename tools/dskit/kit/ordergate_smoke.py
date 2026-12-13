@@ -974,6 +974,9 @@ def run():
                 check('move_covered_after_pull', verdict['covered_after_pull'])
                 check('move_faded_back_to_none', verdict['returned'])
                 check('move_no_fade_failure', not verdict['bad'])
+                after = read_watch_status(slot)
+                report['watch_status_after_move'] = after
+                check('move_not_undone', bool(after) and after.get('undone', 0) == 0 and after.get('retried', 0) == 0)   # no fall, no retry, no undo
                 check('move_cutscene_began_here', verdict['began'])
             else:
                 report['outcome'] = 'skipped'

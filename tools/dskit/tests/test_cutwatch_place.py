@@ -15,7 +15,7 @@ import cutwatch_place as cp  # noqa: E402
 
 PLAN = ('[1] CUTFOLLOW leader: plan for cs02_s03300 (play fact) said to the others at area 3 (100.5, -20.0, 30.0)\n'
         '[2] CUTFOLLOW leader: plan for cs02_s04000 (play fact) said to the others at area 3 (200.0, 5.0, 7.0) (a private room\'s guard holds: nobody is moved to it)\n')
-STATUS = 'CUTWATCH mode=near server_rule=players own=near metres=120 short_s=15 follow=1 guard=none fade=on covers=2\n'
+STATUS = 'CUTWATCH mode=near server_rule=players own=near metres=120 short_s=15 follow=1 guard=none fade=on covers=2 undone=1 retried=2 ground=1 undo=1\n'
 
 
 def run(argv, logs=None, sent=None):
@@ -74,6 +74,7 @@ class Place(unittest.TestCase):
         self.assertEqual(sent, [['puppet.cargo', 'cutwatch', 'status']])
         self.assertEqual(out['status']['mode'], 'near')
         self.assertEqual(out['status']['covers'], 2)
+        self.assertEqual((out['status']['undone'], out['status']['retried'], out['status']['ground']), (1, 2, True))
         self.assertEqual(run(['t', '1', 'status'], {1: ''})[0], 1)
 
     def test_usage(self):

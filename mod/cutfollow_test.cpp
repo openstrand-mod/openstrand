@@ -345,6 +345,17 @@ void follower(){
      auto a=f.step(e,0);CHECK(a.size()==1&&a[0].kind==Act::Pull&&a[0].to!=std::array<double,3>({1,2,3}));
      f.result(a[0],true,"",0);a=f.step(e,100);CHECK(a.empty());
      a=f.step(e,StreamWindowMs+1);CHECK(f.records().at(firstFact).state==Follower::Held);
+     int backs=0;for(auto& x:a)if(x.kind==Act::Back){++backs;CHECK(x.text.find("did not start here")!=std::string::npos&&x.row==firstFact);}
+     CHECK(backs==1);                                                                  // Sam was moved and the cutscene never began: put back, once
+     a=f.step(e,StreamWindowMs+500);CHECK(a.empty());
+    }
+    {   // the exact point of the plan rides on the pull (the retry's spot), one metre up like the ring spot
+     Follower f;auto h=heard(firstFact,2);h.plan.pos={7,8,9};f.hear(h,0);auto e=env();e.pos={900,900,0};e.probe=[](int){Probe p;p.here=Here::Absent;return p;};
+     auto a=f.step(e,0);CHECK(a.size()==1&&a[0].kind==Act::Pull&&a[0].exact==std::array<double,3>({7,8,10}));
+    }
+    {   // a hold with no move made before it (a guard) puts nobody back
+     Follower f;f.hear(heard(firstFact,2),0);auto e=env();e.pos={900,900,0};e.guard.room=true;e.probe=[](int){Probe p;p.here=Here::Absent;return p;};
+     auto a=f.step(e,0);for(auto& x:a)CHECK(x.kind!=Act::Back&&x.kind!=Act::Pull);
     }
     {   // a refused pull holds the record
      Follower f;f.hear(heard(firstFact,2),0);auto e=env();e.pos={900,900,0};e.probe=[](int){Probe p;p.here=Here::Absent;return p;};

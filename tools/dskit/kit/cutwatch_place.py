@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 PLAN = re.compile(r'plan for (\S+) .*said to the others at area (-?\d+) \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)')
-STATUS = re.compile(r'^CUTWATCH mode=(\S+) server_rule=(\S+) own=(\S+) metres=(\d+) short_s=(\d+) follow=(\d) guard=(.+?) fade=(\S+) covers=(\d+)', re.M)
+STATUS = re.compile(r'^CUTWATCH mode=(\S+) server_rule=(\S+) own=(\S+) metres=(\d+) short_s=(\d+) follow=(\d) guard=(.+?) fade=(\S+) covers=(\d+)(?: undone=(\d+) retried=(\d+) ground=(\d) undo=(\d))?', re.M)
 NEAR_M = 20.0
 FAR_EXTRA_M = 80.0
 DEFAULT_METRES = 120
@@ -37,7 +37,8 @@ def parse_status(log):
     found = None
     for m in STATUS.finditer(log):
         found = {'mode': m.group(1), 'server_rule': m.group(2), 'own': m.group(3), 'metres': int(m.group(4)), 'short_s': int(m.group(5)),
-                 'follow': m.group(6) == '1', 'guard': m.group(7), 'fade': m.group(8), 'covers': int(m.group(9))}
+                 'follow': m.group(6) == '1', 'guard': m.group(7), 'fade': m.group(8), 'covers': int(m.group(9)),
+                 'undone': int(m.group(10) or 0), 'retried': int(m.group(11) or 0), 'ground': m.group(12) != '0', 'undo': m.group(13) != '0'}
     return found
 
 
