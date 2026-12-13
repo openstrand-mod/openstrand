@@ -290,6 +290,25 @@ class Gunfire(unittest.TestCase):
         self.assertEqual(H.hostile_state(line.splitlines()[0])['why'], 'inside the start or finish zone')
         self.assertIsNone(H.hostile_state('nothing'))
 
+    def test_facing_east_and_the_target_outside_the_zone(self):
+        east = H.facing(H.GUN_EAST_HEADING)
+        self.assertEqual(east, [1.0, 0.0])
+        self.assertEqual(H.facing(0), [0.0, 1.0])   # heading 0 is north, as collide_smoke reads the forward row
+        start = [100.0, 200.0, 50.0]
+        ok, why = H.target_clear([120.0, 200.0, 50.0], start, 4)
+        self.assertTrue(ok and why == '')
+        ok, why = H.target_clear([104.5, 200.0, 50.0], start, 4)   # outside the radius but inside the margin
+        self.assertFalse(ok)
+        self.assertIn('inside the start zone', why)
+        self.assertIn('radius 4', why)
+        self.assertFalse(H.target_clear([100.0, 203.0, 99.0], start, 4)[0])
+        # s0 out of the zone and facing east: 4 m along the camera ray lands farther east, still clear
+        out = H.out_of_zone(start, 4)
+        cam = dict(at=[out[0], out[1], out[2] + 1.9], fwd=east + [0.0], frame=1)
+        self.assertTrue(H.target_clear(H.on_camera_ray(cam), start, 4)[0])
+        facing_west = dict(at=cam['at'], fwd=[-1.0, 0.0, 0.0], frame=1)   # the risk the heading removes
+        self.assertFalse(H.target_clear(H.on_camera_ray(facing_west, 12), start, 4)[0])
+
     def test_the_near_miss_lines(self):
         text = ("SHOTAIM not at a body: the nearest is 202, its axis 1.25 m from the camera ray (the ray's nearest point to it is 4.10 m along; a body counts within 0.30 m)\n"
                 "SHOTAIM not at a body: no body in the view (no rival drawn, or none between 1.00 and 120.00 m along the ray)\n")

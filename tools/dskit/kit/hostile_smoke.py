@@ -82,6 +82,8 @@ GUN_RAY_M = 4.0       # s1 stands this far along the camera ray (2.5 to 6 m keep
 GUN_HOLD_MS = 28000   # the first pad holds RMB (aim) this long: the camera is read, s1 placed and shown to s0, then it fires, camera unmoved
 GUN_RESERVE_MS = 3200 # the pad's reload, its wait and the aim's settling before the hold is steady
 GUN_OUT_M = 8.0      # s0 stands this far beyond the start zone's edge (the victim's gate drops hits inside it, and the aim is off there)
+GUN_EAST_HEADING = 90   # `puppet.ride place` heading in degrees from +y (north) toward +x (east): the forward row is (sin h, cos h), as collide_smoke reads it
+GUN_ZONE_MARGIN_M = 1.0   # s1's target must be this far outside the start zone's edge
 GUN_BODY_UP_M = 1.0   # the body's root this far under the camera ray's point: the ray meets the middle of the axis (root + 0.1 m to + 1.75 m)
 GUN_TARGET_M = 2.5
 ACCOUNTS = ('hostsam', 'visitsam')
@@ -241,6 +243,20 @@ def out_of_zone(start, radius, east_m=GUN_OUT_M):
 def in_zone(at, start, radius):
     """Whether a place (game axes) is inside the zone the mod calls safe (flat distance, as jobrunner's safeZone)."""
     return math.hypot(at[0] - start[0], at[1] - start[1]) <= radius
+
+
+def facing(heading_deg):
+    """The forward direction (x east, y north) of a `puppet.ride place` heading: row 1 of btprobe::basisOf, (sin h, cos h)."""
+    a = math.radians(heading_deg)
+    return [round(math.sin(a), 6), round(math.cos(a), 6)]
+
+
+def target_clear(at, start, radius, margin=GUN_ZONE_MARGIN_M):
+    """Whether s1's target is outside the start zone by MARGIN, and the sentence that says why not when it is not."""
+    d = math.hypot(at[0] - start[0], at[1] - start[1])
+    if d > radius + margin: return True, ''
+    return False, (f'the camera-ray target is {d:.1f} m from the start centre, inside the start zone (radius {radius} m, margin {margin} m): '
+                   's0 aims back toward the zone, where the aim is off and hits on s1 are refused')
 
 
 STATE_LINE = re.compile(r'^HOSTILE state: level (\w+), opted in (yes|no), hostile run (yes|no), running (yes|no), in world (yes|no), '
@@ -586,6 +602,11 @@ try:
         # Both well out of the start zone first: inside it the aim is off and a hit on him is refused (the zone's radius is the job's).
         out = out_of_zone(start, doc['start']['radius']); out1 = [out[0], out[1] + 2, out[2]]
         moved_out = [g.goto(0, *out), g.goto(1, *out1)]
+        # s0 faces east, away from the zone's centre (the zone is west of him): `place` at where he stands with that heading; the camera then
+        # looks east too, so the camera-ray target for s1 lands farther out, not back inside.
+        here0 = g.place(0)
+        if here0: ds(0, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in here0), str(GUN_EAST_HEADING)); time.sleep(3)
+        report['gunfire_faced_east'] = bool(here0)
         until(lambda: (hostile_state(g.log(0)[marks[0]:]) or {}).get('safe_zone') is False, 20, .5)
         clear = hostile_state(g.log(0)[marks[0]:]); report['gunfire_out_of_zone'] = dict(moved=moved_out, state=clear)
         check('gunfire_out_of_start_zone', all(moved_out) and bool(clear) and clear['safe_zone'] is False)
@@ -601,7 +622,10 @@ try:
         report['gunfire_camera'] = cam
         moved = False
         if cam:
-            at = on_camera_ray(cam); report['gunfire_target_in_zone'] = in_zone(at, start, doc['start']['radius']); report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray while aiming'
+            at = on_camera_ray(cam); clear_target, why = target_clear(at, start, doc['start']['radius'])
+            report['gunfire_target_in_zone'] = not clear_target; report['gunfire_target_in_zone_why'] = why
+            g.require('gunfire_target_outside_start_zone', clear_target)   # a hard stop with the sentence above in the report, not a silent drop
+            report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray while aiming'
             moved = g.goto(1, *at); time.sleep(6)   # his place reaches s0, and he stands
         report['gunfire_hold_left_s'] = round(GUN_HOLD_MS / 1000 - (time.monotonic() - held_at), 1)
         m = until(lambda: re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(0)[pad_mark:]), 60)
