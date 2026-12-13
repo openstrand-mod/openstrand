@@ -15,6 +15,7 @@
 #include "nametag.h"
 #include "gear.h"
 #include "looks.h"
+#include "charwire.h"
 #include "held.h"
 #include "gearlook.h"
 #include "carry_visual.h"
@@ -123,6 +124,7 @@ struct Settings {
     bool outfit=false;                   // with gear: how a player looks (looks.h) rides in front of the gear set, and is shown
     bool gearLooks=false;                // with gear: how each piece looks and the BB (gearlook.h) ride in front of the gear set, and are shown
     bool gear=false;                     // type 7: what a player wears (gear.h). Also: this porter's set is sent
+    bool characters=false;               // with gear: which character a player is (charwire.h) rides first in the gear blob, and is shown; this porter's pick is sent
     bool carry=false;                    // types 6 and 16: what a player carries and where each case sits
                                          // (carry_visual.h, carry_place.h). Also: this porter's are sent
 };
@@ -137,6 +139,7 @@ struct Shown {
     std::optional<held::Held> held;       // what that player holds in each hand (held.h): rides with the gear set
     std::optional<gearlook::Looks> gearLooks;   // how his gear looks and his BB (gearlook.h): rides with the gear set; none: nothing arrived
     std::optional<looks::Looks> outfit;   // how that player's Sam looks (suit colour, exos variation, cap, glasses): rides with the gear set
+    std::optional<uint8_t> character;     // the character that player chose (charwire.h, the table's id): rides first with the gear set; none: nothing arrived (drawn as Sam)
     std::optional<carry::Summary> carried;
     std::optional<std::vector<carryplace::Placed>> places;
 };
@@ -215,6 +218,9 @@ public:
     virtual bool helds(const std::optional<held::Held>&,uint64_t nowMs)=0;
     // This porter's gear looks and BB (gearlook.h), read whenever the gear is; they go with the next gear set when they have held still.
     virtual void gearLooks(const std::optional<gearlook::Looks>&,uint64_t nowMs){(void)nowMs;}
+    // This porter's character (charwire.h; the table's id, Sam's when nothing else is chosen): it goes first in the next gear set, and a
+    // change goes out at once with the set (the next `wears`). Nothing is sent without Settings::characters.
+    virtual void character(uint8_t id,uint64_t nowMs){(void)id;(void)nowMs;}
     virtual size_t carries(const std::optional<carry::Summary>&,const std::optional<std::vector<carryplace::Placed>>&,uint64_t nowMs)=0;
     virtual std::optional<std::array<double,3>> here() const=0;   // this porter (wire axes)
     virtual std::vector<Shown> frame(uint64_t nowMs)=0;

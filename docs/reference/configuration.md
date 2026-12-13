@@ -155,6 +155,22 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `others_weapon` | string | "" | With `others_gear`: where a weapon another player's set names hangs on his body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
 | `body_detail_metres` | integer 0..10000 | 30 | Beyond this distance bodies cast no shadow and run no cloth simulation; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_hide_metres` | integer 0..10000 | 0 | Beyond this distance bodies are hidden and shown as far players on the HUD; 0: never | [doc](features/others.md#bodies-far-away) |
+| `my_character` | string | `sam` | The character other players see for you, a key of the character table; an unknown, not offered or not allowed key is sent as Sam with one log line; `CHARACTER player <id>: <key> (id N)` in the log says what a player chose | [design](../design/character-choice.md#39-settings) |
+| `show_characters` | bool | true | See other players as the characters they chose; false draws everybody as Sam (for a weak PC) | [design](../design/character-choice.md#39-settings) |
+| `characters` | string | `all` | The server's allowed characters as the launcher writes them: `all`, `recommended`, `sam` or a comma list of keys; Sam is always allowed; a value that does not parse allows only Sam | [design](../design/character-choice.md#39-settings) |
+| `character_bodies` | integer 0..64 | 8 | How many other players are drawn as characters at once (the nearest); 0: no limit | [design](../design/character-choice.md#39-settings) |
+| `character_kinds` | integer 0..86 | 4 | How many different characters are loaded at once; 0: no limit | [design](../design/character-choice.md#39-settings) |
+| `character_metres` | integer 0..10000 | 80 | Beyond this distance a character player is drawn as Sam; 0: no limit | [design](../design/character-choice.md#39-settings) |
+| `character_hold_s` | integer 0..3600 | 10 | A body is not dropped for the budget sooner than this many seconds after it was shown | [design](../design/character-choice.md#39-settings) |
+| `character_stable_ms` | integer 0..60000 | 1000 | A changed pick takes effect after it has held this long | [design](../design/character-choice.md#39-settings) |
+| `character_load_ms` | integer 1000..600000 | 20000 | A body load that takes longer is given up (time this game is stopped does not count) | [design](../design/character-choice.md#39-settings) |
+| `character_retries` | integer 0..100 | 5 | Tries a world for a failed body; 0: never retry | [design](../design/character-choice.md#39-settings) |
+| `character_retry_s` | string | `60,120,300` | The waits in seconds between those tries: 1 to 16 numbers of 1..86400 separated by commas | [design](../design/character-choice.md#39-settings) |
+| `character_pose_wait_ms` | integer 0..60000 | 3000 | How long a body waits for its first pose before the player stays Sam | [design](../design/character-choice.md#39-settings) |
+| `character_force_ms` | integer 0..10000 | 100 | A forced model update when the game has not updated a character body for this long; 0: never forced | [design](../design/character-choice.md#39-settings) |
+| `character_latch_frames` | integer 1..30 | 10 | Frames of a body's own pose taken as its bind pose | [design](../design/character-choice.md#39-settings) |
+| `character_hide_s` | integer 0..3600 | 30 | A hidden player's character body is removed after this many seconds | [design](../design/character-choice.md#39-settings) |
+| `skeleton_backend` | `auto`, `handlers` or `animate` | `auto` | How a character body's joints are written | [design](../design/character-choice.md#39-settings) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |
 | `others_carts` | bool | false | The floating carriers other players tow, shown | [doc](features/vehicles.md#floating-carriers-in-group-play) |
