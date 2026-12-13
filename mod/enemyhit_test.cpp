@@ -662,6 +662,29 @@ void carrying(){
     s.life=500;c=carried(50,0,40,0,s);CHECK(!c.changed&&c.life==50&&c.stamina==40);       // unknown full amounts: left alone
     c=carried(std::numeric_limits<float>::quiet_NaN(),100,40,100,s);CHECK(std::isnan(c.life)&&c.stamina==Epsilon);
 }
+void following(){
+    // The authority says 800 / 200 permille of 1500 / 1500: the copy that stood at full is written to 1200 / 300, a raised word raises it.
+    Say s;s.key=1;s.life=800;s.stamina=200;
+    auto f=follow(s,en::Up,1500,1500,1500,1500);CHECK(f.write&&f.life==1200&&f.stamina==300);
+    s.life=1000;s.stamina=1000;f=follow(s,en::Up,1200,1500,300,1500);CHECK(f.write&&f.life==1500&&f.stamina==1500);   // regeneration raises (carried() would not)
+    f=follow(s,en::Up,1500,1500,1500,1500);CHECK(!f.write&&f.life==1500);                                              // already there: nothing written
+    s.life=800;f=follow(s,en::Up,1200.4f,1500,1500,1500);CHECK(!f.write&&f.life==1200.4f);                              // within the tolerance
+    f=follow(s,en::Up,1199.0f,1500,1500,1500);CHECK(f.write&&f.life==1200);                                              // beyond it
+    // not written on a copy that is down, asleep or dead, nor when the authority says it is down
+    for(uint8_t c:{en::Knocked,en::Fainted,en::Asleep,en::Dead}){f=follow(s,c,1500,1500,1500,1500);CHECK(!f.write);}
+    s.condition=en::Knocked;f=follow(s,en::Up,1500,1500,1500,1500);CHECK(!f.write);s.condition=en::Up;
+    // never at the floor: a word of 0 permille on either pool is the defeat, not a pool; a low word is clamped to the floor
+    s.life=0;f=follow(s,en::Up,1500,1500,1500,1500);CHECK(!f.write);s.life=800;
+    s.stamina=0;f=follow(s,en::Up,1500,1500,1500,1500);CHECK(!f.write);
+    s.life=1;s.stamina=1;f=follow(s,en::Up,1500,1500,1500,1500);CHECK(f.write&&std::fabs(f.life-1.5f)<1e-3f&&std::fabs(f.stamina-1.5f)<1e-3f);
+    s.life=1;f=follow(s,en::Up,1500,500,1500,1500);CHECK(f.life==FollowFloor);                                           // 0.5 clamps up to 1
+    s.life=2000;s.stamina=1000;f=follow(s,en::Up,100,1500,1500,1500);CHECK(f.life==1500);                                 // the wire's own clamp is the receiver's too
+    // unknown full amounts and non-finite pools are left alone
+    s.life=500;s.stamina=500;f=follow(s,en::Up,50,0,40,0);CHECK(!f.write&&f.life==50&&f.stamina==40);
+    f=follow(s,en::Up,std::numeric_limits<float>::quiet_NaN(),1500,1500,1500);CHECK(!f.write);
+    // the pin: three writes in a row that do not take turn the feature off; one that does clears the count
+    FollowPin p;p.note(false);p.note(false);CHECK(!p.off());p.note(true);p.note(false);p.note(false);CHECK(!p.off());p.note(false);CHECK(p.off());p.note(true);CHECK(p.off());
+}
 Hit nativeHit(uint64_t key,uint16_t attack=0x117){
     Hit h=hit(key,3,0);h.flags=FlagNative;Native& n=h.native;n.attackId=attack;n.joint=-1;n.reaction=1.5f;n.conscious=4.25f;
     n.posCm[0]=-123456;n.posCm[1]=7;n.posCm[2]=2147483647;n.normal[0]=32767;n.normal[1]=-32767;n.normal[2]=0;n.impulse[0]=-1;n.impulse[1]=2;n.impulse[2]=3;
@@ -715,7 +738,7 @@ void native(){
     CHECK(!parse("enemyhit tag 3 member 1 1 1 0 attack run","run")&&!parse("enemyhit tag 3 member 1 1 1 0 attack 117","run"));
 }
 int main(){
-    native();detecting();planning();carrying();threatOnly();able();parsing();
+    native();detecting();planning();carrying();following();threatOnly();able();parsing();
     container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();forged();admission();conditions();lastWordKept();engagement();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}

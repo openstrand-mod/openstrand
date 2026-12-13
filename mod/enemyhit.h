@@ -261,4 +261,22 @@ uint16_t permille(float value,float full);
 // never below Epsilon unless it was (the condition says the defeat, not the pools). changed: a pool moves.
 struct Carry {float life=0,stamina=0;bool changed=false;};
 Carry carried(float life,float full,float stamina,float fullStamina,const Say& said);
+// A copy this game follows (not its authority's) while its authority fights: the authority's word on its life and stamina is
+// written into the copy's pools so that every screen shows the same health (Stranded Together's VITALS: plain stores, clamped
+// to [FollowFloor, full], a field within FollowTolerance left alone). Not written when the copy here is down, asleep or dead,
+// when the authority says it is down or its life or stamina is at the floor (that is the condition's, not the pools'), or when a
+// full amount is unknown. Unlike carried(), the word may raise a pool (the authority's regeneration).
+constexpr float FollowFloor=1.0f,FollowTolerance=0.5f;
+struct Follow {float life=0,stamina=0;bool write=false;};
+Follow follow(const Say& said,uint8_t localCondition,float life,float full,float stamina,float fullStamina);
+// Whether the writes take: a write that reads back unlike what was written FollowStuckMax times in a row turns the feature off
+// (the pools are not where the layout says), a write that reads back right clears the count. Off stays off.
+constexpr unsigned FollowStuckMax=3;
+class FollowPin {
+public:
+    void note(bool took);
+    bool off() const {return off_;}
+private:
+    unsigned stuck_=0;bool off_=false;
+};
 }

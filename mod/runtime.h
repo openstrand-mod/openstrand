@@ -422,11 +422,17 @@ struct Runtime final {
     bool hitFromAuthority(uint64_t from,uint64_t key,uint64_t now);
     std::set<uint64_t> rosterIds();                       // the players this game shows or the relay lists near (this game's own id not included)
     void hitOwnership(uint64_t now);                      // who owns what, told to the receiver before any hit of the tick is judged
-    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
-    struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;};
+    struct HitCounters {uint64_t followed=0,followSkipped=0,said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
+    struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;uint64_t comp=0;};   // comp: the MULE damage component whose pools these are (0: the actor's own; a soldier's warrior component is not one)
     std::optional<Vitals> readVitals(uint64_t actor);   // nullopt: not live, removed (state 5) or unreadable
     void tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out);
     void localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore);
+    // A followed copy (group_enemy_vitals): its authority's word on its life and stamina written into the pools, so that every screen shows the
+    // same health (enemyhit.h follow). Not a hit by this game's player (hitSeen moves with it); a MULE's damage component only (soldiers: read only).
+    void followVitals(uint64_t key,uint64_t actor,const Vitals& v,uint64_t now);
+    // Lab: `authority mute SECONDS`: this game sends nothing to the relay (STEER and ACT) for that long, as a dropped link would, so the others see its
+    // authority go silent; 0 ends it.
+    uint64_t labMuteUntil=0;
     // A member this game's player just hit, or that lies: not claimed by him yet. Live 2026-12-02: the blow that killed a soldier
     // also raised its threat, so his game took it as it died and its own copy, still up, became the one that counts. After a
     // hit the member is left with its authority until that game's word on it (Say) came, HitHoldMs at most.

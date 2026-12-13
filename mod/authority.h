@@ -144,8 +144,10 @@ bool seen(const View&,const Vec3& place);
 bool ableOfFlags(uint16_t flags);
 // Lab: `authority [tag K] STAMP` prints each member's authority; `authority give tag K [member M] PLAYER|me|auto STAMP`
 // pins it (auto: unpinned). `authority able yes|no|auto STAMP` overrides whether this game's own Sam can be fought (auto:
-// from what the game knows), for tests; other games hear it too.
-struct Ask {bool able=false;int ableSet=-1;   // able: the verb; ableSet: 1 yes, 0 no, -1 auto
+// from what the game knows), for tests; other games hear it too. `authority mute SECONDS STAMP` (0..MuteMaxS): this game sends nothing to the
+// relay for that long, as a dropped link would, so the others find its members' authority silent (StaleMs); 0 ends it.
+constexpr unsigned MuteMaxS=600;
+struct Ask {bool able=false;int ableSet=-1;int muteS=-1;   // able: the verb; ableSet: 1 yes, 0 no, -1 auto; muteS: the mute's seconds, -1 not a mute
     bool give=false;std::optional<uint32_t> tag;std::optional<unsigned> member;bool me=false;uint64_t player=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 }

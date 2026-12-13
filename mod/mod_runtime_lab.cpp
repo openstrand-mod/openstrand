@@ -260,7 +260,9 @@ namespace mod_runtime {
                     break;}
                 case Lab::Authority:{
                 if(auto au=mod::authority::parse(text,mod::runStamp())){
-                    if(au->able)runAble(*au);
+                    if(au->muteS>=0){labMuteUntil=au->muteS?mod::nowMs()+uint64_t(au->muteS)*1000:0;
+                        note(au->muteS?("AUTHORITY mute: nothing is sent to the relay for "+std::to_string(au->muteS)+" s (lab)\n").c_str():"AUTHORITY mute ended (lab)\n");}
+                    else if(au->able)runAble(*au);
 #ifndef MOD_FAKE_NETWORK
                     else runAuthority(*au);
 #endif

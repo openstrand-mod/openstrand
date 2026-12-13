@@ -1805,6 +1805,20 @@ test = "Developer test: a hand-written `mod.json` with `group_enemies`, `group_e
 needs = "two-pcs"
 
 [[feature]]
+id = "group-enemy-vitals"
+name = "A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out"
+pillar = "both"
+area = "enemies"
+keys = ["group_enemy_vitals"]
+status = "In development"
+status_note = "built and tested without a game"
+record = "docs/VERIFICATION.md#the-same-mule-health-on-every-screen-group_enemy_vitals"
+next = "live-test"
+task = "Two copies at one MULE: hurt it, read the health in both games during the fight, then silence the authority's game and read the health in the other."
+test = "Developer test: two players in group play at one MULE camp (the lab verb `authority mute` silences a game). Do: hit a MULE with one player, watch its health bar in the other game, then make the first game go silent. Expect: both games show the same health during the fight and the MULE does not go back to full health when the other game takes it over."
+needs = "two-pcs"
+
+[[feature]]
 id = "group-enemy-perceive"
 name = "Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (stage 1: no aim, turn or walk yet)"
 pillar = "both"

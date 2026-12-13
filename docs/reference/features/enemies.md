@@ -291,6 +291,28 @@ porter whose resource does not is never given a node.
 the driver on a fake pool (the release order, the guard, a guard still writing while a remove is due, refusals) and the bucket on fake
 memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static).
 
+## The same MULE health on every screen (group_enemy_vitals)
+
+Configuration: `group_enemy_vitals` (on by default, inert without `group_enemy_authority`). Status: In development ([STATUS.md](../../../STATUS.md#group-enemy-vitals)).
+Reference for contributors. The design is Stranded Together's VITALS (TrollTaylor, with their permission); the transport is the condition the authority already says.
+
+- **Who sends.** Only a member's authority. Its game says each member's condition, life and stamina (permille of full) in the ACT payload
+  (`enemyhit.h` Say, a change at once, every 500 ms otherwise), to the games that follow a copy. No new message.
+- **What a follower does.** `enemyhit::follow` turns the latest word (not older than 3 s) into the pools of a copy it does not run: life and
+  conscious pool of the MULE damage component (`+0x1EC`, `+0x1F0`) and the actor's, clamped to [1, full], a pool within 0.5 of the word left
+  alone, the value raised as well as lowered (regeneration). Nothing is written to a copy that is down, asleep or dead, when the authority says
+  it is down or a pool of it is at the floor (that is the condition's), while a hit of this game's player on the copy is not yet acked, or to a
+  soldier (its warrior damage component has another vtable: read only). The write moves `hitSeen`, so this game's player is not credited with a
+  hit; `localHit`'s restore puts back the same word. The sleep gauge (`+0x1F4`) is not sent.
+- **Hand-over.** A new authority starts from the old one's last word (`Conditions::lastWord`, kept up to 60 s until the next authority speaks,
+  the member is forgotten or reset), not the word the 3 s age limit has just dropped.
+- **Failure.** A write that does not read back in the component three times in a row turns `group_enemy_vitals` off (`ENEMYHIT vitals off: ...`); the rest of the enemy sync goes on.
+- **Lab.** `authority mute SECONDS STAMP` makes this game send nothing to the relay (STEER, ACT) for that long: its members' authority goes silent for the
+  others (`authority.h` StaleMs); 0 ends it. `ENEMYHIT followed key K from P life a -> b of F stamina c -> d of G` per write (first 8, then every 200th);
+  the `AUTHORITY` rows carry each copy's `life`/`stamina` now/full.
+- **Tests.** `enemyhit_test.cpp` (follow, FollowPin, lastWord; mutants FOLLOW_DOWN, FOLLOW_FLOOR, FOLLOW_CLAMP, FOLLOW_TOLERANCE, FOLLOW_PIN, LAST_WORD_GATED,
+  LAST_WORD_FOREVER, CARRY_RAISE), `authority_test.cpp` (the mute verb; mutant MUTE_RANGE). No run in a game yet.
+
 ## Corpses (group_corpses, group_corpse_apply)
 
 Configuration: `group_corpses` (on by default, acts with `group_enemies`), `group_corpse_apply` (off by default). Status: In development, built and
