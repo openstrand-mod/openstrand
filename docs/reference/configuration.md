@@ -149,6 +149,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |
 | `partner_skeleton` | bool | true (false without `partner_animation`) | Each other player's whole final skeleton pose, sent in his animation sample and written over his body's joints; requires `partner_animation` | [doc](features/others.md#other-players-skeletons) |
+| `skeleton_backend` | auto, handlers, animate | auto | How a body without pose handlers is posed with `partner_skeleton`: auto uses the body's pose handlers where it has them and the animate hook otherwise; handlers never installs the hook; animate uses the hook for every body | [doc](features/others.md#other-players-skeletons) |
+| `animpose_slots` | integer 1..512 | 64 | Bodies the animate hook can pose at once; a body past the table keeps its own controls (counted in the log) | [doc](features/others.md#other-players-skeletons) |
+| `character_force_ms` | integer 10..5000 | 100 | A body the game has not animated for this long is updated by the mod, only while the porter is not loading or in a cutscene | [doc](features/others.md#other-players-skeletons) |
 | `partner_shout_voice` | integer 0..15 | 0 | Which of the body's sentence containers a group shout plays | [doc](features/signals.md) |
 | `passenger_key` | integer 0..254 | 74 (J) | Next to another player's vehicle (with `others_vehicles`), gets on and off; 0: off | [doc](features/vehicles.md) |
 | `others_carry` | integer 0..32 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |

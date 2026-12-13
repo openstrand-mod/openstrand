@@ -15992,3 +15992,23 @@ branch. Status: built into mod.dll (`loginticket.cpp`, names in `gamelayout.h` `
 | 0x3ede370 | the Steam login manager's vtable; slot +0x50 = 0x3471590 | pinned; the hook checks it before it reads the manager |
 | 0x3471590 | the manager's ticket ask: sets state 2 (+0x38) at 0x34715d4, stores the request's handle at +0x764 at 0x347161a (after the request returns) | prologue and both stores pinned |
 | 0x3471534 | the handler's `mov byte [rbx+0x38],3` | pinned |
+
+## SkinnedModel animate hook (from Stranded Together)
+
+Addresses taken from Stranded Together (TrollTaylor/stranded-together@781ee2a, native/mod/real_body.cpp, docs/real-partner-body.md section 3). Same ds.exe: their VA
+minus 0x140000000 is our RVA. Checked 2026-12-13 against the build's bytes and the code atlas (`code.py func`, `callers`, `vtable`, `c`); nothing here has been
+detoured in a running game from this branch. Status: `mod/animpose.{h,cpp}`; every site below is pinned by its bytes (`animpose::pins()`, `verifyPins`).
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x23aa540 | `SkinnedModel` animate `(model, dt)`: stack frame 0xf0 (plus a 64 KB alloca probe), builds the pose being made; first 14 bytes `40 55 48 81 ec f0 00 00 00 48 8d 6c 24 20` (push rbp; sub rsp,0xf0; lea rbp,[rsp+0x20]) are whole instructions, none rip-relative | detoured (Rax12 over 14 bytes, trampoline in the arena); 24 prologue bytes pinned |
+| 0x23aa83a | animate's tail: `mov rcx,rdi; call 0x1d8aa20; cmp dword [rbx+0x338],0; je; lea r8,[rbx+0x2e0]; mov rcx,rdi; lea rdx,[rbx+0x308]; call 0x1d8a660` (rdi = the pose, rbx = the model) | 35 bytes pinned; both call targets checked by value |
+| 0x1d8aa20 | pose -> model matrices (state 4), called by the detour for the pose it wrote | prologue pinned |
+| 0x1d8a660 | `(pose, bone boxes = model+0x308, aabb = model+0x2e0)`, only when `[model+0x338] != 0` | prologue pinned |
+| 0x239d890 | forced model update `(model)`: flips the pose index under the SRW lock at +0x3a8, resets, `animate(model, 0)`, cloth, commit; the game calls it for photo mode and teleports | prologue pinned; called from the game thread only, only for a registered model whose vtable and entity are checked first |
+| 0x3d0adb8 | `SkinnedModel` vtable (`vtbl<SkinnedModel>`): slot 0 = 0x23a0950, +0x70 = 0x23a0740 | both slots checked by value |
+| 0x23a0740 | vtable +0x70, the current pose: `model + 0x170 + [model+0x250] * 0x70` | prologue pinned |
+
+SkinnedModel fields used: +0x48 entity, +0x170 two poses of 0x70 bytes, +0x250 index (0 or 1), +0x2e0 aabb, +0x308 bone boxes, +0x338 bounds on. Pose: +0x20 skeleton,
++0x28 state (4 = model matrices done), +0x30/+0x38 local joints begin/end (0x30 bytes each: quaternion xyzw, translation xyz w, scale xyz w), +0x40/+0x48 model matrices
+begin/end (0x40 each). Our own earlier reads (`poseShape`: model +0x190 + 0x70 * idx = the skeleton, +0x1a0 = the local joints) are the same fields.

@@ -398,6 +398,9 @@ struct Runtime final {
     void skeletonSay(uint64_t porter,ds::Animation& mine,uint64_t now);
     void skeletonShow(uint64_t now);
     void skeletonDrop();
+    bool skeletonAnimRegister(uint64_t player,uint64_t entity,uint64_t& animModel,uint64_t& animEntity,uint64_t& tryAt,uint64_t now);
+    void skeletonAnimDrop(uint64_t model);   // a model out of the animate hook's table (animpose.h), drained; one that is not yet is asked again each tick
+    bool skelAwake=true;                     // the porter is not loading or in a cutscene: the animate hook may force a body's update
     void skeletonRetry(uint64_t now);
     bool skeletonLeft() const;
     uint64_t crowdSelf=0;                       // this player's id among the others (crowdStart)
