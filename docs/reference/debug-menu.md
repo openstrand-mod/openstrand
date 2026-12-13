@@ -154,7 +154,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
   - Verbs: `spectate ID`, `spectate stop`, `stop`, `orbit DX DY`
   - In menu: Players: `stop` only (selecting a relay ID needs a picker).
 - `puppet.map`
-  - Verbs: `kind N`, `hudkind N`, `hudicon N/off`, `hudicons`, `hudnames N`, `aimcam` (the shot aim's camera: place, forward and frame as an `AIMCAM` line), `clear`, `ring METRES COUNT`
+  - Verbs: `kind N`, `hudkind N`, `hudicon N/off`, `hudicons`, `hudnames N`, `clear`, `ring METRES COUNT`
   - In menu: Group features, Diagnostics.
 - `puppet.pins`
   - Verbs: `kind N`, `place X Y Z GROUP POINT`, `remove GROUP`

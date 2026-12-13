@@ -51,7 +51,10 @@ void Runtime::tickShots(uint64_t now){
 #endif
              double fwd[3]={};
              if(got&&mod::shotaim::forward(cam.rot,fwd)){
-                 camera=true;av.t=st.aimFrameAt;for(int k=0;k<3;++k){av.cam.at[k]=cam.at[size_t(k)];av.cam.fwd[k]=fwd[k];}
+                 camera=true;
+                 {static uint64_t camLoggedAt=0;   // one line a second while the aim has a camera: the lab reads where the player looks (the placement of a rival in the smoke)
+                  if(now>=camLoggedAt+1000){camLoggedAt=now;char b[240];std::snprintf(b,sizeof b,"SHOTAIM camera at %.3f %.3f %.3f fwd %.4f %.4f %.4f frame %llu\n",cam.at[0],cam.at[1],cam.at[2],fwd[0],fwd[1],fwd[2],(unsigned long long)cam.frame);note(b);}}
+                 av.t=st.aimFrameAt;for(int k=0;k<3;++k){av.cam.at[k]=cam.at[size_t(k)];av.cam.fwd[k]=fwd[k];}
                  for(uint64_t id:jobGlue->rivalIds()){
                      const uint64_t body=otherBodies->entity(id);uint64_t flags=0;
                      if(!body||!sampler->read(body+mod::gear::Flags,&flags,8)||!(flags&mod::gear::FlagVisible))continue;
