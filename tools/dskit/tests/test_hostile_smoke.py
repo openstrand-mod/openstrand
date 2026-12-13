@@ -214,7 +214,7 @@ class Gunfire(unittest.TestCase):
         self.assertNotIn('gunfire', H.parts({'HOSTILE_PARTS': 'all'}))
         self.assertEqual(H.parts({'HOSTILE_PARTS': 'gunfire'}), ('shove', 'gunfire'))
         self.assertEqual(H.parts({'HOSTILE_PARTS': 'score gunfire'}), ('shove', 'score', 'gunfire'))
-        self.assertFalse(H.served(('shove', 'gunfire')))
+        self.assertTrue(H.served(('shove', 'gunfire')))   # the mod's level is the server's rule, read from its policy (needs online_server)
 
     def test_the_aim_lines_are_read(self):
         rows = H.aim_lines(self.AIM)
@@ -254,7 +254,7 @@ class Gunfire(unittest.TestCase):
     def test_the_plan_names_the_part(self):
         plan = json.loads(run('x', '--dry', HOSTILE_PARTS='gunfire').stdout)
         self.assertEqual(plan['parts'], ['shove', 'gunfire'])
-        self.assertIsNone(plan['pvp'])
+        self.assertEqual(plan['pvp'], H.PVP)
 
 
 class FakeGames:

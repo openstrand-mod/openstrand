@@ -17,6 +17,15 @@ bool active(const Gate& g){
     return g.optedIn&&g.hostileRun&&g.running&&g.inWorld&&!g.down&&!g.safeZone;
 #endif
 }
+const char* why(const Gate& g){
+    if(g.level!=hostiledmg::Level::Full)return "the damage level here is stamina (the server's rule or this player's consent)";
+    if(!g.optedIn)return "hostile mode is off for this player";
+    if(!g.hostileRun)return "the loaded job is not a hostile race";
+    if(!g.running)return "the race is not under way";
+    if(!g.inWorld)return "not in the world (loading or an event)";
+    if(g.down)return "this player is down";
+    if(g.safeZone)return "inside the start or finish zone";
+    return "";}
 bool forward(const std::array<float,9>& r,double (&out)[3]){
     double n=0;
     for(int k=0;k<3;++k){const double v=r[size_t(3+k)];if(!std::isfinite(v))return false;out[k]=v;n+=v*v;}

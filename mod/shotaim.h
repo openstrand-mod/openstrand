@@ -42,6 +42,8 @@ Out aim(const Round&,const Camera&,const std::vector<Body>&,double radius=Radius
 // up and out of the start and finish zones.
 struct Gate {bool optedIn=false,hostileRun=false,running=false,inWorld=false,down=false,safeZone=false;hostiledmg::Level level=hostiledmg::Level::Stamina;};
 bool active(const Gate&);
+// The first reason the aim is off ("" when it is on), in the order active() tests them: for the log.
+const char* why(const Gate&);
 // The camera's forward (row 1 of its rotation, the game's second row as for a body) as a unit vector; false when the rows are not a rotation.
 bool forward(const std::array<float,9>& rows,double (&out)[3]);
 }

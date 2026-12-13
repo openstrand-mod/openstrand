@@ -59,6 +59,15 @@ void gate(){
     CHECK(!off([](Gate& x){x.optedIn=false;})&&!off([](Gate& x){x.hostileRun=false;})&&!off([](Gate& x){x.running=false;})&&!off([](Gate& x){x.inWorld=false;}));
     CHECK(!off([](Gate& x){x.down=true;})&&!off([](Gate& x){x.safeZone=true;}));
     CHECK(!off([](Gate& x){x.level=mod::hostiledmg::Level::Stamina;}));               // stamina only: gunfire costs nothing, so nothing is bent
+    {Gate x=g;CHECK(std::string(why(x)).empty());
+     x.level=mod::hostiledmg::Level::Stamina;CHECK(std::string(why(x)).find("stamina")!=std::string::npos);
+     x=g;x.optedIn=false;CHECK(std::string(why(x)).find("off for this player")!=std::string::npos);
+     x=g;x.hostileRun=false;CHECK(std::string(why(x)).find("not a hostile race")!=std::string::npos);
+     x=g;x.running=false;CHECK(std::string(why(x)).find("not under way")!=std::string::npos);
+     x=g;x.inWorld=false;CHECK(std::string(why(x)).find("not in the world")!=std::string::npos);
+     x=g;x.down=true;CHECK(std::string(why(x)).find("down")!=std::string::npos);
+     x=g;x.safeZone=true;CHECK(std::string(why(x)).find("zone")!=std::string::npos);
+     CHECK(!std::string(why(Gate{})).empty());}
     CHECK(!active(Gate{}));                                                            // ordinary play
 }
 void camera(){
