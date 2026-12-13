@@ -27,6 +27,15 @@ bool hitIsSams(const double (&h)[3],const double (&c)[3]){
     double d=0;
     for(int i=0;i<3;++i){if(!std::isfinite(h[i])||!std::isfinite(c[i]))return false;d+=(h[i]-c[i])*(h[i]-c[i]);}
     return d<=SamRadiusM*SamRadiusM;}
+std::optional<float> bloodAfter(float value,float maximum,float loss){
+    if(!std::isfinite(value)||!std::isfinite(maximum)||!std::isfinite(loss)||!(maximum>0)||maximum>1e6f||!(value>0)||value>maximum||!(loss>0))return std::nullopt;
+#ifndef MUTANT_HOSTILEDMG_BLOOD_FLOOR
+    const float floor=BloodFloorShare*maximum;if(!(value>floor))return std::nullopt;
+    const float v=value-loss;return v<floor?floor:v;
+#else
+    const float v=value-loss;return v>0.01f?v:0.01f;   // the mutant: no floor but the setter's own
+#endif
+}
 float Budget::take(double now,float amount,float limit){
     if(!(amount>0))return 0;
     if(!std::isfinite(limit)||limit<=0)limit=BudgetPerWindow;
@@ -66,6 +75,15 @@ Out decide(const In& in,Budget& b,double now){
     if(!std::isfinite(in.amount)||!(in.amount>0)){
 #ifndef MUTANT_HOSTILEDMG_NO_AMOUNT
         float cap=in.facts.hitCap;if(!std::isfinite(cap)||cap<=0)cap=AmountCap;
+        // hostile_round_blood: this much blood on top of the game's own effect, within the cap and the budget; 0: the game's own effect only
+#ifndef MUTANT_HOSTILEDMG_ROUND_BLOOD
+        const float rb=std::isfinite(in.facts.roundBlood)&&in.facts.roundBlood>0?(in.facts.roundBlood>cap?cap:in.facts.roundBlood):0;
+#else
+        const float rb=std::isfinite(in.facts.roundBlood)&&in.facts.roundBlood>0?in.facts.roundBlood:0;   // the mutant: no cap
+#endif
+        if(rb>0){const float got=b.take(now,rb,in.facts.budget);
+            if(got>0){o.verdict=Verdict::keep;o.blood=got;o.reason=ReasonNoAmount;o.why="lands (the game's own amount, and blood)";return o;}
+            o.reason=ReasonBudget;o.why="nothing left in the budget";return o;}
         if(b.take(now,cap/10,in.facts.budget)>0){o.verdict=Verdict::keep;o.reason=ReasonNoAmount;o.why="lands (the game's own amount)";return o;}
         o.reason=ReasonBudget;o.why="nothing left in the budget";return o;
 #endif

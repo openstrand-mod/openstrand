@@ -1761,6 +1761,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="hostile_damage")pick(p.hostileDamage,{"stamina","full"});
     else if(key=="hostile_hit_cap")number(p.hostileHitCap,1,1000);
     else if(key=="hostile_budget")number(p.hostileBudget,1,10000);
+    else if(key=="hostile_round_blood")number(p.hostileRoundBlood,0,1000);
     else if(key=="challenges")pick(p.challenges,{"everyone","members","owner","nobody"});
     else if(key=="import")pick(p.importWho,{"everyone","members","owner","nobody"});
     else if(key=="import_cost")pick(p.importCost,{"free","materials"});
@@ -1800,7 +1801,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="player_burst")number(p.playerBurst,1,100000);
     else if(key=="new_accounts")number(p.newAccounts,0,int64_t(MaxAccounts));
     else if(key=="account_window")number(p.accountWindow,1,604800);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_finish, cutscene_skip, cutscene_watch, story_early_finish, play_style, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window, hostile_damage, hostile_hit_cap, hostile_budget, story_lead)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_finish, cutscene_skip, cutscene_watch, story_early_finish, play_style, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window, hostile_damage, hostile_hit_cap, hostile_budget, hostile_round_blood, story_lead)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
@@ -1808,7 +1809,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"together",p.together},{"test_mode",p.testMode},
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
-             {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},{"hostile_damage",p.hostileDamage},{"hostile_hit_cap",std::to_string(p.hostileHitCap)},{"hostile_budget",std::to_string(p.hostileBudget)},
+             {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},{"hostile_damage",p.hostileDamage},{"hostile_hit_cap",std::to_string(p.hostileHitCap)},{"hostile_budget",std::to_string(p.hostileBudget)},{"hostile_round_blood",std::to_string(p.hostileRoundBlood)},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
              {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead}};
 }

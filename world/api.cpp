@@ -68,6 +68,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="hostile_damage")return value=="full"?"Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.":
                                   "Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.";
     if(key=="hostile_hit_cap")return "Under full hostile damage, one hit takes at most "+value+" of a player's blood.";
+    if(key=="hostile_round_blood")return value=="0"?"A round that lands under full hostile damage does only what the game itself does.":"Under full hostile damage, each round that lands on a player takes "+value+" blood from him on top of what the game does (within the hit cap and the per-second budget, never below a fifth of his blood).";
     if(key=="hostile_budget")return "Under full hostile damage, all hits on one player together take at most "+value+" of his blood in a second.";
     if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
     if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";

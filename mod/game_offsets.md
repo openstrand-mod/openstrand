@@ -9079,6 +9079,7 @@ For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 1330058
   **not done**. No export ends a catch for the porter; the catcher's end message with reason `0x073933db` ended the
   fight and the porter voided out (2026-11-14, "Real captures"). So the mod gives a caught porter blood and does not
   pull him free in this implementation. See "Assisting the BT struggle" for the later bounded progress assist.
+- **Used for hostile damage:** `hostile_round_blood` lowers the local porter's blood through this setter (mode 0, noStat 0, value kept above a fifth of the maximum, so never the zero path) from `mod_runtime_shots.cpp`; not run live. The game's own down threshold is not read.
 - **Unknown, for the live check:** whether a porter who is down (death state 9, or a MULE knock-out) keeps blood given
   while down and gets up sooner, or the game sets it again; whether the setter's config bits are set in some state.
 

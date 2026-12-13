@@ -32,8 +32,21 @@ void Runtime::tickShots(uint64_t now){
     ss::setCapture(online);
     // Hostile mode's facts for the damage filter on our Sam: the filter drops every replayed hit unless hostile mode is on here.
     {mod::hostiledmg::Facts f;bool on=false;
-     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;}
-     ss::setHostile(on,f);}
+     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;f.roundBlood=h.roundBlood;}
+     ss::setHostile(on,f);
+     // hostile_round_blood: the blood the filter promised for rounds that landed (its worker thread cannot call the game), taken off this player's own blood
+     // here on the game thread through the game's own blood setter (rescue.h), only in an active full run and never below a fifth of his blood.
+     const float loss=ss::takePendingBlood();
+     if(loss>0){
+         mod::shotaim::Gate g;g.optedIn=f.optedIn;g.hostileRun=f.hostileRun;g.running=f.running;g.inWorld=f.inWorld;g.down=f.down;g.safeZone=f.safeZone;g.level=f.level;
+         const bool play=cache.available&&!cache.gated&&!inEvent;
+         if(on&&mod::shotaim::active(g)&&play&&anchor.entity&&rescueReady()){
+             const uint64_t status=rescueApi->status(anchor.entity);float v=0,m=0;
+             if(status&&rescueApi->read(status,v,m)){
+                 if(const auto nv=mod::hostiledmg::bloodAfter(v,m,loss)){
+                     const bool ok=rescueApi->set(status,*nv);++st.bloodTaken;
+                     if(st.bloodTaken<=12){char b[200];std::snprintf(b,sizeof b,"HOSTILE round blood: %.1f -> %.1f (rounds took %.1f%s)\n",double(v),double(*nv),double(loss),ok?"":"; the game's setter refused");note(b);}}
+                 else ++st.bloodSkipped;}}}}
     // The aim at other players' bodies (shotaim.h): the camera and the bodies of the runners who can be hurt, published every tick while this
     // player's hostile run with full damage is under way (else withdrawn: ordinary play and co-op gunfire are never bent).
     {ss::AimView av;av.maxDegrees=double(config.hostileAimDegrees);bool want=false;size_t bodies=0;bool camera=false;

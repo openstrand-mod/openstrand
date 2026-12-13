@@ -281,7 +281,7 @@ Host-facing. The launcher exposes all of them in **Server owner** (a list of the
 | `voice` | Proximity voice on the relay | Server owner (list and value) | host |
 | `travel`, `travel_cases`, `travel_cooldown` | Fast travel to another player | Server owner (list and value) | host |
 | `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board` | Who publishes jobs and what jobs may do | Server owner (list and value) | host |
-| `hostile`, `friendly_fire`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` | Hostile mode, its protection of friends and how hard players can hurt each other | Server owner (list and value) | host |
+| `hostile`, `friendly_fire`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget`, `hostile_round_blood` | Hostile mode, its protection of friends and how hard players can hurt each other | Server owner (list and value) | host |
 
 Not in the launcher, and not meant to be: the server program's command-line options (`--relay-players`, `--broadcast-near`, `--limit-loopback`, `--no-ip-limits`, the owner key file, the linking options). The launcher starts its own server with the options it needs; a rented server is set up with `deploy/vps`.
 

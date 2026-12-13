@@ -61,6 +61,15 @@ The game's own effect of that round then applies. Seven such rounds reached the 
 Together's runs saw the same rounds cost stamina, which recharges. Whether a round costs blood at all is therefore unproven here. The
 `hostile_hit_cap` cap cannot bound a round whose amount is 0.
 
+Round blood (server rule `hostile_round_blood`, `0..1000`, default `0`; In development, not run live): when it is above 0 and a round with amount 0
+lands on a player in an active `full` hostile run, his own game lowers his blood by that much on top of the game's own effect. The filter on
+the game's damage thread only counts the blood (at most `hostile_hit_cap` a round, and all rounds together within `hostile_budget` a second); the game
+thread then sets the blood through the game's own blood setter (the one group rescue uses), only while hostile mode, the opt-in and the `full` level
+hold. The blood never goes below a fifth of his maximum: the game's own down threshold is not read, so the mod stays clear of it and the game's own
+down rule is left as the game has it. A reading that is not a blood gauge changes nothing. Rounds that carry their own amount are capped as before and
+take no extra blood. The log has `HOSTILE round blood: BEFORE -> AFTER (rounds took N)` for the first twelve changes. Unproven: that the setter's write
+shows in the game's blood bar, and that a lowered value is not set back by the game.
+
 ## Shots at other players
 
 The game aims a round at the place its camera ray (the reticle) first hits and fires it from the muzzle toward there. The bodies drawn for

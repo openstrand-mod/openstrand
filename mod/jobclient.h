@@ -23,7 +23,7 @@ struct Request { std::string tag,method,path,body; };    // path below the serve
 struct Answer { int status=0;std::string body; };         // status 0: no answer
 // The server's job policy (GET jobs "policy").
 struct Policy { std::string jobs="everyone";jobs::Tier actions=jobs::Tier::Boss;bool saves=false,fallback=false,board=true,hostile=false;
-    hostiledmg::Level damage=hostiledmg::Level::Stamina;float hitCap=hostiledmg::AmountCap,budget=hostiledmg::BudgetPerWindow; };   // hostile, damage, hitCap, budget: the server's `hostile`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` (an older server says none of the last three: stamina)
+    hostiledmg::Level damage=hostiledmg::Level::Stamina;float hitCap=hostiledmg::AmountCap,budget=hostiledmg::BudgetPerWindow,roundBlood=0; };   // hostile, damage, hitCap, budget: the server's `hostile`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` (an older server says none of the last three: stamina)
 std::optional<Policy> policyOf(const std::string& body);
 // The facts the gates use, with the server's policy over the config's when the server said it.
 void apply(const std::optional<Policy>&,jobaction::Facts&);

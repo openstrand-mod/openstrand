@@ -455,7 +455,7 @@ static void hostileRuns(){
     const auto pub=s.publish(doc,a);auto start=[&](const std::string& tok,int64_t team,const char* mode="hostile"){auto v=pub;v.set("mode",mode);v.set("team",team);return s.call("POST","job-run-start",v,tok);};
     CHECK(json::parse(s.call("GET","jobs").body).get("policy").get("hostile").string()=="off");
     CHECK(start(a,55).status==403);                                   // the policy is off
-    {auto pol=json::parse(s.call("GET","jobs").body).get("policy");CHECK(pol.get("hostile_damage").string()=="stamina"&&pol.get("hostile_hit_cap").integer()==100&&pol.get("hostile_budget").integer()==150);}   // the level and caps a player is told
+    {auto pol=json::parse(s.call("GET","jobs").body).get("policy");CHECK(pol.get("hostile_damage").string()=="stamina"&&pol.get("hostile_hit_cap").integer()==100&&pol.get("hostile_budget").integer()==150&&pol.get("hostile_round_blood").integer()==0);}   // the level and caps a player is told
     s.policy("hostile=on");CHECK(json::parse(s.call("GET","jobs").body).get("policy").get("hostile").string()=="on");
     s.policy("hostile_damage=full");s.policy("hostile_hit_cap=40");{auto pol=json::parse(s.call("GET","jobs").body).get("policy");CHECK(pol.get("hostile_damage").string()=="full"&&pol.get("hostile_hit_cap").integer()==40);}
     s.policy("hostile_damage=stamina");s.policy("hostile_hit_cap=100");

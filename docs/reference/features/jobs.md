@@ -1327,7 +1327,7 @@ Off by default at every layer. A shove lands only when every gate below passes.
 | The job | `hostile` among its `modes` (never a default) | not listed |
 | The server | policy `hostile` (`on`, `off`), in every preset | `off` |
 | The server | policy `friendly_fire`: shoves between friends | `off` |
-| The server | policy `hostile_damage` (`stamina`, `full`) and the caps `hostile_hit_cap`, `hostile_budget` | `stamina` |
+| The server | policy `hostile_damage` (`stamina`, `full`) and the caps `hostile_hit_cap`, `hostile_budget`, `hostile_round_blood` | `stamina` |
 | The shoved player's game | config `hostile` (also off in test mode); with `job_token`, the server's `hostile` too | off |
 | The shoved player's game | config `hostile_damage`: the level this player opted in to; a server above it switches his hostile mode off | `stamina` |
 | The run | loaded in mode `hostile`, started together (a convoy id), under way | |
@@ -1430,7 +1430,7 @@ are not left out of the near cap in a crowd (his choice of who he is shown still
 
 ### The server
 
-`GET …/coop/jobs` `policy` has `hostile`, `hostile_damage`, `hostile_hit_cap` and `hostile_budget`. `job-run-start` with mode `hostile` is refused (403) while `hostile` is off,
+`GET …/coop/jobs` `policy` has `hostile`, `hostile_damage`, `hostile_hit_cap`, `hostile_budget` and `hostile_round_blood`. `job-run-start` with mode `hostile` is refused (403) while `hostile` is off,
 for a job without that mode, and without a convoy id (a hostile race starts together). The run is refereed and ranked
 as a race; `GET jobs?mode=hostile` lists the jobs with the mode.
 

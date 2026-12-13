@@ -70,7 +70,7 @@ struct Facts {
     bool inWorld=false;     // a pose, no loading screen, cutscene or other event
     bool down=false;        // down, caught by BTs or dead
     hostiledmg::Level damage=hostiledmg::Level::Stamina;   // the server's hostile_damage that applies to this player (his consent covers it)
-    float hitCap=hostiledmg::AmountCap,budget=hostiledmg::BudgetPerWindow;   // the server's hostile_hit_cap, hostile_budget
+    float hitCap=hostiledmg::AmountCap,budget=hostiledmg::BudgetPerWindow,roundBlood=0;   // the server's hostile_hit_cap, hostile_budget
 };
 // The shoved runner's game's decision. accept: "" when the shove lands now (then it is remembered and the immunity
 // starts), else why not. A shove lands at most once (by sender and serial), never during the immunity, never in a safe

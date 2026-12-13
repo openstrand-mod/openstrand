@@ -35,7 +35,7 @@ private:
     double start_=-1e18;float used_=0;
 };
 struct Facts {bool optedIn=false,hostileRun=false,running=false,inWorld=false,down=false,safeZone=false;
-    Level level=Level::Stamina;float hitCap=AmountCap,budget=BudgetPerWindow;};   // the server's hostile_damage, hostile_hit_cap and hostile_budget (once it said them)
+    Level level=Level::Stamina;float hitCap=AmountCap,budget=BudgetPerWindow,roundBlood=0;};   // roundBlood: the server's hostile_round_blood (0: the game's own effect only)   // the server's hostile_damage, hostile_hit_cap and hostile_budget (once it said them)
 enum class Verdict : uint8_t { keep, drop, cap };
 struct In {
     bool replay=false;      // the hit's bullet (or tackle) is a replay of another player's
@@ -45,7 +45,13 @@ struct In {
 };
 // Why a replay did not land (Out::reason), counted in the SHOTS line: 0 landed or not ours to judge, then these.
 enum Reason : uint8_t { ReasonLanded=0, ReasonNotSam=1, ReasonOff=2, ReasonLevel=3, ReasonRun=4, ReasonBudget=5, ReasonUnread=6, ReasonNoSam=7, ReasonNoAmount=8, ReasonCount=9 };
-struct Out {Verdict verdict=Verdict::keep;float amount=0;const char* why="";uint8_t reason=ReasonLanded;};
+struct Out {Verdict verdict=Verdict::keep;float amount=0;float blood=0;   // blood: what the victim's game takes on top of the game's own effect (hostile_round_blood, within the cap and the budget)
+   const char* why="";uint8_t reason=ReasonLanded;};
+// The blood a round's loss leaves: value - loss, never below BloodFloorShare of the maximum (a round of the mod never downs a player: the game's own down rule
+// is not read here and stands as the game has it). nullopt: not a gauge (not finite, maximum not in (0, 1e6], value not in (0, maximum]), no loss, or
+// the blood is at the floor already.
+constexpr float BloodFloorShare=0.2f;
+std::optional<float> bloodAfter(float value,float maximum,float loss);
 // keep: not ours to judge (the game's own damage). drop: a replay that may not land. cap: lands with `amount`.
 Out decide(const In&,Budget&,double now);
 // ---- vehicle tackles (partner_tackle.cpp, atlas: the add-to-world sites 0x2F7500D and 0x2F751E3 store 0x157 into +0x9E0 and

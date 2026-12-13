@@ -47,7 +47,7 @@ struct Facts {
     bool hostile=false;                     // a hostile race may be loaded: the config's `hostile` and, once it said, the server's (and this player's consent covers its hostile_damage)
     hostiledmg::Level hostileConsent=hostiledmg::Level::Stamina;   // the config's hostile_damage: the level this player opted in to
     hostiledmg::Level hostileLevel=hostiledmg::Level::Stamina;     // the level that applies: the server's, once it said, only when the consent covers it
-    float hostileHitCap=hostiledmg::AmountCap,hostileBudget=hostiledmg::BudgetPerWindow;   // the server's hostile_hit_cap and hostile_budget
+    float hostileHitCap=hostiledmg::AmountCap,hostileBudget=hostiledmg::BudgetPerWindow,hostileRoundBlood=0;   // the server's hostile_hit_cap and hostile_budget
     bool inWorld=false,inEvent=false,down=false;
 };
 class Gate {
