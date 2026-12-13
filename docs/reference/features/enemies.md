@@ -241,6 +241,29 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
 
+## A gazer another player hurt (group_gazer_health)
+
+Configuration: `group_gazer_health` (on by default; acts with `group_enemies`, needs no `group_enemy_authority`). Status: In development ([STATUS.md](../../../STATUS.md#group-gazer-health)).
+Reference for contributors. The design is Stranded Together's BTHP (TrollTaylor, with their permission).
+
+Kills were shared already (`gazer` world events). Lost life was shared only under `group_gazer_authority`, off by default. `bts.h` `GazerHp` shares it for
+every gazer a player's game has, whatever the number of players:
+
+- **Said.** A game that sees one of its gazers lose 2 % or more of the most life seen for it says its share of life in permille, at most every 500 ms per
+  gazer, as a server `bosslife` event whose key is the gazer's key with bit 52 set. The server keeps one entry per key (the next say replaces it, 300 s);
+  a server or mod that knows no gazer life ignores a key it has no boss for, so older ones work unchanged and need no new event kind. Nothing is said while no
+  other player is near (the relay's roster); the baseline still follows, so a player who arrives is told at once, and a gazer that stays hurt is said again every 5 s.
+- **Written.** A game that has the gazer (a living one, not one the game made for the moment, with one locator in this game) lowers its copy to the same
+  share of its own full life: never raised, never to 0 (a death is the `gazer` event's), a difference under 0.5 % of full left alone. A say for a gazer not streamed in
+  is held for 30 s. The write moves the baseline, so it is not said back.
+- **With the authority.** A gazer `group_gazer_authority` follows is left to that scheme's hit path (a puppet's lost life goes to the authority as a hit): `GazerHp`
+  skips it both ways, so a blow is not counted twice.
+- **Unknown.** The share is of the most life this game saw for the gazer; a game that first saw it already hurt takes that as full.
+- **Lab.** `gazerhp read STAMP` prints a `GAZERHP row key K life L full F permille P lod D m M` line per living gazer within 150 m and `GAZERHP row=end`;
+  `gazerhp hurt PERCENT STAMP` lowers the nearest gazer with a body by that share (a test blow, then said as any drop); `worldbts` ends with `GAZERHP said N heard N written N pending N held N`.
+  The log has `BTHP a gazer was hurt here` and `BTHP another player hurt a gazer`.
+- **Tests.** `bts_test.cpp` (three games, the gap, the step, not raised, not to 0, held, nearby, skipped; mutants BT_HP_DYNAMIC, SKIP, NOISE, GAP, NEAR, HOLD, ZERO, RAISE, ECHO). No run in a game yet.
+
 ## Enemies that perceive every Sam (group_enemy_perceive)
 
 Configuration: `group_enemy_perceive` (on by default, inert without `group_enemy_authority`), `group_enemy_perceive_apply` and

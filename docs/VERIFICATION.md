@@ -751,6 +751,17 @@ Design: [enemies.md](reference/features/enemies.md#the-same-mule-health-on-every
 | A hand-over keeps the damage | the same, then `authority mute 12` in the authority's game; stage `vitalslost` | the other game takes the member and its `life` is within 2 % of the value read before, not full; `ENEMYHIT carried ... (the old authority's word at a hand-over)` |
 | A soldier is not written | a WW1 soldier near a followed copy | no `ENEMYHIT followed` for its key |
 
+### A gazer another player hurt (`group_gazer_health`)
+
+Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). No run in the game yet: the checks below are what the key waits for.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Same share in both games | two games near one gazer, no `group_gazer_authority`; `gazerhp hurt 40` in one, `gazerhp read` in both | the other game's `permille` within 2 of the first's within 3 s; `BTHP another player hurt a gazer` in the other log; the first game logs no `BTHP another player` for it |
+| Not raised, not to 0 | `gazerhp hurt 90` in one game, then `gazerhp hurt 50` in the other | the lower value stands in both; no `gazer` destroy event from this |
+| With the authority | the same with `group_gazer_authority` | no gazer written twice: the life lost matches one blow in both games |
+| Far games | a third game far from the gazer | no write there; it logs nothing of the gazer until it is near |
+
 ### Enemies that perceive every Sam (`group_enemy_perceive`)
 
 Design: [enemies.md](reference/features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive). No run in the game yet: the

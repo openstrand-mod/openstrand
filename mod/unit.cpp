@@ -413,6 +413,7 @@ int main() {
        // game has a key of its own, off by default, and refused without what it stands on.
        assert(mod::parseConfig(enemies).groupEnemyPerceive&&!mod::parseConfig(enemies).groupEnemyPerceiveApply&&!mod::parseConfig(enemies).groupEnemyPerceivePickApply);
        assert(!mod::parseConfig(withKeys(enemies,"\"group_enemy_perceive\":false")).groupEnemyPerceive&&refused(withKeys(enemies,"\"group_enemy_perceive\":1")));
+       assert(mod::parseConfig(enemies).groupGazerHealth&&!mod::parseConfig(withKeys(enemies,"\"group_gazer_health\":false")).groupGazerHealth&&refused(withKeys(enemies,"\"group_gazer_health\":1")));   // gazer life shared: on, no authority needed
        assert(mod::parseConfig(enemies).groupEnemyVitals&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_vitals\":false")).groupEnemyVitals&&refused(withKeys(enemies,"\"group_enemy_vitals\":1")));   // a followed MULE shows its authority's health: on, inert without the authority
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_perceive_apply\":true")).groupEnemyPerceiveApply);
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true")).groupEnemyPerceivePickApply);

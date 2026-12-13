@@ -273,6 +273,7 @@ namespace mod_runtime {
                     break;}
                 case Lab::WorldBts:{
                 if(mod::labreads::parseWord(text,mod::runStamp(),"worldbts"))runWorldBts();
+                else if(!mod::runStamp().empty()&&text.rfind("gazerhp ",0)==0&&text.find(mod::runStamp())!=std::string::npos)runGazerHp(text);
                     break;}
                 case Lab::EnemyHit:{
                 if(auto eh=mod::enemyhit::parse(text,mod::runStamp())){queueLabHit(*eh);note("ENEMYHIT lab hit queued for the next tick\n");}

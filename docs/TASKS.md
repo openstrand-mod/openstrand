@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 76 | 0 | 0 | 0 | 0 | 76 |
+| [New — please test](#new--please-test) | 77 | 0 | 0 | 0 | 0 | 77 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 3 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 141 | 3 | 12 | 6 | 2 | 164 |
+| All | 142 | 3 | 12 | 6 | 2 | 165 |
 
 ## New — please test
 
@@ -238,6 +238,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out (`group_enemy_vitals`)** (id `group-enemy-vitals`): In development (built and tested without a game); needs two PCs. [status](../STATUS.md#group-enemy-vitals) · [record](VERIFICATION.md#the-same-mule-health-on-every-screen-group_enemy_vitals)
   - Task: Two copies at one MULE: hurt it, read the health in both games during the fight, then silence the authority's game and read the health in the other.
   - Test: Developer test: two players in group play at one MULE camp (the lab verb `authority mute` silences a game). Do: hit a MULE with one player, watch its health bar in the other game, then make the first game go silent. Expect: both games show the same health during the fight and the MULE does not go back to full health when the other game takes it over.
+- **A gazer another player hurt loses the same share of life in your game, with no authority option needed (`group_gazer_health`)** (id `group-gazer-health`): In development (built and tested without a game); needs two PCs. [status](../STATUS.md#group-gazer-health) · [record](VERIFICATION.md#a-gazer-another-player-hurt-group_gazer_health)
+  - Task: Two copies in one BT area: hurt a gazer in one game, read its life in the other (`gazerhp read`), with and without `group_gazer_authority`.
+  - Test: Developer test: two players in group play near one gazer in a BT area. Do: one player hurts it without killing it. Expect: the gazer has lost the same share of life in the other game within about 2 s and the other game's player's own blows are not counted twice.
 - **A dead MULE's corpse is shared: lying, carried by a porter or gone, in every game (`group_corpses`, `group_corpse_apply`)** (id `group-corpses`): In development (built and tested without a game); needs two PCs. [status](../STATUS.md#group-corpses) · [reference](reference/features/enemies.md#corpses-group_corpses-group_corpse_apply)
   - Task: Kill a camp MULE with two games in the camp, carry the corpse in one game to an incinerator, and check the other game's copy is put down, hidden when `group_corpse_apply` is on and gone for good; check a lying corpse is not hidden, and a corpse picked up by the second porter is not taken from his hands.
   - Test: Developer test: two games on one group server with `group_enemies`, `group_corpse_apply` on in the game that checks the hide. Do: knock a MULE dead in one game, pick the corpse up, put it down, pick it up again and incinerate it. Expect: the log of the other game says the corpse is carried, lying and gone; the copy there is hidden while carried, shown when put down and hidden for good once gone.

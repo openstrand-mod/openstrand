@@ -136,6 +136,7 @@ struct Config {
     // OnHit path (enemyhit_apply.h). Off: the record queue and the pools apply it as before. Off by default: the path is native and
     // not yet verified in a live game. Needs group_enemy_authority and game_thread.
     bool groupEnemyNativeDamage=false;
+    bool groupGazerHealth=true;             // group_gazer_health: a gazer another player hurt loses the same share of life here (bts.h GazerHp); needs group_enemies
     bool groupEnemyVitals=true;             // group_enemy_vitals: a followed MULE's life and stamina are its authority's (enemyhit.h follow); inert without group_enemy_authority
     bool groupEnemyPerceive=true;           // group_enemy_perceive: enemies perceive every Sam's body (perceive.h); inert without group_enemy_authority
     bool groupEnemyPerceiveApply=false;     // group_enemy_perceive_apply: the stimuli for other players' bodies and the removal guard are written to the game (perceive_stim.h); off until proven live

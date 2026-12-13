@@ -43,6 +43,36 @@ public:
 private:
     std::map<uint64_t,bool> alive_;std::set<uint64_t> applied_;bool primed_=false;
 };
+// A hurt gazer's life shared with the players who have the same gazer (Stranded Together's BTHP, TrollTaylor@781ee2a bt_sync.cpp, bt_rules.hpp
+// HpObserve/HpApplyGate): a drop of HpStep (2 %) of the most life seen for a gazer, at most every HpGapMs, is said as the life's permille of that
+// most; a game that has the gazer and heard it lowers its copy to the same share, never raises it, never to 0 (a death is the destroy event's), and
+// its own write is not said back. No authority needed. The transport is the server's `bosslife` event with HpKeyBit set in the key (the server keeps
+// one entry per key, replaced by the next say; a server or mod that knows no gazer life ignores a key it has no boss for), said only while another
+// player is near and again every HpRefreshMs while the gazer is below its full life (a player who comes later hears it). A gazer the authority
+// scheme follows (group_gazer_authority) is left to its hit path: `skip`, so a blow is not counted twice.
+constexpr uint64_t HpKeyBit=uint64_t(1)<<52;
+constexpr float HpStep=0.02f,HpApplyLeast=0.005f;
+constexpr uint64_t HpGapMs=500,HpRefreshMs=5000,HpHoldMs=30000;
+class GazerHp {
+public:
+    struct Say { uint64_t key=0;uint16_t permille=1000; };
+    struct Write { uint64_t key=0,address=0;float life=0,was=0; };
+    using Skip=std::function<bool(uint64_t key)>;
+    // This game's gazers: the lowered ones to say (nothing while nobody is near; a rise only moves the baseline; the first look learns).
+    std::vector<Say> observe(const std::vector<Gazer>&,uint64_t now,bool nearby,const Skip& skip={});
+    // A say heard (the key without HpKeyBit): kept for HpHoldMs until this game has the gazer.
+    void heard(uint64_t key,uint16_t permille,uint64_t now);
+    // The copies to lower now (their baselines move, so they are not said back); a heard say whose gazer is dead or refused leaves.
+    std::vector<Write> apply(const std::vector<Gazer>&,uint64_t now,const Skip& skip={});
+    size_t pending() const {return heard_.size();}
+    float fullOf(uint64_t key) const {auto t=track_.find(key);return t==track_.end()||!t->second.have?0.f:t->second.full;}   // the most life seen for it (0: not learned)
+    struct Counters { uint64_t said=0,heard=0,written=0,held=0; };
+    const Counters& counters() const {return c_;}
+private:
+    struct Track { float full=0,base=0;uint64_t sentAt=0;bool have=false,sent=false; };
+    struct Heard { uint16_t permille=1000;uint64_t at=0; };
+    std::map<uint64_t,Track> track_;std::map<uint64_t,Heard> heard_;bool near_=false;Counters c_;
+};
 // The catcher manager (image+0x7bee060): fights running now and the spheres cleared so far.
 struct Fights { bool readable=false; int32_t active=0,cleared=0; };
 Fights readFights(const discovery::Sampler&,uint64_t base);

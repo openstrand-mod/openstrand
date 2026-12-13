@@ -1819,6 +1819,20 @@ test = "Developer test: two players in group play at one MULE camp (the lab verb
 needs = "two-pcs"
 
 [[feature]]
+id = "group-gazer-health"
+name = "A gazer another player hurt loses the same share of life in your game, with no authority option needed"
+pillar = "both"
+area = "enemies"
+keys = ["group_gazer_health"]
+status = "In development"
+status_note = "built and tested without a game"
+record = "docs/VERIFICATION.md#a-gazer-another-player-hurt-group_gazer_health"
+next = "live-test"
+task = "Two copies in one BT area: hurt a gazer in one game, read its life in the other (`gazerhp read`), with and without `group_gazer_authority`."
+test = "Developer test: two players in group play near one gazer in a BT area. Do: one player hurts it without killing it. Expect: the gazer has lost the same share of life in the other game within about 2 s and the other game's player's own blows are not counted twice."
+needs = "two-pcs"
+
+[[feature]]
 id = "group-enemy-perceive"
 name = "Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (stage 1: no aim, turn or walk yet)"
 pillar = "both"
