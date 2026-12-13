@@ -163,7 +163,7 @@ namespace mod_runtime {
         TICK_ROW(tickGroupOrders,Game,tickGroupOrders(now)),TICK_ROW(tickGroupReplays,Game,tickGroupReplays(now)),TICK_ROW(tickGroupRoads,Game,tickGroupRoads(now)),
         TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),
         TICK_ROW(tickGroupMaterials,Game,tickGroupMaterials(now)),TICK_ROW(tickGroupTogether,Game,tickGroupTogether(now)),
-        TICK_ROW(tickGroupWear,Game,tickGroupWear(now)),TICK_ROW(tickMuleGoto,Game,tickMuleGoto(now)),
+        TICK_ROW(tickGroupWear,Game,tickGroupWear(now)),TICK_ROW(tickMuleGoto,Game,tickMuleGoto(now)),TICK_ROW(tickEnemySep,Game,tickEnemySep(now)),
         TICK_ROW(tickCatchFeed,Game,tickCatchFeed(now)),TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),TICK_ROW(tickShots,Game,tickShots(now)),TICK_ROW(tickWarShells,Game,tickWarShells(now)),TICK_ROW(tickThrowsSend,Game,tickThrowsSend(now)),TICK_ROW(tickVehicleTackle,Game,tickVehicleTackle(now)),TICK_ROW(tickThrows,Game,tickThrows(now)),
         Stage("story"),
         TICK_ROW(tickStory,Game,tickStory(now)),TICK_ROW(tickGuard,Always,tickGuard()),

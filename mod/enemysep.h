@@ -49,38 +49,47 @@ inline bool applies(bool haveSam,bool havePlace,uint32_t state,uint32_t flags88,
 #endif
     return true;
 }
-// The measurement: the closest horizontal distance between a followed copy and the local Sam (same level only: within MaxDzM), over the game.
+// The measurement: the closest horizontal distance between a followed copy and the local Sam, on the Sam's level (within MaxDzM in height) and at
+// any height, over the game. A look at a copy on another level is still counted (and said), so a line exists as soon as a followed copy is seen.
 class Closest {
 public:
     // One look at one copy. `key` names it for the line.
     void look(uint64_t key,const At& sam,const At& copy,uint64_t now){
         if(!std::isfinite(sam[0])||!std::isfinite(sam[1])||!std::isfinite(sam[2])||!std::isfinite(copy[0])||!std::isfinite(copy[1])||!std::isfinite(copy[2]))return;
         ++looks_;
-        if(std::fabs(copy[2]-sam[2])>MaxDzM)return;
         const double d=std::hypot(copy[0]-sam[0],copy[1]-sam[1]);
+        if(d<anyM_){anyM_=d;anyKey_=key;anyDz_=copy[2]-sam[2];if(!any_||anyM_<saidAny_-0.05)due_=true;}
+        any_=true;
+        (void)now;
+        if(std::fabs(copy[2]-sam[2])>MaxDzM)return;
         ++level_;
         if(d<MinM)++inside_;
         if(d<minM_){minM_=d;minKey_=key;if(minM_<said_-0.05)due_=true;}
-        (void)now;
     }
     void pushed(double moved){++pushes_;maxPush_=std::max(maxPush_,moved);}
-    // The line for the log, once the closest distance has improved by 5 cm or more (or at most every `every` ms once something was seen); "" otherwise.
+    // The line for the log: at the first look, when a closest distance has improved by 5 cm or more, and at most every `every` ms while looks go on (the
+    // first line after a pause also says how many looks); "" otherwise. `force` always says it.
     std::string line(uint64_t now,uint64_t every=30000,bool force=false){
-        if(level_==0)return {};
-        if(!force&&!due_&&!(now>=nextAt_&&level_!=lineLevel_))return {};
-        due_=false;said_=minM_;nextAt_=now+every;lineLevel_=level_;
-        char b[200];
-        std::snprintf(b,sizeof b,"ENEMYSEP closest %.2f m (copy %llu) of %llu looks on the Sam's level; %llu inside %.1f m; separation pushed %llu times, largest %.2f m\n",
-            minM_,static_cast<unsigned long long>(minKey_),static_cast<unsigned long long>(level_),static_cast<unsigned long long>(inside_),MinM,
-            static_cast<unsigned long long>(pushes_),maxPush_);
+        if(looks_==0)return {};
+        if(!force&&!due_&&!(now>=nextAt_&&looks_!=lineLooks_))return {};
+        due_=false;said_=minM_;saidAny_=anyM_;nextAt_=now+every;lineLooks_=looks_;
+        char level[96];
+        if(level_)std::snprintf(level,sizeof level,"%.2f m (copy %llu) on the Sam's level",minM_,static_cast<unsigned long long>(minKey_));
+        else std::snprintf(level,sizeof level,"none on the Sam's level");
+        char b[320];
+        std::snprintf(b,sizeof b,"ENEMYSEP closest %s; nearest at any height %.2f m (copy %llu, %+.1f m up); %llu looks, %llu on the level, %llu inside %.1f m; separation pushed %llu times, largest %.2f m\n",
+            level,anyM_,static_cast<unsigned long long>(anyKey_),anyDz_,static_cast<unsigned long long>(looks_),static_cast<unsigned long long>(level_),
+            static_cast<unsigned long long>(inside_),MinM,static_cast<unsigned long long>(pushes_),maxPush_);
         return b;}
     double closestM() const {return level_?minM_:-1;}
+    double nearestAnyM() const {return any_?anyM_:-1;}
     uint64_t looks() const {return looks_;}
     uint64_t level() const {return level_;}
     uint64_t inside() const {return inside_;}
     uint64_t pushes() const {return pushes_;}
     double largestPush() const {return maxPush_;}
 private:
-    double minM_=1e18,said_=1e18,maxPush_=0;uint64_t minKey_=0,looks_=0,level_=0,inside_=0,pushes_=0,nextAt_=0,lineLevel_=0;bool due_=false;
+    double minM_=1e18,said_=1e18,anyM_=1e18,saidAny_=1e18,anyDz_=0,maxPush_=0;
+    uint64_t minKey_=0,anyKey_=0,looks_=0,level_=0,inside_=0,pushes_=0,nextAt_=0,lineLooks_=0;bool due_=false,any_=false;
 };
 }

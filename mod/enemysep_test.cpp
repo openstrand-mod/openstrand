@@ -32,12 +32,17 @@ void gate(){
 }
 void measure(){
     Closest c;const At sam{0,0,0};
-    CHECK(c.closestM()<0&&c.line(1000).empty());
+    CHECK(c.closestM()<0&&c.nearestAnyM()<0&&c.line(1000).empty());
+    // A first look at a copy on another level still makes a line (the live run that had none could not tell why): the level count is 0 and said so.
+    c.look(3,sam,{6,0,5},900);CHECK(c.closestM()<0&&c.level()==0&&c.looks()==1&&std::fabs(c.nearestAnyM()-6)<1e-9);
+    const auto upstairs=c.line(900);CHECK(upstairs.find("closest none on the Sam's level; nearest at any height 6.00 m (copy 3, +5.0 m up); 1 looks, 0 on the level")!=std::string::npos);
+    CHECK(c.line(901).empty());
     c.look(7,sam,{5,0,0},1000);CHECK(std::fabs(c.closestM()-5)<1e-9&&c.level()==1&&c.inside()==0);
     c.look(7,sam,{0.3,0.4,0.1},1100);CHECK(std::fabs(c.closestM()-0.5)<1e-9&&c.inside()==1);
-    c.look(8,sam,{0.1,0,3},1200);CHECK(std::fabs(c.closestM()-0.5)<1e-9&&c.level()==2&&c.looks()==3);   // another level: looked at, not measured
-    c.look(8,sam,{std::nan(""),0,0},1300);CHECK(c.looks()==3);
-    const auto first=c.line(1000);CHECK(first.find("closest 0.50 m (copy 7)")!=std::string::npos&&first.find("2 looks")!=std::string::npos&&first.find("1 inside")!=std::string::npos);
+    c.look(8,sam,{0.1,0,3},1200);CHECK(std::fabs(c.closestM()-0.5)<1e-9&&c.level()==2&&c.looks()==4);   // another level: counted, not measured on the level
+    c.look(8,sam,{std::nan(""),0,0},1300);CHECK(c.looks()==4);
+    const auto first=c.line(1000);CHECK(first.find("closest 0.50 m (copy 7) on the Sam's level")!=std::string::npos&&first.find("4 looks, 2 on the level, 1 inside")!=std::string::npos
+        &&first.find("nearest at any height 0.10 m (copy 8, +3.0 m up)")!=std::string::npos);
     CHECK(c.line(1001).empty());                                                           // said once, nothing new
     c.look(9,sam,{0.48,0,0},1400);CHECK(c.line(1002).empty());                              // 2 cm better: not worth a line
     c.look(9,sam,{0.2,0,0},1500);CHECK(c.line(1003).find("closest 0.20 m (copy 9)")!=std::string::npos);
@@ -45,6 +50,9 @@ void measure(){
     CHECK(!c.line(1000+30001+1000).empty()&&c.line(1000+30001+1001).empty());              // after the pause, once per change
     c.pushed(0.3);c.pushed(0.1);CHECK(c.pushes()==2&&std::fabs(c.largestPush()-0.3)<1e-9);
     CHECK(c.line(1,30000,true).find("pushed 2 times, largest 0.30 m")!=std::string::npos);
+    // a copy that stays far and never changes: one line at the first look, then one more after the pause, then silence
+    Closest far;far.look(1,sam,{30,0,0},0);CHECK(!far.line(0).empty()&&far.line(1).empty());
+    far.look(1,sam,{30,0,0},40000);CHECK(!far.line(40000).empty()&&far.line(40001).empty());
 }
 }
 int main(){rule();gate();measure();if(!failures)std::puts("enemy separation tests passed");return failures?1:0;}
