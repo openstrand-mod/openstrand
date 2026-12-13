@@ -259,6 +259,14 @@ class Gunfire(unittest.TestCase):
         self.assertIn("check('round_blood_line_s1'", SOURCE)
         self.assertIn("check('round_blood_lowered_s1'", SOURCE)
 
+    def test_round_blood_held(self):
+        lines = ['HOSTILE round blood: 1000.0 -> 970.0 (rounds took 30.0)', 'HOSTILE round blood: 880.0 -> 850.0 (rounds took 30.0)']
+        self.assertTrue(H.round_blood_held(lines, 850.0))     # the live run: read 850 before and after
+        self.assertFalse(H.round_blood_held(lines, 1000.0))   # the game set it back
+        self.assertFalse(H.round_blood_held(lines, None))
+        self.assertFalse(H.round_blood_held([], 850.0))
+        self.assertFalse(H.round_blood_held(['HOSTILE round blood: 850.0 -> 850.0 (rounds took 0.0)'], 850.0))
+
     def test_round_blood_bad_value_stops_the_run(self):
         r = run('t', HOSTILE_PARTS='gunfire', HOSTILE_ROUND_BLOOD='2000')
         self.assertNotEqual(r.returncode, 0)

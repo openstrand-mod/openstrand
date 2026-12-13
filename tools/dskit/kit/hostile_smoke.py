@@ -342,6 +342,16 @@ def round_blood_env(text):
     return int(text)
 
 
+ROUND_BLOOD_STEP = re.compile(r'HOSTILE round blood: ([0-9.]+) -> ([0-9.]+)')
+
+
+def round_blood_held(lines, after):
+    """True when the mod's round blood lines lowered blood and the final read still shows where the last one ended (within 1)."""
+    steps = [tuple(map(float, m.groups())) for m in (ROUND_BLOOD_STEP.search(x) for x in lines or ()) if m]
+    if not steps or after is None: return False
+    return steps[0][0] > steps[-1][1] and abs(after - steps[-1][1]) <= 1.0
+
+
 def blood_of(read):
     """The porter's blood value from a `bossprobe_read.py actors` read, or None."""
     v = ((read or {}).get('porter_blood') or {}).get('value')
@@ -688,7 +698,11 @@ try:
             lines_rb = ROUND_BLOOD_LINE.findall(g.log(1)[marks[1]:])
             report['round_blood_lines_s1'] = lines_rb[:6]
             check('round_blood_line_s1', bool(lines_rb))
-            check('round_blood_lowered_s1', bool(lowered))
+            # the first burst can land before the smoke's first blood read (live 2026-12-13: read 850 after 1000 -> 850), so the
+            # mod's own chain is judged against the final read: it began higher and the game still holds where it ended
+            held = round_blood_held(lines_rb, blood_of(blood1))
+            report['round_blood_held_s1'] = held
+            check('round_blood_lowered_s1', bool(lowered) or held)
     for slot in (0, 1):
         command(slot, 'abandon', wait=2); command(slot, 'unload', wait=2)
     step('end', jobs=[job(s) for s in (0, 1)], ok_unloaded=all(job(s).get('on') is False for s in (0, 1)))
