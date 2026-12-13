@@ -54,7 +54,8 @@ int main(int argc,char** argv) {
             if(r->least!=least||r->most!=most)SAY("'%s': the server's range is %lld to %lld, the table's %lld to %lld",key.c_str(),least,most,r->least,r->most);
         }
     }
-    if(world.find("else if(key==\"play_style\"){if(!validPlayStyle(value))")!=std::string::npos)seen.insert("play_style");   // the one rule that is text
+    if(world.find("else if(key==\"play_style\"){if(!validPlayStyle(value))")!=std::string::npos)seen.insert("play_style");   // rules that are text
+    if(world.find("else if(key==\"characters\"){")!=std::string::npos){seen.insert("characters");if(!find("characters"))SAY("the server's rule 'characters' has no name and explanation");}
     CHECK(seen.size()>=40);
     for(auto& r:all())if(!seen.count(r.key))SAY("'%s' is described but the server has no such rule",r.key);
     // Every rule is explained in words.
@@ -71,6 +72,14 @@ int main(int argc,char** argv) {
             for(auto& c:r.choices){CHECK(c.value[0]&&c.means[0]);CHECK(values.insert(c.value).second);CHECK(allowed(r.key,c.value));CHECK(valueWords(r.key,c.value)!=c.value);}
             CHECK(!allowed(r.key,"zz-not-a-value"));
         } else if(r.kind==Kind::Text) {
+            if(std::string(r.key)=="characters"){
+                CHECK(r.group==Group::Other&&valueWords("characters","all").find("offered")!=std::string::npos&&valueWords("characters","sam").find("Sam")!=std::string::npos);
+                CHECK(valueWords("characters","recommended").find("recommended")!=std::string::npos&&valueWords("characters","sam,porter")=="only these: sam,porter");
+                auto d=details("characters","all","","friends","all");
+                for(auto form:{"all:","recommended:","sam:","a list of keys"})CHECK(d.find(form)!=std::string::npos);
+                CHECK(d.find("everything")==std::string::npos);
+                CHECK(allowed("characters","anything")&&details("characters","x","","friends","").find(r.name)!=std::string::npos);
+                continue;}
             CHECK(std::string(r.key)=="play_style"&&valueWords(r.key,"players").find("own")!=std::string::npos&&valueWords(r.key,"together")=="the host's: Stay together");
             CHECK(details(r.key,"story","","friends","players").find("everything")!=std::string::npos);
         } else {

@@ -93,6 +93,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `stats` | `everyone`, `own` | `everyone` | `own` | `own` |
 | `rankings` | `on`, `off` | `off` | `off` | `off` |
 | `dashboard` | `owner`, `players`, `off` | `owner` | `owner` | `owner` |
+| `characters` | `all`, `recommended`, `sam`, or a comma list of character keys (`sam,porter,fragile_suit`) | `all` | `all` | `all` |
 | `voice` | `off`, `on` | `off` | `off` | `off` |
 | `travel` | `nobody`, `everyone`, `friends` | `nobody` | `nobody` | `nobody` |
 | `travel_cases` | `0..1000` | `0` | `0` | `0` |
@@ -211,6 +212,14 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   default in all presets due to an unresolved live game crash in the game's gateway JSON reader; enable explicitly with
   `--policy-set rankings=on` only for testing.
 - **`dashboard`**: controls access to the live web dashboard (`owner`, `players` or `off`).
+- **`characters`**: which characters players may appear as to the others
+  ([character choice](../design/character-choice.md#39-settings)). `all` (default in every preset) allows every
+  character that is offered; `recommended` only the recommended ones; `sam` leaves everybody as Sam; a comma list of
+  character keys (`sam,porter,fragile_suit`) allows exactly those. Sam is always allowed. Keys are lower case and
+  trimmed, duplicates collapse, and an unknown key is refused by name. The server stores the rule in this canonical
+  form. A player picks their own character in the launcher (**My character**); a pick the rule does not allow, or one
+  that is not offered yet, is shown as Sam. The launcher writes the rule into `mod.json` as `characters` unless it is
+  `all`. The server does not look at what players pick: the rule reaches the games through the policy.
 - **`voice`**: enables proximity voice chat on the relay (off in every preset).
 - **`travel`**, **`travel_cases`**, **`travel_cooldown`**: controls fast travel to another player (`nobody`, `everyone`
   or mutual `friends`), maximum carried cases and per-player cooldown. Requires `identity=keys`.

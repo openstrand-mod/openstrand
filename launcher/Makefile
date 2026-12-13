@@ -204,7 +204,7 @@ build/owner-rules-test: $(OWNER_RULES_SRC) owner_rules.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OWNER_RULES_SRC) -o $@
 owner-rules-test: build/owner-rules-test
 	./build/owner-rules-test $(OWNER_RULES_ARGS)
-	python3 -B ../mod/mutants.py --sources "$(OWNER_RULES_SRC)" --prefix build/mutant-ownerrules- OWNERRULES_MISSING OWNERRULES_CHOICE OWNERRULES_RANGE OWNERRULES_WARNING OWNERRULES_STORY OWNERRULES_CUTSCENE OWNERRULES_TRIED_WORDS --args "$(OWNER_RULES_ARGS)" && echo KILLED 7 owner rule mutants
+	python3 -B ../mod/mutants.py --sources "$(OWNER_RULES_SRC)" --prefix build/mutant-ownerrules- OWNERRULES_MISSING OWNERRULES_CHOICE OWNERRULES_RANGE OWNERRULES_WARNING OWNERRULES_STORY OWNERRULES_CUTSCENE OWNERRULES_TRIED_WORDS OWNERRULES_CHARACTERS_MISSING --args "$(OWNER_RULES_ARGS)" && echo KILLED 7 owner rule mutants
 test: owner-rules-test
 .PHONY: owner-rules-test
 

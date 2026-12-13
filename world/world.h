@@ -189,6 +189,7 @@ struct Policy {
     // play_style players|STYLE[+key=value...]: the host's group choices, used by everyone who joins with the launcher (launcher/advice.h);
     // the server keeps and hands out the text and does nothing else with it
     std::string playStyle="players";
+    std::string characters="all";   // characters all|recommended|sam|KEY[,KEY...]: which characters players may appear as (common/characters.h); kept in its canonical text, Sam is always allowed
     std::string cutsceneWatch="players";   // cutscene_watch players|off|near|anywhere: whether the others' cutscenes start in a player's game and bring him along (mod/cutwatch.h)
     std::string storyLead="players";   // story_lead players|each|one: whether one player leads each story order (each: nobody is refused; one: the others leave it to its holder; order gate)
     std::string cutsceneSkip="players";   // cutscene_skip players|each|majority|all|host: how a cutscene is skipped by the players in it (cutscenevote.h)

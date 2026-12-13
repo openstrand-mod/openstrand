@@ -125,6 +125,7 @@ std::vector<Rule> build() {
         {{"on","shown"},{"off","not shown"}}));
     r.push_back(number("near_cap","Players shown near you",G::Chat,"The most players near a player shown to him at once: friends first, then the nearest.",0,1024,"players","all of them"));
     // ---- Other
+    r.push_back(Rule{"characters","Characters players may use",G::Other,"Which characters a player may appear as to the others. Sam is always allowed. A player's own pick is made in their launcher, and only characters proven in game are offered there.",Kind::Text,{},0,0,"","",""});
     r.push_back(choice("stats","Server statistics",G::Other,"Who sees the players' server statistics.",
         {{"everyone","every player sees everyone's"},{"own","each player sees only his own"}}));
     r.push_back(choice("dashboard","Web dashboard",G::Other,"Who may read the server's web dashboard.",
@@ -137,6 +138,9 @@ std::vector<Rule> build() {
 #endif
 #ifdef MUTANT_OWNERRULES_STORY
     for(auto& x:r)if(std::string(x.key).rfind("story_",0)==0)x.what="Story cargo";
+#endif
+#ifdef MUTANT_OWNERRULES_CHARACTERS_MISSING
+    r.erase(std::remove_if(r.begin(),r.end(),[](const Rule& x){return std::string(x.key)=="characters";}),r.end());
 #endif
 #ifdef MUTANT_OWNERRULES_MISSING
     r.erase(std::remove_if(r.begin(),r.end(),[](const Rule& x){return std::string(x.key)=="chat";}),r.end());
@@ -180,6 +184,11 @@ std::string valueWords(const std::string& key,const std::string& value) {
         for(auto& c:r->choices)if(value==c.value)return value+": "+c.means;
         return value;
     }
+    if(r->kind==Kind::Text&&key=="characters"){
+        if(value=="all")return "all: every character that is offered";
+        if(value=="recommended")return "recommended: only the recommended characters";
+        if(value=="sam")return "sam: nobody changes, everybody appears as Sam";
+        return "only these: "+value;}
     if(r->kind==Kind::Text&&key=="play_style"){
         if(value=="players")return "each player's own";
         auto style=value.substr(0,value.find('+'));
@@ -221,7 +230,8 @@ std::string details(const std::string& key,const std::string& value,const std::s
     }
     s=std::string(r->name)+"  ("+key+")\r\n"+r->what+"\r\n\r\nNow: "+valueWords(key,value);
     if(!sentence.empty())s+="\r\nThe server says: "+sentence;
-    if(r->kind==Kind::Text)s+="\r\n\r\nValues:\r\n  players: each player's own\r\n  story, together, own or everything: that style for everyone who joins";
+    if(r->kind==Kind::Text&&key=="characters")s+="\r\n\r\nForms:\r\n  all: every character that is offered (the default)\r\n  recommended: the recommended characters only\r\n  sam: nobody changes; everybody appears as Sam\r\n  a list of keys, such as sam,porter,fragile_suit: those characters (Sam is always allowed)";
+    else if(r->kind==Kind::Text)s+="\r\n\r\nValues:\r\n  players: each player's own\r\n  story, together, own or everything: that style for everyone who joins";
     if(r->kind==Kind::Choice){s+="\r\n\r\nValues:";for(auto& c:r->choices)s+="\r\n  "+std::string(c.value)+": "+c.means;}
     else if(r->kind==Kind::Number)s+="\r\n\r\nA number from "+rangeText(*r)+(r->zero[0]?"; the smallest means: "+std::string(r->zero):std::string())+".";
     if(!presetValue.empty())s+="\r\n\r\nThe "+preset+" preset has it as "+valueWords(key,presetValue)+(presetValue==value?" (as now).":".");

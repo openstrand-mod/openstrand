@@ -85,6 +85,11 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:
         check(plays('Ann')=='1 together all all 1 0','a joiner plays the host\'s style: %r'%plays('Ann'))
         r=owner('policy','-','play_style=nonsense');check(not r['ok'] and r['message'].startswith('Refused'),'not a style: %r'%r['message'])
         r=owner('policy','-','play_style=players');check(r['ok'] and plays('Ann')=='1 each allow each 1 0','taken back: her own again')
+        # The server's rule on which characters players may appear as: canonical text, the server's own sentence, an unknown key refused by name.
+        r=owner('policy','-','characters= Porter ,SAM');s={x['key']:x for x in r['policy']['settings']}
+        check(r['ok'] and s['characters']['value']=='porter,sam' and s['characters']['preset']=='all' and s['characters']['text'].startswith('Characters: players may appear as: Sam'),'the characters rule is kept canonical, with its sentence: %r'%s.get('characters'))
+        r=owner('policy','-','characters=nobody');check(not r['ok'] and r['message'].startswith('Refused') and 'nobody' in r['message'],'an unknown character is refused by name: %r'%r['message'])
+        r=owner('policy','-','characters=all');s={x['key']:x for x in r['policy']['settings']};check(r['ok'] and s['characters']['value']=='all','the rule is taken back to all')
         r=owner('policy','-','limit=-1');check(not r['ok'] and r['message'].startswith('Refused'),'a value that is none: refused, nothing changed: %r'%r['message'])
         # Removing all of a player's objects: gone for everyone, his account stays.
         r=owner('remove',ids['Ann'][0]);rows={x['id']:x for x in r['players']}
