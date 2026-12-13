@@ -171,6 +171,7 @@ Opened by **Change...** on **Play**.
 | Style set on the server | `style_was_set` | Remembers that this launcher set the play style of your server, so that turning it off can take it back. | only as host | host | none |
 | Show every setting | `show_all_settings` | Shows each group setting with what your present choice means. Off shows only the style. | now | me | none |
 | Finish story orders | `story_finish` | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |
+| Leading story orders | `story_lead` | Each player starts and finishes his own story orders, or one player leads each main or sub order and the others leave it to him and take his result. The host may have set this. | next game start | everyone in the group | New — please test |
 | Finishing early | `story_early_finish` | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |
 | Questions as dialogs | `story_dialogs` | When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it. Needs Finishing early to ask. | next game start | me | New — please test |
 | Watching a friend's cutscene | `cutscene_watch` | A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere. Automatic is near in a shared story, never in your own. Private rooms and short cutscenes never move you. The host may have set this. | next game start | everyone in the group | New — please test |
@@ -323,6 +324,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `case_markers` | on (mod and launcher with `case_ledger`) | Group settings: its own box under New — please test | Experimental | me |
 | `share_story_cases` | true with the notice token (the mod: on with the ledger and orders) | Always written in group play; the launcher has no switch for it (2026-12-04) | Experimental | everyone |
 | `story_finish` | 'each' | Group settings: Finish story orders | In development | everyone |
+| `story_lead` | 'each' | Group settings: Leading story orders | In development | everyone |
 | `story_early_finish` | 'allow' | Group settings: Finish a story order early | In development | everyone |
 | `story_dialogs` | on (the mod: on with the split story cargo) | launcher.ini only (no box): `story_dialogs=0` turns the dialogs off | Experimental | me |
 | `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | Experimental | everyone |

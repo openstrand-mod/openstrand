@@ -38,8 +38,10 @@ struct Out {std::vector<groupevents::Event> say;std::vector<Set> set;std::vector
 class Follow {
 public:
     void hear(const Heard&,double nowMs);
-    // One look at the orders under way here. apply: the setter may be called (off: what would be set is logged once).
-    Out step(const std::vector<Local>&,double nowMs,bool apply);
+    // One look at the orders under way here. apply: the setter may be called (off: what would be set is logged once). share: this
+    // game is in the group's one shared story (storymode.h); outside it a hide or show here is not said to the group and the
+    // group's is not applied here (this game still looks, so nothing is said at once when it joins one).
+    Out step(const std::vector<Local>&,double nowMs,bool apply,bool share=true);
     // The glue tells how a set went (the game's own state is read back by the next step).
     void applied(uint64_t mission,bool ok,double nowMs);
     void newWorld(){orders_.clear();}

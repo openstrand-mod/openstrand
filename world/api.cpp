@@ -101,6 +101,12 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
         value=="host"?"Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.":
         value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
+#ifdef MUTANT_STORY_LEAD_TEXT
+    if(key=="story_lead")return key+" "+value;
+#endif
+    if(key=="story_lead")return value=="players"?"Story orders: each player's own setting decides whether one player leads each order.":
+        value=="one"?"Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.":
+        "Story orders: nobody is refused; every player starts and finishes his own orders, and the group is told who is on which.";
     if(key=="play_style"){
         if(value=="players")return "Play style: each player's own group settings apply.";
         auto style=value.substr(0,value.find('+'));

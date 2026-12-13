@@ -1060,6 +1060,7 @@ struct Runtime final {
     // --- A private online server (online.h): opt-in `online_server`. The game's sign-in address is pointed at it as
     // soon as the image is checked, and the game is asked to sign in while its login task is idle.
     std::optional<mod::online::Api> onlineApi;bool onlineTried=false,onlinePointed=false;Background<mod::online::Api> onlineJob;
+    bool loginGuardTried=false;unsigned loginGuardIgnored=0;   // the Steam ticket guard (loginticket.h): installed once, independent of online_server
     mod::online::Requester onlineAsk;mod::online::Resumer onlineResume;mod::online::State onlineSeen;
     mod::vitals::Reporter vitalsReport;mod::vitals::State vitalsSeen;uint64_t vitalsAt=0;uint16_t vitalsFlags=0;
     mod::vitals::CallReporter callReport;mod::puppet::FloatVariable callTypeVar,callForceVar;bool callSeen=false;
@@ -1148,6 +1149,11 @@ struct Runtime final {
     // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
     // any other one was used up (`gone`, the core's own default).
     bool caseHandOver(const mod::handover::Choice&,const std::optional<mod::handover::Near>& target,uint64_t now);
+    // The order guard (orderstrip.h): a delete of a duplicate case of an order is held back when a delete of that order's cargo broke it
+    // in this world; otherwise the order's state is noted before it and read 3 s later.
+    bool orderStripHold(const mod::caseledger::Action&,uint64_t now);
+    void orderStripTick(uint64_t now);
+    mod::orderstrip::Guard orderStrip;uint64_t orderStripLoads=0;
     void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
     // One log line per key at most every everyMs (safe from any thread): a failure that is swallowed and tried again every tick still leaves a trace.
@@ -1980,12 +1986,14 @@ struct Runtime final {
     void tickStoryFacts(uint64_t now);
     // The small story features (mod_runtime_storysmall.cpp): ssReads are the courier's answers.
     std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssSplashReported=false,ssLoadChecked=false;
-    mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Wide ogWide;uint64_t ogWorld=0;double ogDoneSeen=0;bool ogWideWasOn=false,ogTried=false,ogOn=false;std::string ogWhy;
+    mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Retry ogRetry;bool storyLeadOne=false;int ogLeadSeen=-1;mod::ordergate::Wide ogWide;uint64_t ogWorld=0;double ogDoneSeen=0;bool ogWideWasOn=false,ogTried=false,ogOn=false;std::string ogWhy;
     mod::orderhide::Follow ohFollow;std::function<void(uint64_t,bool)> ohSet;bool ohTried=false,ohOn=false;std::string ohWhy;
     mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;
     std::optional<mod::titleflow::Spec> ssLoadSpec;mod::AutoContinue autoLoadPace;
     mod::titleflow::Coordinator tfCoord;mod::titleflow::NewGameLaunchAdapter tfNewGameAdapter;bool tfInit=false,tfGateTried=false,tfOnTitle=false;std::string tfWhy;
-    void tickStorySmall(uint64_t now);void runStorySmallLab(const std::string& text,bool gameContext);
+    void tickStorySmall(uint64_t now);
+    bool sharedStoryNow(uint64_t now);   // this game plays the group's one shared story (storymode.h): the launcher says so (story_shared) and the server shares story orders
+    int ohSharedSeen=-1;void runStorySmallLab(const std::string& text,bool gameContext);
     void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();
     std::string cutvoteState() const;

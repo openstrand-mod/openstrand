@@ -111,7 +111,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,CrashNote,CrashSend,CrashDismiss};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -196,7 +196,7 @@ namespace ad=launcher::advice;
 ad::Set adviceSet(){return ad::Set{groupChoices,quickChat};}
 void takeStyle(ad::Style st){auto a=ad::apply(st,adviceSet());groupChoices=a.choices;quickChat=a.quickChat;}
 const std::pair<int,ad::Style> StyleTiles[]={{StyleStory,ad::Style::Story},{StyleTogether,ad::Style::Together},{StyleOwn,ad::Style::Own}};
-const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{CutsceneSkip,"cutscene_skip"},{CutsceneWatch,"cutscene_watch"}};
+const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{StoryLead,"story_lead"},{CutsceneSkip,"cutscene_skip"},{CutsceneWatch,"cutscene_watch"}};
 const std::pair<int,const char*> StyleSwitches[]={{EnemyAuth,"group_enemy_authority"},{QuickChatBox,"quick_chat"},{Spectate,"spectate"},{StoryBosses,"group_bosses"},{FightsHost,"host_fights"},{FightsJoin,"join_fights"}};
 int effectId(const std::string& key){auto& v=ad::settings();for(size_t i=0;i<v.size();++i)if(v[i].key==key)return EffectBase+int(i);return 0;}
 // The choices as the controls show them (after a style, and when the page is made).
@@ -1087,7 +1087,11 @@ bool finishMode(const strand::Policy& rules,const Session& s){auto mode=rules.va
 void finishSay(const std::string& text){finishNote=text;lastState.clear();if(!text.empty()&&playStatus.find(text)==std::string::npos)playStatus+=(playStatus.empty()?"":" ")+text;}
 fs::path finishMod(){return options.data/"redirect-data"/"mod";}
 void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWrite(finishMod()/"story-finish-session.json",world::storyfinish::document(finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-session.json",e);}}
+// Whether this group plays ONE shared story (the host's story for everyone): the mod's story_shared. Not "Each our own story" and not the
+// Own pace play style, where every player keeps their own story and their own order list (mod/storymode.h).
+bool oneSharedStory(bool contextShared){return contextShared&&ad::styleOf(adviceSet())!=ad::Style::Own;}
 void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher){
+    s.sharedStory=false;
     s.ownStory=publisher?hostSet.story==pf::Story::Own:false;   // the host's choice; a joiner's below, once the save set is known
     // No waiting on the window's thread: a job of the earlier context that is still running drops its result (the epoch).
     ++finishEpoch;
@@ -1101,6 +1105,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
     if(publisher){
         // Whether this launcher may publish is decided by a background job (finishHostTick), with retries.
         finishContext.shared=hostSet.story==pf::Story::Shared;finishHostPending=true;
+        s.sharedStory=oneSharedStory(finishContext.shared);
         if(!finishContext.shared)finishContext.why="This group is set to each player's own story, so no finished save is shared.";
         else finishContext.why="Waiting to learn whether this launcher may publish for the group.";
     }else{
@@ -1108,6 +1113,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
         const bool group=p->kind==pt::Kind::Shared&&p->serverId==rules.server;
         s.ownStory=!group;   // not the group's story: a friend's cutscene (cutscene_watch auto) is not this game's business
         finishContext.shared=group&&start!=pt::Start::Mine;
+        s.sharedStory=oneSharedStory(finishContext.shared);
         if(!group)finishContext.why="This save set is not the group's story, so the host's finished saves are not offered.";
         else if(start==pt::Start::Mine)finishContext.why="Your start rule keeps your own save at every start, so the host's finished saves are not offered to you.";
         if(!finishContext.shared&&rules.hostFinish&&finishMode(rules,s))finishSay(finishContext.why);
@@ -1897,7 +1903,7 @@ void layoutGroup(int W){
     if(showAll){
         line(263,0,4);line(267,0,6);
         head(HStory);line(260,0,6);
-        list(278,StoryFinish,"story_finish");list(293,StoryEarly,"story_early_finish");   // story cargo is always split in group play
+        list(278,StoryFinish,"story_finish");list(293,StoryEarly,"story_early_finish");list(296,StoryLead,"story_lead");   // story cargo is always split in group play
         head(HCutscenes);
         list(269,CutsceneSkip,"cutscene_skip");list(279,CutsceneWatch,"cutscene_watch");
         if(groupChoices.cutsceneSkip!="each"){row(270,CutsceneVote,100);row(277,CutsceneWindow,100);}
@@ -2407,6 +2413,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
             if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==2?"host":n==1?"together":"each";saveSettings();render();}
+            if(id==StoryLead&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyLead=n==1?"one":"each";saveSettings();render();}
             if(id==StoryEarly&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyEarly=n==2?"all":n==1?"ask":"allow";saveSettings();render();}
             if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();render();}}
             if(id==CutsceneWatch&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);auto x=ad::setting("cutscene_watch");if(x&&i>=0&&size_t(i)<x->values.size()){groupChoices.cutsceneWatch=x->values[size_t(i)].value;saveSettings();render();}}
@@ -2605,6 +2612,7 @@ void buildControls(){
     label(PageGroup,260,L"The host's server may set these for everyone. Each of you always hands in your own order at the terminal.");
     label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageGroup,293,L"Finishing early:");control(PageGroup,StoryEarly,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    label(PageGroup,296,L"Leading story orders:");control(PageGroup,StoryLead,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageGroup,263,L"These settings act in group play, from the next game start.");
     control(PageGroup,QuickChatBox,L"BUTTON",L"Quick chat wheel: hold X",BS_AUTOCHECKBOX);
     control(PageGroup,Spectate,L"BUTTON",L"Watch other players' deliveries",BS_AUTOCHECKBOX);

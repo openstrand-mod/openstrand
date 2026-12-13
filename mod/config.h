@@ -182,6 +182,7 @@ struct Config {
     bool shareWorldCargo=false;  // share_world_cargo: the lost cargo the game generates in the open world is one case for the group (caseledger.h `g` cases, worldgen.h); on with case_ledger, "share_world_cargo":false keeps each game's own
     bool shareStoryCases=false;  // share_story_cases: the orders under way here are shared through the group (storycases.h) and their cases through the case ledger
     std::string storyFinish="each",storyEarlyFinish="allow";
+    std::string storyLead="each";   // story_lead: each | one. each: nobody is refused a story order; one: one player leads each main or sub order (the order gate refuses the others; it also needs order_gate_apply). The server's rule story_lead may override it
     bool storyDialogs=false;     // story_dialogs: the early-finish questions as dialogs of the game's own (storydialog.h); on with share_story_cases unless "story_dialogs":false
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
@@ -194,6 +195,8 @@ struct Config {
     bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it
     bool orderGate=true,orderGateApply=false;     // order_gate, order_gate_apply: who leads a story order in a shared story (ordergate.h); the detours need the second
     unsigned orderGateWideSeconds=30;             // order_gate_wide_s: how long every story order waits after a followed cutscene (0 off, 300 most)
+    bool loginTicketGuard=true;                   // login_ticket_guard: the game's Steam login takes a ticket answer only for its own ticket (loginticket.h); independent of online_server
+    bool storyShared=false;                       // story_shared: the launcher put this player in the group's one shared story (storymode.h); false in every other mode
     bool orderHide=true,orderHideApply=false;     // order_hide, order_hide_apply: the cuff's order list follows the group (orderhide.h)
     bool settingMatch=true;                       // setting_match: the difficulty said and compared, a warning only (settingsmatch.h)
     bool subtitleRelay=true,subtitleRelayApply=false;   // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h)

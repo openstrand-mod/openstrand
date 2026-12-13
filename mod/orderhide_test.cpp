@@ -39,6 +39,13 @@ static void follow(){
     // apply off: logged once, never set
     Follow h;std::vector<Local> x{{13,false,1}};h.step(x,t,false);h.hear(heard(13,true,2,5),t);
     o=h.step(x,t+10,false);CHECK(o.set.empty()&&o.log.size()==1);CHECK(h.step(x,t+20,false).log.empty());
+    // not one shared story (each our own story, Own pace): a player's hide is his own list, the group's hide is not applied, and joining one later changes nothing at once
+    {Follow s;std::vector<Local> a{{15,false,1}};s.step(a,t,true,false);
+     s.hear(heard(15,true,2,50),t);auto q=s.step(a,t+100,true,false);CHECK(q.set.empty()&&q.say.empty()&&q.log.empty());   // the group hid it: not here
+     a[0].hidden=true;q=s.step(a,t+1000,true,false);CHECK(q.say.empty()&&s.said()==0);                                        // his own hide is not said
+     a[0].hidden=false;q=s.step(a,t+2000,true,false);CHECK(q.say.empty()&&q.set.empty());
+     q=s.step(a,t+9000,true,true);CHECK(q.say.empty()&&!q.set.empty());                                                       // in a shared story the group's change applies again
+     Follow u;std::vector<Local> b{{16,false,1}};u.step(b,t,true,true);b[0].hidden=true;auto z=u.step(b,t+500,true,true);CHECK(z.say.size()==1&&u.said()==1);}   // and a hide there is said
     // a set that does not take is retried a few times, then given up
     Follow r;std::vector<Local> y{{14,false,1}};r.step(y,t,true);r.hear(heard(14,true,2,5),t);int sets=0;
     for(int i=0;i<10;++i){sets+=int(r.step(y,t+100+i*RetryMs,true).set.size());}

@@ -114,7 +114,7 @@ int main(int argc,char** argv){
     {auto o=op::forIni("cutscene_skip");check_msg(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
     check_msg(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
     {auto o=op::forIni("cutscene_skip");check_msg(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
-    for(auto key:{"story_finish","story_early_finish"}){
+    for(auto key:{"story_finish","story_lead","story_early_finish"}){
         auto o=op::forIni(key);
         check_msg(o&&std::string(o->what).find("The host may have set this.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
         check_msg(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
@@ -126,10 +126,10 @@ int main(int argc,char** argv){
      check_msg(o&&std::string(o->what).find("next start")!=std::string::npos&&std::string(o->what).find("save")!=std::string::npos,"the host finish says the host's save is offered at the next start");}
     // Split story cargo is always on in group play (owner, 2026-12-04): it has no control, and no story choice says it needs one.
     check_msg(!op::forIni("share_story_cases")&&!op::forControl("StoryCases"),"split story cargo is not a choice");
-    for(auto key:{"story_finish","story_early_finish"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
+    for(auto key:{"story_finish","story_lead","story_early_finish"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
     for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
-     check_msg(order==std::vector<std::string>({"story_finish","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
+     check_msg(order==std::vector<std::string>({"story_finish","story_lead","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_authority"}){
         auto o=op::forIni(key);check_msg(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
     check_msg(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
@@ -141,7 +141,7 @@ int main(int argc,char** argv){
     for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check_msg(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
-    for(auto c:{"StoryFinish","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
+    for(auto c:{"StoryFinish","StoryLead","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
     for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","FightsHost","FightsJoin","FightHandoff","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
     check_msg(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
     for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check_msg(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}

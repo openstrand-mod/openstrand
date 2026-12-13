@@ -259,7 +259,7 @@ def plan_extra():
                         'both copies: savebase ' + ' '.join(baseline_args(s)) +
                         '; one loopback openstrand-server with friends rules (story_save=on, cargo=on, cutscene_skip=' + s['cutscene_rule'] + ')',
                         'both: order_gate on with order_gate_apply ' + ('on' if s['apply'] == 'on' else 'off') +
-                        f', order_gate_wide_s={s["wide_s"]}, share_story_cases, case_ledger, group_orders, cutscene_state, cutscene_follow',
+                        f', story_lead one, order_gate_wide_s={s["wide_s"]}, share_story_cases, case_ledger, group_orders, cutscene_state, cutscene_follow',
                         'preflight guard (read-only): ORDERGATE on, CUTFOLLOW on, ordergate status, ordertimers_read.py, and objectives.py --json order16 facts on both copies',
                         f'reuse story-recipes.json {s["recipe"]}: hold follower s{s["follower_slot"]} at DP 107 arrival, place 27 m outside trigger volume (B3/B4 staging), walk leader s{s["leader_slot"]} into cs02_s03300 trigger',
                         'verify follower trigger_once stayed 0, CUTFOLLOW started cs02_s03300 and ended it by its exact completion fact (false baseline before the local follow, true in the same area) while its UI still says Cutscene+BossBattle, leader did not open a wide lock, and follower logged ORDERGATE wide lock opened for ' + str(s['wide_s']) + ' s',
@@ -677,7 +677,7 @@ def run():
 
     def configure(c, slot):
         c.update(share_story_cases=True, case_ledger=True, group_orders=True, cutscene_state=True,
-                 cutscene_follow=True, order_gate=True, order_gate_wide_s=s['wide_s'], auto_load='', skip_logos=True)
+                 cutscene_follow=True, order_gate=True, story_lead='one', order_gate_wide_s=s['wide_s'], auto_load='', skip_logos=True)
         if s['scenario'] == 'wide':
             c.update(auto_continue=True, title_flow=False, title_flow_apply=False,
                      order_gate_apply=(s['apply'] == 'on'))

@@ -108,6 +108,11 @@ static void finishProtocol(){
     for(auto value:{"players","each","together","host"}){p.cargo="on";setPolicy(p,std::string("story_finish=")+value);s.w.setPolicy(p);
         mod::storycases::Policy rules;rules.read(s.w.apiPolicy(Now).dump(),1000);
         CHECK(rules.settings(true,true,1000,"each").finish==(std::string(value)=="players"?"each":value));}
+    for(auto value:{"players","each","one"}){setPolicy(p,std::string("story_lead=")+value);s.w.setPolicy(p);
+        auto body=s.w.apiPolicy(Now);unsigned n=0;
+        for(auto& setting:body.get("settings").items())if(setting.get("key").string()=="story_lead"){++n;CHECK(setting.get("value").string()==value);
+            const auto text=setting.get("text").string();CHECK(text.rfind("Story orders:",0)==0&&text.size()>40);}
+        CHECK(n==1);}
     bool rejected=false;try{setPolicy(p,"story_finish=unknown");}catch(const std::exception&){rejected=true;}CHECK(rejected);
 }
 static void finishTogether(unsigned players){

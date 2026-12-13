@@ -266,7 +266,11 @@ void Core::map(uint64_t slot,Local& l,const std::string& id,bool mirror){
 }
 void Core::deleteLocal(uint64_t slot,Local& l){
     unmap(l);l.dead=true;l.deadAt=now_;l.vetoed=false;
-    Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;a.id=l.genId;out_.actions.push_back(a);
+    Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;a.id=l.genId;
+#ifndef MUTANT_CASELEDGER_DELETE_MISSION
+    a.mission=l.mission;
+#endif
+    out_.actions.push_back(a);   // the order the cargo belongs to: the glue watches that order (orderstrip.h)
 }
 
 void Core::feed(int status,const std::string& text,uint64_t now){if(status==200)feed(parseFeed(text),now);}
@@ -657,7 +661,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
 void Core::convergeLocal(uint64_t slot,Local& l){
     if((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id))return;
     if(l.dead){
-        if(now_-l.deadAt>=cfg_.deadResendMs){Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;out_.actions.push_back(a);l.deadAt=now_;}
+        if(now_-l.deadAt>=cfg_.deadResendMs){Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;a.mission=l.mission;out_.actions.push_back(a);l.deadAt=now_;}
         return;}
     // A unit whose row is delivered here was handed in here: its record is the game's own, left alone.
     if(l.story&&rowDelivered(l)){unmap(l);return;}

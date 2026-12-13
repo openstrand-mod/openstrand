@@ -141,6 +141,53 @@ void Wide::step(double now,bool cutPlaying,bool pending){
 #endif
 }
 
+// ---- Repeating a refused call --------------------------------------------------------------------------------------------------
+void Retry::refused(const Refusal& r,double now){
+    if(r.why!=Why::Held&&r.why!=Why::Wide)return;
+    const auto key=std::make_pair(r.mission,int(r.call));
+    auto it=m_.find(key);
+    if(it==m_.end()){
+        if(m_.size()>=RetryMost)return;
+        P p;
+#ifndef MUTANT_ORDERGATE_REPEAT_ARGS
+        p.what={r.call,r.mission,r.a,r.b,0};
+#else
+        p.what={r.call,r.mission,0,0,0};
+#endif
+        p.at=now;m_[key]=p;return;}
+#ifndef MUTANT_ORDERGATE_REPEAT_ARGS
+    it->second.what.a=r.a;it->second.what.b=r.b;   // asked again: the latest flags
+#endif
+}
+Retry::Step Retry::step(double now,const std::map<uint64_t,int64_t>& holders,int64_t me,bool wide,bool settled,const std::map<uint64_t,Local>& local){
+    Step out;
+    for(auto it=m_.begin();it!=m_.end();){
+        P& p=it->second;const std::string name=std::string(p.what.call==Call::Start?"start":"success")+" of order "+std::to_string(p.what.mission);
+        if(now-p.at>=RetryForgetMs){out.log.push_back("forgot the refused "+name+": nothing changed for "+std::to_string(int(RetryForgetMs/1000))+" s");++dropped_;it=m_.erase(it);continue;}
+        auto l=local.find(p.what.mission);const Local here=l==local.end()?Local::Unknown:l->second;
+#ifndef MUTANT_ORDERGATE_REPEAT_MOVED
+        const bool moved=p.what.call==Call::Success?(here==Local::Available||here==Local::Other):(here==Local::Progress||here==Local::Other);
+        if(moved){out.log.push_back("dropped the refused "+name+": the order moved on here without it");++dropped_;it=m_.erase(it);continue;}
+#endif
+        auto h=holders.find(p.what.mission);const int64_t holder=h==holders.end()?0:h->second;
+#ifndef MUTANT_ORDERGATE_REPEAT_HELD
+        if((holder!=0&&holder!=me)||wide){p.freeSince=-1;++it;continue;}   // still not this game's to run
+#endif
+        if(!settled){p.freeSince=now;++it;continue;}   // the group's own changes are still arriving: they may finish it
+        if(p.freeSince<0)p.freeSince=now;
+#ifndef MUTANT_ORDERGATE_REPEAT_SETTLE
+        if(now-p.freeSince<RetryFreeMs){++it;continue;}
+#endif
+        if(here==Local::Unknown){++it;continue;}
+        if(now-p.last<RetryEveryMs){++it;continue;}
+        if(p.tries>=RetryTries){out.log.push_back("gave up repeating the refused "+name+" after "+std::to_string(p.tries)+" tries: the order is still where it was");++gaveUp_;it=m_.erase(it);continue;}
+        ++p.tries;p.last=now;p.what.attempt=p.tries;out.repeat.push_back(p.what);++repeated_;
+        out.log.push_back(std::string("repeating the refused ")+name+" (try "+std::to_string(p.tries)+" of "+std::to_string(RetryTries)+"): the order is free");
+        ++it;
+    }
+    return out;
+}
+
 // ---- What the hooks look at ----------------------------------------------------------------------------------------------------
 namespace {
 std::mutex viewLock;std::shared_ptr<const View> view;
@@ -156,7 +203,7 @@ void clearView(){
 #endif
 }
 void setWide(double untilMs){wideUntil.store(untilMs);}
-Verdict check(Call call,uint64_t mission,double nowMs){
+Verdict check(Call call,uint64_t mission,double nowMs,uint8_t a,uint8_t b){
     nChecked.fetch_add(1);
     std::shared_ptr<const View> v;{std::lock_guard<std::mutex> g(viewLock);v=view;}
     Input in;in.call=call;
@@ -172,7 +219,7 @@ Verdict check(Call call,uint64_t mission,double nowMs){
     if(!r.allow){
         nRefused.fetch_add(1);if(r.why==Why::Wide)nWide.fetch_add(1);if(r.why==Why::Held)nHeld.fetch_add(1);
         std::lock_guard<std::mutex> g(ringLock);
-        if(ring.size()<RingMax)ring.push_back({mission,call,r.why,in.holder,in.kind,nowMs});
+        if(ring.size()<RingMax)ring.push_back({mission,call,r.why,in.holder,in.kind,nowMs,a,b});
     }else{
         if(r.why==Why::Own)nOwn.fetch_add(1);
         else if(r.why==Why::NotStory)nNotStory.fetch_add(1);
@@ -196,12 +243,14 @@ std::string statusLine(const Status& s){
      <<" checked="<<s.counts.checked<<" story_allowed="<<s.counts.allowedStory
      <<" own="<<s.counts.own<<" not_story="<<s.counts.notStory
      <<" refused="<<s.counts.refused<<" wide_refused="<<s.counts.wide<<" held_refused="<<s.counts.held
-     <<" holding="<<s.holding;
+     <<" holding="<<s.holding
+     <<" lead="<<(s.lead?"one":"each")<<" waiting="<<s.waiting<<" repeated="<<s.repeated<<" dropped="<<s.dropped<<" gave_up="<<s.gaveUp;
     return o.str();
 }
-std::string wideOpenedLine(int seconds,const char* cutscene,bool detoursInstalled,bool sharing){
+std::string wideOpenedLine(int seconds,const char* cutscene,bool detoursInstalled,bool sharing,bool lead){
     const std::string name=(cutscene&&*cutscene)?cutscene:"unknown";
     if(!sharing)return "wide lock not opened after followed cutscene "+name+" (shared story is off)";
+    if(!lead)return "wide lock not opened after followed cutscene "+name+" (story_lead is each: nobody is refused)";
     if(seconds<=0)return "wide lock not opened after followed cutscene "+name+" (order_gate_wide_s=0)";
     return "wide lock opened for "+std::to_string(seconds)+" s after followed cutscene "+name+(detoursInstalled?"":" (detours off: order_gate_apply)");
 }
@@ -230,10 +279,10 @@ uint64_t image=0;uint8_t *startBack=nullptr,*successBack=nullptr,*startStub=null
 codepatch::Group entries("ordergate");
 using Fn=uint8_t(*)(uint64_t,uint64_t,uint8_t,uint8_t);
 uint8_t runStart(uint64_t ms,uint64_t id,uint8_t a,uint8_t b){
-    if(!check(Call::Start,id,double(mod::nowMs())).allow)return 0;   // the game's own answer for "not queued"
+    if(!check(Call::Start,id,double(mod::nowMs()),a,b).allow)return 0;   // the game's own answer for "not queued"
     return reinterpret_cast<Fn>(startBack)(ms,id,a,b);}
 uint8_t runSuccess(uint64_t ms,uint64_t id,uint8_t a,uint8_t b){
-    if(!check(Call::Success,id,double(mod::nowMs())).allow)return 0;   // every caller of the success ignores its result
+    if(!check(Call::Success,id,double(mod::nowMs()),a,b).allow)return 0;   // every caller of the success ignores its result
     return reinterpret_cast<Fn>(successBack)(ms,id,a,b);}
 // The first five bytes of both functions are pushes (whole instructions, nothing relative): copied to a piece that jumps back.
 bool detour(uint64_t rva,uint8_t*& back,uint8_t*& stub,void* run,std::vector<codepatch::Item>& items,const uint8_t (&first)[5]){
@@ -263,10 +312,19 @@ void install(discovery::Sampler& s){
     if(!entries.apply(items,why))throw std::runtime_error(why);
     hooked_=true;
 }
+bool repeat(discovery::Sampler& s,Call call,uint64_t mission,uint8_t a,uint8_t b){
+    uint64_t system=0;
+    if(!hooked_||!s.read(s.base+game::DSMissionSystem::Slot,&system,8)||!system||!mission)return false;
+    Bypass own;   // through the detour as the mod's own call: the gate lets it pass
+    if(call==Call::Start)reinterpret_cast<uint8_t(*)(uint64_t,uint64_t,uint8_t,uint8_t)>(s.base+StartRva)(system,mission,a,b);
+    else reinterpret_cast<uint8_t(*)(uint64_t,uint64_t,uint8_t,uint8_t)>(s.base+SuccessRva)(system,mission,a,b);
+    return true;
+}
 void uninstall(){if(!hooked_)return;hooked_=false;entries.restore();}
 bool installed(){return hooked_;}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the order gate requires the game");}
+bool repeat(discovery::Sampler&,Call,uint64_t,uint8_t,uint8_t){return false;}
 void uninstall(){}
 bool installed(){return false;}
 #endif

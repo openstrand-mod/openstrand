@@ -9,6 +9,10 @@ namespace mod_runtime {
             for(auto& o:orders)if(mod::ordergate::kindOf(o.detail)!=mod::ordergate::Kind::None&&o.state==mod::orders::Progress)in.insert(o.id);
             return in;}
     }
+    bool Runtime::sharedStoryNow(uint64_t now){
+        const auto s=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish,config.storyEarlyFinish,config.storyLead);
+        return mod::storymode::shared({config.storyShared,s.sharing});
+    }
     void Runtime::tickStorySmall(uint64_t now){
         namespace og=mod::ordergate;namespace oh=mod::orderhide;namespace sm=mod::settingsmatch;namespace sr=mod::subrelay;namespace cf=mod::cutfollow;
         if(!sampler||!config.gameThread||!dispatchVerified)return;
@@ -104,7 +108,7 @@ namespace mod_runtime {
             if(world){
                 if(ogWorld&&ogWorld!=*world){
                     og::setWide(0);og::clearView();
-                    ogHolder.newWorld();ogClaims.forget();ogWide.reset();ogDoneSeen=0;ogWideWasOn=false;}
+                    ogHolder.newWorld();ogClaims.forget();ogRetry.newWorld();ogWide.reset();ogDoneSeen=0;ogWideWasOn=false;}
                 ogWorld=*world;
             }
             if(!world.value_or(0)){og::setWide(0);og::clearView();}
@@ -116,17 +120,24 @@ namespace mod_runtime {
                 if(!ogOn)health.unsupported("order_gate","story orders are not led through the server here (the game's order code differs)",mod::nowMs());}
             if(ogOn&&world.value_or(0)&&ssYou>0){
                 const bool sharing=config.shareStoryCases;
+                // Whether one player leads each story order is the server's rule story_lead, else the player's own: with each nobody is refused
+                // (the claims are still said); the gate (the held calls and the wide lock) applies only with one.
+                const bool lead=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish,config.storyEarlyFinish,config.storyLead).lead=="one";
+                const bool gating=sharing&&lead;storyLeadOne=lead;
+                if(ogLeadSeen!=int(lead)){ogLeadSeen=int(lead);
+                    note(lead?(config.orderGateApply?"ORDERGATE story_lead is one: one player leads each story order, the others' games leave its start and finish to him\n":"ORDERGATE story_lead is one, but the detours are off (order_gate_apply): the claims are said and nobody is held back\n")
+                             :"ORDERGATE story_lead is each: nobody is refused a story order; the claims are still said\n");}
                 // The wide lock follows the story cutscenes this game followed (Asked/Running only; Held is not playing).
                 bool playing=false;int doneRow=-1;
                 for(auto& [row,r]:cfFollower.records()){
                     if(r.state==cf::Follower::Asked||r.state==cf::Follower::Running)playing=true;
                     if(r.state==cf::Follower::Done&&r.doneAt>ogDoneSeen){ogDoneSeen=r.doneAt;doneRow=row;ogWide.followedEnded(r.doneAt);}}
                 ogWide.step(t,playing,sfOn&&sfMirror.status().pending>0);
-                const bool wideNow=sharing&&ogWide.on(t);
+                const bool wideNow=gating&&ogWide.on(t);
                 og::setWide(wideNow?ogWide.until():0);
                 if(doneRow>=0){
-                    if(!sharing||ogWide.seconds()<=0||wideNow)
-                        note(("ORDERGATE "+og::wideOpenedLine(ogWide.seconds(),cf::rowName(doneRow),og::installed(),sharing)+"\n").c_str());
+                    if(!gating||ogWide.seconds()<=0||wideNow)
+                        note(("ORDERGATE "+og::wideOpenedLine(ogWide.seconds(),cf::rowName(doneRow),og::installed(),sharing,lead)+"\n").c_str());
                     else if(playing)
                         note(("ORDERGATE wide lock suspended immediately after followed cutscene "+std::string(cf::rowName(doneRow))+" (another followed cutscene is active)\n").c_str());
                     else
@@ -135,7 +146,7 @@ namespace mod_runtime {
                 if(ogWideWasOn&&!wideNow)note(("ORDERGATE "+og::wideClosedLine(ogWide,og::counts())+"\n").c_str());
                 ogWideWasOn=wideNow;
                 if(inWorld||wideNow){
-                    auto view=std::make_shared<og::View>();view->sharing=sharing;view->me=ssYou;
+                    auto view=std::make_shared<og::View>();view->sharing=gating;view->me=ssYou;
                     const auto gateOrders=inWorld?orders:orderSnap.orders(*sampler,sampler->base,now);
                     for(auto& o:gateOrders){auto k=og::kindOf(o.detail);if(k!=og::Kind::None)view->kinds[o.id]=k;}
                     view->holders=ogClaims.holders(t);
@@ -144,8 +155,23 @@ namespace mod_runtime {
                 if(inWorld&&sharing){auto step=ogHolder.step(progressOf(orders),ogClaims,ssYou,t);
                     for(auto& e:step.say)say.push_back(e);
                     for(auto& l:step.log)note(("ORDERGATE "+l+"\n").c_str());}
-                for(auto& r:og::takeRefusals())
-                    note(("ORDERGATE refused "+std::string(r.call==og::Call::Start?"start":"success")+" of order "+std::to_string(r.mission)+": "+og::whyText(r.why)+(r.holder?" (party "+std::to_string(r.holder)+")":"")+"\n").c_str());}}
+                for(auto& r:og::takeRefusals()){
+                    note(("ORDERGATE refused "+std::string(r.call==og::Call::Start?"start":"success")+" of order "+std::to_string(r.mission)+": "+og::whyText(r.why)+(r.holder?" (party "+std::to_string(r.holder)+")":"")+"\n").c_str());
+                    if(gating)ogRetry.refused(r,t);}
+                // A refused call is not asked again by the game: repeat the follower's own call once the order is free (ordergate.h Retry).
+                if(!gating)ogRetry.newWorld();
+                else if(inWorld){
+                    std::map<uint64_t,og::Local> local;
+                    for(auto& o:orders)if(og::kindOf(o.detail)!=og::Kind::None)local[o.id]=o.state==mod::orders::Progress?og::Local::Progress:o.state==mod::orders::Available?og::Local::Available:og::Local::Other;
+                    const bool settled=!(sfOn&&sfMirror.status().pending>0);
+                    const auto before=ogRetry.gaveUp();
+                    auto again=ogRetry.step(t,ogClaims.holders(t),ssYou,wideNow,settled,local);
+                    for(auto& l:again.log)note(("ORDERGATE "+l+"\n").c_str());
+                    for(auto& a:again.repeat){
+                        const bool ok=og::repeat(*sampler,a.call,a.mission,a.a,a.b);
+                        note(("ORDERGATE "+std::string(ok?"repeated":"could not repeat")+" the refused "+(a.call==og::Call::Start?"start":"success")+" of order "+std::to_string(a.mission)+"\n").c_str());}
+                    if(ogRetry.gaveUp()>before)health.fail("story_lead","a refused story order call could not be repeated; the order may need finishing again",mod::nowMs());}
+                health.nowText("story_lead",lead?"one player leads each story order ("+std::to_string(ogHolder.holding())+" led here, "+std::to_string(ogRetry.pending())+" refused calls waiting)":"nobody is refused; the claims are said");}}
         // ---- The cuff's order list.
         if(config.orderHide&&inWorld){
             if(!ohTried){ohTried=true;ohWhy=oh::verify(*sampler);
@@ -156,7 +182,11 @@ namespace mod_runtime {
                 if(!ohOn)health.unsupported("order_hide","the cuff's order list does not follow the group here (the game's order code differs)",mod::nowMs());}
             if(ohOn&&ssYou>0){
                 std::map<uint64_t,uint8_t> details;for(auto& o:orders)details[o.id]=o.detail;
-                auto out=ohFollow.step(oh::readLocals(orderSnap.table(*sampler,sampler->base,now),details),t,config.orderHideApply&&bool(ohSet));
+                const bool shared=sharedStoryNow(now);
+                if(ohSharedSeen!=int(shared)){ohSharedSeen=int(shared);
+                    note(shared?"ORDERHIDE this group plays one shared story: the cuff's order list follows the group\n"
+                               :"ORDERHIDE this is not one shared story here (each our own story, Own pace, or a server that shares no story orders): the cuff's order list stays this game's own\n");}
+                auto out=ohFollow.step(oh::readLocals(orderSnap.table(*sampler,sampler->base,now),details),t,config.orderHideApply&&bool(ohSet),shared);
                 for(auto& e:out.say)say.push_back(e);
                 for(auto& l:out.log)note(("ORDERHIDE "+l+"\n").c_str());
                 for(auto& s:out.set){
@@ -352,7 +382,7 @@ namespace mod_runtime {
                 st.sharing=sharing;st.wideSeconds=ogWide.seconds();
                 st.wideOn=sharing&&ogWide.on(nowMs);st.wideLeftMs=st.wideOn?ogWide.leftMs(nowMs):0;
                 st.opened=ogWide.opened();st.extended=ogWide.extended();st.suspended=ogWide.suspended();
-                st.holding=ogHolder.holding();st.counts=mod::ordergate::counts();
+                st.holding=ogHolder.holding();st.counts=mod::ordergate::counts();st.lead=storyLeadOne;st.waiting=ogRetry.pending();st.repeated=ogRetry.repeated();st.dropped=ogRetry.dropped();st.gaveUp=ogRetry.gaveUp();
                 note(("ORDERGATE status: "+mod::ordergate::statusLine(st)+"\n").c_str());
             }else note("ORDERGATE lab refused: expected status\n");
         }

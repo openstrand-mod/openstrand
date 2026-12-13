@@ -79,6 +79,23 @@ Tests: `worldgen_test.cpp` (5 mutants), `caseledger_test.cpp` (6 `CASELEDGER_WOR
 `CONFIG_WORLD_CARGO_OFF`, `CONFIG_WORLD_CARGO_ANYWHERE`; launcher mutant `GROUP_NO_WORLD_CARGO`. Design:
 [world-cargo.md](../../design/world-cargo.md).
 
+## A removed duplicate must not cancel the order
+
+When the ledger deletes this game's copy of a piece of order cargo (another porter has it, or it was made twice), the game can
+take a running order out of progress. The order guard (`orderstrip.h`) notes the order's state (`+0x2c`) before the first delete of
+one of its pieces and reads it again 3 s later. If it was in progress and is not now, and the state is not a success or failure
+and the result is not completed (nobody finished or failed it), the delete broke it: the mod log says so (`CASES order N BROKE
+after the delete of one of its cases (...)`), the status line of `order_cargo` says how many orders are left alone and why, and
+no more pieces of that order are deleted until the world is loaded again (each held delete logs `CASES delete of record I held
+back`). The duplicate stays: a nuisance, not a loss. An order not in the table 3 s later (a load) is not judged. Nothing here is
+a refusal: no player is stopped from anything.
+
+Live check: put an order's cargo on two players so the ledger deletes one copy while that order is running; expect
+`CASES order N after the delete of one of its cases: state 4 result 2 -> state 4 result 2: fine` in the log of the deleting game.
+It is disproved by the order leaving progress without a `BROKE` line, or by a `BROKE` line while the order still runs. Code:
+`orderstrip.*`, `mod_runtime_cases.cpp` (`orderStripHold`, `orderStripTick`), `caseledger.cpp` (`deleteLocal` names the order).
+Tests: `orderstrip_test.cpp` (5 `ORDERSTRIP_*` mutants), `caseledger_test.cpp` (`CASELEDGER_DELETE_MISSION`).
+
 ## Map-placed cargo (`share_world_cargo`)
 
 Cargo placed with the map is shared through the case ledger, on by default with `case_ledger` in group play.

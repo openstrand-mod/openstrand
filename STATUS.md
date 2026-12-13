@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 30 | 48 | 0 | 78 |
+| [New — please test](#new--please-test) | 0 | 30 | 49 | 0 | 79 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 29 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 73 | 77 | 18 | 211 |
+| All | 43 | 73 | 78 | 18 | 212 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -97,8 +97,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`, `cutscene_watch`, `cutscene_watch_metres`, `cutscene_short_seconds`; rule `cutscene_watch`) | Story (shared) | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#story-cutscenes-started-together) |
 | <a id="story-steps"></a>Mission steps said as a story event stream (`story_steps`) | Story (shared) | In development | — | [reference](docs/reference/features/story-steps.md#live-checks) |
 | <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#story-fact-mirror-reads) |
-| <a id="order-gate"></a>Order gate: the server decides who leads a story order (`order_gate`, `order_gate_apply`, `order_gate_wide_s`) | Story (shared) | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#shared-story-order-claim-gate) |
-| <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`) | Story (shared) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#cuff-order-visibility) |
+| <a id="order-gate"></a>Order gate: the server decides who leads a story order (`order_gate`, `story_lead`, `order_gate_apply`, `order_gate_wide_s`; rule `story_lead`) | Story (shared) | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#shared-story-order-claim-gate) |
+| <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`, `story_shared`) | Story (shared) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#cuff-order-visibility) |
 | <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
@@ -140,6 +140,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-voidouts"></a>Voidout craters (`group_voidouts`) | Both | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
 | <a id="catch-feed"></a>Catcher events seen by the mod (`catch_feed`; capture only; for jobs and the boss authority) | Both | In development | — | [record](docs/VERIFICATION.md#catcher-event-feed) |
 | <a id="group-board"></a>Shared delivery board (`group_board`) | Both | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
+| <a id="login-ticket-guard"></a>Steam sign-in answers for another game on the same account are ignored (`login_ticket_guard`) | Foundation | In development | — | [reference](docs/reference/features/login-ticket-guard.md#live-checks) |
 | <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
 | <a id="crash-recorder"></a>Crash and hang recorder | <a id="foundation-tools"></a>Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | Foundation | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |

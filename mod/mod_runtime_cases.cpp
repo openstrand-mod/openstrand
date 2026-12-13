@@ -98,7 +98,7 @@ namespace mod_runtime {
         health.ask("mule_cargo",config.caseLedger,now);
         // The rest of the features players use in group play: asked for by the config; their refusals are reported at their sites.
         {const std::pair<const char*,bool> asked[]={
-            {"online_server",!config.onlineServer.empty()},{"server_world",!config.serverWorld.empty()},{"offer_strand",config.offerStrand},
+            {"online_server",!config.onlineServer.empty()},{"login_ticket_guard",config.loginTicketGuard},{"server_world",!config.serverWorld.empty()},{"offer_strand",config.offerStrand},
             {"group_roster",config.groupRoster},{"gestures",config.gestures},{"group_pings",config.groupPings},{"group_signals",config.groupSignals},{"group_shout",config.groupShout},
             {"group_rescue",config.groupRescue},{"group_pull_free",config.groupPullFree},{"group_carry",config.groupCarry},{"group_scan",config.groupScan},{"spectate",config.spectate},
             {"others_bodies",config.others>0},{"own_look",config.keepOwnLook&&!config.onlineServer.empty()},{"partner_tag",config.partnerTag},{"chat",config.chat},{"travel",config.travel},{"player_map",config.playerMap},{"player_hud",config.playerHud},{"group_markers",config.groupMarkers},
@@ -106,7 +106,7 @@ namespace mod_runtime {
             {"rider_pose",config.riderPose},{"others_carts",config.othersCarts},{"build_received",config.buildReceived},{"build_social",config.buildSocial},{"group_materials",config.groupMaterials},
             {"group_signs",config.groupSigns},{"group_ziplines",config.groupZiplines},{"group_roads",config.groupRoads},{"group_footpaths",config.groupFootpaths},{"group_wear",config.groupWear},
             {"group_voidouts",config.groupVoidouts},{"group_orders",config.groupOrders},{"group_replays",config.groupReplays},
-            {"cutscene_skip",config.cutsceneSkip!="each"},{"story_dialogs",config.storyDialogs},{"group_bosses",config.groupBosses},
+            {"story_lead",config.orderGateApply&&storyLeadOne},{"cutscene_skip",config.cutsceneSkip!="each"},{"story_dialogs",config.storyDialogs},{"group_bosses",config.groupBosses},
             {"host_fights",config.hostFights||config.joinFights},{"group_gazer_authority",config.groupGazerAuthority},{"catch_feed",config.catchFeed}};
          for(auto& a:asked)health.ask(a.first,a.second,now);}
         health.waiting("case_ledger",config.caseLedger&&!caseCore?"waiting for the server":"",now);
@@ -114,7 +114,7 @@ namespace mod_runtime {
         health.waiting("story_panel",config.storyPanel&&!storyPanelUp&&storyPanelWhy.empty()?"waiting for the game world":"",now);
         health.waiting("share_world_cargo",config.shareWorldCargo&&caseCore&&!cases->worldCargoOn?"this server does not share lost cargo":"",now);
         if(caseCore)health.nowText("case_ledger",std::to_string(caseCore->mapped())+" cases shared");
-        health.nowText("order_cargo",orderCaseCreate?"ready":"ready when a friend drops a case");
+        health.nowText("order_cargo",orderStrip.blockedCount()?std::to_string(orderStrip.blockedCount())+(orderStrip.blockedCount()==1?" order":" orders")+" left alone: deleting its duplicate cases broke it":orderCaseCreate?"ready":"ready when a friend drops a case");
         health.nowText("case_markers",std::to_string(caseMarksNow.size())+(caseMarksNow.size()==1?" case marked, ":" cases marked, ")+std::to_string(casePinsNow.size())+(casePinsNow.size()==1?" map pin":" map pins"));
         health.nowText("story_panel",storyPanelUp?"strip, group panel and cards on":"");
         health.nowText("status_screen",config.statusKey?"open with "+mod::modstatus::keyLabel(config.statusKey):"no key");
@@ -405,6 +405,7 @@ namespace mod_runtime {
                 cases->caseAdd(a.hash);++caseCount.added;cases->caseGives.push_back({a.id,a.hash,now});
                 o<<"CASES add "<<a.id<<" item "<<a.hash<<" to his load\n";note(o.str().c_str());break;
             case Action::Delete:
+                if(a.mission&&orderStripHold(a,now))break;
 #ifndef MOD_MUTANT_CASES_WIRE_NO_DELETE
                 cases->caseRemove(a.index);
 #endif
@@ -449,10 +450,42 @@ namespace mod_runtime {
                 if(caseLog(std::string("unapplied")+kindName(a.kind),now,5000))note((std::string("CASES ")+kindName(a.kind)+" not applied (unverified)\n").c_str());
                 break;}}
         mod::puppet::nativeMuleAmountTick(*sampler,cargoManagerSlot,cargoManagerVtable,[this](const char* s){note(s);});
+        orderStripTick(now);
         for(auto& l:out.log)note(("CASES "+l+"\n").c_str());
         for(auto& n:out.notices){
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
             storyLines.push_back(std::u16string(n.begin(),n.end()));}
+    }
+    // The order's state as the game's table has it now (not read: the fake game has no table).
+    namespace {
+        mod::orderstrip::Seen orderSeen(Runtime& r,uint64_t mission,const std::vector<mod::orders::Order>& orders){
+            (void)r;for(auto& o:orders)if(o.id==mission)return {true,o.state,o.result};return {};}
+    }
+    bool Runtime::orderStripHold(const mod::caseledger::Action& a,uint64_t now){
+#ifdef MOD_FAKE_NETWORK
+        (void)a;(void)now;return false;
+#else
+        if(!sampler)return false;
+        if(orderStrip.blocked(a.mission)){
+            orderStrip.skippedOne();
+            noteLimited("orderstrip-held"+std::to_string(a.mission),30000,"CASES delete of record "+std::to_string(a.index)+" held back: it is cargo of order "+std::to_string(a.mission)+", and deleting its cargo broke that order before in this world; the copy stays\n");
+            return true;}
+        orderStrip.deleted(a.mission,orderSeen(*this,a.mission,orderSnap.orders(*sampler,sampler->base,now)),double(now));
+        return false;
+#endif
+    }
+    void Runtime::orderStripTick(uint64_t now){
+#ifndef MOD_FAKE_NETWORK
+        if(!sampler)return;
+        if(orderStripLoads!=cases->caseLoads){orderStripLoads=cases->caseLoads;orderStrip.newWorld();}   // a load: the orders are another world's
+        if(!orderStrip.pending())return;
+        const auto orders=orderSnap.orders(*sampler,sampler->base,now);
+        for(auto& r:orderStrip.check(double(now),[&](uint64_t m){return orderSeen(*this,m,orders);})){
+            note(("CASES "+r.line+"\n").c_str());
+            if(r.broke)health.fail("order_cargo","removing a duplicate case took order "+std::to_string(r.mission)+" out of progress; its other copies are left alone",mod::nowMs());}
+#else
+        (void)now;
+#endif
     }
     bool Runtime::caseHandOver(const mod::handover::Choice& choice,const std::optional<mod::handover::Near>& target,uint64_t now){
         using namespace mod::caseledger;

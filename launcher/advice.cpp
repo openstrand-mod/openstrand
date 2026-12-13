@@ -40,6 +40,9 @@ Set apply(Style style,Set s) {
     const GroupChoices d;
     auto& c=s.choices;
     c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;c.cutsceneSkip=d.cutsceneSkip;c.cutsceneWatch=d.cutsceneWatch;
+#ifndef MUTANT_ADVICE_LEAD
+    c.storyLead=d.storyLead;   // nobody is refused in any style (owner, 2026-12-13)
+#endif
     c.hostFights=c.joinFights=false;
     c.enemyAuthority=d.enemyAuthority;   // on in every style
     if(style==Style::Own){
@@ -80,6 +83,9 @@ const std::vector<Setting>& settings() {
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
                 {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."},
                 {"host","The host hands in; their save is offered at next start","Only the story host hands in. At their next start the others may take the host's save, which replaces their place in the story; their own save is kept."}}},
+            {"story_lead","Leading story orders","each",{
+                {"each","Each player on their own","Nobody is refused: you start and finish your own orders, whoever else has them. The group is still told who is on which."},
+                {"one","One player leads each order","The first player on a main or sub order leads it. The others' games leave its start and finish to him and take the outcome from the group; if that player leaves, their finish is repeated."}}},
             {"story_early_finish","Finishing early","ask",{
                 {"allow","As the game allows","Anyone can finish with cases missing and move on alone. The others keep the order."},
                 {"ask","Only when everyone with the order agrees","Each friend with the order holds F10 to agree. If someone does not answer, nothing is finished: ask again or bring the rest. Alone, you can always finish."},

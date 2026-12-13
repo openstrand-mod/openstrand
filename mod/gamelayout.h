@@ -181,6 +181,14 @@ constexpr uint64_t InputLock=0x158,InputLockFlags=0x20,InputLockHeld=0x8;
 namespace ScreenFade {
 constexpr uint64_t FadeOut=0x30549a0,FadeIn=0x3054950,ObjectGetter=0x3012450,State=0x2fffcc0,OutBody=0x2fff260,InBody=0x2fff0f0;
 }
+// The Steam login manager (vtable 0x3ede370, from Stranded Together): +0x38 the login state (2 asked Steam for a ticket, 3 ticket ready,
+// 7 signed in, 8 failed), +0x764 the handle its own GetAuthSessionTicket got. Its ticket-answer callback object is +0x338 in it
+// (callback vtable 0x3ede350, slot 1 = the handler 0x34714a0: rcx the callback object, rdx the answer {u32 handle, i32 result}).
+namespace SteamLogin {
+constexpr uint64_t Vtable=0x3ede370,CallbackVtable=0x3ede350,Handler=0x34714a0,Ask=0x3471590;
+constexpr uint64_t State=0x38,TicketHandle=0x764,CallbackAt=0x338,CallbackRun=0x8,AskSlot=0x50;
+constexpr uint8_t Asked=2,AnswerResult=1;
+}
 // DSMissionSystem (0x81718, RTTI, no reflected members): the order records; +0xa8 the allocator's counter.
 namespace DSMissionSystem {
 constexpr uint64_t Slot=0x7c0aff8;

@@ -15,6 +15,7 @@ std::string groupFeaturesConfig(const Session&);
 struct GroupChoices {
     std::string storyFinish="each";             // story_finish: each | together | host
     std::string storyEarly="allow";           // story_early_finish: allow | ask | all
+    std::string storyLead="each";             // story_lead: each | one (nobody is refused, or one player leads each story order: the order gate)
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
     // cutscene_watch: how a friend's cutscene is watched together (mod/cutwatch.h): auto (near in a shared story, off in each one's own) | off | near | anywhere;
     // cutscene_watch_metres is the distance of near (0: no limit), cutscene_short_seconds the length under which nobody is moved (0: any length); both ini-only

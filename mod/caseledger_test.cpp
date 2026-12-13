@@ -840,6 +840,7 @@ static void storyDeliver(){
      Record* ar2=c.hashed(Crate,1);CHECK(ar2&&c.core.caseOf(ar2->slot).empty());
      c.missions.erase(M);c.completed.insert(M);o=c.tick();
      CHECK(countOf(o,Action::Delete)==1&&!c.hashed(Crate,1));
+     {const Action* del=act(o.actions,Action::Delete);CHECK(del&&del->mission==M);}   // the order the cargo belongs to, for the order guard (orderstrip.h)
      size_t hits=0;for(auto& l:c.logs)if(l.find("arrived copy of unit 1 removed")!=std::string::npos)++hits;CHECK(hits==1);
      // Left without completing (abandoned, failed): the copy stays; only a proven completion removes it.
      Game d("bob");d.missions[M].hasDestination=true;d.missions[M].destination={20,0,0};boot(d);
