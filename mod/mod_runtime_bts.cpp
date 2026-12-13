@@ -250,12 +250,17 @@ namespace mod_runtime {
         ++wbt->wbtStat.hitsApplied;++hitStat.applied;
         note(("WORLDBT "+hexKey(a.hit.key)+" hit from "+std::to_string(a.from)+": life "+std::to_string(int(life))+" -> "+std::to_string(int(now))+(now<=0?" (destroyed)":"")+"\n").c_str());}
     bool Runtime::wbtTracks(uint64_t memberKey) const{return config.groupGazerAuthority&&wbt->wbtInfo.count(memberKey)!=0;}
-    // The gazers whose life the authority scheme's hit path owns (followed members): not shared by life, so that a blow is not counted twice.
+    bool Runtime::wbtOwns(uint64_t memberKey,uint64_t self) const{return trapAuth.mine(memberKey,self);}
+    // The gazers the authority scheme follows (group_gazer_authority), split by who runs them here. A puppet's lost life goes to its authority as a
+    // hit (wbtHits), which is additive: the puppet says no share (`mute`) and takes the authority's. The authority's game takes no share
+    // from anyone (`skip` when applying: the hit already lowered it, and a share on top would count the blow twice) and says its own.
     namespace {
-    std::set<uint64_t> authorityGazers(const Runtime& r,const std::vector<mod::bts::Gazer>& gazers){
-        std::set<uint64_t> skip;
-        for(const auto& g:gazers)if(r.wbtTracks(mod::btworld::gazerKey(g.uuid)))skip.insert(mod::bts::key(g.uuid));
-        return skip;}
+    struct Followed {std::set<uint64_t> puppets,owners;std::map<uint64_t,uint64_t> member;};   // keyed by the share key; member: the authority table's key
+    Followed followedGazers(const Runtime& r,uint64_t self,const std::vector<mod::bts::Gazer>& gazers){
+        Followed f;
+        for(const auto& g:gazers){const uint64_t m=mod::btworld::gazerKey(g.uuid);if(!r.wbtTracks(m))continue;
+            const uint64_t k=mod::bts::key(g.uuid);f.member[k]=m;(r.wbtOwns(m,self)?f.owners:f.puppets).insert(k);}
+        return f;}
     }
     // The lives other players said (`bosslife` with the gazer bit): this game's copies are lowered to the same share, never raised, never to 0.
     void Runtime::gazerHpHear(const std::vector<mod::groupevents::Answer>& reads,const std::vector<mod::bts::Gazer>& gazers,uint64_t now){
@@ -263,17 +268,19 @@ namespace mod_runtime {
         for(const auto& a:reads)for(const auto& e:a.events){
             if(e.kind=="bosslife"){++gazerHpSeen;if(e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit))++gazerHpSeenGazer;}
             if(e.kind=="bosslife"&&e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit)&&e.value>=1&&e.value<=1000)gazerHp.heard(uint64_t(e.key)&~mod::bts::HpKeyBit,uint16_t(e.value),now);}
-        const auto skip=authorityGazers(*this,gazers);
-        for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return skip.count(k)!=0;})){
+        const auto fol=followedGazers(*this,config.playerId,gazers);
+        for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return fol.owners.count(k)!=0;})){
             static const auto poke=mod::mulegoal::nativePoke();
             poke(w.address+bp::ActorLife,&w.life,4);
+            // A puppet's life written here is not a blow of this game's player: wbtHits must not say it to the authority as one.
+            if(const auto m=fol.member.find(w.key);m!=fol.member.end())if(const auto i=wbt->wbtInfo.find(m->second);i!=wbt->wbtInfo.end()){i->second.lifeSeen=w.life;i->second.lifeKnown=true;}
             if(++gazerHpLogged<=20||gazerHpLogged%20==0)note(("BTHP another player hurt a gazer: key "+hexKey(w.key)+" life "+std::to_string(int(w.was))+" -> "+std::to_string(int(w.life))+" ("+std::to_string(gazerHpLogged)+" so far)\n").c_str());}}
     // This game's own drops: said to the others, only while a player is near (the relay's roster says; without a relay client always).
     void Runtime::gazerHpSay(const std::vector<mod::bts::Gazer>& gazers,uint64_t now,std::vector<mod::groupevents::Event>& out){
         if(!config.groupGazerHealth)return;
         const bool near=!crowd||!crowd->client().nearby().empty();
-        const auto skip=authorityGazers(*this,gazers);
-        for(const auto& s:gazerHp.observe(gazers,now,near,[&](uint64_t k){return skip.count(k)!=0;})){
+        const auto fol=followedGazers(*this,config.playerId,gazers);
+        for(const auto& s:gazerHp.observe(gazers,now,near,{},[&](uint64_t k){return fol.puppets.count(k)!=0;})){
             out.push_back({"bosslife",int64_t(s.key|mod::bts::HpKeyBit),s.permille});
             if(gazerHp.counters().said<=20||gazerHp.counters().said%20==0)note(("BTHP a gazer was hurt here: key "+hexKey(s.key)+" at "+std::to_string(s.permille)+" permille -> server ("+std::to_string(gazerHp.counters().said)+" so far)\n").c_str());}}
     // Lab: `gazerhp read STAMP`: one `GAZERHP row key K life L full F permille P lod D m M` per living gazer within 150 m of this porter, the nearest first

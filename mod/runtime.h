@@ -1733,6 +1733,7 @@ struct Runtime final {
     void gazerHpHear(const std::vector<mod::groupevents::Answer>& reads,const std::vector<mod::bts::Gazer>& gazers,uint64_t now);
     void gazerHpSay(const std::vector<mod::bts::Gazer>& gazers,uint64_t now,std::vector<mod::groupevents::Event>& out);
     void runGazerHp(const std::string& text);   // lab: `gazerhp read STAMP` (each nearby gazer: key, life, full, permille) and `gazerhp hurt PERCENT STAMP` (the nearest gazer with a body loses that share of its life)
+    bool wbtOwns(uint64_t memberKey,uint64_t self) const;   // this game runs the gazer (the authority table says so)
     bool wbtTracks(uint64_t memberKey) const;   // the authority scheme follows this gazer (btworld.h key)
     std::function<void(uint64_t)> btDestroy;std::function<void(uint64_t,uint32_t)> btDestroyAs;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
     mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;

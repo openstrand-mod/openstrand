@@ -16,8 +16,9 @@ Stages:
  control   s1 is restarted (both, the way setup started them: one after the other, until each shows the other) with `group_gazer_health` false in s1 (s0 keeps it on); then the same area setup as `setup` (porters, rain, wait for the BT area) and a fresh hurt: s1's value for the hurt
            gazer stays where it was within 2 % for CONTROL_S (10), s0's dropped, and s1's counters say the option is off.
  authority both are restarted with `group_enemy_authority` and `group_gazer_authority` true (and the health key on): the hurt gazer's
-           permille in s1 never drops by more than a second share on top of what it dropped in s0 (not counted twice) and never rises. That it
-           follows at all is soft: the lab's hurt is a poke, not a blow, and the health share skips the gazers the authority path follows.
+           permille in s1 follows what it dropped in s0, never drops by more than a second share on top of it (not counted twice) and never rises.
+           The poke is on s0 whether s0 runs the gazer (it says its share) or follows it (its lost life goes to the authority as a hit, which
+           lowers the gazer there, and the authority's share comes back).
  clean     both copies alive, no crash record.
 Whether the hurt gazer is the one the authority follows is read from s1's counters (`held`/`written`); a run where the authority path took the
 gazer (no write in s1) and s1 still dropped is reported as `carried_by_authority`. Not proven live before this run: the whole flow.
@@ -223,7 +224,7 @@ try:
             check('authority_hurt_game_dropped', m.get('hurt_dropped'))
             check('authority_not_counted_twice', m.get('not_twice'))
             check('authority_never_raised_s1', m.get('raised_s1') is False)
-            live.optional('authority_other_follows_in_time', m.get('follows'))   # soft: the lab's hurt is a poke, not a blow; the authority path may not carry it
+            check('authority_other_follows_in_time', m.get('follows'))   # the authority's game says its gazer's share, a puppet's lost life goes to it as a hit and comes back as that share
             c = [counters(0), counters(1)]
             report['counters_authority'] = c
             report['carried_by_authority'] = bool(c[1] and c[1]['written'] == 0)
