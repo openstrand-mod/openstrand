@@ -5,6 +5,7 @@
 #include "drivenative.h"
 #include "drivewire.h"
 #include "ownlook.h"
+#include "enemysep.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -533,6 +534,9 @@ struct Runtime final {
     // The frozen puppets (enemypuppet.h, config group_enemy_puppets): one Glue for the registry's members, one for the world's; null under the fake world.
     std::unique_ptr<mod::enemypuppet::Glue> puppetGlue[2];bool puppetGlueTried[2]={false,false};
     mod::enemypuppet::Glue* puppetGlueGet(bool world);
+    // A followed copy kept off the local Sam's body (enemysep.h; config enemy_separate, off); the closest approach is measured always (the ENEMYSEP log line).
+    void sepCopy(uint64_t actor,std::array<double,3>& at);
+    mod::enemysep::Closest sepClosest;
     bool puppetFrozen(uint64_t key,bool world);   // this game's copy of a member is held by the game's own Occupied message now (a read)
     void tickPuppetFreeze(uint64_t now,bool world);
     // A camp's say in who holds its members (authority_camp.h, config group_enemy_camp_gate): the gate for Table::decide of the members of one group.

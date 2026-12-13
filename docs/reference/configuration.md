@@ -184,6 +184,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_enemy_puppets`, `group_enemy_camp_gate` | bool | true | With `group_enemy_authority`: another game's camp MULE is frozen with the game's own Occupied message and driven (puppets); a camp changes hands as a whole, held 15 s and not to a Sam that is only nearer while a member is in caution or alert (camp gate) | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_restrain` | bool | false | With `group_enemy_authority`: a rope on a puppet fills the authority's tie gauge; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
+| `enemy_separate` | bool | false | With `group_enemy_authority`: a followed MULE copy is put 0.6 m off the local Sam's body (standing, conscious copies on the Sam's level only); off until the `ENEMYSEP` log line shows copies inside the player's body | [doc](features/enemies.md#keeping-a-copy-off-your-own-body-enemy_separate) |
 | `group_enemy_native_damage` | bool | false | With `group_enemy_authority` and `game_thread`: a relayed MULE hit the record queue does not cover is applied through the game's own `DamageInfo` -> `OnHit` path (a native write; off until proven in the game); with it off the record queue and pools apply the hit | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_perceive` | bool | true | Enemies perceive every Sam's body, not only this game's porter (stage 1: the stimulus and the pick); inert without `group_enemy_authority` | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | `group_enemy_perceive_apply` | bool | false | Writes to the game: a perception stimulus for each other player's body and a guard on the body's removal; needs `group_enemy_perceive` and `group_enemy_authority`; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
@@ -405,6 +406,7 @@ Values and combinations:
 - `group_roster requires others, game_thread and puppet_probe`
 - `story_panel requires game_thread`
 - `status_key requires status_screen`
+- `enemy_separate requires group_enemy_authority`
 - `look_player requires keep_own_look`
 - `look_from_other requires keep_own_look`
 - `look_player must be a Steam account number`

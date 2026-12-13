@@ -87,7 +87,7 @@ HEADERS += vehicleextra.h
 SRC += huntertar.cpp
 HEADERS += huntertar.h
 SRC += mulecargo.cpp
-HEADERS += mulecargo.h retry.h ownlook.h
+HEADERS += mulecargo.h retry.h ownlook.h enemysep.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
 MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED MULECARGO_CARRIED_NAME MULECARGO_CARRIER_PTR_IGNORED MULECARGO_POSITION_FALLBACK_IGNORED
 MULECARGO_MUTANTS += MULECARGO_FIX_CLAIMED MULECARGO_FIX_AUTHORITY MULECARGO_FIX_SAME MULECARGO_FIX_DETACHED MULECARGO_REPLACE_DELETE_FIRST
@@ -2378,6 +2378,14 @@ authority-camp-test: build/authority-camp-test
 .PHONY: authority-camp-test
 test: authority-camp-test
 # The enemy puppets: the pure rules (entry refusals, lease, cutscene hold, weapon flag, slot book, far placement), then the engine over fake copies.
+ENEMYSEP_SRC = enemysep_test.cpp
+ENEMYSEP_MUTANTS = SEP_LEVEL SEP_CLEAR SEP_COINCIDE SEP_DOWN SEP_ASLEEP SEP_HELD
+build/enemysep-test: $(ENEMYSEP_SRC) enemysep.h | build
+	$(CXX) $(FLAGS) $(ENEMYSEP_SRC) -o $@
+enemysep-test: build/enemysep-test
+	./build/enemysep-test
+	python3 -B mutants.py --sources "$(ENEMYSEP_SRC)" --prefix build/mutant-enemysep- $(ENEMYSEP_MUTANTS) && echo KILLED $(words $(ENEMYSEP_MUTANTS)) enemy separation mutants
+.PHONY: enemysep-test
 ENEMYPUPPET_RULES_SRC = enemypuppet_rules_test.cpp
 ENEMYPUPPET_RULES_MUTANTS = PUPPET_DEAD PUPPET_HIDDEN PUPPET_HELD PUPPET_FORGET PUPPET_DEAD_RELEASE PUPPET_CUT_AFTER PUPPET_WEAPON_DOWN SLOTS_NO_HYST PUPPET_PRIORITY
 build/enemypuppet-rules-test: $(ENEMYPUPPET_RULES_SRC) enemypuppet_rules.h bossmirror_rules.h | build
@@ -2393,7 +2401,7 @@ enemypuppet-test: build/enemypuppet-test
 	./build/enemypuppet-test
 	python3 -B mutants.py --sources "$(ENEMYPUPPET_SRC)" --prefix build/mutant-enemypuppet- $(ENEMYPUPPET_MUTANTS) && echo KILLED $(words $(ENEMYPUPPET_MUTANTS)) enemy puppet mutants
 .PHONY: enemypuppet-rules-test enemypuppet-test
-test: enemypuppet-rules-test enemypuppet-test
+test: enemypuppet-rules-test enemypuppet-test enemysep-test
 ENEMYPUPPET_GLUE_SRC = enemypuppet_glue_test.cpp enemypuppet_glue.cpp enemypuppet.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
 ENEMYPUPPET_GLUE_MUTANTS = GLUE_EARLY_ERASE
 build/enemypuppet-glue-test: $(ENEMYPUPPET_GLUE_SRC) enemypuppet_glue.h enemypuppet.h enemypuppet_rules.h | build

@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "runtime_worldmules.h"
 #include "runtime_trapsteer.h"
+#include "enemypuppet_layout.h"
 
 // The world's own camp MULEs and Demens under the authority and puppets scheme (worldmules.h; docs/reference/features/enemies.md
 // "MULEs that react to every Sam"), and the parts of the trap members' code that both share: the iteration over every member
@@ -163,6 +164,23 @@ namespace mod_runtime {
         if(!w.slept&&ops.reach){aiSleep(ops,actor);w.slept=true;++w.sleeps;if(world){++worldMules->worldStat.sleeps;if(info!=worldMules->worldInfo.end())info->second.ai=ops.ai;}
             note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet\n").c_str());}
         return true;}
+    // A copy about to be put at `at` (its authority's place): off the local Sam's body when enemy_separate says so (enemysep.h). A standing, conscious copy only.
+    void Runtime::sepCopy(uint64_t actor,std::array<double,3>& at){
+#ifndef MOD_FAKE_NETWORK
+        namespace es=mod::enemysep;
+        if(!config.enemySeparate||!sampler||!actor)return;
+        const auto anchor=anchorNow();if(!anchor.pose.available)return;
+        const auto tr=mod::puppet::transform(anchor.pose);
+        const es::At sam{tr.position[0],tr.position[1],tr.position[2]};
+        uint32_t state=0,seq=0,f88=0;
+        if(!sampler->read(actor+mod::game::DSMuleGameActor::LifeState,&state,4)||!sampler->read(actor+mod::game::DSMuleGameActor::LifeFlags,&seq,4)||!sampler->read(actor+mod::game::PuppetMule::Flags,&f88,4))return;
+        if(!es::applies(true,true,state,f88,seq))return;
+        const double moved=es::separate(sam,mod::enemyposes::heading(tr.rotation),at);
+        if(moved>0)sepClosest.pushed(moved);
+#else
+        (void)actor;(void)at;
+#endif
+    }
     void Runtime::placePuppet(uint64_t key,uint64_t actor,Walker& w,const std::string& tag,uint64_t now){
         namespace au=mod::authority;
         if(!w.puppet||!w.actor||trapAuth.mine(key,config.playerId))return;   // authorityAi wakes it
@@ -175,7 +193,8 @@ namespace mod_runtime {
             constexpr double SeenMaxM=60;
             auto near=[&](const auto& x){return std::hypot(x[0]-worldMules->puppetView->at[0],x[1]-worldMules->puppetView->at[1])<=SeenMaxM&&mod::authority::seen(*worldMules->puppetView,x);};
             seen=(near(*at)||near(m->at))?1:0;}
-        const auto st=au::puppetStep(*at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw,seen);w.puppetAt=now;
+        auto target=m->at;sepCopy(actor,target);
+        const auto st=au::puppetStep(*at,target,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw,seen);w.puppetAt=now;
         if(!st.move)return;
         mod::enemyposes::Place p;p.position=st.to;p.rotation=mod::enemyposes::upright(st.yaw);   // the mulemove placement (double.h fromState's basis)
         if(puppetTeleport(actor,p)){w.puppetYaw=st.yaw;++w.puppetSteps;
@@ -202,18 +221,20 @@ namespace mod_runtime {
         auto* g=puppetGlueGet(world);if(!g)return;
         const bool off=!config.groupEnemyPuppets||!config.groupEnemyAuthority;
         const auto anchor=anchorNow();
-        std::array<double,3> porter{};bool porterKnown=false;
-        if(anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;porter={p[0],p[1],p[2]};porterKnown=true;}
+        std::array<double,3> porter{};bool porterKnown=false;double porterZ=0;
+        if(anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;porter={p[0],p[1],p[2]};porterZ=p[2];porterKnown=true;}
         std::vector<mod::enemypuppet::GlueMember> list;
         eachAuthMember(now,false,[&](const AuthMember& a){
             if(a.world!=world||!a.w)return;
             mod::enemypuppet::GlueMember m;m.key=a.key;m.actor=a.actor;m.entity=entityOfActor(a.actor);
             m.mine=trapAuth.mine(a.key,config.playerId);
             m.noPlace=enemyAnimPlaces(a.key,now);
-            if(const auto w=steer->trapMirror.where(a.key,now)){m.heard=true;m.at=w->at;m.yaw=float(w->heading);}
+            if(const auto w=steer->trapMirror.where(a.key,now)){m.heard=true;m.at=w->at;m.yaw=float(w->heading);sepCopy(a.actor,m.at);}
             const auto at=actorAt(a.actor);
             if(porterKnown&&at)m.distM=std::hypot((*at)[0]-porter[0],(*at)[1]-porter[1]);
+            if(porterKnown&&at&&!m.mine)sepClosest.look(a.key,mod::enemysep::At{porter[0],porter[1],porterZ},*at,now);   // the closest a followed copy comes to the local Sam (ENEMYSEP)
             list.push_back(m);});
+        if(const auto row=sepClosest.line(now);!row.empty())note(row.c_str());
         const bool cutscene=cache.gated;
         g->tick(list,now,cutscene,off);
     }

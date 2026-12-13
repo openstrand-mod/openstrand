@@ -15949,3 +15949,10 @@ component table; `entity` alone is pose-only and cannot match a component pointe
   player's colours and worn flags. `ownlook.h` writes the player's remembered look back into the copy's own inventory: the six bytes
   and the worn flag of an entry, one byte each, read back.
 - Unknown: whether the game dresses the porter from a changed worn flag without another trigger (Stranded Together's guest did, live).
+
+### Keeping a copy off the local Sam (enemy_separate)
+
+**Evidence:** No new address. The rule and the 0.6 m / 1.2 m numbers are from Stranded Together (TrollTaylor/stranded-together@781ee2a,
+`native/mod/enemy_rules.hpp` `Separate`, `SeparateApplies`; their finding: a MULE has no physics capsule, so the local Sam's push on a copy
+is dropped). It reads the MULE actor's life state (+0xea0: 3, 4, 5 are not standing), its flags word (+0x88: bits 0 and 1 hidden, asleep) and
+the sequence word (+0xea4: bit 13 a game sequence holds it), all already used by the enemy puppets. Not run in a game.

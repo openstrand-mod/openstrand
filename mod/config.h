@@ -131,6 +131,7 @@ struct Config {
     bool groupEnemies=false;
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority
     bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
+    bool enemySeparate=false;   // enemy_separate: a followed MULE copy is put 0.6 m off the local Sam's body (enemysep.h); off until a live measurement says it is needed (the ENEMYSEP log line)
     bool groupEnemyPuppets=true,groupEnemyCampGate=true,groupEnemyRestrain=false;   // group_enemy_puppets: another game's MULEs frozen and driven (enemypuppet.h); group_enemy_camp_gate: a camp changes hands as a whole (authority_camp.h); group_enemy_restrain: a relayed restrain fills the tie gauge (enemyrelay_rules.h; off: the gauge offsets are not live-proven). All need group_enemy_authority
     // group_enemy_native_damage: a relayed MULE hit the record queue does not cover is applied through the game's own DamageInfo ->
     // OnHit path (enemyhit_apply.h). Off: the record queue and the pools apply it as before. Off by default: the path is native and

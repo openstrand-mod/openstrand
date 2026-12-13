@@ -410,6 +410,8 @@ int main() {
        // The native DamageInfo fallback is its own opt-in, off by default (the record queue and pools stay in use), on the game
        // thread with the MULEs' authority, and refused without that authority.
        assert(!mod::parseConfig(enemies).groupEnemyNativeDamage&&!mod::parseConfig(camps).groupEnemyNativeDamage);
+       // The separation of a copy from the local Sam: off by default, needs the camps' authority.
+       assert(!mod::parseConfig(camps).enemySeparate&&mod::parseConfig(withKeys(camps,"\"enemy_separate\":true")).enemySeparate&&refused(withKeys(camps,"\"enemy_separate\":1"))&&refused(withKeys(enemies,"\"enemy_separate\":true")));
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":true")).groupEnemyNativeDamage);
        assert(!mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":false")).groupEnemyNativeDamage);
        assert(refused(withKeys(enemies,"\"group_enemy_native_damage\":true")));     // no group_enemy_authority

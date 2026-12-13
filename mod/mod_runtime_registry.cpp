@@ -1749,7 +1749,7 @@ namespace mod_runtime {
                                 reinterpret_cast<PressFn>(sampler->base+0x2bacf40)(p.weapon);q.held=true;--q.pending;++q.fired;++animState->animShotsFired;}
                             else{q.pending=0;++q.refused;++animState->animShotsRefused;}}}}}
             // The place: between the last two samples, one sample interval behind the newest.
-            mod::enemyposes::Place place;double heading=0;animPlaceAt(H,now,place.position,heading);
+            mod::enemyposes::Place place;double heading=0;animPlaceAt(H,now,place.position,heading);sepCopy(p.actor,place.position);   // enemy_separate: off the local Sam's body
             place.rotation=mod::enemyposes::upright(heading);
             if(leashTeleport&&leashTeleport(p.actor,place))++animState->animPlaces;}
     }
