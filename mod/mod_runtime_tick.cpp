@@ -494,6 +494,7 @@ namespace mod_runtime {
         try{mod::ridecam::uninstall();mod::saveguard::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}
         mod::catchfeed::uninstall();   // the notify's entry back (its trampoline stays mapped for a thread still inside)
         vehicleTackleReset(nullptr);
+        {std::string ignore;mod::loginticket::uninstall(ignore);}   // the Steam ticket guard's detour back
         mod::gazerhook::uninstall();   // A7 observation (if a lab line installed it): the update detour back, queued events dropped
         if(mod::warshell::installed())mod::warshell::uninstall();   // the launcher fire's observation detour back (war_shells)
         if(mod::throwsend::installed())mod::throwsend::uninstall();   // the throwable ejector's observation detour back (throw_send)

@@ -15930,3 +15930,17 @@ enforced network policy, no `godmode`/`huntnear`/forced writes), it captures a p
 `HANDSWATCH` reports `attached 0x[1-9a-f]+` (`H+0x140 != 0`) or `VITALS known=1 dead=0 caught=1`, burst-samples `huntertar` and
 `btprobe list`, cross-checks `HUNTERTAR crowd comp` against `group_play_read.py entitydump <activeArea - 0x20>` (the
 component table; `entity` alone is pose-only and cannot match a component pointer), and captures post-hunt teardown.
+
+## Steam login ticket guard (from Stranded Together)
+
+Addresses taken from Stranded Together (TrollTaylor/stranded-together@781ee2a, native/mod/online_gate.cpp, world_rules.hpp). Same ds.exe: their VA
+minus 0x140000000 is our RVA. Checked in the atlas on 2026-12-13 (`code.py func`, `dis`); nothing here has been detoured in a running game from this
+branch. Status: built into mod.dll (`loginticket.cpp`, names in `gamelayout.h` `SteamLogin`).
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x34714a0 | the ticket answer's handler (rcx = the manager's callback object = manager + 0x338, rdx = the answer `{u32 handle, i32 result}`): sets login state 3 on any answer with result 1; first 17 bytes are whole instructions (`push rbx; sub rsp,20h; cmp [rdx+4],1; lea rbx,[rcx-338h]`) | detoured (Ind14); runs the game's code only in state 2 with the answer's handle equal to +0x764 |
+| 0x3ede350 | the callback object's vtable, slot 1 (+8) = 0x34714a0 | pinned |
+| 0x3ede370 | the Steam login manager's vtable; slot +0x50 = 0x3471590 | pinned; the hook checks it before it reads the manager |
+| 0x3471590 | the manager's ticket ask: sets state 2 (+0x38) at 0x34715d4, stores the request's handle at +0x764 at 0x347161a (after the request returns) | prologue and both stores pinned |
+| 0x3471534 | the handler's `mov byte [rbx+0x38],3` | pinned |

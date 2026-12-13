@@ -1048,6 +1048,7 @@ struct Runtime final {
     // --- A private online server (online.h): opt-in `online_server`. The game's sign-in address is pointed at it as
     // soon as the image is checked, and the game is asked to sign in while its login task is idle.
     std::optional<mod::online::Api> onlineApi;bool onlineTried=false,onlinePointed=false;Background<mod::online::Api> onlineJob;
+    bool loginGuardTried=false;unsigned loginGuardIgnored=0;   // the Steam ticket guard (loginticket.h): installed once, independent of online_server
     mod::online::Requester onlineAsk;mod::online::Resumer onlineResume;mod::online::State onlineSeen;
     mod::vitals::Reporter vitalsReport;mod::vitals::State vitalsSeen;uint64_t vitalsAt=0;uint16_t vitalsFlags=0;
     mod::vitals::CallReporter callReport;mod::puppet::FloatVariable callTypeVar,callForceVar;bool callSeen=false;

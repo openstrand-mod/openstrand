@@ -102,6 +102,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 
 | Key | Type | Default | What it does | Doc |
 |---|---|---|---|---|
+| `login_ticket_guard` | bool | true | The game's Steam login takes a ticket answer only for its own ticket, so a second game on the same Steam account cannot leave this one stuck on connecting; does not need `online_server` | [doc](features/login-ticket-guard.md) |
 | `online_server` | string `http://ADDRESS:PORT/path`, at most 120 characters | absent | The sign-in address the game's online layer uses | [doc](features/strand-server-client.md) |
 | `strand_token` | string, letters and digits, at most 32 | absent | This player's notice token for the server's `/coop` reads and writes | [doc](features/strand-notices.md) |
 | `strand_notices` | bool | false | Info-log lines about this player's builds on the server | [doc](features/strand-notices.md) |

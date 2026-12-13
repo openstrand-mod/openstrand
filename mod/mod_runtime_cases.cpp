@@ -98,7 +98,7 @@ namespace mod_runtime {
         health.ask("mule_cargo",config.caseLedger,now);
         // The rest of the features players use in group play: asked for by the config; their refusals are reported at their sites.
         {const std::pair<const char*,bool> asked[]={
-            {"online_server",!config.onlineServer.empty()},{"server_world",!config.serverWorld.empty()},{"offer_strand",config.offerStrand},
+            {"online_server",!config.onlineServer.empty()},{"login_ticket_guard",config.loginTicketGuard},{"server_world",!config.serverWorld.empty()},{"offer_strand",config.offerStrand},
             {"group_roster",config.groupRoster},{"gestures",config.gestures},{"group_pings",config.groupPings},{"group_signals",config.groupSignals},{"group_shout",config.groupShout},
             {"group_rescue",config.groupRescue},{"group_pull_free",config.groupPullFree},{"group_carry",config.groupCarry},{"group_scan",config.groupScan},{"spectate",config.spectate},
             {"partner_tag",config.partnerTag},{"chat",config.chat},{"travel",config.travel},{"player_map",config.playerMap},{"player_hud",config.playerHud},{"group_markers",config.groupMarkers},

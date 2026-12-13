@@ -436,6 +436,9 @@ int main() {
        assert(refused(withKeys(cases,"\"story_dialogs\":\"true\""))&&refused(withKeys(token,"\"story_dialogs\":true"))&&!mod::parseConfig(token).storyDialogs);
        for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
+       // login_ticket_guard: on by default (a game alone on its Steam account is never affected), a switch only.
+       assert(defaults.loginTicketGuard&&!mod::parseConfig(withKeys(cases,"\"login_ticket_guard\":false")).loginTicketGuard&&mod::parseConfig(withKeys(cases,"\"login_ticket_guard\":true")).loginTicketGuard);
+       assert(refused(withKeys(cases,"\"login_ticket_guard\":\"yes\""))&&refused(withKeys(cases,"\"login_ticket_guard\":0")));
        // story_shared (the launcher's word that the group plays one shared story): off unless it is said, a switch only.
        assert(!defaults.storyShared&&mod::parseConfig(withKeys(cases,"\"story_shared\":true")).storyShared&&!mod::parseConfig(withKeys(cases,"\"story_shared\":false")).storyShared);
        assert(refused(withKeys(cases,"\"story_shared\":\"yes\""))&&refused(withKeys(cases,"\"story_shared\":1")));

@@ -2099,6 +2099,19 @@ record = "docs/VERIFICATION.md#a-server-for-outside-testers"
 next = "none"
 
 [[feature]]
+id = "login-ticket-guard"
+name = "Steam sign-in answers for another game on the same account are ignored"
+pillar = "foundation"
+area = "hosting"
+keys = ["login_ticket_guard"]
+status = "In development"
+record = "docs/reference/features/login-ticket-guard.md#live-checks"
+next = "live-test"
+task = "Built and tested without the game. Check on two games sharing one Steam account that the second game's sign-in leaves the first one's connecting icon off, and that a game alone on its account still signs in."
+test = "Setup: two games on one Steam account (this PC and the laptop), both in the title menu or in a world. Do: sign the first one in, then load a save or teleport in the second so it asks Steam for a ticket. Expect: the first game's log has `LOGIN ignored a Steam ticket answer` and its online calls keep working (no stuck connecting icon); a game alone on its account has no `ignored` line."
+needs = "two-pcs"
+
+[[feature]]
 id = "server-info"
 name = "Server page in the game, P"
 pillar = "foundation"

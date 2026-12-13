@@ -18,6 +18,7 @@ const std::vector<Feature>& registry(){
         {"story_panel","","Story","Story panel"},
         {"status_screen","","Status","Status screen"},
         {"online_server","","Server","Link to the group server"},
+        {"login_ticket_guard","","Server","Steam sign-in guard"},
         {"server_world","online_server","Server","This server's structures"},
         {"offer_strand","online_server","Server","Offering your save to the group"},
         {"group_roster","","Players","Player list"},

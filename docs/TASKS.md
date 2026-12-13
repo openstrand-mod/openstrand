@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 75 | 0 | 0 | 0 | 0 | 75 |
+| [New — please test](#new--please-test) | 76 | 0 | 0 | 0 | 0 | 76 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 3 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 140 | 3 | 12 | 6 | 2 | 163 |
+| All | 141 | 3 | 12 | 6 | 2 | 164 |
 
 ## New — please test
 
@@ -130,10 +130,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story facts kept in step through the server (`story_facts`, `story_facts_apply`)** (id `story-facts`) (shared): In development; needs two PCs. [status](../STATUS.md#story-facts) · [record](VERIFICATION.md#story-fact-mirror-reads)
   - Task: A two-copy read with writes off resolved 60 of the 158 allow-listed facts through the FactDatabase. Check that an order-step change reaches the other games, then verify a guarded native write and readback. Mission context and native setters remain unverified.
   - Test: Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later.
-- **Order gate: the server decides who leads a story order (`order_gate`, `order_gate_apply`, `order_gate_wide_s`)** (id `order-gate`) (shared): Experimental; needs two PCs. [status](../STATUS.md#order-gate) · [record](VERIFICATION.md#shared-story-order-claim-gate)
+- **Order gate: the server decides who leads a story order (`order_gate`, `story_lead`, `order_gate_apply`, `order_gate_wide_s`; rule `story_lead`)** (id `order-gate`) (shared): Experimental; needs two PCs. [status](../STATUS.md#order-gate) · [record](VERIFICATION.md#shared-story-order-claim-gate)
   - Task: Order 14 claim and handover and the Order 16 followed cutscene with its wide window passed live. Check the native start and success refusals.
-  - Test: Setup: two players on one group server in a shared story. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after a followed cutscene no story order starts for the wide window.
-- **Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`)** (id `order-hide`) (shared): Experimental; needs two PCs. [status](../STATUS.md#order-hide) · [record](VERIFICATION.md#cuff-order-visibility)
+  - Test: Setup: two players on one group server in a shared story with story_lead one. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after the holder leaves, the second game repeats its refused success and the order completes; after a followed cutscene no story order starts for the wide window; with story_lead each nothing is refused.
+- **Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`, `story_shared`)** (id `order-hide`) (shared): Experimental; needs two PCs. [status](../STATUS.md#order-hide) · [record](VERIFICATION.md#cuff-order-visibility)
   - Task: Verify the cuff menu input binding and marker refresh. A two-copy live check used the native lab setter to hide then show standard order 445 and observed both games and the server.
   - Test: Setup: two players on one group server with the same sub order under way. Do: hide the order in the first game's cuff. Expect: `ORDERHIDE hid order` in the second and the order gone from its list, markers gone; show it again and it returns.
 - **Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`)** (id `subtitle-relay`) (shared): In development; needs two PCs. [status](../STATUS.md#subtitle-relay) · [record](VERIFICATION.md#difficulty-relay-and-subtitle-observation)
@@ -253,6 +253,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Shared delivery board (`group_board`)** (id `group-board`): In development; needs two PCs. [status](../STATUS.md#group-board) · [record](VERIFICATION.md#shared-delivery-board-in-group-play)
   - Task: Check that P, Next page shows the other players' active orders with destination and cargo (built and tested without a game; the launcher does not write `group_board` yet).
   - Test: Developer test: a hand-written `mod.json` with `group_board` on in both games on one group server with the `board` rule on. Do: each player takes an order, then presses **P** and **Next page**. Expect: the other player's orders are listed with their destination and cargo count.
+- **Steam sign-in answers for another game on the same account are ignored (`login_ticket_guard`)** (id `login-ticket-guard`): In development; needs two PCs. [status](../STATUS.md#login-ticket-guard) · [reference](reference/features/login-ticket-guard.md#live-checks)
+  - Task: Built and tested without the game. Check on two games sharing one Steam account that the second game's sign-in leaves the first one's connecting icon off, and that a game alone on its account still signs in.
+  - Test: Setup: two games on one Steam account (this PC and the laptop), both in the title menu or in a world. Do: sign the first one in, then load a save or teleport in the second so it asks Steam for a ticket. Expect: the first game's log has `LOGIN ignored a Steam ticket answer` and its online calls keep working (no stuck connecting icon); a game alone on its account has no `ignored` line.
 - **Server rules: presets, limits, review, withdrawal, removing a player's builds** (id `server-rules`): Experimental; needs two PCs. [status](../STATUS.md#server-rules) · [record](VERIFICATION.md#server-policy)
   - Task: Play under the Public rules and check owner review, withdrawal and removing a player's builds as they show in the players' games; kick and ban are not in the launcher's Server owner window yet.
   - Test: Setup: host from the launcher with **Rules of a new group world** set to **Public**; a second player joins. Do: the second player builds a ladder; the host accepts it in **Server owner**, **Accept selected**; the builder then uses **Withdraw selected**; finally the host uses **Remove all of player...**. Expect: the ladder appears in the host's game only after acceptance, then becomes a remnant or goes as the rules say, and is gone after the removal.

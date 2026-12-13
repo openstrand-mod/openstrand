@@ -590,6 +590,17 @@ namespace mod_runtime {
             if(s->msg!=mod::carryplayer::Msg::Hold){std::ostringstream o;o<<"CARRY sent kind "<<int(s->msg)<<" to "<<s->to<<" serial 0x"<<std::hex<<s->serial<<"\n";note(o.str().c_str());}}
     }
     void Runtime::tickOnline(uint64_t now) {
+        // The Steam ticket guard (loginticket.h) is for every game, with or without a group server; a pin that fails loses only the guard.
+        if(config.loginTicketGuard&&sampler){
+            if(!loginGuardTried){
+                loginGuardTried=true;std::string why;
+                if(mod::loginticket::install(*sampler,why)){note("LOGIN Steam ticket guard on: a ticket answer meant for another game on this Steam account no longer moves this game's sign-in\n");health.nowText("login_ticket_guard","on");}
+                else{note(("LOGIN Steam ticket guard off: "+why+"\n").c_str());health.unsupported("login_ticket_guard","another game on this Steam account can leave this game's sign-in stuck on connecting ("+why+")",now);}}
+            const auto c=mod::loginticket::counts();
+            if(c.ignored!=loginGuardIgnored){
+                loginGuardIgnored=c.ignored;
+                if(c.ignored<=16||c.ignored%100==0)note(("LOGIN "+mod::loginticket::ignoredLine(c.last,c.lastHandle,c.lastOwn,c.lastLogin,c.ignored)+"\n").c_str());
+                health.nowText("login_ticket_guard","on, "+std::to_string(c.ignored)+" answers for another game ignored");}}
         if(config.onlineServer.empty())return;
 #ifndef MOD_FAKE_NETWORK
         if(!onlineApi&&!onlineTried){
