@@ -524,7 +524,7 @@ Config parseConfig(const std::string& s) {
     c.groupEnemyPuppets=boolean("group_enemy_puppets",true);
     c.groupEnemyCampGate=boolean("group_enemy_camp_gate",true);
     c.groupEnemyRestrain=boolean("group_enemy_restrain",false);
-    // A followed MULE shows its authority's life and stamina (enemyhit.h follow): on by default, inert without group_enemy_authority.
+    // A followed MULE shows its authority's life and stamina (enemyhit.h follow): on by default; it acts on the members the authority scheme runs (job traps with sync=authority, the world's camps with group_enemy_authority).
     c.groupEnemyVitals=boolean("group_enemy_vitals",true);
     // A gazer another player hurt loses the same share of life here (bts.h GazerHp): on by default, acts with group_enemies, needs no authority.
     c.groupGazerHealth=boolean("group_gazer_health",true);

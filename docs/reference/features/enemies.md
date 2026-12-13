@@ -316,7 +316,7 @@ memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#e
 
 ## The same MULE health on every screen (group_enemy_vitals)
 
-Configuration: `group_enemy_vitals` (on by default, inert without `group_enemy_authority`). Status: In development ([STATUS.md](../../../STATUS.md#group-enemy-vitals)).
+Configuration: `group_enemy_vitals` (on by default; it acts on the members the authority scheme runs: a job trap with `sync=authority`, and with `group_enemy_authority` the world's camp MULEs). Status: In development ([STATUS.md](../../../STATUS.md#group-enemy-vitals)).
 Reference for contributors. The design is Stranded Together's VITALS (TrollTaylor, with their permission); the transport is the condition the authority already says.
 
 - **Who sends.** Only a member's authority. Its game says each member's condition, life and stamina (permille of full) in the ACT payload

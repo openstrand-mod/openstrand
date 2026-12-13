@@ -432,7 +432,7 @@ class FakeWorld:
         self.blood = [100.0, 100.0]
         self.jobs = [None, None]; self.state = ['idle', 'idle']; self.next_tag = [0, 0]; self.fired = False
         self.members, self.tags, self.events, self.sent, self.configs = [], [None, None], [], [], [None, None]
-        self.able, self.lost = [True, True], set()
+        self.able, self.lost, self.muted = [True, True], set(), set()
         self.pose_t, self.bound = None, set()
         self.hold = hold = {}
         self.stage = lambda: None
@@ -467,7 +467,8 @@ class FakeWorld:
     # the mod's authority rule
     def claim(self, m, slot, epoch_step=1, why='nearer'):
         old = m['owner']
-        if old != slot and self.mutant != 'no_carry' and 'life' in m:   # the woken copy starts from the old authority's word
+        forgotten = self.mutant == 'carry_expired' and old in self.muted   # the bug: a silent authority's word has just expired
+        if old != slot and self.mutant != 'no_carry' and not forgotten and 'life' in m:   # the woken copy starts from the old authority's word
             for pool in ('life', 'stamina'): m[pool][slot] = min(m[pool][slot], m[pool][old])
         m['owner'] = slot; m['epoch'] += 0 if self.mutant == 'epoch_stuck' else epoch_step; m['since'] = None; m['n'] += 1
         e, o = m['epoch'], 1 - slot
@@ -487,7 +488,7 @@ class FakeWorld:
                 want = int(self.now / 3) % 2
                 if want != m['owner']: self.claim(m, want)
                 continue
-            able = [s for s in (0, 1) if self.able[s] and s not in self.lost]
+            able = [s for s in (0, 1) if self.able[s] and s not in self.lost and s not in self.muted]
             d = {s: self.dist(s, m) for s in (0, 1)}
             cur = m['owner']
             if self.mutant == 'swing_steal' and self.stage() == 'swing' and cur == 0 and d[1] < d[0]:
@@ -752,6 +753,12 @@ class FakeWorld:
             if self.mutant == 'no_able_verb': return
             self.able[slot] = w[2] == 'yes'; self.say(slot, f'AUTHORITY able {w[2]}')
             if self.mutant == 'unable_ignored': self.able[slot] = True
+        elif c == 'authority' and len(w) > 1 and w[1] == 'mute':
+            if self.mutant == 'no_mute_verb': return
+            secs = int(w[2]); self.say(slot, f'AUTHORITY mute: nothing is sent to the relay for {secs} s (lab)' if secs else 'AUTHORITY mute ended (lab)')
+            if secs:
+                self.muted.add(slot); self.later(secs, lambda: self.muted.discard(slot))
+            else: self.muted.discard(slot)
         elif c == 'authority' and len(w) > 1 and w[1] == 'give':
             m = self.members[int(w[5])]; who = w[6]
             m['pin'] = None if who == 'auto' else int(who)
@@ -830,9 +837,14 @@ class FakeWorld:
                 m['down_at'][1 - slot] = self.now + (3.0 if self.mutant == 'hit_slow' else 0.4)
                 m['down_at'][slot] = self.now + (60.0 if self.mutant == 'hit_one_side' else 1.0)
             else:
-                if m['owner'] != slot: m['life'][m['owner']] = max(1.0, m['life'][m['owner']] - float(w[5]))   # applied by the authority
+                if m['owner'] != slot:
+                    o = m['owner']; m['life'][o] = max(1.0, m['life'][o] - float(w[5])); m['stamina'][o] = max(1.0, m['stamina'][o] - float(w[6]))   # applied by the authority
+                    if self.mutant != 'vitals_off' and self.configs[slot].get('group_enemy_vitals', True):   # the follower's pools take the authority's word
+                        def follow(o=o, slot=slot):
+                            for pool in ('life', 'stamina'): m[pool][slot] = m[pool][o]
+                        self.later(0.6, follow)
                 self.say(slot, 'ENEMYHIT lab hit queued for the next tick')
-                self.later(5.0 if self.mutant == 'threat_slow' else 0.4, lambda: self.claim(m, slot, why='threat'))
+                if m['pin'] is None: self.later(5.0 if self.mutant == 'threat_slow' else 0.4, lambda: self.claim(m, slot, why='threat'))
                 m['pin_until'] = self.now + 3.0
         elif c == 'muleengage':
             self.say(slot, f'MULEENGAGE sight {w[1]} (lab)')
@@ -1038,7 +1050,9 @@ class Scenario(unittest.TestCase):
                 ('epoch_stuck', 'switch', {'switch_epoch_up'}),
                 ('pose_unrelated', 'switch', {'switch_pose_follows'}),
                 ('threat_slow', 'threat', {'threat_authority_in_2s'}),
-                ('no_carry', 'threat', {'threat_damage_carried'}),
+                ('no_carry', 'threat', {'threat_damage_carried'}),   # with MULESAM_VITALS=off: the carry alone, the follower's write would hide it
+                ('vitals_off', 'vitals', {'vitals_same_in_3s', 'vitals_same_while_fought'}),
+                ('carry_expired', 'vitalslost', {'vitalslost_damage_kept'}),   # the silent authority's word expired just before the takeover (MULESAM_VITALS=off)
                 ('hit_slow', 'hit', {'hit_authority_down_in_2s'}),
                 ('hit_one_side', 'hit', {'hit_condition_same', 'hit_beaten_one_both'}),
                 ('flap', 'spread', {'spread_handovers_max_6'}),
@@ -1049,6 +1063,7 @@ class Scenario(unittest.TestCase):
             with self.subTest(mutant=mutant):
                 env = dict(FAST, MULESAM_STAGES=stages, MULESAM_DISCONNECT='puppet.cargo relaydrop')
                 if mutant == 'far_hurt': env['MULESAM_GODMODE'] = 'off'
+                if mutant in ('no_carry', 'carry_expired'): env['MULESAM_VITALS'] = 'off'
                 w, live, code = play(mutant, env, options=SOFT)
                 self.assertEqual(code, 1)
                 self.assertEqual(failed(live) & set(want) == set(want), True, (mutant, failed(live)))

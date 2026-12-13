@@ -748,7 +748,7 @@ Design: [enemies.md](reference/features/enemies.md#the-same-mule-health-on-every
 | Check | Setup | Expect |
 |---|---|---|
 | Same health in a fight | two games at one MULE with the authority in one; `mulesam_smoke.py` stage `vitals` | the `AUTHORITY` rows' `life` and `stamina` of the member agree in both games within 2 % of full while the MULE is fought, and fell below full |
-| A hand-over keeps the damage | the same, then `authority mute 12` in the authority's game; stage `vitalslost` | the other game takes the member and its `life` is within 2 % of the value read before, not full; `ENEMYHIT carried ... (the old authority's word at a hand-over)` |
+| A hand-over keeps the damage | the same, then `authority mute 14` in the authority's game; stage `vitalslost` | the other game takes the member and its `life` is within 2 % of the value read before, not full; `ENEMYHIT carried ... (the old authority's word at a hand-over)` |
 | A soldier is not written | a WW1 soldier near a followed copy | no `ENEMYHIT followed` for its key |
 
 ### A gazer another player hurt (`group_gazer_health`)

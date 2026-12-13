@@ -46,6 +46,16 @@ lost          s1 engaged (hand-over first), s0 40 m; s1 leaves the server: s0 ta
               drop one copy's relay link without stopping its game (and this smoke stops nothing): skipped, with the reason, unless
               MULESAM_DISCONNECT='FILE LINE' names a lab verb that does it (sent to s1's game).
 
+vitals        s0 engaged (10 m), s1 30 m; s1 lands a simulated hit on its puppet (VITALS_HIT: LIFE STAMINA KIND; the mod's
+              `group_enemy_vitals`): the authority's copy (s0) loses life and stamina, and within VITALS_S (3 s) of the command the
+              puppet's copy in s1's game shows the same life and stamina (both read from the `authority` rows' now/full, within
+              VITALS_FRACTION = 2% of full); then for VITALS_WINDOW_S (10 s) both games are read together and the two copies stay
+              within that share in at least 90% of the reads (the MULE is fought meanwhile). Needs the `enemyhit` verb (else skipped).
+vitalslost    the same setup and hit, then `authority mute 14` in s0's game (the mod sends nothing to the relay for 14 s, as a dropped
+              link would; given back as `authority mute 0`): s1 takes the member within VITALS_TAKE_S (8 s) by the silence alone, and
+              the member's life and stamina in s1's game stay within 2% of full of what the authority's copy had (not back to full,
+              not lower: the old authority's last word survives its own expiry). With `group_enemy_vitals` off in both games
+              (MULESAM_VITALS=off) this is the carry alone.
 punch         (native hits: `mulehit stats`, `ENEMYHIT replayed`/`settled`; the stage is skipped, with the reason,
               when either copy answers `MULEHIT installed no` or nothing) one MULE (games=all sync=authority, roam); s0's porter 6 m
               from it, s1's 40 m; the MULE fights s0 (s0's `authority` row says `engaged fighting`); then s1's porter is put
@@ -99,7 +109,8 @@ verdicts are skipped when too few calm pairs were read (live 2026-12-12: every c
 Environment: MULESAM_STAGES (comma list, default all; MULESAM_CAMP=1 makes it camp only), MULESAM_PUNCH_BUTTON (V, the Melee key; LMB
 the mouse's left button; or a pad button / A+B list, which only a focused copy reads), MULESAM_CAMP_AT (X,Y,Z), MULESAM_AT (X,Y,Z start, default as convoytraps), MULESAM_GODMODE
 (on|off), MULESAM_KIND (mule), MULESAM_AGREE_S (20: how long a stage waits for the first agreement), MULESAM_SETTLE (15),
-MULESAM_SPREAD_M (20), MULESAM_HIT_THREAT ('300 0 0': LIFE STAMINA KIND of the plain hit), MULESAM_HIT_KO ('0 1500 0 knocked'),
+MULESAM_SPREAD_M (20), MULESAM_HIT_THREAT ('300 0 0': LIFE STAMINA KIND of the plain hit), MULESAM_HIT_KO ('0 1500 0 knocked'), MULESAM_VITALS_HIT ('300 300 0': the hurt the vitals stages deal), MULESAM_VITALS (on|off:
+`group_enemy_vitals` in both copies, for the carry alone),
 MULESAM_DISCONNECT. The hit arguments are a guess at the verb until it exists: they are in the plan and the report.
 Saves compared and slots verified by the standard ending (cold), the between-smokes check (warm)."""
 import json
@@ -110,8 +121,8 @@ from smokehead import load_head
 
 CT = load_head('convoytraps_smoke.py')   # its readers and helpers (the smoke itself runs its scenario when imported)
 
-STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'relay', 'perceive', 'camp', 'lost')
-JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', threat='msthreat', hit='mshit', spread='msspread',
+STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'vitals', 'vitalslost', 'spread', 'unable', 'punch', 'swing', 'relay', 'perceive', 'camp', 'lost')
+JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', threat='msthreat', hit='mshit', vitals='msvitals', vitalslost='msvitalslost', spread='msspread',
             unable='msunable', lost='mslost', punch='mspunch', swing='msswing', relay='msrelay', perceive='msperceive')   # camp has no job: the world's own camp
 JOB_STAGES = tuple(s for s in STAGES if s in JOBS)
 PAD_BUTTONS = ('A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'LT', 'RT')
@@ -142,6 +153,7 @@ SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
 PERCEIVE_S = 24.0                # one side's window: the counters line comes every 10 s, the mod reads the sensor every 100 ms
 PERCEIVE_SIDES = (('east', 1, 0), ('north', 0, 1), ('west', -1, 0), ('south', 0, -1))
 THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
+VITALS_S, VITALS_WINDOW_S, VITALS_TAKE_S, MUTE_S, VITALS_FRACTION, VITALS_AGREE_SHARE = 3.0, 10.0, 8.0, 14, 0.02, 0.9
 CARRY_FRACTION = 0.01            # threat: the woken copy's life within this share of full of the old authority's copy
 ASK_STEP_S = 0.05                # a read's answer is looked for in the log this often (a log read is cheap; 0.25 s made each read
                                  # ~0.35 s and the spread poll ~2 Hz, lrm3 2026-12-08)
@@ -155,6 +167,8 @@ ROLES = {   # near: the targeted Sam's slot, far: the other; metres from the mem
     'switch': dict(near=0, far=1, near_m=8.0, far_m=40.0, count=1, to_near_m=6.0, to_far_m=40.0),
     'threat': dict(near=0, far=1, near_m=10.0, far_m=30.0, count=1),
     'hit': dict(near=0, far=1, near_m=10.0, far_m=30.0, count=1),
+    'vitals': dict(near=0, far=1, near_m=10.0, far_m=30.0, count=1),
+    'vitalslost': dict(near=0, far=1, near_m=10.0, far_m=30.0, count=1),
     'spread': dict(near=None, far=None, count=4),
     'unable': dict(near=0, far=1, near_m=8.0, far_m=40.0, count=1),
     'lost': dict(near=1, far=0, near_m=8.0, far_m=40.0, count=1),
@@ -204,6 +218,11 @@ def settings(env=os.environ):
     for name, value in (('MULESAM_HIT_THREAT', threat), ('MULESAM_HIT_KO', ko)):
         if not HIT_RX.fullmatch(value):
             raise ValueError(name + ': LIFE STAMINA KIND [COND], three numbers and up|knocked|fainted|asleep|dead')
+    vitals_hit, vitals = env.get('MULESAM_VITALS_HIT', '300 300 0'), env.get('MULESAM_VITALS', 'on')
+    if not HIT_RX.fullmatch(vitals_hit):
+        raise ValueError('MULESAM_VITALS_HIT: LIFE STAMINA KIND [COND], three numbers and up|knocked|fainted|asleep|dead')
+    if vitals not in ('on', 'off'):
+        raise ValueError('MULESAM_VITALS: on or off (group_enemy_vitals in both copies)')
     disconnect = env.get('MULESAM_DISCONNECT', '')
     if disconnect and not DISCONNECT_RX.fullmatch(disconnect):
         raise ValueError('MULESAM_DISCONNECT: FILE LINE, e.g. puppet.cargo VERB')
@@ -211,7 +230,7 @@ def settings(env=os.environ):
              camp_return=camp_return, punch_button=button, native=native, restrain=restrain, perceive=perceive, perceive_pick=perceive_pick,
              camp_at=CT.point(env.get('MULESAM_CAMP_AT', '1370,216,150')),
              agree_s=float(env.get('MULESAM_AGREE_S', '20')), settle_s=float(env.get('MULESAM_SETTLE', '15')),
-             spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko,
+             spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko, vitals_hit=vitals_hit, vitals=vitals,
              disconnect=list(DISCONNECT_RX.fullmatch(disconnect).groups()) if disconnect else None)
     if not 5 <= S['agree_s'] <= 120:
         raise ValueError('MULESAM_AGREE_S: 5..120 s')
@@ -273,6 +292,15 @@ def script(stage, S):
     if stage in ('threat', 'hit'):
         args = S['hit_threat'] if stage == 'threat' else S['hit_ko']
         parts['act'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 {args}')]
+    if stage in ('vitals', 'vitalslost'):   # the authority is pinned on s0 while the hit lands (the simulated hit is also a threat: it would hand the member to s1)
+        parts['pin'] = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'), ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
+        unpin = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'), ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
+        parts['act'] = [('s1', 'puppet.cargo', f"{HIT_VERB} tag {{K1}} member 0 {S['vitals_hit']}")]
+        parts['restore'] = unpin
+        if stage == 'vitalslost':   # the pin is lifted (the member stays with s0, 10 m against 30 m), then the authority's game goes silent toward the relay as a dropped link would; the mute ends by itself and is given back
+            parts['unpin'] = unpin
+            parts['mute'] = [('s0', 'puppet.cargo', f'authority mute {MUTE_S}')]
+            parts['restore'] = unpin + [('s0', 'puppet.cargo', 'authority mute 0')]
     if stage == 'threat':   # the sight rule off while it runs: the MULE does not charge s0 and change the geometry the rule is judged in
         parts['quiet'] = [('both', 'puppet.cargo', 'muleengage off')]
         parts['restore'] = [('both', 'puppet.cargo', 'muleengage on')]
@@ -316,7 +344,7 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'act', 'act2', 'act3', 'side', 'control', 'restore', 'end', 'reads')
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'depart', 'reenter', 'pin', 'act', 'unpin', 'mute', 'act2', 'act3', 'side', 'control', 'restore', 'end', 'reads')
             for c in parts.get(k, [])]
 
 
@@ -343,6 +371,17 @@ CHECKS = {   # stage: [(check, what it judges)]; the plan prints them, the run m
             ('hit_authority_down_in_2s', 'after s1\'s knock-out hit: the authority\'s copy (s0) reads down within 2 s'),
             ('hit_condition_same', 'both copies read down with the same condition'), ('hit_beaten_one_both', 'both games count one group beaten (mstate)'),
             ('hit_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member before the hit')],
+    'vitals': [('vitals_start_agrees', 'before: authority on s0 (10 m), s1 30 m'), ('vitals_hit_answered', 'the mod answers the hit verb (else the stage is skipped)'),
+               ('vitals_hurt', 'the authority\'s copy (s0) lost life or stamina to s1\'s hit (its row below full)'),
+               ('vitals_same_in_3s', 'within 3 s of the hit s1\'s puppet copy shows the same life and stamina as s0\'s (within 2% of full)'),
+               ('vitals_same_while_fought', 'for 10 s both copies read together stay within 2% of full in at least 90% of the reads (at least 8 pairs)'),
+               ('vitals_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member before the hit')],
+    'vitalslost': [('vitalslost_start_agrees', 'before: authority on s0 (10 m), s1 30 m'), ('vitalslost_hit_answered', 'the mod answers the hit verb (else the stage is skipped)'),
+                   ('vitalslost_hurt', 'the authority\'s copy (s0) lost life or stamina to s1\'s hit before its game goes silent'),
+                   ('vitalslost_mute_answered', 'the mod answers `authority mute` (else the stage is skipped)'),
+                   ('vitalslost_s1_takes_in_8s', 'with s0\'s game silent s1 holds the member (mine yes) within 8 s'),
+                   ('vitalslost_damage_kept', 's1\'s copy keeps the authority\'s life and stamina (within 2% of full of the last agreed read, below full): not back to full'),
+                   ('vitalslost_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member before the hit')],
     'spread': [('spread_split', 'after 15 s each Sam has at least one member'), ('spread_handovers_max_6', 'no member changed hands more than 6 times in 30 s'),
                ('spread_no_double_claim', 'no member claimed by both games for more than 1 s'),
                ('spread_polled', 'the authority reads were close enough (90th percentile gap <= 0.75 s) to resolve that second'),
@@ -999,6 +1038,8 @@ def values(stage):
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', job_arena_bosses=True, lab_godmode=S['godmode'] == 'on', nickname=NICKS[slot])
+    if S['vitals'] == 'off':   # the carry alone: the key is only written when it is off (a mod without it would refuse the config)
+        c.update(group_enemy_vitals=False)
     if S['camp']:   # the camp-only run: the world's own camp MULEs under the authority scheme (needs group play: broadcast relay, others)
         c.update(group_enemies=True, group_enemy_authority=True)
     if not S['camp'] and 'relay' in S['stages']:
@@ -1338,6 +1379,137 @@ def threat(ctx):
     values(stage)['carried'] = carried
     check('threat_damage_carried', ok and None not in carried.values() and carried['s0_copy'] < full - 1e-3
           and carried['s1_copy'] <= carried['s0_copy'] + CARRY_FRACTION * full)
+
+
+def vitals_pair(rows0, rows1, member=0):
+    """Both games' `authority` rows of one member as (s0 life, s0 stamina, s1 life, s1 stamina, full life, full stamina), None when a row or
+    value is missing. The copies' life and stamina are the rows' `now/full`."""
+    out = [next((x for x in rows or [] if x.get('member') == member), None) for rows in (rows0, rows1)]
+    full = lambda r, k: CT.num(str((r or {}).get(k, '')).split('/')[-1]) if r else None
+    vals = (row_life(out[0]), row_stamina(out[0]), row_life(out[1]), row_stamina(out[1]), full(out[0], 'life'), full(out[0], 'stamina'))
+    return vals if None not in vals and vals[4] and vals[5] else None
+
+
+def vitals_gap(pair):
+    """The two copies' difference as a share of full: (life, stamina); None for an unread pair."""
+    if not pair:
+        return None
+    l0, s0, l1, s1, fl, fs = pair
+    return (abs(l0 - l1) / fl, abs(s0 - s1) / fs)
+
+
+def vitals_agree(pair, fraction=VITALS_FRACTION):
+    gap = vitals_gap(pair)
+    return bool(gap) and gap[0] <= fraction and gap[1] <= fraction
+
+
+def vitals_hurt(pair, least=0.01):
+    """The authority's copy (s0, for the stage) is below full by at least `least` of full in life or stamina."""
+    return bool(pair) and (pair[0] <= pair[4] * (1 - least) or pair[1] <= pair[5] * (1 - least))
+
+
+def vitals_kept(before, after, full, fraction=VITALS_FRACTION):
+    """s1's copy after the takeover (life, stamina) is within `fraction` of full of the authority's copy before it (the pair's first two
+    values), and still below full in one of them: the last word survived."""
+    if not before or None in after or None in full or not all(full):
+        return False
+    close = all(abs(a - b) <= fraction * f for a, b, f in ((after[0], before[0], full[0]), (after[1], before[1], full[1])))
+    return close and (after[0] <= full[0] * 0.99 or after[1] <= full[1] * 0.99)
+
+
+def vitals_read(ctx):
+    """Both games' rows read at once: (pair, when, round trips, rows)."""
+    r = both(lambda s: authority_all(s, ctx['tags'][s]))
+    rows = [x[0] for x in r]; at = max((x[1] for x in r if x[1] is not None), default=None)
+    return vitals_pair(rows[0], rows[1]), at, [x[2] for x in r], rows
+
+
+def pin_member(ctx, stage):
+    """The authority pinned on s0 in both copies (given back by finish_stage); the pin shows on both rows before the hit."""
+    ctx['restore_on'] = True
+    ctx['ids'] = [x[3] for x in both(lambda s: authority_plus(s, ctx['tags'][s]))]
+    send(script(stage, S)['pin'], fillers(ctx))
+    pinned = until(lambda: (lambda r: r if all(x[0] and x[0][0].get('pin') == ctx['ids'][0] for x in r) else None)(
+        both(lambda s: authority_plus(s, ctx['tags'][s]))), 8, step=0.5)
+    values(stage)['pinned'] = bool(pinned)
+
+
+def vitals(ctx):
+    stage = 'vitals'
+    ok, st = setup_engaged(ctx, 0); v = values(stage)
+    check('vitals_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    check('vitals_far_ge_25m', far_ok(ctx['far'])); v['far_m'] = ctx['far']
+    pin_member(ctx, stage)
+    answer = hit_answer(ctx, stage)
+    if not answer['answered']:
+        skip_stage(ctx, f"the mod does not know {HIT_VERB} yet ({answer['why']})", 'vitals_hit_answered', 'vitals_hurt', 'vitals_same_in_3s', 'vitals_same_while_fought')
+        return
+    check('vitals_hit_answered', True)
+    seen = {}
+    def same():
+        pair, at, rtt, rows = vitals_read(ctx); seen.update(pair=pair, at=at, rtt=rtt, rows=rows)
+        return at is not None and vitals_hurt(pair) and vitals_agree(pair)
+    got = until(same, VITALS_S + 4, step=POLL_S)
+    secs = round(seen['at'] - ctx['hit_at'], 2) if got and seen.get('at') is not None else None
+    v['agreed_after_hit'] = dict(seconds=secs, pair=seen.get('pair'), rows=seen.get('rows'), rtt=seen.get('rtt'))
+    check('vitals_hurt', bool(seen.get('pair')) and vitals_hurt(seen['pair']))
+    check('vitals_same_in_3s', bool(got) and secs is not None and secs <= VITALS_S)
+    pairs, agree, end = [], 0, time.monotonic() + VITALS_WINDOW_S
+    while time.monotonic() < end:
+        pair = vitals_read(ctx)[0]
+        if pair:
+            pairs.append(pair); agree += 1 if vitals_agree(pair) else 0
+    v['window'] = dict(pairs=len(pairs), agree=agree, worst=max((max(vitals_gap(p)) for p in pairs), default=None), last=pairs[-1] if pairs else None)
+    check('vitals_same_while_fought', len(pairs) >= 8 and agree >= VITALS_AGREE_SHARE * len(pairs))
+
+
+def vitalslost(ctx):
+    stage = 'vitalslost'
+    ok, st = setup_engaged(ctx, 0); v = values(stage)
+    check('vitalslost_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    check('vitalslost_far_ge_25m', far_ok(ctx['far'])); v['far_m'] = ctx['far']
+    pin_member(ctx, stage)
+    answer = hit_answer(ctx, stage)
+    names = ('vitalslost_hurt', 'vitalslost_mute_answered', 'vitalslost_s1_takes_in_8s', 'vitalslost_damage_kept')
+    if not answer['answered']:
+        skip_stage(ctx, f"the mod does not know {HIT_VERB} yet ({answer['why']})", 'vitalslost_hit_answered', *names)
+        return
+    check('vitalslost_hit_answered', True)
+    seen = {}
+    def hurt():   # the authority's copy has the damage (s0's row); with group_enemy_vitals off the follower still shows full
+        pair, at, rtt, rows = vitals_read(ctx); seen.update(pair=pair)
+        return vitals_hurt(pair)
+    got = until(hurt, VITALS_S + 4, step=POLL_S)
+    before = seen.get('pair'); v['before'] = before
+    check('vitalslost_hurt', bool(got))
+    if not got:
+        raise StageEnd()
+    mark = len(log(0)); ctx['restore_on'] = True
+    send(script(stage, S)['unpin'], fillers(ctx)); time.sleep(1.0)   # the member stays with s0 (10 m against 30 m): the silence alone hands it over
+    send(script(stage, S)['mute'])
+    sent = time.monotonic()
+    answered = until(lambda: re.search(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY mute', log(0)[mark:], re.M), 2.0, step=ASK_STEP_S)
+    if not answered:
+        skip_stage(ctx, 'the mod does not know `authority mute` (no AUTHORITY mute line)', *names[1:])
+        return
+    check('vitalslost_mute_answered', True)
+    taken = {}
+    def takes():
+        rows, at, rtt = authority_all(1, ctx['tags'][1]); taken.update(rows=rows, at=at, rtt=rtt)
+        return at is not None and all_mine(rows, 1)
+    got = until(takes, VITALS_TAKE_S + 4, step=POLL_S)
+    v['taken'] = dict(seconds=round(taken['at'] - sent, 2) if got and taken.get('at') else None, rows=taken.get('rows'), rtt=taken.get('rtt'))
+    check('vitalslost_s1_takes_in_8s', bool(got) and taken['at'] - sent <= VITALS_TAKE_S)
+    row = next((x for x in taken.get('rows') or [] if x.get('member') == 0), None)
+    after = (row_life(row), row_stamina(row))
+    full = [CT.num(str((row or {}).get(k, '')).split('/')[-1]) if row else None for k in ('life', 'stamina')]
+    v['after'] = dict(life=after[0], stamina=after[1], full=full)
+    check('vitalslost_damage_kept', bool(got) and vitals_kept(before, after, full))
+    time.sleep(max(0.0, sent + MUTE_S + 1 - time.monotonic()))   # the mute ends by itself; the next stage starts with both games talking
 
 
 def hit(ctx):
@@ -1982,7 +2154,7 @@ def camp(ctx):
 try:
     live.setup(configure, ())
     live.run_stages([('engage_s0', stage_of('engage_s0', engage(0))), ('engage_s1', stage_of('engage_s1', engage(1))),
-                     ('switch', stage_of('switch', switch)), ('threat', stage_of('threat', threat)), ('hit', stage_of('hit', hit)),
+                     ('switch', stage_of('switch', switch)), ('threat', stage_of('threat', threat)), ('hit', stage_of('hit', hit)), ('vitals', stage_of('vitals', vitals)), ('vitalslost', stage_of('vitalslost', vitalslost)),
                      ('spread', stage_of('spread', spread)), ('unable', stage_of('unable', unable)),
                      ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('relay', stage_of('relay', relay)),
                      ('perceive', stage_of('perceive', perceive)), ('camp', stage_of('camp', camp)),
