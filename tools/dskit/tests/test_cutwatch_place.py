@@ -26,6 +26,13 @@ def run(argv, logs=None, sent=None):
 
 
 class Place(unittest.TestCase):
+    def test_status_with_a_guard_reason(self):
+        # the mod writes the guard's reason in words (live run 2026-12-13, the follower in its private room)
+        line = 'CUTWATCH mode=near server_rule=players own=near metres=120 short_s=15 follow=1 guard=this game is in its private room fade=untried covers=0\n'
+        s = cp.parse_status(STATUS + line)
+        self.assertEqual((s['guard'], s['fade'], s['covers'], s['metres']), ('this game is in its private room', 'untried', 0, 120))
+        self.assertEqual(cp.parse_status(STATUS)['guard'], 'none')
+
     def test_last_plan_is_the_newest(self):
         self.assertEqual(cp.last_plan(PLAN), {'row': 'cs02_s04000', 'area': 3, 'pos': [200.0, 5.0, 7.0]})
         self.assertIsNone(cp.last_plan('nothing'))

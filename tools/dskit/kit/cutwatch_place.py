@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 PLAN = re.compile(r'plan for (\S+) .*said to the others at area (-?\d+) \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)')
-STATUS = re.compile(r'^CUTWATCH mode=(\S+) server_rule=(\S+) own=(\S+) metres=(\d+) short_s=(\d+) follow=(\d) guard=(\S+) fade=(\S+) covers=(\d+)', re.M)
+STATUS = re.compile(r'^CUTWATCH mode=(\S+) server_rule=(\S+) own=(\S+) metres=(\d+) short_s=(\d+) follow=(\d) guard=(.+?) fade=(\S+) covers=(\d+)', re.M)
 NEAR_M = 20.0
 FAR_EXTRA_M = 80.0
 DEFAULT_METRES = 120
