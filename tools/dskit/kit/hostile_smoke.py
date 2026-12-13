@@ -78,6 +78,9 @@ GUN_BASELINE = ('full', '--only', 'manualsave16')   # the held smoke's outdoor r
 GUN_DRAW = ['key 1 1000', 'key 1 2000 mouse -3000 2400', 'key 1+LMB 300 mouse -3000 2400', 'key 1 300 mouse -3000 2400', 'wait 1500']
 GUN_FIRST = ['key R 500', 'wait 1800', 'key RMB 1200 mouse 0 -280', 'key RMB+LMB 2400', 'key RMB 400', 'wait 500']
 GUN_BURSTS = [['key R 500', 'wait 2500', 'key RMB 1200', 'key RMB+LMB 1500', 'key RMB 400', 'wait 500'] for _ in range(3)]   # no pitch: the camera ray stays where it was read
+GUN_RAY_M = 4.0       # s1 stands this far along the camera ray (2.5 to 6 m keeps the rival in the aim's 1 to 120 m)
+GUN_HOLD_MS = 28000   # the first pad holds RMB (aim) this long: the camera is read, s1 placed and shown to s0, then it fires, camera unmoved
+GUN_RESERVE_MS = 3200 # the pad's reload, its wait and the aim's settling before the hold is steady
 GUN_BODY_UP_M = 1.0   # the body's root this far under the camera ray's point: the ray meets the middle of the axis (root + 0.1 m to + 1.75 m)
 GUN_TARGET_M = 2.5
 ACCOUNTS = ('hostsam', 'visitsam')
@@ -217,13 +220,25 @@ AIMCAM = re.compile(r'^AIMCAM at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) fwd (-?[\d.]+)
 NOT_AT_BODY = re.compile(r'^SHOTAIM not at a body: the nearest is (\d+), its axis (-?[\d.]+) m from the camera ray \(the ray\'s nearest point to it is (-?[\d.]+) m along', re.M)
 
 
+def gun_aim_pad(hold_ms=GUN_HOLD_MS):
+    """The first burst's pad: reload, wait, hold RMB (aim) for HOLD_MS with no mouse movement, then fire with RMB still held. The camera
+    read and the placement of s1 happen during the hold (the pad runs on its own timer); the second step list item is the fire."""
+    return ['key R 500', 'wait 2500', f'key RMB {int(hold_ms)}', 'key RMB+LMB 1500', 'key RMB 400', 'wait 500']
+
+
+def aim_pad_ok(hold_ms, reads_ms, place_ms, settle_ms):
+    """Whether the hold outlasts the work done during it: the camera read at READS_MS into it, then placing s1 (PLACE_MS at most) and the
+    wait for his place to reach s0 (SETTLE_MS), all inside HOLD_MS."""
+    return reads_ms + place_ms + settle_ms <= hold_ms
+
+
 def aimcam(text):
     """The last `AIMCAM at X Y Z fwd A B C frame N` line (the mod's lab verb `puppet.map aimcam`) as dict(at, fwd, frame), or None."""
     rows = AIMCAM.findall(text or '')
     return dict(at=[float(v) for v in rows[-1][:3]], fwd=[float(v) for v in rows[-1][3:6]], frame=int(rows[-1][6])) if rows else None
 
 
-def on_camera_ray(cam, metres=GUN_TARGET_M, up=GUN_BODY_UP_M):
+def on_camera_ray(cam, metres=GUN_RAY_M, up=GUN_BODY_UP_M):
     """Where a body's root goes so the camera ray passes the middle of its axis METRES along: the ray's point, UP lower (game axes, z up)."""
     return [round(cam['at'][0] + cam['fwd'][0] * metres, 2), round(cam['at'][1] + cam['fwd'][1] * metres, 2),
             round(cam['at'][2] + cam['fwd'][2] * metres - up, 2)]
@@ -544,18 +559,27 @@ try:
             try: return runtime.reader(slot, 'bossprobe_read.py', 'actors', '1')
             except Exception as e: return {'error': str(e)[-200:]}
         marks = [len(g.log(s)) for s in (0, 1)]
-        drawn = pad(0, GUN_DRAW); first = pad(0, GUN_FIRST)
-        caps = shotcaps(g.log(0)[marks[0]:])
-        aimed, moved = bool(caps), False
-        if aimed:
-            # s1 goes on the CAMERA ray (the aim's own camera read, `puppet.map aimcam`), not on the muzzle's line, which is off the ray
-            # by the camera's shoulder offset: a metre or more at 2.5 m.
+        drawn = pad(0, GUN_DRAW)
+        # The first burst is one pad that holds RMB (aim): the camera read WHILE AIMING (over the shoulder, not the idle one) places s1, then
+        # the same pad fires with RMB still held, so the camera has not moved. The pad runs on its own timer while this code works.
+        until(lambda: aim_state(g.log(0)[marks[0]:]) == 'on', 15, .5)
+        pad_mark = len(g.log(0)); ds(0, 'pad', *gun_aim_pad())
+        time.sleep(GUN_RESERVE_MS / 1000)
+        held_at = time.monotonic(); cam = None
+        for _ in range(8):
             cmark = len(g.log(0)); ds(0, 'cmd', 'puppet.map', 'aimcam')
-            cam = until(lambda: aimcam(g.log(0)[cmark:]), 10, .3)
-            report['gunfire_camera'] = cam
-            at = on_camera_ray(cam) if cam else line_of_fire(caps[min(caps)])
-            report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray' if cam else 'the muzzle line (no camera read)'
-            moved = g.goto(1, *at); time.sleep(8)   # his place reaches s0, and he stands
+            cam = until(lambda: aimcam(g.log(0)[cmark:]), 6, .3)
+            if cam: break
+        report['gunfire_camera'] = cam
+        moved = False
+        if cam:
+            at = on_camera_ray(cam); report['gunfire_target_at'] = at; report['gunfire_target_from'] = 'the camera ray while aiming'
+            moved = g.goto(1, *at); time.sleep(6)   # his place reaches s0, and he stands
+        report['gunfire_hold_left_s'] = round(GUN_HOLD_MS / 1000 - (time.monotonic() - held_at), 1)
+        m = until(lambda: re.search(r'PAD script (finished|FAILED|refused)[^\n]*', g.log(0)[pad_mark:]), 60)
+        first = m.group(0) if m else 'no PAD line in 60 s'
+        caps = shotcaps(g.log(0)[marks[0]:])
+        aimed = bool(caps)
         until(lambda: aim_state(g.log(0)[marks[0]:]) == 'on', 15, .5)
         state = aim_state(g.log(0)[marks[0]:])
         blood0, stamina0 = health(1), gauges(1).get('stamina')
