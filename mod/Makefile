@@ -54,8 +54,8 @@ test: hostfinish-test
 hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test
-SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp storyfacts.cpp mod_runtime_facts.cpp
-HEADERS += cutfollow.h storyfacts.h ../world/storyfacts.h ../world/storyfacts_list.inc missionsteps.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
+SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp cutwatch.cpp movefade.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp storyfacts.cpp mod_runtime_facts.cpp
+HEADERS += cutfollow.h cutwatch.h movefade.h storyfacts.h ../world/storyfacts.h ../world/storyfacts_list.inc missionsteps.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 SRC += delivery.cpp shelfmove.cpp
 HEADERS += handin_gate.h
@@ -261,17 +261,35 @@ cutstate-test: build/cutstate-test
 	./build/cutstate-test
 	python3 -B mutants.py --sources "$(CUTSTATE_SRC)" --prefix build/mutant-cutstate- $(CUTSTATE_MUTANTS)
 test: cutstate-test
-CUTFOLLOW_SRC = cutfollow_test.cpp cutfollow.cpp discovery.cpp groupevents.cpp
+CUTFOLLOW_SRC = cutfollow_test.cpp cutfollow.cpp cutwatch.cpp discovery.cpp groupevents.cpp
 CUTFOLLOW_MUTANTS = CUTFOLLOW_CHAIN CUTFOLLOW_BOSS CUTFOLLOW_WATCH_FIRST CUTFOLLOW_WATCH_EDGE CUTFOLLOW_WATCH_RUNNING CUTFOLLOW_PICK_TWO CUTFOLLOW_ENDED CUTFOLLOW_ONCE CUTFOLLOW_ROOT CUTFOLLOW_MOVIE CUTFOLLOW_GATE_WATCHED CUTFOLLOW_GATE_PLAYED CUTFOLLOW_GATE_AREA CUTFOLLOW_GATE_LOCALCUT CUTFOLLOW_GATE_ACTIVE CUTFOLLOW_GATE_NEAR CUTFOLLOW_SPACING CUTFOLLOW_RING CUTFOLLOW_RETAIN CUTFOLLOW_LEADERS CUTFOLLOW_TIMEOUT CUTFOLLOW_RESTORE CUTFOLLOW_BUSY CUTFOLLOW_COMPLETION CUTFOLLOW_COMPLETION_ANY CUTFOLLOW_COMPLETION_STALE CUTFOLLOW_COMPLETION_CONTEXT CUTFOLLOW_WORLD_BARRIER CUTFOLLOW_WORLD_CUTSCENE
-build/cutfollow-test: $(CUTFOLLOW_SRC) cutfollow.h cutstate.h ui.h codepins.h discovery.h groupevents.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
+build/cutfollow-test: $(CUTFOLLOW_SRC) cutfollow.h cutwatch.h cutstate.h ui.h codepins.h discovery.h groupevents.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
 	$(CXX) $(FLAGS) $(CUTFOLLOW_SRC) -o $@
-CUTFOLLOW_MUTANTS += CUTFOLLOW_RESTORE_STALE CUTFOLLOW_RESTORE_WORLD
+CUTFOLLOW_MUTANTS += CUTFOLLOW_RESTORE_STALE CUTFOLLOW_RESTORE_WORLD CUTFOLLOW_MODE_OFF CUTFOLLOW_MODE_NEAR CUTFOLLOW_MOVE_GUARD CUTFOLLOW_MOVE_SHORT CUTFOLLOW_TOLD
 .PHONY: cutfollow-test
 cutfollow-test: build/cutfollow-test
 	./build/cutfollow-test
 	python3 -B mutants.py --sources "$(CUTFOLLOW_SRC)" --prefix build/mutant-cutfollow- $(CUTFOLLOW_MUTANTS)
 test: cutfollow-test
-STORYFACTS_SRC = storyfacts_test.cpp storyfacts.cpp cutfollow.cpp discovery.cpp groupevents.cpp
+CUTWATCH_SRC = cutwatch_test.cpp cutwatch.cpp
+CUTWATCH_MUTANTS = CUTWATCH_POLICY_STICKY CUTWATCH_POLICY_FLAP CUTWATCH_POLICY_AGE CUTWATCH_POLICY_OWN CUTWATCH_LENGTH_SHORTEST CUTWATCH_SHORT_UNKNOWN CUTWATCH_PASSAGE_LIFT CUTWATCH_GUARD_LEADER CUTWATCH_GUARD_AFTER CUTWATCH_AREA_WIRE
+build/cutwatch-test: $(CUTWATCH_SRC) cutwatch.h ../world/json.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CUTWATCH_SRC) -o $@
+.PHONY: cutwatch-test
+cutwatch-test: build/cutwatch-test
+	./build/cutwatch-test
+	python3 -B mutants.py --sources "$(CUTWATCH_SRC)" --prefix build/mutant-cutwatch- $(CUTWATCH_MUTANTS)
+test: cutwatch-test
+MOVEFADE_SRC = movefade_test.cpp movefade.cpp discovery.cpp
+MOVEFADE_MUTANTS = MOVEFADE_STACK MOVEFADE_OWN MOVEFADE_LAYER MOVEFADE_GIVEUP MOVEFADE_NOIN
+build/movefade-test: $(MOVEFADE_SRC) movefade.h codepins.h discovery.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(MOVEFADE_SRC) -o $@
+.PHONY: movefade-test
+movefade-test: build/movefade-test
+	./build/movefade-test
+	python3 -B mutants.py --sources "$(MOVEFADE_SRC)" --prefix build/mutant-movefade- $(MOVEFADE_MUTANTS)
+test: movefade-test
+STORYFACTS_SRC = storyfacts_test.cpp storyfacts.cpp cutfollow.cpp cutwatch.cpp discovery.cpp groupevents.cpp
 STORYFACTS_MUTANTS = FACTS_RISING_ONLY FACTS_SUCCESS FACTS_FOLLOWED FACTS_SCENE_READER FACTS_FALLING FACTS_ECHO FACTS_SAY_FOLLOWED FACTS_FAR FACTS_SETTLED FACTS_WIRE FACTS_DIAG FACTS_MAPS FACTS_ABSENT_TWOWAY FACTS_STANDIN_RISING FACTS_STANDIN_SAVED FACTS_SUCSSES FACTS_MISSION_MULTI FACTS_MISSION_UNVERIFIED FACTS_MISSION_UNAVAILABLE FACTS_MISSION_DUPLICATE FACTS_MISSION_DETAIL FACTS_MISSION_CONFLICT FACTS_MISSION_UNKNOWN_STATE FACTS_EVIDENCE FACTS_GUID_UNREADABLE FACTS_LAB_RANGE FACTS_LAB_UNKNOWN
 build/storyfacts-test: $(STORYFACTS_SRC) storyfacts.h orders.h gamelayout.h cutfollow.h cutstate.h codepins.h discovery.h groupevents.h ../world/storyfacts.h ../world/storyfacts_list.inc ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
 	$(CXX) $(FLAGS) $(STORYFACTS_SRC) -o $@
@@ -2333,7 +2351,7 @@ bossmirror-rules-test: build/bossmirror-rules-test
 test: bossmirror-rules-test
 # A4 native boss applier scaling fake oracle (bossmirror_hook.h, bossmirror_glue.h, storyboss.h): Cliff and Higgs applier detours.
 BOSSMIRROR_HOOK_SRC = bossmirror_hook_test.cpp bossmirror_hook.cpp bossmirror_glue.cpp bossmirror.cpp damageapply.cpp storyboss.cpp bts.cpp config.cpp providers.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
-BOSSMIRROR_HOOK_SRC += cutfollow.cpp groupevents.cpp
+BOSSMIRROR_HOOK_SRC += cutfollow.cpp cutwatch.cpp groupevents.cpp
 BOSSMIRROR_HOOK_MUTANTS = APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED APPLIER_READ_RAW MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
 build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(BOSSMIRROR_HOOK_SRC) -o $@

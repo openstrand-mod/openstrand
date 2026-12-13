@@ -172,6 +172,85 @@ void spacing(){
 Env env(){Env e;e.inWorld=true;e.area=4;e.poseKnown=true;e.pos={1,2,3};e.me=5;
     e.probe=[](int){Probe p;p.here=Here::Waiting;p.inst=1;p.fact=0x99;p.value=0;return p;};e.played=[](int){return 0;};return e;}
 Heard heard(int row,int64_t party,bool ended=false,Kind k=Kind::Fact){Heard h;h.ok=true;h.party=party;h.plan.row=row;h.plan.kind=k;h.plan.ended=ended;h.plan.area=4;h.plan.pos={1,2,3};return h;}
+void watching(){
+    using mod::cutwatch::Mode;
+    auto absent=[&]{auto g=base();g.probe.here=Here::Absent;g.dist=500;return g;};
+    {auto g=base();g.mode=Mode::Off;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&!o.far);}                       // off: nothing starts
+    {auto g=absent();g.mode=Mode::Off;CHECK(gate(g).verdict==Verdict::Hold);}
+    {auto g=base();g.mode=Mode::Anywhere;g.nearM=120;g.dist=5000;CHECK(gate(g).verdict==Verdict::Start);}          // anywhere ignores the distance
+    // near: within the distance a copy that can start starts, and one whose scene is not loaded is brought; beyond it nothing happens
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=100;CHECK(gate(g).verdict==Verdict::Start);}
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=121;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.far);}
+    {auto g=absent();g.mode=Mode::Near;g.nearM=120;g.dist=100;CHECK(gate(g).verdict==Verdict::Pull);}
+    {auto g=absent();g.mode=Mode::Near;g.nearM=120;g.dist=500;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.far);}
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.leaderArea=9;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&o.far);}   // another area is not near
+    {auto g=base();g.mode=Mode::Near;g.nearM=0;g.dist=5000;CHECK(gate(g).verdict==Verdict::Start);}                // 0: no limit
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.dist=-1;CHECK(gate(g).verdict==Verdict::Start);}                // unknown distance: not refused
+    {auto g=base();g.mode=Mode::Near;g.nearM=120;g.areaChanging=true;g.dist=500;CHECK(gate(g).verdict==Verdict::Wait);}   // not judged while the area changes
+    // a short cutscene and the guard refuse the move, never the start
+    {auto g=absent();g.shortCut=true;auto o=gate(g);CHECK(o.verdict==Verdict::Hold&&!o.far);}
+    {auto g=base();g.shortCut=true;CHECK(gate(g).verdict==Verdict::Start);}
+    {auto g=absent();g.guard="x";CHECK(gate(g).verdict==Verdict::Hold);}
+    {auto g=base();g.guard="x";CHECK(gate(g).verdict==Verdict::Start);}
+    {auto g=absent();g.dist=30;g.guard="x";CHECK(gate(g).verdict==Verdict::Wait);}                                  // within 40 m it streams in: no move to refuse
+}
+void watchingFollower(){
+    using mod::cutwatch::Mode;
+    const int row=firstFact;
+    auto far=[&]{Env e=env();e.watch={Mode::Near,120,15};e.pos={1000,2,3};return e;};
+    {   // near, beyond the distance: held with one line for the player and nothing started
+        Follower f;auto h=heard(row,2);h.name="Bea";f.hear(h,0);
+        auto a=f.step(far(),100);
+        CHECK(f.records().at(row).state==Follower::Held);
+        int tells=0;bool start=false;for(auto& x:a){if(x.kind==Act::Tell){++tells;CHECK(x.text.find("Bea started a cutscene")!=std::string::npos&&x.text.find("999 m")!=std::string::npos&&x.text.find("You keep playing")!=std::string::npos);}
+            if(x.kind==Act::StartFact||x.kind==Act::StartIdle||x.kind==Act::Pull)start=true;}
+        CHECK(tells==1&&!start);
+        a=f.step(far(),200);CHECK(a.empty());                                                                     // said once
+        f.hear(h,500);a=f.step(far(),600);CHECK(a.empty());                                                         // and not again by the next heartbeat
+    }
+    {   // near, within the distance: started; anywhere and the old default: started from afar
+        Follower f;f.hear(heard(row,2),0);Env e=far();e.pos={50,2,3};auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
+    {   Follower f;f.hear(heard(row,2),0);Env e=far();e.watch.mode=Mode::Anywhere;auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
+    {   Follower f;f.hear(heard(row,2),0);Env e=far();e.watch.mode=Mode::Off;auto a=f.step(e,100);
+        CHECK(f.records().at(row).state==Follower::Held);for(auto& x:a)CHECK(x.kind==Act::Note);}                 // off: held, no line, nothing started
+    // a pull: only when the row is long enough, nobody is in or just out of a private room, and the plan's leader was not either
+    // the row's length comes from the tables: pick a long row and a short row
+    int longRow=-1,shortRow=-1;
+    for(int i=0;i<sc::kDemoCount;++i){if(!plannable(i)||!hasPlayFact(i))continue;const double s=mod::cutwatch::rowSeconds(i);
+        if(s>=60&&longRow<0)longRow=i;
+        if(s>=1&&s<15&&shortRow<0)shortRow=i;}
+    CHECK(longRow>=0&&shortRow>=0);
+    auto pull=[&](int r,mod::cutwatch::GuardIn g,bool leaderGuard){
+        Follower f;auto h=heard(r,2);h.plan.guarded=leaderGuard;f.hear(h,0);
+        Env e=env();e.watch={Mode::Anywhere,0,15};e.pos={500,2,3};e.guard=g;
+        e.probe=[](int){Probe p;p.here=Here::Absent;return p;};
+        auto a=f.step(e,100);for(auto& x:a)if(x.kind==Act::Pull)return int(f.records().at(r).state==Follower::Waiting?1:2);
+        return f.records().at(r).state==Follower::Held?0:3;};
+    CHECK(pull(longRow,{},false)==1);                                                    // moved
+    CHECK(pull(shortRow,{},false)==0);                                                   // a short cutscene moves nobody (held, dropped)
+    {mod::cutwatch::GuardIn g;g.room=true;CHECK(pull(longRow,g,false)==0);}                  // this game is in its room
+    {mod::cutwatch::GuardIn g;g.leftAgoMs=3000;CHECK(pull(longRow,g,false)==0);}             // left it 3 s ago
+    {mod::cutwatch::GuardIn g;g.passage=true;CHECK(pull(longRow,g,false)==0);}               // a room passage plays
+    CHECK(pull(longRow,{},true)==0);                                                     // the leader's guard held
+    {mod::cutwatch::GuardIn g;g.leftAgoMs=mod::cutwatch::AfterRoomMs+1;CHECK(pull(longRow,g,false)==1);}   // long enough ago
+    // a refused move is dropped, never made later: the guard clears and nothing is pulled
+    {Follower f;f.hear(heard(longRow,2),0);Env e=env();e.watch={Mode::Anywhere,0,15};e.pos={500,2,3};e.guard.room=true;
+     e.probe=[](int){Probe p;p.here=Here::Absent;return p;};f.step(e,100);e.guard.room=false;auto a=f.step(e,5000);
+     for(auto& x:a){CHECK(x.kind!=Act::Pull);}
+     CHECK(f.records().at(longRow).state==Follower::Held);}
+    // a short cutscene whose scene is loaded here starts
+    {Follower f;f.hear(heard(shortRow,2),0);Env e=env();e.watch={Mode::Near,120,15};auto a=f.step(e,100);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
+}
+void guardWire(){
+    Plan p;p.row=firstFact;p.kind=Kind::Fact;p.area=300;p.pos={1,2,3};
+    auto e=toEvent(p);e.party=2;auto h=fromEvent(e);CHECK(h.ok&&h.plan.area==300&&!h.plan.guarded&&e.data[0]==300);
+    p.guarded=true;e=toEvent(p);e.party=2;CHECK(e.data[0]==300+mod::cutwatch::GuardAreaOffset&&e.data[0]<=32000);
+    h=fromEvent(e);CHECK(h.ok&&h.plan.area==300&&h.plan.guarded);
+    // the planner says its leader's guard, and keeps saying it
+    Planner pl;pl.note({firstFact,Kind::Fact,990});Where w=here();w.guarded=true;
+    auto o=pl.step(cutAt(1,1000),w,1000+PlanLateMs);CHECK(o.say.size()==1&&o.say[0].guarded);
+    o=pl.step(cutAt(1,1000),here(),1000+PlanLateMs+HeartbeatMs);CHECK(o.say.size()==1&&o.say[0].guarded);
+}
 void completion(){
     // The exact row and fact from the checked catalogue and the static FactDatabase table (objectives.py).
     const int row=rowNamed("cs02_s03300");
@@ -392,7 +471,7 @@ void pinned(){
 }
 }
 int main(){
-    table();wire();watch();picking();planner();gating();spacing();completion();completionFollower();follower();worldContext();registry();pinned();
+    table();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();follower();worldContext();registry();pinned();
     if(failures)std::printf("%d failures\n",failures);else std::printf("cutfollow ok\n");
     return failures?1:0;
 }

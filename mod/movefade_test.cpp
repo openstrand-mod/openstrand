@@ -1,0 +1,79 @@
+// The screen fade over an automatic move (movefade.h): the cover's rule against a fake UI, and the pins' shape.
+#include "movefade.h"
+#include "../common/test_support.h"
+#include <cstring>
+using namespace mod::movefade;
+namespace {
+// A fake fade: the state the game reports, whether its object and layer are up, and what was called.
+struct Fake {
+    bool object=true,layer=true,failOut=false;int state=None;int outs=0,ins=0,takeAfter=1;   // takeAfter: the fade in that takes (1 the first)
+    Ops ops(){
+        Ops o;
+        o.objectUp=[this]{return object;};o.layerUp=[this]{return layer;};o.state=[this]{return state;};
+        o.fadeOut=[this]{++outs;if(failOut)return false;state=Black;return true;};
+        o.fadeIn=[this]{++ins;if(!layer)state=-1000;   // the game would read a null here: the test fails below
+                        if(ins>=takeAfter){state=FadingIn;}
+                        return true;};
+        return o;
+    }
+};
+void normal(){
+    Fake f;auto o=f.ops();Cover c;std::string log;
+    CHECK(c.start(1000,"a test",o,log)&&c.active()&&f.outs==1&&f.state==Black&&log.find("cover #1")!=std::string::npos);
+    CHECK(c.tick(1100,o).empty()&&f.ins==0);                         // held black while the new place streams in
+    CHECK(c.tick(1000+HoldMs-1,o).empty()&&f.ins==0);
+    auto l=c.tick(1000+HoldMs,o);CHECK(f.ins==1&&!c.active()&&l.find("FadeInScreen")!=std::string::npos);
+    CHECK(c.tick(5000,o).empty()&&f.ins==1);                         // once
+    CHECK(c.covers()==1);
+}
+void refused(){
+    {Fake f;f.state=Black;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0&&log.find("own fade")!=std::string::npos);}   // the game's own fade runs
+    {Fake f;f.object=false;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0);}
+    {Fake f;f.layer=false;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&f.outs==0);}
+    {Fake f;f.failOut=true;auto o=f.ops();Cover c;std::string log;CHECK(!c.start(0,"x",o,log)&&!c.active());}
+    {Ops none;Cover c;std::string log;CHECK(!c.start(0,"x",none,log));}
+}
+void extended(){
+    Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"first",o,log);
+    CHECK(c.start(500,"second",o,log)&&f.outs==1&&log.find("goes on")!=std::string::npos);   // not stacked
+    c.tick(HoldMs+100,o);CHECK(f.ins==0&&c.active());                                       // the hold was extended
+    c.tick(500+HoldMs,o);CHECK(f.ins==1&&!c.active());
+}
+void giveUp(){
+    // The UI layer goes down: the fade in is never called without it, the wait is said once, and the screen is faded in as soon as
+    // the layer is back, however late: never left black.
+    Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);f.layer=false;
+    CHECK(c.tick(HoldMs,o).empty()&&f.ins==0&&c.active());
+    auto said=c.tick(WaitLogMs,o);CHECK(said.find("still black")!=std::string::npos&&f.ins==0&&c.active());
+    CHECK(c.tick(WaitLogMs+1000,o).empty()&&c.tick(60000,o).empty()&&f.ins==0&&c.active());   // said once, still waiting
+    f.layer=true;auto done=c.tick(61000,o);CHECK(f.ins==1&&!c.active()&&done.find("FadeInScreen")!=std::string::npos&&f.state==FadingIn);
+}
+void retry(){
+    // A fade in that does not take is asked again, a limited number of times, and then reported.
+    {Fake f;f.takeAfter=3;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);
+     double t=HoldMs;c.tick(t,o);CHECK(f.ins==1&&c.active());c.tick(t+RetryMs-1,o);CHECK(f.ins==1);
+     c.tick(t+RetryMs,o);CHECK(f.ins==2&&c.active());c.tick(t+2*RetryMs,o);CHECK(f.ins==3&&!c.active()&&f.state==FadingIn);}
+    {Fake f;f.takeAfter=1000;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);
+     std::string last;for(unsigned i=0;i<RetryMax+3;++i){auto l=c.tick(HoldMs+i*RetryMs,o);if(!l.empty())last=l;}
+     CHECK(f.ins==int(RetryMax)&&!c.active()&&last.find("NOT faded in")!=std::string::npos);}
+}
+void takenOver(){
+    // The game fades in itself (a load, a mission's own fade): the cover ends without a call of ours.
+    Fake f;auto o=f.ops();Cover c;std::string log;c.start(0,"move",o,log);f.state=FadingIn;
+    auto l=c.tick(HoldMs,o);CHECK(f.ins==0&&!c.active()&&l.find("took the fade over")!=std::string::npos);
+    Fake g;auto p=g.ops();Cover d;d.start(0,"move",p,log);g.state=None;d.tick(HoldMs,p);CHECK(g.ins==0&&!d.active());
+    Fake h;auto q=h.ops();Cover e;e.start(0,"move",q,log);h.state=-1;e.tick(HoldMs,q);CHECK(h.ins==0&&!e.active());   // unreadable
+}
+void pinShape(){
+    const auto& t=pins();CHECK(t.size()==8);
+    for(const auto& p:t){CHECK(p.rva>0x1000&&p.bytes.size()>=7);bool concrete=false;for(auto b:p.bytes)concrete|=b>=0;CHECK(concrete);}
+    // one pin per function the cover calls or reads
+    bool out=false,in=false,state=false;for(const auto& p:t){out|=p.rva==FadeOutRva;in|=p.rva==FadeInRva;state|=p.rva==FadeStateRva;}
+    CHECK(out&&in&&state);
+}
+}
+int main(){
+    normal();refused();extended();giveUp();retry();takenOver();pinShape();
+    if(failures)return 1;
+    std::puts("movefade ok");return 0;
+}

@@ -17,6 +17,7 @@
 #include "gamelayout.h"
 #include "codepins.h"
 #include "cutstate.h"
+#include "cutwatch.h"
 #include "discovery.h"
 #include "groupevents.h"
 #include <array>
@@ -67,8 +68,10 @@ enum class Kind:uint8_t {Idle=1,Fact=2};     // how it started: an idle network'
 struct Plan {
     int row=-1;Kind kind=Kind::Fact;bool ended=false;     // ended: the leader's cutscene is over (nobody joins it any more)
     int area=-1;std::array<double,3> pos{};               // the leader's area and place (game axes, Z up) when it began
+    bool guarded=false;                                   // his private-room guard held when he said it: nobody is moved to it (cutwatch.h)
 };
 // Event kind `cutplan`: key keyOfRow, value 1 idle plan, 2 play fact plan, 3 ended; data: area, x, y, z. The server sets the party.
+// A guarded plan says its area plus cutwatch::GuardAreaOffset (no new field: older games and servers take it as before).
 groupevents::Event toEvent(const Plan&);
 struct Heard {bool ok=false;int64_t party=0;std::string name;Plan plan;double ageMs=0;};
 Heard fromEvent(const groupevents::Event&);
@@ -93,7 +96,7 @@ constexpr double PlanLateMs=2000,CandidateKeepMs=10000,IdleMatchMs=2000,Heartbea
 constexpr size_t CandidatesMax=16,PlansMax=8;
 // This game's own cutscene as the cutscene state reader (cutstate.h) holds it, and where Sam stands.
 struct Cut {bool on=false;cutstate::Kind kind=cutstate::Kind::None;uint32_t no=0;double since=0;bool rootKnown=false;Guid root{};};
-struct Where {bool known=false;int area=-1;std::array<double,3> pos{};};
+struct Where {bool known=false;int area=-1;std::array<double,3> pos{};bool guarded=false;};   // guarded: this leader is in a private room or just left one (cutwatch.h)
 // Which start names the cutscene that began at `beginMs`: the latest play fact start within CandidateKeepMs before it (or
 // PlanLateMs after); else the latest idle start within IdleMatchMs before it, when every such start is of the same row (two:
 // it cannot be told which). index -1: none, `why` says why.
@@ -128,8 +131,12 @@ struct GateIn {
     int leaderArea=-1,area=-1;
     double dist=-1;           // Sam to the leader's place (-1 unknown)
     Probe probe;
+    // How the others' cutscenes are watched (cutwatch.h): the mode, the distance of `near` (0 no limit), whether the row is shorter than
+    // the least that moves anyone, and the guard's reason (nullptr none) for a move.
+    cutwatch::Mode mode=cutwatch::Mode::Anywhere;double nearM=0;bool shortCut=false;const char* guard=nullptr;
 };
-struct GateOut {Verdict verdict=Verdict::Wait;const char* why="";};
+// far: the cutscene is held because it is beyond the distance (or in another area) in `near` mode: the player is told.
+struct GateOut {Verdict verdict=Verdict::Wait;const char* why="";bool far=false;};
 constexpr double NearM=40;    // farther from the leader's place than this: moved there first
 GateOut gate(const GateIn&);
 constexpr double StartWindowMs=3000,StreamWindowMs=15000,PlanMaxMs=30000,FreshMs=15000,RetainMs=60000,RunMaxMs=600000,QuietMs=1500,RestoreMs=1000,RestoreMaxMs=6000;
@@ -148,13 +155,15 @@ private:
 struct Env {
     bool enabled=true,inWorld=false,areaChanging=false,localCut=false,poseKnown=false;
     int area=-1;std::array<double,3> pos{};int64_t me=0;uint64_t worldIdentity=0;
+    cutwatch::Settings watch{cutwatch::Mode::Anywhere,0,0};   // the mode, the distance and the shortest cutscene (cutwatch.h)
+    cutwatch::GuardIn guard;                                   // this game's own room and passage state; the leader's comes with the plan
     std::function<Probe(int row)> probe;      // what this game has of the row's network (read only)
     std::function<int(int row)> played;       // 1 played here, 0 not, -1 not read
     // The exact completion fact of the row (completionFact): 1 true, 0 false, -1 not read or no such fact. Read only.
     std::function<int(int row)> finished;
 };
 struct Act {
-    enum Kind {StartFact,StartIdle,Pull,Restore,Note} kind=Note;
+    enum Kind {StartFact,StartIdle,Pull,Restore,Note,Tell} kind=Note;   // Tell: text is a line for the player (a friend's cutscene he is not brought to)
     int row=-1;Probe probe;std::array<double,3> to{};bool value=false;std::string text;uint64_t worldIdentity=0;
 };
 // The plans the others said, as records of this game: one per row (several leaders of one row make one record), each with its
@@ -165,6 +174,7 @@ public:
     struct Rec {
         int row=-1;State state=Waiting;std::string why;Plan plan;std::set<int64_t> leaders,ended;std::map<int64_t,double> heard;
         double first=0,pulledAt=0,askedAt=0,beganAt=0,quietAt=0,doneAt=0;unsigned pulls=0;
+        double lengthS=-2;std::string leaderName;   // the row's length (-2 not looked up, -1 unknown) and the name the leader gave
         bool restore=false;uint64_t fact=0,restoreWorld=0;bool was=false;double restoreAt=0;bool restoreDue=false;
         // The exact completion fact sampled (0, "false") before this game started the follow, and the area the sample
         // was taken in. The true is used only while the same area is active; already true at the start (a saved fact)

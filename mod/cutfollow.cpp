@@ -105,7 +105,7 @@ std::optional<uint64_t> nativeWorld(const discovery::Sampler& s){
 groupevents::Event toEvent(const Plan& p){
     groupevents::Event e;e.kind="cutplan";e.key=keyOfRow(p.row);e.value=p.ended?3:p.kind==Kind::Idle?1:2;
     auto clamp=[](double x){return std::isfinite(x)?std::clamp(x,-1.0e6,1.0e6):0.0;};
-    e.data={double(p.area),clamp(p.pos[0]),clamp(p.pos[1]),clamp(p.pos[2])};
+    e.data={double(cutwatch::encodeArea(p.area,p.guarded)),clamp(p.pos[0]),clamp(p.pos[1]),clamp(p.pos[2])};
     return e;
 }
 Heard fromEvent(const groupevents::Event& e){
@@ -119,7 +119,7 @@ Heard fromEvent(const groupevents::Event& e){
     const bool fact=hasPlayFact(row);
     if(e.value==2&&!fact)return h;                     // a play fact plan for a row that has none
     h.plan.row=row;h.plan.ended=e.value==3;h.plan.kind=e.value==1||(!fact)?Kind::Idle:Kind::Fact;
-    h.plan.area=int(area);h.plan.pos={e.data[1],e.data[2],e.data[3]};
+    h.plan.area=cutwatch::decodeArea(int(area),h.plan.guarded);h.plan.pos={e.data[1],e.data[2],e.data[3]};
     h.party=e.party;h.name=e.name;h.ageMs=double(std::max<int64_t>(0,e.age))*1000.0;h.ok=true;
     return h;
 }
@@ -204,9 +204,9 @@ void Planner::decide(double begin,const Cut& cut,const Where& w,double now,Out& 
 #endif
     if(!w.known){o.log.push_back(head+"no plan: where Sam stands was not read");return;}
     if(sent_.size()>=PlansMax)return;
-    Plan plan;plan.row=s.row;plan.kind=s.kind;plan.area=w.area;plan.pos=w.pos;
+    Plan plan;plan.row=s.row;plan.kind=s.kind;plan.area=w.area;plan.pos=w.pos;plan.guarded=w.guarded;
     sent_.push_back({plan,now});o.say.push_back(plan);
-    o.log.push_back(head+"plan for "+rowName(s.row)+" ("+p.why+") said to the others");
+    o.log.push_back(head+"plan for "+rowName(s.row)+" ("+p.why+") said to the others"+(w.guarded?" (a private room's guard holds: nobody is moved to it)":""));
 }
 Planner::Out Planner::step(const Cut& cut,const Where& w,double now){
     Out o;
@@ -232,6 +232,9 @@ Planner::Out Planner::step(const Cut& cut,const Where& w,double now){
 // ---- the follower
 GateOut gate(const GateIn& in){
     if(!in.enabled)return {Verdict::Hold,"cutscene_follow is off"};
+#ifndef MUTANT_CUTFOLLOW_MODE_OFF
+    if(in.mode==cutwatch::Mode::Off)return {Verdict::Hold,"cutscene_watch is off: nobody's cutscene starts here"};
+#endif
 #ifndef MUTANT_CUTFOLLOW_GATE_WATCHED
     if(in.watched)return {Verdict::Hold,"this game watched it already"};
 #endif
@@ -240,6 +243,13 @@ GateOut gate(const GateIn& in){
 #endif
     if(!in.inWorld)return {Verdict::Wait,"not in the world"};
     if(in.areaChanging)return {Verdict::Wait,"an area change is under way"};
+    // near: a cutscene beyond the distance, or in another area, is not this player's: nothing is started and nobody moved here
+#ifndef MUTANT_CUTFOLLOW_MODE_NEAR
+    if(in.mode==cutwatch::Mode::Near&&in.nearM>0){
+        if(in.leaderArea>=0&&in.area>=0&&in.leaderArea!=in.area)return {Verdict::Hold,"the cutscene is in another area (cutscene_watch near)",true};
+        if(in.dist>in.nearM)return {Verdict::Hold,"the cutscene is farther than cutscene_watch_metres (cutscene_watch near)",true};
+    }
+#endif
 #ifndef MUTANT_CUTFOLLOW_GATE_AREA
     if(in.leaderArea>=0&&in.area>=0&&in.leaderArea!=in.area)return {Verdict::Wait,"the leader is in another area"};
 #endif
@@ -260,6 +270,13 @@ GateOut gate(const GateIn& in){
     if(in.dist<0)return {Verdict::Wait,"where Sam stands is unknown"};
 #ifndef MUTANT_CUTFOLLOW_GATE_NEAR
     if(in.dist<=NearM)return {Verdict::Wait,"its scene streams in (Sam is within 40 m)"};
+#endif
+    // From here on the verdict is a move of Sam: refused (never made later) for a short cutscene and around a private room.
+#ifndef MUTANT_CUTFOLLOW_MOVE_GUARD
+    if(in.guard)return {Verdict::Hold,"no move: a private room's guard holds"};
+#endif
+#ifndef MUTANT_CUTFOLLOW_MOVE_SHORT
+    if(in.shortCut)return {Verdict::Hold,"no move: a short cutscene (under cutscene_short_seconds): it is played only where its scene is loaded"};
 #endif
     if(!in.pullAllowed)return {Verdict::Wait,"waiting for a turn to be moved (spacing)"};
     return {Verdict::Pull,"Sam is far from the leader's cutscene: moved there so its scene streams in"};
@@ -294,7 +311,7 @@ void Follower::hear(const Heard& h,double now){
     if(h.plan.ended){r.leaders.erase(h.party);r.ended.insert(h.party);r.heard[h.party]=now;return;}
     // A running plan after every leader of a finished life had ended: the cutscene plays again, a new life of the record.
     if((r.state==Done||r.state==Held)&&r.leaders.empty()){const int row=r.row;r=Rec{};r.row=row;r.first=now;}
-    r.plan=h.plan;r.leaders.insert(h.party);r.ended.erase(h.party);
+    r.plan=h.plan;r.leaders.insert(h.party);r.ended.erase(h.party);if(!h.name.empty())r.leaderName=h.name;
     r.heard[h.party]=now-h.ageMs;
 }
 std::vector<Act> Follower::step(const Env& env,double now){
@@ -358,10 +375,22 @@ std::vector<Act> Follower::step(const Env& env,double now){
         g.leaderArea=r.plan.area;g.area=env.area;
         g.dist=env.poseKnown?dist3(env.pos,r.plan.pos):-1;
         g.probe=env.probe?env.probe(r.row):Probe{};
+        g.mode=env.watch.mode;g.nearM=env.watch.nearM;
+        if(r.lengthS<=-2)r.lengthS=cutwatch::rowSeconds(r.row);
+        g.shortCut=cutwatch::tooShort(r.lengthS,env.watch.shortS);
+        {cutwatch::GuardIn gi=env.guard;gi.leader=r.plan.guarded;g.guard=cutwatch::guardWhy(gi);}
         const auto v=gate(g);
         r.why=v.why;
         switch(v.verdict){
-        case Verdict::Hold:hold(v.why);break;
+        case Verdict::Hold:
+            hold(v.why);
+#ifndef MUTANT_CUTFOLLOW_TOLD
+            if(v.far){   // the player is told once, in one line, and keeps playing
+                Act t;t.kind=Act::Tell;t.row=r.row;
+                t.text=cutwatch::toldText(r.leaderName,g.leaderArea>=0&&g.area>=0&&g.leaderArea!=g.area,g.dist,r.plan.pos[0]-env.pos[0],r.plan.pos[1]-env.pos[1]);
+                acts.push_back(t);}
+#endif
+            break;
         case Verdict::Start:{
 #ifndef MUTANT_CUTFOLLOW_COMPLETION
             // The false baseline the completion fact needs is sampled now, before this game starts the follow.
