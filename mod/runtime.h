@@ -1970,6 +1970,10 @@ struct Runtime final {
     mod::cutwatch::Policy cwPolicy;mod::cutwatch::Tracker cwTracker;mod::cutwatch::Mode cwMode=mod::cutwatch::Mode::Near;mod::movefade::Cover cwCover;
     std::optional<mod::movefade::Ops> cwFade;std::string cwFadeWhy;bool cwFadeTried=false,cwGuardTold=false;uint64_t cwToldAt=0;
     void tickMoveFade(uint64_t now);
+    // The fade's state is logged as it changes while a cover runs and for 2 s after (MOVEFADE state N): the live check reads the cycle from it.
+    // cwHoldUntil (lab only, `cutwatch fade hold SECONDS`): the player view reads as down until then, to see the cover wait and then end.
+    uint64_t cwHoldUntil=0,cwSeenUntil=0;int cwState=-2;
+    mod::movefade::Ops fadeOps(uint64_t now);
     bool coverMove(const char* why,uint64_t now);   // the game's fade over a move of this game's Sam: true when the screen was covered
     std::string watchStatus(uint64_t now);          // the lab's `cutwatch` answer
     void tickCutFollow(uint64_t now);

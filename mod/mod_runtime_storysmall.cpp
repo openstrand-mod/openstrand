@@ -239,7 +239,13 @@ namespace mod_runtime {
 #ifdef COOP_RELEASE
                 note("CUTWATCH fade refused: refused in a release build (lab only)\n");
 #else
-                const bool ok=coverMove("a test",nowU);note(ok?"CUTWATCH fade: the screen is covered\n":"CUTWATCH fade: no cover (see MOVEFADE)\n");
+                // fade [hold SECONDS]: with hold (at most 30) the player view reads as down for that long, so the fade in must wait and the cover
+                // ends only after it (the screen is black meanwhile; a hold over 10 s also shows the log line that says so)
+                std::string arg;long hold=0;in>>arg>>hold;
+                const bool held=arg=="hold"&&hold>0;
+                const bool ok=coverMove(held?"a test, held":"a test",nowU);
+                if(ok&&held)cwHoldUntil=nowU+uint64_t(std::min(hold,30L))*1000;   // after the cut to black: the start needs the view up
+                note(ok?"CUTWATCH fade: the screen is covered\n":"CUTWATCH fade: no cover (see MOVEFADE)\n");
 #endif
                 return;}
             note("CUTWATCH usage: cutwatch [status|fade] (then the stamp)\n");}
