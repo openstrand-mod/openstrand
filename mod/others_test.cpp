@@ -149,6 +149,40 @@ void bodyEvents(){
         bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==2&&bodies.entity(50)!=0);
     }
 }
+// A body that could not be placed or made is missing for now and comes back by itself (retry.h); a reload under the same porter
+// pointer, seen as the world going to zero and back, makes it try at once.
+void failedBodies(){
+    auto make=[](World& world){return Bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});};
+    auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;
+    auto settle=[&](World& world,Bodies& bodies,uint64_t& now){for(unsigned i=0;i<OwnBody::EventSettleTicks+Bodies::QuietTicks+10;++i){bodies.drive({w},world.anchor,now+=20,false);world.frame();}};
+    {   // a failed placement: hidden where it was, said as one failure, tried again after 5 s of played ticks
+        World world;auto bodies=make(world);uint64_t now=1000;settle(world,bodies,now);
+        const auto body=bodies.entity(50);CHECK(body!=0&&bodies.driving()==1&&bodies.troubled()==0&&bodies.takeFailures()==0);
+        bodies.force(1,0);bodies.drive({w},world.anchor,now+=20,false);
+        CHECK(bodies.troubled()==1&&bodies.driving()==0&&bodies.takeFailures()==1&&bodies.takeFailures()==0&&!world.shown(body));
+        for(unsigned i=0;i<98;++i){bodies.drive({w},world.anchor,now+=20,false);world.frame();}CHECK(bodies.troubled()==1&&bodies.driving()==0);
+        for(unsigned i=0;i<4;++i){bodies.drive({w},world.anchor,now+=20,false);world.frame();}
+        CHECK(bodies.troubled()==0&&bodies.driving()==1&&bodies.entity(50)==body&&world.creates==1&&bodies.takeFailures()==0&&world.shown(body));
+    }
+    {   // a reload under the same porter: the world was gone for a moment (zero), then back; an unreadable world says nothing
+        World world;auto bodies=make(world);uint64_t now=1000;bodies.loaded(7);settle(world,bodies,now);
+        bodies.force(1,0);bodies.drive({w},world.anchor,now+=20,false);CHECK(bodies.troubled()==1);
+        bodies.loaded(7);bodies.loaded(std::nullopt);bodies.drive({w},world.anchor,now+=20,false);CHECK(bodies.troubled()==1);   // the same world: no hurry
+        bodies.loaded(std::nullopt);bodies.drive({w},world.anchor,now+=20,false);CHECK(bodies.troubled()==1);
+        bodies.loaded(0);bodies.drive({w},world.anchor,now+=20,false);CHECK(bodies.troubled()==1);                              // loading
+        bodies.loaded(7);for(unsigned i=0;i<3;++i){bodies.drive({w},world.anchor,now+=20,false);world.frame();}CHECK(bodies.troubled()==0);   // back: tried at once
+    }
+    {   // a changed world pointer without a gap is a new world too
+        World world;auto bodies=make(world);uint64_t now=1000;bodies.loaded(7);settle(world,bodies,now);
+        bodies.force(1,0);bodies.drive({w},world.anchor,now+=20,false);CHECK(bodies.troubled()==1);
+        bodies.loaded(9);for(unsigned i=0;i<3;++i){bodies.drive({w},world.anchor,now+=20,false);world.frame();}CHECK(bodies.troubled()==0);
+    }
+    {   // creation refused three times: the body is missing, and made after the wait
+        World world;auto bodies=make(world);uint64_t now=1000;bodies.force(0,OwnBody::MaxFailures);
+        for(unsigned i=0;i<OwnBody::EventSettleTicks+Bodies::QuietTicks+400;++i){bodies.drive({w},world.anchor,now+=MakeEveryMs,false);world.frame();}
+        CHECK(world.creates==1&&bodies.troubled()==0&&bodies.entity(50)!=0&&bodies.takeFailures()==OwnBody::MaxFailures);   // refused, waited 5 s, made
+    }
+}
 // Bodies are made one at a time, MakeEveryMs apart, however many players arrive together.
 void making(){
     World world;unsigned objects=0;Bodies bodies([&](uint64_t key){++objects;return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
@@ -376,7 +410,7 @@ void freezeAndGrace(){
 }
 }
 int main(){
-    bodyEvents();making();spreading();goneBodies();showing();labelling();wearing();undressing();carrying();freezeAndGrace();
+    bodyEvents();making();failedBodies();spreading();goneBodies();showing();labelling();wearing();undressing();carrying();freezeAndGrace();
     if(failures){std::fprintf(stderr,"others: %u failures\n",failures);return 1;}
     std::puts("others: bodies per player, labels, worn gear and carried cases hold");
     return 0;

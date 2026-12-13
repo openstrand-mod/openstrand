@@ -467,6 +467,38 @@ void yields(bool move){
     s.flags=(s.flags|FlagSleeping)&~FlagVisible;d.tick(true,&u);CHECK(d.stage()==Double::Stage::Parked&&s.calls.size()==3);
     d.tick(true,&u);CHECK(d.stage()==Double::Stage::Driving&&s.calls.size()==6);
 }
+void ownBodyRetry(){
+    struct World{uint64_t made=0;unsigned creates=0;bool refuse=true;};
+    auto w=std::make_shared<World>();
+    OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};
+    api.create=[w](uint64_t,const Transform&){++w->creates;if(w->refuse)return uint64_t(0);return w->made=0x9000+w->creates;};
+    api.alive=[w](uint64_t b){return b==w->made;};api.park=[](uint64_t){};api.remove=[](uint64_t){};api.dress=[](uint64_t){return true;};
+    std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
+    auto count=[&](const char* part){unsigned n=0;for(auto& r:rows)if(r.find(part)!=std::string::npos)++n;return n;};
+    Anchor porter;porter.entity=0x100;porter.pose.available=true;porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
+    for(unsigned i=0;i<OwnBody::MaxFailures;++i)o.tick(porter);
+    CHECK(o.exhausted()&&w->creates==OwnBody::MaxFailures&&count("giving up for now")==1&&count("trying again in 5 s")==1);
+    // 5 s of played ticks, then one more try; refused again: the wait is 30 s
+    unsigned base=w->creates;
+    for(unsigned i=0;i<99;++i)o.tick(porter);CHECK(w->creates==base);
+    o.tick(porter);CHECK(w->creates==base+1&&o.exhausted()&&count("trying again in 30 s")==1&&count("trying to make the body again")==1);
+    // a game event or a pause (no tick) does not count
+    for(unsigned i=0;i<2000;++i)o.tick(porter,true);CHECK(w->creates==base+1);
+    for(unsigned i=0;i<OwnBody::EventSettleTicks+590;++i)o.tick(porter);CHECK(w->creates==base+1);
+    for(unsigned i=0;i<20;++i)o.tick(porter);CHECK(w->creates==base+2);
+    // the same porter reloaded: retryNow, the next tick tries
+    o.retryNow();o.tick(porter);CHECK(w->creates==base+3);
+    // it works: said once, and the body is made
+    w->refuse=false;o.retryNow();
+    // refused ones wait (the retry above was refused: waiting again), so the reload is what lets it through
+    o.tick(porter);CHECK(count("works again")==1);auto b=o.tick(porter);CHECK(b!=0&&!o.exhausted()&&count("works again")==1);
+    // a new world forgets the waits: asked at once when its porter has settled
+    w->refuse=true;OwnBody p(api,[&](const std::string& r){rows.push_back(r);});Anchor q=porter;q.entity=0x300;
+    for(unsigned i=0;i<20;++i)p.tick(q);CHECK(p.exhausted());
+    q.entity=0x340;auto before=w->creates;for(unsigned i=0;i<OwnBody::EventSettleTicks+2;++i)p.tick(q);CHECK(w->creates>=before+1&&p.refusals()>=OwnBody::MaxFailures);
+    // lab: forced refusals do not ask the game
+    {OwnBody f(api,[&](const std::string&){});w->refuse=false;f.forceRefuse(OwnBody::MaxFailures);auto c=w->creates;for(unsigned i=0;i<8;++i)f.tick(porter);CHECK(f.exhausted()&&w->creates==c&&f.refusals()==OwnBody::MaxFailures);}
+}
 void releasedByGame(){
     // The game hides the double while we hold it and the partner leaves: nothing is called on the double except the
     // restores, and the mover target goes back to rest.
@@ -497,6 +529,54 @@ void unconfirmed(){
     CHECK(e.stage()==Double::Stage::Yielded&&p.calls.size()==3);
     Scene l;l.alterLocal=true;auto f=l.make();f.enable();bool threw=false;try{f.tick(true,&t);}catch(const std::exception&){threw=true;}
     CHECK(threw&&f.stage()==Double::Stage::Failed);
+}
+// A failed placement is tried again: growing waits of played ticks, at once in a new world, never on a double the game has.
+void failedRetry(){
+    auto lines=[](Scene& s,std::vector<std::string>& say,Double& d){d.say([&say](const std::string& r){say.push_back(r);});(void)s;};
+    auto has=[](const std::vector<std::string>& v,const char* part){for(auto& r:v)if(r.find(part)!=std::string::npos)return true;return false;};
+    auto t=at(5);
+    {   // 5 s (100 ticks), then 30 s: each failure said once with its wait, the recovery said once
+        Scene s;s.ignoreWake=true;auto d=s.make();std::vector<std::string> say;lines(s,say,d);d.enable();
+        d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed&&d.failures()==1&&say.size()==1&&has(say,"trying again in 5 s")&&has(say,"acquire_unconfirmed"));
+        for(unsigned i=0;i<98;++i)d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed&&say.size()==1);   // no retry, no repeat
+        d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed);                                              // the 99th tick: still waiting
+        d.tick(true,&t);CHECK(d.stage()==Double::Stage::Parked&&s.last("failed_retry"));                    // the 100th: due, back to parked
+        d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed&&d.failures()==2&&has(say,"trying again in 30 s"));   // the retry fails too: longer wait
+        for(unsigned i=0;i<599;++i)d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed);d.tick(true,&t);CHECK(d.stage()==Double::Stage::Parked);
+        s.ignoreWake=false;d.tick(true,&t);CHECK(d.stage()==Double::Stage::Driving&&say.size()==3&&has(say,"works again"));   // recovered, once
+        d.tick(true,&t);s.frame();CHECK(say.size()==3);
+        s.ignoreWake=true;d.tick(true,nullptr);   // and the next failure is a first one again
+    }
+    {   // a pause or a load is not played time: ticks that do not reach the porter do not count
+        Scene s;s.ignoreWake=true;auto d=s.make();d.enable();d.tick(true,&t);
+        for(unsigned i=0;i<500;++i)d.tick(false,&t);                      // not permitted (the game is paused)
+        s.anchor.pose.available=false;for(unsigned i=0;i<500;++i)d.tick(true,&t);   // porter unreadable (a load)
+        s.anchor.pose.available=true;for(unsigned i=0;i<98;++i)d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed);
+        d.tick(true,&t);d.tick(true,&t);CHECK(d.stage()==Double::Stage::Parked);
+    }
+    {   // a new world: at once, the old double is not touched
+        Scene s;s.ignoreWake=true;auto d=s.make();std::vector<std::string> say;lines(s,say,d);d.enable();d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed);
+        auto calls=s.calls.size();s.anchor.entity=0x2000;s.found=0x7000;s.ignoreWake=false;
+        d.tick(true,&t);CHECK(d.stage()==Double::Stage::Parked&&s.calls.size()==calls&&s.last("failed_new_world")&&has(say,"new world"));
+        d.tick(true,&t);CHECK(d.stage()==Double::Stage::Driving);
+    }
+    {   // the same porter after a reload: retryNow runs the wait out, the next tick tries
+        Scene s;s.ignoreWake=true;auto d=s.make();d.enable();d.tick(true,&t);d.retryNow();d.tick(true,&t);CHECK(d.stage()==Double::Stage::Parked);
+    }
+    {   // after an exception the double may be anywhere: awake and shown (the game has it) is never forced, parked is taken again
+        for(int game=0;game<2;++game){
+            Scene s;s.alterLocal=true;auto d=s.make();d.enable();bool threw=false;try{d.tick(true,&t);}catch(const std::exception&){threw=true;}
+            CHECK(threw&&d.stage()==Double::Stage::Failed);s.alterLocal=false;s.anchor.entity=0x1000;
+            if(game)s.flags=FlagSleeping|0x551;else s.flags=(s.flags|FlagVisible)&~FlagSleeping;
+            auto calls=s.calls.size();d.retryNow();d.tick(true,&t);
+            CHECK(d.stage()==(game?Double::Stage::Parked:Double::Stage::Yielded)&&s.calls.size()==calls);
+        }
+    }
+    {   // lab: a forced failure of a body that is driven, then the same recovery
+        Scene s;auto d=s.make();std::vector<std::string> say;lines(s,say,d);d.enable();d.tick(true,&t);CHECK(d.stage()==Double::Stage::Driving);
+        d.forceFail(1);d.tick(true,&t);CHECK(d.stage()==Double::Stage::Failed&&d.failures()==1&&s.last("failed")==false&&(s.flags&FlagSleeping)&&!(s.flags&FlagVisible));
+        for(unsigned i=0;i<100;++i)d.tick(true,&t);d.tick(true,&t);CHECK(d.stage()==Double::Stage::Driving&&has(say,"works again"));
+    }
 }
 void tree(){
     // player 0x6000 -> other child 0x6800, camera 0x9000 -> camera 0x9400, double 0x9800
@@ -662,9 +742,9 @@ void guards(){
 int main(){
     guards();
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownBodyRetry();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
-    hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
+    hold();busy();yields(true);yields(false);identity();unconfirmed();failedRetry();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");
     return failures?1:0;
 }

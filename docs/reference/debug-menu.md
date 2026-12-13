@@ -91,7 +91,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     (CODE 31..42, or 287..298 as code+256) ([Debug actions](#debug-actions-puppetdebug))
   - In menu: Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate.
 - `puppet.double`
-  - Verb: `crowd N` (`0..200`)
+  - Verbs: `crowd N` (`0..200`), `failplace N` and `failcreate N` (`0..99`: the next N placements or creations of other
+    players' bodies fail, to watch them come back after 5 s, 30 s, 60 s, 120 s, then every 300 s of played time)
   - In menu: Players.
 - `puppet.ride`
   - Verbs: `on`, `off`, `park`, `rider`, `lead K` (`1..3`), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on

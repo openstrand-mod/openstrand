@@ -11,7 +11,8 @@ puppet::DoubleApi drivesOnly(puppet::DoubleApi api,const uint64_t* entity){api.f
 
 // ---- Bodies ---------------------------------------------------------------------------------------------------------
 Body::Body(BodyParts parts,std::function<void(const std::string&)> log)
-    :settle_(std::move(parts.settle)),own_(std::move(parts.own),std::move(log)),drive_(drivesOnly(std::move(parts.drive),&entity_),[](const std::string&){}){
+    :settle_(std::move(parts.settle)),own_(std::move(parts.own),log),drive_(drivesOnly(std::move(parts.drive),&entity_),[](const std::string&){}){
+    drive_.say(std::move(log));   // the drive's own rows stay quiet (many bodies); a failed placement and its recovery are said
     drive_.walk(true);drive_.enable();   // the porter's animation network, so the body walks (double.h)
 }
 void Body::world(const puppet::Anchor& porter){
@@ -73,7 +74,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
         it->second->remove();++removes_;it=bodies_.erase(it);
     }
 #endif
-    made_=driving_=givenUp_=0;
+    made_=driving_=givenUp_=troubled_=0;
     if(!make_)return;
     bool newThisCall=false,spent=false;
     for(const auto& w:wants){
@@ -91,6 +92,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #endif
             newThisCall=true;
             auto body=make_(w.key);if(!body)continue;
+            if(forcePlace_||forceCreate_){body->force(forcePlace_,forceCreate_);forcePlace_=forceCreate_=0;}
             bodies_[w.key]=std::move(body);it=bodies_.find(w.key);
         }
         auto& body=*it->second;
@@ -110,8 +112,22 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #endif
         if(body.creations()!=before){madeAt_=now;madeOnce_=true;++makes_;}
         if(body.givenUp())++givenUp_;
+        if(body.troubled())++troubled_;
+        failures_+=body.takeFailures();
         if(body.driving())++driving_;
     }
+}
+void Bodies::loaded(std::optional<uint64_t> world){
+    if(!world)return;   // unreadable: says nothing
+    if(!*world){gap_=true;return;}
+#ifndef MUTANT_BODIES_RELOAD
+    if(gap_||(world_&&world_!=*world))for(auto& [key,body]:bodies_)body->retryNow();
+#endif
+    gap_=false;world_=*world;
+}
+void Bodies::force(unsigned place,unsigned create){
+    forcePlace_=place;forceCreate_=create;
+    for(auto& [key,body]:bodies_)body->force(place,create);
 }
 
 Drive drive(const Shown& shown,bool poses){

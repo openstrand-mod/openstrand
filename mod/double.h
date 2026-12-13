@@ -7,6 +7,7 @@
 // target transform of the double's FixedPositionMover, which otherwise puts the double back where it rests every
 // frame (game_offsets.md). Everything it changes is restored on release.
 #include "puppet.h"
+#include "retry.h"
 #include "gamelayout.h"
 #include <array>
 #include <functional>
@@ -305,6 +306,13 @@ public:
     // heavy call already ran this tick: no step is taken (mayMake only paces creations).
     uint64_t tick(const Anchor& porter,bool event=false,bool mayMake=true,bool budget=true);
     void forget(){body_=0;sincePlay_=0;dressing_=false;}   // the world is gone: no native removal, including boots
+    // Refused creations: after MaxFailures in a row the body is not asked for again for a while (retry.h: 5 s, 30 s, 60 s, 120 s,
+    // then every 300 s of play; the ticks of a pause, a load or a game event do not count), and at once in a new world or after
+    // retryNow() (the world was reloaded under the same porter). The first success after a refusal is said once.
+    void retryNow(){retry_.now();}
+    void forceRefuse(unsigned n){forced_=n;}   // lab: the next n creations are refused without asking the game
+    unsigned refusals() const {return refusals_;}   // creations refused, ever
+    unsigned takeRefusals(){auto n=refusals_-told_;told_=refusals_;return n;}   // since the last call
     void remove();   // leaving own-body mode: the game removes the body
     bool exhausted() const {return failures_>=MaxFailures;}
     uint64_t body() const {return dressing_?0:body_;}
@@ -312,7 +320,7 @@ public:
     bool heavy() const {return heavy_;}           // the last tick made a heavy game call (creation, dress, boots try)
     uint64_t made() const {return made_;}         // entities the game made (counted at the creation)
 private:
-    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0,made_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
+    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0,made_=0;unsigned failures_=0,refusals_=0,told_=0,forced_=0;Retry retry_;bool refused_=false;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
     bool booted_=false,bootsOn_=false;unsigned bootsTries_=0,bootsWait_=0;
     bool dressing_=false,heavy_=false;   // dressing_: made and parked, the dress still to come
     bool dress(uint64_t porter);         // the dress step; false when the body was removed (could not be dressed)
@@ -343,7 +351,21 @@ public:
     Stage stage() const {return stage_;}
     const char* name() const;
     uint64_t entity() const {return double_;}
+    // A failed placement (Stage::Failed) is tried again with growing waits (retry.h: 5 s, 30 s, 60 s, 120 s, then every 300 s of
+    // played ticks: a tick that does not reach the porter, in a pause or a load, is not counted), at once in a new world and after
+    // retryNow() (the world was reloaded under the same porter). The retry only goes back to Parked, and only when the double reads
+    // back parked: a double the game has taken is Yielded, never touched. say: a human line for the log, once per failure and once
+    // per recovery (the DOUBLE rows go to `record` only).
+    void say(std::function<void(const std::string&)> f){say_=std::move(f);}
+    void retryNow(){retry_.now();}
+    void forceFail(unsigned n){forceFail_=n;}   // lab: the next n placements of a wanted body fail as if unconfirmed
+    unsigned failures() const {return failed_;}   // placements that failed, ever
+    unsigned takeFailures(){auto n=failed_-told_;told_=failed_;return n;}   // since the last call
+    bool failing() const {return stage_==Stage::Failed;}
 private:
+    std::function<void(const std::string&)> say_;Retry retry_;unsigned failed_=0,told_=0,forceFail_=0;uint64_t failedIn_=0,lastPorter_=0;bool failNoted_=false,wasFailed_=false;std::string failWhy_;
+    void enterFailed(uint64_t porter);
+    void recover(const Anchor& source);
     DoubleApi api_;std::function<void(const std::string&)> record_;
     Stage stage_=Stage::Off;uint64_t player_=0,double_=0,parkedFlags_=0;
     Transform parked_{},placed_{};

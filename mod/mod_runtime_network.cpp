@@ -579,6 +579,12 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 auto n=command.substr(6,command.size()-stamp.size()-6);
                 if(n.empty()||n.size()>3||n.find_first_not_of("0123456789")!=std::string::npos)note("CROWD refused: crowd <0..200>\n");
                 else{crowdWanted=std::min<size_t>(200,size_t(std::stoul(n)));note(("CROWD wanted "+std::to_string(crowdWanted)+(crowdBodies?"\n":" (unavailable in this build)\n")).c_str());}}
+            // Lab: "failplace N" / "failcreate N" make the next N placements / creations of the other players' bodies fail (the bodies that
+            // exist now and the next one made), to watch them come back (others.h Bodies::force; retry.h: 5 s, 30 s, ...).
+            else if((command.rfind("failplace ",0)==0||command.rfind("failcreate ",0)==0)&&command.size()>stamp.size()&&command.compare(command.size()-stamp.size(),stamp.size(),stamp)==0){
+                const bool place=command[4]=='p';auto n=command.substr(place?10:11,command.size()-stamp.size()-(place?10:11));
+                if(n.empty()||n.size()>2||n.find_first_not_of("0123456789")!=std::string::npos||!otherBodies)note("BODY refused: failplace N or failcreate N (0..99), with other players' bodies\n");
+                else{const unsigned k=unsigned(std::stoul(n));otherBodies->force(place?k:0,place?0:k);note(("BODY lab: the next "+n+(place?" placements":" creations")+" of other players' bodies fail\n").c_str());}}
             else note("DOUBLE ignored command for another process\n");
         }
         // A local game event or cutscene: the bodies go away, so none appears in one.
