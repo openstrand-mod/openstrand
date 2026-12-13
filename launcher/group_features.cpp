@@ -1,6 +1,8 @@
 #include "group_features.h"
 #include "core.h"
 #include "strand.h"
+#include "../common/characters.h"
+#include <algorithm>
 #include <cctype>
 
 namespace launcher {
@@ -155,6 +157,9 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
         auto v=strand::iniGet(ini,"launcher",e.key);
         c.*e.field=v.empty()?e.on:v=="1";
     }
+    {auto k=strand::iniGet(ini,"launcher","my_character");   // kept as saved: an unknown or unavailable key is told when it is used
+     if(!k.empty()&&k.size()<=64&&k.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos)c.myCharacter=k;}
+    c.showCharacters=strand::iniGet(ini,"launcher","show_characters")!="0";   // on by default: absent is on
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
     if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
     auto key=[&](const char* k,unsigned fallback,bool allowOff){auto v=strand::iniGet(ini,"launcher",k);auto n=parseKey(v,fallback);return n==0&&!allowOff?fallback:n;};
@@ -174,9 +179,59 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
+    pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
+}
+CharacterPick resolveCharacter(const std::string& saved,const std::string& serverRule) {
+    CharacterPick pick;
+    if(saved.empty()||saved=="sam")return pick;
+    const characters::Body* body=characters::findByKey(saved.c_str());
+    if(!body){pick.note="Your character \""+saved+"\" is not known to this launcher: you appear as Sam.";return pick;}
+#ifndef MUTANT_LAUNCHER_CHARACTER_UNOFFERED
+    if(!characters::isOffered(body->id)){pick.note=std::string(body->label)+" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.";return pick;}
+#endif
+#ifndef MUTANT_LAUNCHER_CHARACTER_DISALLOWED
+    {characters::Rule rule;std::string why;
+     if(!serverRule.empty()&&characters::parseRule(serverRule,rule,why)&&!characters::allowed(rule,body->id)){
+         pick.note="This server does not allow "+std::string(body->label)+". "+characters::ruleText(rule)+" You appear as Sam.";return pick;}}
+#endif
+#ifdef MUTANT_LAUNCHER_CHARACTER_DISALLOWED
+    (void)serverRule;
+#endif
+    pick.key=body->key;
+    return pick;
+}
+std::vector<CharacterEntry> characterEntries(const std::string& serverRule) {
+    characters::Rule rule;std::string why;
+    const bool ruled=!serverRule.empty()&&characters::parseRule(serverRule,rule,why);
+    std::vector<CharacterEntry> out;
+    for(std::size_t i=0;i<characters::count();++i){
+        const auto& b=characters::at(i);
+        CharacterEntry e;e.key=b.key;e.label=b.label;e.recommended=(b.flags&characters::kRecommended)!=0;
+        if(!characters::isOffered(b.id)){e.usable=false;e.why="not offered yet";}
+        else if(ruled&&!characters::allowed(rule,b.id)){e.usable=false;e.why="this server does not allow it";}
+        out.push_back(e);
+    }
+    // Sam first, then the recommended ones, then the rest by label.
+    std::stable_sort(out.begin(),out.end(),[](const CharacterEntry& a,const CharacterEntry& b){
+        auto rank=[](const CharacterEntry& e){return e.key=="sam"?0:e.recommended?1:2;};
+        if(rank(a)!=rank(b))return rank(a)<rank(b);
+        return rank(a)==2&&a.label<b.label;});
+    return out;
+}
+std::string characterConfig(const Session& s) {
+    if(s.group==Group::None)return {};
+    std::string json;
+    auto pick=resolveCharacter(s.choices.myCharacter,s.serverCharacters);
+#ifndef MUTANT_LAUNCHER_CHARACTER_ALWAYS_WRITTEN
+    if(pick.key!="sam")
+#endif
+        json+=",\"my_character\":\""+pick.key+"\"";
+    if(!s.serverCharacters.empty())json+=",\"characters\":\""+s.serverCharacters+"\"";
+    if(!s.choices.showCharacters)json+=",\"show_characters\":false";
+    return json;
 }
 std::string ownLookConfig(const Session& s) {
 #ifndef MUTANT_OWN_LOOK_OFF_DROPPED

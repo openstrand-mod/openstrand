@@ -43,6 +43,8 @@ int main(){
         ad::Set led=ad::apply(S::Story,none);led.choices.storyLead="one";
         check_msg(ad::styleOf(led)==S::Custom&&ad::differences(led).size()==1&&ad::differences(led)[0].find("Leading story orders: One player leads each order")==0,"one leader is a change from the style");
         auto r=ad::rule(led);check_msg(r=="story+story_lead=one"&&ad::shared("story_lead"),"the host's choice travels: "+r);
+        check_msg(!ad::shared("my_character")&&!ad::shared("show_characters"),"the character choices are personal: never the host's style");
+        {auto mine=ad::Set{};mine.choices.myCharacter="fragile";mine.choices.showCharacters=false;auto f=ad::follow("together+my_character=sam+show_characters=1",mine);check_msg(f.choices.myCharacter=="fragile"&&!f.choices.showCharacters&&ad::apply(ad::Style::Own,mine).choices.myCharacter=="fragile"&&ad::rule(mine).find("character")==std::string::npos,"a style and a host rule leave the character alone");}
         auto g=ad::follow(r,none);check_msg(g.choices.storyLead=="one"&&ad::follow("story",led).choices.storyLead=="each","a joiner follows it and a plain style takes it back");
         check_msg(ad::effect(led,"story_lead").find("leave")!=std::string::npos&&ad::setting("story_lead")->recommended=="each","each is the recommended choice");}
     {   auto s=ad::apply(S::Story,none);
@@ -80,7 +82,7 @@ int main(){
         for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.routeKey==0x77&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
     }
     // every group choice that is not a key or a number has an entry, with a consequence for each value
-    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version"},seen;
+    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version","my_character","show_characters"},seen;
     for(auto& kv:launcher::groupChoicesPairs(launcher::GroupChoices{}))if(!own.count(kv.first))keys.insert(kv.first);
     for(auto& x:ad::settings()){
         check_msg(seen.insert(x.key).second&&keys.count(x.key),"one entry per choice, and only for a choice: "+x.key);

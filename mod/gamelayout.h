@@ -286,4 +286,15 @@ constexpr uint32_t vehicleTypeValue(ds::VehicleKind k) {return uint32_t(vehicleT
 static_assert(vehicleKind(vehicleType(ds::Motorbike))==ds::Motorbike&&vehicleKind(vehicleType(ds::Truck))==ds::Truck
               &&vehicleKind(vehicleType(ds::Car))==ds::Car&&vehicleType(ds::OnFoot)==EVehicleType::None,"vehicle kinds round-trip");
 
+// A SkinnedModel (vtable 0x3d0adb8): two poses of PoseBytes from Poses, PoseIndex says which one is being made (0 or 1);
+// a pose holds its skeleton at +0x20 and its joint transforms at +0x30. A skeleton: joint count +0x20, joints +0x28.
+// (From Stranded Together; checked against this build: mod/game_offsets.md, "SkinnedModel animate hook".)
+namespace SkinnedModel {
+constexpr uint64_t Poses=0x170,PoseBytes=0x70,PoseIndex=0x250,PoseSkeleton=0x20,PoseJoints=0x30;
+constexpr uint64_t skeletonOf(int64_t k){return Poses+PoseBytes*uint64_t(k)+PoseSkeleton;}
+constexpr uint64_t jointsOf(int64_t k){return Poses+PoseBytes*uint64_t(k)+PoseJoints;}
+static_assert(skeletonOf(0)==0x190&&jointsOf(0)==0x1a0&&jointsOf(1)==0x210,"pose fields");
+}
+namespace Skeleton { constexpr uint64_t JointCount=0x20,Joints=0x28; }
+
 }

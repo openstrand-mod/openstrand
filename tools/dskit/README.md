@@ -21,6 +21,7 @@ kit: see [docs/contributing/testing.md](../../docs/contributing/testing.md).
 - [Three copies (trio)](#three-copies-trio)
 - [Story drivers](#story-drivers)
 - [Reading state: readers and records](#reading-state-readers-and-records)
+- [Character tour](#character-tour)
 - [Reverse-engineering tools](#reverse-engineering-tools)
 - [The one-scenario harness (live/)](#the-one-scenario-harness-live)
 - [Game-free tests of the kit](#game-free-tests-of-the-kit)
@@ -416,6 +417,7 @@ dskit trio snapshot NAME [--slot N] [--note TEXT]
 | `storydrive.py SLOT TAG VERB` | Takes a running copy through the story from its own mod log: `skip`, `orders`, `goto`, `start`, `success`, `giveup`, `interact`, `watch`, `wait`, `step FILE` |
 | `missions.py` | Orders with their state |
 | `storyplay.py TAG VERB` | Drives a running trio through orders in all three games: terminals, pick-ups, hand-ins, recycling, fabricating, catchers ([docs/story.md](docs/story.md#story-playthrough-driver)) |
+| `chartour.py TAG [--keys a,b] [--from KEY] [--dwell S] [--shots]` | The character tour of stage 6 ([docs/design/character-choice.md](../../docs/design/character-choice.md)): on a warm pair, spawns every body of `common/characters.cpp` in turn on slot 0 (`puppet.character`, needs `puppet_probe`), records spawn time, validation, joints, layout, handlers, physics, memory, latch ratio and poses, clears with `sam`, stops at the first dead game; JSON and markdown record in the notes folder |
 | `walkin.py`, `gazerbody.py`, `camyaw.py` | On-foot walk into a circle, a gazer throw, the camera's heading; they import `storyplay.py` |
 
 `storydrive.py` prints JSON per verb and exits 0 (done), 1 (failed or timed out), 2 (usage), 3 (the game crashed, exited
@@ -456,6 +458,22 @@ reader that imports a kit module puts its folder there itself. Most tools start 
 | `dsresign.py` | Save encryption and user-id rewrite: `info`, `resign`, `check`, `repair`. A port of the format logic of an MIT-licensed save re-signer named in its docstring |
 | `apd.py`, `chain.py` | Differing qwords of two art-part components; follow qword chains (`b+7bfecc0 *,38 *,80`) |
 | `terminalgear.py`, `group_play_route.py` | Game-free helpers of two smokes: the gear rule of the terminal smoke; a small DSR1 route encoder |
+
+## Character tour
+
+`dskit chartour TAG [--keys a,b] [--from KEY] [--dwell S] [--poses-wait S] [--timeout S] [--shots] [--dry]` runs on a warm pair (`dskit warm up`;
+TAG is the launch tag `dskit warm status` shows; the games need `puppet_probe` in the mod config). For each key of the character table
+(Sam's row clears and is skipped) it writes `character all KEY` to `puppet.character` on slot 0, reads only the mod log lines after the
+command, waits for the validation line (`--timeout`, default 90 s), the pose latch (`--dwell`, default 8 s) and the `CHARACTER poses:` line
+(written every 30 s; `--poses-wait`, default 32 s, 0 skips it), takes a picture with `--shots`, clears with `sam`, waits for `removed` and asks
+both games `alive`. It stops at the first dead game and names the key. After a crash, relaunch the pair and run again with the new TAG and
+`--from KEY` (the key after the one that died, or the same key to try it once more): the rows of the earlier run stay in the record.
+`--dry` prints the keys and asks no game.
+
+The record is `<notes>-chartour-TAG.json` and `.md` beside the other live notes, rewritten after every key: key, label, spawned ms,
+validation, joints, layout the same as Sam's (names match and layout `bc98a3ec`, `--sam-layout` to change), MsgModifyAnimatedPose handlers,
+physics instances, memory delta, latch ratio, poses written and refused, and a verdict: `ok`, `refused` (validation, load or latch failed),
+`timeout` (no validation line) or `crash`. The game-free test is `tests/test_chartour.py` (fake logs).
 
 ## Reverse-engineering tools
 

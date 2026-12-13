@@ -422,7 +422,11 @@ ID.
 
 - `GET .../coop/policy`: `format: 1`, `server` ID, `name`, `preset`, `time` (server clock), `owner` (bool), `players`
   (`count`, `limit`), `online` (`count`, up to 64 `names`; local relay players only), `settings` (`key`, `value`,
-  `preset`, `text`).
+  `preset`, `text`). The setting `characters` (`all`, `recommended`, `sam` or a comma list of character keys, kept in canonical text; Sam is
+  always allowed) has these sentences: "Characters: players may appear as any offered character." (`all`), "Characters:
+  players may appear as <the recommended characters>." (`recommended`), "Characters: everybody appears as Sam." (`sam`) and
+  "Characters: players may appear as: Sam, ..." (a list). An unknown key is refused by name when the rule is set, and a world
+  file from before the rule reads as `all`.
 - `GET .../coop/me?player=KEY`: Player ID, `known`, `name`, `member`, `choices`, effective `applies`, local build counts
   (`shared`, `waiting_you`, `waiting_owner`, `held` by `build`/`member`/`limit`, `kept`, `remnants`), `likes`.
 - `GET .../coop/mine?player=KEY`: Local builds only (no imports): `id`, `type`, `kind`, `area`, `state`, `waiting_for`

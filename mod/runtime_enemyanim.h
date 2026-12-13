@@ -3,6 +3,7 @@
 // Runtime::animState: read only by mod_runtime_registry.cpp, so a change here recompiles that part alone. The rules, the
 // binding types (AnimBind, AnimMine, AnimShots, AnimHeard, PoseShape) and the functions are in runtime.h.
 #include "runtime.h"
+#include "skeleton.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -22,6 +23,12 @@ struct Runtime::EnemyAnimState {
     std::map<uint64_t,mod::posehook::Attachment> poseAttached;   // member -> its puppet entity (and the actor and class that prove it) whose handlers are wrapped here
     std::set<uint64_t> poseEncKeys;                               // members the encoder holds a pose of
     std::vector<mod::posehook::Attachment> poseLeft;             // detaches that did not finish (a worker held the entity's lock): asked again each tick
+    // Other players' skeletons (skeleton.h): per player, his body's wrap, its fade and the last pose shown.
+    struct SkelBody {mod::posehook::Attachment at;mod::skeleton::Fade fade;std::optional<mod::skeleton::Pose> last;bool mismatchTold=false;uint64_t animModel=0,animEntity=0,animTryAt=0;};   // animModel: the SkinnedModel registered with the animate hook (animpose.h)
+    std::map<uint64_t,SkelBody> skelBodies;std::vector<std::pair<uint64_t,mod::posehook::Attachment>> skelLeft;   // left: player id, a detach to finish
+    std::set<uint64_t> skelDescribed;uint64_t skelLogAt=0,skelNoteAt=0,skelSaid=0,skelNoRoom=0,skelShown=0,skelMismatch=0,skelRefused=0,skelUnreadable=0;
+    std::set<uint64_t> animLeft;bool animTried=false,animUp=false,animOverflowTold=false;   // animLeft: models whose removal from the animate hook's table was not drained yet
+    std::string skelWhy,skelPorterWhy;uint32_t skelPorterLayout=0;bool skelLabOff=false;uint64_t skelCommandAt=0;   // skelLabOff: `puppet.skeleton off` (lab): bodies fade back to their controls
     bool poseOn=true,poseTold=false;uint64_t poseSaid=0,poseEntriesSaid=0,poseHeardN=0,poseShownN=0,poseRefused=0,poseMismatch=0;std::string poseWhy;
 };
 #ifndef _WIN32

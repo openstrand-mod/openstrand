@@ -22,7 +22,15 @@ crash-rules-test: build/crash-rules-test
 	./build/crash-rules-test
 	python3 -B ../mod/mutants.py --sources "crash_rules_test.cpp" --prefix build/mutant-crash-rules- CRASH_PARTIAL_PLAIN CRASH_EXIT_RECORDS
 .PHONY: crash-rules-test
-test: build/diag-test windows-test shared-test crash-rules-test
+# The character table and the server rule's grammar (characters.h), with 6 mutants.
+CHARACTERS_MUTANTS = CHAR_ID_REUSED CHAR_KEY_CASE CHAR_GUID_ORDER CHAR_LIST_UNKNOWN_OK CHAR_LIST_DUP CHAR_SAM_REFUSED
+build/characters-test: characters_test.cpp characters.cpp characters.h test_support.h | build
+	$(CXX) $(FLAGS) characters_test.cpp characters.cpp -o $@
+characters-test: build/characters-test
+	./build/characters-test
+	python3 -B ../mod/mutants.py --sources "characters_test.cpp characters.cpp" --prefix build/mutant-characters- $(CHARACTERS_MUTANTS) && echo KILLED $(words $(CHARACTERS_MUTANTS)) character table mutants
+.PHONY: characters-test
+test: build/diag-test windows-test shared-test crash-rules-test characters-test
 	./build/diag-test
 	python3 -B ../mod/mutants.py --sources "diag_test.cpp ../mod/config.cpp ../core/core.cpp" --prefix build/mutant- DIAG_CHAIN DIAG_REDACT DIAG_PRUNE_CRASH DIAG_PRUNE_ORDER DIAG_PRUNE_SCOPE DIAG_PRUNE_ACTIVE DIAG_CAP DIAG_FLIGHT DIAG_FLIGHT_CAP DIAG_EXCLUSIVE DIAG_PATH DIAG_CLEAN DIAG_REPEAT DIAG_CONFIG DIAG_HOST DIAG_KEY
 windows-test: | build

@@ -12,9 +12,9 @@
 //   0  u8 count (1..40)   then count x 27 bytes:  u8 type | u32 item | u64 ref (at most 2^53)
 //                         | i32 x3 position (centimetres, within 100 km) | i16 yaw (pi/32767 steps, -32767..32767)
 //
-//   kind 1 name    type 10 (nametag.h encode)          kind 2 gear    type 7 (gear.h WornSender; with `others_looks` the
-//                                                                     blob starts with one looks event, looks.h,
-//                                                                     then with `others_gearlooks` the gear looks events, gearlook.h)
+//   kind 1 name    type 10 (nametag.h encode)          kind 2 gear    type 7 (gear.h WornSender; the blob starts with the
+//                                                                     character event, charwire.h, then with `others_looks` one looks
+//                                                                     event, looks.h, then with `others_gearlooks` the gear looks events, gearlook.h)
 //   kind 3 carry   type 6 (carry_visual.h Sender)      kind 4 places  type 16 (carry_place.h Sender)
 //
 // A blob is taken only whole: every event of its kind's type and the kind's receiver giving its complete set exactly
@@ -115,6 +115,7 @@ public:
     void outfits(const std::optional<looks::Looks>&,uint64_t nowMs) override;
     bool helds(const std::optional<held::Held>&,uint64_t nowMs) override;
     void gearLooks(const std::optional<gearlook::Looks>&,uint64_t nowMs) override;
+    void character(uint8_t id,uint64_t nowMs) override;
     size_t carries(const std::optional<carry::Summary>&,const std::optional<std::vector<carryplace::Placed>>&,uint64_t nowMs) override;
     std::optional<std::array<double,3>> here() const override {if(!local_.available)return std::nullopt;return local_.state.position;}
     std::vector<others::Shown> frame(uint64_t nowMs) override;
@@ -125,16 +126,17 @@ public:
     const others::Settings& settings() const override {return settings_;}
 private:
     struct Member {
-        std::string name;std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<gearlook::Looks> gearLooks;std::optional<held::Held> held;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> places;
+        std::string name;std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<gearlook::Looks> gearLooks;std::optional<uint8_t> character;std::optional<held::Held> held;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> places;
         std::array<uint64_t,ds::broadcast::StateKinds> revision{};bool live=false;
     };
     void admit(uint64_t id);
     void take(uint64_t id,Member&,uint64_t nowMs);
     bool post(ds::broadcast::StateKind,const std::vector<ds::CargoEvent>&);
     others::Settings settings_;std::function<void(const std::string&)> log_;ds::broadcast::Client client_;
-    others::Local local_;mutable others::Counters counters_;uint64_t dropped_=0,malformed_=0,taken_[2]{},full_=0;
+    others::Local local_;mutable others::Counters counters_;uint64_t dropped_=0,malformed_=0,taken_[2]{},full_=0,poseDropped_=0;
     std::map<uint64_t,Member> members_;std::deque<uint64_t> waiting_;
     std::array<uint8_t,ds::AnimationBoolBytes> rose_{};
+    std::optional<uint8_t> ownCharacter_;
     gear::WornSender wornTx_;looks::Sender looksTx_;gearlook::Sender gearLooksTx_;held::Sender heldTx_;carry::Sender carryTx_;carryplace::Sender placeTx_;
 };
 }

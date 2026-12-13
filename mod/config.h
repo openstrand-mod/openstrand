@@ -75,10 +75,25 @@ struct Config {
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
     unsigned passengerKey=0x4a;      // with others_vehicles: next to another player's truck this key gets on and off (passenger.h); 0: off
     bool partnerAnimation=true;      // partner_animation: the other players' own animation controls on their bodies (controls.h)
+    bool partnerSkeleton=true;       // partner_skeleton: each player's whole final skeleton pose in his animation sample, written over his body's joints (skeleton.h); needs partner_animation
+    unsigned animposeSlots=64;       // animpose_slots: bodies the animate hook can pose at once (1..512); more keep their controls
+    bool skeletonLog=false;          // lab skeleton_log: this porter's and every body's joint rotations in the log every 200 ms (kit skeleton comparison)
     bool recordAnimation=false;      // lab: every animation sample sent also goes into the presence log (coop-swarm --replay --with-animation)
     bool partnerPoses=true;          // partner_poses: a downed or caught player in the game's own collapse and BT-drag poses (double.h DeadPoseBit); false: laid flat
     bool bodyRepGuard=true;          // the mod's bodies never run the inventory display for this porter's cargo (repguard.h); false only to compare
     unsigned bodyDetailMetres=30;    // the other players' bodies beyond this many metres cast no shadow and run no cloth simulation (bodylod.h); 0: never
+    // Character choice (docs/design/character-choice.md section 3.9): the character others see for this player, whether other
+    // players are drawn as theirs, the server's allowed list, and the numbers of the bodies. 0 means no limit where said.
+    std::string myCharacter="sam";            // my_character: the table's key (common/characters.h); an unknown, not offered or not allowed key is sent as Sam
+    bool showCharacters=true;                 // show_characters: see other players as the characters they chose
+    std::string characters="all";             // characters: the server's rule as the launcher writes it (all, recommended, sam or a list of keys; parsed by characters::parseRule)
+    unsigned characterBodies=8,characterKinds=4;   // character_bodies, character_kinds: players drawn as characters at once / different characters loaded at once (0: no limit)
+    unsigned characterMetres=80;              // character_metres: beyond this a character player is drawn as Sam (0: no limit)
+    unsigned characterHoldS=10,characterStableMs=1000;   // character_hold_s, character_stable_ms
+    unsigned characterLoadMs=20000,characterRetries=5;   // character_load_ms, character_retries (0: never retry)
+    std::vector<unsigned> characterRetryS={60,120,300};  // character_retry_s: the waits between tries, seconds
+    unsigned characterPoseWaitMs=3000,characterForceMs=100,characterLatchFrames=10,characterHideS=30;   // character_pose_wait_ms, character_force_ms (0: never forced), character_latch_frames, character_hide_s
+    std::string skeletonBackend="auto";       // skeleton_backend: auto, handlers or animate (how a body's joints are written)
     unsigned bodyHideMetres=0;       // the other players' bodies beyond this many metres are hidden and shown as far players on the HUD (bodylod.h); 0: never
     // mule_actor_pool: the MULE manager's actor pool (mulepool.h), set at start-up; 0: the default (512 with puppet_probe
     // or the Strandbox, else the game's 256); clamped to what the game's object registry holds (mulepool::Max).

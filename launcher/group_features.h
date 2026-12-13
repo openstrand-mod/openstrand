@@ -38,6 +38,10 @@ struct GroupChoices {
     // and strandbox_key (F6 by default; 0: Strandbox only from the F7 menu).
     unsigned routeKey=0x4b,jobBoardKey=0,hostileKey=0,handoverKey=0x48,strandboxKey=0x75;
     unsigned cutsceneWindow=120;              // cutscene_window_seconds, 10..600: players who enter a cutscene this close together vote together
+    // My character: the character the others see this player as (docs/design/character-choice.md 3.9). The key of the character table
+    // (common/characters.h) as saved; an unknown, not offered or not allowed key is sent as Sam (resolveCharacter). Personal: never set
+    // by the host's play style. show_characters: see the others as the characters they chose; off draws everybody as Sam.
+    std::string myCharacter="sam";bool showCharacters=true;
 };
 // One of the features above: its launcher.ini key (also its key in the mod's configuration), its field and whether it is on
 // until the player turns it off.
@@ -79,6 +83,18 @@ std::string statusScreenConfig(const Session&);
 // The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
 // when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.
 std::string ownLookConfig(const Session&);
+// What a saved character pick comes to for a server: `key` is what is written (Sam: nothing is), `note` says why a pick was not kept
+// ("" when it was). `serverRule` is the server's rule `characters` as its answer gave it ("" is all).
+struct CharacterPick {std::string key="sam";std::string note;};
+CharacterPick resolveCharacter(const std::string& saved,const std::string& serverRule);
+// The list the launcher shows: every character of the table in the order the drop-down has them (Sam first, the recommended ones, then
+// all the rest sorted by label), each with whether it can be chosen now and, when it cannot, the reason.
+struct CharacterEntry {std::string key,label;bool recommended=false,usable=true;std::string why;};
+std::vector<CharacterEntry> characterEntries(const std::string& serverRule);
+// "my_character", "characters" and "show_characters" for a group session ("" outside group play): my_character only for a pick that
+// is not Sam and is offered and allowed; characters (the server's rule, as the server canonicalised it) only when it is not all;
+// show_characters only when the player turned it off.
+std::string characterConfig(const Session&);
 // The chosen route key as a config key (",\"route_record_key\":75"), "" for the default or a key the mod would refuse.
 std::string routeKeyConfig(const Session&);
 // job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key

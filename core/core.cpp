@@ -64,7 +64,7 @@ size_t at=from;
         lastJoint=int(j.index); a.joints[i]=j;
     }
     a.jointCount=uint8_t(joints);
-    size_t carts=b[at++]; if(carts>AnimationCarts||at+AnimationCartBytes*carts!=n) return Error::Length;
+    size_t carts=b[at++]; if(carts>AnimationCarts||at+AnimationCartBytes*carts>n) return Error::Length;
     for(size_t i=0;i<carts;++i,at+=AnimationCartBytes) {
         CartPose c; for(int k=0;k<3;++k) c.offset[k]=int32_t(uint32_t(get(b,at+4*k,4)));
         c.rotation=get(b,at+12,6); c.flags=b[at+18];
@@ -72,6 +72,14 @@ size_t at=from;
         a.carts[i]=c;
     }
     a.cartCount=uint8_t(carts);
+    a.pose.clear();
+    if(at<n) {   // the final skeleton pose: [u16 n][n bytes], the payload's last part
+        if(at+2>n) return Error::Length;
+        size_t bytes=size_t(get(b,at,2)); at+=2;
+        if(p.animationPose && (!bytes||bytes>AnimationPoseMax||at+bytes!=n)) return Error::Length;
+        if(at+bytes>n) return Error::Length;   // never read past the datagram
+        a.pose.assign(b+at,b+at+bytes);
+    }
     return Error::None;
 }
 Error parseEnemiesPayload(const uint8_t* b,size_t from,size_t n,EnemyPoses& e,const Protection& p) {
@@ -286,6 +294,11 @@ void appendAnimationPayload(std::vector<uint8_t>& b,const Animation& a) {
             for(int k=0;k<4;++k) b.push_back(uint8_t(uint32_t(v)>>(8*k))); }
         for(int k=0;k<6;++k) b.push_back(uint8_t(c.rotation>>(8*k)));
         b.push_back(c.flags);
+    }
+    if(!a.pose.empty()) {
+        if(a.pose.size()>AnimationPoseMax) throw std::invalid_argument("animation pose too long");
+        b.push_back(uint8_t(a.pose.size())); b.push_back(uint8_t(a.pose.size()>>8));
+        b.insert(b.end(),a.pose.begin(),a.pose.end());
     }
 }
 std::vector<uint8_t> encodeAnimationPayload(const Animation& a) { std::vector<uint8_t> b; appendAnimationPayload(b,a); return b; }

@@ -46,7 +46,7 @@ environment-test: $(BUILD)/environment-tests
 $(BUILD)/animation-tests: tests/animation.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUILD)
 	$(CXX) $(CXXFLAGS) -DDS_TESTING -I$(FUZZ)/include tests/animation.cpp core.cpp $(BUILD)/net.o -o $@
 animation-test: $(BUILD)/animation-tests
-	python3 tests/environment_run.py $(BUILD)/animation-tests animationRange
+	python3 tests/environment_run.py $(BUILD)/animation-tests animationRange animationPose
 .PHONY: animation-test
 
 $(BUILD)/enemies-tests: tests/enemies.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUILD)

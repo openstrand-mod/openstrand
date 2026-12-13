@@ -1,6 +1,7 @@
 #include "world.h"
 #include "voidouts.h"
 #include "idtag.h"
+#include "../common/characters.h"
 #include "../common/hash.h"
 #include "../common/random.h"
 #include "../common/utf8.h"
@@ -1780,6 +1781,19 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="story_early_finish")pick(p.storyEarlyFinish,{"players","allow","ask","all"});
     else if(key=="story_lead")pick(p.storyLead,{"players","each","one"});
     else if(key=="cutscene_skip")pick(p.cutsceneSkip,{"players","each","majority","all","host"});
+    else if(key=="characters"){
+        // The owner's rule on which characters players may appear as (common/characters.h): all, recommended, sam or a list of keys.
+        // Kept in its canonical text; a bad word is named and changes nothing.
+#ifdef MUTANT_POLICY_CHARACTERS_ANY
+        p.characters=value;return;
+#endif
+        characters::Rule r;std::string why;
+        if(!characters::parseRule(value,r,why))bad("policy: characters is all, recommended, sam or a comma list of character keys ("+why+")");
+#ifdef MUTANT_POLICY_CHARACTERS_NO_SAM
+        if(r.kind==characters::Rule::Kind::List)r.ids.erase(std::remove(r.ids.begin(),r.ids.end(),characters::SamId),r.ids.end());
+#endif
+        p.characters=characters::formatRule(r);
+    }
     else if(key=="cutscene_watch")pick(p.cutsceneWatch,{"players","off","near","anywhere"});
     else if(key=="play_style"){if(!validPlayStyle(value))bad("policy: play_style is players, or story, together, own or everything with +key=value parts");p.playStyle=value;}
     else if(key=="together")pick(p.together,{"on","off"});   // deliveries made together (together.h)
@@ -1801,7 +1815,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="player_burst")number(p.playerBurst,1,100000);
     else if(key=="new_accounts")number(p.newAccounts,0,int64_t(MaxAccounts));
     else if(key=="account_window")number(p.accountWindow,1,604800);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_finish, cutscene_skip, cutscene_watch, story_early_finish, play_style, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window, hostile_damage, hostile_hit_cap, hostile_budget, hostile_round_blood, story_lead)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_finish, cutscene_skip, cutscene_watch, story_early_finish, play_style, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window, hostile_damage, hostile_hit_cap, hostile_budget, hostile_round_blood, story_lead, characters)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
@@ -1811,7 +1825,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},{"hostile_damage",p.hostileDamage},{"hostile_hit_cap",std::to_string(p.hostileHitCap)},{"hostile_budget",std::to_string(p.hostileBudget)},{"hostile_round_blood",std::to_string(p.hostileRoundBlood)},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead}};
+             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"characters",p.characters}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {

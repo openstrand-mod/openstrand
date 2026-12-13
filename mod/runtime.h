@@ -392,6 +392,18 @@ struct Runtime final {
     void poseSay(mod::enemyact::Payload&,uint64_t now);
     void poseTick(uint64_t now);                // wraps on this game's puppets, off the rest
     void poseFrame(uint64_t now);               // the pose to show now, published for the workers
+    // Other players' skeletons (skeleton.h, partner_skeleton): this porter's final pose goes into his animation sample
+    // (skeletonSay, in the controls pass), and each body shows its player's, written by its pose handlers on the animation
+    // workers from a board of its own (skeletonShow, after the bodies are driven). skeletonDrop: every wrap undone.
+    void skeletonSay(uint64_t porter,ds::Animation& mine,uint64_t now);
+    void skeletonShow(uint64_t now);
+    void skeletonDrop();
+    bool skeletonAnimRegister(uint64_t player,uint64_t entity,uint64_t& animModel,uint64_t& animEntity,uint64_t& tryAt,uint64_t now);
+    void skeletonAnimDrop(uint64_t model);   // a model out of the animate hook's table (animpose.h), drained; one that is not yet is asked again each tick
+    bool skelAwake=true;                     // the porter is not loading or in a cutscene: the animate hook may force a body's update
+    void skeletonRetry(uint64_t now);
+    bool skeletonLeft() const;
+    uint64_t crowdSelf=0;                       // this player's id among the others (crowdStart)
     void animDrop();                             // every binding and what was heard through it
     bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none
     void tickEnemyAnim(uint64_t now);            // game thread, each tick: who is whose, what was heard, ACT
@@ -716,6 +728,14 @@ struct Runtime final {
     // runtime_others.h, held in othersState (featurestate.h) and read by mod_runtime_presence.cpp and
     // mod_runtime_events.cpp alone.
     struct OthersState;mod::FeatureState<OthersState> othersState;
+    // Other players drawn as the characters they chose (charbody.h, mod_runtime_characters.cpp; CharactersState in
+    // runtime_characters.h). puppet.character is the lab's command to force one.
+    struct CharactersState;mod::FeatureState<CharactersState> charState;std::filesystem::path characterCommand;
+    void tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
+    void takeCharacterCommand();
+    void tickCharacterPoses(uint64_t now);   // poses on the shown character bodies (charpose.h; mod_runtime_registry.cpp, after skeletonShow's own bodies)
+    void characterPoseDrop();                // every body out of the animate hook, their board entries cleared
+    uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when his Sam body is shown
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.

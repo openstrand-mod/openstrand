@@ -49,6 +49,7 @@ feature's design document.
 | `virtual_pad` | bool | false | Scripted input for test runs | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `auto_continue` | bool | false | From the title screen, continues the last save with no menu input | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `record_animation` | bool | false | Every animation sample sent also goes into the presence log | [doc](features/presence.md) |
+| `skeleton_log` | bool | false | Lab: this porter's and every body's joint rotations in the log every 200 ms (`SKELPOSE`), for comparing the two games | [doc](features/others.md#other-players-skeletons) |
 | `entity_listener` | bool | false | Developer: the entity registry listens to the world's entity adds and removals and logs their counts per thread once a minute (`ENTITYREG`); not yet proven in a live game | [doc](features/enemies.md#how-the-mod-reads-the-worlds-enemies-actor-census-entity-registry-entity_listener) |
 | `test_fast_timers` | bool | false | Shrinks the mod's polling, settle, retry and cooldown intervals; refused in release builds | [doc](fast-timers.md) |
 | `discovery` | bool | false | The read-only discovery worker (exclusive with `self_tick` and the presence log) | [doc](features/presence.md#read-only-live-discovery) |
@@ -147,12 +148,32 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |
+| `partner_skeleton` | bool | true (false without `partner_animation`) | Each other player's whole final skeleton pose, sent in his animation sample and written over his body's joints; requires `partner_animation` | [doc](features/others.md#other-players-skeletons) |
+| `skeleton_backend` | auto, handlers, animate | auto | How a body without pose handlers is posed with `partner_skeleton`: auto uses the body's pose handlers where it has them and the animate hook otherwise; handlers never installs the hook; animate uses the hook for every body | [doc](features/others.md#other-players-skeletons) |
+| `animpose_slots` | integer 1..512 | 64 | Bodies the animate hook can pose at once; a body past the table keeps its own controls (counted in the log) | [doc](features/others.md#other-players-skeletons) |
+| `character_force_ms` | integer 10..5000 | 100 | A body the game has not animated for this long is updated by the mod, only while the porter is not loading or in a cutscene | [doc](features/others.md#other-players-skeletons) |
 | `partner_shout_voice` | integer 0..15 | 0 | Which of the body's sentence containers a group shout plays | [doc](features/signals.md) |
 | `passenger_key` | integer 0..254 | 74 (J) | Next to another player's vehicle (with `others_vehicles`), gets on and off; 0: off | [doc](features/vehicles.md) |
 | `others_carry` | integer 0..32 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
 | `others_weapon` | string | "" | With `others_gear`: where a weapon another player's set names hangs on their body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
 | `body_detail_metres` | integer 0..10000 | 30 | Beyond this distance bodies cast no shadow and run no cloth simulation; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_hide_metres` | integer 0..10000 | 0 | Beyond this distance bodies are hidden and shown as far players on the HUD; 0: never | [doc](features/others.md#bodies-far-away) |
+| `my_character` | string | `sam` | The character other players see for you, a key of the character table; an unknown, not offered or not allowed key is sent as Sam with one log line; `CHARACTER player <id>: <key> (id N)` in the log says what a player chose | [design](../design/character-choice.md#39-settings) |
+| `show_characters` | bool | true | See other players as the characters they chose; false draws everybody as Sam (for a weak PC) | [design](../design/character-choice.md#39-settings) |
+| `characters` | string | `all` | The server's allowed characters as the launcher writes them: `all`, `recommended`, `sam` or a comma list of keys; Sam is always allowed; a value that does not parse allows only Sam | [design](../design/character-choice.md#39-settings) |
+| `character_bodies` | integer 0..64 | 8 | How many other players are drawn as characters at once (the nearest); 0: no limit | [design](../design/character-choice.md#39-settings) |
+| `character_kinds` | integer 0..86 | 4 | How many different characters are loaded at once; 0: no limit | [design](../design/character-choice.md#39-settings) |
+| `character_metres` | integer 0..10000 | 80 | Beyond this distance a character player is drawn as Sam; 0: no limit | [design](../design/character-choice.md#39-settings) |
+| `character_hold_s` | integer 0..3600 | 10 | A body is not dropped for the budget sooner than this many seconds after it was shown | [design](../design/character-choice.md#39-settings) |
+| `character_stable_ms` | integer 0..60000 | 1000 | A changed pick takes effect after it has held this long | [design](../design/character-choice.md#39-settings) |
+| `character_load_ms` | integer 1000..600000 | 20000 | A body load that takes longer is given up (time this game is stopped does not count) | [design](../design/character-choice.md#39-settings) |
+| `character_retries` | integer 0..100 | 5 | Tries a world for a failed body; 0: never retry | [design](../design/character-choice.md#39-settings) |
+| `character_retry_s` | string | `60,120,300` | The waits in seconds between those tries: 1 to 16 numbers of 1..86400 separated by commas | [design](../design/character-choice.md#39-settings) |
+| `character_pose_wait_ms` | integer 0..60000 | 3000 | How long a body waits for its first pose before the player stays Sam | [design](../design/character-choice.md#39-settings) |
+| `character_force_ms` | integer 0..10000 | 100 | A forced model update when the game has not updated a character body for this long; 0: never forced | [design](../design/character-choice.md#39-settings) |
+| `character_latch_frames` | integer 1..30 | 10 | Frames of a body's own pose taken as its bind pose | [design](../design/character-choice.md#39-settings) |
+| `character_hide_s` | integer 0..3600 | 30 | A hidden player's character body is removed after this many seconds | [design](../design/character-choice.md#39-settings) |
+| `skeleton_backend` | `auto`, `handlers` or `animate` | `auto` | How a character body's joints are written | [design](../design/character-choice.md#39-settings) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |
 | `others_carts` | bool | false | The floating carriers other players tow, shown | [doc](features/vehicles.md#floating-carriers-in-group-play) |
@@ -415,6 +436,7 @@ Values and combinations:
 - `group_pull_free requires others, game_thread and puppet_probe`
 - `group_rescue requires others, game_thread and puppet_probe`
 - `gestures requires game_thread, puppet_probe and partner_animation (the others see a gesture through it)`
+- `partner_skeleton requires partner_animation (the pose goes in the animation sample)`
 - `group_scan requires others, game_thread and puppet_probe`
 - `group_together requires others, game_thread, puppet_probe, online_server and strand_token`
 - `group_roster requires others, game_thread and puppet_probe`

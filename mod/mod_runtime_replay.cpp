@@ -739,7 +739,7 @@ namespace mod_runtime {
         auto lab=[&](const std::string& line){
             if(line.empty())return;
             const std::string n=file.filename().string();
-            if(n=="puppet.cargo"||n=="puppet.debug"||n=="puppet.environment"||n=="puppet.vehicle")++achCommands;};
+            if(n=="puppet.cargo"||n=="puppet.debug"||n=="puppet.environment"||n=="puppet.vehicle"||n=="puppet.character")++achCommands;};
         if(auto text=commandInbox.take(file.filename().string())){lab(*text);return *text;}
         auto text=readConfig(file);
         if(!std::filesystem::remove(file)&&what)throw std::runtime_error(std::string("cannot consume ")+what+" command");

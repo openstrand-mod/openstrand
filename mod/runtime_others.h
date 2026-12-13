@@ -12,6 +12,7 @@ namespace mod_runtime {
 #endif
 struct Runtime::OthersState {
     mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
+    std::map<uint64_t,uint8_t> characterNoted;   // the character each player was last logged as (CHARACTER player ...), so one line per change
     // The crowd's tick timings (tickOthers' log line).
     uint64_t crowdNotedAt=0,crowdWorstUs=0,crowdSumUs=0,crowdTicks=0,crowdTickAt=0,crowdGapWorstMs=0;
 #ifndef MOD_FAKE_NETWORK

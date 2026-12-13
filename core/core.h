@@ -60,12 +60,15 @@ const char* progressReason(ProgressStatus);
 // u48 rotation)][u8 j][if j: u16 skeleton][j x (u16 joint, i16 x4 rotation, i16 x3 millimetres)], indices increasing.
 // A datagram longer than AnimationWireMax (a 1280-byte path MTU) is refused; the sender leaves the controls out while
 // it sends joints (the receiver does not mirror controls on a vehicle).
+// pose (optional, last): the porter's whole final skeleton pose, bytes the core does not read (mod/skeleton.h):
+// [u16 n][n bytes], 1 <= n <= AnimationPoseMax; absent (nothing after the carts) when empty.
 constexpr size_t AnimationBoolBytes=32, AnimationFloats=192, AnimationHands=2, AnimationHandBytes=17, AnimationJoints=48, AnimationJointBytes=16;
 // Floating carriers the porter tows (up to two linked): offset from his root in game axes (mm), packed rotation, flags.
 constexpr size_t AnimationCarts=2, AnimationCartBytes=19; constexpr int32_t AnimationCartMaxMm=100000;
 constexpr float AnimationFloatMax=1e6f;
 constexpr int16_t AnimationHandMaxMm=3000;
 constexpr size_t AnimationWireMax=1252;
+constexpr size_t AnimationPoseMax=1024;
 struct VehicleJoint {
     uint16_t index=0; std::array<int16_t,4> rotation{}; std::array<int16_t,3> position{};
     bool operator==(const VehicleJoint& o) const { return index==o.index&&rotation==o.rotation&&position==o.position; }
@@ -83,8 +86,9 @@ struct Animation {
     std::array<HeldCase,AnimationHands> hands{}; uint8_t handCount=0;
     std::array<VehicleJoint,AnimationJoints> joints{}; uint8_t jointCount=0; uint16_t skeleton=0;
     std::array<CartPose,AnimationCarts> carts{}; uint8_t cartCount=0;
+    std::vector<uint8_t> pose;   // the final skeleton pose (opaque here; empty: none)
     bool operator==(const Animation& o) const { return held==o.held&&rose==o.rose&&floats==o.floats&&handCount==o.handCount&&hands==o.hands
-        &&jointCount==o.jointCount&&skeleton==o.skeleton&&joints==o.joints&&cartCount==o.cartCount&&carts==o.carts; }
+        &&jointCount==o.jointCount&&skeleton==o.skeleton&&joints==o.joints&&cartCount==o.cartCount&&carts==o.carts&&pose==o.pose; }
     bool operator!=(const Animation& o) const { return !(*this==o); }
 };
 // The sample shown now (the presence delay applies), with rose gathered over every sample passed since the last take.
@@ -136,7 +140,7 @@ struct Protection {
     bool version=true, range=true, build=true, magic=true, checksum=true, reserved=true, time=true;
     bool length=true, kind=true, role=true, clamp=true, finite=true;
     bool vehicle=true, vehicleLerp=true;
-    bool environmentRange=true, animationRange=true, enemiesRange=true;
+    bool environmentRange=true, animationRange=true, animationPose=true, enemiesRange=true;
     bool floor=true, extrapolate=true, stale=true;
 };
 Bytes encode(Packet); // throws invalid_argument for nonfinite state
