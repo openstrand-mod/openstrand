@@ -17,7 +17,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('ui',['UNKNOWN_IS_GAMEPLAY','PAUSE_ORDER','NEGATE','LOG_EVERY','STATE_VTABLE','MENU_VTABLE','PAGES_OWNER','LAYER_BOUND','RESOURCE_VTABLE','NAME_BOUND','TEXT_NODES'],['ui_test.cpp','ui.cpp','discovery.cpp']),
           ('cargo',['MULE_FIELDS','FIRST511','SLOT32','POINT'],['cargo_test.cpp','cargo.cpp','discovery.cpp']),
           ('carry',['SLOT','HOLDER','CAP','DROP','DUPLICATE','REAL','LOST','VARIANT','ITEM'],['carry_visual_test.cpp','carry_visual.cpp','discovery.cpp','../core/core.cpp']),
-          ('walk',['CONTROLS_ONLY','CURSOR_ONCE','CIRCLE_SPEED','STANDIN_SAME'],['walk_test.cpp','walk.cpp','../core/core.cpp']),
+          ('walk',['CONTROLS_ONLY','CURSOR_ONCE','CIRCLE_SPEED','POSE_DROPPED','STANDIN_SAME'],['walk_test.cpp','walk.cpp','../core/core.cpp']),
           ('structure',['MENU','WINDOW'],['structures_test.cpp','structures.cpp','discovery.cpp']),
           ('body',['ANY_CLASS'],['body_test.cpp','body.cpp','discovery.cpp']),
           ('auto',['ONCE_IN_GAME'],['auto_continue_test.cpp']),

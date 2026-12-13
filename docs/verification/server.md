@@ -79,7 +79,7 @@ each with its own UDP socket and the mod's wire identity, to load a relay or sur
 ```sh
 coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode broadcast] [--key TEXT]
            [--speed 1.6] [--area N] [--first-id 1001]
-           [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]]
+           [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation [--with-skeleton]]]
            [--names] [--signals] [--pings] [--gear [--weapon] [--cases N|MIN-MAX|varied [--case-items ID,...]]]
 ```
 
@@ -91,6 +91,9 @@ coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode 
 - `--replay FILE` replays a `presence-*.jsonl` recording around the circle at recorded speeds (`walked=N` on final line;
   player `i` starts at `i/K` through the loop). `--with-animation` sends recorded animation controls and logs
   `animation_out`/`animation_in`/`animation_in_bytes`.
+  `--with-skeleton` (with `--with-animation`) also sends each sample's recorded skeleton pose (a recording made with
+  `partner_skeleton` on), so a game with `partner_skeleton` poses every stand-in's body as it would a player's: the crowd
+  cost of skeletons. Hands, wheels and carts are still left out.
 - Broadcast flags: `--names` prints each visible peer name (`SWARM name id=... "Sam 1001 · north"`); `--signals` cycles
   the first stand-in through down (6 s), caught (6 s) and calling (1.5 s) over 30 s with 80 % blood and 50 % stamina;
   `--pings` sends a ping every 2 s (`SWARM signal ...`, summary `SWARM signals sent=N got=N`); received bug marks print

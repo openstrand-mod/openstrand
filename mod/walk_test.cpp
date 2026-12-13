@@ -39,6 +39,8 @@ int main(){
     {   // what other players are sent: the controls, without the hands, the wheels and the carts
         ds::Animation a;a.held[3]=1;a.rose[3]=1;a.floats[9]=2.5f;a.handCount=1;a.hands[0].item=5;a.jointCount=2;a.skeleton=40;a.cartCount=1;
         auto x=controlsOnly(a);CHECK(x.held==a.held&&x.rose==a.rose&&x.floats==a.floats&&!x.handCount&&!x.jointCount&&!x.cartCount&&!x.skeleton);
+        a.pose={1,2,3};CHECK(controlsOnly(a).pose.empty());
+        auto y=controlsAndPose(a);CHECK(y.pose==a.pose&&y.held==a.held&&y.rose==a.rose&&y.floats==a.floats&&!y.handCount&&!y.jointCount&&!y.cartCount&&!y.skeleton);
     }
     {   // the animation cursor: the newest sample not yet sent, each once per loop; an unsent one is offered again
         std::vector<std::pair<double,ds::Animation>> samples(3);samples[0].first=100;samples[1].first=200;samples[2].first=900;

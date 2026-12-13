@@ -74,10 +74,11 @@ run with a real game: hash the real save folders before and after the run; they 
 `swarm.cpp` (`build/coop-swarm`, `build/coop-swarm.exe`) is K stand-in players in one process for the server's relay:
 each says HELLO, walks a circle around a given point and runs the real broadcast client with this mod's wire identity
 and posts its name as the mod does (`--mode broadcast`, the only mode; `--mode pairs` was removed in 0.3.5). Each second
-it prints the datagrams and bytes each stand-in received and sent on average and how many players it heard from. With `--replay FILE [--with-animation]` the stand-ins walk their circle
+it prints the datagrams and bytes each stand-in received and sent on average and how many players it heard from. With `--replay FILE [--with-animation [--with-skeleton]]` the stand-ins walk their circle
 at the speed of a recorded player and send their recorded animation samples (a presence log made with the lab option
 `record_animation`), each stand-in a share of the recording further on, so a
-game shows many differently animated Sams instead of gliding ones; that has not been run against a game. The
+game shows many differently animated Sams instead of gliding ones (`--with-skeleton` adds the recorded skeleton pose, so a game
+with `partner_skeleton` poses every stand-in's body); that has not been run against a game. The
 stand-ins also read the animation frames a game sends them and count them. With `--names` (broadcast) it prints at the
 end every player near a stand-in with the name they show, read from their name state as `Crowd` reads it. Usage and what it prints:
 [verification/server.md](../verification/server.md#stand-in-swarm-tool-coop-swarm); every option is in the comment at the top of

@@ -27,6 +27,9 @@ struct AnimationCursor {
 };
 // What the mod sends other players (others.h): the animation controls only, not what he holds, his wheels or his carts.
 ds::Animation controlsOnly(const ds::Animation&);
+// coop-swarm --with-skeleton: the controls and the whole skeleton pose (skeleton.h) of a recorded sample, as a game with
+// partner_skeleton sends them, so a crowd of stand-ins makes the receiving game pose every body (still no hands, wheels or carts).
+ds::Animation controlsAndPose(const ds::Animation&);
 // A stand-in on a circle (coop-swarm): angle 0 is +z from the centre, the walk goes towards +x first, and he faces
 // the way he walks; while he stands he keeps the way he faced (at first: the centre). step() moves him `speed` m/s
 // along the circle for dt seconds; with radius 0 he stands at the centre whatever the speed.

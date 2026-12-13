@@ -5,7 +5,7 @@
 //
 //   coop-swarm --relay HOST:PORT --count K --centre X Y Z --radius R [--mode broadcast]
 //              [--key TEXT] [--speed M/S] [--area N] [--first-id N]
-//              [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]] [--names]
+//              [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation [--with-skeleton]]] [--names]
 //              [--gear [--weapon] [--cases N|MIN-MAX|varied [--case-items ID,...]]]
 //
 //   --mode     broadcast, the only mode (one client each, the server copying every update to everybody near); accepted
@@ -47,6 +47,8 @@
 //   --with-animation     with --replay: also sends the animation samples recorded in FILE (mod lab option
 //              record_animation) at their moment of the recording, to every player near, the controls only (as
 //              the mod sends other players). Without it the stand-ins send presence only and a game shows them gliding.
+//   --with-skeleton      with --with-animation: the recorded skeleton pose goes too (a recording made with partner_skeleton),
+//              so a game with partner_skeleton poses every stand-in's body as it would a player's (the crowd cost of skeletons).
 //
 // Prints one SWARM line a second: players the relay answered, players near, sessions (always 0), the players
 // near whose presence was taken within 3 s (live), presence samples accepted, and the core's last refusal
@@ -105,7 +107,7 @@ size_t frameSources(const uint8_t* d,size_t n,Player& p){
 [[noreturn]] void usage(const char* why){std::fprintf(stderr,"coop-swarm: %s\n(see the comment at the top of swarm.cpp)\n",why);std::exit(2);}
 }
 int main(int argc,char** argv){
-    std::string relayText,key,stopFile,replayFile,mode="broadcast";bool withAnimation=false,names=false,signals=false,pings=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
+    std::string relayText,key,stopFile,replayFile,mode="broadcast";bool withAnimation=false,withSkeleton=false,names=false,signals=false,pings=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
     double radius=-1,speed=Walk,seconds=3600;uint64_t firstId=1001;uint32_t area=0;
     bool gear=false,weapon=false;std::string casesText,itemsText;unsigned casesLeast=0,casesMost=0;std::vector<uint32_t> caseItems{mod::standin::Resins,mod::standin::PlainCase};
     for(int i=1;i<argc;++i){
@@ -120,7 +122,7 @@ int main(int argc,char** argv){
             else if(a=="--seconds")seconds=std::stod(next());else if(a=="--stop")stopFile=next();
             else if(a=="--require-connected")requireConnected=true;
             else if(a=="--gear")gear=true;else if(a=="--weapon")weapon=true;else if(a=="--cases")casesText=next();else if(a=="--case-items")itemsText=next();
-            else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--names")names=true;else if(a=="--signals")signals=true;else if(a=="--pings")pings=true;
+            else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--with-skeleton")withSkeleton=true;else if(a=="--names")names=true;else if(a=="--signals")signals=true;else if(a=="--pings")pings=true;
             else usage(("unknown option "+a).c_str());
         }catch(const std::exception&){usage(("not a number after "+a).c_str());}
     }
@@ -166,6 +168,7 @@ int main(int argc,char** argv){
         replay=std::move(r);
     }
     else if(withAnimation)usage("--with-animation needs --replay");
+    if(withSkeleton&&!withAnimation)usage("--with-skeleton needs --with-animation");
 #ifdef _WIN32
     WSADATA wsa;if(WSAStartup(MAKEWORD(2,2),&wsa))usage("winsock unavailable");
 #endif
@@ -252,7 +255,7 @@ int main(int argc,char** argv){
                 for(auto& n:p.client->nearby())p.client->takeAnimation(n.first,now);   // taken as a game would, so the queues stay short
                 if(!recorded.empty()){
                     long due=p.cursor.due(recorded,moment,replay->span());
-                    try{if(due>=0&&p.client->offerAnimation(controlsOnly(recorded[size_t(due)].second),now)){p.cursor.sent(due);++animationOut;}}
+                    try{if(due>=0&&p.client->offerAnimation(withSkeleton?controlsAndPose(recorded[size_t(due)].second):controlsOnly(recorded[size_t(due)].second),now)){p.cursor.sent(due);++animationOut;}}
                     catch(const std::invalid_argument&){p.cursor.sent(due);}
                 }
             }

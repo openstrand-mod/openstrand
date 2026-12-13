@@ -81,6 +81,13 @@ ds::Animation controlsOnly(const ds::Animation& a){
     return a;
 #endif
 }
+ds::Animation controlsAndPose(const ds::Animation& a){
+    auto x=controlsOnly(a);
+#ifndef MUTANT_WALK_POSE_DROPPED
+    x.pose=a.pose;
+#endif
+    return x;
+}
 ds::State CircleWalker::step(double speed,double dt){
     if(!(radius_>0)||!(speed>0)||!std::isfinite(speed))speed=0;
     if(!(dt>0)||!std::isfinite(dt))dt=0;
