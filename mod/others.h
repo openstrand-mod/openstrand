@@ -21,6 +21,8 @@
 #include "carry_place.h"
 #include "cargo_stack.h"
 #include <array>
+#include <optional>
+#include <utility>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -58,6 +60,11 @@ public:
     void remove();                          // handed back and removed by the game
     uint64_t entity() const {return entity_;}
     bool givenUp() const {return own_.exhausted();}
+    // Creation refused too often, or the last placement failed: the body is missing for now and tried again (retry.h).
+    bool troubled() const {return own_.exhausted()||drive_.failing();}
+    unsigned takeFailures(){return own_.takeRefusals()+drive_.takeFailures();}   // new failures since the last call
+    void retryNow(){own_.retryNow();drive_.retryNow();}                          // the world was reloaded under the same porter
+    void force(unsigned place,unsigned create){if(place)drive_.forceFail(place);if(create)own_.forceRefuse(create);}   // lab
     bool driving() const {return drive_.stage()==puppet::Double::Stage::Driving;}
     bool heavy() const {return heavy_;}     // the last tick made a heavy game call
 private:
@@ -86,11 +93,19 @@ public:
     size_t made() const {return made_;}           // bodies that exist in the game, as of the last drive()
     size_t driving() const {return driving_;}
     size_t givenUp() const {return givenUp_;}
+    size_t troubled() const {return troubled_;}   // bodies missing for now (creation refused, or the placement failed), as of the last drive()
+    // New failures of any body since the last call (each said once in the log by its body).
+    unsigned takeFailures(){return std::exchange(failures_,0u);}
+    // The loaded world, as the caller knows it (cutfollow nativeWorld: 0 while loading or in the title, nothing when unreadable).
+    // A world that was gone for a moment and came back under the same porter pointer is a new world: every failed body is tried again at once.
+    void loaded(std::optional<uint64_t> world);
+    // Lab: the next `place` placements and `create` creations of the bodies that exist, and of the next body made, fail.
+    void force(unsigned place,unsigned create);
     uint64_t makes() const {return makes_;}       // entities the game was asked for and made
     uint64_t removes() const {return removes_;}
 private:
     Make make_;std::map<uint64_t,std::unique_ptr<Body>> bodies_;uint64_t madeAt_=0,makes_=0,removes_=0;bool madeOnce_=false,event_=false;unsigned quiet_=QuietTicks;
-    size_t made_=0,driving_=0,givenUp_=0;
+    size_t made_=0,driving_=0,givenUp_=0,troubled_=0;unsigned failures_=0,forcePlace_=0,forceCreate_=0;uint64_t world_=0;bool gap_=true;
 };
 
 // ---- The players ----------------------------------------------------------------------------------------------------

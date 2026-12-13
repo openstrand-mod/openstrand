@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 77 | 0 | 0 | 0 | 0 | 77 |
+| [New — please test](#new--please-test) | 78 | 0 | 0 | 0 | 0 | 78 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 3 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 142 | 3 | 12 | 6 | 2 | 165 |
+| All | 143 | 3 | 12 | 6 | 2 | 166 |
 
 ## New — please test
 
@@ -49,6 +49,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story cargo through the case ledger (`share_story_cases`, `story_finish`)** (id `shared-story-cases`) (shared): Experimental; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Play split orders after No. 5 and orders with several destinations over a real network, with a late joiner, a holder who disconnects and an older save loaded. Orders 1 and 5 passed with two and three games (2026-12-01), before the ledger carried the story cases; the ledger path has not run a story order live.
   - Test: Setup: players on one group server, the launcher's group play (story cargo is always split), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story.
+- **Your own look after a start from another player's save (`keep_own_look`)** (id `own-look`): Experimental; needs two PCs. [status](../STATUS.md#own-look) · [reference](reference/features/own-look.md)
+  - Task: Check on two PCs that the glasses, cap, colours and worn head items come back after a start from the host's save, and that a locker change is kept (the rules and the file are tested without the game; nothing was run in a game).
+  - Test: Setup: two players on one group server; the joiner has set a look (glasses, cap, suit colour) in their own game and played it for a minute; the host's save has another look. Do: the joiner starts from the host's save (host's save once, or host's newest) and waits in the world for ten seconds; then changes the cap at a locker and restarts. Expect: the log says OWNLOOK put back and read back; the joiner's Sam wears their own look, not the host's; after the restart the new cap, not the old one. F5 shows Your own look as remembered.
 - **Finishing a story order early (`story_early_finish`)** (id `story-early-finish`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-early-finish) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Verify the early finish with the ledger: the units others delivered are read from the ledger. Passed with the earlier transport (2026-12-01); the ledger path has not run live. Also with a controller, in other menus and on orders other than No. 1.
   - Test: Setup: three players on one group server with **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works.
@@ -79,7 +82,7 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`)** (id `group-enemy-authority`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-authority) · [record](VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority)
   - Task: Check the camp alarm, a MULE's stolen cargo and its postbox delivery, corpses (each game its own), trucks and riders, what the MULE manager saves of a moved copy, and a second PC (the hand-over, sleep and follow, hits and conditions, and the wake on leave are live; all remaining unknown).
   - Test: Setting: MULEs react to every Sam (on by default), in both launchers. Do: two players walk up to one MULE camp from two sides, then one leaves the game. Expect: each MULE chases the Sam nearer to it in its own game and shows the same in the other game, hits count in both, and the MULEs wake in the remaining game.
-- **A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`)** (id `group-enemy-puppets`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-puppets) · [record](VERIFICATION.md#mule-camp-authority-and-copies)
+- **A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`, `enemy_separate`)** (id `group-enemy-puppets`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-puppets) · [record](VERIFICATION.md#mule-camp-authority-and-copies)
   - Task: The relayed hit, the tie gauge and the game's freeze of the copies passed live. Verify the camp handover under caution and alert.
   - Test: Developer test: two games on one group server with `group_enemies` and `group_enemy_authority` on (the puppets and the camp gate are on with them). Do: one player walks up to a MULE camp from one side, the other stays 150 m or more away, then walks in; later the first leaves. Expect: the far game's copies stand still instead of sliding, follow the near game's MULEs, and stay on screen after the hand-over; a camp in caution or alert does not change hands to a Sam that is only nearer.
 - **Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`)** (id `host-fights`): Experimental; needs two PCs. [status](../STATUS.md#host-fights) · [record](VERIFICATION.md#fights-with-visitors)

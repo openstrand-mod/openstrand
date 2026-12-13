@@ -56,6 +56,9 @@ struct Session {
     std::string noticeToken;
     // Opt-in to publishing jobs from Strandbox on group servers. The token is fetched afresh before each game.
     bool publishJobs=false;
+    // The player's own look (the mod's keep_own_look): the Steam account that plays (0: not known) and whether this start loads another
+    // player's save, the host's as taken and not saved over (playthroughs.h stillHostCopy). Set at the start, once the save to load is chosen.
+    uint32_t account=0;bool lookFromOther=false;
     std::string jobToken;
     bool playJobs=false; // queue opt-in; read/run token, never publishing permission
     std::string queuedJob,queuedJobServer,queuedJobMode,queuedJobDamage,jobRulesServer,jobActions,jobHostileDamage;   // queuedJobDamage: the hostile_damage the player opted in to; jobHostileDamage: the server's now

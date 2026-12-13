@@ -185,6 +185,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_enemy_puppets`, `group_enemy_camp_gate` | bool | true | With `group_enemy_authority`: another game's camp MULE is frozen with the game's own Occupied message and driven (puppets); a camp changes hands as a whole, held 15 s and not to a Sam that is only nearer while a member is in caution or alert (camp gate) | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_restrain` | bool | false | With `group_enemy_authority`: a rope on a puppet fills the authority's tie gauge; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
+| `enemy_separate` | bool | false | With `group_enemy_authority`: a followed MULE copy is put 0.6 m off the local Sam's body (standing, conscious copies on the Sam's level only); off until the `ENEMYSEP` log line shows copies inside the player's body | [doc](features/enemies.md#keeping-a-copy-off-your-own-body-enemy_separate) |
 | `group_enemy_native_damage` | bool | false | With `group_enemy_authority` and `game_thread`: a relayed MULE hit the record queue does not cover is applied through the game's own `DamageInfo` -> `OnHit` path (a native write; off until proven in the game); with it off the record queue and pools apply the hit | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_gazer_health` | bool | true | With `group_enemies`: a gazer another player hurt loses the same share of life here (no authority needed; a gazer the `group_gazer_authority` scheme follows is left to it) | [doc](features/enemies.md#a-gazer-another-player-hurt-group_gazer_health) |
 | `group_enemy_vitals` | bool | true | A MULE another game runs (a job trap with `sync=authority`; the world's camps with `group_enemy_authority`) shows its authority's life and stamina (not soldiers); a failed write turns only this off | [doc](features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
@@ -254,6 +255,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_roster` | bool | false | Hold O for the player list | [doc](features/roster.md) |
 | `story_panel` | bool | false (launcher: on in group play) | Story order strip and held group panel, drawn with the game's own text | [doc](features/story-panel.md) |
 | `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
+| `keep_own_look` | bool | true | The player's own look (glasses, cap, suit colour, worn head items) is remembered and put back once after a start from another player's save | [doc](features/own-look.md) |
+| `look_player` | int | 0 | The Steam account that plays, from the launcher; names the file the look is remembered in; 0: one file for this game; needs `keep_own_look` | [doc](features/own-look.md) |
+| `look_from_other` | bool | false | The launcher says this start loads another player's save (the host's, as taken); needs `keep_own_look` | [doc](features/own-look.md) |
 | `status_key` | int | 116 (F5) | Virtual-key code that opens the status screen and turns its pages; 0: no key; needs `status_screen` | [doc](features/status-screen.md) |
 | `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
@@ -410,6 +414,10 @@ Values and combinations:
 - `group_roster requires others, game_thread and puppet_probe`
 - `story_panel requires game_thread`
 - `status_key requires status_screen`
+- `enemy_separate requires group_enemy_authority`
+- `look_player requires keep_own_look`
+- `look_from_other requires keep_own_look`
+- `look_player must be a Steam account number`
 - `status_key must be a virtual-key code 0..254 (0: off)`
 - `status_key is a key co-op or the game already uses`
 - `story_panel_key requires story_panel`

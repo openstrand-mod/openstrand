@@ -29,6 +29,7 @@ struct GroupChoices {
          parkedVehicles=true,groupVoidouts=true,groupReplays=false,groupBossReplays=false,groupFootpaths=true,groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,fightHandoff=false,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
+         keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
     // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
@@ -74,6 +75,9 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
 std::string groupChoicesConfig(const Session&);
 // "status_screen":false when the player turned the mod status screen off, in any session (the mod's default is on); else nothing.
 std::string statusScreenConfig(const Session&);
+// The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
+// when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.
+std::string ownLookConfig(const Session&);
 // The chosen route key as a config key (",\"route_record_key\":75"), "" for the default or a key the mod would refuse.
 std::string routeKeyConfig(const Session&);
 // job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key

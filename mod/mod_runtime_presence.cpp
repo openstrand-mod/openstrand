@@ -282,12 +282,16 @@ namespace mod_runtime {
         // bodies (frozen, as above): they leave for an event or a load only when it is not the pause of Photo Mode (the
         // freeze would otherwise take them away at once).
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
+        otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         perfBodies(anchor,now);
         if(!photoGuard.paused()){
             tickOtherVehicles(anchor,event,now);
             tickOtherCarts(event,now);
         }
+        {const auto fresh=otherBodies->takeFailures();
+         if(fresh)health.fail("others_bodies","another player's character could not be placed in your game; it is tried again",mod::nowMs());
+         health.waiting("others_bodies",otherBodies->troubled()?std::to_string(otherBodies->troubled())+(otherBodies->troubled()==1?" player's character is missing for now (the game refused it); tried again by itself":" players' characters are missing for now (the game refused them); tried again by themselves"):"",mod::nowMs());}
         std::array<size_t,4> state{{othersShown.size(),others?others->connected():0,otherBodies->made(),otherBodies->driving()}};
         if(state!=othersState->othersNoted&&now-othersState->othersNotedAt>=2000){othersState->othersNoted=state;othersState->othersNotedAt=now;std::ostringstream o;
             o<<"OTHERS near "<<state[0]<<" connected "<<state[1]<<" bodies made "<<state[2]<<" shown "<<state[3]<<"\n";note(o.str().c_str());}

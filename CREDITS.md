@@ -39,6 +39,7 @@ server authority and any number of players unless the row says otherwise.
 | design, code: the MULE vitals (send on a step of 5 or more at most every 200 ms, the copy's write clamped to [1, max] within 0.5, never on a down or sleeping copy or a warrior component) | `native/mod/enemy_combat.cpp`, `enemy_rules.hpp@781ee2a` | [`mod/enemyhit.h`](mod/enemyhit.h), [Enemies](docs/reference/features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
 | design, code: a gazer's lowered health shared (a drop of 2 % at most every 200 ms, applied only lower and never to 0, the writer's own write not echoed) | `native/mod/bt_sync.cpp`, `bt_rules.hpp@781ee2a` | [`mod/bts.h`](mod/bts.h), [Enemies](docs/reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health) |
 | research, design: corpse state and leases, MULE corpse cleanup and the baggage move gate | `native/mod/enemy_rules.hpp`, `enemy_sync.cpp`, `mule_theft.cpp`, `mule_theft_rules.hpp@937adbe` | [`mod/corpse.h`](mod/corpse.h), [`mod/baggagegate.h`](mod/baggagegate.h) |
+| design, code: a followed MULE copy kept 0.6 m off the local Sam's body (issue #30: standing, conscious copies, same level, ahead of the Sam's facing when they coincide) | `native/mod/enemy_rules.hpp@781ee2a` (`Separate`, `SeparateApplies`), `tests/enemy_rules_tests.cpp` (`TestSeparate`, informed, not copied) | [`mod/enemysep.h`](mod/enemysep.h), [`mod/enemysep_test.cpp`](mod/enemysep_test.cpp) |
 
 ### Story: cutscenes, orders and facts
 
@@ -77,6 +78,7 @@ server authority and any number of players unless the row says otherwise.
 | research, code: hand classification, weapon-to-prop mapping and the film-prop spawner and teardown sequence | `native/mod/partner_gear.cpp`, `held_rules.hpp`, `held_items.cpp`, `partner_holo.cpp`, `real_body.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/held.h`](mod/held.h) |
 | research, code, design, test: gear variations and shader variables, BB stress tiers and pod lights, and gear wire test cases | `native/mod/gear_look.cpp`, `gear_look.hpp`, `bb_state.cpp`, `bb_rules.hpp`, `docs/real-partner-body.md@937adbe` | [`mod/gearlook.h`](mod/gearlook.h), [`mod/gearlook_test.cpp`](mod/gearlook_test.cpp) |
 | design and reverse engineering: spawn an entity by virtual path and GUID at streaming priority zero | `native/mod/real_body.cpp@937adbe` (`BeginByPathGuid`) | [Spawn by resource path and GUID](mod/README.md#spawn-by-resource-path-and-guid) |
+| design, code, research: a player's own look kept across a start from another player's save (the accessory list and outfit bytes of the inventory, the remembered look per player, the restore once the world has settled with rounds and held fields, accessories the save does not list never forced) | `native/mod/guest_cosmetics.cpp`, `guest_cosmetics.hpp`, `cosmetics_rules.hpp@781ee2a` | [`mod/ownlook.h`](mod/ownlook.h), [`mod/ownlook.cpp`](mod/ownlook.cpp), [`mod/ownlook_test.cpp`](mod/ownlook_test.cpp) |
 
 ### Gunfire and damage between players
 

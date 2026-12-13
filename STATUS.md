@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 29 | 48 | 0 | 77 |
+| [New — please test](#new--please-test) | 0 | 30 | 48 | 0 | 78 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 29 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 72 | 77 | 18 | 210 |
+| All | 43 | 73 | 77 | 18 | 211 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -69,6 +69,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-parts"></a><a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
 | <a id="story-case-markers"></a>Story cases on the map (`case_markers`) | Story (shared) | Experimental | Partly, 2026-12-05 | [reference](docs/reference/features/story-case-markers.md) |
@@ -79,7 +80,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-orders"></a>Orders taken together (`group_orders`) | <a id="both-orders"></a>Both | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="group-together"></a>Deliveries made together (`group_together`) | Both | In development | — | [record](docs/VERIFICATION.md#deliveries-made-together-in-group-play) |
 | <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | <a id="both-enemies"></a>Both | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
-| <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#mule-camp-authority-and-copies) |
+| <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`, `enemy_separate`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#mule-camp-authority-and-copies) |
 | <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Both | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
 | <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
 | <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |

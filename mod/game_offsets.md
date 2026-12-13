@@ -15952,3 +15952,29 @@ enforced network policy, no `godmode`/`huntnear`/forced writes), it captures a p
 `HANDSWATCH` reports `attached 0x[1-9a-f]+` (`H+0x140 != 0`) or `VITALS known=1 dead=0 caught=1`, burst-samples `huntertar` and
 `btprobe list`, cross-checks `HUNTERTAR crowd comp` against `group_play_read.py entitydump <activeArea - 0x20>` (the
 component table; `entity` alone is pose-only and cannot match a component pointer), and captures post-hunt teardown.
+
+### The player's accessory list and own look
+
+**Evidence:** Static (2026-12-13): the five sites below were read in the RE atlas (disassembly of the inventory update at
+`0x27eec30`, `lea rdi,[rsi+0x3816]` at `0x27f0fd9`). The addresses and the idea are from Stranded Together
+(TrollTaylor/stranded-together@781ee2a, `native/mod/guest_cosmetics.cpp`, `cosmetics_rules.hpp`). Not run in a game.
+
+- The porter's inventory component (`looks.h` `inventoryOf`) holds, besides the six outfit bytes at `+0x4BDC..+0x4BE1` (glasses A lens,
+  glasses B lens, glasses A frame, glasses B frame, cap colour, suit colour), an accessory list of 64 entries of `0x40` bytes at
+  `+0x37F9`: the `EDSSuitPartsId` type at entry `+0`, the worn flag at entry `+0x1D`.
+- The inventory update (`0x27eec30`) walks the list once per type and reads the worn flag: the sites are `0x27f0fd9` (`lea rdi,[rsi+0x3816]`,
+  the first worn flag), `0x27f0fe6` (type `0x0D`, glasses A), `0x27f1001` (the 64-entry loop), `0x27f14b6` (type `0x0F`, the cap) and
+  `0x27f18eb` (the cap colour read at `+0x4BE0`). The same function tests types `0x0E` (glasses B), `0x24` (Santa hat), `0x31`, `0x32` and
+  `0x35` in the same way (the hair ornament, headcrab and cyphead names are Stranded Together's); `0x33`, `0x34` and `0x2`, `0x8`,
+  `0x10`, `0x3a`, `0x3b`, `0x3c` are not cosmetics and are never written.
+- The inventory is restored from the game state at every load (`0x27e70c0`), so a start from another player's save brings that
+  player's colours and worn flags. `ownlook.h` writes the player's remembered look back into the copy's own inventory: the six bytes
+  and the worn flag of an entry, one byte each, read back.
+- Unknown: whether the game dresses the porter from a changed worn flag without another trigger (Stranded Together's guest did, live).
+
+### Keeping a copy off the local Sam (enemy_separate)
+
+**Evidence:** No new address. The rule and the 0.6 m / 1.2 m numbers are from Stranded Together (TrollTaylor/stranded-together@781ee2a,
+`native/mod/enemy_rules.hpp` `Separate`, `SeparateApplies`; their finding: a MULE has no physics capsule, so the local Sam's push on a copy
+is dropped). It reads the MULE actor's life state (+0xea0: 3, 4, 5 are not standing), its flags word (+0x88: bits 0 and 1 hidden, asleep) and
+the sequence word (+0xea4: bit 13 a game sequence holds it), all already used by the enemy puppets. Not run in a game.

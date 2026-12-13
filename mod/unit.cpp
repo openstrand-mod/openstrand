@@ -206,6 +206,13 @@ int main() {
       assert(refused(withKeys(o,"\"status_screen\":false,\"status_key\":119")));                                               // a key without the screen
       for(unsigned key:{0x70u,0x72u,0x76u,0x1bu,0x48u,0x4au,0x4bu,0x79u})assert(refused(withKeys(o,"\"status_key\":"+std::to_string(key))));
       assert(refused(withKeys(relayed,"\"story_panel\":true,\"status_key\":115")));}                                           // the group panel's key
+     // The player's own look (ownlook.h): on in every mode; the launcher names the player and says when this start loads another player's save.
+     {const auto k=mod::parseConfig(o);assert(k.keepOwnLook&&k.lookPlayer==0&&!k.lookFromOther);
+      assert(!mod::parseConfig(withKeys(o,"\"keep_own_look\":false")).keepOwnLook);
+      const auto k2=mod::parseConfig(withKeys(o,"\"look_player\":76561,\"look_from_other\":true"));assert(k2.keepOwnLook&&k2.lookPlayer==76561&&k2.lookFromOther);
+      assert(refused(withKeys(o,"\"keep_own_look\":1")));assert(refused(withKeys(o,"\"look_player\":\"7\"")));assert(refused(withKeys(o,"\"look_player\":4294967296")));
+      assert(refused(withKeys(o,"\"keep_own_look\":false,\"look_from_other\":true")));assert(refused(withKeys(o,"\"keep_own_look\":false,\"look_player\":5")));   // facts without the feature
+      assert(!mod::parseConfig(withKeys(o,"\"keep_own_look\":false,\"look_from_other\":false")).lookFromOther);}
      // The group story display (storypanel.h): off by default; group play; F4 held unless another key is chosen, never one this game or co-op uses.
      {assert(!mod::parseConfig(relayed).storyPanel&&mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanel);
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanelKey==0x73);
@@ -403,6 +410,8 @@ int main() {
        // The native DamageInfo fallback is its own opt-in, off by default (the record queue and pools stay in use), on the game
        // thread with the MULEs' authority, and refused without that authority.
        assert(!mod::parseConfig(enemies).groupEnemyNativeDamage&&!mod::parseConfig(camps).groupEnemyNativeDamage);
+       // The separation of a copy from the local Sam: off by default, needs the camps' authority.
+       assert(!mod::parseConfig(camps).enemySeparate&&mod::parseConfig(withKeys(camps,"\"enemy_separate\":true")).enemySeparate&&refused(withKeys(camps,"\"enemy_separate\":1"))&&refused(withKeys(enemies,"\"enemy_separate\":true")));
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":true")).groupEnemyNativeDamage);
        assert(!mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":false")).groupEnemyNativeDamage);
        assert(refused(withKeys(enemies,"\"group_enemy_native_damage\":true")));     // no group_enemy_authority

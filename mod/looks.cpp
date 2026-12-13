@@ -24,6 +24,12 @@ uint8_t usableExos(const Looks& l){
     return l.exos<ExosCount?l.exos:None;   // an index from another suit's list is taken as the porter suit's
 #endif
 }
+uint64_t inventoryOf(const discovery::Sampler& s,uint64_t porter){
+    uint64_t v=0,inv=0,owner=0;
+    if(!q(s,porter,v)||v!=s.base+PorterVtable)return 0;
+    if(!q(s,porter+PorterInventory,inv)||!inv||!q(s,inv,v)||v!=s.base+InventoryVtable||!q(s,inv+ComponentOwner,owner)||owner!=porter)return 0;
+    return inv;
+}
 std::optional<Looks> read(const discovery::Sampler& s,uint64_t porter){
     uint64_t v=0,inv=0,sc=0,owner=0;
     if(!q(s,porter,v)||v!=s.base+PorterVtable)return std::nullopt;

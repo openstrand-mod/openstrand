@@ -257,7 +257,7 @@ std::string config(const Session& s) {
 #endif
                 +",\"strand_token\":\""+s.noticeToken+"\"")
 #endif
-            +groupFeaturesConfig(s)+groupChoicesConfig(s)+statusScreenConfig(s)+routeKey(s)+jobs::configKeys(s)
+            +groupFeaturesConfig(s)+groupChoicesConfig(s)+statusScreenConfig(s)+ownLookConfig(s)+routeKey(s)+jobs::configKeys(s)
 #ifndef MUTANT_JOB_TOKEN_OPTIN
             +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)+",\"job_token\":\""+s.jobToken+"\"":std::string())
 #else
@@ -284,7 +284,7 @@ std::string config(const Session& s) {
     const std::string play="\"self_tick\":true";
 #endif
     std::string json="{\"slot\":0,\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+routeKey(s)+(s.testMode?TestModeConfig:"")+",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
-    {const std::string off=statusScreenConfig(s);if(!off.empty())json.insert(json.rfind('}'),off);}   // the mod status screen, turned off here
+    {const std::string off=statusScreenConfig(s)+ownLookConfig(s);if(!off.empty())json.insert(json.rfind('}'),off);}   // the mod status screen turned off, and the player's own look, here
     mod::parseConfig(json); // Use the production schema before writing anything.
     return json;
 }

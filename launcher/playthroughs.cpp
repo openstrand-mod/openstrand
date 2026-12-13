@@ -732,6 +732,17 @@ void Store::prune(const std::string& id) {
     }
 }
 
+bool Store::stillHostCopy(const std::string& id,uint32_t account) const {
+    auto* p=find(id);
+    if(!p||!account||p->hostFingerprint.empty()||p->takenAccount!=account)return false;
+    auto folders=checkpointFolders(setFolder(id)/std::to_string(account));
+    if(folders.size()!=1||folders[0].filename()!=saves::InstallFolder)return false;
+#ifndef MUTANT_PT_HOSTCOPY_PLAYED
+    try {return saves::crc32(readFile(folders[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception&) {return false;}
+#else
+    return true;   // the mutant: a save the player has played on and saved over still counts as the host's
+#endif
+}
 TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std::string& hostFile) {
     requireChange();
     auto* p=find(id);if(!p)fail("No such playthrough.");

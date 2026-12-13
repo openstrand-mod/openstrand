@@ -170,7 +170,7 @@ namespace mod_runtime {
         TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
         TICK_ROW(routeHandKey,Game,routeHandKey(now)),   // H: carrying or the hand-over, before either tick looks at it
         TICK_ROW(tickGroupHandover,Game,tickGroupHandover(now)),TICK_ROW(tickGroupRescue,Game,tickGroupRescue(now)),
-        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
+        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickOwnLook,Game,tickOwnLook(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
         Stage("online"),TICK_ROW(tickOnline,Game,tickOnline(now)),
         Stage("received"),
         TICK_ROW(tickReceived,Game,tickReceived()),TICK_ROW(tickLiveBuild,Game,tickLiveBuild(now)),TICK_ROW(tickGroupSigns,Game,tickGroupSigns(now)),

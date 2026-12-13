@@ -131,6 +131,7 @@ struct Config {
     bool groupEnemies=false;
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority
     bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
+    bool enemySeparate=false;   // enemy_separate: a followed MULE copy is put 0.6 m off the local Sam's body (enemysep.h); off until a live measurement says it is needed (the ENEMYSEP log line)
     bool groupEnemyPuppets=true,groupEnemyCampGate=true,groupEnemyRestrain=false;   // group_enemy_puppets: another game's MULEs frozen and driven (enemypuppet.h); group_enemy_camp_gate: a camp changes hands as a whole (authority_camp.h); group_enemy_restrain: a relayed restrain fills the tie gauge (enemyrelay_rules.h; off: the gauge offsets are not live-proven). All need group_enemy_authority
     // group_enemy_native_damage: a relayed MULE hit the record queue does not cover is applied through the game's own DamageInfo ->
     // OnHit path (enemyhit_apply.h). Off: the record queue and the pools apply it as before. Off by default: the path is native and
@@ -169,6 +170,9 @@ struct Config {
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
     bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
     unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
+    bool keepOwnLook=true;       // keep_own_look: the player's own look is remembered and put back after a start from another player's save (ownlook.h); on in every mode
+    uint32_t lookPlayer=0;       // look_player: the Steam account the launcher says is playing (the look file's name); 0: not known
+    bool lookFromOther=false;    // look_from_other: this start loads another player's save (the host's, as taken)
     bool statusScreen=true;      // status_screen: the mod status screen (modstatus.h; on in every mode): what runs, what each feature changes, what is not working and why
     unsigned statusKey=0x74;     // status_key: opens it and turns its pages (F5 by default; 0: no key, the one-time notice still shows)
     bool storyCardTerminal=true,storyCardCutscene=true;   // story_card_terminal, story_card_cutscene: the hand-in card at the terminal and the vote card in a cutscene (storycards.h); both need story_panel

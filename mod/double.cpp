@@ -115,6 +115,7 @@ const char* Double::name() const {
     switch(stage_){case Stage::Off:return "off";case Stage::Parked:return "parked";case Stage::Driving:return "driving";case Stage::Hidden:return "hidden";case Stage::Yielded:return "yielded";default:return "failed";}
 }
 void Double::note(const char* event,uint64_t flags,const Pose& p){
+    if(std::strstr(event,"unconfirmed")||!std::strcmp(event,"failed")||!std::strcmp(event,"forced_failure"))failWhy_=event;   // what a failure says (a later release row does not replace it)
     std::ostringstream o;o<<std::setprecision(17)<<"DOUBLE {\"event\":\""<<event<<"\",\"double\":\"0x"<<std::hex<<double_<<"\",\"player\":\"0x"<<player_<<"\",\"flags\":\"0x"<<flags<<std::dec<<"\",\"readback\":";
     if(usable(p))o<<"["<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<"]";else o<<"null";
     o<<",\"placed\":["<<placed_.position[0]<<","<<placed_.position[1]<<","<<placed_.position[2]<<"]}\n";record_(o.str());
@@ -292,7 +293,7 @@ void Double::reveal(const Anchor& source,const Transform& target){
     stage_=Stage::Driving;note("shown",after,p);
 }
 void Double::tick(bool permitted,const Transform* target,double speed,uint32_t flags,bool hold){
-    if(stage_==Stage::Off||stage_==Stage::Failed)return;
+    if(stage_==Stage::Off)return;
 #ifndef MUTANT_DOUBLE_ACTION_MASK
     flags_=flags&ReplayedActions;
 #else
@@ -311,6 +312,9 @@ void Double::tick(bool permitted,const Transform* target,double speed,uint32_t f
 #endif
     try {
         auto source=api_.local();
+        if(source.entity)lastPorter_=source.entity;
+        // A failed placement waits for its retry, with the porter it failed in (a new porter is a new world: at once).
+        if(stage_==Stage::Failed){recover(source);return;}
 #ifndef MUTANT_DOUBLE_WORLD
         // No porter, or a new porter entity, means a reload: the old double may be gone, so never touch it again.
         if(double_&&(!source.entity||source.entity!=player_)){forget("world_changed");return;}
@@ -321,6 +325,8 @@ void Double::tick(bool permitted,const Transform* target,double speed,uint32_t f
 #else
         if(!source.entity)return;
 #endif
+        if(forceFail_&&target&&stage_!=Stage::Yielded){   // lab: the placement fails as if its readback did not confirm
+            --forceFail_;note("forced_failure",0,{});if(double_)release(source,true);stage_=Stage::Failed;enterFailed(source.entity);guardOff();return;}
         switch(stage_){
         case Stage::Parked:guardOff();if(target)acquire(source,*target);else hideParked(source);break;
         case Stage::Driving:
@@ -350,7 +356,45 @@ void Double::tick(bool permitted,const Transform* target,double speed,uint32_t f
 #ifndef MUTANT_DOUBLE_GUARD_YIELD
         if(stage_==Stage::Yielded||stage_==Stage::Failed)guardOff();   // the game's again: its scenes show his cargo on it
 #endif
-    } catch(...) {stage_=Stage::Failed;guardOff();note("failed",0,{});throw;}
+        if(stage_==Stage::Failed&&!failNoted_)enterFailed(source.entity);
+        else if(stage_==Stage::Driving&&wasFailed_){
+            wasFailed_=false;retry_.recovered();
+            if(say_)say_("BODY placement works again: a body that failed to be placed is shown\n");}
+    } catch(...) {stage_=Stage::Failed;guardOff();note("failed",0,{});failNoted_=false;enterFailed(lastPorter_);throw;}
+}
+// A placement that failed: said once with its wait. Never touches the double.
+void Double::enterFailed(uint64_t porter){
+    failNoted_=true;wasFailed_=true;failedIn_=porter;++failed_;
+#ifndef MUTANT_DOUBLE_RETRY_NEVER
+    retry_.failed();
+#endif
+    if(say_){std::ostringstream o;o<<"BODY placement failed ("<<failWhy_<<"); trying again in "<<retry_.nextWaitSeconds()<<" s\n";say_(o.str());}
+}
+// Failed: waits (played ticks only), then goes back to Parked when the double reads back parked, so the next acquire tries
+// again. A double the game has taken (not parked) is Yielded instead, and one that is not ours any more is forgotten.
+void Double::recover(const Anchor& source){
+    if(!source.entity||!usable(source.pose))return;   // a load or a torn read: the wait does not run
+    if(!failNoted_)enterFailed(source.entity);
+#ifndef MUTANT_DOUBLE_RETRY_WORLD
+    if(source.entity!=failedIn_){   // a new world: the old double went with it, the new one is asked at once
+        retry_.reset();forget("failed_new_world");failNoted_=false;
+        if(say_)say_("BODY placement: a new world, trying again at once\n");
+        return;}
+#endif
+#ifndef MUTANT_DOUBLE_RETRY_NEVER
+    if(!retry_.tick())return;
+#else
+    return;
+#endif
+    if(double_){
+        if(api_.find(source.entity)!=double_){forget("failed_double_changed");failNoted_=false;return;}
+        auto f=api_.flags(double_);
+#ifndef MUTANT_DOUBLE_RETRY_YIELDED
+        if(!parked(f)){restoreNetwork();mirrored_=false;stage_=Stage::Yielded;failNoted_=false;note("failed_double_in_use",f,api_.read(double_));return;}
+#endif
+        double_=player_=0;
+    }
+    stage_=Stage::Parked;failNoted_=false;note("failed_retry",0,{});
 }
 void OwnParts::hide(uint64_t body){
 #ifndef MUTANT_OWNBODY_PARTS_BODY
@@ -433,7 +477,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
 #endif
         porter_=porter.entity;body_=0;undressed_=false;dressing_=false;
 #ifndef MUTANT_OWNBODY_WORLD_FAILURES
-        failures_=0;   // a new world: refusals of the last one say nothing about it
+        failures_=0;retry_.reset();   // a new world: refusals of the last one say nothing about it
 #endif
 #ifndef MUTANT_OWNBODY_WAIT_WORLD
         // Each world waits for its own porter to be dressed (issue #10: the first world's count carried over, so after
@@ -471,7 +515,16 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
 #endif
 #endif
         wearBoots(porter.entity,budget);return body_;}
-    if(exhausted())return body_;
+    if(exhausted()){
+        // Given up for now: asked again after a growing wait of played ticks (not in a pause, a load or an event).
+        if(event||settling)return 0;
+#ifndef MUTANT_OWNBODY_RETRY
+        if(!retry_.tick())return body_;
+        failures_=MaxFailures-1;record_("BODY trying to make the body again\n");
+#else
+        return body_;
+#endif
+    }
 #ifndef MUTANT_OWNBODY_EVENT
     // Never made or dressed during a game event or cutscene, and only after EventSettleTicks of play since one (the game
     // puts its double back into the porter's clothes first; the event's flag can drop for a tick between two scenes).
@@ -511,8 +564,13 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
     // Made 3 m in front of the porter (the placement tried live), then parked at once.
     auto t=transform(porter.pose);double l=std::hypot(t.rotation[3],t.rotation[4]);
     if(l>.5){t.position[0]+=3*t.rotation[3]/l;t.position[1]+=3*t.rotation[4]/l;}
-    body_=api_.create(resource,t);heavy_=true;
-    if(!body_){++failures_;record_(exhausted()?"BODY creation refused; giving up, the resident double is used\n":"BODY creation refused\n");return 0;}
+    if(forced_){--forced_;body_=0;}else{body_=api_.create(resource,t);heavy_=true;}
+    if(!body_){
+        ++failures_;++refusals_;refused_=true;
+        if(exhausted()){retry_.failed();std::ostringstream o;o<<"BODY creation refused; giving up for now, the resident double is used; trying again in "<<retry_.nextWaitSeconds()<<" s\n";record_(o.str());}
+        else record_("BODY creation refused\n");
+        return 0;}
+    if(refused_){refused_=false;retry_.recovered();record_("BODY creation works again\n");}
     ++made_;
 #ifndef MUTANT_OWNBODY_PARK
     api_.park(body_);   // created visible and awake: hidden at once, so it is never seen before it is dressed
