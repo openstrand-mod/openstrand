@@ -730,8 +730,8 @@ namespace mod_runtime {
         mod::mulehit::watchSet({});}   // the wraps leave every entity alone until the next bindings
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
-        if(!e||!sampler->read(e+mod::game::Entity::Model,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
-           ||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!sampler->read(m+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)return false;
+        if(!e||!sampler->read(e+mod::game::Entity::Model,&m,8)||!m||!sampler->read(m+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!sampler->read(m+mod::game::SkinnedModel::skeletonOf(k),&sk,8)||!sk
+           ||!sampler->read(sk+mod::game::Skeleton::JointCount,&n,4)||n<=0||n>512||!sampler->read(m+mod::game::SkinnedModel::jointsOf(k),&b,8)||!b)return false;
         std::vector<float> all(size_t(n)*12);if(!sampler->read(b,all.data(),all.size()*4))return false;
         quats.resize(size_t(n)*4);for(int32_t j=0;j<n;++j)std::memcpy(&quats[size_t(j)*4],&all[size_t(j)*12],16);return true;}
     uint64_t Runtime::lookAtOf(uint64_t e){
@@ -744,7 +744,7 @@ namespace mod_runtime {
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         std::ostringstream o;o<<"ENEMYBIND key 0x"<<std::hex<<key<<std::dec<<" "<<role<<" entity "<<mod::bosstrap::hexText(e);
         uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
-        if(q(e+mod::game::Entity::Model,m)&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&q(m+0x190+0x70ull*uint64_t(k),sk)&&sampler->read(sk+0x20,&n,4)&&q(sk+0x28,joints)&&n>0&&n<=512){
+        if(q(e+mod::game::Entity::Model,m)&&sampler->read(m+mod::game::SkinnedModel::PoseIndex,&k,4)&&k>=0&&k<=1&&q(m+mod::game::SkinnedModel::skeletonOf(k),sk)&&sampler->read(sk+mod::game::Skeleton::JointCount,&n,4)&&q(sk+mod::game::Skeleton::Joints,joints)&&n>0&&n<=512){
             o<<" joints "<<n<<":";for(int32_t j=0;j<n;++j){uint64_t name=0;char t[48]{};if(q(joints+0x10ull*uint64_t(j),name)&&sampler->read(name,t,sizeof t-1))o<<" "<<j<<"="<<t;else o<<" "<<j<<"=?";}}
         {uint64_t man=0;for(const auto& [k2,m]:animState->animMine)if(m.b.entity==e)man=m.b.manager;for(const auto& [k2,p]:animState->animPuppets)if(p.entity==e)man=p.manager;
          uint32_t rn=0;uint64_t slots=0;
@@ -1170,10 +1170,10 @@ namespace mod_runtime {
     const Runtime::PoseShape* Runtime::poseShape(uint64_t e){
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
-        if(!e||!q(e+mod::game::Entity::Model,m)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sk)return nullptr;
+        if(!e||!q(e+mod::game::Entity::Model,m)||!m||!sampler->read(m+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!q(m+mod::game::SkinnedModel::skeletonOf(k),sk)||!sk)return nullptr;
         if(auto it=animState->poseShapes.find(sk);it!=animState->poseShapes.end())return it->second.joints?&it->second:nullptr;
         auto& shape=animState->poseShapes[sk];
-        if(!sampler->read(sk+0x20,&n,4)||n<2||n>int32_t(mod::enemypose::JointsMax)||!q(sk+0x28,joints)||!joints)return nullptr;
+        if(!sampler->read(sk+mod::game::Skeleton::JointCount,&n,4)||n<2||n>int32_t(mod::enemypose::JointsMax)||!q(sk+mod::game::Skeleton::Joints,joints)||!joints)return nullptr;
         std::vector<std::string> names(static_cast<size_t>(n));shape.importance.assign(size_t(n),0);shape.importance[0]=2;   // the root is each game's own
         for(int32_t j=0;j<n;++j){uint64_t at=0;char t[64]{};if(q(joints+0x10ull*uint64_t(j),at)&&sampler->read(at,t,sizeof t-1))names[size_t(j)]=t;
             const auto& x=names[size_t(j)];
@@ -1203,7 +1203,7 @@ namespace mod_runtime {
         std::vector<float> rec;
         for(const auto& [mk,entity]:mines){const auto* shape=poseShape(entity);if(!shape)continue;
             uint64_t md=0,b=0;int32_t k=0;
-            if(!sampler->read(entity+mod::game::Entity::Model,&md,8)||!sampler->read(md+0x250,&k,4)||k<0||k>1||!sampler->read(md+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)continue;
+            if(!sampler->read(entity+mod::game::Entity::Model,&md,8)||!sampler->read(md+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!sampler->read(md+mod::game::SkinnedModel::jointsOf(k),&b,8)||!b)continue;
             rec.resize(size_t(shape->joints)*12);if(!sampler->read(b,rec.data(),rec.size()*4))continue;
             mod::enemypose::Pose p;p.key=mk;p.layout=shape->layout;p.joints=shape->joints;p.hipsJoint=shape->hips;p.t=uint32_t(now);p.q.resize(shape->joints);
             for(size_t j=0;j<p.q.size();++j)std::memcpy(p.q[j].data(),&rec[12*j],16);
@@ -1299,7 +1299,7 @@ namespace mod_runtime {
     // The joint records of an entity's model's current pose (12 floats a joint), as poseSay reads them.
     bool skeletonRecords(mod::discovery::Sampler& m,uint64_t entity,uint16_t joints,std::vector<float>& rec){
         uint64_t md=0,b=0;int32_t k=0;
-        if(!entity||!m.read(entity+mod::game::Entity::Model,&md,8)||!md||!m.read(md+0x250,&k,4)||k<0||k>1||!m.read(md+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)return false;
+        if(!entity||!m.read(entity+mod::game::Entity::Model,&md,8)||!md||!m.read(md+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!m.read(md+mod::game::SkinnedModel::jointsOf(k),&b,8)||!b)return false;
         rec.resize(size_t(joints)*12);return m.read(b,rec.data(),rec.size()*4);}
     // The lab's line of a pose (kit skeleton comparison, the ENEMYPOSE format under another name).
     std::string skeletonLine(uint64_t key,const char* role,uint64_t now,const std::vector<float>& rec,uint16_t joints){
@@ -1313,7 +1313,7 @@ namespace mod_runtime {
         const auto* shape=poseShape(porter);
         if(!shape){int32_t n=0;uint64_t m=0,sk=0;int32_t k=0;
             std::string why="its skeleton does not read";
-            if(sampler->read(porter+mod::game::Entity::Model,&m,8)&&m&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)&&sk&&sampler->read(sk+0x20,&n,4))
+            if(sampler->read(porter+mod::game::Entity::Model,&m,8)&&m&&sampler->read(m+mod::game::SkinnedModel::PoseIndex,&k,4)&&k>=0&&k<=1&&sampler->read(m+mod::game::SkinnedModel::skeletonOf(k),&sk,8)&&sk&&sampler->read(sk+mod::game::Skeleton::JointCount,&n,4))
                 why="its skeleton has "+std::to_string(n)+" joints (at most "+std::to_string(mod::enemypose::JointsMax)+")";
             if(why!=st.skelPorterWhy){st.skelPorterWhy=why;note(("SKELETON this porter's pose is not sent: "+why+"\n").c_str());}
             ++st.skelUnreadable;return;}
@@ -1430,7 +1430,7 @@ namespace mod_runtime {
         auto* h=mod::animpose::hook();if(!h||!sampler)return false;
         uint64_t model=0,sk=0;int32_t k=0;
         const auto* shape=poseShape(entity);
-        if(!shape||!sampler->read(entity+mod::game::Entity::Model,&model,8)||!model||!sampler->read(model+0x250,&k,4)||k<0||k>1||!sampler->read(model+0x190+0x70ull*uint64_t(k),&sk,8)||!sk)return false;
+        if(!shape||!sampler->read(entity+mod::game::Entity::Model,&model,8)||!model||!sampler->read(model+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!sampler->read(model+mod::game::SkinnedModel::skeletonOf(k),&sk,8)||!sk)return false;
         if(animModel==model&&animEntity==entity&&h->has(model))return true;
         if(now<tryAt)return false;
         if(animModel&&animModel!=model){skeletonAnimDrop(animModel);animModel=0;}
@@ -2056,7 +2056,7 @@ namespace mod_runtime {
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         struct P{uint64_t joints=0;int32_t n=0;};
         auto rec=[&](uint64_t e)->std::optional<P>{uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
-            if(!q(e+mod::game::Entity::Model,m)||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!q(m+0x1a0+0x70ull*uint64_t(k),b))return std::nullopt;
+            if(!q(e+mod::game::Entity::Model,m)||!sampler->read(m+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!q(m+mod::game::SkinnedModel::skeletonOf(k),sk)||!sampler->read(sk+mod::game::Skeleton::JointCount,&n,4)||n<=0||n>512||!q(m+mod::game::SkinnedModel::jointsOf(k),b))return std::nullopt;
             return P{b,n};};
         const auto a=rec(e1),b=rec(e2);if(!a||!b||a->n!=b->n)return std::nullopt;
         std::vector<float> x(size_t(a->n)*12),y(size_t(b->n)*12);

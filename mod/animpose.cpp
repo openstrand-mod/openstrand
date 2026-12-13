@@ -59,7 +59,7 @@ std::string verifyPins(discovery::Sampler& s){
         if(s.base+call+5+int64_t(rel)!=s.base+want)return std::string(what)+" call does not lead to the pinned function";
         return {};};
     if(auto why=target(AnimateTail+3,ModelMatrices,"animate tail model matrices");!why.empty())return why;
-    if(auto why=target(AnimateTail+0x22,Bounds,"animate tail bounds");!why.empty())return why;
+    if(auto why=target(AnimateTail+AnimateTailBoundsCall,Bounds,"animate tail bounds");!why.empty())return why;
     uint64_t slot0=0,getter=0;
     if(!s.read(s.base+SkinnedModelVtable,&slot0,8)||!s.read(s.base+SkinnedModelVtable+PoseGetterSlot,&getter,8))return "the SkinnedModel vtable is not readable";
     if(slot0!=s.base+SkinnedModelSlot0||getter!=s.base+PoseGetter)return "the SkinnedModel vtable differs from the pinned build";

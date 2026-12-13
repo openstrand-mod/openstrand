@@ -46,7 +46,7 @@
 #include <vector>
 namespace mod::animpose {
 // ds.exe RVAs (partner VA minus 0x140000000, the same build 13300582).
-constexpr uint64_t Animate=0x23aa540,AnimateTail=0x23aa83a,ModelMatrices=0x1d8aa20,Bounds=0x1d8a660,ForcedUpdate=0x239d890;
+constexpr uint64_t Animate=0x23aa540,AnimateTail=0x23aa83a,AnimateTailBoundsCall=0x22,ModelMatrices=0x1d8aa20,Bounds=0x1d8a660,ForcedUpdate=0x239d890;
 constexpr uint64_t PoseGetter=0x23a0740,SkinnedModelVtable=0x3d0adb8,SkinnedModelSlot0=0x23a0950,PoseGetterSlot=0x70;
 // The animate prologue's whole instructions (push rbp; sub rsp,0xf0; lea rbp,[rsp+0x20]): none is rip-relative.
 constexpr size_t EntryBytes=14;
