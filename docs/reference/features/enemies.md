@@ -18,7 +18,7 @@ Configuration: `group_enemies`; the server's rule `enemies`.
 
 What a group shares about MULEs and BTs goes through the server ([What
 happens to the world's enemies](../server-api.md#world-events)): a MULE one player puts down (by its locator UUID, the same in every game) is put
-down in the others' games with the game's own defeat; a camp he alarms is put on alert in theirs; a gazer he destroys
+down in the others' games with the game's own defeat; a camp they alarm is put on alert in theirs; a gazer they destroy
 is destroyed in theirs. After a load, once it has settled, what is down in this world is told once. `groupevents.h`
 (the server's answer, a courier thread); tests `groupevents_test.cpp`; config mutant CONFIG_GROUP_ENEMIES; launcher
 mutant GROUP_NO_ENEMIES. Live once (2026-11-20): camps alarmed and a MULE down reached the other game; gazers not yet seen live.
@@ -33,7 +33,7 @@ before (kept per server in `roads-given-<hash>.txt` beside the config), never pa
 one reached its road.
 
 **Footpaths walked together** (`group_footpaths`, opt-in; needs `online_server`, `strand_token` and `game_thread`): the game itself uploads the path its porter walked between two of its locations and asks the server for other
-porters' walks near him ([Footpaths walked together](../server-api.md#footpaths-walked-together)), but only once after it signs in or loads and
+porters' walks near them ([Footpaths walked together](../server-api.md#footpaths-walked-together)), but only once after it signs in or loads and
 then as its porter moves between places, at most every five minutes. The mod reads the server's `…/coop/footpaths` (a
 thread of its own, every 10 s) and, when other players walked new paths since its last read, sets the road manager's
 own ask-again byte (`[[image+0x7bfa148]+0x628]+0x3611`, the byte the game's reset sets) while the manager is idle
@@ -85,7 +85,7 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
 
 - **Which MULEs a game follows.** Every 200 ms, each MULE of the game's actor list that has a body (LOD 2), does not ride (a
   truck has no authority), is not removed and stands within 110 m of this porter (140 m once followed), the nearest 24 at most.
-  Nothing is followed while no other player is known within 250 m (280 m once something is followed): alone, every MULE is native and awake, in every game. A player counts at his last known place for 12 s after the last sign of him (the relay's nearby roster, or connected and fresh): his state goes stale for seconds while he stands still. He is gone at once when he left the roster or the relay is offline. The same grace holds for every player's place in the authority rules.
+  Nothing is followed while no other player is known within 250 m (280 m once something is followed): alone, every MULE is native and awake, in every game. A player counts at their last known place for 12 s after the last sign of them (the relay's nearby roster, or connected and fresh): their state goes stale for seconds while they stand still. They are gone at once when they left the roster or the relay is offline. The same grace holds for every player's place in the authority rules.
 - **A MULE another game runs.** Camp MULEs patrol differently in each game, so a MULE fighting the other Sam 30 m away may be 200 m from this one on its own patrol. A MULE whose authority is another game and whose said place (the STEER pose, kept for 5 s, 64 poses at most, for keys not followed yet) is within 110 m of this porter (140 m once followed) is followed as well, whatever its own copy's place or LOD here (standing, not riding): its copy is put to sleep (when it has a body; one without is only placed, so that its body streams in there) and put at that place. A MULE
   without a body is left alone (its AI is not there to sleep and it has no joints to read).
 - **Its key.** Bit 50 set, bit 51 clear, the low 40 bits a hash of the 16 bytes of its UUID, bits 40 to 47 the epoch. The key
@@ -102,7 +102,7 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   made of it, no reset).
 - **Every other game's copy** has its AI asleep (`MsgSleepAIIndividual`) and shows the authority's copy exactly as a trap member's
   puppet does: the animation records and joint poses through ACT, placed between the samples' places, or put toward the STEER place
-  by the MULE actor's teleport without samples. A move of more than 15 m that this porter could see (either end in the camera's view, the HUD's camera read: the view is the rotation row that points most nearly at the porter, 70 degrees either side, beyond 3 m; `authority::view`) slides at 12 m/s; one he cannot see is put there at once; without a camera read the old rule holds (put there beyond 40 m). Hits on it are forwarded natively to the authority, which applies them to its
+  by the MULE actor's teleport without samples. A move of more than 15 m that this porter could see (either end in the camera's view, the HUD's camera read: the view is the rotation row that points most nearly at the porter, 70 degrees either side, beyond 3 m; `authority::view`) slides at 12 m/s; one they cannot see is put there at once; without a camera read the old rule holds (put there beyond 40 m). Hits on it are forwarded natively to the authority, which applies them to its
   awake copy; its condition is said back and followed (`enemyhit.h`, `mulehit.h`). A hand-over wakes the new authority's copy and
   puts the old one to sleep. A sleeping copy's AI that comes back awake (its body was made again, the camp woke it) is put to sleep again.
 - **When a game stops following a MULE** (out of reach, no body, it rides, the option off, the other players gone, a load) a copy it
@@ -309,7 +309,7 @@ actor lookups were refuted live and removed (research/multi-sam-authority.md).
 
 - **A stimulus per body** (`perceive_stim.h`). For each other player whose body this game draws, is able, not in a cutscene or a
   safe zone, has a fresh pose and has a realized awake enemy within 300 m (340 m kept), at most 8 at once, the mod makes a node in
-  the visual pool with the game's own create call, this game's porter's resource, his id and the body's agent, and writes the
+  the visual pool with the game's own create call, this game's porter's resource, their id and the body's agent, and writes the
   body's place (+ the resource's height offset), velocity (finite difference, zero after a jump over 2 m, at most 12 m/s) and
   visibility (0.6 crouched) every tick. The rules are `perceive.h` (`Tracker`): a body that may not be seen is released at once, one
   that is only far or stale after 2 s.
@@ -321,11 +321,11 @@ actor lookups were refuted live and removed (research/multi-sam-authority.md).
   channel, the pick chooses the player it attends to, among this game's porter and every body it perceives: only the one seen; the
   one that hit it (after the pick was held 1 s); else the nearest by `authority.h`'s measure (a threat point is worth 10 m, at most 4),
   changing only when another is better by 8 m and the pick was held 2.5 s; a pick not seen for 1.5 s is dropped. A player who is
-  down, caught, in a private room or cutscene, in a safe zone, or whose body is not shown is never picked and his record is never first.
+  down, caught, in a private room or cutscene, in a safe zone, or whose body is not shown is never picked and their record is never first.
   `Sensor::process`, in a detour of `ProcessSensorResults`, swaps the picked player's record to the front (or empties the bucket for that
-  call while the pick is hidden for a moment). A player's blows feed the pick from the authority table (the highest threat and the latest time any awake member this game runs has on him, `Table::threatOf`: one figure per player, not per enemy, because the sensor does not know which member an AI is).
+  call while the pick is hidden for a moment). A player's blows feed the pick from the authority table (the highest threat and the latest time any awake member this game runs has on them, `Table::threatOf`: one figure per player, not per enemy, because the sensor does not know which member an AI is).
 
-**Where it runs.** `Runtime::tickPerceive` (`mod_runtime_perceive.cpp`, row "tickPerceive" of the tick table, every 100 ms) builds each other player from `othersShown` (shown, able as the authority scheme reads it, the body's entity from the body pool, the pose's age), the awake members this game runs (`eachAuthMember`, not puppets, not asleep) for the distance to the nearest enemy, and `perceive::Tracker` orders the stimuli. A player is in a cutscene or event when the core hides his body without a private room; this game's loading, event or a game event on gates every body. **Safe zone: no reader exists** for another player's job zones, so that input is always false and a player in a start or finish zone is not yet kept out. Without `group_enemy_perceive_apply` the tick only plans and counts (a line `PERCEIVE` every 10 s); the fake world has no game calls, so it never writes. With the detour on, that line ends with the player channel the last sensor call read (bounded to four records: whose record it was taken for, its metres, the stimulus's raw GameActorID), so a live run can tell an empty channel from a channel holding only this game's porter: the stage 1 notice check (`kit/perceive_live.py`, `far_body_in_player_channel`, and the apply-off control `off_no_player_channel_record`).
+**Where it runs.** `Runtime::tickPerceive` (`mod_runtime_perceive.cpp`, row "tickPerceive" of the tick table, every 100 ms) builds each other player from `othersShown` (shown, able as the authority scheme reads it, the body's entity from the body pool, the pose's age), the awake members this game runs (`eachAuthMember`, not puppets, not asleep) for the distance to the nearest enemy, and `perceive::Tracker` orders the stimuli. A player is in a cutscene or event when the core hides their body without a private room; this game's loading, event or a game event on gates every body. **Safe zone: no reader exists** for another player's job zones, so that input is always false and a player in a start or finish zone is not yet kept out. Without `group_enemy_perceive_apply` the tick only plans and counts (a line `PERCEIVE` every 10 s); the fake world has no game calls, so it never writes. With the detour on, that line ends with the player channel the last sensor call read (bounded to four records: whose record it was taken for, its metres, the stimulus's raw GameActorID), so a live run can tell an empty channel from a channel holding only this game's porter: the stage 1 notice check (`kit/perceive_live.py`, `far_body_in_player_channel`, and the apply-off control `off_no_player_channel_record`).
 
 **What it does not do.** The enemy's aim (`CanShoot`), turn, range check and walk, and the MULE's cargo and carrier tasks, still resolve
 "the player" to this game's porter, so an enemy that perceives a body does not yet shoot at, turn to or walk to it. That is stage 2, with
@@ -378,7 +378,7 @@ ignores them, so older builds are safe. The server needs nothing new.
   game carries or has disposed of is not said again from here. The first look only learns, and a world change forgets.
 - **Hearing it.** The newest server revision of each MULE wins; gone is final, so an old lying or carried event heard late never brings it back.
 - **Acting on it.** A copy that still stands when the news says carried or gone is put down by the game's own defeat first (a corpse that lies is the down event above; a MULE some game runs keeps its authority's condition). A dead copy another game carries or has disposed of is
-  hidden (the actor's own hide, vtable `+0x48`), unless a porter of this game carries it (never taken from his hands); a copy this game hid is shown
+  hidden (the actor's own hide, vtable `+0x48`), unless a porter of this game carries it (never taken from their hands); a copy this game hid is shown
   again when the news says it lies. Hiding is a native call: without `group_corpse_apply` the log says what would be hidden and nothing is called.
   Two porters carrying one corpse is only logged.
 - **Voidout risk.** A corpse left lying is a voidout risk in every game that has it; disposing of it in one game now disposes of it in all, so the risk

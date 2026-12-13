@@ -285,11 +285,11 @@ already uses is named under the key lists.
 | **Join offered fights** | Your game joins a fight that a player near you offers, as a visitor. | everyone | In development — not ready for testing |
 | **Simple characters beyond** | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | you | none |
 | **Hidden characters beyond** | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | you | none |
-| **Help a caught player struggle free** | Press N next to a player caught by a BT to help him struggle free. Needs other players shown. | everyone | New — please test |
-| **Carry a player who is down** | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise. | everyone | New — please test |
+| **Help a caught player struggle free** | Press N next to a player caught by a BT to help them struggle free. Needs other players shown. | everyone | New — please test |
+| **Carry a player who is down** | Press H next to a player who is down or caught to carry them, and again to set them down. Needs other players shown. H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise. | everyone | New — please test |
 | **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs other players shown and a server that keeps the cases. | everyone | New — please test |
 | **Gestures** | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | you | New — please test |
-| **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | you | New — please test |
+| **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where they are; the camera does not follow them. Needs other players shown. | you | New — please test |
 | **Share Odradek scans** | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | everyone | Unfinished: the game's own scan reveal is not shown for another player's scan |
 | **Share map pins** | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | everyone | New — please test |
 | **Seated riders** | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | you | New — please test |
@@ -301,8 +301,8 @@ already uses is named under the key lists.
 | **Ziplines across players** | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | everyone | New — please test |
 | **Shared delivery board** | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | everyone | New — please test |
 | **Signals of players near** | Players near you who are down, caught or calling are told to you by name, with their blood and stamina. Needs other players shown. | everyone | New — please test |
-| **Shouts** | A call from a player within 80 m is voiced on his body. Needs Signals of players near. | everyone | New — please test |
-| **Blood for a player who is down** | Press N next to a player who is down or caught to give him blood. Needs other players shown. | everyone | New — please test |
+| **Shouts** | A call from a player within 80 m is voiced on their body. Needs Signals of players near. | everyone | New — please test |
+| **Blood for a player who is down** | Press N next to a player who is down or caught to give them blood. Needs other players shown. | everyone | New — please test |
 | **Lost cargo notices** | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | everyone | New — please test |
 | **Materials and repairs together** | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | everyone | New — please test |
 | **Signs at once** | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | everyone | New — please test |
@@ -311,7 +311,7 @@ already uses is named under the key lists.
 | **Fights carry on when a player leaves** | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | everyone | In development — not ready for testing |
 | **Key to record a route** | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | you | none |
 | **Key for the job board** | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | you | In development — not ready for testing |
-| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | you | New — please test |
+| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | you | New — please test |
 | **Key to shove in a hostile race** | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | you | In development — not ready for testing |
 | **Key for Strandbox** | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | you | In development — not ready for testing |
 

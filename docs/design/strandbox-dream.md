@@ -76,7 +76,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 ## Placing and editing
 
 - [x] **SB-PLACE-001** Every place Strandbox sets (start, checkpoint, area, trap) is where the porter stands, refused
-  while he falls.
+  while they fall.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: A checkpoint
   dropped here is counted in the draft. | Matrix: yes
 - [ ] **SB-PLACE-002** A trap can be placed at a chosen checkpoint instead of where the porter stands.
@@ -173,7 +173,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   porter is free.
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md);
   docs/reference/features/spawn-registry.md#kinds | Depends on: SB-ENEMY-001 | Accept: A ghost placed at the porter
-  grabs him (caught) and its group is gone once he is free. | Matrix: needs `porterstate` (proposed row)
+  grabs them (caught) and its group is gone once they are free. | Matrix: needs `porterstate` (proposed row)
 - [x] **SB-ENEMY-003** Gazers, catcher jellyfish and BT areas (rain and gazers) are placed at will.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (gazer 40, jellyfish 30
   and a BT area alive together) | Depends on: none | Accept: 40 gazers and 30 jellyfish are alive at once. | Matrix: yes
@@ -271,14 +271,14 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   (`aware=calm`, `move.engage`).
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (WW2 soldiers 3 of 3
   asleep; the wake not checked: unknown) | Depends on: SB-ENEMY-026 | Accept: Members read asleep with the porter 200 m
-  away and awake after he comes within 20 m. | Matrix: needs `spawnmembers` (proposed row)
+  away and awake after they come within 20 m. | Matrix: needs `spawnmembers` (proposed row)
 - [x] **SB-ENEMY-028** Walking kinds that never attack unless hurt (`target=none`).
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldiers asleep 3 of 3)
   | Depends on: SB-ENEMY-027 | Accept: Members read asleep and the porter's blood is unchanged over 30 s at 15 m. |
   Matrix: needs `spawnmembers`, `porterstate`
 - [ ] **SB-ENEMY-029** Walking kinds stay at their point and attack only within the engage distance (`target=point`).
   Needs research (value 2, size L) | docs/reference/features/spawn-registry.md (ranged attacks on a porter in sight
-  cannot be held back) | Depends on: SB-PATH-003 | Accept: With the porter at 60 m and engage 20 m, no shot hits him
+  cannot be held back) | Depends on: SB-PATH-003 | Accept: With the porter at 60 m and engage 20 m, no shot hits them
   over 30 s. | Matrix: needs `porterstate`, `spawnmembers`
 - [ ] **SB-ENEMY-030** A detection scale (`detect`) for how far an enemy notices the porter.
   Needs research (value 1, size L) | docs/reference/features/spawn-registry.md (perception range not researched; gazer
@@ -329,7 +329,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with
   path=toward; live result unknown | Depends on: SB-ENEMY-001 | Accept: A titan placed 50 m away is closer to the porter
   after 30 s. | Matrix: yes
-- [x] **SB-BOSS-008** A titan follows the porter wherever he goes (`move.mode=follow`).
+- [x] **SB-BOSS-008** A titan follows the porter wherever they go (`move.mode=follow`).
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (the titan closed on the
   porter) | Depends on: SB-ENEMY-001 | Accept: Its distance to the porter falls over 30 s. | Matrix: yes
 - [x] **SB-BOSS-009** A titan patrols a drawn route point by point.
@@ -372,7 +372,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   SB-ENEMY-001 | Accept: Over 90 s of fight only one catcher actor of the quad exists. | Matrix: yes
 - [ ] **SB-BOSS-020** A catch never kills (`mercy`).
   Built not live (value 2, size M) | b249c03 (live: shows only on a catch, not seen: unknown) | Depends on: SB-ENEMY-001
-  | Accept: Caught by a mercy whale, the porter is never annihilated over 120 s and his blood stays above 0. | Matrix:
+  | Accept: Caught by a mercy whale, the porter is never annihilated over 120 s and their blood stays above 0. | Matrix:
   needs `porterstate` (proposed row)
 - [ ] **SB-BOSS-021** A titan's body parts have their own life (`kind.parts`).
   Designed (value 1, size M) | docs/design/boss-trap-options.md#kind-options (part lives read by bossstate) | Depends
@@ -422,7 +422,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   `spawnmembers` (proposed row)
 - [x] **SB-PATH-004** Walking kinds follow the porter (`move.mode=follow`).
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs follow) | Depends
-  on: SB-ENEMY-005 | Accept: Following MULEs are within 15 m of the porter 30 s after he moved 50 m. | Matrix: needs
+  on: SB-ENEMY-005 | Accept: Following MULEs are within 15 m of the porter 30 s after they moved 50 m. | Matrix: needs
   `spawnmembers` (proposed row)
 - [ ] **SB-PATH-005** Walking kinds come at the porter from wherever they are (`toward`).
   Designed (value 2, size S) | docs/design/boss-trap-options.md#mules-and-demens (toward missing) | Depends on:
@@ -740,7 +740,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-MODE-011** Higgs, Cliff, guns and BTs follow the owner's places too.
   Designed (value 1, size M) | jobs.md#trap-members-in-the-same-place (not moved yet) | Depends on: SB-MODE-010 |
   Accept: As SB-MODE-010 for Higgs. | Matrix: needs `copy2`, `spawnmembers`
-- [x] **SB-MODE-012** A race keeps each runner's traps his own.
+- [x] **SB-MODE-012** A race keeps each runner's traps their own.
   Live-proven (value 2, size S) | VERIFICATION.md#jobs (live 2026-11-23) (race with catcher and MULE traps) | Depends
   on: SB-MODE-002 | Accept: Runner A's trap is not in runner B's copy. | Matrix: needs `copy2`
 - [x] **SB-MODE-013** Each job says its modes: convoy, race, both, race and hostile, all three.

@@ -17,16 +17,16 @@ the game's info log says so, naming the server by its display name ("this server
 |---|---|
 | held: members only | "Your ladder is not shared on North: only members' builds are shared here." |
 | held: nobody's are shared | "Your ladder is not shared on North: no builds are shared here." |
-| held: his limit | "Your ladder is not shared on North: you have reached the limit of shared builds here." |
-| kept: his choice (`offer_builds` no) | "Your ladder is kept for you on North (your choice)." |
+| held: their limit | "Your ladder is not shared on North: you have reached the limit of shared builds here." |
+| kept: their choice (`offer_builds` no) | "Your ladder is kept for you on North (your choice)." |
 | kept: the owner's review said no | "Your ladder is kept for you on North: the owner did not accept it." |
 | kept: the server takes no offers | "Your ladder is kept for you on North: builds are not shared here." |
 | waits for the owner | "Your ladder is waiting for the owner's review on North." |
-| waits for his answer (`ask`) | "Your ladder is waiting for your answer on North: offer it in the launcher." |
+| waits for their answer (`ask`) | "Your ladder is waiting for your answer on North: offer it in the launcher." |
 | later shared (made a member, accepted, offered) | "Your ladder is now shared on North." |
 
-Once per object and state; nothing for what is shared at once, for a withdrawal (a remnant), for his own no in the
-launcher, or for what he had on the server before the game started. Several of one kind of news in one read are one
+Once per object and state; nothing for what is shared at once, for a withdrawal (a remnant), for their own no in the
+launcher, or for what they had on the server before the game started. Several of one kind of news in one read are one
 line ("3 of your builds are not shared on North: ..."). The lines go through the notices' queue: shown only in the
 world, 2.5 s apart, at most four waiting (`notice.h`).
 
@@ -48,7 +48,7 @@ server that takes keys by a signed call) and writes it into `mod.json` (`launche
 that player's own objects built on that server and nothing else (no sign-in, no session, no API call, no relay). It
 travels in a header, never in the address (which the server's `--trace` writes), and plain HTTP like the rest: use a
 LAN or a VPN. Why opt-in in the mod and on in the launcher: a hand-written config does only what it says, as for
-every feature; the launcher's player has just seen the server's rules, and a build of his that is not shared should
+every feature; the launcher's player has just seen the server's rules, and a build of their that is not shared should
 not be a surprise later.
 
 Config: `strand_notices` needs `online_server` of the form `http://ADDRESS:PORT[/PREFIX][/k/NAME|/t/TICKET]/auth/ds`
@@ -56,7 +56,7 @@ and `strand_token` (1 to 32 letters and digits); `strand_token` without `strand_
 (mutant CONFIG_STRAND).
 
 Tests: `strand_notices_test.cpp` (the answer read strictly; every line above and their length; what is told from a
-run of answers: nothing first, once per object and state, nothing for shared, remnant or his own no, one line per
+run of answers: nothing first, once per object and state, nothing for shared, remnant or their own no, one line per
 kind of news, "now shared"; when to read again; the reads on their thread against a scripted server, from each
 version, stopping on a refusal; the server's word on the older strand, read strictly, kept while the server is away and
 gone with a refused token or an answer that does not say it; one HTTP read over loopback), mutants PARSE, FIRST, ONCE,
@@ -64,7 +64,7 @@ SHARED, CHOICE, GROUP, SINCE, STOP, BACKOFF, OLD_PARSE, OLD_REFUSED (`test_game_
 world (`build/fake.so`, its info log recorded and shown in `mod_status` as `notices_shown`) in a group config
 against the built `openstrand-server` named North with members' builds only, the test uploading as the player's game: nothing
 for what was there before; a held ladder and a held cairn told once each in the words above; nothing for another
-player's upload; after the owner made him a member and accepted the ladder with the server stopped and started again,
+player's upload; after the owner made them a member and accepted the ladder with the server stopped and started again,
 "Your ladder is now shared on North." and nothing again for the cairn; nothing for an upload shared at once; and
 without `strand_notices` no line and no read of the server; with `offer_strand` alone, the server's yes and then the
 player's no (changed through the launcher's API) read, and no line about a held ladder. Three mutant builds must fail

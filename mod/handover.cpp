@@ -332,7 +332,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
                 if(now-o.sentAt>mod::activeTimers().handoverRemoveWaitMs){o.phase=Phase::Done;note("HANDOVER "+o.id+": void, and the item never left the porter");}
                 break;}
             Act a;a.kind=Act::Drop;a.hash=o.hash;a.id=o.id;pending_.act.push_back(a);++counts_.restored;o.phase=Phase::Done;
-            line(who(o.taker)+u" did not take it in time: the cargo is back at your feet.");note("HANDOVER "+o.id+": void after removal, item set down at his feet");break;}
+            line(who(o.taker)+u" did not take it in time: the cargo is back at your feet.");note("HANDOVER "+o.id+": void after removal, item set down at their feet");break;}
         default:break;}
         if(o.phase==Phase::Done)it=out_.erase(it);else ++it;}
     for(auto it=in_.begin();it!=in_.end();){
@@ -345,10 +345,10 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
         case Phase::Giving:
             if(!i.sentAt){
                 i.before.clear();for(auto& r:records)if(r.hash==i.hash)i.before.insert(r.index);
-                // Set down at his feet, an ordinary crate he picks up (E): the game's give made the item somewhere off the
+                // Set down at their feet, an ordinary crate he picks up (E): the game's give made the item somewhere off the
                 // porter in a late save (live, 2026-11-21), and a give that lands elsewhere cannot be told from one that worked.
                 Act a;a.kind=Act::Drop;a.hash=i.hash;a.id=i.id;pending_.act.push_back(a);i.sentAt=now;i.phase=Phase::Dropping;
-                line(who(i.from)+u"'s cargo is at your feet: pick it up.");note("HANDOVER "+i.id+": setting item "+std::to_string(i.hash)+" down at his feet");break;}
+                line(who(i.from)+u"'s cargo is at your feet: pick it up.");note("HANDOVER "+i.id+": setting item "+std::to_string(i.hash)+" down at their feet");break;}
             [[fallthrough]];
         case Phase::Dropping:{
             bool made=false;for(auto& r:records)made=made||(r.hash==i.hash&&!i.before.count(r.index));
@@ -358,7 +358,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             if(made){Say s;s.op=Op::Received;s.id=i.id;send(s);i.phase=Phase::Receiving;i.sentAt=now;note("HANDOVER "+i.id+": the item is here, received");}
             else if(now-i.sentAt>mod::activeTimers().handoverGiveWaitMs){
                 if(i.phase==Phase::Giving){Act a;a.kind=Act::Drop;a.hash=i.hash;a.id=i.id;pending_.act.push_back(a);i.phase=Phase::Dropping;i.sentAt=now;++counts_.dropped;
-                    note("HANDOVER "+i.id+": nothing made on the porter, set down at his feet");}
+                    note("HANDOVER "+i.id+": nothing made on the porter, set down at their feet");}
                 else{i.phase=Phase::Stuck;line(u"Could not take "+who(i.from)+u"'s cargo now: it waits for you on the server.");note("HANDOVER "+i.id+": nothing made, left on the server");}}
             break;}
         default:break;}

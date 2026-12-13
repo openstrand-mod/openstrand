@@ -72,11 +72,11 @@ The other two action types also reuse existing paths:
 
 `goto X Y Z` (Teleport to X Y Z, Teleport by metres) is the game's player teleport with its ground placement, which
 probes only 2 m above and below the asked spot. In a live run, 10 m north along a distribution centre's floor put the
-porter on its roof, 19.3 m up: something after the placement lifted him. So for 3 s after a `goto` the mod watches
-him: found more than 2.5 m above the asked height and within 3 m of the asked spot, he is put exactly at the asked spot
+porter on its roof, 19.3 m up: something after the placement lifted them. So for 3 s after a `goto` the mod watches
+them: found more than 2.5 m above the asked height and within 3 m of the asked spot, they are put exactly at the asked spot
 once with the teleport without placement, and the log says `RIDE goto: lifted N m above the asked height; put at the
 asked height`. The mod has no longer ground probe, so the asked height is the reference: Teleport by metres asks for the
-porter's own height plus "up". Asked inside a hill, the game pushes him up again and he stays on the hill. `place X Y Z
+porter's own height plus "up". Asked inside a hill, the game pushes them up again and they stay on the hill. `place X Y Z
 H` is always exact (no placement).
 
 ## Inventory
@@ -273,7 +273,7 @@ matching NameCode. Five seconds between requests, at most 20 tracked ground crat
 ### Vehicles
 
 `vehicles.truck` and `vehicles.bike` take X Y Z in game axes (z up); in the menu: metres ahead of the porter's facing,
-to his right, up (default 8 0 1; facing unreadable: ahead is north). They require `puppet_probe` (off by default),
+to their right, up (default 8 0 1; facing unreadable: ahead is north). They require `puppet_probe` (off by default),
 in addition to the debug execution gate. They make an actor-backed online-vehicle request through `parked::nativeApi`:
 four requests per porter and world, no automatic retries; the vehicle faces the way the porter faces.
 
@@ -457,7 +457,7 @@ resource (`actor+0xf0`) is still null after the request is released at once and 
 For a titan, `path=` says what happens to the titan path the titan walks along (see [How a titan picks where to
 go](../../mod/game_offsets.md#how-a-titan-picks-where-to-go-2026-11-24-static)): `move` (the default) moves its nodes
 with the territory, `keep` leaves them where the game has them, `toward` lays them on a straight line from 30 m behind
-the point through the porter's place at the command to at least 60 m past him (the job driver's choice). The titan walks
+the point through the porter's place at the command to at least 60 m past them (the job driver's choice). The titan walks
 along the path towards the porter's nearest path point and does not set off while that point is within 15 m of it,
 so with `move` a porter standing east or west of the point is never approached. `hold` leaves the titan path where it
 is and gives this fight's titan a path of its own, a ring of 2 m around its point, as soon as its entity exists (see
@@ -569,9 +569,9 @@ outside a settled world (`GODMODE refused: ...`). Not in the menu.
 | `godmode` or `godmode state` | Logs the state: flags held, blood, god mode, how often the game cleared a flag, refills, drag releases |
 
 While on, blood below its maximum is set back to it (backup); a catch by any catcher (a titan's grab, the whale, a BT
-catcher) is ended through the porter's caught state's own exit, so the catcher no longer holds him, cannot annihilate
-him and keeps fighting (except a placed ghost's: its fight is the catch, so it is kept, and the patched eat event keeps him alive); while on, the catcher's eat event is patched (lab only, the exact original bytes checked,
-put back at off) to its "holds nobody" branch, so a catch still held in that frame cannot annihilate him either; a BT drag in its struggle phase is let go at its release threshold. It switches off at a
+catcher) is ended through the porter's caught state's own exit, so the catcher no longer holds them, cannot annihilate
+them and keeps fighting (except a placed ghost's: its fight is the catch, so it is kept, and the patched eat event keeps them alive); while on, the catcher's eat event is patched (lab only, the exact original bytes checked,
+put back at off) to its "holds nobody" branch, so a catch still held in that frame cannot annihilate them either; a BT drag in its struggle phase is let go at its release threshold. It switches off at a
 world change (a load, another porter), not at an Annihilation or Game Over screen; the config key `lab_godmode` switches it on in every settled world instead. The
 status JSON carries `godmode` (`on`, `flags`, `blood`, `full`, `god`, `reasserts`, `refills`, `releases`,
 `catches_ended`, `eat_patched`, `annihilations`, `deaths`, `last_off`); an Annihilation logs which path asked it.
@@ -633,7 +633,7 @@ starting with `PROMPT`; every line ends with the stamp. The mod keeps at most 16
 
 | Command | What it does |
 |---|---|
-| `prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z \| body N] [angle DEG]` | Registers record ID (1 to 4294967295, never `0x265fb434`: the game's own cargo registration, which faults without a cargo object). SLOT (record `+0x48`) is the pad-action slot, 0 to `0x49` (3 `Action`, 2 `Access`, 9 `Sprint`, `0xa` `Pickup`): it chooses the bound key, not the text. LABEL (record `+0x4c`) is the localized label the game translates through its table: 0 to `0xe8` except `0xbc` (9 `Transfer`, `0x12` `Carry`, `0x23` `UsrLocation`, `0x28` `SendLike`; 0 draws no row). ARG5 is the mission-notification id sent when the prompt completes; FLAG (0 or 1) is the availability byte, 1 for an enabled prompt. A slot or label outside those ranges is refused (the game indexes its tables unchecked). The place is game axes (z up); `body N` is the N-th drawn other player (from 0, in the order of the player list) at chest height (1.2 m above his feet); without a place the record goes to body 0. DEG (1 to 180, default 45) is the cone the porter must face it within: the mod writes it, as radians, into the record the game's list holds for the id, at `+0x50` (the limit the selector tests), after the registration and again after every move; the copied input angle at `+0x40` is not read by the selector and stays at 45 degrees. A cone that cannot be written (the record is not found, or its memory is not writable) unregisters the record and refuses. The input block is 0x40 bytes: three f64 place at `+0x00`, zero `+0x18..+0x37`, the angle as an f32 in radians at `+0x38`; the mod keeps it until the record is cleared. The line reads the list back and refuses when the game did not take the id. |
+| `prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z \| body N] [angle DEG]` | Registers record ID (1 to 4294967295, never `0x265fb434`: the game's own cargo registration, which faults without a cargo object). SLOT (record `+0x48`) is the pad-action slot, 0 to `0x49` (3 `Action`, 2 `Access`, 9 `Sprint`, `0xa` `Pickup`): it chooses the bound key, not the text. LABEL (record `+0x4c`) is the localized label the game translates through its table: 0 to `0xe8` except `0xbc` (9 `Transfer`, `0x12` `Carry`, `0x23` `UsrLocation`, `0x28` `SendLike`; 0 draws no row). ARG5 is the mission-notification id sent when the prompt completes; FLAG (0 or 1) is the availability byte, 1 for an enabled prompt. A slot or label outside those ranges is refused (the game indexes its tables unchecked). The place is game axes (z up); `body N` is the N-th drawn other player (from 0, in the order of the player list) at chest height (1.2 m above their feet); without a place the record goes to body 0. DEG (1 to 180, default 45) is the cone the porter must face it within: the mod writes it, as radians, into the record the game's list holds for the id, at `+0x50` (the limit the selector tests), after the registration and again after every move; the copied input angle at `+0x40` is not read by the selector and stays at 45 degrees. A cone that cannot be written (the record is not found, or its memory is not writable) unregisters the record and refuses. The input block is 0x40 bytes: three f64 place at `+0x00`, zero `+0x18..+0x37`, the angle as an f32 in radians at `+0x38`; the mod keeps it until the record is cleared. The line reads the list back and refuses when the game did not take the id. |
 | `prompt at ID X Y Z \| body N` | Moves a record of the mod's: the game has no move export, so it is unregistered and registered again with the same label, arguments and cone. |
 | `prompt clear ID` / `prompt clear all` | Unregisters one record or all of the mod's own. |
 | `prompt dump` | Logs the game's list (count, then up to 32 records: id, place, the copied angle (`+0x40`) and the limit (`+0x50`), slot (`+0x48`), label (`+0x4c`), `+0x55`, `+0x58`; the mod's are marked) and, when the player-action object is reached (porter, `+0x5460` controller, `+0x54a0` player state, `+0x828`, each by its vtable), the selected record pointer (`+0xbc8`, with its list index), the slot (`+0xbd0`), the internal action number (`+0xbd4`) and the selection counter (`+0xbf0`). When the object cannot be reached the line says why and the list is all. |

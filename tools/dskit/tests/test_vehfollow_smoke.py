@@ -178,13 +178,13 @@ class Lines(unittest.TestCase):
 
     def test_parked_and_server_line_parsers(self):
         host_log = (
-            'PARKED this porter left his vehicle: told to the server\n'
+            'PARKED this porter left their vehicle: told to the server\n'
             'PARKED left vehicle 12345 is y7a on the server\n'
             'PARKED left vehicle 99999 is ydrive-201 on the server\n'
             'PARKED left vehicle 67890 is y8b on the server\n'
         )
         self.assertEqual(smoke.parked_left_ids(host_log), ['y7a', 'y8b'])
-        self.assertTrue(smoke.parked_display_hidden('VEHICLES player 201: his parked vehicle stands here for real, the display goes'))
+        self.assertTrue(smoke.parked_display_hidden('VEHICLES player 201: their parked vehicle stands here for real, the display goes'))
         self.assertFalse(smoke.parked_display_hidden('VEHICLES on'))
         self.assertTrue(smoke.server_parked_event('vehicle y8b left by Host Sam\n', 'y8b'))
         self.assertFalse(smoke.server_parked_event('vehicle y8b left by Host Sam\n', 'y7a'))

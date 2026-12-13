@@ -72,7 +72,7 @@ def off(library,world):
             server.stop()
 
 def offered(library,world):
-    """offer_strand without strand_notices (chat on, so the info log is in use): the server's word on his older strand is read, nothing told."""
+    """offer_strand without strand_notices (chat on, so the info log is in use): the server's word on their older strand is read, nothing told."""
     with tempfile.TemporaryDirectory() as folder:
         port=free_port();server=Server(world,folder,port,'--policy-set','build=members');game=None
         try:

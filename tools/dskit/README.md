@@ -553,7 +553,7 @@ Technical facts about the game and the kit that cost a run each.
 - Walking runs write autosaves into the copy and move its start: `dskit savebase.py status`, and
   `dskit savebase.py s0 ep1` puts a baseline back (regressions do this themselves).
 - A porter standing inside an enemy camp is attacked and wakes at the nearest knot: stand 60 m or more away. An idle
-  porter sits down to rest after a few minutes; `tap C` stands him up, but a C for a standing porter crouches him.
+  porter sits down to rest after a few minutes; `tap C` stands them up, but a C for a standing porter crouches them.
 - `openstrand-server` keeps one session per player: the game's own sign-in ends the session a smoke obtained for that
   account before launch. A smoke that calls the server as a game's player reads the current token from the server's
   `world.json`.

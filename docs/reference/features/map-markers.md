@@ -8,10 +8,10 @@ shared](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Con
 
 Configuration: `group_markers` (off by default; the server's rule `map`).
 
-In group play the pins each player puts on his game's map appear on the other players' maps, labelled "Ann's marker", and
-go when he removes them. With `"group_markers": true`, `online_server` and `strand_token` in a group config (`groupmarkers.h`):
+In group play the pins each player puts on their game's map appear on the other players' maps, labelled "Ann's marker", and
+go when they remove them. With `"group_markers": true`, `online_server` and `strand_token` in a group config (`groupmarkers.h`):
 
-- **His own pins.** About once a second, in the world only, the mod reads the game's 50 user-marker records (the pool the
+- **Their own pins.** About once a second, in the world only, the mod reads the game's 50 user-marker records (the pool the
   map menu's "place marker" writes: five groups of ten points, a group one pin or a route; `marker.h`), read only. The
   pins in use are said whole to the server (`POST .../coop/pins` with
   the notice token; [Map markers shared](../server-api.md#chat-map-pins-travel-board-colours-and-statistics)) when they change, at most once a second, and the same set
@@ -35,10 +35,10 @@ Log lines: `PINS on: ...`, `PINS own: N`, `PINS shown: N of P players (server on
 `PINS unavailable: ...`. `mod_status` has `group_markers` (`ready`, `hooked`, `on`, `own`, `reads`, `said`, `refused`,
 `shown`, `players`). The lab's `puppet.pins` takes, each with the run stamp, `kind N` (another of the map's icon kinds for
 the pins), `place X Y Z GROUP POINT` (a pin of this player's own, game axes, with the game's own set routine: the call the
-map menu makes; its signature is checked first, beside the game) and `remove GROUP` (his pins of that group, one at a
+map menu makes; its signature is checked first, beside the game) and `remove GROUP` (their pins of that group, one at a
 time with the game's own remove), so a test needs no hand on the map. The launcher writes it when it is chosen on Group settings (with the notice token).
 
-Tests: `groupmarkers_test.cpp` (which records are his pins, their map, when the set is said, the answer on the map, the
+Tests: `groupmarkers_test.cpp` (which records are their pins, their map, when the set is said, the answer on the map, the
 labels, the ids, the link with a refused post and a server gone) and eleven mutants (`GROUPMARKERS_PARTIAL`, `_UNUSED`,
 `_STAMPED`, `_AREA`, `_REFRESH`, `_GAP`, `_SPLIT`, `_IDS`, `_OFF`, `_MANY`, `_STUCK`); the config rule in `unit.cpp`
 (`CONFIG_GROUP_MARKERS`); `test_group_markers.py`: two fake-world games through the real `openstrand-server`: Ann's three pins

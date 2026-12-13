@@ -46,7 +46,7 @@ riding pose without a vehicle.
 Nothing that changes the world exists for others: no cargo put down or picked up, structures, enemies, orders,
 story, time or rain, vehicles or carts, no map pin and no notices. The one exception, opt-in, is a catcher fight one game owns and others visit ([Fights with visitors](fights.md#fights-with-visitors)). What is only shown can be turned on: the gear each
 player wears and the cases each player carries (`others_gear`, `others_carry`, the next section). Otherwise what this
-porter sends them is his pose, his name and his animation controls (not what he holds, his wheels or his carts). With `others` at 0,
+porter sends them is their pose, their name and their animation controls (not what they hold, their wheels or their carts). With `others` at 0,
 or with no relay configured, no body exists and nothing is sent.
 
 ## The broadcast mode
@@ -58,11 +58,11 @@ version 2: `core/broadcast.h` and `core/broadcast_client.h`; the server's side i
 per player: `Crowd` (`crowd.h`) holds one `ds::broadcast::Client`, which publishes this porter's pose and animation
 controls once a tick to the server, and the server copies every update to each player near (every update within its
 full distance, fewer beyond it, animation only within its animation distance), several players' updates to one
-datagram, on the server's clock. What a player only shows of himself is state the server keeps, one blob per kind:
+datagram, on the server's clock. What a player only shows of themselves is state the server keeps, one blob per kind:
 the name, the worn set, the carry summary and the carried cases' places, each blob one complete output of the same
 senders (`nametag.h`, `gear.h` WornSender, `carry_visual.h` Sender, `carry_place.h` Sender), its
 events written as the core's CARGO fields (`crowd.h` has the layout). The server hands it to a player who comes
-near, to everybody near when it changes, and again to one who sees he missed a version.
+near, to everybody near when it changes, and again to one who sees they missed a version.
 
 `Crowd` is an `others::Players` (`others.h` holds the bodies, labels, wearers and carriers). It handles: the most players (`others`), who is taken when that many are near and who waits, the
 accepted kinds (the name always, gear with `others_gear`, carried cases and places with `others_carry`; blobs of a kind
@@ -70,9 +70,9 @@ that is off are dropped and counted in `dropped_events`), what this porter sends
 setting; the controls only), a blob shown only on its own player's body, a hidden body for a player who is stale, in a
 private room or cutscene, or while this game is in a game event or loading. Further:
 
-- a player is connected while his presence arrives (a sample taken within the last 3 s; standing still he is sent
+- a player is connected while their presence arrives (a sample taken within the last 3 s; standing still they are sent
   twice a second); there is no handshake and no session number;
-- what a player carried is forgotten when he goes quiet and taken again from the server's copy when he is heard again
+- what a player carried is forgotten when they go quiet and taken again from the server's copy when they are heard again
   (nothing is resent: the server holds it); worn gear and the name stay;
 - a blob is taken only whole: every event of its kind's type, and the kind's receiver completing its set exactly
   at the last event; anything else is refused and counted as malformed;
@@ -81,15 +81,15 @@ private room or cutscene, or while this game is in a game event or loading. Furt
   one teleport in five seconds) is made per source by the client, and the source of every update is the server's own
   record of who sent it.
 
-The server shows a player at most a number of the players near him (its `near_cap`, 32 on a friends server and 16 on
-a public one; [How many players one player sees](../server-api.md#near-cap-selection-and-viewer-choice)): his friends first, then the nearest, kept while
-they stay about as near. Those are the players his roster has, and nothing of the others near reaches the game, so the
+The server shows a player at most a number of the players near them (its `near_cap`, 32 on a friends server and 16 on
+a public one; [How many players one player sees](../server-api.md#near-cap-selection-and-viewer-choice)): their friends first, then the nearest, kept while
+they stay about as near. Those are the players their roster has, and nothing of the others near reaches the game, so the
 mod's own `others` (at most 32) chooses among what the server sends. `"show_others": "friends"` or `"nobody"` asks the
 server for fewer (the launcher's choice on the server comes first). Built and tested without a game (2026-11-17).
 
 Players of a linked server ([Presence across linked servers](../../hosting/openstrand-link.md#presence-across-linked-servers)) arrive as ordinary broadcast
-players and need nothing here: the server gives each an id of its own, keeps his build, and puts his home server
-into his name state (`Bea · north`, at most 24 characters), so his label shows it. Built and tested without a game
+players and need nothing here: the server gives each an id of its own, keeps their build, and puts their home server
+into their name state (`Bea · north`, at most 24 characters), so their label shows it. Built and tested without a game
 (2026-11-17), with `coop-swarm` stand-ins on two linked servers; no game has seen one. Their pings and likes (when
 both servers' link says `--link-signals yes`) and the world events of their server (`--link-events-*`) arrive the same
 way, through the relay and `…/coop/events`, and need no setting in `mod.json` either ([Pings and
@@ -131,14 +131,14 @@ draws the carried cases of the N nearest other players.
   dropped and counted in `dropped_events`. Accepted from others, exactly:
   10 always; 7 with `others_gear`; 6 and 16 with `others_carry`. Never: cargo put down or picked up, structures,
   enemies, orders, vehicles, story, the cart's cases (18), the outfit, likes, or any other type. What a player
-  carried is forgotten when he goes quiet (it is taken again from the server's copy when he is heard again); what a player wears stays until a
+  carried is forgotten when they go quiet (it is taken again from the server's copy when they are heard again); what a player wears stays until a
   new set arrives.
 - **Gear (`gear.h`, `Mirrors`).** One `Mirror` per body in a keyed set, by the player's id, sharing one injected `Api` as the name labels share
   `nametag::Tags`. Per body: copies made from this porter's matching pieces only after the body exists and its place can
   be read, hidden whenever the body is hidden (a stale player, a private room, a game event here), removed when the
-  player leaves, forgotten (never touched) when the world is replaced. Another player has a save of his own, so
-  nothing is made for him until his set has arrived. When a
-  player leaves, his copies are removed one tick before his body (`others::undress`). The game is asked for at most 2
+  player leaves, forgotten (never touched) when the world is replaced. Another player has a save of their own, so
+  nothing is made for them until their set has arrived. When a
+  player leaves, their copies are removed one tick before their body (`others::undress`). The game is asked for at most 2
   new copies a game-thread tick over all bodies (30 players arriving at once once held the game
   thread for 5 s before bodies were made one a tick), and this porter's gear is read about once a second for all
   other bodies together instead of once per body.
@@ -168,7 +168,7 @@ so a crowd of stand-ins all carry something; each case is one mesh, at most 2 ma
 
 #### A weapon in a stand-in's hand (lab)
 
-With `--weapon` the set also names a weapon (`@weapon` and an ordinal). A game with `others_weapon` hangs a copy of one of its own porter's weapon entities (the ordinal modulo how many he has; none: a
+With `--weapon` the set also names a weapon (`@weapon` and an ordinal). A game with `others_weapon` hangs a copy of one of its own porter's weapon entities (the ordinal modulo how many they have; none: a
 `GEAR a player shows a weapon, and this porter has none to copy it from` line) on the body: `hand` at `HLP_R_Hand`,
 `holster` where the porter's own weapon hangs, or any helper `HLP_...`. The lab command `weapon hand|holster|HLP_...
 <stamp>` in `puppet.gear` moves it while the game runs (only the weapon's copy is replaced). The copy is one of the
@@ -270,7 +270,7 @@ and its children) and `SkinnedModel_ExportedSetPBDMaxDistanceMultiplier` (0x239f
 entity+0xb8; the value at +0x384), used only after their first bytes matched once per image; otherwise the log says
 `PERF body rate, shadow and cloth calls unavailable` and far bodies keep both. A body hidden for its distance is a far
 player on the HUD (`player_hud`): only the bodies that are drawn keep the HUD's marker away. Hiding is off by default
-because the HUD markers already show far players and a hidden body's player still sends his updates. 0 turns either
+because the HUD markers already show far players and a hidden body's player still sends their updates. 0 turns either
 off; both are 0..10000. The log says `BODIES N, beyond 30 m without shadow and cloth R, hidden beyond 0 m H` when the
 numbers change (at most every 10 s).
 

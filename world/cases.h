@@ -440,7 +440,7 @@ private:
         if(!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||(c.where!="ground"&&c.where!="porter"))return error(400,"case");
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
 #ifndef MUTANT_CASES_WORLD_PER_PLAYER_UNCAPPED
-        if(worldMade(me)>=WorldPerPlayer){warn(1,"world cargo: one player claimed the most generated, map and MULE cases a server keeps for one; his further claims are refused");return error(429,"caps");}
+        if(worldMade(me)>=WorldPerPlayer){warn(1,"world cargo: one player claimed the most generated, map and MULE cases a server keeps for one; their further claims are refused");return error(429,"caps");}
 #endif
         if(c.where=="porter"){c.holder=me;seen_[me]=now;}c.made=now;touch(c,now);cases_[id]=c;return done(c);
     }
@@ -476,7 +476,7 @@ private:
         if(!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||c.where!="porter")return error(400,"case");
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
 #ifndef MUTANT_CASES_WORLD_PER_PLAYER_UNCAPPED
-        if(worldMade(me)>=WorldPerPlayer){warn(1,"world cargo: one player claimed the most generated, map and MULE cases a server keeps for one; his further claims are refused");return error(429,"caps");}
+        if(worldMade(me)>=WorldPerPlayer){warn(1,"world cargo: one player claimed the most generated, map and MULE cases a server keeps for one; their further claims are refused");return error(429,"caps");}
 #endif
 #ifndef MUTANT_CASES_MULES_UNBOUNDED
         if(it==mules_.end()&&mules_.size()>=MulesMax){warn(2,"world cargo: the server keeps no more MULE round counters; claims for a new MULE are refused");return error(429,"caps");}

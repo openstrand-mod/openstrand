@@ -75,11 +75,11 @@ run with a real game: hash the real save folders before and after the run; they 
 each says HELLO, walks a circle around a given point and runs the real broadcast client with this mod's wire identity
 and posts its name as the mod does (`--mode broadcast`, the only mode; `--mode pairs` was removed in 0.3.5). Each second
 it prints the datagrams and bytes each stand-in received and sent on average and how many players it heard from. With `--replay FILE [--with-animation]` the stand-ins walk their circle
-at the speed of a recorded player and send his recorded animation samples (a presence log made with the lab option
+at the speed of a recorded player and send their recorded animation samples (a presence log made with the lab option
 `record_animation`), each stand-in a share of the recording further on, so a
 game shows many differently animated Sams instead of gliding ones; that has not been run against a game. The
 stand-ins also read the animation frames a game sends them and count them. With `--names` (broadcast) it prints at the
-end every player near a stand-in with the name he shows, read from his name state as `Crowd` reads it. Usage and what it prints:
+end every player near a stand-in with the name they show, read from their name state as `Crowd` reads it. Usage and what it prints:
 [verification/server.md](../verification/server.md#stand-in-swarm-tool-coop-swarm); every option is in the comment at the top of
 `swarm.cpp`. `world`'s `make test` runs it against the built server. The pure parts (`CircleWalker`,
 `AnimationCursor`, `controlsOnly`, `fromWireLong` in `walk.h`) are pinned by `walk_test.cpp` with the mutants
@@ -256,7 +256,7 @@ bad field refused (a status above 11 among them), and an owner and a visitor dri
 version, another fight's state, another visitor's report and an older version not taken by a visitor, a visit ended by
 the owner, by a refusal and by silence); bug marks: MARK and MARKED byte for byte, mark 0, player 0, a reserved byte
 and a longer datagram refused, the player's side sending nothing offline, one in 2 s and 30 an hour, then one more an
-hour after the first, and taking a MARKED only from a player in the roster, with his name, at most 64 kept; pings and
+hour after the first, and taking a MARKED only from a player in the roster, with their name, at most 64 kept; pings and
 likes: SIGNAL and SIGNALLED byte for byte, serial 0, player 0, kind 0 and 3, a ping naming somebody, a like naming nobody
 or its sender, a reserved byte, a place beyond 100 km and a longer datagram refused, the player's side sending nothing
 offline or invalid, one in 500 ms and 20 a minute, then one more a minute after the first, and taking a SIGNALLED only
@@ -432,16 +432,16 @@ documents refused), the rules in words with what the owner changed, choices kept
 own settings, and the join against answers given in the test: the rules read and the choices sent, remembered choices
 with given ones over them, a full server, no account, an older server (joined), a wrong key, no answer, an unreadable
 answer and a server error (not joined); the strand view's rows, offer, withdraw and a refusal in the server's words;
-the friend list and the choice of whom he sees read and changed (the bodies sent, a refusal in the server's words, a
+the friend list and the choice of whom they see read and changed (the bodies sent, a refusal in the server's words, a
 choice that is none not read, an older server) and short keys as typed.
 `test_group.py` does it on real sockets: the group server started with the host's rules (public), the joiner's
-choices read, remembered and sent for the account his game signs in as and found on the server, his object listed as
-held by the rules, his offer refused in the server's words, the host's account refused his object, his withdrawal;
+choices read, remembered and sent for the account their game signs in as and found on the server, their object listed as
+held by the rules, their offer refused in the server's words, the host's account refused their object, their withdrawal;
 then a wrong key, nobody listening and a full solo world (not joined), and a small HTTP server standing in for a
 openstrand-server from before the API (joined, said so). Mutants: `STRAND_ACCOUNT` (a joiner on the host's PC acts as the
 host's account), `STRAND_PARSE`, `STRAND_WRONG_KEY` (a server without the key taken for an older one),
 `STRAND_OLD_SERVER` (an older server refused), `STRAND_SEND_FAIL` (the game started though the choices were refused),
-`STRAND_FRIENDS_READ` (a choice of whom he sees that is none taken from the server's answer), `STRAND_DEFAULTS` (fixed choices instead of the server's), `STRAND_PER_SERVER` (one server's choices for another),
+`STRAND_FRIENDS_READ` (a choice of whom they see that is none taken from the server's answer), `STRAND_DEFAULTS` (fixed choices instead of the server's), `STRAND_PER_SERVER` (one server's choices for another),
 `STRAND_SETTINGS_KEEP` (saving the settings drops the choices); `GROUP_KEY`, `GROUP_NO_RELAY`, `GROUP_SAME_PC`,
 `GROUP_POLICY`, `STRAND_ACCOUNT`, `STRAND_WRONG_KEY`, `STRAND_OLD_SERVER` and `STRAND_SEND_FAIL` must also fail the
 socket test. `test_group.py` runs the public rules with `identity=none`.
@@ -467,10 +467,10 @@ the launcher's side as its `--dev-direct --dev-start --group-host`/`--group-join
 `openstrand-server` on loopback with the command line made for public rules: the host's key given as the owner's; the host's
 and a joiner's game given tickets, tokens and the relay ids of their keys, and signed in with them as two players;
 `/k/NAME`, a key's name, a Steam ticket and a made-up ticket refused; unsigned calls, a call sent twice, changed after
-signing, or signed by another key refused, his own taken; the owner's calls with the host's key only, the rules
+signing, or signed by another key refused, their own taken; the owner's calls with the host's key only, the rules
 changed on the running server; the joiner's friend list as the Who I see window changes it (the host added by the
-short form of his key, with `friends`), read back, another key's own list empty and his refused to another key; and the
-relay answering the joiner's token for his id only, never the group's key.
+short form of their key, with `friends`), read back, another key's own list empty and their refused to another key; and the
+relay answering the joiner's token for their id only, never the group's key.
 `GROUP_TICKET`, `GROUP_RELAY_TOKEN`, `STRAND_SIGN` and `KEYS_KEEP` must also fail it.
 
 The strand options in group play: `core_test.cpp` checks that the host's and a joiner's config have `build_received`
@@ -480,11 +480,11 @@ tokens of the built `openstrand-server`. Mutants: `GROUP_BUILD_RECEIVED` (the co
 (on whatever the setting says), `GROUP_OFFER_STRAND` (the config leaves it out); `GROUP_BUILD_RECEIVED` and
 `GROUP_OFFER_STRAND` must also fail `test_identity.py`.
 
-Server owner (`owner.h`): `core_test.cpp` checks who sees the window (the host with the key he gave the server; not
+Server owner (`owner.h`): `core_test.cpp` checks who sees the window (the host with the key they gave the server; not
 another key, a joiner, a two-player session or a host without an owner key), and the owner's calls against a stand-in
 server that checks every signature as the server does, with its clock 1000 s ahead and no player keys (Friends): every
-call signed by the key on the server's clock; the players' and the queue's rows; rejecting all of one player (his that
-wait for the owner, not what waits for his answer, nobody else's); member, removal, accept one, accept all of a player,
+call signed by the key on the server's clock; the players' and the queue's rows; rejecting all of one player (their that
+wait for the owner, not what waits for their answer, nobody else's); member, removal, accept one, accept all of a player,
 the rules (a preset and two settings); five actions that are none (nothing sent); the report; a refusal in the
 server's words and nothing refused reported as done; no key; an older server; seven lists that are refused; the
 removal question under `stay` and `go` (what each means, nothing stays, not a ban); a rule's row. Mutants:
@@ -495,9 +495,9 @@ question without what withdrawal means and that it is no ban), `OWNER_HOST_ONLY`
 (`owner::run`) against the built `openstrand-server` on loopback, started with the command line made for public rules and the
 host's key as the owner's: two joiners sign in with their tickets and build (held: members only); the list with keys
 short, counts and what waits with builder, kind and area; a joiner's key refused as the owner; a member made, all of
-his accepted, all of the other's rejected and not his, one object accepted, a like counted; a rule changed on the
+their accepted, all of the other's rejected and not their, one object accepted, a like counted; a rule changed on the
 running server with the server's words and the preset's value, a value that is none refused; all of a player's
-objects removed with his account kept; an owner call sent twice (the same nonce) refused, and one signed by a joiner.
+objects removed with their account kept; an owner call sent twice (the same nonce) refused, and one signed by a joiner.
 `OWNER_UNSIGNED`, `OWNER_REJECT_ALL` and `OWNER_REFUSAL` must also fail it.
 
 The kit's portable suites are vendored and reused (20,000 invite and 10,000
@@ -535,7 +535,7 @@ See the [directory API](../reference/server-directory.md) and [hosting guide](..
 
 Collections: `collection_test.cpp` (the DSK string and its fuzzer, under the sanitizers), `collections_test.cpp` (the
 two calls, the policy, the transform, the spot), `relay_test.cpp` and `broadcast_test.cpp` (the spot the relay
-reports), `test_collections.py` (the built server, stand-in games, the importer's game handed his imports as another
+reports), `test_collections.py` (the built server, stand-in games, the importer's game handed their imports as another
 builder's, `lookup` naming "Name · collection"; a `MUTANT_COLLECTION_CREATOR_SELF` build must fail it). Twenty-two
 mutants; the list is in [Tests](../verification/tools.md#collections).
 
@@ -557,7 +557,7 @@ withdrawal), a held one whose builder is to be asked first, waiting objects that
 that do not; one player; the builder's id and name on every object;
 `offer_builds` no, ask with its answer, and the server's default; kept objects that do not use up the number a
 player asks for; review, accept, reject, a whole player, never; withdrawal with stay and with go, a remnant nobody
-changes and whose likes reach nobody, keeping its name after its builder renamed himself; the owner removing a
+changes and whose likes reach nobody, keeping its name after its builder renamed themselves; the owner removing a
 player and one of two builders from the same linked server; exports and link pages with nothing kept or waiting;
 the saved world, a world file from before the policy, and eleven files that are refused). Eighteen mutants must fail
 it (`POLICY_PLAYERS`, `POLICY_BUILD_NOBODY`, `POLICY_BUILD_MEMBERS`, `POLICY_LIMIT`, `POLICY_ASK`, `POLICY_REVIEW`,
@@ -583,18 +583,18 @@ restored world after a newer object came, a world file without picks, five that 
 last 128 are kept). Nine mutants must fail it (`CURATE_OWN`, `CURATE_UNSHARED`, `CURATE_ORDER`, `CURATE_COUNTS`,
 `CURATE_UNSTABLE`, `CURATE_BUILDER_CAP`, `CURATE_SPREAD`, `CURATE_SAVE_LOST`, `CURATE_UNBOUNDED`). `test_server.py`
 builds 16 cairns on a 4 m grid and, a second later, two far away on a server on loopback: asked for three, the other
-player gets the two newer ones and one of the grid, at least 20 m apart; two newer ones still do not change his
+player gets the two newer ones and one of the grid, at least 20 m apart; two newer ones still do not change their
 answer, nor does a restart (the picks are in the world file); after one of the three is removed the other two stay and
 the newest takes its place.
 Roads paved together: `highway_test.cpp` (two players' contributions added up per paver and resource for a third,
 the most first among the contributors; each player's own apart from `n`; a total that grows; only the asked pavers and
 resources; fifteen bodies of `devoteHighwayResources` and seven of `getHighwayResources` refused with nothing changed,
 one of them with a good entry before the bad one; a call without a session; 1024 pairs of paver and resource and the
-next one refused while an old one still grows, and a total capped at 10^9; under offer_builds no and ask, his yes over
-the server's no, accept_offers review and never, build nobody and members (no member, member), and his no and yes
-again for what he put in before; likes to two contributors counted, to himself, to a player who put nothing in, to an
+next one refused while an old one still grows, and a total capped at 10^9; under offer_builds no and ask, their yes over
+the server's no, accept_offers review and never, build nobody and members (no member, member), and their no and yes
+again for what they put in before; likes to two contributors counted, to themselves, to a player who put nothing in, to an
 unknown id and to a player whose contributions are not shared dropped, and seven like bodies refused; one object
-withdrawn leaving his contributions and everything withdrawn taking them and their likes, under go and stay;
+withdrawn leaving their contributions and everything withdrawn taking them and their likes, under go and stay;
 remove-player; the saved world, a world file from before, and fourteen that are refused; the kind names `sign`,
 `zipline`, `catapult`). Twelve mutants must fail it (`HIGHWAY_OWN`, `HIGHWAY_ASKED`, `HIGHWAY_RANGE`, `HIGHWAY_WHOLE`,
 `HIGHWAY_KEYS`, `HIGHWAY_CHOICE`, `HIGHWAY_REVIEW`, `HIGHWAY_BUILD`, `HIGHWAY_LIKES`, `HIGHWAY_WITHDRAW`,
@@ -604,31 +604,31 @@ and a restart keeping them, and `remove-player` on the stopped world taking them
 The launcher's API: `api_test.cpp` through the HTTP surface (the policy in words for the three presets and a changed
 setting; a key that has not signed in, made a player by its choices before its sign-in and the same player after it;
 fourteen bodies and six keys that are refused and leave the world as it was; a full world; a player's objects in every
-state with `waiting_for` and the reason a held one is held, his offer (yes and no), the owner's review, likes, a
-withdrawal with stay and with go, another player's object, an import with his builder id, and every change refused as
-a `GET`; a friend list and the choice of whom he sees set before his game signs in, read back, eleven bodies that are
+state with `waiting_for` and the reason a held one is held, their offer (yes and no), the owner's review, likes, a
+withdrawal with stay and with go, another player's object, an import with their builder id, and every change refused as
+a `GET`; a friend list and the choice of whom they see set before their game signs in, read back, eleven bodies that are
 refused and leave the world as it was, a short key nobody here has, too many friends, the list and the choice in a
 restored world and five world files that are refused, and a friend's two older cairns handed before a stranger's two
 newer ones under `order=liked`). Ten mutants must fail it (`API_METHOD`, `API_KEY`, `API_STRICT`, `API_CHOICES_MEMBER`,
 `API_CHOICES_ROOM`, `API_ALL_IMPLIED`, `API_MINE_OTHERS`, `API_MINE_IMPORTS`, `FRIENDS_SAVE_LOST`,
 `CURATE_FRIENDS_NONE`), and `FRONT_PREFIX` must fail it too. `test_server.py` calls it
-on the built server on loopback: the policy of a public server, a player's choices before his game signs in, his
-upload waiting for his answer, his offer, the other player handed nothing, a `GET` of a withdrawal refused; after the
-owner's `review --accept` and a restart, his withdrawal leaves a remnant, and the world file keeps every change.
+on the built server on loopback: the policy of a public server, a player's choices before their game signs in, their
+upload waiting for their answer, their offer, the other player handed nothing, a `GET` of a withdrawal refused; after the
+owner's `review --accept` and a restart, their withdrawal leaves a remnant, and the world file keeps every change.
 
-What the game is told: `notices_test.cpp` through the HTTP surface (a first read with every one of his objects, the
-display name and a version; then only what changed: held for a member's server, shared after he is made a member and
-the owner accepts, a remnant; nothing when nothing changed, nothing of another player's even after a change of his;
+What the game is told: `notices_test.cpp` through the HTTP surface (a first read with every one of their objects, the
+display name and a version; then only what changed: held for a member's server, shared after they are made a member and
+the owner accepts, a remnant; nothing when nothing changed, nothing of another player's even after a change of their;
 every object again for a version of another process, a later stamp or garbage; the reasons held for the limit and for
-nobody, kept for his choice, his no, the owner's review and a server that takes no offers, waiting for him and for the
-owner; the reason saved and two world files refused; an import with his builder id never listed; no token, a wrong
+nobody, kept for their choice, their no, the owner's review and a server that takes no offers, waiting for them and for the
+owner; the reason saved and two world files refused; an import with their builder id never listed; no token, a wrong
 one, one in the address, a `POST`, another path: nothing; the token as a sign-in ticket, a session and a relay token:
 refused; the token call's bodies in the wrong form and a full world; a new token ending the older; unused and idle
 expiry, a token kept good by reads, saved, taken again after a restart within the idle time, and a world file with a
 token for an unknown account refused). Ten mutants must fail it (`NOTICES_OTHERS`, `NOTICES_IMPORTS`,
 `NOTICES_TOKEN_TICKET`, `NOTICES_EXPIRY`, `NOTICES_STAMP`, `NOTICES_SINCE`, `NOTICES_KEPT_WHY`, `NOTICES_EPOCH`,
-`NOTICES_SAVE`, `TICKET_REPLACE`), and `NOTICES_OFFER_OLD` (what applies to his older strand in every answer: the
-server's no, his yes, the server's yes with his no, and his choice set back to the server's). `keys_test.cpp`: under keys the token is taken by a signed call for the signer
+`NOTICES_SAVE`, `TICKET_REPLACE`), and `NOTICES_OFFER_OLD` (what applies to their older strand in every answer: the
+server's no, their yes, the server's yes with their no, and their choice set back to the server's). `keys_test.cpp`: under keys the token is taken by a signed call for the signer
 only (`API_UNSIGNED` and `API_SIGNER_PLAYER` fail it too) and read unsigned. `test_server.py` on loopback: a token,
 a first read, a held ladder listed with its reason and nothing of another player's, the token in the address refused
 and never in `--trace`; after `player-set` and `review --accept-player` on the stopped world and a start, the ladder
@@ -641,13 +641,13 @@ and in all), seven mutants (`SIGN_NO_VERIFY`, `SIGN_REPLAY`, `SIGN_WINDOW`, `SIG
 `SIGN_NONCE_CAP`). `keys_test.cpp` through the HTTP surface and the relay with real players' sides: under keys no
 sign-in by name, Steam ticket or a key's name; a ticket for its own player, again within the grace and not after, an
 unused one that expired, a new one ending the old, another player's, a full world; a session from before keys;
-unsigned calls refused and nothing changed; a player made by his first signed call; a call for another player, sent
+unsigned calls refused and nothing changed; a player made by their first signed call; a call for another player, sent
 twice, changed, for another server, out of the window, to another address; no ticket or token under none; relay
 tokens for their id only, not the group's key, expiring unused and after the last HELLO, ending the older one, and
-real players' sides answered or not; the owner's calls with his key, another key and none (members, review, policy
+real players' sides answered or not; the owner's calls with their key, another key and none (members, review, policy
 with refused values, remove-player); the saved world with owner, tickets and tokens, a world file from before keys,
 and two that are refused; identity none as before with a key's account refused by name; a friend list set and read
-only by its player's key (unsigned, another key), a friend added by the short form of his key, the relay ids the
+only by its player's key (unsigned, another key), a friend added by the short form of their key, the relay ids the
 world gives the relay for a key's choice and friends (and nothing under identity none), four broadcast players on a
 relay as the server runs it (only the friend shown, then everyone within a `near_cap` of 1), the list in a restored
 world. Fourteen mutants must fail it (`IDENTITY_NAME_SIGN_IN`, `IDENTITY_KEY_NAME`, `IDENTITY_OLD_SESSION`,
@@ -750,18 +750,18 @@ build and another game build in one place, and a server that pins the build; FRA
 flush time; 24 players in one place. How many one player sees: ten walking, animating players 5 to 50 m from one with
 a cap of 4 (the four nearest shown, though they have the highest ids; every update and pulse of those four and no
 entry, SHARE or FETCH answer of the six others; a state change of one not shown not sent; the nearest leaving and the
-fifth taking his slot with his name and no FETCH; nine shown without a cap; a cap and a margin out of range refused); a
-cap of 1 with one player swinging 3 m about as far as the one shown (no change in 6 s), then coming 15 m nearer (he
-is shown), the other coming back to 5 m farther (no change); friends only (two friends of five near, within a cap of
+fifth taking their slot with their name and no FETCH; nine shown without a cap; a cap and a margin out of range refused); a
+cap of 1 with one player swinging 3 m about as far as the one shown (no change in 6 s), then coming 15 m nearer (they
+are shown), the other coming back to 5 m farther (no change); friends only (two friends of five near, within a cap of
 3), everyone from the server's record over the HELLO's friends (a friend 100 m away first, then the nearest), nobody
 (no ROSTER, entry or SHARE), the HELLO's choice again when the record is dropped, a HELLO asking for nobody; 100
 walking players with a cap of 16 and without (each shown 16 or 99, no entry from a player not shown); bug marks: one
 F2 of a player with one player near and shown, one near who is shown nobody and one far away (the log line with the
-relay id, the name and the UTC time; a MARKED to the first only, with the name his roster gave; none back to the
+relay id, the name and the UTC time; a MARKED to the first only, with the name their roster gave; none back to the
 sender), a second within 2 s refused, one every 2 s until 30 in the hour, one more an hour after the first, a MARK
 from an address that never said HELLO and two naming another player (nothing logged, nothing sent), a far player's
 mark logged and sent to nobody, and a player the keys refuse whose marks go nowhere; pings and likes: a ping to the
-players near who are shown the sender only, one 400 m from him refused, a like to its player only (with the server's
+players near who are shown the sender only, one 400 m from them refused, a like to its player only (with the server's
 place of the sender), none to a player 80 m away, one not shown the sender, one far away or unknown, the rate, and
 nothing from an address that never said HELLO or naming another player. Twenty-eight mutants (with `RELAY_SPOT_YAW` and
 the four `RELAY_SIGNAL_*`) must fail
@@ -784,9 +784,9 @@ datagrams: a fight with a 50 m radius offered to the players in reach once a sec
 for the relay, beyond the fight), the owner, or one who sees nobody; two joining and a third refused for a cap of 2,
 one refused for being out of reach, another fight id refused; a visitor offered no more; the owner's state to both
 visitors and nobody else; a visitor's report to the owner only, with the visitor as source; a report repeated, from a
-player who has not joined, one naming another sender, and a visitor's POST naming himself the owner: nothing anywhere;
+player who has not joined, one naming another sender, and a visitor's POST naming themselves the owner: nothing anywhere;
 the latest state handed at once to a visitor who joins later; the owner joining another fight refused, a visitor who
-opens a fight of his own leaving his visit; a visitor 40 m beyond the radius kept and 60 m beyond it released; the
+opens a fight of their own leaving their visit; a visitor 40 m beyond the radius kept and 60 m beyond it released; the
 fight closed, replaced, its owner silent for 3 s while still saying HELLO, its owner's BYE and timeout; a visitor
 leaving the server; a server with `fightVisitors` 0 saying Off; an owner asking for one visitor; and ten Sams: nine
 visitors each with every one of 20 states and the owner with every one of their 20 reports each. Ten mutants must
@@ -800,8 +800,8 @@ Presence across linked servers: `presence_test.cpp` runs two and three relays in
 reference vectors, every byte of a datagram changed, the replay window, a list of 300 players in 22 parts, the name
 state as the mod writes it and names that are cut; Bea in the north and Carl in the south seeing each other (ids of
 the other server, names with the server's name, every update with its animation, every pulse, shown where they are)
-while Fay far away in the north is never sent and Dup, who has Bea's id in the south, stays himself; a player sent
-while near and not once he walks away or into another area; 30 players on a 35 kB budget (the ten nearest at their
+while Fay far away in the north is never sent and Dup, who has Bea's id in the south, stays themselves; a player sent
+while near and not once they walk away or into another area; 30 players on a 35 kB budget (the ten nearest at their
 full rate, every other one now and then); the link cut (its players gone after 3 s, back when it returns), a player's
 BYE (gone at once), a server that starts again, a link of which only one side knows the address; a triangle and a
 line of three servers; Hal of another build sent and not near, a server that pins its build, a pairs player not sent,
@@ -812,13 +812,13 @@ must fail it (`LINK_PRESENCE_MAC`, `LINK_PRESENCE_REPLAY`, `LINK_PRESENCE_REMAP`
 `LINK_PRESENCE_TIMEOUT`, `LINK_PRESENCE_GONE`, `LINK_PRESENCE_REEXPORT`, `LINK_PRESENCE_CLOCK`), and `RELAY_NEAR_LINKED`
 (linked servers' players shown besides the cap): Bea in the north with a cap of 3, Nia of her own server 30 m away and
 five southerners 5 to 25 m away, sees the three nearest southerners and nothing of the other three, and with friends
-only the one southerner on her list, by his id in the south. `test_presence.py` runs
+only the one southerner on her list, by their id in the south. `test_presence.py` runs
 two built servers on loopback, one knowing the other's relay: eight option lines that are refused; Bea, Fay and Carl
 written byte by byte (each sees the other once, under another id, as `Bea · north` and `Carl · south`, about 20
 updates a second; Fay never reaches the south); the north stopped and Carl losing Bea 3 s later; a new north and
 `coop-swarm --mode broadcast --names` stand-ins with the same ids on both servers, each seeing its own four and the
 other's four, whose names read as the mod reads them end with ` · north` (or ` · south`); thirty stand-ins in the north
-on a 20000-byte link, within it, and each of the four in the south shown 32 of his 33 (the `near_cap` of a friends
+on a 20000-byte link, within it, and each of the four in the south shown 32 of their 33 (the `near_cap` of a friends
 server), all live.
 
 Across links (2026-11-21): `link_events_test.cpp` runs two worlds through their real `Front` and `EventPuller`: every

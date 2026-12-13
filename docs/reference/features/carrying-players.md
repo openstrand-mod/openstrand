@@ -10,8 +10,8 @@ A player who is down or caught by BTs can be carried by another. With `"group_ca
 broadcast relay (the same rule as `group_pings`: `others`, `game_thread`, `puppet_probe`; `carryplayer.h`):
 
 - **The key** is H (the hand-over key of "Handing cargo over"). Pressed within 3 m of a player shown here whose presence
-  says Down or Caught (`vitals.h`, the flags every game already sends), on foot, in play, not down himself, it asks to
-  carry the nearest such player. Pressed again while carrying, it sets him down; pressed by the carried player, he gets
+  says Down or Caught (`vitals.h`, the flags every game already sends), on foot, in play, not down themselves, it asks to
+  carry the nearest such player. Pressed again while carrying, it sets them down; pressed by the carried player, they get
   down. With nobody down near: "Nobody near you is down or caught."
 - **Both games agree** through the relay's SIGNAL (kinds 73..76, [Pings and likes](../wire-protocol.md#pings-and-likes)): Ask (73) from the
   carrier, Accept (74) from the carried player's game, End (75) from either side (its serial's high byte says why: got
@@ -20,16 +20,16 @@ broadcast relay (the same rule as `group_pings`: `others`, `game_thread`, `puppe
   with the hold available; anything else is answered with an End (not down, busy). An ask with no answer is over after
   5 s; an accept that comes late or for another ask is answered with an End, so nobody stays held at a back nobody
   carries. Each End is sent twice, 1 s apart. Either side ends it by itself when the other is not shown for 3 s or a game
-  event starts here; a carried player who hears no Hold for 20 s gets down, and one who hears a Hold for a carry he is
+  event starts here; a carried player who hears no Hold for 20 s gets down, and one who hears a Hold for a carry they are
   not in answers End (a lost End heals within 8 s). Sends share the client's rate with pings and likes (one every
   500 ms, 20 a minute); what the rate holds back waits in a small outbox (8, dropped after 5 s).
-- **The carried player's game** holds his porter at the carrier's back with the passenger code's hold at a place
+- **The carried player's game** holds their porter at the carrier's back with the passenger code's hold at a place
   (`passenger.h` Api `hold`/`move`, the game's player-mover "follow" mode, `game_offsets.md` "Riding along"): 0.35 m behind
-  the carrier and 0.25 m up, facing as he does (`carryplayer::backPlace`, from where the carrier's body is drawn here,
-  `double.h` fromState), moved every tick and every frame. Let go (`release`) where he hangs when it ends. His own
-  presence then says he is at the carrier's back, so every other game draws him there.
+  the carrier and 0.25 m up, facing as they do (`carryplayer::backPlace`, from where the carrier's body is drawn here,
+  `double.h` fromState), moved every tick and every frame. Let go (`release`) where they hang when it ends. Their own
+  presence then says they are at the carrier's back, so every other game draws them there.
 - **The carrier's game** draws the carried player's body at its own porter's back (`carryplayer::backState`, from this
-  porter's own state, so it does not lag a round trip), in the pose his presence says (down: the collapse, caught: the
+  porter's own state, so it does not lag a round trip), in the pose their presence says (down: the collapse, caught: the
   drag). Attaching that body to the porter's body-bag helper is the live experiment below.
 - **The info log**, by name: "You are carrying Ann.", "Bob is carrying you. Press H to get down.", "You set Ann down.",
   "Ann set you down.", "You got down.", "Bob got down.", "Ann is not down.", "Ann cannot be carried now.", "Ann did not
@@ -50,8 +50,8 @@ ends, the outbox, the place at the back in both axes, the lines) with seventeen 
 `_HEARTBEAT`, `_HOLD_LOST`, `_OUTBOX`); the config rule in `unit.cpp` (`CONFIG_GROUP_CARRY`); the wire's kinds in
 `core/tests/broadcast.cpp`, the relay's reach in `world/broadcast_test.cpp` (`RELAY_CARRY_REACH`); and
 `test_carry_group.py`: three fake-world games through the real `openstrand-server`: Bob down 1 m from Ann, Ann's H holds Bob at
-her back in his game (`held_at` 0.35 m behind, 0.25 m up) and draws his body there in hers (`body_at`), Bob's H gets him
-down, Ann carries him again and sets him down, every line told once in the right game, Cee 6 m away asks nobody; the
+her back in their game (`held_at` 0.35 m behind, 0.25 m up) and draws their body there in hers (`body_at`), Bob's H gets them
+down, Ann carries them again and sets them down, every line told once in the right game, Cee 6 m away asks nobody; the
 mutant build `fake-carry-group.so` (no carry message answered) fails it.
 
 **H shared with the hand-over.** With `group_handover` also on and its `handover_key` left at H, each press is read once,
@@ -61,8 +61,8 @@ down or caught; to the hand-over otherwise (it then offers or takes cargo as bef
 `KEY H to carry` / `KEY H to hand-over`; status `group_carry.key_to_carry` and `key_to_handover`. With another
 `handover_key` the two keys are separate and each feature reads its own. Tests: `carryplayer_test.cpp` (mutants
 `CARRY_KEY_ROUTE`: the hand-over takes every press; `CARRY_KEY_GREEDY`: carrying takes every press) and the `route`
-property of `test_carry_group.py` (both features on, Ann holding a crate: Bob down 1 m away, her H carries him and offers
-nothing, her next H sets him down; Bob up, her H offers him the crate and asks nobody to be carried), which the mutant
+property of `test_carry_group.py` (both features on, Ann holding a crate: Bob down 1 m away, her H carries them and offers
+nothing, her next H sets them down; Bob up, her H offers them the crate and asks nobody to be carried), which the mutant
 build `fake-carry-route.so` fails.
 
 Not run in a game. The launcher writes the key when it is chosen on Group settings (with other players shown).
@@ -73,7 +73,7 @@ The live check (two copies, group play with `group_carry`, both porters on foot 
    of A at X,Y,Z`.
 2. Read B's porter from the process every second while A walks 30 m and turns: its position against A's (0.35 m behind,
    0.25 m up along A's facing), its mover's state byte (`porter+0xb0` then `+0x720`: 2 held) and place flag (`+0x7b8`: 1).
-   The main unknown: whether the game's dead, collapsed or dragged state lets the mover hold him at all (HumanoidDeadState
+   The main unknown: whether the game's dead, collapsed or dragged state lets the mover hold them at all (HumanoidDeadState
    may own the mover; the BTs' drag may fight the hold), and whether "down" puts B's game into its own death sequence (a game
    event here: the carry ends at once with "game event").
 3. In A's game read B's drawn body: at A's back, in which pose; judge it on screen.

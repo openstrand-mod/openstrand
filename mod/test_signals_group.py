@@ -45,7 +45,7 @@ def group_signals(library,world):
             a.lib.mod_test_set_gauges(900,1000,300,1000)
             oracle(run(games,8,lambda:'Ann  B90 S30' in b.status()['label_names']),('her gauges never reached his tag',signals(a.status()),b.status()['label_names']))
             # Ann down, then up; Bob caught, then free; Cee calls out. Each told at the two others near.
-            steps=[(lambda:a.lib.mod_test_set_vitals(1,0),'Ann is down.',(b,cc)),(lambda:a.lib.mod_test_set_vitals(0,0),'Ann is back on his feet.',(b,cc)),
+            steps=[(lambda:a.lib.mod_test_set_vitals(1,0),'Ann is down.',(b,cc)),(lambda:a.lib.mod_test_set_vitals(0,0),'Ann is back on their feet.',(b,cc)),
                    (lambda:b.lib.mod_test_set_vitals(0,1),'Bob has been caught by BTs.',(a,cc)),(lambda:b.lib.mod_test_set_vitals(0,0),'Bob got free.',(a,cc)),
                    (lambda:cc.lib.mod_test_set_call(1),'Cee is calling out.',(a,b))]
             for act,line,near in steps:
@@ -66,7 +66,7 @@ def group_signals(library,world):
             files=logs(state,'game');oracle(len(files)==1,('one game log',name,files))
             text[name]=files[0].read_text(encoding='utf-8');verify_chain(files[0])
         s={n:signals(v) for n,v in got.items()};shown={n:v['notices_shown'] for n,v in got.items()}
-        lines={'Ann':['Ann is down.','Ann is back on his feet.'],'Bob':['Bob has been caught by BTs.','Bob got free.'],'Cee':['Cee is calling out.']}
+        lines={'Ann':['Ann is down.','Ann is back on their feet.'],'Bob':['Bob has been caught by BTs.','Bob got free.'],'Cee':['Cee is calling out.']}
         everything=[l for v in lines.values() for l in v]
         # Each line exactly once at the two others near, in order; none of his own in a player's game; nothing at Dee's.
         for name,own in lines.items():
@@ -100,7 +100,7 @@ def swarm_signals(library,world):
             # The stand-in two metres from her (the core's axes: x, y up, z), standing still.
             stand=subprocess.Popen([str(swarm),'--relay','127.0.0.1:%d'%relay,'--key',KEY,'--mode','broadcast','--count','1','--centre','12','30','20',
                                     '--radius','0','--speed','0','--seconds','60','--signals'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-            lines=['Sam 1001 is down.','Sam 1001 is back on his feet.','Sam 1001 has been caught by BTs.','Sam 1001 got free.','Sam 1001 is calling out.']
+            lines=['Sam 1001 is down.','Sam 1001 is back on their feet.','Sam 1001 has been caught by BTs.','Sam 1001 got free.','Sam 1001 is calling out.']
             oracle(run([game],40,lambda:all(l in game.status()['notices_shown'] for l in lines)),('the stand-in\'s signals never told',game.status()['notices_shown'],signals(game.status())))
             oracle(run([game],5,lambda:'Sam 1001  B80 S50' in game.status()['label_names']),('its gauges never on its tag',game.status()['label_names']))
             got=game.status()
@@ -119,7 +119,7 @@ def swarm_signals(library,world):
 def help_markers(library,world):
     """A marker on a player near who is down or caught: Ann goes down, and the games of Bob and Cee (near) show a "down"
     HUD marker on her place, Dee's (far) and her own none; she gets up and Bob is caught: hers is gone everywhere, his
-    "caught" marker shows at Ann's and Cee's; he gets free: no marker anywhere."""
+    "caught" marker shows at Ann's and Cee's; they get free: no marker anywhere."""
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world'))

@@ -537,7 +537,7 @@ void friendsView(const strand::Target& t,const strand::Transport& send){
         SendMessageW(item(f.show=="everyone"?Everyone:f.show=="friends"?FriendsOnly:f.show=="nobody"?Nobody:Default),BM_SETCHECK,BST_CHECKED,0);};
     auto refresh=[&]{
         std::string why;shown=strand::fetchFriends(t,send,now,why);
-        if(shown){show(now);note(now.list.empty()?"No friends on this server yet. Add one by the short form of his key (he finds it here too).":std::to_string(now.list.size())+" friends on this server.");}
+        if(shown){show(now);note(now.list.empty()?"No friends on this server yet. Add one by the short form of their key (they find it here too).":std::to_string(now.list.size())+" friends on this server.");}
         else note(why);
         for(int id:{Everyone,FriendsOnly,Nobody,Default,SaveChoice,Add,Remove})EnableWindow(item(id),shown);};
     auto change=[&](const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& choice,const std::string& done){
@@ -785,7 +785,7 @@ void ownerView(){
             run({id==AcceptPlayer?"accept-player":"member",p.id,id==AcceptPlayer?"":id==MemberYes?"yes":"no","",{}});}
         if(id==RejectPlayer){
             auto& p=player();
-            if(MessageBoxW(pop.h,wtext("Reject everything of "+p.name+" that waits for you?\n\nIt is kept for him alone, not removed, and nobody else is handed it.").c_str(),L"Reject all of a player",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+            if(MessageBoxW(pop.h,wtext("Reject everything of "+p.name+" that waits for you?\n\nIt is kept for that player alone, not removed, and nobody else is handed it.").c_str(),L"Reject all of a player",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
             run({"reject-player",p.id,"","",{}});}
         if(id==RemovePlayer){
             auto& p=player();

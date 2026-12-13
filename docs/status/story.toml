@@ -99,8 +99,8 @@ name = "The private room"
 notes = "Rest, equipment and the Boss Battle menu; each player's room is their own game's."
 record = "docs/verification/offsets.md#private-room-exit-and-landing"
 task = "Decide what of the private room is shared; then check live where a player lands after the room when others are near (roomexit)."
-shared = { state = "partly", ref = "docs/VERIFICATION.md#session-notices-in-the-games-info-log", note = "The partner is hidden while in his room and announced (live); nothing of the room is shared" }
-side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Boss Battle replays started from each player's room were fought together (live); hiding a player in his room not recorded live" }
+shared = { state = "partly", ref = "docs/VERIFICATION.md#session-notices-in-the-games-info-log", note = "The partner is hidden while in their room and announced (live); nothing of the room is shared" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Boss Battle replays started from each player's room were fought together (live); hiding a player in their room not recorded live" }
 
 [[piece]]
 id = "sys-equipment-unlocks"
@@ -240,7 +240,7 @@ kind = "system"
 name = "Knot cities and region unlocks"
 notes = "The east, the central region and the west open with the story; a player may not yet be able to reach another."
 record = "docs/VERIFICATION.md#go-to-another-player-in-group-play"
-task = "Side by side: decide whether a player may travel to another player in a region his story has not opened; then run travel to another player live."
+task = "Side by side: decide whether a player may travel to another player in a region their story has not opened; then run travel to another player live."
 shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save", note = "The guest takes the host's unlocked regions with the checkpoint (live)" }
 side_by_side = { state = "unknown", ref = "docs/VERIFICATION.md#go-to-another-player-in-group-play", note = "Players in regions the other has not reached; travel to another player built only" }
 

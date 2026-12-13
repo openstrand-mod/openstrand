@@ -363,7 +363,7 @@ namespace mod_runtime {
         for(auto it=cases->caseGives.begin();it!=cases->caseGives.end();){
             bool seen=false;for(auto& r:in.records)if(caseCore->caseOf(r.slot)==it->id)seen=true;
             if(seen){it=cases->caseGives.erase(it);continue;}
-            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=cases->caseGives.erase(it);continue;}
+            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at their feet\n").c_str());caseCore->addFailed(it->id,now);it=cases->caseGives.erase(it);continue;}
             ++it;}
         caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
@@ -385,7 +385,7 @@ namespace mod_runtime {
                 if(a.unit>=0){if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES create "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}}
                 else cases->caseMake(a.hash,at);
                 ++caseCount.created;
-                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
+                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (their feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
 #ifndef MOD_FAKE_NETWORK
                 // The story view can be one tick behind a hand-in. Re-read before a case is made.
@@ -403,7 +403,7 @@ namespace mod_runtime {
                 o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
             case Action::AddToPorter:
                 cases->caseAdd(a.hash);++caseCount.added;cases->caseGives.push_back({a.id,a.hash,now});
-                o<<"CASES add "<<a.id<<" item "<<a.hash<<" to his load\n";note(o.str().c_str());break;
+                o<<"CASES add "<<a.id<<" item "<<a.hash<<" to their load\n";note(o.str().c_str());break;
             case Action::Delete:
                 if(a.mission&&orderStripHold(a,now))break;
 #ifndef MOD_MUTANT_CASES_WIRE_NO_DELETE

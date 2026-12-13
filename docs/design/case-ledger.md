@@ -33,8 +33,8 @@ duplicated or lost today:
 
 | Path | What goes wrong |
 |---|---|
-| Two porters pick up the same crate | The game lets both. The pick-up is reported only after a 0.5 m walk, the server's first take wins, and the second porter keeps his copy. |
-| A hand-over that fails half way | The giver's case is deleted, the taker's game cannot add it (full load), and it is made at his feet only if the 8 s wait is reached while he is still in the game. |
+| Two porters pick up the same crate | The game lets both. The pick-up is reported only after a 0.5 m walk, the server's first take wins, and the second porter keeps their copy. |
+| A hand-over that fails half way | The giver's case is deleted, the taker's game cannot add it (full load), and it is made at their feet only if the 8 s wait is reached while they are still in the game. |
 | A porter leaves the game carrying a shared case | Nobody else can have it, and nobody is told. |
 | Reload | A case made by `CreateBaggage` has no id (`+84` = `0x1fffff`); after a load the mod no longer knows which local record was which shared case. |
 | Condition | A case made again in another game starts undamaged. |
@@ -83,7 +83,7 @@ converges.
 |---|---|---|---|
 | `make` | (new) | `ground`, `porter` | anyone; idempotent on the caller's `ref` |
 | `reserve` | `ground`, `vehicle`, `cart` | same, `lease` = me for 10 s | anyone near it (10 m, same area) |
-| `release` | any | same, my lease dropped | the lease holder (sent when he walks 5 m away); no `from` |
+| `release` | any | same, my lease dropped | the lease holder (sent when they walk 5 m away); no `from` |
 | `take` | `ground` (free or leased to me), `vehicle`/`cart`/`shelf` of mine | `porter` me | the reserver, else anyone if free |
 | `put` | `porter` or `vehicle`/`cart`/`shelf` me | `ground`, `vehicle`/`cart`/`shelf` of mine | the holder |
 | `give` | `porter` me | `porter` other, `vehicle`/`cart` of other | the holder; the other within 10 m (15 m for a vehicle), same area |
@@ -107,27 +107,27 @@ Location 2 with Ground (12) stays on the cargo-menu staging path. Other known ca
 
 ## Holding is a lock
 
-A case on a porter's back is his alone: only his `put`, `give`, `deliver`, `lose` or `gone` moves it. The race
+A case on a porter's back is their alone: only their `put`, `give`, `deliver`, `lose` or `gone` moves it. The race
 left is between two porters taking the same case from the ground or from a vehicle bed.
 
 1. **No reservation on approach.** A porter standing beside a case keeps nothing: walking up to a crate, or standing
-   at one he set down, never blocks another who walks up to take it. (Until 2026-12-03 a porter within 4 m, then
+   at one they set down, never blocks another who walks up to take it. (Until 2026-12-03 a porter within 4 m, then
    2 m, reserved it; live, a Sam merely standing beside a crate kept it from another. The game's E gives no earlier
-   sign of a pick-up than the crate reaching his back: the pick-up handler's committed record at `+0x228` was never
+   sign of a pick-up than the crate reaching their back: the pick-up handler's committed record at `+0x228` was never
    seen set for an E pick-up, see [research](../../research/cargo-identity-re.md#pick-up-target).) The mod still
-   watches the record his E would take (the handler's `+0x220`) every frame, and the moment that record reaches his
+   watches the record their E would take (the handler's `+0x220`) every frame, and the moment that record reaches their
    back the ledger runs in that frame instead of on its 250 ms pace. `reserve` and the lease remain in the API for
    clients that want them (`Config::reserveNear` brings the old rule back).
 2. **Veto.** While another porter holds a lease on a case (a client that reserves; the shipped mod does not by
    default) and this porter is within 15 m, the mod sets bit 31 of the record's `+0x204`: the game's candidate
    scans (E, grab, the cargo menu) skip it (research H4b, confirmed live for E and the menu). A `reserve` the server
-   refuses vetoes his copy at the next tick. The bit is also the game's own "scheduled for removal" mark, which its
-   area and load passes may act on, so it is set only near the porter and cleared when the lease ends or he walks
+   refuses vetoes their copy at the next tick. The bit is also the game's own "scheduled for removal" mark, which its
+   area and load passes may act on, so it is set only near the porter and cleared when the lease ends or they walk
    off. A case vetoed when the game saves may be freed on the next load; the ledger then makes it again.
 3. **Take, then the ledger decides.** The mod reports a pick-up at once (the record's location turns 2), not after the
    0.5 m walk; the cargo menu's staged items (location 2 while the menu is open) are reported when the menu closes
-   with the case still carried. The loser of a take gets `409`, and his mod removes his copy from his back (H5) and
-   tells him who has it. The take is sent in the frame the crate reaches the back, and the winner's mod pokes the others
+   with the case still carried. The loser of a take gets `409`, and their mod removes their copy from their back (H5) and
+   tells them who has it. The take is sent in the frame the crate reaches the back, and the winner's mod pokes the others
    over the relay (below), so the loser's copy is usually gone within one network round trip; two porters who press
    the button in the same moment are decided by the server, one keeps it.
 
@@ -140,11 +140,11 @@ view. Game-free core: `mod/caseledger.h`; the game calls stay in the existing `n
 |---|---|---|
 | `ground` here | nothing | `CreateBaggage(hash, place)`, then positive amount at `+100` once its record is matched, and life at `+30/+34` |
 | `ground` here | a record elsewhere | moves it when the difference is over 1 m and nobody holds it |
-| `porter` me | nothing | `CreateAndAddBaggageToPlayer`, else `CreateBaggage` at his feet and `take` again |
+| `porter` me | nothing | `CreateAndAddBaggageToPlayer`, else `CreateBaggage` at their feet and `take` again |
 | `porter`/`vehicle`/`cart`/`shelf` other | a world or carried record | deletes it (the other's cargo is drawn by `carry_visual`, not by records) |
 | `vehicle`/`cart`/`shelf` me | its record | keeps it there; `put` when stored, `take` when back on the porter; never creates a copy |
 | `delivered`, `gone`, `lost` | a record | deletes it; for `lost` the game's own lost-cargo mission shows it to the others |
-| (no case) | a new shared-kind record by this porter | `make` (set down: `ground`; picked up from the game: none, it is his own until he sets it down) |
+| (no case) | a new shared-kind record by this porter | `make` (set down: `ground`; picked up from the game: none, it is their own until they set it down) |
 
 The hash of a case is the id the game makes it by. A case a terminal hands out (a ladder or climbing anchor fabricated
 there) carries the case's own name at `+c8`, which no item has; its list item's id (`+0x34`) is shared instead
@@ -196,15 +196,15 @@ Mapping a record to its case:
 - **`hello` on joining and after every load.** The mod sends what its porter carries and stores (item, condition,
   place, carrier and its tag if any)
   and the server answers per case: `keep` (the ledger agrees), `remove` (the ledger gave it to someone else meanwhile),
-  `adopt` (a case the ledger does not know: it is his own). The mod applies the answer before reporting anything else.
-- **A porter who left.** His cases stay `porter` him for `case_absent_seconds` (rule, default 600; 0 = forever). After
-  that each one becomes `ground` at his last known place (the relay's record of his game, `World::noteTravel`), owned by
-  him and marked `dropped`, and anyone may take it. When he comes back, `hello` keeps (and gives back) every one nobody
-  took, and removes the others from his game. `hello` items need no id: the server matches an item to a case of the
-  same item that he carries.
+  `adopt` (a case the ledger does not know: it is their own). The mod applies the answer before reporting anything else.
+- **A porter who left.** Their cases stay `porter` them for `case_absent_seconds` (rule, default 600; 0 = forever). After
+  that each one becomes `ground` at their last known place (the relay's record of their game, `World::noteTravel`), owned by
+  them and marked `dropped`, and anyone may take it. When they come back, `hello` keeps (and gives back) every one nobody
+  took, and removes the others from their game. `hello` items need no id: the server matches an item to a case of the
+  same item that they carry.
 - **Stored cases during absence.** Vehicle, cart and shelf cases stay with their holder and carrier. They do not
-  become ground cases at his last place. Hello keeps their storage place after a load.
-- **Death and voidout.** The game drops or loses the porter's cases. The mod reports each case it saw leave his back as
+  become ground cases at their last place. Hello keeps their storage place after a load.
+- **Death and voidout.** The game drops or loses the porter's cases. The mod reports each case it saw leave their back as
   `put` (it lies in the world here) or `lose` (the game made it lost cargo, H6). The others see it where it fell. A
   carried case that simply vanishes (materials used on a build, a case broken) is `gone`, never lost cargo.
 - **The server restarts.** The ledger is in `world.json`; leases are not saved.
@@ -213,18 +213,18 @@ Mapping a record to its case:
 
 - **Shared kinds** (record kind other than 4 cart and 5 body, no mission): every case a porter sets down while the rule
   `cargo` is on: materials, ordinary cases, weapons, PCCs, ladders, items and equipment. Picked up again, it stays in the
-  ledger as `porter` him. (Until 2026-12-07 only kind 7 was shared; a live census showed 7 marks raw materials only.)
+  ledger as `porter` them. (Until 2026-12-07 only kind 7 was shared; a live census showed 7 marks raw materials only.)
 - **A shared order's cases** (`share_order_units`, story cases in Shared story): the ledger keeps them with `mission`
   set, so the split-delivery question is answered by the rule (`deliver` moves the case, the other games remove their
   copies). The order itself stays in the owner's save; handing one in at a terminal of another player's game is the
   [native orders](../../STATUS.md#native-orders) research.
-- **Not kept:** carts (kind 4: the record makes a floating carrier), story cargo outside Shared story (kind 5). Gear he wears is named in `hello` like anything he carries (at most 200 items, named cases first) but never becomes a case until he sets it down. A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage. Cargo the game placed in the world (a map item's GUID, a lost-cargo generator's record) is never a porter's `make`, even carried and set down again: with `share_world_cargo` it is shared by its world id, without it each game keeps its own.
+- **Not kept:** carts (kind 4: the record makes a floating carrier), story cargo outside Shared story (kind 5). Gear they wear is named in `hello` like anything they carry (at most 200 items, named cases first) but never becomes a case until they set it down. A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage. Cargo the game placed in the world (a map item's GUID, a lost-cargo generator's record) is never a porter's `make`, even carried and set down again: with `share_world_cargo` it is shared by its world id, without it each game keeps its own.
 - **Cargo the game puts in the world** (placed with the map, generated lost cargo, MULE cargo): Planned, see
   [world-cargo.md](world-cargo.md).
 
 ## Story units in the ledger
 
-In Shared story every porter has the same order under way in his own save, so each game has its own record of every
+In Shared story every porter has the same order under way in their own save, so each game has its own record of every
 unit. The ledger makes each unit **one** case for the whole group, so story cargo follows the same rule as every other
 case: one place, one holder, the others' copies follow.
 
@@ -241,10 +241,10 @@ existing rule: made within 60 m of the goal, only while the row is open). An arr
 a ledger object: it is never reported, and it is removed when that game hands it in.
 
 **Taking the order.** The terminal puts every unit on the taker's back. For each unit:
-- not in the ledger: he reports it (`make` porter him). The first taker holds all units;
-- in the ledger with another holder, on the ground or delivered: his fresh copy is removed (the unit stays where it is;
-  a delivered unit becomes his arrived copy at the destination);
-- the earlier choice `story_take_cases=keep` (each keeps his own copies) is gone: the ledger always applies the one-object rule.
+- not in the ledger: they report it (`make` porter them). The first taker holds all units;
+- in the ledger with another holder, on the ground or delivered: their fresh copy is removed (the unit stays where it is;
+  a delivered unit becomes their arrived copy at the destination);
+- the earlier choice `story_take_cases=keep` (each keeps their own copies) is gone: the ledger always applies the one-object rule.
 
 **Carrying, setting down, handing over, vehicles.** Exactly as for a shared case: take, put, give, lease and veto,
 the convergence table. A set-down unit appears in every game that has the order under way, with the order's tag, so
@@ -252,7 +252,7 @@ anyone may carry it and hand it in.
 
 **Delivering.** When a unit's row turns delivered here, the mod sends `deliver` (from porter me). Every other game
 removes its copy (carried, lying or stored) and applies the arrived rule. The last hand-in completes the order, and the
-order leaves the orders under way before its row is read delivered: a unit the ledger still has on this porter when his
+order leaves the orders under way before its row is read delivered: a unit the ledger still has on this porter when their
 game shows the order completed is delivered too. An order that leaves without completing (abandoned, failed) says
 nothing about its units. The finish rules (`story_finish` each,
 together, host; early finish) are policy on top and read the ledger.
@@ -301,7 +301,7 @@ Requires `X-Coop-Token` and the rule `cargo`. JSON as the other `/coop` endpoint
   `porter`, `vehicle`, `cart` or `shelf` of the caller wherever it is. Long-poll (`wait_ms` 500 while a lease or
   give involves the caller, else 3000). A change outside the radius reaches a reader only as `removed`, so the mod reads
   the feed whole again (`since=0`) whenever its porter is more than 500 m from the centre of its last whole read, as it
-  does in another area: a unit a friend delivered, or a case set down, while he was far is there when he arrives. What a
+  does in another area: a unit a friend delivered, or a case set down, while they were far is there when they arrive. What a
   whole read does not list is dropped only after its last page (`more` false).
 - `/coop/cargo` was removed in v0.3.5 (404). `/coop/handover` answers as before.
 
@@ -333,7 +333,7 @@ the server](#a-case-on-the-server).
    that keeps a case someone else holds; a feed that leaks far cases.
 2. **Mod core** (`mod/caseledger.h`, game-free): the record map, the convergence table, reserve on approach, instant
    pick-up report with the staged-menu rule, the `409` correction, `hello`. Tests with recorded record snapshots.
-   Mutants: the 0.5 m walk kept; a loser keeps his copy; a mirror announced back; `hello` answer ignored.
+   Mutants: the 0.5 m walk kept; a loser keeps their copy; a mirror announced back; `hello` answer ignored.
 3. **Fake world and socket tests**: two and three fake games on one real server; the duplication paths of [The
    problem](#the-problem) each as a test.
 4. **Live**: two copies, the warm loop. Checks in [the research document](../../research/cargo-identity-re.md).

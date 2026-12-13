@@ -295,7 +295,7 @@ json::Value World::apiTicket(const std::string& account,int64_t now,const std::s
 json::Value World::apiRelayToken(const std::string& account,uint64_t relayId,int64_t now,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
     if(policy_.identity!="keys")bad("this server has no player keys (identity none): its relay takes the group's key");
-    if(!identity::accountIsKey(account)||!relayId)bad("a relay token is for a player's key and his relay id");
+    if(!identity::accountIsKey(account)||!relayId)bad("a relay token is for a player's key and their relay id");
     playerFor(account,"relay token",source);
     Value out=Value::object();out.set("format",1);out.set("token",pass(relayTokens_,account,relayId,now));out.set("relay_id",int64_t(relayId));out.set("expires",now+RelayTokenUnusedSeconds);
     note("relay token for "+playerId(account));return out;
@@ -2229,7 +2229,7 @@ Reply World::missionCall(const Player& me,const std::string& name,const Value& i
         for(auto& e:list.items()){
             auto found=missions_.find(e.get("id").string());if(found==missions_.end())continue;
 #ifndef MUTANT_LOST_DELETE_ANY
-            if(found->second.creator!=me.id){note("refused deleteMissions of "+found->first+" by "+me.name+": not his");continue;}
+            if(found->second.creator!=me.id){note("refused deleteMissions of "+found->first+" by "+me.name+": not theirs");continue;}
 #endif
             missions_.erase(found);++removed;}
         if(removed){dirty_=true;++changes_;}
@@ -2315,7 +2315,7 @@ Reply World::wastedCall(const Player& me,const std::string& name,const Value& in
 #endif
         const Player* owner=playerById(found->second.creator);
 #ifndef MUTANT_WASTED_DELETE_HIDDEN
-        if(found->second.creator!=me.id&&(!owner||!lostShared(*owner))){note("refused deleteWastedBaggages of "+bid+" by "+me.name+": not shared with him");continue;}
+        if(found->second.creator!=me.id&&(!owner||!lostShared(*owner))){note("refused deleteWastedBaggages of "+bid+" by "+me.name+": not shared with them");continue;}
 #else
         (void)owner;
 #endif
@@ -2345,7 +2345,7 @@ bool World::rankingCall(const Player& me,const std::string& name,const Value& in
         if(a.status==200)note("ranking records from "+me.name+": "+std::to_string(a.body.get("rs").items().size())+(a.changed?" (a best kept)":""));}
     else if(name=="getPlayerRankingRecords")a=rankings_.player(me.id,counts,now);
     else if(name=="getLatestRank")a=rankings_.latest(me.id,in,counts,now);
-    else{size_t gone=0;a=rankings_.remove(me.id,in,gone);if(gone)note("ranking records of "+me.name+" deleted by his game: "+std::to_string(gone)+" (season "+std::to_string(in.get("sid").integer())+")");}
+    else{size_t gone=0;a=rankings_.remove(me.id,in,gone);if(gone)note("ranking records of "+me.name+" deleted by their game: "+std::to_string(gone)+" (season "+std::to_string(in.get("sid").integer())+")");}
     if(a.status!=200){note("refused "+name+" from "+me.name+": "+a.why);out=refuse(a.status,a.code.c_str(),a.why);return true;}
     if(a.changed){dirty_=true;++changes_;}
     out=ok(a.body);return true;

@@ -23,16 +23,16 @@ when the config gives P to another feature. `serverinfo.h`; `mod_status` has `se
 `player_stats` (off by default; on in the launcher's group play with a notice token; needs `online_server` and
 `strand_token`) adds the server's leaderboards to the server page: press **P** in the world and choose **Next page**
 past the server's rules. With the server's rule `stats=everyone` there is a **Players N of M** page for each statistic
-somebody has counted: the top five (this porter marked "(you)") and a **You** line with his rank, also when he is not
+somebody has counted: the top five (this porter marked "(you)") and a **You** line with their rank, also when they are not
 in the top five. With `stats=own` (the solo and public presets) the pages say other players' statistics are private
-and list only his own totals, eight to a page. Distances are shown in metres or kilometres, time in minutes or hours.
+and list only their own totals, eight to a page. Distances are shown in metres or kilometres, time in minutes or hours.
 A server from before statistics, or no answer from its route, leaves the server page as it was.
 
 The mod reads `GET …/coop/stats` with its notice token right after the policy, both within the page's three seconds
 (`serverinfo.h`, `WaitMs`), each time P is pressed. The totals are what this server accepted from the games since it
 had statistics, not a save's whole history ([Player statistics](../../hosting/administration.md#player-statistics), has what is counted and what is
 not). With `player_stats` the broadcast client also sends this porter's presence to the relay twice a second while
-nobody is near (`core/CORE.md`, `ClientConfig::soloPresence`; no animation), so distance and time count when he plays
+nobody is near (`core/CORE.md`, `ClientConfig::soloPresence`; no animation), so distance and time count when they play
 alone; without it nothing is sent alone.
 
 `playerstats.h` is the pure layout: text from the server cleaned and cut (names 24 characters, labels 48), at most 16

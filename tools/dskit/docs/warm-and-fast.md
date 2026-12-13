@@ -70,7 +70,7 @@ baseline, the server arguments and the config each slot got (`deltas`: what the 
   where it stood at attach; a resumed run keeps its first attempt's mark); `live.log` stays the whole log (once-per-process
   lines such as `STORYBOSS ready` are only there). The server's world (`world.json`, `events.log`, `calls.log`) is shared by
   every smoke of the session, so a smoke that counts records or trace lines from the start sees the earlier smokes'. Positions,
-  carried cargo, vehicles, a sitting Sam (C toggles it; the reset does not stand him up) and the saves' autosaves stay as the
+  carried cargo, vehicles, a sitting Sam (C toggles it; the reset does not stand them up) and the saves' autosaves stay as the
   last smoke left them. A smoke whose start needs the save's state declares its first stage `fresh` or runs after
   `dskit warm relaunch`.
 - Risks: a warm run trusts the previous smoke's games, so a smoke that leaves state the reset does not undo (Sam sitting,

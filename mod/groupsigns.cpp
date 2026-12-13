@@ -244,7 +244,7 @@ public:
         rec[0x80]=kind[0];const uint16_t none=0xffff;std::memcpy(rec+0x82,&none,2);rec[0x84]=0x40;
         std::memcpy(rec+8,sign.at.position.data(),24);std::memcpy(rec+0x20,sign.at.rotation.data(),36);
         uint64_t sb=0;
-        if(self)made.why="his own sign";   // the server never lists those; his game has it
+        if(self)made.why="their own sign";   // the server never lists those; his game has it
         else{uint8_t list[16]{};
              sb=reinterpret_cast<uint64_t(*)(void*,void*,void*)>(base_+Create)(reinterpret_cast<void*>(m),rec,list);
              if(!sb)made.why="refused by the game (another sign near, its limit, or a place signs may not stand)";}

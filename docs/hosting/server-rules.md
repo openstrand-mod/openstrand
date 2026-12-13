@@ -150,8 +150,8 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`cargo`**: shares cargo set down (the case ledger, `case_ledger`), vehicles left for others (`parked_vehicles`), orders taken
   together (`group_orders`), hand-overs and vehicle loads (`group_handover`, `group_load`), lost cargo and wasted
   cargo.
-- **`case_absent_seconds`** (default `600`): seconds without a porter's relay presence or ledger hello before his
-  ledger cases return to ground at his last known place. `0` keeps them carried forever. Applies to
+- **`case_absent_seconds`** (default `600`): seconds without a porter's relay presence or ledger hello before their
+  ledger cases return to ground at their last known place. `0` keeps them carried forever. Applies to
   [`/coop/cases`](../reference/server-api.md#case-ledger-coopcases).
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
@@ -167,9 +167,9 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   independent finishing stays available. See [Host continuation](../reference/features/group-orders.md#finishing-through-the-story-host).
 - **`story_lead`**: Whether one player leads each main or sub story order ([order gate](../reference/features/order-gate.md)).
   `players` uses each player's own setting (default in every preset and play style: `each`); `each` refuses nobody: every
-  player starts and finishes his own orders, and the group is told who is on which; `one` lets the first player on an
-  order lead it, the others' games leave its start and finish to him and take the outcome from the group, and repeat their
-  own finish if he leaves. The mod reads changes while playing.
+  player starts and finishes their own orders, and the group is told who is on which; `one` lets the first player on an
+  order lead it, the others' games leave its start and finish to them and take the outcome from the group, and repeat their
+  own finish if they leave. The mod reads changes while playing.
 - **`story_early_finish`**: Story cargo. `players` uses each player's own setting; `allow` lets everyone hand in a shared
   story order with cases missing, as the game allows; `ask` needs the agreement of every player who has the order under
   way (they hold F10 for 1 s; 60 s to answer); `all` needs every case. Partial deliveries stay possible, and a player
@@ -182,7 +182,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   transport: a `world.json` that still has them loads and drops them, and setting them is refused as unknown.
 - **`cutscene_skip`**: How the players who are in the same cutscene skip it
   ([cutscene vote](../reference/features/cutscene-vote.md)). `players` uses each player's own setting (default in every
-  preset); `each` makes everyone skip for himself, with no vote; `majority` skips for all when more than half of the
+  preset); `each` makes everyone skip for themselves, with no vote; `majority` skips for all when more than half of the
   players in the cutscene vote to skip; `all` needs every one of them; `host` lets the host decide (a majority decides
   when the host is not in it). A player who holds skip for 3 s always skips alone. The mod reads changes while
   playing; one lost answer keeps the last good one for up to 60 s, then `players` applies.
@@ -236,10 +236,10 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   opted in under `stamina` are asked again and their hostile mode stays off until they do.
 - **`hostile_hit_cap`**, **`hostile_budget`**: under `full`, the most blood one hit takes, and the most all hits
   together take from one player in a second. The game's own life points.
-- **`hostile_round_blood`**: under `full`, the blood each replayed round that lands on a player takes from him on top of the game's own effect
+- **`hostile_round_blood`**: under `full`, the blood each replayed round that lands on a player takes from them on top of the game's own effect
   when the round's own damage amount is 0, which is what rifle rounds read in the first live runs (the game's own effect on them is stamina, not
   blood). `0`, the default, adds nothing. The blood goes through the game's own blood setter on the victim's own game, counts against
-  `hostile_hit_cap` and `hostile_budget`, and never takes him below a fifth of his blood (the game's own down rule is not read and stands as the
+  `hostile_hit_cap` and `hostile_budget`, and never takes them below a fifth of their blood (the game's own down rule is not read and stands as the
   game has it). Unproven live.
 - **`friendly_fire`**: whether friends may use hostile actions on each other. A job with explicit `pvp` rules
   keeps friends protected even when this server rule is on.
@@ -372,9 +372,9 @@ rejoin as a new player; rotate the group key (`--prefix` and `--relay-key`) to l
 
 When a game loads an area, it calls `findQpidObjects` with a requested count per structure kind (`o.ct`). The server
 never returns more than requested per kind and never returns unrequested kinds. It never returns the asker's own
-objects or kept, held or waiting objects, with two exceptions for their owner, both told as built by his collection
-builder: what he imported from a collection, in any state, and, under `world=server`, his own builds, including those
-kept or held for him.
+objects or kept, held or waiting objects, with two exceptions for their owner, both told as built by their collection
+builder: what they imported from a collection, in any state, and, under `world=server`, their own builds, including those
+kept or held for them.
 
 Eligible objects (local shared objects, remnants and linked-server imports) are chosen in this order:
 
@@ -490,7 +490,7 @@ encryption as anonymity from them.
 
 `world_cargo=on` shares map-placed and generated cargo through the ledger when `cargo=on`; it defaults to on.
 `world_cargo=off` leaves those items, and the loot MULEs carry, per game while ordinary ledger cargo stays shared. Map cargo that was delivered
-or used up remains retired in `world.json`. The server keeps at most 5000 live generated, map and MULE cases for one claimer (further claims of his are refused),
+or used up remains retired in `world.json`. The server keeps at most 5000 live generated, map and MULE cases for one claimer (further claims of their are refused),
 20000 retired map ids (the oldest are forgotten), 20000 ended generated and MULE cases (apart from delivered story units) and
 20000 MULE round counters (a new MULE is refused beyond that); each limit is logged once when it is first reached. The server
 page still warns above 20000 live world cases.

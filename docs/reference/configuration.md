@@ -131,14 +131,14 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `relay_mode` | string `broadcast` | `broadcast` | Accepted only with the value `broadcast` (the only mode) | [doc](features/others.md#the-broadcast-mode) |
 | `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown | [doc](#a-group-config) |
 | `others` | integer 0..32 | 0 | The most other players shown; 0: off | [doc](features/others.md) |
-| `others_gear` | bool | false | Each other player's gear copied onto his body | [doc](features/others.md#other-players-gear-and-carried-cases) |
-| `others_looks` | bool | false | With `others_gear`: each other player's suit colour, exos variation, cap and glasses on his body; the launcher writes true in a group | [doc](features/others.md) |
+| `others_gear` | bool | false | Each other player's gear copied onto their body | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_looks` | bool | false | With `others_gear`: each other player's suit colour, exos variation, cap and glasses on their body; the launcher writes true in a group | [doc](features/others.md) |
 | `others_collision` | bool | false | With `others` and `puppet_probe`: other players' bodies get a collision capsule, so nobody walks through them; the launcher writes true in a group | [doc](features/others.md) |
 | `ride_camera` | bool | false | With `passenger_key` and `others_vehicles`: a passenger's camera follows the vehicle; the launcher writes true in a group | [doc](features/vehicles.md) |
 | `save_guard` | bool | false | With `passenger_key` and `others_vehicles`: no save is written while a passenger rides at a seat; the launcher writes true in a group | [doc](features/vehicles.md) |
-| `others_held` | bool | false | What each other player holds in the hands, drawn as props on his body; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_held` | bool | false | What each other player holds in the hands, drawn as props on their body; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#other-players-gear-and-carried-cases) |
 | `others_held_apply` | bool | false | The native calls that make and hang those props; requires `others_held`; without it the change is only logged; the launcher writes true in a group | [doc](features/others.md#other-players-gear-and-carried-cases) |
-| `others_gearlooks` | bool | false | How each piece of another player's gear looks (variations, shader variables) and his BB's stress as the pod's light; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
+| `others_gearlooks` | bool | false | How each piece of another player's gear looks (variations, shader variables) and their BB's stress as the pod's light; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
 | `others_gearlooks_apply` | bool | false | The native calls that change a copy's variations and variables; requires `others_gearlooks`; without it the change is only logged; the launcher writes true in a group | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
 | `shot_sync` | bool | true | Other players' gunfire replayed on every screen with the game's own CreateBullet from their drawn bodies, harmless to this world (their own game decides damage); a replay that hits your Sam lands only in hostile mode, capped | [doc](features/shot-sync.md) |
 | `war_shells` | bool | false | The war sections' shell launchers are observed (valid launcher fire only) and the authority's shells go out as throw samples on the shot channel; no freeze and no exact war-shell prop yet; requires `shot_sync`, the game provider, `game_thread` and the relay; off until run live | [doc](features/enemies.md#thrown-items-and-war-shells) |
@@ -150,7 +150,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `partner_shout_voice` | integer 0..15 | 0 | Which of the body's sentence containers a group shout plays | [doc](features/signals.md) |
 | `passenger_key` | integer 0..254 | 74 (J) | Next to another player's vehicle (with `others_vehicles`), gets on and off; 0: off | [doc](features/vehicles.md) |
 | `others_carry` | integer 0..32 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
-| `others_weapon` | string | "" | With `others_gear`: where a weapon another player's set names hangs on his body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
+| `others_weapon` | string | "" | With `others_gear`: where a weapon another player's set names hangs on their body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
 | `body_detail_metres` | integer 0..10000 | 30 | Beyond this distance bodies cast no shadow and run no cloth simulation; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_hide_metres` | integer 0..10000 | 0 | Beyond this distance bodies are hidden and shown as far players on the HUD; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
@@ -175,7 +175,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_cargo` | bool | false | Retired in 0.3.5 (the crate sharing); accepted and ignored so that an older config loads | [doc](features/group-cargo.md) |
 | `case_ledger` | bool | true in group play | Cargo and story cargo set down, picked up and delivered through the server's case ledger (one real object per case); on whenever `online_server`, `strand_token`, `game_thread` and `puppet_probe` are set and there is no `peer`; `false` switches it off (cargo and story cargo are then not shared, each game keeps its own), `true` without those is refused; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
 | `share_world_cargo` | bool | true with `case_ledger` | Map-placed cargo (`w<GUID>`) and generated lost cargo (`g<generator>.<seed>`) are one case for the group: the first porter to take it claims it, every other game deletes its copy of that round and keeps it deleted; `false` keeps each game's own; `true` requires `case_ledger` | [doc](features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
-| `case_markers` | bool | true with `case_ledger` | The cases of this game's shared story orders: on the HUD where they lie on the ground near the porter, and a pin on the map for each; a friend's marker gains the cases he holds; `player_hud` and `player_map` each gate their half; `true` requires `case_ledger` | [doc](features/story-case-markers.md) |
+| `case_markers` | bool | true with `case_ledger` | The cases of this game's shared story orders: on the HUD where they lie on the ground near the porter, and a pin on the map for each; a friend's marker gains the cases they hold; `player_hud` and `player_map` each gate their half; `true` requires `case_ledger` | [doc](features/story-case-markers.md) |
 | `group_handover` | bool | false | H hands held cargo to the nearest other player, the server deciding each step | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_prompt` | bool | `group_handover` | The next H hand-over action in the native action HUD, keyboard/mouse only | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_key` | integer 1..254 | 72 (H) | The hand-over key | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
@@ -224,7 +224,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
 | `cutscene_window_seconds` | int 10..600 | 120 | Players who enter the same cutscene within this many seconds of each other form a group | [doc](features/cutscene-vote.md) |
 | `cutscene_together` | bool | false | Wait for the players near before a cutscene starts. Not used yet: nothing in the mod acts on it, and the launcher has no control for it | [doc](features/cutscene-vote.md) |
-| `cutscene_state` | bool | true | Which cutscene each player is in, read from the sequence behind his entity and named from the story tables; read only; refused (`online_server` and `strand_token` required) only when set on without them | [doc](features/cutscene-state.md) |
+| `cutscene_state` | bool | true | Which cutscene each player is in, read from the sequence behind their entity and named from the story tables; read only; refused (`online_server` and `strand_token` required) only when set on without them | [doc](features/cutscene-state.md) |
 | `cutscene_watch` | string `off`, `near`, `anywhere` | `near` | How a friend's story cutscene is watched: `off` starts nobody's and moves nobody, `near` brings only the players within `cutscene_watch_metres`, `anywhere` everyone in the same area; the server's rule `cutscene_watch` may override it. The launcher writes `off` in a story of one's own (its own `auto`); `cutscene_follow` false turns the whole feature off. Needs `online_server` and `strand_token` | [doc](features/cutscene-follow.md#watching-together) |
 | `cutscene_watch_metres` | int 0..100000 | 120 | The distance of `near`; 0 is no limit | [doc](features/cutscene-follow.md#watching-together) |
 | `cutscene_short_seconds` | int 0..600 | 15 | A cutscene shorter than this moves nobody (it may still start where the player is); 0 is any length | [doc](features/cutscene-follow.md#watching-together) |
@@ -250,7 +250,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `title_flow_newgame_lab` | bool | false | Enables the disposable lab-only synchronized New Game adapter and the explicit one-shot `titleflow direct` command; automatic invocation and release builds stay refused; needs `title_flow` and `title_flow_apply`; refused in release builds | [doc](features/title-flow.md) |
 | `title_flow_session` | string | "" | Optional title-flow cohort name (at most 64 printable ASCII bytes; empty uses default session key `1`) | [doc](features/title-flow.md) |
 | `story_steps` | bool | true | The mission graph's steps said to the server as a story event stream; a record, nothing is replayed or held | [doc](features/story-steps.md) |
-| `story_timers` | bool | true | The mission event timers of orders done together kept in step: the leader of an order is the authority, a follower's timer is set to his; used with `group_orders`, the server's rule `cargo` and the notice token | [doc](features/order-timers.md) |
+| `story_timers` | bool | true | The mission event timers of orders done together kept in step: the leader of an order is the authority, a follower's timer is set to their; used with `group_orders`, the server's rule `cargo` and the notice token | [doc](features/order-timers.md) |
 | `group_together` | bool | false | Deliveries made with players near credited through the server | [doc](features/deliveries-together.md) |
 | `group_pings` | bool | false | B pings, L likes the nearest other player | [doc](features/pings.md) |
 | `group_signals` | bool | false | Players near who are down, caught or calling, told by name | [doc](features/signals.md) |
@@ -577,7 +577,7 @@ A config names the players' own server; the players of a group meet on it:
   structures](features/live-build.md#builder-names-and-likes-on-received-structures)); off by default; the launcher
   writes it whenever it writes `build_received` on; not run in a game
 - `offer_strand`: with `online_server` and `strand_token`: the structures this player's save already holds are offered
-  to that server through the game's own upload, one at a time, while the server says his older strand may be ([Offering
+  to that server through the game's own upload, one at a time, while the server says their older strand may be ([Offering
   your existing strand](features/strand-server-client.md#offering-your-existing-strand)); off by default; the launcher
   writes it on in group play with `strand_token`, so the player's `offer_old` on that server decides; live: all 26 own
   structures of an Episode 3 save offered in about 3 minutes
@@ -593,7 +593,7 @@ A config names the players' own server; the players of a group meet on it:
 - `player_map`: the other players on the game's map ([Players on the map](features/player-map.md#players-on-the-map));
   requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher turns it on with the
   notice token
-- `group_markers`: the pins each player puts on his map shown on the others' maps ([Map markers
+- `group_markers`: the pins each player puts on their map shown on the others' maps ([Map markers
   shared](features/map-markers.md)); requires `online_server`, `strand_token`, the game provider and `game_thread`. Off by default; the launcher writes it when it is chosen on Group settings
 - `case_markers`: the cases of this game's shared story orders marked on the HUD where they lie on the ground and pinned
   on the map ([Story cases on the map](features/story-case-markers.md)); on with `case_ledger`; `player_hud` and
@@ -606,8 +606,8 @@ A config names the players' own server; the players of a group meet on it:
 - `relay_mode`: `"broadcast"` is the only mode ([Other players](features/others.md)); an old config that says it
   loads, `"pairs"` is refused (the pairs mode was removed in 0.3.5), and the key may be left out; requires `relay`
 - `show_others`: `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows
-  him (broadcast only, sent in every HELLO; [How many players one player
-  sees](server-api.md#near-cap-selection-and-viewer-choice)). The server's own record of his choice, set from the
+  them (broadcast only, sent in every HELLO; [How many players one player
+  sees](server-api.md#near-cap-selection-and-viewer-choice)). The server's own record of their choice, set from the
   launcher, comes first; `friends` needs a server with player keys. A server from
   before this refuses a HELLO with anything but everyone
 - `group_pings`: B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast
@@ -618,7 +618,7 @@ A config names the players' own server; the players of a group meet on it:
   ([Signals of the players near in group play](features/signals.md)); `group_signals` has the rule of `group_pings`,
   `group_shout` needs it. Off by default; the launcher does not write them yet
 - `group_handover`, `handover_key`: H hands the cargo this porter holds to the nearest other player within 4 m, and
-  takes what one offers him, the server deciding each step ([Handing cargo over in group
+  takes what one offers them, the server deciding each step ([Handing cargo over in group
   play](features/cargo-handover.md#handing-cargo-over-in-group-play)); requires `others`,
   `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H
   (not another co-op key). Off by default; the launcher does not write it yet
@@ -653,7 +653,7 @@ A config names the players' own server; the players of a group meet on it:
 - `group_boss_mirror`, `group_boss_hits`, `group_boss_finish`: the shared boss copy (features/story-bosses.md, "The shared boss
   copy"). **true by default.** `group_boss_mirror`: a visitor's own Cliff or Higgs is frozen with the game's own Occupied message and
   placed at the owner's boss every tick, and its life and (Cliff's) gauge follow the owner's. `group_boss_hits`: a hit a visitor
-  lands on his copy goes to the owner's game and is applied there through the game's own hit path, once each, at most 10 a second
+  lands on their copy goes to the owner's game and is applied there through the game's own hit path, once each, at most 10 a second
   per visitor. `group_boss_finish`: a visitor whose damage reaches the end of the owner's catcher lands a real hematic hit instead
   of leaving it at 0.05 percent. `group_boss_scale`: scales life damage on the owner's Cliff or Higgs by 1/(1+0.5(n-1))
   (never below a tenth) at the damage applier when n >= 2 players (the owner and visitors heard in the last 2.5 s) share

@@ -25,12 +25,12 @@ What each one looks like is not known: the message names are not in the executab
 (the F1 page says "NumPad 1-5  Gestures" until then). Statically, request 7 holds its pose until a cancel input or 15 s,
 and requests 5 and 6 also set two camera fields of the porter's (local only).
 
-Nothing else is written: the porter plays the gesture with his own animation network, and the controls every player
+Nothing else is written: the porter plays the gesture with their own animation network, and the controls every player
 already mirrors (`partner_animation`) carry it: `Is_InGameGesture` (held),
 `InGameGesture_Type` (stepped, never blended) and the entry's one-frame pulses `Action_Rewind` and `Action_Rewind_Long`
 (kept as "rose" bits between sends, and merged across skipped samples in broadcast mode). So every
 other player's body (within the server's animation distance) play it. A press is refused while this porter is not in
-play (loading, cutscene, game event), while his controls cannot be read, or while they show him busy (riding, in the air,
+play (loading, cutscene, game event), while their controls cannot be read, or while they show them busy (riding, in the air,
 down or caught, resting, in a private room, already gesturing, hit, dodging, picking up, using something, holding a gun,
 drinking, playing the harmonica); and beyond one request every 2 s and ten a minute. The game's own action rules decide
 the rest.
@@ -38,7 +38,7 @@ the rest.
 Log lines: `GESTURES on: NumPad 1-5 ...`, `GESTURES the game's gesture messages found` (or `unavailable: ...`),
 `GESTURE N asked (message 0x..., argument A, request K)`, `GESTURE N refused: ...`, and the watch's
 `GESTURE N played after T ms: InGameGesture_Type X, Temporary_Float0 Y` or `GESTURE N not played within 2000 ms`; and
-for another player's gesture as his sample arrives (in group play), `GESTURE seen from NAME: InGameGesture_Type X (body
+for another player's gesture as their sample arrives (in group play), `GESTURE seen from NAME: InGameGesture_Type X (body
 0x...)`. The status has `gestures` (`on`, `asked`, `refused`, `played`, `not_played`, `last_type`, `seen`).
 
 Tests: `gestures_test.cpp` (the keys and messages, the busy porter, the pace, the watch, and a gesture through the mirror:

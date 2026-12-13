@@ -57,15 +57,15 @@ automatic emission stays off until a live run proves the tackle's `MsgDamage` fi
 
 What a landed round does (live, 2026-12-14): the damage message of a replayed rifle round reads amount 0 at the filter, so the filter lets it
 through untouched (`landed with the game's own amount` in the `SHOTS` line, `last amount`), under the budget (a tenth of `hostile_hit_cap` each).
-The game's own effect of that round then applies. Seven such rounds reached the victim in one run and his blood did not move; Stranded
+The game's own effect of that round then applies. Seven such rounds reached the victim in one run and their blood did not move; Stranded
 Together's runs saw the same rounds cost stamina, which recharges. Whether a round costs blood at all is therefore unproven here. The
 `hostile_hit_cap` cap cannot bound a round whose amount is 0.
 
 Round blood (server rule `hostile_round_blood`, `0..1000`, default `0`; In development, not run live): when it is above 0 and a round with amount 0
-lands on a player in an active `full` hostile run, his own game lowers his blood by that much on top of the game's own effect. The filter on
+lands on a player in an active `full` hostile run, their own game lowers their blood by that much on top of the game's own effect. The filter on
 the game's damage thread only counts the blood (at most `hostile_hit_cap` a round, and all rounds together within `hostile_budget` a second); the game
 thread then sets the blood through the game's own blood setter (the one group rescue uses), only while hostile mode, the opt-in and the `full` level
-hold. The blood never goes below a fifth of his maximum: the game's own down threshold is not read, so the mod stays clear of it and the game's own
+hold. The blood never goes below a fifth of their maximum: the game's own down threshold is not read, so the mod stays clear of it and the game's own
 down rule is left as the game has it. A reading that is not a blood gauge changes nothing. Rounds that carry their own amount are capped as before and
 take no extra blood. The log has `HOSTILE round blood: BEFORE -> AFTER (rounds took N)` for the first twelve changes. Unproven: that the setter's write
 shows in the game's blood bar, and that a lowered value is not set back by the game.
@@ -110,8 +110,8 @@ height of a crouching or climbing body (its axis is a standing one), and whether
   makes), within 1.5 m. The `held` smoke's `HELD_SHOTS=1` runs this check. A replay origin that is the shooter's real root while
   the drawn body stands elsewhere fails.
 - **The hit filter on a replay that hits** needs a target on the line of fire in the receiver's game. `HELD_SHOTS=target` moves
-  the receiver 2.5 m in front of the shooter's muzzle and fires again: his `on our Sam dropped` count must rise and his blood
-  must not fall. Live 2026-12-13: five hits on his Sam dropped, blood 1000 of 1000 before and after. Hostile mode, which keeps
+  the receiver 2.5 m in front of the shooter's muzzle and fires again: their `on our Sam dropped` count must rise and their blood
+  must not fall. Live 2026-12-13: five hits on their Sam dropped, blood 1000 of 1000 before and after. Hostile mode, which keeps
   such hits, has not run live.
 - Our Sam's life layout is unknown, so there is no lethal floor: the 100 cap per hit and the budget are the only limits.
 - Attack ids above 0x18C (one weapon's 0x191) are not replayed; the attack registry is not read.

@@ -148,9 +148,9 @@ players run in their own game while the mod checks them. Not one of the game's o
 [job](#job) with one stage.
 
 <a id="collection"></a>**Collection** (aka kit): a group of structures one player built, written as one line of text,
-a [DSK string](#dsk-string), so another player can import it on a [strand server](#strand-server): here where his game
-is, or at the original place. The server makes the structures as his own uploads, under its rules, and tells every
-game, his own too, that his "collection builder" ("Name · collection") built them, so his game builds them like other
+a [DSK string](#dsk-string), so another player can import it on a [strand server](#strand-server): here where their game
+is, or at the original place. The server makes the structures as their own uploads, under its rules, and tells every
+game, their own too, that their "collection builder" ("Name · collection") built them, so their game builds them like other
 players' ([build received](#build-received)). Made and imported in the launcher's "My strand
 on this server". *Where:* `world/collection.h`, `world/collections.cpp`; [collections.md](reference/features/collections.md).
 
@@ -417,7 +417,7 @@ policy](#server-policy). Compare [relay](#relay). *Where:* `world/api.h`, `world
 and walk in circles, to test crowds without many games. *Where:* `mod/swarm.cpp`.
 
 <a id="test-mode"></a>**Test mode** (`test_mode`; launcher: "Test mode (alpha)"): a sandbox for alpha testers, off by
-default. **U** drops a set of material crates behind the porter (one set every 5 s, at most 20 of his crates on the
+default. **U** drops a set of material crates behind the porter (one set every 5 s, at most 20 of their crates on the
 ground), and blood and stamina stay full. An [OpenStrand server](#openstrand-server)'s policy setting `test_mode` puts every game
 on that server in test mode (the rules before joining say so); for solo games it is the player's own
 Settings choice. Not the same as the test saves ([saves](#saves)) or a test [copy](#copy). *Where:* `mod/testmode.h`,

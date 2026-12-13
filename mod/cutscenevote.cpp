@@ -270,7 +270,7 @@ Step Vote::step(const View& v,uint64_t at){
     if(c){
         c->rule=rule;
         const bool offline=lost(v,c,now);
-        if(offline&&!local_.lostTold){local_.lostTold=true;log_.push_back("CUTSCENE the server is not answering: every player skips for himself");}
+        if(offline&&!local_.lostTold){local_.lostTold=true;log_.push_back("CUTSCENE the server is not answering: every player skips for themselves");}
         if(!offline)local_.lostTold=false;
         const Rule use=offline||!c->skippable?Rule::Each:rule;
         // The vote runs out after the waiting limit; the player may then skip alone.

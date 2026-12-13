@@ -25,7 +25,7 @@ void Fleet::tick(uint64_t now,bool permitted,const std::vector<Seen>& seen){
             if(!api){api=make_();if(!api){unavailable_=true;log_("VEHICLES unavailable: the game's vehicle code differs\n");continue;}++made_;}
             Entry e;e.api=*api;e.vehicle=std::make_unique<ride::PartnerVehicle>(*api,log_);
             it=rides_.emplace(s.id,std::move(e)).first;
-            log_("VEHICLES player "+std::to_string(s.id)+" rides: his vehicle is shown here\n");
+            log_("VEHICLES player "+std::to_string(s.id)+" rides: their vehicle is shown here\n");
         }
         it->second.seen=now;it->second.driven=s.kind!=0;if(s.kind)it->second.at=s.at;
         if(now>=it->second.notedAt+2000){it->second.notedAt=now;std::ostringstream o;o<<"VEHICLES player "<<s.id<<" kind "<<int(s.kind)<<" at "<<int(s.at.position[0])<<","<<int(s.at.position[1])<<","<<int(s.at.position[2])<<"\n";log_(o.str());}
@@ -40,7 +40,7 @@ void Fleet::tick(uint64_t now,bool permitted,const std::vector<Seen>& seen){
 #endif
         if(gone||!permitted){
             it->second.vehicle->tick(now,false,0,nullptr);   // the vehicle goes (its entity removed through the pool)
-            if(gone){spare_.push_back(it->second.api);log_("VEHICLES player "+std::to_string(it->first)+" gone: his vehicle with him\n");it=rides_.erase(it);continue;}
+            if(gone){spare_.push_back(it->second.api);log_("VEHICLES player "+std::to_string(it->first)+" gone: their vehicle with them\n");it=rides_.erase(it);continue;}
         }
         ++it;
     }
@@ -53,7 +53,7 @@ void Fleet::hide(uint64_t id,uint64_t now){
     if(r==rides_.end()||!r->second.vehicle->entity())return;
 #endif
     r->second.vehicle->tick(now,false,0,nullptr);   // the display goes through its pool; made again when he rides
-    log_("VEHICLES player "+std::to_string(id)+": his parked vehicle stands here for real, the display goes\n");
+    log_("VEHICLES player "+std::to_string(id)+": their parked vehicle stands here for real, the display goes\n");
 }
 void Fleet::forget(const char* why){
     for(auto& r:rides_){r.second.vehicle->forget(why);spare_.push_back(r.second.api);}

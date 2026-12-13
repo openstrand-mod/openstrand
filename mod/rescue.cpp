@@ -52,7 +52,7 @@ Asker::Press Asker::press(uint64_t now,std::optional<uint64_t> to,std::optional<
     if(!to){p.refused="nobody down or caught within 3 m";return p;}
     if(asked_&&now<last_+mod::activeTimers().rescueAskEveryMs){p.refused="at most one every 3 s";return p;}
     if(!blood){p.refused="this porter's blood is not known";return p;}
-    if(*blood<DonorMinRate){p.refused="this porter has less than half his blood";return p;}
+    if(*blood<DonorMinRate){p.refused="this porter has less than half their blood";return p;}
     if(!serial){p.refused="no serial";return p;}
     pending(now);
     pending_.push_back({*to,serial,now});while(pending_.size()>16)pending_.pop_front();
@@ -130,7 +130,7 @@ std::u16string givenLine(const std::string& name,unsigned percent){
 std::u16string receivedLine(const std::string& name,unsigned percent){return named(name)+u" gave you blood ("+number(percent)+u"%).";}
 std::u16string refusedLine(const std::string& why){
     if(why.rfind("nobody",0)==0)return u"Nobody near you is down or caught.";
-    if(why.find("half his blood")!=std::string::npos)return u"You have too little blood to give.";
+    if(why.find("half their blood")!=std::string::npos)return u"You have too little blood to give.";
     return u"You cannot give blood now.";
 }
 std::optional<float> assisted(float progress,float threshold,float kick,float scale){

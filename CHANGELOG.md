@@ -252,7 +252,7 @@ Most of it was checked in two or three game copies on one PC only; each item say
   (the two-player lobby). Entries of the removed experiments are gone from both; [STATUS.md](STATUS.md) ends with what
   0.3.5 removed.
 - **Case ledger, as the one cargo path:** the take is the claim. A porter standing beside a crate keeps nothing from
-  another who walks up; the record his pick-up takes is watched every frame and the ledger runs the frame it reaches his
+  another who walks up; the record their pick-up takes is watched every frame and the ledger runs the frame it reaches their
   back. Two porters going for one crate: one gets it, the other's copy is removed with a notice (live on two PCs,
   2026-12-03). When cases change, the relay sends a poke (signal kind 80) to shown players within 50 m, so their games
   read the ledger at once. The server rule `case_absent_seconds` (default 600) puts the cases of a porter who has been away
@@ -503,7 +503,7 @@ Not published as a release. Each feature is governed by server rules shown in th
 - **Titan and whale traps (In development):** a job's boss trap can now be the titan or the whale: the boss's arena
   is loaded around the player ahead of the trap (`job_arena_preload_metres`, 500 m) and the boss fights at the trap's
   place, with no replay and no private room. The titan's path is laid from the trap towards the player when the fight starts, so it comes for the player
-  instead of walking off towards the arena's own place or standing beside a path that passes him. Beaten when its life runs out; sent away and the arena given back when
+  instead of walking off towards the arena's own place or standing beside a path that passes them. Beaten when its life runs out; sent away and the arena given back when
   the stage or run ends, after a Game Over (only once the world after it has settled; a titan that won is sent away in
   its Game Over already, before the load, and its body taken out of the world: left to the load it crashed the game; lab titans the same) and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
   fight stays in the game of the member who set it off. Strandbox offers both bosses

@@ -40,8 +40,8 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
         check('/t/' in one(h,'online') and '/k/' not in one(h,'online') and one(h,'key')!=prefix and one(h,'player')==one(host,'relay'),'the host\'s game: a ticket, a relay token, the relay id of its key: %r'%h)
         ini=os.path.join(d,'launcher.ini');open(ini,'w').write('[launcher]\nname=Joiner\n')
         j=run('--keyed-join','127.0.0.1',str(port),secret,ini,joinKey)
-        check(j.get('start')==['1'] and j.get('keyed')==['1'] and one(j,'account')==one(joiner,'account'),'the joiner joins as his key: %r'%j)
-        check('/t/' in one(j,'online') and '/k/' not in one(j,'online') and one(j,'player')==one(joiner,'relay') and one(j,'key') not in (prefix,one(h,'key')),'the joiner\'s game: his own ticket and token: %r'%j)
+        check(j.get('start')==['1'] and j.get('keyed')==['1'] and one(j,'account')==one(joiner,'account'),'the joiner joins as their key: %r'%j)
+        check('/t/' in one(j,'online') and '/k/' not in one(j,'online') and one(j,'player')==one(joiner,'relay') and one(j,'key') not in (prefix,one(h,'key')),'the joiner\'s game: their own ticket and token: %r'%j)
         check(h.get('strand')==['1'] and j.get('strand')==['1'] and len(one(h,'token'))>=16 and one(h,'token')!=one(j,'token'),'each game reads its own builds with a token of its own: %r %r'%(h,j))
         check(all(g.get('offer')==['1'] and g.get('build')==['1'] for g in (h,j)),'each game offers its older strand (as the server says) and builds what it receives: %r %r'%(h,j))
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
         for game in (h,j):
             status,told=get('/%s/coop/notices'%prefix,{'X-Coop-Token':one(game,'token')});check(status==200 and told['full'],'a game\'s notice token reads, unsigned: %r'%told)
         check(get('/%s/coop/notices'%prefix,{'X-Coop-Token':'0123456789abcdef'})[0]==403,'a made-up notice token reads nothing')
-        status,hs=sign_in(one(h,'online'),'Host');check(status==200 and hs['user']['providerId']==one(host,'account'),'the host signs in with his ticket, as his key: %r'%hs)
+        status,hs=sign_in(one(h,'online'),'Host');check(status==200 and hs['user']['providerId']==one(host,'account'),'the host signs in with their ticket, as their key: %r'%hs)
         status,js=sign_in(one(j,'online'),'Joiner');check(status==200 and js['user']['providerId']==one(joiner,'account') and js['user']['id']!=hs['user']['id'],'the joiner too, as another player')
         # Nobody signs in by a name in the address or a Steam ticket; a made-up ticket is no ticket.
         for path in ('/%s/k/host/auth/ds'%prefix,'/%s/k/%s/auth/ds'%(prefix,one(joiner,'account')),'/%s/auth/ds'%prefix,'/%s/t/0123456789abcdef0123456789abcdef/auth/ds'%prefix):
@@ -68,12 +68,12 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
             s=run('--keyed-signed',str(port),prefix,method,call,body,key);return one(s,'target'),dict(x.split(' ',1) for x in s['header'])
         body=json.dumps({'player':acct,'offer_builds':'no'},separators=(',',':'))
         target,headers=signed(joinKey,'POST','choices',body)
-        status,me=post(target,body,headers);check(status==200 and me['choices']['offer_builds']=='no' and me['player']==js['user']['id'],'his own signed call: %r'%me)
+        status,me=post(target,body,headers);check(status==200 and me['choices']['offer_builds']=='no' and me['player']==js['user']['id'],'their own signed call: %r'%me)
         check(post(target,body,headers)[0]==401,'the same call again is refused')
         target,headers=signed(joinKey,'POST','choices',body);check(post(target,body.replace('"no"','"yes"'),headers)[0]==401,'a call changed after signing is refused')
-        target,headers=signed(otherKey,'POST','choices',body);check(post(target,body,headers)[0]==403,'another key does not act for him')
+        target,headers=signed(otherKey,'POST','choices',body);check(post(target,body,headers)[0]==403,'another key does not act for them')
         target,headers=signed(joinKey,'GET','mine?player='+acct,'');status,mine=get(target,headers)
-        check(status==200 and [o['id'] for o in mine['objects']]==[made['id']],'his objects, to his signed call')
+        check(status==200 and [o['id'] for o in mine['objects']]==[made['id']],'their objects, to their signed call')
         # The owner's calls: the host's key only.
         target,headers=signed(hostKey,'GET','owner/players','');status,players=get(target,headers)
         check(status==200 and len(players['players'])==2,'the owner lists the players: %r'%players)
@@ -83,10 +83,10 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
         # His friends, as the launcher's friends window changes them: the host added by the short form of his key, then
         # read back; another key does not read them (the server's own test has the rest).
         f=run('--keyed-friends',str(port),secret,one(host,'short'),'friends',joinKey)
-        check(f.get('show')==['friends'] and f.get('friend')==[one(host,'account')],'the joiner\'s friend list: the host, by his short key: %r'%f)
+        check(f.get('show')==['friends'] and f.get('friend')==[one(host,'account')],'the joiner\'s friend list: the host, by their short key: %r'%f)
         f=run('--keyed-friends',str(port),secret,'-','-',joinKey);check(f.get('friend')==[one(host,'account')] and f.get('show')==['friends'],'read back: %r'%f)
-        f=run('--keyed-friends',str(port),secret,'-','-',otherKey);check(f.get('friend') is None,'another key has his own (empty) list: %r'%f)
-        target,headers=signed(otherKey,'GET','friends?player='+acct,'');check(get(target,headers)[0]==403,'another key does not read his list')
+        f=run('--keyed-friends',str(port),secret,'-','-',otherKey);check(f.get('friend') is None,'another key has its own (empty) list: %r'%f)
+        target,headers=signed(otherKey,'GET','friends?player='+acct,'');check(get(target,headers)[0]==403,'another key does not read their list')
         c.close()
         # The relay: the player's token for his own id, nothing else.
         u=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);u.settimeout(.6);u.connect(('127.0.0.1',port))
@@ -96,8 +96,8 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
             except socket.timeout:return b''
         jid,jkey,hid=int(one(j,'player')),one(j,'key').encode(),int(one(h,'player'))
         check(answer(hello(jid,prefix.encode()))==b'','the group\'s key is not answered (an older mod refuses cleanly: no answer)')
-        check(answer(hello(hid,jkey))==b'','his token does not speak for another id')
-        w=answer(hello(jid,jkey,sequence=2));check(len(w)==76 and struct.unpack_from('<Q',w,8)[0]==jid,'his token for his id: WELCOME')
+        check(answer(hello(hid,jkey))==b'','their token does not speak for another id')
+        w=answer(hello(jid,jkey,sequence=2));check(len(w)==76 and struct.unpack_from('<Q',w,8)[0]==jid,'their token for their id: WELCOME')
     finally:
         p.kill();p.wait()
 print('identity socket test passed (port %d)'%port)

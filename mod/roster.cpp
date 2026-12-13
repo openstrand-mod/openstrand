@@ -239,7 +239,7 @@ void List::tick(const Keys& k,bool allowed,const std::vector<Row>& rs,size_t lef
         for(auto& r:rs)if(r.key==watching_)watched_=r;
 #ifndef MUTANT_ROSTER_GONE
         if(!watched_)stopWatching("the player is gone");
-        else if(!watched_->placeKnown||watched_->otherArea)stopWatching("his place is not known here");
+        else if(!watched_->placeKnown||watched_->otherArea)stopWatching("their place is not known here");
 #endif
     }
     const size_t pages=std::max<size_t>(1,(rs.size()+PageRows-1)/PageRows);

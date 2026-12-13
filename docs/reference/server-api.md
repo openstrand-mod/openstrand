@@ -249,7 +249,7 @@ Auto-paver aggregation for the game's 52 pavers (construction IDs `252` and `203
 
 - **Running total:** the game keeps the last `n` it saw per paver and resource (in its save too) and takes the
   difference, and at least enough to bring all the paver holds up to `n`; a smaller `n` takes nothing back. The game
-  takes from others only up to a share of each requirement, `round(need * share)` less all the paver holds, his own
+  takes from others only up to a share of each requirement, `round(need * share)` less all the paver holds, their own
   deliveries included, and only for pavers in connected areas. The share is drawn per paver from the game's data and
   kept in the save. A paver the game's ledger has no share for, or whose paver-to-build-first is not built, takes
   nothing. Why a correct answer can still change nothing, and the live probe for it:
@@ -718,7 +718,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   It clears the lease. Only the holder moves a carried case with the following operations:
   - `put`: `where` (`ground`, `vehicle`, `cart`, `shelf`) and a place; storage also needs `carrier`. The source
     may also be the caller's vehicle/cart/shelf; another holder's storage is refused.
-  - `give`: `to` (the recipient's player account id) or `to_relay` (his relay id, 16 hex digits, as the games see each other; the server resolves the account, `404` when none), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
+  - `give`: `to` (the recipient's player account id) or `to_relay` (their relay id, 16 hex digits, as the games see each other; the server resolves the account, `404` when none), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
     vehicle/cart. The recipient becomes the owner. Reach is 10 m, or 15 m for a vehicle, in the same area.
   - `deliver`: moves to `delivered`. For a story unit it also records `by` (the deliverer) and `delivered` (server
     time), and the case is final: every later operation on it answers `409 {"code":"delivered"}` with the case.
@@ -730,7 +730,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   Other vehicle ids must name that account's parked vehicle; named carts use their owner's place. Shelf puts use a
   facility name, `locker` when unknown, or `private-room`, with the supplied place within 10 m. Proximity uses the
   relay's last recorded place through `World::noteTravel`. A missing place refuses proximity operations.
-- `release` drops the caller's own lease on the case (`200` with the case, also when he holds none); another
+- `release` drops the caller's own lease on the case (`200` with the case, also when they hold none); another
   player's lease is never touched. It takes no `from`.
 - `POST {"op":"life","cases":[{"id":ID,"life":[a,b],"amount":N},...]}` validates the entire batch before changing it.
   Cases qualify when they are the caller's `porter` cases or are on the `ground` (any signed-in caller), at most 200
@@ -744,8 +744,8 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 - `POST {"op":"hello","held":[{"id":ID,"hash":H,"life":[a,b]},...]}` returns
   `{"format":1,"answers":[{"i":N,"do":"keep|remove|adopt","case":CASE},...]}` (at most 200).
   `tag` may replace `id` (a story unit is named by `u<mission>.<unit>`); both are optional. An item without either is matched to a case of the same `hash` that the
-  caller carries, or that his absence put on the ground and nobody has leased, each case to one item. `keep` names
-  that case; a case his absence put on the ground goes back to `porter` caller. `remove` corrects a named case that is
+  caller carries, or that their absence put on the ground and nobody has leased, each case to one item. `keep` names
+  that case; a case their absence put on the ground goes back to `porter` caller. `remove` corrects a named case that is
   elsewhere, or a pruned id; `adopt` means a case the ledger does not know. Unknown and pruned answers omit `case`.
   Optional `where` (default `porter`) and `carrier` describe vehicle/cart/shelf records too. Untagged storage
   matches the same place and carrier. A kept stored case retains its place and carrier.
@@ -766,8 +766,8 @@ Caps are 200 live cases introduced by one account and 20000 live cases per world
 account's cap. `gone` and `delivered` records remain for 600 s, then are pruned; delivered story units are kept (at most 20000, the oldest dropped first) so a unit is never made again.
 
 `case_absent_seconds` defaults to 600 s (0 keeps carried cases forever). On timeout, a porter's cases become ground
-at his last recorded place, with ownership preserved and `dropped` set; anyone may take them. Hello before expiry
-keeps them; vehicle/cart/shelf cases stay in storage throughout absence. Hello after expiry keeps those nobody took (they go back to his porter) and removes the others. Stored under `cases` in `world.json`, including idempotency references and feed removals.
+at their last recorded place, with ownership preserved and `dropped` set; anyone may take them. Hello before expiry
+keeps them; vehicle/cart/shelf cases stay in storage throughout absence. Hello after expiry keeps those nobody took (they go back to their porter) and removes the others. Stored under `cases` in `world.json`, including idempotency references and feed removals.
 Leases are cleared on restart. Older world files without `cases` load an empty ledger; saved cases without `amount`
 load with amount 0 (the item's default).
 
@@ -873,13 +873,13 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 | `GET job?id=&version=` | anyone (a removed job: its author, its runners, the owner) | `job`, `digest`, `paste`, `tier`, `traps` |
 | `POST job-token {"player","publish"}` | signed under keys | a **job token** ([below](#job-call-fields)) |
 | `POST job-publish {"player"?,"job"}` | job token with `publish`, or a signed call | a new job or version ([below](#job-call-fields)) |
-| `POST job-remove {"player"?,"id"}` | its author, or the owner (signed or with his job token) | hidden from the list; boards and runs stay readable to their players |
+| `POST job-remove {"player"?,"id"}` | its author, or the owner (signed or with their job token) | hidden from the list; boards and runs stay readable to their players |
 | `POST job-like {"player"?,"id"}` | token or signed | one like a player and job, at most 500 a job |
 | `POST job-run-start {"id","version","digest","mode","team"}` | token or signed | `run`, `server_ms` ([below](#job-call-fields)) |
 | `POST job-run-event {"run","events"}` | the run's player | the run's events; answers the server's `stamps` |
 | `POST job-run-result {"run","outcome","ms","events","track","score"}` | the run's player, once | `verdict`, `place`, `likes`, a convoy's members; a hostile run's `score` |
 | `GET job-board?id=&digest=` | anyone | ten rows: name, ms, verdict, when, mode, the convoy's names, a hostile run's `score` |
-| `GET job-runs` | the player (token or signed) | his runs with their events, stamps, track and a refusal's reason |
+| `GET job-runs` | the player (token or signed) | their runs with their events, stamps, track and a refusal's reason |
 
 <a id="job-call-fields"></a>Details of the calls:
 
@@ -894,7 +894,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   nothing is left); a job with the id of one of the player's own is its next version; one a minute; refused above
   `job_actions`, with a save-changing action while `job_saves` is off, with `arena` while `job_fallback` is off.
 - **`job-remove`:** a job the owner removed stays removed: its author's next version is refused (403). A job its
-  author removed is shown again by his next version. Removed jobs do not count against the 500 and 50 limits; when
+  author removed is shown again by their next version. Removed jobs do not count against the 500 and 50 limits; when
   the world holds 500 jobs, a new one purges the oldest removed job with its runs and boards.
 - **`job-run-start`:** `team` is the convoy id of a start together (`Runner::teamId`, 0 alone); members of one convoy
   join within 10 s and share the first one's server start; one start every 5 s a player (429); a new start ends the
@@ -913,14 +913,14 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 
 **The referee** (a finished run): (1) the track is replayed through the mod's `Runner` (`mod::jobs::verify`: the
 checkpoints, the corridor with its grace, the speeds, the stages, the time limit and the rules a track shows) and the
-claimed time must match it within 3 s (a convoy member's track does not finish alone: his claimed time must be its
+claimed time must match it within 3 s (a convoy member's track does not finish alone: their claimed time must be its
 span from the start within 3 s, penalties added); a suspended stretch is refused unless the job uses the allowed
 fallback, where it is taken only where one of the job's `arena` triggers fires, ending within 30 min and 250 m (on
 the ground) of where it began, or the job is a story job's Boss Battle replay (within 30 min; its replay finishes
 only at the track's mark of the boss beaten); (2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after
 the start, nor carry a track longer than the time since, nor claim a time shorter than the line's length at 60 m/s; a
 convoy needs `team.min` players started together; (3) under identity `keys` the relay's place of the runner (once a
-second, by the relay id of his key) must lie within 30 m of the track's place at the same server time for 90 % of the
+second, by the relay id of their key) must lie within 30 m of the track's place at the same server time for 90 % of the
 samples, over the whole track (to the finish for a race, to the last point for a convoy member). All three: `verified`; no relay places (identity `none`, or not on the
 relay): `track-only`. A race started together then ranks by the server's own finish stamp from the common start (its
 penalties added); a free start keeps the replayed time. A refusal is 403 with the reason and **ends the run** (kept in
@@ -1161,7 +1161,7 @@ Shared per-player rate limit (unless noted): **1 signal per 500 ms and 20 per mi
   `RaceGo` to sender and shown nearby players within `100 m`, never across links. Client-sent `RaceGo` refused.
 - Hostile mode (`116 HostileHit`, `117 HostileAck`, `118 HostileBattery`; [jobs.md](features/jobs.md#hostile-mode)): targeted; refused
   while the policy `hostile` is off; both players' last job signals name one convoy and job whose JobJoin said mode 3;
-  a hit requires `<= 6 m` and, unless `friendly_fire` is on, that neither has the other among his friends; the answer
+  a hit requires `<= 6 m` and, unless `friendly_fire` is on, that neither has the other among their friends; the answer
   `<= 50 m`. Own rate: one a second, 30 a minute. Never across links. `118` follows the rules of `116`, and both are
   refused when the rules (`pvp`) of the job the sender runs do not list the action; `118` needs a job this server holds.
 - BT struggle assist (`125 PullFree`, `126 PullHelped`, `127 PullOrBlood`; `128..129` unused): Targeted; `125` and `127`

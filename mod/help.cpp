@@ -23,7 +23,7 @@ std::u16string body(const Facts& f){
 #endif
 #endif
 #ifndef MUTANT_HELP_CARRY_MISSING
-    line(f.carry,u"Carry a nearby player who is down or caught by BTs (again: set him down)");
+    line(f.carry,u"Carry a nearby player who is down or caught by BTs (again: set them down)");
 #endif
 #ifndef MUTANT_HELP_LOAD_MISSING
     line(f.load,u"Next to another player's vehicle: load the cargo you hold onto it");

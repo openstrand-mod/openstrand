@@ -125,7 +125,7 @@ namespace mod_runtime {
                 const bool lead=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish,config.storyEarlyFinish,config.storyLead).lead=="one";
                 const bool gating=sharing&&lead;storyLeadOne=lead;
                 if(ogLeadSeen!=int(lead)){ogLeadSeen=int(lead);
-                    note(lead?(config.orderGateApply?"ORDERGATE story_lead is one: one player leads each story order, the others' games leave its start and finish to him\n":"ORDERGATE story_lead is one, but the detours are off (order_gate_apply): the claims are said and nobody is held back\n")
+                    note(lead?(config.orderGateApply?"ORDERGATE story_lead is one: one player leads each story order, the others' games leave its start and finish to that player\n":"ORDERGATE story_lead is one, but the detours are off (order_gate_apply): the claims are said and nobody is held back\n")
                              :"ORDERGATE story_lead is each: nobody is refused a story order; the claims are still said\n");}
                 // The wide lock follows the story cutscenes this game followed (Asked/Running only; Held is not playing).
                 bool playing=false;int doneRow=-1;

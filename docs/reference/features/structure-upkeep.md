@@ -12,15 +12,15 @@ step](../server-api.md#world-events). Configuration keys:
 Configuration: `group_materials` (off by default).
 
 Levels are shared with `group_enemies` (kind `level`, above). With `"group_materials": true` (needs `online_server`,
-`strand_token`, `game_thread`) what a porter puts into a structure short of a level, and what he repairs,
+`strand_token`, `game_thread`) what a porter puts into a structure short of a level, and what they repair,
 reaches the same structure in the other players' games, through the server's world events ([Materials and repairs on shared structures](../server-api.md#world-events), kind `supply`). `game_offsets.md`, "Materials and repairs of a
 structure", has the fields and routines.
 
 - **What is said.** Every 2 s the mod reads each built structure with an online id: this porter's materials
   (`+0x210`), its contributors list (`+0x228`, what a served object's `mt` brought), other players' materials
   (`+0x248`) and this porter's repair materials (`+0x260`). When this porter's totals for a structure change they are
-  said under the hash of its online id (the key the levels use): his own counts, and for his own structure the
-  contributors list too (it came with his save). Not before the porter has settled after a load (10 s), at most 16 a
+  said under the hash of its online id (the key the levels use): their own counts, and for their own structure the
+  contributors list too (it came with their save). Not before the porter has settled after a load (10 s), at most 16 a
   look, again after the server's full answer (a server that started again). Pavers are left to `group_roads`.
 - **Materials heard.** The server keeps one entry per structure and player; the mod sums the others'. What they put
   in, less what this game already counts from others (`+0x248`, and on another player's structure its contributors
@@ -38,8 +38,8 @@ structure", has the fields and routines.
   info log says "A porter put materials into one of your structures." (or "... repaired one of your structures.").
   Likes are not given (they are real, saved likes; `group_pings` gives those by hand).
 
-The server decides: a player's entries are taken and listed only while what he puts into pavers would be shared there
-(he offers his builds, the server takes offers without review, he may build). Log lines `SUPPLY ...`; status
+The server decides: a player's entries are taken and listed only while what they put into pavers would be shared there
+(they offer their builds, the server takes offers without review, they may build). Log lines `SUPPLY ...`; status
 `group_materials` (said, heard, given, repaired, level_ups, credits, players). `groupsupply.h`; tests
 `groupsupply_test.cpp` (mutants LIST_ANY, SAY_AGAIN, TOP, ADDS, PAST_TOP, TWICE, CREDIT_ANY, CREDIT_FIRST,
 QUEUE_AGAIN; two games through a server, without a game), `test_supply_group.py` (two copies of the real mod in the
@@ -66,8 +66,8 @@ the server's world events ([Timefall wear kept in step](../server-api.md#world-e
   config `+0xa0`), says its durability (`+0xd8`) and whether this porter built it: when it changed by the threshold
   since it was last said, else every 20 s (the server forgets a say after 60 s). Not before the porter has settled after
   a load (10 s), at most 16 a look. Pavers are left out.
-- **Who is followed** is the server's choice, so every game agrees: the builder's game while it says the structure (he
-  is near it), else the lowest player number among the games near it that said it in the last minute. The followed
+- **Who is followed** is the server's choice, so every game agrees: the builder's game while it says the structure (they
+  are near it), else the lowest player number among the games near it that said it in the last minute. The followed
   game hears nothing for it and never changes its own copy.
 - **Following.** When the server hands a durability for a structure near the porter and it differs from this copy's
   by more than the threshold (2% of the full durability at its level, at least 1), this copy is set to it: one write of

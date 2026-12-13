@@ -134,7 +134,7 @@ Settled by later live runs, recorded in [VERIFICATION.md](../VERIFICATION.md):
   [Titans and whales at will](../VERIFICATION.md#bosses-at-will)).
 - Higgs and Cliff outside their replays: placed, released and respawned on 2026-11-24 to 2026-11-26
   ([Higgs and the WW1 soldiers](../VERIFICATION.md#human-bosses-streamed)).
-- The titan's fight functionality: it hunted the porter and killed him on 2026-11-24 ([Arena scene
+- The titan's fight functionality: it hunted the porter and killed them on 2026-11-24 ([Arena scene
   load](../VERIFICATION.md#arena-scene-load)).
 - The soldier spawn after open-world restore: 4 soldiers placed in the open world on 2026-11-24 (same section as Higgs).
 

@@ -20,7 +20,7 @@ namespace mod_runtime {
     void Runtime::cutStateTick(uint64_t now){
         namespace cs=mod::cutstate;
         if(!cutStateTried){cutStateTried=true;cutStateWhy=cs::verify(*sampler);
-            note(cutStateWhy.empty()?"CUTSTATE on: the cutscene a player is in is read from his sequence and named from the story tables\n":("CUTSTATE unavailable: "+cutStateWhy+"\n").c_str());
+            note(cutStateWhy.empty()?"CUTSTATE on: the cutscene a player is in is read from their sequence and named from the story tables\n":("CUTSTATE unavailable: "+cutStateWhy+"\n").c_str());
             if(!cutStateWhy.empty())health.unsupported("cutscene_state","who is in which cutscene is not read here (the game's sequence code differs)",mod::nowMs());}
         if(!cutStateWhy.empty())return;
         const auto reading=cs::read(*sampler,localNow().entity);

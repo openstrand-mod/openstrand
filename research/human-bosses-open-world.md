@@ -202,8 +202,8 @@ an existing actor through `0x2b7f880(*(image+0x7bf29b8), locator)` and `0x22fa98
 
 `0x2fe25f0` uses Cliff's locator, optionally resolves the supplied point in its scene, keeps the selected point
 at actor `+0x170`, copies its position to `+0x1c0/+0x1d8`, and radius to `+0x1f0`. Cliff's update `0x2fefa30`
-can teleport him to that point (`0x2fefa72..0x2fefa9c`) and searches loaded camp actors via `image+0x7bf09d8`
-and messages to establish actor `+0xd8` (`0x2fefaa0..0x2fefb63`). `RequestSummonWarriors` needs his realized
+can teleport them to that point (`0x2fefa72..0x2fefa9c`) and searches loaded camp actors via `image+0x7bf09d8`
+and messages to establish actor `+0xd8` (`0x2fefaa0..0x2fefb63`). `RequestSummonWarriors` needs their realized
 body and actor/component state; `0x2fe1140` examines the camp's soldier list and sends an entity message.
 It is not a generic squad-spawn call that can be used without Cliff.
 
@@ -373,8 +373,8 @@ world. Prefer this smaller dependency set to registering an entire battlefield a
 
 ### 4. Higgs creation and one combat phase
 
-Add `humanspawn higgs X Y Z K`, requiring his exact unit, body data and a validated arena-derived setup. Use
-`unit->vt[+0x28]`, a valid out-ID pointer and the full initializer contract; never insert him through
+Add `humanspawn higgs X Y Z K`, requiring their exact unit, body data and a validated arena-derived setup. Use
+`unit->vt[+0x28]`, a valid out-ID pointer and the full initializer contract; never insert them through
 `mulereinforce`, whose post-insertion code treats the result as a MULE. If the one-slot pool is occupied, refuse.
 First attempt a fresh actor only when the arena's own actor has naturally been released and its data is still
 available. Otherwise defer recreation until step 3; do not manufacture a free slot by clearing its live byte.

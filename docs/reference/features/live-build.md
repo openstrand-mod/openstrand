@@ -50,12 +50,12 @@ the server's name or likes change or the game rebuilt the record (a load), so a 
 [What others build, at once](../server-api.md#notice-token-and-mod-endpoints): a like changes the object's version, so the next read (3 s) brings
 the new count to every game.
 
-Likes given to a player's structures reach him through the game's own path: the server keeps each like in his like
-history and his game asks for it (`getLikeHistory`), awards it with the counter popup and writes the named "received
+Likes given to a player's structures reach them through the game's own path: the server keeps each like in their like
+history and their game asks for it (`getLikeHistory`), awards it with the counter popup and writes the named "received
 likes" line in the info log, as with the official servers. The game asks at a pace from its settings; with
 `build_social` the mod changes that one instruction, before the game signs in, to every 3 s (`game_offsets.md`,
 "Builder names and likes on live-built copies"; ten bytes compared first, and put back if a write stops part way). The award is the game's own, so it is
-never counted twice and his save keeps it.
+never counted twice and their save keeps it.
 
 The log says `STRUCTURE SOCIAL native like history every 3 s`, `STRUCTURE SOCIAL native builder names and likes on`,
 `STRUCTURE SOCIAL ID record R builder C "NAME" likes N user U key K` when one is given or its likes change, and

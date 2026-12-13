@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-collections-') as d:
         bob=b.game('bob')
         got=b.launcher('--strand-import','bob','0','original',made['file'][0])
         check(got.get('imported')==['2'] and got.get('source')==['North camp'] and 'Your game is handed them' in got['said'][0],got)
-        check(len(b.handed(bob))==2,'his game is handed both')
+        check(len(b.handed(bob))==2,'their game is handed both')
         # Near her game's place (relay id 31: x 1010, y 2000, z 30; the relay's axes are x, up, y).
         u=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);u.connect(('127.0.0.1',a.relay))
         refused=a.launcher('--strand-collect','ann','31',folder,'-','near:100')
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-collections-') as d:
         got=a.launcher('--strand-import','bob','32','here',pasted)
         check(got.get('imported')==['2'],got)
         places=sorted(round(o['l'][0]/1e5,1) for o in a.handed(bob).values())
-        check(1400.0 in places and 1430.0 in places,('moved to his place',places))
+        check(1400.0 in places and 1430.0 in places,('moved to their place',places))
         # A string changed on the way: refused by the launcher before it is sent; nothing is made.
         changed=near['collection'][0];changed=changed[:9]+('A' if changed[9]!='A' else 'B')+changed[10:]
         bad=os.path.join(d,'bad.dsk');open(bad,'w').write(changed+'\n')

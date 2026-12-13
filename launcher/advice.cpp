@@ -85,7 +85,7 @@ const std::vector<Setting>& settings() {
                 {"host","The host hands in; their save is offered at next start","Only the story host hands in. At their next start the others may take the host's save, which replaces their place in the story; their own save is kept."}}},
             {"story_lead","Leading story orders","each",{
                 {"each","Each player on their own","Nobody is refused: you start and finish your own orders, whoever else has them. The group is still told who is on which."},
-                {"one","One player leads each order","The first player on a main or sub order leads it. The others' games leave its start and finish to him and take the outcome from the group; if that player leaves, their finish is repeated."}}},
+                {"one","One player leads each order","The first player on a main or sub order leads it. The others' games leave its start and finish to that player and take the outcome from the group; if that player leaves, their finish is repeated."}}},
             {"story_early_finish","Finishing early","ask",{
                 {"allow","As the game allows","Anyone can finish with cases missing and move on alone. The others keep the order."},
                 {"ask","Only when everyone with the order agrees","Each friend with the order holds F10 to agree. If someone does not answer, nothing is finished: ask again or bring the rest. Alone, you can always finish."},
@@ -121,7 +121,7 @@ const std::vector<Setting>& settings() {
             {"status_screen","Mod status screen","F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why. A short message also says when a feature stops working.","You see nothing of this in the game; the log still has it."},
             {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.","The host's save brings the host's look."},
             {"story_dialogs","Questions as dialogs","A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.","Questions to finish early come as short messages; you answer with the group panel's keys."},
-            {"case_markers","Story cases on the map","Cases of a shared story order show where they lie on the ground, and the map marks each one. A friend carrying one is marked on his own marker.","You see shared story cases only in the game's own view and the story panel."},
+            {"case_markers","Story cases on the map","Cases of a shared story order show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker.","You see shared story cases only in the game's own view and the story panel."},
             {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
             {"group_carry","Carry a player who is down","Press H next to a friend who is down or caught. H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.","A player who is down waits for the game to bring them back."},
             {"group_load","Load cargo onto a friend's vehicle","Your hand-over key puts the cargo you hold onto a friend's vehicle. A case that does not fit is left beside it.","Only the owner loads a vehicle."},

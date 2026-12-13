@@ -40,7 +40,7 @@ reached a body it draws for another player; it never changes another player's st
 ## Per-victim consent and the two damage levels
 
 Consent is the victim's alone, per server level. A hit on a player who did not opt in, or opted in at `stamina` while the
-server runs `full`, is refused by his own game (`covers`, `mod/hostiledmg.h`) and never reaches his gauges, however many
+server runs `full`, is refused by their own game (`covers`, `mod/hostiledmg.h`) and never reaches their gauges, however many
 other players take part. There is no list of who may hit whom beyond the convoy: every runner of a hostile convoy who
 opted in can be hit by every other, and each victim's game keeps its own immunity, repeat window and budget.
 

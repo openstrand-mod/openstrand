@@ -585,7 +585,7 @@ std::optional<Request> Core::give(uint64_t slot,const std::string& to,const std:
 // the giver's; 404: no such case). The case stays on the giver's back; he is told once per refusal.
 void Core::giveRefused(int status,const std::string& text){
     std::string code;try{code=json::parse(text).get("code").string();}catch(const std::exception&){}
-    std::string why=status==403&&code=="far"?"he is too far away":status==409?"it is no longer yours to give":status==404?"the server does not know it":"the server refused";
+    std::string why=status==403&&code=="far"?"they are too far away":status==409?"it is no longer yours to give":status==404?"the server does not know it":"the server refused";
     out_.notices.push_back("Could not hand the cargo over: "+why);
 }
 

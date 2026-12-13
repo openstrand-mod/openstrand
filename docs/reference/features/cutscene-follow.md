@@ -12,7 +12,7 @@ Configuration: `cutscene_follow` (the master switch, on by default; needs `cutsc
 whether and how far a cutscene brings players ([Watching together](#watching-together)). The server's rule `cutscene_skip` set to `each`, or its rule
 `cutscene_watch` set to `off`, turns the plans off for the whole server; the default rules let it work.
 
-The player's own `cutscene_skip` (default `each`) does not switch it off. `each` means nobody votes and each player skips his own copy; the cutscene
+The player's own `cutscene_skip` (default `each`) does not switch it off. `each` means nobody votes and each player skips their own copy; the cutscene
 is still read every tick (`cutscenevote.h` `tickMode`: ReadOnly, which runs `cutStateTick` and leaves the vote idle), because the leader's plan and the
 follower's start both depend on that reading, and the follower pumps the event courier itself (`tickCutFollow`), which the vote did only for a
 rule that votes. The test `followDefault` in `cutscenevote_test.cpp` and the mutant `CUTSCENE_EACH_BLIND` pin it.

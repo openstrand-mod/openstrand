@@ -319,7 +319,7 @@ verified = "2026-12-11"
 record = "docs/VERIFICATION.md#story-bosses-in-group-play"
 next = "live-test"
 task = "Fight a story boss together in one player's own story (not a Boss Battle replay) and record the defeat cutscene at the 0.05 % life floor and the boss's stagger (both unknown; live runs so far used Boss Battle replays)."
-test = "Developer test: a hand-written `mod.json` with `group_bosses` (and `group_boss_higgs` / `group_boss_cliff` for the human bosses) on in both games on one group server. Do: one player reaches a story boss fight in his own save, the other joins it as a visitor; both hit the boss until it is beaten. Expect: one boss life in both games, each hit counted once, the defeat cutscene in the owner's game."
+test = "Developer test: a hand-written `mod.json` with `group_bosses` (and `group_boss_higgs` / `group_boss_cliff` for the human bosses) on in both games on one group server. Do: one player reaches a story boss fight in their own save, the other joins it as a visitor; both hit the boss until it is beaten. Expect: one boss life in both games, each hit counted once, the defeat cutscene in the owner's game."
 needs = "two-pcs"
 
 # ---- Story mode: Orders and deliveries
@@ -505,7 +505,7 @@ verified = "2026-12-02"
 record = "docs/VERIFICATION.md#jobs"
 next = "live-test"
 task = "Check a human player's real punch and shot on a puppet, three or more players, two PCs, and a trap MULE's cargo theft (the asleep-copy slide, soldiers and Demens are done; all unknown)."
-test = "Setup: two players on one group server with enemies on, a job with a MULE trap queued in convoy mode and `games` `all` (walking kinds default to `sync=authority`). Do: each player fights the MULEs near him; one punches and shoots a puppet while the other watches. Expect: each member is run by the game of the Sam it engages, the other game's copy follows its poses asleep, hits count in both, and the hand-over passes members when a Sam leaves."
+test = "Setup: two players on one group server with enemies on, a job with a MULE trap queued in convoy mode and `games` `all` (walking kinds default to `sync=authority`). Do: each player fights the MULEs near them; one punches and shoots a puppet while the other watches. Expect: each member is run by the game of the Sam it engages, the other game's copy follows its poses asleep, hits count in both, and the hand-over passes members when a Sam leaves."
 needs = "game"
 
 [[feature]]
@@ -635,7 +635,7 @@ next = "none"
 
 [[feature]]
 id = "several-higgs"
-name = "Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines"
+name = "Several Higgs at once: a private unit and a locator-set id of its own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines"
 pillar = "post-story"
 area = "spawning"
 focus = false
@@ -741,7 +741,7 @@ verified = "2026-11-23"
 record = "docs/VERIFICATION.md#hostile-mode"
 next = "polish"
 task = "Give the shove a default key (`hostile_key` is off by default) and record what the game shows when a shove or a drain lowers stamina or battery (unknown)."
-test = "Setup: two players on a group server with the `hostile` rule on; queue a job that lists hostile mode in **hostile** mode in **Jobs**. Do: start the race together, shove the rival within 3 m, drain his battery. Expect: his stamina and battery drop by 40 % with a 20 % floor, a second shove within 10 s does nothing, and scores show on the job board."
+test = "Setup: two players on a group server with the `hostile` rule on; queue a job that lists hostile mode in **hostile** mode in **Jobs**. Do: start the race together, shove the rival within 3 m, drain their battery. Expect: their stamina and battery drop by 40 % with a 20 % floor, a second shove within 10 s does nothing, and scores show on the job board."
 needs = "two-pcs"
 
 [[feature]]
@@ -777,7 +777,7 @@ focus = false
 status = "In development"
 record = "docs/reference/features/shot-sync.md#hostile-damage-on-our-sam"
 next = "live-test"
-task = "Check that in a hostile race another player's replayed shot hurts your Sam by at most 100 and never in a safe zone, and that outside hostile mode it never touches him (built and tested without a game; the game's own damage record, its life layout and vehicle tackles are unverified live)."
+task = "Check that in a hostile race another player's replayed shot hurts your Sam by at most 100 and never in a safe zone, and that outside hostile mode it never touches them (built and tested without a game; the game's own damage record, its life layout and vehicle tackles are unverified live)."
 test = "Developer test: two games on one group server in a hostile race with `hostile` on in both, the shooter far from other characters. Do: one player fires a rifle at the other's Sam from 20 m. Expect: the other game's log line `SHOTS` counts a replay on our Sam kept and his health falls by at most 100 per hit; then turn `hostile` off in the target and repeat: no damage, `on our Sam dropped` rises."
 needs = "two-pcs"
 
@@ -809,7 +809,7 @@ verified = "2026-11-18"
 record = "docs/VERIFICATION.md#other-players-through-the-relay"
 next = "live-test"
 task = "Meet a player from another home (behind another router) through a rented server, and check players leaving view and coming back; both are unrun (only two PCs in one home have met)."
-test = "Setup: two players in different homes, same OpenStrand version, one group server on a rented machine. Do: **Play**, **Join a friend**, paste the `DSG-...` invite, **Join group**; walk towards each other, then one walks more than 200 m away and comes back. Expect: within 150 m each sees the other drawn as Sam with his name over his head; the body goes when he is far and comes back when he returns. Press **F2** at any problem and send the diagnostics zip."
+test = "Setup: two players in different homes, same OpenStrand version, one group server on a rented machine. Do: **Play**, **Join a friend**, paste the `DSG-...` invite, **Join group**; walk towards each other, then one walks more than 200 m away and comes back. Expect: within 150 m each sees the other drawn as Sam with the player's name over its head; the body goes when the player is far and comes back when they return. Press **F2** at any problem and send the diagnostics zip."
 needs = "two-pcs"
 
 [[feature]]
@@ -833,7 +833,7 @@ area = "meeting"
 keys = ["partner_animation"]
 status = "Supported"
 verified = "2026-11-14"
-record = "docs/VERIFICATION.md#the-partner-moves-like-his-porter"
+record = "docs/VERIFICATION.md#the-partner-moves-like-their-porter"
 next = "none"
 
 [[feature]]
@@ -884,7 +884,7 @@ record = "docs/VERIFICATION.md#gear-looks-and-bb-pod-lighting"
 next = "live-test"
 needs = "two-pcs"
 task = "Two copies passed for worn pieces and the pod's light with a calm and a blacked-out BB. Check on two PCs that the light changes while the first player's BB gets upset, and that a different backpack colour and rain cover show."
-test = "Setup: two PCs in the launcher's group play, the first player with a backpack colour or rain cover level the second does not have. Do: stand together, then upset the first player's BB (fight, fall or run in the rain) and calm it again. Expect: his backpack and cover look on the second PC as on his own, and the BB pod's light on his body changes as it does in his game."
+test = "Setup: two PCs in the launcher's group play, the first player with a backpack colour or rain cover level the second does not have. Do: stand together, then upset the first player's BB (fight, fall or run in the rain) and calm it again. Expect: their backpack and cover look on the second PC as on their own, and the BB pod's light on their body changes as it does in their game."
 
 [[feature]]
 id = "others-vehicles"
@@ -934,7 +934,7 @@ verified = "2026-11-19"
 record = "docs/VERIFICATION.md#other-players-on-the-games-map"
 next = "live-test"
 task = "Check the map with a crowd (three or more real games on one server); the nearest 128 and the longer waits for a crowd are tested only without a game."
-test = "Setup: three or more players on one group server whose rules have `map` on (the friends preset). Do: each opens the game's map. Expect: every other player listed under his name at his place; selecting one does nothing harmful; the places follow as players move."
+test = "Setup: three or more players on one group server whose rules have `map` on (the friends preset). Do: each opens the game's map. Expect: every other player listed under their name at their place; selecting one does nothing harmful; the places follow as players move."
 needs = "two-pcs"
 
 [[feature]]
@@ -948,7 +948,7 @@ verified = "2026-11-20"
 record = "docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud"
 next = "live-test"
 task = "Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon)."
-test = "Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again."
+test = "Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as they move; it goes when they are drawn as a body again."
 needs = "two-pcs"
 
 [[feature]]
@@ -962,7 +962,7 @@ verified = "2026-11-22"
 record = "docs/VERIFICATION.md#watching-another-player"
 next = "live-test"
 task = "Watch a player from the player list (not a lab command) and check what is unknown: the world streaming around a far player, sound, and gamepad input held back during the watch."
-test = "Setup: both games with `spectate` and `group_roster` on in a hand-written `mod.json` (not in the launcher yet). Do: hold **O**, press **]** to watch the other player, let him walk 300 m away, then press **Esc**. Expect: the camera follows behind the other player and the world loads around him, your porter does not move, and **Esc** gives back your own camera and controls."
+test = "Setup: both games with `spectate` and `group_roster` on in a hand-written `mod.json` (not in the launcher yet). Do: hold **O**, press **]** to watch the other player, let them walk 300 m away, then press **Esc**. Expect: the camera follows behind the other player and the world loads around them, your porter does not move, and **Esc** gives back your own camera and controls."
 needs = "two-pcs"
 
 [[feature]]
@@ -985,7 +985,7 @@ status = "In development"
 verified = "partly 2026-11-22"
 record = "docs/VERIFICATION.md#group-play-polish-other-players-death-animation"
 next = "live-test"
-task = "Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown."
+task = "Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where they were last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown."
 test = "Setup: the watcher's game with `others_death_pose` on in a hand-written `mod.json` (not in the launcher). Do: one player's porter dies while the other watches from about 20 m, once on flat ground and once on a slope. Expect: the watcher sees the body collapse and lie where it was, then it is hidden briefly and stands again when the player is back."
 needs = "two-pcs"
 focus = false
@@ -1001,7 +1001,7 @@ verified = "2026-12-13"
 record = "docs/VERIFICATION.md#collision-with-other-players"
 next = "live-test"
 task = "Two-copy checks passed for walking and climbing at a shown body, vehicle entry beside one, and capsule removal on leaving range or disconnecting. Check other approach angles and a ladder next to a shown body."
-test = "Setup: two games in a group with others shown (the launcher writes `others_collision`). Do: walk into the other player from several sides; stand still while he walks into you; run past; he gets in a truck and drives off; he leaves the game; use a ladder next to him. Expect: you are stopped by his body without a Climb prompt, not pushed when he overlaps you, no wall remains at his old place, and the ladder works. The log's COLLIDE rows say why each body is on or off."
+test = "Setup: two games in a group with others shown (the launcher writes `others_collision`). Do: walk into the other player from several sides; stand still while they walk into you; run past; they get in a truck and drive off; they leave the game; use a ladder next to them. Expect: you are stopped by their body without a Climb prompt, not pushed when they overlap you, no wall remains at their old place, and the ladder works. The log's COLLIDE rows say why each body is on or off."
 needs = "two-pcs"
 focus = false
 
@@ -1031,7 +1031,7 @@ verified = "2026-12-13"
 record = "docs/VERIFICATION.md#vehicles-in-group-play"
 next = "live-test"
 task = "A checkpoint asked for during a ride released the rider first, and a save made from the map menu after a ride loaded on foot beside the saved place. Check an unprompted autosave during a ride."
-test = "Setup: two games in a group (the launcher writes `save_guard`). Do: ride along and wait for an autosave; try **J** while a save is being written; get off, save from the map menu and load that save. Expect: the ride ends and the porter stands beside the vehicle when the autosave starts, boarding waits until a save is written, the loaded save puts the porter on the ground, and opening the pause menu keeps him seated."
+test = "Setup: two games in a group (the launcher writes `save_guard`). Do: ride along and wait for an autosave; try **J** while a save is being written; get off, save from the map menu and load that save. Expect: the ride ends and the porter stands beside the vehicle when the autosave starts, boarding waits until a save is written, the loaded save puts the porter on the ground, and opening the pause menu keeps them seated."
 needs = "two-pcs"
 focus = false
 
@@ -1084,7 +1084,7 @@ status = "Experimental"
 verified = "2026-11-20"
 record = "docs/VERIFICATION.md#pings-and-likes-in-group-play"
 next = "live-test"
-task = "Check B held (0.5 s), which pings where the player looks rather than where he stands; it is built but not run live, and which camera row is the view direction is unknown."
+task = "Check B held (0.5 s), which pings where the player looks rather than where they stand; it is built but not run live, and which camera row is the view direction is unknown."
 test = "Setup: two players on one group server (the launcher turns pings on). Do: stand 50 m apart; player A taps **B**, then holds **B** for half a second while looking at a spot 100 m away; then A presses **L** within 25 m of player B. Expect: B sees a HUD marker at A's feet, then one at the spot A looked at, each for 30 s with an info-log line naming A; B receives a like from A."
 needs = "two-pcs"
 
@@ -1101,7 +1101,7 @@ verified = "2026-11-21"
 record = "docs/VERIFICATION.md#cargo-handed-to-another-player"
 next = "live-test"
 task = "Hand over gear (a weapon, a PCC, a ladder or a climbing anchor) and hand a case to a player whose load is full; both are built and unrun, and what the game does with a full load is unknown."
-test = "Setup: both players join one group server whose rules have `cargo` on, with the launcher's group play (hand-over is on). Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on his back or at his feet); the ladder arrives as a new one; with a full load, report what happens."
+test = "Setup: both players join one group server whose rules have `cargo` on, with the launcher's group play (hand-over is on). Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on their back or at their feet); the ladder arrives as a new one; with a full load, report what happens."
 needs = "two-pcs"
 
 [[feature]]
@@ -1132,7 +1132,7 @@ verified = "partly 2026-11-22"
 record = "docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle"
 next = "live-test"
 task = "Load a case onto the bed of another player's truck with the carrier fix and check it reads back on that carrier and travels with the truck; the game's load request has never run, and the slot types of trucks and bikes are unknown."
-test = "Setup: both games with `group_handover` and `group_load` on in a hand-written `mod.json` (not in the launcher). Do: B parks his truck; A holds a case within 1.5 m of it and presses **H**; B then drives 100 m. Expect: the case leaves A, lies on the truck's bed in B's game and goes with the truck; if it is left beside the truck instead, report it."
+test = "Setup: both games with `group_handover` and `group_load` on in a hand-written `mod.json` (not in the launcher). Do: B parks their truck; A holds a case within 1.5 m of it and presses **H**; B then drives 100 m. Expect: the case leaves A, lies on the truck's bed in B's game and goes with the truck; if it is left beside the truck instead, report it."
 needs = "two-pcs"
 
 [[feature]]
@@ -1145,7 +1145,7 @@ verified = "2026-11-20"
 record = "docs/VERIFICATION.md#towing-a-floating-carrier-behind-a-vehicle"
 next = "live-test"
 task = "Check that other players see a towed floating carrier follow the vehicle; towing ran live in one game only."
-test = "Setup: two players on one group server; A has a truck or bike and a floating carrier. Do: A drives within 8 m of his carrier, presses **J**, drives 100 m while B watches, then presses **J** again. Expect: in both games the carrier follows the vehicle and stays where it was let go."
+test = "Setup: two players on one group server; A has a truck or bike and a floating carrier. Do: A drives within 8 m of their carrier, presses **J**, drives 100 m while B watches, then presses **J** again. Expect: in both games the carrier follows the vehicle and stays where it was let go."
 needs = "two-pcs"
 
 [[feature]]
@@ -1187,7 +1187,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the"
 next = "live-test"
 task = "Run the signals in the real game: the info-log lines for down, caught, free and calls, blood and stamina on the name tag, the shout from the caller's body and the HUD marker on a downed player are unrun."
-test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: within 80 m of B, A is knocked down, then caught by BTs, gets free, and calls out. Expect: B's info log names A for each (down, back on his feet, caught, got free, calling out), A's blood and stamina show after his name, the call is heard from A's body, and a HUD marker sits on A while he is down or caught."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: within 80 m of B, A is knocked down, then caught by BTs, gets free, and calls out. Expect: B's info log names A for each (down, back on their feet, caught, got free, calling out), A's blood and stamina show after their name, the call is heard from A's body, and a HUD marker sits on A while they are down or caught."
 needs = "two-pcs"
 
 [[feature]]
@@ -1226,7 +1226,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group"
 next = "live-test"
 task = "Run the player list in the real game and check it is readable at 1280 x 720 and redraws cleanly; its fake-world test also has not been run yet."
-test = "Setup: both games with `group_roster` on in a hand-written `mod.json` (not in the launcher). Do: hold **O**; page with **PgUp**/**PgDn**; while holding **O** press **]** and **[**; release. Expect: a list of the players on the server with distance, direction and state, and your ping to the server in the title; **]** marks a player and shows a watching line and a HUD marker at his place; releasing stops it."
+test = "Setup: both games with `group_roster` on in a hand-written `mod.json` (not in the launcher). Do: hold **O**; page with **PgUp**/**PgDn**; while holding **O** press **]** and **[**; release. Expect: a list of the players on the server with distance, direction and state, and your ping to the server in the title; **]** marks a player and shows a watching line and a HUD marker at their place; releasing stops it."
 needs = "two-pcs"
 
 [[feature]]
@@ -1300,7 +1300,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#carrying-another-player-in-group-play"
 next = "live-test"
 task = "Find out whether the game holds a down, collapsed or dragged porter behind another player at all (unknown), and check the carried body on the carrier's back."
-test = "Setup: both games with `group_carry` on in a hand-written `mod.json` (not in the launcher). Do: B is down or caught; A stands within 3 m and presses **H**, walks 50 m, then presses **H** again. Expect: B's porter is held behind A's back and moves with him in both games; info-log lines on both sides; the carry ends on the second **H**."
+test = "Setup: both games with `group_carry` on in a hand-written `mod.json` (not in the launcher). Do: B is down or caught; A stands within 3 m and presses **H**, walks 50 m, then presses **H** again. Expect: B's porter is held behind A's back and moves with them in both games; info-log lines on both sides; the carry ends on the second **H**."
 needs = "two-pcs"
 
 [[feature]]
@@ -1313,8 +1313,8 @@ keys = ["group_rescue"]
 status = "In development"
 record = "docs/VERIFICATION.md#blood-for-a-downed-or-caught-player"
 next = "live-test"
-task = "Give blood to a downed or caught player in the real game; whether blood given to a porter who is down changes anything for him is unknown."
-test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: B is down or caught by BTs; A, with at least half his blood, stands within 3 m and presses **N**. Expect: B's blood rises by a quarter of A's maximum and A's falls by the same; both info logs name the other; a second **N** within 10 s gives nothing."
+task = "Give blood to a downed or caught player in the real game; whether blood given to a porter who is down changes anything for them is unknown."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: B is down or caught by BTs; A, with at least half their blood, stands within 3 m and presses **N**. Expect: B's blood rises by a quarter of A's maximum and A's falls by the same; both info logs name the other; a second **N** within 10 s gives nothing."
 needs = "two-pcs"
 
 [[feature]]
@@ -1327,7 +1327,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#bt-struggle-assistance"
 next = "live-test"
 task = "Run an assist on a real BT drag; the phase check, the release and the catcher's cleanup are unverified live."
-test = "Setup: both games with `group_pull_free` on in a hand-written `mod.json` (not in the launcher). Do: B is caught and dragged by BTs; A stands within 3 m and presses **N** every 3 s. Expect: B's struggle advances and he breaks free through the game's own release; nothing else changes for A."
+test = "Setup: both games with `group_pull_free` on in a hand-written `mod.json` (not in the launcher). Do: B is caught and dragged by BTs; A stands within 3 m and presses **N** every 3 s. Expect: B's struggle advances and they break free through the game's own release; nothing else changes for A."
 needs = "two-pcs"
 
 [[feature]]
@@ -1368,7 +1368,7 @@ verified = "2026-11-17"
 record = "docs/VERIFICATION.md#other-players-structures-built-when-received"
 next = "live-test"
 task = "Check whether a structure built when received still stands after the receiving player saves and loads again (unknown)."
-test = "Setup: two players join one group server with **Build other players' structures when they arrive** on (the default). Do: player A builds a ladder or a bridge; player B waits until it stands in his game, saves, quits to the title screen and loads that save. Expect: the structure stands again in B's game after the load."
+test = "Setup: two players join one group server with **Build other players' structures when they arrive** on (the default). Do: player A builds a ladder or a bridge; player B waits until it stands in their game, saves, quits to the title screen and loads that save. Expect: the structure stands again in B's game after the load."
 needs = "two-pcs"
 
 [[feature]]
@@ -1404,7 +1404,7 @@ verified = "2026-11-17"
 record = "docs/VERIFICATION.md#offering-the-existing-strand-to-our-server"
 next = "live-test"
 task = "Check that structures a player's save offered to the server reach another player's game, started from the launcher (not yet seen)."
-test = "Setup: player A joins a group server and sets **Let this server take my older strand** to **Yes**; player B joins the same server. Do: A plays for a few minutes near structures from his own save; B goes to the same place. Expect: A's older structures are listed in A's **My strand on this server** and stand in B's game."
+test = "Setup: player A joins a group server and sets **Let this server take my older strand** to **Yes**; player B joins the same server. Do: A plays for a few minutes near structures from their own save; B goes to the same place. Expect: A's older structures are listed in A's **My strand on this server** and stand in B's game."
 needs = "two-pcs"
 
 [[feature]]
@@ -1444,7 +1444,7 @@ status = "Experimental"
 verified = "2026-12-03"
 record = "docs/VERIFICATION.md#cargo-set-down-for-the-others"
 next = "live-test"
-task = "Repeat with three or more players, and with a porter who leaves while cases are in his hands (rule `case_absent_seconds`)."
+task = "Repeat with three or more players, and with a porter who leaves while cases are in their hands (rule `case_absent_seconds`)."
 test = "Setup: two players on one group server, the launcher's group play with its defaults (the ledger is on; nothing to set). Do: player A sets a crate down and walks away; player B walks to it and picks it up; then both go for the same crate at the same moment. Expect: B has the crate once and A's copy is gone; in the race one porter gets it, the other's copy is removed with a notice, and standing beside a crate keeps it from nobody. With `\"case_ledger\":false` in the game's config no cargo is shared."
 needs = "two-pcs"
 
@@ -1459,7 +1459,7 @@ status = "In development"
 record = "docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo"
 next = "live-test"
 task = "Run it in the real game: what the game's generator and the cargo record do when the item is picked up (`WCARGO` lines), and whether the generator makes the item again; built and tested without the game."
-test = "Setup: two players on one group server, the launcher's group play with its defaults, both on the same save at the start of the prologue (nothing to set). Do: both walk to the loose lost cargo outside the first cave; player A picks it up. Expect: B's copy of that cargo is gone, and stays gone when B walks away and comes back; the other lost cargo nobody touched is still in both games; when A sets it down, B can pick it up. With `\"share_world_cargo\":false` in the game's config each player has his own."
+test = "Setup: two players on one group server, the launcher's group play with its defaults, both on the same save at the start of the prologue (nothing to set). Do: both walk to the loose lost cargo outside the first cave; player A picks it up. Expect: B's copy of that cargo is gone, and stays gone when B walks away and comes back; the other lost cargo nobody touched is still in both games; when A sets it down, B can pick it up. With `\"share_world_cargo\":false` in the game's config each player has their own."
 needs = "two-pcs"
 
 [[feature]]
@@ -1506,7 +1506,7 @@ needs = "two-pcs"
 
 [[feature]]
 id = "case-absent"
-name = "A porter who leaves: his cases lie on the ground again"
+name = "A porter who leaves: their cases lie on the ground again"
 pillar = "both"
 area = "world"
 rules = ["case_absent_seconds"]
@@ -1595,7 +1595,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#lost-cargo-through-the-server"
 next = "live-test"
 task = "Check whether the game sends lost cargo to the server, makes another player's lost cargo from it, and tells the owner when it is delivered (not run with a game)."
-test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: player A leaves cargo behind in the world (which actions make the game report it as lost is unknown: try leaving cargo and moving far away, and dying); player B looks for it nearby and delivers it. Expect: A's info log says who delivered his lost cargo and that he got 10 likes."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: player A leaves cargo behind in the world (which actions make the game report it as lost is unknown: try leaving cargo and moving far away, and dying); player B looks for it nearby and delivers it. Expect: A's info log says who delivered their lost cargo and that they got 10 likes."
 needs = "two-pcs"
 
 [[feature]]
@@ -1675,7 +1675,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#zipline-networks-across-players"
 next = "live-test"
 task = "Ride a zipline network made of two players' ziplines in a real game, and check the link repair and shared zipline levels (not run in a game)."
-test = "Developer test: the launcher does not write `group_ziplines` yet, so both games need it on in a hand-written group config, with saves that have ziplines unlocked. Do: players A and B each build a zipline within reach of the other's; B upgrades his. Expect: each game links the two ziplines, a player can ride across both, and the level reaches the other game."
+test = "Developer test: the launcher does not write `group_ziplines` yet, so both games need it on in a hand-written group config, with saves that have ziplines unlocked. Do: players A and B each build a zipline within reach of the other's; B upgrades theirs. Expect: each game links the two ziplines, a player can ride across both, and the level reaches the other game."
 needs = "two-pcs"
 
 [[feature]]
@@ -1715,8 +1715,8 @@ keys = ["group_markers"]
 status = "In development"
 record = "docs/VERIFICATION.md#map-markers-shared-in-group-play"
 next = "live-test"
-task = "Check in two real games that a player's map pins appear on the other's map as a custom marker with his name (not run live); then add it to the launcher's group config."
-test = "Developer test: the launcher does not write `group_markers` yet, so both games need it on in a hand-written group config. Do: player A puts a pin on his map; player B opens his map. Expect: within about 20 s B's map shows the pin labelled with A's name; removing it removes it for B."
+task = "Check in two real games that a player's map pins appear on the other's map as a custom marker with their name (not run live); then add it to the launcher's group config."
+test = "Developer test: the launcher does not write `group_markers` yet, so both games need it on in a hand-written group config. Do: player A puts a pin on their map; player B opens their map. Expect: within about 20 s B's map shows the pin labelled with A's name; removing it removes it for B."
 needs = "two-pcs"
 
 [[feature]]
@@ -1818,7 +1818,7 @@ status_note = "following and sleeping run live, hunts and grabs not"
 record = "docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority"
 next = "live-test"
 task = "Run two games in one BT area (rain) with the option on and check that each gazer reacts to the Sam it can hear, that the copy in the other game sleeps, follows in place and pose and does not hunt or grab this game's Sam (the actor update's detection phase is unknown), the hand-over, a hit on a puppet, and that nothing stays asleep or wrapped when a game leaves."
-test = "Developer test: a hand-written `mod.json` with `group_enemies`, `group_enemy_authority` and `group_gazer_authority` on in both games (the launcher does not write this key). Do: two players stand in one BT area, one walks toward a gazer while the other stays crouched and far, then the walker leaves. Expect: the gazer notices the walker in his game and floats the same way in the other game, the other game's copy does not attack its Sam, and it wakes when the walker leaves."
+test = "Developer test: a hand-written `mod.json` with `group_enemies`, `group_enemy_authority` and `group_gazer_authority` on in both games (the launcher does not write this key). Do: two players stand in one BT area, one walks toward a gazer while the other stays crouched and far, then the walker leaves. Expect: the gazer notices the walker in their game and floats the same way in the other game, the other game's copy does not attack its Sam, and it wakes when the walker leaves."
 needs = "two-pcs"
 
 [[feature]]
@@ -1875,7 +1875,7 @@ status = "In development"
 status_note = "built and tested without a game"
 record = "docs/reference/features/enemies.md#corpses-group_corpses-group_corpse_apply"
 next = "live-test"
-task = "Kill a camp MULE with two games in the camp, carry the corpse in one game to an incinerator, and check the other game's copy is put down, hidden when `group_corpse_apply` is on and gone for good; check a lying corpse is not hidden, and a corpse picked up by the second porter is not taken from his hands."
+task = "Kill a camp MULE with two games in the camp, carry the corpse in one game to an incinerator, and check the other game's copy is put down, hidden when `group_corpse_apply` is on and gone for good; check a lying corpse is not hidden, and a corpse picked up by the second porter is not taken from their hands."
 test = "Developer test: two games on one group server with `group_enemies`, `group_corpse_apply` on in the game that checks the hide. Do: knock a MULE dead in one game, pick the corpse up, put it down, pick it up again and incinerate it. Expect: the log of the other game says the corpse is carried, lying and gone; the copy there is hidden while carried, shown when put down and hidden for good once gone."
 needs = "two-pcs"
 
@@ -1986,7 +1986,7 @@ keys = ["group_orders"]
 status = "In development"
 record = "docs/VERIFICATION.md#orders-taken-together-in-group-play"
 next = "live-test"
-task = "Take a standard order at a terminal with another player within 30 m and check his game takes it on too, a unit either hands in is delivered in both, and the leader's give-up gives it up for both (not run in a game)."
+task = "Take a standard order at a terminal with another player within 30 m and check their game takes it on too, a unit either hands in is delivered in both, and the leader's give-up gives it up for both (not run in a game)."
 test = "Setup: two players on one group server (the launcher writes `group_orders` when the server gives a notice token). Do: stand together at a terminal; one takes a standard order; one hands in a unit; later the leader gives up. Expect: the order is taken, the unit delivered and the order given up in both games."
 needs = "two-pcs"
 
@@ -2019,7 +2019,7 @@ verified = "partly 2026-12-05"
 record = "docs/reference/features/story-case-markers.md"
 next = "live-test"
 task = "Check that a case's map pin and HUD marker go when a friend picks it up (a dropped case's marker and pin were checked in two games)."
-test = "Setup: two players on one group server with the same story order under way and a case per unit in the ledger. Do: one puts a case on the ground within 300 m of the other; look at the other's HUD and map; take the case. Expect: `Case K . dropped by NAME` at the case and `Order N case K (ground)` on the map; a friend holding a case has it on his own marker; the pin goes when the case is taken."
+test = "Setup: two players on one group server with the same story order under way and a case per unit in the ledger. Do: one puts a case on the ground within 300 m of the other; look at the other's HUD and map; take the case. Expect: `Case K . dropped by NAME` at the case and `Order N case K (ground)` on the map; a friend holding a case has it on their own marker; the pin goes when the case is taken."
 needs = "two-pcs"
 
 [[feature]]
@@ -2081,7 +2081,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#deliveries-made-together-in-group-play"
 next = "live-test"
 task = "Complete a standard order with another player near and check the server credits the helper once with likes, and what the helper's game does with that like (unknown until a live run)."
-test = "Setup: two players on one group server whose rules have `together` on. Do: walk a delivery together and hand it in at the terminal with the other player within 30 m. Expect: the helper's info log tells him he was credited once."
+test = "Setup: two players on one group server whose rules have `together` on. Do: walk a delivery together and hand it in at the terminal with the other player within 30 m. Expect: the helper's info log tells them they were credited once."
 needs = "two-pcs"
 
 [[feature]]
@@ -2306,7 +2306,7 @@ status = "Experimental"
 verified = "2026-11-17"
 record = "docs/VERIFICATION.md#linked-servers"
 next = "live-test"
-task = "See a player of a linked server from another PC, each player on his own server over a real network (the live check ran both servers and games on one PC)."
+task = "See a player of a linked server from another PC, each player on their own server over a real network (the live check ran both servers and games on one PC)."
 test = "Setup: two servers on two PCs linked with presence on; player A joins server 1, player B server 2. Do: meet at one place. Expect: each sees the other drawn as Sam with a name label 'Name · <server>'; when one server stops, its player disappears from the other game within about 10 s."
 needs = "two-pcs"
 
@@ -2914,6 +2914,6 @@ verified = "2026-12-13"
 record = "docs/VERIFICATION.md#other-players-sound-and-voice"
 next = "live-test"
 task = "Two copies verified steps, foley and voice per sender, echo prevention and the distance cutoff. Repeat with more players."
-test = "Setup: two games in one group within 20 m. Do: one player walks, runs, picks up cargo and shouts; the other watches and listens. Expect: footsteps and gear sounds come from the walking body's feet and back (no UI, music or radio sounds), his voice plays from his head, and a pause or cutscene on either side stops what plays."
+test = "Setup: two games in one group within 20 m. Do: one player walks, runs, picks up cargo and shouts; the other watches and listens. Expect: footsteps and gear sounds come from the walking body's feet and back (no UI, music or radio sounds), their voice plays from their head, and a pause or cutscene on either side stops what plays."
 needs = "two-pcs"
 focus = false

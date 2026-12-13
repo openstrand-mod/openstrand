@@ -68,15 +68,15 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="hostile_damage")return value=="full"?"Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.":
                                   "Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.";
     if(key=="hostile_hit_cap")return "Under full hostile damage, one hit takes at most "+value+" of a player's blood.";
-    if(key=="hostile_round_blood")return value=="0"?"A round that lands under full hostile damage does only what the game itself does.":"Under full hostile damage, each round that lands on a player takes "+value+" blood from him on top of what the game does (within the hit cap and the per-second budget, never below a fifth of his blood).";
-    if(key=="hostile_budget")return "Under full hostile damage, all hits on one player together take at most "+value+" of his blood in a second.";
+    if(key=="hostile_round_blood")return value=="0"?"A round that lands under full hostile damage does only what the game itself does.":"Under full hostile damage, each round that lands on a player takes "+value+" blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).";
+    if(key=="hostile_budget")return "Under full hostile damage, all hits on one player together take at most "+value+" of the player's blood in a second.";
     if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
     if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";
     if(key=="challenges")return value=="members"?"Only members publish route challenges; everyone may run them.":
                                 value=="owner"?"Only the server's owner publishes route challenges; everyone may run them.":
                                 value=="nobody"?"No route challenges are published here.":"Any player may publish a route challenge for the others to run.";
-    if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps he alarms, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are his own.";
-    if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles he leaves, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
+    if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are their own.";
+    if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
     if(key=="mule_restock_minutes")return "MULE loot restocks after "+value+" minutes.";
     if(key=="case_absent_seconds")return value=="0"?"Ledger cases stay carried while their porter is absent.":"Ledger cases return to ground after their porter is absent for "+value+" seconds.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
@@ -91,7 +91,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="travel")return value=="nobody"?"Travel to another player is off.":"Travel to another player: "+value+" (player keys required).";
     if(key=="travel_cases")return "Travel allows at most "+value+" carried cases per player.";
     if(key=="travel_cooldown")return "Wait "+value+" seconds between travel requests.";
-    if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are, with the pins he puts on his map.":"Other players and their map pins are not shown on the map here.";
+    if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are, with the pins they put on their map.":"Other players and their map pins are not shown on the map here.";
     if(key=="world")return value=="server"?"Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.":
                            "Your save's structures stay in the world here, with this server's added.";
 #ifdef MUTANT_STORY_POLICY_TEXT
@@ -107,7 +107,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #endif
     if(key=="story_lead")return value=="players"?"Story orders: each player's own setting decides whether one player leads each order.":
         value=="one"?"Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.":
-        "Story orders: nobody is refused; every player starts and finishes his own orders, and the group is told who is on which.";
+        "Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.";
     if(key=="play_style"){
         if(value=="players")return "Play style: each player's own group settings apply.";
         auto style=value.substr(0,value.find('+'));
@@ -123,7 +123,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
         value=="near"?"Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.":
         "Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.";
     if(key=="cutscene_skip")return value=="players"?"Cutscenes: each player's own skip setting applies.":
-        value=="each"?"Cutscenes: every player skips his own; nobody votes.":
+        value=="each"?"Cutscenes: every player skips their own; nobody votes.":
         value=="majority"?"Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.":
         value=="all"?"Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.":
         "Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).";
@@ -260,8 +260,8 @@ std::string World::friendEntry(const std::string& key,const std::string& entry) 
             found=p.first;}
         if(found.empty())bad("no player of this world has the key "+e);
         e=found;}
-    else if(!accountKeyText(e))bad("a friend is a player's account key (ed25519- and 64 hex digits) or the short form of his key (a1b2 c3d4 e5f6 a7b8)");
-    if(e==key)bad("a player is not his own friend");
+    else if(!accountKeyText(e))bad("a friend is a player's account key (ed25519- and 64 hex digits) or the short form of their key (a1b2 c3d4 e5f6 a7b8)");
+    if(e==key)bad("a player is not their own friend");
     return e;}
 json::Value World::apiFriends(const std::string& key) const {
     std::lock_guard<std::mutex> g(lock_);
@@ -307,7 +307,7 @@ void World::apiSetFriends(const std::string& key,const std::vector<std::string>&
         Player p;p.colour=colours::assigned(players_.size());p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (friends from the launcher)");}
     Player& p=found->second;p.friends=std::move(next);
     if(!show.empty())p.showOthers=show=="default"?"":show;
-    dirty_=true;++changes_;note("friends of "+p.id+": "+std::to_string(p.friends.size())+", show_others "+(p.showOthers.empty()?"(his game's)":p.showOthers));
+    dirty_=true;++changes_;note("friends of "+p.id+": "+std::to_string(p.friends.size())+", show_others "+(p.showOthers.empty()?"(their game's)":p.showOthers));
 }
 Reply World::worldIds(const std::string& token,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
@@ -835,7 +835,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #ifndef MUTANT_EVENTS_LEADER
     // Only who started a party says its start again or gives it up for everyone in it; the others say a success or a unit.
     if(kind=="order"&&found!=events_.end()&&!found->second.leader.empty()&&found->second.leader!=me->id&&(value==1||value==3))
-        return refuse(403,"order-party","only the player who took this order for his party starts or gives it up");
+        return refuse(403,"order-party","only the player who took this order for their party starts or gives it up");
 #endif
     players_.at(me->key).stats.event(kind,key,party,value);dirty_=true;
     auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;
@@ -1315,7 +1315,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         };
     if(read){
 #ifndef MUTANT_API_KEY
-        if(!accountKeyText(player))return answer(400,"player: the account key his game signs in with");
+        if(!accountKeyText(player))return answer(400,"player: the account key their game signs in with");
 #endif
 #ifdef MUTANT_API_FRIENDS_ANY
         if(friends)return ok(w.apiFriends(player));
@@ -1337,7 +1337,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
             const bool good=m.first=="objects"?m.second.isArray():m.first=="near"?m.second.isInt():m.second.isString();
             if(!good)return answer(400,m.first+" is in the wrong form");}
         const std::string key=in.get("player").string();
-        if(!accountKeyText(key))return answer(400,"player: the account key his game signs in with");
+        if(!accountKeyText(key))return answer(400,"player: the account key their game signs in with");
         if(int r=actor(key))return refusal(r);
         if(barred(key))return answer(403,"this player is banned from this server");
         uint64_t relayId=0;
@@ -1360,7 +1360,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         // {"player":KEY,"add":[...],"remove":[...],"show_others":"everyone|friends|nobody|default"}, one or more of the last three.
         std::string why;Value in=body(text,{"player","show_others"},why,{},{"add","remove"});if(!why.empty())return answer(400,why);
         const std::string key=in.get("player").string();
-        if(!accountKeyText(key))return answer(400,"player: the account key his game signs in with");
+        if(!accountKeyText(key))return answer(400,"player: the account key their game signs in with");
 #ifndef MUTANT_API_FRIENDS_ANY
         if(int r=actor(key))return refusal(r);
 #endif
@@ -1384,7 +1384,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         if(m.first=="all"?m.second.kind()!=Value::Bool||!m.second.boolean():!m.second.isString())return answer(400,m.first+(m.first=="all"?" is true":" is text"));}
     const std::string key=in.get("player").string();
 #ifndef MUTANT_API_KEY
-    if(!accountKeyText(key))return answer(400,"player: the account key his game signs in with");
+    if(!accountKeyText(key))return answer(400,"player: the account key their game signs in with");
 #endif
     if(int r=actor(key))return refusal(r);
     if(barred(key))return answer(403,"this player is banned from this server");

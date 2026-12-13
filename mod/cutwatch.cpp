@@ -97,7 +97,7 @@ bool roomPassage(const uint8_t* guid){
 const char* guardWhy(const GuardIn& in){
     if(in.room)return "this game is in its private room";
 #ifndef MUTANT_CUTWATCH_GUARD_LEADER
-    if(in.leader)return "the leader was in a private room, or in its passage, when he started the cutscene";
+    if(in.leader)return "the leader was in a private room, or in its passage, when they started the cutscene";
 #endif
     if(in.passage)return "a private room's lift or room cutscene plays here";
 #ifndef MUTANT_CUTWATCH_GUARD_AFTER

@@ -236,7 +236,7 @@ def parked_left_ids(text):
 
 
 def parked_display_hidden(text):
-    return 'his parked vehicle stands here for real' in text
+    return 'their parked vehicle stands here for real' in text
 
 
 def server_parked_event(text, vid):

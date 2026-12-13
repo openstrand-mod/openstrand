@@ -127,7 +127,7 @@ data-configured PlayerInfo radii (unknown defaults; disabled by the constructor)
 
 Reach the AI and knowledge store with the chain already used by `mod/mule_goal.*` [rec]:
 `actor+0x68 -> entity (pointer less 0x20) -> components -> DSAIIndividualComponent -> AI at +0x50/+0x80`,
-then `N = *(AI+0x3ad8)`. The local porter's `GameActorID` is 0 (from the actor manager's `vt+0x40`) and his
+then `N = *(AI+0x3ad8)`. The local porter's `GameActorID` is 0 (from the actor manager's `vt+0x40`) and their
 position is `P+0x520` (`P` from `0x23c60b0`, or the status block `B+0x270`).
 
 ### Lowest-level native call

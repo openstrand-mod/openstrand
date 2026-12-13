@@ -91,7 +91,7 @@ try:
     check('removed_s0', bool(until(lambda: re.search(r'^HANDOVER h\w+: removed, released', log(0), re.M), 30, 1)))
     check('handed_s0', bool(until(lambda: 'HANDOVER handed ' in log(0), 20, 1)))
     check('received_s1', bool(until(lambda: 'HANDOVER received ' in log(1), 30, 1)))
-    check('set_down_at_feet', 'down at his feet' in log(1))   # the taker's case is a crate at his feet
+    check('set_down_at_feet', 'down at their feet' in log(1))   # the taker's case is a crate at his feet
     time.sleep(5)
     # The visitor picks the crate at his feet up with the game's own E (as the host did), then both loads are read.
     if item:

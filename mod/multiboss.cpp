@@ -191,7 +191,7 @@ std::string titanVerdict(const TitanMind& m,const TitanPath& global){
     const OnPath me=nearest(p.places,m.place),him=nearest(p.places,m.target);const Place steer=along(p.places,me.t,him.t,TitanSteerAhead);
     const double toHim=gap(m.place,m.target),toPoint=gap(m.place,him.at);
     std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
-    o<<"porter "<<toHim<<" m away, his nearest path point "<<place(him.at)<<" "<<toPoint<<" m from the titan, steer point "<<place(steer)<<": ";
+    o<<"porter "<<toHim<<" m away, their nearest path point "<<place(him.at)<<" "<<toPoint<<" m from the titan, steer point "<<place(steer)<<": ";
     if(m.flags&TitanNoMove)o<<"held (C+0x214 bit 3: tar level or an animation)";
     else if(toPoint<=TitanNearPath)o<<"stays (that point is within "<<TitanNearPath<<" m)";
     else if(m.startMove&&toHim<=*m.startMove)o<<"stays (porter within the start distance)";

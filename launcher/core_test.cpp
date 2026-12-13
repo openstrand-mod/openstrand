@@ -237,12 +237,12 @@ int main(int argc,char** argv) {
         // relay id made from its key; the host gives his server his key as the owner's.
         {auto k=h;k.signInTicket="9f8e7d6c5b4a39281706f5e4d3c2b1a0";k.relayToken="0a1b2c3d4e5f60718293a4b5c6d7e8f9";k.playerId=123456;k.ownerKey=std::string(64,'c');
          auto kc=mod::parseConfig(launcher::config(k));
-         require_exit_msg(kc.onlineServer=="http://127.0.0.1:49103/w305419896/t/9f8e7d6c5b4a39281706f5e4d3c2b1a0/auth/ds"&&kc.relayKey==k.relayToken&&kc.playerId==123456,"a keyed host signs in with his ticket and says HELLO with his token");
+         require_exit_msg(kc.onlineServer=="http://127.0.0.1:49103/w305419896/t/9f8e7d6c5b4a39281706f5e4d3c2b1a0/auth/ds"&&kc.relayKey==k.relayToken&&kc.playerId==123456,"a keyed host signs in with their ticket and says HELLO with their token");
          auto ka=launcher::worldArguments(k,"D");require_exit_msg(ka.size()==a.size()+2&&ka[ka.size()-2]=="--owner"&&ka.back()==k.ownerKey,"the host's key is the owner's");
          auto kj=launcher::groupJoin(r.invite,0,me);kj.signInTicket="abc123";kj.relayToken="tok9";auto kjc=mod::parseConfig(launcher::config(kj));
          require_exit_msg(kjc.onlineServer=="http://192.168.1.20:49103/w305419896/t/abc123/auth/ds"&&kjc.relayKey=="tok9","a keyed joiner too");
          auto same=r.invite;same.route[0]={CI_LAN,{127,0,0,1}};auto kl=launcher::groupJoin(same,0,me);kl.signInTicket="abc123";
-         require_exit_msg(mod::parseConfig(launcher::config(kl)).onlineServer=="http://127.0.0.1:49103/w305419896/t/abc123/auth/ds","on the host's PC the ticket names him, not a name in the address");}
+         require_exit_msg(mod::parseConfig(launcher::config(kl)).onlineServer=="http://127.0.0.1:49103/w305419896/t/abc123/auth/ds","on the host's PC the ticket names the host, not a name in the address");}
     }
     {   // This install's key: made once, kept, the same on every start; a damaged file is an error and stays as it was.
         namespace wid=world::identity;auto file=root/"player.key";std::error_code ec;fs::remove(file,ec);
@@ -258,12 +258,12 @@ int main(int argc,char** argv) {
         // that server, which are kept per server in launcher.ini and sent; then what he has there.
         namespace st=launcher::strand;using launcher::Group;
         launcher::Session h;h.name="Porter";h.port=49003;h.secret=0x12345678;h.group=Group::Host;h.playerId=77;
-        require_exit_msg(st::account(h,1234)=="76561197960266962"&&st::account(h,0).empty(),"the host's game signs in as his Steam account");
+        require_exit_msg(st::account(h,1234)=="76561197960266962"&&st::account(h,0).empty(),"the host's game signs in as their Steam account");
         auto t=st::target(h,1234);require_exit_msg(t.address=="127.0.0.1"&&t.port==49103&&t.prefix=="w305419896","the host's launcher asks its own server");
         ci_invite v{};v.secret=h.secret;v.port=49103;v.n=1;v.route[0]={CI_LAN,{127,0,0,1}};launcher::Session me;me.name="Joiner";me.playerId=78;
-        auto local=launcher::groupJoin(v,0,me);require_exit_msg(st::account(local,1234)=="p78","a joiner on the host's PC acts as the name his game signs in with, never as the host's Steam account");
+        auto local=launcher::groupJoin(v,0,me);require_exit_msg(st::account(local,1234)=="p78","a joiner on the host's PC acts as the name their game signs in with, never as the host's Steam account");
         v.route[0]={CI_LAN,{192,168,1,20}};auto far=launcher::groupJoin(v,0,me);
-        require_exit_msg(st::account(far,99)=="76561197960265827"&&st::target(far,99).address=="192.168.1.20","a joiner on another PC is his own Steam account at the server's address");
+        require_exit_msg(st::account(far,99)=="76561197960265827"&&st::target(far,99).address=="192.168.1.20","a joiner on another PC is their own Steam account at the server's address");
         const std::string doc=R"({"format":1,"server":"a1b2c3d4e5f6a7b8","preset":"public","players":{"count":2,"limit":16},"settings":[)"
             R"({"key":"join","value":"open","preset":"open","text":"Open to anyone."},{"key":"build","value":"everyone","preset":"members","text":"What any player builds here may be shared."},)"
             R"({"key":"offer_builds","value":"ask","preset":"yes","text":"Unless you choose otherwise, what you build here waits for your answer."},)"
@@ -390,8 +390,8 @@ int main(int argc,char** argv) {
          f.answers["POST /w305419896/coop/withdraw"]={200,R"({"remnants":1,"removed":2})"};f.answers["POST /w305419896/coop/offer"]={403,R"({"message":"lAAAA stays held: only members build on this server"})"};
          std::vector<st::Object> list;std::string why;st::Me m;
          require_exit_msg(st::fetchMine(t,fake(f),list,why)&&list.size()==2&&list[0].text()=="ladder  area 226  held: only members build on this server (then your answer)  0 likes  (lAAAA)"&&list[1].text()=="cairn  area 5  shared  1 like  (eBBBB)","the rows of the strand view");
-         require_exit_msg(st::fetchMe(t,fake(f),m,why)&&m.held==3&&m.text().find("1 shared")!=std::string::npos,"what he has there");
-         std::string result;require_exit_msg(st::act(t,fake(f),"withdraw","",result)&&result=="Withdrawn: 2 removed, 1 stay as remnants."&&f.sent.back()=="POST /w305419896/coop/withdraw {\"player\":\"76561197960266962\",\"all\":true}","withdraw all of his");
+         require_exit_msg(st::fetchMe(t,fake(f),m,why)&&m.held==3&&m.text().find("1 shared")!=std::string::npos,"what they have there");
+         std::string result;require_exit_msg(st::act(t,fake(f),"withdraw","",result)&&result=="Withdrawn: 2 removed, 1 stay as remnants."&&f.sent.back()=="POST /w305419896/coop/withdraw {\"player\":\"76561197960266962\",\"all\":true}","withdraw all of their objects");
          require_exit_msg(!st::act(t,fake(f),"offer","lAAAA",result)&&result=="Refused: lAAAA stays held: only members build on this server."&&f.sent.back().find("\"object\":\"lAAAA\"")!=std::string::npos,"a refusal in the server's words");
          rejects([&]{st::act(t,fake(f),"remove-player","",result);});
          f.answers["GET /w305419896/coop/mine?player=76561197960266962"]={404,"{}"};require_exit_msg(!st::fetchMine(t,fake(f),list,why)&&why.find("before the launcher")!=std::string::npos,"an older server has no list");}
@@ -445,7 +445,7 @@ int main(int argc,char** argv) {
         // The server owner (owner.h): only the host who started the server with this key; every owner call signed with
         // it on the server's clock, also on a server without player keys; the lists, the actions and the refusals.
         namespace ow=launcher::owner;auto withKey=[&]{auto x=t;x.keys=&keys;return x;};
-        {launcher::Session hs=h;hs.ownerKey=wid::hex(keys.pub);require_exit_msg(ow::available(hs,keys),"the host who gave the server his key is its owner");
+        {launcher::Session hs=h;hs.ownerKey=wid::hex(keys.pub);require_exit_msg(ow::available(hs,keys),"the host who gave the server their key is its owner");
          auto otherKeys=wid::makeKeys();require_exit_msg(!ow::available(hs,otherKeys),"another key is not the owner");
          launcher::Session js=launcher::groupJoin(v,0,me);js.ownerKey=hs.ownerKey;require_exit_msg(!ow::available(js,keys),"a joiner is never the owner");
          launcher::Session pair;pair.ownerKey=hs.ownerKey;require_exit_msg(!ow::available(pair,keys),"nor a two-player session");
@@ -479,14 +479,14 @@ int main(int argc,char** argv) {
          ow::View view;require_exit_msg(ow::fetch(ot,owned(o),view,why)&&view.name=="North"&&view.players.size()==2&&view.waiting.size()==4,"the players and the review queue read");
          require_exit_msg(o.signers.size()==2&&o.signers[0]==acct&&o.signers[1]==acct,"every owner call signed by the key on the server's clock");
          require_exit_msg(view.players[0].text()=="Ann  [a1b2 c3d4 e5f6 a7b8]  not a member  shared 3, waiting 2, held 1, kept 1, remnants 2; 4 likes  (zygo_ann)"
-               &&view.players[1].text()=="Far \xC2\xB7 North  from linked servers: 5 objects  (zygo_far)","a player's row: key short, counts and likes; a builder from a linked server by his home");
+               &&view.players[1].text()=="Far \xC2\xB7 North  from linked servers: 5 objects  (zygo_far)","a player's row: key short, counts and likes; a builder from a linked server by their home");
          require_exit_msg(view.waiting[2].text()=="ladder  area 226  by Ann  waits for its builder's answer  (lA3)"&&view.waiting[0].text()=="ladder  area 226  by Ann  waits for you  (lA1)","a waiting object's row");
          auto done=ow::act(ot,owned(o),{"reject-player","zygo_ann","","",{}});
-         require_exit_msg(done.ok&&done.message.find("Rejected 2 objects")!=std::string::npos&&o.queue.size()==2&&o.queue[0][0]=="lA3"&&o.queue[1][0]=="lB1","rejecting all of one player: his that wait for the owner, nobody else's, not what waits for him");
+         require_exit_msg(done.ok&&done.message.find("Rejected 2 objects")!=std::string::npos&&o.queue.size()==2&&o.queue[0][0]=="lA3"&&o.queue[1][0]=="lB1","rejecting all of one player: theirs that wait for the owner, nobody else's, not what waits for them");
          done=ow::act(ot,owned(o),{"member","zygo_ann","yes","",{}});
          require_exit_msg(done.ok&&o.sent.back()=="POST /w305419896/coop/owner/member {\"player\":\"zygo_ann\",\"member\":\"yes\"}","make a member");
          done=ow::act(ot,owned(o),{"remove","zygo_ann","","",{}});
-         require_exit_msg(done.ok&&done.message.find("Removed 9 objects")!=std::string::npos&&done.message.find("His account stays")!=std::string::npos&&o.sent.back().find("remove-player {\"player\":\"zygo_ann\"}")!=std::string::npos,"remove a player's objects");
+         require_exit_msg(done.ok&&done.message.find("Removed 9 objects")!=std::string::npos&&done.message.find("Their account stays")!=std::string::npos&&o.sent.back().find("remove-player {\"player\":\"zygo_ann\"}")!=std::string::npos,"remove a player's objects");
          done=ow::act(ot,owned(o),{"accept","lB1","","",{}});require_exit_msg(done.ok&&o.sent.back().find("review {\"accept\":\"lB1\"}")!=std::string::npos,"accept one");
          done=ow::act(ot,owned(o),{"accept-player","zygo_bob","","",{}});require_exit_msg(done.ok&&o.sent.back().find("review {\"accept_player\":\"zygo_bob\"}")!=std::string::npos,"accept all of a player");
          done=ow::act(ot,owned(o),{"policy","","","friends",{"limit=5","withdrawal=stay"}});
@@ -565,7 +565,7 @@ int main(int argc,char** argv) {
         std::string text;release_startup::Values back;
         try{text=launcher::ticket(u,game,1000);back=release_startup::parse(text);}catch(const std::exception&){require_exit_msg(false,"a Unicode ticket is accepted");}
         require_exit_msg(text.find("D:\\Spiele\\\xc3\x84\\")!=std::string::npos&&back.count("COOP_REAL_LOCAL")&&back.at("COOP_REAL_LOCAL")==jose+"\\Local","a Unicode ticket is written as UTF-8 and reads back");
-        require_exit_msg(release_startup::valid(back,L"d:\\SPIELE\\\u00e4\\\u674e \u03c9\\DS.EXE",1000)&&!release_startup::valid(back,L"D:\\Spiele\\A\\\u674e \u03a9\\ds.exe",1000),"bound to his game folder, in any case");
+        require_exit_msg(release_startup::valid(back,L"d:\\SPIELE\\\u00e4\\\u674e \u03c9\\DS.EXE",1000)&&!release_startup::valid(back,L"D:\\Spiele\\A\\\u674e \u03a9\\ds.exe",1000),"bound to their game folder, in any case");
         rejects([&]{launcher::ticket(u,"D:\\Spiele\\\xc4\\ds.exe",1000);});   // an ANSI byte is not a path
         // launcher.ini keeps the game folder in UTF-8; the launcher reads it back with iniGet, not in the ANSI code page.
         auto ini=launcher::settingsText("[launcher]\nname=Porter\n",{{"game","D:\\Spiele\\\xc3\x84\\DEATH STRANDING"}});

@@ -245,7 +245,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         uint32_t rc=0;std::memcpy(&rc,raw+ResRefcount,4);rc=(rc&~RefcountMask)|OurRefcount;std::memcpy(to+ResRefcount,&rc,4);
         if(material)__atomic_fetch_add(reinterpret_cast<int32_t*>(material+ResRefcount),1,__ATOMIC_SEQ_CST);   // the copy's own reference
         copies->push_back({res,reinterpret_cast<uint64_t>(to)});
-        if(log)log("COLLIDE a copy of the porter's mover resource with standing height "+std::to_string(StandingHeight)+" m (his own "+std::to_string(standing)+" m)\n");
+        if(log)log("COLLIDE a copy of the porter's mover resource with standing height "+std::to_string(StandingHeight)+" m (their own "+std::to_string(standing)+" m)\n");
         return reinterpret_cast<uint64_t>(to);};
     struct World {double position[3];float rotation[9];};
     auto world=[](const puppet::Transform& t){alignas(16) World w{};for(int k=0;k<3;++k)w.position[k]=t.position[size_t(k)];for(int k=0;k<9;++k)w.rotation[k]=t.rotation[size_t(k)];return w;};

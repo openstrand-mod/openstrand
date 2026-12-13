@@ -26,7 +26,7 @@ the three `SoundComponent` play paths (they only record who is registering an ob
 and nothing else; the game thread's tick drains it. An event is sent when all of these hold:
 
 1. **Ownership.** The object was registered inside one of our Sam's sound components' play paths (the component's owner chain reaches our Sam), or by no play path at all and
-   the post lies within 1 m of his root or 0.5 m of a foot (the material emitters: footsteps). Camera, Odradek and talk components are never his foley; BB and gear sounds are held
+   the post lies within 1 m of their root or 0.5 m of a foot (the material emitters: footsteps). Camera, Odradek and talk components are never their foley; BB and gear sounds are held
    back (`Policy`) until a live run shows they can be told apart.
 2. **Lists.** Not in the deny list (voice presets, the camera's, the fixed global posts, the Sam voice bus). An event posted on our Sam's own owned object is learned for the session
    (the receiver may then play it); a seed list from Stranded Together's runs is known from the start.
@@ -56,7 +56,7 @@ Every detour site and called function is pinned by its bytes (`codepins.h`) and 
 ## Not done
 
 - `EmitterStart` (the material emitter's registration) has a rip-relative operand in its first bytes and cannot use the plain trampoline; registrations outside the play paths are treated as emitter-like instead.
-- A leaving player's pool objects are reclaimed by use, not at once (the server tells the module no event; his sounds stop after 8 s).
+- A leaving player's pool objects are reclaimed by use, not at once (the server tells the module no event; their sounds stop after 8 s).
 - Distance attenuation uses the game's own default for the pool object; no per-object settings.
 
 ## Live checks
@@ -68,10 +68,10 @@ Opt-in `SOUNDSYNC_VOICE_APPLY=1` adds a native voice replay stage: both copies i
 Manual / full checks with `others_sound_apply` and `others_voice_apply` true in `mod.json` on both games, two players within 20 m, then repeat with the second player beyond 100 m:
 
 1. Start the game: the mod log has `SOUND installed`. A line `SOUND off: ... differs from the pinned build` names the pin that failed (a function another tool patched).
-2. Walk, run, jump and pick up cargo on one player. The 30-second log line `SOUND sent N items` rises on him and `heard` on the other; the label counts name each owner the sender found
+2. Walk, run, jump and pick up cargo on one player. The 30-second log line `SOUND sent N items` rises on them and `heard` on the other; the label counts name each owner the sender found
    (`DSCustomSoundComponent of the player`, `registered outside a play path`). Labels that are not Sam's (UI, music, radio) must not appear with sent items.
-3. The watcher hears footsteps at the walker's feet and gear sounds at his back, not from himself. If steps sound from the wrong place the joint order in `SlotJoint` is wrong (head 31, left foot 68, right foot 63,
+3. The watcher hears footsteps at the walker's feet and gear sounds at their back, not from themselves. If steps sound from the wrong place the joint order in `SlotJoint` is wrong (head 31, left foot 68, right foot 63,
    right hand 9, left hand 38, back 4, hips 1 on the 77-joint layout).
-4. One player says a line (the game's own talk, e.g. at a facility): the other hears it from his head. `refused` rising with `sentence not in our resident group` means the GUID map misses it.
+4. One player says a line (the game's own talk, e.g. at a facility): the other hears it from their head. `refused` rising with `sentence not in our resident group` means the GUID map misses it.
 5. Pause either game, or start a cutscene: nothing new plays on the other side and what played stops.
 6. With 10 players in one place the module log's rates stay under the caps and the frame time does not move.

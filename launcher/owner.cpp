@@ -113,11 +113,11 @@ Done act(const strand::Target& t,const strand::Transport& send,const Action& a){
     if(a.kind=="member"){
         body.set("player",a.target);body.set("member",a.value);
         if(!answer(t,send,"POST","member",body.dump(),out,why))return {false,why};
-        return {true,a.value=="yes"?"Made a member: what he shares is shared as the rules say for members.":"No longer a member."};}
+        return {true,a.value=="yes"?"Made a member: what they share is shared as the rules say for members.":"No longer a member."};}
     if(a.kind=="remove"){
         body.set("player",a.target);
         if(!answer(t,send,"POST","remove-player",body.dump(),out,why))return {false,why};
-        return {true,"Removed "+count(out.get("removed").integer(),"object","objects")+" of this player for every player. His account stays: he can sign in and build again."};}
+        return {true,"Removed "+count(out.get("removed").integer(),"object","objects")+" of this player for every player. Their account stays: they can sign in and build again."};}
     if(a.kind=="accept"||a.kind=="reject"||a.kind=="accept-player"){
         body.set(a.kind=="accept-player"?"accept_player":a.kind,a.target);
         if(!answer(t,send,"POST","review",body.dump(),out,why))return {false,why};
@@ -151,13 +151,13 @@ std::string removalText(const strand::Policy& p,const Player& x){
     const int64_t all=x.shared+x.waiting+x.held+x.kept+x.remnants+x.imported;
     std::string s="Remove everything of "+x.name+" on this server?\r\n\r\n"
                   "This removes "+count(all,"object","objects")+" for every player at once: "+std::to_string(x.shared)+" shared, "+std::to_string(x.waiting)+" waiting, "
-                  +std::to_string(x.held)+" held, "+std::to_string(x.kept)+" kept for him, "+std::to_string(x.remnants)+" remnants, and "+std::to_string(x.imported)
-                  +" that came from him through linked servers (those come back with the next import from a server that still gives them).\r\n\r\n";
+                  +std::to_string(x.held)+" held, "+std::to_string(x.kept)+" kept for them, "+std::to_string(x.remnants)+" remnants, and "+std::to_string(x.imported)
+                  +" that came from them through linked servers (those come back with the next import from a server that still gives them).\r\n\r\n";
 #ifndef MUTANT_OWNER_REMOVE_TEXT
     s+=p.value("withdrawal")=="stay"
-        ?"This server's withdrawal rule is \"stay\": when a player takes back what he built, what he shared stays for the others as a remnant under his name. Removal by the owner is not that: nothing stays, his remnants go too.\r\n\r\n"
-        :"This server's withdrawal rule is \"go\": when a player takes back what he built, it is removed for everyone, as this does; here the owner does it for him, his remnants included.\r\n\r\n";
-    s+="This is not a ban: his account stays, and he can sign in and build again. Nobody's save is touched; whether a game that already shows his structures takes them away is not known.";
+        ?"This server's withdrawal rule is \"stay\": when a player takes back what they built, what they shared stays for the others as a remnant under their name. Removal by the owner is not that: nothing stays, their remnants go too.\r\n\r\n"
+        :"This server's withdrawal rule is \"go\": when a player takes back what they built, it is removed for everyone, as this does; here the owner does it for them, their remnants included.\r\n\r\n";
+    s+="This is not a ban: their account stays, and they can sign in and build again. Nobody's save is touched; whether a game that already shows their structures takes them away is not known.";
 #else
     (void)p;
 #endif

@@ -83,8 +83,8 @@ A mark links to the record of the check behind it when there is one.
 - **Cutscenes**, Side by side: A player in a cutscene is hidden from the others by design; not recorded live, and the visual cutscene gate is unknown
 - **The private room**: Rest, equipment and the Boss Battle menu; each player's room is their own game's. ([record](../verification/offsets.md#private-room-exit-and-landing))
 - **The private room**, next: Decide what of the private room is shared; then check live where a player lands after the room when others are near (roomexit).
-- **The private room**, Shared story: The partner is hidden while in his room and announced (live); nothing of the room is shared
-- **The private room**, Side by side: Boss Battle replays started from each player's room were fought together (live); hiding a player in his room not recorded live
+- **The private room**, Shared story: The partner is hidden while in their room and announced (live); nothing of the room is shared
+- **The private room**, Side by side: Boss Battle replays started from each player's room were fought together (live); hiding a player in their room not recorded live
 - **Equipment and unlock progression**: Gear, vehicles and structures unlock with main orders and facility connection levels. ([record](../VERIFICATION.md#connection-levels-rise-together))
 - **Equipment and unlock progression**, next: Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it.
 - **Equipment and unlock progression**, Shared story: Connection points and levels rise together (live); the level stays held to each game's story cap; unlocked items not compared
@@ -134,7 +134,7 @@ A mark links to the record of the check behind it when there is one.
 - **MULE camps and terrorist camps**, Shared story: MULEs down and camps alarmed (live); positions from the host parked
 - **MULE camps and terrorist camps**, Side by side: MULEs down, camps alarmed (live) and MULEs that react to every Sam (experimental, live with two copies)
 - **Knot cities and region unlocks**: The east, the central region and the west open with the story; a player may not yet be able to reach another. ([record](../VERIFICATION.md#go-to-another-player-in-group-play))
-- **Knot cities and region unlocks**, next: Side by side: decide whether a player may travel to another player in a region his story has not opened; then run travel to another player live.
+- **Knot cities and region unlocks**, next: Side by side: decide whether a player may travel to another player in a region their story has not opened; then run travel to another player live.
 - **Knot cities and region unlocks**, Shared story: The guest takes the host's unlocked regions with the checkpoint (live)
 - **Knot cities and region unlocks**, Side by side: Players in regions the other has not reached; travel to another player built only
 - **Story set-piece sequences**: Scripted sequences: battlefields, escapes, journeys with fixed gear, ship and beach sequences.

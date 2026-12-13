@@ -155,7 +155,7 @@ Reply challengesApi(World& w,Challenges& ch,const std::string& method,const std:
         try{ch.remove(id);}catch(const std::exception& e){return answer(404,e.what());}
         if(w.log)w.log("challenge "+id+" removed by the owner");
         return ok(ch.list());}
-    if(!accountKeyText(key))return answer(400,"player: the account key his game signs in with");
+    if(!accountKeyText(key))return answer(400,"player: the account key their game signs in with");
     const bool keys=w.policy().identity=="keys";
 #ifndef MUTANT_CHALLENGE_UNSIGNED
     if(keys&&signer.empty())return answer(401,"this server takes signed calls from the launcher (identity keys)");

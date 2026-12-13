@@ -167,7 +167,7 @@ Step Plan::step(const Seen& s,uint64_t now){
                 Say t;t.op=Op::Take;t.id=id;out.say.push_back(t);
 #endif
                 takenHere_.insert(id);listed_.erase(id);made_.erase(it);
-                out.notes.push_back("PARKED this porter took the vehicle "+id+": it is his now");
+                out.notes.push_back("PARKED this porter took the vehicle "+id+": it is theirs now");
                 break;}
             auto& o=own_[s.riding];
             if(!o.since)o.since=now;
@@ -177,7 +177,7 @@ Step Plan::step(const Seen& s,uint64_t now){
 #ifndef MUTANT_PARKED_NO_BACK
                 Say b;b.op=Op::Back;b.id=o.id;out.say.push_back(b);
 #endif
-                out.notes.push_back("PARKED this porter drives his vehicle "+o.id+" again: it goes from the others' worlds");o.id.clear();}
+                out.notes.push_back("PARKED this porter drives their vehicle "+o.id+" again: it goes from the others' worlds");o.id.clear();}
             else if(o.inFlight)o.backWhenAnswered=true;
             riding_=s.riding;
         }else if(riding_){
@@ -195,7 +195,7 @@ Step Plan::step(const Seen& s,uint64_t now){
 #endif
         if(long_enough&&o.id.empty()&&!o.inFlight&&!o.refused&&at!=s.own.end()&&o.kind){
             Say p;p.op=Op::Park;p.local=it->first;p.kind=o.kind;p.look=o.look;p.at=at->second;p.area=s.area;p.owner=s.me;out.say.push_back(p);
-            o.inFlight=true;out.notes.push_back("PARKED this porter left his vehicle: told to the server");}
+            o.inFlight=true;out.notes.push_back("PARKED this porter left their vehicle: told to the server");}
         ++it;}
     while(own_.size()>MaxOwn){   // the oldest he is out of and that is not on the server goes
         auto oldest=own_.end();
@@ -249,7 +249,7 @@ Step Plan::step(const Seen& s,uint64_t now){
 #ifndef MUTANT_PARKED_REMOVE_USED
         if(c.second.used||(c.second.entity&&c.second.entity==s.riding)){   // his: he drove it (a take not told yet is told now)
             if(listed_.count(c.first)){Say t;t.op=Op::Take;t.id=c.first;out.say.push_back(t);takenHere_.insert(c.first);listed_.erase(c.first);
-                out.notes.push_back("PARKED this porter drove the vehicle "+c.first+": it is his now");}
+                out.notes.push_back("PARKED this porter drove the vehicle "+c.first+": it is theirs now");}
             continue;}
 #endif
         if(listed_.count(c.first)){
