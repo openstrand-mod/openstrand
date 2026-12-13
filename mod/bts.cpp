@@ -4,6 +4,8 @@
 #include "census.h"
 #include "bt_layout.h"
 #include "../common/hash.h"
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 namespace mod::bts {
@@ -63,6 +65,90 @@ std::vector<uint64_t> GazerSync::everything(const std::vector<Gazer>& gazers){
 const Gazer* GazerSync::wanted(const std::vector<Gazer>& gazers,uint64_t k){
     for(auto& g:gazers)if(key(g.uuid)==k)return g.life>0?&g:nullptr;
     return nullptr;
+}
+namespace {
+uint16_t permilleOf(float life,float full){return uint16_t(std::max(1.f,std::min(1000.f,std::round(life/full*1000.f))));}
+}
+std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint64_t now,bool nearby,const Skip& skip){
+    std::vector<Say> out;std::map<uint64_t,int> seen;std::set<uint64_t> alive;
+    for(auto& g:gazers)++seen[key(g.uuid)];
+    const bool arrived=nearby&&!near_;near_=nearby;
+    for(auto& g:gazers){
+        const uint64_t k=key(g.uuid);
+#ifndef MUTANT_BT_HP_DYNAMIC
+        if(dynamic(g.flags))continue;
+#endif
+        if(!k||seen[k]!=1||!(g.life>0)||!std::isfinite(g.life))continue;
+#ifndef MUTANT_BT_HP_SKIP
+        if(skip&&skip(k))continue;
+#endif
+        alive.insert(k);Track& t=track_[k];
+        if(!t.have){t.have=true;t.full=t.base=g.life;continue;}   // the first look learns
+        if(g.life>t.full)t.full=g.life;
+        if(g.life>t.base){t.base=g.life;continue;}                 // its own recovery
+        const float step=std::max(t.full*HpStep,0.001f);
+#ifndef MUTANT_BT_HP_NOISE
+        const bool drop=t.base-g.life>=step;
+#else
+        const bool drop=g.life<t.base;                              // the mutant: any drop
+#endif
+        const bool refresh=t.sent&&t.base<t.full-step&&now-t.sentAt>=HpRefreshMs,again=arrived&&t.base<t.full-step;
+#ifndef MUTANT_BT_HP_GAP
+        if(t.sent&&now>=t.sentAt&&now-t.sentAt<HpGapMs&&!again)continue;
+#endif
+        if(!drop&&!refresh&&!again)continue;
+#ifndef MUTANT_BT_HP_NEAR
+        if(!nearby){t.base=std::min(t.base,g.life);continue;}   // nobody to tell: the baseline moves, the next arrival hears it
+#endif
+        t.base=std::min(t.base,g.life);t.sentAt=now;t.sent=true;
+        out.push_back({k,permilleOf(t.base,t.full)});++c_.said;
+    }
+    for(auto it=track_.begin();it!=track_.end();)if(!alive.count(it->first))it=track_.erase(it);else ++it;   // gone or dead: learned again
+    return out;
+}
+void GazerHp::heard(uint64_t k,uint16_t permille,uint64_t now){
+    if(!k||permille<1||permille>1000)return;
+    ++c_.heard;auto it=heard_.find(k);
+    if(it==heard_.end())heard_[k]={permille,now};
+    else{it->second.permille=std::min(it->second.permille,permille);it->second.at=now;}
+}
+std::vector<GazerHp::Write> GazerHp::apply(const std::vector<Gazer>& gazers,uint64_t now,const Skip& skip){
+    std::vector<Write> out;std::map<uint64_t,int> seen;
+    for(auto& g:gazers)++seen[key(g.uuid)];
+    for(auto it=heard_.begin();it!=heard_.end();){
+        const uint64_t k=it->first;const Gazer* g=nullptr;
+        for(auto& x:gazers)if(key(x.uuid)==k&&seen[k]==1&&!dynamic(x.flags))g=&x;
+        if(!g){
+#ifndef MUTANT_BT_HP_HOLD
+            if(now-it->second.at<HpHoldMs){++c_.held;++it;continue;}   // not streamed in here yet
+#endif
+            it=heard_.erase(it);continue;}
+        if(!(g->life>0)||!std::isfinite(g->life)){it=heard_.erase(it);continue;}   // dead: the destroy event's
+#ifndef MUTANT_BT_HP_SKIP
+        if(skip&&skip(k)){it=heard_.erase(it);continue;}
+#endif
+        auto t=track_.find(k);
+        if(t==track_.end()||!t->second.have){if(now-it->second.at<HpHoldMs){++it;continue;}it=heard_.erase(it);continue;}   // learned at the next look
+        Track& tr=t->second;
+        float want=std::max(tr.full*float(it->second.permille)/1000.f,tr.full*0.001f);
+#ifndef MUTANT_BT_HP_ZERO
+        if(!(want>0))want=tr.full*0.001f;
+#else
+        want=tr.full*float(it->second.permille-1)/1000.f;           // the mutant: the last permille reaches 0
+#endif
+#ifndef MUTANT_BT_HP_RAISE
+        const bool lower=want<g->life-std::max(tr.full*HpApplyLeast,0.0005f);
+#else
+        const bool lower=want!=g->life;
+#endif
+        if(lower){out.push_back({k,g->address,want,g->life});
+#ifndef MUTANT_BT_HP_ECHO
+            tr.base=want;                                           // written for the others: not news
+#endif
+            ++c_.written;}
+        it=heard_.erase(it);
+    }
+    return out;
 }
 Fights readFights(const discovery::Sampler& s,uint64_t base){
     Fights f;uint64_t manager=0,records=0;int32_t n=0;

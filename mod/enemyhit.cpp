@@ -537,6 +537,20 @@ std::optional<Heard> Conditions::latest(uint64_t key,uint64_t now) const {
     if(it==m_.end()||now<it->second.h.at||now-it->second.h.at>HeardMaxAgeMs)return std::nullopt;
     return it->second.h;
 }
+std::optional<Heard> Conditions::lastWord(uint64_t key,uint64_t now) const {
+    auto it=m_.find(key);
+#ifndef MUTANT_ENEMYHIT_LAST_WORD_GATED
+    constexpr uint64_t maxAge=LastWordMaxMs;
+#else
+    constexpr uint64_t maxAge=HeardMaxAgeMs;   // the mutant: the word expires as latest() does, just before the hand-over
+#endif
+#ifndef MUTANT_ENEMYHIT_LAST_WORD_FOREVER
+    if(it==m_.end()||now<it->second.h.at||now-it->second.h.at>maxAge)return std::nullopt;
+#else
+    if(it==m_.end())return std::nullopt;
+#endif
+    return it->second.h;
+}
 Action Conditions::decide(uint64_t key,uint8_t local,uint64_t now,bool hitsInFlight){
     auto it=m_.find(key);
     if(it==m_.end())return {};
@@ -652,6 +666,43 @@ Carry carried(float life,float full,float stamina,float fullStamina,const Say& s
 }
 }
 namespace mod::enemyhit {
+Follow follow(const Say& said,uint8_t localCondition,float life,float full,float stamina,float fullStamina){
+    Follow f;f.life=life;f.stamina=stamina;
+    if(!std::isfinite(life)||!std::isfinite(stamina)||!std::isfinite(full)||!std::isfinite(fullStamina)||!(full>FollowFloor)||!(fullStamina>FollowFloor))return f;
+#ifndef MUTANT_ENEMYHIT_FOLLOW_DOWN
+    if(localCondition!=enemies::Up||said.condition!=enemies::Up)return f;   // down, asleep or dead: the condition's
+#else
+    (void)localCondition;
+#endif
+#ifndef MUTANT_ENEMYHIT_FOLLOW_FLOOR
+    if(said.life==0||said.stamina==0)return f;   // the authority's pool is at the floor: a defeat the condition says
+#endif
+    auto to=[](float cur,float fullAmount,uint16_t per){
+        const float want=float(std::min<uint16_t>(per,1000))/1000.f*fullAmount;
+#ifndef MUTANT_ENEMYHIT_FOLLOW_CLAMP
+        const float t=std::min(fullAmount,std::max(FollowFloor,want));
+#else
+        const float t=want;   // the mutant: no clamp, a word of 0 writes 0 (the game takes it as a defeat)
+#endif
+#ifndef MUTANT_ENEMYHIT_FOLLOW_TOLERANCE
+        return std::fabs(cur-t)<=FollowTolerance?cur:t;
+#else
+        return t;
+#endif
+    };
+    f.life=to(life,full,said.life);f.stamina=to(stamina,fullStamina,said.stamina);
+    f.write=f.life!=life||f.stamina!=stamina;
+    return f;
+}
+void FollowPin::note(bool took){
+    if(off_)return;
+#ifndef MUTANT_ENEMYHIT_FOLLOW_PIN
+    if(took){stuck_=0;return;}
+    if(++stuck_>=FollowStuckMax)off_=true;
+#else
+    (void)took;
+#endif
+}
 const char* name(Refused r){
     switch(r){case Refused::None:return "ok";case Refused::Stranger:return "an unknown player";case Refused::Far:return "too far from the member";case Refused::Unplaced:return "no known place and not near";
         case Refused::Amount:return "an amount out of range";case Refused::Down:return "a down condition without a blow";case Refused::Rate:return "too many hits a second";}

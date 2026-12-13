@@ -249,6 +249,56 @@ namespace mod_runtime {
         else{static const auto poke=mod::mulegoal::nativePoke();poke(actor+bp::ActorLife,&now,4);}
         ++wbt->wbtStat.hitsApplied;++hitStat.applied;
         note(("WORLDBT "+hexKey(a.hit.key)+" hit from "+std::to_string(a.from)+": life "+std::to_string(int(life))+" -> "+std::to_string(int(now))+(now<=0?" (destroyed)":"")+"\n").c_str());}
+    bool Runtime::wbtTracks(uint64_t memberKey) const{return config.groupGazerAuthority&&wbt->wbtInfo.count(memberKey)!=0;}
+    // The gazers whose life the authority scheme's hit path owns (followed members): not shared by life, so that a blow is not counted twice.
+    namespace {
+    std::set<uint64_t> authorityGazers(const Runtime& r,const std::vector<mod::bts::Gazer>& gazers){
+        std::set<uint64_t> skip;
+        for(const auto& g:gazers)if(r.wbtTracks(mod::btworld::gazerKey(g.uuid)))skip.insert(mod::bts::key(g.uuid));
+        return skip;}
+    }
+    // The lives other players said (`bosslife` with the gazer bit): this game's copies are lowered to the same share, never raised, never to 0.
+    void Runtime::gazerHpHear(const std::vector<mod::groupevents::Answer>& reads,const std::vector<mod::bts::Gazer>& gazers,uint64_t now){
+        if(!config.groupGazerHealth||!sampler)return;
+        for(const auto& a:reads)for(const auto& e:a.events)
+            if(e.kind=="bosslife"&&e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit)&&e.value>=1&&e.value<=1000)gazerHp.heard(uint64_t(e.key)&~mod::bts::HpKeyBit,uint16_t(e.value),now);
+        const auto skip=authorityGazers(*this,gazers);
+        for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return skip.count(k)!=0;})){
+            static const auto poke=mod::mulegoal::nativePoke();
+            poke(w.address+bp::ActorLife,&w.life,4);
+            if(++gazerHpLogged<=20||gazerHpLogged%20==0)note(("BTHP another player hurt a gazer: key "+hexKey(w.key)+" life "+std::to_string(int(w.was))+" -> "+std::to_string(int(w.life))+" ("+std::to_string(gazerHpLogged)+" so far)\n").c_str());}}
+    // This game's own drops: said to the others, only while a player is near (the relay's roster says; without a relay client always).
+    void Runtime::gazerHpSay(const std::vector<mod::bts::Gazer>& gazers,uint64_t now,std::vector<mod::groupevents::Event>& out){
+        if(!config.groupGazerHealth)return;
+        const bool near=!crowd||!crowd->client().nearby().empty();
+        const auto skip=authorityGazers(*this,gazers);
+        for(const auto& s:gazerHp.observe(gazers,now,near,[&](uint64_t k){return skip.count(k)!=0;})){
+            out.push_back({"bosslife",int64_t(s.key|mod::bts::HpKeyBit),s.permille});
+            if(gazerHp.counters().said<=20||gazerHp.counters().said%20==0)note(("BTHP a gazer was hurt here: key "+hexKey(s.key)+" at "+std::to_string(s.permille)+" permille -> server ("+std::to_string(gazerHp.counters().said)+" so far)\n").c_str());}}
+    // Lab: `gazerhp read STAMP`: one `GAZERHP row key K life L full F permille P lod D m M` per living gazer within 150 m of this porter, the nearest first
+    // (at most 8), then `GAZERHP row=end`; `gazerhp hurt PERCENT STAMP`: the nearest gazer with a body loses that share (1..90) of its life, as a blow of this
+    // game's player would take it (the scan then says it), `GAZERHP hurt key K life A -> B` or `GAZERHP hurt none`.
+    void Runtime::runGazerHp(const std::string& text){
+        std::istringstream in(text);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
+        if(!sampler||w.size()<3)return;
+        const bool hurt=w[1]=="hurt";const unsigned pct=hurt&&w.size()>=4?unsigned(std::min<unsigned long>(std::strtoul(w[2].c_str(),nullptr,10),90)):0;
+        if(hurt&&!pct){note("GAZERHP hurt: a percent 1..90 is needed\n");return;}
+        const auto anchor=anchorNow();if(!anchor.pose.available){note("GAZERHP no porter\n");return;}
+        const auto me=mod::puppet::transform(anchor.pose).position;
+        struct R{double m;mod::bts::Gazer g;};std::vector<R> near;
+        for(const auto& g:censusNow().gazers(*sampler)){double p[3]{};
+            if(!(g.life>0)||mod::bts::dynamic(g.flags)||!sampler->read(g.address+mod::game::GameActor::Place,p,24))continue;
+            const double d=std::hypot(p[0]-me[0],p[1]-me[1]);if(d<=150)near.push_back({d,g});}
+        std::sort(near.begin(),near.end(),[](const R& a,const R& b){return a.m<b.m;});
+        if(hurt){
+            for(const auto& r:near)if(r.g.lod==2){
+                const float now=std::max(r.g.life*(1.f-float(pct)/100.f),r.g.life*0.01f);static const auto poke=mod::mulegoal::nativePoke();poke(r.g.address+bp::ActorLife,&now,4);
+                note(("GAZERHP hurt key "+hexKey(mod::bts::key(r.g.uuid))+" life "+std::to_string(r.g.life)+" -> "+std::to_string(now)+" "+std::to_string(int(r.m))+" m\n").c_str());return;}
+            note("GAZERHP hurt none\n");return;}
+        for(size_t i=0;i<near.size()&&i<8;++i){const auto& g=near[i].g;const uint64_t k=mod::bts::key(g.uuid);const float full=gazerHp.fullOf(k);
+            std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"GAZERHP row key "<<hexKey(k)<<" life "<<g.life<<" full "<<full<<" permille "<<(full>0?int(g.life/full*1000):-1)
+               <<" lod "<<g.lod<<" m "<<near[i].m<<"\n";note(o.str().c_str());}
+        note("GAZERHP row=end\n");}
     void Runtime::runWorldBts(){
         const uint64_t now=mod::nowMs();size_t n=0;
         for(const auto& [key,i]:wbt->wbtInfo){
@@ -264,7 +314,8 @@ namespace mod_runtime {
         note(("WORLDBT "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", followed "+std::to_string(wbt->wbtFollowed.size())+", claims "+std::to_string(wbt->wbtStat.claims)
             +" sleeps "+std::to_string(wbt->wbtStat.sleeps)+" wakes "+std::to_string(wbt->wbtStat.wakes)+" forgotten "+std::to_string(wbt->wbtStat.forgotten)+" placed "+std::to_string(wbt->wbtStat.placed)
             +" hits_said "+std::to_string(wbt->wbtStat.hitsSaid)+" hits_applied "+std::to_string(wbt->wbtStat.hitsApplied)+", knowledge skipped "+std::to_string(bp::knowledgeSkipped())
-            +(wbt->wbtPaused?" (paused: loading)":"")+(config.groupGazerAuthority?"":" (option off)")+" (now "+std::to_string(now)+")\n").c_str());}
+            +(wbt->wbtPaused?" (paused: loading)":"")+(config.groupGazerAuthority?"":" (option off)")+" (now "+std::to_string(now)+")\n").c_str());
+        {const auto& c=gazerHp.counters();note(("GAZERHP said "+std::to_string(c.said)+" heard "+std::to_string(c.heard)+" written "+std::to_string(c.written)+" pending "+std::to_string(gazerHp.pending())+" held "+std::to_string(c.held)+(config.groupGazerHealth?"":" (option off)")+"\n").c_str());}}
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

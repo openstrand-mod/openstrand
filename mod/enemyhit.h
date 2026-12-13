@@ -39,7 +39,7 @@ namespace mod::enemyhit {
 constexpr uint64_t KeyMax=enemyanim::KeyMax;
 constexpr size_t HitsMax=16,AcksMax=16,SaysMax=32,PendingMax=64,SeenMax=256;
 constexpr uint64_t ResendMs=150,ExpireMs=3000,MergeMs=100,ForgetMs=60000,AckKeepMs=1000,SayEveryMs=500,GraceMs=400,
-    SettleMs=800,HeardMaxAgeMs=3000;
+    SettleMs=800,HeardMaxAgeMs=3000,LastWordMaxMs=60000;
 constexpr float LifeMax=100000;
 constexpr size_t PeersMax=64,ElsewhereMax=512;   // senders the receiver remembers; acks heard from other games it remembers
 constexpr uint32_t AgeMax=60000;
@@ -219,6 +219,10 @@ public:
     // refreshes the time).
     void hear(uint64_t from,const std::vector<Say>&,const std::function<uint64_t(uint64_t)>& authorityOf,uint64_t now);
     std::optional<Heard> latest(uint64_t key,uint64_t now) const;   // not older than HeardMaxAgeMs
+    // The authority's last word, for a hand-over: a silent authority is given up (authority.h StaleMs) as its word expires
+    // (HeardMaxAgeMs), and the member that takes over still starts from it. Kept until the next authority speaks (it replaces it),
+    // forget() (used, the member gone, a reset) or LastWordMaxMs. Only carryPools reads it: decide() and the rest act on latest().
+    std::optional<Heard> lastWord(uint64_t key,uint64_t now) const;
     // wanted() once the difference has lasted GraceMs (the puppet's own animation finishes); never Up while a hit of ours
     // on the member is in flight (hitsInFlight).
     Action decide(uint64_t key,uint8_t local,uint64_t now,bool hitsInFlight=false);
@@ -257,4 +261,22 @@ uint16_t permille(float value,float full);
 // never below Epsilon unless it was (the condition says the defeat, not the pools). changed: a pool moves.
 struct Carry {float life=0,stamina=0;bool changed=false;};
 Carry carried(float life,float full,float stamina,float fullStamina,const Say& said);
+// A copy this game follows (not its authority's) while its authority fights: the authority's word on its life and stamina is
+// written into the copy's pools so that every screen shows the same health (Stranded Together's VITALS: plain stores, clamped
+// to [FollowFloor, full], a field within FollowTolerance left alone). Not written when the copy here is down, asleep or dead,
+// when the authority says it is down or its life or stamina is at the floor (that is the condition's, not the pools'), or when a
+// full amount is unknown. Unlike carried(), the word may raise a pool (the authority's regeneration).
+constexpr float FollowFloor=1.0f,FollowTolerance=0.5f;
+struct Follow {float life=0,stamina=0;bool write=false;};
+Follow follow(const Say& said,uint8_t localCondition,float life,float full,float stamina,float fullStamina);
+// Whether the writes take: a write that reads back unlike what was written FollowStuckMax times in a row turns the feature off
+// (the pools are not where the layout says), a write that reads back right clears the count. Off stays off.
+constexpr unsigned FollowStuckMax=3;
+class FollowPin {
+public:
+    void note(bool took);
+    bool off() const {return off_;}
+private:
+    unsigned stuck_=0;bool off_=false;
+};
 }

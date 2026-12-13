@@ -741,6 +741,27 @@ Retired after v0.3.7 (superseded by `group_enemy_authority`); this record is kep
 Built and tested without a game (2026-11-21); run live 2026-11-22 (two copies at one camp: holds and follows, the walks taken, the two games' MULEs a median 5 m apart); then a MULE on both sides of a cell's edge got one voice and the teleports came nearer (4 m for one that does not walk, 10 m while it walks): live median 4.65 m apart (was 5 to 9.65); then the walk aimed 2 s ahead of the holder's MULE with fewer new destinations, a run asked through the game's move speed request (never kept: the walk task writes its own gait), and a 1.5 m teleport out of the porter's view: live follower median 1.5 to 2.6 m, max 5.6 m; then a 6 m walking teleport (was 10) and a new destination every 1 m or 1 s (was 2 m, 2 s), not yet run live. For each enemy group (the MULEs of one cell of a 128 m grid) the game whose porter is nearest the cell's centre holds it (a 15 m hand-off; two holders settle on the nearer, the lower id on a tie; silent 1.5 s holds nothing) and sends its MULEs' places by locator UUID twice a second through the relay to the players near who are shown it; the other games walk their own copies there with the forced destination of `enemy_position_goal` and teleport from 10 m (4 m for a copy that does not take the walk); a MULE on the two sides of a cell's edge in two games is said by the better holder. About 600 bytes a second for a camp of 12 MULEs from its one holder to each player near. Tested in memory (holders, hand-off, ties, silence, the edge through a camp, standing and trailing copies, aiming ahead, running, out of view, the budget with ten players, 15 mutants; the wire and the relay with 7 more) and with three copies of the real mod in the fake world through the real `coop-world` (mutant build: a holder never gives a group up). Unknown: the live numbers after the edge and snap changes, the walk's speed for an alarmed MULE, riders (left to each game). Not in the launcher's group config.
 
 <a id="mules-that-react-to-every-sam-group_enemy_authority"></a>
+### The same MULE health on every screen (`group_enemy_vitals`)
+
+Design: [enemies.md](reference/features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals). No run in the game yet: the checks below are what the key waits for.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Same health in a fight | two games at one MULE with the authority in one; `mulesam_smoke.py` stage `vitals` | the `AUTHORITY` rows' `life` and `stamina` of the member agree in both games within 2 % of full while the MULE is fought, and fell below full |
+| A hand-over keeps the damage | the same, then `authority mute 14` in the authority's game; stage `vitalslost` | the other game takes the member and its `life` is within 2 % of the value read before, not full; `ENEMYHIT carried ... (the old authority's word at a hand-over)` |
+| A soldier is not written | a WW1 soldier near a followed copy | no `ENEMYHIT followed` for its key |
+
+### A gazer another player hurt (`group_gazer_health`)
+
+Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). No run in the game yet: the checks below are what the key waits for.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Same share in both games | two games near one gazer, no `group_gazer_authority`; `gazerhp hurt 40` in one, `gazerhp read` in both | the other game's `permille` within 2 of the first's within 3 s; `BTHP another player hurt a gazer` in the other log; the first game logs no `BTHP another player` for it |
+| Not raised, not to 0 | `gazerhp hurt 90` in one game, then `gazerhp hurt 50` in the other | the lower value stands in both; no `gazer` destroy event from this |
+| With the authority | the same with `group_gazer_authority` | no gazer written twice: the life lost matches one blow in both games |
+| Far games | a third game far from the gazer | no write there; it logs nothing of the gazer until it is near |
+
 ### Enemies that perceive every Sam (`group_enemy_perceive`)
 
 Design: [enemies.md](reference/features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive). No run in the game yet: the

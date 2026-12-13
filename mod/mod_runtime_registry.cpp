@@ -678,7 +678,7 @@ namespace mod_runtime {
         auto& client=crowd->client();
         if(!mine.empty()&&!client.nearby().empty()&&now>=steer->trapSteerSentAt+ds::broadcast::SteerEveryMs){
             auto groups=steer->trapOwner.say(mine,now);
-            if(!groups.empty()&&client.steer(groups,now)){steer->trapSteerSentAt=now;if(++steer->trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(steer->trapSteerSent)+" STEERs so far)\n").c_str());}}
+            if(!groups.empty()&&now>=labMuteUntil&&client.steer(groups,now)){steer->trapSteerSentAt=now;if(++steer->trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(steer->trapSteerSent)+" STEERs so far)\n").c_str());}}
     }
     // ---- Enemy animation (enemyanim.h): the authority's copies' controls to the puppets --------------------------------
     bool Runtime::animBind(AnimBind& b,uint64_t actor){
@@ -772,7 +772,7 @@ namespace mod_runtime {
         {uint64_t d=0,vt=0;float lim[2]{},now2[2]{};
          if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable&&sampler->read(d+0x1dc,lim,8)&&sampler->read(d+0x1ec,now2,8)
             &&std::isfinite(lim[0])&&std::isfinite(lim[1])&&lim[0]>0&&lim[1]>0&&std::isfinite(now2[0])&&std::isfinite(now2[1])){
-            v.life=now2[0];v.full=lim[0];v.stamina=now2[1];v.fullStamina=lim[1];}}
+            v.life=now2[0];v.full=lim[0];v.stamina=now2[1];v.fullStamina=lim[1];v.comp=d;}}
         if(!std::isfinite(v.full))v.full=0;
         if(!std::isfinite(v.fullStamina))v.fullStamina=0;
         v.cond=mod::enemies::condition(state,flags);
@@ -912,7 +912,7 @@ namespace mod_runtime {
     // applyHit writes: the actor's pools and a realized copy's damage component's (its update writes them over the actor's).
     void Runtime::carryPools(uint64_t key,uint64_t actor,uint64_t now){
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
-        const auto said=hits->hitConds.latest(key,now);if(!said)return;
+        const auto said=hits->hitConds.lastWord(key,now);if(!said)return;   // not latest(): the silent authority's word has just expired
         const auto v=readVitals(actor);if(!v)return;
         const auto c=eh::carried(v->life,v->full,v->stamina,v->fullStamina,said->say);if(!c.changed)return;
         static const auto poke=mod::mulegoal::nativePoke();
@@ -924,6 +924,28 @@ namespace mod_runtime {
         hits->hitSpeak.set(key,v->cond,eh::permille(c.life,v->full),eh::permille(c.stamina,v->fullStamina));
         std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT carried key "<<mod::bosstrap::hexText(key)<<" from "<<said->from<<" life "<<v->life<<" -> "<<c.life
             <<" stamina "<<v->stamina<<" -> "<<c.stamina<<" (the old authority's word at a hand-over)\n";note(o.str().c_str());}
+    void Runtime::followVitals(uint64_t key,uint64_t actor,const Vitals& v,uint64_t now){
+        namespace eh=mod::enemyhit;
+        if(!config.groupEnemyVitals||!sampler||hits->followPin.off())return;
+        if(!v.comp){++hitStat.followSkipped;return;}   // a soldier's warrior component, or a copy without a body: read only
+        // Our own hit on the copy is not yet the authority's word: the restore in localHit puts back what that says, and this waits.
+        if(hitSend.inFlight(key))return;
+        if(const auto hold=hits->hitHold.find(key);hold!=hits->hitHold.end()&&now<hold->second.first)return;
+        const auto said=hits->hitConds.latest(key,now);if(!said)return;
+        const auto f=eh::follow(said->say,v.cond,v.life,v.full,v.stamina,v.fullStamina);if(!f.write)return;
+        static const auto poke=mod::mulegoal::nativePoke();
+        // Where applyHit and carryPools write: the actor's pools and the damage component's (its update writes them over the actor's).
+        poke(actor+mod::spawnreg::ActorLife,&f.life,4);poke(actor+mod::spawnreg::ActorStamina,&f.stamina,4);
+        poke(v.comp+mod::mulehit::DamageLifeNow,&f.life,4);poke(v.comp+mod::mulehit::DamageConsciousNow,&f.stamina,4);
+        float back[2]{};const bool took=sampler->read(v.comp+mod::mulehit::DamageLifeNow,back,8)&&std::fabs(back[0]-f.life)<=eh::FollowTolerance&&std::fabs(back[1]-f.stamina)<=eh::FollowTolerance;
+        hits->followPin.note(took);
+        if(hits->followPin.off()){hits->followWhy="its writes did not read back in the damage component three times in a row";
+            note(("ENEMYHIT vitals off: "+hits->followWhy+" (group_enemy_vitals; the rest of the enemy sync goes on)\n").c_str());return;}
+        if(!took)return;
+        auto& seen=hits->hitSeen[key];seen={true,f.life,f.stamina,v.cond};   // not a hit by this game's player
+        ++hitStat.followed;
+        if(++hits->followLogged<=8||hits->followLogged%200==0){std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT followed key "<<mod::bosstrap::hexText(key)<<" from "<<said->from<<" life "<<v.life<<" -> "<<f.life<<" of "<<v.full
+            <<" stamina "<<v.stamina<<" -> "<<f.stamina<<" of "<<v.fullStamina<<" ("<<hits->followLogged<<" so far)\n";note(o.str().c_str());}}
     // A hit by this game's player on its copy of a member (detected, or the lab's): the threat is recorded here at once; on
     // the authority's own copy it is told to the others as threat only; on a puppet it is sent to the authority, and the
     // puppet gets back what only the authority decides.
@@ -1125,7 +1147,8 @@ namespace mod_runtime {
                     note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: the game's recovery\n").c_str());}
                 else if(hits->hitUpWarned.insert(mk).second){++hitStat.upsUnsupported;
                     note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: its authority says it stands, the game's recovery is unavailable here (ups_unsupported "+std::to_string(hitStat.upsUnsupported)+")\n").c_str());}}
-            else hits->hitUpWarned.erase(mk);}
+            else hits->hitUpWarned.erase(mk);
+            followVitals(mk,m.actor,*v,now);}
     }
     // ---- The final pose (enemypose.h): the authority's joints over a puppet's own -------------------------------------
     namespace {
@@ -1611,7 +1634,7 @@ namespace mod_runtime {
             poseSay(pl,now);
             if(!pl.anim.empty()||!pl.hits.empty()||!pl.acks.empty()||!pl.says.empty()||pl.able>=0||!pl.poses.empty()){std::vector<uint8_t> payload;
                 try{payload=mod::enemyact::encodeAct(pl);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
-                if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animState->animSent;}}
+                if(!payload.empty()&&now>=labMuteUntil&&client.act(payload.data(),payload.size(),now))++animState->animSent;}}
         if(config.puppetProbe&&!cargoCommand.empty()&&now>=animState->animDumpAt&&(!animState->animMine.empty()||!animState->animPuppets.empty())){animState->animDumpAt=now+200;
             // With 9 members these lines were 200 KB/s: the two copies nearest this porter, unless `enemyanim dump all`.
             std::set<uint64_t> dumpKeys;

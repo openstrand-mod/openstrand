@@ -86,6 +86,55 @@ int main(){
     { std::array<uint8_t,16> t{};t[0]=0xe9;t[15]=0x86;std::array<uint8_t,16> u=t;u[15]^=1;
       CHECK(catcherKey(t,0,0)!=catcherKey(u,0,0)&&catcherKey(t,0,0)!=catcherKey(t,1,0)&&catcherKey(t,0,1)==(catcherKey(t,0,0)|1));
       CHECK(catcherKey(t,4,255)<(uint64_t(1)<<52)); }
+    // A hurt gazer's life shared (GazerHp): three games, no authority. Ann hurts a gazer 300 -> 240: Bob and Cid, who have the same gazer, hear
+    // it through the server and lower theirs to the same share; Ann does not hear herself, nobody is raised, nobody goes to 0.
+    { auto at=[](float life){return std::vector<Gazer>{gazer(1,life)};};
+      GazerHp ann,bob,cid;uint64_t t=1000;
+      // everyone learns the gazer at full life
+      ann.observe(at(300),t,true);bob.observe(at(300),t,true);cid.observe(at(300),t,true);
+      // a drop below 2 % of the most seen (6) is no news; one of 6 or more is said, as permille of the most seen
+      t+=200;CHECK(ann.observe(at(296),t,true).empty());
+      t+=200;auto say=ann.observe(at(240),t,true);CHECK(say.size()==1&&say[0].key==key(gazer(1,0).uuid)&&say[0].permille==800);
+      // not again within the gap, whatever the drop; after it, the next drop
+      t+=100;CHECK(ann.observe(at(200),t,true).empty());
+      t+=500;say=ann.observe(at(200),t,true);CHECK(say.size()==1&&say[0].permille==667);
+      // the others hear it: lowered to the same share, and only the gazer that is there; Ann's own say does not come back to her
+      for(auto* g:{&bob,&cid})g->heard(say[0].key,say[0].permille,t);
+      auto w=bob.apply(at(300),t);CHECK(w.size()==1&&w[0].address==gazer(1,0).address&&w[0].life>199.9f&&w[0].life<200.2f&&w[0].was==300);
+      CHECK(bob.apply(at(300),t).empty());                                                          // heard once, written once
+      CHECK(bob.observe(at(w[0].life),t+600,true).empty());                                          // its own write is not said back
+      // never raised: Cid's copy is already lower (it was hurt here by its own player)
+      auto low=cid.apply(at(150),t);CHECK(low.empty());
+      cid.heard(say[0].key,say[0].permille,t);CHECK(cid.apply(at(199.5f),t).empty());               // within the least (0.5 % of full): left alone
+      // never to 0, whatever is said: a death is the destroy event's
+      GazerHp d;d.observe(at(300),t,true);d.heard(key(gazer(1,0).uuid),1,t);auto z=d.apply(at(300),t);CHECK(z.size()==1&&z[0].life>0.29f&&z[0].life<0.31f);
+      GazerHp e;e.observe(at(300),t,true);e.heard(key(gazer(1,0).uuid),500,t);CHECK(e.apply(at(0),t).empty()&&e.pending()==0);   // it died meanwhile
+      // out-of-range says are not kept
+      GazerHp f;f.observe(at(300),t,true);f.heard(5,0,t);f.heard(5,1001,t);f.heard(0,500,t);CHECK(f.pending()==0);
+      // a say for a gazer not streamed in here is held, then applied when it appears, and given up after HpHoldMs
+      GazerHp g;g.observe({},t,true);g.heard(key(gazer(1,0).uuid),600,t);CHECK(g.apply({},t+1000).empty()&&g.pending()==1);
+      g.observe(at(300),t+2000,true);auto late=g.apply(at(300),t+3000);CHECK(late.size()==1&&late[0].life>179.9f&&late[0].life<180.1f);
+      GazerHp h;h.heard(key(gazer(1,0).uuid),600,t);h.apply({},t+HpHoldMs+1);CHECK(h.pending()==0);
+      // the lowest of what was heard counts
+      GazerHp m;m.observe(at(300),t,true);m.heard(key(gazer(1,0).uuid),700,t);m.heard(key(gazer(1,0).uuid),900,t);CHECK(m.apply(at(300),t)[0].life<210.1f); }
+    // Said only while another player is near; the baseline still follows, so the player who arrives hears the gazer's life; and again while it stays hurt.
+    { auto at=[](float life){return std::vector<Gazer>{gazer(1,life)};};
+      GazerHp a;uint64_t t=0;a.observe(at(300),t,false);
+      t+=1000;CHECK(a.observe(at(200),t,false).empty());                                            // hurt with nobody near: nothing said
+      t+=1000;auto s=a.observe(at(200),t,true);CHECK(s.size()==1&&s[0].permille==667);              // someone arrives: told at once
+      t+=1000;CHECK(a.observe(at(200),t,true).empty());                                              // not again at once
+      t+=HpRefreshMs;s=a.observe(at(200),t,true);CHECK(s.size()==1&&s[0].permille==667);             // refreshed while hurt (a late arrival hears it)
+      GazerHp full;full.observe(at(300),0,true);CHECK(full.observe(at(300),HpRefreshMs*3,true).empty());   // an unhurt gazer says nothing
+      // its own recovery moves the baseline up, and a hurt below full is judged from there
+      GazerHp r;r.observe(at(300),0,true);r.observe(at(200),1000,true);r.observe(at(260),2000,true);CHECK(r.observe(at(255),3000,true).empty()&&r.observe(at(240),4000,true).size()==1); }
+    // Not shared: a gazer the game made for the moment, one with no identity, two with one key, a dead one, and one the authority scheme follows (its hit path counts the blow).
+    { GazerHp a;auto dyn=gazer(1,300,1u<<20);auto two=std::vector<Gazer>{gazer(2,300),gazer(2,300)};uint64_t t=0;
+      auto drop=[&](std::vector<Gazer> v,float life){for(auto& x:v)x.life=life;return v;};
+      a.observe({dyn},t,true);CHECK(a.observe(drop({dyn},100),t+1000,true).empty());
+      GazerHp a2;a2.observe(two,t,true);CHECK(a2.observe(drop(two,100),t+1000,true).empty());
+      GazerHp b;auto skip=[](uint64_t){return true;};b.observe({gazer(3,300)},t,true,skip);CHECK(b.observe({gazer(3,100)},t+1000,true,skip).empty());
+      b.heard(key(gazer(3,0).uuid),500,t);CHECK(b.apply({gazer(3,300)},t,skip).empty()&&b.pending()==0);
+      GazerHp c;c.observe({gazer(4,300)},t,true);CHECK(c.observe({gazer(4,0)},t+1000,true).empty()); }
     readCatchersKeys();
     // Fixed places: a catcher keeps its place while another is not read; a new one goes after them; forget() starts over.
     { auto c=[](float p,uint32_t id){Catcher x;x.life=0x5000+id;x.percent=p;x.id=id;return x;};
