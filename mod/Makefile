@@ -2942,3 +2942,15 @@ soundsync-test: build/soundsync-test
 	python3 -B mutants.py --sources "$(SOUNDSYNC_SRC)" --prefix build/mutant-soundsync- $(SOUNDSYNC_MUTANTS) && echo KILLED $(words $(SOUNDSYNC_MUTANTS)) sound sync mutants
 .PHONY: soundsync-test
 test: soundsync-test
+
+# Which character each player is drawn as (character_rules.h, docs/design/character-choice.md): own pick, receiver
+# decision, debounce, budget with hysteresis and hold, retry ladder.
+CHARACTER_RULES_SRC = character_rules_test.cpp ../common/characters.cpp
+CHARACTER_RULES_MUTANTS = CHAR_OWN_RULE_IGNORED CHAR_NOT_OFFERED_SHOWN CHAR_RULE_IGNORED CHAR_FIRST_ID_WAITS CHAR_DEBOUNCE_OFF CHAR_BUDGET_FLAP CHAR_NO_HOLD CHAR_TIE_RANDOM CHAR_BODIES_OFF CHAR_KINDS_OFF CHAR_RETRY_UNBOUNDED
+build/character-rules-test: $(CHARACTER_RULES_SRC) character_rules.h ../common/characters.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARACTER_RULES_SRC) -o $@
+character-rules-test: build/character-rules-test
+	./build/character-rules-test
+	python3 -B mutants.py --sources "$(CHARACTER_RULES_SRC)" --prefix build/mutant-character-rules- $(CHARACTER_RULES_MUTANTS) && echo KILLED $(words $(CHARACTER_RULES_MUTANTS)) character rules mutants
+.PHONY: character-rules-test
+test: character-rules-test

@@ -13,6 +13,11 @@ namespace {
 // `offered` stays false until stage 6's tour shows the body spawned, validated and posed in our games (Sam is the fallback
 // drawn by today's path, so he is always offered). Not offered by the partner either: 20, 21, 38, 43, 45 draw nothing (their
 // materials need the cutscene's own effect) and 68 is untested.
+#ifdef MUTANT_CHAR_ID_REUSED
+#define CHAR_LAST_ID 85
+#else
+#define CHAR_LAST_ID 86
+#endif
 const Body kBodies[] = {
     {1, "sam", "Sam (porter suit)", "ds/entities/cinematics/demo_sam_clean", "514b5705-aaf0-a447-a82e-0bb83b855201", true, kSamSkeleton | kRecommended},
     {2, "porter", "Porter", "ds/entities/cinematics/demo_bdv_body_suits", "d210ec9c-8f91-bc43-816d-40173a5ad3cc", false, kSamSkeleton | kRecommended},
@@ -99,7 +104,7 @@ const Body kBodies[] = {
     {83, "soldier_ww2_v03", "Soldier (World War II, variant 3)", "ds/entities/cinematics/demo_apv_wwt_body_def_v03", "639d56df-bb38-d047-abb7-f2aa61556217", false, kSamSkeleton},
     {84, "soldier_ww2_v04", "Soldier (World War II, variant 4)", "ds/entities/cinematics/demo_apv_wwt_body_def_v04", "8e20e399-a9b8-934e-bbc9-af85209326da", false, kSamSkeleton},
     {85, "soldier_vietnam", "Soldier (Vietnam War)", "ds/entities/cinematics/demo_wvt_body_def", "884ce779-aaef-fc45-818c-7c925a1f56ac", false, kSamSkeleton},
-    {86, "soldier_afghan", "Soldier (Afghanistan)", "ds/entities/cinematics/demo_wwa_body_def", "2a6e7fd9-dc11-ca41-9156-daa4f5a53e5d", false, kSamSkeleton},
+    {CHAR_LAST_ID, "soldier_afghan", "Soldier (Afghanistan)", "ds/entities/cinematics/demo_wwa_body_def", "2a6e7fd9-dc11-ca41-9156-daa4f5a53e5d", false, kSamSkeleton},
 };
 constexpr std::size_t kCount = sizeof(kBodies) / sizeof(kBodies[0]);
 static_assert(kCount == IdCount, "the table holds ids 1..86");

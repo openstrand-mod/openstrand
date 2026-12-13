@@ -99,9 +99,8 @@ public:
     bool push(std::uint8_t id, std::uint64_t nowMs) {
         if (!known_) {
 #ifdef MUTANT_CHAR_FIRST_ID_WAITS
-            known_ = true; shown_ = characters::SamId; candidate_ = id; since_ = nowMs;
-            if (id == shown_) { return true; }
-            return false;
+            known_ = true; shown_ = characters::SamId; candidate_ = id; since_ = nowMs; haveCandidate_ = id != shown_;
+            return id == shown_;
 #else
             known_ = true; shown_ = id; haveCandidate_ = false;
             return true;
@@ -151,10 +150,13 @@ public:
             if (p == byPlayer.end() || p->second->id != it->second.id) it = held_.erase(it); else ++it;
         }
         const double margin = s.marginMetres;
-        struct Row { const Candidate* c; double eff; bool held; };
+        struct Row { const Candidate* c; double eff; bool inRange; };
         std::vector<Row> rows;
-        for (const auto& [player, c] : byPlayer) {
-            const bool held = held_.count(player) != 0;
+        for (const Candidate& cand : in) {
+            auto found = byPlayer.find(cand.player);
+            if (found == byPlayer.end() || found->second != &cand) continue;
+            const Candidate* c = &cand;
+            const bool held = held_.count(c->player) != 0;
 #ifdef MUTANT_CHAR_BUDGET_FLAP
             const double eff = c->distance;
             const double edge = s.metres;
@@ -162,18 +164,15 @@ public:
             const double eff = held ? c->distance - margin : c->distance;
             const double edge = s.metres + (held ? margin : 0);
 #endif
-            if (s.metres > 0 && c->distance > edge) continue;
-            rows.push_back({c, eff, held});
+            rows.push_back({c, eff, s.metres <= 0 || c->distance <= edge});
         }
-        std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
 #ifdef MUTANT_CHAR_TIE_RANDOM
-            return a.eff < b.eff;  // equal distances keep the order they came in: not the same in every game
-#else
-            return a.eff != b.eff ? a.eff < b.eff : a.c->player < b.c->player;
-#endif
-        });
-#ifdef MUTANT_CHAR_TIE_RANDOM
+        // equal distances keep the order they came in: not the same in every game
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.eff < b.eff; });
+#else
+        std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
+            return a.eff != b.eff ? a.eff < b.eff : a.c->player < b.c->player;
+        });
 #endif
         std::set<std::uint64_t> chosen;
         std::set<std::uint8_t> kinds;
@@ -186,7 +185,7 @@ public:
         }
 #endif
         for (const Row& r : rows) {
-            if (chosen.count(r.c->player)) continue;
+            if (chosen.count(r.c->player) || !r.inRange) continue;
 #ifndef MUTANT_CHAR_BODIES_OFF
             if (s.bodies && chosen.size() >= s.bodies) break;
 #endif
