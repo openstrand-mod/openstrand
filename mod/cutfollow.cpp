@@ -309,6 +309,9 @@ GateOut gate(const GateIn& in){
 #ifndef MUTANT_CUTFOLLOW_GATE_LOCALCUT
     if(in.localCut)return {Verdict::Wait,"this game plays a cutscene of its own"};
 #endif
+#ifndef MUTANT_CUTFOLLOW_GATE_OWNBOSS
+    if(in.ownBoss)return {Verdict::Wait,"this game's own boss fight is on or just won: its story starts its own cutscenes"};
+#endif
 #ifndef MUTANT_CUTFOLLOW_GATE_ACTIVE
     if(in.otherActive)return {Verdict::Wait,"another followed cutscene is in progress"};
 #endif
@@ -431,7 +434,7 @@ std::vector<Act> Follower::step(const Env& env,double now){
 #ifndef MUTANT_CUTFOLLOW_LEADERS
         if(!live){hold("the leader's cutscene is over");++it;continue;}
 #endif
-        GateIn g;g.enabled=env.enabled;g.watched=seen_.count(r.row)>0;g.inWorld=env.inWorld;g.areaChanging=env.areaChanging;g.localCut=env.localCut;
+        GateIn g;g.enabled=env.enabled;g.watched=seen_.count(r.row)>0;g.inWorld=env.inWorld;g.areaChanging=env.areaChanging;g.localCut=env.localCut;g.ownBoss=env.ownBoss;
         for(auto& kv:recs_)if(kv.first!=r.row&&(kv.second.state==Asked||kv.second.state==Running))g.otherActive=true;
         g.pullAllowed=pulls_.allow(now)&&r.pulls<PullsPerPlan;g.pulled=r.pulls>0;g.played=env.played?env.played(r.row):-1;
         g.leaderArea=r.plan.area;g.area=env.area;

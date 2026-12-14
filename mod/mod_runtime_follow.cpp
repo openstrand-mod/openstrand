@@ -158,6 +158,10 @@ namespace mod_runtime {
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
         // The follower.
         cf::Env env;env.enabled=config.cutsceneFollow;env.watch={mode,double(config.cutsceneWatchMetres),int(config.cutsceneShortSeconds)};env.guard=cwTracker.in(t);env.inWorld=inWorld;env.areaChanging=changing;env.localCut=cut.on;env.area=area;
+#ifdef _WIN32
+        {uint64_t g=0,flags=0;   // the game state's BossBattle (bit 15) and AfterBeatBoss (bit 16): this game's own boss (GateIn::ownBoss)
+         if(sampler->read(sampler->base+mod::game::DSGameState::Slot,&g,8)&&g&&sampler->read(g+8,&flags,8))env.ownBoss=((flags>>15)&3)!=0;}
+#endif
         env.worldIdentity=cfWorld;
         env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
         env.probe=[&](int row){return cfReader->probe(row,api.get);};

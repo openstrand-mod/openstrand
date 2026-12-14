@@ -148,6 +148,10 @@ struct Probe {Here here=Here::Unknown;uint64_t inst=0,fact=0;int value=-1;};
 enum class Verdict:uint8_t {Wait,Start,Pull,Hold};
 struct GateIn {
     bool enabled=true,watched=false,chained=false,inWorld=false,areaChanging=false,localCut=false,otherActive=false,pullAllowed=true,pulled=false;
+    // This game's own story boss fight is on or was just won (the game state's BossBattle or AfterBeatBoss): its own story
+    // starts the boss's cutscenes (each game ends its own boss: storyboss.h), so a follow would start one twice and leave a
+    // sequence open (live 2026-12-15: two followers kept the Cutscene state after the catcher's ending cutscene).
+    bool ownBoss=false;
     int played=-1;            // this game has played the row (its play fact is set): 1, no 0, not read -1
     int leaderArea=-1,area=-1;
     double dist=-1;           // Sam to the leader's place (-1 unknown)
@@ -174,7 +178,7 @@ private:
     std::vector<double> at_;
 };
 struct Env {
-    bool enabled=true,inWorld=false,areaChanging=false,localCut=false,poseKnown=false;
+    bool enabled=true,inWorld=false,areaChanging=false,localCut=false,poseKnown=false,ownBoss=false;   // ownBoss: GateIn::ownBoss
     int area=-1;std::array<double,3> pos{};int64_t me=0;uint64_t worldIdentity=0;
     cutwatch::Settings watch{cutwatch::Mode::Anywhere,0,0};   // the mode, the distance and the shortest cutscene (cutwatch.h)
     cutwatch::GuardIn guard;                                   // this game's own room and passage state; the leader's comes with the plan

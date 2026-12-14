@@ -156,6 +156,9 @@ void gating(){
     {auto g=base();g.areaChanging=true;CHECK(gate(g).verdict==Verdict::Wait);}
     {auto g=base();g.leaderArea=9;CHECK(gate(g).verdict==Verdict::Wait);}
     {auto g=base();g.localCut=true;CHECK(gate(g).verdict==Verdict::Wait);}
+    // this game's own boss fight is on or just won: its story starts the boss's cutscenes itself; the follow waits and starts nothing
+    {auto g=base();g.ownBoss=true;CHECK(gate(g).verdict==Verdict::Wait);}
+    {auto g=base();g.ownBoss=true;g.played=1;CHECK(gate(g).verdict==Verdict::Hold);}
     {auto g=base();g.otherActive=true;CHECK(gate(g).verdict==Verdict::Wait);}
     {auto g=base();g.probe.here=Here::Played;CHECK(gate(g).verdict==Verdict::Hold);}
     {auto g=base();g.probe.here=Here::Running;CHECK(gate(g).verdict==Verdict::Hold);}
@@ -326,6 +329,17 @@ void completionFollower(){
 }
 // The script starts: bound to their scenes by name, with the trigger-once fact where the scene has one, and the follower's
 // start carries the leader's transition integer (kept when a later plan comes without one).
+// A follower whose own boss fight is on or just won starts nothing for the leader's plan; once its own story moves on, it can.
+void ownBoss(){
+    Follower f;f.hear(heard(firstFact,2),0);
+    auto e=env();e.ownBoss=true;
+    auto a=f.step(e,0);
+    bool started=false;for(auto& x:a)if(x.kind==Act::StartFact||x.kind==Act::StartIdle)started=true;
+    CHECK(!started&&f.records().at(firstFact).state==Follower::Waiting);
+    e.ownBoss=false;a=f.step(e,100);
+    CHECK(a.size()==1&&(a[0].kind==Act::StartFact||a[0].kind==Act::StartIdle));
+}
+
 void transitions(){
     const int row=rowNamed("cs02_s03300");
     ScriptStart t;CHECK(row>=0&&scriptStart(row,t));
@@ -513,7 +527,7 @@ void pinned(){
 }
 }
 int main(){
-    table();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();transitions();follower();worldContext();registry();pinned();
+    table();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();ownBoss();transitions();follower();worldContext();registry();pinned();
     if(failures)std::printf("%d failures\n",failures);else std::printf("cutfollow ok\n");
     return failures?1:0;
 }
