@@ -141,6 +141,11 @@ Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vec
     return a;
 }
 }
+Ai aiOfEntity(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+    const auto comps=componentsOf(s,base,entity);
+    if(!comps){Ai a;a.why="the entity's components do not read";return a;}
+    return aiOf(s,base,entity,*comps);
+}
 Bt read(const discovery::Sampler& s,uint64_t base,const Ref& r,const Vec3& porter,bool porterKnown){
     Bt b;b.ref=r;
     if(r.actor){b.actorPlace=vec(s,r.actor+game::GameActor::Place);b.live=get<uint8_t>(s,r.actor+game::GameActor::Live);b.lod=get<uint32_t>(s,r.actor+game::GameActor::Lod);

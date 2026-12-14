@@ -372,10 +372,21 @@ static void catcherFinish(){
     h.run(2500);v3.game.hit(0,99.f);h.run(2000);CHECK(o3.game.finishes==0);
 }
 
-// The story catcher's ownership: no distance hand-off (each game's catcher hunts its own Sam), still a hand-off when the owner
-// dies; and after the owner's catcher is defeated, a visitor whose own catcher is still being finished elects nothing for
+// The story catcher's ownership: no distance hand-off (each game's catcher hunts its own Sam) unless the visitors' copies
+// follow the owner's, still a hand-off when the owner dies; and after the owner's catcher is defeated, a visitor whose own catcher is still being finished elects nothing for
 // DefeatQuietMs (then a boss that is still there is fought again).
 static bool loggedRefusal(const Player& p);static bool refusalNotice(Player& p);
+static void placeWire(){
+    storyboss::Mirror m;m.pos={-1917.51,-653.73,144.99};m.yaw=1.25f;m.vel={2.5f,-1.f,0.f};
+    auto b=storyboss::encodePlace(bc::StoryBossCatcher,m);CHECK(b.size()==storyboss::PlaceBytes&&b[0]==storyboss::PlaceFormat);
+    auto d=storyboss::decodePlace(b);CHECK(d&&d->first==bc::StoryBossCatcher&&d->second.poseKnown&&near(float(d->second.pos[0]),-1917.51f,0.01f)&&near(float(d->second.pos[2]),144.99f,0.01f)
+        &&near(d->second.yaw,1.25f,0.01f)&&near(d->second.vel[0],2.5f,0.01f));
+    // an older build's state decoder skips it; a wrong size, format or kind is refused; a point out of range is not sent
+    CHECK(!storyboss::decodeState(b));
+    {auto x=b;x.pop_back();CHECK(!storyboss::decodePlace(x));}
+    {auto x=b;x[1]=7;CHECK(!storyboss::decodePlace(x));}
+    {auto x=m;x.pos[0]=3e6;CHECK(storyboss::encodePlace(bc::StoryBossCatcher,x).empty());}
+}
 static void catcherOwnership(){
     Sim s;auto& a=s.add(1,{5,0,0});auto& b=s.add(2,{12,0,0});s.run(1000);
     for(auto* p:{&a,&b}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);}
@@ -385,6 +396,19 @@ static void catcherOwnership(){
     CHECK(a.boss->role()==storyboss::Role::Owner&&a.boss->counters().handOffsSent==0&&b.boss->joined());
     a.game.dead=true;s.run(2000);
     CHECK(b.boss->role()==storyboss::Role::Owner&&b.boss->counters().handOffsTaken>=1);
+    // With the visitors' copies following the owner's catcher (its place in the owner's frames), the catcher is handed off by
+    // distance: the boss runs in the game of the Sam it is nearest.
+    {Sim c;auto& a2=c.add(1,{5,0,0});auto& b2=c.add(2,{12,0,0});c.run(1000);
+     for(auto* p:{&a2,&b2}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);p->game.copiesFollow=true;
+         storyboss::Mirror m;m.poseKnown=true;m.pos={1,2,3};p->game.mirror=m;}
+     c.run(2500);CHECK(a2.boss->role()==storyboss::Role::Owner&&b2.boss->joined());
+     CHECK(b2.boss->ownerFrame().placeAt&&b2.boss->ownerFrame().mirror.poseKnown&&near(float(b2.boss->ownerFrame().mirror.pos[1]),2.f)&&b2.boss->counters().placesTaken>0);
+     // still: sent once a second; moving: every PlaceEveryMs
+     {const auto before=a2.boss->counters().places;c.run(2000);const auto still=a2.boss->counters().places-before;CHECK(still>=1&&still<=3);
+      for(int i=0;i<10;++i){storyboss::Mirror m;m.poseKnown=true;m.pos={1.0+i,2,3};a2.game.mirror=m;c.run(200);}
+      CHECK(a2.boss->counters().places-before-still>=8&&near(float(b2.boss->ownerFrame().mirror.pos[0]),10.f));}
+     c.run(storyboss::HandOffCooldownMs+500);a2.at={60,0,0};b2.at={2,0,0};c.run(6000);
+     CHECK(b2.boss->role()==storyboss::Role::Owner&&b2.boss->counters().handOffsTaken>=1&&a2.boss->joined());}
     // the quiet after a defeat
     Sim u;auto& o=u.add(10,{3,0,0});auto& v=u.add(11,{12,0,0});u.run(1000);
     o.game.setBossPos({0,0,0});o.game.start(bc::StoryBossCatcher,1,true,false);v.game.setBossPos({0,0,0});v.game.start(bc::StoryBossCatcher,1,true,false);
@@ -1023,7 +1047,7 @@ static void catchFeedConsumer(){
 }
 
 int main(){
-    catcherOwnership();
+    placeWire();catcherOwnership();
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();

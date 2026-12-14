@@ -137,6 +137,9 @@ std::string watchLine(const Bt&,uint64_t base,uint32_t ms,const std::optional<ui
 std::string pauseCheck(const discovery::Sampler&,uint64_t base);
 // "" when both placement calls read as pinned (0x22dff80's head, the shared actor setter's bytes and the actor's slot 2).
 std::string placeCheck(const discovery::Sampler&,uint64_t base,uint64_t actor);
+// The DSAIIndividualComponent's AI of a BT entity, read as `btprobe sleep` reads it: `why` is empty when the sleep and wake
+// calls (mule_goal.h nativeAware) may be made on it, and `sleep` is its state byte (0 running).
+Ai aiOfEntity(const discovery::Sampler&,uint64_t base,uint64_t entity);
 
 // ---- Lines ----
 enum class Verb:uint8_t {List,Watch,Sleep,Wake,Pause,Place,Hold,Pose,Copy,Off};

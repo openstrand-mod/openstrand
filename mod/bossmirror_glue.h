@@ -4,6 +4,7 @@
 // Windows only in effect (the natives throw elsewhere; the glue then does nothing and says why). Static only.
 #include "bossmirror.h"
 #include "bossmirror_hook.h"
+#include "catchercopy.h"
 #include "damageapply.h"
 #include "fights.h"
 #include "storyboss.h"
@@ -57,5 +58,13 @@ private:
     bool hookTried_=false;
     bool applyTold_=false;
     ScalePlan scaleLast_;
+    // The story catcher's copy in a visitor's game (catchercopy.h): this game's catcher entity it follows with, and the calls.
+    void catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated);
+    catchercopy::Ops catcherOps(uint64_t entity,uint64_t actor,uint64_t life);
+    std::unique_ptr<catchercopy::Copy> copy_;uint64_t copyEntity_=0;
+    bool copyCallsTried_=false;std::string copyCallsWhy_;
+    std::function<void(uint64_t)> aiSleep_,aiWake_;
+public:
+    const catchercopy::Copy* catcherCopy() const {return copy_.get();}
 };
 }

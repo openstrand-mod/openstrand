@@ -144,6 +144,27 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
     return s;
 }
 
+std::vector<uint8_t> encodePlace(uint8_t kind,const Mirror& m){
+    std::vector<uint8_t> b;
+    if(!bc::storyBossFightKind(kind))return b;
+    for(double c:m.pos)if(!std::isfinite(c)||std::fabs(c)>MirrorCoordMax)return b;
+    for(float v:m.vel)if(!std::isfinite(v))return b;
+    if(!std::isfinite(m.yaw))return b;
+    b.reserve(PlaceBytes);b.push_back(PlaceFormat);b.push_back(kind);
+    for(double c:m.pos)put(b,uint64_t(uint32_t(cm(c))),4);
+    put(b,yawCode(m.yaw),2);
+    for(float v:m.vel)put(b,uint64_t(uint16_t(cms(double(v)))),2);
+    return b;
+}
+std::optional<std::pair<uint8_t,Mirror>> decodePlace(const std::vector<uint8_t>& b){
+    if(b.size()!=PlaceBytes||b[0]!=PlaceFormat||!bc::storyBossFightKind(b[1]))return std::nullopt;
+    Mirror m;m.poseKnown=true;
+    for(unsigned k=0;k<3;++k){m.pos[k]=double(sget(b.data()+2+4*k,4))/100.0;if(std::fabs(m.pos[k])>MirrorCoordMax)return std::nullopt;}
+    m.yaw=yawOf(uint16_t(get(b.data()+14,2)));
+    for(unsigned k=0;k<3;++k)m.vel[k]=float(sget(b.data()+16+2*k,2))/100.f;
+    return std::make_pair(b[1],m);
+}
+
 bool Report::operator==(const Report& o) const {
     return kind==o.kind&&alive==o.alive&&bossPhase==o.bossPhase&&encodeDm(distance)==encodeDm(o.distance)&&damage==o.damage&&stagger==o.stagger&&hits==o.hits;
 }
@@ -392,6 +413,11 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         }
         if(role_==Role::Owner){handleReport(n,l,now);continue;}
         if(role_!=Role::Visitor||!joined_)continue;
+        if(!n.bytes.empty()&&n.bytes[0]==PlaceFormat){
+            if(auto p=decodePlace(n.bytes);p&&p->first==kind_){frame_.mirror=p->second;frame_.placeAt=now;++counters_.placesTaken;}
+            else ++counters_.malformed;
+            continue;
+        }
         auto st=decodeState(n.bytes);
         if(!st){++counters_.malformed;continue;}
 #ifndef MUTANT_STORYBOSS_KIND_MIX
@@ -400,7 +426,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         ++counters_.statesTaken;
         frame_.have=true;frame_.at=now;frame_.lifePercent=st->lives.empty()?-1.f:st->lives[0];frame_.bossPhase=st->bossPhase;
         frame_.defeated=st->phase==Phase::Defeated;
-        if(st->mirror)frame_.mirror=*st->mirror;else frame_.mirror=Mirror{};
+        if(st->mirror)frame_.mirror=*st->mirror;else if(kind_!=bc::StoryBossCatcher)frame_.mirror=Mirror{};   // a catcher's place comes in its own message
         if(st->phase==Phase::HandOff){
             applyMirrored(*st,l,now,true);
             if(st->handOffTo==client.id()){
@@ -619,6 +645,25 @@ void StoryBoss::applyMirrored(const State& s,const Local&,uint64_t now,bool forc
     pendingMirror_.reset();
 }
 
+void StoryBoss::postPlace(const Local& l,bc::Client& client,uint64_t now){
+#ifndef MUTANT_STORYBOSS_PLACE_OFF
+    if(kind_!=bc::StoryBossCatcher||!settings_.mirror||!l.mirror||!l.mirror->poseKnown)return;
+#else
+    return;
+#endif
+    const Mirror& m=*l.mirror;
+    double moved=0;for(size_t i=0;i<3;++i)moved+=(m.pos[i]-placeSent_.pos[i])*(m.pos[i]-placeSent_.pos[i]);moved=std::sqrt(moved);
+    double turn=std::fabs(std::remainder(double(m.yaw)-double(placeSent_.yaw),2*3.14159265358979323846))*180.0/3.14159265358979323846;
+    const bool changed=!placeSentOnce_||moved>=PlaceMoveM||turn>=PlaceTurnDeg;
+    if(!((changed&&now>=placeAt_+PlaceEveryMs)||now>=placeAt_+PlaceKeepMs))return;
+    Mirror out=m;
+    // its velocity from the last place sent (the visitors lead the place by it for the message's age)
+    if(placeSentOnce_&&now>placeAt_&&now-placeAt_<=PlaceKeepMs*2){const double dt=double(now-placeAt_)/1000.0;for(size_t i=0;i<3;++i)out.vel[i]=float((m.pos[i]-placeSent_.pos[i])/dt);}
+    else out.vel={0,0,0};
+    auto bytes=encodePlace(kind_,out);
+    if(!bytes.empty()&&client.postFight(bytes)){placeSent_=m;placeSentOnce_=true;placeAt_=now;++counters_.places;}
+}
+
 void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
     if(handingOff_){
         if(now>=handOffSentAt_+HandOffLingerMs){
@@ -659,12 +704,13 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
         }
     }
 #endif
-    // Active nearest-player hand-off with hysteresis (margin + hold time + cooldown). Not for the story catcher (110): each game's
-    // catcher hunts that game's own Sam, so its distance says nothing about the others' (live 2026-12-14: three owners in a
-    // minute); its ownership moves only when the owner dies (the hand-off above) or leaves (the visitors' election).
+    // Active nearest-player hand-off with hysteresis (margin + hold time + cooldown). For the story catcher (110) only while the
+    // visitors' copies follow the owner's (Local::copiesFollow): else each game's catcher hunts that game's own Sam and its
+    // distance says nothing about the others' (live 2026-12-14: three owners in a minute), and its ownership moves only when
+    // the owner dies (the hand-off above) or leaves (the visitors' election).
 #ifndef MUTANT_STORYBOSS_NO_HANDOFF
 #ifndef MUTANT_STORYBOSS_CATCHER_HANDOFF
-    const bool distanceHandOff=kind_!=bc::StoryBossCatcher;
+    const bool distanceHandOff=kind_!=bc::StoryBossCatcher||l.copiesFollow;
 #else
     const bool distanceHandOff=true;
 #endif
@@ -693,6 +739,7 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
         }else{handOffCandidateId_=0;handOffCandidateSince_=0;}
     }
 #endif
+    postPlace(l,client,now);
     info_.place=l.at;info_.area=l.area;
     client.hostFight(info_,now);
     bool changed=postedLives_.size()!=parts_.size();
@@ -1309,7 +1356,7 @@ void Sandbox::clearBossPos(){hasBossPos_=false;}
 Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
     Local l;l.inBoss=active_||linger_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
     l.starting=(active_||linger_)&&starting_;l.settling=active_&&settling;
-    l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;
+    l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;l.copiesFollow=copiesFollow;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
     l.mirror=mirror;l.bossLife=bossLife;
     for(size_t i=0;i<lives_.size();++i){

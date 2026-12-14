@@ -1,9 +1,14 @@
 #include "bossmirror_glue.h"
+#include "bossapi.h"
+#include "btprobe.h"
+#include "mule_goal.h"
 #include "bt_layout.h"
 #include "gamelayout.h"
 #include "cutfollow.h"
 #include "providers.h"
 #include <algorithm>
+#include <optional>
+#include <utility>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -147,9 +152,93 @@ void Glue::finishTick(uint64_t now){
         }
     }
 }
+catchercopy::Ops Glue::catcherOps(uint64_t entity,uint64_t actor,uint64_t life){
+    catchercopy::Ops o;
+#ifdef _WIN32
+    discovery::Sampler& s=s_;
+    // The AI and its state byte, read the way `btprobe sleep` reads them; nothing when the chain is not the classes read.
+    auto ai=[&s,entity]()->std::optional<std::pair<uint64_t,uint8_t>>{
+        const auto a=btprobe::aiOfEntity(s,s.base,entity);
+        if(!a.why.empty()||!a.ai||!a.sleep)return std::nullopt;
+        return std::make_pair(*a.ai,*a.sleep);};
+    o.view=[this,&s,entity,life,ai]{
+        catchercopy::View v;
+        if(entityOfCatcher(life)!=entity)return v;   // this game's catcher is still this entity
+        double p[3];float rot[9];
+        if(!s.read(entity+game::Entity::Position,p,24)||!s.read(entity+game::Entity::Rotation,rot,36))return v;
+        if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||!std::isfinite(rot[3])||!std::isfinite(rot[4]))return v;
+        v.pos={p[0],p[2],p[1]};v.yaw=float(std::atan2(double(rot[4]),double(rot[3])));v.realized=true;
+        if(const auto a=ai()){v.aiKnown=true;v.aiState=a->second;}
+        return v;};
+    o.sleep=[this,ai]{const auto a=ai();if(!a||a->second!=0||!aiSleep_)return false;aiSleep_(a->first);return true;};
+    o.wake=[this,ai]{const auto a=ai();if(!a||a->second==0||!aiWake_)return false;aiWake_(a->first);return true;};
+    o.place=[&s,entity,actor](const std::array<double,3>& at,float yaw){
+        bossapi::Transform t{};
+        if(!s.read(entity+game::Entity::Position,t.position,24)||!s.read(entity+game::Entity::Rotation,t.basis,36))return false;
+        // The current rotation turned about the up axis to the wanted yaw (the boss mirror's way: the game's row convention and any tilt kept).
+        const double cur=std::atan2(double(t.basis[4]),double(t.basis[3])),d=double(yaw)-cur,c=std::cos(d),sn=std::sin(d);
+        for(int r=0;r<3;++r){const double rx=t.basis[3*r],ry=t.basis[3*r+1];t.basis[3*r]=float(rx*c-ry*sn);t.basis[3*r+1]=float(rx*sn+ry*c);}
+        t.position[0]=at[0];t.position[1]=at[2];t.position[2]=at[1];
+        for(double v:t.position)if(!std::isfinite(v)||std::fabs(v)>storyboss::MirrorCoordMax)return false;
+        // The entity first: the actor's update copies the entity's place into the actor (btprobe place).
+        reinterpret_cast<void(*)(uint64_t,const bossapi::Transform*)>(s.base+bossapi::SetTransform)(entity,&t);
+        reinterpret_cast<void(*)(uint64_t,const bossapi::Transform*)>(s.base+btprobe::FnActorPlace)(actor,&t);
+        return true;};
+#else
+    (void)entity;(void)actor;(void)life;
+#endif
+    return o;
+}
+void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated){
+    const bool one=l.kind==ds::broadcast::StoryBossCatcher&&l.parts.size()==1&&l.parts[0].catcherId!=0;
+    const uint64_t entity=one?entityOfCatcher(l.parts[0].address):0;
+    const bool visiting=sb.role()==storyboss::Role::Visitor&&sb.joined();
+    // The owner's catcher place, for its frames (each game reads its own; only the owner's is sent).
+    if(entity&&settings_.mirror){
+        double p[3];float rot[9];
+        if(s_.read(entity+game::Entity::Position,p,24)&&s_.read(entity+game::Entity::Rotation,rot,36)&&std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2])
+           &&std::isfinite(rot[3])&&std::isfinite(rot[4])){
+            storyboss::Mirror m;m.poseKnown=true;m.pos={p[0],p[2],p[1]};m.yaw=float(std::atan2(double(rot[4]),double(rot[3])));l.mirror=m;
+            l.copiesFollow=sb.role()==storyboss::Role::Owner;}
+    }
+    // The owner's catcher was defeated: this game's catcher is woken before its finishing hit.
+    if(ownerDefeated&&copy_)copy_->leave("the owner's catcher was defeated");
+    if(entity&&visiting&&settings_.mirror&&!ownerDefeated){
+        if(!copyCallsTried_){
+            copyCallsTried_=true;
+            try{const auto a=mulegoal::nativeAware(s_);aiSleep_=a.sleep;aiWake_=a.wake;}catch(const std::exception& e){copyCallsWhy_=e.what();}
+            if(copyCallsWhy_.empty()&&(!aiSleep_||!aiWake_))copyCallsWhy_="the AI's sleep and wake calls are missing";
+            if(!copyCallsWhy_.empty())log_("CATCHERCOPY unavailable: "+copyCallsWhy_+": each game's catcher hunts its own Sam\n");
+        }
+        if(copyCallsWhy_.empty()&&(!copy_||copyEntity_!=entity)){
+            if(copy_)copy_->leave("another catcher");
+            copy_.reset();copyEntity_=0;
+            const uint64_t actor=bossapi::catcherActor(s_,l.parts[0].catcherId,l.parts[0].catcherType);
+            if(actor){   // (an actor not found yet is looked for again next time)
+                const std::string why=btprobe::placeCheck(s_,s_.base,actor);
+                if(!why.empty()){copyCallsWhy_=why;log_("CATCHERCOPY unavailable: "+why+": each game's catcher hunts its own Sam\n");}
+                else{copy_=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,l.parts[0].address),log_);copyEntity_=entity;}
+            }
+        }
+        if(copy_){
+            const auto& of=sb.ownerFrame();
+            catchercopy::Frame f;
+            f.have=of.placeAt!=0&&of.mirror.poseKnown&&now>=of.placeAt;
+            if(f.have){f.pos=of.mirror.pos;f.yaw=of.mirror.yaw;f.vel=of.mirror.vel;f.ageMs=double(now-of.placeAt);}
+            copy_->step(f,double(now),true);
+        }
+    }else if(copy_){
+        copy_->leave(visiting?"the owner's catcher is not followed here":"the visit ended");
+        if(!entity||!visiting){copy_.reset();copyEntity_=0;}
+    }
+    // A visitor's distance is the owner's to know only while its copy follows: else it is to this game's own catcher,
+    // hunting this game's Sam, and says nothing about the one the owner runs.
+    if(one&&visiting&&!(copy_&&copy_->asleep()))l.bossDistance=storyboss::UnknownDistance;
+}
 void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool cutscene){
     // The owner's boss was defeated and this visitor's fight ended with it: the copy gets the real defeat so this game's own story credits it.
     const bool ownerDefeated=sb.takeOwnerDefeated();
+    catcherTick(l,sb,now,ownerDefeated);
     if(ownerDefeated&&settings_.mirror&&ready_&&engine_){
         engine_->leave("the owner's boss was defeated");hook::watch(engineKind_,0);sb.setLifeOwned(false);
         defeat_=Defeat{engineKind_,engineActor_,engineEntity_,now,0,true};

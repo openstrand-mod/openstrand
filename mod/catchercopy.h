@@ -1,0 +1,59 @@
+#pragma once
+// One boss entity for the story catcher (kind 110): only the owner's catcher runs its AI. In a visitor's game the
+// visitor's own catcher is put to sleep (what MsgSleepAIIndividual's handler calls on its AI, mule_goal.h) and placed
+// every tick at the owner's catcher (the entity's and the actor's transform setters, as btprobe's place), so every player
+// sees one catcher where it is in the owner's game. Asleep it cannot catch the visitor (live 2026-12-07, H4: harmless for
+// 120 s at 2 m; awake, the same copy voided out its Sam in about 40 s). It is woken again when the visit ends, when the
+// owner's frames stop, and before the finishing hit of a defeat; a hand-off then runs the AI in the new owner's game from
+// where the copy stood (the boss runs in the game of the Sam it is nearest, storyboss.h).
+//
+// The rules are the Copy engine below (game-free, tested over fake Ops); the native Ops are the game's calls (Windows).
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+
+namespace mod::catchercopy {
+// This game's own catcher, as the game has it now.
+struct View {
+    bool realized=false;               // the entity, its actor and its AI read
+    bool aiKnown=false;uint8_t aiState=0;   // the AI's state byte: 0 running, else asleep (the sleep call sets it)
+    std::array<double,3> pos{};        // core axes (game x, game z, game y)
+    float yaw=0;                       // radians
+};
+struct Ops {
+    std::function<View()> view;
+    std::function<bool()> sleep,wake;
+    std::function<bool(const std::array<double,3>& pos,float yaw)> place;
+};
+// The newest frame of the owner's catcher.
+struct Frame {
+    bool have=false;
+    std::array<double,3> pos{};
+    float yaw=0;
+    std::array<float,3> vel{};         // m/s, core axes
+    double ageMs=-1;
+};
+struct Counters {uint64_t sleeps=0,resleeps=0,wakes=0,places=0,lost=0,tooFar=0,notOurs=0;};
+
+constexpr double FreshMs=500.0;        // a copy starts only on a frame this young
+constexpr double LostMs=3000.0;        // a copy with no frame for this long is woken: its own AI takes over
+constexpr double EntryMaxDistM=250.0;  // the owner's catcher within this of the copy at the start (else it is not the same catcher)
+constexpr double LeadMaxMs=500.0;      // the owner's place is led by its velocity for at most this
+constexpr double StillM=0.05,StillDeg=3.0;   // closer than this, the copy is left where it is
+
+class Copy {
+public:
+    Copy(Ops,std::function<void(const std::string&)> log);
+    // One tick: following = this game visits a shared catcher fight and the owner's frames carry its catcher's place.
+    void step(const Frame&,double now,bool following);
+    // The visit ended (the owner's defeat, a hand-off to this game, the fight gone): wake the catcher this copy put to sleep.
+    void leave(const char* why);
+    bool asleep() const {return slept_;}   // this copy put this game's catcher to sleep and keeps it at the owner's
+    const Counters& counters() const {return counters_;}
+private:
+    void wake(const char* why);
+    Ops ops_;std::function<void(const std::string&)> log_;
+    bool slept_=false,toldFar_=false,toldNotOurs_=false;Counters counters_;
+};
+}
