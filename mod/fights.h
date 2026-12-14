@@ -95,6 +95,7 @@ struct Counters {
     uint64_t sentBack=0;                                               // shown copies sent back (a visit over without a clear, a trap's cleanup)
     uint64_t ownFirst=0;                                               // offers not taken (a fight of its own runs here), visits left for one
     uint64_t catchDefeats=0,catchAnnihilates=0;                        // matched catcher notify edges (catchfeed.h)
+    uint64_t bossYielded=0;                                            // fights given up when the game's BossBattle came late
 };
 enum class Role : uint8_t { None, Owner, Visitor };
 class Fights {

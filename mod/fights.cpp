@@ -146,6 +146,10 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
         else if(!active){endCopy_=false;copy_=made_=false;log_("FIGHT the fight shown here is not running: nothing is sent back\n");}
 #endif
         else{endCopy_=false;sendCopyBack("the visit is over",active);}}
+#ifndef MUTANT_FIGHT_BOSS_KEPT
+    // A visitor whose own game entered a story boss fight leaves the visit: the story boss sharing takes over here.
+    if(role_==Role::Visitor&&l.boss){release(client,now,"a story boss fight runs here",true);++counters_.bossYielded;}
+#endif
     host(l,client,now);
     if(role_==Role::None)visit(l,client,now);
     // The baseline includes remote damage already applied by news(), never credited to this porter.
@@ -162,6 +166,15 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
         if(client.postFight(encode(s)))++counters_.states;
         stateAt_=now;};
     if(role_==Role::Owner){
+#ifndef MUTANT_FIGHT_BOSS_KEPT
+        // The game's BossBattle came after this fight began: a story cutscene another player started (cutscene follow)
+        // spawns the boss's catcher here before the state is set (live 2026-12-14, order 16 in the two followers' games).
+        // The story boss sharing (storyboss.h) takes that fight and waits while this one holds a role, so it is closed.
+        if(l.boss&&!copy_){
+            client.closeFight();
+            log_("FIGHT the catcher fight here became a story boss fight: closed ("+std::to_string(visitors_.size())+" visitors), the story boss sharing takes it\n");
+            role_=Role::None;owner_=0;fight_=0;visitors_.clear();claimed_=false;bossNoted_=true;++counters_.bossYielded;return;}
+#endif
         if(phase_==Phase::Running&&fell_){
             phase_=won_||claimed_?Phase::Cleared:Phase::Lost;endAt_=now;post();
             log_(std::string("FIGHT this game's fight ended ")+(phase_==Phase::Cleared?"with the area cleared":"without a clear")+": the visitors are told\n");}

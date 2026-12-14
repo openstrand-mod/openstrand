@@ -193,6 +193,21 @@ static void boss(){
     CHECK(p.fights->role()==fights::Role::Owner&&!q.fights->joined()&&q.game.commands.empty());
 }
 
+// A BossBattle that comes after the fight began (a followed story cutscene spawns the catcher first, live 2026-12-14): the
+// owner closes its fight and holds no role, so the story boss sharing can take it; a visitor whose own game enters one leaves.
+static void bossLate(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+    s.run(1500);o.game.start(1);s.run(2500);
+    CHECK(o.fights->role()==fights::Role::Owner&&a.fights->joined());
+    o.game.boss=true;s.run(1500);
+    CHECK(o.fights->role()==fights::Role::None&&o.fights->counters().bossYielded==1&&s.relay.fightOf(1)==0);
+    s.run(3000);CHECK(o.fights->role()==fights::Role::None&&o.fights->counters().hosted==1);   // never offered again
+    Sim t;auto& p=t.add(1,{0,0,0},true,false);auto& q=t.add(2,{5,0,0},false,true);
+    t.run(1500);p.game.start(1);t.run(2500);CHECK(q.fights->joined()&&q.fights->role()==fights::Role::Visitor);
+    q.game.boss=true;t.run(1500);
+    CHECK(q.fights->role()==fights::Role::None&&q.fights->counters().bossYielded==1&&q.fights->counters().released>=1);
+}
+
 // The wire formats: whole or nothing.
 static void formats(){
     fights::State st;st.phase=fights::Phase::Cleared;st.lives={100,0.05f,55.5f};
@@ -418,7 +433,7 @@ static void catchFeedConsumer(){
 }
 int main(){
     lateClear();bringAgain();phantomCopy();finishingHit();catchFeedConsumer();
-    unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
+    unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();bossLate();
     if(failures)return 1;
     std::puts("fights ok");return 0;
 }
