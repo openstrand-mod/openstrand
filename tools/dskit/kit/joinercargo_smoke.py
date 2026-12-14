@@ -101,9 +101,9 @@ try:
     check('stash_batch_confirmed', bool(until(lambda: all(b.get('confirmed') for b in (stash(1).get('batches') or [])) and stash(1).get('batches'), 30, 2)))
     on_back = sum(1 for b in (stash(1).get('batches') or []) for i in b.get('items') or [] if i.get('where') == 'porter')
     report['stashed_from_the_back'] = on_back
-    # groupstate's carry reader counts by kind, not record by record (i1: 10 records deleted, the count fell by less than the 5
-    # stashed from the back): the count must fall; the exact records are judged by the mod's delete lines below.
-    check('joiner_holds_minus_stash', bool(until(lambda: total(1) < held_before, 30, 2)))
+    # groupstate's carry reader counts by kind and leaves out materials and resources (i3: all 10 records freed, the count unchanged):
+    # the records are judged one by one below (deleted_records_gone_from_game).
+    until(lambda: total(1) < held_before, 30, 2)   # recorded only: the carry reader counts by kind and ignores materials and resources (i3)
     report['carried_s1_after'] = total(1)
     check('joiner_deleted_each_put_aside', len(re.findall(r'^CASES delete record ', log(1), re.M)) >= order)
     # each deleted record must really be gone from the joiner's game (a record still holding that item would be a duplicate once F9 gives
