@@ -517,6 +517,8 @@ Use each process's own stamp for `puppet.cargo` and `pad.script`; all coordinate
    real record is on the ground the authority must report `put ground`, and both games must have one case there.
    Repeat with a MULE's delivery to a camp post (carrier 9): `put shelf`, no porter take. Repeat after an authority
    handoff. Do not simulate theft by rewriting only the record's carrier fields: that bypasses the game's carrier.
+   The smoke `mulesteal` runs this step for a crate lying in the camp (recipe and unknowns:
+   [Live MULE theft](#live-mule-theft-the-recipe-and-the-unknowns)).
 
 ### MULE post live procedure
 
@@ -531,6 +533,61 @@ process's own stamp.
 | P2 | A stolen case delivered to a post keeps its record | Let a MULE steal a ledger case and deliver it to a post; follow `rec` each second and the case feed | the same handle and case id, location 2, carrier 9 and the post's construction id and slot: one record moved; a new handle: the origin id must carry the case |
 | P3 | A world item taken from a post is claimed once | Find a `w`, `g` or `m` row with `wcargo posts`; take it in one game; read the feed and both censuses | one `make` for the id, the other copy gone, and the post is not the item's identity |
 | P5 | A post or terminal fed by a ToPost generator holds a `g` item | `wcargo gen all`; match a node's handle to a record on a post; take it | a node to record link: the family is `g<UniqueId>.<seed>`; no node: the post holds only player or mission cargo |
+
+### Live MULE theft: the recipe and the unknowns
+
+P2 needs the game's own MULE to take a ledger case and carry it to its post. `wcargo gather` (the game's take-baggage method
+`0x2acc050`) puts the record on the MULE (location 2, carrier 8, same handle, matched through the record's slot to the actor's
+carrier at `+0xe58`), but the MULE then kept it for 15 minutes and never delivered: the native take alone gives it no errand.
+The smoke `mulesteal` (`dskit smoke mulesteal TAG`, tools/dskit) therefore forces nothing and lets the game's AI act.
+
+What the game does (static, from the AI's data names and the actor code; not verified live except the third point):
+
+- The theft is behaviour data: `mule_chase_baggage_pickup`, `mule_notice_discovery_baggage_pickup`, `sticky_gun_baggage`,
+  `rob_truck_baggage`, `pickup_baggage`, `mule_deliver_baggage` (to the camp's post) and `give_up_pickup_baggage`, with the terms
+  for a MULE's backpack or temporary baggage and for the cargo a MULE is picking up. The pick-up moves the record into the MULE's
+  `MuleBackPack` slot (24) of its carrier; delivery moves it to a post carrier (type 9) or drops it when the MULE is downed.
+- It is fed by the baggage radar and the MULE's Odradek (knowledge 0x53, radar baggage; 0x88, temporary baggage, from the
+  actor's `+0xea4` bit 1). A MULE with its own sensors also notices cargo the camp's phase calls for. Whether the radar counts a
+  crate lying alone or only cargo on a porter or vehicle is not known.
+- Seen live (a lab session with the porter's invulnerability off): the camp beat the porter, his cases fell, and a MULE picked
+  up a cargo record lying near it by its own AI. The porter then died and the game took his cargo, so delivery was never seen.
+  With the porter's invulnerability on (`godmode`) the game skips the whole hit, so he is never knocked down and a carried case
+  is never robbed; a crate lying on the ground is not affected.
+
+What the kit can drive: a crate on the ground (`puppet.cargo create`), exact places (`puppet.ride place`, `goto`), every camp on
+alert (`puppet.cargo mule 9`, the game's own phase function), the porter's invulnerability, `worldmules` (which game runs each
+MULE), `wcargo mule|posts|census|take`, `rec`. It cannot read a MULE's task, its actor flags or its camp's phase outside
+`wcargo gather`'s own line, so the smoke follows the MULE's place and its distance to the post as the proxy for "carrying it".
+
+The recipe (a ladder; the first theft ends it). Two copies at the Lake Knot camp (`1370,216,150`), `case_ledger`,
+`share_world_cargo`, `group_enemies` and `group_enemy_authority` on (the nearer Sam's game runs the camp; without authority
+both games' MULEs act on their own copy of the crate and both report), the porter's invulnerability on:
+
+1. calm: a crate lies 3 m from the camp's central MULE; the porter stands 90 m away (the other 150 m), so only the radar and the
+   camp's own sensors can send a MULE to it. Wait 4 minutes.
+2. alert: every camp put on alert; wait 5 minutes.
+3. near: the porter 35 m from the camp for 3 minutes (the camp fights him, nothing hurts him), then away for 2.
+4. carried (opt-in): the porter carries the crate with invulnerability off, 35 m from the camp, until it leaves his back or a
+   minute passes. The only way a porter's own load is robbed; the porter died once this way, and then the case is lost cargo.
+
+Then the record is followed every 15 s for up to 15 minutes (the lab's 15 minute gather never delivered): on a MULE carrier
+with the same handle, `mule` on the server (holder the MULE's locator UUID), no copy in the other game; on a post carrier with the
+post's construction id and slot, `shelf` with carrier `post-CONSTRUCTION-SLOT` held by the game that runs the MULE, still no copy
+in the other game; then `wcargo take INDEX` puts it back on that porter and the ledger says `porter`. No second record in either
+game at any time (45 s grace for the server's changes).
+
+Option not taken: forcing the steal task natively (writing the actor's flags `+0xea4` bit 1 or 25 and `+0x120`, or the HTN's
+baggage target, then forcing a destination with `mulegoal`/`mulegoto`). It would only reproduce what the lab already shows and
+bypass the logic under test; a flag set without the AI's plan leaves a MULE holding cargo it never delivers, and a forced
+destination skips the game's own post logic. If the AI answers no rung, the next steps are a lab line that prints a MULE's
+`+0xea4` and its camp's phase (so a MULE that holds the cargo but waits can be told from one that never saw it), and the
+carried rung on a lab save with a porter who may be beaten.
+
+Unknowns the first run reads: which rung (if any) the real AI answers and after how long; whether the ledger reports `put mule`
+for a ground crate taken while the porter stands 90 m away (the 150 m rule) or only after the move; the delivery time; whether
+the other game shows the case on the post (by design not: a shelf held by another account is drawn by nothing); whether the alert
+camp comes for the porter and so away from the crate.
 
 ## Phases
 

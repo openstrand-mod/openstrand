@@ -1,0 +1,808 @@
+#!/usr/bin/env python3
+"""A MULE steals a ledger case and delivers it to its post, across two real games (mod config `case_ledger`,
+`share_world_cargo`, `group_enemies`, `group_enemy_authority`; server `GET /coop/cases`).
+
+Usage: dskit smoke mulesteal TAG [--dry|--plan].
+
+Design: docs/design/world-cargo.md "MULE cargo" (stolen cargo), "MULE post live procedure" (P2) and "Live MULE theft: the
+recipe and the unknowns". Two group-play copies on ep3-28h (the Lake Knot camp, MULESTEAL_CAMP_AT 1370,216,150), the real
+game's own MULE AI (no puppet, no `wcargo gather`, nothing forced), the camp run by one game (authority: the nearer Sam's).
+
+RESEARCH NOTE (what the real game does, what the kit can drive)
+ Static, from the RE notes and the mod's research files; none of it is verified live except the lines marked LIVE.
+ * The game's MULE theft is HTN behaviour data (names in the domain strings): `mule_chase_baggage_pickup`,
+   `mule_notice_discovery_baggage_pickup`, `sticky_gun_baggage` (a sticky-gun lock on a cargo record, ground or carried),
+   `rob_truck_baggage`, `pickup_baggage`, `mule_deliver_baggage` (to the camp's postbox/post), `give_up_pickup_baggage`; terms
+   DsHasMuleBackpackBaggage0, DsHasMuleTemporaryBaggage0, DsIsMulePickingUpBaggage1, DsMuleGetStickyGunTargetBaggage1. The pick-up
+   moves the record into the MULE's `MuleBackPack` slot (24) of its carrier (type 8); delivery moves it to a post carrier
+   (type 9) or drops it when the MULE is downed. The native calls behind pickup and delivery were not traced; the MULE's take
+   method 0x2acc050 (which `wcargo gather` calls) is the call the camp manager's update 0x2b57f90 makes.
+ * What feeds it: the baggage radar (`DSAIHTNPlannerDaemonGroupRaderBaggage`; range float at [*(image+0x7bf29b8)+0x178]+0x24,
+   not read) and the MULE Odradek component put knowledge `0x53` RaderBaggage at the nearest radar baggage, and `0x88`
+   HasTemporaryBaggage while the actor's `+0xea4` bit 1 is set (copy `+0x120`); `0x2ae7c30` (no-perception knowledge,
+   camp-less MULEs) injects them, a camp's own sensors do it for camp MULEs. Whether the radar counts a crate lying alone,
+   or only cargo on a porter or a vehicle, is NOT KNOWN.
+ * The theft the lab saw (LIVE, wc13): godmode off, MULEs beat the porter, his cases fell (put ground) and a MULE picked
+   up a cargo record lying near it by its own AI (record 184, a MULE-dropped round item); then the porter died and the
+   game took his cargo. So ground pick-up by the game's own AI happens; delivery was never seen (the porter's Game Over
+   ended the run). `wcargo gather` (LIVE wc20) puts the record on the MULE (loc 2, carrier 8, same handle, matched by
+   rec+0x90 slot -> slot+0x28 carrier == actor+0xe58, flags +0xea4 logged) but the MULE then kept it 15 minutes without
+   delivering (p2a/p2b): the native take alone gives it no errand (the HTN picks the pick-up behaviour itself).
+ * godmode (NO_DAMAGE_HIT) skips the whole damage message, hit reaction included: a godmode porter is never knocked down,
+   so a porter carrying the case cannot be robbed while it is on. Beating a porter without godmode killed him once.
+ What the kit can drive: `puppet.cargo create HASH` (a crate 2 m behind the porter, a ledger ground case), `puppet.ride place`
+ (exact place), `puppet.cargo mule 9` (every calm camp on alert, the game's own ForceSetCPPhase), `godmode on|off`,
+ `wcargo mule|posts|census|take`, `rec`, `worldmules` (who runs each camp MULE). Not readable today: a MULE's task or its
+ actor flags (`+0xea4`, camp phase `+0x214`) outside `wcargo gather`'s own log line; the smoke therefore follows the MULE's
+ place and its distance to the post as the proxy for "carrying it to the post" and records `worldmules` rows.
+ THE RECIPE (default MULESTEAL_RECIPES=calm,alert,near; each rung waits for the record to leave the ground, the first theft ends
+ the ladder; a failed rung costs nothing but its wait):
+   calm     the crate lies 3 m from the camp's central MULE (made by `create` with s0 5 m west of it, godmode on); s0 then
+            stands MULESTEAL_STANDOFF_M (90) from the camp centre, s1 behind him (150): outside every sight rule, so only
+            the baggage radar and the camp's own sensors can send a MULE to it. Wait MULESTEAL_CALM_S (240).
+   alert    `mule 9` puts every calm camp on alert, then wait MULESTEAL_ALERT_S (300): an alert camp searches, and a MULE
+            that notices cargo goes for it.
+   near     s0 (godmode on) goes to MULESTEAL_NEAR_M (35) from the centre for MULESTEAL_NEAR_S (180) so the camp fights him
+            (no damage, no knock-down), the crate lying in the middle; then back at the standoff for 120 s.
+   carried  OPT-IN (add it to MULESTEAL_RECIPES; the only way a porter's own load is robbed): s0 picks the crate up, godmode OFF,
+            stands MULESTEAL_NEAR_M from the camp until the crate leaves his back or MULESTEAL_CARRIED_S (60) pass, godmode
+            on at once after. RISK: the beaten porter died once (wc13); the crate is then lost cargo and the run fails.
+ Option not taken: forcing the steal AI task natively (writing the HTN's baggage target or the actor's `+0xea4` bit 1/25 and
+ `+0x120`, or `0x2acc050` and then a forced destination `mulegoal`/`mulegoto` to the post): it would show only what the lab
+ already shows (a record on carrier 8) and the delivery move itself, bypassing the AI under test; risk: a flag set without the
+ AI's plan leaves the MULE holding cargo it never delivers (p2a/p2b), or a forced goto skips the game's own post logic. The
+ first live run reads which rung (if any) the real AI answers; `wcargo mule` printing `+0xea4` and the camp phase is the
+ follow-up that would show the MULE's state while it waits.
+
+Stages (two copies, case_ledger, share_world_cargo, group_enemies and group_enemy_authority on, server `cargo=on`, lab godmode):
+ setup   ledger on, hello answered, the bodies shown, the posts and MULEs of the camp read in both games (observed:
+         the posts' construction ids and slots, the MULE rows, `worldmules`: who runs each MULE).
+         Hard: at least one MULE and the camp's posts listed in s0's game; the same (construction, slot) set in both.
+ crate   s0 makes a Resins crate by the central MULE; the ledger has one ground case of it, s1 shows one copy.
+ steal   the ladder. Hard: the record leaves the ground by the game's own AI and sits on carrier 8 with the same handle
+         (observed: which rung, the seconds, the MULE, its place).
+ onmule  Hard: the mod's MULE census names the record (row=mulecargo: handle on a MULE uuid), the server says `mule` held by
+         that MULE's locator uuid, s0 has no second record, s1 no copy of it (within 40 s), both alive.
+ deliver follows the record every MULESTEAL_TRAIL_S (15) for MULESTEAL_DELIVER_S (900) with a census of both games every
+         third read. Observed: the MULE's place and its distance to the nearest post, `worldmules`, the CASES lines.
+         Hard: the same handle on a post carrier (9) with the post's construction id and slot; the server says `shelf`
+         with carrier `post-CONSTRUCTION-SLOT` held by s0's account; s1 has no copy anywhere (by design a shelf held by
+         another account is drawn by nothing; the post rows s1 lists are recorded: the brief's "post holds it" is read from them).
+         A drop to the ground on the way is followed (the server must say ground, s1 one copy) and the wait goes on.
+ back    s0 takes it from the post (`wcargo take INDEX`, the native remove and add): Hard: loc 2 carrier 1 on s0, the server says
+         porter held by s0, the post no longer lists the handle, s1 no copy. s1 cannot take it (it has no record): recorded.
+ end     Hard: over the whole trail, s0 never had a second Resins record and s1 never a copy while the server said
+         mule or shelf (45 s grace after each change of the server's place); at most one live ledger case; both games
+         alive, no fault record, no CASES refusal. Observed, never judged: every CASES, MULECARGO and WORLDMULE line.
+
+Not known before the first run: whether any rung makes the real AI take a lone crate (the whole point), whether the ledger
+reports `put mule` for a ground crate the MULE took while s0 stood 90 m away (the 150 m rule) or only after the move, how long
+delivery takes (the wait is 15 minutes: the lab's 15 minute gather never delivered), whether s1 shows the case on the post,
+whether `mule 9`'s alert makes the camp come for the porter (and so away from the crate), whether the camp's MULEs stay
+the nearer Sam's after the alert, and whether a carried-recipe beating drops the case near the MULEs.
+"""
+from feature_smoke import entry
+import json
+import math
+import os
+import re
+import sys
+import time
+import traceback
+
+RESINS = 0x0782598d   # 125983117
+Z = '143.63'
+PICKUP = ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000']
+LIVE_WHERE = ('ground', 'porter', 'vehicle', 'cart', 'shelf', 'lost', 'mule')   # every `where` but gone and delivered
+RECIPES = ('calm', 'alert', 'near', 'carried')
+ROW = re.compile(r'(WCARGO row=\w+[^\n]*)')
+REFUSAL = re.compile(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?CASES [^\n]*(?:status [45]\d\d|not applied|refused|no record of|unavailable|could not be read)[^\n]*', re.M)
+TEXT_LINES = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?((?:CASES|MULECARGO|WORLDMULE|AUTHORITY world MULE|MULE test)[^\n]*)'
+GRACE_S = 45          # the server's change of place reaches the other game within this
+
+
+# ---- pure parts (tests/test_mulesteal_smoke.py runs this head game-free) ---------------------------------------------
+def number(text):
+    """An int from a log field: decimal or 0x hex; None when it is neither (`?`, `-`, missing)."""
+    try:
+        return int(str(text), 0)
+    except (TypeError, ValueError):
+        return None
+
+
+def fields(line):
+    """{key: value} of the `key=value` words of one log line (the first of a repeated key wins)."""
+    out = {}
+    for word in str(line).split():
+        key, eq, value = word.partition('=')
+        if eq and key:
+            out.setdefault(key, value)
+    return out
+
+
+def wcargo_rows(text, kind=None):
+    """The `WCARGO row=KIND ...` lines of a log text as field dicts (with `_kind`), in order; KIND filters."""
+    out = []
+    for m in ROW.finditer(text or ''):
+        f = fields(m.group(1))
+        if kind is None or f.get('row') == kind:
+            f['_kind'] = f.get('row')
+            f['_line'] = m.group(1)
+            out.append(f)
+    return out
+
+
+def point(text):
+    """'x,y,z' as floats, None when it is not three numbers."""
+    try:
+        v = [float(p) for p in str(text).split(',')]
+    except ValueError:
+        return None
+    return v if len(v) == 3 and all(math.isfinite(p) for p in v) else None
+
+
+def metres(a, b):
+    return None if not a or not b else round(math.dist(a[:2], b[:2]), 1)
+
+
+def place_of(rec):
+    """Where a record is, from its location and carrier type: ground, porter, mule, post, cart, vehicle, other, gone."""
+    if not rec:
+        return 'gone'
+    loc, carrier = rec.get('loc'), rec.get('carrier')
+    if loc == 1:
+        return 'ground'
+    if loc == 2:
+        return {1: 'porter', 2: 'cart', 3: 'vehicle', 4: 'vehicle', 8: 'mule', 9: 'post'}.get(carrier, 'other')
+    return 'other'
+
+
+def rec_of(text, index):
+    """The newest `CARGO rec INDEX ...` line of a log text as {handle, loc, carrier, cid, hash, at, ...}; None when there is none
+    (or the slot is not in use: its handle reads 0)."""
+    line = None
+    for m in re.finditer(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CARGO rec %d [^\n]*)' % int(index), text or '', re.M):
+        line = m.group(1)
+    if not line:
+        return None
+    f = fields(line)
+    handle = number(f.get('handle'))
+    carrier = number(f.get('carrier'))
+    out = dict(index=int(index), handle=handle, loc=number(f.get('loc')), carrier=None if carrier is None else carrier & 0xff,
+               cid=number(f.get('holder84')), hash=number(f.get('hash')), at=point(f.get('at')), slot90=number(f.get('slot90')),
+               cat=number(f.get('cat')), line=line[:300])
+    return out if handle else None
+
+
+def census_rec(f):
+    """One census row (`row=rec`) as the same shape rec_of gives."""
+    carrier = number(f.get('carrier'))
+    return dict(index=number(f.get('i')), handle=number(f.get('handle')), loc=number(f.get('loc')), carrier=carrier,
+                cid=number(f.get('cid')), hash=number(f.get('hash')), at=point(f.get('at')), cat=number(f.get('cat')))
+
+
+def census_records(text, hash_=None):
+    """The census rows (`row=rec`) of a log text as dicts, by item hash when given."""
+    out = [census_rec(f) for f in wcargo_rows(text, 'rec')]
+    return [r for r in out if r['handle'] and (hash_ is None or r['hash'] == hash_)]
+
+
+def new_records(rows, base_handles):
+    """The rows whose handle the baseline did not have."""
+    return [r for r in rows if r['handle'] not in base_handles]
+
+
+def norm_uuid(text):
+    return re.sub(r'[^0-9a-f]', '', str(text or '').lower())
+
+
+def mule_rows(text):
+    """({uuid: {at, id, actor, e58}}, [carried-or-nearby cargo rows]) from `wcargo mule near R`."""
+    mules, cargo = {}, []
+    for f in wcargo_rows(text, 'mule'):
+        mules[norm_uuid(f.get('uuid'))] = dict(uuid=norm_uuid(f.get('uuid')), at=point(f.get('at')), id=number(f.get('id')),
+                                                actor=number(f.get('actor')), e58=number(f.get('e58')))
+    for f in wcargo_rows(text, 'mulecargo'):
+        cargo.append(dict(uuid=norm_uuid(f.get('uuid')), index=number(f.get('i')), cat=number(f.get('cat')),
+                          carrier=number(f.get('carrier')), handle=number(f.get('handle')), hash=number(f.get('hash')),
+                          nearby=f.get('nearby') == '1'))
+    return mules, cargo
+
+
+def carried_by(cargo, handle):
+    """The uuid of the MULE the mod's census says carries that handle (carrier 8, not a nearby drop); '' when none."""
+    for c in cargo:
+        if c['handle'] == handle and not c['nearby'] and c['carrier'] == 8:
+            return c['uuid']
+    return ''
+
+
+def post_rows(text):
+    """`wcargo posts` rows: [{index, construction, slot, cid, handle, hash, family, at}]."""
+    out = []
+    for f in wcargo_rows(text, 'post'):
+        out.append(dict(index=number(f.get('i')), construction=number(f.get('construction')), slot=number(f.get('slot')),
+                        cid=number(f.get('cid')), handle=number(f.get('handle')), hash=number(f.get('hash')),
+                        family=f.get('family'), at=point(f.get('at'))))
+    return out
+
+
+def post_ids(rows):
+    """The set of (construction, slot) the post rows name; unread ones (`?`) count as None."""
+    return sorted({(r['construction'], r['slot']) for r in rows}, key=lambda p: (p[0] is None, p[0] or 0, p[1] or 0))
+
+
+def post_with(rows, handle):
+    for r in rows:
+        if r['handle'] == handle:
+            return r
+    return None
+
+
+def nearest(points, at):
+    """(distance, point) of the nearest of POINTS to AT (ground plane), (None, None) when none."""
+    best = (None, None)
+    for p in points:
+        d = metres(p, at)
+        if d is not None and (best[0] is None or d < best[0]):
+            best = (d, p)
+    return best
+
+
+def standoff(camp, metres_, side=-1.0):
+    """The place METRES west (side -1) or east of the camp centre, at its height."""
+    return [camp[0] + side * metres_, camp[1], camp[2]]
+
+
+def shelf_carrier(construction, slot):
+    """What the server's `carrier` text of a case in a post is: post-CONSTRUCTION-SLOT (the mod's worldpost naming)."""
+    return 'post-%s-%s' % (construction, slot)
+
+
+def judge_trail(samples, grace=GRACE_S):
+    """Violations of 'no duplicates at any time' over the trail samples ({t, server_where, s0_extra, s1_copies}).
+    s0_extra: Resins records in s0's game beyond its baseline and the stolen handle. s1_copies: Resins records beyond s1's baseline.
+    s1 may show one copy while the server says ground (or the case is otherwise lying); none while it says mule or shelf, once
+    GRACE seconds have passed since the server's place changed. Samples with None for a count were not read."""
+    bad, changed, last = [], None, None
+    for s in samples:
+        where = s.get('server_where')
+        if where != last:
+            changed, last = s['t'], where
+        if s.get('s0_extra') not in (None, 0):
+            bad.append(dict(t=s['t'], what='s0 has %s extra Resins record(s)' % s['s0_extra']))
+        copies = s.get('s1_copies')
+        if copies is None:
+            continue
+        allowed = 1 if where in ('ground', 'lost', 'porter', 'cart', 'vehicle') else 0
+        if where in ('mule', 'shelf') and changed is not None and s['t'] - changed < grace:
+            allowed = max(allowed, 1)
+        if where in ('ground', 'lost') and changed is not None and s['t'] - changed < grace:
+            allowed = max(allowed, 1)
+        if copies > allowed and where is not None:
+            bad.append(dict(t=s['t'], what='s1 shows %d copy(ies) while the server says %s' % (copies, where)))
+    return bad
+
+
+def first_seen(samples, place):
+    """Seconds of the first sample whose record place is PLACE, None when never."""
+    for s in samples:
+        if s.get('place') == place:
+            return s['t']
+    return None
+
+
+def recipes_from(env):
+    """MULESTEAL_RECIPES (comma list of calm, alert, near, carried) as a list; the default has no carried."""
+    raw = env.get('MULESTEAL_RECIPES', 'calm,alert,near')
+    out = [r.strip() for r in raw.split(',') if r.strip()]
+    bad = [r for r in out if r not in RECIPES]
+    if bad or not out:
+        raise SystemExit('MULESTEAL_RECIPES: a comma list of %s (got %r)' % (', '.join(RECIPES), raw))
+    return list(dict.fromkeys(out))
+
+
+def seconds(env, name, default):
+    try:
+        value = float(env.get(name, default))
+    except ValueError:
+        raise SystemExit('%s: seconds, a number' % name)
+    if not 0 <= value <= 7200:
+        raise SystemExit('%s: 0..7200 seconds' % name)
+    return value
+
+
+def settings(env=os.environ):
+    camp = point(env.get('MULESTEAL_CAMP_AT', '1370,216,150'))
+    if not camp:
+        raise SystemExit('MULESTEAL_CAMP_AT: X,Y,Z')
+    return dict(camp=camp, recipes=recipes_from(env), standoff=seconds(env, 'MULESTEAL_STANDOFF_M', 90), far=seconds(env, 'MULESTEAL_S1_M', 150),
+                near=seconds(env, 'MULESTEAL_NEAR_M', 35), calm=seconds(env, 'MULESTEAL_CALM_S', 240), alert=seconds(env, 'MULESTEAL_ALERT_S', 300),
+                near_s=seconds(env, 'MULESTEAL_NEAR_S', 180), carried_s=seconds(env, 'MULESTEAL_CARRIED_S', 60),
+                deliver=seconds(env, 'MULESTEAL_DELIVER_S', 900), trail=seconds(env, 'MULESTEAL_TRAIL_S', 15),
+                launcher_keys=env.get('MULESTEAL_LAUNCHER_KEYS') == '1', gate=env.get('MULESTEAL_GATE') == '1')
+
+
+S = settings()
+entry('mulesteal', __doc__, __file__, lambda: dict(
+    stages=['setup', 'crate', 'steal', 'onmule', 'deliver', 'back', 'end'], baseline='ep3-28h', policy_set='cargo=on',
+    recipes=S['recipes'], camp_at=S['camp'], standoff_m=S['standoff'], deliver_s=S['deliver'],
+    unverified='whether any rung makes the real MULE AI take a lone crate; delivery time; whether the ledger reports put mule for a ground '
+               'crate taken while s0 stands 90 m away; whether s1 shows the case on the post (by design no)'))
+
+from group_live import Live, until, in_world
+
+live = Live('mulesteal', sys.argv[1], 48100)
+runtime, mods, originals = live.runtime, live.mods, live.originals
+check, report, ds, log = live.check, live.report, live.ds, live.log
+OBS = report.setdefault('observations', {})   # facts recorded, never judged
+base = dict(ids=set(), handles={0: set(), 1: set()}, carried={0: 0, 1: 0}, posts={0: [], 1: []})
+state = dict(account='', index=None, handle=None, case_id='', camp=S['camp'], anchor=None, mule='', post=None, t0=0.0,
+             samples=[], rung='')
+
+
+def configure(c, slot):
+    c.update(case_ledger=True, share_world_cargo=True, group_enemies=True, group_enemy_authority=True, lab_godmode=True)
+    if S['launcher_keys']:   # what the launcher writes with group_enemy_authority
+        c.update(group_enemy_restrain=True, group_enemy_perceive_apply=True, group_enemy_perceive_pick_apply=True)
+    if S['gate']:
+        c.update(group_baggage_gate_apply=True)
+
+
+def lines(slot, pattern, start=0):
+    return re.findall(pattern, log(slot)[start:], re.M)
+
+
+def ask(slot, words, end, secs=40):
+    """One lab line to a game (`puppet.cargo WORDS`), then its new log text once a line matching END shows (or after SECS):
+    (text, answered)."""
+    mark = len(log(slot))
+    ds(slot, 'cmd', 'puppet.cargo', *[str(w) for w in words])
+    got = until(lambda: re.search(end, log(slot)[mark:], re.M), secs, .5)
+    return log(slot)[mark:], bool(got)
+
+
+MULE_END = r'WCARGO (?:row=end mules=|refused)'
+POST_END = r'WCARGO (?:row=end posts=|refused)'
+CENSUS_END = r'WCARGO (?:row=end mode=|refused)'
+
+
+def census(slot, secs=60):
+    text, ok = ask(slot, ['wcargo', 'census', 'used'], CENSUS_END, secs)
+    return census_records(text) if ok else None
+
+
+def mules(slot, radius=400):
+    text, ok = ask(slot, ['wcargo', 'mule', 'near', radius], MULE_END, 30)
+    return mule_rows(text) if ok else (None, None)
+
+
+def posts(slot):
+    text, ok = ask(slot, ['wcargo', 'posts'], POST_END, 30)
+    return post_rows(text) if ok else None
+
+
+def rec(slot, index, secs=10):
+    mark = len(log(slot)); ds(slot, 'cmd', 'puppet.cargo', 'rec', str(index))
+    until(lambda: re.search(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?CARGO rec %d [^\n]*' % int(index), log(slot)[mark:], re.M), secs, .5)
+    return rec_of(log(slot)[mark:], index)
+
+
+def worldmules(slot):
+    """`worldmules` of one game: the WORLDMULE rows as text lines (recorded, not parsed: the format is the mod's)."""
+    mark = len(log(slot)); ds(slot, 'cmd', 'puppet.cargo', 'worldmules')
+    time.sleep(3)
+    return [l.strip()[:220] for l in re.findall(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(WORLDMULE[^\n]*)', log(slot)[mark:], re.M)][:30]
+
+
+def area():
+    m = re.search(r'^MAP area (\d+)', log(0), re.M)
+    return int(m[1]) if m else int(os.environ.get('MULESTEAL_AREA', '200'))
+
+
+def server_cases(slot):
+    """The server's cases of the crate's item the baseline did not have (every `where`), as one slot sees them (the wire's axes:
+    y up, north z); None when the feed could not be read."""
+    c = state['camp']
+    try:
+        feed = live.http('GET', '/coop/cases?area=%d&r=3000&x=%g&z=%g' % (area(), c[0], c[1]), token=live.tokens[slot], header='X-Coop-Token')
+    except Exception as error:
+        report['feed_error_s%d' % slot] = str(error)[-160:]
+        return None
+    return [x for x in feed.get('cases', []) if x.get('hash') == RESINS and x.get('id') not in base['ids']]
+
+
+def case_of(slot=1):
+    got = [x for x in (server_cases(slot) or []) if x.get('id') == state['case_id']] if state['case_id'] else (server_cases(slot) or [])
+    return got[0] if len(got) == 1 else None
+
+
+def server_view(cases):
+    return [{k: x.get(k) for k in ('id', 'where', 'holder', 'owner', 'carrier', 'x', 'y', 'z', 'area', 'lease', 'mission')} for x in cases or []]
+
+
+def carried(slot):
+    try:
+        return {int(k): v for k, v in runtime.reader(slot, 'groupstate.py', 'carry').items()}.get(RESINS, 0)
+    except Exception:
+        return None
+
+
+def vitals(slot):
+    try:
+        return runtime.reader(slot, 'groupstate.py', 'vitals')
+    except Exception:
+        return {}
+
+
+def status(slot):
+    r = runtime.run(slot)
+    return runtime.reader(slot, 'group_play_read.py', 'status', f"{r['created']:x}")['status'].get('group_cases', {})
+
+
+def place(slot, p, heading=0):
+    ds(slot, 'cmd', 'puppet.ride', 'place', '%.2f' % p[0], '%.2f' % p[1], '%.2f' % p[2], '%g' % heading)
+
+
+def goto(slot, p, tries=3):
+    """The kit's ground-snapping move (`puppet.ride goto`): true when the mod said done."""
+    for _ in range(tries):
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.ride', 'goto', '%.1f' % p[0], '%.1f' % p[1], '%.1f' % p[2])
+        got = until(lambda: re.search(r'RIDE goto (done|refused|unavailable)', log(slot)[mark:]), 45, .5)
+        if got and got.group(1) == 'done':
+            return True
+        ds(slot, 'pad', 'tap C 150')
+        time.sleep(5)
+    return False
+
+
+def godmode(slot, on):
+    ds(slot, 'cmd', 'puppet.cargo', 'godmode', 'on' if on else 'off')
+
+
+def elapsed():
+    return round(time.monotonic() - state['t0'])
+
+
+def sample(deep=False):
+    """One read of the stolen record and the ledger (a census of both games when DEEP): appended to the trail and returned."""
+    r = rec(0, state['index']) if state['index'] is not None else None
+    if r and r['handle'] != state['handle']:
+        r = None   # the slot now holds another record: the stolen one is gone
+    s = dict(t=elapsed(), place=place_of(r), loc=r and r['loc'], carrier=r and r['carrier'], cid=r and r['cid'], at=r and r['at'])
+    c = case_of(1)
+    s['server_where'] = c.get('where') if c else None
+    s['server_holder'] = c.get('holder') if c else None
+    s['server_carrier'] = c.get('carrier') if c else None
+    if deep:
+        a, b = census(0), census(1)
+        s['s0_extra'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']])
+        s['s1_copies'] = None if b is None else len([x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS])
+    state['samples'].append(s)
+    return s
+
+
+def trail_view():
+    """The trail without bulk: every sample, at most 240."""
+    keep = state['samples']
+    return keep if len(keep) <= 240 else keep[:60] + keep[-180:]
+
+
+# -- stages ----------------------------------------------------------------------------------------------------------
+def stage_setup():
+    check('ledger_on', bool(until(lambda: all('CASES on:' in log(s) for s in (0, 1)), 90)))
+    check('hello_answered', bool(until(lambda: all('CASES hello answered: status 200' in log(s) for s in (0, 1)), 60)))
+    check('both_see_each_other', bool(until(lambda: all(re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(s)) for s in (0, 1)), 60)))
+    for s in (0, 1):
+        godmode(s, True)
+    time.sleep(2)
+    camp = state['camp']
+    live.require('s0_at_standoff', goto(0, standoff(camp, S['standoff'])))
+    live.require('s1_far_behind', goto(1, standoff(camp, S['far'])))
+    time.sleep(25)   # the camp streams in
+    base['ids'] = {x['id'] for x in (server_cases(0) or [])}
+    for s in (0, 1):
+        now = census(s) or []
+        base['handles'][s] = {x['handle'] for x in now if x['hash'] == RESINS}
+        base['carried'][s] = carried(s) or 0
+    report['baseline'] = dict(ids=sorted(base['ids']), handles={'s%d' % s: sorted(hex(h) for h in base['handles'][s]) for s in (0, 1)}, carried=base['carried'])
+    ms, cargo = mules(0)
+    live.require('s0_lists_camp_mules', bool(ms))
+    OBS['mules_s0'] = [dict(uuid=m['uuid'], at=m['at'], id=m['id'], from_camp=metres(m['at'], camp)) for m in ms.values()][:40]
+    OBS['mule_cargo_rows_s0'] = [c for c in cargo][:40]
+    near = sorted((m for m in ms.values() if m['at']), key=lambda m: metres(m['at'], camp) or 1e9)
+    live.require('camp_has_a_mule_within_60m', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= 60)
+    state['anchor'] = near[0]
+    OBS['anchor_mule'] = dict(uuid=near[0]['uuid'], at=near[0]['at'], from_camp=metres(near[0]['at'], camp))
+    rows = {s: posts(s) for s in (0, 1)}
+    live.require('posts_listed_s0', bool(rows[0]))
+    for s in (0, 1):
+        base['posts'][s] = rows[s] or []
+        OBS['posts_s%d' % s] = [dict(construction=p['construction'], slot=p['slot'], family=p['family'], handle=p['handle'], at=p['at']) for p in (rows[s] or [])][:60]
+    camp_posts = [p for p in rows[0] if p['at'] and (metres(p['at'], camp) or 1e9) <= 150]
+    OBS['camp_post_ids_s0'] = post_ids(camp_posts)
+    check('camp_posts_found_s0', bool(camp_posts))
+    check('post_ids_agree_both', bool(rows[1]) and set(post_ids(rows[0])) == set(post_ids(rows[1])))
+    OBS['worldmules_s0'] = worldmules(0)
+    OBS['worldmules_s1'] = worldmules(1)
+    OBS['standoff_m'] = dict(s0=metres(standoff(camp, S['standoff']), near[0]['at']), s1=metres(standoff(camp, S['far']), near[0]['at']))
+
+
+def stage_crate():
+    camp, anchor = state['camp'], state['anchor']
+    mule = anchor['at']
+    here = [mule[0] - 5.0, mule[1], mule[2] + 0.3]   # 5 m west of the central MULE, facing west (heading 180): the crate lands 2 m behind
+    place(0, here, 180); time.sleep(10)
+    mark = len(log(0))
+    ds(0, 'cmd', 'puppet.cargo', 'create', str(RESINS))
+    live.require('crate_made_s0', until(lambda: 'CARGO create id=' in log(0)[mark:], 20))
+    time.sleep(4)
+    now = census(0) or []
+    new = [x for x in new_records(now, base['handles'][0]) if x['hash'] == RESINS]
+    live.require('one_new_record_s0', len(new) == 1)
+    state['index'], state['handle'] = new[0]['index'], new[0]['handle']
+    report['crate'] = dict(index=state['index'], handle=hex(state['handle']), at=new[0]['at'], loc=new[0]['loc'], from_mule_m=metres(new[0]['at'], mule))
+    check('crate_on_the_ground', new[0]['loc'] == 1)
+    cases = until(lambda: server_cases(0) or None, 30, 2) or []
+    live.require('server_has_one_new_case', len(cases) == 1)
+    state['case_id'] = cases[0]['id']
+    report['case_id'] = state['case_id']
+    check('server_says_ground', cases[0].get('where') == 'ground')
+    mine = []
+    def s1_copy():
+        b = census(1) or []
+        mine[:] = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+        return len(mine) >= 1
+    until(s1_copy, 40, 4)
+    check('s1_one_copy_on_the_ground', len(mine) == 1 and mine[0]['loc'] == 1)
+    OBS['s1_copy'] = mine[:2]
+    state['account'] = status(0).get('account', '')
+    report['account_s0'] = state['account']
+    state['t0'] = time.monotonic()
+    state['mark'] = (len(log(0)), len(log(1)))
+
+
+def go_standoff():
+    goto(0, standoff(state['camp'], S['standoff']))
+
+
+def watch(secs, label):
+    """Poll the record until it leaves the ground (true), or SECS pass (false). One census of both games every 4th read."""
+    n = [0]
+    def left():
+        n[0] += 1
+        s = sample(deep=n[0] % 4 == 0)
+        return s['place'] not in ('ground',)
+    return bool(until(left, secs, S['trail']))
+
+
+def rung_calm():
+    go_standoff()
+    return watch(S['calm'], 'calm')
+
+
+def rung_alert():
+    go_standoff()
+    text, _ = ask(0, ['mule', '9'], r'MULE test: [^\n]*', 15)
+    OBS['alert_line'] = (re.findall(r'MULE test: [^\n]*', text) or [''])[-1][:200]
+    return watch(S['alert'], 'alert')
+
+
+def rung_near():
+    goto(0, standoff(state['camp'], S['near']))
+    OBS['near_worldmules_s0'] = worldmules(0)
+    stolen = watch(S['near_s'], 'near')
+    go_standoff()
+    return stolen or watch(120, 'near_back')
+
+
+def rung_carried():
+    """OPT-IN. s0 takes the crate, godmode off, stands near the camp until it leaves his back, godmode on at once."""
+    sample()
+    if state['samples'][-1]['place'] != 'ground':
+        return state['samples'][-1]['place'] != 'ground'
+    at = state['samples'][-1]['at'] or [state['camp'][0], state['camp'][1], state['camp'][2]]
+    got = False
+    for _ in range(3):
+        place(0, [at[0] - 0.9, at[1], at[2]], 0); time.sleep(3)
+        ds(0, 'pad', *PICKUP)
+        if until(lambda: (carried(0) or 0) > base['carried'][0], 8, 2):
+            got = True
+            break
+    OBS['carried_picked_up'] = got
+    if not got:
+        return False
+    try:
+        godmode(0, False)
+        goto(0, standoff(state['camp'], S['near']))
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < S['carried_s']:
+            s = sample()
+            OBS.setdefault('carried_vitals', []).append(dict(t=s['t'], place=s['place'], dead=vitals(0).get('dead')))
+            if s['place'] not in ('porter',) or vitals(0).get('dead'):
+                break
+            time.sleep(2)
+    finally:
+        godmode(0, True)
+        go_standoff()
+    if state['samples'][-1]['place'] == 'ground':   # it fell near the camp: the MULEs may still take it
+        return watch(S['near_s'], 'carried_after')
+    return state['samples'][-1]['place'] in ('mule', 'post')
+
+
+RUNGS = dict(calm=rung_calm, alert=rung_alert, near=rung_near, carried=rung_carried)
+
+
+def stage_steal():
+    stolen = False
+    for name in S['recipes']:
+        state['rung'] = name
+        began = elapsed()
+        stolen = RUNGS[name]()
+        OBS.setdefault('rungs', []).append(dict(rung=name, seconds=elapsed() - began, stolen=bool(stolen), last_place=state['samples'][-1]['place'] if state['samples'] else None))
+        if stolen:
+            break
+    report['rung'] = state['rung'] if stolen else None
+    last = state['samples'][-1] if state['samples'] else {}
+    OBS['steal'] = dict(rung=state['rung'], at_s=elapsed(), place=last.get('place'), record=last)
+    live.require('record_left_the_ground_by_ai', stolen and last.get('place') in ('mule', 'post'))
+    check('record_on_a_mule_carrier_same_handle', last.get('place') in ('mule', 'post') and last.get('loc') == 2)
+
+
+def stage_onmule():
+    first = first_seen(state['samples'], 'mule')
+    OBS['seconds_to_mule'] = first
+    ms, cargo = mules(0)
+    holder = carried_by(cargo or [], state['handle'])
+    state['mule'] = holder
+    mule = (ms or {}).get(holder) if holder else None
+    OBS['mule_s0'] = dict(uuid=holder, at=mule and mule['at'], id=mule and mule['id'], e58=mule and mule['e58'])
+    if first is None:
+        OBS['onmule_note'] = 'the record was seen on a post at its first read after the ground: it was on the MULE between two reads'
+    on_now = state['samples'][-1]['place'] == 'mule'
+    if on_now:
+        check('census_names_the_mule', bool(holder))
+        r = rec(0, state['index'])
+        OBS['record_on_mule'] = r and dict(handle=r['handle'], carrier=r['carrier'], cid=r['cid'], loc=r['loc'], line=r['line'])
+        check('carrier_id_is_the_mules_id', bool(r and mule and mule['id'] is not None and r['cid'] == mule['id']))   # may be reassigned: see the design note
+        got = until(lambda: (case_of(1) or {}).get('where') == 'mule', 45, 3)
+        c = case_of(1)
+        OBS['server_on_mule'] = server_view([c] if c else [])
+        check('server_says_mule', bool(got))
+        check('server_holder_is_that_mules_uuid', bool(c) and bool(holder) and norm_uuid(c.get('holder')) == holder)
+    else:
+        OBS['onmule_note'] = 'already past the MULE at the first read: the on-MULE checks are skipped, the trail below holds what was seen'
+        live.skip('server_says_mule', 'the record was not on the MULE at the first read after the ground')
+    time.sleep(8)
+    b = census(1) or []
+    copies = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+    OBS['s1_copies_after_steal'] = copies[:3]
+    check('s1_no_copy_while_mule_holds_it', bool(until(lambda: len([x for x in new_records(census(1) or [], base['handles'][1]) if x['hash'] == RESINS]) == 0, 40, 4)) or not on_now)
+    a = census(0) or []
+    extra = [x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']]
+    check('s0_has_no_second_record', not extra)
+    OBS['worldmules_s0_on_mule'] = worldmules(0)
+    OBS['worldmules_s1_on_mule'] = worldmules(1)
+    check('alive_after_steal', live.alive())
+
+
+def stage_deliver():
+    camp = state['camp']
+    t_end = time.monotonic() + S['deliver']
+    reached = False
+    n = 0
+    trail = OBS.setdefault('trail', [])
+    while time.monotonic() < t_end:
+        n += 1
+        s = sample(deep=n % 3 == 0)
+        ms, cargo = mules(0)
+        holder = carried_by(cargo or [], state['handle']) or state['mule']
+        mule = (ms or {}).get(holder) if holder else None
+        post_rows_now = posts(0) or []
+        d, p = nearest([r['at'] for r in post_rows_now if r['at'] and (metres(r['at'], camp) or 1e9) <= 150], mule['at'] if mule else s.get('at'))
+        trail.append(dict(t=s['t'], place=s['place'], server=s.get('server_where'), mule_at=mule and mule['at'], to_post_m=d))
+        if s['place'] == 'post':
+            reached = True
+            break
+        if s['place'] in ('porter', 'gone', 'other'):
+            break
+        time.sleep(max(0.0, S['trail'] - 3))
+    OBS['trail'] = trail[-120:]
+    OBS['seconds_to_post'] = first_seen(state['samples'], 'post')
+    OBS['places_seen'] = sorted({s['place'] for s in state['samples']})
+    live.require('record_reaches_a_post_same_handle', reached)
+    r = rec(0, state['index'])
+    rows = posts(0) or []
+    row = post_with(rows, state['handle'])
+    state['post'] = row
+    OBS['post_row'] = row
+    check('post_row_names_the_handle', row is not None)
+    check('post_construction_and_slot_read', bool(row) and row['construction'] is not None and row['slot'] in (19, 20, 22))
+    check('post_is_a_camp_post', bool(row) and bool(row['at']) and (metres(row['at'], camp) or 1e9) <= 150)
+    got = until(lambda: (case_of(1) or {}).get('where') == 'shelf', 60, 3)
+    c = case_of(1)
+    OBS['server_on_post'] = server_view([c] if c else [])
+    check('server_says_shelf', bool(got))
+    if row and row['construction'] is not None:
+        check('server_carrier_names_the_post', bool(c) and c.get('carrier') == shelf_carrier(row['construction'], row['slot']))
+    else:
+        live.skip('server_carrier_names_the_post', 'the post row could not name its construction or slot')
+    check('server_holder_is_s0', bool(c) and bool(state['account']) and c.get('holder') == state['account'])
+    time.sleep(8)
+    b = census(1) or []
+    copies = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+    check('s1_no_copy_while_the_post_holds_it', len(copies) == 0)
+    s1_posts = posts(1) or []
+    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in s1_posts if p['hash'] == RESINS]
+    OBS['s1_post_rows_new_vs_baseline'] = len([p for p in s1_posts if p['hash'] == RESINS]) - len([p for p in base['posts'][1] if p['hash'] == RESINS])
+
+
+def stage_back():
+    row = state['post']
+    live.require('post_row_known_for_take', bool(row))
+    mark = len(log(0))
+    text, ok = ask(0, ['wcargo', 'take', row['index']], r'WCARGO row=take i=%d [^\n]*(?:result=|refused)' % row['index'], 30)
+    res = re.findall(r'WCARGO row=take i=%d [^\n]*' % row['index'], text)
+    OBS['take_lines'] = [x[:400] for x in res[-3:]]
+    check('take_on_the_porter', bool(res) and 'result=on the porter' in res[-1])
+    time.sleep(3)
+    r = rec(0, state['index'])
+    check('record_on_s0_back_same_handle', bool(r) and r['handle'] == state['handle'] and r['loc'] == 2 and r['carrier'] == 1)
+    check('s0_carries_one_more', (carried(0) or 0) == base['carried'][0] + 1)
+    got = until(lambda: (case_of(1) or {}).get('where') == 'porter', 60, 3)
+    c = case_of(1)
+    OBS['server_after_take'] = server_view([c] if c else [])
+    check('server_says_porter', bool(got))
+    check('server_holder_is_s0_after_take', bool(c) and c.get('holder') == state['account'])
+    rows = posts(0) or []
+    check('post_no_longer_lists_it', post_with(rows, state['handle']) is None)
+    time.sleep(8)
+    b = census(1) or []
+    check('s1_no_copy_after_take', len([x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]) == 0)
+    OBS['s1_take'] = 'not attempted: s1 has no record of the case (a shelf held by another account is drawn by nothing)'
+
+
+def stage_end():
+    bad = judge_trail(state['samples'])
+    report['trail_violations'] = bad[:12]
+    check('no_duplicate_over_the_trail', not bad)
+    live_now = [x for x in server_view(server_cases(1)) if x.get('where') in LIVE_WHERE]
+    report['server_final'] = live_now
+    check('ledger_at_most_one_live_case', len(live_now) <= 1)
+    a, b = census(0) or [], census(1) or []
+    extra0 = [x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']]
+    copies1 = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+    check('s0_one_record_at_the_end', not extra0)
+    check('s1_no_record_at_the_end', not copies1)
+    report['trail'] = trail_view()
+    mark = state.get('mark') or (0, 0)
+    report['lines'] = {'s%d' % s: [l.strip()[:260] for l in lines(s, TEXT_LINES, mark[s])][-60:] for s in (0, 1)}
+    refusals = {'s%d' % s: [l.strip()[:200] for l in REFUSAL.findall(log(s)[mark[s]:])][:8] for s in (0, 1)}
+    report['refusals'] = refusals
+    check('no_cases_refusals', not any(refusals.values()))
+    report['status_end'] = {'s%d' % s: status(s) for s in (0, 1)}
+    check('alive', live.alive())
+    launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]
+    check('no_crash_records', all(runtime.no_faults(s, launches) for s in live.slots))
+
+
+try:
+    live.setup(configure, ('--policy-set', 'cargo=on'))
+    live.run_stages([('setup', stage_setup), ('crate', stage_crate), ('steal', stage_steal), ('onmule', stage_onmule),
+                     ('deliver', stage_deliver), ('back', stage_back), ('end', stage_end)])
+except (Exception, SystemExit, KeyboardInterrupt):
+    live.ok = False
+    report['error'] = traceback.format_exc()[-1200:]
+    try:
+        report['trail'] = trail_view()
+        report['lines'] = {'s%d' % s: [l.strip()[:260] for l in lines(s, TEXT_LINES, (state.get('mark') or (0, 0))[s])][-60:] for s in (0, 1)}
+    except Exception:
+        pass
+finally:
+    try:
+        godmode(0, True)
+    except Exception:
+        pass
+    runtime.cleanup(mods, originals, check)
+    live.finish()

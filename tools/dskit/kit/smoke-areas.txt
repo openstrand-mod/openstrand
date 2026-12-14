@@ -503,6 +503,7 @@ smoke deliver        covers: story orders cargo-server
 smoke ledgerstorage  covers: ledger
 smoke shelfmoves     covers: ledger mod-core
 smoke ledgerdeath    covers: ledger rescue
+smoke mulesteal      covers: ledger mule-authority cargo-share enemies
 smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
