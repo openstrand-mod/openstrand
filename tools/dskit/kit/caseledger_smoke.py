@@ -11,14 +11,15 @@ the status JSON `group_cases` and the server's own `GET /coop/cases`:
  1 both log `CASES on:`, a hello answer and the feed (`CASES the server lists`); status group_cases.on, fed > 0, sent > 0.
  2 shared: s0 creates the crate on the ground; the server lists exactly one ground case of it; s1's game makes exactly one
    copy within 20 s (`CASES create ... item 125983117` in s1's log, one record near the place in s1's list, none extra in s0's).
- 3 veto: s0 stands at the crate (it reserves it: lease s0); s1, 0.9 m from its copy, presses E (the recipe's
-   `tap C|wait 1500|tap C|wait 2500|tap E 200|wait 3000`): `CASES veto record` in s1's log, the copy stays on the ground
-   (`rec`: loc 1, `+0x204` bit 31 set) and s1 carries none.
- 4 take: s0 walks 20 m away (the lease runs out, 10 s); s1 presses E: s1 carries it, s0's copy is deleted (`CASES delete
-   record` in s0's log, no record near the place in s0's list) and the server holds the case on a porter, holder s1's account.
+ 3 near: s0 stands at the crate and s1 beside its copy: nobody reserves a crate by standing at it (the take is the claim; the
+   design, docs/design/case-ledger.md "Holding is a lock"): the server's case keeps `lease` empty, no `CASES veto record` line in
+   s1's log, the copy's `+0x204` bit 31 stays clear.
+ 4 take: s1 presses E at once (the recipe's `tap C|wait 1500|tap C|wait 2500|tap E 200|wait 3000`): s1 carries it, s0's copy is
+   deleted (`CASES delete record` in s0's log, no record near the place in s0's list) and the server holds the case on a
+   porter, holder s1's account.
  5 the end: one record of the crate across both games (s1 carries it, none on the ground in either) and one live case in
    the ledger; both games alive, no fault records, no CASES refusal, failure or `not applied` line.
-Not known before the first run: the exact query the server's feed answers for a plain `x`/`z` read (the smoke reads without
+Not known before the first run (stage 3 changed 2026-12: the shipped mod reserves nothing on approach, commit 10be37e4): the exact query the server's feed answers for a plain `x`/`z` read (the smoke reads without
 `area` and filters by place), and whether s0's reserve shows as `CASES reserve` (a log line is chatty-limited: the lease is
 read from the server's case too).
 """
@@ -142,25 +143,17 @@ try:
     check('s0_has_one_record', len(s0_near) == 1)
     live.require('copy_found', mine and s0_near)
     spot1, spot0 = mine[0][2], s0_near[0][2]
-    # 3. veto: s0 stands at the crate (lease s0), s1 presses E at its copy
+    # 3. near: s0 stands at the crate, s1 beside its copy: no lease, no veto (the shipped mod reserves nothing on approach)
     place(0, spot0[0] + 0.9, spot0[1], 180)
-    check('s0_holds_lease', bool(until(lambda: any(c.get('lease') for c in ledger(1)), 20, 2)))
-    report['ledger_with_lease'] = ledger(1)
-    mark1 = len(log(1))
-    check('veto_set_s1', bool(until(lambda: re.search(r'^CASES veto record %d [^\n]*on' % mine[0][0], log(1)[marks[1]:], re.M), 20, 1)))   # set as soon as the copy is made
-    place(1, spot1[0] - 0.9, spot1[1], 0); time.sleep(3)
-    ds(1, 'pad', *PICKUP)
-    time.sleep(2)
-    after = rec(1, mine[0][0]); report['s1_record_after_veto'] = after
-    check('veto_record_on_ground', after.get('loc') == 1)
-    check('veto_bit31', (after.get('flags204') or 0) & 0x80000000 != 0)
-    check('veto_s1_carries_none', carried(1).get(RESINS, 0) == base_carried[1])
-    check('veto_line_s1', bool(re.search(r'^CASES veto record \d+ [^\n]*on', log(1)[marks[1]:], re.M)))
-    check('veto_s0_still_has_record', len(listing(0)) == 1)
-    # 4. take: s0 walks 20 m away, the lease runs out, s1 picks it up
+    time.sleep(12)   # several ledger ticks and a lease renew period: a lease would show by now
+    report['ledger_standing'] = ledger(1)
+    check('no_lease_by_standing', not any(c.get('lease') for c in ledger(1)) and not any(c.get('lease') for c in ledger(0)))
+    place(1, spot1[0] - 0.9, spot1[1], 0); time.sleep(4)
+    after = rec(1, mine[0][0]); report['s1_record_standing'] = after
+    check('no_veto_bit31', not ((after.get('flags204') or 0) & 0x80000000))
+    check('no_veto_line_s1', not re.search(r'^CASES veto record \d+ [^\n]*on', log(1)[marks[1]:], re.M))
+    # 4. take: s1 presses E with s0 still standing at the crate
     mark0 = len(log(0)); mark1 = len(log(1))
-    place(0, spot0[0] + 20.0, spot0[1], 0)
-    check('lease_gone', bool(until(lambda: not any(c.get('lease') for c in ledger(1)), 40, 2)))
     got = pick_up(1, spot1, tries=3)
     live.require('s1_carries_it', got)
     check('s1_take_line', bool(until(lambda: re.search(r'^CASES (take|add) ', log(1)[mark1:], re.M), 20, 1)))

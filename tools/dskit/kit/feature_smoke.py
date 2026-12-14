@@ -71,7 +71,7 @@ FEATURES = {
                   'VEHICLES2_CAMERA_GUARD=1 adds the visitor-only passenger camera (ride_camera: parameter and vehicle identity '
                   'through the mod status, stopped/reset after the ride) and save guard (save_guard: a normal save asked while '
                   'riding ends the ride before the save job; a missing save path is a recorded readiness/counter skip).'),
-    'caseledger': ('case_ledger', 'One crate across two games through the server\'s case ledger: one copy in the other game, vetoed while the first stands at it, taken once it walks away (the copy deleted), one record in the end.'),
+    'caseledger': ('case_ledger', 'One crate across two games through the server\'s case ledger: one copy in the other game, no lease and no veto while the first stands at it, taken at once by the second (the first copy deleted), one record in the end.'),
     'storyledger': ('case_ledger', 'Story units in the case ledger, two games on order 10: one game holds the four units, sets one down (the other shows it lying), the other takes it, the first hands in the three as a partial delivery (arrived copies in the other game), the other completes the order, then the first with the arrived copy.'),
     'storyfacts': ('story_facts', 'Two copies with the story fact mirror on and the writes off in s0 and on in s1: the '
                    'read-only diagnosis and the mission-context probe in both; one F-class allow-listed fact set on s0 '

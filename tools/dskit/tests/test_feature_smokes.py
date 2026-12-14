@@ -1027,7 +1027,7 @@ class GroupBatch(unittest.TestCase):
                             'gone_s1_given_back'),
             'mulesam': ('jobs', 'switch_authority_in_4s', 'threat_authority_in_2s', 'hit_authority_down_in_2s', 'hit_beaten_one_both',
                         'spread_no_double_claim', 'unable_pass_in_4s', 'lost_s0_takes_all_in_5s'),
-            'caseledger': ('case_ledger', 'ledger_on', 'hello_answered', 'server_has_one_ground_case', 's1_made_copy', 'veto_bit31', 's1_carries_it', 'server_porter_is_s1', 'ledger_one_live_case', 'no_crash_records'),
+            'caseledger': ('case_ledger', 'ledger_on', 'hello_answered', 'server_has_one_ground_case', 's1_made_copy', 'no_veto_bit31', 's1_carries_it', 'server_porter_is_s1', 'ledger_one_live_case', 'no_crash_records'),
             'storyledger': ('case_ledger', 'ledger_on', 'hello_answered', 'one_holder_in_40s', 'holder_set_one_down', 'other_shows_it_lying_in_20s', 'server_says_ground', 'other_carries_it', 'server_porter_is_other', 'holder_rows_delivered', 'server_delivered_three', 'other_has_arrived_copies', 'holder_has_arrived_copy_of_unit', 'no_cases_refusals', 'no_crash_records'),
             'ledgerstorage': ('case_ledger', 'ledger_on', 'hello_answered', 'server_porter_is_s0', 's1_copy_gone_in_40s', 'hello_answered_again', 'server_unchanged_after_reload', 'no_cases_refusals', 'no_crash_records'),
             'shelfmoves': ('case_ledger', 'ledger_on', 'hello_answered', 'server_porter_is_s0', 's1_copy_gone_in_40s',
