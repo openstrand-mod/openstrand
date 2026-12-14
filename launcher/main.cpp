@@ -1935,7 +1935,7 @@ void layoutGroup(int W){
     line(StyleForAllFx,30,10);
     head(HMine);showCharacter();
     row(297,MyCharacter,W-col);y-=2;line(298,col,10);
-    row(299,JoinerCargo,W-col);y-=2;line(300,col,10);
+    row(299,JoinerCargo,W-col);y-=2;line(280,col,10);
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
     const bool edit=true;
@@ -2656,7 +2656,7 @@ void buildControls(){
     control(PageGroup,StyleReset,L"BUTTON",L"Use the recommended settings",WS_GROUP);
     control(PageGroup,StyleForAll,L"BUTTON",L"When I host, everyone who joins uses my choices",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(StyleForAll),BM_SETCHECK,styleForAll?BST_CHECKED:BST_UNCHECKED,0);label(PageGroup,StyleForAllFx,L"");
     control(PageGroup,ShowAllBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
-    label(PageGroup,299,L"Host's cargo in my game:");control(PageGroup,JoinerCargo,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,300,L"If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.");
+    label(PageGroup,299,L"Host's cargo in my game:");control(PageGroup,JoinerCargo,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,280,L"If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.");
     label(PageGroup,297,L"My character:");control(PageGroup,MyCharacter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,298,L"");
     control(PageGroup,ShowCharacters,L"BUTTON",L"Show other players as their characters",BS_AUTOCHECKBOX);
     label(PageGroup,260,L"The host's server may set these for everyone. Each of you always hands in your own order at the terminal.");
