@@ -638,6 +638,25 @@ static void takeRefusedBacksOff(){
     CHECK(g.rec(s)&&g.count(Crate)==1);                                       // never taken from him
     bool logged=false;for(auto& l:g.logs)if(l.find("keeps refusing the take")!=std::string::npos)logged=true;CHECK(logged);
 }
+// Live ms4: this game's own MULEs carry off the copy of a ground case that another game's camp shows, into a MULE post (carrier 9) or
+// onto a carrier that is not the porter. A copy that left the ground while the porter is far from the case is not their take
+// (the server refuses it as far, every 15 s for the whole run); one that left it while they stand by it still is.
+static void groundCopyMovedByGame(){
+    for(uint8_t carrier:{uint8_t(9),uint8_t(7),mod::cargo::CarrierPlayer}){
+        for(bool near:{false,true}){
+            Game g("me");boot(g);
+            uint64_t s=ground(g,"c2",20);if(!s)continue;
+            g.porter=near?std::array<double,3>{22,0,0}:std::array<double,3>{300,0,0};
+            g.set(s,2,90,0,0);g.rec(s)->carrier=carrier;g.rec(s)->carrierId=0x8bf6;
+            bool took=false;int logged=0;
+            for(int k=0;k<60;++k){auto o=g.tick(1000);if(find(o,Op::Take))took=true;}
+            for(auto& l:g.logs)if(l.find("not reported as a take")!=std::string::npos)++logged;
+            CHECK(took==near);
+            CHECK(logged==(near?0:1));          // said once
+            CHECK(g.rec(s));                    // never deleted
+        }
+    }
+}
 static void amounts(){
     auto show=[](const char* where,const char* holder,float amount){return cj("c1",where,holder,5,0,0,Crate,"",1,0,amount);};
     auto r=parseReply(200,okOf(show("ground","",125.5f)));CHECK(r.ok&&r.c.amount==125.5f);
@@ -1090,7 +1109,7 @@ static void worldCargo(){
     Game g2("bob");boot(g2);g2.core.feed(200,feedOf({cj(GenId,"ground","",40,0,0,GenHash)}),g2.now);
     uint64_t here=genRec(g2,GenHash,1,40,0,0);o=g2.tick();CHECK(g2.rec(here)&&g2.core.caseOf(here)==GenId&&countOf(o,Action::Delete)==0&&countOf(o,Action::Create)==0);
     // Taken from the ground by Bob, who is not the holder: after Ann put it down the take is the ordinary one (a take, not a make).
-    g2.set(here,2,100,100,20);reqs=g2.collect(1000);const Request* tk=find(reqs,Op::Take);CHECK(tk&&tk->id==GenId&&makes(reqs)==0);
+    g2.porter={40,0,0};g2.set(here,2,100,100,20);reqs=g2.collect(1000);const Request* tk=find(reqs,Op::Take);CHECK(tk&&tk->id==GenId&&makes(reqs)==0);
     // A world item sitting in a MULE post is untouched until a porter takes it: not claimed while it lies there, and
     // claimed like any take once it reaches his back.
     Game pt("ann");boot(pt);uint64_t ps=genRec(pt,GenHash,2,40,0,0);
@@ -1303,7 +1322,7 @@ static void postCarrier(){
 int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
-    reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();
+    reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();
     storyBodies();storyTake();storyMapping();storyDown();arrivalAfterHandin();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();helloBounded();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
