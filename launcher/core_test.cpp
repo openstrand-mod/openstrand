@@ -651,6 +651,19 @@ int main(int argc,char** argv) {
         common::fileFaults().move=true;rejects([&]{launcher::atomicWrite(file,"[launcher]\nname=New\n");});common::fileFaults()={};
         require_exit_msg(launcher::readSettingsFile(file)=="[launcher]\nname=Old\n","a move that fails leaves the old settings file whole");
         launcher::atomicWrite(file,"[launcher]\nname=New\n");require_exit_msg(launcher::readSettingsFile(file)=="[launcher]\nname=New\n","an ordinary write replaces it");
+        // A file another program holds for a moment (the virus scanner, a game that has just read it): the write waits and goes through.
+        common::fileFaults().moveBlocked=2;launcher::atomicWrite(file,"[launcher]\nname=Waited\n");common::fileFaults()={};
+        require_exit_msg(launcher::readSettingsFile(file)=="[launcher]\nname=Waited\n","a briefly held file is replaced after a wait");
+        // Held for good: the write fails, naming the file and the system error, and the old text stays.
+        common::fileFaults().moveBlocked=1000;std::string held;
+        try{launcher::atomicWrite(file,"[launcher]\nname=Other\n");}catch(const std::exception& e){held=e.what();}
+        common::fileFaults()={};
+        require_exit_msg(held.find("launcher.ini")!=std::string::npos&&held.find("32")!=std::string::npos&&launcher::readSettingsFile(file)=="[launcher]\nname=Waited\n"&&!fs::exists(root/"settings-keep"/"launcher.ini.tmp"),"a file held for good fails with its name and the system error, the old text whole");
+        // Held for good, but already holding exactly these bytes (the same session written again): nothing is lost, no error.
+        common::fileFaults().moveBlocked=1000;launcher::atomicWrite(file,"[launcher]\nname=Waited\n");common::fileFaults()={};
+        require_exit_msg(launcher::readSettingsFile(file)=="[launcher]\nname=Waited\n"&&!fs::exists(root/"settings-keep"/"launcher.ini.tmp"),"a held file that already has these bytes is not an error");
+        // The target missing: created.
+        auto fresh=root/"settings-keep"/"fresh.ini";launcher::atomicWrite(fresh,"[launcher]\nname=Fresh\n");require_exit_msg(launcher::readSettingsFile(fresh)=="[launcher]\nname=Fresh\n","a missing target is created");
     }
     {   // Diagnostics report: what a bug report needs, without the session secret, invites, other people's addresses
         // or the Windows user name; the newest logs only, their ends only; bounded.

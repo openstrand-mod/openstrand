@@ -156,6 +156,28 @@ int main(){
         common::fileFaults().move=true;      // the move fails: the old file is still there
         CHECK(!common::replaceFile(path,"fourth",why,100)&&read(path)=="second");
         common::fileFaults().move=false;
+        {   // The target held by another program for a moment (a sharing violation): tried again, then it goes through.
+            common::fileFaults()={};common::fileFaults().moveBlocked=2;
+            CHECK(common::replaceFile(path,"after a wait",why,100)&&read(path)=="after a wait"&&common::fileFaults().moveTries==3&&!present(folder/"world.json.tmp"));
+            // Held for good: gives up after a bounded number of tries, says the system error and the file name (not the
+            // folder), keeps the old file and leaves no .tmp.
+            common::fileFaults()={};common::fileFaults().moveBlocked=1000;
+            CHECK(!common::replaceFile(path,"never",why,100)&&common::fileFaults().moveTries>=3&&common::fileFaults().moveTries<=10);
+            CHECK(why.find("world.json")!=std::string::npos&&why.find("32")!=std::string::npos&&why.find(folder.u8string())==std::string::npos);
+            CHECK(read(path)=="after a wait"&&!present(folder/"world.json.tmp"));
+            // An error that waiting cannot cure is not retried.
+            common::fileFaults()={};common::fileFaults().move=true;
+            CHECK(!common::replaceFile(path,"never",why,100)&&common::fileFaults().moveTries==1);
+            common::fileFaults()={};
+            // The target missing: the file is created.
+            auto fresh=folder/"fresh.json";
+            CHECK(!present(fresh)&&common::replaceFile(fresh,"new",why,100)&&read(fresh)=="new");
+            common::fileFaults()={};common::fileFaults().moveBlocked=1;
+            auto fresh2=folder/"fresh2.json";
+            CHECK(common::replaceFile(fresh2,"new",why,100)&&read(fresh2)=="new");
+            common::fileFaults()={};
+            CHECK(common::replaceFile(path,"second",why,100));
+        }
         CHECK(!common::replaceFile(path,std::string(101,'x'),why,100)&&why.find("101")!=std::string::npos&&read(path)=="second");
         CHECK(common::replaceFile(path,std::string(100,'x'),why,100)&&read(path)==std::string(100,'x'));
         CHECK(!common::replaceFile(folder/"no"/"such"/"world.json","x",why));

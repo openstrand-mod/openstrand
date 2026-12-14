@@ -8,12 +8,15 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <cerrno>
 #include <string_view>
 #include <vector>
 #ifdef _WIN32
 #include "win_include.h"
 #include <io.h>
 #else
+#include <chrono>
+#include <thread>
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -25,8 +28,10 @@ inline BOOL publishNewFile(const wchar_t* temporary,const wchar_t* path){
     return MoveFileExW(temporary,path,0);
 }
 #endif
-// Test-only faults: a write that fails after this many bytes (a full disk), a move that fails.
-struct FileFaults {size_t writeAfter=SIZE_MAX;bool move=false;};
+// Test-only faults: a write that fails after this many bytes (a full disk), a move that fails for good, or the first
+// `moveBlocked` moves that fail with `moveBlockedCode` as a lock held by another program would (a sharing violation);
+// `moveTries` counts the moves tried.
+struct FileFaults {size_t writeAfter=SIZE_MAX;bool move=false;unsigned moveBlocked=0;unsigned long moveBlockedCode=32;unsigned moveTries=0;};
 inline FileFaults& fileFaults(){static FileFaults f;return f;}
 namespace detail {
 inline bool flushToDisk(std::FILE* f){
@@ -44,13 +49,53 @@ inline void flushFolder(const std::filesystem::path& path){
     (void)path;   // MOVEFILE_WRITE_THROUGH: the move is on the disk when it returns
 #endif
 }
-inline bool moveOver(const std::filesystem::path& from,const std::filesystem::path& to){
-    if(fileFaults().move)return false;
+// One try at the move: `code` is the system's error number (GetLastError on Windows, errno elsewhere), and `busy` says
+// the file is held by another program for the moment (a sharing or lock violation, or access denied: the virus
+// scanner, the indexer, a sync client or a game that has just read it), which a short wait may cure.
+struct MoveResult {bool ok=false;bool busy=false;unsigned long code=0;};
+inline MoveResult moveOnce(const std::filesystem::path& from,const std::filesystem::path& to){
+    FileFaults& f=fileFaults();++f.moveTries;
+    if(f.move)return {false,false,1};
+    if(f.moveBlocked>0){--f.moveBlocked;return {false,true,f.moveBlockedCode};}
 #ifdef _WIN32
-    return MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+    if(MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return {true,false,0};
+    const DWORD e=GetLastError();
+    return {false,e==ERROR_SHARING_VIOLATION||e==ERROR_LOCK_VIOLATION||e==ERROR_ACCESS_DENIED,e};
 #else
-    return std::rename(from.c_str(),to.c_str())==0;   // replaces `to` in one step
+    if(std::rename(from.c_str(),to.c_str())==0)return {true,false,0};   // replaces `to` in one step
+    return {false,false,(unsigned long)errno};
 #endif
+}
+// Moves `from` over `to`. A target held by another program for a moment is tried again a few times (about 1.2 s in all,
+// then the last error is given); a read-only target (Windows refuses to replace one) has the flag cleared once. Never
+// removes the target first. The error number of the last try is in `code`.
+inline bool moveOver(const std::filesystem::path& from,const std::filesystem::path& to,unsigned long& code){
+    constexpr int Tries=7;constexpr int WaitMs=200;
+#ifdef _WIN32
+    bool readOnlyCleared=false;
+#endif
+    for(int attempt=0;attempt<Tries;++attempt){
+        const MoveResult r=moveOnce(from,to);
+        code=r.code;
+        if(r.ok)return true;
+#ifdef _WIN32
+        if(!readOnlyCleared&&r.code==ERROR_ACCESS_DENIED){
+            const DWORD a=GetFileAttributesW(to.c_str());
+            if(a!=INVALID_FILE_ATTRIBUTES&&(a&FILE_ATTRIBUTE_READONLY)){readOnlyCleared=true;SetFileAttributesW(to.c_str(),a&~DWORD(FILE_ATTRIBUTE_READONLY));continue;}
+        }
+#endif
+#ifndef MUTANT_FILE_NO_RETRY
+        if(!r.busy||attempt+1==Tries)return false;
+#ifdef _WIN32
+        Sleep(WaitMs);   // (the MinGW threads of the release build have no std::this_thread)
+#else
+        std::this_thread::sleep_for(std::chrono::milliseconds(WaitMs));
+#endif
+#else
+        (void)WaitMs;return false;
+#endif
+    }
+    return false;
 }
 }
 // Replaces `path` with `parts` one after the other (a big file written without first joining it).
@@ -83,7 +128,8 @@ inline bool replaceFileParts(const std::filesystem::path& path,const std::vector
     std::filesystem::remove(path,ec);
 #endif
     // Never removed first: until the move the old file is there, after it the new one.
-    if(!detail::moveOver(tmp,path)){std::filesystem::remove(tmp,ec);why="cannot replace "+path.u8string()+" with "+tmp.u8string();return false;}
+    unsigned long code=0;
+    if(!detail::moveOver(tmp,path,code)){std::filesystem::remove(tmp,ec);why="cannot replace "+path.filename().u8string()+" (system error "+std::to_string(code)+(code==32||code==33?", another program has it open":code==5?", access denied":"")+")";return false;}
     detail::flushFolder(path);
     return true;
 }

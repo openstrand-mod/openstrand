@@ -316,7 +316,18 @@ void atomicWrite(const std::filesystem::path& path,const std::string& bytes) {
     // A trusted, quiescent per-user data folder is required (same as the proxy). The old file stays whole when the write
     // or the move fails (a full disk, a locked file): common::replaceFile flushes to the disk and checks every step.
     std::string why;
-    if(!common::replaceFile(path,bytes,why))throw std::runtime_error("Cannot replace launcher configuration ("+why+").");
+    if(!common::replaceFile(path,bytes,why)) {
+        // Held open by another program past the short waits: when the file already holds exactly these bytes (the same
+        // session written again) nothing is lost, and the caller goes on. Any other content is a real failure.
+#ifndef MUTANT_ATOMIC_SAME_BYTES
+        std::error_code ec;std::ifstream have(path,std::ios::binary);
+        if(have&&!std::filesystem::is_directory(path,ec)){
+            std::string text((std::istreambuf_iterator<char>(have)),{});
+            if(!have.bad()&&text==bytes)return;
+        }
+#endif
+        throw std::runtime_error("Cannot replace launcher configuration ("+why+").");
+    }
 }
 world::identity::Keys playerKeys(const std::filesystem::path& file) {
     namespace id=world::identity;
