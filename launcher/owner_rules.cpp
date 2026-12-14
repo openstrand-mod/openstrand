@@ -69,6 +69,13 @@ std::vector<Rule> build() {
         {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
     r.push_back(choice("story_finish","Finish story orders",G::Story,"Story cargo: finish independently, wait at each player's own destination, or let the story host hand in.",
         {{"players","each player's own finish setting applies"},{"each","each player finishes independently"},{"together","wait for everyone with the order at their destinations, then hand in"},{"host","the story host hands in; offer their finished save at the next start, keeping your present saves"}}));
+    r.push_back(choice("joiner_cargo","Host's cargo for a joining player",G::Story,"A player who joins from the host's save gets a copy of the host's cargo in their game. This decides what is done with it. Anything put aside is kept safe on the server and the player can take it back.",
+        {{"ask","ask the player in the game"},{"host","they keep the copy"},{"order","keep story cargo and gear, put the rest aside"},{"merge","put aside what the host already carries"}}));
+    r.push_back(choice("joiner_cargo_fallback","When nobody can be asked",G::Story,"What happens to the copy when the player cannot be asked or does not answer in time.",
+        {{"host","they keep the copy"},{"order","keep story cargo and gear, put the rest aside"}}));
+    r.push_back(choice("joiner_cargo_gear","Gear of a joining player",G::Story,"Whether worn weapons and equipment can be put aside from a joining player's copy.",
+        {{"keep","never put aside"},{"aside","may be put aside"}}));
+    r.push_back(number("joiner_cargo_timeout_seconds","Time to answer the cargo question",G::Story,"How long a joining player has to answer before the fallback is used.",10,600,"seconds"));
     r.push_back(choice("story_lead","Leading story orders",G::Story,"Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.",
         {{"players","each player's own setting applies"},{"each","nobody is refused: every player starts and finishes their own orders"},{"one","one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group"}}));
     r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"How the players who are in the same cutscene skip it.",

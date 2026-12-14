@@ -458,6 +458,20 @@ static void http(){
     auto k=keyed.casesSay(keyToken,makeBody().dump(),1000);CHECK(k.status==200);take.set("id",json::parse(k.body).get("case").get("id").string());
     keyed.noteTravel(identity::relayId(keys.pub),1,{0,0,0},0,1000,1000);CHECK(keyed.casesSay(keyToken,take.dump(),1000).status==200);
 }
+// The server's rules reach the ledger: through the HTTP front, a joiner's first hello is answered by joiner_cargo, and the rule is saved.
+static void joinerRule(){
+    unsigned n=0;World w([&]{return "token"+std::to_string(++n);});Front front(w,"secret");auto policy=presetPolicy("friends");
+    auto request=[&](const std::string& token,const std::string& body,int64_t now=1000){Request r;r.method="POST";r.target="/secret/coop/cases";r.body=body;r.headers["x-coop-token"]=token;return front.handle(r,now);};
+    auto ta=w.apiNoticeToken("ann",1000,"",1).get("token").string(),tb=w.apiNoticeToken("bob",1000,"",2).get("token").string(),tc=w.apiNoticeToken("cee",1000,"",3).get("token").string();
+    CHECK(policy.joinerCargo=="ask");
+    auto asked=request(ta,joinHello(hostCopy()).dump());CHECK(asked.status==200&&json::parse(asked.body).has("question"));   // the default rule asks
+    setPolicy(policy,"joiner_cargo=order");w.setPolicy(policy);
+    auto a=request(tb,joinHello(hostCopy()).dump());CHECK(a.status==200&&json::parse(a.body).get("aside").integer()==3);
+    setPolicy(policy,"joiner_cargo=host");w.setPolicy(policy);
+    auto c=request(tc,joinHello(hostCopy()).dump());CHECK(c.status==200&&!json::parse(c.body).has("aside")&&!json::parse(c.body).has("question"));
+    World back;back.restore(w.snapshot());CHECK(back.snapshot().get("cases").get("stash").items().size()==1);   // the stash is saved with the world
+    auto r=request(tb,"{\"op\":\"restore\"}");CHECK(r.status==200&&json::parse(r.body).get("waiting").integer()==3);
+}
 // A give names the receiver by his relay id when the giver's game knows no account (the games see each other by relay id).
 static void giveByRelay(){
     unsigned n=0;World w([&]{return "token"+std::to_string(++n);});Front front(w,"secret");auto policy=presetPolicy("friends");w.setPolicy(policy);
@@ -697,4 +711,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){firstHello();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

@@ -1777,6 +1777,10 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="story_cases")pick(p.storyCases,{"players","off","on"});
     else if(key=="story_save")pick(p.storySave,{"off","on"});
     else if(key=="story_start")pick(p.storyStart,{"players","host_first","host_always","mine","ask"});
+    else if(key=="joiner_cargo")pick(p.joinerCargo,{"ask","host","order","merge"});
+    else if(key=="joiner_cargo_fallback")pick(p.joinerCargoFallback,{"host","order"});
+    else if(key=="joiner_cargo_gear")pick(p.joinerCargoGear,{"keep","aside"});
+    else if(key=="joiner_cargo_timeout_seconds")number(p.joinerCargoTimeout,10,600);
     else if(key=="story_finish")pick(p.storyFinish,{"players","each","together","host"});
     else if(key=="story_early_finish")pick(p.storyEarlyFinish,{"players","allow","ask","all"});
     else if(key=="story_lead")pick(p.storyLead,{"players","each","one"});
@@ -1825,7 +1829,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},{"hostile_damage",p.hostileDamage},{"hostile_hit_cap",std::to_string(p.hostileHitCap)},{"hostile_budget",std::to_string(p.hostileBudget)},{"hostile_round_blood",std::to_string(p.hostileRoundBlood)},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"characters",p.characters}};
+             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"joiner_cargo",p.joinerCargo},{"joiner_cargo_fallback",p.joinerCargoFallback},{"joiner_cargo_gear",p.joinerCargoGear},{"joiner_cargo_timeout_seconds",std::to_string(p.joinerCargoTimeout)},{"characters",p.characters}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {

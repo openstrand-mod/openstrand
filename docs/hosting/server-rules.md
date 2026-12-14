@@ -83,6 +83,10 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `world_cargo` | `on`, `off` | `on` | `on` | `on` |
 | `mule_restock_minutes` | minutes, 0 to 43200 (30 days), 0 = immediate next round | `120` | `120` | `120` |
 | `case_absent_seconds` | seconds, 0 to 2592000 (30 days), 0 = forever | `600` | `600` | `600` |
+| `joiner_cargo` | `ask`, `host`, `order`, `merge` | `ask` | `ask` | `ask` |
+| `joiner_cargo_fallback` | `host`, `order` | `host` | `host` | `host` |
+| `joiner_cargo_gear` | `keep`, `aside` | `keep` | `keep` | `keep` |
+| `joiner_cargo_timeout_seconds` | `10..600` s | `120` | `120` | `120` |
 | `enemies` | `on`, `off` | `on` | `off` | `on` |
 | `lockers` | `on`, `off` | `on` | `off` | `on` |
 | `free_build` | `off`, `on` | `off` | `off` | `off` |
@@ -154,6 +158,19 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`case_absent_seconds`** (default `600`): seconds without a porter's relay presence or ledger hello before their
   ledger cases return to ground at their last known place. `0` keeps them carried forever. Applies to
   [`/coop/cases`](../reference/server-api.md#case-ledger-coopcases).
+- **`joiner_cargo`** (default `ask`): what the first start of a player from the host's save does with the host's cargo
+  copy that comes with that save (see [joiner cargo](../design/joiner-cargo.md) and
+  [the feature](../reference/features/joiner-cargo.md)). `host` leaves the copy (the behaviour before this rule). `order`
+  keeps order cargo and gear and puts every other carried or stored item aside. `merge` puts aside only the items that
+  match, by item and condition, what the ledger holds for another player. `ask` shows the player a question in the game
+  and does what they choose; a player's launcher key `joiner_cargo` can answer it for them in advance. Put-aside items are
+  written to a per-account stash on the server before the game deletes them, and the player takes them back with the
+  restore command. Only a start the launcher marks as taken from the host's save counts, once per account and host save.
+- **`joiner_cargo_fallback`** (default `host`): what happens when `ask` cannot be answered (the time runs out). `order`
+  acts as the `order` rule.
+- **`joiner_cargo_gear`** (default `keep`): `keep` never puts worn weapons and equipment aside; `aside` allows it for
+  `order`, `merge` and an answer of the player.
+- **`joiner_cargo_timeout_seconds`** (default `120`, `10..600`): how long the question stays open.
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
 - **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.

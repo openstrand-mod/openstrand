@@ -30,6 +30,13 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #endif
     if(key=="story_save")return value=="on"?"The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.":"No story save is sent or fetched; one already stored is kept.";
     if(key=="story_start")return value=="players"?"Each player's launcher chooses how to start a shared story.":value=="host_first"?"Players start from the host's save the first time here, then continue their own.":value=="host_always"?"Players start from the host's newest save at each start.":value=="mine"?"Players continue their own save.":"Each player is asked which save to start from.";
+    if(key=="joiner_cargo")return value=="host"?"A player who joins from the host's save keeps the copy of the host's cargo that comes with it.":
+        value=="order"?"A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.":
+        value=="merge"?"A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.":
+        "A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.";
+    if(key=="joiner_cargo_fallback")return value=="order"?"When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.":"When nobody can be asked or the question times out, the player keeps the copy.";
+    if(key=="joiner_cargo_gear")return value=="aside"?"Worn weapons and equipment can be put aside too.":"Worn weapons and equipment are never put aside.";
+    if(key=="joiner_cargo_timeout_seconds")return "The question about the host's cargo stays open for "+value+" seconds.";
     if(key=="player_rate")return value=="0"?"No HTTP request rate cap per player account.":"Each player account may make "+value+" HTTP requests per second across all addresses.";
     if(key=="player_burst")return "Each player account may save up to "+value+" HTTP requests for a burst.";
     if(key=="new_accounts")return value=="0"?"No new-account cap per address.":"Each address may create at most "+value+" accounts per account window.";
@@ -1652,6 +1659,9 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
             if(const Player* player=relayPlayer(relayId))account=player->id;
         if(account.empty())return refuse(404,"cases","no player with that relay id");
         d.set("to",account);}
+#ifndef MUTANT_CASES_JOINER_RULE
+    {cases::Store::Joiner j;j.mode=policy_.joinerCargo;j.fallback=policy_.joinerCargoFallback;j.gear=policy_.joinerCargoGear;j.timeout=policy_.joinerCargoTimeout;cases_.joiner(j);}
+#endif
     const auto liveWorldBefore=cases_.liveWorld();
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds,policy_.muleRestockMinutes);
     if(cases_.version()!=before){dirty_=true;++changes_;}

@@ -185,6 +185,9 @@ struct Policy {
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
     std::string storyFinish="players",storyCases="players",storyEarlyFinish="players";   // experimental story cargo; players keep their own settings
+    // joiner_cargo ask|host|order|merge (joiner_cargo_fallback host|order, joiner_cargo_gear keep|aside, joiner_cargo_timeout_seconds 10..600):
+    // what a player's first hello does with the host's cargo copy in their game (docs/design/joiner-cargo.md); the case ledger carries it out
+    std::string joinerCargo="ask",joinerCargoFallback="host",joinerCargoGear="keep";int64_t joinerCargoTimeout=120;
     std::string storySave="on",storyStart="players"; // Friends trusts its invitees; public and solo keep story saves off
     // play_style players|STYLE[+key=value...]: the host's group choices, used by everyone who joins with the launcher (launcher/advice.h);
     // the server keeps and hands out the text and does nothing else with it
