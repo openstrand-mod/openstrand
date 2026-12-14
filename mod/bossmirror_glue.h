@@ -66,5 +66,6 @@ private:
     std::function<void(uint64_t)> aiSleep_,aiWake_;
 public:
     const catchercopy::Copy* catcherCopy() const {return copy_.get();}
+    uint64_t catcherEntity(uint64_t lifeAddress) const {return entityOfCatcher(lifeAddress);}   // the entity of a catcher's life (0 none)
 };
 }

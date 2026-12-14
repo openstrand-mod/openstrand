@@ -31,6 +31,10 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   nearer to the boss than the owner for 2 s (after a 5 s cooldown), the owner sends a `HandOff` state naming that
   participant and steps down to visitor while the successor takes over at the current health. If the owner dies, leaves
   or disconnects, the nearest surviving participant takes over at the synced health.
+  The story catcher (110) is handed off by distance only while the visitors' copies follow the owner's catcher (below):
+  otherwise each game's catcher hunts that game's own Sam and its distance says nothing about the others'. After the
+  owner's boss is defeated a game elects and joins nothing for 10 s while its own boss gets the finishing hit, and a
+  bare `BossBattle` once its boss was beaten (`AfterBeatBoss`, or those 10 s) is the fight's ending, not refused.
 - **Health and damage mirroring.** Other players send cumulative damage (and optional stagger) reports (`ReportFormat`
   111, every 250 ms on change or 1 s keep-alive) to the owner; the owner applies incremental deltas (`>= 0.05 %`, never
   below `Floor = 0.05 %` so BT catchers stay killable). The owner broadcasts authoritative health (`StateFormat` 110,
@@ -136,8 +140,18 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
 - **The frame.** The owner's State (format 110) carries, with flag bit 1, a 26-byte mirror block for Higgs and Cliff: defeated,
   asleep, hidden, immune and pose-known flags, Cliff's state, the flags word (Occupied is a bit of it), the position in whole
   centimetres in core axes, the yaw in 2^16 steps and the velocity. The block is posted with every State; the decoder refuses a short block,
-  a stray byte, an unknown flag, a state above 15, a non-finite position, and a block on a catcher's State. A catcher's copy gets no
-  block: it stays asleep (an awake copy of a catcher annihilates the visitor, live) and follows by its life alone.
+  a stray byte, an unknown flag, a state above 15, a non-finite position, and a block on a catcher's State (an older build
+  refuses that State whole, so a catcher's place has its own message).
+- **The story catcher's copy** (`catchercopy.h`, glue in `bossmirror_glue.cpp`). The owner sends its catcher's place
+  (`PlaceFormat` 112: kind, position in centimetres in core axes, yaw, velocity; 22 bytes) every 150 ms while it moves
+  (0.25 m or 5 degrees) and every second when it stands; a build that does not know it skips it. In a visitor's game the
+  visitor's own catcher is put to sleep (the calls `MsgSleepAIIndividual`'s handler makes on its AI; an awake copy of a
+  catcher annihilates the visitor, live, an asleep one was harmless for 120 s at 2 m) and placed at the owner's every look
+  (the entity's and the actor's transform setters, led by the velocity for the message's age). It starts only on a fresh
+  place (500 ms), within 250 m of its own catcher, and on an AI it finds running; it is woken when the visit ends, when no
+  place arrived for 3 s, and before the finishing hit of the owner's defeat. A visitor whose copy does not follow reports
+  no distance. Live (order 16, three games): the one catcher at the same place in all three, a hand-off moved its AI to
+  the nearer Sam's game, damage on an asleep copy reached the owner, and every game credited the defeat.
 - **The copy** (`bossmirror.h`, rules in `bossmirror_rules.h`, layout in `boss_layout.h`). `guestStep` says each tick what to do:
   freeze (`MsgGameActorSequenceOccupied{1}` through `PostToActor`; never on a copy that is hidden or asleep, because the message shows and
   wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release
@@ -167,7 +181,7 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
   attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
   The Titan has the same path but the static check only; it is not different code.
-- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names) on this game's own Cliff or Higgs through the game's hit path: on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
+- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names; for the story catcher the finishing attack `0x168`, on a visitor's asleep copy too) on this game's own Cliff, Higgs or story catcher through the game's hit path: on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
 - **Tests.** `bossmirror_rules_test.cpp` (8 mutants), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling fake oracle, 8 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
   (the DamageInfo sequence over a fake memory, 4 mutants), and the hit, mirror and finish cases of `storyboss_test.cpp` and
   `fights_test.cpp` (`FIGHT_FINISH_OFF`).

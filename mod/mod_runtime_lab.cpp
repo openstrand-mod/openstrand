@@ -496,7 +496,7 @@ namespace mod_runtime {
                     }else row+="no understood story boss ("+l.refusalReason+")";
                     note((row+"\n").c_str());
                 }
-                // "bossstrike AMOUNT": one hit of that life damage (at most 500) on this game's own Cliff or Higgs through the game's hit path
+                // "bossstrike AMOUNT": one hit of that life damage (at most 500) on this game's own Cliff, Higgs or story catcher through the game's hit path
                 // (the boss copy's lab check: a frozen copy's applier captures it, a live boss takes it as a weapon's).
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bossstrike")){
                     mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
@@ -507,6 +507,12 @@ namespace mod_runtime {
                     auto* g=bossGlueGet();
                     if(!cache.available||cache.gated)row+="refused: not in play";
                     else if(!g)row+="refused: the hit path is not available";
+                    else if(l.understood&&l.kind==ds::broadcast::StoryBossCatcher&&l.parts.size()==1&&l.parts[0].address){
+                        // The story catcher (this game's own, a visitor's asleep copy included): one hit of the finishing attack.
+                        const uint64_t e=g->catcherEntity(l.parts[0].address);
+                        const bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,float(std::min<uint32_t>(*v,500)));
+                        row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the story catcher"+(g->catcherCopy()&&g->catcherCopy()->asleep()?" (an asleep copy)":"");
+                    }
                     else if(!l.understood||l.parts.empty()||!l.parts[0].humanEntity)row+="no human story boss here ("+l.refusalReason+")";
                     else{
                         const auto k=l.kind==ds::broadcast::StoryBossHiggs?mod::bossmirror::Kind::Higgs:mod::bossmirror::Kind::Cliff;
