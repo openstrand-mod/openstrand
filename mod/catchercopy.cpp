@@ -25,12 +25,12 @@ void Copy::wake(const char* why){
 void Copy::leave(const char* why){wake(why);}
 
 void Copy::step(const Frame& f,double now,bool following){
-    (void)now;
     const View v=ops_.view?ops_.view():View{};
     if(!v.realized){
         if(slept_){slept_=false;log_("CATCHERCOPY the catcher is gone: forgotten\n");}
         return;
     }
+    if(!seen_){seen_=true;seenAt_=now;seenPos_=v.pos;}
 #ifndef MUTANT_CATCHERCOPY_KEEP_LOST
     const bool lost=!f.have||f.ageMs<0||f.ageMs>LostMs;
 #else
@@ -55,6 +55,12 @@ void Copy::step(const Frame& f,double now,bool following){
             ++counters_.notOurs;
             if(!toldNotOurs_){toldNotOurs_=true;log_("CATCHERCOPY not followed: this game's catcher is asleep already (not this copy's)\n");}
             return;}
+#endif
+        // Not before this game's catcher rose (RiseMs): asleep earlier it is never drawn.
+#ifndef MUTANT_CATCHERCOPY_NO_RISE
+        if(!risen_){
+            if(now-seenAt_<RiseMs&&dist3(v.pos,seenPos_)<RiseMovedM)return;
+            risen_=true;}
 #endif
         if(!ops_.sleep||!ops_.sleep())return;
         slept_=true;++counters_.sleeps;toldFar_=toldNotOurs_=false;

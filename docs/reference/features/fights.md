@@ -41,7 +41,8 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
   each state the owner posts each catcher's place (format 113: the catcher's key, position in centimetres in core axes,
   yaw, velocity; 28 bytes a catcher). The state goes last because the server keeps the owner's latest post for a
   joiner and a hand-off. In the visitor's game each catcher of the shown copy is matched to the owner's by its key
-  (one on each side is the same catcher whatever its key), put to sleep and placed at the owner's every tick, led by
+  (one on each side is the same catcher whatever its key), and once it has risen (12 s after it was first seen, or once
+  it moved 2 m: put to sleep before it rises it is never drawn) put to sleep and placed at the owner's every tick, led by
   the velocity for the message's age, exactly as the story catcher's copy (`story-bosses.md`). The catcher hunts only
   the owner's porter. A visitor's hit on the asleep copy is their damage as before, and an asleep copy cannot catch
   them. The copy is woken when the visit ends, when no place arrived for 3 s, before the cleared command and before

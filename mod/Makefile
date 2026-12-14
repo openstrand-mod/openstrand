@@ -2432,7 +2432,7 @@ damageapply-test: build/damageapply-test
 test: damageapply-test
 # The boss copy engine (bossmirror.h) over a fake copy.
 CATCHERCOPY_SRC = catchercopy_test.cpp catchercopy.cpp
-CATCHERCOPY_MUTANTS = CATCHERCOPY_KEEP_LOST CATCHERCOPY_ANY_DISTANCE CATCHERCOPY_TAKE_ASLEEP CATCHERCOPY_NO_RESLEEP
+CATCHERCOPY_MUTANTS = CATCHERCOPY_KEEP_LOST CATCHERCOPY_ANY_DISTANCE CATCHERCOPY_TAKE_ASLEEP CATCHERCOPY_NO_RESLEEP CATCHERCOPY_NO_RISE
 build/catchercopy-test: $(CATCHERCOPY_SRC) catchercopy.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CATCHERCOPY_SRC) -o $@
 catchercopy-test: build/catchercopy-test

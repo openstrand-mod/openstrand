@@ -41,6 +41,11 @@ constexpr double LostMs=3000.0;        // a copy with no frame for this long is 
 constexpr double EntryMaxDistM=250.0;  // the owner's catcher within this of the copy at the start (else it is not the same catcher)
 constexpr double LeadMaxMs=500.0;      // the owner's place is led by its velocity for at most this
 constexpr double StillM=0.05,StillDeg=3.0;   // closer than this, the copy is left where it is
+// A catcher put to sleep before it rose is never drawn (live 2026-12-15, a BT-area fight's copy: the entity spawns with 23
+// components, grows to about 43 some 3 s later as it rises, stands until about 11 s, then hunts; put to sleep at once it kept
+// 23 and was invisible). The copy starts RiseMs after this game's catcher was first seen, or once it moved RiseMovedM (a
+// catcher already up: the story catcher after its cutscene).
+constexpr double RiseMs=12000.0,RiseMovedM=2.0;
 
 class Copy {
 public:
@@ -55,5 +60,6 @@ private:
     void wake(const char* why);
     Ops ops_;std::function<void(const std::string&)> log_;
     bool slept_=false,toldFar_=false,toldNotOurs_=false;Counters counters_;
+    bool seen_=false,risen_=false;double seenAt_=0;std::array<double,3> seenPos_{};   // this game's catcher first seen: when, where
 };
 }
