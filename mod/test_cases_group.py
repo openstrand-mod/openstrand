@@ -20,6 +20,9 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            give the server is asked for from 40 m is refused (403) and leaves the case with Ann
   lose     a carried case the game used up is gone in the ledger; one the game freed while its porter was down is lost, and
            the other game shows neither
+  lose_voidout  no vital signs change: a carried case freed within a minute of a crater of Ann's own voidout at her place is lost, once
+           (log line "lost in a voidout"); freed with only another player's crater (queued by the mod) at her place, or a far crater of
+           her own, it is gone
   poke     a 200 answer to Ann's make, then to her take: her game sends the CasesChanged signal over the relay, Bob's game hears
            it and his courier reads the feed at once (counted apart from its own paced reads); she hears no poke of her own
   story_take     Ann takes an order (three units) first and holds all three in the ledger; Bob takes the same order: his three fresh
@@ -415,6 +418,31 @@ def lose(library,world):
         finally:w.close()
         oracle('CASES gone ' in text['Ann'] and 'CASES lose ' in text['Ann'] and 'made lost cargo' in text['Ann'],('the log lines',text['Ann'][-1500:]))
 
+def lose_voidout(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for h in (CRATE,CRATE2,CRATE3):carry(w,a,b,h)
+            # A crater the mod queued for another player stands at her feet (game axes: x, y on the ground, z up): never her voidout.
+            command(a,'craterremote 10 30 20 75');run(w.games,2)
+            command(a,'vanish %d'%CRATE)
+            oracle(run(w.games,20,lambda:entry(w,a,CRATE)['where']=='gone'),('a case freed beside another player\'s crater is not gone',cases(w.server,w.tokens['Ann'])))
+            # Her own crater, 500 m away: she was not in it.
+            command(a,'crater 510 30 20 75');run(w.games,2)
+            command(a,'vanish %d'%CRATE2)
+            oracle(run(w.games,20,lambda:entry(w,a,CRATE2)['where']=='gone'),('a case freed far from her crater is not gone',cases(w.server,w.tokens['Ann'])))
+            # Her own voidout at her place (she is not down): the case is lost there, once.
+            command(a,'crater 10 30 20 75');run(w.games,2)
+            command(a,'vanish %d'%CRATE3)
+            oracle(run(w.games,20,lambda:entry(w,a,CRATE3)['where']=='lost'),('a case freed in her voidout is not lost',cases(w.server,w.tokens['Ann'])))
+            run(w.games,4)
+            oracle(not any(have(g,h) for g in w.games for h in (CRATE,CRATE2,CRATE3)),('no game shows any',[ledger(g.status())['records'] for g in w.games]))
+            lost=entry(w,a,CRATE3);oracle(abs(lost['x']-10)<1 and abs(lost['y']-30)<1 and abs(lost['z']-20)<1,('lost where she stood',lost))
+            text=w.chains()
+        finally:w.close()
+        oracle(text['Ann'].count('CASES a carried case was lost in a voidout')==1 and 'made lost cargo by the game' not in text['Ann'] and text['Ann'].count('CASES gone ')==2 and text['Ann'].count('CASES lose ')==1,('the log lines',text['Ann'][-2000:]))
+
 def story_take(library,world):
     with tempfile.TemporaryDirectory() as folder:
         w=World(library,world,folder)
@@ -649,7 +677,7 @@ def map_off(library,world):
             oracle(have(w.a,CRATE,True) and have(w.b,CRATE) and not cases(w.server,w.tokens['Ann']),'map kill switch')
         finally:w.close()
 
-PROPERTIES=dict(map_take=map_take,map_off=map_off,world_take=world_take,world_unlink=world_unlink,world_race=world_race,world_off=world_off,default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+PROPERTIES=dict(map_take=map_take,map_off=map_off,world_take=world_take,world_unlink=world_unlink,world_race=world_race,world_off=world_off,default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,lose_voidout=lose_voidout,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
 MUTANTS={'fake-cases-map-no-tag.so':('map_take',),'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-world-off.so':('world_take','world_race'),
          'fake-cases-world-untouched-sent.so':('world_take',),
@@ -659,7 +687,10 @@ MUTANTS={'fake-cases-map-no-tag.so':('map_take',),'fake-cases-truck-porter.so':(
          'fake-cases-ground-life-up.so':('ground_life',),   # the core raises a worn ground copy back to the ledger's condition
          'fake-cases-no-amount.so':('amount',),
          'fake-cases-no-give.so':('give',),     # H on a ledger case sends no give
-         'fake-cases-no-lose.so':('lose',),
+         'fake-cases-no-lose.so':('lose','lose_voidout'),
+         'fake-cases-voidout-remote.so':('lose_voidout',),   # a crater queued for another player counts as this porter's voidout
+         'fake-cases-voidout-far.so':('lose_voidout',),      # any crater counts, however far
+         'fake-cases-voidout-off.so':('lose_voidout',),      # the crater table is never read
          'fake-cases-no-move.so':('move',),
          'fake-cases-poke-ignored.so':('poke',),     # a heard poke does not make the courier read
          'fake-cases-poke-not-sent.so':('poke',),    # a 200 answer sends no poke
@@ -678,6 +709,7 @@ PARTS={'ground':['shared','race','near','fake-cases-no-delete.so:shared','fake-c
        'amount_map':['amount','map_take','map_off','fake-cases-no-amount.so:amount','fake-cases-map-no-tag.so:map_take'],
        'reload':['reload','vehicle','shelf','fake-cases-truck-porter.so:vehicle'],
        'give_lose':['give','lose','fake-cases-no-give.so:give','fake-cases-no-lose.so:lose'],
+       'lose_voidout':['lose_voidout','fake-cases-no-lose.so:lose_voidout','fake-cases-voidout-remote.so:lose_voidout','fake-cases-voidout-far.so:lose_voidout','fake-cases-voidout-off.so:lose_voidout'],
        'story':['story_take','story_down','story_deliver','fake-cases-no-arrive.so:story_deliver','fake-cases-no-delete.so:story_take'],
        'world_take':['world_take','world_unlink','fake-cases-world-off.so:world_take','fake-cases-world-untouched-sent.so:world_take','fake-cases-no-delete.so:world_take'],
        'world_race':['world_race','world_off','fake-cases-world-off.so:world_race']}

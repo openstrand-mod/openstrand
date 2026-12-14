@@ -206,7 +206,12 @@ Mapping a record to its case:
   become ground cases at their last place. Hello keeps their storage place after a load.
 - **Death and voidout.** The game drops or loses the porter's cases. The mod reports each case it saw leave their back as
   `put` (it lies in the world here) or `lose` (the game made it lost cargo, H6). The others see it where it fell. A
-  carried case that simply vanishes (materials used on a build, a case broken) is `gone`, never lost cargo.
+  carried case that simply vanishes (materials used on a build, a case broken) is `gone`, never lost cargo. A freed carried
+  case is `lose` when the porter went down (vitals, 30 s) or when a new crater of their own game's table (a voidout; never one
+  this mod queued for another player) appeared within 60 s and the porter's last place with the case was inside its radius
+  plus 25 m: either signal, either order, told once ([Lost cargo](../reference/features/lost-cargo.md)). The one live voidout
+  with a carried case (a porter caught by gazers) dropped the crate to the ground instead (`put`), with no lost-cargo mission;
+  the smoke `voidoutcargo` records what a voidout does to a carried case.
 - **The server restarts.** The ledger is in `world.json`; leases are not saved.
 
 ## Which cases the ledger keeps

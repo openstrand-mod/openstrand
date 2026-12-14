@@ -502,7 +502,7 @@ namespace mod_runtime {
         auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
         uint64_t manager=0;if(!sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)||!manager)return;
         auto step=groupVoids.step(mod::voidout::read(*sampler,sampler->base,true),anchor.entity^manager,groupVoidArea(),
-            mod::puppet::transform(anchor.pose).position,now,voidAdd);
+            mod::puppet::transform(anchor.pose).position,now,[this](const mod::voidout::Crater& k){const auto id=voidAdd(k);if(id)craterReceived.insert(id);return id;});
         for(auto& e:step.say)note(("VOIDOUTSRV a crater appeared here -> server, key "+std::to_string(e.key)+"\n").c_str());
         if(step.added)note(("VOIDOUTSRV "+std::to_string(step.added)+" other players' craters queued here\n").c_str());
         courier->send(std::move(step.say));

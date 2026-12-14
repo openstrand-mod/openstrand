@@ -247,7 +247,7 @@ Section: [Handing cargo over in group play](../reference/features/cargo-handover
 
 Document: [../reference/features/lost-cargo.md](../reference/features/lost-cargo.md).
 
-**Status in the former heading:** Not run in a game.
+**Status in the former heading:** Not run in a game, except the seeded smoke `lostcargo`: a seeded lost mission reached the other game, was delivered there, and its owner got one notice. The game's own sending of its porter's lost cargo is not seen yet; a carried case freed in a voidout is lost cargo in the ledger (built, tested without a game; smoke `voidoutcargo` not run yet).
 
 ## Vehicles in group play
 

@@ -2,7 +2,7 @@
 """Seeded lost missions reach game memory; delivery produces one owner notice.
 
 Two group-play copies on openstrand-server, ep3-28h. State assertions use memory readers,
-server responses and game-thread state reads. Authored game-free; live run pending.
+server responses and game-thread state reads. Passed live: a seeded lost mission reached the other game, was delivered and the owner got one notice.
 Usage: lostcargo_smoke.py TAG [--dry|--plan].
 """
 import json, os, re, shutil, subprocess, sys, time

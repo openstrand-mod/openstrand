@@ -715,7 +715,7 @@ namespace mod_runtime {
                             k.area=mod::voidout::nativeArea(*sampler)();k.yaw=0.7f;o<<"VOIDOUT test: area "<<k.area<<"\n";
                             // N >= 1000: a crater of N-1000 metres (as it was when the partner link told the two apart).
                             bool own=*vo>=1000;if(own)k.radius=float(*vo-1000);
-                            auto id=add(k);o<<"VOIDOUT test: crater "<<id<<(id?" added":" refused")<<(own?" as this game's own":"")<<"\n";}
+                            auto id=add(k);if(id&&!own)craterReceived.insert(id);o<<"VOIDOUT test: crater "<<id<<(id?" added":" refused")<<(own?" as this game's own":"")<<"\n";}
                         catch(const std::exception& e){o<<"VOIDOUT test unavailable: "<<e.what()<<"\n";}
                     }
                     note(o.str().c_str());

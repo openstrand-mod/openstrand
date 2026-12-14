@@ -5,6 +5,7 @@
 // fake world's load stay in runtime.h, where the rules are (above caseCore).
 #include "runtime.h"
 #include "worldgen.h"
+#include "voidoutlost_rules.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -37,11 +38,13 @@ struct Runtime::CaseState {
     mod::mulecargo::Tracker muleCargoTracker;
     mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
+    mod::voidoutlost::Watch voidLost;uint64_t voidLostAt=0;uint64_t voidLostLoads=0;std::array<double,3> caseCarriedAt{};   // new local craters (voidoutlost_rules.h); the porter's place (game axes) when the cases were last read on his back
     std::set<uint64_t> caseCarried;uint64_t caseDeadAt=0;              // the slots of the ledger cases on his back at the last read; when he last was down
     uint64_t caseTargetAt=0;int32_t caseWatchIndex=-1;uint8_t caseWatchWhere=0;   // the pick-up target's watch (pickuptarget.h)
 #ifdef MOD_FAKE_NETWORK
     struct FakeGen {uint32_t hash=0,seed=0;std::array<double,3> at{};};std::map<uint32_t,FakeGen> fakeGens;   // the fake world's lost-cargo generators: what each last made (mod_test_cases gen / regen)
     std::map<std::string,mod::cargo::Record> fakeLocators;
+    mod::voidoutlost::Table fakeCraters;   // the fake world's crater table (mod_test_cases "crater")
     uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the next id and slot of the fake world's cargo
 #endif
 };
