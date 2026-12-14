@@ -42,12 +42,12 @@ struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false
 Reply parseReply(int status,const std::string& body);
 // The answer to hello: per held item (its index in the request) keep, remove or adopt.
 struct HelloAnswer { int index=-1; std::string action; bool hasCase=false; Case c; };
-struct HelloReply { bool ok=false; std::vector<HelloAnswer> answers; };
+struct HelloReply { bool ok=false, first=false; std::vector<HelloAnswer> answers; };
 HelloReply parseHello(int status,const std::string& body);
 
 // ---- the requests ---------------------------------------------------------------------------------------------------
 enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix };
-struct Held { uint32_t hash=0; float life[2]{}; std::string tag, where="porter", carrier; };
+struct Held { uint32_t hash=0; float life[2]{}, amount=0; std::string tag, where="porter", carrier; bool gear=false; };   // amount: the record's amount (0: the item's default); gear: worn or carried equipment (a weapon, a PCC, a ladder, an anchor)
 constexpr size_t HelloMax=200;   // the most items one hello may name (the server's PerPlayer, world/cases.h)
 struct LifeOf { std::string id; float life[2]{}, amount=0; };
 // One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
@@ -62,6 +62,7 @@ struct Request {
     std::string to, dest;                               // give
     std::string toRelay;                                // give: the receiver as the games know him (relay id, 16 hex digits) when his account is not known; the server resolves it
     std::vector<LifeOf> lives; std::vector<Held> held;  // life batch; hello
+    std::string origin, generation;                     // hello: "host-save" and the id of the host save this game was started from (the launcher says it), else empty
 };
 std::string body(const Request&);                       // the JSON the server takes
 const char* opName(Op);
@@ -119,6 +120,9 @@ struct Config {
     // The first make ref of this game process. The server keeps (player, ref) for good, so every run needs its own range:
     // a run that started again at 1 had its first new crate answered with that player's old case (live 2026-12-03).
     uint64_t refBase=1;
+    // Joiner cargo (docs/design/joiner-cargo.md): the launcher says when this start loads the host's save as taken (`origin`
+    // "host-save") and which host save that was (`generation`); the hello carries both. Empty: this game's save is its own.
+    std::string origin, generation;
 };
 
 // An order of this game's own story that has a row under way here (the runtime reads it from the mission system): the units

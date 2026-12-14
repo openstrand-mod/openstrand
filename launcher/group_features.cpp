@@ -248,6 +248,14 @@ std::string ownLookConfig(const Session& s) {
 #endif
     return out;
 }
+std::string joinerConfig(const Session& s) {
+#ifndef MUTANT_JOINER_ORIGIN_ALWAYS
+    if(s.hostGeneration.empty()||s.group==Group::None)return {};
+#else
+    if(s.group==Group::None)return {};
+#endif
+    return ",\"joiner_origin\":\"host-save\",\"joiner_generation\":\""+s.hostGeneration+"\"";
+}
 std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED
     return s.choices.statusScreen?std::string():std::string(",\"status_screen\":false");

@@ -743,6 +743,14 @@ bool Store::stillHostCopy(const std::string& id,uint32_t account) const {
     return true;   // the mutant: a save the player has played on and saved over still counts as the host's
 #endif
 }
+std::string Store::hostGeneration(const std::string& id,uint32_t account) const {
+#ifndef MUTANT_PT_GENERATION_PLAYED
+    if(!stillHostCopy(id,account))return {};
+#else
+    (void)account;
+#endif
+    auto* p=find(id);return p?p->hostFingerprint:std::string();
+}
 TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std::string& hostFile) {
     requireChange();
     auto* p=find(id);if(!p)fail("No such playthrough.");

@@ -83,6 +83,8 @@ std::string statusScreenConfig(const Session&);
 // The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
 // when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.
 std::string ownLookConfig(const Session&);
+// "joiner_origin":"host-save" and "joiner_generation" when this start loads the host's save as taken (Session::hostGeneration); else nothing.
+std::string joinerConfig(const Session&);
 // What a saved character pick comes to for a server: `key` is what is written (Sam: nothing is), `note` says why a pick was not kept
 // ("" when it was). `serverRule` is the server's rule `characters` as its answer gave it ("" is all).
 struct CharacterPick {std::string key="sam";std::string note;};

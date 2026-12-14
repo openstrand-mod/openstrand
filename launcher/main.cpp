@@ -448,8 +448,9 @@ void hostIdentity(Session& s){
 }
 uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}return groupSecret;}
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
+std::string hostGenerationOf(uint32_t account){try{return store&&store->ok()&&account?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
 bool loadsHostSave(uint32_t account){try{return store&&store->ok()&&account&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
-Session chosenSession(){Session s;s.account=steamAccount();s.lookFromOther=loadsHostSave(s.account);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
+Session chosenSession(){Session s;s.account=steamAccount();s.lookFromOther=loadsHostSave(s.account);s.hostGeneration=hostGenerationOf(s.account);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -1389,7 +1390,7 @@ void joinSession(Session s){
     if(!rules.server.empty()){std::string said;if(!joinStory(s,rules,said)){playStatus=said.empty()?"Not joined: the game is not started.":said;render();return;}if(!said.empty())saveNote+=(saveNote.empty()?"":" ")+said;}
     requireStart();
     strandSession=s;haveStrand=true;
-    options.game=gameFolder;launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(prepared.account);   // the host's save may have just been taken
+    options.game=gameFolder;launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(prepared.account);prepared.hostGeneration=hostGenerationOf(prepared.account);   // the host's save may have just been taken
         prepareFinishContext(prepared,rules,false);});
     jobLaunched(s);
     startVoiceForGroup(strandSession);

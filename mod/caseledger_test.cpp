@@ -1279,7 +1279,20 @@ static void postCarrier(){
     auto o2=k.tick();const Request* p2=find(o2,Op::Put);
     CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
 }
-int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+// Joiner cargo, stage 1: the launcher's origin and host save id ride on the hello (and on nothing else), only when it said so.
+static void joinerMarker(){
+    Config c;c.origin="host-save";c.generation="1a2b3c4d-244349";
+    Game g("me",c);g.add(1,0,1,0,0,0);g.add(Crate,7,2,100,100,20);
+    auto o=g.tick();const Request* h=find(o,Op::Hello);CHECK(h&&h->origin=="host-save"&&h->generation=="1a2b3c4d-244349");
+    if(h){auto d=json::parse(body(*h));CHECK(d.get("origin").string()=="host-save"&&d.get("generation").string()=="1a2b3c4d-244349"&&d.get("held").items().size()==1);}
+    Game own("me");own.add(Crate,7,2,100,100,20);o=own.tick();h=find(o,Op::Hello);CHECK(h&&h->origin.empty()&&!json::parse(body(*h)).has("origin")&&!json::parse(body(*h)).has("generation"));
+    Request q;q.op=Op::Hello;q.origin="host-save";CHECK(!json::parse(body(q)).has("origin"));   // an origin without a host save id is not sent
+    // The marker is read back from the answer.
+    CHECK(parseHello(200,R"({"format":1,"first":true,"answers":[]})").first&&!parseHello(200,R"({"format":1,"answers":[]})").first);
+    // Every hello of the game names it (after a load too): the server de-duplicates.
+    Game l("me",c);l.add(Crate,7,2,100,100,20);o=l.tick();h=find(o,Op::Hello);if(h)l.core.reply(h->tag,200,noAnswers(),l.now);l.tick();l.loads++;o=l.tick();h=find(o,Op::Hello);CHECK(h&&h->origin=="host-save");
+}
+int main(){joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

@@ -41,6 +41,13 @@ bool shares(uint8_t kind){
     return kind==cargo::KindMaterial;
 #endif
 }
+// Worn and carried equipment: a weapon, a piece of equipment, a PCC, a ladder or a climbing anchor. Said in every hello (`gear`) so the
+// server never puts it aside by default (joiner_cargo_gear): a player stripped of their weapons cannot play. The case type is read
+// only for the records of the kinds that can be gear (the runtime), so a record whose type is not known is not named gear by it.
+bool isGear(const cargo::Record& r){
+    const uint8_t k=cargo::kind(r);
+    return k==cargo::KindMainWeapon||k==cargo::KindSubWeapon||k==6||r.caseType==cargo::CaseWeapon||r.caseType==cargo::CaseEquipment||r.caseType==cargo::CaseMachine||r.caseType==cargo::CaseLadder||r.caseType==cargo::CaseRope;
+}
 bool stored(const std::string& where){return where=="vehicle"||where=="cart"||where=="shelf";}
 uint8_t placeOf(const cargo::Record& r){
     const auto loc=cargo::location(r);
@@ -155,7 +162,7 @@ HelloReply parseHello(int status,const std::string& text){
         for(auto& v:d.get("answers").items()){
             HelloAnswer a;a.index=int(v.get("i").integer(-1));a.action=v.get("do").string();a.hasCase=readCase(v.get("case"),a.c);
             if(a.index>=0&&(a.action=="keep"||a.action=="remove"||a.action=="adopt"))h.answers.push_back(std::move(a));}
-        h.ok=true;
+        h.ok=true;h.first=d.get("first").boolean();
     }catch(const std::exception&){h=HelloReply{};}
     return h;
 }
@@ -170,8 +177,12 @@ std::string body(const Request& q){
     v.set("op",opName(q.op));
     if(q.op==Op::Hello){
         json::Value held=json::Value::array();
-        for(auto& h:q.held){json::Value o=json::Value::object();if(!h.tag.empty())o.set("tag",h.tag);o.set("hash",int64_t(h.hash));o.set("life",lifeArray(h.life));if(h.where!="porter")o.set("where",h.where);if(!h.carrier.empty())o.set("carrier",h.carrier);held.push(o);}
-        v.set("held",held);return v.dump();}
+        for(auto& h:q.held){json::Value o=json::Value::object();if(!h.tag.empty())o.set("tag",h.tag);o.set("hash",int64_t(h.hash));o.set("life",lifeArray(h.life));if(h.amount>0)o.set("amount",double(h.amount));if(h.gear)o.set("gear",true);if(h.where!="porter")o.set("where",h.where);if(!h.carrier.empty())o.set("carrier",h.carrier);held.push(o);}
+        v.set("held",held);
+#ifndef MUTANT_CASELEDGER_ORIGIN_DROPPED
+        if(!q.origin.empty()&&!q.generation.empty()){v.set("origin",q.origin);v.set("generation",q.generation);}
+#endif
+        return v.dump();}
     if(q.op==Op::Life){
         json::Value cs=json::Value::array();
         for(auto& l:q.lives){json::Value o=json::Value::object();o.set("id",l.id);o.set("life",lifeArray(l.life));o.set("amount",double(l.amount));cs.push(o);}
@@ -514,7 +525,7 @@ void Core::vanished(uint64_t slot,Local& l){
 }
 
 void Core::sendHello(const std::vector<cargo::Record>& rs){
-    Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;
+    Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;q.origin=cfg_.origin;q.generation=cfg_.generation;
     for(auto& r:rs){
         auto l=locals_.find(r.slot);
         // A unit of an order under way here is named by (mission, unit), exact.
@@ -525,7 +536,10 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
             Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.genId;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];q.held.push_back(h);p.held.push_back(r.slot);continue;}
         if((placeOf(r)!=OnPorter&&!stored(placeOf(r)))||!shares(cargo::kind(r))||r.mission)continue;
         if(l==locals_.end()||l->second.dead)continue;
-        Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.id;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];
+        Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.id;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];h.amount=r.amount;
+#ifndef MUTANT_CASELEDGER_ASIDE_GEAR
+        h.gear=isGear(r);
+#endif
         if(h.tag.empty()){if(!l->second.world)untagged.push_back({h,r.slot});continue;}
         q.held.push_back(h);p.held.push_back(r.slot);}
     // Every kind but carts and bodies is named now, worn gear and full lockers too: the items without a tag (matched by their

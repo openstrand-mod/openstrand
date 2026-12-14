@@ -121,6 +121,38 @@ static void absence(){
     CHECK(l.hello("unknown-tag").get("do").string()=="adopt");
     Lab unknown;auto noPlace=unknown.make("ann",1,"porter");unknown.places.clear();unknown.now+=600;unknown.feed();CHECK(unknown.s.find(noPlace)->where=="ground");
 }
+// ---- joiner cargo (docs/design/joiner-cargo.md) ----
+struct Item {int hash=100;double life0=1,life1=2,amount=0;std::string tag,where="porter",carrier;bool gear=false;Item(int h=100):hash(h){}};
+static Value joinHello(const std::vector<Item>& items,const std::string& origin="host-save",const std::string& gen="g1",const std::string& prefer="",const std::string& answer=""){
+    auto d=Value::object();d.set("op","hello");auto held=Value::array();
+    for(auto& i:items){auto e=Value::object();e.set("hash",i.hash);auto life=Value::array();life.push(i.life0);life.push(i.life1);e.set("life",life);
+        if(i.amount)e.set("amount",i.amount);
+        if(!i.tag.empty())e.set("tag",i.tag);
+        if(i.where!="porter")e.set("where",i.where);
+        if(!i.carrier.empty())e.set("carrier",i.carrier);
+        if(i.gear)e.set("gear",true);
+        held.push(e);}
+    d.set("held",held);if(!origin.empty())d.set("origin",origin);if(!gen.empty())d.set("generation",gen);if(!prefer.empty())d.set("prefer",prefer);if(!answer.empty())d.set("answer",answer);return d;}
+static std::vector<Item> hostCopy(){return {Item(100),Item(101),Item(102)};}
+static void firstHello(){
+    Lab l;
+    // Only an explicit host-save origin with a generation, not seen for this account before, is a first hello.
+    auto a=l.say("bob",joinHello(hostCopy(),"",""));CHECK(a.status==200&&!a.body.get("first").boolean()&&l.s.firstsSize()==0);
+    a=l.say("bob",joinHello(hostCopy(),"",   "g1"));CHECK(!a.body.get("first").boolean()&&l.s.firstsSize()==0);   // a generation alone is not an origin
+    a=l.say("bob",joinHello(hostCopy(),"other","g1"));CHECK(!a.body.get("first").boolean()&&l.s.firstsSize()==0);
+    a=l.say("bob",joinHello(hostCopy(),"host-save",""));CHECK(!a.body.get("first").boolean());
+    a=l.say("bob",joinHello(hostCopy(),"host-save","bad gen!"));CHECK(!a.body.get("first").boolean()&&l.s.firstsSize()==0);
+    a=l.say("bob",joinHello(hostCopy()));CHECK(a.body.get("first").boolean()&&l.s.firstSeen("bob","g1"));
+    a=l.say("bob",joinHello(hostCopy()));CHECK(!a.body.get("first").boolean());                    // repeated: never again
+    a=l.say("ann",joinHello(hostCopy()));CHECK(a.body.get("first").boolean());                     // another account, same generation
+    a=l.say("bob",joinHello(hostCopy(),"host-save","g2"));CHECK(a.body.get("first").boolean());    // another generation (a newer host save taken)
+    a=l.say("bob",joinHello(hostCopy(),""));CHECK(!a.body.get("first").boolean());
+    // The marker is saved and survives a restart; a bad file is refused.
+    cases::Store back;back.load(json::parse(l.s.save().dump()));CHECK(back.firstSeen("bob","g1")&&back.firstSeen("bob","g2")&&back.firstSeen("ann","g1")&&back.firstsSize()==3);
+    CHECK(!back.say("bob",joinHello(hostCopy()),2000).body.get("first").boolean());
+    auto bad=l.s.save();auto firsts=Value::array();auto e=Value::object();e.set("account","bob");e.set("generation","");e.set("at",1);e.set("state","seen");firsts.push(e);bad.set("firsts",firsts);
+    bool threw=false;try{back.load(bad);}catch(const std::exception&){threw=true;}CHECK(threw);
+}
 static void feedAndSave(){
     Lab l;l.absent=0;auto near=l.make(),far=l.make("bob",2,"ground",1501),other=l.make("bob",3,"ground",0,2),own=l.make("ann",4,"porter",9999,3);
     auto read=l.feed();CHECK(has(read.get("cases"),near)&&!has(read.get("cases"),far)&&!has(read.get("cases"),other)&&has(read.get("cases"),own));
@@ -593,4 +625,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){firstHello();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

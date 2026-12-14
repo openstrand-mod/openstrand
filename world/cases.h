@@ -16,6 +16,7 @@ namespace world::cases {
 constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
 constexpr double MuleGatherRange=150;   // the MULE's authority porter must be near the case it gathered from the ground
+constexpr size_t FirstsMax=20000;      // first-hello markers kept (account + host-save generation); beyond this nothing is ever put aside
 constexpr size_t UnitsDoneMax=20000;   // delivered story units kept (final for the group); the oldest go beyond this
 // Flood bounds (a server protecting itself from one client's flood; far above what any real group makes).
 constexpr size_t WorldPerPlayer=5000;  // live generated, map and MULE cases one claimer may make
@@ -293,6 +294,8 @@ public:
             e.erase("item");e.erase("amount");
 #endif
             mules.push(e);}v.set("mules",mules);
+        auto firsts=json::Value::array();for(auto& [k,f]:firsts_){auto e=json::Value::object();e.set("account",k.first);e.set("generation",k.second);e.set("at",f.at);e.set("state",f.state);firsts.push(e);}
+        v.set("firsts",firsts);
         v.set("retired",retired);v.set("records",list);v.set("refs",refs);v.set("seen",seen);v.set("removed",removed);v.set("floor",floor_);return v;
     }
     void load(const json::Value& v){
@@ -331,11 +334,19 @@ public:
             if(!mapId(c.id)||!ended(c)||!condition(e.get("life"),c.life)||!place(e,c.at)||!c.stamp||c.stamp>s.version_||!s.retired_.emplace(c.id,c).second)bad();}
         for(auto& e:v.get("refs").items()){const auto caller=e.get("caller").string(),id=e.get("case").string();if(caller.empty()||id.empty()||!refOk(e.get("ref"))||!s.refs_.emplace(std::make_pair(caller,e.get("ref").dump()),id).second)bad();}
         for(auto& kv:v.get("seen").members()){if(!kv.second.isInt()||kv.second.integer()<0)bad();s.seen_[kv.first]=kv.second.integer();}
+        for(auto& e:v.get("firsts").items()){First f;f.at=e.get("at").integer(-1);f.state=e.get("state").string();const auto account=e.get("account").string(),gen=e.get("generation").string();
+            if(account.empty()||!generationOk(gen)||f.at<0||f.state.empty()||!s.firsts_.emplace(std::make_pair(account,gen),f).second||s.firsts_.size()>FirstsMax)bad();}
         s.trimRetired();s.warnings_.clear();s.warned_=0;
         size_t live=0;std::map<std::string,size_t> counts;for(auto& kv:s.cases_)if(counted(kv.second)){++live;if(++counts[kv.second.creator]>PerPlayer)bad();}if(live>MaxCases)bad();
         *this=std::move(s);
     }
+    // Joiner cargo: markers of first hellos. Saved with the ledger.
+    size_t firstsSize() const {return firsts_.size();}
+    bool firstSeen(const std::string& account,const std::string& generation) const {return firsts_.count({account,generation})!=0;}
 private:
+    struct First {int64_t at=0;std::string state;};
+    std::map<std::pair<std::string,std::string>,First> firsts_;   // (account, generation) -> state
+    static bool generationOk(const std::string& g){return !g.empty()&&g.size()<=64&&std::all_of(g.begin(),g.end(),[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='.'||c=='_'||c==':'||c=='-';});}
     struct MuleRound {uint32_t next=0;int64_t restock=0;uint64_t stamp=0;uint32_t item=0;double amount=0;};   // stamp: the version of its last change, for the feed
     static json::Value muleEntry(const std::string& uuid,const MuleRound& r,int64_t now){
         auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock_in",std::max<int64_t>(0,r.restock-now));
@@ -530,6 +541,23 @@ private:
         for(auto& e:held){std::array<double,2> values{};if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),values))return error(400,"held");
             if(e.has("where")&&(e.get("where").string()!="porter"&&!storage(e.get("where").string())))return error(400,"held");
             if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");}
+        // The first-hello marker (docs/design/joiner-cargo.md): only an explicit `host-save` origin with a generation id, not seen
+        // before for this account and generation, is a first hello. A hello without origin, or a repeat, is never one.
+        bool first=false;
+        {const std::string origin=d.get("origin").string(),gen=d.get("generation").string();
+#ifndef MUTANT_CASES_ASIDE_WITHOUT_ORIGIN
+         const bool marked=origin=="host-save"&&generationOk(gen);
+#else
+         const bool marked=generationOk(gen);   // the mutant: any hello that names a generation counts, whatever its origin
+#endif
+         if(marked){
+             const auto key=std::make_pair(me,gen);auto seen=firsts_.find(key);
+#ifndef MUTANT_CASES_ASIDE_AGAIN
+             if(seen==firsts_.end()&&firsts_.size()<FirstsMax){firsts_[key]=First{now,"seen"};first=true;}
+#else
+             if(seen==firsts_.end()){if(firsts_.size()<FirstsMax)firsts_[key]=First{now,"seen"};first=true;}else first=true;   // the mutant: a repeat counts again
+#endif
+         }}
         // What each item is: by its id (or tag) first; an item without one is the caller's carried case of the same
         // item not claimed by another item (a load changes the game's handles, so the mod often cannot name it).
         std::vector<std::string> action(held.size(),"adopt"),which(held.size());std::set<std::string> claimed;
@@ -559,7 +587,7 @@ private:
             auto answer=json::Value::object();answer.set("i",uint64_t(i));answer.set("do",action[i]);
             if(!which[i].empty())if(const Case* c=find(which[i]))answer.set("case",entry(*c));
             answers.push(answer);}
-        seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);return a;
+        seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);a.body.set("first",first);return a;
     }
 };
 }

@@ -228,6 +228,11 @@ int main() {
       assert(refused(withKeys(o,"\"keep_own_look\":1")));assert(refused(withKeys(o,"\"look_player\":\"7\"")));assert(refused(withKeys(o,"\"look_player\":4294967296")));
       assert(refused(withKeys(o,"\"keep_own_look\":false,\"look_from_other\":true")));assert(refused(withKeys(o,"\"keep_own_look\":false,\"look_player\":5")));   // facts without the feature
       assert(!mod::parseConfig(withKeys(o,"\"keep_own_look\":false,\"look_from_other\":false")).lookFromOther);}
+     // Joiner cargo: the launcher's origin and generation (both or neither) and the player's standing answer.
+     {const auto k=mod::parseConfig(o);assert(k.joinerOrigin.empty()&&k.joinerGeneration.empty()&&k.joinerCargo=="ask");
+      const auto j=mod::parseConfig(withKeys(o,"\"joiner_origin\":\"host-save\",\"joiner_generation\":\"1a2b3c4d-244349\",\"joiner_cargo\":\"order\""));assert(j.joinerOrigin=="host-save"&&j.joinerGeneration=="1a2b3c4d-244349"&&j.joinerCargo=="order");
+      assert(refused(withKeys(o,"\"joiner_origin\":\"host-save\"")));assert(refused(withKeys(o,"\"joiner_generation\":\"g1\"")));assert(refused(withKeys(o,"\"joiner_origin\":\"mine\",\"joiner_generation\":\"g1\"")));
+      assert(refused(withKeys(o,"\"joiner_origin\":\"host-save\",\"joiner_generation\":\"a b\"")));assert(refused(withKeys(o,"\"joiner_cargo\":\"all\"")));}
      // The group story display (storypanel.h): off by default; group play; F4 held unless another key is chosen, never one this game or co-op uses.
      {assert(!mod::parseConfig(relayed).storyPanel&&mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanel);
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanelKey==0x73);
