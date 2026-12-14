@@ -828,6 +828,7 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
             refusedNoted_=false;lastRefusal_.clear();becomeOwnerNow_=false;handOffTarget_=0;
             if(role_==Role::Owner&&!parts_.empty())postState(Phase::Defeated,0,l,client,now);
             resetAll(client,"story boss defeated (catcher notify)",true,now,false);
+            defeatQuietUntil_=now+DefeatQuietMs;
             return;
         }
 #endif
@@ -874,6 +875,12 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         return;
     }
     if(!l.available)return;
+#ifndef MUTANT_STORYBOSS_ENDING_REFUSES
+    // A bare BossBattle (no boss left) once this game's boss was beaten (AfterBeatBoss, or the quiet after the owner's
+    // defeat) is the fight's ending: the flag stays through the ending cutscene. Not a new fight to refuse (live
+    // 2026-12-15: a visitor was told "not supported for co-op" right after the defeat).
+    if(l.starting&&!l.understood&&role_==Role::None&&(l.defeated||now<defeatQuietUntil_))return;
+#endif
     if((l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)&&!humanEnabled(settings_,l.kind)){
         Local refused=l;refused.understood=false;refused.parts.clear();
         if(refused.refusalReason.empty())refused.refusalReason=std::string(kindName(l.kind))+": human boss reader disabled (unverified)";

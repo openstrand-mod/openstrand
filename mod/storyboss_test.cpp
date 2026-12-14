@@ -375,6 +375,7 @@ static void catcherFinish(){
 // The story catcher's ownership: no distance hand-off (each game's catcher hunts its own Sam), still a hand-off when the owner
 // dies; and after the owner's catcher is defeated, a visitor whose own catcher is still being finished elects nothing for
 // DefeatQuietMs (then a boss that is still there is fought again).
+static bool loggedRefusal(const Player& p);static bool refusalNotice(Player& p);
 static void catcherOwnership(){
     Sim s;auto& a=s.add(1,{5,0,0});auto& b=s.add(2,{12,0,0});s.run(1000);
     for(auto* p:{&a,&b}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);}
@@ -387,10 +388,15 @@ static void catcherOwnership(){
     // the quiet after a defeat
     Sim u;auto& o=u.add(10,{3,0,0});auto& v=u.add(11,{12,0,0});u.run(1000);
     o.game.setBossPos({0,0,0});o.game.start(bc::StoryBossCatcher,1,true,false);v.game.setBossPos({0,0,0});v.game.start(bc::StoryBossCatcher,1,true,false);
-    u.run(2500);o.game.hit(0,10.f);u.run(1500);v.game.hit(0,89.95f);u.run(2500);
+    u.run(2500);u.run(storyboss::BossStartGraceMs);   // a fight older than the start grace (live: minutes)
+    o.game.hit(0,10.f);u.run(1500);v.game.hit(0,89.95f);u.run(2500);
     CHECK(o.game.finishes==1);
-    u.run(1500);CHECK(v.boss->takeOwnerDefeated());
-    u.run(4000);CHECK(v.boss->role()==storyboss::Role::None);   // its own catcher is still here: not elected
+    CHECK(v.boss->takeOwnerDefeated());
+    u.run(2000);CHECK(v.boss->role()==storyboss::Role::None);   // its own catcher is still here: not elected
+    // its catcher ends (the glue's finishing hit) and BossBattle lingers with no boss: the ending, not a fight to refuse
+    v.game.startPending();u.run(3000);
+    CHECK(v.boss->role()==storyboss::Role::None&&v.boss->counters().refusedUnknown==0&&!loggedRefusal(v)&&!refusalNotice(v));
+    v.game.start(bc::StoryBossCatcher,1,true,false);   // (a boss still there after the quiet: below)
     u.run(storyboss::DefeatQuietMs);CHECK(v.boss->role()!=storyboss::Role::None);   // still here after the quiet: fought again
 }
 
