@@ -112,6 +112,22 @@ Most of it was checked in two or three game copies on one PC only; each item say
   in the unmodded game. They are held back, and reported to the game as done, while a test tool is in use (test mode, the
   debug panel, a Strandbox draft) and for the session after a spawn, lab command or god mode, and in test copies.
   ([doc](docs/reference/features/achievements.md))
+- **Joining with a copy of the host's cargo (`joiner_cargo`, `ask` by default; New — please test):** a player who joins a shared
+  story with a save copied from the host is asked once, in the game's own dialog, what to do with the host's cargo they carry:
+  **Story cargo only** (keep order cargo and gear, put the rest aside), **Remove copies of the host's cargo** (put aside only
+  what the group's cargo list already has for another player), or **Keep it**. Nothing is removed before the answer. What is put aside is kept on the server first and comes back with F9
+  (`joiner_restore_key`). Gear is always kept (`joiner_cargo_gear`). With no answer in 120 s the server's
+  `joiner_cargo_fallback` applies (`host`: keep it). The launcher's Group settings have **Host's cargo in my game**, and a
+  server owner's rule `joiner_cargo` can set it for everyone. Checked live in two game copies on one PC: asked once, 10 items
+  put aside and freed in the game, nothing asked again after a restart, F9 gave them back, the host unchanged.
+  ([doc](docs/reference/features/joiner-cargo.md))
+- **Cargo a MULE steals is followed (`case_ledger`):** when a MULE picks up shared cargo, the group's cargo list says the
+  MULE has it, and no other game shows a copy; if it carries it to its post, the list says that post. Seen live with the
+  game's own MULEs (theft in 3 of 5 runs, delivery to the post once). Taking it back from the post has not been seen in one
+  run yet.
+- **Cargo lost in a voidout:** if a voidout deletes a crate someone was carrying, it now counts as lost cargo for the group
+  instead of disappearing (within 60 s and the crater's reach). Checked live that a crater alone loses nothing and a death
+  makes no copies; a real voidout from a catcher was not run.
 - **Launcher: crash notice.** After the game crashes, **Play** shows a notice once per crash with **Send diagnostics** (a zip on
   your desktop with the game's own crash report; nothing is uploaded) and **Dismiss**.
 - **Plain connection help:** when a server refuses you (full, your player number already signed in from
@@ -146,6 +162,11 @@ Most of it was checked in two or three game copies on one PC only; each item say
 - **Another player's BB sat outside its pod** on their drawn body; it now sits in the pod with their porter (checked live: within 0.03 m at three angles).
 - A passenger is set down beside the vehicle on firm ground, not on a rock's edge, and a stale passenger state no longer
   raises a fault in the game.
+- **Taking cargo back from storage was refused as too far:** only cargo on the ground is checked for distance now, so cargo
+  on a MULE post, your vehicle or your shelf can be taken from anywhere it is shown. A refused take is asked again after
+  15 s, 30 s, 1 minute and then at most every 5 minutes, and you are told once, instead of every 15 seconds forever.
+- **Another player's MULEs moving their copy of a crate** no longer counts as that player taking it: the take is only
+  reported when their porter is within 15 m. One line in the log says so.
 - A removed duplicate of an order's cargo can no longer cancel the running order: the mod notices when a delete takes the
   order out of progress and stops deleting its other pieces.
 
