@@ -300,6 +300,10 @@ namespace mod_runtime {
             caseCore->feed(f.feed,now);cases->caseReadAt=0;}
         const auto denied=mod::worldcargo::denied();if(denied!=cases->worldCargoDenied){cases->worldCargoDenied=denied;noteLimited("wveto",5000,"WCARGO creation veto: "+std::to_string(denied)+" claimed or retired creations suppressed");}
         tickCasePoke(now);
+        // The key that gives the items put aside at the join back (joiner cargo): a press asks the server; they arrive as cases on the back.
+        if(config.joinerRestoreKey&&caseCore){const bool down=modKey(config.joinerRestoreKey)&&!(chatBox&&chatBox->typing());
+            if(down&&!joinerRestoreDown){caseCore->restore();note("JOINER restore asked: the server gives back what was put aside\n");}
+            joinerRestoreDown=down;}
 #ifndef MOD_FAKE_NETWORK
         // Count the game's loading screens (rising edges) on every call: the ledger tick below may not run during a load, and
         // loading the same save twice leaves the same handles and porter entity.

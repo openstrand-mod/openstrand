@@ -390,6 +390,8 @@ int main() {
       assert(mod::parseConfig(withKeys(token,"\"group_cargo\":true")).caseLedger&&!mod::parseConfig(withKeys(token,"\"group_cargo\":true,\"case_ledger\":false")).caseLedger);
       assert(!mod::parseConfig(online).caseLedger&&!mod::parseConfig(game).caseLedger&&!mod::parseConfig(withKeys(online,"\"case_ledger\":false")).caseLedger);
       assert(refused(withKeys(online,"\"case_ledger\":true"))&&refused(withKeys(game,"\"case_ledger\":true"))&&refused(withKeys(token,"\"case_ledger\":1")));
+      assert(mod::parseConfig(token).joinerRestoreKey==0x78&&mod::parseConfig(withKeys(token,"\"joiner_restore_key\":0")).joinerRestoreKey==0&&mod::parseConfig(withKeys(token,"\"joiner_restore_key\":121")).joinerRestoreKey==121);
+      assert(mod::parseConfig(online).joinerRestoreKey==0&&refused(withKeys(online,"\"joiner_restore_key\":121")));assert(refused(withKeys(token,"\"joiner_restore_key\":255")));assert(refused(withKeys(token,"\"joiner_restore_key\":118")));   // no ledger, out of range, the debug menu's key
       // Generated lost cargo through the ledger: on with it, its own switch, true needs the ledger.
       assert(mod::parseConfig(token).shareWorldCargo&&!mod::parseConfig(withKeys(token,"\"share_world_cargo\":false")).shareWorldCargo&&mod::parseConfig(withKeys(token,"\"share_world_cargo\":true")).shareWorldCargo);
       assert(!mod::parseConfig(withKeys(token,"\"case_ledger\":false")).shareWorldCargo&&!mod::parseConfig(online).shareWorldCargo&&!mod::parseConfig(game).shareWorldCargo);

@@ -42,6 +42,10 @@ struct GroupChoices {
     // (common/characters.h) as saved; an unknown, not offered or not allowed key is sent as Sam (resolveCharacter). Personal: never set
     // by the host's play style. show_characters: see the others as the characters they chose; off draws everybody as Sam.
     std::string myCharacter="sam";bool showCharacters=true;
+    // Joiner cargo (docs/design/joiner-cargo.md): the player's standing answer to the server's question about the host's cargo in their game
+    // when the server's rule is `ask`: ask (the question is shown in the game), host (keep the copy), order (story cargo and gear only) or
+    // merge (put aside what the host already carries). Personal; written to the mod only when it is not ask.
+    std::string joinerCargo="ask";
 };
 // One of the features above: its launcher.ini key (also its key in the mod's configuration), its field and whether it is on
 // until the player turns it off.

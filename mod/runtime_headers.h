@@ -155,6 +155,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "ziplines_fixture.h"
 #endif
 #include "casecourier.h"
+#include "joinerask.h"
 #include "handover.h"
 #include "handprompt.h"
 #include "parked.h"

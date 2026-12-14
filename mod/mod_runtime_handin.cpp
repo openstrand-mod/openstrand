@@ -39,15 +39,22 @@ void Runtime::lookEarlyFinish(const mod::storycases::View& v,const mod::storycas
     std::lock_guard<std::mutex> guard(earlyLock);earlyFinish.look(std::move(e));
 }
 void Runtime::tickEarlyFinish(uint64_t now){
-    if(!config.groupOrders)return;
+    // The joiner's question (joinerask.h, docs/design/joiner-cargo.md) is a dialog of the same kind, wanted beside the early-finish questions.
+    // Nobody can be asked when the game's dialogs are not available here: the server's fallback decides at once.
+    std::vector<mod::storydialog::Want> joinerWants;
+    if(caseCore&&caseCore->question().active){
+        if(!config.storyDialogs||storyDialogsRefused){caseCore->answer("timeout");note("JOINER the question cannot be shown here: the server's fallback decides\n");}
+        else joinerWants=joinerAsker.wants(caseCore->question(),now);}
+    if(!config.groupOrders&&joinerWants.empty()&&!storyDialogs.up())return;
     // A cutscene vote has the key and the line first.
     const bool blocked=cutvoteHudUp||!cutvoteStep.hud.empty()||(cutvoteScene.active&&cutvoteRule!=mod::cutscene::Rule::Each)||(chatBox&&chatBox->typing());
     mod::earlyfinish::Step step;
     {std::lock_guard<std::mutex> guard(earlyLock);
-     if(earlyFinish.idle()&&!earlyCaption.up()&&!storyDialogs.up())return;
-     earlyFinish.hold(keyFree(0x79)&&modKey(0x79),blocked,now);   // F10, as the cutscene vote
-     step=earlyFinish.step(now);}
-    if(config.storyDialogs||storyDialogs.up())driveStoryDialogs(step.dialogs,now);
+     if(earlyFinish.idle()&&!earlyCaption.up()&&!storyDialogs.up()&&joinerWants.empty())return;
+     if(config.groupOrders){
+         earlyFinish.hold(keyFree(0x79)&&modKey(0x79),blocked,now);   // F10, as the cutscene vote
+         step=earlyFinish.step(now);}}
+    if(config.storyDialogs||storyDialogs.up()){auto wants=step.dialogs;for(auto& w:joinerWants)wants.push_back(std::move(w));driveStoryDialogs(wants,now);}
     // The dialog says the same as the caption: while one is up the caption stays down.
     if(storyDialogs.up())step.hud.clear();
     for(auto& line:step.log)note((line+"\n").c_str());
@@ -87,7 +94,9 @@ void Runtime::driveStoryDialogs(const std::vector<mod::storydialog::Want>& wants
     for(const auto& line:storyDialogs.takeLog())note((line+"\n").c_str());
     if(!results.empty()){
         std::lock_guard<std::mutex> guard(earlyLock);
-        for(const auto& r:results)earlyFinish.answered(r.id,r.outcome,r.row,now);
+        for(const auto& r:results){
+            if(mod::joinerask::Asker::ours(r.id)){const auto a=joinerAsker.answered(r,now);if(!a.empty()&&caseCore){caseCore->answer(a);note(("JOINER answered: "+a+"\n").c_str());}}
+            else earlyFinish.answered(r.id,r.outcome,r.row,now);}
     }
 }
 void Runtime::shutdownStoryDialogs(){

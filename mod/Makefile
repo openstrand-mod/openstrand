@@ -2807,6 +2807,19 @@ ui-native-test: build/ui-native-test
 	python3 -B mutants.py --sources "$(UI_NATIVE_SRC)" --prefix build/mutant-ui-native- $(UI_NATIVE_MUTANTS) && echo KILLED $(words $(UI_NATIVE_MUTANTS)) ui_native mutants
 test: ui-native-test
 
+# The joiner's question dialog (joinerask.h): the words, the safe answer last, each button to its answer, later and timeout.
+SRC += joinerask.cpp
+HEADERS += joinerask.h
+JOINERASK_SRC = joinerask_test.cpp joinerask.cpp caseledger.cpp worldpost.cpp discovery.cpp storydialog.cpp dialog.cpp
+JOINERASK_MUTANTS = JOINERASK_ROWS
+build/joinerask-test: $(JOINERASK_SRC) joinerask.h caseledger.h storydialog.h | build
+	$(CXX) $(FLAGS) $(JOINERASK_SRC) -o $@
+.PHONY: joinerask-test
+joinerask-test: build/joinerask-test
+	./build/joinerask-test
+	python3 -B mutants.py --sources "$(JOINERASK_SRC)" --prefix build/mutant-joinerask- $(JOINERASK_MUTANTS) && echo KILLED $(words $(JOINERASK_MUTANTS)) joinerask mutants
+test: joinerask-test
+
 STORYDIALOG_SRC = storydialog_test.cpp storydialog.cpp dialog.cpp discovery.cpp
 STORYDIALOG_MUTANTS = STORYDIALOG_ENV STORYDIALOG_MENU STORYDIALOG_RESTORE STORYDIALOG_ROW STORYDIALOG_INTERRUPT STORYDIALOG_LATER STORYDIALOG_STALE STORYDIALOG_TIMEOUT STORYDIALOG_RETITLE STORYDIALOG_PRIORITY STORYDIALOG_NO_HOLD
 build/storydialog-test: $(STORYDIALOG_SRC) storydialog.h dialog.h | build

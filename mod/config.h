@@ -189,6 +189,7 @@ struct Config {
     uint32_t lookPlayer=0;       // look_player: the Steam account the launcher says is playing (the look file's name); 0: not known
     bool lookFromOther=false;    // look_from_other: this start loads another player's save (the host's, as taken)
     std::string joinerOrigin,joinerGeneration;   // joiner_origin, joiner_generation: this start loads the host's save as taken, and which host save (the hello carries both; joiner cargo, docs/design/joiner-cargo.md); empty: the save is the player's own
+    unsigned joinerRestoreKey=0;                 // joiner_restore_key: a press gives back what the server put aside at the join (F9 by default with case_ledger; 0: no key)
     std::string joinerCargo="ask";               // joiner_cargo: the player's standing answer when the server asks what to do with the host's cargo in their game: ask, host, order or merge
     bool statusScreen=true;      // status_screen: the mod status screen (modstatus.h; on in every mode): what runs, what each feature changes, what is not working and why
     unsigned statusKey=0x74;     // status_key: opens it and turns its pages (F5 by default; 0: no key, the one-time notice still shows)
