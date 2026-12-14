@@ -27,7 +27,7 @@ SRC += shotrules.cpp shotaim.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledm
 HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
 SRC += soundrules.cpp soundsync.cpp mod_runtime_sound.cpp
 HEADERS += soundrules.h soundsync.h runtime_sound.h
-HEADERS += cargo_snapshot.h ../common/test_support.h perceive.h perceive_stim.h perceive_hook.h runtime_perceive.h
+HEADERS += voidoutlost_rules.h cargo_snapshot.h ../common/test_support.h perceive.h perceive_stim.h perceive_hook.h runtime_perceive.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 SRC += codepatch.cpp
 HEADERS += codepatch.h enemy_key.h
@@ -575,6 +575,13 @@ build/fake-cases-no-give.so: $(SRC) $(HEADERS) | build
 # The case ledger is never told the game made a carried case lost cargo (it says gone; test_cases_group.py must fail on it).
 build/fake-cases-no-lose.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_LOSE -fPIC -shared $(SRC) -o $@
+# A voidout of another player's crater (queued by the mod), any far crater, or no crater read at all (test_cases_group.py lose_voidout must fail on each).
+build/fake-cases-voidout-remote.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_VOIDOUTLOST_REMOTE_COUNTS -fPIC -shared $(SRC) -o $@
+build/fake-cases-voidout-far.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_VOIDOUTLOST_FAR -fPIC -shared $(SRC) -o $@
+build/fake-cases-voidout-off.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_VOIDOUT_OFF -fPIC -shared $(SRC) -o $@
 # The case ledger's Arrive actions dropped: the group's delivered unit never shows at the other porter's destination (test_cases_group.py must fail on it).
 build/fake-cases-no-arrive.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_ARRIVE -fPIC -shared $(SRC) -o $@
@@ -1296,6 +1303,16 @@ baggagegate-test: build/baggagegate-test
 	python3 -B mutants.py --sources "$(BAGGAGEGATE_SRC)" --prefix build/mutant-baggagegate- $(BAGGAGEGATE_MUTANTS) && echo KILLED $(words $(BAGGAGEGATE_MUTANTS)) baggage gate mutants
 .PHONY: baggagegate-test
 test: baggagegate-test
+# A carried case lost in a voidout (voidoutlost_rules.h): new local craters only, window, reach, once per case.
+VOIDOUTLOST_SRC = voidoutlost_rules_test.cpp
+VOIDOUTLOST_MUTANTS = VOIDOUTLOST_REMOTE_COUNTS VOIDOUTLOST_TWICE VOIDOUTLOST_FAR VOIDOUTLOST_WINDOW VOIDOUTLOST_HISTORY VOIDOUTLOST_MARGIN VOIDOUTLOST_LOAD VOIDOUTLOST_3D VOIDOUTLOST_WHY_DOWN VOIDOUTLOST_REPORT_TWICE
+build/voidoutlost-rules-test: $(VOIDOUTLOST_SRC) voidoutlost_rules.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(VOIDOUTLOST_SRC) -o $@
+voidoutlost-rules-test: build/voidoutlost-rules-test
+	./build/voidoutlost-rules-test
+	python3 -B mutants.py --sources "$(VOIDOUTLOST_SRC)" --prefix build/mutant-voidoutlost- $(VOIDOUTLOST_MUTANTS) && echo KILLED $(words $(VOIDOUTLOST_MUTANTS)) voidout lost cargo mutants
+.PHONY: voidoutlost-rules-test
+test: voidoutlost-rules-test
 # Thrown items on the other screens and the war sections' shells (throwrules.h): the payload, the per-source table, whose hit, the launcher authority.
 THROWRULES_SRC = throwrules_test.cpp throwrules.cpp
 THROWRULES_MUTANTS = THROW_NAN THROW_PUPPET THROW_PREDICT_CAP THROW_FAR THROW_DEDUPE THROW_STALE THROW_RETAIN THROW_TOMBSTONE THROW_UNKNOWN_OWNER THROW_SOURCE_IDLE THROW_CREDIT_AMBIGUOUS THROW_HOLD THROW_FREEZE_AUTH THROW_SHELL_ANY THROW_CHAN_MAGIC THROW_CHAN_TURN THROW_CHAN_CAP THROW_CHAN_SOURCE
@@ -2713,7 +2730,7 @@ $(eval $(call world_test,signals_group,test_signals_group.py ../world/build/open
 $(eval $(call world_test,handover_group,test_handover_group.py ../world/build/openstrand-server))
 # The case ledger test in parts (PARTS in test_cases_group.py, each runs its properties and mutant runs side by side):
 # one target each, so test-par runs them side by side; pytest-cases_group runs every part.
-CASES_GROUP_PARTS = ground poke_move life amount_map reload give_lose story world_take world_race
+CASES_GROUP_PARTS = ground poke_move life amount_map reload give_lose lose_voidout story world_take world_race
 .PHONY: pytest-cases_group $(CASES_GROUP_PARTS:%=pytest-cases_group-%) pytest-cases_group-parts
 $(CASES_GROUP_PARTS:%=pytest-cases_group-%): pytest-cases_group-%: $(call pytest_inputs,test_cases_group.py ../world/build/openstrand-server)
 	python3 -B test_cases_group.py ../world/build/openstrand-server --part $*

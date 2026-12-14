@@ -1177,6 +1177,7 @@ struct Runtime final {
     void orderStripTick(uint64_t now);
     mod::orderstrip::Guard orderStrip;uint64_t orderStripLoads=0;
     void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
+    void caseCraterLook(uint64_t now,bool carrying);
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
     // One log line per key at most every everyMs (safe from any thread): a failure that is swallowed and tried again every tick still leaves a trace.
     void noteLimited(const std::string& key,uint64_t everyMs,const std::string& text);
@@ -1746,6 +1747,7 @@ struct Runtime final {
     // saw go down here and were told already (enemies.h Sync, CampSync; bts.h GazerSync).
     mod::roads::Api roadApi;bool roadTried=false;
     std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
+    std::set<uint32_t> craterReceived;   // ids of the craters this mod queued for another player (group_voidouts, the lab's partner crater): they are not this porter's voidouts (voidoutlost_rules.h)
     mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
     // A hurt gazer's life shared (bts.h GazerHp; config group_gazer_health): heard from the `bosslife` events with the gazer bit, written to this
     // game's copies (mod_runtime_bts.cpp), and this game's drops said. A gazer the authority scheme follows is left to its hit path.

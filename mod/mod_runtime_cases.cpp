@@ -506,18 +506,45 @@ namespace mod_runtime {
 #endif
         return true;
     }
+    // The game's crater table, read for the voidout reason of a lost case (voidoutlost_rules.h). Read only, whatever group_voidouts is
+    // set to; the craters this mod queued for another player are told apart by their ids (craterReceived).
+    void Runtime::caseCraterLook(uint64_t now,bool carrying){
+        if(cases->voidLostLoads!=cases->caseLoads){cases->voidLostLoads=cases->caseLoads;cases->voidLost.forget();}   // a load: another world's table
+        if(cases->voidLostAt&&now-cases->voidLostAt<(carrying?250u:1000u))return;   // every read while a case is on his back (the record may be freed a moment after the crater), else every second
+        cases->voidLostAt=now;
+        mod::voidoutlost::Table t;
+#ifdef MOD_FAKE_NETWORK
+        t=cases->fakeCraters;t.readable=true;
+#else
+        if(!sampler)return;
+        const auto k=mod::voidout::read(*sampler,sampler->base,true);
+        t.readable=k.readable;t.counter=k.counter;
+        for(auto& c:k.craters)t.craters.push_back({c.id,c.position,c.radius});
+#endif
+#ifndef MOD_MUTANT_CASES_VOIDOUT_OFF
+        cases->voidLost.look(t,craterReceived,now);
+#endif
+    }
     void Runtime::caseLoseWatch(const std::vector<mod::cargo::Record>& rs,uint64_t now){
         constexpr uint64_t DownWindowMs=30000;
         if(vitalsSeen.known&&vitalsSeen.dead)cases->caseDeadAt=now;
+        caseCraterLook(now,!cases->caseCarried.empty());
         std::set<uint64_t> here;for(auto& r:rs)here.insert(r.slot);
         const bool down=cases->caseDeadAt&&now-cases->caseDeadAt<=DownWindowMs;
-        for(auto slot:cases->caseCarried)if(!here.count(slot)&&down){
+        // A carried case whose record the game freed is lost cargo when its porter went down (vitals) or a voidout of theirs happened
+        // at the place they last carried it (a new local crater within a minute, inside its radius plus a margin): either order of
+        // the two signals gives one `lose`, once.
+        for(auto slot:cases->caseCarried)if(!here.count(slot)){
+            const auto why=cases->voidLost.why(down,cases->caseCarriedAt,now);
+            if(why==mod::voidoutlost::Why::None||!cases->voidLost.report(slot))continue;
 #ifndef MOD_MUTANT_CASES_WIRE_NO_LOSE
             caseCore->lost(slot);
 #endif
-            if(caseLog("lost"+std::to_string(slot),now,5000))note("CASES a carried case was made lost cargo by the game\n");}
+            const std::string id=caseCore->caseOf(slot);
+            note(why==mod::voidoutlost::Why::Voidout?("CASES a carried case was lost in a voidout: "+(id.empty()?std::string("-"):id)+"\n").c_str():"CASES a carried case was made lost cargo by the game\n");}
         cases->caseCarried.clear();
         for(auto& r:rs)if(mod::cargo::location(r)==mod::cargo::OnPorter&&!caseCore->caseOf(r.slot).empty())cases->caseCarried.insert(r.slot);
+        if(!cases->caseCarried.empty())cases->caseCarriedAt=swapAxes(cache.local.position);
     }
 #ifdef MOD_FAKE_NETWORK
     // The fake world's cargo (mod_test_cases): "add HASH ground X Y Z" (game axes), "add HASH carried", "pick HASH" (the
@@ -540,6 +567,12 @@ namespace mod_runtime {
             for(auto& kv:cases->fakeLocators){bool exists=false;for(auto& r:fakeLedger)if(r.origin==kv.second.origin)exists=true;
                 if(exists||mod::worldcargo::veto(config.caseLedger&&config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet,kv.second.origin))continue;
                 auto r=kv.second;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;fakeLedger.push_back(r);}return 1;}
+        // "crater X Y Z R": a voidout crater of R metres appears in this game's table (game axes), this porter's own; "craterremote X Y Z R":
+        // the mod queued it for another player (group_voidouts), so it is never this porter's voidout.
+        if(verb=="crater"||verb=="craterremote"){
+            mod::voidoutlost::Crater k;float r=0;in>>k.at[0]>>k.at[1]>>k.at[2]>>r;if(in.fail()||!(r>0)||r>1000)return 0;
+            k.radius=r;k.id=++cases->fakeCraters.counter;cases->fakeCraters.readable=true;cases->fakeCraters.craters.push_back(k);
+            if(verb=="craterremote")craterReceived.insert(k.id);return 1;}
         if(verb=="loadscreen"){++cases->caseLoads;return 1;}   // a loading screen of the game with nothing else changed (the same save loaded again)
         if(verb=="add"){
             uint32_t hash=0;std::string where;in>>hash>>where;if(!hash)return 0;
