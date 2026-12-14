@@ -99,7 +99,9 @@ try:
             ds(1, 'pad', 'tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000')
             if until(lambda: (carried(1) or {}).get(item, 0) > before[1].get(item, 0), 8, 2): break
     after = [carried(s) or {} for s in (0, 1)]; report['carried_after'] = [{hex(k): v for k, v in a.items()} for a in after]
-    check('host_lost_one', bool(item) and after[0].get(item, 0) == before[0].get(item, 0) - 1)
+    # the host's count by item, or in all when the reader gave the handed record no hash before (i1/b2: listed as 0x0, then gone)
+    check('host_lost_one', bool(item) and (after[0].get(item, 0) == before[0].get(item, 0) - 1
+          or (before[0].get(item, 0) == 0 and before[0].get(0, 0) >= 1 and sum(after[0].values()) == sum(before[0].values()) - 1)))
     check('visitor_gained_one', bool(item) and after[1].get(item, 0) == before[1].get(item, 0) + 1)
     mine = http('GET', '/coop/handover?relay=' + format(201, '016x'), token=tokens[0], header='X-Coop-Token').get('mine', [])
     report['server_mine'] = mine; check('server_done', any(e.get('id') == (re.search(r'^HANDOVER offer \w+ is (h\w+)', log(0), re.M).group(1)) and e.get('state') == 'done' for e in mine))
