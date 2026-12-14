@@ -52,6 +52,7 @@ FEATURES = {
     'handover': ('group_handover', 'A carried case moves from giver to receiver once; server handover is done.'),
     'lockers': ('group_cargo', 'Locker missions reach game memory; first take wins and the owner receives a like.'),
     'lostcargo': ('lost_cargo_notices', 'Seeded lost missions reach game memory; delivery produces one owner notice.'),
+    'lostsource': ('lost_cargo_notices', 'Exploratory: which real actions (leaving a crate far away, save and reload, deep water, falls with and without it, a voidout crater) make the game itself POST a LostObject mission to the server; recorded per action, only setup, both alive and no fault judged.'),
     'mappins': ('group_markers', 'Three pins and route removal reach the other map without writing its user pins.'),
     'supply': ('group_materials', 'Materials and repairs reach both construction records once, with correct ownership.'),
     'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
@@ -124,7 +125,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks'}
+GROUP_BATCH = {'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'lostsource', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.
