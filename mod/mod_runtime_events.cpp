@@ -658,12 +658,18 @@ namespace mod_runtime {
 #endif
         carryReadAt=now;uint64_t manager=0;std::optional<mod::carry::Summary> read;
         auto anchor=anchorNow();
+        mod::carry::Why why;why.kind=mod::carry::Fail::NoManager;why.at="manager slot";
         if(anchor.entity&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
-            if(auto items=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager))read=mod::carry::summarise(*items);
+            if(auto items=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager,&why))read=mod::carry::summarise(*items);
 #ifdef MOD_FAKE_NETWORK
         if(anchor.entity&&fakeCarried)read=*fakeCarried;   // the fake porter's load (mod_test_set_carry)
 #endif
-        std::string d=read?"porter carries "+mod::carry::describe(*read):anchor.entity?"porter's carrier unreadable (layout or vtable check failed)":"";
+        // Not readable is a state of the game, not an event: the reading is kept and tried again every tick (carryOutage).
+        if(anchor.entity||carryOutage.down()){
+            const auto line=carryOutage.observe(bool(read)||!anchor.entity,why,inEvent?"a game event is running":"",now,sampler->base);
+            if(!line.empty())note(("CARRY "+line+"\n").c_str());
+        }
+        std::string d=read?"porter carries "+mod::carry::describe(*read):"";
         if(!d.empty()&&d!=carryLast){carryLast=d;note(("CARRY "+d+"\n").c_str());}
         // Where the cases sit, measured from this porter's backpack (found by the gear read), twice a second.
         std::optional<std::vector<mod::carryplace::Placed>> placedNow;   // only on the passes that measured

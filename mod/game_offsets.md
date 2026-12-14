@@ -1103,6 +1103,17 @@ sends a capped summary (item, slot, stack, level, count) as CARGO events of type
 summary and only logs it (`CARRY partner shows ...`); it never makes or moves a record. UNVERIFIED live: the whole
 chain, the stack order, and the slot types seen for a back carry and a hand carry.
 
+**The carrier is not always readable (2026-12-14, from tester logs, no live check yet).** The `CARRY porter's carrier
+unreadable` line was logged 94 times in 27 game logs of three builds. 15 were one per short test session at start-up
+(the porter's entity exists before `OnMsgEntityInit` 0x271fa60 caches its components, so `+0x54d0` is still 0). Most of
+the rest followed a cutscene (`CUTSCENE ... left` within 0.2-0.4 s, then 1-64 s until the next good read; median about 10 s),
+the mod's own body being removed at a game event, or a gear restore. The reads that failed were never told apart in the
+log, so which check (`+0x54d0` null, component vtable, carrier null, a count out of range) is UNVERIFIED. Reading the
+component list for a carrier component instead is no remedy: the entity the game gives the event (its double) holds its
+own carrier, which would read as an empty load. The read therefore stays strict (a wrong vtable is never accepted), the
+last reading is kept while it fails, and the mod now logs the failing check and, for a wrong vtable, the one seen
+(`carry::Why`, `carry::Outage`: one line per run, a reminder a minute, one at the end).
+
 ### Handing cargo over: the calls it relies on
 
 **Evidence:** From the records above; nothing new read or called (2026-11-20).

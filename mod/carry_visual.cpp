@@ -18,29 +18,38 @@ const char* slotName(uint8_t s){
     static const char* names[]={"Default","BackPack","LeftArm","RightArm","LeftWaist","RightWaist","LeftHand","RightHand","LeftCarrier","RightCarrier"};
     return s<10?names[s]:"Other";
 }
-std::optional<std::vector<Item>> readCarried(const discovery::Sampler& s,uint64_t entity,uint64_t vtable,uint64_t manager){
+const char* failName(Fail f){
+    switch(f){case Fail::None:return "none";case Fail::NoManager:return "the cargo manager is not available";
+    case Fail::NoComponent:return "the porter has no carrier component";case Fail::ComponentVtable:return "the carrier component is another kind of object";
+    case Fail::NoCarrier:return "the component holds no carrier";case Fail::Layout:return "a count or pointer of the carrier tree is unreadable or out of range";}
+    return "?";
+}
+std::optional<std::vector<Item>> readCarried(const discovery::Sampler& s,uint64_t entity,uint64_t vtable,uint64_t manager,Why* why){
+    auto no=[&](Fail kind,const char* at,uint64_t seen=0){if(why){why->kind=kind;why->at=at;why->seen=seen;}return std::optional<std::vector<Item>>{};};
     uint64_t component=0,v=0,carrier=0;
-    if(!entity||!load(s,entity+PorterCarrier,component)||!component)return std::nullopt;
-    if(!load(s,component,v)||v!=vtable)return std::nullopt;
-    if(!load(s,component+CarrierObject,carrier)||!carrier)return std::nullopt;
+    if(!entity||!load(s,entity+PorterCarrier,component)||!component)return no(Fail::NoComponent,"entity+carrier component");
+#ifndef MUTANT_CARRY_VTABLE
+    if(!load(s,component,v)||v!=vtable)return no(Fail::ComponentVtable,"component vtable",v);
+#endif
+    if(!load(s,component+CarrierObject,carrier)||!carrier)return no(Fail::NoCarrier,"component+carrier");
     int32_t slotCount=0;uint64_t slotArray=0;std::vector<uint64_t> slots;
-    if(!load(s,carrier+Slots,slotCount)||!load(s,carrier+SlotArray,slotArray)||!pointers(s,slotArray,slotCount,MaxSlots,slots))return std::nullopt;
+    if(!load(s,carrier+Slots,slotCount)||!load(s,carrier+SlotArray,slotArray)||!pointers(s,slotArray,slotCount,MaxSlots,slots))return no(Fail::Layout,"slot list");
     std::vector<Item> out;
     for(auto slot:slots){
         uint8_t type=0;int32_t stackCount=0;uint64_t stackArray=0,slotCarrier=0;std::vector<uint64_t> stacks;
-        if(!slot||!load(s,slot+SlotType,type)||!load(s,slot+SlotCarrier,slotCarrier))return std::nullopt;
+        if(!slot||!load(s,slot+SlotType,type)||!load(s,slot+SlotCarrier,slotCarrier))return no(Fail::Layout,"slot");
         if(!cargoSlot(type))continue;
-        if(!load(s,slot+Stacks,stackCount)||!load(s,slot+StackArray,stackArray)||!pointers(s,stackArray,stackCount,MaxStacks,stacks))return std::nullopt;
+        if(!load(s,slot+Stacks,stackCount)||!load(s,slot+StackArray,stackArray)||!pointers(s,stackArray,stackCount,MaxStacks,stacks))return no(Fail::Layout,"stack list");
         for(size_t c=0;c<stacks.size();++c){
             int32_t n=0;uint64_t itemArray=0;std::vector<uint64_t> records;
-            if(!stacks[c]||!load(s,stacks[c]+Items,n)||!load(s,stacks[c]+ItemArray,itemArray)||!pointers(s,itemArray,n,MaxLevels,records))return std::nullopt;
+            if(!stacks[c]||!load(s,stacks[c]+Items,n)||!load(s,stacks[c]+ItemArray,itemArray)||!pointers(s,itemArray,n,MaxLevels,records))return no(Fail::Layout,"record list");
             for(size_t l=0;l<records.size();++l){
                 uint64_t r=records[l];
                 // Only the manager's own records (inline array), and only those that name this carrier as their holder.
                 if(r<manager+RecordBase||(r-manager-RecordBase)%RecordStride||(r-manager-RecordBase)/RecordStride>=RecordCount)continue;
                 uint64_t holder=0;Item it;uint32_t kind=0;
                 uint32_t flags=0;
-                if(!load(s,r+RecordHolder,holder)||!load(s,r+RecordHash,it.hash)||!load(s,r+RecordKind,kind)||!load(s,r+RecordFlags,flags))return std::nullopt;
+                if(!load(s,r+RecordHolder,holder)||!load(s,r+RecordHash,it.hash)||!load(s,r+RecordKind,kind)||!load(s,r+RecordFlags,flags))return no(Fail::Layout,"record");
                 it.hash=itemName(s,r,it.hash);
 #ifndef MUTANT_CARRY_VARIANT
                 it.variant=(flags&RecordVariant)!=0;
@@ -59,6 +68,28 @@ std::optional<std::vector<Item>> readCarried(const discovery::Sampler& s,uint64_
         }
     }
     return out;
+}
+std::string Outage::observe(bool ok,const Why& why,const char* context,uint64_t now,uint64_t base){
+    std::ostringstream o;
+    if(ok){
+        if(!down_)return {};
+        down_=false;o<<"porter's carrier readable again after "<<(now-since_)<<" ms";
+        return o.str();
+    }
+    const bool first=!down_;
+    if(first){down_=true;since_=now;reminded_=now;}
+#ifndef MUTANT_CARRY_OUTAGE
+    else if(now-reminded_<Remind)return {};
+#endif
+    reminded_=now;
+    o<<"porter's carrier not readable"<<(first?"":" still")<<": "<<failName(why.kind);
+    if(*why.at)o<<" ("<<why.at;
+    if(why.kind==Fail::ComponentVtable)o<<", vtable "<<(why.seen?"image+0x":"")<<std::hex<<(why.seen>=base&&why.seen?why.seen-base:why.seen)<<std::dec;
+    if(*why.at)o<<")";
+    if(context&&*context)o<<"; "<<context;
+    o<<"; keeping the last reading, trying again every tick";
+    if(!first)o<<" ("<<(now-since_)<<" ms so far)";
+    return o.str();
 }
 Summary summarise(const std::vector<Item>& items){
     Summary out;

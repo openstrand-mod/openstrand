@@ -83,6 +83,31 @@ int main(){
         g.carry({});auto e=g.read();CHECK(e&&e->empty());
         g.put<uint64_t>(g.entity+PorterCarrier,0);CHECK(!g.read());
     }
+    {   // Why a read failed: each check names itself, and a wrong vtable reports the one it saw. None of them guesses.
+        Game g;Why w;const uint64_t vt=Image+ComponentVtable;
+        CHECK(readCarried(g.sampler,g.entity,vt,g.manager,&w)&&w.kind==Fail::None);
+        g.put<uint64_t>(g.entity+PorterCarrier,0);CHECK(!readCarried(g.sampler,g.entity,vt,g.manager,&w)&&w.kind==Fail::NoComponent);
+        g.put(g.entity+PorterCarrier,g.component);g.put(g.component,uint64_t(Image+0x3d7d0d8));   // another object's vtable
+        CHECK(!readCarried(g.sampler,g.entity,vt,g.manager,&w)&&w.kind==Fail::ComponentVtable&&w.seen==Image+0x3d7d0d8);
+        g.put(g.component,vt);g.put<uint64_t>(g.component+CarrierObject,0);CHECK(!readCarried(g.sampler,g.entity,vt,g.manager,&w)&&w.kind==Fail::NoCarrier);
+        g.put(g.component+CarrierObject,g.carrier);g.put<int32_t>(g.carrier+Slots,100000);
+        CHECK(!readCarried(g.sampler,g.entity,vt,g.manager,&w)&&w.kind==Fail::Layout&&std::string(w.at)=="slot list");
+        g.put<int32_t>(g.carrier+Slots,0);CHECK(readCarried(g.sampler,g.entity,vt,g.manager,&w));
+    }
+    {   // The log of a run of failed reads: one line to start, a reminder a minute, one at the end; none for a good read.
+        Outage o;Why w;w.kind=Fail::ComponentVtable;w.at="component vtable";w.seen=Image+0x3d7d0d8;
+        CHECK(o.observe(true,w,"",1000,Image).empty()&&!o.down());
+        auto first=o.observe(false,w,"a game event is running",2000,Image);
+        CHECK(first.find("not readable")!=std::string::npos&&first.find("another kind of object")!=std::string::npos);
+        CHECK(first.find("component vtable")!=std::string::npos&&first.find("3d7d0d8")!=std::string::npos&&first.find("a game event is running")!=std::string::npos);
+        CHECK(o.down());
+        for(uint64_t t=2250;t<2000+Outage::Remind;t+=250)CHECK(o.observe(false,w,"",t,Image).empty());   // every tick of the run: silent
+        auto again=o.observe(false,w,"",2000+Outage::Remind,Image);CHECK(again.find("still")!=std::string::npos&&again.find("60000 ms so far")!=std::string::npos);
+        CHECK(o.observe(false,w,"",2000+Outage::Remind+250,Image).empty());
+        auto over=o.observe(true,w,"",2000+Outage::Remind+500,Image);CHECK(over.find("readable again after 60500 ms")!=std::string::npos&&!o.down());
+        CHECK(o.observe(true,w,"",70000,Image).empty());
+        auto next=o.observe(false,w,"",71000,Image);CHECK(next.find("still")==std::string::npos&&!next.empty());   // a new run starts afresh
+    }
     {   // Caps: a huge stack is summarised into at most MaxEntries entries, from at most MaxItems records.
         Game g;std::vector<std::pair<unsigned,uint32_t>> stack;for(unsigned i=0;i<30;++i)stack.push_back({i,1000+i});
         std::vector<std::vector<std::pair<unsigned,uint32_t>>> stacks(5,stack);for(unsigned c=0;c<5;++c)for(auto& x:stacks[c])x.first+=c*30;

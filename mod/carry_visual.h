@@ -76,7 +76,24 @@ struct Entry { uint32_t hash=0; uint8_t slot=0,column=0,level=0,count=1; bool va
 using Summary=std::vector<Entry>;
 // Every carried item, in slot, stack and level order. nullopt when the chain is not readable or not what it should
 // be (wrong vtable, counts out of range): the caller keeps what it had.
-std::optional<std::vector<Item>> readCarried(const discovery::Sampler&,uint64_t porterEntity,uint64_t componentVtable,uint64_t manager);
+// Why a read failed (readCarried's optional out parameter): which check, where, and for a wrong vtable the one seen.
+enum class Fail { None, NoManager, NoComponent, ComponentVtable, NoCarrier, Layout };
+struct Why { Fail kind=Fail::None; const char* at=""; uint64_t seen=0; };
+const char* failName(Fail);
+std::optional<std::vector<Item>> readCarried(const discovery::Sampler&,uint64_t porterEntity,uint64_t componentVtable,uint64_t manager,Why* why=nullptr);
+// The log line for a run of failed reads (tickCarry). The game leaves the porter without a readable carrier for
+// seconds at a time around events and cutscenes (tester logs), and the reader tries again every tick, so a failure is
+// not an event: one line when a run starts (what failed), a reminder at most once a minute, one when it ends. The sender
+// keeps the last reading meanwhile (Sender::observe takes no read).
+class Outage {
+public:
+    static constexpr uint64_t Remind=60000;
+    // ok: the read worked this tick. Returns the line to log, or "" (most ticks).
+    bool down() const {return down_;}
+    std::string observe(bool ok,const Why& why,const char* context,uint64_t nowMs,uint64_t imageBase);
+private:
+    bool down_=false; uint64_t since_=0,reminded_=0;
+};
 Summary summarise(const std::vector<Item>&);   // cargo slots only; runs grouped; at most MaxEntries entries
 std::string describe(const Summary&);
 // Wire: one type-6 CARGO event per entry (an empty summary is one event with total 0). item = hash; ref packs

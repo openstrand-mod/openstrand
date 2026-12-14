@@ -1722,7 +1722,7 @@ game-thread-test-6: build/game-thread-test build/ui-test build/auto-continue-tes
 game-thread-test-7: build/puppet-test build/carry-visual-test build/marker-test build/controls-test build/enemies-test build/bodylod-test build/chat-test build/groupsignals-test build/grouporders-test
 	./build/puppet-test
 	./build/carry-visual-test
-	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 carry item mutants
+	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN CARRY_OUTAGE CARRY_VTABLE && echo KILLED 4 carry mutants
 	./build/marker-test
 	./build/controls-test
 	./build/enemies-test

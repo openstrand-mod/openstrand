@@ -1687,7 +1687,7 @@ struct Runtime final {
     void tickTag(const mod::puppet::Anchor& anchor);
     std::filesystem::path markerCommand;
     // --- What this porter carries (carry_visual.h), read for the other players (others_carry) ---
-    uint64_t carryReadAt=0;std::string carryLast;
+    uint64_t carryReadAt=0;std::string carryLast;mod::carry::Outage carryOutage;
 #ifdef MOD_FAKE_NETWORK
     std::optional<mod::carry::Summary> fakeCarried;
 #endif
