@@ -63,15 +63,36 @@ bool completionFact(int row,Guid& guid);
 const char* completionFactName(int row);      // CompletionName for the exact row, "" otherwise
 const char* completionFactGuidText(int row);  // CompletionGuidText for the exact row, "" otherwise
 
+// ---- The script start of a followed scene ----------------------------------------------------------------------------
+// Some story scenes are started by their scene's own script when the leader walks into a trigger, and that script does more
+// than set the play fact (the MsgTriggerEntered handlers of cs02_s03300 0x2469aa, cs02_s03600 0x245ce6, cs04_s00200 0x18c226,
+// cs04_s00800 0x18657a, cs04_s01300/01550 0x18413a/0x18348e, cs05_s00800 0x17faae, cs08_s00300 0x172e0e, read in build
+// 13300582): it raises the scene's trigger-once fact, sets an IntegerFact saying how Sam came (bike, truck, floater, zipline,
+// on foot, speedcar: 5 on foot), calls DSMissionLogicMiscCommand PreparationBeforeCutscene (the mission system's flag bit 2
+// at +0x8170c), sets the play fact and calls DSNotifyStartInGameSequence (the in-game queue, +0xb0), not DSNotifyStartSequence
+// (+0x70). The scene's network branches on the integer as it begins (sqn_sqcs02s03300: six SequenceNetworkConditions, the
+// last one's False is None), so with 0 no branch matches and the network stops: the game stays Cutscene+BossBattle after the
+// scene (live 2026-12-14, order 16, both followers, with only the play fact set). A follower of such a row does what the
+// script does, in its order, with the leader's integer; the rows are bound by name, so a changed catalogue binds nothing.
+struct ScriptStart {
+    const char* transitionName="";Guid transition{};     // the IntegerFact (bytes.fromhex of its UUID text)
+    const char* onceName="";Guid once{};bool hasOnce=false;   // the trigger-once BooleanFact, when the scene has one
+};
+bool scriptStart(int row,ScriptStart&);                 // false: the row starts as before (the play fact and DSNotifyStartSequence)
+int scriptStartRows();                                   // how many plannable rows the catalogue binds (tests)
+constexpr int TransitionMax=1000000;                     // a said value above this is refused
+
 // ---- The plan on the wire --------------------------------------------------------------------------------------------
 enum class Kind:uint8_t {Idle=1,Fact=2};     // how it started: an idle network's Start, or a play fact
 struct Plan {
     int row=-1;Kind kind=Kind::Fact;bool ended=false;     // ended: the leader's cutscene is over (nobody joins it any more)
     int area=-1;std::array<double,3> pos{};               // the leader's area and place (game axes, Z up) when it began
     bool guarded=false;                                   // his private-room guard held when he said it: nobody is moved to it (cutwatch.h)
+    int transition=0;                                     // the leader's transition integer of the row (scriptStart), 0 none or not read
 };
 // Event kind `cutplan`: key keyOfRow, value 1 idle plan, 2 play fact plan, 3 ended; data: area, x, y, z. The server sets the party.
 // A guarded plan says its area plus cutwatch::GuardAreaOffset (no new field: older games and servers take it as before).
+// A plan with a transition integer says it as a fifth number (only when it is above 0, so a plan without one is as before).
 groupevents::Event toEvent(const Plan&);
 struct Heard {bool ok=false;int64_t party=0;std::string name;Plan plan;double ageMs=0;};
 Heard fromEvent(const groupevents::Event&);
@@ -164,7 +185,7 @@ struct Env {
 };
 struct Act {
     enum Kind {StartFact,StartIdle,Pull,Restore,Note,Tell,Back} kind=Note;   // Tell: text is a line for the player (a friend's cutscene he is not brought to); Back: the follow let go of a cutscene that never began after Sam was moved for it (text: the line for him)
-    int row=-1;Probe probe;std::array<double,3> to{},exact{};bool value=false;   // Pull: to the spot beside the leader, exact the leader's own point (cutmove.h retries there)
+    int row=-1;Probe probe;std::array<double,3> to{},exact{};bool value=false;int transition=0;   // StartFact/StartIdle: the leader's transition integer, set first (0 none)   // Pull: to the spot beside the leader, exact the leader's own point (cutmove.h retries there)
     std::string text;uint64_t worldIdentity=0;
 };
 // The plans the others said, as records of this game: one per row (several leaders of one row make one record), each with its
@@ -203,6 +224,7 @@ constexpr uint64_t NetRegistry=0x7bd3050,FactDatabase=game::FactDatabase::Slot,F
 // GameModule identity through a cutscene. Title, loading and Game Over yield zero. Unreadable state yields no sample.
 std::optional<uint64_t> nativeWorld(const discovery::Sampler&);
 constexpr uint64_t NotifyStart=0x33ca200,NetStart=0x24e8520,BoolGet=0x1afcc10,BoolSet=0x1afd260;
+constexpr uint64_t PrepareCutscene=0x33c9e10,NotifyStartInGame=0x33ca1b0;   // scriptStart's two calls
 constexpr uint64_t BoolNodeVtable=0x3d3fac0,BoolFactVtable=0x3bbaf58;
 constexpr uint64_t NetRes=0x50,NetBusyA=0x68,NetBusyB=0xd8,NetBusyC=0xe0,NetStarted=0x1f1,ResGuid=8,ResNodesN=0x28,ResNodes=0x30,NodeFact=0x20,FactGuid=8;
 constexpr uint64_t MgrArea=0x48;
@@ -211,6 +233,8 @@ struct Api {
     std::function<int(uint64_t fact)> get;             // a BooleanFact's value: 0, 1, -1 when the call failed
     std::function<bool(uint64_t fact,bool value)> set; // the Global bool set
     std::function<bool()> notify;                      // DSNotifyStartSequence(null, 0)
+    std::function<bool()> prepare;                     // DSMissionLogicMiscCommand PreparationBeforeCutscene()
+    std::function<bool()> notifyInGame;                // DSNotifyStartInGameSequence(null, 0)
     std::function<bool(uint64_t inst)> start;          // the network's Start (idle networks only)
 };
 // The real calls (Windows, after verify); throws elsewhere or when verify fails.
