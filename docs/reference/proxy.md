@@ -264,6 +264,13 @@ and waiting for them would hold the exit up. The game itself faults in its DLL d
 process still ends normally. The recorder only counts such faults (`exit_fault_count()`). The rules are in
 `common/crash_rules.h`.
 
+The proxy's hooks stay in other modules' import tables until the process ends, so what they read is never destroyed
+(`forever<>` in `redirect/redirect.cpp`, pinned by `test_exit_safe.py`). The `GetProcAddress` hook also passes a call
+straight to the real API when this thread is already inside the hook (a fault handler of the game that looks a function
+up while the hook itself faulted) or while the process ends (`redirect/hook_guard.h`, `make -C redirect hook-guard-test`).
+Tester records from 2026-11 showed the failure without these: ws2_32's exit cleanup called the hook after the proxy's
+hook list was destroyed, and the game's fault handler called it again until the stack ran out.
+
 The recorder never alters exception outcomes: its vectored handler always returns continue-search, and the game's own
 unhandled filter still runs afterwards. Because the game registers its own first-position vectored handler and
 unhandled filter after proxy load, the proxy hooks `AddVectoredExceptionHandler` and `SetUnhandledExceptionFilter` in

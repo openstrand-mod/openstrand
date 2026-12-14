@@ -32,6 +32,14 @@ api-lease-test: build/api-lease-test
 	python3 -B ../mod/mutants.py --sources "api_lease_test.cpp" --prefix build/mutant-api-lease- API_NO_LEASE && echo KILLED 1 API lease mutant
 .PHONY: api-lease-test
 test: api-lease-test
+# The hooks' re-entry guard (hook_guard.h): a hook that faults and a handler that calls it again must not recurse.
+build/hook-guard-test: hook_guard_test.cpp hook_guard.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@
+hook-guard-test: build/hook-guard-test
+	./build/hook-guard-test
+	python3 -B ../mod/mutants.py --sources "hook_guard_test.cpp" --prefix build/mutant-hook-guard- HOOK_GUARD_OFF && echo KILLED 1 hook guard mutant
+.PHONY: hook-guard-test
+test: hook-guard-test
 # The lab proxy's trust in this process's staged feature modules (feature_module.h; docs/design/hot-reload.md).
 build/feature-module-test: feature_module_test.cpp feature_module.h ../mod/hotload_name.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $< -o $@

@@ -23,6 +23,7 @@
 #include "module_policy.h"
 #include "audit_throttle.h"
 #include "hook_list.h"
+#include "hook_guard.h"
 #include "objects.h"
 #include "network_policy.h"
 #include "thread_trace.h"
@@ -52,7 +53,8 @@ thread_local unsigned load_depth=0;
 thread_local bool draining=false;
 thread_local const wchar_t* load_origin=L"native/transitive (delay/static unknown)";
 HANDLE log_file=INVALID_HANDLE_VALUE;
-diag::Session player_log,player_game_log;
+diag::Session& player_log=forever<diag::Session>();   // hooks log through these until the last import call
+diag::Session& player_game_log=forever<diag::Session>();
 void player_crashed(){player_log.MarkCrashed();player_game_log.MarkCrashed();}
 const diag::Host game_log_host{&player_game_log,
     [](void* p,unsigned mb){return static_cast<diag::Session*>(p)->Open(diag::DefaultLogsDir(),"game",mb);},
@@ -64,6 +66,12 @@ const diag::Host game_log_host{&player_game_log,
 redirect::Throttle& throttle=forever<redirect::Throttle>();
 SRWLOCK log_lock=SRWLOCK_INIT;
 auto real_gpa=::GetProcAddress;
+// ntdll's RtlDllShutdownInProgress, resolved on first use (a plain pointer: nothing to destroy). Null: unknown, not exiting.
+bool process_exiting() {
+    using Fn=BOOLEAN(NTAPI*)();
+    static Fn fn=[]{auto n=GetModuleHandleW(L"ntdll.dll");return n?reinterpret_cast<Fn>(reinterpret_cast<void*>(real_gpa(n,"RtlDllShutdownInProgress"))):nullptr;}();
+    return fn&&fn()!=FALSE;
+}
 auto real_cf=::CreateFileW;
 void flush_counts();
 [[noreturn]] void fatal(const char* why) {
@@ -595,6 +603,9 @@ DWORD WINAPI hook_XInputGetState(DWORD user,void* state) {
     memcpy(state,&out,sizeof out);return ERROR_SUCCESS;
 }
 FARPROC WINAPI hook_GetProcAddress(HMODULE m,LPCSTR name) {
+    // Not our work while a fault handler of the game calls this again, nor while the process ends (hook_guard.h).
+    redirect::HookScope scope(process_exiting());
+    if(scope.nested()) return real_gpa(m,name);
     auto p=real_gpa(m,name);
     for(auto& e:entries) if(p==e.original) return e.hook;
     // Cheap name test first: only the XInputGetState lookup pays for the module-name query.
