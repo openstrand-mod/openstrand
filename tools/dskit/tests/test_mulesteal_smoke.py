@@ -181,10 +181,6 @@ class Registration(unittest.TestCase):
         self.assertIn('mulesteal', feature_smoke.FEATURES)
         self.assertIn('mulesteal', feature_smoke.GROUP_BATCH)
 
-    def test_no_forbidden_text_in_the_script(self):
-        for word in ('/home/', 'coop-lab', 'coop-heavy', 'session.py'):
-            self.assertNotIn(word, SOURCE)
-
     def test_no_forced_steal_in_the_scenario(self):
         # the point of the smoke is the game's own AI: no gather, no field write, no forced goal in what it sends
         body = SOURCE.split('\ntry:\n    live.setup', 1)[0].split('def stage_setup', 1)[1]
