@@ -256,7 +256,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | Smoke | Checks |
 |---|---|
 | `handover`, `groupload`, `groupcarry` | A carried case changes hands once; a case loaded onto another player's truck; carrying a downed player |
-| `lockers`, `lostcargo`, `wasted`, `supply` | Shared lockers, lost cargo, wasted cargo, materials and repairs reach both games once |
+| `lockers`, `lostcargo`, `wasted`, `supply` (and the exploratory `lostsource`: which actions make the game itself report lost cargo) | Shared lockers, lost cargo, wasted cargo, materials and repairs reach both games once |
 | `mappins`, `playermap`, `playerhud` | Map pins; other players on the map; far players as HUD markers |
 | `parked`, `vehicles2`, `vehdrive`, `vehfollow` | A parked truck; a rider seated in and kept out of a vehicle (optional native Use Vehicle staging and the visitor-only `ride_camera`/`save_guard` acceptance); a truck and a bike from the debug menu; a real follower of a remote driver's vehicle |
 | `held` | Receiver-only acceptance of held items on other bodies (`others_held_apply`): the sender draws the anti-BT handgun with the exact weapon-wheel pad, the receiver's HELD lines are the transport readback and `held_read.py` names the film prop on `MTP_R_Hand_a` near the verified hand helper; the apply-off copy draws nothing, cleanup removes the prop, and a tool with no film prop is reported, never substituted |

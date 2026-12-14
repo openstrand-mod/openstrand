@@ -59,3 +59,8 @@ reads. The lines go through the notices' queue as the strand notices' do. Requir
 `strand_token`. Log lines `LOST notices on`, `LOST first answer: ...`, `LOST told N line(s)`. Written by the launcher in group play; the seeded smoke `lostcargo` has run live: a seeded lost mission reached the other game, was delivered there, and its owner got one notice ("Visiting Sam delivered your lost cargo: 1 case, 10 likes."). Whether the game itself sends its porter's lost cargo is still the open question above. `lostcargo.h`; tests `lostcargo_test.cpp` (mutants `LOSTCARGO_PARSE`,
 `LOSTCARGO_TWICE`, `LOSTCARGO_FIRST`) and `test_lostcargo.py` in the fake world through `openstrand-server` (mutant build
 `fake-lost-first.so`); config mutant `CONFIG_LOST_CARGO`.
+
+Which real actions make the game itself send lost cargo is not known. The kit's exploratory smoke `lostsource`
+(`tools/dskit/kit/lostsource_smoke.py`, [group smokes](../../../tools/dskit/docs/group-smokes.md)) tries a crate left far away, a
+save and reload, deep water, falls with and without the crate and a voidout crater, and records per action whether the game
+POSTed `addMissions` (bodies, item hash, place), what became of the crate's record and what the other game then finds.

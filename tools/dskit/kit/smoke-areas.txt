@@ -447,6 +447,7 @@ smoke launchergroup  covers: launcher-play groups
 smoke handover       covers: handover
 smoke lockers        covers: cargo-share
 smoke lostcargo      covers: cargo-share
+smoke lostsource     covers: cargo-share
 smoke mappins        covers: markers
 smoke supply         covers: cargo-share
 smoke parked         covers: vehicles

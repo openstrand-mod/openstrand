@@ -61,6 +61,7 @@ the scenario without executing those expressions.
 | `handover` | H offers and accepts a carried case; the giver loses exactly one and the receiver gains one in their carrier chains; the offer is in the game's info queue and that server handover finishes |
 | `lockers` | A seeded shared-locker mission reaches game memory; a real menu deposit reaches the visitor, a take wins once (the second take answers 409), and the depositor receives its server like |
 | `lostcargo` | Seeded lost-mission ids reach the visitor's handed list after a restart with a fresh tag; a simulated delivery reaches the owner's info queue once |
+| `lostsource` | Exploratory, not judged: which real actions make the game itself POST a lost-cargo mission (`addMissions`). Case ledger off. Per action (`LOSTSOURCE_ACTIONS`, default A,B,C,D1,D2,D3,E; F optional) s0 makes and picks up a Resins crate, acts, and the server trace is watched for `LOSTSOURCE_WINDOW_S` (300 s): A crate left, s0 teleports 1.4 km away; B the same plus save, title screen and Continue far away; C deep water (needs `LOSTSOURCE_WATER=x,y,z`, none known); D1/D2/D3 a lower fall, the 80 m fall, the 80 m fall with the crate set down beside s0; E a test voidout crater with the crate on the back; F a loaded truck left far behind (unverified recipe). The report lists per action the posts (bodies, item hash, place, pot), the crate's records in s0, the server's own mission notes and s1's `handed` ids after it asks again. Hard: both signed in, both alive, no fault record |
 | `mappins` | Three own pins (a single and a route) reach the server and the visitor map's state counters; the visitor's user-marker block stays empty; removing the route leaves one pin |
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
@@ -120,6 +121,7 @@ to get past the refusal. Keys keep the feature parser's spelling:
 | `handover` | `group_handover` |
 | `lockers` | `group_cargo` |
 | `lostcargo` | `lost_cargo_notices` |
+| `lostsource` | `lost_cargo_notices` (`case_ledger` off; `LOSTSOURCE_LEDGER=1` turns it on as a control) |
 | `mappins` | `group_markers` |
 | `supply` | `group_materials` |
 | `parked` | `parked_vehicles` |
