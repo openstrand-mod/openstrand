@@ -153,6 +153,78 @@ static void firstHello(){
     auto bad=l.s.save();auto firsts=Value::array();auto e=Value::object();e.set("account","bob");e.set("generation","");e.set("at",1);e.set("state","seen");firsts.push(e);bad.set("firsts",firsts);
     bool threw=false;try{back.load(bad);}catch(const std::exception&){threw=true;}CHECK(threw);
 }
+static std::vector<std::string> doOf(const cases::Answer& a){std::vector<std::string> out;for(auto& x:a.body.get("answers").items())out.push_back(x.get("do").string());return out;}
+static cases::Store::Joiner rule(const std::string& mode,const std::string& fallback="host",const std::string& gear="keep",int64_t timeout=120){cases::Store::Joiner j;j.mode=mode;j.fallback=fallback;j.gear=gear;j.timeout=timeout;return j;}
+// The host's cargo copy in a joiner's game: two crates (one with an amount), a weapon (gear), an order's unit.
+static std::vector<Item> copyWithGear(){Item crate(100);crate.life0=0.75;crate.life1=0.5;crate.amount=3;Item gear(101);gear.gear=true;Item unit(102);unit.tag="u7.1";Item shelf(103);shelf.where="shelf";shelf.carrier="locker";return {crate,gear,unit,shelf};}
+static void joinerAside(){
+    using V=std::vector<std::string>;
+    // order: the untagged items go to the stash with their condition and amount; gear and units stay.
+    {Lab l;l.s.joiner(rule("order"));auto a=l.say("bob",joinHello(copyWithGear()));
+     CHECK(a.status==200&&doOf(a)==V({"aside","adopt","adopt","aside"})&&a.body.get("first").boolean()&&a.body.get("aside").integer()==2);
+     auto* st=l.s.stashOf("bob");CHECK(st&&st->size()==1&&(*st)[0].items.size()==2&&!(*st)[0].confirmed&&l.s.stashedItems("bob")==2);
+     if(st){auto& x=(*st)[0].items[0];CHECK(x.hash==100&&x.life[0]==0.75&&x.life[1]==0.5&&x.amount==3&&x.where=="porter");auto& y=(*st)[0].items[1];CHECK(y.hash==103&&y.where=="shelf"&&y.carrier=="locker");}
+     // Without origin, or with a repeat for the same host save: nothing, and no new stash.
+     auto none=l.say("bob",joinHello(copyWithGear(),""));CHECK(none.status==200&&doOf(none)==V({"adopt","adopt","adopt","adopt"})&&l.s.stashedItems("bob")==2);
+     Lab m;m.s.joiner(rule("order"));auto n=m.say("bob",joinHello(copyWithGear(),"",""));CHECK(doOf(n)==V({"adopt","adopt","adopt","adopt"})&&m.s.stashedItems("bob")==0);
+     auto again=l.say("bob",joinHello(copyWithGear()));CHECK(doOf(again)==V({"aside","adopt","adopt","aside"})&&l.s.stashedItems("bob")==2&&l.s.stashOf("bob")->size()==1);   // the answer may have been lost: offered again, not stashed again
+     // Not confirmed: nothing to give back yet. The game confirms after deleting; then the items come back as they were.
+     auto early=l.say("bob",parse("{\"op\":\"restore\"}"));CHECK(early.body.get("restored").integer()==0&&early.body.get("waiting").integer()==2&&l.s.stashedItems("bob")==2);
+     CHECK(l.say("bob",parse("{\"op\":\"confirm\",\"batch\":\"nope\"}")).status==404&&l.say("ann",parse("{\"op\":\"confirm\",\"batch\":\"s1\"}")).status==404);
+     CHECK(l.say("bob",parse("{\"op\":\"confirm\",\"batch\":\"s1\"}")).status==200);
+     auto other=l.say("bob",joinHello({Item(555)}));CHECK(doOf(other)==V({"adopt"}));   // an item the first hello did not name is never put aside by a repeat
+     cases::Store back;back.load(json::parse(l.s.save().dump()));CHECK(back.stashedItems("bob")==2&&back.save().dump()==l.s.save().dump()&&back.stashOf("bob")->at(0).confirmed);   // survives a restart
+     auto gone=l.say("bob",joinHello({Item(555)}));CHECK(doOf(gone)==V({"adopt"}));
+     auto r=l.say("bob",parse("{\"op\":\"restore\"}"));CHECK(r.status==200&&r.body.get("restored").integer()==2&&r.body.get("remaining").integer()==0&&l.s.stashedItems("bob")==0);
+     auto list=r.body.get("cases").items();CHECK(list.size()==2&&list[0].get("hash").integer()==100&&list[0].get("amount").real()==3&&list[0].get("life").items()[0].real()==0.75&&list[0].get("where").string()=="porter"&&list[0].get("holder").string()=="bob");
+     auto c=l.s.find(list[0].get("id").string());CHECK(c&&c->holder=="bob"&&c->where=="porter"&&c->life[1]==0.5&&c->amount==3);
+     auto twice=l.say("bob",parse("{\"op\":\"restore\"}"));CHECK(twice.body.get("restored").integer()==0&&l.s.size()==2);   // never more than was put aside
+     CHECK(l.say("ann",parse("{\"op\":\"restore\"}")).body.get("restored").integer()==0);
+     auto after=l.say("bob",joinHello(copyWithGear()));CHECK(doOf(after)==V({"keep","adopt","adopt","adopt"})&&l.s.stashedItems("bob")==0);}   // the same host save never again (the restored crate is theirs now: kept)
+    // gear: kept by default, put aside when the rule says so.
+    {Lab l;l.s.joiner(rule("order","host","aside"));auto a=l.say("bob",joinHello(copyWithGear()));CHECK(doOf(a)==V({"aside","aside","adopt","aside"}));}
+    // host: today's behaviour, and the marker is still written.
+    {Lab l;l.s.joiner(rule("host"));auto a=l.say("bob",joinHello(copyWithGear()));CHECK(doOf(a)==V({"adopt","adopt","adopt","adopt"})&&l.s.stashedItems("bob")==0&&l.s.firstSeen("bob","g1"));}
+    // merge: only the items that match a case the ledger holds for another player (by item and condition) go.
+    {Lab l;l.s.joiner(rule("merge"));
+     auto id=l.make("ann",1,"porter");auto c=l.s.find(id);CHECK(c&&c->hash==123);
+     Item match(123);match.life0=12.5;match.life1=77;Item wrongLife(123);wrongLife.life0=1;Item other(9);
+     auto a=l.say("bob",joinHello({match,wrongLife,other}));CHECK(doOf(a)==V({"aside","adopt","adopt"})&&l.s.stashedItems("bob")==1);
+     Lab m;m.s.joiner(rule("merge"));m.make("ann",1,"porter");Item two(123);two.life0=12.5;two.life1=77;auto b=m.say("bob",joinHello({two,two}));CHECK(doOf(b)==V({"aside","adopt"}));   // one ledger case matches one item
+     Lab k;k.s.joiner(rule("merge"));k.make("bob",1,"porter");auto own=k.say("bob",joinHello({two}));CHECK(doOf(own)==V({"keep"}));}   // their own case is kept, never put aside
+    // A full stash puts nothing aside (the host copy stays).
+    {Lab l;l.s.joiner(rule("order"));for(size_t i=0;i<cases::StashBatchesMax;++i)l.say("bob",joinHello({Item(100)},"host-save","f"+std::to_string(i)));
+     auto a=l.say("bob",joinHello({Item(100)},"host-save","last"));CHECK(doOf(a)==V({"adopt"})&&l.s.stashOf("bob")->size()==cases::StashBatchesMax);}
+}
+static void joinerAsk(){
+    using V=std::vector<std::string>;
+    auto items=[]{return std::vector<Item>{Item(100),Item(101),[]{Item g(102);g.gear=true;return g;}()};};
+    auto asked=[&](const cases::Answer& a){return a.body.has("question");};
+    {Lab l;l.s.joiner(rule("ask"));
+     auto a=l.say("bob",joinHello(items()));CHECK(doOf(a)==V({"adopt","adopt","adopt"})&&asked(a)&&a.body.get("question").get("have").integer()==3&&a.body.get("question").get("order").integer()==2&&a.body.get("question").get("merge").integer()==0&&a.body.get("question").get("seconds").integer()==120);
+     CHECK(l.s.stashedItems("bob")==0);
+     l.now+=20;auto reload=l.say("bob",joinHello(items()));CHECK(doOf(reload)==V({"adopt","adopt","adopt"})&&asked(reload)&&reload.body.get("question").get("seconds").integer()==100&&l.s.stashedItems("bob")==0);   // a reload asks again and repeats nothing
+     auto ans=l.say("bob",joinHello(items(),"host-save","g1","","order"));CHECK(doOf(ans)==V({"aside","aside","adopt"})&&!asked(ans)&&l.s.stashedItems("bob")==2);
+     auto late=l.say("bob",joinHello(items(),"host-save","g1","","host"));CHECK(!asked(late)&&late.body.get("decided").string()=="order"&&doOf(late)==V({"aside","aside","adopt"})&&l.s.stashedItems("bob")==2&&l.s.stashOf("bob")->at(0).items.size()==2);}   // two games of one account: the first answer wins, the other game puts the same copy aside (against the same stash)
+    {Lab l;l.s.joiner(rule("ask"));l.say("bob",joinHello(items()));auto a=l.say("bob",joinHello(items(),"host-save","g1","","host"));CHECK(doOf(a)==V({"adopt","adopt","adopt"})&&!asked(a)&&l.s.stashedItems("bob")==0);   // keep it
+     auto again=l.say("bob",joinHello(items(),"host-save","g1","","order"));CHECK(doOf(again)==V({"adopt","adopt","adopt"})&&again.body.get("decided").string()=="host"&&l.s.stashedItems("bob")==0);}
+    {Lab l;l.s.joiner(rule("ask"));Item a(100);l.make("ann",1,"porter");Item match(123);match.life0=12.5;match.life1=77;l.say("bob",joinHello({match,a}));
+     auto ans=l.say("bob",joinHello({match,a},"host-save","g1","","merge"));CHECK(doOf(ans)==V({"aside","adopt"}));}
+    // The player's standing answer is used without a question; a nonsense one asks.
+    {Lab l;l.s.joiner(rule("ask"));auto a=l.say("bob",joinHello(items(),"host-save","g1","order"));CHECK(!asked(a)&&doOf(a)==V({"aside","aside","adopt"}));
+     auto b=l.say("ann",joinHello(items(),"host-save","g1","host"));CHECK(!asked(b)&&doOf(b)==V({"adopt","adopt","adopt"}));
+     auto c=l.say("cee",joinHello(items(),"host-save","g1","bogus"));CHECK(asked(c));
+     Lab f;f.s.joiner(rule("order"));auto d=f.say("bob",joinHello(items(),"host-save","g1","host"));CHECK(doOf(d)==V({"aside","aside","adopt"}));}   // the server's rule decides when it is not `ask`
+    // No answer in time: the fallback. host keeps everything; order puts aside by the rule.
+    {Lab l;l.s.joiner(rule("ask","host","keep",30));l.say("bob",joinHello(items()));l.now+=29;CHECK(asked(l.say("bob",joinHello(items()))));
+     l.now+=1;auto a=l.say("bob",joinHello(items()));CHECK(!asked(a)&&doOf(a)==V({"adopt","adopt","adopt"})&&l.s.stashedItems("bob")==0);
+     auto after=l.say("bob",joinHello(items(),"host-save","g1","","order"));CHECK(!asked(after)&&after.body.get("decided").string()=="timeout"&&l.s.stashedItems("bob")==0);}
+    {Lab l;l.s.joiner(rule("ask","order","keep",30));l.say("bob",joinHello(items()));auto a=l.say("bob",joinHello(items(),"host-save","g1","","timeout"));CHECK(doOf(a)==V({"aside","aside","adopt"})&&l.s.stashedItems("bob")==2);}
+    {Lab l;l.s.joiner(rule("ask","host"));l.say("bob",joinHello(items()));auto a=l.say("bob",joinHello(items(),"host-save","g1","","timeout"));CHECK(doOf(a)==V({"adopt","adopt","adopt"})&&l.s.stashedItems("bob")==0);}
+    // The pending question survives a server restart.
+    {Lab l;l.s.joiner(rule("ask"));l.say("bob",joinHello(items()));cases::Store back;back.load(json::parse(l.s.save().dump()));back.joiner(rule("ask"));
+     auto a=back.say("bob",joinHello(items()),l.now+1);CHECK(asked(a)&&back.stashedItems("bob")==0);}
+}
 static void feedAndSave(){
     Lab l;l.absent=0;auto near=l.make(),far=l.make("bob",2,"ground",1501),other=l.make("bob",3,"ground",0,2),own=l.make("ann",4,"porter",9999,3);
     auto read=l.feed();CHECK(has(read.get("cases"),near)&&!has(read.get("cases"),far)&&!has(read.get("cases"),other)&&has(read.get("cases"),own));
@@ -625,4 +697,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){firstHello();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){firstHello();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

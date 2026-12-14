@@ -17,6 +17,8 @@ constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
 constexpr double MuleGatherRange=150;   // the MULE's authority porter must be near the case it gathered from the ground
 constexpr size_t FirstsMax=20000;      // first-hello markers kept (account + host-save generation); beyond this nothing is ever put aside
+constexpr size_t StashMax=100000,StashBatchesMax=64;   // items and batches kept in all stashes / in one account's; beyond them nothing is put aside
+constexpr int64_t ReplayWindow=3600;     // seconds an unconfirmed put-aside is replayed to a repeated hello
 constexpr size_t UnitsDoneMax=20000;   // delivered story units kept (final for the group); the oldest go beyond this
 // Flood bounds (a server protecting itself from one client's flood; far above what any real group makes).
 constexpr size_t WorldPerPlayer=5000;  // live generated, map and MULE cases one claimer may make
@@ -143,6 +145,8 @@ public:
         if(op=="fix")return fixMule(me,d,now);
         if(op=="hello")return hello(me,d,now);
         if(op=="life")return life(me,d,now);
+        if(op=="restore")return restore(me,now,lookup);
+        if(op=="confirm")return confirm(me,d);
         if(op=="release"){   // drops the caller's own lease; never another's, never an error when he holds none
             auto r=cases_.find(d.get("id").string());if(r==cases_.end())return error(404,"missing");
             if(r->second.lease==me){clearLease(r->second);touch(r->second,now);}return done(r->second);}
@@ -294,8 +298,16 @@ public:
             e.erase("item");e.erase("amount");
 #endif
             mules.push(e);}v.set("mules",mules);
-        auto firsts=json::Value::array();for(auto& [k,f]:firsts_){auto e=json::Value::object();e.set("account",k.first);e.set("generation",k.second);e.set("at",f.at);e.set("state",f.state);firsts.push(e);}
+        auto firsts=json::Value::array();for(auto& [k,f]:firsts_){auto e=json::Value::object();e.set("account",k.first);e.set("generation",k.second);e.set("at",f.at);e.set("state",f.state);e.set("how",f.how);e.set("batch",f.batch);firsts.push(e);}
         v.set("firsts",firsts);
+        auto stash=json::Value::array();
+        for(auto& [account,batches]:stash_)for(auto& b:batches){auto e=json::Value::object();e.set("account",account);e.set("id",b.id);e.set("generation",b.generation);e.set("how",b.how);e.set("made",b.made);e.set("confirmed",b.confirmed);
+            auto items=json::Value::array();for(auto& x:b.items){auto i=json::Value::object();i.set("hash",x.hash);auto life=json::Value::array();for(auto n:x.life)life.push(n);i.set("life",life);i.set("amount",x.amount);i.set("where",x.where);i.set("carrier",x.carrier);i.set("restored",x.restored);items.push(i);}
+            e.set("items",items);stash.push(e);}
+#ifdef MUTANT_CASES_STASH_NOT_SAVED
+        stash=json::Value::array();
+#endif
+        v.set("stash",stash);v.set("stash_counter",stashCounter_);
         v.set("retired",retired);v.set("records",list);v.set("refs",refs);v.set("seen",seen);v.set("removed",removed);v.set("floor",floor_);return v;
     }
     void load(const json::Value& v){
@@ -334,18 +346,133 @@ public:
             if(!mapId(c.id)||!ended(c)||!condition(e.get("life"),c.life)||!place(e,c.at)||!c.stamp||c.stamp>s.version_||!s.retired_.emplace(c.id,c).second)bad();}
         for(auto& e:v.get("refs").items()){const auto caller=e.get("caller").string(),id=e.get("case").string();if(caller.empty()||id.empty()||!refOk(e.get("ref"))||!s.refs_.emplace(std::make_pair(caller,e.get("ref").dump()),id).second)bad();}
         for(auto& kv:v.get("seen").members()){if(!kv.second.isInt()||kv.second.integer()<0)bad();s.seen_[kv.first]=kv.second.integer();}
-        for(auto& e:v.get("firsts").items()){First f;f.at=e.get("at").integer(-1);f.state=e.get("state").string();const auto account=e.get("account").string(),gen=e.get("generation").string();
+        for(auto& e:v.get("firsts").items()){First f;f.at=e.get("at").integer(-1);f.state=e.get("state").string();f.how=e.get("how").string();f.batch=e.get("batch").string();const auto account=e.get("account").string(),gen=e.get("generation").string();
             if(account.empty()||!generationOk(gen)||f.at<0||f.state.empty()||!s.firsts_.emplace(std::make_pair(account,gen),f).second||s.firsts_.size()>FirstsMax)bad();}
+        s.stashCounter_=uint64_t(v.get("stash_counter").integer(0));size_t stashed=0;
+        for(auto& e:v.get("stash").items()){
+            Stash b;const auto account=e.get("account").string();b.id=e.get("id").string();b.generation=e.get("generation").string();b.how=e.get("how").string();b.made=e.get("made").integer(-1);b.confirmed=e.get("confirmed").boolean();
+            if(account.empty()||b.id.empty()||!generationOk(b.generation)||b.made<0||!e.get("items").isArray()||e.get("items").items().empty())bad();
+            for(auto& i:e.get("items").items()){StashItem x;if(!i.get("hash").isInt()||i.get("hash").integer()<1||i.get("hash").integer()>0xffffffffll||!condition(i.get("life"),x.life)||!quantity(i.get("amount")))bad();
+                x.hash=uint32_t(i.get("hash").integer());x.amount=i.get("amount").real();x.where=i.get("where").string();x.carrier=i.get("carrier").string();x.restored=i.get("restored").boolean();
+                if((x.where!="porter"&&!storage(x.where))||(storage(x.where)&&!carrierOk(x.carrier)))bad();
+                b.items.push_back(x);if(++stashed>StashMax)bad();}
+            auto& v2=s.stash_[account];if(v2.size()>=StashBatchesMax)bad();v2.push_back(std::move(b));}
         s.trimRetired();s.warnings_.clear();s.warned_=0;
         size_t live=0;std::map<std::string,size_t> counts;for(auto& kv:s.cases_)if(counted(kv.second)){++live;if(++counts[kv.second.creator]>PerPlayer)bad();}if(live>MaxCases)bad();
         *this=std::move(s);
     }
+    // Joiner cargo (docs/design/joiner-cargo.md). The rules (World sets them from the server's policy before each call).
+    struct Joiner {std::string mode="host",fallback="host",gear="keep";int64_t timeout=120;};
+    void joiner(const Joiner& j){joiner_=j;}
+    struct StashItem {uint32_t hash=0;std::array<double,2> life{};double amount=0;std::string where,carrier;bool restored=false;};
+    struct Stash {std::string id,generation,how;int64_t made=0;bool confirmed=false;std::vector<StashItem> items;};
+    const std::vector<Stash>* stashOf(const std::string& account) const {auto i=stash_.find(account);return i==stash_.end()?nullptr:&i->second;}
+    size_t stashedItems(const std::string& account) const {size_t n=0;if(auto* v=stashOf(account))for(auto& b:*v)for(auto& x:b.items)n+=!x.restored;return n;}
     // Joiner cargo: markers of first hellos. Saved with the ledger.
     size_t firstsSize() const {return firsts_.size();}
     bool firstSeen(const std::string& account,const std::string& generation) const {return firsts_.count({account,generation})!=0;}
 private:
-    struct First {int64_t at=0;std::string state;};
+    struct First {int64_t at=0;std::string state,how,batch;};   // state: seen (nothing to do), pending (the player is asked), done (how: host, order, merge, timeout; batch: the stash batch it made)
+    Joiner joiner_;std::map<std::string,std::vector<Stash>> stash_;uint64_t stashCounter_=0;
     std::map<std::pair<std::string,std::string>,First> firsts_;   // (account, generation) -> state
+    static bool lifeEq(const std::array<double,2>& a,const std::array<double,2>& b){return std::fabs(a[0]-b[0])<=1e-3&&std::fabs(a[1]-b[1])<=1e-3;}
+    Stash* batchOf(const std::string& me,const std::string& id){auto i=stash_.find(me);if(i==stash_.end())return nullptr;for(auto& b:i->second)if(b.id==id)return &b;return nullptr;}
+    // The hello of a game started from the host's save: what a first hello does with the host's cargo copy (the untagged items it
+    // names), by the server's rule and the player's answer. Items put aside are written to the account's stash here, before the answer
+    // is sent, and the game deletes them only when it reads that answer. The same stash batch is offered again to a repeated hello until
+    // the game confirms (or no longer holds the items), so a lost answer deletes nothing and loses nothing.
+    void joinerHello(const std::string& me,const json::Value& d,int64_t now,const std::vector<json::Value>& held,bool first,const std::string& gen,First& st,std::vector<std::string>& action,json::Value& extra){
+        std::vector<size_t> cand,mergeSet;size_t copy=0;
+        auto untagged=[&](size_t i){return !held[i].has("id")&&!held[i].has("tag");};
+        auto lifeOf=[&](size_t i){std::array<double,2> l{};condition(held[i].get("life"),l);return l;};
+        for(size_t i=0;i<held.size();++i)if(action[i]=="adopt"&&untagged(i)){++copy;
+#ifndef MUTANT_CASES_ASIDE_GEAR
+            if(held[i].get("gear").boolean()&&joiner_.gear!="aside")continue;
+#endif
+            cand.push_back(i);}
+        {std::set<std::string> used;
+         for(size_t i:cand){for(auto& kv:cases_){const Case& c=kv.second;
+             if(ended(c)||used.count(c.id)||c.holder.empty()||c.holder==me||(c.where!="porter"&&!storage(c.where))||c.hash!=uint32_t(held[i].get("hash").integer())||!lifeEq(c.life,lifeOf(i)))continue;
+             used.insert(c.id);mergeSet.push_back(i);break;}}}
+#ifdef MUTANT_CASES_MERGE_ALL
+        mergeSet=cand;   // the mutant: merge puts aside everything
+#endif
+        auto act=[&](const std::string& how,const std::string& label){
+            st.state="done";st.how=label;
+            const auto& set=how=="order"?cand:how=="merge"?mergeSet:std::vector<size_t>{};
+            if(set.empty())return;
+            size_t total=0;for(auto& kv:stash_)for(auto& b:kv.second)total+=b.items.size();
+            if(total+set.size()>StashMax||stash_[me].size()>=StashBatchesMax){warnings_.push_back("joiner cargo: the stash is full, nothing is put aside for "+me);st.how=label+"-refused";return;}
+            Stash b;b.id="s"+std::to_string(++stashCounter_);b.generation=gen;b.how=how;b.made=now;
+            for(size_t i:set){StashItem x;x.hash=uint32_t(held[i].get("hash").integer());x.life=lifeOf(i);x.amount=held[i].has("amount")?held[i].get("amount").real():0;x.where=held[i].has("where")?held[i].get("where").string():"porter";x.carrier=held[i].get("carrier").string();b.items.push_back(x);action[i]="aside";}
+            st.batch=b.id;extra.set("batch",b.id);extra.set("aside",uint64_t(set.size()));stash_[me].push_back(std::move(b));};
+        const std::string answer=d.get("answer").string(),before=st.batch;
+        if(first){
+            std::string mode=joiner_.mode;
+            if(mode=="ask"){const std::string pref=d.get("prefer").string();mode=pref=="host"||pref=="order"||pref=="merge"?pref:"ask";}
+#ifndef MUTANT_CASES_ASK_AUTO
+            if(mode=="ask")st.state="pending";else act(mode,mode);
+#else
+            if(mode=="ask")act("order","order");else act(mode,mode);   // the mutant: the question is answered for the player
+#endif
+        }else if(st.state=="pending"){
+            if(answer=="host"||answer=="order"||answer=="merge")act(answer,answer);
+#ifndef MUTANT_CASES_TIMEOUT_NONE
+            else if(answer=="timeout"||now-st.at>=joiner_.timeout)act(joiner_.fallback=="order"?"order":"host","timeout");
+#else
+            else if(answer=="timeout")act(joiner_.fallback=="order"?"order":"host","timeout");
+#endif
+        }else if(st.state=="done"){
+            if(!answer.empty())extra.set("decided",st.how);
+        }
+        if(st.state=="pending"){
+            auto q=json::Value::object();q.set("have",uint64_t(copy));q.set("order",uint64_t(cand.size()));q.set("merge",uint64_t(mergeSet.size()));
+            q.set("seconds",std::max<int64_t>(1,joiner_.timeout-(now-st.at)));extra.set("question",q);}
+        // A put-aside the game has not confirmed: offered again, never stashed again.
+        if(!first&&!before.empty()&&st.batch==before){
+            if(Stash* b=batchOf(me,before)){
+                if(!b->confirmed){
+                    size_t matched=0;std::set<size_t> taken;
+                    for(auto& x:b->items){if(x.restored)continue;
+                        for(size_t i=0;i<held.size();++i)if(!taken.count(i)&&action[i]=="adopt"&&untagged(i)&&uint32_t(held[i].get("hash").integer())==x.hash&&lifeEq(x.life,lifeOf(i))&&
+                            (held[i].has("where")?held[i].get("where").string():"porter")==x.where&&held[i].get("carrier").string()==x.carrier){taken.insert(i);action[i]="aside";++matched;break;}}
+                    if(!matched)b->confirmed=true;   // none of them is in the game any more: it deleted them
+                    else{extra.set("batch",b->id);extra.set("aside",uint64_t(matched));
+                        if(now-b->made>ReplayWindow){for(auto i:taken)action[i]="adopt";dropBatch(me,b->id);st.batch.clear();extra=json::Value::object();}}}}}
+    }
+    void dropBatch(const std::string& me,const std::string& id){auto i=stash_.find(me);if(i==stash_.end())return;auto& v=i->second;v.erase(std::remove_if(v.begin(),v.end(),[&](const Stash& b){return b.id==id;}),v.end());if(v.empty())stash_.erase(i);}
+    // The game says it deleted the items of a batch: they may now be given back.
+    Answer confirm(const std::string& me,const json::Value& d){
+        Stash* b=batchOf(me,d.get("batch").string());if(!b)return error(404,"batch");
+        if(!b->confirmed){b->confirmed=true;++version_;}
+        Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("confirmed",true);return a;}
+    // Gives the account's stashed items back: each becomes a case on their porter (the game makes the item the way it makes any case
+    // the ledger gives it), with the condition and amount it had. Only batches the game confirmed deleting; never more than were stashed.
+    Answer restore(const std::string& me,int64_t now,const Lookup& lookup){
+        size_t made=0,left=0,waiting=0,mine=0,live=0;for(auto& kv:cases_)if(counted(kv.second)){++live;mine+=kv.second.creator==me;}
+        const Place here=lookup?lookup(me,"porter",""):Place{};
+        auto list=json::Value::array();auto it=stash_.find(me);
+        if(it!=stash_.end()){
+            for(auto b=it->second.begin();b!=it->second.end();){
+#ifndef MUTANT_CASES_RESTORE_UNCONFIRMED
+                if(!b->confirmed){for(auto& x:b->items)waiting+=!x.restored;++b;continue;}
+#endif
+                size_t idx=0;
+                for(auto& x:b->items){++idx;if(x.restored)continue;
+                    if(mine>=PerPlayer||live>=MaxCases||counter_==uint64_t(INT64_MAX)){++left;continue;}
+                    Case c;c.creator=c.owner=me;c.where="porter";c.holder=me;c.hash=x.hash;c.item=0;c.life=x.life;c.amount=x.amount;c.at=here;
+                    c.ref=json::Value("restore:"+b->id+"."+std::to_string(idx)).dump();
+                    uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);c.id="c"+id;
+                    c.made=now;seen_[me]=now;touch(c,now);cases_.emplace(c.id,c);refs_[{me,c.ref}]=c.id;
+#ifndef MUTANT_CASES_RESTORE_TWICE
+                    x.restored=true;
+#endif
+                    ++made;++mine;++live;list.push(entry(c));}
+                bool all=std::all_of(b->items.begin(),b->items.end(),[](const StashItem& x){return x.restored;});
+                if(all)b=it->second.erase(b);else ++b;}
+            if(it->second.empty())stash_.erase(it);}
+        if(made){for(auto& kv:firsts_)if(kv.first.first==me&&!kv.second.batch.empty()&&!batchOf(me,kv.second.batch))kv.second.batch.clear();++version_;}
+        Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("restored",uint64_t(made));a.body.set("remaining",uint64_t(left));a.body.set("waiting",uint64_t(waiting));a.body.set("cases",list);return a;}
     static bool generationOk(const std::string& g){return !g.empty()&&g.size()<=64&&std::all_of(g.begin(),g.end(),[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='.'||c=='_'||c==':'||c=='-';});}
     struct MuleRound {uint32_t next=0;int64_t restock=0;uint64_t stamp=0;uint32_t item=0;double amount=0;};   // stamp: the version of its last change, for the feed
     static json::Value muleEntry(const std::string& uuid,const MuleRound& r,int64_t now){
@@ -540,23 +667,25 @@ private:
         const auto& held=d.get("held").items();
         for(auto& e:held){std::array<double,2> values{};if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),values))return error(400,"held");
             if(e.has("where")&&(e.get("where").string()!="porter"&&!storage(e.get("where").string())))return error(400,"held");
-            if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");}
+            if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");
+            if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
         // The first-hello marker (docs/design/joiner-cargo.md): only an explicit `host-save` origin with a generation id, not seen
         // before for this account and generation, is a first hello. A hello without origin, or a repeat, is never one.
-        bool first=false;
-        {const std::string origin=d.get("origin").string(),gen=d.get("generation").string();
+        bool first=false,marked=false;std::string gen;First* st=nullptr;
+        {const std::string origin=d.get("origin").string();gen=d.get("generation").string();
 #ifndef MUTANT_CASES_ASIDE_WITHOUT_ORIGIN
-         const bool marked=origin=="host-save"&&generationOk(gen);
+         marked=origin=="host-save"&&generationOk(gen);
 #else
-         const bool marked=generationOk(gen);   // the mutant: any hello that names a generation counts, whatever its origin
+         marked=generationOk(gen);   // the mutant: any hello that names a generation counts, whatever its origin
 #endif
          if(marked){
              const auto key=std::make_pair(me,gen);auto seen=firsts_.find(key);
 #ifndef MUTANT_CASES_ASIDE_AGAIN
-             if(seen==firsts_.end()&&firsts_.size()<FirstsMax){firsts_[key]=First{now,"seen"};first=true;}
+             if(seen==firsts_.end()&&firsts_.size()<FirstsMax){seen=firsts_.emplace(key,First{now,"seen","",""}).first;first=true;}
 #else
-             if(seen==firsts_.end()){if(firsts_.size()<FirstsMax)firsts_[key]=First{now,"seen"};first=true;}else first=true;   // the mutant: a repeat counts again
+             if(seen==firsts_.end()&&firsts_.size()<FirstsMax){seen=firsts_.emplace(key,First{now,"seen","",""}).first;first=true;}else if(seen!=firsts_.end())first=true;   // the mutant: a repeat counts again
 #endif
+             if(seen!=firsts_.end())st=&seen->second;
          }}
         // What each item is: by its id (or tag) first; an item without one is the caller's carried case of the same
         // item not claimed by another item (a load changes the game's handles, so the mod often cannot name it).
@@ -580,6 +709,8 @@ private:
             const Case* best=nullptr;for(auto& kv:cases_)if(!claimed.count(kv.first)&&mine(kv.second,hash)&&(!storage(e.get("where").string())? !storage(kv.second.where) : (kv.second.where==e.get("where").string()&&kv.second.carrier==e.get("carrier").string()))&&(!best||(kv.second.where=="porter")>(best->where=="porter")))best=&kv.second;
             if(best){which[i]=best->id;action[i]="keep";claimed.insert(best->id);}}
 #endif
+        json::Value extra=json::Value::object();
+        if(st)joinerHello(me,d,now,held,first,gen,*st,action,extra);
         auto answers=json::Value::array();
         for(size_t i=0;i<held.size();++i){
             if(action[i]=="keep"){Case& c=cases_.at(which[i]);   // storage stays put; only an absence drop goes back onto his porter
@@ -587,7 +718,7 @@ private:
             auto answer=json::Value::object();answer.set("i",uint64_t(i));answer.set("do",action[i]);
             if(!which[i].empty())if(const Case* c=find(which[i]))answer.set("case",entry(*c));
             answers.push(answer);}
-        seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);a.body.set("first",first);return a;
+        seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);a.body.set("first",first);for(auto& kv:extra.members())a.body.set(kv.first,kv.second);return a;
     }
 };
 }
