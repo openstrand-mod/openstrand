@@ -146,7 +146,7 @@ A case that lands in a post is a `shelf` case. Its carrier is the post's constru
 (`post-<construction>-<slot>`: 19 private, 20 public, 22 supply), never the game's local carrier id, which is a
 per-game index. The construction id is read the way the game's own postbox path reads it. When it cannot be read the
 carrier stays `locker`, as for a terminal shelf. A MULE's authority reports a stolen case landing in a post as a
-`shelf` case of that post; other games show no copy, as for any shelf held by another account.
+`shelf` case of that post; other games show no copy, as for any shelf held by another account. Taking a case back from a post is never refused for distance, wherever the porter stands; the case lands where they are. A take the server does refuse is asked again at growing intervals (up to 5 minutes), logged and told once, and the item stays on the porter's back.
 
 The lab command `wcargo posts [near R]` lists the records on MULE posts with the construction id and slot kind, the
 record index and the id family. Code: `worldpost.*` (the reader), `caseledger.cpp` (`storageOf`), `worldlab.cpp`

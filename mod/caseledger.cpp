@@ -633,6 +633,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     if(pd.op==Op::Give&&status!=200)giveRefused(status,text);   // the case stays with the giver; he is told once
     if(status==200){
         if(en&&pd.op==Op::Reserve)en->reserved=en->c.lease==me_;
+        if(en&&pd.op==Op::Take)en->takeRefused=0;
         return;}
     if(status==409){
         if(!en)return;
@@ -655,6 +656,22 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
         if(en->slot){auto l=locals_.find(en->slot);
             if(l!=locals_.end()&&!l->second.dead){if(en->c.where=="porter"&&en->c.holder==me_)unmap(l->second);else deleteLocal(l->first,l->second);}}
         cases_.erase(pd.id);return;}
+    if(en&&pd.op==Op::Take){
+        // A refused take leaves the item on his back and the ledger elsewhere. It is asked again with his position of the moment, each
+        // time later than the last (15 s, 30 s ... 5 min), never in a tight loop; he is told once, and the item is never taken from him.
+#ifndef MUTANT_CASELEDGER_TAKE_RETRY_FLAT
+        const unsigned n=++en->takeRefused;
+        en->retryAt=now+std::min<uint64_t>(300000,(5*cfg_.retryMs)<<std::min(n-1,6u));
+#else
+        ++en->takeRefused;en->retryAt=now+5*cfg_.retryMs;
+#endif
+#ifndef MUTANT_CASELEDGER_TAKE_REFUSED_SILENT
+        if(en->takeRefused==3){
+            std::string code;try{code=json::parse(text).get("code").string();}catch(const std::exception&){}
+            out_.log.push_back("case "+pd.id+": the server keeps refusing the take ("+std::to_string(status)+(code.empty()?"":" "+code)+"); it stays on your back and is asked again at longer intervals");
+            out_.notices.push_back("The server would not take note of that cargo ("+(code.empty()?std::string("refused"):code)+"); it is still yours and will be asked again");}
+#endif
+        return;}
     if(en)en->retryAt=now+5*cfg_.retryMs;   // 403 (too far, not yours, cargo off), 429 (caps): not at once again
 }
 

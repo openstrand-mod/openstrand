@@ -617,6 +617,27 @@ static void givingRefused(){
     m.core.reply(r->tag,409,R"({"format":1,"code":"moved","case":)"+cj("c1","porter","cy",0,0,0)+"}",m.now);
     m.tick();CHECK(m.notices.size()==1&&m.count(Crate)==0);
 }
+// A take the server keeps refusing (a native take from a MULE post; live 2026-12): the item stays on his back, the take is asked
+// again later each time (never every few seconds), he is told once, and an answer of 200 ends it.
+static void takeRefusedBacksOff(){
+    Game g("me");boot(g);
+    g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();
+    uint64_t s=g.hashed(Crate,2)->slot;
+    g.core.feed(200,feedOf({cj("c1","shelf","me",0,0,0,Crate,"",2)}),g.now);   // the MULE delivered it; the game's record is still on his back
+    std::vector<uint64_t> at;int takes=0;
+    for(int k=0;k<200000&&takes<8;++k){
+        auto o=g.tick(1000);const Request* q=find(o,Op::Take);
+        if(q){++takes;at.push_back(g.now);g.core.reply(q->tag,403,R"({"format":1,"code":"far","case":)"+cj("c1","shelf","me",0,0,0)+"}",g.now);}}
+    CHECK(takes>=8);
+    if(takes>=8){
+        CHECK(at[1]-at[0]>=15000&&at[2]-at[1]>=30000&&at[3]-at[2]>=60000);   // 15 s, then twice as long each time
+        CHECK(at[7]-at[6]<=300000+1000);                                      // up to 5 minutes, no longer
+    }
+    int told=0;for(auto& n:g.notices)if(n.find("would not take note")!=std::string::npos)++told;
+    CHECK(told==1);
+    CHECK(g.rec(s)&&g.count(Crate)==1);                                       // never taken from him
+    bool logged=false;for(auto& l:g.logs)if(l.find("keeps refusing the take")!=std::string::npos)logged=true;CHECK(logged);
+}
 static void amounts(){
     auto show=[](const char* where,const char* holder,float amount){return cj("c1",where,holder,5,0,0,Crate,"",1,0,amount);};
     auto r=parseReply(200,okOf(show("ground","",125.5f)));CHECK(r.ok&&r.c.amount==125.5f);
@@ -1282,7 +1303,7 @@ static void postCarrier(){
 int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
-    reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
+    reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();
     storyBodies();storyTake();storyMapping();storyDown();arrivalAfterHandin();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();helloBounded();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;

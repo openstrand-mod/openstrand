@@ -168,7 +168,14 @@ public:
 #else
             if(c.where!="ground"&&c.where!="shelf"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
 #endif
+            // Only the ground is taken by distance. A case in the porter's own storage is his: the game has already moved it onto
+            // his back when this arrives (a post's terminal menu is not at the shelf's place, and the position the server holds can
+            // lag), so a refusal could only leave the game and the ledger disagreeing. It lands where he is.
+#ifndef MUTANT_CASES_STORAGE_TAKE_FAR
+            if(c.where=="ground"&&!near(here,c.at,10))return error(403,"far",&c);
+#else
             if(!((c.where=="vehicle"||c.where=="cart")&&localCarrier(c.carrier))&&!near(here,c.at,10))return error(403,"far",&c);
+#endif
 #ifndef MUTANT_CASES_TAKE_IGNORES_LEASE
             if(!c.lease.empty()&&c.lease!=me)return error(403,"leased",&c);
 #endif

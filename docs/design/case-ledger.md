@@ -84,7 +84,7 @@ converges.
 | `make` | (new) | `ground`, `porter` | anyone; idempotent on the caller's `ref` |
 | `reserve` | `ground`, `vehicle`, `cart` | same, `lease` = me for 10 s | anyone near it (10 m, same area) |
 | `release` | any | same, my lease dropped | the lease holder (sent when they walk 5 m away); no `from` |
-| `take` | `ground` (free or leased to me), `vehicle`/`cart`/`shelf` of mine | `porter` me | the reserver, else anyone if free |
+| `take` | `ground` (free or leased to me), `vehicle`/`cart`/`shelf` of mine | `porter` me | the reserver, else anyone if free. Only a ground take is refused for distance (10 m): a case in the porter's own storage is already on their back when the take arrives (a post's terminal menu is not at the place the case was left, and the server's position can lag), so it is never `far`, and it lands where the porter is |
 | `put` | `porter` or `vehicle`/`cart`/`shelf` me | `ground`, `vehicle`/`cart`/`shelf` of mine | the holder |
 | `give` | `porter` me | `porter` other, `vehicle`/`cart` of other | the holder; the other within 10 m (15 m for a vehicle), same area |
 | `deliver` | `porter` me | `delivered` | the holder; credits per [What becomes of](#what-becomes-of-todays-features) |
@@ -126,7 +126,7 @@ left is between two porters taking the same case from the ground or from a vehic
    off. A case vetoed when the game saves may be freed on the next load; the ledger then makes it again.
 3. **Take, then the ledger decides.** The mod reports a pick-up at once (the record's location turns 2), not after the
    0.5 m walk; the cargo menu's staged items (location 2 while the menu is open) are reported when the menu closes
-   with the case still carried. The loser of a take gets `409`, and their mod removes their copy from their back (H5) and
+   with the case still carried. A take the server refuses (`403`: leased, not yours, cargo off) is asked again with the porter's position of that moment, each time later than the last (15 s, 30 s, 1 min, up to 5 min), never in a tight loop; the third refusal in a row is logged and told to the porter once, and the item is never taken from their back. The loser of a take gets `409`, and their mod removes their copy from their back (H5) and
    tells them who has it. The take is sent in the frame the crate reaches the back, and the winner's mod pokes the others
    over the relay (below), so the loser's copy is usually gone within one network round trip; two porters who press
    the button in the same moment are decided by the server, one keeps it.

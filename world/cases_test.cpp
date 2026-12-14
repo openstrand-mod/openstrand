@@ -402,7 +402,11 @@ static void storagePlaces(){
         auto answer=l.say("ann",hello);CHECK(answer.status==200&&answer.body.get("answers").items()[0].get("do").string()=="keep");
         CHECK(l.s.find(id)->where==where&&l.s.find(id)->carrier==carrier&&answer.body.get("answers").items()[0].get("case").get("id").string()==id);
         CHECK(l.s.find(carried)->where=="ground");   // the carried case alone was dropped by absence
-        if(std::string(where)=="shelf")l.places["ann"].x=0;
+        // His own storage is taken from wherever the server last saw him (a post's menu, a lagging position); the case lands there.
+        l.places["ann"].x=250;
+        CHECK(l.move("ann",id,"take").status==200&&l.s.find(id)->at.x==250);
+        l.places["ann"].x=0;
+        {auto back=l.step(id,"put");back.set("where",where);back.set("carrier",carrier);back.set("x",0);back.set("y",0);back.set("z",0);back.set("area",1);CHECK(l.say("ann",back).status==200);}
         CHECK(l.move("ann",id,"take").status==200&&l.s.find(id)->where=="porter"&&l.s.find(id)->carrier.empty());
         // A put may also move directly from owned storage, with the same source checks.
         l.places["ann"].x=0;

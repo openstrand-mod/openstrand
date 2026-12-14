@@ -190,6 +190,7 @@ private:
     };
     struct Entry {
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
+        unsigned takeRefused=0;                          // takes of this case the server refused in a row (spaced out the more there are; see reply)
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
