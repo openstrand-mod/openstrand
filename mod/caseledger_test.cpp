@@ -1297,8 +1297,8 @@ static void joinerMarker(){
 struct JoinerLab {
     world::cases::Store server;Game g;
     static Config config(){Config c;c.origin="host-save";c.generation="1a2b3c4d-244349";return c;}
-    explicit JoinerLab(const std::string& mode,Config c=config()):g("bob",c){
-        world::cases::Store::Joiner j;j.mode=mode;server.joiner(j);
+    explicit JoinerLab(const std::string& mode,Config c=config(),const std::string& fallback="host"):g("bob",c){
+        world::cases::Store::Joiner j;j.mode=mode;j.fallback=fallback;j.timeout=30;server.joiner(j);
         g.add(Crate,0,2,100,100,20);        // a carried crate: the host's copy
         g.add(Other,1,2,100,100,20);        // a carried weapon (kind 1): gear
         g.add(Crate+1,0,2,100,100,20);      // another crate
@@ -1339,7 +1339,50 @@ static void joinerAside(){
     // The same host save again (a reload): nothing more goes.
     {JoinerLab L("order");L.pump();L.pump();L.g.add(Crate,0,2,100,100,20);L.g.loads++;L.pump();L.pump();CHECK(L.g.count(Crate)==1&&L.server.stashedItems("bob")==2);}
 }
-int main(){joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+static void joinerAsk(){
+    auto asked=[](JoinerLab& L){return L.g.core.question().active;};
+    // The question: the copy stays and nothing is reported for it while it stands, even a crate set down meanwhile.
+    {JoinerLab L("ask");L.pump();L.pump();CHECK(asked(L)&&L.g.core.question().have==3&&L.g.core.question().order==2&&L.g.count(Crate)==1&&L.g.count(Crate+1)==1);
+     auto slot=L.g.hashed(Crate)->slot;L.g.set(slot,1,3,0,0);
+     auto reqs=L.g.collect(4000);CHECK(!find(reqs,Op::Make)&&asked(L)&&L.server.stashedItems("bob")==0);   // the crate set down meanwhile is not reported either
+     // Each answer gives exactly its action. order: both crates go, the weapon stays.
+     L.g.core.answer("order");L.pump();L.pump();L.pump();
+     CHECK(!asked(L)&&L.g.count(Crate)==1&&L.g.count(Crate+1)==0&&L.g.count(Other)==1&&L.server.stashedItems("bob")==1&&L.server.stashOf("bob")->at(0).confirmed);}   // the crate on the ground is not carried: not in the answer
+    {JoinerLab L("ask");L.pump();L.pump();L.g.core.answer("host");L.pump();L.pump();CHECK(!asked(L)&&L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==0);}
+    // merge: only what the ledger has for another player. The ledger holds the first crate for ann.
+    {JoinerLab L("ask");world::cases::Store& S=L.server;auto d=json::parse(R"({"op":"make","ref":1,"hash":77,"item":0,"life":[1,0.5],"where":"porter","x":0,"y":0,"z":0,"area":226})");
+     auto made=S.say("ann",d,int64_t(L.g.now/1000));CHECK(made.status==200);
+     L.pump();L.pump();CHECK(asked(L)&&L.g.core.question().merge==1);L.g.core.answer("merge");L.pump();L.pump();L.pump();CHECK(L.g.count(Crate)==0&&L.g.count(Crate+1)==1&&L.g.count(Other)==1);}
+    // A reload during the question asks again and repeats nothing.
+    {JoinerLab L("ask");L.pump();L.pump();CHECK(asked(L));L.g.loads++;L.pump();L.pump();
+     CHECK(asked(L)&&L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==0);
+     L.g.core.answer("order");L.pump();L.pump();L.pump();CHECK(!asked(L)&&L.g.count(Crate)==0&&L.server.stashedItems("bob")==2&&L.server.stashOf("bob")->size()==1);}
+    // No answer within the timeout: the fallback (host keeps everything, with a notice); order as a fallback puts aside.
+    {JoinerLab L("ask");L.pump();L.pump();CHECK(asked(L));L.g.now+=20000;L.pump();CHECK(asked(L));
+     L.g.now+=15000;L.pump();L.pump();L.pump();CHECK(!asked(L)&&L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==0);
+     bool told=false;for(auto& n:L.g.notices)told=told||n.find("No answer in time")!=std::string::npos;CHECK(told);}
+    {JoinerLab L("ask",JoinerLab::config(),"order");L.pump();L.pump();L.g.now+=40000;L.pump();L.pump();L.pump();L.pump();CHECK(!asked(L)&&L.g.count(Crate)==0&&L.g.count(Other)==1&&L.server.stashedItems("bob")==2);}
+    // A lost answer to the answer: the answer is sent again, nothing is deleted before it is read.
+    {JoinerLab L("ask");L.pump();L.pump();L.g.core.answer("order");auto o=L.g.tick();const Request* h=find(o,Op::Hello);CHECK(h&&h->answer=="order");
+     if(h){auto ans=L.server.say("bob",json::parse(body(*h)),int64_t(L.g.now/1000));CHECK(ans.status==200);L.g.core.reply(h->tag,0,"",L.g.now);}
+     CHECK(L.g.count(Crate)==1&&asked(L));auto again=L.g.collect(4000);h=find(again,Op::Hello);CHECK(h&&h->answer=="order");
+     if(h){auto ans=L.server.say("bob",json::parse(body(*h)),int64_t(L.g.now/1000));L.g.core.reply(h->tag,ans.status,ans.body.dump(),L.g.now);}
+     L.g.tick();CHECK(!asked(L)&&L.g.count(Crate)==0&&L.server.stashedItems("bob")==2&&L.server.stashOf("bob")->size()==1);}
+    // The player's standing answer (the launcher's joiner_cargo key) is given without a question.
+    {Config c=JoinerLab::config();c.prefer="order";JoinerLab L("ask",c);L.pump();L.pump();L.pump();CHECK(!asked(L)&&L.g.count(Crate)==0&&L.g.count(Other)==1);}
+    {Config c=JoinerLab::config();c.prefer="host";JoinerLab L("ask",c);L.pump();L.pump();CHECK(!asked(L)&&L.g.count(Crate)==1);}
+    // Two games of one account: the first answer wins; the other is told and keeps its copy.
+    {JoinerLab A("ask");JoinerLab B("ask");B.server=A.server;   // one server, two games
+     auto lookup=[&](const std::string&,const std::string&,const std::string&){return A.place();};
+     auto step=[&](JoinerLab& L){auto o=L.g.tick();for(auto& q:o.requests){auto ans=A.server.say("bob",json::parse(body(q)),int64_t(L.g.now/1000),lookup);L.g.core.reply(q.tag,ans.status,ans.body.dump(),L.g.now);}};
+     step(A);step(A);step(B);step(B);CHECK(asked(A)&&asked(B));
+     A.g.core.answer("order");step(A);step(A);step(A);CHECK(A.g.count(Crate)==0&&A.server.stashedItems("bob")==2);
+     B.g.core.answer("host");step(B);step(B);CHECK(!asked(B)&&B.g.count(Crate)==1&&B.g.count(Crate+1)==1);
+     bool told=false;for(auto& n:B.g.notices)told=told||n.find("other game")!=std::string::npos;CHECK(told);}
+    // The question never blocks the rest of the ledger: a case of the feed is still made while it stands.
+    {JoinerLab L("ask");L.pump();L.pump();L.g.core.feed(200,feedOf({cj("c5","ground","",30,0,0,9)}),L.g.now);auto o=L.g.tick();CHECK(asked(L)&&act(o.actions,Action::Create)&&act(o.actions,Action::Create)->id=="c5");}
+}
+int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

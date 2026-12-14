@@ -9,6 +9,7 @@
 #include <set>
 #include <stdexcept>
 namespace mod::caseledger {
+constexpr uint64_t AskGraceMs=3000;   // after the question's time the game says `timeout` itself (the dialog normally does at the deadline)
 using cargo::InWorld; using cargo::OnPorter;
 bool arrivalOrderUnderWay(const std::vector<orders::Order>& current,uint64_t mission){
 #ifndef MUTANT_CASELEDGER_ARRIVE_STALE_ORDER
@@ -529,8 +530,8 @@ void Core::vanished(uint64_t slot,Local& l){
         en.opTag=send(q,Pending{});}
 }
 
-void Core::sendHello(const std::vector<cargo::Record>& rs){
-    Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;q.origin=cfg_.origin;q.generation=cfg_.generation;
+void Core::sendHello(const std::vector<cargo::Record>& rs,const std::string& answer){
+    Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;q.origin=cfg_.origin;q.generation=cfg_.generation;q.answer=answer;p.answer=answer;
     for(auto& r:rs){
         auto l=locals_.find(r.slot);
         // A unit of an order under way here is named by (mission, unit), exact.
@@ -553,7 +554,7 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
 #ifndef MUTANT_CASELEDGER_HELLO_UNBOUNDED
         if(q.held.size()>=HelloMax)break;
 #endif
-        q.held.push_back(h);p.held.push_back(slot);}
+        q.held.push_back(h);p.held.push_back(slot);p.copy.insert(slot);}
     q.prefer=cfg_.prefer;
 #ifdef MUTANT_CASELEDGER_ASIDE_BEFORE_ACK
     if(!cfg_.origin.empty())for(auto& [h,slot]:untagged)if(!h.gear){auto l=locals_.find(slot);if(l!=locals_.end())deleteLocal(slot,l->second);}   // the mutant: the copy goes before the server has stashed it
@@ -584,6 +585,19 @@ void Core::applyHello(const Pending& p,const HelloReply& h){
 #endif
         }else if(a.hasCase)map(slot,l->second,a.c.id,false);   // keep: the ledger agrees; adopt: his own, now in the ledger
     }
+    // The question: the copy's items wait (nothing is reported for them) until the answer; an answer, or another game's, ends it.
+    if(h.question.asked&&h.ok){
+        const bool again=question_.active;
+        question_.active=true;question_.have=h.question.have;question_.order=h.question.order;question_.merge=h.question.merge;
+        question_.deadline=now_+uint64_t(std::max<int64_t>(1,h.question.seconds))*1000;if(!again)question_.id=++askCount_;
+        askSlots_=p.copy;answerInFlight_=false;
+        if(!again)out_.log.push_back("joiner cargo: asked what to do with the host's copy ("+std::to_string(h.question.have)+" items; "+std::to_string(h.question.order)+" would be put aside for order, "+std::to_string(h.question.merge)+" for merge; "+std::to_string(h.question.seconds)+" s)");
+    }else if(question_.active){
+        question_=Question{};askSlots_.clear();answerInFlight_=false;
+        if(p.answer=="timeout"&&!aside)out_.notices.push_back("No answer in time: you keep the host's cargo copy");
+        else if(!h.decided.empty()&&p.answer!=h.decided&&!(h.decided=="timeout"))out_.notices.push_back("Your other game already chose for this save ("+h.decided+"); that choice stands");
+        answerWanted_.clear();answerSent_=p.answer;
+        out_.log.push_back("joiner cargo: the question is closed"+(p.answer.empty()?std::string():" (answer "+p.answer+")")+(h.decided.empty()?std::string():", decided: "+h.decided));}
     if(aside&&!h.batch.empty()){
         confirmBatch_=h.batch;confirmSent_=false;confirmAt_=0;
         out_.notices.push_back(std::to_string(aside)+(aside==1?" item":" items")+" of the host's cargo copy "+(aside==1?"was":"were")+" put aside, kept safe on the server");
@@ -644,7 +658,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
         catch(const std::exception&){}
         return;}
     if(pd.op==Op::Hello){
-        if(transient){helloSent_=false;helloAt_=now;return;}
+        if(transient){if(!pd.answer.empty()){answerInFlight_=false;answerAt_=now+cfg_.retryMs;}else{helloSent_=false;helloAt_=now;}return;}
         applyHello(pd,parseHello(status,text));return;   // a refusal (cargo off) ends the wait with nothing applied
     }
     if(transient){
@@ -1013,6 +1027,7 @@ Output Core::tick(const Tick& in){
     if(in.world)world_=in.world;
     if(load){
         out_.log.push_back("a load was detected ("+std::to_string(rs.size())+" records, another world or most with new handles): mappings dropped, hello follows");
+        question_=Question{};askSlots_.clear();answerWanted_.clear();answerInFlight_=false;   // a reload asks again (the server keeps the question) and repeats nothing
         locals_.clear();for(auto& [id,e]:cases_){e.slot=0;e.opTag=0;e.reserveTag=0;e.reserved=false;e.createdAt=0;e.movedAt=0;}
         expects_.clear();pending_.clear();out_.actions.clear();told_.clear();logTold_.clear();}
     bool start=!primed_||load;
@@ -1056,14 +1071,24 @@ Output Core::tick(const Tick& in){
     prevSlots_=cur;primed_=true;
     if(!confirmBatch_.empty()&&!confirmSent_&&now_>=confirmAt_){Request q;q.op=Op::Confirm;q.id=confirmBatch_;Pending p;p.op=Op::Confirm;send(q,p);confirmSent_=true;}
     if(restoreWanted_&&!helloPending_&&on_){restoreWanted_=false;Request q;q.op=Op::Restore;Pending p;p.op=Op::Restore;send(q,p);}
+    // The question's time is over without an answer: nobody could be asked; the server's fallback decides.
+#ifndef MUTANT_CASELEDGER_ASK_TIMEOUT_NONE
+    if(question_.active&&answerWanted_.empty()&&now_>=question_.deadline+AskGraceMs)answerWanted_="timeout";
+#endif
+    if(question_.active&&!answerWanted_.empty()&&!answerInFlight_&&!helloPending_&&now_>=answerAt_){sendHello(rs,answerWanted_);answerInFlight_=true;}
     if(helloPending_){
         if(!helloSent_&&(!helloAt_||now_-helloAt_>=cfg_.retryMs))sendHello(rs);
         // nothing else until the answer is applied
     }else if(on_){
         for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchUnit(slot,l);
         for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchGenerated(slot,l);
+#ifndef MUTANT_CASELEDGER_ASK_REPORTS
+        for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty()&&!askSlots_.count(slot))matchLedger(slot,l);
+        for(auto& [slot,l]:locals_)if(!askSlots_.count(slot))convergeLocal(slot,l);
+#else
         for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchLedger(slot,l);
         for(auto& [slot,l]:locals_)convergeLocal(slot,l);
+#endif
         convergeCases();
         storyUnits();
         lifeBatch();}

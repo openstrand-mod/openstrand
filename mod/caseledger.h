@@ -181,6 +181,13 @@ public:
     bool helloPending() const {return helloPending_;}
     // Asks the server to give the player's stashed items back (joiner cargo): sent at the next tick; the items come as cases on their back.
     void restore(){restoreWanted_=true;}
+    // The question of a joiner's first hello (joiner_cargo `ask`): open from the server's question to the answer or the end of its time. The
+    // copy's items are reported to the ledger by nothing while it is open. `deadline` is in the tick's clock (ms).
+    struct Question { bool active=false; unsigned have=0, order=0, merge=0; uint64_t deadline=0, id=0; };
+    const Question& question() const {return question_;}
+    // The player's answer: host (keep the copy), order, merge, or timeout (nobody could be asked). Sent at the next tick; the hello it rides
+    // on is answered by the server's action. A repeated answer is ignored once one is on its way.
+    void answer(const std::string& choice){if(question_.active&&answerWanted_.empty())answerWanted_=choice;}
     bool mirror(uint64_t slot) const;
     size_t mapped() const;
     const Config& config() const {return cfg_;}
@@ -204,10 +211,11 @@ private:
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
-    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
+    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; std::set<uint64_t> copy; std::string answer; };   // copy: the hello's untagged items (the host's cargo copy); answer: the joiner answer this hello carries
     struct Round {uint32_t next=0;uint64_t opens=0;uint32_t item=0;float amount=0;};
     std::map<std::string,Round> muleRounds_;std::map<std::string,uint64_t> fixDone_;std::set<std::string> fixSkipped_,fixAgain_;   // fix replacement: round -> the record replaced; MULEs and rounds already noted
     bool muleFeedKnown_=false;
+    Question question_;std::set<uint64_t> askSlots_;std::string answerWanted_,answerSent_;bool answerInFlight_=false;uint64_t answerAt_=0,askCount_=0;
     std::string confirmBatch_;bool confirmSent_=false,restoreWanted_=false;uint64_t confirmAt_=0;   // joiner cargo: the put-aside batch whose deletion the server is told of (resent until it answers)
     std::string worldId(const cargo::Record&) const;
     Config cfg_;
@@ -226,7 +234,7 @@ private:
     void deleteLocal(uint64_t slot,Local&);
     void map(uint64_t slot,Local&,const std::string& id,bool mirror);
     void loaded(const std::vector<cargo::Record>&);
-    void sendHello(const std::vector<cargo::Record>&);
+    void sendHello(const std::vector<cargo::Record>&,const std::string& answer=std::string());
     void applyHello(const Pending&,const HelloReply&);
     void giveRefused(int status,const std::string& text);
     bool claimExpect(uint64_t slot,Local&,const cargo::Record&);

@@ -411,7 +411,8 @@ private:
             std::string mode=joiner_.mode;
             if(mode=="ask"){const std::string pref=d.get("prefer").string();mode=pref=="host"||pref=="order"||pref=="merge"?pref:"ask";}
 #ifndef MUTANT_CASES_ASK_AUTO
-            if(mode=="ask")st.state="pending";else act(mode,mode);
+            if(mode=="ask"&&cand.empty())act("host","host");   // nothing could be put aside: there is nothing to ask
+            else if(mode=="ask")st.state="pending";else act(mode,mode);
 #else
             if(mode=="ask")act("order","order");else act(mode,mode);   // the mutant: the question is answered for the player
 #endif

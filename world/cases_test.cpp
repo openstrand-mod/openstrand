@@ -221,6 +221,8 @@ static void joinerAsk(){
      auto after=l.say("bob",joinHello(items(),"host-save","g1","","order"));CHECK(!asked(after)&&after.body.get("decided").string()=="timeout"&&l.s.stashedItems("bob")==0);}
     {Lab l;l.s.joiner(rule("ask","order","keep",30));l.say("bob",joinHello(items()));auto a=l.say("bob",joinHello(items(),"host-save","g1","","timeout"));CHECK(doOf(a)==V({"aside","aside","adopt"})&&l.s.stashedItems("bob")==2);}
     {Lab l;l.s.joiner(rule("ask","host"));l.say("bob",joinHello(items()));auto a=l.say("bob",joinHello(items(),"host-save","g1","","timeout"));CHECK(doOf(a)==V({"adopt","adopt","adopt"})&&l.s.stashedItems("bob")==0);}
+    // Nothing to put aside (only gear and units are held): nothing is asked.
+    {Lab l;l.s.joiner(rule("ask"));Item g(102);g.gear=true;Item u(103);u.tag="u7.1";auto a=l.say("bob",joinHello({g,u}));CHECK(!asked(a)&&l.s.firstSeen("bob","g1"));}
     // The pending question survives a server restart.
     {Lab l;l.s.joiner(rule("ask"));l.say("bob",joinHello(items()));cases::Store back;back.load(json::parse(l.s.save().dump()));back.joiner(rule("ask"));
      auto a=back.say("bob",joinHello(items()),l.now+1);CHECK(asked(a)&&back.stashedItems("bob")==0);}
