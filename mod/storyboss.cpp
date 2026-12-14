@@ -383,7 +383,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
             // (the glue gives it the finishing hit, and this game's story credits the defeat). A catcher's end is not a Defeated state:
             // the boss fight flag stays through the ending cutscene, so the owner only closes the fight.
 #ifndef MUTANT_STORYBOSS_CLOSE_NO_DEFEAT
-            if(s==bc::FightStatus::Closed&&frame_.have&&!isHumanKind(kind_)&&frame_.lifePercent>=0&&frame_.lifePercent<=Floor+FinishSlack)ownerDefeated_=true;
+            if(s==bc::FightStatus::Closed&&frame_.have&&!isHumanKind(kind_)&&frame_.lifePercent>=0&&frame_.lifePercent<=Floor+FinishSlack){ownerDefeated_=true;defeatQuietUntil_=now+DefeatQuietMs;}
 #endif
             static const char* why[]={"","","","full","no such fight","out of reach","busy","closed by owner","owner left","out of reach","left","no fights here"};
             const bool quiet=(s==bc::FightStatus::Full||s==bc::FightStatus::Far||s==bc::FightStatus::Released);
@@ -417,7 +417,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         if(st->phase==Phase::Defeated){
             applyMirrored(*st,l,now,true);
             resetAll(client,"owner defeated the story boss",true,now,true);
-            ownerDefeated_=true;
+            ownerDefeated_=true;defeatQuietUntil_=now+DefeatQuietMs;
             continue;
         }
         applyMirrored(*st,l,now,false);
@@ -659,9 +659,16 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
         }
     }
 #endif
-    // Active nearest-player hand-off with hysteresis (margin + hold time + cooldown).
+    // Active nearest-player hand-off with hysteresis (margin + hold time + cooldown). Not for the story catcher (110): each game's
+    // catcher hunts that game's own Sam, so its distance says nothing about the others' (live 2026-12-14: three owners in a
+    // minute); its ownership moves only when the owner dies (the hand-off above) or leaves (the visitors' election).
 #ifndef MUTANT_STORYBOSS_NO_HANDOFF
-    if(l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
+#ifndef MUTANT_STORYBOSS_CATCHER_HANDOFF
+    const bool distanceHandOff=kind_!=bc::StoryBossCatcher;
+#else
+    const bool distanceHandOff=true;
+#endif
+    if(distanceHandOff&&l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
         uint64_t bestId=0;double bestD=1e18;
         for(auto& [id,v]:visitors_){
             if(!v.alive||v.distance<0||now>v.lastHeardAt+VisitorFreshMs)continue;
@@ -755,6 +762,9 @@ void StoryBoss::idleTick(const Local& l,bc::Client& client,uint64_t now){
         becomeOwner(l,client,now,"hand-off successor");
         return;
     }
+#ifndef MUTANT_STORYBOSS_DEFEAT_REELECT
+    if(now<defeatQuietUntil_)return;   // the owner's boss was defeated: this game's own is being finished, not fought anew
+#endif
     // Look for an active offer of the SAME story boss kind.
     const bc::Offer* best=nullptr;
     auto offers=client.fightOffers(now);

@@ -51,6 +51,10 @@ constexpr uint64_t ElectionBaseMs=200,ElectionMaxMs=1500;
 constexpr double HandOffMarginMetres=15.0;
 constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
 constexpr uint64_t RejoinQuietMs=3000;
+// After the owner's boss was defeated (a Defeated state, or a catcher closed at the floor), this game takes and hosts no fight
+// for this long: its own boss is being finished by the glue (BOSSMIRROR) and must not be elected as a new fight meanwhile
+// (live 2026-12-14: a visitor elected itself owner of a catcher that was dying). A boss still here after it is fought again.
+constexpr uint64_t DefeatQuietMs=10000;
 constexpr uint64_t BossStartGraceMs=30000;
 // While in a fight (owner or visitor), a look that does not see it (BossBattle off without AfterBeatBoss, or the boss not
 // read) is taken as a misread for this long before the fight is left: one bad read never drops a shared fight.
@@ -344,7 +348,7 @@ private:
     uint64_t reportAt_=0,lastMirrorAt_=0;
     bool mirroredOnce_=false;
     std::optional<State> pendingMirror_;
-    bool lifeOwned_=false,ownerDefeated_=false;
+    bool lifeOwned_=false,ownerDefeated_=false;uint64_t defeatQuietUntil_=0;   // defeatQuietUntil_: DefeatQuietMs after the owner's defeat
     OwnerFrame frame_;
     uint32_t hitSeq_=0;
     std::vector<std::pair<Hit,uint64_t>> ring_;   // the last HitsMax hits and when they were landed

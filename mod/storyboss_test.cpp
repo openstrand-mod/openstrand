@@ -372,6 +372,28 @@ static void catcherFinish(){
     h.run(2500);v3.game.hit(0,99.f);h.run(2000);CHECK(o3.game.finishes==0);
 }
 
+// The story catcher's ownership: no distance hand-off (each game's catcher hunts its own Sam), still a hand-off when the owner
+// dies; and after the owner's catcher is defeated, a visitor whose own catcher is still being finished elects nothing for
+// DefeatQuietMs (then a boss that is still there is fought again).
+static void catcherOwnership(){
+    Sim s;auto& a=s.add(1,{5,0,0});auto& b=s.add(2,{12,0,0});s.run(1000);
+    for(auto* p:{&a,&b}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);}
+    s.run(2500);CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined());
+    s.run(storyboss::HandOffCooldownMs+500);
+    a.at={60,0,0};b.at={2,0,0};s.run(6000);
+    CHECK(a.boss->role()==storyboss::Role::Owner&&a.boss->counters().handOffsSent==0&&b.boss->joined());
+    a.game.dead=true;s.run(2000);
+    CHECK(b.boss->role()==storyboss::Role::Owner&&b.boss->counters().handOffsTaken>=1);
+    // the quiet after a defeat
+    Sim u;auto& o=u.add(10,{3,0,0});auto& v=u.add(11,{12,0,0});u.run(1000);
+    o.game.setBossPos({0,0,0});o.game.start(bc::StoryBossCatcher,1,true,false);v.game.setBossPos({0,0,0});v.game.start(bc::StoryBossCatcher,1,true,false);
+    u.run(2500);o.game.hit(0,10.f);u.run(1500);v.game.hit(0,89.95f);u.run(2500);
+    CHECK(o.game.finishes==1);
+    u.run(1500);CHECK(v.boss->takeOwnerDefeated());
+    u.run(4000);CHECK(v.boss->role()==storyboss::Role::None);   // its own catcher is still here: not elected
+    u.run(storyboss::DefeatQuietMs);CHECK(v.boss->role()!=storyboss::Role::None);   // still here after the quiet: fought again
+}
+
 // group_boss_replays: two players who each started the same Boss Battle replay (the whale) in their own game share it
 // as a story boss (owner and visitor, one life); a player with the option off still leaves his replay alone.
 static void replaysOptedIn(){
@@ -995,6 +1017,7 @@ static void catchFeedConsumer(){
 }
 
 int main(){
+    catcherOwnership();
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
