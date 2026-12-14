@@ -800,6 +800,17 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);}
 #endif
     if(c.where=="ground"){
+        // The porter takes what lies by them. A copy that left the ground while the porter is far from where the case lies was moved
+        // by the game itself (this game's MULEs carry off a copy of a case the camp's other game shows, live ms4: into a MULE post,
+        // carrier 9): it is not this porter's take, which the server would refuse as far. It is left as the game has it, said once.
+#ifndef MUTANT_CASELEDGER_TAKE_FAR_REPORTED
+        const bool byPorter=porterKnown_&&dist(c.at,porter_)<=cfg_.nearRange;
+#else
+        const bool byPorter=true;
+#endif
+        if(!byPorter&&(stored(l.where)||l.where==OnPorter)){
+            if(logTold_.insert("away"+c.id).second)out_.log.push_back("case "+c.id+": this game's copy left the ground ("+(stored(l.where)?"into storage":"onto the porter")+") while the porter is "+std::to_string(int(porterKnown_?dist(c.at,porter_):-1))+" m from where the case lies: not reported as a take");
+            return;}
         if(stored(l.where)&&menu_!=Menu::Open&&now_>=en.retryAt){
             Request q=base(Op::Take,en);en.opTag=send(q,Pending{});return;}
         if(l.where==OnPorter){
