@@ -1,8 +1,10 @@
 # Joiner cargo and cargo without a GUID
 
-Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: Planned
-(2026-12-13). No code is changed by this document. It covers two gaps in the [case ledger](case-ledger.md): cargo that a
-joining player gets twice, and ground items that have no stable key.
+Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: the joiner part
+(the marker, the stash, the four rules, the question, the way back) is built and not yet run in a game (2026-12-14);
+the ground items without a GUID are planned and not built. See [Joiner cargo](../reference/features/joiner-cargo.md) for
+what is built. The document covers two gaps in the [case ledger](case-ledger.md): cargo that a joining player gets twice,
+and ground items that have no stable key.
 
 - [Summary](#summary)
 - [How the duplicate arises today](#how-the-duplicate-arises-today)
@@ -219,6 +221,22 @@ the host's own ground drops from a solo session should be shared at all is an ow
 
 The RE atlas tools (`kit/re/code.py`, `re.py`) hold no cargo-specific entries; the cargo facts are in
 `state/death-stranding/re/subsystem-cargo.md`. No new addresses are given here.
+
+## What was built (2026-12-14)
+
+The owner chose `ask` as the default and the fallback `host`. The built behaviour is in
+[the feature reference](../reference/features/joiner-cargo.md). Where it differs from the text above:
+
+- The generation id is the take's host-save fingerprint (the save's crc32 and size), which the launcher gives the mod
+  as `joiner_generation` only while the playthrough is still the host's copy. A later join with the player's own save
+  sends nothing and is never marked.
+- `merge` puts aside the copies that match a case the ledger holds for another account (porter or storage, same item,
+  condition within 0.001), each case once. It does not look at the host's own holdings beyond that.
+- A question that has nothing to put aside is not asked; the rule acts as `host`.
+- Every answer is saved on the server before it is sent, and the game deletes only after it has applied the answer and
+  confirmed the batch to the server (`confirm`); a lost answer deletes nothing and is replayed on the next hello.
+- Not built: ground items without a GUID and the `save_ground_cargo` rule. The launcher has no restore button; the way
+  back is the key F9 in the game.
 
 ## Settings and defaults (owner decisions)
 

@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 30 | 50 | 0 | 80 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 29 | 18 | 82 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 73 | 79 | 18 | 213 |
+| All | 43 | 73 | 80 | 18 | 214 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -260,6 +260,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="group-enemy-perceive"></a>Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet) | Both | Experimental (stage 1: noticed, not yet aimed at) | 2026-12-13 | [record](docs/VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | <a id="remote-delivery"></a>Delivering an order's cargo in the game that owns the order, with no terminal | Both | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#remote-delivery-through-the-terminal-chain) |
 | <a id="shelf-move-hook"></a>A veto on the cargo menu's move for shelves the case ledger controls | Both | In development | — | [record](docs/VERIFICATION.md#cargo-menu-private-locker-veto) |
+| <a id="joiner-cargo"></a>The host's cargo in a joining player's game: put aside, asked, given back (`joiner_origin`, `joiner_cargo`, `joiner_restore_key`; rules `joiner_cargo`, `joiner_cargo_fallback`, `joiner_cargo_gear`, `joiner_cargo_timeout_seconds`) | Both | In development | — | [reference](docs/reference/features/joiner-cargo.md) |
 | <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
 | <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | Foundation | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
 | <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | Foundation | In development | — | [reference](docs/reference/features/server-directory.md) |

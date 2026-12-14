@@ -285,6 +285,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `keep_own_look` | bool | true | The player's own look (glasses, cap, suit colour, worn head items) is remembered and put back once after a start from another player's save | [doc](features/own-look.md) |
 | `look_player` | int | 0 | The Steam account that plays, from the launcher; names the file the look is remembered in; 0: one file for this game; needs `keep_own_look` | [doc](features/own-look.md) |
 | `look_from_other` | bool | false | The launcher says this start loads another player's save (the host's, as taken); needs `keep_own_look` | [doc](features/own-look.md) |
+| `joiner_origin` | string | none | `host-save`: the launcher says this start loads the host's save as taken (first join); needs `joiner_generation` | [doc](features/joiner-cargo.md) |
+| `joiner_generation` | string | none | The host save's id (1 to 64 of letters, digits, `.`, `_`, `:`, `-`); with `joiner_origin`, both or neither | [doc](features/joiner-cargo.md) |
+| `joiner_cargo` | string | `ask` | The player's standing answer to the joiner question: `ask`, `host`, `order`, `merge` | [doc](features/joiner-cargo.md) |
+| `joiner_restore_key` | int | 120 (F9) with `case_ledger`, else 0| Virtual-key code that gives back the items put aside at the join; 0 turns it off; needs `case_ledger` | [doc](features/joiner-cargo.md) |
 | `status_key` | int | 116 (F5) | Virtual-key code that opens the status screen and turns its pages; 0: no key; needs `status_screen` | [doc](features/status-screen.md) |
 | `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
@@ -445,6 +449,7 @@ Values and combinations:
 - `enemy_separate requires group_enemy_authority`
 - `look_player requires keep_own_look`
 - `look_from_other requires keep_own_look`
+- `joiner_origin` and `joiner_generation` come together; `joiner_restore_key requires case_ledger`
 - `look_player must be a Steam account number`
 - `status_key must be a virtual-key code 0..254 (0: off)`
 - `status_key is a key co-op or the game already uses`

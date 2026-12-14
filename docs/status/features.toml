@@ -2929,3 +2929,18 @@ task = "Two copies verified steps, foley and voice per sender, echo prevention a
 test = "Setup: two games in one group within 20 m. Do: one player walks, runs, picks up cargo and shouts; the other watches and listens. Expect: footsteps and gear sounds come from the walking body's feet and back (no UI, music or radio sounds), their voice plays from their head, and a pause or cutscene on either side stops what plays."
 needs = "two-pcs"
 focus = false
+
+[[feature]]
+id = "joiner-cargo"
+name = "The host's cargo in a joining player's game: put aside, asked, given back"
+pillar = "both"
+area = "orders"
+focus = false
+keys = ["joiner_origin", "joiner_cargo", "joiner_restore_key"]
+rules = ["joiner_cargo", "joiner_cargo_fallback", "joiner_cargo_gear", "joiner_cargo_timeout_seconds"]
+status = "In development"
+record = "docs/reference/features/joiner-cargo.md"
+next = "live-test"
+task = "Run `dskit smoke joinercargo` with two games: the joiner's first join from the host's save, each answer of the question, the timeout, and F9 giving the items back."
+test = "Setup: two group-play copies on one loopback server with the rule joiner_cargo=ask; the host's save carries loose crates. Do: the joiner starts from the host's save for the first time, the in-game question appears, the player picks Story cargo only; later presses F9. Expect: the copies are put aside and the server stash holds them; no duplicates in the group; a second join asks nothing; F9 gives the items back with their condition and amount."
+needs = "two-pcs"
