@@ -36,13 +36,17 @@ Setup (OpenStrand-Setup.exe and its scripts)
   Adapted from the MDK2 co-op Setup (https://github.com/TommoDotCommo/mdk2-coop), MIT licence, the same author.
 
 Stranded Together (code and designs ported or adapted; story data tables)
-  https://github.com/TrollTaylor/stranded-together, by TrollTaylor, pinned at commit 937adbe (release v1.0.5).
+  https://github.com/TrollTaylor/stranded-together, by TrollTaylor, taken at commits 937adbe (release v1.0.5) and
+  781ee2a (release v1.0.9).
   The repository has no licence file. Used with permission of the author, TrollTaylor.
-  Areas: the shared story boss copy and its hit relay, the catcher finish, camp ownership rules, frozen enemy
-  copies, shot replay and hostile damage rules, the cutscene state, follow, fact mirror and mission step stream, mission event timers, order gate and order
-  hide, title flow, subtitle and difficulty rules, area change, remote delivery and the cargo menu move rules, other
-  players' outfit looks, player collision, the passenger camera and save guard, Steam achievements, the launcher crash
-  card and the story data tables (data/story). Game addresses and layouts they found are marked in mod/game_offsets.md.
+  Areas: character choice (the character table, the body fitting and the animate hook that poses the bodies), the
+  shared story boss copy and its hit relay, the catcher finish, camp ownership rules, frozen enemy copies, MULE and
+  gazer health sharing and the spacing of MULE copies, shot replay and hostile damage rules, the cutscene state,
+  follow, fact mirror and mission step stream, mission event timers, order gate and order hide, title flow, subtitle
+  and difficulty rules, area change, remote delivery and the cargo menu move rules, other players' outfit looks and
+  your own look kept across a start from another player's save, player collision, the passenger camera and save
+  guard, Steam achievements, the Steam sign-in guard, the launcher crash card and the story data tables
+  (data/story). Game addresses and layouts they found are marked in mod/game_offsets.md.
   Their launcher code, from which the crash card rules and log collection were taken, is itself adapted from
   Diamond Dogs Together (https://github.com/TrollTaylor/diamond-dogs-together, same author), which supplies their launcher
   and network base. CREDITS.md lists every item with its source file.
