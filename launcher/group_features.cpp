@@ -159,6 +159,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     }
     {auto k=strand::iniGet(ini,"launcher","my_character");   // kept as saved: an unknown or unavailable key is told when it is used
      if(!k.empty()&&k.size()<=64&&k.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos)c.myCharacter=k;}
+    {auto j=strand::iniGet(ini,"launcher","joiner_cargo");if(j=="host"||j=="order"||j=="merge")c.joinerCargo=j;}   // anything else asks
     c.showCharacters=strand::iniGet(ini,"launcher","show_characters")!="0";   // on by default: absent is on
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
     if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
@@ -179,7 +180,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
-    pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});
+    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
@@ -247,6 +248,18 @@ std::string ownLookConfig(const Session& s) {
     out+=",\"look_from_other\":true";   // the mutant: every start is told it loaded another player's save
 #endif
     return out;
+}
+std::string joinerConfig(const Session& s) {
+    std::string out;
+#ifndef MUTANT_JOINER_PREFER_DROPPED
+    if(s.group!=Group::None&&s.choices.joinerCargo!="ask")out=",\"joiner_cargo\":\""+s.choices.joinerCargo+"\"";
+#endif
+#ifndef MUTANT_JOINER_ORIGIN_ALWAYS
+    if(s.hostGeneration.empty()||s.group==Group::None)return out;
+#else
+    if(s.group==Group::None)return out;
+#endif
+    return out+",\"joiner_origin\":\"host-save\",\"joiner_generation\":\""+s.hostGeneration+"\"";
 }
 std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED

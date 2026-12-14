@@ -754,6 +754,16 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   Optional `where` (default `porter`) and `carrier` describe vehicle/cart/shelf records too. Untagged storage
   matches the same place and carrier. A kept stored case retains its place and carrier.
   Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
+  Joiner cargo ([feature](features/joiner-cargo.md)): the request may add `origin` (`host-save`), `generation` (1 to 64
+  characters of `A-Za-z0-9._:-`), `prefer` (`host`, `order`, `merge`: the player's standing answer, used under the rule
+  `ask`), `answer` (`host`, `order`, `merge` or `timeout`, answering an open question) and, per held item, `amount` and
+  `gear`. Only the first hello of a generation with an origin can put items aside. An answer then carries `first`,
+  `do:"aside"` for an item put into the caller's stash (only untagged `adopt` items; the stash is saved before the answer
+  is sent), `batch` and `aside` (the count). Under the rule `ask` with something to put aside, the answer carries
+  `question:{"have":N,"order":N,"merge":N,"seconds":N}` instead and puts nothing aside until an `answer`; `decided` names
+  the outcome once there is one. `{"op":"confirm","batch":"s1"}` says the game deleted that batch (restore needs it);
+  `{"op":"restore"}` makes the caller's confirmed batches into `porter` cases with their condition and amount and answers
+  `{"restored":N}`. Rules: `joiner_cargo`, `joiner_cargo_fallback`, `joiner_cargo_gear`, `joiner_cargo_timeout_seconds`.
 - `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R` returns `format:1`, `on:true`, numeric `version`, `full`,
   `more`, `wait_ms`, `cases`, `removed`, and `mules`. The complete MULE round metadata is included on every page:
   `[{"uuid":"...","round":1,"restock_in":7200}]`; the duration is remaining server seconds, independent of radius. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area

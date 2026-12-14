@@ -257,7 +257,7 @@ std::string config(const Session& s) {
 #endif
                 +",\"strand_token\":\""+s.noticeToken+"\"")
 #endif
-            +groupFeaturesConfig(s)+groupChoicesConfig(s)+characterConfig(s)+statusScreenConfig(s)+ownLookConfig(s)+routeKey(s)+jobs::configKeys(s)
+            +groupFeaturesConfig(s)+groupChoicesConfig(s)+characterConfig(s)+statusScreenConfig(s)+ownLookConfig(s)+joinerConfig(s)+routeKey(s)+jobs::configKeys(s)
 #ifndef MUTANT_JOB_TOKEN_OPTIN
             +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)+",\"job_token\":\""+s.jobToken+"\"":std::string())
 #else

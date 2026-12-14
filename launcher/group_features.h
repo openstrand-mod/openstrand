@@ -42,6 +42,10 @@ struct GroupChoices {
     // (common/characters.h) as saved; an unknown, not offered or not allowed key is sent as Sam (resolveCharacter). Personal: never set
     // by the host's play style. show_characters: see the others as the characters they chose; off draws everybody as Sam.
     std::string myCharacter="sam";bool showCharacters=true;
+    // Joiner cargo (docs/design/joiner-cargo.md): the player's standing answer to the server's question about the host's cargo in their game
+    // when the server's rule is `ask`: ask (the question is shown in the game), host (keep the copy), order (story cargo and gear only) or
+    // merge (put aside what the host already carries). Personal; written to the mod only when it is not ask.
+    std::string joinerCargo="ask";
 };
 // One of the features above: its launcher.ini key (also its key in the mod's configuration), its field and whether it is on
 // until the player turns it off.
@@ -83,6 +87,8 @@ std::string statusScreenConfig(const Session&);
 // The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
 // when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.
 std::string ownLookConfig(const Session&);
+// "joiner_origin":"host-save" and "joiner_generation" when this start loads the host's save as taken (Session::hostGeneration); else nothing.
+std::string joinerConfig(const Session&);
 // What a saved character pick comes to for a server: `key` is what is written (Sam: nothing is), `note` says why a pick was not kept
 // ("" when it was). `serverRule` is the server's rule `characters` as its answer gave it ("" is all).
 struct CharacterPick {std::string key="sam";std::string note;};

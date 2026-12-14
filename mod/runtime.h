@@ -2053,6 +2053,7 @@ struct Runtime final {
     std::map<uint64_t,bool> earlyGoals;   // an order's destination as last read: one place (true) or several
     void tickEarlyFinish(uint64_t now);
     // story_dialogs (storydialog.h): the decision dialogs, from the game's own common dialogue; game thread only.
+    mod::joinerask::Asker joinerAsker;bool joinerRestoreDown=false;   // the joiner's question (joinerask.h) rides the story dialogs; the restore key's last state
     mod::storydialog::Dialogs storyDialogs;std::unique_ptr<mod::storydialog::Port> storyDialogPort;bool storyDialogsRefused=false;uint64_t storyDialogsRetry=0;
     void driveStoryDialogs(const std::vector<mod::storydialog::Want>&,uint64_t now);
     void shutdownStoryDialogs();

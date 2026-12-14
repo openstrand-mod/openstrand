@@ -228,6 +228,11 @@ int main() {
       assert(refused(withKeys(o,"\"keep_own_look\":1")));assert(refused(withKeys(o,"\"look_player\":\"7\"")));assert(refused(withKeys(o,"\"look_player\":4294967296")));
       assert(refused(withKeys(o,"\"keep_own_look\":false,\"look_from_other\":true")));assert(refused(withKeys(o,"\"keep_own_look\":false,\"look_player\":5")));   // facts without the feature
       assert(!mod::parseConfig(withKeys(o,"\"keep_own_look\":false,\"look_from_other\":false")).lookFromOther);}
+     // Joiner cargo: the launcher's origin and generation (both or neither) and the player's standing answer.
+     {const auto k=mod::parseConfig(o);assert(k.joinerOrigin.empty()&&k.joinerGeneration.empty()&&k.joinerCargo=="ask");
+      const auto j=mod::parseConfig(withKeys(o,"\"joiner_origin\":\"host-save\",\"joiner_generation\":\"1a2b3c4d-244349\",\"joiner_cargo\":\"order\""));assert(j.joinerOrigin=="host-save"&&j.joinerGeneration=="1a2b3c4d-244349"&&j.joinerCargo=="order");
+      assert(refused(withKeys(o,"\"joiner_origin\":\"host-save\"")));assert(refused(withKeys(o,"\"joiner_generation\":\"g1\"")));assert(refused(withKeys(o,"\"joiner_origin\":\"mine\",\"joiner_generation\":\"g1\"")));
+      assert(refused(withKeys(o,"\"joiner_origin\":\"host-save\",\"joiner_generation\":\"a b\"")));assert(refused(withKeys(o,"\"joiner_cargo\":\"all\"")));}
      // The group story display (storypanel.h): off by default; group play; F4 held unless another key is chosen, never one this game or co-op uses.
      {assert(!mod::parseConfig(relayed).storyPanel&&mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanel);
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanelKey==0x73);
@@ -385,6 +390,8 @@ int main() {
       assert(mod::parseConfig(withKeys(token,"\"group_cargo\":true")).caseLedger&&!mod::parseConfig(withKeys(token,"\"group_cargo\":true,\"case_ledger\":false")).caseLedger);
       assert(!mod::parseConfig(online).caseLedger&&!mod::parseConfig(game).caseLedger&&!mod::parseConfig(withKeys(online,"\"case_ledger\":false")).caseLedger);
       assert(refused(withKeys(online,"\"case_ledger\":true"))&&refused(withKeys(game,"\"case_ledger\":true"))&&refused(withKeys(token,"\"case_ledger\":1")));
+      assert(mod::parseConfig(token).joinerRestoreKey==0x78&&mod::parseConfig(withKeys(token,"\"joiner_restore_key\":0")).joinerRestoreKey==0&&mod::parseConfig(withKeys(token,"\"joiner_restore_key\":121")).joinerRestoreKey==121);
+      assert(mod::parseConfig(online).joinerRestoreKey==0&&refused(withKeys(online,"\"joiner_restore_key\":121")));assert(refused(withKeys(token,"\"joiner_restore_key\":255")));assert(refused(withKeys(token,"\"joiner_restore_key\":118")));   // no ledger, out of range, the debug menu's key
       // Generated lost cargo through the ledger: on with it, its own switch, true needs the ledger.
       assert(mod::parseConfig(token).shareWorldCargo&&!mod::parseConfig(withKeys(token,"\"share_world_cargo\":false")).shareWorldCargo&&mod::parseConfig(withKeys(token,"\"share_world_cargo\":true")).shareWorldCargo);
       assert(!mod::parseConfig(withKeys(token,"\"case_ledger\":false")).shareWorldCargo&&!mod::parseConfig(online).shareWorldCargo&&!mod::parseConfig(game).shareWorldCargo);

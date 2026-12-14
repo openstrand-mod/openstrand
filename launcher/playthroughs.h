@@ -134,6 +134,10 @@ public:
     // the one kept at the take): nothing of the player's own is saved over it. The mod then puts the player's own look back after the
     // game loads it (the host's save carries the host's colours and worn items).
     bool stillHostCopy(const std::string& id,uint32_t account) const;
+    // The id of the host save this playthrough's save for that account still is ("" when it is not the host's as taken any more, or none was
+    // taken): the take's fingerprint, which names that exact host save. The game's first hello carries it (joiner cargo,
+    // docs/design/joiner-cargo.md), so the server puts the host's cargo copy aside once per account and host save.
+    std::string hostGeneration(const std::string& id,uint32_t account) const;
     // Puts back the set the last takeHostSave replaced (the set now in place goes to history). False: nothing to undo.
     bool undo(const std::string& id,uint32_t account);
     std::vector<HistoryEntry> history(const std::string& id) const;   // newest first

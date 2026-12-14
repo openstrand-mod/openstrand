@@ -966,6 +966,22 @@ int main(int argc,char** argv) {
                 s.lookFromOther=true;{const auto m=mod::parseConfig(launcher::config(s));require_exit_msg(m.keepOwnLook&&m.lookPlayer==76561&&m.lookFromOther,"a start from another player's save is told to the mod");}
                 s.choices.keepOwnLook=false;
                 {const auto t=launcher::config(s);require_exit_msg(t.find("\"keep_own_look\":false")!=std::string::npos&&!mod::parseConfig(t).keepOwnLook&&t.find("look_")==std::string::npos,"turned off, it reaches the mod and nothing else about the look is written");}}}
+        {   // Joiner cargo: the host save's id reaches the mod, as origin and generation, only in group play and only when this start loads the host's save as taken.
+            for(auto mode:{0,1,2}){
+                launcher::Session s;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";
+                if(mode>=1)s.group=mode==1?Group::Host:Group::Join;
+                {const auto t=launcher::config(s);const auto m=mod::parseConfig(t);require_exit_msg(m.joinerOrigin.empty()&&m.joinerGeneration.empty()&&t.find("joiner_")==std::string::npos,"an own save says nothing of a host save");}
+                s.hostGeneration="1a2b3c4d-244349";
+                const auto t=launcher::config(s);const auto m=mod::parseConfig(t);
+                if(mode==0)require_exit_msg(t.find("joiner_")==std::string::npos,"a solo start never says it");
+                else require_exit_msg(m.joinerOrigin=="host-save"&&m.joinerGeneration=="1a2b3c4d-244349","a start from the host's save names its origin and the host save");
+                // The player's standing answer: written only when it is not `ask`, in group play, with or without a host save.
+                s.hostGeneration.clear();
+                for(const char* pick:{"host","order","merge"}){s.choices.joinerCargo=pick;const auto u=launcher::config(s);const auto n=mod::parseConfig(u);
+                    require_exit_msg(mode==0?u.find("joiner_cargo")==std::string::npos:(n.joinerCargo==pick&&n.joinerOrigin.empty()),"the player's standing answer to the joiner question reaches the mod in group play only");}
+                s.choices.joinerCargo="ask";require_exit_msg(launcher::config(s).find("joiner_cargo")==std::string::npos,"asking is the default and is not written");}
+            {std::string ini;GroupChoices set;set.joinerCargo="order";for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
+             require_exit_msg(launcher::groupChoicesFromIni(ini).joinerCargo=="order"&&launcher::groupChoicesFromIni(launcher::strand::iniSet(ini,"launcher","joiner_cargo","everything")).joinerCargo=="ask"&&launcher::groupChoicesFromIni("").joinerCargo=="ask","the standing answer is kept in launcher.ini; a value that is not one of them asks");}}
         {   // a solo config never gets them
             launcher::Session solo;for(auto& e:launcher::extras())solo.choices.*e.field=true;launcher::Session plain;
             require_exit_msg(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");}

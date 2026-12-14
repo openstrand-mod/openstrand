@@ -60,6 +60,8 @@ struct Session {
     // The player's own look (the mod's keep_own_look): the Steam account that plays (0: not known) and whether this start loads another
     // player's save, the host's as taken and not saved over (playthroughs.h stillHostCopy). Set at the start, once the save to load is chosen.
     uint32_t account=0;bool lookFromOther=false;
+    // Joiner cargo (docs/design/joiner-cargo.md): the id of the host save this start loads as taken ("" when the save is the player's own, playthroughs.h hostGeneration); the mod's hello says it.
+    std::string hostGeneration;
     std::string jobToken;
     bool playJobs=false; // queue opt-in; read/run token, never publishing permission
     std::string queuedJob,queuedJobServer,queuedJobMode,queuedJobDamage,jobRulesServer,jobActions,jobHostileDamage;   // queuedJobDamage: the hostile_damage the player opted in to; jobHostileDamage: the server's now

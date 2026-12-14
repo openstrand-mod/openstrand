@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 80 | 0 | 0 | 0 | 0 | 80 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 3 | 12 | 6 | 1 | 76 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 145 | 3 | 12 | 6 | 2 | 168 |
+| All | 146 | 3 | 12 | 6 | 2 | 169 |
 
 ## New — please test
 
@@ -394,6 +394,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Order 14 completed with all four ledger units delivered, then autosaved with no remaining order cargo and all six save-gate lists empty. Repeat with another order.
 - **A veto on the cargo menu's move for shelves the case ledger controls** (id `shelf-move-hook`): In development; needs the game. [status](../STATUS.md#shelf-move-hook) · [record](VERIFICATION.md#cargo-menu-private-locker-veto)
   - Task: Verify the allowed private-locker store with the exact cargo and action focus, then the MULE-post move. The native private-locker veto left the tracked case and its ledger holder unchanged in two copies.
+- **The host's cargo in a joining player's game: put aside, asked, given back (`joiner_origin`, `joiner_cargo`, `joiner_restore_key`; rules `joiner_cargo`, `joiner_cargo_fallback`, `joiner_cargo_gear`, `joiner_cargo_timeout_seconds`)** (id `joiner-cargo`): In development; needs two PCs. [status](../STATUS.md#joiner-cargo) · [reference](reference/features/joiner-cargo.md)
+  - Task: Run `dskit smoke joinercargo` with two games: the joiner's first join from the host's save, each answer of the question, the timeout, and F9 giving the items back.
 - **Live web map and dashboard** (id `web-dashboard`): In development; needs the game. [status](../STATUS.md#web-dashboard) · [record](VERIFICATION.md#live-web-map-and-dashboard)
   - Task: Open the dashboard in a browser while real games play on the server and check players, structures and events render; map numeric areas to named regions (unknown).
 - **Many players using the group features at once (`make -C world swarm-test`)** (id `swarm`): In development; needs two PCs. [status](../STATUS.md#swarm) · [record](VERIFICATION.md#many-players-using-the-group-features-at-once)

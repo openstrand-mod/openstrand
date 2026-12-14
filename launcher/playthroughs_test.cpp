@@ -492,6 +492,11 @@ static void host_saves() {
      testsup::write_file(w.tree()/"1001"/"autosave1"/"checkpoint.dat",save(11,2));CHECK(!s.stillHostCopy(A,1001));   // a second save beside it: the player has saved
      fs::remove_all(w.tree()/"1001"/"autosave1");CHECK(s.stillHostCopy(A,1001));
      Store reopened(w.cfg());reopened.open();CHECK(reopened.stillHostCopy(A,1001));}   // known from the index, not only from memory
+    // the host save's id the game's first hello carries: the take's fingerprint, only while the save is still the host's as taken
+    {const auto fp=fingerprint(host);CHECK(!fp.empty()&&s.hostGeneration(A,1001)==fp&&s.hostGeneration(A,2002).empty()&&s.hostGeneration(A,0).empty()&&s.hostGeneration("p-ffffffffffff",1001).empty());
+     auto asTaken=get(w.tree()/"1001"/"manualsave0"/"checkpoint.dat");
+     testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(31,21));CHECK(s.hostGeneration(A,1001).empty());   // played on: the save is the player's own now
+     testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",asTaken);CHECK(s.hostGeneration(A,1001)==fp);}
     // undo: the set before comes back, the one in place goes to history
     CHECK(s.undo(A,1001));
     tree=files(w.tree(),false);CHECK(tree.size()==2&&tree["1001/manualsave0/checkpoint.dat"]==save(31,21)&&s.history(A).size()==2);
