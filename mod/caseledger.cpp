@@ -161,15 +161,16 @@ HelloReply parseHello(int status,const std::string& text){
         if(d.get("format").integer()!=1)return h;
         for(auto& v:d.get("answers").items()){
             HelloAnswer a;a.index=int(v.get("i").integer(-1));a.action=v.get("do").string();a.hasCase=readCase(v.get("case"),a.c);
-            if(a.index>=0&&(a.action=="keep"||a.action=="remove"||a.action=="adopt"))h.answers.push_back(std::move(a));}
-        h.ok=true;h.first=d.get("first").boolean();
+            if(a.index>=0&&(a.action=="keep"||a.action=="remove"||a.action=="adopt"||a.action=="aside"))h.answers.push_back(std::move(a));}
+        h.ok=true;h.first=d.get("first").boolean();h.batch=d.get("batch").string();h.decided=d.get("decided").string();h.aside=unsigned(d.get("aside").integer(0));
+        if(d.get("question").isObject()){auto& q=h.question;auto v=d.get("question");q.asked=true;q.have=unsigned(v.get("have").integer(0));q.order=unsigned(v.get("order").integer(0));q.merge=unsigned(v.get("merge").integer(0));q.seconds=v.get("seconds").integer(0);}
     }catch(const std::exception&){h=HelloReply{};}
     return h;
 }
 const char* opName(Op o){
     switch(o){case Op::Hello:return "hello";case Op::Make:return "make";case Op::Reserve:return "reserve";case Op::Release:return "release";
               case Op::Take:return "take";case Op::Put:return "put";case Op::Give:return "give";case Op::Deliver:return "deliver";
-              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";case Op::Fix:return "fix";}
+              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";case Op::Fix:return "fix";case Op::Confirm:return "confirm";case Op::Restore:return "restore";}
     return "";
 }
 std::string body(const Request& q){
@@ -179,10 +180,14 @@ std::string body(const Request& q){
         json::Value held=json::Value::array();
         for(auto& h:q.held){json::Value o=json::Value::object();if(!h.tag.empty())o.set("tag",h.tag);o.set("hash",int64_t(h.hash));o.set("life",lifeArray(h.life));if(h.amount>0)o.set("amount",double(h.amount));if(h.gear)o.set("gear",true);if(h.where!="porter")o.set("where",h.where);if(!h.carrier.empty())o.set("carrier",h.carrier);held.push(o);}
         v.set("held",held);
+        if(!q.prefer.empty()&&q.prefer!="ask")v.set("prefer",q.prefer);
+        if(!q.answer.empty())v.set("answer",q.answer);
 #ifndef MUTANT_CASELEDGER_ORIGIN_DROPPED
         if(!q.origin.empty()&&!q.generation.empty()){v.set("origin",q.origin);v.set("generation",q.generation);}
 #endif
         return v.dump();}
+    if(q.op==Op::Confirm){v.set("batch",q.id);return v.dump();}
+    if(q.op==Op::Restore)return v.dump();
     if(q.op==Op::Life){
         json::Value cs=json::Value::array();
         for(auto& l:q.lives){json::Value o=json::Value::object();o.set("id",l.id);o.set("life",lifeArray(l.life));o.set("amount",double(l.amount));cs.push(o);}
@@ -549,10 +554,14 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
         if(q.held.size()>=HelloMax)break;
 #endif
         q.held.push_back(h);p.held.push_back(slot);}
+    q.prefer=cfg_.prefer;
+#ifdef MUTANT_CASELEDGER_ASIDE_BEFORE_ACK
+    if(!cfg_.origin.empty())for(auto& [h,slot]:untagged)if(!h.gear){auto l=locals_.find(slot);if(l!=locals_.end())deleteLocal(slot,l->second);}   // the mutant: the copy goes before the server has stashed it
+#endif
     send(q,p);helloSent_=true;helloAt_=now_;
 }
 void Core::applyHello(const Pending& p,const HelloReply& h){
-    helloPending_=false;std::set<std::string> named;   // one notice per holder, not one per case
+    helloPending_=false;std::set<std::string> named;unsigned aside=0;   // one notice per holder, not one per case
     {unsigned keep=0,remove=0,adopt=0;for(auto& a:h.answers){if(a.action=="keep")++keep;else if(a.action=="remove")++remove;else if(a.action=="adopt")++adopt;}
      out_.log.push_back("hello applied: "+std::to_string(p.held.size())+" carried items asked, keep "+std::to_string(keep)+", remove "+std::to_string(remove)+", adopt "+std::to_string(adopt)+(h.ok?"":" (the server did not accept the hello: nothing applied)"));}
     for(auto& a:h.answers){
@@ -565,13 +574,20 @@ void Core::applyHello(const Pending& p,const HelloReply& h){
         // runtime learns it from this answer), and a read in the same frame must not take what he carries away (live st28a).
         if(a.action=="keep"&&a.hasCase&&me_.empty()&&!a.c.holder.empty()&&(a.c.where=="porter"||stored(a.c.where)))me_=a.c.holder;
 #endif
-        if(a.action=="remove"){
+        if(a.action=="aside"){
+            // Put aside by the server: it wrote the stash before it answered, so the copy goes now, and the server is told it went.
+            deleteLocal(slot,l->second);++aside;}
+        else if(a.action=="remove"){
 #ifndef MUTANT_CASELEDGER_HELLO_IGNORED
             deleteLocal(slot,l->second);
             if(a.hasCase&&!a.c.holder.empty()&&named.insert(a.c.holder).second)out_.notices.push_back(who(a.c));
 #endif
         }else if(a.hasCase)map(slot,l->second,a.c.id,false);   // keep: the ledger agrees; adopt: his own, now in the ledger
     }
+    if(aside&&!h.batch.empty()){
+        confirmBatch_=h.batch;confirmSent_=false;confirmAt_=0;
+        out_.notices.push_back(std::to_string(aside)+(aside==1?" item":" items")+" of the host's cargo copy "+(aside==1?"was":"were")+" put aside, kept safe on the server");
+        out_.log.push_back("joiner cargo: "+std::to_string(aside)+" items put aside (batch "+h.batch+")");}
 }
 
 void Core::addFailed(const std::string& id,uint64_t now){
@@ -617,6 +633,16 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
         catch(const std::exception&){}
         return;
     }
+    if(pd.op==Op::Confirm){
+        if(transient){confirmSent_=false;confirmAt_=now+cfg_.retryMs;}else confirmBatch_.clear();
+        return;}
+    if(pd.op==Op::Restore){
+        if(transient){restoreWanted_=true;return;}
+        try{auto d=json::parse(text);if(status==200){const auto n=d.get("restored").integer(0),w=d.get("waiting").integer(0),left=d.get("remaining").integer(0);
+            out_.notices.push_back(n?std::to_string(n)+(n==1?" item":" items")+" given back to you"+(left?" ("+std::to_string(left)+" more when there is room)":""):w?"The items put aside are not confirmed yet; try again in a moment":"No items are put aside for you");}
+            else out_.notices.push_back("The items put aside could not be given back: the server refused");}
+        catch(const std::exception&){}
+        return;}
     if(pd.op==Op::Hello){
         if(transient){helloSent_=false;helloAt_=now;return;}
         applyHello(pd,parseHello(status,text));return;   // a refusal (cargo off) ends the wait with nothing applied
@@ -1028,6 +1054,8 @@ Output Core::tick(const Tick& in){
         if(std::binary_search(cur.begin(),cur.end(),it->first)){++it;continue;}
         vanished(it->first,it->second);it=locals_.erase(it);}
     prevSlots_=cur;primed_=true;
+    if(!confirmBatch_.empty()&&!confirmSent_&&now_>=confirmAt_){Request q;q.op=Op::Confirm;q.id=confirmBatch_;Pending p;p.op=Op::Confirm;send(q,p);confirmSent_=true;}
+    if(restoreWanted_&&!helloPending_&&on_){restoreWanted_=false;Request q;q.op=Op::Restore;Pending p;p.op=Op::Restore;send(q,p);}
     if(helloPending_){
         if(!helloSent_&&(!helloAt_||now_-helloAt_>=cfg_.retryMs))sendHello(rs);
         // nothing else until the answer is applied

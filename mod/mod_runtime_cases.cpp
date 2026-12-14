@@ -164,6 +164,9 @@ namespace mod_runtime {
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
                 bool whole=false;auto r=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs,&whole);(void)full;
                 if(!r.empty())worldCargoMark(r,whole);
+                // A start from the host's save names its gear in the first hello (joiner cargo): the case type of the records that can be gear.
+                if(!config.joinerOrigin.empty())for(auto& x:r)if(!x.mission&&mod::cargo::gearKind(mod::cargo::kind(x))&&x.def&&x.caseType==mod::cargo::NoCase){
+                    uint8_t c=0;if(sampler->read(x.def+mod::game::DSGameBaggageListItem::TypeOfCase,&c,1))x.caseType=c;}
                 return r;};
             cases->caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
                 uint64_t manager=0,vtable=0,handle=0,item=0;mod::worldcargo::Guid before{},after{};
@@ -247,7 +250,7 @@ namespace mod_runtime {
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+api::Cases,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             // Make refs of this run: milliseconds since 1970 times 1000 (a run makes far fewer than 1000 cases a millisecond).
-            Config cc;cc.worldCargo=config.shareWorldCargo;cc.origin=config.joinerOrigin;cc.generation=config.joinerGeneration;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
+            Config cc;cc.worldCargo=config.shareWorldCargo;cc.origin=config.joinerOrigin;cc.generation=config.joinerGeneration;cc.prefer=config.joinerCargo;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
             caseCore=std::make_unique<Core>(cc);
             caseCourier=std::make_unique<Courier>(
                 [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},

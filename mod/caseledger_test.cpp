@@ -1292,7 +1292,54 @@ static void joinerMarker(){
     // Every hello of the game names it (after a load too): the server de-duplicates.
     Game l("me",c);l.add(Crate,7,2,100,100,20);o=l.tick();h=find(o,Op::Hello);if(h)l.core.reply(h->tag,200,noAnswers(),l.now);l.tick();l.loads++;o=l.tick();h=find(o,Op::Hello);CHECK(h&&h->origin=="host-save");
 }
-int main(){joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+// Joiner cargo through the real server store: a first hello of a game started from the host's save puts the copy aside (stash first,
+// answer, then the game deletes, then it confirms), keeps gear and units, survives a lost answer, and the stash gives the items back.
+struct JoinerLab {
+    world::cases::Store server;Game g;
+    static Config config(){Config c;c.origin="host-save";c.generation="1a2b3c4d-244349";return c;}
+    explicit JoinerLab(const std::string& mode,Config c=config()):g("bob",c){
+        world::cases::Store::Joiner j;j.mode=mode;server.joiner(j);
+        g.add(Crate,0,2,100,100,20);        // a carried crate: the host's copy
+        g.add(Other,1,2,100,100,20);        // a carried weapon (kind 1): gear
+        g.add(Crate+1,0,2,100,100,20);      // another crate
+        for(auto& r:g.rs)if(r.hash==Crate)r.amount=4;}
+    world::cases::Place place(){return world::cases::Place{0,0,0,0,226,int64_t(g.now/1000),true};}
+    Output pump(bool deliver=true){
+        auto lookup=[&](const std::string&,const std::string&,const std::string&){return place();};
+        auto o=g.tick();
+        for(auto& q:o.requests){auto ans=server.say(g.me,json::parse(body(q)),int64_t(g.now/1000),lookup);
+            if(deliver)g.core.reply(q.tag,ans.status,ans.body.dump(),g.now);}
+        return o;}
+    void feed(){auto lookup=[&](const std::string&,const std::string&,const std::string&){return place();};g.core.feed(200,server.read(g.me,0,226,0,0,3000,int64_t(g.now/1000),lookup,0).dump(),g.now);}
+};
+static void joinerAside(){
+    {JoinerLab L("order");L.pump();CHECK(L.g.count(Crate)==1);L.pump();   // hello out and answered; the next tick deletes the crates, the weapon stays
+     CHECK(L.g.count(Crate)==0&&L.g.count(Crate+1)==0&&L.g.count(Other)==1);
+     CHECK(L.server.stashedItems("bob")==2&&L.server.stashOf("bob")->at(0).items[0].amount==4);
+     CHECK(L.server.stashOf("bob")->at(0).confirmed);   // the game told the server it deleted them
+     bool told=false;for(auto& n:L.g.notices)told=told||n.find("put aside")!=std::string::npos;CHECK(told);
+     // They come back: a case on the porter for each, made in the game with the condition and amount they had.
+     L.g.core.restore();L.pump();L.feed();for(int i=0;i<6;++i)L.pump();
+     CHECK(L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.g.count(Other)==1&&L.server.stashedItems("bob")==0);
+     CHECK(L.g.hashed(Crate)&&L.g.hashed(Crate)->life[0]==1&&L.g.hashed(Crate)->amount==4);
+     bool back=false;for(auto& n:L.g.notices)back=back||n.find("given back")!=std::string::npos;CHECK(back);}
+    // A lost answer deletes nothing; the same hello sent again is answered the same way, and nothing is stashed twice.
+    {JoinerLab L("order");auto o=L.g.tick();const Request* h=find(o,Op::Hello);CHECK(h);
+     if(h){auto ans=L.server.say("bob",json::parse(body(*h)),int64_t(L.g.now/1000));CHECK(ans.status==200);L.g.core.reply(h->tag,0,"",L.g.now);}   // the answer never came
+     CHECK(L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==2);
+     auto o2=L.g.collect(4000);h=find(o2,Op::Hello);CHECK(h);
+     if(h){auto ans=L.server.say("bob",json::parse(body(*h)),int64_t(L.g.now/1000));L.g.core.reply(h->tag,ans.status,ans.body.dump(),L.g.now);}
+     L.g.tick();CHECK(L.g.count(Crate)==0&&L.g.count(Other)==1&&L.server.stashedItems("bob")==2&&L.server.stashOf("bob")->size()==1);}
+    // Nothing is deleted while the hello is unanswered, whatever the rule.
+    {JoinerLab L("order");auto o=L.g.tick();CHECK(find(o,Op::Hello)&&L.g.count(Crate)==1&&L.g.count(Crate+1)==1);}
+    // A game started from its own save says no origin: nothing is put aside, and nothing is stashed.
+    {JoinerLab L("order",Config{});L.pump();L.pump();CHECK(L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==0);}
+    // `host`: today's behaviour.
+    {JoinerLab L("host");L.pump();L.pump();CHECK(L.g.count(Crate)==1&&L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==0);}
+    // The same host save again (a reload): nothing more goes.
+    {JoinerLab L("order");L.pump();L.pump();L.g.add(Crate,0,2,100,100,20);L.g.loads++;L.pump();L.pump();CHECK(L.g.count(Crate)==1&&L.server.stashedItems("bob")==2);}
+}
+int main(){joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
