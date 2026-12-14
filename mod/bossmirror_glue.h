@@ -9,6 +9,7 @@
 #include "fights.h"
 #include "storyboss.h"
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -64,7 +65,17 @@ private:
     std::unique_ptr<catchercopy::Copy> copy_;uint64_t copyEntity_=0;
     bool copyCallsTried_=false;std::string copyCallsWhy_;
     std::function<void(uint64_t)> aiSleep_,aiWake_;
+    bool copyCalls();   // the AI's sleep and wake calls, looked up once (false: unavailable, said once)
+    // A BT-area fight's copies in a visitor's game (fights.h, one catcher entity): one per catcher of the shown copy, by its record id.
+    struct FightCopy {uint64_t entity=0;std::unique_ptr<catchercopy::Copy> copy;};
+    std::map<uint32_t,FightCopy> fightCopies_;std::string fightCopyWhy_;
 public:
+    // BT-area fights (fights.h, one catcher entity). The owner: its catchers' places (the core's axes). A visitor: each look,
+    // this game's catchers of the shown copy follow the owner's (`follow` null: none, and what was put to sleep is woken).
+    std::vector<fights::Place> fightPlaces(const std::vector<bts::Catcher>&) const;
+    void fightCopies(const std::vector<bts::Catcher>& mine,const fights::OwnerPlaces* follow,uint64_t now);
+    void fightUnfollow(const char* why);
+    size_t fightCopiesAsleep() const {size_t n=0;for(auto& [id,c]:fightCopies_)n+=c.copy&&c.copy->asleep();return n;}
     const catchercopy::Copy* catcherCopy() const {return copy_.get();}
     uint64_t catcherEntity(uint64_t lifeAddress) const {return entityOfCatcher(lifeAddress);}   // the entity of a catcher's life (0 none)
 };

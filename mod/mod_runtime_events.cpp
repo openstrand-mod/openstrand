@@ -949,18 +949,25 @@ namespace mod_runtime {
             catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());health.refuse("host_fights","fights cannot be shared here (the game's fight calls differ)",mod::nowMs());}return;}
             // A shown copy sent back: the catcher command 1, and the cleared sphere it adds taken out again by the
             // keep-clear window of catcherat_end 101 (tickSpawners), so the visitor's world keeps no cleared area.
+            // One catcher entity (fights.h): the shown copy's catchers are woken before the mod ends the copy.
+            api.unfollow=[this](const char* why){if(auto* g=bossGlueGet())g->fightUnfollow(why);};
             api.sendBack=[this,command=api.command]{
                 auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
                 command(1);spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());
                 note(("SPAWN the fight shown for a visit is sent back (catcher command 1); new cleared spheres are taken out for "+std::to_string(mod::spawners::KeepClearMs/1000)+" s\n").c_str());};
 #endif
-            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;s.finish=config.groupBossFinish;
+            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;s.finish=config.groupBossFinish;s.copies=config.groupBossMirror;
 #ifdef MOD_MUTANT_FIGHT_SETTINGS
             s.host=s.join=true;
 #endif
             fights=std::make_unique<mod::fights::Fights>(s,std::move(api),[this](const std::string& row){note(row.c_str());});
             note((std::string("FIGHT ready:")+(s.host?" hosts fights":"")+(s.join?" joins fights":"")+"\n").c_str());}
-        if(now<fightsReadAt+200)return;
+        if(now<fightsReadAt+200){
+#ifndef MOD_FAKE_NETWORK
+            // The copies follow every tick (the owner's place led by its velocity), on the last look's catchers.
+            if(!fightCatchersSeen.empty())if(auto* g=bossGlueGet())g->fightCopies(fightCatchersSeen,fights->follow(),now);
+#endif
+            return;}
         fightsReadAt=now;
         std::array<double,3> at{cache.local.position[0],cache.local.position[1],cache.local.position[2]};bool available=cache.available&&!cache.gated;
 #ifdef MOD_FAKE_NETWORK
@@ -970,11 +977,18 @@ namespace mod_runtime {
         {auto u=mod::ui::read(*sampler,sampler->base,cache.available);l.boss=(u.flagsKnown&&(u.flags&(uint64_t(1)<<15)))||replayRunning;}   // BossBattle (ui.h), or a boss replay (fact 12)
         if(l.fights.active>0)l.catchers=mod::bts::readCatchers(*sampler,sampler->base);
         if(fights->role()!=mod::fights::Role::None)l.gazers=censusNow().gazers(*sampler);
+        // One catcher entity: the owner's catchers' places go with its states (fights.h).
+        if(fights->role()==mod::fights::Role::Owner&&config.groupBossMirror&&!l.catchers.empty())if(auto* g=bossGlueGet())l.places=g->fightPlaces(l.catchers);
 #endif
 #ifndef MOD_MUTANT_ARENA_TRAP_OFFERED
         if(arenaAnyFight())l.boss=true;   // a titan or whale trap's fight: never offered, never a visit (jobrunner.h)
 #endif
         fights->tick(l,crowd->client(),now);
+#ifndef MOD_FAKE_NETWORK
+        // A visitor's shown copy: its catchers asleep at the owner's (nothing followed: what was put to sleep is woken).
+        if(auto* g=bossGlueGet())g->fightCopies(l.catchers,fights->follow(),now);
+        fightCatchersSeen=fights->follow()?l.catchers:std::vector<mod::bts::Catcher>{};
+#endif
     }
     mod::bossmirror::Glue* Runtime::bossGlueGet(){
 #ifdef MOD_FAKE_NETWORK
@@ -1051,7 +1065,7 @@ namespace mod_runtime {
         if(fights)fights->onCatchEdge(e);
         if(storyBoss)storyBoss->onCatchEdge(e);
         // Wake consumers to read the updated fight state on this/next tick rather than waiting for poll intervals.
-        fightsReadAt=0;storyBossReadAt=0;jobFightAt=0;
+        fightsReadAt=0;fightCatchersSeen.clear();storyBossReadAt=0;jobFightAt=0;
     }
     void Runtime::resetCatchConsumers(){
         catchFeedState->outcomes.reset();

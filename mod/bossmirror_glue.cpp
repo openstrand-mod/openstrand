@@ -189,6 +189,58 @@ catchercopy::Ops Glue::catcherOps(uint64_t entity,uint64_t actor,uint64_t life){
 #endif
     return o;
 }
+bool Glue::copyCalls(){
+    if(!copyCallsTried_){
+        copyCallsTried_=true;
+        try{const auto a=mulegoal::nativeAware(s_);aiSleep_=a.sleep;aiWake_=a.wake;}catch(const std::exception& e){copyCallsWhy_=e.what();}
+        if(copyCallsWhy_.empty()&&(!aiSleep_||!aiWake_))copyCallsWhy_="the AI's sleep and wake calls are missing";
+        if(!copyCallsWhy_.empty())log_("CATCHERCOPY unavailable: "+copyCallsWhy_+": each game's catcher hunts its own Sam\n");
+    }
+    return copyCallsWhy_.empty()&&aiSleep_&&aiWake_;
+}
+std::vector<fights::Place> Glue::fightPlaces(const std::vector<bts::Catcher>& mine) const {
+    std::vector<fights::Place> out;
+    for(auto& c:mine){
+        if(!c.life||out.size()>=fights::MaxCatchers)continue;
+        const uint64_t entity=entityOfCatcher(c.life);if(!entity)continue;
+        double p[3];float rot[9];
+        if(!s_.read(entity+game::Entity::Position,p,24)||!s_.read(entity+game::Entity::Rotation,rot,36))continue;
+        if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||!std::isfinite(rot[3])||!std::isfinite(rot[4]))continue;
+        fights::Place q;q.key=c.key;q.pos={p[0],p[2],p[1]};q.yaw=float(std::atan2(double(rot[4]),double(rot[3])));out.push_back(q);
+    }
+    return out;
+}
+void Glue::fightUnfollow(const char* why){
+    for(auto& [id,c]:fightCopies_)if(c.copy)c.copy->leave(why);
+    fightCopies_.clear();
+}
+void Glue::fightCopies(const std::vector<bts::Catcher>& mine,const fights::OwnerPlaces* follow,uint64_t now){
+    if(!follow||!settings_.mirror){if(!fightCopies_.empty())fightUnfollow("the visit ended");return;}
+    if(!copyCalls())return;
+    std::map<uint32_t,bool> seen;
+    for(auto& [i,p]:fights::matchPlaces(mine,follow->places)){
+        const auto& c=mine[i];if(!c.id||!c.life)continue;
+        const uint64_t entity=entityOfCatcher(c.life);if(!entity)continue;
+        auto& fc=fightCopies_[c.id];
+        if(!fc.copy||fc.entity!=entity){
+            if(fc.copy)fc.copy->leave("another catcher");
+            fc.copy.reset();fc.entity=0;
+            const uint64_t actor=bossapi::catcherActor(s_,c.id,c.type);
+            if(!actor)continue;   // looked for again next time
+            const std::string why=btprobe::placeCheck(s_,s_.base,actor);
+            if(!why.empty()){if(why!=fightCopyWhy_){fightCopyWhy_=why;log_("CATCHERCOPY a fight's catcher cannot follow: "+why+": it hunts this game's Sam\n");}continue;}
+            fc.copy=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,c.life),log_);fc.entity=entity;
+        }
+        catchercopy::Frame f;
+        f.have=now>=follow->at;
+        if(f.have){f.pos=p.pos;f.yaw=p.yaw;f.vel=p.vel;f.ageMs=double(now-follow->at);}
+        fc.copy->step(f,double(now),true);seen[c.id]=true;
+    }
+    for(auto it=fightCopies_.begin();it!=fightCopies_.end();){
+        if(seen.count(it->first)){++it;continue;}
+        if(it->second.copy)it->second.copy->leave("the owner's catcher is not followed here");
+        it=fightCopies_.erase(it);}
+}
 void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated){
     const bool one=l.kind==ds::broadcast::StoryBossCatcher&&l.parts.size()==1&&l.parts[0].catcherId!=0;
     const uint64_t entity=one?entityOfCatcher(l.parts[0].address):0;
@@ -204,12 +256,7 @@ void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now
     // The owner's catcher was defeated: this game's catcher is woken before its finishing hit.
     if(ownerDefeated&&copy_)copy_->leave("the owner's catcher was defeated");
     if(entity&&visiting&&settings_.mirror&&!ownerDefeated){
-        if(!copyCallsTried_){
-            copyCallsTried_=true;
-            try{const auto a=mulegoal::nativeAware(s_);aiSleep_=a.sleep;aiWake_=a.wake;}catch(const std::exception& e){copyCallsWhy_=e.what();}
-            if(copyCallsWhy_.empty()&&(!aiSleep_||!aiWake_))copyCallsWhy_="the AI's sleep and wake calls are missing";
-            if(!copyCallsWhy_.empty())log_("CATCHERCOPY unavailable: "+copyCallsWhy_+": each game's catcher hunts its own Sam\n");
-        }
+        copyCalls();
         if(copyCallsWhy_.empty()&&(!copy_||copyEntity_!=entity)){
             if(copy_)copy_->leave("another catcher");
             copy_.reset();copyEntity_=0;

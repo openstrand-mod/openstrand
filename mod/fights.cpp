@@ -10,6 +10,7 @@ namespace bc=ds::broadcast;
 namespace {
 using ds::relay::detail::put;using ds::relay::detail::get;
 constexpr float Floor=bts::HealthSync::Floor,Least=bts::HealthSync::Least,FinishSlack=bts::HealthSync::FinishSlack;
+constexpr double Tau=6.283185307179586;
 std::string text(float v){char b[32];std::snprintf(b,sizeof b,"%.2f",double(v));return b;}
 }
 std::vector<uint8_t> encode(const State& s){
@@ -40,6 +41,29 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
             s.receipts.emplace(token,std::move(r));}}
     if(o!=b.size())return std::nullopt;
     return s;}
+std::vector<uint8_t> encodePlaces(const std::vector<Place>& v){
+    std::vector<uint8_t> b;if(v.empty()||v.size()>MaxCatchers)return b;
+    for(auto& p:v){for(double c:p.pos)if(!std::isfinite(c)||std::fabs(c)>PlaceCoordMax)return b;
+        if(!std::isfinite(p.yaw))return b;
+        for(float x:p.vel)if(!std::isfinite(x))return b;}
+    b.reserve(2+PlaceBytes*v.size());b.push_back(PlaceFormat);b.push_back(uint8_t(v.size()));
+    for(auto& p:v){
+        put(b,p.key,8);
+        for(double c:p.pos)put(b,uint32_t(int32_t(std::llround(c*100.0))),4);
+        double t=std::fmod(double(p.yaw),Tau);if(t<0)t+=Tau;
+        put(b,uint16_t(uint32_t(std::lround(t/(Tau)*65536.0))&0xffff),2);
+        for(float x:p.vel)put(b,uint16_t(int16_t(std::clamp<long>(std::lround(double(x)*100.0),-32767,32767))),2);}
+    return b;}
+std::optional<std::vector<Place>> decodePlaces(const std::vector<uint8_t>& b){
+    if(b.size()<2||b[0]!=PlaceFormat||b[1]<1||b[1]>MaxCatchers||b.size()!=2+PlaceBytes*size_t(b[1]))return std::nullopt;
+    std::vector<Place> v;
+    for(size_t i=0;i<b[1];++i){
+        const uint8_t* q=b.data()+2+PlaceBytes*i;Place p;p.key=get(q,8);
+        for(unsigned k=0;k<3;++k){p.pos[k]=double(int32_t(uint32_t(get(q+8+4*k,4))))/100.0;if(std::fabs(p.pos[k])>PlaceCoordMax)return std::nullopt;}
+        double y=double(get(q+20,2))/65536.0*Tau;if(y>Tau/2)y-=Tau;p.yaw=float(y);
+        for(unsigned k=0;k<3;++k)p.vel[k]=float(int16_t(uint16_t(get(q+22+2*k,2))))/100.f;
+        v.push_back(p);}
+    return v;}
 bool Report::operator==(const Report& o) const {return token==o.token&&killed==o.killed&&caught==o.caught&&damage==o.damage&&gazers==o.gazers;}
 std::vector<uint8_t> encode(const Report& r){
     std::vector<uint8_t> b;if(r.damage.size()>MaxCatchers||r.gazers.size()>MaxGazers)return b;
@@ -163,7 +187,14 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
         State s;s.phase=phase_;s.handoff=settings_.handoff;
         if(s.handoff)for(auto& [token,v]:visitors_)s.receipts[token]={v.damage,v.caught,v.killed};
         if(phase_==Phase::Running)for(size_t i=0;i<catchers_.size()&&i<MaxCatchers;++i)s.lives.push_back(catchers_[i].percent);
+        // The places first: the state posted after them is the owner's latest post (the relay's snapshot).
+#ifndef MUTANT_FIGHT_PLACES_LAST
+        if(phase_==Phase::Running)postPlaces(l,client,now);
+#endif
         if(client.postFight(encode(s)))++counters_.states;
+#ifdef MUTANT_FIGHT_PLACES_LAST
+        if(phase_==Phase::Running)postPlaces(l,client,now);
+#endif
         stateAt_=now;};
     if(role_==Role::Owner){
 #ifndef MUTANT_FIGHT_BOSS_KEPT
@@ -270,7 +301,7 @@ void Fights::visit(const Local& l,bc::Client& client,uint64_t now){
     if(!client.joinFight(best->owner,best->info.fight,now,false))return;
     // A visit to the fight visited last goes on counting from where it was (the owner takes what is new only).
     bool again=lastVisit_==std::make_pair(best->owner,best->info.fight);
-    role_=Role::Visitor;owner_=best->owner;fight_=best->info.fight;joined_=false;commanded_=shownOnce_=false;state_.reset();
+    role_=Role::Visitor;owner_=best->owner;fight_=best->info.fight;joined_=false;commanded_=shownOnce_=false;state_.reset();ownerPlaces_={};
     place_=best->info.place;bringAt_=0;bringWhy_.clear();
     if(!again){mine_=Report{};sent_=Report{};
         mine_.token=common::random64();}
@@ -296,6 +327,9 @@ void Fights::news(const Local& l,bc::Client& client,uint64_t now){
         // The client takes a DELIVER only for this player's role and from the right source (broadcast_client.h).
         if(role_==Role::Owner){report(n,l);continue;}
         if(role_!=Role::Visitor||!joined_)continue;
+        if(!n.bytes.empty()&&n.bytes[0]==PlaceFormat){
+            auto p=decodePlaces(n.bytes);if(!p){++counters_.malformed;continue;}
+            ownerPlaces_.at=now?now:1;ownerPlaces_.places=std::move(*p);++counters_.placesTaken;continue;}
         auto s=decodeState(n.bytes);if(!s){++counters_.malformed;continue;}
         ++counters_.statesTaken;state_=*s;applyState(*s,l,client,now);
     }
@@ -306,7 +340,7 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
 #endif
     auto snapshot=decodeState(t.state);
     if(!snapshot||!snapshot->handoff||owner_!=t.previous||fight_!=t.fight||(t.owner==client.id()&&!settings_.handoff))return;
-    auto oldRole=role_;owner_=t.owner;fight_=t.info.fight;state_=*snapshot;
+    auto oldRole=role_;owner_=t.owner;fight_=t.info.fight;state_=*snapshot;ownerPlaces_={};placeSent_.clear();
 #ifndef MUTANT_FIGHT_TWO_OWNERS
     if(t.owner==client.id()){
 #else
@@ -383,7 +417,7 @@ void Fights::applyState(const State& s,const Local& l,bc::Client& client,uint64_
         }
         return;}
     if(s.phase==Phase::Cleared&&copy_&&active&&!commanded_){
-        api_.command(1);++counters_.commands;commanded_=true;log_("FIGHT the owner's area is cleared: the fight shown here ends the same way\n");}
+        unfollow("the owner's area is cleared");api_.command(1);++counters_.commands;commanded_=true;log_("FIGHT the owner's area is cleared: the fight shown here ends the same way\n");}
     release(client,now,s.phase==Phase::Cleared?"the owner's fight was won":"the owner's fight was lost",true);
 }
 // What this porter did in the fight he visits, since he joined: sent to the owner when it changes and again every second.
@@ -430,7 +464,7 @@ void Fights::release(bc::Client& client,uint64_t now,const char* why,bool tellSe
     log_("FIGHT the visit ends ("+std::string(why)+"): "+(endCopy_?"the fight shown here is sent back, no cleared area left":"nothing more is written here")+"\n");
     ++counters_.released;
 #ifndef MUTANT_FIGHT_RELEASE
-    role_=Role::None;joined_=false;owner_=0;fight_=0;state_.reset();
+    role_=Role::None;joined_=false;owner_=0;fight_=0;state_.reset();ownerPlaces_={};
 #endif
 }
 bool Fights::endCopy(const char* why){return sendCopyBack(why,active_);}
@@ -438,11 +472,41 @@ bool Fights::sendCopyBack(const char* why,bool active){
     // Only a fight the mod started as a copy (never this game's own, nor one it owned before), still running, not ended
     // by the mod already (commanded_: its end is then not counted as this porter's kill).
     if(!copy_||!made_||!active||commanded_||!api_.sendBack)return false;
-    api_.sendBack();commanded_=true;endCopy_=false;++counters_.commands;++counters_.sentBack;
+    unfollow(why);api_.sendBack();commanded_=true;endCopy_=false;++counters_.commands;++counters_.sentBack;
     log_("FIGHT the fight shown here is sent back ("+std::string(why)+"): no cleared area is left\n");
     return true;
 }
 
+// ---- One catcher entity ----------------------------------------------------------------------------------------------
+void Fights::postPlaces(const Local& l,bc::Client& client,uint64_t now){
+#ifndef MUTANT_FIGHT_PLACES_OFF
+    if(!settings_.copies||l.places.empty()||l.places.size()>MaxCatchers)return;
+#else
+    return;
+#endif
+    std::vector<Place> out=l.places;
+    for(auto& p:out){
+        auto it=placeSent_.find(p.key);
+        if(it!=placeSent_.end()&&now>it->second.first&&now-it->second.first<=2000){
+            const double dt=double(now-it->second.first)/1000.0;
+            for(unsigned k=0;k<3;++k)p.vel[k]=float((p.pos[k]-it->second.second[k])/dt);}
+        else p.vel={0,0,0};}
+    auto bytes=encodePlaces(out);
+    if(bytes.empty()||!client.postFight(bytes))return;
+    ++counters_.places;
+    placeSent_.clear();for(auto& p:out)placeSent_[p.key]={now,p.pos};
+}
+const OwnerPlaces* Fights::follow() const {
+    if(!settings_.copies||role_!=Role::Visitor||!joined_||!copy_||!made_||commanded_||endCopy_||!state_||state_->phase!=Phase::Running||!ownerPlaces_.at)return nullptr;
+    return &ownerPlaces_;
+}
+void Fights::unfollow(const char* why){
+#ifndef MUTANT_FIGHT_UNFOLLOW_OFF
+    if(api_.unfollow)api_.unfollow(why);
+#else
+    (void)why;
+#endif
+}
 // ---- Sandbox ---------------------------------------------------------------------------------------------------------
 void Sandbox::start(size_t n){if(active_)return;active_=true;lives_.assign(n,100.f);}
 void Sandbox::hit(size_t i,float p){
@@ -464,6 +528,7 @@ Api Sandbox::api(){
     Api a;
     a.command=[this](uint8_t c){commands.push_back(c);if(c==0&&!deaf)start(1);else if(c==1)end(true);};
     a.sendBack=[this]{++sentBack;end(false);};
+    a.unfollow=[this](const char* why){unfollowed.push_back(why);};
     a.finish=[this](const bts::Catcher& c){size_t i=size_t(c.life-SandboxLifeBase);if(!finishOk||!active_||i>=lives_.size())return false;if(lives_[i]<=Floor+0.001f)++finishesAtFloor;lives_[i]=0.f;++finishes;return true;};
     // A life of zero or less written from outside makes the catcher unkillable (game_offsets.md, "Catcher life").
     a.hurt=[this](const bts::Catcher& c,float p){size_t i=size_t(c.life-0x1000);if(!active_||i>=lives_.size())return;lives_[i]=p;++writes;if(!(p>0))++unkillable;};

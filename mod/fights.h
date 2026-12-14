@@ -35,6 +35,7 @@
 #include "bts.h"
 #include "catchfeed.h"
 #include "../core/broadcast_client.h"
+#include <array>
 #include <functional>
 #include <map>
 #include <optional>
@@ -61,6 +62,29 @@ std::optional<State> decodeState(const std::vector<uint8_t>&);
 struct Report { uint64_t token=0; bool killed=false; uint16_t caught=0; std::vector<float> damage; std::vector<uint64_t> gazers; bool operator==(const Report&) const; };
 std::vector<uint8_t> encode(const Report&);
 std::optional<Report> decodeReport(const std::vector<uint8_t>&);
+// One catcher entity (catchercopy.h): the owner's catchers are where the fight runs. The owner posts each catcher's place
+// right before each state (the relay keeps the owner's latest post as the fight's snapshot for a joiner and a hand-off, so
+// the latest is a state), and a visitor's shown copy puts its own catchers to sleep and keeps them at the owner's: every
+// player sees the catcher where it is in the owner's game, it hunts the owner's porter only, and a visitor's hit on the copy
+// is his damage as before. An older build takes the place post for a malformed state and drops it.
+// POST payload: u8 format (113) | u8 n (1..8) | n x (u64 key | 3 x i32 position, cm, the core's axes | u16 yaw, 2pi/65536 |
+// 3 x i16 velocity, cm/s).
+constexpr uint8_t PlaceFormat=113;constexpr size_t PlaceBytes=28;constexpr double PlaceCoordMax=2.0e7;   // metres
+struct Place { uint64_t key=0; std::array<double,3> pos{}; float yaw=0; std::array<float,3> vel{}; };
+std::vector<uint8_t> encodePlaces(const std::vector<Place>&);
+std::optional<std::vector<Place>> decodePlaces(const std::vector<uint8_t>&);
+// The owner's place of each of this game's catchers (index into `mine`): by key, and one catcher on each side is the same
+// catcher whatever its key (a territory not read here). A key twice on either side matches nothing.
+inline std::vector<std::pair<size_t,Place>> matchPlaces(const std::vector<bts::Catcher>& mine,const std::vector<Place>& owner){
+    std::vector<std::pair<size_t,Place>> out;
+    if(mine.size()==1&&owner.size()==1){out.push_back({0,owner[0]});return out;}
+    auto once=[](auto& v,uint64_t k){size_t n=0;for(auto& x:v)n+=x.key==k;return n==1;};
+    for(size_t i=0;i<mine.size();++i){
+        const uint64_t k=mine[i].key;if(!k||!once(mine,k)||!once(owner,k))continue;
+        for(auto& p:owner)if(p.key==k){out.push_back({i,p});break;}}
+    return out;}
+// The owner's newest places as a visitor got them (at: when; 0 none yet).
+struct OwnerPlaces { uint64_t at=0; std::vector<Place> places; };
 // One look at this game.
 struct Local {
     bts::Fights fights; std::vector<bts::Catcher> catchers; std::vector<bts::Gazer> gazers;
@@ -69,6 +93,7 @@ struct Local {
     bool dead=false,caught=false;    // vitals.h
     bool boss=false;                 // a story boss fight runs here (the game's BossBattle state, ui.h): never offered, never joined
     uint32_t area=0;                 // the game's map this porter is in (MAP area): the relay offers a fight only within it
+    std::vector<Place> places;       // this game's catchers' places, read for an owner (Settings::copies)
 };
 // What the fights do to this game: the catcher command (0 starts a fight here, 1 ends it with the area cleared), a
 // catcher's life in percent, a gazer destroyed (bts.h natives), and the shown copy sent back with no cleared area left
@@ -85,8 +110,10 @@ struct Api {
     // starts a fight only inside a catcher territory, and a visitor a few metres outside it got none (live 2026-12-06).
     // Returns whether a catcher came of it; nothing to say why (a text for the log) when it did not. Unset: command(0).
     std::function<bool(const std::array<double,3>& place,std::string& why)> bring;
+    // The shown copy's catchers stop following the owner's (woken) right before the mod ends the copy (cleared or sent back).
+    std::function<void(const char* why)> unfollow;
 };
-struct Settings { bool host=false,join=false,handoff=false; uint8_t most=9; bool finish=true; };   // most: the visitors this game's fights take (9: ten Sams)
+struct Settings { bool host=false,join=false,handoff=false; uint8_t most=9; bool finish=true; bool copies=false; };   // copies: one catcher entity (PlaceFormat)   // most: the visitors this game's fights take (9: ten Sams)
 struct Counters {
     uint64_t finishes=0,finishFailed=0;                                   // a catcher's last hit through the game's own path
     uint64_t hosted=0,joined=0,released=0,states=0,reports=0;          // fights owned, visits, visits ended, posts
@@ -96,6 +123,7 @@ struct Counters {
     uint64_t ownFirst=0;                                               // offers not taken (a fight of its own runs here), visits left for one
     uint64_t catchDefeats=0,catchAnnihilates=0;                        // matched catcher notify edges (catchfeed.h)
     uint64_t bossYielded=0;                                            // fights given up when the game's BossBattle came late
+    uint64_t places=0,placesTaken=0;                                   // catcher places posted (owner), taken (visitor)
 };
 enum class Role : uint8_t { None, Owner, Visitor };
 class Fights {
@@ -112,6 +140,9 @@ public:
     uint32_t fight() const {return fight_;}
     bool shown() const {return copy_;}              // the fight running here is a shown copy the mod started
     bool joined() const {return role_==Role::Visitor&&joined_;}
+    // The owner's catchers this game's shown copy follows: a joined visit whose copy the mod made runs, the owner's fight
+    // runs and its places came (Settings::copies). Null: nothing is followed here (the glue wakes what it put to sleep).
+    const OwnerPlaces* follow() const;
     // The shown copy sent back now, for the mod (a convoy trap's cleanup; the caller's gate says the porter is in play).
     // False when no copy the mod started runs here or it was ended already: the game's own fights are never ended.
     bool endCopy(const char* why);
@@ -151,6 +182,10 @@ private:
     std::map<uint64_t,bool> alive_;bool caught_=false;
     std::map<std::pair<uint64_t,uint32_t>,uint64_t> leftAt_;   // fights left, not joined again for RejoinQuietMs
     std::pair<uint64_t,uint32_t> lastVisit_{0,0};
+    // One catcher entity: the owner's last places posted (velocity from them), a visitor's newest of the owner's.
+    std::map<uint64_t,std::pair<uint64_t,std::array<double,3>>> placeSent_;OwnerPlaces ownerPlaces_;
+    void postPlaces(const Local&,ds::broadcast::Client&,uint64_t now);
+    void unfollow(const char* why);
 };
 // A game without the game: one catcher manager (a fight with its catchers, the cleared spheres), gazers and the porter,
 // and a record of everything the mod did to it. The catcher command starts a fight of one catcher at full life (0) or
@@ -170,6 +205,7 @@ public:
     bool finishOk=true;uint64_t finishes=0,finishesAtFloor=0;         // Api::finish: the game's own hit path delivers (or not); how many real finishing hits it was handed
     bool deaf=false;                               // the catcher command 0 starts nothing (outside every territory)
     bool bringable=false;int bringFails=0;std::vector<std::array<double,3>> brought;   // Api::bring set: its asks, the first bringFails refused
+    std::vector<std::string> unfollowed;           // Api::unfollow: why, each time
     Local local(const std::array<double,3>& at,bool available=true) const;
     Api api();
     // What the mod did: commands in order, catcher life writes, gazers destroyed.

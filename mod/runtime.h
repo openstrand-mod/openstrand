@@ -1768,7 +1768,7 @@ struct Runtime final {
     bool baggageGateTried=false;   // group_baggage_gate_apply: the detour on the game's can-move check (baggagegate.h), tried once
     // Fights with visitors (fights.h): config host_fights, join_fights, over the broadcast client's fight channel. Five
     // looks a second at this game's catcher fight (gazers only while owning or visiting one).
-    std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;
+    std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;std::vector<mod::bts::Catcher> fightCatchersSeen;   // the last look's, for the copies between looks
 #ifdef MOD_FAKE_NETWORK
     mod::fights::Sandbox fakeBts;   // the fake world's catcher manager, gazers and porter (mod_test_bts_*)
 #endif

@@ -36,8 +36,17 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
 - **A visitor's game** shows the owner's fight with its own catcher fight (the shown copy): started by the catcher
   command when the owner's state says the fight runs, its catchers' life taken down to the owner's, ended with the
   cleared command when the owner's state says cleared, or sent back without a cleared area when the visit ends
-  without a clear. Positions are not shared: where the visitor's catchers and gazers are, and what their BTs do, is
-  their game's.
+  without a clear. Where the visitor's gazers are, and what their BTs do, is their game's.
+- **One catcher** (`group_boss_mirror`, on by default; `catchercopy.h`, glue in `bossmirror_glue.cpp`). Right before
+  each state the owner posts each catcher's place (format 113: the catcher's key, position in centimetres in core axes,
+  yaw, velocity; 28 bytes a catcher). The state goes last because the server keeps the owner's latest post for a
+  joiner and a hand-off. In the visitor's game each catcher of the shown copy is matched to the owner's by its key
+  (one on each side is the same catcher whatever its key), put to sleep and placed at the owner's every tick, led by
+  the velocity for the message's age, exactly as the story catcher's copy (`story-bosses.md`). The catcher hunts only
+  the owner's porter. A visitor's hit on the asleep copy is their damage as before, and an asleep copy cannot catch
+  them. The copy is woken when the visit ends, when no place arrived for 3 s, before the cleared command and before
+  it is sent back. After a hand-off the new owner's catcher wakes where it stood and runs its AI. A build without this
+  takes the place post for a malformed state and drops it; its copy hunts its own Sam as before.
 - **Where the copy is brought.** The game starts a catcher fight only for a place inside a BT territory, and the
   catcher command uses this porter's place. A visitor near the owner but outside the territory (live: 164 and 170 m
   from the centre of a territory of radius 160, the owner at 132 m) got no copy. The copy is therefore brought at the

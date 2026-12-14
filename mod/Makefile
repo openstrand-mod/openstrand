@@ -1887,7 +1887,7 @@ test: fights-group-test
 
 fights-test: build/fights-test
 	./build/fights-test
-	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_COPY_STAYS FIGHT_END_LOADING FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO FIGHT_SLOTS FIGHT_CLEAR_SAME_LOOK FIGHT_BRING_ONCE FIGHT_PHANTOM_COPY FIGHT_FINISH_OFF FIGHT_FINISH_NO_FLOOR FIGHT_CATCH_DEFEAT_IGNORED FIGHT_CATCH_ID_UNCHECKED FIGHT_CATCH_PLAIN_GONE FIGHT_CATCH_ANNIHILATE_WAITS FIGHT_BOSS_KEPT && echo KILLED 29 fights mutants
+	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_COPY_STAYS FIGHT_END_LOADING FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO FIGHT_SLOTS FIGHT_CLEAR_SAME_LOOK FIGHT_BRING_ONCE FIGHT_PHANTOM_COPY FIGHT_FINISH_OFF FIGHT_FINISH_NO_FLOOR FIGHT_CATCH_DEFEAT_IGNORED FIGHT_CATCH_ID_UNCHECKED FIGHT_CATCH_PLAIN_GONE FIGHT_CATCH_ANNIHILATE_WAITS FIGHT_BOSS_KEPT FIGHT_PLACES_OFF FIGHT_PLACES_LAST FIGHT_UNFOLLOW_OFF && echo KILLED 32 fights mutants
 game-thread-test: fights-test
 .PHONY: fights-test
 
@@ -2460,7 +2460,7 @@ bossmirror-rules-test: build/bossmirror-rules-test
 .PHONY: bossmirror-rules-test
 test: bossmirror-rules-test
 # A4 native boss applier scaling fake oracle (bossmirror_hook.h, bossmirror_glue.h, storyboss.h): Cliff and Higgs applier detours.
-BOSSMIRROR_HOOK_SRC = bossmirror_hook_test.cpp bossmirror_hook.cpp bossmirror_glue.cpp bossmirror.cpp damageapply.cpp storyboss.cpp bts.cpp config.cpp providers.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+BOSSMIRROR_HOOK_SRC = bossmirror_hook_test.cpp bossmirror_hook.cpp bossmirror_glue.cpp catchercopy.cpp bossapi.cpp $(SPAWNERS_PARTS) bodypool.cpp multiboss.cpp btprobe.cpp spawnreg.cpp spawnwire.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp enemyanim.cpp actor_layout.cpp mule_goal.cpp mstate.cpp posehook.cpp bossmirror.cpp damageapply.cpp storyboss.cpp bts.cpp config.cpp providers.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 BOSSMIRROR_HOOK_SRC += cutfollow.cpp cutwatch.cpp groupevents.cpp
 BOSSMIRROR_HOOK_MUTANTS = APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED APPLIER_READ_RAW MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
 build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build

@@ -21,6 +21,7 @@ struct Player {
     std::vector<std::vector<float>> livesSeen;   // this game's catchers at every look while a fight runs
     bool rose=false;                              // a catcher's life here ever went up during one fight
     bool unavailable=false;                       // this game is in a load: the porter is not in play
+    std::vector<fights::Place> places;            // this game's catchers' places (the glue reads them for an owner)
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
@@ -28,12 +29,12 @@ struct Sim {
     static world::RelayConfig relayConfig(){world::RelayConfig c;c.token="k";c.seed=7;c.maxPlayers=64;return c;}
     world::Relay relay{relayConfig(),[this](const world::RelayAddress& to,const uint8_t* d,size_t n){queue.push_back({false,to,{d,d+n}});}};
     uint64_t clock(const Player& p) const {return now+p.offset;}
-    Player& add(uint64_t id,std::array<double,3> at,bool host,bool join,bool handoff=false){
+    Player& add(uint64_t id,std::array<double,3> at,bool host,bool join,bool handoff=false,bool copies=false){
         auto p=std::make_unique<Player>();p->id=id;p->at=at;p->offset=id*7919;p->address={0x7f000001,uint16_t(40000+players.size())};
         auto address=p->address;
         bc::ClientConfig c;c.token="k";c.nickname="Porter "+std::to_string(id);c.id=id;c.build=Build;
         p->client=std::make_unique<bc::Client>(c,[this,address](const uint8_t* d,size_t n){queue.push_back({true,address,{d,d+n}});});
-        fights::Settings s;s.host=host;s.join=join;s.handoff=handoff;
+        fights::Settings s;s.host=host;s.join=join;s.handoff=handoff;s.copies=copies;
         p->fights=std::make_unique<fights::Fights>(s,p->game.api(),[](const std::string&){});
         players.push_back(std::move(p));return *players.back();}
     Player& at(uint64_t id){for(auto& p:players)if(p->id==id)return *p;std::abort();}
@@ -43,7 +44,7 @@ struct Sim {
             if(p->gone)continue;
             auto t=clock(*p);p->client->setPosition(p->at,p->area);p->client->tick(t);p->client->takeEvents();
             auto before=p->game.lives();bool was=p->game.active();
-            auto local=p->game.local(p->at,!p->unavailable);local.area=p->area;
+            auto local=p->game.local(p->at,!p->unavailable);local.area=p->area;if(p->game.active())local.places=p->places;
             p->fights->tick(local,*p->client,t);
             if(p->game.active()){
                 if(was&&before.size()==p->game.lives().size())for(size_t i=0;i<before.size();++i)if(p->game.lives()[i]>before[i]+0.001f)p->rose=true;
@@ -431,7 +432,72 @@ static void catchFeedConsumer(){
      o.game.fall();s.run(2000);
      CHECK(!a.game.active()&&a.game.cleared()==1&&a.game.sentBack==0);}
 }
+// One catcher entity: the owner's catchers' places go right before each state, a visitor's shown copy follows them, the
+// relay's snapshot stays a state (a hand-off still runs), an older build drops the places, and the copy's catchers are woken
+// before the mod ends the copy.
+static void places(){
+    std::vector<fights::Place> v(2);
+    v[0].key=0x123456789abull;v[0].pos={-1920.47,145.05,-621.1};v[0].yaw=-3.0f;v[0].vel={1.5f,-0.25f,320.f};
+    v[1].key=7;v[1].pos={1,2,3};v[1].yaw=3.1f;
+    auto b=fights::encodePlaces(v);CHECK(b.size()==2+2*fights::PlaceBytes);
+    auto d=fights::decodePlaces(b);
+    CHECK(d&&d->size()==2);
+    if(d&&d->size()==2){
+        for(size_t i=0;i<2;++i){CHECK((*d)[i].key==v[i].key);for(unsigned k=0;k<3;++k)CHECK(std::fabs((*d)[i].pos[k]-v[i].pos[k])<=0.006);
+            CHECK(std::fabs((*d)[i].yaw-v[i].yaw)<=0.001f);}
+        CHECK(std::fabs((*d)[0].vel[0]-1.5f)<=0.006f&&std::fabs((*d)[0].vel[1]+0.25f)<=0.006f&&std::fabs((*d)[0].vel[2]-320.f)<=0.006f);}
+    CHECK(!fights::decodeState(b));                                   // an older build drops it
+    {auto t=b;t.pop_back();CHECK(!fights::decodePlaces(t));}
+    {auto t=b;t[1]=0;CHECK(!fights::decodePlaces(t));}
+    {auto t=b;t[1]=9;CHECK(!fights::decodePlaces(t));}
+    {auto w=v;w[0].pos[0]=NAN;CHECK(fights::encodePlaces(w).empty());}
+    {auto w=v;w[1].pos[2]=3e7;CHECK(fights::encodePlaces(w).empty());}
+    CHECK(fights::encodePlaces({}).empty());
+    // Matching: one on each side whatever the key; else by key, a key twice matching nothing.
+    std::vector<bts::Catcher> mine(1);mine[0].key=99;
+    CHECK(fights::matchPlaces(mine,{v[1]}).size()==1);
+    mine.resize(2);mine[0].key=7;mine[1].key=0x123456789abull;
+    {auto m=fights::matchPlaces(mine,v);CHECK(m.size()==2&&m[0].first==0&&m[0].second.key==7&&m[1].first==1);}
+    mine[1].key=7;CHECK(fights::matchPlaces(mine,v).empty());
+    // Live: an owner and two visitors (copies on), hand-off on.
+    Sim s;auto& o=s.add(1,{0,0,0},true,false,true,true);auto& a=s.add(2,{5,0,0},false,true,true,true);auto& c=s.add(3,{8,0,0},false,true,true,true);
+    o.places={fights::Place{}};o.places[0].pos={10,0,10};o.places[0].yaw=1.f;
+    a.places={fights::Place{}};a.places[0].pos={40,0,40};c.places=a.places;
+    s.run(1500);o.game.start();s.run(2000);
+    CHECK(a.fights->joined()&&c.fights->joined()&&a.game.active());
+    CHECK(o.fights->counters().places>0&&a.fights->counters().placesTaken>0&&a.fights->counters().malformed==0);
+    auto* f=a.fights->follow();CHECK(f&&f->places.size()==1);
+    if(f&&f->places.size()==1)CHECK(std::fabs(f->places[0].pos[0]-10)<0.01&&std::fabs(f->places[0].yaw-1.f)<0.001f);
+    CHECK(!o.fights->follow());
+    o.places[0].pos={12,0,10};s.run(600);
+    f=a.fights->follow();CHECK(f&&f->places.size()==1&&std::fabs(f->places[0].pos[0]-12)<0.01);
+    // A hit on the asleep copy is still the visitor's damage.
+    s.hit(a,10);s.run(1500);CHECK(near(life(o),90));
+    // The owner leaves: the snapshot the relay hands over is a state; the new owner follows nothing and posts its places.
+    o.client->bye();o.gone=true;s.run(2500);
+    auto& next=a.fights->role()==fights::Role::Owner?a:c;auto& other=&next==&a?c:a;
+    CHECK(next.fights->role()==fights::Role::Owner&&!next.fights->follow());
+    CHECK(other.fights->joined());
+    s.run(1000);
+    f=other.fights->follow();CHECK(f&&f->places.size()==1);
+    if(f&&f->places.size()==1)CHECK(std::fabs(f->places[0].pos[0]-40)<0.01);
+    // The owner's area is cleared: the visitor's copy is woken before its cleared command.
+    CHECK(other.game.unfollowed.empty());
+    next.game.hit(0,95);s.run(2500);
+    CHECK(!other.game.unfollowed.empty()&&!other.fights->follow());
+    if(!other.game.unfollowed.empty())CHECK(other.game.unfollowed[0]==std::string("the owner's area is cleared"));
+    // A copy with copies off follows nothing; the places are no malformed state for it.
+    Sim t;auto& p=t.add(1,{0,0,0},true,false,false,true);auto& q=t.add(2,{5,0,0},false,true,false,false);
+    p.places={fights::Place{}};t.run(1500);p.game.start();t.run(2000);
+    CHECK(q.fights->joined()&&!q.fights->follow()&&q.fights->counters().placesTaken>0&&q.fights->counters().malformed==0);
+    // The owner's fight lost: the copy is sent back, woken first.
+    Sim u;auto& uo=u.add(1,{0,0,0},true,false,false,true);auto& ua=u.add(2,{5,0,0},false,true,false,true);
+    uo.places={fights::Place{}};u.run(1500);uo.game.start();u.run(2000);CHECK(ua.fights->follow());
+    uo.game.end(false);u.run(2500);
+    CHECK(ua.game.sentBack==1&&ua.game.unfollowed.size()==1&&!ua.fights->follow());
+}
 int main(){
+    places();
     lateClear();bringAgain();phantomCopy();finishingHit();catchFeedConsumer();
     unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();bossLate();
     if(failures)return 1;
