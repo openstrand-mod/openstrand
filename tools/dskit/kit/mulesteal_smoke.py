@@ -65,6 +65,7 @@ Stages (two copies, case_ledger, share_world_cargo, group_enemies and group_enem
          that MULE's locator uuid, s0 has no second record, s1 no copy of it (within 40 s), both alive.
  deliver follows the record every MULESTEAL_TRAIL_S (15) for MULESTEAL_DELIVER_S (900) with a census of both games every
          third read. Observed: the MULE's place and its distance to the nearest post, `worldmules`, the CASES lines.
+         MULESTEAL_RETREAT_M (0): the porter first withdraws that far from the camp (a MULE that stole keeps fighting a porter in sight).
          Hard: the same handle on a post carrier (9) with the post's construction id and slot; the server says `shelf`
          with carrier `post-CONSTRUCTION-SLOT` held by s0's account; s1 has no copy anywhere (by design a shelf held by
          another account is drawn by nothing; the post rows s1 lists are recorded: the brief's "post holds it" is read from them).
@@ -319,7 +320,7 @@ def settings(env=os.environ):
     return dict(camp=camp, recipes=recipes_from(env), standoff=seconds(env, 'MULESTEAL_STANDOFF_M', 90), far=seconds(env, 'MULESTEAL_S1_M', 150),
                 near=seconds(env, 'MULESTEAL_NEAR_M', 35), calm=seconds(env, 'MULESTEAL_CALM_S', 240), alert=seconds(env, 'MULESTEAL_ALERT_S', 300),
                 near_s=seconds(env, 'MULESTEAL_NEAR_S', 180), carried_s=seconds(env, 'MULESTEAL_CARRIED_S', 60),
-                deliver=seconds(env, 'MULESTEAL_DELIVER_S', 900), trail=seconds(env, 'MULESTEAL_TRAIL_S', 15),
+                deliver=seconds(env, 'MULESTEAL_DELIVER_S', 900), retreat=seconds(env, 'MULESTEAL_RETREAT_M', 0), trail=seconds(env, 'MULESTEAL_TRAIL_S', 15),
                 launcher_keys=env.get('MULESTEAL_LAUNCHER_KEYS') == '1', gate=env.get('MULESTEAL_GATE') == '1')
 
 
@@ -689,6 +690,10 @@ def stage_onmule():
 
 def stage_deliver():
     camp = state['camp']
+    # MULESTEAL_RETREAT_M (0 = stay at the standoff): a MULE that has stolen keeps fighting a porter in sight and never heads for its
+    # post (run 2), so the porter withdraws that far from the camp first and the record is followed from there.
+    if S['retreat']:
+        OBS['retreat_m'] = S['retreat']; OBS['retreated'] = bool(goto(0, standoff(camp, S['retreat'])))
     t_end = time.monotonic() + S['deliver']
     reached = False
     n = 0
