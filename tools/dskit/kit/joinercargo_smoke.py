@@ -106,6 +106,18 @@ try:
     check('joiner_holds_minus_stash', bool(until(lambda: total(1) < held_before, 30, 2)))
     report['carried_s1_after'] = total(1)
     check('joiner_deleted_each_put_aside', len(re.findall(r'^CASES delete record ', log(1), re.M)) >= order)
+    # each deleted record must really be gone from the joiner's game (a record still holding that item would be a duplicate once F9 gives
+    # the stash back): read every deleted index with the cargo reader; gone = no line, another item, or not on the porter or a shelf
+    gone_rows = {}
+    for idx, item in re.findall(r'^CASES delete record (\d+) item (\d+)', log(1), re.M):
+        mark = len(log(1)); ds(1, 'cmd', 'puppet.cargo', 'rec', idx)
+        until(lambda: re.search(r'CARGO rec %s ' % idx, log(1)[mark:]), 8, .5)
+        m = re.search(r'CARGO rec %s [^\n]*' % idx, log(1)[mark:]); line = m.group(0) if m else ''
+        h = re.search(r' hash=0x([0-9a-f]+)', line); st = re.search(r' state=0x([0-9a-f]+)', line)
+        still = bool(line) and h and int(h.group(1), 16) == int(item) and st and st.group(1) in ('107', '207')
+        gone_rows[idx] = dict(item=int(item), still_there=bool(still), line=line[:200])
+    report['deleted_records'] = gone_rows
+    check('deleted_records_gone_from_game', bool(gone_rows) and not any(r['still_there'] for r in gone_rows.values()))
     check('host_unchanged', total(0) == host_before)
     # again: a restart of the joiner's game asks nothing and puts nothing more aside
     marker_items = stash(1).get('items')
