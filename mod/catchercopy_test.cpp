@@ -7,9 +7,9 @@
 #include "../common/test_support.h"
 using namespace mod::catchercopy;
 namespace {
-struct Fake {
+struct FakeCatcher {
     View v;int sleeps=0,wakes=0,places=0;std::array<double,3> placed{};bool sleepOk=true;
-    Fake(){v.realized=true;v.aiKnown=true;v.aiState=0;v.pos={10,0,0};}
+    FakeCatcher(){v.realized=true;v.aiKnown=true;v.aiState=0;v.pos={10,0,0};}
     Ops ops(){
         Ops o;
         o.view=[this]{return v;};
@@ -25,22 +25,22 @@ bool near(double a,double b){return std::fabs(a-b)<1e-6;}
 void rise(Copy& k){k.step(at(12),-RiseMs,true);}
 // Not put to sleep before it rose: RiseMs after it was first seen, or once it moved RiseMovedM.
 void riseRules(){
-    {Fake c;Copy k(c.ops(),nullptr);
+    {FakeCatcher c;Copy k(c.ops(),nullptr);
         k.step(at(12),0,true);CHECK(!k.asleep()&&c.sleeps==0&&c.places==0);
         k.step(at(12),RiseMs-1,true);CHECK(!k.asleep()&&c.sleeps==0);
         k.step(at(12),RiseMs,true);CHECK(k.asleep()&&c.sleeps==1);}
-    {Fake c;Copy k(c.ops(),nullptr);
+    {FakeCatcher c;Copy k(c.ops(),nullptr);
         k.step(at(12),0,true);CHECK(!k.asleep());
         c.v.pos[0]+=RiseMovedM*0.9;k.step(at(12),100,true);CHECK(!k.asleep());
         c.v.pos[0]+=RiseMovedM*0.2;k.step(at(12),200,true);CHECK(k.asleep());}
     // Risen once is enough: frames lost and back, it follows again at once.
-    {Fake c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);CHECK(k.asleep());
+    {FakeCatcher c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);CHECK(k.asleep());
         k.step(at(12,LostMs+1),100,true);CHECK(!k.asleep());
         k.step(at(12),200,true);CHECK(k.asleep());}
 }
 
 void followAndLeave(){
-    Fake c;Copy k(c.ops(),nullptr);
+    FakeCatcher c;Copy k(c.ops(),nullptr);
     rise(k);k.step(at(12),0,true);
     CHECK(k.asleep()&&c.sleeps==1&&c.places==1&&near(c.placed[0],12));
     // the owner's catcher moves: placed there; still: left alone
@@ -56,33 +56,33 @@ void followAndLeave(){
     k.step(at(30),700,false);CHECK(c.wakes==1);
 }
 void framesStop(){
-    Fake c;Copy k(c.ops(),nullptr);
+    FakeCatcher c;Copy k(c.ops(),nullptr);
     rise(k);k.step(at(12),0,true);CHECK(k.asleep());
     k.step(at(12,LostMs-1),100,true);CHECK(k.asleep()&&c.wakes==0);
     k.step(at(12,LostMs+1),200,true);CHECK(!k.asleep()&&c.wakes==1&&k.counters().lost==1);
     // no frame at all is the same
-    Fake d;Copy m(d.ops(),nullptr);rise(m);m.step(at(12),0,true);Frame none;m.step(none,100,true);CHECK(!m.asleep()&&d.wakes==1);
+    FakeCatcher d;Copy m(d.ops(),nullptr);rise(m);m.step(at(12),0,true);Frame none;m.step(none,100,true);CHECK(!m.asleep()&&d.wakes==1);
 }
 void startRules(){
     // a stale frame does not start it
-    {Fake c;Copy k(c.ops(),nullptr);k.step(at(12,FreshMs+1),0,true);CHECK(!k.asleep()&&c.sleeps==0&&c.places==0);}
+    {FakeCatcher c;Copy k(c.ops(),nullptr);k.step(at(12,FreshMs+1),0,true);CHECK(!k.asleep()&&c.sleeps==0&&c.places==0);}
     // the owner's catcher far from this game's: not the same catcher
-    {Fake c;Copy k(c.ops(),nullptr);k.step(at(10+EntryMaxDistM+1),0,true);CHECK(!k.asleep()&&c.sleeps==0&&k.counters().tooFar==1);}
+    {FakeCatcher c;Copy k(c.ops(),nullptr);k.step(at(10+EntryMaxDistM+1),0,true);CHECK(!k.asleep()&&c.sleeps==0&&k.counters().tooFar==1);}
     // asleep already (someone else's): not taken, never woken by this copy
-    {Fake c;c.v.aiState=2;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);CHECK(!k.asleep()&&c.sleeps==0&&k.counters().notOurs>=1);
+    {FakeCatcher c;c.v.aiState=2;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);CHECK(!k.asleep()&&c.sleeps==0&&k.counters().notOurs>=1);
      k.leave("test");CHECK(c.wakes==0);}
     // a sleep that fails places nothing
-    {Fake c;c.sleepOk=false;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);CHECK(!k.asleep()&&c.places==0);}
+    {FakeCatcher c;c.sleepOk=false;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);CHECK(!k.asleep()&&c.places==0);}
     // not a visit: nothing
-    {Fake c;Copy k(c.ops(),nullptr);k.step(at(12),0,false);CHECK(c.sleeps==0&&c.places==0);}
+    {FakeCatcher c;Copy k(c.ops(),nullptr);k.step(at(12),0,false);CHECK(c.sleeps==0&&c.places==0);}
 }
 void leaveAndGone(){
     // leave (the owner's defeat, a hand-off to this game) wakes it
-    {Fake c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);k.leave("defeat");CHECK(!k.asleep()&&c.wakes==1);}
+    {FakeCatcher c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);k.leave("defeat");CHECK(!k.asleep()&&c.wakes==1);}
     // the game woke it itself before the leave: nothing to wake
-    {Fake c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);c.v.aiState=0;k.leave("defeat");CHECK(c.wakes==0&&!k.asleep());}
+    {FakeCatcher c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);c.v.aiState=0;k.leave("defeat");CHECK(c.wakes==0&&!k.asleep());}
     // the catcher is gone: forgotten, not woken
-    {Fake c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);c.v.realized=false;k.step(at(12),100,true);CHECK(!k.asleep());
+    {FakeCatcher c;Copy k(c.ops(),nullptr);rise(k);k.step(at(12),0,true);c.v.realized=false;k.step(at(12),100,true);CHECK(!k.asleep());
      k.leave("x");CHECK(c.wakes==0);}
 }
 }
