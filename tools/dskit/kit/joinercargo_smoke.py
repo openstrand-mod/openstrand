@@ -90,7 +90,8 @@ try:
     have, order = got
     check('host_not_asked', asked_count(0) is None)
     held_before = total(1); report['carried_s1_before'] = held_before
-    check('nothing_put_aside_before_answer', (stash(1).get('items') or 0) == 0 and held_before >= have)
+    # the question counts carried AND stored items (lockers, vehicles); total() counts what is on the porter only
+    check('nothing_put_aside_before_answer', (stash(1).get('items') or 0) == 0)
     # answer: Story cargo only = the first row; the dialog focuses the last row, so two presses of LEFT (the buttons are in one row), then ENTER
     host_before = total(0)
     ds(1, 'pad', 'tap LEFT 200', 'wait 400', 'tap LEFT 200', 'wait 400', 'tap ENTER 200', 'wait 3000')
@@ -98,7 +99,9 @@ try:
     check('stash_holds_asked_count', bool(until(lambda: stash(1).get('items') == order, 30, 2)))
     report['stash_after_answer'] = stash(1)
     check('stash_batch_confirmed', bool(until(lambda: all(b.get('confirmed') for b in (stash(1).get('batches') or [])) and stash(1).get('batches'), 30, 2)))
-    check('joiner_holds_minus_stash', bool(until(lambda: total(1) == held_before - order, 30, 2)))
+    on_back = sum(1 for b in (stash(1).get('batches') or []) for i in b.get('items') or [] if i.get('where') == 'porter')
+    report['stashed_from_the_back'] = on_back
+    check('joiner_holds_minus_stash', bool(until(lambda: total(1) == held_before - on_back, 30, 2)))
     check('host_unchanged', total(0) == host_before)
     # again: a restart of the joiner's game asks nothing and puts nothing more aside
     marker_items = stash(1).get('items')
