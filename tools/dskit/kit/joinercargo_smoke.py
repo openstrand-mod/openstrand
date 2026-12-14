@@ -49,7 +49,7 @@ REFUSAL = re.compile(r'^CASES [^\n]*(?:status [45]\d\d|not applied|no record of|
 def configure(c, slot):
     c.update(case_ledger=True)
     if slot == 1:
-        c.update(joiner_origin='host-save', joiner_generation=GENERATION)
+        c.update(joiner_origin='host-save', joiner_generation=GENERATION, group_orders=True, share_story_cases=True, story_dialogs=True)   # as the launcher writes them in group play: the question is a story dialog
 
 
 def stash(slot):
