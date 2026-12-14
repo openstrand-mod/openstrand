@@ -15,7 +15,7 @@ its first hello after the launch is the marked one. Slot 0 plays the host and is
          with no ledger id; the smoke stops with a clear reason when nothing was asked), the host's log says nothing was asked,
          the server holds no stash yet, and the joiner's game still holds every one of those items (nothing is put aside before
          the answer).
- answer  The player chooses `Story cargo only` (two presses of UP from the focused last row, then ENTER). Hard: the joiner's
+ answer  The player chooses `Story cargo only` (two presses of LEFT from the focused last button, then ENTER). Hard: the joiner's
          log says `joiner cargo: the question is closed (answer order)`, the server's stash holds the asked count and the batch
          is confirmed, the joiner's game holds the carried items minus the stash (read by groupstate.py), and the host's game is
          unchanged. Observed: which dialog row the pad really reached.
@@ -25,7 +25,7 @@ its first hello after the launch is the marked one. Slot 0 plays the host and is
          notice `given back to you`, and the joiner carries the items again with their condition and amount (observed).
 Both games stay alive, no fault record, no CASES refusal or `not applied` line.
 Not known before the first run: whether the baseline's porter carries loose cargo at the first hello, the pad keys that reach the
-dialog's rows (UP, ENTER), the exact notice texts as drawn, and whether F9 reaches the game while the status screen is not up.
+dialog's buttons (LEFT, ENTER), the exact notice texts as drawn, and whether F9 reaches the game while the status screen is not up.
 """
 from feature_smoke import entry
 import json
@@ -91,9 +91,9 @@ try:
     check('host_not_asked', asked_count(0) is None)
     held_before = total(1); report['carried_s1_before'] = held_before
     check('nothing_put_aside_before_answer', (stash(1).get('items') or 0) == 0 and held_before >= have)
-    # answer: Story cargo only = the first row; the dialog focuses the last row, so two presses of UP, then ENTER
+    # answer: Story cargo only = the first row; the dialog focuses the last row, so two presses of LEFT (the buttons are in one row), then ENTER
     host_before = total(0)
-    ds(1, 'pad', 'tap UP 200', 'wait 400', 'tap UP 200', 'wait 400', 'tap ENTER 200', 'wait 3000')
+    ds(1, 'pad', 'tap LEFT 200', 'wait 400', 'tap LEFT 200', 'wait 400', 'tap ENTER 200', 'wait 3000')
     check('question_closed_order', bool(until(lambda: re.search(r'joiner cargo: the question is closed \(answer order\)', log(1)), 30, 1)))
     check('stash_holds_asked_count', bool(until(lambda: stash(1).get('items') == order, 30, 2)))
     report['stash_after_answer'] = stash(1)
