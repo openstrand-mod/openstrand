@@ -746,6 +746,11 @@ def stage_deliver():
 def stage_back():
     row = state['post']
     live.require('post_row_known_for_take', bool(row))
+    # A player takes from a post standing at it: the server refuses a take far from the case's place (`far`, run 3 took it
+    # from the 250 m retreat). The porter goes to 3 m from the post first.
+    if row.get('at'):
+        OBS['back_goto_post'] = bool(goto(0, standoff(row['at'], 3)))
+        time.sleep(3)
     mark = len(log(0))
     text, ok = ask(0, ['wcargo', 'take', row['index']], r'WCARGO row=take i=%d [^\n]*(?:result=|refused)' % row['index'], 30)
     res = re.findall(r'WCARGO row=take i=%d [^\n]*' % row['index'], text)
