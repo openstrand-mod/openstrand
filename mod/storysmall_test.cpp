@@ -321,14 +321,25 @@ static void subs(){
     uint8_t k1[16]={1,2,3},k2[16]={1,2,4};CHECK(hashKey(k1)!=hashKey(k2)&&hashKey(k1)==hashKey(k1)&&hashKey(k1)<=(1ull<<52)-1);
     Line l;l.key=hashKey(k1);l.text="Hello";l.speaker="Sam";l.kind=1;l.word5=5;l.word6=6;l.mode=2;
     Event e=show(l);e.party=2;CHECK(e.kind=="subtitle"&&e.value==1&&e.data.size()==4);
-    Book b;Line got;CHECK(b.hear(e,got)&&got.text=="Hello"&&got.speaker=="Sam"&&got.word5==5&&got.word6==6&&got.mode==2&&got.kind==1&&b.shown()==1);
-    CHECK(!b.hear(e,got));                                       // a repeat is not shown twice
+    const uint64_t t=1000;
+    Book b;Line got;CHECK(b.hear(e,got,t)&&got.text=="Hello"&&got.speaker=="Sam"&&got.word5==5&&got.word6==6&&got.mode==2&&got.kind==1&&b.shown()==1);
+    CHECK(!b.hear(e,got,t));                                     // a repeat is not shown twice
     Event r=remove(l.key);r.party=2;uint64_t rk=0;CHECK(b.removeOf(r,rk)&&rk==l.key&&b.shown()==0&&!b.removeOf(r,rk));
-    CHECK(b.hear(e,got));                                        // after the remove it shows again
-    Book c;c.localShown(l.key);CHECK(!c.hear(e,got));            // this game plays the scene itself
-    c.localRemoved(l.key);CHECK(c.hear(e,got));
-    Event own=e;own.own=true;Book d;CHECK(!d.hear(own,got));
-    Event odd=e;odd.data.pop_back();CHECK(!d.hear(odd,got));
+    CHECK(b.hear(e,got,t));                                      // after the remove it shows again
+    Book c;CHECK(!c.localShown(l.key,t));CHECK(!c.hear(e,got,t));   // this game plays the scene itself
+    c.localRemoved(l.key,t+1000);CHECK(!c.hear(e,got,t+2000));   // and just played it: a friend's later copy is not shown again
+    CHECK(c.hear(e,got,t+1000+LocalRecentMs));                   // long after its own remove a friend's line shows
+    // A relayed copy is up when this game plays the line itself: forgotten here, the caller takes it down.
+    {Book f;CHECK(f.hear(e,got,t)&&f.localShown(l.key,t+500)&&f.shown()==0&&!f.hear(e,got,t+600));}
+    // A line heard StaleAgeS late is over in the sender's game.
+    {Event late=e;late.age=StaleAgeS;Book g;CHECK(!g.hear(late,got,t));late.age=StaleAgeS-1;CHECK(g.hear(late,got,t));}
+    // A relayed line whose remove never comes is taken down after ShownMostMs, once; its late remove changes nothing.
+    {Book x;CHECK(x.hear(e,got,t)&&x.expired(t+ShownMostMs-1).empty());auto gone=x.expired(t+ShownMostMs);
+     CHECK(gone.size()==1&&gone[0]==l.key&&x.shown()==0&&x.expired(t+2*ShownMostMs).empty());uint64_t rk2=0;CHECK(!x.removeOf(r,rk2));}
+    // Leaving the world forgets every relayed line.
+    {Book y;CHECK(y.hear(e,got,t));auto all=y.forget();CHECK(all.size()==1&&all[0]==l.key&&y.shown()==0&&y.hear(e,got,t+1));}
+    Event own=e;own.own=true;Book d;CHECK(!d.hear(own,got,t));
+    Event odd=e;odd.data.pop_back();CHECK(!d.hear(odd,got,t));
 }
 static void titleObserve(){
     using namespace mod::titleflow;

@@ -25,6 +25,12 @@ Stages (each depends on the one before; a missing proof is a documented skip, ne
          skip that names the exact counters (the recipe that fires several remains open), never a pass.
          `STORYFACTS_STAGES=facts,set` leaves this stage out; the report then lists it as skipped. Order 0x372d7 ran no step
          handler in the runs so far, so the facts alone are judged that way.
+  reload (opt-in: `STORYFACTS_STAGES=facts,set,reload` or `facts,set,steps,reload`) the save risk of the writes: s1 makes a
+         checkpoint (`puppet.story save 1`, repeated up to STORYFACTS_SAVE_TRIES times until the newest checkpoint the
+         mod's `STORY` lines name changes: the save manager can decline a request) after the set, is stopped and started again from it with `story_facts_apply`
+         OFF (the mirror still reads, nothing is written), and must reach the world, read the chosen fact 1 from the saved
+         game (`puppet.storyview facts 1`) and log no `STORYFACTS set` line. The ending checks the crash records of both
+         launches.
 
 Usage: storyfacts_smoke.py TAG [--dry|--plan] (`dskit smoke storyfacts TAG`).
 """
@@ -89,8 +95,8 @@ def load_allowlist(path=None):
         cols = line.split('\t')
         if len(cols) < 6:
             continue
-        guid, name, kind, cls, rising = cols[0], cols[1], cols[2], cols[3], cols[4]
-        out[name] = dict(guid=guid, cls=cls, rising=rising, is_int=(kind == 'int'))
+        guid, name, kind, cls, rising, persistent = cols[0], cols[1], cols[2], cols[3], cols[4], cols[5]
+        out[name] = dict(guid=guid, cls=cls, rising=rising, is_int=(kind == 'int'), persistent=(persistent == '1'))
     return out
 
 
@@ -112,14 +118,24 @@ def settings(env=os.environ):
         if not low <= value <= high:
             raise ValueError(f'STORYFACTS_{name} must be {low}..{high}')
     stages = env.get('STORYFACTS_STAGES', 'facts,set,steps')
-    if stages not in ('facts,set,steps', 'facts,set'):
-        raise ValueError('STORYFACTS_STAGES: facts,set,steps or facts,set')
+    if stages not in ('facts,set,steps', 'facts,set', 'facts,set,reload', 'facts,set,steps,reload'):
+        raise ValueError('STORYFACTS_STAGES: facts,set,steps, facts,set, facts,set,reload or facts,set,steps,reload')
+    try:
+        save_settle = float(env.get('STORYFACTS_SAVE_SETTLE_S', '20'))
+    except (TypeError, ValueError):
+        raise ValueError('STORYFACTS_SAVE_SETTLE_S must be a number')
+    if not 3 <= save_settle <= 120:
+        raise ValueError('STORYFACTS_SAVE_SETTLE_S must be 3..120')
+    save_tries = env.get('STORYFACTS_SAVE_TRIES', '4')
+    if not save_tries.isdigit() or not 1 <= int(save_tries) <= 8:
+        raise ValueError('STORYFACTS_SAVE_TRIES must be 1..8')
     allow = load_allowlist()
     if PLAY_FACT in allow:
         raise ValueError(f'the allow-list unexpectedly holds the play fact {PLAY_FACT}')
     return dict(baseline=baseline, apply_slot=APPLY_SLOT, read_wait_s=read_wait, set_wait_s=set_wait,
                 settle_s=settle, stable_s=stable, steps_wait_s=steps_wait, max_candidates=max_candidates,
-                allowlist=len(allow), play_fact=PLAY_FACT, stages=stages.split(','))
+                allowlist=len(allow), play_fact=PLAY_FACT, stages=stages.split(','), save_settle_s=save_settle,
+                save_tries=int(save_tries))
 
 
 def plan_extra():
@@ -131,7 +147,8 @@ def plan_extra():
                        'FactDatabase through the server, once; the mission-context probe; the mission step stream',
                 env=dict(save='STORYFACTS_SAVE', read_wait='STORYFACTS_READ_WAIT_S', set_wait='STORYFACTS_SET_WAIT_S',
                          settle='STORYFACTS_SETTLE_S', stable='STORYFACTS_STABLE_S', steps_wait='STORYFACTS_STEPS_WAIT_S',
-                         candidates='STORYFACTS_MAX_CANDIDATES', stages='STORYFACTS_STAGES'),
+                         candidates='STORYFACTS_MAX_CANDIDATES', stages='STORYFACTS_STAGES',
+                         save_settle='STORYFACTS_SAVE_SETTLE_S', save_tries='STORYFACTS_SAVE_TRIES'),
                 skips=['no fact mirror (STORYFACTS unavailable)', 'the mission context is unavailable (the static order '
                        'table was not read)', 'no F-class fact reads 0 to try', 'no candidate read back 1 after the native setter',
                        'no allow-listed fact changed: nothing was said or set', 'the order start fired no mission handler'])
@@ -204,7 +221,7 @@ def step_players(text):
 
 def choose_candidates(describe, allow, limit):
     """F-class allow-list facts the sender reads at 0 and the group does not hold raised (0, or `?`: never said), in a
-    stable order."""
+    stable order: the persistent ones (kept in a save, the reload stage's proof) first."""
     out = []
     for row in describe:
         info = allow.get(row['name'])
@@ -214,7 +231,25 @@ def choose_candidates(describe, allow, limit):
             continue
         if row['name'] not in out:
             out.append(row['name'])
-    return sorted(out)[:limit]
+    return sorted(out, key=lambda name: (not allow[name].get('persistent', True), name))[:limit]
+
+
+NEWEST = re.compile(r'^STORY (?:test: state|test: asked; after:|watch:) .*?newest=(\S+)(?: size=(\d+) time=(-?\d+))?', re.M)
+
+
+def newest_save(text):
+    """The newest checkpoint the mod's STORY lines name: (folder, size, time), or None (no line, or `none`)."""
+    rows = [r for r in NEWEST.findall(text or '') if r[0] != 'none']
+    return tuple(rows[-1]) if rows else None
+
+
+def set_config(path, **keys):
+    """mod.json at PATH with KEYS set, replaced in one step (the ending restores the original)."""
+    c = json.loads(Path(path).read_text())
+    c.update(keys)
+    temp = Path(path).with_suffix('.tmp')
+    temp.write_text(json.dumps(c))
+    temp.replace(path)
 
 
 def fact_events(view):
@@ -427,6 +462,63 @@ def run():
                 else:
                     live.skip('steps_heard_other', 'the other copy logged no `STEPS player ...` line: no node was heard '
                               'in the bounded window')
+
+        # -- reload: a checkpoint made after the set loads in a game whose writes are off ---------------------------
+        if 'reload' in s['stages']:
+            # The game's own autosave request (DSCreateSaveGame, type 4). The save manager may decline a request (its
+            # waiting type stays 0xff and no checkpoint is written: seen live 2026-12-16), so the newest checkpoint is
+            # read before (`puppet.story state`) and the request is repeated until a newer one is on disk.
+            mark_state = len(pump(1))
+            live.ds(1, 'cmd', 'puppet.story', 'state', '0')
+            wait_log(1, lambda text: newest_save(text[mark_state:]) is not None, 15)
+            before_save = newest_save(texts[1][mark_state:])
+            report['save_before'] = before_save
+            written, attempts_ = None, []
+            for _ in range(s['save_tries']):
+                mark_save = len(pump(1))
+                asked = texts[1].count('STORY test: asked')
+                live.ds(1, 'cmd', 'puppet.story', 'save', '1')
+                got = wait_log(1, lambda text: text.count('STORY test: asked') > asked, 30)
+                written = wait_log(1, lambda text: (newest_save(text[mark_save:]) or before_save) != before_save,
+                                   s['save_settle_s'])
+                after_line = re.findall(r'^STORY test: asked; after: .*$', texts[1][mark_save:], re.M)
+                attempts_.append(dict(asked=bool(got), after=after_line[-1][:200] if after_line else None,
+                                      newest=newest_save(texts[1][mark_save:])))
+                if written:
+                    break
+            report['save_attempts'] = attempts_
+            live.require('receiver_saved', bool(written))
+            time.sleep(3)   # the checkpoint file is complete once its stamp changed; a moment more for the game
+            path_before = live.log_path(1)
+            stopped = runtime.stop(1, runtime.active[1], verify=False)
+            set_config(mods[1], story_facts_apply=False)
+            runtime.ds(1, live.tag + 'r', 'launch')
+            live.check('receiver_stopped', stopped)
+            live.require('reload_in_world', 'AUTO in game' in (live.ds(1, 'wait', 'AUTO in game', '240') or ''))
+            mark = 0 if live.log_path(1) != path_before else len(texts[1])   # a new launch writes a new log
+            found = wait_log(1, lambda text: readiness(text[mark:]) is not None, s['read_wait_s'])
+            again = readiness(texts[1][mark:]) if found else None
+            report['reload_readiness'] = again
+            live.require('reload_writes_off', bool(again) and again['kind'] == 'on' and 'writes are off' in again['detail'])
+            # The FactDatabase maps fill a few seconds after the world loads (the first read after a load saw 4 entries):
+            # read the fact only once the mirror resolves facts again, and read again while it is not resolved.
+            filled = wait_log(1, lambda text: (parse_resolved(text[mark:]) or {}).get('resolved', 0) > 0, s['read_wait_s'])
+            report['reload_resolved'] = parse_resolved(texts[1][mark:])
+            live.check('reload_maps_read', bool(filled))
+            kept = []
+            for _ in range(3):
+                start = len(texts[1])
+                storyview(1, 'facts', '1')
+                kept = [row for row in parse_describe(texts[1][start:]) if row['name'] == chosen]
+                if kept and kept[-1]['here'] != 'not resolved':
+                    break
+            report['reload_readback'] = kept[-1] if kept else None
+            # A persistent fact is in the checkpoint and reads 1; a fact the list marks not persistent is not saved by
+            # the game and reads 0 again (the mirror's writes stay off here).
+            expect = '1' if allow.get(chosen, {}).get('persistent', True) else '0'
+            report['reload_expect'] = expect
+            live.check('reload_fact_kept', bool(kept) and kept[-1]['here'] == expect)
+            live.check('reload_no_sets', not SETLINE.search(texts[1][mark:]))
 
         live.check('alive', live.alive((0, 1)))
     except SkipPremise as reason:

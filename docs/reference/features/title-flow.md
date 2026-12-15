@@ -11,13 +11,14 @@ the title-wait / synchronized New Game design come from Stranded Together (Troll
 `native/mod/quickstart.cpp`, `title_wait.cpp`, `newgame_together.cpp`, `room_together.cpp`), re-made for N-player server
 authority. Credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration (all off by default so the existing launcher, title menu and per-player saves stay unchanged unless
-opted in):
+Configuration (`title_flow` and the test switches are off by default, so the existing launcher, title menu and per-player
+saves stay unchanged unless opted in; the gate is on whenever `title_flow` is):
 
 - `auto_load` (`"TYPE INDEX"`, empty off; paced like `auto_continue`)
 - `skip_logos` (bool, false; needs `game_thread`)
 - `title_flow` (bool, false; opt-in shared-playthrough title coordination; needs `game_thread`, `online_server`, `strand_token`)
-- `title_flow_apply` (bool, false; installs the Continue/Load gate detour on `0x142624A70` and applies released loads; needs `title_flow`)
+- `title_flow_apply` (bool, as `title_flow`; installs the Continue/Load gate detour on `0x142624A70` and applies released loads;
+  on with `title_flow` since the live runs of 2026-12-11 and 2026-12-16, `false` coordinates without the detour; needs `title_flow`)
 - `title_flow_session` (string, `""`; optional cohort name hashed to a 52-bit session key, empty uses default key `1`)
 
 Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|off]|adapter|launch [NONCE]|direct [NONCE]|ready [DIFF]|newgame [DIFF]|gate|allow [continue|any|TYPE INDEX]|cancel`.

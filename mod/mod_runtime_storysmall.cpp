@@ -60,14 +60,18 @@ namespace mod_runtime {
                 else if(e.kind=="titleflow"&&config.titleFlow)tfCoord.hear(e,t);
                 else if(e.kind=="subtitle"&&config.subtitleRelay){
                     sr::Line line;uint64_t gone=0;
-                    if(srBook.hear(e,line)){
+                    if(srBook.hear(e,line,now)){
                         if(config.subtitleRelayApply&&srOn){const bool ok=sr::apply(*sampler,line);note(("SUBRELAY "+(e.name.empty()?std::string("player"):e.name)+(ok?" shown: ":" not shown (no owner yet): ")+line.text+"\n").c_str());}
                         else noteLimited("subrelay-would",5000,"SUBRELAY would show (subtitle_relay_apply is off): "+line.text+"\n");}
-                    else if(srBook.removeOf(e,gone)&&config.subtitleRelayApply&&srOn)sr::applyRemove(*sampler,gone);}}}
+                    else if(srBook.removeOf(e,gone)&&config.subtitleRelayApply&&srOn){const bool ok=sr::applyRemove(*sampler,gone);
+                        note(("SUBRELAY "+(e.name.empty()?std::string("player"):e.name)+(ok?" removed a line":" line not removed (no owner)")+"\n").c_str());}}}}
+        // A relayed line whose sender's remove never came is taken down (the HUD would keep it).
+        if(config.subtitleRelay&&srOn)for(auto k:srBook.expired(now))
+            if(config.subtitleRelayApply){sr::applyRemove(*sampler,k);noteLimited("subrelay-expired",5000,"SUBRELAY took down a line whose remove never came\n");}
         if(now<ssAt)return;
         ssAt=now+250;
         const bool inWorld=inWorldNow();
-        if(ssWasIn&&!inWorld)ohFollow.newWorld();
+        if(ssWasIn&&!inWorld){ohFollow.newWorld();srBook.forget();}   // the HUD of the relayed lines is gone with the world
         ssWasIn=inWorld;
         std::vector<mod::groupevents::Event> say;
         // ---- Opt-in B9 shared-playthrough title flow (synchronized New Game & Continue/Load gating).
@@ -211,11 +215,12 @@ namespace mod_runtime {
                 unsigned sent=0;
                 for(auto& s:sr::takeSeen()){
                     const uint64_t key=sr::hashKey(s.key);
-                    if(!s.show){srBook.localRemoved(key);say.push_back(sr::remove(key));continue;}
+                    if(!s.show){srBook.localRemoved(key,now);say.push_back(sr::remove(key));continue;}
                     if(sent>=4||!world::orderflags::text(s.text,world::orderflags::SubtitleTextMost)||s.text.empty())continue;
                     sr::Line l;l.key=key;l.word5=s.p5;l.word6=s.p6;l.mode=s.mode>2?0:s.mode;l.text=s.text;
                     if(world::orderflags::text(s.speaker,world::orderflags::SubtitleSpeakerMost))l.speaker=s.speaker;
-                    srBook.localShown(key);say.push_back(sr::show(l));++sent;}}}
+                    if(srBook.localShown(key,now)&&config.subtitleRelayApply)sr::applyRemove(*sampler,key);   // this game shows it itself now
+                    say.push_back(sr::show(l));++sent;}}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
     }
     // titleload TYPE INDEX, roomwake ID, ordergate status, orderhide ID 0|1 (lab).

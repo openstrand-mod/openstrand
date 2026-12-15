@@ -920,6 +920,14 @@ was relayed to the visitor, whose log recorded the line while subtitle apply was
 passed fault and isolation checks, and the original saves matched. A different-difficulty pair
 and native subtitle playback remain open.
 
+**2026-12-16, live, two copies on one PC, subtitle showing on in both, two runs.** In each run the host's Sam sat down
+to rest and said a line only the host's game played. The server admitted the host's subtitle event, and the guest's game
+showed the line once in its own subtitle bar under the host's name; a picture of the guest's screen showed it. When the
+host's game removed the line, the guest's game removed its copy, and a second picture showed the bar empty. Neither game
+left a fault record, both copies passed isolation checks and the original saves matched. Showing the group's subtitles
+is on by default since this run. A followed cutscene, a talk with many lines and a different-difficulty pair remain
+open.
+
 ### Gear looks and BB pod lighting
 
 **2026-12-12, live, two copies on one PC.** With gear-look apply off, both games twice read stable
@@ -993,6 +1001,13 @@ Order context, delivery of a changed fact to other games and native setters rema
 co-op feature on: an allow-listed fact that neither game had loaded was raised in one game, went through the server, was raised
 once in the other game and still read 1 there a minute later. A fact outside the list was refused. No story step was played
 with the mirror on.
+
+**2026-12-16, live, two copies on one PC, Episode 3 save, the writes on in the guest, two runs.** In each run a fact the
+game keeps in its save, raised in the host's game, was set once in the guest's game with the game's own setter and still
+read 1 there a minute later. The guest then made a checkpoint and started again from it with the writes switched off: it
+reached the world, read the fact 1 from the saved game and set nothing. Neither game left a fault record, both copies
+passed isolation checks and the original saves matched. The writes are on by default since this run. An order step
+played with the mirror on and three games remain to be checked.
 
 ### Story cutscenes started together
 
@@ -1480,6 +1495,13 @@ remains to be checked in a live run.
 record for the occupied room. The room's wake flag was already set and private-room flow mode 1
 was already active. The acceptance guard left the wake command disarmed. Both copies passed
 isolation and fault checks, and the original saves matched. A native wake transition remains open.
+
+**2026-12-16, live, two copies on one PC on a friends server, three runs.** The Continue/Load hook installed in both
+copies. While the host held the gate, the mod refused the guest's Continue for slot `15 255` and the guest stayed on the
+title screen. In two runs the host's release made the guest's game load that slot; in a third run the host released any
+load and the guest's own second Continue went through the hook to the world. Neither copy left a fault record, both
+passed isolation checks and the original saves matched. The gate is on whenever `title_flow` is since these runs;
+`title_flow` itself stays off by default.
 
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)

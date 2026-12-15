@@ -809,7 +809,9 @@ int main(int argc,char** argv) {
                 require_exit_msg(g.orderGateApply==token&&g.orderHideApply==token&&g.storyLead=="each","the order gate is ready with the token but leads nobody until the player or the host chooses, and the order list follows the group");
                 require_exit_msg(g.groupEnemyRestrain==token&&g.groupEnemyPerceiveApply==token&&g.groupEnemyPerceivePickApply==token,"tie-ups count and enemies notice everyone, where the MULEs react to every Sam");
                 require_exit_msg(g.vehicleDriveApply==token&&g.parkedVehicles==token,"the others' vehicles are real ones, with the parked vehicles");
-                require_exit_msg(!g.storyFactsApply&&!g.subtitleRelayApply&&!g.groupEnemyNativeDamage&&!g.groupCorpseApply&&!g.groupBaggageGateApply&&!g.warShells&&!g.titleFlowApply,"what no live run has proven stays off");
+                require_exit_msg(g.storyFactsApply==g.storyFacts&&g.subtitleRelayApply==g.subtitleRelay&&(!token||(g.storyFactsApply&&g.subtitleRelayApply)),"the group's story facts are set and its subtitles shown, with the mirror and the relay (proven live 2026-12-16)");
+                require_exit_msg(!g.titleFlow&&!g.titleFlowApply,"the launcher writes no title flow; its gate (on with title_flow) stays out of group play");
+                require_exit_msg(!g.groupEnemyNativeDamage&&!g.groupCorpseApply&&!g.groupBaggageGateApply&&!g.warShells,"what no live run has proven stays off");
                 d.choices.enemyAuthority=false;d.choices.parkedVehicles=false;g=mod::parseConfig(launcher::config(d));
                 require_exit_msg(!g.groupEnemyRestrain&&!g.groupEnemyPerceiveApply&&!g.groupEnemyPerceivePickApply&&!g.vehicleDriveApply,"off with the choice they belong to");
             }

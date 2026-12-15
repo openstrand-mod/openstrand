@@ -213,14 +213,14 @@ struct Config {
     unsigned cutsceneWatchMetres=120,cutsceneShortSeconds=15;   // cutscene_watch_metres 0..100000 (0: no limit), cutscene_short_seconds 0..600 (0: off): the distance of near, the shortest cutscene that moves anyone
     bool storySteps=true;          // story_steps: the mission graph's steps said to the server as a story event stream, record only (missionsteps.h)
     bool storyFacts=true;          // story_facts: the story facts of the allow-list kept in step through the server's fact set (storyfacts.h); this game's changes are said and the group's read
-    bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it
+    bool storyFactsApply=true;     // story_facts_apply: the differences are set with the game's own setters; on with story_facts (proven live 2026-12-16)
     bool orderGate=true,orderGateApply=false;     // order_gate, order_gate_apply: who leads a story order in a shared story (ordergate.h); the detours need the second
     unsigned orderGateWideSeconds=30;             // order_gate_wide_s: how long every story order waits after a followed cutscene (0 off, 300 most)
     bool loginTicketGuard=true;                   // login_ticket_guard: the game's Steam login takes a ticket answer only for its own ticket (loginticket.h); independent of online_server
     bool storyShared=false;                       // story_shared: the launcher put this player in the group's one shared story (storymode.h); false in every other mode
     bool orderHide=true,orderHideApply=false;     // order_hide, order_hide_apply: the cuff's order list follows the group (orderhide.h)
     bool settingMatch=true;                       // setting_match: the difficulty said and compared, a warning only (settingsmatch.h)
-    bool subtitleRelay=true,subtitleRelayApply=false;   // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h)
+    bool subtitleRelay=true,subtitleRelayApply=true;    // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h; showing on with the relay, proven live 2026-12-16)
     std::string autoLoad;bool skipLogos=false;    // auto_load "TYPE INDEX", skip_logos: the title load and the boot-logo skip (titleflow.h)
     bool titleFlow=false,titleFlowApply=false,titleFlowNewGameLab=false;std::string titleFlowSession;   // title_flow, title_flow_apply, title_flow_newgame_lab (disposable lab opt-in; refused in COOP_RELEASE), title_flow_session: opt-in B9 shared-story title flow (titleflow.h)
     bool storyTimers=true;         // story_timers: the mission event timers kept in step through the server, the order's leader as the authority (ordertimers.h)

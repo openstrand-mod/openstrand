@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 81 | 0 | 0 | 0 | 0 | 81 |
+| [New — please test](#new--please-test) | 82 | 0 | 0 | 0 | 0 | 82 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 147 | 3 | 12 | 6 | 2 | 170 |
+| All | 148 | 3 | 12 | 6 | 2 | 171 |
 
 ## New — please test
 
@@ -133,23 +133,23 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Mission steps said as a story event stream (`story_steps`)** (id `story-steps`) (shared): In development; needs the game. [status](../STATUS.md#story-steps) · [reference](reference/features/story-steps.md#live-checks)
   - Task: Take an order with the hook installed and check the game runs normally and the steps are said to the server (the hook has not run in a game; the reader and the rules are tested without one). A record only.
   - Test: Setup: one player on a group server. Do: take and finish an order. Expect: `STEPS on`, then `STEPS said N` rising, the game unaffected.
-- **Story facts kept in step through the server (`story_facts`, `story_facts_apply`)** (id `story-facts`) (shared): In development; needs two PCs. [status](../STATUS.md#story-facts) · [record](VERIFICATION.md#story-fact-mirror-reads)
-  - Task: A two-copy read with writes off resolved 60 of the 158 allow-listed facts through the FactDatabase. Check that an order-step change reaches the other games, then verify a guarded native write and readback. Mission context and native setters remain unverified.
-  - Test: Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later.
+- **Story facts kept in step through the server (`story_facts`, `story_facts_apply`)** (id `story-facts`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-facts) · [record](VERIFICATION.md#story-fact-mirror-reads)
+  - Task: Two copies proved the write, its readback and a checkpoint made after it that loads with the writes off. Check that an order step played with the mirror on reaches the other games, with three players.
+  - Test: Setup: three players on one group server, story_facts on (its writes are on by default). Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts, a `STORYFACTS set` line once in each other game and the fact still set a minute later.
 - **Order gate: the server decides who leads a story order (`order_gate`, `story_lead`, `order_gate_apply`, `order_gate_wide_s`; rule `story_lead`)** (id `order-gate`) (shared): Experimental; needs two PCs. [status](../STATUS.md#order-gate) · [record](VERIFICATION.md#shared-story-order-claim-gate)
   - Task: Order 14 claim and handover and the Order 16 followed cutscene with its wide window passed live. Check the native start and success refusals.
   - Test: Setup: two players on one group server in a shared story with story_lead one. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after the holder leaves, the second game repeats its refused success and the order completes; after a followed cutscene no story order starts for the wide window; with story_lead each nothing is refused.
 - **Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`, `story_shared`)** (id `order-hide`) (shared): Experimental; needs two PCs. [status](../STATUS.md#order-hide) · [record](VERIFICATION.md#cuff-order-visibility)
   - Task: Verify the cuff menu input binding and marker refresh. A two-copy live check used the native lab setter to hide then show standard order 445 and observed both games and the server.
   - Test: Setup: two players on one group server with the same sub order under way. Do: hide the order in the first game's cuff. Expect: `ORDERHIDE hid order` in the second and the order gone from its list, markers gone; show it again and it returns.
-- **Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`)** (id `subtitle-relay`) (shared): In development; needs two PCs. [status](../STATUS.md#subtitle-relay) · [record](VERIFICATION.md#difficulty-relay-and-subtitle-observation)
-  - Task: Verify native playback and removal on the visitor. Two copies verified one native subtitle reached the visitor while apply was off.
-  - Test: Setup: two players on one group server, subtitle_relay_apply on in the second. Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them.
+- **Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`)** (id `subtitle-relay`) (shared): Experimental; needs two PCs. [status](../STATUS.md#subtitle-relay) · [record](VERIFICATION.md#difficulty-relay-and-subtitle-observation)
+  - Task: Two copies showed a line the other Sam said in the visitor's own subtitles and took it down. Check a followed cutscene and a talk with many lines, and two PCs.
+  - Test: Setup: two players on one group server (subtitle_relay and its showing are on by default). Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them.
 - **Setting match: a warning when the group's difficulty differs (`setting_match`)** (id `setting-match`) (shared): In development; needs two PCs. [status](../STATUS.md#setting-match) · [record](VERIFICATION.md#difficulty-relay-and-subtitle-observation)
   - Task: Verify a pair with different native difficulties and both warnings. The same-difficulty control verified authenticated events and no warnings.
   - Test: Setup: two players on one group server with different difficulty. Do: wait 10 s. Expect: a `SETTINGS setting 1 differs` line in each, no refusal; same difficulty again clears it.
 - **Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`)** (id `title-flow`) (shared): In development; needs the game. [status](../STATUS.md#title-flow) · [record](VERIFICATION.md#shared-title-screen-continue-and-load-gate)
-  - Task: Verify paired New Game, splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title.
+  - Task: Verify paired New Game, splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title. The Continue/Load gate passed live again on 2026-12-16 and is on whenever `title_flow` is.
   - Test: Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save, enter the private room, read the exact `0x2c57350` room record with `roomexit_state`, then call `roomwake ID` when `+0xa8` bit 1 is clear or private-room mode 1 is inactive. Expect: boot-logo skip and named save load in the log, then a real wake side effect (wake bit 0 -> 1 or mode 1 inactive -> active); an already-awake active room is idempotent and is not counted.
 - **Other players' gunfire seen on every screen (`shot_sync`)** (id `shot-sync`): Experimental; needs two PCs. [status](../STATUS.md#shot-sync) · [record](VERIFICATION.md#shot-capture-and-relay)
   - Task: Verify tracer and impact placement relative to the shooter's body, and verify from game state that a replay which hits a target causes no damage.

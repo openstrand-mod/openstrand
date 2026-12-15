@@ -440,7 +440,11 @@ Config parseConfig(const std::string& s) {
         c.cutsceneShortSeconds=unsigned(n);}
     c.storySteps=boolean("story_steps",true);         // on: the mission steps said to the server, record only (missionsteps.h)
     c.storyFacts=boolean("story_facts",true);          // on: the story facts kept in step through the server (storyfacts.h): this game's changes said, the group's read and counted
-    c.storyFactsApply=boolean("story_facts_apply",false);   // the writes of that: off until a live run proves them (docs/reference/features/story-facts.md)
+#ifdef MUTANT_CONFIG_STORY_FACTS_APPLY
+    c.storyFactsApply=boolean("story_facts_apply",false);   // mutant: the writes stay off by default
+#else
+    c.storyFactsApply=boolean("story_facts_apply",c.storyFacts);   // the writes of that: on with the mirror, proven live 2026-12-16 (docs/reference/features/story-facts.md)
+#endif
     if(c.storyFactsApply&&!c.storyFacts)throw std::runtime_error("story_facts_apply requires story_facts");
     c.orderGate=boolean("order_gate",true);                // on: the server decides who leads a main or sub order in a shared story (ordergate.h): claims said, the group's read
     c.orderGateApply=boolean("order_gate_apply",false);    // the detours of the order start and success that hold the others back; off until a live run proves them
@@ -457,7 +461,11 @@ Config parseConfig(const std::string& s) {
     if(c.orderHideApply&&!c.orderHide)throw std::runtime_error("order_hide_apply requires order_hide");
     c.settingMatch=boolean("setting_match",true);          // on: the difficulty said to the group and a warning when it differs, never a refusal (settingsmatch.h)
     c.subtitleRelay=boolean("subtitle_relay",true);        // on: the subtitles this game shows are said to the group (subrelay.h)
-    c.subtitleRelayApply=boolean("subtitle_relay_apply",false);   // the others' lines shown through the game's own request; off until a live run proves it
+#ifdef MUTANT_CONFIG_SUBTITLE_RELAY_APPLY
+    c.subtitleRelayApply=boolean("subtitle_relay_apply",false);   // mutant: the others' lines stay unshown by default
+#else
+    c.subtitleRelayApply=boolean("subtitle_relay_apply",c.subtitleRelay);   // the others' lines shown through the game's own request; on with the relay, proven live 2026-12-16
+#endif
     if(c.subtitleRelayApply&&!c.subtitleRelay)throw std::runtime_error("subtitle_relay_apply requires subtitle_relay");
     if(values.count("auto_load"))c.autoLoad=text("auto_load");   // "TYPE INDEX": the title load of that save slot at the title (titleflow.h); empty: off
     c.skipLogos=boolean("skip_logos",false);               // the boot logos skipped (titleflow.h); for test copies
@@ -468,7 +476,11 @@ Config parseConfig(const std::string& s) {
     if(c.titleFlow&&(!c.gameThread||c.onlineServer.empty()||!serverApiBase(c.onlineServer)||!tokenText))
         throw std::runtime_error("title_flow requires game_thread, online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds) and strand_token (letters and digits, at most 32)");
 #endif
-    c.titleFlowApply=boolean("title_flow_apply",false);    // native title-load Continue/Load gate detour and synchronized apply; off until proven live
+#ifdef MUTANT_CONFIG_TITLE_FLOW_APPLY_DEFAULT
+    c.titleFlowApply=boolean("title_flow_apply",false);    // mutant: the gate stays off with title_flow
+#else
+    c.titleFlowApply=boolean("title_flow_apply",c.titleFlow);   // native title-load Continue/Load gate detour and synchronized apply; on with title_flow (proven live 2026-12-11, 2026-12-16)
+#endif
 #ifndef MUTANT_CONFIG_TITLE_FLOW_APPLY
     if(c.titleFlowApply&&!c.titleFlow)throw std::runtime_error("title_flow_apply requires title_flow");
 #endif
