@@ -377,7 +377,9 @@ struct Runtime final {
     // animation, the IK and the rest of the game's own changes) are streamed in what the ACT payload leaves, and a puppet's
     // pose handlers write them over what its own network made, on the game's animation workers (poseBoard). Off
     // (`enemyanim pose off`, or an unpinned build): the animation records alone, as before.
-    struct PoseShape {uint32_t layout=0;uint16_t joints=0;uint8_t hips=0;std::vector<uint8_t> importance;};
+    struct PoseShape {uint32_t layout=0;uint16_t joints=0;uint8_t hips=0;std::vector<uint8_t> importance;unsigned parts() const {return mod::enemypose::partsOf(joints);}};
+    void posePartsOf(uint64_t key,const PoseShape&);              // its part keys known (posePartBase)
+    uint64_t poseBaseOf(uint64_t key) const;                      // a part key's member (else the key)
     const PoseShape* poseShape(uint64_t entity);
     bool poseProven(const mod::posehook::Attachment&);           // the entity is still the one wrapped: its actor owns it and it reads as the same class
     uint64_t poseActorOf(uint64_t key);                          // the actor a member's puppet entity belongs to (0: unknown)
@@ -1769,6 +1771,13 @@ struct Runtime final {
     // Fights with visitors (fights.h): config host_fights, join_fights, over the broadcast client's fight channel. Five
     // looks a second at this game's catcher fight (gazers only while owning or visiting one).
     std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;std::vector<mod::bts::Catcher> fightCatchersSeen;   // the last look's, for the copies between looks
+    // The catcher's skeleton in every game (catchercopy::poseKey, the enemy pose stream): by pose key, this game's catchers whose
+    // pose it says, the asleep copies that show the owner's, and the one player each copy's pose is taken from. A BT-area
+    // fight's and the story catcher's apart (each made again at its own look).
+    struct CatcherPoses {std::map<uint64_t,uint64_t> mine,puppets,authority,actors;bool empty() const {return mine.empty()&&puppets.empty();}};   // actors: each copy's, to prove its entity (posehook::alive)
+    CatcherPoses catcherPosesFights,catcherPosesStory;
+    // Whether a pose entry for `key` from `from` is a catcher's from its owner (nullopt: not a catcher key here).
+    std::optional<bool> catcherPoseFrom(uint64_t key,uint64_t from) const;
 #ifdef MOD_FAKE_NETWORK
     mod::fights::Sandbox fakeBts;   // the fake world's catcher manager, gazers and porter (mod_test_bts_*)
 #endif

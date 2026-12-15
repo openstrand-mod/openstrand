@@ -47,6 +47,21 @@ constexpr double StillM=0.05,StillDeg=3.0;   // closer than this, the copy is le
 // catcher already up: the story catcher after its cutscene).
 constexpr double RiseMs=12000.0,RiseMovedM=2.0;
 
+// The catcher's skeleton in every game (step 2 of one catcher entity): the owner's catcher's pose goes out on the enemy
+// pose stream (enemypose.h) and each visitor's asleep copy shows it (the game keeps posing an asleep catcher every frame,
+// and a pose written onto it reaches the model: live 2026-12-15, 133 joints, the MULE's SkinnedModel). Its key in that
+// stream is the same in every game for one owner and one catcher, another for another owner (a stream from anyone but
+// the owner is refused), 1..2^52-1.
+inline uint64_t poseKey(uint64_t owner,uint64_t catcherKey){
+#ifndef MUTANT_CATCHERCOPY_POSEKEY_OWNERLESS
+    uint64_t x=owner*0x9E3779B97F4A7C15ull^(catcherKey+0x632BE59BD9B4E019ull);
+#else
+    uint64_t x=catcherKey+0x632BE59BD9B4E019ull;(void)owner;
+#endif
+    x^=x>>30;x*=0xBF58476D1CE4E5B9ull;x^=x>>27;x*=0x94D049BB133111EBull;x^=x>>31;
+    x&=(uint64_t(1)<<52)-1;return x?x:1;}
+constexpr uint64_t StoryCatcherKey=110;   // the story catcher's catcher key (one a fight)
+
 class Copy {
 public:
     Copy(Ops,std::function<void(const std::string&)> log);

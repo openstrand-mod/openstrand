@@ -62,17 +62,30 @@ private:
     // The story catcher's copy in a visitor's game (catchercopy.h): this game's catcher entity it follows with, and the calls.
     void catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated);
     catchercopy::Ops catcherOps(uint64_t entity,uint64_t actor,uint64_t life);
-    std::unique_ptr<catchercopy::Copy> copy_;uint64_t copyEntity_=0;
+    std::unique_ptr<catchercopy::Copy> copy_;uint64_t copyEntity_=0,copyActor_=0;
     bool copyCallsTried_=false;std::string copyCallsWhy_;
     std::function<void(uint64_t)> aiSleep_,aiWake_;
     bool copyCalls();   // the AI's sleep and wake calls, looked up once (false: unavailable, said once)
     // A BT-area fight's copies in a visitor's game (fights.h, one catcher entity): one per catcher of the shown copy, by its record id.
-    struct FightCopy {uint64_t entity=0;std::unique_ptr<catchercopy::Copy> copy;};
+    struct FightCopy {uint64_t entity=0,actor=0;std::unique_ptr<catchercopy::Copy> copy;};
     std::map<uint32_t,FightCopy> fightCopies_;std::string fightCopyWhy_;
+public:
+    // The catcher's skeleton in every game (catchercopy::poseKey): the entities whose pose this game says (the owner's
+    // catchers, by their catcher key) and the asleep copies that show the owner's (by the owner's catcher key). Set by the
+    // last fightPlaces / fightCopies / tick; the caller takes only those of the role it has. A copy's actor proves its entity
+    // when its pose handlers are given back (posehook::alive): one unknown is never wrapped.
+    struct PoseLink {uint64_t catcherKey=0,entity=0,actor=0;};
+    const std::vector<PoseLink>& fightPoseMine() const {return fightPoseMine_;}
+    const std::vector<PoseLink>& fightPoseCopies() const {return fightPoseCopies_;}
+    uint64_t storyPoseMine() const {return storyPoseMine_;}     // the story catcher's entity while this game owns it (0 none)
+    uint64_t storyPoseCopy() const {return storyPoseCopy_;}     // this game's story catcher while it is the owner's asleep copy (0 none)
+    uint64_t storyPoseCopyActor() const {return storyPoseCopy_?copyActor_:0;}
+private:
+    std::vector<PoseLink> fightPoseMine_,fightPoseCopies_;uint64_t storyPoseMine_=0,storyPoseCopy_=0;
 public:
     // BT-area fights (fights.h, one catcher entity). The owner: its catchers' places (the core's axes). A visitor: each look,
     // this game's catchers of the shown copy follow the owner's (`follow` null: none, and what was put to sleep is woken).
-    std::vector<fights::Place> fightPlaces(const std::vector<bts::Catcher>&) const;
+    std::vector<fights::Place> fightPlaces(const std::vector<bts::Catcher>&);
     void fightCopies(const std::vector<bts::Catcher>& mine,const fights::OwnerPlaces* follow,uint64_t now);
     void fightUnfollow(const char* why);
     size_t fightCopiesAsleep() const {size_t n=0;for(auto& [id,c]:fightCopies_)n+=c.copy&&c.copy->asleep();return n;}

@@ -62,6 +62,16 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
   the catcher where it last was through a hand-over between two others, until the new owner's places come. A
   hand-over not answered within 3 s is given up (5 s before the next); after three in a row (an older server drops the
   op) the owner stops asking for that fight. An older build drops the distance post as a malformed report.
+- **Every game shows the catcher's own movements** (with `group_boss_mirror`; `catchercopy::poseKey`). The owner's
+  catcher's skeleton (133 joints) rides the enemy pose stream (`enemypose.h`, the ACT payload the MULEs' and gazers'
+  poses use) under a key made from the owner's player id and the catcher's key, and each visitor's asleep copy shows it.
+  A skeleton larger than one entry carries (256 joints; the story catcher has 342) goes as parts of at most 256 joints,
+  each an ordinary member of the stream under its own key (`enemypose::partsOf`), merged into one pose by the visitor:
+  its pose handlers are wrapped and the owner's joint rotations written on every frame, about 80 ms behind (live: the
+  copies within 2 to 4 degrees of the owner's catcher over all its joints). A pose under that key is taken only from the
+  owner. The stream runs for a catcher fight even with the enemies' own settings off. The story catcher (`story-bosses.md`)
+  is shown the same way. A copy whose actor does not own its entity is never wrapped: its handlers could not be given back
+  safely when the visit ends (`posehook::provable`).
 - **Where the copy is brought.** The game starts a catcher fight only for a place inside a BT territory, and the
   catcher command uses this porter's place. A visitor near the owner but outside the territory (live: 164 and 170 m
   from the centre of a territory of radius 160, the owner at 132 m) got no copy. The copy is therefore brought at the

@@ -990,6 +990,13 @@ namespace mod_runtime {
         // A visitor's shown copy: its catchers asleep at the owner's (nothing followed: what was put to sleep is woken).
         if(auto* g=bossGlueGet())g->fightCopies(l.catchers,fights->follow(),now);
         fightCatchersSeen=fights->follow()?l.catchers:std::vector<mod::bts::Catcher>{};
+        // The catcher's skeleton: the owner says its catchers' poses (those placed at this look), a visitor's asleep copies show them.
+        catcherPosesFights={};
+        if(auto* g=bossGlueGet();g&&config.groupBossMirror){
+            const uint64_t owner=fights->owner();
+            if(fights->role()==mod::fights::Role::Owner&&!l.places.empty())for(const auto& k:g->fightPoseMine())catcherPosesFights.mine[mod::catchercopy::poseKey(owner,k.catcherKey)]=k.entity;
+            else if(fights->role()==mod::fights::Role::Visitor&&fights->follow())for(const auto& k:g->fightPoseCopies()){
+                const uint64_t key=mod::catchercopy::poseKey(owner,k.catcherKey);catcherPosesFights.puppets[key]=k.entity;catcherPosesFights.authority[key]=owner;catcherPosesFights.actors[key]=k.actor;}}
 #endif
     }
     mod::bossmirror::Glue* Runtime::bossGlueGet(){
@@ -1048,6 +1055,14 @@ namespace mod_runtime {
 #endif
         storyBoss->tick(l,crowd->client(),now);
 #ifndef MOD_FAKE_NETWORK
+        // The story catcher's skeleton: the owner says its pose, a visitor's asleep copy shows it.
+        catcherPosesStory={};
+        if(auto* g=bossGlueGet();g&&config.groupBossMirror){
+            const uint64_t owner=storyBoss->owner(),key=mod::catchercopy::poseKey(owner,mod::catchercopy::StoryCatcherKey);
+            if(storyBoss->role()==mod::storyboss::Role::Owner&&g->storyPoseMine())catcherPosesStory.mine[key]=g->storyPoseMine();
+            else if(storyBoss->role()==mod::storyboss::Role::Visitor&&owner&&g->storyPoseCopy()){catcherPosesStory.puppets[key]=g->storyPoseCopy();catcherPosesStory.authority[key]=owner;catcherPosesStory.actors[key]=g->storyPoseCopyActor();}}
+#endif
+#ifndef MOD_FAKE_NETWORK
         if(auto* g=bossGlueGet())g->syncScale(l,*storyBoss,now);   // refresh A4 applier scale after new reports/role changes, before OnMsgEntityUpdate
 #endif
 #ifndef MOD_FAKE_NETWORK
@@ -1068,7 +1083,7 @@ namespace mod_runtime {
         if(fights)fights->onCatchEdge(e);
         if(storyBoss)storyBoss->onCatchEdge(e);
         // Wake consumers to read the updated fight state on this/next tick rather than waiting for poll intervals.
-        fightsReadAt=0;fightCatchersSeen.clear();storyBossReadAt=0;jobFightAt=0;
+        fightsReadAt=0;fightCatchersSeen.clear();catcherPosesFights={};catcherPosesStory={};storyBossReadAt=0;jobFightAt=0;
     }
     void Runtime::resetCatchConsumers(){
         catchFeedState->outcomes.reset();

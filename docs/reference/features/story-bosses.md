@@ -152,7 +152,9 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   after it was first seen, or once it moved 2 m: a catcher put to sleep before it rises is never drawn); it is woken when the visit ends, when no
   place arrived for 3 s, and before the finishing hit of the owner's defeat. A visitor whose copy does not follow reports
   no distance. Live (order 16, three games): the one catcher at the same place in all three, a hand-off moved its AI to
-  the nearer Sam's game, damage on an asleep copy reached the owner, and every game credited the defeat.
+  the nearer Sam's game, damage on an asleep copy reached the owner, and every game credited the defeat. The asleep copy
+  also shows the owner's catcher's own movements through the enemy pose stream, keyed by the owner and the story catcher
+  (`catchercopy::poseKey`, `fights.md` "Every game shows the catcher's own movements").
 - **The copy** (`bossmirror.h`, rules in `bossmirror_rules.h`, layout in `boss_layout.h`). `guestStep` says each tick what to do:
   freeze (`MsgGameActorSequenceOccupied{1}` through `PostToActor`; never on a copy that is hidden or asleep, because the message shows and
   wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release

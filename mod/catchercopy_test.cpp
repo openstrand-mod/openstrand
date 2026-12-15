@@ -86,6 +86,10 @@ void leaveAndGone(){
      k.leave("x");CHECK(c.wakes==0);}
 }
 }
-int main(){riseRules();followAndLeave();framesStop();startRules();leaveAndGone();
+void poseKeys(){
+    CHECK(poseKey(201,7)==poseKey(201,7)&&poseKey(201,7)!=poseKey(202,7)&&poseKey(201,7)!=poseKey(201,8));
+    for(uint64_t o:{0ull,1ull,201ull,~0ull})for(uint64_t c:{0ull,110ull,~0ull}){const uint64_t k=poseKey(o,c);CHECK(k>=1&&k<(uint64_t(1)<<52));}
+}
+int main(){riseRules();followAndLeave();framesStop();startRules();leaveAndGone();poseKeys();
     if(failures){std::fprintf(stderr,"catchercopy: %u failure(s)\n",failures);return 1;}
     std::puts("catchercopy: the catcher sleeps, follows the owner's and wakes as the rules say");return 0;}

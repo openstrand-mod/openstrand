@@ -56,7 +56,7 @@ constexpr uint64_t Skeleton=0x20,State=0x28,Local=0x30,LocalEnd=0x38,Matrices=0x
 constexpr int32_t StateModel=4;
 constexpr size_t JointBytes=0x30,MatrixBytes=0x40;
 }
-constexpr size_t JointsMax=enemypose::JointsMax;
+constexpr size_t JointsMax=enemypose::EntryJointsMax;
 constexpr size_t SlotsDefault=64,SlotsMax=512;
 constexpr uint32_t ForceMsDefault=100,DrainMs=50;
 

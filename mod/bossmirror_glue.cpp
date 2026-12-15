@@ -198,8 +198,8 @@ bool Glue::copyCalls(){
     }
     return copyCallsWhy_.empty()&&aiSleep_&&aiWake_;
 }
-std::vector<fights::Place> Glue::fightPlaces(const std::vector<bts::Catcher>& mine) const {
-    std::vector<fights::Place> out;
+std::vector<fights::Place> Glue::fightPlaces(const std::vector<bts::Catcher>& mine){
+    std::vector<fights::Place> out;fightPoseMine_.clear();
     for(auto& c:mine){
         if(!c.life||out.size()>=fights::MaxCatchers)continue;
         const uint64_t entity=entityOfCatcher(c.life);if(!entity)continue;
@@ -207,6 +207,7 @@ std::vector<fights::Place> Glue::fightPlaces(const std::vector<bts::Catcher>& mi
         if(!s_.read(entity+game::Entity::Position,p,24)||!s_.read(entity+game::Entity::Rotation,rot,36))continue;
         if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||!std::isfinite(rot[3])||!std::isfinite(rot[4]))continue;
         fights::Place q;q.key=c.key;q.pos={p[0],p[2],p[1]};q.yaw=float(std::atan2(double(rot[4]),double(rot[3])));out.push_back(q);
+        fightPoseMine_.push_back({c.key,entity});
     }
     return out;
 }
@@ -215,6 +216,7 @@ void Glue::fightUnfollow(const char* why){
     fightCopies_.clear();
 }
 void Glue::fightCopies(const std::vector<bts::Catcher>& mine,const fights::OwnerPlaces* follow,uint64_t now){
+    fightPoseCopies_.clear();
     if(!follow||!settings_.mirror){if(!fightCopies_.empty())fightUnfollow("the visit ended");return;}
     if(!copyCalls())return;
     std::map<uint32_t,bool> seen;
@@ -224,17 +226,18 @@ void Glue::fightCopies(const std::vector<bts::Catcher>& mine,const fights::Owner
         auto& fc=fightCopies_[c.id];
         if(!fc.copy||fc.entity!=entity){
             if(fc.copy)fc.copy->leave("another catcher");
-            fc.copy.reset();fc.entity=0;
+            fc.copy.reset();fc.entity=fc.actor=0;
             const uint64_t actor=bossapi::catcherActor(s_,c.id,c.type);
             if(!actor)continue;   // looked for again next time
             const std::string why=btprobe::placeCheck(s_,s_.base,actor);
             if(!why.empty()){if(why!=fightCopyWhy_){fightCopyWhy_=why;log_("CATCHERCOPY a fight's catcher cannot follow: "+why+": it hunts this game's Sam\n");}continue;}
-            fc.copy=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,c.life),log_);fc.entity=entity;
+            fc.copy=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,c.life),log_);fc.entity=entity;fc.actor=actor;
         }
         catchercopy::Frame f;
         f.have=now>=follow->at;
         if(f.have){f.pos=p.pos;f.yaw=p.yaw;f.vel=p.vel;f.ageMs=double(now-follow->at);}
         fc.copy->step(f,double(now),true);seen[c.id]=true;
+        if(fc.copy->asleep())fightPoseCopies_.push_back({p.key,entity,fc.actor});
     }
     for(auto it=fightCopies_.begin();it!=fightCopies_.end();){
         if(seen.count(it->first)){++it;continue;}
@@ -259,12 +262,12 @@ void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now
         copyCalls();
         if(copyCallsWhy_.empty()&&(!copy_||copyEntity_!=entity)){
             if(copy_)copy_->leave("another catcher");
-            copy_.reset();copyEntity_=0;
+            copy_.reset();copyEntity_=copyActor_=0;
             const uint64_t actor=bossapi::catcherActor(s_,l.parts[0].catcherId,l.parts[0].catcherType);
             if(actor){   // (an actor not found yet is looked for again next time)
                 const std::string why=btprobe::placeCheck(s_,s_.base,actor);
                 if(!why.empty()){copyCallsWhy_=why;log_("CATCHERCOPY unavailable: "+why+": each game's catcher hunts its own Sam\n");}
-                else{copy_=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,l.parts[0].address),log_);copyEntity_=entity;}
+                else{copy_=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,l.parts[0].address),log_);copyEntity_=entity;copyActor_=actor;}
             }
         }
         if(copy_){
@@ -276,8 +279,10 @@ void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now
         }
     }else if(copy_){
         copy_->leave(visiting?"the owner's catcher is not followed here":"the visit ended");
-        if(!entity||!visiting){copy_.reset();copyEntity_=0;}
+        if(!entity||!visiting){copy_.reset();copyEntity_=copyActor_=0;}
     }
+    storyPoseMine_=entity&&settings_.mirror&&sb.role()==storyboss::Role::Owner?entity:0;
+    storyPoseCopy_=copy_&&copy_->asleep()&&visiting?copyEntity_:0;
     // A visitor's distance is the owner's to know only while its copy follows: else it is to this game's own catcher,
     // hunting this game's Sam, and says nothing about the one the owner runs.
     if(one&&visiting&&!(copy_&&copy_->asleep()))l.bossDistance=storyboss::UnknownDistance;
