@@ -16,8 +16,10 @@
 //            Sam's helper matrix as its local matrix (AttachToEntityMover_ExportedSetLocalMatrix: the piece = local x the
 //            attach frame, 0x195df70/0x19333d0), adjusted by the body's gear fit (characters::gearFitFor). The game then moves
 //            the copy with the body's joint every frame, as it moves Sam's gear; nothing is placed by us per frame;
-//   - None:  Sam's helper or its joint is unknown, or the body lacks the joint: that piece is not made on this body (said once).
-// Stranded Together (TrollTaylor/stranded-together@781ee2a, native/mod/partner_gear.cpp and real_body.cpp PlaceGear,
+//   - Measured: Sam's helper is not on a joint of the pose's skeleton (live: the porter lists HLP_Hcuf on joint 79 of 77): this
+//            porter's own piece is measured on the joint it stands nearest, and the copy hangs there at that offset;
+//   - None:  none of these, or the body lacks the joint: that piece is not made on this body (said once).
+// Stranded Together (TrollTaylor/stranded-together@89858fc, native/mod/partner_gear.cpp and real_body.cpp PlaceGear,
 // docs/real-partner-body.md 12, 13, 26, 39) places every gear piece relative to a joint of the body each frame in its animate
 // hook; the idea of hanging Sam's gear on the character's matching joint is theirs. We let the game's own attach mover do it.
 //

@@ -602,11 +602,27 @@ Each stage names one live check and what the games must show.
 
 ### Stages 7 to 9 (later, outlined)
 
-- **7 Gear on character bodies (4 days).** `mod/gear.*` copies attach to the character body (backpack, pouches, weapons on the
-  backpack, hip crate, the BB pod). The partner places each gear entity on the body's joints in its animate hook with a pose
-  relative to a joint (their sections 12, 13, 26, 39); ours attaches copies with the game's attach call and a helper name,
-  which may not exist on a cutscene actor (unknown). Files: `mod/gear.*`, `mod/charbody.*`, a fit column. Live check:
-  A as Die-Hardman with a loaded backpack; B sees the backpack on the body's back moving with it.
+- **7 Gear on character bodies (4 days). Built 2026-12-16, verified live (two copies on one PC).** `mod/gear.*` copies
+  attach to the character body (backpack with its cases, pouches, weapons on the backpack, hip crate, the BB pod). The
+  partner places each gear entity on the body's joints in its animate hook with a pose relative to a joint (their sections
+  12, 13, 26, 39). Ours lets the game do it (`mod/chargear.*`, [game_offsets.md](../../mod/game_offsets.md) "Helpers on a
+  character body"): the game's helper lookup falls back to a skeleton joint of that name, so each copy is attached to the
+  joint Sam's helper is on, by the joint's name, with Sam's helper matrix as its local matrix; the body's own helper of the
+  same name on the same joint wins; a helper the porter's model does not place on a joint of its skeleton (the cuff) is
+  measured from this porter's own piece on its nearest joint. The copies follow the body that is shown (none while a
+  character body is being made), come off a character body before its entity goes, and the carried cases go with it. A
+  fit column (`characters::gearFitFor`, the child 0.75) scales Sam's offsets. Config `character_gear` (default on); lab line
+  `GEARFIT` (with `puppet_probe`), and `dskit chartour` records it per body.
+  Live check (2026-12-16, the other player as Die-Hardman and as Fragile with a loaded backpack): every piece on its joint
+  (backpack with ten cases, hip racks, pod with the baby, ammo pouch, the cuff measured onto the right hand), each copy 0 mm
+  from where the same piece stands on that joint of the watching game's porter while standing, moving with the body while
+  it walked; pick switches (Die-Hardman, Fragile, Sam) and a terminal event on the watching game (body away and back) moved
+  the copies without a fault. Open: the child's fit and a body with helpers of its own were not run live; held props
+  (`others_held`, off by default) still hang on the hidden Sam body; the name tag is not drawn over a character body
+  (stage 8's tag height). Found on the way: a piece with an offset of its own from its helper (the baby in the pod) needs
+  that offset as it is; gear.h gives a Sam double's copy the negated one (`gameLocal`), which on a character body put the
+  baby 160 mm on the wrong side of the pod's helper. A Sam double's baby is likely mirrored the same way, which would
+  explain the BB seen floating outside the pod on other players' Sams; not changed here (it needs its own live check).
 - **8 Looks, hood, head cover, exo carrier (3 days).** `mod/looks.*` suit colour and exos tint on bodies that wear the porter
   suit (`porter_suit` ids 1, 2, 15, 16, 23, 46, 52, 53), the rain hood only on those, `cover` rows (porter, guard, security,
   Demens, soldiers, Die-Hardman, Higgs hide Sam's cap and glasses), the exoskeleton on a body with its own skeleton through a
@@ -637,7 +653,8 @@ Each stage names one live check and what the games must show.
 5. **Cutscene entities bound by a running sequence.** Unknown whether a `demo_*` body we made can be bound by a sequence that
    uses the same body. The rule (no spawn during a cutscene or event, remove at their start) is the cheap guard; the live
    check in stage 5 must include a story cutscene.
-6. **Gear without a gear anchor.** Until stage 7 a character player has no backpack, weapons or pod on the others' screens.
+6. **Gear without a gear anchor.** Until stage 7 a character player has no backpack, weapons or pod on the others' screens
+   (stage 7, built 2026-12-16: the gear hangs on the body's joints).
    The first release offers characters with this limit stated plainly in the launcher text; it is a real visual loss, and
    the reason the Recommended group is small at first.
 7. **Hostile mode and aimed shots.** Only the Sam body has physics hit shapes (17 of 63 parts); Fragile has none, so a shot

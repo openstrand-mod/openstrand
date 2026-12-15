@@ -16088,10 +16088,13 @@ Sam's helper matrix as the mover's local matrix (the game then moves it with tha
 porter's model does not list, the joint this porter's own piece stands nearest, at the offset measured there; else not at all.
 
 Live (2026-12-16, two copies, the other player drawn as Die-Hardman and as Fragile): both bodies list 2 and 3 helpers of their
-own, none of Sam's gear helpers, and Sam's 77 joints; the porter's art parts list 31 helpers, not `HLP_Hcuf` (the cuff's).
-Every piece went by the joint route (`HLP_Backpack`, `HLP_Boot` on `JNT_C_B_004_Spine`, `HLP_Bbp` on `JNT_C_B_005_Spine`,
-`HLP_Ammo` on `JNT_C_B_002_Spine`, `HLP_Head` on `JNT_C_B_008_Head`). The copies stood exactly at Sam's helper matrix in the
+own, none of Sam's gear helpers, and Sam's 77 joints; the porter's art parts list 31 helpers, `HLP_Hcuf` (the cuff's) on joint
+79, past the 77 joints of the pose's skeleton. Every piece went by the joint route (`HLP_Backpack`, `HLP_Boot` on
+`JNT_C_B_004_Spine`, `HLP_Bbp` on `JNT_C_B_005_Spine`, `HLP_Ammo` on `JNT_C_B_002_Spine`, `HLP_Head` on `JNT_C_B_008_Head`),
+the cuff by the measured one (on `JNT_R_B_003_Hand`, 1, -14, -3 mm from it). The copies stood exactly at Sam's helper matrix in the
 joint's frame (`GEARFIT` 0 mm standing, about 20 mm while walking: the joints and the copy are read a frame apart), 174 to 500 mm
 from where the inverse matrix would put them: the setter takes the placement itself, as 0x23a7450 reads. A piece that has an
-offset of its own from its helper (the baby on the pod's helper) gets that offset as gear.h gives it on a Sam body (`gameLocal`)
-in front of the joint matrix (`gear::jointLocal`), so it stands where it stands on Sam relative to the joint.
+offset of its own from its helper (the baby on the pod's helper, 159 mm) gets that offset as it is in front of the joint matrix
+(`gear::jointLocal`): with gear.h's `gameLocal` negation (what a Sam double's copy gets) the baby stood mirrored through the
+pod's helper, 320 mm from the porter's own; with the offset as it is, 0 mm. The same negation on a Sam double would put its
+baby outside the pod the same way (not changed here; see docs/design/character-choice.md stage 7).
