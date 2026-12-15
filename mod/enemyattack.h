@@ -49,6 +49,8 @@ constexpr std::array<const char*,5> TitanAttackNames{"Combo","Prepare_Annihilati
 constexpr std::array<const char*,1> HiggsAttackNames{"Fire_Primary"};
 enum class Set : uint8_t {BtCatcher,StoryCatcher,Human,Cliff,Titan,Higgs};
 constexpr size_t RecordBytes=48,KindAt=0xd,ValueAt=0x20;
+// The animation manager (btprobe::animationManagerOf): its record count and the address of its records.
+constexpr uint64_t ManagerRecordsAt=0x50,ManagerSlotsAt=0x58;
 constexpr uint64_t TailMs=2500;
 // The indices of the attack records among a manager's record names (empty: none of them; its records lock nothing).
 // set: whose names (AttackNames a BT-area catcher's, StoryAttackNames the story catcher's, HumanAttackNames a walker's).

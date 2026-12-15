@@ -3,10 +3,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::enemyattack;
 namespace {
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){++failures;std::fprintf(stderr,"enemyattack_test.cpp oracle: %s (line %d)\n",#x,__LINE__);}}while(0)
 std::vector<uint8_t> records(size_t n){return std::vector<uint8_t>(n*RecordBytes,0);}
 void setBool(std::vector<uint8_t>& r,size_t i,uint8_t v){r[i*RecordBytes+KindAt]=0;r[i*RecordBytes+ValueAt]=v;}
 void setFloat(std::vector<uint8_t>& r,size_t i,float v){r[i*RecordBytes+KindAt]=1;std::memcpy(&r[i*RecordBytes+ValueAt],&v,4);}

@@ -137,7 +137,7 @@ bool Glue::startFinish(uint64_t entity,uint64_t life){
 bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
     if(!w.manager&&(!w.triedAt||now>=w.triedAt+1000)){w.triedAt=now;   // the manager and its attack records (a catcher just made may have none yet: again a second later)
         const auto a=btprobe::animationManagerOf(s_,s_.base,entity);
-        if(a&&s_.read(a->first+0x58,&w.slots,8)&&w.slots){
+        if(a&&s_.read(a->first+enemyattack::ManagerSlotsAt,&w.slots,8)&&w.slots){
             w.manager=a->first;w.records=a->second;std::vector<std::string> names(w.records);
             for(uint32_t i=0;i<w.records;++i){uint64_t nm=0;char t[48]{};if(s_.read(w.slots+enemyattack::RecordBytes*i,&nm,8)&&nm&&s_.read(nm,t,sizeof t-1))names[i]=t;}
             w.at=enemyattack::attackRecords(names,w.set);w.atNames.clear();for(size_t i:w.at)w.atNames.push_back(names[i]);
@@ -146,7 +146,7 @@ bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
         else w.manager=0;}
     if(!w.manager||w.at.empty())return false;
     uint32_t n=0;uint64_t slots=0;   // the same records still (a catcher that grabs is another one after it)
-    if(!s_.read(w.manager+0x50,&n,4)||n!=w.records||!s_.read(w.manager+0x58,&slots,8)||slots!=w.slots){++attackReads_.moved;return false;}
+    if(!s_.read(w.manager+enemyattack::ManagerRecordsAt,&n,4)||n!=w.records||!s_.read(w.manager+enemyattack::ManagerSlotsAt,&slots,8)||slots!=w.slots){++attackReads_.moved;return false;}
     attackRecords_.resize(size_t(n)*enemyattack::RecordBytes);
     if(!s_.read(slots,attackRecords_.data(),attackRecords_.size())){++attackReads_.unreadable;return false;}
     ++attackReads_.reads;const int by=enemyattack::attackingBy(attackRecords_.data(),n,w.at);
