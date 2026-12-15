@@ -520,17 +520,22 @@ int main() {
        {auto d3=mod::parseConfig(token);assert(d3.cutsceneFollow&&d3.storySteps);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false")).cutsceneFollow&&!mod::parseConfig(withKeys(token,"\"story_steps\":false")).storySteps);
         assert(refused(withKeys(online,"\"cutscene_follow\":true"))&&refused(withKeys(online,"\"story_steps\":true"))&&refused(withKeys(token,"\"story_steps\":1")));}
-       {auto d4=mod::parseConfig(token);assert(d4.storyFacts&&!d4.storyFactsApply);   // the mirror is on by default, its writes are off until proven live
+       {auto d4=mod::parseConfig(token);assert(d4.storyFacts&&d4.storyFactsApply);   // the mirror and its writes are on by default (proven live 2026-12-16)
+        assert(!mod::parseConfig(withKeys(token,"\"story_facts_apply\":false")).storyFactsApply&&mod::parseConfig(withKeys(token,"\"story_facts_apply\":false")).storyFacts);   // the writes alone switch off
+        {auto off=mod::parseConfig(withKeys(token,"\"story_facts\":false"));assert(!off.storyFacts&&!off.storyFactsApply);}   // the writes follow the mirror: no refusal
         assert(!mod::parseConfig(withKeys(token,"\"story_facts\":false")).storyFacts&&mod::parseConfig(withKeys(token,"\"story_facts_apply\":true")).storyFactsApply);
         assert(refused(withKeys(online,"\"story_facts\":true"))&&refused(withKeys(token,"\"story_facts\":1"))&&refused(withKeys(token,"\"story_facts\":false,\"story_facts_apply\":true")));}
-       {auto g=mod::parseConfig(token);assert(g.orderGate&&!g.orderGateApply&&g.orderHide&&!g.orderHideApply&&g.settingMatch&&g.subtitleRelay&&!g.subtitleRelayApply&&g.orderGateWideSeconds==30&&g.autoLoad.empty()&&!g.skipLogos);   // player features on, native writes off
+       {auto g=mod::parseConfig(token);assert(g.orderGate&&!g.orderGateApply&&g.orderHide&&!g.orderHideApply&&g.settingMatch&&g.subtitleRelay&&g.orderGateWideSeconds==30&&g.autoLoad.empty()&&!g.skipLogos);   // player features on, the unproven native writes off
+        assert(g.subtitleRelayApply&&!mod::parseConfig(withKeys(token,"\"subtitle_relay_apply\":false")).subtitleRelayApply);   // the group's subtitles shown by default (proven live 2026-12-16), switchable
+        {auto off=mod::parseConfig(withKeys(token,"\"subtitle_relay\":false"));assert(!off.subtitleRelay&&!off.subtitleRelayApply);}   // showing follows the relay: no refusal
         assert(mod::parseConfig(withKeys(token,"\"order_gate_apply\":true")).orderGateApply&&mod::parseConfig(withKeys(token,"\"order_gate_wide_s\":0")).orderGateWideSeconds==0&&mod::parseConfig(withKeys(token,"\"order_gate_wide_s\":300")).orderGateWideSeconds==300);
         assert(refused(withKeys(token,"\"order_gate_wide_s\":301"))&&refused(withKeys(token,"\"order_gate\":false,\"order_gate_apply\":true"))&&refused(withKeys(token,"\"order_hide\":false,\"order_hide_apply\":true"))&&refused(withKeys(token,"\"subtitle_relay\":false,\"subtitle_relay_apply\":true")));
         assert(refused(withKeys(online,"\"order_gate\":true"))&&refused(withKeys(online,"\"order_hide\":true"))&&refused(withKeys(online,"\"subtitle_relay\":true"))&&refused(withKeys(online,"\"setting_match\":true")));
         assert(mod::parseConfig(withKeys(token,"\"auto_load\":\"3 12\"")).autoLoad=="3 12"&&refused(withKeys(token,"\"auto_load\":3"))&&mod::parseConfig(withKeys(token,"\"skip_logos\":true")).skipLogos);
         // Opt-in B9 title flow (title_flow, title_flow_apply, title_flow_newgame_lab, title_flow_session): all off by default, preserves existing flow outside opt-in.
         assert(!g.titleFlow&&!g.titleFlowApply&&!g.titleFlowNewGameLab&&g.titleFlowSession.empty());
-        assert(mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlow&&!mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlowApply);
+        assert(mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlow&&mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlowApply);   // the gate is on with title_flow (proven live 2026-12-11, 2026-12-16)
+        assert(!mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":false")).titleFlowApply);   // and switchable
         assert(mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_session\":\"camp-a\"")).titleFlowApply&&mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_session\":\"camp-a\"")).titleFlowSession=="camp-a");
         assert(refused(withKeys(online,"\"title_flow\":true"))&&refused(withKeys(game,"\"title_flow\":true"))&&refused(withKeys(token,"\"title_flow\":1")));
         // title_flow itself is a consumer of the notice token (its group events courier), but only a token the server accepts.
@@ -538,7 +543,7 @@ int main() {
         assert(refused(withKeys(online,"\"strand_token\":\"a-b\",\"title_flow\":true")));
         assert(refused(withKeys(withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77\""),"\"strand_token\":\"abcDEF123\",\"title_flow\":true")));
         assert(refused(withKeys(token,"\"title_flow_apply\":true"))&&refused(withKeys(token,"\"title_flow\":false,\"title_flow_apply\":true")));
-        assert(refused(withKeys(token,"\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":1")));
+        assert(refused(withKeys(token,"\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":false,\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":1")));
 #ifdef COOP_RELEASE
         assert(refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":true")));
 #else
