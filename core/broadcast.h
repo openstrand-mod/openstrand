@@ -272,7 +272,9 @@ inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKi
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
 enum class FightOp : uint8_t { Open=1, Close=2 };
-enum class JoinOp : uint8_t { Join=1, Leave=2 };
+// Yield (owner to server): the owner of an opt-in handoff fight asks the server to hand it to one of its eligible visitors (Join::owner
+// names the successor) and stays in it as a visitor (the boss runs in the game of the Sam it is nearest, mod/fights.h).
+enum class JoinOp : uint8_t { Join=1, Leave=2, Yield=3 };
 // What the server says of a fight (STATUS): to the owner Open (it holds the fight; how many visitors) or Off (this
 // server takes no fights); to a player who asked to join Joined, or why not (Full, NoFight, Far, Busy: he owns or visits
 // another); to a visitor the end of his visit (Closed by the owner, Gone: the owner left or went silent, Released: he
@@ -435,7 +437,7 @@ inline Buffer encode(const Offer& o){
     return fightBody(Type::Offer,o.owner,o.visitors,o.info);}
 inline Buffer encode(const Join& j){
     using namespace detail;need(j.player!=0&&j.owner!=0,"broadcast: player id 0");need(j.fight!=0,"broadcast: fight");
-    need(j.op==JoinOp::Join||j.op==JoinOp::Leave,"broadcast: join op");
+    need(j.op==JoinOp::Join||j.op==JoinOp::Leave||j.op==JoinOp::Yield,"broadcast: join op");
     auto b=start(Type::Join,JoinSize);put(b,j.player,8);put(b,j.owner,8);put(b,j.fight,4);b.push_back(uint8_t(j.op));b.push_back(j.takeover?1:0);put(b,0,2);return b;}
 inline Buffer encode(const Status& s){
     using namespace detail;need(s.owner!=0&&s.fight!=0,"broadcast: fight");
@@ -671,7 +673,7 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
         auto& j=m.join;j.player=get(b+8,8);j.owner=get(b+16,8);j.fight=uint32_t(get(b+24,4));
         if(b[29]>1||get(b+30,2))return Error::Reserved;
         j.takeover=b[29]!=0;
-        if(!j.player||!j.owner||!j.fight||(b[28]!=uint8_t(JoinOp::Join)&&b[28]!=uint8_t(JoinOp::Leave)))return Error::Range;
+        if(!j.player||!j.owner||!j.fight||(b[28]!=uint8_t(JoinOp::Join)&&b[28]!=uint8_t(JoinOp::Leave)&&b[28]!=uint8_t(JoinOp::Yield)))return Error::Range;
         j.op=JoinOp(b[28]);return Error::None;}
     case Type::Transfer:{
         if(n<60||n>1136)return Error::Length;

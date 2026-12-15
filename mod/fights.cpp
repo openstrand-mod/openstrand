@@ -3,6 +3,7 @@
 #include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <random>
 namespace mod::fights {
@@ -64,6 +65,13 @@ std::optional<std::vector<Place>> decodePlaces(const std::vector<uint8_t>& b){
         for(unsigned k=0;k<3;++k)p.vel[k]=float(int16_t(uint16_t(get(q+22+2*k,2))))/100.f;
         v.push_back(p);}
     return v;}
+std::vector<uint8_t> encodeNear(const Near& n){
+    std::vector<uint8_t> b{NearFormat,uint8_t(n.ready?1:0)};
+    uint16_t d=0xffff;if(std::isfinite(n.distance)&&n.distance>=0)d=uint16_t(std::min<long>(std::lround(n.distance*10.0),0xfffe));
+    put(b,d,2);return b;}
+std::optional<Near> decodeNear(const std::vector<uint8_t>& b){
+    if(b.size()!=4||b[0]!=NearFormat||b[1]>1)return std::nullopt;
+    Near n;n.ready=b[1]==1;uint16_t d=uint16_t(get(b.data()+2,2));n.distance=d==0xffff?NearUnknown:double(d)/10.0;return n;}
 bool Report::operator==(const Report& o) const {return token==o.token&&killed==o.killed&&caught==o.caught&&damage==o.damage&&gazers==o.gazers;}
 std::vector<uint8_t> encode(const Report& r){
     std::vector<uint8_t> b;if(r.damage.size()>MaxCatchers||r.gazers.size()>MaxGazers)return b;
@@ -100,6 +108,7 @@ void Fights::onCatchEdge(const catchfeed::Edge& e){
 #endif
 }
 void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
+    lastNow_=now;
     bool readable=l.fights.readable,active=readable&&l.fights.active>0;
     rose_=primed_&&readable&&active&&!active_;fell_=primed_&&readable&&!active&&active_;won_=primed_&&readable&&l.fights.cleared>cleared_;
     const bool catchAnnihilated=!annihilatedIds_.empty();
@@ -176,6 +185,7 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
 #endif
     host(l,client,now);
     if(role_==Role::None)visit(l,client,now);
+    if(role_==Role::Visitor)postNear(l,client,now);
     // The baseline includes remote damage already applied by news(), never credited to this porter.
     damage_.observe(l.boss?std::vector<std::pair<uint64_t,float>>{}:lives(),false);
     if(readable){primed_=true;active_=active;cleared_=l.fights.cleared;}
@@ -216,6 +226,10 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
         if(l.area)info_.area=l.area;   // a map known late, or a fight taken over by hand-off: its announcements carry it
 #endif
         client.hostFight(info_,now);
+        if(phase_==Phase::Running&&!fell_){
+            considerYield(l,client,now);
+            // The relay hands over the owner's latest post: a fresh state (its places right before it) goes first.
+            if(yieldTo_&&now>=yieldAskedAt_+YieldAgainMs){post();if(client.yieldFight(yieldTo_)){yieldAskedAt_=now;++counters_.yieldsAsked;}return;}}
         if(now>=stateAt_+StateEveryMs)post();
         return;}
     if(!settings_.host)return;
@@ -235,11 +249,15 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
     info_.area=l.area;   // the relay offers a fight to the players in the same map only
 #endif
     role_=Role::Owner;owner_=client.id();fight_=info_.fight;phase_=Phase::Running;visitors_.clear();claimed_=false;
+    ownedAt_=now;near_.clear();yieldTo_=candidate_=0;lapsedInRow_=0;
     client.hostFight(info_,now);++counters_.hosted;post();
     log_("FIGHT a catcher fight runs here: offered to the players near as fight "+std::to_string(fight_)+"\n");
 }
 // A visitor's report: what is new since his last one, checked against this game's fight.
 void Fights::report(const bc::FightNews& n,const Local& l){
+    if(!n.bytes.empty()&&n.bytes[0]==NearFormat){
+        auto x=decodeNear(n.bytes);if(!x){++counters_.malformed;return;}
+        near_[n.source]=Heard{*x,lastNow_?lastNow_:1};++counters_.nearsTaken;return;}
     auto r=decodeReport(n.bytes);if(!r){++counters_.malformed;return;}
     ++counters_.reportsTaken;auto& v=visitors_[r->token?r->token:n.source];
     for(size_t i=0;i<r->damage.size();++i){
@@ -340,7 +358,14 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
 #endif
     auto snapshot=decodeState(t.state);
     if(!snapshot||!snapshot->handoff||owner_!=t.previous||fight_!=t.fight||(t.owner==client.id()&&!settings_.handoff))return;
-    auto oldRole=role_;owner_=t.owner;fight_=t.info.fight;state_=*snapshot;ownerPlaces_={};placeSent_.clear();
+    auto oldRole=role_;owner_=t.owner;fight_=t.info.fight;state_=*snapshot;placeSent_.clear();
+    // A visitor goes on following the catcher where it was last (the same catcher, now run by the new owner) until the new
+    // owner's places come: let go in between, his catcher would run its own AI for a moment at every hand-over.
+#ifndef MUTANT_FIGHT_TRANSFER_LETS_GO
+    if(oldRole!=Role::Visitor||t.owner==client.id())ownerPlaces_={};
+#else
+    ownerPlaces_={};
+#endif
 #ifndef MUTANT_FIGHT_TWO_OWNERS
     if(t.owner==client.id()){
 #else
@@ -364,7 +389,23 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
         // This successor's own uncommitted hits count too, once.
         bc::FightNews own;own.source=client.id();own.bytes=encode(mine_);report(own,l);
         stateAt_=now>=StateEveryMs?now-StateEveryMs:0;
+        ownedAt_=now;near_.clear();yieldTo_=candidate_=0;++counters_.yieldsTaken;
         log_("FIGHT hand-off: this game owns fight "+std::to_string(fight_)+"\n");
+    }else if(oldRole==Role::Owner&&yieldTo_&&t.owner==yieldTo_){
+        // Handed to the nearer visitor: this game's catchers are his now and follow his, as a copy the mod made. There is one
+        // catcher: when his fight ends without a clear (it voided him out, he got away) it ends here too, sent back like any
+        // copy; woken and left to its own AI it would catch this porter next (live 2026-12-15).
+        role_=Role::Visitor;joined_=true;copy_=shownOnce_=true;commanded_=endCopy_=false;copyAt_=now;
+#ifndef MUTANT_FIGHT_YIELD_KEPT
+        made_=true;
+#else
+        made_=false;
+#endif
+        visitors_.clear();claimed_=false;near_.clear();yieldTo_=candidate_=0;place_=t.info.place;
+        lastVisit_={owner_,fight_};mine_=Report{};mine_.token=common::random64();sent_=Report{};sentOnce_=false;reportAt_=0;
+        last_.clear();caught_=l.caught;alive_.clear();for(auto& g:l.gazers)alive_[bts::key(g.uuid)]=g.life>0;
+        ++counters_.yieldsGiven;lapsedInRow_=0;applyState(*snapshot,l,client,now);
+        log_("FIGHT handed fight "+std::to_string(t.fight)+" to the nearer player "+std::to_string(owner_)+": visiting it, this game's catchers follow his\n");
     }else if(oldRole==Role::Visitor){
         role_=Role::Visitor;joined_=true;lastVisit_={owner_,fight_};sentOnce_=false;reportAt_=0;
         applyState(*snapshot,l,client,now);log_("FIGHT hand-off: visiting player "+std::to_string(owner_)+"\n");
@@ -506,6 +547,59 @@ void Fights::unfollow(const char* why){
 #else
     (void)why;
 #endif
+}
+// ---- The catcher runs in the game of the Sam it engages --------------------------------------------------------------
+void Fights::postNear(const Local& l,bc::Client& client,uint64_t now){
+    if(!settings_.handoff||!follow()||now<nearAt_+NearEveryMs)return;
+    Near n;
+#ifndef MUTANT_FIGHT_NEAR_CAUGHT
+    n.ready=l.available&&!l.dead&&!l.caught&&!l.boss;
+#else
+    n.ready=l.available&&!l.dead&&!l.boss;
+#endif
+    n.distance=now<=ownerPlaces_.at+NearFreshMs?nearestOf(l.at,ownerPlaces_.places):NearUnknown;
+    if(client.postFight(encodeNear(n))){nearAt_=now;++counters_.nears;}
+}
+void Fights::considerYield(const Local& l,bc::Client& client,uint64_t now){
+    (void)client;
+#ifndef MUTANT_FIGHT_YIELD_OFF
+    if(!settings_.handoff||!settings_.copies)return;
+#else
+    return;
+#endif
+    if(yieldTo_){   // asked: the TRANSFER comes, or the ask lapses (the visitor went, the server is an older one)
+        if(now>=yieldFirstAt_+YieldGiveUpMs){
+            log_("FIGHT the hand-over to player "+std::to_string(yieldTo_)+" did not happen: this game keeps the fight\n");
+            ++counters_.yieldsLapsed;yieldTo_=candidate_=0;ownedAt_=now;
+            if(++lapsedInRow_==3)log_("FIGHT the server hands no fight over (an older one?): this game keeps its fights\n");}
+        return;}
+    if(lapsedInRow_>=3)return;
+    const double mine=nearestOf(l.at,l.places);
+#ifndef MUTANT_FIGHT_YIELD_CAUGHT
+    const bool can=l.available&&!l.dead&&!l.caught&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
+#else
+    const bool can=l.available&&!l.dead&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
+#endif
+    uint64_t best=0;double bestD=0;
+    if(can)for(auto& [id,h]:near_){
+#ifndef MUTANT_FIGHT_NEAR_STALE
+        if(now>h.at+NearFreshMs)continue;
+#endif
+        if(!h.near.ready||h.near.distance<0)continue;
+        if(!best||h.near.distance<bestD){best=id;bestD=h.near.distance;}}
+#ifndef MUTANT_FIGHT_YIELD_NO_MARGIN
+    const bool nearer=best&&bestD+yieldMargin(mine)<mine;
+#else
+    const bool nearer=best&&bestD<mine;
+#endif
+    if(!nearer){candidate_=0;return;}
+    if(candidate_!=best){candidate_=best;candidateSince_=now;}
+#ifndef MUTANT_FIGHT_YIELD_NO_HOLD
+    if(now<candidateSince_+YieldHoldMs)return;
+#endif
+    yieldTo_=best;yieldFirstAt_=now;yieldAskedAt_=0;
+    char text[96];std::snprintf(text,sizeof text,"%.1f m vs %.1f m",bestD,mine);
+    log_("FIGHT handing the fight to the nearer player "+std::to_string(best)+" ("+text+")\n");
 }
 // ---- Sandbox ---------------------------------------------------------------------------------------------------------
 void Sandbox::start(size_t n){if(active_)return;active_=true;lives_.assign(n,100.f);}

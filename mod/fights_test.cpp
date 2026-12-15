@@ -22,6 +22,10 @@ struct Player {
     bool rose=false;                              // a catcher's life here ever went up during one fight
     bool unavailable=false;                       // this game is in a load: the porter is not in play
     std::vector<fights::Place> places;            // this game's catchers' places (the glue reads them for an owner)
+    bool yieldsLost=false;                        // its JOIN yields never arrive (an older server drops them)
+    bool joinsLost=false;                         // its JOIN joins never arrive
+    uint64_t followGaps=0;                        // looks with its shown copy joined but nothing followed
+    uint64_t transfers=0;                         // TRANSFER datagrams this player received
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
@@ -46,6 +50,7 @@ struct Sim {
             auto before=p->game.lives();bool was=p->game.active();
             auto local=p->game.local(p->at,!p->unavailable);local.area=p->area;if(p->game.active())local.places=p->places;
             p->fights->tick(local,*p->client,t);
+            if(p->fights->joined()&&p->fights->shown()&&!p->fights->follow())++p->followGaps;
             if(p->game.active()){
                 if(was&&before.size()==p->game.lives().size())for(size_t i=0;i<before.size();++i)if(p->game.lives()[i]>before[i]+0.001f)p->rose=true;
                 p->livesSeen.push_back(p->game.lives());}
@@ -55,11 +60,14 @@ struct Sim {
             auto d=std::move(queue.front());queue.pop_front();
             if(d.up){
                 bool lost=false;for(auto& p:players)if(p->address==d.address&&d.bytes.size()>6)
-                    lost=lost||(p->postsLost&&d.bytes[6]==uint8_t(bc::Type::Post))||(p->keepsLost&&d.bytes[6]==uint8_t(bc::Type::Fight));
+                    lost=lost||(p->postsLost&&d.bytes[6]==uint8_t(bc::Type::Post))||(p->keepsLost&&d.bytes[6]==uint8_t(bc::Type::Fight))
+                        ||(p->yieldsLost&&d.bytes[6]==uint8_t(bc::Type::Join)&&d.bytes.size()>28&&d.bytes[28]==uint8_t(bc::JoinOp::Yield))
+                        ||(p->joinsLost&&d.bytes[6]==uint8_t(bc::Type::Join)&&d.bytes.size()>28&&d.bytes[28]==uint8_t(bc::JoinOp::Join));
                 if(!lost)relay.receive(d.address,d.bytes.data(),d.bytes.size(),now);
                 continue;}
             for(auto& p:players)if(!p->gone&&p->address==d.address){
                 if(p->electionLost&&d.bytes.size()>6&&d.bytes[6]==uint8_t(bc::Type::Transfer)){p->electionLost=false;continue;}
+                if(d.bytes.size()>6&&d.bytes[6]==uint8_t(bc::Type::Transfer))++p->transfers;
                 p->client->receive(d.bytes.data(),d.bytes.size(),clock(*p));}}
         relay.tick(now);
     }
@@ -496,7 +504,79 @@ static void places(){
     uo.game.end(false);u.run(2500);
     CHECK(ua.game.sentBack==1&&ua.game.unfollowed.size()==1&&!ua.fights->follow());
 }
+// The catcher runs in the game of the Sam it engages: the owner hands the fight to a visitor clearly nearer its catcher
+// (margin, hold, cooldown, not caught, fresh distances), the server makes him the owner and keeps the old owner as a
+// visitor whose own catchers follow the new owner's; the old owner's fight is never sent back, and is its own again
+// when that visit ends without a clear.
+static void engaged(){
+    {fights::Near n;n.ready=true;n.distance=12.34;auto b=fights::encodeNear(n);CHECK(b.size()==4);
+     auto d=fights::decodeNear(b);CHECK(d&&d->ready&&std::fabs(d->distance-12.3)<0.051);
+     CHECK(!fights::decodeReport(b)&&!fights::decodeState(b)&&!fights::decodePlaces(b));   // older builds drop it
+     {auto t=b;t.push_back(0);CHECK(!fights::decodeNear(t));}
+     {auto t=b;t[1]=2;CHECK(!fights::decodeNear(t));}
+     n.distance=fights::NearUnknown;n.ready=false;d=fights::decodeNear(fights::encodeNear(n));CHECK(d&&!d->ready&&d->distance<0);
+     n.distance=1e9;d=fights::decodeNear(fights::encodeNear(n));CHECK(d&&d->distance>6000);}
+    CHECK(fights::yieldMargin(2)==fights::YieldMarginMinM&&fights::yieldMargin(200)==fights::YieldMarginMaxM&&std::fabs(fights::yieldMargin(20)-5)<1e-9);
+    auto catcherAt=[](Player& p,std::array<double,3> at){p.places={fights::Place{}};p.places[0].pos=at;};
+    // The owner at the fight's place, a far visitor (a) and one near the place (c): the server's own choice would be c.
+    Sim s;auto& o=s.add(1,{0,0,0},true,false,true,true);auto& a=s.add(2,{36,0,0},false,true,true,true);auto& c=s.add(3,{-6,0,0},false,true,true,true);
+    catcherAt(o,{20,0,0});catcherAt(a,{36,0,0});catcherAt(c,{-6,0,0});
+    s.run(1500);o.game.start();s.run(2000);
+    CHECK(a.fights->follow()&&c.fights->follow()&&o.fights->role()==fights::Role::Owner);
+    // a is 16 m from the catcher, the owner 20: nearer, but not by the margin (5 m at 20 m). Past the cooldown: kept.
+    s.run(7000);CHECK(o.fights->role()==fights::Role::Owner&&o.fights->counters().yieldsAsked==0);
+    CHECK(o.fights->counters().nearsTaken>0&&a.fights->counters().nears>0);
+    // a 8 m from it: handed over after the hold, not before.
+    a.at={28,0,0};s.run(1000);CHECK(o.fights->role()==fights::Role::Owner&&o.fights->counters().yieldsAsked==0);
+    c.followGaps=0;s.run(2500);
+    CHECK(c.followGaps==0);   // c's catchers follow through the hand-over (never let go for a moment)
+    CHECK(a.fights->role()==fights::Role::Owner&&s.relay.fightOf(2)!=0&&s.relay.fightOf(1)==0);
+    CHECK(o.fights->role()==fights::Role::Visitor&&o.fights->joined()&&s.relay.visiting(1)==2&&s.relay.visiting(3)==2);
+    CHECK(o.fights->counters().yieldsGiven==1&&a.fights->counters().yieldsTaken==1);
+    // The new owner's catchers run (nothing followed there); the old owner's follow the new owner's; nothing sent back.
+    s.run(1000);
+    CHECK(!a.fights->follow());
+    auto* f=o.fights->follow();CHECK(f&&f->places.size()==1);
+    if(f&&f->places.size()==1)CHECK(std::fabs(f->places[0].pos[0]-36)<0.01);
+    f=c.fights->follow();CHECK(f&&f->places.size()==1);
+    CHECK(o.game.sentBack==0&&o.game.commands.empty()&&o.game.active()&&o.fights->shown());
+    // The server stopped telling the old owner once he joined as a visitor.
+    auto told=o.transfers;s.run(2000);CHECK(o.transfers==told);
+    // Damage still one health bar: the old owner's hit on his own (now following) catcher counts on the new owner's.
+    s.hit(o,20);s.run(1500);CHECK(near(life(a),80)&&near(life(c),80));
+    // The new owner's fight ends lost (its catcher voided him out): one catcher, so it ends in every game, the old owner's too.
+    a.game.end(false);s.run(3000);
+    CHECK(c.game.sentBack==1&&o.game.sentBack==1&&!o.game.active()&&!c.game.active());
+    CHECK(o.fights->role()==fights::Role::None&&s.relay.fightOf(1)==0&&!o.fights->follow()&&o.game.unfollowed.size()==1);
+
+    // Never while the owner's porter is caught; never to a visitor who is caught.
+    {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
+     catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});t.run(1500);p.game.start();t.run(2000);
+     p.game.caught=true;t.run(8000);CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0);
+     p.game.caught=false;q.game.caught=true;t.run(4000);CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0);
+     q.game.caught=false;t.run(4000);CHECK(q.fights->role()==fights::Role::Owner);}
+    // A distance not heard again for NearFreshMs is no reason: the visitor near at the start, then silent.
+    {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
+     catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});t.run(1500);p.game.start();t.run(2500);
+     CHECK(p.fights->counters().nearsTaken>0);q.postsLost=true;t.run(8000);
+     CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0);}
+    // A server that drops the yield: asked, lapsed, three times in a row, then no more.
+    {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
+     catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});p.yieldsLost=true;t.run(1500);p.game.start();t.run(40000);
+     CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsLapsed==3);
+     auto asked=p.fights->counters().yieldsAsked;t.run(20000);CHECK(p.fights->counters().yieldsAsked==asked);}
+    // The old owner is in the new owner's fight from the hand-over on, not from his JOIN: with every JOIN of his lost, his
+    // catchers still follow the new owner's.
+    {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
+     catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});p.joinsLost=true;t.run(1500);p.game.start();t.run(9000);
+     CHECK(q.fights->role()==fights::Role::Owner&&t.relay.visiting(1)==2&&p.fights->follow());}
+    // Hand-off off, or copies off: never.
+    {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,false);auto& q=t.add(2,{28,0,0},false,true,true,false);
+     catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});t.run(1500);p.game.start();t.run(10000);
+     CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0&&q.fights->counters().nears==0);}
+}
 int main(){
+    engaged();
     places();
     lateClear();bringAgain();phantomCopy();finishingHit();catchFeedConsumer();
     unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();bossLate();

@@ -322,12 +322,16 @@ void Client::hostFight(const FightInfo& f,uint64_t now){
     if(visiting_)leaveFight();
     bool another=!hosting_||host_.fight!=f.fight;
     host_=f;hosting_=true;
-    if(another){visitors_=0;deliveredVersion_.clear();keepAt_=now;}
+    if(another){visitors_=0;deliveredVersion_.clear();keepAt_=now;yieldTo_=0;}
     if(online_&&now>=keepAt_){sendFight(FightOp::Open);keepAt_=now+FightKeepMs;}}
 void Client::closeFight(){
     if(!hosting_)return;
     if(online_)sendFight(FightOp::Close);
-    hosting_=false;visitors_=0;deliveredVersion_.clear();}
+    hosting_=false;visitors_=0;deliveredVersion_.clear();yieldTo_=0;}
+bool Client::yieldFight(uint64_t to){
+    if(!hosting_||!online_||!to||to==config_.id)return false;
+    Join j;j.player=config_.id;j.owner=to;j.fight=host_.fight;j.op=JoinOp::Yield;sendDatagram(encode(j));++counters_.joins;
+    yieldTo_=to;return true;}
 bool Client::joinFight(uint64_t owner,uint32_t fight,uint64_t now,bool takeover){
     takeover_=takeover;takeoverUpdates_=takeover;
     if(hosting_||!owner||owner==config_.id||!fight)return false;
@@ -361,9 +365,14 @@ void Client::transfer(const Transfer& t,uint64_t now){
     bool wasOwner=hosting_&&config_.id==t.previous&&host_.fight==t.fight;
     bool wasVisitor=visiting_&&visitOwner_==t.previous&&visitFight_==t.fight;
     if(!wasOwner&&!wasVisitor)return; // also makes election retries idempotent
+    const bool yielded=wasOwner&&yieldTo_&&yieldTo_==t.owner;yieldTo_=0;
     hosting_=visiting_=joined_=false;deliveredVersion_.clear();offers_.erase(t.previous);
     if(config_.id==t.owner){host_=t.info;hosting_=true;keepAt_=now+FightKeepMs;}
+#ifndef MUTANT_BROADCAST_YIELD_DROPS
+    else if(wasVisitor||yielded){visitOwner_=t.owner;visitFight_=t.info.fight;visiting_=joined_=true;joinAt_=now;sendJoin(JoinOp::Join);}
+#else
     else if(wasVisitor){visitOwner_=t.owner;visitFight_=t.info.fight;visiting_=joined_=true;joinAt_=now;sendJoin(JoinOp::Join);}
+#endif
     FightNews n;n.transferred=true;n.transfer=t;fightNews_.push_back(std::move(n));
 }
 void Client::fightStatus(const Status& s){

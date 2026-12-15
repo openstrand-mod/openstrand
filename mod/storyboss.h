@@ -54,6 +54,16 @@ constexpr uint64_t MirrorEveryMs=200;
 constexpr uint64_t HitKeepMs=3000;           // a visitor's hit rides in his reports this long (the owner takes each once)
 constexpr uint64_t ElectionBaseMs=200,ElectionMaxMs=1500;
 constexpr double HandOffMarginMetres=15.0;
+// The story catcher hunts at its Sam's heels: a fixed 15 m would never let another Sam take it (the owner a few metres from
+// it). Its margin is a quarter of the owner's distance, between 3 and 15 m, as a BT-area fight's (fights.h).
+constexpr double CatcherMarginMinM=3.0,CatcherMarginShare=0.25;
+inline double handOffMargin(uint8_t kind,double ownerDistance){
+#ifndef MUTANT_STORYBOSS_CATCHER_FIXED_MARGIN
+    if(kind==ds::broadcast::StoryBossCatcher){double m=ownerDistance*CatcherMarginShare;return m<CatcherMarginMinM?CatcherMarginMinM:m>HandOffMarginMetres?HandOffMarginMetres:m;}
+#else
+    (void)kind;(void)ownerDistance;
+#endif
+    return HandOffMarginMetres;}
 constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
 constexpr uint64_t RejoinQuietMs=3000;
 // After the owner's boss was defeated (a Defeated state, or a catcher closed at the floor), this game takes and hosts no fight
@@ -172,6 +182,7 @@ struct Local {
     std::vector<Part> parts;               // boss parts in deterministic order
     bool available=false;                  // porter readable, not loading/cutscene
     bool dead=false;
+    bool caught=false;                     // the porter is caught (vitals.h): neither hands a boss over nor takes one
     bool defeated=false;                   // AfterBeatBoss flag rose
     std::array<double,3> at{};             // porter position in core/relay axes (metres)
     uint32_t area=0;
@@ -403,7 +414,7 @@ public:
     void lingerNoCatcher();                // BossBattle stays on (ending cutscene) after the catcher record disappears
     void setBossPos(const std::array<double,3>& pos);
     void clearBossPos();
-    bool dead=false,isReplay=false;
+    bool dead=false,caught=false,isReplay=false;
     bool settling=false;                   // start-up flags (loading, setup, pause, cutscene) during BossBattle
     uint32_t area=0;
     Local local(const std::array<double,3>& porterAt,bool available=true) const;

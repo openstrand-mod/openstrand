@@ -714,14 +714,18 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
 #else
     const bool distanceHandOff=true;
 #endif
+#ifndef MUTANT_STORYBOSS_HANDOFF_CAUGHT
+    if(distanceHandOff&&!l.caught&&l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
+#else
     if(distanceHandOff&&l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
+#endif
         uint64_t bestId=0;double bestD=1e18;
         for(auto& [id,v]:visitors_){
             if(!v.alive||v.distance<0||now>v.lastHeardAt+VisitorFreshMs)continue;
             if(v.distance<bestD||(v.distance==bestD&&id<bestId)){bestId=id;bestD=v.distance;}
         }
 #ifndef MUTANT_STORYBOSS_HANDOFF_FLAP
-        const bool nearer=bestId!=0&&(bestD+HandOffMarginMetres<l.bossDistance);
+        const bool nearer=bestId!=0&&(bestD+handOffMargin(kind_,l.bossDistance)<l.bossDistance);
         const uint64_t hold=t.storyBossHandOffHoldMs;
 #else
         const bool nearer=bestId!=0&&(bestD<l.bossDistance);
@@ -787,7 +791,11 @@ void StoryBoss::visitorTick(const Local& l,bc::Client& client,uint64_t now){
             }
         }
     }
+#ifndef MUTANT_STORYBOSS_HANDOFF_CAUGHT
+    mine_.kind=kind_;mine_.alive=!l.dead&&!l.caught;mine_.distance=l.bossDistance;mine_.bossPhase=bossPhaseOf(parts_);   // alive: can take the boss
+#else
     mine_.kind=kind_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;mine_.bossPhase=bossPhaseOf(parts_);
+#endif
     // The hits the player landed on the copy ride along until newer ones push them out or they are old (the owner takes each once).
     for(size_t i=0;i<ring_.size();)if(now>=ring_[i].second+HitKeepMs)ring_.erase(ring_.begin()+long(i));else ++i;
     mine_.hits.clear();for(auto& h:ring_)mine_.hits.push_back(h.first);
@@ -1356,7 +1364,7 @@ void Sandbox::clearBossPos(){hasBossPos_=false;}
 Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
     Local l;l.inBoss=active_||linger_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
     l.starting=(active_||linger_)&&starting_;l.settling=active_&&settling;
-    l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;l.copiesFollow=copiesFollow;
+    l.available=available;l.dead=dead;l.caught=caught;l.defeated=defeated_;l.at=porterAt;l.area=area;l.copiesFollow=copiesFollow;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
     l.mirror=mirror;l.bossLife=bossLife;
     for(size_t i=0;i<lives_.size();++i){

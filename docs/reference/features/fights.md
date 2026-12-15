@@ -43,11 +43,25 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
   joiner and a hand-off. In the visitor's game each catcher of the shown copy is matched to the owner's by its key
   (one on each side is the same catcher whatever its key), and once it has risen (12 s after it was first seen, or once
   it moved 2 m: put to sleep before it rises it is never drawn) put to sleep and placed at the owner's every tick, led by
-  the velocity for the message's age, exactly as the story catcher's copy (`story-bosses.md`). The catcher hunts only
-  the owner's porter. A visitor's hit on the asleep copy is their damage as before, and an asleep copy cannot catch
-  them. The copy is woken when the visit ends, when no place arrived for 3 s, before the cleared command and before
-  it is sent back. After a hand-off the new owner's catcher wakes where it stood and runs its AI. A build without this
-  takes the place post for a malformed state and drops it; its copy hunts its own Sam as before.
+  the velocity for the message's age, exactly as the story catcher's copy (`story-bosses.md`). A visitor's hit on the
+  asleep copy is their damage as before. The copy is woken when the visit ends, when no place arrived for 3 s, before
+  the cleared command and before it is sent back. A build without this takes the place post for a malformed state and
+  drops it; its copy hunts its own Sam as before.
+- **The catcher runs in the game of the Sam it engages** (with `group_boss_mirror`, which turns `fight_handoff` on).
+  A visitor whose copy follows tells the owner, four times a second, how far their porter is from the nearest of the
+  owner's catchers and whether they can take the fight (in play, alive, not caught; format 114: flags, distance in
+  decimetres). When a visitor is nearer than the owner's porter by the margin (a quarter of the owner's distance, at
+  least 3 m and at most 15 m) for 1.5 s, the owner asks the server to hand the fight over (`JOIN` op 3, yield,
+  `wire-protocol.md`): never while the owner's porter is caught (or in the game's Annihilation state: a catcher's grab) or
+  dead, nor within 5 s of becoming the owner. The
+  server makes that visitor the owner with the owner's latest state, exactly as for an owner who leaves, and keeps the
+  old owner in the fight as a visitor. The new owner's catcher wakes where it stood and hunts and catches that porter as
+  the game's own catcher does; the old owner's catcher goes to sleep and follows it, a copy from then on. There is one
+  catcher: when the fight ends without a clear (it voided its owner out, the owner got away) it ends in every game, the
+  old owner's too (sent back); woken there it would catch that porter next (live: it did). A visitor keeps following
+  the catcher where it last was through a hand-over between two others, until the new owner's places come. A
+  hand-over not answered within 3 s is given up (5 s before the next); after three in a row (an older server drops the
+  op) the owner stops asking for that fight. An older build drops the distance post as a malformed report.
 - **Where the copy is brought.** The game starts a catcher fight only for a place inside a BT territory, and the
   catcher command uses this porter's place. A visitor near the owner but outside the territory (live: 164 and 170 m
   from the centre of a territory of radius 160, the owner at 132 m) got no copy. The copy is therefore brought at the
