@@ -116,8 +116,14 @@ std::optional<Mat44> helperOffset(const Node& ref,const Node& piece){
     return m;
 }
 Mat44 jointLocal(const Mat44& offset,const Mat44& joint){
-    // The offset as the setter takes it on a helper (gameLocal), in front of the joint matrix: offset x joint, rows.
+    // The piece's own offset in its helper's frame, in front of the helper's matrix in the joint's frame: offset x joint,
+    // rows, as the setter takes a placement (live 2026-12-16: with gameLocal's negation the baby stood mirrored through
+    // the pod's helper, 160 mm the other way from where the porter's own stands).
+#ifndef MUTANT_GEAR_JOINT_LOCAL_NEGATED
+    const Mat44& a=offset;Mat44 out{};
+#else
     const Mat44 a=gameLocal(offset);Mat44 out{};
+#endif
     for(unsigned i=0;i<4;++i)for(unsigned j=0;j<4;++j){double v=0;for(unsigned k=0;k<4;++k)v+=double(a[4*i+k])*joint[4*k+j];out[4*i+j]=float(v);}
     return out;
 }

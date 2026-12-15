@@ -42,7 +42,7 @@ bool pose(Runtime& r,uint64_t e,mod::gear::Node& n){
 // This porter's own piece at `helper` (a direct child, shown), posed; nothing when it does not wear one.
 std::optional<mod::gear::Node> porterPiece(Runtime& r,const std::string& helper){
     for(const auto& n:mod::gear::snapshot(*r.sampler,state(r).world))
-        if(n.parent<0&&n.helper==helper&&(n.flags&mod::gear::FlagVisible)&&n.moverVtable==r.sampler->base+mod::gear::HelperMoverVtable&&n.posed)return n;
+        if(n.parent<0&&n.helper==helper&&(n.flags&mod::gear::FlagVisible)&&n.posed)return n;
     return std::nullopt;
 }
 // Where this porter's piece stands in the frame of each of its joints (nothing where a joint did not read).
@@ -78,13 +78,17 @@ void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
                         if(!s||m==st.models.end())return std::nullopt;
                         auto id=st.ids.count(body)?st.ids[body]:characters::SamId;
                         auto a=mod::chargear::anchorFor(helper,*s,m->second,characters::gearFitFor(id));
-                        // A helper this porter's model does not list: where this porter's own piece hangs now, on its nearest joint.
-                        if(a.route==mod::chargear::Route::None&&!s->helper(helper))
+                        // A helper this porter's model does not list (or lists on no joint we know): where this porter's own
+                        // piece hangs now, on its nearest joint.
+                        const auto* listed=s->helper(helper);
+                        const std::string why=listed?" (this porter's helper is on joint "+std::to_string(listed->joint)+")":" (not among this porter's helpers)";
+                        if(a.route==mod::chargear::Route::None)
                             if(auto piece=porterPiece(*rt,helper)){
                                 const auto locals=porterLocals(*rt,*piece,s->joints.size());const int j=mod::chargear::nearestJoint(locals);
                                 if(j>=0)a=mod::chargear::measuredAnchor(j,*locals[size_t(j)],*s,m->second,characters::gearFitFor(id));
                             }
                         it=known.emplace(helper,a).first;
+                        if(a.route==mod::chargear::Route::None||a.route==mod::chargear::Route::Measured)rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+why+"\n").c_str());
                         rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+" -> "+mod::chargear::routeText(a.route)+(a.at.empty()?std::string():" "+a.at)+"\n").c_str());
                     }
                     const auto& a=it->second;

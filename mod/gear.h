@@ -62,7 +62,8 @@ std::optional<Mat44> helperOffset(const Node& reference,const Node& piece);
 // offset as helperOffset gives it, a copy sat at the porter's baby offset negated (all three axes, at four yaws), so the setter applies the
 // local translation with the opposite sign; the rotation part is given as it is.
 Mat44 gameLocal(const Mat44& offset);
-// A piece with its own offset (gameLocal) on a copy hung on a joint by a Place's matrix: the matrix the setter is given.
+// A piece with its own offset from its helper on a copy hung on a joint by a Place's matrix: the matrix the setter is
+// given (the offset as it is, in front of the Place's matrix; not gameLocal's form).
 Mat44 jointLocal(const Mat44& offset,const Mat44& joint);
 // The porter's boots entity (live 2026-11-28, build 13300582): a plain Entity made by the porter's inventory component
 // (DSPlayerInventoryComponent at porter+54c8, vtable 3d81a88) at inv+4d80, a direct child of the porter with NO helper

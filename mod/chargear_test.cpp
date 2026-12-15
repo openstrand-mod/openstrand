@@ -150,7 +150,7 @@ int main(){
         CHECK(near(chargear::multiply(a,b),turned(90,1*std::cos(1.0471976f)-2*std::sin(1.0471976f)-1,1*std::sin(1.0471976f)+2*std::cos(1.0471976f),5),1e-3f));
         // A piece with its own offset on a copy hung on a joint: the offset (as the setter takes it on a helper) in front.
         const Mat44 off=at(0.1f,0,0),joint=turned(90,0,0.2f,0);
-        CHECK(near(gear::jointLocal(off,joint),chargear::multiply(gear::gameLocal(off),joint)));
+        CHECK(near(gear::jointLocal(off,joint),chargear::multiply(off,joint)));
         CHECK(near(gear::jointLocal(chargear::identity(),joint),joint));
         CHECK(std::fabs(chargear::offMm(at(0,0,0),at(0.003f,0.004f,0))-5.0)<1e-3);
         CHECK(near(chargear::multiply(a,chargear::rigidInverse(a)),chargear::identity(),1e-4f)&&near(chargear::rigidInverse(at(1,2,3)),at(-1,-2,-3)));
