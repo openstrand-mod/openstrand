@@ -1,5 +1,5 @@
 #pragma once
-// One boss entity for the story catcher (kind 110): only the owner's catcher runs its AI. In a visitor's game the
+// One boss entity for the story catcher, the whale and the titan (kinds 110 to 112): only the owner's runs its AI. In a visitor's game the
 // visitor's own catcher is put to sleep (what MsgSleepAIIndividual's handler calls on its AI, mule_goal.h) and placed
 // every tick at the owner's catcher (the entity's and the actor's transform setters, as btprobe's place), so every player
 // sees one catcher where it is in the owner's game. Asleep it cannot catch the visitor (live 2026-12-07, H4: harmless for

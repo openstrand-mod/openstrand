@@ -426,7 +426,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         ++counters_.statesTaken;
         frame_.have=true;frame_.at=now;frame_.lifePercent=st->lives.empty()?-1.f:st->lives[0];frame_.bossPhase=st->bossPhase;
         frame_.defeated=st->phase==Phase::Defeated;
-        if(st->mirror)frame_.mirror=*st->mirror;else if(kind_!=bc::StoryBossCatcher)frame_.mirror=Mirror{};   // a catcher's place comes in its own message
+        if(st->mirror)frame_.mirror=*st->mirror;else if(!placedKind(kind_))frame_.mirror=Mirror{};   // a catcher's, whale's or titan's place comes in its own message
         if(st->phase==Phase::HandOff){
             applyMirrored(*st,l,now,true);
             if(st->handOffTo==client.id()){
@@ -647,7 +647,7 @@ void StoryBoss::applyMirrored(const State& s,const Local&,uint64_t now,bool forc
 
 void StoryBoss::postPlace(const Local& l,bc::Client& client,uint64_t now){
 #ifndef MUTANT_STORYBOSS_PLACE_OFF
-    if(kind_!=bc::StoryBossCatcher||!settings_.mirror||!l.mirror||!l.mirror->poseKnown)return;
+    if(!placedKind(kind_)||!settings_.mirror||!l.mirror||!l.mirror->poseKnown)return;
 #else
     return;
 #endif
@@ -710,7 +710,7 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
     // the owner dies (the hand-off above) or leaves (the visitors' election).
 #ifndef MUTANT_STORYBOSS_NO_HANDOFF
 #ifndef MUTANT_STORYBOSS_CATCHER_HANDOFF
-    const bool distanceHandOff=kind_!=bc::StoryBossCatcher||l.copiesFollow;
+    const bool distanceHandOff=!placedKind(kind_)||l.copiesFollow;
 #else
     const bool distanceHandOff=true;
 #endif
@@ -1283,6 +1283,13 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
             if(!chosen||k==bc::StoryBossWhale||k==bc::StoryBossTitan)chosen=k;
             Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.catcherId=cd.catcher.id;p.titanDamage=cd.titanDamage;p.titanEntity=cd.titanEntity;
             l.parts.push_back(p);
+        }
+        // The distance to the boss itself: a whale's or titan's own body, not the hunters it calls (live 2026-12-15: a hunter at a
+        // Sam's feet read the titan "0.0 m" away and handed it over every few seconds); the nearest catcher otherwise.
+        for(auto& cd:catchers){
+#ifndef MUTANT_STORYBOSS_GIANT_NEAREST_HUNTER
+            if((chosen==bc::StoryBossWhale||chosen==bc::StoryBossTitan)&&catcherStoryKind(cd.catcher.type)!=chosen)continue;
+#endif
             if(cd.hasPos){
                 double d=dist3(porterAt,cd.pos);
                 if(d<minDist){minDist=d;gotPos=true;closestPos=cd.pos;}

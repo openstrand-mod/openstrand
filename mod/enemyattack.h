@@ -39,8 +39,10 @@ constexpr std::array<const char*,1> HumanAttackNames{"Combat"};
 // wind-up) and by gestures held 2 to 8 s; a walker's Combat too. The whale's set is the story catcher's (Gesture with
 // Gesture_Type_1 9 live).
 constexpr std::array<const char*,3> CliffAttackNames{"Combat","Posture_Fire","Gesture"};
-// The titan (the replay 289, 2026-12-15, 44 or 45 records): its combos, the grab with its wind-up, and the hunters and
-// jellyfish it calls. Not Tentacle: it is held the whole fight until the titan is down, a stance and not an attack.
+// The titan (the replay 289, 2026-12-15, 44 or 45 records): its combos, its grab (Annihilation: held from when it goes
+// for a Sam until the grab ends, a minute or more, the Sam lifted up to it), the grab's wind-up, and the hunters and
+// jellyfish it calls. Not Tentacle (held the whole fight until the titan is down: a stance). Its grab is never cut short
+// (Lock::uncapped): handed over mid-grab, the held Sam read 0 m from it and took the titan back (live 2026-12-16).
 constexpr std::array<const char*,5> TitanAttackNames{"Combo","Prepare_Annihilation","Annihilation","Spawn_Hunter","Spawn_Jellyfish"};
 // Higgs (the replay 290, 2026-12-15, 85 records, no Combat): he shoots in bursts of about 4 s (Fire_Primary held),
 // reloads about 7 s, inside a Posture_Fire stance that lasts the whole volley.
@@ -54,6 +56,8 @@ std::vector<size_t> attackRecords(const std::vector<std::string>& names,Set set=
 // Whether any of those records is set in `records` (count records of RecordBytes): a bool not 0, a float not 0 (and
 // finite). A record of another kind (a vector) or past the end counts as not set.
 bool attacking(const uint8_t* records,size_t count,const std::vector<size_t>& at);
+// The first of `at` set (its place in `at`, for the log's "by" a record's name), or -1.
+int attackingBy(const uint8_t* records,size_t count,const std::vector<size_t>& at);
 constexpr double CloseM=10;          // at its Sam: circling it, going for it
 constexpr double ChargeMps=7;        // closing faster than this: a charge (hunting is about 3.5 m/s)
 constexpr double ChargeFromM=30;     // a charge starts within this
@@ -72,10 +76,19 @@ private:
 constexpr uint64_t MaxHoldMs=8000,ReleaseMs=3000;
 class Lock {
 public:
+    // capped (the default): held MaxHoldMs, then open ReleaseMs (a gunner that never stops); uncapped: held while it attacks
+    // (a titan's grab, which must end in the game it began in).
+    void setCapped(bool capped){
+#ifndef MUTANT_ENEMYATTACK_ALWAYS_CAPPED
+        capped_=capped;
+#else
+        (void)capped;
+#endif
+    }
     void see(bool attackingNow,uint64_t now);
     bool locked(uint64_t now) const;
     uint64_t lastSeen() const {return seen_;}
 private:
-    uint64_t seen_=0,since_=0,openUntil_=0;bool ever_=false;
+    uint64_t seen_=0,since_=0,openUntil_=0;bool ever_=false,capped_=true;
 };
 }

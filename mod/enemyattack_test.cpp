@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "enemyattack.h"
 #include <cmath>
 #include <cstdio>
@@ -31,7 +32,8 @@ int main(){
     auto r=records(names.size());
     // hunting: moving, turning, a gesture, a speed: not an attack
     setBool(r,2,1);setBool(r,8,1);setFloat(r,7,0.5f);setFloat(r,3,12.f);
-    CHECK(!attacking(r.data(),names.size(),at));
+    CHECK(!attacking(r.data(),names.size(),at));CHECK(attackingBy(r.data(),names.size(),at)==-1);
+    {auto x=r;setBool(x,5,1);CHECK(attackingBy(x.data(),names.size(),at)==int(std::find(at.begin(),at.end(),size_t(5))-at.begin()));}
     // the crouch, the pounce, the grab, a float record set
     {auto x=r;setBool(x,4,1);CHECK(attacking(x.data(),names.size(),at));}
     {auto x=r;setBool(x,5,1);CHECK(attacking(x.data(),names.size(),at));}
@@ -64,6 +66,9 @@ int main(){
     {Lock g;uint64_t openFrom=0,lockedAgain=0;for(uint64_t t=1000;t<1000+MaxHoldMs+ReleaseMs+5000;t+=50){g.see((t-1000)%900==0,t);
         if(!g.locked(t)&&!openFrom&&t>1000)openFrom=t;if(openFrom&&!lockedAgain&&g.locked(t))lockedAgain=t;}
      CHECK(openFrom>=1000+MaxHoldMs&&openFrom<1000+MaxHoldMs+100);CHECK(lockedAgain>=openFrom+ReleaseMs&&lockedAgain<openFrom+ReleaseMs+1000);}
+    // uncapped (a titan's grab): held for as long as it lasts, open TailMs after it ends
+    {Lock g;g.setCapped(false);for(uint64_t t=1000;t<=1000+3*MaxHoldMs;t+=50){g.see(true,t);CHECK(g.locked(t));}
+     const uint64_t end=1000+3*MaxHoldMs;g.see(false,end+TailMs);CHECK(!g.locked(end+TailMs));}
     // one attack after a quiet spell is held whole (the cap counts from its start)
     {Lock g;g.see(true,1000);g.see(false,3000);CHECK(g.locked(3000));g.see(false,3600);CHECK(!g.locked(3600));
      g.see(true,20000);CHECK(g.locked(20000)&&g.locked(20000+TailMs-1));}

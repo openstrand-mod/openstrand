@@ -409,6 +409,18 @@ static void catcherOwnership(){
       CHECK(a2.boss->counters().places-before-still>=8&&near(float(b2.boss->ownerFrame().mirror.pos[0]),10.f));}
      c.run(storyboss::HandOffCooldownMs+500);a2.at={60,0,0};b2.at={2,0,0};c.run(6000);
      CHECK(b2.boss->role()==storyboss::Role::Owner&&b2.boss->counters().handOffsTaken>=1&&a2.boss->joined());}
+    // The titan and the whale too: their place goes out and they are handed off by distance only while the copies follow.
+    for(uint8_t kind:{bc::StoryBossTitan,bc::StoryBossWhale}){
+     CHECK(storyboss::placedKind(kind)&&!storyboss::placedKind(bc::StoryBossHiggs)&&!storyboss::placedKind(bc::StoryBossCliff));
+     Sim c;auto& a2=c.add(1,{5,0,0});auto& b2=c.add(2,{40,0,0});c.run(1000);
+     for(auto* p:{&a2,&b2}){p->game.setBossPos({0,0,0});p->game.start(kind,1,true,false);
+         storyboss::Mirror m;m.poseKnown=true;m.pos={1,2,3};p->game.mirror=m;}
+     c.run(2500);CHECK(a2.boss->role()==storyboss::Role::Owner&&b2.boss->joined());
+     c.run(storyboss::HandOffCooldownMs+500);a2.at={40,0,0};b2.at={2,0,0};c.run(6000);
+     CHECK(a2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==0);   // each game's own boss: no hand-off
+     for(auto* p:{&a2,&b2})p->game.copiesFollow=true;
+     c.run(1000);CHECK(b2.boss->counters().placesTaken>0&&b2.boss->ownerFrame().mirror.poseKnown);   // before the 2 s hold hands it over
+     c.run(6000);CHECK(b2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==1);}
     // The catcher at the owner's heels (4 m) and another Sam right at it (0.5 m): a 15 m margin would never hand it over; the
     // catcher's is a quarter of the owner's distance (at least 3 m). Never while the owner or the nearer Sam is caught.
     {CHECK(storyboss::handOffMargin(bc::StoryBossCatcher,4)==storyboss::CatcherMarginMinM&&storyboss::handOffMargin(bc::StoryBossCatcher,40)==10
@@ -493,7 +505,7 @@ static void handOffAndTakeover(){
     auto& b=s.add(2,{12,0,0});
     auto& c=s.add(3,{30,0,0});
     s.run(1000);
-    for(auto* p:{&a,&b,&c}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossWhale,1);}
+    for(auto* p:{&a,&b,&c}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossWhale,1);p->game.copiesFollow=true;}   // one whale: the copies follow
     s.run(2500);
     CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined()&&c.boss->joined());
     a.game.hit(0,20.f);s.run(1000);
@@ -672,6 +684,16 @@ static void nativeReader(){
     auto l=storyboss::readLocal(s,base,{10.0,0.0,10.0},0,true,false,false,ui::bit(15),true);
     CHECK(l.inBoss&&l.understood&&l.kind==bc::StoryBossWhale&&l.parts.size()==1&&near(l.parts[0].percent,75.f,0.01f));
     CHECK(l.hasBossPos&&std::fabs(l.bossDistance-10.0)<0.01);
+    // A hunter it called at the Sam's feet: the whale's distance is still its own body's (not the hunter's 0 m).
+    {const uint64_t ent2=0x200050000ull,comps2=0x200060000ull,comp2=0x200070000ull;
+     put(mgr+0x88,int32_t(2));for(size_t i=0;i<0x110;++i)bytes[recs+0x110+i]=0;
+     put(recs+0x110,ent2+0x20);put(recs+0x110+0x20,uint32_t(78));put(recs+0x110+0x28,uint8_t(0));
+     put(ent2+0x90,int32_t(1));put(ent2+0x98,comps2);put(comps2,comp2);
+     put(ent2+0xc8,double(10.0));put(ent2+0xd0,double(10.0));put(ent2+0xd8,double(0.0));   // at the Sam
+     put(comp2+0x0,base+0x3daf340);put(comp2+0x48,ent2);put(comp2+0x58,uint32_t(78));put(comp2+0x138,float(100.f));put(comp2+0x13c,float(100.f));
+     auto two=storyboss::readLocal(s,base,{10.0,0.0,10.0},0,true,false,false,ui::bit(15),true);
+     CHECK(two.understood&&two.kind==bc::StoryBossWhale&&two.parts.size()==2&&std::fabs(two.bossDistance-10.0)<0.01);
+     put(mgr+0x88,int32_t(1));}
     // Unknown catcher type (9) -> refused safely!
     put(recs+0x28,uint8_t(9));
     auto bad=storyboss::readLocal(s,base,{10.0,0.0,10.0},0,true,false,false,ui::bit(15),true);

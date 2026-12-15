@@ -41,6 +41,15 @@ constexpr uint8_t StateFormat=110,ReportFormat=111;
 // decoder refuses a catcher state that carries a frame): 112 | kind | pos 3 x i32 cm | yaw u16 | vel 3 x i16 cm/s = 22 bytes.
 // Sent every PlaceEveryMs while it moves (PlaceMoveM, PlaceTurnDeg), every PlaceKeepMs when it stands.
 constexpr uint8_t PlaceFormat=112;constexpr size_t PlaceBytes=22;
+// The bosses one entity follows by its place (PlaceFormat): the story catcher, the whale and the titan, each a visitor's asleep
+// copy (catchercopy.h). Higgs and Cliff carry their place in the state (bossmirror.h).
+constexpr bool placedKind(uint8_t kind){
+#ifndef MUTANT_STORYBOSS_PLACED_CATCHER_ONLY
+    return kind==ds::broadcast::StoryBossCatcher||kind==ds::broadcast::StoryBossWhale||kind==ds::broadcast::StoryBossTitan;
+#else
+    return kind==ds::broadcast::StoryBossCatcher;
+#endif
+}
 constexpr uint64_t PlaceEveryMs=150,PlaceKeepMs=1000;constexpr double PlaceMoveM=0.25,PlaceTurnDeg=5.0;
 constexpr size_t MaxParts=8;
 constexpr uint16_t BossRange=300;

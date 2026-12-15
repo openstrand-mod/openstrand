@@ -64,7 +64,11 @@ private:
     ScalePlan scaleLast_;
     // The story catcher's copy in a visitor's game (catchercopy.h): this game's catcher entity it follows with, and the calls.
     void catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated);
-    catchercopy::Ops catcherOps(uint64_t entity,uint64_t actor,uint64_t life);
+    catchercopy::Ops catcherOps(uint64_t entity,uint64_t actor,uint64_t life,uint64_t titanDamage=0);
+    // The story boss's own entity when it is one catcher-like boss a copy can follow: the story catcher and the whale (their
+    // catcher base component's owner), the titan (its damage component's owner); 0 otherwise.
+    uint64_t storyCopyEntity(const storyboss::Local&) const;
+    static const storyboss::Part* storyCopyPart(const storyboss::Local&);
     std::unique_ptr<catchercopy::Copy> copy_;uint64_t copyEntity_=0,copyActor_=0;
     bool copyCallsTried_=false;std::string copyCallsWhy_;
     std::function<void(uint64_t)> aiSleep_,aiWake_;
@@ -82,7 +86,7 @@ public:
     const std::vector<PoseLink>& fightPoseCopies() const {return fightPoseCopies_;}
     uint64_t storyPoseMine() const {return storyPoseMine_;}     // the story catcher's entity while this game owns it (0 none)
     uint64_t storyPoseCopy() const {return storyPoseCopy_;}     // this game's story catcher while it is the owner's asleep copy (0 none)
-    uint64_t storyPoseCopyActor() const {return storyPoseCopy_?copyActor_:0;}
+    uint64_t storyPoseCopyActor() const {return storyPoseCopy_?storyPoseActor_:0;}
     // The owner's catchers attacking (enemyattack.h): their animation records read every tick (an attack's pulses last a
     // frame), the BT-area fight's and the story catcher's apart; locked through each attack and its tail.
     // The owner's catcher entities, and this game's Sam (the game's axes; none: not in play).
@@ -93,14 +97,15 @@ public:
     bool fightAttacking(uint64_t now) const {return fightLock_.locked(now);}
     bool storyAttacking(uint64_t now) const {return storyLock_.locked(now);}
 private:
-    struct AttackWatch {uint64_t manager=0,slots=0,triedAt=0;uint32_t records=0;std::vector<size_t> at;enemyattack::Engage engage;enemyattack::Set set=enemyattack::Set::BtCatcher;bool close=true;};   // close: the distance and charge count (not a giant's body)
+    struct AttackWatch {uint64_t manager=0,slots=0,triedAt=0;uint32_t records=0;std::vector<size_t> at;enemyattack::Engage engage;enemyattack::Set set=enemyattack::Set::BtCatcher;bool close=true;std::vector<std::string> atNames;};   // close: the distance and charge count (not a giant's body)
     std::vector<uint64_t> storyBodies_;uint8_t storyKind_=0;
+    std::string attackBy_;   // the record the last attack was seen by (the log's "by")
     std::map<uint64_t,AttackWatch> attackWatch_;std::vector<uint8_t> attackRecords_;
     enemyattack::Lock fightLock_,storyLock_;bool fightLocked_=false,storyLocked_=false;
     struct AttackReads {uint64_t reads=0,moved=0,unreadable=0,seen=0,engaged=0;} attackReads_;
     bool attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam,enemyattack::Set set,bool close);
     bool recordsAttack(AttackWatch&,uint64_t entity,uint64_t now);
-    std::vector<PoseLink> fightPoseMine_,fightPoseCopies_;uint64_t storyPoseMine_=0,storyPoseCopy_=0;
+    std::vector<PoseLink> fightPoseMine_,fightPoseCopies_;uint64_t storyPoseMine_=0,storyPoseCopy_=0,storyPoseActor_=0;
 public:
     // BT-area fights (fights.h, one catcher entity). The owner: its catchers' places (the core's axes). A visitor: each look,
     // this game's catchers of the shown copy follow the owner's (`follow` null: none, and what was put to sleep is woken).

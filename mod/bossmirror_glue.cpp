@@ -140,7 +140,7 @@ bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
         if(a&&s_.read(a->first+0x58,&w.slots,8)&&w.slots){
             w.manager=a->first;w.records=a->second;std::vector<std::string> names(w.records);
             for(uint32_t i=0;i<w.records;++i){uint64_t nm=0;char t[48]{};if(s_.read(w.slots+enemyattack::RecordBytes*i,&nm,8)&&nm&&s_.read(nm,t,sizeof t-1))names[i]=t;}
-            w.at=enemyattack::attackRecords(names,w.set);
+            w.at=enemyattack::attackRecords(names,w.set);w.atNames.clear();for(size_t i:w.at)w.atNames.push_back(names[i]);
             if(w.at.empty())log_("ENEMYATTACK the boss's animation has no attack records: only its distance holds its fight in this game\n");
             else log_("ENEMYATTACK watching "+std::to_string(w.at.size())+" attack records of "+std::to_string(w.records)+"\n");}
         else w.manager=0;}
@@ -149,7 +149,8 @@ bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
     if(!s_.read(w.manager+0x50,&n,4)||n!=w.records||!s_.read(w.manager+0x58,&slots,8)||slots!=w.slots){++attackReads_.moved;return false;}
     attackRecords_.resize(size_t(n)*enemyattack::RecordBytes);
     if(!s_.read(slots,attackRecords_.data(),attackRecords_.size())){++attackReads_.unreadable;return false;}
-    ++attackReads_.reads;const bool a=enemyattack::attacking(attackRecords_.data(),n,w.at);if(a)++attackReads_.seen;return a;
+    ++attackReads_.reads;const int by=enemyattack::attackingBy(attackRecords_.data(),n,w.at);
+    if(by<0)return false;++attackReads_.seen;if(size_t(by)<w.atNames.size())attackBy_=w.atNames[size_t(by)];return true;
 }
 bool Glue::attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam,enemyattack::Set set,bool close){
     auto& w=attackWatch_[entity];w.set=set;w.close=close;
@@ -165,7 +166,7 @@ void Glue::storyBodies(bool owner,uint8_t kind,const std::vector<storyboss::Part
     for(const auto& p:parts){const uint64_t e=p.humanEntity?p.humanEntity:p.titanEntity?p.titanEntity:p.address?entityOfCatcher(p.address):0;
         if(e&&std::find(storyBodies_.begin(),storyBodies_.end(),e)==storyBodies_.end())storyBodies_.push_back(e);}
 }
-void Glue::attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,const std::optional<std::array<double,3>>& sam){
+void Glue::attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,const std::optional<std::array<double,3>>& sam){attackBy_.clear();
     std::map<uint64_t,bool> current;
     bool fight=false,story=false;
     for(uint64_t e:fightMine){current[e]=true;fight=attackingNow(e,now,sam,enemyattack::Set::BtCatcher,true)||fight;}
@@ -174,11 +175,12 @@ void Glue::attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,const 
     const bool close=storyKind_==ds::broadcast::StoryBossCatcher||storyKind_==ds::broadcast::StoryBossHiggs||storyKind_==ds::broadcast::StoryBossCliff;
     for(uint64_t e:storyBodies_){current[e]=true;story=attackingNow(e,now,sam,set,close)||story;}
     for(auto it=attackWatch_.begin();it!=attackWatch_.end();)if(current.count(it->first))++it;else it=attackWatch_.erase(it);
+    storyLock_.setCapped(set!=enemyattack::Set::Titan);   // a titan's grab ends where it began (enemyattack.h)
     fightLock_.see(fight,now);storyLock_.see(story,now);
     auto tell=[&](bool locked,bool& was,const char* what){if(locked==was)return;was=locked;
         char t[160];std::snprintf(t,sizeof t," (looks engaged %llu, records read %llu, attacking %llu, moved %llu, unreadable %llu)\n",(unsigned long long)attackReads_.engaged,
             (unsigned long long)attackReads_.reads,(unsigned long long)attackReads_.seen,(unsigned long long)attackReads_.moved,(unsigned long long)attackReads_.unreadable);
-        log_(std::string("ENEMYATTACK ")+what+(locked?" attacks: the fight stays in this game":" attack is over: the fight may be handed over")+t);};
+        log_(std::string("ENEMYATTACK ")+what+(locked?" attacks"+(attackBy_.empty()?std::string():" (by "+attackBy_+")")+": the fight stays in this game":" attack is over: the fight may be handed over")+t);};
     tell(fightLock_.locked(now),fightLocked_,"the BT-area catcher");tell(storyLock_.locked(now),storyLocked_,"the story boss");
 }
 void Glue::finishTick(uint64_t now){
@@ -199,7 +201,21 @@ void Glue::finishTick(uint64_t now){
         }
     }
 }
-catchercopy::Ops Glue::catcherOps(uint64_t entity,uint64_t actor,uint64_t life){
+const storyboss::Part* Glue::storyCopyPart(const storyboss::Local& l){
+    // The story catcher alone; the whale's or titan's own part beside the hunters it calls (each game's hunters are its own).
+    if(l.kind==ds::broadcast::StoryBossCatcher)return l.parts.size()==1&&l.parts[0].catcherId?&l.parts[0]:nullptr;
+    const uint8_t type=l.kind==ds::broadcast::StoryBossWhale?2:l.kind==ds::broadcast::StoryBossTitan?3:0xff;
+    for(const auto& p:l.parts)if(p.catcherId&&p.catcherType==type)return &p;
+    return nullptr;
+}
+uint64_t Glue::storyCopyEntity(const storyboss::Local& l) const {
+    const auto* p=storyCopyPart(l);if(!p)return 0;
+    if(l.kind==ds::broadcast::StoryBossCatcher||l.kind==ds::broadcast::StoryBossWhale)return entityOfCatcher(p->address);
+    if(l.kind==ds::broadcast::StoryBossTitan&&p->titanDamage&&p->titanEntity){uint64_t owner=0;
+        return s_.read(p->titanDamage+game::EntityComponent::Owner,&owner,8)&&owner==p->titanEntity?owner:0;}
+    return 0;
+}
+catchercopy::Ops Glue::catcherOps(uint64_t entity,uint64_t actor,uint64_t life,uint64_t titanDamage){
     catchercopy::Ops o;
 #ifdef _WIN32
     discovery::Sampler& s=s_;
@@ -208,9 +224,11 @@ catchercopy::Ops Glue::catcherOps(uint64_t entity,uint64_t actor,uint64_t life){
         const auto a=btprobe::aiOfEntity(s,s.base,entity);
         if(!a.why.empty()||!a.ai||!a.sleep)return std::nullopt;
         return std::make_pair(*a.ai,*a.sleep);};
-    o.view=[this,&s,entity,life,ai]{
+    o.view=[this,&s,entity,life,titanDamage,ai]{
         catchercopy::View v;
-        if(entityOfCatcher(life)!=entity)return v;   // this game's catcher is still this entity
+        // This game's boss is still this entity (the titan has no catcher base component: its damage component's owner).
+        if(titanDamage){uint64_t owner=0;if(!s.read(titanDamage+game::EntityComponent::Owner,&owner,8)||owner!=entity)return v;}
+        else if(entityOfCatcher(life)!=entity)return v;
         double p[3];float rot[9];
         if(!s.read(entity+game::Entity::Position,p,24)||!s.read(entity+game::Entity::Rotation,rot,36))return v;
         if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||!std::isfinite(rot[3])||!std::isfinite(rot[4]))return v;
@@ -292,8 +310,8 @@ void Glue::fightCopies(const std::vector<bts::Catcher>& mine,const fights::Owner
         it=fightCopies_.erase(it);}
 }
 void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated){
-    const bool one=l.kind==ds::broadcast::StoryBossCatcher&&l.parts.size()==1&&l.parts[0].catcherId!=0;
-    const uint64_t entity=one?entityOfCatcher(l.parts[0].address):0;
+    // One boss entity: the story catcher, the whale and the titan (Higgs and Cliff follow by bossmirror.h).
+    const uint64_t entity=storyCopyEntity(l);const bool one=entity!=0;
     const bool visiting=sb.role()==storyboss::Role::Visitor&&sb.joined();
     // The owner's catcher place, for its frames (each game reads its own; only the owner's is sent).
     if(entity&&settings_.mirror){
@@ -310,11 +328,12 @@ void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now
         if(copyCallsWhy_.empty()&&(!copy_||copyEntity_!=entity)){
             if(copy_)copy_->leave("another catcher");
             copy_.reset();copyEntity_=copyActor_=0;
-            const uint64_t actor=bossapi::catcherActor(s_,l.parts[0].catcherId,l.parts[0].catcherType);
+            const auto& part=*storyCopyPart(l);   // (entity nonzero: the part is there)
+            const uint64_t actor=bossapi::catcherActor(s_,part.catcherId,part.catcherType);
             if(actor){   // (an actor not found yet is looked for again next time)
                 const std::string why=btprobe::placeCheck(s_,s_.base,actor);
                 if(!why.empty()){copyCallsWhy_=why;log_("CATCHERCOPY unavailable: "+why+": each game's catcher hunts its own Sam\n");}
-                else{copy_=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,l.parts[0].address),log_);copyEntity_=entity;copyActor_=actor;}
+                else{copy_=std::make_unique<catchercopy::Copy>(catcherOps(entity,actor,part.address,l.kind==ds::broadcast::StoryBossTitan?part.titanDamage:0),log_);copyEntity_=entity;copyActor_=actor;}
             }
         }
         if(copy_){
@@ -329,7 +348,7 @@ void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now
         if(!entity||!visiting){copy_.reset();copyEntity_=copyActor_=0;}
     }
     storyPoseMine_=entity&&settings_.mirror&&sb.role()==storyboss::Role::Owner?entity:0;
-    storyPoseCopy_=copy_&&copy_->asleep()&&visiting?copyEntity_:0;
+    storyPoseCopy_=copy_&&copy_->asleep()&&visiting?copyEntity_:0;storyPoseActor_=storyPoseCopy_?copyActor_:0;
     // A visitor's distance is the owner's to know only while its copy follows: else it is to this game's own catcher,
     // hunting this game's Sam, and says nothing about the one the owner runs.
     if(one&&visiting&&!(copy_&&copy_->asleep()))l.bossDistance=storyboss::UnknownDistance;
@@ -351,6 +370,7 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
     const bool visiting=sb.role()==storyboss::Role::Visitor&&sb.joined();
     if(isHuman&&(l.kind==ds::broadcast::StoryBossHiggs||l.kind==ds::broadcast::StoryBossCliff)){
         const Kind k=kindOf(l.kind);const uint64_t actor=l.parts[0].humanActor,entity=l.parts[0].humanEntity;
+        if(settings_.mirror&&sb.role()==storyboss::Role::Owner)storyPoseMine_=entity;   // his pose goes out on the story pose stream
         // The owner's boss, read for the frame it posts and for the lethal guard.
         View v=nativeView(s_,k,actor,entity);
         if(v.realized){l.mirror=mirrorOf(v);l.bossLife=v.life;}
@@ -372,6 +392,8 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
                 if(f.have){f.m=of.mirror;f.lifePercent=of.lifePercent;f.bossPhaseKnown=k==Kind::Higgs;f.bossPhase=of.bossPhase?int(of.bossPhase)-1:-1;f.ageMs=double(now-of.at);}
                 engine_->step(f,double(now),true,cutscene,true);
                 hook::watch(k,engine_->frozen()?actor:0);
+                // His skeleton: the frozen copy shows the owner's Higgs's or Cliff's pose (the catcher's pose stream, enemypose.h).
+                if(engine_->frozen()){storyPoseCopy_=entity;storyPoseActor_=actor;}
                 sb.setLifeOwned(engine_->frozen());
                 if(settings_.hits)for(auto& c:hook::take()){
                     storyboss::Hit h;h.attack=c.attack;h.amount=c.amount;
