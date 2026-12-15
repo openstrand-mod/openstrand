@@ -1215,6 +1215,7 @@ namespace mod_runtime {
     bool Runtime::restoreHooks(std::string& why){
         bool ok=true;auto fail=[&](const std::string& w){ok=false;if(why.empty())why=w;};
         poseDrop();   // each wrapped entity proven first; one that is not the wrapped one is forgotten, not touched
+        selfViewDrop("the mod's hooks are put back");   // Sam shown, the self body out of the hook before it goes
         skeletonDrop();
         for(int i=0;i<200&&(!animState->poseLeft.empty()||skeletonLeft());++i){poseRetry(mod::nowMs());skeletonRetry(mod::nowMs());if(!animState->poseLeft.empty()||skeletonLeft())std::this_thread::sleep_for(std::chrono::milliseconds(1));}   // a worker holds an entity's lock for the length of a dispatch
         if(!animState->poseLeft.empty()||skeletonLeft())fail("an entity's pose handlers are still wrapped (a worker holds its lock)");
@@ -1350,14 +1351,21 @@ namespace mod_runtime {
     void Runtime::skeletonAnimDrop(uint64_t model){
         auto* h=mod::animpose::hook();if(!model||!h)return;
         if(!h->remove(model))animState->animLeft.insert(model);}   // a detour is inside: its entity must not go yet (asked again each tick)
-    void Runtime::skeletonShow(uint64_t now){
+    // The animate hook (animpose.h), once, at start-up: the detour is never put in mid-game. Its first caller installs it: the other
+    // players' bodies (skeletonShow) or the self view (tickSelfView), whichever runs first. True while it is up.
+    bool Runtime::animHookUp(){
         auto& st=*animState;
-        if(config.partnerSkeleton&&sampler&&!st.animTried&&config.skeletonBackend!="handlers"){   // once, at start-up: the detour is never put in mid-game
+        if(config.partnerSkeleton&&sampler&&!st.animTried&&config.skeletonBackend!="handlers"){
             st.animTried=true;
             mod::animpose::configure(config.animposeSlots,&skeletonBoard());
             const auto why=mod::animpose::install(*sampler);
             if(why.empty()){st.animUp=true;note(("SKELETON animate hook installed (table of "+std::to_string(config.animposeSlots)+" bodies, forced update after "+std::to_string(config.characterForceMs)+" ms)\n").c_str());}
             else if(why!="Windows only")note(("SKELETON animate hook not installed: "+why+"; bodies without pose handlers keep their controls\n").c_str());}
+        return st.animUp&&config.skeletonBackend!="handlers";}
+    mod::enemypose::Board& Runtime::characterPoseBoard(){return skeletonBoard();}
+    void Runtime::skeletonShow(uint64_t now){
+        auto& st=*animState;
+        animHookUp();
         if(!config.partnerSkeleton||!sampler||!otherBodies){if(!st.skelBodies.empty())skeletonDrop();else if(!st.skelLeft.empty())skeletonRetry(now);return;}
         // Lab: `puppet.skeleton off|on` (this run's stamp): the bodies fade back to their controls alone, or show the poses again.
         if(!modFolder.empty()&&now>=st.skelCommandAt+250){st.skelCommandAt=now;const auto command=modFolder/"puppet.skeleton";

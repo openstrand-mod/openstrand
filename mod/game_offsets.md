@@ -16098,3 +16098,24 @@ offset of its own from its helper (the baby on the pod's helper, 159 mm) gets th
 (`gear::jointLocal`): with gear.h's `gameLocal` negation (what a Sam double's copy gets) the baby stood mirrored through the
 pod's helper, 320 mm from the porter's own; with the offset as it is, 0 mm. The same negation on a Sam double would put its
 baby outside the pod the same way (not changed here; see docs/design/character-choice.md stage 7).
+
+## Self view: hiding the own Sam (from Stranded Together)
+
+**Evidence:** the mechanism is Stranded Together's (TrollTaylor/stranded-together@781ee2a, `native/mod/real_body.cpp` self tick,
+`room_outfit_rules.hpp`, `docs/real-partner-body.md` sections 8.1, 8.3, 34). The roles were checked in the RE atlas on 2026-12-16
+by decompiling each function (`code.py c`) and reading the bytes of a lab copy of ds.exe; `mod/selfview.cpp` pins them.
+
+| RVA | What | Verdict |
+|---|---|---|
+| player `+0xA60` | the mesh controller, embedded in `DSPlayerEntity`; its first word points back at the entity | confirmed: `0x27313d4` passes `lea rcx,[rdi+0xa60]` to the controller update `0x26c16d0`, which calls ApplyMeshControl |
+| `0x26b4d80` | SetPartVisible(controller, part, visible, reason): part below 0x59, the reason's bit in the part's word; part 0 writes the Root word `+0x338`, part k (k at least 1) writes `+0x348 + 8 k` | confirmed: decompiled |
+| controller `+0x348` | the word of part 0 above the parts: SetPartVisible never writes it; ApplyMeshControl reads it as a global condition (`cmp qword [rbx+0x348],0` at `0x26d91ef`), and compares it with its last applied copy, so a change applies on the next update | confirmed: decompiled; the reason 63 bit there hides every mesh part of Sam, his attached gear is not one of them |
+| `0x26d9120` | ApplyMeshControl (the per-update apply) | confirmed: decompiled |
+| `0x26a0de0` | IsRootVisible: the Root word `+0x338` is 0 and a dword scene counter (rip-relative at `+0xA`, read from the instruction) is 0 | confirmed: decompiled; the self view treats either as the game hiding Sam |
+| porter `+0x54f8` | the streaming control component (vtable `0x3d815d8`, owner at `+0x48`, as in `looks.h`); `+0x70` state (0 idle), `+0x74` the variant shown, `+0x75` the variant wanted | confirmed: decompiled `0x27caae0`; busy = state not 0 or wanted not shown (the clothes change) |
+
+The bit is set and cleared with interlocked operations, only on an entity that reads as a `DSPlayerEntity` whose controller points
+back at it, on committed read-write memory. The self view sets it only after the body stands in (live, placed on Sam, posed
+lately) and clears it first whenever the body does not; a bit found set while no body stands in is cleared (the partner's repair
+of a lost clear). The cargo menu's figure (`DSPlayerAKukanEntity` in the subspace, the partner's section 15) is a separate
+entity and still shows Sam.

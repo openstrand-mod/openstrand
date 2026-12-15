@@ -966,6 +966,21 @@ were alive throughout, shut down without fault records, and the original saves m
 tint on the carrier (the sender wore none), whether the suit colour visibly changes Fragile's suit, and a story load with a
 carrier up. Two runs.
 
+### Seeing yourself as your character (`self_character`)
+
+> **2026-12-16, live, two copies on one PC, Episode 3 save (Lake Knot terminal), group play.** Both games had `my_character`
+> fragile; the first had the self view on (the default), the second off. The first game's log: `SELFVIEW mesh controller
+> checked`, the body made in 129 ms with collision off (`physics instances 0, collision flag 0`), latched over 10 frames and
+> fitted, then `SELFVIEW showing fragile in place of Sam (show 1, fitted)`; its stats lines read the porter's part-0 word as
+> `0x8000000000000000` (our bit alone), the pose published every tick (`published` rising by about 80 a second), `throw calm,
+> trips 0` while Sam stood, walked for 5 s and ran for 6 s. Its own screen showed Fragile (her hair and studded jacket) with
+> Sam's backpack and pouches where Sam stood, not Sam. The mod's lab request for the private room state (`privateroom 1`,
+> not a real entry) took the body away and cleared the bit first: `SELFVIEW Sam shown again: the private room`, part-0 word
+> `0x0`. In a second run with `others_gear` on (as the launcher writes it), the second game drew the first player as Fragile
+> through the other players' path (`CHARACTER ... shown 1`, poses fitted and published), unchanged by the self view. Not
+> seen yet: a real private room entry, a cutscene, a load, the clothes change and the bike; a third run stopped at Steam's
+> "not logged in" message on the lab copies. Result: partly passed.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe

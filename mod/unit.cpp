@@ -46,19 +46,19 @@ int main() {
     assert(c.bodyDetailMetres==30&&c.bodyHideMetres==0);
     // Character choice (docs/design/character-choice.md 3.9): the defaults are the recommendations, every number is validated, 0 means no limit where said.
     {auto d=mod::parseConfig(good);
-     assert(d.myCharacter=="sam"&&d.showCharacters&&d.characters=="all"&&d.characterBodies==8&&d.characterKinds==4&&d.characterMetres==80);
+     assert(d.myCharacter=="sam"&&d.showCharacters&&d.selfCharacter&&d.characters=="all"&&d.characterBodies==8&&d.characterKinds==4&&d.characterMetres==80);
      assert(d.characterHoldS==10&&d.characterStableMs==1000&&d.characterLoadMs==20000&&d.characterRetries==5&&d.characterRetryS==std::vector<unsigned>({60,120,300}));
      assert(d.characterPoseWaitMs==3000&&d.characterForceMs==100&&d.characterLatchFrames==10&&d.characterHideS==30&&d.skeletonBackend=="auto");
      assert(d.characterGear&&d.characterLooks);
      {auto g=mod::parseConfig(withKeys(good,"\"character_gear\":false,\"character_looks\":false"));assert(!g.characterGear&&!g.characterLooks);}
      assert(refused(withKeys(good,"\"character_gear\":1"))&&refused(withKeys(good,"\"character_looks\":\"on\"")));
-     auto u=mod::parseConfig(withKeys(good,"\"my_character\":\"fragile_suit\",\"show_characters\":false,\"characters\":\"sam, porter,fragile\",\"character_bodies\":0,\"character_kinds\":86,\"character_metres\":0,\"character_hold_s\":3600,\"character_stable_ms\":0,\"character_load_ms\":1000,\"character_retries\":0,\"character_retry_s\":\"5, 30\",\"character_pose_wait_ms\":60000,\"character_force_ms\":0,\"character_latch_frames\":30,\"character_hide_s\":0,\"skeleton_backend\":\"animate\""));
-     assert(u.myCharacter=="fragile_suit"&&!u.showCharacters&&u.characters=="sam, porter,fragile"&&u.characterBodies==0&&u.characterKinds==86&&u.characterMetres==0&&u.characterHoldS==3600);
+     auto u=mod::parseConfig(withKeys(good,"\"my_character\":\"fragile_suit\",\"show_characters\":false,\"self_character\":false,\"characters\":\"sam, porter,fragile\",\"character_bodies\":0,\"character_kinds\":86,\"character_metres\":0,\"character_hold_s\":3600,\"character_stable_ms\":0,\"character_load_ms\":1000,\"character_retries\":0,\"character_retry_s\":\"5, 30\",\"character_pose_wait_ms\":60000,\"character_force_ms\":0,\"character_latch_frames\":30,\"character_hide_s\":0,\"skeleton_backend\":\"animate\""));
+     assert(u.myCharacter=="fragile_suit"&&!u.showCharacters&&!u.selfCharacter&&u.characters=="sam, porter,fragile"&&u.characterBodies==0&&u.characterKinds==86&&u.characterMetres==0&&u.characterHoldS==3600);
      assert(u.characterStableMs==0&&u.characterLoadMs==1000&&u.characterRetries==0&&u.characterRetryS==std::vector<unsigned>({5,30})&&u.characterPoseWaitMs==60000&&u.characterForceMs==0&&u.characterLatchFrames==30&&u.characterHideS==0&&u.skeletonBackend=="animate");
      assert(mod::parseConfig(withKeys(good,"\"skeleton_backend\":\"handlers\"")).skeletonBackend=="handlers");
      for(auto bad:{"\"character_bodies\":65","\"character_kinds\":87","\"character_metres\":10001","\"character_hold_s\":3601","\"character_stable_ms\":60001","\"character_load_ms\":999","\"character_load_ms\":600001",
                    "\"character_retries\":101","\"character_pose_wait_ms\":60001","\"character_force_ms\":10001","\"character_latch_frames\":0","\"character_latch_frames\":31","\"character_hide_s\":3601",
-                   "\"character_bodies\":-1","\"character_bodies\":2.5","\"character_bodies\":\"8\"","\"show_characters\":\"yes\"","\"my_character\":8","\"my_character\":\"a,b\"","\"my_character\":\"s/m\"","\"characters\":\"sam;porter\"","\"characters\":7",
+                   "\"character_bodies\":-1","\"character_bodies\":2.5","\"character_bodies\":\"8\"","\"show_characters\":\"yes\"","\"self_character\":1","\"my_character\":8","\"my_character\":\"a,b\"","\"my_character\":\"s/m\"","\"characters\":\"sam;porter\"","\"characters\":7",
                    "\"character_retry_s\":\"\"","\"character_retry_s\":\"60,\"","\"character_retry_s\":\"0\"","\"character_retry_s\":\"86401\"","\"character_retry_s\":\"a\"","\"character_retry_s\":\"060\"","\"character_retry_s\":60",
                    "\"character_retry_s\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17\"","\"skeleton_backend\":\"auto2\"","\"skeleton_backend\":true"})assert(refused(withKeys(good,bad)));
      assert(!refused(withKeys(good,"\"character_retry_s\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\"")));}

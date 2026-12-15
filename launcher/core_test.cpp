@@ -364,6 +364,9 @@ int main(int argc,char** argv) {
            c.serverCharacters="sam";require_exit_msg(!has(c,"my_character")&&has(c,"\"characters\":\"sam\""),"the server's sam: nobody changes");
            c.serverCharacters.clear();c.choices.showCharacters=false;require_exit_msg(has(c,",\"show_characters\":false"),"Show characters off is written");
            c.choices.showCharacters=true;require_exit_msg(!has(c,"show_characters"),"on is the mod's default: nothing is written");
+           require_exit_msg(!has(c,"self_character"),"See myself as my character on is the mod's default: nothing is written");
+           c.choices.selfCharacter=false;require_exit_msg(has(c,",\"self_character\":false"),"See myself as my character off is written");
+           c.choices.selfCharacter=true;
            {launcher::Session solo;solo.choices.myCharacter="fragile";require_exit_msg(!launcher::config(solo).empty()&&launcher::config(solo).find("my_character")==std::string::npos,"outside group play nothing is written");}
            // the words when a pick is not kept
            require_exit_msg(launcher::resolveCharacter("sam","").note.empty()&&launcher::resolveCharacter("","sam").key=="sam","Sam: no note");

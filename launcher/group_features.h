@@ -41,7 +41,8 @@ struct GroupChoices {
     // My character: the character the others see this player as (docs/design/character-choice.md 3.9). The key of the character table
     // (common/characters.h) as saved; an unknown, not offered or not allowed key is sent as Sam (resolveCharacter). Personal: never set
     // by the host's play style. show_characters: see the others as the characters they chose; off draws everybody as Sam.
-    std::string myCharacter="sam";bool showCharacters=true;
+    // self_character: see yourself as your own character too (the self view); off keeps your own Sam.
+    std::string myCharacter="sam";bool showCharacters=true,selfCharacter=true;
     // Joiner cargo (docs/design/joiner-cargo.md): the player's standing answer to the server's question about the host's cargo in their game
     // when the server's rule is `ask`: ask (the question is shown in the game), host (keep the copy), order (story cargo and gear only) or
     // merge (put aside what the host already carries). Personal; written to the mod only when it is not ask.
@@ -97,9 +98,9 @@ CharacterPick resolveCharacter(const std::string& saved,const std::string& serve
 // all the rest sorted by label), each with whether it can be chosen now and, when it cannot, the reason.
 struct CharacterEntry {std::string key,label;bool recommended=false,usable=true;std::string why;};
 std::vector<CharacterEntry> characterEntries(const std::string& serverRule);
-// "my_character", "characters" and "show_characters" for a group session ("" outside group play): my_character only for a pick that
-// is not Sam and is offered and allowed; characters (the server's rule, as the server canonicalised it) only when it is not all;
-// show_characters only when the player turned it off.
+// "my_character", "characters", "show_characters" and "self_character" for a group session ("" outside group play): my_character only
+// for a pick that is not Sam and is offered and allowed; characters (the server's rule, as the server canonicalised it) only when it
+// is not all; show_characters and self_character only when the player turned them off.
 std::string characterConfig(const Session&);
 // The chosen route key as a config key (",\"route_record_key\":75"), "" for the default or a key the mod would refuse.
 std::string routeKeyConfig(const Session&);

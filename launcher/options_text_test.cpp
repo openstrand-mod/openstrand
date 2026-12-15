@@ -136,9 +136,11 @@ int main(int argc,char** argv){
     {   // My character and Show characters (character choice): personal, new, and the text says what the others see and what is offered
         auto o=op::forIni("my_character");
         check_msg(o&&o->who==op::Who::Me&&o->status==op::Status::New&&o->control==std::string("MyCharacter"),"My character is a personal new option");
-        check_msg(o&&std::string(o->what).find("Others see you as this character. You still see yourself as Sam.")==0&&std::string(o->what).find("are not offered, and a server may allow only some")!=std::string::npos,"My character says what the others see and that only Sam is offered");
+        check_msg(o&&std::string(o->what).find("Others see you as this character, and with See myself as my character on, so do you.")==0&&std::string(o->what).find("are not offered, and a server may allow only some")!=std::string::npos,"My character says what the others see and that only Sam is offered");
         auto t=op::forIni("show_characters");
         check_msg(t&&t->who==op::Who::Me&&t->status==op::Status::New&&t->control==std::string("ShowCharacters"),"Show characters is a personal new option");
+        auto v=op::forIni("self_character");
+        check_msg(v&&v->who==op::Who::Me&&v->status==op::Status::New&&v->control==std::string("SelfCharacter")&&std::string(v->what).find("private room")!=std::string::npos,"See myself as my character is a personal new option that says where Sam comes back");
     }
 
     // ---- the Play page's host choices and the Playthroughs window

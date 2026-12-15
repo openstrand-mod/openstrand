@@ -745,6 +745,14 @@ struct Runtime final {
     void charBoardClear(uint64_t entity);      // that entity's pose board entry cleared (mod_runtime_registry.cpp)
     uint64_t charTagBody(uint64_t player);     // the character body that player's name tag stands on (0: their Sam body)
     double charTagLift(uint64_t body);         // the tag's height over that body's feet, metres
+    bool animHookUp();                       // the animate hook, installed by its first caller at start-up (animpose.h); true while it is up
+    mod::enemypose::Board& characterPoseBoard();   // the board the animate hook reads the players' poses from (skeleton.h)
+    // The self view (selfview.h, mod_runtime_selfview.cpp; SelfViewState in runtime_selfview.h): this player sees themself as their
+    // own character. selfBodyOf: the self body's entity while it stands in for the porter, else 0 (stage 7's gear placement follows it).
+    struct SelfViewState;mod::FeatureState<SelfViewState> selfState;
+    void tickSelfView(uint64_t now);
+    uint64_t selfBodyOf() const;
+    void selfViewDrop(const char* why);      // Sam shown again and the self body taken away (shutdown, reload)
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.
