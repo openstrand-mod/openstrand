@@ -88,7 +88,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(plan['stages'], ['setup', 'gate', 'corpse', 'end'])
         for key in ('group_enemies', 'group_enemy_authority', 'group_baggage_gate_apply', 'group_corpse_apply', 'lab_godmode'):
             self.assertIn(key, plan['config_keys'])
-        for name in ('gate_refused_take_s1', 'authority_take_permitted_s0', 's1_hides_it', 's1_hidden_bit_set', 'no_crash_records'):
+        for name in ('gate_refused_take_s1', 'authority_take_permitted_s0', 's1_hides_it', 's1_hidden_bit_set', 's1_shows_it_again', 's1_hides_it_when_gone', 'no_crash_records'):
             self.assertIn(repr(name), plan['assertions'])
 
 

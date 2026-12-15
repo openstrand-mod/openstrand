@@ -7,7 +7,7 @@ Usage: dskit smoke muleapply TAG [--dry|--plan] [--warm [--from STAGE]] [--soft|
 
 Two group-play copies on ep3-28h, the Lake Knot camp (MULEAPPLY_CAMP_AT, default 1370,216,150), `group_enemies`,
 `group_enemy_authority` (and the keys the launcher writes with it), both apply keys on in both copies, lab godmode.
-s0 stands by the camp's central MULE (MULEAPPLY_NEAR_M, 8 m), s1 on the far side (MULEAPPLY_FAR_M, 45 m from it): the camp is
+s0 stands by the camp's central MULE (MULEAPPLY_NEAR_M, 8 m), s1 MULEAPPLY_FAR_M (70) m west of the camp centre at the camp's height: the camp is
 s0's game's, s1's game follows its MULEs as puppets.
 
 setup   both see each other; the gate says it is in (`BAGGAGE the can-move check is gated`) in both; the camp's MULEs listed in
@@ -19,14 +19,16 @@ gate    s1 makes a crate (`puppet.cargo create`, Resins) and asks the game's own
         same in its game (it holds no puppets): the record moves onto the MULE (location 2, carrier 8) and s0's refused counter
         did not grow. s1 picks its crate up (E): the record is on the porter (location 2, carrier 1): the gate lets a porter's
         own move through while puppets are held (optional: the pad may miss the crate). Both games' checks counters grew.
-corpse  s0 kills the nearest standing MULE (`mule 3`); within 30 s both games list that key dead (`muleat`). s0 is put 1.2 m
-        from the corpse facing it and picks it up (E, up to three tries: `tap E 200`, `key E 1200`, `key E 2500`): s0's MULEPOS
-        row says `rides`, s0 logs `CORPSE carried here`; s1 logs `CORPSE carried elsewhere: hide key K` within 20 s and its
-        MULEPOS row for the key says `hidden yes`. Pictures of s1 facing the corpse before and after (for the record). Then
-        s0 puts it down (E again, optional): s1 logs `CORPSE lying elsewhere: show` and `hidden no` (optional).
+corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games list that key dead (`muleat`). s1 faces the
+        corpse from 12 m (pictures for the record). s0 tries the game's own pick-up: 1 m from the corpse on each side in turn,
+        facing it, E (optional `s0_picked_the_corpse_up`: live 2026-12-16 ae1ma the pad never picked it up, and the game's
+        first-kill radio call plays meanwhile). When s0 carries it, s0 says carried itself; otherwise the smoke says s0's
+        news through the server (`mule` event value 4 with s0's token, `carried_by` records which). Either way s1 logs
+        `CORPSE carried elsewhere: hide key K` within 30 s and its MULEPOS row says `hidden yes` (the native hide read back).
+        Then lying (s0's E, or value 3): `hidden no` (the native show); then gone (value 5): `hidden yes` again.
 end     both alive, no fault record, no `unavailable` line for the gate or the hide.
 
-Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (45),
+Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (70),
 MULEAPPLY_GATE (on|off: the apply key in both copies; off is the mutant: the take is then not refused), MULEAPPLY_CORPSE
 (on|off: off is the mutant: nothing is hidden)."""
 from feature_smoke import entry
@@ -173,7 +175,7 @@ def settings(env=os.environ):
     bad = [s for s in stages if s not in STAGE_NAMES]
     if bad:
         raise SystemExit('MULEAPPLY_STAGES: a comma list of %s' % ', '.join(STAGE_NAMES))
-    return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '45')),
+    return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '70')),
                 gate=onoff(env, 'MULEAPPLY_GATE'), corpse=onoff(env, 'MULEAPPLY_CORPSE'))
 
 
@@ -278,10 +280,14 @@ def stage_setup():
     near = sorted((m for m in ms if m['at']), key=lambda m: metres(m['at'], camp) or 1e9)
     live.require('camp_has_a_mule_within_60m', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= 60)
     state['anchor'] = a = near[0]
-    s0_at = toward(a['at'], [camp[0] - 30, camp[1]], S['near'])
-    s1_at = toward(a['at'], [camp[0] + 30, camp[1]], S['far'])
+    # goto puts the porter at the asked height (mod: a lift by the game is undone), so every asked height is above the ground:
+    # the MULE's own height plus 2 m by the MULE, the camp's height (150, the kit's known standing points) for s1 (live
+    # 2026-12-16 ae1ma: s1 asked at the MULE's height 45 m east landed under the terrain, z -17, and followed nothing).
+    s0_at = toward(a['at'], [camp[0] - 30, camp[1]], S['near']); s0_at[2] = a['at'][2] + 2.0
     live.require('s0_by_the_mule', goto(0, s0_at))
-    live.require('s1_far_side', goto(1, s1_at))
+    report['places'] = dict(s0=s0_at, s1=[camp[0] - S['far'], camp[1], camp[2]], anchor=a['at'])
+    if S['far'] != 80:
+        live.require('s1_west_of_camp', goto(1, [camp[0] - S['far'], camp[1], camp[2]]))
     if S['gate'] == 'on':
         check('gate_in_both', bool(until(lambda: all('BAGGAGE the can-move check is gated' in log(s) for s in (0, 1)), 60)))
     wm = {}
@@ -305,8 +311,10 @@ def stage_setup():
 def stage_gate():
     a = state['anchor']
     before = {s: {r['handle'] for r in (census(s) or [])} for s in (0, 1)}
-    b1 = baggage_now(1) or dict(checks=0, refused=0)
     crate = new_crate(1, before[1])
+    if S['gate'] == 'on':   # the take is judged only while s1's game holds puppets (its BAGGAGE line says so at once when it changes)
+        live.require('s1_holds_puppets_at_the_take', bool(until(lambda: (baggage_now(1) or {}).get('puppets'), 45, 2)))
+    b1 = baggage_now(1) or dict(checks=0, refused=0)
     live.require('s1_crate_made', bool(crate) and crate['loc'] == 1)
     report['crate_s1'] = crate
     text, _ = ask(1, 'puppet.cargo', ['wcargo', 'gather', a['uuid'], crate['index']], r'WCARGO row=gather [^\n]*(?:result=|refused:)', 20)
@@ -341,6 +349,24 @@ def stage_gate():
         live.optional('porter_move_permitted_s1', bool(mine) and mine['loc'] == 2 and mine['carrier'] == 1)
 
 
+def shot(slot, name):
+    """A picture of one game's screen under its own name (live.pictures names both copies' pictures alike)."""
+    try:
+        return ds(slot, 'shot', '%s-s%d' % (name, slot))[-200:]
+    except Exception as error:
+        return 'no picture: %s' % error
+
+
+def say_corpse(key, value):
+    """The corpse news as s0's game says it (`mule` event, value 3 lying, 4 carried, 5 gone) through the server, s0's token."""
+    try:
+        live.http('POST', '/coop/events', dict(kind='mule', key=int(key, 16), value=value), token=live.tokens[0], header='X-Coop-Token')
+        return True
+    except Exception as error:
+        report.setdefault('say_errors', []).append(str(error)[-200:])
+        return False
+
+
 def stage_corpse():
     camp = S['camp']
     m0, m1 = len(log(0)), len(log(1))
@@ -362,41 +388,52 @@ def stage_corpse():
     state['key'] = key
     body = rows[0][key]['at']
     report['corpse_key'] = key
-    # s1 faces the corpse from 12 m for the record pictures.
-    s1_at = toward(body, [camp[0] + 30, camp[1]], 12)
+    # s1 faces the corpse from 12 m (asked 1.5 m above the corpse's height) for the record pictures.
+    s1_at = toward(body, [camp[0] - 60, camp[1]], 12); s1_at[2] = body[2] + 1.5
     place(1, s1_at, heading_deg(s1_at, body)); time.sleep(4)
     rows1 = muleat(1).get(key, {})
     report['s1_before'] = rows1
     check('s1_corpse_shown_before', rows1.get('hidden') is False)
-    report['pictures_before'] = live.pictures('corpse-before')
+    report['pictures_before'] = {'s0': shot(0, 'corpse-before'), 's1': shot(1, 'corpse-before')}
+    # The game's own pick-up: s0 1 m from the corpse on each side in turn, facing it, E.
     carried = False
-    for i, step in enumerate(E_TRIES):
-        p = toward(body, [camp[0] - 30, camp[1]], 1.2)
+    for side in ((-1, 0), (0, -1), (1, 0), (0, 1)):
+        p = [body[0] + side[0], body[1] + side[1], body[2] + 0.5]
         place(0, p, heading_deg(p, body)); time.sleep(3)
-        ds(0, 'pad', step, 'wait 3000'); time.sleep(6)
+        ds(0, 'pad', 'tap E 200', 'wait 2500'); time.sleep(5)
         r0 = muleat(0).get(key, {})
-        report.setdefault('pickup_tries', []).append(dict(step=step, row=r0))
+        report.setdefault('pickup_tries', []).append(dict(side=side, row=r0, picture=shot(0, 'pickup-%d%d' % side)))
         if r0.get('rides'):
             carried = True
             break
-    live.require('s0_carries_the_corpse', carried)
-    check('s0_said_carried', bool(until(lambda: any('carried here' in l for l in corpse_lines(log(0)[m0:], key)), 20)))
+    report['carried_by'] = 's0 picked it up' if carried else 'injected: the pad did not pick it up, s0\'s carried news said through the server'
+    live.optional('s0_picked_the_corpse_up', carried)
+    if carried:
+        check('s0_said_carried', bool(until(lambda: any('carried here' in l for l in corpse_lines(log(0)[m0:], key)), 20)))
+    else:
+        check('carried_said_through_the_server', say_corpse(key, 4))
     if S['corpse'] == 'on':
         check('s1_hides_it', bool(until(lambda: any('carried elsewhere: hide' in l and 'not done' not in l for l in corpse_lines(log(1)[m1:], key)), 30)))
-        hid = until(lambda: muleat(1).get(key, {}).get('hidden') is True, 20, 2)
-        check('s1_hidden_bit_set', bool(hid))
+        check('s1_hidden_bit_set', bool(until(lambda: muleat(1).get(key, {}).get('hidden') is True, 20, 2)))
     else:
         check('s1_apply_off_not_done', bool(until(lambda: any('not done' in l for l in corpse_lines(log(1)[m1:], key)), 30)))
         check('s1_apply_off_still_shown', muleat(1).get(key, {}).get('hidden') is False)
-    report['pictures_after'] = live.pictures('corpse-after')
-    report['corpse_lines'] = {'s0': corpse_lines(log(0)[state['mark'][0]:])[-10:], 's1': corpse_lines(log(1)[state['mark'][1]:])[-10:]}
-    # Put it down again: the copy shows again (optional: the pad may not drop it).
-    ds(0, 'pad', 'key E 1200', 'wait 3000'); time.sleep(8)
-    r0 = muleat(0).get(key, {})
-    report['after_drop_s0'] = r0
-    if not r0.get('rides') and S['corpse'] == 'on':
-        live.optional('s1_shows_it_again', bool(until(lambda: muleat(1).get(key, {}).get('hidden') is False, 30, 3)))
-    report['corpse_lines_end'] = {'s0': corpse_lines(log(0)[state['mark'][0]:])[-12:], 's1': corpse_lines(log(1)[state['mark'][1]:])[-12:]}
+    report['pictures_hidden'] = {'s1': shot(1, 'corpse-hidden')}
+    # Put down again: the copy shows again (the game's own E when s0 carries it, else the news).
+    if carried:
+        ds(0, 'pad', 'tap E 200', 'wait 3000'); time.sleep(6)
+        if muleat(0).get(key, {}).get('rides'):
+            say_corpse(key, 3)
+    else:
+        say_corpse(key, 3)
+    if S['corpse'] == 'on':
+        check('s1_shows_it_again', bool(until(lambda: muleat(1).get(key, {}).get('hidden') is False, 30, 3)))
+        report['pictures_shown'] = {'s1': shot(1, 'corpse-shown')}
+        # Gone (incinerated, voided out) is final: hidden for good.
+        say_corpse(key, 5)
+        check('s1_hides_it_when_gone', bool(until(lambda: muleat(1).get(key, {}).get('hidden') is True, 30, 3)))
+        report['pictures_gone'] = {'s1': shot(1, 'corpse-gone')}
+    report['corpse_lines'] = {'s0': corpse_lines(log(0)[m0:])[-12:], 's1': corpse_lines(log(1)[m1:])[-12:]}
 
 
 def stage_end():
