@@ -7,7 +7,7 @@ Usage: dskit smoke muleapply TAG [--dry|--plan] [--warm [--from STAGE]] [--soft|
 
 Two group-play copies on ep3-28h, the Lake Knot camp (MULEAPPLY_CAMP_AT, default 1370,216,150), `group_enemies`,
 `group_enemy_authority` (and the keys the launcher writes with it), both apply keys on in both copies, lab godmode.
-s0 stands by the camp's central MULE (MULEAPPLY_NEAR_M, 8 m), s1 MULEAPPLY_FAR_M (70) m west of the camp centre at the camp's height: the camp is
+s0 stands by the camp's central MULE (MULEAPPLY_NEAR_M, 8 m), s1 MULEAPPLY_FAR_M (50) m west of that MULE at the camp's height: the camp is
 s0's game's, s1's game follows its MULEs as puppets.
 
 setup   both see each other; the gate says it is in (`BAGGAGE the can-move check is gated`) in both; the camp's MULEs listed in
@@ -28,7 +28,7 @@ corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games li
         Then lying (s0's E, or value 3): `hidden no` (the native show); then gone (value 5): `hidden yes` again.
 end     both alive, no fault record, no `unavailable` line for the gate or the hide.
 
-Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (70),
+Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (50),
 MULEAPPLY_GATE (on|off: the apply key in both copies; off is the mutant: the take is then not refused), MULEAPPLY_CORPSE
 (on|off: off is the mutant: nothing is hidden)."""
 from feature_smoke import entry
@@ -182,7 +182,7 @@ def settings(env=os.environ):
     bad = [s for s in stages if s not in STAGE_NAMES]
     if bad:
         raise SystemExit('MULEAPPLY_STAGES: a comma list of %s' % ', '.join(STAGE_NAMES))
-    return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '70')),
+    return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '50')),
                 gate=onoff(env, 'MULEAPPLY_GATE'), corpse=onoff(env, 'MULEAPPLY_CORPSE'))
 
 
@@ -296,9 +296,11 @@ def stage_setup():
     # 2026-12-16 ae1ma: s1 asked at the MULE's height 45 m east landed under the terrain, z -17, and followed nothing).
     s0_at = toward(a['at'], [camp[0] - 30, camp[1]], S['near']); s0_at[2] = a['at'][2] + 2.0
     live.require('s0_by_the_mule', goto(0, s0_at))
-    report['places'] = dict(s0=s0_at, s1=[camp[0] - S['far'], camp[1], camp[2]], anchor=a['at'])
-    if S['far'] != 80:
-        live.require('s1_west_of_camp', goto(1, [camp[0] - S['far'], camp[1], camp[2]]))
+    # s1 west of the MULE itself (live 2026-12-16 ae7ma: 70 m west of the camp centre put s1 among the western MULEs, 120 m from the
+    # anchor, and its game listed the anchor not at all), at the camp's height.
+    s1_at = [a['at'][0] - S['far'], a['at'][1], camp[2]]
+    report['places'] = dict(s0=s0_at, s1=s1_at, anchor=a['at'])
+    live.require('s1_west_of_the_mule', goto(1, s1_at))
     if S['gate'] == 'on':
         check('gate_in_both', bool(until(lambda: all('BAGGAGE the can-move check is gated' in log(s) for s in (0, 1)), 60)))
     wm = {}
