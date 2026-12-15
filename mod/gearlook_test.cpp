@@ -1,6 +1,7 @@
 // Gear looks (gearlook.h): half floats, the wire events, reading a piece and the BB from fake memory laid out like the game's,
 // the variation resources a game holds, the sender's hold, the BB tiers, and the dressing of copies in a fake world (variations
-// added and removed, shader variables set again after a variation change, a piece with nothing sent left alone, the pod's light).
+// added and removed, shader variables set again after a variation change, a piece with nothing sent left alone, the pod's light),
+// and the model parts a copy has: a sender's part index is never passed for a copy that does not have that part.
 #include "gearlook.h"
 #include <cmath>
 #include <cstdio>
@@ -60,14 +61,21 @@ struct World {
     std::map<uint64_t,std::vector<uint64_t>> variations;std::map<uint64_t,std::vector<Var>> vars;std::set<uint64_t> alive;
     std::map<uint64_t,uint64_t> held;   // id -> resource this game holds
     unsigned adds=0,removes=0,sets=0;bool refuseSet=false;uint64_t nextResource=0x9000;std::map<uint64_t,uint64_t> resourceId;
+    // A copy's model parts (not listed: it has every part asked for). The game's calls index them unchecked: a set with a part
+    // the copy does not have is what crashed (0x22b32e0 called through data[part]), counted here instead.
+    std::map<uint64_t,uint32_t> parts;unsigned crashes=0;
     Api api(){Api a;
+        a.part=[this](uint64_t e,uint16_t part){auto it=parts.find(e);return part==AllParts||it==parts.end()||part<it->second;};
         a.valid=[this](uint64_t e){return alive.count(e)!=0;};
         a.applied=[this](uint64_t e){auto v=variations[e];std::sort(v.begin(),v.end());return v;};
         a.resolve=[this](const Target&,uint64_t id)->uint64_t{auto it=held.find(id);if(it==held.end())return 0;resourceId[it->second]=id;return it->second;};
         a.add=[this](uint64_t e,uint64_t r){++adds;variations[e].push_back(resourceId[r]);vars[e].clear();return true;};   // a variation rebuilds the materials
         a.remove=[this](uint64_t e,uint64_t id){auto& v=variations[e];auto it=std::find(v.begin(),v.end(),id);if(it==v.end())return false;v.erase(it);++removes;vars[e].clear();return true;};
         a.vars=[this](uint64_t e){return vars[e];};
-        a.setVar=[this](uint64_t e,const Var& v){if(refuseSet)return false;++sets;auto& list=vars[e];
+        a.setVar=[this](uint64_t e,const Var& v){
+            auto pc=parts.find(e);if(v.part!=AllParts&&pc!=parts.end()&&v.part>=pc->second){++crashes;return false;}
+            if(refuseSet)return false;
+            ++sets;auto& list=vars[e];
             auto it=std::find_if(list.begin(),list.end(),[&](const Var& o){return o.sameKey(v);});if(it!=list.end())*it=v;else list.push_back(v);return true;};
         return a;}
 };
@@ -357,6 +365,74 @@ int main(){
             CHECK(!idle.skip(1,{a},false,1500));CHECK(!idle.skip(1,{other},true,1750));CHECK(!idle.skip(1,{bb},true,2000));
             CHECK(!idle.skip(2,{bb},true,2250));CHECK(!idle.skip(2,{},true,2500));CHECK(idle.skip(2,{},true,2499+Dress::RecheckMs));
             CHECK(!idle.skip(2,{},true,2500+Dress::RecheckMs));}
+    }
+    // ---- the model parts a copy has (partOk; tester crash 2026-12-15) ----
+    {
+        Mem m;
+        // The image for the region checks: a data section with the vtables, a code section the slots point into (never read).
+        const uint64_t code=0x7000000000ull;const uint64_t rdata=m.alloc(0x400);
+        m.sampler.sections={{code,0x100000,true},{rdata,0x400,false}};
+        auto vtable=[&](uint64_t at,uint64_t fn){for(uint64_t slot=0;slot<=PartSlotKind;slot+=8)m.put(at+slot,fn);};
+        vtable(rdata,code+0x100);                                    // a part's vtable: every slot in the code
+        vtable(rdata+0x100,rdata+0x10);                              // a vtable in the data whose slots point at data
+        const uint64_t heapVt=m.alloc(0x80);vtable(heapVt,heapVt+0x40);   // the crash: a "vtable" in the heap, its slot in the heap
+        auto part=[&](uint64_t vt){uint64_t o=m.alloc(0x40);m.put(o,vt);return o;};
+        auto p=makePiece(m,{},{});const uint64_t data=m.alloc(8*8);
+        for(unsigned i=0;i<4;++i)m.put(data+8*i,part(rdata));
+        m.put(data+8*4,part(rdata));      // past the count: a stale part from before, still looking like one
+        m.put(data+8*5,part(heapVt));     // past the count: what the crash's data[4] held
+        m.put<int32_t>(p.apd+ApdParts,4);m.put<int32_t>(p.apd+ApdParts+4,6);m.put(p.apd+ApdPartArray,data);
+        CHECK(modelParts(m.sampler,p.entity)==std::optional<uint32_t>(4));
+        for(uint16_t i=0;i<4;++i)CHECK(partOk(m.sampler,p.entity,i));
+        CHECK(!partOk(m.sampler,p.entity,4)&&!partOk(m.sampler,p.entity,5)&&!partOk(m.sampler,p.entity,MaxPartsMask-1));
+        CHECK(partOk(m.sampler,p.entity,AllParts));
+        // Within the count but not one of the game's parts: a heap vtable, slots into the data, no object.
+        m.put(data+8*1,part(heapVt));CHECK(!partOk(m.sampler,p.entity,1));
+        m.put(data+8*2,part(rdata+0x100));CHECK(!partOk(m.sampler,p.entity,2));
+        m.put<uint64_t>(data+8*3,0);CHECK(!partOk(m.sampler,p.entity,3));
+        CHECK(partOk(m.sampler,p.entity,0));
+        // No parts yet: only every part.
+        m.put<int32_t>(p.apd+ApdParts,0);CHECK(modelParts(m.sampler,p.entity)==std::optional<uint32_t>(0)&&!partOk(m.sampler,p.entity,0)&&partOk(m.sampler,p.entity,AllParts));
+        // A count that does not check out (negative, above the capacity) or no array: nothing, no part.
+        m.put<int32_t>(p.apd+ApdParts,-1);CHECK(!modelParts(m.sampler,p.entity)&&!partOk(m.sampler,p.entity,0));
+        m.put<int32_t>(p.apd+ApdParts,7);CHECK(!modelParts(m.sampler,p.entity)&&!partOk(m.sampler,p.entity,0));
+        m.put<int32_t>(p.apd+ApdParts,4);m.put<uint64_t>(p.apd+ApdPartArray,0);CHECK(!modelParts(m.sampler,p.entity)&&!partOk(m.sampler,p.entity,0));
+        // Not the entity's own ArtPartsData; no entity.
+        auto other=makePiece(m,{},{});m.put(other.apd+ApdOwner,uint64_t(0x1234));
+        CHECK(!modelParts(m.sampler,other.entity)&&!partOk(m.sampler,other.entity,AllParts));
+        CHECK(!modelParts(m.sampler,0)&&!partOk(m.sampler,0,AllParts));
+    }
+    // ---- dressing a copy of another model (the tester's sequence, 2026-12-15) ----
+    // The host dressed the joiner's body while that player's character body was being made: pieces 0 and 1 (the pod) got their
+    // every-part variables, then piece 3 the sender's part-indexed ones (bottom light on part 1, 0x7bd1fee2 on parts 3 and 4).
+    // The host's copy of piece 3 had 4 parts: part 4 went to the game, which called through data[4] (a heap pointer). Now a
+    // part the copy does not have is left out, said once, and never passed; the rest of the look still goes on.
+    {
+        World w;w.alive={0x100,0x200,0x300,0x301};w.parts[0x300]=4;auto api=w.api();Dress d;std::vector<std::string> log;
+        Looks l;l.bb=Bb{0,FlagPod};
+        l.pieces={piece(0,{},{var(0x32d5ae44,AllParts,{0.02f}),var(0x3a3714ed,AllParts,{13.f})}),
+                  piece(1,{},{var(0x94f9e,AllParts,{0.09f}),var(0x0e31c57a,AllParts,{1.f}),var(0x79c2f0fa,AllParts,{0.f})}),
+                  piece(3,{},{var(HashBottomLightColour,1,{0.01f,0.1f,1.f}),var(HashBottomLightIntensity,1,{200.f}),var(0x7bd1fee2,3,{1.f}),var(0x7bd1fee2,4,{1.f})})};
+        std::vector<Target> targets={{0,0x100,0x900,false},{1,0x200,0x901,true},{3,0x300,0x903,false}};
+        auto said=[&]{return std::count_if(log.begin(),log.end(),[](const std::string& r){return r.find("has no such part")!=std::string::npos;});};
+        uint64_t t=run(d,w,api,targets,l,1000,Dress::SettleMs+Dress::StepMs*20,&log);
+        CHECK(w.crashes==0);
+        CHECK(w.vars[0x100].size()==2&&w.vars[0x200].size()==5);   // the pod: its three and the BB's light
+        CHECK(w.vars[0x300].size()==3&&std::none_of(w.vars[0x300].begin(),w.vars[0x300].end(),[](const Var& v){return v.part==4;}));
+        CHECK(d.counters().noPart==1&&said()==1);
+        // It settles: the part it does not have is not asked for again and again, nor said again.
+        const unsigned sets=w.sets;t=run(d,w,api,targets,l,t,Dress::RecheckMs*3,&log);
+        CHECK(w.sets==sets&&w.crashes==0&&d.counters().noPart==1&&said()==1&&d.settled(t-Dress::StepMs));
+        // The copy is made again under it (another model, two parts): asked again, for the new copy.
+        w.parts[0x301]=2;targets[2].copy=0x301;t=run(d,w,api,targets,l,t,Dress::SettleMs+Dress::StepMs*20,&log);
+        CHECK(w.crashes==0&&w.vars[0x301].size()==2&&d.counters().noPart==3&&said()==3);
+        // A new want is asked again too.
+        l.pieces[2].vars[3]=var(0x7bd1fee2,4,{0.5f});t=run(d,w,api,targets,l,t,Dress::SettleMs+Dress::StepMs*20,&log);
+        CHECK(w.crashes==0&&w.vars[0x301].size()==2&&d.counters().noPart==5);
+        // An Api that cannot tell: only the variables for every part are set.
+        World w2;w2.alive={0x100,0x300};w2.parts[0x300]=4;auto api2=w2.api();api2.part=nullptr;Dress d2;
+        run(d2,w2,api2,{{0,0x100,0x900,false},{3,0x300,0x903,false}},l,1000,Dress::SettleMs+Dress::StepMs*20);
+        CHECK(w2.crashes==0&&w2.vars[0x100].size()==2&&w2.vars[0x300].empty()&&d2.counters().noPart==4);
     }
     if(failures)return 1;
     std::printf("gearlook tests passed\n");

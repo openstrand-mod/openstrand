@@ -15799,6 +15799,20 @@ reads both tables, so a live run shows whether ArtParts agrees with the game's o
 fields of the entry key, which is why the mod's wire/part sentinel `0x1ff` must be passed back as `0xffffffff`
 (`gearlook.h` `gamePart`).
 
+**The part index is not bounded by the game** (tester crash, v0.4.0, 2026-12-15: access violation executing a heap address,
+return address `0x22b3327`, from exists `0x22bd8c0` called by `gearlook` with part 4). For a part other than `-1`, `0x22b32e0`
+reads `[[ArtPartsData+0x108]+part*8]` and calls its vtable slots `+0x60`, `+0x50` and `+0x58` without comparing the part with
+anything. `ArtPartsData+0x100` is the model parts' `Array<part*>`: count `+0x100` (int32), capacity `+0x104`, data `+0x108`
+(its `MsgEntityInit` `0x22b3800` reserves the resource's count at `+0xe8` with `0x1904490`, and `0x22b2130` appends each part with
+`0x1904030`, which grows the capacity past the count). The part objects are made by `0x22b9600` with vtables in the image
+(`0x3cf4098`, `0x3cf4120`, ...). The game's own callers get the index from the ArtPartsData's own name lookup `0x22b69b0`
+(`ArtPartsData_sExportedSetShaderVariableAsFloat` `0x22b5200`), so it never needs a bound. A wire part is the sender's index in
+the sender's piece, while the receiver's copy is made from its own piece with the same helper and ordinal, which can be another
+model with fewer parts: in the crash dump the part was 4, `data[4]` held a heap pointer whose "vtable" slot `+0x60` was a heap
+address. **Verdict:** confirmed static plus the crash dump's registers. The mod now passes a part only when it is below the
+copy's count and `data[part]` has its vtable in the image's data and those three slots in its code (`gearlook.h` `partOk`, asked
+before each set and again inside the native setter); a variable for a part the copy does not have is left out and logged once.
+
 What the mod does: the sender reads each shown piece's applied variation components and live shader variable entries (owner and
 back links checked, removed entries and the camera's dither `0x42a726aa` and the suit colour `0x2967e719` left out), the BB's
 percent and the pod's presence. The receiver finds each wanted variation resource among the resources of this porter's own piece,

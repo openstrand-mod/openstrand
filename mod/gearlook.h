@@ -31,6 +31,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::gearlook {
@@ -60,6 +61,15 @@ constexpr unsigned MaxVariations=3,MaxVars=6,MaxPartsMask=0x1ff;
 // calls index a model part, so the sentinel must go back to -1 there (gamePart below; game_offsets.md, same section).
 constexpr uint16_t AllParts=0x1ff;
 constexpr uint32_t gamePart(uint16_t part){return part==AllParts?0xffffffffu:part;}   // SvAdd/SvSet/SvExists part argument
+// The model parts of an ArtPartsData: Array<part*> at +0x100 {int32 count, int32 capacity, data at +0x108} (RE atlas: its
+// MsgEntityInit 0x22b3800 reserves the resource's count and 0x22b2130 appends each part with 0x1904030). The three calls above
+// pass their part (other than -1) to 0x22b32e0, which calls slots +0x60, +0x50 and +0x58 of data[part] with no bound check: the
+// game only ever gives it an index its own lookup by name (0x22b69b0) found in that ArtPartsData. A wire part is the SENDER's
+// index in the SENDER's piece; the receiver's copy is made from its own piece with the same helper and ordinal (gear.h), which
+// can be another model with fewer parts. data[count..capacity) is not a part (tester crash 2026-12-15: part 4 on a copy whose
+// data[4] held a heap pointer; the call jumped into the heap). So a part goes to the game only when partOk says so.
+constexpr uint64_t ApdParts=0x100,ApdPartArray=0x108,PartSlotKind=0x60,PartSlotA=0x50,PartSlotB=0x58;
+constexpr uint32_t MaxModelParts=4096;
 // Shader variables that are never copied: the camera's dither / fade (every part, the watcher's own), the suit colour (looks.h).
 // The BB pod's animated shader events (game_offsets.md, "Gear looks and the BB pod light"): TargetParam
 // EDSBBPodShaderFloat3Type.LightColor / EDSBBPodShaderFloat1Type.LightIntensity are the stress-driven inside light. The
@@ -120,6 +130,12 @@ Looks read(const discovery::Sampler&,const std::vector<uint64_t>& sources,uint64
 // and the references a component's own resource holds (its first 0x200 bytes: a pointer, or an array {count, capacity, data}).
 // Bounded; nothing is loaded.
 std::map<uint64_t,uint64_t> resourcesOf(const discovery::Sampler&,const std::vector<uint64_t>& entities);
+// The model parts of the entity's ArtPartsData (+0x180, vtable and owner checked); nothing: unreadable or out of bounds.
+std::optional<uint32_t> modelParts(const discovery::Sampler&,uint64_t entity);
+// Whether the game's shader-variable calls may be given `part` (the wire's) for this entity: every part (AllParts) when it has
+// an ArtPartsData, else an index below modelParts whose part object has its vtable in the image's data and the three slots
+// 0x22b32e0 calls in the image's code (the image's sections: Sampler::region).
+bool partOk(const discovery::Sampler&,uint64_t entity,uint16_t part);
 // ---- The wire ----
 // The events for `looks`, at most `room` of them: the BB first, then each piece's variations, then its shader variables. What
 // does not fit is left out (a receiver leaves such a piece as it is).
@@ -153,8 +169,11 @@ struct Api {
     std::function<bool(uint64_t entity,uint64_t id)> remove;                      // false: no such component
     std::function<std::vector<Var>(uint64_t entity)> vars;                        // live entries, by (hash, part)
     std::function<bool(uint64_t entity,const Var&)> setVar;                       // add or set; false: refused
+    // The copy has that model part (partOk; AllParts: every part). Asked before every variable with a part index; none given:
+    // no part index is ever passed (only AllParts variables are set).
+    std::function<bool(uint64_t entity,uint16_t part)> part;
 };
-struct Counters {unsigned adds=0,removes=0,vars=0,unresolved=0,refused=0,again=0;};
+struct Counters {unsigned adds=0,removes=0,vars=0,unresolved=0,refused=0,again=0,noPart=0;};
 // One body. A step is called every StepMs; it makes at most one change.
 class Dress {
 public:
@@ -170,6 +189,7 @@ private:
     struct State {
         uint64_t copy=0,changedAt=0,checkAt=0,retryAt=0;Piece want;bool done=false;std::map<uint64_t,uint64_t> unresolved;
         std::map<uint64_t,unsigned> lost;   // (hash, part) -> sets in a row that did not stay
+        std::set<uint64_t> noPart;          // (hash, part) whose part this copy does not have (said once per copy and want)
     };
     // A variable the game itself writes on the copy (live: the backpack's 0x32d5ae44, set some 70 times in a minute and 0
     // again each time) is left to the game after this many sets in a row that did not stay, until another value is asked.

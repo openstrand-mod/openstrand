@@ -3,6 +3,15 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+### Fixed
+
+- **Crash while showing another player's gear colours (`others_gearlooks_apply`):** a game could crash when another
+  player's gear piece was a different model from the copy drawn for it (a tester's crash, 2026-12-15). A colour or level
+  meant for a part of their piece that the drawn copy does not have is now left out (and logged once) instead of being
+  passed to the game. Checked with game-free tests only.
+
 ## v0.4.0 (2026-12-14, alpha)
 
 Most of this release brings in work from the partner mod [Stranded Together](https://github.com/TrollTaylor/stranded-together),

@@ -216,6 +216,40 @@ std::map<uint64_t,uint64_t> resourcesOf(const discovery::Sampler& s,const std::v
     }
     return out;
 }
+namespace {
+// The entity's own ArtPartsData (vtable, owner), 0 when it does not check out.
+uint64_t apdOf(const discovery::Sampler& s,uint64_t e){
+    uint64_t apd=0,owner=0;
+    return q(s,e+EntityApd,apd)&&apd&&isVtable(s,apd,ApdVtable)&&q(s,apd+ApdOwner,owner)&&owner==e?apd:0;
+}
+std::optional<uint32_t> partsOf(const discovery::Sampler& s,uint64_t apd){
+    int32_t n=0,cap=0;uint64_t data=0;
+    if(!apd||!s.read(apd+ApdParts,&n,4)||!s.read(apd+ApdParts+4,&cap,4)||n<0||uint32_t(n)>MaxModelParts||cap<n)return std::nullopt;
+    if(n>0&&(!q(s,apd+ApdPartArray,data)||!data))return std::nullopt;
+    return uint32_t(n);
+}
+// What 0x22b32e0 does with data[part]: calls three slots of its vtable. The part must be one of the count, and look like an
+// object of the game's (its vtable in the image's data, those slots in its code).
+bool partCallable(const discovery::Sampler& s,uint64_t apd,uint16_t part){
+    auto n=partsOf(s,apd);
+#ifndef MUTANT_GEARLOOK_PART_COUNT
+    if(!n||part>=*n)return false;
+#else
+    if(!n)return false;
+#endif
+    uint64_t data=0,obj=0,vt=0;
+    if(!q(s,apd+ApdPartArray,data)||!q(s,data+8ull*part,obj)||!obj||!q(s,obj,vt)||!s.region(vt,PartSlotKind+8,true))return false;
+    for(uint64_t slot:{PartSlotKind,PartSlotA,PartSlotB}){uint64_t f=0;if(!q(s,vt+slot,f)||!s.region(f,1)||s.region(f,1,true))return false;}
+    return true;
+}
+}
+std::optional<uint32_t> modelParts(const discovery::Sampler& s,uint64_t entity){return entity?partsOf(s,apdOf(s,entity)):std::nullopt;}
+bool partOk(const discovery::Sampler& s,uint64_t entity,uint16_t part){
+    const uint64_t apd=entity?apdOf(s,entity):0;
+    if(!apd)return false;
+    if(part==AllParts)return true;
+    return part<=MaxPartsMask&&partCallable(s,apd,part);
+}
 // ---- The wire ----
 std::vector<ds::CargoEvent> encode(const Looks& l,size_t room){
     std::vector<ds::CargoEvent> out;
@@ -379,6 +413,14 @@ bool Dress::piece(const Target& t,State& st,Api& api,uint64_t now,const std::fun
         auto it=std::find_if(live.begin(),live.end(),[&](const Var& o){return o.sameKey(v);});
         const uint64_t lostKey=uint64_t(v.hash)<<16|v.part;
         if(it!=live.end()&&*it==v){st.lost.erase(lostKey);continue;}
+#ifndef MUTANT_GEARLOOK_PART_RANGE
+        // The sender's part index is only passed when this copy has that part (gearlook.h partOk): asked before every set,
+        // so a copy that changed under us is asked again. A variable for every part needs no part.
+        if(v.part!=AllParts&&!(api.part&&api.part(t.copy,v.part))){
+            if(st.noPart.insert(lostKey).second){++n_.noPart;
+                say("variable "+hex(v.hash)+" part "+std::to_string(v.part)+" left out: the copy of piece "+std::to_string(t.index)+" has no such part (another model than the sender's)\n");}
+            continue;}
+#endif
 #ifndef MUTANT_GEARLOOK_FIGHT_GAME
         if(st.lost[lostKey]>=MostLost)continue;
 #endif
@@ -409,7 +451,7 @@ void Dress::step(const std::vector<Target>& targets,const Looks& looks,Api& api,
         if(want.empty()&&!light)continue;   // nothing sent for it: it keeps what it has
         State& st=states_[t.index];
         if(st.copy!=t.copy){st=State{};st.copy=t.copy;st.changedAt=now;}   // a new copy has nothing applied yet
-        if(st.want!=want){st.want=want;st.changedAt=now;st.done=false;st.unresolved.clear();st.lost.clear();}
+        if(st.want!=want){st.want=want;st.changedAt=now;st.done=false;st.unresolved.clear();st.lost.clear();st.noPart.clear();}
 #ifndef MUTANT_GEARLOOK_SETTLE
         if(now-st.changedAt<SettleMs)continue;
 #endif
@@ -464,15 +506,19 @@ Api nativeApi(discovery::Sampler& s,std::function<std::vector<uint64_t>(const Ta
     a.add=[apply,ours](uint64_t e,uint64_t resource){if(!ours(e)||!resource)return false;apply(e,resource);return true;};
     a.remove=[sp,remove,ours](uint64_t e,uint64_t id){if(!ours(e))return false;for(auto& x:appliedOf(*sp,e))if(x.id==id){remove(x.component);return true;}return false;};
     a.vars=[sp,ours](uint64_t e){return ours(e)?liveVars(*sp,e):std::vector<Var>{};};
+    a.part=[sp,ours](uint64_t e,uint16_t part){return ours(e)&&partOk(*sp,e,part);};
     a.setVar=[sp,ours,create,add,exists,set](uint64_t e,const Var& v)->bool{
-        uint64_t apd=0,sv=0;
+        uint64_t apd=0,sv=0,back=0;
         if(!ours(e)||!varOk(v)||!q(*sp,e+EntityApd,apd)||!isVtable(*sp,apd,ApdVtable))return false;
+        // Here too, right before the calls (Dress asks api.part first): 0x22b32e0 indexes the model parts with the part unchecked.
+        if(!partOk(*sp,e,v.part))return false;
         if(!q(*sp,apd+ApdSv,sv)||!sv){
             // As the game's own cap colour does: make the component and link it both ways.
             sv=create(e);if(!sv||!isVtable(*sp,sv,SvVtable))return false;
             *reinterpret_cast<uint64_t*>(sv+SvApd)=apd;*reinterpret_cast<uint64_t*>(apd+ApdSv)=sv;
         }
-        if(!isVtable(*sp,sv,SvVtable))return false;
+        // The calls index the parts of the ArtPartsData the component points at: the one just checked.
+        if(!isVtable(*sp,sv,SvVtable)||!q(*sp,sv+SvApd,back)||back!=apd)return false;
         float values[4]{0,0,0,0};for(unsigned i=0;i<v.count;++i)values[i]=fromHalf(v.half[i]);
         uint32_t hash=v.hash;int32_t n=0;const uint32_t part=gamePart(v.part);
         if(!sp->read(sv+SvCount,&n,4))return false;
