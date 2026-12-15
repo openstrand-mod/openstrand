@@ -763,4 +763,9 @@ std::vector<std::string> Probe::frame(const Frame& f){
             if(f.nowMs>=watch_.until){out.push_back(say("watch",true,"finished"));watch_=Watch{};}}}
     return out;
 }
+std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+    const auto comps=componentsOf(s,base,entity);if(!comps)return std::nullopt;
+    const auto a=animOf(s,entity,*comps);if(!a)return std::nullopt;
+    return std::make_pair(a->manager,a->records);
+}
 }

@@ -423,6 +423,15 @@ static void catcherOwnership(){
      CHECK(a2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==0);
      b2.game.caught=false;c.run(6000);
      CHECK(b2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==1&&a2.boss->joined());}
+    // Never while the owner's catcher attacks (catcherattack.h): the attack ends in the owner's game first.
+    {Sim c;auto& a2=c.add(1,{4,0,0});auto& b2=c.add(2,{12,0,0});c.run(1000);
+     for(auto* p:{&a2,&b2}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);p->game.copiesFollow=true;}
+     c.run(2500);CHECK(a2.boss->role()==storyboss::Role::Owner&&b2.boss->joined());
+     c.run(storyboss::HandOffCooldownMs+500);
+     a2.game.attacking=true;b2.at={0.5,0,0};c.run(6000);
+     CHECK(a2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==0);
+     a2.game.attacking=false;c.run(6000);
+     CHECK(b2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==1);}
     // the quiet after a defeat
     Sim u;auto& o=u.add(10,{3,0,0});auto& v=u.add(11,{12,0,0});u.run(1000);
     o.game.setBossPos({0,0,0});o.game.start(bc::StoryBossCatcher,1,true,false);v.game.setBossPos({0,0,0});v.game.start(bc::StoryBossCatcher,1,true,false);

@@ -32,7 +32,9 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   participant and steps down to visitor while the successor takes over at the current health. If the owner dies, leaves
   or disconnects, the nearest surviving participant takes over at the synced health.
   The story catcher (110) is handed off by distance only while the visitors' copies follow the owner's catcher (below):
-  otherwise each game's catcher hunts that game's own Sam and its distance says nothing about the others'. After the
+  otherwise each game's catcher hunts that game's own Sam and its distance says nothing about the others'. Never while
+  the owner's catcher attacks (at the owner's Sam, charging at it, or an attack record of its animation set, and 2.5 s
+  after: `catcherattack.h`, as the BT-area catchers in `fights.md`). After the
   owner's boss is defeated a game elects and joins nothing for 10 s while its own boss gets the finishing hit, and a
   bare `BossBattle` once its boss was beaten (`AfterBeatBoss`, or those 10 s) is the fight's ending, not refused.
 - **Health and damage mirroring.** Other players send cumulative damage (and optional stagger) reports (`ReportFormat`

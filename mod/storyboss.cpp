@@ -714,8 +714,13 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
 #else
     const bool distanceHandOff=true;
 #endif
+#ifndef MUTANT_STORYBOSS_HANDOFF_ATTACK
+    const bool attacking=l.attacking;   // an attack begun stays in this game (catcherattack.h)
+#else
+    const bool attacking=false;
+#endif
 #ifndef MUTANT_STORYBOSS_HANDOFF_CAUGHT
-    if(distanceHandOff&&!l.caught&&l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
+    if(distanceHandOff&&!l.caught&&!attacking&&l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
 #else
     if(distanceHandOff&&l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
 #endif
@@ -1364,7 +1369,7 @@ void Sandbox::clearBossPos(){hasBossPos_=false;}
 Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
     Local l;l.inBoss=active_||linger_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
     l.starting=(active_||linger_)&&starting_;l.settling=active_&&settling;
-    l.available=available;l.dead=dead;l.caught=caught;l.defeated=defeated_;l.at=porterAt;l.area=area;l.copiesFollow=copiesFollow;
+    l.available=available;l.dead=dead;l.caught=caught;l.attacking=attacking;l.defeated=defeated_;l.at=porterAt;l.area=area;l.copiesFollow=copiesFollow;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
     l.mirror=mirror;l.bossLife=bossLife;
     for(size_t i=0;i<lives_.size();++i){

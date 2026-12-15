@@ -64,6 +64,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <utility>
 #include <string>
 #include <vector>
 namespace mod::btprobe {
@@ -225,4 +226,7 @@ private:
     std::string startPose(const Ref&,int bend,const Frame&);
     void stopPose(const Ref&,bool alive);
 };
+// The entity's animation manager (a component whose class names AnimationManager, owned by the entity): its address and
+// record count. Used outside the lab too (catcherattack.h).
+std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler&,uint64_t base,uint64_t entity);
 }

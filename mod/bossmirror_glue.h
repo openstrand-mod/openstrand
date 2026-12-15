@@ -5,11 +5,14 @@
 #include "bossmirror.h"
 #include "bossmirror_hook.h"
 #include "catchercopy.h"
+#include "catcherattack.h"
 #include "damageapply.h"
 #include "fights.h"
 #include "storyboss.h"
 #include <functional>
+#include <array>
 #include <map>
+#include <optional>
 #include <memory>
 #include <string>
 
@@ -80,7 +83,19 @@ public:
     uint64_t storyPoseMine() const {return storyPoseMine_;}     // the story catcher's entity while this game owns it (0 none)
     uint64_t storyPoseCopy() const {return storyPoseCopy_;}     // this game's story catcher while it is the owner's asleep copy (0 none)
     uint64_t storyPoseCopyActor() const {return storyPoseCopy_?copyActor_:0;}
+    // The owner's catchers attacking (catcherattack.h): their animation records read every tick (an attack's pulses last a
+    // frame), the BT-area fight's and the story catcher's apart; locked through each attack and its tail.
+    // The owner's catcher entities, and this game's Sam (the game's axes; none: not in play).
+    void attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,uint64_t storyMine,const std::optional<std::array<double,3>>& sam);
+    bool fightAttacking(uint64_t now) const {return fightLock_.locked(now);}
+    bool storyAttacking(uint64_t now) const {return storyLock_.locked(now);}
 private:
+    struct AttackWatch {uint64_t manager=0,slots=0,triedAt=0;uint32_t records=0;std::vector<size_t> at;catcherattack::Engage engage;};
+    std::map<uint64_t,AttackWatch> attackWatch_;std::vector<uint8_t> attackRecords_;
+    catcherattack::Lock fightLock_,storyLock_;bool fightLocked_=false,storyLocked_=false;
+    struct AttackReads {uint64_t reads=0,moved=0,unreadable=0,seen=0,engaged=0;} attackReads_;
+    bool attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam);
+    bool recordsAttack(AttackWatch&,uint64_t entity,uint64_t now);
     std::vector<PoseLink> fightPoseMine_,fightPoseCopies_;uint64_t storyPoseMine_=0,storyPoseCopy_=0;
 public:
     // BT-area fights (fights.h, one catcher entity). The owner: its catchers' places (the core's axes). A visitor: each look,

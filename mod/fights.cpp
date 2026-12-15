@@ -576,9 +576,12 @@ void Fights::considerYield(const Local& l,bc::Client& client,uint64_t now){
     if(lapsedInRow_>=3)return;
     const double mine=nearestOf(l.at,l.places);
 #ifndef MUTANT_FIGHT_YIELD_CAUGHT
-    const bool can=l.available&&!l.dead&&!l.caught&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
+    bool can=l.available&&!l.dead&&!l.caught&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
 #else
-    const bool can=l.available&&!l.dead&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
+    bool can=l.available&&!l.dead&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
+#endif
+#ifndef MUTANT_FIGHT_YIELD_DURING_ATTACK
+    if(l.attacking)can=false;   // an attack begun stays in this game (catcherattack.h); the hold starts again after it
 #endif
     uint64_t best=0;double bestD=0;
     if(can)for(auto& [id,h]:near_){
@@ -616,7 +619,7 @@ Local Sandbox::local(const std::array<double,3>& at,bool available) const {
     Local l;l.fights.readable=true;l.fights.active=active_?1:0;l.fights.cleared=cleared_;
     for(size_t i=0;i<lives_.size();++i){if(i==unread)continue;bts::Catcher c;c.life=0x1000+i;c.id=uint32_t(i+1);c.percent=lives_[i];l.catchers.push_back(c);}
     for(auto& [k,life]:gazers_){bts::Gazer g;g.address=0x100000+k;std::memcpy(g.uuid.data(),&k,8);g.life=life;l.gazers.push_back(g);}
-    l.available=available;l.at=at;l.dead=dead;l.caught=caught;l.boss=boss;return l;}
+    l.available=available;l.at=at;l.dead=dead;l.caught=caught;l.attacking=attacking;l.boss=boss;return l;}
 namespace {constexpr uint64_t SandboxLifeBase=0x1000;}   // the sandbox's catcher life addresses
 Api Sandbox::api(){
     Api a;

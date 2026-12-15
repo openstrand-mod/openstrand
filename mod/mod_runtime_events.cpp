@@ -926,7 +926,10 @@ namespace mod_runtime {
     }
     bool Runtime::fightVisiting() const {return fights&&(fights->role()==mod::fights::Role::Visitor||fights->shown());}
     void Runtime::tickFights(uint64_t now){
-        if(auto* g=bossGlueGet())g->finishTick(now);
+        if(auto* g=bossGlueGet()){g->finishTick(now);   // the owner's catchers' attacks, every tick (catcherattack.h)
+            std::vector<uint64_t> fightMine;for(const auto& [k,e]:catcherPosesFights.mine)fightMine.push_back(e);
+            const std::optional<std::array<double,3>> sam=cache.available&&!cache.gated?std::optional<std::array<double,3>>{{cache.local.position[0],cache.local.position[2],cache.local.position[1]}}:std::nullopt;   // the game's axes
+            g->attackTick(now,fightMine,catcherPosesStory.mine.empty()?0:catcherPosesStory.mine.begin()->second,sam);}
         if(storyBoss&&storyBoss->role()!=mod::storyboss::Role::None)return;   // story boss owns the fight channel right now
 #ifndef MOD_MUTANT_FIGHT_SETTINGS
         if(!crowd||!sampler||!(config.hostFights||config.joinFights))return;
@@ -977,6 +980,7 @@ namespace mod_runtime {
         mod::fights::Local l;l.fights=mod::bts::readFights(*sampler,sampler->base);l.at=at;l.area=gameArea;l.available=available;l.dead=vitalsSeen.dead;l.caught=vitalsSeen.caught;
         {auto u=mod::ui::read(*sampler,sampler->base,cache.available);l.boss=(u.flagsKnown&&(u.flags&(uint64_t(1)<<15)))||replayRunning;
          if(u.flagsKnown&&(u.flags&(uint64_t(1)<<17)))l.caught=true;}   // Annihilation: a catcher's grab (the vitals' caught stays 0 through it)   // BossBattle (ui.h), or a boss replay (fact 12)
+        if(auto* g=bossGlueGet())l.attacking=g->fightAttacking(now);
         if(l.fights.active>0)l.catchers=mod::bts::readCatchers(*sampler,sampler->base);
         if(fights->role()!=mod::fights::Role::None)l.gazers=censusNow().gazers(*sampler);
         // One catcher entity: the owner's catchers' places go with its states (fights.h).
@@ -1048,6 +1052,7 @@ namespace mod_runtime {
         humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
         auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays,humans);
         l.caught=vitalsSeen.caught||(u.flagsKnown&&(u.flags&(uint64_t(1)<<17)));   // Annihilation: a catcher's grab
+        if(auto* g=bossGlueGet())l.attacking=g->storyAttacking(now);
 #endif
         const auto refusedBefore=storyBoss->counters().refusedUnknown;
 #ifndef MOD_FAKE_NETWORK

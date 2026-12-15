@@ -117,6 +117,7 @@ struct Local {
     bool available=false;            // the porter is read and in play (not loading, no cutscene)
     std::array<double,3> at{};       // this porter, in the core's axes (the relay's)
     bool dead=false,caught=false;    // vitals.h
+    bool attacking=false;            // this game's catcher attacks (catcherattack.h): an owner keeps the fight until it is over
     bool boss=false;                 // a story boss fight runs here (the game's BossBattle state, ui.h): never offered, never joined
     uint32_t area=0;                 // the game's map this porter is in (MAP area): the relay offers a fight only within it
     std::vector<Place> places;       // this game's catchers' places, read for an owner (Settings::copies)
@@ -234,7 +235,7 @@ public:
     void clear();                                  // ... and its cleared sphere comes a moment later (live, 2026-12-06)
     void gazer(uint64_t key,float life);           // a gazer of this world (its key as bts::key gives it)
     void kill(uint64_t key);                       // this porter destroys a gazer
-    bool caught=false,dead=false,boss=false;
+    bool caught=false,dead=false,boss=false,attacking=false;
     size_t unread=SIZE_MAX;                        // this catcher is left out of local() (its record not read at a look)
     bool finishOk=true;uint64_t finishes=0,finishesAtFloor=0;         // Api::finish: the game's own hit path delivers (or not); how many real finishing hits it was handed
     bool deaf=false;                               // the catcher command 0 starts nothing (outside every territory)

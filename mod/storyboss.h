@@ -183,6 +183,7 @@ struct Local {
     bool available=false;                  // porter readable, not loading/cutscene
     bool dead=false;
     bool caught=false;                     // the porter is caught (vitals.h): neither hands a boss over nor takes one
+    bool attacking=false;                  // this game's catcher attacks (catcherattack.h): the owner keeps it until it is over
     bool defeated=false;                   // AfterBeatBoss flag rose
     std::array<double,3> at{};             // porter position in core/relay axes (metres)
     uint32_t area=0;
@@ -414,7 +415,7 @@ public:
     void lingerNoCatcher();                // BossBattle stays on (ending cutscene) after the catcher record disappears
     void setBossPos(const std::array<double,3>& pos);
     void clearBossPos();
-    bool dead=false,caught=false,isReplay=false;
+    bool dead=false,caught=false,attacking=false,isReplay=false;
     bool settling=false;                   // start-up flags (loading, setup, pause, cutscene) during BossBattle
     uint32_t area=0;
     Local local(const std::array<double,3>& porterAt,bool available=true) const;

@@ -53,7 +53,12 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
   decimetres). When a visitor is nearer than the owner's porter by the margin (a quarter of the owner's distance, at
   least 3 m and at most 15 m) for 1.5 s, the owner asks the server to hand the fight over (`JOIN` op 3, yield,
   `wire-protocol.md`): never while the owner's porter is caught (or in the game's Annihilation state: a catcher's grab) or
-  dead, nor within 5 s of becoming the owner. The
+  dead, nor within 5 s of becoming the owner, nor while the owner's catcher attacks (`catcherattack.h`). An attack is the
+  catcher within 10 m of the owner's porter or charging at it (closing faster than 7 m/s from within 30 m; live, each
+  attack is a charge from about 21 m to 3 m at about 12 m/s, then it circles at 3 to 7 m and goes again; hunting, it
+  walks at about 3.5 m/s), or an attack record of its animation set (Squat, Jump, Rush, Annihilation and the others), and
+  it holds 2.5 s after the last sight: the catcher hunts in any game, but an attack begun ends where it began, and the
+  1.5 s hold starts again after it. The
   server makes that visitor the owner with the owner's latest state, exactly as for an owner who leaves, and keeps the
   old owner in the fight as a visitor. The new owner's catcher wakes where it stood and hunts and catches that porter as
   the game's own catcher does; the old owner's catcher goes to sleep and follows it, a copy from then on. There is one
