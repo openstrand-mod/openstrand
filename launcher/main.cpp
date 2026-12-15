@@ -126,7 +126,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,JoinerCargo,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
@@ -235,7 +235,8 @@ void showCharacter(){
         for(auto name:{L"Ask me in the game",L"Keep the host's cargo",L"Story cargo and gear only",L"Put aside what the host carries"})SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));}
      SendMessageW(c,CB_SETCURSEL,groupChoices.joinerCargo=="merge"?3:groupChoices.joinerCargo=="order"?2:groupChoices.joinerCargo=="host"?1:0,0);}
     SendMessageW(child(ShowCharacters),BM_SETCHECK,groupChoices.showCharacters?BST_CHECKED:BST_UNCHECKED,0);
-    std::string note="Others see you as this character. You still see yourself as Sam.";
+    SendMessageW(child(SelfCharacter),BM_SETCHECK,groupChoices.selfCharacter?BST_CHECKED:BST_UNCHECKED,0);
+    std::string note=groupChoices.selfCharacter?"Others see you as this character, and so do you.":"Others see you as this character. You still see yourself as Sam.";
     if(!pick.note.empty())note+=" "+pick.note;
     if(!characterWhy.empty())note+=" "+characterWhy;
     set(298,wtext(note));
@@ -1953,6 +1954,7 @@ void layoutGroup(int W){
     row(297,MyCharacter,W-col);y-=2;line(298,col,10);
     row(299,JoinerCargo,W-col);y-=2;line(300,col,10);
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
+    show(SelfCharacter,true);{int sh=optionH(SelfCharacter,W);place(SelfCharacter,X0,y,W,sh);y+=sh+8;}
     at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
     const bool edit=true;
     if(showAll){
@@ -1976,7 +1978,7 @@ void layoutGroup(int W){
     for(auto& t:StyleTiles)EnableWindow(child(t.first),edit);
     EnableWindow(child(StyleReset),edit);EnableWindow(child(StyleForAll),edit);
     for(auto& l:StyleLists)EnableWindow(child(l.first),edit);
-    for(int id:{MyCharacter,ShowCharacters,JoinerCargo})EnableWindow(child(id),edit);
+    for(int id:{MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo})EnableWindow(child(id),edit);
     for(auto& b:StyleSwitches)EnableWindow(child(b.first),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
     for(int id:std::initializer_list<int>{BodyDetail,BodyHide,CutsceneVote,CutsceneWindow,RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
@@ -2559,6 +2561,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==StyleReset){takeStyle(ad::Style::Story);showChoices();saveSettings();render();}
                 if(id==StyleForAll){styleForAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==ShowCharacters){groupChoices.showCharacters=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
+                if(id==SelfCharacter){groupChoices.selfCharacter=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==ShowAllBox){showAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==AdvancedBox){showAdvanced=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 for(auto& e:ExtraControls)if(id==e.first){   // the built group features (group_features.h extras())
@@ -2675,6 +2678,7 @@ void buildControls(){
     label(PageGroup,299,L"Host's cargo in my game:");control(PageGroup,JoinerCargo,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,300,L"If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.");
     label(PageGroup,297,L"My character:");control(PageGroup,MyCharacter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,298,L"");
     control(PageGroup,ShowCharacters,L"BUTTON",L"Show other players as their characters",BS_AUTOCHECKBOX);
+    control(PageGroup,SelfCharacter,L"BUTTON",L"See myself as my character",BS_AUTOCHECKBOX);
     label(PageGroup,260,L"The host's server may set these for everyone. Each of you always hands in your own order at the terminal.");
     label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageGroup,293,L"Finishing early:");control(PageGroup,StoryEarly,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);

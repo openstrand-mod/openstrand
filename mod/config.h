@@ -86,6 +86,7 @@ struct Config {
     // players are drawn as theirs, the server's allowed list, and the numbers of the bodies. 0 means no limit where said.
     std::string myCharacter="sam";            // my_character: the table's key (common/characters.h); an unknown, not offered or not allowed key is sent as Sam
     bool showCharacters=true;                 // show_characters: see other players as the characters they chose
+    bool selfCharacter=true;                  // self_character: see yourself as your own character (stage 9, the self view)
     std::string characters="all";             // characters: the server's rule as the launcher writes it (all, recommended, sam or a list of keys; parsed by characters::parseRule)
     unsigned characterBodies=8,characterKinds=4;   // character_bodies, character_kinds: players drawn as characters at once / different characters loaded at once (0: no limit)
     unsigned characterMetres=80;              // character_metres: beyond this a character player is drawn as Sam (0: no limit)
