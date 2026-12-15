@@ -170,6 +170,10 @@ HEADERS += held.h entityspawn.h
 # rules and the body lifecycle; mod_runtime_characters.cpp drives them from the presence tick.
 SRC += ../common/characters.cpp charbody.cpp charplan.cpp mod_runtime_characters.cpp
 HEADERS += ../common/characters.h character_rules.h charbody.h charplan.h runtime_characters.h
+# The self view (selfview.h, docs/design/character-choice.md stage 9): the player sees themself as their own character;
+# mod_runtime_selfview.cpp drives it after the other players' bodies.
+SRC += selfview.cpp mod_runtime_selfview.cpp
+HEADERS += selfview.h runtime_selfview.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
@@ -3051,6 +3055,18 @@ charplan-test: build/charplan-test
 	python3 -B mutants.py --sources "$(CHARPLAN_SRC)" --prefix build/mutant-charplan- $(CHARPLAN_MUTANTS) && echo KILLED $(words $(CHARPLAN_MUTANTS)) charplan mutants
 .PHONY: charplan-test
 test: charplan-test
+# The self view's rules (selfview.h, docs/design/character-choice.md stage 9): who gets a self body, Sam in a load, the private
+# room, a cutscene, the clothes change and when the game hides him, the hold, the body's readiness, the mask's order and repair,
+# the throw guard.
+SELFVIEW_SRC = selfview_test.cpp selfview.cpp ../common/characters.cpp
+SELFVIEW_MUTANTS = SELFVIEW_SAM_GETS_BODY SELFVIEW_LOAD_SHOWS SELFVIEW_ROOM_SHOWS SELFVIEW_CUTSCENE_SHOWS SELFVIEW_UNKNOWN_OPEN SELFVIEW_CLOTHES_SHOWS SELFVIEW_NO_HOLD SELFVIEW_TRIP_NEVER_SESSION SELFVIEW_READY_UNPOSED SELFVIEW_MASK_BEFORE_BODY SELFVIEW_NO_REPAIR SELFTHROW_NO_SHAKE SELFTHROW_NO_DRAG SELFTHROW_NO_LIFT SELFTHROW_ONE_WINDOW SELFTHROW_JUDGES_EXCLUDED
+build/selfview-test: $(SELFVIEW_SRC) selfview.h discovery.h ../common/characters.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(SELFVIEW_SRC) -o $@
+selfview-test: build/selfview-test
+	./build/selfview-test
+	python3 -B mutants.py --sources "$(SELFVIEW_SRC)" --prefix build/mutant-selfview- $(SELFVIEW_MUTANTS) && echo KILLED $(words $(SELFVIEW_MUTANTS)) selfview mutants
+.PHONY: selfview-test
+test: selfview-test
 
 # The character pick on the wire (charwire.h, docs/design/character-choice.md section 3.2): the event first in the Gear blob.
 SRC += charwire.cpp
