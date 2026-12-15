@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 namespace mod::charpose {
@@ -53,6 +54,10 @@ public:
     void forget();
     bool registered(uint64_t player) const;
     Mode mode(uint64_t player) const;
+    // The registration the player's body is in the hook with (nothing while it is not in): another model on Sam's joints (the
+    // exo carrier, charlooks.h) takes the same rig, fit and latched frame to stand in the same pose. The latch pointer lives
+    // as long as the slot (the hook copies it).
+    std::optional<animpose::Registration> registration(uint64_t player) const;
     size_t size() const {return slots_.size();}
     // One line per body for the periodic CHARACTER line: mode, poses written and refused, latch frames, ratio.
     std::string status() const;

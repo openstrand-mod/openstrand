@@ -133,6 +133,19 @@ looks-test: build/looks-test
 	python3 -B mutants.py --sources "$(LOOKS_SRC)" --prefix build/mutant-looks- $(LOOKS_MUTANTS) && echo KILLED $(words $(LOOKS_MUTANTS)) looks mutants
 .PHONY: looks-test
 test: looks-test
+# Looks on character bodies (charlooks.h, docs/design/character-choice.md stage 8): the skeleton type and hood read, what a
+# body wears per fit row, the exo carrier's tree, parts and life, the name tag height; mod_runtime_charlooks.cpp drives them.
+SRC += charlooks.cpp mod_runtime_charlooks.cpp
+HEADERS += charlooks.h runtime_charlooks.h
+CHARLOOKS_SRC = charlooks_test.cpp charlooks.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp ../common/characters.cpp
+CHARLOOKS_MUTANTS = CHARLOOKS_CLASSIFY_LOOSE CHARLOOKS_HOOD_LOWERING CHARLOOKS_UNKNOWN_DROPS CHARLOOKS_COLOUR_ANY CHARLOOKS_HOOD_ANY CHARLOOKS_GLASSES_KEPT CHARLOOKS_TREE_LOOSE CHARLOOKS_HOOD_UNCHECKED CHARLOOKS_HEAVYSUB_LEFT CHARLOOKS_SIBLINGS_KEPT CHARLOOKS_REMOVE_POSED CHARLOOKS_NO_LINGER CHARLOOKS_SHOW_UNPOSED CHARLOOKS_TAG_ANY_HEAD CHARLOOKS_HEAD_LATEST
+build/charlooks-test: $(CHARLOOKS_SRC) charlooks.h looks.h entityspawn.h gear.h puppet.h discovery.h ../common/characters.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARLOOKS_SRC) -o $@
+charlooks-test: build/charlooks-test
+	./build/charlooks-test
+	python3 -B mutants.py --sources "$(CHARLOOKS_SRC)" --prefix build/mutant-charlooks- $(CHARLOOKS_MUTANTS) && echo KILLED $(words $(CHARLOOKS_MUTANTS)) charlooks mutants
+.PHONY: charlooks-test
+test: charlooks-test
 # Other players' bodies as solid as a person (collide.h), the passenger's camera (ridecam.h) and the passenger save guard (saveguard.h).
 SRC += collide.cpp ridecam.cpp saveguard.cpp rideprompt.cpp
 HEADERS += collide.h ridecam.h saveguard.h rideprompt.h

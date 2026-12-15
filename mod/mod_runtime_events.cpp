@@ -591,7 +591,7 @@ namespace mod_runtime {
     std::optional<std::array<double,3>> Runtime::labelPoint(uint64_t body) {
         uint64_t flags=0;if(!body||!sampler->read(body+mod::gear::Flags,&flags,8)||!(flags&mod::gear::FlagVisible))return std::nullopt;
         auto pose=mod::puppet::readEntityPose(*sampler,body);if(!(pose.available&&pose.coherent))return std::nullopt;
-        std::array<double,3> at=pose.position;at[2]+=2.1;return at;
+        std::array<double,3> at=pose.position;at[2]+=charTagLift(body);return at;   // 2.1 m on a Sam body; a character body's own head height (charlooks.h)
     }
     void Runtime::makeTags(mod::nametag::Api api) {
         nameTags=std::make_unique<mod::nametag::Tags>(std::move(api),[this](uint64_t body){return labelPoint(body);},[this](const std::string& row){note(row.c_str());});
@@ -626,6 +626,7 @@ namespace mod_runtime {
         std::vector<mod::nametag::Named> named;
         // Every other player whose body exists (key: the player's id), with the name that player sent.
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies))named.push_back(std::move(n));
+        for(auto& n:named)if(n.body)if(const uint64_t c=charTagBody(n.key))n.body=c;   // a player drawn as a character: the tag on that body
         // group_roster: the watched player's name marked on his tag (roster.h).
         if(roster&&roster->watching())for(auto& n:named)if(n.key==roster->watching()&&n.body)n.name=u">> "+n.name+u" <<";
         // group_signals: each player's blood and stamina after his name, from his presence (groupsignals.h).

@@ -93,8 +93,8 @@ struct Config {
     unsigned characterLoadMs=20000,characterRetries=5;   // character_load_ms, character_retries (0: never retry)
     std::vector<unsigned> characterRetryS={60,120,300};  // character_retry_s: the waits between tries, seconds
     unsigned characterPoseWaitMs=3000,characterForceMs=100,characterLatchFrames=10,characterHideS=30;   // character_pose_wait_ms, character_force_ms (0: never forced), character_latch_frames, character_hide_s
-    bool characterGear=true;                  // character_gear: a player drawn as a character wears their gear on it (chargear.h); off: on their hidden Sam body
     std::string skeletonBackend="auto";       // skeleton_backend: auto, handlers or animate (how a body's joints are written)
+    bool characterGear=true,characterLooks=true;   // character_gear, character_looks: gear (stage 7) and looks (stage 8: suit colour, exos, hood, head cover, exo carrier, tag height) on character bodies
     unsigned bodyHideMetres=0;       // the other players' bodies beyond this many metres are hidden and shown as far players on the HUD (bodylod.h); 0: never
     // mule_actor_pool: the MULE manager's actor pool (mulepool.h), set at start-up; 0: the default (512 with puppet_probe
     // or the Strandbox, else the game's 256); clamped to what the game's object registry holds (mulepool::Max).

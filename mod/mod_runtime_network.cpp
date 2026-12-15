@@ -418,7 +418,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 auto readLooks=mod::looks::read(*sampler,anchor.entity);
                 // Said once per loss: a porter whose outfit cannot be read sends no looks (with or without gear).
                 if(!readLooks&&!looksUnreadNoted){looksUnreadNoted=true;note("LOOKS this porter's outfit cannot be read (porter, inventory or streaming control do not check out); no looks are sent\n");}
-                if(readLooks)looksUnreadNoted=false;
+                if(readLooks){looksUnreadNoted=false;charLooksStamp(*readLooks,anchor.entity);}   // his skeleton and hood (charlooks.h)
                 others->outfits(readLooks,now);   // goes out with the set below, also when that set is empty
             }
             if(config.othersGearLooks){
@@ -468,6 +468,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             auto body=w.body;w.heads=[this,body]{return mod::looks::headsOf(*sampler,body);};
             wearers.push_back(std::move(w));}
         looksDress->tick(wearers,*looksApi,now,[this](const std::string& row){note(row.c_str());});
+        tickCharLooksDress(away,now);   // the character bodies and their carriers (charlooks.h)
     }
     // What this porter holds goes out when it has held still (about four reads a second); what the other players hold is
     // hung on their bodies' hands. Nothing is read or drawn while a game event is on or just over (gear's rule), and the

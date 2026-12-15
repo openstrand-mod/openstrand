@@ -736,6 +736,15 @@ struct Runtime final {
     void tickCharacterPoses(uint64_t now);   // poses on the shown character bodies (charpose.h; mod_runtime_registry.cpp, after skeletonShow's own bodies)
     void characterPoseDrop();                // every body out of the animate hook, their board entries cleared
     uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when their Sam body is shown
+    // Looks on the character bodies (charlooks.h, mod_runtime_charlooks.cpp; CharLooksState in runtime_charlooks.h; stage 8).
+    struct CharLooksState;mod::FeatureState<CharLooksState> charLooksState;
+    void charLooksStamp(mod::looks::Looks&,uint64_t porter);                  // this porter's skeleton and hood into the looks he sends
+    void tickCharLooks(uint64_t now,uint64_t world,bool stopped,bool event);  // the exo carriers (after the bodies' own tick)
+    void tickCharLooksDress(bool away,uint64_t now);                          // colours, tints and covered head items (with the looks)
+    uint64_t charCarrierOf(uint64_t player);   // the carrier in the animate hook for that player's body: it gets the body's pose
+    void charBoardClear(uint64_t entity);      // that entity's pose board entry cleared (mod_runtime_registry.cpp)
+    uint64_t charTagBody(uint64_t player);     // the character body that player's name tag stands on (0: their Sam body)
+    double charTagLift(uint64_t body);         // the tag's height over that body's feet, metres
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.

@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 30 | 50 | 0 | 80 |
+| [New — please test](#new--please-test) | 0 | 31 | 50 | 0 | 81 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 73 | 80 | 18 | 214 |
+| All | 43 | 74 | 80 | 18 | 215 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -104,6 +104,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="partner-skeleton"></a>Shown players in their own whole pose (`partner_skeleton`; every joint) | Both | In development | — | — |
+| <a id="character-looks"></a>Looks on character bodies: suit colour, hood, covered head, skeleton, name tag (`character_looks`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#character-looks) |
 | <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#held-item-replication) |
 | <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#gear-looks-and-bb-pod-lighting) |
 | <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |

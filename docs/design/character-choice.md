@@ -628,6 +628,14 @@ Each stage names one live check and what the games must show.
   Demens, soldiers, Die-Hardman, Higgs hide Sam's cap and glasses), the exoskeleton on a body with its own skeleton through a
   hidden Sam body that shows only the skeleton pieces (the partner's carrier), name tag height. Live check: A as Fragile in
   the rain with a speed skeleton; B sees her suit colour, no hood on a non-suit body, the skeleton pieces on her legs.
+  Status (2026-12-16): built (`mod/charlooks.*`, `mod/mod_runtime_charlooks.cpp`, setting `character_looks`, default on)
+  and run live on two copies on one PC indoors (record in [VERIFICATION.md](../VERIFICATION.md#character-looks)): the
+  sender reads its skeleton type and hood and sends them with its looks; the carrier is checked (its part tree) and shows
+  only the pieces of the type, followed through type changes; the hood shows on Fragile and not on Die-Hardman or Deadman;
+  Die-Hardman's covered head drops what hangs on Sam's head helper; tags stand 0.4 m over each body's head joint; the
+  carrier and body go at an event and come back after it, and go when the player turns back into Sam. Not yet seen: the
+  hood raised by real rain (indoors, a lab stand-in raised it), the exos tint on the carrier (the sender wore no tint), the
+  suit colour visibly changing Fragile's suit, and a story load with a carrier up.
 - **9 Self view (8 to 12 days).** 3.8. Own setting, default off, own stages: hide Sam and place the body (3), the private
   room, clothes change, loads and cutscenes (3), collision-off and the throw guard (2), cargo menu figure (2), the gear
   already shown from stage 7 (1). Live check: one game with `self_character` on rides a bike, enters the private room and a
