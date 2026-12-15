@@ -1463,6 +1463,17 @@ struct Runtime final {
     // back to its map marker.
     bool spectateCameraOverridden() const;
     void applySpectateFrame();
+    // The editor's free camera, research probe (flycam.h; lab only: puppet_probe, the command file puppet.flycam).
+    struct FlycamApis {mod::spectate::StackApi stack;mod::flycam::ObserverApi observer;mod::flycam::Cast cast;std::string why;};
+    std::filesystem::path flycamCommand;Background<FlycamApis> flycamJob;bool flycamTried=false;FlycamApis flycamApis;
+    std::unique_ptr<mod::spectate::PushedCamera> flycamCamera;mod::spectate::InputGate flycamInput;bool flycamInputHeld=false;
+    mod::flycam::View flycamView;bool flycamObserving=false;std::optional<uint8_t> flycamNoSaveWas;
+    std::array<double,3> flycamSamAt{};uint64_t flycamLastFrame=0,flycamLastStatus=0,flycamFrames=0;mod::marker::KeyEdge flycamEscEdge;
+    // Sam is held where he stood while the world streams around the camera (his ground unloads; live fc1 he fell and died):
+    // put back exactly when he moved, until the camera stops and the ground under him is back (or ReleaseMs).
+    mod::puppet::Transform flycamSamT{};bool flycamPinning=false;uint64_t flycamPins=0,flycamReleaseFrom=0;
+    void flycamPin(uint64_t now);
+    void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
