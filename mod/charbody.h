@@ -107,6 +107,7 @@ public:
     // The body of that player is shown or only hidden for now: their Sam body is kept hidden (and nothing else) meanwhile.
     bool samHidden(uint64_t player) const;
     State state(uint64_t player) const;
+    uint8_t id(uint64_t player) const {auto it=slots_.find(player);return it==slots_.end()?0:it->second.id;}   // the character of that player's body (0: none)
     uint64_t entity(uint64_t player) const;
     // The body's entity while it is shown (live and visible: what is posed), else 0.
     uint64_t shownEntity(uint64_t player) const;

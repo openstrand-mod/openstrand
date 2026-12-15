@@ -15,6 +15,8 @@
 //
 // Wire: one event of the gear state's type (7) in front of the gear set, "looks": item = suit | cap<<8 | exos<<16 |
 // flags<<24, ref = 2^32 | lensA | lensB<<8 | frameA<<16 | frameB<<24 (8 bytes of payload). The gear receiver ignores it.
+// Flags: bit 0 the porter suit, bits 1-3 the skeleton type (0..4), bit 4 the hood up, bits 5-6 its type (0..2); bit 7 and
+// values out of range are refused.
 // Everything here is game-free except nativeApi (Windows).
 #include "gamelayout.h"
 #include "discovery.h"
@@ -37,7 +39,7 @@ constexpr uint64_t InventoryVtable=0x3d81a88,StreamingVtable=0x3d815d8,Component
 // (restored from the game state at 0x27e70c0; read by 0x284ceb0 and 0x27e7850).
 constexpr uint64_t InventoryOutfit=0x4bdc;
 constexpr unsigned PorterSuitVariant=0,ExosCount=44;
-constexpr uint8_t SuitColours=15,SuitSilver=15,SuitGold=16,None=0xff;
+constexpr uint8_t SuitColours=15,SuitSilver=15,SuitGold=16,None=0xff,SkeletonTypes=5,HoodTypes=3;
 constexpr uint8_t WireType=7;                 // gear::GearWireType (the gear state's event type; static_assert in looks.cpp)
 constexpr uint64_t WireMark=1ull<<32;
 // Game calls (RVAs).
@@ -46,7 +48,11 @@ constexpr uint64_t SuitColourCall=0x284cda0,CapColourCall=0x284aa30,GlassesCall=
 struct Looks {
     uint8_t suit=None,cap=None,lens[2]{None,None},frame[2]{None,None},exos=None;
     bool porterSuit=false;   // the sender wears the porter suit: its exos index means something (the list is the porter suit's)
-    bool operator==(const Looks& o) const {return suit==o.suit&&cap==o.cap&&lens[0]==o.lens[0]&&lens[1]==o.lens[1]&&frame[0]==o.frame[0]&&frame[1]==o.frame[1]&&exos==o.exos&&porterSuit==o.porterSuit;}
+    // The worn skeleton type (charlooks::Exo, 0 none .. 4) and the rain hood (up, its type 0..2): for the exo carrier on a
+    // character body (charlooks.h, stage 8). A Sam body ignores them (its own parts are the game's).
+    uint8_t skeleton=0;bool hood=false;uint8_t hoodType=0;
+    bool operator==(const Looks& o) const {return suit==o.suit&&cap==o.cap&&lens[0]==o.lens[0]&&lens[1]==o.lens[1]&&frame[0]==o.frame[0]&&frame[1]==o.frame[1]&&exos==o.exos&&porterSuit==o.porterSuit
+        &&skeleton==o.skeleton&&hood==o.hood&&hoodType==o.hoodType;}
     bool operator!=(const Looks& o) const {return !(*this==o);}
 };
 // The exos index a receiver may use: only the porter suit's own list, 0..43; None otherwise.
@@ -120,6 +126,7 @@ uint32_t nameHash(const discovery::Sampler&,uint64_t text);
 uint32_t crc32c(const uint8_t* bytes,size_t size,uint32_t start);   // the raw instruction chain, no inversion
 Heads headsOf(const discovery::Sampler&,uint64_t body,const Tags& tags=Tags{});
 // Windows only: the pinned calls (refused when the bytes differ). `porter` returns this game's porter entity now (0: none),
-// whose body variant the exos list is taken from.
-Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter);
+// whose body variant the exos list is taken from. A body is one of the Sam doubles (their class), or one `ours` vouches for
+// (the character bodies and exo carriers of charlooks.h, our own spawned entities still alive); either way with its own art parts.
+Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter,std::function<bool(uint64_t)> ours={});
 }

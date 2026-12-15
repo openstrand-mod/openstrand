@@ -82,7 +82,13 @@ int main(){
         auto wrong=e;wrong.type=6;CHECK(!decode(wrong));
         auto high=e;high.ref|=1ull<<33;CHECK(!decode(high));
         // Malformed: a flag we do not know, a colour past gold, an index past the list.
-        auto flag=e;flag.item|=2u<<24;CHECK(!decode(flag));
+        auto flag=e;flag.item|=0x80u<<24;CHECK(!decode(flag));
+        // The skeleton type and the hood ride in the flags (charlooks.h): each round trips, values past their range are refused.
+        for(uint8_t k=0;k<SkeletonTypes;++k)for(uint8_t t=0;t<HoodTypes;++t)for(bool up:{false,true}){
+            Looks w=l;w.skeleton=k;w.hood=up;w.hoodType=t;auto bw=decode(encode(w));CHECK(bw&&*bw==w&&(k||up||t?*bw!=l:*bw==l));}
+        {Looks w=l;w.skeleton=3;w.hood=true;w.hoodType=2;auto ew=encode(w);
+         auto past=ew;past.item=(past.item&~(7u<<25))|(uint32_t(SkeletonTypes)<<25);CHECK(!decode(past));
+         auto type=ew;type.item|=3u<<29;CHECK(!decode(type));}
         auto colour=e;colour.item=(colour.item&~0xffu)|17;CHECK(!decode(colour));
         auto index=e;index.item=(index.item&~0xff0000u)|uint32_t(ExosCount)<<16;CHECK(!decode(index));
         // None everywhere is a valid look (a porter with nothing to say).
