@@ -173,6 +173,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `character_force_ms` | integer 0..10000 | 100 | A forced model update when the game has not updated a character body for this long; 0: never forced | [design](../design/character-choice.md#39-settings) |
 | `character_latch_frames` | integer 1..30 | 10 | Frames of a body's own pose taken as its bind pose | [design](../design/character-choice.md#39-settings) |
 | `character_hide_s` | integer 0..3600 | 30 | A hidden player's character body is removed after this many seconds | [design](../design/character-choice.md#39-settings) |
+| `character_gear` | bool | true | Sam's gear copies on a character body | [design](../design/character-choice.md#39-settings) |
+| `character_looks` | bool | true | Looks on a character body: suit colour and exos tint on a porter suit, the rain hood, Sam's head items hidden where the body's own head covers them, the exoskeleton through a carrier body, the name tag at the body's head | [design](../design/character-choice.md#39-settings) |
 | `skeleton_backend` | `auto`, `handlers` or `animate` | `auto` | How a character body's joints are written | [design](../design/character-choice.md#39-settings) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |

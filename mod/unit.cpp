@@ -49,6 +49,9 @@ int main() {
      assert(d.myCharacter=="sam"&&d.showCharacters&&d.characters=="all"&&d.characterBodies==8&&d.characterKinds==4&&d.characterMetres==80);
      assert(d.characterHoldS==10&&d.characterStableMs==1000&&d.characterLoadMs==20000&&d.characterRetries==5&&d.characterRetryS==std::vector<unsigned>({60,120,300}));
      assert(d.characterPoseWaitMs==3000&&d.characterForceMs==100&&d.characterLatchFrames==10&&d.characterHideS==30&&d.skeletonBackend=="auto");
+     assert(d.characterGear&&d.characterLooks);
+     {auto g=mod::parseConfig(withKeys(good,"\"character_gear\":false,\"character_looks\":false"));assert(!g.characterGear&&!g.characterLooks);}
+     assert(refused(withKeys(good,"\"character_gear\":1"))&&refused(withKeys(good,"\"character_looks\":\"on\"")));
      auto u=mod::parseConfig(withKeys(good,"\"my_character\":\"fragile_suit\",\"show_characters\":false,\"characters\":\"sam, porter,fragile\",\"character_bodies\":0,\"character_kinds\":86,\"character_metres\":0,\"character_hold_s\":3600,\"character_stable_ms\":0,\"character_load_ms\":1000,\"character_retries\":0,\"character_retry_s\":\"5, 30\",\"character_pose_wait_ms\":60000,\"character_force_ms\":0,\"character_latch_frames\":30,\"character_hide_s\":0,\"skeleton_backend\":\"animate\""));
      assert(u.myCharacter=="fragile_suit"&&!u.showCharacters&&u.characters=="sam, porter,fragile"&&u.characterBodies==0&&u.characterKinds==86&&u.characterMetres==0&&u.characterHoldS==3600);
      assert(u.characterStableMs==0&&u.characterLoadMs==1000&&u.characterRetries==0&&u.characterRetryS==std::vector<unsigned>({5,30})&&u.characterPoseWaitMs==60000&&u.characterForceMs==0&&u.characterLatchFrames==30&&u.characterHideS==0&&u.skeletonBackend=="animate");
