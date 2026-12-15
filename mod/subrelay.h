@@ -20,17 +20,30 @@ struct Line {uint64_t key=0;uint32_t word5=0,word6=0;uint8_t kind=0,mode=0;std::
 uint64_t hashKey(const uint8_t key[16]);
 groupevents::Event show(const Line&);
 groupevents::Event remove(uint64_t key);
+// A relayed line stays up until its sender's remove arrives; the game's own subtitle HUD keeps a line with a zero
+// paging time until a remove names its key (DSUISubtitlesHUDLogic::OnMsgRemoveSubtitle 0x30d48e0), so a remove that never
+// comes (lost, or the sender left) would leave it on the screen. Such a line is taken down after ShownMostMs. A line heard
+// StaleAgeS or more after its sender said it is over there already and is not shown. A line this game played itself is
+// not shown again from a friend's copy for LocalRecentMs after its own remove (the same scene played a little later).
+// The 15 s take-down follows Stranded Together's subtitle relay (native/mod/sub_relay.cpp).
+constexpr uint64_t ShownMostMs=15000,LocalRecentMs=30000;constexpr int64_t StaleAgeS=8;
 class Book {
 public:
-    // Heard from another player: the line to show now, or nothing (a repeat, an echo, a line this game plays itself).
-    bool hear(const groupevents::Event&,Line& out);
-    // This game's own request: remembered, so the relayed copy of the same line is not shown twice.
-    void localShown(uint64_t key){local_[key]=true;}
-    void localRemoved(uint64_t key){local_.erase(key);shown_.erase(key);}
+    // Heard from another player at NOW (ms): the line to show now, or nothing (a repeat, an echo, a stale line, a line
+    // this game plays or just played itself).
+    bool hear(const groupevents::Event&,Line& out,uint64_t now);
+    // This game's own request: remembered, so the relayed copy of the same line is not shown twice. True when a relayed
+    // copy of it is up: that copy is forgotten and the caller takes it down (the game shows the line itself now).
+    bool localShown(uint64_t key,uint64_t now);
+    void localRemoved(uint64_t key,uint64_t now);
     bool removeOf(const groupevents::Event&,uint64_t& key);
+    // The relayed lines up for ShownMostMs or more: forgotten, returned for the caller to take down.
+    std::vector<uint64_t> expired(uint64_t now);
+    // Leaving the world: every relayed line forgotten (the HUD that showed them is gone), returned.
+    std::vector<uint64_t> forget();
     size_t shown() const {return shown_.size();}
 private:
-    std::map<uint64_t,bool> local_,shown_;
+    std::map<uint64_t,uint64_t> local_,shown_;   // key -> 0 while this game shows it, else when it was removed; key -> when shown
 };
 // ---- The game (Windows; elsewhere install fails and the rest is empty)
 constexpr uint64_t LocVtableRva=0x3c1e730,UiVtableRva=0x3f15208,PlayerMgrRva=game::PlayerManager::Slot,PlayerFindRva=game::PlayerManager::NumberLookup;
