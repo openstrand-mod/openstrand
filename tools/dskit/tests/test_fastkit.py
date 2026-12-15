@@ -305,6 +305,15 @@ class WarmPlan(unittest.TestCase):
         self.assertEqual(m['server_args'], ['--fight-visitors', '8'])
         self.assertEqual(m['baseline'], ['ep3-28h'])
 
+    def test_a_slot_config_reaches_only_its_copy_over_the_shared_one(self):
+        m = warm.merge([], config={'my_character': 'fragile', 'self_character': True}, slot_config=[{}, {'self_character': False}])
+        self.assertEqual(m['deltas'][0]['set'], {'my_character': 'fragile', 'self_character': True})
+        self.assertEqual(m['deltas'][1]['set'], {'my_character': 'fragile', 'self_character': False})
+        args = type('A', (), {'config_s0': None, 'config_s1': '{"self_character": false}'})()
+        self.assertEqual(warm.slot_config_args(args), [{}, {'self_character': False}])
+        with self.assertRaisesRegex(warm.Refused, 'config-s0'):
+            warm.slot_config_args(type('A', (), {'config_s0': '[1]', 'config_s1': None})())
+
     def test_conflicts_and_smokes_that_launch_or_seed_themselves_are_refused(self):
         for needs, why in (([self.need('a'), self.need('b', baseline=['ep1'])], 'baseline'),
                            ([self.need('a'), self.need('b', rankings=True)], 'rankings'),

@@ -165,7 +165,7 @@ Evidence goes to `<state>/runs/<session>-live/`, the real-save snapshot to `<sta
 | `dskit repeat N TAG [NAME..]` | Every regression N times with what is deployed: pass counts show flaky checks |
 | `dskit probe NAME TAG [--steps a,b] [--dry]` | A one-copy probe; `dskit probe NAME --list` lists its steps |
 | `dskit probe NAME TAG --keep \| --warm [--reset 'LINE;..']` | Leave the copy running, or probe on the kept copy |
-| `dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--idle MIN]` | Two copies and a server left running |
+| `dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--config JSON] [--config-s0 JSON] [--config-s1 JSON] [--idle MIN]` | Two copies and a server left running |
 | `dskit warm status \| relaunch [--for NAME,..] [--deploy TAG] \| down` | Inspect, restart from the save, or end a warm session |
 | `dskit reload SLOT TAG [--no-build] [--timeout S]` | Swap the feature module into a running copy |
 | `dskit trio deploy TAG \| up TAG [..] \| status \| down \| snapshot NAME [--slot N]` | Three copies in group play |

@@ -4,7 +4,7 @@ iteration"). A smoke run with --warm attaches to them instead of its setup and l
 check instead of the standard ending, which `warm down` (or the idle timeout) makes once.
 
   dskit warm up TAG [--for NAME,..] [--baseline 'ARGS'] [--config-features KEY,..] [--config JSON]
-                    [--server-args 'ARGS'] [--rankings] [--idle MINUTES] [--fast]
+                    [--config-s0 JSON] [--config-s1 JSON] [--server-args 'ARGS'] [--rankings] [--idle MINUTES] [--fast]
   dskit warm status
   dskit warm relaunch [--for NAME,..] [--baseline 'ARGS'] [--deploy TAG]   the games again (fresh from their save), same server
   dskit warm down                                                         the standard ending, the live lock freed
@@ -195,10 +195,11 @@ def probe(name, tag, environ=os.environ):
         out.unlink(missing_ok=True)
 
 
-def merge(needs, baseline=None, config=None, server_args=None, rankings=None):
-    """One session for every smoke in NEEDS (probe results) plus explicit settings; Refused on a conflict."""
+def merge(needs, baseline=None, config=None, server_args=None, rankings=None, slot_config=None):
+    """One session for every smoke in NEEDS (probe results) plus explicit settings; Refused on a conflict.
+    SLOT_CONFIG: one dict per slot, over CONFIG for that copy only (one player sees themself as a character, the other not)."""
     result = dict(baseline=list(baseline) if baseline else None, server_args=list(server_args or []), rankings=rankings,
-                  deltas=[{'set': dict(config or {}), 'removed': []} for _ in (0, 1)], smokes=[])
+                  deltas=[{'set': {**(config or {}), **((slot_config or [{}, {}])[s] or {})}, 'removed': []} for s in (0, 1)], smokes=[])
     for need in needs:
         name = need['name']
         if not need['launch']:
@@ -254,6 +255,18 @@ def config_args(args):
     return config
 
 
+def slot_config_args(args):
+    """--config-s0 and --config-s1: config keys for one copy only, over --config."""
+    out = []
+    for slot in (0, 1):
+        text = getattr(args, f'config_s{slot}', None)
+        extra = json.loads(text) if text else {}
+        if not isinstance(extra, dict):
+            raise Refused(f'--config-s{slot} takes a JSON object')
+        out.append(extra)
+    return out
+
+
 def needs_of(args, tag, environ=os.environ):
     names = [n for n in (args.for_ or '').split(',') if n]
     for name in names:
@@ -261,7 +274,7 @@ def needs_of(args, tag, environ=os.environ):
             raise Refused(f'--for {name}: no such smoke')
     server_args, rankings = getattr(args, 'server_args', None), getattr(args, 'rankings', False)   # up only
     plan = merge([probe(name, tag, environ) for name in names], args.baseline.split() if args.baseline else None,
-                 config_args(args), server_args.split() if server_args else None, rankings or None)
+                 config_args(args), server_args.split() if server_args else None, rankings or None, slot_config_args(args))
     import fast
     if fast.enabled(environ):   # --fast (DSKIT_FAST=1): the switch in both configs, the flag on the server
         for delta in plan['deltas']:
@@ -542,6 +555,8 @@ def main(argv=None, environ=os.environ):
         p.add_argument('--baseline', help="savebase.py arguments after the slot, e.g. 'full --only autosave6'")
         p.add_argument('--config-features', metavar='KEY,..', help='config keys switched on in both copies')
         p.add_argument('--config', metavar='JSON', help='config keys and values for both copies')
+        for slot in (0, 1):
+            p.add_argument(f'--config-s{slot}', metavar='JSON', help=f'config keys and values for s{slot} only, over --config')
     for name in ('down', 'status', 'check'):
         sub.add_parser(name)
     p = sub.add_parser('touch'); p.add_argument('record', nargs='*', help='NAME TAG EXIT of the smoke that ended')
