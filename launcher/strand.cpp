@@ -241,7 +241,7 @@ bool takeJobToken(const Target& t,const Transport& send,std::string& token,std::
     }catch(const std::exception&){why="The server's job credential cannot be read.";return false;}
     return true;
 }
-bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read){
+static bool hostPassesAs(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read,Fetch& how){
     out=Passes{};
     Policy p;Fetch f=Fetch::Unreachable;
     for(unsigned i=0;i<std::max(1u,tries);++i){
@@ -253,7 +253,7 @@ bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool&
 #endif
         }
         f=fetchPolicy(t,send,p);if(f!=Fetch::Unreachable)break;}
-    keyed=false;
+    keyed=false;how=f;
     if(f==Fetch::Ok&&read)*read=p;
     if(f==Fetch::Old){if(t.publishJobs){why="This server does not support job publishing.";return false;}return true;}
     if(f!=Fetch::Ok){why=fetchText(f);return false;}
@@ -263,6 +263,22 @@ bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool&
     std::string none;takeNoticeToken(t,send,out.noticeToken,none);   // none: the game starts without strand notices
     if(!takeJobToken(t,send,out.jobToken,why))return false;
     return true;
+}
+bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read){
+    Fetch how;return hostPassesAs(t,send,tries,out,keyed,why,read,how);
+}
+bool hostPassesOwn(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read,const std::function<bool()>& replace){
+    Fetch how;if(hostPassesAs(t,send,tries,out,keyed,why,read,how))return true;
+    if(how!=Fetch::WrongKey)return false;
+#ifndef MUTANT_STRAND_HOST_STALE
+    // The server answering does not know the key this launcher just made its server with: a server of an earlier start
+    // keeps the port (a second one cannot take it and leaves). It is the host's own, so it is replaced, not reported.
+    if(replace&&replace()&&hostPassesAs(t,send,tries,out,keyed,why,read,how))return true;
+#else
+    (void)replace;
+#endif
+    if(how==Fetch::WrongKey)why="Something else is answering on this group's server port and does not know this group's key (an OpenStrand server from another folder, or another program). Close it, or pick another port in Settings, then try again. Your game was not started.";
+    return false;
 }
 bool validChoices(const Choices& c){return oneOf(c.offerBuilds,{"yes","no","ask"})&&oneOf(c.offerOld,{"yes","no"});}
 Choices defaults(const Policy& p){

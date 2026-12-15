@@ -83,6 +83,36 @@ inline release_startup::Values launchValues(const LaunchOptions& o,const Session
     v["COOP_MODULE_POLICY"]="allowlist";v["COOP_NETWORK_POLICY"]="enforce";v["COOP_NETWORK_PEERS"]=networkPeers(s);   // the group's server (127.0.0.1 when playing solo)
     return v;
 }
+// The group's server for a host session: nothing for a joiner or a solo game. A second one cannot take the port and leaves.
+inline void startWorldServer(const LaunchOptions& o,const Session& s) {
+    auto arguments=worldArguments(s,"world.json");if(arguments.empty())return;
+    if(!fs::is_regular_file(o.world))throw std::runtime_error("The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.");
+    fs::create_directories(o.data/"world");
+    std::wstring command=L"\""+o.world.wstring()+L"\"";for(auto& a:arguments)command+=L" \""+wtext(a)+L"\"";
+    STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
+    if(!CreateProcessW(o.world.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,(o.data/"world").c_str(),&startup,&process))throw std::runtime_error("Windows could not start the shared-world server.");
+    CloseHandle(process.hThread);CloseHandle(process.hProcess);
+}
+// An earlier server of this install (the same openstrand-server.exe) still holds the port with another group's key: stop it
+// and start one with this session's key. Only processes running this launcher's own server file are touched. Its world
+// is saved in the background two seconds after a change, so it is given that long first. false: none of ours ran.
+inline bool replaceWorldServer(const LaunchOptions& o,const Session& s) {
+    auto snap=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);if(snap==INVALID_HANDLE_VALUE)return false;
+    std::vector<DWORD> ours;PROCESSENTRY32W process{};process.dwSize=sizeof(process);
+    if(Process32FirstW(snap,&process))do{
+        if(_wcsicmp(process.szExeFile,o.world.filename().c_str()))continue;
+        auto h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,process.th32ProcessID);if(!h)continue;
+        wchar_t path[32768];DWORD count=32768;if(QueryFullProcessImageNameW(h,0,path,&count)&&equalPath(path,o.world))ours.push_back(process.th32ProcessID);
+        CloseHandle(h);
+    }while(Process32NextW(snap,&process));
+    CloseHandle(snap);
+    if(ours.empty())return false;
+    Sleep(2500);
+    bool stopped=false;
+    for(auto pid:ours)if(auto h=OpenProcess(PROCESS_TERMINATE|SYNCHRONIZE,FALSE,pid)){stopped|=TerminateProcess(h,0)&&WaitForSingleObject(h,5000)==WAIT_OBJECT_0;CloseHandle(h);}
+    if(!stopped)return false;
+    Sleep(300);startWorldServer(o,s);return true;
+}
 // `ready`: called after the group's server is started (when this launcher starts one) and before the game's config is
 // written; the host's launcher takes his game's sign-in ticket and relay token there on a server that takes keys.
 inline void launchGame(const LaunchOptions& o,Session s,const std::function<void(Session&)>& ready={}) {
@@ -103,14 +133,7 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     // game needs a ticket from it before its config is written.
     // The server runs in the data folder's world folder and is given its file by name there: its narrow file names then
     // never spell the data folder (a user name outside the ANSI code page).
-    if(auto arguments=worldArguments(s,"world.json");!arguments.empty()&&!o.prepareOnly) {
-        if(!fs::is_regular_file(o.world))throw std::runtime_error("The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.");
-        fs::create_directories(o.data/"world");
-        std::wstring command=L"\""+o.world.wstring()+L"\"";for(auto& a:arguments)command+=L" \""+wtext(a)+L"\"";
-        STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
-        if(!CreateProcessW(o.world.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,(o.data/"world").c_str(),&startup,&process))throw std::runtime_error("Windows could not start the shared-world server.");
-        CloseHandle(process.hThread);CloseHandle(process.hProcess);
-    }
+    if(!o.prepareOnly)startWorldServer(o,s);
     if(ready)ready(s);
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);

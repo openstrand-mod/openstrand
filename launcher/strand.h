@@ -77,6 +77,12 @@ void usePolicy(Session&,const Policy&);
 // The host's own game, on the server his launcher just started: read its policy (up to `tries` times, half a second
 // apart, while it starts), on a server that takes keys take the passes, and a notice token. `keyed`: whether it does.
 bool hostPasses(Target&,const Transport&,unsigned tries,Passes&,bool& keyed,std::string& why,Policy* read=nullptr);   // read: the policy as read
+// The host's own server may be an older one of this launcher still holding the port with another group's key (a new
+// key since, or an earlier start of another configuration): hostPasses then fails with WrongKey. `replace` stops that
+// server and starts one with the current key (false: nothing of this launcher's was running there, or it could not be
+// started); it runs at most once, then the passes are taken again. Without it, or when it does not help, the failure
+// says what to do.
+bool hostPassesOwn(Target&,const Transport&,unsigned tries,Passes&,bool& keyed,std::string& why,Policy* read,const std::function<bool()>& replace);
 // The player's choices for one server: offer_builds yes|no|ask, offer_old yes|no.
 struct Choices { std::string offerBuilds,offerOld; };
 bool validChoices(const Choices&);

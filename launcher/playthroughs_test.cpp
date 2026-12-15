@@ -261,11 +261,23 @@ static void activation() {
     CHECK(files(w.tree())==setA&&files(bdir)==setB);
     Store again(w.cfg());again.open();CHECK(again.active()==A&&again.list().size()==2);
     CHECK(conserved(saves,w.data));
-    // a set that is already stored where the active one must go: refused, nothing changes
+    // a set that is already stored where the active one must go (a returning player's earlier copy, an interrupted change's
+    // leftover): the switch goes on, the stored copy is kept whole in kept/ and nothing is lost
     testsup::write_file(w.data/"playthroughs"/A/"saves"/"1001"/"manualsave0"/"checkpoint.dat","someone else's");
+    s.activate(B);
+    CHECK(s.active()==B&&s.error().empty());
+    {auto kept=files(w.data/"playthroughs"/"kept");bool found=false,live=false;
+     for(auto& [k,v]:kept){found|=v=="someone else's"&&k.find("manualsave0")!=std::string::npos;live|=v==save(10,1);}
+     CHECK(found&&!live);   // the stored copy is there; the live one went to its place, not to kept/
+     CHECK(files(w.data/"playthroughs"/A/"saves")["1001/manualsave0/checkpoint.dat"]==save(10,1));}   // the live save is the one now stored
+    s.activate(A);CHECK(s.active()==A&&files(w.tree())==setA);
+    fs::remove_all(w.data/"playthroughs"/"kept");fs::remove_all(w.data/"playthroughs"/A/"saves");
     auto snap=files(w.data);
-    CHECK(throws([&]{s.activate(B);})&&files(w.data)==snap);
-    fs::remove_all(w.data/"playthroughs"/A/"saves");
+    // a stored copy that is a link is not touched
+    {auto o2=w.data/"outside2";testsup::write_file(o2/"checkpoint.dat","x");fs::create_directories(w.data/"playthroughs"/A/"saves"/"1001");
+     fs::create_directory_symlink(o2,w.data/"playthroughs"/A/"saves"/"1001"/"manualsave0");
+     auto before=files(w.data);CHECK(throws([&]{s.activate(B);})&&s.active()==A&&files(w.data)==before);
+     fs::remove(w.data/"playthroughs"/A/"saves"/"1001"/"manualsave0");fs::remove_all(o2);fs::remove_all(w.data/"playthroughs"/A/"saves");snap=files(w.data);}
     // a linked folder in the active set, in the stored set, an account folder that is a link
     auto outside=w.data/"outside";testsup::write_file(outside/"checkpoint.dat","x");
     fs::create_directory_symlink(outside,w.tree()/"1001"/"autosave9");

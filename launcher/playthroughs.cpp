@@ -642,13 +642,24 @@ void Store::activate(const std::string& id) {
     auto* cur=find(activeId);if(!cur)fail("No playthrough is active.");
     if(reparse(root()))fail("Refusing linked save folders.");
     auto active=tree(),incoming=root()/id/"saves",outgoing=root()/activeId/"saves";
-    checkLinks(active);checkLinks(incoming);
+    checkLinks(active);checkLinks(incoming);checkLinks(outgoing);   // the stored copy that may be put aside is no link either
     Journal j;j.op="activate";j.time=now();j.active=id;
     for(auto& account:accountFolders(active))
         for(auto& folder:checkpointFolders(account)) {
             auto dst=outgoing/account.filename()/folder.filename();
+            // An earlier copy of this folder is already stored where the active one goes (a returning player's stored copy of this
+            // playthrough, or the leftover of an interrupted change). Refusing would keep the player out of the game for a copy
+            // nothing needs in that place, so it is put aside whole in kept/, never replaced or deleted, and the switch goes on.
 #ifndef MUTANT_PT_OVERWRITE
-            if(present(dst))fail("A set of saves is already stored where the active one has to go ("+rel(dst)+"). Nothing was changed.");
+            if(present(dst)) {
+#ifndef MUTANT_PT_STALE_KEEP
+                auto aside=root()/"kept"/(pad12(j.time)+"-"+activeId+"-"+account.filename().string()+"-"+folder.filename().string());
+                for(int n=2;present(aside);++n)aside=root()/"kept"/(pad12(j.time)+"-"+activeId+"-"+account.filename().string()+"-"+folder.filename().string()+"-"+std::to_string(n));
+                j.steps.push_back({rel(dst),rel(aside)});
+#else
+                fs->removeAll(dst);   // (mutant) the stored copy is simply gone
+#endif
+            }
 #endif
             j.steps.push_back({rel(folder),rel(dst)});
         }

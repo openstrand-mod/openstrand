@@ -494,6 +494,21 @@ int main(int argc,char** argv) {
          require_exit_msg(st::hostPasses(host,server(sv),1,p,k2,why)&&k2&&p.ticket.size()==32&&host.account==acct&&p.noticeToken=="k3yedn0tice","the host's own game takes its passes too, and a notice token");
          Server old;old.answers["policy"]={200,doc};old.keysOnly=false;st::Passes q;auto h2=u;require_exit_msg(st::hostPasses(h2,server(old),1,q,k2,why)&&!k2&&q.ticket.empty()&&q.noticeToken=="k3yedn0tice","a host server without keys: no passes, a notice token");
          Fake nobody;nobody.reach=false;auto h3=u;require_exit_msg(!st::hostPasses(h3,fake(nobody),2,q,k2,why)&&why.find("did not answer")!=std::string::npos,"a host server that does not start: said so");}
+        // The host's own stale server: an earlier start's server keeps the port with another key (the new key's paths 404), so the
+        // host is refused about his own group. It is replaced once; the server that then answers gives the passes.
+        {Server sv;sv.answers["policy"]={200,keyedDoc()};st::Passes p;bool k2=false;std::string why;auto h=u;
+         struct Stale {bool replaced=false;int calls=0;};Stale stale;
+         // Transport that answers as a server of another key until replace() has run, then as sv.
+         auto good=server(sv);
+         st::Transport staleFirst=[&](const std::string& m,const std::string& path,const st::Headers& hd,const std::string& b,st::Http& out){
+             if(!stale.replaced){out={404,"{}"};return true;}return good(m,path,hd,b,out);};
+         require_exit_msg(st::hostPassesOwn(h,staleFirst,1,p,k2,why,nullptr,[&]{++stale.calls;stale.replaced=true;return true;})&&stale.calls==1&&k2&&p.ticket.size()==32,"the host's stale server is replaced and his game takes its passes");
+         Stale none;auto h2=u;st::Passes q;std::string w2;
+         st::Transport always=[&](const std::string&,const std::string&,const st::Headers&,const std::string&,st::Http& out){out={404,"{}"};return true;};
+         require_exit_msg(!st::hostPassesOwn(h2,always,1,q,k2,w2,nullptr,[&]{++none.calls;return true;})&&none.calls==1&&w2.find("Close it")!=std::string::npos&&w2.find("Ask the host")==std::string::npos,"a replacement that does not help: one try, then it says what to do (the host is not told to ask the host)");
+         auto h3=u;require_exit_msg(!st::hostPassesOwn(h3,always,1,q,k2,w2,nullptr,[&]{return false;})&&none.calls==1&&w2.find("Close it")!=std::string::npos,"nothing of ours to stop: said so, no second try");
+         auto h4=u;require_exit_msg(!st::hostPassesOwn(h4,always,1,q,k2,w2,nullptr,nullptr)&&w2.find("Close it")!=std::string::npos,"no replacement offered: said so");
+         Fake nobody;nobody.reach=false;auto h5=u;Stale s5;require_exit_msg(!st::hostPassesOwn(h5,fake(nobody),2,q,k2,w2,nullptr,[&]{++s5.calls;return true;})&&s5.calls==0,"a server that does not answer is not replaced (only a wrong key is)");}
         // The server owner (owner.h): only the host who started the server with this key; every owner call signed with
         // it on the server's clock, also on a server without player keys; the lists, the actions and the refusals.
         namespace ow=launcher::owner;auto withKey=[&]{auto x=t;x.keys=&keys;return x;};

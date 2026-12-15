@@ -441,7 +441,7 @@ void shareStyle(const Session& s,const strand::Policy& rules){
 void hostIdentity(Session& s){
     auto t=targetOf(s);strand::Passes p;bool keyed=false;std::string why;
     strand::Policy rules;
-    if(!strand::hostPasses(t,strand::transport(t),options.prepareOnly?1:20,p,keyed,why,&rules)){if(options.prepareOnly&&!s.publishJobs)return;throw std::runtime_error(why);}
+    if(!strand::hostPassesOwn(t,strand::transport(t),options.prepareOnly?1:20,p,keyed,why,&rules,[&]{return !options.prepareOnly&&replaceWorldServer(options,s);})){if(options.prepareOnly&&!s.publishJobs)return;throw std::runtime_error(why);}
     strand::usePolicy(s,rules);   // test mode, when his server's rules say so
     shareStyle(s,rules);
     if(keyed)strand::usePasses(s,p);

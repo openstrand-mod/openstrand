@@ -209,6 +209,14 @@ static void enacting() {
     s.activate(first);pf::Plan stay;j=pf::enactJoin(s,stay,pf::Answer::Take,T(server),pf::Spoof::None,fetchHost);CHECK(j.start&&s.active()==first&&j.status.empty());
     // 7. an invalid server id never makes a playthrough
     auto n=s.list().size();j=pf::enactJoin(s,take,pf::Answer::Take,T("../x"),pf::Spoof::None,fetchHost);CHECK(j.start&&s.list().size()==n&&s.active()==first);
+    // 7b. a returning joiner whose playthrough already has a stored copy where the switch must put the active one (an earlier
+    // copy of the same slot): the join is not refused, the stored copy is kept aside, the shared playthrough is used
+    {auto stored=t.data/"playthroughs"/first/"saves"/t.account().filename()/"manualsave0"/"checkpoint.dat";testsup::write_file(stored,"an earlier copy");
+     auto r=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string&,std::string&){CHECK(false);return false;});
+     CHECK(r.start&&s.active()==shared.id&&r.status.find("already stored")==std::string::npos);
+     bool kept=false;std::error_code ec;for(fs::recursive_directory_iterator it(t.data/"playthroughs"/"kept",ec),end;!ec&&it!=end;it.increment(ec))if(it->is_regular_file()&&testsup::read_file(it->path())=="an earlier copy")kept=true;
+     CHECK(kept);
+     s.activate(first);CHECK(s.active()==first&&s.progress(first).playSeconds==28*3600+5*60+9);}   // and the player's own save came back whole
     // 8. the game runs: refused plainly, nothing changed
     t.running=true;j=pf::enactJoin(s,take,pf::Answer::Take,T("qqqqqq1111"),pf::Spoof::None,fetchHost);CHECK(!j.start&&s.list().size()==n&&s.active()==first&&!j.status.empty());t.running=false;
     // 9. ask, answered with the host's save (a host_always rule replaces the progress and says so)
