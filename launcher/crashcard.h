@@ -17,6 +17,7 @@ struct File {
 struct Evidence {
     long long newestMs=0;
     std::string what;          // "the game's crash report (error.txt)" or "a crash record of the game with the mod (<file>)"
+    std::string file;          // the evidence's file name
 };
 // A file name of OpenStrand's own that records a crash of the game or of the proxy inside it: a `.crash` marker or a `.dmp`
 // beside the session logs (<UTC date>-<time>_game|proxy_p<pid>), or a legacy `crash-*.dmp` in redirect-data. Not the
@@ -36,6 +37,15 @@ struct Card {
 // has no acknowledged time yet, is not news). utcOffsetSeconds is local time minus UTC, for the time in the sentence.
 constexpr long long DefaultMaxAgeMs=7LL*24*3600*1000;
 Card decide(const Evidence&,long long acknowledgedMs,long long nowMs,bool gameRunning,long long utcOffsetSeconds,long long maxAgeMs=DefaultMaxAgeMs);
+// The game's process id in a crash record's name (<stamp>_game|proxy_p<pid>.crash|.dmp, crash-<pid>-<id>.dmp): its proxy log is
+// <stamp>_proxy_p<pid>.log in data\logs. Empty for error.txt and other names.
+std::string pidOf(const std::string& name);
+// The modules the proxy refused (MODULE_REFUSE lines of its log), each once, in order, at most `limit`. A third-party
+// file in the game folder (a dxgi.dll of a frame limiter, say) can ask for one of its own from elsewhere, take the refusal
+// badly and bring the game down (a tester, 2026-12-15): the card then names it and the player's way to allow it.
+std::vector<std::string> refusedModules(const std::string& proxyLog,size_t limit=3);
+// The card's added sentence for those modules; empty for none.
+std::string refusedNote(const std::vector<std::string>& modules);
 // "2026-12-09 14:03" for UTC milliseconds shifted by an offset.
 std::string clockText(long long utcMs,long long utcOffsetSeconds);
 // The files that can hold evidence: data\logs, data\redirect-data (names only; nothing is read) and the game folder's

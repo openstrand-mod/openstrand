@@ -67,8 +67,35 @@ Evidence newest(const std::vector<File>& files){
 #endif
         ev.newestMs=f.modifiedMs;
         ev.what=report?"the game's crash report (error.txt)":"a crash record of the game with the mod ("+f.name+")";
+        ev.file=f.name;
     }
     return ev;
+}
+std::string pidOf(const std::string& name){
+    auto digits=[](const std::string& t){return !t.empty()&&t.find_first_not_of("0123456789")==std::string::npos;};
+    if(name.rfind("crash-",0)==0){auto end=name.find('-',6);auto pid=name.substr(6,end==std::string::npos?std::string::npos:end-6);return digits(pid)?pid:"";}
+    auto at=name.rfind("_p");if(at==std::string::npos)return "";
+    auto dot=name.find('.',at);auto pid=name.substr(at+2,dot==std::string::npos?std::string::npos:dot-at-2);
+    return digits(pid)?pid:"";
+}
+std::vector<std::string> refusedModules(const std::string& log,size_t limit){
+    std::vector<std::string> out;const std::string mark=" MODULE_REFUSE\t";   // "<line> <ms> <id> MODULE_REFUSE\t<path>\t..."
+    for(size_t at=log.find(mark);at!=std::string::npos&&out.size()<limit;at=log.find(mark,at+1)) {
+        auto from=at+mark.size(),end=log.find_first_of("\t\r\n",from);
+        auto path=log.substr(from,end==std::string::npos?std::string::npos:end-from);
+#ifndef MUTANT_CRASHCARD_REFUSED_REPEATS
+        if(path.empty()||std::find(out.begin(),out.end(),path)!=out.end())continue;
+#endif
+        out.push_back(path);
+    }
+    return out;
+}
+std::string refusedNote(const std::vector<std::string>& modules){
+    if(modules.empty())return "";
+    std::string list;for(auto& m:modules)list+=(list.empty()?"":", ")+m;
+    return " Before it crashed the game asked for "+list+", which OpenStrand does not load (not part of the game, Windows or Steam). "
+           "If a tool of yours needs it (a frame limiter or overlay that put its own dxgi.dll or similar in the game folder), "
+           "add its full path to extra-modules.txt in the OpenStrand folder, or remove that tool from the game folder.";
 }
 std::string clockText(long long utcMs,long long utcOffsetSeconds){
 #ifdef MUTANT_CRASHCARD_UTC

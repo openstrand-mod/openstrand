@@ -1260,7 +1260,23 @@ void crashCheck(){
     bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (crash card)",e);return;}
     auto now=int64_t(std::time(nullptr))*1000;
     cc::Card card;
-    try{card=cc::decide(cc::newest(cc::scan(options.data,fs::path(gameFolder))),crashSeenMs,now,up,localOffset(now/1000));}
+    try{
+        auto ev=cc::newest(cc::scan(options.data,fs::path(gameFolder)));
+        card=cc::decide(ev,crashSeenMs,now,up,localOffset(now/1000));
+        // the modules that game's proxy refused, if any: a third-party file that took the refusal badly is named
+        if(auto pid=cc::pidOf(ev.file);card.show&&!pid.empty()) {
+            std::error_code ec;const std::string tail="_proxy_p"+pid+".log";
+            for(fs::directory_iterator it(options.data/"logs",ec),end;!ec&&it!=end;it.increment(ec)) {
+                auto name=it->path().filename().u8string();
+                if(name.size()<=tail.size()||name.compare(name.size()-tail.size(),tail.size(),tail)||!it->is_regular_file(ec))continue;
+                std::ifstream in(it->path(),std::ios::binary);std::string log;const std::streamoff cap=8<<20;
+                in.seekg(0,std::ios::end);auto size=std::streamoff(in.tellg());in.seekg(size>cap?size-cap:0);
+                log.assign(std::istreambuf_iterator<char>(in),{});
+                card.text+=cc::refusedNote(cc::refusedModules(log));
+                break;
+            }
+        }
+    }
     catch(const std::exception& e){launcher::logSwallow("crash card: looking for crash files",e);return;}
     if(card.show==crashCard.show&&card.newestMs==crashCard.newestMs)return;
     crashCard=card;

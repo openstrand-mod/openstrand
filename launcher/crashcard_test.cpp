@@ -109,5 +109,19 @@ int main(){
         // a game folder without error.txt
         CHECK(cc::scan(dir.path/"nowhere",data).empty());
     }
+    {   // the refused modules of the crashed game's proxy log, named on the card
+        CHECK(cc::pidOf("20261215-183444_game_p24240.crash")=="24240"&&cc::pidOf("20261215-183308_proxy_p4996.dmp")=="4996");
+        CHECK(cc::pidOf("crash-4996-01dd8cc2bb31335d.log")=="4996"&&cc::pidOf("error.txt").empty()&&cc::pidOf("x_pabc.crash").empty());
+        std::string log="1766 1 a MODULE_REQUEST\tW:\\Lib\\framepacer.dll\trequested=x\n"
+                        "1767 1 b MODULE_REFUSE\tW:\\Lib\\framepacer.dll\trequest why=not on the list\n"
+                        "1768 1 c MODULE_REFUSE\tW:\\Lib\\framepacer.dll\trequest why=not on the list\n"
+                        "1769 1 d MODULE_REFUSE\tC:\\Tools\\hook.dll\trequest\r\n";
+        auto refused=cc::refusedModules(log);
+        CHECK(refused.size()==2&&refused[0]=="W:\\Lib\\framepacer.dll"&&refused[1]=="C:\\Tools\\hook.dll");
+        CHECK(cc::refusedModules(log,1).size()==1&&cc::refusedModules("MODULE_ALLOW\tx.dll\n").empty());
+        auto note=cc::refusedNote(refused);
+        CHECK(note.find("framepacer.dll, C:\\Tools\\hook.dll")!=std::string::npos&&note.find("extra-modules.txt")!=std::string::npos);
+        CHECK(cc::refusedNote({}).empty());
+    }
     return failures?1:0;
 }
