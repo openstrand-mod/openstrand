@@ -704,7 +704,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-TEST-011** A free camera to look at and place things from above.
   Needs research (value 2, size L) | game_offsets.md "A free camera for the editor"; `mod/flycam.*` (lab only,
   `puppet.flycam`): the watch's pushed camera flown with no body, the world streamed around it with the game's observer
-  override; live fc1: flight and streaming work, Sam fell when his ground unloaded (holding him is the open point) |
+  override; live fc1/fc2: flight, aim and streaming work to 2 km; Sam's ground leaves beyond ~600 m and the probe holds him
+  in place (within 0.64 m); coming back past that shows the game's loading screen |
   Depends on: none | Accept: The camera flies 1 km from Sam, the ground under it loads, Sam stays where he stood. |
   Matrix: no
 

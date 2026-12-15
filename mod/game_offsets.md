@@ -16061,5 +16061,18 @@ Live fc1 (one copy, Sam standing at 1145 295 149):
 - **With the override at the camera:** the ground under the camera read 220.29 about 3 s after `observer on`, and Sam's own
   ground read none at the next status line: he fell (148.9 -> 144.7 -> 108 -> 55 -> 4.9 -> -17), died and woke in the Seam
   (UI flags PlayerDied, then KnotSpace). The probe's stop path popped its camera, cleared the override and put `+0x482`
-  back (status after: observer off, nosave 0). The world streams around one focus: a camera far away must hold Sam (next
-  probe: put him back every tick while the override is on, and measure how far the camera may go before his ground leaves).
+  back (status after: observer off, nosave 0). The world streams around one focus: a camera far away must hold Sam.
+
+Live fc2 (same save and place; Sam put back exactly with the player teleport whenever he is 0.3 m off, every tick, while the
+override is on):
+
+- **How far Sam's ground stays:** with the focus at the camera, the ground under Sam still read 148.79 with the camera 603 m
+  away and none at 1003 m. Within about 600 m nothing needs holding.
+- **The hold works:** out to 2.0 km Sam stayed within 0.64 m of his place (315 put-backs in about 60 s, at most one a tick).
+- **Far away:** the ground under the camera loaded at every step (300, 600, 1000, 2000 m) and an aim from 2 km out hit at
+  130.9 m with the vertical query agreeing (166.66). The picture at 2 km is full detail. Unknown: the vertical query from
+  the sky over the camera's place at 2 km gave 1001.49 (above the camera at 250.8 and the aimed ground at 166.66), a high
+  surface the probe did not identify.
+- **Back to Sam:** clearing the override while Sam's area was unloaded made the game itself show its loading screen
+  (UI flags Loading+SystemPause) while it streamed his area back, then return to play with Sam standing at his place
+  (148.90; ground 148.79). The probe ended its flight at the loading screen (its in-play gate). Saves unchanged at the end.
