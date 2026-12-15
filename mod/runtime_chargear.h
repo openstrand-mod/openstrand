@@ -23,6 +23,7 @@ struct CharGearState {
     std::set<uint64_t> unread;                               // bodies whose model did not read (said once)
     std::map<uint64_t,std::map<std::string,mod::chargear::Anchor>> anchors;   // by body entity: Sam's helper -> its anchor there
     std::map<uint64_t,uint8_t> ids;                          // the character of each body (its gear fit)
+    std::map<uint64_t,uint64_t> keys;                        // the player each body wears the gear of
     struct Seen {double off=0;unsigned n=0;};
     std::map<uint64_t,Seen> checked;                         // the lab check's last offset per copy
     uint64_t checkAt=0;unsigned onCharacter=0;               // players whose gear is on a character body (the last tick)
@@ -38,6 +39,7 @@ uint64_t charGearBody(Runtime&,uint64_t player,uint64_t sam);
 // A character body is about to go: the gear copies on it are removed first.
 void charGearDetach(Runtime&,uint64_t entity);
 // Lab line (puppet_probe or skeleton_log): every 2 s each copy on a character body, where it stands in its joint's frame
-// against where its anchor puts it ("GEARFIT ..."), said three times and then when it moves by a centimetre or more.
+// against where this porter's own piece stands in the frame of the same joint ("GEARFIT ..."), said once and then when it
+// moves by a centimetre or more.
 void charGearCheck(Runtime&,uint64_t now);
 }  // namespace mod_runtime

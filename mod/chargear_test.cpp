@@ -124,6 +124,17 @@ int main(){
         // The table: Sam's child carries the gear three quarters out; a body without a row takes Sam's offsets as they are.
         CHECK(characters::gearFitFor(24).scale==0.75f&&characters::gearFitFor(3).scale==1.0f&&characters::gearFitFor(3).offset[0]==0.f);
         CHECK(characters::gearFitFor(0).scale==1.0f);
+        CHECK(chargear::anchorFor("HLP_Backpack",s,actor,none).samJoint==4&&chargear::anchorFor("HLP_Backpack",s,shifted,none).samJoint==4);
+        // A helper Sam's model does not list (the cuff): this porter's own piece measured on each joint, the nearest taken,
+        // and hung on the body's joint of that name.
+        std::vector<std::optional<Mat44>> locals(77);
+        locals[2]=at(0.4f,0,0);locals[20]=at(0.01f,0.02f,0);locals[21]=at(0.03f,0,0);locals[60]=at(0,0,0.5f);
+        CHECK(chargear::nearestJoint(locals)==20);
+        CHECK(chargear::nearestJoint(std::vector<std::optional<Mat44>>(5))==-1);
+        auto m=chargear::measuredAnchor(4,at(0.1f,0,0),s,shifted,f);
+        CHECK(m.route==chargear::Route::Measured&&m.at=="spine_4"&&m.joint==3&&m.samJoint==4&&near(m.local,at(0.06f,0,-0.02f)));
+        CHECK(chargear::measuredAnchor(4,at(0,0,0),s,fewer,none).route==chargear::Route::None);
+        CHECK(chargear::measuredAnchor(-1,at(0,0,0),s,actor,none).route==chargear::Route::None);
     }
     // ---- which body wears a player's gear
     {

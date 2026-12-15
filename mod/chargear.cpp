@@ -60,7 +60,7 @@ std::optional<Model> readModel(const discovery::Sampler& s,uint64_t entity){
     for(int32_t j=0;j<joints;++j){uint64_t name=0;if(!q(s,list+0x10*uint64_t(j),name))return std::nullopt;m.joints.push_back(text(s,name));}
     return m;
 }
-const char* routeText(Route r){return r==Route::Own?"its own helper":r==Route::Joint?"the joint":"nowhere";}
+const char* routeText(Route r){return r==Route::Own?"its own helper":r==Route::Joint?"the joint":r==Route::Measured?"the joint, measured on this porter":"nowhere";}
 Mat44 identity(){Mat44 m{};m[0]=m[5]=m[10]=m[15]=1.f;return m;}
 Mat44 multiply(const Mat44& a,const Mat44& b){
     Mat44 out{};
@@ -88,6 +88,7 @@ Anchor anchorFor(const std::string& name,const Model& sam,const Model& body,cons
     // Sam's own helper says where the piece belongs: on which joint (by name), at which matrix.
     if(!mine||mine->joint<0||size_t(mine->joint)>=sam.joints.size()||sam.joints[size_t(mine->joint)].empty())return a;
     const std::string& joint=sam.joints[size_t(mine->joint)];
+    a.samJoint=mine->joint;
     if(const Helper* own=body.helper(name)){
         const bool sameJoint=own->joint>=0&&size_t(own->joint)<body.joints.size()&&body.joints[size_t(own->joint)]==joint;
 #ifdef MUTANT_CHARGEAR_OWN_ANY
@@ -111,6 +112,27 @@ Anchor anchorFor(const std::string& name,const Model& sam,const Model& body,cons
 #else
     a.local=identity();
 #endif
+    return a;
+}
+int nearestJoint(const std::vector<std::optional<Mat44>>& locals){
+    int best=-1;double bestD=0;
+    for(size_t j=0;j<locals.size();++j){
+        if(!locals[j])continue;
+        const auto& m=*locals[j];const double d=double(m[12])*m[12]+double(m[13])*m[13]+double(m[14])*m[14];
+#ifndef MUTANT_CHARGEAR_NEAREST_FIRST
+        if(best<0||d<bestD){best=int(j);bestD=d;}
+#else
+        if(best<0){best=int(j);bestD=d;}
+#endif
+    }
+    return best;
+}
+Anchor measuredAnchor(int samJoint,const Mat44& local,const Model& sam,const Model& body,const characters::GearFit& fit){
+    Anchor a;
+    if(samJoint<0||size_t(samJoint)>=sam.joints.size()||sam.joints[size_t(samJoint)].empty())return a;
+    const std::string& joint=sam.joints[size_t(samJoint)];
+    for(size_t j=0;j<body.joints.size();++j)if(body.joints[j]==joint){
+        a.route=Route::Measured;a.at=joint;a.joint=int(j);a.samJoint=samJoint;a.local=fitted(local,fit);return a;}
     return a;
 }
 uint64_t gearBody(uint64_t samBody,uint64_t characterBody,bool loading){

@@ -51,13 +51,14 @@ struct Model {
 // resource or its skeleton does not check out (vtables, bounded counts, readable names). The joints are the current pose's
 // skeleton's (the one charbody validates).
 std::optional<Model> readModel(const discovery::Sampler&,uint64_t entity);
-enum class Route:uint8_t {None,Own,Joint};
+enum class Route:uint8_t {None,Own,Joint,Measured};
 const char* routeText(Route);
 struct Anchor {
     Route route=Route::None;
     std::string at;                // the name the attach call is given (Own: the helper; Joint: the joint)
     Mat44 local{};                 // Joint: the copy's local matrix in the joint's frame (Sam's helper matrix, fitted)
     int joint=-1;                  // the joint it hangs on
+    int samJoint=-1;               // the joint of Sam's it hangs on there (the lab check measures this porter's piece on it)
 };
 // The identity Mat44.
 Mat44 identity();
@@ -72,6 +73,13 @@ Mat44 fitted(const Mat44& samHelper,const characters::GearFit&);
 // Where the piece Sam wears at `helper` hangs on a body (see the top of this file). sam: Sam's model (this game's porter);
 // body: the character body's model.
 Anchor anchorFor(const std::string& helper,const Model& sam,const Model& body,const characters::GearFit&);
+// Measured: a helper Sam's model does not list (live: HLP_Hcuf, which the porter's cuff hangs on, is not among the 31
+// helpers of the porter's art parts). Where this porter's own piece stands now in the frame of each of its joints
+// (`locals`, by joint; nothing where it did not read): the joint it stands nearest, or -1.
+int nearestJoint(const std::vector<std::optional<Mat44>>& locals);
+// That piece on a body: hung on the body's joint of the same name as Sam's joint `samJoint`, at `local` (fitted). None when
+// the body lacks the joint.
+Anchor measuredAnchor(int samJoint,const Mat44& local,const Model& sam,const Model& body,const characters::GearFit&);
 // Which body a player's gear is on (gear.h Mirrors, and the carried cases): the character body while it is shown for them,
 // none while one is being made for them (a copy made on the Sam body now would be removed again moments later: the game
 // crashed once on a copy replaced right after it was made, game_offsets.md "Culling job and a drawable that left the

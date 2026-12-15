@@ -35,6 +35,23 @@ const mod::chargear::Model* bodyModel(Runtime& r,uint64_t body){
     return &g.models.emplace(body,std::move(*m)).first->second;
 }
 bool characterGearOn(Runtime& r){return r.config.characterGear&&r.charState->bodies;}
+bool pose(Runtime& r,uint64_t e,mod::gear::Node& n){
+    n.entity=e;n.posed=e&&r.sampler->read(e+mod::game::Entity::Position,n.position.data(),24)&&r.sampler->read(e+mod::game::Entity::Rotation,n.rotation.data(),36);
+    return n.posed;
+}
+// This porter's own piece at `helper` (a direct child, shown), posed; nothing when it does not wear one.
+std::optional<mod::gear::Node> porterPiece(Runtime& r,const std::string& helper){
+    for(const auto& n:mod::gear::snapshot(*r.sampler,state(r).world))
+        if(n.parent<0&&n.helper==helper&&(n.flags&mod::gear::FlagVisible)&&n.moverVtable==r.sampler->base+mod::gear::HelperMoverVtable&&n.posed)return n;
+    return std::nullopt;
+}
+// Where this porter's piece stands in the frame of each of its joints (nothing where a joint did not read).
+std::vector<std::optional<mod::gear::Mat44>> porterLocals(Runtime& r,const mod::gear::Node& piece,size_t joints){
+    std::vector<std::optional<mod::gear::Mat44>> out(joints);
+    mod::gear::Node porter;if(!pose(r,state(r).world,porter))return out;
+    for(size_t j=0;j<joints;++j)if(auto jm=mod::chargear::jointModel(*r.sampler,state(r).world,int(j)))out[j]=mod::chargear::measured(porter,*jm,piece);
+    return out;
+}
 }
 void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
     worldIs(r,r.gearPorter);
@@ -51,7 +68,7 @@ void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
             const auto* sam=samModel(r);const auto* model=bodyModel(r,body);
             if(!sam||!model)body=0;
             else{
-                ++g.onCharacter;g.ids[body]=bodies.id(w.key);
+                ++g.onCharacter;g.ids[body]=bodies.id(w.key);g.keys[body]=w.key;
                 Runtime* rt=&r;const uint64_t key=w.key;
                 w.places=[rt,body,key](const std::string& helper)->std::optional<mod::gear::Place>{
                     auto& st=state(*rt);auto& known=st.anchors[body];
@@ -60,13 +77,19 @@ void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
                         const auto* s=samModel(*rt);auto m=st.models.find(body);
                         if(!s||m==st.models.end())return std::nullopt;
                         auto id=st.ids.count(body)?st.ids[body]:characters::SamId;
-                        it=known.emplace(helper,mod::chargear::anchorFor(helper,*s,m->second,characters::gearFitFor(id))).first;
-                        const auto& a=it->second;
+                        auto a=mod::chargear::anchorFor(helper,*s,m->second,characters::gearFitFor(id));
+                        // A helper this porter's model does not list: where this porter's own piece hangs now, on its nearest joint.
+                        if(a.route==mod::chargear::Route::None&&!s->helper(helper))
+                            if(auto piece=porterPiece(*rt,helper)){
+                                const auto locals=porterLocals(*rt,*piece,s->joints.size());const int j=mod::chargear::nearestJoint(locals);
+                                if(j>=0)a=mod::chargear::measuredAnchor(j,*locals[size_t(j)],*s,m->second,characters::gearFitFor(id));
+                            }
+                        it=known.emplace(helper,a).first;
                         rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+" -> "+mod::chargear::routeText(a.route)+(a.at.empty()?std::string():" "+a.at)+"\n").c_str());
                     }
                     const auto& a=it->second;
                     if(a.route==mod::chargear::Route::None)return std::nullopt;
-                    mod::gear::Place p;p.at=a.at;if(a.route==mod::chargear::Route::Joint)p.local=a.local;
+                    mod::gear::Place p;p.at=a.at;if(a.route==mod::chargear::Route::Joint||a.route==mod::chargear::Route::Measured)p.local=a.local;
                     return p;};
             }
         }
@@ -81,41 +104,44 @@ uint64_t charGearBody(Runtime& r,uint64_t player,uint64_t sam){
 void charGearDetach(Runtime& r,uint64_t entity){
     if(!r.gears||!entity)return;
     r.gears->removeBody(entity,r.gearPorter);
-    auto& g=state(r);g.models.erase(entity);g.anchors.erase(entity);g.ids.erase(entity);g.unread.erase(entity);g.checked.clear();
+    auto& g=state(r);g.models.erase(entity);g.anchors.erase(entity);g.ids.erase(entity);g.keys.erase(entity);g.unread.erase(entity);g.checked.clear();
 }
 void charGearCheck(Runtime& r,uint64_t now){
     if(!r.sampler||!r.gears||!(r.config.puppetProbe||r.config.skeletonLog))return;
     auto& g=state(r);
-    if(now<g.checkAt+2000)return;
+    if(now<g.checkAt+2000||!g.sam)return;
     g.checkAt=now;
+    // Each copy on a character body against this porter's own piece it was made from: both in the frame of the same joint
+    // (Sam's joint on this porter, the joint of that name on the body), the porter's fitted as the copy's anchor fits it.
+    std::map<uint64_t,mod::gear::Node> own;
+    for(const auto& n:mod::gear::snapshot(*r.sampler,g.world))if(n.parent<0&&n.posed)own[n.entity]=n;
+    mod::gear::Node porter;if(!pose(r,g.world,porter))return;
     std::set<uint64_t> live;
-    auto pose=[&](uint64_t e,mod::gear::Node& n){
-        n.entity=e;n.posed=r.sampler->read(e+mod::game::Entity::Position,n.position.data(),24)&&r.sampler->read(e+mod::game::Entity::Rotation,n.rotation.data(),36);
-        return n.posed;};
-    for(auto& [body,known]:g.anchors){
-        mod::gear::Node b;if(!pose(body,b))continue;
-        for(const auto& n:mod::gear::snapshot(*r.sampler,body)){
-            if(n.parent>=0||n.helper.empty())continue;
-            for(const auto& [helper,a]:known){
-                if(a.route==mod::chargear::Route::None||a.at!=n.helper)continue;
-                const auto jm=mod::chargear::jointModel(*r.sampler,body,a.joint);
-                mod::gear::Node c;if(!jm||!pose(n.entity,c))break;
-                const auto m=mod::chargear::measured(b,*jm,c);if(!m)break;
-                mod::gear::Mat44 expected=mod::chargear::identity();
-                if(a.route==mod::chargear::Route::Joint)expected=a.local;
-                else if(auto it=g.models.find(body);it!=g.models.end())if(const auto* h=it->second.helper(helper))expected=h->matrix;
-                live.insert(n.entity);
-                char line[320];
-                std::snprintf(line,sizeof line,"GEARFIT %s on %s (%s): expected %d,%d,%d mm, measured %d,%d,%d mm, off %.0f mm (from the inverse %.0f mm)\n",helper.c_str(),a.at.c_str(),mod::chargear::routeText(a.route),
-                    int(std::lround(expected[12]*1000)),int(std::lround(expected[13]*1000)),int(std::lround(expected[14]*1000)),
-                    int(std::lround((*m)[12]*1000)),int(std::lround((*m)[13]*1000)),int(std::lround((*m)[14]*1000)),mod::chargear::offMm(expected,*m),
-                    mod::chargear::offMm(mod::chargear::rigidInverse(expected),*m));
-                auto& seen=g.checked[n.entity];const double off=mod::chargear::offMm(expected,*m);
-                // Said the first three times, then when the offset moved by 10 mm or more (a walking body's copies are read a
-                // frame apart from its joints).
-                if(seen.n<3||std::fabs(off-seen.off)>=10){r.note(line);seen.off=off;++seen.n;}
-                break;
-            }
+    for(const auto& [body,key]:g.keys){
+        auto known=g.anchors.find(body);if(known==g.anchors.end())continue;
+        mod::gear::Node b;if(!pose(r,body,b))continue;
+        const auto id=g.ids.count(body)?g.ids[body]:characters::SamId;
+        for(const auto& [source,copy]:r.gears->copies(key)){
+            auto src=own.find(source);if(src==own.end())continue;
+            auto a=known->second.find(src->second.helper);
+            if(a==known->second.end()||a->second.route==mod::chargear::Route::None||a->second.samJoint<0)continue;
+            const auto pj=mod::chargear::jointModel(*r.sampler,g.world,a->second.samJoint),bj=mod::chargear::jointModel(*r.sampler,body,a->second.joint);
+            mod::gear::Node c;if(!pj||!bj||!pose(r,copy,c))continue;
+            const auto mine=mod::chargear::measured(porter,*pj,src->second),theirs=mod::chargear::measured(b,*bj,c);
+            if(!mine||!theirs)continue;
+            const auto expected=mod::chargear::fitted(*mine,characters::gearFitFor(id));
+            live.insert(copy);
+            const double off=mod::chargear::offMm(expected,*theirs);
+            auto& seen=g.checked[copy];
+            // Said once, then when it moved by 10 mm or more (a walking body's copies are read a frame apart from its joints).
+            if(seen.n&&std::fabs(off-seen.off)<10)continue;
+            seen.off=off;++seen.n;
+            char line[320];
+            std::snprintf(line,sizeof line,"GEARFIT player %llu %s on %s (%s): this porter's %d,%d,%d mm, the copy %d,%d,%d mm, off %.0f mm\n",(unsigned long long)key,
+                src->second.helper.c_str(),a->second.at.c_str(),mod::chargear::routeText(a->second.route),
+                int(std::lround(expected[12]*1000)),int(std::lround(expected[13]*1000)),int(std::lround(expected[14]*1000)),
+                int(std::lround((*theirs)[12]*1000)),int(std::lround((*theirs)[13]*1000)),int(std::lround((*theirs)[14]*1000)),off);
+            r.note(line);
         }
     }
     for(auto it=g.checked.begin();it!=g.checked.end();)if(live.count(it->first))++it;else it=g.checked.erase(it);
