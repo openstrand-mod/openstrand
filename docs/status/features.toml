@@ -1273,6 +1273,21 @@ needs = "game"
 priority = 1
 
 [[feature]]
+id = "self-view"
+name = "See yourself as your character"
+pillar = "both"
+area = "together"
+keys = ["self_character"]
+status = "Experimental"
+verified = "2026-12-16"
+record = "docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character"
+next = "live-test"
+task = "Check in a game that picked a character: a real private room entry and exit, a cutscene, a load, the clothes change in the room and a bike ride show plain Sam where they should and the character again after, and Sam is never pushed or thrown (walking and running with the body shown were checked)."
+test = "Setup: one game with My character set to Fragile and See myself as my character on (the default), a second game on the same server with it off. Do: walk, run, ride a bike, enter the private room from a terminal and leave it, watch a cutscene. Expect: the first game's own screen shows Fragile in place of Sam outside, plain Sam in the room, the cutscene and loads; the log says SELFVIEW showing and Sam shown again with the reason, throw calm, trips 0; the second game draws the first player as Fragile as before."
+needs = "game"
+priority = 2
+
+[[feature]]
 id = "own-look"
 name = "Your own look after a start from another player's save"
 pillar = "both"
