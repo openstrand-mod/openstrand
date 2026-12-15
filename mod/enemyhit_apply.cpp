@@ -17,6 +17,18 @@ const char* text(Verdict v){
     return unsigned(v)<sizeof k/sizeof k[0]?k[unsigned(v)]:"?";
 }
 
+Attribution attribute(uint64_t from,uint64_t self,uint64_t body,bool idRead,uint32_t id){
+    Attribution a;
+    if(from==self)return a;   // this game's own player: no owner, the local porter's credit
+    a.owner=body;
+#ifndef MUTANT_HITAPPLY_LOCAL_CREDIT
+    a.credit=(body&&idRead&&id!=0&&(id&game::GameActor::NoActor)!=game::GameActor::NoActor)?id:game::GameActor::NoActor;
+#else
+    a.credit=(body&&idRead&&id!=0&&(id&game::GameActor::NoActor)!=game::GameActor::NoActor)?id:0;
+#endif
+    return a;
+}
+
 uint32_t relayDedupeKey(uint64_t from,uint16_t seq,uint32_t eventSerial){
     if(eventSerial!=0)return eventSerial;
     uint64_t h=(from*0x9e3779b97f4a7c15ULL)^(uint64_t(seq)*0xbf58476d1ce4e5b9ULL);

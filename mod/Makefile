@@ -2528,7 +2528,7 @@ enemyrelay-rules-test: build/enemyrelay-rules-test
 test: enemyrelay-rules-test
 # Native hit apply for shared human enemies / MULEs (enemyhit_apply.h, D2): authority, stale, target, echo, dedupe, DamageInfo 0x5C apply and restrain hold.
 ENEMYHIT_APPLY_SRC = enemyhit_apply_test.cpp enemyhit_apply.cpp damageapply.cpp mulehit.cpp enemyhit.cpp enemyanim.cpp mule_goal.cpp actor_layout.cpp discovery.cpp codepatch.cpp hotload.cpp
-ENEMYHIT_APPLY_MUTANTS = HITAPPLY_NO_AUTH HITAPPLY_NO_STALE HITAPPLY_NO_TARGET HITAPPLY_NO_ECHO HITAPPLY_IGNORE_GUARD HITAPPLY_NO_DEDUPE HITAPPLY_RESTRAIN_UNGUARDED HITAPPLY_NO_HOLD_TRACK HITAPPLY_NO_SNAP HITAPPLY_WRONG_PREFIX
+ENEMYHIT_APPLY_MUTANTS = HITAPPLY_NO_AUTH HITAPPLY_NO_STALE HITAPPLY_NO_TARGET HITAPPLY_NO_ECHO HITAPPLY_IGNORE_GUARD HITAPPLY_NO_DEDUPE HITAPPLY_RESTRAIN_UNGUARDED HITAPPLY_NO_HOLD_TRACK HITAPPLY_NO_SNAP HITAPPLY_WRONG_PREFIX HITAPPLY_LOCAL_CREDIT
 build/enemyhit-apply-test: $(ENEMYHIT_APPLY_SRC) enemyhit_apply.h enemyrelay_rules.h damageapply.h mulehit.h boss_layout.h actor_layout.h mule_goal.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(ENEMYHIT_APPLY_SRC) -o $@
 enemyhit-apply-test: build/enemyhit-apply-test
