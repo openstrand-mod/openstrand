@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 30 | 50 | 0 | 80 |
+| [New — please test](#new--please-test) | 0 | 32 | 48 | 0 | 80 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 73 | 80 | 18 | 214 |
+| All | 43 | 75 | 78 | 18 | 214 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -96,10 +96,10 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-timers"></a>Order timers kept in step between the players of an order (`story_timers`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-order-timers) |
 | <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`, `cutscene_watch`, `cutscene_watch_metres`, `cutscene_short_seconds`, `cutscene_move_ground`, `cutscene_move_undo`; rule `cutscene_watch`) | Story (shared) | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#story-cutscenes-started-together) |
 | <a id="story-steps"></a>Mission steps said as a story event stream (`story_steps`) | Story (shared) | In development | — | [reference](docs/reference/features/story-steps.md#live-checks) |
-| <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#story-fact-mirror-reads) |
+| <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#story-fact-mirror-reads) |
 | <a id="order-gate"></a>Order gate: the server decides who leads a story order (`order_gate`, `story_lead`, `order_gate_apply`, `order_gate_wide_s`; rule `story_lead`) | Story (shared) | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#shared-story-order-claim-gate) |
 | <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`, `story_shared`) | Story (shared) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#cuff-order-visibility) |
-| <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
+| <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |

@@ -207,11 +207,12 @@ pillar = "story"
 variant = ["shared"]
 area = "story"
 keys = ["story_facts", "story_facts_apply"]
-status = "In development"
+status = "Experimental"
+verified = "2026-12-16"
 record = "docs/VERIFICATION.md#story-fact-mirror-reads"
 next = "live-test"
-task = "A two-copy read with writes off resolved 60 of the 158 allow-listed facts through the FactDatabase. Check that an order-step change reaches the other games, then verify a guarded native write and readback. Mission context and native setters remain unverified."
-test = "Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later."
+task = "Two copies proved the write, its readback and a checkpoint made after it that loads with the writes off. Check that an order step played with the mirror on reaches the other games, with three players."
+test = "Setup: three players on one group server, story_facts on (its writes are on by default). Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts, a `STORYFACTS set` line once in each other game and the fact still set a minute later."
 needs = "two-pcs"
 
 [[feature]]
@@ -252,11 +253,12 @@ pillar = "story"
 variant = ["shared"]
 area = "story"
 keys = ["subtitle_relay", "subtitle_relay_apply"]
-status = "In development"
+status = "Experimental"
+verified = "2026-12-16"
 record = "docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation"
 next = "live-test"
-task = "Verify native playback and removal on the visitor. Two copies verified one native subtitle reached the visitor while apply was off."
-test = "Setup: two players on one group server, subtitle_relay_apply on in the second. Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them."
+task = "Two copies showed a line the other Sam said in the visitor's own subtitles and took it down. Check a followed cutscene and a talk with many lines, and two PCs."
+test = "Setup: two players on one group server (subtitle_relay and its showing are on by default). Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them."
 needs = "two-pcs"
 
 [[feature]]
@@ -283,7 +285,7 @@ keys = ["auto_load", "skip_logos", "title_flow", "title_flow_apply", "title_flow
 status = "In development"
 record = "docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate"
 next = "live-test"
-task = "Verify paired New Game, splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title."
+task = "Verify paired New Game, splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title. The Continue/Load gate passed live again on 2026-12-16 and is on whenever `title_flow` is."
 test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save, enter the private room, read the exact `0x2c57350` room record with `roomexit_state`, then call `roomwake ID` when `+0xa8` bit 1 is clear or private-room mode 1 is inactive. Expect: boot-logo skip and named save load in the log, then a real wake side effect (wake bit 0 -> 1 or mode 1 inactive -> active); an already-awake active room is idempotent and is not counted."
 needs = "game"
 
