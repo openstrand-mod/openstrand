@@ -1463,6 +1463,7 @@ namespace mod_runtime {
             names.push_back(text);}
         return true;}
     }
+    void Runtime::charBoardClear(uint64_t entity){if(entity)skeletonBoard().clear(entity);}
     void Runtime::characterPoseDrop(){
         auto& st=*charState;
         if(st.poser)st.poser->forget();
@@ -1509,6 +1510,8 @@ namespace mod_runtime {
             mod::enemypose::Snapshot snap;
             if(weight>0&&pb.last&&mod::skeleton::toSnapshot(*pb.last,e,weight,snap)&&skeletonBoard().publish(e,snap)){p.posed=true;++st.posePublished;}
             else skeletonBoard().clear(e);
+            // The body's exo carrier (charlooks.h) stands in the same pose: the same snapshot under its own entity.
+            if(const uint64_t carrier=charCarrierOf(w.key)){if(p.posed){auto c=snap;c.entity=carrier;skeletonBoard().publish(carrier,c);}else skeletonBoard().clear(carrier);}
             players.push_back(p);}
         for(auto it=st.poseBody.begin();it!=st.poseBody.end();){
             if(live.count(it->first)){++it;continue;}

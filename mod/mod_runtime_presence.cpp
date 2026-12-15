@@ -319,6 +319,7 @@ namespace mod_runtime {
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         tickCharacters(anchor,event,now);   // character bodies: made, checked and placed; a player drawn as one has their Sam body hidden (Want::goal cleared)
+        tickCharLooks(now,anchor.entity,(event||cache.gated)||!anchor.entity,event&&!photoGuard.paused());   // their exo carriers (charlooks.h)
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         skelAwake=!(event||cache.gated);
         runFeature("skeletonShow",[&]{skeletonShow(now);});   // each body shows its player's own skeleton (skeleton.h)
