@@ -933,6 +933,23 @@ runs, lit for a calm BB and dark for a blacked-out one, and its bottom light was
 off, recorded zero native writes. Both copies passed isolation and fault checks, and the original saves matched. A light changing while a BB gets upset was not
 seen.
 
+### Character looks
+
+**2026-12-16, live, two copies on one PC, Episode 3 save, indoors at a distribution centre, `character_looks` on.** The
+first game wore a speed skeleton; its log read the type ("skeleton speed, hood down") and sent it with its looks. It then
+took Fragile, Die-Hardman and Deadman in turn, and the second game drew each. Each body passed validation (77 joints, Sam's
+names). For Fragile the second game made the hidden carrier (live in 65 ms), checked its part tree, set 37 of 37 parts for
+the speed skeleton and showed it 750 ms after it was live. Lab changes of the type then set the pieces of power (7),
+all-terrain (6), support (6) and speed (6). The second game's pictures show Fragile with the raised sea otter hood (raised
+by a lab stand-in: real rain did not reach an indoor spot) and the skeleton's lamps at her waist and knees. Die-Hardman and
+Deadman got no hood. On Die-Hardman, whose own head covers Sam's cap and glasses, the copy hanging on Sam's head helper was
+hidden (log line); his head is hidden by cargo in the pictures, so this was not seen. Tags stood 0.4 m over the head joint:
+Fragile 1.94 m, Die-Hardman 2.06 m, Deadman 1.97 m. A save request raised an event: the body and the carrier went and came
+back after it. Turning back into Sam removed the body and the carrier, and the second game showed Sam alone. Both copies
+were alive throughout, shut down without fault records, and the original saves matched. Not checked: real rain, the exos
+tint on the carrier (the sender wore none), whether the suit colour visibly changes Fragile's suit, and a story load with a
+carrier up. Two runs.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe
