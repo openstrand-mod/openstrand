@@ -16,6 +16,10 @@ int main(){
     const auto at=attackRecords(names);
     CHECK((at==std::vector<size_t>{4,5,9,10,11,12}));
     CHECK(attackRecords({"Move","Turn","Speed"}).empty());
+    // a BT-area catcher's Gesture is no attack (it gestures searching); the story catcher's is
+    CHECK((attackRecords(names,true)==std::vector<size_t>{8}));
+    {const std::vector<std::string> story{"Distance_To_Camera","Move","Gesture","Gesture_Type_1","Gesture_Target_Enable","Jump_Warp_Enabled","IsBoss","NearAttackType"};
+     CHECK((attackRecords(story,true)==std::vector<size_t>{2,4,5}));CHECK(attackRecords(story).empty());}
     auto r=records(names.size());
     // hunting: moving, turning, a gesture, a speed: not an attack
     setBool(r,2,1);setBool(r,8,1);setFloat(r,7,0.5f);setFloat(r,3,12.f);

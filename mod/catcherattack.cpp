@@ -2,9 +2,14 @@
 #include <cmath>
 #include <cstring>
 namespace mod::catcherattack {
-std::vector<size_t> attackRecords(const std::vector<std::string>& names){
+std::vector<size_t> attackRecords(const std::vector<std::string>& names,bool story){
     std::vector<size_t> out;
-    for(size_t i=0;i<names.size();++i)for(const char* a:AttackNames)if(names[i]==a){out.push_back(i);break;}
+    auto find=[&](const auto& list){for(size_t i=0;i<names.size();++i)for(const char* a:list)if(names[i]==a){out.push_back(i);break;}};
+#ifndef MUTANT_CATCHERATTACK_STORY_AS_BT
+    if(story)find(StoryAttackNames);else find(AttackNames);
+#else
+    (void)story;find(AttackNames);
+#endif
     return out;
 }
 bool attacking(const uint8_t* records,size_t count,const std::vector<size_t>& at){

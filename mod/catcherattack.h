@@ -25,10 +25,16 @@
 namespace mod::catcherattack {
 constexpr std::array<const char*,9> AttackNames{"Squat","Jump","Rush","Long_Range_Attack","Spit","Dive","Annihilation",
     "Disallow_Interruption_Stop","Gesture_Hit"};
+// The story catcher (order 16, 54 records, a set of its own; live 2026-12-15, no godmode): it acts by gestures held 1 to
+// 2 s (Gesture with Gesture_Type_1 3, 15, 11, 1 or 5) every 6 to 8 s, all of them its fight's wind-ups and blows; the
+// grab that ended the run was type 5, then Gesture_Target_Enable. Its gesture is an attack; a BT-area catcher gestures
+// while it searches too, so its own list leaves Gesture out.
+constexpr std::array<const char*,5> StoryAttackNames{"Gesture","Gesture_Target_Enable","Continuous_Gesture","CaptureWait","Jump_Warp_Enabled"};
 constexpr size_t RecordBytes=48,KindAt=0xd,ValueAt=0x20;
 constexpr uint64_t TailMs=2500;
-// The indices of the attack records among a manager's record names (empty: none of them; that catcher is never locked).
-std::vector<size_t> attackRecords(const std::vector<std::string>& names);
+// The indices of the attack records among a manager's record names (empty: none of them; its records lock nothing).
+// story: the story catcher's names (StoryAttackNames), otherwise a BT-area catcher's (AttackNames).
+std::vector<size_t> attackRecords(const std::vector<std::string>& names,bool story=false);
 // Whether any of those records is set in `records` (count records of RecordBytes): a bool not 0, a float not 0 (and
 // finite). A record of another kind (a vector) or past the end counts as not set.
 bool attacking(const uint8_t* records,size_t count,const std::vector<size_t>& at);

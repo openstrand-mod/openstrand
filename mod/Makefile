@@ -2442,7 +2442,7 @@ test: catchercopy-test
 .PHONY: catchercopy-test
 # A catcher attacking (catcherattack.h): its animation records, the lock that keeps the fight in its game.
 CATCHERATTACK_SRC = catcherattack_test.cpp catcherattack.cpp
-CATCHERATTACK_MUTANTS = CATCHERATTACK_BOOLS_ONLY CATCHERATTACK_NO_TAIL CATCHERATTACK_NO_CLOSE CATCHERATTACK_NO_CHARGE
+CATCHERATTACK_MUTANTS = CATCHERATTACK_BOOLS_ONLY CATCHERATTACK_NO_TAIL CATCHERATTACK_NO_CLOSE CATCHERATTACK_NO_CHARGE CATCHERATTACK_STORY_AS_BT
 build/catcherattack-test: $(CATCHERATTACK_SRC) catcherattack.h | build
 	$(CXX) $(FLAGS) $(CATCHERATTACK_SRC) -o $@
 catcherattack-test: build/catcherattack-test

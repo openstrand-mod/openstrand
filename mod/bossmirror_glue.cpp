@@ -140,7 +140,7 @@ bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
         if(a&&s_.read(a->first+0x58,&w.slots,8)&&w.slots){
             w.manager=a->first;w.records=a->second;std::vector<std::string> names(w.records);
             for(uint32_t i=0;i<w.records;++i){uint64_t nm=0;char t[48]{};if(s_.read(w.slots+catcherattack::RecordBytes*i,&nm,8)&&nm&&s_.read(nm,t,sizeof t-1))names[i]=t;}
-            w.at=catcherattack::attackRecords(names);
+            w.at=catcherattack::attackRecords(names,w.story);
             if(w.at.empty())log_("CATCHERATTACK the catcher's animation has no attack records: its fight is handed over while it attacks too\n");
             else log_("CATCHERATTACK watching "+std::to_string(w.at.size())+" attack records of "+std::to_string(w.records)+"\n");}
         else w.manager=0;}
@@ -151,8 +151,8 @@ bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
     if(!s_.read(slots,attackRecords_.data(),attackRecords_.size())){++attackReads_.unreadable;return false;}
     ++attackReads_.reads;const bool a=catcherattack::attacking(attackRecords_.data(),n,w.at);if(a)++attackReads_.seen;return a;
 }
-bool Glue::attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam){
-    auto& w=attackWatch_[entity];
+bool Glue::attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam,bool story){
+    auto& w=attackWatch_[entity];w.story=story;
     double p[3]{};double d=-1;
     if(sam&&s_.read(entity+game::Entity::Position,p,24)&&std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2]))
         d=std::sqrt((p[0]-(*sam)[0])*(p[0]-(*sam)[0])+(p[1]-(*sam)[1])*(p[1]-(*sam)[1])+(p[2]-(*sam)[2])*(p[2]-(*sam)[2]));
@@ -163,8 +163,8 @@ bool Glue::attackingNow(uint64_t entity,uint64_t now,const std::optional<std::ar
 void Glue::attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,uint64_t storyMine,const std::optional<std::array<double,3>>& sam){
     std::map<uint64_t,bool> current;
     bool fight=false,story=false;
-    for(uint64_t e:fightMine){current[e]=true;fight=attackingNow(e,now,sam)||fight;}
-    if(storyMine){current[storyMine]=true;story=attackingNow(storyMine,now,sam);}
+    for(uint64_t e:fightMine){current[e]=true;fight=attackingNow(e,now,sam,false)||fight;}
+    if(storyMine){current[storyMine]=true;story=attackingNow(storyMine,now,sam,true);}
     for(auto it=attackWatch_.begin();it!=attackWatch_.end();)if(current.count(it->first))++it;else it=attackWatch_.erase(it);
     fightLock_.see(fight,now);storyLock_.see(story,now);
     auto tell=[&](bool locked,bool& was,const char* what){if(locked==was)return;was=locked;

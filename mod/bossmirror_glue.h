@@ -90,11 +90,11 @@ public:
     bool fightAttacking(uint64_t now) const {return fightLock_.locked(now);}
     bool storyAttacking(uint64_t now) const {return storyLock_.locked(now);}
 private:
-    struct AttackWatch {uint64_t manager=0,slots=0,triedAt=0;uint32_t records=0;std::vector<size_t> at;catcherattack::Engage engage;};
+    struct AttackWatch {uint64_t manager=0,slots=0,triedAt=0;uint32_t records=0;std::vector<size_t> at;catcherattack::Engage engage;bool story=false;};
     std::map<uint64_t,AttackWatch> attackWatch_;std::vector<uint8_t> attackRecords_;
     catcherattack::Lock fightLock_,storyLock_;bool fightLocked_=false,storyLocked_=false;
     struct AttackReads {uint64_t reads=0,moved=0,unreadable=0,seen=0,engaged=0;} attackReads_;
-    bool attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam);
+    bool attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam,bool story);
     bool recordsAttack(AttackWatch&,uint64_t entity,uint64_t now);
     std::vector<PoseLink> fightPoseMine_,fightPoseCopies_;uint64_t storyPoseMine_=0,storyPoseCopy_=0;
 public:
