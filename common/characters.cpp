@@ -241,6 +241,27 @@ bool parseGuid(const char* text, std::uint8_t (&out)[16]) {
     return true;
 }
 
+namespace {
+// Tuned from pictures of the body wearing Sam's gear (stage 7's live check); scale first, then the offset.
+struct GearRow {
+    std::uint8_t id;
+    GearFit fit;
+};
+const GearRow kGearRows[] = {
+    {24, {0.75f, {0.f, 0.f, 0.f}}},   // sam_child: a child's back is three quarters of Sam's (its latch ratio, 0.750)
+};
+}  // namespace
+
+GearFit gearFitFor(std::uint8_t id) {
+#ifndef MUTANT_CHAR_GEAR_FIT_IGNORED
+    for (const GearRow& r : kGearRows)
+        if (r.id == id) return r.fit;
+#else
+    (void)id;
+#endif
+    return GearFit{};
+}
+
 bool parseRule(const std::string& text, Rule& out, std::string& error) {
     const std::string whole = lower(trim(text));
     Rule r;

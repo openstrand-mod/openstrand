@@ -3,6 +3,7 @@
 #include "body.h"
 #include "environment.h"
 #include "gamelayout.h"
+#include "runtime_chargear.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -441,8 +442,11 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             if(!listed)if(uint64_t e=otherBodies->entity(key)){mod::gear::Wearer w;w.key=key;w.body=e;wearers.push_back(std::move(w));}}
 #endif
         gearPorter=anchor.entity;
+        // A player drawn as a character wears the copies on that body (stage 7, runtime_chargear.h).
+        charGearWearers(*this,wearers);
         gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
         gears->tick(anchor.entity,wearers);
+        charGearCheck(*this,now);
         tickLooks(anchor.entity,othersAway,now);
         tickGearLooks(anchor.entity,othersAway,now);
     }

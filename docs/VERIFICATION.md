@@ -933,6 +933,22 @@ runs, lit for a calm BB and dark for a blacked-out one, and its bottom light was
 off, recorded zero native writes. Both copies passed isolation and fault checks, and the original saves matched. A light changing while a BB gets upset was not
 seen.
 
+### Gear on character bodies (`character_gear`, character choice stage 7)
+
+**2026-12-16, live, two copies on one PC, gear on (`others_gear`, `others_carry`).** One game drew the other player, who
+carried a loaded backpack, as Die-Hardman and then as Fragile (`puppet.character`). Both bodies wore the player's backpack
+with its ten cases, the hip racks, the pod and the ammo pouch, and these moved with the body while it walked. The mod hung
+every piece on the joint that Sam's helper uses, because neither body has Sam's gear helpers. Each copy stood where the same
+piece stands on that joint of the watching game's own porter, to the millimetre while standing (`GEARFIT` 0 mm; the backpack
+within 12 mm, as the porter's own backpack sways) and within about 25 mm while walking. Switching Die-Hardman to Fragile and
+then back to Sam took the copies off each body before it went and put them on the next one. The cuff, whose helper the
+porter's model lists on a joint past its skeleton, was measured from the watching porter's own cuff onto the right hand
+joint and stood there (0 mm); the baby in the pod stood where it stands in the porter's own pod (0 mm). With Die-Hardman
+shown, the watching game opened the terminal beside it (a game event, `TerminalOperation+Cutscene`): the seven copies came
+off the body before the body went, and after the terminal and the pause menu were closed the body came back with all seven,
+each 0 mm from its place. Neither game faulted. Not run live: the child's fit (0.75, from the table), a body with helpers of
+its own, and a story cutscene or a load with a character body shown (the terminal's event takes the same path).
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe

@@ -16060,3 +16060,41 @@ The partner's reasons, kept: a spawner made with priority 0 (any other comes bac
 body is never seen, and its collision switched off before it is placed (a body that keeps its physics shapes pushed a player standing in it).
 Unknown until stage 3's live check: the number of `MsgModifyAnimatedPose` handlers on a spawned body, its physics instance count, and the memory a body costs; each is logged
 per body (`CHARACTER census ...`, `CHARACTER memory ...`).
+
+### Helpers on a character body (gear on character bodies, stage 7)
+
+**Evidence:** static, the RE atlas (`code.py`, `re.py`) on build 13300582, 2026-12-16; the live check is in
+[docs/VERIFICATION.md](../docs/VERIFICATION.md) (stage 7). Code: `mod/chargear.{h,cpp}`, `mod/mod_runtime_chargear.cpp`,
+`gear.h` `Place`. The idea of hanging Sam's gear on a character's matching joint is Stranded Together's
+(`native/mod/partner_gear.{hpp,cpp}`, `real_body.cpp`, `docs/real-partner-body.md` sections 12, 13, 26, 39 @89858fc; they
+place each piece every frame); the lookup below is ours.
+
+| RVA / offset | What | Verdict |
+|---|---|---|
+| 0x234ceb0 | `Entity_ExportedSetParentAndAttachToHelper`: reparents (0x235e990), makes or reuses the `AttachToHelperMover` with the helper name (0x23aa8d0), sends `MsgEntityTeleported` | confirmed (decompiled); gear.h's attach call |
+| vtable 0x3d0b140 | `AttachToHelperMover`: helper name String `+0xb0`, its cached resolution `+0xb8` | confirmed (atlas vtable name, the setter's writes) |
+| 0x23a7450 | the mover's world update (vtable slot 39): with a local matrix (flag `+0xa0` clear) the piece = local x the helper's world (0x195df70, 0x19333d0) | confirmed (decompiled) |
+| 0x239f500 | `AttachToEntityMover_ExportedSetLocalMatrix`: 64 bytes to mover `+0x60`, the identity flag `+0xa0` | already ours (gear.h) |
+| 0x23ab150 -> 0x23a2ad0 | `SkinnedModel` answers `MsgGetOrientationHelper`: the name's hash, then the art parts (0x1423900e0: the entity's `+0x180` ArtPartsData component's resource `+0x30`, else the model resource's `+0x30`) | confirmed (decompiled) |
+| 0x22b6850, 0x22b6630 | with art parts: the hash in `ArtPartsDataResource.OrientationHelpers` (`+0x110` count, `+0x118` refs to `SkeletonHelpers`); not found: the skeleton's `JointNameHashToIndexMap` (`Skeleton +0x40`), the joint itself with an identity matrix | confirmed (decompiled): **a joint name is a helper name** |
+| 0x23a0380 | without art parts: the model resource's `Helpers` (`+0x40` count, `+0x48` refs), then the same joint fallback | confirmed (decompiled) |
+| `SkeletonHelpers` (vtable 0x3c11780) | `Helpers` `+0x20` count, `+0x28` array of `OrientationHelper` (0x50 bytes: `Matrix` +0, `Name` String +0x40, joint `Index` +0x48) | confirmed (reflection layout) |
+| vtables 0x3d0abf0, 0x3cf3250, 0x3cf2b18 | `SkinnedModelResource` (`ArtPartsDataResource` `+0x30`, `Helpers` `+0x40`, `Skeleton` `+0x58`), `ArtPartsDataResource` (`Skeleton` `+0x40`), the `ArtPartsData` component | confirmed (atlas vtable names, reflection layout) |
+| pose `+0x40` | the current pose's model matrices, 0x40 bytes a joint (translation at `+0x30`) | used by the lab check only (`GEARFIT`) |
+
+So a piece of Sam's gear goes on a cutscene actor by one of these routes (`chargear::anchorFor`, `measuredAnchor`): the
+body's own helper of the same name on the same joint; else the joint Sam's helper is on, attached by the joint's name, with
+Sam's helper matrix as the mover's local matrix (the game then moves it with that joint every frame); else, for a helper the
+porter's model does not list, the joint this porter's own piece stands nearest, at the offset measured there; else not at all.
+
+Live (2026-12-16, two copies, the other player drawn as Die-Hardman and as Fragile): both bodies list 2 and 3 helpers of their
+own, none of Sam's gear helpers, and Sam's 77 joints; the porter's art parts list 31 helpers, `HLP_Hcuf` (the cuff's) on joint
+79, past the 77 joints of the pose's skeleton. Every piece went by the joint route (`HLP_Backpack`, `HLP_Boot` on
+`JNT_C_B_004_Spine`, `HLP_Bbp` on `JNT_C_B_005_Spine`, `HLP_Ammo` on `JNT_C_B_002_Spine`, `HLP_Head` on `JNT_C_B_008_Head`),
+the cuff by the measured one (on `JNT_R_B_003_Hand`, 1, -14, -3 mm from it). The copies stood exactly at Sam's helper matrix in the
+joint's frame (`GEARFIT` 0 mm standing, about 20 mm while walking: the joints and the copy are read a frame apart), 174 to 500 mm
+from where the inverse matrix would put them: the setter takes the placement itself, as 0x23a7450 reads. A piece that has an
+offset of its own from its helper (the baby on the pod's helper, 159 mm) gets that offset as it is in front of the joint matrix
+(`gear::jointLocal`): with gear.h's `gameLocal` negation (what a Sam double's copy gets) the baby stood mirrored through the
+pod's helper, 320 mm from the porter's own; with the offset as it is, 0 mm. The same negation on a Sam double would put its
+baby outside the pod the same way (not changed here; see docs/design/character-choice.md stage 7).
