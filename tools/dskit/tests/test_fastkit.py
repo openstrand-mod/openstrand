@@ -291,6 +291,18 @@ class WarmLock(unittest.TestCase):
         os.close(use)
 
 
+class AllShown(unittest.TestCase):
+    def test_a_player_drawn_as_a_character_counts_as_shown(self):
+        import group_live
+        sams = 'OTHERS near 1 connected 1 bodies made 1 shown 1\n'
+        self.assertTrue(group_live.all_shown(sams))
+        hidden = 'OTHERS near 1 connected 1 bodies made 1 shown 0\n'
+        self.assertFalse(group_live.all_shown(hidden))
+        self.assertFalse(group_live.all_shown(hidden + 'CHARACTER wanted 1 budget 1 bodies 1 shown 0\n'))
+        self.assertTrue(group_live.all_shown(hidden + 'CHARACTER wanted 1 budget 1 bodies 1 shown 1\n'))
+        self.assertFalse(group_live.all_shown('OTHERS near 0 connected 0 bodies made 0 shown 0\nCHARACTER wanted 1 budget 1 bodies 1 shown 1\n'))
+
+
 class WarmPlan(unittest.TestCase):
     def need(self, name, **kw):
         n = dict(name=name, baseline=['ep3-28h'], server_args=[], rankings=False, before_launch=False, launch=True,
