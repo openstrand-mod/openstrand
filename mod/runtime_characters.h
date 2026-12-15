@@ -7,6 +7,7 @@
 #include "skeleton.h"
 #include "character_rules.h"
 #include "charplan.h"
+#include "runtime_chargear.h"
 #include <map>
 
 namespace mod_runtime {
@@ -17,6 +18,7 @@ struct Runtime::CharactersState {
     std::unique_ptr<mod::charbody::Bodies> bodies;bool tried=false;uint64_t porter=0;
     mod::charplan::Planner planner;                             // who is drawn as what: pick, debounce, budget, event and world rules (charplan.h)
     uint8_t forcedAll=0;std::map<uint64_t,uint8_t> forced;      // puppet.character: the lab forces a character (0: none)
+    CharGearState gear;                                         // gear on the character bodies (runtime_chargear.h, stage 7)
     std::array<size_t,4> noted{{~size_t(0),0,0,0}};uint64_t notedAt=0;
     // Poses on the bodies (charpose.h, stage 4b): which bodies are in the animate hook, and each shown body's fade and last pose.
     std::unique_ptr<mod::charpose::Poser> poser;

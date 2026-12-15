@@ -7,7 +7,7 @@ comes from. OpenStrand's own code is under the [MIT licence](LICENSE).
 
 [Stranded Together](https://github.com/TrollTaylor/stranded-together) is a DEATH STRANDING co-op mod by TrollTaylor. Its
 author gave permission to reuse their work in OpenStrand. Thank you. The repository has no licence file, so this page is
-the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5, or `781ee2a`, release v1.0.9). Their
+the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5, `781ee2a`, release v1.0.9, or `89858fc`, a later commit). Their
 launcher says it builds on [Diamond Dogs Together](https://github.com/TrollTaylor/diamond-dogs-together), a co-op mod for
 another game by the same author; the launcher items marked "launcher core" below come from those parts.
 
@@ -80,6 +80,7 @@ server authority and any number of players unless the row says otherwise.
 | design and reverse engineering: spawn an entity by virtual path and GUID at streaming priority zero | `native/mod/real_body.cpp@937adbe` (`BeginByPathGuid`) | [Spawn by resource path and GUID](mod/README.md#spawn-by-resource-path-and-guid) |
 | data: the character table (86 rows: ids, keys, labels, resource paths, GUIDs, flags) and which characters draw outside their cutscene | `native/mod/body_table.{hpp,cpp}`, `docs/real-partner-body.md`, `docs/game-data-index.md@781ee2a` | [`common/characters.cpp`](common/characters.cpp) |
 | research, design, code: the body fitting (the latch of the body's own pose, pelvis and leg ratios, the 8 percent rule, recorded ratios for the first 16 characters) | `native/mod/real_body.cpp`, `body_fit.hpp@781ee2a` | [`mod/charfit.h`](mod/charfit.h) |
+| design: gear on a character body follows that body's joints (the idea and which pieces need it; OpenStrand hangs each copy on the joint by its name with Sam's helper offset, where theirs places it every frame) | `native/mod/partner_gear.{hpp,cpp}`, `real_body.cpp` (gear placement), `docs/real-partner-body.md` sections 12, 13, 26, 39 `@89858fc` | [`mod/chargear.h`](mod/chargear.h) |
 | research, code, design: the animate hook (a hook on the game's model animation that runs the original, then writes the pose; its byte checks, pose layout and forced update) | `native/mod/real_body.cpp@781ee2a` | [`mod/charpose.cpp`](mod/charpose.cpp), [`mod/skeleton.h`](mod/skeleton.h) |
 | design, code, research: a player's own look kept across a start from another player's save (the accessory list and outfit bytes of the inventory, the remembered look per player, the restore once the world has settled with rounds and held fields, accessories the save does not list never forced) | `native/mod/guest_cosmetics.cpp`, `guest_cosmetics.hpp`, `cosmetics_rules.hpp@781ee2a` | [`mod/ownlook.h`](mod/ownlook.h), [`mod/ownlook.cpp`](mod/ownlook.cpp), [`mod/ownlook_test.cpp`](mod/ownlook_test.cpp) |
 

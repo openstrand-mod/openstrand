@@ -62,6 +62,8 @@ std::optional<Mat44> helperOffset(const Node& reference,const Node& piece);
 // offset as helperOffset gives it, a copy sat at the porter's baby offset negated (all three axes, at four yaws), so the setter applies the
 // local translation with the opposite sign; the rotation part is given as it is.
 Mat44 gameLocal(const Mat44& offset);
+// A piece with its own offset (gameLocal) on a copy hung on a joint by a Place's matrix: the matrix the setter is given.
+Mat44 jointLocal(const Mat44& offset,const Mat44& joint);
 // The porter's boots entity (live 2026-11-28, build 13300582): a plain Entity made by the porter's inventory component
 // (DSPlayerInventoryComponent at porter+54c8, vtable 3d81a88) at inv+4d80, a direct child of the porter with NO helper
 // mover; the component of the boots (vtable 3d831f0) is at inv+4d88 and its owner (+48) is that entity. The porter's
@@ -88,6 +90,11 @@ struct Piece {
     std::optional<Mat44> local;   // where the source stands in its helper's frame (a customized mover): given to the copy's plain mover; not part of the identity
     bool operator==(const Piece& o) const {return source==o.source&&parent==o.parent&&helper==o.helper;}
 };
+// Where a piece hangs on a body whose model is not Sam's (a character body, chargear.h): the name the attach call is given and,
+// for a joint, the matrix the copy's mover takes as it is (it puts the piece where Sam's helper would hold it). Nothing: the
+// piece is not made on that body.
+struct Place {std::string at;std::optional<Mat44> local;};
+using Places=std::function<std::optional<Place>(const std::string& helper)>;
 // The pieces worth copying: the porter's direct children that are visible, a plain gear entity or the backpack, and
 // attached to a named helper. Nested gear is not copied: a piece made from its resource brings the resource's own
 // children (the backpack brings pouches, a rain cover and a cylinder), so copying the porter's nested pieces as well
@@ -99,6 +106,7 @@ struct Api {
     std::function<void(uint64_t entity,uint64_t parent,const std::string& helper)> attach;
     std::function<void(uint64_t entity,bool)> visible;
     std::function<void(uint64_t entity,const Mat44&)> localMatrix;                   // the entity's plain helper mover gets this local matrix (empty: not placed)
+    std::function<void(uint64_t entity,const Mat44&)> rawLocal;                      // the same setter, given the matrix as it is (a Place's joint matrix)
     std::function<void(uint64_t entity)> remove;                                     // the game's queued removal
     std::function<bool(uint64_t entity)> alive;                                      // still the entity we made
     // The planned source is still one of the porter's own gear entities (empty: always). The game replaces the porter's
@@ -164,6 +172,9 @@ public:
     // While held nothing is read from the porter and no copy is made (a game event is on or only just over: the
     // porter's gear is being replaced). Copies that exist stay and keep following the body's visibility.
     void hold(bool on){hold_=on;}
+    // Where pieces hang on this body (empty: at Sam's helper names, as on a Sam body). Taken by every copy made from now on.
+    void places(Places p){places_=std::move(p);}
+    uint64_t body() const {return body_;}
     void stop(){clear();stopped_=true;}
     void start(){stopped_=false;}
     size_t made() const;
@@ -175,8 +186,8 @@ public:
         for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(pieces_[i].parent<0&&pieces_[i].helper==helper)return made_[i].entity;
         return 0;}
 private:
-    struct Made {uint64_t entity=0;bool shown=false;std::optional<Mat44> local;};
-    Api api_;std::function<void(const std::string&)> log_;
+    struct Made {uint64_t entity=0;bool shown=false;std::optional<Mat44> local,joint;};   // joint: the Place's matrix it hangs by
+    Api api_;std::function<void(const std::string&)> log_;Places places_;std::set<std::string> unplaced_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
     uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false,hold_=false,replan_=false;
     std::vector<Piece> candidate_;unsigned stable_=0,ticks_=0;
@@ -268,7 +279,7 @@ private:
 // The porter's subtree is read through `nodes`. Key 0 reads it anew for every look, as the single Mirror did; all other
 // keys share one reading, taken again when it is ReadEvery ticks old, so thirty bodies cost one read a second and not
 // thirty. A mirror looks every Mirror::CheckEvery ticks, so two looks of one mirror never see the same reading.
-struct Wearer {uint64_t key=0,body=0;std::optional<WornSet> worn;bool local=false;};
+struct Wearer {uint64_t key=0,body=0;std::optional<WornSet> worn;bool local=false;Places places;};   // places: a character body's (chargear.h)
 struct Site {bool shown=false;puppet::Transform at;};
 class Mirrors {
 public:
@@ -283,6 +294,9 @@ public:
     // That key's copies removed now and its mirror dropped. world: the porter entity now (0: none); copies of another
     // world are forgotten, never touched.
     void remove(uint64_t key,uint64_t world);
+    // The copies on that body removed now (its entity is about to go: a character body taken away), whoever wears them; the
+    // mirror stays and makes them again on the next body it is given. world: the porter entity now.
+    void removeBody(uint64_t body,uint64_t world);
     void clear();                    // every key's copies removed, whatever the world: only for tests and shutdown paths that know it is the same world
     std::vector<uint64_t> keys() const {std::vector<uint64_t> k;for(auto& [key,m]:mirrors_)k.push_back(key);return k;}
     // Where a weapon in a set hangs (planFor): "" off, a helper name, or WeaponHolster. Taken at the next look of each

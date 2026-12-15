@@ -69,6 +69,14 @@ void clearOfferedOverride();
 // the rest as written). False on a malformed string.
 bool parseGuid(const char* text, std::uint8_t (&out)[16]);
 
+// ---- gear on a character body (stage 7, mod/chargear.h): Sam's gear hangs on the body's joints at Sam's helper offsets; a
+// body whose proportions put it off gets a row here. A body without a row takes Sam's offsets as they are.
+struct GearFit {
+    float scale = 1.0f;                 // Sam's helper offsets from their joints, scaled by this
+    float offset[3] = {0.f, 0.f, 0.f};  // then moved by this (metres, along the joint's own axes)
+};
+GearFit gearFitFor(std::uint8_t id);
+
 // ---- the server rule `characters`: all | recommended | sam | a comma list of keys
 struct Rule {
     enum class Kind : std::uint8_t { All, Recommended, SamOnly, List };

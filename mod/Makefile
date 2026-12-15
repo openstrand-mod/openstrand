@@ -2361,6 +2361,21 @@ charpose-test: build/charpose-test
 .PHONY: charpose-test
 test: charpose-test
 
+# Gear on character bodies (chargear.h, docs/design/character-choice.md stage 7): where each of Sam's gear pieces hangs on a
+# character body (its own helper, Sam's joint with Sam's matrix, or nowhere), the model read, which body wears the gear, and
+# gear.h's mirrors following the body that is shown.
+SRC += chargear.cpp mod_runtime_chargear.cpp
+HEADERS += chargear.h runtime_chargear.h
+CHARGEAR_SRC = chargear_test.cpp chargear.cpp gear.cpp ../common/characters.cpp puppet.cpp pose.cpp discovery.cpp
+CHARGEAR_MUTANTS = CHARGEAR_READ_UNCHECKED CHARGEAR_FIT_IGNORED CHARGEAR_OWN_ANY CHARGEAR_JOINT_INDEX CHARGEAR_NO_LOCAL CHARGEAR_SAM_WHILE_SHOWN CHARGEAR_LOADING_SAM CHAR_GEAR_FIT_IGNORED GEAR_PLACE_MISSING_MADE GEAR_PLACE_IGNORED GEAR_BODY_KEPT
+build/chargear-test: $(CHARGEAR_SRC) chargear.h gear.h ../common/characters.h puppet.h discovery.h gamelayout.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(CHARGEAR_SRC) -o $@
+chargear-test: build/chargear-test
+	./build/chargear-test
+	python3 -B mutants.py --sources "$(CHARGEAR_SRC)" --prefix build/mutant-chargear- $(CHARGEAR_MUTANTS) && echo KILLED $(words $(CHARGEAR_MUTANTS)) character gear mutants
+.PHONY: chargear-test
+test: chargear-test
+
 # Pure BT identity, perception arbitration and ACT section 7. No runtime binding.
 BT_IDENTITY_SRC = bt_identity_test.cpp bt_identity.cpp
 BT_IDENTITY_MUTANTS = BT_ID_TRUNCATE BT_ID_REVISION BT_ID_COLLISION BT_ID_ABSENT_DEAD BT_ID_KEY BT_ID_VALID BT_ID_PEER
