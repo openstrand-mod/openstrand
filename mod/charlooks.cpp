@@ -275,6 +275,14 @@ double tagHeight(const characters::Fit& fit,std::optional<double> headZ){
     if(headZ)return *headZ+OverHead;
 #endif
     return SamTag+fit.tag_height_mm/1000.0;}
+void HeadHeight::feed(std::optional<double> z){
+    if(!z||!std::isfinite(*z)||*z<HeadMin||*z>HeadMax)return;
+#ifndef MUTANT_CHARLOOKS_HEAD_LATEST
+    if(!z_||*z>*z_)z_=z;
+#else
+    z_=z;
+#endif
+}
 std::optional<double> readHeadZ(const discovery::Sampler& s,uint64_t entity){
     namespace sm=game::SkinnedModel;
     uint64_t model=0,v=0,owner=0,matrices=0;int32_t k=0;

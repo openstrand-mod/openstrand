@@ -11,6 +11,7 @@
 #include "commands.h"
 #include "gamelayout.h"
 #include "gear.h"
+#include <algorithm>
 #include <cstdio>
 #include <sstream>
 namespace mod_runtime {
@@ -186,9 +187,16 @@ void Runtime::tickCharLooksDress(bool away,uint64_t now){
         std::vector<uint64_t> cover;
         if(p->second.hideCap&&heads.cap)cover.push_back(heads.cap);
         if(p->second.hideGlasses)for(uint64_t g:heads.glasses)if(g)cover.push_back(g);
+        // A body that covers the whole head: whatever hangs on Sam's head helper goes too (its accessory tag need not be read).
+        const uint64_t onHead=p->second.hideCap&&p->second.hideGlasses&&gears?gears->copyAt(player,"HLP_Head"):0;
+        if(onHead&&std::find(cover.begin(),cover.end(),onHead)==cover.end())cover.push_back(onHead);
+        if(st.headsTold.insert(body).second)
+            note(("CHARLOOKS player "+std::to_string(player)+"'s head items on the covered body: cap "+hex(heads.cap)+", glasses "+hex(heads.glasses[0])+" "+hex(heads.glasses[1])+", on the head helper "+hex(onHead)+"\n").c_str());
         for(uint64_t copy:cover){
             uint64_t parent=0,flags=0;
-            if(!rd(*sampler,copy+mod::game::Entity::Parent,parent)||parent!=body||!sampler->read(copy+mod::gear::Flags,&flags,8))continue;
+            if(!rd(*sampler,copy+mod::game::Entity::Parent,parent)||parent!=body||!sampler->read(copy+mod::gear::Flags,&flags,8)){
+                if(st.headsTold.insert(copy).second)note(("CHARLOOKS head item "+hex(copy)+" left: its parent "+hex(parent)+" is not the body\n").c_str());
+                continue;}
             keep.insert(copy);
             if(flags&mod::gear::FlagVisible){
                 setVisible(copy,false);
@@ -231,7 +239,8 @@ double Runtime::charTagLift(uint64_t body){
     if(!config.characterLooks||!sampler||id==st.idOf.end())return mod::charlooks::SamTag;
     auto& h=st.heads[body];
     const uint64_t now=mod::nowMs();
-    if(!h.at||now-h.at>=2000){h.at=now?now:1;if(auto z=mod::charlooks::readHeadZ(*sampler,body))h.z=z;}
+    // The tallest plausible head seen on this body (a crouch or a fresh, unposed body reads lower): the tag stays put.
+    if(!h.at||now-h.at>=2000){h.at=now?now:1;h.height.feed(mod::charlooks::readHeadZ(*sampler,body));h.z=h.height.z();}
     const auto fit=characters::fitFor(id->second);
     const double lift=mod::charlooks::tagHeight(fit,h.z);
     if(!h.told&&h.z){h.told=true;char b[160];

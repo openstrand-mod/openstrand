@@ -153,6 +153,14 @@ private:
 constexpr double SamTag=2.1,OverHead=0.4,HeadMin=0.8,HeadMax=2.6;
 constexpr unsigned HeadJoint=31;   // JNT_C_B_008_Head in Sam's order (every offered body has it there)
 double tagHeight(const characters::Fit&,std::optional<double> headZ);
+// The tallest plausible head seen on one body: a crouch, a fall or a body not posed yet reads lower, the tag stays put.
+class HeadHeight {
+public:
+    void feed(std::optional<double> z);
+    std::optional<double> z() const {return z_;}
+private:
+    std::optional<double> z_;
+};
 // The head joint's height in the entity's model space (its newest model matrices); nothing: unreadable or not finite.
 std::optional<double> readHeadZ(const discovery::Sampler&,uint64_t entity);
 

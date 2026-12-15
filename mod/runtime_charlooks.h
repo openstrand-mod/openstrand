@@ -31,8 +31,8 @@ struct Runtime::CharLooksState {
     struct Posed {uint64_t model=0,bodyModel=0;float ratio=0;bool latched=false;};
     std::map<uint64_t,Posed> posed;std::map<uint64_t,uint64_t> carrierOf;   // carrier entity -> its hook registration; player -> posed carrier
     // Head items we hid on covered bodies (copy -> body), and the head heights of the tags (body -> height, read time).
-    std::map<uint64_t,uint64_t> hidden;
-    struct Head {std::optional<double> z;uint64_t at=0;bool told=false;};
+    std::map<uint64_t,uint64_t> hidden;std::set<uint64_t> headsTold;   // headsTold: bodies and copies whose head items were said once
+    struct Head {mod::charlooks::HeadHeight height;std::optional<double> z;uint64_t at=0;bool told=false;};
     std::map<uint64_t,Head> heads;
 };
 #ifndef _WIN32
