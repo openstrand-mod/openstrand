@@ -519,8 +519,19 @@ std::string installDir(const std::string& acf) {
     if(!d||d->value.empty()||d->value.find_first_of("/\\:")!=std::string::npos||d->value==".."||d->value==".")return {};
     return d->value;
 }
+namespace {std::string samePath(const fs::path& p){auto s=p.generic_u8string();while(s.size()>1&&s.back()=='/')s.pop_back();return lower(s);}}
+fs::path steamStartsElsewhere(const fs::path& game,const std::vector<fs::path>& manifestGames,const fs::path& uninstallEntry) {
+#ifndef MUTANT_INSTALL_UNINSTALL_ENTRY_ONLY
+    if(!manifestGames.empty()) {
+        for(auto& m:manifestGames)if(samePath(m)==samePath(game))return {};
+        return manifestGames.front();
+    }
+#endif
+    if(uninstallEntry.empty()||samePath(uninstallEntry)==samePath(game))return {};
+    return uninstallEntry;
+}
 std::vector<fs::path> findGames(const std::vector<fs::path>& steamRoots,const std::vector<fs::path>& extra) {
-    auto same=[](const fs::path& p){auto s=p.generic_u8string();while(s.size()>1&&s.back()=='/')s.pop_back();return lower(s);};
+    auto same=samePath;
     auto native=[](std::string s){
 #ifdef _WIN32
         for(auto& c:s)if(c=='/')c='\\';

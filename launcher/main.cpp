@@ -2776,7 +2776,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         // launcher.ini is UTF-8 (writeSettings): read as such, not through GetPrivateProfileStringW, which reads a file
         // without a byte-order mark in the ANSI code page (a game folder in D:\Spiele\Ä came back as D:\Spiele\Ã„).
         auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception& e){launcher::logSwallow(std::string("launcher.ini: reading ")+utf8(key),e);return std::wstring(fallback);}};
-        player=read(L"name",L"Porter");gameFolder=read(L"game",steamGame().c_str());
+        player=read(L"name",L"Porter");gameFolder=read(L"game",steamInstalledGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         hostSet=pf::hostSettings(readIni());

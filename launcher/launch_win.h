@@ -1,5 +1,6 @@
 #pragma once
 #include "core.h"
+#include "install.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -29,6 +30,8 @@ inline std::vector<fs::path> steamRoots() {
     return {steamRoot(),registryPath(HKEY_LOCAL_MACHINE,L"Software\\WOW6432Node\\Valve\\Steam",L"InstallPath"),registryPath(HKEY_LOCAL_MACHINE,L"Software\\Valve\\Steam",L"InstallPath")};
 }
 inline fs::path steamGame() {return registryPath(HKEY_LOCAL_MACHINE,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 1850570",L"InstallLocation");}
+// The folder Steam starts the game from (its libraries' appmanifest, else its uninstall entry): the default game folder.
+inline fs::path steamInstalledGame() {auto found=install::findGames(steamRoots(),{steamGame()});return found.empty()?steamGame():found.front();}
 inline bool equalPath(const fs::path& a,const fs::path& b) {return redirect::canonical(a.wstring())==redirect::canonical(b.wstring())&&!redirect::canonical(a.wstring()).empty();}
 // any: every ds.exe counts (the Steam path: Steam starts nothing while it counts the app as running, whatever copy).
 inline bool gameRunning(const fs::path& game,bool any=false) {
@@ -88,7 +91,10 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     // Steam starts nothing while any copy of the app runs ("WaitingPrevProcess"), so the Steam path refuses them all.
     if(!o.direct&&gameRunning(o.game,true))throw std::runtime_error("Death Stranding is already running (another copy). Close it first: Steam will not start a second one.");
     if(fileHash(exe)!=mod::discovery::PinnedHash)throw std::runtime_error("This game build is unsupported. Use Steam Director's Cut build 13300582.");
-    if(!o.direct&&!equalPath(o.game,steamGame()))throw std::runtime_error("Steam is registered to another game folder, or its install path is unavailable. Select the registered Steam install in Settings. Test copies require --dev-direct.");
+    // Steam starts the copy it has installed: another folder would start without OpenStrand. A Steam that names no
+    // folder (registry unreadable) is not a reason to refuse: the start is tried.
+    if(!o.direct)if(auto steam=install::steamStartsElsewhere(o.game,install::findGames(steamRoots(),{}),steamGame());!steam.empty())
+        throw std::runtime_error("Steam starts Death Stranding from "+pathText(steam)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose Steam's folder in Settings and install OpenStrand there.");
     if(!fs::is_regular_file(o.data/"redirect-data/mod/mod.dll"))throw std::runtime_error("OpenStrand is missing. Install or repair the package first.");
     // Solo is isolated too: no server, no peer. Ordinary Steam starts remain pass-through.
     auto values=launchValues(o,s);

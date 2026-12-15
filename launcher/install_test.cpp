@@ -261,6 +261,15 @@ int main(int argc,char** argv) {
         require_exit_msg(found.size()==1&&found[0]==lib3/"steamapps"/"common"/"Death Stranding Custom","the game in the third library, by its appmanifest, once");
         require_exit_msg(findGames({steam},{}).size()==1,"found through the appmanifest alone");
         require_exit_msg(findGames({root/"no steam"},{}).empty(),"no Steam: nothing found");
+        // Steam starts the copy its appmanifest names; its uninstall entry (missing for some libraries, stale after a move)
+        // is asked only without one; a Steam that names no folder is not a reason to refuse.
+        auto manifest=lib3/"steamapps"/"common"/"Death Stranding Custom",other=root/"W"/"SteamLibrary"/"steamapps"/"common"/"DS";
+        require_exit_msg(steamStartsElsewhere(manifest,{manifest},{}).empty(),"the appmanifest's folder, no uninstall entry: Steam starts it");
+        require_exit_msg(steamStartsElsewhere(manifest,{manifest},other).empty(),"the appmanifest's folder wins over a stale uninstall entry");
+        require_exit_msg(steamStartsElsewhere(fs::u8path([](std::string t){for(auto& c:t)c=char(std::toupper(static_cast<unsigned char>(c)));return t;}(manifest.generic_u8string())+"/"),{manifest},{}).empty(),"letter case and a trailing slash do not matter");
+        require_exit_msg(steamStartsElsewhere(other,{manifest},other)==manifest,"another folder than the appmanifest's: Steam's folder is named");
+        require_exit_msg(steamStartsElsewhere(other,{},other).empty()&&steamStartsElsewhere(manifest,{},other)==other,"no appmanifest: the uninstall entry decides");
+        require_exit_msg(steamStartsElsewhere(other,{},{}).empty(),"Steam names no folder: the start is tried");
     }
     std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, the data folder and install under the earlier name, Steam libraries\n";
 }

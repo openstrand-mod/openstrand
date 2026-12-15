@@ -93,6 +93,10 @@ Removed uninstall(const Layout&,const std::function<bool()>& running);
 std::vector<std::string> libraryFolders(const std::string& vdf);
 std::string installDir(const std::string& acf);
 std::vector<fs::path> findGames(const std::vector<fs::path>& steamRoots,const std::vector<fs::path>& extra);
+// The folder Steam starts the game from when it is not `game`: the libraries' appmanifest names it (Steam's uninstall
+// entry is missing for some libraries and keeps an old folder after a move, so it is asked only when no appmanifest
+// names one). Empty when Steam starts `game`, or when Steam names no folder at all (the start is tried, not refused).
+fs::path steamStartsElsewhere(const fs::path& game,const std::vector<fs::path>& manifestGames,const fs::path& uninstallEntry);
 std::string sha256File(const fs::path&);
 
 // The data folder under its earlier name, %LOCALAPPDATA%\DeathStrandingCoop (co-op saves, settings, player key, logs,
