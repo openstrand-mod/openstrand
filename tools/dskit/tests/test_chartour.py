@@ -95,6 +95,17 @@ class Parse(unittest.TestCase):
         self.assertEqual((f['latch'], f['latch_ratio'], f['poses_written'], f['poses_refused'], f['poses_published']), ('ok', 0.975166, 469, 0, 478))
         self.assertTrue(f['removed']); self.assertIsNone(f['refused'])
 
+    def test_gear_on_the_body_is_read_until_it_is_removed(self):
+        gear = ('GEAR player 202 removed 7 pieces\nGEAR player 202 HLP_Hcuf: this body has no place for it (not drawn)\n'
+                'GEAR player 202 6 pieces on the body\n'
+                "GEARFIT player 202 HLP_Backpack on JNT_C_B_004_Spine (the joint): this porter's 0,22,-141 mm, the copy 0,22,-141 mm, off 0 mm\n"
+                "GEARFIT player 202 HLP_Bbp on JNT_C_B_005_Spine (the joint): this porter's 5,43,232 mm, the copy 5,43,250 mm, off 18 mm\n")
+        after = 'GEAR player 202 7 pieces on the body\nGEARFIT player 202 HLP_Bbp on X (the joint): this porter\'s 0,0,0 mm, the copy 0,0,0 mm, off 99 mm\n'
+        f = chartour.parse(OK.format(k='fragile') + gear + REMOVED.format(k='fragile') + after, 'fragile')
+        self.assertEqual((f['gear_pieces'], f['gear_unplaced'], f['gear_checks'], f['gear_off_mm']), (6, ['HLP_Hcuf'], 2, 18.0))
+        f = chartour.parse(OK.format(k='fragile'), 'fragile')
+        self.assertEqual((f['gear_pieces'], f['gear_unplaced'], f['gear_checks'], f['gear_off_mm']), (None, [], 0, None))
+
     def test_lines_of_another_key_are_not_taken(self):
         self.assertIsNone(chartour.parse(OK.format(k='cliff'), 'cliff_fbk')['validation'])
 
@@ -148,7 +159,7 @@ class TourRuns(unittest.TestCase):
         self.assertEqual([r['key'] for r in data['records']], ['a', 'b']); self.assertEqual(data['summary'], '2 bodies: 1 ok, 1 refused')
         md = (Path(self.tmp) / 'r.md').read_text().splitlines()
         self.assertIn('verdict', md[0])
-        self.assertIn('| a | A | 242 | ok | 77 | y | 2 | 0 | +14.8 | 0.9752 | 469 | 0 | ok |', md[2])
+        self.assertIn('| a | A | 242 | ok | 77 | y | 2 | 0 | +14.8 | 0.9752 | 469 | 0 |  |  | ok |', md[2])
         self.assertIn('| b | B | 300 | refused | 61 | n | 0 | 3 |', md[3])
 
     def test_resume_keeps_the_rows_of_the_earlier_run_in_table_order(self):
