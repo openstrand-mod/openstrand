@@ -3,14 +3,44 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.4.1 (2026-12-16, alpha)
+
+A fix release for problems two testers hit on v0.4.0 when one hosted and the other joined. Checked with game-free tests
+and the regular live regressions; the fixes themselves were not yet seen in a tester's game.
 
 ### Fixed
 
+- **"Steam is registered to another game folder" when the game is in another Steam library** (for example a
+  `SteamLibrary` folder on another drive): the launcher read Steam's folder from one registry entry, which some
+  libraries do not have or which keeps an old folder after a move. Steam's folder is now the one its library lists
+  (`appmanifest`), the registry entry is asked only without one, and a Steam that names no folder no longer stops the
+  start. When the folders really differ, the message names Steam's folder. It no longer suggests a test-copy switch:
+  a game started that way can start without OpenStrand.
+- **The host was told "The server does not know this group's key"** after the launcher's settings were made again (a
+  new invite): an older group server of the same install still held the port with the old key. The host's launcher now
+  stops its own older server once, starts one with the current key and asks again; something else on that port is
+  named as such.
+- **A friend joining again was refused with "A set of saves is already stored where the active one has to go"**: a
+  stored copy of those saves from before blocked the switch. It is now moved whole to `playthroughs\kept\` and the
+  join goes on; nothing is deleted.
 - **Crash while showing another player's gear colours (`others_gearlooks_apply`):** a game could crash when another
   player's gear piece was a different model from the copy drawn for it (a tester's crash, 2026-12-15). A colour or level
   meant for a part of their piece that the drawn copy does not have is now left out (and logged once) instead of being
   passed to the game. Checked with game-free tests only.
+- **The game crashed at the start with a frame limiter or overlay installed as another Steam app:** such a tool's
+  `dxgi.dll` in the game folder loads its other file from its own Steam app folder, OpenStrand refused it, and the tool
+  brought the game down. Files inside another Steam app's folder (`steamapps\common\<app>\`) of the game's Steam
+  library or Steam's own now load like the game's.
+- **A crash inside the game's own crash handler** (the stack ran out): the handler looked a function up through
+  OpenStrand's hook that had just faulted. The hook now passes such a call straight through.
+- **"Cannot replace launcher configuration"** when another program (an antivirus, a sync tool) held the file for a
+  moment: the launcher waits and tries again, and if it still fails it names the file and the system's reason.
+
+### Changed
+
+- **The crash notice names the DLLs the game was refused** before it crashed, and how to allow one (`extra-modules.txt`).
+- **Diagnostics:** when another porter's carrier cannot be read, the log says which check failed, once per run of
+  failures.
 
 ## v0.4.0 (2026-12-14, alpha)
 
