@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+"""The two native writes behind the world's camp MULEs in group play, in two real games: the baggage gate's detour on the
+game's can-move check (`group_baggage_gate_apply`) and the hide of a corpse another game carries off (`group_corpse_apply`).
+Mod docs/reference/features/enemies.md "The baggage gate" and "Corpses".
+
+Usage: dskit smoke muleapply TAG [--dry|--plan] [--warm [--from STAGE]] [--soft|--strict].
+
+Two group-play copies on ep3-28h, the Lake Knot camp (MULEAPPLY_CAMP_AT, default 1370,216,150), `group_enemies`,
+`group_enemy_authority` (and the keys the launcher writes with it), both apply keys on in both copies, lab godmode.
+s0 stands by the camp's central MULE (MULEAPPLY_NEAR_M, 8 m), s1 on the far side (MULEAPPLY_FAR_M, 45 m from it): the camp is
+s0's game's, s1's game follows its MULEs as puppets.
+
+setup   both see each other; the gate says it is in (`BAGGAGE the can-move check is gated`) in both; the camp's MULEs listed in
+        s0's game (`wcargo mule near`); after the placing, s1's `worldmules` has a puppet row and s1's BAGGAGE line says
+        `puppets yes`, s0's says `puppets no` (s0 runs the camp itself).
+gate    s1 makes a crate (`puppet.cargo create`, Resins) and asks the game's own MULE take (`wcargo gather UUID INDEX`, the take
+        0x2acc050 reaches the check 0x2cd2390 through 0x2aa48e0 -> 0x2cd21d0 -> 0x2cd22c0) for the central MULE: the take is
+        refused (result `not taken`, the record still on the ground) and the gate's refused counter grew. Then s0 does the
+        same in its game (it holds no puppets): the record moves onto the MULE (location 2, carrier 8) and s0's refused counter
+        did not grow. s1 picks its crate up (E): the record is on the porter (location 2, carrier 1): the gate lets a porter's
+        own move through while puppets are held (optional: the pad may miss the crate). Both games' checks counters grew.
+corpse  s0 kills the nearest standing MULE (`mule 3`); within 30 s both games list that key dead (`muleat`). s0 is put 1.2 m
+        from the corpse facing it and picks it up (E, up to three tries: `tap E 200`, `key E 1200`, `key E 2500`): s0's MULEPOS
+        row says `rides`, s0 logs `CORPSE carried here`; s1 logs `CORPSE carried elsewhere: hide key K` within 20 s and its
+        MULEPOS row for the key says `hidden yes`. Pictures of s1 facing the corpse before and after (for the record). Then
+        s0 puts it down (E again, optional): s1 logs `CORPSE lying elsewhere: show` and `hidden no` (optional).
+end     both alive, no fault record, no `unavailable` line for the gate or the hide.
+
+Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (45),
+MULEAPPLY_GATE (on|off: the apply key in both copies; off is the mutant: the take is then not refused), MULEAPPLY_CORPSE
+(on|off: off is the mutant: nothing is hidden)."""
+from feature_smoke import entry
+import math
+import os
+import re
+import sys
+import time
+import traceback
+
+RESINS = 0x0782598d
+STAGE_NAMES = ('setup', 'gate', 'corpse', 'end')
+PICKUP = ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000']
+E_TRIES = ('tap E 200', 'key E 1200', 'key E 2500')
+ROW = re.compile(r'(WCARGO row=\w+[^\n]*)')
+PREFIX = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?'
+
+
+# ---- pure parts (tests/test_muleapply_smoke.py) -------------------------------------------------------------------------
+def fields(line):
+    out = {}
+    for word in str(line).split():
+        key, eq, value = word.partition('=')
+        if eq and key:
+            out.setdefault(key, value)
+    return out
+
+
+def number(text):
+    try:
+        return int(str(text), 0)
+    except (TypeError, ValueError):
+        return None
+
+
+def point(text):
+    try:
+        v = [float(p) for p in str(text).split(',')]
+    except ValueError:
+        return None
+    return v if len(v) == 3 and all(math.isfinite(p) for p in v) else None
+
+
+def metres(a, b):
+    return None if not a or not b else round(math.dist(a[:2], b[:2]), 2)
+
+
+def heading_deg(frm, to):
+    """puppet.ride place's heading (degrees, 0 = +x, 90 = +y) of a Sam at FROM facing TO."""
+    return round(math.degrees(math.atan2(to[1] - frm[1], to[0] - frm[0])) % 360.0, 1)
+
+
+def toward(at, frm, m):
+    """The point M metres from AT on the side FROM is (east when FROM is on top of AT)."""
+    dx, dy = (frm[0] - at[0], frm[1] - at[1]) if frm else (1.0, 0.0)
+    d = math.hypot(dx, dy)
+    if d < 1e-3:
+        dx, dy, d = 1.0, 0.0, 1.0
+    return [at[0] + dx / d * m, at[1] + dy / d * m, at[2]]
+
+
+def wcargo_rows(text, kind):
+    out = []
+    for m in ROW.finditer(text or ''):
+        f = fields(m.group(1))
+        if f.get('row') == kind:
+            f['_line'] = m.group(1)[:300]
+            out.append(f)
+    return out
+
+
+def mule_rows(text):
+    """`wcargo mule near R` rows: [{uuid, at, actor}]."""
+    return [dict(uuid=re.sub(r'[^0-9a-f]', '', f.get('uuid', '').lower()), at=point(f.get('at')), actor=number(f.get('actor')))
+            for f in wcargo_rows(text, 'mule') if f.get('uuid')]
+
+
+def census_records(text, hash_=None):
+    out = []
+    for f in wcargo_rows(text, 'rec'):
+        r = dict(index=number(f.get('i')), handle=number(f.get('handle')), loc=number(f.get('loc')), carrier=number(f.get('carrier')),
+                 hash=number(f.get('hash')), at=point(f.get('at')))
+        if r['handle'] and (hash_ is None or r['hash'] == hash_):
+            out.append(r)
+    return out
+
+
+def gather_result(text):
+    """The `WCARGO row=gather ... result=...` outcome of a take: 'taken', 'refused' (the take said no), 'other', or None."""
+    for m in re.finditer(r'WCARGO row=gather [^\n]*?native=(true|false) result=([^\n]*)', text or ''):
+        res = m.group(2)
+        if res.startswith('on the MULE'):
+            return 'taken'
+        if res.startswith('not taken'):
+            return 'refused'
+        return 'other'
+    if re.search(r'WCARGO row=gather [^\n]*refused:', text or ''):
+        return 'unavailable'
+    return None
+
+
+BAGGAGE_RX = re.compile(PREFIX + r'BAGGAGE checks (\d+) refused (\d+) unread (\d+) puppets (yes|no)', re.M)
+
+
+def baggage(text):
+    """The newest `BAGGAGE checks N refused N unread N puppets yes|no` line: dict(checks, refused, unread, puppets) or None."""
+    last = None
+    for m in BAGGAGE_RX.finditer(text or ''):
+        last = dict(checks=int(m.group(1)), refused=int(m.group(2)), unread=int(m.group(3)), puppets=m.group(4) == 'yes')
+    return last
+
+
+MULEPOS_RX = re.compile(PREFIX + r'MULEPOS test: key ([0-9a-fA-F]+) id ([0-9a-fA-F]+) lod (\d+) state (\d+) at (\S+) heading (\S+) ([0-9.]+) m'
+                        r'( rides)?(?: hidden (yes|no))?', re.M)
+
+
+def mulepos(text):
+    """`muleat N` rows of one answer: {key: dict(id, lod, state, at, m, rides, hidden)} (the last row of a key wins)."""
+    out = {}
+    for m in MULEPOS_RX.finditer(text or ''):
+        out[m.group(1).lower()] = dict(id=m.group(2).lower(), lod=int(m.group(3)), state=int(m.group(4)), at=point(m.group(5)),
+                                       m=float(m.group(7)), rides=bool(m.group(8)), hidden=None if m.group(9) is None else m.group(9) == 'yes')
+    return out
+
+
+def corpse_lines(text, key=None):
+    """The mod's `CORPSE ...` lines (of one key when given, hex without 0x)."""
+    rows = re.findall(PREFIX + r'(CORPSE [^\n]*)', text or '', re.M)
+    return [r for r in rows if key is None or re.search(r'key %s\b' % re.escape(key.lower()), r.lower())]
+
+
+def onoff(env, name, default='on'):
+    v = env.get(name, default)
+    if v not in ('on', 'off'):
+        raise SystemExit('%s: on or off' % name)
+    return v
+
+
+def settings(env=os.environ):
+    camp = point(env.get('MULEAPPLY_CAMP_AT', '1370,216,150'))
+    if not camp:
+        raise SystemExit('MULEAPPLY_CAMP_AT: X,Y,Z')
+    stages = [s.strip() for s in env.get('MULEAPPLY_STAGES', ','.join(STAGE_NAMES)).split(',') if s.strip()]
+    bad = [s for s in stages if s not in STAGE_NAMES]
+    if bad:
+        raise SystemExit('MULEAPPLY_STAGES: a comma list of %s' % ', '.join(STAGE_NAMES))
+    return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '45')),
+                gate=onoff(env, 'MULEAPPLY_GATE'), corpse=onoff(env, 'MULEAPPLY_CORPSE'))
+
+
+S = settings()
+entry('muleapply', __doc__, __file__, lambda: dict(stages=list(STAGE_NAMES), baseline='ep3-28h', camp_at=S['camp'], gate=S['gate'], corpse=S['corpse']))
+
+from group_live import Live, until
+
+live = Live('muleapply', sys.argv[1], 48106)
+runtime, mods, originals = live.runtime, live.mods, live.originals
+check, report, ds, log = live.check, live.report, live.ds, live.log
+OBS = report.setdefault('observations', {})
+report['settings'] = dict(S)
+state = dict(anchor=None, mark=None)
+
+
+def configure(c, slot):
+    c.update(group_enemies=True, group_enemy_authority=True, group_enemy_restrain=True, group_enemy_perceive_apply=True,
+             group_enemy_perceive_pick_apply=True, lab_godmode=True, group_corpses=True, group_baggage_gate=True,
+             group_baggage_gate_apply=S['gate'] == 'on', group_corpse_apply=S['corpse'] == 'on')
+
+
+def ask(slot, file, words, end, secs=30):
+    mark = len(log(slot))
+    ds(slot, 'cmd', file, *[str(w) for w in words])
+    got = until(lambda: re.search(end, log(slot)[mark:], re.M), secs, .5)
+    return log(slot)[mark:], bool(got)
+
+
+def mules(slot, radius=400):
+    text, ok = ask(slot, 'puppet.cargo', ['wcargo', 'mule', 'near', radius], r'WCARGO (?:row=end mules=|refused)')
+    return mule_rows(text) if ok else []
+
+
+def census(slot):
+    text, ok = ask(slot, 'puppet.cargo', ['wcargo', 'census', 'used'], r'WCARGO (?:row=end mode=|refused)', 60)
+    return census_records(text, RESINS) if ok else None
+
+
+def muleat(slot, n=12):
+    mark = len(log(slot))
+    ds(slot, 'cmd', 'puppet.cargo', 'muleat', str(n))
+    until(lambda: re.search(r'MULEPOS test: \d+ MULEs', log(slot)[mark:]), 15, .5)
+    time.sleep(1)
+    return mulepos(log(slot)[mark:])
+
+
+def worldmules(slot):
+    mark = len(log(slot)); ds(slot, 'cmd', 'puppet.cargo', 'worldmules'); time.sleep(3)
+    return [l.strip()[:220] for l in re.findall(PREFIX + r'(WORLDMULE[^\n]*)', log(slot)[mark:], re.M)][:30]
+
+
+def goto(slot, p, tries=3):
+    for _ in range(tries):
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.ride', 'goto', '%.1f' % p[0], '%.1f' % p[1], '%.1f' % p[2])
+        got = until(lambda: re.search(r'RIDE goto (done|refused|unavailable)', log(slot)[mark:]), 45, .5)
+        if got and got.group(1) == 'done':
+            return True
+        ds(slot, 'pad', 'tap C 150'); time.sleep(5)
+    return False
+
+
+def place(slot, p, heading=0.0):
+    ds(slot, 'cmd', 'puppet.ride', 'place', '%.2f' % p[0], '%.2f' % p[1], '%.2f' % p[2], '%g' % heading)
+
+
+def baggage_now(slot, since=0):
+    return baggage(log(slot)[since:])
+
+
+def new_crate(slot, before):
+    """Make a Resins crate behind SLOT's porter; its census row (index, handle, loc) or None."""
+    mark = len(log(slot))
+    ds(slot, 'cmd', 'puppet.cargo', 'create', str(RESINS))
+    if not until(lambda: 'CARGO create id=' in log(slot)[mark:], 20):
+        return None
+    time.sleep(4)
+    now = census(slot) or []
+    new = [r for r in now if r['handle'] not in before]
+    return new[0] if len(new) == 1 else None
+
+
+def record(slot, handle):
+    for r in census(slot) or []:
+        if r['handle'] == handle:
+            return r
+    return None
+
+
+# -- stages ----------------------------------------------------------------------------------------------------------
+def stage_setup():
+    check('both_see_each_other', bool(until(lambda: all(re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(s)) for s in (0, 1)), 90)))
+    for s in (0, 1):
+        ds(s, 'cmd', 'puppet.cargo', 'godmode', 'on')
+    camp = S['camp']
+    live.require('s0_at_camp', goto(0, [camp[0] - 30, camp[1], camp[2]]))
+    live.require('s1_near_camp', goto(1, [camp[0] - 80, camp[1], camp[2]]))
+    time.sleep(20)
+    ms = mules(0)
+    OBS['mules_s0'] = [dict(uuid=m['uuid'], at=m['at'], from_camp=metres(m['at'], camp)) for m in ms][:30]
+    near = sorted((m for m in ms if m['at']), key=lambda m: metres(m['at'], camp) or 1e9)
+    live.require('camp_has_a_mule_within_60m', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= 60)
+    state['anchor'] = a = near[0]
+    s0_at = toward(a['at'], [camp[0] - 30, camp[1]], S['near'])
+    s1_at = toward(a['at'], [camp[0] + 30, camp[1]], S['far'])
+    live.require('s0_by_the_mule', goto(0, s0_at))
+    live.require('s1_far_side', goto(1, s1_at))
+    if S['gate'] == 'on':
+        check('gate_in_both', bool(until(lambda: all('BAGGAGE the can-move check is gated' in log(s) for s in (0, 1)), 60)))
+    wm = {}
+    def roles():
+        wm[0], wm[1] = worldmules(0), worldmules(1)
+        return any('puppet yes' in l for l in wm[1]) and any('mine yes' in l for l in wm[0])
+    got = until(roles, 60, 3)
+    OBS['worldmules'] = {'s0': wm.get(0), 's1': wm.get(1)}
+    live.require('s1_follows_puppets_s0_runs_the_camp', bool(got))
+    if S['gate'] == 'on':
+        b = {}
+        def held():
+            b[0], b[1] = baggage_now(0), baggage_now(1)
+            return b[1] and b[1]['puppets'] and b[0] and not b[0]['puppets']
+        check('gate_puppets_s1_yes_s0_no', bool(until(held, 45, 3)))
+        OBS['baggage_setup'] = {'s0': b.get(0), 's1': b.get(1)}
+    state['mark'] = (len(log(0)), len(log(1)))
+    report['pictures_setup'] = live.pictures('setup')
+
+
+def stage_gate():
+    a = state['anchor']
+    before = {s: {r['handle'] for r in (census(s) or [])} for s in (0, 1)}
+    b1 = baggage_now(1) or dict(checks=0, refused=0)
+    crate = new_crate(1, before[1])
+    live.require('s1_crate_made', bool(crate) and crate['loc'] == 1)
+    report['crate_s1'] = crate
+    text, _ = ask(1, 'puppet.cargo', ['wcargo', 'gather', a['uuid'], crate['index']], r'WCARGO row=gather [^\n]*(?:result=|refused:)', 20)
+    report['gather_s1'] = [f['_line'] for f in wcargo_rows(text, 'gather')]
+    res1 = gather_result(text)
+    after = record(1, crate['handle'])
+    report['crate_s1_after'] = after
+    if S['gate'] == 'on':
+        check('gate_refused_take_s1', res1 == 'refused' and bool(after) and after['loc'] == 1)
+        grew = until(lambda: (lambda n: n and n['refused'] > b1['refused'])(baggage_now(1)), 40, 2)
+        check('gate_refused_counter_grew_s1', bool(grew))
+    else:
+        report['gather_s1_result'] = res1
+        check('gate_off_take_not_refused_s1', res1 == 'taken')   # the mutant: with the detour out, the take goes through
+    # The game that runs the camp: the same take moves the crate onto the MULE.
+    b0 = baggage_now(0) or dict(checks=0, refused=0)
+    crate0 = new_crate(0, before[0])
+    live.require('s0_crate_made', bool(crate0) and crate0['loc'] == 1)
+    text, _ = ask(0, 'puppet.cargo', ['wcargo', 'gather', a['uuid'], crate0['index']], r'WCARGO row=gather [^\n]*(?:result=|refused:)', 20)
+    report['gather_s0'] = [f['_line'] for f in wcargo_rows(text, 'gather')]
+    check('authority_take_permitted_s0', gather_result(text) == 'taken')
+    time.sleep(32)
+    n0 = baggage_now(0)
+    report['baggage_after'] = {'s0': n0, 's1': baggage_now(1)}
+    if S['gate'] == 'on':
+        check('authority_not_refused_s0', bool(n0) and n0['refused'] == b0['refused'] and n0['checks'] > b0['checks'])
+    # A porter's own move in the game that holds puppets: the gate lets it through.
+    if after and after['loc'] == 1:
+        ds(1, 'pad', *PICKUP); time.sleep(8)
+        mine = record(1, crate['handle'])
+        report['crate_s1_pickup'] = mine
+        live.optional('porter_move_permitted_s1', bool(mine) and mine['loc'] == 2 and mine['carrier'] == 1)
+
+
+def stage_corpse():
+    camp = S['camp']
+    m0, m1 = len(log(0)), len(log(1))
+    text, _ = ask(0, 'puppet.cargo', ['mule', '3'], r'MULE test: [^\n]*', 15)
+    line = (re.findall(r'MULE test: [^\n]*', text) or [''])[-1]
+    report['kill'] = line[:200]
+    live.require('mule_killed_s0', bool(re.search(r'MULE test: id \w+ kind 3', line)))
+    at = point((re.search(r' at (\S+) \(', line) or [None, ''])[1])
+    rows = {}
+    def dead_both():
+        rows[0], rows[1] = muleat(0), muleat(1)
+        k = [key for key, r in rows[0].items() if r['state'] == 3 and r['at'] and at and metres(r['at'], at) < 4]
+        if not k:
+            return None
+        return k[0] if rows[1].get(k[0], {}).get('state') == 3 else None
+    key = until(dead_both, 40, 3)
+    report['dead_rows'] = {'s0': rows.get(0), 's1': rows.get(1)}
+    live.require('dead_in_both', bool(key))
+    state['key'] = key
+    body = rows[0][key]['at']
+    report['corpse_key'] = key
+    # s1 faces the corpse from 12 m for the record pictures.
+    s1_at = toward(body, [camp[0] + 30, camp[1]], 12)
+    place(1, s1_at, heading_deg(s1_at, body)); time.sleep(4)
+    rows1 = muleat(1).get(key, {})
+    report['s1_before'] = rows1
+    check('s1_corpse_shown_before', rows1.get('hidden') is False)
+    report['pictures_before'] = live.pictures('corpse-before')
+    carried = False
+    for i, step in enumerate(E_TRIES):
+        p = toward(body, [camp[0] - 30, camp[1]], 1.2)
+        place(0, p, heading_deg(p, body)); time.sleep(3)
+        ds(0, 'pad', step, 'wait 3000'); time.sleep(6)
+        r0 = muleat(0).get(key, {})
+        report.setdefault('pickup_tries', []).append(dict(step=step, row=r0))
+        if r0.get('rides'):
+            carried = True
+            break
+    live.require('s0_carries_the_corpse', carried)
+    check('s0_said_carried', bool(until(lambda: any('carried here' in l for l in corpse_lines(log(0)[m0:], key)), 20)))
+    if S['corpse'] == 'on':
+        check('s1_hides_it', bool(until(lambda: any('carried elsewhere: hide' in l and 'not done' not in l for l in corpse_lines(log(1)[m1:], key)), 30)))
+        hid = until(lambda: muleat(1).get(key, {}).get('hidden') is True, 20, 2)
+        check('s1_hidden_bit_set', bool(hid))
+    else:
+        check('s1_apply_off_not_done', bool(until(lambda: any('not done' in l for l in corpse_lines(log(1)[m1:], key)), 30)))
+        check('s1_apply_off_still_shown', muleat(1).get(key, {}).get('hidden') is False)
+    report['pictures_after'] = live.pictures('corpse-after')
+    report['corpse_lines'] = {'s0': corpse_lines(log(0)[state['mark'][0]:])[-10:], 's1': corpse_lines(log(1)[state['mark'][1]:])[-10:]}
+    # Put it down again: the copy shows again (optional: the pad may not drop it).
+    ds(0, 'pad', 'key E 1200', 'wait 3000'); time.sleep(8)
+    r0 = muleat(0).get(key, {})
+    report['after_drop_s0'] = r0
+    if not r0.get('rides') and S['corpse'] == 'on':
+        live.optional('s1_shows_it_again', bool(until(lambda: muleat(1).get(key, {}).get('hidden') is False, 30, 3)))
+    report['corpse_lines_end'] = {'s0': corpse_lines(log(0)[state['mark'][0]:])[-12:], 's1': corpse_lines(log(1)[state['mark'][1]:])[-12:]}
+
+
+def stage_end():
+    mark = state.get('mark') or (0, 0)
+    bad = {'s%d' % s: re.findall(PREFIX + r'((?:BAGGAGE gate unavailable|CORPSE hide unavailable)[^\n]*)', log(s), re.M)[:3] for s in (0, 1)}
+    report['unavailable'] = bad
+    check('no_unavailable_lines', not any(bad.values()))
+    report['baggage_end'] = {'s%d' % s: baggage_now(s) for s in (0, 1)}
+    check('alive', live.alive())
+    launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]
+    check('no_crash_records', all(runtime.no_faults(s, launches) for s in live.slots))
+
+
+try:
+    live.setup(configure)
+    chosen = [(n, f) for n, f in (('setup', stage_setup), ('gate', stage_gate), ('corpse', stage_corpse), ('end', stage_end))
+              if n in S['stages'] or n in ('setup', 'end')]
+    live.run_stages(chosen)
+except (Exception, SystemExit, KeyboardInterrupt):
+    live.ok = False
+    report['error'] = traceback.format_exc()[-1200:]
+finally:
+    try:
+        for s in (0, 1):
+            ds(s, 'cmd', 'puppet.cargo', 'godmode', 'on')
+    except Exception:
+        pass
+    runtime.cleanup(mods, originals, check)
+    live.finish()
