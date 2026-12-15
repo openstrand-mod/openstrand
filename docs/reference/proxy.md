@@ -40,6 +40,11 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
     capture hooks `graphics-hook64.dll` (OBS, Streamlabs), `rtsshooks64.dll` (RivaTuner Statistics Server) and
     `medal-hook64.dll` (Medal; also `medal*.dll` in a top-level `medal` folder) by exact name under ProgramData,
     Program Files, Program Files (x86) or `%LOCALAPPDATA%`, never inside a Steam library (`steamapps`).
+  - Other Steam apps' own files: anything inside `<library>\steamapps\common\<app>\` of the game's own Steam
+    library (when the game folder is `<library>\steamapps\common\<game>`) or of Steam's install folder (the owner's call,
+    2026-12-16: a frame limiter installed as a Steam app put a `dxgi.dll` in the game folder that loads its
+    `framepacer.dll` from its own app folder; refused, it crashed the game). Not `steamapps\common` itself, not other
+    `steamapps` folders (workshop, downloads), and not libraries other than those two.
   - Under `allowlist`, a refused load request is denied cleanly (`error=5`, audited as `MODULE_REFUSE` and
     `MODULE_LOAD_FAILED`) so the game continues without it (for example, third-party input methods). A module noticed
     only after it is already loaded (injected antivirus, overlays, capture tools or loader-pulled dependencies) has

@@ -62,6 +62,21 @@ bool module_allowed(const ModulePolicy& c,const std::wstring& raw,bool evidence)
         if(within(p,game))return true;
     }
 #endif
+#ifndef MUTANT_MODULE_STEAM_APPS_NONE
+    // Another Steam app's own files (the owner's call, 2026-12-16): <library>\steamapps\common\<app>\..., in the game's
+    // own library (the game folder is <library>\steamapps\common\<game>) or Steam's. A tester's frame limiter, installed as a
+    // Steam app, put a dxgi.dll in the game folder that loads its framepacer.dll from that app's folder; refused, it crashed
+    // the game. Inside an app's folder only: not steamapps\common itself, not another steamapps folder.
+    {
+        std::vector<std::wstring> commons{s+L"\\steamapps\\common"};
+        auto game=canonical(c.release_game);const std::wstring tail=L"\\steamapps\\common";
+        if(auto cut=game.find_last_of(L'\\');!game.empty()&&cut!=std::wstring::npos) {
+            auto parent=game.substr(0,cut);
+            if(parent.size()>tail.size()&&parent.compare(parent.size()-tail.size(),tail.size(),tail)==0)commons.push_back(parent);
+        }
+        for(auto& k:commons)if(within(p,k)&&p.find(L'\\',k.size()+1)!=std::wstring::npos)return true;
+    }
+#endif
     if(within(p,w+L"\\system32") || within(p,w+L"\\syswow64")) return true;
     // DriverStore/FileRepository is inside System32 (not an arbitrary DriverStore).
     // Steam client code only: never steamapps, userdata, caches or arbitrary bin DLLs.

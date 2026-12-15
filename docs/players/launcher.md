@@ -349,6 +349,7 @@ To remove OpenStrand from the game folder while keeping your co-op saves and set
   or overlay to load into the game, create `extra-modules.txt` in `%LOCALAPPDATA%\OpenStrand\` with one full
   ASCII path to each `.dll` per line (`#` for comments, no folders or wildcards). Listed DLLs remain
   subject to the network policy.
+  Files of other Steam apps in the game's Steam library (or Steam's own folder) load without being listed.
   After a crash, the crash notice names the DLLs the game asked for and OpenStrand refused, so a tool that put its
   own `dxgi.dll` (or similar) in the game folder and then failed when its other file was refused can be found.
 - **"Steam starts Death Stranding from ..., not from the game folder chosen in Settings":** Steam starts the copy its

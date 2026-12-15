@@ -22,9 +22,22 @@ int main(int argc,char** argv) {
         release.release_game=L"c:\\steam\\steamapps\\common\\ds";
         CHECK(module_allowed(release,L"c:\\steam\\steamapps\\common\\ds\\bink2w64.dll",true));
         CHECK(!module_allowed(release,L"c:\\steam\\steamapps\\common\\ds\\bink2w64.dll",false));
-        CHECK(!module_allowed(release,L"c:\\steam\\steamapps\\common\\other\\bink2w64.dll",true));
-        CHECK(!module_allowed(release,L"c:\\steam\\steamapps\\common\\ds2\\bink2w64.dll",true));
-        CHECK(!module_allowed(c,L"c:\\steam\\steamapps\\common\\ds\\bink2w64.dll",true));
+        // Other Steam apps' own folders are admitted (the owner's call, 2026-12-16), with evidence, inside an app's folder only.
+        CHECK(module_allowed(release,L"c:\\steam\\steamapps\\common\\other\\bink2w64.dll",true));
+        CHECK(module_allowed(release,L"c:\\steam\\steamapps\\common\\ds2\\bink2w64.dll",true));
+        CHECK(!module_allowed(release,L"c:\\steam\\steamapps\\common\\ds2\\bink2w64.dll",false));
+        CHECK(!module_allowed(release,L"c:\\steam\\steamapps\\common\\loose.dll",true));
+        CHECK(!module_allowed(release,L"c:\\steam\\steamapps\\workshop\\content\\x.dll",true));
+        // A game copy outside any Steam library: its folder is admitted wholly, its siblings are not.
+        auto copy=c;copy.release_game=L"d:\\games\\ds";copy.steam=L"c:\\steam";
+        CHECK(module_allowed(copy,L"d:\\games\\ds\\bink2w64.dll",true));
+        CHECK(!module_allowed(copy,L"d:\\games\\other\\x.dll",true)&&!module_allowed(copy,L"d:\\games\\x.dll",true));
+        // The game in another library (a tester's W:\SteamLibrary, 2026-12-16): that library's apps too; a third library is not known.
+        auto lib=c;lib.release_game=L"W:\\SteamLibrary\\steamapps\\common\\DEATH STRANDING DIRECTORS CUT";
+        CHECK(module_allowed(lib,L"W:\\SteamLibrary\\steamapps\\common\\framepacer\\framepacer.dll",true));
+        CHECK(module_allowed(lib,L"c:\\steam\\steamapps\\common\\tool\\x.dll",true));
+        CHECK(!module_allowed(lib,L"X:\\Lib\\steamapps\\common\\tool\\x.dll",true)&&!module_allowed(lib,L"W:\\SteamLibrary\\x.dll",true));
+        auto strict=lib;strict.mode=ModuleMode::strict;CHECK(!module_allowed(strict,L"W:\\SteamLibrary\\steamapps\\common\\framepacer\\framepacer.dll",true));
     }
     // Prefixed requests (live 2026-11-07: the new NVIDIA driver loads nvwgf2um.dll as \\?\C:\...): checked in plain form.
     {
@@ -76,8 +89,7 @@ int main(int argc,char** argv) {
     CHECK(!module_allowed(c,L"c:\\programdata\\microsoft\\windows defender\\platform\\4.18\\mpoav.dll",false));
     // Negatives that a wrong-root or allow-everything build would admit.
     for(auto p:{L"c:\\users\\someone\\downloads\\evil.dll",L"c:\\users\\someone\\appdata\\local\\temp\\x.dll",
-                L"c:\\steam\\steamapps\\common\\death stranding directors cut\\bink2w64.dll",
-                L"c:\\steam\\steamapps\\common\\death stranding directors cut\\ds.exe",
+                L"c:\\steam\\steamapps\\downloading\\1850570\\bink2w64.dll",L"c:\\steam\\config\\x.dll",   // in Steam, not an app's folder
                 L"c:\\program files\\x\\y.dll",L"c:\\windows\\temp\\x.dll",L"c:\\windows\\x.dll"}) CHECK(!module_allowed(c,p,true));
     // Every module of the live log-only run (136 paths) passes with the instance, Windows, Steam and ProgramData
     // roots of that machine. Observed system paths may differ from the lexical form only in case.
@@ -123,11 +135,12 @@ int main(int argc,char** argv) {
             CHECK(module_allowed(d,good,true));CHECK(!module_allowed(d,good,false));CHECK(!module_allowed(bare,good,true));   // evidence; and not without the roots
             auto strict=d;strict.mode=ModuleMode::strict;CHECK(!module_allowed(strict,good,true));}
         for(auto bad:{L"C:\\ProgramData\\obs-studio-hook\\evil.dll",L"C:\\ProgramData\\obs-studio-hook\\graphics-hook32.dll",L"C:\\ProgramData\\obs-studio-hook\\graphics-hook64.dll.dll",
-                      L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\graphics-hook64.dll",L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\rtsshooks64.dll",L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\medal-hook64.dll",
                       L"C:\\Users\\Ann\\AppData\\Roaming\\obs\\graphics-hook64.dll",
                       L"C:\\Users\\Bob\\AppData\\Local\\Medal\\medal-hook64.dll.exe",L"C:\\Users\\Ann\\Downloads\\graphics-hook64.dll",L"C:\\Games\\graphics-hook64.dll",L"D:\\ProgramData\\obs-studio-hook\\graphics-hook64.dll",
                       L"C:\\Users\\Ann\\AppData\\Local\\Other\\medalx.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medalist\\medal-x.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medal\\notmedal.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medal\\medal.dll",
                       L"C:\\Program Files\\Medal\\medalx.dll",L"C:\\Windows\\Temp\\rtsshooks64.dll",L"C:\\lab\\s1\\graphics-hook64.dll"})CHECK(!module_allowed(d,bad,true));
+        for(auto app:{L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\graphics-hook64.dll",L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\rtsshooks64.dll"})
+            CHECK(module_allowed(d,app,true));   // not as overlay hooks: as another Steam app's files
         {auto lab=d;lab.instance=L"c:\\lab\\s0";CHECK(!module_allowed(lab,L"c:\\lab\\s1\\graphics-hook64.dll",true));}   // the instance's sibling, outside the roots
         auto none=d;none.program_files.clear();none.program_files_x86.clear();CHECK(!module_allowed(none,L"C:\\Program Files\\obs-studio\\data\\obs-plugins\\win-capture\\graphics-hook64.dll",true));
     }
