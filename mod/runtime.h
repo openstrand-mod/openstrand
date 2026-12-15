@@ -1766,6 +1766,7 @@ struct Runtime final {
     mod::corpse::Watch corpseWatch;mod::corpse::Table corpseTable;std::function<void(uint64_t,bool)> corpseHide;bool corpseTried=false;
     std::set<uint64_t> corpseHidden;std::map<uint64_t,uint32_t> corpseActed;uint64_t corpseSaid=0,corpseHeard=0,corpseActs=0;
     bool baggageGateTried=false;   // group_baggage_gate_apply: the detour on the game's can-move check (baggagegate.h), tried once
+    uint64_t baggageNotedAt=0,baggageNotedChecks=0,baggageNotedRefused=0;   // the gate's counters said every 30 s when they moved (BAGGAGE checks ..)
     // Fights with visitors (fights.h): config host_fights, join_fights, over the broadcast client's fight channel. Five
     // looks a second at this game's catcher fight (gazers only while owning or visiting one).
     std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;

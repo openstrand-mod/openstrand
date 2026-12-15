@@ -558,7 +558,10 @@ namespace mod_runtime {
         // own check is a native write: only with group_baggage_gate_apply.
         if(config.groupBaggageGate&&config.groupBaggageGateApply){
             if(!baggageGateTried){baggageGateTried=true;try{mod::baggagegate::install(*sampler);note("BAGGAGE the can-move check is gated\n");}catch(const std::exception& e){note((std::string("BAGGAGE gate unavailable: ")+e.what()+"\n").c_str());}}
-            mod::baggagegate::setPuppets(worldPuppetsHeld());}
+            const bool held=worldPuppetsHeld();mod::baggagegate::setPuppets(held);
+            if(mod::baggagegate::installed()&&now>=baggageNotedAt+30000){const auto n=mod::baggagegate::counts();
+                if(n.checks!=baggageNotedChecks||n.refused!=baggageNotedRefused){baggageNotedAt=now;baggageNotedChecks=n.checks;baggageNotedRefused=n.refused;
+                    note(("BAGGAGE checks "+std::to_string(n.checks)+" refused "+std::to_string(n.refused)+" unread "+std::to_string(n.unread)+" puppets "+(held?"yes":"no")+"\n").c_str());}}}
         if(!enemyTried){try{campAlert=censusWriter(mod::enemies::nativeAlert(*sampler));}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat)return;
