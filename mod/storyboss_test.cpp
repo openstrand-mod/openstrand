@@ -423,7 +423,7 @@ static void catcherOwnership(){
      CHECK(a2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==0);
      b2.game.caught=false;c.run(6000);
      CHECK(b2.boss->role()==storyboss::Role::Owner&&a2.boss->counters().handOffsSent==1&&a2.boss->joined());}
-    // Never while the owner's catcher attacks (catcherattack.h): the attack ends in the owner's game first.
+    // Never while the owner's catcher attacks (enemyattack.h): the attack ends in the owner's game first.
     {Sim c;auto& a2=c.add(1,{4,0,0});auto& b2=c.add(2,{12,0,0});c.run(1000);
      for(auto* p:{&a2,&b2}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);p->game.copiesFollow=true;}
      c.run(2500);CHECK(a2.boss->role()==storyboss::Role::Owner&&b2.boss->joined());

@@ -684,7 +684,8 @@ Numbers `106..107` sit above the contiguous range (`typeKnown`; `TypeLast` stays
 - `STEER` body after the 8-byte header: `u64` player id; `u32` sequence; `u8 g` groups (`1..4`); `u8 p` poses
   (`0..12`); `reserved[2]`; `g` x (`i32` cell x, `i32` cell y, `u16` the sender's flat distance to the cell centre in
   decimetres, `u8` poses in group, `reserved`); then the poses group by group, `p` x 22 bytes as `ENEMIES` (`u56` key
-  `1..2^52-1`, `i32[3]` cm game axes within 100 km, `i16` heading `pi / 32767`, `u8` flags `0..15`).
+  `1..2^52-1`, `i32[3]` cm game axes within 100 km, `i16` heading `pi / 32767`, `u8` flags `0..15`: 1 alive, 2 attacking
+  (`mod/enemyattack.h`: the authority's copy attacks, no other game takes it meanwhile), 4 holds a porter).
 - `STEERED`: the same layout with server-verified `source` in place of player id.
 
 Cells must appear in strictly increasing `(x, y)` order within +/-100 km (`cell = floor(x / 128), floor(y / 128)` on

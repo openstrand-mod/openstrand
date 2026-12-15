@@ -555,7 +555,7 @@ static void engaged(){
      p.game.caught=true;t.run(8000);CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0);
      p.game.caught=false;q.game.caught=true;t.run(4000);CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0);
      q.game.caught=false;t.run(4000);CHECK(q.fights->role()==fights::Role::Owner);}
-    // Never while the owner's catcher attacks (a wind-up, a pounce: catcherattack.h); the hold starts again after it.
+    // Never while the owner's catcher attacks (a wind-up, a pounce: enemyattack.h); the hold starts again after it.
     {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
      catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});t.run(1500);p.game.start();t.run(2000);
      p.game.attacking=true;t.run(8000);CHECK(p.fights->role()==fights::Role::Owner&&p.fights->counters().yieldsAsked==0);

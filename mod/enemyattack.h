@@ -22,7 +22,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-namespace mod::catcherattack {
+namespace mod::enemyattack {
 constexpr std::array<const char*,9> AttackNames{"Squat","Jump","Rush","Long_Range_Attack","Spit","Dive","Annihilation",
     "Disallow_Interruption_Stop","Gesture_Hit"};
 // The story catcher (order 16, 54 records, a set of its own; live 2026-12-15, no godmode): it acts by gestures held 1 to
@@ -30,11 +30,27 @@ constexpr std::array<const char*,9> AttackNames{"Squat","Jump","Rush","Long_Rang
 // grab that ended the run was type 5, then Gesture_Target_Enable. Its gesture is an attack; a BT-area catcher gestures
 // while it searches too, so its own list leaves Gesture out.
 constexpr std::array<const char*,5> StoryAttackNames{"Gesture","Gesture_Target_Enable","Continuous_Gesture","CaptureWait","Jump_Warp_Enabled"};
+// The walking enemies (MULEs; 2026-12-15 live, mulesam engage/switch, read every frame): Combat is set for one frame as
+// an attack starts (a jog attack at 3.6 m with CombatID 1 and JogAttack, a melee swing at 0.8 m with CombatID 3);
+// Posture_Fire is its fighting stance, held for seconds while it strafes, not an attack. A shot (the weapon's per-frame
+// count) is one too: the caller adds it.
+constexpr std::array<const char*,1> HumanAttackNames{"Combat"};
+// Cliff (the replay 292, 2026-12-15, 101 records): he fights from 80 to 100 m, aiming (Posture_Fire, held about 4 s: his
+// wind-up) and by gestures held 2 to 8 s; a walker's Combat too. The whale's set is the story catcher's (Gesture with
+// Gesture_Type_1 9 live).
+constexpr std::array<const char*,3> CliffAttackNames{"Combat","Posture_Fire","Gesture"};
+// The titan (the replay 289, 2026-12-15, 44 or 45 records): its combos, the grab with its wind-up, and the hunters and
+// jellyfish it calls. Not Tentacle: it is held the whole fight until the titan is down, a stance and not an attack.
+constexpr std::array<const char*,5> TitanAttackNames{"Combo","Prepare_Annihilation","Annihilation","Spawn_Hunter","Spawn_Jellyfish"};
+// Higgs (the replay 290, 2026-12-15, 85 records, no Combat): he shoots in bursts of about 4 s (Fire_Primary held),
+// reloads about 7 s, inside a Posture_Fire stance that lasts the whole volley.
+constexpr std::array<const char*,1> HiggsAttackNames{"Fire_Primary"};
+enum class Set : uint8_t {BtCatcher,StoryCatcher,Human,Cliff,Titan,Higgs};
 constexpr size_t RecordBytes=48,KindAt=0xd,ValueAt=0x20;
 constexpr uint64_t TailMs=2500;
 // The indices of the attack records among a manager's record names (empty: none of them; its records lock nothing).
-// story: the story catcher's names (StoryAttackNames), otherwise a BT-area catcher's (AttackNames).
-std::vector<size_t> attackRecords(const std::vector<std::string>& names,bool story=false);
+// set: whose names (AttackNames a BT-area catcher's, StoryAttackNames the story catcher's, HumanAttackNames a walker's).
+std::vector<size_t> attackRecords(const std::vector<std::string>& names,Set set=Set::BtCatcher);
 // Whether any of those records is set in `records` (count records of RecordBytes): a bool not 0, a float not 0 (and
 // finite). A record of another kind (a vector) or past the end counts as not set.
 bool attacking(const uint8_t* records,size_t count,const std::vector<size_t>& at);
@@ -50,13 +66,16 @@ public:
 private:
     double last_=-1;uint64_t lastAt_=0;bool engaged_=false;
 };
-// Locked while an attack is seen and TailMs after the last sight.
+// Locked while an attack is seen and TailMs after the last sight, at most MaxHoldMs in a row: then it opens for
+// ReleaseMs whatever is seen (long enough for a nearer Sam to take the enemy: the hold and the heard word), so an enemy
+// that never stops (a Demens fires every 0.9 s, live 2026-12-15, at a Sam 40 m off) is not kept from the Sam beside it.
+constexpr uint64_t MaxHoldMs=8000,ReleaseMs=3000;
 class Lock {
 public:
     void see(bool attackingNow,uint64_t now);
     bool locked(uint64_t now) const;
     uint64_t lastSeen() const {return seen_;}
 private:
-    uint64_t seen_=0;bool ever_=false;
+    uint64_t seen_=0,since_=0,openUntil_=0;bool ever_=false;
 };
 }

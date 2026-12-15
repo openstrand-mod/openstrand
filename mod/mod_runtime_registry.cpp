@@ -537,6 +537,13 @@ namespace mod_runtime {
         std::set<uint64_t> r;for(const auto& o:othersShown)r.insert(o.id);
         if(crowd)for(const auto& [id,name]:crowd->client().nearby())r.insert(id);
         return r;}
+    uint8_t Runtime::memberAttacking(uint64_t key,uint64_t now){
+        const auto it=animState->animMine.find(key);
+        const bool a=it!=animState->animMine.end()&&it->second.attack.locked(now);
+        bool& was=memberAttackTold[key];
+        if(a!=was){was=a;if(a)++memberAttacks;
+            noteLimited("enemyattack-"+std::to_string(key),5000,"ENEMYATTACK "+mod::bosstrap::hexText(key)+(a?": attacks, it stays in this game":": the attack is over")+" ("+std::to_string(memberAttacks)+" attacks)\n");}
+        return a?mod::trapsteer::Attacking:0;}
     bool Runtime::hitFromAuthority(uint64_t from,uint64_t key,uint64_t now){
         return from!=0&&(trapAuth.of(key)==from||trapAuth.justLeft(key,from,now,5000));}
     void Runtime::authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
@@ -550,7 +557,7 @@ namespace mod_runtime {
                 continue;}
             const uint64_t was=trapAuth.of(k);
             if(mod::trapsteer::isBtKey(k))wbtAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);   // a pinned grab keeps its victim's game
-            else trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);
+            else trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now,(p.flags&mod::trapsteer::Attacking)!=0);   // its attack ends there (enemyattack.h)
             steer->trapMirror.member(k,trapAuth.of(k));
             if(trapAuth.of(k)!=was){
                 if(mod::trapsteer::isBtKey(k))note(("AUTHORITY world gazer "+mod::bosstrap::hexText(k)+": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());
@@ -659,7 +666,7 @@ namespace mod_runtime {
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
                         +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+authorityScores(*mk,sams,now)+")\n").c_str());
                     steer->trapMirror.member(*mk,trapAuth.of(*mk));
-                    if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);}
+                    if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive|memberAttacking(*mk,now);mine.push_back(m);}
                     continue;}
                 if(!places[i].second)continue;
                 if(owned){ts::Member m;m.key=*mk;m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);continue;}
@@ -1993,10 +2000,18 @@ namespace mod_runtime {
             block.resize(size_t(n)*48);if(!sampler->read(slots,block.data(),block.size()))return false;
             raw.resize(n);for(uint32_t i=0;i<n;++i){raw[i].kind=ea::Kind(block[48*size_t(i)+0xd]);std::memcpy(raw[i].raw.data(),block.data()+48*size_t(i)+0x20,16);}
             return true;};
-        for(auto& [mk,m]:animState->animMine)if(readRaw(m.b)){for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i].raw={};m.gather.add(raw);}
+        for(auto& [mk,m]:animState->animMine)if(readRaw(m.b)){
+            // Its attack (enemyattack.h): a Combat pulse this frame (the records found once per manager).
+            if(m.attackManager!=m.b.manager){m.attackManager=m.b.manager;uint64_t slots=0;std::vector<std::string> names(raw.size());
+                if(sampler->read(m.b.manager+0x58,&slots,8))for(size_t i=0;i<raw.size();++i){uint64_t p=0;char t[48]{};if(sampler->read(slots+48*i,&p,8)&&p&&sampler->read(p,t,sizeof t-1))names[i]=t;}
+                m.attackAt=mod::enemyattack::attackRecords(names,mod::enemyattack::Set::Human);}
+            {bool a=false;for(size_t i:m.attackAt)if(i<raw.size()){const auto& r=raw[i];
+                if(r.kind==ea::Kind(0)&&r.raw[0])a=true;else if(r.kind==ea::Kind(1)){float f;std::memcpy(&f,r.raw.data(),4);if(std::isfinite(f)&&f!=0)a=true;}}
+             m.attack.see(a,now);}
+            for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i].raw={};m.gather.add(raw);}
         // The authority's shots this frame (the weapon update counts them, 0x2940a60) and the aim they flew at.
         for(auto& [mk,m]:animState->animMine)if(const uint64_t W=weaponState(m.b.weapon)){int32_t n=0;
-            if(sampler->read(W+0x45c,&n,4)&&n>0&&n<64){m.shots+=uint32_t(n);uint32_t f=0;
+            if(sampler->read(W+0x45c,&n,4)&&n>0&&n<64){m.shots+=uint32_t(n);uint32_t f=0;m.attack.see(true,now);   // a shot is an attack (enemyattack.h)
                 m.shotAimed=sampler->read(W+0x450,&f,4)&&(f&0x40)&&sampler->read(W+0x390,m.shotAim.data(),16);}}
         poseFrame(now);
         if(animState->animPuppets.empty())return;

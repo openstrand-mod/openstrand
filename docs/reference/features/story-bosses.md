@@ -33,10 +33,16 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   or disconnects, the nearest surviving participant takes over at the synced health.
   The story catcher (110) is handed off by distance only while the visitors' copies follow the owner's catcher (below):
   otherwise each game's catcher hunts that game's own Sam and its distance says nothing about the others'. Never while
-  the owner's catcher attacks (at the owner's Sam, charging at it, or acting, and 2.5 s after: `catcherattack.h`, as the
+  the owner's catcher attacks (at the owner's Sam, charging at it, or acting, and 2.5 s after: `enemyattack.h`, as the
   BT-area catchers in `fights.md`). The story catcher's animation set is its own: it acts by gestures held 1 to 2 s
   every 6 to 8 s (its wind-ups, blows and the grab), so a gesture, the grab's target, a held gesture, the capture wait
-  and its jump warp are its attack records. After the
+  and its jump warp are its attack records. The other story bosses keep their fight in the owner's game while they
+  attack too, each by its own records (read live from the Boss Battle replays): the whale by the story catcher's
+  gestures; the titan by its combos, its grab and its wind-up, and its calls for hunters and jellyfish (not `Tentacle`,
+  held the whole fight until it is down); Higgs by his bursts of fire (`Fire_Primary`, about 4 s, then about 7 s of
+  reloading), not the stance around a whole volley; Cliff by his aim (`Posture_Fire`, about 4 s), his gestures (2 to
+  8 s) and `Combat`. The whale's and the titan's distance says nothing of an attack: only their records count. An
+  attack held longer than 8 s opens the hand-off for 3 s. After the
   owner's boss is defeated a game elects and joins nothing for 10 s while its own boss gets the finishing hit, and a
   bare `BossBattle` once its boss was beaten (`AfterBeatBoss`, or those 10 s) is the fight's ending, not refused.
 - **Health and damage mirroring.** Other players send cumulative damage (and optional stagger) reports (`ReportFormat`

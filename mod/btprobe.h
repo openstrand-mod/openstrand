@@ -227,6 +227,6 @@ private:
     void stopPose(const Ref&,bool alive);
 };
 // The entity's animation manager (a component whose class names AnimationManager, owned by the entity): its address and
-// record count. Used outside the lab too (catcherattack.h).
+// record count. Used outside the lab too (enemyattack.h).
 std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler&,uint64_t base,uint64_t entity);
 }

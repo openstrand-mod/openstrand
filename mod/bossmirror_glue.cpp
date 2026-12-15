@@ -139,39 +139,47 @@ bool Glue::recordsAttack(AttackWatch& w,uint64_t entity,uint64_t now){
         const auto a=btprobe::animationManagerOf(s_,s_.base,entity);
         if(a&&s_.read(a->first+0x58,&w.slots,8)&&w.slots){
             w.manager=a->first;w.records=a->second;std::vector<std::string> names(w.records);
-            for(uint32_t i=0;i<w.records;++i){uint64_t nm=0;char t[48]{};if(s_.read(w.slots+catcherattack::RecordBytes*i,&nm,8)&&nm&&s_.read(nm,t,sizeof t-1))names[i]=t;}
-            w.at=catcherattack::attackRecords(names,w.story);
-            if(w.at.empty())log_("CATCHERATTACK the catcher's animation has no attack records: its fight is handed over while it attacks too\n");
-            else log_("CATCHERATTACK watching "+std::to_string(w.at.size())+" attack records of "+std::to_string(w.records)+"\n");}
+            for(uint32_t i=0;i<w.records;++i){uint64_t nm=0;char t[48]{};if(s_.read(w.slots+enemyattack::RecordBytes*i,&nm,8)&&nm&&s_.read(nm,t,sizeof t-1))names[i]=t;}
+            w.at=enemyattack::attackRecords(names,w.set);
+            if(w.at.empty())log_("ENEMYATTACK the boss's animation has no attack records: only its distance holds its fight in this game\n");
+            else log_("ENEMYATTACK watching "+std::to_string(w.at.size())+" attack records of "+std::to_string(w.records)+"\n");}
         else w.manager=0;}
     if(!w.manager||w.at.empty())return false;
     uint32_t n=0;uint64_t slots=0;   // the same records still (a catcher that grabs is another one after it)
     if(!s_.read(w.manager+0x50,&n,4)||n!=w.records||!s_.read(w.manager+0x58,&slots,8)||slots!=w.slots){++attackReads_.moved;return false;}
-    attackRecords_.resize(size_t(n)*catcherattack::RecordBytes);
+    attackRecords_.resize(size_t(n)*enemyattack::RecordBytes);
     if(!s_.read(slots,attackRecords_.data(),attackRecords_.size())){++attackReads_.unreadable;return false;}
-    ++attackReads_.reads;const bool a=catcherattack::attacking(attackRecords_.data(),n,w.at);if(a)++attackReads_.seen;return a;
+    ++attackReads_.reads;const bool a=enemyattack::attacking(attackRecords_.data(),n,w.at);if(a)++attackReads_.seen;return a;
 }
-bool Glue::attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam,bool story){
-    auto& w=attackWatch_[entity];w.story=story;
+bool Glue::attackingNow(uint64_t entity,uint64_t now,const std::optional<std::array<double,3>>& sam,enemyattack::Set set,bool close){
+    auto& w=attackWatch_[entity];w.set=set;w.close=close;
     double p[3]{};double d=-1;
     if(sam&&s_.read(entity+game::Entity::Position,p,24)&&std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2]))
         d=std::sqrt((p[0]-(*sam)[0])*(p[0]-(*sam)[0])+(p[1]-(*sam)[1])*(p[1]-(*sam)[1])+(p[2]-(*sam)[2])*(p[2]-(*sam)[2]));
-    w.engage.see(d,now);if(w.engage.engaged())++attackReads_.engaged;
+    w.engage.see(w.close?d:-1,now);if(w.engage.engaged())++attackReads_.engaged;
     const bool records=recordsAttack(w,entity,now);
     return w.engage.engaged()||records;
 }
-void Glue::attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,uint64_t storyMine,const std::optional<std::array<double,3>>& sam){
+void Glue::storyBodies(bool owner,uint8_t kind,const std::vector<storyboss::Part>& parts){
+    storyBodies_.clear();storyKind_=kind;if(!owner)return;
+    for(const auto& p:parts){const uint64_t e=p.humanEntity?p.humanEntity:p.titanEntity?p.titanEntity:p.address?entityOfCatcher(p.address):0;
+        if(e&&std::find(storyBodies_.begin(),storyBodies_.end(),e)==storyBodies_.end())storyBodies_.push_back(e);}
+}
+void Glue::attackTick(uint64_t now,const std::vector<uint64_t>& fightMine,const std::optional<std::array<double,3>>& sam){
     std::map<uint64_t,bool> current;
     bool fight=false,story=false;
-    for(uint64_t e:fightMine){current[e]=true;fight=attackingNow(e,now,sam,false)||fight;}
-    if(storyMine){current[storyMine]=true;story=attackingNow(storyMine,now,sam,true);}
+    for(uint64_t e:fightMine){current[e]=true;fight=attackingNow(e,now,sam,enemyattack::Set::BtCatcher,true)||fight;}
+    // The story boss's set by its kind (enemyattack.h); a giant's (whale, titan) distance says nothing of an attack.
+    const auto set=storyKind_==ds::broadcast::StoryBossCliff?enemyattack::Set::Cliff:storyKind_==ds::broadcast::StoryBossHiggs?enemyattack::Set::Higgs:storyKind_==ds::broadcast::StoryBossTitan?enemyattack::Set::Titan:enemyattack::Set::StoryCatcher;
+    const bool close=storyKind_==ds::broadcast::StoryBossCatcher||storyKind_==ds::broadcast::StoryBossHiggs||storyKind_==ds::broadcast::StoryBossCliff;
+    for(uint64_t e:storyBodies_){current[e]=true;story=attackingNow(e,now,sam,set,close)||story;}
     for(auto it=attackWatch_.begin();it!=attackWatch_.end();)if(current.count(it->first))++it;else it=attackWatch_.erase(it);
     fightLock_.see(fight,now);storyLock_.see(story,now);
     auto tell=[&](bool locked,bool& was,const char* what){if(locked==was)return;was=locked;
         char t[160];std::snprintf(t,sizeof t," (looks engaged %llu, records read %llu, attacking %llu, moved %llu, unreadable %llu)\n",(unsigned long long)attackReads_.engaged,
             (unsigned long long)attackReads_.reads,(unsigned long long)attackReads_.seen,(unsigned long long)attackReads_.moved,(unsigned long long)attackReads_.unreadable);
-        log_(std::string("CATCHERATTACK ")+what+(locked?": the catcher attacks, the fight stays in this game":": the attack is over, the catcher may be handed over")+t);};
-    tell(fightLock_.locked(now),fightLocked_,"fight");tell(storyLock_.locked(now),storyLocked_,"story catcher");
+        log_(std::string("ENEMYATTACK ")+what+(locked?" attacks: the fight stays in this game":" attack is over: the fight may be handed over")+t);};
+    tell(fightLock_.locked(now),fightLocked_,"the BT-area catcher");tell(storyLock_.locked(now),storyLocked_,"the story boss");
 }
 void Glue::finishTick(uint64_t now){
     if(!ready_)return;

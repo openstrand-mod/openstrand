@@ -421,7 +421,7 @@ namespace mod_runtime {
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+authorityScores(pk.key,sams,now)+")\n").c_str());}
             steer->trapMirror.member(pk.key,trapAuth.of(pk.key));
             const auto* e=trapAuth.find(pk.key);
-            if(e&&e->player==config.playerId&&info.body){ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=m.position;s.flags=ts::Alive;mine.push_back(s);}
+            if(e&&e->player==config.playerId&&info.body){ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=m.position;s.flags=ts::Alive|memberAttacking(pk.key,now);mine.push_back(s);}
             authorityAi(pk.key,m.address,w,true,"WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid),now);}
         // What stopped being followed: slept copies woken (when their actor is in this look), the rest dropped.
         std::vector<mod::worldmules::Kept> kept;

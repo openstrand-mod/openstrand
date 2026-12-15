@@ -505,7 +505,7 @@ class FakeWorld:
             o = 1 - cur
             if o in able and d[o] <= 80 and d[cur] - d[o] > 8:
                 m['since'] = self.now if m['since'] is None else m['since']
-                if self.now - m['since'] >= (5.0 if self.mutant == 'switch_slow' else self.HOLD): self.claim(m, o)
+                if self.now - m['since'] >= (14.0 if self.mutant == 'switch_slow' else self.HOLD): self.claim(m, o)
             else:
                 m['since'] = None
         if self.stage() == 'punch':

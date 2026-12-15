@@ -715,7 +715,7 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
     const bool distanceHandOff=true;
 #endif
 #ifndef MUTANT_STORYBOSS_HANDOFF_ATTACK
-    const bool attacking=l.attacking;   // an attack begun stays in this game (catcherattack.h)
+    const bool attacking=l.attacking;   // an attack begun stays in this game (enemyattack.h)
 #else
     const bool attacking=false;
 #endif

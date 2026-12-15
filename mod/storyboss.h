@@ -183,7 +183,7 @@ struct Local {
     bool available=false;                  // porter readable, not loading/cutscene
     bool dead=false;
     bool caught=false;                     // the porter is caught (vitals.h): neither hands a boss over nor takes one
-    bool attacking=false;                  // this game's catcher attacks (catcherattack.h): the owner keeps it until it is over
+    bool attacking=false;                  // this game's catcher attacks (enemyattack.h): the owner keeps it until it is over
     bool defeated=false;                   // AfterBeatBoss flag rose
     std::array<double,3> at{};             // porter position in core/relay axes (metres)
     uint32_t area=0;

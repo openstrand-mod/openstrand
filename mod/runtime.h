@@ -6,6 +6,7 @@
 #include "drivewire.h"
 #include "ownlook.h"
 #include "enemysep.h"
+#include "enemyattack.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -352,7 +353,10 @@ struct Runtime final {
     enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4,BlockShots=5,BlockEvents=6};   // BlockEvents: animmsg.h   // BlockShots: u8 aimed, u16 shots, float[4] aim
     // shots: the authority's shots since the last sample (the weapon state's per-frame count W+0x45c, read each frame) and
     // the last shot's aim point (W+0x390, used while W+0x450 has 0x40).
-    struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;};
+    // attack: the copy attacks (enemyattack.h: a Combat pulse or a shot, read every frame), said as the STEER Attacking flag;
+    // attackManager/attackAt: the manager its attack records were found in and their indices.
+    struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;
+        mod::enemyattack::Lock attack;uint64_t attackManager=0;std::vector<size_t> attackAt;};
     // A puppet's shots still to fire (pressed one frame, released the next) and the aim point to fire them at.
     struct AnimShots {uint32_t pending=0;bool held=false;std::array<float,4> aim{};bool aimed=false;uint64_t fired=0,refused=0;};
     // The enemy animation's and the final pose's state (the bindings, what was heard, the shots, the encoder and player,
@@ -436,6 +440,9 @@ struct Runtime final {
     // Who may hit and ack (enemyhit.h Admission, Receiver::heard): the member's authority (now or just left) is the only game whose acks count;
     // a hit is applied only from a known player within reach; a STEER claim only from a known player (authority.h knownSource).
     bool hitFromAuthority(uint64_t from,uint64_t key,uint64_t now);
+    // The STEER Attacking flag of a member this game is the authority of: its copy attacks (enemyattack.h); told when it changes.
+    uint8_t memberAttacking(uint64_t key,uint64_t now);
+    std::map<uint64_t,bool> memberAttackTold;uint64_t memberAttacks=0;
     std::set<uint64_t> rosterIds();                       // the players this game shows or the relay lists near (this game's own id not included)
     void hitOwnership(uint64_t now);                      // who owns what, told to the receiver before any hit of the tick is judged
     struct HitCounters {uint64_t followed=0,followSkipped=0,said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;

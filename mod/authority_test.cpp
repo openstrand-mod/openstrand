@@ -19,17 +19,17 @@
 using namespace mod::authority;
 namespace {
 constexpr uint64_t Key=0x8000000123401ull;
-struct Pose {uint64_t from=0,key=0;};
+struct Pose {uint64_t from=0,key=0;bool attacking=false;};
 struct World {
     Table t[3];uint64_t ids[3]={1,2,3};bool silent[3]={false,false,false};
-    std::vector<Sam> sams;Vec3 member{0,0,0};uint64_t now=10000;std::vector<Pose> wire;
+    std::vector<Sam> sams;Vec3 member{0,0,0};uint64_t now=10000;std::vector<Pose> wire;bool attacking=false;   // attacking: the authority's copy attacks (its poses say so)
     World(uint64_t owner=1){for(auto& x:t)x.track(Key,owner,now);}
     // One 200 ms tick: deliver last tick's poses, every game decides, the authorities say the member.
     void tick(){now+=200;
         auto in=wire;wire.clear();
-        for(int g=0;g<3;++g)for(const auto& p:in)if(p.from!=ids[g])t[g].heard(bare(p.key),p.from,epochOf(p.key),now);
+        for(int g=0;g<3;++g)for(const auto& p:in)if(p.from!=ids[g])t[g].heard(bare(p.key),p.from,epochOf(p.key),now,p.attacking);
         for(int g=0;g<3;++g){t[g].decide(Key,member,sams,ids[g],now);
-            if(t[g].mine(Key,ids[g])&&!silent[g])wire.push_back({ids[g],withEpoch(Key,t[g].find(Key)->epoch)});}}
+            if(t[g].mine(Key,ids[g])&&!silent[g])wire.push_back({ids[g],withEpoch(Key,t[g].find(Key)->epoch),attacking});}}
     void run(int n){for(int i=0;i<n;++i)tick();}
     bool agree(uint64_t who) const {for(const auto& x:t)if(x.of(Key)!=who)return false;return true;}
     int owners() const {int n=0;for(int g=0;g<3;++g)n+=t[g].mine(Key,ids[g]);return n;}
@@ -181,6 +181,24 @@ void threatSteals(){
     CHECK(c.t[0].threatOf(Key,2,c.now)>0&&c.t[0].threatOf(Key,3,c.now)==0&&c.t[0].threatOf(Key+1,2,c.now)==0);
     // The score halves every ThreatHalfMs.
     Table h;h.track(Key,1,0);h.threat(Key,2,2,1000);CHECK(std::fabs(h.threatOf(Key,2,1000+ThreatHalfMs)-1)<1e-9);
+}
+// An attack begun ends in its game: while the authority says its copy attacks, a nearer Sam and a hit take nothing; once it
+// says the attack is over, the hold starts again. A silent authority's last word lapses (AttackHeardMs), a Sam that cannot
+// fight is still replaced.
+void attackHolds(){
+    World w;w.sams={{1,{5,0,0}},{2,{60,0,0}},{3,{-70,0,0}}};w.run(20);CHECK(w.agree(1));
+    w.attacking=true;w.run(2);
+    w.sams[0].at={30,0,0};w.sams[1].at={3,0,0};w.run(30);CHECK(w.agree(1));CHECK(w.t[1].attacking(Key,w.now));
+    for(auto& x:w.t)x.threat(Key,3,4,w.now);w.run(5);CHECK(w.agree(1));   // nor a hit
+    w.attacking=false;w.run(2);CHECK(!w.t[1].attacking(Key,w.now));
+    w.run(5);CHECK(w.agree(1));   // over: the hold starts anew (1 s < HoldMs)
+    w.run(15);CHECK(w.agree(2));CHECK(w.owners()==1);   // then the nearer Sam takes it
+    // The word lapses when the authority goes quiet about it (a lost pose): AttackHeardMs after the last.
+    Table t;t.track(Key,1,1000);t.heard(Key,1,0,2000,true);CHECK(t.attacking(Key,2000+AttackHeardMs-1)&&!t.attacking(Key,2000+AttackHeardMs));
+    t.heard(Key,1,0,2100,false);CHECK(!t.attacking(Key,2100));
+    // A Sam that cannot fight is replaced even mid-attack.
+    World u;u.sams={{1,{5,0,0}},{2,{20,0,0}},{3,{-70,0,0}}};u.run(20);u.attacking=true;u.run(2);
+    u.sams[0].able=false;u.run(15);CHECK(u.agree(2));
 }
 void keepAgainstFlapping(){
     // Two Sams swap places every 1.8 s, each time nearer by 10 m than the other: without the keep the member would
@@ -336,7 +354,7 @@ void forgotten(){
     CHECK(d.find(1)->epoch==0);                                               // the oldest floors are dropped
 }
 int main(){sources();respawn();forgotten();
-    worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();camera();ableFlags();left();parsing();
+    worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();attackHolds();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();camera();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

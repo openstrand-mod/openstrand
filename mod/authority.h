@@ -48,6 +48,10 @@ constexpr double ThreatM=10,ThreatCap=4,ThreatMin=0.25,ThreatReachM=150;
 constexpr uint64_t ThreatHalfMs=6000,ThreatHoldMs=300;
 // A member just handed over stays at least this long against a mere 'nearer' (not against threat, unable, stale, pin).
 constexpr uint64_t MinKeepMs=2500;
+// An attack begun ends in its game: the authority says a member attacks (the STEER pose's Attacking flag, held by the
+// authority through the attack and its tail: enemyattack.h); a game that hears it takes the member neither for being nearer
+// nor for a hit until the authority says otherwise or AttackHeardMs pass with no word (not against unable, stale, pin, first).
+constexpr uint64_t AttackHeardMs=1000;
 // Spread: each other member of the same group a Sam already holds counts SpreadM metres against it, at most SpreadCapM.
 constexpr double SpreadM=3,SpreadCapM=9;
 struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's porter (this game's own included); able: can be fought (not down, dead, caught, in a cutscene or menu room)
@@ -56,7 +60,7 @@ struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's p
 // changes this game saw; claims: of those, its own; group: the member's trap (0: none, for the spread); changedAt: when
 // this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
 struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
-    uint64_t group=0,changedAt=0,prev=0,spawn=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // spawn: the trap spawn that tracked it (0: none, the world's)   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
+    uint64_t group=0,changedAt=0,prev=0,spawn=0,attackingAt=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // spawn: the trap spawn that tracked it (0: none, the world's)   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
 // What a member's camp says about a hand-over by proximity (authority_camp.h gateFor; Stranded Together's camp-level rules, TrollTaylor, pinned commit
 // 937adbe, native/mod/enemy_rules.hpp CampDecide). Table::decide takes one as an optional last argument; none: the member-level rules above.
 //   at: the places of the camp's standing members: a Sam's distance is to the nearest of them (empty: the member's own place);
@@ -88,7 +92,10 @@ public:
     // A pose of member `key` (bare) from player `from` with `epoch`: a later epoch, or the same from a lower id, is
     // the authority from now on; the authority's own pose refreshes it; the rest is ignored (counted). An authority silent for
     // StaleMs loses to any other player's claim, whatever its epoch (a game whose table forgot the member restarts low).
-    void heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now);
+    // attacking: the pose's Attacking flag (the authority's word on it counts, Entry::attackingAt).
+    void heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now,bool attacking=false);
+    // Whether the authority said the member attacks within AttackHeardMs.
+    bool attacking(uint64_t key,uint64_t now) const {auto e=find(key);return e&&e->attackingAt&&now<e->attackingAt+AttackHeardMs;}
     // This game's turn: claim the member when its Sam is the one the member engages (or the authority went silent and
     // this game is the nearest other able live one, a lab pin names it, or nobody held it yet). place: the member's authoritative place
     // (nullopt: not known); sams: every live player's porter, this game's own included.

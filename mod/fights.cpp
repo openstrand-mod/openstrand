@@ -581,7 +581,7 @@ void Fights::considerYield(const Local& l,bc::Client& client,uint64_t now){
     bool can=l.available&&!l.dead&&mine>=0&&now>=ownedAt_+YieldCooldownMs;
 #endif
 #ifndef MUTANT_FIGHT_YIELD_DURING_ATTACK
-    if(l.attacking)can=false;   // an attack begun stays in this game (catcherattack.h); the hold starts again after it
+    if(l.attacking)can=false;   // an attack begun stays in this game (enemyattack.h); the hold starts again after it
 #endif
     uint64_t best=0;double bestD=0;
     if(can)for(auto& [id,h]:near_){
