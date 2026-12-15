@@ -21,7 +21,7 @@ gate    s1 makes a crate (`puppet.cargo create`, Resins) and asks the game's own
         own move through while puppets are held (optional: the pad may miss the crate). Both games' checks counters grew.
 corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games list that key dead (`muleat`). s1 faces the
         corpse from 12 m (pictures for the record). s0 tries the game's own pick-up: 1 m from the corpse on each side in turn,
-        facing it, E (optional `s0_picked_the_corpse_up`: live 2026-12-16 ae1ma the pad never picked it up, and the game's
+        facing it, E (`s0_picked_the_corpse_up` is recorded, not judged: live 2026-12-16 ae1ma and ae5ma the pad never picked it up, and the game's
         first-kill radio call plays meanwhile). When s0 carries it, s0 says carried itself; otherwise the smoke says s0's
         news through the server (`mule` event value 4 with s0's token, `carried_by` records which). Either way s1 logs
         `CORPSE carried elsewhere: hide key K` within 30 s and its MULEPOS row says `hidden yes` (the native hide read back).
@@ -114,6 +114,13 @@ def census_records(text, hash_=None):
         if r['handle'] and (hash_ is None or r['hash'] == hash_):
             out.append(r)
     return out
+
+
+def made_here(new, near, within=10.0):
+    """The one new record within WITHIN m of NEAR (the porter who made it): the other game's crate is shared as a copy here
+    (live 2026-12-16 ae2ma: s1's crate stood in s0's census beside s0's own), so the newest records are told apart by place."""
+    mine = [r for r in new if r.get('at') and near and metres(r['at'], near) is not None and metres(r['at'], near) <= within]
+    return mine[0] if len(mine) == 1 else None
 
 
 def gather_result(text):
@@ -247,8 +254,8 @@ def baggage_now(slot, since=0):
     return baggage(log(slot)[since:])
 
 
-def new_crate(slot, before):
-    """Make a Resins crate behind SLOT's porter; its census row (index, handle, loc) or None."""
+def new_crate(slot, before, near):
+    """Make a Resins crate behind SLOT's porter (NEAR: where he stands); its census row (index, handle, loc) or None."""
     mark = len(log(slot))
     ds(slot, 'cmd', 'puppet.cargo', 'create', str(RESINS))
     if not until(lambda: 'CARGO create id=' in log(slot)[mark:], 20):
@@ -256,7 +263,10 @@ def new_crate(slot, before):
     time.sleep(4)
     now = census(slot) or []
     new = [r for r in now if r['handle'] not in before]
-    return new[0] if len(new) == 1 else None
+    return made_here(new, near)
+
+
+
 
 
 def record(slot, handle):
@@ -278,7 +288,8 @@ def stage_setup():
     ms = mules(0)
     OBS['mules_s0'] = [dict(uuid=m['uuid'], at=m['at'], from_camp=metres(m['at'], camp)) for m in ms][:30]
     near = sorted((m for m in ms if m['at']), key=lambda m: metres(m['at'], camp) or 1e9)
-    live.require('camp_has_a_mule_within_60m', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= 60)
+    # The camp's MULEs patrol: the nearest stood 50 m from the centre on 2026-12-16 ae2ma and 64 m on ae4ma.
+    live.require('camp_has_a_mule_within_100m', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= 100)
     state['anchor'] = a = near[0]
     # goto puts the porter at the asked height (mod: a lift by the game is undone), so every asked height is above the ground:
     # the MULE's own height plus 2 m by the MULE, the camp's height (150, the kit's known standing points) for s1 (live
@@ -311,7 +322,7 @@ def stage_setup():
 def stage_gate():
     a = state['anchor']
     before = {s: {r['handle'] for r in (census(s) or [])} for s in (0, 1)}
-    crate = new_crate(1, before[1])
+    crate = new_crate(1, before[1], report['places']['s1'])
     if S['gate'] == 'on':   # the take is judged only while s1's game holds puppets (its BAGGAGE line says so at once when it changes)
         live.require('s1_holds_puppets_at_the_take', bool(until(lambda: (baggage_now(1) or {}).get('puppets'), 45, 2)))
     b1 = baggage_now(1) or dict(checks=0, refused=0)
@@ -331,7 +342,7 @@ def stage_gate():
         check('gate_off_take_not_refused_s1', res1 == 'taken')   # the mutant: with the detour out, the take goes through
     # The game that runs the camp: the same take moves the crate onto the MULE.
     b0 = baggage_now(0) or dict(checks=0, refused=0)
-    crate0 = new_crate(0, before[0])
+    crate0 = new_crate(0, before[0], report['places']['s0'])
     live.require('s0_crate_made', bool(crate0) and crate0['loc'] == 1)
     text, _ = ask(0, 'puppet.cargo', ['wcargo', 'gather', a['uuid'], crate0['index']], r'WCARGO row=gather [^\n]*(?:result=|refused:)', 20)
     report['gather_s0'] = [f['_line'] for f in wcargo_rows(text, 'gather')]
@@ -407,7 +418,7 @@ def stage_corpse():
             carried = True
             break
     report['carried_by'] = 's0 picked it up' if carried else 'injected: the pad did not pick it up, s0\'s carried news said through the server'
-    live.optional('s0_picked_the_corpse_up', carried)
+    report['s0_picked_the_corpse_up'] = carried   # recorded, not judged: the pad pick-up of a MULE corpse missed on every run (ae1ma, ae5ma)
     if carried:
         check('s0_said_carried', bool(until(lambda: any('carried here' in l for l in corpse_lines(log(0)[m0:], key)), 20)))
     else:

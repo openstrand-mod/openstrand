@@ -128,7 +128,7 @@ FEATURES = {
 BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether', 'travel', 'buildsocial', 'playermap', 'playerhud',
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
-RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
+RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote', 'muleapply'}   # lockers: only in its LOCKER_DISCOVER=1 mode
 GROUP_BATCH = {'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'voidoutcargo', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks', 'lostsource', 'mulesteal', 'joinercargo', 'muleapply'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint

@@ -65,6 +65,13 @@ class Parsers(unittest.TestCase):
         self.assertEqual(H.corpse_lines(text, '1a2b'), ['CORPSE carried elsewhere: hide key 1a2b'])
         self.assertEqual(len(H.corpse_lines(text)), 3)
 
+    def test_made_here_tells_the_copy_apart(self):
+        new = [dict(handle=1, at=[1298.7, 218.4, 140.1]), dict(handle=2, at=[1407.0, 216.9, 135.1])]
+        self.assertEqual(H.made_here(new, [1411.9, 215.1, 135.9])['handle'], 2)
+        self.assertEqual(H.made_here(new, [1300, 216, 150])['handle'], 1)
+        self.assertIsNone(H.made_here(new, [1350, 216, 150]))
+        self.assertIsNone(H.made_here([dict(handle=1, at=[0, 0, 0]), dict(handle=2, at=[1, 0, 0])], [0, 0, 0]))
+
     def test_geometry(self):
         self.assertEqual(H.toward([0, 0, 5], [10, 0], 2), [2.0, 0.0, 5])
         self.assertEqual(H.heading_deg([0, 0], [0, 1]), 90.0)
