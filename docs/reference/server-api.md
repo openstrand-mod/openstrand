@@ -714,11 +714,17 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   defaults to 120 minutes (0 opens the next round immediately). MULE cases are outside the ordinary case caps.
 - Stolen cases use `put` to `where: mule`, `carrier: <MULE locator UUID>`. Their stored holder is the UUID and their
   carrier is empty. The reporting account is saved separately as custodian. That account, or a game within 15 m
-  of the last reported place, may report movement or a landing with `put ground` or `put shelf`. Other games draw
-  no copy while the case is on a MULE.
+  of the last reported place, may report movement or a landing with `put ground`, `put post` or `put shelf`. Other games
+  draw no copy while the case is on a MULE.
+- A MULE's delivery is `put` to `where: post`, `carrier: post-<construction>-<slot>` (the MULE post's construction id and slot
+  kind). A post case has no holder and every game near it reads it. It comes only from `mule`, `ground` (a case a MULE gathered
+  between two reports) or another `post`, else `403 not-yours`. The custodian may land it within 250 m of the MULE's last
+  reported place, also when its own porter walked on; a game whose porter is within 250 m of the MULE (the camp's new runner after
+  a hand-over) may report it too. Other landings follow the MULE rules above (`403 far`). Its custodian, or a game within 15 m,
+  reports a MULE taking it out again (`put mule`). Anyone takes it (`take`) within 30 m of it.
 - `reserve` accepts ground, vehicle or cart cases within 10 m in the same area. A free case or the caller's existing
   lease receives a 10 s lease. Another player's unexpired lease refuses both reservation and take.
-- `take` moves ground, or the caller's vehicle/cart/shelf load, to `porter` caller. Ground, shelf and server-named
+- `take` moves ground, post, or the caller's vehicle/cart/shelf load, to `porter` caller. Ground, shelf and server-named
   vehicle cases require 10 m in the same area; owner-local vehicle/cart cases use the holder and `from` checks
   because their saved place may predate driving.
   It clears the lease. Only the holder moves a carried case with the following operations:
@@ -777,7 +783,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `amount`, `owner`, `where`,
 `holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `unit` (-1 unless a story unit), `flags`, `type`, `by`, `delivered` (0 unless a delivered story unit), `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
 `holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
-`vehicle`, `cart`, `shelf`, `mule`, `delivered`, `lost`, and `gone`. Storage retains both holder and carrier.
+`vehicle`, `cart`, `shelf`, `mule`, `post`, `delivered`, `lost`, and `gone`. Storage retains both holder and carrier.
 Caps are 200 live cases introduced by one account and 20000 live cases per world. Gifts do not reset the introducing
 account's cap. `gone` and `delivered` records remain for 600 s, then are pruned; delivered story units are kept (at most 20000, the oldest dropped first) so a unit is never made again.
 

@@ -16,6 +16,8 @@ namespace world::cases {
 constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
 constexpr double MuleGatherRange=150;   // the MULE's authority porter must be near the case it gathered from the ground
+constexpr double PostTakeRange=30;
+constexpr double PostReach=250;        // a MULE delivers to its camp's post: within this of where its custodian last reported the MULE     // a porter takes from a MULE post standing at it (the server's place for him may lag a little)
 constexpr size_t FirstsMax=20000;      // first-hello markers kept (account + host-save generation); beyond this nothing is ever put aside
 constexpr size_t StashMax=100000,StashBatchesMax=64;   // items and batches kept in all stashes / in one account's; beyond them nothing is put aside
 constexpr int64_t ReplayWindow=3600;     // seconds an unconfirmed put-aside is replayed to a repeated hello
@@ -104,7 +106,7 @@ public:
             if(storyDone(c))++storyN;else if(worldDone(c))++worldN;
             // A stolen case whose custodian (the game that reported the MULE) has been absent as long as a porter's cases are:
             // nobody is its custodian, so the next game that reports the MULE's position takes it over (say, op put to mule).
-            if(c.where=="mule"&&!c.custodian.empty()){
+            if((c.where=="mule"||c.where=="post")&&!c.custodian.empty()){
                 Place p=lookup?lookup(c.custodian,"porter",""):Place{};
                 if(p.known&&p.seen>seen_[c.custodian]){seen_[c.custodian]=p.seen;++version_;}
 #ifndef MUTANT_CASES_MULE_CUSTODY_KEPT
@@ -169,9 +171,14 @@ public:
         }
         if(op=="take"){
 #ifndef MUTANT_CASES_SHELF_TAKE_OTHER
-            if(c.where!="ground"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
+            if(c.where!="ground"&&c.where!="post"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
 #else
-            if(c.where!="ground"&&c.where!="shelf"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
+            if(c.where!="ground"&&c.where!="post"&&c.where!="shelf"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
+#endif
+            // A MULE post is nobody's: whoever stands at it takes what the MULEs left there (the game has already moved it onto
+            // his back when this arrives).
+#ifndef MUTANT_CASES_POST_TAKE_ANYWHERE
+            if(c.where=="post"&&!near(here,c.at,PostTakeRange))return error(403,"far",&c);
 #endif
             // Only the ground is taken by distance. A case in the porter's own storage is his: the game has already moved it onto
             // his back when this arrives (a post's terminal menu is not at the shelf's place, and the position the server holds can
@@ -184,17 +191,25 @@ public:
 #ifndef MUTANT_CASES_TAKE_IGNORES_LEASE
             if(!c.lease.empty()&&c.lease!=me)return error(403,"leased",&c);
 #endif
-            c.where="porter";c.holder=me;c.carrier.clear();c.at=here;seen_[me]=now;clearLease(c);touch(c,now);return done(c);
+            c.where="porter";c.holder=me;c.carrier.clear();c.custodian.clear();c.at=here;seen_[me]=now;clearLease(c);touch(c,now);return done(c);
         }
         if(op=="gone"&&c.where=="ground"){
             if(!near(here,c.at,10))return error(403,"far",&c);
             c.destroyed.insert(me);if(me!=c.owner&&c.destroyed.size()<2){touch(c,now);return done(c);}
         }else if(!held&&!(op=="put"&&((storage(c.where)&&c.holder==me)
-            ||(c.where=="ground"&&d.get("where").string()=="mule"
+            ||(c.where=="ground"&&(d.get("where").string()=="mule"||d.get("where").string()=="post")
 #ifndef MUTANT_CASES_MULE_GROUND_ANYWHERE
                 &&near(here,c.at,MuleGatherRange)
 #endif
             )
+            // A MULE that takes back from its post (or another post's delivery): its custodian or a game near it reports it.
+            ||(c.where=="post"&&(c.custodian==me||near(here,c.at,15)))
+            // A MULE's delivery to its post: also the game that runs the camp after a hand-over, whose porter is around the MULE's camp.
+#ifndef MUTANT_CASES_POST_HOME_FAR
+            ||(c.where=="mule"&&d.get("where").string()=="post"&&near(here,c.at,PostReach))
+#else
+            ||(c.where=="mule"&&d.get("where").string()=="post")
+#endif
 #ifndef MUTANT_CASES_MULE_RELEASE_ANYWHERE
             ||(c.where=="mule"&&(c.custodian==me||
 #ifndef MUTANT_CASES_MULE_EMPTY_NEEDS_NEAR
@@ -209,13 +224,26 @@ public:
             Place p;if(!place(d,p))return error(400,"place");
             if(op=="lose"&&d.has("mission")&&(!d.get("mission").isInt()||d.get("mission").integer()<0))return error(400,"mission");
             const auto dest=op=="lose"?std::string("lost"):d.get("where").string();
-            if(dest!="ground"&&dest!="mule"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
+            if(dest!="ground"&&dest!="mule"&&dest!="post"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
             const auto carrier=d.get("carrier").string();
             if(dest=="mule"&&!muleUuid(carrier))return error(400,"carrier");
+            if(dest=="post"&&!postCarrier(carrier))return error(400,"carrier");
+            // Only a MULE puts into its post: a case comes there from a MULE (or from the ground it gathered between two reads, or another post).
+            if(dest=="post"&&c.where!="mule"&&c.where!="ground"&&c.where!="post")return error(403,"not-yours",&c);
+#ifndef MUTANT_CASES_POST_LANDING_ANYWHERE
+            if(dest=="post"&&c.where!="mule"&&!near(here,p,c.custodian==me||c.where=="ground"?MuleGatherRange:15))return error(403,"far",&c);
+#endif
             // A case leaving a MULE lands within reach of the porter who reports it (the authority's porter is near its MULE, as
             // it must be to have gathered the case: 150 m), never at a place he only names: a put to mule must not become a take.
 #ifndef MUTANT_CASES_MULE_EXIT_ANYWHERE
-            if(c.where=="mule"&&dest!="mule"&&!near(here,p,c.custodian==me?MuleGatherRange:15))return error(403,"far",&c);
+            // A MULE walks home to its post while its custodian's porter goes on with his trip: the landing is checked against where the
+            // custodian last reported the MULE (its camp), not against a porter who may have walked off.
+#ifndef MUTANT_CASES_POST_HOME_PORTER
+            const bool home=dest=="post"&&near(c.at,p,PostReach)&&(c.custodian==me||near(here,c.at,PostReach));
+#else
+            const bool home=false;
+#endif
+            if(c.where=="mule"&&dest!="mule"&&!home&&!near(here,p,c.custodian==me?MuleGatherRange:15))return error(403,"far",&c);
 #endif
             if(storage(dest)&&!carrierOk(carrier))return error(400,"carrier");
             if(storage(dest)){
@@ -228,8 +256,8 @@ public:
                 if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
 #endif
                 p=target;}
-            c.custodian=dest=="mule"?me:std::string();
-            c.where=dest;c.holder=dest=="mule"?carrier:storage(dest)?me:std::string();c.carrier=storage(dest)?carrier:std::string();c.at=p;
+            c.custodian=dest=="mule"||dest=="post"?me:std::string();
+            c.where=dest;c.holder=dest=="mule"?carrier:storage(dest)?me:std::string();c.carrier=storage(dest)||dest=="post"?carrier:std::string();c.at=p;
             if(op=="lose"&&d.has("mission")&&c.unit<0)c.mission=d.get("mission").integer();
         }else if(op=="give"){
             const auto to=d.get("to").string(),dest=d.get("dest").string(),carrier=d.get("carrier").string();
@@ -343,7 +371,7 @@ public:
                 uint64_t n=0;for(size_t i=1;i<c.id.size();++i){char ch=c.id[i];int digit=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='z'?ch-'a'+10:-1;if(digit<0||n>(uint64_t(INT64_MAX)-unsigned(digit))/36)bad();n=n*36+unsigned(digit);}if(!n||n>s.counter_)bad();}
             const bool held=c.where=="porter"||c.where=="mule"||storage(c.where);
             if(c.where=="mule"&&!muleUuid(c.holder))bad();
-            if(held==c.holder.empty()||((storage(c.where)||c.where=="locker")&&!carrierOk(c.carrier))||((!storage(c.where)&&c.where!="locker")&&!c.carrier.empty()))bad();
+            if(held==c.holder.empty()||((storage(c.where)||c.where=="locker")&&!carrierOk(c.carrier))||(c.where=="post"&&!postCarrier(c.carrier))||((!storage(c.where)&&c.where!="locker"&&c.where!="post")&&!c.carrier.empty()))bad();
             c.mission=e.get("mission").integer();c.dropped=e.get("dropped").boolean();c.made=e.get("made").integer(-1);c.changed=e.get("changed").integer(-1);c.lastLife=e.get("last_life").integer(-1);c.stamp=uint64_t(e.get("stamp").integer());
             if(c.made<0||c.changed<c.made||!c.stamp||c.stamp>s.version_||!stamps.insert(c.stamp).second||!s.cases_.emplace(c.id,c).second)bad();
             for(auto& a:e.get("destroyed").items()){if(!a.isString()||a.string().empty())bad();s.cases_.at(c.id).destroyed.insert(a.string());}
@@ -525,7 +553,13 @@ private:
     static bool localCarrier(const std::string& c){
         if(c.empty()||c.size()>7)return false;
         uint32_t n=0;for(char ch:c){if(ch<'0'||ch>'9')return false;n=n*10+unsigned(ch-'0');}return n<0x1fffff;}
-    static bool validWhere(const std::string& w){return w=="mule"||w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="shelf"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
+    static bool validWhere(const std::string& w){return w=="mule"||w=="post"||w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="shelf"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
+    // A MULE post's carrier text (the mod's worldpost naming): post-<construction id>-<slot kind>, both decimal.
+    static bool postCarrier(const std::string& c){
+        if(c.size()<8||c.size()>32||c.compare(0,5,"post-")!=0)return false;
+        const auto dash=c.find('-',5);if(dash==std::string::npos||dash==5||dash+1>=c.size())return false;
+        for(size_t i=5;i<c.size();++i)if(i!=dash&&(c[i]<'0'||c[i]>'9'))return false;
+        return true;}
     static bool numeric(const json::Value& v){return (v.isInt()||v.kind()==json::Value::Real)&&std::isfinite(v.real())&&std::fabs(v.real())<=1e7;}
     static bool quantity(const json::Value& v){return numeric(v)&&v.real()>=0&&v.real()<=1e6;}
     static bool place(const json::Value& d,Place& p){
