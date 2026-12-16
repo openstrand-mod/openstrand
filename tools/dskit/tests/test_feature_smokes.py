@@ -1556,7 +1556,7 @@ class GroupBatch(unittest.TestCase):
             ARENAKEEP=arenakeep, ARENAKEEP_WAIT=1, ARENAKEEP_ROUTE=arena_route, GAMEOVER_DOWNS={}, LOAD_ROW=1, ARENAKEEP_FORCE=arena_force,
             ROOMEXIT=arena_route == 'roomexit', STORYLOAD=False, ROOMEXIT_SETTLE=[], ROOMEXIT_WAIT=1, ROOMEXIT_TRIES=3, ROOMEXIT_OBSERVE=60, ROOMEXIT_AHEAD_M=40.0,
             ARENAKEEP_QUIT=arena_quit if arena_quit is not None else 'tap ESC;wait 2500|tap UP;wait 800|tap ENTER;wait 2000|tap UP;wait 700|tap UP;wait 700|tap ENTER;wait 2500|tap LEFT;wait 800|tap ENTER;wait 4000', TITLE_ROW=0,
-            MISSIONSTART=list(missionstart), MISSIONSTART_WAIT=1, MISSIONSTART_AT='668,252,175', APPLIER='',
+            MISSIONSTART=list(missionstart), MISSIONSTART_WAIT=1, MISSIONSTART_AT='668,252,175', APPLIER='', WARSHELLS=False,
             MISSION_BY_CODE={'33': ('20610', 'titan')},
             REPLAY_IDS=(320, 25640), SPAWNFAR_ROUTE='goto', SPAWNFAR_QUIT='', SPAWNFAR_EXIT='', PROBE_AT=(3, 10), PROBE_LATE=30, HIGGS=shape == 'higgs', CLIFF=shape == 'cliff', PROBE_SCAN='150', PROBE_HIT=list(probe_hit), ROOM_PATH='terminal', ROOM_DISCOVER=discover, ROOM_ENTRY='up', ROOM_SUB=0,
             ROOM_STEPS=[['tap 4', 'wait 3000']], RESUME='point 0.51 0.866 1500 LMB', LOAD_TRIES=40, BEGUN_S=20,
