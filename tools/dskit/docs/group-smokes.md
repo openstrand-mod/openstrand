@@ -333,7 +333,8 @@ its terminal, so every boss is beaten and every row open), enter the private roo
   up to `BOSSES_DEFEAT_WAIT` s (90) of reads once a second, latching the first time each game shows each sign
   (`defeat.seen`). Checks: `defeat_last_blow_relayed`, `defeat_owner_boss` (Cliff's state 2, Higgs's phase 3 or
   AfterBeatBoss in the owner's game), `defeat_counted_owner` and `defeat_counted_visitor` (AfterBeatBoss in each game),
-  `defeat_visitor_copy_real` (the visitor's mod gave its copy the real defeat), `defeat_no_game_over`.
+  `defeat_visitor_copy_real` (the visitor's mod began its copy's real defeat), `defeat_visitor_copy_ran` (the game's own
+  death ran on the copy, as the mod read it), `defeat_no_game_over`.
   Both copies in `BossBattle` with an active catcher and fact 12 clear is the campaign form of the check (`REPLAY boss
   replay runs 0, BossBattle 1`, the mod's `replay 0` watcher).
 - `BOSSES_APPLIER=1` on a Cliff (`BOSSES_REPLAY=292`-`294`) or Higgs (`290`) replay (`BOSSES_REPLAY=292 BOSSES_APPLIER=1
