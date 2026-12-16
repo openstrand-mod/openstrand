@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "carts.h"
 #include "image.h"
 #include "carry_place.h"
@@ -129,14 +130,11 @@ void Display::forget(){
 }
 std::set<uint32_t> Display::ids() const {std::set<uint32_t> s;for(auto& c:carts_)if(c.cart)s.insert(c.cart);return s;}
 #ifdef _WIN32
-namespace {
-bool same(const discovery::Sampler& s,uint64_t at,std::initializer_list<uint8_t> want){
-    std::vector<uint8_t> got(want.size());return s.read(at,got.data(),got.size())&&std::equal(got.begin(),got.end(),want.begin());}
-}
 Api nativeApi(discovery::Sampler& s,std::function<void(uint32_t,const Place&)> create,std::function<void(uint32_t)> erase){
     const uint64_t send=s.base+0x235c990;
     if(!create||!erase)throw std::runtime_error("cargo create/delete unavailable");
-    if(!same(s,send,{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83}))throw std::runtime_error("cart teleport function differs from the pinned image");
+    static const uint8_t sendHead[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83};
+    if(!codepins::differs(s,"cart teleport",0x235c990,sendHead,sizeof sendHead).empty())throw std::runtime_error("cart teleport function differs from the pinned image");
     const uint64_t teleport=s.base+game::MsgDSBaggage2SetWorldTransform::Vtable,managerSlot=s.base+game::DSBaggage2Manager::Slot;
     // Tickets: one per cart asked for. A ticket removed before its cart came stays as `dropped` and its record is
     // deleted when the cart comes (or forgotten after 15 s), so no cart is left behind in the world.

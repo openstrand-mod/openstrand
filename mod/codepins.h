@@ -65,27 +65,43 @@ inline bool movedDisplacement(const discovery::Sampler& s,const Pin& p,const std
     }
     return false;
 }
+// "" when the pin's bytes are at base+rva (the one rule: equal on the pinned build; on a mapped build also a moved rel32
+// displacement), else why not: no place in this build, not readable, or a difference. Not the section test of check().
+inline std::string compare(const discovery::Sampler& s,const Pin& p){
+    const auto at=s.base+p.rva;
+    // A pin the running build has no place for (image.h): the feature is not for this build (yet).
+    if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
+    std::vector<uint8_t> got(p.bytes.size());
+    if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
+    for(size_t i=0;i<got.size();++i)
+#ifndef MUTANT_CODEPINS_IGNORE_BYTES
+        if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i])) {
+            size_t end=0;
+            if(movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
+#else
+        if(false) {
+#endif
+            return std::string(p.name)+" ("+hexRva(p.rva)+") differs from the pinned build";
+        }
+    return {};
+}
+// A hand-made check of the game's code bytes (a call site, a thunk, a function's head): the same rule as check(), for
+// code that is not in a table. -1: any byte. Never compare the game's code by hand: that refuses a moved displacement.
+inline std::string differs(const discovery::Sampler& s,const char* name,uint64_t rva,const std::vector<int16_t>& bytes){
+    return compare(s,Pin{name,rva,bytes});
+}
+inline std::string differs(const discovery::Sampler& s,const char* name,uint64_t rva,const uint8_t* bytes,size_t n){
+    return compare(s,Pin{name,rva,std::vector<int16_t>(bytes,bytes+n)});
+}
 // "" when every pin's bytes are at base+rva, inside an executable section; else why the first one is not.
 inline std::string check(const discovery::Sampler& s,const Table& pins){
     for(const auto& p:pins){
         const auto at=s.base+p.rva;bool code=false;
-        // A pin the running build has no place for (image.h): the feature is not for this build (yet).
-        if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
+        if(image::unmapped(at))return compare(s,p);
         for(const auto& section:s.sections)
             code|=section.executable&&at>=section.address&&at-section.address<section.size&&p.bytes.size()<=section.size-(at-section.address);
         if(!code)return std::string(p.name)+" ("+hexRva(p.rva)+") is not in the game's code";
-        std::vector<uint8_t> got(p.bytes.size());
-        if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
-        for(size_t i=0;i<got.size();++i)
-#ifndef MUTANT_CODEPINS_IGNORE_BYTES
-            if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i])) {
-                size_t end=0;
-                if(movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
-#else
-            if(false) {
-#endif
-                return std::string(p.name)+" ("+hexRva(p.rva)+") differs from the pinned build";
-            }
+        if(auto why=compare(s,p);!why.empty())return why;
     }
     return {};
 }

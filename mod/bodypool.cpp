@@ -1,4 +1,5 @@
 #include "bodypool.h"
+#include "codepins.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -85,13 +86,13 @@ Clear clear(const discovery::Sampler& s,uint64_t unit,const Find& find,const Des
 }
 bool pinned(const discovery::Sampler& s,uint64_t unit){
     static const std::array<uint8_t,16> want{{0x40,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x28,0x48,0x63,0x41,0x50,0x45,0x33}};
-    std::array<uint8_t,16> got{};uint64_t vt=0,slot=0;
-    return s.read(s.base+BodyDestroy,got.data(),16)&&got==want&&rd(s,unit,vt)&&vt&&rd(s,vt+UnitDestroySlot,slot)&&slot==s.base+BodyDestroy;
+    uint64_t vt=0,slot=0;
+    return codepins::differs(s,"body destroy",BodyDestroy,want.data(),want.size()).empty()&&rd(s,unit,vt)&&vt&&rd(s,vt+UnitDestroySlot,slot)&&slot==s.base+BodyDestroy;
 }
 Find nativeFind(discovery::Sampler& s){
 #ifdef _WIN32
     static const std::array<uint8_t,16> want{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}};
-    std::array<uint8_t,16> got{};if(!s.read(s.base+ActorById,got.data(),16)||got!=want)return {};
+    if(!codepins::differs(s,"actor by id",ActorById,want.data(),want.size()).empty())return {};
     return [&s](uint32_t id)->uint64_t{uint64_t m=0;if(!rd(s,s.base+ActorManagerSlot,m)||!m)return 0;
         return reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(s.base+ActorById)(m,id);};
 #else

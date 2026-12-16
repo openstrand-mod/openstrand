@@ -24,8 +24,8 @@ std::string verify(const discovery::Sampler& s){
 #ifdef MUTANT_WEAPONSLOTS_BYTES
     (void)s;return {};
 #else
-    std::array<uint8_t,AllocatorLen> a{};if(!s.readStrict(s.base+Allocator,a.data(),a.size())||a!=allocatorBytes())return "the allocator 0x2919f50 differs from build 13300582";
-    std::array<uint8_t,5> i{};if(!s.readStrict(s.base+InlineSite,i.data(),i.size())||i!=InlineBytes)return "the inline scan's branch 0x294765a differs";
+    if(!codepins::differs(s,"allocator",Allocator,allocatorBytes().data(),allocatorBytes().size()).empty())return "the allocator 0x2919f50 differs from build 13300582";
+    if(!codepins::differs(s,"inline branch",InlineSite,InlineBytes.data(),InlineBytes.size()).empty())return "the inline scan's branch 0x294765a differs";
     std::array<uint8_t,12> p{};if(!s.readStrict(s.base+Pad,p.data(),p.size()))return "the padding 0x29470f2 is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x29470f2 is in use";
     // The inline scan around the patched branch: the loop (free id 0x5d, stride 0x530, 0x120 slots) and the found branch.

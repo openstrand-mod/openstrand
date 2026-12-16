@@ -234,7 +234,7 @@ std::string watchLine(const Bt& b,mod::ImageBase,uint32_t ms,const std::optional
 
 // ---- pins ----
 namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t at,const uint8_t* want,size_t n){uint8_t got[32]{};if(n>sizeof got||!codepins::read(s,at,got,n))return false;return std::memcmp(got,want,n)==0;}
+bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"btprobe",rva,want,n).empty();}
 // The pinned build's leading bytes [dis, read from the executable].
 constexpr uint8_t KnowledgeBytes[]={0x4c,0x8b,0xdc,0x41,0x56,0x48,0x81,0xec,0xe0,0x02,0x00,0x00,0x48,0x8b,0x05,0x5d};
 constexpr uint8_t ActorUpdateBytes[]={0x41,0x56,0x48,0x81,0xec,0xc0,0x01,0x00,0x00,0xc5,0xf8,0x29,0xbc,0x24,0x80,0x01};
@@ -250,9 +250,9 @@ std::string pauseCheck(const discovery::Sampler& s,mod::ImageBase base){
     if(!s.read(base+game::DSGazerGameActor::Vtable+SlotActorSuspended,&v,8))return "the gazer actor's vtable is unreadable";
     if(v!=base+FnSuspended)return "the suspended-test slot holds another function";
 #ifndef MUTANT_BTPROBE_PINS
-    if(!bytesAre(s,base+FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes))return "the knowledge update's bytes differ from build 13300582";
-    if(!bytesAre(s,base+FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes))return "the actor update's bytes differ from build 13300582";
-    if(!bytesAre(s,base+FnSuspended,SuspendedBytes,sizeof SuspendedBytes))return "the suspended test's bytes differ from build 13300582";
+    if(!bytesAre(s,FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes))return "the knowledge update's bytes differ from build 13300582";
+    if(!bytesAre(s,FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes))return "the actor update's bytes differ from build 13300582";
+    if(!bytesAre(s,FnSuspended,SuspendedBytes,sizeof SuspendedBytes))return "the suspended test's bytes differ from build 13300582";
 #endif
     return {};
 }
@@ -261,9 +261,8 @@ std::string placeCheck(const discovery::Sampler& s,mod::ImageBase base,uint64_t 
     if(!actor||!s.read(actor,&vt,8)||!pointerLike(vt)||!s.read(vt+SlotActorPlace,&slot,8))return "the actor's vtable is unreadable";
     if(slot!=base+FnActorPlace)return "the actor's placement slot holds another function (a detour is installed?)";
 #ifndef MUTANT_BTPROBE_PINS
-    uint8_t got[sizeof moverclamp::ActorSetBytes]{};
-    if(!mod::codepins::read(s,base+FnActorPlace,got,sizeof got)||std::memcmp(got,moverclamp::ActorSetBytes.data(),sizeof got))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
-    if(!bytesAre(s,base+FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes))return "the entity transform setter 0x22dff80 differs from build 13300582";
+    if(!bytesAre(s,FnActorPlace,moverclamp::ActorSetBytes.data(),moverclamp::ActorSetBytes.size()))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
+    if(!bytesAre(s,FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes))return "the entity transform setter 0x22dff80 differs from build 13300582";
 #endif
     return {};
 }

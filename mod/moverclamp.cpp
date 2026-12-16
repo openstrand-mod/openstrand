@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "moverclamp.h"
 #include "gamelayout.h"
 #include <atomic>
@@ -76,7 +77,7 @@ bool hasMover(const discovery::Sampler& s,uint64_t e){
 }
 std::string verify(const discovery::Sampler& s){
 #ifndef MUTANT_MOVERCLAMP_BYTES
-    std::array<uint8_t,9> b{};if(!s.readStrict(s.base+Site,b.data(),9)||b!=SiteBytes)return "the mover's commit 0x23b5bfe differs from build 13300582";
+    if(!codepins::differs(s,"site",Site,SiteBytes.data(),SiteBytes.size()).empty())return "the mover's commit 0x23b5bfe differs from build 13300582";
     std::array<uint8_t,13> p{};if(!s.readStrict(s.base+Pad,p.data(),13))return "the padding 0x23b0102 is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x23b0102 is in use";
     static const uint8_t owner[4]={0x4c,0x8b,0x76,0x48};std::array<uint8_t,4> o{};   // mov r14,[rsi+0x48]: the owner entity

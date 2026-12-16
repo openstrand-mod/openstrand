@@ -1,3 +1,4 @@
+#include "codepins.h"
 #include "whaleclamp.h"
 #include "image.h"
 #include <atomic>
@@ -45,7 +46,7 @@ bool clamp(uint64_t whale,double* p){
 uint64_t clamped(){return moved.load();}
 std::string verify(const discovery::Sampler& s){
 #ifndef MUTANT_WHALECLAMP_BYTES
-    std::array<uint8_t,9> b{};if(!s.readStrict(s.base+Site,b.data(),9)||b!=SiteBytes)return "the whale's mover call 0x2a512b9 differs from build 13300582";
+    if(!codepins::differs(s,"site",Site,SiteBytes.data(),SiteBytes.size()).empty())return "the whale's mover call 0x2a512b9 differs from build 13300582";
     std::array<uint8_t,13> p{};if(!s.readStrict(s.base+Pad,p.data(),13))return "the padding 0x2a513ef is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x2a513ef is in use";
     // rsi is the whale component (0x2a50f38 mov rsi,rcx), r15 the mover (0x2a50f9b mov r15,rax).
