@@ -30,7 +30,8 @@ struct Runtime::ShotsState {
     std::unique_ptr<mod::throwprops::Manager> throwProps;bool throwPropsFailed=false;uint64_t throwPropsPorter=0,throwPropsNotedAt=0;
     // War shells (warshell.h): the opt-in observation detour on the launcher fire, and the flight of the shells this game started.
     // tickWarShells drains the detour's fires, decides whose launcher it is, tracks the shell and queues samples into `throws`; the
-    // samples then go out in tickThrows with the throws. No freeze: a game that is not the authority only stops sending.
+    // samples then go out in tickThrows with the throws. A game that is not the authority stops sending; the freeze
+    // (war_shells_freeze) also holds its own launcher once it hears that launcher's shells from the authority's game.
     bool warTried=false,warOn=false;std::string warWhy;
     mod::warshell::Tracker warTracker;uint64_t warWorld=0;int warArea=-1;
     std::map<uint64_t,std::pair<uint64_t,uint64_t>> warAuthorities;   // launcher actor -> (authority player, last fire ms)
@@ -41,6 +42,11 @@ struct Runtime::ShotsState {
     mod::warshell::Launchers warLaunchers;
     bool warEffectTried=false;std::function<uint64_t(uint64_t,uint64_t)> warEffect;std::string warEffectWhy;
     uint64_t warLooks=0,warLooksExact=0,warLookMissing=0,warEffects=0,warLookNoted=0;
+    // The freeze (warshell.h "The freeze"): the launcher tags whose shells another player's game sends (from the received throws),
+    // the tags held now (published to the detour each tick), the fires held, and the fires this game made of a launcher another
+    // player's game was sending at the time (a shell shown twice: what the freeze removes).
+    mod::warshell::Heard warHeard;std::vector<uint16_t> warHeldNow;
+    uint64_t warHeld=0,warDoubled=0,warHoldNoted=0;
     struct WarTest {bool on=false;uint64_t start=0,durMs=3000;double from[3]={},to[3]={};uint16_t id=0,seq=0;uint64_t lastMs=0;} warTest;
     static constexpr uint64_t WarTestSource=0x7e57;
     // Player throwables (throwsend.h): the opt-in observation detour on the native DSThrowable ejector, and the flight of

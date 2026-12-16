@@ -152,6 +152,11 @@ each game's real shells arrive in the other. Judged: the test shell burst (`WARS
 counts war drawn >= 1, flights >= 1 and bursts >= 1; a `WARSHELLS draw:` look line (its effects, or why bare); the shells
 sent by the authority ended with a burst (`burst N` > 0 in a sender's WARSHELLS line); both alive and no fault record.
 Recorded, not judged: the effects put, the exact-tag looks, every picture (look at them).
+The freeze (`war_shells_freeze`, on with the drawing): BOSSES_WARSHELLS_FREEZE=1 (default) leaves it on and also judges that a
+game held its own launcher of a tag the other game sends (`held_some`: `held N` > 0 in a WARSHELLS line) and that fewer of its
+own shells were fired beside another game's sent ones than were held (`doubled_under_held`: summed over both games, doubled <
+held); BOSSES_WARSHELLS_FREEZE=0 is the control (`war_shells_freeze` false in both: `doubled_seen`, the double the freeze removes).
+Recorded either way: `warshells_hold` (per game: own fires, held, doubled, sent, drawn) and the `WARSHELLS hold:` lines.
 
 Stages (report `stages`, `failed_stage`; README "Fast iteration"): replay mode room, replay_start, roles, hits; campaign
 mode candidates, roles, hits. Replay mode runs warm (`dskit warm up TAG --for bosses` with BOSSES_REPLAY set, then
@@ -608,6 +613,9 @@ WARM_READY = MODE == 'replay'
 WARSHELLS = os.environ.get('BOSSES_WARSHELLS', '') == '1'
 WARSHELLS_WAIT = int(os.environ.get('BOSSES_WARSHELLS_WAIT', '120'))
 WARSHELLS_WATCH = int(os.environ.get('BOSSES_WARSHELLS_WATCH', '60'))
+WARSHELLS_FREEZE = os.environ.get('BOSSES_WARSHELLS_FREEZE', '1') != '0'
+if os.environ.get('BOSSES_WARSHELLS_FREEZE', '1') not in ('0', '1'):
+    raise SystemExit('BOSSES_WARSHELLS_FREEZE: 1 (the freeze on, its default) or 0 (the control)')
 if os.environ.get('BOSSES_WARSHELLS', '') not in ('', '0', '1'):
     raise SystemExit('BOSSES_WARSHELLS: 1 (replay mode, a Cliff war replay) or empty')
 if WARSHELLS and (not REPLAY or not REPLAY.isdigit() or int(REPLAY) % 256 not in (36, 37, 38) or APPLIER
@@ -625,7 +633,8 @@ if (HIGGSPROBE or HIGGSWORLD) and (not MAP or WARRIORS or WARWORLD or ARENAKEEP 
                      'BOSSES_HIGGS_BODY_WAIT s 0..900, BOSSES_HIGGS_AT X,Y,Z')
 entry('bosses', __doc__, __file__, lambda: dict(mode=MODE, saves=SAVES, warm_ready=WARM_READY, stages=STAGES, **(dict(codes=CODES) if MAP else {}),
                                                 **(dict(warshells=dict(wait_s=WARSHELLS_WAIT, watch_s=WARSHELLS_WATCH, test='warshelltest 25',
-                                                                       keys=['shot_sync', 'war_shells', 'war_shells_draw'])) if WARSHELLS else {}),
+                                                                       keys=['shot_sync', 'war_shells', 'war_shells_draw', 'war_shells_freeze'],
+                                                                       freeze=WARSHELLS_FREEZE)) if WARSHELLS else {}),
                                                 **(dict(probe=dict(at_s=PROBE_AT, late_s=PROBE_LATE, scan_m=PROBE_SCAN, pad_hit=PROBE_HIT,
                                                                    catcher_hit='catcher 110')) if MAP and PROBE else {}),
                                                 **(dict(spawnprobe=dict(reads=['spawners_read.py --json'] + (['spawners_read.py --json --paths'] if SPAWNPROBE_PATHS else []),
@@ -800,7 +809,7 @@ def configure(c, slot):
     if CLIFF:   # Cliff's likewise (his unit RVA is the type record's, not yet seen live)
         c.update(group_boss_cliff=True)
     if WARSHELLS:   # the war shells sent, and drawn on the other game (their defaults, explicit here)
-        c.update(shot_sync=True, war_shells=True, war_shells_draw=True)
+        c.update(shot_sync=True, war_shells=True, war_shells_draw=True, war_shells_freeze=WARSHELLS_FREEZE)
     if APPLIER:   # the applier acceptance fixes the scale's state: on (2 players) or off (the control baseline)
         c.update(group_boss_scale=(APPLIER != 'control'))   # explicit on/off, never left to the reader's default
 
@@ -3675,6 +3684,16 @@ WARDRAW_RX = re.compile(r'THROWPROPS active[^\n]*\| war drawn (\d+) flights (\d+
                         r'effects (\d+) looks (\d+) \(exact (\d+)\) no_look (\d+)')
 
 
+WARHOLD_RX = re.compile(r'WARSHELLS fires (\d+) sent (\d+) [^\n]*? launchers \d+ held (\d+) doubled (\d+) holding (\d+) heard (\d+)')
+
+
+def warhold_counts(text):
+    """The newest WARSHELLS line's freeze part: dict(fires, sent, held, doubled, holding, heard) or None."""
+    m = None
+    for m in WARHOLD_RX.finditer(text or ''): pass
+    return dict(zip(('fires', 'sent', 'held', 'doubled', 'holding', 'heard'), map(int, m.groups()))) if m else None
+
+
 def warshells_counts(text):
     """The newest `WARSHELLS fires .. burst ..` line: dict(fires, sent, samples, ended, burst) or None."""
     m = None
@@ -3722,6 +3741,16 @@ def warshells():
     report['warshells_after'] = after
     sent = [c for c in after.values() if c and c['sent'] > 0]
     check('sent_shells_burst', bool(sent) and any(c['burst'] > 0 for c in sent))
+    # The freeze: each game's own fires, the fires it held, its own fires beside the other game's sent shells (a shell twice).
+    hold = {f's{s}': dict(warhold_counts(log(s)) or {}, drawn=(wardraw_counts(log(s)) or {}).get('drawn')) for s in (0, 1)}
+    report['warshells_hold'] = hold
+    report['warshells_hold_lines'] = {f's{s}': re.findall(r'(WARSHELLS hold: [^\n]*)', log(s))[:8] for s in (0, 1)}
+    held, doubled = (sum(h.get(k) or 0 for h in hold.values()) for k in ('held', 'doubled'))
+    if WARSHELLS_FREEZE:
+        check('held_some', held > 0)
+        check('doubled_under_held', doubled < held)
+    else:
+        check('doubled_seen', doubled > 0)
     report['pictures_warshell_end'] = [picture(s, f'warshell-end-s{s}') for s in (0, 1)]
     check('both_alive', live.alive((0, 1)))
     launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]

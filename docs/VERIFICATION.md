@@ -825,7 +825,7 @@ for 30 s. So the post rule is still game-free only, and in a camp with two playe
 | Not yet seen | a game that follows MULEs and runs none (`posts_held=yes`), `wcargo postcheck I` | `answer=0 reason=3`, the gate's refused counter grew |
 
 
-### War shells observed and sent (`war_shells`)
+### War shells observed and sent (`war_shells`), and the launcher freeze (`war_shells_freeze`)
 
 Design: [enemies.md](reference/features/enemies.md#thrown-items-and-war-shells).
 
@@ -847,6 +847,20 @@ explosion beside the porter in both runs, the one after it smoke and embers; the
 pictures (both screens every 5 s for 90 s) face the trench and frame none of the real shells. Both games alive, no fault record, the saves
 matched. Run eg4ws (s1 the sender): s0 drew 11, 20 effects, 19 exact; the first shell before any own launcher fired was drawn bare
 (`no shell resource learned`).
+
+**2026-12-17, live, two copies on one PC (`dskit smoke bosses` with `BOSSES_REPLAY=292 BOSSES_WARSHELLS=1`, stage `warshells`; the launcher freeze,
+`war_shells_freeze`; runs 9bowsf2a with `BOSSES_WARSHELLS_FREEZE=0` and 9bowsf3a with the freeze on, both passed, the same build).** In this replay s0 ran
+every launcher near the porters (it sent 17 shells in both runs, 15 ended with their burst) and s1 drew them (17 drawn, 32 effects, 30 from the launcher
+with the same tag). Control, freeze off: s1's own launchers fired 94 shells, 46 of them while s0 was sending that launcher's shells (`doubled 46`):
+each of those showed twice on s1's screen. Freeze on: s1 held its launchers of the 7 tags it heard from s0 (`WARSHELLS hold: ... 7 launcher(s)`), held
+27 fires, fired 34 of its own (`doubled 0`), and still drew s0's 17. s0, the authority, heard none of s1's shells, held nothing and fired and sent as in
+the control (58 and 61 fires). Both games alive, no fault record, the saves matched.
+
+| Check | Setup | Expect |
+|---|---|---|
+| The freeze holds the receiver's launchers | `bosses` stage `warshells`, `BOSSES_WARSHELLS_FREEZE=1` (default) | `held_some`, `doubled_under_held` (doubled 0) |
+| The control shows the double | the same with `BOSSES_WARSHELLS_FREEZE=0` | `doubled_seen` |
+| Not yet run | a game alone in a war (game-free only: nothing heard, nothing held), a second PC, WW2 and Vietnam, a hand-over of a launcher between two moving porters | |
 
 | Check | Setup | Expect |
 |---|---|---|
