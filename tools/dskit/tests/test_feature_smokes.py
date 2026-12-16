@@ -1223,13 +1223,15 @@ class GroupBatch(unittest.TestCase):
         m.pointer(0xc000, 0x3e2b878); m.pack(0xc040, '<I', 1); m.pointer(0xc048, 0xc100); m.pointer(0xc100, 0xd000)
         m.pointer(0xd000, 0x3e2b738); m.pack(0xd020, '<B', 1); m.pack(0xd028, '<3d', 1., 2., 3.)
         m.pack(0xd154, '<b', phase); m.pack(0xd158, '<f', life); m.pack(0xd160, '<3f', 6000., 3000., 2000.)
+        m.pack(0xd150, '<I', 0x20); m.pack(0xd174, '<B', 1)   # Occupied (a frozen copy), the phase-2 down latch
         return m
 
     def test_higgs_life_is_read_on_his_actor_for_the_phase(self):
         import group_features_read as reader
         state = reader.boss(self.higgs_memory().read, 0)
         self.assertEqual(state['catchers'], [])
-        self.assertEqual({k: state['higgs'][k] for k in ('phase', 'life', 'full', 'percent')}, dict(phase=1, life=1500., full=3000., percent=50.))
+        self.assertEqual({k: state['higgs'][k] for k in ('phase', 'life', 'full', 'percent', 'occupied', 'down')},
+                         dict(phase=1, life=1500., full=3000., percent=50., occupied=True, down=1))
         other = dict(catchers=[], higgs=dict(percent=50.3))
         self.assertAlmostEqual(reader.first_lives_equal([state, other]), 50)
         self.assertIsNone(reader.first_lives_equal([state, dict(catchers=[], higgs=None)]))
@@ -1243,9 +1245,11 @@ class GroupBatch(unittest.TestCase):
         m = self.higgs_memory()
         m.pointer(0xc000, 0x3e2a8b0); m.pointer(0xd000, 0x3e2c958)   # the same unit and actor, Cliff's classes
         m.pointer(0xd0b8, 0xe000); m.pack(0xe020, '<f', 1000.); m.pack(0xd160, '<f', 400.); m.pack(0xd210, '<i', 1)
+        m.pack(0xd1f4, '<III', 0x102, 1 << 14, 3)   # state 2 (his death ran; the low byte), Occupied, phase 3
         state = reader.boss(m.read, 0)
         self.assertIsNone(state['higgs'])
-        self.assertEqual({k: state['cliff'][k] for k in ('life', 'full', 'percent', 'escapes')}, dict(life=400., full=1000., percent=40., escapes=1))
+        self.assertEqual({k: state['cliff'][k] for k in ('life', 'full', 'percent', 'escapes', 'state', 'dead', 'occupied', 'cliff_phase')},
+                         dict(life=400., full=1000., percent=40., escapes=1, state=2, dead=True, occupied=True, cliff_phase=3))
         self.assertAlmostEqual(reader.first_lives_equal([state, dict(catchers=[], cliff=dict(percent=40.2))]), 40)
         m.pack(0xd160, '<f', 1200.)
         self.assertIn('invalid Cliff life', reader.boss(m.read, 0)['cliff']['error'])
@@ -1329,7 +1333,8 @@ class GroupBatch(unittest.TestCase):
                           mode='campaign', kind=112, codes=('31', '32'), map_kinds=None, discover=False, cutscenes=0, menu_key='key F 2000', form='flag', resumes=2,
                           probe=False, probe_hit=(), probe_reader=None, shape='catcher', ignore_first=(), die=(), never=(), stall=None, lose_four=None,
                           spawnprobe=False, spawn_reader=None, spawnfar=False, spawnfar_data=False, missioncheck=False, missionstart=(), arenakeep=False, arena_force=False, arena_reply=None, arena_quit_ok=True, arena_room_stuck=False,
-                          arena_route='room', arena_gameover=False, arena_quit=None, arena_data_error=False, arena_stale_reply='', roomexit_reply=None, failing=()):
+                          arena_route='room', arena_gameover=False, arena_quit=None, arena_data_error=False, arena_stale_reply='', roomexit_reply=None, failing=(),
+                          defeat=False, copy_defeat=True, strike=False):
         lose_four = dict(lose_four or {})
         # The authored scenario (its helper functions and its try body) against a story boss oracle: two games in one
         # BossBattle, the lab command 100+N takes N off the first part and the owner mirrors it to the visitor.
@@ -1357,7 +1362,7 @@ class GroupBatch(unittest.TestCase):
             'catcherat_end': 'SPAWN catcher command 1 (send it back) sent\n',
             'catcherfar_drop': 'SPAWN catcherfar_drop: territory 0x1000 centre put back to -560.2,300.2,125.3\n',
             'scenefact': 'SPAWN scenefact 0x77000: set to 1, reads 1 now\n'}
-        far_sent = []; data_reads = []; arena_events = []
+        far_sent = []; data_reads = []; arena_events = []; beaten = [False, False]
         arena = dict(held=False, released=False, restored=False, dropped=False, quit_selected=False)
         def ds(slot, *args):
             if arenakeep and args[:3] == ('cmd', 'puppet.cargo', 'roomexit'):   # mod/roomexit.cpp: only from the room, then the world
@@ -1504,8 +1509,24 @@ class GroupBatch(unittest.TestCase):
                 started[slot] = code; room[slot] = 'loading'
             if args[:3] == ('cmd', 'puppet.cargo', 'catcher' if shape == 'catcher' else 'storybosshit'):
                 n = int(args[3]) - 100
-                for s in (0, 1): life[s] -= n * (2 if duplicate else 1)
+                for s in (0, 1): life[s] = max(life[s] - n * (2 if duplicate else 1), .05)
                 counters.update(damage_applied=1, states_taken=1, reports=1)
+            if args[:3] == ('cmd', 'puppet.cargo', 'bossstrike') and shape not in ('higgs', 'cliff') and fight['role'][slot] == 'visitor':
+                # the hematic finishing attack on the visitor's asleep copy: the game's own damage, reported and mirrored once
+                logs[slot] += 'BOSSMIRROR strike: delivered 500 to the BT Titan (an asleep copy)\n'
+                for s in (0, 1): life[s] -= 7 * (2 if duplicate else 1)
+            if args[:3] == ('cmd', 'puppet.cargo', 'bossstrike') and shape in ('higgs', 'cliff') and fight['role'][slot] == 'visitor':
+                # mod/bossmirror_glue.cpp: the copy's applier catches the hit, the owner applies the pinned attack's life damage scaled for 2
+                attack = 0x47 if shape == 'cliff' else 0x104
+                drop = (505. if shape == 'cliff' else 1190.) * (2 / 3) / (1000. if shape == 'cliff' else 6000.) * 100
+                logs[slot] += f'BOSSMIRROR strike: delivered 500 to {shape.title()}\nBOSSMIRROR hit captured on the copy: attack {attack} amount 500.000000 no point\n'
+                logs[1 - slot] += f"STORYBOSS player {202 - slot}'s hit (attack {attack}) applied through the game's hit path\n"
+                for s in (0, 1): life[s] = max(life[s] - drop * (2 if duplicate else 1), 0.)
+                if life[0] <= 0:   # the owner's boss died on the relayed hit; the visitor's copy gets the real defeat
+                    beaten[1 - slot] = True
+                    if copy_defeat:
+                        logs[slot] += "BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat\nBOSSMIRROR the copy's defeat ran after 1 hit(s)\n"
+                        beaten[slot] = True
             return ''
         def boss_reader(slot, kind):
             self.assertEqual(kind, 'boss')
@@ -1519,9 +1540,11 @@ class GroupBatch(unittest.TestCase):
             if mode == 'campaign' and len(launches) // 2 <= boss_at:   # this candidate holds no boss: the beach's bits, no catcher
                 return dict(boss_battle=False, states=['M650Beach'], catchers=[])
             if shape == 'higgs':   # Higgs: no catcher, his life on his actor
-                return dict(boss_battle=True, catchers=[], higgs=dict(phase=0, life=life[slot] * 60, full=6000., percent=life[slot]))
+                return dict(boss_battle=True, catchers=[], after_beat=beaten[slot],
+                            higgs=dict(phase=3 if beaten[slot] else 0, life=life[slot] * 60, full=6000., percent=None if beaten[slot] else life[slot]))
             if shape == 'cliff':
-                return dict(boss_battle=True, catchers=[], higgs=None, cliff=dict(life=life[slot] * 10, full=1000., percent=life[slot]))
+                return dict(boss_battle=True, catchers=[], higgs=None, after_beat=beaten[slot],
+                            cliff=dict(life=life[slot] * 10, full=1000., percent=life[slot], dead=beaten[slot], state=2 if beaten[slot] else 0))
             return dict(boss_battle=mode == 'campaign', catchers=[dict(id=9, kind=3, life=life[slot], record_life=life[slot], at=[1., 2., 3.],
                                                                        **(dict(titan=True) if shape == 'titan' else {}))])
         def status(slot, name, *args, timeout=90):
@@ -1557,6 +1580,7 @@ class GroupBatch(unittest.TestCase):
             ROOMEXIT=arena_route == 'roomexit', STORYLOAD=False, ROOMEXIT_SETTLE=[], ROOMEXIT_WAIT=1, ROOMEXIT_TRIES=3, ROOMEXIT_OBSERVE=60, ROOMEXIT_AHEAD_M=40.0,
             ARENAKEEP_QUIT=arena_quit if arena_quit is not None else 'tap ESC;wait 2500|tap UP;wait 800|tap ENTER;wait 2000|tap UP;wait 700|tap UP;wait 700|tap ENTER;wait 2500|tap LEFT;wait 800|tap ENTER;wait 4000', TITLE_ROW=0,
             MISSIONSTART=list(missionstart), MISSIONSTART_WAIT=1, MISSIONSTART_AT='668,252,175', APPLIER='', WARSHELLS=False,
+            DEFEAT=defeat, DEFEAT_WAIT=1, DEFEAT_ROUNDS=3, STRIKE=strike, APPLIER_ATTACK={'cliff': 0x47, 'higgs': 0x104}, APPLIER_RAW={'cliff': 505.0, 'higgs': 1190.0},
             MISSION_BY_CODE={'33': ('20610', 'titan')},
             REPLAY_IDS=(320, 25640), SPAWNFAR_ROUTE='goto', SPAWNFAR_QUIT='', SPAWNFAR_EXIT='', PROBE_AT=(3, 10), PROBE_LATE=30, HIGGS=shape == 'higgs', CLIFF=shape == 'cliff', PROBE_SCAN='150', PROBE_HIT=list(probe_hit), ROOM_PATH='terminal', ROOM_DISCOVER=discover, ROOM_ENTRY='up', ROOM_SUB=0,
             ROOM_STEPS=[['tap 4', 'wait 3000']], RESUME='point 0.51 0.866 1500 LMB', LOAD_TRIES=40, BEGUN_S=20,
@@ -1575,7 +1599,9 @@ class GroupBatch(unittest.TestCase):
         report = scope['report']; report['checks'] = checks
         report['pads'] = pads; report['stage_names'] = stage_names; report['sends'] = sends; report['far_sent'] = far_sent; report['data_reads'] = data_reads; report['arena_events'] = arena_events
         if mode == 'map': return report
-        self.assertEqual(life, [45.0, 45.0])
+        if shape in ('higgs', 'cliff'):   # the visitor's hit is the pinned attack's, relayed (bossstrike), not 15 points
+            if not defeat: self.assertEqual([round(v, 3) for v in life], [round(60 - (505 / 1000 if shape == 'cliff' else 1190 / 6000) * 200 / 3, 3)] * 2)
+        else: self.assertEqual(life, [53.0, 53.0] if strike else [45.0, 45.0])
         if mode == 'replay': return report
         self.assertEqual(report['chosen'], saves[boss_at])
         self.assertEqual(list(report['candidates']), list(saves[:boss_at + 1]))
@@ -1670,9 +1696,31 @@ class GroupBatch(unittest.TestCase):
         self.assertEqual((higgs['hit_command'], higgs['catcher_kinds']), ('storybosshit', [['higgs'], ['higgs']]))
         cliff = self.run_boss_scenario(mode='replay', replay=True, kind=114, shape='cliff')
         self.assertEqual((cliff['hit_command'], cliff['catcher_kinds']), ('storybosshit', [['cliff'], ['cliff']]))
+        self.assertEqual(cliff['visitor_hit']['command'], 'bossstrike 500')   # the visitor's hit through the game's hit path
+        self.assertTrue(cliff['checks']['visitor_hit_caught'] and cliff['checks']['visitor_hit_applied_once'])
+        with self.assertRaises(AssertionError): self.run_boss_scenario(mode='replay', replay=True, kind=114, shape='cliff', duplicate=True)
         with self.assertRaises(AssertionError): self.run_boss_scenario(mode='replay', replay=True, kind=109)
         with self.assertRaises(AssertionError): self.run_boss_scenario(mode='replay', replay=True, duplicate=True)
         with self.assertRaises(AssertionError): self.run_boss_scenario(mode='campaign', replay=True)   # campaign needs fact 12 clear
+
+    def test_a_giants_visitor_hit_can_be_the_games_own_hit_applied_once(self):
+        report = self.run_boss_scenario(mode='replay', replay=True, kind=112, shape='titan', strike=True)
+        self.assertEqual((report['visitor_strike']['before'], report['visitor_strike']['after']), (60.0, 53.0))
+        self.assertTrue(report['checks']['visitor_strike_delivered'] and report['checks']['hit_once_s0'])
+        with self.assertRaises(AssertionError):   # a hit counted twice: the lives never agree on one lower value
+            self.run_boss_scenario(mode='replay', replay=True, kind=112, shape='titan', strike=True, duplicate=True)
+
+    def test_a_human_boss_is_fought_to_its_defeat_counted_in_both_games(self):
+        for shape, kind in (('cliff', 114), ('higgs', 113)):
+            report = self.run_boss_scenario(mode='replay', replay=True, kind=kind, shape=shape, defeat=True)
+            self.assertIn('defeat', report['stage_names'])
+            for name in ('defeat_last_blow_relayed', 'defeat_owner_boss', 'defeat_counted_owner', 'defeat_visitor_copy_real',
+                         'defeat_counted_visitor', 'defeat_no_game_over'):
+                self.assertTrue(report['checks'][name], name)
+            self.assertTrue(report['defeat']['rounds'][0]['lowered'])   # the dev aid took the owner's life to the floor first
+        # the visitor's copy not given its defeat: not counted in the visitor's game, the run fails
+        with self.assertRaises(AssertionError):
+            self.run_boss_scenario(mode='replay', replay=True, kind=114, shape='cliff', defeat=True, copy_defeat=False)
 
     def test_map_reports_each_code_with_its_catcher_kind_and_a_new_launch(self):
         report = self.run_boss_scenario(mode='map', replay=True, codes=('31', '32', '33'), saves=('autosave6',),

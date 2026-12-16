@@ -582,6 +582,23 @@ if APPLIER:
 APPLIER_SOLO = APPLIER == 'solo'                     # one player in the fight: the applier must stay unarmed
 APPLIER_FACTOR = 1.0 if APPLIER in ('control', 'solo') else 1.0 / (1.0 + 0.5 * (2 - 1))   # damageScale(2)
 MODE = 'map' if MAP else 'replay' if REPLAY else 'campaign'
+# BOSSES_GODMODE=1 (default for a Higgs or Cliff replay): lab_godmode in both, so the boss's own fire does not end the run
+# (live 2026-12-15: Higgs shot both Sams during the watch, Game Over in both, the fight handed off and then dropped).
+GODMODE = os.environ.get('BOSSES_GODMODE', '1' if REPLAY and (HIGGS or CLIFF) else '0') == '1'
+# BOSSES_DEFEAT=1 (replay mode, Cliff or Higgs, after `hits`): the boss driven to its defeat. The owner's life is lowered with
+# the dev aid `storybosshit` to just under one relayed hit; the last blow is the visitor's `bossstrike` (the game's hit path on
+# its frozen copy, relayed, applied in the owner's game), Higgs once per phase. The defeat is read from both games' state.
+DEFEAT = os.environ.get('BOSSES_DEFEAT', '') == '1'
+# BOSSES_STRIKE=1 (replay mode, a catcher, the whale or the titan): the visitor's hit is `bossstrike 500` (the game's hit path,
+# the hematic finishing attack, on its asleep copy) instead of the life writer; its damage is the game's own, so the check is
+# that both games then agree on one lower life and keep it (applied once).
+STRIKE = os.environ.get('BOSSES_STRIKE', '') == '1'
+DEFEAT_WAIT = int(os.environ.get('BOSSES_DEFEAT_WAIT', '90'))   # s for each game to show the defeat
+DEFEAT_ROUNDS = int(os.environ.get('BOSSES_DEFEAT_ROUNDS', '8'))   # strikes at most (Higgs: a phase each)
+if DEFEAT and (not REPLAY or not (HIGGS or CLIFF) or APPLIER or os.environ.get('BOSSES_WARSHELLS', '') == '1'
+               or not 10 <= DEFEAT_WAIT <= 600 or not 1 <= DEFEAT_ROUNDS <= 20):
+    raise SystemExit('BOSSES_DEFEAT=1 needs a Cliff (292-294) or Higgs (290) replay without BOSSES_APPLIER or BOSSES_WARSHELLS; '
+                     'BOSSES_DEFEAT_WAIT s 10..600, BOSSES_DEFEAT_ROUNDS 1..20')
 ROOM_PATH = os.environ.get('BOSSES_ROOM_PATH', 'terminal')
 ROOM_DISCOVER = os.environ.get('BOSSES_ROOM_DISCOVER') == '1'
 ROOM_ENTRY = os.environ.get('BOSSES_ROOM_ENTRY', 'up')
@@ -622,7 +639,8 @@ if WARSHELLS and (not REPLAY or not REPLAY.isdigit() or int(REPLAY) % 256 not in
                   or not 10 <= WARSHELLS_WAIT <= 600 or not 0 <= WARSHELLS_WATCH <= 600):
     raise SystemExit('BOSSES_WARSHELLS=1 needs a Cliff war replay (BOSSES_REPLAY=292-294) without BOSSES_APPLIER; '
                      'BOSSES_WARSHELLS_WAIT s 10..600, BOSSES_WARSHELLS_WATCH s 0..600')
-STAGES = {'replay': ['room', 'replay_start'] + (['warshells'] if WARSHELLS else ['roles', 'applier' if APPLIER else 'hits']), 'campaign': ['candidates', 'roles', 'hits'], 'map': []}[MODE]
+STAGES = {'replay': ['room', 'replay_start'] + (['warshells'] if WARSHELLS else ['roles', 'applier' if APPLIER else 'hits'] + (['defeat'] if DEFEAT else [])),
+          'campaign': ['candidates', 'roles', 'hits'], 'map': []}[MODE]
 if os.environ.get('BOSSES_HIGGS', '') not in ('', '0', '1', 'world'):
     raise SystemExit('BOSSES_HIGGS 1 (replay mode: group_boss_higgs; map mode: the Higgs probe inside the replay) or world (map mode: the open-world probe)')
 if (HIGGSPROBE or HIGGSWORLD) and (not MAP or WARRIORS or WARWORLD or ARENAKEEP or SPAWNFAR or SPAWNFAR_DATA or MISSIONSTART or not 0 < HIGGS_M <= 100
@@ -739,7 +757,12 @@ entry('bosses', __doc__, __file__, lambda: dict(mode=MODE, saves=SAVES, warm_rea
                                                 **(dict(missionstart=dict(ids=MISSIONSTART, wait_s=MISSIONSTART_WAIT, at=MISSIONSTART_AT, by_code=MISSION_BY_CODE)) if MAP and MISSIONSTART else {}),
                                                 **({} if WARM_READY else dict(warm_refusal='campaign and map modes launch the games '
                                                    'themselves (a launch per checkpoint or code): BOSSES_REPLAY=CODE runs warm')),
-                                                **(dict(code=REPLAY, higgs=HIGGS, cliff=CLIFF) if REPLAY else {}),
+                                                **(dict(code=REPLAY, higgs=HIGGS, cliff=CLIFF, godmode=GODMODE, strike=STRIKE) if REPLAY else {}),
+                                                **(dict(defeat=dict(wait_s=DEFEAT_WAIT, rounds=DEFEAT_ROUNDS,
+                                                    lower='puppet.cargo storybosshit 100+N on the owner (dev aid) to under one relayed hit',
+                                                    blow='puppet.cargo bossstrike 500 on the visitor (its frozen copy, the game\'s hit path, relayed)',
+                                                    reads=['boss (both): AfterBeatBoss, Cliff state 2 / Higgs phase 3, life', 'BOSSMIRROR copy defeat lines'],
+                                                    live_verified=False)) if DEFEAT else {}),
                                                 **(dict(applier=dict(mode=APPLIER, kind=APPLIER_KIND, attack=hex(APPLIER_ATTACK[APPLIER_KIND]),
                                                     raw=APPLIER_RAW[APPLIER_KIND], players=(1 if APPLIER_SOLO else 2),
                                                     factor=(1.0 if APPLIER in ('control', 'solo') else round(APPLIER_FACTOR, 4)),
@@ -810,6 +833,8 @@ def configure(c, slot):
         c.update(group_boss_cliff=True)
     if WARSHELLS:   # the war shells sent, and drawn on the other game (their defaults, explicit here)
         c.update(shot_sync=True, war_shells=True, war_shells_draw=True, war_shells_freeze=WARSHELLS_FREEZE)
+    if GODMODE:   # the Sams outlive the boss's own fire (lab only)
+        c.update(lab_godmode=True)
     if APPLIER:   # the applier acceptance fixes the scale's state: on (2 players) or off (the control baseline)
         c.update(group_boss_scale=(APPLIER != 'control'))   # explicit on/off, never left to the reader's default
 
@@ -3651,8 +3676,16 @@ def applier():
         check('applier_not_solo_raw', abs(delta - raw) > max(10.0, raw * 0.1))   # the scale is not a no-op
     check('both_alive', live.alive((0, 1)))
 
+def relayed_drop(kind, full):
+    """The percent one relayed hit of the boss's pinned attack takes off the owner's boss (bossstrike on a visitor's frozen
+    copy): the applier's raw life damage of that attack, scaled for the fight's 2 players (group_boss_scale, on by default)."""
+    return APPLIER_RAW[kind] * damage_scale(2) / full * 100
+
 def hits():
-    """Stage hits: equal lives, then a hit by the owner and one by the visitor, each applied once in both games."""
+    """Stage hits: equal lives, then a hit by the owner and one by the visitor, each applied once in both games.
+    Cliff and Higgs (a visitor's copy is frozen and follows the owner's life, group_boss_mirror): the visitor's hit is a real
+    one through the game's hit path (`bossstrike`), caught on the copy and applied once on the owner; a life write on a
+    frozen copy is not damage (the mirror writes the owner's life back), so `storybosshit` on a visitor proves nothing."""
     owner, visitor = report['owner_slot'], report['visitor_slot']
     start = live.require('equal_initial_health', until(lambda: first_lives_equal(bosses()), 60))
     report['start_life'] = start
@@ -3663,19 +3696,126 @@ def hits():
     # A titan (no catcher base component) and Higgs are hurt through the mod's story-boss writer; catchers as before.
     command = 'storybosshit' if not first.get('catchers') or first['catchers'][0].get('titan') else 'catcher'
     report['hit_command'] = command
+    kind, _, full = human_life(first)
     expected = start
     for slot, hit in ((owner, 10), (visitor, 15)):
-        expected = max(expected - hit, .05)
-        ds(slot, 'cmd', 'puppet.cargo', command, str(100 + hit))
+        mark = {s: len(log(s)) for s in (0, 1)}
+        if kind and slot == visitor:   # the game's hit path on the visitor's frozen copy, relayed to the owner
+            expected = max(expected - relayed_drop(kind, full), .05)
+            report['visitor_hit'] = dict(command='bossstrike 500', kind=kind, attack=hex(APPLIER_ATTACK[kind]), raw=APPLIER_RAW[kind],
+                                         factor=round(damage_scale(2), 4), full=full, expected=expected)
+            ds(slot, 'cmd', 'puppet.cargo', 'bossstrike', '500')
+        elif STRIKE and slot == visitor:   # a catcher, the whale or the titan: the game's hit path on the visitor's (asleep) copy
+            before = expected
+            ds(slot, 'cmd', 'puppet.cargo', 'bossstrike', '500')
+            landed = until(lambda: (v := first_lives_equal(bosses())) is not None and v < before - .5 and v, 30)
+            report['visitor_strike'] = dict(command='bossstrike 500', before=before, after=landed,
+                                            lines=re.findall(r'^BOSSMIRROR strike[^\n]*', log(slot)[mark[slot]:], re.M))
+            check('visitor_strike_delivered', re.search(r'^BOSSMIRROR strike: delivered', log(slot)[mark[slot]:], re.M))
+            expected = landed if landed else before - 1   # its damage is the game's own: what both games then agree on
+        else:
+            expected = max(expected - hit, .05)
+            ds(slot, 'cmd', 'puppet.cargo', command, str(100 + hit))
         live.require('hit_converged_s' + str(slot), until(lambda: (v := first_lives_equal(bosses())) is not None and abs(v - expected) < .6, 30),
                      essential=False)
         time.sleep(5)  # cumulative reports and mirrored states must not apply the hit again
         check('hit_once_s' + str(slot), (v := first_lives_equal(bosses())) is not None and abs(v - expected) < .6)
+        if kind and slot == visitor:   # the hit was caught on the copy (not applied there) and applied once on the owner
+            caught, applied = log(visitor)[mark[visitor]:], log(owner)[mark[owner]:]
+            report['visitor_hit_lines'] = dict(visitor=re.findall(r'^BOSSMIRROR (?:strike|hit captured)[^\n]*', caught, re.M),
+                                               owner=re.findall(r'^(?:STORYBOSS player \d+.s hit|BOSSMIRROR relayed)[^\n]*', applied, re.M))
+            check('visitor_hit_caught', re.search(r'^BOSSMIRROR hit captured on the copy: attack ' + str(APPLIER_ATTACK[kind]), caught, re.M))
+            check('visitor_hit_applied_once', len(re.findall(r"^STORYBOSS player \d+'s hit \(attack \d+\) applied through the game's hit path",
+                                                             applied, re.M)) == 1)
     status = [group(s) for s in (0, 1)]; report['group_bosses_end'] = status
-    check('owner_applied_visitor_damage', status[owner]['damage_applied'] >= 1)
+    # Cliff and Higgs: the visitor's hit is not a damage step but a relayed hit (visitor_hit_applied_once above).
+    check('owner_applied_visitor_damage', status[owner]['damage_applied'] >= 1 or bool(kind and report.get('visitor_hit_applied_once')))
     check('visitor_mirrored', status[visitor]['states_taken'] >= 1 and status[visitor]['reports'] >= 1)
     report['pictures_fight'] = [picture(s, 'fight') for s in (0, 1)]
     live.skip('handoff', 'ownership hand-off on owner exit is fights2; a story boss variant waits for a first fight')
+    check('both_alive', live.alive((0, 1)))
+
+
+def human_brief(snap, kind):
+    """The few fields of a snapshot the defeat is judged on."""
+    row = snap.get(kind) or {}
+    return dict(after_beat=snap.get('after_beat'), states=snap.get('states'), error=snap.get('error'),
+                **{k: row.get(k) for k in ('life', 'full', 'percent', 'phase', 'state', 'dead', 'occupied', 'down')}, present=bool(row))
+
+def human_down(snap, kind):
+    """The boss is beaten in this game: AfterBeatBoss, or Cliff's own death (state 2), or Higgs's ending (phase 3)."""
+    row = snap.get(kind) or {}
+    return bool(snap.get('after_beat') or (kind == 'cliff' and row.get('dead')) or (kind == 'higgs' and row.get('phase') == 3))
+
+def defeat():
+    """Stage defeat (BOSSES_DEFEAT=1, Cliff or Higgs): the boss fought to its defeat, which must count in both games. Each round:
+    the owner's life lowered to the floor with the dev aid (`storybosshit 200`: 0.05 %, through the sharing's own writer, never
+    0), the visitor's copy following it, then the visitor's `bossstrike` (the game's hit path on its frozen copy) relayed to the
+    owner, whose game applies it through its own hit path: the blow that ends the boss (Higgs: the phase). Then each game's own
+    state: AfterBeatBoss, Cliff's death (state 2) or Higgs's ending (phase 3), and the visitor's copy given its real defeat
+    (`BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat`)."""
+    kind = 'higgs' if HIGGS else 'cliff'
+    marks = {s: len(log(s)) for s in (0, 1)}
+    rec = report['defeat'] = dict(kind=kind, rounds=[], seen={})
+    def roles_now():
+        g = [group(s) for s in (0, 1)]
+        owners = [s for s in (0, 1) if g[s].get('role') == 'owner']
+        return (owners[0], 1 - owners[0]) if len(owners) == 1 else (report['owner_slot'], report['visitor_slot'])
+    def watch(snaps):   # the first time each game shows each defeat sign (a flag may stand only through the ending)
+        for slot, snap in enumerate(snaps):
+            row = snap.get(kind) or {}
+            for sign, on in (('after_beat', snap.get('after_beat')), ('dead', row.get('dead')), ('phase3', row.get('phase') == 3),
+                             ('game_over', snap.get('game_over'))):
+                if on: rec['seen'].setdefault(f's{slot}', {}).setdefault(sign, round(time.monotonic() - t0, 1))
+        return snaps
+    t0 = time.monotonic()
+    for n in range(DEFEAT_ROUNDS):
+        owner, visitor = roles_now()
+        snaps = watch(bosses())
+        r = dict(round=n, owner_slot=owner, owner=human_brief(snaps[owner], kind), visitor=human_brief(snaps[visitor], kind))
+        rec['rounds'].append(r)
+        if human_down(snaps[owner], kind):
+            r['owner_down'] = True; break
+        row = snaps[owner].get(kind) or {}
+        if row.get('percent') is None:   # between Higgs's phases (or not read): wait for the boss to be up again
+            r['waited_up'] = bool(until(lambda: (watch(bosses())[owner].get(kind) or {}).get('percent') is not None
+                                        or human_down(boss(owner), kind), 90, 2))
+            continue
+        if row['percent'] > 0.2:   # the dev aid: the owner's life to the floor (0.05 %)
+            ds(owner, 'cmd', 'puppet.cargo', 'storybosshit', '200')
+            r['lowered'] = bool(until(lambda: ((watch(bosses())[owner].get(kind) or {}).get('percent') or 100) <= 0.2, 15, 1))
+        # the visitor's copy follows the owner's life (its own never below 1 unit)
+        r['copy_followed'] = bool(until(lambda: ((watch(bosses())[visitor].get(kind) or {}).get('percent') or 100) <= 0.5, 15, 1))
+        r['before_blow'] = dict(owner=human_brief(report['latest_boss'][owner], kind), visitor=human_brief(report['latest_boss'][visitor], kind))
+        mark = {s: len(log(s)) for s in (0, 1)}
+        ds(visitor, 'cmd', 'puppet.cargo', 'bossstrike', '500')
+        phase = row.get('phase')
+        def moved():
+            o = watch(bosses())[owner]; orow = o.get(kind) or {}
+            return human_down(o, kind) or orow.get('phase') != phase or orow.get('percent') is None or orow['percent'] > 1
+        r['owner_moved'] = bool(until(moved, 20, 1))
+        r['after_blow'] = dict(owner=human_brief(report['latest_boss'][owner], kind), visitor=human_brief(report['latest_boss'][visitor], kind))
+        r['lines'] = dict(visitor=re.findall(r'^(?:BOSSMIRROR|STORYBOSS)[^\n]*', log(visitor)[mark[visitor]:], re.M)[:20],
+                          owner=re.findall(r'^(?:BOSSMIRROR|STORYBOSS)[^\n]*', log(owner)[mark[owner]:], re.M)[:20])
+        r['relayed_applied'] = any("hit (attack" in l and 'applied' in l for l in r['lines']['owner'])
+    last = rec['rounds'][-1] if rec['rounds'] else {}
+    owner = last.get('owner_slot', report['owner_slot']); visitor = 1 - owner
+    for _ in range(DEFEAT_WAIT):   # each game's defeat, read once a second
+        if all('after_beat' in rec['seen'].get(f's{s}', {}) for s in (0, 1)): break
+        watch(bosses()); time.sleep(1)
+    rec['end'] = [human_brief(b, kind) for b in report['latest_boss']]
+    rec['pictures'] = [picture(s, f'defeat-s{s}') for s in (0, 1)]
+    text = {s: log(s)[marks[s]:] for s in (0, 1)}
+    rec['lines'] = {f's{s}': re.findall(r'^(?:BOSSMIRROR|STORYBOSS)(?! (?:test|\w+ pose))[^\n]*', text[s], re.M)[-40:] for s in (0, 1)}
+    seen = {s: rec['seen'].get(f's{s}', {}) for s in (0, 1)}
+    blows = [r for r in rec['rounds'] if 'after_blow' in r]
+    check('defeat_last_blow_relayed', bool(blows) and blows[-1].get('relayed_applied'))
+    check('defeat_owner_boss', bool(last.get('owner_down') or human_down(boss(owner), kind) or 'dead' in seen[owner]
+                                    or 'phase3' in seen[owner] or 'after_beat' in seen[owner]))
+    check('defeat_counted_owner', 'after_beat' in seen[owner])
+    check('defeat_visitor_copy_real', re.search(r"^BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat", text[visitor], re.M))
+    check('defeat_counted_visitor', 'after_beat' in seen[visitor])
+    check('defeat_no_game_over', not any('game_over' in seen[s] for s in (0, 1)))
     check('both_alive', live.alive((0, 1)))
 
 
@@ -3765,8 +3905,8 @@ try:
             live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('applier', applier)],
                             fresh=('room',))
         else:
-            live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('hits', hits)],
-                            fresh=('room',))
+            live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('hits', hits)]
+                            + ([('defeat', defeat)] if DEFEAT else []), fresh=('room',))
     else:
         live.setup(configure, ('--fight-visitors', '8'), launch=False)
         if MAP:

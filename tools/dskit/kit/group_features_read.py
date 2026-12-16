@@ -182,8 +182,11 @@ def cliff(read, base):
         full = unpack(read, pointer(read, actor + 0xb8) + 0x20, '<f')[0]
         if not all(math.isfinite(v) for v in (life, full)) or full <= 0 or not 0 <= life <= full:
             raise ValueError('invalid Cliff life')
+        # state +0x1f4 (2: his death ran), flags +0x1f8 (bit 14 Occupied: a frozen copy), phase +0x1fc (mod/boss_layout.h)
+        state, flags, phase = unpack(read, actor + 0x1f4, '<III')
         found.append(dict(actor=actor, life=life, full=full, percent=100 * life / full,
-                          escapes=unpack(read, actor + 0x210, '<i')[0], at=list(unpack(read, actor + 0x28, '<3d'))))
+                          escapes=unpack(read, actor + 0x210, '<i')[0], at=list(unpack(read, actor + 0x28, '<3d')),
+                          state=state & 0xff, dead=state & 0xff == 2, occupied=bool(flags >> 14 & 1), cliff_phase=phase))
     if len(found) > 1:
         raise ValueError('more than one Cliff actor')
     return found[0] if found else None
@@ -202,8 +205,10 @@ def higgs(read, base):
         full = unpack(read, actor + 0x160 + 4 * phase, '<f')[0]
         if not all(math.isfinite(v) for v in (life, full)) or full <= 0 or not 0 <= life <= full:
             raise ValueError('invalid Higgs life')
+        # flags +0x150 (0x20 Occupied: a frozen copy), the phase-2 "down" latch +0x174 (mod/boss_layout.h)
         found.append(dict(actor=actor, phase=phase, life=life, full=full, percent=100 * life / full,
-                          at=list(unpack(read, actor + 0x28, '<3d'))))
+                          at=list(unpack(read, actor + 0x28, '<3d')), occupied=bool(unpack(read, actor + 0x150, '<I')[0] & 0x20),
+                          down=unpack(read, actor + 0x174, '<B')[0]))
     if len(found) > 1:
         raise ValueError('more than one Higgs actor')
     return found[0] if found else None

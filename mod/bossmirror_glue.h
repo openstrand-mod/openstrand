@@ -115,5 +115,6 @@ public:
     size_t fightCopiesAsleep() const {size_t n=0;for(auto& [id,c]:fightCopies_)n+=c.copy&&c.copy->asleep();return n;}
     const catchercopy::Copy* catcherCopy() const {return copy_.get();}
     uint64_t catcherEntity(uint64_t lifeAddress) const {return entityOfCatcher(lifeAddress);}   // the entity of a catcher's life (0 none)
+    uint64_t giantEntity(const storyboss::Local& l) const {return storyCopyEntity(l);}   // lab: the story catcher's, whale's or titan's own body (0 none)
 };
 }

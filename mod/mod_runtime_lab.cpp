@@ -528,6 +528,13 @@ namespace mod_runtime {
                         const bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,float(std::min<uint32_t>(*v,500)));
                         row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the story catcher"+(g->catcherCopy()&&g->catcherCopy()->asleep()?" (an asleep copy)":"");
                     }
+                    else if(l.understood&&(l.kind==ds::broadcast::StoryBossWhale||l.kind==ds::broadcast::StoryBossTitan)){
+                        // The whale's or the titan's own part (not a hunter it called; a visitor's asleep copy included): the same hit.
+                        const uint64_t e=g->giantEntity(l);
+                        const bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,float(std::min<uint32_t>(*v,500)));
+                        row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the "+mod::storyboss::kindName(l.kind)
+                            +(e?"":" (its body not found)")+(g->catcherCopy()&&g->catcherCopy()->asleep()?" (an asleep copy)":"");
+                    }
                     else if(fights&&fights->role()!=mod::fights::Role::None&&!l.understood){
                         // A BT-area fight's catcher (the owner's, or a visitor's shown copy, asleep or not): the first one read.
                         const auto cs=mod::bts::readCatchers(*sampler,sampler->base);
