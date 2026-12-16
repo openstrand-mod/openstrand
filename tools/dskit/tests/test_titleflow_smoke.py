@@ -50,6 +50,13 @@ SDR_SETTLING = SDR.replace('layers=6/0', 'layers=0/0').replace(
 GATE = 'TITLEFLOW Continue/Load gate detour installed'
 REFUSE = 'TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load'
 RELEASE = 'TITLEFLOW synchronized load nonce 2 slot 15 255: asked the game to load'
+FLOW_ON = 'TITLEFLOW on: shared-story title flow (session 1, apply on)'
+HOST_RELEASE = 'TITLEFLOW the host loads slot 15 255: the guests are released (nonce 2, their games continue too)'
+HOST_NEWGAME = ("TITLEFLOW the host started a New Game: the guests' Continue/Load is held (nonce 7) "
+                'so they start New Game too')
+GUEST_NEWGAME = ('TITLEFLOW host started synchronized New Game (nonce 7 difficulty 2); Continue/Load gated: '
+                 'start New Game too (or ready, or the host cancels)')
+REFUSE_NEWGAME = 'TITLEFLOW refused title load slot 15 255: synchronized New Game is active'
 
 # The title menu's panels as the mod's UI reader shows them (live focus=itm_continue#0 text="Continue|Continue").
 TITLE_CONTINUE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
@@ -80,12 +87,16 @@ TEXT_SIZE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 
 UI_UNKNOWN = 'UI state: unknown flags=unknown page=unknown world=0 item=unknown'
 
 
-def status_line(directive=None):
-    line = 'TITLEFLOW status: phase=waiting session=1 nonce=0 leader=0 owner_seen=0 on_title=1 in_world=0 peers=1 ready=0'
+def status_line(directive=None, leader=0, owner_seen=1):
+    line = (f'TITLEFLOW status: phase=waiting session=1 nonce=0 leader={leader} owner_seen={owner_seen} on_title=1 '
+            'in_world=0 peers=1 ready=0')
     return line + (f' directive={directive}' if directive else '')
 
 
-def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, refuse=True, refusal=REFUSE,
+def titleflow_world(mode='auto', *, flow_on=True, leader=True, owner_seen=True, stale_config=None, host_release=True,
+                    host_nonce=2, host_refused=False, guest_world=True, together=False, host_newgame_line=True,
+                    guest_newgame_line=True, ng_refusal=REFUSE_NEWGAME, ng_refuses=True, mod_starts_guest=False,
+                    mod_direct_dispatch=False, gate_installed=True, start_state=TITLE, refuse=True, refusal=REFUSE,
                     release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False,
                     newgame=False, ng_accept=True, ng_same=True, ng_lock=True, ng_world=True,
                     start_dialog=True, difficulty_confirm=True, dialog_default='cancel', unknown_dialog_focus=False,
@@ -103,11 +114,14 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
     """
     w = World()
     w.ui_state = start_state
-    stage_slots = (0, 1) if paired else (0,)
+    if stale_config:
+        w.base_config = dict(stale_config)
+    newgame = newgame or together
+    stage_slots = (0, 1) if paired or together else (0,)
     if newgame and start_state == TITLE:
         for slot in stage_slots:
             w.ui_states[slot] = TITLE_CONTINUE
-    state = {'gated': False, 'allowed': False}
+    state = {'gated': False, 'allowed': False, 'host_loaded': False, 'ng_started': False}
     ngs = {slot: {'accepted': False, 'reads': 0, 'stage': 'continue', 'directed': False,
                   'ready': False, 'dispatched': False, 'world': False}
            for slot in stage_slots}
@@ -115,6 +129,8 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
     def launch(w, slot, args):
         if gate_installed:
             w.log(slot, GATE)
+        if flow_on:
+            w.log(slot, FLOW_ON)
         return ''
 
     observers = set()
@@ -131,14 +147,27 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
         directive = 'allow_load#2(Host Sam)' if state['allowed'] else 'gate_load#1(Host Sam)' if state['gated'] else None
         if direct and slot == 1 and (ngs.get(0) or {}).get('directed') and guest_directive:
             directive = 'start_newgame#7(Host Sam)'
+        if together and slot == 1 and state['ng_started'] and guest_directive:
+            directive = 'start_newgame#7(Host Sam)'
         if slot not in observers:
             observation = 'ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0'
         elif ng and ng['accepted'] and ng_accept:
             # The latch survives the title-to-world transition. The second read after the accept is the flow end's
             # world module (the same count the single-copy mode used); PAIRED_WORLD can hold one slot's world back.
             ng['reads'] += 1
-            if ng_world and ng['reads'] >= 2 and paired_world[slot if paired else 0] and not ng['world']:
+            if ng_world and ng['reads'] >= 2 and paired_world[slot if paired or together else 0] and not ng['world']:
                 ng['world'] = True
+                if together and slot == 0:
+                    # The host reached its own world with no title load: the coordinator announces its New Game.
+                    state['ng_started'] = True
+                    if host_newgame_line:
+                        w.log(0, HOST_NEWGAME)
+                    if guest_newgame_line:
+                        w.log(1, GUEST_NEWGAME)
+                    if mod_starts_guest:
+                        ngs[1]['accepted'] = True
+                    if mod_direct_dispatch:
+                        w.log(1, 'TITLEFLOW direct dispatched (ready): accepted')
                 w.ui_states[slot] = {'unknown': SDR.replace('world=1', 'world=0'), 'confirm': SDR_CONFIRM,
                                      'slider': SDR, 'first_run': SDR, 'stuck': SDR, 'wrong': SDR}.get(
                                          paired_sdr[slot], WORLD)
@@ -155,7 +184,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
             observation = 'ng_observe=1 ng_instance=0 ng_instance_why=world loaded ng_accept=0 ng_world=0'
         else:
             observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3 ng_age_ms=1 ng_accept=0 ng_world=0'
-        head = status_line(directive)
+        head = status_line(directive, leader=int(bool(leader and slot == 0)), owner_seen=int(owner_seen))
         host_directed = (ngs.get(0) or {}).get('directed')
         if paired and ng:
             if slot == 0:
@@ -211,7 +240,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
     def allow(w, slot, args):
         state['allowed'] = True
         w.log(0, 'TITLEFLOW lab allow: phase=allow_load session=1 nonce=2 leader=0 owner_seen=0 on_title=1 in_world=0 peers=1 ready=0')
-        if mode == 'continue' and release_load:
+        if mode == 'lab-continue' and release_load:
             w.log(1, RELEASE)
             if world_entry:
                 w.ui_state = WORLD
@@ -239,6 +268,11 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                 elif 'tap DOWN' in text and w.ui_states[slot] == SDR:
                     # 'wrong' lands on a screen the pin does not accept, proving the next press is refused.
                     w.ui_states[slot] = SDR_UNPINNED if sdr_mode == 'wrong' else SDR_CONFIRM
+                return ''
+            if together and slot == 1 and stage == 'continue' and 'tap ENTER' in text:
+                # The guest's Continue on the title while the host's New Game is active.
+                if state['ng_started'] and ng_refuses:
+                    w.log(1, ng_refusal)
                 return ''
             if 'tap DOWN' in text:
                 if stage == 'continue':
@@ -289,10 +323,29 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
             if break_after and ng['stage'] == break_after:
                 w.ui_states[slot] = UI_UNKNOWN
             return ''
+        if mode == 'auto':
+            if 'tap ENTER' not in text:
+                return ''
+            if slot == 1:
+                if not state['host_loaded'] and refuse:   # the host is on the title too: the automatic gate
+                    w.log(1, refusal)
+                return ''
+            state['host_loaded'] = True                    # the host's own Continue, no lab verb
+            if host_release:
+                w.log(0, HOST_RELEASE.replace('nonce 2', f'nonce {host_nonce}'))
+            if host_refused:
+                w.log(0, refusal)
+            if release_load:
+                w.log(1, RELEASE)
+            if world_entry:
+                w.ui_states[0] = WORLD
+                if guest_world:
+                    w.ui_states[1] = WORLD
+            return ''
         if slot != 1 or 'tap ENTER' not in text:
             return ''
-        if state['allowed']:            # mode any: the game's own Continue passes the gate
-            if mode == 'any' and world_entry:
+        if state['allowed']:            # mode lab-any: the game's own Continue passes the gate
+            if mode == 'lab-any' and world_entry:
                 w.ui_state = WORLD
         elif state['gated'] and refuse:  # the host holds the gate
             w.log(1, refusal)
@@ -371,6 +424,33 @@ for _slot in (0, 1):
                       f'newgame_paired_lock_final_s{_slot}', f'newgame_paired_reached_s{_slot}',
                       f'newgame_paired_no_extra_enter_s{_slot}', f'newgame_paired_no_text_size_accept_s{_slot}',
                       f'newgame_s{_slot}_observation_disarmed']
+
+
+# What every mode proves first: the default config (story_shared, no title_flow key) turned the flow and gate on, on the
+# owned server (the host leader, the guest sees the owner).
+DEFAULT_ON = ['default_config_s0', 'default_config_s1', 'title_flow_on_s0', 'title_flow_on_s1', 'host_is_leader',
+              'guest_owner_seen']
+for _checks in (CONTINUE_CHECKS, ANY_CHECKS, NEWGAME_CHECKS, PAIRED_CHECKS):
+    _checks += [c for c in DEFAULT_ON if c not in _checks]
+AUTO_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 'on_title_s1', 'gate_installed_s0',
+               'gate_installed_s1', 'host_coord_on_title', 'guest_coord_on_title', *DEFAULT_ON,
+               'guest_continue_refused', 'refusal_is_continue_slot', 'refusal_waits_for_leader',
+               'guest_not_in_world_after_refusal', 'guest_still_on_title_after_refusal', 'host_release_logged',
+               'host_release_is_continue_slot', 'host_continue_not_refused', 'guest_synchronized_load',
+               'guest_load_is_continue_slot', 'release_nonce_matches', 'in_world_s0', 'in_world_s1', 'alive',
+               'crash_records_clean', 'saves_unchanged', 'slots_verified', 'servers_stopped']
+# TITLEFLOW_NEWGAME_TOGETHER=1: the host's native New Game, the guest held and then its own native New Game.
+TOGETHER_CHECKS = [c for c in NEWGAME_CHECKS if c not in ('guest_no_newgame_accept', 'guest_still_on_title')]
+TOGETHER_CHECKS += ['host_newgame_logged', 'guest_hears_newgame', 'guest_newgame_line', 'guest_newgame_nonce_matches',
+                    'guest_not_started_by_host', 'guest_continue_refused_newgame', 'refusal_newgame_is_continue_slot',
+                    'refusal_newgame_reason', 'guest_not_in_world_after_newgame_refusal',
+                    'guest_still_on_title_after_newgame_refusal', 'no_mod_started_newgame']
+TOGETHER_CHECKS += ['guest_' + c for c in NEWGAME_CHECKS if c.startswith('newgame_')]
+LAB = {'TITLEFLOW_RELEASE': 'lab-continue'}
+
+
+def lab_world(*args, **kwargs):
+    return titleflow_world('lab-continue', *args, **kwargs)
 
 
 def offline_env():
@@ -610,22 +690,66 @@ class Plan(unittest.TestCase):
         self.assertEqual(code, 0, plan)
         self.assertEqual(plan['feature'], 'titleflow')
         self.assertFalse(plan['live_verified'])
-        self.assertIn('title_flow', plan['config_keys'])
-        self.assertTrue({'auto_continue', 'auto_load', 'skip_logos', 'title_flow', 'title_flow_apply'} <= set(plan['config_keys']))
-        self.assertIn("c.update(auto_continue=False, auto_load='', skip_logos=True, title_flow=True, title_flow_apply=True, title_flow_session='titleflow-smoke')",
+        # The default config: story_shared, and no title_flow key of any kind (the flow is on by default).
+        self.assertTrue({'auto_continue', 'auto_load', 'skip_logos', 'story_shared'} <= set(plan['config_keys']))
+        self.assertFalse({'title_flow', 'title_flow_apply', 'title_flow_session'} & set(plan['config_keys']))
+        self.assertIn("c.update(auto_continue=False, auto_load='', skip_logos=True, story_shared=True)",
                       plan['configuration'])
         commands = ' | '.join(plan['commands'])
-        self.assertIn("'titleflow', 'gate'", commands)
+        self.assertIn("'titleflow', 'gate'", commands)             # the lab scenarios stay available
         self.assertIn("'titleflow', 'allow', 'continue'", commands)
-        self.assertIn("'titleflow', 'allow', 'any'", commands)     # the pad-allowed mode
+        self.assertIn("'titleflow', 'allow', 'any'", commands)
         # The lab titleload bypasses the detour, and the lab New Game verbs are never called (the opt-in mode presses
         # New Game through pad.script only).
         self.assertNotIn('titleload', commands)
         self.assertNotIn("'titleflow', 'newgame'", commands)
         self.assertNotIn("'ready'", commands)
         self.assertIn("'guest_continue_refused'", plan['assertions'])
-        self.assertIn("'guest_in_world_after_allow'", plan['assertions'])
-        self.assertNotIn('newgame', plan)   # the New Game mode is opt-in and its evidence plan is absent by default
+        for name in ('host_release_logged', 'guest_synchronized_load', 'release_nonce_matches', 'host_is_leader',
+                     'guest_owner_seen'):
+            self.assertIn(f"'{name}'", plan['assertions'])
+        self.assertTrue(any('title_flow_on_s' in a for a in plan['assertions']), plan['assertions'])
+        self.assertTrue(any('default_config_s' in a for a in plan['assertions']), plan['assertions'])
+        self.assertNotIn('newgame', plan)   # the New Game modes are opt-in and their evidence plan is absent by default
+        self.assertEqual(plan['scenario']['mode'], 'auto')
+        steps = ' | '.join(plan['scenario']['steps'])
+        self.assertIn("host's own pad Continue", steps)
+        self.assertIn('synchronized load', steps)
+        self.assertIn('story_shared', plan['scenario']['config'])
+
+    def test_lab_release_plans_are_named_lab_continue_and_lab_any(self):
+        for value in ('lab-continue', 'lab-any'):
+            code, plan = dry({'TITLEFLOW_RELEASE': value})
+            self.assertEqual(code, 0, plan)
+            self.assertEqual(plan['scenario']['mode'], value)
+            self.assertIn('titleflow gate', ' '.join(plan['scenario']['steps']))
+        # The old names are refused loudly instead of silently running the automatic flow.
+        for old in ('continue', 'any'):
+            code, out = dry({'TITLEFLOW_RELEASE': old})
+            self.assertNotEqual(code, 0)
+            self.assertIn('lab-continue', str(out))
+
+    def test_together_plan_describes_the_host_new_game_and_the_guests_own(self):
+        code, plan = dry({'TITLEFLOW_NEWGAME_TOGETHER': '1'})
+        self.assertEqual(code, 0, plan)
+        self.assertEqual(plan['scenario']['mode'], 'newgame-together')
+        steps = ' | '.join(plan['scenario']['steps'])
+        for word in ('native Enter', 'Continue/Load is held', 'synchronized New Game is active', 'guest_newgame',
+                     'no lab verb'):
+            self.assertIn(word, steps)
+        stages = plan['newgame_together']['stages']
+        self.assertEqual(sum('tap ENTER' in s['input'] for s in stages), 5)    # every Enter is native, on both copies
+        self.assertFalse({'title_flow', 'title_flow_apply', 'title_flow_session'} & set(plan['config_keys']))
+        for name in ('host_newgame_logged', 'guest_hears_newgame', 'guest_newgame_line', 'guest_continue_refused_newgame',
+                     'refusal_newgame_reason', 'no_mod_started_newgame'):
+            self.assertIn(f"'{name}'", plan['assertions'])
+        self.assertNotIn("'titleflow', 'newgame'", ' | '.join(plan['commands']))
+
+    def test_together_is_a_separate_opt_in(self):
+        for other in ('TITLEFLOW_NEWGAME', 'TITLEFLOW_NEWGAME_DIRECT', 'TITLEFLOW_NEWGAME_PAIRED'):
+            code, out = dry({'TITLEFLOW_NEWGAME_TOGETHER': '1', other: '1'})
+            self.assertNotEqual(code, 0, other)
+            self.assertIn('separate opt-in', str(out))
 
     def test_newgame_plan_lists_the_staged_press(self):
         code, plan = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_ROW': '1'})
@@ -641,8 +765,8 @@ class Plan(unittest.TestCase):
         self.assertEqual(sum('tap ENTER' in s['input'] for s in stages), 5)
         self.assertTrue(all(s['expect'] for s in stages))
         self.assertNotIn('pad', plan['newgame'])          # no blind token list any more
-        self.assertIn("'newgame_accept'", plan['assertions'])
-        self.assertIn("'newgame_world'", plan['assertions'])
+        self.assertIn("f'{p}_accept'", plan['assertions'])   # the shared accept evidence, named by the walk's prefix
+        self.assertIn("f'{p}_world'", plan['assertions'])
         self.assertNotIn("'titleflow', 'newgame'", ' | '.join(plan['commands']))
 
     def test_newgame_preflight_plan_states_the_exact_preaccept_expectation(self):
@@ -682,10 +806,11 @@ class Plan(unittest.TestCase):
         self.assertIn('separate opt-ins', str(out))
 
     def test_config_keys_are_in_the_mods_guard(self):
-        code, plan = dry()
-        self.assertEqual(code, 0, plan)
-        guard = feature_smoke.config_keys(MOD_CONFIG.read_text())
-        self.assertFalse(set(plan['config_keys']) - guard, set(plan['config_keys']) - guard)
+        for env in ({}, {'TITLEFLOW_NEWGAME_TOGETHER': '1'}, {'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PAIRED': '1'}):
+            code, plan = dry(env)
+            self.assertEqual(code, 0, plan)
+            guard = feature_smoke.config_keys(MOD_CONFIG.read_text())
+            self.assertFalse(set(plan['config_keys']) - guard, set(plan['config_keys']) - guard)
 
 
 class Scenario(unittest.TestCase):
@@ -702,8 +827,8 @@ class Scenario(unittest.TestCase):
         return report
 
     def test_continue_release_passes_and_drives_the_gate_with_pad(self):
-        w = titleflow_world()
-        report = self.verdict(w, CONTINUE_CHECKS, env={'TITLEFLOW_RELEASE': 'continue'})
+        w = lab_world()
+        report = self.verdict(w, CONTINUE_CHECKS, env=LAB)
         commands = titleflow_commands(w)
         self.assertLess(commands.index('titleflow gate'), commands.index('titleflow allow continue'))
         self.assertIn('titleflow status', commands)
@@ -717,54 +842,169 @@ class Scenario(unittest.TestCase):
         checks = CONTINUE_CHECKS + ['title_menu_instance_s0', 'title_menu_instance_s1',
                                      'title_observation_invalidated', 'title_observation_disarmed_s0',
                                      'title_observation_disarmed_s1']
-        self.verdict(titleflow_world(), checks, env={'TITLEFLOW_OBSERVE': '1'})
-        self.verdict(titleflow_world(stale_observation=True), checks,
-                     env={'TITLEFLOW_OBSERVE': '1'}, failing='title_observation_invalidated')
+        self.verdict(lab_world(), checks, env={**LAB, 'TITLEFLOW_OBSERVE': '1'})
+        self.verdict(lab_world(stale_observation=True), checks,
+                     env={**LAB, 'TITLEFLOW_OBSERVE': '1'}, failing='title_observation_invalidated')
 
     def test_any_release_lets_the_guests_own_continue_through_pad(self):
-        w = titleflow_world('any')
-        self.verdict(w, ANY_CHECKS, env={'TITLEFLOW_RELEASE': 'any'})
+        w = titleflow_world('lab-any')
+        self.verdict(w, ANY_CHECKS, env={'TITLEFLOW_RELEASE': 'lab-any'})
         self.assertEqual(len(pads(w)), 2)                                  # the refused one, then the allowed one
         self.assertEqual(w.ui_state, WORLD)
         self.assertIn('titleflow allow any', titleflow_commands(w))
 
     def test_a_copy_not_on_the_title_sends_no_input(self):
-        w = titleflow_world(start_state=LOADING)
-        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_RELEASE': 'continue'})
+        w = lab_world(start_state=LOADING)
+        report, code = run_smoke('titleflow', w, env=LAB)
         self.assertEqual(code, 1)
         self.assertIs(report.get('on_title_s1'), False)
         self.assertFalse(pads(w), w.calls)
 
     def test_a_gate_that_is_not_installed_fails(self):
-        self.verdict(titleflow_world(gate_installed=False), CONTINUE_CHECKS, failing='gate_installed_s0')
+        self.verdict(lab_world(gate_installed=False), CONTINUE_CHECKS, env=LAB, failing='gate_installed_s0')
 
     def test_a_continue_that_is_not_refused_fails(self):
-        self.verdict(titleflow_world(refuse=False), CONTINUE_CHECKS, failing='guest_continue_refused')
+        self.verdict(lab_world(refuse=False), CONTINUE_CHECKS, env=LAB, failing='guest_continue_refused')
 
     def test_a_refusal_for_another_reason_fails_the_reason_check(self):
-        self.verdict(titleflow_world(refusal='TITLEFLOW refused title load slot 15 255: already in the world'),
-                     CONTINUE_CHECKS, failing='refusal_waits_for_leader')
+        self.verdict(lab_world(refusal='TITLEFLOW refused title load slot 15 255: already in the world'),
+                     CONTINUE_CHECKS, env=LAB, failing='refusal_waits_for_leader')
 
     def test_a_refusal_for_another_slot_fails_the_slot_check(self):
-        self.verdict(titleflow_world(refusal='TITLEFLOW refused title load slot 1 0: waiting for the host to release Continue/Load'),
-                     CONTINUE_CHECKS, failing='refusal_is_continue_slot')
+        self.verdict(lab_world(refusal='TITLEFLOW refused title load slot 1 0: waiting for the host to release Continue/Load'),
+                     CONTINUE_CHECKS, env=LAB, failing='refusal_is_continue_slot')
 
     def test_no_release_load_fails(self):
-        self.verdict(titleflow_world(release_load=False), CONTINUE_CHECKS, failing='guest_release_load')
+        self.verdict(lab_world(release_load=False), CONTINUE_CHECKS, env=LAB, failing='guest_release_load')
 
     def test_no_world_after_the_release_fails(self):
-        self.verdict(titleflow_world(world_entry=False), CONTINUE_CHECKS, failing='guest_in_world_after_allow')
+        self.verdict(lab_world(world_entry=False), CONTINUE_CHECKS, env=LAB, failing='guest_in_world_after_allow')
 
     def test_the_server_rules_are_required(self):
-        self.verdict(titleflow_world(story_save='off'), CONTINUE_CHECKS, failing='story_save_on')
-        self.verdict(titleflow_world(cargo='off'), CONTINUE_CHECKS, failing='cargo_on')
-        self.verdict(titleflow_world(preset='solo'), CONTINUE_CHECKS, failing='server_friends')
+        self.verdict(lab_world(story_save='off'), CONTINUE_CHECKS, env=LAB, failing='story_save_on')
+        self.verdict(lab_world(cargo='off'), CONTINUE_CHECKS, env=LAB, failing='cargo_on')
+        self.verdict(lab_world(preset='solo'), CONTINUE_CHECKS, env=LAB, failing='server_friends')
 
     def test_a_failed_ending_is_reported_by_the_standard_cleanup(self):
-        w = titleflow_world(); w.ending_ok = False
-        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_RELEASE': 'continue'})
+        w = lab_world(); w.ending_ok = False
+        report, code = run_smoke('titleflow', w, env=LAB)
         self.assertEqual(code, 1)
         self.assertIs(report.get('saves_unchanged'), False)
+
+    # The default scenario: the automatic flow a player gets (no lab verb at all).
+    def test_default_flow_refuses_the_guest_then_the_hosts_own_continue_releases_it(self):
+        w = titleflow_world()
+        report = self.verdict(w, AUTO_CHECKS)          # no env: the default scenario
+        self.assertEqual((report['refusal'], report['release']), (REFUSE, RELEASE))
+        self.assertEqual(report['host_release'], HOST_RELEASE)
+        # No lab verb: only status reads; the guest's pad Continue first, then the host's own.
+        commands = titleflow_commands(w)
+        self.assertEqual({c for c in commands}, {'titleflow status'}, commands)
+        scripts = [(c[1], pad_text(c)) for c in pads(w)]
+        self.assertEqual([slot for slot, _ in scripts], [1, 0], scripts)
+        self.assertTrue(all('tap ENTER' in text for _, text in scripts))
+        self.assertNotIn('titleload', ' '.join(' '.join(c[2]) for c in w.calls if c[0] == 'ds'))
+        self.assertEqual((w.ui(0), w.ui(1)), (WORLD, WORLD))
+
+    def test_default_flow_with_the_observation_armed(self):
+        checks = AUTO_CHECKS + ['title_menu_instance_s0', 'title_menu_instance_s1', 'title_observation_invalidated',
+                                'title_observation_disarmed_s0', 'title_observation_disarmed_s1']
+        self.verdict(titleflow_world(), checks, env={'TITLEFLOW_OBSERVE': '1'})
+        self.verdict(titleflow_world(stale_observation=True), checks, env={'TITLEFLOW_OBSERVE': '1'},
+                     failing='title_observation_invalidated')
+
+    def test_default_flow_mutants(self):
+        self.verdict(titleflow_world(refuse=False), AUTO_CHECKS, failing='guest_continue_refused')
+        self.verdict(titleflow_world(refusal='TITLEFLOW refused title load slot 15 255: already in the world'),
+                     AUTO_CHECKS, failing='refusal_waits_for_leader')
+        self.verdict(titleflow_world(refusal='TITLEFLOW refused title load slot 1 0: ' + 'waiting for the host to '
+                                     'release Continue/Load'), AUTO_CHECKS, failing='refusal_is_continue_slot')
+        self.verdict(titleflow_world(host_release=False), AUTO_CHECKS, failing='host_release_logged')
+        self.verdict(titleflow_world(release_load=False), AUTO_CHECKS, failing='guest_synchronized_load')
+        self.verdict(titleflow_world(host_nonce=9), AUTO_CHECKS, failing='release_nonce_matches')
+        self.verdict(titleflow_world(world_entry=False), AUTO_CHECKS, failing='in_world_s0')
+        self.verdict(titleflow_world(guest_world=False), AUTO_CHECKS, failing='in_world_s1')
+
+    def test_default_flow_host_continue_must_not_be_refused(self):
+        # The host's own Continue refused (the guests' reason shown on the host) is not a release.
+        self.verdict(titleflow_world(host_refused=True), AUTO_CHECKS, failing='host_continue_not_refused')
+
+    def test_the_default_config_must_turn_the_flow_on_by_itself(self):
+        self.verdict(titleflow_world(flow_on=False), AUTO_CHECKS, failing='title_flow_on_s0')
+        for key, value in (('title_flow', True), ('title_flow_apply', True), ('title_flow_session', 'x')):
+            report = self.verdict(titleflow_world(stale_config={key: value}), AUTO_CHECKS, failing='default_config_s0')
+            self.assertEqual(report['config_title_flow_keys_s0'], [key])
+        # Only the lab New Game switch may be in a config, and only in the lab New Game modes.
+        for mode in (titleflow_world(newgame=True, direct=True, paired=True),):
+            self.verdict(mode, PAIRED_CHECKS, env={'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PAIRED': '1'})
+
+    def test_the_owner_must_be_seen(self):
+        self.verdict(titleflow_world(leader=False), AUTO_CHECKS, failing='host_is_leader')
+        self.verdict(titleflow_world(owner_seen=False), AUTO_CHECKS, failing='guest_owner_seen')
+
+    # TITLEFLOW_NEWGAME_TOGETHER=1: the host's native New Game holds the guest, which then starts its own.
+    def together_env(self):
+        return {'TITLEFLOW_NEWGAME_TOGETHER': '1'}
+
+    def test_together_host_new_game_holds_the_guest_until_its_own_new_game(self):
+        w = titleflow_world(together=True)
+        report = self.verdict(w, TOGETHER_CHECKS, env=self.together_env())
+        self.assertEqual(report['guest_newgame_log'], GUEST_NEWGAME)
+        self.assertEqual(report['refusal_newgame'], REFUSE_NEWGAME)
+        self.assertEqual(report['together_nonce'], 7)
+        self.assertIn('directive=start_newgame#7(', report['guest_newgame_directive_status'])
+        self.assertIn('ng_world=1', report['newgame_world_status'])
+        self.assertIn('ng_world=1', report['guest_newgame_world_status'])
+        # No lab verb anywhere, and every Enter is a pad Enter: five on each copy's walk, one more on the guest's
+        # refused Continue.
+        self.assertNotIn('titleflow newgame', ' '.join(titleflow_commands(w)))
+        self.assertNotIn('titleflow direct', ' '.join(titleflow_commands(w)))
+        host = [pad_text(c) for c in pads(w) if c[1] == 0]
+        guest = [pad_text(c) for c in pads(w) if c[1] == 1]
+        self.assertEqual(sum('tap ENTER' in t for t in host), 5, host)
+        self.assertEqual(sum('tap ENTER' in t for t in guest), 6, guest)
+        # Order: the guest's refused Continue comes before the guest's own walk (its first DOWN).
+        self.assertIn('tap ENTER', guest[0])
+        self.assertNotIn('tap DOWN', guest[0])
+        self.assertTrue(any('tap DOWN' in t for t in guest[1:]))
+        stages = [r['stage'] for r in report['guest_newgame_stages']]
+        for name in ('title_continue', 'title_row_1', 'dialog', 'dialog_ok', 'difficulty_accept', 'confirm_ok',
+                     'text_size_accept_pad'):
+            self.assertIn(name, stages)
+
+    def test_together_mutants(self):
+        env = self.together_env()
+        self.verdict(titleflow_world(together=True, host_newgame_line=False), TOGETHER_CHECKS, env=env,
+                     failing='host_newgame_logged')
+        self.verdict(titleflow_world(together=True, guest_directive=False), TOGETHER_CHECKS, env=env,
+                     failing='guest_hears_newgame')
+        self.verdict(titleflow_world(together=True, guest_newgame_line=False), TOGETHER_CHECKS, env=env,
+                     failing='guest_newgame_line')
+        # The guest's Continue not refused during the host's New Game, or refused for the wrong reason.
+        self.verdict(titleflow_world(together=True, ng_refuses=False), TOGETHER_CHECKS, env=env,
+                     failing='guest_continue_refused_newgame')
+        self.verdict(titleflow_world(together=True, ng_refusal=REFUSE), TOGETHER_CHECKS, env=env,
+                     failing='refusal_newgame_reason')
+        self.verdict(titleflow_world(together=True, ng_refusal=REFUSE_NEWGAME.replace('15 255', '1 0')), TOGETHER_CHECKS,
+                     env=env, failing='refusal_newgame_is_continue_slot')
+        # The mod must not start anyone's New Game.
+        self.verdict(titleflow_world(together=True, mod_starts_guest=True), TOGETHER_CHECKS, env=env,
+                     failing='guest_not_started_by_host')
+        self.verdict(titleflow_world(together=True, mod_direct_dispatch=True), TOGETHER_CHECKS, env=env,
+                     failing='no_mod_started_newgame')
+        # The host's own native evidence still has to hold.
+        self.verdict(titleflow_world(together=True, ng_same=False), TOGETHER_CHECKS, env=env,
+                     failing='newgame_same_instance')
+        self.verdict(titleflow_world(together=True, ng_world=False), TOGETHER_CHECKS, env=env, failing='newgame_world')
+        self.verdict(titleflow_world(together=True, paired_world=(True, False)), TOGETHER_CHECKS, env=env,
+                     failing='guest_newgame_world')
+
+    def test_together_unknown_stage_on_the_guests_walk_sends_no_further_input(self):
+        w = titleflow_world(together=True, break_after='newgame')
+        report, code = run_smoke('titleflow', w, env=self.together_env())
+        self.assertEqual(code, 1)
+        self.assertEqual(report['newgame_failed_stage'], 'title_row_1')     # the host's walk fails closed first
+        self.assertFalse([c for c in pads(w) if c[1] == 1])                 # the guest was never touched
 
     # TITLEFLOW_NEWGAME=1: a normal pad New Game observed on s0. The guest presses nothing.
     def test_newgame_staged_walk_proves_accept_lock_and_world(self):

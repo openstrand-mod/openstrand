@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """B9/B10 acceptance: named-save startup (`auto_load`), boot-logo skip (`skip_logos`), and private-room wake (`roomwake`).
 
-Independent of synchronized New Game and `titleflow_smoke.py`: both copies run with `title_flow=False`,
-`title_flow_apply=False`, `title_flow_session=''` and `auto_continue=False`, preserving all production defaults.
+Independent of synchronized New Game and `titleflow_smoke.py`: both copies run with no `title_flow*` or `story_shared`
+key (the mod's default, off without a shared story; `title_flow_default_off_sN` checks no `TITLEFLOW on:` line and no
+gate) and `auto_continue=False`.
 Usage: titleboot_smoke.py TAG [--dry|--plan] (dskit smoke titleboot TAG).
 
 Disposable checkpoint setup (`TITLEBOOT_BASELINE`, default `full --only autosave6,manualsave0`):
@@ -746,8 +747,11 @@ def run():
 
     def configure(c, slot):
         target = save_s0 if slot == 0 else save_s1
-        # Independent of synchronized New Game & titleflow_smoke.py: title_flow* and auto_continue stay off.
-        # Production defaults in mod/ are untouched; only this disposable test run opts into auto_load / skip_logos.
+        # Independent of synchronized New Game & titleflow_smoke.py: no title_flow* key is written, so the mod's own
+        # default applies (off without story_shared, as in a solo game or a group of own stories: checked below);
+        # auto_continue stays off. Only this disposable test run opts into auto_load / skip_logos.
+        for key in ('title_flow', 'title_flow_apply', 'title_flow_session', 'story_shared'):
+            c.pop(key, None)
         c.update(
             game_thread=True,
             puppet_probe=True,
@@ -755,9 +759,6 @@ def run():
             auto_continue=False,
             auto_load=target['auto_load'],
             skip_logos=(slot == 0 and 'logo_skip' in parts),
-            title_flow=False,
-            title_flow_apply=False,
-            title_flow_session='',
         )
 
     def read_porter_place(slot):
@@ -863,6 +864,10 @@ def run():
             world = live.wait_ui(slot, in_world_gameplay, cfg['world_s'])
             report[f'world_ui_s{slot}'] = (world or ui_now(slot))[:240]
             live.require(f'in_world_s{slot}', bool(world))
+        # The default config without story_shared: the shared title flow and its gate stay off.
+        for slot in (0, 1):
+            text = log(slot)
+            check(f'title_flow_default_off_s{slot}', 'TITLEFLOW on:' not in text and 'TITLEFLOW Continue/Load gate detour installed' not in text)
 
         # ---- 1. Named-save startup acceptance (actual load evidence) ------------------------------------------------
         if 'named_save' in parts:
