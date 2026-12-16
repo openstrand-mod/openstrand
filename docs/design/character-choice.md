@@ -421,9 +421,13 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   moved under the ground, still posed, and the bit stays on, so nothing is drawn there (`camera inside` in the stats).
 - **Cargo menu figure.** Stays Sam: it is a separate entity in the subspace (the partner's section 15 shows it as their
   figure route); not built here.
-- **Stage 7's seam.** `Runtime::selfBodyOf()` is the self body's entity while it stands in, else 0; gear fitted to the
-  character goes after the body is placed and posed in `tickSelfView` (comment at its end).
-
+- **Own gear on the self body.** Built 2026-12-16 (`character_gear` and `self_character`, no new key). While the body stands in for Sam, `tickGear`
+  lists a wearer under `SelfGearKey` on `selfBodyOf()`; gear.h copies the porter's own pieces onto it with the pick's places and fit (stage 7), the
+  cases of the porter's own cargo go on the backpack copy (cargo_stack.h, read through `tickCarry`), and the porter's own pieces that have a copy are
+  hidden (`chargear::SourceHider`) and shown again the tick the body stops standing in, the camera goes inside the body, or the cargo menu moves them.
+  The backpack stays the porter's own when the cases cannot be drawn. Checked live (see VERIFICATION.md): the copies sit on the joints within 12 mm;
+  the game shows the hidden pieces again every tick, so they are hidden again each tick. Open: one picture right after a clothes change showed the
+  backpack copy standing off the back (the joint offsets read 12 mm), and the BB pod was not seen on the self body.
 ### 3.9 Settings
 
 Player settings go in `mod.json` through the launcher; the server rule is the owner's. Defaults are recommendations; none of

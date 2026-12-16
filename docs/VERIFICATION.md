@@ -1063,6 +1063,17 @@ carrier up. Two runs.
 > stats) and seen again at the same spot with no head drawn. The clothes change was seen only inside the room's load,
 > where the load already keeps Sam plain; a clothes change outside a load was not seen. Result: passed.
 
+> **2026-12-16, live, two copies on one PC, Episode 3 save, `others_gear`, `others_carry` as the launcher writes them; own gear on the self body.** The first
+> game (Fragile, self view on): `CHARGEAR own gear: the self body wears this porter's gear`, four copies made (head, cuff, boots helper, backpack) and
+> `GEARFIT` read them at 0 to 12 mm from where this porter's own pieces stand, six cases on the backpack copy (`STACK ... 6 cases`), four of the porter's
+> own pieces hidden (the game shows them again every tick: `again` rose by about 30 a log line, so they are hidden again each tick). Its own screen showed
+> Fragile (hair, jacket) with the backpack, cargo and the arm devices on her, no second backpack, from behind and from the side. A clothes change outside a
+> room (the lab wrote suit, cap and streaming variant bytes into the running porter) gave `SELFVIEW Sam shown again: the game is changing Sam's clothes`,
+> `body not shown ... (kept)`, `showing fragile ... (show 2, fitted)`, the copies off (0 hidden) and made again; no crash record. Not seen: running, the bike,
+> a real terminal or cargo-menu outfit change; one picture after the change showed the backpack copy standing off her back although the joint offsets read
+> 12 mm (unexplained), and the BB pod was not drawn on the self body. The camera against a wall went inside the body several times (the existing rule);
+> in that state the gamepad stick did not move the porter after a keyboard key had been used. Result: partly passed.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe
