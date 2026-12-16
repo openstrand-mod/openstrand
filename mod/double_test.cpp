@@ -739,10 +739,46 @@ void guards(){
      CHECK((said==Said{"on","off"}));}
     {Scene s;Said said;auto d=run(s,said);d.tick(true,&t);s.found=0;d.tick(true,&t);CHECK((said==Said{"on","off"}));}
 }
+// The porter's body variant when a body is dressed (a tester saw a naked Sam, 2026-12-15): read from the streaming control,
+// said in the dress row with a warning unless he wears a suit with no switch under way, and a later change said once.
+void bodyVariant(){
+    CHECK(std::string(bodyVariantName(0))=="suit"&&std::string(bodyVariantName(4))=="naked"&&std::string(bodyVariantName(7))=="skeleton only"&&std::string(bodyVariantName(8))=="unknown");
+    for(uint8_t v=0;v<10;++v){BodyVariant b;b.worn=b.wanted=v;CHECK(bodyVariantSuspect(b)==!(v==0||v==2||v==3||v==6));}
+    {BodyVariant b;b.state=3;CHECK(bodyVariantSuspect(b));b.state=0;b.wanted=4;CHECK(bodyVariantSuspect(b));b.wanted=0;CHECK(!bodyVariantSuspect(b));}
+    {BodyVariant b;CHECK(bodyVariantRow(b).find("variant 0 (suit), switch state 0, wanted 0\n")!=std::string::npos&&bodyVariantRow(b).find("warning")==std::string::npos);
+     b.worn=b.wanted=4;CHECK(bodyVariantRow(b).find("variant 4 (naked)")!=std::string::npos&&bodyVariantRow(b).find("warning")!=std::string::npos);
+     CHECK(bodyVariantRow(std::nullopt).find("unreadable")!=std::string::npos);}
+    // The reader: every link checks, else nothing.
+    {fakemem::Fake f;auto B=f.base;const uint64_t porter=B+0x1000,c=B+0x7000;
+     f.put<uint64_t>(0x1000+mod::game::DSPlayerEntity::StreamingControlComponent,c);f.put<uint64_t>(0x7000,B+StreamingVtable);f.put<uint64_t>(0x7000+StreamingOwner,porter);
+     f.put<int32_t>(0x7000+StreamingState,3);f.data[0x7000+StreamingWorn]=7;f.data[0x7000+StreamingWanted]=0;
+     auto sm=f.sampler();auto v=readBodyVariant(sm,porter);CHECK(v&&v->state==3&&v->worn==7&&v->wanted==0);
+     f.put<uint64_t>(0x7000+StreamingOwner,B+0x2000);CHECK(!readBodyVariant(f.sampler(),porter));
+     f.put<uint64_t>(0x7000+StreamingOwner,porter);f.put<uint64_t>(0x7000,B+0x1234);CHECK(!readBodyVariant(f.sampler(),porter));
+     CHECK(!readBodyVariant(f.sampler(),0));}
+    // OwnBody: the row at the dress, then a change said once, its return said once.
+    {auto worn=std::make_shared<BodyVariant>();worn->worn=worn->wanted=4;
+     OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[](uint64_t,const Transform&){return uint64_t(0x9001);};
+     api.alive=[](uint64_t b){return b==0x9001;};api.park=[](uint64_t){};api.remove=[](uint64_t){};api.dress=[](uint64_t){return true;};
+     api.variant=[worn](uint64_t){return std::optional<BodyVariant>(*worn);};
+     std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
+     Anchor porter;porter.entity=0x100;porter.pose.available=true;porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
+     CHECK(make2(o,porter)==0x9001);
+     auto has=[&](const char* t){unsigned n=0;for(auto& r:rows)n+=r.find(t)!=std::string::npos;return n;};
+     CHECK(has("BODY dressed from this porter's body variant 4 (naked)")==1&&has("warning: the other players' Sams wear this")==1);
+     for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
+     CHECK(has("now wears body variant")==0);                                    // unchanged: nothing more
+     worn->state=3;worn->wanted=0;for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
+     CHECK(has("now wears body variant")==0);                                    // a switch under way is waited out
+     worn->state=0;worn->worn=0;for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
+     CHECK(has("now wears body variant 0 (suit); the other players' Sams were dressed in 4 (naked)")==1);
+     worn->worn=worn->wanted=4;for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
+     CHECK(has("wears the body variant the bodies were dressed in again (naked)")==1&&has("now wears body variant")==1);}
+}
 int main(){
     guards();
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownBodyRetry();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();bodyVariant();ownBodyRetry();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();failedRetry();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

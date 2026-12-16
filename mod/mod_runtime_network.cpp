@@ -246,6 +246,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                         p.own.dress=[this,f=mod::puppet::nativeDress(*sp,[this]{return dressMask;},[this](const std::string& row){note(row.c_str());})](uint64_t b){
                             return bodyCall(*this,"body dress",true,[&]{return f(b);});};
                         p.own.ready=[sp](uint64_t porter){return mod::puppet::wornParts(*sp,porter,sp->base+0x3cf2b18)>1;};
+                        p.own.variant=[sp](uint64_t porter){return mod::puppet::readBodyVariant(*sp,porter);};
                         p.own.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
                             auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
                         try{auto ba=mod::puppet::nativeBootsApi(*sp);ba.source=[sp](uint64_t porter){return mod::gear::bootsEntity(*sp,porter);};

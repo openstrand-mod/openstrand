@@ -514,6 +514,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
         if(settling)return body_;
 #endif
 #endif
+        watchVariant(porter.entity);
         wearBoots(porter.entity,budget);return body_;}
     if(exhausted()){
         // Given up for now: asked again after a growing wait of played ticks (not in a pause, a load or an event).
@@ -598,6 +599,12 @@ bool OwnBody::dress(uint64_t porter){
     }
 #endif
     std::ostringstream o;o<<"BODY own body 0x"<<std::hex<<body_<<" made and parked\n";record_(o.str());
+    if(api_.variant){
+        dressedIn_=api_.variant(porter);toldWorn_=dressedIn_?dressedIn_->worn:0xff;variantTicks_=0;
+#ifndef MUTANT_OWNBODY_VARIANT_SILENT
+        record_(bodyVariantRow(dressedIn_));
+#endif
+    }
     // The boots' first try waits a tick: the tick after this one is the caller's to give the body its animation network.
     booted_=false;bootsOn_=false;bootsTries_=0;
 #ifndef MUTANT_OWNBODY_BOOTS_FIRST
@@ -607,6 +614,45 @@ bool OwnBody::dress(uint64_t porter){
 #endif
     (void)porter;
     return true;
+}
+void OwnBody::watchVariant(uint64_t porter){
+    if(!api_.variant||!dressedIn_||++variantTicks_<VariantEveryTicks)return;
+    variantTicks_=0;
+    auto v=api_.variant(porter);
+    // Said once per variant settled into (a switch under way is waited out), never for the one the body wears.
+    if(!v||v->state!=0||v->wanted!=v->worn||v->worn==toldWorn_)return;
+    toldWorn_=v->worn;
+    if(v->worn==dressedIn_->worn){record_(std::string("BODY this porter wears the body variant the bodies were dressed in again (")+bodyVariantName(v->worn)+")\n");return;}
+    record_(std::string("BODY this porter now wears body variant ")+std::to_string(v->worn)+" ("+bodyVariantName(v->worn)+"); the other players' Sams were dressed in "
+        +std::to_string(dressedIn_->worn)+" ("+bodyVariantName(dressedIn_->worn)+") and keep it until the next world\n");
+}
+const char* bodyVariantName(uint8_t v){
+    static const char* const names[BodyVariants]={"suit","private room clothes","MULE suit","CDT suit","naked","casual clothes","beach suit","skeleton only"};
+    return v<BodyVariants?names[v]:"unknown";
+}
+bool bodyVariantSuspect(const BodyVariant& v){
+#ifndef MUTANT_OWNBODY_VARIANT_SWITCH
+    if(v.state!=0||v.wanted!=v.worn)return true;
+#endif
+#ifndef MUTANT_OWNBODY_VARIANT_NAKED
+    return !(v.worn==0||v.worn==2||v.worn==3||v.worn==6);
+#else
+    return v.worn>=BodyVariants;
+#endif
+}
+std::string bodyVariantRow(const std::optional<BodyVariant>& v){
+    if(!v)return "BODY dressed from this porter's body variant: unreadable\n";
+    std::string t="BODY dressed from this porter's body variant "+std::to_string(v->worn)+" ("+bodyVariantName(v->worn)+"), switch state "+std::to_string(v->state)
+        +", wanted "+std::to_string(v->wanted);
+    if(bodyVariantSuspect(*v))t+="; warning: the other players' Sams wear this until the next world, not a porter suit";
+    return t+"\n";
+}
+std::optional<BodyVariant> readBodyVariant(const discovery::Sampler& s,uint64_t porter){
+    uint64_t c=0,vt=0,owner=0;BodyVariant v;
+    if(!porter||!s.read(porter+game::DSPlayerEntity::StreamingControlComponent,&c,8)||!c||!s.read(c,&vt,8)||vt!=s.base+StreamingVtable
+       ||!s.read(c+StreamingOwner,&owner,8)||owner!=porter)return std::nullopt;
+    if(!s.read(c+StreamingState,&v.state,4)||!s.read(c+StreamingWorn,&v.worn,1)||!s.read(c+StreamingWanted,&v.wanted,1))return std::nullopt;
+    return v;
 }
 void OwnBody::wearBoots(uint64_t porter,bool budget){
 #ifndef MUTANT_OWNBODY_BOOTS_OFF
