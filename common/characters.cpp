@@ -154,6 +154,10 @@ const RatioRow kRatios[] = {
 const std::uint8_t kCoverIds[] = {2, 4, 12, 52, 53, 61, 65, 66, 67, 68, 69, 70, 71, 72, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86};
 // The porter-suit bodies (the raised hood is drawn on them).
 const std::uint8_t kSuitIds[] = {1, 2, 15, 16, 23, 46, 52, 53};
+// Deadman's bodies: his torso is much wider than Sam's, so Sam's arm angles lay his black gloves against (and into) his black
+// jacket and belly, where a tester saw no hands (2026-12-15). Degrees each upper arm is turned out.
+struct ArmRow { std::uint8_t id; float spread; };
+const ArmRow kArmRows[] = {{7, 14.f}, {33, 14.f}, {34, 14.f}, {35, 14.f}, {36, 14.f}};
 // Fragile's bodies and the child have a lower head.
 const std::uint8_t kLowTagIds[] = {3, 16, 24, 25, 26, 27};
 template <std::size_t N> bool has(const std::uint8_t (&a)[N], std::uint8_t id) { return std::find(a, a + N, id) != a + N; }
@@ -188,6 +192,10 @@ Fit fitFor(std::uint8_t id) {
     f.porter_suit = has(kSuitIds, id);
     if (has(kLowTagIds, id)) f.tag_height_mm = -100;
     if (id == 16) f.feet = kFeetOwn;  // her own boots
+#ifndef MUTANT_CHAR_ARM_SPREAD_IGNORED
+    for (const ArmRow& r : kArmRows)
+        if (r.id == id) f.arm_spread_deg = r.spread;
+#endif
     return f;
 }
 

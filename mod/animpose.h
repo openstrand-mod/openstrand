@@ -79,7 +79,7 @@ struct Env {
 };
 
 // One body to pose. rig.map: one entry per pose joint (charfit::makeRig; identity for a body on Sam's own skeleton);
-// fit.ratio scales the hips translation; latch (optional, one frame of `joints` entries of the body's own bind pose):
+// fit.ratio scales the hips translation, fit.armSpreadDeg turns rig.arms out (charfit::spreadArm); latch (optional, one frame of `joints` entries of the body's own bind pose):
 // every joint's translation and scale are written from it.
 struct Registration {
     uint64_t entity=0,model=0,skeleton=0;

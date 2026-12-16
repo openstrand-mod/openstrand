@@ -2369,7 +2369,7 @@ test: skeleton-test
 
 # The retargeting maths of character bodies (charfit.h): latch, fit (hips ratio, leg check, clamp), pose write.
 CHARFIT_SRC = charfit_test.cpp charfit.cpp
-CHARFIT_MUTANTS = CHARFIT_LEG_CHECK_OFF CHARFIT_NO_CLAMP CHARFIT_ROOT_WRITTEN CHARFIT_SCALE_WRITTEN CHARFIT_HIPS_UNSCALED CHARFIT_LATCH_ONE_FRAME
+CHARFIT_MUTANTS = CHARFIT_LEG_CHECK_OFF CHARFIT_NO_CLAMP CHARFIT_ROOT_WRITTEN CHARFIT_SCALE_WRITTEN CHARFIT_HIPS_UNSCALED CHARFIT_LATCH_ONE_FRAME CHARFIT_ARM_SPREAD_OFF CHARFIT_ARM_SPREAD_ANY CHARFIT_ARM_SPREAD_SIDE
 build/charfit-test: $(CHARFIT_SRC) charfit.h skeleton.h enemypose.h | build
 	$(CXX) $(FLAGS) $(CHARFIT_SRC) skeleton.cpp enemypose.cpp ../core/core.cpp -o $@
 charfit-test: build/charfit-test
@@ -2381,7 +2381,7 @@ test: charfit-test
 # The SkinnedModel animate hook (animpose.h): the detour writes only registered, checked models; removal drains; forced
 # updates only when stale and awake; the install refuses a changed pin.
 ANIMPOSE_SRC = animpose_test.cpp animpose.cpp skeleton.cpp enemypose.cpp charfit.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
-ANIMPOSE_MUTANTS = ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN
+ANIMPOSE_MUTANTS = ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN ANIMPOSE_ARM_SPREAD_DROPPED
 build/animpose-test: $(ANIMPOSE_SRC) animpose.h charfit.h skeleton.h enemypose.h codepatch.h codepatch_fake.h codepins.h | build
 	$(CXX) $(FLAGS) $(ANIMPOSE_SRC) -o $@
 animpose-test: build/animpose-test
@@ -2394,7 +2394,7 @@ test: animpose-test
 # for a body on Sam's skeleton, latch then fit for any other, unposed with one log line when the latch fails, out of the hook
 # when the body goes.
 CHARPOSE_SRC = charpose_test.cpp charpose.cpp animpose.cpp skeleton.cpp enemypose.cpp charfit.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
-CHARPOSE_MUTANTS = CHARPOSE_WRONG_ENTITY CHARPOSE_NOT_REMOVED CHARPOSE_IDENTITY_SKIPPED CHARPOSE_LATCH_IGNORED CHARPOSE_FAIL_LOG_REPEATS CHARPOSE_WAIT_NOT_LOGGED
+CHARPOSE_MUTANTS = CHARPOSE_WRONG_ENTITY CHARPOSE_NOT_REMOVED CHARPOSE_IDENTITY_SKIPPED CHARPOSE_LATCH_IGNORED CHARPOSE_FAIL_LOG_REPEATS CHARPOSE_WAIT_NOT_LOGGED CHARPOSE_ARM_SPREAD_DROPPED
 build/charpose-test: $(CHARPOSE_SRC) charpose.h animpose.h charfit.h skeleton.h enemypose.h codepatch.h codepatch_fake.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARPOSE_SRC) -o $@
 charpose-test: build/charpose-test

@@ -79,8 +79,8 @@ struct Hook::Slot {
     std::atomic<uint64_t> animated{0};  // animate calls the game made for the model
     std::atomic<uint64_t> wrote{0},refused{0};   // this body's poses written and refused (a snapshot of the global counters, per body)
     // the registration: written only while model is 0 and nobody is inside
-    uint64_t entity=0,skeleton=0;uint16_t joints=0;float ratio=1.f;bool latched=false;
-    std::array<int16_t,JointsMax> map{};
+    uint64_t entity=0,skeleton=0;uint16_t joints=0;float ratio=1.f,spread=0.f;bool latched=false;
+    std::array<int16_t,JointsMax> map{};std::array<int,2> arms{-1,-1};
     std::array<float,JointsMax*3> latchT{},latchS{};
     // the game thread's own
     uint64_t seenAnimated=0,lastGameMs=0;
@@ -112,6 +112,10 @@ bool Hook::add(const Registration& r){
     if(grow){if(n>=size_){overflow_.fetch_add(1,std::memory_order_relaxed);return false;}at=int(n);}
     Slot& s=slots_[size_t(at)];
     s.entity=r.entity;s.skeleton=r.skeleton;s.joints=r.joints;s.ratio=r.fit.ratio;
+    s.spread=std::isfinite(r.fit.armSpreadDeg)?r.fit.armSpreadDeg:0.f;s.arms=r.rig.arms;
+#ifdef MUTANT_ANIMPOSE_ARM_SPREAD_DROPPED
+    s.spread=0.f;   // the mutant: the hook writes Sam's arm angles on a wide body
+#endif
     for(size_t j=0;j<JointsMax;++j){const int t=j<r.joints?r.rig.map[j]:-1;s.map[j]=int16_t(t>=0&&t<int(r.joints)?t:-1);}
     s.latched=r.latch!=nullptr;
     if(r.latch)for(size_t j=0;j<r.joints;++j){const auto& f=(*r.latch)[j];
@@ -192,7 +196,8 @@ int Hook::run(Slot& s,uint64_t model){
         const int t=s.map[j];
         if(t<1)continue;   // not on this body, or its root
         if(!unitQ(cur[t].q,0.1f)){refusedPose_.fetch_add(1,std::memory_order_relaxed);return -1;}
-        nlerp(cur[t].q,snap.q[j],w);}
+        if(s.spread!=0.f&&(t==s.arms[0]||t==s.arms[1]))nlerp(cur[t].q,charfit::spreadArm(snap.q[j],s.spread),w);   // a wide body's arms out
+        else nlerp(cur[t].q,snap.q[j],w);}
     const int h=s.map[snap.hipsJoint];
     if(h>=1){
 #ifdef MUTANT_ANIMPOSE_HIPS_UNSCALED

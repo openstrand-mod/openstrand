@@ -23,7 +23,7 @@ crash-rules-test: build/crash-rules-test
 	python3 -B ../mod/mutants.py --sources "crash_rules_test.cpp" --prefix build/mutant-crash-rules- CRASH_PARTIAL_PLAIN CRASH_EXIT_RECORDS
 .PHONY: crash-rules-test
 # The character table and the server rule's grammar (characters.h), with 6 mutants.
-CHARACTERS_MUTANTS = CHAR_ID_REUSED CHAR_KEY_CASE CHAR_GUID_ORDER CHAR_LIST_UNKNOWN_OK CHAR_LIST_DUP CHAR_SAM_REFUSED
+CHARACTERS_MUTANTS = CHAR_ID_REUSED CHAR_KEY_CASE CHAR_GUID_ORDER CHAR_LIST_UNKNOWN_OK CHAR_LIST_DUP CHAR_SAM_REFUSED CHAR_ARM_SPREAD_IGNORED
 build/characters-test: characters_test.cpp characters.cpp characters.h test_support.h | build
 	$(CXX) $(FLAGS) characters_test.cpp characters.cpp -o $@
 characters-test: build/characters-test

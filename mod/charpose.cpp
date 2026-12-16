@@ -39,7 +39,7 @@ void Poser::tick(uint64_t now,const std::vector<Player>& players,const std::vect
 #endif
             if(s.sameSkeleton){
                 s.mode=Mode::Identity;s.rig=animpose::identityRig(s.t.joints);
-                s.fit=charfit::computeFit({},s.rig,s_.params,true);s.ready=true;
+                s.fit=charfit::computeFit({},s.rig,s_.params,true);s.fit.armSpreadDeg=p->armSpreadDeg;s.ready=true;
             }else{
                 std::vector<std::string> names;
                 if(!api_.names||!api_.names(s.t,names)||names.size()!=s.t.joints)s.rig=charfit::Rig{};
@@ -73,6 +73,9 @@ void Poser::tick(uint64_t now,const std::vector<Player>& players,const std::vect
                 }else{
                     s.latched=s.latch->frame();
                     s.fit=charfit::computeFit(s.latched,s.rig,s_.params,false);
+#ifndef MUTANT_CHARPOSE_ARM_SPREAD_DROPPED
+                    s.fit.armSpreadDeg=p->armSpreadDeg;
+#endif
                     s.hasLatched=true;s.ready=true;s.mode=Mode::Fitted;
                     std::ostringstream o;o<<"CHARACTER pose: player "<<id<<"'s body latched over "<<s.latch->good()<<" frames, hips ratio "<<s.fit.ratio<<(s.fit.legUsed?" (legs)":"")<<(s.fit.clamped?" (clamped)":"")<<"\n";say(o.str());}}}
         else if(s.mode==Mode::Unposed){

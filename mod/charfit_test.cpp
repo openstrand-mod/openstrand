@@ -147,6 +147,24 @@ void write(){
     // 8 unmapped joints
     {auto m=names();for(unsigned i=30;i<40;++i)m[i]="x"+std::to_string(i);Rig u=makeRig(names(),m);Frame b2=before;Stats s2;apply(ps,u,fit,b2.data(),J,s2);CHECK(s2.jointsWritten==J-1-10&&b2[35].q==before[35].q);}
 }
+// The arm spread (a wide body: Deadman's hands inside his chest): each upper arm, and only they, turned out about its own z
+// after the pose's rotation, by the same -spread on either side; nothing without a spread or with arms not mapped.
+void arms(){
+    Rig r=makeRig(names(),names());CHECK(r.arms[0]==7&&r.arms[1]==36);
+    {auto b=names();b[36]="gone";Rig one=makeRig(names(),b);CHECK(one.arms[0]==7&&one.arms[1]==-1);}
+    auto ps=pose();for(unsigned i=0;i<J;++i)ps.q[i]=rot(5.f+float(i),0);
+    Fit plain;Frame a(J);Stats st;CHECK(apply(ps,r,plain,a.data(),J,st));
+    Fit wide;wide.armSpreadDeg=14.f;Frame b(J);CHECK(apply(ps,r,wide,b.data(),J,st));
+    // q * (turn about z by -14 degrees): the turn happens in the arm's own frame
+    auto mulq=[](const Quat& x,const Quat& y){return Quat{x[3]*y[0]+x[0]*y[3]+x[1]*y[2]-x[2]*y[1],x[3]*y[1]-x[0]*y[2]+x[1]*y[3]+x[2]*y[0],
+        x[3]*y[2]+x[0]*y[1]-x[1]*y[0]+x[2]*y[3],x[3]*y[3]-x[0]*y[0]-x[1]*y[1]-x[2]*y[2]};};
+    CHECK(qnear(b[7].q,mulq(a[7].q,rot(-14.f,2)))&&qnear(b[36].q,mulq(a[36].q,rot(-14.f,2))));
+    bool rest=true;for(unsigned i=1;i<J;++i)if(i!=7&&i!=36)rest=rest&&qnear(a[i].q,b[i].q);CHECK(rest);
+    // a bone along +y (the right arm's) leans to +x, one along -y (the left arm's) to -x: outward either way
+    {const Quat t=rot(-14.f,2);auto turn=[&](float y){Quat v{0,y,0,0},c{-t[0],-t[1],-t[2],t[3]};return mulq(mulq(t,v),c);};
+     auto rgt=turn(1.f),lft=turn(-1.f);CHECK(rgt[0]>0.2f&&lft[0]<-0.2f&&near(rgt[0],-lft[0]));}
+    {Fit bad;bad.armSpreadDeg=NAN;Frame c(J);CHECK(apply(ps,r,bad,c.data(),J,st)&&qnear(c[7].q,a[7].q));}
+}
 void refuse(){
     Rig r=makeRig(names(),names());Fit fit;fit.ratio=0.9f;
     Frame body(J);for(auto& j:body)j.t={1,2,3};const Frame before=body;Stats st;
@@ -180,6 +198,6 @@ void whole(){
 }
 }
 int main(){
-    rig();latch();fit();write();refuse();whole();
+    rig();latch();fit();write();arms();refuse();whole();
     std::printf("charfit failures=%u\n",failures);return failures?1:0;
 }

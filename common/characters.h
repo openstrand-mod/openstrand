@@ -47,6 +47,8 @@ struct Fit {
     std::uint8_t odra = kOdraShoulder;
     bool porter_suit = false;        // wears a porter suit (the raised hood is drawn on it)
     std::uint8_t feet = kFeetScaled;
+    float arm_spread_deg = 0.f;      // its upper arms turned out by this much (charfit::Fit::armSpreadDeg): Sam's arm angles lay
+                                     // the hands against a much wider torso
 };
 
 // ---- the table

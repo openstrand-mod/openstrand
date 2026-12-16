@@ -30,6 +30,7 @@ struct Params {
     float samLegLen=0.829f;           // Sam's thigh + shin, metres per leg
     unsigned samPelvis=1;             // Sam's joint indices (the layout of the pose) of the hips ...
     std::array<unsigned,4> samLegs{62,63,67,68};   // ... and of right knee, right foot, left knee, left foot
+    std::array<unsigned,2> samArms{7,36};          // ... and of the right and left upper arms (JNT_R_B_001_Arm, JNT_L_B_001_Arm)
     float legTolerance=0.08f;         // above this relative gap the leg ratio replaces the hips ratio
     float legMin=0.3f;                // a leg shorter than this (either side) is not measured
     float ratioMin=0.75f,ratioMax=1.25f;   // the clamp of the ratio
@@ -46,6 +47,7 @@ struct Rig {
     int hips=-1;                   // the body's joint for Params::samPelvis
     std::array<int,4> legs{-1,-1,-1,-1};   // the body's joints for Params::samLegs (all four or none)
     bool legsMapped() const {return legs[0]>=0&&legs[1]>=0&&legs[2]>=0&&legs[3]>=0;}
+    std::array<int,2> arms{-1,-1};         // the body's joints for Params::samArms (-1: that arm is not mapped)
 };
 Rig makeRig(const std::vector<std::string>& poseNames,const std::vector<std::string>& bodyNames,const Params& p=Params{});
 
@@ -73,6 +75,13 @@ struct Fit {
     float legRatio=0.f;      // the legs' ratio (0: not measured)
     bool legUsed=false;      // the legs replaced the hips ratio
     bool clamped=false;
+    // Degrees each upper arm is turned out from the body (characters::Fit arm_spread_deg; 0 for most bodies). Sam's arm
+    // angles on a much wider torso lay the hands against it: Deadman's black gloves on his black jacket and belly (a tester
+    // saw no hands, 2026-12-15; live with 14 degrees his hanging hands stand 0.49 m out from his chest, 0.32-0.40 m before).
+    // Both upper arms of the human layout hang along their local y (the right
+    // +y, the left -y) with local z forward (right) or back (left), so the same turn about local z, -spread, swings either
+    // arm outward (read live 2026-12-17 with tools/dskit/kit/charjoints.py).
+    float armSpreadDeg=0.f;
 };
 // The fit of a latched frame. sameSkeleton: the body runs on Sam's own Skeleton, ratio 1.
 Fit computeFit(const Frame& latched,const Rig&,const Params& p=Params{},bool sameSkeleton=false);
@@ -84,8 +93,11 @@ struct Stats {
 };
 // Writes the pose over `body` (n joints of the body's layout): the rotation of every joint the pose sets, copied to the
 // joint the rig maps it to, on the short way round from the body's current rotation; the hips joint's translation, scaled by
-// fit.ratio. Joint 0 (the root, on either side) and every scale are never written; a joint the pose does not set, and every
+// fit.ratio, and an upper arm turned out by fit.armSpreadDeg about its own z. Joint 0 (the root, on either side) and every scale are never written; a joint the pose does not set, and every
 // other translation, keep the body's value. A pose with a non-finite hips or rotation, or a shape that does not fit the rig,
 // is skipped whole and counted (false).
 bool apply(const skeleton::Pose&,const Rig&,const Fit&,Joint* body,size_t n,Stats&,const Params& p=Params{});
+// The pose rotation `q` of an upper arm turned out by `spreadDeg` (Fit::armSpreadDeg) about its own z; `q` itself for 0 or a
+// value that is not finite. The animate hook (animpose.h) turns the arm the same way before it moves the body towards it.
+Quat spreadArm(const Quat& q,float spreadDeg);
 }
