@@ -1,4 +1,5 @@
 #include "devact.h"
+#include "codepins.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -19,9 +20,8 @@ bool number(const std::string& t,double& v){
 
 // A rip-relative instruction at rva: the target of its 32-bit displacement at +dispAt, the instruction `len` bytes long.
 uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva,unsigned dispAt,unsigned len){
-    uint8_t b[16];int32_t disp=0;
-    if(len>sizeof b||dispAt+4>len||!s.readOnce(s.base+rva,b,len))return 0;
-    std::memcpy(&disp,b+dispAt,4);return rva+len+int64_t(disp);
+    // decoded where the instruction is in the running build (codepins.h target): a mapped build moves the displacement
+    const uint64_t t=codepins::target(s,rva,dispAt,len);return image::unmapped(t)?0:t;
 }
 }
 std::optional<Command> parse(const std::string& line){

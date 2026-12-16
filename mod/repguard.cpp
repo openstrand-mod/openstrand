@@ -30,13 +30,14 @@ uint64_t skipped(){return skips.load(std::memory_order_relaxed);}
 #ifdef _WIN32
 void install(discovery::Sampler& s){
     if(on.load())return;
-    uint8_t jump[5]{},pad[12]{},stub[5]{},head[13]{};int32_t rel=0;
-    if(!s.read(s.base+Jump,jump,5)||jump[0]!=0xe9)throw std::runtime_error("rep update jump differs");
-    std::memcpy(&rel,jump+1,4);if(Jump+5+int64_t(rel)!=0x2730b20)throw std::runtime_error("rep update jump target differs");
-    if(!s.read(s.base+0x2730b20,stub,5)||stub[0]!=0xe9)throw std::runtime_error("rep update stub differs");
-    std::memcpy(&rel,stub+1,4);if(0x2730b20+5+int64_t(rel)!=Handler)throw std::runtime_error("rep update stub target differs");
+    uint8_t pad[12]{};
+    // the jumps' targets decoded where they are in the running build (codepins.h direct): a mapped build moves the rel32
+    if(!mod::codepins::differs(s,"rep update jump",Jump,std::vector<int16_t>{0xe9}).empty())throw std::runtime_error("rep update jump differs");
+    if(!mod::codepins::reaches(s,"rep update jump",Jump,1,5,0x2730b20).empty())throw std::runtime_error("rep update jump target differs");
+    if(!mod::codepins::differs(s,"rep update stub",0x2730b20,std::vector<int16_t>{0xe9}).empty())throw std::runtime_error("rep update stub differs");
+    if(!mod::codepins::reaches(s,"rep update stub",0x2730b20,1,5,Handler).empty())throw std::runtime_error("rep update stub target differs");
     static const uint8_t want[13]={0x4c,0x8b,0xdc,0x55,0x56,0x41,0x55,0x48,0x8d,0x6c,0x24,0x90,0x48};   // mov r11,rsp; push rbp; push rsi; push r13; lea rbp,[rsp-0x70]; ...
-    if(!mod::codepins::read(s,s.base+Handler,head,13)||std::memcmp(head,want,13))throw std::runtime_error("rep update handler differs");
+    if(!mod::codepins::differs(s,"rep update handler",Handler,want,13).empty())throw std::runtime_error("rep update handler differs");
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("padding in use");
     handler=reinterpret_cast<HandlerFn>(s.base+Handler);
     const auto to=codepatch::rel32(s.base+Jump+5,s.base+Stub);if(!to)throw std::runtime_error("code cannot be written");

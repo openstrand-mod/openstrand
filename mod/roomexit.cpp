@@ -1,4 +1,5 @@
 #include "roomexit.h"
+#include "codepins.h"
 #include "image.h"
 #include "localplayer.h"
 #include <array>
@@ -42,6 +43,7 @@ std::string common(const Context& c){
     return {};
 }
 bool signatures(const discovery::Sampler& s,mod::ImageBase base){
+    (void)base;   // the sampler's own image (codepins.h): on a mapped build a moved rip displacement is the same code
     // Prepare's entire function; dispatch and receiver's entry; clear-Stay entry; native replay-id classifier.
     struct Sig {uint64_t at;std::initializer_list<uint8_t> bytes;};
     for(const auto& x:{Sig{Prepare,{0x80,0x79,0x4f,0,0x74,8,0x84,0xd2,0x74,4,0xc6,0x41,0x4f,0,0x88,0x51,0x4e,0x84,0xd2,0x75,4,0xc6,0x41,0x4f,1,0xc3}},
@@ -49,8 +51,7 @@ bool signatures(const discovery::Sampler& s,mod::ImageBase base){
         Sig{RoomHandler,{0x48,0x83,0xec,0x48,0x48,0x8b,0x81,0x80,0,0,0,0x48,0x85,0xc0}},
         Sig{ClearStay,{0x48,0x8b,0x0d,0x31,0xb0,0x83,4,0x84,0xd2,0x74,0x27}},
         Sig{0x33cb020,{0x48,0x81,0xf9,0xa0,0x50,0,0,0x77,0x47,0x0f,0x84,0x82,0,0,0}}}){
-        std::array<uint8_t,32> b{};
-        if(!s.read(base+x.at,b.data(),x.bytes.size())||std::memcmp(b.data(),x.bytes.begin(),x.bytes.size()))return false;
+        if(!codepins::differs(s,"room exit",x.at,x.bytes.begin(),x.bytes.size()).empty())return false;
     }
     return true;
 }

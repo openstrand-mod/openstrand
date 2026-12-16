@@ -66,10 +66,10 @@ void install(discovery::Sampler& s){
     if(on.load())return;
     static const uint8_t appendCode[0x35]={0x48,0x8b,0x81,0x30,0x02,0,0,0x48,0x85,0xc0,0x75,0x09,0x48,0x89,0x91,0x28,0x02,0,0,0xeb,0x04,0x48,0x89,0x50,0x08,
         0x48,0x89,0x91,0x30,0x02,0,0,0x8b,0x81,0xa4,0x01,0,0,0x0f,0xba,0xf0,0x1c,0x0f,0xba,0xe8,0x1b,0x89,0x81,0xa4,0x01,0,0,0xc3};
-    uint8_t got[0x35]{};if(!mod::codepins::read(s,s.base+0x237a3f0,got,sizeof got)||std::memcmp(got,appendCode,sizeof got))throw std::runtime_error("rep append differs");
+    if(!mod::codepins::differs(s,"rep append",0x237a3f0,appendCode,sizeof appendCode).empty())throw std::runtime_error("rep append differs");
     const uint64_t sites[3]={0x23ffdf1,0x2400383,0x2401488};
-    for(auto site:sites){uint8_t c[5]{};int32_t rel=0;if(!s.read(s.base+site,c,5)||c[0]!=0xe8)throw std::runtime_error("update call differs");std::memcpy(&rel,c+1,4);
-        if(site+5+int64_t(rel)!=0x2402750)throw std::runtime_error("update call target differs");}
+    for(auto site:sites){if(!mod::codepins::differs(s,"update call",site,std::vector<int16_t>{0xe8}).empty())throw std::runtime_error("update call differs");
+        if(!mod::codepins::reaches(s,"update call",site,1,5,0x2402750).empty())throw std::runtime_error("update call target differs");}
     uint8_t pad[12]{};if(!s.read(s.base+0x23721fc,pad,12))throw std::runtime_error("padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("padding in use");
     tls=TlsAlloc();if(tls==TLS_OUT_OF_INDEXES)throw std::runtime_error("no thread slot");
     imageBase.store(s.base.address());update=reinterpret_cast<UpdateFn>(s.base+0x2402750);

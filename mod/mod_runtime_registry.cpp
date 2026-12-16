@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "codepins.h"
 #include "image.h"
 #include "runtime_engage.h"
 #include "runtime_hits.h"
@@ -807,8 +808,8 @@ namespace mod_runtime {
     bool Runtime::recoverCopy(uint64_t actor){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         static const std::array<uint8_t,13> want{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x81,0x78,0x06,0x00,0x00};
-        std::array<uint8_t,13> x{};uint64_t d=0,vt=0,owner=0;const auto v=readVitals(actor);
-        if(!v||v->cond==mod::enemies::Dead||!sampler->read(sampler->base+0x2afb950,x.data(),x.size())||x!=want)return false;
+        uint64_t d=0,vt=0,owner=0;const auto v=readVitals(actor);
+        if(!v||v->cond==mod::enemies::Dead||!mod::codepins::differs(*sampler,"recover",0x2afb950,want.data(),want.size()).empty())return false;
         if(!sampler->read(actor+0xe90,&d,8)||!d||!sampler->read(d,&vt,8)||vt!=sampler->base+mod::mulehit::DamageVtable||!sampler->read(d+0x48,&owner,8)||owner!=mod::actorlayout::actorEntity(*sampler,actor))return false;
         reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x2afb950)(d);return true;
 #else
@@ -1982,9 +1983,8 @@ namespace mod_runtime {
         // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).
         static constexpr std::array<uint64_t,4> Setters{0x23971e0,0x2397220,0x2397260,0x23972c0};
         if(!animState->animSettersTried){animState->animSettersTried=true;animState->animSettersOk=true;
-            const std::array<uint8_t,16> want{0x48,0x85,0xc9,0x74,0,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
-            for(uint64_t rva:Setters){std::array<uint8_t,16> x{};
-                if(!sampler->read(sampler->base+rva,x.data(),16)){animState->animSettersOk=false;break;}x[4]=0;if(x!=want){animState->animSettersOk=false;break;}}
+            const std::vector<int16_t> want{0x48,0x85,0xc9,0x74,-1,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
+            for(uint64_t rva:Setters)if(!mod::codepins::differs(*sampler,"animation setter",rva,want).empty()){animState->animSettersOk=false;break;}
             if(!animState->animSettersOk)note("ENEMYANIM the animation setters are not the pinned build's: puppets are placed, not animated\n");}
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);using SetVecFn=void(*)(uint64_t,int,const float*);
         auto setB=reinterpret_cast<SetBoolFn>(sampler->base+Setters[0]);auto setF=reinterpret_cast<SetFloatFn>(sampler->base+Setters[1]);

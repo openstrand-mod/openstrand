@@ -58,12 +58,12 @@ std::optional<std::vector<std::array<double,3>>> parse(const std::string& line,c
 Cast native(discovery::Sampler& s){
     const uint8_t want[16]={0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0xb0};
     const uint8_t wantFree[10]={0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9};
-    uint8_t got[16]{};uint64_t slot=0;int32_t rel=0;uint8_t op=0;
-    if(!mod::codepins::read(s,s.base+QueryFn,got,16)||std::memcmp(got,want,16))throw std::runtime_error("the physics query 0x1c20ce0 differs");
-    if(!mod::codepins::read(s,s.base+game::Engine::Free,got,10)||std::memcmp(got,wantFree,10))throw std::runtime_error("the free 0x19d5870 differs");
+    uint64_t slot=0;
+    if(!mod::codepins::differs(s,"physics query",QueryFn,want,16).empty())throw std::runtime_error("the physics query 0x1c20ce0 differs");
+    if(!mod::codepins::differs(s,"engine free",game::Engine::Free,wantFree,10).empty())throw std::runtime_error("the free 0x19d5870 differs");
     if(!s.read(s.base+FilterVtable,&slot,8)||slot!=s.base+0x1a47ea0)throw std::runtime_error("the query filter's vtable differs");
     // The MULE ground projection calls the query as read (0x2dd5ab5) with this filter's vtable (0x2dd550e).
-    if(!s.read(s.base+0x2dd5ab5,&op,1)||op!=0xe8||!s.read(s.base+0x2dd5ab6,&rel,4)||0x2dd5ab5+5+int64_t(rel)!=int64_t(QueryFn))throw std::runtime_error("the ground projection does not call the query");
+    if(!mod::codepins::direct(s,"ground projection call",0x2dd5ab5,0xe8,QueryFn).empty())throw std::runtime_error("the ground projection does not call the query");
     const mod::ImageBase base=s.base;
     return [base](const Vec3& from,const Vec3& to)->std::optional<std::vector<Vec3>>{
         for(double v:from)if(!std::isfinite(v))return std::nullopt;

@@ -65,8 +65,8 @@ bool Sync::wanted(const Table& t,const Crater& k){
 }
 std::function<uint32_t()> nativeArea(discovery::Sampler& s){
 #ifdef _WIN32
-    static const uint8_t want[12]={0x48,0x85,0xc0,0x74,0x0e,0x80,0xb8,0xa8,0x00,0x00,0x00,0x00};uint8_t got[12]{};
-    if(!mod::codepins::read(s,s.base+0x262a8c7,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
+    static const uint8_t want[12]={0x48,0x85,0xc0,0x74,0x0e,0x80,0xb8,0xa8,0x00,0x00,0x00,0x00};
+    if(!mod::codepins::differs(s,"area function",0x262a8c7,want,12).empty())throw std::runtime_error("area function differs");
     mod::ImageBase base=s.base;
     return [&s,base]()->uint32_t{uint64_t module=0;if(!s.read(base+game::GameModule::Slot,&module,8)||!module)return 0xffff;
         return uint32_t(reinterpret_cast<uint16_t(*)(uint64_t)>(base+game::GameModule::AreaId)(module));};
@@ -115,8 +115,8 @@ std::function<uint32_t(const Crater&)> craterAdder(discovery::Sampler& s,Writabl
 }
 std::function<uint32_t(const Crater&)> nativeAdd(discovery::Sampler& s,Log log){
 #ifdef _WIN32
-    static const uint8_t grow[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41};uint8_t got[16]{};
-    if(!mod::codepins::read(s,s.base+game::CatcherNative::CraterGrow,got,16)||std::memcmp(got,grow,16))throw std::runtime_error("crater list function differs");
+    static const uint8_t grow[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41};
+    if(!mod::codepins::differs(s,"crater list",game::CatcherNative::CraterGrow,grow,16).empty())throw std::runtime_error("crater list function differs");
     auto writable=[](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};
         return at&&at<0x800000000000ULL&&n<=0x800000000000ULL-at
             &&VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)==sizeof info&&info.State==MEM_COMMIT&&info.Protect==PAGE_READWRITE

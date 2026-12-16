@@ -1,4 +1,5 @@
 #include "actorcensus.h"
+#include "codepins.h"
 #include "image.h"
 #include <algorithm>
 #include <cmath>
@@ -22,18 +23,15 @@ std::string guidHex(const std::array<uint8_t,16>& g){
     static const char* d="0123456789ABCDEF";std::string t;for(auto c:g){t+=d[c>>4];t+=d[c&15];}return t;
 }
 uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva,unsigned dispAt,unsigned len){
-    uint8_t b[16];int32_t disp=0;
-    if(len>sizeof b||dispAt+4>len||!s.readOnce(s.base+rva,b,len))return 0;
-    std::memcpy(&disp,b+dispAt,4);return rva+len+int64_t(disp);
+    // decoded where the instruction is in the running build (codepins.h target): a mapped build moves the displacement
+    const uint64_t t=codepins::target(s,rva,dispAt,len);return image::unmapped(t)?0:t;
 }
 // A class by its exact vtable: vt[0] is the RTTI getter (`lea rax,rtti; ret`) and the RTTI's name is the class's.
 struct Cls {const char* name;uint64_t vt,getter,rtti;};
 constexpr Cls Bot={"DSDeliveryBotGameActor",BotVtable,BotGetter,BotRtti},Cart={"DSCartGameActor",CartVtable,CartGetter,CartRtti};
 bool classOk(const discovery::Sampler& s,const Cls& c){
-    uint64_t slot0=0,namePtr=0;uint8_t g[8];
-    if(!q(s,s.base+c.vt,slot0)||slot0!=s.base+c.getter||!s.readOnce(s.base+c.getter,g,8))return false;
-    static const uint8_t lea[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};
-    for(int i:{0,1,2,7})if(g[i]!=lea[i])return false;
+    uint64_t slot0=0,namePtr=0;
+    if(!q(s,s.base+c.vt,slot0)||slot0!=s.base+c.getter||!codepins::differs(s,"RTTI getter",c.getter,std::vector<int16_t>{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}).empty())return false;
     if(ripTarget(s,c.getter,3,7)!=c.rtti||!q(s,s.base+c.rtti+game::RTTI::TypeName,namePtr)||!namePtr)return false;
     char name[48]={};if(!s.read(namePtr,name,sizeof name-1))return false;
     return std::strcmp(name,c.name)==0;
@@ -220,7 +218,7 @@ Census read(const discovery::Sampler& s,unsigned kinds,const World& w){
             c.cargoRead=true;
             constexpr unsigned chunk=256;const uint64_t stride=game::DSBaggage2Manager::RecordStride;
             std::vector<uint8_t> buf(size_t(chunk*stride));
-            for(mod::ImageBase base={};base<BagMax;base+=chunk){
+            for(uint64_t base=0;base<BagMax;base+=chunk){
                 const unsigned cnt=unsigned(BagMax-base<chunk?BagMax-base:chunk);
                 if(!s.read(mgr+game::DSBaggage2Manager::Records+stride*base,buf.data(),size_t(stride*cnt)))continue;
                 for(unsigned j=0;j<cnt;++j){

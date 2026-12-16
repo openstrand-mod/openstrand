@@ -443,6 +443,16 @@ def load_runs(header):
     return [tuple(int(x, 16) for x in m) for m in re.findall(r'\{(0x[0-9a-f]+),(0x[0-9a-f]+),(0x[0-9a-f]+)\}', open(header).read())]
 
 
+def to_pinned(runs, bstarts, rva):
+    """image.h's toPinned: the run holding a build RVA (runs are sorted on both sides), or the run ending there."""
+    i = bisect.bisect_right(bstarts, rva) - 1
+    if i >= 0 and rva < runs[i][1] + runs[i][2]:
+        return runs[i][0] + rva - runs[i][1]
+    if i >= 0 and rva == runs[i][1] + runs[i][2]:
+        return runs[i][0] + runs[i][2]
+    return None
+
+
 def to_build(runs, starts, rva):
     """image.h's toBuild: the run holding rva, or the run ending exactly there; None when unmapped."""
     i = bisect.bisect_right(starts, rva) - 1
@@ -462,6 +472,7 @@ def check(a):
     P, B = PE(a.pinned), PE(a.build)
     runs = load_runs(a.check)
     starts = [r[0] for r in runs]
+    bstarts = [r[1] for r in runs]
     root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
     sys.path.insert(0, str(root))
     from layout_audit import strip
@@ -493,7 +504,22 @@ def check(a):
                 if not moved:
                     return False
                 for k in range(max(0, i - 3), i + 1):
-                    if k + 4 > len(want) or any(w < 0 for w in want[k:k + 4]):
+                    if any(w < 0 for w in want[k:k + 4]):
+                        continue
+                    if k + 4 > len(want):
+                        # a pin that ends inside a displacement: the game's whole rel32, moved back through the map,
+                        # must give the pinned build a rel32 with the pin's low bytes (codepins.h movedDisplacement)
+                        whole = pe.raw(at + k, 4)
+                        ub = struct.unpack('<i', bytes(whole))[0] if whole else None
+                        hit = False
+                        for e in (0, 1, 2, 4):
+                            back = ub is not None and to_pinned(runs, bstarts, at + k + 4 + e + ub)
+                            if back is not None and back is not False:
+                                up = (back - (rva + k + 4 + e)) & 0xffffffff
+                                hit |= all((up >> (8 * j)) & 0xff == want[k + j] for j in range(len(want) - k))
+                        if hit:
+                            i = len(want)
+                            break
                         continue
                     up = struct.unpack('<i', bytes(want[k:k + 4]))[0]
                     ub = struct.unpack('<i', bytes(got[k:k + 4]))[0]

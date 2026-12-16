@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "codepins.h"
 #include "image.h"
 #include "codepatch.h"
 #include "census.h"
@@ -1660,9 +1661,8 @@ std::vector<uint8_t> emptyPathStub(uint64_t target){
     return b;
 }
 std::string emptyPathPins(const discovery::Sampler& s){
-    std::array<uint8_t,5> call{};std::array<uint8_t,16> head{};
-    if(!s.read(s.base+PathSampleCall,call.data(),call.size())||call!=PathSampleCallBytes)return "the emitter path call 0x32d51a3 differs from the pinned image";
-    if(!s.read(s.base+PathSample,head.data(),head.size())||head!=PathSampleBytes)return "the emitter path sampler 0x32d5440 differs from the pinned image";
+    if(!codepins::differs(s,"emitter path call",PathSampleCall,PathSampleCallBytes.data(),PathSampleCallBytes.size()).empty())return "the emitter path call 0x32d51a3 differs from the pinned image";
+    if(!codepins::differs(s,"emitter path sampler",PathSample,PathSampleBytes.data(),PathSampleBytes.size()).empty())return "the emitter path sampler 0x32d5440 differs from the pinned image";
     return {};
 }
 #ifdef _WIN32

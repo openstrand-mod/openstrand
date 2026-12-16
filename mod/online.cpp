@@ -42,7 +42,7 @@ namespace {
 void(*assignString)(void*,void*)=nullptr;
 bool plainBody(int,void* in,void* out){assignString(out,in);return true;}
 bool same(discovery::Sampler& s,uint64_t rva,const std::vector<uint8_t>& bytes){
-    std::vector<uint8_t> got(bytes.size());return s.read(s.base+rva,got.data(),got.size())&&got==bytes;}
+    return codepins::differs(s,"online body",rva,bytes.data(),bytes.size()).empty();}
 // Both body functions become `mov rax, plainBody; jmp rax`, together or not at all.
 bool redirectBoth(uint64_t a,uint64_t b){
     static codepatch::Group group("online plain bodies");

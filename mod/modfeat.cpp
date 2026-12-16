@@ -92,7 +92,7 @@ int unitCensus(const std::string& line){
     const bool known=host->services&&host->services->world&&host->services->world(host->ctx,&w)==1;
     const mod::unitcensus::Gate g{known&&w.lab,known&&w.thread,known&&w.settled};
     if(auto why=mod::unitcensus::refusal(g);!why.empty()){host->log(host->ctx,("UNITCENSUS refused: "+why+"\n").c_str());return 1;}
-    mod::discovery::Sampler sampler([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},host->image_base);
+    mod::discovery::Sampler sampler([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},mod::ImageBase(host->image_base));   // the pinned build: the lab module has no build map (Steam copies only)
     try{
         const auto census=mod::unitcensus::read(sampler,c->locations);
         if(c->json){host->log(host->ctx,mod::unitcensus::json(census,*c).c_str());return 1;}
@@ -103,7 +103,7 @@ int unitCensus(const std::string& line){
 // areachange (areachange.h): the reads go through the host's guarded reader, the calls into the game are the module's own
 // on the game thread (each is pinned by its bytes first; a different build refuses before any call).
 mod::discovery::Sampler areaSampler(){
-    mod::discovery::Sampler s([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},host->image_base);
+    mod::discovery::Sampler s([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},mod::ImageBase(host->image_base));
     if(areaSections.empty())areaSections=mod::areachange::imageSections(s);
     s.sections=areaSections;
     return s;

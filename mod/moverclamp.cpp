@@ -80,19 +80,19 @@ std::string verify(const discovery::Sampler& s){
     if(!codepins::differs(s,"site",Site,SiteBytes.data(),SiteBytes.size()).empty())return "the mover's commit 0x23b5bfe differs from build 13300582";
     std::array<uint8_t,13> p{};if(!s.readStrict(s.base+Pad,p.data(),13))return "the padding 0x23b0102 is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x23b0102 is in use";
-    static const uint8_t owner[4]={0x4c,0x8b,0x76,0x48};std::array<uint8_t,4> o{};   // mov r14,[rsi+0x48]: the owner entity
-    if(!s.readStrict(s.base+OwnerLoad,o.data(),4)||std::memcmp(o.data(),owner,4))return "r14 is not the mover's owner there";
-    std::array<uint8_t,8> b2{};if(!s.readStrict(s.base+SetSite,b2.data(),8)||b2!=SetSiteBytes)return "the transform setter's store 0x22dffb6 differs";
+    static const uint8_t owner[4]={0x4c,0x8b,0x76,0x48};   // mov r14,[rsi+0x48]: the owner entity
+    if(!codepins::differs(s,"owner load",OwnerLoad,owner,4).empty())return "r14 is not the mover's owner there";
+    if(!codepins::differs(s,"setter site",SetSite,SetSiteBytes.data(),SetSiteBytes.size()).empty())return "the transform setter's store 0x22dffb6 differs";
     if(!s.readStrict(s.base+SetPad,p.data(),13))return "the padding 0x22d03bf is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x22d03bf is in use";
-    static const uint8_t ent[3]={0x48,0x8b,0xf9};std::array<uint8_t,3> e{};   // mov rdi,rcx: the entity
-    if(!s.readStrict(s.base+SetEntityLoad,e.data(),3)||std::memcmp(e.data(),ent,3))return "rdi is not the entity in the setter";
-    std::array<uint8_t,8> b3{};if(!s.readStrict(s.base+OwnerSite,b3.data(),8)||b3!=SetSiteBytes)return "the owner transform store 0x22e988f differs";
+    static const uint8_t ent[3]={0x48,0x8b,0xf9};   // mov rdi,rcx: the entity
+    if(!codepins::differs(s,"setter entity load",SetEntityLoad,ent,3).empty())return "rdi is not the entity in the setter";
+    if(!codepins::differs(s,"owner site",OwnerSite,SetSiteBytes.data(),SetSiteBytes.size()).empty())return "the owner transform store 0x22e988f differs";
     if(!s.readStrict(s.base+OwnerPad,p.data(),13))return "the padding 0x22e0c9b is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x22e0c9b is in use";
-    static const uint8_t own3[4]={0x48,0x8b,0x79,0x48};std::array<uint8_t,4> o3{};   // mov rdi,[rcx+0x48]: the owner entity
-    if(!s.readStrict(s.base+OwnerEntityLoad,o3.data(),4)||std::memcmp(o3.data(),own3,4))return "rdi is not the owner entity at 0x22e97fa";
-    std::array<uint8_t,0x32> as{};if(!s.readStrict(s.base+ActorSet,as.data(),as.size())||as!=ActorSetBytes)return "the actor transform setter 0x22f8aa0 differs";
+    static const uint8_t own3[4]={0x48,0x8b,0x79,0x48};   // mov rdi,[rcx+0x48]: the owner entity
+    if(!codepins::differs(s,"owner entity load",OwnerEntityLoad,own3,4).empty())return "rdi is not the owner entity at 0x22e97fa";
+    if(!codepins::differs(s,"actor setter",ActorSet,ActorSetBytes.data(),ActorSetBytes.size()).empty())return "the actor transform setter 0x22f8aa0 differs";
     uint64_t slot=0,setup=0;
     if(!rd(s,s.base+game::DSCatcherGameActor::Vtable+ActorSetSlot,slot)||slot!=s.base+ActorSet)return "the catcher actor class's setter slot is not 0x22f8aa0";
 #ifndef MUTANT_MOVERCLAMP_SLOT

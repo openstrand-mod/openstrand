@@ -1,4 +1,5 @@
 #include "vehicle.h"
+#include "codepins.h"
 #include "localplayer.h"
 #include "vehicleextra.h"
 #include <cmath>
@@ -46,11 +47,10 @@ struct Copies {
         auto table=value<uint64_t>(object);
         if(table!=s.base+t.table)return false;
         if(value<uint64_t>(table)!=s.base+t.getter)return false;
-        // Reviewable lea rax,[rip+metadata]; ret, including its exact disp32.
-        unsigned char code[8]{},expected[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};
-        const int32_t displacement=int32_t(t.metadata-(t.getter+7));
-        std::memcpy(expected+3,&displacement,4);read(s.base+t.getter,code,sizeof code);
-        return std::memcmp(code,expected,sizeof code)==0;
+        // Reviewable lea rax,[rip+metadata]; ret, its disp32 decoded where the getter is in the running build (codepins.h).
+        const auto shape=codepins::differs(s,"type getter",t.getter,std::vector<int16_t>{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3});
+        require(shape.find("not readable")==std::string::npos,"memory unreadable or torn");
+        return shape.empty()&&codepins::reaches(s,"type getter",t.getter,3,7,t.metadata).empty();
     }
 };
 bool rotationValid(const std::array<float,9>& r) {

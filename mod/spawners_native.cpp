@@ -29,8 +29,7 @@ using namespace detail;
 #ifdef _WIN32
 namespace detail {
 void check(discovery::Sampler& s,uint64_t rva,std::initializer_list<uint8_t> want,const char* what){
-    std::vector<uint8_t> got(want.size());
-    if(!codepins::read(s,s.base+rva,got.data(),got.size())||!std::equal(got.begin(),got.end(),want.begin()))throw std::runtime_error(std::string(what)+" differs from the pinned image");
+    if(!codepins::differs(s,what,rva,want.begin(),want.size()).empty())throw std::runtime_error(std::string(what)+" differs from the pinned image");
 }
 }
 #endif
@@ -219,7 +218,7 @@ bool higgsPins(const discovery::Sampler& s,mod::ImageBase b){
         {HiggsResourceCtor,{{0x48,0x85,0xd2,0x74,0x1f,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xca,0x48,0x8b,0xda}}},
         {HiggsResourceDtor,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8d,0x4a,0x38,0x48,0x8b,0xda,0xe8,0xce,0x32}}},
     };
-    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size())||got!=p.bytes)return false;}
+    for(const auto& p:pins){if(!codepins::differs(s,"native head",p.rva,p.bytes.data(),p.bytes.size()).empty())return false;}
     for(auto slot:{std::pair<uint64_t,uint64_t>{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
         {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
         {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},

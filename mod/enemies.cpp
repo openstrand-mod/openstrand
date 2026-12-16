@@ -152,8 +152,8 @@ std::function<void(const std::array<uint8_t,16>&)> nativeAlert(discovery::Sample
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native enemy API requires Windows");
 #else
-    const uint8_t want[16]={0x40,0x57,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05,0x80,0xc6,0x3f,0x02};uint8_t got[16]{};
-    if(!mod::codepins::read(s,s.base+0x2b649a0,got,16)||std::memcmp(got,want,16))throw std::runtime_error("camp phase function differs");
+    const uint8_t want[16]={0x40,0x57,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05,0x80,0xc6,0x3f,0x02};
+    if(!mod::codepins::differs(s,"camp phase",0x2b649a0,want,16).empty())throw std::runtime_error("camp phase function differs");
     auto f=reinterpret_cast<void(*)(const uint8_t*,int)>(s.base+0x2b649a0);
     return [f](const std::array<uint8_t,16>& uuid){alignas(16) uint8_t u[16];std::memcpy(u,uuid.data(),16);f(u,int(AlertPhase));};
 #endif
@@ -162,15 +162,15 @@ std::function<void(uint64_t,uint8_t)> nativeDefeat(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native enemy API requires Windows");
 #else
-    const uint8_t want[16]={0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0x1f,0x90,0x4b};uint8_t got[16]{};
-    if(!mod::codepins::read(s,s.base+0x2aa8000,got,16)||std::memcmp(got,want,16))throw std::runtime_error("MULE defeat function differs");
+    const uint8_t want[16]={0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0x1f,0x90,0x4b};
+    if(!mod::codepins::differs(s,"MULE defeat",0x2aa8000,want,16).empty())throw std::runtime_error("MULE defeat function differs");
     auto f=reinterpret_cast<void(*)(void*,int)>(s.base+0x2aa8000);
     // With a body the game's function queues a damage event on the MULE's damage component (0x2af6930(component,
     // kind+1, by the player?), then 0x2af97d0) and passes "not by the player"; live, an alerted MULE took no notice of
     // that. The same two calls are made here with the player as the one who did it; without a body, the game's
     // function sets the state itself.
-    const uint8_t wantA[12]={0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xf0,0x00,0x00,0x00,0x48};uint8_t gotA[12]{};
-    bool direct=mod::codepins::read(s,s.base+0x2af6930,gotA,12)&&!std::memcmp(gotA,wantA,12);
+    const uint8_t wantA[12]={0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xf0,0x00,0x00,0x00,0x48};
+    bool direct=mod::codepins::differs(s,"MULE damage queue",0x2af6930,wantA,12).empty();
     auto queue=reinterpret_cast<void(*)(void*,int,uint8_t)>(s.base+0x2af6930);auto flush=reinterpret_cast<void(*)(void*)>(s.base+0x2af97d0);
     auto* sp=&s;
     return [f,queue,flush,direct,sp](uint64_t actor,uint8_t kind){

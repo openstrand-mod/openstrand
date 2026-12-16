@@ -1,4 +1,5 @@
 #include "worldcargo.h"
+#include "codepins.h"
 #include "image.h"
 #include "../common/hash.h"
 #include "codepatch.h"
@@ -64,9 +65,8 @@ std::atomic<uint64_t> rejected{0};std::atomic<bool> hooked{false};
 }
 std::string verify(const discovery::Sampler& s){
 #ifndef MUTANT_WORLDCARGO_BYTES
-    std::array<uint8_t,13> b{};
-    if(!s.readStrict(s.base+CreateRva,b.data(),b.size())||b!=CreateBytes)return "cargo creation entry differs from build 13300582";
-    if(!s.readStrict(s.base+GeneratorRva,b.data(),b.size())||b!=GeneratorBytes)return "generator job entry differs from build 13300582";
+    if(!codepins::differs(s,"cargo creation entry",CreateRva,CreateBytes.data(),CreateBytes.size()).empty())return "cargo creation entry differs from build 13300582";
+    if(!codepins::differs(s,"generator job entry",GeneratorRva,GeneratorBytes.data(),GeneratorBytes.size()).empty())return "generator job entry differs from build 13300582";
 #else
     (void)s;
 #endif

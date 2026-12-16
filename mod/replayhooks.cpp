@@ -50,10 +50,10 @@ void install(discovery::Sampler& s){
         {0x33c9c45,0x333b890,0x33c9c6e,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83},&scriptFn,reinterpret_cast<void*>(script)},
         {0x33b80bc,0x33b0bc0,0x33b8710,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57},&startFn,reinterpret_cast<void*>(start)}};
     for(auto& site:sites){
-        uint8_t c[5]{},head[8]{},pad[12]{};int32_t rel=0;
-        if(!s.read(s.base+site.call,c,5)||c[0]!=0xe8)throw std::runtime_error("a replay call site differs");
-        std::memcpy(&rel,c+1,4);if(int64_t(site.call)+5+rel!=int64_t(site.target))throw std::runtime_error("a replay call's target differs");
-        if(!mod::codepins::read(s,s.base+site.target,head,8)||std::memcmp(head,site.head,8))throw std::runtime_error("a replay function differs");
+        uint8_t pad[12]{};
+        if(!mod::codepins::differs(s,"replay call",site.call,std::vector<int16_t>{0xe8}).empty())throw std::runtime_error("a replay call site differs");
+        if(!mod::codepins::reaches(s,"replay call",site.call,1,5,site.target).empty())throw std::runtime_error("a replay call's target differs");
+        if(!mod::codepins::differs(s,"replay function",site.target,site.head,8).empty())throw std::runtime_error("a replay function differs");
         if(!s.read(s.base+site.pad,pad,12))throw std::runtime_error("padding unreadable");
         for(auto b:pad)if(b!=0xcc)throw std::runtime_error("padding in use");}
     imageBase=s.base;

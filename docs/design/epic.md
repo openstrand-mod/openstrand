@@ -90,6 +90,15 @@ Nothing changes for contributors: keep writing Steam RVAs. Rules that matter:
   `image::loaded(at)`.
 - After adding addresses, run `tools/buildmap.py --check mod/buildmap_epic.h` with both executables; an address it
   reports unmapped is off on the Epic copy.
+- Check game bytes with `codepins.h`, never with a raw read and `memcmp`: `codepins::differs(s, name, rva, bytes)`
+  for a hand-made check (a rel32 that the map moves still passes, also one the pin cuts short at its end; an
+  unmapped RVA says "has no place in this game build"). Compare a call, jump or rip-relative target with
+  `codepins::reaches(s, name, rva, relOff, len, target)` or `codepins::direct(s, name, rva, opcode, target)`, and
+  decode one with `codepins::target`: the rel32 counts from where the instruction is in the running build.
+- Write a rel32 from addresses (`codepatch::rel32(base + site + 5, base + stub)`), never from the difference of two
+  RVAs: two runs of the map can move by different amounts.
+- Left raw on purpose: `0xcc` padding checks (they must see the mod's own earlier patch, so a second install is
+  refused), bytes a detour copies into its trampoline (copied exactly), and the in-process crash guard's read.
 
 ## What the map leaves out
 
@@ -123,7 +132,9 @@ differs between the builds; those features report "has no place in this game bui
 
 - The Epic account in the launcher (save folder, shared story saves, test saves, playthroughs): the launcher's
   account is Steam's 32-bit number today.
-- Addresses still unmapped in functions whose code differs between the builds: listed by `--check`.
+- Addresses still unmapped in functions whose code differs between the builds: listed by `--check`. On the Epic copy
+  the features behind them refuse with their reason: the rescue pull (0x287fd26, 0x287fd96, 0x287f250), the double's
+  construction request (its type-to-id call 0x2ccf1d0 differs), and the faint state of the developer actions.
 - The Epic Online Services overlay is a module outside the game folder; the proxy's module policy refuses it (seen
   live; the overlay only).
 - **Blocker: the Epic sign-in.** See [the live result](#live-result). Starting the Epic copy with the mod needs a

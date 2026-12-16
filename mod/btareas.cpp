@@ -842,8 +842,7 @@ bool handsRelease(const discovery::Sampler& s,const Gate& g,const HandsApi& api,
 HandsApi nativeHands(const discovery::Sampler& s){
 #ifdef _WIN32
     if(auto no=handsPins(s);!no.empty())throw std::runtime_error(no);
-    std::array<uint8_t,16> l{},u{};
-    if(!s.read(s.base+WeakLinkFn,l.data(),16)||l!=WeakLinkBytes||!s.read(s.base+WeakUnlinkFn,u.data(),16)||u!=WeakUnlinkBytes)
+    if(!codepins::differs(s,"weak link",WeakLinkFn,WeakLinkBytes.data(),WeakLinkBytes.size()).empty()||!codepins::differs(s,"weak unlink",WeakUnlinkFn,WeakUnlinkBytes.data(),WeakUnlinkBytes.size()).empty())
         throw std::runtime_error("the weak reference link / unlink (0x191c790 / 0x191c810) differ from the pinned image");
     const mod::ImageBase B=s.base;HandsApi a;
     a.weakSet=[B](uint64_t ref,uint64_t target){reinterpret_cast<void(*)(uint64_t)>(B+WeakUnlinkFn)(ref);*reinterpret_cast<uint64_t*>(ref)=target;

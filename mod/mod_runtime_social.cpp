@@ -1144,7 +1144,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         return [this](uint64_t,const mod::puppet::Transform& t){fakePlace(t,false);return true;};
 #elif defined(_WIN32)
-        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return sampler->read(sampler->base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
+        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){return mod::codepins::differs(*sampler,"vehicle place",rva,want.begin(),want.size()).empty();};
         if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
         return [this](uint64_t vehicle,const mod::puppet::Transform& t){
             uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
@@ -1164,8 +1164,8 @@ namespace mod_runtime {
     bool Runtime::towWhileDriving(){
         if(!localVehicle.riding||!localVehicle.entity||!sampler)return false;
 #ifdef _WIN32
-        static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
-        if(!mod::codepins::read(*sampler,sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
+        static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};
+        if(!mod::codepins::differs(*sampler,"cart link",0x265a260,want,14).empty()){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
         auto shown=otherCartIds();
         const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=censusNow().carts(*sampler);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}

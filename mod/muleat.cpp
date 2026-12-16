@@ -1,4 +1,5 @@
 #include "muleat.h"
+#include "codepins.h"
 #include "image.h"
 #include "enemy_key.h"
 #include "gamelayout.h"
@@ -414,8 +415,8 @@ RegistryRoom registryRoom(const discovery::Sampler& s){RegistryRoom r;uint64_t a
     if(s.readStrict(s.base+ObjectRegistrySlot,&a,8)&&a&&s.readStrict(a+RegistryCount,&n,4)&&n>=0)r.used=n;return r;}
 int64_t actorsThatFit(const discovery::Sampler& s){const auto r=poolRoom(s);return r.free<0?-1:std::max<int64_t>(0,r.free-int64_t(ActorPoolReserve));}
 int64_t freeWeaponSlots(const discovery::Sampler& s){
-    std::array<uint8_t,32> code{};uint64_t system=0;
-    if(!s.readStrict(s.base+SlotAllocator+0x28,code.data(),code.size())||code!=SlotScan)return -1;
+    uint64_t system=0;
+    if(!codepins::differs(s,"slot allocator scan",SlotAllocator+0x28,SlotScan.data(),SlotScan.size()).empty())return -1;
     if(!s.readStrict(s.base+sp::WeaponSystemSlot,&system,8)||!system)return -1;
     int64_t n=0;
     for(uint32_t i=0;i<WeaponSlotCount;++i){uint8_t id=0;if(!s.readStrict(system+WeaponSlots+uint64_t(i)*WeaponSlotStride+WeaponSlotId,&id,1))return -1;if(id==WeaponSlotFree)++n;}

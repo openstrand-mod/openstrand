@@ -39,8 +39,7 @@ namespace mod_runtime {
                 const wl::Take take=[this](uint64_t actor,uint64_t record)->std::optional<bool>{
 #ifdef _WIN32
                     static constexpr uint8_t want[16]={0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd};
-                    uint8_t got[16]{};
-                    if(!mod::codepins::read(*sampler,sampler->base+wl::MuleTakeRva,got,sizeof got)||std::memcmp(got,want,sizeof got)!=0){
+                    if(!mod::codepins::differs(*sampler,"mule take",wl::MuleTakeRva,want,sizeof want).empty()){
                         note("WCARGO row=gather refused: the MULE take-baggage method 0x2acc050 differs from the pinned image\n");return std::nullopt;}
                     return reinterpret_cast<bool(*)(uint64_t,uint64_t)>(sampler->base+wl::MuleTakeRva)(actor,record);
 #else
@@ -58,7 +57,7 @@ namespace mod_runtime {
                 static constexpr uint8_t removeHead[16]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x74,0x24,0x48,0x48,0x8d,0x99,0xa0,0x00},
                     addHead[16]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x4d},
                     fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
-                const auto same=[this](uint64_t rva,const uint8_t* want){uint8_t got[16]{};return mod::codepins::read(*sampler,sampler->base+rva,got,sizeof got)&&std::memcmp(got,want,sizeof got)==0;};
+                const auto same=[this](uint64_t rva,const uint8_t* want){return mod::codepins::differs(*sampler,"mule goal",rva,want,16).empty();};
                 if(same(wl::RemoveRva,removeHead)&&same(wl::AddRva,addHead)&&same(wl::FitRva,fitHead)){
                     const mod::ImageBase base=sampler->base;
                     // The fit test runs under the cargo manager's lock (0x7bf49e8; enter 0x1a03f20, leave 0x1943a30), as vehicleload does.

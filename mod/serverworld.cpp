@@ -91,11 +91,19 @@ bool Filter::fromServerObject(const uint8_t* o) const {
 const char* label(State s){return s==State::On?"on":s==State::Differs?"differs":"failed";}
 namespace {
 constexpr std::array<uint8_t,12> GateHead={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48};
-int32_t rel(uint32_t from,uint32_t to){return int32_t(int64_t(to)-int64_t(from)-5);}
+// A call's rel32 from the call at `site` to `to`, both pinned-build RVAs counted where they are in the running build (image.h):
+// on a mapped build the call and its target may move by different amounts, so the RVAs' own difference is not the rel32.
+int32_t rel(mod::ImageBase base,uint32_t site,uint32_t to){
+#ifndef MUTANT_SERVERWORLD_PLAIN_REL
+    return int32_t(int64_t(base+to)-int64_t(base+site)-5);
+#else
+    (void)base;return int32_t(int64_t(to)-int64_t(site)-5);
+#endif
+}
 std::array<uint8_t,12> stubTo(uint64_t target){std::array<uint8_t,12> s{0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};std::memcpy(s.data()+2,&target,8);return s;}
 bool callsTo(const Read& read,mod::ImageBase base,uint32_t site,uint32_t target){
     std::array<uint8_t,5> got{};if(!read(base+site,got.data(),5)||got[0]!=0xe8)return false;
-    int32_t r=0;std::memcpy(&r,got.data()+1,4);return r==rel(site,target);}
+    int32_t r=0;std::memcpy(&r,got.data()+1,4);return r==rel(base,site,target);}
 bool isPadding(const Read& read,mod::ImageBase base,uint32_t at){
     std::array<uint8_t,12> got{};if(!read(base+at,got.data(),12))return false;
     return std::all_of(got.begin(),got.end(),[](uint8_t c){return c==0xcc;});}
@@ -112,9 +120,9 @@ State apply(mod::ImageBase base,uint64_t gateHook,uint64_t loadHook,uint64_t sav
     auto put=[&](const char* what,uint64_t at,const uint8_t* bytes,size_t size){items.push_back(codepatch::code(what,at,std::vector<uint8_t>(bytes,bytes+size)));};
     const auto a=stubTo(gateHook),b=stubTo(loadHook),v=stubTo(saveHook);
     put("gate stub",base+GateStub,a.data(),a.size());put("load stub",base+LoadStub,b.data(),b.size());put("save stub",base+SaveStub,v.data(),v.size());
-    for(uint32_t s:GateSites){const int32_t r=rel(s,GateStub);put("gate call",base+s+1,reinterpret_cast<const uint8_t*>(&r),4);}
-    const int32_t r=rel(LoadSite,LoadStub);put("load call",base+LoadSite+1,reinterpret_cast<const uint8_t*>(&r),4);
-    const int32_t w=rel(SaveSite,SaveStub);put("save call",base+SaveSite+1,reinterpret_cast<const uint8_t*>(&w),4);
+    for(uint32_t s:GateSites){const int32_t r=rel(base,s,GateStub);put("gate call",base+s+1,reinterpret_cast<const uint8_t*>(&r),4);}
+    const int32_t r=rel(base,LoadSite,LoadStub);put("load call",base+LoadSite+1,reinterpret_cast<const uint8_t*>(&r),4);
+    const int32_t w=rel(base,SaveSite,SaveStub);put("save call",base+SaveSite+1,reinterpret_cast<const uint8_t*>(&w),4);
     std::string why;if(!group.apply(items,why))return State::Failed;
     return State::On;
 }

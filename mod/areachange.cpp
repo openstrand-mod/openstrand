@@ -1,4 +1,5 @@
 #include "areachange.h"
+#include "codepins.h"
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -129,11 +130,12 @@ bool Accept::tick(uint64_t now,bool waiting){
 #endif
 }
 namespace {
-// A rip-relative `mov reg,[rip+disp32]` (48 8b 05|0d) at rva: the global it loads, 0 when the instruction is another.
+// A rip-relative `mov reg,[rip+disp32]` (48 8b 05|0d) at rva: the global it loads (a pinned-build RVA, decoded where the
+// instruction is in the running build: codepins.h target), 0 when the instruction is another.
 uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva){
-    uint8_t b[7];int32_t disp=0;
-    if(!s.readOnce(s.base+rva,b,7)||b[0]!=0x48||b[1]!=0x8b||(b[2]!=0x05&&b[2]!=0x0d))return 0;
-    std::memcpy(&disp,b+3,4);return rva+7+int64_t(disp);
+    if(!codepins::differs(s,"rip load",rva,std::vector<int16_t>{0x48,0x8b}).empty())return 0;
+    uint8_t reg=0;if(!codepins::read(s,s.base+rva+2,&reg,1)||(reg!=0x05&&reg!=0x0d))return 0;
+    return codepins::target(s,rva,3,7);
 }
 }
 std::string pins(const discovery::Sampler& s){
@@ -156,13 +158,15 @@ std::string pins(const discovery::Sampler& s){
 }
 std::vector<discovery::Section> imageSections(const discovery::Sampler& s){
     std::vector<discovery::Section> out;
+    // The running executable's own headers and section RVAs: offsets from the load address, never through the map.
+    const uint64_t at=s.base.address();
     uint32_t pe=0;uint16_t count=0,optional=0;uint32_t sig=0;
-    if(!s.readOnce(s.base+PeHeaderPointer,&pe,4)||pe<0x40||pe>0x1000||!s.readOnce(s.base+pe,&sig,4)||sig!=0x4550)return out;
-    if(!s.readOnce(s.base+pe+6,&count,2)||!s.readOnce(s.base+pe+20,&optional,2)||!count||count>96)return out;
+    if(!s.readOnce(at+PeHeaderPointer,&pe,4)||pe<0x40||pe>0x1000||!s.readOnce(at+pe,&sig,4)||sig!=0x4550)return out;
+    if(!s.readOnce(at+pe+6,&count,2)||!s.readOnce(at+pe+20,&optional,2)||!count||count>96)return out;
     for(uint16_t i=0;i<count;++i){
-        uint8_t h[40];if(!s.readOnce(s.base+pe+24+optional+40ull*i,h,40))return {};
+        uint8_t h[40];if(!s.readOnce(at+pe+24+optional+40ull*i,h,40))return {};
         uint32_t size=0,address=0,flags=0;std::memcpy(&size,h+8,4);std::memcpy(&address,h+12,4);std::memcpy(&flags,h+36,4);
-        out.push_back({s.base+address,size,(flags&0x20000000u)!=0});
+        out.push_back({at+address,size,(flags&0x20000000u)!=0});
     }
     return out;
 }

@@ -50,7 +50,7 @@ std::string verify(const discovery::Sampler& s){
     std::array<uint8_t,13> p{};if(!s.readStrict(s.base+Pad,p.data(),13))return "the padding 0x2a513ef is unreadable";
     for(auto c:p)if(c!=0xcc)return "the padding 0x2a513ef is in use";
     // rsi is the whale component (0x2a50f38 mov rsi,rcx), r15 the mover (0x2a50f9b mov r15,rax).
-    static const uint8_t w[3]={0x48,0x8b,0xf1};std::array<uint8_t,3> g{};if(!s.readStrict(s.base+0x2a50f38,g.data(),3)||std::memcmp(g.data(),w,3))return "the whale component is not rsi there";
+    static const uint8_t w[3]={0x48,0x8b,0xf1};if(!codepins::differs(s,"whale component load",0x2a50f38,w,3).empty())return "the whale component is not rsi there";
 #else
     (void)s;
 #endif

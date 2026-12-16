@@ -13,7 +13,7 @@ MUTANTS = [
     ('not local human', 'human', 'require(c.value<uint16_t>(add(player,g::Player::Local))==1,"not local human");', ''),
     ('porter class', 'porter_type', 'require(c.type(o.porter,Porter),"porter type unverified");', ''),
     ('table getter identity', 'table_identity', 'if(value<uint64_t>(table)!=s.base+t.getter)return false;', ''),
-    ('getter instruction identity', 'getter_identity', 'return std::memcmp(code,expected,sizeof code)==0;', 'return true;'),
+    ('getter instruction identity', 'getter_identity', 'return shape.empty()&&codepins::reaches(s,"type getter",t.getter,3,7,t.metadata).empty();', 'return true;'),
     ('bike getter unchecked', 'table_identity', 'require(c.type(parent,Bike),"vehicle type unverified");', ''),
     ('truck kinds swapped', 'truck', 'o.kind=Kind::Truck;}', 'o.kind=Kind::Motorbike;}'),
     ('car unsupported', 'car', '{require(c.type(parent,Car),"vehicle type unverified");o.kind=Kind::Car;}', '{}'),

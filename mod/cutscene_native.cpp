@@ -50,8 +50,8 @@ uint64_t destroy(MenuHook& hook,uint64_t self,uint64_t a,uint64_t b,uint64_t c){
 uint64_t demoDestroy(uint64_t s,uint64_t a,uint64_t b,uint64_t c){return destroy(demo,s,a,b,c);}
 uint64_t movieDestroy(uint64_t s,uint64_t a,uint64_t b,uint64_t c){return destroy(movie,s,a,b,c);}
 bool function(const discovery::Sampler& s,uint64_t rva,const std::initializer_list<uint8_t>& expected){
-    uint8_t bytes[16]{};return expected.size()<=sizeof bytes&&s.region(s.base+rva,expected.size())&&
-        mod::codepins::read(s,s.base+rva,bytes,expected.size())&&!std::memcmp(bytes,expected.begin(),expected.size());
+    return expected.size()<=16&&s.region(s.base+rva,expected.size())&&
+        mod::codepins::differs(s,"cutscene function",rva,expected.begin(),expected.size()).empty();
 }
 bool allowed(const discovery::Sampler& s,const Scene& scene){
     if(!onThread()||!scene.active||!scene.id||!scene.skippable||scene.loading||scene.choice)return false;

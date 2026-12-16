@@ -52,7 +52,7 @@ SaveState readSaveState(const discovery::Sampler& s,mod::ImageBase base){
 namespace {
 struct Site{uint64_t rva;uint8_t bytes[16];};
 void pinned(discovery::Sampler& s,const Site* sites,size_t n,const char* what){
-    for(size_t i=0;i<n;++i){uint8_t got[16]{};if(!mod::codepins::read(s,s.base+sites[i].rva,got,16)||std::memcmp(got,sites[i].bytes,16))throw std::runtime_error(what);}
+    for(size_t i=0;i<n;++i){if(!mod::codepins::differs(s,"story site",sites[i].rva,sites[i].bytes,16).empty())throw std::runtime_error(what);}
 }
 }
 #endif
