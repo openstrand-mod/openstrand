@@ -3,6 +3,79 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.4.2 (2026-12-16, alpha)
+
+Story bosses shared between every game near them and on by default, the shared story starting together from the title
+screen, your own gear on your character, the tester-reported visual bugs (the BB outside the pod, missing name tags),
+fewer launcher settings, and the Epic Games Store copy of the game. Checked with game-free tests and live runs on two
+game copies, not yet in a tester's game.
+
+### New
+
+- **Story bosses and catcher fights together are on by default.** In group play the mod turns on story bosses together
+  (`group_bosses`, with Higgs and Cliff) and fights with visitors (`host_fights`, `join_fights`) by itself; the
+  launcher's new **Fights together** box is on in Story with friends and Stay together and off in Own pace, and a box
+  you untick is written as off. The Order 16 catcher is one catcher in every game near it: a visitor's hits reach it
+  and its defeat counts in every game.
+- **The shared story starts together from the title.** A group that plays one shared story gets the title flow by
+  default: a guest's Continue or Load waits while the host is on the title; when the host presses Continue, the guests'
+  games load too; when the host starts a New Game, the guests' Continue/Load is held for five minutes so they start New
+  Game too. Solo games and groups of own stories are unchanged; `title_flow: false` turns it off.
+- **Your own gear on your character** (`self_character`): your backpack, cargo cases, pouches and BB pod now sit on the
+  character you see yourself as, fitted the way other players see them; your real gear is hidden while the character
+  stands in and shows again the moment it stops (loads, cutscenes, the private room, clothes changes). A clothes change
+  in the field keeps the character view and rebuilds the gear.
+- **Other players' war shells are drawn in your game:** in the wars, a shell fired by a launcher another player's game
+  runs flies across your screen with its own trail and whistle and bursts with its own explosion, and never hurts you
+  (`war_shells_draw`, on with `war_shells`). Each game still fires its own launchers too until a launcher freeze exists.
+- **The Epic Games Store copy of the game** (build 4027081.179, the same build as Steam's) is supported. The launcher
+  finds it, installs into it and starts it; the mod reads the Epic executable through a map onto the Steam build, so
+  every check of the game's code works on both; the Steam-only guards switch off with a message and the achievements
+  guard holds Epic's achievements and stats the same way; the launcher uses the Epic account's save folder (`epic_<id>`)
+  for your saves, shared story saves, test saves and playthroughs; and the network protection lets an Epic copy reach
+  Epic's own sign-in host (`api.epicgames.dev`) and nothing else new. Seen live: an Epic copy joined a Steam host's
+  group, and each player saw the other with their name and the hand-over prompt.
+
+### Changed
+
+- **Fewer launcher settings.** **Offer my fights** and **Join offered fights** are one box, **Fights together**, which
+  turns offering and joining catcher fights on or off together (an older `launcher.ini` that had either turned off
+  starts with the box on). "Fights carry on when a player leaves" is gone (the hand-off is always on with story bosses
+  together). "Story boss on demand" is part of **Boss Battle replays together**. "Show advanced settings" and "Show
+  every setting" are one setting. Story bosses together turns on the Higgs and Cliff fights through `group_bosses`
+  alone; the launcher no longer writes separate keys for them. The F9 key warning now names what F9 does today (gives
+  back put-aside cargo).
+- **Finish story orders** offers only **each** and **together**. "The host hands in" is hidden until it is built
+  properly (the guests will move onto the host's finished save during the session); a `launcher.ini` that still says
+  `story_finish=host` reads as **each**.
+
+### Fixed
+
+- **The BB floated outside the pod** on other players' Sams and on characters with their own attachment points (Sam in
+  casual clothes, the child): it now sits in the pod.
+- **Other players' names went missing near dropped cases:** the game shows only three names at once, and players now
+  come before case labels. A name refused while a menu or load was open comes back as soon as the player is shown
+  again, and names appear over players shown as characters even with character looks off.
+- **A character body that failed its checks** is tried again after the next area load instead of never (idea:
+  Stranded Together v1.0.9).
+- Live-checked: the rain hood from the game's own rain, the exoskeleton tint, the child body's gear, the body, carrier
+  and gear coming back after the private room's load.
+- Diagnostics: the log says which body variant other players' Sams were dressed from and warns for a changing, naked or
+  skeleton-only variant.
+
+### Known issues
+
+- After a clothes change the pack can sit beside your own character for a few seconds.
+- After leaving the private room a character body's cuff was once missing and the baby sat a little off (seen twice,
+  not understood yet).
+- A porter suit's colour shows only on the hood of a character body.
+- War shells appear twice: your own game's launchers still fire as well as the shared shells.
+- The baggage gate's post rule never applied in a live run.
+- BT-area catcher fights are on by default, but only the Order 16 catcher is proven live.
+- On the Epic copy, **Help struggle free** (the rescue pull) and the double's construction request switch themselves
+  off: their code differs in the Epic build and is not mapped yet. An Epic player on another PC, Epic hosting and a
+  shared story save between a Steam and an Epic account are not tested yet.
+
 ## v0.4.1 (2026-12-16, alpha)
 
 Fixes for problems two testers hit on v0.4.0 when one hosted and the other joined, the rest of character choice
