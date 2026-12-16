@@ -50,6 +50,10 @@ int main() {
     CHECK(identify(EpicMap.sha256).known&&identify(EpicMap.sha256).map==&EpicMap&&std::string(storeOf(EpicMap.sha256))=="epic");
     CHECK(!identify(std::string(64,'0')).known&&!identify("").known);
     CHECK(EpicMap.count>1000&&std::string(EpicMap.sha256).size()==64);
+    // Placed by the map's gap rule (tools/buildmap.py, docs/design/epic.md "Mapped later"): the rescue pull's drag routine
+    // and its two pins, and the construction request's type-to-id-kind call. A map made without them turns both off again.
+    CHECK(toBuild(EpicMap,0x287f250)==0x2881fc0&&toBuild(EpicMap,0x287fd26)==0x2882a96&&toBuild(EpicMap,0x287fd96)==0x2882b06);
+    CHECK(toBuild(EpicMap,0x2ccf1d0)==0x2cd1f40);
 
     {   // A code pin on a mapped build: a rel32 that reaches the same place through the map is the same code.
         std::vector<uint8_t> image(0x3000,0xcc);

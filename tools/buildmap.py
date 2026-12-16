@@ -19,8 +19,11 @@ What is mapped, and the evidence for each:
          already proven function contradicts it (a function only a contradiction points at, or one from an aligned
          block shorter than three functions with no confirming reference, is left out). A function the alignment
          missed between two proven neighbours, one in each build, is aligned instruction by instruction (objdump, rip
-         targets removed): each run of equal instructions is a run of the map.
-  data   Every rip-relative reference of a proven function pair names one item in each build; items named the same
+         targets removed): each run of equal instructions is a run of the map. Code left between two runs of the same
+         shift, as long in both builds, is taken whole at that shift when every byte that differs is a displacement
+         reaching the same place through the map (a rel32, or a jump table's image-relative constant) and no proven
+         reference into it disagrees.
+  data  Every rip-relative reference of a proven function pair names one item in each build; items named the same
          way every time are points, and points with the same shift form a run. A run then grows past its last point
          while the bytes of both builds agree (an 8-byte value pointing into the image compared through the code map),
          never into the next point and never over a stretch of zeros alone (zeros prove nothing). Vtables are paired
@@ -254,6 +257,77 @@ class Builder:
         self.report.append('functions aligned instruction by instruction: %d' % n)
         return out
 
+    def explained(self, p, b, n, extra):
+        """True when [p, p+n) and [b, b+n) differ only in 4-byte fields that reach the same place: a rel32 (counted from
+        the field's end plus 0, 1, 2 or 4 immediate bytes) or an image-relative constant (a jump table's), each moved
+        through the map, `extra` (runs proven in this pass) included."""
+        x, y = self.P.raw(p, n), self.B.raw(b, n)
+        if x is None or y is None:
+            return False
+        def to(rva):
+            for q, c, m in extra:
+                if q <= rva < q + m:
+                    return c + rva - q
+            i = bisect.bisect_right(self.took_starts, rva) - 1
+            if i >= 0 and rva < self.took[i][0] + self.took[i][2]:
+                return self.took[i][1] + rva - self.took[i][0]
+            return to_build(self.runs0, self.starts0, rva)
+        i = 0
+        while i < n:
+            if x[i] == y[i]:
+                i += 1
+                continue
+            j = i
+            while j < n and x[j] != y[j]:
+                j += 1
+            if j - i > 4:
+                return False
+            for k in range(max(0, j - 4), i + 1):
+                if k + 4 > n:
+                    continue
+                vp, vb = struct.unpack('<i', x[k:k + 4])[0], struct.unpack('<i', y[k:k + 4])[0]
+                if any(to(p + k + 4 + e + vp) == b + k + 4 + e + vb for e in (0, 1, 2, 4)) \
+                        or (0 < vp < self.P.sizeimage and to(vp) == vb & 0xffffffff):
+                    i = k + 4
+                    break
+            else:
+                return False
+        return True
+
+    def bracketed(self, runs):
+        """Code between two proven runs with the same shift, as long in both builds (functions the alignment and the
+        gap rule left out: several in one gap, or a block too short to confirm): taken whole at that shift when every
+        byte that differs is a displacement reaching the same place through the map, and no reference from a proven
+        function reaches into it elsewhere. Repeated while a gap proven this way explains another."""
+        code = sorted(r for r in runs if 0x1000 <= r[0] < self.text_end)
+        self.runs0 = [tuple(r) for r in runs]
+        self.starts0 = [r[0] for r in self.runs0]
+        gaps = [(r[0] + r[2], r[1] + r[2], s[0] - r[0] - r[2]) for r, s in zip(code, code[1:])
+                if s[0] > r[0] + r[2] and s[1] - s[0] == r[1] - r[0] and s[1] >= r[1] + r[2]]
+        gstarts = [g[0] for g in gaps]
+        against = set()
+        for a, (_, b) in self.pairs.items():
+            x, y = self.rp.get(a, []), self.rb.get(b, [])
+            if [(o, k) for o, k, _ in x] != [(o, k) for o, k, _ in y]:
+                continue
+            for (_, _, tp), (_, _, tb) in zip(x, y):
+                i = bisect.bisect_right(gstarts, tp) - 1
+                if i >= 0 and tp < gaps[i][0] + gaps[i][2] and tb != tp + gaps[i][1] - gaps[i][0]:
+                    against.add(i)
+        self.took, self.took_starts = [], []
+        left = [g for i, g in enumerate(gaps) if i not in against]
+        while True:
+            took = [g for g in left if self.explained(g[0], g[1], g[2], [g])]
+            if not took:
+                break
+            self.took = sorted(self.took + took)
+            self.took_starts = [g[0] for g in self.took]
+            left = [g for g in left if g not in took]
+        out = [list(g) for g in self.took]
+        self.report.append('gaps between runs of one shift taken whole: %d (%d bytes; %d contradicted, %d unexplained)'
+                           % (len(out), sum(g[2] for g in out), len(against), len(left)))
+        return out
+
     # ---- data
     def build_ptr(self, v):
         """An 8-byte value of the pinned build pointing into its image, as the other build's value (None: unmapped)."""
@@ -394,31 +468,34 @@ class Builder:
         self.report.append('data points: %d (vtables paired by their slots: %d), data runs: %d' % (len(pts), vt_pairs, len(runs)))
         return runs
 
-    def build(self):
-        self.align()
-        self.validate()
-        runs = self.code_runs() + self.fill_gaps()
-        runs += self.data_runs()
-        runs.append([0, 0, 0x1000])
-        runs.sort()
-        # disjoint on both sides: a run overlapping an earlier one on either side is cut or dropped
+    @staticmethod
+    def disjoint(runs):
+        """The runs sorted and disjoint on both sides: a run overlapping an earlier one on either side is cut or
+        dropped. Returns (runs, how many the build side dropped)."""
         out = []
-        for p, b, n in runs:
+        for p, b, n in sorted(runs):
             if out and p < out[-1][0] + out[-1][2]:
                 cut = out[-1][0] + out[-1][2] - p
                 p, b, n = p + cut, b + cut, n - cut
                 if n <= 0:
                     continue
             out.append([p, b, n])
-        byb = sorted(out, key=lambda r: r[1])
         keep = set()
         prev_end = -1
-        for r in byb:
+        for r in sorted(out, key=lambda r: r[1]):
             if r[1] >= prev_end:
                 keep.add(tuple(r))
                 prev_end = r[1] + r[2]
-        dropped = len(out) - len(keep)
-        out = [r for r in out if tuple(r) in keep]
+        return [r for r in out if tuple(r) in keep], len(out) - len(keep)
+
+    def build(self):
+        self.align()
+        self.validate()
+        runs = self.code_runs() + self.fill_gaps()
+        runs.append([0, 0, 0x1000])
+        runs += self.data_runs()
+        runs += self.bracketed(self.disjoint(runs)[0])  # their targets: code, data and the image base (jump tables)
+        out, dropped = self.disjoint(runs)
         self.report.append('runs dropped for overlapping on the build side: %d' % dropped)
         self.runs = out
         return out
