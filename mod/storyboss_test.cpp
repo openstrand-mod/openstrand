@@ -1019,7 +1019,11 @@ static void humanConfig(){
     auto config=[&](const std::string& options){return mod::parseConfig(base+"\","+options+"}");};
     auto refused=[&](const std::string& options){try{config(options);return false;}catch(const std::exception&){return true;}};
     auto defaults=config("\"group_bosses\":true");
-    CHECK(!defaults.groupBossHiggs&&!defaults.groupBossCliff&&defaults.groupBossHiggsUnitRva==0x3e2b878&&defaults.groupBossCliffUnitRva==0x3e2a8b0);
+    // Higgs and Cliff go with the story bosses unless turned off one by one; group_bosses itself is on in group play.
+    CHECK(defaults.groupBossHiggs&&defaults.groupBossCliff&&defaults.groupBossHiggsUnitRva==0x3e2b878&&defaults.groupBossCliffUnitRva==0x3e2a8b0);
+    {auto plain=config("\"group_boss_scale\":true");CHECK(plain.groupBosses&&plain.groupBossHiggs&&plain.groupBossCliff);}
+    {auto off=config("\"group_bosses\":false");CHECK(!off.groupBossHiggs&&!off.groupBossCliff);}
+    {auto one=config("\"group_bosses\":true,\"group_boss_cliff\":false");CHECK(one.groupBossHiggs&&!one.groupBossCliff);}
     // The shared boss copy: on by default (new features are), the lethal guard stays on until the player lets a hit end the boss.
     CHECK(defaults.groupBossMirror&&defaults.groupBossHits&&defaults.groupBossFinish&&defaults.groupBossScale&&!defaults.groupBossHitsLethal);
     {auto off=config("\"group_bosses\":true,\"group_boss_mirror\":false,\"group_boss_hits\":false,\"group_boss_finish\":false,\"group_boss_hits_lethal\":true");
@@ -1027,7 +1031,7 @@ static void humanConfig(){
      CHECK(refused("\"group_boss_mirror\":1"));}
     for(auto kind:{"higgs","cliff"}){
         auto key=std::string("\"group_boss_")+kind+"\":";
-        CHECK(refused(key+"true"));
+        CHECK(refused("\"group_bosses\":false,"+key+"true"));
         CHECK(refused("\"group_bosses\":true,"+key+"1"));
         auto c=config("\"group_bosses\":true,"+key+"true");
         CHECK((std::string(kind)=="higgs"?c.groupBossHiggs:c.groupBossCliff));
