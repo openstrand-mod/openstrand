@@ -114,9 +114,9 @@ differs between the builds; those features report "has no place in this game bui
 
 | Part | On the Epic copy |
 |---|---|
-| Achievements guard (Steam stats) | Off: "no Steam stats in this build"; the game's own Epic achievements run as without the mod. |
+| Achievements guard | The same rule on the Epic path: `mod/eos_achievements.h` swaps the game's import slots of `EOS_Achievements_UnlockAchievements` and `EOS_Stats_IngestStat` (each called through its slot, checked in the executable) and, while the guard blocks, sends EOS the call with nothing in it. Not yet seen live. |
 | Login ticket guard | Off with its reason; it guards a Steam call that the Epic build does not make. |
-| Saves folder and save user | The Epic copy's folder and `epic_<id>` user; see open items. |
+| Saves folder and save user | `LocalLow\KojimaProductions\DeathStrandingDC\<Epic account id>`, save user `epic_<account id>` (seen in the Epic copy's profile); the launcher's account model is in progress. |
 | Steam account in the launcher | Not needed to start or join; the features that read Steam's account say so. |
 
 ## Open items
@@ -126,8 +126,8 @@ differs between the builds; those features report "has no place in this game bui
 - Addresses still unmapped in functions whose code differs between the builds: listed by `--check`.
 - The Epic Online Services overlay is a module outside the game folder; the proxy's module policy refuses it (seen
   live; the overlay only).
-- **Blocker: the Epic sign-in.** See [the live result](#live-result). Starting the Epic copy with the mod needs a
-  decision on the network policy.
+- The Epic sign-in: by the owner's decision (2026-12-16) the Epic copy may reach Epic's own sign-in hosts, listed by
+  name in one place (`redirect/network_policy.cpp`, `store_signin_hosts`), on that executable only.
 
 ## Live result
 
@@ -144,6 +144,36 @@ First start of the Epic copy with the proxy and the mod (2026-12-16; Legendary s
   policy never had to admit a store. The release launcher sets the policy to `enforce` with the group's server as
   the only peer, so every Epic player would see the same hang.
 
-Admitting Epic's sign-in hosts (by name) for the Epic copy only would change the rule that modded copies talk to
-nothing but the group's server. That is the owner's decision; until then the Epic copy starts with the mod but
-does not get past its sign-in.
+The owner then decided that the Epic copy, and only it, may reach Epic's own sign-in and ownership hosts, listed by
+name. With `api.epicgames.dev` listed (2026-12-16, second session):
+
+- The proxy logs `NETWORK enforce peers=0 store=epic sign-in hosts=1`, lets the game resolve and connect to
+  `api.epicgames.dev` (`NET_STORE ... learned 2 address(es)`), and still refuses the game's own service
+  (`clientconfig.api.wwsga.me`) and everything else.
+- EOS then asks for `connect.epicgames.dev` (EOS Connect), which stays refused; the game goes on without it.
+- The game loads its renderer and reaches the title screen; the mod starts and logs `GAME build epic (mapped onto
+  the pinned build, 9323 runs)` and `LOGIN Steam ticket guard off: the epic copy signs in without a Steam ticket`.
+  On a new Epic account the title screen first shows 505 Games' telemetry consent dialog.
+- One feature refused on the Epic copy: `STORYPANEL unavailable: OnDecide thunk (0x30d57b0) differs from build
+  13300582`, because its byte check compares by hand instead of through `codepins` (displacements moved by the map).
+
+## Where the work stopped (2026-12-16, paused by the owner)
+
+Done on `feat/epic`: the build map and the mod and proxy on it; the launcher finding, installing and starting the
+Epic copy; the Epic sign-in host list in the proxy (tests, 5 mutants); the Epic achievements guard (test, 4 mutants,
+not yet live); the live start above. The joint-run smoke `tools/dskit/kit/epicgroup_smoke.py` (registered as
+`epicgroup`) is written but has never run.
+
+Left, in order:
+
+1. Merge the two paused helper branches into `feat/epic` after a review: `feat/epic-account` (the launcher's
+   account model for Epic: the LocalLow folder, the `epic_<id>` save user, test saves, shared story saves,
+   playthroughs, store-aware messages) and `feat/epic-pins` (hand-made byte checks through one `codepins` helper,
+   which fixes the story panel). Run their targeted tests again after the merge, build mod, proxy and launcher.
+2. Live, solo: start the Epic copy with the mod and look for `ACHIEVEMENTS guard ON (Epic)`; decide from the log
+   whether `connect.epicgames.dev` is needed (only add a host to the list after it was refused and the game needed it).
+3. Live, together: deploy the Steam slots, then `dskit smoke epicgroup TAG` with `DS_EPIC_GAME`, `DS_EPIC_DATA`
+   and `DS_EPIC_START` set (the smoke's usage); s0 hosts, the Epic copy joins; look at both pictures.
+4. Map gaps: rescue pull (`0x287fd26`, `0x287fd96`, `0x287f250`) and the remote players' cargo code (`0x2ccf1d0`),
+   then the other unmapped addresses `--check` lists.
+5. Verification entry, the `epic-store` status row (status, verified, next), and the changelog paragraph.

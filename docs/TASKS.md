@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 82 | 0 | 0 | 0 | 0 | 82 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 7 | 1 | 78 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 4 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 148 | 3 | 12 | 7 | 2 | 172 |
+| All | 148 | 4 | 12 | 6 | 2 | 172 |
 
 ## New — please test
 
@@ -454,6 +454,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: The stimulus and its record in a MULE's player channel passed live. Build the next stage: aim, turn, range and walk toward the picked body.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)
   - Task: Obtain a code-signing certificate (owner) and set `SIGN_CMD` for `tools/release.sh` so every `.exe` and `.dll` is signed.
+- **The Epic Games Store copy of the game** (id `epic-store`): In development; needs two PCs. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
+  - Task: Merge the paused Epic account and byte-check branches, then run the Epic copy with a Steam copy in one group (docs/design/epic.md, where the work stopped).
 - **Chain-loading another mod's `avrt.dll` instead of refusing to install beside it** (id `avrt-chain-load`): Planned; needs the game. [status](../STATUS.md#avrt-chain-load) · [reference](players/install.md#conflicts)
   - Task: Make Setup keep another mod's `avrt.dll` under a new name and have the proxy load it, instead of refusing to install.
 
@@ -500,8 +502,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Design reports (launcher and in-game button, the owner's view) and how bans are shared across the project's servers, then build them with a nickname filter.
 - **Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website** (id `attack-resistant-hosting`): Planned; needs no game. [status](../STATUS.md#attack-resistant-hosting) · [roadmap](ROADMAP.md#before-a-public-release)
   - Task: Choose hosting with protection for a public UDP port, and serve server addresses only through the server directory.
-- **The Epic Games Store copy of the game** (id `epic-store`): In development; needs the game. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
-  - Task: Decide whether the proxy's network policy may admit Epic's sign-in hosts for the Epic copy: without its in-game Epic sign-in the game does not start.
 
 <a id="dev-polish"></a>
 ### Polish

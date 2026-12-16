@@ -2520,9 +2520,9 @@ area = "tools"
 status = "In development"
 verified = "partly 2026-12-16"
 record = "docs/verification/tools.md#epic-games-store-copy"
-next = "design"
-task = "Decide whether the proxy's network policy may admit Epic's sign-in hosts for the Epic copy: without its in-game Epic sign-in the game does not start."
-needs = "game"
+next = "build"
+task = "Merge the paused Epic account and byte-check branches, then run the Epic copy with a Steam copy in one group (docs/design/epic.md, where the work stopped)."
+needs = "two-pcs"
 
 [[feature]]
 id = "test-saves"
