@@ -15,7 +15,7 @@ namespace mod_runtime {
 struct Runtime::CaseState {
     uint64_t healthAt=0;bool worldCargoVetoUp=false;   // tickHealth's clock; the world cargo veto said up
     uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;bool caseUnavailableNoted=false,caseFeedNoted=false;
-    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
+    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;std::string asked;};   // a life batch: its first id and how many; asked: what it asked and where the porter stood (said with a refusal)
     std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
     struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
     std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)

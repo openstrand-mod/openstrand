@@ -130,8 +130,8 @@ An untouched MULE carries the same item in every game: the game that runs the MU
 (`MULECARGO fix report`), and the other games replace their own roll with it once per round (`MULECARGO fix replaced`).
 Ambiguous knock-out drops stay per game.
 
-A MULE that steals a ledger case carries it without a second copy in other games. Its authority reports where it
-lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
+A MULE that steals a ledger case carries it without a second copy in other games. The game whose MULE took it reports
+it (wherever its porter stands, up to 500 m from the case), and then where it lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
 stolen shared cases. Engineering details and the census are in
 [the world cargo design](../../design/world-cargo.md#mule-round-implementation).
 
@@ -154,7 +154,8 @@ it in the post with the game's own calls (when the game does not take it there, 
 it home by itself: it fights on while a porter is near, drives its truck's round with it (still the MULE's, never a porter's
 vehicle), or never had it in the game that runs the camp after a hand-over. So a case its MULE has kept for 4 minutes, with no
 porter within 40 m of the MULE, is taken home by the game that runs the MULE (for a MULE no game has claimed, the game whose
-porter is nearest it), to the MULE post nearest it (within 300 m): the record moves from the MULE into the post, and every
+MULE has it; another only after 8 minutes, the one whose porter is nearest), to the MULE post nearest where the MULE or its
+truck was last reported (within 240 m): the record moves from the MULE into the post, and every
 other game's record on the MULE or its truck goes and its copy is made there. A porter who takes it off a MULE or its truck with the cargo menu
 has it at once (it is set down by him and taken). The contents of a MULE post are never named as the porter's storage when the
 game says hello to the ledger.
