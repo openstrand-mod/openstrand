@@ -185,6 +185,8 @@ public:
     size_t made() const;
     // The copies that exist on the body: (the porter's own piece it was made from, the copy), in plan order.
     std::vector<std::pair<uint64_t,uint64_t>> copies() const;
+    // The helpers of the pieces that have a copy on the body (a direct child of it), in plan order.
+    std::vector<std::string> helpers() const {std::vector<std::string> h;for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(made_[i].entity&&pieces_[i].parent<0)h.push_back(pieces_[i].helper);return h;}
     bool done() const {return body_&&next_>=pieces_.size();}
     // The copy made for the piece on the body at `helper` (a direct child of the body), or 0.
     uint64_t copyAt(const std::string& helper) const {
@@ -315,6 +317,7 @@ public:
     const std::string& weaponAt() const {return weaponAt_;}
     Mirror* of(uint64_t key){auto it=mirrors_.find(key);return it==mirrors_.end()?nullptr:it->second.get();}
     uint64_t copyAt(uint64_t key,const std::string& helper) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->copyAt(helper);}
+    std::vector<std::string> helpers(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?std::vector<std::string>{}:it->second->helpers();}
     std::vector<std::pair<uint64_t,uint64_t>> copies(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?std::vector<std::pair<uint64_t,uint64_t>>{}:it->second->copies();}
     size_t size() const {return mirrors_.size();}
     size_t made() const {size_t n=0;for(auto& [key,m]:mirrors_)n+=m->made();return n;}   // copies that exist, all bodies

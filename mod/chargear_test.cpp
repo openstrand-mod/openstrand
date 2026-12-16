@@ -288,7 +288,7 @@ int main(){
         const unsigned settle=gear::Mirror::CheckEvery*gear::Mirror::StableChecks+10;
         for(unsigned i=0;i<settle;++i)set.tick(world,{{chargear::SelfGearKey,selfBody,std::nullopt,true,{}}});
         CHECK(w.on(selfBody)==3&&set.made(chargear::SelfGearKey)==3);
-        CHECK(set.copyAt(chargear::SelfGearKey,"HLP_Backpack")!=0&&set.copies(chargear::SelfGearKey).size()==3);
+        CHECK(set.copyAt(chargear::SelfGearKey,"HLP_Backpack")!=0&&set.copies(chargear::SelfGearKey).size()==3&&set.helpers(chargear::SelfGearKey).size()==3);
         // Not listed any more (the body stopped standing in): the copies come off.
         set.tick(world,{});CHECK(w.on(selfBody)==0&&set.made()==0);
     }

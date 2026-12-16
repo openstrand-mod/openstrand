@@ -32,7 +32,7 @@ struct CharGearState {
     uint64_t checkAt=0;unsigned onCharacter=0;               // players whose gear is on a character body (the last tick)
     // The player's own gear on the self body (SelfGearKey): the pieces we hid on the porter, and what he carries (for the cases)
     mod::chargear::SourceHider hider;
-    bool selfTold=false;uint64_t selfNotedAt=0;unsigned selfCopies=0;
+    bool selfTold=false;uint64_t selfNotedAt=0,sourcesAt=0;std::vector<uint64_t> sources;   // the porter's own pieces that have a copy (read every 100 ms)
     std::vector<mod::stack::Item> carryItems;                 // what the porter carries on his back (cargo_stack.h), last read
     std::optional<std::vector<mod::carryplace::Placed>> carryPlaced;   // where each case sits against his backpack, last measured
     bool carryKnown=false;

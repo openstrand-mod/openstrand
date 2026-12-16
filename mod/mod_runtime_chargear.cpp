@@ -8,6 +8,7 @@
 #include "gamelayout.h"
 #include <cmath>
 #include <cstdio>
+#include <set>
 namespace mod_runtime {
 namespace {
 CharGearState& state(Runtime& r){return r.charState->gear;}
@@ -138,8 +139,16 @@ void charGearSelfHide(Runtime& r){
     const uint64_t porter=r.gearPorter;
     if(porter!=g.world)return;
     const bool on=charGearSelfOn(r)&&(*r.selfState).porter==porter;
-    std::vector<uint64_t> sources;
-    if(on)for(const auto& [source,copy]:r.gears->copies(mod::chargear::SelfGearKey))if(source&&copy)sources.push_back(source);
+    // The porter's own pieces that have a copy on the self body: read from his gear as it stands now (the game replaces his pieces: a
+    // source kept from the plan can be a freed one), by the helpers the copies hang for, twice every ... 100 ms.
+    const uint64_t now0=mod::nowMs();
+    if(!on){g.sources.clear();g.sourcesAt=0;}
+    else if(now0-g.sourcesAt>=100){
+        g.sourcesAt=now0;g.sources.clear();
+        const auto helpers=r.gears->helpers(mod::chargear::SelfGearKey);
+        const std::set<std::string> copied(helpers.begin(),helpers.end());
+        for(const auto& p:mod::gear::plan(r.gearNodes(porter),r.sampler->base))if(p.parent<0&&p.source&&copied.count(p.helper))g.sources.push_back(p.source);}
+    const std::vector<uint64_t>& sources=g.sources;
     // Only once the copies stand: a body with no copy yet keeps the porter's own gear drawing. The pieces with a copy go.
     mod::chargear::SourceHider::Api api;
     mod::gear::Mirrors* gears=r.gears.get();
