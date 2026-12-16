@@ -153,7 +153,7 @@ void mules(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Co
         // and the actor flags (+0xea4: bit 1 temporary baggage). `?` when unreadable.
         int32_t phase=0,life=0;uint32_t target=0,flags=0;
         const bool havePhase=s.readOnce(m.actor.address+0x110,&phase,4),haveTarget=s.readOnce(m.actor.address+0x374,&target,4),
-                   haveLife=s.readOnce(m.actor.address+0xea0,&life,4),haveFlags=s.readOnce(m.actor.address+0xea4,&flags,4);
+                   haveLife=s.readOnce(m.actor.address+game::DSMuleGameActor::LifeState,&life,4),haveFlags=s.readOnce(m.actor.address+game::DSMuleGameActor::LifeFlags,&flags,4);
         auto o=stream();o<<"WCARGO row=mule uuid="<<mulecargo::uuid(m.actor.uuid)<<std::hex<<" actor=0x"<<m.actor.address<<" id=0x"<<m.carrier<<" name=0x"<<m.name
             <<" e58="<<(haveE58?"0x":"unreadable")<<(haveE58?e58:0)<<" carrierPtr=0x"<<m.carrierPtr<<std::dec
             <<" at="<<m.actor.position[0]<<","<<m.actor.position[1]<<","<<m.actor.position[2];
@@ -412,12 +412,12 @@ void gather(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const C
     const auto state=[&](const uint8_t* b,const char* tag){
         auto o=stream();o<<" "<<tag<<": handle=0x"<<std::hex<<at<uint64_t>(b,0x18)<<std::dec<<" loc="<<unsigned(b[0x21])<<" carrier="<<unsigned(b[0x80])<<" cid=0x"<<std::hex<<at<uint32_t>(b,0x84)
          <<" slot90=0x"<<at<uint64_t>(b,0x90)<<" slot_carrier=0x"<<slotCarrier(b)<<" hash=0x"<<at<uint32_t>(b,0xc8)<<std::dec<<" cat="<<unsigned(b[0x104]);return o.str();};
-    uint32_t flagsBefore=0,flagsAfter=0;const bool haveBefore=s.readOnce(mule->actor.address+0xea4,&flagsBefore,4);
+    uint32_t flagsBefore=0,flagsAfter=0;const bool haveBefore=s.readOnce(mule->actor.address+game::DSMuleGameActor::LifeFlags,&flagsBefore,4);
     {auto o=stream();o<<head<<std::hex<<" actor=0x"<<mule->actor.address<<std::dec<<state(r,"before")<<std::hex<<" mule_flags=0x"<<(haveBefore?flagsBefore:0)<<"\n";log(o.str());}
     const auto taken=take?take(mule->actor.address,addr):std::nullopt;
     if(!taken){log(head+" refused: the game's take call is unavailable\n");return;}
     uint8_t after[Stride];const bool read=s.readOnce(addr,after,Stride);
-    const bool haveAfter=s.readOnce(mule->actor.address+0xea4,&flagsAfter,4);
+    const bool haveAfter=s.readOnce(mule->actor.address+game::DSMuleGameActor::LifeFlags,&flagsAfter,4);
     const bool moved=read&&at<uint64_t>(after,0x18)==at<uint64_t>(r,0x18)&&after[0x21]==2&&after[0x80]==8;
     auto o=stream();o<<head<<(read?state(after,"after"):std::string(" after: unreadable"))<<std::hex<<" mule_flags=0x"<<(haveAfter?flagsAfter:0)<<" mule_carrier=0x"<<mule->carrierPtr<<std::dec
         <<" native="<<(*taken?"true":"false")<<" result="<<(moved?"on the MULE (location 2, carrier 8)":*taken?"native said true but the record is not on a MULE carrier":"not taken")<<"\n";
@@ -426,7 +426,7 @@ void gather(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const C
 std::optional<Port> porterBack(const discovery::Sampler& s,uint64_t entity){
     uint64_t comp=0,vt=0,carrier=0,slots=0;int32_t n=0;
     if(!entity||!s.readOnce(entity+game::DSPlayerEntity::CarrierComponent,&comp,8)||!comp||!s.readOnce(comp,&vt,8)||vt!=s.base+game::DSBaggage2CarrierComponent::Vtable
-       ||!s.readOnce(comp+game::DSBaggage2CarrierComponent::Carrier,&carrier,8)||!carrier||!s.readOnce(carrier+0x10,&n,4)||n<=0||n>64||!s.readOnce(carrier+0x18,&slots,8)||!slots)return std::nullopt;
+       ||!s.readOnce(comp+game::DSBaggage2CarrierComponent::Carrier,&carrier,8)||!carrier||!s.readOnce(carrier+game::DSBaggage2Carrier::SlotCount,&n,4)||n<=0||n>64||!s.readOnce(carrier+game::DSBaggage2Carrier::Slots,&slots,8)||!slots)return std::nullopt;
     for(int32_t i=0;i<n;++i){uint64_t slot=0;uint8_t type=0,category=0;
         if(!s.readOnce(slots+8ull*uint32_t(i),&slot,8)||!slot||!s.readOnce(slot,&category,1)||!s.readOnce(slot+1,&type,1))continue;
         if(type==BackPackSlot&&category==PlayerCarrier)return Port{carrier,slot};}

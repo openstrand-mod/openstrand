@@ -232,8 +232,11 @@ namespace DSBaggage2CarrierComponent {
 constexpr uint64_t Vtable=0x3dd9750;
 constexpr uint64_t Carrier=0x50;
 }
-// A carrier slot object (DSBaggage2::CarrierSlot): its carrier component +0x28.
-namespace DSBaggage2CarrierSlot { constexpr uint64_t Carrier=0x28; }
+// A carrier slot object (DSBaggage2::CarrierSlot): its carrier type +0 (EDSBaggage2CarrierType, 9 a MULE post), its slot type +1
+// (19 private, 20 public ...), its carrier +0x28.
+namespace DSBaggage2CarrierSlot { constexpr uint64_t CarrierType=0x0,SlotType=0x1,Carrier=0x28; }
+// A carrier (the one a carrier slot or a carrier component names): its slot count +0x10 (i32) and its slot array +0x18 (pointers).
+namespace DSBaggage2Carrier { constexpr uint64_t SlotCount=0x10,Slots=0x18; }
 // DSGameBaggageListItem (0x70, RTTI), a record's item definition: NameCode +0x34, TypeOfCase +0x3b, TypeOfVolume +0x3e,
 // Amount +0x48, MissionId +0x64.
 namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,MissionId=0x64; }

@@ -51,7 +51,7 @@ size_t annotate(const discovery::Sampler& s,std::vector<cargo::Record>& records,
 #ifndef MUTANT_WORLDPOST_ID_OFFSET
         if(!s.read(object+ConstructionIdAt,&id,4))continue;
 #else
-        if(!s.read(object+0x18,&id,4))continue;
+        if(!s.read(object+ConstructionIdAt/2,&id,4))continue;   // 0x18: another field
 #endif
         if(!id)continue;
         r.postConstruction=id;r.postSlot=0;++named;
@@ -98,15 +98,15 @@ std::string place(const discovery::Sampler& s,uint64_t manager,uint32_t index,ui
     uint64_t h=0;uint8_t where=0;
     if(!s.read(addr+game::DSBaggage2::Handle,&h,8)||h!=handle||!s.read(addr+game::DSBaggage2::Where,&where,1))return "the record changed";
     int32_t count=0;uint64_t slots=0,target=0;
-    if(!s.read(post.carrier+0x10,&count,4)||count<=0||count>64||!s.read(post.carrier+0x18,&slots,8)||!slots||slots>=UserLimit)return "the post's slots are not readable";
+    if(!s.read(post.carrier+game::DSBaggage2Carrier::SlotCount,&count,4)||count<=0||count>64||!s.read(post.carrier+game::DSBaggage2Carrier::Slots,&slots,8)||!slots||slots>=UserLimit)return "the post's slots are not readable";
     for(int32_t i=0;i<count&&!target;++i){uint64_t slot=0;uint8_t kind=0;
-        if(s.read(slots+8ull*uint32_t(i),&slot,8)&&slot&&slot<UserLimit&&s.read(slot+1,&kind,1)&&kind==slotKind)target=slot;}
+        if(s.read(slots+8ull*uint32_t(i),&slot,8)&&slot&&slot<UserLimit&&s.read(slot+game::DSBaggage2CarrierSlot::SlotType,&kind,1)&&kind==slotKind)target=slot;}
     if(!target)return "the post has no slot of kind "+std::to_string(unsigned(slotKind));
     uint64_t from=0,fromCarrier=0;uint8_t fromKind=0;
     if(where==2){
         if(!s.read(addr+game::DSBaggage2::CarrierSlot,&from,8)||!from||from>=UserLimit)return "the record's slot is not readable";
         if(from==target)return "";
-        if(!s.read(from+1,&fromKind,1)||!s.read(from+0x28,&fromCarrier,8)||!fromCarrier)return "the record's slot is not readable";
+        if(!s.read(from+game::DSBaggage2CarrierSlot::SlotType,&fromKind,1)||!s.read(from+game::DSBaggage2CarrierSlot::Carrier,&fromCarrier,8)||!fromCarrier)return "the record's slot is not readable";
 #ifndef MUTANT_WORLDPOST_PLACE_NO_REMOVE
         calls.remove(fromCarrier,addr,fromKind);
 #endif
