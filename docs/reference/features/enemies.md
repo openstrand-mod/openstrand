@@ -407,9 +407,9 @@ space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK, SPLIT_POST). The log says
 
 ## Thrown items and war shells
 
-Status: In development (2026-12-12). Game-free coverage includes the war shell producer, the player throw sender for
-grenades and the multi-rod, the bounded receiver lifecycle, and opt-in visual placement for five cinematic props. The
-exact war shell prop resource and launcher freeze are planned.
+Status: In development (2026-12-12; war shells drawn on the other screens, run live 2026-12-16). Game-free coverage includes the
+war shell producer, the war shell receiver, the player throw sender for grenades and the multi-rod, the bounded receiver
+lifecycle, and opt-in visual placement for five cinematic props. The launcher freeze is planned.
 
 The channel is wired (`Runtime::tickThrows`, row "tickThrows" of the tick table, with `shot_sync`; `tickShots` hands every SHOTTED payload with the magic `TH`
 to `throwrules::Channel`, which decodes it strictly into the per-source table, and the samples a game queues go out as SHOT 118 in turn with the shots, one
@@ -417,12 +417,20 @@ shared rate: a shot goes first unless a throw is waiting and the last payload se
 producer (config `war_shells`, on by default where it can run; run live 2026-12-16 in a war area): a detour on `0x2df9460` observes a valid launcher fire and always calls the original, reads the newest shell
 from the launcher unit's shell list after it, checks the DSShell (or known derived shell) vtable and tracks its root once a tick; `Runtime::tickWarShells` queues the flight as `TH`
 samples and `tickThrows` sends them. It does not freeze or suppress a fire: a game that is not the launcher's authority only stops sending, so every game's
-own launchers still fire natively; a screen shows its own shells only until the receiver can draw a war shell (it fails closed on them). The player throw sender is the channel's second producer (config
+own launchers still fire natively. The authority's sender ends a shell with a burst flag once the shell's own burst state (`shell+0x434`) turns on, and
+tags each sample with its launcher (the launcher locator's UUID folded to 16 bits). The receiver draws the other games' war shells (config
+`war_shells_draw`, on with `war_shells`): no film prop of a shell exists, so `throwprops::Manager` moves a stand-in carrier (the grenade cinematic prop)
+along the sent arc and puts the shell's own effects on it with the game's add-effect call `0x2421f50`: the trail and the drop whistle in flight, the
+explosion effect at the burst, where the carrier is held for the effect's life (1.5 to 6 s). The effects are those of the shell resource this game's own
+launcher with the same tag uses (each fire teaches it; the newest learned when the tag is unknown), each resource checked against its known vtable before
+use. No shell, explosion or damage entity is made, so nothing in the receiving game is hurt. A screen still shows its own launchers' shells too until
+the freeze exists. The player throw sender is the channel's second producer (config
 `throw_send`, on in the launcher's group play): a detour on `0x291a750`, the one function in the pinned game that writes `DSThrowable+0x430`, always calls the original, checks the
 returned entity's `DSThrowable`/`DSJavelin` vtable and reads its weapon, ammo, thrower and root; `Runtime::tickThrowsSend` tracks the entity once a tick and queues
 only this game's own Sam's throws as `TH` samples. `tickThrows` also runs the receiver's bounded lifecycle every game tick, online or not, on the game-thread clock,
 and when `throw_props_apply` is enabled drives `throwprops::Manager` to place and clean up exact safe visual props. The launcher freeze and the other throwable
-sources (enemy and puppet throws, airplanes and fixed guns) are not built. The logs say `THROWS sent .. heard ..`, `THROWPROPS ...` (when `throw_props_apply` is on),
+sources (enemy and puppet throws, airplanes and fixed guns) are not built. The logs say `THROWS sent .. heard ..`, `THROWPROPS ... | war drawn N flights N bursts N ...`
+(when `throw_props_apply` or `war_shells_draw` is on), `WARSHELLS draw: tag T resource R (its launcher's|the newest learned) flight effects N impact effects N`,
 `WARSHELLS fires .. sent ..` and `THROWSEND ejects .. sent ..` every 30 s once anything is heard or sent. `mod/throwrules.h` holds the pure rules, tested
 without a game (`throwrules_test.cpp`, 18 mutants, the channel's four and the lifecycle's four among them); `mod/throwprops.h` holds the receiver-only visual placement and cleanup rules, bounded manager and code pin (`throwprops_test.cpp`, 14 mutants); `mod/warshell.h` holds the fire's authoritative
 chain, the authority gate, the flight tracker and the observation detour (`warshell_test.cpp`, 12 mutants); `mod/throwsend.h` holds the native ejector's chain, the

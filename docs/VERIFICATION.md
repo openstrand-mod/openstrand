@@ -799,6 +799,18 @@ MULE (the loss the gate prevents).
 | A porter's own pick-up | the same | `porter_move_permitted_s1` |
 | Not yet run | the cargo menu's move into a MULE post, a second PC | the game's own refusal message |
 
+**2026-12-16, live, the post rule (`muleapply` stage `post`, runs eg2post and eg3post, both failed at `s1_posts_held`).** The new lab verb
+`wcargo postcheck I` asked the game's can-move check, through the gate's detour, for an empty list into the slot of a record on a MULE post
+(`slot_carrier=9`): the game's own answer came back (`answer=1 reason=0`), nothing moved, no fault record. The refusal itself was not seen:
+the rule applies only where a game follows MULEs and runs none, and s1's game always ran at least one MULE of the Lake Knot camp
+(`BAGGAGE ... puppets yes (carriers 6, runs yes ...)`) at 50 m and 150 m west of the anchor MULE and 2 m behind s0 after leaving the camp
+for 30 s. So the post rule is still game-free only, and in a camp with two players near it rarely applies.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Not yet seen | a game that follows MULEs and runs none (`posts_held=yes`), `wcargo postcheck I` | `answer=0 reason=3`, the gate's refused counter grew |
+
+
 ### War shells observed and sent (`war_shells`)
 
 Design: [enemies.md](reference/features/enemies.md#thrown-items-and-war-shells).
@@ -808,8 +820,27 @@ games the detour went in (`WARSHELLS on`). In the war each game observed about 3
 is the authority for (5 and 9 shells, 135 and 288 flight samples, 4 and 7 ended) and left the rest (`not ours` 16 and 8); each game heard
 the other's samples (`THROWS ... heard 304` and `144`, no bad payloads). The game's own launchers kept firing in both. No fault record,
 the saves matched. The smoke itself stopped at its own boss-hit check (`hit_converged_s1`), which fails the same way in earlier runs of
-this replay without `war_shells`. Not shown: the receiver does not draw a war shell yet (no exact shell prop, fails closed), so each
-screen shows its own launchers' shells only.
+this replay without `war_shells`. Not shown in that run: the receiver did not draw a war shell yet, so each screen showed its own
+launchers' shells only.
+
+**2026-12-16, live, two copies on one PC (`dskit smoke bosses` with `BOSSES_REPLAY=292 BOSSES_WARSHELLS=1`, stage `warshells`; runs eg4ws
+and eg5ws, both passed).** With `war_shells_draw` on (its default) each game drew the other's shells. Run eg5ws: s0 sent 25 shells (24 ended
+with the burst flag), s1 sent 11 (11 with the burst flag); s1 drew 23 of s0's shells (`THROWPROPS ... | war drawn 23 flights 23 bursts 23`, 46
+effects put through the game's effect call, 44 of 46 looks from the launcher with the same tag), s0 drew 11 of s1's (21 effects, 19 exact).
+The look lines read `WARSHELLS draw: tag ... (its launcher's) flight effects 1 impact effects 1 hold 3000 ms`. The lab's test shell
+(`warshelltest 25`, received as another player's) fell 25 m beside s1's porter and burst: the picture at its burst time shows the shell's
+explosion beside the porter in both runs, the one after it smoke and embers; the porter's health stayed 1000 of 1000. The other
+pictures (both screens every 5 s for 90 s) face the trench and frame none of the real shells. Both games alive, no fault record, the saves
+matched. Run eg4ws (s1 the sender): s0 drew 11, 20 effects, 19 exact; the first shell before any own launcher fired was drawn bare
+(`no shell resource learned`).
+
+| Check | Setup | Expect |
+|---|---|---|
+| Launchers fire in both | `bosses` stage `warshells` | `launchers_fire_both` |
+| The test shell drawn and burst | the same, `warshelltest 25` in s1 | `test_shell_burst_s1`; the burst picture shows the explosion |
+| The other game's shells drawn | the same | `war_drawn_s1`, `war_flights_s1`, `war_look_line_s1` |
+| Sent shells end with their burst | the same | `sent_shells_burst` |
+| Not yet run | a picture of a real drawn shell in flight, a second PC, WW2 and Vietnam | the carrier and its trail follow the sent arc |
 
 ### A gazer another player hurt (`group_gazer_health`)
 
