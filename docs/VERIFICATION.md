@@ -1614,6 +1614,36 @@ ground (the HUD order is game-free only), a story load with a character shown, `
 tried again in a new world. Deadman without hands (a tester's daylight picture of v0.4.0) was not reproduced: his hands
 are drawn in every picture of this build; they are dark and sit at his hips, against a dark suit.
 
+<a id="deadmans-hands"></a>
+### Deadman's hands and other players' Sams in a suit (2026-12-17)
+
+**Deadman's hands.** Every mesh part of a character body comes from its own model: the art-parts swap and the looks'
+part setter act only on Sam bodies and the hidden exo carrier, so nothing of the mod hides or swaps a character's hands.
+Deadman's suit (`deadman`) wears **black gloves** of its own model (his lab coat body has bare hands). Sam's arm angles,
+copied joint by joint, lay those gloves against his much wider black jacket and belly: in the tester's daylight picture
+the near forearm comes in front of the jacket and the hand is lost in it. Deadman's five bodies now turn both upper arms
+out by 14 degrees (`characters::Fit` `arm_spread_deg`, written by the animate hook and by `charfit::apply`; every other
+body 0). Game-free: `charfit-test`, `animpose-test`, `charpose-test`, `characters-test` and their mutants (arm spread off,
+on every joint, inwards, dropped by the hook, dropped by the poser, ignored by the table). **Live, two copies on one PC,
+Episode 3 save, indoors at a distribution centre** (`dskit charlook.py`, a new kit verb that forces a character on the
+first game, places it in front of the second game's porter, reads the body's joints with `charjoints.py` and photographs
+it): before (runs `wucp1a`, `wucp1b`), side close-ups show the right glove under the cuff light by the hip and the left at
+the far hip, black on black, and the hand joints 0.32 to 0.40 m out from the chest, 0.9 m high; with the spread (run
+`wucp1c`) 0.49 m out at 0.92 to 1.03 m, and both gloves stand clear of the jacket in the picture (the far one against the
+background). With the second porter holding his straps (both mouse buttons) the hands are at 1.2 m, 0.28 m from the
+chest, gripping the straps on the chest, the glove showing above the cuff light: that is where the hold puts them.
+Not seen live: the tester's daylight place, Deadman's other bodies with the spread (only `deadman`), a walk or a run.
+
+**Other players' Sams no longer drawn naked.** Other players' Sam bodies are dressed from this porter's own body variant
+(the game's art-parts swap). A body dressed while this porter wore the private room's clothes, nothing (a naked
+variant), the skeleton-only variant or was switching kept that for the rest of the world, so another player who chose
+Sam was drawn naked or in room clothes. The body now waits up to 600 ticks (30 s) for this porter to wear a suit, and a
+body dressed in anything else is dressed again (at most four times a world) once a suit is worn; a dress that fails
+removes the body and makes it anew. Game-free only: `double-test` and the `ownbody` mutants (five new). Not seen live: a
+body made in the private room's clothes and dressed again. A player who picks Sam (naked), Fragile (naked) or Cliff
+(naked) is drawn naked on purpose; the launcher's **My character** and **Show other players as their characters** texts
+now say so (`options-text-test`).
+
 <a id="likes-for-the-partner"></a>
 ### Likes for the partner (opt-in `partner_likes`, 2026-11-09)
 
