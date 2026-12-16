@@ -548,6 +548,17 @@ isolation checks and the original saves matched. The allowed store and MULE-post
 
 ### MULE cargo (`share_world_cargo`, `case_ledger`)
 
+**2026-12-17, game-free: stolen cases home to the MULE post.** Before this change, live runs of `dskit smoke mulesteal`
+saw the thief's own delivery to its post once in three thefts: one thief kept fighting a porter in sight for 13 minutes,
+one loaded the case onto the camp's truck (the ledger then said `vehicle`), and by the code a camp hand-over left the case
+`mule` for good. The server's new `post` place passed `cases-test` (bad carriers, the home rule from around the camp, a
+take by anyone within 30 m that clears the custodian, save and load) and killed 60 mutants, 4 of them new. The ledger
+passed `caseledger-test` with 72 mutants killed, 13 of them new: the post copy shown and put in the post in each game,
+the take, the hello, the home after 4 minutes with no porter near, the truck and the take-back off the MULE.
+`worldpost-test` killed 8 mutants (the post list and the remove-and-add into a post, restored on failure), `worldlab-test`
+13 and `casecourier-test` 4. The Windows build passed. Not run live yet: the home, the native placement into a post, the
+other player's take from the post.
+
 **2026-12-05, game-free.** The MULE census, identity reader and ledger core passed. The two-game fake-world scenario
 uses the real server store: A takes a MULE's loot, B deletes its different local roll, re-init before restock stays
 empty, and a fresh roll after restock claims the next id. A stolen case moves to `mule`, stays hidden in B, and lands
