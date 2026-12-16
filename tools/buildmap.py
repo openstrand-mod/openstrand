@@ -1,0 +1,549 @@
+#!/usr/bin/env python3
+"""Generate the address map from the pinned Steam ds.exe to another build of the same game (docs/design/epic.md).
+
+The Epic Games Store's DeathStranding.exe is the same game build (4027081.179) as the Steam ds.exe the mod pins, linked
+differently: the same functions and data in the same order, moved by a few thousand constant shifts, plus the code each
+store has alone (Steam's sign-in and stats, Epic's EOS). This tool proves where every function and every referenced
+data item of the pinned build is in the other one, and writes the runs as mod/buildmap_<name>.h (image.h reads it).
+
+  python3 tools/buildmap.py --name epic --pinned ds.exe --pinned-db pinned.sqlite \\
+                            --build DeathStranding.exe --build-db build.sqlite [--out mod/buildmap_epic.h] [--report R]
+
+The two .sqlite files are static code databases of the two executables (functions, rip-relative references and direct
+calls; the lab's RE atlas builder makes them: its `codedb` with Capstone). Nothing here runs the game; the executables
+are read only and never copied into the repository: the header holds addresses and sizes.
+
+What is mapped, and the evidence for each:
+  code   Functions are aligned as two sequences of (length, instruction count). A pair counts only when its bytes are
+         equal apart from runs of at most four bytes (a moved rel32 displacement), and no call or reference from an
+         already proven function contradicts it (a function only a contradiction points at, or one from an aligned
+         block shorter than three functions with no confirming reference, is left out). A function the alignment
+         missed between two proven neighbours, one in each build, is aligned instruction by instruction (objdump, rip
+         targets removed): each run of equal instructions is a run of the map.
+  data   Every rip-relative reference of a proven function pair names one item in each build; items named the same
+         way every time are points, and points with the same shift form a run. A run then grows past its last point
+         while the bytes of both builds agree (an 8-byte value pointing into the image compared through the code map),
+         never into the next point and never over a stretch of zeros alone (zeros prove nothing). Vtables are paired
+         by their mapped slots. In uninitialised data a run ends 8 bytes after its last point.
+  headers The first 0x1000 bytes (the PE headers) map to themselves.
+An address in nothing of this is unmapped: image.h makes it an address that is never readable (the feature using it
+stays off, its code pins fail with the reason).
+"""
+import argparse
+import bisect
+import collections
+import hashlib
+import re
+import sqlite3
+import struct
+import subprocess
+import sys
+import time
+from difflib import SequenceMatcher
+
+
+class PE:
+    def __init__(self, path):
+        self.path = path
+        self.d = open(path, 'rb').read()
+        d = self.d
+        o = struct.unpack_from('<I', d, 0x3c)[0] + 4
+        nsec, optsize = struct.unpack_from('<H', d, o + 2)[0], struct.unpack_from('<H', d, o + 16)[0]
+        opt = o + 20
+        self.imagebase = struct.unpack_from('<Q', d, opt + 24)[0]
+        self.sizeimage = struct.unpack_from('<I', d, opt + 56)[0]
+        self.secs = []
+        so = opt + optsize
+        for i in range(nsec):
+            name = d[so + 40 * i:so + 40 * i + 8].rstrip(b'\0').decode('latin1')
+            vsize, va, rawsize, rawptr = struct.unpack_from('<IIII', d, so + 40 * i + 8)
+            ch = struct.unpack_from('<I', d, so + 40 * i + 36)[0]
+            self.secs.append(dict(name=name, vsize=vsize, va=va, rawsize=rawsize, rawptr=rawptr, code=bool(ch & 0x20000000)))
+        self.sha256 = hashlib.sha256(d).hexdigest()
+
+    def section(self, rva):
+        for s in self.secs:
+            if s['va'] <= rva < s['va'] + max(s['vsize'], s['rawsize']):
+                return s
+        return None
+
+    def raw(self, rva, n):
+        """n bytes at rva, or None where the file has none (uninitialised data, outside the image)."""
+        s = self.section(rva)
+        if not s or rva - s['va'] + n > s['rawsize']:
+            return None
+        o = s['rawptr'] + rva - s['va']
+        return self.d[o:o + n]
+
+    def text(self):
+        return next(s for s in self.secs if s['name'] == '.text')
+
+
+def functions(db):
+    c = sqlite3.connect('file:%s?mode=ro' % db, uri=True)
+    return [r for r in c.execute('select start,end,ninsn from functions order by start')]
+
+
+def references(db):
+    """from_func -> [(offset in function, kind, target)] for rip-relative references ('r') and direct calls ('c')."""
+    c = sqlite3.connect('file:%s?mode=ro' % db, uri=True)
+    d = collections.defaultdict(list)
+    for fi, ff, t in c.execute('select from_insn,from_func,target from refs'):
+        d[ff].append((fi - ff, 'r', t))
+    for fi, ff, t in c.execute('select from_insn,from_func,"to" from calls'):
+        d[ff].append((fi - ff, 'c', t))
+    for v in d.values():
+        v.sort()
+    return d
+
+
+def vtables(db):
+    c = sqlite3.connect('file:%s?mode=ro' % db, uri=True)
+    v = collections.defaultdict(list)
+    for vt, slot, f in c.execute('select vtable,slot,func from vslots order by vtable,slot'):
+        v[vt].append(f)
+    return v
+
+
+def displaced_only(x, y):
+    """True when x and y (equal length) differ only in runs of at most four bytes."""
+    i, n = 0, len(x)
+    while i < n:
+        if x[i] != y[i]:
+            j = i
+            while j < n and x[j] != y[j]:
+                j += 1
+            if j - i > 4:
+                return False
+            i = j
+        else:
+            i += 1
+    return True
+
+
+_RIP = re.compile(r'0x[0-9a-f]+\(%rip\)|0x1[0-9a-f]{8}\b|# 0x[0-9a-f]+.*$|<[^>]*>')
+
+
+def instructions(exe, start, end, imagebase):
+    """[(rva, normalised text)] of [start, end) by objdump, rip and absolute targets removed."""
+    out = subprocess.run(['x86_64-w64-mingw32-objdump', '-d', '--no-show-raw-insn', '--start-address=%#x' % (imagebase + start),
+                          '--stop-address=%#x' % (imagebase + end), exe], capture_output=True, text=True, check=True).stdout
+    rows = []
+    for line in out.splitlines():
+        m = re.match(r'\s*([0-9a-f]+):\s+(.*)$', line)
+        if m:
+            rows.append((int(m.group(1), 16) - imagebase, _RIP.sub('T', m.group(2)).strip()))
+    return rows
+
+
+class Builder:
+    def __init__(self, a):
+        self.say = (lambda *x: print(*x, file=sys.stderr)) if a.verbose else (lambda *x: None)
+        self.P, self.B = PE(a.pinned), PE(a.build)
+        self.pdb, self.bdb = a.pinned_db, a.build_db
+        self.report = []
+
+    # ---- code
+    def align(self):
+        t = time.time()
+        self.fp, self.fb = functions(self.pdb), functions(self.bdb)
+        sm = SequenceMatcher(None, [(b - a, n) for a, b, n in self.fp], [(b - a, n) for a, b, n in self.fb], autojunk=False)
+        self.blocks = [b for b in sm.get_matching_blocks() if b.size]
+        self.pairs, self.blocksize, refused = {}, {}, 0
+        for blk in self.blocks:
+            for k in range(blk.size):
+                a, b = self.fp[blk.a + k], self.fb[blk.b + k]
+                if displaced_only(self.P.raw(a[0], a[1] - a[0]) or b'', self.B.raw(b[0], b[1] - b[0]) or b''):
+                    self.pairs[a[0]] = (a[1], b[0])
+                    self.blocksize[a[0]] = blk.size
+                else:
+                    refused += 1
+        self.say('aligned %d functions of %d/%d in %.0fs, %d refused by their bytes' % (len(self.pairs), len(self.fp), len(self.fb), time.time() - t, refused))
+
+    def function_of(self, rva):
+        i = bisect.bisect_right(self.starts, rva) - 1
+        if i >= 0 and rva < self.pairs[self.starts[i]][0]:
+            return self.starts[i]
+        return None
+
+    def validate(self):
+        self.rp, self.rb = references(self.pdb), references(self.bdb)
+        self.starts = sorted(self.pairs)
+        text = self.P.text()
+        self.text_end = text['va'] + text['vsize']
+        good, bad = collections.Counter(), collections.Counter()
+        self.data_refs = collections.defaultdict(collections.Counter)
+        for a, (_, b) in self.pairs.items():
+            x, y = self.rp.get(a, []), self.rb.get(b, [])
+            if [(o, k) for o, k, _ in x] != [(o, k) for o, k, _ in y]:
+                continue
+            for (_, _, tp), (_, _, tb) in zip(x, y):
+                if tp < self.text_end:
+                    f = self.function_of(tp)
+                    if f is not None:
+                        (good if self.pairs[f][1] + (tp - f) == tb else bad)[f] += 1
+                else:
+                    self.data_refs[tp][tb] += 1
+        dropped = [f for f in self.pairs if (bad[f] and not good[f]) or (self.blocksize[f] < 3 and not good[f])]
+        for f in dropped:
+            del self.pairs[f]
+        self.starts = sorted(self.pairs)
+        self.say('code references: %d agree, %d contradict; %d functions left out' % (sum(good.values()), sum(bad.values()), len(dropped)))
+        self.report.append('functions left out (contradicted or unconfirmed small block): %d' % len(dropped))
+
+    def code_runs(self):
+        runs = []
+        for a in self.starts:
+            end, b = self.pairs[a]
+            if runs and b - a == runs[-1][1] - runs[-1][0] and 0 <= a - (runs[-1][0] + runs[-1][2]) < 64:
+                runs[-1][2] = end - runs[-1][0]          # the same shift: one run (padding between functions included)
+            else:
+                runs.append([a, b, end - a])
+        return runs
+
+    def fill_gaps(self):
+        """Functions the alignment missed, one in each build between two proven neighbours: instruction runs."""
+        sp = [a for a, _, _ in self.fp]
+        bp = [a for a, _, _ in self.fb]
+        bmapped = set(b for _, b in self.pairs.values())
+        out, n = [], 0
+        for i, (a, end, _) in enumerate(self.fp):
+            if a in self.pairs:
+                continue
+            j, k = i - 1, i + 1
+            while j >= 0 and self.fp[j][0] not in self.pairs:
+                j -= 1
+            while k < len(self.fp) and self.fp[k][0] not in self.pairs:
+                k += 1
+            if j < 0 or k >= len(self.fp) or k - j != 2:
+                continue
+            lo, hi = self.pairs[self.fp[j][0]][1], self.pairs[self.fp[k][0]][1]
+            cands = [f for f in self.fb[bisect.bisect_right(bp, lo):bisect.bisect_left(bp, hi)] if f[0] not in bmapped]
+            if len(cands) != 1:
+                continue
+            b, bend, _ = cands[0]
+            if abs((bend - b) - (end - a)) > max(64, (end - a) // 4):
+                continue
+            x = instructions(self.P.path, a, end, self.P.imagebase)
+            y = instructions(self.B.path, b, bend, self.B.imagebase)
+            sm = SequenceMatcher(None, [t for _, t in x], [t for _, t in y], autojunk=False)
+            blocks = [blk for blk in sm.get_matching_blocks() if blk.size >= 4]
+            matched = sum(blk.size for blk in blocks)
+            if matched < 0.8 * max(len(x), len(y)):
+                self.say('  gap %#x (%d bytes) -> %#x (%d bytes): only %d of %d instructions, left out' % (a, end - a, b, bend - b, matched, len(x)))
+                continue
+            for blk in blocks:
+                s0, t0 = x[blk.a][0], y[blk.b][0]
+                s1 = x[blk.a + blk.size][0] if blk.a + blk.size < len(x) else end
+                t1 = y[blk.b + blk.size][0] if blk.b + blk.size < len(y) else bend
+                if s1 - s0 == t1 - t0:
+                    out.append([s0, t0, s1 - s0])
+            n += 1
+            self.say('  gap %#x (%d bytes) -> %#x (%d bytes): %d of %d instructions' % (a, end - a, b, bend - b, matched, len(x)))
+        self.report.append('functions aligned instruction by instruction: %d' % n)
+        return out
+
+    # ---- data
+    def build_ptr(self, v):
+        """An 8-byte value of the pinned build pointing into its image, as the other build's value (None: unmapped)."""
+        base = self.P.imagebase
+        if not base <= v < base + self.P.sizeimage:
+            return v
+        r = v - base
+        if r < self.text_end:
+            f = self.function_of(r)
+            return None if f is None else self.B.imagebase + self.pairs[f][1] + (r - f)
+        d = self.points.get(r)
+        return None if d is None else self.B.imagebase + d
+
+    def same_data(self, p, b, n):
+        x, y = self.P.raw(p, n), self.B.raw(b, n)
+        if x is None or y is None:
+            return None
+        if n == 8:
+            v = struct.unpack('<Q', x)[0]
+            if self.P.imagebase <= v < self.P.imagebase + self.P.sizeimage:
+                return self.build_ptr(v) == struct.unpack('<Q', y)[0]
+        return x == y
+
+    def qwords(self, pe):
+        """value -> [rva] of every 8-aligned qword of the initialised data sections that points into the image."""
+        out = collections.defaultdict(list)
+        lo, hi = pe.imagebase, pe.imagebase + pe.sizeimage
+        for s in pe.secs:
+            if s['code'] or s['name'] in ('.pdata', '.reloc', '.rsrc'):
+                continue
+            raw = pe.d[s['rawptr']:s['rawptr'] + min(s['rawsize'], s['vsize'])]
+            for i in range(0, len(raw) - 7, 8):
+                v = struct.unpack_from('<Q', raw, i)[0]
+                if lo <= v < hi:
+                    out[v].append(s['va'] + i)
+        return out
+
+    def cstring(self, pe, rva):
+        b = pe.raw(rva, 256)
+        if not b:
+            return None
+        n = b.find(b'\0')
+        s = b[:n] if n >= 0 else b''
+        return s if len(s) >= 8 and all(32 <= c < 127 for c in s) else None
+
+    def slot_pairs(self):
+        """Data slots no code reference names: an 8-byte pointer that occurs once in each build's data, to a mapped
+        function or to a string the other build holds once, byte for byte. Both the slot and the string become points."""
+        qp, qb = self.qwords(self.P), self.qwords(self.B)
+        added = 0
+        text = {}
+        for v, at in qp.items():
+            if len(at) != 1 or at[0] in self.points:
+                continue
+            r = v - self.P.imagebase
+            if r < self.text_end:
+                f = self.function_of(r)
+                if f is None:
+                    continue
+                w = self.B.imagebase + self.pairs[f][1] + (r - f)
+            else:
+                s = self.cstring(self.P, r)
+                if s is None:
+                    continue
+                if not text:
+                    text['blob'] = self.B.d
+                hits = []
+                i = self.B.d.find(s + b'\0')
+                while i != -1 and len(hits) < 2:
+                    hits.append(i)
+                    i = self.B.d.find(s + b'\0', i + 1)
+                if len(hits) != 1:
+                    continue
+                sec = next((x for x in self.B.secs if x['rawptr'] <= hits[0] < x['rawptr'] + x['rawsize']), None)
+                if not sec or (self.B.d[hits[0] - 1] if hits[0] else 0) != (self.P.raw(r - 1, 1) or b'\0')[0] and self.B.d[hits[0] - 1] != 0:
+                    continue
+                w = self.B.imagebase + sec['va'] + hits[0] - sec['rawptr']
+                if r not in self.points:
+                    self.points[r] = w - self.B.imagebase
+            bat = qb.get(w, [])
+            if len(bat) == 1:
+                self.points[at[0]] = bat[0]
+                added += 1
+        self.report.append('data slots paired by a unique pointer: %d' % added)
+        return added
+
+    def data_runs(self):
+        self.points = {}
+        for tp, c in self.data_refs.items():
+            if len(c) == 1:
+                self.points[tp] = next(iter(c))
+        vp, vb = vtables(self.pdb), vtables(self.bdb)
+        byslots = collections.defaultdict(list)
+        for vt, slots in vb.items():
+            byslots[tuple(slots)].append(vt)
+        vt_pairs = 0
+        for vt, slots in vp.items():
+            mapped = []
+            for f in slots:
+                g = self.function_of(f)
+                if g is None or g != f:
+                    break
+                mapped.append(self.pairs[f][1])
+            if len(mapped) != len(slots) or len(slots) < 2:
+                continue
+            c = byslots.get(tuple(mapped), [])
+            if len(c) == 1 and self.points.get(vt, c[0]) == c[0]:
+                self.points[vt] = c[0]
+                vt_pairs += 1
+        slots = self.slot_pairs()
+        pts = sorted(self.points.items())
+        runs = []
+        for p, b in pts:
+            if runs and b - p == runs[-1][1] - runs[-1][0] and b > runs[-1][1]:
+                runs[-1][2] = p - runs[-1][0] + 1
+            else:
+                runs.append([p, b, 1])
+        # grow each run past its last point while both builds hold the same bytes (not zeros alone), up to the next point
+        keys = [p for p, _ in pts]
+        for r in runs:
+            last = r[0] + r[2] - 1
+            nxt = keys[bisect.bisect_right(keys, last)] if bisect.bisect_right(keys, last) < len(keys) else last + 0x10000
+            at, proven = last, last + 1
+            delta = r[1] - r[0]
+            if self.P.raw(last, 1) is None:                  # uninitialised data: the point's own 8 bytes
+                proven = min(last + 8, nxt)
+            else:
+                while at < nxt:
+                    n = 8 if at % 8 == 0 and at + 8 <= nxt else 1
+                    same = self.same_data(at, at + delta, n)
+                    if not same:
+                        break
+                    if self.P.raw(at, n) != b'\0' * n:
+                        proven = at + n                     # zeros extend nothing on their own
+                    at += n
+            r[2] = max(r[2], proven - r[0])
+        self.say('data: %d points (%d vtables), %d runs' % (len(pts), vt_pairs, len(runs)))
+        self.report.append('data points: %d (vtables paired by their slots: %d), data runs: %d' % (len(pts), vt_pairs, len(runs)))
+        return runs
+
+    def build(self):
+        self.align()
+        self.validate()
+        runs = self.code_runs() + self.fill_gaps()
+        runs += self.data_runs()
+        runs.append([0, 0, 0x1000])
+        runs.sort()
+        # disjoint on both sides: a run overlapping an earlier one on either side is cut or dropped
+        out = []
+        for p, b, n in runs:
+            if out and p < out[-1][0] + out[-1][2]:
+                cut = out[-1][0] + out[-1][2] - p
+                p, b, n = p + cut, b + cut, n - cut
+                if n <= 0:
+                    continue
+            out.append([p, b, n])
+        byb = sorted(out, key=lambda r: r[1])
+        keep = set()
+        prev_end = -1
+        for r in byb:
+            if r[1] >= prev_end:
+                keep.add(tuple(r))
+                prev_end = r[1] + r[2]
+        dropped = len(out) - len(keep)
+        out = [r for r in out if tuple(r) in keep]
+        self.report.append('runs dropped for overlapping on the build side: %d' % dropped)
+        self.runs = out
+        return out
+
+
+HEADER = '''#pragma once
+// GENERATED by tools/buildmap.py: do not edit. The {title} executable as a map of the pinned Steam ds.exe's RVAs
+// (image.h, docs/design/epic.md). {count} runs; pinned build {pinned}.
+#include "image.h"
+
+namespace mod::image {{
+constexpr const char* {ident}Sha256="{sha}";
+inline constexpr Run {ident}Runs[]={{
+{rows}
+}};
+inline constexpr Map {ident}Map{{"{name}",{ident}Sha256,{ident}Runs,sizeof({ident}Runs)/sizeof({ident}Runs[0])}};
+}}
+'''
+
+
+def load_runs(header):
+    return [tuple(int(x, 16) for x in m) for m in re.findall(r'\{(0x[0-9a-f]+),(0x[0-9a-f]+),(0x[0-9a-f]+)\}', open(header).read())]
+
+
+def to_build(runs, starts, rva):
+    """image.h's toBuild: the run holding rva, or the run ending exactly there; None when unmapped."""
+    i = bisect.bisect_right(starts, rva) - 1
+    if i >= 0 and rva < runs[i][0] + runs[i][2]:
+        return runs[i][1] + rva - runs[i][0]
+    if i >= 0 and rva == runs[i][0] + runs[i][2]:
+        return runs[i][1] + runs[i][2]
+    return None
+
+
+_PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*(0x[0-9a-fA-F]+)\s*,\s*\{([^{}]*)\}\s*\}')
+
+
+def check(a):
+    """Every code pin of mod/ (a {"name",0xRVA,{bytes}} entry) checked in both executables, the build's through the map;
+    and every address literal of mod/ that the map leaves out. Exit 1 when a pin that the map places differs."""
+    P, B = PE(a.pinned), PE(a.build)
+    runs = load_runs(a.check)
+    starts = [r[0] for r in runs]
+    root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
+    sys.path.insert(0, str(root))
+    from layout_audit import strip
+    pins, literals = [], collections.defaultdict(set)
+    for f in sorted(root.glob('*.[ch]*')):
+        if '_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py':
+            continue
+        text = f.read_text(errors='replace')
+        for m in _PIN.finditer(text):
+            b = [-1 if x.strip() in ('-1',) else int(x.strip(), 0) for x in m.group(3).split(',') if x.strip()]
+            pins.append((f.name, m.group(1), int(m.group(2), 16), b))
+        for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', strip(text)):
+            v = int(m.group(1), 16)
+            if 0x1000000 <= v < P.sizeimage:
+                literals[v].add(f.name)
+    bad = 0
+    counts = collections.Counter()
+    for f, name, rva, want in pins:
+        def same(pe, at, moved=False):
+            """codepins.h: a difference is accepted only as a rel32 that reaches the same place through the map."""
+            got = pe.raw(at, len(want))
+            if got is None:
+                return False
+            i = 0
+            while i < len(want):
+                if want[i] < 0 or got[i] == want[i]:
+                    i += 1
+                    continue
+                if not moved:
+                    return False
+                for k in range(max(0, i - 3), i + 1):
+                    if k + 4 > len(want) or any(w < 0 for w in want[k:k + 4]):
+                        continue
+                    up = struct.unpack('<i', bytes(want[k:k + 4]))[0]
+                    ub = struct.unpack('<i', bytes(got[k:k + 4]))[0]
+                    if any(to_build(runs, starts, rva + k + 4 + e + up) == at + k + 4 + e + ub for e in (0, 1, 2, 4)):
+                        i = k + 4
+                        break
+                else:
+                    return False
+            return True
+        if not same(P, rva):
+            counts['pinned build differs'] += 1
+            print('PINNED DIFFERS %s %s %#x' % (f, name, rva))
+            continue
+        at = to_build(runs, starts, rva)
+        if at is None:
+            counts['unmapped in the build'] += 1
+            print('unmapped  %-28s %#x %s' % (f, rva, name))
+        elif same(B, at, moved=True):
+            counts['same bytes in both builds'] += 1
+        else:
+            counts['DIFFERS in the build'] += 1
+            bad += 1
+            print('DIFFERS   %-28s %#x -> %#x %s' % (f, rva, at, name))
+    print('pins: %d; %s' % (len(pins), ', '.join('%s %d' % kv for kv in sorted(counts.items()))))
+    missing = [v for v in sorted(literals) if to_build(runs, starts, v) is None]
+    print('address literals: %d, unmapped: %d' % (len(literals), len(missing)))
+    for v in missing:
+        print('  %#x %s' % (v, ' '.join(sorted(literals[v]))))
+    return 1 if bad else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--name', required=True)
+    ap.add_argument('--title', default=None)
+    ap.add_argument('--pinned', required=True)
+    ap.add_argument('--pinned-db')
+    ap.add_argument('--build', required=True)
+    ap.add_argument('--build-db')
+    ap.add_argument('--out')
+    ap.add_argument('--report')
+    ap.add_argument('--verbose', '-v', action='store_true')
+    ap.add_argument('--check', metavar='HEADER', help='check mod/ pins and literals against HEADER instead of generating')
+    a = ap.parse_args(argv)
+    if a.check:
+        sys.exit(check(a))
+    b = Builder(a)
+    runs = b.build()
+    ident = a.name[0].upper() + a.name[1:]
+    rows = []
+    for i in range(0, len(runs), 4):
+        rows.append('    ' + ''.join('{%#x,%#x,%#x},' % tuple(r) for r in runs[i:i + 4]))
+    text = HEADER.format(title=a.title or a.name, count=len(runs), pinned=b.P.sha256[:16], ident=ident, sha=b.B.sha256,
+                         rows='\n'.join(rows), name=a.name)
+    if a.out:
+        open(a.out, 'w').write(text)
+    rep = '\n'.join(b.report) + '\nruns: %d\n' % len(runs)
+    if a.report:
+        open(a.report, 'w').write(rep)
+    print(rep, end='')
+
+
+if __name__ == '__main__':
+    main()
