@@ -15733,8 +15733,8 @@ throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md
 - Confirmed: the launcher's fire is `0x2df9460` (one caller, `0x2dfee8b` in `DSShellLauncherGameActor::vfunc_29` = the update `0x2dfec00`, which writes
   the burst counter `+0xb4` just before the call); `DSShellLauncherGameActor` vtable `0x3e032e0`, `DSAirplaneGameActor` `0x3e036f0`,
   `DSFixedGunGameActor` `0x3ea6058`. The war areas are 500 (WW1), 510 (WW2) and 520 (Vietnam).
-- Not done (research only): the launcher freeze (a detour on `0x2df9460` that does not call the original while another game runs the launcher), the
-  census and the shell prop. The pure rules are in `throwrules.h` (launcher authority by distance with a hold, Own/Frozen/Native, shells sent only from
+- The launcher freeze (a detour on `0x2df9460` that does not call the original while another game runs the launcher) is built: see "War shells:
+  the launcher freeze" below. Not done (research only): the census and the shell prop. The pure rules are in `throwrules.h` (launcher authority by distance with a hold, Own/Frozen/Native, shells sent only from
   the game that runs the launcher). Airplane bombs and fixed guns have no lever yet (the partner counts them only).
 
 **War shells: the fire's ABI and the shell list** (static, disassembly and decompile of the pinned build, 2026-12-11; nothing called in a game)
@@ -15776,6 +15776,24 @@ throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md
   cinematic prop (a stand-in carrier, as Stranded Together does) moved along the sent arc, with the trail and whistle effects of the shell
   resource the receiver's own launcher with the same locator UUID uses (newest learned when the tag is unknown), then held at the burst
   with the explosion effect for the effect's life (1.5 to 6 s).
+
+**War shells: the launcher freeze** (static, RE atlas decompile and callees of the pinned build, 2026-12-17)
+
+- Confirmed: the update `0x2dfec00` (`DSShellLauncherGameActor::vfunc_29`) returns unless the actor is active (`+0xbc` or `+0xbd`); it adds the frame
+  time to the volley timer `+0xb0` and, past the locator's `VolleyInterval` (`+0xc0`), loads the volley count `+0xb8` from `ShellsPerVolley` (`+0xc4`);
+  it adds the frame time to the shell timer `+0xb4` and, past `ShellInterval` (`+0xbc`), builds the aim (`+0xc4` 0: the target entity at `+0xc8`, its
+  place at `+0xa8` under its lock; 1: the fixed point `+0xe0..+0xf0`) and the spread, then **decrements `+0xb8` and zeroes `+0xb4` before** it calls
+  the fire `0x2df9460(actor, aim, spread)`; after the call it only ends the volley when `+0xb8` reached 0. So a fire that is not called leaves the
+  launcher's rhythm exactly as a called one. [c]
+- Confirmed: the fire's callees are the shell resource's entity factory (`res->vt[+0x88]`), the RTTI check `0x19f4770`, the entity setup
+  (`0x2383e10`, `0x235df30`, `0x234f3e0`), `rand` (`0x19051c0`) for the spawn radius, the unit's list append (`0x1904030`), the mover's `vt[+0xc0]`
+  and the transform math (`0x19c56a0`, `0x19c25c0`): no sound, effect or state of the launcher actor. Skipping it makes no shell and changes nothing
+  else (the drop whistle is the shell's own init). [callees, c]
+- Confirmed: the locator's place is its `WorldTransform` at `+0x20` (the fire reads `+0x20..+0x58`), and its `ObjectUUID` `+0x8` and `ShellResource`
+  `+0xB0` read before the fire, so the detour names the launcher (its tag) and its look without a shell (`warshell.h` `holdFire`).
+- The locator's exported launches (`ExportedLaunchVolley` `0x2df7bd0`, `ExportedLaunchStraightVolley` `0x2df7b30`, `ExportedLaunchVolleyEntity`
+  `0x2df7c50`) only set the actor's state (`0x2df7bd0`: `+0xbd` = 1, `+0xb8` from `ShellsPerVolley`, `+0xb4`, aim mode `+0xc4` = 1 and the point
+  `+0xe0..+0xf0`); the fire's one caller stays the update (`code.py callers`), so the detour is the one choke point.
 
 ### Gear looks and the BB pod light
 

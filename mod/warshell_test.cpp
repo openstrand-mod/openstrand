@@ -1,5 +1,5 @@
-// War shells (warshell.h): the fire's authoritative chain, the authority gate, the flight tracker and the observation detour's
-// pin and trampoline, all without a game.
+// War shells (warshell.h): the fire's authoritative chain, the authority gate, the flight tracker, the freeze (heard launchers,
+// its verdict, the held set and the detour's question) and the detour's pin and trampoline, all without a game.
 #include "warshell.h"
 #include "codepatch_fake.h"
 #include "codepins.h"
@@ -153,6 +153,65 @@ int main(){
         for(uint16_t i=100;i<100+Launchers::Max;++i)ls.learn(i,0x1000+i,10+i);
         CHECK(ls.size()==Launchers::Max&&ls.find(100+Launchers::Max-1)==0x1000+100+Launchers::Max-1);
         ls.clear();CHECK(ls.size()==0&&ls.find(100)==0);}
+    // The freeze: the heard launchers. A shell of tag T from player P: its first sample is where P's shells start; later samples do
+    // not move it; an older row does not take the newest sender back; another sender learns its start anew; tag 0 or source 0 is no row.
+    {   Heard h;const float a[3]={10,0,20},b[3]={50,0,80},c[3]={-5,1,2};
+        h.hear(0,8,a,true,1000);h.hear(7,0,a,true,1000);CHECK(h.rows().empty()&&!h.find(7)&&!h.find(0));
+        h.hear(7,8,a,true,1000);const auto* r=h.find(7);
+        CHECK(r&&r->source==8&&r->at[0]==10&&r->at[2]==20&&r->atFirst&&r->lastMs==1000&&h.rows().size()==1);
+        h.hear(7,8,b,false,1200);r=h.find(7);CHECK(r->at[0]==10&&r->lastMs==1200);                    // in flight: the start stays
+        h.hear(7,9,c,false,1100);r=h.find(7);CHECK(r->source==8&&r->lastMs==1200);                    // older: ignored
+        h.hear(7,9,b,false,1300);r=h.find(7);CHECK(r->source==9&&r->at[0]==50&&!r->atFirst);           // another sender: learned anew
+        h.hear(7,9,c,true,1400);r=h.find(7);CHECK(r->at[0]==-5&&r->atFirst);                           // its first sample: the start
+        h.hear(8,9,a,false,1500);CHECK(h.find(8)&&h.find(8)->at[0]==10&&!h.find(8)->atFirst&&h.rows().size()==2);
+        for(uint16_t i=100;i<100+Heard::Max;++i)h.hear(i,9,a,true,2000+i);
+        CHECK(h.rows().size()==Heard::Max&&!h.find(7)&&!h.find(8)&&h.find(100+Heard::Max-1));            // full: the longest unheard go
+        h.clear();CHECK(h.rows().empty());}
+    // The freeze's verdict: held only in a war, for a heard tag, within a minute of its last shell, with every place known, while
+    // the sender is the authority this game computes too and stands within 400 m of the launcher (the range it sends in).
+    {   HeardLauncher r;r.tag=7;r.source=8;r.lastMs=10000;
+        CHECK(holdVerdict(true,500,7,&r,10000,true,8,5,100)==Hold::Hold);
+        CHECK(holdVerdict(true,520,7,&r,10000+HeardHoldMs,true,8,5,400)==Hold::Hold);                  // the edges hold
+        CHECK(holdVerdict(true,510,7,&r,9000,true,8,5,100)==Hold::Hold);                               // a clock behind the row: fresh
+        CHECK(holdVerdict(false,500,7,&r,10000,true,8,5,100)==Hold::Off);
+        CHECK(holdVerdict(true,0,7,&r,10000,true,8,5,100)==Hold::NotWar&&holdVerdict(true,501,7,&r,10000,true,8,5,100)==Hold::NotWar);
+        CHECK(holdVerdict(true,500,0,&r,10000,true,8,5,100)==Hold::NoTag);
+        CHECK(holdVerdict(true,500,7,nullptr,10000,true,8,5,100)==Hold::NotHeard&&holdVerdict(true,500,6,&r,10000,true,8,5,100)==Hold::NotHeard);
+        CHECK(holdVerdict(true,500,7,&r,10000,true,8,8,100)==Hold::NotHeard);                          // our own shells never hold us
+        CHECK(holdVerdict(true,500,7,&r,10001+HeardHoldMs,true,8,5,100)==Hold::Stale);
+        CHECK(holdVerdict(true,500,7,&r,10000,false,8,5,100)==Hold::Unknown&&holdVerdict(true,500,7,&r,10000,true,8,0,100)==Hold::Unknown);
+        CHECK(holdVerdict(true,500,7,&r,10000,true,5,5,100)==Hold::NotSender);                         // we are its authority: we fire
+        CHECK(holdVerdict(true,500,7,&r,10000,true,9,5,100)==Hold::NotSender);                         // a third player that sends nothing
+        CHECK(holdVerdict(true,500,7,&r,10000,true,0,5,100)==Hold::NotSender);
+        CHECK(holdVerdict(true,500,7,&r,10000,true,8,5,400.5)==Hold::SenderFar&&holdVerdict(true,500,7,&r,10000,true,8,5,-1)==Hold::SenderFar);
+        CHECK(std::strcmp(holdText(Hold::Hold),"held: another player's game runs it")==0&&std::strncmp(holdText(Hold::Stale),"fires here",10)==0);
+        // With the authority rule: the sender nearer holds us; within the 40 m hold the sender keeps it; clearly nearer, we fire.
+        auto with=[&](double self,double sender){return holdVerdict(true,500,7,&r,10000,true,tr::launcherAuthority({{5,self},{8,sender}},8),5,sender);};
+        CHECK(with(300,100)==Hold::Hold&&with(100,120)==Hold::Hold&&with(50,120)==Hold::NotSender&&with(100,700)==Hold::NotSender);}
+    // The held set the detour reads: what the game thread published last, bounded, tag 0 never held.
+    {   const uint16_t tags[]={5,9};setHeld(tags,2);CHECK(heldCount()==2&&held(5)&&held(9)&&!held(6)&&!held(0));
+        setHeld(tags,1);CHECK(heldCount()==1&&held(5)&&!held(9));
+        std::vector<uint16_t> many;for(uint16_t i=1;i<=HeldMax+5;++i)many.push_back(i);
+        setHeld(many.data(),many.size());CHECK(heldCount()==HeldMax&&held(uint16_t(HeldMax))&&!held(uint16_t(HeldMax+1)));
+        setHeld(nullptr,0);CHECK(heldCount()==0&&!held(5));}
+    // The detour's question before the fire, over the byte map: the launcher's locator names its tag; a held tag is not fired and
+    // still names its shell resource (the look is learned); nothing held, another tag, or not a launcher or locator: it fires.
+    {   const uint64_t loc=base+0x14000,res=base+0x15000;
+        build(100,-20,5);uint8_t uuid[16];for(int i=0;i<16;++i)uuid[i]=uint8_t(0x10+i);
+        put<uint64_t>(mem,actor+ActorLocator,loc);put<uint64_t>(mem,loc,base+LauncherLocatorVtable);
+        for(int i=0;i<16;++i){mem[loc+LocatorUuid+i]=uuid[i];}
+        put<uint64_t>(mem,loc+LocatorShellResource,res);
+        const uint16_t tag=launcherTag(uuid);FireRead h;
+        setHeld(nullptr,0);CHECK(!holdFire(reader,base,actor,h)&&!h.held);
+        const uint16_t other=uint16_t(tag^0x55);setHeld(&other,1);CHECK(!holdFire(reader,base,actor,h));
+        setHeld(&tag,1);
+        CHECK(holdFire(reader,base,actor,h)&&h.held&&h.actor==actor&&h.locator==loc&&h.tag==tag&&h.resource==res&&!h.unit&&!h.shell&&!valid(h));
+        put<uint64_t>(mem,loc,1);CHECK(!holdFire(reader,base,actor,h));put<uint64_t>(mem,loc,base+LauncherLocatorVtable);
+        put<uint64_t>(mem,actor,1);CHECK(!holdFire(reader,base,actor,h));put<uint64_t>(mem,actor,base+LauncherActorVtable);
+        CHECK(!holdFire(reader,base,0,h));
+        // A held fire rides the same queue (the game thread learns its look), and is never a valid fire.
+        clearFires();CHECK(holdFire(reader,base,actor,h)&&offer(h));FireRead got;CHECK(take(got)&&got.held&&got.tag==tag&&!valid(got)&&!take(got));
+        setHeld(nullptr,0);}
     // The detour's queue is bounded: a full queue drops the new fire and counts it.
     {clearFires();const uint64_t lost0=firesLost();FireRead q;q.actor=1;q.unit=2;q.shell=3;q.spawn[0]=0;
      for(size_t i=0;i<FiresMax;++i)CHECK(offer(q));

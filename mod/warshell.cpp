@@ -305,6 +305,99 @@ uint64_t Launchers::find(uint16_t tag,bool* exact) const {
     if(tag)for(const auto& r:rows_)if(r.tag==tag){if(exact)*exact=true;return r.resource;}
     return latest_;
 }
+// ---- The freeze ----
+void Heard::hear(uint16_t tag,uint64_t source,const float (&pos)[3],bool first,uint64_t rxMs){
+    if(!tag||!source)return;
+    HeardLauncher* r=nullptr;
+    for(auto& x:rows_)if(x.tag==tag){r=&x;break;}
+    if(!r){
+        if(rows_.size()>=Max){
+            auto oldest=std::min_element(rows_.begin(),rows_.end(),[](const HeardLauncher& a,const HeardLauncher& b){return a.lastMs<b.lastMs;});
+            rows_.erase(oldest);}
+        rows_.push_back(HeardLauncher{});r=&rows_.back();r->tag=tag;r->source=source;r->lastMs=rxMs;
+        for(int k=0;k<3;++k){r->at[k]=pos[k];}
+        r->atFirst=first;return;}
+    if(rxMs<r->lastMs)return;   // an older shell's retained row: the newest sender stays
+    r->lastMs=rxMs;
+    if(r->source!=source){r->source=source;r->atFirst=false;}   // another player's game now sends it: its start is learned anew
+    if(first||!r->atFirst){for(int k=0;k<3;++k){r->at[k]=pos[k];}r->atFirst=first;}
+}
+const HeardLauncher* Heard::find(uint16_t tag) const {
+    if(tag)for(const auto& r:rows_)if(r.tag==tag)return &r;
+    return nullptr;
+}
+Hold holdVerdict(bool on,int area,uint16_t tag,const HeardLauncher* h,uint64_t now,bool known,uint64_t authority,uint64_t self,double senderDist){
+#ifndef MUTANT_WARSHELL_HOLD_OFF
+    if(!on)return Hold::Off;
+    if(!throwrules::warArea(area))return Hold::NotWar;
+#endif
+    if(!tag)return Hold::NoTag;
+    if(!h||h->tag!=tag||!h->source||h->source==self)return Hold::NotHeard;
+#ifndef MUTANT_WARSHELL_HOLD_STALE
+    if(now>h->lastMs&&now-h->lastMs>HeardHoldMs)return Hold::Stale;
+#endif
+    if(!known||!self)return Hold::Unknown;
+#ifndef MUTANT_WARSHELL_HOLD_SENDER
+    if(authority!=h->source)return Hold::NotSender;
+#else
+    if(authority==self)return Hold::NotSender;   // the mutant holds for any other authority, even one that sends nothing
+#endif
+#ifndef MUTANT_WARSHELL_HOLD_RANGE
+    if(!(senderDist>=0)||senderDist>throwrules::ShellSendM)return Hold::SenderFar;
+#endif
+    return Hold::Hold;
+}
+const char* holdText(Hold h){
+    switch(h){
+        case Hold::Hold:return "held: another player's game runs it";
+        case Hold::Fire:return "fires here";
+        case Hold::Off:return "fires here: war_shells_freeze is off";
+        case Hold::NotWar:return "fires here: not a war section";
+        case Hold::NoTag:return "fires here: no launcher tag";
+        case Hold::NotHeard:return "fires here: no other player's shell heard";
+        case Hold::Stale:return "fires here: no shell heard for a minute";
+        case Hold::Unknown:return "fires here: a player's place is not known";
+        case Hold::NotSender:return "fires here: the sender is not its authority here";
+        default:return "fires here: the sender is over 400 m from it";
+    }
+}
+namespace {
+std::array<std::atomic<uint16_t>,HeldMax> held_{};
+std::atomic<unsigned> heldN_{0};
+}
+void setHeld(const uint16_t* tags,size_t n){
+    if(n>HeldMax)n=HeldMax;
+    // Shrink first, then write, then grow: a reader sees old tags, new tags or fewer, never a slot beyond what was written.
+    heldN_.store(std::min<unsigned>(heldN_.load(std::memory_order_relaxed),unsigned(n)),std::memory_order_release);
+    for(size_t i=0;i<n;++i)held_[i].store(tags[i],std::memory_order_relaxed);
+    heldN_.store(unsigned(n),std::memory_order_release);
+}
+bool held(uint16_t tag){
+    if(!tag)return false;
+    const unsigned n=heldN_.load(std::memory_order_acquire);
+    for(unsigned i=0;i<n&&i<HeldMax;++i)if(held_[i].load(std::memory_order_relaxed)==tag)return true;
+    return false;
+}
+size_t heldCount(){return heldN_.load(std::memory_order_acquire);}
+bool holdFire(const Reader& read,mod::ImageBase base,uint64_t actor,FireRead& out){
+    out=FireRead{};
+    uint64_t vt=0,loc=0;
+    if(!actor||!read(actor,&vt,8)||vt!=base+LauncherActorVtable)return false;
+    if(!read(actor+ActorLocator,&loc,8)||!loc||!read(loc,&vt,8))return false;
+#ifndef MUTANT_WARSHELL_HOLD_LOCATOR
+    if(vt!=base+LauncherLocatorVtable)return false;
+#endif
+    uint8_t uuid[16];
+    if(!read(loc+LocatorUuid,uuid,sizeof uuid))return false;
+    const uint16_t tag=launcherTag(uuid);
+#ifndef MUTANT_WARSHELL_HOLD_TAG
+    if(!held(tag))return false;
+#endif
+    uint64_t res=0;
+    if(read(loc+LocatorShellResource,&res,8))out.resource=res;
+    out.actor=actor;out.locator=loc;out.tag=tag;out.held=true;
+    return true;
+}
 const codepins::Table& effectPins(){
     // mov [rsp+0x18],rbx ; mov [rsp+0x20],rsi ; push rdi ; sub rsp,0x40 ; mov rax,[rip+cookie] ; xor rax,rsp ; mov [rsp+0x30],rax ;
     // mov rsi,rcx ; mov rbx,rdx ; lea rcx,[rsp+0x20] ; call 0x1920cf0
@@ -328,10 +421,15 @@ std::atomic<discovery::Sampler*> reader_{nullptr};mod::ImageBase image_{};uint64
 codepatch::Group group_("warshells");
 using FireFn=void(*)(void*,double*,float*);
 void hook(void* actor,double* target,float* spread){
-    // The game's own behaviour first: the shell it makes and places exists only after the original returns. The hook never
+    // The freeze first: a launcher whose tag is held (another player's game runs it and its shells are drawn here) is not fired.
+    // The update already counted the shell and restarted its interval, so skipping the call only means no shell is made.
+    auto* r=reader_.load(std::memory_order_acquire);
+    if(r&&heldCount()){
+        FireRead h;
+        if(holdFire([&](uint64_t at,void* p,size_t n){return r->read(at,p,n);},image_,reinterpret_cast<uint64_t>(actor),h)){offer(h);return;}}
+    // Otherwise the game's own behaviour: the shell it makes and places exists only after the original returns. The hook never
     // changes the call, its arguments or its result.
     reinterpret_cast<FireFn>(trampoline_)(actor,target,spread);
-    auto* r=reader_.load(std::memory_order_acquire);
     if(!r)return;
     FireRead f;
     const auto why=readFire([&](uint64_t at,void* p,size_t n){return r->read(at,p,n);},image_,reinterpret_cast<uint64_t>(actor),f);
@@ -348,7 +446,7 @@ bool install(discovery::Sampler& s,std::string& why){
     trampoline_=entry;hooked_.store(true);return true;
 }
 bool installed(){return hooked_.load();}
-void uninstall(){if(!hooked_.exchange(false))return;std::string why;group_.restore(why);reader_.store(nullptr,std::memory_order_release);}   // the trampoline stays: a call may still be in it, and then finds no reader
+void uninstall(){setHeld(nullptr,0);if(!hooked_.exchange(false))return;std::string why;group_.restore(why);reader_.store(nullptr,std::memory_order_release);}   // the trampoline stays: a call may still be in it, and then finds no reader
 #else
 std::function<uint64_t(uint64_t,uint64_t)> nativeEffect(discovery::Sampler&){throw std::runtime_error("war shell effects need the game");}
 bool install(discovery::Sampler&,std::string& why){why="war shells need the game";return false;}
