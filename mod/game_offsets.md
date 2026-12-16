@@ -16099,6 +16099,24 @@ offset of its own from its helper (the baby on the pod's helper, 159 mm) gets th
 pod's helper, 320 mm from the porter's own; with the offset as it is, 0 mm. The same negation on a Sam double would put its
 baby outside the pod the same way (not changed here; see docs/design/character-choice.md stage 7).
 
+### A helper's world matrix, and the baby's copy on a Sam double (2026-12-16)
+
+**Evidence:** static, the RE atlas (`code.py c`) on build 13300582; live with the kit's pose reader (`looks_read.py PID pose`),
+two copies. Code: `gear.h` `samLocal`.
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x22dfe40 | a plain `AttachToHelperMover` asks its parent for a transform provider (`MsgGetEntityTransformProvider`) | confirmed (decompiled) |
+| 0x23ab140 -> 0x23a5c40 | `SkinnedModel` answers it: the helper's hash is looked up as for `MsgGetOrientationHelper` (art parts first, then the joint names with an identity matrix), and a closure keeps the joint index and the helper's matrix | confirmed (decompiled) |
+| 0x239ff10 | the closure: the joint's model matrix of the current pose, times the entity's world (0x195df70), with the helper's matrix in front: **helper world = H x J x E** (rows) | confirmed (decompiled) |
+
+With the mover's update (0x23a7450) a plain mover's piece is **L x H x J x E**: its local matrix is in the helper's frame,
+translation included, and nothing turns its sign. The porter's pod hangs on `HLP_Bbp` with an identity local matrix, so the
+pod's frame is the helper's, and the baby's offset in the pod's frame (`helperOffset`) is the copy's local matrix as it is.
+Live: the porter's baby read -1, -19, -160 mm in its pod's frame with the pod's rotation, in both games; the copy's baby, given
+that offset unchanged, read the same within 1 mm. gear.h gave it `gameLocal`'s negation until 2026-12-16 (the BB outside the
+pod on other players' Sams).
+
 ## Self view: hiding the own Sam (from Stranded Together)
 
 **Evidence:** the mechanism is Stranded Together's (TrollTaylor/stranded-together@781ee2a, `native/mod/real_body.cpp` self tick,

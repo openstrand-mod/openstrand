@@ -652,6 +652,8 @@ Each stage names one live check and what the games must show.
   that offset as it is; gear.h gives a Sam double's copy the negated one (`gameLocal`), which on a character body put the
   baby 160 mm on the wrong side of the pod's helper. A Sam double's baby is likely mirrored the same way, which would
   explain the BB seen floating outside the pod on other players' Sams; not changed here (it needs its own live check).
+  Done 2026-12-16 for Sam doubles (`samLocal`, the offset as it is): read live, the copy's baby stood within 1 mm of where the
+  porter's stands in its pod, in both games; see VERIFICATION.md, "Other players' Sams: the baby in the pod".
 - **8 Looks, hood, head cover, exo carrier (3 days).** `mod/looks.*` suit colour and exos tint on bodies that wear the porter
   suit (`porter_suit` ids 1, 2, 15, 16, 23, 46, 52, 53), the rain hood only on those, `cover` rows (porter, guard, security,
   Demens, soldiers, Die-Hardman, Higgs hide Sam's cap and glasses), the exoskeleton on a body with its own skeleton through a
