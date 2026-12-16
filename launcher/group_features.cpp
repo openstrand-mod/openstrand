@@ -69,7 +69,7 @@ std::string keyUse(unsigned vk,unsigned own) {
     struct Use {unsigned vk;const char* what;};
     static const Use uses[]={
         {0x70,"the guide"},{0x71,"marking a bug"},{0x72,"the test-mode switches"},{0x75,"Strandbox"},{0x76,"the debug menu and the job board"},
-        {0x77,"the game's own key bindings"},{0x78,"the story catch-up of a two-player lobby"},{0x42,"pings"},{0x4c,"likes"},{0x50,"the server page"},{0x58,"quick chat"},
+        {0x77,"the game's own key bindings"},{0x78,"giving back put-aside cargo"},{0x42,"pings"},{0x4c,"likes"},{0x50,"the server page"},{0x58,"quick chat"},
         {0x59,"text chat"},{0x4e,"giving blood"},{0x48,"handing over, loading and carrying cargo"},{0x4f,"the player list"},{0x4a,"riding along"},
         {0x4b,"recording a route"},{0x55,"test mode's material crates"}};
     for(auto& u:uses)if(u.vk==vk)return u.what;
@@ -87,7 +87,7 @@ bool routeKeyUsable(unsigned vk,unsigned handoverKey) {
 bool handoverKeyUsable(unsigned vk,unsigned routeKey,bool testMode) {
     if(!vk||vk>0xfe)return false;
 #ifndef MUTANT_CHOICES_HANDOVER_KEY_ANY
-    if(vk==0x4a||vk==0x78||vk==routeKey||mod::testKeyRefused(vk))return false;   // J riding along, F9 catch-up, the route key, the mod's reserved keys
+    if(vk==0x4a||vk==0x78||vk==routeKey||mod::testKeyRefused(vk))return false;   // J riding along, F9 put-aside cargo back, the route key, the mod's reserved keys
     return !(testMode&&vk==mod::TestMaterialsKey);
 #else
     (void)routeKey;(void)testMode;return true;

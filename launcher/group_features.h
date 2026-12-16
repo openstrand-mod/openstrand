@@ -64,9 +64,9 @@ std::string keyName(unsigned vk);                                // the name par
 // choice's own default, which is not a conflict.
 std::string keyUse(unsigned vk,unsigned own);
 // The route key is written only when the mod would accept it beside its other keys: not F2 (the bug mark), J (riding
-// along), F9 (the catch-up key) and, when cargo hand-over is on, its key (`handoverKey`; 0: hand-over is off).
+// along), F9 (gives put-aside cargo back) and, when cargo hand-over is on, its key (`handoverKey`; 0: hand-over is off).
 bool routeKeyUsable(unsigned vk,unsigned handoverKey);
-// The hand-over key is written only when the mod would accept it: not J (riding along), F9 (the catch-up key), a key the
+// The hand-over key is written only when the mod would accept it: not J (riding along), F9 (gives put-aside cargo back), a key the
 // mod or the game reserves (the mod's own refusal list), the key of test mode's material crates while test mode is on, and
 // not the route key the mod will get (`routeKey`).
 bool handoverKeyUsable(unsigned vk,unsigned routeKey,bool testMode);

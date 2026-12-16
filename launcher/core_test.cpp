@@ -1073,7 +1073,7 @@ int main(int argc,char** argv) {
         for(auto& o:launcher::keyOptions()){require_exit_msg(launcher::parseKey(o.name,0)==o.vk&&launcher::keyName(o.vk)==o.name&&o.vk>0&&o.vk<0xff,std::string("a key round trips: ")+o.name);
             require_exit_msg(o.vk!=0x1b&&o.vk>6&&!(o.vk>=0x10&&o.vk<=0x12)&&!(o.vk>=0xa0&&o.vk<=0xa5),std::string("no mouse button, modifier or Esc: ")+o.name);}
         require_exit_msg(launcher::keyName(0)=="off"&&launcher::keyName(0x01)=="off","off is 0");
-        require_exit_msg(launcher::keyUse(0x48,0).find("hand")!=std::string::npos&&launcher::keyUse(0x4b,0x4b).empty()&&!launcher::keyUse(0x4b,0).empty()&&launcher::keyUse(0x51,0).empty()&&launcher::keyUse(0,0).empty(),"a key the mod uses is named, its own default is not a conflict");
+        require_exit_msg(launcher::keyUse(0x48,0).find("hand")!=std::string::npos&&launcher::keyUse(0x4b,0x4b).empty()&&!launcher::keyUse(0x4b,0).empty()&&launcher::keyUse(0x51,0).empty()&&launcher::keyUse(0,0).empty()&&launcher::keyUse(0x78,0)=="giving back put-aside cargo","a key the mod uses is named (F9 by what it does now, not the retired lobby), its own default is not a conflict");
         for(unsigned vk:{0x71u,0x4au,0x78u})require_exit_msg(!launcher::routeKeyUsable(vk,0)&&!launcher::routeKeyUsable(vk,0x48),"the mod refuses this route key");
         require_exit_msg(launcher::routeKeyUsable(0x48,0)&&!launcher::routeKeyUsable(0x48,0x48)&&launcher::routeKeyUsable(0x77,0x48)&&!launcher::routeKeyUsable(0,0)&&launcher::routeKeyUsable(0x48,0x47)&&!launcher::routeKeyUsable(0x47,0x47),"the hand-over key is refused as the route key only with cargo hand-over; off is never written");
         for(auto group:{Group::None,Group::Host}){
