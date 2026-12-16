@@ -161,6 +161,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
      if(!k.empty()&&k.size()<=64&&k.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos)c.myCharacter=k;}
     {auto j=strand::iniGet(ini,"launcher","joiner_cargo");if(j=="host"||j=="order"||j=="merge")c.joinerCargo=j;}   // anything else asks
     c.showCharacters=strand::iniGet(ini,"launcher","show_characters")!="0";   // on by default: absent is on
+    c.selfCharacter=strand::iniGet(ini,"launcher","self_character")!="0";     // on by default: absent is on
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
     if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
     auto key=[&](const char* k,unsigned fallback,bool allowOff){auto v=strand::iniGet(ini,"launcher",k);auto n=parseKey(v,fallback);return n==0&&!allowOff?fallback:n;};
@@ -180,7 +181,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
-    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});
+    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});pairs.push_back({"self_character",b(c.selfCharacter)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
@@ -232,6 +233,9 @@ std::string characterConfig(const Session& s) {
         json+=",\"my_character\":\""+pick.key+"\"";
     if(!s.serverCharacters.empty())json+=",\"characters\":\""+s.serverCharacters+"\"";
     if(!s.choices.showCharacters)json+=",\"show_characters\":false";
+#ifndef MUTANT_LAUNCHER_SELF_CHARACTER_DROPPED
+    if(!s.choices.selfCharacter)json+=",\"self_character\":false";
+#endif
     return json;
 }
 std::string ownLookConfig(const Session& s) {

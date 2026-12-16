@@ -49,6 +49,15 @@ def shown_pattern(copies=2):
     """The log line of a game that shows every other copy's body: SHOWN for two copies, `near 2 ...` for three."""
     n = copies - 1
     return f'OTHERS near {n} connected {n} bodies made {n} shown {n}'
+def all_shown(text, copies=2):
+    """TEXT (a game's mod log) shows every other copy: shown_pattern, or a player drawn as their chosen character (their
+    Sam body hidden, `CHARACTER wanted .. shown K`) making up the Sam bodies that are not shown."""
+    if re.search(shown_pattern(copies), text):
+        return True
+    n = copies - 1
+    sams = re.findall(rf'^OTHERS near {n} connected {n} bodies made {n} shown (\d+)', text, re.M)
+    chars = re.findall(r'^CHARACTER wanted \d+ budget \d+ bodies \d+ shown (\d+)', text, re.M)
+    return bool(sams and chars) and int(sams[-1]) + int(chars[-1]) >= n
 # Report keys a resumed run (--from) never takes from the last report: they describe that run, not the scenario.
 RUN_KEYS = {'tag', 'pass', 'live_verified', 'seconds', 'error', 'ending', 'warm', 'stages', 'failed_stage', 'soft_failures',
             'resumed_from', 'log_marks', 'warnings'}
@@ -415,7 +424,7 @@ class Live:
             for slot, text in zip(slots, loaded):
                 self.require(f'in_world_s{slot}', 'AUTO in game' in text)
         if getattr(self, 'wait_shown', True):   # trio up --no-shown: a save that starts in a cutscene shows nobody until it ends
-            self.require('both_shown', until(lambda: all(re.search(shown_pattern(len(self.slots)), self.log(s)) for s in self.slots), 90))
+            self.require('both_shown', until(lambda: all(all_shown(self.log(s), len(self.slots)) for s in self.slots), 90))
 
     def pictures(self, name):
         """A picture of each launched game's screen (for the record, never judged), and its UI line from the log."""

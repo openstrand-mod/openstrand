@@ -78,7 +78,11 @@ is captured in the window, the item is a skip naming that proof; the smoke does 
 player emitted must be replayed through the game's own request. A replayed line must be one of the other player's own
 `subtitle` events in that copy's view (never a synthesized or locally played line), its text must match, and it must
 appear once. The run still passes no judgment on a scene both games play locally (the relay suppresses that duplicate);
-no native line in the window is a documented skip naming the missing proof.
+no native line in the window is a documented skip naming the missing proof. To make a line only one game plays, s0 first
+plays `SETTINGMATCH_SUBTITLE_PAD` (pad.script lines separated by `;`, default `key C 3000`: Sam sits down to rest and
+says a line; empty sends nothing). Once a line is replayed the smoke keeps a picture of both games (`subshown`), waits up
+to 25 s for the replaying game's `SUBRELAY NAME removed a line` (the sender's remove) or `SUBRELAY took down a line whose
+remove never came` line, requires it (`subtitle_taken_down_sN`) and keeps a second picture (`subgone`).
 
 No gameplay mutation by the feature is checked as: the difficulty and its whole read source (forced flag/value or profile
 byte) unchanged before and after the observation (after any optional UI or native New Game staging completes), no
@@ -131,6 +135,7 @@ SUB_ON = re.compile(r'^SUBRELAY on: (?P<what>.*)$', re.M)
 SUB_UNAVAILABLE = re.compile(r'^SUBRELAY unavailable: ?(?P<why>.*)$', re.M)
 SUB_WOULD = re.compile(r'^SUBRELAY would show \(subtitle_relay_apply is off\): (?P<text>.*)$', re.M)
 SUB_SHOWN = re.compile(r'^SUBRELAY (?P<who>.+?) shown: (?P<text>.*)$', re.M)
+SUB_GONE = re.compile(r'^SUBRELAY (?:.+? removed a line|took down a line whose remove never came)$', re.M)
 
 
 def parse_baseline(text):
@@ -214,7 +219,12 @@ def settings(env=os.environ):
                                    ('STAGE_STEP_S', stage_step_s, 3, 120), ('STAGE_SCAN_MAX', stage_scan_max, 4, 32)):
         if not low <= value <= high:
             raise ValueError(f'SETTINGMATCH_{name} must be {low}..{high}')
-    return dict(mode=mode, subtitle=sub_mode, baseline=baseline, expected=expected,
+    # playback: a pad script the sender (s0) plays to make its own Sam speak (default: hold C, Sam sits down to rest and
+    # says a line with a subtitle); empty sends nothing and waits for whatever the save plays.
+    sub_pad = [line.strip() for line in str(env.get('SETTINGMATCH_SUBTITLE_PAD', 'key C 3000')).split(';') if line.strip()]
+    if any(not re.fullmatch(r'[A-Za-z0-9 +._-]{1,60}', line) for line in sub_pad):
+        raise ValueError('SETTINGMATCH_SUBTITLE_PAD: pad.script lines separated by ;')
+    return dict(mode=mode, subtitle=sub_mode, sub_pad=sub_pad, baseline=baseline, expected=expected,
                 stage=stage, stage_slot=stage_slot, stage_target=stage_target, stage_route=stage_route,
                 stage_horizontal=stage_horizontal, newgame_targets=newgame_targets,
                 stage_step_s=stage_step_s, stage_scan_max=stage_scan_max,
@@ -527,6 +537,21 @@ def run():
         for slot in (0, 1):
             pump(slot)
         return texts[0], texts[1]
+
+    def slot_pictures(name):
+        """A picture of each copy under its own name (NAME-sN): the copies share one tag prefix, so one name would keep
+        only the last copy's picture."""
+        out = {}
+        for slot in (0, 1):
+            try:
+                out[f's{slot}'] = live.ds(slot, 'shot', f'{name}-s{slot}')[-200:]
+            except Exception as error:
+                out[f's{slot}'] = 'no picture: ' + str(error)[-160:]
+        return out
+
+    def wait_log_any(predicate, seconds):
+        """Until PREDICATE holds for either copy's log (both pumped), bounded."""
+        return until(lambda: (both_texts(), any(predicate(texts[slot]) for slot in (0, 1)))[-1], seconds, .5)
 
     def evidence():
         return dict(
@@ -1673,11 +1698,24 @@ def run():
                     live.check(f'subrelay_on_s{slot}', ready[slot]['kind'] == 'on')
                     live.check(f'subrelay_apply_on_s{slot}', subrelay_apply_on(ready[slot]))
 
+                if s['sub_pad']:   # the sender's own Sam speaks: only s0 plays the line, s1 must show it from the relay
+                    report['subtitle_pad'] = dict(slot=0, lines=s['sub_pad'], result=live.pad_done(0, s['sub_pad'], timeout=60)[-200:])
+
                 def playing():
                     both_texts()
                     read_views()
                     return any(shown_lines(texts[slot]) for slot in (0, 1))
-                until(playing, s['subtitle_wait_s'], .5)
+                if until(playing, s['subtitle_wait_s'], .5):
+                    # A picture of the receiver while the relayed line is up, then once its sender removed it (or the
+                    # mod took it down): the line in the game's own subtitles, then gone. Judged by eye, never by a check.
+                    report['subtitle_pictures'] = dict(shown=slot_pictures('subshown'))
+                    taken = wait_log_any(lambda text: SUB_GONE.search(text) is not None, 25)
+                    report['subtitle_pictures']['gone'] = slot_pictures('subgone')
+                    report['subtitle_taken_down'] = {f's{slot}': SUB_GONE.findall(texts[slot])[-4:] for slot in (0, 1)}
+                    for slot in (0, 1):
+                        if shown_lines(texts[slot]):
+                            live.check(f'subtitle_taken_down_s{slot}', bool(SUB_GONE.search(texts[slot])))
+                    report['subtitle_taken_down_in_s'] = bool(taken)
                 both_texts()
                 views = read_views()
                 shown = {slot: shown_lines(texts[slot]) for slot in (0, 1)}
@@ -1706,9 +1744,14 @@ def run():
                               'Drive an existing native cutscene/talk, then rerun; no replay is claimed here')
                 else:
                     live.check('subtitle_relayed_to_server', total_events > 0)
+                    # The admission seen while the line was up (the sender's remove ends the show event on the server
+                    # within seconds, so the last view no longer carries it), as the observe mode judges it.
+                    admission = {slot: (captured_sub_admission[slot] if captured_sub_admission[slot] is not None
+                                        else subtitle_admission(views[slot], s['fresh_s'])) for slot in (0, 1)}
+                    report['subtitle_evidence']['admission'] = {f's{slot}': admission[slot] for slot in (0, 1)}
                     for slot in (0, 1):
                         if events[slot]:
-                            live.check(f'subtitle_event_admitted_s{slot}', subtitle_admission(views[slot], s['fresh_s'])['ok'])
+                            live.check(f'subtitle_event_admitted_s{slot}', admission[slot]['ok'])
                         else:
                             live.skip(f'subtitle_event_admitted_s{slot}',
                                       f's{peer[slot]} emitted no native subtitle in the bounded window; only the emitting '

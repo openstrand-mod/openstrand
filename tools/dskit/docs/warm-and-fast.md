@@ -54,7 +54,8 @@ baseline, the server arguments and the config each slot got (`deltas`: what the 
 - What the session serves: `--for NAME,..` asks each smoke (its `setup()` run with `DSKIT_WARM_PROBE`: it writes its
   baseline, server arguments, rankings and config changes and exits before anything is started), merged; conflicts are
   refused. `--config-features KEY,..`, `--config JSON`, `--baseline 'ARGS'`, `--server-args 'ARGS'` and `--rankings` add or
-  override. The server runs on 47945 (relay 47946) with key `warmwuTAG`; the games' tag is `wuTAGa` (`b`, `c`.. after each
+  override; `--config-s0 JSON` and `--config-s1 JSON` set keys for one copy only, over `--config` (for example the self view
+  on in s0 and off in s1). The server runs on 47945 (relay 47946) with key `warmwuTAG`; the games' tag is `wuTAGa` (`b`, `c`.. after each
   relaunch).
 - The mod reads `mod.json` once, at launch: there is no runtime config path. A smoke whose `configure()` sets a key or value
   the session's games lack, or that wants another baseline, server arguments or rankings, is refused before it touches

@@ -364,6 +364,9 @@ int main(int argc,char** argv) {
            c.serverCharacters="sam";require_exit_msg(!has(c,"my_character")&&has(c,"\"characters\":\"sam\""),"the server's sam: nobody changes");
            c.serverCharacters.clear();c.choices.showCharacters=false;require_exit_msg(has(c,",\"show_characters\":false"),"Show characters off is written");
            c.choices.showCharacters=true;require_exit_msg(!has(c,"show_characters"),"on is the mod's default: nothing is written");
+           require_exit_msg(!has(c,"self_character"),"See myself as my character on is the mod's default: nothing is written");
+           c.choices.selfCharacter=false;require_exit_msg(has(c,",\"self_character\":false"),"See myself as my character off is written");
+           c.choices.selfCharacter=true;
            {launcher::Session solo;solo.choices.myCharacter="fragile";require_exit_msg(!launcher::config(solo).empty()&&launcher::config(solo).find("my_character")==std::string::npos,"outside group play nothing is written");}
            // the words when a pick is not kept
            require_exit_msg(launcher::resolveCharacter("sam","").note.empty()&&launcher::resolveCharacter("","sam").key=="sam","Sam: no note");
@@ -806,7 +809,8 @@ int main(int argc,char** argv) {
                 require_exit_msg(g.orderGateApply==token&&g.orderHideApply==token&&g.storyLead=="each","the order gate is ready with the token but leads nobody until the player or the host chooses, and the order list follows the group");
                 require_exit_msg(g.groupEnemyRestrain==token&&g.groupEnemyPerceiveApply==token&&g.groupEnemyPerceivePickApply==token,"tie-ups count and enemies notice everyone, where the MULEs react to every Sam");
                 require_exit_msg(g.vehicleDriveApply==token&&g.parkedVehicles==token,"the others' vehicles are real ones, with the parked vehicles");
-                require_exit_msg(!g.storyFactsApply&&!g.subtitleRelayApply&&!g.titleFlowApply,"what no live run has proven stays off");
+                require_exit_msg(g.storyFactsApply==g.storyFacts&&g.subtitleRelayApply==g.subtitleRelay&&(!token||(g.storyFactsApply&&g.subtitleRelayApply)),"the group's story facts are set and its subtitles shown, with the mirror and the relay (proven live 2026-12-16)");
+                require_exit_msg(!g.titleFlow&&!g.titleFlowApply,"the launcher writes no title flow; its gate (on with title_flow) stays out of group play");
                 require_exit_msg(g.groupEnemyNativeDamage==token&&g.groupCorpseApply&&g.groupBaggageGateApply&&g.warShells,
                                  "the MULEs' native hit path (with their authority), the corpse hide, the baggage gate and the war shells, proven live 2026-12-16, are on by the mod's defaults");
                 d.choices.enemyAuthority=false;d.choices.parkedVehicles=false;g=mod::parseConfig(launcher::config(d));

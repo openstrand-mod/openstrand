@@ -386,15 +386,40 @@ and the root rule.
 5. Far bodies get the same shadow and cloth reduction as Sam bodies (`bodylod` works on any entity: the shadow call and the
    skinned model's cloth multiplier).
 
-### 3.8 The self view (later stage, own setting)
+### 3.8 The self view (stage 9, own setting)
 
-`self_character` (default **off**, launcher: "See myself as my character"): the local player also sees themselves as their chosen
-character. It is built last because it is the part that went wrong most for the partner: the local Sam is hidden through the
-mesh controller's global part mask (reason 63; `0x26B4D80`/`0x26D9120`, checked as roles), the body is placed on Sam's world
-every frame (`follow`), posed from Sam's own capture of the frame before, and Sam's gear is left drawing on his invisible
-skeleton; it must show Sam in the private room, the clothes change, loads, cutscenes and on ladders; its body must spawn with
-collision off and a throw guard must watch Sam's motion (their `self_throw_rules.hpp`). It needs the hood, cover, cargo-menu
-and exo work of stages 7 and 8 to look right. Planned as stage 9, not estimated in detail.
+**Status: built (2026-12-16), partly checked live.** `self_character` (default **on**, launcher: "See myself as my character",
+Me group, under Show other players as their characters): a player who picked a character other than Sam also sees themself as
+it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinned game side) and
+[`mod/mod_runtime_selfview.cpp`](../../mod/mod_runtime_selfview.cpp) (the tick after the other players' bodies).
+
+- **Hiding Sam.** The local Sam stays the player; only his own meshes are hidden, through bit 63 of the mesh controller's
+  part-0 word (`DSPlayerEntity + 0xA60`, word `+0x348`), which SetPartVisible (`0x26B4D80`) never writes and ApplyMeshControl
+  (`0x26D9120`, test at `0x26D91EF`) reads as a global condition. Checked as roles in the atlas
+  ([game_offsets.md](../../mod/game_offsets.md#self-view-hiding-the-own-sam-from-stranded-together)). Sam's gear is not part of
+  his model and keeps drawing on his skeleton. Every write checks the porter's vtable, the controller's back pointer and the
+  memory, and uses an interlocked operation.
+- **The body.** A second `charbody` Bodies (one slot) makes the own pick 60 m under Sam with its collision off and checked,
+  keeps it there, visible, while `charpose` latches and fits it, then places it on Sam every tick. Its pose is Sam's own pose
+  record of the frame before, published on the board the animate hook reads (the hook is now installed by its first caller,
+  so this works in solo play too).
+- **Order.** The bit goes on only after the body stands in (live, on Sam, a hook write since its registration and writes
+  within 250 ms); it is cleared first whenever the body stops standing in; a bit found with no body is cleared (the partner's
+  repair of a lost clear).
+- **Plain Sam.** In a load (`Loading`, `AreaChanging`, `FastTravel`, `WaitCloseLoadingScreen`, `Setup`,
+  `DirectIntoPrivateRoom`), the private room, a cutscene (`Cutscene`, `Movie`, `InGameCutscene`, `InGameActing`, the knot
+  space, Heartman's room, the onsen, the staff roll) and a game over the body is taken away and made again after charbody's
+  quiet time; while the game changes his clothes (the streaming component busy), hides him itself, or the game state does
+  not read, it is only hidden. After each, a hold of 1 s (0.5 s after the clothes change) so a camera cut never flashes it.
+  The pause menus and Photo Mode keep the last decision. The game's own stopping-event test is not used: it also holds for
+  the weapon wheel, a radio call and terminals, where the body simply stays on Sam. Vehicles, ladders and ropes keep the body.
+- **Throw guard.** Sam's position is judged in 1 s windows while the body stands in (shake, drag, lift; the partner's
+  thresholds); riding, his capsule out of the world, a teleport or a frozen tick make a window not judged. Two bad windows
+  take the body away for this world, a second trip for the session; the log says `SELFVIEW Sam is being thrown`.
+- **Cargo menu figure.** Stays Sam: it is a separate entity in the subspace (the partner's section 15 shows it as their
+  figure route); not built here.
+- **Stage 7's seam.** `Runtime::selfBodyOf()` is the self body's entity while it stands in, else 0; gear fitted to the
+  character goes after the body is placed and posed in `tickSelfView` (comment at its end).
 
 ### 3.9 Settings
 
@@ -418,10 +443,10 @@ the numbers is a refusal.
 | `character_force_ms` | mod config | 100 | forced model update when the game has not updated the body this long |
 | `character_latch_frames` | mod config | 10 | frames of the body's own pose latched as its bind pose |
 | `character_hide_s` | mod config | 30 | a hidden player's character body is removed after this long |
-| `self_character` | launcher (stage 9) | off | see yourself as your character |
+| `self_character` | launcher (Me group, stage 9) | on | see yourself as your character (3.8) |
 | `character_gear`, `character_looks` | mod config (stages 7, 8) | on | gear and look copies on character bodies |
 
-The launcher shows only the first three; the rest are mod config for people who tune. The server's policy text for the rule
+The launcher shows the first three and `self_character`; the rest are mod config for people who tune. The server's policy text for the rule
 (`world/api.cpp`) reads: "Characters: players may appear as any offered character." / "Characters: players may appear as
 Sam, Fragile (porter suit) and Porter." / "Characters: everybody appears as Sam." / "Characters: players may appear as: ...".
 
@@ -602,17 +627,44 @@ Each stage names one live check and what the games must show.
 
 ### Stages 7 to 9 (later, outlined)
 
-- **7 Gear on character bodies (4 days).** `mod/gear.*` copies attach to the character body (backpack, pouches, weapons on the
-  backpack, hip crate, the BB pod). The partner places each gear entity on the body's joints in its animate hook with a pose
-  relative to a joint (their sections 12, 13, 26, 39); ours attaches copies with the game's attach call and a helper name,
-  which may not exist on a cutscene actor (unknown). Files: `mod/gear.*`, `mod/charbody.*`, a fit column. Live check:
-  A as Die-Hardman with a loaded backpack; B sees the backpack on the body's back moving with it.
+- **7 Gear on character bodies (4 days). Built 2026-12-16, verified live (two copies on one PC).** `mod/gear.*` copies
+  attach to the character body (backpack with its cases, pouches, weapons on the backpack, hip crate, the BB pod). The
+  partner places each gear entity on the body's joints in its animate hook with a pose relative to a joint (their sections
+  12, 13, 26, 39). Ours lets the game do it (`mod/chargear.*`, [game_offsets.md](../../mod/game_offsets.md) "Helpers on a
+  character body"): the game's helper lookup falls back to a skeleton joint of that name, so each copy is attached to the
+  joint Sam's helper is on, by the joint's name, with Sam's helper matrix as its local matrix; the body's own helper of the
+  same name on the same joint wins; a helper the porter's model does not place on a joint of its skeleton (the cuff) is
+  measured from this porter's own piece on its nearest joint. The copies follow the body that is shown (none while a
+  character body is being made), come off a character body before its entity goes, and the carried cases go with it. A
+  fit column (`characters::gearFitFor`, the child 0.75) scales Sam's offsets. Config `character_gear` (default on); lab line
+  `GEARFIT` (with `puppet_probe`), and `dskit chartour` records it per body.
+  Live check (2026-12-16, the other player as Die-Hardman and as Fragile with a loaded backpack): every piece on its joint
+  (backpack with ten cases, hip racks, pod with the baby, ammo pouch, the cuff measured onto the right hand), each copy 0 mm
+  from where the same piece stands on that joint of the watching game's porter while standing, moving with the body while
+  it walked; pick switches (Die-Hardman, Fragile, Sam) and a terminal event on the watching game (body away and back) moved
+  the copies without a fault. Open: the child's fit and a body with helpers of its own were not run live; held props
+  (`others_held`, off by default) still hang on the hidden Sam body; the name tag is not drawn over a character body
+  (stage 8's tag height). Found on the way: a piece with an offset of its own from its helper (the baby in the pod) needs
+  that offset as it is; gear.h gives a Sam double's copy the negated one (`gameLocal`), which on a character body put the
+  baby 160 mm on the wrong side of the pod's helper. A Sam double's baby is likely mirrored the same way, which would
+  explain the BB seen floating outside the pod on other players' Sams; not changed here (it needs its own live check).
 - **8 Looks, hood, head cover, exo carrier (3 days).** `mod/looks.*` suit colour and exos tint on bodies that wear the porter
   suit (`porter_suit` ids 1, 2, 15, 16, 23, 46, 52, 53), the rain hood only on those, `cover` rows (porter, guard, security,
   Demens, soldiers, Die-Hardman, Higgs hide Sam's cap and glasses), the exoskeleton on a body with its own skeleton through a
   hidden Sam body that shows only the skeleton pieces (the partner's carrier), name tag height. Live check: A as Fragile in
   the rain with a speed skeleton; B sees her suit colour, no hood on a non-suit body, the skeleton pieces on her legs.
-- **9 Self view (8 to 12 days).** 3.8. Own setting, default off, own stages: hide Sam and place the body (3), the private
+  Status (2026-12-16): built (`mod/charlooks.*`, `mod/mod_runtime_charlooks.cpp`, setting `character_looks`, default on)
+  and run live on two copies on one PC indoors (record in [VERIFICATION.md](../VERIFICATION.md#character-looks)): the
+  sender reads its skeleton type and hood and sends them with its looks; the carrier is checked (its part tree) and shows
+  only the pieces of the type, followed through type changes; the hood shows on Fragile and not on Die-Hardman or Deadman;
+  Die-Hardman's covered head drops what hangs on Sam's head helper; tags stand 0.4 m over each body's head joint; the
+  carrier and body go at an event and come back after it, and go when the player turns back into Sam. Not yet seen: the
+  hood raised by real rain (indoors, a lab stand-in raised it), the exos tint on the carrier (the sender wore no tint), the
+  suit colour visibly changing Fragile's suit, and a story load with a carrier up.
+- **9 Self view (8 to 12 days).** Built 2026-12-16 (3.8): hide Sam and place the body, the private room, loads and cutscenes, the
+  clothes change, collision off and the throw guard; the cargo menu figure stays Sam; gear is stage 7's (the seam in 3.8).
+  Live so far: the body shown and posed in place of Sam while walking and running, the second game unchanged; the bike, a real
+  private room entry and a cutscene are not yet seen. The plan was: own setting, default off, own stages: hide Sam and place the body (3), the private
   room, clothes change, loads and cutscenes (3), collision-off and the throw guard (2), cargo menu figure (2), the gear
   already shown from stage 7 (1). Live check: one game with `self_character` on rides a bike, enters the private room and a
   cutscene, and is never thrown; the second game's screen is unchanged.
@@ -637,7 +689,8 @@ Each stage names one live check and what the games must show.
 5. **Cutscene entities bound by a running sequence.** Unknown whether a `demo_*` body we made can be bound by a sequence that
    uses the same body. The rule (no spawn during a cutscene or event, remove at their start) is the cheap guard; the live
    check in stage 5 must include a story cutscene.
-6. **Gear without a gear anchor.** Until stage 7 a character player has no backpack, weapons or pod on the others' screens.
+6. **Gear without a gear anchor.** Until stage 7 a character player has no backpack, weapons or pod on the others' screens
+   (stage 7, built 2026-12-16: the gear hangs on the body's joints).
    The first release offers characters with this limit stated plainly in the launcher text; it is a real visual loss, and
    the reason the Recommended group is small at first.
 7. **Hostile mode and aimed shots.** Only the Sam body has physics hit shapes (17 of 63 parts); Fragile has none, so a shot

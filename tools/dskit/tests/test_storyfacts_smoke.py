@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -113,6 +114,11 @@ class Parsers(unittest.TestCase):
         self.assertEqual(smoke.choose_candidates(describe, allow, 8), [CHOICE])
         describe[0]['group'] = '1'
         self.assertEqual(smoke.choose_candidates(describe, allow, 8), [])
+        # A fact the game keeps in its save comes before one it does not (the reload stage reads it back from a save).
+        late = 'ldfp_scn_00610_demo_cs07s00600_unload'
+        self.assertTrue(allow[late]['persistent'] and not allow[SECOND]['persistent'])
+        rows = [dict(idx=1, name=SECOND, group='0', here='0', note=''), dict(idx=2, name=late, group='0', here='0', note='')]
+        self.assertEqual(smoke.choose_candidates(rows, allow, 8), [late, SECOND])
 
     def test_steps(self):
         rows = [dict(name='Host Sam', mission=10, message=588835585)]
@@ -127,16 +133,32 @@ SHOWN = 'OTHERS near 1 connected 1 bodies made 1 shown 1'
 
 
 def world(*, sets=True, set_failed=False, play_refusal=True, steps=3, heard=True, mission_context='available',
-          receiver_fails=False, stable_fails=False, handler=True):
-    """A fake pair. The switches break one answer each, so a mutant must fail the named check."""
+          receiver_fails=False, stable_fails=False, handler=True, saves=True, save_kept=True, reload_sets=False,
+          maps_fill=True):
+    """A fake pair. The switches break one answer each, so a mutant must fail the named check. The reload stage's
+    switches: the checkpoint is not asked, the saved game lost the fact, the restarted game still sets."""
     w = bsmoke_fake.World()
-    state = dict(set=False)
+    folder = Path(tempfile.mkdtemp())
+    w.mods = [folder / f's{s}.json' for s in (0, 1)]
+    for m in w.mods:
+        m.write_text('{"story_facts_apply": true}')
+    state = dict(set=False, launches=0, saved=False)
     facts_calls = {0: 0, 1: 0}
 
     def launch(w, slot, args):
+        apply = json.loads(w.mods[slot].read_text()).get('story_facts_apply') and slot == 1
+        if slot == 1:
+            state['launches'] += 1
+            if state['launches'] > 1:   # the restart from the checkpoint: the fact is what the save kept
+                state['after'] = 1 if (state['saved'] and save_kept) else 0
+                state['reloaded'] = True
+                if reload_sets:
+                    w.log(1, 'STORYFACTS set ' + CHOICE + ' 0 -> 1')
         w.log(slot, SHOWN)
         w.log(slot, 'STORYFACTS on: story facts are said to the group' +
-              (' and the group\'s are set' if slot == 1 else ' (the writes are off: story_facts_apply)'))
+              (' and the group\'s are set' if apply else ' (the writes are off: story_facts_apply)'))
+        if state.get('reloaded') and slot == 1:
+            w.log(1, 'STORYFACTS resolved %d of 158 here, heard 1 from others; resolved: detail' % (60 if maps_fill else 0))
         if steps is not None:
             w.log(slot, 'STEPS on: the mission graph\'s steps are said to the server (a record; nothing is replayed)')
             w.log(slot, f'STEPS handler runs 0, said 0, heard 0, dropped 0, unresolved 0')
@@ -149,7 +171,9 @@ def world(*, sets=True, set_failed=False, play_refusal=True, steps=3, heard=True
         facts_calls[slot] += 1
         # s1: 0 before the set, 1 on the first read after it, then 0 again when the mutant says the game puts it back.
         here = '0'
-        if slot == 1 and state['set']:
+        if slot == 1 and state.get('reloaded'):
+            here = '1' if state['after'] else '0'
+        elif slot == 1 and state['set']:
             state['after'] = state.get('after', 0) + 1
             here = '0' if (stable_fails and state['after'] > 1) else '1'
         w.log(slot, 'STORYFACTS diagnose resolved: the maps read; mission context ' + mission_context +
@@ -184,6 +208,21 @@ def world(*, sets=True, set_failed=False, play_refusal=True, steps=3, heard=True
                 w.log(1, 'STEPS player Host Sam ran mission 10 message 588835585')
         return ''
 
+    def save(w, slot, args):
+        if saves:
+            w.log(slot, 'STORY test: asking for a checkpoint; before: readable=1 newest=none')
+            w.log(slot, 'STORY test: asked; after: readable=1 pending_type=4 newest=none')
+            if saves != 'declined':
+                state['saved'] = True
+                w.log(slot, 'STORY watch: porter=1 event=0 readable=1 newest=autosave1 size=293603 time=-46402')
+        else:
+            w.log(slot, 'STORY test: save not asked (not in the world)')
+        return ''
+
+    def save_state(w, slot, args):
+        w.log(slot, 'STORY test: state readable=1 in_game=1 newest=autosave0 size=286145 time=-46403')
+        return ''
+
     def events(w, body, token):
         return dict(events=[dict(kind='fact', key=12, value=1, party=1, name='Host Sam', age=1, own=False, stamp=5)])
 
@@ -192,6 +231,8 @@ def world(*, sets=True, set_failed=False, play_refusal=True, steps=3, heard=True
     w.on_ds(r'cmd puppet\.storyview facts 1', facts)
     w.on_ds(r'cmd puppet\.storyview set ', lab_set)
     w.on_ds(r'cmd puppet\.cargo order ', order)
+    w.on_ds(r'cmd puppet\.story save 1', save)
+    w.on_ds(r'cmd puppet\.story state', save_state)
     w.route('GET', r'/coop/events', events)
     return w
 
@@ -257,6 +298,32 @@ class Scenario(unittest.TestCase):
             report, code = run(world(handler=False, receiver_fails=True))
             self.assertEqual(code, 1)
         self.assertRaises(ValueError, smoke.settings, dict(STORYFACTS_STAGES='facts'))
+
+    def test_reload_from_a_checkpoint_with_the_writes_off(self):
+        with unittest.mock.patch.dict(os.environ, STORYFACTS_STAGES='facts,set,reload'):
+            w = world()
+            report, code = run(w)
+            self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
+            for name in ('receiver_saved', 'receiver_stopped', 'reload_in_world', 'reload_writes_off', 'reload_maps_read',
+                         'reload_fact_kept', 'reload_no_sets'):
+                self.assertIs(report.get(name), True, name)
+            self.assertFalse(json.loads(w.mods[1].read_text())['story_facts_apply'])
+            self.assertIn(('stop', 1, 't'), w.calls)
+            self.assertEqual(report['optional']['mission_steps']['result'], 'skipped')
+            for name, switches, failing in (('save_not_asked', dict(saves=False), 'receiver_saved'),
+                                            ('save_declined', dict(saves='declined'), 'receiver_saved'),
+                                            ('save_lost_the_fact', dict(save_kept=False), 'reload_fact_kept'),
+                                            ('restart_still_sets', dict(reload_sets=True), 'reload_no_sets'),
+                                            ('maps_never_read', dict(maps_fill=False), 'reload_maps_read')):
+                with self.subTest(mutant=name):
+                    report, code = run(world(**switches))
+                    self.assertEqual(code, 1, (name, report.get('error')))
+                    self.assertIs(report.get(failing), False, (name, report))
+        self.assertRaises(ValueError, smoke.settings, dict(STORYFACTS_STAGES='facts,reload'))
+        self.assertRaises(ValueError, smoke.settings, dict(STORYFACTS_SAVE_SETTLE_S='1'))
+        self.assertRaises(ValueError, smoke.settings, dict(STORYFACTS_SAVE_TRIES='0'))
+        self.assertEqual(smoke.newest_save('STORY test: state readable=1 newest=none\n'), None)
+        self.assertEqual(smoke.newest_save('STORY watch: porter=1 newest=autosave2 size=5 time=-7\n'), ('autosave2', '5', '-7'))
 
     def test_registration(self):
         text = DSKIT.read_text()

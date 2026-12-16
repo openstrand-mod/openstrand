@@ -86,6 +86,7 @@ struct Config {
     // players are drawn as theirs, the server's allowed list, and the numbers of the bodies. 0 means no limit where said.
     std::string myCharacter="sam";            // my_character: the table's key (common/characters.h); an unknown, not offered or not allowed key is sent as Sam
     bool showCharacters=true;                 // show_characters: see other players as the characters they chose
+    bool selfCharacter=true;                  // self_character: see yourself as your own character (stage 9, the self view)
     std::string characters="all";             // characters: the server's rule as the launcher writes it (all, recommended, sam or a list of keys; parsed by characters::parseRule)
     unsigned characterBodies=8,characterKinds=4;   // character_bodies, character_kinds: players drawn as characters at once / different characters loaded at once (0: no limit)
     unsigned characterMetres=80;              // character_metres: beyond this a character player is drawn as Sam (0: no limit)
@@ -94,6 +95,7 @@ struct Config {
     std::vector<unsigned> characterRetryS={60,120,300};  // character_retry_s: the waits between tries, seconds
     unsigned characterPoseWaitMs=3000,characterForceMs=100,characterLatchFrames=10,characterHideS=30;   // character_pose_wait_ms, character_force_ms (0: never forced), character_latch_frames, character_hide_s
     std::string skeletonBackend="auto";       // skeleton_backend: auto, handlers or animate (how a body's joints are written)
+    bool characterGear=true,characterLooks=true;   // character_gear, character_looks: gear (stage 7) and looks (stage 8: suit colour, exos, hood, head cover, exo carrier, tag height) on character bodies
     unsigned bodyHideMetres=0;       // the other players' bodies beyond this many metres are hidden and shown as far players on the HUD (bodylod.h); 0: never
     // mule_actor_pool: the MULE manager's actor pool (mulepool.h), set at start-up; 0: the default (512 with puppet_probe
     // or the Strandbox, else the game's 256); clamped to what the game's object registry holds (mulepool::Max).
@@ -211,14 +213,14 @@ struct Config {
     unsigned cutsceneWatchMetres=120,cutsceneShortSeconds=15;   // cutscene_watch_metres 0..100000 (0: no limit), cutscene_short_seconds 0..600 (0: off): the distance of near, the shortest cutscene that moves anyone
     bool storySteps=true;          // story_steps: the mission graph's steps said to the server as a story event stream, record only (missionsteps.h)
     bool storyFacts=true;          // story_facts: the story facts of the allow-list kept in step through the server's fact set (storyfacts.h); this game's changes are said and the group's read
-    bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it
+    bool storyFactsApply=true;     // story_facts_apply: the differences are set with the game's own setters; on with story_facts (proven live 2026-12-16)
     bool orderGate=true,orderGateApply=false;     // order_gate, order_gate_apply: who leads a story order in a shared story (ordergate.h); the detours need the second
     unsigned orderGateWideSeconds=30;             // order_gate_wide_s: how long every story order waits after a followed cutscene (0 off, 300 most)
     bool loginTicketGuard=true;                   // login_ticket_guard: the game's Steam login takes a ticket answer only for its own ticket (loginticket.h); independent of online_server
     bool storyShared=false;                       // story_shared: the launcher put this player in the group's one shared story (storymode.h); false in every other mode
     bool orderHide=true,orderHideApply=false;     // order_hide, order_hide_apply: the cuff's order list follows the group (orderhide.h)
     bool settingMatch=true;                       // setting_match: the difficulty said and compared, a warning only (settingsmatch.h)
-    bool subtitleRelay=true,subtitleRelayApply=false;   // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h)
+    bool subtitleRelay=true,subtitleRelayApply=true;    // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h; showing on with the relay, proven live 2026-12-16)
     std::string autoLoad;bool skipLogos=false;    // auto_load "TYPE INDEX", skip_logos: the title load and the boot-logo skip (titleflow.h)
     bool titleFlow=false,titleFlowApply=false,titleFlowNewGameLab=false;std::string titleFlowSession;   // title_flow, title_flow_apply, title_flow_newgame_lab (disposable lab opt-in; refused in COOP_RELEASE), title_flow_session: opt-in B9 shared-story title flow (titleflow.h)
     bool storyTimers=true;         // story_timers: the mission event timers kept in step through the server, the order's leader as the authority (ordertimers.h)

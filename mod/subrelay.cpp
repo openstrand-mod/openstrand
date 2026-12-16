@@ -17,22 +17,50 @@ groupevents::Event show(const Line& l){
     e.data={double(l.kind),double(l.word5),double(l.word6),double(l.mode)};return e;
 }
 groupevents::Event remove(uint64_t key){groupevents::Event e;e.kind="subtitle";e.key=int64_t(key);e.value=0;return e;}
-bool Book::hear(const groupevents::Event& e,Line& out){
+bool Book::hear(const groupevents::Event& e,Line& out,uint64_t now){
     if(e.kind!="subtitle"||e.own||e.value!=1||e.party<=0||e.key<1||e.data.size()!=4)return false;
     const uint64_t k=uint64_t(e.key);
+#ifndef MUTANT_SUBRELAY_STALE
+    if(e.age>=StaleAgeS)return false;    // over in the sender's game already
+#endif
+    for(auto i=local_.begin();i!=local_.end();)i=(i->second&&now>=i->second+LocalRecentMs)?local_.erase(i):std::next(i);
 #ifndef MUTANT_SUBRELAY_LOCAL
-    if(local_.count(k))return false;     // this game plays the scene: it shows the line itself
+    if(local_.count(k))return false;     // this game plays the scene (or just did): it shows the line itself
 #endif
 #ifndef MUTANT_SUBRELAY_REPEAT
     if(shown_.count(k))return false;
 #endif
-    shown_[k]=true;
+    shown_[k]=now;
     out.key=k;out.text=e.text;out.speaker=e.speaker;out.kind=uint8_t(e.data[0]);out.word5=uint32_t(e.data[1]);out.word6=uint32_t(e.data[2]);out.mode=uint8_t(e.data[3]);
     return true;
 }
+bool Book::localShown(uint64_t key,uint64_t){
+    local_[key]=0;
+#ifdef MUTANT_SUBRELAY_LOCAL_LATE
+    return false;
+#else
+    return shown_.erase(key)>0;
+#endif
+}
+void Book::localRemoved(uint64_t key,uint64_t now){local_[key]=now?now:1;}
 bool Book::removeOf(const groupevents::Event& e,uint64_t& key){
     if(e.kind!="subtitle"||e.own||e.value!=0||e.key<1)return false;
     key=uint64_t(e.key);return shown_.erase(key)>0;
+}
+std::vector<uint64_t> Book::expired(uint64_t now){
+    std::vector<uint64_t> out;
+#ifndef MUTANT_SUBRELAY_EXPIRE
+    for(auto i=shown_.begin();i!=shown_.end();)if(now>=i->second+ShownMostMs){out.push_back(i->first);i=shown_.erase(i);}else ++i;
+#endif
+    return out;
+}
+std::vector<uint64_t> Book::forget(){
+    std::vector<uint64_t> out;
+    for(auto& s:shown_)out.push_back(s.first);
+#ifndef MUTANT_SUBRELAY_FORGET
+    shown_.clear();local_.clear();
+#endif
+    return out;
 }
 void keyBytes(uint64_t hash,uint8_t out[16]){std::memset(out,0,16);std::memcpy(out,&hash,8);}
 static const codepins::Table& pins(){

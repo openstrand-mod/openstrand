@@ -5,8 +5,34 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## v0.4.1 (2026-12-16, alpha)
 
-A fix release for problems two testers hit on v0.4.0 when one hosted and the other joined. Checked with game-free tests
-and the regular live regressions; the fixes themselves were not yet seen in a tester's game.
+Fixes for problems two testers hit on v0.4.0 when one hosted and the other joined, the rest of character choice
+(gear, looks and seeing yourself as your character), and three story features that write into the game, now proven
+live and on. The fixes were checked with game-free tests and the regular live regressions, not yet in a tester's game.
+
+### New
+
+- **Characters wear your gear** (character choice stage 7, `character_gear`, on): a player drawn as a character carries
+  their backpack with its cases, the pouches, hip racks, the BB pod with the baby and the cuff on that body, on the
+  other players' screens, as on Sam. The pieces hang on the character's joints where Sam's helpers sit, move with it,
+  and move over to the next body when the pick changes or after a cutscene. Seen live on Die-Hardman and Fragile.
+- **Characters wear your looks** (stage 8, `character_looks`, on): a body in a porter suit takes your suit colour; the
+  exoskeleton you wear (speed, all-terrain, power, support) and, on a porter suit, your raised rain hood are drawn on
+  the body; Sam's cap and glasses are hidden on a body whose own head is covered; and a player drawn as a character
+  now has a name tag, at that body's head height. Seen live on Fragile, Die-Hardman and Deadman.
+- **See yourself as your character** (stage 9, `self_character`, on; launcher: Me, "See myself as my character"): with
+  a character other than Sam picked, your own Sam is drawn as that character too, wearing Sam's gear. You see plain
+  Sam in the private room, while your clothes change, in loads, cutscenes and a game over, with a short pause before
+  the character comes back. If the body ever pushes Sam it is taken away and you stay Sam. The cargo menu still shows
+  Sam. Seen live walking and running; the private room, cutscenes and vehicles were checked with game-free tests.
+- **Story facts are set in your game** (`story_facts_apply`, now on with `story_facts`): a story fact a friend's game
+  changes is set once in yours with the game's own setter. A checkpoint made afterwards keeps it and loads cleanly
+  with the writes switched off. Facts the game itself does not save are not kept, as in the game.
+- **Friends' subtitles in your game** (`subtitle_relay_apply`, now on with `subtitle_relay`): a line another player's
+  Sam says shows once in your own subtitle bar under their name and goes when theirs does. A line whose end never
+  arrives is taken down after 15 s, old lines are not shown, and a line your own game plays is never shown twice.
+- **The title-screen Continue/Load gate** (`title_flow_apply`) now comes on with `title_flow`: while the host holds
+  it, a guest's Continue waits on the title screen and loads the save when the host releases it. `title_flow` itself
+  stays off by default.
 
 ### Fixed
 

@@ -6,7 +6,8 @@ reference. Paths are relative to the repository root. Configuration: [configurat
 rules (what is mirrored, what waits, what is never set) come from Stranded Together (TrollTaylor/stranded-together@937adbe),
 re-made for many players and credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration: `story_facts` (on by default; needs the notice token), `story_facts_apply` (off until a live run proves the writes).
+Configuration: `story_facts` (on by default; needs the notice token), `story_facts_apply` (on with `story_facts` since the live run of
+2026-12-16; `false` keeps the mirror read-only).
 
 ## What it does
 
@@ -18,7 +19,7 @@ values come from two read-only sources: the BooleanFact nodes of the loaded sequ
 networks (the cutscene follow's reader), and the Global context's bool and int value maps in the game's FactDatabase (the
 runtime's fact lists), which also hold facts that no loaded network references, such as the order facts. The maps hold only facts
 that were ever set. A boolean that only rises and is absent from a readable map has not risen in this game, so it reads 0; any
-other absent fact stays unresolved, because its resource default is not known. With `story_facts_apply` on, a game sets the differences with the game's own setters (bool set `0x1afd260`,
+other absent fact stays unresolved, because its resource default is not known. With `story_facts_apply` on (the default), a game sets the differences with the game's own setters (bool set `0x1afd260`,
 integer set `0x1afce50`); the setter takes a BooleanFact object. When a loaded network holds the fact, its
 own object is used. Otherwise the mod raises a rising boolean through an object of its own in the layout of the game's constructor
 (`0x1af89c0`, pinned): the fact's GUID, its saved flag from the list and default 0. A set counts only when the game's map then
@@ -66,7 +67,17 @@ with no story scene loaded resolves **0 of 158** facts (also on a save before or
 first order's hand-in chain each game resolved **1, then 2 of 158** (booleans of the networks that were loaded). The line is
 `STORYFACTS resolved N of 158 here, heard M from others; CATEGORY: DETAIL`, written when N changes; `CATEGORY` is `resolved`,
 `no-facts`, `missing-manager`, `missing-list` or `type-mismatch`. Nothing was heard from the other game (`heard 0`): none of the
-two resolved facts changed while the other game played. Not run: three games, `story_facts_apply` on.
+two resolved facts changed while the other game played.
+
+Live (2026-12-16, `dskit smoke storyfacts` with `STORYFACTS_STAGES=facts,set,reload`, two runs): the writes on in the
+receiver. One persistent earlier-demo flag (`ldfp_00060_tmn_event_02_end`) raised in the sender reached the receiver,
+which logged `STORYFACTS set ldfp_00060_tmn_event_02_end 0 -> 1` once and still read 1 a minute later. The receiver then
+made a checkpoint (in one run the save manager declined the first request and the second wrote it), was started again from
+it with `story_facts_apply` off and read the fact 1 from the save, with no `STORYFACTS set` line, no fault record and
+both copies verified. The setter (`0x1afd260`) stores the fact's GUID, value and flags in the FactDatabase map, not the
+object (static RE), so the mod's own stand-in object is never part of a save. A fact the list marks not persistent
+(`ldf_00010_Cs00S00110_finished`) is not kept in a save by the game: it read 0 again after the same reload. Not run:
+three games, an order step played with the writes on.
 
 The [story fact mirror verification](../../VERIFICATION.md#story-fact-mirror-reads) records the
 FactDatabase probe. Next check that an order step changes an allow-listed fact and the other games
@@ -76,7 +87,9 @@ The dskit acceptance is `dskit smoke storyfacts TAG`: two copies on one save, `s
 and on in s1, `story_steps` on. It reads `puppet.storyview facts 1` in both (the diagnosis and the mission context),
 then sets one F-class allow-listed fact through the lab setter `puppet.storyview "set NAME 1"` (the game's own boolean
 setter and readback) on s0 and requires the receiver's own `STORYFACTS set NAME 0 -> 1` and FactDatabase readback, once
-and still set after the stability wait; it also refuses a play fact by name. Any story point has candidates,
+and still set after the stability wait; it also refuses a play fact by name. `STORYFACTS_STAGES=facts,set,reload` adds
+the save check: the receiver makes a checkpoint, starts again from it with the writes off and must read the fact from
+the save (a persistent fact 1, one the game does not save 0). Any story point has candidates,
 because a rising fact the game never set reads 0 and can be raised.
 
 ## Tests

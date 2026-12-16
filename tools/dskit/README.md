@@ -165,7 +165,7 @@ Evidence goes to `<state>/runs/<session>-live/`, the real-save snapshot to `<sta
 | `dskit repeat N TAG [NAME..]` | Every regression N times with what is deployed: pass counts show flaky checks |
 | `dskit probe NAME TAG [--steps a,b] [--dry]` | A one-copy probe; `dskit probe NAME --list` lists its steps |
 | `dskit probe NAME TAG --keep \| --warm [--reset 'LINE;..']` | Leave the copy running, or probe on the kept copy |
-| `dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--idle MIN]` | Two copies and a server left running |
+| `dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--config JSON] [--config-s0 JSON] [--config-s1 JSON] [--idle MIN]` | Two copies and a server left running |
 | `dskit warm status \| relaunch [--for NAME,..] [--deploy TAG] \| down` | Inspect, restart from the save, or end a warm session |
 | `dskit reload SLOT TAG [--no-build] [--timeout S]` | Swap the feature module into a running copy |
 | `dskit trio deploy TAG \| up TAG [..] \| status \| down \| snapshot NAME [--slot N]` | Three copies in group play |
@@ -474,7 +474,8 @@ both games `alive`. It stops at the first dead game and names the key. After a c
 
 The record is `<notes>-chartour-TAG.json` and `.md` beside the other live notes, rewritten after every key: key, label, spawned ms,
 validation, joints, layout the same as Sam's (names match and layout `bc98a3ec`, `--sam-layout` to change), MsgModifyAnimatedPose handlers,
-physics instances, memory delta, latch ratio, poses written and refused, and a verdict: `ok`, `refused` (validation, load or latch failed),
+physics instances, memory delta, latch ratio, poses written and refused, with `others_gear` on in the pair the gear on the body
+(stage 7: pieces made, pieces with no place, the largest `GEARFIT` distance of a copy from this porter's own piece), and a verdict: `ok`, `refused` (validation, load or latch failed),
 `timeout` (no validation line) or `crash`. The game-free test is `tests/test_chartour.py` (fake logs).
 
 ## Reverse-engineering tools

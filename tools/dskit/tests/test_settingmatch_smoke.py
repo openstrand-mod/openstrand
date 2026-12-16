@@ -313,7 +313,8 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
                   subtitle_lines=True, would=True, wrong_warning=False, stale=False, shown_line=False,
                   subrelay=True, shown=True, stale_slot=None, out_of_phase=False, subtitle_slots=(0, 1),
                   subtitle_transient=False, bad_subtitle=False, newgame=False, newgame_mutant=None,
-                  playback=False, playback_foreign=False, playback_repeat=False, playback_missing=False):
+                  playback=False, playback_foreign=False, playback_repeat=False, playback_missing=False,
+                  playback_kept=False):
     """A fake two-copy run. Mutants switch one answer off or break it."""
     w = World()
     w.ui_state = WORLD
@@ -435,6 +436,8 @@ def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal
                     w.log(slot, f'SUBRELAY {sev["name"]} shown: {text}')
                     if playback_repeat:
                         w.log(slot, f'SUBRELAY {sev["name"]} shown: {text}')
+                    if not playback_kept:   # the sender's remove reaches this copy: the relayed line is taken down
+                        w.log(slot, f'SUBRELAY {sev["name"]} removed a line')
         return {'events': events, 'on': True, 'orders': True, 'you': slot + 1}
 
     w.on_ds(r'^launch$', launch)
@@ -465,7 +468,7 @@ PLAYBACK_CHECKS = ['both_shown', 'world_ui_s0', 'world_ui_s1', 'difficulty_value
                    'warnings_both_ways', 'subrelay_on_s0', 'subrelay_on_s1', 'subrelay_apply_on_s0', 'subrelay_apply_on_s1',
                    'subtitle_relayed_to_server', 'subtitle_played', 'subtitle_from_peer_s0', 'subtitle_from_peer_s1',
                    'subtitle_once_s0', 'subtitle_once_s1', 'subtitle_event_admitted_s0', 'subtitle_event_admitted_s1',
-                   'alive']
+                   'subtitle_taken_down_s0', 'subtitle_taken_down_s1', 'alive']
 
 
 class Scenario(unittest.TestCase):
@@ -623,6 +626,33 @@ class Scenario(unittest.TestCase):
                                  env={'SETTINGMATCH_SUBTITLE': 'playback'})
         self.assertEqual(code, 1, report.get('error'))
         self.assertIs(report.get('subtitle_once_s0'), False)
+
+    def test_playback_sends_the_senders_pad_and_takes_pictures(self):
+        w = setting_world((2, 4), playback=True, would=False)
+        report, code = run_smoke('settingmatch', w, env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertIn(('pad', 0, ('key C 3000',)), w.calls)
+        self.assertEqual(set(report['subtitle_pictures']), {'shown', 'gone'})
+        w = setting_world((2, 4), playback=True, would=False)
+        report, code = run_smoke('settingmatch', w, env={'SETTINGMATCH_SUBTITLE': 'playback', 'SETTINGMATCH_SUBTITLE_PAD': ''})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertFalse(any(c[0] == 'pad' for c in w.calls))
+        self.assertRaises(ValueError, smoke.settings, {'SETTINGMATCH_SUBTITLE_PAD': 'key C 3000; $(x)'})
+
+    def test_playback_admits_a_line_its_sender_already_removed(self):
+        # Live 2026-12-16: the sender's remove ended the show event before the last view; the admission seen while the
+        # line was up counts (the last view alone failed subtitle_event_admitted_s1).
+        report, code = run_smoke('settingmatch', setting_world((2, 4), playback=True, would=False, subtitle_transient=True),
+                                 env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
+        self.assertIs(report.get('subtitle_event_admitted_s1'), True)
+        self.assertTrue(report['subtitle_evidence']['admission']['s1']['ok'])
+
+    def test_playback_mutant_a_line_never_taken_down_fails(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), playback=True, playback_kept=True, would=False),
+                                 env={'SETTINGMATCH_SUBTITLE': 'playback'})
+        self.assertEqual(code, 1, report.get('error'))
+        self.assertIs(report.get('subtitle_taken_down_s1'), False)
 
     def test_playback_without_a_native_line_is_a_skip(self):
         report, code = run_smoke('settingmatch', setting_world((2, 4), playback=True, subtitle_lines=False),

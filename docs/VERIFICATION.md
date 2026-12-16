@@ -980,6 +980,14 @@ was relayed to the visitor, whose log recorded the line while subtitle apply was
 passed fault and isolation checks, and the original saves matched. A different-difficulty pair
 and native subtitle playback remain open.
 
+**2026-12-16, live, two copies on one PC, subtitle showing on in both, two runs.** In each run the host's Sam sat down
+to rest and said a line only the host's game played. The server admitted the host's subtitle event, and the guest's game
+showed the line once in its own subtitle bar under the host's name; a picture of the guest's screen showed it. When the
+host's game removed the line, the guest's game removed its copy, and a second picture showed the bar empty. Neither game
+left a fault record, both copies passed isolation checks and the original saves matched. Showing the group's subtitles
+is on by default since this run. A followed cutscene, a talk with many lines and a different-difficulty pair remain
+open.
+
 ### Gear looks and BB pod lighting
 
 **2026-12-12, live, two copies on one PC.** With gear-look apply off, both games twice read stable
@@ -993,6 +1001,54 @@ runs, lit for a calm BB and dark for a blacked-out one, and its bottom light was
 off, recorded zero native writes. Both copies passed isolation and fault checks, and the original saves matched. A light changing while a BB gets upset was not
 seen.
 
+### Gear on character bodies (`character_gear`, character choice stage 7)
+
+**2026-12-16, live, two copies on one PC, gear on (`others_gear`, `others_carry`).** One game drew the other player, who
+carried a loaded backpack, as Die-Hardman and then as Fragile (`puppet.character`). Both bodies wore the player's backpack
+with its ten cases, the hip racks, the pod and the ammo pouch, and these moved with the body while it walked. The mod hung
+every piece on the joint that Sam's helper uses, because neither body has Sam's gear helpers. Each copy stood where the same
+piece stands on that joint of the watching game's own porter, to the millimetre while standing (`GEARFIT` 0 mm; the backpack
+within 12 mm, as the porter's own backpack sways) and within about 25 mm while walking. Switching Die-Hardman to Fragile and
+then back to Sam took the copies off each body before it went and put them on the next one. The cuff, whose helper the
+porter's model lists on a joint past its skeleton, was measured from the watching porter's own cuff onto the right hand
+joint and stood there (0 mm); the baby in the pod stood where it stands in the porter's own pod (0 mm). With Die-Hardman
+shown, the watching game opened the terminal beside it (a game event, `TerminalOperation+Cutscene`): the seven copies came
+off the body before the body went, and after the terminal and the pause menu were closed the body came back with all seven,
+each 0 mm from its place. Neither game faulted. Not run live: the child's fit (0.75, from the table), a body with helpers of
+its own, and a story cutscene or a load with a character body shown (the terminal's event takes the same path).
+
+### Character looks
+
+**2026-12-16, live, two copies on one PC, Episode 3 save, indoors at a distribution centre, `character_looks` on.** The
+first game wore a speed skeleton; its log read the type ("skeleton speed, hood down") and sent it with its looks. It then
+took Fragile, Die-Hardman and Deadman in turn, and the second game drew each. Each body passed validation (77 joints, Sam's
+names). For Fragile the second game made the hidden carrier (live in 65 ms), checked its part tree, set 37 of 37 parts for
+the speed skeleton and showed it 750 ms after it was live. Lab changes of the type then set the pieces of power (7),
+all-terrain (6), support (6) and speed (6). The second game's pictures show Fragile with the raised sea otter hood (raised
+by a lab stand-in: real rain did not reach an indoor spot) and the skeleton's lamps at her waist and knees. Die-Hardman and
+Deadman got no hood. On Die-Hardman, whose own head covers Sam's cap and glasses, the copy hanging on Sam's head helper was
+hidden (log line); his head is hidden by cargo in the pictures, so this was not seen. Tags stood 0.4 m over the head joint:
+Fragile 1.94 m, Die-Hardman 2.06 m, Deadman 1.97 m. A save request raised an event: the body and the carrier went and came
+back after it. Turning back into Sam removed the body and the carrier, and the second game showed Sam alone. Both copies
+were alive throughout, shut down without fault records, and the original saves matched. Not checked: real rain, the exos
+tint on the carrier (the sender wore none), whether the suit colour visibly changes Fragile's suit, and a story load with a
+carrier up. Two runs.
+
+### Seeing yourself as your character (`self_character`)
+
+> **2026-12-16, live, two copies on one PC, Episode 3 save (Lake Knot terminal), group play.** Both games had `my_character`
+> fragile; the first had the self view on (the default), the second off. The first game's log: `SELFVIEW mesh controller
+> checked`, the body made in 129 ms with collision off (`physics instances 0, collision flag 0`), latched over 10 frames and
+> fitted, then `SELFVIEW showing fragile in place of Sam (show 1, fitted)`; its stats lines read the porter's part-0 word as
+> `0x8000000000000000` (our bit alone), the pose published every tick (`published` rising by about 80 a second), `throw calm,
+> trips 0` while Sam stood, walked for 5 s and ran for 6 s. Its own screen showed Fragile (her hair and studded jacket) with
+> Sam's backpack and pouches where Sam stood, not Sam. The mod's lab request for the private room state (`privateroom 1`,
+> not a real entry) took the body away and cleared the bit first: `SELFVIEW Sam shown again: the private room`, part-0 word
+> `0x0`. In a second run with `others_gear` on (as the launcher writes it), the second game drew the first player as Fragile
+> through the other players' path (`CHARACTER ... shown 1`, poses fitted and published), unchanged by the self view. Not
+> seen yet: a real private room entry, a cutscene, a load, the clothes change and the bike; a third run stopped at Steam's
+> "not logged in" message on the lab copies. Result: partly passed.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe
@@ -1005,6 +1061,13 @@ Order context, delivery of a changed fact to other games and native setters rema
 co-op feature on: an allow-listed fact that neither game had loaded was raised in one game, went through the server, was raised
 once in the other game and still read 1 there a minute later. A fact outside the list was refused. No story step was played
 with the mirror on.
+
+**2026-12-16, live, two copies on one PC, Episode 3 save, the writes on in the guest, two runs.** In each run a fact the
+game keeps in its save, raised in the host's game, was set once in the guest's game with the game's own setter and still
+read 1 there a minute later. The guest then made a checkpoint and started again from it with the writes switched off: it
+reached the world, read the fact 1 from the saved game and set nothing. Neither game left a fault record, both copies
+passed isolation checks and the original saves matched. The writes are on by default since this run. An order step
+played with the mirror on and three games remain to be checked.
 
 ### Story cutscenes started together
 
@@ -1492,6 +1555,13 @@ remains to be checked in a live run.
 record for the occupied room. The room's wake flag was already set and private-room flow mode 1
 was already active. The acceptance guard left the wake command disarmed. Both copies passed
 isolation and fault checks, and the original saves matched. A native wake transition remains open.
+
+**2026-12-16, live, two copies on one PC on a friends server, three runs.** The Continue/Load hook installed in both
+copies. While the host held the gate, the mod refused the guest's Continue for slot `15 255` and the guest stayed on the
+title screen. In two runs the host's release made the guest's game load that slot; in a third run the host released any
+load and the guest's own second Continue went through the hook to the world. Neither copy left a fault record, both
+passed isolation checks and the original saves matched. The gate is on whenever `title_flow` is since these runs;
+`title_flow` itself stays off by default.
 
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)

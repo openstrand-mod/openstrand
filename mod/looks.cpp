@@ -13,6 +13,7 @@ bool q(const discovery::Sampler& s,uint64_t a,uint64_t& v){v=0;return a&&a<0x800
 bool valid(const Looks& l){
     if(l.suit!=None&&l.suit>SuitGold)return false;
     if(l.exos!=None&&l.exos>=ExosCount)return false;
+    if(l.skeleton>=SkeletonTypes||l.hoodType>=HoodTypes)return false;
     return true;
 }
 std::string hex(uint64_t v){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(v));return b;}
@@ -47,7 +48,8 @@ std::optional<Looks> read(const discovery::Sampler& s,uint64_t porter){
 }
 ds::CargoEvent encode(const Looks& l){
     ds::CargoEvent e;e.type=WireType;
-    e.item=uint32_t(l.suit)|uint32_t(l.cap)<<8|uint32_t(l.exos)<<16|uint32_t(l.porterSuit?1:0)<<24;
+    const uint32_t flags=(l.porterSuit?1u:0u)|uint32_t(l.skeleton&7)<<1|(l.hood?1u:0u)<<4|uint32_t(l.hoodType&3)<<5;
+    e.item=uint32_t(l.suit)|uint32_t(l.cap)<<8|uint32_t(l.exos)<<16|flags<<24;
     e.ref=WireMark|uint64_t(l.lens[0])|uint64_t(l.lens[1])<<8|uint64_t(l.frame[0])<<16|uint64_t(l.frame[1])<<24;
     return e;
 }
@@ -58,9 +60,9 @@ std::optional<Looks> decode(const ds::CargoEvent& e){
     l.suit=uint8_t(e.item);l.cap=uint8_t(e.item>>8);l.exos=uint8_t(e.item>>16);
     uint8_t flags=uint8_t(e.item>>24);
 #ifndef MUTANT_LOOKS_FLAGS
-    if(flags&~1u)return std::nullopt;
+    if(flags&0x80u)return std::nullopt;
 #endif
-    l.porterSuit=flags&1;
+    l.porterSuit=flags&1;l.skeleton=uint8_t(flags>>1&7);l.hood=(flags>>4&1)!=0;l.hoodType=uint8_t(flags>>5&3);
     l.lens[0]=uint8_t(e.ref);l.lens[1]=uint8_t(e.ref>>8);l.frame[0]=uint8_t(e.ref>>16);l.frame[1]=uint8_t(e.ref>>24);
 #ifndef MUTANT_LOOKS_RANGE
     if(!valid(l))return std::nullopt;
@@ -192,9 +194,9 @@ Heads headsOf(const discovery::Sampler& s,uint64_t body,const Tags& tags){
     }
     return out;
 }
-Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter){
+Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::function<bool(uint64_t)> ours){
 #ifndef _WIN32
-    (void)s;(void)porter;throw std::runtime_error("native looks API requires Windows");
+    (void)s;(void)porter;(void)ours;throw std::runtime_error("native looks API requires Windows");
 #else
     static const codepins::Table entries={
         {"suit colour",SuitColourCall,{0x40,0x56,0x48,0x83,0xec,0x40,0x3a,0x15,-1,-1,-1,-1,0x0f,0xb6,0xf2,0x0f,0x83}},
@@ -215,7 +217,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter){
     auto remove=reinterpret_cast<RemoveFn>(s.base+RemoveComponentCall);auto variationOf=reinterpret_cast<VariationFn>(s.base+VariationOfCall);
     auto* sp=&s;
     // A body of ours: the body is the double's class, and its art parts data (+180) is its own (0x284cda0 reads +180 and +f0).
-    auto body=[sp](uint64_t e){uint64_t v=0,art=0;return q(*sp,e,v)&&v==sp->base+game::DSPlayerAKukanEntity::Vtable&&q(*sp,e+EntityArt,art)&&art;};
+    auto body=[sp,ours](uint64_t e){uint64_t v=0,art=0;return q(*sp,e,v)&&(v==sp->base+game::DSPlayerAKukanEntity::Vtable||(ours&&ours(e)))&&q(*sp,e+EntityArt,art)&&art;};
     // A body's variation components: component +30 is an ArtPartsVariationResource, +48 the body.
     auto find=[sp](uint64_t e,uint64_t resource)->uint64_t{
         uint32_t n=0;uint64_t array=0;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Character tour (character choice, stage 6): every body of the character table spawned in turn on a warm pair, with the numbers recorded.
+"""Character tour (character choice, stage 6): every body of the character table spawned in turn on a warm pair, with the numbers recorded (with others_gear, the gear on each body too).
 
 Usage: chartour.py TAG [--keys a,b,..] [--from KEY] [--dwell S] [--poses-wait S] [--timeout S] [--shots] [--sam-layout HEX] [--dry]
   TAG            the launch tag of the running pair (dskit warm status); slot 0 gets the commands and is read, slot 1 is watched alive
@@ -12,7 +12,7 @@ Usage: chartour.py TAG [--keys a,b,..] [--from KEY] [--dwell S] [--poses-wait S]
 
 For each key of common/characters.cpp (Sam's row is the clearing key and is not toured) it writes `character all KEY` to
 puppet.character on slot 0, reads the mod log lines after the command (begun, spawned, validation, census, memory, latch,
-poses), optionally takes a picture, clears with `sam`, waits for `removed` and checks both games are alive. It stops at the
+poses; with others_gear the gear pieces made on the body and the GEARFIT check), optionally takes a picture, clears with `sam`, waits for `removed` and checks both games are alive. It stops at the
 first dead game and records the key. Record: <notes>-chartour-TAG.json and .md (written after every key; a run with --from
 keeps the rows of the earlier run of the same TAG). Verdicts: ok, refused (validation, load or latch failed), timeout, crash.
 Needs `puppet_probe` in the game's mod config. Never starts, deploys or stops a game."""
@@ -59,7 +59,8 @@ def parse(text, key):
     f = dict(begun=bool(re.search(rf'CHARACTER begun {k} for ', text)), spawned_ms=None, validation=None, validation_text=None, joints=None,
              layout=None, names_match=None, handlers=None, physics=None, collision_flag=None, memory_before_mb=None, memory_after_mb=None,
              memory_delta_mb=None, latch=None, latch_frames=None, latch_ratio=None, poses_written=None, poses_refused=None,
-             poses_published=None, poses_mismatched=None, refused=None, removed=False)
+             poses_published=None, poses_mismatched=None, refused=None, removed=False, gear_pieces=None, gear_unplaced=[],
+             gear_checks=0, gear_off_mm=None)
     f['spawned_ms'] = num(re.search(rf'CHARACTER spawned {k} for player \d+ in (\d+) ms', text), 1, int)
     m = re.search(rf'CHARACTER validation {k} for player \d+: (\w+) \(([^;)]*); joints (\d+), layout ([0-9a-f]+), names (match Sam\'s|differ)\)', text)
     if m: f.update(validation=m[1], validation_text=m[2], joints=int(m[3]), layout=m[4], names_match=m[5].startswith('match'))
@@ -75,6 +76,15 @@ def parse(text, key):
     m = re.search(rf'CHARACTER refused {k} for player \d+: ([^\n]*)', text)
     if m: f['refused'] = m[1]
     f['removed'] = bool(re.search(rf'CHARACTER removed {k} for player \d+', text))
+    # Gear on the body (stage 7; the games need others_gear): only the lines while it was shown (after the `sam` command
+    # the Sam body gets its copies again). Pieces made, pieces with no place, and the lab check of each copy against this
+    # porter's own piece in the same joint's frame (GEARFIT, written with puppet_probe; the largest distance).
+    shown = re.split(rf'CHARACTER removed {k} for player \d+', text)[0]
+    m = re.findall(r'GEAR player \d+ (\d+) pieces on the body', shown)
+    if m: f['gear_pieces'] = int(m[-1])
+    f['gear_unplaced'] = sorted(set(re.findall(r'GEAR player \d+ (\S+): this body has no place for it', shown)))
+    offs = [float(x) for x in re.findall(r'GEARFIT player \d+ [^\n]*?, off ([\d.]+) mm', shown)]
+    f['gear_checks'] = len(offs); f['gear_off_mm'] = max(offs) if offs else None
     return f
 
 
@@ -173,13 +183,15 @@ def fmt(v, spec=''):
 
 
 def markdown(records):
-    head = ['key', 'label', 'spawned ms', 'validation', 'joints', 'layout = Sam', 'handlers', 'physics', 'memory MB', 'latch ratio', 'poses written', 'poses refused', 'verdict']
+    head = ['key', 'label', 'spawned ms', 'validation', 'joints', 'layout = Sam', 'handlers', 'physics', 'memory MB', 'latch ratio', 'poses written', 'poses refused',
+            'gear pieces', 'gear off mm', 'verdict']
     lines = ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)]
     for r in records:
         lay = '' if r.get('layout_same') is None else ('y' if r['layout_same'] else 'n')
         lines.append('| ' + ' | '.join([r['key'], r['label'], fmt(r.get('spawned_ms')), r.get('validation') or '', fmt(r.get('joints')), lay,
                                          fmt(r.get('handlers')), fmt(r.get('physics')), fmt(r.get('memory_delta_mb'), '+.1f'),
-                                         fmt(r.get('latch_ratio'), '.4f'), fmt(r.get('poses_written')), fmt(r.get('poses_refused')), r['verdict']]) + ' |')
+                                         fmt(r.get('latch_ratio'), '.4f'), fmt(r.get('poses_written')), fmt(r.get('poses_refused')),
+                                         fmt(r.get('gear_pieces')), fmt(r.get('gear_off_mm'), '.0f'), r['verdict']]) + ' |')
     return '\n'.join(lines) + '\n'
 
 

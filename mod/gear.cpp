@@ -115,6 +115,18 @@ std::optional<Mat44> helperOffset(const Node& ref,const Node& piece){
     m[15]=1.f;
     return m;
 }
+Mat44 jointLocal(const Mat44& offset,const Mat44& joint){
+    // The piece's own offset in its helper's frame, in front of the helper's matrix in the joint's frame: offset x joint,
+    // rows, as the setter takes a placement (live 2026-12-16: with gameLocal's negation the baby stood mirrored through
+    // the pod's helper, 160 mm the other way from where the porter's own stands).
+#ifndef MUTANT_GEAR_JOINT_LOCAL_NEGATED
+    const Mat44& a=offset;Mat44 out{};
+#else
+    const Mat44 a=gameLocal(offset);Mat44 out{};
+#endif
+    for(unsigned i=0;i<4;++i)for(unsigned j=0;j<4;++j){double v=0;for(unsigned k=0;k<4;++k)v+=double(a[4*i+k])*joint[4*k+j];out[4*i+j]=float(v);}
+    return out;
+}
 Mat44 gameLocal(const Mat44& offset){
     Mat44 m=offset;
 #ifndef MUTANT_GEAR_LOCAL_SIGN
@@ -324,7 +336,7 @@ void Mirror::removeCopies(){
     made_.clear();
 }
 void Mirror::clear(){
-    removeCopies();pieces_.clear();body_=0;next_=0;candidate_.clear();stable_=0;
+    removeCopies();pieces_.clear();body_=0;next_=0;candidate_.clear();stable_=0;unplaced_.clear();
 }
 void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<Piece>()>& pieces,const puppet::Transform& at,bool shown,unsigned* budget){
     if(world!=world_){
@@ -373,7 +385,11 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         if(now==pieces_&&made_.size()==now.size())for(size_t i=0;i<now.size();++i){
             auto& m=made_[i];if(!m.entity||!now[i].local||!api_.localMatrix||!api_.alive(m.entity))continue;
             bool moved=!m.local;if(m.local)for(unsigned k=0;k<16;++k)moved=moved||std::fabs((*m.local)[k]-(*now[i].local)[k])>0.005f;
-            if(moved){api_.localMatrix(m.entity,*now[i].local);m.local=now[i].local;}
+            if(moved){
+                // A copy hung on a joint keeps its joint matrix: the offset goes in front of it (the offset in the helper's frame).
+                if(m.joint&&api_.rawLocal)api_.rawLocal(m.entity,jointLocal(*now[i].local,*m.joint));
+                else if(!m.joint)api_.localMatrix(m.entity,*now[i].local);
+                m.local=now[i].local;}
         }
 #endif
         if(same||now.empty()){candidate_.clear();stable_=0;}
@@ -415,6 +431,20 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
             // for the next plan (taken again, kept copies stay).
             log_("GEAR skipped "+p.helper+": its source is gone\n");replan_=true;ticks_=CheckEvery-1;continue;}
 #endif
+        // Where it hangs on this body: Sam's helper, or what the body's places say (a character body: its own helper, a joint
+        // with Sam's matrix, or nowhere). A piece with no place is not made at all.
+        std::string hang=p.helper;std::optional<Mat44> joint;
+        if(places_&&p.parent<0){
+            auto place=places_(p.helper);
+#ifndef MUTANT_GEAR_PLACE_MISSING_MADE
+            if(!place){if(unplaced_.insert(p.helper).second)log_("GEAR "+p.helper+": this body has no place for it (not drawn)\n");continue;}
+#else
+            if(!place)place=Place{p.helper,std::nullopt};
+#endif
+#ifndef MUTANT_GEAR_PLACE_IGNORED
+            hang=place->at;joint=place->local;
+#endif
+        }
         uint64_t resource=api_.resource(p.source);
         if(!resource){log_("GEAR skipped "+p.helper+": no resource\n");continue;}
 #ifndef MUTANT_GEAR_SET_BUDGET
@@ -424,10 +454,13 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
 #endif
         uint64_t e=api_.create(resource,at);
         if(!e){++failures_;log_("GEAR refused "+p.helper+(failures_>=MaxFailures?" (giving up)\n":"\n"));continue;}
-        api_.attach(e,parent,p.helper);
-        api_.visible(e,shown);made_[next_]={e,shown,{}};
+        api_.attach(e,parent,hang);
+        api_.visible(e,shown);made_[next_]={e,shown,{},joint};
+        if(joint&&api_.rawLocal){
+            api_.rawLocal(e,p.local?jointLocal(*p.local,*joint):*joint);made_[next_].local=p.local;
+            if(hang!=p.helper)log_("GEAR "+p.helper+" hung on "+hang+" ("+std::to_string(int((*joint)[12]*1000))+","+std::to_string(int((*joint)[13]*1000))+","+std::to_string(int((*joint)[14]*1000))+" mm from it)\n");}
 #ifndef MUTANT_GEAR_LOCAL_SKIP
-        if(p.local&&api_.localMatrix){api_.localMatrix(e,*p.local);made_[next_].local=p.local;
+        else if(p.local&&api_.localMatrix){api_.localMatrix(e,*p.local);made_[next_].local=p.local;
             log_("GEAR "+p.helper+" placed by the porter's own offset ("+std::to_string(int((*p.local)[12]*1000))+","+std::to_string(int((*p.local)[13]*1000))+","+std::to_string(int((*p.local)[14]*1000))+" mm in the helper's frame)\n");}
 #endif
         if(next_+1==pieces_.size())log_("GEAR "+std::to_string(made())+" pieces on the body\n");
@@ -444,6 +477,14 @@ void Mirrors::remove(uint64_t key,uint64_t world){
     it->second->tick(0,world,[]{return std::vector<Piece>{};},{},false);mirrors_.erase(it);
 }
 void Mirrors::clear(){for(auto& [key,m]:mirrors_)m->clear();mirrors_.clear();}
+void Mirrors::removeBody(uint64_t body,uint64_t world){
+    if(!body)return;
+#ifndef MUTANT_GEAR_BODY_KEPT
+    for(auto& [key,m]:mirrors_)if(m->body()==body)m->tick(0,world,[]{return std::vector<Piece>{};},{},false);
+#else
+    (void)world;
+#endif
+}
 void Mirrors::tick(uint64_t world,const std::vector<Wearer>& wearers){
     ++tick_;
     if(world!=sharedWorld_){sharedWorld_=world;haveShared_=false;}   // a reading of another world's porter says nothing
@@ -493,7 +534,7 @@ void Mirrors::tick(uint64_t world,const std::vector<Wearer>& wearers){
             if(!w.local)return std::vector<Piece>{};
 #endif
             return plan(shared_,image_);};
-        mirror.hold(hold_);
+        mirror.hold(hold_);mirror.places(w.places);
         mirror.tick(w.body,world,pieces,site->at,site->shown,&budget);
     }
 }
@@ -662,6 +703,11 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
         uint64_t mover=0,v=0;
         if(!identity(e)||!q(*sp,e+Mover,mover)||!mover||!q(*sp,mover,v)||v!=sp->base+HelperMoverVtable)return;
         const Mat44 g=gameLocal(m);setLocal(mover,g.data());};
+    a.rawLocal=[identity,setLocal,sp](uint64_t e,const Mat44& m){
+        uint64_t mover=0,v=0;
+        if(!identity(e)||!q(*sp,e+Mover,mover)||!mover||!q(*sp,mover,v)||v!=sp->base+HelperMoverVtable)return;
+        for(float x:m)if(!std::isfinite(x))return;
+        setLocal(mover,m.data());};
     a.remove=[identity,made,remove,backpack](uint64_t e){if(identity(e)){backpack->removed(e);puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
     a.sourceValid=[sp](uint64_t source,uint64_t porter){return sourceWorn(*sp,porter,source);};

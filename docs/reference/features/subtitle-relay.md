@@ -4,15 +4,23 @@ A followed cutscene or talk shows its subtitles in the game that plays it; the r
 server side: [server-api.md](../server-api.md#world-events) (kind `subtitle`). Status: In development, see [STATUS.md](../../../STATUS.md).
 The request 0x14361A6C0, remove 0x143618BA0, the text resource layout and the owner path come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/sub_relay.cpp`, `sub_rules.hpp`, `partner_voice.cpp`), re-made for many players. Credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration: `subtitle_relay` (on; needs the notice token), `subtitle_relay_apply` (off until a live run proves it).
+Configuration: `subtitle_relay` (on; needs the notice token), `subtitle_relay_apply` (on with `subtitle_relay` since the live run of
+2026-12-16; `false` only says this game's lines).
 
 ## What it does
 
 The mod patches the subtitle owner's vtable slots (0x3F15240 request, 0x3F15248 remove) to a stub that records the call and then calls the game's function; the lines (text, speaker, mode, two words, a 52-bit hash of the 16-byte key) are said as `subtitle` events (at most 4 per tick). With `subtitle_relay_apply`, a line heard from another player is shown by calling the request with a fake LocalizedTextResource (pool of 32, reference count 0x100000 so the game never frees it); the owner is `[player 0 + 0xD0]`. A line this game plays itself is not shown twice; a relayed remove removes it. Only the sender's text is shown, never run.
 
+The game's subtitle HUD (`DSUISubtitlesHUDLogic`: show `0x30c09f0`, remove `0x30d48e0`) copies the text and keeps the line,
+keyed by its 16 bytes, until a remove names that key; the fake resource is not kept. So the mod also takes a relayed line
+down itself: after 15 s when its sender's remove never came (a lost event, a player who left; the length follows Stranded
+Together's relay), and it forgets the relayed lines when this game leaves the world. A line heard 8 s or more after it was
+said is not shown. A line this game then plays itself takes the relayed copy down, and a friend's copy of a line this game
+played is not shown for 30 s after its own remove (the same scene played a little later).
+
 ## Not yet
 
-Not run in a game. Calls that reach the request by a direct call and not by the vtable are not captured. Flashback movies (PlayMovie) are not touched.
+Run live once (2026-12-16, two copies on one PC, a short line said at rest; [VERIFICATION](../../VERIFICATION.md#difficulty-relay-and-subtitle-observation)); a followed cutscene and a talk with many lines are not yet run. Calls that reach the request by a direct call and not by the vtable are not captured. Flashback movies (PlayMovie) are not touched.
 
 ## Live checks
 

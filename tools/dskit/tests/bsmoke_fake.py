@@ -97,6 +97,10 @@ class FakeRuntime:
     def run(self, slot):
         return dict(pid=100 + slot, created=slot)
 
+    def stop(self, slot, tag, verify=True):
+        self.world.calls.append(('stop', slot, tag))
+        return True
+
     def process_alive(self, slot, tag, tries=3):
         return self.world.alive
 
@@ -111,7 +115,9 @@ class FakeLive(Live):
         self.slots = tuple(slots) if slots is not None else (0, 1)
         self.tools = self.mod = self.lab = self.run = Path('/nonexistent-fake')
         self.options, self.warm, self.soft = {}, None, False
-        self.mods, self.originals = [Path('/nonexistent/s0'), Path('/nonexistent/s1')], ['{}', '{}']
+        # A world may name real config files (w.mods) for a smoke that edits one before a restart.
+        self.mods = list(getattr(w, 'mods', None) or [Path('/nonexistent/s0'), Path('/nonexistent/s1')])
+        self.originals = ['{}', '{}']
         self.tokens, self.ids = ['token-0', 'token-1'], list(w.ids)
         self.report, self.ok, self.started = {'tag': tag, 'live_verified': False}, True, time.monotonic()
         self.stage_name, self.stage_checks, self.marks = None, {}, {}

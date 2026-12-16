@@ -102,6 +102,12 @@ void Poser::forget(){
     for(auto& [id,s]:slots_)release(id,s);
     slots_.clear();}
 bool Poser::registered(uint64_t player) const {auto it=slots_.find(player);return it!=slots_.end()&&it->second.registered;}
+std::optional<animpose::Registration> Poser::registration(uint64_t player) const {
+    auto it=slots_.find(player);
+    if(it==slots_.end()||!it->second.registered)return std::nullopt;
+    const Slot& s=it->second;animpose::Registration r;
+    r.entity=s.t.entity;r.model=s.t.model;r.skeleton=s.t.skeleton;r.joints=s.t.joints;r.rig=s.rig;r.fit=s.fit;r.latch=s.hasLatched?&s.latched:nullptr;
+    return r;}
 Mode Poser::mode(uint64_t player) const {auto it=slots_.find(player);return it==slots_.end()?Mode::Unposed:it->second.mode;}
 std::string Poser::status() const {
     std::ostringstream o;bool first=true;

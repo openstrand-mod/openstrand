@@ -7,6 +7,7 @@
 #include "codepins.h"
 #include "character_rules.h"
 #include "runtime_characters.h"
+#include "runtime_chargear.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -319,6 +320,7 @@ namespace mod_runtime {
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         tickCharacters(anchor,event,now);   // character bodies: made, checked and placed; a player drawn as one has their Sam body hidden (Want::goal cleared)
+        tickCharLooks(now,anchor.entity,(event||cache.gated)||!anchor.entity,event&&!photoGuard.paused());   // their exo carriers (charlooks.h)
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         skelAwake=!(event||cache.gated);
         runFeature("skeletonShow",[&]{skeletonShow(now);});   // each body shows its player's own skeleton (skeleton.h)
@@ -590,6 +592,7 @@ namespace mod_runtime {
             for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!(inEvent&&!photoGuard.paused()),viewer?&*viewer:nullptr,config.othersCarry,othersState->othersNearest)){
                 // A hidden body or an unreadable backpack copy has no cases this tick (its stack stays).
                 mod::stack::Load l;l.key=c.key;
+                c.body=charGearBody(*this,c.key,c.body);   // the cases go with the body that wears the backpack copy (stage 7)
                 uint64_t flags=0;bool shown=sampler->read(c.body+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);
                 auto pose=packPose(c.pack,c.body);
                 if(shown&&pose.available&&pose.coherent){l.permitted=true;l.anchor=mod::puppet::transform(pose);l.items=std::move(c.items);l.placed=std::move(c.placed);}

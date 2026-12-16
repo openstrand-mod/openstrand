@@ -46,16 +46,19 @@ int main() {
     assert(c.bodyDetailMetres==30&&c.bodyHideMetres==0);
     // Character choice (docs/design/character-choice.md 3.9): the defaults are the recommendations, every number is validated, 0 means no limit where said.
     {auto d=mod::parseConfig(good);
-     assert(d.myCharacter=="sam"&&d.showCharacters&&d.characters=="all"&&d.characterBodies==8&&d.characterKinds==4&&d.characterMetres==80);
+     assert(d.myCharacter=="sam"&&d.showCharacters&&d.selfCharacter&&d.characters=="all"&&d.characterBodies==8&&d.characterKinds==4&&d.characterMetres==80);
      assert(d.characterHoldS==10&&d.characterStableMs==1000&&d.characterLoadMs==20000&&d.characterRetries==5&&d.characterRetryS==std::vector<unsigned>({60,120,300}));
      assert(d.characterPoseWaitMs==3000&&d.characterForceMs==100&&d.characterLatchFrames==10&&d.characterHideS==30&&d.skeletonBackend=="auto");
-     auto u=mod::parseConfig(withKeys(good,"\"my_character\":\"fragile_suit\",\"show_characters\":false,\"characters\":\"sam, porter,fragile\",\"character_bodies\":0,\"character_kinds\":86,\"character_metres\":0,\"character_hold_s\":3600,\"character_stable_ms\":0,\"character_load_ms\":1000,\"character_retries\":0,\"character_retry_s\":\"5, 30\",\"character_pose_wait_ms\":60000,\"character_force_ms\":0,\"character_latch_frames\":30,\"character_hide_s\":0,\"skeleton_backend\":\"animate\""));
-     assert(u.myCharacter=="fragile_suit"&&!u.showCharacters&&u.characters=="sam, porter,fragile"&&u.characterBodies==0&&u.characterKinds==86&&u.characterMetres==0&&u.characterHoldS==3600);
+     assert(d.characterGear&&d.characterLooks);
+     {auto g=mod::parseConfig(withKeys(good,"\"character_gear\":false,\"character_looks\":false"));assert(!g.characterGear&&!g.characterLooks);}
+     assert(refused(withKeys(good,"\"character_gear\":1"))&&refused(withKeys(good,"\"character_looks\":\"on\"")));
+     auto u=mod::parseConfig(withKeys(good,"\"my_character\":\"fragile_suit\",\"show_characters\":false,\"self_character\":false,\"characters\":\"sam, porter,fragile\",\"character_bodies\":0,\"character_kinds\":86,\"character_metres\":0,\"character_hold_s\":3600,\"character_stable_ms\":0,\"character_load_ms\":1000,\"character_retries\":0,\"character_retry_s\":\"5, 30\",\"character_pose_wait_ms\":60000,\"character_force_ms\":0,\"character_latch_frames\":30,\"character_hide_s\":0,\"skeleton_backend\":\"animate\""));
+     assert(u.myCharacter=="fragile_suit"&&!u.showCharacters&&!u.selfCharacter&&u.characters=="sam, porter,fragile"&&u.characterBodies==0&&u.characterKinds==86&&u.characterMetres==0&&u.characterHoldS==3600);
      assert(u.characterStableMs==0&&u.characterLoadMs==1000&&u.characterRetries==0&&u.characterRetryS==std::vector<unsigned>({5,30})&&u.characterPoseWaitMs==60000&&u.characterForceMs==0&&u.characterLatchFrames==30&&u.characterHideS==0&&u.skeletonBackend=="animate");
      assert(mod::parseConfig(withKeys(good,"\"skeleton_backend\":\"handlers\"")).skeletonBackend=="handlers");
      for(auto bad:{"\"character_bodies\":65","\"character_kinds\":87","\"character_metres\":10001","\"character_hold_s\":3601","\"character_stable_ms\":60001","\"character_load_ms\":999","\"character_load_ms\":600001",
                    "\"character_retries\":101","\"character_pose_wait_ms\":60001","\"character_force_ms\":10001","\"character_latch_frames\":0","\"character_latch_frames\":31","\"character_hide_s\":3601",
-                   "\"character_bodies\":-1","\"character_bodies\":2.5","\"character_bodies\":\"8\"","\"show_characters\":\"yes\"","\"my_character\":8","\"my_character\":\"a,b\"","\"my_character\":\"s/m\"","\"characters\":\"sam;porter\"","\"characters\":7",
+                   "\"character_bodies\":-1","\"character_bodies\":2.5","\"character_bodies\":\"8\"","\"show_characters\":\"yes\"","\"self_character\":1","\"my_character\":8","\"my_character\":\"a,b\"","\"my_character\":\"s/m\"","\"characters\":\"sam;porter\"","\"characters\":7",
                    "\"character_retry_s\":\"\"","\"character_retry_s\":\"60,\"","\"character_retry_s\":\"0\"","\"character_retry_s\":\"86401\"","\"character_retry_s\":\"a\"","\"character_retry_s\":\"060\"","\"character_retry_s\":60",
                    "\"character_retry_s\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17\"","\"skeleton_backend\":\"auto2\"","\"skeleton_backend\":true"})assert(refused(withKeys(good,bad)));
      assert(!refused(withKeys(good,"\"character_retry_s\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\"")));}
@@ -524,17 +527,22 @@ int main() {
        {auto d3=mod::parseConfig(token);assert(d3.cutsceneFollow&&d3.storySteps);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false")).cutsceneFollow&&!mod::parseConfig(withKeys(token,"\"story_steps\":false")).storySteps);
         assert(refused(withKeys(online,"\"cutscene_follow\":true"))&&refused(withKeys(online,"\"story_steps\":true"))&&refused(withKeys(token,"\"story_steps\":1")));}
-       {auto d4=mod::parseConfig(token);assert(d4.storyFacts&&!d4.storyFactsApply);   // the mirror is on by default, its writes are off until proven live
+       {auto d4=mod::parseConfig(token);assert(d4.storyFacts&&d4.storyFactsApply);   // the mirror and its writes are on by default (proven live 2026-12-16)
+        assert(!mod::parseConfig(withKeys(token,"\"story_facts_apply\":false")).storyFactsApply&&mod::parseConfig(withKeys(token,"\"story_facts_apply\":false")).storyFacts);   // the writes alone switch off
+        {auto off=mod::parseConfig(withKeys(token,"\"story_facts\":false"));assert(!off.storyFacts&&!off.storyFactsApply);}   // the writes follow the mirror: no refusal
         assert(!mod::parseConfig(withKeys(token,"\"story_facts\":false")).storyFacts&&mod::parseConfig(withKeys(token,"\"story_facts_apply\":true")).storyFactsApply);
         assert(refused(withKeys(online,"\"story_facts\":true"))&&refused(withKeys(token,"\"story_facts\":1"))&&refused(withKeys(token,"\"story_facts\":false,\"story_facts_apply\":true")));}
-       {auto g=mod::parseConfig(token);assert(g.orderGate&&!g.orderGateApply&&g.orderHide&&!g.orderHideApply&&g.settingMatch&&g.subtitleRelay&&!g.subtitleRelayApply&&g.orderGateWideSeconds==30&&g.autoLoad.empty()&&!g.skipLogos);   // player features on, native writes off
+       {auto g=mod::parseConfig(token);assert(g.orderGate&&!g.orderGateApply&&g.orderHide&&!g.orderHideApply&&g.settingMatch&&g.subtitleRelay&&g.orderGateWideSeconds==30&&g.autoLoad.empty()&&!g.skipLogos);   // player features on, the unproven native writes off
+        assert(g.subtitleRelayApply&&!mod::parseConfig(withKeys(token,"\"subtitle_relay_apply\":false")).subtitleRelayApply);   // the group's subtitles shown by default (proven live 2026-12-16), switchable
+        {auto off=mod::parseConfig(withKeys(token,"\"subtitle_relay\":false"));assert(!off.subtitleRelay&&!off.subtitleRelayApply);}   // showing follows the relay: no refusal
         assert(mod::parseConfig(withKeys(token,"\"order_gate_apply\":true")).orderGateApply&&mod::parseConfig(withKeys(token,"\"order_gate_wide_s\":0")).orderGateWideSeconds==0&&mod::parseConfig(withKeys(token,"\"order_gate_wide_s\":300")).orderGateWideSeconds==300);
         assert(refused(withKeys(token,"\"order_gate_wide_s\":301"))&&refused(withKeys(token,"\"order_gate\":false,\"order_gate_apply\":true"))&&refused(withKeys(token,"\"order_hide\":false,\"order_hide_apply\":true"))&&refused(withKeys(token,"\"subtitle_relay\":false,\"subtitle_relay_apply\":true")));
         assert(refused(withKeys(online,"\"order_gate\":true"))&&refused(withKeys(online,"\"order_hide\":true"))&&refused(withKeys(online,"\"subtitle_relay\":true"))&&refused(withKeys(online,"\"setting_match\":true")));
         assert(mod::parseConfig(withKeys(token,"\"auto_load\":\"3 12\"")).autoLoad=="3 12"&&refused(withKeys(token,"\"auto_load\":3"))&&mod::parseConfig(withKeys(token,"\"skip_logos\":true")).skipLogos);
         // Opt-in B9 title flow (title_flow, title_flow_apply, title_flow_newgame_lab, title_flow_session): all off by default, preserves existing flow outside opt-in.
         assert(!g.titleFlow&&!g.titleFlowApply&&!g.titleFlowNewGameLab&&g.titleFlowSession.empty());
-        assert(mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlow&&!mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlowApply);
+        assert(mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlow&&mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlowApply);   // the gate is on with title_flow (proven live 2026-12-11, 2026-12-16)
+        assert(!mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":false")).titleFlowApply);   // and switchable
         assert(mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_session\":\"camp-a\"")).titleFlowApply&&mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_session\":\"camp-a\"")).titleFlowSession=="camp-a");
         assert(refused(withKeys(online,"\"title_flow\":true"))&&refused(withKeys(game,"\"title_flow\":true"))&&refused(withKeys(token,"\"title_flow\":1")));
         // title_flow itself is a consumer of the notice token (its group events courier), but only a token the server accepts.
@@ -542,7 +550,7 @@ int main() {
         assert(refused(withKeys(online,"\"strand_token\":\"a-b\",\"title_flow\":true")));
         assert(refused(withKeys(withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77\""),"\"strand_token\":\"abcDEF123\",\"title_flow\":true")));
         assert(refused(withKeys(token,"\"title_flow_apply\":true"))&&refused(withKeys(token,"\"title_flow\":false,\"title_flow_apply\":true")));
-        assert(refused(withKeys(token,"\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":1")));
+        assert(refused(withKeys(token,"\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":false,\"title_flow_newgame_lab\":true"))&&refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":1")));
 #ifdef COOP_RELEASE
         assert(refused(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_newgame_lab\":true")));
 #else

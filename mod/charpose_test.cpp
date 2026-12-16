@@ -58,6 +58,8 @@ int main(){
         for(unsigned i=0;i<9;++i){p.tick(1000+i*16,{player(5,0xA0,false)},sam);CHECK(g.added.empty()&&!p.registered(5)&&p.mode(5)==Mode::Latching);}
         p.tick(1200,{player(5,0xA0,false)},sam);
         CHECK(g.added.size()==1&&p.registered(5)&&p.mode(5)==Mode::Fitted);
+        // The registration another model takes to stand in the same pose (the exo carrier): the body's, with its latched frame.
+        {auto reg=p.registration(5);CHECK(reg&&reg->entity==0xA0&&reg->latch&&reg->latch->size()==J&&near((*reg->latch)[1].t[2],0.975f)&&!p.registration(6));}
         if(!g.added.empty()){const auto& a=g.added[0];
             CHECK(a.hasLatch&&a.latch.size()==J&&near(a.latch[1].t[2],0.975f));
             CHECK(near(a.r.fit.ratio,0.975f)&&a.r.entity==0xA0);}

@@ -80,7 +80,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
         try{
             auto api=mod::charbody::nativeApi(*sampler,[this]{return charState->porter;},[this](const std::string& r){note(r.c_str());},[this]{return processMb();});
             // The pose registration of a body goes first (before its entity is freed), and a new world forgets them too.
-            api.detach=[this](uint64_t entity){if(charState->poser)charState->poser->detach(entity);};
+            api.detach=[this](uint64_t entity){charGearDetach(*this,entity);if(charState->poser)charState->poser->detach(entity);};   // its gear copies come off first (stage 7)
             auto forget=api.forgetWorld;
             api.forgetWorld=[this,forget]{if(charState->poser)charState->poser->forget();if(forget)forget();};
             st.bodies=std::make_unique<mod::charbody::Bodies>(std::move(api),st.planner.settings(),[this](const std::string& r){note(r.c_str());});
