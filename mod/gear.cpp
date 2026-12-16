@@ -711,6 +711,12 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
     a.remove=[identity,made,remove,backpack](uint64_t e){if(identity(e)){backpack->removed(e);puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
     a.sourceValid=[sp](uint64_t source,uint64_t porter){return sourceWorn(*sp,porter,source);};
+    a.sourceState=[sp](uint64_t source,uint64_t porter)->std::optional<std::pair<bool,bool>>{
+        uint64_t vtable=0,parent=0,flags=0;
+        if(!porter||!q(*sp,source,vtable)||!q(*sp,source+ParentOffset,parent)||!parent||!q(*sp,source+Flags,flags))return std::nullopt;
+        if(vtable!=sp->base+EntityVtable&&vtable!=sp->base+BackpackVtable&&vtable!=sp->base+WeaponVtable)return std::nullopt;
+        return std::make_pair((flags&FlagVisible)!=0,parent==porter);};
+    a.sourceShow=[state=a.sourceState,visible](uint64_t source,uint64_t porter,bool on){if(state(source,porter))visible(source,on);};   // a gear entity of this build (the cargo menu's double holds it too)
     return a;
 #endif
 }

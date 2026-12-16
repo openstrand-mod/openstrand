@@ -29,6 +29,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <set>
+#include <functional>
 #include <vector>
 namespace mod::chargear {
 using gear::Mat44;
@@ -95,4 +97,36 @@ std::optional<Mat44> measured(const gear::Node& body,const Mat44& jointModel,con
 double offMm(const Mat44&,const Mat44&);
 // The joint's model matrix (model space) of an entity's current pose (SkinnedModel pose index, its model matrices).
 std::optional<Mat44> jointModel(const discovery::Sampler&,uint64_t entity,int joint);
+
+// --- The player's own gear on the self body (docs/design/character-choice.md 3.8, stage 9 follow-up) ---
+// While the self body stands in for Sam, gear.h's Mirrors put copies of this porter's own gear on it under SelfGearKey (the same
+// copies, places and fit as another player's character body wears). The porter's own pieces keep existing on his hidden skeleton and
+// would draw a second time: SourceHider hides exactly the pieces that have a copy on the self body, once each, and puts every one
+// of them back the moment the body stops standing in (a load, the room, the clothes change, a cutscene, the setting off).
+constexpr uint64_t SelfGearKey=~uint64_t(0);
+// The set of pieces the self body wears. The backpack is left out when the cases cannot be drawn on its copy (the copy brings none:
+// gear.h's empty carrier, cargo_stack.h draws the cases): the porter's own backpack then stays, with the cargo it carries.
+gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn);
+class SourceHider {
+public:
+    // What one of the porter's own pieces reads as: shown, and whether it is still his worn gear (a child of the porter). The cargo
+    // menu hangs his gear on the resident double for its preview and back: a piece we hid that left him is shown again at once.
+    struct State {bool shown=false,worn=false;};
+    struct Api {
+        std::function<std::optional<State>(uint64_t entity)> state;   // nothing: not readable as a gear entity at all
+        std::function<void(uint64_t entity,bool on)> show;
+    };
+    // sources: this porter's own pieces that have a copy on the self body now; hide: the body stands in for Sam.
+    // Every source that is worn and shown is hidden (again, when the game showed it again); a piece we hid that is no longer a
+    // source, no longer worn (the cargo menu moved it), or every one when hide is false, is shown again (only when it reads and is hidden).
+    void tick(const std::vector<uint64_t>& sources,bool hide,Api& api);
+    void forget(){hidden_.clear();}                 // a new world: its entities are gone, none is touched
+    size_t hidden() const {return hidden_.size();}
+    bool hides(uint64_t entity) const {return hidden_.count(entity)!=0;}   // a piece we hid still counts as the porter's shown gear (the plan, the set sent)
+    unsigned hides() const {return hides_;}
+    unsigned rehides() const {return rehides_;}
+    unsigned restores() const {return restores_;}
+private:
+    std::set<uint64_t> hidden_;unsigned hides_=0,rehides_=0,restores_=0;
+};
 }

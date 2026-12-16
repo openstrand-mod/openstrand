@@ -2,6 +2,7 @@
 #include "runtime_storystate.h"
 #include "runtime_catchfeed.h"
 #include "runtime_others.h"
+#include "runtime_chargear.h"
 #include "board.h"
 #include "environment.h"
 #include "serverinfo.h"
@@ -653,7 +654,9 @@ namespace mod_runtime {
     }
     void Runtime::tickCarry(uint64_t now) {
         // What this porter carries, for the other players (others_carry); each session has senders of its own.
-        if(!config.othersCarry||!others||!sampler||now-carryReadAt<250)return;
+        const bool forOthers=config.othersCarry&&others;
+        // The player's own cargo is also read for the cases on the self body's backpack (charGearSelfLoad).
+        if((!forOthers&&!charGearSelfOn(*this))||!sampler||now-carryReadAt<250)return;
 #ifndef MOD_FAKE_NETWORK
         if(!cargoManagerSlot)return;
 #endif
@@ -681,7 +684,8 @@ namespace mod_runtime {
                 placedNow=placed;
             }
         }
-        if(auto sent=others->carries(read,placedNow,now))note(("CARRY "+std::to_string(sent)+" events of what this porter carries -> other players\n").c_str());
+        charGearOwnCarry(*this,read,placedNow);
+        if(forOthers)if(auto sent=others->carries(read,placedNow,now))note(("CARRY "+std::to_string(sent)+" events of what this porter carries -> other players\n").c_str());
     }
     uint64_t Runtime::repQueue(uint64_t entity,uint64_t* repOut){
         uint64_t rep=0,head=0;if(!entity||!sampler||!sampler->read(entity+0x60,&rep,8)||!rep||!sampler->read(rep+0x228,&head,8))return 0;

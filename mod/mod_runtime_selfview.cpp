@@ -16,6 +16,7 @@
 // self body follows it from there (see the comment at the end of tickSelfView).
 #include "runtime_selfview.h"
 #include "runtime_enemyanim.h"
+#include "runtime_chargear.h"
 #include "character_rules.h"
 #include "collide.h"
 #include "cutstate.h"
@@ -55,6 +56,7 @@ void Runtime::selfViewDrop(const char* why){
     if(st.bodies&&st.bodies->size()){st.bodies->clear();note((std::string("SELFVIEW Sam shown again and the body taken away: ")+why+"\n").c_str());}
     st.ready.reset();st.guard.clear();}
 void Runtime::tickSelfView(uint64_t now){
+    struct GearGuard{Runtime& r;~GearGuard(){charGearSelfHide(r);}} gearGuard{*this};   // on every way out: the own gear follows selfBodyOf() of the final state
     auto& st=*selfState;
     if(!sampler)return;
     // The own pick, once: the same reading of my_character and the server's rule as the character event others get.
@@ -107,7 +109,7 @@ void Runtime::tickSelfView(uint64_t now){
     // ---- 3. the body
     if(!st.bodies&&!st.bodiesTried&&d.keep){st.bodiesTried=true;
         try{auto api=mod::charbody::nativeApi(*sampler,[this]{return selfState->porter;},[this](const std::string& r){note(("SELFVIEW "+r).c_str());},[]{return processMb();});
-            api.detach=[this](uint64_t entity){if(selfState->poser)selfState->poser->detach(entity);};
+            api.detach=[this](uint64_t entity){charGearDetach(*this,entity);if(selfState->poser)selfState->poser->detach(entity);};   // its gear copies come off first (stage 7)
             auto forget=api.forgetWorld;
             api.forgetWorld=[this,forget]{if(selfState->poser)selfState->poser->forget();if(forget)forget();};
             mod::characterrules::Settings s;s.loadMs=config.characterLoadMs;s.retries=config.characterRetries;s.retryS=config.characterRetryS;s.hideS=config.characterHideS;
@@ -216,10 +218,9 @@ void Runtime::tickSelfView(uint64_t now){
                 note((std::string("SELFVIEW Sam is being thrown: the body goes (Sam shown) ")+(session?"for the session":"until a new world loads")+"\n").c_str());
                 health.fail("self_character","your character's body was pushing Sam, so you see yourself as Sam here",mod::nowMs());}}}
     else st.guard.clear();
-    // Stage 7 (gear on character bodies) hooks in here for the self view: while selfBodyOf() is not 0 the body stands in for the
-    // porter, whose own gear stays drawn on his hidden skeleton (the global part mask does not hide it). Gear fitted to the
-    // character's proportions would be placed relative to selfBodyOf()'s joints at this point, after the body was placed and
-    // posed this tick, and taken off when it returns 0.
+    // Stage 7's gear on the self body: the copies are made by tickGear (the self wearer, charGearWearers) on selfBodyOf(); here, after the
+    // body was placed and posed this tick, the porter's own pieces that have a copy are hidden, and shown again the tick the body stops standing in.
+    // (the guard at the top of this function runs it on every way out, so a return before here cannot leave a piece hidden)
     if(wanted&&now>=st.statsAt+StatsMs){st.statsAt=now;std::ostringstream o;o.precision(3);
         o<<"SELFVIEW stats: "<<sv::whyText(d.why)<<(standing?", standing in":"")<<", body "<<(st.bodies->size()?(st.bodies->live()?"live":"loading"):"none")
          <<", pose "<<(st.poser?mod::charpose::modeText(st.poser->mode(SelfViewState::Key)):"-")<<", ready "<<int(st.ready.ready(now))

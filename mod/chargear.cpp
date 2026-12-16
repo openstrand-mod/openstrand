@@ -1,5 +1,6 @@
 #include "chargear.h"
 #include "gamelayout.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 namespace mod::chargear {
@@ -169,5 +170,53 @@ std::optional<Mat44> jointModel(const discovery::Sampler& s,uint64_t entity,int 
     if(!q(s,model+game::SkinnedModel::Poses+game::SkinnedModel::PoseBytes*uint64_t(k)+PoseModelMatrices,matrices)||!matrices)return std::nullopt;
     if(!s.read(matrices+ModelMatrixStride*uint64_t(joint),m.data(),sizeof m))return std::nullopt;
     return m;
+}
+
+gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn){
+#ifdef MUTANT_CHARGEAR_SELF_PACK_ALWAYS
+    (void)casesDrawn;return worn;
+#else
+    if(casesDrawn)return worn;
+    gear::WornSet out;const uint32_t pack=gear::helperHash("HLP_Backpack");
+    for(auto& w:worn)if(w.helper!=pack)out.push_back(w);
+    return out;
+#endif
+}
+void SourceHider::tick(const std::vector<uint64_t>& sources,bool hide,Api& api){
+    // What we hid and no longer should: shown again when it still reads as a gear entity and is hidden.
+    for(auto it=hidden_.begin();it!=hidden_.end();){
+        const uint64_t e=*it;
+        const auto st=api.state(e);
+        if(!st){it=hidden_.erase(it);continue;}   // gone: nothing is written
+#ifndef MUTANT_CHARGEAR_SELF_NO_RESTORE
+        const bool keep=hide&&st->worn&&std::find(sources.begin(),sources.end(),e)!=sources.end();
+#else
+        const bool keep=true;
+#endif
+        if(keep){++it;continue;}
+#ifndef MUTANT_CHARGEAR_SELF_RESTORE_ALL
+        if(!st->shown){api.show(e,true);++restores_;}
+#else
+        api.show(e,true);++restores_;
+#endif
+        it=hidden_.erase(it);
+    }
+    if(!hide)return;
+    for(uint64_t e:sources){
+        const auto st=api.state(e);
+#ifndef MUTANT_CHARGEAR_SELF_HIDE_UNWORN
+        if(!st||!st->worn)continue;   // not this porter's worn gear (any more): never written
+#else
+        if(!st)continue;
+#endif
+#ifndef MUTANT_CHARGEAR_SELF_NO_REHIDE
+        const bool again=st->shown;
+#else
+        const bool again=st->shown&&!hidden_.count(e);
+#endif
+        if(!again)continue;
+        api.show(e,false);
+        if(hidden_.insert(e).second)++hides_;else ++rehides_;
+    }
 }
 }

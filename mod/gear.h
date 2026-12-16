@@ -115,6 +115,10 @@ struct Api {
     // earlier tick may be freed: it is checked right before each copy is made, never read through when it is not.
     std::function<bool(uint64_t source,uint64_t porter)> sourceValid;
     std::function<void(uint64_t porter)> restoreBackpack;                            // game thread, including after gear is turned off
+    // The porter's own pieces (not copies): whether one shows and is still his worn gear (nothing: not readable as a gear entity) and showing or
+    // hiding it. Only for the self view (chargear.h SourceHider): the pieces that have a copy on the self body are hidden.
+    std::function<std::optional<std::pair<bool,bool>>(uint64_t source,uint64_t porter)> sourceState;   // (shown, still his worn gear); nothing: not a gear entity
+    std::function<void(uint64_t source,uint64_t porter,bool on)> sourceShow;
 };
 // DSBackpackEntity's MsgEntityInit runs INSIDE CreateEntity: it parents itself to the local porter and overwrites
 // porter+648 (a reference to entity+20). Its prepare-for-removal later unregisters two names on Player 0, by hash.
@@ -292,6 +296,9 @@ public:
     // One game-thread tick with everybody who should wear gear now. world: the porter entity, never 0.
     void tick(uint64_t world,const std::vector<Wearer>&);
     void restoreBackpack(uint64_t porter){if(api_.restoreBackpack)api_.restoreBackpack(porter);}
+    // The porter's own piece (Api::sourceState, sourceShow): nothing/no-op where the Api has none (the fake world).
+    std::optional<std::pair<bool,bool>> sourceState(uint64_t source,uint64_t porter) const {return api_.sourceState?api_.sourceState(source,porter):std::nullopt;}
+    void sourceShow(uint64_t source,uint64_t porter,bool on){if(api_.sourceShow)api_.sourceShow(source,porter,on);}
     // That key's copies removed now and its mirror dropped. world: the porter entity now (0: none); copies of another
     // world are forgotten, never touched.
     void remove(uint64_t key,uint64_t world);

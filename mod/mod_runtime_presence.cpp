@@ -296,7 +296,8 @@ namespace mod_runtime {
 #endif
         // A player who left while the body wears gear copies: the copies' removal is queued now, the body's next tick.
 #ifndef MOD_MUTANT_OTHERS_UNDRESSED
-        if(gears){auto gone=mod::others::undress(shown,gears->keys(),othersState->othersPlan);
+        if(gears){auto dressed=gears->keys();dressed.erase(std::remove(dressed.begin(),dressed.end(),mod::chargear::SelfGearKey),dressed.end());   // the self body's copies are not a shown player's
+            auto gone=mod::others::undress(shown,dressed,othersState->othersPlan);
 #ifndef MOD_MUTANT_PHOTO_HIDES
             photoGuard.protectUndress(gone,now);
 #endif
@@ -346,7 +347,10 @@ namespace mod_runtime {
         piece(0x7003,mod::gear::WeaponVtable,mod::gear::HelperMoverVtable,"HLP_WeaponHolster",worn&4);   // a weapon (others_weapon), shown with bit 2
         return out;
 #else
-        return mod::gear::snapshot(*sampler,porter);
+        auto nodes=mod::gear::snapshot(*sampler,porter);
+        // A piece hidden for the self body (charGearSelfHide) is still shown gear: the plan, the set sent and the looks read it so.
+        for(auto& n:nodes)if(charGearHides(*this,n.entity))n.flags|=mod::gear::FlagVisible;
+        return nodes;
 #endif
     }
     std::optional<mod::gear::Site> Runtime::gearSite(uint64_t body) {
@@ -557,8 +561,9 @@ namespace mod_runtime {
         return out;}
     void Runtime::tickStack(const mod::puppet::Anchor& anchor) {
         bool forOthers=config.othersCarry&&others&&otherBodies&&gears;
+        const bool forSelf=charGearSelfOn(*this);   // the cases of the player's own cargo on the self body's backpack
         // Off: every other player's stack goes.
-        if(!forOthers){if(stacks)stacks->tick({});return;}
+        if(!forOthers&&!forSelf){if(stacks)stacks->tick({});return;}
 #ifndef MOD_FAKE_NETWORK
         if(!stacks&&!stackTried){
             auto* sp=&*sampler;if(!stackJob.ready([sp]{return mod::stack::nativeApi(*sp);}))return;   // checked beside the game
@@ -587,7 +592,7 @@ namespace mod_runtime {
         if(anchor.entity!=stackPorter){if(stackPorter)stacks->forget("world changed");stackPorter=anchor.entity;}
         std::vector<mod::stack::Load> loads;
         // The other players': the nearest few carriers, each on the copy of the backpack that player's body wears.
-        {
+        if(forOthers){
             auto viewer=others->here();
             for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!(inEvent&&!photoGuard.paused()),viewer?&*viewer:nullptr,config.othersCarry,othersState->othersNearest)){
                 // A hidden body or an unreadable backpack copy has no cases this tick (its stack stays).
@@ -599,6 +604,7 @@ namespace mod_runtime {
                 loads.push_back(std::move(l));
             }
         }
+        if(forSelf){mod::stack::Load l;if(charGearSelfLoad(*this,l))loads.push_back(std::move(l));}
         stacks->tick(loads);
     }
 
