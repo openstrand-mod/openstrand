@@ -79,6 +79,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             // An unavailable pose (main menu, loading) is NORMAL: presence stays gated until a pose is available.
             openPresenceLog(path);
             sampler=openSampler();stages.reads=sampler?&sampler->reads:nullptr;
+            // Which executable this is (builds.h): the pinned Steam ds.exe, or a build mapped onto it (docs/design/epic.md).
+            if(sampler){const auto* m=sampler->base.map();note((std::string("GAME build ")+(m?m->name:"steam")+(m?" (mapped onto the pinned build, "+std::to_string(m->count)+" runs)":std::string(" (the pinned build)"))+"\n").c_str());}
             worldCargoStart();
             // The MULE manager's actor pool (mulepool.h): written now or never, before the game builds the manager.
             {const unsigned want=config.muleActorPool?config.muleActorPool:(config.puppetProbe||config.strandbox)?512u:256u;uint32_t wrote=256;
