@@ -407,7 +407,7 @@ space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK, SPLIT_POST). The log says
 
 ## Thrown items and war shells
 
-Status: In development (2026-12-12; war shells drawn on the other screens, run live 2026-12-16). Game-free coverage includes the
+Status: In development (2026-12-12; war shells drawn on the other screens, run live 2026-12-16; the launcher freeze, run live 2026-12-17). Game-free coverage includes the
 war shell producer, the war shell receiver, the player throw sender for grenades and the multi-rod, the bounded receiver
 lifecycle, opt-in visual placement for five cinematic props, and the launcher freeze (each war shell shows once).
 
