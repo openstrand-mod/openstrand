@@ -43,6 +43,7 @@ const std::vector<Entry>& table(){
         {"btarea_state",Lab::BtAreas},{"btat",Lab::BtAreas},{"btinv",Lab::BtAreas},{"btrelease",Lab::BtAreas},{"snapshot",Lab::Snapshot},
         {"list",Lab::List},{"create",Lab::Create},{"titleload",Lab::StorySmall},{"titleflow",Lab::StorySmall},{"roomwake",Lab::StorySmall},{"ordergate",Lab::StorySmall},{"orderhide",Lab::StorySmall},
         {"huntertar",Lab::HunterTar},{"vehicletackle",Lab::VehicleTackle},{"timerstart",Lab::TimerStart},{"cutwatch",Lab::StorySmall},
+        {"warshelltest",Lab::WarShellTest},
     };
     return t;
 }

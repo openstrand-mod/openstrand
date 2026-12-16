@@ -95,6 +95,64 @@ int main(){
         for(size_t i=0;i<Tracker::Max;++i){FireRead g;g.actor=1;g.unit=2;g.shell=base+0x20000+i;g.spawn[0]=double(i);CHECK(full.start(g,0,s));}
         FireRead over;over.actor=1;over.unit=2;over.shell=base+0x30000;over.spawn[0]=1;CHECK(!full.start(over,0,s));
         full.clear();CHECK(full.live()==0);}
+    // The locator names the launcher (its tag, the same hash of its UUID in every game) and its shell resource; a locator that
+    // does not read is no refusal (tag 0).
+    {   const uint64_t loc=base+0x14000,res=base+0x15000;
+        build(100,-20,5);uint8_t uuid[16];for(int i=0;i<16;++i)uuid[i]=uint8_t(0x10+i);
+        put<uint64_t>(mem,actor+ActorLocator,loc);put<uint64_t>(mem,loc,base+LauncherLocatorVtable);
+        for(int i=0;i<16;++i){mem[loc+LocatorUuid+i]=uuid[i];}
+        put<uint64_t>(mem,loc+LocatorShellResource,res);
+        FireRead f;CHECK(readFire(reader,base,actor,f)==ReadWhy::Ok&&f.locator==loc&&f.resource==res&&f.tag==launcherTag(uuid)&&f.tag!=0);
+        uint8_t other[16];std::memcpy(other,uuid,16);other[15]^=1;CHECK(launcherTag(other)!=launcherTag(uuid));
+        put<uint64_t>(mem,loc,1);CHECK(readFire(reader,base,actor,f)==ReadWhy::Ok&&f.tag==0&&f.resource==0);   // not a locator: taken, tag 0
+        put<uint64_t>(mem,loc,base+LauncherLocatorVtable);
+        // The tag rides every sample of the shell; a burst ends it with FlagImpact at the burst's place.
+        Tracker t;CHECK(readFire(reader,base,actor,f)==ReadWhy::Ok);tr::Sample s;CHECK(t.start(f,1000,s)&&tr::warTag(s)==f.tag);
+        std::vector<tr::Sample> out;auto emit=[&](const tr::Sample& m){out.push_back(m);};
+        put<uint32_t>(mem,shell+ShellBurst,0);put<double>(mem,shell+ShellRoot,100.1);t.tick(1100,reader,base,emit);
+        CHECK(out.size()==1&&out[0].type==tr::Type::Sample&&tr::warTag(out[0])==f.tag);
+        put<double>(mem,shell+ShellRoot,100.15);put<uint32_t>(mem,shell+ShellBurst,1);t.tick(1150,reader,base,emit);
+        CHECK(out.size()==2&&out[1].type==tr::Type::End&&out[1].flags==tr::FlagImpact&&std::fabs(out[1].pos[0]-100.15)<1e-3&&tr::warTag(out[1])==f.tag&&t.live()==0);
+        mem.erase(shell+ShellBurst);mem.erase(shell+ShellBurst+1);mem.erase(shell+ShellBurst+2);mem.erase(shell+ShellBurst+3);
+        put<uint64_t>(mem,actor+ActorLocator,0);build(100,-20,5);}
+    // The shell's look on a receiver: the resource's class, its trail and whistle for the flight, its explosion effect for the
+    // burst (or the explosion entity's effect components when that is empty, never the entity), and the hold time.
+    {   const uint64_t res=base+0x40000,trail=base+0x41000,whistle=base+0x42000,boom=base+0x43000,ex=base+0x44000,comps=base+0x45000,fx=base+0x46000,dmg=base+0x47000;
+        auto clearRes=[&]{for(uint64_t a=res;a<res+0x200;++a)mem.erase(a);};
+        Look l;CHECK(readLook(reader,base,0,l)==LookWhy::NoResource);
+        put<uint64_t>(mem,res,base+0x3e01779);CHECK(readLook(reader,base,res,l)==LookWhy::NotShellResource);
+        for(uint64_t v:ShellResourceVtables){put<uint64_t>(mem,res,base+v);CHECK(readLook(reader,base,res,l)==LookWhy::NoEffects);}
+        put<uint64_t>(mem,trail,base+EffectResourceVtables[0]);put<uint64_t>(mem,whistle,base+EffectResourceVtables[1]);put<uint64_t>(mem,boom,base+EffectResourceVtables[0]);
+        put<uint64_t>(mem,res+ResTrail,trail);put<uint64_t>(mem,res+ResWhistle,whistle);put<uint64_t>(mem,res+ResExplosionEffect,boom);
+        put<float>(mem,res+ResLifeAfterExplode,2.5f);put<float>(mem,boom+EffectLifeTime,4.0f);
+        CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.resource==res&&l.flightN==2&&l.flight[0]==trail&&l.flight[1]==whistle);
+        CHECK(l.impactN==1&&l.impact[0]==boom&&!l.impactFromExplosion&&l.holdMs==4000);
+        put<float>(mem,boom+EffectLifeTime,30.0f);CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.holdMs==HoldMaxMs);       // bounded
+        put<float>(mem,boom+EffectLifeTime,0.1f);put<float>(mem,res+ResLifeAfterExplode,0.2f);CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.holdMs==HoldMinMs);
+        put<float>(mem,res+ResLifeAfterExplode,std::numeric_limits<float>::quiet_NaN());put<float>(mem,boom+EffectLifeTime,-1.0f);
+        CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.holdMs==HoldDefaultMs);
+        put<uint64_t>(mem,trail,base+0x3cf70a9);CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.flightN==1&&l.flight[0]==whistle);   // not an effect: left out
+        // An empty ExplosionEffect: the explosion entity's effect components stand in (its other components, damage among them, never).
+        put<uint64_t>(mem,res+ResExplosionEffect,0);put<uint64_t>(mem,res+ResExplosion,ex);put<uint64_t>(mem,ex,base+ExplosionResourceVtable);
+        put<uint32_t>(mem,ex+EntityComponents,2);put<uint32_t>(mem,ex+EntityComponents+4,2);put<uint64_t>(mem,ex+EntityComponents+8,comps);
+        put<uint64_t>(mem,comps,dmg);put<uint64_t>(mem,dmg,base+0x3f0fc79);put<uint64_t>(mem,comps+8,fx);put<uint64_t>(mem,fx,base+EffectResourceVtables[1]);
+        CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.impactN==1&&l.impact[0]==fx&&l.impactFromExplosion);
+        put<uint32_t>(mem,ex+EntityComponents,ComponentsMax+1);put<uint32_t>(mem,ex+EntityComponents+4,ComponentsMax+1);
+        CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.impactN==0);                                  // a corrupt count: nothing taken
+        put<uint64_t>(mem,ex,base+0x3f0fc79);put<uint32_t>(mem,ex+EntityComponents,2);
+        CHECK(readLook(reader,base,res,l)==LookWhy::Ok&&l.impactN==0);                                  // not an explosion resource
+        clearRes();
+        CHECK(effectResource(reader,base,fx)&&!effectResource(reader,base,dmg)&&!effectResource(reader,base,0));}
+    // The launchers this game saw fire: the shell resource by tag, the newest standing in for an unknown tag; bounded.
+    {   Launchers ls;bool exact=true;CHECK(ls.find(5,&exact)==0&&!exact);
+        ls.learn(5,0x500,1);ls.learn(6,0x600,2);CHECK(ls.find(5,&exact)==0x500&&exact&&ls.find(6)==0x600);
+        CHECK(ls.find(7,&exact)==0x600&&!exact&&ls.find(0)==0x600);                    // unknown: the newest learned
+        ls.learn(5,0x501,3);CHECK(ls.find(5)==0x501&&ls.size()==2);                   // a reload's new resource replaces the old
+        ls.learn(0,0x700,4);CHECK(ls.size()==2&&ls.find(9)==0x700);                    // tag 0: only the newest
+        ls.learn(8,0,5);CHECK(ls.size()==2);                                           // no resource: nothing learned
+        for(uint16_t i=100;i<100+Launchers::Max;++i)ls.learn(i,0x1000+i,10+i);
+        CHECK(ls.size()==Launchers::Max&&ls.find(100+Launchers::Max-1)==0x1000+100+Launchers::Max-1);
+        ls.clear();CHECK(ls.size()==0&&ls.find(100)==0);}
     // The detour's queue is bounded: a full queue drops the new fire and counts it.
     {clearFires();const uint64_t lost0=firesLost();FireRead q;q.actor=1;q.unit=2;q.shell=3;q.spawn[0]=0;
      for(size_t i=0;i<FiresMax;++i)CHECK(offer(q));
@@ -109,6 +167,13 @@ int main(){
      s.sections={{base+0x2c00000,0x200000,true}};
      CHECK(Entry.size()==12);
      CHECK(mod::codepins::check(s,pins()).empty());
+     // The effect call's pin: its prologue, the cookie displacement and the first call's target free.
+     s.sections.push_back({base+0x2400000,0x100000,true});
+     {const auto& ep=effectPins()[0].bytes;for(size_t i=0;i<ep.size();++i)mem[base+AddEffect+i]=ep[i]<0?uint8_t(0x5a+i):uint8_t(ep[i]);}
+     for(int i=0;i<4;++i)mem[base+AddEffect+effectPins()[0].bytes.size()+i]=0;
+     CHECK(mod::codepins::check(s,effectPins()).empty());
+     mem[base+AddEffect+18]^=0xff;CHECK(mod::codepins::check(s,effectPins()).empty());            // a wildcard
+     mem[base+AddEffect+31]^=1;CHECK(!mod::codepins::check(s,effectPins()).empty());mem[base+AddEffect+31]^=1;
      mem[base+Fire+11]^=1;CHECK(mod::codepins::check(s,pins()).find("differs")!=std::string::npos);mem[base+Fire+11]^=1;
      mod::codepatch::MapMemory code(mem);mod::hotload::PatchTable table;mod::codepatch::Group g("warshell",code,table);
      mod::codepatch::Arena arena(code,0);

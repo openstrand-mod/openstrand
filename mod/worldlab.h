@@ -69,6 +69,13 @@
 //        natives' bytes match the pinned image. A record that did not end up on the porter is put back on the post slot it
 //        came from. Never deletes a record. `WCARGO row=take ...` logs the record before and after (location, carrier type
 //        +80, carrier id +84, slot +90, handle) and the result.
+//   wcargo postcheck INDEX STAMP
+//        The baggage gate's post rule (baggagegate.h), game thread only. Asks the game's can-move check 0x2cd2390 (through the
+//        gate's detour when it is in) whether an EMPTY list of pieces may move into the MULE post slot that holds the record INDEX
+//        (a `row=post i=` of `wcargo posts`): the game's own check answers 1 for an empty list at once (it reads no piece), so any
+//        0 is the gate's refusal with the game's reason 3. Nothing moves either way. Refused unless the record is in use and on a
+//        type 9 carrier whose slot reads as a MULE post slot. `WCARGO row=postcheck ...` logs the slot, the answer, the reason
+//        and the gate's refused counter before and after.
 //   wcargo tag INDEX GUID32 STAMP / wcargo untag INDEX STAMP
 //        W4 only. tag writes a GUID into +de of a record in use (16 bytes: +de and +e6), untag puts zeros back. Refused unless
 //        the record is an ordinary item (kind 7) lying in the world with no mission and no GUID of its own; untag only for a
@@ -90,13 +97,13 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58;
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals, PostCheck } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag; Gather: the MULE's locator UUID
     std::optional<double> radius;                     // Census, Posts, Crystals: metres
     std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
     bool all=false;                                   // Gen
-    unsigned index=0;                                 // Tag, Untag, Gather, Take
+    unsigned index=0;                                 // Tag, Untag, Gather, Take, PostCheck
     std::string uuid;uint32_t hash=0;                 // MuleFix: the MULE's locator UUID (32 lowercase hex) and the item name hash
     std::optional<double> amount;                     // MuleFix: the amount for the new record (absent: the old record's)
 };
@@ -136,6 +143,15 @@ struct Move {
 // "" when the record may be taken off a post, else why not. record: the 0x240 bytes.
 std::string takeRefusal(const uint8_t* record);
 void take(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<Port>&,const Move&,const Log&);
+
+// The post rule's live check: the game's can-move check for an empty list into the slot (its answer and the reason global),
+// and the gate's refused counter (both empty when unavailable).
+struct PostCheck {
+    std::function<std::optional<std::pair<uint8_t,uint32_t>>(uint64_t slot)> check;
+    std::function<uint64_t()> refused;
+    bool gated=false,postsHeld=false;   // the gate's detour is in; this game follows MULEs and runs none (the post rule applies)
+};
+void postCheck(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const PostCheck&,const Log&);
 
 // W4: the records this command tagged (index -> handle), the decision and the write. write(address, bytes, size) is the game's
 // memory write; it returns false when it cannot.

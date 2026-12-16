@@ -34,7 +34,15 @@ struct Runtime::ShotsState {
     bool warTried=false,warOn=false;std::string warWhy;
     mod::warshell::Tracker warTracker;uint64_t warWorld=0;int warArea=-1;
     std::map<uint64_t,std::pair<uint64_t,uint64_t>> warAuthorities;   // launcher actor -> (authority player, last fire ms)
-    uint64_t warFires=0,warSent=0,warSamples=0,warEnded=0,warNotAuthority=0,warNoAuthority=0,warTooFar=0,warFull=0,warQueueFull=0,warNotedAt=0;
+    uint64_t warFires=0,warSent=0,warSamples=0,warEnded=0,warNotAuthority=0,warNoAuthority=0,warTooFar=0,warFull=0,warQueueFull=0,warNotedAt=0,warImpacts=0;
+    // Drawing the other players' war shells (war_shells_draw): the shell resource each launcher tag uses, learned from this game's
+    // own fires; the game's effect call (pinned once); what was put on the carriers. warTest: the lab's test shell (`warshelltest`),
+    // received from a test source as if another player's.
+    mod::warshell::Launchers warLaunchers;
+    bool warEffectTried=false;std::function<uint64_t(uint64_t,uint64_t)> warEffect;std::string warEffectWhy;
+    uint64_t warLooks=0,warLooksExact=0,warLookMissing=0,warEffects=0,warLookNoted=0;
+    struct WarTest {bool on=false;uint64_t start=0,durMs=3000;double from[3]={},to[3]={};uint16_t id=0,seq=0;uint64_t lastMs=0;} warTest;
+    static constexpr uint64_t WarTestSource=0x7e57;
     // Player throwables (throwsend.h): the opt-in observation detour on the native DSThrowable ejector, and the flight of
     // the throws this game's own Sam started. tickThrowsSend drains the ejects, decides whose throw it is, tracks the
     // entity and queues samples into `throws`; the samples then go out in tickThrows with the other throws.

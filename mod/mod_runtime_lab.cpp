@@ -3,6 +3,7 @@
 // ones the inline chain gave, in the same order.
 #include "codepins.h"
 #include "runtime.h"
+#include "runtime_shots.h"
 #include "corpse.h"
 #include "labverbs.h"
 #include "gamelayout.h"
@@ -461,6 +462,18 @@ namespace mod_runtime {
                     break;}
                 case Lab::UnitCensus:{
                 if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);
+                    break;}
+                case Lab::WarShellTest:{
+                // warshelltest H: a test war shell falls from H m (0: 30 m) above a point 3 m beside this porter to it in 3 s and bursts
+                // there, received as another player's (war_shells_draw draws it: the carrier and the shell's own effects).
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"warshelltest")){
+                    if(!config.puppetProbe||!config.warShellsDraw||!config.shotSync){note("WARSHELLS test shell refused: needs puppet_probe, shot_sync and war_shells_draw\n");break;}
+                    if(!anchor.entity||!anchor.pose.available){note("WARSHELLS test shell refused: the porter is not read\n");break;}
+                    auto& w=shotsState->warTest;const double h=*v?std::min<double>(*v,200.0):30.0;
+                    w=Runtime::ShotsState::WarTest{true,mod::nowMs(),3000,{},{},uint16_t(w.id==0xffff?1:w.id+1),0,0};
+                    for(int k=0;k<3;++k){w.from[k]=anchor.pose.position[k];w.to[k]=anchor.pose.position[k];}
+                    w.from[0]+=3;w.to[0]+=3;w.from[2]+=h;w.to[2]+=0.3;
+                    std::ostringstream o;o<<"WARSHELLS test shell "<<w.id<<" from "<<w.from[0]<<","<<w.from[1]<<","<<w.from[2]<<" to "<<w.to[0]<<","<<w.to[1]<<","<<w.to[2]<<" in 3000 ms\n";note(o.str().c_str());}
                     break;}
                 case Lab::Godmode:{
                 if(auto v=mod::godmode::parse(text,mod::runStamp()))runGodmode(*v,gameContext);

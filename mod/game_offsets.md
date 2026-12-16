@@ -15755,6 +15755,28 @@ throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md
   positions (`throwrules::velocityFrom`), so it never re-implements the ballistic solve or the random spread. Not read: whether the root moves every tick
   for every shell kind (live), and the airplane (locator `0x4c72c00`) and fixed-gun (`0x3ea6058`) paths, which remain unknown.
 
+**War shells drawn on a receiver** (static, RE atlas and disassembly of the pinned build, 2026-12-16; used live 2026-12-16, runs eg4ws and eg5ws: 66 effects put, no fault)
+
+- Confirmed: `DSShell` (vtable `0x3e01778`, size 0x480). Its init `0x2dfb8e0` adds the resource's `DropWhistleEffect` (`res+0x1d0`) with
+  `0x2421f50` and keeps the component at `shell+0x468`. Its update `0x2dfbfa0` counts the fuse (`+0x414` from `+0x410`); below zero with
+  `shell+0x434 == 0` it removes the whistle (`0x235b930(entity, component)`), adds `ExplosionEffect` (`res+0x1d8`) with `0x2421f50` into
+  `+0x470`, calls `vt+0x110` and sets `shell+0x434 = 1`. The contact handler `0x2dfa8e0` queues a job while `+0x434` is 0. So `+0x434`
+  nonzero means the shell burst; the sender ends a tracked shell there with the burst flag. [dis]
+- Confirmed: `0x2421f50(entity, EffectComponentResource*)` makes the effect component (`0x22b4fc0`), adds it to the entity
+  (`0x2348210`/`0x2348220`) and returns it. First bytes `48 89 5c 24 18 48 89 74 24 20 57 48 83 ec 40 48 8b 05 <rip32> 48 33 c4 ...`
+  (pinned with the cookie displacement as a wildcard, `warshell.h` `effectPins`). [dis]
+- Confirmed (RTTI): the launcher's locator at `actor+0x18` is a `DSShellLauncherGameActorLocator` (vtable `0x3e035a8`; `ObjectUUID` `+0x8`,
+  `ShellResource` reference `+0xB0`). `DSShellResource` is abstract; the concrete resources are `DSMortarShellResource` (`0x3e01da0`) and
+  `DSPoisonGasShellResource` (`0x3e019b0`): `TrailEffectComponent` `+0x100`, `ExplosionResource` `+0x160`, `LifeTime` `+0x16c`,
+  `LifeTimeAfterExplode` `+0x170`, `DropWhistleEffect` `+0x1d0`, `ExplosionEffect` `+0x1d8`. `EffectComponentResource` vtable `0x3cf70a8`
+  (`DSEffectComponentResource` `0x3cf7178`; `LifeTime` `+0x74`, `AutoDestroyEntity` `+0x79`, `IgnoreEntityVisiblity` `+0x10a`: an effect
+  follows its entity's visibility, so the receiver never hides the carrier). `ExplosionResource` (`0x3f0fc78`): `EntityComponentResources`
+  `Array<Ref>` `+0x90`, `DamageSettings` `+0x140` (never used by the receiver: no explosion entity is made, so nothing is hurt).
+- The receiver (`warshell.h` "The receiver", `throwprops.h`): no film prop of a shell exists, so a received war shell is drawn as the grenade
+  cinematic prop (a stand-in carrier, as Stranded Together does) moved along the sent arc, with the trail and whistle effects of the shell
+  resource the receiver's own launcher with the same locator UUID uses (newest learned when the tag is unknown), then held at the burst
+  with the explosion effect for the effect's life (1.5 to 6 s).
+
 ### Gear looks and the BB pod light
 
 **Evidence:** static, RE atlas (`re.py type`, `code.py c|dis|disp|imm`), 2026-12-10; the function bytes read from the pinned

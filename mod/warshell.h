@@ -1,6 +1,7 @@
 #pragma once
 // War sections' shell launchers (docs/reference/features/enemies.md "Thrown items and war shells"): the game side of the first
-// producer of thrown items, opt-in (config `war_shells`, off by default). The pure rules and the payload stay in throwrules.h.
+// producer of thrown items (config `war_shells`) and of their drawing in the other games (config `war_shells_draw`). The pure rules
+// and the payload stay in throwrules.h, the receiver's props in throwprops.h.
 //
 // The launcher's fire is `0x2df9460` (one caller: DSShellLauncherGameActor::vfunc_29, the update `0x2dfec00`; game_offsets.md
 // "War shells"). A detour on its entry observes every call and ALWAYS calls the original: it never freezes a launcher, never
@@ -9,19 +10,29 @@
 //   ({u32 count, u32 capacity, u64 data}, the newest shell at data[count-1]); the shell is DSShell or one of its two known
 //   derived shells (DSMortarShell, DSPoisonGasShell) and its root is three doubles at +0xC8 (the fire writes +0xC8..+0xD8
 //   at 0x2df9c14..0x2df9c1c).
+//   actor+0x18 -> the launcher's locator (DSShellLauncherGameActorLocator, vtable 0x3e035a8; the fire reads its shell resource
+//   there): its ObjectUUID at +0x8 names the launcher the same way in every game that loaded the section (a hash of it is the
+//   launcher's tag on the wire), its ShellResource at +0xB0 is the DSMortarShellResource / DSPoisonGasShellResource the shells
+//   are made of. A locator that does not read is no refusal: the fire is taken with tag 0.
 // Every pointer is checked against its vtable and every place against throwrules::MaxCoord before anything is taken. The
 // fire's target (rdx) and spread (r8) inputs are not needed for the payload and are not read.
 //
 // The producer: the hook queues a valid fire; the game thread starts tracking that shell, reads its root once a tick and
 // queues flight samples (velocity from two positions, as throwrules::velocityFrom does) into the same `TH` channel on SHOT 118
-// that tickThrows already sends. A shell ends on its vtable or root becoming unreadable (the game removed it) or after
-// Tracker::MaxLifeMs. This only observes: the other games' launchers still fire natively until a freeze is evidenced, so a
-// screen may show its own shells and the authority's. Freeze/apply is deliberately not built. The sample's orientation is the
-// payload default (identity): the shell's +0xE0 transform is not converted, and the receiver-side prop is not built yet: no
-// validated prop path supports an exact shell model (docs/reference/features/enemies.md, "Receiver props are not built"). The
-// receiver table (throwrules.h Table) retires its own rows without a prop drawer.
+// that tickThrows already sends, each with the launcher's tag. A shell ends when it bursts (DSShell +0x434 turns nonzero: its
+// update 0x2dfbfa0 sets it once the fuse at +0x414 ran out, right after adding the explosion effect; End with FlagImpact at
+// the burst's place), on its vtable or root becoming unreadable (the game removed it) or after Tracker::MaxLifeMs. This only
+// observes: the other games' launchers still fire natively (no freeze), so a screen shows its own shells and the authority's.
 //
-// Game-free: readFire() and Tracker run over a reader; the detour is checked over a byte map (warshell_test.cpp, mutants).
+// The receiver (`war_shells_draw`): every game also learns, from its OWN launchers' fires (the same detour), which shell
+// resource each launcher tag uses (Launchers). A received war shell is drawn by throwprops.h as a stand-in carrier prop along
+// the streamed arc, and the shell's own effects from that resource are put on the carrier with the game's own effect call
+// (`0x2421f50`, the call DSShell itself makes: its init 0x2dfb8e0 adds the drop whistle +0x1d0, its update the explosion
+// effect +0x1d8): the trail (+0x100) and the whistle while it flies, the explosion where it burst (readLook). Effects only:
+// no shell, explosion entity or damage is made in a receiver's game.
+//
+// Game-free: readFire(), Tracker, readLook() and Launchers run over a reader; the detour is checked over a byte map
+// (warshell_test.cpp, mutants).
 #include "codepatch.h"
 #include "codepins.h"
 #include "detour.h"
@@ -33,6 +44,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 namespace mod::warshell {
 // Build 13300582. Static evidence: game_offsets.md, "War shells: the fire's ABI and the shell list".
 constexpr uint64_t Fire=0x2df9460;
@@ -41,6 +53,12 @@ constexpr uint64_t LauncherActorVtable=0x3e032e0,LauncherUnitVtable=0x3e03420;
 constexpr uint64_t ShellVtables[]={0x3e01778,0x3e01f08,0x3e01a80};   // DSShell, DSMortarShell, DSPoisonGasShell
 bool shellVtable(uint64_t vtable,uint64_t base);
 constexpr uint64_t ActorUnit=0x10,UnitShells=0x248,UnitShellsData=0x250,ShellRoot=0xC8;
+// The locator (actor+0x18): vtable, ObjectUUID, ShellResource (re.py type DSShellLauncherGameActorLocator).
+constexpr uint64_t ActorLocator=0x18,LauncherLocatorVtable=0x3e035a8,LocatorUuid=0x8,LocatorShellResource=0xB0;
+// DSShell +0x434: 0 while it flies, nonzero once it burst (0x2dfbfa0: mov [rdi+0x434],1 after the explosion call).
+constexpr uint64_t ShellBurst=0x434;
+// A launcher's tag: FNV-1a over the locator's 16 UUID bytes, folded to 16 bits; never 0 (0 means "not known").
+uint16_t launcherTag(const uint8_t (&uuid)[16]);
 constexpr unsigned MaxShells=4096;   // a corrupt count is refused; the game's list is bounded by its own fire rate
 // The fire's first 12 bytes: mov r11,rsp ; push rbx ; push rdi ; sub rsp,0x398 (whole instructions, none rip-relative).
 extern const std::vector<uint8_t> Entry;
@@ -49,6 +67,7 @@ const codepins::Table& pins();
 // What the hook read after the original ran.
 struct FireRead {
     uint64_t actor=0,unit=0,shell=0;double spawn[3]={};
+    uint64_t locator=0,resource=0;uint16_t tag=0;   // 0: the locator did not read (the fire is still taken)
 };
 bool valid(const FireRead&);   // nonzero pointers and a finite, in-bound place
 enum class ReadWhy:uint8_t{Ok=0,Actor,Unit,Vector,Shell,Spawn,Off};
@@ -73,7 +92,7 @@ enum class Produce:uint8_t{Send=0,Off,Offline,NotWar,NoAuthority,NotAuthority,To
 Produce produceVerdict(bool on,bool online,int area,bool known,uint64_t authority,uint64_t self,double dist,unsigned live);
 const char* produceText(Produce);
 // The flight of the shells this game started. Every sample carries the shell's id and its per-shell sequence.
-struct TrackedShell {bool used=false;uint64_t ptr=0;uint16_t id=0,seq=0;double pos[3]={},last[3]={};uint64_t startMs=0,lastMs=0;};
+struct TrackedShell {bool used=false;uint64_t ptr=0;uint16_t id=0,seq=0,tag=0;double pos[3]={},last[3]={};uint64_t startMs=0,lastMs=0;};
 class Tracker {
 public:
     static constexpr size_t Max=8;static constexpr uint64_t MaxLifeMs=15000;
@@ -81,8 +100,9 @@ public:
     // The fire's shell is now tracked, and `out` is its first sample (at the spawn, velocity zero). false: invalid, already
     // tracked, or the table is full.
     bool start(const FireRead&,uint64_t now,throwrules::Sample& out);
-    // One game-thread step: read every tracked shell's vtable and root, emit due samples, end the shells the game removed
-    // (End + FlagGone) or that outlive MaxLifeMs (End). `base` is the image base the vtables are compared against.
+    // One game-thread step: read every tracked shell's vtable, root and burst word, emit due samples, end the shells that burst
+    // (End + FlagImpact at the burst's place), that the game removed (End + FlagGone) or that outlive MaxLifeMs (End). `base`
+    // is the image base the vtables are compared against.
     void tick(uint64_t now,const Reader&,uint64_t base,const std::function<void(const throwrules::Sample&)>& emit);
     void clear();
     size_t live() const;
@@ -90,6 +110,52 @@ public:
 private:
     std::array<Shell,Max> shells_{};uint16_t nextId_=0;
 };
+// ---- The receiver: the shell's own look --------------------------------------------------------------------------------------
+// DSShellResource (abstract; its objects are DSMortarShellResource 0x3e01da0 or DSPoisonGasShellResource 0x3e019b0): the
+// effects the shell entity carries (ThrowableResource TrailEffectComponent +0x100, ExplosionResource +0x160, LifeTimeAfterExplode
+// +0x170; DSShellResource DropWhistleEffect +0x1d0, ExplosionEffect +0x1d8). An effect is an EffectComponentResource (vtable
+// 0x3cf70a8) or DSEffectComponentResource (0x3cf7178); its LifeTime is at +0x74. When ExplosionEffect is empty, the effect
+// components of the ExplosionResource (vtable 0x3f0fc78; EntityComponentResources, the Array<Ref> at +0x90) stand for it: their
+// look only, never the explosion entity (whose DamageSettings hurt).
+constexpr uint64_t ShellResourceVtables[]={0x3e01da0,0x3e019b0};   // DSMortarShellResource, DSPoisonGasShellResource
+constexpr uint64_t EffectResourceVtables[]={0x3cf70a8,0x3cf7178};  // EffectComponentResource, DSEffectComponentResource
+constexpr uint64_t ExplosionResourceVtable=0x3f0fc78;
+constexpr uint64_t ResTrail=0x100,ResExplosion=0x160,ResLifeAfterExplode=0x170,ResWhistle=0x1d0,ResExplosionEffect=0x1d8;
+constexpr uint64_t EntityComponents=0x90,EffectLifeTime=0x74;
+constexpr unsigned ComponentsMax=64;            // a corrupt count is refused
+constexpr uint32_t HoldMinMs=1500,HoldMaxMs=6000,HoldDefaultMs=3000;   // how long a burst carrier stays for its explosion to play
+struct Look {
+    uint64_t resource=0;
+    std::array<uint64_t,2> flight{};size_t flightN=0;    // the trail and the whistle, while it flies
+    std::array<uint64_t,4> impact{};size_t impactN=0;    // the explosion's effects, where it burst
+    bool impactFromExplosion=false;                      // ExplosionEffect was empty: the ExplosionResource's effect components stand in
+    uint32_t holdMs=HoldDefaultMs;                       // the longest of LifeTimeAfterExplode and the impact effects' LifeTime, bounded
+};
+enum class LookWhy:uint8_t{Ok=0,NoResource,NotShellResource,NoEffects};
+const char* lookWhyText(LookWhy);
+bool effectResource(const Reader&,uint64_t base,uint64_t object);
+LookWhy readLook(const Reader&,uint64_t base,uint64_t resource,Look&);
+// Which shell resource each launcher tag uses, learned from this game's OWN fires (its launchers fire natively, no freeze).
+// Bounded; the newest learned resource stands in for a tag this game has not seen fire (find's `exact` says which).
+class Launchers {
+public:
+    static constexpr size_t Max=32;
+    void learn(uint16_t tag,uint64_t resource,uint64_t now);
+    uint64_t find(uint16_t tag,bool* exact=nullptr) const;   // 0: nothing learned
+    void clear(){rows_.clear();latest_=0;}
+    size_t size() const {return rows_.size();}
+private:
+    struct Row{uint16_t tag=0;uint64_t resource=0,at=0;};
+    std::vector<Row> rows_;uint64_t latest_=0;
+};
+// The game's own effect call, the one DSShell makes: 0x2421f50(entity, EffectComponentResource*) makes the EffectComponent of that
+// resource (0x22b4fc0), adds it to the entity (0x2348210) and returns it. Pinned with its prologue (the cookie displacement and the
+// first call's target are wildcards).
+constexpr uint64_t AddEffect=0x2421f50;
+const codepins::Table& effectPins();
+// Windows, game thread: the pinned call, checked once (throws with the reason when the bytes differ). The caller checks the entity
+// is the one it made and the resource with effectResource() before every call.
+std::function<uint64_t(uint64_t entity,uint64_t effectResource)> nativeEffect(discovery::Sampler&);
 // Windows only: pin the fire entry, put the observation detour in (all or none, kept in the mod's patch group). The detour
 // stays until uninstall()/shutdown; it is never enabled without the config key and never freezes. False and why on refusal.
 bool install(discovery::Sampler&,std::string& why);

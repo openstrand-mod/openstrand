@@ -13,11 +13,16 @@
 //   Kind::Electric -> w_electric_grenade (ds/entities/cinematics/demo_grdc_main_def)
 //   Kind::Smoke    -> w_smoke_grenade    (ds/entities/cinematics/demo_grsm_main_def)
 //   Kind::Spear    -> w_multi_rod        (ds/entities/cinematics/demo_mrod_main_def)
-// Every non-exact or unknown kind (including Kind::WarShell, Kind::Ex, Kind::Shell, Kind::Enemy, Kind::Other, Kind::None)
-// fails closed (Refuse::Unsupported): no mismatched stand-in is materialized, and no unverified resource or class is
-// spawned. Missing proof for Kind::WarShell (and the other non-exact kinds): exact DSControlledEntityResource path and
-// GUID for DSShell / DSMortarShell / DSPoisonGasShell; plus live verification that an unattached demo_* prop moves
-// cleanly under Entity_ExportedSetWorldTransform without collision or a mover fighting it.
+// Every other non-exact or unknown kind (Kind::Ex, Kind::Shell, Kind::Enemy, Kind::Other, Kind::None) fails closed
+// (Refuse::Unsupported): no mismatched stand-in is materialized, and no unverified resource or class is spawned.
+//
+// War shells (config `war_shells_draw`, Frame::warShells; warshell.h "The receiver"): no film prop of a shell exists, so a
+// received war shell is drawn with the grenade's film prop as a stand-in CARRIER, and the shell's own look comes from the
+// game's own effects put on that carrier (Api::flight once it is placed: the shell resource's trail and whistle; Api::impact
+// where it burst: its explosion effect). A burst carrier stays where it burst for the hold Api::impact returns (the explosion
+// plays on it; an effect hidden with its entity would vanish, so the carrier is never hidden) and is then removed; an effect
+// that removes its own entity is a normal end. Only an End with FlagImpact (or FlagGone: the game removed it, after a burst)
+// plays the explosion; a lost or expired shell just goes.
 //
 // No ownership or damage transfer: spawns only cinematic DSControlledEntity art props (never DSThrowable, DSShell, or
 // DSWeaponEntity), never attaches to any actor, never writes thrower/ownership fields, and never triggers blasts or hits.
@@ -49,6 +54,9 @@ struct Descriptor {
 };
 // Returns the exact cinematic prop descriptor for `kind`, or nullopt (fail closed) for any non-exact/unsupported kind.
 std::optional<Descriptor> descriptorFor(throwrules::Kind);
+// What a kind is drawn with: its exact descriptor, or for Kind::WarShell with `warShells` the grenade's film prop as the
+// stand-in carrier of the shell's own effects. nullopt: not drawn.
+std::optional<Descriptor> drawnAs(throwrules::Kind,bool warShells);
 
 // Bounded limits for receiver visual placement.
 // Hard lifespan bound per materialized throw prop (ms): the senders' own tracker bound (throwsend.h and warshell.h
@@ -81,6 +89,7 @@ struct Frame {
     uint64_t self = 0;           // local playerId (receiver-only: throws from self are refused)
     std::array<double,3> sam{};  // local Sam root position
     uint64_t nowMs = 0;          // monotonic game-thread ms
+    bool warShells = false;      // war_shells_draw: received war shells are drawn (a stand-in carrier with the shell's own effects)
 };
 
 // Pure gate for one received throw row: returns Refuse::Ok and fills `predPos` when eligible to materialize/place.
@@ -98,6 +107,10 @@ struct Api {
     std::function<void(uint64_t token, uint64_t entity)> end;
     std::function<bool(uint64_t entity)> alive;
     std::function<void()> forgetWorld;
+    // War shells (optional): the shell's own effects on the carrier. flight: once it is placed (tag: the launcher's, 0 unknown).
+    // impact: where it burst; returns how long the carrier must stay for the explosion to play (ms; 0: nothing played, remove it).
+    std::function<void(uint64_t entity, uint16_t tag)> flight;
+    std::function<uint32_t(uint64_t entity, uint16_t tag)> impact;
 };
 
 // Identity key: two players' throw ids are distinct.
@@ -111,6 +124,7 @@ struct Key {
 struct Counters {
     uint64_t begun = 0, realized = 0, placed = 0, ended = 0, timedOut = 0, failed = 0, lost = 0, worldForgot = 0;
     uint64_t unsupported = 0, badOwner = 0, tooFar = 0, expired = 0, capFull = 0, badPose = 0;
+    uint64_t warDrawn = 0, flights = 0, impacts = 0, burstsDone = 0;   // war shell carriers realized; effect calls; bursts held and ended
 };
 
 // Bounded receiver-only visual placement and cleanup driver. Game-free; all calls on the game thread.
@@ -122,15 +136,17 @@ public:
     void forget();      // forgets all active props without calling end() (world change)
     size_t active() const { return slots_.size(); }
     size_t ready() const;
+    size_t bursting() const;
     uint64_t entity(uint64_t source, uint16_t id) const;
     const Counters& counters() const { return c_; }
 private:
-    enum class State : uint8_t { Loading, Ready };
+    enum class State : uint8_t { Loading, Ready, Burst };
     struct Slot {
         State state = State::Loading;
         throwrules::Kind kind = throwrules::Kind::None;
         int propId = held::PropNone;
-        uint64_t token = 0, entity = 0, startedAt = 0;
+        uint64_t token = 0, entity = 0, startedAt = 0, burstUntil = 0;
+        uint16_t tag = 0;
     };
     void endSlot(const Slot&);
     Api api_;

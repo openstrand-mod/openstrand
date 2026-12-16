@@ -95,6 +95,13 @@ struct FakeWorld {
         return a;
     }
 
+    std::vector<std::pair<uint64_t, uint16_t>> flights, impacts;
+    uint32_t hold = 2000;
+    void effects(Api& a) {
+        a.flight = [this](uint64_t ent, uint16_t tag) { flights.push_back({ent, tag}); };
+        a.impact = [this](uint64_t ent, uint16_t tag) -> uint32_t { impacts.push_back({ent, tag}); return hold; };
+    }
+
     unsigned live() const {
         unsigned n = 0;
         for (const auto& kv : recs) if (!kv.second.ended) ++n;
@@ -148,7 +155,10 @@ int main() {
         CHECK(verdict(true, f, f.self, t, pred) == Refuse::BadOwner);
         { Frame u = f; u.self = 0; CHECK(verdict(true, u, 7, t, pred) == Refuse::BadOwner); }
         // Unsupported resources fail closed.
-        { tr::Throw ws = t; ws.kind = tr::Kind::WarShell; CHECK(verdict(true, f, 7, ws, pred) == Refuse::Unsupported); }
+        // A war shell goes by war_shells_draw (Frame::warShells), not by throw_props_apply.
+        { tr::Throw ws = t; ws.kind = tr::Kind::WarShell; CHECK(verdict(true, f, 7, ws, pred) == Refuse::Off);
+          Frame wf = f; wf.warShells = true; CHECK(verdict(false, wf, 7, ws, pred) == Refuse::Ok);
+          CHECK(verdict(false, wf, 7, t, pred) == Refuse::Off); }
         { tr::Throw ex = t; ex.kind = tr::Kind::Ex; CHECK(verdict(true, f, 7, ex, pred) == Refuse::Unsupported); }
         // Ended throws are refused.
         { tr::Throw e = t; e.ended = true; CHECK(verdict(true, f, 7, e, pred) == Refuse::Ended); }
@@ -204,14 +214,14 @@ int main() {
         tr::Table tbl;
         CHECK(tbl.apply(10, makeSample(5, 1, tr::Kind::Lethal, tr::Type::Sample, 10.0f, 0.0f, 5.0f, 10.0f), 1000) == tr::Rx::Started);
         CHECK(tbl.apply(20, makeSample(5, 1, tr::Kind::Smoke, tr::Type::Sample, 15.0f, 0.0f, 5.0f, 0.0f), 1000) == tr::Rx::Started);
-        CHECK(tbl.apply(30, makeSample(1, 1, tr::Kind::WarShell, tr::Type::Sample, 20.0f, 0.0f, 5.0f, 0.0f), 1000) == tr::Rx::Started);
+        CHECK(tbl.apply(30, makeSample(1, 1, tr::Kind::Ex, tr::Type::Sample, 20.0f, 0.0f, 5.0f, 0.0f), 1000) == tr::Rx::Started);
         CHECK(tbl.apply(99, makeSample(2, 1, tr::Kind::Lethal, tr::Type::Sample, 12.0f, 0.0f, 5.0f, 0.0f), 1000) == tr::Rx::Started); // own self=99
 
         // Opt-in off: nothing spawns or places.
         m.tick(false, settledFrame(1000), tbl);
         CHECK(w.begins == 0 && w.places == 0 && m.active() == 0);
 
-        // Opt-in on: BeginsPerTick=1 starts first exact remote throw; WarShell and self=99 fail closed.
+        // Opt-in on: BeginsPerTick=1 starts first exact remote throw; an EX grenade and self=99 fail closed.
         m.tick(true, settledFrame(1000), tbl);
         CHECK(w.begins == 1 && m.active() == 1 && m.ready() == 0);
         CHECK(m.counters().unsupported == 1 && m.counters().badOwner == 1);
@@ -325,6 +335,79 @@ int main() {
     }
 
     // 7. Code pin check over a fake memory map & non-Windows nativeApi fail-closed.
+    // 4b. War shells (war_shells_draw): the stand-in carrier with the shell's own effects. Drawn by Frame::warShells alone (not by
+    //     throw_props_apply); the flight effects once placed; where it burst (FlagImpact or FlagGone) the carrier is moved there,
+    //     the explosion played and the carrier held for the hold, then removed; a shell that ends otherwise just goes.
+    {
+        auto d = drawnAs(tr::Kind::WarShell, true);
+        CHECK(d && d->kind == tr::Kind::WarShell && std::strcmp(d->key, "w_grenade") == 0 && d->propId == mod::held::PropGrenade);
+        CHECK(!drawnAs(tr::Kind::WarShell, false) && !descriptorFor(tr::Kind::WarShell) && drawnAs(tr::Kind::Smoke, false));
+        FakeWorld w;
+        Api a = w.api();
+        w.effects(a);
+        Manager m(a);
+        tr::Table tbl;
+        auto war = [](uint16_t id, uint16_t seq, tr::Type t, float x, uint8_t flags = 0) {
+            tr::Sample s = makeSample(id, seq, tr::Kind::WarShell, t, x, 0.0f, 5.0f, 0.0f);
+            tr::setWarTag(s, 0xbeef); s.flags = flags; return s;
+        };
+        auto wf = [](uint64_t now, bool on = true) { Frame f = settledFrame(now); f.warShells = on; return f; };
+        CHECK(tbl.apply(30, war(1, 1, tr::Type::Sample, 20.0f), 1000) == tr::Rx::Started);
+        CHECK(tbl.apply(10, makeSample(5, 1, tr::Kind::Lethal), 1000) == tr::Rx::Started);   // a grenade: throw_props_apply's, off here
+        m.tick(false, wf(1000, false), tbl);
+        CHECK(w.begins == 0 && m.active() == 0);                                        // war_shells_draw off: nothing
+        m.tick(false, wf(1000), tbl);
+        CHECK(w.begins == 1 && m.active() == 1 && w.flights.empty());
+        m.tick(false, wf(1050), tbl);
+        const uint64_t e = m.entity(30, 1);
+        CHECK(e && w.recs.at(e - 8).key == "w_grenade" && w.recs.at(e - 8).shown && w.begins == 1);   // the grenade stays undrawn
+        CHECK(w.flights.size() == 1 && w.flights[0].first == e && w.flights[0].second == 0xbeef && m.counters().warDrawn == 1);
+        m.tick(false, wf(1100), tbl);
+        CHECK(w.flights.size() == 1 && w.impacts.empty());                             // the flight effects once
+        // It burst at x = 50: moved there, the explosion played, held (not removed) until the hold is over.
+        CHECK(tbl.apply(30, war(1, 2, tr::Type::End, 50.0f, tr::FlagImpact), 1150) == tr::Rx::Ended);
+        m.tick(false, wf(1150), tbl);
+        CHECK(w.impacts.size() == 1 && w.impacts[0].first == e && w.impacts[0].second == 0xbeef && m.bursting() == 1);
+        CHECK(std::fabs(w.recs.at(e - 8).last.position[0] - 50.0) < 1e-5 && !w.recs.at(e - 8).ended);
+        tbl.expire(1150 + tr::RetainMs + 1);                                              // the row retires; the burst stays
+        const unsigned places = w.places;
+        m.tick(false, wf(1150 + w.hold - 1), tbl);
+        CHECK(m.bursting() == 1 && !w.recs.at(e - 8).ended && w.places == places && w.impacts.size() == 1);
+        m.tick(false, wf(1150 + w.hold), tbl);
+        CHECK(m.active() == 0 && w.recs.at(e - 8).ended && m.counters().burstsDone == 1 && m.counters().impacts == 1);
+        // A shell the game removed (FlagGone) bursts too; one that ended otherwise (lost, expired) just goes, no explosion.
+        CHECK(tbl.apply(30, war(2, 1, tr::Type::Sample, 20.0f), 2000) == tr::Rx::Started);
+        CHECK(tbl.apply(30, war(3, 1, tr::Type::Sample, 30.0f), 2000) == tr::Rx::Started);
+        for (uint64_t t = 2000; t <= 2150; t += 50) m.tick(false, wf(t), tbl);
+        CHECK(m.ready() == 2 && w.flights.size() == 3);
+        CHECK(tbl.apply(30, war(2, 2, tr::Type::End, 25.0f, tr::FlagGone), 2200) == tr::Rx::Ended);
+        CHECK(tbl.apply(30, war(3, 2, tr::Type::End, 35.0f, 0), 2200) == tr::Rx::Ended);
+        m.tick(false, wf(2200), tbl);
+        CHECK(w.impacts.size() == 2 && m.bursting() == 1 && m.active() == 1);
+        // An explosion effect that removes its own carrier ends the burst early (nothing else to tear down).
+        w.dead.insert(w.impacts.back().first);
+        m.tick(false, wf(2250), tbl);
+        CHECK(m.active() == 0 && m.counters().burstsDone == 2);
+        // No explosion played (the shell look was not known): the carrier goes at once.
+        w.hold = 0;
+        CHECK(tbl.apply(30, war(4, 1, tr::Type::Sample, 20.0f), 3000) == tr::Rx::Started);
+        for (uint64_t t = 3000; t <= 3100; t += 50) m.tick(false, wf(t), tbl);
+        CHECK(m.ready() == 1);
+        CHECK(tbl.apply(30, war(4, 2, tr::Type::End, 22.0f, tr::FlagImpact), 3150) == tr::Rx::Ended);
+        m.tick(false, wf(3150), tbl);
+        CHECK(m.active() == 0 && w.impacts.size() == 3);
+        // A burst in flight when the world is not settled any more is removed with the rest.
+        w.hold = 5000;
+        CHECK(tbl.apply(30, war(5, 1, tr::Type::Sample, 20.0f), 4000) == tr::Rx::Started);
+        for (uint64_t t = 4000; t <= 4100; t += 50) m.tick(false, wf(t), tbl);
+        CHECK(tbl.apply(30, war(5, 2, tr::Type::End, 22.0f, tr::FlagImpact), 4150) == tr::Rx::Ended);
+        m.tick(false, wf(4150), tbl);
+        CHECK(m.bursting() == 1);
+        Frame un = wf(4200); un.settled = false;
+        m.tick(false, un, tbl);
+        CHECK(m.active() == 0 && w.live() == 0);
+    }
+
     {
         const uint64_t base = 0x140000000ull;
         std::map<uint64_t, uint8_t> mem;

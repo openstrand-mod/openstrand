@@ -1933,7 +1933,7 @@ status = "Experimental"
 verified = "2026-12-16"
 record = "docs/VERIFICATION.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply"
 next = "live-test"
-task = "The MULE's own take passed live per MULE in a split camp (refused into a puppet, done into the MULE the game runs, a porter's pick-up let through). Check the cargo menu's move into a MULE post is refused with the game's own message where the game runs no MULE, and a MULE's delivery to its post in a split camp, on two PCs."
+task = "The MULE's own take passed live per MULE in a split camp (refused into a puppet, done into the MULE the game runs, a porter's pick-up let through). The post rule's live check (`wcargo postcheck`, muleapply stage post) reaches the game's check, but in two runs (three places) the second game always ran a MULE, so the refusal into a post was not seen. Find a place where a game follows MULEs and runs none, check the cargo menu's move into a MULE post is refused with the game's own message there, and a MULE's delivery to its post in a split camp, on two PCs."
 test = "Developer test: two games in one MULE camp on one group server, `group_baggage_gate_apply` on in the game that follows the MULE. Do: in that game move a piece of cargo into a MULE post through the cargo menu. Expect: the game refuses the move; the other game's move into the same post works."
 needs = "two-pcs"
 

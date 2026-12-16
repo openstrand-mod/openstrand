@@ -348,6 +348,32 @@ static void taking(){
     text=run(cmd,port,Move{mv.fits,mv.remove,[&](uint64_t,uint8_t,uint64_t){return true;}});CHECK(has(text,"native=true")&&has(text,"result=not taken"));
     CHECK(!parse("wcargo take t",std::string("t"))&&!parse("wcargo take 3",std::string("t"))&&!parse("wcargo take 3 u",std::string("t"))&&!parse("wcargo take 7832 t",std::string("t"))
           &&!parse("wcargo take -1 t",std::string("t"))&&!parse("wcargo take x t",std::string("t"))&&!parse("wcargo take 3 4 t",std::string("t")));
+    // The baggage gate's post rule: the game's can-move check asked for the post slot that holds the record, with the gate's counter.
+    {m.put(a+0x21,uint8_t(2));m.put(a+0x80,uint8_t(9));m.put(a+0x90,PostSlot);
+     const auto pcmd=*parse("wcargo postcheck 3 t",std::string("t"));CHECK(pcmd.verb==Command::Verb::PostCheck&&pcmd.index==3);
+     CHECK(!parse("wcargo postcheck t",std::string("t"))&&!parse("wcargo postcheck 3 u",std::string("t"))&&!parse("wcargo postcheck 3 4 t",std::string("t"))&&!parse("wcargo postcheck x t",std::string("t")));
+     uint64_t refusedCount=4,asked=0;unsigned calls=0;
+     PostCheck pc;pc.gated=true;pc.postsHeld=true;pc.refused=[&]{return refusedCount;};
+     pc.check=[&](uint64_t slot)->std::optional<std::pair<uint8_t,uint32_t>>{++calls;asked=slot;++refusedCount;return std::make_pair(uint8_t(0),uint32_t(3));};
+     auto runp=[&](const Command& cm,const PostCheck& p){m.lines.clear();postCheck(m.s,Memory::Manager,Memory::Vtable,cm,p,m.log());std::string all;for(auto& l:m.lines)all+=l;return all;};
+     auto text=runp(pcmd,pc);
+     CHECK(calls==1&&asked==PostSlot&&has(text,"slot_carrier=9 slot_type=20")&&has(text,"gated=yes posts_held=yes")&&has(text,"answer=0 reason=3")
+           &&has(text,"gate_refused=4->5")&&has(text,"result=refused by the gate"));
+     // The game's own answer for an empty list (where this game runs a MULE): allowed, the counter unchanged.
+     pc.postsHeld=false;pc.check=[&](uint64_t)->std::optional<std::pair<uint8_t,uint32_t>>{++calls;return std::make_pair(uint8_t(1),uint32_t(0));};
+     text=runp(pcmd,pc);CHECK(calls==2&&has(text,"posts_held=no")&&has(text,"answer=1")&&has(text,"gate_refused=5->5")&&has(text,"result=allowed"));
+     // A 0 without the gate's counter moving is not the gate's.
+     pc.check=[&](uint64_t)->std::optional<std::pair<uint8_t,uint32_t>>{++calls;return std::make_pair(uint8_t(0),uint32_t(2));};
+     CHECK(has(runp(pcmd,pc),"result=refused (not by the gate)"));
+     pc.check=[&](uint64_t)->std::optional<std::pair<uint8_t,uint32_t>>{++calls;return std::nullopt;};CHECK(has(runp(pcmd,pc),"result=unavailable"));
+     // Refused before any call: no check, a record not on a post, a slot of another carrier type, unreadable slot, record not in use.
+     calls=0;CHECK(has(runp(pcmd,PostCheck{}),"can-move check is unavailable"));
+     pc.check=[&](uint64_t)->std::optional<std::pair<uint8_t,uint32_t>>{++calls;return std::make_pair(uint8_t(1),uint32_t(0));};
+     m.put(a+0x90,OtherSlot);CHECK(has(runp(pcmd,pc),"not a MULE post slot (carrier type 1)")&&calls==0);
+     m.put(a+0x90,uint64_t(0));CHECK(has(runp(pcmd,pc),"the post's slot is unreadable")&&calls==0);m.put(a+0x90,PostSlot);
+     m.put(a+0x80,uint8_t(1));CHECK(has(runp(pcmd,pc),"not on a MULE post carrier")&&calls==0);m.put(a+0x80,uint8_t(9));
+     CHECK(has(runp(*parse("wcargo postcheck 5 t",std::string("t")),pc),"the record is not in use")&&calls==0);
+     {Memory n;n.put(Memory::Manager,uint64_t(0));n.lines.clear();postCheck(n.s,Memory::Manager,Memory::Vtable,pcmd,pc,n.log());CHECK(has(n.end(),"cargo manager unreadable")&&calls==0);}}
 }
 int main(){
     mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();gathering();taking();

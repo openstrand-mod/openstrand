@@ -248,7 +248,8 @@ struct Config {
     // their arena loaded ahead within this distance of the trap's place (0: when the trap fires; default 500).
     bool jobArenaBosses=false;unsigned jobArenaPreloadMetres=500;
     bool shotSync=true;   // shot_sync: other players' gunfire is seen on every screen (shotsync.h; replay with the game's own CreateBullet, harmless to this world)
-    bool warShells=false; // war_shells: the war sections' launchers are observed and the authority's shells are sent on the throw channel (warshell.h); off, not yet run live
+    bool warShells=false; // war_shells: the war sections' launchers are observed and the authority's shells are sent on the throw channel (warshell.h); on where it can run (proven live 2026-12-16)
+    bool warShellsDraw=false; // war_shells_draw: received war shells drawn (a stand-in carrier with the shell's own trail, whistle and explosion effects; throwprops.h, warshell.h); on with war_shells
     bool throwPropsApply=false; // throw_props_apply: opt-in receiver-only cinematic visual props for exact received throws (throwprops.h); off by default, fails closed on unsupported kinds
     bool throwSend=false; // throw_send: opt-in observation of this game's native throwables, sending its own Sam's grenades and multi-rods (throwsend.h); off by default
     bool hostile=false;unsigned hostileKey=0;std::string hostileDamage="stamina";unsigned hostileAimDegrees=45;   // hostile_damage: the level of hurt this player opted in to (stamina or full)

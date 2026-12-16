@@ -70,6 +70,20 @@ std::optional<Descriptor> descriptorFor(throwrules::Kind kind) {
     return std::nullopt;
 }
 
+std::optional<Descriptor> drawnAs(throwrules::Kind kind, bool warShells) {
+    if (kind != throwrules::Kind::WarShell) return descriptorFor(kind);
+#ifndef MUTANT_THROWPROP_WAR_GATE
+    if (!warShells) return std::nullopt;
+#else
+    (void)warShells;
+#endif
+    // The stand-in carrier: the grenade's film prop (an exact descriptor of its own kind), carrying the shell's own effects.
+    auto d = descriptorFor(throwrules::Kind::Lethal);
+    if (!d) return std::nullopt;
+    d->kind = throwrules::Kind::WarShell;
+    return d;
+}
+
 const char* refuseText(Refuse r) {
     switch (r) {
         case Refuse::Ok: return "ok";
@@ -88,8 +102,9 @@ const char* refuseText(Refuse r) {
 
 Refuse verdict(bool on, const Frame& f, uint64_t source, const throwrules::Throw& t, double (&predPos)[3]) {
     predPos[0] = predPos[1] = predPos[2] = 0.0;
+    const bool war = t.kind == throwrules::Kind::WarShell;   // war shells go by war_shells_draw, every other kind by throw_props_apply
 #ifndef MUTANT_THROWPROP_OFF
-    if (!on) return Refuse::Off;
+    if (!(war ? f.warShells : on)) return Refuse::Off;
 #endif
     if (!f.settled || !f.world) return Refuse::NotSettled;
 #ifndef MUTANT_THROWPROP_POSE
@@ -98,7 +113,7 @@ Refuse verdict(bool on, const Frame& f, uint64_t source, const throwrules::Throw
 #ifndef MUTANT_THROWPROP_SELF
     if (source == 0 || f.self == 0 || source == f.self) return Refuse::BadOwner;
 #endif
-    if (!descriptorFor(t.kind)) return Refuse::Unsupported;
+    if (!drawnAs(t.kind, f.warShells)) return Refuse::Unsupported;
 #ifndef MUTANT_THROWPROP_ENDED
     if (!t.used || t.ended) return Refuse::Ended;
 #else
@@ -175,6 +190,12 @@ size_t Manager::ready() const {
     return n;
 }
 
+size_t Manager::bursting() const {
+    size_t n = 0;
+    for (const auto& kv : slots_) if (kv.second.state == State::Burst) ++n;
+    return n;
+}
+
 uint64_t Manager::entity(uint64_t source, uint16_t id) const {
     auto it = slots_.find(Key{source, id});
     return (it != slots_.end() && it->second.state == State::Ready) ? it->second.entity : 0;
@@ -193,13 +214,14 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
     }
     // 2. Opt-in or unsettled world: cleanly tear down active props in this world.
 #ifndef MUTANT_THROWPROP_OFF
-    if (!on) { clear(); return; }
+    if (!on && !f.warShells) { clear(); return; }
 #endif
     if (!f.settled || !f.world) { clear(); return; }
 
     // 3. Evaluate all current table entries through the pure gate.
-    struct Want { Descriptor desc; puppet::Transform at; };
+    struct Want { Descriptor desc; puppet::Transform at; uint16_t tag = 0; };
     std::map<Key, Want> wanted;
+    std::map<Key, puppet::Transform> bursts;   // war shells whose End said they burst: where
     std::set<Key> presentKeys;
     for (const auto& row : table.all()) {
         const uint64_t source = row.first;
@@ -207,6 +229,10 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
         if (!th || !th->used) continue;
         const Key key{source, th->id};
         presentKeys.insert(key);
+        if (th->ended && th->kind == throwrules::Kind::WarShell && f.warShells && (th->impact || th->gone)) {
+            const double at[3]{th->pos[0], th->pos[1], th->pos[2]};
+            if (finitePos(at)) bursts.emplace(key, transformFrom(at, th->q));
+        }
         double predPos[3]{};
         const Refuse r = verdict(on, f, source, *th, predPos);
         if (r != Refuse::Ok) {
@@ -217,9 +243,9 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
             else if (r == Refuse::BadPose) ++c_.badPose;
             continue;
         }
-        auto desc = descriptorFor(th->kind);
+        auto desc = drawnAs(th->kind, f.warShells);
         if (!desc) continue;
-        wanted.emplace(key, Want{*desc, transformFrom(predPos, th->q)});
+        wanted.emplace(key, Want{*desc, transformFrom(predPos, th->q), throwrules::warTag(*th)});
     }
 
     // Prune bounded deduplication sets to keys still present in the table.
@@ -233,8 +259,45 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
         it = presentKeys.count(*it) ? std::next(it) : notedBadOwner_.erase(it);
     }
 
-    // 4. Clean up active slots that are no longer wanted or whose kind changed.
+    // 4. A war shell that burst stays where it burst while its explosion plays; clean up active slots that are no longer
+    //    wanted or whose kind changed. A bursting carrier ends at its hold's end (or when the effect removed it).
     for (auto it = slots_.begin(); it != slots_.end();) {
+        Slot& s = it->second;
+        if (s.state == State::Burst) {
+            const bool gone = !api_.alive || !api_.alive(s.entity);
+#ifndef MUTANT_THROWPROP_BURST_END
+            if (gone || f.nowMs >= s.burstUntil) {
+#else
+            if (gone) {
+#endif
+                ++c_.burstsDone;
+                endSlot(s);
+                it = slots_.erase(it);
+                continue;
+            }
+            ++it;
+            continue;
+        }
+        auto b = bursts.find(it->first);
+        if (b != bursts.end() && s.state == State::Ready && s.kind == throwrules::Kind::WarShell) {
+            uint32_t hold = 0;
+            if (api_.alive && api_.alive(s.entity) && (!api_.place || api_.place(s.entity, b->second)) && api_.impact) {
+                hold = api_.impact(s.entity, s.tag);
+                ++c_.impacts;
+            }
+#ifndef MUTANT_THROWPROP_BURST
+            if (hold > 0) {
+                s.state = State::Burst;
+                s.burstUntil = f.nowMs + hold;
+                ++it;
+                continue;
+            }
+#endif
+            ++c_.burstsDone;
+            endSlot(s);
+            it = slots_.erase(it);
+            continue;
+        }
         auto w = wanted.find(it->first);
         if (w == wanted.end() || it->second.kind != w->second.desc.kind) {
 #ifndef MUTANT_THROWPROP_CLEANUP
@@ -249,6 +312,7 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
     // 5. Step existing slots: poll loading spawners, verify entity identity, update world transform.
     for (auto it = slots_.begin(); it != slots_.end();) {
         Slot& s = it->second;
+        if (s.state == State::Burst) { ++it; continue; }
         const Want& w = wanted.at(it->first);
         const bool newlyReady = s.state == State::Loading;
         if (newlyReady) {
@@ -297,6 +361,10 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
 #endif
         }
         if (newlyReady && api_.visible) api_.visible(s.entity, true);
+        if (newlyReady && s.kind == throwrules::Kind::WarShell) {
+            ++c_.warDrawn;
+            if (api_.flight) { api_.flight(s.entity, s.tag); ++c_.flights; }
+        }
         ++it;
     }
 
@@ -327,6 +395,7 @@ void Manager::tick(bool on, const Frame& f, const throwrules::Table& table) {
         s.state = State::Loading;
         s.kind = w.desc.kind;
         s.propId = w.desc.propId;
+        s.tag = w.tag;
         s.token = token;
         s.entity = 0;
         s.startedAt = f.nowMs;

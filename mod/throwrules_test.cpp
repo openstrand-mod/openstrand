@@ -27,14 +27,14 @@ int main(){
         CHECK(!bad([](auto& c){c.pop_back();}));CHECK(!bad([](auto& c){c.push_back(0);}));
         CHECK(!bad([](auto& c){c[HeaderBytes]=3;}));CHECK(!bad([](auto& c){c[HeaderBytes]=0;}));       // the type
         CHECK(!bad([](auto& c){c[HeaderBytes+1]=0;}));CHECK(!bad([](auto& c){c[HeaderBytes+1]=11;}));  // the kind
-        CHECK(!bad([](auto& c){c[HeaderBytes+2]=8;}));CHECK(!bad([](auto& c){c[HeaderBytes+11]=1;}));  // an unknown flag, the reserved byte
+        CHECK(!bad([](auto& c){c[HeaderBytes+2]=16;}));CHECK(!bad([](auto& c){c[HeaderBytes+11]=1;}));  // an unknown flag, the reserved byte
         CHECK(!bad([](auto& c){const float nan=std::numeric_limits<float>::quiet_NaN();std::memcpy(&c[HeaderBytes+12],&nan,4);}));
         CHECK(!bad([](auto& c){const float big=2e6f;std::memcpy(&c[HeaderBytes+16],&big,4);}));
         CHECK(!bad([](auto& c){const float fast=500.0f;std::memcpy(&c[HeaderBytes+24],&fast,4);}));
         CHECK(!decode(nullptr,0,sink)&&!decode(bytes.data(),4,sink)&&sink.empty());   // nothing taken from a refusal
         Sample nan=a;nan.pos[1]=std::numeric_limits<float>::quiet_NaN();CHECK(encode(&nan,1).empty());
         Sample none=a;none.kind=Kind::None;CHECK(encode(&none,1).empty());
-        Sample fl=a;fl.flags=8;CHECK(encode(&fl,1).empty());
+        Sample fl=a;fl.flags=16;CHECK(encode(&fl,1).empty());
         std::vector<Sample> many(MaxSamples+1,a);CHECK(encode(many.data(),MaxSamples+1).empty()&&!encode(many.data(),MaxSamples).empty()&&encode(many.data(),0).empty());
         CHECK(MaxPayload<=1100);   // the shot channel's payload bound (core/broadcast.h ShotMax) }
     }
@@ -83,6 +83,19 @@ int main(){
         CHECK(t.expire(1100+RetainMs-1)==0&&t.all().size()==1);           // ... and for the whole retain window ...
         CHECK(t.expire(1100+RetainMs)==0&&t.all().empty()&&t.live()==0);  // ... then its slot is free without drop()
         CHECK(t.apply(1,sample(4,3),1100+RetainMs+1)==Rx::Dup);           // a post-impact frame after retirement is refused
+    }
+    // A war shell's End with FlagImpact says it burst there (the receiver plays its explosion); without it, it did not. Its
+    // launcher tag rides the weapon and ammo bytes and survives the payload.
+    {   Table t;const Throw* x=nullptr;
+        Sample a=sample(6,1,Kind::WarShell);setWarTag(a,0xbeef);CHECK(warTag(a)==0xbeef&&a.weapon==0xef&&a.ammo==0xbe);
+        const auto bytes=encode(&a,1);std::vector<Sample> back;CHECK(decode(bytes.data(),bytes.size(),back)&&back.size()==1&&warTag(back[0])==0xbeef);
+        CHECK(t.apply(1,back[0],0,&x)==Rx::Started&&x&&warTag(*x)==0xbeef&&!x->impact);
+        Sample e=sample(6,2,Kind::WarShell,Type::End);e.flags=FlagImpact;
+        const auto eb=encode(&e,1);std::vector<Sample> eback;CHECK(decode(eb.data(),eb.size(),eback)&&eback[0].flags==FlagImpact);
+        CHECK(t.apply(1,eback[0],100,&x)==Rx::Ended&&x&&x->impact&&!x->gone);
+        CHECK(t.apply(1,sample(7,1,Kind::WarShell),0,&x)==Rx::Started);
+        CHECK(t.apply(1,sample(7,2,Kind::WarShell,Type::End),100,&x)==Rx::Ended&&x&&!x->impact);
+        Sample g=sample(8,1);setWarTag(g,0x1234);CHECK(warTag(g)==0);   // only a war shell carries a tag
     }
     // A throw that stops sending goes stale; a frame of it that arrives afterwards is refused (Stale), and the id is remembered
     // only TombstoneMs (a bound, so a very late reuse can start a new throw).
