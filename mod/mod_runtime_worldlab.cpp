@@ -3,6 +3,7 @@
 #include "codepins.h"
 #include "runtime.h"
 #include "crystals.h"
+#include "baggagegate.h"
 #include <cstring>
 
 namespace mod_runtime {
@@ -74,6 +75,22 @@ namespace mod_runtime {
                 }else note("WCARGO row=take refused: a native of the remove/add/fit chain differs from the pinned image\n");
 #endif
                 wl::take(*sampler,manager,cargoManagerVtable,c,port,mv,log);break;}
+            case wl::Command::Verb::PostCheck:{
+                // The game's can-move check (through the baggage gate's detour when it is in) for an empty list into the post slot.
+                wl::PostCheck pc;pc.gated=mod::baggagegate::installed();pc.postsHeld=mod::baggagegate::postsHeld();
+                pc.refused=[]{return mod::baggagegate::counts().refused;};
+#ifdef _WIN32
+                // Gated: our jump is over the entry (the gate checked its bytes first); not gated: only when they are the pinned image's.
+                if(gameContext&&(pc.gated||mod::codepins::check(*sampler,mod::baggagegate::pins()).empty())){
+                    const uint64_t base=sampler->base;
+                    pc.check=[base](uint64_t slot)->std::optional<std::pair<uint8_t,uint32_t>>{
+                        alignas(16) uint8_t list[64]{},extra[64]{};   // an empty list (count 0): the game's check answers at once
+                        volatile uint32_t* reason=reinterpret_cast<volatile uint32_t*>(base+mod::baggagegate::Reason);   // read only: the game's
+                        const auto r=reinterpret_cast<uint64_t(*)(void*,void*,void*)>(base+mod::baggagegate::Check)(list,reinterpret_cast<void*>(slot),extra);
+                        return std::make_pair(uint8_t(r&0xff),uint32_t(*reason));};
+                }
+#endif
+                wl::postCheck(*sampler,manager,cargoManagerVtable,c,pc,log);break;}
             case wl::Command::Verb::Posts:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Crystals:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;

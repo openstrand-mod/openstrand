@@ -70,6 +70,7 @@ void setPuppets(const std::vector<uint64_t>& carriers,bool postsHeld){
     postsHeldNow.store(postsHeld,std::memory_order_relaxed);
 }
 bool installed(){return hooked.load();}
+bool postsHeld(){return postsHeldNow.load(std::memory_order_relaxed);}
 Counts counts(){return {nChecks.load(),nRefused.load(),nUnread.load(),nOwnMule.load()};}
 #ifdef _WIN32
 namespace {

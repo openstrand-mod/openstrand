@@ -52,6 +52,7 @@ bool installed();
 // The carrier components of the MULEs this game follows for another game (actor+0xe58 of each puppet; at most PuppetsMax kept) and
 // whether this game runs none itself.
 void setPuppets(const std::vector<uint64_t>& carriers,bool postsHeld);
+bool postsHeld();   // the last look's: this game follows MULEs and runs none (the post rule applies)
 struct Counts {uint64_t checks=0,refused=0,unread=0,ownMule=0;};   // ownMule: moves into a MULE this game runs while it follows others
 Counts counts();
 }

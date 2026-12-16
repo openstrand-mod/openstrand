@@ -128,6 +128,10 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         const auto g=rp::parseGuid(w[2]);
         if(!g||rp::guidNull(g->data())||!whole(w[3],Max,c.index))return std::nullopt;
         c.guid=*g;return c;}
+    if(w[1]=="postcheck"&&w.size()==4){
+        c.verb=Command::Verb::PostCheck;
+        if(!whole(w[2],Max,c.index))return std::nullopt;
+        return c;}
     if(w[1]=="take"&&w.size()==4){
         c.verb=Command::Verb::Take;
         if(!whole(w[2],Max,c.index))return std::nullopt;
@@ -458,5 +462,28 @@ void take(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Com
         else restored=" restored=not needed";}
     auto o=stream();o<<head<<(read?state(after,"after"):std::string(" after: unreadable"))<<" native="<<(added?"true":"false")<<restored
         <<" result="<<(moved?"on the porter (location 2, carrier 1, back slot)":"not taken")<<"\n";
+    log(o.str());}
+// ---- postcheck (the baggage gate's post rule) ----
+void postCheck(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,const PostCheck& pc,const Log& log){
+    const std::string head="WCARGO row=postcheck i="+std::to_string(c.index);
+    if(!managerOk(s,manager,vtable)||c.index>=Max){log(head+" refused: cargo manager unreadable or different\n");return;}
+    const uint64_t addr=manager+Records+uint64_t(Stride)*c.index;uint8_t r[Stride];
+    if(!s.readOnce(addr,r,Stride)){log(head+" refused: the record is unreadable\n");return;}
+    const std::string why=takeRefusal(r);   // the same: in use, location 2, carrier type 9
+    if(!why.empty()){log(head+" refused: "+why+"\n");return;}
+    const uint64_t slot=at<uint64_t>(r,0x90);uint8_t category=0,type=0;
+    if(!slot||!s.readOnce(slot,&category,1)||!s.readOnce(slot+1,&type,1)){log(head+" refused: the post's slot is unreadable\n");return;}
+#ifndef MUTANT_WORLDLAB_POSTCHECK_ANYSLOT
+    if(category!=MulePostCarrier){log(head+" refused: the record's slot is not a MULE post slot (carrier type "+std::to_string(unsigned(category))+")\n");return;}
+#endif
+    if(!pc.check){log(head+" refused: the game's can-move check is unavailable (not the game thread, or its bytes differ from the pinned image)\n");return;}
+    const uint64_t before=pc.refused?pc.refused():0;
+    const auto answer=pc.check(slot);
+    const uint64_t after=pc.refused?pc.refused():0;
+    auto o=stream();o<<head<<std::hex<<" slot=0x"<<slot<<std::dec<<" slot_carrier="<<unsigned(category)<<" slot_type="<<unsigned(type)
+        <<" gated="<<(pc.gated?"yes":"no")<<" posts_held="<<(pc.postsHeld?"yes":"no");
+    if(!answer){o<<" result=unavailable\n";log(o.str());return;}
+    o<<" answer="<<unsigned(answer->first)<<" reason="<<answer->second<<" gate_refused="<<before<<"->"<<after
+     <<" result="<<(answer->first?"allowed (the game's own answer for an empty list)":after>before?"refused by the gate (the game's reason 3)":"refused (not by the gate)")<<"\n";
     log(o.str());}
 }
