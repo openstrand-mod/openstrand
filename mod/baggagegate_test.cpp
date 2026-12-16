@@ -7,13 +7,24 @@
 #include "../common/test_support.h"
 using namespace mod::baggagegate;
 int main(){
-    // The rule: only a move into a MULE or MULE post, only while this game holds a MULE for another game, only with the key on.
+    // The rule: a move into a MULE only when that MULE is a puppet here; into a MULE post only while this game follows MULEs and runs
+    // none; never anything else; never with the key off.
     for(uint8_t c=0;c<32;++c){
-        const bool mule=c==carrier::Mule||c==carrier::MulePost;
-        CHECK(refuse(true,true,c)==mule);
-        CHECK(!refuse(true,false,c));      // this game runs its own MULEs
-        CHECK(!refuse(false,true,c));      // the key off
+        const bool other=c!=carrier::Mule&&c!=carrier::MulePost;
+        if(other){for(int b=0;b<4;++b)CHECK(!refuse(true,c,b&1,b&2));continue;}
+        for(int b=0;b<4;++b)CHECK(!refuse(false,c,b&1,b&2));   // the key off
     }
+    CHECK(refuse(true,carrier::Mule,true,false)&&refuse(true,carrier::Mule,true,true));      // into a puppet: refused
+    CHECK(!refuse(true,carrier::Mule,false,false));                                             // into a MULE this game runs
+    CHECK(!refuse(true,carrier::Mule,false,true));                                              // even while it follows others (live ae8ma)
+    CHECK(refuse(true,carrier::MulePost,false,true)&&refuse(true,carrier::MulePost,true,true)); // a post where this game runs no MULE
+    CHECK(!refuse(true,carrier::MulePost,false,false));                                         // a post in a split camp: its MULEs deliver
+    // Which MULE: by the carrier component, zeros never match, at most PuppetsMax looked at.
+    {   const uint64_t set[3]={0x7000,0x7100,0};
+        CHECK(isPuppet(set,3,0x7100)&&!isPuppet(set,3,0x7200)&&!isPuppet(set,3,0)&&!isPuppet(set,0,0x7000)&&!isPuppet(nullptr,3,0x7000));
+        std::vector<uint64_t> many(PuppetsMax+4,0x9000);many.back()=0x9100;
+        CHECK(!isPuppet(many.data(),many.size(),0x9100)&&isPuppet(many.data(),many.size(),0x9000)); }
+    CHECK(DstCarrierPtr==0x28&&ActorCarrierPtr==0xe58);
     CHECK(intoMule(8)&&intoMule(9)&&!intoMule(1)&&!intoMule(6)&&!intoMule(7)&&!intoMule(0xc));   // a Sam, a postbox, a terminal, the ground: never
     // The pins and the detour over a byte map.
     const uint64_t base=0x140000000;std::map<uint64_t,uint8_t> mem;

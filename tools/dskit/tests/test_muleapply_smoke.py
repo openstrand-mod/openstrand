@@ -46,7 +46,7 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(H.gather_result('nothing'))
 
     def test_baggage_line_newest_wins(self):
-        text = '1 2 ab BAGGAGE checks 3 refused 0 unread 0 puppets no\nBAGGAGE checks 9 refused 2 unread 1 puppets yes\n'
+        text = '1 2 ab BAGGAGE checks 3 refused 0 unread 0 puppets no\nBAGGAGE checks 9 refused 2 unread 1 puppets yes (carriers 2, runs yes, own MULE moves 4)\n'
         self.assertEqual(H.baggage(text), dict(checks=9, refused=2, unread=1, puppets=True))
         self.assertIsNone(H.baggage('BAGGAGE the can-move check is gated'))
 
@@ -64,6 +64,16 @@ class Parsers(unittest.TestCase):
         text = 'CORPSE carried elsewhere: hide key 1a2b\nCORPSE carried elsewhere: hide key 1a2bc\nCORPSE gone here: key 3c -> server\n'
         self.assertEqual(H.corpse_lines(text, '1a2b'), ['CORPSE carried elsewhere: hide key 1a2b'])
         self.assertEqual(len(H.corpse_lines(text)), 3)
+
+    def test_role_of_one_mule(self):
+        rows = ['WORLDMULE key 0x4 uuid aa actor 0x1 player 201 native no epoch 1 mine yes puppet no asleep no',
+                'WORLDMULE key 0x5 uuid bb actor 0x2 player 202 native no epoch 1 mine no puppet yes asleep no',
+                'WORLDMULE key 0x6 uuid cc actor 0x3 player - native yes epoch 0 mine no puppet no asleep no']
+        self.assertEqual(H.role(rows, 'aa'), 'mine')
+        self.assertEqual(H.role(rows, 'bb'), 'puppet')
+        self.assertIsNone(H.role(rows, 'cc'))
+        self.assertIsNone(H.role(rows, 'dd'))
+        self.assertIsNone(H.role(rows, 'a'))
 
     def test_made_here_tells_the_copy_apart(self):
         new = [dict(handle=1, at=[1298.7, 218.4, 140.1]), dict(handle=2, at=[1407.0, 216.9, 135.1])]

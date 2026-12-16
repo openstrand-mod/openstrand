@@ -11,13 +11,13 @@ s0 stands by the camp's central MULE (MULEAPPLY_NEAR_M, 8 m), s1 MULEAPPLY_FAR_M
 s0's game's, s1's game follows its MULEs as puppets.
 
 setup   both see each other; the gate says it is in (`BAGGAGE the can-move check is gated`) in both; the camp's MULEs listed in
-        s0's game (`wcargo mule near`); after the placing, s1's `worldmules` has a puppet row and s1's BAGGAGE line says
-        `puppets yes`, s0's says `puppets no` (s0 runs the camp itself).
+        s0's game (`wcargo mule near`); after the placing, the anchor MULE is `mine yes` in s0's `worldmules` and `puppet yes` in
+        s1's, and s1's BAGGAGE line says `puppets yes` (the gate is per MULE: the camp's other MULEs may be either game's).
 gate    s1 makes a crate (`puppet.cargo create`, Resins) and asks the game's own MULE take (`wcargo gather UUID INDEX`, the take
         0x2acc050 reaches the check 0x2cd2390 through 0x2aa48e0 -> 0x2cd21d0 -> 0x2cd22c0) for the central MULE: the take is
         refused (result `not taken`, the record still on the ground) and the gate's refused counter grew. Then s0 does the
-        same in its game (it holds no puppets): the record moves onto the MULE (location 2, carrier 8) and s0's refused counter
-        did not grow. s1 picks its crate up (E): the record is on the porter (location 2, carrier 1): the gate lets a porter's
+        same in its game (it runs that MULE): the record moves onto the MULE (location 2, carrier 8) and, when s0 follows no MULE
+        itself, s0's refused counter did not grow. s1 picks its crate up (E): the record is on the porter (location 2, carrier 1): the gate lets a porter's
         own move through while puppets are held (optional: the pad may miss the crate). Both games' checks counters grew.
 corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games list that key dead (`muleat`). s1 faces the
         corpse from 12 m (pictures for the record). s0 tries the game's own pick-up: 1 m from the corpse on each side in turn,
@@ -121,6 +121,14 @@ def made_here(new, near, within=10.0):
     (live 2026-12-16 ae2ma: s1's crate stood in s0's census beside s0's own), so the newest records are told apart by place."""
     mine = [r for r in new if r.get('at') and near and metres(r['at'], near) is not None and metres(r['at'], near) <= within]
     return mine[0] if len(mine) == 1 else None
+
+
+def role(rows, uuid):
+    """One MULE's role in a game's `worldmules` rows: 'puppet', 'mine' or None (native, unseen)."""
+    for l in rows or []:
+        if 'uuid %s ' % uuid in l:
+            return 'puppet' if 'puppet yes' in l else 'mine' if 'mine yes' in l else None
+    return None
 
 
 def gather_result(text):
@@ -250,6 +258,11 @@ def place(slot, p, heading=0.0):
     ds(slot, 'cmd', 'puppet.ride', 'place', '%.2f' % p[0], '%.2f' % p[1], '%.2f' % p[2], '%g' % heading)
 
 
+def anchor_roles(uuid):
+    """(s0's role, s1's role) of the anchor MULE now."""
+    return role(worldmules(0), uuid), role(worldmules(1), uuid)
+
+
 def baggage_now(slot, since=0):
     return baggage(log(slot)[since:])
 
@@ -304,18 +317,21 @@ def stage_setup():
     if S['gate'] == 'on':
         check('gate_in_both', bool(until(lambda: all('BAGGAGE the can-move check is gated' in log(s) for s in (0, 1)), 60)))
     wm = {}
+    # The gate is per MULE (mod baggagegate.h): what is judged is the anchor's role, s0 runs it, s1 follows it (other MULEs may be
+    # either game's: live 2026-12-16 ae8ma the camp split).
     def roles():
         wm[0], wm[1] = worldmules(0), worldmules(1)
-        return any('puppet yes' in l for l in wm[1]) and any('mine yes' in l for l in wm[0])
+        return role(wm[0], a['uuid']) == 'mine' and role(wm[1], a['uuid']) == 'puppet'
     got = until(roles, 60, 3)
     OBS['worldmules'] = {'s0': wm.get(0), 's1': wm.get(1)}
-    live.require('s1_follows_puppets_s0_runs_the_camp', bool(got))
+    live.require('s1_follows_the_mule_s0_runs_it', bool(got))
     if S['gate'] == 'on':
         b = {}
         def held():
-            b[0], b[1] = baggage_now(0), baggage_now(1)
-            return b[1] and b[1]['puppets'] and b[0] and not b[0]['puppets']
-        check('gate_puppets_s1_yes_s0_no', bool(until(held, 45, 3)))
+            b[1] = baggage_now(1)
+            return b[1] and b[1]['puppets']
+        check('gate_puppets_s1_yes', bool(until(held, 45, 3)))
+        b[0] = baggage_now(0)
         OBS['baggage_setup'] = {'s0': b.get(0), 's1': b.get(1)}
     state['mark'] = (len(log(0)), len(log(1)))
     report['pictures_setup'] = live.pictures('setup')
@@ -326,7 +342,7 @@ def stage_gate():
     before = {s: {r['handle'] for r in (census(s) or [])} for s in (0, 1)}
     crate = new_crate(1, before[1], report['places']['s1'])
     if S['gate'] == 'on':   # the take is judged only while s1's game holds puppets (its BAGGAGE line says so at once when it changes)
-        live.require('s1_holds_puppets_at_the_take', bool(until(lambda: (baggage_now(1) or {}).get('puppets'), 45, 2)))
+        live.require('s1_follows_the_mule_at_the_take', bool(until(lambda: anchor_roles(a['uuid']) == ('mine', 'puppet'), 45, 3)))
     b1 = baggage_now(1) or dict(checks=0, refused=0)
     live.require('s1_crate_made', bool(crate) and crate['loc'] == 1)
     report['crate_s1'] = crate
@@ -353,7 +369,10 @@ def stage_gate():
     n0 = baggage_now(0)
     report['baggage_after'] = {'s0': n0, 's1': baggage_now(1)}
     if S['gate'] == 'on':
-        check('authority_not_refused_s0', bool(n0) and n0['refused'] == b0['refused'] and n0['checks'] > b0['checks'])
+        if n0 and n0['puppets']:   # s0 follows other MULEs too: its own MULEs' grabs of their puppets may be refused, the take above is what counts
+            report['authority_refused_s0'] = n0['refused'] - b0['refused']
+        else:
+            check('authority_not_refused_s0', bool(n0) and n0['refused'] == b0['refused'] and n0['checks'] > b0['checks'])
     # A porter's own move in the game that holds puppets: the gate lets it through.
     if after and after['loc'] == 1:
         ds(1, 'pad', *PICKUP); time.sleep(8)

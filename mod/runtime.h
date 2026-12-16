@@ -569,6 +569,8 @@ struct Runtime final {
     void ensureLeashApis();                         // the teleport and the AI calls the walking kinds and the puppets use, once (not before the registry is set up)
     void tickWorldMules(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
     bool worldPuppetsHeld();                       // this game holds a MULE for another game (a puppet followed here)
+    struct GateView {std::vector<uint64_t> carriers;bool held=false,runs=false;};
+    GateView worldPuppetCarriers(uint64_t now);    // the baggage gate's puppets (their carrier components) and whether this game runs a MULE
     void worldForget(const char* why);              // the world went: nothing is read or called, everything forgotten
     void worldWake(const std::vector<uint64_t>& keys,const char* why,uint64_t now);
     void worldRestore(uint64_t now);                // every slept copy woken (the mod's feature module is reloaded)

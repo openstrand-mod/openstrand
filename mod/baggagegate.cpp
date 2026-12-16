@@ -10,14 +10,26 @@ bool intoMule(uint8_t c){
     return c==carrier::Mule;
 #endif
 }
-bool refuse(bool on,bool puppetsHere,uint8_t dstCarrier){
+bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld){
 #ifndef MUTANT_BAGGAGEGATE_OFF
     if(!on)return false;
 #endif
+    if(!intoMule(dstCarrier))return false;
 #ifndef MUTANT_BAGGAGEGATE_AUTHORITY
-    if(!puppetsHere)return false;                       // this game runs its MULEs itself: its moves are its own
+    if(dstCarrier==carrier::Mule)return intoPuppet;     // a MULE this game runs: its moves are its own
+#else
+    if(dstCarrier==carrier::Mule)return intoPuppet||postsHeld;
 #endif
-    return intoMule(dstCarrier);
+#ifndef MUTANT_BAGGAGEGATE_SPLIT_POST
+    return postsHeld;                                   // a post: refused only where this game runs no MULE
+#else
+    return true;
+#endif
+}
+bool isPuppet(const uint64_t* puppets,size_t n,uint64_t carrierPtr){
+    if(!carrierPtr||!puppets)return false;
+    for(size_t i=0;i<n&&i<PuppetsMax;++i)if(puppets[i]==carrierPtr)return true;
+    return false;
 }
 const std::vector<uint8_t> Entry={0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55};
 const codepins::Table& pins(){
@@ -47,12 +59,18 @@ bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Aren
     entry=reinterpret_cast<uint64_t>(tramp);return true;
 }
 namespace {
-std::atomic<bool> puppets{false},hooked{false};
-std::atomic<uint64_t> nChecks{0},nRefused{0},nUnread{0};
+std::atomic<bool> postsHeldNow{false},hooked{false};
+std::atomic<uint64_t> puppetSet[PuppetsMax];std::atomic<size_t> puppetCount{0};
+std::atomic<uint64_t> nChecks{0},nRefused{0},nUnread{0},nOwnMule{0};
 }
-void setPuppets(bool p){puppets.store(p,std::memory_order_relaxed);}
+void setPuppets(const std::vector<uint64_t>& carriers,bool postsHeld){
+    size_t n=0;
+    for(uint64_t c:carriers)if(c&&n<PuppetsMax)puppetSet[n++].store(c,std::memory_order_relaxed);
+    puppetCount.store(n,std::memory_order_release);
+    postsHeldNow.store(postsHeld,std::memory_order_relaxed);
+}
 bool installed(){return hooked.load();}
-Counts counts(){return {nChecks.load(),nRefused.load(),nUnread.load()};}
+Counts counts(){return {nChecks.load(),nRefused.load(),nUnread.load(),nOwnMule.load()};}
 #ifdef _WIN32
 namespace {
 discovery::Sampler* reader=nullptr;uint64_t image=0,trampoline=0;
@@ -60,12 +78,19 @@ codepatch::Group group("baggagegate");
 using CheckFn=uint64_t(*)(void*,void*,void*);
 uint64_t hook(void* list,void* dst,void* extra){
     ++nChecks;
-    if(puppets.load(std::memory_order_relaxed)&&dst&&reader){
-        uint8_t car=0;
-        if(!reader->read(reinterpret_cast<uint64_t>(dst),&car,1))++nUnread;           // unreadable: the game's own check
-        else if(refuse(true,true,car)){
-            *reinterpret_cast<volatile uint32_t*>(image+Reason)=Refused;               // the game's own "cannot move"; nothing moves
-            ++nRefused;return 0;}
+    const size_t n=puppetCount.load(std::memory_order_acquire);const bool posts=postsHeldNow.load(std::memory_order_relaxed);
+    if((n||posts)&&dst&&reader){
+        const uint64_t at=reinterpret_cast<uint64_t>(dst);
+        uint8_t car=0;uint64_t carrierPtr=0;bool read=reader->read(at,&car,1);
+        if(read&&car==carrier::Mule)read=at<=UINT64_MAX-DstCarrierPtr&&reader->read(at+DstCarrierPtr,&carrierPtr,8)&&carrierPtr;
+        if(!read)++nUnread;                                                             // unreadable: the game's own check
+        else{
+            uint64_t set[PuppetsMax];for(size_t i=0;i<n&&i<PuppetsMax;++i)set[i]=puppetSet[i].load(std::memory_order_relaxed);
+            const bool intoPuppet=car==carrier::Mule&&isPuppet(set,n,carrierPtr);
+            if(refuse(true,car,intoPuppet,posts)){
+                *reinterpret_cast<volatile uint32_t*>(image+Reason)=Refused;           // the game's own "cannot move"; nothing moves
+                ++nRefused;return 0;}
+            if(car==carrier::Mule)++nOwnMule;}
     }
     return reinterpret_cast<CheckFn>(trampoline)(list,dst,extra);
 }

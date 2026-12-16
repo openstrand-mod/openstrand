@@ -1296,7 +1296,7 @@ corpse-test: build/corpse-test
 test: corpse-test
 # The baggage can-move gate (baggagegate.h): the rule, the pins and the detour's bytes over a fake code space.
 BAGGAGEGATE_SRC = baggagegate_test.cpp baggagegate.cpp codepatch.cpp hotload.cpp discovery.cpp
-BAGGAGEGATE_MUTANTS = BAGGAGEGATE_POST BAGGAGEGATE_OFF BAGGAGEGATE_AUTHORITY BAGGAGEGATE_BACK
+BAGGAGEGATE_MUTANTS = BAGGAGEGATE_POST BAGGAGEGATE_OFF BAGGAGEGATE_AUTHORITY BAGGAGEGATE_BACK BAGGAGEGATE_SPLIT_POST
 build/baggagegate-test: $(BAGGAGEGATE_SRC) baggagegate.h codepatch.h codepatch_fake.h codepins.h discovery.h hotload.h | build
 	$(CXX) $(FLAGS) $(BAGGAGEGATE_SRC) -o $@
 baggagegate-test: build/baggagegate-test
