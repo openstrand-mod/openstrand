@@ -28,8 +28,8 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 146 |
-| `launcher.ini` keys with an explanation | 80 |
+| Launcher controls with an explanation | 151 |
+| `launcher.ini` keys with an explanation | 86 |
 | Mod configuration keys listed | 131 |
 | Keys with a control of their own | 55 |
 | Keys the launcher writes automatically | 44 |
@@ -481,6 +481,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 - **Test mode** has no control any more (removed 2026-12-04): in group play the server's rule decides, and the launcher never turns it on for a solo game. An old `test_mode` line in `launcher.ini` is ignored.
 - **MULEs in the same place** (`group_enemy_positions`) was retired after 0.3.7: **MULEs react to every Sam** runs the same camp MULEs. An old `group_enemy_positions` line in `launcher.ini` is ignored and no longer saved or written into the config; the mod ignores the key in a config written by hand.
 - **The two-player lobby** was retired on 2026-12-07: **Two players, direct connection (legacy)**, the lobby list, **Leave lobby**, **Ready**, **Start from the host's save**, **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world** are gone. Their `launcher.ini` keys (`legacy_lobby`, `lan`, `tailscale`, `privacy`, `world`) are ignored and left in the file; `legacy_lobby=1` lands on group **Host a game**. An earlier `group` setting is read once.
+- **Superseded options removed in v0.4.2** ([the audit](../design/launcher-options-audit.md)): **Fights carry on when a player leaves** (`fight_handoff`; the shared catchers' mirror already turns the hand-off on), **Story boss on demand** (merged into **Boss Battle replays together**, which writes `group_boss_replays` with the story bosses) and **Show advanced settings** (merged into **Show every setting**, one switch with a box on Settings and on Group settings). Old `fight_handoff`, `group_boss_replays` and `show_advanced` lines in `launcher.ini` are ignored.
 - **Your colour** and **Death animation of others** were removed (2026-12-04): the game draws neither. Old `your_colour` and `others_death_pose` lines are ignored; the launcher sends the automatic colour.
 - **Share Odradek scans** is labelled Unfinished: the other players get a message and marks on their screen, not the game's own scan reveal ([Odradek scans in group play](features/odradek-scan.md)).
 - **Public servers** has no list built in: the player pastes the address of a directory ([Public servers list](features/public-servers-list.md)); the help line says so.
