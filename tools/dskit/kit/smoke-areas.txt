@@ -445,6 +445,7 @@ smoke strand         covers: strand
 smoke collection     covers: strand
 smoke launchergroup  covers: launcher-play groups
 smoke epicgroup      covers: launcher-play groups proxy
+smoke xboxgroup      covers: launcher-play groups proxy
 smoke handover       covers: handover
 smoke lockers        covers: cargo-share
 smoke lostcargo      covers: cargo-share

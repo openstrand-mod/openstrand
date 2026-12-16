@@ -21,6 +21,7 @@
 #include "iat_patch.h"
 #include "module_hold.h"
 #include "module_policy.h"
+#include "package_win.h"
 #include "audit_throttle.h"
 #include "hook_list.h"
 #include "hook_guard.h"
@@ -116,7 +117,8 @@ void note(const wchar_t* kind,const std::wstring& from,const std::wstring& to) {
     if(!ok) fatal("redirect: audit log failed\n");
 }
 bool safe_tree(const std::wstring& path,bool write) {
-    auto p=redirect::canonical(path); if(p.empty()) return false;
+    // A packaged game's own package path (package_win.h) is checked as the folder it points to.
+    auto p=redirect::unalias(policy.aliases,redirect::canonical(path)); if(p.empty()) return false;
     // Reject each existing ancestor, including the leaf. A trusted quiescent
     // instance tree is required: this does not close concurrent rename races.
     for(size_t end=3;;) {
@@ -627,7 +629,7 @@ FARPROC WINAPI hook_GetProcAddress(HMODULE m,LPCSTR name) {
 // Final-path equality plus ancestor checks rejects junctions, short names and
 // namespace aliases. DLLs are read-only here, so linked game libraries are valid.
 bool module_evidence(const std::wstring& path) {
-    auto p=redirect::canonical(path);
+    auto p=redirect::unalias(policy.aliases,redirect::canonical(path));
     if(p.empty() || !safe_tree(p,false)) return false;
     HANDLE h=real_cf(path.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
                      nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
@@ -1117,10 +1119,15 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
 }
 }
 static bool release_session=false;   // a player's release session (a ticket), as install_redirect was told; the nested instance is now allowed in every session
+static std::wstring package_name;   // the packaged game's full name (package_win.h), "" for any other
 void flush_redirect_log() {flush_counts();player_game_log.Close(true);player_log.Close(true);}
 void install_redirect(void* self,bool releaseSession) {
     own=(HMODULE)self;game_thread_owner=GetCurrentThreadId();
     release_session=releaseSession;
+    {   // A packaged game (the Xbox app's copy): its package path read as its install folder, its packages' folders admitted.
+        auto layout=package_layout::current();
+        package_name=layout.name;policy.aliases=layout.aliases;modules.aliases=layout.aliases;modules.packages=layout.packages;
+    }
     policy.allowNestedInstance=true;   // every session keeps its data folder in the real LocalAppData or beside it; the instance is excluded from the mapping
     policy.instance=env(L"COOP_REDIRECT_INSTANCE");policy.steam=env(L"COOP_REDIRECT_STEAM");
     for(auto pair:std::vector<std::pair<const wchar_t*,const wchar_t*>>{
@@ -1146,7 +1153,7 @@ void install_redirect(void* self,bool releaseSession) {
     {   // The graphics settings: the game writes settings.cfg beside ds.exe, where nothing may be written, so they were lost at
         // every exit. They live in this copy's data; what the player had set without the mod is the starting point.
         wchar_t exe[32768];auto count=GetModuleFileNameW(nullptr,exe,32768);
-        auto path=count&&count<32768?redirect::canonical(exe):std::wstring();auto slash=path.find_last_of(L'\\');
+        auto path=count&&count<32768?redirect::unalias(policy.aliases,redirect::canonical(exe)):std::wstring();auto slash=path.find_last_of(L'\\');
         if(!path.empty()&&slash!=std::wstring::npos){
             auto real=path.substr(0,slash)+L"\\settings.cfg",target=policy.instance+L"\\settings.cfg";policy.files.push_back({real,target});
             if(safe_tree(real,false)&&safe_tree(target,true))::CopyFileW(real.c_str(),target.c_str(),TRUE);   // only when this copy has none yet
@@ -1168,7 +1175,7 @@ void install_redirect(void* self,bool releaseSession) {
         // nothing more, as before (the proxy's own probe runs from such a path).
         wchar_t exe[32768];auto count=GetModuleFileNameW(nullptr,exe,32768);
         if((!count||count>=32768)&&releaseSession)fatal("redirect: release game path unavailable\n");
-        auto path=count&&count<32768?redirect::canonical(exe):std::wstring();auto slash=path.find_last_of(L'\\');
+        auto path=count&&count<32768?redirect::unalias(policy.aliases,redirect::canonical(exe)):std::wstring();auto slash=path.find_last_of(L'\\');
         if(path.empty()||slash==std::wstring::npos){if(releaseSession)fatal("redirect: invalid release game path\n");}
         else modules.release_game=path.substr(0,slash);
     }
@@ -1219,6 +1226,9 @@ void install_redirect(void* self,bool releaseSession) {
         if(!player_log.Open(diag::DefaultLogsDir(),"proxy",maxMb))OutputDebugStringA("redirect: player diagnostic log unavailable");
     }
     for(auto& e:modules.extra) note(L"MODULE_EXTRA",e,L"admitted by the player's extra-modules.txt for this copy");
+    if(!package_name.empty()) note(L"PACKAGE",package_name,L"aliases="+std::to_wstring(policy.aliases.size())+L" packages="+std::to_wstring(modules.packages.size()));
+    for(auto& a:policy.aliases) note(L"PACKAGE_ALIAS",a.real,L"read as "+a.target);
+    for(auto& k:modules.packages) note(L"PACKAGE_FOLDER",k,L"modules admitted (with evidence)");
 #define ADD(module,name) {auto m=GetModuleHandleW(L##module); auto o=m?real_gpa(m,#name):nullptr; if(!o) fatal("redirect: missing required API " #name "\n");entries.push_back({#name,(FARPROC)hook_##name,o});}
     ADD("kernel32.dll",CreateFileW);ADD("kernel32.dll",CreateFile2);
     ADD("kernel32.dll",CreateDirectoryW);ADD("kernel32.dll",DeleteFileW);ADD("kernel32.dll",RemoveDirectoryW);

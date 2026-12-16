@@ -47,7 +47,7 @@ bool module_allowed(const ModulePolicy& c,const std::wstring& raw,bool evidence)
 #else
     if(c.mode==ModuleMode::log_only) return true;
     if(c.mode==ModuleMode::strict) return false;
-    auto p=canonical(raw), i=canonical(c.instance), w=canonical(c.windows), s=canonical(c.steam);
+    auto p=unalias(c.aliases,canonical(raw)), i=canonical(c.instance), w=canonical(c.windows), s=canonical(c.steam);
     if(!evidence || p.empty() || i.empty() || w.empty() || s.empty()) return false;
 #ifdef MUTANT_MODULE_ROOT
     i=s;
@@ -78,6 +78,15 @@ bool module_allowed(const ModulePolicy& c,const std::wstring& raw,bool evidence)
     }
 #endif
     if(within(p,w+L"\\system32") || within(p,w+L"\\syswow64")) return true;
+#ifndef MUTANT_MODULE_PACKAGE_NONE
+    for(auto& k:c.packages) {
+        auto root=unalias(c.aliases,canonical(k));
+#ifdef MUTANT_MODULE_PACKAGE_WIDE
+        root=root.substr(0,root.find_last_of(L'\\'));
+#endif
+        if(!root.empty() && within(p,root)) return true;
+    }
+#endif
     // DriverStore/FileRepository is inside System32 (not an arbitrary DriverStore).
     // Steam client code only: never steamapps, userdata, caches or arbitrary bin DLLs.
     auto at=p.find_last_of(L'\\'); auto dir=p.substr(0,at), base=p.substr(at+1);

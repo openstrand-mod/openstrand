@@ -12,6 +12,10 @@ struct Policy {
     // Release tickets may place the co-op data tree in LocalAppData. The instance
     // exclusion is checked before any real-root mapping; lab environments keep false.
     bool allowNestedInstance=false;
+    // A packaged game (the Xbox app's copy) runs from its package path, a junction Windows puts in WindowsApps to the
+    // install folder (C:\Program Files\WindowsApps\<package> -> C:\XboxGames\<game>\Content). Each such junction is
+    // read as the folder it points to (unalias) before any rule or check, so the game folder has one name.
+    std::vector<Mapping> aliases={};
 };
 struct Result { Action action; std::wstring path; };
 // Win32 namespace prefixes. `\\?\X:\...` and `\\.\X:\...` are ordinary drive paths and are
@@ -34,6 +38,8 @@ std::wstring canonical(const std::wstring&);
 // uppercase when that maps back to it, else the uppercase. 0 when the system cannot say.
 wchar_t fold(wchar_t);
 bool within(const std::wstring&, const std::wstring&);
+// A canonical path under an alias's real (the junction) as the same path under its target; any other path unchanged.
+std::wstring unalias(const std::vector<Mapping>&, const std::wstring& canonical_path);
 Result map(const Policy&, const std::wstring&, bool write, bool unsafe=false);
 // Queries (attributes, existence, enumeration, free space) are reads that must obey the same roots as
 // opens: under a redirected real root the INSTANCE copy answers, so a missing copy is "not found" and the

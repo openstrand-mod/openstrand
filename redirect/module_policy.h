@@ -22,6 +22,11 @@ struct ModulePolicy {
     // Exact module paths the player has added for this copy (`extra-modules.txt` in the copy's data folder): software
     // Windows loads into every process, such as a third-party input method. Canonical; matched whole, never as a folder.
     std::vector<std::wstring> extra={};
+    // A packaged game (the Xbox app's copy): its package-path junction read as the install folder (redirect.h Policy),
+    // and the folders of the packages it runs with (itself and the frameworks it depends on, such as the C++ runtime
+    // Microsoft.VCLibs in WindowsApps), as Windows lists them for the process. Only Windows installs there. Empty: none.
+    std::vector<Mapping> aliases={};
+    std::vector<std::wstring> packages={};
 };
 // The player's list: one full path of a .dll per line; blank lines and lines starting with # are skipped. False (the
 // proxy then refuses to start) for anything else: a relative path, a folder, a wildcard, a path that is not plain

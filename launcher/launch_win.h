@@ -41,23 +41,49 @@ inline std::vector<fs::path> legendaryLists() {
     if(auto h=environment(L"USERPROFILE");!h.empty())out.push_back(h/L".config"/L"legendary"/L"installed.json");
     return out;
 }
-// Every copy of the game this PC has: Steam's first (the default game folder), then the Epic Games Store's.
+// The root folder of every fixed drive: where the Xbox app keeps its .GamingRoot (install.h findXboxGames).
+inline std::vector<fs::path> fixedDrives() {
+    std::vector<fs::path> out;const DWORD mask=GetLogicalDrives();
+    for(int i=0;i<26;++i)if(mask&(1u<<i)) {
+        const wchar_t root[]={wchar_t(L'A'+i),L':',L'\\',0};
+        if(GetDriveTypeW(root)==DRIVE_FIXED)out.push_back(root);
+    }
+    return out;
+}
+// Every copy of the game this PC has: Steam's first (the default game folder), then the Epic Games Store's, then the
+// Xbox app's.
 inline std::vector<fs::path> installedGames() {
     auto all=install::findGames(steamRoots(),{steamGame()});
     for(auto& e:install::findEpicGames(epicManifests(),legendaryLists()))all.push_back(e);
+    for(auto& x:install::findXboxGames(fixedDrives()))all.push_back(x);
     return all;
 }
 inline fs::path defaultGame() {auto all=installedGames();return all.empty()?steamGame():all.front();}
 // The folder no game file is written into (the proxy's COOP_REDIRECT_STEAM, ../redirect/path_map.cpp): Steam's when this
 // PC has Steam; else the Epic Games folder (the launcher's, beside the Epic Online Services). Neither: the game folder's
-// parent, which a player's game never writes to.
+// parent, which a player's game never writes to. The Xbox app's copy is outside both: its own folder (docs/design/xbox.md).
 inline fs::path protectedRoot(const fs::path& game) {
     std::error_code ec;
+    if(install::gameExe(game).store==install::Store::Xbox)return game;
     if(auto s=steamRoot();!s.empty()&&fs::is_directory(s,ec))return s;
     if(auto p=environment(L"ProgramFiles(x86)");!p.empty()&&fs::is_directory(p/L"Epic Games",ec))return p/L"Epic Games";
     return game.parent_path();
 }
 inline bool equalPath(const fs::path& a,const fs::path& b) {return redirect::canonical(a.wstring())==redirect::canonical(b.wstring())&&!redirect::canonical(a.wstring()).empty();}
+// The file a path names after every link (the Xbox app runs its copy from a WindowsApps junction to the install folder);
+// "" when it cannot be opened.
+inline std::wstring finalPath(const fs::path& p) {
+    HANDLE h=CreateFileW(p.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,nullptr);
+    if(h==INVALID_HANDLE_VALUE)return L"";
+    std::vector<wchar_t> out(32768);DWORD n=GetFinalPathNameByHandleW(h,out.data(),DWORD(out.size()),FILE_NAME_NORMALIZED|VOLUME_NAME_DOS);CloseHandle(h);
+    if(!n||n>=out.size())return L"";
+    std::wstring f(out.data(),n);if(f.compare(0,4,L"\\\\?\\")==0)f.erase(0,4);
+    return redirect::canonical(f);
+}
+inline bool samePlace(const fs::path& a,const fs::path& b) {
+    if(equalPath(a,b))return true;
+    auto x=finalPath(a);return !x.empty()&&x==finalPath(b);
+}
 // any: every copy counts (the Steam path: Steam starts nothing while it counts the app as running, whatever copy). Both
 // executables are looked for: ds.exe (Steam) and DeathStranding.exe (Epic Games Store).
 inline bool gameRunning(const fs::path& game,bool any=false) {
@@ -72,7 +98,7 @@ inline bool gameRunning(const fs::path& game,bool any=false) {
         wchar_t path[32768];DWORD count=32768;
         // An unreadable game process is not proof that backing up or starting another copy is safe.
         if(!h||!QueryFullProcessImageNameW(h,0,path,&count))found=true;
-        else found=found||any||equalPath(path,game/(steam?L"ds.exe":L"DeathStranding.exe"));
+        else found=found||any||samePlace(path,game/(steam?L"ds.exe":L"DeathStranding.exe"));
         if(h)CloseHandle(h);
     }while(Process32NextW(snap,&process));
     CloseHandle(snap);return found;
@@ -144,14 +170,21 @@ inline bool replaceWorldServer(const LaunchOptions& o,const Session& s) {
 // written; the host's launcher takes his game's sign-in ticket and relay token there on a server that takes keys.
 inline void launchGame(const LaunchOptions& o,Session s,const std::function<void(Session&)>& ready={}) {
     const auto found=install::gameExe(o.game);
-    const bool epic=found.store==install::Store::Epic;
+    const bool epic=found.store==install::Store::Epic,xbox=found.store==install::Store::Xbox;
     if(found.store==install::Store::None)throw std::runtime_error("No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.");
     const auto exe=found.exe;
     if(gameRunning(o.game))throw std::runtime_error("This game copy is already running. Close it before starting a new session.");
     // Steam starts nothing while any copy of the app runs ("WaitingPrevProcess"), so the Steam path refuses them all;
     // the Epic launcher likewise starts one copy of a game.
-    if(!o.direct&&gameRunning(o.game,true))throw std::runtime_error(std::string("Death Stranding is already running (another copy). Close it first: ")+(epic?"the Epic Games Launcher":"Steam")+" will not start a second one.");
-    if(!mod::image::identify(fileHash(exe)).known)throw std::runtime_error(epic?"This game build is unsupported. Use the Epic Games Store Director's Cut 4027081.179."
+    if(!o.direct&&gameRunning(o.game,true))throw std::runtime_error(std::string("Death Stranding is already running (another copy). Close it first: ")+(epic?"the Epic Games Launcher":xbox?"the Xbox app":"Steam")+" will not start a second one.");
+    if(xbox) {
+        // The Xbox copy's ds.exe is encrypted on disk (docs/design/xbox.md): its package names the build here, and the mod
+        // checks the running game's code before it starts.
+        const auto package=install::xboxPackageOf(o.game);const std::string supported=mod::image::XboxPackage;
+        if(supported.empty())throw std::runtime_error("The Xbox app copy of the game is not supported yet: its game build differs from the Steam and Epic Games Store ones. Use the Steam or Epic copy for co-op.");
+        if(package!=supported)throw std::runtime_error("This game version ("+(package.empty()?std::string("unknown"):package)+") is unsupported. "
+            "OpenStrand supports the Xbox app's "+supported+". Let the Xbox app finish updating the game, then check for a newer OpenStrand.");
+    } else if(!mod::image::identify(fileHash(exe)).known)throw std::runtime_error(epic?"This game build is unsupported. Use the Epic Games Store Director's Cut 4027081.179."
                                                                             :"This game build is unsupported. Use Steam Director's Cut build 13300582.");
     // Steam (or the Epic launcher) starts the copy it has installed: another folder would start without OpenStrand. One
     // that names no folder (registry or manifests unreadable) is not a reason to refuse: the start is tried.
@@ -172,11 +205,19 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
     for(auto name:{"local","locallow","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
-    if(o.direct) {
+    // The Xbox app starts its copy itself, with its own environment: the proxy can only be told by the ticket, which it
+    // reads from the player's data folder (../redirect/release_startup_win.h), also for a test copy with its own data.
+    const auto ticketFile=xbox?known(FOLDERID_LocalAppData)/install::DataFolder/"launcher-session.ini":o.data/"launcher-session.ini";
+    if(o.direct&&!xbox) {
         for(auto& e:values)if(!SetEnvironmentVariableW(wtext(e.first).c_str(),wtext(e.second).c_str()))throw std::runtime_error("Cannot set the isolated child environment.");
-    } else atomicWrite(o.data/"launcher-session.ini",bytes);
+    } else {fs::create_directories(ticketFile.parent_path());atomicWrite(ticketFile,bytes);}
     if(o.prepareOnly)return;
-    if(o.direct) {
+    if(xbox) {
+        // The Xbox app's package starts through the shell: it signs the player in and checks the licence.
+        if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",wtext(install::xboxLaunchUri()).c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32) {
+            std::error_code ec;fs::remove(ticketFile,ec);throw std::runtime_error("The Xbox app could not start the game. Open the Xbox app, sign in and try again.");
+        }
+    } else if(o.direct) {
         std::wstring command=L"\""+exe.wstring()+L"\"";STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
         if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,o.game.c_str(),&startup,&process))throw std::runtime_error("Windows could not start the test copy. Check the folder and try again.");
         CloseHandle(process.hThread);CloseHandle(process.hProcess);

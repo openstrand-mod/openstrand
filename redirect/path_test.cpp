@@ -1,5 +1,6 @@
 #include "redirect.h"
 #include <iostream>
+#include <string>
 int main() {
     using namespace redirect;
     Policy p{L"c:\\lab\\s0\\redirect-data",L"c:\\steam",{{L"c:\\users\\player\\appdata\\local",L"c:\\lab\\s0\\redirect-data\\local"}}};
@@ -152,6 +153,21 @@ int main() {
         // The instance may not sit inside a real root: every query is then refused.
         Policy bad_root{L"c:\\users\\player\\appdata\\local\\inst",L"c:\\steam",{{L"c:\\users\\player\\appdata\\local",L"c:\\users\\player\\appdata\\local\\inst\\local"}}};
         if(map_query(bad_root,L"c:\\users\\player\\appdata\\local\\x").action!=Action::deny) {++bad;std::wcerr<<L"failed: instance inside a real root\n";}
+    }
+    {   // The Xbox app's copy runs from its package path, a junction to the install folder: the same folder under both names,
+        // so its settings file moves and nothing in it is written whichever name the game uses.
+        Policy x=p;x.steam=L"c:\\xboxgames\\dsdc\\content";
+        x.files={{L"c:\\xboxgames\\dsdc\\content\\settings.cfg",L"c:\\lab\\s0\\redirect-data\\settings.cfg"}};
+        x.aliases={{L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj",L"C:\\XboxGames\\DSDC\\Content"}};
+        const std::wstring pkg=L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj";
+        auto is=[&](const std::wstring& path,bool write,Action a,const wchar_t* to=L""){auto r=map(x,path,write,false);if(r.action!=a||(*to&&r.path!=to)){++bad;std::wcerr<<L"failed (package): "<<path<<L"\n";}};
+        is(pkg+L"\\settings.cfg",true,Action::redirect,L"c:\\lab\\s0\\redirect-data\\settings.cfg");
+        is(pkg+L"\\packed_GDK\\x.bin",true,Action::deny);
+        is(L"c:\\xboxgames\\dsdc\\content\\packed_GDK\\x.bin",true,Action::deny);
+        is(pkg+L"\\packed_GDK\\x.bin",false,Action::allow,L"c:\\xboxgames\\dsdc\\content\\packed_gdk\\x.bin");
+        is(pkg+L"X\\x.bin",false,Action::allow,(L"c:\\program files\\windowsapps\\kojimaproductionsco.ltd.dsdc_1.4.1961.0_x64__98qq2hk7wynyjx\\x.bin"));
+        auto q=map_query(x,pkg+L"\\settings.cfg",false);if(q.action!=Action::redirect||q.path!=L"c:\\lab\\s0\\redirect-data\\settings.cfg"){++bad;std::wcerr<<L"failed: query of the game file by its package path\n";}
+        if(unalias(x.aliases,L"c:\\other")!=L"c:\\other"||unalias({},L"c:\\a")!=L"c:\\a"){++bad;std::wcerr<<L"failed: unalias of a plain path\n";}
     }
     {   // The game's own settings file refused for a DLSS value it never set: only upscaler values below zero change.
         std::string own="\"rendering_width\" \"2560\"\r\n\"window_left\" \"-8\"\r\n\"postprocess_dof\" \"0\"\r\n\"amd_fsr2_mode\" \"-1\"\r\n"

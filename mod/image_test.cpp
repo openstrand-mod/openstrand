@@ -5,6 +5,7 @@
 // the same place; the game-thread stack is matched in pinned RVAs on a mapped build; the proxy tells the executables
 // apart by their PE header.
 #include "builds.h"
+#include "codehash.h"
 #include "codepins.h"
 #include "game_thread.h"
 #include <cstdio>
@@ -91,6 +92,31 @@ int main() {
         CHECK(dispatch::frameStack(frames,6,b,0x8000000));
         CHECK(!dispatch::frameStack(frames,6,at,0x8000000));     // the raw load address does not move them
         frames[3]=at+dispatch::FrameStack[2];CHECK(!dispatch::frameStack(frames,6,b,0x8000000));
+    }
+
+    {   // The identity of an executable read from memory (codehash.h, docs/design/xbox.md): its code sections only, so a
+        // load at another address (relocated data) or data the game changed since keeps it; one code byte does not.
+        std::vector<uint8_t> img(0x4000,0);
+        auto put16=[&](size_t o,uint16_t v){std::memcpy(&img[o],&v,2);};auto put32=[&](size_t o,uint32_t v){std::memcpy(&img[o],&v,4);};
+        img[0]='M';img[1]='Z';put32(0x3c,0x80);put32(0x80,0x4550);put16(0x84,0x8664);put16(0x86,3);put16(0x94,0xf0);put16(0x98,0x20b);put32(0x98+56,0x4000);
+        const size_t table=0x98+0xf0;
+        auto section=[&](unsigned i,const char* name,uint32_t rva,uint32_t vsize,uint32_t flags){std::memcpy(&img[table+40*i],name,std::strlen(name));put32(table+40*i+8,vsize);put32(table+40*i+12,rva);put32(table+40*i+36,flags);};
+        section(0,".text",0x1000,0x1800,0x60000020);section(1,".data",0x3000,0x800,0xc0000040);section(2,".text2",0x3800,0x100,0x60000020);
+        for(size_t i=0x1000;i<0x2800;++i)img[i]=uint8_t(i*7);
+        for(size_t i=0x2800;i<0x3000;++i)img[i]=0xee;                 // past the section's VirtualSize: not code
+        for(size_t i=0x3000;i<0x3800;++i)img[i]=uint8_t(i);
+        for(size_t i=0x3800;i<0x3900;++i)img[i]=uint8_t(i*3);
+        auto hashAt=[&](uint64_t base){return codeSha256([&](uint64_t a,void* out,size_t n){if(a<base||a-base+n>img.size())return false;std::memcpy(out,img.data()+(a-base),n);return true;},base);};
+        sha256_ctx c;sha256_init(&c);sha256_update(&c,&img[0x1000],0x1800);sha256_update(&c,&img[0x3800],0x100);char want[65];sha256_final_hex(&c,want);
+        const auto h=hashAt(0x140000000);
+        CHECK(h==want&&h.size()==64);
+        CHECK(hashAt(0x7ff600000000)==h);                                // another load address
+        img[0x3010]^=0xff;img[0x2900]^=0xff;CHECK(hashAt(0x140000000)==h);   // data, and bytes past a code section, changed
+        img[0x1234]^=1;CHECK(hashAt(0x140000000)!=h);img[0x1234]^=1;
+        img[0x3880]^=1;CHECK(hashAt(0x140000000)!=h);img[0x3880]^=1;      // every code section counts
+        CHECK(hashAt(0x140000000)==h);
+        img[0]='X';CHECK(hashAt(0x140000000).empty());img[0]='M';         // not an image
+        CHECK(codeSha256([](uint64_t,void*,size_t){return false;},0x140000000).empty());
     }
 
     // The proxy: the Epic executable by its PE header, everything else as the pinned one.

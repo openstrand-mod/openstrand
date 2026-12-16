@@ -37,6 +37,23 @@ int main(int argc,char** argv) {
         CHECK(module_allowed(lib,L"W:\\SteamLibrary\\steamapps\\common\\framepacer\\framepacer.dll",true));
         CHECK(module_allowed(lib,L"c:\\steam\\steamapps\\common\\tool\\x.dll",true));
         CHECK(!module_allowed(lib,L"X:\\Lib\\steamapps\\common\\tool\\x.dll",true)&&!module_allowed(lib,L"W:\\SteamLibrary\\x.dll",true));
+        // The Xbox app's copy: the game's package path is a junction to its install folder, and its C++ runtime is a framework
+        // package beside it. Both admitted (with evidence), the rest of WindowsApps and the junction's neighbours are not.
+        auto xbox=c;xbox.release_game=L"c:\\xboxgames\\dsdc\\content";
+        xbox.aliases={{L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj",L"C:\\XboxGames\\DSDC\\Content"}};
+        xbox.packages={L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj",
+                       L"C:\\Program Files\\WindowsApps\\Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x64__8wekyb3d8bbwe"};
+        CHECK(module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\\XCurl.dll",true));
+        CHECK(module_allowed(xbox,L"C:\\XboxGames\\DSDC\\Content\\nvngx_dlss.dll",true));
+        CHECK(module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x64__8wekyb3d8bbwe\\VCRUNTIME140.dll",true));
+        CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x64__8wekyb3d8bbwe\\VCRUNTIME140.dll",false));
+        CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\Other.App_1.0.0.0_x64__abc\\x.dll",true));
+        CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\x.dll",true)&&!module_allowed(xbox,L"C:\\XboxGames\\DSDC\\x.dll",true));
+        CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyjX\\x.dll",true));
+        {auto game=xbox;game.packages.clear();   // the game's own folder by its package path: admitted as the install folder
+         CHECK(module_allowed(game,L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\\XCurl.dll",true));}
+        {auto none=xbox;none.packages.clear();none.aliases.clear();none.release_game=L"";
+         CHECK(!module_allowed(none,L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\\XCurl.dll",true));}
         auto strict=lib;strict.mode=ModuleMode::strict;CHECK(!module_allowed(strict,L"W:\\SteamLibrary\\steamapps\\common\\framepacer\\framepacer.dll",true));
     }
     // Prefixed requests (live 2026-11-07: the new NVIDIA driver loads nvwgf2um.dll as \\?\C:\...): checked in plain form.

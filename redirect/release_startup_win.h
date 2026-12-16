@@ -1,5 +1,6 @@
 #pragma once
 #include "startup_policy.h"
+#include "package_win.h"
 inline bool release_ticket_selected=false;
 
 inline bool release_passthrough() {
@@ -38,7 +39,9 @@ inline bool release_redirect_enabled() {
                     ticket=release_startup::parse(std::string(bytes,count));
                     FILETIME ft;GetSystemTimeAsFileTime(&ft);
                     uint64_t seconds=((uint64_t(ft.dwHighDateTime)<<32)|ft.dwLowDateTime)/10000000-11644473600ULL;
-                    valid=release_startup::valid(ticket,exe,seconds);
+                    // A packaged game (the Xbox app's copy) runs from its package path, a junction to its install folder,
+                    // which is what the launcher names (package_win.h).
+                    valid=release_startup::valid(ticket,redirect::unalias(package_layout::current().aliases,redirect::canonical(exe)),seconds);
                 }
             }
         }

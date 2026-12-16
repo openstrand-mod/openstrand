@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 38 | 45 | 0 | 83 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 31 | 18 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 81 | 75 | 18 | 217 |
+| All | 43 | 81 | 76 | 18 | 218 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -283,6 +283,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="attack-resistant-hosting"></a>Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="code-signing"></a>Code signing for Setup and the binaries | Foundation | Planned | — | [reference](docs/reference/release.md#release-build) |
 | <a id="rename-move"></a>Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand | Foundation | In development | — | [reference](docs/reference/installer.md) |
+| <a id="xbox-store"></a>The Xbox app (PC Game Pass) copy of the game | Foundation | In development | — | [reference](docs/design/xbox.md#where-it-stands) |
 | <a id="copy-saves"></a>Copying ordinary saves into co-op | Foundation | In development | — | [record](docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op) |
 | <a id="test-mode"></a>Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Foundation | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
 | <a id="debug-menu"></a>Debug menu, F7 (`debug_menu`) | Foundation | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
