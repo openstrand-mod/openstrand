@@ -124,8 +124,11 @@ int main() {
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true")).othersHeld&&!mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersHeld);
      assert(refused(withKeys(o,"\"others_held\":true"))&&refused(withKeys(o,"\"others_gear\":true,\"others_held_apply\":true")));   // held items go with the gear set; the writes need the setting
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true,\"others_held_apply\":true")).othersHeldApply&&!mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true")).othersHeldApply);
-     // Opt-in receiver-only visual throw props (throwprops.h) and war shell observation (warshell.h): off by default, require shot_sync, game provider and game_thread.
-     assert(!mod::parseConfig(porter).throwPropsApply&&!mod::parseConfig(good).throwPropsApply&&!mod::parseConfig(porter).warShells);
+     // Opt-in receiver-only visual throw props (throwprops.h): off by default. War shell observation (warshell.h): on by default where it
+     // can run (shot_sync, game provider, game_thread), off without them, and refused when asked for without them.
+     assert(!mod::parseConfig(porter).throwPropsApply&&!mod::parseConfig(good).throwPropsApply&&mod::parseConfig(porter).warShells);
+     assert(!mod::parseConfig(good).warShells&&!mod::parseConfig(withKeys(porter,"\"shot_sync\":false")).warShells);
+     assert(!mod::parseConfig(withKeys(porter,"\"war_shells\":false")).warShells);
      assert(!mod::parseConfig(porter).throwSend&&!mod::parseConfig(good).throwSend);
      assert(mod::parseConfig(withKeys(porter,"\"throw_props_apply\":true")).throwPropsApply);
      assert(mod::parseConfig(withKeys(porter,"\"war_shells\":true")).warShells);
@@ -429,16 +432,17 @@ int main() {
        assert(mod::parseConfig(enemies).groupEnemyPuppets&&mod::parseConfig(enemies).groupEnemyCampGate&&!mod::parseConfig(enemies).groupEnemyRestrain);
        assert(!mod::parseConfig(withKeys(enemies,"\"group_enemy_puppets\":false")).groupEnemyPuppets&&mod::parseConfig(withKeys(enemies,"\"group_enemy_restrain\":true")).groupEnemyRestrain);
        assert(refused(withKeys(enemies,"\"group_enemy_camp_gate\":1")));
-       // The corpse sharing and the baggage gate are on by default; their native writes are off until asked for (corpse.h, baggagegate.h).
-       assert(mod::parseConfig(enemies).groupCorpses&&!mod::parseConfig(enemies).groupCorpseApply&&mod::parseConfig(enemies).groupBaggageGate&&!mod::parseConfig(enemies).groupBaggageGateApply);
+       // The corpse sharing and the baggage gate are on by default, and so are their native writes once proven live (corpse.h, baggagegate.h).
+       assert(mod::parseConfig(enemies).groupCorpses&&mod::parseConfig(enemies).groupCorpseApply==true&&mod::parseConfig(enemies).groupBaggageGate&&mod::parseConfig(enemies).groupBaggageGateApply==true);
        assert(!mod::parseConfig(withKeys(enemies,"\"group_corpses\":false")).groupCorpses&&mod::parseConfig(withKeys(enemies,"\"group_corpse_apply\":true")).groupCorpseApply);
+       assert(!mod::parseConfig(withKeys(enemies,"\"group_corpse_apply\":false")).groupCorpseApply&&!mod::parseConfig(withKeys(enemies,"\"group_baggage_gate_apply\":false")).groupBaggageGateApply);
        assert(!mod::parseConfig(withKeys(enemies,"\"group_baggage_gate\":false")).groupBaggageGate&&mod::parseConfig(withKeys(enemies,"\"group_baggage_gate_apply\":true")).groupBaggageGateApply);
        assert(refused(withKeys(enemies,"\"group_corpses\":1"))&&refused(withKeys(enemies,"\"group_baggage_gate_apply\":\"yes\"")));
        // The gazers have their own key, off with the MULEs' on, and refused without it.
        auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
-       // The native DamageInfo fallback is its own opt-in, off by default (the record queue and pools stay in use), on the game
-       // thread with the MULEs' authority, and refused without that authority.
-       assert(!mod::parseConfig(enemies).groupEnemyNativeDamage&&!mod::parseConfig(camps).groupEnemyNativeDamage);
+       // The native DamageInfo fallback: on by default where it can run (the MULEs' authority and the game thread), off without them
+       // (no refusal for a default), and refused when asked for without the authority.
+       assert(!mod::parseConfig(enemies).groupEnemyNativeDamage&&mod::parseConfig(camps).groupEnemyNativeDamage);
        // The separation of a copy from the local Sam: off by default, needs the camps' authority.
        assert(!mod::parseConfig(camps).enemySeparate&&mod::parseConfig(withKeys(camps,"\"enemy_separate\":true")).enemySeparate&&refused(withKeys(camps,"\"enemy_separate\":1"))&&refused(withKeys(enemies,"\"enemy_separate\":true")));
        assert(mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":true")).groupEnemyNativeDamage);

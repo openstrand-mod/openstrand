@@ -806,9 +806,11 @@ int main(int argc,char** argv) {
                 require_exit_msg(g.orderGateApply==token&&g.orderHideApply==token&&g.storyLead=="each","the order gate is ready with the token but leads nobody until the player or the host chooses, and the order list follows the group");
                 require_exit_msg(g.groupEnemyRestrain==token&&g.groupEnemyPerceiveApply==token&&g.groupEnemyPerceivePickApply==token,"tie-ups count and enemies notice everyone, where the MULEs react to every Sam");
                 require_exit_msg(g.vehicleDriveApply==token&&g.parkedVehicles==token,"the others' vehicles are real ones, with the parked vehicles");
-                require_exit_msg(!g.storyFactsApply&&!g.subtitleRelayApply&&!g.groupEnemyNativeDamage&&!g.groupCorpseApply&&!g.groupBaggageGateApply&&!g.warShells&&!g.titleFlowApply,"what no live run has proven stays off");
+                require_exit_msg(!g.storyFactsApply&&!g.subtitleRelayApply&&!g.titleFlowApply,"what no live run has proven stays off");
+                require_exit_msg(g.groupEnemyNativeDamage==token&&g.groupCorpseApply&&g.groupBaggageGateApply&&g.warShells,
+                                 "the MULEs' native hit path (with their authority), the corpse hide, the baggage gate and the war shells, proven live 2026-12-16, are on by the mod's defaults");
                 d.choices.enemyAuthority=false;d.choices.parkedVehicles=false;g=mod::parseConfig(launcher::config(d));
-                require_exit_msg(!g.groupEnemyRestrain&&!g.groupEnemyPerceiveApply&&!g.groupEnemyPerceivePickApply&&!g.vehicleDriveApply,"off with the choice they belong to");
+                require_exit_msg(!g.groupEnemyRestrain&&!g.groupEnemyPerceiveApply&&!g.groupEnemyPerceivePickApply&&!g.vehicleDriveApply&&!g.groupEnemyNativeDamage,"off with the choice they belong to");
             }
             s.choices.enemyAuthority=false;require_exit_msg(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;require_exit_msg(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
