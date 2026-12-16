@@ -1,4 +1,5 @@
 #include "perceive_hook.h"
+#include "image.h"
 #include "codepatch.h"
 #include "codepins.h"
 #include "wrapguard.h"
@@ -120,7 +121,7 @@ void install(discovery::Sampler& s,stim::Stimuli& st,Sensor* se){
         {"World::RemoveEntityNow",stim::RemoveEntityNow,std::vector<int16_t>(stim::RemoveEntityPin,stim::RemoveEntityPin+sizeof stim::RemoveEntityPin)},
         {"DSAINoticeAndKnowledge::ProcessSensorResults",stim::ProcessSensorResults,std::vector<int16_t>(stim::SensorResultsPin,stim::SensorResultsPin+sizeof stim::SensorResultsPin)}};
     static codepins::Once checked;checked.require(s,pins,"perception detours");
-    const uint64_t image=s.base;
+    const mod::ImageBase image=s.base;
     stimuli=&st;sensor=se;
     uint8_t rb[RemoveBytes],sb[SensorBytes];
     if(!s.read(image+stim::RemoveEntityNow,rb,sizeof rb)||!s.read(image+stim::ProcessSensorResults,sb,sizeof sb))throw std::runtime_error("perception detour sites are not readable");

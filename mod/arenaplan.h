@@ -24,7 +24,7 @@ struct Plan {uint64_t id=0,record=0,resource=0,klass=0,sceneOffset=0,scene=0,act
     Uuid resourceKey{},sceneKey{},activationKey{},unloadingKey{};};
 std::optional<Plan> read(const discovery::Sampler&,Boss,const Gate&,const LookupFn&,std::string& why);
 std::string hexUuid(const Uuid&);
-LookupFn native(uint64_t base); // inspect checks the prologue before invoking this callback
+LookupFn native(mod::ImageBase base); // inspect checks the prologue before invoking this callback
 }
 #include "gamelayout.h"
 namespace mod::arenaplan {

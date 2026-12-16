@@ -1,4 +1,5 @@
 #include "board.h"
+#include "image.h"
 #include "../world/board.h"
 #include <algorithm>
 #include <chrono>
@@ -16,7 +17,7 @@ std::optional<std::vector<uint64_t>> refs(const discovery::Sampler& s,uint64_t a
     std::vector<uint64_t> out(size_t(count),0);if(count&&(!data||!s.read(data,out.data(),out.size()*8)))return {};return out;
 }
 }
-std::optional<std::string> read(const discovery::Sampler& s,uint64_t base){return read(s,orders::readTable(s,base));}
+std::optional<std::string> read(const discovery::Sampler& s,mod::ImageBase base){return read(s,orders::readTable(s,base));}
 std::optional<std::string> read(const discovery::Sampler& s,const orders::Table& t){
     if(!t.ok)return {};
     std::map<uint64_t,json::Value> sorted;

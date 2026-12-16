@@ -1,4 +1,5 @@
 #include "groupwear.h"
+#include "image.h"
 #include "fast_timers.h"
 #include <algorithm>
 #include <cmath>

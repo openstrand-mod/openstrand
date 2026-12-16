@@ -1,4 +1,5 @@
 #include "gazerhook.h"
+#include "image.h"
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -138,7 +139,7 @@ std::string verify(const discovery::Sampler& s) {
 #endif
 }
 
-bool installOn(codepatch::Group& group, codepatch::Memory& memory, codepatch::Arena& arena, uint64_t base,
+bool installOn(codepatch::Group& group, codepatch::Memory& memory, codepatch::Arena& arena, mod::ImageBase base,
                uint64_t hook, uint64_t& entry, std::string& why) {
     return detour::install(group, memory, arena, base, spec(), hook, entry, why);
 }

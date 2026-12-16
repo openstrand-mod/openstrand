@@ -1,4 +1,5 @@
 #include "collide.h"
+#include "image.h"
 #include "codepins.h"
 #include "codepatch.h"
 #include "gamelayout.h"
@@ -211,7 +212,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     (void)vt;
     using GuidFn=void(*)(void*);using CreateFn=uint64_t(*)(const void*,const void*,void*,const void*);using AddFn=void(*)(uint64_t,uint64_t);
     using ConfigureFn=void(*)(uint64_t,const Cfg*);using PlaceFn=void(*)(uint64_t,const void*);using CompFn=void(*)(uint64_t);
-    const uint64_t base=s.base;auto* sp=&s;
+    const mod::ImageBase base=s.base;auto* sp=&s;
     auto q=[sp](uint64_t a,uint64_t& v){v=0;return a&&a<0x800000000000ULL&&sp->read(a,&v,8);};
     // The body: one of our Sam bodies (a DSPlayerAKukanEntity), the capsule one of its own components.
     auto valid=[sp,base,q](uint64_t body,uint64_t comp)->bool{

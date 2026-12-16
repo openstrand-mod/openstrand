@@ -1,4 +1,5 @@
 #include "drivenative.h"
+#include "image.h"
 #include "codepatch.h"
 #include "codepins.h"
 #include "drivepins.h"
@@ -75,7 +76,7 @@ Api nativeApi(discovery::Sampler& s){
     api.litePinned=liteOnce.verify(s,drivepins::lite()).empty();
     api.npcPinned=npcOnce.verify(s,drivepins::npcBits()).empty();
     api.bodyPinned=bodyOnce.verify(s,drivepins::body()).empty();
-    const uint64_t b=s.base;
+    const mod::ImageBase b=s.base;
     // structural: the input object's vtable slots, the vehicles' SetDriver slots and the physics system global
     uint64_t g=0;
     const uint64_t want[5]={InVtable0,InReset,InVtable2,InVtable3,InVtable4};

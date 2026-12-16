@@ -20,7 +20,7 @@ using Set=std::array<int32_t,Kinds>;
 // Level 1 = paver without road, 2 and up = road built. own = delivered by this player, net = by others.
 struct Paver { uint64_t address=0; uint32_t id=0,level=0; Set own{},net{}; };
 // Every paver of the construction manager (image+0x7bf4960; list +0x56a258 / +0x56a260, type byte +0x34 == 36).
-std::vector<Paver> readPavers(const discovery::Sampler&,uint64_t base);
+std::vector<Paver> readPavers(const discovery::Sampler&,mod::ImageBase base);
 // The game's online ledger of paver materials (game_offsets.md, "Roads, signs and lost cargo through the server"):
 // the highway manager H = **(image+0x7c173b0). Per paver (map H+0x300) the share of each requirement that other
 // players' materials may fill and the paver that must be built first; per paver and material (map H+0x310) the last
@@ -28,7 +28,7 @@ std::vector<Paver> readPavers(const discovery::Sampler&,uint64_t base);
 struct Share { int32_t after=-1; float factor=0; };
 struct Seen { int64_t time=0,taken=0,last=0; };
 struct Ledger { bool read=false; std::map<uint32_t,Share> shares; std::map<std::pair<uint32_t,uint32_t>,Seen> seen; };
-Ledger readLedger(const discovery::Sampler&,uint64_t base);
+Ledger readLedger(const discovery::Sampler&,mod::ImageBase base);
 // All a paver holds as the ledger counts it (the paver's virtual +0x120): own, the entries at +0x228, others' and the
 // online materials not counted yet. False when unreadable.
 bool held(const discovery::Sampler&,uint64_t paver,Set& out);

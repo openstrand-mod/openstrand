@@ -81,6 +81,20 @@ int main(){
         for(uint32_t s:GateSites){bad(Base+s+2);}
         bad(Base+LoadSite+2);bad(Base+SaveSite+2);bad(Base+Gate+3);bad(Base+GateStub+5);bad(Base+LoadStub+5);bad(Base+SaveStub+5);
         for(int fail=0;fail<11;++fail){auto g=game();const auto was=g.bytes;g.failAt=fail;CHECK(patch(g,1,2,3)==State::Failed);g.failAt=-1;CHECK(g.bytes==was);}}
+    {   // A mapped build (image.h; the Epic executable): the load call moves 0x10 less than its target and its stub. The calls
+        // are checked and written between the places the build has, never as the pinned RVAs' own difference.
+        static const mod::image::Run runs[]={{0x2c00000,0x2c00020,0x200000},{0x2e00000,0x2e00010,0x100000}};
+        static const mod::image::Map map{"fake","00",runs,2};
+        const mod::ImageBase mb(Base,&map);Memory m;
+        auto callAt=[&](uint32_t site,uint32_t to){uint8_t c[5]={0xe8};const int32_t r=int32_t(int64_t(mb+to)-int64_t(mb+site)-5);std::memcpy(c+1,&r,4);m.put(mb+site,c,5);};
+        for(uint32_t s:GateSites)callAt(s,Gate);callAt(LoadSite,Load);callAt(SaveSite,Save);
+        const uint8_t head[12]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48};m.put(mb+Gate,head,12);
+        uint8_t pad[12];std::memset(pad,0xcc,12);m.put(mb+GateStub,pad,12);m.put(mb+LoadStub,pad,12);m.put(mb+SaveStub,pad,12);
+        mod::codepatch::MapMemory code(m.bytes);mod::hotload::PatchTable table;mod::codepatch::Group group("serverworld mapped",code,table);
+        CHECK(apply(mb,0x1111,0x2222,0x3333,m.reader(),group)==State::On);
+        auto reached=[&](uint32_t site){int32_t r=0;uint8_t b[4];for(int i=0;i<4;++i)b[i]=m.bytes.at(mb+site+1+i);std::memcpy(&r,b,4);return mb+site+5+uint64_t(int64_t(r));};
+        CHECK(reached(LoadSite)==mb+LoadStub&&reached(SaveSite)==mb+SaveStub);
+        for(uint32_t s:GateSites){CHECK(reached(s)==mb+GateStub);}}
     {   // The server's answer, and how soon to ask again.
         auto a=parse(R"({"format":1,"server":"abcd1234","world":"server","wait_ms":60000,"untagged":["lPUBLISHER123","x",7]})");
         CHECK(a.read&&a.server==Key&&a.world=="server"&&a.waitMs==60000&&a.untagged==std::vector<std::string>{"lPUBLISHER123"});

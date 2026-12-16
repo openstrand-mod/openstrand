@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "story.h"
 #include "gamelayout.h"
 #include "../common/fileio.h"
@@ -37,7 +38,7 @@ std::optional<Stamp> newest(const fs::path& account){
 // The game. GameModule G = *(image+0x7be6318) (null at the title screen); its save system is G+0x2a0 with the count of
 // requests at +0x88; G+0x450 is the module's state byte (3 while a restore runs). The DS save manager is
 // M = *(*(image+0x7c0d6b0)+8); M+0xc8 is the type of the save it is waiting to make (0xff: none).
-SaveState readSaveState(const discovery::Sampler& s,uint64_t base){
+SaveState readSaveState(const discovery::Sampler& s,mod::ImageBase base){
     SaveState out;uint64_t module=0,holder=0,manager=0;int32_t count=0;
     if(!s.read(base+game::GameModule::Slot,&module,8))return out;
     out.readable=true;if(!module)return out;
@@ -51,7 +52,7 @@ SaveState readSaveState(const discovery::Sampler& s,uint64_t base){
 namespace {
 struct Site{uint64_t rva;uint8_t bytes[16];};
 void pinned(discovery::Sampler& s,const Site* sites,size_t n,const char* what){
-    for(size_t i=0;i<n;++i){uint8_t got[16]{};if(!mod::codepins::read(s,s.base+sites[i].rva,got,16)||std::memcmp(got,sites[i].bytes,16))throw std::runtime_error(what);}
+    for(size_t i=0;i<n;++i){if(!mod::codepins::differs(s,"story site",sites[i].rva,sites[i].bytes,16).empty())throw std::runtime_error(what);}
 }
 }
 #endif
@@ -66,7 +67,7 @@ std::function<void()> nativeSave(discovery::Sampler& s){
                         {0x3411580,{0x48,0x8b,0x49,0x08,0xe9,0x07,0x00,0x00,0x00,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc}},
                         {0x3411590,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x8d,0x6c,0x24}}};
     pinned(s,sites,4,"save request function differs");
-    const uint64_t base=s.base;auto* sp=&s;
+    const mod::ImageBase base=s.base;auto* sp=&s;
     return [base,sp]{
         uint64_t module=0,holder=0;
         if(!sp->read(base+game::GameModule::Slot,&module,8)||!module||!sp->read(base+0x7c0d6b0,&holder,8)||!holder)return;
@@ -87,7 +88,7 @@ std::function<int(uint8_t,uint8_t)> nativeLoad(discovery::Sampler& s){
                         {0x362d750,{0x48,0x89,0x5c,0x24,0x20,0x88,0x54,0x24,0x10,0x55,0x57,0x41,0x54,0x41,0x55,0x41}},
                         {0x26376e0,{0x48,0x83,0xec,0x68,0x48,0x8b,0x05,0x45,0x99,0x92,0x02,0x48,0x33,0xc4,0x48,0x89}}};
     pinned(s,sites,4,"load request function differs");
-    const uint64_t base=s.base;auto* sp=&s;
+    const mod::ImageBase base=s.base;auto* sp=&s;
     return [base,sp](uint8_t type,uint8_t slot)->int{
         uint64_t module=0;
         if(!sp->read(base+game::GameModule::Slot,&module,8)||!module)return 0;                    // no game running

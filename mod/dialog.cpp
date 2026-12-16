@@ -1,4 +1,5 @@
 #include "dialog.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #ifdef _WIN32
@@ -95,7 +96,7 @@ Api nativeApi(discovery::Sampler& s){
     auto fill=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(s.base+entries[0].rva);
     auto make=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+entries[1].rva);auto drop=reinterpret_cast<void(*)(Text*)>(s.base+entries[2].rva);
     auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+entries[3].rva);auto empty=reinterpret_cast<void(*)(Text*)>(s.base+entries[4].rva);
-    const uint64_t b=s.base;
+    const mod::ImageBase b=s.base;
     Game game;   // in process, on the game thread: plain memory and the game's own functions
     game.read=[](uint64_t at,void* out,size_t n){std::memcpy(out,reinterpret_cast<const void*>(at),n);return true;};
     game.write=[](uint64_t at,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(at),p,n);};

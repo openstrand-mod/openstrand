@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 37 | 45 | 0 | 82 |
+| [New — please test](#new--please-test) | 0 | 38 | 45 | 0 | 83 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 80 | 75 | 18 | 216 |
+| All | 43 | 81 | 75 | 18 | 217 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -145,7 +145,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-board"></a>Shared delivery board (`group_board`) | Both | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
 | <a id="login-ticket-guard"></a>Steam sign-in answers for another game on the same account are ignored (`login_ticket_guard`) | Foundation | In development | — | [reference](docs/reference/features/login-ticket-guard.md#live-checks) |
 | <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
-| <a id="crash-recorder"></a>Crash and hang recorder | <a id="foundation-tools"></a>Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
+| <a id="epic-store"></a>The Epic Games Store copy of the game | <a id="foundation-tools"></a>Foundation | Experimental | 2026-12-16 | [record](docs/verification/tools.md#epic-games-store-copy) |
+| <a id="crash-recorder"></a>Crash and hang recorder | Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | Foundation | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
 
 ## Working

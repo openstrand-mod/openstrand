@@ -2,6 +2,8 @@
 // (TrollTaylor/stranded-together@781ee2a): native/mod/real_body.cpp (Detour, ApplyBody, CheckHdr, CallPoseFns,
 // CheckHookSites), docs/real-partner-body.md section 3.
 #include "animpose.h"
+#include "codepins.h"
+#include "image.h"
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -54,9 +56,9 @@ std::string verifyPins(discovery::Sampler& s){
 #else
     if(auto why=codepins::check(s,pins());!why.empty())return why;
     auto target=[&](uint64_t call,uint64_t want,const char* what)->std::string{   // the e8 at `call`, its target must be `want`
-        int32_t rel=0;
-        if(!codepins::read(s,s.base+call+1,&rel,4))return std::string(what)+" call is not readable";
-        if(s.base+call+5+int64_t(rel)!=s.base+want)return std::string(what)+" call does not lead to the pinned function";
+        const auto why=codepins::reaches(s,what,call,1,5,want);
+        if(why.find("not readable")!=std::string::npos)return std::string(what)+" call is not readable";
+        if(!why.empty())return std::string(what)+" call does not lead to the pinned function";
         return {};};
     if(auto why=target(AnimateTail+3,ModelMatrices,"animate tail model matrices");!why.empty())return why;
     if(auto why=target(AnimateTail+AnimateTailBoundsCall,Bounds,"animate tail bounds");!why.empty())return why;
@@ -265,7 +267,7 @@ namespace {
 uint8_t* trampolinePiece=nullptr;
 codepatch::Group group("animpose");
 std::atomic<bool> up{false};
-uint64_t image=0;
+mod::ImageBase image={};
 bool winRead(void*,uint64_t at,void* out,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(at),out,n,&got)&&got==n;}
 bool winWrite(void*,uint64_t at,const void* in,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&WriteProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),in,n,&got)&&got==n;}
 void winMatrices(void*,uint64_t pose){reinterpret_cast<void(*)(void*)>(image+ModelMatrices)(reinterpret_cast<void*>(pose));}

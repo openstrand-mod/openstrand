@@ -1,4 +1,5 @@
 #include "online.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "codepins.h"
 #include <algorithm>
@@ -41,7 +42,7 @@ namespace {
 void(*assignString)(void*,void*)=nullptr;
 bool plainBody(int,void* in,void* out){assignString(out,in);return true;}
 bool same(discovery::Sampler& s,uint64_t rva,const std::vector<uint8_t>& bytes){
-    std::vector<uint8_t> got(bytes.size());return s.read(s.base+rva,got.data(),got.size())&&got==bytes;}
+    return codepins::differs(s,"online body",rva,bytes.data(),bytes.size()).empty();}
 // Both body functions become `mov rax, plainBody; jmp rax`, together or not at all.
 bool redirectBoth(uint64_t a,uint64_t b){
     static codepatch::Group group("online plain bodies");
@@ -70,7 +71,7 @@ Api nativeApi(discovery::Sampler& s){
        !same(s,assignRva,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x39,0x48,0x8b,0xf2,0x48,0x8b,0xd9}))
         throw std::runtime_error("gateway body functions differ");
     using RequestFn=void(*)(void*,uint8_t);
-    auto request=reinterpret_cast<RequestFn>(s.base+requestRva);auto* sp=&s;const uint64_t base=s.base;
+    auto request=reinterpret_cast<RequestFn>(s.base+requestRva);auto* sp=&s;const mod::ImageBase base=s.base;
     auto buffer=std::make_shared<std::vector<uint8_t>>();
     Api a;
     a.state=[sp,base,taskSlot]{

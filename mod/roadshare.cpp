@@ -1,9 +1,10 @@
 #include "roadshare.h"
+#include "image.h"
 #include <algorithm>
 #include <cstring>
 #include <sstream>
 namespace mod::roadshare {
-std::vector<Asked> readAsked(const discovery::Sampler& s,uint64_t base){
+std::vector<Asked> readAsked(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Asked> out;uint64_t slot=0,h=0,data=0;uint32_t slots=0;
     if(!s.read(base+LedgerSlot,&slot,8)||!slot||!s.read(slot,&h,8)||!h)return out;
     if(!s.read(h+MapAt,&data,8)||!data||!s.read(h+SlotsAt,&slots,4)||!slots||slots>MaxSlots)return out;

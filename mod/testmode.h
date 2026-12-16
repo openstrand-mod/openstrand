@@ -78,9 +78,9 @@ std::optional<float> refill(float value,float maximum);
 struct Gate { bool gameThread=false,porterReadable=false,inEvent=true;vitals::State vitals; };
 const char* refusal(const Gate&);
 // The porter's status block B (player + PlayerInfo), accepted only when the player's entity is this porter; 0 = none.
-uint64_t infoBlock(const discovery::Sampler&,uint64_t imageBase,uint64_t porterEntity);
+uint64_t infoBlock(const discovery::Sampler&,mod::ImageBase imageBase,uint64_t porterEntity);
 // His status component, on the same condition; 0 = none.
-uint64_t statusComponent(const discovery::Sampler&,uint64_t imageBase,uint64_t porterEntity);
+uint64_t statusComponent(const discovery::Sampler&,mod::ImageBase imageBase,uint64_t porterEntity);
 using Writable=std::function<bool(uint64_t at,size_t n)>;          // committed read-write memory, all of it
 using Poke=std::function<void(uint64_t at,const void* from,size_t n)>;
 struct Kept { const char* refused="";unsigned blood=0,stamina=0; };   // writes made by one call

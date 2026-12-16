@@ -1,4 +1,5 @@
 #include "travel.h"
+#include "image.h"
 #include "serverinfo.h"
 #include "structures.h"
 #include "../world/json.h"
@@ -22,13 +23,13 @@ std::optional<Grant> grant(const std::string& body){
     }catch(const std::exception&){return {};}
 }
 std::string body(const State& s,const std::string& target){json::Value d=json::Value::object();d.set("play",s.play);d.set("vehicle",s.vehicle.value_or(true));d.set("cases",s.cases?int64_t(*s.cases):int64_t(-1));if(!target.empty())d.set("target",target);return d.dump();}
-std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>& table,uint64_t base,uint64_t size){
+std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>& table,mod::ImageBase base,uint64_t size){
     if(table.size()!=size_t(mod::structures::MaxRecords)*mod::structures::Stride||!base||!size||size>UINT64_MAX-base)return {};
     std::vector<std::array<double,3>> out;
     for(size_t at=0;at<table.size();at+=mod::structures::Stride){
         uint64_t a=0,b=0;uint32_t id=0;
         std::memcpy(&a,table.data()+at,8);std::memcpy(&b,table.data()+at+16,8);std::memcpy(&id,table.data()+at+0x18,4);
-        if(a<base||a>=base+size||b!=a+0x10||!id)continue;
+        if(a<base||a>=base.address()+size||b!=a+0x10||!id)continue;
         std::array<double,3> p{};std::memcpy(p.data(),table.data()+at+0x28,24);
 #ifndef MUTANT_TRAVEL_TABLE
         for(double v:p)if(!std::isfinite(v))return {};

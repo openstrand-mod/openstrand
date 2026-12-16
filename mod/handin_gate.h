@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Native hand-in command boundary, build 13300582. No voting or player policy. Layouts: game_offsets.md.
 #include "orders.h"
 #include "gamelayout.h"
@@ -13,7 +14,7 @@ struct Group {uint64_t order=0,record=0;Choice choice=Choice::Omitted;std::vecto
 struct Batch {bool known=false;uint32_t terminal=0;std::vector<Group> groups;};
 using Read=discovery::Reader;
 struct Page {bool known=false;uint64_t owner=0,object=0;};
-Page readPage(const Read&,uint64_t base);
+Page readPage(const Read&,mod::ImageBase base);
 Batch readBatch(const Read&,uint64_t batch);
 bool complete(const Batch&);
 std::string summary(const Batch&);

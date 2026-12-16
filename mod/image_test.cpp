@@ -1,0 +1,103 @@
+// The image of a mapped build (image.h, builds.h, docs/design/epic.md), game-free: a pinned-build RVA moves through the
+// build's runs (inside a run, at a run's exclusive end, nowhere else); an address gives its pinned RVA back; what no run
+// holds is never readable and never a real pointer; a hook gets the running image's map back from its load address;
+// only the pinned hash and a mapped build's hash are known builds; a code pin accepts a moved rel32 only when it reaches
+// the same place; the game-thread stack is matched in pinned RVAs on a mapped build; the proxy tells the executables
+// apart by their PE header.
+#include "builds.h"
+#include "codepins.h"
+#include "game_thread.h"
+#include <cstdio>
+#include <cstring>
+#include "../common/test_support.h"
+using namespace mod;
+using namespace mod::image;
+
+int main() {
+    // Two runs: [0x1000,0x1100) -> [0x1000,0x1100); [0x2000,0x2100) -> [0x2040,0x2140); 0x3000.. is only pinned.
+    static const Run runs[]={{0x1000,0x1000,0x100},{0x2000,0x2040,0x100}};
+    static const Map map{"test","00",runs,2};
+    CHECK(toBuild(map,0x1010)==0x1010);
+    CHECK(toBuild(map,0x2010)==0x2050);                       // moved by its run
+    CHECK(toBuild(map,0x2100)==0x2140);                       // a range's exclusive end
+    CHECK(unmapped(toBuild(map,0x3000)));                     // only the pinned build has it
+    CHECK(unmapped(toBuild(map,0x1f00)));
+    CHECK(toPinned(map,0x2050)==0x2010);
+    CHECK(toPinned(map,0x2140)==0x2100);
+    CHECK(unmapped(toPinned(map,0x2000)));                    // the build's own bytes before the moved run
+
+    const uint64_t at=0x140000000;
+    const Base pinned(at),epic(at,&map);
+    CHECK(pinned+0x3000==at+0x3000);                          // the pinned build: the plain sum
+    CHECK(epic+0x2010==at+0x2050);
+    CHECK(0x2010+epic==at+0x2050);
+    CHECK(unmapped(epic+0x3000)&&epic+0x3000!=at+0x3000);     // never a readable address, never a real pointer
+    CHECK((at+0x2050)-epic==0x2010);                          // a game pointer back to the pinned RVA
+    CHECK(unmapped((at+0x2000)-epic));
+    CHECK(unmapped((at-0x10)-epic));                          // below the image
+    uint64_t p=at+0x2050;p-=epic;CHECK(p==0x2010);
+    CHECK(at+0x10>=epic&&at-1<epic);                          // comparisons use the load address
+    CHECK(epic.address()==at&&epic.map()==&map&&pinned.map()==nullptr);
+
+    // A hook keeps the load address in an atomic and gets the Base back (with the map) only for the running image.
+    setProcess(epic);
+    CHECK(loaded(at)==epic);
+    CHECK(loaded(at+0x1000).map()==nullptr);
+    CHECK(!loaded(0));
+
+    // Known builds: the pinned hash (no map), a mapped build's hash (its map), nothing else.
+    CHECK(identify(discovery::PinnedHash).known&&!identify(discovery::PinnedHash).map&&std::string(storeOf(discovery::PinnedHash))=="steam");
+    CHECK(identify(EpicMap.sha256).known&&identify(EpicMap.sha256).map==&EpicMap&&std::string(storeOf(EpicMap.sha256))=="epic");
+    CHECK(!identify(std::string(64,'0')).known&&!identify("").known);
+    CHECK(EpicMap.count>1000&&std::string(EpicMap.sha256).size()==64);
+
+    {   // A code pin on a mapped build: a rel32 that reaches the same place through the map is the same code.
+        std::vector<uint8_t> image(0x3000,0xcc);
+        // pinned: call rel32 at 0x1010 reaching 0x1080 (in the first run, which does not move): e8 6b 00 00 00
+        // the build: the same function at 0x1010, the callee at 0x1080 too -> the same displacement.
+        // pinned: lea rax,[rip+d] at 0x1020 reaching 0x2010 (moved to 0x2050): the build's displacement is 0x40 more.
+        const uint64_t pinnedDisp=0x2010-(0x1020+7),buildDisp=0x2050-(0x1020+7);
+        const uint8_t call[5]={0xe8,0x6b,0,0,0};std::memcpy(&image[0x1010],call,5);
+        uint8_t lea[7]={0x48,0x8d,0x05,0,0,0,0};std::memcpy(lea+3,&buildDisp,4);std::memcpy(&image[0x1020],lea,7);
+        uint8_t leaPinned[7]={0x48,0x8d,0x05,0,0,0,0};std::memcpy(leaPinned+3,&pinnedDisp,4);
+        discovery::Sampler s([&](uint64_t a,void* out,size_t n){if(a<at||a+n>at+image.size())return false;std::memcpy(out,image.data()+(a-at),n);return true;},Base(at,&map));
+        s.sections={{at,0x1000,false},{at+0x1000,0x1000,true},{at+0x2000,0x1000,false}};
+        codepins::Table pins={{"call",0x1010,{0xe8,0x6b,0,0,0}},{"lea",0x1020,{leaPinned[0],leaPinned[1],leaPinned[2],leaPinned[3],leaPinned[4],leaPinned[5],leaPinned[6]}}};
+        CHECK(codepins::check(s,pins).empty());
+        // A displacement that reaches anywhere else is a difference, as is any other byte.
+        const uint64_t wrong=buildDisp+8;std::memcpy(&image[0x1023],&wrong,4);
+        CHECK(codepins::check(s,pins)=="lea (0x1020) differs from the pinned build");
+        std::memcpy(&image[0x1023],&buildDisp,4);image[0x1021]=0x8b;
+        CHECK(codepins::check(s,pins)=="lea (0x1020) differs from the pinned build");
+        image[0x1021]=0x8d;CHECK(codepins::check(s,pins).empty());
+        // The pinned build never takes a moved displacement: there is no map to move it through.
+        discovery::Sampler plain([&](uint64_t a,void* out,size_t n){if(a<at||a+n>at+image.size())return false;std::memcpy(out,image.data()+(a-at),n);return true;},Base(at));
+        plain.sections=s.sections;
+        CHECK(codepins::check(plain,pins)=="lea (0x1020) differs from the pinned build");
+        // A pin the build has no place for.
+        CHECK(codepins::check(s,{{"gone",0x1f00,{0xcc}}}).find("has no place in this game build (test)")!=std::string::npos);
+    }
+
+    {   // The game-thread stack on a mapped build: matched in pinned RVAs. Map the five frames 0x100 further on.
+        static const Run frameRuns[]={{0x1a00000,0x1a00100,0x100000},{0x2600000,0x2600100,0x100000}};
+        static const Map frameMap{"frames","00",frameRuns,2};
+        const Base b(at,&frameMap);
+        uint64_t frames[8]={0x7ff000001234};
+        for(size_t i=0;i<dispatch::FrameStack.size();++i)frames[i+1]=b+dispatch::FrameStack[i];
+        CHECK(dispatch::frameStack(frames,6,b,0x8000000));
+        CHECK(!dispatch::frameStack(frames,6,at,0x8000000));     // the raw load address does not move them
+        frames[3]=at+dispatch::FrameStack[2];CHECK(!dispatch::frameStack(frames,6,b,0x8000000));
+    }
+
+    // The proxy: the Epic executable by its PE header, everything else as the pinned one.
+    CHECK(&dispatch::hostFor(0x65b64487,0x81b8000)==&dispatch::EpicHost);
+    CHECK(&dispatch::hostFor(0x65b642b2,0x81b6000)==&dispatch::SteamHost);
+    CHECK(&dispatch::hostFor(0x65b64487,0x81b6000)==&dispatch::SteamHost);
+    CHECK(&dispatch::hostFor(0,0)==&dispatch::SteamHost);
+    // Its Epic addresses are the pinned ones moved through the Epic map.
+    CHECK(dispatch::EpicHost.peekReturn==toBuild(EpicMap,dispatch::SteamHost.peekReturn));
+    for(size_t i=0;i<dispatch::FrameStack.size();++i)CHECK(dispatch::EpicHost.frames[i]==toBuild(EpicMap,dispatch::SteamHost.frames[i]));
+    CHECK(dispatch::EpicHost.foregroundReturn==toBuild(EpicMap,dispatch::SteamHost.foregroundReturn));
+    if(failures){std::fprintf(stderr,"image: %u failures\n",failures);return 1;}
+    std::puts("image test passed: map, inverse, unmapped, loaded, known builds, moved displacements, frame stack, proxy host");return 0;
+}

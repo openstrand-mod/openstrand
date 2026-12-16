@@ -1,4 +1,5 @@
 #include "bosstrap.h"
+#include "image.h"
 #include <algorithm>
 #include <cstdio>
 namespace mod::bosstrap {
@@ -192,7 +193,7 @@ TitanEntity bodyEntity(const discovery::Sampler& s,uint64_t entity){
     return t;
 }
 std::string hexText(uint64_t v){return hex(v);}
-std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot){
+std::string removalPins(mod::ImageBase base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot){
     using namespace leave;
 #ifndef MUTANT_BOSSTRAP_PIN_BYTES
     if(bytes!=RemoveEntityBytes){std::string got,want;char b[4];

@@ -1,4 +1,5 @@
 #include "pickuptarget.h"
+#include "image.h"
 namespace mod::pickuptarget {
 namespace {bool pointerLike(uint64_t p){return p>=0x10000&&p<0x800000000000ull&&!(p&7);}}
 int32_t indexOf(uint64_t rec,uint64_t manager){
@@ -11,7 +12,7 @@ int32_t indexOf(uint64_t rec,uint64_t manager){
     if(off/game::DSBaggage2Manager::RecordStride>=game::DSBaggage2Manager::RecordCount)return -1;
     return int32_t(off/game::DSBaggage2Manager::RecordStride);
 }
-std::optional<Target> read(const discovery::Sampler& s,uint64_t base,uint64_t porter,uint64_t manager,std::string& why){
+std::optional<Target> read(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter,uint64_t manager,std::string& why){
     if(!porter||!manager){why="no porter entity or cargo manager";return std::nullopt;}
     uint64_t C=0,P=0,H=0,vt=0,rec=0;
     if(!s.read(porter+game::DSPlayerEntity::Controller,&C,8)||!pointerLike(C)){why="the porter's controller is not readable";return std::nullopt;}

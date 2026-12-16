@@ -43,6 +43,41 @@ collection, debug menu and release-notes documentation. For contributors and mai
   and unticking removed them), the `deathstranding-coop://` invite-link registration option, and SmartScreen's exact
   wording on a PC that downloaded Setup from GitHub.
 
+## Epic Games Store copy
+
+Design and the full result: [design/epic.md](../design/epic.md#live-result).
+
+**2026-12-16, game-free.** `tools/buildmap.py --check mod/buildmap_epic.h` with both executables (build 4027081.179):
+280 of 285 code pins have the same bytes in both builds through the map; the five others (Steam login ticket, rescue
+pull) are unmapped and report "has no place in this game build (epic)". All six discovery signatures match once in
+each executable. Tests: `make -C mod image-test` (7 mutants), the launcher's `install-test` (Epic discovery,
+`EPIC_FIRST`, `EPIC_ANY_APP`). Result: passed.
+
+**2026-12-16, live, one Epic copy, started by Legendary with the ownership token.** The proxy loaded into
+`DeathStranding.exe` and redirected its folders (save folder `AppData\LocalLow\KojimaProductions\DeathStrandingDC\<Epic
+account id>`). The game then retried `getaddrinfo api.epicgames.dev`, which the proxy's network policy refused. In two
+runs (150 s and 240 s) it never loaded its renderer, opened no window and played no audio, so the mod (started on
+the game's first audio call) never started. Read from the proxy's log; pictures found no window. Result: failed at
+the Epic sign-in. Unknown: everything after the sign-in (build recognised in the game, joining a group, seeing a
+Steam player).
+
+**2026-12-16, live, one Epic copy, after the sign-in host list and the merged account and byte-check branches.** Solo start
+through Legendary to the title screen: the mod logged `GAME build epic (mapped onto the pinned build, 9323 runs)`, the
+Steam login guard's off line, `ACHIEVEMENTS guard ON (Epic)` on the two EOS import slots and `STORYPANEL on` (it had
+refused on a hand-made byte check before). `connect.epicgames.dev` stayed refused and the game went on, so it is not
+listed. Result: passed.
+
+**2026-12-16, live, Epic copy and Steam copy in one group (`dskit smoke epicgroup`).** The kit's Steam copy hosted with
+the checkout's server on loopback; the launcher wrote both configurations (`--group-host`, `--group-join`); the Epic copy
+started through Legendary with the kit's isolation (enforced network, loopback only) and the Steam copy's profile and
+checkpoint re-signed for its `epic_<id>` save user. Checks read from both processes: build recognised, login guard
+off, achievements guard on, both in the world, both online on the relay, each shows and labels the other, both signed in
+to the shared world (2 players), no fault records, the Steam copy's saves unchanged. Pictures: each Sam sees the other
+with its name and the Hand Over Cargo prompt. Off on the Epic copy with their reason: the rescue pull ("pull progress
+(0x287fd96) has no place in this game build (epic)") and the double's construction request. Result: passed (one PC,
+two stores). Unknown: an Epic player on another PC and network, Epic hosting, the shared story save between a Steam and
+an Epic account, the Epic launcher's own start.
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**

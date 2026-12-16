@@ -29,7 +29,7 @@ struct Table {
     const uint8_t* record(int32_t i) const {return blob.data()+size_t(i)*RecordBytes;}
 };
 // ok: the table was readable (count may be 0).
-inline Table readTable(const discovery::Sampler& s,uint64_t base){
+inline Table readTable(const discovery::Sampler& s,mod::ImageBase base){
     Table t;uint64_t array=0;
     if(!s.read(base+game::DSMissionSystem::Slot,&t.system,8)||!t.system||!s.read(t.system+0x108,&array,8)||!array||!s.read(array,&t.count,4)||
        !s.read(array+8,&t.data,8)||t.count<0||t.count>TableMax||(t.count&&!t.data)){t.count=0;return t;}
@@ -41,7 +41,7 @@ inline Table readTable(const discovery::Sampler& s,uint64_t base){
 // The static orders; empty when unreadable. details: a cache of each order's category detail (it never changes), filled
 // as orders are first seen.
 std::vector<Order> readOrders(const discovery::Sampler&,const Table&,std::map<uint64_t,uint8_t>& details);
-std::vector<Order> readOrders(const discovery::Sampler&,uint64_t base,std::map<uint64_t,uint8_t>& details);
+std::vector<Order> readOrders(const discovery::Sampler&,mod::ImageBase base,std::map<uint64_t,uint8_t>& details);
 // What the story orders do here, for the log and for the host's finished-order capture (storyfinish.h): every main or
 // sub order whose state or result changed since the last look. The first look learns.
 struct StoryMove { Order was,now; };
@@ -60,7 +60,7 @@ private:
 struct Unit { uint64_t mission=0; uint8_t unit=0; uint16_t state=0; uint64_t stateAt=0; uint32_t packed=0; float life[2]{}; };
 constexpr uint16_t NotDelivered=1,Delivered=2;
 constexpr uint8_t UnitBase=100;                      // an order change's `what` for "unit N delivered" is UnitBase+N
-std::vector<Unit> readUnits(const discovery::Sampler&,uint64_t base);
+std::vector<Unit> readUnits(const discovery::Sampler&,mod::ImageBase base);
 // A split delivery: each unit one player hands in is marked delivered for the partner, so partial hand-ins add up.
 class UnitSync {
 public:
@@ -92,8 +92,8 @@ bool goalSiteOk(const discovery::Sampler&);
 // The mission system's static orders: the one with `id`, or with id 0 every main order (category detail 0) and every
 // order under way. Each order's resource is checked (readable, a vtable and the two virtual slots in the image, the
 // first delivery point's vtable when the class is known) before the game's function is asked; `call` is that function.
-std::vector<Goal> readGoals(const discovery::Sampler&,uint64_t base,uint64_t id,const GoalCall& call);
-std::vector<Goal> readGoals(const discovery::Sampler&,uint64_t base,const Table&,uint64_t id,const GoalCall& call);
+std::vector<Goal> readGoals(const discovery::Sampler&,mod::ImageBase base,uint64_t id,const GoalCall& call);
+std::vector<Goal> readGoals(const discovery::Sampler&,mod::ImageBase base,const Table&,uint64_t id,const GoalCall& call);
 // "ORDER goal id 372d7 no 414 state 4 result 2 at x,y,z points 1", or "... none: reason".
 std::string goalLine(const Goal&);
 // The game's function with the signature check; throws when the bytes differ or off Windows.
@@ -126,7 +126,7 @@ struct FinishCalls {
 struct FinishResult { bool done=false; std::string reason; std::vector<std::string> steps; };
 // The first bytes of the four functions used are this build's (false: nothing is called).
 bool finishSitesOk(const discovery::Sampler&);
-FinishResult finishOrder(const discovery::Sampler&,uint64_t base,const FinishAsk&,const FinishCalls&);
+FinishResult finishOrder(const discovery::Sampler&,mod::ImageBase base,const FinishAsk&,const FinishCalls&);
 FinishCalls nativeFinish(discovery::Sampler&);   // throws when the bytes differ or off Windows
 // The order table and the unit table, read at most once per FreshMs for every consumer (the story cases, group orders,
 // deliveries together, the board, the cutscene vote, the host's finish and the partner's orders each read them on their
@@ -137,9 +137,9 @@ class Snapshot {
 public:
     static constexpr uint64_t FreshMs=200;
     // maxAge 0: read now (a caller that hands the records' resource pointers to the game: readGoals); the others share it.
-    const Table& table(const discovery::Sampler&,uint64_t base,uint64_t now,uint64_t maxAge=FreshMs);
-    std::vector<Order> orders(const discovery::Sampler&,uint64_t base,uint64_t now,uint64_t maxAge=FreshMs);
-    const std::vector<Unit>& units(const discovery::Sampler&,uint64_t base,uint64_t now);
+    const Table& table(const discovery::Sampler&,mod::ImageBase base,uint64_t now,uint64_t maxAge=FreshMs);
+    std::vector<Order> orders(const discovery::Sampler&,mod::ImageBase base,uint64_t now,uint64_t maxAge=FreshMs);
+    const std::vector<Unit>& units(const discovery::Sampler&,mod::ImageBase base,uint64_t now);
     unsigned tableReads() const {return tableReads_;}
     unsigned unitReads() const {return unitReads_;}
 private:

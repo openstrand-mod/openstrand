@@ -201,6 +201,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "unitcensus.h"
 #include "godmode.h"
 #include "achievements.h"
+#include "eos_achievements.h"
 #include "muleat.h"
 #include "weaponslots.h"
 #include "mulepool.h"

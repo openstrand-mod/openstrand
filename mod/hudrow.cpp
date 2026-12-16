@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "hudrow.h"
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,7 @@ float selectorAngle(double ex,double ey,float fx,float fy,double rx,double ry){
     float a=std::atan2(-float(rx-ex),float(ry-ey))-std::atan2(-fx,fy);
     a=std::fmod(a,float(2*Pi));if(a>float(Pi))a-=float(2*Pi);else if(a<-float(Pi))a+=float(2*Pi);return std::fabs(a);}
 }
-uint8_t inputSource(const discovery::Sampler& s,uint64_t base,uint64_t porter){
+uint8_t inputSource(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter){
     const auto controller=porter?ptrAt(s,porter+game::DSPlayerEntity::Controller):std::nullopt;
     if(!controller||rd<uint64_t>(s,*controller)!=base+game::DSPlayerController::Vtable)return SourceNone;
     const auto state=ptrAt(s,*controller+game::DSPlayerController::State);
@@ -109,7 +110,7 @@ RowSelection rowSelect(const RowRequest& rq,const RowPicture& pic){
 #endif
     r.ok=true;return r;}
 
-void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const RowRequest& rq,const RowPicture& pic,const RowNative& n,RowBoard& out){
+void RowShow::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t P,const RowRequest& rq,const RowPicture& pic,const RowNative& n,RowBoard& out){
     uint64_t A=0;
     {const auto U=ptrAt(s,base+HudGlobal);const auto a=U?ptrAt(s,*U+HudActionSource):std::nullopt;if(a)A=*a;}
     auto emit=[&](RowEvent::Kind k,const char* why,int row){RowEvent e;e.kind=k;e.why=why;e.row=row;e.label=rq.label;e.function=rq.function;out.push(e);};
@@ -220,21 +221,17 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
     showing_=true;index_=i;refused_=nullptr;}
 
 namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n,uint8_t* got=nullptr){
-    uint8_t buf[32]{};if(n>sizeof buf||!codepins::read(s,s.base+rva,buf,n))return false;
-    if(got)std::memcpy(got,buf,n);
-    return !std::memcmp(buf,want,n);}
+bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"HUD row",rva,want,n).empty();}
 }
-std::string checkRowSite(const discovery::Sampler& s,uint64_t base){
+std::string checkRowSite(const discovery::Sampler& s,mod::ImageBase base){
     (void)base;
     uint8_t got[12]{};
-    if(!s.read(s.base+RowSite-7,got,12))return "the producer's call site is not readable";
+    if(!codepins::read(s,s.base+RowSite-7,got,12))return "the producer's call site is not readable";
 #ifndef MUTANT_PROMPTLAB_ROW_SITE
-    if(std::memcmp(got,RowSiteBytes,12)){
-        // Already the mod's own call (the stub's displacement): fine for a second install, not for any other change.
-        return "the producer's call site differs from build 13300582 (not the original call)";}
-    int32_t rel=0;std::memcpy(&rel,got+8,4);
-    if(uint64_t(int64_t(RowSite+5)+rel)!=RowProducer)return "the producer's call does not target 0x27d1460";
+    // The game's own bytes (codepins.h: the mod's own call is read as the original; the padding below tells a second install).
+    if(!codepins::differs(s,"producer call site",RowSite-7,RowSiteBytes,12).empty())
+        return "the producer's call site differs from build 13300582 (not the original call)";
+    if(!codepins::reaches(s,"producer call",RowSite,1,5,RowProducer).empty())return "the producer's call does not target 0x27d1460";
 #endif
     uint8_t pad[12]{};
     if(!s.read(s.base+RowStub,pad,12))return "the stub padding is not readable";
@@ -259,10 +256,10 @@ const std::array<RowPin,10> RenderPins={{
     {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00}},
     {FadeSet,{0xc5,0xe0,0x57,0xdb,0xc5,0xf8,0x2f,0xd3,0x76,0x3a,0xc5,0xfa,0x10,0x89,0xa8,0x00}}
 }};
-std::string checkRowRenderer(const discovery::Sampler& s,uint64_t base){
+std::string checkRowRenderer(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_RENDER_PIN
-    for(const auto& p:RenderPins){std::array<uint8_t,16> b{};
-        if(!s.read(base+p.rva,b.data(),b.size())||b!=p.bytes)return "renderer target "+hex(p.rva)+" differs from build 13300582";}
+    for(const auto& p:RenderPins)
+        if(!codepins::differs(s,"renderer target",p.rva,p.bytes.data(),p.bytes.size()).empty())return "renderer target "+hex(p.rva)+" differs from build 13300582";
     const auto slot=rd<uint64_t>(s,base+RowUpdateSlot);
     if(!slot||*slot!=base+RowUpdate)return "the action renderer update slot differs from build 13300582";
 #else
@@ -270,7 +267,7 @@ std::string checkRowRenderer(const discovery::Sampler& s,uint64_t base){
 #endif
     return {};}
 namespace {
-bool elementType(const discovery::Sampler& s,uint64_t e,uint64_t base,uint64_t vt){
+bool elementType(const discovery::Sampler& s,uint64_t e,mod::ImageBase base,uint64_t vt){
     const auto v=rd<uint64_t>(s,e);
 #ifndef MUTANT_PROMPTLAB_RENDER_TYPE
     return pointerLike(e)&&v&&*v==base+vt;
@@ -293,7 +290,7 @@ std::string textHex(const discovery::Sampler& s,uint64_t e){
     for(int i=0;i<std::min(*n,int(MaxRowText));++i){const auto u=rd<uint16_t>(s,*h+0x10+2*uint64_t(i));if(!u)return "unknown";
         char b[5];std::snprintf(b,sizeof b,"%04x",*u);out+=b;}
     return out+(*n>int(MaxRowText)?" (truncated)":"");}
-bool renderSource(const discovery::Sampler& s,uint64_t base,uint64_t logic,uint64_t& A){
+bool renderSource(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,uint64_t& A){
     if(!elementType(s,logic,base,RowLogicVtable))return false;
     const auto U=ptrAt(s,base+HudGlobal);const auto current=U?ptrAt(s,*U+HudActionSource):std::nullopt;
     const auto source=ptrAt(s,logic+RenderSource);
@@ -336,7 +333,7 @@ void ExtraKeycap::reset(const KeycapNative& n){
     }
     entry_={};constructed_=attempted_=loaded_=applied_=false;epoch_={};last_.clear();
 }
-void ExtraKeycap::sync(const discovery::Sampler& s,uint64_t base,uint64_t world,const KeycapNative& n){
+void ExtraKeycap::sync(const discovery::Sampler& s,mod::ImageBase base,uint64_t world,const KeycapNative& n){
     const auto U=ptrAt(s,base+HudGlobal);
     const auto service=U?ptrAt(s,*U+0x3c0):std::nullopt;
     const auto collection=U?ptrAt(s,*U+0x388):std::nullopt;
@@ -347,7 +344,7 @@ void ExtraKeycap::sync(const discovery::Sampler& s,uint64_t base,uint64_t world,
 #endif
     epoch_=epoch;
 }
-uint64_t ExtraKeycap::step(const discovery::Sampler& s,uint64_t base,uint64_t world,const KeycapNative& n){
+uint64_t ExtraKeycap::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t world,const KeycapNative& n){
     sync(s,base,world,n);
     const uint64_t help=epoch_[3];
     auto refuse=[&](const char* why){report(std::string("refused: ")+why);return uint64_t(0);};
@@ -409,7 +406,7 @@ uint64_t ExtraKeycap::step(const discovery::Sampler& s,uint64_t base,uint64_t wo
     if(!loaded_){report("loaded: normal texture="+hex(entry_[3]));loaded_=true;}
     return entry_[3];
 }
-std::vector<std::string> KeycapReport::step(const discovery::Sampler& s,uint64_t base){
+std::vector<std::string> KeycapReport::step(const discovery::Sampler& s,mod::ImageBase base){
     if(logged_)return {};
     const auto U=ptrAt(s,base+HudGlobal);const auto manager=U?ptrAt(s,*U+0x3c8):std::nullopt;
     uint64_t table=0;uint32_t cap=0;if(!manager||!keyboardTable(s,*manager,table,cap))return {};
@@ -436,7 +433,7 @@ std::vector<std::string> KeycapReport::step(const discovery::Sampler& s,uint64_t
 #endif
     return {line};
 }
-std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
+std::string renderRow(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
     uint64_t A=0;
     std::string refusal;unsigned matched=0;
     if(!pic.play||!pic.world||!renderSource(s,base,logic,A))return "renderer/source not ready";
@@ -501,7 +498,7 @@ void RowGlyphs::report(unsigned row,const std::string& status){
     if(last_[row]==status)return;
     last_[row]=status;lines_.push_back("PROMPT row glyph "+std::to_string(row)+" "+status);
 }
-void RowGlyphs::restore(const discovery::Sampler& s,uint64_t base,const RowRenderNative& n){
+void RowGlyphs::restore(const discovery::Sampler& s,mod::ImageBase base,const RowRenderNative& n){
     // The item may now be native, inactive or in another source/mode. Undo our opacity before native setup/animation.
     // A destroyed/replaced image must never be dereferenced for a write, even during unload.
     std::vector<Saved> pending;
@@ -528,7 +525,7 @@ void RowGlyphs::restore(const discovery::Sampler& s,uint64_t base,const RowRende
     }
     saved_=std::move(pending);
 }
-std::string RowGlyphs::step(const discovery::Sampler& s,uint64_t base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
+std::string RowGlyphs::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
     uint64_t A=0;
     const bool pending=!saved_.empty();std::string failure;
     for(unsigned row=0;row<2;++row){
@@ -596,7 +593,7 @@ std::string RowGlyphs::step(const discovery::Sampler& s,uint64_t base,uint64_t l
     }
     return failure;
 }
-std::string renderPair(const discovery::Sampler& s,uint64_t base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,
+std::string renderPair(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,
                        const RowRenderNative& n,RowGlyphs& glyphs,const RowNative& rows,const std::function<void()>& refresh){
     auto why=renderRow(s,base,logic,rq,pic,n);
     const auto glyphWhy=glyphs.step(s,base,logic,rq,pic,n);
@@ -615,7 +612,7 @@ std::string renderPair(const discovery::Sampler& s,uint64_t base,uint64_t logic,
     return why;
 }
 
-std::vector<std::string> rowElements(const discovery::Sampler& s,uint64_t base,uint64_t logic){
+std::vector<std::string> rowElements(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic){
     uint64_t A=0;if(!renderSource(s,base,logic,A))return {"PROMPT row elements refused: renderer/source not ready"};
     std::vector<std::string> out={"PROMPT row elements logic="+hex(logic)+" A="+hex(A)+" (after native update)"};
     for(int i=0;i<RowCount;++i){
@@ -630,7 +627,7 @@ std::vector<std::string> rowElements(const discovery::Sampler& s,uint64_t base,u
     }
     return out;}
 
-std::vector<std::string> rowDumpLines(const discovery::Sampler& s,uint64_t base){
+std::vector<std::string> rowDumpLines(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<std::string> out;
     const auto U=ptrAt(s,base+HudGlobal);const auto A=U?ptrAt(s,*U+HudActionSource):std::nullopt;
     if(!A){out.push_back("PROMPT row dump refused: the HUD action source is not reachable");return out;}
@@ -647,20 +644,21 @@ std::vector<std::string> rowDumpLines(const discovery::Sampler& s,uint64_t base)
         out.push_back(line);}
     return out;}
 
-std::string patchHooks(const discovery::Sampler& s,uint64_t B,uint64_t producer,uint64_t renderer,codepatch::Group& group){
+std::string patchHooks(const discovery::Sampler& s,mod::ImageBase B,uint64_t producer,uint64_t renderer,codepatch::Group& group){
     if(const auto why=checkRowSite(s,B);!why.empty())return why;
     if(const auto why=checkRowRenderer(s,B);!why.empty())return why;
     // The renderer's slot, the stub `mov rax, producer; jmp rax` in the padding, then the producer call's target.
-    const int32_t rel=int32_t(int64_t(RowStub)-int64_t(RowSite+5));std::string why;
+    // the call's new rel32 between the places site and stub have in the running build (a mapped build may move them apart)
+    const auto rel=codepatch::rel32(B+RowSite+5,B+RowStub);if(!rel)return "the row stub is out of reach";std::string why;
     if(!group.apply({codepatch::slot("row update slot",B+RowUpdateSlot,renderer),
                      codepatch::code("row stub",B+RowStub,codepatch::jump(codepatch::Jump::Rax12,B+RowStub,producer)),
-                     codepatch::code("row call",B+RowSite+1,codepatch::bytesOf(rel))},why))return why;
+                     codepatch::code("row call",B+RowSite+1,codepatch::bytesOf(*rel))},why))return why;
     return {};
 }
 #ifdef _WIN32
 namespace {
 std::atomic<RowBoard*> hookBoard{nullptr};
-const discovery::Sampler* hookSampler=nullptr;uint64_t hookBase=0;
+const discovery::Sampler* hookSampler=nullptr;mod::ImageBase hookBase{};
 RowShow hookShow;RowNative hookNative;bool hookInstalled=false;
 using Producer=void(*)(void*);Producer hookProducer=nullptr;
 using Renderer=void(*)(uint64_t,uint64_t);Renderer hookRenderer=nullptr;
@@ -728,7 +726,7 @@ std::vector<std::string> rowShutdown(){
         auto keyLines=hookExtraKey.reports();lines.insert(lines.end(),keyLines.begin(),keyLines.end());}
     Sleep(20);return lines;}   // a thread inside the hook leaves it before the module goes
 RowHook rowHook(const discovery::Sampler& s){
-    RowHook h;const uint64_t B=s.base;
+    RowHook h;const mod::ImageBase B=s.base;
     h.install=[&s,B](RowBoard& board)->std::string{
         if(hookInstalled)return hookBoard.load(std::memory_order_acquire)==&board?std::string():"the HUD row hook has another owner";
         if(const std::string why=checkRowSite(s,B);!why.empty())return why;

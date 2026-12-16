@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "runtime.h"
 #include "body.h"
 #include "environment.h"
@@ -78,6 +79,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             // An unavailable pose (main menu, loading) is NORMAL: presence stays gated until a pose is available.
             openPresenceLog(path);
             sampler=openSampler();stages.reads=sampler?&sampler->reads:nullptr;
+            // Which executable this is (builds.h): the pinned Steam ds.exe, or a build mapped onto it (docs/design/epic.md).
+            if(sampler){const auto* m=sampler->base.map();note((std::string("GAME build ")+(m?m->name:"steam")+(m?" (mapped onto the pinned build, "+std::to_string(m->count)+" runs)":std::string(" (the pinned build)"))+"\n").c_str());}
             worldCargoStart();
             // The MULE manager's actor pool (mulepool.h): written now or never, before the game builds the manager.
             {const unsigned want=config.muleActorPool?config.muleActorPool:(config.puppetProbe||config.strandbox)?512u:256u;uint32_t wrote=256;
@@ -158,8 +161,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 twinApi.local=[this]{return anchorNow();};   // the porter resolved once a tick, as everywhere (localplayer.h)
 #ifdef _WIN32
                 {   // the creation-callback guard (guard_win.h), once the call site is known to be the one read
-                    const uint8_t want[8]={0xff,0xd0,0xb0,0x01,0x48,0x83,0xc4,0x28};uint8_t got[8]{};   // call rax; mov al,1; add rsp,0x28
-                    if(mod::codepins::read(*sampler,sampler->base+0x22bdf18,got,8)&&!std::memcmp(got,want,8)){{uint64_t size=0;for(auto& sec:sampler->sections)size=std::max(size,sec.address+sec.size-sampler->base);if(size)mod::guard::imageSize.store(size);}
+                    const uint8_t want[8]={0xff,0xd0,0xb0,0x01,0x48,0x83,0xc4,0x28};   // call rax; mov al,1; add rsp,0x28
+                    if(mod::codepins::differs(*sampler,"creation callback call",0x22bdf18,want,8).empty()){{uint64_t size=0;for(auto& sec:sampler->sections)size=std::max(size,sec.address+sec.size-sampler->base);if(size)mod::guard::imageSize.store(size);}
                         mod::guard::install(sampler->base);note("GUARD creation callback guard installed\n");}
                     else note("GUARD not installed: the call site differs\n");
                 }

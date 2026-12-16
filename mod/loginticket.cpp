@@ -1,4 +1,5 @@
 #include "loginticket.h"
+#include "image.h"
 #include "codepatch.h"
 #include "detour.h"
 #include "gamelayout.h"
@@ -36,7 +37,7 @@ namespace {
 const detour::Spec Site{"Steam ticket answer handler",game::SteamLogin::Handler,codepatch::Jump::Ind14,
     {0x40,0x53,0x48,0x83,0xec,0x20,0x83,0x7a,0x04,0x01,0x48,0x8d,0x99,0xc8,0xfc,0xff,0xff}};
 using Fn=void(*)(uint64_t,const void*);
-Fn original=nullptr;bool in=false;uint64_t image=0;
+Fn original=nullptr;bool in=false;mod::ImageBase image={};
 codepatch::Group group("loginticket");
 std::atomic<unsigned> nPass{0},nIgnore{0};std::atomic<uint64_t> lastIgnored{0};   // verdict | login<<8
 std::atomic<uint64_t> lastHandles{0};

@@ -47,7 +47,7 @@ const std::vector<Option> base{
     // ---- Saves
     {"OpenSaves","","Open co-op save folder","Shows the folder where your co-op saves are kept. Co-op play never writes to your ordinary saves.",W::Click,H::Me,S::Plain},
     {"BackUp","","Back up co-op saves","Copies your co-op saves into a backup folder, so you can go back to them.",W::Click,H::Me,S::Plain},
-    {"Import","","Copy my Steam saves into co-op","Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are.",W::Click,H::Me,S::New},
+    {"Import","","Copy my saves into co-op","Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are.",W::Click,H::Me,S::New},
     {"TestList","","Test saves","Saves made for testing: a new game, or a game far along. They are used only for co-op play.",W::Click,H::Me,S::Plain},
     {"UseTest","","Use this test save","Puts the selected test save in your co-op folder. The save you had there is kept in a backup folder.",W::Click,H::Me,S::Plain},
     {"GetTest","","Get test saves","Opens the page in your browser where the test saves can be downloaded. Nothing is installed until you choose a save.",W::Click,H::Me,S::Plain},
@@ -91,7 +91,7 @@ const std::vector<Option> base{
     {"","queued_job_mode","Mode of the queued job","How the queued job is played: together, as a race or as a hostile race.",W::NextGame,H::Me,S::InDevelopment},
     {"","queued_job_damage","Damage you opted in to","For a queued hostile race: how hard runners can hurt each other, as the server's rule said when you queued it (stamina only, or full damage). A server that says another asks you again.",W::NextGame,H::Me,S::InDevelopment},
     // ---- Settings
-    {"GamePath","game","Game folder","The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered.",W::NextStart,H::Me,S::Plain},
+    {"GamePath","game","Game folder","The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered; the Epic Games Store copy works from its own folder.",W::NextStart,H::Me,S::Plain},
     {"OthersDrawn","others_drawn","Other players shown","How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map.",W::NextGame,H::Me,S::Plain},
     {"Port","port","Game port","The network port a game you host uses, with the next one; a group server you host uses the port 100 higher. Change it only if another program needs the default.",W::NextGame,H::Me,S::Plain},
     {"","group_secret","Group key","A secret number that makes your group's invite the same every time. Do not change it, or your friends need a new invite.",W::AsHost,H::Host,S::Plain},

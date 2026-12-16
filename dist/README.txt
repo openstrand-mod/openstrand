@@ -54,7 +54,7 @@ Renamed
   links and firewall rules. Old invites and invite links still work.
 
 Playing
-  First time: Saves, "Copy my Steam saves into co-op", so co-op continues your story.
+  First time: Saves, "Copy my saves into co-op", so co-op continues your story.
   A group: one player hosts the group's server (Play, Host a game), the others paste the invite (Play, Join a friend).
   Keys in the game: F2 marks a problem (see below), J rides along on another player's vehicle, B pings the map.
 

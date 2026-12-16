@@ -64,7 +64,7 @@ using Read=std::function<bool(uint64_t address,uint8_t* out,size_t size)>;
 // Every place is checked first and nothing is written unless all are as expected; the writes are one codepatch::Group, so
 // a write that fails puts back what was written. gateHook, loadHook and saveHook are the absolute addresses the three
 // stubs jump to.
-State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read&,codepatch::Group&);
+State apply(mod::ImageBase base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read&,codepatch::Group&);
 struct Result {int status=0;std::string body;};
 using Get=std::function<Result()>;
 // Reads the list on a thread of its own, at the pace the server asks for.

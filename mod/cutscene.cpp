@@ -18,6 +18,9 @@ bool object(const discovery::Sampler& s,uint64_t p,uint64_t vt){
 #endif
 }
 uint64_t ptr(const discovery::Sampler& s,uint64_t p,uint64_t off=0){return rd<uint64_t>(s,p,off).value_or(0);}
+// A global of the game: the image and a pinned-build RVA (image.h moves it to this build's place).
+template<class T> std::optional<T> rd(const discovery::Sampler& s,const mod::ImageBase& image,uint64_t rva){return rd<T>(s,image+rva,0);}
+uint64_t ptr(const discovery::Sampler& s,const mod::ImageBase& image,uint64_t rva){return rd<uint64_t>(s,image+rva,0).value_or(0);}
 uint64_t handle(uint64_t h){
 #ifdef MUTANT_CUTSCENE_HANDLE
     return h;

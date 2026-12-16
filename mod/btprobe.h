@@ -91,7 +91,7 @@ struct Ref {
 // The catcher actor of a fight id and type (0: unknown); the caller's, since the actor units live elsewhere.
 using CatcherActor=std::function<uint64_t(uint32_t id,uint8_t type)>;
 // Every BT the game has now (gazers with a locator, the running fight's catchers, the attached hunter crowd).
-std::vector<Ref> enumerate(const discovery::Sampler&,uint64_t base,const CatcherActor&);
+std::vector<Ref> enumerate(const discovery::Sampler&,mod::ImageBase base,const CatcherActor&);
 // The place of the BT (the actor's, else the entity's); nullopt when neither reads.
 std::optional<Vec3> placeOf(const discovery::Sampler&,const Ref&);
 
@@ -117,7 +117,7 @@ struct Bt {
     std::optional<Anim> anim;Ai ai;std::optional<Skeleton> skeleton;std::optional<uint32_t> poseHash;
     std::optional<uint32_t> handlers;std::vector<std::string> handlerClasses;
 };
-Bt read(const discovery::Sampler&,uint64_t base,const Ref&,const Vec3& porter,bool porterKnown);
+Bt read(const discovery::Sampler&,mod::ImageBase base,const Ref&,const Vec3& porter,bool porterKnown);
 // The yaw of a row-major 3x3 basis: atan2(m[3],m[0]) in degrees. A rotation about the up axis by YAW is basisOf(yaw).
 double yawOf(const float* m);
 std::array<float,9> basisOf(double yawDeg);
@@ -129,18 +129,18 @@ uint32_t poseHash(const std::vector<float>& joints12);
 // The mean and the largest angle (degrees) between two entities' joint rotations; nullopt when either does not read or the
 // counts differ (the same read as Runtime::poseDiff).
 std::optional<std::pair<double,double>> poseDiff(const discovery::Sampler&,uint64_t e1,uint64_t e2);
-std::string listLine(unsigned row,const Bt&,uint64_t base);
-std::string watchLine(const Bt&,uint64_t base,uint32_t ms,const std::optional<uint32_t>& hash);
+std::string listLine(unsigned row,const Bt&,mod::ImageBase base);
+std::string watchLine(const Bt&,mod::ImageBase base,uint32_t ms,const std::optional<uint32_t>& hash);
 
 // ---- The pins ----
 // "" when the pause levers read as the pinned build: the knowledge slot and its prologue, the actor update slot and prologue,
 // the suspended-test slot and its bytes.
-std::string pauseCheck(const discovery::Sampler&,uint64_t base);
+std::string pauseCheck(const discovery::Sampler&,mod::ImageBase base);
 // "" when both placement calls read as pinned (0x22dff80's head, the shared actor setter's bytes and the actor's slot 2).
-std::string placeCheck(const discovery::Sampler&,uint64_t base,uint64_t actor);
+std::string placeCheck(const discovery::Sampler&,mod::ImageBase base,uint64_t actor);
 // The DSAIIndividualComponent's AI of a BT entity, read as `btprobe sleep` reads it: `why` is empty when the sleep and wake
 // calls (mule_goal.h nativeAware) may be made on it, and `sleep` is its state byte (0 running).
-Ai aiOfEntity(const discovery::Sampler&,uint64_t base,uint64_t entity);
+Ai aiOfEntity(const discovery::Sampler&,mod::ImageBase base,uint64_t entity);
 
 // ---- Lines ----
 enum class Verb:uint8_t {List,Watch,Sleep,Wake,Pause,Place,Hold,Pose,Copy,Off};
@@ -177,8 +177,8 @@ private:
 };
 SkipSet& knowledgeSkips();
 uint64_t knowledgeSkipped();
-std::string installPause(uint64_t base);   // "" or why (pins first); idempotent
-std::string uninstallPause(uint64_t base); // the slot back to the game's function (game thread; the caller then waits for wrapguard::drained); "" or why
+std::string installPause(mod::ImageBase base);   // "" or why (pins first); idempotent
+std::string uninstallPause(mod::ImageBase base); // the slot back to the game's function (game thread; the caller then waits for wrapguard::drained); "" or why
 
 // ---- What the probe calls (the game's own functions on Windows; fakes in the test) ----
 struct Native {
@@ -195,7 +195,7 @@ struct Native {
 };
 Native native(discovery::Sampler&);   // throws off Windows
 
-struct Frame {const discovery::Sampler* s=nullptr;uint64_t base=0,world=0,nowMs=0;Vec3 porter{};bool porterKnown=false;bool inWorld=true;};
+struct Frame {const discovery::Sampler* s=nullptr;mod::ImageBase base={};uint64_t world=0,nowMs=0;Vec3 porter{};bool porterKnown=false;bool inWorld=true;};
 class Probe {
 public:
     void bind(Native n){n_=std::move(n);}
@@ -228,5 +228,5 @@ private:
 };
 // The entity's animation manager (a component whose class names AnimationManager, owned by the entity): its address and
 // record count. Used outside the lab too (enemyattack.h).
-std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler&,uint64_t base,uint64_t entity);
+std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler&,mod::ImageBase base,uint64_t entity);
 }

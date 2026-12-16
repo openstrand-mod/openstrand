@@ -1,5 +1,6 @@
 #include "warshell.h"
 #include <algorithm>
+#include "image.h"
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -48,7 +49,7 @@ const codepins::Table& pins(){
     static const codepins::Table t={{"shell launcher fire",Fire,std::vector<int16_t>(Entry.begin(),Entry.end())}};
     return t;
 }
-bool shellVtable(uint64_t vtable,uint64_t base){
+bool shellVtable(uint64_t vtable,mod::ImageBase base){
 #ifdef MUTANT_WARSHELL_SHELL_VTABLE
     (void)vtable;(void)base;return true;
 #else
@@ -57,7 +58,7 @@ bool shellVtable(uint64_t vtable,uint64_t base){
 #endif
 }
 bool valid(const FireRead& f){return f.actor&&f.unit&&f.shell&&finite3(f.spawn);}
-ReadWhy readFire(const Reader& read,uint64_t base,uint64_t actor,FireRead& out){
+ReadWhy readFire(const Reader& read,mod::ImageBase base,uint64_t actor,FireRead& out){
     out=FireRead{};
     if(!actor)return ReadWhy::Actor;
     uint64_t vt=0;
@@ -177,7 +178,7 @@ bool Tracker::start(const FireRead& f,uint64_t now,throwrules::Sample& out){
     out.vel[0]=out.vel[1]=out.vel[2]=0;
     return true;
 }
-void Tracker::tick(uint64_t now,const Reader& read,uint64_t base,const std::function<void(const throwrules::Sample&)>& emit){
+void Tracker::tick(uint64_t now,const Reader& read,mod::ImageBase base,const std::function<void(const throwrules::Sample&)>& emit){
     for(auto& s:shells_){
         if(!s.used)continue;
         bool end=false;uint8_t flags=0;
@@ -238,7 +239,7 @@ const char* lookWhyText(LookWhy w){
         default:return "unknown";
     }
 }
-bool effectResource(const Reader& read,uint64_t base,uint64_t object){
+bool effectResource(const Reader& read,mod::ImageBase base,uint64_t object){
     uint64_t vt=0;
     if(!object||!read(object,&vt,8))return false;
 #ifndef MUTANT_WARSHELL_EFFECT_VTABLE
@@ -254,7 +255,7 @@ uint32_t lifeMs(const Reader& read,uint64_t at){
     return uint32_t(f*1000.0f);
 }
 }
-LookWhy readLook(const Reader& read,uint64_t base,uint64_t resource,Look& out){
+LookWhy readLook(const Reader& read,mod::ImageBase base,uint64_t resource,Look& out){
     out=Look{};
     if(!resource)return LookWhy::NoResource;
     uint64_t vt=0;
@@ -322,7 +323,7 @@ std::function<uint64_t(uint64_t,uint64_t)> nativeEffect(discovery::Sampler& s){
 }
 namespace {
 std::atomic<bool> hooked_{false};
-std::atomic<discovery::Sampler*> reader_{nullptr};uint64_t image_=0,trampoline_=0;
+std::atomic<discovery::Sampler*> reader_{nullptr};mod::ImageBase image_{};uint64_t trampoline_=0;
 codepatch::Group group_("warshells");
 using FireFn=void(*)(void*,double*,float*);
 void hook(void* actor,double* target,float* spread){

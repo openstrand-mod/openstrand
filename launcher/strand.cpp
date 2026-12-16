@@ -41,6 +41,18 @@ std::string account(const Session& s,uint32_t steamAccount){
 #endif
     return steamAccount?std::to_string(76561197960265728ull+steamAccount):std::string();
 }
+// Why a call that names the player has no account to name: a no-key server knows a Steam player by the Steam account,
+// which the Epic copy has none of (the default, a server that knows players by their keys, works with either).
+std::string noAccount(const Target& t,bool sentence){
+#ifdef MUTANT_STRAND_EPIC_WORDS
+    (void)t;std::string text="Your Steam account is not known yet. Start Steam, then try again.";
+#else
+    std::string text=t.epic?"This server knows players by their Steam account, and the Epic Games copy has none. Join a server that knows players by their keys (the default), or ask its owner to turn that on."
+                           :"Your Steam account is not known yet. Start Steam, then try again.";
+#endif
+    if(!sentence&&!text.empty())text[0]=char(text[0]+32);
+    return text;
+}
 Target target(const Session& s,uint32_t steamAccount){
     Target t;t.address=s.group==Group::Host?"127.0.0.1":s.group==Group::Join?s.server:"127.0.0.1";   // solo: nothing is sent to it
     t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;t.publishJobs=s.publishJobs;t.playJobs=s.playJobs;return t;
@@ -328,7 +340,7 @@ std::string remember(const std::string& ini,const std::string& server,const Choi
     return iniSet(iniSet(ini,section(server),"offer_builds",c.offerBuilds),section(server),"offer_old",c.offerOld);
 }
 bool sendChoices(const Target& t,const Transport& send,const Choices& c,std::string& why){
-    if(t.account.empty()){why="your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t,false);return false;}
     if(!validChoices(c)){why="these are not choices this server takes.";return false;}
     json::Value body=json::Value::object();body.set("player",t.account);body.set("offer_builds",c.offerBuilds);body.set("offer_old",c.offerOld);
     Http h;if(!call(t,send,"POST",base(t)+api::Choices,body.dump(),h)){why="the server did not answer.";return false;}
@@ -386,7 +398,7 @@ std::string Object::text() const {
     return s+"  "+std::to_string(likes)+(likes==1?" like":" likes")+"  ("+id+")";
 }
 bool fetchMe(const Target& t,const Transport& send,Me& me,std::string& why){
-    if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t);return false;}
     Http h;if(!call(t,send,"GET",base(t)+api::Me+std::string("?player=")+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status!=200){why=message(h);return false;}
     try{
@@ -400,7 +412,7 @@ bool fetchMe(const Target& t,const Transport& send,Me& me,std::string& why){
     return true;
 }
 bool fetchMine(const Target& t,const Transport& send,std::vector<Object>& list,std::string& why){
-    if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t);return false;}
     Http h;if(!call(t,send,"GET",base(t)+api::Mine+std::string("?player=")+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404){why="This server has no list of your objects (an OpenStrand server from before the launcher could ask).";return false;}
     if(h.status!=200){why=message(h);return false;}
@@ -439,7 +451,7 @@ bool readFriends(const std::string& body,Friends& out){
 }
 }
 bool fetchFriends(const Target& t,const Transport& send,Friends& out,std::string& why){
-    if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t);return false;}
     Http h;if(!call(t,send,"GET",base(t)+api::Friends+std::string("?player=")+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404){why="This server has no friend lists (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why=message(h);return false;}
@@ -447,7 +459,7 @@ bool fetchFriends(const Target& t,const Transport& send,Friends& out,std::string
     return true;
 }
 bool changeFriends(const Target& t,const Transport& send,const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& show,Friends& out,std::string& why){
-    if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t);return false;}
     json::Value body=json::Value::object();body.set("player",t.account);
     if(!add.empty()){json::Value a=json::Value::array();for(auto& x:add)a.push(x);body.set("add",a);}
     if(!remove.empty()){json::Value r=json::Value::array();for(auto& x:remove)r.push(x);body.set("remove",r);}
@@ -460,7 +472,7 @@ bool changeFriends(const Target& t,const Transport& send,const std::vector<std::
 }
 bool act(const Target& t,const Transport& send,const std::string& call,const std::string& object,std::string& result){
     if(call!="offer"&&call!="withdraw")throw std::runtime_error("offer or withdraw");
-    if(t.account.empty()){result="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){result=noAccount(t);return false;}
     json::Value body=json::Value::object();body.set("player",t.account);
     if(object.empty())body.set("all",true);else body.set("object",object);
     Http h;if(!strand::call(t,send,"POST",base(t)+std::string(api::Coop)+call,body.dump(),h)){result=fetchText(Fetch::Unreachable);return false;}
@@ -485,7 +497,7 @@ std::string Imported::message() const {
     if(imported)m+=" Your game is handed them when it loads that area (with \"Build other players' structures\" on).";
     return m;}
 bool makeCollection(const Target& t,const Transport& send,const std::vector<std::string>& objects,int64_t nearMetres,const std::string& name,uint64_t relayId,Made& out,std::string& why){
-    if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t);return false;}
     if(objects.empty()==(nearMetres<=0)){why="Select rows, or give a distance in metres.";return false;}
     if(!name.empty()&&!collection::nameText(name)){why="A collection's name is 1 to 32 bytes of text without a space at either end.";return false;}
     json::Value body=json::Value::object();body.set("player",t.account);
@@ -505,7 +517,7 @@ bool makeCollection(const Target& t,const Transport& send,const std::vector<std:
     }catch(const std::exception&){why=fetchText(Fetch::Bad);return false;}
 }
 bool importCollection(const Target& t,const Transport& send,const std::string& text,const std::string& place,uint64_t relayId,Imported& out,std::string& why){
-    if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
+    if(t.account.empty()){why=noAccount(t);return false;}
     if(place!="here"&&place!="original"){why="Choose Here or Original place.";return false;}
     std::string checked,description;if(!readCollection(text,checked,description,why))return false;
     json::Value body=json::Value::object();body.set("player",t.account);body.set("collection",checked);body.set("place",place);

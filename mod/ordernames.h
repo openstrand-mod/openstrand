@@ -44,16 +44,16 @@ struct Order {
 class Reader {
 public:
     // The orders in `wanted` (every record when it is empty). Empty when the mission system or its table is unreadable.
-    std::vector<Order> read(const discovery::Sampler&,uint64_t base,const std::vector<uint64_t>& wanted={});
-    std::vector<Order> read(const discovery::Sampler&,uint64_t base,const orders::Table&,const std::vector<uint64_t>& wanted={});   // a table already read (orders::Snapshot)
+    std::vector<Order> read(const discovery::Sampler&,mod::ImageBase base,const std::vector<uint64_t>& wanted={});
+    std::vector<Order> read(const discovery::Sampler&,mod::ImageBase base,const orders::Table&,const std::vector<uint64_t>& wanted={});   // a table already read (orders::Snapshot)
     // Every LocalizedTextResource candidate on one mission's resource, for the lab verb; why is set when the record or
     // the resource could not be read. Not cached: it is the discovery run.
-    std::vector<Candidate> candidates(const discovery::Sampler&,uint64_t base,uint64_t mission,std::string* why=nullptr);
+    std::vector<Candidate> candidates(const discovery::Sampler&,mod::ImageBase base,uint64_t mission,std::string* why=nullptr);
     void reset(){cache_.clear();generation_=0;primed_=false;}
 private:
     struct Cached {uint32_t number=0;uint8_t category=Category::Unknown;std::string name;uint64_t nameOffset=0;bool named=false,utf16=false;};
     uint64_t generation_=0;bool primed_=false;std::map<uint64_t,Cached> cache_;
 };
 // The cache generation: the mission system pointer, or 0 when it is unreadable.
-uint64_t generation(const discovery::Sampler&,uint64_t base);
+uint64_t generation(const discovery::Sampler&,mod::ImageBase base);
 }

@@ -1,4 +1,5 @@
 #include "ridecam.h"
+#include "image.h"
 #include "codepatch.h"
 #include "codepins.h"
 #include "gamelayout.h"
@@ -144,7 +145,7 @@ const codepins::Table sites={
 };
 // The first whole instructions at each detour's entry (no rip-relative operands), copied into the trampolines.
 constexpr size_t FilterEntry=14,BuildEntry=16;
-Published* published=nullptr;uint64_t image=0;
+Published* published=nullptr;mod::ImageBase image={};
 uint8_t *filterTrampoline=nullptr,*buildTrampoline=nullptr;
 codepatch::Group entries("ridecam");
 bool installed=false;

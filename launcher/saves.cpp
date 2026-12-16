@@ -158,6 +158,49 @@ std::string resign(const std::string& file,const std::string& user) {
 }
 std::string userForAccount(uint32_t account) {return "steam_"+std::to_string(76561197960265728ull+account);}
 
+bool validEpicId(const std::string& id) {
+#ifdef MUTANT_SAVE_EPIC_ID
+    return !id.empty();
+#else
+    if(id.size()!=32)return false;
+    for(char c:id)if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')))return false;
+    return true;
+#endif
+}
+std::optional<Account> epicAccount(const std::string& id) {
+    if(!validEpicId(id))return std::nullopt;
+    Account a;a.store=Store::Epic;a.epic=lower(id);return a;
+}
+bool operator==(const Account& a,const Account& b) {return a.store==b.store&&(a.store==Store::Steam?a.steam==b.steam:a.epic==b.epic);}
+std::string Account::folder() const {return store==Store::Steam?std::to_string(steam):epic;}
+std::string Account::user() const {return userFor(*this);}
+const char* Account::root() const {
+#ifdef MUTANT_SAVE_EPIC_ROOT
+    return "local";
+#elif defined(MUTANT_SAVE_STEAM_ROOT)
+    return "locallow";
+#else
+    return store==Store::Steam?"local":"locallow";
+#endif
+}
+std::string userFor(const Account& a) {
+    if(a.store==Store::Steam)return userForAccount(a.steam);
+#ifdef MUTANT_SAVE_EPIC_USER
+    return "steam_"+a.epic;
+#else
+    return "epic_"+a.epic;
+#endif
+}
+fs::path profileRoot(const Account& a,const fs::path& localAppData) {
+    if(std::string(a.root())=="local")return localAppData;
+    return localAppData.parent_path()/"LocalLow";   // a sibling of Local; Windows ignores the case
+}
+fs::path coopRoot(const Account& a,const fs::path& data) {return data/"redirect-data"/a.root();}
+std::string unknownWhy(Store store) {
+    return store==Store::Steam?"Your Steam account is not known yet. Start Steam, then try again."
+        :"Your Epic account is not known yet. Start the game once with co-op (Play) so it signs in to Epic and makes its save folder, then try again.";
+}
+
 fs::path gameFolder(const fs::path& local) {return childNoCase(childNoCase(local,"KojimaProductions"),"DeathStrandingDC");}
 std::vector<uint32_t> accounts(const fs::path& game) {
     std::vector<uint32_t> out;std::error_code ec;
@@ -167,6 +210,24 @@ std::vector<uint32_t> accounts(const fs::path& game) {
         auto v=std::stoull(name);if(v&&v<=0xffffffffull)out.push_back(uint32_t(v));
     }
     std::sort(out.begin(),out.end());return out;
+}
+std::vector<std::string> epicAccounts(const fs::path& game) {
+    std::vector<std::pair<fs::file_time_type,std::string>> found;std::error_code ec;
+    for(fs::directory_iterator it(game,ec),end;!ec&&it!=end;it.increment(ec)) {
+        auto name=it->path().filename().string();
+#ifdef MUTANT_SAVE_EPIC_NEWEST
+        if(!it->is_directory(ec))continue;
+#else
+        if(!validEpicId(name)||!it->is_directory(ec))continue;
+#endif
+        auto t=fs::last_write_time(it->path(),ec);if(!ec)found.emplace_back(t,lower(name));
+    }
+    std::sort(found.begin(),found.end(),[](auto& x,auto& y){return x.first!=y.first?x.first>y.first:x.second<y.second;});
+    std::vector<std::string> out;for(auto& f:found)out.push_back(f.second);return out;
+}
+std::optional<Account> newestEpicAccount(const std::vector<fs::path>& games) {
+    for(auto& g:games)for(auto& id:epicAccounts(g))if(auto a=epicAccount(id))return a;
+    return std::nullopt;
 }
 std::optional<Checkpoint> newest(const fs::path& account) {
     std::vector<std::pair<fs::file_time_type,fs::path>> found;std::error_code ec;

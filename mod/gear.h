@@ -87,7 +87,7 @@ std::vector<Node> snapshot(const discovery::Sampler&,uint64_t porter);
 // parent index, helper, helper mover (plain 3d0b140, backpack's 3ded730, other hex) and where it is. Each row after the first
 // on the same helper adds its offset from the first on that helper (the baby's from the pod: both hang on HLP_Bbp).
 // position gives an entity's world position, or nothing when unreadable.
-std::vector<std::string> describeBody(const discovery::Sampler&,uint64_t body,uint64_t image,
+std::vector<std::string> describeBody(const discovery::Sampler&,uint64_t body,mod::ImageBase image,
     const std::function<std::optional<std::array<double,3>>(uint64_t)>& position);
 struct Piece {
     uint64_t source=0;
@@ -110,7 +110,7 @@ using Places=std::function<std::optional<Place>(const std::string& helper)>;
 // attached to a named helper. Nested gear is not copied: a piece made from its resource brings the resource's own
 // children (the backpack brings pouches, a rain cover and a cylinder), so copying the porter's nested pieces as well
 // would double them. At most MaxPieces. `image` is the module base.
-std::vector<Piece> plan(const std::vector<Node>&,uint64_t image);
+std::vector<Piece> plan(const std::vector<Node>&,mod::ImageBase image);
 struct Api {
     std::function<uint64_t(uint64_t entity)> resource;                               // the entity's EntityResource
     std::function<uint64_t(uint64_t resource,const puppet::Transform&)> create;      // 0 when refused
@@ -245,11 +245,11 @@ struct Worn {
 };
 using WornSet=std::vector<Worn>;
 uint32_t helperHash(const std::string&);   // FNV-1a, 32 bits
-WornSet worn(const std::vector<Node>&,uint64_t image);   // what plan() would copy, as identities
+WornSet worn(const std::vector<Node>&,mod::ImageBase image);   // what plan() would copy, as identities
 // The entities behind worn(), in the same order (this porter's own pieces); and, for one identity, this porter's own piece
 // that planFor would copy for it (0: this porter has none). Both are for the gear looks (gearlook.h).
-std::vector<uint64_t> wornSources(const std::vector<Node>& nodes,uint64_t image);
-uint64_t sourceFor(const std::vector<Node>& nodes,uint64_t image,const Worn& id);
+std::vector<uint64_t> wornSources(const std::vector<Node>& nodes,mod::ImageBase image);
+uint64_t sourceFor(const std::vector<Node>& nodes,mod::ImageBase image,const Worn& id);
 // A weapon in a set (lab, config `others_weapon`; the stand-ins of coop-swarm --weapon send it, a real porter's set
 // never holds one): helper = WeaponHash, ordinal = which of this porter's weapon entities (DSWeaponEntity children,
 // shown or not, in list order; the ordinal modulo how many he has). It is copied from that entity's resource and hung
@@ -258,8 +258,8 @@ uint64_t sourceFor(const std::vector<Node>& nodes,uint64_t image,const Worn& id)
 constexpr const char* WeaponTag="@weapon";constexpr const char* WeaponHolster="holster";
 inline constexpr uint32_t fnv(const char* s,uint32_t h=common::Fnv32Basis){return common::fnv1a32c(s,h);}
 constexpr uint32_t WeaponHash=fnv(WeaponTag);
-std::vector<Piece> planFor(const std::vector<Node>&,uint64_t image,const WornSet&,const std::string& weaponAt={});
-size_t weapons(const std::vector<Node>&,uint64_t image);   // this porter's weapon entities (direct children)
+std::vector<Piece> planFor(const std::vector<Node>&,mod::ImageBase image,const WornSet&,const std::string& weaponAt={});
+size_t weapons(const std::vector<Node>&,mod::ImageBase image);   // this porter's weapon entities (direct children)
 // One event per piece (an empty set is one event with total 0). item = helper hash; ref packs index (5 bits), total
 // (5), ordinal (4) and the set's generation (16).
 std::vector<ds::CargoEvent> encode(const WornSet&,uint16_t generation);
@@ -303,7 +303,7 @@ public:
     static constexpr unsigned PerTick=Mirror::PerTick,ReadEvery=Mirror::CheckEvery;
     using Look=std::function<std::optional<Site>(uint64_t body)>;   // is the body visible, and where; nothing: unreadable
     using Nodes=std::function<std::vector<Node>()>;                  // snapshot() of this porter
-    Mirrors(Api api,Look look,Nodes nodes,uint64_t image,std::function<void(const std::string&)> log)
+    Mirrors(Api api,Look look,Nodes nodes,mod::ImageBase image,std::function<void(const std::string&)> log)
         :api_(std::move(api)),look_(std::move(look)),nodes_(std::move(nodes)),image_(image),log_(std::move(log)){}
     // One game-thread tick with everybody who should wear gear now. world: the porter entity, never 0.
     void tick(uint64_t world,const std::vector<Wearer>&);
@@ -334,7 +334,7 @@ public:
     size_t made(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->made();}
     uint64_t reads() const {return reads_;}   // how often the porter's subtree was read
 private:
-    Api api_;Look look_;Nodes nodes_;uint64_t image_;std::function<void(const std::string&)> log_;
+    Api api_;Look look_;Nodes nodes_;mod::ImageBase image_;std::function<void(const std::string&)> log_;
     std::map<uint64_t,std::unique_ptr<Mirror>> mirrors_;
     std::vector<Node> shared_;uint64_t tick_=0,sharedAt_=0,sharedWorld_=0,reads_=0;bool haveShared_=false;
     std::string weaponAt_;bool unarmedNoted_=false,hold_=false;

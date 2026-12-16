@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "runtime.h"
 #include "lostcargo.h"
 #include "othervehicles.h"
@@ -594,7 +595,10 @@ namespace mod_runtime {
         if(config.loginTicketGuard&&sampler){
             if(!loginGuardTried){
                 loginGuardTried=true;std::string why;
-                if(mod::loginticket::install(*sampler,why)){note("LOGIN Steam ticket guard on: a ticket answer meant for another game on this Steam account no longer moves this game's sign-in\n");health.nowText("login_ticket_guard","on");}
+                // Another store's copy (docs/design/epic.md) does not sign in with a Steam ticket: nothing to guard.
+                if(const auto* m=sampler->base.map()){note((std::string("LOGIN Steam ticket guard off: the ")+m->name+" copy signs in without a Steam ticket\n").c_str());
+                    health.ask("login_ticket_guard",false,now);health.nowText("login_ticket_guard",std::string("not needed: the ")+m->name+" copy signs in without Steam");}
+                else if(mod::loginticket::install(*sampler,why)){note("LOGIN Steam ticket guard on: a ticket answer meant for another game on this Steam account no longer moves this game's sign-in\n");health.nowText("login_ticket_guard","on");}
                 else{note(("LOGIN Steam ticket guard off: "+why+"\n").c_str());health.unsupported("login_ticket_guard","another game on this Steam account can leave this game's sign-in stuck on connecting ("+why+")",now);}}
             const auto c=mod::loginticket::counts();
             if(c.ignored!=loginGuardIgnored){
@@ -1140,11 +1144,11 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         return [this](uint64_t,const mod::puppet::Transform& t){fakePlace(t,false);return true;};
 #elif defined(_WIN32)
-        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return sampler->read(sampler->base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
+        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){return mod::codepins::differs(*sampler,"vehicle place",rva,want.begin(),want.size()).empty();};
         if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
         return [this](uint64_t vehicle,const mod::puppet::Transform& t){
             uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
-            const uint64_t b=sampler->base;if(vt!=b+mod::game::DSVehicleMotorbike::Vtable&&vt!=b+mod::game::DSVehicleTruck::Vtable&&vt!=b+mod::game::DSVehicleSpeedCar::Vtable)return false;   // motorbike, truck, speed car
+            const mod::ImageBase b=sampler->base;if(vt!=b+mod::game::DSVehicleMotorbike::Vtable&&vt!=b+mod::game::DSVehicleTruck::Vtable&&vt!=b+mod::game::DSVehicleSpeedCar::Vtable)return false;   // motorbike, truck, speed car
             for(double x:t.position)if(!std::isfinite(x))return false;
             alignas(16) mod::puppet::Transform copy=t;
             reinterpret_cast<void(*)(uint64_t,const mod::puppet::Transform*,bool)>(b+0x2361c00)(vehicle,&copy,false);
@@ -1160,8 +1164,8 @@ namespace mod_runtime {
     bool Runtime::towWhileDriving(){
         if(!localVehicle.riding||!localVehicle.entity||!sampler)return false;
 #ifdef _WIN32
-        static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
-        if(!mod::codepins::read(*sampler,sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
+        static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};
+        if(!mod::codepins::differs(*sampler,"cart link",0x265a260,want,14).empty()){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
         auto shown=otherCartIds();
         const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=censusNow().carts(*sampler);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}

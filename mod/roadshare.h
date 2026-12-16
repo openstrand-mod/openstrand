@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Roads paved together in group play (opt-in `group_roads`). The game asks the server what the other players put into
 // its auto-pavers (getHighwayResources) and keeps the answer per paver and material (the highway ledger's map at
 // [[image+0x7c173b0]]+0x310: open addressing, the slot count at +0x31c, 0x30 bytes a slot, an empty slot's first word
@@ -20,7 +21,7 @@ namespace mod::roadshare {
 constexpr uint64_t LedgerSlot=0x7c173b0,MapAt=0x310,SlotsAt=0x31c,SlotBytes=0x30;
 constexpr uint32_t MaxSlots=4096;
 struct Asked { uint32_t paver=0,material=0; int64_t taken=0,total=0; };
-std::vector<Asked> readAsked(const discovery::Sampler&,uint64_t base);
+std::vector<Asked> readAsked(const discovery::Sampler&,mod::ImageBase base);
 // What the mod gave, per paver and material: kept as text, one "paver material amount" a line.
 class Ledger {
 public:

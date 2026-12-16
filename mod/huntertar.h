@@ -192,7 +192,7 @@ struct HunterSnapshot {
 // non-blocking shared-lock calls; without both, the tar and crowd arrays are refused while scalar fields are still
 // reported. Pointer values are checked for canonical, 8-byte-aligned form before every read. The HunterManager class
 // itself cannot be proven (no RTTI/vtable) and is reported as such; a wild but readable pointer is not excluded.
-std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler&, uint64_t base,
+std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler&, mod::ImageBase base,
                                                  const SnapshotLocks& locks = {});
 
 // Static code pins for the A5 hunter-manager sites (build 13300582).

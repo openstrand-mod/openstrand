@@ -1,4 +1,5 @@
 #include "enemypuppet.h"
+#include "image.h"
 #include "boss_layout.h"
 #include "codepins.h"
 #include "enemy_poses.h"

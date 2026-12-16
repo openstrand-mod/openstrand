@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "btprobe.h"
 #include "../common/hash.h"
 #include "codepatch.h"
@@ -32,7 +33,7 @@ uint64_t entityOf(const discovery::Sampler& s,uint64_t actor){return actorlayout
 const char* kindName(Kind k){return k==Kind::Gazer?"gazer":k==Kind::Catcher?"catcher":"hands";}
 
 // ---- enumerate ----
-std::vector<Ref> enumerate(const discovery::Sampler& s,uint64_t base,const CatcherActor& catcherActor){
+std::vector<Ref> enumerate(const discovery::Sampler& s,mod::ImageBase base,const CatcherActor& catcherActor){
     std::vector<Ref> out;
     for(const auto& g:bts::readGazers(s,base,true)){Ref r;r.kind=Kind::Gazer;r.actor=g.address;r.entity=entityOf(s,g.address);r.uuid=g.uuid;r.hasUuid=g.uuid!=std::array<uint8_t,16>{};out.push_back(r);}
     uint64_t C=0,records=0;int32_t n=0;
@@ -88,7 +89,7 @@ std::optional<std::pair<double,double>> poseDiff(const discovery::Sampler& s,uin
     return std::make_pair(sum/used,mx);
 }
 namespace {
-std::optional<std::vector<Comp>> componentsOf(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+std::optional<std::vector<Comp>> componentsOf(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     uint32_t n=0;auto array=q(s,entity+game::Entity::Components);
     if(!s.read(entity+game::Entity::ComponentCount,&n,4)||!array||(n&&!pointerLike(*array))||n>256)return std::nullopt;
     std::vector<Comp> out;
@@ -112,7 +113,7 @@ std::optional<Anim> animOf(const discovery::Sampler& s,uint64_t entity,const std
         return a;}
     return std::nullopt;
 }
-Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vector<Comp>& comps){
+Ai aiOf(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity,const std::vector<Comp>& comps){
     Ai a;
     const Comp* c=nullptr;
     for(const auto& k:comps)if(k.vtable==base+mulegoal::DsComponentVtable){c=&k;break;}
@@ -141,12 +142,12 @@ Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vec
     return a;
 }
 }
-Ai aiOfEntity(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+Ai aiOfEntity(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     const auto comps=componentsOf(s,base,entity);
     if(!comps){Ai a;a.why="the entity's components do not read";return a;}
     return aiOf(s,base,entity,*comps);
 }
-Bt read(const discovery::Sampler& s,uint64_t base,const Ref& r,const Vec3& porter,bool porterKnown){
+Bt read(const discovery::Sampler& s,mod::ImageBase base,const Ref& r,const Vec3& porter,bool porterKnown){
     Bt b;b.ref=r;
     if(r.actor){b.actorPlace=vec(s,r.actor+game::GameActor::Place);b.live=get<uint8_t>(s,r.actor+game::GameActor::Live);b.lod=get<uint32_t>(s,r.actor+game::GameActor::Lod);
         float basis[9]{};if(s.read(r.actor+ActorBasis,basis,sizeof basis)&&std::isfinite(basis[0])&&std::isfinite(basis[3]))b.yaw=yawOf(basis);}
@@ -201,7 +202,7 @@ Value pos(const std::optional<Vec3>& v){if(!v)return std::nullopt;return *num((*
 Value yawv(const std::optional<double>& v){return v?num(*v,1):std::nullopt;}
 std::string uuidText(const Ref& r){if(!r.hasUuid)return {};char t[40];for(size_t i=0;i<16;++i)std::snprintf(t+2*i,3,"%02x",r.uuid[i]);return t;}
 }
-std::string listLine(unsigned row,const Bt& b,uint64_t base){
+std::string listLine(unsigned row,const Bt& b,mod::ImageBase base){
     mstate::Words w;const Ref& r=b.ref;
     w.put("row",std::string("bt")).put("id",std::to_string(row)).put("kind",std::string(kindName(r.kind))).put("actor",r.actor?Value(hex(r.actor)):std::nullopt)
      .put("fight_id",r.kind==Kind::Catcher?Value(std::to_string(r.id)):std::nullopt).put("type",r.kind==Kind::Catcher?Value(std::to_string(r.type)):std::nullopt)
@@ -226,7 +227,7 @@ std::string listLine(unsigned row,const Bt& b,uint64_t base){
     if(!b.handlerClasses.empty()){std::string t;for(const auto& x:b.handlerClasses){if(!t.empty())t+=",";t+=x;}w.put("handler_classes",t);}
     return w.line("BTPROBE");
 }
-std::string watchLine(const Bt& b,uint64_t,uint32_t ms,const std::optional<uint32_t>& hash){
+std::string watchLine(const Bt& b,mod::ImageBase,uint32_t ms,const std::optional<uint32_t>& hash){
     mstate::Words w;const Ref& r=b.ref;
     w.put("row",std::string("watch")).put("ms",std::to_string(ms)).put("kind",std::string(kindName(r.kind))).put("actor",r.actor?Value(hex(r.actor)):std::nullopt)
      .put("actor_place",pos(b.actorPlace)).put("entity_place",pos(b.entityPlace)).put("yaw",yawv(b.yaw)).put("lod",n(b.lod)).put("phase",n(b.phase)).put("phase_timer",f(b.timer))
@@ -238,14 +239,14 @@ std::string watchLine(const Bt& b,uint64_t,uint32_t ms,const std::optional<uint3
 
 // ---- pins ----
 namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t at,const uint8_t* want,size_t n){uint8_t got[32]{};if(n>sizeof got||!codepins::read(s,at,got,n))return false;return std::memcmp(got,want,n)==0;}
+bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"btprobe",rva,want,n).empty();}
 // The pinned build's leading bytes [dis, read from the executable].
 constexpr uint8_t KnowledgeBytes[]={0x4c,0x8b,0xdc,0x41,0x56,0x48,0x81,0xec,0xe0,0x02,0x00,0x00,0x48,0x8b,0x05,0x5d};
 constexpr uint8_t ActorUpdateBytes[]={0x41,0x56,0x48,0x81,0xec,0xc0,0x01,0x00,0x00,0xc5,0xf8,0x29,0xbc,0x24,0x80,0x01};
 constexpr uint8_t SuspendedBytes[]={0x8b,0x81,0x88,0x00,0x00,0x00,0xd1,0xe8,0x24,0x01,0xc3};
 constexpr uint8_t EntityPlaceBytes[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
 }
-std::string pauseCheck(const discovery::Sampler& s,uint64_t base){
+std::string pauseCheck(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t v=0;
     if(!s.read(base+KnowledgeVtable+SlotKnowledgeUpdate,&v,8))return "the knowledge class's vtable is unreadable";
     if(v!=base+FnKnowledgeUpdate)return "the knowledge update slot holds another function";
@@ -254,20 +255,19 @@ std::string pauseCheck(const discovery::Sampler& s,uint64_t base){
     if(!s.read(base+game::DSGazerGameActor::Vtable+SlotActorSuspended,&v,8))return "the gazer actor's vtable is unreadable";
     if(v!=base+FnSuspended)return "the suspended-test slot holds another function";
 #ifndef MUTANT_BTPROBE_PINS
-    if(!bytesAre(s,base+FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes))return "the knowledge update's bytes differ from build 13300582";
-    if(!bytesAre(s,base+FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes))return "the actor update's bytes differ from build 13300582";
-    if(!bytesAre(s,base+FnSuspended,SuspendedBytes,sizeof SuspendedBytes))return "the suspended test's bytes differ from build 13300582";
+    if(!bytesAre(s,FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes))return "the knowledge update's bytes differ from build 13300582";
+    if(!bytesAre(s,FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes))return "the actor update's bytes differ from build 13300582";
+    if(!bytesAre(s,FnSuspended,SuspendedBytes,sizeof SuspendedBytes))return "the suspended test's bytes differ from build 13300582";
 #endif
     return {};
 }
-std::string placeCheck(const discovery::Sampler& s,uint64_t base,uint64_t actor){
+std::string placeCheck(const discovery::Sampler& s,mod::ImageBase base,uint64_t actor){
     uint64_t vt=0,slot=0;
     if(!actor||!s.read(actor,&vt,8)||!pointerLike(vt)||!s.read(vt+SlotActorPlace,&slot,8))return "the actor's vtable is unreadable";
     if(slot!=base+FnActorPlace)return "the actor's placement slot holds another function (a detour is installed?)";
 #ifndef MUTANT_BTPROBE_PINS
-    uint8_t got[sizeof moverclamp::ActorSetBytes]{};
-    if(!mod::codepins::read(s,base+FnActorPlace,got,sizeof got)||std::memcmp(got,moverclamp::ActorSetBytes.data(),sizeof got))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
-    if(!bytesAre(s,base+FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes))return "the entity transform setter 0x22dff80 differs from build 13300582";
+    if(!bytesAre(s,FnActorPlace,moverclamp::ActorSetBytes.data(),moverclamp::ActorSetBytes.size()))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
+    if(!bytesAre(s,FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes))return "the entity transform setter 0x22dff80 differs from build 13300582";
 #endif
     return {};
 }
@@ -420,7 +420,7 @@ void wrapKnowledge(uint64_t k,float dt,uint64_t p3){
 codepatch::Group& pauseSlot(){static codepatch::Group g("btprobe pause");return g;}
 bool safeRead(uint64_t at,void* out,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(at),out,n,&got)&&got==n;}
 }
-std::string installPause(uint64_t base){
+std::string installPause(mod::ImageBase base){
     if(pauseInstalled)return {};
     discovery::Sampler s([](uint64_t a,void* o,size_t n){return safeRead(a,o,n);},base);
     const std::string why=pauseCheck(s,base);if(!why.empty())return why;
@@ -429,7 +429,7 @@ std::string installPause(uint64_t base){
     if(!pauseSlot().apply({codepatch::slot("knowledge update",base+KnowledgeVtable+SlotKnowledgeUpdate,reinterpret_cast<uint64_t>(&wrapKnowledge))},no))return no;
     pauseInstalled=true;return {};
 }
-std::string uninstallPause(uint64_t base){
+std::string uninstallPause(mod::ImageBase base){
     if(!pauseInstalled)return {};
     auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(base+KnowledgeVtable+SlotKnowledgeUpdate);
     const uint64_t now=slot->load(std::memory_order_acquire);
@@ -438,7 +438,7 @@ std::string uninstallPause(uint64_t base){
     knowledgeSkips().set({});pauseInstalled=false;return {};
 }
 Native native(discovery::Sampler& sm){
-    Native n;const uint64_t B=sm.base;
+    Native n;const mod::ImageBase B=sm.base;
     n.setEntity=[B](uint64_t e,const bossapi::Transform* t){reinterpret_cast<void(*)(uint64_t,const bossapi::Transform*)>(B+FnEntityPlace)(e,t);};
     n.setActor=[B](uint64_t a,const bossapi::Transform* t){reinterpret_cast<void(*)(uint64_t,const bossapi::Transform*)>(B+FnActorPlace)(a,t);};
     try{auto aware=mulegoal::nativeAware(sm);n.sleep=aware.sleep;n.wake=aware.wake;}catch(const std::exception& e){n.unavailable=e.what();}
@@ -763,7 +763,7 @@ std::vector<std::string> Probe::frame(const Frame& f){
             if(f.nowMs>=watch_.until){out.push_back(say("watch",true,"finished"));watch_=Watch{};}}}
     return out;
 }
-std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     const auto comps=componentsOf(s,base,entity);if(!comps)return std::nullopt;
     const auto a=animOf(s,entity,*comps);if(!a)return std::nullopt;
     return std::make_pair(a->manager,a->records);

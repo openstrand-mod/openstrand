@@ -37,7 +37,7 @@ using Place=std::array<double,3>;
 // What the order record says beside orders.h's read: its flags and the order number shown to the player.
 struct Facts { uint32_t flags=0; uint16_t number=0; };
 // The records of these missions (the static orders, image+0x7c0aff8 +0x108): flags at +0x30, the resource's number at +0x40.
-std::map<uint64_t,Facts> readFacts(const discovery::Sampler&,uint64_t base,const std::set<uint64_t>& missions);
+std::map<uint64_t,Facts> readFacts(const discovery::Sampler&,mod::ImageBase base,const std::set<uint64_t>& missions);
 std::map<uint64_t,Facts> readFacts(const discovery::Sampler&,const orders::Table&,const std::set<uint64_t>& missions);   // a table already read (orders::Snapshot)
 // Another player as shown here: his relay id, name and place in the core's axes (x, y up, z), like this porter's.
 struct Near { uint64_t id=0; std::string name; Place at{}; };

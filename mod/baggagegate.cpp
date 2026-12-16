@@ -1,4 +1,6 @@
 #include "baggagegate.h"
+#include "codepins.h"
+#include "image.h"
 #include <atomic>
 #include <cstring>
 #include <stdexcept>
@@ -39,7 +41,7 @@ const codepins::Table& pins(){
     };
     return t;
 }
-bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
+bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
     using codepatch::Jump;
     const uint64_t site=base+Check;entry=0;
     std::vector<uint8_t> got(Entry.size());
@@ -74,7 +76,7 @@ bool postsHeld(){return postsHeldNow.load(std::memory_order_relaxed);}
 Counts counts(){return {nChecks.load(),nRefused.load(),nUnread.load(),nOwnMule.load()};}
 #ifdef _WIN32
 namespace {
-discovery::Sampler* reader=nullptr;uint64_t image=0,trampoline=0;
+discovery::Sampler* reader=nullptr;mod::ImageBase image={};uint64_t trampoline=0;
 codepatch::Group group("baggagegate");
 using CheckFn=uint64_t(*)(void*,void*,void*);
 uint64_t hook(void* list,void* dst,void* extra){
@@ -99,8 +101,7 @@ uint64_t hook(void* list,void* dst,void* extra){
 void install(discovery::Sampler& s){
     if(hooked.load())return;
     if(auto why=codepins::check(s,pins());!why.empty())throw std::runtime_error(why);
-    int32_t disp=0;
-    if(!s.read(s.base+ReasonStore+3,&disp,4)||s.base+ReasonStore+7+int64_t(disp)!=s.base+Reason)throw std::runtime_error("baggage check: the reason global is not where it was pinned");
+    if(!codepins::reaches(s,"reason store",ReasonStore,3,7,Reason).empty())throw std::runtime_error("baggage check: the reason global is not where it was pinned");
     reader=&s;image=s.base;
     std::string why;uint64_t entry=0;
     if(!installOn(group,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&hook),entry,why))throw std::runtime_error(why);

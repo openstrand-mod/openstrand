@@ -256,7 +256,7 @@ private:
 };
 
 // ---- Pure detour builder for LoadRva (testable on fake memory without Windows) ----------------------------------------
-bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why);
+bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why);
 
 // ---- The game (Windows; elsewhere these return false or a reason). Game thread unless said. ---------------------------
 // "" when the title load's first bytes are as pinned, else why not.

@@ -23,7 +23,7 @@ constexpr uint64_t ImageSpan=0x10000000;
 uint64_t actorEntity(const discovery::Sampler&,uint64_t actor);
 // The class name of an object by its vtable, as the game's reflection gives it; nothing when the vtable, its getter or
 // the descriptor is outside the image, slot 0 is not the getter, or the name is not an identifier.
-std::optional<std::string> className(const discovery::Sampler&,uint64_t base,uint64_t vtable);
+std::optional<std::string> className(const discovery::Sampler&,mod::ImageBase base,uint64_t vtable);
 
 // The AI of an entity: its first AI component (either class), the AI at +0x50, and three fields of it.
 struct AiState {
@@ -31,5 +31,5 @@ struct AiState {
     std::optional<int32_t> alert,wanted;
     std::optional<uint64_t> target;
 };
-AiState aiState(const discovery::Sampler&,uint64_t base,uint64_t entity);
+AiState aiState(const discovery::Sampler&,mod::ImageBase base,uint64_t entity);
 }

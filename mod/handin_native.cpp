@@ -1,4 +1,5 @@
 #include "handin_gate.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "ui.h"
 #include <mutex>
@@ -9,7 +10,7 @@
 namespace mod::handin::native {
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
 namespace {
-Hook hook;Gate gate;Memory memory;uint64_t base=0,owner=0;DWORD thread=0;
+Hook hook;Gate gate;Memory memory;mod::ImageBase base={};uint64_t owner=0;DWORD thread=0;
 bool bad=false,tracing=false;Decide decide;Log log;std::recursive_mutex lock;
 uint64_t logWindow=0;unsigned logs=0,suppressed=0;int result=-1;
 bool read(uint64_t at,void* out,size_t n){SIZE_T got=0;return at&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),out,n,&got)&&got==n;}

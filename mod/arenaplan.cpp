@@ -1,4 +1,6 @@
 #include "arenaplan.h"
+#include "image.h"
+#include "codepins.h"
 #include <array>
 #include <iomanip>
 #include <sstream>
@@ -20,7 +22,7 @@ std::string hex(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.s
 std::string uuid(const Uuid& v){std::ostringstream o;o<<std::hex<<std::setfill('0');for(auto b:v)o<<std::setw(2)<<unsigned(b);return o.str();}
 bool pin(const discovery::Sampler& s){
     const std::array<uint8_t,16> want={0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2};
-    std::array<uint8_t,16> got{};return read(s,s.base+Lookup,got)&&got==want;
+    return codepins::differs(s,"lookup",Lookup,want.data(),want.size()).empty();
 }
 struct Fact {uint64_t object=0;Uuid key{};};
 bool fact(const discovery::Sampler& s,uint64_t at,Fact& f){
@@ -127,7 +129,7 @@ bool inspect(const discovery::Sampler& s,Boss boss,const Gate& g,const LookupFn&
           "direct request handle/unload unknown; no load or holds taken\n";
     log(out.str());return true;
 }
-LookupFn native(uint64_t base){
+LookupFn native(mod::ImageBase base){
 #ifdef _WIN32
     return [base](uint64_t records,uint64_t id,uint8_t kinds){
         return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+Lookup)(records,id,kinds);};

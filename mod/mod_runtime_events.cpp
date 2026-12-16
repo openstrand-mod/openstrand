@@ -1,5 +1,6 @@
 #include "charlooks.h"
 #include "codepins.h"
+#include "image.h"
 #include "runtime_storystate.h"
 #include "runtime_catchfeed.h"
 #include "runtime_others.h"
@@ -763,8 +764,8 @@ namespace mod_runtime {
         gameTickUs.store(mod::nowUs(),std::memory_order_relaxed);
         if(!repTried&&sampler){repTried=true;
 #ifdef _WIN32
-            static const uint8_t want[17]={0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0x99,0x28,0x02,0x00,0x00};uint8_t got[17]{};
-            if(mod::codepins::read(*sampler,sampler->base+0x237e240,got,17)&&!std::memcmp(got,want,17)){auto f=reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x237e240);repFlush=[f](uint64_t rep){f(rep);};}
+            static const uint8_t want[17]={0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0x99,0x28,0x02,0x00,0x00};
+            if(mod::codepins::differs(*sampler,"rep flush",0x237e240,want,17).empty()){auto f=reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x237e240);repFlush=[f](uint64_t rep){f(rep);};}
 #endif
         }
         // Only what was queued during this tick (the queue was empty when the tick began, or the entity is new to
@@ -783,9 +784,9 @@ namespace mod_runtime {
         unsigned n=mod::guard::skipped.load();
         if(n!=guardNoted){
             for(unsigned i=guardNoted;i<n&&i<8;++i){
-                auto& e=mod::guard::seen[i];uint64_t base=sampler?sampler->base:0;std::ostringstream o;o<<std::hex<<"GUARD hit "<<i<<": target 0x"<<e.target<<" vtable ";
-                if(base&&e.vtable>=base&&e.vtable<base+0x8000000)o<<"ds.exe+0x"<<e.vtable-base;else o<<"0x"<<e.vtable;
-                o<<" callers ds.exe+0x"<<(e.caller>base?e.caller-base:0)<<" ds.exe+0x"<<(e.caller2>base?e.caller2-base:0)<<"\n";note(o.str().c_str());
+                auto& e=mod::guard::seen[i];mod::ImageBase base=sampler?sampler->base:mod::ImageBase{};std::ostringstream o;o<<std::hex<<"GUARD hit "<<i<<": target 0x"<<e.target<<" vtable ";
+                if(base&&e.vtable>=base&&e.vtable<base.address()+0x8000000)o<<"ds.exe+0x"<<e.vtable-base;else o<<"0x"<<e.vtable;
+                o<<" callers ds.exe+0x"<<(e.caller>=base?e.caller-base:0)<<" ds.exe+0x"<<(e.caller2>=base?e.caller2-base:0)<<"\n";note(o.str().c_str());
             }
             guardNoted=n;note(("GUARD a deferred call with a bad function was skipped ("+std::to_string(n)+" so far; "+std::to_string(mod::guard::abandoned.load())+" times the rest of that entity's queue was dropped)\n").c_str());}
         unsigned w=mod::guard::walkLeft.load()+mod::guard::abandoned.load();
@@ -795,8 +796,8 @@ namespace mod_runtime {
         unsigned c=mod::guard::cullSkipped.load();
         if(c!=cullNoted&&(c<16||c-cullNoted>=1000||!cullNoted)){
             cullNoted=c;std::ostringstream o;o<<"GUARD the culling job met a drawable that had left the tree: skipped ("<<c<<" so far, "<<mod::guard::cullRepaired.load()<<" mended)";
-            uint64_t base=sampler?sampler->base:0;
-            for(auto& s:mod::guard::cullSeen)if(uint64_t at=s.object.load())o<<std::hex<<"; object 0x"<<at<<" vtable ds.exe+0x"<<(s.vtable>base?s.vtable-base:0)<<" index 0x"<<s.index<<" flags 0x"<<s.flags<<std::dec<<" x"<<s.hits.load();
+            mod::ImageBase base=sampler?sampler->base:mod::ImageBase{};
+            for(auto& s:mod::guard::cullSeen)if(uint64_t at=s.object.load())o<<std::hex<<"; object 0x"<<at<<" vtable ds.exe+0x"<<(s.vtable>=base?s.vtable-base:0)<<" index 0x"<<s.index<<" flags 0x"<<s.flags<<std::dec<<" x"<<s.hits.load();
             o<<"\n";note(o.str().c_str());}
 #endif
     }

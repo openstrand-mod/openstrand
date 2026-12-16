@@ -1,4 +1,5 @@
 #include "bossmirror_hook.h"
+#include "image.h"
 #include "boss_layout.h"
 #include "codepatch.h"
 #include "codepins.h"
@@ -156,7 +157,7 @@ void resetState(){
 }
 #ifdef _WIN32
 namespace {
-uint64_t image=0;
+mod::ImageBase image={};
 uint8_t* cliffTrampoline=nullptr;uint8_t* higgsTrampoline=nullptr;
 codepatch::Group group("bossmirror");
 constexpr size_t CliffBytes=13,HiggsBytes=15;   // the prologues' whole instructions (no rip-relative byte in either)

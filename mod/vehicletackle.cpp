@@ -1,4 +1,5 @@
 #include "vehicletackle.h"
+#include "image.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -349,7 +350,7 @@ const VehicleLimiter* LimiterTable::find(uint64_t vehicleId) const {
     return it == entries_.end() ? nullptr : &it->second;
 }
 
-VehicleSnapshot readVehicle(const samdamage::Reader& r, uint64_t base, uint64_t entity, uint8_t kind) {
+VehicleSnapshot readVehicle(const samdamage::Reader& r, mod::ImageBase base, uint64_t entity, uint8_t kind) {
     VehicleSnapshot snap;
     if (!r || !base || !entity) return snap;
     const uint64_t wantVt = kind == ds::Motorbike ? base + game::DSVehicleMotorbike::Vtable
@@ -918,7 +919,7 @@ samdamage::Reader liveReader() {
 #endif
 }
 
-bool installSamFilter(uint64_t base, std::string& why) {
+bool installSamFilter(mod::ImageBase base, std::string& why) {
 #ifdef _WIN32
     if (gSamFilterOn.load(std::memory_order_acquire)) return true;
     {

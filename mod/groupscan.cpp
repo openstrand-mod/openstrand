@@ -1,4 +1,5 @@
 #include "bt_layout.h"
+#include "image.h"
 #include "enemy_key.h"
 #include "census.h"
 #include "groupscan.h"
@@ -37,7 +38,7 @@ std::vector<uint32_t> readRevealed(const discovery::Sampler& s,uint64_t entity,u
     }
     return out;
 }
-std::optional<float> readRange(const discovery::Sampler& s,uint64_t base){
+std::optional<float> readRange(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t system=0;float r=0;
     if(!q(s,base+game::DSPlayerSystem::Slot,system)||!system||!s.read(system+ScanRange,&r,4)||!std::isfinite(r)||r<1||r>1000)return std::nullopt;
     return r;
@@ -59,7 +60,7 @@ std::vector<Gazer> readGazers(const census::Census& c){
     }
     return out;
 }
-std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base){return readGazers(census::Census::take(s,base));}
+std::vector<Gazer> readGazers(const discovery::Sampler& s,mod::ImageBase base){return readGazers(census::Census::take(s,base));}
 
 // --- Sending ------------------------------------------------------------------------------------------------------------
 std::optional<Pending> Sender::observe(uint64_t now,const std::optional<uint32_t>& pulse,const std::optional<std::array<double,3>>& here){

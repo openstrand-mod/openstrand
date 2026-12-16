@@ -1,4 +1,5 @@
 #include "own_strand.h"
+#include "image.h"
 #include <cstdio>
 #include <cstring>
 #include <set>
@@ -14,7 +15,7 @@ static std::string text(const discovery::Sampler& s,uint64_t p){
     std::string out(n,'\0');if(!s.read(p,out.data(),n))return {};
     return out;
 }
-std::vector<Structure> readStructures(const discovery::Sampler& s,uint64_t base,uint64_t imageSize,Select select){
+std::vector<Structure> readStructures(const discovery::Sampler& s,mod::ImageBase base,uint64_t imageSize,Select select){
     std::vector<Structure> out;uint64_t manager=0;
     if(!s.read(base+game::DSConstructionPointManager::Slot,&manager,8)||!manager)return out;
     for(auto& r:structures::readTable(s,manager,base,imageSize)){
@@ -27,7 +28,7 @@ std::vector<Structure> readStructures(const discovery::Sampler& s,uint64_t base,
     }
     return out;
 }
-std::vector<Online> readOnline(const discovery::Sampler& s,uint64_t base){
+std::vector<Online> readOnline(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Online> out;uint64_t manager=0,table=0;uint32_t head[2]={};
     if(!s.read(base+OnlineGlobal,&manager,8)||!manager||!s.read(manager+0x1e8,&table,8)||!s.read(manager+0x1f0,head,8)||!table)return out;
     uint32_t capacity=head[1];if(capacity>MaxAreas)return out;

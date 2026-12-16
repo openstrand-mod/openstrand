@@ -1,4 +1,5 @@
 #include "jobs.h"
+#include "image.h"
 #include "../world/json.h"
 #include "../vendor/monocypher/monocypher-ed25519.h"
 #include <algorithm>

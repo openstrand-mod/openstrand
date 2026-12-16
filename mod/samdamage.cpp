@@ -1,4 +1,5 @@
 #include "samdamage.h"
+#include "image.h"
 #include "wrapguard.h"
 #include <atomic>
 #include <cmath>
@@ -45,7 +46,7 @@ void hook(uint64_t sam,uint64_t msg){
                 return;}}}
     original(sam,msg);}
 }
-bool install(uint64_t base,std::string& why){
+bool install(mod::ImageBase base,std::string& why){
     if(in)return true;
     uint64_t entry=0;
     if(!safecopy::install()){why="no fault-safe reads";return false;}

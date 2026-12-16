@@ -1,4 +1,5 @@
 #include "ride.h"
+#include "image.h"
 #include "codepatch.h"
 #include "providers.h"
 #include "gear.h"

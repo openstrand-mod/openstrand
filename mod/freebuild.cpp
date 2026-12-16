@@ -1,4 +1,5 @@
 #include "freebuild.h"
+#include "image.h"
 namespace mod::freebuild {
 const char* label(State s){return s==State::On?"on":s==State::Off?"off":s==State::Differs?"differs":"failed";}
 namespace {
@@ -8,7 +9,7 @@ bool same(uint32_t rva,uint8_t want,uint8_t got){
     return got==want;
 }
 }
-State apply(uint64_t base,bool on,const Read& read,const Write& write){
+State apply(mod::ImageBase base,bool on,const Read& read,const Write& write){
 #ifndef MUTANT_FREEBUILD_NOCHECK
     for(auto& p:Patches){
         std::array<uint8_t,10> now{};if(!read(base+p.rva-4,now.data(),now.size()))return State::Differs;

@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // One detour on our Sam's MsgDamage handler (DSPlayerEntity vtable, function 0x271BC00; from Stranded Together's
 // sam_damage.cpp, same game build). The handler takes (sam, message); the DamageInfo at message+0x20 holds +0x28 the attack
 // reference, +0x40 the context (its +0x68 minus 0x20 is the attacker), +0x78 the amount and +0x80 the hit point (three doubles).
@@ -29,7 +30,7 @@ constexpr unsigned Max=4;
 extern const detour::Spec Site;                       // 0x271BC00, 13 bytes, R11_13
 constexpr uint64_t Handler=0x271BC00,HandlerVtable=game::DSPlayerEntity::Vtable;
 // ---- Windows ------------------------------------------------------------------------------------------------------------------
-bool install(uint64_t base,std::string& why);          // idempotent; false and why when the pin or the patch is refused
+bool install(mod::ImageBase base,std::string& why);          // idempotent; false and why when the pin or the patch is refused
 bool installed();
 bool uninstall(std::string& why);                      // the jump back; the caller waits for wrapguard::drained
 bool observe(Observer);

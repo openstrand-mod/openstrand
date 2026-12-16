@@ -47,12 +47,13 @@ struct NewGameFake {
             {0x3279e0a,0x30125a0,false,"UI globals"},{0x3279e17,0x300e240,false,"input lock"},
             {0x3279e1c,0x2dd4170,false,"profile getter"},{0x3279e31,0x2dcf930,false,"profile set"},
             {0x3279e67,0x2dcdab0,true,"settings save"}};
-        for(const auto& c:sites)if(at==base+c.at){
-            if(n>5)return false;
+        for(const auto& c:sites)if(at>=base+c.at&&at<base+c.at+5){   // any read inside the 5-byte call (codepins reads the rel32 alone)
+            const uint64_t off=at-(base+c.at);
+            if(off+n>5)return false;
             const uint64_t target=c.target+(badTarget&&std::string(c.name)=="profile set"?1:0);
             uint8_t b[5];b[0]=c.tail?0xe9:0xe8;
             const int32_t rel=int32_t(int64_t(target)-int64_t(c.at+5));std::memcpy(b+1,&rel,4);
-            std::memcpy(out,b,n);return true;}
+            std::memcpy(out,b+off,n);return true;}
         if(at==base+mod::game::GameModule::Slot){uint64_t v=titleReady?0:base+0x100;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         if(at==base+mod::titleflow::AppGlobalRva){uint64_t v=titleReady?base+0x3bbd988:0;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         if(at==base+mod::game::UIHub::Slot){if(n>8)return false;std::memcpy(out,&uiHub,n);return true;}

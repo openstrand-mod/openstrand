@@ -104,7 +104,7 @@ struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;};
 constexpr uint64_t KeyEntryCtor=0x3288ed0,KeyEntryUpdate=0x3297040,KeyPairRelease=0x3289c40;
 constexpr uint64_t KeyHelpVtable=0x3e9d108,KeyCodeVtable=0x3e9c410,InputIconVtable=0x3e9c2c8;
 extern const std::array<RowPin,10> RenderPins;
-std::string checkRowRenderer(const discovery::Sampler&,uint64_t base);
+std::string checkRowRenderer(const discovery::Sampler&,mod::ImageBase base);
 struct RowRenderNative {
     std::function<void(uint64_t,const RowText&)> text;
     std::function<void(uint64_t,uint64_t)> nativeText; // element, address of native WString handle
@@ -118,8 +118,8 @@ struct RowRenderNative {
 // Cleanup re-reads the item's image pointer, exact types, resource and UUID; it never writes through a stale pointer.
 class RowGlyphs {
 public:
-    void restore(const discovery::Sampler&,uint64_t base,const RowRenderNative&);
-    std::string step(const discovery::Sampler&,uint64_t base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);
+    void restore(const discovery::Sampler&,mod::ImageBase base,const RowRenderNative&);
+    std::string step(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);
     std::vector<std::string> reports(){auto out=std::move(lines_);lines_.clear();return out;}
 private:
     struct Saved {uint64_t logic=0,image=0,resource=0,offset=0;std::array<uint8_t,16> uuid{};Fade fade{};};
@@ -138,8 +138,8 @@ public:
     ExtraKeycap()=default;
     ExtraKeycap(const ExtraKeycap&)=delete;
     ExtraKeycap& operator=(const ExtraKeycap&)=delete;
-    uint64_t step(const discovery::Sampler&,uint64_t base,uint64_t world,const KeycapNative&);
-    void sync(const discovery::Sampler&,uint64_t base,uint64_t world,const KeycapNative&);
+    uint64_t step(const discovery::Sampler&,mod::ImageBase base,uint64_t world,const KeycapNative&);
+    void sync(const discovery::Sampler&,mod::ImageBase base,uint64_t world,const KeycapNative&);
     void applied(){if(!applied_){report("applied: owned H texture on action row glyph");applied_=true;}}
     void reset(const KeycapNative&); // callback serialized; also before DLL unload
     std::vector<std::string> reports(){auto out=std::move(lines_);lines_.clear();return out;}
@@ -153,17 +153,17 @@ std::array<uint32_t,4> keyboardBinding(uint32_t key);
 class KeycapReport {
 public:
     void again(){logged_=false;}
-    std::vector<std::string> step(const discovery::Sampler&,uint64_t base);
+    std::vector<std::string> step(const discovery::Sampler&,mod::ImageBase base);
 private:
     bool logged_=false;
 };
 // Called only after the original renderer update, using fresh pointers; never retains game object pointers.
-std::string renderRow(const discovery::Sampler&,uint64_t base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);
+std::string renderRow(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);
 struct RowNative;
 // Complete a callback's overrides. Strict requests roll back the pair on any refusal, then refresh native items.
-std::string renderPair(const discovery::Sampler&,uint64_t base,uint64_t logic,const RowRequest&,const RowPicture&,
+std::string renderPair(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,const RowRequest&,const RowPicture&,
                        const RowRenderNative&,RowGlyphs&,const RowNative&,const std::function<void()>& refresh);
-std::vector<std::string> rowElements(const discovery::Sampler&,uint64_t base,uint64_t logic);
+std::vector<std::string> rowElements(const discovery::Sampler&,mod::ImageBase base,uint64_t logic);
 // The game's row helpers, injected so the tests run game-free.
 struct RowNative {
     std::function<void(uint64_t A,int i,const Header&)> add;
@@ -174,24 +174,24 @@ struct RowNative {
 // The hook's state, touched only by the thread that runs the producer: once per producer call (after it) with the pad operator P.
 class RowShow {
 public:
-    void step(const discovery::Sampler&,uint64_t base,uint64_t P,const RowRequest&,const RowPicture&,const RowNative&,RowBoard& out);
+    void step(const discovery::Sampler&,mod::ImageBase base,uint64_t P,const RowRequest&,const RowPicture&,const RowNative&,RowBoard& out);
     bool showing() const {return showing_;}
     int row() const {return index_;}
 private:
     bool showing_=false;int index_=-1;const char* refused_=nullptr;uint32_t actionFor_=0xffffffffu,actionGen_=0,action_=0;uint64_t actionP_=0;bool actionOk_=false;
 };
 // The pinned bytes of the call site, the stub padding (free or already the mod's), the producer and the six helpers; "" or why not.
-std::string checkRowSite(const discovery::Sampler&,uint64_t base);
+std::string checkRowSite(const discovery::Sampler&,mod::ImageBase base);
 // What `row dump` prints.
-std::vector<std::string> rowDumpLines(const discovery::Sampler&,uint64_t base);
+std::vector<std::string> rowDumpLines(const discovery::Sampler&,mod::ImageBase base);
 // The hook's installation, injected (Windows: the call site rewritten to the mod's function).
 struct RowHook {std::function<std::string(RowBoard&)> install;std::function<void()> uninstall;std::string unavailable;};
 RowHook rowHook(const discovery::Sampler&);   // throws off Windows
 // Install as one transaction (one codepatch::Group): a write refusal puts back the sites and padding written before it
 // and returns its reason.
-std::string patchHooks(const discovery::Sampler&,uint64_t base,uint64_t producer,uint64_t renderer,codepatch::Group&);
+std::string patchHooks(const discovery::Sampler&,mod::ImageBase base,uint64_t producer,uint64_t renderer,codepatch::Group&);
 std::vector<std::string> rowShutdown();         // restores hooks/opacity and returns cleanup reports for the caller's log
 constexpr double RowRemindS=60;
 // Read-only player-controller/state/action chain, with exact vtables. Unknown returns SourceNone.
-uint8_t inputSource(const discovery::Sampler&,uint64_t base,uint64_t porter);
+uint8_t inputSource(const discovery::Sampler&,mod::ImageBase base,uint64_t porter);
 }

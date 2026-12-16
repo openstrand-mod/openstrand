@@ -1,4 +1,6 @@
 #include "patrolpath.h"
+#include "codepins.h"
+#include "image.h"
 #include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
@@ -36,7 +38,7 @@ bool validType(PathType t) {
 // Ok: add/remove act at once. Busy: the registry defers adds and removes now (try again later). Gone: no registry,
 // another object, unreadable or tearing down (its objects go with it: never call into it).
 enum class Registry { Ok, Busy, Gone };
-Registry registryState(const discovery::Sampler& s, uint64_t base, uint64_t W, std::string& why) {
+Registry registryState(const discovery::Sampler& s, mod::ImageBase base, uint64_t W, std::string& why) {
     if (!W) { why = "world object registry W is null"; return Registry::Gone; }
     uint64_t vt = 0;
     if (!rd(s, W, vt) || vt != base + WorldRegistryVtable) {
@@ -152,8 +154,7 @@ Api native(const discovery::Sampler& s) {
     throw std::runtime_error("native patrol path registration needs the game (Windows)");
 #else
     auto checkBytes = [&](uint64_t rva, const std::array<uint8_t, 16>& want) {
-        std::array<uint8_t, 16> got{};
-        if (!s.readStrict(s.base + rva, got.data(), got.size()) || got != want)
+        if (!codepins::differs(s, "patrol path", rva, want.data(), want.size()).empty())
             throw std::runtime_error("pinned code differs at " + hex(rva));
     };
     for (const auto& p : pins()) checkBytes(p.rva, p.bytes);
@@ -170,12 +171,12 @@ Api native(const discovery::Sampler& s) {
     checkPtr(NodeVtable + 0x08, NodeDelDtor, "DSPatrolPathNode dtor");
     checkPtr(MsgSetPatrolPathVtable + 0x00, MsgSetPatrolGetRtti, "MsgDSSetPatrolPath GetRTTI");
     {
-        std::array<uint8_t, 11> msgDtorGot{}, msgDtorWant{{0x48,0x8d,0x05,0xa9,0x62,0x19,0x02,0x48,0x89,0x01,0xc3}};
-        if (!s.readStrict(s.base + MsgDtor, msgDtorGot.data(), msgDtorGot.size()) || msgDtorGot != msgDtorWant)
+        static const uint8_t msgDtorWant[11] = {0x48,0x8d,0x05,0xa9,0x62,0x19,0x02,0x48,0x89,0x01,0xc3};
+        if (!codepins::differs(s, "MsgDtor", MsgDtor, msgDtorWant, sizeof msgDtorWant).empty())
             throw std::runtime_error("pinned code differs at 0x19f0360 (MsgDtor)");
     }
 
-    const uint64_t B = s.base;
+    const mod::ImageBase B = s.base;
     Api a;
     a.alloc = [B](uint64_t size) -> uint64_t {
         return reinterpret_cast<uint64_t>(reinterpret_cast<void*(*)(uint64_t)>(B + GameAlloc)(size));
@@ -238,7 +239,7 @@ Api native(const discovery::Sampler& s) {
 #endif
 }
 
-MemberPatrol readMemberPatrol(const discovery::Sampler& s, uint64_t base, uint64_t actor) {
+MemberPatrol readMemberPatrol(const discovery::Sampler& s, mod::ImageBase base, uint64_t actor) {
     MemberPatrol out;
     if (!actor) return out;
     uint64_t actorPath = 0;
@@ -293,7 +294,7 @@ MemberPatrol readMemberPatrol(const discovery::Sampler& s, uint64_t base, uint64
     return out;
 }
 
-std::optional<int64_t> countRegisteredPaths(const discovery::Sampler& s, uint64_t base) {
+std::optional<int64_t> countRegisteredPaths(const discovery::Sampler& s, mod::ImageBase base) {
     uint64_t W = 0, vt = 0;
     if (!rd(s, base + WorldRegistrySlot, W) || !W || !rd(s, W, vt) || vt != base + WorldRegistryVtable)
         return std::nullopt;
@@ -458,7 +459,7 @@ bool Store::world(uint64_t W, uint64_t M, uint64_t porter, bool loaded, const Lo
     return false;
 }
 
-uint64_t Store::create(const discovery::Sampler& s, uint64_t base, uint32_t groupKey, const Spec& spec,
+uint64_t Store::create(const discovery::Sampler& s, mod::ImageBase base, uint32_t groupKey, const Spec& spec,
                        const Gate& gate, const Api& api, const Log& log, std::string& why) {
     auto refuse = [&](const std::string& reason) -> uint64_t {
         why = reason;
@@ -656,7 +657,7 @@ bool Store::detachGroup(const discovery::Sampler& s, uint32_t groupKey, const Ga
     return allClear;
 }
 
-bool Store::teardownGroup(const discovery::Sampler& s, uint64_t base, uint32_t groupKey, const Gate& gate,
+bool Store::teardownGroup(const discovery::Sampler& s, mod::ImageBase base, uint32_t groupKey, const Gate& gate,
                           const Api& api, const Log& log) {
     fallbacks_.erase(groupKey);
     auto it = paths_.find(groupKey);

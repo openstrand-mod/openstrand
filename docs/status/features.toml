@@ -2514,6 +2514,19 @@ record = "docs/VERIFICATION.md#alpha-for-outside-testers"
 next = "none"
 
 [[feature]]
+id = "epic-store"
+name = "The Epic Games Store copy of the game"
+pillar = "foundation"
+area = "tools"
+status = "Experimental"
+verified = "2026-12-16"
+record = "docs/verification/tools.md#epic-games-store-copy"
+next = "live-test"
+task = "An Epic player on their own PC joins a Steam host (and hosts one), plays a shared story save across the two stores; map the rescue pull and the double's construction request for the Epic build."
+test = "Setup: a Steam player and an Epic Games Store player on different PCs, each with OpenStrand installed. Do: the Steam player hosts, the Epic player uses Join a friend; then swap who hosts. Expect: both see each other move with name tags, cargo hand-over works, and the Epic player's mod log says `GAME build epic` and `ACHIEVEMENTS guard ON (Epic)`; press F2 at any problem and send diagnostics."
+needs = "two-pcs"
+
+[[feature]]
 id = "test-saves"
 name = "Test saves, signed for the player's account"
 pillar = "foundation"
@@ -2592,7 +2605,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op"
 next = "live-test"
 task = "Copy a player's ordinary Steam saves into co-op from the launcher and load the copied checkpoint in the game (game-free tests only so far)."
-test = "Setup: a PC with ordinary Death Stranding saves. Do: in the launcher **Saves**, **Copy my Steam saves into co-op**; then **Play solo** and **Continue** in the game. Expect: the newest ordinary checkpoint loads in co-op; co-op saves that were there before are in the backups folder; the ordinary saves are unchanged."
+test = "Setup: a PC with ordinary Death Stranding saves. Do: in the launcher **Saves**, **Copy my saves into co-op**; then **Play solo** and **Continue** in the game. Expect: the newest ordinary checkpoint loads in co-op; co-op saves that were there before are in the backups folder; the ordinary saves are unchanged."
 needs = "game"
 
 [[feature]]

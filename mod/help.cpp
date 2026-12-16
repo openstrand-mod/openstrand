@@ -1,4 +1,5 @@
 #include "help.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #include <array>

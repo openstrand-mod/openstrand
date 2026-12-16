@@ -1,4 +1,5 @@
 #include "ziplines.h"
+#include "image.h"
 #include "codepins.h"
 #include "own_strand.h"
 #include <algorithm>
@@ -13,7 +14,7 @@ bool standing(const Zip& z){
 #endif
     return !z.removing;
 }
-std::vector<Zip> read(const discovery::Sampler& s,uint64_t base,uint64_t imageSize){
+std::vector<Zip> read(const discovery::Sampler& s,mod::ImageBase base,uint64_t imageSize){
     std::vector<Zip> out;
     own_strand::Select only;only.record=[](const structures::Record& r){return r.type>=FirstType&&r.type<=LastType;};
     for(auto& x:own_strand::readStructures(s,base,imageSize,only)){
@@ -158,9 +159,7 @@ Api nativeApi(const discovery::Sampler& s){
     static codepins::Once checked;checked.require(s,code,"zipline link routine differs");
     // The same routines are the ones the zipline's own link (0x2ce5520) and unlink (0x2ce57f0) call, at these sites.
     static const uint64_t calls[][2]={{0x2ce55fa,0x191c790},{0x2ce560b,0x1b54bd0},{0x2ce5615,0x191c810},{0x2ce58c6,0x191c810},{0x2ce58ec,0x1b3e9d0}};
-    for(auto& c:calls){uint8_t b[5]{};int32_t rel=0;
-        if(!s.read(s.base+c[0],b,5)||b[0]!=0xe8)throw std::runtime_error("zipline link call differs");
-        std::memcpy(&rel,b+1,4);if(s.base+c[0]+5+int64_t(rel)!=s.base+c[1])throw std::runtime_error("zipline link call differs");}
+    for(auto& c:calls)if(!codepins::direct(s,"zipline link call",c[0],0xe8,c[1]).empty())throw std::runtime_error("zipline link call differs");
     uint64_t slots[3]{};
     if(!s.read(s.base+ObjectClass,slots,sizeof slots)||slots[2]!=s.base+0x2ce5520)throw std::runtime_error("zipline class differs");
     struct Weak { uint64_t target,prev,next; };
@@ -168,7 +167,7 @@ Api nativeApi(const discovery::Sampler& s){
     auto drop=reinterpret_cast<void(*)(Weak*)>(s.base+0x191c810);
     auto append=reinterpret_cast<void(*)(void*,Weak*)>(s.base+0x1b54bd0);
     auto move=reinterpret_cast<void(*)(Weak*,Weak*,int32_t)>(s.base+0x1b3e9d0);
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     // Both ends are ziplines (their two class pointers), and the list is the shape the game keeps.
     auto zipline=[base](uint64_t record){
         if(!record||record<0x10000)return false;

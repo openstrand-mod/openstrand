@@ -1,4 +1,5 @@
 #include "environment.h"
+#include "image.h"
 #include "../common/hash.h"
 #include <algorithm>
 #include <cmath>

@@ -309,7 +309,7 @@ struct VehicleSnapshot {
     bool slotMuleNonZero = false;
     bool slotPlayerNonZero = false;
 };
-VehicleSnapshot readVehicle(const samdamage::Reader&, uint64_t base, uint64_t entity, uint8_t kind);
+VehicleSnapshot readVehicle(const samdamage::Reader&, mod::ImageBase base, uint64_t entity, uint8_t kind);
 
 struct TrackedVehicle {
     uint64_t vehicleId = 0;
@@ -486,7 +486,7 @@ bool nativeAcceptanceProven();
 // ---- Runtime bridge (shared by game-thread tick and Windows samdamage filter) ----
 double clockMs();
 samdamage::Reader liveReader();
-bool installSamFilter(uint64_t base, std::string& why);
+bool installSamFilter(mod::ImageBase base, std::string& why);
 bool samFilterInstalled();
 void resetBridge();
 bool bridgeSetWorld(uint64_t porterEntity, bool online, double nowMs);

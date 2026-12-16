@@ -2,6 +2,7 @@
 #define POSEHOOK_TEST 1
 #endif
 #include "posehook.h"
+#include "image.h"
 #include "wrapguard.h"
 #include <cstring>
 #include <map>
@@ -154,14 +155,14 @@ void wrap(uint64_t object,uint64_t message){
 bool safe(uint64_t at,void* out,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(at),out,n,&got)&&got==n;}
 struct Lock {   // the entity's, as the dispatcher takes it
     CRITICAL_SECTION* c=nullptr;bool ok=true;
-    Lock(uint64_t base,uint64_t entity){uint8_t none=0;if(!safe(base+NoLocks,&none,1)){ok=false;return;}
+    Lock(mod::ImageBase base,uint64_t entity){uint8_t none=0;if(!safe(base+NoLocks,&none,1)){ok=false;return;}
         if(none)return;
         c=reinterpret_cast<CRITICAL_SECTION*>(entity+MessagingLock);if(!TryEnterCriticalSection(c)){c=nullptr;ok=false;}}
     ~Lock(){if(c)LeaveCriticalSection(c);}
 };
 }
 #endif
-size_t attach(uint64_t base,uint64_t entity,std::string& why){
+size_t attach(mod::ImageBase base,uint64_t entity,std::string& why){
 #ifndef _WIN32
     (void)base;(void)entity;why="Windows only";return 0;
 #else
@@ -173,7 +174,7 @@ size_t attach(uint64_t base,uint64_t entity,std::string& why){
     const uint64_t mine=reinterpret_cast<uint64_t>(&wrap);size_t n=0;
     for(const auto& h:hs){
         if(h.fn==mine){if(const auto o=originals().find(h.object);o.fn){if(o.entity!=entity)originals().put(h.object,entity,o.fn);objects_[entity].insert(h.object);++n;continue;}why="a wrapped handler without its original";continue;}
-        if(h.fn<base||h.fn>=base+0x8000000){why="a pose handler outside the image";continue;}
+        if(h.fn<base||h.fn>=base.address()+0x8000000){why="a pose handler outside the image";continue;}
         if(!originals().put(h.object,entity,h.fn)){why="the table of originals is full";continue;}
         reinterpret_cast<std::atomic<uint64_t>*>(h.at+8)->store(mine,std::memory_order_release);
         objects_[entity].insert(h.object);++n;}
@@ -181,7 +182,7 @@ size_t attach(uint64_t base,uint64_t entity,std::string& why){
     return n;
 #endif
 }
-bool detach(uint64_t base,uint64_t entity,bool alive,uint32_t nowMs){
+bool detach(mod::ImageBase base,uint64_t entity,bool alive,uint32_t nowMs){
     bool restored=true;
 #ifdef _WIN32
     if(alive){uint16_t id=0;const uint64_t mine=reinterpret_cast<uint64_t>(&wrap);

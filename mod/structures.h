@@ -29,7 +29,7 @@ constexpr unsigned MaxRecords=640;   // the window travel.h copies (readTable re
 constexpr size_t RecordBytes=0x580;  // read of each record: the fields below and the per-kind data
 // Every record in the pool, from the top slot down to the lowest slot the manager's object list uses (the whole pool
 // when the list cannot be read) in one guarded copy (the image range is [base, base+imageSize)).
-std::vector<Record> readTable(const discovery::Sampler&,uint64_t manager,uint64_t base,uint64_t imageSize);
+std::vector<Record> readTable(const discovery::Sampler&,uint64_t manager,mod::ImageBase base,uint64_t imageSize);
 // The per-kind data a record's object holds, as its class takes it from a request (the classes' vtable +0x50): a rope's
 // length (+0x560) and direction (+0x540); a bridge's (+0x528), chiral bridge's (+0x590) or jump stand's (+0x580) angle.
 // `record` is the record's first bytes (record = object + 0x18); nothing for other kinds or too few bytes.

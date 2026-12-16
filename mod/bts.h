@@ -30,7 +30,7 @@ uint64_t key(const std::array<uint8_t,16>& uuid);
 // +0x1b4). dynamicToo: those without one too (made by the mod or for the moment; uuid all zero). The census form reads
 // nothing the census has read already (census.h).
 std::vector<Gazer> readGazers(const census::Census&,bool dynamicToo=false);
-std::vector<Gazer> readGazers(const discovery::Sampler&,uint64_t base,bool dynamicToo=false);
+std::vector<Gazer> readGazers(const discovery::Sampler&,mod::ImageBase base,bool dynamicToo=false);
 class GazerSync {
 public:
     // Gazers seen alive at the last look and destroyed now (the first look learns).
@@ -77,7 +77,7 @@ private:
 };
 // The catcher manager (image+0x7bee060): fights running now and the spheres cleared so far.
 struct Fights { bool readable=false; int32_t active=0,cleared=0; };
-Fights readFights(const discovery::Sampler&,uint64_t base);
+Fights readFights(const discovery::Sampler&,mod::ImageBase base);
 // One catcher of the running fight: its life in percent of its full life (the unit the game keeps, so it compares
 // across difficulties) and where that number lives (the catcher component's life, +0x13c).
 // `id`: the fight record's actor id (+0x20), this game's own (the ids differ between games): it stays while the catcher
@@ -88,7 +88,7 @@ struct Catcher { uint64_t life=0; float percent=0; uint8_t type=0; uint32_t id=0
 // territory and type before it in record order. Below 2^52. A territory not read is all zero: then the type and `nth`.
 uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t nth);
 // The running fight's catchers that have a body, in the manager's record order.
-std::vector<Catcher> readCatchers(const discovery::Sampler&,uint64_t base);
+std::vector<Catcher> readCatchers(const discovery::Sampler&,mod::ImageBase base);
 // One health bar for both players' catchers: what a player takes off its own is taken off the partner's. Catchers
 // are matched by key, never by their place in the list: a record not read for one look moves nothing.
 class HealthSync {

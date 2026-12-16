@@ -1,4 +1,5 @@
 #include "worldlab.h"
+#include "image.h"
 #include "../common/hash.h"
 #include "recprobe.h"
 #include "worldgen.h"
@@ -264,7 +265,7 @@ void census(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const C
 
 // ---- generators ----
 void generators(const discovery::Sampler& s,uint64_t cargoManager,uint64_t cargoVtable,const Command& c,const Log& log){
-    const uint64_t base=s.base;uint64_t mgr=0,slots=0,array=0;int32_t count=0;
+    const mod::ImageBase base=s.base;uint64_t mgr=0,slots=0,array=0;int32_t count=0;
     if(!s.read(base+GeneratorManagerRva,&mgr,8)||!mgr||mgr>=UserLimit){log("WCARGO row=end gen unavailable: generator manager unreadable\n");return;}
     if(!s.read(mgr+0x50,&count,4)||count<0||unsigned(count)>MaxSlots){log("WCARGO row=end gen unavailable: slot count unreadable or out of range\n");return;}
     if(!s.read(mgr+0x58,&slots,8)||(count&&(!slots||slots>=UserLimit||slots>UINT64_MAX-uint64_t(count)*0x20))){log("WCARGO row=end gen unavailable: slot table unreadable\n");return;}

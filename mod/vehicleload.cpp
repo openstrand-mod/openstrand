@@ -1,4 +1,6 @@
 #include "vehicleload.h"
+#include "codepins.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "nametag.h"
 #include "gamelayout.h"
@@ -68,7 +70,7 @@ std::optional<Carrier> own(Dest dest,const std::array<double,3>& place,const std
         if(!best||d<bestD){best=c;bestD=d;}}
     return best;
 }
-std::vector<Carrier> readCarriers(const discovery::Sampler& s,uint64_t base){
+std::vector<Carrier> readCarriers(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Carrier> out;uint64_t manager=0,array=0;int32_t count=0;
     if(!s.read(base+game::DSBaggage2Manager::Slot,&manager,8)||!manager||!s.read(manager+game::DSBaggage2Manager::CarrierCount,&count,4)||!s.read(manager+game::DSBaggage2Manager::Carriers,&array,8))return out;
     if(count<=0||unsigned(count)>MaxCarriers||!array)return out;
@@ -142,13 +144,12 @@ Request request(uint32_t index,uint32_t carrier,uint8_t slot){
 #ifdef _WIN32
 Native nativeLoad(discovery::Sampler& s){
     auto same=[&](uint64_t rva,std::initializer_list<uint8_t> want,const char* what){
-        std::vector<uint8_t> got(want.size());
-        if(!s.read(s.base+rva,got.data(),got.size())||!std::equal(got.begin(),got.end(),want.begin()))throw std::runtime_error(std::string(what)+" differs from the pinned build");};
+        if(!codepins::differs(s,what,rva,want.begin(),want.size()).empty())throw std::runtime_error(std::string(what)+" differs from the pinned build");};
     same(0x2c2a9c0,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x83,0xec,0x20,0x4c,0x8b,0x41,0x08,0x48,0x8b},"the cargo queue's append");
     same(0x2cd22c0,{0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05},"the cargo slot's fit test");
     same(0x1a03f20,{0x48,0xff,0x25,0x01,0x66,0x13,0x02},"the cargo lock's enter");
     same(0x1943a30,{0x48,0xff,0x25,0x01,0x6b,0x1f,0x02},"the cargo lock's leave");
-    const uint64_t base=s.base;Native n;
+    const mod::ImageBase base=s.base;Native n;
     n.fits=[base](uint64_t record,uint64_t slot){
         using Lock=void(*)(uint64_t);using Fits=bool(*)(uint64_t,uint64_t);
         reinterpret_cast<Lock>(base+0x1a03f20)(base+0x7bf49e8);

@@ -1,4 +1,5 @@
 #include "arenaload.h"
+#include "image.h"
 #include "census.h"
 #include "codepins.h"
 #include <algorithm>
@@ -788,7 +789,7 @@ bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
     if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+kindName(state.kind)+": arenaunload refused: "+why+"; nothing written\n");return false;}
     return unloadStream(s,g,api,state,log);
 }
-Api native(uint64_t base){
+Api native(mod::ImageBase base){
     Api api;api.lookup=arenaplan::native(base);
 #ifdef _WIN32
     api.force=[base](uint64_t scene,uint8_t state){reinterpret_cast<void(*)(uint64_t,uint8_t)>(base+ForceFn)(scene,state);};

@@ -1,4 +1,5 @@
 #include "shotsync.h"
+#include "image.h"
 #include "wrapguard.h"
 #include <atomic>
 #include <chrono>
@@ -46,7 +47,7 @@ uint64_t regFind(const Reader& r,uint64_t reg,uint64_t cnt,uint64_t lst,uint8_t 
         if(e&&rd(r,e+EntryKey,k)&&k==id)return e;}
     return 0;}
 }
-uint64_t registryOf(const Reader& r,uint64_t base){return q(r,base+RvaRegGlobal);}
+uint64_t registryOf(const Reader& r,mod::ImageBase base){return q(r,base+RvaRegGlobal);}
 uint64_t dummyOf(const Reader& r,uint64_t reg){const uint64_t d=reg?q(r,reg+RegDummy):0;return d?d-RefDelta:0;}
 bool category(const Reader& r,uint64_t reg,uint8_t cat,uint16_t& a38,uint16_t& a3A){
     a38=a3A=0;
@@ -74,7 +75,7 @@ int ownedBySam(const Reader& r,uint64_t owner,uint64_t sam){
     if(inst>userEnd-OwnerSam-sizeof(uint64_t))return 0;
 #endif
     return inst&&q(r,inst+OwnerSam)==sam?3:0;}
-void currentWeapon(const Reader& r,uint64_t base,uint64_t sam,uint8_t& weapon,uint8_t& mag){
+void currentWeapon(const Reader& r,mod::ImageBase base,uint64_t sam,uint8_t& weapon,uint8_t& mag){
     weapon=mag=0;
     if(!sam||q(r,sam)!=base+RvaPlayerVtable)return;
     const uint64_t inv=q(r,sam+PlayerInventory);
@@ -214,7 +215,7 @@ using FnHitProc=void(*)(uint64_t,uint64_t,float);
 using FnBt=uint64_t(*)(uint64_t,uint64_t,uint8_t,uint32_t,uint16_t);
 FnEnqueue oEnqueue=nullptr;FnBullet oA=nullptr,oB=nullptr;FnHitProc oHit=nullptr;FnBt oBt=nullptr;
 codepatch::Group group("shotsync");
-bool gIn=false;uint64_t imageBase=0;
+bool gIn=false;mod::ImageBase imageBase={};
 std::atomic<uint64_t> gDummy{0},gSam{0},gReg{0};std::atomic<bool> gCapture{false},gCanReplay{false};std::atomic<double> gLastReplay{-1e18};
 std::mutex setLock;shotrules::ReplaySet* gSet=nullptr;
 std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
@@ -340,7 +341,7 @@ void setHostile(bool on,const hostiledmg::Facts& f){
 float takePendingBlood(){std::lock_guard<std::mutex> b(samLock);const float v=gPendingBlood;gPendingBlood=0;return v;}
 void setAim(const AimView& v){std::lock_guard<std::mutex> l(aimLock);gAim=v;}
 std::vector<AimLine> takeAimLines(){std::lock_guard<std::mutex> l(aimLock);std::vector<AimLine> out;out.swap(gAimLines);return out;}
-void tick(uint64_t base,uint64_t samEntity){
+void tick(mod::ImageBase base,uint64_t samEntity){
     gSam.store(samEntity,std::memory_order_relaxed);
     const uint64_t reg=registryOf(readSafe,base),d=reg?dummyOf(readSafe,reg):0;
     gReg.store(reg,std::memory_order_relaxed);

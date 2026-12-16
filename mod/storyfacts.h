@@ -203,14 +203,14 @@ constexpr uint64_t IntGet=0x1afc710,IntSet=0x1afce50;
 constexpr uint64_t BoolFactCtor=0x1af89c0,EmptyString=0x4562cb0;
 constexpr size_t StandInBytes=0x38,StandInRefsAt=0x18,StandInNameAt=0x20,StandInPersistentAt=0x28;constexpr uint32_t StandInRefMask=0x3fffff,StandInRefs=0x200000;
 using StandIn=std::array<uint8_t,StandInBytes>;
-StandIn standIn(uint64_t imageBase,const Info&);
+StandIn standIn(mod::ImageBase imageBase,const Info&);
 // An IntegerFact of the mod's own, for an integer fact no loaded network hands us (cutfollow.h's transition integers). Same
 // layout as the BooleanFact one (the constructor 0x1af7c80, pinned, differs only in its vtable and a 4-byte DefaultValue at
 // +0x30); the int setter 0x1afce50 reads its GUID, Persistent and DefaultValue and notifies through its vtable +0x98 (0x1af5a00).
 // guidStandIn is either kind by its GUID alone (integer: the IntegerFact layout, else the BooleanFact one).
 constexpr uint64_t IntFactCtor=0x1af7c80,IntFactVtable=0x3bb97e0;
-StandIn intStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent);
-StandIn guidStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent,bool integer);
+StandIn intStandIn(mod::ImageBase imageBase,const uint8_t guid16[16],bool persistent);
+StandIn guidStandIn(mod::ImageBase imageBase,const uint8_t guid16[16],bool persistent,bool integer);
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
 struct Api {

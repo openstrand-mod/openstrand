@@ -1,4 +1,5 @@
 #include "nametag.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #include <algorithm>

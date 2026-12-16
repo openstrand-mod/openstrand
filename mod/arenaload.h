@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Boss arenas in the open world without a replay, pinned build 13300582 (lab; UNVERIFIED live).
 // See game_offsets.md, "Arena scenes: the scene tree, and loading one where the player is".
 //
@@ -140,7 +141,7 @@ bool scene(const discovery::Sampler&,const Command&,const Gate&,const Api&,const
 bool load(const discovery::Sampler&,const Command&,const Gate&,const Api&,State&,const Log&);
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 bool unload(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
-Api native(uint64_t base);   // the callers above check each prologue before a call
+Api native(mod::ImageBase base);   // the callers above check each prologue before a call
 // Shared with humanload.h: the pinned streaming manager (0 with the reason), a collection's object list, an engine
 // C string, one line for a streaming reference (handle, entry, flags, object, Location, UUID), the registered scenes.
 uint64_t streamingManager(const discovery::Sampler&,std::string& why);

@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "orders.h"
 #include "ordergate.h"
 #include <algorithm>
@@ -11,7 +12,7 @@
 #include <windows.h>
 #endif
 namespace mod::orders {
-std::vector<Order> readOrders(const discovery::Sampler& s,uint64_t base,std::map<uint64_t,uint8_t>& details){return readOrders(s,readTable(s,base),details);}
+std::vector<Order> readOrders(const discovery::Sampler& s,mod::ImageBase base,std::map<uint64_t,uint8_t>& details){return readOrders(s,readTable(s,base),details);}
 std::vector<Order> readOrders(const discovery::Sampler& s,const Table& t,std::map<uint64_t,uint8_t>& details){
     std::vector<Order> out;if(!t.ok)return out;
     for(int32_t i=0;i<t.count;++i){
@@ -25,7 +26,7 @@ std::vector<Order> readOrders(const discovery::Sampler& s,const Table& t,std::ma
     }
     return out;
 }
-std::vector<Unit> readUnits(const discovery::Sampler& s,uint64_t base){
+std::vector<Unit> readUnits(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Unit> out;uint64_t system=0,table=0,rows=0;uint32_t capacity=0;
     if(!s.read(base+game::DSMissionSystem::Slot,&system,8)||!system||!s.read(system+0x18,&table,8)||!table||!s.read(table+8,&rows,8)||!rows||!s.read(table+0x14,&capacity,4)||!capacity||capacity>65536)return out;
     std::vector<uint8_t> blob(size_t(capacity)*0x38);
@@ -83,8 +84,8 @@ std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
     const Site sites[]={{0x33b80a0,{0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45}},
                         {0x33b82d0,{0x40,0x53,0x55,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x40,0x45,0x0f,0xb6}},
                         {0x33b75e0,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0xf1,0x48,0x85,0xd2}}};
-    for(auto& site:sites){uint8_t got[16]{};if(!mod::codepins::read(s,s.base+site.rva,got,16)||std::memcmp(got,site.bytes,16))throw std::runtime_error("order request function differs");}
-    const uint64_t base=s.base;auto* sp=&s;
+    for(auto& site:sites){if(!mod::codepins::differs(s,"order request",site.rva,site.bytes,16).empty())throw std::runtime_error("order request function differs");}
+    const mod::ImageBase base=s.base;auto* sp=&s;
     return [base,sp](uint64_t id,uint8_t what)->bool{
         uint64_t system=0;if(!sp->read(base+game::DSMissionSystem::Slot,&system,8)||!system||!id)return false;
         auto* sys=reinterpret_cast<void*>(system);
@@ -103,7 +104,7 @@ bool goalSiteOk(const discovery::Sampler& s){
 #ifdef MUTANT_ORDER_GOAL_BYTES
     (void)s;return true;
 #endif
-    uint8_t got[16]{};return mod::codepins::read(s,s.base+0x333d700,got,16)&&!std::memcmp(got,GoalBytes,16);
+    return mod::codepins::differs(s,"order goal",0x333d700,GoalBytes,16).empty();
 }
 namespace {
 // The resource class decides where its delivery points array is: virtual +0xd0 is one of three functions, each reading
@@ -121,8 +122,8 @@ bool pointOk(const discovery::Sampler& s,uint64_t point,std::string& why){
     return true;
 }
 }
-std::vector<Goal> readGoals(const discovery::Sampler& s,uint64_t base,uint64_t id,const GoalCall& call){return readGoals(s,base,readTable(s,base),id,call);}
-std::vector<Goal> readGoals(const discovery::Sampler& s,uint64_t base,const Table& t,uint64_t id,const GoalCall& call){
+std::vector<Goal> readGoals(const discovery::Sampler& s,mod::ImageBase base,uint64_t id,const GoalCall& call){return readGoals(s,base,readTable(s,base),id,call);}
+std::vector<Goal> readGoals(const discovery::Sampler& s,mod::ImageBase base,const Table& t,uint64_t id,const GoalCall& call){
     std::vector<Goal> out;
     if(!t.ok||!t.count){Goal g;g.id=id;g.reason="mission system not readable";out.push_back(g);return out;}
     for(int32_t i=0;i<t.count;++i){
@@ -183,7 +184,7 @@ GoalCall nativeGoal(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native goal function requires Windows");
 #else
     if(!goalSiteOk(s))throw std::runtime_error("goal position function differs");
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     return [base](const uint64_t* holder,double* out)->bool{
         return reinterpret_cast<uint8_t(*)(const uint64_t*,double*)>(base+0x333d700)(holder,out)!=0;};
 #endif
@@ -203,10 +204,10 @@ bool finishSitesOk(const discovery::Sampler& s){
 #ifdef MUTANT_FINISH_SIGNATURE
     (void)s;return true;
 #endif
-    for(auto& site:FinishSites){uint8_t got[16]{};if(!mod::codepins::read(s,s.base+site.rva,got,site.n)||std::memcmp(got,site.bytes,site.n))return false;}
+    for(auto& site:FinishSites){if(!mod::codepins::differs(s,"order finish",site.rva,site.bytes,site.n).empty())return false;}
     return true;
 }
-FinishResult finishOrder(const discovery::Sampler& s,uint64_t base,const FinishAsk& ask,const FinishCalls& calls){
+FinishResult finishOrder(const discovery::Sampler& s,mod::ImageBase base,const FinishAsk& ask,const FinishCalls& calls){
     FinishResult r;auto refuse=[&](const std::string& why){r.reason=why;r.steps.push_back("refused: "+why);return r;};
     const uint64_t id=ask.id;
     if(!id)return refuse("no order id");
@@ -280,7 +281,7 @@ FinishCalls nativeFinish(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native finish functions require Windows");
 #else
     if(!finishSitesOk(s))throw std::runtime_error("finish functions differ");
-    const uint64_t base=s.base;FinishCalls c;
+    const mod::ImageBase base=s.base;FinishCalls c;
     c.record=[base](uint64_t table,uint64_t id)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+0x333b210)(table,id,0xff);};
     c.trigger=[base](uint64_t graphs,uint64_t record,uint32_t terminal,const void* actors){
         reinterpret_cast<void(*)(uint64_t,uint64_t,uint32_t,const void*,uint8_t)>(base+0x33a5400)(graphs,record,terminal,actors,0);};
@@ -293,7 +294,7 @@ FinishCalls nativeFinish(discovery::Sampler& s){
     return c;
 #endif
 }
-const Table& Snapshot::table(const discovery::Sampler& s,uint64_t base,uint64_t now,uint64_t maxAge){
+const Table& Snapshot::table(const discovery::Sampler& s,mod::ImageBase base,uint64_t now,uint64_t maxAge){
 #ifndef MUTANT_ORDER_SNAPSHOT_EVERY
     if(tableRead_&&now>=tableAt_&&now-tableAt_<std::min(maxAge,FreshMs))return table_;
 #endif
@@ -301,8 +302,8 @@ const Table& Snapshot::table(const discovery::Sampler& s,uint64_t base,uint64_t 
     if(table_.ok&&table_.system!=detailsOf_){details_.clear();detailsOf_=table_.system;}   // another mission system: a load
     return table_;
 }
-std::vector<Order> Snapshot::orders(const discovery::Sampler& s,uint64_t base,uint64_t now,uint64_t maxAge){return readOrders(s,table(s,base,now,maxAge),details_);}
-const std::vector<Unit>& Snapshot::units(const discovery::Sampler& s,uint64_t base,uint64_t now){
+std::vector<Order> Snapshot::orders(const discovery::Sampler& s,mod::ImageBase base,uint64_t now,uint64_t maxAge){return readOrders(s,table(s,base,now,maxAge),details_);}
+const std::vector<Unit>& Snapshot::units(const discovery::Sampler& s,mod::ImageBase base,uint64_t now){
 #ifndef MUTANT_ORDER_SNAPSHOT_EVERY
     if(unitsRead_&&now>=unitsAt_&&now-unitsAt_<FreshMs)return units_;
 #endif

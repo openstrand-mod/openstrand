@@ -1,4 +1,5 @@
 #include "throwsend.h"
+#include "image.h"
 #include <cmath>
 #include <cstring>
 namespace mod::throwsend {
@@ -28,7 +29,7 @@ std::atomic<uint64_t> lost_{0};
 std::array<std::atomic<uint64_t>,ReadWhyMax> refused_{};
 }
 bool valid(const EjectRead& e){return e.entity&&e.thrower&&finite3(e.spawn);}
-ReadWhy readEject(const Reader& read,uint64_t base,uint64_t entity,EjectRead& out){
+ReadWhy readEject(const Reader& read,mod::ImageBase base,uint64_t entity,EjectRead& out){
     out=EjectRead{};
     if(!entity)return ReadWhy::Entity;
     uint64_t vt=0;
@@ -170,7 +171,7 @@ bool Tracker::start(const EjectRead& e,uint64_t now,throwrules::Sample& out){
     out.vel[0]=out.vel[1]=out.vel[2]=0;
     return true;
 }
-void Tracker::tick(uint64_t now,const Reader& read,uint64_t base,const std::function<void(const throwrules::Sample&)>& emit){
+void Tracker::tick(uint64_t now,const Reader& read,mod::ImageBase base,const std::function<void(const throwrules::Sample&)>& emit){
     for(auto& s:throws_){
         if(!s.used)continue;
         bool end=false;uint8_t flags=0;
@@ -210,7 +211,7 @@ size_t Tracker::live() const{size_t n=0;for(const auto& s:throws_)n+=s.used?1u:0
 #ifdef _WIN32
 namespace {
 std::atomic<bool> hooked_{false};
-std::atomic<discovery::Sampler*> reader_{nullptr};uint64_t image_=0,trampoline_=0;
+std::atomic<discovery::Sampler*> reader_{nullptr};mod::ImageBase image_{};uint64_t trampoline_=0;
 codepatch::Group group_("throwsend");
 using EjectFn=void*(*)(void*,void*,void*,float,uint8_t,int);
 void* hook(void* owner,void* target,void* spread,float a4,uint8_t a5,int a6){

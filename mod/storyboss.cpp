@@ -1,4 +1,5 @@
 #include "storyboss.h"
+#include "image.h"
 #include "census.h"
 #include "fast_timers.h"
 #include "ui.h"
@@ -1020,7 +1021,7 @@ namespace {
 // Higgs a phase index and the life left in that phase out of the phase's own full life; Cliff one life out of his
 // config's MaxLife. The actor's class is checked first: the unit's actor is the boss, not a soldier or a stand-in.
 struct HumanHealth {uint8_t phase=0;float full=0,life=0;uint64_t address=0;};
-bool humanHealth(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t actor,HumanHealth& h){
+bool humanHealth(const discovery::Sampler& s,mod::ImageBase base,uint8_t kind,uint64_t actor,HumanHealth& h){
     uint64_t vt=0;
     if(!s.read(actor,&vt,8))return false;
 #ifndef MUTANT_STORYBOSS_HUMAN_ACTOR
@@ -1045,7 +1046,7 @@ bool humanHealth(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t
     return true;
 }
 // One human boss actor: where its life is written, the percent and (Higgs) the phase.
-bool humanPart(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t actor,Part& p){
+bool humanPart(const discovery::Sampler& s,mod::ImageBase base,uint8_t kind,uint64_t actor,Part& p){
     HumanHealth h;if(!humanHealth(s,base,kind,actor,h))return false;
     p.address=h.address;p.percent=h.life/h.full*100.f;p.humanPhase=h.phase;return true;
 }
@@ -1053,7 +1054,7 @@ bool humanPart(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t a
 
 namespace {bool validUnitRva(uint64_t rva){return rva&&rva<=0xffffffffull&&!(rva&7);}}
 
-Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t unitRva,
+Local readHumanBoss(const discovery::Sampler& s,mod::ImageBase base,uint8_t kind,uint64_t unitRva,
                     const std::array<double,3>& porterAt){
     Local l;l.inBoss=true;l.kind=kind;
     l.refusalReason=std::string(kindName(kind))+": human actor/health unavailable or ambiguous (unverified)";
@@ -1132,7 +1133,7 @@ std::optional<float> humanWriteFor(const discovery::Sampler& s,const Part& part,
 
 namespace {
 // The titan's damage component on ENTITY: its life and full life (game_offsets.md, "Titan and Higgs health").
-bool titanHealth(const discovery::Sampler& s,uint64_t base,uint64_t comp,uint64_t entity,uint64_t& life,float& now,float& full){
+bool titanHealth(const discovery::Sampler& s,mod::ImageBase base,uint64_t comp,uint64_t entity,uint64_t& life,float& now,float& full){
     uint64_t vt=0,owner=0,state=0;
     if(!comp||!s.read(comp,&vt,8))return false;
 #ifndef MUTANT_STORYBOSS_TITAN_VTABLE
@@ -1189,7 +1190,7 @@ std::function<void(const Part&,float)> nativeHurt(discovery::Sampler& s){
     };
 }
 
-std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_t base){
+std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<CatcherDetail> out;
     uint64_t manager=0,records=0;int32_t n=0;
     if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||!s.read(manager+game::DSCatcherManager::Records,&records,8)||!records||n<=0||n>64)return out;
@@ -1232,7 +1233,7 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
     return out;
 }
 
-std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
+std::string actorUnitsSummary(const discovery::Sampler& s,mod::ImageBase base){
     const auto list=census::Census::take(s,base);   // census.h
     if(!list.readable()||list.units().empty())return {};
     std::ostringstream o;
@@ -1244,7 +1245,7 @@ std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
     return o.str();
 }
 
-Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
+Local readLocal(const discovery::Sampler& s,mod::ImageBase base,const std::array<double,3>& porterAt,uint32_t area,
                 bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays,const Settings& humans){
     Local l;l.available=available;l.dead=dead;l.isReplay=isReplay;l.at=porterAt;l.area=area;
     if(!uiFlagsKnown)return l;

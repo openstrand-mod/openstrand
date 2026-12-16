@@ -1,4 +1,5 @@
 #include "together.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "nametag.h"
 #include "../world/json.h"
@@ -8,7 +9,7 @@
 #include <cstring>
 #include <sstream>
 namespace mod::together {
-std::map<uint64_t,Facts> readFacts(const discovery::Sampler& s,uint64_t base,const std::set<uint64_t>& missions){
+std::map<uint64_t,Facts> readFacts(const discovery::Sampler& s,mod::ImageBase base,const std::set<uint64_t>& missions){
     if(missions.empty())return {};
     return readFacts(s,orders::readTable(s,base),missions);}
 std::map<uint64_t,Facts> readFacts(const discovery::Sampler& s,const orders::Table& t,const std::set<uint64_t>& missions){

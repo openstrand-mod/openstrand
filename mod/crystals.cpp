@@ -1,4 +1,5 @@
 #include "crystals.h"
+#include "image.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -23,7 +24,7 @@ std::optional<Kind> classify(uint8_t type){
     if(type>=17&&type<=19)return Kind{unsigned(type-17),"drop"};
     return std::nullopt;}
 
-Census read(const discovery::Sampler& s,uint64_t base){
+Census read(const discovery::Sampler& s,mod::ImageBase base){
     Census c;
     uint64_t m=0,vt=0;
     if(!s.read(base+ManagerRva,&m,8)){c.why="collectible manager slot unreadable";return c;}
@@ -81,7 +82,7 @@ Census read(const discovery::Sampler& s,uint64_t base){
     }
     return c;}
 
-void report(const Census& c,std::optional<double> radius,const std::optional<std::array<double,3>>& porter,uint64_t base,const Log& log){
+void report(const Census& c,std::optional<double> radius,const std::optional<std::array<double,3>>& porter,mod::ImageBase base,const Log& log){
     if(!c.why.empty()){log("WCARGO row=end crystals unavailable: "+c.why+"\n");return;}
     if(radius&&!porter){log("WCARGO refused: porter unknown\n");return;}
     struct Row { const Crystal* x; std::array<double,3> at; std::optional<double> d; };

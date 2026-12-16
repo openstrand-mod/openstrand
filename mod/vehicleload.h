@@ -73,7 +73,7 @@ std::optional<Carrier> ridden(Dest,const std::vector<uint64_t>& addresses,const 
 std::string describe(const std::vector<Carrier>&,const std::vector<uint64_t>& ridden);   // the log line when none is found
 constexpr uint64_t CarrierType=0,CarrierSlotCount=0x10,CarrierSlots=0x18,CarrierEntity=0x20,CarrierId=0x38,SlotType=1;
 constexpr unsigned MaxCarriers=4096,MaxSlots=64,MaxRecords=0x1fff;   // an index mask (recordAddress), not the record count
-std::vector<Carrier> readCarriers(const discovery::Sampler&,uint64_t base);
+std::vector<Carrier> readCarriers(const discovery::Sampler&,mod::ImageBase base);
 uint64_t recordAddress(uint64_t manager,uint32_t index);
 uint64_t slotOf(const discovery::Sampler&,const Carrier&,uint8_t type);   // the carrier's slot of that type, 0: none
 // The id of the carrier the record at `index` is held by (+0x80 holder type set, +0x90 slot, slot +0x28 carrier, +0x38

@@ -1,4 +1,5 @@
 #include "storyfacts.h"
+#include "image.h"
 #include "../common/hash.h"
 #include "../data/story/native/story_catalogue.hpp"
 #include "../world/storyfacts.h"
@@ -651,7 +652,7 @@ const codepins::Table& pins(){
         return x;}();
     return t;
 }
-StandIn standIn(uint64_t imageBase,const Info& f){
+StandIn standIn(mod::ImageBase imageBase,const Info& f){
     StandIn o{};
     auto q=[&](size_t at,uint64_t v){std::memcpy(o.data()+at,&v,8);};
     q(0,imageBase+cutfollow::BoolFactVtable);std::memcpy(o.data()+cutfollow::FactGuid,f.guid.data(),16);
@@ -662,8 +663,8 @@ StandIn standIn(uint64_t imageBase,const Info& f){
     o[0x29]=1;o[0x30]=0;        // as the constructor leaves them; DefaultValue 0: a rising fact starts low
     return o;
 }
-StandIn intStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent){return guidStandIn(imageBase,guid16,persistent,true);}
-StandIn guidStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent,bool integer){
+StandIn intStandIn(mod::ImageBase imageBase,const uint8_t guid16[16],bool persistent){return guidStandIn(imageBase,guid16,persistent,true);}
+StandIn guidStandIn(mod::ImageBase imageBase,const uint8_t guid16[16],bool persistent,bool integer){
     StandIn o{};
     auto q=[&](size_t at,uint64_t v){std::memcpy(o.data()+at,&v,8);};
     q(0,imageBase+(integer?IntFactVtable:cutfollow::BoolFactVtable));std::memcpy(o.data()+cutfollow::FactGuid,guid16,16);
@@ -681,7 +682,7 @@ Api nativeApi(const discovery::Sampler& s){
     (void)s;throw std::runtime_error("the story fact mirror needs the game (Windows)");
 #else
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    const uint64_t B=s.base;Api a;
+    const mod::ImageBase B=s.base;Api a;
     auto db=[B]()->uint64_t{return *reinterpret_cast<uint64_t*>(B+cutfollow::FactDatabase);};
     a.getBool=[B,db](uint64_t fact){const uint64_t d=db();if(!d||!fact)return -1;return reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+cutfollow::BoolGet)(d,B+cutfollow::FactContext,fact)?1:0;};
     a.setBool=[B,db](uint64_t fact,bool v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+cutfollow::BoolSet)(d,B+cutfollow::FactContext,fact,v?1:0);return true;};
@@ -709,7 +710,7 @@ bool Resolver::valid(int idx,uint64_t fact) const{
 }
 Resolver::MapSource Resolver::readMaps() const{
     MapSource m;
-    const uint64_t base=s_->base;
+    const mod::ImageBase base=s_->base;
     uint64_t db=0;
     if(!s_->read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return m;
     m.database=true;
@@ -748,7 +749,7 @@ Resolver::MapSource Resolver::readMaps() const{
 namespace {
 // One key of the Global context's bool or integer value map: 1 found (value), 0 the readable map does not hold it, -1 unreadable.
 int globalMapLookup(const discovery::Sampler& s,const uint8_t guid16[16],bool integer,int64_t& value){
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     uint64_t db=0;
     if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return -1;
     uint64_t contexts=0;uint32_t cap=0;

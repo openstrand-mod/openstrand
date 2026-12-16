@@ -45,7 +45,7 @@ struct Zip {
 // Built, realized or being realized, not marked for removal (record states: 0 inactive, 3 being removed).
 bool standing(const Zip&);
 // Every zipline of the construction table whose two class pointers are the zipline's, with its links.
-std::vector<Zip> read(const discovery::Sampler&,uint64_t base,uint64_t imageSize);
+std::vector<Zip> read(const discovery::Sampler&,mod::ImageBase base,uint64_t imageSize);
 // `from`'s list lacks (missing) or holds (ghost) the zipline whose record is `to`.
 struct Pair { uint64_t from=0,to=0; bool operator<(const Pair& o) const {return from!=o.from?from<o.from:to<o.to;} bool operator==(const Pair& o) const {return from==o.from&&to==o.to;} };
 struct Check {

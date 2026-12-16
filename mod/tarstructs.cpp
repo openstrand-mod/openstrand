@@ -100,13 +100,13 @@ codepatch::Group patches("tarstructs");
 }
 void install(discovery::Sampler& s){
     if(installed())return;
-    uint8_t got[SiteBytes.size()]{},head[TarValueHead.size()]{},pad[12]{};
-    if(!mod::codepins::read(s,s.base+Site-10,got,sizeof got)||std::memcmp(got,SiteBytes.data(),sizeof got))throw std::runtime_error("the structure tick's tar call differs");
-    if(!mod::codepins::read(s,s.base+TarValue,head,sizeof head)||std::memcmp(head,TarValueHead.data(),sizeof head))throw std::runtime_error("the tar value function differs");
+    uint8_t pad[12]{};
+    if(!mod::codepins::differs(s,"structure tick tar call",Site-10,SiteBytes.data(),SiteBytes.size()).empty())throw std::runtime_error("the structure tick's tar call differs");
+    if(!mod::codepins::differs(s,"tar value",TarValue,TarValueHead.data(),TarValueHead.size()).empty())throw std::runtime_error("the tar value function differs");
     if(!s.read(s.base+Stub,pad,sizeof pad))throw std::runtime_error("the padding is unreadable");
     for(auto c:pad)if(c!=0xcc)throw std::runtime_error("the padding is in use");
     tarOriginal=reinterpret_cast<TarFn>(s.base+TarValue);
-    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;
     const auto rel=codepatch::rel32(B+Site+5,B+Stub);if(!rel)throw std::runtime_error("structure tick code cannot be written");
     const std::vector<codepatch::Item> items={
         codepatch::code("stub",B+Stub,jump(Jump::Rax12,B+Stub,reinterpret_cast<uint64_t>(hook))),

@@ -1,4 +1,5 @@
 #include "detour.h"
+#include "image.h"
 #include <cstring>
 namespace mod::detour {
 std::vector<uint8_t> trampoline(const Spec& s,uint64_t site){
@@ -7,7 +8,7 @@ std::vector<uint8_t> trampoline(const Spec& s,uint64_t site){
     auto back=codepatch::jump(Jump::Ind14,0,site+s.expect.size());
     if(back.empty())return {};
     std::vector<uint8_t> out(s.expect);out.insert(out.end(),back.begin(),back.end());return out;}
-bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,const Spec& s,uint64_t hook,uint64_t& entry,std::string& why){
+bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec& s,uint64_t hook,uint64_t& entry,std::string& why){
     const uint64_t site=base+s.rva;entry=0;
     auto tramp=trampoline(s,site);
     if(tramp.empty()){why=std::string(s.name)+": no detour form fits its bytes";return false;}

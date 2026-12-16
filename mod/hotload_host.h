@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Feature-module hot reload, the resident host (docs/design/hot-reload.md): loads, reloads and unloads the feature
 // module through a Loader, serves the module's C ABI (modfeat_abi.h) from the resident's services, and owns the patch
 // and hand-over tables (hotload.h) for the whole process. The resident mod creates one Host (lab builds, puppet_probe)
@@ -36,7 +37,7 @@ struct Services {
     std::function<bool(uint64_t,void*,size_t)> read;
     std::function<bool(uint64_t,const void*,size_t)> write;   // may be empty: module writes refused
     std::function<uint64_t()> now;
-    uint64_t imageBase=0;
+    mod::ImageBase imageBase={};
     // ABI 2: the typed services (modfeat_services). Each may be empty: the module's call then answers 0 (no world, no
     // spawner). spawner: family, op, request bytes -> reply bytes; 1 answered, 0 refused, -1 failed (never throws).
     std::function<bool(modfeat_world&)> world;

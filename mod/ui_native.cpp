@@ -1,4 +1,6 @@
 #include "ui_native.h"
+#include "codepins.h"
+#include "image.h"
 #include "codepatch.h"
 #include "localplayer.h"
 #include <algorithm>
@@ -49,25 +51,29 @@ const std::vector<Pin>& playerPins(){
         {LockAllRva,{0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b},"input lock (all)"},
         {UnlockRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48},"input unlock"}};
     return p;}
-std::string checkPinList(const discovery::Sampler& s,uint64_t base,const std::vector<Pin>& list){
+std::string checkPinList(const discovery::Sampler& s,mod::ImageBase base,const std::vector<Pin>& list){
+    (void)base;   // the sampler's own image: on a mapped build a moved rel32 (the OnDecide thunk's) is the same code (codepins.h)
     for(const auto& p:list){
-        std::vector<uint8_t> got(p.bytes.size());
-        if(!s.read(base+p.rva,got.data(),got.size()))return std::string(p.name)+" is not readable";
 #ifndef MUTANT_UINATIVE_PIN_BYTES
-        for(size_t i=0;i<got.size();++i)if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))return std::string(p.name)+" ("+hex(p.rva)+") differs from build 13300582";
+        if(auto why=codepins::differs(s,p.name,p.rva,p.bytes);!why.empty())
+            return why.find("not readable")!=std::string::npos?std::string(p.name)+" is not readable"
+                  :why.find("no place")!=std::string::npos?why:std::string(p.name)+" ("+hex(p.rva)+") differs from build 13300582";
+#else
+        std::vector<uint8_t> got(p.bytes.size());
+        if(!codepins::read(s,s.base+p.rva,got.data(),got.size()))return std::string(p.name)+" is not readable";
 #endif
     }
     return {};}
 
 // ---- Readers ----
-std::optional<uint64_t> controller(const discovery::Sampler& s,uint64_t,std::string& why){
+std::optional<uint64_t> controller(const discovery::Sampler& s,mod::ImageBase,std::string& why){
     const auto l=localplayer::resolve(s);   // player 0 of the manager's list, the HUD's and the controller's owner
     if(!l.record){why=!l.manager?"no player manager":!l.list?"the player list does not read":"no player 0";return std::nullopt;}
     const auto link=ptrAt(s,l.record+PlayerLink);if(!link){why="no player link (+0x70)";return std::nullopt;}
     const auto c=ptrAt(s,*link+LinkController);if(!c||*c<ControllerBack){why="no controller (+0x330)";return std::nullopt;}
     return *c-ControllerBack;}
 namespace {std::atomic<bool> boxedText{true};}
-uint64_t textResourceWithStyle(const discovery::Sampler& s,uint64_t base,uint64_t H,const std::string& style,std::vector<std::string>* names){
+uint64_t textResourceWithStyle(const discovery::Sampler& s,mod::ImageBase base,uint64_t H,const std::string& style,std::vector<std::string>* names){
     std::vector<uint64_t> seen;
     for(int L=0;L<Layers;++L){
         const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);
@@ -129,7 +135,7 @@ void preUpdate(uint64_t logic,uint64_t){
     try{if(const HudTap t=hk::lab.load(std::memory_order_acquire))t(hk::labCtx.load(std::memory_order_acquire),logic);}catch(...){}}
 // The slot in (once); "" or why not. Called with hk::code held.
 std::string slotIn(const discovery::Sampler& s){
-    const uint64_t b=s.base;const uint64_t slot=b+InfoLogVtable+PreUpdateSlot,mine=reinterpret_cast<uint64_t>(&preUpdate);
+    const mod::ImageBase b=s.base;const uint64_t slot=b+InfoLogVtable+PreUpdateSlot,mine=reinterpret_cast<uint64_t>(&preUpdate);
     uint64_t cur=0,update=0;if(!s.read(slot,&cur,8)||!s.read(b+InfoLogVtable+InfoLogUpdateSlot,&update,8))return "the info log's vtable does not read";
     if(update!=b+InfoLogUpdate)return "the info log's vtable is not the expected one";
     if(cur==mine){hk::in=true;return "";}
@@ -181,7 +187,7 @@ Calls calls(const discovery::Sampler& s){
     (void)s;throw std::runtime_error("the HUD text calls need Windows");
 #else
     if(const auto why=checkPinList(s,s.base,playerPins());!why.empty())throw std::runtime_error(why);
-    const uint64_t b=s.base;
+    const mod::ImageBase b=s.base;
     using StrFn=void(*)(void*,const char16_t*);using ReleaseFn=void(*)(void*);using SetTextFn=void(*)(uint64_t,void*);
     const auto make=reinterpret_cast<StrFn>(b+MakeStringRva);const auto release=reinterpret_cast<ReleaseFn>(b+ReleaseRva);
     Calls n;

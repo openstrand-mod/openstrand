@@ -99,6 +99,14 @@ static void hostFinish(const fs::path& dir,const std::string& a,const std::strin
     {auto folder=dir/"staging";write(folder/"offer.json",ff::document(staged,guest).dump());auto again=ff::loadStaged(folder,123);CHECK(again&&again->generation==1&&again->hash==staged.hash&&!again->otherStory&&again->covered.timeline=="host1-0");
      CHECK(!ff::loadStaged(folder,124));auto pointed=staged;pointed.otherStory=true;write(folder/"offer.json",ff::document(pointed,guest).dump());CHECK(ff::loadStaged(folder,123)->otherStory);
      write(folder/"checkpoint.dat",b);CHECK(!ff::loadStaged(folder,123));CHECK(!ff::loadStaged(dir/"nowhere",123));}
+    {   // the Epic copy: the guest's staged save is signed "epic_<id>" and only that account takes it
+        auto eid=*saves::epicAccount("0123456789abcdef0123456789abcdef");auto other=*saves::epicAccount("ffffffffffffffffffffffffffffffff");
+        auto st=ff::stage(guest,covered,a,eid,dir/"epic-staging"/"checkpoint.dat","Host");
+        CHECK(st.hash==wire::hash(saves::resign(a,"epic_0123456789abcdef0123456789abcdef"))&&saves::inspect(readText(dir/"epic-staging"/"checkpoint.dat")).user=="epic_0123456789abcdef0123456789abcdef");
+        write(dir/"epic-staging"/"offer.json",ff::document(st,guest).dump());
+        CHECK(ff::loadStaged(dir/"epic-staging",eid)&&!ff::loadStaged(dir/"epic-staging",other)&&!ff::loadStaged(dir/"epic-staging",123));
+        bool none=false;try{ff::stage(guest,covered,a,saves::Account::unknownEpic(),dir/"epic-none.dat","Host");}catch(const std::exception&){none=true;}CHECK(none);
+    }
     struct Corrupt:playthroughs::Fs {void write(const fs::path& file,const std::string&) override{launcher::atomicWrite(file,"bad readback");}} corrupt;
     bool refused=false;try{ff::stage(guest,covered,a,123,dir/"bad-stage.dat","Host",&corrupt);}catch(const std::exception&){refused=true;}CHECK(refused);
     CHECK(!fs::exists(dir/"manualsave0"));

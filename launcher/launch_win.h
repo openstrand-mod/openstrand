@@ -1,6 +1,7 @@
 #pragma once
 #include "core.h"
 #include "install.h"
+#include "../mod/builds.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -32,20 +33,46 @@ inline std::vector<fs::path> steamRoots() {
 inline fs::path steamGame() {return registryPath(HKEY_LOCAL_MACHINE,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 1850570",L"InstallLocation");}
 // The folder Steam starts the game from (its libraries' appmanifest, else its uninstall entry): the default game folder.
 inline fs::path steamInstalledGame() {auto found=install::findGames(steamRoots(),{steamGame()});return found.empty()?steamGame():found.front();}
+// The Epic Games Launcher's install manifests, and Legendary's list of installs (install.h findEpicGames).
+inline fs::path epicManifests() {auto p=environment(L"ProgramData");return p.empty()?fs::path():p/L"Epic"/L"EpicGamesLauncher"/L"Data"/L"Manifests";}
+inline std::vector<fs::path> legendaryLists() {
+    std::vector<fs::path> out;
+    if(auto c=environment(L"LEGENDARY_CONFIG_PATH");!c.empty())out.push_back(c/L"installed.json");
+    if(auto h=environment(L"USERPROFILE");!h.empty())out.push_back(h/L".config"/L"legendary"/L"installed.json");
+    return out;
+}
+// Every copy of the game this PC has: Steam's first (the default game folder), then the Epic Games Store's.
+inline std::vector<fs::path> installedGames() {
+    auto all=install::findGames(steamRoots(),{steamGame()});
+    for(auto& e:install::findEpicGames(epicManifests(),legendaryLists()))all.push_back(e);
+    return all;
+}
+inline fs::path defaultGame() {auto all=installedGames();return all.empty()?steamGame():all.front();}
+// The folder no game file is written into (the proxy's COOP_REDIRECT_STEAM, ../redirect/path_map.cpp): Steam's when this
+// PC has Steam; else the Epic Games folder (the launcher's, beside the Epic Online Services). Neither: the game folder's
+// parent, which a player's game never writes to.
+inline fs::path protectedRoot(const fs::path& game) {
+    std::error_code ec;
+    if(auto s=steamRoot();!s.empty()&&fs::is_directory(s,ec))return s;
+    if(auto p=environment(L"ProgramFiles(x86)");!p.empty()&&fs::is_directory(p/L"Epic Games",ec))return p/L"Epic Games";
+    return game.parent_path();
+}
 inline bool equalPath(const fs::path& a,const fs::path& b) {return redirect::canonical(a.wstring())==redirect::canonical(b.wstring())&&!redirect::canonical(a.wstring()).empty();}
-// any: every ds.exe counts (the Steam path: Steam starts nothing while it counts the app as running, whatever copy).
+// any: every copy counts (the Steam path: Steam starts nothing while it counts the app as running, whatever copy). Both
+// executables are looked for: ds.exe (Steam) and DeathStranding.exe (Epic Games Store).
 inline bool gameRunning(const fs::path& game,bool any=false) {
     auto snap=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
     if(snap==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot check whether the game is running. Close the game and try again.");
     PROCESSENTRY32W process{};process.dwSize=sizeof(process);bool found=false;
     if(!Process32FirstW(snap,&process)){CloseHandle(snap);throw std::runtime_error("Cannot enumerate game processes.");}
     do {
-        if(_wcsicmp(process.szExeFile,L"ds.exe"))continue;
+        const bool steam=!_wcsicmp(process.szExeFile,L"ds.exe"),epic=!_wcsicmp(process.szExeFile,L"DeathStranding.exe");
+        if(!steam&&!epic)continue;
         auto h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,process.th32ProcessID);
         wchar_t path[32768];DWORD count=32768;
-        // An unreadable ds.exe is not proof that backing up or starting another copy is safe.
+        // An unreadable game process is not proof that backing up or starting another copy is safe.
         if(!h||!QueryFullProcessImageNameW(h,0,path,&count))found=true;
-        else found=found||any||equalPath(path,game/L"ds.exe");
+        else found=found||any||equalPath(path,game/(steam?L"ds.exe":L"DeathStranding.exe"));
         if(h)CloseHandle(h);
     }while(Process32NextW(snap,&process));
     CloseHandle(snap);return found;
@@ -78,7 +105,7 @@ inline release_startup::Values launchValues(const LaunchOptions& o,const Session
     auto put=[&](const char* key,const fs::path& fallback) {auto p=o.direct?environment(release_startup::wide(key).c_str()):fs::path();v[key]=pathText(p.empty()?fallback:p);};
     put("COOP_MODULE_INSTANCE",o.data);put("COOP_REDIRECT_INSTANCE",o.data/"redirect-data");
     if(!equalPath(release_startup::wide(v.at("COOP_MODULE_INSTANCE")),o.data))throw std::runtime_error("The data folder differs from COOP_MODULE_INSTANCE. Choose the test copy's data folder.");
-    put("COOP_REDIRECT_STEAM",steamRoot());
+    put("COOP_REDIRECT_STEAM",protectedRoot(o.game));
     put("COOP_REAL_LOCAL",known(FOLDERID_LocalAppData));put("COOP_REAL_ROAMING",known(FOLDERID_RoamingAppData));put("COOP_REAL_DOCUMENTS",known(FOLDERID_Documents));put("COOP_REAL_SAVEDGAMES",known(FOLDERID_SavedGames));
     v["COOP_MODULE_POLICY"]="allowlist";v["COOP_NETWORK_POLICY"]="enforce";v["COOP_NETWORK_PEERS"]=networkPeers(s);   // the group's server (127.0.0.1 when playing solo)
     return v;
@@ -116,15 +143,22 @@ inline bool replaceWorldServer(const LaunchOptions& o,const Session& s) {
 // `ready`: called after the group's server is started (when this launcher starts one) and before the game's config is
 // written; the host's launcher takes his game's sign-in ticket and relay token there on a server that takes keys.
 inline void launchGame(const LaunchOptions& o,Session s,const std::function<void(Session&)>& ready={}) {
-    auto exe=o.game/L"ds.exe";
+    const auto found=install::gameExe(o.game);
+    const bool epic=found.store==install::Store::Epic;
+    if(found.store==install::Store::None)throw std::runtime_error("No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.");
+    const auto exe=found.exe;
     if(gameRunning(o.game))throw std::runtime_error("This game copy is already running. Close it before starting a new session.");
-    // Steam starts nothing while any copy of the app runs ("WaitingPrevProcess"), so the Steam path refuses them all.
-    if(!o.direct&&gameRunning(o.game,true))throw std::runtime_error("Death Stranding is already running (another copy). Close it first: Steam will not start a second one.");
-    if(fileHash(exe)!=mod::discovery::PinnedHash)throw std::runtime_error("This game build is unsupported. Use Steam Director's Cut build 13300582.");
-    // Steam starts the copy it has installed: another folder would start without OpenStrand. A Steam that names no
-    // folder (registry unreadable) is not a reason to refuse: the start is tried.
-    if(!o.direct)if(auto steam=install::steamStartsElsewhere(o.game,install::findGames(steamRoots(),{}),steamGame());!steam.empty())
+    // Steam starts nothing while any copy of the app runs ("WaitingPrevProcess"), so the Steam path refuses them all;
+    // the Epic launcher likewise starts one copy of a game.
+    if(!o.direct&&gameRunning(o.game,true))throw std::runtime_error(std::string("Death Stranding is already running (another copy). Close it first: ")+(epic?"the Epic Games Launcher":"Steam")+" will not start a second one.");
+    if(!mod::image::identify(fileHash(exe)).known)throw std::runtime_error(epic?"This game build is unsupported. Use the Epic Games Store Director's Cut 4027081.179."
+                                                                            :"This game build is unsupported. Use Steam Director's Cut build 13300582.");
+    // Steam (or the Epic launcher) starts the copy it has installed: another folder would start without OpenStrand. One
+    // that names no folder (registry or manifests unreadable) is not a reason to refuse: the start is tried.
+    if(!o.direct&&!epic)if(auto steam=install::steamStartsElsewhere(o.game,install::findGames(steamRoots(),{}),steamGame());!steam.empty())
         throw std::runtime_error("Steam starts Death Stranding from "+pathText(steam)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose Steam's folder in Settings and install OpenStrand there.");
+    if(!o.direct&&epic)if(auto other=install::steamStartsElsewhere(o.game,install::findEpicGames(epicManifests(),{}),{});!other.empty())
+        throw std::runtime_error("The Epic Games Launcher starts Death Stranding from "+pathText(other)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose that folder in Settings and install OpenStrand there.");
     if(!fs::is_regular_file(o.data/"redirect-data/mod/mod.dll"))throw std::runtime_error("OpenStrand is missing. Install or repair the package first.");
     // Solo is isolated too: no server, no peer. Ordinary Steam starts remain pass-through.
     auto values=launchValues(o,s);
@@ -137,7 +171,7 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     if(ready)ready(s);
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
-    for(auto name:{"local","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
+    for(auto name:{"local","locallow","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
     if(o.direct) {
         for(auto& e:values)if(!SetEnvironmentVariableW(wtext(e.first).c_str(),wtext(e.second).c_str()))throw std::runtime_error("Cannot set the isolated child environment.");
     } else atomicWrite(o.data/"launcher-session.ini",bytes);
@@ -146,6 +180,11 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
         std::wstring command=L"\""+exe.wstring()+L"\"";STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
         if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,o.game.c_str(),&startup,&process))throw std::runtime_error("Windows could not start the test copy. Check the folder and try again.");
         CloseHandle(process.hThread);CloseHandle(process.hProcess);
+    } else if(epic) {
+        // The Epic launcher starts the game with the player's sign-in and ownership token (it never runs without them).
+        if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",wtext(install::epicLaunchUri()).c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32) {
+            std::error_code ec;fs::remove(o.data/"launcher-session.ini",ec);throw std::runtime_error("The Epic Games Launcher could not open. Start it, sign in and try again.");
+        }
     } else if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",L"steam://run/1850570",nullptr,nullptr,SW_SHOWNORMAL))<=32) {
         std::error_code ec;fs::remove(o.data/"launcher-session.ini",ec);throw std::runtime_error("Steam could not open. Start Steam and try again.");
     }

@@ -1,11 +1,12 @@
 #include "ordernames.h"
+#include "image.h"
 #include "orders.h"
 #include <cstring>
 #include <set>
 namespace mod::ordernames {
 namespace {
 // The mission system's static order table (orders.h readTable, one guarded bulk copy); an empty one counts as unreadable.
-bool loadTable(const discovery::Sampler& s,uint64_t base,orders::Table& t){t=orders::readTable(s,base);return t.ok&&t.count>0;}
+bool loadTable(const discovery::Sampler& s,mod::ImageBase base,orders::Table& t){t=orders::readTable(s,base);return t.ok&&t.count>0;}
 bool canonical(uint64_t p,size_t n){return p>=0x10000&&p<0x0000800000000000ull&&n<=0x0000800000000000ull-p;}
 // Strict UTF-8; NUL and the other controls are not a display name. A trailing NUL is trimmed.
 bool utf8Text(const uint8_t* b,size_t n,std::string& out){
@@ -70,7 +71,7 @@ bool decodeText(const uint8_t* b,size_t n,std::string& out,bool& utf16,std::stri
 // Scan the resource's first ScanBytes as 8-byte pointer members. A pointer whose target's vtable is LocalizedTextResource
 // (image+0x3c1e730) is a candidate; its +0x20/+0x28 give the text. readFailed: a read the scan depends on failed (the
 // caller then does not cache the negative result, so the next look retries).
-std::vector<Candidate> scanResource(const discovery::Sampler& s,uint64_t base,uint64_t resource,bool& readFailed){
+std::vector<Candidate> scanResource(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource,bool& readFailed){
     std::vector<Candidate> out;
 #ifdef MUTANT_ORDERNAMES_SCAN
     for(uint64_t offset=0;offset<=ScanBytes;offset+=8){
@@ -123,11 +124,11 @@ const char* categoryName(int category){
     default:return "unknown";
     }
 }
-uint64_t generation(const discovery::Sampler& s,uint64_t base){
+uint64_t generation(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t system=0;return s.read(base+game::DSMissionSystem::Slot,&system,8)?system:0;
 }
-std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const std::vector<uint64_t>& wanted){return read(s,base,orders::readTable(s,base),wanted);}
-std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const orders::Table& table,const std::vector<uint64_t>& wanted){
+std::vector<Order> Reader::read(const discovery::Sampler& s,mod::ImageBase base,const std::vector<uint64_t>& wanted){return read(s,base,orders::readTable(s,base),wanted);}
+std::vector<Order> Reader::read(const discovery::Sampler& s,mod::ImageBase base,const orders::Table& table,const std::vector<uint64_t>& wanted){
     std::vector<Order> out;
     if(!table.ok||table.count<=0)return out;
 #ifdef MUTANT_ORDERNAMES_CACHE
@@ -183,7 +184,7 @@ std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const 
     }
     return out;
 }
-std::vector<Candidate> Reader::candidates(const discovery::Sampler& s,uint64_t base,uint64_t mission,std::string* why){
+std::vector<Candidate> Reader::candidates(const discovery::Sampler& s,mod::ImageBase base,uint64_t mission,std::string* why){
     if(why)why->clear();
     orders::Table table;
     if(!loadTable(s,base,table)){if(why)*why="the mission system or its order table is unreadable";return {};}

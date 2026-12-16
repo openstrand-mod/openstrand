@@ -1,4 +1,5 @@
 #include "enemy_poses.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #include <cmath>
@@ -10,7 +11,7 @@
 namespace mod::enemyposes {
 double heading(const std::array<float,9>& r){double h=std::atan2(double(r[3]),double(r[0]));return std::isfinite(h)?h:0;}
 std::array<float,9> upright(double h){float c=float(std::cos(h)),s=float(std::sin(h));return {c,-s,0,s,c,0,0,0,1};}
-bool movable(const discovery::Sampler& s,uint64_t base,uint64_t actor){
+bool movable(const discovery::Sampler& s,mod::ImageBase base,uint64_t actor){
     uint64_t vtable=0,slot=0;uint8_t live=0;
     if(!actor||(actor&7)||!s.read(actor,&vtable,8))return false;
 #ifndef MUTANT_ENEMYPOS_VTABLE
@@ -32,9 +33,8 @@ std::function<bool(uint64_t,const Place&)> nativeTeleport(discovery::Sampler& s)
     static codepins::Once muleChecked,baseChecked;
     muleChecked.require(s,mulePin,"MULE teleport function differs");
     baseChecked.require(s,basePin,"actor teleport function differs");
-    int32_t rel=0;uint8_t op=0;
-    if(!s.read(s.base+0x2ad216c,&op,1)||op!=0xe8||!s.read(s.base+0x2ad216d,&rel,4)||0x2ad216c+5+int64_t(rel)!=int64_t(BaseTeleport))throw std::runtime_error("MULE teleport does not call the actor teleport");
-    if(!s.read(s.base+0x22f8dd5,&op,1)||op!=0xe8||!s.read(s.base+0x22f8dd6,&rel,4)||0x22f8dd5+5+int64_t(rel)!=int64_t(EntityTeleport))throw std::runtime_error("actor teleport does not call the entity teleport");
+    if(!codepins::direct(s,"MULE teleport call",0x2ad216c,0xe8,BaseTeleport).empty())throw std::runtime_error("MULE teleport does not call the actor teleport");
+    if(!codepins::direct(s,"actor teleport call",0x22f8dd5,0xe8,EntityTeleport).empty())throw std::runtime_error("actor teleport does not call the entity teleport");
     uint64_t slot=0;if(!s.read(s.base+game::DSMuleGameActor::Vtable+TeleportSlot,&slot,8)||slot!=s.base+TeleportFunction)throw std::runtime_error("MULE actor vtable differs");
     auto* sp=&s;
     return [sp](uint64_t actor,const Place& p)->bool{

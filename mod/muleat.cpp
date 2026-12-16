@@ -1,4 +1,6 @@
 #include "muleat.h"
+#include "codepins.h"
+#include "image.h"
 #include "enemy_key.h"
 #include "gamelayout.h"
 #include "spawners.h"
@@ -36,7 +38,7 @@ bool derives(const discovery::Sampler& s,uint64_t type,uint64_t target,std::vect
     seen.push_back(type);uint8_t n=read<uint8_t>(s,s.base+type+6);if(n>8)return false;
     if(!n)return false;
     const auto bases=read<uint64_t>(s,s.base+type+0x60);
-    for(uint8_t i=0;i<n;++i){const auto parent=read<uint64_t>(s,bases+16*i);if(parent>=s.base&&parent<s.base+0x8000000&&derives(s,parent-s.base,target,seen))return true;}
+    for(uint8_t i=0;i<n;++i){const auto parent=read<uint64_t>(s,bases+16*i);if(parent>=s.base&&parent<s.base.address()+0x8000000&&derives(s,parent-s.base,target,seen))return true;}
     return false;
 }
 bool is(const discovery::Sampler& s,uint64_t object,uint64_t target){
@@ -413,8 +415,8 @@ RegistryRoom registryRoom(const discovery::Sampler& s){RegistryRoom r;uint64_t a
     if(s.readStrict(s.base+ObjectRegistrySlot,&a,8)&&a&&s.readStrict(a+RegistryCount,&n,4)&&n>=0)r.used=n;return r;}
 int64_t actorsThatFit(const discovery::Sampler& s){const auto r=poolRoom(s);return r.free<0?-1:std::max<int64_t>(0,r.free-int64_t(ActorPoolReserve));}
 int64_t freeWeaponSlots(const discovery::Sampler& s){
-    std::array<uint8_t,32> code{};uint64_t system=0;
-    if(!s.readStrict(s.base+SlotAllocator+0x28,code.data(),code.size())||code!=SlotScan)return -1;
+    uint64_t system=0;
+    if(!codepins::differs(s,"slot allocator scan",SlotAllocator+0x28,SlotScan.data(),SlotScan.size()).empty())return -1;
     if(!s.readStrict(s.base+sp::WeaponSystemSlot,&system,8)||!system)return -1;
     int64_t n=0;
     for(uint32_t i=0;i<WeaponSlotCount;++i){uint8_t id=0;if(!s.readStrict(system+WeaponSlots+uint64_t(i)*WeaponSlotStride+WeaponSlotId,&id,1))return -1;if(id==WeaponSlotFree)++n;}
@@ -524,7 +526,7 @@ Api native(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("MULEAT natives require Windows");
 #else
-    pin(s);const uint64_t B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
+    pin(s);const mod::ImageBase B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
     a.list=wa.list;a.unlist=wa.unlist;a.destroy=wa.release;a.find=ma.findActor;a.release=ma.release;a.poke=ma.poke;
     bool keptKnown=true;for(const auto& p:keptPins()){std::array<uint8_t,16> bytes{};keptKnown&=s.readStrict(B+p.rva,bytes.data(),bytes.size())&&bytes==p.bytes;}
     if(keptKnown){

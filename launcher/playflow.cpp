@@ -225,7 +225,7 @@ std::optional<pt::Playthrough> findShared(const pt::Store& store,const std::stri
 
 Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const JoinTarget& target,Spoof spoof,
                  const std::function<bool(std::string&,std::string&)>& fetch) {
-    const std::string& serverId=target.serverId;const uint32_t account=target.account;
+    const std::string& serverId=target.serverId;const saves::Account& account=target.account;
     Joined out;out.playthrough=store.active();
     if(auto why=startBlocker(store);!why.empty()){out.status=why;return out;}
     if(plan.serverStory&&store.busy()){out.status="The game is running, so your saves cannot be switched. Close the game and join again. Nothing was changed.";return out;}

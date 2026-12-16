@@ -48,9 +48,9 @@ struct Chain {
     std::optional<uint32_t> flags;
     bool agree() const {return ai&&aiAgain&&*ai&&*ai==*aiAgain;}
 };
-Chain read(const discovery::Sampler&,uint64_t base,uint64_t actor);
+Chain read(const discovery::Sampler&,mod::ImageBase base,uint64_t actor);
 // The fields of one log line after the MULE's own (key, position): fixed order, `unreadable` for an absent link.
-std::string describe(const Chain&,uint64_t base);
+std::string describe(const Chain&,mod::ImageBase base);
 // mulegoto's argument: the offset east in centimetres and whether the write repeats; nothing when over the bound.
 struct Ask { uint32_t cm=0; bool repeat=false,standing=false; };   // standing (<cm + 2*RepeatBase>): one write for a MULE that stands at its walk goal, watched for StandingWatchMs
 std::optional<Ask> ask(uint32_t argument);
@@ -60,20 +60,20 @@ using Poke=std::function<void(uint64_t at,const void* from,size_t n)>;
 // with a destination over MinWalkM from where it stands), it is MinPorterM or more from the porter, every link is
 // the object it should be, and the request lies in writable memory that begins at D. `first` = the write that starts
 // an experiment: a repeated write goes on when the MULE has arrived.
-std::string refusal(const discovery::Sampler&,uint64_t base,const Chain&,const Vec3& mule,const Vec3& porter,const Writable&,bool first=true);
+std::string refusal(const discovery::Sampler&,mod::ImageBase base,const Chain&,const Vec3& mule,const Vec3& porter,const Writable&,bool first=true);
 // The MULE's own destination moved east.
 Vec3 east(const Vec3& destination,uint32_t cm);
 // Writes `destination` as the forced destination of the chain's request and sets its bit. The chain is read again
 // and has to be the same objects (`was`), and still pass `refusal`; the destination is at most MaxReachM from the
 // MULE. Returns the reason when nothing was written.
-std::string force(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&);
+std::string force(const discovery::Sampler&,mod::ImageBase base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&);
 // `force` for a MULE that is kept on a moving target (a member the spawn registry walks: route, hold loop, mirror):
 // nothing is written while the last forced destination is still waiting to be read (its bit is set). The game clears the
 // destination and the bit when the walk takes it; a write that crossed that clearing could leave half a destination
 // behind with the bit set.
 constexpr const char* Pending="the last forced destination is not taken yet";
 constexpr const char* NearPorter="MULE nearer than 6 m to the porter";   // refusal: MinPorterM
-std::string steer(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&);
+std::string steer(const discovery::Sampler&,mod::ImageBase base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&);
 // Windows: VirtualQuery for Writable and a copy for Poke; elsewhere they refuse and do nothing.
 Writable nativeWritable();
 Poke nativePoke();

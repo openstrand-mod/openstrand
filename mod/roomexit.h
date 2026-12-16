@@ -61,8 +61,8 @@ std::string restoreGate(const Context&);
 // borrowed (it would be the old world's), and the save system idle. The caller then asks the game (story::nativeLoad).
 std::string loadGate(const Context&);
 // True means the listener acknowledged the request, NOT that the world has loaded. Each invocation re-reads it.
-bool request(const discovery::Sampler&,uint64_t base,const Context&,const Api&,const Log&);
-Api native(uint64_t base); // callbacks only; request verifies their pinned signatures before calling any
+bool request(const discovery::Sampler&,mod::ImageBase base,const Context&,const Api&,const Log&);
+Api native(mod::ImageBase base); // callbacks only; request verifies their pinned signatures before calling any
 
 // ---- Where the room belongs: the facility the game recorded at the room's entry ----
 // 0x26b99c0(P+0x5890, facility) writes the facility's id (object +0x30) to P+0xfeb0 and its actor handle (+0xc0) to
@@ -74,7 +74,7 @@ constexpr uint64_t FacilityManagerSlot=game::DSConstructionPointManager::Slot,
 constexpr uint64_t FacilityId=0x30,FacilityType=0x34,FacilityArea=0x38,FacilityPosition=0x40,RoomFacilityId=0xfeb0,RoomFacilityHandle=0xfeb4;
 constexpr int32_t MaxFacilities=65536;
 struct Facility { bool recorded=false,found=false;uint32_t id=0xffffffff,handle=0x1fffff;uint64_t object=0;uint8_t type=0;uint16_t area=0;Vec3 at{}; };
-Facility roomFacility(const discovery::Sampler&,uint64_t base);
+Facility roomFacility(const discovery::Sampler&,mod::ImageBase base);
 
 // ---- The room's construction record and the native wake (WakeupPrivateRoomStateById 0x33ca730) ----
 // 0x33ca730(id): obj = 0x2c57350(M = *(image+0x7bf4960), id); returns when obj is 0; else obj+0xa8 |= 2
@@ -97,7 +97,7 @@ struct RoomRecord {
     uint64_t object=0;uint32_t object_id=0;uint32_t flags=0;bool wake_bit=false;
     uint64_t mode=0;uint8_t mode_active=0;bool mode1_active=false;uint32_t mode_state=0;
 };
-RoomRecord roomRecord(const discovery::Sampler&,uint64_t base);
+RoomRecord roomRecord(const discovery::Sampler&,mod::ImageBase base);
 
 // ---- The landing: what the game's own callers of the exit event do after it ----
 // The script nodes that send the event (0x33e5e80, 0x33e6430) wait until the flow's room mode is off (GF+0x58 bit 25),
@@ -107,7 +107,7 @@ RoomRecord roomRecord(const discovery::Sampler&,uint64_t base);
 constexpr uint64_t SceneSlot=0x7c0b000,PlayerBusy=0x206d3,TreeState=0x2e8,TreeChildren=0x1e8,TreeChildArray=0x1f0;
 constexpr unsigned MaxTreeNodes=4096,MaxTreeDepth=12;
 struct LandLook { bool readable=false,room=true,busy=true,loaded=false; };
-LandLook landLook(const discovery::Sampler&,uint64_t base);
+LandLook landLook(const discovery::Sampler&,mod::ImageBase base);
 constexpr uint64_t LandWaitMs=90000,LandReportMs=4000;
 // arm() after an accepted request. step(): Wait until the look allows it (and the UI shows no room, load, death or Game
 // Over), Fire exactly once (the caller teleports), then Report once LandReportMs later (not during a load); Expired
@@ -130,5 +130,5 @@ Arrival arrival(const Vec3& asked,const Vec3& porter);
 std::string describe(const Arrival&,const Vec3& porter);
 
 // roomexit_state: every line read with guarded reads only; an unreadable value prints as "?".
-void state(const discovery::Sampler&,uint64_t base,const ui::State&,const Log&);
+void state(const discovery::Sampler&,mod::ImageBase base,const ui::State&,const Log&);
 }

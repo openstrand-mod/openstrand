@@ -1,4 +1,6 @@
 #include "runtime.h"
+#include "codepins.h"
+#include "image.h"
 #include "runtime_engage.h"
 #include "runtime_hits.h"
 #include "runtime_enemyanim.h"
@@ -674,7 +676,7 @@ namespace mod_runtime {
                 // A mirrored boss: placed at the owner's place once it is SnapM off (its entity and catcher actor).
                 if(k&&k->family==mod::spawnreg::Family::Boss&&snap){const auto mv=steer->trapMirror.plan(*mk,*places[i].second,now,ts::WalkM,ts::SnapM);
                     if(mv.what!=ts::Do::Snap)continue;
-                    for(const auto& a:snap->actors)if(a.address==places[i].first&&a.entity){const uint64_t B=sampler->base;
+                    for(const auto& a:snap->actors)if(a.address==places[i].first&&a.entity){const mod::ImageBase B=sampler->base;
                         mod::bossapi::placeAt(*sampler,a.entity,mv.to,[B](uint64_t e,const mod::bossapi::Transform* x){reinterpret_cast<void(*)(uint64_t,const mod::bossapi::Transform*)>(B+mod::bossapi::SetTransform)(e,x);});
                         mod::bossapi::Transform x{};if(sampler->readStrict(a.address+mod::moverclamp::ActorPlace,x.position,24)&&sampler->readStrict(a.address+mod::moverclamp::ActorBasis,x.basis,36)){
                             for(int c=0;c<3;++c)x.position[c]=mv.to[size_t(c)];mod::moverclamp::setActor(a.address,reinterpret_cast<const uint8_t*>(&x));}
@@ -813,8 +815,8 @@ namespace mod_runtime {
     bool Runtime::recoverCopy(uint64_t actor){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         static const std::array<uint8_t,13> want{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x81,0x78,0x06,0x00,0x00};
-        std::array<uint8_t,13> x{};uint64_t d=0,vt=0,owner=0;const auto v=readVitals(actor);
-        if(!v||v->cond==mod::enemies::Dead||!sampler->read(sampler->base+0x2afb950,x.data(),x.size())||x!=want)return false;
+        uint64_t d=0,vt=0,owner=0;const auto v=readVitals(actor);
+        if(!v||v->cond==mod::enemies::Dead||!mod::codepins::differs(*sampler,"recover",0x2afb950,want.data(),want.size()).empty())return false;
         if(!sampler->read(actor+0xe90,&d,8)||!d||!sampler->read(d,&vt,8)||vt!=sampler->base+mod::mulehit::DamageVtable||!sampler->read(d+0x48,&owner,8)||owner!=mod::actorlayout::actorEntity(*sampler,actor))return false;
         reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x2afb950)(d);return true;
 #else
@@ -2027,9 +2029,8 @@ namespace mod_runtime {
         // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).
         static constexpr std::array<uint64_t,4> Setters{0x23971e0,0x2397220,0x2397260,0x23972c0};
         if(!animState->animSettersTried){animState->animSettersTried=true;animState->animSettersOk=true;
-            const std::array<uint8_t,16> want{0x48,0x85,0xc9,0x74,0,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
-            for(uint64_t rva:Setters){std::array<uint8_t,16> x{};
-                if(!sampler->read(sampler->base+rva,x.data(),16)){animState->animSettersOk=false;break;}x[4]=0;if(x!=want){animState->animSettersOk=false;break;}}
+            const std::vector<int16_t> want{0x48,0x85,0xc9,0x74,-1,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
+            for(uint64_t rva:Setters)if(!mod::codepins::differs(*sampler,"animation setter",rva,want).empty()){animState->animSettersOk=false;break;}
             if(!animState->animSettersOk)note("ENEMYANIM the animation setters are not the pinned build's: puppets are placed, not animated\n");}
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);using SetVecFn=void(*)(uint64_t,int,const float*);
         auto setB=reinterpret_cast<SetBoolFn>(sampler->base+Setters[0]);auto setF=reinterpret_cast<SetFloatFn>(sampler->base+Setters[1]);
@@ -2275,7 +2276,7 @@ namespace mod_runtime {
         if(!sampler)return f;
         if(!writeWatchImageSize){uint32_t pe=0,size=0;   // SizeOfImage from the image's own PE header
             if(sampler->read(sampler->base+0x3c,&pe,4)&&pe<0x1000&&sampler->read(sampler->base+pe+0x50,&size,4))writeWatchImageSize=size;}
-        f.image=sampler->base;f.imageSize=writeWatchImageSize;return f;}
+        f.image=sampler->base.address();f.imageSize=writeWatchImageSize;return f;}
     std::optional<uint64_t> Runtime::writeWatchAddress(const mod::writewatch::Where& w,std::string& why){
         namespace ww=mod::writewatch;namespace sr=mod::spawnreg;namespace mt=mod::actorlayout;
         uint64_t start=0;

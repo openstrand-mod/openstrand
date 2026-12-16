@@ -208,18 +208,21 @@ std::string problem(const Item& i) {
 
 Report status(const Layout& l) {
     Report r;auto m=readManifest(l.package);r.version=m.version;r.game=l.game;
-    auto exe=anyCase(l.game,GameExe);
-    if(l.game.empty()||!regular(exe)){r.state=State::NotAGameFolder;r.problems.push_back("No ds.exe in this folder. Choose the DEATH STRANDING DIRECTOR'S CUT folder.");return r;}
+    const auto found=l.game.empty()?FoundExe{}:gameExe(l.game);auto exe=found.exe;
+    if(found.store==Store::None){r.state=State::NotAGameFolder;r.problems.push_back("No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in this folder. Choose the DEATH STRANDING DIRECTOR'S CUT folder.");return r;}
     r.gameSha256=sha256File(exe);
 #ifndef MUTANT_INSTALL_NO_BUILD_CHECK
     if(!m.builds.empty()&&std::find(m.builds.begin(),m.builds.end(),r.gameSha256)==m.builds.end()) {
         r.state=State::UnsupportedBuild;r.build="unsupported";
-        r.problems.push_back("This game build is not the one OpenStrand supports (Steam Director's Cut build 13300582), so co-op would stay off. "
-                             "Verify the game's files in Steam (Properties, Installed Files) and opt out of betas, then run Setup again.");
+        r.problems.push_back(found.store==Store::Epic
+            ?"This game build is not the one OpenStrand supports (Epic Games Store Director's Cut 4027081.179), so co-op would stay off. "
+             "Verify the game in the Epic Games Launcher (Library, the game's menu, Manage, Verify), then run Setup again."
+            :"This game build is not the one OpenStrand supports (Steam Director's Cut build 13300582), so co-op would stay off. "
+             "Verify the game's files in Steam (Properties, Installed Files) and opt out of betas, then run Setup again.");
         return r;
     }
 #endif
-    r.build="Steam build 13300582";
+    r.build=found.store==Store::Epic?"Epic Games Store 4027081.179":"Steam build 13300582";
     r.items=plan(l,m);
     std::vector<File> states;bool linked=false,versions=false,receipts=false;
     for(auto& i:r.items) {
@@ -561,5 +564,59 @@ std::vector<fs::path> findGames(const std::vector<fs::path>& steamRoots,const st
     }
     for(auto& e:extra)if(!e.empty())game(e);
     return found;
+}
+
+const char* storeName(Store s){return s==Store::Steam?"Steam":s==Store::Epic?"Epic Games Store":"";}
+FoundExe gameExe(const fs::path& game) {
+    auto steam=anyCase(game,GameExe);
+#ifndef MUTANT_INSTALL_EPIC_FIRST
+    if(regular(steam))return {steam,Store::Steam};
+#endif
+    auto epic=anyCase(game,EpicExe);
+    if(regular(epic))return {epic,Store::Epic};
+#ifdef MUTANT_INSTALL_EPIC_FIRST
+    if(regular(steam))return {steam,Store::Steam};
+#endif
+    return {};
+}
+namespace {
+bool epicGame(const json::Value& v,const char* appKey){return v.get(appKey).string()==EpicApp;}
+}
+std::string epicInstallLocation(const std::string& itemJson) {
+    json::Value v;try{v=json::parse(itemJson);}catch(const std::exception&){return {};}
+    if(!v.isObject())return {};
+#ifndef MUTANT_INSTALL_EPIC_ANY_APP
+    if(!epicGame(v,"AppName")&&!epicGame(v,"MainGameAppName"))return {};
+#endif
+    // An incomplete install (a download in progress) has no executable yet: findEpicGames checks the folder.
+    return v.get("InstallLocation").string();
+}
+std::string legendaryInstallPath(const std::string& installedJson) {
+    json::Value v;try{v=json::parse(installedJson);}catch(const std::exception&){return {};}
+    const auto& game=v.get(EpicApp);
+    return game.isObject()?game.get("install_path").string():std::string();
+}
+std::vector<fs::path> findEpicGames(const fs::path& manifestsDir,const std::vector<fs::path>& legendaryFiles) {
+    std::vector<fs::path> found;std::set<std::string> seen;
+    auto native=[](std::string s){
+#ifdef _WIN32
+        for(auto& c:s)if(c=='/')c='\\';
+#endif
+        return fs::u8path(s);};
+    auto game=[&](const std::string& where){
+        if(where.empty())return;
+        auto d=native(where);
+        if(gameExe(d).store!=Store::Epic)return;
+        if(seen.insert(samePath(d)).second)found.push_back(d);};
+    std::error_code ec;std::vector<fs::path> items;
+    for(fs::directory_iterator it(manifestsDir,ec),end;!ec&&it!=end;it.increment(ec))
+        if(lower(it->path().extension().u8string())==".item")items.push_back(it->path());
+    std::sort(items.begin(),items.end());
+    for(auto& i:items)try{if(regular(i))game(epicInstallLocation(slurp(i)));}catch(const Error&){}
+    for(auto& l:legendaryFiles)try{if(regular(l))game(legendaryInstallPath(slurp(l)));}catch(const Error&){}
+    return found;
+}
+std::string epicLaunchUri() {
+    return std::string("com.epicgames.launcher://apps/")+EpicNamespace+"%3A"+EpicItem+"%3A"+EpicApp+"?action=launch&silent=true";
 }
 }

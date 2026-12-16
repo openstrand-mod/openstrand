@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Shots in group play, the game side (docs/reference/features/shot-sync.md; the rules are shotrules.h). From Stranded Together's
 // shot_sync.cpp (same build): a capture-only detour on the bullet queue's Enqueue sees our own Sam's rounds; other players' rounds
 // come back through the server and are replayed with the game's own CreateBullet, owned by the bullet system's dummy entity, from the
@@ -41,14 +42,14 @@ constexpr unsigned Slots=16;
 extern const detour::Spec EnqueueSite,BulletASite,BulletBSite,HitProcSite,BtSite;
 extern const codepins::Table Pins;   // everything else the replay and the judges read, by its bytes
 // ---- Reading the game (pure over a Reader) --------------------------------------------------------------------------------------------
-uint64_t registryOf(const Reader&,uint64_t base);                       // [base+RegGlobal]: the weapon, magazine and category registry (0: unreadable)
+uint64_t registryOf(const Reader&,mod::ImageBase base);                       // [base+RegGlobal]: the weapon, magazine and category registry (0: unreadable)
 uint64_t dummyOf(const Reader&,uint64_t registry);                      // the bullet system's dummy owner entity, 0 when unknown
 bool category(const Reader&,uint64_t registry,uint8_t cat,uint16_t& at38,uint16_t& at3A);   // the registry lists it, with both attack words readable
 shotrules::IdCheck weaponCheck(const Reader&,uint64_t registry,uint8_t id);
 shotrules::IdCheck magazineCheck(const Reader&,uint64_t registry,uint8_t id);
 // 0: not ours; 1: the record's owner is our Sam; 2: an object whose +0x300 is our Sam (a weapon instance); 3: a weapon entity whose instance's (+0x338) +0x300 is.
 int ownedBySam(const Reader&,uint64_t owner,uint64_t sam);
-void currentWeapon(const Reader&,uint64_t base,uint64_t sam,uint8_t& weapon,uint8_t& magazine);   // the inventory's: the registry keys CreateBullet takes (0: none)
+void currentWeapon(const Reader&,mod::ImageBase base,uint64_t sam,uint8_t& weapon,uint8_t& magazine);   // the inventory's: the registry keys CreateBullet takes (0: none)
 // A captured record (0xF0 bytes) as a shot: origin +0x60, velocity +0x70, the attack its own or its category's, the fields a replay
 // puts back. false when the record is no shot a replay may make (no speed, not finite, an attack that may not be replayed). id, weapon,
 // magazine, flags, age and anchor are the caller's.
@@ -101,7 +102,7 @@ void setAim(const AimView&);                          // the camera and the bodi
 float takePendingBlood();
 struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,measured=-1,limit=0,miss=-1,missAlong=-1;uint64_t missId=0;};
 std::vector<AimLine> takeAimLines();                  // the first re-aims and refusals of the rule (bounded), for the log
-void tick(uint64_t base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
+void tick(mod::ImageBase base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
 std::vector<Captured> takeCaptured();
 // The replay set's room and the dummy, for prepare().
 uint64_t registry();uint64_t dummy();bool setHasRoom();

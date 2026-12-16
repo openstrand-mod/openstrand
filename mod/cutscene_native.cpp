@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "cutscene_game.h"
 #include "gamelayout.h"
 #include <cstring>
@@ -11,7 +12,7 @@ namespace mod::cutscene::native {
 namespace {
 constexpr uint64_t DemoFunctionClass=0x3e685a8,DemoUpdate=0x31023e0,MovieUpdate=0x3257e00;
 constexpr uint64_t DemoDestroy=0x3102690,MovieDestroy=0x30ddfa0;
-MenuHook demo,movie;Memory memory;uint64_t base=0;DWORD thread=0;bool bad=false,inside=false;
+MenuHook demo,movie;Memory memory;mod::ImageBase base={};DWORD thread=0;bool bad=false,inside=false;
 Request request;std::function<void()> vote;
 std::recursive_mutex lock;
 bool read(uint64_t at,void* out,size_t n){SIZE_T got=0;return at&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),out,n,&got)&&got==n;}
@@ -49,8 +50,8 @@ uint64_t destroy(MenuHook& hook,uint64_t self,uint64_t a,uint64_t b,uint64_t c){
 uint64_t demoDestroy(uint64_t s,uint64_t a,uint64_t b,uint64_t c){return destroy(demo,s,a,b,c);}
 uint64_t movieDestroy(uint64_t s,uint64_t a,uint64_t b,uint64_t c){return destroy(movie,s,a,b,c);}
 bool function(const discovery::Sampler& s,uint64_t rva,const std::initializer_list<uint8_t>& expected){
-    uint8_t bytes[16]{};return expected.size()<=sizeof bytes&&s.region(s.base+rva,expected.size())&&
-        mod::codepins::read(s,s.base+rva,bytes,expected.size())&&!std::memcmp(bytes,expected.begin(),expected.size());
+    return expected.size()<=16&&s.region(s.base+rva,expected.size())&&
+        mod::codepins::differs(s,"cutscene function",rva,expected.begin(),expected.size()).empty();
 }
 bool allowed(const discovery::Sampler& s,const Scene& scene){
     if(!onThread()||!scene.active||!scene.id||!scene.skippable||scene.loading||scene.choice)return false;

@@ -133,6 +133,18 @@ int main(int argc,char** argv) {
     testsup::write_file(coop/"autosave5"/"checkpoint.dat",A);testsup::write_file(coop/"profile"/"profile.dat",Profile);
     const auto ordinaryBefore=tree(local/"KojimaProductions");
     require_exit_msg(coopAccount(data,local,accountB)==coop,"test saves go into the co-op account folder");
+    {   // the Epic copy: its co-op saves are in redirect-data\locallow, signed "epic_<id>", the ordinary LocalLow never touched
+        auto epicData=root/"epic"/"AppData"/"Local"/"OpenStrand",epicLocal=root/"epic"/"AppData"/"Local";
+        auto id=saves::epicAccount("0123456789abcdef0123456789abcdef");require_exit_msg(id&&id->store==saves::Store::Epic,"an Epic account");
+        auto where=saves::gameFolder(epicData/"redirect-data"/"locallow")/id->folder();
+        require_exit_msg(coopAccount(epicData,epicLocal,*id)==where,"Epic test saves go into the locallow co-op account folder");
+        auto o=useCommand(packZip,"ep1",epicData,epicLocal,*id,true,1000);
+        require_exit_msg(o.code==ExitOk,o.message.c_str());
+        require_exit_msg(saves::inspect(read(where/"manualsave0"/"checkpoint.dat")).user=="epic_0123456789abcdef0123456789abcdef","the Epic test save is signed for the Epic user");
+        require_exit_msg(!fs::exists(saves::gameFolder(epicData/"redirect-data"/"local")),"and nothing lands in the local co-op tree");
+        auto none=useCommand(packZip,"ep1",epicData,epicLocal,saves::Account::unknownEpic(),true,1000);
+        require_exit_msg(none.code==ExitFailed&&none.message.find("Epic")!=std::string::npos&&none.message.find("Steam")==std::string::npos,"an unknown Epic account is told in Epic words");
+    }
     {   // refused before anything changes
         const auto before=tree(data);
         require_exit_msg(useCommand(packZip,"ep1",data,local,accountB,false,1000).code==ExitRunning,"the game running: exit 4");

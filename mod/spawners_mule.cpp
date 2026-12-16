@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "image.h"
 #include "codepatch.h"
 #include "census.h"
 #include "bodypool.h"
@@ -56,7 +57,7 @@ Room room(const std::vector<Unit>& units){
     r.free=free;if(!free)r.refused="the default MULE unit takes no more reinforcements (free "+std::to_string(r.unit->pool-r.unit->live)+", made "+std::to_string(r.unit->reinforced)+" of "+std::to_string(r.unit->reinforceMax)+")";
     return r;
 }
-std::vector<uint32_t> muleReinforce(const discovery::Sampler& s,uint64_t base,const Command& c,const MuleApi& api,const std::optional<Vec3>& porter,const Log& log){
+std::vector<uint32_t> muleReinforce(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const MuleApi& api,const std::optional<Vec3>& porter,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN mulereinforce refused: "+why+"\n");return std::vector<uint32_t>{};};
     if(c.verb!=Verb::MuleReinforce||!c.count||c.count>MaxMules)return refuse("count 1.."+std::to_string(MaxMules));
     if(!get<uint64_t>(s,base+game::GameActorManager::Slot))return refuse("no actor manager (not in the world)");
@@ -87,7 +88,7 @@ std::vector<uint32_t> muleReinforce(const discovery::Sampler& s,uint64_t base,co
     }
     return ids;
 }
-int32_t listed(const discovery::Sampler& s,uint64_t base,uint32_t id){
+int32_t listed(const discovery::Sampler& s,mod::ImageBase base,uint32_t id){
     const int32_t n=get<int32_t>(s,base+ReinforceIds);const uint64_t data=get<uint64_t>(s,base+ReinforceIds+8);
     for(int32_t i=0;i<n&&i<4096&&data;++i)if(get<uint32_t>(s,data+4*uint64_t(i),game::GameActor::NoActor)==id)return i;
     return -1;
@@ -117,7 +118,7 @@ int32_t mapSlot(const discovery::Sampler& s,uint64_t map,uint64_t entrySize,uint
         i=(i+1)&mask;if(i==home)return -1;}
     return -1;
 }
-std::vector<uint32_t> muleRelease(const discovery::Sampler& s,uint64_t base,const Command& c,const MuleApi& api,const std::vector<uint32_t>& ids,const Log& log){
+std::vector<uint32_t> muleRelease(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const MuleApi& api,const std::vector<uint32_t>& ids,const Log& log){
     std::vector<uint32_t> kept;
     if(ids.empty()){log("SPAWN mulerelease: no MULEs made here\n");return kept;}
     for(auto id:ids){

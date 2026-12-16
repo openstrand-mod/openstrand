@@ -1,7 +1,11 @@
 // Pinned code addresses (codepins.h) over fake memory: a table whose bytes are in place passes, a changed byte, a
 // pin outside the code or unreadable memory is refused by name; wildcards match anything; a proven table is not read
 // again for the same image (a new image is checked again); the offline proof finds duplicates and misplaced pins.
+// Hand-made checks on a mapped build: a moved rel32 in the bytes passes (also one the pin cuts short), and the
+// relative-target variant decodes a rel32 where the instruction is in that build (never as the pinned RVA plus the
+// build's displacement).
 #include "codepins.h"
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include "../common/test_support.h"
@@ -45,6 +49,58 @@ int main(){
     CHECK(unique(code,base+0x1000,base,{{"moved",0x1200,{0x48,0x89,0x5c,0x24,0x08,0x57}}})=="moved (0x1200) occurs 1 times, not at its pin");
     CHECK(unique(code,base+0x1000,base,{{"elsewhere",0x2100,{0x48,0x89,0x5c}}})=="elsewhere (0x2100) also occurs in another section");
     CHECK(!unique(code,base+0x1000,base,{{"any",0x1100,{-1,-1}}}).empty());
+
+    {   // Hand-made checks on a mapped build (image.h): differs() and the relative-target variant reaches()/target().
+        // Runs: [0x1000,0x1100) stays; [0x2000,0x2100) -> [0x2040,0x2140); [0x3000,0x3100) -> [0x3080,0x3180); 0x2f00 has no place.
+        static const mod::image::Run runs[]={{0x1000,0x1000,0x100},{0x2000,0x2040,0x100},{0x3000,0x3080,0x100}};
+        static const mod::image::Map map{"fake","00",runs,3};
+        std::vector<uint8_t> mem(0x4000,0xcc);
+        auto put=[&](uint64_t at,std::initializer_list<uint8_t> b){std::copy(b.begin(),b.end(),mem.begin()+long(at));};
+        auto rel=[](uint64_t next,uint64_t to){return int32_t(int64_t(to)-int64_t(next));};
+        auto le=[](int32_t v){return std::array<uint8_t,4>{{uint8_t(v),uint8_t(v>>8),uint8_t(v>>16),uint8_t(v>>24)}};};
+        // pinned 0x2010: call 0x3020 (e8 rel32); in the build at 0x2050 calling 0x30a0 with the build's own rel32.
+        const auto bc=le(rel(0x2055,0x30a0));put(0x2050,{0xe8,bc[0],bc[1],bc[2],bc[3]});
+        // pinned 0x2030: jmp 0x1080 (an e9 thunk, the story panel's kind); in the build at 0x2070, the target unmoved.
+        const auto bj=le(rel(0x2075,0x1080)),pj=le(rel(0x2035,0x1080));put(0x2070,{0xe9,bj[0],bj[1],bj[2],bj[3]});
+        // pinned 0x2040: mov rax,[rip+d] reaching 0x3040; in the build at 0x2080 reaching 0x30c0.
+        const auto bm=le(rel(0x2087,0x30c0));put(0x2080,{0x48,0x8b,0x05,bm[0],bm[1],bm[2],bm[3]});
+        bool ok=true;
+        mod::discovery::Sampler m([&](uint64_t at,void* out,size_t n){if(!ok||at<base||at+n>base+mem.size())return false;
+            std::memcpy(out,mem.data()+(at-base),n);return true;},mod::image::Base(base,&map));
+        // the relative-target variant: the build's rel32 counted from the build's address, compared with the mapped target
+        CHECK(reaches(m,"call",0x2010,1,5,0x3020).empty());
+        CHECK(target(m,0x2010,1,5)==0x3020);
+        CHECK(reaches(m,"load",0x2040,3,7,0x3040).empty()&&target(m,0x2040,3,7)==0x3040);
+        CHECK(reaches(m,"call",0x2010,1,5,0x3024)=="call (0x2010) does not reach 0x3024 as in the pinned build");
+        CHECK(reaches(m,"gap",0x2f00,1,5,0x3020)=="gap (0x2f00) has no place in this game build (fake)");
+        CHECK(reaches(m,"call",0x2010,1,5,0x2f00)=="call target (0x2f00) has no place in this game build (fake)");
+        CHECK(mod::image::unmapped(target(m,0x2f00,1,5)));
+        ok=false;CHECK(reaches(m,"call",0x2010,1,5,0x3020)=="call (0x2010) is not readable");ok=true;
+        CHECK(direct(m,"call",0x2010,0xe8,0x3020).empty()&&direct(m,"thunk",0x2030,0xe9,0x1080).empty());
+        CHECK(direct(m,"call",0x2010,0xe9,0x3020)=="call (0x2010) differs from the pinned build");   // a jump, not a call
+        CHECK(direct(m,"thunk",0x2030,0xe9,0x1084)=="thunk (0x2030) does not reach 0x1084 as in the pinned build");
+        // a hand-made byte check: the thunk's moved rel32 reaches the same place, so the pinned bytes pass; any other byte not
+        CHECK(differs(m,"thunk",0x2030,std::vector<int16_t>{0xe9,pj[0],pj[1],pj[2],pj[3]}).empty());
+        const uint8_t thunk[]={0xe9,pj[0],pj[1],pj[2],pj[3]};CHECK(differs(m,"thunk",0x2030,thunk,sizeof thunk).empty());
+        CHECK(differs(m,"thunk",0x2030,std::vector<int16_t>{0xe8,pj[0],pj[1],pj[2],pj[3]})=="thunk (0x2030) differs from the pinned build");
+        CHECK(differs(m,"gap",0x2f00,std::vector<int16_t>{0xcc})=="gap (0x2f00) has no place in this game build (fake)");
+        // a pin that ends inside a displacement (a function head cut through mov rax,[rip+d]): the pin holds the pinned
+        // rel32's low bytes; the game's whole rel32, read past the pin, reaches the mapped place, so it passes; a wrong low
+        // byte does not.
+        const auto pm=le(rel(0x2047,0x3040));
+        CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,pm[0],pm[1]}).empty());
+        CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,pm[0]}).empty());
+        CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,uint8_t(pm[0]^1),pm[1]})=="load head (0x2040) differs from the pinned build");
+        CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,pm[0],uint8_t(pm[1]^1)})=="load head (0x2040) differs from the pinned build");
+        // the pinned build (no map): the same calls are the plain sum and the plain compare
+        std::vector<uint8_t> flat(0x4000,0xcc);
+        const auto pc=le(rel(0x2015,0x3020));std::copy_n(std::array<uint8_t,5>{{0xe8,pc[0],pc[1],pc[2],pc[3]}}.begin(),5,flat.begin()+0x2010);
+        mod::discovery::Sampler p([&](uint64_t at,void* out,size_t n){if(at<base||at+n>base+flat.size())return false;
+            std::memcpy(out,flat.data()+(at-base),n);return true;},base);
+        CHECK(reaches(p,"call",0x2010,1,5,0x3020).empty()&&target(p,0x2010,1,5)==0x3020);
+        CHECK(differs(p,"call",0x2010,std::vector<int16_t>{0xe8,pc[0],pc[1],pc[2],pc[3]}).empty());
+        CHECK(!differs(p,"thunk",0x2030,thunk,sizeof thunk).empty());
+    }
     if(failures){std::fprintf(stderr,"codepins: %u failures\n",failures);return 1;}
     std::puts("codepins test passed");return 0;
 }

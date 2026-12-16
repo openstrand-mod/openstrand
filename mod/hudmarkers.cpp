@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "hudmarkers.h"
 #include "../common/hash.h"
 #include <algorithm>
@@ -160,7 +161,7 @@ constexpr uint64_t ListInLogic=0x1a3c0,IconsInLogic=0x1a358,FirstSlot=0x80,SlotS
 using SortFn=void(*)(void*);using AddFn=void(*)(void*,uint8_t,const float*,void*,uint64_t,uint8_t);
 using AssignFn=void(*)(void*,void*,uint8_t);using ShownFn=void*(*)(void*);using CameraFn=bool(*)(void*,void*);
 std::atomic<const Board*> board{nullptr},pings{nullptr},help{nullptr},cases{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
-AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;uint64_t imageBase=0;
+AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;mod::ImageBase imageBase={};
 constexpr uint64_t CameraGetter=0x3703ab0,MenuInLogic=0x18;
 std::atomic<bool> cameraWanted{false};std::array<Camera,8> cameras{};std::atomic<unsigned> cameraCurrent{0};std::atomic<bool> cameraRead{false};
 std::atomic<uint64_t> frames{0},added{0},kept{0},restyled{0},lastLogic{0};
@@ -253,14 +254,14 @@ void install(discovery::Sampler& s,const Board& b){
     static const uint8_t shownHead[16]={0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x33,0xc9,0x89};
     // The projector's camera getter: menu+8, then +0xd0, then +0x20 (the camera), each tested for null.
     static const uint8_t cameraHead[20]={0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f};
-    uint8_t got[8]{},a[16]{},c[16]{},g[20]{},h[16]{},pad[12]{},cam[20]{};
-    if(!mod::codepins::read(s,s.base+CallSite-3,got,8)||std::memcmp(got,site,8))throw std::runtime_error("HUD marker sort call differs");
-    if(!mod::codepins::read(s,s.base+Add,a,16)||std::memcmp(a,addHead,16))throw std::runtime_error("HUD marker adder differs");
-    if(!mod::codepins::read(s,s.base+Sort,c,16)||std::memcmp(c,sortHead,16))throw std::runtime_error("HUD marker sort differs");
-    if(!mod::codepins::read(s,s.base+Assign,g,20)||std::memcmp(g,assignHead,20))throw std::runtime_error("HUD slot assignment differs");
-    if(!mod::codepins::read(s,s.base+Shown,h,16)||std::memcmp(h,shownHead,16))throw std::runtime_error("HUD texture getter differs");
+    uint8_t pad[12]{};
+    if(!mod::codepins::differs(s,"HUD marker sort call",CallSite-3,site,8).empty())throw std::runtime_error("HUD marker sort call differs");
+    if(!mod::codepins::differs(s,"HUD marker adder",Add,addHead,16).empty())throw std::runtime_error("HUD marker adder differs");
+    if(!mod::codepins::differs(s,"HUD marker sort",Sort,sortHead,16).empty())throw std::runtime_error("HUD marker sort differs");
+    if(!mod::codepins::differs(s,"HUD slot assignment",Assign,assignHead,20).empty())throw std::runtime_error("HUD slot assignment differs");
+    if(!mod::codepins::differs(s,"HUD texture getter",Shown,shownHead,16).empty())throw std::runtime_error("HUD texture getter differs");
     // The camera getter is optional: without it the HUD works and an aimed ping falls back to the porter's place.
-    if(mod::codepins::read(s,s.base+CameraGetter,cam,20)&&!std::memcmp(cam,cameraHead,20))cameraOf=reinterpret_cast<CameraFn>(s.base+CameraGetter);
+    if(mod::codepins::differs(s,"HUD camera getter",CameraGetter,cameraHead,20).empty())cameraOf=reinterpret_cast<CameraFn>(s.base+CameraGetter);
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("HUD padding unreadable");for(auto x:pad)if(x!=0xcc)throw std::runtime_error("HUD padding in use");
     imageBase=s.base;sort=reinterpret_cast<SortFn>(s.base+Sort);add=reinterpret_cast<AddFn>(s.base+Add);
     assign=reinterpret_cast<AssignFn>(s.base+Assign);shown=reinterpret_cast<ShownFn>(s.base+Shown);board.store(&b,std::memory_order_release);

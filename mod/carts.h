@@ -37,7 +37,7 @@ constexpr double ClaimMetres=4;                  // a new cart this near the pla
 inline bool cartId(uint32_t id){return ((id>>13)&0xff)==CartUnit;}
 struct Cart { uint32_t id=0; uint64_t carrier=0,entity=0; bool attached=false; std::array<double,3> position{}; std::array<float,9> rotation{}; };
 // Every cart of this world with a sane transform.
-std::vector<Cart> read(const discovery::Sampler&,uint64_t base);
+std::vector<Cart> read(const discovery::Sampler&,mod::ImageBase base);
 // The carts this porter tows (attached, not one of `shown`, the partner's carts drawn here), nearest first, at most
 // ds::AnimationCarts, as offsets from his root in mm; a cart further than the wire allows is left out.
 std::vector<ds::CartPose> towed(const std::vector<Cart>&,const std::array<double,3>& porter,const std::set<uint32_t>& shown);

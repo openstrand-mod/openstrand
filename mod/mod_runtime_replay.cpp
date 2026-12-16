@@ -13,8 +13,7 @@ namespace mod_runtime {
 #ifdef _WIN32
         static const uint8_t start[19]={0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45,0x0f,0xb6,0xf1};
         static const uint8_t fact[12]={0x48,0x83,0xec,0x28,0x0f,0xb6,0xc2,0xff,0xc8,0x83,0xf8,0x0c};
-        uint8_t a[19]{},b[12]{};
-        return sampler&&mod::codepins::read(*sampler,sampler->base+0x33b80a0,a,19)&&!std::memcmp(a,start,19)&&mod::codepins::read(*sampler,sampler->base+0x33acd40,b,12)&&!std::memcmp(b,fact,12);
+        return sampler&&mod::codepins::differs(*sampler,"mission start",0x33b80a0,start,19).empty()&&mod::codepins::differs(*sampler,"mission fact",0x33acd40,fact,12).empty();
 #else
         return false;
 #endif
@@ -34,8 +33,8 @@ namespace mod_runtime {
     bool Runtime::writeReplayCode(int32_t code,bool flag,bool trace){
 #ifdef _WIN32
         const uint64_t g=gameFlow();if(!g||inPrivateRoom()!=1)return false;
-        if(flag){static const uint8_t head[8]={0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20};uint8_t got[8]{};auto anchor=anchorNow();
-            if(!anchor.entity||!mod::codepins::read(*sampler,sampler->base+0x273fe10,got,8)||std::memcmp(got,head,8))return false;
+        if(flag){static const uint8_t head[8]={0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20};auto anchor=anchorNow();
+            if(!anchor.entity||!mod::codepins::differs(*sampler,"replay flag writer",0x273fe10,head,8).empty())return false;
             if(trace)debugLog("replay trigger: porter identity and flag signature matched");
             reinterpret_cast<void(*)(uint64_t,int32_t,bool,bool)>(sampler->base+0x273fe10)(anchor.entity,0x1a,true,false);
             if(trace)debugLog("replay trigger: porter flag call returned");}
@@ -123,12 +122,12 @@ namespace mod_runtime {
 #ifdef _WIN32
         static const uint8_t req[16]={0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x81,0xfa,0xf9,0x67,0x37,0x30,0x74};
         static const uint8_t look[16]={0x40,0x53,0x48,0x83,0xec,0x20,0x81,0xfa,0xff,0xff,0x1f,0x00,0x74,0x3a,0x8b,0xc2};
-        uint8_t a[16]{},b[16]{};const uint64_t g=gameFlow();const int room=inPrivateRoom();
+        const uint64_t g=gameFlow();const int room=inPrivateRoom();
         if(!g||room<0||(room==1)==enter){note(room<0?"REPLAY private room: the game flow is not read\n":enter?"REPLAY private room: already in it\n":"REPLAY private room: not in it\n");return false;}
         if(!enter){   // live bd4: asked during the room's load, the game faulted and hung
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             if(!mod::ui::privateRoomSettled(u.flagsKnown,u.flags)){note(("REPLAY private room exit refused: the room is not settled ("+mod::ui::flagNames(u.flags)+")\n").c_str());return false;}}
-        if(!mod::codepins::read(*sampler,sampler->base+0x3411950,a,16)||std::memcmp(a,req,16)||!mod::codepins::read(*sampler,sampler->base+0x2c57cf0,b,16)||std::memcmp(b,look,16)){note("REPLAY private room: the functions differ\n");return false;}
+        if(!mod::codepins::differs(*sampler,"private room request",0x3411950,req,16).empty()||!mod::codepins::differs(*sampler,"private room look",0x2c57cf0,look,16).empty()){note("REPLAY private room: the functions differ\n");return false;}
         uint64_t facility=0,player=0,table=0;uint32_t handle=0x1fffff;
         if(enter&&sampler->read(sampler->base+mod::game::DSPlayerSystem::Slot,&player,8)&&player&&sampler->read(player+0xfeb4,&handle,4)&&sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&table,8)&&table)
             facility=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t,bool)>(sampler->base+0x2c57cf0)(table,handle,false);

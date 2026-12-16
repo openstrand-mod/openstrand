@@ -8,6 +8,12 @@
 // the co-op peers its owner listed; every other destination, host name lookup and WinHTTP connection is refused, as
 // if the PC had no internet. `log_only` records the same verdicts without refusing, for discovery runs only.
 //
+// One exception, by the owner's decision (docs/design/epic.md): the Epic Games Store executable signs in to Epic
+// Online Services inside the game process (the Steam copy's sign-in runs in the Steam client, outside it), and does not
+// start without that sign-in. On that executable only, the host names of store_signin_hosts() pass, and so do the
+// addresses the resolver returned for them. The list is compiled in: no environment variable or config extends it.
+// The game's own online service stays refused on every copy.
+//
 // Pure code (no Windows headers): redirect.cpp converts sockaddr/host arguments and calls these.
 #include <cstdint>
 #include <string>
@@ -15,22 +21,35 @@
 
 namespace redirect {
 enum class NetMode { enforce, log_only };
-struct NetPolicy {
-    NetMode mode = NetMode::enforce;
-    std::vector<uint32_t> peers; // IPv4 unicast addresses, host byte order (a.b.c.d == a<<24|b<<16|c<<8|d)
-};
+// The store whose sign-in the running executable makes itself: none (the Steam ds.exe, or anything unknown) or Epic.
+enum class Store { none, epic };
 // Windows address family values (AF_INET, AF_INET6), so the classifier tests run on Linux.
 constexpr int kAfInet = 2, kAfInet6 = 23;
 struct Endpoint {
     int family = 0;
     uint8_t addr[16] = {}; // network byte order as in sockaddr: 4 bytes for IPv4, 16 for IPv6
 };
+struct NetPolicy {
+    NetMode mode = NetMode::enforce;
+    std::vector<uint32_t> peers; // IPv4 unicast addresses, host byte order (a.b.c.d == a<<24|b<<16|c<<8|d)
+    Store store = Store::none;   // set from the executable's PE header (store_of), never from the environment
+    std::vector<Endpoint> store_endpoints; // learned: what the resolver returned for a store sign-in host
+};
+// The executable's store from its PE header (TimeDateStamp, SizeOfImage; mod/build_stamps.h).
+Store store_of(uint32_t stamp, uint32_t imageSize);
+// The one list of host names a store's executable may reach for its sign-in and ownership check: exact names, no
+// wildcards. Empty for Store::none.
+const std::vector<std::wstring>& store_signin_hosts(Store);
+// A resolver answered `host`: when the host is on the store's list, its addresses are kept (at most 64) and a
+// connection to them is then a store verdict. Anything else learns nothing.
+void learn_store_addresses(NetPolicy&, const std::wstring& host, const std::vector<Endpoint>& answer);
 // local: loopback (127.0.0.0/8, ::1, ::ffff:127.x.y.z). peer: an owner-listed co-op peer.
-// passive: no destination at all (a resolver asked for the wildcard address to bind). deny: everything else.
-enum class NetVerdict { local, peer, passive, deny };
+// passive: no destination at all (a resolver asked for the wildcard address to bind). store: the executable's own
+// store sign-in (above). deny: everything else.
+enum class NetVerdict { local, peer, passive, store, deny };
 NetVerdict classify_endpoint(const NetPolicy&, const Endpoint&);
-// A host name given to a resolver, a connect-by-name call or WinHTTP. Only "localhost" and numeric loopback or peer
-// addresses pass. Anything not understood (other names, shorthand or hex IPv4, other IPv6) is denied: the safe side.
+// A host name given to a resolver, a connect-by-name call or WinHTTP. Only "localhost", numeric loopback or peer
+// addresses and, on a store's executable, the names of its list pass. Anything not understood (other names, shorthand or hex IPv4, other IPv6) is denied: the safe side.
 NetVerdict classify_host(const NetPolicy&, const std::wstring& host);
 // Strict dotted quad: four decimal parts 0..255, no leading zeros, nothing else.
 bool parse_ipv4(const std::wstring&, uint32_t& out);

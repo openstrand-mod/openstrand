@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 #include "hostile.h"
 // Story bosses fought together in group play (opt-in `group_bosses`; README.md, "Story bosses together").
 //
@@ -260,7 +261,7 @@ constexpr uint64_t State=0x880,Life=0x50,Full=0x54;
 }
 bool humanEnabled(const Settings&,uint8_t kind);
 // Exact unit match and exactly one live LOD-2 actor; no nearest-NPC guess. No stagger until its layout is known.
-Local readHumanBoss(const discovery::Sampler&,uint64_t base,uint8_t kind,uint64_t unitRva,
+Local readHumanBoss(const discovery::Sampler&,mod::ImageBase base,uint8_t kind,uint64_t unitRva,
                     const std::array<double,3>& porterAt);
 // Re-read the selected actor/entity and health before computing a downward, nonzero write: the value to store at
 // part.address (the human boss's life; Higgs: in the same phase).
@@ -402,10 +403,10 @@ struct CatcherDetail {
     bool hasPos=false;
     std::array<double,3> pos{};            // core/relay axes (game x, game z, game y)
 };
-std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler&,uint64_t base);
-std::string actorUnitsSummary(const discovery::Sampler&,uint64_t base);
+std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler&,mod::ImageBase base);
+std::string actorUnitsSummary(const discovery::Sampler&,mod::ImageBase base);
 // acceptReplays (group_boss_replays): a replay is a fight with BossBattle, catchers, or a recognised human arena flag.
-Local readLocal(const discovery::Sampler&,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
+Local readLocal(const discovery::Sampler&,mod::ImageBase base,const std::array<double,3>& porterAt,uint32_t area,
                 bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays=false,
                 const Settings& humans={});
 

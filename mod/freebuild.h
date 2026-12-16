@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Free build (config `free_build`, which the launcher sets from the server's rule of the same name): the game's rules on
 // where a structure may stand are switched off, so structures can stand on each other, inside walls, on any slope, in
 // water and outside the chiral network. Each rule is one byte of the game's code, a valid instruction either way
@@ -29,5 +30,5 @@ using Read=std::function<bool(uint64_t address,uint8_t* out,size_t size)>;
 using Write=std::function<bool(uint64_t address,uint8_t value)>;
 // All of it or none: every byte around every place is checked first (this build's, off or on), and a write that fails puts
 // back what was changed.
-State apply(uint64_t base,bool on,const Read&,const Write&);
+State apply(mod::ImageBase base,bool on,const Read&,const Write&);
 }

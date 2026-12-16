@@ -1,4 +1,6 @@
 #include "vehiclebody.h"
+#include "codepins.h"
+#include "image.h"
 #include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
@@ -99,12 +101,12 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
         need(bool(f.resolve)&&bool(f.scene)&&bool(f.create)&&bool(f.promote),"vehicle body native calls missing");
 #endif
 #ifndef MUTANT_VBODY_SIGNATURE
-        for(auto& fp:fingerprints()){std::vector<uint8_t> got(fp.bytes.size());need(s.read(s.base+fp.rva,got.data(),got.size())&&got==fp.bytes,"vehicle body instruction fingerprint differs");}
+        for(auto& fp:fingerprints())need(codepins::differs(s,"vehicle body",fp.rva,fp.bytes.data(),fp.bytes.size()).empty(),"vehicle body instruction fingerprint differs");
 #endif
 #ifndef MUTANT_VBODY_IDENTITY
         need(v.kind==ds::Motorbike||v.kind==ds::Truck,"vehicle body kind unsupported");
 #endif
-        const uint64_t b=s.base,a=observed.actor;
+        const mod::ImageBase b=s.base;const uint64_t a=observed.actor;
         const auto manager=ptr(s,b+game::VehicleManager::Slot),u=ptr(s,manager+(v.kind==ds::Motorbike?unitSlot(ds::Motorbike):unitSlot(ds::Truck)));
         const uint64_t unitTable=b+(v.kind==ds::Motorbike?game::DSVehicleMotorbikeGameActorUnit::Vtable:game::DSVehicleTruckGameActorUnit::Vtable),actorTable=b+(v.kind==ds::Motorbike?game::DSVehicleMotorbikeGameActor::Vtable:game::DSVehicleTruckGameActor::Vtable);
 #ifndef MUTANT_VBODY_CLASS
@@ -208,7 +210,7 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
         return {};
     }catch(const std::exception& e){return e.what();}
 }
-Calls nativeCalls(uint64_t b){
+Calls nativeCalls(mod::ImageBase b){
 #ifdef _WIN32
     return {reinterpret_cast<uint64_t(*)(uint64_t)>(b+Resolve),reinterpret_cast<uint16_t(*)(uint64_t)>(b+game::GameModule::AreaId),
             reinterpret_cast<void(*)(uint64_t)>(b+Create),reinterpret_cast<void(*)(uint64_t)>(b+Promote)};

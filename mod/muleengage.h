@@ -56,7 +56,7 @@ constexpr uint64_t NoticeVtable=0x3daa808;   // MsgDsSharedNotice vtable + 0x20,
 // It differs from the research note's table in +0x10 (the wrapper's -1, not 0), +0x1c (-1 for both kinds), +0x38/+0x3c (the
 // ratio the store takes is 1.0 as with the wrapper, not FLT_MAX) and +0x40 (0, so a repeated notice replaces the stored
 // one instead of being dropped as a duplicate).
-Notice buildNotice(Kind,const Vec3& place,uint64_t base);
+Notice buildNotice(Kind,const Vec3& place,mod::ImageBase base);
 // ---- The sight rule -----------------------------------------------------------------------------------------------
 struct PorterState {bool crouching=false,moving=false,fast=false,down=false,inVehicle=false;};   // moving: walking or running; fast: running
 constexpr double ConeDeg=60,FullM=15,NoneM=35,InstantM=4,HearM=6,HearCrouchM=2,HearStillM=1,HearVehicleM=12,CrouchScale=0.5,LoseM=60;

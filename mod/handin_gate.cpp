@@ -1,4 +1,5 @@
 #include "handin_gate.h"
+#include "image.h"
 #include <cstring>
 #include <set>
 #include <sstream>
@@ -10,7 +11,7 @@ template<class T> bool get(const Read& read,uint64_t at,T& out){return bytes(rea
 template<class T> T field(const uint8_t* p){T v;std::memcpy(&v,p,sizeof v);return v;}
 bool array(uint64_t at,size_t n,size_t stride){return (!n||at)&&n<=std::numeric_limits<uint64_t>::max()/stride&&n*stride<=std::numeric_limits<uint64_t>::max()-at;}
 }
-Page readPage(const Read& read,uint64_t base){
+Page readPage(const Read& read,mod::ImageBase base){
     Page p;uint64_t u=0,vt=0,owner=0;uint8_t mode=255;
     if(!get(read,base+game::UIHub::Slot,u)||!u||!get(read,u,vt)||vt!=base+game::UIHub::Vtable||!get(read,u+0x1c8,p.owner)||!p.owner||
        !get(read,p.owner+0x20,mode))return {};

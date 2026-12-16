@@ -1,4 +1,5 @@
 #include "route.h"
+#include "image.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
