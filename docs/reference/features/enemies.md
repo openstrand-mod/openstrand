@@ -152,13 +152,14 @@ are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits)
   On the authority's awake copy, `Runtime::applyHit` checks live ownership, stale hit age (3 s) and target/component identity before applying:
   first through `mulehit::replay` (the normalized record queue), and when that is unavailable, refused or does not cover an admissible attack,
   through the game's own `DamageInfo` -> `entity+0x38` `OnHit` path (`enemyhit_apply.h`, `damageapply.h`) with the MULE serial prefix `0x5C`
-  (guarded by `group_enemy_native_damage`, off by default; it needs `group_enemy_authority` and `game_thread`; per-member 300 ms serial
+  (guarded by `group_enemy_native_damage`, on by default where it can run: it needs `group_enemy_authority` and `game_thread`; per-member 300 ms serial
   dedupe, hit-point proximity snap within 25 m, never `0x180`, vehicle, bola or strand attacks; the joint is used only against a counted
   skeleton, and only life damage becomes the DamageInfo amount, so a conscious-only knockout takes the pool path). The native path has its
-  own key because it has not been accepted in a live game yet; with it off, the record queue and the pools apply the hit as before, and
+  own key (run live 2026-12-16, [VERIFICATION.md](../../VERIFICATION.md#mule-camp-authority-and-copies)); with it off, the record queue and the pools apply the hit as before, and
   `group_enemy_puppets` no longer gates it. A relayed hit is attributed by value, not to the local porter: the sender's body here is the
-  context owner and its `GameActor` id the credit; when this game cannot resolve them the native path is skipped and the pools apply the hit
-  instead.
+  context owner and its credit the game's own "no actor" id (`0x1fffff`), never the local porter's: a copy of another player's Sam has no
+  `GameActor` id in this game (live 2026-12-13 every relayed hit was skipped for that), and the game's own knowledge route ignores the none id.
+  A hit with no body for its sender here goes in with no owner and the same none credit.
   Echo suppression is exact: `damageapply::Ops::noteSynthetic` records the serial of each injected hit before its `OnHit`, and
   `mulehit::Gate` drops only a captured event id equal to one of those recent serials, so a genuine native id that happens to share the
   `0x5A..0x5D` prefix is kept. A zero-amount rope/bola record still passes the local send gate (`FlagTied`), so its tie gauge may be filled.
@@ -364,8 +365,9 @@ Reference for contributors. The design is Stranded Together's VITALS (TrollTaylo
 
 ## Corpses (group_corpses, group_corpse_apply)
 
-Configuration: `group_corpses` (on by default, acts with `group_enemies`), `group_corpse_apply` (off by default). Status: In development, built and
-tested without a game; not run live ([STATUS.md](../../../STATUS.md#group-corpses)).
+Configuration: `group_corpses` (on by default, acts with `group_enemies`), `group_corpse_apply` (on by default). Status: Experimental: the hide,
+the show and the final hide run live in two copies on one PC 2026-12-16 ([VERIFICATION.md](../../VERIFICATION.md#a-dead-mules-corpse-shared-group_corpses-group_corpse_apply));
+a real carry to an incinerator and a second PC are not run yet ([STATUS.md](../../../STATUS.md#group-corpses)).
 
 A MULE's down is shared by its locator UUID (above). What happens to the corpse afterwards is shared the same way: it lies, a porter carries it, or it
 is gone (incinerated, voided out or removed). Before, each game kept its own corpse: one player carried it to the incinerator and the other games
@@ -390,15 +392,18 @@ ignores them, so older builds are safe. The server needs nothing new.
 
 ## The baggage gate (group_baggage_gate, group_baggage_gate_apply)
 
-Configuration: `group_baggage_gate` (on by default, acts with `group_enemies`), `group_baggage_gate_apply` (off by default). Status: In development,
-built and tested without a game; not run live ([STATUS.md](../../../STATUS.md#group-baggage-gate)).
+Configuration: `group_baggage_gate` (on by default, acts with `group_enemies`), `group_baggage_gate_apply` (on by default). Status: Experimental:
+run live in two copies on one PC 2026-12-16 ([VERIFICATION.md](../../VERIFICATION.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply));
+the cargo menu's move into a MULE post and a second PC are not run yet ([STATUS.md](../../../STATUS.md#group-baggage-gate)).
 
 Every move of cargo into a slot asks the game's can-move check (`0x2cd2390`) first: the cargo menu, a MULE's grab and the baggage manager's queued
-requests all do. While this game holds a MULE for another game (a puppet followed here), a move into a MULE's pack or a MULE post is refused with the
-game's own reason 3, so a piece never lands in a body that is not the one deciding (it would be lost when the other game reloads). The game that runs
-the MULE moves as usual. Who may take cargo another player holds is not this gate: the case ledger vetoes the pick-up record. The detour is a native
+requests all do. A move into the pack of a MULE this game follows for another game (a puppet here) is refused with the game's own reason 3, so a piece
+never lands in a body that is not the one deciding (it would be lost when the other game reloads); which MULE is known by the destination's carrier
+component (`+0x28`, the pointer a MULE holds at `actor+0xe58`). A move into a MULE post is refused only while this game follows MULEs and runs none
+itself. A MULE this game runs takes and delivers as usual, also in a camp split between two games (the first rule, refuse while any puppet is held,
+stopped every MULE of a split camp in both games, live 2026-12-16). Who may take cargo another player holds is not this gate: the case ledger vetoes the pick-up record. The detour is a native
 write: it is installed only with `group_baggage_gate_apply`. Tests: `baggagegate_test.cpp` (the rule, the pins and the detour's bytes over a fake code
-space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK).
+space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK, SPLIT_POST). The log says `BAGGAGE checks N refused N unread N puppets yes|no (carriers N, runs yes|no, own MULE moves N)`.
 
 ## Thrown items and war shells
 
@@ -409,10 +414,10 @@ exact war shell prop resource and launcher freeze are planned.
 The channel is wired (`Runtime::tickThrows`, row "tickThrows" of the tick table, with `shot_sync`; `tickShots` hands every SHOTTED payload with the magic `TH`
 to `throwrules::Channel`, which decodes it strictly into the per-source table, and the samples a game queues go out as SHOT 118 in turn with the shots, one
 shared rate: a shot goes first unless a throw is waiting and the last payload sent was a shot). The war sections' launcher fire is the channel's first
-producer (config `war_shells`, off by default): a detour on `0x2df9460` observes a valid launcher fire and always calls the original, reads the newest shell
+producer (config `war_shells`, on by default where it can run; run live 2026-12-16 in a war area): a detour on `0x2df9460` observes a valid launcher fire and always calls the original, reads the newest shell
 from the launcher unit's shell list after it, checks the DSShell (or known derived shell) vtable and tracks its root once a tick; `Runtime::tickWarShells` queues the flight as `TH`
 samples and `tickThrows` sends them. It does not freeze or suppress a fire: a game that is not the launcher's authority only stops sending, so every game's
-own launchers still fire natively and a screen can show both its own shells and the authority's. The player throw sender is the channel's second producer (config
+own launchers still fire natively; a screen shows its own shells only until the receiver can draw a war shell (it fails closed on them). The player throw sender is the channel's second producer (config
 `throw_send`, on in the launcher's group play): a detour on `0x291a750`, the one function in the pinned game that writes `DSThrowable+0x430`, always calls the original, checks the
 returned entity's `DSThrowable`/`DSJavelin` vtable and reads its weapon, ammo, thrower and root; `Runtime::tickThrowsSend` tracks the entity once a tick and queues
 only this game's own Sam's throws as `TH` samples. `tickThrows` also runs the receiver's bounded lifecycle every game tick, online or not, on the game-thread clock,
