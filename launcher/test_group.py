@@ -40,6 +40,10 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
         status,host=sign_in(said['host'],'Host');check(status==200,'the host signs in at the address in its config')
         status,join=sign_in(said['join'],'Joiner');check(status==200,'a joiner on the same PC signs in at the address in its config')
         check(host['user']['id']!=join['user']['id'] and join['user']['providerId']=='p78','host and joiner on one PC (one Steam account) are two players')
+        # The Epic copy has no Steam ticket: on a server without keys its game signs in under the name in its address.
+        path=said['epichost'][len('http://127.0.0.1:%d'%port):];c.request('GET',path+'?display_name=Epic');r=c.getresponse();epic=json.loads(r.read() or b'{}')
+        check(r.status==200 and epic['user']['providerId']=='p79' and epic['user']['id'] not in (host['user']['id'],join['user']['id']),'an Epic host signs in without a Steam ticket, as a third player')
+        check(said['epicaccount']=='p79','the launcher acts as the account the Epic game signs in as')
         c.request('GET','/auth/ds?provider=steam&display_name=X&code='+TICKET);r=c.getresponse();r.read();check(r.status==404,'nobody signs in without the group key')
         done=subprocess.run([swarm,'--relay',said['relay'],'--key',said['key'],'--count','3','--centre','0','0','0','--radius','5','--seconds','3','--require-connected'],
                             capture_output=True,text=True,timeout=60)

@@ -32,6 +32,8 @@ int main(int argc,char** argv) {
         launcher::Session me;me.name="Joiner";me.playerId=78;
         auto joiner=launcher::groupJoin(v,0,me);
         std::cout<<"join "<<mod::parseConfig(launcher::config(joiner)).onlineServer<<"\njoinaccount "<<launcher::strand::account(joiner,1234)<<'\n';
+        auto epic=h;epic.epic=true;epic.playerId=79;   // an Epic host: no Steam account to sign in with
+        std::cout<<"epichost "<<mod::parseConfig(launcher::config(epic)).onlineServer<<"\nepicaccount "<<launcher::strand::account(epic,0)<<'\n';
         return 0;
     }
     if(argc>=6&&std::string(argv[1]).rfind("--strand",0)==0) {   // for test_group.py: the launcher's side of the server's rules, on a real socket
