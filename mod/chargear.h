@@ -61,6 +61,7 @@ struct Anchor {
     Mat44 local{};                 // Joint: the copy's local matrix in the joint's frame (Sam's helper matrix, fitted)
     int joint=-1;                  // the joint it hangs on
     int samJoint=-1;               // the joint of Sam's it hangs on there (the lab check measures this porter's piece on it)
+    float scale=1.f;               // the body's gear fit scale: a piece's own offset from its helper (the baby) is scaled by it
 };
 // The identity Mat44.
 Mat44 identity();
