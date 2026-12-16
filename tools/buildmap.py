@@ -121,7 +121,8 @@ def displaced_only(x, y):
     return True
 
 
-_RIP = re.compile(r'0x[0-9a-f]+\(%rip\)|0x1[0-9a-f]{8}\b|# 0x[0-9a-f]+.*$|<[^>]*>')
+# rip-relative and absolute targets, comments, symbols, and image-relative constants (jump tables index the image by RVA)
+_RIP = re.compile(r'0x[0-9a-f]+\(%rip\)|0x1[0-9a-f]{8}\b|-?0x[0-9a-f]{6,7}\b|# 0x[0-9a-f]+.*$|<[^>]*>')
 
 
 def instructions(exe, start, end, imagebase):
@@ -173,6 +174,7 @@ class Builder:
         self.text_end = text['va'] + text['vsize']
         good, bad = collections.Counter(), collections.Counter()
         self.data_refs = collections.defaultdict(collections.Counter)
+        self.code_votes = collections.defaultdict(collections.Counter)   # code no pair holds: where the callers reach it
         for a, (_, b) in self.pairs.items():
             x, y = self.rp.get(a, []), self.rb.get(b, [])
             if [(o, k) for o, k, _ in x] != [(o, k) for o, k, _ in y]:
@@ -182,6 +184,8 @@ class Builder:
                     f = self.function_of(tp)
                     if f is not None:
                         (good if self.pairs[f][1] + (tp - f) == tb else bad)[f] += 1
+                    else:
+                        self.code_votes[tp][tb] += 1
                 else:
                     self.data_refs[tp][tb] += 1
         dropped = [f for f in self.pairs if (bad[f] and not good[f]) or (self.blocksize[f] < 3 and not good[f])]
@@ -223,6 +227,13 @@ class Builder:
                 continue
             b, bend, _ = cands[0]
             if abs((bend - b) - (end - a)) > max(64, (end - a) // 4):
+                continue
+            # The same length, and every proven caller that reaches it reaches the candidate's start: the function
+            # whole (an inline jump table, whose RVAs differ, disassembles as noise and defeats the instruction rule).
+            votes = self.code_votes.get(a, {})
+            if bend - b == end - a and votes and list(votes) == [b]:
+                out.append([a, b, end - a]); n += 1
+                self.say('  gap %#x (%d bytes) -> %#x: the same length, %d callers agree' % (a, end - a, b, votes[b]))
                 continue
             x = instructions(self.P.path, a, end, self.P.imagebase)
             y = instructions(self.B.path, b, bend, self.B.imagebase)

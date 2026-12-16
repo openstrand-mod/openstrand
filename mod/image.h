@@ -3,7 +3,7 @@
 //
 // Every address in the mod's sources (gamelayout.h, the module headers, the code pin tables) is an RVA of the pinned
 // Steam ds.exe. The Epic Games Store's DeathStranding.exe is the same game build linked another way: the same functions
-// and data in the same order, but at other RVAs (some 9,600 runs, each moved by its own constant). So an address is never
+// and data in the same order, but at other RVAs (some 9,300 runs, each moved by its own constant). So an address is never
 // formed as a plain sum: `sampler.base + rva` goes through Base, which moves a pinned-build RVA to where that build
 // keeps it (the run table generated offline by tools/buildmap.py, buildmap_epic.h), and `address - sampler.base` gives
 // the pinned-build RVA of an address in the image. For the pinned build (and the fake images of the tests) the map is
