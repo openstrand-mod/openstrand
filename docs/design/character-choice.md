@@ -645,7 +645,7 @@ Each stage names one live check and what the games must show.
   (backpack with ten cases, hip racks, pod with the baby, ammo pouch, the cuff measured onto the right hand), each copy 0 mm
   from where the same piece stands on that joint of the watching game's porter while standing, moving with the body while
   it walked; pick switches (Die-Hardman, Fragile, Sam) and a terminal event on the watching game (body away and back) moved
-  the copies without a fault. Open: the child's fit and a body with helpers of its own were not run live; held props
+  the copies without a fault. Later live runs (child, bodies with helpers of their own, a terminal event and the private room's load): the baby on a body's own helper was 322 mm off (the game-local negation) and the child's baby 40 mm (offset unscaled), both fixed; open: after the room's load the baby's own offset was once not read (161 mm off); held props
   (`others_held`, off by default) still hang on the hidden Sam body; the name tag is not drawn over a character body
   (stage 8's tag height). Found on the way: a piece with an offset of its own from its helper (the baby in the pod) needs
   that offset as it is; gear.h gives a Sam double's copy the negated one (`gameLocal`), which on a character body put the
@@ -663,7 +663,7 @@ Each stage names one live check and what the games must show.
   Die-Hardman's covered head drops what hangs on Sam's head helper; tags stand 0.4 m over each body's head joint; the
   carrier and body go at an event and come back after it, and go when the player turns back into Sam. Not yet seen: the
   hood raised by real rain (indoors, a lab stand-in raised it), the exos tint on the carrier (the sender wore no tint), the
-  suit colour visibly changing Fragile's suit, and a story load with a carrier up.
+  suit colour visibly changing Fragile's suit, and a story load with a carrier up. Seen later (2026-12-16): real rain raising the hood, the exos tint on the carrier, the carrier coming back after the private room's load; the suit colour shows only on the raised hood (the body's suit does not change).
 - **9 Self view (8 to 12 days).** Built 2026-12-16 (3.8): hide Sam and place the body, the private room, loads and cutscenes, the
   clothes change, collision off and the throw guard; the cargo menu figure stays Sam; gear is stage 7's (the seam in 3.8).
   Live (merged build): walking, running, a bike ride, a real private room entry and exit (cutscene and load: plain Sam),

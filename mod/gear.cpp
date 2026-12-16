@@ -127,6 +127,15 @@ Mat44 jointLocal(const Mat44& offset,const Mat44& joint){
     for(unsigned i=0;i<4;++i)for(unsigned j=0;j<4;++j){double v=0;for(unsigned k=0;k<4;++k)v+=double(a[4*i+k])*joint[4*k+j];out[4*i+j]=float(v);}
     return out;
 }
+Mat44 scaledOffset(const Mat44& offset,float scale){
+    Mat44 m=offset;
+#ifndef MUTANT_GEAR_OFFSET_SCALE
+    for(unsigned i=12;i<15;++i)m[i]*=scale;
+#else
+    (void)scale;
+#endif
+    return m;
+}
 Mat44 gameLocal(const Mat44& offset){
     Mat44 m=offset;
 #ifndef MUTANT_GEAR_LOCAL_SIGN
@@ -387,7 +396,8 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
             bool moved=!m.local;if(m.local)for(unsigned k=0;k<16;++k)moved=moved||std::fabs((*m.local)[k]-(*now[i].local)[k])>0.005f;
             if(moved){
                 // A copy hung on a joint keeps its joint matrix: the offset goes in front of it (the offset in the helper's frame).
-                if(m.joint&&api_.rawLocal)api_.rawLocal(m.entity,jointLocal(*now[i].local,*m.joint));
+                if(m.joint&&api_.rawLocal)api_.rawLocal(m.entity,jointLocal(scaledOffset(*now[i].local,m.scale),*m.joint));
+                else if(m.ownHelper&&api_.rawLocal)api_.rawLocal(m.entity,scaledOffset(*now[i].local,m.scale));
                 else if(!m.joint)api_.localMatrix(m.entity,*now[i].local);
                 m.local=now[i].local;}
         }
@@ -433,7 +443,7 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
 #endif
         // Where it hangs on this body: Sam's helper, or what the body's places say (a character body: its own helper, a joint
         // with Sam's matrix, or nowhere). A piece with no place is not made at all.
-        std::string hang=p.helper;std::optional<Mat44> joint;
+        std::string hang=p.helper;std::optional<Mat44> joint;bool ownHelper=false;float scale=1.f;
         if(places_&&p.parent<0){
             auto place=places_(p.helper);
 #ifndef MUTANT_GEAR_PLACE_MISSING_MADE
@@ -442,7 +452,7 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
             if(!place)place=Place{p.helper,std::nullopt};
 #endif
 #ifndef MUTANT_GEAR_PLACE_IGNORED
-            hang=place->at;joint=place->local;
+            hang=place->at;joint=place->local;ownHelper=place->ownHelper;scale=place->scale;
 #endif
         }
         uint64_t resource=api_.resource(p.source);
@@ -456,9 +466,14 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         if(!e){++failures_;log_("GEAR refused "+p.helper+(failures_>=MaxFailures?" (giving up)\n":"\n"));continue;}
         api_.attach(e,parent,hang);
         api_.visible(e,shown);made_[next_]={e,shown,{},joint};
+        made_[next_].ownHelper=ownHelper;made_[next_].scale=scale;
         if(joint&&api_.rawLocal){
-            api_.rawLocal(e,p.local?jointLocal(*p.local,*joint):*joint);made_[next_].local=p.local;
+            api_.rawLocal(e,p.local?jointLocal(scaledOffset(*p.local,scale),*joint):*joint);made_[next_].local=p.local;
             if(hang!=p.helper)log_("GEAR "+p.helper+" hung on "+hang+" ("+std::to_string(int((*joint)[12]*1000))+","+std::to_string(int((*joint)[13]*1000))+","+std::to_string(int((*joint)[14]*1000))+" mm from it)\n");}
+#ifndef MUTANT_GEAR_OWN_RAW
+        else if(p.local&&ownHelper&&api_.rawLocal){api_.rawLocal(e,scaledOffset(*p.local,scale));made_[next_].local=p.local;
+            log_("GEAR "+p.helper+" placed on the body's own helper by the porter's own offset ("+std::to_string(int((*p.local)[12]*scale*1000))+","+std::to_string(int((*p.local)[13]*scale*1000))+","+std::to_string(int((*p.local)[14]*scale*1000))+" mm in the helper's frame)\n");}
+#endif
 #ifndef MUTANT_GEAR_LOCAL_SKIP
         else if(p.local&&api_.localMatrix){api_.localMatrix(e,*p.local);made_[next_].local=p.local;
             log_("GEAR "+p.helper+" placed by the porter's own offset ("+std::to_string(int((*p.local)[12]*1000))+","+std::to_string(int((*p.local)[13]*1000))+","+std::to_string(int((*p.local)[14]*1000))+" mm in the helper's frame)\n");}
