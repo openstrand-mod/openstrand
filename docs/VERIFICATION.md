@@ -1486,6 +1486,28 @@ One copy drove its truck 140 m out of the garage at up to 12 m/s (43 km/h); the 
 
 The partner body shows the partner's nickname above its head in the game's own hologram-name label; the names travel between the mods on every connection. Live, two copies: each showed the other's name over the partner body and the label went when the other copy closed; no fault.
 
+<a id="names-over-character-bodies"></a>
+### Names over character bodies, three at once, bodies before cases (2026-12-16)
+
+The game's HUD shows the three nearest hologram-name records, its own and the mod's alike. The mod now registers at most
+three, players' bodies before body-less labels (cases of a shared story order on the ground), so cases near a player no
+longer push his name out (a tester's log had the player's tag beside three case labels). A tag the game refused three
+times (no record list: a menu or a load) is asked for again when it is next shown, not only after a new world. The tag
+goes on the character body also with `character_looks` off. A character body that loaded but failed its checks is
+refused until the next world, not for the session. Game-free: `nametag-test`, `charlooks-test`, `charbody-test` and their
+mutants. **Live, two copies on one PC, Episode 3 save, indoors at a distribution centre (`partner_tag`, `others_gear`):**
+the first game took 17 characters in turn (`dskit chartour --front 3.2,0.3`: Fragile, Cliff, Deadman, the porters,
+Die-Hardman, Heartman, Mama, Lockne, Amelie, Higgs, the guard, the medic, Sam (MULE), Fragile (suit), Deadman (lab coat),
+Deadman (variant 1)); all validated (77 joints, Sam's names), none refused. The second game's close-ups from the front show
+each body standing whole with its hands (Amelie's bare hands; Fragile's, Die-Hardman's and Deadman's dark hands or gloves
+by the hips) and the name over its head. One tag record stayed registered through all 18 switches (`TAG player 202 shown`
+once). The name also stood at 15 m and 30 m. A body put 60 m away outside the building left the world (the game's own
+removal); the tag went with it and came back with the next body (`TAG player 202 shown` again). The other game showed the
+first game's name over its Sam. Both copies were alive and shut down cleanly. Not run live: a tag beside cases on the
+ground (the HUD order is game-free only), a story load with a character shown, `character_looks` off, a refused body
+tried again in a new world. Deadman without hands (a tester's daylight picture of v0.4.0) was not reproduced: his hands
+are drawn in every picture of this build; they are dark and sit at his hips, against a dark suit.
+
 <a id="likes-for-the-partner"></a>
 ### Likes for the partner (opt-in `partner_likes`, 2026-11-09)
 
