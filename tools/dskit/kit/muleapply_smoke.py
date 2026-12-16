@@ -19,6 +19,13 @@ gate    s1 makes a crate (`puppet.cargo create`, Resins) and asks the game's own
         same in its game (it runs that MULE): the record moves onto the MULE (location 2, carrier 8) and, when s0 follows no MULE
         itself, s0's refused counter did not grow. s1 picks its crate up (E): the record is on the porter (location 2, carrier 1): the gate lets a porter's
         own move through while puppets are held (optional: the pad may miss the crate). Both games' checks counters grew.
+post    the post rule (a move into a MULE post is refused only where this game follows MULEs and runs none): s1 walks
+        MULEAPPLY_POST_M (150) m west of the anchor MULE, so its game follows the camp's MULEs and runs none, and asks
+        `wcargo postcheck I` (the game's can-move check 0x2cd2390, through the gate's detour, with an empty list into the slot
+        of a record lying on a MULE post, `wcargo posts near`) until its answer says `posts_held=yes`: the answer is 0, the
+        reason 3 and the gate's refused counter grew. s0 (runs the camp) asks the same of its own post records: answer 1
+        (the game's own answer for an empty list), its counter unchanged. Nothing moves. s1 walks back west of the MULE.
+        With MULEAPPLY_GATE=off (the mutant) s1's answer is 1.
 corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games list that key dead (`muleat`). s1 faces the
         corpse from 12 m (pictures for the record). s0 tries the game's own pick-up: 1 m from the corpse on each side in turn,
         facing it, E (`s0_picked_the_corpse_up` is recorded, not judged: live 2026-12-16 ae1ma and ae5ma the pad never picked it up, and the game's
@@ -28,7 +35,7 @@ corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games li
         Then lying (s0's E, or value 3): `hidden no` (the native show); then gone (value 5): `hidden yes` again.
 end     both alive, no fault record, no `unavailable` line for the gate or the hide.
 
-Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (50),
+Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (50), MULEAPPLY_POST_M (150),
 MULEAPPLY_GATE (on|off: the apply key in both copies; off is the mutant: the take is then not refused), MULEAPPLY_CORPSE
 (on|off: off is the mutant: nothing is hidden)."""
 from feature_smoke import entry
@@ -40,7 +47,7 @@ import time
 import traceback
 
 RESINS = 0x0782598d
-STAGE_NAMES = ('setup', 'gate', 'corpse', 'end')
+STAGE_NAMES = ('setup', 'gate', 'post', 'corpse', 'end')
 PICKUP = ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000']
 E_TRIES = ('tap E 200', 'key E 1200', 'key E 2500')
 ROW = re.compile(r'(WCARGO row=\w+[^\n]*)')
@@ -156,6 +163,37 @@ def baggage(text):
     return last
 
 
+def post_rows(text):
+    """`wcargo posts` rows of records lying on a MULE post (loc 2): [dict(i, at, d)], nearest first when a distance is given."""
+    out = []
+    for f in wcargo_rows(text, 'post'):
+        if f.get('loc') == '2' and f.get('i', '').isdigit():
+            try:
+                d = float(f.get('d', ''))
+            except ValueError:
+                d = None
+            out.append(dict(i=int(f['i']), at=point(f.get('at', '')), d=d))
+    return sorted(out, key=lambda r: 1e9 if r['d'] is None else r['d'])
+
+
+def postcheck(text):
+    """The newest `WCARGO row=postcheck` answer: dict(answer, reason, before, after, held, gated, refused) or 'refused: ...' or None."""
+    last = None
+    for f in wcargo_rows(text, 'postcheck'):
+        line = f['_line']
+        if ' refused: ' in line:
+            last = 'refused: ' + line.split(' refused: ', 1)[1]
+            continue
+        if 'answer' not in f:
+            last = 'unavailable'
+            continue
+        b, _, a = f.get('gate_refused', '').partition('->')
+        last = dict(answer=int(f['answer']), reason=int(f.get('reason', '0')), before=int(b) if b.isdigit() else None,
+                    after=int(a) if a.isdigit() else None, held=f.get('posts_held') == 'yes', gated=f.get('gated') == 'yes',
+                    refused='result=refused by the gate' in line)
+    return last
+
+
 MULEPOS_RX = re.compile(PREFIX + r'MULEPOS test: key ([0-9a-fA-F]+) id ([0-9a-fA-F]+) lod (\d+) state (\d+) at (\S+) heading (\S+) ([0-9.]+) m'
                         r'( rides)?(?: hidden (yes|no))?', re.M)
 
@@ -191,6 +229,7 @@ def settings(env=os.environ):
     if bad:
         raise SystemExit('MULEAPPLY_STAGES: a comma list of %s' % ', '.join(STAGE_NAMES))
     return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '50')),
+                post=float(env.get('MULEAPPLY_POST_M', '150')),
                 gate=onoff(env, 'MULEAPPLY_GATE'), corpse=onoff(env, 'MULEAPPLY_CORPSE'))
 
 
@@ -381,6 +420,57 @@ def stage_gate():
         live.optional('porter_move_permitted_s1', bool(mine) and mine['loc'] == 2 and mine['carrier'] == 1)
 
 
+def posts(slot, radius=600):
+    text, ok = ask(slot, 'puppet.cargo', ['wcargo', 'posts', 'near', radius], r'WCARGO (?:row=end posts|refused)', 30)
+    return post_rows(text) if ok else []
+
+
+def ask_post(slot, index):
+    text, _ = ask(slot, 'puppet.cargo', ['wcargo', 'postcheck', index], r'WCARGO row=postcheck [^\n]*(?:result=|refused:)', 20)
+    return postcheck(text), [f['_line'] for f in wcargo_rows(text, 'postcheck')]
+
+
+def stage_post():
+    a = state['anchor']
+    camp = S['camp']
+    far = [a['at'][0] - S['post'], a['at'][1], camp[2]]
+    report['places']['s1_post'] = far
+    live.require('s1_far_west', goto(1, far))
+    rows1 = posts(1)
+    OBS['posts_s1'] = rows1[:12]
+    live.require('s1_sees_a_post_record', bool(rows1))
+    got = {}
+    def held():
+        got['a'], got['lines'] = ask_post(1, rows1[0]['i'])
+        return isinstance(got['a'], dict) and (got['a']['held'] or S['gate'] == 'off')
+    ok = until(held, 90, 6)
+    report['postcheck_s1'] = got.get('lines')
+    report['postcheck_s1_answer'] = got.get('a')
+    report['baggage_post_s1'] = baggage_now(1)
+    ans = got.get('a') if isinstance(got.get('a'), dict) else None
+    if S['gate'] == 'on':
+        live.require('s1_posts_held', bool(ok))
+        check('post_refused_s1', bool(ans) and ans['answer'] == 0 and ans['reason'] == 3)
+        check('post_refused_counter_grew_s1', bool(ans) and ans['after'] is not None and ans['before'] is not None and ans['after'] > ans['before'])
+        check('post_refused_by_the_gate_s1', bool(ans) and ans['refused'])
+    else:
+        check('gate_off_post_allowed_s1', bool(ans) and ans['answer'] == 1)
+    # The game that runs the camp: the same question into one of its own post records is the game's own answer.
+    rows0 = posts(0)
+    OBS['posts_s0'] = rows0[:12]
+    if rows0:
+        a0, lines0 = ask_post(0, rows0[0]['i'])
+        report['postcheck_s0'] = lines0
+        report['postcheck_s0_answer'] = a0
+        if isinstance(a0, dict) and not a0['held']:
+            check('post_allowed_s0', a0['answer'] == 1 and a0['after'] == a0['before'])
+        else:
+            report['post_s0_not_judged'] = 's0 follows MULEs and runs none, or no answer: %r' % (a0,)
+    else:
+        live.optional('s0_sees_a_post_record', False)
+    goto(1, report['places']['s1'])
+
+
 def shot(slot, name):
     """A picture of one game's screen under its own name (live.pictures names both copies' pictures alike)."""
     try:
@@ -481,7 +571,7 @@ def stage_end():
 
 try:
     live.setup(configure)
-    chosen = [(n, f) for n, f in (('setup', stage_setup), ('gate', stage_gate), ('corpse', stage_corpse), ('end', stage_end))
+    chosen = [(n, f) for n, f in (('setup', stage_setup), ('gate', stage_gate), ('post', stage_post), ('corpse', stage_corpse), ('end', stage_end))
               if n in S['stages'] or n in ('setup', 'end')]
     live.run_stages(chosen)
 except (Exception, SystemExit, KeyboardInterrupt):

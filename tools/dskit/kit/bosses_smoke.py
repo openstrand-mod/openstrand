@@ -143,6 +143,16 @@ BOSSES_ROOM_DISCOVER=1 (first launch only) runs BOSSES_ROOM_DISCOVER_STEPS inste
 right, two steps forward, F held, E held, a click mid-screen), stopping at the first that opens a menu and picturing
 BOSSES_ROOM_MENU there.
 
+BOSSES_WARSHELLS=1 (replay mode, a war replay: Cliff, BOSSES_REPLAY=292-294) is the war shells acceptance instead of roles
+and hits (mod docs/reference/features/enemies.md "War shells"): `shot_sync`, `war_shells` and `war_shells_draw` on in both.
+Stage warshells: both games' launchers fire (`WARSHELLS fires N`, N > 0, within BOSSES_WARSHELLS_WAIT s, 120); s1 drops the
+lab's test shell (`warshelltest 25`: 25 m above a point 3 m beside its porter to it in 3 s, received as another player's)
+with pictures at 1.2, 2.2, 3.2 and 4.5 s; then BOSSES_WARSHELLS_WATCH s (60) of pictures of s1's screen every 5 s while
+the other game's real shells arrive. Judged: the test shell burst (`WARSHELLS test shell N burst`); s1's THROWPROPS line
+counts war drawn >= 1, flights >= 1 and bursts >= 1; a `WARSHELLS draw:` look line (its effects, or why bare); the shells
+sent by the authority ended with a burst (`burst N` > 0 in a sender's WARSHELLS line); both alive and no fault record.
+Recorded, not judged: the effects put, the exact-tag looks, every picture (look at them).
+
 Stages (report `stages`, `failed_stage`; README "Fast iteration"): replay mode room, replay_start, roles, hits; campaign
 mode candidates, roles, hits. Replay mode runs warm (`dskit warm up TAG --for bosses` with BOSSES_REPLAY set, then
 `dskit smoke bosses TAG --warm [--from STAGE]`): setup launches both copies on BOSSES_ROOM_SAVE at once, or attaches to
@@ -595,7 +605,16 @@ NOT_TICKING_TRIES = 18   # reads while the mod does not tick on a long load (eac
 WAITUI = os.environ.get('BOSSES_WAITUI', '1') != '0'
 def settle(ms, state): return f'waitui {state} {ms}' if WAITUI else f'wait {ms}'
 WARM_READY = MODE == 'replay'
-STAGES = {'replay': ['room', 'replay_start', 'roles', 'applier' if APPLIER else 'hits'], 'campaign': ['candidates', 'roles', 'hits'], 'map': []}[MODE]
+WARSHELLS = os.environ.get('BOSSES_WARSHELLS', '') == '1'
+WARSHELLS_WAIT = int(os.environ.get('BOSSES_WARSHELLS_WAIT', '120'))
+WARSHELLS_WATCH = int(os.environ.get('BOSSES_WARSHELLS_WATCH', '60'))
+if os.environ.get('BOSSES_WARSHELLS', '') not in ('', '0', '1'):
+    raise SystemExit('BOSSES_WARSHELLS: 1 (replay mode, a Cliff war replay) or empty')
+if WARSHELLS and (not REPLAY or not REPLAY.isdigit() or int(REPLAY) % 256 not in (36, 37, 38) or APPLIER
+                  or not 10 <= WARSHELLS_WAIT <= 600 or not 0 <= WARSHELLS_WATCH <= 600):
+    raise SystemExit('BOSSES_WARSHELLS=1 needs a Cliff war replay (BOSSES_REPLAY=292-294) without BOSSES_APPLIER; '
+                     'BOSSES_WARSHELLS_WAIT s 10..600, BOSSES_WARSHELLS_WATCH s 0..600')
+STAGES = {'replay': ['room', 'replay_start'] + (['warshells'] if WARSHELLS else ['roles', 'applier' if APPLIER else 'hits']), 'campaign': ['candidates', 'roles', 'hits'], 'map': []}[MODE]
 if os.environ.get('BOSSES_HIGGS', '') not in ('', '0', '1', 'world'):
     raise SystemExit('BOSSES_HIGGS 1 (replay mode: group_boss_higgs; map mode: the Higgs probe inside the replay) or world (map mode: the open-world probe)')
 if (HIGGSPROBE or HIGGSWORLD) and (not MAP or WARRIORS or WARWORLD or ARENAKEEP or SPAWNFAR or SPAWNFAR_DATA or MISSIONSTART or not 0 < HIGGS_M <= 100
@@ -605,6 +624,8 @@ if (HIGGSPROBE or HIGGSWORLD) and (not MAP or WARRIORS or WARWORLD or ARENAKEEP 
                      'BOSSES_MISSIONSTART (world needs BOSSES_MAP=1); BOSSES_HIGGS_M metres 0..100, BOSSES_HIGGS_PHASE 0|1, BOSSES_HIGGS_OBSERVE s 5..600, '
                      'BOSSES_HIGGS_BODY_WAIT s 0..900, BOSSES_HIGGS_AT X,Y,Z')
 entry('bosses', __doc__, __file__, lambda: dict(mode=MODE, saves=SAVES, warm_ready=WARM_READY, stages=STAGES, **(dict(codes=CODES) if MAP else {}),
+                                                **(dict(warshells=dict(wait_s=WARSHELLS_WAIT, watch_s=WARSHELLS_WATCH, test='warshelltest 25',
+                                                                       keys=['shot_sync', 'war_shells', 'war_shells_draw'])) if WARSHELLS else {}),
                                                 **(dict(probe=dict(at_s=PROBE_AT, late_s=PROBE_LATE, scan_m=PROBE_SCAN, pad_hit=PROBE_HIT,
                                                                    catcher_hit='catcher 110')) if MAP and PROBE else {}),
                                                 **(dict(spawnprobe=dict(reads=['spawners_read.py --json'] + (['spawners_read.py --json --paths'] if SPAWNPROBE_PATHS else []),
@@ -777,6 +798,8 @@ def configure(c, slot):
         c.update(group_boss_higgs=True)
     if CLIFF:   # Cliff's likewise (his unit RVA is the type record's, not yet seen live)
         c.update(group_boss_cliff=True)
+    if WARSHELLS:   # the war shells sent, and drawn on the other game (their defaults, explicit here)
+        c.update(shot_sync=True, war_shells=True, war_shells_draw=True)
     if APPLIER:   # the applier acceptance fixes the scale's state: on (2 players) or off (the control baseline)
         c.update(group_boss_scale=(APPLIER != 'control'))   # explicit on/off, never left to the reader's default
 
@@ -3642,10 +3665,70 @@ def hits():
     live.skip('handoff', 'ownership hand-off on owner exit is fights2; a story boss variant waits for a first fight')
     check('both_alive', live.alive((0, 1)))
 
+
+WARSHELLS_RX = re.compile(r'WARSHELLS fires (\d+) sent (\d+) samples (\d+) ended (\d+) burst (\d+)')
+WARDRAW_RX = re.compile(r'THROWPROPS active[^\n]*\| war drawn (\d+) flights (\d+) bursts (\d+) burst_done (\d+) bursting (\d+) '
+                        r'effects (\d+) looks (\d+) \(exact (\d+)\) no_look (\d+)')
+
+
+def warshells_counts(text):
+    """The newest `WARSHELLS fires .. burst ..` line: dict(fires, sent, samples, ended, burst) or None."""
+    m = None
+    for m in WARSHELLS_RX.finditer(text or ''): pass
+    return dict(zip(('fires', 'sent', 'samples', 'ended', 'burst'), map(int, m.groups()))) if m else None
+
+
+def wardraw_counts(text):
+    """The newest THROWPROPS line's war part: dict(drawn, flights, bursts, done, bursting, effects, looks, exact, no_look) or None."""
+    m = None
+    for m in WARDRAW_RX.finditer(text or ''): pass
+    return dict(zip(('drawn', 'flights', 'bursts', 'done', 'bursting', 'effects', 'looks', 'exact', 'no_look'), map(int, m.groups()))) if m else None
+
+
+def warshells():
+    """Stage warshells: the other game's war shells drawn in s1's game (the lab's test shell first, then the real ones)."""
+    marks = {s: len(log(s)) for s in (0, 1)}
+    fired = until(lambda: all((warshells_counts(log(s)[marks[s]:]) or warshells_counts(log(s)) or {}).get('fires', 0) > 0 for s in (0, 1)),
+                  WARSHELLS_WAIT, 3)
+    report['warshells_before'] = {f's{s}': warshells_counts(log(s)) for s in (0, 1)}
+    check('launchers_fire_both', bool(fired))
+    mark1 = len(log(1))
+    ds(1, 'cmd', 'puppet.cargo', 'warshelltest', '25')
+    t0 = time.time(); shots = []
+    for at, name in ((1.2, 'warshell-test-1'), (2.2, 'warshell-test-2'), (3.2, 'warshell-test-burst'), (4.5, 'warshell-test-after')):
+        time.sleep(max(0.0, t0 + at - time.time())); shots.append(picture(1, name))
+    report['pictures_warshell_test'] = shots
+    test = re.findall(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(WARSHELLS test shell [^\n]*)', log(1)[mark1:], re.M)
+    report['warshell_test_lines'] = test[-4:]
+    check('test_shell_burst_s1', any(' burst at ' in l for l in test))
+    watch = []
+    for i in range(WARSHELLS_WATCH // 5):
+        time.sleep(5); watch.append(picture(1, f'warshell-watch-{i:02d}'))
+    report['pictures_warshell_watch'] = watch
+    drawn = until(lambda: (lambda d: d and d['drawn'] >= 1 and d['bursts'] >= 1)(wardraw_counts(log(1)[mark1:])), 40, 2)
+    d1 = wardraw_counts(log(1)[mark1:])
+    report['wardraw_s1'] = d1
+    report['wardraw_s0'] = wardraw_counts(log(0)[marks[0]:])
+    report['warshells_look_lines'] = {f's{s}': re.findall(r'(WARSHELLS draw: [^\n]*)', log(s))[:10] for s in (0, 1)}
+    report['throwprops_lines'] = {f's{s}': re.findall(r'(THROWPROPS [^\n]*)', log(s)[marks[s]:])[-4:] for s in (0, 1)}
+    check('war_drawn_s1', bool(drawn))
+    check('war_flights_s1', bool(d1) and d1['flights'] >= 1)
+    check('war_look_line_s1', bool(report['warshells_look_lines']['s1']))
+    after = {f's{s}': warshells_counts(log(s)) for s in (0, 1)}
+    report['warshells_after'] = after
+    sent = [c for c in after.values() if c and c['sent'] > 0]
+    check('sent_shells_burst', bool(sent) and any(c['burst'] > 0 for c in sent))
+    report['pictures_warshell_end'] = [picture(s, 'warshell-end') for s in (0, 1)]
+    check('both_alive', live.alive((0, 1)))
+    launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]
+    check('no_crash_records', all(runtime.no_faults(s, launches) for s in live.slots))
+
 try:
     if REPLAY:   # both copies launched at once on the room checkpoint by setup (or the warm session's)
         live.setup(configure, ('--fight-visitors', '8'), baseline=('full', '--only', SAVES[0]))
-        if APPLIER:   # the A4 native applier acceptance replaces the percent-writer `hits` stage
+        if WARSHELLS:   # the war shells acceptance replaces roles and hits
+            live.run_stages([('room', room), ('replay_start', replay_start), ('warshells', warshells)], fresh=('room',))
+        elif APPLIER:   # the A4 native applier acceptance replaces the percent-writer `hits` stage
             live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('applier', applier)],
                             fresh=('room',))
         else:

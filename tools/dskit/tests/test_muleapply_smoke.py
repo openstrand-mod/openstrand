@@ -82,13 +82,31 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(H.made_here(new, [1350, 216, 150]))
         self.assertIsNone(H.made_here([dict(handle=1, at=[0, 0, 0]), dict(handle=2, at=[1, 0, 0])], [0, 0, 0]))
 
+    def test_post_rows_and_answers(self):
+        text = ('1 2 ab WCARGO row=post i=40 construction=7 slot=3 cid=0x1 handle=0x2 hash=0x3 family=- cat=7 loc=2 guid=0 at=1.000,2.000,3.000 d=90.0\n'
+                'WCARGO row=post i=41 construction=? slot=? cid=0x1 handle=0x2 hash=0x3 family=- cat=7 loc=1 guid=0 at=1,2,3 d=5.0\n'
+                'WCARGO row=post i=42 construction=7 slot=3 cid=0x1 handle=0x2 hash=0x3 family=- cat=7 loc=2 guid=0 at=4,5,6 d=12.5\n')
+        self.assertEqual([r['i'] for r in H.post_rows(text)], [42, 40])   # the ground record (loc 1) left out, nearest first
+        ok = ('WCARGO row=postcheck i=42 slot=0x10 slot_carrier=9 slot_type=20 gated=yes posts_held=yes answer=0 reason=3 '
+              'gate_refused=4->5 result=refused by the gate (the game\'s reason 3)\n')
+        a = H.postcheck(ok)
+        self.assertEqual((a['answer'], a['reason'], a['before'], a['after'], a['held'], a['gated'], a['refused']), (0, 3, 4, 5, True, True, True))
+        b = H.postcheck(ok + 'WCARGO row=postcheck i=42 slot=0x10 slot_carrier=9 slot_type=20 gated=yes posts_held=no answer=1 reason=0 '
+                        'gate_refused=5->5 result=allowed (the game\'s own answer for an empty list)\n')
+        self.assertEqual((b['answer'], b['held'], b['refused'], b['after']), (1, False, False, 5))   # the newest wins
+        self.assertFalse(H.postcheck('WCARGO row=postcheck i=1 slot=0x1 slot_carrier=9 slot_type=2 gated=no posts_held=no answer=0 reason=2 '
+                                     'gate_refused=0->0 result=refused (not by the gate)\n')['refused'])
+        self.assertTrue(H.postcheck('WCARGO row=postcheck i=1 refused: the record is not in use\n').startswith('refused: the record'))
+        self.assertEqual(H.postcheck('WCARGO row=postcheck i=1 slot=0x1 slot_carrier=9 slot_type=2 gated=yes posts_held=yes result=unavailable\n'), 'unavailable')
+        self.assertIsNone(H.postcheck('nothing'))
+
     def test_geometry(self):
         self.assertEqual(H.toward([0, 0, 5], [10, 0], 2), [2.0, 0.0, 5])
         self.assertEqual(H.heading_deg([0, 0], [0, 1]), 90.0)
 
     def test_settings(self):
         s = H.settings({})
-        self.assertEqual(s['stages'], ['setup', 'gate', 'corpse', 'end']); self.assertEqual((s['gate'], s['corpse']), ('on', 'on'))
+        self.assertEqual(s['stages'], ['setup', 'gate', 'post', 'corpse', 'end']); self.assertEqual(s['post'], 150.0); self.assertEqual((s['gate'], s['corpse']), ('on', 'on'))
         self.assertEqual(H.settings({'MULEAPPLY_GATE': 'off', 'MULEAPPLY_STAGES': 'gate'})['gate'], 'off')
         with self.assertRaises(SystemExit):
             H.settings({'MULEAPPLY_STAGES': 'nope'})
@@ -102,10 +120,10 @@ class Plan(unittest.TestCase):
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         plan = json.loads(done.stdout)
-        self.assertEqual(plan['stages'], ['setup', 'gate', 'corpse', 'end'])
+        self.assertEqual(plan['stages'], ['setup', 'gate', 'post', 'corpse', 'end'])
         for key in ('group_enemies', 'group_enemy_authority', 'group_baggage_gate_apply', 'group_corpse_apply', 'lab_godmode'):
             self.assertIn(key, plan['config_keys'])
-        for name in ('gate_refused_take_s1', 'authority_take_permitted_s0', 's1_hides_it', 's1_hidden_bit_set', 's1_shows_it_again', 's1_hides_it_when_gone', 'no_crash_records'):
+        for name in ('post_refused_s1', 'post_refused_counter_grew_s1', 'post_allowed_s0', 'gate_off_post_allowed_s1', 'gate_refused_take_s1', 'authority_take_permitted_s0', 's1_hides_it', 's1_hidden_bit_set', 's1_shows_it_again', 's1_hides_it_when_gone', 'no_crash_records'):
             self.assertIn(repr(name), plan['assertions'])
 
 
