@@ -28,10 +28,22 @@ namespace mod_runtime {
         mod::achievements::apply(achGuard,in,achSeen);
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(!sampler)return;
-        // The guard holds Steam's stats calls; another store's copy (docs/design/epic.md) has none and keeps its own
-        // achievements.
+        // The Epic Games Store copy (docs/design/epic.md) has no Steam stats: the same rule holds its two EOS imports
+        // (eos_achievements.h). Another mapped store's copy would have neither, and is told once.
         if(const auto* m=sampler->base.map()){
-            if(!achSteamOnly){achSteamOnly=true;note((std::string("ACHIEVEMENTS guard off: Steam stats only; the ")+m->name+" copy has its own achievements, which this guard does not reach\n").c_str());}
+            if(std::string(m->name)=="epic"){
+                if(!achEos){achEos=std::make_unique<mod::eosach::Hook>(achGuard);achEos->arm();}
+                if(achEos->state()==mod::eosach::Hook::State::Waiting){
+                    mod::eosach::Hook::Env e;
+                    e.read=[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);};
+                    e.imageBase=sampler->base.address();
+                    e.isCode=[](uint64_t a){HMODULE h=nullptr;return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(uintptr_t(a)),&h)&&h;};
+                    achEos->step(e,now);
+                }
+                for(const auto& line:achEos->take())note(line.c_str());
+                return;
+            }
+            if(!achSteamOnly){achSteamOnly=true;note((std::string("ACHIEVEMENTS guard off: Steam stats only; the ")+m->name+" copy's achievements are not reached by this guard\n").c_str());}
             return;}
         if(!achHook){achHook=std::make_unique<mod::achievements::Hook>(achGuard);achHook->arm();}
         if(achHook->state()==mod::achievements::Hook::State::Waiting){
@@ -59,7 +71,7 @@ namespace mod_runtime {
             o<<']';};
         o<<"{\"on\":"<<(config.achievementGuard?"true":"false")<<",\"blocked\":"<<(config.achievementGuard&&achGuard.blocked()?"true":"false")
          <<",\"why\":\""<<(config.achievementGuard?achGuard.why():std::string())<<"\",\"held\":";list(false);o<<",\"tainted\":";list(true);
-        o<<",\"hook\":\""<<(achHook?achHook->status():std::string("not started"))<<"\"}";
+        o<<",\"hook\":\""<<(achHook?achHook->status():achEos?achEos->status():std::string("not started"))<<"\"}";
         return o.str();
     }
 #ifndef _WIN32
