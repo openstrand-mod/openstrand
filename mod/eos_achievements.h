@@ -26,6 +26,9 @@ namespace mod::eosach {
 constexpr char kDll[]="EOSSDK-Win64-Shipping.dll";
 constexpr char kUnlock[]="EOS_Achievements_UnlockAchievements",kIngest[]="EOS_Stats_IngestStat";
 
+// PE header: e_lfanew, and the import directory's RVA and size (optional header at +0x18, data directory 1).
+namespace pe { constexpr uint64_t Lfanew=0x3c,ImportDir=0x18+0x78,ImportDirSize=0x18+0x7c; }
+
 // ---------------------------------------------------------------- the EOS SDK's layouts (eos_achievements_types.h,
 // eos_stats_types.h; x64, natural alignment). Only the fields the guard reads or clears.
 struct UnlockOptions {int32_t apiVersion;void* userId;const char** achievementIds;uint32_t achievementsCount;};

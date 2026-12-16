@@ -23,7 +23,7 @@ std::string verdict(bool blocked,const std::string& why){return blocked?"blocked
 
 uint64_t importSlot(const Read& r,uint64_t base,const std::string& dll,const std::string& function,std::string& why){
     uint32_t lfanew=0,importRva=0,importSize=0;
-    if(!get(r,base+0x3c,lfanew)||!get(r,base+lfanew+0x18+0x78,importRva)||!get(r,base+lfanew+0x18+0x7c,importSize)){why="the PE header is unreadable";return 0;}
+    if(!get(r,base+pe::Lfanew,lfanew)||!get(r,base+lfanew+pe::ImportDir,importRva)||!get(r,base+lfanew+pe::ImportDirSize,importSize)){why="the PE header is unreadable";return 0;}
     if(!importRva){why="the image has no import table";return 0;}
     for(uint64_t d=base+importRva;;d+=20){
         uint32_t desc[5]={};

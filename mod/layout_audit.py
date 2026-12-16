@@ -94,7 +94,7 @@ def layout_values(directory=HERE):
 def value_counts(values, directory=HERE):
     counts = {v: 0 for v in values}
     for p in sorted(Path(directory).iterdir()):
-        if p.suffix not in ('.cpp', '.h', '.inc') or p.name in LAYOUT or p.name == 'codepins.h': continue
+        if p.suffix not in ('.cpp', '.h', '.inc') or p.name in LAYOUT or p.name == 'codepins.h' or p.name.startswith('buildmap_'): continue   # buildmap_*.h: generated build maps
         if p.name.endswith('_test.cpp') or p.name.endswith('_test.h') or p.name.startswith('fake_'): continue
         for value, address, _ in literals(p.read_text(errors='replace')):
             if address and value in counts: counts[value] += 1
