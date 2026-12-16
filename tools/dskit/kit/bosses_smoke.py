@@ -147,8 +147,8 @@ BOSSES_WARSHELLS=1 (replay mode, a war replay: Cliff, BOSSES_REPLAY=292-294) is 
 and hits (mod docs/reference/features/enemies.md "War shells"): `shot_sync`, `war_shells` and `war_shells_draw` on in both.
 Stage warshells: both games' launchers fire (`WARSHELLS fires N`, N > 0, within BOSSES_WARSHELLS_WAIT s, 120); s1 drops the
 lab's test shell (`warshelltest 25`: 25 m above a point 3 m beside its porter to it in 3 s, received as another player's)
-with pictures at 1.2, 2.2, 3.2 and 4.5 s; then BOSSES_WARSHELLS_WATCH s (60) of pictures of s1's screen every 5 s while
-the other game's real shells arrive. Judged: the test shell burst (`WARSHELLS test shell N burst`); s1's THROWPROPS line
+with pictures at 1.2, 2.2, 3.2 and 4.5 s; then BOSSES_WARSHELLS_WATCH s (60) of pictures of both screens every 5 s while
+each game's real shells arrive in the other. Judged: the test shell burst (`WARSHELLS test shell N burst`); s1's THROWPROPS line
 counts war drawn >= 1, flights >= 1 and bursts >= 1; a `WARSHELLS draw:` look line (its effects, or why bare); the shells
 sent by the authority ended with a burst (`burst N` > 0 in a sender's WARSHELLS line); both alive and no fault record.
 Recorded, not judged: the effects put, the exact-tag looks, every picture (look at them).
@@ -3702,8 +3702,8 @@ def warshells():
     report['warshell_test_lines'] = test[-4:]
     check('test_shell_burst_s1', any(' burst at ' in l for l in test))
     watch = []
-    for i in range(WARSHELLS_WATCH // 5):
-        time.sleep(5); watch.append(picture(1, f'warshell-watch-{i:02d}'))
+    for i in range(WARSHELLS_WATCH // 5):   # both screens: either game may be the receiver of the other's shells
+        time.sleep(5); watch.append([picture(s, f'warshell-watch-{i:02d}-s{s}') for s in (0, 1)])
     report['pictures_warshell_watch'] = watch
     drawn = until(lambda: (lambda d: d and d['drawn'] >= 1 and d['bursts'] >= 1)(wardraw_counts(log(1)[mark1:])), 40, 2)
     d1 = wardraw_counts(log(1)[mark1:])
@@ -3718,7 +3718,7 @@ def warshells():
     report['warshells_after'] = after
     sent = [c for c in after.values() if c and c['sent'] > 0]
     check('sent_shells_burst', bool(sent) and any(c['burst'] > 0 for c in sent))
-    report['pictures_warshell_end'] = [picture(s, 'warshell-end') for s in (0, 1)]
+    report['pictures_warshell_end'] = [picture(s, f'warshell-end-s{s}') for s in (0, 1)]
     check('both_alive', live.alive((0, 1)))
     launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]
     check('no_crash_records', all(runtime.no_faults(s, launches) for s in live.slots))
