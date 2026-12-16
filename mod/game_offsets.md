@@ -14309,6 +14309,18 @@ its entity), `+0x08` its place (3 doubles). The Filter is 0x28 bytes: vtable `0x
 hit nearest the asked height, skipping characters. `groundz.h` casts the same ray with layer 0x4f and takes the highest
 hit at most 60 m above the hint. Not run live.
 
+**Any ray and what it hit (read in ds.exe, 2026-12-17).** The query filter's `+0x08` is a collision layer of
+`EPhysicsCollisionLayerGame` (122 values, RTTI enum at `0x4ade200`), and the query answers "what would a body of that
+layer collide with": the character mover `PhysicsCharacterMoverProxy::vfunc_60` (`0x1c287d0`) casts `0x1c20ce0` with this
+filter vtable and its own layer (`proxy+0x118 & 0x7f`), after a probe with another filter (vtable `0x3bdc2a0`) and layer
+0x2f "Ray vs Static". Layers met so far: 0x01 Static, 0x08 Player, 0x09 AI or Remote Player, 0x0b Player blocker, 0x0e
+Humanoid raycast movement, 0x22 DS Player Movement Blocker, 0x2f Ray vs Static, 0x3b Navigation Mesh, 0x4f vs Enemy
+Character Blocker (the MULE ground projection's). A hit's `+0x00` is a `PhysicsInstance` (the MULE projection reads its
+`+0x30` Resource): its collision filter info is `+0x58` (`get_CollisionFilterInfo` `0x1c36160` -> `0x1c3e950`, `mov
+eax,[rcx+0x58]`), the layer its low 7 bits, and its vtable tells the kind (`PhysicsInstance` `0x3bddcc0`,
+`PhysicsCollisionInstance` `0x3bdde88`, the mover proxy `0x3bdc020`). `groundz.h` RayCast casts any ray with a chosen
+layer and reads both; the lab lines `ray` and `spotcheck` (spotcheck.h) use it.
+
 **Higgs fell through the world (live sc4, sh1, 2026-11-25).** At 1146,323 (z 151.1) and 1135,324 (z 150) Higgs fell
 at once (sc4: to z -4149, then a crash); at 1134,301 (z 149.8 and 150) he stood for 45 min (sc3) and 30 s (ch4) with the
 same fights and scenefog. Soldiers placed at 1142,335,154 and a quad at 1170,337,155 show the ground rising there: the

@@ -101,6 +101,7 @@ constexpr int INVALID_SOCKET=-1;
 #include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
+#include "spotcheck.h"
 #include "mule_goal.h"
 #include "actor_layout.h"
 #include "writewatch.h"

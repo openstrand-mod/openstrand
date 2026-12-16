@@ -752,6 +752,7 @@ namespace mod_runtime {
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
             {const auto g=groundUnder(at[0],at[1],at[2]);if(g.found)c.at[2]=g.z;}   // each boss of a group on the ground under its own point
+            c.at=spotNudged(c.at,std::string("boss ")+ba::name(k));   // not in a rock or under the ground (spotcheck.h)
             // A held whale roams its route like any whale; its own OverridePosition holds it (x.anchor below).
             c.path=b==ba::Behaviour::Hold&&k==ba::Kind::Titan?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             // A titan's drawn route or following the porter: its own path (spawners.h path=route|follow).

@@ -19,5 +19,24 @@ int main(){
     {auto p=parse("groundz 1 2 run","run");CHECK(p&&p->size()==1&&std::isnan((*p)[0][2]));
      p=parse("groundz 1 2 3;4.5 6 ; 7 8 9 run","run");CHECK(p&&p->size()==3&&(*p)[1][0]==4.5&&(*p)[2][2]==9);
      CHECK(!parse("groundz 1 run","run")&&!parse("groundz 1 2 x run","run")&&!parse("groundz 1 2","run")&&!parse("groundz run","run"));}
+    // The general ray (`ray`): the hit nearest the start, its layer and kind, the line's parse and answer.
+    {std::vector<Hit> h={{{10,0,1},8,0x3bdde88},{{2,0,1},1,0x3bddcc0},{{NAN,0,1},1,0}};
+     const auto n=nearest(h,{0,0,1});CHECK(n&&n->at[0]==2&&n->layer==1);
+     CHECK(!nearest({},{0,0,0})&&!nearest({{{NAN,0,0},1,0}},{0,0,0}));
+     Ray r;r.from={0,0,1};r.to={20,0,1};r.layer=8;
+     const auto row=rayRow(3,r,h);
+     CHECK(row.find("RAY 3 layer 8 hits 3 first 2.00 0.00 1.00 dist 2.00 hitlayer 1 kind 0x3bddcc0")==0);
+     CHECK(rayRow(0,r,std::vector<Hit>{})=="RAY 0 layer 8 hits 0 clear");
+     CHECK(rayRow(1,r,std::nullopt).find("RAY 1 failed")==0);
+     CHECK(rayRow(2,r,std::vector<Hit>{{{5,0,1},NoLayer,0}}).find("hitlayer ? kind ?")!=std::string::npos);}
+    {auto p=parseRay("ray 1 2 3 4 5 6 run","run");CHECK(p&&p->size()==1&&(*p)[0].layer==WalkLayer&&(*p)[0].to[2]==6);
+     p=parseRay("ray 1 2 3 4 5 6 0x4f; 7 8 9 10 11 12 47 run","run");CHECK(p&&p->size()==2&&(*p)[0].layer==0x4f&&(*p)[1].layer==47&&(*p)[1].from[0]==7);
+     CHECK(!parseRay("ray 1 2 3 4 5 run","run")&&!parseRay("ray 1 2 3 4 5 6 x run","run")&&!parseRay("ray 1 2 3 4 5 6 200 run","run")
+           &&!parseRay("ray 1 2 3 4 5 6 -1 run","run")&&!parseRay("ray 1 2 3 4 5 6","run")&&!parseRay("groundz 1 2 run","run")&&!parseRay("ray run","run"));
+     std::string many="ray";for(size_t i=0;i<=MaxRays;++i)many+=" 1 2 3 4 5 6;";CHECK(!parseRay(many+" run","run"));}
+    // placesOf: groundAt's places from a RayCast, with the layer asked passed through.
+    {uint32_t seen=0;RayCast rc=[&](const Vec3& f,const Vec3&,uint32_t l)->std::optional<std::vector<Hit>>{seen=l;return std::vector<Hit>{{{f[0],f[1],150},1,0}};};
+     auto g=groundAt(placesOf(rc,MuleLayer),1,2,152.0);CHECK(g.found&&g.z==150&&seen==MuleLayer);
+     CHECK(!placesOf(nullptr,MuleLayer));}
     if(failures)return 1;std::puts("groundz tests passed");return 0;
 }

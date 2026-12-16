@@ -13,6 +13,12 @@
 // groundAt casts from a point TopM above the hint (or SkyZ when no height is given) down to DownM below it (or FloorZ)
 // and takes the highest hit at or below the ray's top: the surface a body dropped there would land on. Nothing when no
 // hit (ground not streamed in, open water...): the caller keeps the given height and says so.
+//
+// The same query casts any ray (`ray`, spotcheck.h): RayCast takes the query filter's collision layer
+// (EPhysicsCollisionLayerGame: the filter asks "what would a body of this layer collide with"; the character mover
+// PhysicsCharacterMoverProxy::vfunc_60 0x1c287d0 casts with its own layer, proxy+0x118 & 0x7f). A hit's collidable is a
+// PhysicsInstance (the MULE projection reads its +0x30 Resource): its collision filter info is +0x58
+// (get_CollisionFilterInfo 0x1c36160 -> 0x1c3e950), the layer its low 7 bits; its vtable says what kind it is.
 #include "gamelayout.h"
 #include "discovery.h"
 #include <array>
@@ -25,10 +31,27 @@
 namespace mod::groundz {
 using Vec3=std::array<double,3>;
 constexpr uint64_t QueryFn=0x1c20ce0,FilterVtable=0x3ba8938,WorldSlot=0x578c140;
-constexpr uint32_t MuleLayer=0x4f,MaxHits=0x30;constexpr size_t HitSize=0x40,HitPlace=0x08,FilterSize=0x28;
+constexpr uint32_t MuleLayer=0x4f,MaxHits=0x30;
+// Layers (EPhysicsCollisionLayerGame) the lab line names; WalkLayer: what a walking porter collides with (Player).
+constexpr uint32_t PlayerLayer=0x08,RayStaticLayer=0x2f,WalkLayer=PlayerLayer,NoLayer=0xffffffff;
+constexpr size_t HitCollidable=0x00,InstanceFilterInfo=0x58;constexpr uint32_t LayerMask=0x7f;constexpr size_t HitSize=0x40,HitPlace=0x08,FilterSize=0x28;
 constexpr double TopM=60,DownM=400,SkyZ=3000,FloorZ=-1000,Limit=200000;
 // The native cast: the ray (from, to), the places of its hits (at most MaxHits); nothing when it could not run.
 using Cast=std::function<std::optional<std::vector<Vec3>>(const Vec3& from,const Vec3& to)>;
+// One hit of a ray: its place; the collidable's layer (NoLayer: unread) and vtable RVA (0: unread).
+struct Hit {Vec3 at{};uint32_t layer=NoLayer;uint64_t kind=0;};
+using RayCast=std::function<std::optional<std::vector<Hit>>(const Vec3& from,const Vec3& to,uint32_t layer)>;
+// groundAt's Cast from a RayCast with that layer (the places only).
+Cast placesOf(const RayCast&,uint32_t layer);
+// The hit nearest the ray's start (nullopt for none, or no finite place).
+std::optional<Hit> nearest(const std::vector<Hit>&,const Vec3& from);
+// `ray X1 Y1 Z1 X2 Y2 Z2 [LAYER];... STAMP` (LAYER decimal or 0x hex, else WalkLayer; at most MaxRays): nullopt: not this line.
+struct Ray {Vec3 from{},to{};uint32_t layer=WalkLayer;};
+constexpr size_t MaxRays=64;
+std::optional<std::vector<Ray>> parseRay(const std::string&,const std::string& stamp);
+// The lab line's answer for ray I: `RAY I layer L hits N first X Y Z dist D hitlayer HL kind 0xVT`, `RAY I layer L hits 0
+// clear`, or `RAY I failed the ground query did not run` (no newline).
+std::string rayRow(size_t i,const Ray&,const std::optional<std::vector<Hit>>&);
 struct Ground {double z=0;bool found=false;size_t hits=0;std::string source;};
 // hint: the height given with the point, or nullopt.
 Ground groundAt(const Cast&,double x,double y,std::optional<double> hint);
@@ -37,6 +60,7 @@ std::optional<double> highest(const std::vector<Vec3>& hits,double top);
 // `groundz X Y [Z]` or `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` STAMP: the points (Z NaN when not given); nullopt: not this line.
 std::optional<std::vector<std::array<double,3>>> parse(const std::string&,const std::string& stamp);
 #ifdef _WIN32
-Cast native(discovery::Sampler&);   // throws when the pinned code differs
+RayCast nativeRay(discovery::Sampler&);   // throws when the pinned code differs; the sampler must outlive the cast
+Cast native(discovery::Sampler&);         // placesOf(nativeRay, MuleLayer)
 #endif
 }

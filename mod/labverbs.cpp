@@ -22,7 +22,7 @@ const std::vector<Entry>& table(){
         {"lastrun",Lab::LastRun},{"jobdoc",Lab::JobDoc},{"boardstate",Lab::BoardState},{"memstate",Lab::MemState},{"peekq",Lab::PeekQ},
         {"animset",Lab::AnimSet},{"btprobe",Lab::BtProbe},{"prompt",Lab::Prompt},{"uiprobe",Lab::UiProbe},{"animcopy",Lab::AnimCopy},
         {"animvars",Lab::AnimVars},{"watch",Lab::WriteWatch},{"watchreport",Lab::WriteWatch},{"traplife",Lab::TrapLife},{"spawnmode",Lab::SpawnLab},
-        {"groundz",Lab::SpawnLab},{"spawnpreload",Lab::SpawnLab},{"walkstart",Lab::SpawnLab},{"scenefog",Lab::SpawnLab},{"huntnear",Lab::SpawnLab},
+        {"groundz",Lab::SpawnLab},{"ray",Lab::SpawnLab},{"spotcheck",Lab::SpawnLab},{"spawnpreload",Lab::SpawnLab},{"walkstart",Lab::SpawnLab},{"scenefog",Lab::SpawnLab},{"huntnear",Lab::SpawnLab},
         {"handswatch",Lab::HandsWatch},{"catcherloc",Lab::ArenaKinds},{"multiboss",Lab::MultiBoss},{"bosshit",Lab::BossState},
         {"bossstate",Lab::BossState},{"unitcensus",Lab::UnitCensus},{"godmode",Lab::Godmode},{"higgswatch",Lab::HiggsWatch},{"bosslife",Lab::BossLife},
         {"storybosshit",Lab::StoryBossHit},{"bossstrike",Lab::StoryBossHit},{"bossapplier",Lab::StoryBossHit},{"perfminlod",Lab::PerfMinLod},{"perfpbd",Lab::PerfPbd},{"give",Lab::Give},{"hand",Lab::Hand},
