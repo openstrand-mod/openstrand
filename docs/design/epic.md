@@ -167,23 +167,13 @@ name. With `api.epicgames.dev` listed (2026-12-16, second session):
 - One feature refused on the Epic copy: `STORYPANEL unavailable: OnDecide thunk (0x30d57b0) differs from build
   13300582`, because its byte check compares by hand instead of through `codepins` (displacements moved by the map).
 
-## Where the work stopped (2026-12-16, paused by the owner)
+## Where the work stands (2026-12-16)
 
-Done on `feat/epic`: the build map and the mod and proxy on it; the launcher finding, installing and starting the
-Epic copy; the Epic sign-in host list in the proxy (tests, 5 mutants); the Epic achievements guard (test, 4 mutants,
-not yet live); the live start above. The joint-run smoke `tools/dskit/kit/epicgroup_smoke.py` (registered as
-`epicgroup`) is written but has never run.
+Done: the build map and the mod and proxy on it; the launcher finding, installing and starting the Epic copy; the
+Epic sign-in host list; the launcher's Epic account (`epic_<id>`); every hand-made byte check through `codepins`; the
+achievements guard on the EOS imports. Live: a solo start to the title (`ACHIEVEMENTS guard ON (Epic)`, story panel
+on) and `dskit smoke epicgroup` with a Steam host passed ([verification](../verification/tools.md#epic-games-store-copy)).
 
-Left, in order:
-
-1. Merge the two paused helper branches into `feat/epic` after a review: `feat/epic-account` (the launcher's
-   account model for Epic: the LocalLow folder, the `epic_<id>` save user, test saves, shared story saves,
-   playthroughs, store-aware messages) and `feat/epic-pins` (hand-made byte checks through one `codepins` helper,
-   which fixes the story panel). Run their targeted tests again after the merge, build mod, proxy and launcher.
-2. Live, solo: start the Epic copy with the mod and look for `ACHIEVEMENTS guard ON (Epic)`; decide from the log
-   whether `connect.epicgames.dev` is needed (only add a host to the list after it was refused and the game needed it).
-3. Live, together: deploy the Steam slots, then `dskit smoke epicgroup TAG` with `DS_EPIC_GAME`, `DS_EPIC_DATA`
-   and `DS_EPIC_START` set (the smoke's usage); s0 hosts, the Epic copy joins; look at both pictures.
-4. Map gaps: rescue pull (`0x287fd26`, `0x287fd96`, `0x287f250`) and the remote players' cargo code (`0x2ccf1d0`),
-   then the other unmapped addresses `--check` lists.
-5. Verification entry, the `epic-store` status row (status, verified, next), and the changelog paragraph.
+Left: the map gaps (the rescue pull `0x287fd26`, `0x287fd96`, `0x287f250`, and the double's construction request
+`0x2ccf1d0`; both refuse with their reason on Epic), the feature module's raw image-base sums (lab only), an Epic
+player on another PC, Epic hosting, and a shared story save between a Steam and an Epic account.

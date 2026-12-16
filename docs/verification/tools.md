@@ -61,6 +61,23 @@ the game's first audio call) never started. Read from the proxy's log; pictures 
 the Epic sign-in. Unknown: everything after the sign-in (build recognised in the game, joining a group, seeing a
 Steam player).
 
+**2026-12-16, live, one Epic copy, after the sign-in host list and the merged account and byte-check branches.** Solo start
+through Legendary to the title screen: the mod logged `GAME build epic (mapped onto the pinned build, 9323 runs)`, the
+Steam login guard's off line, `ACHIEVEMENTS guard ON (Epic)` on the two EOS import slots and `STORYPANEL on` (it had
+refused on a hand-made byte check before). `connect.epicgames.dev` stayed refused and the game went on, so it is not
+listed. Result: passed.
+
+**2026-12-16, live, Epic copy and Steam copy in one group (`dskit smoke epicgroup`).** The kit's Steam copy hosted with
+the checkout's server on loopback; the launcher wrote both configurations (`--group-host`, `--group-join`); the Epic copy
+started through Legendary with the kit's isolation (enforced network, loopback only) and the Steam copy's profile and
+checkpoint re-signed for its `epic_<id>` save user. Checks read from both processes: build recognised, login guard
+off, achievements guard on, both in the world, both online on the relay, each shows and labels the other, both signed in
+to the shared world (2 players), no fault records, the Steam copy's saves unchanged. Pictures: each Sam sees the other
+with its name and the Hand Over Cargo prompt. Off on the Epic copy with their reason: the rescue pull ("pull progress
+(0x287fd96) has no place in this game build (epic)") and the double's construction request. Result: passed (one PC,
+two stores). Unknown: an Epic player on another PC and network, Epic hosting, the shared story save between a Steam and
+an Epic account, the Epic launcher's own start.
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**
