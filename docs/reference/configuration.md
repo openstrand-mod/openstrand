@@ -225,9 +225,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_voidouts` | bool | false | Voidout craters through the server | [doc](features/voidouts.md) |
 | `catch_feed` | bool | true with the game provider and `game_thread`, else false | The game's catcher events (spawn, defeat, annihilate, gone) seen by the mod, capture only; `false` keeps the hook out | [doc](features/catcher-feed.md) |
 | `group_replays` | bool | false | Boss Battle replays started together, one boss life | [doc](features/story-bosses.md#boss-battle-replays-together) |
-| `group_bosses` | bool | false | Story bosses fought together, one authoritative health bar | [doc](features/story-bosses.md#story-bosses-together) |
+| `group_bosses` | bool | true with `relay`, other players drawn (`others` not 0), `game_thread` and `puppet_probe`, else false | Story bosses fought together, one authoritative health bar (the order 16 catcher, Cliff, Higgs and the other kinds 110..114); `false` turns it off | [doc](features/story-bosses.md#story-bosses-together) |
 | `group_boss_replays` | bool | false | A private-room Boss Battle replay is shared as a story boss too | [doc](features/story-bosses.md#boss-battle-replays-as-story-bosses) |
-| `group_boss_higgs`, `group_boss_cliff` | bool | false | Experimental human story boss health readers | [doc](features/story-bosses.md#story-bosses-together) |
+| `group_boss_higgs`, `group_boss_cliff` | bool | as `group_bosses` | The human story bosses' health readers (Higgs, Cliff); each can be switched off alone; `true` needs `group_bosses` | [doc](features/story-bosses.md#story-bosses-together) |
 | `group_boss_mirror`, `group_boss_hits`, `group_boss_finish`, `group_boss_scale` | bool | true | A visitor's copy of Cliff or Higgs (and of a catcher, story or BT area) follows the owner's boss; a visitor's hit reaches the owner's boss through the game's own hit path; a catcher's last hit is a real hit | [doc](features/story-bosses.md#the-shared-boss-copy) |
 | `group_boss_hits_lethal` | bool | false | A visitor's hit may take the owner's Cliff or Higgs to 0 life; off keeps it at 1 (the owner's own hit ends it) | [doc](features/story-bosses.md#the-shared-boss-copy) |
 | `group_boss_higgs_unit_rva` | integer, 8-aligned, at most 32 bits | 65190008 (`0x3e2b878`) | Higgs's actor-unit vtable RVA; 0: unknown, refuse | [doc](features/story-bosses.md#story-bosses-together) |
@@ -262,15 +262,15 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `order_gate_apply` | bool | false | Detours the order start and success; with `story_lead` `one` the others' games leave the order to its holder, with `each` every call passes; the launcher writes true in a group; needs `order_gate` | [doc](features/order-gate.md) |
 | `order_gate_wide_s` | number | 30 | Seconds every story order waits after a followed cutscene (0 off, 300 most) | [doc](features/order-gate.md) |
 | `order_hide` | bool | true | The cuff's order list follows the group: hide and show are said; needs the notice token | [doc](features/order-hide.md) |
-| `story_shared` | bool | false | The launcher says true when the group plays one shared story (the host's story, not "Each our own story" and not the Own pace play style); read by `order_hide` and by whatever else needs to know whether the story is shared. Nothing else turns on by it | [doc](features/order-hide.md) |
+| `story_shared` | bool | false | The launcher says true when the group plays one shared story (the host's story, not "Each our own story" and not the Own pace play style); read by `order_hide` and by whatever else needs to know whether the story is shared. It turns `title_flow` on by default (with its other needs); nothing else turns on by it | [doc](features/order-hide.md) |
 | `order_hide_apply` | bool | false | Applies the group's hide with the game's own setter; the launcher writes true in a group; needs `order_hide` | [doc](features/order-hide.md) |
 | `setting_match` | bool | true | The difficulty is said to the group and a warning logged when it differs, never a refusal; needs the notice token | [doc](features/setting-match.md) |
 | `subtitle_relay` | bool | true | The subtitles this game shows are said to the group (the owner's vtable slots are patched to record them); needs the notice token | [doc](features/subtitle-relay.md) |
 | `subtitle_relay_apply` | bool | as `subtitle_relay` (true) | Shows the group's subtitles through the game's own request (proven live 2026-12-16); `false` only says this game's; needs `subtitle_relay` | [doc](features/subtitle-relay.md) |
 | `auto_load` | string | "" | `"TYPE INDEX"`: at the title, load that save slot with the game's title load (paced like `auto_continue`) | [doc](features/title-flow.md) |
 | `skip_logos` | bool | false | Skips the boot logos (patches the splash page's update); needs `game_thread`; for test copies | [doc](features/title-flow.md) |
-| `title_flow` | bool | false | Opt-in shared-playthrough title flow: synchronized New Game coordination and Continue/Load gating on the title screen; needs `game_thread`, `online_server` and `strand_token` | [doc](features/title-flow.md) |
-| `title_flow_apply` | bool | as `title_flow` (false) | Installs the Continue/Load gate detour on `0x142624A70` and applies synchronized title loads (proven live 2026-12-11 and 2026-12-16); on whenever `title_flow` is, `false` coordinates only; needs `title_flow` | [doc](features/title-flow.md) |
+| `title_flow` | bool | true with `story_shared`, `game_thread`, a valid `online_server` and `strand_token`, else false | Shared-story title flow: on the title a guest's Continue/Load waits for the host; the host's own Continue releases the guests (their games load too), the host's New Game holds their Continue/Load so they start New Game too; `true` by hand needs `game_thread`, `online_server` and `strand_token`; `false` turns it off | [doc](features/title-flow.md) |
+| `title_flow_apply` | bool | as `title_flow` | Installs the Continue/Load gate detour on `0x142624A70` and applies synchronized title loads (proven live 2026-12-11 and 2026-12-16); on whenever `title_flow` is, `false` coordinates only; needs `title_flow` | [doc](features/title-flow.md) |
 | `title_flow_newgame_lab` | bool | false | Enables the disposable lab-only synchronized New Game adapter and the explicit one-shot `titleflow direct` command; automatic invocation and release builds stay refused; needs `title_flow` and `title_flow_apply`; refused in release builds | [doc](features/title-flow.md) |
 | `title_flow_session` | string | "" | Optional title-flow cohort name (at most 64 printable ASCII bytes; empty uses default session key `1`) | [doc](features/title-flow.md) |
 | `story_steps` | bool | true | The mission graph's steps said to the server as a story event stream; a record, nothing is replayed or held | [doc](features/story-steps.md) |
@@ -297,8 +297,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `story_card_cutscene` | bool | true | The vote card during a group cutscene vote; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `group_carry` | bool | false | H carries a player near who is down or caught | [doc](features/carrying-players.md) |
-| `host_fights` | bool | false | A catcher fight in this game is offered to the players near | [doc](features/fights.md#fights-with-visitors) |
-| `join_fights` | bool | false | This game joins a fight it is offered, as a visitor | [doc](features/fights.md#fights-with-visitors) |
+| `host_fights` | bool | true with `relay`, the game provider and `game_thread`, else false | A catcher fight in this game is offered to the players near; `false` turns it off | [doc](features/fights.md#fights-with-visitors) |
+| `join_fights` | bool | as `host_fights` | This game joins a fight it is offered, as a visitor; `false` turns it off | [doc](features/fights.md#fights-with-visitors) |
 | `fight_handoff` | bool | false | Several visitors and ownership hand-off (always on while `group_boss_mirror` is: the catcher runs in the game of the Sam it engages) | [doc](features/fights.md#several-fight-visitors-and-ownership-hand-off) |
 
 ## Rules checked when the config is read
@@ -764,10 +764,11 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |
 | `cutscene_window_seconds` (120) | `cutscene_window_seconds` | 10 to 600 and not 120, with the notice token |
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
-| `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
+| `spectate` (0) | the same name | on, with other players drawn |
+| `group_bosses` (1) | `group_bosses`, with `group_boss_higgs` and `group_boss_cliff` | on, with other players drawn; `false` when turned off (the mod's default is on in group play) |
 | `story_panel` (1) | the same name | on in group play (the launcher's default) |
 | `group_enemy_authority` (1) | the same name | on, with other players drawn and the notice token |
-| `host_fights` (0), `join_fights` (0) | the same names | on |
+| `host_fights` (1), `join_fights` (1) | the same names | `true` when on, `false` when off (the mod's default is on in group play), always |
 | `body_detail_metres` (30), `body_hide_metres` (0) | the same names | a value other than the default, 0..10000 |
 | `group_markers`, `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_board`, `group_replays` (0) | the same names | on, with the notice token |
 | `group_ziplines` (0) | the same name | on, with the notice token and `build_received` |

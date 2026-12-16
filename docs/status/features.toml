@@ -277,7 +277,7 @@ needs = "two-pcs"
 
 [[feature]]
 id = "title-flow"
-name = "Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow"
+name = "Title flow: load a named save, skip the boot logos, wake a private room, and the shared-story title flow (on by default for one shared story)"
 pillar = "story"
 variant = ["shared"]
 area = "story"
@@ -321,7 +321,7 @@ verified = "2026-12-11"
 record = "docs/VERIFICATION.md#story-bosses-in-group-play"
 next = "live-test"
 task = "Fight a story boss together in one player's own story (not a Boss Battle replay) and record the defeat cutscene at the 0.05 % life floor and the boss's stagger (both unknown; live runs so far used Boss Battle replays)."
-test = "Developer test: a hand-written `mod.json` with `group_bosses` (and `group_boss_higgs` / `group_boss_cliff` for the human bosses) on in both games on one group server. Do: one player reaches a story boss fight in their own save, the other joins it as a visitor; both hit the boss until it is beaten. Expect: one boss life in both games, each hit counted once, the defeat cutscene in the owner's game."
+test = "Setup: two players in one group on one server with the default settings (story bosses are on by default). Do: one player reaches a story boss fight in their own save, the other joins it as a visitor; both hit the boss until it is beaten. Expect: one boss life in both games, each hit counted once, the defeat cutscene in the owner's game."
 needs = "two-pcs"
 
 # ---- Story mode: Orders and deliveries
@@ -1948,7 +1948,7 @@ verified = "2026-11-23"
 record = "docs/VERIFICATION.md#fights-with-visitors"
 next = "live-test"
 task = "Run a catcher fight with more than one visitor (three games), and check what a visit leaves in the visitor's saved game (both not run live)."
-test = "Developer test: a hand-written `mod.json` with `host_fights` and `join_fights` on in three games on one group server. Do: one player is caught at a BT area and fights the catcher; the other two join as visitors and hit it; then each saves and loads. Expect: every hit reaches all three games once, the cleared fight ends every copy, and nothing of the fight is left in a visitor's loaded save."
+test = "Setup: three players in one group on one server with the default settings (Offer my fights and Join offered fights are on by default). Do: one player is caught at a BT area and fights the catcher; the other two join as visitors and hit it; then each saves and loads. Expect: every hit reaches all three games once, the cleared fight ends every copy, and nothing of the fight is left in a visitor's loaded save."
 needs = "two-pcs"
 
 [[feature]]

@@ -1,8 +1,9 @@
 # Title flow
 
-Test copies and players can reach a named save without menu input, skip the boot logos, wake a private room in the lab,
-and opt into synchronized shared-playthrough title flow (synchronized New Game coordination and Continue/Load gating on
-the title screen). Engineering reference. Paths are relative to the repository root. Configuration:
+Test copies and players can reach a named save without menu input, skip the boot logos and wake a private room in the
+lab; a group that plays one shared story gets the shared title flow by default (the host leads the title screen: the
+guests' Continue/Load waits for the host, the host's Continue loads their games too, and the host's New Game asks them to
+start New Game too). Engineering reference. Paths are relative to the repository root. Configuration:
 [configuration.md](../configuration.md). The server side: [server-api.md](../server-api.md#world-events) (event kind
 `titleflow`). Status: In development, see [STATUS.md](../../../STATUS.md).
 
@@ -11,12 +12,14 @@ the title-wait / synchronized New Game design come from Stranded Together (Troll
 `native/mod/quickstart.cpp`, `title_wait.cpp`, `newgame_together.cpp`, `room_together.cpp`), re-made for N-player server
 authority. Credited in [CREDITS.md](../../../CREDITS.md).
 
-Configuration (`title_flow` and the test switches are off by default, so the existing launcher, title menu and per-player
-saves stay unchanged unless opted in; the gate is on whenever `title_flow` is):
+Configuration (`title_flow` is on by default where the launcher writes `story_shared` (one shared story) and the game has
+the server's notice token; a solo game, a group of own stories and a hand-written config without `story_shared` stay
+unchanged; the test switches are off by default; the gate is on whenever `title_flow` is):
 
 - `auto_load` (`"TYPE INDEX"`, empty off; paced like `auto_continue`)
 - `skip_logos` (bool, false; needs `game_thread`)
-- `title_flow` (bool, false; opt-in shared-playthrough title coordination; needs `game_thread`, `online_server`, `strand_token`)
+- `title_flow` (bool, true with `story_shared`, `game_thread`, a valid `online_server` and `strand_token`, else false; `false`
+  turns it off; `true` by hand needs `game_thread`, `online_server`, `strand_token`)
 - `title_flow_apply` (bool, as `title_flow`; installs the Continue/Load gate detour on `0x142624A70` and applies released loads;
   on with `title_flow` since the live runs of 2026-12-11 and 2026-12-16, `false` coordinates without the detour; needs `title_flow`)
 - `title_flow_session` (string, `""`; optional cohort name hashed to a 52-bit session key, empty uses default key `1`)
@@ -62,6 +65,30 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
     with a monotonic nonce. Unreadied guests have Continue/Load gated and do not start New Game until they ready.
     Foreign session keys, stale ages (`>= 60 s`), older nonces/stamps, non-leader commands on an owned server, and any
     events after cancel or entering the world are ignored.
+
+## The default player flow (shared story)
+
+Owner decision 2026-12-16: the shared story groups get the title flow by default, with nothing to press beyond the
+game's own title menu. The host is the server's owner (the launcher's hosted server; on a server without an owner no
+game leads and nothing is gated). In `mod/titleflow.cpp` (`Coordinator::step`, `Coordinator::titleLoadSeen`):
+
+- **Guests wait for the host on the title.** While the host's game is on the title (its fresh `titleflow` entry is not
+  `Idle`), a guest's Continue or Load is refused (`TITLEFLOW refused title load slot ..: waiting for the host to release
+  Continue/Load`). A guest whose host is in the world, or whose host entry expired (60 s), is free. (Before 2026-12-16 a
+  guest that had once heard the owner stayed gated for good.)
+- **The host's Continue/Load releases the guests.** The gate records each title load it lets through; the host's own
+  load becomes `AllowLoad` (`TITLEFLOW the host loads slot 15 255: the guests are released (nonce N, their games
+  continue too)`): the guests' games load their own Continue save (`synchronized load nonce N slot 15 255: asked the game
+  to load`). A host's Load of another slot releases the guests to pick their own save. The host's game never re-loads
+  itself, and a guest that already loaded is not loaded twice (two title loads at once crashed the game before). The
+  release is said through the host's loading screen and withdrawn (`Idle`) once the host is in the world.
+- **The host's New Game holds the guests.** A host that reaches the world from the title without any title load started
+  a New Game: it says `StartNewGame` (difficulty 2) for 5 minutes (`NewGameHoldMs`), and the guests' Continue/Load is
+  refused (`synchronized New Game is active`; the guest's log says `Continue/Load gated: start New Game too (or ready, or
+  the host cancels)`), so each guest presses New Game on its own title. The mod starts no New Game itself (the native
+  dispatch stays the lab's `title_flow_newgame_lab`). After the hold the host's entry goes `Idle` and the guests are free.
+- **Switches:** `title_flow:false` turns it all off; `title_flow_apply:false` keeps the coordination without the gate.
+  The lab verbs (`titleflow gate|allow|newgame|ready|cancel`) still work.
 
 ## Not yet
 

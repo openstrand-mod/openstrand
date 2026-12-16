@@ -14,8 +14,8 @@ keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STAT
 
 Configuration: `group_bosses`.
 
-With `"group_bosses": true` (needs `others`, `game_thread` and `puppet_probe`;
-off by default), players near each other on the broadcast relay who are in the same campaign story boss fight
+With `group_bosses` (on by default in group play since 2026-12-16, owner's decision: true with the relay, other players
+drawn (`others`), `game_thread` and `puppet_probe`; `"group_bosses": false` turns it off), players near each other on the broadcast relay who are in the same campaign story boss fight
 (`BossBattle` bit 15 set, not a private-room replay where fact 12 is set) share one authoritative boss health bar while
 seeing each other fight through normal presence (`others`). Each player fights the boss in their own save: the mod never
 spawns a boss into a bystander's game and never ends a scripted boss with a catcher command.
@@ -65,8 +65,8 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   (the record's), and writes a lower, nonzero life at
   `S+0x50` (the titan dies when its update sees life <= 0, so the floor matters). **Static, not verified live**
   (`game_offsets.md`, "Titan and Higgs health").
-- **Human health (experimental, off by default).** `group_boss_higgs` and `group_boss_cliff` independently enable
-  the human readers. Each also needs its `group_boss_<kind>_unit_rva` (both measured live and the defaults). The reader uses the actor manager, an exact unit-vtable match, and exactly one
+- **Human health (on with `group_bosses`).** `group_boss_higgs` and `group_boss_cliff` (default: as `group_bosses`;
+  the launcher wrote both with it before 2026-12-16) independently enable the human readers; each can be switched off alone. Each also needs its `group_boss_<kind>_unit_rva` (both measured live and the defaults). The reader uses the actor manager, an exact unit-vtable match, and exactly one
   live LOD-2 actor in that unit, whose class must be the boss's own (`DSHiggsGameActor` `0x3e2b738`,
   `DSCliffGameActor` `0x3e2c958`). Missing, multiple or unreadable candidates refuse; it never picks a nearby NPC.
   Both keep their life on that actor. Higgs: phase `+0x154` (0..2), life `+0x158`, the phase's full life at
