@@ -19,6 +19,10 @@ Usage:
                                            helper, ordinal, worn index, pod flag, applied ArtPartsVariation components,
                                            held ArtPartsVariationResource GUID ids (`resourcesOf`), live shader variables
                                            and (on a pod) inside vs static bottom light candidates (read-only E7 check)
+  looks_read.py PID pose [BODY_HEX|porter] every direct child with a helper: its pose in the body's frame, its mover's local
+                                           matrix (+60) and identity flag (+a0), and a second piece on the same helper (the
+                                           baby on the pod's HLP_Bbp) in the first one's frame (read-only: a copy against the
+                                           porter's own piece)
   looks_read.py PID gearlooks [BODY_HEX]   one read-only JSON snapshot for E7: porter_gear, porter_held_variation_ids,
                                            bb (stress, visual table and local pod ArtParts), and (with BODY_HEX) body_gear
                                            and body_pod
@@ -660,6 +664,70 @@ def gear_state(p, root, is_porter=False, limit=64):
     return rows
 
 
+ENTITY_POSITION, ENTITY_ROTATION = 0xc8, 0xe0   # mod/gear.h EntityPosition (3 doubles), EntityRotation (9 floats, rows)
+MOVER_LOCAL, MOVER_IDENTITY = 0x60, 0xa0        # AttachToHelperMover: the local Mat44 its update applies, and its identity flag
+
+
+def entity_pose(p, entity):
+    """(position, rows) of an entity's world pose, or None when unreadable or not finite."""
+    raw_p, raw_r = p.rd(entity + ENTITY_POSITION, 24), p.rd(entity + ENTITY_ROTATION, 36)
+    if len(raw_p) != 24 or len(raw_r) != 36:
+        return None
+    pos, rot = struct.unpack('<3d', raw_p), struct.unpack('<9f', raw_r)
+    if not all(math.isfinite(v) for v in pos + rot):
+        return None
+    return list(pos), [list(rot[0:3]), list(rot[3:6]), list(rot[6:9])]
+
+
+def pose_in(frame, pose):
+    """POSE (position, rows) in FRAME's frame: the position along FRAME's rows and each of POSE's rows in FRAME's
+    rows (the game's row convention: rows are the world axes of the local right, forward and up)."""
+    (fp, fr), (pp, pr) = frame, pose
+    d = [pp[k] - fp[k] for k in range(3)]
+    at = [sum(fr[i][k] * d[k] for k in range(3)) for i in range(3)]
+    rows = [[sum(pr[i][k] * fr[j][k] for k in range(3)) for j in range(3)] for i in range(3)]
+    return at, rows
+
+
+def _r(v, n=3):
+    return [round(x, n) for x in v]
+
+
+def pose_state(p, root, limit=64):
+    """Every direct child of ROOT (the local porter or another player's body) with a helper: its pose in ROOT's frame,
+    its mover's local matrix (+0x60) and identity flag (+0xa0), and for a second piece on the same helper (the baby on
+    the pod's HLP_Bbp) its pose in the first piece's frame. Read-only: whether a copy stands as the porter's own piece."""
+    base = getattr(p, 'base', 0)
+    rp = entity_pose(p, root) if root else None
+    out = {'root': hex(root) if root else None, 'root_pose': rp and {'at': _r(rp[0]), 'rows': [_r(r) for r in rp[1]]}, 'pieces': []}
+    if not rp:
+        return out
+    child, n, first = p.q(root + 0x78), 0, {}
+    while child and n < limit:
+        mover = p.q(child + 0xb0)
+        mover_vt = p.q(mover) if mover else 0
+        rva = (mover_vt - base) if (base and mover_vt >= base) else None
+        kind = 'plain' if rva == HELPER_MOVER_VTABLE else 'customized' if rva == BACKPACK_MOVER_VTABLE else ('vt ' + hex(rva) if rva is not None else 'none')
+        helper = cstring(p, p.q(mover + 0xb0)) if mover else ''
+        pose = entity_pose(p, child)
+        if helper and pose:
+            at, rows = pose_in(rp, pose)
+            raw = p.rd(mover + MOVER_LOCAL, 64) if mover else b''
+            local = list(struct.unpack('<16f', raw)) if len(raw) == 64 else None
+            flag = p.rd(mover + MOVER_IDENTITY, 1) if mover else b''
+            row = {'entity': hex(child), 'helper': helper, 'mover': kind, 'visible': bool(p.q(child + 0x88) & 0x2),
+                   'at': _r(at), 'rows': [_r(r) for r in rows],
+                   'mover_local': _r(local, 4) if local else None, 'mover_identity': flag[0] if len(flag) == 1 else None}
+            if helper in first:
+                fat, frows = pose_in(first[helper], pose)
+                row['in_first'] = {'at': _r(fat), 'rows': [_r(r) for r in frows]}
+            else:
+                first[helper] = pose
+            out['pieces'].append(row)
+        child, n = p.q(child + 0x80), n + 1
+    return out
+
+
 def gearlooks_snapshot(p, body=0):
     """One read-only E7 snapshot: local porter worn gear, held variation resources, BB state (stress, visual table and
     local pod ArtParts), and optional partner body gear copies and pod copy."""
@@ -731,6 +799,9 @@ def main(argv):
             is_porter = len(argv) <= 3 or argv[3] == 'porter'
             target = porter_entity(p, p.base) if is_porter else int(argv[3], 16)
             print(json.dumps(gear_state(p, target, is_porter=is_porter) if target else []))
+        elif mode == 'pose':
+            target = porter_entity(p, p.base) if len(argv) <= 3 or argv[3] == 'porter' else int(argv[3], 16)
+            print(json.dumps(pose_state(p, target)))
         elif mode == 'gearlooks':
             body = int(argv[3], 16) if len(argv) > 3 else 0
             print(json.dumps(gearlooks_snapshot(p, body)))

@@ -577,5 +577,51 @@ class GearLooksRead(unittest.TestCase):
         self.assertIsNone(rows[0]['bb_candidates'])
 
 
+class PoseRead(unittest.TestCase):
+    """`pose`: a piece's pose in its body's frame and the baby's in the pod's frame, so a copy can be set against the
+    porter's own piece whatever way the two bodies face."""
+
+    def put_pose(self, f, entity, pos, rows):
+        f.put(entity + lr.ENTITY_POSITION, struct.pack('<3d', *pos))
+        f.put(entity + lr.ENTITY_ROTATION, struct.pack('<9f', *[x for r in rows for x in r]))
+
+    def test_pose_in_is_the_frames_rows(self):
+        # A frame turned 90 degrees (its right is world +y): a point 1 m along world +y is 1 m along its right.
+        frame = ([10.0, 20.0, 30.0], [[0, 1, 0], [-1, 0, 0], [0, 0, 1]])
+        at, rows = lr.pose_in(frame, ([10.0, 21.0, 30.5], [[0, 1, 0], [-1, 0, 0], [0, 0, 1]]))
+        self.assertEqual([round(v, 6) for v in at], [1.0, 0.0, 0.5])
+        self.assertEqual([[round(v, 6) for v in r] for r in rows], [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        # A pose turned half a turn about the frame's right: forward and up are reversed in the frame.
+        _, rows = lr.pose_in(frame, ([10.0, 20.0, 30.0], [[0, 1, 0], [1, 0, 0], [0, 0, -1]]))
+        self.assertEqual([[round(v, 6) for v in r] for r in rows], [[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+
+    def test_pose_state_reads_pieces_movers_and_the_second_on_a_helper(self):
+        f = FakeProc(size=0x40000, base=BASE)
+        body, pod, baby, mover_a, mover_b, name = 0x1000, 0x2000, 0x3000, 0x4000, 0x5000, 0x6000
+        f.put(name, b'HLP_Bbp\0')
+        self.put_pose(f, body, (100.0, 200.0, 10.0), [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        self.put_pose(f, pod, (100.0, 200.3, 11.2), [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        self.put_pose(f, baby, (100.0, 200.4, 11.1), [[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+        f.putq(body + 0x78, pod); f.putq(pod + 0x80, baby); f.putq(baby + 0x80, 0)
+        for e, m, vt in ((pod, mover_a, lr.HELPER_MOVER_VTABLE), (baby, mover_b, lr.BACKPACK_MOVER_VTABLE)):
+            f.putq(e + 0xb0, m); f.putq(m, BASE + vt); f.putq(m + 0xb0, name); f.putq(e + 0x88, 0x2)
+        f.put(mover_a + lr.MOVER_LOCAL, struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); f.put(mover_a + lr.MOVER_IDENTITY, b'\x01')
+        f.put(mover_b + lr.MOVER_LOCAL, struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -0.019, -0.159, 1))
+        out = lr.pose_state(f, body)
+        self.assertEqual(out['root'], hex(body))
+        pod_row, baby_row = out['pieces']
+        self.assertEqual((pod_row['helper'], pod_row['mover'], pod_row['mover_identity']), ('HLP_Bbp', 'plain', 1))
+        self.assertEqual(pod_row['at'], [0.0, 0.3, 1.2])
+        self.assertNotIn('in_first', pod_row)
+        self.assertEqual(baby_row['mover'], 'customized')
+        self.assertEqual(baby_row['mover_local'][12:15], [0.0, -0.019, -0.159])
+        self.assertEqual(baby_row['in_first']['at'], [0.0, 0.1, -0.1])
+        self.assertEqual(baby_row['in_first']['rows'], [[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+
+    def test_an_unreadable_root_has_no_pieces(self):
+        out = lr.pose_state(FakeProc(base=BASE), 0)
+        self.assertEqual(out['pieces'], [])
+
+
 if __name__ == '__main__':
     unittest.main()
