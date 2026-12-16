@@ -19,8 +19,11 @@ gate    s1 makes a crate (`puppet.cargo create`, Resins) and asks the game's own
         same in its game (it runs that MULE): the record moves onto the MULE (location 2, carrier 8) and, when s0 follows no MULE
         itself, s0's refused counter did not grow. s1 picks its crate up (E): the record is on the porter (location 2, carrier 1): the gate lets a porter's
         own move through while puppets are held (optional: the pad may miss the crate). Both games' checks counters grew.
-post    the post rule (a move into a MULE post is refused only where this game follows MULEs and runs none): s1 walks
-        MULEAPPLY_POST_M (150) m west of the anchor MULE, so its game follows the camp's MULEs and runs none, and asks
+post    the post rule (a move into a MULE post is refused only where this game follows MULEs and runs none): s1 goes
+        MULEAPPLY_POST_M (350) m west of the camp (its game lets every MULE go: a camp leaves a Sam beyond its engage
+        distance + 20 m), waits, then stands 2 m behind s0 by the anchor MULE (a camp changes hands only to a Sam a margin
+        nearer, so s0 keeps every MULE and s1's game follows them and runs none; live eg2post: 50 and 150 m west of the
+        anchor s1's game still ran a western MULE), and asks
         `wcargo postcheck I` (the game's can-move check 0x2cd2390, through the gate's detour, with an empty list into the slot
         of a record lying on a MULE post, `wcargo posts near`) until its answer says `posts_held=yes`: the answer is 0, the
         reason 3 and the gate's refused counter grew. s0 (runs the camp) asks the same of its own post records: answer 1
@@ -35,7 +38,7 @@ corpse  s0 kills the nearest standing MULE (`mule 3`); within 40 s both games li
         Then lying (s0's E, or value 3): `hidden no` (the native show); then gone (value 5): `hidden yes` again.
 end     both alive, no fault record, no `unavailable` line for the gate or the hide.
 
-Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (50), MULEAPPLY_POST_M (150),
+Environment: MULEAPPLY_STAGES (comma list, default all), MULEAPPLY_CAMP_AT, MULEAPPLY_NEAR_M (8), MULEAPPLY_FAR_M (50), MULEAPPLY_POST_M (350),
 MULEAPPLY_GATE (on|off: the apply key in both copies; off is the mutant: the take is then not refused), MULEAPPLY_CORPSE
 (on|off: off is the mutant: nothing is hidden)."""
 from feature_smoke import entry
@@ -229,7 +232,7 @@ def settings(env=os.environ):
     if bad:
         raise SystemExit('MULEAPPLY_STAGES: a comma list of %s' % ', '.join(STAGE_NAMES))
     return dict(camp=camp, stages=stages, near=float(env.get('MULEAPPLY_NEAR_M', '8')), far=float(env.get('MULEAPPLY_FAR_M', '50')),
-                post=float(env.get('MULEAPPLY_POST_M', '150')),
+                post=float(env.get('MULEAPPLY_POST_M', '350')),
                 gate=onoff(env, 'MULEAPPLY_GATE'), corpse=onoff(env, 'MULEAPPLY_CORPSE'))
 
 
@@ -434,11 +437,16 @@ def ask_post(slot, index):
 
 
 def stage_post():
-    a = state['anchor']
     camp = S['camp']
-    far = [a['at'][0] - S['post'], a['at'][1], camp[2]]
-    report['places']['s1_post'] = far
+    # Away high above the ground (goto keeps the asked height and the porter falls to the ground; lab godmode is on).
+    far = [camp[0] - S['post'], camp[1], camp[2] + 100]
+    report['places']['s1_away'] = far
     live.require('s1_far_west', goto(1, far))
+    time.sleep(30)
+    report['baggage_away_s1'] = baggage_now(1)
+    beside = [report['places']['s0'][0] - 2.0, report['places']['s0'][1], report['places']['s0'][2] + 1.0]
+    report['places']['s1_post'] = beside
+    live.require('s1_beside_s0', goto(1, beside))
     rows1 = posts(1)
     OBS['posts_s1'] = rows1[:12]
     live.require('s1_sees_a_post_record', bool(rows1))
@@ -446,7 +454,7 @@ def stage_post():
     def held():
         got['a'], got['lines'] = ask_post(1, rows1[0]['i'])
         return isinstance(got['a'], dict) and (got['a']['held'] or S['gate'] == 'off')
-    ok = until(held, 90, 6)
+    ok = until(held, 150, 6)
     report['postcheck_s1'] = got.get('lines')
     report['postcheck_s1_answer'] = got.get('a')
     report['baggage_post_s1'] = baggage_now(1)

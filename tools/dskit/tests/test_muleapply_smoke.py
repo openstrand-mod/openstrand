@@ -106,7 +106,7 @@ class Parsers(unittest.TestCase):
 
     def test_settings(self):
         s = H.settings({})
-        self.assertEqual(s['stages'], ['setup', 'gate', 'post', 'corpse', 'end']); self.assertEqual(s['post'], 150.0); self.assertEqual((s['gate'], s['corpse']), ('on', 'on'))
+        self.assertEqual(s['stages'], ['setup', 'gate', 'post', 'corpse', 'end']); self.assertEqual(s['post'], 350.0); self.assertEqual((s['gate'], s['corpse']), ('on', 'on'))
         self.assertEqual(H.settings({'MULEAPPLY_GATE': 'off', 'MULEAPPLY_STAGES': 'gate'})['gate'], 'off')
         with self.assertRaises(SystemExit):
             H.settings({'MULEAPPLY_STAGES': 'nope'})
