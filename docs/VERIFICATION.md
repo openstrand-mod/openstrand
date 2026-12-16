@@ -1113,9 +1113,17 @@ Fragile (porter suit) over the speed skeleton's lamps; with the lab's hood down 
 exoskeleton tint: with the sender's tint at 20 and 40 the carrier's skeleton frames turned from dark to light grey (`exos variation N added`,
 `removed` back at none or 3), seen in the pictures. The suit colour (0, 2, 9, 12 set on the sender): the second game logged `suit colour N set` for
 the body and the carrier and read the value back from the body's table (12.0); on Fragile (porter suit) and on the Bridges porter the suit does not
-change, only the raised hood does (dark blue, red, gold, green); on a Sam double the suit's hood part changes the same way, so the colour belongs to the
-hood. A private room entry from the terminal with the carrier up: carrier and body went at the event, came back after the load with the hood
+change, only the raised hood does (dark blue, red, gold, green). (Corrected 2026-12-17, see below: the Sam double's whole suit takes the colour; it
+is the character models that do not.) A private room entry from the terminal with the carrier up: carrier and body went at the event, came back after the load with the hood
 (41 parts set). Not seen: the colour on a character body whose own model has a coloured piece (none found), a story load other than the room's.
+
+**2026-12-17, live, two copies on one PC, Episode 3 save (Lake Knot terminal), `character_looks` on; suit colour.** The game's own Sam with colour 2
+written into the porter turned red all over (suit, not only the hood), and so did a Sam double drawn with colour 2. Fragile's porter suit, the Bridges
+porter and Sam's MULE suit as character bodies did not change, although `suit colour 2 set` was logged and the value read back from the body's table:
+their models do not read the suit colour. The carrier's raised hood (Sam's porter suit) did, so v0.4.2 drew a red hood over Fragile's navy suit
+(picture, the v0.4.2 build). With the fix (no colour on any character body or on its carrier) the second game logged no
+`CHARLOOKS ... suit colour` line and drew the raised hood in the suit's own navy (picture). Both pictures were taken in one run each that
+held the copies from deploy to shutdown, with the deployed build's hash checked before and after. Result: passed.
 
 ### Seeing yourself as your character (`self_character`)
 
@@ -1168,6 +1176,18 @@ hood. A private room entry from the terminal with the carrier up: carrier and bo
 > the pictures of the later changes and a side view ten seconds after one (the pack touched her back); a picture about three seconds after the first change of this round (first build) did show it beside her torso again, so it is a short window after a change, and
 > its cause is unknown (a body not yet posed while the copies are placed is the guess, not checked). The bike hint on the screen and a tutorial pop-up swallowed
 > a key press once each. Not seen: a real terminal outfit change; the other copy's picture of this character. Result: passed, with that one picture open.
+
+> **2026-12-17, live, two copies on one PC, Episode 3 save, `others_gear`, `others_carry`, `character_gear`, Fragile self view; the pack beside her
+> after a clothes change.** On the v0.4.2 build each field clothes change (the variant byte written into the porter) logged `GEAR player
+> ... removed 6 pieces` as the body was hidden, the body stood in again 1.5 s later, and the copies were made again only 3 to 4 s after that
+> (`plan: 6 pieces`, `6 pieces on the body`); the camera inside the body did the same each time (13 removals in the run). Meanwhile the porter's own
+> pack drew on his hidden skeleton: a picture in that window shows the pack off her back and no pod, one after it the pack and pod on her. After the
+> load the body also stood in before its copies existed. With the fix (two runs): no removal in either run over four clothes
+> changes and 25 and 31 camera-inside episodes; at each change the body stood in again with its 6 copies the same tick (`6 of the porter's own pieces
+> hidden (6 copies ...)`), the cases on the pack back 0.2 s later; after the load `CHARGEAR own gear: the self body waited 5067 ms` (5033 ms) for its
+> copies before it stood in. A side picture shows the pack and pod on her back. Each run held the copies from deploy to shutdown, with the deployed
+> build's hash checked before and after. Not seen: a picture taken right at a change with the camera clear of walls (the pictures of the fixed runs
+> were against a wall or with the camera inside the body); a real terminal outfit change. Result: passed.
 
 ### Story fact mirror reads
 
