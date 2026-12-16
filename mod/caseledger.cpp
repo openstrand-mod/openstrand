@@ -794,7 +794,12 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         taken=taken||c.where=="ground";
 #endif
 #ifndef MUTANT_CASELEDGER_POST_KEPT_FROM_MULE
-        taken=taken||c.where=="post";   // a MULE takes it out of the post again
+        taken=taken||(c.where=="post"&&l.posted);   // a MULE takes it out of the post again
+#endif
+#ifndef MUTANT_CASELEDGER_POST_STALE_MULE_KEPT
+        // At the post while this game's record never left its MULE (another game took it home, or its MULE delivered it there):
+        // this record goes, and the copy at the post follows.
+        if(c.where=="post"&&!l.posted){deleteLocal(slot,l);return;}
 #endif
         if(taken&&l.muleAuthority&&!l.mule.empty()&&now_>=en.retryAt){
             Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;
@@ -826,6 +831,9 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             en.opTag=send(q,Pending{});return;}
         deleteLocal(slot,l);return;}
     if(c.where=="post"){
+#ifndef MUTANT_CASELEDGER_POST_STALE_MULE_KEPT
+        if(l.where==OnVehicle&&!l.mule.empty()){deleteLocal(slot,l);return;}   // still on the MULEs' truck here: it goes, the post's copy follows
+#endif
         // In a MULE post: the copy there (or lying at the post where this game could not place it in one) stays; taken onto the
         // porter's back it is his (the server checks he stands at it); anywhere else this game leaves it as the game has it.
         if(l.where==OnPorter&&l.carrier==cargo::CarrierPlayer&&menu_!=Menu::Open&&now_>=en.retryAt){
@@ -834,6 +842,7 @@ void Core::convergeLocal(uint64_t slot,Local& l){
 #endif
             return;}
         if(atPost(l.where,l.storage)){
+            l.posted=true;
             if(l.storage!=c.carrier&&l.muleAuthority&&now_>=en.retryAt){
                 Request q=base(Op::Put,en);q.where="post";q.carrier=l.storage;q.at=l.position;q.area=area_;en.opTag=send(q,Pending{});}
             return;}
@@ -1014,7 +1023,7 @@ void Core::home(){
 #ifndef MUTANT_CASELEDGER_HOME_NEVER
     for(auto& [id,en]:cases_){
         const Case& c=en.c;
-        if(c.where!="mule"||en.opTag||!en.muleSince||now_<en.retryAt)continue;
+        if(c.where!="mule"||en.opTag||!en.muleSince||now_<en.retryAt||now_<en.homeAt)continue;
 #ifndef MUTANT_CASELEDGER_HOME_AT_ONCE
         if(now_-en.muleSince<cfg_.homeAfterMs)continue;
 #endif
@@ -1024,12 +1033,17 @@ void Core::home(){
 #ifndef MUTANT_CASELEDGER_HOME_IN_A_FIGHT
         for(auto& o:others_)if(dist(o,m->at)<=cfg_.homeClear)clear=false;
 #endif
+#ifndef MUTANT_CASELEDGER_HOME_EVERY_RUNNER
+        // A MULE nobody claimed runs in every game near it: the game whose porter is nearest takes it home (the server may refuse
+        // the others as too far).
+        if(!m->claimed&&porterKnown_)for(auto& o:others_)if(dist(o,m->at)<dist(porter_,m->at))clear=false;
+#endif
         if(!clear)continue;
         const Tick::PostAt* p=nullptr;double best=cfg_.homeRange;
         for(auto& x:posts_){const double d=dist(x.at,m->at);if(d<=best){best=d;p=&x;}}
         if(!p){if(logTold_.insert("nohome"+id).second)out_.log.push_back("case "+id+": its MULE has kept it "+std::to_string((now_-en.muleSince)/1000)+" s but no MULE post stands within "+std::to_string(int(cfg_.homeRange))+" m of it here");continue;}
         Request q=base(Op::Put,en);q.where="post";q.carrier=p->carrier;q.at=p->at;q.area=area_;
-        en.opTag=send(q,Pending{});en.retryAt=now_+5*cfg_.retryMs;
+        en.opTag=send(q,Pending{});en.retryAt=now_+5*cfg_.retryMs;en.homeAt=now_+cfg_.homeRetryMs;
         if(en.slot){auto l=locals_.find(en.slot);if(l!=locals_.end()&&l->second.id==id)l->second.homed=true;}
         out_.log.push_back("case "+id+": its MULE kept it "+std::to_string((now_-en.muleSince)/1000)+" s; taken home to "+p->carrier+" ("+std::to_string(int(best))+" m from the MULE)");}
 #endif

@@ -120,6 +120,7 @@ struct Config {
     // post nearest the MULE within homeRange by the game that runs the MULE: the game's own MULE may fight on, drive its truck's round
     // for ever, or never have had it (the camp changed hands). Two minutes after the lab's slowest delivery seen (124 s).
     uint64_t homeAfterMs=240000; double homeRange=300, homeClear=40;
+    uint64_t homeRetryMs=60000;     // a refused home (another game took it there, or the server found this game too far) is asked again this late
     uint64_t intoPostWaitMs=5000;
     double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
     unsigned makesPerTick=8, lifeWritesMax=3;   // lifeWritesMax: writes of a ground copy's condition that did not stick before it is left alone
@@ -155,7 +156,7 @@ struct Tick {
     uint64_t loads=0;                   // loading screens the game has shown (ui flags): a change is a load, even of the same save
     uint64_t now=0;                     // ms
     // A stolen case its MULE keeps too long is taken home to the camp's post by the game that runs that MULE (Core::home):
-    struct MuleAt { std::string uuid; std::array<double,3> at{}; };
+    struct MuleAt { std::string uuid; std::array<double,3> at{}; bool claimed=false; };   // claimed: one game runs it for the group (else every game near runs its own)
     struct PostAt { std::string carrier; std::array<double,3> at{}; };   // carrier: post-CONSTRUCTION-SLOT, the slot a MULE delivers into
     std::vector<MuleAt> mules;          // the MULEs this game runs (world MULE authority), where they are
     std::vector<PostAt> posts;          // the MULE posts standing in this game
@@ -221,11 +222,13 @@ private:
         uint32_t vetoIndex=0;
         bool homed=false;                                // its case was taken home to a post: this record on the MULE goes in the post (or goes) once the server says so
         uint64_t intoPostAt=0;                           // when IntoPost was asked for this record (0: not yet)
+        bool posted=false;                               // this game has had it in a MULE post (a MULE that takes it out again is reported)
     };
     struct Entry {
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
         unsigned takeRefused=0;                          // takes of this case the server refused in a row (spaced out the more there are; see reply)
         uint64_t muleSince=0;                            // when this game first read it `mule` (0 when it is not)
+        uint64_t homeAt=0;                               // home not asked again before this
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; bool post=false; };

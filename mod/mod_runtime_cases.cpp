@@ -70,7 +70,8 @@ namespace mod_runtime {
             return !owner||owner->player==config.playerId;};
         cases->muleCargoTracker.annotate(records,mules,runsHere);
         cases->mulesRun.clear();
-        for(auto& m:mules)if(runsHere(m.actor)&&mod::enemies::condition(m.actor.state,m.actor.flags)==mod::enemies::Up)cases->mulesRun.push_back({mod::mulecargo::uuid(m.actor.uuid),m.actor.position});
+        for(auto& m:mules)if(runsHere(m.actor)&&mod::enemies::condition(m.actor.state,m.actor.flags)==mod::enemies::Up)
+            cases->mulesRun.push_back({mod::mulecargo::uuid(m.actor.uuid),m.actor.position,trapAuth.find(mod::worldmules::worldKey(m.actor.uuid))!=nullptr});
         // The MULE posts here: a MULE delivers into the private slot (19, live ms3), the one named for a case taken home.
         if(const uint64_t now=mod::nowMs();!cases->mulePostsAt||now-cases->mulePostsAt>=10000){cases->mulePostsAt=now;cases->mulePosts.clear();
             cases->mulePostPoints=mod::worldpost::points(*sampler);

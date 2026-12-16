@@ -1420,11 +1420,22 @@ static void muleHome(){
     // Refused: the MULE keeps it and it is asked again later.
     {Game g("ann");auto h=setup(g);auto reqs=g.collect(241000,1000);const Request* q=homeOf(reqs);CHECK(q);if(!q)return;
      g.core.reply(q->tag,403,R"({"format":1,"code":"far","case":)"+stolen+"}",g.now);g.collect(1000);CHECK(g.rec(h)&&g.core.caseOf(h)=="cstolen");
-     reqs=g.collect(20000,1000);CHECK(homeOf(reqs)&&g.rec(h));}
+     reqs=g.collect(50000,1000);CHECK(!homeOf(reqs));reqs=g.collect(11000,1000);CHECK(homeOf(reqs)&&g.rec(h));}
+    // A MULE nobody claimed runs in every game near it: only the game whose porter is nearest takes it home; a claimed one, its runner.
+    {Game g("ann");setup(g);g.others={{170,0,0}};CHECK(!homeOf(g.collect(300000,1000)));}
+    {Game g("ann");setup(g);g.others={{170,0,0}};g.mules[0].claimed=true;CHECK(homeOf(g.collect(300000,1000)));}
+    {Game g("ann");setup(g);g.porter={-50,0,0};g.others={{-80,0,0}};CHECK(homeOf(g.collect(300000,1000)));}
+    // Another game took it home (or its MULE delivered it): this game's record on the MULE, or on the MULEs' truck, goes and the
+    // copy at the post is made; the record a MULE takes out of the post again is reported.
+    for(uint8_t carrier:{uint8_t(8),uint8_t(3)}){Game g("ann");auto h=setup(g);g.rec(h)->carrier=carrier;g.porter={140,0,0};
+     g.core.feed(200,feedOf({R"({"id":"cstolen","hash":)"+std::to_string(Crate)+R"(,"where":"post","holder":"","carrier":"post-561-19","x":150,"y":0,"z":0,"area":226,"changed":6,"life":[1,0.5]})"}),g.now);
+     std::vector<Action> acts;std::vector<Request> rq;for(int k=0;k<20;++k){auto o=g.tick();for(auto& a:o.actions)acts.push_back(a);for(auto& r:o.requests)rq.push_back(r);}
+     auto mk=act(acts,Action::Create);
+     CHECK(!g.rec(h)&&mk&&mk->post=="post-561-19"&&!find(rq,Op::Put));}
     // Another game runs the MULE; a porter (his own or another's) by the MULE; no post near: nothing.
     {Game g("ann");setup(g);g.mules.clear();CHECK(!homeOf(g.collect(300000,1000)));}
     {Game g("ann");setup(g);g.porter={90,0,0};CHECK(!homeOf(g.collect(300000,1000)));g.porter={0,0,0};CHECK(homeOf(g.collect(2000,1000)));}
-    {Game g("ann");setup(g);g.others={{110,0,0}};CHECK(!homeOf(g.collect(300000,1000)));}
+    {Game g("ann");setup(g);g.mules[0].claimed=true;g.others={{110,0,0}};CHECK(!homeOf(g.collect(300000,1000)));}
     {Game g("ann");setup(g);g.posts={{"post-9-19",{500,0,0}}};CHECK(!homeOf(g.collect(300000,1000))&&logged(g,"no MULE post stands within")==1);}
     // The MULEs load it onto their truck: still the MULE's, never his vehicle.
     {Game g("ann");auto h=setup(g);auto r=g.rec(h);r->carrier=3;r->carrierId=0x20009;auto reqs=g.collect(5000);
