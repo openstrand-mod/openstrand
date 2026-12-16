@@ -24,6 +24,8 @@ constexpr uint64_t SlotSetPlace=0x10,SlotTeleport=0x40,SlotHidden=0x48,SlotSleep
 namespace DSCliffGameActor {
 constexpr uint64_t Vtable=0x3e2c958,UnitVtable=0x3e2a8b0,SetPlace=0x2fe3550,Hidden=0x2fc58b0,Sleep=0x22f7fe0;
 constexpr uint64_t Life=0x160,Config=0xb8,ConfigMaxLife=0x20,State=0x1f4,Phase=0x1fc,Flags=0x1f8;
+// Sections he has ended (his life function 0x2fe9c10: the next line is max - max*[config+0x3c]*(sections+1); static 2026-12-17).
+constexpr uint64_t Sections=0x210,ConfigSectionShare=0x3c;
 constexpr uint32_t Occupied=1u<<14,NoDamage=1u<<12;
 constexpr uint8_t StateDead=2;
 }

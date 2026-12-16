@@ -1,4 +1,5 @@
 #include "bossmirror_glue.h"
+#include "boss_layout.h"
 #include "bossapi.h"
 #include "btprobe.h"
 #include "mule_goal.h"
@@ -199,8 +200,28 @@ void Glue::finishTick(uint64_t now){
             defeat_.on=false;
         }else{
             // its life the owner's beaten one first (the floor), so the game's own hit ends his section, phase or life
+            // Cliff's sections: the copy's own count stayed at what its game saw (its life was the owner's), so its next section line
+            // would catch the blow. The owner's Cliff has ended them all: the copy's count goes to his last section first.
+            if(defeat_.kind==Kind::Cliff){
+                uint64_t config=0;float share=0;uint32_t done=0;
+                if(s_.read(defeat_.actor+game::DSCliffGameActor::Config,&config,8)&&config&&s_.read(config+game::DSCliffGameActor::ConfigSectionShare,&share,4)&&
+                   s_.read(defeat_.actor+game::DSCliffGameActor::Sections,&done,4)){
+                    const uint32_t last=cliffLastSection(share);
+                    if(last&&done<last){*reinterpret_cast<volatile uint32_t*>(defeat_.actor+game::DSCliffGameActor::Sections)=last;
+                        log_("BOSSMIRROR copy defeat: Cliff's sections "+std::to_string(done)+" -> "+std::to_string(last)+" (the owner's ended them all)\n");}
+                }
+            }
             if(copyDefeatLower(v.life,v.maxLife))try{auto o=nativeOps(s_,defeat_.kind,defeat_.actor,defeat_.entity);if(o.writeLife)o.writeLife(CopyDefeatLife);}catch(const std::exception&){}
-            hit(defeat_.entity,profile(defeat_.kind).testAttack,HitAmountMax);
+            const float before=v.life;
+            const bool landed=hit(defeat_.entity,profile(defeat_.kind).testAttack,HitAmountMax);
+            const auto a=hook::lastApplier();
+            // what the copy was and what its applier did (each try: the game decides; the record says why it did not die)
+            char t[256];uint32_t sections=0;
+            if(defeat_.kind==Kind::Cliff)s_.read(defeat_.actor+game::DSCliffGameActor::Sections,&sections,4);
+            std::snprintf(t,sizeof t,"BOSSMIRROR copy defeat try %u: life %.1f of %.1f, state %u, flags 0x%x, phase %d, sections %u; hit %s; applier calls %llu raw %.1f out %.1f\n",
+                defeat_.tries+1,double(before),double(v.maxLife),unsigned(v.state),unsigned(v.flags),v.phase,unsigned(sections),landed?"delivered":"not delivered",
+                (unsigned long long)a.calls,double(a.raw),double(a.out));
+            log_(t);
             ++defeat_.tries;defeat_.nextAt=now+DefeatWaitMs;
         }
     }

@@ -116,6 +116,7 @@ void hits(){
     CHECK(!copyDefeatDone(Kind::Cliff,true,false,0,false)&&copyDefeatDone(Kind::Cliff,true,true,0,false));
     CHECK(!copyDefeatDone(Kind::Higgs,true,false,0,false)&&!copyDefeatDone(Kind::Higgs,true,false,2,false)&&copyDefeatDone(Kind::Higgs,true,false,3,false));
     CHECK(copyDefeatDone(Kind::Cliff,true,false,0,true)&&copyDefeatDone(Kind::Higgs,false,false,0,false));
+    CHECK(cliffLastSection(0.25f)==3&&cliffLastSection(1.f)==0&&cliffLastSection(0.5f)==1&&cliffLastSection(0.f)==0&&cliffLastSection(NAN)==0&&cliffLastSection(0.01f)==0);
     CHECK(copyDefeatLower(10500.f,14000.f)&&!copyDefeatLower(CopyDefeatLife,14000.f)&&!copyDefeatLower(10.f,0.f));
     CHECK(profile(Kind::Cliff).gauge&&!profile(Kind::Higgs).gauge&&text(HitR::Lethal)[0]=='l'&&text(Why::Phase)[0]=='a');
 }

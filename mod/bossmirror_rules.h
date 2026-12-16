@@ -190,6 +190,12 @@ inline constexpr bool copyDefeatDone(Kind k,bool realized,bool dead,int phase,bo
 inline constexpr float CopyDefeatLife=1.f;
 inline constexpr unsigned CopyDefeatTries=40;
 inline constexpr bool copyDefeatLower(float life,float maxLife){return maxLife>0.f&&life>CopyDefeatLife;}
+// Cliff's last section index from his config's share of life per section (0.25: four sections, the last index 3); 0 when unreadable.
+// His life function puts the next section line at max - max*share*(sections+1): at the last index the line is at 0, so a blow kills.
+inline constexpr uint32_t cliffLastSection(float share){
+    if(!(share>0.f&&share<=1.f))return 0;
+    const float n=1.f/share;const uint32_t whole=uint32_t(n+0.5f);
+    return whole>=1&&whole<=16?whole-1:0;}
 // The gauge's value: 0 once defeated (the game's own post at the boss's death), else the copy's life.
 inline constexpr float gaugeValue(bool defeated,float life){return defeated?0.f:life;}
 // In the defeat hold the copy is hidden once the owner's frames stop and kept hidden.
