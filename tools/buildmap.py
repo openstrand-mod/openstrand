@@ -463,7 +463,115 @@ def to_build(runs, starts, rva):
     return None
 
 
-_PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*(0x[0-9a-fA-F]+)\s*,\s*\{([^{}]*)\}\s*\}')
+_PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*([^{}",]+?)\s*,\s*\{(\s*(?:-1|0[xX][0-9a-fA-F]+|\d+)(?:\s*,\s*(?:-1|0[xX][0-9a-fA-F]+|\d+))*\s*,?\s*)\}\s*\}')
+_DECL = re.compile(r'\b(?:constexpr|const)\b([^;{}]*?\b[A-Za-z_]\w*\s*=[^;]*);')
+_TOK = re.compile(r'\b(namespace|struct|class|enum)\b|#\s*define\s+(\w+)[ \t]+([^\n]+)|[{};]|\b(?:constexpr|const)\b')
+
+
+def _top_commas(t):
+    parts, d, cur = [], 0, ''
+    for c in t:
+        d += c in '([{'
+        d -= c in ')]}'
+        if c == ',' and d == 0:
+            parts.append(cur); cur = ''
+        else:
+            cur += c
+    return parts + [cur]
+
+
+def constants(root, strip):
+    """Every named integer constant of the sources in root: {qualified name: [(file, expression, scope)]} from
+    `constexpr T A=expr,B=expr;` (any enclosing namespace/struct/class, enum constants too) and `#define A expr`;
+    and each file's local includes ({file: [included files]}), namespace aliases ({file: {alias: target}}) and the scopes
+    it opens ({file: {scope tuples}}), which settle an unqualified name two included headers both define."""
+    consts, incs, alias, scopes = collections.defaultdict(list), {}, {}, collections.defaultdict(set)
+    for f in sorted(root.glob('*.[ch]*')):
+        if '_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py':
+            continue
+        raw = f.read_text(errors='replace')
+        incs[f.name] = re.findall(r'#\s*include\s+"([^"]+)"', raw)
+        text = strip(raw)
+        alias[f.name] = dict(re.findall(r'\bnamespace\s+(\w+)\s*=\s*([\w:]+)\s*;', text))
+        stack, pend = [], None
+        scopes[f.name].add(())
+        for m in _TOK.finditer(text):
+            t = m.group(0)
+            if m.group(1):
+                h = re.match(r'\s*(?:class\s+|struct\s+)?((?:\w+::)*\w+)?[^;{=]*([{;=])', text[m.end():])
+                pend = (h.group(1) or '').split('::') if h and h.group(2) == '{' else None
+                if m.group(1) == 'enum' and h and h.group(2) == '{':
+                    body = text[m.end() + h.end():text.find('}', m.end() + h.end())]
+                    sc = [x for e in stack for x in e]
+                    for item in _top_commas(body):
+                        nm, _, ex = item.partition('=')
+                        nm = nm.strip()
+                        if nm:
+                            consts[nm].append((f.name, ex.strip() or None, tuple(sc + (pend or [] if re.match(r'\s*(class|struct)\b', text[m.end():]) else []))))
+                continue
+            if m.group(2):
+                consts[m.group(2)].append((f.name, m.group(3).strip(), ()))
+            elif t == '{':
+                stack.append(pend or []); pend = None
+                scopes[f.name].add(tuple(x for e in stack for x in e))
+            elif t == '}':
+                if stack:
+                    stack.pop()
+            elif t == ';':
+                pend = None
+            elif t in ('constexpr', 'const'):
+                d = _DECL.match(text, m.start())
+                if d:
+                    sc = tuple(x for e in stack for x in e)
+                    for item in _top_commas(d.group(1)):
+                        nm, eq, ex = item.partition('=')
+                        nm = re.findall(r'[A-Za-z_]\w*', nm)
+                        if eq and nm and '[' not in nm[-1]:
+                            consts[nm[-1]].append((f.name, ex.strip(), sc))
+    return consts, incs, alias, scopes
+
+
+def resolve(expr, fname, consts, incs, alias, scopes, depth=0):
+    """The integer value of a pin's RVA expression as written in file fname (numbers, named constants through that file's
+    includes, + - * | << >> and parentheses), or None when it is not one constant: unknown, ambiguous, or not arithmetic."""
+    if depth > 8:
+        return None
+    seen, todo = {fname}, [fname]
+    while todo:
+        for i in incs.get(todo.pop(), ()):
+            if i in incs and i not in seen:
+                seen.add(i); todo.append(i)
+    out = expr
+    for name in sorted(set(re.findall(r'[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*', re.sub(r'0[xX][0-9a-fA-F]+[uUlL]*', ' ', expr))), key=len, reverse=True):
+        parts = name.split('::')
+        parts[0] = alias.get(fname, {}).get(parts[0], parts[0]).split('::')[-1] if len(parts) > 1 else parts[0]
+        cands = [c for c in consts.get(parts[-1], []) if c[0] in seen and list(c[2][len(c[2]) - (len(parts) - 1):] if len(parts) > 1 else []) == parts[:-1]]
+        vals = set()
+        for cf, ex, sc in cands:
+            if ex is None:
+                return None
+            v = resolve(ex, cf, consts, incs, alias, scopes, depth + 1)
+            if v is None:
+                return None
+            vals.add(v)
+        own = {resolve(c[1], c[0], consts, incs, alias, scopes, depth + 1) for c in cands if c[0] == fname}
+        if len(own) == 1 and None not in own and len(vals) > 1:
+            vals = own        # a constant the file itself defines hides the same name of its includes
+        if len(vals) > 1 and len(parts) == 1:     # else the one defined in a scope this file opens
+            mine = {resolve(c[1], c[0], consts, incs, alias, scopes, depth + 1) for c in cands if c[2] in scopes[fname]}
+            if len(mine) == 1 and None not in mine:
+                vals = mine
+        if len(vals) != 1:
+            return None
+        out = re.sub(r'(?<![\w:])' + re.escape(name) + r'(?![\w:])', str(vals.pop()), out)
+    out = re.sub(r'\b(0[xX][0-9a-fA-F]+|\d+)[uUlL]+\b', r'\1', out)
+    if not re.fullmatch(r'[0-9xXa-fA-F\s()+*|&<>-]+', out):
+        return None
+    try:
+        v = eval(out, {'__builtins__': {}})
+    except Exception:
+        return None
+    return v if isinstance(v, int) and v >= 0 else None
 
 
 def check(a):
@@ -476,14 +584,19 @@ def check(a):
     root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
     sys.path.insert(0, str(root))
     from layout_audit import strip
-    pins, literals = [], collections.defaultdict(set)
+    pins, literals, unresolved = [], collections.defaultdict(set), []
+    consts, incs, alias, scopes = constants(root, strip)
     for f in sorted(root.glob('*.[ch]*')):
         if '_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py':
             continue
         text = f.read_text(errors='replace')
         for m in _PIN.finditer(text):
             b = [-1 if x.strip() in ('-1',) else int(x.strip(), 0) for x in m.group(3).split(',') if x.strip()]
-            pins.append((f.name, m.group(1), int(m.group(2), 16), b))
+            rva = resolve(m.group(2), f.name, consts, incs, alias, scopes)
+            if rva is None:
+                unresolved.append((f.name, m.group(1), m.group(2), text.count('\n', 0, m.start()) + 1))
+            else:
+                pins.append((f.name, m.group(1), rva, b))
         for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', strip(text)):
             v = int(m.group(1), 16)
             if 0x1000000 <= v < P.sizeimage:
@@ -543,7 +656,9 @@ def check(a):
             counts['DIFFERS in the build'] += 1
             bad += 1
             print('DIFFERS   %-28s %#x -> %#x %s' % (f, rva, at, name))
-    print('pins: %d; %s' % (len(pins), ', '.join('%s %d' % kv for kv in sorted(counts.items()))))
+    for f, name, ex, line in unresolved:
+        print('UNRESOLVED %s:%d %s (%s)' % (f, line, name, ex))
+    print('pins: %d; %s; unresolved RVA %d' % (len(pins), ', '.join('%s %d' % kv for kv in sorted(counts.items())), len(unresolved)))
     missing = [v for v in sorted(literals) if to_build(runs, starts, v) is None]
     print('address literals: %d, unmapped: %d' % (len(literals), len(missing)))
     for v in missing:
