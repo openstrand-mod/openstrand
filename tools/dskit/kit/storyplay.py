@@ -613,6 +613,27 @@ def bt_text(runtime, slot):
                           capture_output=True, text=True, errors='replace', timeout=90).stdout
 
 
+def search_walk(tag, slot, detector, out):
+    """One blind search step (W 600) with a stuck check: the porter's place from the presence log before and after (obstacle_walk's
+    StuckDetector, no rays); when W hardly moved him (under 0.3 m over 2 s of samples) he steps back (S) and the camera turns, and
+    out['stuck_searches'] counts it. Without a readable place it is the plain step."""
+    def pose():
+        try:
+            ow = __import__('obstacle_walk'); return ow.read_pose(ow.presence_file(slot, tag))
+        except Exception:
+            return None
+    p = pose()
+    if p: detector.add(time.monotonic(), p[0], p[1], True)
+    pad_done(tag, slot, ['key W 600', 'wait 4000'], timeout=20)
+    p = pose()
+    if p:
+        detector.add(time.monotonic(), p[0], p[1], True)
+        if detector.stuck():
+            out['stuck_searches'] = out.get('stuck_searches', 0) + 1; out['stuck_at'] = [round(p[0], 1), round(p[1], 1)]
+            detector.reset()
+            pad_done(tag, slot, ['key S 800', 'wait 300', 'mouse 900 0 300', 'wait 500'], timeout=20)
+
+
 def catcher(tag, slot, max_throws=30, log=print, come=None, ring=None):
     """Throws Lv. 1 hematic grenades at the nearest catcher until its life reaches 0 or it is gone (order 16; the loop
     a scratch driver used). Each try probes (`btprobe list`), and throws only within CATCHER_NEAR (a hit at dist
@@ -623,6 +644,7 @@ def catcher(tag, slot, max_throws=30, log=print, come=None, ring=None):
     out = {'max_throws': int(max_throws)}
     throws = since_equip = dry = waited = idle = di = 0
     last = None
+    stuck = __import__('obstacle_walk').StuckDetector()
     while throws < int(max_throws):
         c = btprobe(tag, slot)
         if not c:
@@ -631,7 +653,7 @@ def catcher(tag, slot, max_throws=30, log=print, come=None, ring=None):
                 out.update(ok=True, throws=throws, life=last, why='catcher gone'); return out
             if waited > 40:
                 out.update(ok=False, throws=throws, why='no catcher row'); return out
-            pad_done(tag, slot, ['key W 600', 'wait 4000'], timeout=20)
+            search_walk(tag, slot, stuck, out)
             continue
         try:
             life, dist = float(c['life']), float(c.get('dist', 'inf'))
