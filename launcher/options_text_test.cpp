@@ -151,7 +151,7 @@ int main(int argc,char** argv){
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
     for(auto c:{"StoryFinish","StoryLead","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
-    for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
+    for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
     check_msg(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
     for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check_msg(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
     {auto o=op::forControl("HostShared");check_msg(o&&o->status==op::Status::Plain&&std::string(o->ini)=="host_story","the shared story is finished (released in 0.3.0)");}
@@ -168,9 +168,9 @@ int main(int argc,char** argv){
             // a feature that needs another choice, the server or other players shown says so in its own text
             if(o)check_msg(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check_msg(listed.size()==27,"twenty-seven group features have a box");
+        check_msg(listed.size()==26,"twenty-six group features have a box");
         auto load=op::forIni("group_load");check_msg(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
-        auto br=op::forIni("group_boss_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos,"the boss on demand needs the story bosses, and says so");
+        auto br=op::forIni("group_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos&&!op::forIni("group_boss_replays")&&!op::forControl("BossReplays"),"one box for Boss Battle replays together: it says what the story bosses add, and the boss on demand has no box of its own");
         auto zip=op::forIni("group_ziplines");check_msg(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");
         for(auto key:{"route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"}){auto o=op::forIni(key);check_msg(o&&*o->control&&o->who==op::Who::Me,std::string("a key choice: ")+key);}
         {auto o=op::forIni("job_board_key");check_msg(o&&std::string(o->what).find("Needs jobs")!=std::string::npos,"the job board key says it needs jobs");}

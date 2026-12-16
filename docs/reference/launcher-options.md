@@ -217,8 +217,7 @@ Opened by **Change...** on **Play**.
 | See myself as my character | `self_character` | See yourself as the character you picked, not only the others. You are Sam again in the private room, while your clothes change, in loads and cutscenes. Off keeps your own Sam. | next game start | me | New — please test |
 | Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
 | Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker. Group play only. | next game start | me | New — please test |
-| Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | In development — not ready for testing |
-| Story boss on demand | `group_boss_replays` | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | next game start | everyone in the group | In development — not ready for testing |
+| Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss. Needs a group server that shares enemies, and Story bosses together for one shared boss. | next game start | everyone in the group | In development — not ready for testing |
 | Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
 | Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | In development — not ready for testing |
 | Key to hand cargo over | `handover_key` | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | next game start | me | New — please test |
@@ -361,7 +360,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `parked_vehicles` | false | Group settings: Vehicles left for the others | In development | everyone |
 | `group_voidouts` | false | Group settings: Share voidout craters | In development | everyone |
 | `group_replays` | false | Group settings: Boss Battle replays together | In development | everyone |
-| `group_boss_replays` | false | Group settings: Story boss on demand | In development | everyone |
+| `group_boss_replays` | false | automatic: written with `group_replays` (Group settings: Boss Battle replays together) while Story bosses together is on; its own box was merged into that one in v0.4.2 | In development | everyone |
 | `group_footpaths` | false | Group settings: Footpaths walked together | In development | everyone |
 | `group_wear` | false | Group settings: Timefall wear in step | In development | everyone |
 | `group_ziplines` | false | Group settings: Ziplines across players | In development | everyone |

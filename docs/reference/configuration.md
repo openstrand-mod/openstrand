@@ -777,7 +777,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `rider_pose`, `vehicle_push`, `others_death_pose`, `group_pull_free`, `group_scan`, `group_roster`, `group_carry` (0) | the same names | on, with other players drawn |
 | `gestures` (0) | the same name | on |
 | `group_load` (0) | the same name | on, with cargo hand-over (the notice token and other players drawn) |
-| `group_boss_replays` (0) | the same name | on, with `group_bosses` written |
+| `group_boss_replays` (0) | the same name | on with `group_replays` (one box, Boss Battle replays together), while `group_bosses` is written |
 | `route_record_key` (K) | the same name | a key other than K that the mod accepts (not F2, J, F9, or the hand-over key with hand-over), in every kind of session |
 | `handover_key` (H) | the same name | a key the mod accepts beside the route key (not J, F9, the route key, a key the mod reserves, or U in test mode), only where `group_handover` is also written |
 | `strandbox_key` (F6) | the same name | a key, or 0 for F7 only, where `strandbox` is written (the publishing opt-in) |

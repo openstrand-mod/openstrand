@@ -961,13 +961,23 @@ int main(int argc,char** argv) {
             require_exit_msg(written.find("new_group_features")==std::string::npos&&written.find("others_death_pose")==std::string::npos,"the umbrella and the death pose are never written again");
             {launcher::Session h;h.group=launcher::Group::Host;h.server="100.70.1.2";h.playerId=77;h.noticeToken="Ab12cd34";h.choices=launcher::groupChoicesFromIni("[launcher]\nfight_handoff=1\nhost_fights=1\n");
              std::string pairs;for(auto& kv:launcher::groupChoicesPairs(h.choices))pairs+=kv.first+";";
-             require_exit_msg(pairs.find("fight_handoff")==std::string::npos&&launcher::config(h).find("fight_handoff")==std::string::npos,"the removed fight hand-off box: an old file's line is ignored and never written (the shared catchers hand fights over)");}}
+             require_exit_msg(pairs.find("fight_handoff")==std::string::npos&&launcher::config(h).find("fight_handoff")==std::string::npos,"the removed fight hand-off box: an old file's line is ignored and never written (the shared catchers hand fights over)");
+             // Boss Battle replays together is one box (v0.4.2): with the story bosses the replay is one shared story boss too
+             h.choices=launcher::groupChoicesFromIni("[launcher]\ngroup_replays=1\ngroup_boss_replays=0\n");
+             auto withBosses=mod::parseConfig(launcher::config(h));
+             require_exit_msg(h.choices.storyBosses&&withBosses.groupReplays&&withBosses.groupBosses&&withBosses.groupBossReplays,"the replay box with story bosses on: the replay starts together and is one shared story boss (an old group_boss_replays line is ignored)");
+             h.choices.storyBosses=false;auto alone=mod::parseConfig(launcher::config(h));
+             require_exit_msg(alone.groupReplays&&!alone.groupBosses&&!alone.groupBossReplays,"without the story bosses the replay keeps its own life share, and the mod is never asked for the boss without them");
+             h.choices.storyBosses=true;h.choices.groupReplays=false;auto off=mod::parseConfig(launcher::config(h));
+             require_exit_msg(!off.groupReplays&&!off.groupBossReplays,"the box off: neither is written");
+             std::string pairs2;for(auto& kv:launcher::groupChoicesPairs(h.choices))pairs2+=kv.first+";";
+             require_exit_msg(pairs2.find("group_boss_replays")==std::string::npos,"the boss on demand has no launcher.ini key of its own");}}
     }
     {   // The built group features that had no control, and the key choices (group_features.h extras(), keyOptions()). Each is
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==27,"twenty-seven features have a box");
+        require_exit_msg(launcher::extras().size()==26,"twenty-six features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -976,11 +986,10 @@ int main(int argc,char** argv) {
             if(key=="group_shout")return c.groupSignals;   // the mod refuses shouts without signals
             if(key=="group_ziplines")return token&&buildReceived;
             if(key=="group_load")return handover;
-            if(key=="group_boss_replays")return c.storyBosses;
             return true;};   // the others need only other players shown (set), gestures nothing
         auto mod_has=[&](const mod::Config& m,const std::string& key){
             const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"story_panel",m.storyPanel},{"gestures",m.gestures},
-                {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},{"group_boss_replays",m.groupBossReplays},
+                {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},
                 {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"case_markers",m.caseMarkers}};
             auto it=fields.find(key);require_exit_msg(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
@@ -988,7 +997,7 @@ int main(int argc,char** argv) {
             if(std::string(e.key)=="status_screen"||std::string(e.key)=="keep_own_look")continue;   // on in the mod unless written false: their own checks below
             launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
             {for(auto& x:launcher::extras())s.choices.*x.field=false;s.choices.spectate=false;}   // one feature at a time
-            s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=std::string(e.key)=="group_boss_replays";
+            s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=false;
             std::string text;bool refused=false;mod::Config parsed;
             try{text=launcher::config(s);parsed=mod::parseConfig(text);}catch(const std::exception&){refused=true;}
             require_exit_msg(!refused,std::string("a feature never makes a config the mod refuses: ")+e.key);

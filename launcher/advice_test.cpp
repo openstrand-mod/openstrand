@@ -68,7 +68,7 @@ int main(){
             auto all=ad::apply(st,none);
             check_msg(all.choices.groupSignals&&all.choices.groupShout&&all.choices.groupRescue&&all.choices.lostCargoNotices&&all.choices.groupLoad&&all.choices.storyBosses&&all.choices.spectate&&all.choices.groupRoster
                   &&all.choices.groupZiplines&&all.choices.groupVoidouts&&all.choices.groupWear&&all.choices.groupBoard&&all.choices.groupFootpaths&&all.choices.groupMarkers&&all.choices.gestures&&all.choices.riderPose&&all.choices.vehiclePush&&all.choices.parkedVehicles&&all.choices.groupPullFree&&all.choices.groupCarry&&all.choices.hostFights&&all.choices.joinFights&&all.quickChat,"Story and Together turn on every new story co-op feature, the shared catcher fights included");
-            check_msg(!all.choices.groupReplays&&!all.choices.groupBossReplays&&!all.choices.groupScan,"and leave the modes in development and the unfinished off");
+            check_msg(!all.choices.groupReplays&&!all.choices.groupScan,"and leave the modes in development and the unfinished off");
         }
         {auto own=ad::apply(S::Own,ad::Set{});
          check_msg(!own.choices.groupSignals&&!own.choices.storyBosses&&!own.choices.spectate&&!own.choices.gestures&&!own.choices.hostFights&&!own.choices.joinFights&&!own.quickChat&&own.choices.groupMaterials&&own.choices.groupSigns,"Own pace keeps the new features off");}

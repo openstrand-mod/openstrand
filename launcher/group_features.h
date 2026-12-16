@@ -27,7 +27,9 @@ struct GroupChoices {
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
     // The group-play features with a box of their own (extras() below lists each with its launcher.ini key and its default).
     bool groupMarkers=true,riderPose=true,vehiclePush=true,gestures=true,groupLoad=true,
-         parkedVehicles=true,groupVoidouts=true,groupReplays=false,groupBossReplays=false,groupFootpaths=true,groupWear=true,
+         parkedVehicles=true,groupVoidouts=true,groupFootpaths=true,
+         groupReplays=false,  // group_replays: Boss Battle replays together; with the story bosses also group_boss_replays (one shared boss)
+        groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off

@@ -117,7 +117,8 @@ Current live evidence, including the co-op replay regression:
 Configuration: `group_boss_replays`.
 
 A campaign BT boss is reached only from a save at that point of the story. To fight one on demand (for tests, and later
-for players), `"group_boss_replays": true` (needs `group_bosses`; off by default) lets the replay of the private room's
+for players), `"group_boss_replays": true` (needs `group_bosses`; off by default; the launcher writes it with **Boss Battle
+replays together** while story bosses together are on) lets the replay of the private room's
 Boss Battle menu count as a story boss: each player starts the same replay in their own game (the game loads the arena and
 spawns the boss itself), and the players near each other in it share one boss as above (kinds 111 whale, 112 titan,
 110 the other catchers; owner, visitors, hand-off, one life). `game_offsets.md`, "A story BT boss on demand", has why

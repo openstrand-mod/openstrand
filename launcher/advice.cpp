@@ -142,8 +142,7 @@ const std::vector<Setting>& settings() {
             {"group_wear","Timefall wear in step","A shared structure wears down the same for everyone, following its builder.","A shared structure may be worn in one game and whole in another."},
             {"group_ziplines","Ziplines across players","You can ride on through friends' ziplines. Missing links are repaired and levels raised in your world.","Friends' ziplines may not connect to yours."},
             {"group_board","Shared delivery board","P, then Next page, lists what the others are delivering and where.","You have to ask what the others are delivering."},
-            {"group_replays","Boss Battle replays together","A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there.","Each of you replays alone."},
-            {"group_boss_replays","Story boss on demand","Fight a whale or titan replay together without the story save.","Those bosses are met in the story only."},
+            {"group_replays","Boss Battle replays together","A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.","Each of you replays alone."},
         };
         // what the recommended style turns on is recommended ("1"); the modes in development and the unfinished are the player's taste
         const Set story=apply(Style::Story,Set{});

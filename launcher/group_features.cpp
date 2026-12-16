@@ -37,7 +37,7 @@ const std::vector<Extra>& extras() {
         {"rider_pose",&GroupChoices::riderPose,true},{"vehicle_push",&GroupChoices::vehiclePush,true},
         {"parked_vehicles",&GroupChoices::parkedVehicles,true},{"group_voidouts",&GroupChoices::groupVoidouts,true},{"group_footpaths",&GroupChoices::groupFootpaths,true},
         {"group_wear",&GroupChoices::groupWear,true},{"group_ziplines",&GroupChoices::groupZiplines,true},{"group_board",&GroupChoices::groupBoard,true},
-        {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},
+        {"group_replays",&GroupChoices::groupReplays,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
         {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"keep_own_look",&GroupChoices::keepOwnLook,true}};
@@ -378,7 +378,6 @@ std::string groupChoicesConfig(const Session& s) {
             else if(k=="group_shout")met=others&&c.groupSignals;   // the mod refuses shouts without signals
 #endif
             else if(k=="group_load")met=handover;
-            else if(k=="group_boss_replays")met=bosses;
 #ifdef MUTANT_CHOICES_EXTRA_NEEDS
             met=true;
 #endif
@@ -386,6 +385,11 @@ std::string groupChoicesConfig(const Session& s) {
             met=false;
 #endif
             if(met)json+=",\""+k+"\":true";
+#ifndef MUTANT_CHOICES_REPLAY_BOSS
+            // Boss Battle replays together is one box: with the story bosses the replay is one shared story boss too (the mod's
+            // group_boss_replays, which needs group_bosses); without them the replay's own life share runs.
+            if(met&&k=="group_replays"&&bosses)json+=",\"group_boss_replays\":true";
+#endif
 #ifndef MUTANT_CHOICES_DRIVE_APPLY
             if(met&&others&&k=="parked_vehicles")json+=",\"vehicle_drive_apply\":true";   // the others' vehicles as real ones; the mod needs the parked vehicles for it
 #endif
