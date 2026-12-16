@@ -756,24 +756,55 @@ void bodyVariant(){
      f.put<uint64_t>(0x7000+StreamingOwner,B+0x2000);CHECK(!readBodyVariant(f.sampler(),porter));
      f.put<uint64_t>(0x7000+StreamingOwner,porter);f.put<uint64_t>(0x7000,B+0x1234);CHECK(!readBodyVariant(f.sampler(),porter));
      CHECK(!readBodyVariant(f.sampler(),0));}
-    // OwnBody: the row at the dress, then a change said once, its return said once.
-    {auto worn=std::make_shared<BodyVariant>();worn->worn=worn->wanted=4;
-     OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[](uint64_t,const Transform&){return uint64_t(0x9001);};
+    // OwnBody: the dress waits while the porter wears no suit (at most VariantWaitTicks), then the row at the dress, a change
+    // said once, its return said once; a body dressed in no suit is dressed again when he settles into one.
+    struct Rig{std::shared_ptr<BodyVariant> worn=std::make_shared<BodyVariant>();std::shared_ptr<unsigned> dresses=std::make_shared<unsigned>(0),removes=std::make_shared<unsigned>(0),creates=std::make_shared<unsigned>(0);
+        std::shared_ptr<bool> dressOk=std::make_shared<bool>(true);std::vector<std::string> rows;Anchor porter;
+        std::unique_ptr<OwnBody> o;
+        Rig(uint8_t v){worn->worn=worn->wanted=v;
+            OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};auto c=creates;api.create=[c](uint64_t,const Transform&){return uint64_t(0x9000+ ++*c);};
+            api.alive=[c](uint64_t b){return b==0x9000+*c;};api.park=[](uint64_t){};auto r=removes;api.remove=[r](uint64_t){++*r;};
+            auto d=dresses;auto ok=dressOk;api.dress=[d,ok](uint64_t){++*d;return *ok;};api.ready=[](uint64_t){return true;};
+            auto w=worn;api.variant=[w](uint64_t){return std::optional<BodyVariant>(*w);};
+            o=std::make_unique<OwnBody>(api,[this](const std::string& r){rows.push_back(r);});
+            porter.entity=0x100;porter.pose.available=true;porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};}
+        unsigned has(const char* t) const {unsigned n=0;for(auto& r:rows)n+=r.find(t)!=std::string::npos;return n;}
+        uint64_t run(unsigned n,bool budget=true){uint64_t b=0;for(unsigned i=0;i<n;++i)b=o->tick(porter,false,true,budget);return b;}
+    };
+    {Rig g(4);   // naked when the body is made: it waits, undressed and parked, and is dressed in the suit he puts on
+     CHECK(g.run(1)==0&&*g.creates==1);
+     CHECK(g.run(OwnBody::VariantWaitTicks/2)==0&&*g.dresses==0&&g.has("BODY waiting: this porter wears body variant 4 (naked)")==1);
+     g.worn->state=3;g.worn->wanted=0;CHECK(g.run(5)==0&&*g.dresses==0);                       // a switch under way waits too
+     g.worn->state=0;g.worn->worn=0;CHECK(g.run(1)==0x9001&&*g.dresses==1);
+     CHECK(g.has("BODY dressed from this porter's body variant 0 (suit)")==1&&g.has("warning")==0&&g.has("waited long enough")==0);
+     // In a suit since its dress: a MULE suit and the naked variant later are said, the body keeps its suit.
+     g.worn->worn=g.worn->wanted=2;g.run(OwnBody::VariantEveryTicks*2);g.worn->worn=g.worn->wanted=4;g.run(OwnBody::VariantEveryTicks*2);
+     CHECK(*g.dresses==1&&g.has("keep it until the next world")==2&&g.has("dressed again")==0);}
+    {Rig g(4);   // naked for good: dressed anyway after the wait (with the warning), dressed again once he wears a suit
+     CHECK(g.run(OwnBody::VariantWaitTicks)==0&&*g.dresses==0);
+     CHECK(g.run(2)==0x9001&&*g.dresses==1&&g.has("waited long enough for a porter suit")==1);
+     CHECK(g.has("BODY dressed from this porter's body variant 4 (naked)")==1&&g.has("warning: the other players' Sams wear this")==1);
+     g.run(OwnBody::VariantEveryTicks*3);CHECK(g.has("now wears body variant")==0&&*g.dresses==1);   // unchanged: nothing more
+     g.worn->state=3;g.worn->wanted=0;g.run(OwnBody::VariantEveryTicks*3);
+     CHECK(g.has("now wears body variant")==0&&*g.dresses==1);                                       // a switch under way is waited out
+     g.worn->state=0;g.worn->worn=0;g.run(OwnBody::VariantEveryTicks,false);                          // settled; no budget yet
+     CHECK(g.has("now wears body variant 0 (suit); the other players' Sams were dressed in 4 (naked): they are dressed again in it")==1&&*g.dresses==1);
+     CHECK(g.run(1)==0x9001&&*g.dresses==2&&g.o->heavy()&&g.has("BODY dressed again from this porter's body variant 0 (suit)")==1);
+     g.worn->worn=g.worn->wanted=4;g.run(OwnBody::VariantEveryTicks*3);
+     CHECK(*g.dresses==2&&g.has("now wears body variant 4 (naked); the other players' Sams were dressed in 0 (suit) and keep it until the next world")==1);
+     g.worn->worn=g.worn->wanted=0;g.run(OwnBody::VariantEveryTicks*3);
+     CHECK(*g.dresses==2&&g.has("wears the body variant the bodies were dressed in again (suit)")==1);}
+    {Rig g(7);   // dressed in the skeleton-only variant; the dress again fails: removed, made anew once he is dressed, in the suit
+     g.run(OwnBody::VariantWaitTicks+2);CHECK(*g.dresses==1&&g.o->body()==0x9001);
+     *g.dressOk=false;g.worn->worn=g.worn->wanted=0;g.run(OwnBody::VariantEveryTicks);
+     CHECK(*g.removes==1&&g.o->body()==0&&g.has("could not be dressed again: the body is removed")==1);
+     *g.dressOk=true;CHECK(g.run(OwnBody::RemakeSettleTicks+3)==0x9002&&*g.creates==2&&*g.dresses==3&&g.has("waiting: this porter wears")==1);}
+    {Rig g(4);   // the variant unreadable: dressed at once, as before
+     g.o.reset();OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[](uint64_t,const Transform&){return uint64_t(0x9001);};
      api.alive=[](uint64_t b){return b==0x9001;};api.park=[](uint64_t){};api.remove=[](uint64_t){};api.dress=[](uint64_t){return true;};
-     api.variant=[worn](uint64_t){return std::optional<BodyVariant>(*worn);};
-     std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
-     Anchor porter;porter.entity=0x100;porter.pose.available=true;porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
-     CHECK(make2(o,porter)==0x9001);
-     auto has=[&](const char* t){unsigned n=0;for(auto& r:rows)n+=r.find(t)!=std::string::npos;return n;};
-     CHECK(has("BODY dressed from this porter's body variant 4 (naked)")==1&&has("warning: the other players' Sams wear this")==1);
-     for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
-     CHECK(has("now wears body variant")==0);                                    // unchanged: nothing more
-     worn->state=3;worn->wanted=0;for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
-     CHECK(has("now wears body variant")==0);                                    // a switch under way is waited out
-     worn->state=0;worn->worn=0;for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
-     CHECK(has("now wears body variant 0 (suit); the other players' Sams were dressed in 4 (naked)")==1);
-     worn->worn=worn->wanted=4;for(unsigned i=0;i<OwnBody::VariantEveryTicks*3;++i)o.tick(porter);
-     CHECK(has("wears the body variant the bodies were dressed in again (naked)")==1&&has("now wears body variant")==1);}
+     api.variant=[](uint64_t){return std::optional<BodyVariant>{};};
+     OwnBody o(api,[&g](const std::string& r){g.rows.push_back(r);});
+     CHECK(make2(o,g.porter)==0x9001&&g.has("variant: unreadable")==1&&g.has("waiting")==0);}
 }
 int main(){
     guards();

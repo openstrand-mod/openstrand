@@ -42,6 +42,7 @@ struct Player {
     bool shown=true;              // the body is visible (a hidden body is out of the hook, its latch kept)
     bool sameSkeleton=false;      // the body runs on Sam's own Skeleton object
     bool posed=false;             // a pose reached the board for the body this tick
+    float armSpreadDeg=0.f;       // the body's arm spread (characters::Fit arm_spread_deg), put in its fit
 };
 class Poser {
 public:

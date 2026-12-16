@@ -153,7 +153,7 @@ void Runtime::tickSelfView(uint64_t now){
     if(const uint64_t e=st.bodies->entity(SelfViewState::Key);e&&st.bodies->state(SelfViewState::Key)==mod::charbody::State::Live&&hook){
         const auto* samShape=poseShape(porter);const auto* bodyShape=poseShape(e);
         uint64_t sm=0,ss=0,sj=0,bm=0,bs=0;
-        mod::charpose::Player p;p.player=SelfViewState::Key;p.shown=true;
+        mod::charpose::Player p;p.player=SelfViewState::Key;p.shown=true;p.armSpreadDeg=characters::fitFor(st.bodies->id(SelfViewState::Key)).arm_spread_deg;
         if(porter&&anchor.pose.available&&samShape&&bodyShape&&modelOf(*sampler,porter,sm,ss,&sj)&&modelOf(*sampler,e,bm,bs)){
             p.body.entity=e;p.body.model=bm;p.body.skeleton=bs;p.body.joints=bodyShape->joints;p.sameSkeleton=bs==ss;
             if(ss!=st.samSkeleton){std::vector<std::string> names;if(jointNames(*sampler,ss,samShape->joints,names)){st.samNames=std::move(names);st.samSkeleton=ss;}}

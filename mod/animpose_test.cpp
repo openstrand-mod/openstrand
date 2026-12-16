@@ -165,6 +165,11 @@ void rigAndLatch(){
     const Rec x=g.joint(g.local(0),20);CHECK(near(x.t[0],0.5f)&&near(x.t[2],2.5f)&&near(x.s[0],1.5f));   // the body's own bind translations and scales
     const Rec root=g.joint(g.local(0),0);CHECK(near(root.t[2],0.f)&&near(root.s[0],1.f));                  // the root is left alone
     CHECK(near(g.joint(g.local(0),J-1).t[2],1.25f)&&near(g.joint(g.local(0),J-1).t[1],0.125f));            // the hips (pose joint 1 -> body joint J-1), scaled
+    // a wide body (Deadman): its two upper arms get the pose's rotation turned out about their own z, nothing else changes
+    {Game w;enemypose::Board wb;ap::Hook wh(8,w.env(),wb);const uint64_t m=w.model(0,0x5000);publish(wb,0x5000,p);
+     auto wr=reg(0x5000,m);wr.rig.arms={7,36};wr.fit.armSpreadDeg=14.f;CHECK(wh.add(wr));wh.afterAnimate(m);
+     CHECK(qIs(w.joint(w.local(0),7),charfit::spreadArm(p.q[7],14.f))&&qIs(w.joint(w.local(0),36),charfit::spreadArm(p.q[36],14.f)));
+     CHECK(!qIs(w.joint(w.local(0),7),p.q[7])&&qIs(w.joint(w.local(0),8),p.q[8])&&qIs(w.joint(w.local(0),35),p.q[35]));}
     // refused registrations
     ap::Registration bad=reg(0x5000,a);bad.rig.map.resize(J-1);CHECK(!h.add(bad));
     bad=reg(0,a);CHECK(!h.add(bad));bad=reg(0x5000,a,J,0.f);CHECK(!h.add(bad));

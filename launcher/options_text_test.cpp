@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "update.h"
 #include "voice_client.h"
+#include "../common/characters.h"
 #include <cstdio>
 #include <fstream>
 #include <cctype>
@@ -139,6 +140,15 @@ int main(int argc,char** argv){
         check_msg(o&&std::string(o->what).find("Others see you as this character, and with See myself as my character on, so do you.")==0&&std::string(o->what).find("are not offered, and a server may allow only some")!=std::string::npos,"My character says what the others see and that only Sam is offered");
         auto t=op::forIni("show_characters");
         check_msg(t&&t->who==op::Who::Me&&t->status==op::Status::New&&t->control==std::string("ShowCharacters"),"Show characters is a personal new option");
+        // A naked body is chosen on purpose (testers took one for a fault, 2026-12-15): both texts name every offered body
+        // whose label says naked, by its character's name.
+        unsigned naked=0;
+        for(std::size_t i=0;i<characters::count();++i){const auto& b=characters::at(i);std::string label=b.label;
+            if(label.find("(naked)")==std::string::npos||!characters::isOffered(b.id))continue;
+            ++naked;const std::string who=label.substr(0,label.find(' '));
+            check_msg(o&&std::string(o->what).find("naked on purpose")!=std::string::npos&&std::string(o->what).find(who)!=std::string::npos,"My character names the naked body of "+who);
+            check_msg(t&&std::string(t->what).find("naked body on purpose")!=std::string::npos&&std::string(t->what).find(who)!=std::string::npos,"Show characters names the naked body of "+who);}
+        check_msg(naked==3,"three naked bodies are offered (Sam, Fragile, Cliff): the texts name them");
         auto v=op::forIni("self_character");
         check_msg(v&&v->who==op::Who::Me&&v->status==op::Status::New&&v->control==std::string("SelfCharacter")&&std::string(v->what).find("private room")!=std::string::npos,"See myself as my character is a personal new option that says where Sam comes back");
     }

@@ -362,6 +362,9 @@ All 80 offered bodies share Sam's 77 joint names in the same order, so rotations
 - **Root** (joint 0) is never written: the entity transform from presence places the body.
 - **Scale** is never written. Feet are not scaled to Sam's boots in the first stages (the body keeps its own shoes).
 - A female or child body plays Sam's motion on its own proportions: stated limitation, same as the partner's.
+- **Arms of a wide body:** a body whose torso is much wider than Sam's turns both upper arms out about their own z by its
+  fit row's `arm_spread_deg` (Deadman's five bodies 14 degrees, every other body 0), else Sam's arm angles lay its hands
+  against its jacket (a tester saw Deadman without hands; [VERIFICATION.md](../VERIFICATION.md#deadmans-hands)).
 
 The pure part (`mod/charfit.{h,cpp}`) takes the latched local translations, Sam's reference lengths, a fit row and the sample,
 and returns the joint writes; tests use the partner's recorded ratios as fixtures, and mutants break the leg check, the clamp
@@ -679,7 +682,9 @@ Each stage names one live check and what the games must show.
   was drawn over any character); the HUD's three names go to players' bodies before cases on the ground
   (`nametag::LabelsAtOnce` 3, body-less labels after bodies); a tag refused three times is asked for again when next
   shown. Live: 17 characters in front close-ups (`dskit chartour --front`), each with its name and its hands drawn; the
-  Deadman report was not reproduced ([VERIFICATION.md](../VERIFICATION.md#names-over-character-bodies)).
+  Deadman report was not reproduced ([VERIFICATION.md](../VERIFICATION.md#names-over-character-bodies)). Found
+  2026-12-17: his suit's black gloves lie against his black jacket on Sam's arm angles; his bodies now turn the arms out
+  (3.6, [VERIFICATION.md](../VERIFICATION.md#deadmans-hands)).
 - **9 Self view (8 to 12 days).** Built 2026-12-16 (3.8): hide Sam and place the body, the private room, loads and cutscenes, the
   clothes change, collision off and the throw guard; the cargo menu figure stays Sam; gear is stage 7's (the seam in 3.8).
   Live (merged build): walking, running, a bike ride, a real private room entry and exit (cutscene and load: plain Sam),

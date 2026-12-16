@@ -476,7 +476,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
 #ifndef MUTANT_OWNBODY_WORLD_SETTLE
         if(porter_)sincePlay_=0;
 #endif
-        porter_=porter.entity;body_=0;undressed_=false;dressing_=false;
+        porter_=porter.entity;body_=0;undressed_=false;dressing_=false;redress_=false;redresses_=0;
 #ifndef MUTANT_OWNBODY_WORLD_FAILURES
         failures_=0;retry_.reset();   // a new world: refusals of the last one say nothing about it
 #endif
@@ -488,7 +488,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
     }
 #endif
 #ifndef MUTANT_OWNBODY_ALIVE
-    if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;dressing_=false;}
+    if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;dressing_=false;redress_=false;}
 #endif
     bool settling=false;
 #ifndef MUTANT_OWNBODY_EVENT_SETTLE
@@ -499,6 +499,8 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
         // Made and parked, not dressed yet: dressed on a later tick (never in the creation's), not during a game event nor
         // before play has settled after one (the double may wear the event's clothes then), and only with the tick's budget.
         if(event||settling)return 0;
+        // Not in the porter's private room clothes, naked or between two variants: the body would keep them (double.h).
+        if(waitForSuit(porter.entity))return 0;
 #ifndef MUTANT_OWNBODY_BUDGET
         if(!budget)return 0;
 #endif
@@ -516,7 +518,8 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
 #endif
 #endif
         watchVariant(porter.entity);
-        wearBoots(porter.entity,budget);return body_;}
+        if(redress_&&budget){redress(porter.entity);if(!body_)return 0;}
+        wearBoots(porter.entity,budget&&!heavy_);return body_;}
     if(exhausted()){
         // Given up for now: asked again after a growing wait of played ticks (not in a pause, a load or an event).
         if(event||settling)return 0;
@@ -573,7 +576,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget)
         else record_("BODY creation refused\n");
         return 0;}
     if(refused_){refused_=false;retry_.recovered();record_("BODY creation works again\n");}
-    ++made_;
+    ++made_;variantWait_=0;redress_=false;
 #ifndef MUTANT_OWNBODY_PARK
     api_.park(body_);   // created visible and awake: hidden at once, so it is never seen before it is dressed
 #endif
@@ -624,8 +627,49 @@ void OwnBody::watchVariant(uint64_t porter){
     if(!v||v->state!=0||v->wanted!=v->worn||v->worn==toldWorn_)return;
     toldWorn_=v->worn;
     if(v->worn==dressedIn_->worn){record_(std::string("BODY this porter wears the body variant the bodies were dressed in again (")+bodyVariantName(v->worn)+")\n");return;}
+    // A body dressed in no suit is dressed again once he wears one; one dressed in a suit keeps it.
+#ifndef MUTANT_OWNBODY_REDRESS_ANY
+    const bool again=bodyVariantSuspect(*dressedIn_)&&!bodyVariantSuspect(*v)&&redresses_<MaxRedresses;
+#else
+    const bool again=redresses_<MaxRedresses;
+#endif
+#ifndef MUTANT_OWNBODY_REDRESS
+    redress_=again;
+#endif
     record_(std::string("BODY this porter now wears body variant ")+std::to_string(v->worn)+" ("+bodyVariantName(v->worn)+"); the other players' Sams were dressed in "
-        +std::to_string(dressedIn_->worn)+" ("+bodyVariantName(dressedIn_->worn)+") and keep it until the next world\n");
+        +std::to_string(dressedIn_->worn)+" ("+bodyVariantName(dressedIn_->worn)+")"+(again?": they are dressed again in it\n":" and keep it until the next world\n"));
+}
+bool OwnBody::waitForSuit(uint64_t porter){
+#ifdef MUTANT_OWNBODY_VARIANT_WAIT
+    return false;
+#endif
+    if(!api_.variant)return false;
+    auto v=api_.variant(porter);
+    if(!v||!bodyVariantSuspect(*v))return false;   // unreadable: dressed as before (its row says so)
+#ifndef MUTANT_OWNBODY_VARIANT_WAIT_FOREVER
+    if(variantWait_>=VariantWaitTicks){
+        if(variantWait_++==VariantWaitTicks)record_("BODY waited long enough for a porter suit; dressing the body in what this porter wears\n");
+        return false;}
+#endif
+    if(!variantWait_++)record_("BODY waiting: this porter wears body variant "+std::to_string(v->worn)+" ("+bodyVariantName(v->worn)+"), switch state "+std::to_string(v->state)
+        +", wanted "+std::to_string(v->wanted)+"; the body is dressed when he wears a suit\n");
+    return true;
+}
+void OwnBody::redress(uint64_t porter){
+    redress_=false;
+    auto v=api_.variant(porter);
+    if(!v||bodyVariantSuspect(*v))return;   // out of the suit again before the budget came: his next settle decides
+    ++redresses_;heavy_=true;
+    if(!api_.dress||api_.dress(body_)){
+        dressedIn_=v;toldWorn_=v->worn;
+        record_("BODY dressed again from this porter's body variant "+std::to_string(v->worn)+" ("+bodyVariantName(v->worn)+"): the other players' Sams wear it now\n");
+        return;}
+#ifndef MUTANT_OWNBODY_REDRESS_KEEP
+    if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);body_=0;undressed_=true;sinceRemoved_=0;bootsOn_=false;booted_=false;
+    record_("BODY could not be dressed again: the body is removed and made anew once the porter is dressed\n");
+#else
+    record_("BODY could not be dressed again\n");
+#endif
 }
 const char* bodyVariantName(uint8_t v){
     static const char* const names[BodyVariants]={"suit","private room clothes","MULE suit","CDT suit","naked","casual clothes","beach suit","skeleton only"};

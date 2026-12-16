@@ -102,6 +102,9 @@ int main() {
     CHECK(hm.pelvis_ratio < 0.62f && hm.leg_ratio > 1.04f);
     CHECK(pt.cover == kCoverAll && pt.porter_suit && fitFor(65).cover == kCoverAll && fitFor(7).cover == 0);
     CHECK(fitFor(24).tag_height_mm < 0);
+    // Deadman's bodies turn their arms out (his hands inside his torso, a tester's report); nobody else does
+    for (std::uint8_t id : {7, 33, 34, 35, 36}) CHECK(fitFor(id).arm_spread_deg > 10.f && fitFor(id).arm_spread_deg < 20.f);
+    CHECK(fitFor(1).arm_spread_deg == 0.f && fitFor(3).arm_spread_deg == 0.f && fitFor(4).arm_spread_deg == 0.f && none.arm_spread_deg == 0.f);
     CHECK(none.pelvis_ratio == 1.0f && !none.own_skeleton && none.cover == 0);
 
     // ---- the rule grammar

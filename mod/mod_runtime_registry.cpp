@@ -1527,7 +1527,7 @@ namespace mod_runtime {
             if(!via){if(!st.poseOffTold){st.poseOffTold=true;note("CHARACTER bodies stay unposed: the animate hook is not installed or skeleton_backend is handlers\n");}return;}
             const bool shown=st.bodies->shownEntity(w.key)==e;
             const auto* shape=poseShape(e);
-            mod::charpose::Player p;p.player=w.key;p.shown=shown;
+            mod::charpose::Player p;p.player=w.key;p.shown=shown;p.armSpreadDeg=characters::fitFor(st.bodies->id(w.key)).arm_spread_deg;
             uint64_t model=0,sk=0;
             if(shape&&charModelOf(*sampler,e,model,sk)){
                 if(!porterSkeleton)charModelOf(*sampler,st.porter,porterModel,porterSkeleton);

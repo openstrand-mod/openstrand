@@ -22,6 +22,7 @@ Rig makeRig(const std::vector<std::string>& poseNames,const std::vector<std::str
     for(size_t j=0;j<poseNames.size();++j)r.map[j]=find(j);
     r.hips=find(p.samPelvis);
     for(size_t k=0;k<4;++k)r.legs[k]=find(p.samLegs[k]);
+    for(size_t k=0;k<2;++k)r.arms[k]=find(p.samArms[k]);
     if(!r.legsMapped())r.legs={-1,-1,-1,-1};
     return r;
 }
@@ -104,6 +105,11 @@ bool apply(const skeleton::Pose& pose,const Rig& rig,const Fit& fit,Joint* body,
         float sgn=d<0?-1.f:1.f;
         float m=std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3]);
         for(size_t i=0;i<4;++i)b.q[i]=sgn*q[i]/m;
+#ifndef MUTANT_CHARFIT_ARM_SPREAD_ANY
+        if(t==rig.arms[0]||t==rig.arms[1])b.q=spreadArm(b.q,fit.armSpreadDeg);
+#else
+        b.q=spreadArm(b.q,fit.armSpreadDeg);
+#endif
 #ifdef MUTANT_CHARFIT_SCALE_WRITTEN
         b.s={1,1,1};
 #endif
@@ -121,4 +127,16 @@ bool apply(const skeleton::Pose& pose,const Rig& rig,const Fit& fit,Joint* body,
     ++st.applied;
     return true;
 }
+Quat spreadArm(const Quat& q,float spreadDeg){
+#ifdef MUTANT_CHARFIT_ARM_SPREAD_OFF
+    return q;
+#endif
+    if(spreadDeg==0.f||!std::isfinite(spreadDeg))return q;
+    // q * (a turn about local z by -spread, Hamilton xyzw): outward for either arm (charfit.h Fit::armSpreadDeg)
+#ifndef MUTANT_CHARFIT_ARM_SPREAD_SIDE
+    const float h=-spreadDeg*3.14159265f/360.f,z=std::sin(h),w=std::cos(h);
+#else
+    const float h=spreadDeg*3.14159265f/360.f,z=std::sin(h),w=std::cos(h);
+#endif
+    return {q[0]*w+q[1]*z,q[1]*w-q[0]*z,q[3]*z+q[2]*w,q[3]*w-q[2]*z};}
 }

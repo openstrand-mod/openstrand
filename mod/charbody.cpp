@@ -146,7 +146,7 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
                 if(s.playedMs>=uint64_t(settings_.loadMs)){++n_.timeouts;fail(player,s,"the load timed out",false);gone=true;}
             }else{
                 s.entity=entity;
-                say("CHARACTER spawned "+s.key+" for player "+std::to_string(player)+" in "+std::to_string(c.now-s.startedAt)+" ms\n");
+                {std::ostringstream e;e<<"CHARACTER spawned "<<s.key<<" for player "<<player<<" in "<<(c.now-s.startedAt)<<" ms (entity 0x"<<std::hex<<entity<<")\n";say(e.str());}
                 const Facts f=api_.inspect?api_.inspect(entity,*characters::findById(s.id)):Facts{};
                 // The collision goes off before the body is placed: a body that keeps its physics shapes can push a player standing in it.
                 Collision col;
