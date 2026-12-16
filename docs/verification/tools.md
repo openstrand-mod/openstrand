@@ -43,6 +43,24 @@ collection, debug menu and release-notes documentation. For contributors and mai
   and unticking removed them), the `deathstranding-coop://` invite-link registration option, and SmartScreen's exact
   wording on a PC that downloaded Setup from GitHub.
 
+## Epic Games Store copy
+
+Design and the full result: [design/epic.md](../design/epic.md#live-result).
+
+**2026-12-16, game-free.** `tools/buildmap.py --check mod/buildmap_epic.h` with both executables (build 4027081.179):
+280 of 285 code pins have the same bytes in both builds through the map; the five others (Steam login ticket, rescue
+pull) are unmapped and report "has no place in this game build (epic)". All six discovery signatures match once in
+each executable. Tests: `make -C mod image-test` (7 mutants), the launcher's `install-test` (Epic discovery,
+`EPIC_FIRST`, `EPIC_ANY_APP`). Result: passed.
+
+**2026-12-16, live, one Epic copy, started by Legendary with the ownership token.** The proxy loaded into
+`DeathStranding.exe` and redirected its folders (save folder `AppData\LocalLow\KojimaProductions\DeathStrandingDC\<Epic
+account id>`). The game then retried `getaddrinfo api.epicgames.dev`, which the proxy's network policy refused. In two
+runs (150 s and 240 s) it never loaded its renderer, opened no window and played no audio, so the mod (started on
+the game's first audio call) never started. Read from the proxy's log; pictures found no window. Result: failed at
+the Epic sign-in. Unknown: everything after the sign-in (build recognised in the game, joining a group, seeing a
+Steam player).
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**

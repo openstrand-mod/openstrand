@@ -2513,6 +2513,18 @@ record = "docs/VERIFICATION.md#alpha-for-outside-testers"
 next = "none"
 
 [[feature]]
+id = "epic-store"
+name = "The Epic Games Store copy of the game"
+pillar = "foundation"
+area = "tools"
+status = "In development"
+verified = "partly 2026-12-16"
+record = "docs/verification/tools.md#epic-games-store-copy"
+next = "design"
+task = "Decide whether the proxy's network policy may admit Epic's sign-in hosts for the Epic copy: without its in-game Epic sign-in the game does not start."
+needs = "game"
+
+[[feature]]
 id = "test-saves"
 name = "Test saves, signed for the player's account"
 pillar = "foundation"

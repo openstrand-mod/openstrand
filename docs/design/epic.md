@@ -25,6 +25,8 @@ Both stores ship the same game build (4027081.179) and the same data files. Only
 | Functions (`.pdata`) | 155,834 | 155,834 |
 | Imports | `AVRT.dll` (the proxy's), `steam_api64.dll` loaded at run time | the same `AVRT.dll` imports; `EOSSDK-Win64-Shipping.dll` imported |
 | Save user | `steam_<64-bit id>` | `epic_<account id>` |
+| Save folder | `%LOCALAPPDATA%\KojimaProductions\DeathStrandingDC\<32-bit account>` | `%USERPROFILE%\AppData\LocalLow\KojimaProductions\DeathStrandingDC\<Epic account id, 32 hex digits>` |
+| Store sign-in | the Steam client, in another process | Epic Online Services inside the game process: the Epic launcher passes an exchange code on the command line, and the game signs in over HTTPS (`api.epicgames.dev`) |
 
 The code is the same code linked a second time: functions keep their order and length. A store's online code (Steam
 stats and login ticket, the Epic Online Services sign-in) differs and moves everything after it. Of 247,846
@@ -64,15 +66,17 @@ every feature stays written against one executable, and the Epic copy needs no f
    three with no reference that agrees, is dropped.
 3. Code runs: consecutive pairs with the same offset become one run. Gaps between two proven neighbours are aligned
    instruction by instruction (`objdump`, rip-relative targets compared as one token); at least 80% of the
-   instructions must match in blocks of four or more, else the gap stays out.
+   instructions must match in blocks of four or more. A gap function of the same length that every agreeing caller
+   reaches at the candidate's start is taken whole (an inline jump table disassembles as noise). Otherwise the gap
+   stays out.
 4. Data runs: points from consistent references, vtables paired by their mapped slots, and pointer slots paired by a
    unique pointer to a mapped function or to a string both builds hold once. Runs of one offset grow while the bytes are
    equal (image pointers compared through the code map).
 5. `--check HEADER` verifies every code pin of `mod/` in both executables through the map (displacements as above) and
    lists every address literal the map leaves out.
 
-For the Epic build: 9,588 runs (about 270 KB of header); every code pin the map places has the same bytes in both
-builds, and all six signatures match once in each executable.
+For the Epic build: 9,323 runs; 280 of the 285 code pins have the same bytes in both builds (the other five are the
+Steam login ticket and the rescue pull, below), and all six signatures match once in each executable.
 
 ## Addresses in the source
 
@@ -120,5 +124,26 @@ differs between the builds; those features report "has no place in this game bui
 - The Epic account in the launcher (save folder, shared story saves, test saves, playthroughs): the launcher's
   account is Steam's 32-bit number today.
 - Addresses still unmapped in functions whose code differs between the builds: listed by `--check`.
-- The Epic Online Services overlay is a module outside the game folder; the proxy's module policy may refuse it
-  (the overlay only; the game runs without it).
+- The Epic Online Services overlay is a module outside the game folder; the proxy's module policy refuses it (seen
+  live; the overlay only).
+- **Blocker: the Epic sign-in.** See [the live result](#live-result). Starting the Epic copy with the mod needs a
+  decision on the network policy.
+
+## Live result
+
+First start of the Epic copy with the proxy and the mod (2026-12-16; Legendary started it with the ownership token):
+
+- The proxy loads into `DeathStranding.exe` and redirects the game's folders. The save folder is
+  `AppData\LocalLow\KojimaProductions\DeathStrandingDC\<Epic account id>`.
+- The game loads `EOSSDK-Win64-Shipping.dll`, then resolves `api.epicgames.dev` again and again. The proxy's enforced
+  network policy refuses it, as it refuses every host that is not the group's server. The game never loads its
+  renderer (`dxgi`, `d3d12`), opens no window and plays no sound within four minutes. The proxy starts the mod on the
+  game's first audio call, so the mod never starts. The Steam copy loads its renderer right after the same point.
+- So the Epic copy signs in with Epic Online Services inside the game process before it starts, and does not start
+  without that sign-in. The Steam copy's sign-in happens in the Steam client, outside the game, which is why the
+  policy never had to admit a store. The release launcher sets the policy to `enforce` with the group's server as
+  the only peer, so every Epic player would see the same hang.
+
+Admitting Epic's sign-in hosts (by name) for the Epic copy only would change the rule that modded copies talk to
+nothing but the group's server. That is the owner's decision; until then the Epic copy starts with the mod but
+does not get past its sign-in.

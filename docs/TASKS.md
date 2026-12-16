@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 82 | 0 | 0 | 0 | 0 | 82 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 7 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 148 | 3 | 12 | 6 | 2 | 171 |
+| All | 148 | 3 | 12 | 7 | 2 | 172 |
 
 ## New — please test
 
@@ -500,6 +500,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Design reports (launcher and in-game button, the owner's view) and how bans are shared across the project's servers, then build them with a nickname filter.
 - **Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website** (id `attack-resistant-hosting`): Planned; needs no game. [status](../STATUS.md#attack-resistant-hosting) · [roadmap](ROADMAP.md#before-a-public-release)
   - Task: Choose hosting with protection for a public UDP port, and serve server addresses only through the server directory.
+- **The Epic Games Store copy of the game** (id `epic-store`): In development; needs the game. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
+  - Task: Decide whether the proxy's network policy may admit Epic's sign-in hosts for the Epic copy: without its in-game Epic sign-in the game does not start.
 
 <a id="dev-polish"></a>
 ### Polish
