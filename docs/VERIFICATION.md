@@ -1101,6 +1101,29 @@ hood. A private room entry from the terminal with the carrier up: carrier and bo
 > stats) and seen again at the same spot with no head drawn. The clothes change was seen only inside the room's load,
 > where the load already keeps Sam plain; a clothes change outside a load was not seen. Result: passed.
 
+> **2026-12-16, live, two copies on one PC, Episode 3 save, `others_gear`, `others_carry` as the launcher writes them; own gear on the self body.** The first
+> game (Fragile, self view on): `CHARGEAR own gear: the self body wears this porter's gear`, four copies made (head, cuff, boots helper, backpack) and
+> `GEARFIT` read them at 0 to 12 mm from where this porter's own pieces stand, six cases on the backpack copy (`STACK ... 6 cases`), four of the porter's
+> own pieces hidden (the game shows them again every tick: `again` rose by about 30 a log line, so they are hidden again each tick). Its own screen showed
+> Fragile (hair, jacket) with the backpack, cargo and the arm devices on her, no second backpack, from behind and from the side. A clothes change outside a
+> room (the lab wrote suit, cap and streaming variant bytes into the running porter) gave `SELFVIEW Sam shown again: the game is changing Sam's clothes`,
+> `body not shown ... (kept)`, `showing fragile ... (show 2, fitted)`, the copies off (0 hidden) and made again; no crash record. Not seen: running, the bike,
+> a real terminal or cargo-menu outfit change; one picture after the change showed the backpack copy standing off her back although the joint offsets read
+> 12 mm (unexplained), and the BB pod was not drawn on the self body. The camera against a wall went inside the body several times (the existing rule);
+> in that state the gamepad stick did not move the porter after a keyboard key had been used. Result: partly passed.
+
+> **2026-12-16, live, round 2, two copies on one PC, Episode 3 save, `others_gear`, `others_carry`, `character_gear`, Fragile self view; pod, walking, bike, clothes change.**
+> The BB pod and baby (helper `HLP_Bbp`, two entities) were hidden on the first copy's porter (read from the process) and shown on the second's: they follow Sam's pod
+> part, which the self view's mask hides, so the plan left them out. With `podFollowsMask` the self body has six copies (the two pod entities too), `GEARFIT` reads
+> both at 0 mm, and a picture from the front shows the orange pod on her chest. Walking, running (shift) and the bike (debug menu bike, got on at the left door,
+> `RIDE local kind=1`, ridden about 5 s, got off, `kind=0`) were photographed from behind or the side: the character, the pack with its cases and the pod stayed
+> on her; on the bike the pack stood on her back. Hiding again: about 2 to 11 us a tick over 2,800 ticks (worst tick about 1.3 ms), the game shows the pieces
+> again each tick (about two per tick), so the cost is kept. Clothes change in the field (suit, cap, variant bytes written into the porter): the same log lines as
+> round 1, three changes in round 2 (two on the earlier build without the pod fix); pictures one second apart showed Sam in the new outfit, then Fragile with the pack on her back; the pack stood off her back in
+> the pictures of the later changes and a side view ten seconds after one (the pack touched her back); a picture about three seconds after the first change of this round (first build) did show it beside her torso again, so it is a short window after a change, and
+> its cause is unknown (a body not yet posed while the copies are placed is the guess, not checked). The bike hint on the screen and a tutorial pop-up swallowed
+> a key press once each. Not seen: a real terminal outfit change; the other copy's picture of this character. Result: passed, with that one picture open.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe

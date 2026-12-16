@@ -239,6 +239,62 @@ int main(){
         CHECK(w.on(character)==2);
         const unsigned before=w.removes;set.tick(world+1,{});CHECK(w.removes==before);
     }
+    // ---- the player's own gear on the self body: the pieces with a copy are hidden once, shown again when it stops
+    {
+        // selfWorn: without cases drawn the backpack stays the porter's own.
+        const gear::WornSet worn={{gear::helperHash("HLP_Backpack"),0},{gear::helperHash("HLP_Bbp"),0},{gear::helperHash("HLP_Hcuf"),0}};
+        CHECK(chargear::selfWorn(worn,true)==worn);
+        const auto noCases=chargear::selfWorn(worn,false);
+        CHECK(noCases.size()==2&&noCases[0].helper==gear::helperHash("HLP_Bbp")&&noCases[1].helper==gear::helperHash("HLP_Hcuf"));
+        CHECK(chargear::SelfGearKey!=0);
+        CHECK(chargear::podFollowsMask("HLP_Bbp")&&!chargear::podFollowsMask("HLP_Backpack")&&!chargear::podFollowsMask(""));
+        // The hider against a table of the porter's pieces: entity -> shown (absent: not worn gear).
+        std::map<uint64_t,bool> table={{1,true},{2,true},{3,false},{4,true}};std::set<uint64_t> away;   // away: the cargo menu moved it off the porter
+        std::vector<std::pair<uint64_t,bool>> writes;
+        chargear::SourceHider::Api api;
+        api.state=[&](uint64_t e)->std::optional<chargear::SourceHider::State>{auto it=table.find(e);if(it==table.end())return std::nullopt;return chargear::SourceHider::State{it->second,!away.count(e)};};
+        api.show=[&](uint64_t e,bool on){writes.push_back({e,on});table[e]=on;};
+        chargear::SourceHider h;
+        // Standing in: the pieces with a copy (1, 2) and one that is not worn (9) and one already hidden by the game (3).
+        h.tick({1,2,3,9},true,api);
+        CHECK(!table[1]&&!table[2]&&!table[3]&&table[4]);   // 4 has no copy: it keeps drawing
+        CHECK(writes.size()==2&&h.hidden()==2&&h.hides()==2);
+        // Nothing is written again while it stays hidden.
+        writes.clear();h.tick({1,2,3,9},true,api);CHECK(writes.empty());
+        // The game shows one again: hidden again.
+        table[2]=true;h.tick({1,2,3,9},true,api);
+        CHECK(!table[2]&&writes.size()==1&&h.rehides()==1);
+        // A piece that lost its copy is shown again; the one the game hid itself (3) is left alone.
+        writes.clear();h.tick({1,3},true,api);
+        CHECK(table[2]&&!table[1]&&!table[3]&&writes.size()==1&&h.hidden()==1);
+        // The body stops standing in: every piece we hid is back, the game's own hidden one (3) stays hidden.
+        writes.clear();h.tick({1,3},false,api);
+        CHECK(table[1]&&!table[3]&&writes.size()==1&&h.hidden()==0&&h.restores()==2);
+        // The cargo menu moves a piece we hid onto the double: shown again at once, while it is still a source; hidden again when back.
+        table[1]=true;h.tick({1},true,api);CHECK(!table[1]);
+        away.insert(1);writes.clear();h.tick({1},true,api);CHECK(table[1]&&writes.size()==1&&h.hidden()==0);
+        writes.clear();h.tick({1},true,api);CHECK(writes.empty()&&table[1]);   // away: not hidden while it is not his
+        away.clear();h.tick({1},true,api);CHECK(!table[1]&&h.hidden()==1);h.tick({1},false,api);CHECK(table[1]);
+        // A piece we hid that the game replaced (not readable any more) is never written.
+        h.tick({1},true,api);CHECK(!table[1]);table.erase(1);writes.clear();h.tick({1},false,api);CHECK(writes.empty()&&h.hidden()==0);
+        // One the game showed again by itself before the restore is not written.
+        table[1]=true;h.tick({1},true,api);CHECK(!table[1]);table[1]=true;writes.clear();h.tick({1},false,api);CHECK(writes.empty());
+        // A new world: nothing is touched.
+        table[1]=true;h.tick({1},true,api);writes.clear();h.forget();h.tick({},false,api);CHECK(writes.empty()&&!table[1]);
+    }
+    // ---- the own gear on the self body through Mirrors: copies under SelfGearKey follow the body, none on a Sam body
+    {
+        World w;std::map<uint64_t,gear::Site> sites;const uint64_t world=0x5000,selfBody=0x64000000;
+        gear::Mirrors set(w.api(),[&](uint64_t b)->std::optional<gear::Site>{auto it=sites.find(b);if(it==sites.end())return std::nullopt;return it->second;},
+                          []{return porterGear();},Image,[&](const std::string&){});
+        sites[selfBody]={true,{}};
+        const unsigned settle=gear::Mirror::CheckEvery*gear::Mirror::StableChecks+10;
+        for(unsigned i=0;i<settle;++i)set.tick(world,{{chargear::SelfGearKey,selfBody,std::nullopt,true,{}}});
+        CHECK(w.on(selfBody)==3&&set.made(chargear::SelfGearKey)==3);
+        CHECK(set.copyAt(chargear::SelfGearKey,"HLP_Backpack")!=0&&set.copies(chargear::SelfGearKey).size()==3&&set.helpers(chargear::SelfGearKey).size()==3);
+        // Not listed any more (the body stopped standing in): the copies come off.
+        set.tick(world,{});CHECK(w.on(selfBody)==0&&set.made()==0);
+    }
     // ---- a piece with an offset of its own from its helper (the baby in the pod) on a body with a helper of that name: the offset goes
     // to the copy as it is (live 2026-12-16 on a body with helpers of its own: the negated one put it 322 mm from the porter's), scaled by the fit
     {

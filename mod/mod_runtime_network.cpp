@@ -400,11 +400,13 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         }
         // forOthers: the other players' bodies (others_gear).
         bool forOthers=config.othersGear&&others&&otherBodies;
+        // The self body wears the player's own gear while it stands in for Sam (self view, character_gear): also when no other player's gear is wanted.
+        const bool forSelf=charGearSelfOn(*this);
         if(!anchor.entity)return;
 #ifndef MOD_MUTANT_PHOTO_HIDES
         if(photoGuard.paused())return;
 #endif
-        if(!forOthers){if(gears->size())gears->tick(anchor.entity,{});return;}   // whatever is left comes off
+        if(!forOthers&&!forSelf){if(gears->size())gears->tick(anchor.entity,{});return;}   // whatever is left comes off
         // What this porter shows (read once a second) goes to the other players, each session with a sender of its own;
         // the read also finds his backpack (tickCarry measures the cases from it). Nothing is read until a load (a game
         // event) has been over for SettleMs: right after one the porter shows gear and parts he hides seconds later (live:
@@ -414,6 +416,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         if(settled&&now-wornReadAt>=mod::activeTimers().wornReadMs){wornReadAt=now;stages.enter("gear worn",mod::nowUs());
             auto nodes=gearNodes(anchor.entity);
             ownBackpack=0;for(auto& n:nodes)if(n.parent<0&&n.vtable==sampler->base+mod::gear::BackpackVtable){ownBackpack=n.entity;break;}
+            if(forOthers){
             auto mine=mod::gear::worn(nodes,sampler->base);
             if(config.othersLooks){
                 auto readLooks=mod::looks::read(*sampler,anchor.entity);
@@ -427,7 +430,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 others->gearLooks(mod::gearlook::read(*sampler,mod::gear::wornSources(nodes,sampler->base),anchor.entity),now);
             }
             heldWorn=mine;
-            if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}
+            if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}}
         stages.enter("gear mirror",mod::nowUs());
         std::vector<mod::gear::Wearer> wearers;
         // Every other player whose body exists (key: the player's id): what that player sent, nothing until then.
@@ -436,7 +439,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
 #ifndef MOD_MUTANT_OTHERS_EVENT_GEAR
         if(!othersAway)
 #endif
-        for(auto& w:mod::others::wearers(othersShown,*otherBodies))wearers.push_back(std::move(w));
+        if(forOthers)for(auto& w:mod::others::wearers(othersShown,*otherBodies))wearers.push_back(std::move(w));
 #ifndef MOD_MUTANT_PHOTO_HIDES
         if(photoGuard.inGrace(now))for(auto key:gears->keys())if(key&&photoGuard.holding(key,now)){
             bool listed=std::any_of(wearers.begin(),wearers.end(),[key](const mod::gear::Wearer& w){return w.key==key;});
@@ -448,6 +451,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
         gears->tick(anchor.entity,wearers);
         charGearCheck(*this,now);
+        if(!forOthers)return;
         tickLooks(anchor.entity,othersAway,now);
         tickGearLooks(anchor.entity,othersAway,now);
     }

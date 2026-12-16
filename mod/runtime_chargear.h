@@ -5,6 +5,9 @@
 // mod_runtime_chargear.cpp; called from tickGear (mod_runtime_network.cpp), the carried cases (mod_runtime_presence.cpp) and
 // the character bodies' teardown (mod_runtime_characters.cpp). Game thread.
 #include "chargear.h"
+#include "cargo_stack.h"
+#include "carry_visual.h"
+#include "carry_place.h"
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -27,6 +30,13 @@ struct CharGearState {
     struct Seen {double off=0;unsigned n=0;};
     std::map<uint64_t,Seen> checked;                         // the lab check's last offset per copy
     uint64_t checkAt=0;unsigned onCharacter=0;               // players whose gear is on a character body (the last tick)
+    // The player's own gear on the self body (SelfGearKey): the pieces we hid on the porter, and what he carries (for the cases)
+    mod::chargear::SourceHider hider;
+    bool selfTold=false;uint64_t selfNotedAt=0,sourcesAt=0;std::vector<uint64_t> sources;   // the porter's own pieces that have a copy (read every 100 ms)
+    std::vector<mod::stack::Item> carryItems;                 // what the porter carries on his back (cargo_stack.h), last read
+    std::optional<std::vector<mod::carryplace::Placed>> carryPlaced;   // where each case sits against his backpack, last measured
+    bool carryKnown=false;
+    uint64_t hideUs=0,hideMaxUs=0,hideTicks=0;               // what charGearSelfHide cost while the body stood in (microseconds, summed / worst / ticks)
 };
 #ifndef _WIN32
 #pragma GCC visibility pop
@@ -34,6 +44,17 @@ struct CharGearState {
 // The wearers of gear.h Mirrors with each player's gear on the body it belongs on (chargear::gearBody) and, on a character
 // body, the places its pieces hang (chargear::anchorFor). Without character_gear the wearers are left as they are.
 void charGearWearers(Runtime&,std::vector<mod::gear::Wearer>&);
+// The own gear on the self body (selfview, 3.8): charGearSelfOn says the copies are wanted now (character_gear and self_character on,
+// the self body standing in for Sam); charGearWearers adds the self wearer; charGearSelfHide, called at the end of tickSelfView, hides
+// the porter's own pieces that have a copy and shows them again the tick the body stops standing in.
+bool charGearSelfOn(Runtime&);
+// The porter's own piece was hidden by charGearSelfHide (it still counts as his shown gear).
+bool charGearHides(Runtime&,uint64_t entity);
+void charGearSelfHide(Runtime&);
+// What the porter carries, as the carry read gave it (and where each case sits, when measured): for the cases on the self body's backpack.
+void charGearOwnCarry(Runtime&,const std::optional<mod::carry::Summary>& read,const std::optional<std::vector<mod::carryplace::Placed>>& placed);
+// The cases of the porter's own cargo on the copy of his backpack; the load of the stack with key SelfGearKey (not permitted: none).
+bool charGearSelfLoad(Runtime&,mod::stack::Load&);
 // The body a player's carried cases are drawn with: the character body while it is shown (with character_gear), else `sam`.
 uint64_t charGearBody(Runtime&,uint64_t player,uint64_t sam);
 // A character body is about to go: the gear copies on it are removed first.

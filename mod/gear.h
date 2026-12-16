@@ -125,6 +125,10 @@ struct Api {
     // earlier tick may be freed: it is checked right before each copy is made, never read through when it is not.
     std::function<bool(uint64_t source,uint64_t porter)> sourceValid;
     std::function<void(uint64_t porter)> restoreBackpack;                            // game thread, including after gear is turned off
+    // The porter's own pieces (not copies): whether one shows and is still his worn gear (nothing: not readable as a gear entity) and showing or
+    // hiding it. Only for the self view (chargear.h SourceHider): the pieces that have a copy on the self body are hidden.
+    std::function<std::optional<std::pair<bool,bool>>(uint64_t source,uint64_t porter)> sourceState;   // (shown, still his worn gear); nothing: not a gear entity
+    std::function<void(uint64_t source,uint64_t porter,bool on)> sourceShow;
 };
 // DSBackpackEntity's MsgEntityInit runs INSIDE CreateEntity: it parents itself to the local porter and overwrites
 // porter+648 (a reference to entity+20). Its prepare-for-removal later unregisters two names on Player 0, by hash.
@@ -191,6 +195,8 @@ public:
     size_t made() const;
     // The copies that exist on the body: (the porter's own piece it was made from, the copy), in plan order.
     std::vector<std::pair<uint64_t,uint64_t>> copies() const;
+    // The helpers of the pieces that have a copy on the body (a direct child of it), in plan order.
+    std::vector<std::string> helpers() const {std::vector<std::string> h;for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(made_[i].entity&&pieces_[i].parent<0)h.push_back(pieces_[i].helper);return h;}
     bool done() const {return body_&&next_>=pieces_.size();}
     // The copy made for the piece on the body at `helper` (a direct child of the body), or 0.
     uint64_t copyAt(const std::string& helper) const {
@@ -302,6 +308,9 @@ public:
     // One game-thread tick with everybody who should wear gear now. world: the porter entity, never 0.
     void tick(uint64_t world,const std::vector<Wearer>&);
     void restoreBackpack(uint64_t porter){if(api_.restoreBackpack)api_.restoreBackpack(porter);}
+    // The porter's own piece (Api::sourceState, sourceShow): nothing/no-op where the Api has none (the fake world).
+    std::optional<std::pair<bool,bool>> sourceState(uint64_t source,uint64_t porter) const {return api_.sourceState?api_.sourceState(source,porter):std::nullopt;}
+    void sourceShow(uint64_t source,uint64_t porter,bool on){if(api_.sourceShow)api_.sourceShow(source,porter,on);}
     // That key's copies removed now and its mirror dropped. world: the porter entity now (0: none); copies of another
     // world are forgotten, never touched.
     void remove(uint64_t key,uint64_t world);
@@ -318,6 +327,7 @@ public:
     const std::string& weaponAt() const {return weaponAt_;}
     Mirror* of(uint64_t key){auto it=mirrors_.find(key);return it==mirrors_.end()?nullptr:it->second.get();}
     uint64_t copyAt(uint64_t key,const std::string& helper) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->copyAt(helper);}
+    std::vector<std::string> helpers(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?std::vector<std::string>{}:it->second->helpers();}
     std::vector<std::pair<uint64_t,uint64_t>> copies(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?std::vector<std::pair<uint64_t,uint64_t>>{}:it->second->copies();}
     size_t size() const {return mirrors_.size();}
     size_t made() const {size_t n=0;for(auto& [key,m]:mirrors_)n+=m->made();return n;}   // copies that exist, all bodies

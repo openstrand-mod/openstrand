@@ -4,9 +4,12 @@
 #include "runtime_others.h"
 #include "runtime_characters.h"
 #include "runtime_chargear.h"
+#include "runtime_selfview.h"
 #include "gamelayout.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 namespace mod_runtime {
 namespace {
 CharGearState& state(Runtime& r){return r.charState->gear;}
@@ -42,7 +45,7 @@ bool pose(Runtime& r,uint64_t e,mod::gear::Node& n){
 // This porter's own piece at `helper` (a direct child, shown), posed; nothing when it does not wear one.
 std::optional<mod::gear::Node> porterPiece(Runtime& r,const std::string& helper){
     for(const auto& n:mod::gear::snapshot(*r.sampler,state(r).world))
-        if(n.parent<0&&n.helper==helper&&(n.flags&mod::gear::FlagVisible)&&n.posed)return n;
+        if(n.parent<0&&n.helper==helper&&((n.flags&mod::gear::FlagVisible)||state(r).hider.hides(n.entity))&&n.posed)return n;
     return std::nullopt;
 }
 // Where this porter's piece stands in the frame of each of its joints (nothing where a joint did not read).
@@ -52,13 +55,59 @@ std::vector<std::optional<mod::gear::Mat44>> porterLocals(Runtime& r,const mod::
     for(size_t j=0;j<joints;++j)if(auto jm=mod::chargear::jointModel(*r.sampler,state(r).world,int(j)))out[j]=mod::chargear::measured(porter,*jm,piece);
     return out;
 }
+// Where each of Sam's pieces hangs on the character body `body` that wears `key`'s gear (one answer per helper, kept).
+mod::gear::Places placesFor(Runtime& r,uint64_t body,uint64_t key){
+    Runtime* rt=&r;
+    return [rt,body,key](const std::string& helper)->std::optional<mod::gear::Place>{
+        auto& st=state(*rt);auto& known=st.anchors[body];
+        auto it=known.find(helper);
+        if(it==known.end()){
+            const auto* s=samModel(*rt);auto m=st.models.find(body);
+            if(!s||m==st.models.end())return std::nullopt;
+            auto id=st.ids.count(body)?st.ids[body]:characters::SamId;
+            auto a=mod::chargear::anchorFor(helper,*s,m->second,characters::gearFitFor(id));
+            // A helper this porter's model does not list (or lists on no joint we know): where this porter's own
+            // piece hangs now, on its nearest joint.
+            const auto* listed=s->helper(helper);
+            const std::string why=listed?" (this porter's helper is on joint "+std::to_string(listed->joint)+")":" (not among this porter's helpers)";
+            if(a.route==mod::chargear::Route::None)
+                if(auto piece=porterPiece(*rt,helper)){
+                    const auto locals=porterLocals(*rt,*piece,s->joints.size());const int j=mod::chargear::nearestJoint(locals);
+                    if(j>=0)a=mod::chargear::measuredAnchor(j,*locals[size_t(j)],*s,m->second,characters::gearFitFor(id));
+                }
+            it=known.emplace(helper,a).first;
+            if(a.route==mod::chargear::Route::None||a.route==mod::chargear::Route::Measured)rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+why+"\n").c_str());
+            rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+" -> "+mod::chargear::routeText(a.route)+(a.at.empty()?std::string():" "+a.at)+"\n").c_str());
+        }
+        const auto& a=it->second;
+        if(a.route==mod::chargear::Route::None)return std::nullopt;
+        mod::gear::Place p;p.at=a.at;if(a.route==mod::chargear::Route::Joint||a.route==mod::chargear::Route::Measured)p.local=a.local;
+        p.ownHelper=a.route==mod::chargear::Route::Own;p.scale=a.scale;
+        return p;};
+}
+}
+bool charGearSelfOn(Runtime& r){
+    return r.config.characterGear&&r.config.selfCharacter&&r.gears&&r.selfBodyOf()!=0;
 }
 void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
     worldIs(r,r.gearPorter);
     auto& g=state(r);g.onCharacter=0;
+    // The player's own gear on the self body, once the body stands in for Sam and both models read (the body's gear fit: the pick's).
+    if(charGearSelfOn(r)){
+        const uint64_t body=r.selfBodyOf();
+        const auto* sam=samModel(r);const auto* model=bodyModel(r,body);
+        if(sam&&model){
+            g.ids[body]=(*r.selfState).pick;g.keys[body]=mod::chargear::SelfGearKey;
+            mod::gear::Wearer w;w.key=mod::chargear::SelfGearKey;w.body=body;w.local=true;w.places=placesFor(r,body,w.key);
+            // Without the cases drawn on the copy of the backpack (no stack, no carry read) the porter's own backpack stays and carries them.
+            if(!r.stacks){w.worn=mod::chargear::selfWorn(mod::gear::worn(r.gearNodes(r.gearPorter),r.sampler->base),false);}
+            wearers.push_back(std::move(w));
+            ++g.onCharacter;
+            if(!g.selfTold){g.selfTold=true;r.note(("CHARGEAR own gear: the self body wears this porter's gear"+std::string(r.stacks?"":" (without the backpack: the cases cannot be drawn yet)")+"\n").c_str());}}}
     if(!characterGearOn(r))return;
     auto& bodies=*r.charState->bodies;
     for(auto& w:wearers){
+        if(w.key==mod::chargear::SelfGearKey)continue;
         const uint64_t character=r.charBodyOf(w.key);
         const bool loading=bodies.state(w.key)==mod::charbody::State::Loading;
         uint64_t body=mod::chargear::gearBody(w.body,character,loading);
@@ -69,33 +118,7 @@ void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
             if(!sam||!model)body=0;
             else{
                 ++g.onCharacter;g.ids[body]=bodies.id(w.key);g.keys[body]=w.key;
-                Runtime* rt=&r;const uint64_t key=w.key;
-                w.places=[rt,body,key](const std::string& helper)->std::optional<mod::gear::Place>{
-                    auto& st=state(*rt);auto& known=st.anchors[body];
-                    auto it=known.find(helper);
-                    if(it==known.end()){
-                        const auto* s=samModel(*rt);auto m=st.models.find(body);
-                        if(!s||m==st.models.end())return std::nullopt;
-                        auto id=st.ids.count(body)?st.ids[body]:characters::SamId;
-                        auto a=mod::chargear::anchorFor(helper,*s,m->second,characters::gearFitFor(id));
-                        // A helper this porter's model does not list (or lists on no joint we know): where this porter's own
-                        // piece hangs now, on its nearest joint.
-                        const auto* listed=s->helper(helper);
-                        const std::string why=listed?" (this porter's helper is on joint "+std::to_string(listed->joint)+")":" (not among this porter's helpers)";
-                        if(a.route==mod::chargear::Route::None)
-                            if(auto piece=porterPiece(*rt,helper)){
-                                const auto locals=porterLocals(*rt,*piece,s->joints.size());const int j=mod::chargear::nearestJoint(locals);
-                                if(j>=0)a=mod::chargear::measuredAnchor(j,*locals[size_t(j)],*s,m->second,characters::gearFitFor(id));
-                            }
-                        it=known.emplace(helper,a).first;
-                        if(a.route==mod::chargear::Route::None||a.route==mod::chargear::Route::Measured)rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+why+"\n").c_str());
-                        rt->note(("CHARGEAR player "+std::to_string(key)+" "+helper+" -> "+mod::chargear::routeText(a.route)+(a.at.empty()?std::string():" "+a.at)+"\n").c_str());
-                    }
-                    const auto& a=it->second;
-                    if(a.route==mod::chargear::Route::None)return std::nullopt;
-                    mod::gear::Place p;p.at=a.at;if(a.route==mod::chargear::Route::Joint||a.route==mod::chargear::Route::Measured)p.local=a.local;
-                    p.ownHelper=a.route==mod::chargear::Route::Own;p.scale=a.scale;
-                    return p;};
+                w.places=placesFor(r,body,w.key);
             }
         }
         w.body=body;
@@ -110,6 +133,60 @@ void charGearDetach(Runtime& r,uint64_t entity){
     if(!r.gears||!entity)return;
     r.gears->removeBody(entity,r.gearPorter);
     auto& g=state(r);g.models.erase(entity);g.anchors.erase(entity);g.ids.erase(entity);g.keys.erase(entity);g.unread.erase(entity);g.checked.clear();
+}
+bool charGearHides(Runtime& r,uint64_t entity){return state(r).hider.hides(entity);}
+void charGearSelfHide(Runtime& r){
+    if(!r.gears||!r.sampler)return;
+    auto& g=state(r);
+    const uint64_t porter=r.gearPorter;
+    if(porter!=g.world)return;
+    const bool on=charGearSelfOn(r)&&(*r.selfState).porter==porter;
+    // The porter's own pieces that have a copy on the self body: read from his gear as it stands now (the game replaces his pieces: a
+    // source kept from the plan can be a freed one), by the helpers the copies hang for, twice every ... 100 ms.
+    const uint64_t now0=mod::nowMs();
+    if(!on){g.sources.clear();g.sourcesAt=0;}
+    else if(now0-g.sourcesAt>=100){
+        g.sourcesAt=now0;g.sources.clear();
+        const auto helpers=r.gears->helpers(mod::chargear::SelfGearKey);
+        const std::set<std::string> copied(helpers.begin(),helpers.end());
+        for(const auto& p:mod::gear::plan(r.gearNodes(porter),r.sampler->base))if(p.parent<0&&p.source&&copied.count(p.helper))g.sources.push_back(p.source);}
+    const std::vector<uint64_t>& sources=g.sources;
+    // Only once the copies stand: a body with no copy yet keeps the porter's own gear drawing. The pieces with a copy go.
+    mod::chargear::SourceHider::Api api;
+    mod::gear::Mirrors* gears=r.gears.get();
+    api.state=[gears,porter](uint64_t e)->std::optional<mod::chargear::SourceHider::State>{
+        const auto s=gears->sourceState(e,porter);if(!s)return std::nullopt;return mod::chargear::SourceHider::State{s->first,s->second};};
+    api.show=[gears,porter](uint64_t e,bool shown){gears->sourceShow(e,porter,shown);};
+    const uint64_t t0=mod::nowUs();
+    const size_t before=g.hider.hidden();const unsigned rehides=g.hider.rehides(),restores=g.hider.restores();
+    g.hider.tick(sources,on&&!sources.empty(),api);
+    if(on){const uint64_t d=mod::nowUs()-t0;g.hideUs+=d;g.hideMaxUs=std::max(g.hideMaxUs,d);++g.hideTicks;}
+    const uint64_t now=mod::nowMs();
+    if((g.hider.hidden()!=before||g.hider.rehides()!=rehides||g.hider.restores()!=restores)&&now-g.selfNotedAt>=500){g.selfNotedAt=now;
+        r.note(("CHARGEAR own gear: "+std::to_string(g.hider.hidden())+" of the porter's own pieces hidden ("+std::to_string(sources.size())+" copies on the self body; hid "+std::to_string(g.hider.hides())+", again "+std::to_string(g.hider.rehides())+", shown again "+std::to_string(g.hider.restores())+"; hide step "+std::to_string(g.hideTicks?g.hideUs/g.hideTicks:0)+" us a tick, worst "+std::to_string(g.hideMaxUs)+" us over "+std::to_string(g.hideTicks)+" ticks)\n").c_str());}
+}
+void charGearOwnCarry(Runtime& r,const std::optional<mod::carry::Summary>& read,const std::optional<std::vector<mod::carryplace::Placed>>& placed){
+    auto& g=state(r);
+    g.carryItems=Runtime::backpackItems(read);g.carryKnown=read.has_value();
+    if(placed)g.carryPlaced=placed;
+}
+bool charGearSelfLoad(Runtime& r,mod::stack::Load& l){
+    auto& g=state(r);
+    l=mod::stack::Load{};l.key=mod::chargear::SelfGearKey;
+    if(!charGearSelfOn(r)||!r.stacks)return false;
+    const uint64_t pack=r.gears->copyAt(mod::chargear::SelfGearKey,"HLP_Backpack");
+    const uint64_t body=r.selfBodyOf();
+    if(!pack||!body)return true;   // no copy of the backpack yet: listed, not permitted (no cases)
+    uint64_t flags=0;const bool shown=r.sampler->read(body+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);
+    const auto pose=r.packPose(pack,body);
+    if(!shown||!pose.available||!pose.coherent)return true;
+    l.permitted=true;l.anchor=mod::puppet::transform(pose);
+    if(g.carryPlaced&&!g.carryPlaced->empty()&&g.carryPlaced->size()==g.carryItems.size()){
+        l.placed.emplace();
+        for(const auto& p:*g.carryPlaced){if(l.items.size()>=mod::stack::Stack::MaxPlaced)break;l.items.push_back({p.item,p.variant});l.placed->push_back(p.rel);}
+    }else l.items=g.carryItems;
+    if(l.placed&&l.placed->size()!=l.items.size())l.placed.reset();
+    return true;
 }
 void charGearCheck(Runtime& r,uint64_t now){
     if(!r.sampler||!r.gears||!(r.config.puppetProbe||r.config.skeletonLog))return;
