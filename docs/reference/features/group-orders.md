@@ -168,7 +168,7 @@ closes the friends' dialogs); `mod/storydialog_test.cpp` covers the dialog layer
 
 ### Finishing through the story host
 
-With `story_finish="host"`, the player authorised to publish the group's story save hands in, and the others continue
+The launcher does not offer `story_finish="host"` until this is ready: its list, the server-rule screen and the play styles have only `each` and `together`, and a `launcher.ini` that says `host` reads as `each`. The server and the mod keep the code (lab and tests can still set it). With it, the player authorised to publish the group's story save hands in, and the others continue
 from that save. Cases behave as with `"each"`, at everyone's own destination, so a friend can still finish
 independently. Completed orders cannot recreate cases from remembered tags, arrivals or case holds;
 unfinished orders keep their recovery information.

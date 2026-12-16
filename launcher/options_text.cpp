@@ -117,7 +117,7 @@ const std::vector<Option> base{
     {"","crash_seen_ms","Crash notice seen","Remembers the time of the newest game crash the launcher told you about, so the notice shows once for each crash.",W::Click,H::Me,S::Plain},
     {"","style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.",W::AsHost,H::Host,S::Plain},
     {"ShowAllBox","show_all_settings","Show every setting","Shows each group setting with what your present choice means, and on Settings the ones few players need. Off shows only the style.",W::Now,H::Me,S::Plain},
-    {"StoryFinish","story_finish","Finish story orders","Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). The host may have set this.",W::NextGame,H::Group,S::New},
+    {"StoryFinish","story_finish","Finish story orders","Finish alone, or meet at your destinations first. The host may have set this.",W::NextGame,H::Group,S::New},
     {"StoryLead","story_lead","Leading story orders","Each player starts and finishes their own story orders, or one player leads each main or sub order and the others leave it to that player and take the result. The host may have set this.",W::NextGame,H::Group,S::New},
     {"StoryEarly","story_early_finish","Finishing early","Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. The host may have set this.",W::NextGame,H::Group,S::New},
     {"","story_dialogs","Questions as dialogs","When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it. Needs Finishing early to ask.",W::NextGame,H::Me,S::New},
@@ -235,6 +235,9 @@ const std::vector<Option>& table(){
 #endif
 #ifdef MUTANT_OPTIONS_BUILT_LABELLED
             if(!std::strcmp(o.control,"GroupCarry")){o.status=Status::Unfinished;o.missing="a part that is not named here";}
+#endif
+#ifdef MUTANT_OPTIONS_FINISH_HOST
+            if(!std::strcmp(o.control,"StoryFinish"))o.what="Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start. The host may have set this.";
 #endif
 #ifdef MUTANT_OPTIONS_STORY_HOST
             if(!std::strcmp(o.control,"StoryEarly"))o.what="Handing in a story order with cases missing.";

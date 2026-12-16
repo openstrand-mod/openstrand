@@ -81,8 +81,7 @@ const std::vector<Setting>& settings() {
         std::vector<Setting> o{
             {"story_finish","Finish story orders","each",{
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
-                {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."},
-                {"host","The host hands in; their save is offered at next start","Only the story host hands in. At their next start the others may take the host's save, which replaces their place in the story; their own save is kept."}}},
+                {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."}}},
             {"joiner_cargo","Host's cargo in my game","ask",{
                 {"ask","Ask me in the game","On your first join of a shared story, a question in the game asks what to do with your copy of the host's loose cargo."},
                 {"host","Keep the host's cargo","Your game keeps its copy of the host's loose cargo."},
@@ -147,6 +146,9 @@ const std::vector<Setting>& settings() {
         const Set story=apply(Style::Story,Set{});
         for(auto& t:toggles){const bool on=valueOf(story,t.key)=="1";
             o.push_back({t.key,t.label,on?"1":"",{{"1","On",t.on},{"0","Off",t.off}}});}
+#ifdef MUTANT_ADVICE_FINISH_HOST
+        for(auto& x:o)if(x.key=="story_finish")x.values.push_back({"host","The host hands in","Only the story host hands in."});
+#endif
         return o;
     }();
     return v;

@@ -122,8 +122,7 @@ int main(int argc,char** argv){
     }
     {auto o=op::forIni("story_early_finish");check_msg(o&&o->status==op::Status::New&&o->who==op::Who::Group&&o->control==std::string("StoryEarly")&&std::string(o->what).find("The host may have set this.")!=std::string::npos&&std::string(o->what).find("F10")!=std::string::npos,"the early finish names its key and the host rule, and has no label");}
     {auto o=op::forIni("story_finish");check_msg(o&&o->status==op::Status::New&&o->who==op::Who::Group,"the finish style affects the group");
-     check_msg(o&&std::string(o->what).find("not ready yet")!=std::string::npos,"the host value says it is in development");
-     check_msg(o&&std::string(o->what).find("next start")!=std::string::npos&&std::string(o->what).find("save")!=std::string::npos,"the host finish says the host's save is offered at the next start");}
+     check_msg(o&&std::string(o->what).find("hand in")==std::string::npos&&std::string(o->what).find("not ready")==std::string::npos&&std::string(o->what).find("next start")==std::string::npos,"the hidden host hand-in is not offered in the text");}
     // Split story cargo is always on in group play (owner, 2026-12-04): it has no control, and no story choice says it needs one.
     check_msg(!op::forIni("share_story_cases")&&!op::forControl("StoryCases"),"split story cargo is not a choice");
     for(auto key:{"story_finish","story_lead","story_early_finish"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}

@@ -912,7 +912,8 @@ int main(int argc,char** argv) {
          bool written=false;for(auto& kv:launcher::groupChoicesPairs(c))written|=kv.first=="group_enemy_positions";
          require_exit_msg(!c.enemyAuthority&&!written,"the retired MULEs in the same place is read as nothing and saved no more");}
         require_exit_msg(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");
-        auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");require_exit_msg(taken.storyFinish=="host","the story choices are read (a retired key in an old launcher.ini is ignored)");
+        auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=together\n");require_exit_msg(taken.storyFinish=="together","the story choices are read (a retired key in an old launcher.ini is ignored)");
+        require_exit_msg(launcher::groupChoicesFromIni("[launcher]\nstory_finish=host\n").storyFinish=="each","a launcher.ini that says host reads as each: the hand-in is hidden until it is ready");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
         require_exit_msg(defaulted.storyFinish=="each"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&defaulted.spectate,"values that are not valid are the defaults");
         {auto w=launcher::groupChoicesFromIni("[launcher]\ncutscene_watch=anywhere\ncutscene_watch_metres=0\ncutscene_short_seconds=30\n");
@@ -934,13 +935,13 @@ int main(int argc,char** argv) {
             old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=1\ngroup_shout=0\n");require_exit_msg(old.groupSignals&&!old.groupShout,"their own key wins over the umbrella");
             old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=0\n");require_exit_msg(old.groupSignals&&old.groupRescue&&old.lostCargoNotices,"an umbrella that was off no longer matters: the features are on by default");
             // the one-time upgrade to the defaults (owner, 2026-12-04)
-            {std::string older="[launcher]\nplayer_id=12\nstory_finish=host\ngroup_enemy_positions=0\ngroup_enemy_authority=0\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_carry=1\ngroup_scan=0\ngroup_replays=0\nhost_fights=0\ncutscene_skip=all\n";
+            {std::string older="[launcher]\nplayer_id=12\nstory_finish=together\ngroup_enemy_positions=0\ngroup_enemy_authority=0\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_carry=1\ngroup_scan=0\ngroup_replays=0\nhost_fights=0\ncutscene_skip=all\n";
              auto up=launcher::advice::upgradeDefaults(older);
              std::set<std::string> on(up.turnedOn.begin(),up.turnedOn.end());
              require_exit_msg(on.count("spectate")&&on.count("group_bosses")&&on.count("quick_chat")&&on.count("group_signals")&&on.count("group_enemy_authority"),"an old ini with explicit 0s: the new features are turned on and named");
              require_exit_msg(!on.count("group_carry")&&!on.count("group_scan")&&!on.count("group_replays")&&!on.count("host_fights")&&!on.count("group_fights")&&!on.count("group_shout")&&!on.count("group_enemy_positions"),"only what changed is named, and what is in development, unfinished or retired is left (the old fight lines are not the fights box)");
              auto c=launcher::groupChoicesFromIni(up.ini);
-             require_exit_msg(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
+             require_exit_msg(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="together"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
              require_exit_msg(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
              {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\ngroup_fights=0\n");
               for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel"&&k!="status_screen"&&k!="keep_own_look")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}

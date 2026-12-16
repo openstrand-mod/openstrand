@@ -111,12 +111,16 @@ int main(){
         auto guest=ad::follow(r,none);
         for(auto& x:ad::settings())check_msg(ad::valueOf(guest,x.key)==ad::valueOf(ad::shared(x.key)?host:none,x.key),"a joiner takes what is shared and keeps what is theirs: "+r+" "+x.key);
     }
-    {   ad::Set host=ad::apply(S::Together,none);host.choices.storyBosses=false;host.choices.storyFinish="host";host.quickChat=true;
-        auto r=ad::rule(host);check_msg(r=="together+story_finish=host+group_bosses=0","the host's own changes, never quick chat: "+r);
+    {   ad::Set host=ad::apply(S::Together,none);host.choices.storyBosses=false;host.choices.storyFinish="each";host.quickChat=true;
+        auto r=ad::rule(host);check_msg(r=="together+story_finish=each+group_bosses=0","the host's own changes, never quick chat: "+r);
         check_msg(ad::ruleWords(r)=="Stay together, with the host's own changes","the words of a changed style");
         ad::Set me;me.choices.gestures=true;me.choices.routeKey=0x77;me.choices.bodyDetail=75;me.choices.cutsceneVote=45;
-        auto g=ad::follow(r,me);check_msg(g.choices.storyFinish=="host"&&!g.choices.storyBosses&&g.choices.storyEarly=="all"&&g.choices.gestures&&!g.quickChat,"a joiner follows");
+        auto g=ad::follow(r,me);check_msg(g.choices.storyFinish=="each"&&!g.choices.storyBosses&&g.choices.storyEarly=="all"&&g.choices.gestures&&!g.quickChat,"a joiner follows");
         check_msg(g.choices.routeKey==0x77&&g.choices.bodyDetail==75&&g.choices.cutsceneVote==45,"keys, distances and seconds stay the joiner's");}
+    {   // the host's hand-in is hidden until ready: not a listed value, and a rule that names it changes nothing
+        auto x=ad::setting("story_finish");bool listed=false;for(auto& v:x->values)listed=listed||v.value=="host";
+        check_msg(x&&x->values.size()==2&&!listed,"Finish story orders lists only each and together");
+        auto g=ad::follow("together+story_finish=host",none);check_msg(g.choices.storyFinish=="together","a rule that names the hidden host hand-in is not followed: the style's own value stays");}
     for(auto bad:{"","players","Story","nonsense+group_bosses=1","+group_bosses=1"}){ad::Set me;me.choices.storyBosses=false;auto g=ad::follow(bad,me);check_msg(ad::styleOf(g)==ad::styleOf(me)&&!g.choices.storyBosses&&ad::ruleWords(bad).empty(),std::string("not a rule: nothing changes: ")+bad);}
     {auto g=ad::follow("story+test_mode=1+quick_chat=1+group_bosses=yes+future_thing=1+group_bosses",none);check_msg(!g.quickChat&&g.choices.storyBosses&&g.choices.storyEarly=="ask","only known shared settings with known values");}
     {   // the longest rule: every mix of shared settings fits what the server takes

@@ -180,7 +180,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`story_finish`**: `players` uses each player's own finish style; `each` keeps independent
   finishing; `together` waits for everyone with that order under way at their own destinations, then tells each player to
   hand in. Alone, or after the others leave, each player can finish independently.
-  The game's own confirm remains available, including an early Min 1 finish. `host` hands in as `each` does;
+  The game's own confirm remains available, including an early Min 1 finish. `host` is not offered by the launcher until it is ready (lab and tests only); it hands in as `each` does;
   after the host finishes, friends are offered the covered save at their next start. Taking it keeps their present saves in history;
   independent finishing stays available. See [Host continuation](../reference/features/group-orders.md#finishing-through-the-story-host).
 - **`story_lead`**: Whether one player leads each main or sub story order ([order gate](../reference/features/order-gate.md)).

@@ -13,7 +13,7 @@ std::string groupFeaturesConfig(const Session&);
 // each is on, or at the mod's own default, until the player changes it; only the modes in development and the unfinished are off. A choice that needs a part of group play the
 // session does not have (other players drawn, the server's notice token) is left out of the config, never refused.
 struct GroupChoices {
-    std::string storyFinish="each";             // story_finish: each | together | host
+    std::string storyFinish="each";             // story_finish: each | together (host is hidden until ready; the launcher never offers or reads it)
     std::string storyEarly="allow";           // story_early_finish: allow | ask | all
     std::string storyLead="each";             // story_lead: each | one (nobody is refused, or one player leads each story order: the order gate)
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host

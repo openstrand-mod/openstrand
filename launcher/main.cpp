@@ -2470,7 +2470,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==GamePath&&event==EN_CHANGE){gameFolder=text(child(GamePath));saveSettings();}
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
-            if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==2?"host":n==1?"together":"each";saveSettings();render();}
+            if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==1?"together":"each";saveSettings();render();}
             if(id==MyCharacter&&event==CBN_SELCHANGE){   // a heading or a grey row is not taken: the choice stays and the note says why
                 auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);
                 if(i>=0&&size_t(i)<characterRows.size()&&!characterRows[size_t(i)].heading&&characterRows[size_t(i)].usable){groupChoices.myCharacter=characterRows[size_t(i)].key;characterWhy.clear();saveSettings();}

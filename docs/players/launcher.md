@@ -273,7 +273,7 @@ already uses is named under the key lists.
 
 | Choice | What it does | Who | Label |
 |---|---|---|---|
-| **Finish story orders** | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). The host may have set this. | everyone | New — please test |
+| **Finish story orders** | Finish alone, or meet at your destinations first. The host may have set this. | everyone | New — please test |
 | **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. The host may have set this. | everyone | New — please test |
 | **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | New — please test |
 | **Waiting for votes** | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | everyone | New — please test |

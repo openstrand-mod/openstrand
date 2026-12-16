@@ -46,6 +46,8 @@ int main(int argc,char** argv) {
             std::regex quoted("\"(\\w+)\"");
             for(auto v=std::sregex_iterator(args.begin(),args.end(),quoted);v!=std::sregex_iterator();++v)server.push_back((*v)[1]);
             std::vector<std::string> ours;for(auto& c:r->choices)ours.push_back(c.value);
+            // The server still accepts story_finish=host (lab, tests); the launcher hides it until the host hand-in is ready.
+            if(key=="story_finish"){CHECK(!server.empty()&&server.back()=="host");server.pop_back();}
             if(server!=ours)SAY("'%s': the server allows a different set of values",key.c_str());
         } else {
             CHECK(r->kind==Kind::Number);
@@ -93,6 +95,7 @@ int main(int argc,char** argv) {
         auto r=find(key);CHECK(r&&r->group==Group::Story&&std::string(r->what).find("Story cargo: ")==0&&std::string(r->what).size()>40);
         CHECK(valueWords(key,"players").find("own")!=std::string::npos);
     }
+    CHECK(!allowed("story_finish","host")&&allowed("story_finish","together")&&allowed("story_finish","each")&&std::string(find("story_finish")->what).find("hand in")==std::string::npos);   // the host's hand-in is not offered to a player running a server
     {auto r=find("story_lead");CHECK(r&&r->group==Group::Story&&std::string(r->what).find("Whether one player leads")==0);
      CHECK(valueWords("story_lead","players").find("own")!=std::string::npos&&valueWords("story_lead","each").find("nobody is refused")!=std::string::npos&&valueWords("story_lead","one").find("leads")!=std::string::npos);}
     {auto r=find("cutscene_skip");CHECK(r&&r->group==Group::Story&&std::string(r->what).find("same cutscene")!=std::string::npos);}

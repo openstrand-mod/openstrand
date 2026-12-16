@@ -30,7 +30,7 @@ The owner's answers (2026-12-16):
 | Offer my fights + Join offered fights | Merge into one box. Done: see Removed and merged. |
 | Waiting for votes (`cutscene_vote_seconds`), Players in a cutscene together (`cutscene_window_seconds`) | Keep in the launcher: timing knobs with tested defaults. |
 | Shouts (`group_shout`) and Signals of players near (`group_signals`) | Keep separate: shouts are the voiced half of a call that signals already report, and a player may want silent signals. |
-| Finish story orders: "the host hands in" (`story_finish=host`) | Under review: it is not ready (the text says so) and close to the Shared story start from the host's save. Nothing changed here. |
+| Finish story orders: "the host hands in" (`story_finish=host`) | Owner chose (2026-12-16): hide it now, build it properly later. Done: see Hidden until ready. |
 
 ## Kept
 
@@ -63,7 +63,13 @@ The owner's answers (2026-12-16):
 | Updates (`update_check`, `update_prereleases`, `update_skipped`) | on / off | The About page | KEEP |
 | Bookkeeping keys (`group_secret`, `player_id`, `defaults_version`, `crash_seen_ms`, `style_was_set`, `update_last`, `max_log_mb`, `challenge`, `queued_job*`) | | No control; the launcher's memory | KEEP |
 
-## Where this work stopped (2026-12-16, done except the host hands-in review)
+## Hidden until ready
+
+| Option | Why | What stays |
+|---|---|---|
+| Finish story orders: "the host hands in" (`story_finish=host`) | Guests only adopt the host's finished save at their next game start, and the launcher-to-launcher transfer never ran live. It will be built as its own project (guests moved onto the host's finished save in the session). | The mod, world server and launcher code behind it (storyfinish, finishflow, hostfinish, the server's `story_finish=host` rule). The launcher's list, the server-rule screen and the play-style rules no longer offer it, and a `launcher.ini` that says `story_finish=host` reads as the default `each`. Feature row `story-host-continuation` stays In development. |
+
+## Where this work stopped (2026-12-16, done)
 
 Done: the audit above; the three removals and merges and the F9 text, each with its tests; the launcher's core, option-text,
 advice, settings and ids checks and every launcher mutant stage (core, group), `launcher-group-test`, the mod's unit and
@@ -78,4 +84,4 @@ written `false` is only ever needed for `group_bosses` itself), so the launcher'
 The fights merge: the launcher tests (core, option text, advice, ids, settings, group socket test) and the core and group mutant
 stages, with `CHOICES_FIGHTS_ONE_KEY` (the box writes only one of the two mod keys), pass.
 
-Left: the review of "the host hands in" (`story_finish=host`).
+The host hands-in review: hidden, see Hidden until ready (tests: option text, advice, owner rules and core, with the mutants `OPTIONS_FINISH_HOST`, `ADVICE_FINISH_HOST`, `OWNERRULES_FINISH_HOST` and `CHOICES_FINISH_HOST_READ`).

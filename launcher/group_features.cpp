@@ -136,7 +136,10 @@ std::string keyNote(const GroupChoices& c) {
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
+    // "host" is hidden until the host-finish flow is ready: a launcher.ini that says it reads as the default each
+#ifdef MUTANT_CHOICES_FINISH_HOST_READ
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
+#endif
     if(strand::iniGet(ini,"launcher","story_lead")=="one")c.storyLead="one";
     {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
     auto skip=strand::iniGet(ini,"launcher","cutscene_skip");
