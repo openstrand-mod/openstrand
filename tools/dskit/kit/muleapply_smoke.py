@@ -363,8 +363,11 @@ def stage_setup():
         return role(wm[0], a['uuid']) == 'mine' and role(wm[1], a['uuid']) == 'puppet'
     got = until(roles, 60, 3)
     OBS['worldmules'] = {'s0': wm.get(0), 's1': wm.get(1)}
-    live.require('s1_follows_the_mule_s0_runs_it', bool(got))
-    if S['gate'] == 'on':
+    if 'gate' in S['stages'] or 'corpse' in S['stages']:
+        live.require('s1_follows_the_mule_s0_runs_it', bool(got))
+    else:   # the post stage alone needs no anchor role: it moves s1 away until its game runs no MULE (live eg1post: a camp fight)
+        live.optional('s1_follows_the_mule_s0_runs_it', bool(got))
+    if S['gate'] == 'on' and got:
         b = {}
         def held():
             b[1] = baggage_now(1)
