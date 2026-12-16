@@ -10,6 +10,8 @@
 #include "pickuptarget.h"
 #include "worldgen.h"
 #include "worldpost.h"
+#include "worldlab.h"
+#include "codepins.h"
 #include <chrono>
 
 namespace mod_runtime {
@@ -63,9 +65,16 @@ namespace mod_runtime {
     // the item again).
     void Runtime::worldCargoMark(std::vector<mod::cargo::Record>& records,bool full){
         const auto mules=mod::mulecargo::read(*sampler,censusNow().mules(*sampler));
-        cases->muleCargoTracker.annotate(records,mules,[this](const mod::enemies::Mule& m){
+        const auto runsHere=[this](const mod::enemies::Mule& m){
             const auto key=mod::worldmules::worldKey(m.uuid);const auto* owner=trapAuth.find(key);
-            return !owner||owner->player==config.playerId;});
+            return !owner||owner->player==config.playerId;};
+        cases->muleCargoTracker.annotate(records,mules,runsHere);
+        cases->mulesRun.clear();
+        for(auto& m:mules)if(runsHere(m.actor)&&mod::enemies::condition(m.actor.state,m.actor.flags)==mod::enemies::Up)cases->mulesRun.push_back({mod::mulecargo::uuid(m.actor.uuid),m.actor.position});
+        // The MULE posts here: a MULE delivers into the private slot (19, live ms3), the one named for a case taken home.
+        if(const uint64_t now=mod::nowMs();!cases->mulePostsAt||now-cases->mulePostsAt>=10000){cases->mulePostsAt=now;cases->mulePosts.clear();
+            cases->mulePostPoints=mod::worldpost::points(*sampler);
+            for(auto& p:cases->mulePostPoints)cases->mulePosts.push_back({"post-"+std::to_string(p.construction)+"-"+std::to_string(unsigned(mod::worldpost::SlotPrivate)),p.at});}
         // A record in a MULE post is named by the post's construction and slot, not its local carrier id (worldpost.h).
         // This is needed for stolen ledger cases whatever `share_world_cargo` says, so it runs before the gate.
         {std::string why;mod::worldpost::annotate(*sampler,records,&why);
@@ -206,6 +215,26 @@ namespace mod_runtime {
                 if(handle!=slot||!item||head[mod::game::DSBaggage2::Where]!=mod::cargo::InWorld)return false;
                 mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+mod::game::DSBaggage2::Rotation,36);
                 cargoPlace(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index,t);return true;};
+            // Into a MULE post with the game's own calls (worldpost::place): the remove and add of `wcargo take`, bound only when their
+            // first bytes are the pinned image's.
+            cases->caseIntoPost=[this](uint32_t index,uint64_t handle,const std::string& carrier)->std::string{
+#ifdef _WIN32
+                uint32_t construction=0;uint8_t kind=0;if(!mod::worldpost::parse(carrier,construction,kind))return "not a post";
+                static constexpr uint8_t removeHead[16]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x74,0x24,0x48,0x48,0x8d,0x99,0xa0,0x00},
+                    addHead[16]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x4d};
+                if(!mod::codepins::differs(*sampler,"carrier remove",mod::worldlab::RemoveRva,removeHead,16).empty()||!mod::codepins::differs(*sampler,"carrier add",mod::worldlab::AddRva,addHead,16).empty())
+                    return "the game's carrier calls differ from the pinned image";
+                const mod::worldpost::Point* post=nullptr;for(auto& p:cases->mulePostPoints)if(p.construction==construction)post=&p;
+                if(!post)return "that post does not stand here";
+                uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return "the cargo manager is not readable";
+                const mod::ImageBase base=sampler->base;mod::worldpost::Calls calls;
+                calls.remove=[base](uint64_t c,uint64_t record,uint8_t k){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+mod::worldlab::RemoveRva)(c,record,k,1,0);};
+                calls.add=[base](uint64_t c,uint8_t k,uint64_t record){return reinterpret_cast<uint8_t(*)(uint64_t,uint32_t,uint64_t,int32_t,uint8_t)>(base+mod::worldlab::AddRva)(c,k,record,1,1)!=0;};
+                return mod::worldpost::place(*sampler,manager,index,handle,*post,kind,calls);
+#else
+                (void)index;(void)handle;(void)carrier;return "the post's calls need the game";
+#endif
+            };
             cases->caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
                 needOrderCaseCreate();if(!orderCaseCreate)return false;
                 mod::orderload::Case c;c.tag.mission=a.mission;c.tag.unit=uint8_t(a.unit);c.tag.type=a.type;c.tag.flags=a.flags;c.tag.item=a.item;
@@ -358,6 +387,9 @@ namespace mod_runtime {
         {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
          if(line!=cases->caseMissionsNoted){cases->caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
         in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;in.loads=cases->caseLoads;
+        in.mules=cases->mulesRun;for(auto& m:in.mules)m.at=swapAxes(m.at);
+        in.posts=cases->mulePosts;for(auto& p:in.posts)p.at=swapAxes(p.at);
+        for(const auto& o:othersShown){const auto& q=o.render.state.position;if(o.connected&&std::isfinite(q[0])&&std::isfinite(q[1])&&std::isfinite(q[2]))in.others.push_back(q);}
 #ifndef MOD_FAKE_NETWORK
 #endif
 #ifdef MOD_FAKE_NETWORK
@@ -392,7 +424,7 @@ namespace mod_runtime {
                 if(a.unit>=0){if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES create "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}}
                 else cases->caseMake(a.hash,at);
                 ++caseCount.created;
-                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (their feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
+                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (their feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<(a.post.empty()?"":" (lies at the MULE post "+a.post+", where a MULE delivered it)")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
 #ifndef MOD_FAKE_NETWORK
                 // The story view can be one tick behind a hand-in. Re-read before a case is made.
@@ -408,6 +440,9 @@ namespace mod_runtime {
 #endif
                 ++caseCount.arrived;
                 o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
+            case Action::IntoPost:{
+                const std::string why=cases->caseIntoPost?cases->caseIntoPost(a.index,a.slot,a.post):std::string("no post calls here");
+                o<<"CASES into post "<<a.id<<" record "<<a.index<<" "<<a.post<<": "<<(why.empty()?std::string("in the post"):"left where it is ("+why+")")<<"\n";note(o.str().c_str());break;}
             case Action::AddToPorter:
                 cases->caseAdd(a.hash);++caseCount.added;cases->caseGives.push_back({a.id,a.hash,now});
                 o<<"CASES add "<<a.id<<" item "<<a.hash<<" to their load\n";note(o.str().c_str());break;

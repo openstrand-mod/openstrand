@@ -659,6 +659,45 @@ static void muleNoLongRange(){
     CHECK(l.say("bob",up).status==200);auto shelf=l.step(post,"put");shelf.set("where","shelf");shelf.set("carrier","9");shelf.set("x",330);shelf.set("y",0);shelf.set("z",0);shelf.set("area",1);
     CHECK(l.say("bob",shelf).status==200&&l.s.find(post)->where=="shelf"&&l.s.find(post)->holder=="bob");   // delivery to a post, carrier 9
 }
+// A MULE post is a place of the world, not a porter's storage: the MULE's authority lands a stolen case there (where post, no holder,
+// the post's construction and slot as carrier), every game near it reads it, and whoever stands at the post takes it.
+static void mulePost(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    Lab l;auto id=l.make("ann",1,"ground",100);l.places["bob"].x=240;
+    auto put=[&](const std::string& me,const std::string& where,const std::string& carrier,double x){auto d=l.step(id,"put");d.set("where",where);d.set("carrier",carrier);d.set("x",x);d.set("y",0);d.set("z",0);d.set("area",1);return l.say(me,d);};
+    CHECK(put("bob","mule",uuid,200).status==200&&l.s.find(id)->custodian=="bob");
+    CHECK(put("bob","post","9",330).status==400&&put("bob","post","post-562",330).status==400&&put("bob","post","post-x-19",330).status==400);
+    l.places["bob"].x=1000;   // bob walked on: the landing is checked against where the MULE was (its camp), not against him
+    CHECK(put("bob","post","post-562-19",600).status==403&&l.s.find(id)->where=="mule");   // 400 m from the MULE's last place
+    l.places["ann"].x=-100;CHECK(put("ann","post","post-562-19",330).status==403&&l.s.find(id)->where=="mule");   // not the custodian, 300 m from the MULE
+    l.places["ann"].x=0;
+    l.places["cee"].x=120;   // the game that runs the camp after a hand-over: near the MULE, may report its delivery, not a far one
+    CHECK(put("cee","post","post-562-19",600).status==403&&put("cee","ground","",200).status==403&&l.s.find(id)->where=="mule");
+    l.places["cee"].x=460;CHECK(put("cee","post","post-562-19",455).status==403&&l.s.find(id)->where=="mule");   // at that post, 260 m from the MULE
+    l.places["cee"].x=6;
+    CHECK(put("bob","post","post-562-19",330).status==200);
+    auto c=l.s.find(id);CHECK(c->where=="post"&&c->holder.empty()&&c->carrier=="post-562-19"&&c->at.x==330&&c->custodian=="bob");
+    for(auto who:{"ann","cee"})CHECK(has(l.feed(who).get("cases"),id));   // every game near it reads it, whoever reported it
+    {   cases::Store loaded;loaded.load(l.s.save());CHECK(loaded.find(id)&&loaded.find(id)->where=="post"&&loaded.find(id)->carrier=="post-562-19");
+        auto file=l.s.save();auto records=Value::array();for(auto e:file.get("records").items()){if(e.get("id").string()==id)e.set("carrier","locker");records.push(e);}file.set("records",records);
+        bool threw=false;try{cases::Store bad;bad.load(file);}catch(const std::exception&){threw=true;}CHECK(threw);}   // a post holds by its post id only
+    CHECK(l.move("cee",id,"take").status==403&&l.s.find(id)->where=="post");   // cee stands 324 m from it
+    l.places["cee"].x=320;auto taken=l.move("cee",id,"take");
+    CHECK(taken.status==200&&l.s.find(id)->where=="porter"&&l.s.find(id)->holder=="cee"&&l.s.find(id)->carrier.empty()&&l.s.find(id)->custodian.empty());
+    CHECK(l.move("ann",id,"take").status==403&&l.s.find(id)->holder=="cee");   // one take: the next one finds it on cee's back
+    // Only a MULE fills a post: a porter's own case never goes there, and a landing is within reach of the porter who reports it.
+    auto own=l.make("ann",2,"porter");auto d=l.step(own,"put");d.set("where","post");d.set("carrier","post-562-19");d.set("x",0);d.set("y",0);d.set("z",0);d.set("area",1);
+    CHECK(l.say("ann",d).status==403&&l.s.find(own)->where=="porter");
+    auto lying=l.make("ann",3,"ground",100);auto far=l.step(lying,"put");far.set("where","post");far.set("carrier","post-562-19");far.set("x",330);far.set("y",0);far.set("z",0);far.set("area",1);
+    CHECK(l.say("ann",far).status==403&&l.s.find(lying)->where=="ground");   // gathered and delivered between two reads, but 330 m from ann
+    far.set("x",140);CHECK(l.say("ann",far).status==200&&l.s.find(lying)->where=="post"&&l.s.find(lying)->custodian=="ann");
+    auto back=l.step(lying,"put");back.set("where","mule");back.set("carrier",uuid);back.set("x",140);back.set("y",0);back.set("z",0);back.set("area",1);
+    CHECK(l.say("cee",back).status==403&&l.s.find(lying)->where=="post");   // cee is neither its custodian nor near it
+    CHECK(l.say("ann",back).status==200&&l.s.find(lying)->where=="mule");    // a MULE takes it out of the post again
+    // The camp changed hands: cee's game runs the MULE now, its porter 200 m from it, and reports the delivery ann's MULE never made.
+    l.places["cee"].x=340;auto home=l.step(lying,"put");home.set("where","post");home.set("carrier","post-561-19");home.set("x",300);home.set("y",0);home.set("z",0);home.set("area",1);
+    CHECK(l.say("cee",home).status==200&&l.s.find(lying)->where=="post"&&l.s.find(lying)->custodian=="cee"&&l.s.find(lying)->carrier=="post-561-19");
+}
 static std::string hex32(size_t n){char b[40];std::snprintf(b,sizeof b,"%032zx",n);return b;}
 // Flood bounds: per-claimer cap, MULE counters, retired ids, and a done set of its own so story units are never pushed out.
 static void floodBounds(){
@@ -717,4 +756,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

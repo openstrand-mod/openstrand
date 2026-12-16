@@ -5,6 +5,7 @@
 // fake world's load stay in runtime.h, where the rules are (above caseCore).
 #include "runtime.h"
 #include "worldgen.h"
+#include "worldpost.h"
 #include "voidoutlost_rules.h"
 
 namespace mod_runtime {
@@ -36,6 +37,11 @@ struct Runtime::CaseState {
     std::set<std::string> worldCargoSet,worldCargoSnapshot;bool worldCargoSnapshotPending=false;std::filesystem::path worldCargoCache;std::string worldCargoScope;bool worldCargoOn=true;uint64_t worldCargoDenied=0;
     std::function<bool(uint32_t,uint64_t,const mod::worldcargo::Guid&)> caseTag;
     mod::mulecargo::Tracker muleCargoTracker;
+    // Where a MULE that kept a stolen case too long takes it (caseledger.h Tick::mules, Tick::posts; game axes): the MULEs this game
+    // runs, read with the records; the MULE posts standing here, read again every PostsEveryMs.
+    std::function<std::string(uint32_t,uint64_t,const std::string&)> caseIntoPost;   // record index, slot handle, post-C-S: "" when it is in that post, else why not
+    std::vector<mod::caseledger::Tick::MuleAt> mulesRun;std::vector<mod::caseledger::Tick::PostAt> mulePosts;uint64_t mulePostsAt=0;
+    std::vector<mod::worldpost::Point> mulePostPoints;
     mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
     mod::voidoutlost::Watch voidLost;uint64_t voidLostAt=0;uint64_t voidLostLoads=0;std::array<double,3> caseCarriedAt{};   // new local craters (voidoutlost_rules.h); the porter's place (game axes) when the cases were last read on his back
