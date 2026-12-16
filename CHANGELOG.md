@@ -6,8 +6,9 @@ verification status is in [STATUS.md](STATUS.md).
 ## v0.4.1 (2026-12-16, alpha)
 
 Fixes for problems two testers hit on v0.4.0 when one hosted and the other joined, the rest of character choice
-(gear, looks and seeing yourself as your character), and seven features that write into the game (story, subtitles, MULEs,
-corpses, cargo, war shells), now proven live and on. The fixes were checked with game-free tests and the regular live regressions, not yet in a tester's game.
+(gear, looks and seeing yourself as your character), and seven features that write into the game (story, subtitles,
+MULEs, corpses, cargo, war shells), now proven live and on. The fixes were checked with game-free tests and the
+regular live regressions, not yet in a tester's game.
 
 ### New
 
@@ -23,7 +24,8 @@ corpses, cargo, war shells), now proven live and on. The fixes were checked with
   a character other than Sam picked, your own Sam is drawn as that character too, wearing Sam's gear. You see plain
   Sam in the private room, while your clothes change, in loads, cutscenes and a game over, with a short pause before
   the character comes back. If the body ever pushes Sam it is taken away and you stay Sam. The cargo menu still shows
-  Sam. Seen live walking and running; the private room, cutscenes and vehicles were checked with game-free tests.
+  Sam. Seen live walking, running, riding a bike, in the private room (from the terminal, with its cutscene and load)
+  and with the camera against a wall (the body steps aside so you never look out through its head).
 - **Story facts are set in your game** (`story_facts_apply`, now on with `story_facts`): a story fact a friend's game
   changes is set once in yours with the game's own setter. A checkpoint made afterwards keeps it and loads cleanly
   with the writes switched off. Facts the game itself does not save are not kept, as in the game.
