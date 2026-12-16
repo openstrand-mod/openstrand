@@ -59,3 +59,16 @@ put-aside cargo (`joiner_restore_key`), and the warning says so.
 | Keys: route (`route_record_key`), hand-over (`handover_key`), Strandbox (`strandbox_key`), job board (`job_board_key`), shove (`hostile_key`) | K / H / F6 / off / off | Keys of features that exist | KEEP: no key belongs to a removed feature |
 | Updates (`update_check`, `update_prereleases`, `update_skipped`) | on / off | The About page | KEEP |
 | Bookkeeping keys (`group_secret`, `player_id`, `defaults_version`, `crash_seen_ms`, `style_was_set`, `update_last`, `max_log_mb`, `challenge`, `queued_job*`) | | No control; the launcher's memory | KEEP |
+
+## Where this work stopped (2026-12-16, paused by the owner)
+
+Done: the audit above; the three removals and merges and the F9 text, each with its tests; the launcher's core, option-text,
+advice, settings and ids checks, the core launcher mutants up to the known failure below, the mod's unit and status-screen
+tests, `make status-check`, the mod's mutant and layout audits, the Windows mod and launcher builds; the Settings and Group
+settings pages photographed (no game) with the shared Show every setting box; `launchergroup` passed live on this build.
+
+Left: the launcher's group-stage mutants and `launcher-group-test` (not run after the core stage stopped). The core stage
+stops at `CHOICES_HUMAN_BOSSES`, which survives on the base commit too (the mod now turns the human bosses on with
+`group_bosses`, so dropping the launcher's explicit `group_boss_higgs`/`group_boss_cliff` changes nothing it can see): not
+caused by this branch; it needs its own fix (drop the redundant writes and the mutant, or test the written text). The owner
+decisions above are open.
