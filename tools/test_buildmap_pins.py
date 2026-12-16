@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Game-free tests for buildmap.py's pin resolution (--check): a pin whose RVA is a named constant (plain, namespace- or
+struct-qualified, through a namespace alias, enum, #define, arithmetic, defined in an included header) gets its value;
+what cannot be resolved (unknown, ambiguous) is None, never silently dropped; and every pin of the real mod/ resolves,
+except the one whose RVA is a runtime value (a struct member)."""
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT/'tools'))
+sys.path.insert(0, str(ROOT/'mod'))
+import buildmap  # noqa: E402
+from layout_audit import strip  # noqa: E402
+
+H = '''#pragma once
+namespace mod::a {
+constexpr uint64_t Fn=0x100,Other=Fn+0x10,Dup=0x1;
+namespace Sub {constexpr uint64_t Deep=0x200;}
+struct S {static constexpr uint64_t Slot=0x300;};
+enum E {Alpha=0x40,Beta};
+}
+namespace mod::b {constexpr uint64_t Dup=0x2;}
+#define MACRO_RVA 0x500
+'''
+C = '''#include "h.h"
+namespace A=mod::a::Sub;
+namespace mod::a {
+namespace {constexpr uint64_t Local=0x600,Fn2=Fn*2;}
+const codepins::Table t={{"x",Fn,{0x48,-1}},{"y",Sub::Deep,{0x1}},{"z",Fn+5,{0x2}},{"w",A::Deep,{0x3}},{"v",Missing,{0x4}},{"u",Dup,{0x5}}};
+}
+'''
+
+
+class Pins(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory()
+        r = Path(self.t.name)
+        (r/'h.h').write_text(H)
+        (r/'c.cpp').write_text(C)
+        self.c = buildmap.constants(r, strip)
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def val(self, ex, f='c.cpp'):
+        return buildmap.resolve(ex, f, *self.c)
+
+    def test_forms(self):
+        for ex, v in [('0x10', 0x10), ('Fn', 0x100), ('Other', 0x110), ('Fn+5', 0x105), ('Sub::Deep', 0x200), ('mod::a::Sub::Deep', 0x200),
+                      ('S::Slot', 0x300), ('Alpha', 0x40), ('Beta', None), ('MACRO_RVA', 0x500), ('A::Deep', 0x200), ('Local', 0x600),
+                      ('Fn2', 0x200), ('(Fn+0x10)*2', 0x220), ('Fn|1', 0x101), ('Fn<<4', 0x1000), ('0x10ULL', 0x10)]:
+            self.assertEqual(self.val(ex), v, ex)
+
+    def test_unresolved(self):
+        for ex in ('Missing', 'Fn+Missing', 'Fn-0x1000', 'foo()', 'Fn+', 'Sub::Nope'):
+            self.assertIsNone(self.val(ex), ex)
+
+    def test_ambiguous_name_is_settled_by_scope_or_left_unresolved(self):
+        self.assertEqual(self.val('Dup'), 0x1)         # c.cpp opens mod::a only
+        self.assertIsNone(self.val('Dup', 'h.h'))      # h.h opens mod::a and mod::b
+
+    def test_pin_regex_takes_names_not_tables_of_other_things(self):
+        got = [m.group(2) for m in buildmap._PIN.finditer(C)]
+        self.assertEqual(got, ['Fn', 'Sub::Deep', 'Fn+5', 'A::Deep', 'Missing', 'Dup'])
+        self.assertEqual(buildmap._PIN.findall('{"s1",false,{}} {"a",0x10,{0x1,-1}}')[0][1], '0x10')
+        self.assertEqual(len(buildmap._PIN.findall('{"s1",false,{}} {"a",0x10,{0x1,-1}}')), 1)
+
+    def test_real_mod_pins_all_resolve(self):
+        root = ROOT/'mod'
+        c = buildmap.constants(root, strip)
+        n, bad = 0, []
+        for f in sorted(root.glob('*.[ch]*')):
+            if '_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py':
+                continue
+            for m in buildmap._PIN.finditer(f.read_text(errors='replace')):
+                n += 1
+                if buildmap.resolve(m.group(2), f.name, *c) is None:
+                    bad.append(m.group(2))
+        self.assertEqual(bad, ['sites.framePattern'])
+        self.assertGreater(n, 400)
+        self.assertEqual(buildmap.resolve('BossCalls::Teleport', 'bossmirror.cpp', *c), 0x22f8d90)
+        self.assertEqual(buildmap.resolve('G::FadeOut', 'movefade.cpp', *c), 0x30549a0)
+        self.assertEqual(buildmap.resolve('SuccessOther+5', 'delivery.cpp', *c), 0x33b8c80 + 5)
+
+
+if __name__ == '__main__':
+    unittest.main()
