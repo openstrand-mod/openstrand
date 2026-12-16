@@ -420,6 +420,7 @@ dskit trio snapshot NAME [--slot N] [--note TEXT]
 | `missions.py` | Orders with their state |
 | `storyplay.py TAG VERB` | Drives a running trio through orders in all three games: terminals, pick-ups, hand-ins, recycling, fabricating, catchers ([docs/story.md](docs/story.md#story-playthrough-driver)) |
 | `chartour.py TAG [--keys a,b] [--from KEY] [--dwell S] [--shots] [--front D[,SIDE]]` | The character tour of stage 6 ([docs/design/character-choice.md](../../docs/design/character-choice.md)): on a warm pair, spawns every body of `common/characters.cpp` in turn on slot 0 (`puppet.character`, needs `puppet_probe`), records spawn time, validation, joints, layout, handlers, physics, memory, latch ratio and poses, clears with `sam`, stops at the first dead game; JSON and markdown record in the notes folder |
+| `charlook.py TAG KEY [--front D[,SIDE]] [--turn DEG] [--pose NAME=LINE;LINE..].. [--keep]` | One character body up close: forces KEY on slot 0, puts slot 1 in front of slot 0's camera, and per pose (a pad script run on slot 1) reads the body's joints with `charjoints.py` (native, read-only: each joint's model-space position and axes by name), photographs it (`charlook-KEY-POSE`) and records where the hands stand against the chest; back to Sam unless `--keep` |
 | `walkin.py`, `gazerbody.py`, `camyaw.py` | On-foot walk into a circle, a gazer throw, the camera's heading; they import `storyplay.py` |
 
 `storydrive.py` prints JSON per verb and exits 0 (done), 1 (failed or timed out), 2 (usage), 3 (the game crashed, exited
