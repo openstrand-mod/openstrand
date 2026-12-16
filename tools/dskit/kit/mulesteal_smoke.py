@@ -328,7 +328,7 @@ def settings(env=os.environ):
                 near=seconds(env, 'MULESTEAL_NEAR_M', 35), calm=seconds(env, 'MULESTEAL_CALM_S', 240), alert=seconds(env, 'MULESTEAL_ALERT_S', 300),
                 near_s=seconds(env, 'MULESTEAL_NEAR_S', 180), carried_s=seconds(env, 'MULESTEAL_CARRIED_S', 60),
                 deliver=seconds(env, 'MULESTEAL_DELIVER_S', 900), retreat=seconds(env, 'MULESTEAL_RETREAT_M', 0), trail=seconds(env, 'MULESTEAL_TRAIL_S', 15),
-                launcher_keys=env.get('MULESTEAL_LAUNCHER_KEYS') == '1', gate=env.get('MULESTEAL_GATE') == '1')
+                anchor=seconds(env, 'MULESTEAL_ANCHOR_M', 120), launcher_keys=env.get('MULESTEAL_LAUNCHER_KEYS') == '1', gate=env.get('MULESTEAL_GATE') == '1')
 
 
 S = settings()
@@ -521,7 +521,8 @@ def stage_setup():
     OBS['mules_s0'] = [dict(uuid=m['uuid'], at=m['at'], id=m['id'], from_camp=metres(m['at'], camp)) for m in ms.values()][:40]
     OBS['mule_cargo_rows_s0'] = [c for c in cargo][:40]
     near = sorted((m for m in ms.values() if m['at']), key=lambda m: metres(m['at'], camp) or 1e9)
-    live.require('camp_has_a_mule_within_60m', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= 60)
+    # MULESTEAL_ANCHOR_M (120): the camp's MULEs walk their rounds; the nearest is the thief's anchor (the crate is set by it)
+    live.require('camp_has_a_mule_near', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= S['anchor'])
     state['anchor'] = near[0]
     OBS['anchor_mule'] = dict(uuid=near[0]['uuid'], at=near[0]['at'], from_camp=metres(near[0]['at'], camp))
     rows = {s: posts(s) for s in (0, 1)}
