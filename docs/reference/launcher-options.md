@@ -183,8 +183,8 @@ Opened by **Change...** on **Play**.
 | Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | New — please test |
 | Watch other players' deliveries | `spectate` | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | next game start | me | New — please test |
 | Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | New — please test |
-| Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | In development — not ready for testing |
-| Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | In development — not ready for testing |
+| Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | New — please test |
+| Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | New — please test |
 | MULEs react to every Sam | `group_enemy_authority` | The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. Needs the server to share enemies and other players shown. | next game start | everyone in the group | New — please test |
 | Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | none |
 | Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
@@ -344,8 +344,8 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_signals` | false | Group settings: its own box under New — please test | In development | everyone |
 | `group_shout` | false | Group settings: its own box under New — please test | In development | everyone |
 | `group_rescue` | false | Group settings: its own box under New — please test | In development | everyone |
-| `host_fights` | false | Group settings: Offer my fights | Experimental 2026-11-23 | everyone |
-| `join_fights` | false | Group settings: Join fights others offer | Experimental 2026-11-23 | everyone |
+| `host_fights` | true (group play, since 2026-12-16; written as false when turned off) | Group settings: Offer my fights | Experimental 2026-11-23 | everyone |
+| `join_fights` | true (group play, since 2026-12-16; written as false when turned off) | Group settings: Join fights others offer | Experimental 2026-11-23 | everyone |
 | `route_record_key` | 75 (K) | Group settings: Key to record a route | not tracked | me |
 | `job_board_key` | 0 (off) | Group settings: Key for the job board | Experimental 2026-11-23 | me |
 | `hostile_key` | 0 (off) | Group settings: Key to shove in a hostile race | not tracked | me |
@@ -527,3 +527,4 @@ A key the mod does not act on must not look as if it works, so it has no control
 - The popups (**My strand on this server**, **Who I see**, the join screen, **Server owner**, **Import a collection**) carry their own explanations in their text; the option-text check covers the launcher window only.
 
 - **New features on by default (2026-12-04):** every option labelled New is on unless the player turns it off, the group play styles are **Story with friends**, **Stay together** and **Own pace** (**Everything new (for testers)** is removed), and the first start of this version turns on the new features an older `launcher.ini` had off, once (`defaults_version`), and lists them in a message. Story bosses together also writes `group_boss_higgs` and `group_boss_cliff`. Options in development and the unfinished **Share Odradek scans** stay off.
+- **Shared bosses and catcher fights on by default (2026-12-16, owner's decision):** **Offer my fights** and **Join offered fights** are New and on in **Story with friends** and **Stay together** (off in **Own pace**); the mod's own defaults turn `group_bosses` (with `group_boss_higgs`, `group_boss_cliff`), `host_fights` and `join_fights` on in group play, so the launcher writes each as `false` when the player turns it off. The first start of this version (`defaults_version` 2) turns the two fights on in an older `launcher.ini` that had them off; an ini already at version 1 gets only those two. A group that plays one shared story (`story_shared`) also gets the shared title flow by the mod's default ([title-flow.md](features/title-flow.md#the-default-player-flow-shared-story)).

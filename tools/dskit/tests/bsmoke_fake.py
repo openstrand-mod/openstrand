@@ -125,7 +125,9 @@ class FakeLive(Live):
 
     def setup(self, configure, server_args=(), before_launch=None, baseline=('ep3-28h',), launch=True, rankings=False):
         for slot in (0, 1):
-            configure({}, slot)           # the configure callback must run for both slots without error
+            # The configure callback must run for both slots without error; a world may name a starting config
+            # (w.base_config, e.g. a stale key the smoke must refuse to run on).
+            configure(dict(getattr(self.world, 'base_config', None) or {}), slot)
         self.world.calls.append(('setup', tuple(server_args), tuple(baseline), bool(rankings)))
         if before_launch:
             before_launch()

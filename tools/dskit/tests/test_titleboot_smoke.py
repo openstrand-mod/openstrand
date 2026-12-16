@@ -126,6 +126,7 @@ def titleboot_world(
     record_line=True,
     roomwake_result='world',   # 'world', 'flow', 'bit', 'noop', 'differs', 'refused'
     ending_ok=True,
+    title_flow_on_s1=False,    # mutant: the default config turned the shared title flow on
 ):
     """Fake two-copy world for titleboot_smoke.py. Toggle one keyword to build a mutant."""
     w = World()
@@ -135,6 +136,8 @@ def titleboot_world(
     room_state = {'in_room': False, 'woke': False, 'cutscene_left': 1, 'wake_bit': wake_bit_initial}
 
     def launch(w, slot, args):
+        if slot == 1 and title_flow_on_s1:
+            w.log(1, 'TITLEFLOW on: shared-story title flow (session 1, apply on)', 'TITLEFLOW Continue/Load gate detour installed')
         if slot == 0:
             if skip_installed_s0:
                 w.log(0, 'TITLE boot-logo skip installed')
@@ -288,8 +291,8 @@ class RegistrationAndPlan(unittest.TestCase):
         for forbidden in ('titleflow', 'titleload', 'privateroom', "'roomexit'", "'shot'"):
             self.assertNotIn(forbidden, cmds)
         cfg = ' '.join(plan['configuration'])
-        self.assertIn('title_flow=False', cfg)
-        self.assertIn('title_flow_apply=False', cfg)
+        self.assertNotIn('title_flow=', cfg)       # the mod's default: off without story_shared
+        self.assertNotIn('story_shared=', cfg)
         self.assertIn('auto_continue=False', cfg)
 
     def test_invalid_settings_fail_closed_before_live(self):
@@ -564,12 +567,20 @@ class FakeScenariosAndMutants(unittest.TestCase):
                     'auto_load_spec_s1', 'auto_load_asked_s1', 'auto_load_place_s1', 'auto_load_distinguished_s1',
                     'skip_logos_installed_s0', 'skip_logos_absent_apply_off_s1',
                     'logo_skip_apply_off_saw_splash', 'logo_skip_native_applied',
-                    'room_entry_terminal_opened', 'room_entry_settled', 'alive'):
+                    'room_entry_terminal_opened', 'room_entry_settled', 'alive',
+                    'title_flow_default_off_s0', 'title_flow_default_off_s1'):
             self.assertIs(report.get(key), True, key)
         # Never calls titleflow or titleload
         all_ds = ' | '.join(' '.join(str(x) for x in c[2]) for c in w.calls if c[0] == 'ds')
         self.assertNotIn('titleflow', all_ds)
         self.assertNotIn('titleload', all_ds)
+
+    def test_mutant_title_flow_on_by_default_fails(self):
+        w = titleboot_world(title_flow_on_s1=True)
+        report, code = run_smoke('titleboot', w, env={'TITLEBOOT_SAVE_CHECK': '0'})
+        self.assertNotEqual(code, 0)
+        self.assertIs(report.get('title_flow_default_off_s1'), False)
+        self.assertIs(report.get('title_flow_default_off_s0'), True)
 
     def test_pinned_matching_room_id_with_world_exit_evidence_passes_and_verifies(self):
         w = titleboot_world(fac_id=0x4d, roomwake_result='world')

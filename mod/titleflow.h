@@ -123,6 +123,9 @@ struct Bypass {Bypass(){++bypassHere();}~Bypass(){--bypassHere();}Bypass(const B
 GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs);
 struct LoadRefusal {Spec requested{};GateWhy why=GateWhy::WaitingForLeader;double at=0;};
 std::vector<LoadRefusal> takeLoadRefusals();
+// The title loads the gate let through (this game's own Continue/Load on the title, or the mod's own authorized load): the
+// coordinator learns from them that this title visit ended in a load, not a New Game. In-world loads are not kept.
+std::vector<Spec> takeLoadPasses();
 struct GateCounts {uint64_t checked=0,refused=0;};
 GateCounts gateCounts();
 void resetGateCounts();
@@ -132,6 +135,9 @@ using Phase=world::orderflags::TitlePhase;
 const char* phaseName(Phase);
 constexpr double RenewMs=double(world::orderflags::TitleRenewSeconds)*1000.0;
 constexpr double KeepMs=double(world::orderflags::TitleKeepSeconds)*1000.0;
+// How long the host's New Game holds the guests' Continue/Load after the host entered its new world (they start New Game
+// too); renewed while the host plays, then the host withdraws and the guests are free again.
+constexpr double NewGameHoldMs=5*60*1000.0;
 constexpr size_t MaxPeers=64;
 
 groupevents::Event toEvent(int64_t sessionKey,Phase phase,uint32_t nonce,uint8_t difficulty,uint16_t saveType,uint16_t saveIndex);
@@ -182,6 +188,15 @@ public:
     // the peers and the local title phase it knew are gone. The session key and the opt-in stay.
     void hearEpoch(const std::string& epoch);
 
+    // The player's own title, without any command (the default flow for players; leader = the server's owner, the host):
+    //  - a guest waits on the title only while the host is on the title too (a fresh owner entry that is not idle);
+    //  - the host's own Continue/Load (seen through the gate, titleLoadSeen) releases the guests: a Continue makes their
+    //    games continue as well, any other slot lets them pick their own;
+    //  - a host who leaves the title for the world without a load (watchLoads: the gate detour is in, so a load would have
+    //    been seen) started a New Game: the guests' Continue/Load stays held for NewGameHoldMs so they start New Game too.
+    // Nothing is automatic on a server without an owner, and for the guests nothing but the gate and the released load.
+    void watchLoads(bool yes){watchLoads_=yes;}
+    std::string titleLoadSeen(const Spec& requested,double nowMs);   // what it did, for the log ("" nothing)
     // Local actions (all idempotent; refused cleanly when disabled, in-world, or unauthorized).
     std::string readyNewGame(uint8_t difficulty,double nowMs,uint32_t nonce=0);
     std::string startNewGame(uint8_t difficulty,double nowMs);
@@ -202,14 +217,17 @@ public:
     // Read-only snapshot of coordinator state for the synchronized New Game launch adapter (no state mutation).
     NewGameCoordView newGameState(double nowMs) const;
     uint64_t epochGeneration() const {return epochGen_;}
-    // Advance one tick on the game thread.
-    Step step(bool onTitle,bool inWorld,double nowMs);
+    // Advance one tick on the game thread. worldModule: the game's world module is up (GameModule non-null), which a New
+    // Game reaches about 1.5 s after its accept, long before its opening cutscenes end and the porter is in the world.
+    Step step(bool onTitle,bool inWorld,double nowMs,bool worldModule=false);
     std::string describe(double nowMs) const;
 private:
     uint32_t highestHeardNonce() const;
     const PeerState* activeDirective(double nowMs) const;
+    bool ownerOnTitle(double nowMs) const;
     void prunePeers(double nowMs);
     void emitLocal(Step& out,double nowMs);
+    void endTitleVisit(Step& out,double nowMs);
 
     bool enabled_=false;
     int64_t sessionKey_=world::orderflags::TitleDefaultKey;
@@ -231,6 +249,10 @@ private:
     std::string epoch_;              // the server process the state above came from ("" before the first answer)
     bool epochReset_=false;          // the next step says a restart was seen
     std::map<int64_t,PeerState> peers_;
+    bool watchLoads_=false;          // the gate detour is in: every title load of this game passes titleLoadSeen
+    bool titleVisit_=false;          // this game was on the title since it last left the world
+    bool loadSeen_=false;            // ... and a title load went through in that visit
+    double newGameHoldUntil_=0;      // the host's New Game hold (in the world) ends then
 };
 
 // ---- Pure detour builder for LoadRva (testable on fake memory without Windows) ----------------------------------------

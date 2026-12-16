@@ -281,8 +281,8 @@ already uses is named under the key lists.
 | **Quick chat wheel** | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | you | New — please test |
 | **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | you | New — please test |
 | **Story bosses together** | Players near each other fight a story boss together, with one health bar for all of them. | everyone | New — please test |
-| **Offer my fights** | A fight with catchers in your game is offered to the players near you, who may join as visitors. | everyone | In development — not ready for testing |
-| **Join offered fights** | Your game joins a fight that a player near you offers, as a visitor. | everyone | In development — not ready for testing |
+| **Offer my fights** | A fight with catchers in your game is offered to the players near you, who may join as visitors. | everyone | New — please test |
+| **Join offered fights** | Your game joins a fight that a player near you offers, as a visitor. | everyone | New — please test |
 | **Simple characters beyond** | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | you | none |
 | **Hidden characters beyond** | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | you | none |
 | **Help a caught player struggle free** | Press N next to a player caught by a BT to help them struggle free. Needs other players shown. | everyone | New — please test |

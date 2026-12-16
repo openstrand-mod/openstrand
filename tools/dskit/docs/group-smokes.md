@@ -1019,19 +1019,49 @@ terminal, Results screens, a four-scene chain with a reused id and the planner's
 
 ## Title flow: titleflow
 
-The native Continue/Load gate (`title_flow_apply`; [title-flow.md](../../../docs/reference/features/title-flow.md)). Two
-copies with `auto_continue` off and `auto_load` empty stop on the title menu (page 8 `TitleMenu`); the server is the
-friends preset with `story_save=on` and `cargo=on` set explicitly; both copies have `title_flow` and `title_flow_apply`
-on. The guest's title Continue is pressed through `pad.script` (`ENTER` on the first row), never the lab `titleload` verb,
-which is a mod-initiated load and passes the detour through the thread-local Bypass.
+The shared-story title flow on the **default config** ([title-flow.md](../../../docs/reference/features/title-flow.md)).
+Both copies get `story_shared: true` and no `title_flow`, `title_flow_apply` or `title_flow_session` key in any mode (the
+launcher writes `story_shared` in a group that plays one shared story, and the mod turns the flow and the Continue/Load
+gate on by itself, session 1). The server is always the owned keys server (`identity=keys`, the host's key is the owner,
+as a launcher-hosted group has it), the friends preset with `story_save=on` and `cargo=on` set explicitly. `auto_continue`
+is off and `auto_load` empty, so both copies stop on the title menu (page 8 `TitleMenu`). Every Continue is pressed
+through `pad.script` (`ENTER` on the first row), never the lab `titleload` verb, which is a mod-initiated load and passes
+the detour through the thread-local Bypass.
 
-The host sends `titleflow gate`; the guest's Continue is refused (`TITLEFLOW refused title load slot 15 255: waiting for
-the host to release Continue/Load`) and the copy stays on the title. The host then sends `titleflow allow continue`: with
-`title_flow_apply` the guest's coordinator makes its own authorized synchronized load of the pinned continue slot
-(`TITLEFLOW synchronized load nonce ... slot 15 255: asked the game to load`) and the copy reaches
-`UI state: gameplay ... world=1`. `TITLEFLOW_RELEASE=any` instead sends `titleflow allow any` and presses Continue a
-second time through `pad.script`, so the game's own call is what the gate lets through and no synchronized load is
-triggered. The default mode starts no New Game.
+Every mode first requires `default_config_sN` (story_shared true, no title_flow key in the written config; only
+`title_flow_newgame_lab` in the lab New Game modes), `title_flow_on_sN` (`TITLEFLOW on: shared-story title flow (session 1,
+apply on)`), `gate_installed_sN` (`TITLEFLOW Continue/Load gate detour installed`), `host_is_leader` (`leader=1` in the
+host's `titleflow status`) and `guest_owner_seen` (`owner_seen=1` in the guest's).
+
+**Default run (no env): the automatic flow, no lab verb.** The guest presses Continue while the host is on the title too:
+refused (`TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load`:
+`guest_continue_refused`, `refusal_is_continue_slot`, `refusal_waits_for_leader`) and it stays on the title. The HOST then
+presses Continue itself: the host logs `TITLEFLOW the host loads slot 15 255: the guests are released (nonce N, their games
+continue too)` (`host_release_logged`, `host_release_is_continue_slot`, `host_continue_not_refused`), the guest logs
+`TITLEFLOW synchronized load nonce N slot 15 255: asked the game to load` with the same nonce (`guest_synchronized_load`,
+`guest_load_is_continue_slot`, `release_nonce_matches`), and both copies reach `UI state: gameplay ... world=1`
+(`in_world_s0`, `in_world_s1`).
+
+**`TITLEFLOW_RELEASE=lab-continue` / `lab-any`** (renamed from `continue` / `any`; the old names are refused) keep the lab-verb
+scenario: the host sends `titleflow gate` (`guest_hears_gate`: `directive=gate_load#N`), the guest's Continue is refused,
+then `titleflow allow continue` makes the guest's coordinator log the synchronized load and reach the world
+(`guest_release_load`, `guest_in_world_after_allow`). `lab-any` sends `titleflow allow any` and presses Continue a second
+time through `pad.script`, so the game's own call is what the gate lets through and no synchronized load is triggered.
+
+**`TITLEFLOW_NEWGAME_TOGETHER=1`** (never together with `TITLEFLOW_NEWGAME`, `..._DIRECT` or `..._PAIRED`; it arms the same
+title-instance observation) is the automatic synchronized New Game, with no lab verb and nothing started by the mod. The
+host walks its own native panels (the staged, fail-closed walk below) and accepts with the native Enter, with the same
+accept and world evidence as `TITLEFLOW_NEWGAME=1` (`newgame_accept`, `newgame_same_instance`, `newgame_lock_seen`,
+`newgame_world`, ...). It then must log `TITLEFLOW the host started a New Game: the guests' Continue/Load is held (nonce N) so
+they start New Game too` (`host_newgame_logged`); the guest's status shows `directive=start_newgame#N(`
+(`guest_hears_newgame`) and its log `TITLEFLOW host started synchronized New Game (nonce N difficulty D); Continue/Load
+gated: start New Game too (or ready, or the host cancels)` (`guest_newgame_line`, `guest_newgame_nonce_matches`) while it has
+accepted nothing (`guest_not_started_by_host`). A guest pad Continue is refused with `... slot 15 255: synchronized New Game
+is active` and the guest stays on the title (`guest_continue_refused_newgame`, `refusal_newgame_is_continue_slot`,
+`refusal_newgame_reason`, `guest_not_in_world_after_newgame_refusal`, `guest_still_on_title_after_newgame_refusal`). The guest
+then walks its own native panels (a second staged walk, prefix `guest_newgame`) and accepts with its native Enter, with its
+own `guest_newgame_accept` / `guest_newgame_world` evidence; `no_mod_started_newgame` (no `TITLEFLOW direct dispatched` in
+either log) and both observations disarmed close the run.
 
 `TITLEFLOW_NEWGAME=1` is the opt-in native New Game observation mode: both copies arm `titleflow observe on`, then s0
 walks the game's own New Game panels through `pad.script` **one input at a time**, reading the actual UI state (page,
@@ -1050,7 +1080,7 @@ must report `ng_accept=0` and stays on the title; both disarm. `TITLEFLOW_NEWGAM
 adapter line at the text-size panel and requires the documented pre-accept state: start type `-1` (the pinned
 constructor/page-init sentinel), a Normal/coordinated difficulty byte, nonzero cue and fade-callback pointers, and a
 known-clear input lock. The separate `ng_lock_seen` latch is historical evidence and is not treated as a started flow.
-The row and panel order are static RE only (not run live); the default mode never calls the lab `titleflow
+The row and panel order are static RE only (not run live); the default and lab scenarios never call the lab `titleflow
 newgame`/`ready` verbs. `TITLEFLOW_NEWGAME_DIRECT=1` is the unready single-host control (only the host's last Enter is
 replaced; the guest stays on the title). `TITLEFLOW_NEWGAME_PAIRED=1` (never together with `..._DIRECT`) is the
 paired acceptance: both copies walk to their own text-size panel at the same difficulty byte, the host leader directs
@@ -1068,10 +1098,13 @@ and records which read was observed in `newgame_paired_reached_state_sN` (`gamep
 is not pinned stops the walk before the next input and is reported with its UI line and reason.
 The final title-panel input is the lab call. Automatic and release dispatch stay off.
 The pure reader/classifier is
-`tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and
-`TITLEFLOW_NEWGAME=1`, with the stage list, and the paired plan), the reader, and runs the scenarios in
-`tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the refusal (its reason and slot), the
-release, the world entry, the server rules, a failed standard ending, an unknown New Game stage (no further input), an
+`tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default, the lab
+releases, `TITLEFLOW_NEWGAME_TOGETHER=1`, `TITLEFLOW_NEWGAME=1` with the stage list, and the paired plan), the reader, and
+runs the scenarios in `tests/bsmoke_fake.py` (the fake reacts to the host's pad Continue with the release lines and to the
+host's native New Game with the guest's directive and refusal), with mutants for the title state, the detour install, the
+flow-on line, a stale title_flow key in the config, the owner, the refusal (its reason and slot), the host release line and
+nonce, the guest's synchronized load, the world entry on either copy, the guest's Continue not refused (or refused for the
+wrong reason) during the host's New Game, a New Game started by the mod, the server rules, a failed standard ending, an unknown New Game stage (no further input), an
 unknown dialog focus, and the New Game accept, instance, input lock and world evidence; the paired mutants are a
 mismatched panel difficulty, an unready guest that dispatches anyway, a guest that never readies and a slot without its
 world.
@@ -1080,8 +1113,9 @@ world.
 
 Separate B9/B10 acceptance for `auto_load`, `skip_logos` and `roomwake`
 ([title-flow.md](../../../docs/reference/features/title-flow.md)), independent of synchronized New Game and
-`titleflow_smoke.py`: both copies set `title_flow`, `title_flow_apply`, `title_flow_session` and `auto_continue` off,
-preserving all production defaults.
+`titleflow_smoke.py`: both copies write no `title_flow*` or `story_shared` key (the mod's default, as in a solo game or
+a group of own stories) and `auto_continue` off; `title_flow_default_off_s0/s1` check that neither log says
+`TITLEFLOW on:` or installs the Continue/Load gate.
 
 Both disposable copies receive the same two-checkpoint baseline (`TITLEBOOT_BASELINE`, default
 `full --only autosave6,manualsave0`), where `autosave6` (type 4, slot 6, `(-439.58, 264.16, 136.52)`) is newer than

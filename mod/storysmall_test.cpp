@@ -299,6 +299,96 @@ static void titleEpoch(){
     for(auto& l:again.log)CHECK(l.find("epoch changed")==std::string::npos);
 }
 
+// The players' own title with no command (the default flow): the host (the server's owner) leads by what it does on the title.
+static void titleAuto(){
+    using namespace mod::titleflow;
+    const int64_t sess=sessionKeyOf("auto");
+    auto has=[](const std::vector<std::string>& log,const char* what){for(auto& l:log)if(l.find(what)!=std::string::npos)return true;return false;};
+    // 1. A guest waits while the host is on the title.
+    Coordinator host(true,sess),guest(true,sess);host.watchLoads(true);guest.watchLoads(true);
+    host.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);
+    guest.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,2),1000);
+    auto hs=host.step(true,false,1000);CHECK(!hs.gate.gating&&hs.gate.allowed);
+    guest.hear(titleMsg(sess,of::TitleWaiting,0,10,true,false,3),1100);
+    auto gs=guest.step(true,false,1100);CHECK(gs.gate.gating&&!gs.gate.allowed);
+    // 2. The host's own Continue goes through the gate: it releases the guests (said once, from its loading screen too), and
+    //    the host is never loaded a second time by its own release.
+    CHECK(host.titleLoadSeen(ContinueSpec,1200).find("released")!=std::string::npos);
+    CHECK(host.titleLoadSeen(ContinueSpec,1210).empty());
+    hs=host.step(false,false,1300);
+    CHECK(hs.say.size()==1&&hs.say[0].value==of::TitleAllowLoad&&hs.say[0].data[2]==15&&hs.say[0].data[3]==255&&hs.say[0].data[0]>=1&&!hs.triggerLoad);
+    const uint32_t released=uint32_t(hs.say.empty()?0:hs.say[0].data[0]);
+    hs=host.step(true,false,1400);CHECK(!hs.triggerLoad&&hs.gate.allowed);
+    //    The guest hears it: its game continues too, once.
+    guest.hear(titleMsg(sess,of::TitleAllowLoad,released,10,true,false,4,0,uint8_t(of::TitleDiffNone),15,255),1500);
+    gs=guest.step(true,false,1500);CHECK(gs.triggerLoad&&gs.loadSpec==ContinueSpec&&!gs.gate.gating&&gs.gate.allowed);
+    gs=guest.step(true,false,1600);CHECK(!gs.triggerLoad);
+    // 3. The host reaches the world after its load: it withdraws (idle), no New Game is said.
+    hs=host.step(false,true,30000);CHECK(hs.say.size()==1&&hs.say[0].value==of::TitleIdle&&!has(hs.log,"New Game"));
+    //    Another slot than Continue releases the guests to pick their own (no slot, nothing loaded for them).
+    {Coordinator h(true,sess);h.watchLoads(true);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     CHECK(!h.titleLoadSeen(Spec{1,2},1100).empty());auto x=h.step(false,false,1200);
+     CHECK(x.say.size()==1&&x.say[0].value==of::TitleAllowLoad&&x.say[0].data[2]==double(of::TitleSaveTypeNone));}
+    // 4. A guest whose host is already in the world (idle, or no fresh entry) waits for nobody.
+    {Coordinator late(true,sess);late.hear(titleMsg(sess,of::TitleWaiting,0,30,false,true,1),30000);
+     late.hear(titleMsg(sess,of::TitleIdle,0,10,true,false,5),30000);
+     CHECK(late.sawOwner());auto l=late.step(true,false,30100);CHECK(!l.gate.gating&&l.gate.allowed);}
+    {Coordinator old(true,sess);old.hear(titleMsg(sess,of::TitleWaiting,0,10,true,false,1),1000);
+     auto o=old.step(true,false,1000);CHECK(o.gate.gating);
+     o=old.step(true,false,1000+KeepMs+1);CHECK(!o.gate.gating&&o.gate.allowed);}   // the host's title entry expired
+    // 5. The host leaves the title for the world without a load: a New Game. Its StartNewGame is said, renewed while the
+    //    hold lasts, then it withdraws; nothing is started in its own game again.
+    {Coordinator h(true,sess);h.watchLoads(true);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     h.step(false,false,3000);   // its fade and loading screen
+     auto w=h.step(false,true,5000);
+     CHECK(w.say.size()==1&&w.say[0].value==of::TitleStartNewGame&&w.say[0].data[0]>=1&&!w.triggerNewGame&&has(w.log,"New Game"));
+     const uint32_t nonce=uint32_t(w.say.empty()?0:w.say[0].data[0]);
+     auto w2=h.step(false,true,5000+RenewMs+1);CHECK(w2.say.size()==1&&w2.say[0].value==of::TitleStartNewGame&&!w2.triggerNewGame);
+     auto w3=h.step(false,true,5000+NewGameHoldMs+1);CHECK(w3.say.size()==1&&w3.say[0].value==of::TitleIdle);
+     //    A guest on the title hears it: its Continue/Load is held (start New Game too), no New Game is started for it.
+     Coordinator g(true,sess);g.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,2),5000);
+     g.hear(titleMsg(sess,of::TitleStartNewGame,nonce,10,true,false,6,0,2),5100);
+     auto x=g.step(true,false,5100);CHECK(x.gate.newGameArmed&&!x.gate.allowed&&!x.triggerNewGame&&has(x.log,"start New Game too"));
+     LoadInput in;in.enabled=true;in.gating=x.gate.gating;in.allowed=x.gate.allowed;in.newGameArmed=x.gate.newGameArmed;in.requested=ContinueSpec;
+     CHECK(decideLoad(in).why==GateWhy::NewGameActive);}
+    // 5b. The New Game's world module comes up ~1.5 s after the accept, minutes before its porter (the opening cutscenes):
+    //     the host's New Game is said then, while its guests are still on the title; the hold also ends off the title.
+    //     A load's world module says nothing (the load was seen first).
+    {Coordinator h(true,sess);h.watchLoads(true);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     auto f=h.step(false,false,2000,false);CHECK(f.say.empty()||f.say[0].value!=of::TitleStartNewGame);   // the fade: no module yet
+     auto m=h.step(false,false,2500,true);
+     CHECK(m.say.size()==1&&m.say[0].value==of::TitleStartNewGame&&!m.triggerNewGame&&has(m.log,"the host started a New Game"));
+     auto m2=h.step(false,false,2500+RenewMs+1,true);CHECK(m2.say.size()==1&&m2.say[0].value==of::TitleStartNewGame&&m2.log.empty());
+     auto w=h.step(false,true,60000);CHECK(!has(w.log,"the host started a New Game"));   // said once, not again in the world
+     auto e=h.step(false,false,2500+NewGameHoldMs+1,true);CHECK(e.say.size()==1&&e.say[0].value==of::TitleIdle);}
+    {Coordinator h(true,sess);h.watchLoads(true);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     h.titleLoadSeen(ContinueSpec,1100);auto m=h.step(false,false,2500,true);
+     for(auto& x:m.say)CHECK(x.value!=of::TitleStartNewGame);CHECK(!has(m.log,"New Game"));}
+    // 6. Without the gate detour no load can be seen, so nothing is inferred: the host just withdraws.
+    {Coordinator h(true,sess);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     auto w=h.step(false,true,5000);CHECK(w.say.size()==1&&w.say[0].value==of::TitleIdle);}
+    // 7. A player who is not the owner leads nothing: its load and its New Game say no release and no New Game.
+    {Coordinator p(true,sess);p.watchLoads(true);p.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,1),1000);p.step(true,false,1000);
+     CHECK(p.titleLoadSeen(ContinueSpec,1100).find("released")==std::string::npos);
+     auto x=p.step(false,false,1200);for(auto& e:x.say)CHECK(e.value!=of::TitleAllowLoad);
+     x=p.step(false,true,5000);for(auto& e:x.say)CHECK(e.value!=of::TitleStartNewGame);
+     Coordinator q(true,sess);q.watchLoads(true);q.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,1),1000);q.step(true,false,1000);
+     x=q.step(false,true,5000);for(auto& e:x.say)CHECK(e.value!=of::TitleStartNewGame);}
+    // 8. A guest whose own load already went through is not loaded again by a release that comes after it.
+    {Coordinator g(true,sess);g.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,2),1000);g.step(true,false,1000);
+     g.titleLoadSeen(ContinueSpec,1100);
+     g.hear(titleMsg(sess,of::TitleAllowLoad,3,10,true,false,7,0,uint8_t(of::TitleDiffNone),15,255),1200);
+     auto x=g.step(true,false,1200);CHECK(!x.triggerLoad);}
+    // 9. The gate keeps the loads it lets through from the title, not the refused ones and not those in the world.
+    {takeLoadPasses();GateView gv;gv.enabled=true;publishGate(gv);
+     CHECK(checkLoad(15,255,1000).allow);
+     {Bypass guard;CHECK(checkLoad(1,2,1000).allow);}
+     gv.inWorld=true;publishGate(gv);CHECK(checkLoad(3,4,1000).allow);
+     gv.inWorld=false;gv.gating=true;gv.allowed=false;publishGate(gv);CHECK(!checkLoad(5,6,1000).allow);
+     auto passes=takeLoadPasses();CHECK(passes.size()==2&&passes[0]==ContinueSpec&&passes[1]==(Spec{1,2}));
+     publishGate(GateView{});takeLoadRefusals();}
+}
+
 static Event setting(int64_t id,int64_t v,int64_t party,const char* name){Event e=mod::settingsmatch::toEvent(id,v);e.party=party;e.name=name;return e;}
 static void match(){
     using namespace mod::settingsmatch;
@@ -706,4 +796,4 @@ static void titleNewGameAdapter(){
      const auto v2=lab.dispatch(in,[&](uint64_t){++calls;return true;});
      CHECK(!v2.allow&&v2.abort==NewGameAbort::LabProofUsed&&calls==1);}
 }
-int main(){splash();title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+int main(){splash();title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleAuto();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

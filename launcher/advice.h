@@ -51,10 +51,11 @@ Set follow(const std::string& rule,Set s);
 std::string ruleWords(const std::string& rule);   // "Stay together", "Stay together, with the host's own changes", "" for none
 // The one-time upgrade to the defaults of this version (owner, 2026-12-04): every new feature a launcher.ini has turned off is
 // turned on, once, and recorded (defaults_version). Later starts keep the player's choices. A launcher.ini that was never saved
-// has nothing to change, and one whose style is Own pace is left alone. `turnedOn` lists the launcher.ini keys that changed
+// has nothing to change, and one whose style is Own pace is left alone. Version 2 (2026-12-16) added the shared catcher fights
+// (host_fights, join_fights): a file recorded at version 1 gets only those two turned on. `turnedOn` lists the launcher.ini keys that changed
 // from 0 to 1.
 inline constexpr const char* DefaultsKey="defaults_version";
-inline constexpr const char* DefaultsVersion="1";
+inline constexpr const char* DefaultsVersion="2";
 struct Upgrade {std::string ini;std::vector<std::string> turnedOn;};
 Upgrade upgradeDefaults(const std::string& ini);
 // What the one-time upgrade tells the player (group_features.h upgradeDefaults): the settings it turned on, by their names in the

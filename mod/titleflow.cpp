@@ -202,6 +202,7 @@ std::mutex gateLock;
 GateView gateView;
 std::mutex refusalLock;
 std::vector<LoadRefusal> refusalRing;
+std::vector<Spec> passRing;
 std::atomic<uint64_t> nGateChecked{0},nGateRefused{0};
 constexpr size_t RefusalRingMax=64;
 }
@@ -220,9 +221,16 @@ GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs){
         std::lock_guard<std::mutex> g(refusalLock);
         if(refusalRing.size()<RefusalRingMax)refusalRing.push_back({in.requested,r.why,nowMs});
     }
+#ifndef MUTANT_TITLEFLOW_PASS_UNRECORDED
+    else if(r.why==GateWhy::Own||r.why==GateWhy::Allowed){   // a load from the title (in the world nothing is kept)
+        std::lock_guard<std::mutex> g(refusalLock);
+        if(passRing.size()<RefusalRingMax)passRing.push_back(in.requested);
+    }
+#endif
     return r;
 }
 std::vector<LoadRefusal> takeLoadRefusals(){std::lock_guard<std::mutex> g(refusalLock);return std::exchange(refusalRing,{});}
+std::vector<Spec> takeLoadPasses(){std::lock_guard<std::mutex> g(refusalLock);return std::exchange(passRing,{});}
 GateCounts gateCounts(){return {nGateChecked.load(),nGateRefused.load()};}
 void resetGateCounts(){nGateChecked=0;nGateRefused=0;}
 
@@ -261,6 +269,7 @@ void Coordinator::configure(bool enabled,int64_t sessionKey){
     executedNewGameNonce_=0;executedLoadNonce_=0;cancelledNonce_=0;notedNewGameNonce_=0;
     ++epochGen_;
     me_=0;isLeader_=false;sawOwner_=false;epoch_.clear();epochReset_=false;
+    titleVisit_=false;loadSeen_=false;newGameHoldUntil_=0;
 }
 
 size_t Coordinator::readyCount() const {
@@ -335,6 +344,7 @@ void Coordinator::hearEpoch(const std::string& epoch){
     localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
     lastSaidAt_=-1e9;dirty_=false;
     executedNewGameNonce_=0;executedLoadNonce_=0;cancelledNonce_=0;notedNewGameNonce_=0;
+    titleVisit_=false;loadSeen_=false;newGameHoldUntil_=0;
     ++epochGen_;
     epochReset_=true;
 #endif
@@ -446,13 +456,70 @@ std::string Coordinator::cancel(double nowMs){
     return {};
 }
 
+bool Coordinator::ownerOnTitle(double nowMs) const {
+    for(const auto& kv:peers_){
+        const PeerState& p=kv.second;
+        if(p.leader&&nowMs-p.heardAt<KeepMs&&p.phase!=of::TitleIdle)return true;
+    }
+    return false;
+}
+
+std::string Coordinator::titleLoadSeen(const Spec& requested,double nowMs){
+    if(!enabled_||inWorld_)return {};
+    loadSeen_=true;
+    const std::string slot=std::to_string(requested.type)+" "+std::to_string(requested.index);
+#ifndef MUTANT_TITLEFLOW_AUTO_NONLEADER
+    if(!isLeader_)return "this game's title load slot "+slot+" went through";   // only the server's owner (the host) leads
+#endif
+#ifndef MUTANT_TITLEFLOW_HOST_LOAD_SILENT
+    // The host loads: the guests are released. A Continue makes theirs continue too; another slot means nothing in their
+    // games (each has its own save list), so they pick their own.
+    const bool cont=requested==ContinueSpec;
+    const uint16_t st=cont?uint16_t(requested.type):uint16_t(of::TitleSaveTypeNone);
+    const uint16_t si=cont?uint16_t(requested.index):uint16_t(of::TitleSaveIndexNone);
+    if(localPhase_==of::TitleAllowLoad&&localSaveType_==st&&localSaveIndex_==si&&localNonce_>cancelledNonce_)return {};   // idempotent
+    prunePeers(nowMs);
+    localPhase_=of::TitleAllowLoad;localNonce_=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedLoadNonce_})+1;
+    localDifficulty_=uint8_t(of::TitleDiffNone);localSaveType_=st;localSaveIndex_=si;
+    executedLoadNonce_=localNonce_;   // the host's own load is under way: its release never loads it a second time
+    dirty_=true;
+    return "the host loads slot "+slot+": the guests are released (nonce "+std::to_string(localNonce_)+(cont?", their games continue too)":", each picks their own save)");
+#else
+    (void)nowMs;return "this game's title load slot "+slot+" went through";
+#endif
+}
+
 void Coordinator::emitLocal(Step& out,double nowMs){
     if(!dirty_&&(localPhase_==of::TitleIdle||nowMs-lastSaidAt_<RenewMs))return;
     dirty_=false;lastSaidAt_=nowMs;
     out.say.push_back(toEvent(sessionKey_,localPhase_,localNonce_,localDifficulty_,localSaveType_,localSaveIndex_));
 }
 
-Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
+// The title visit ends (the world module is up, or the porter is in the world). The host left the title and no load went
+// through the gate: a New Game. Its guests' Continue/Load is held for a while so they start New Game too (said as the
+// host's StartNewGame; nobody's New Game is started for them).
+void Coordinator::endTitleVisit(Step& out,double nowMs){
+    const bool newGame=isLeader_&&watchLoads_&&titleVisit_&&!loadSeen_
+#ifndef MUTANT_TITLEFLOW_NEWGAME_ANY_LOAD
+        ;
+#else
+        ||(isLeader_&&watchLoads_&&titleVisit_);
+#endif
+    titleVisit_=false;loadSeen_=false;
+#ifndef MUTANT_TITLEFLOW_HOST_NEWGAME_SILENT
+    if(newGame){
+        localPhase_=of::TitleStartNewGame;localNonce_=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedNewGameNonce_})+1;
+        localDifficulty_=uint8_t(2);localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+        executedNewGameNonce_=localNonce_;   // this game's own New Game is done: it is never started again here
+        newGameHoldUntil_=nowMs+NewGameHoldMs;dirty_=true;
+        out.log.push_back("the host started a New Game: the guests' Continue/Load is held (nonce "+std::to_string(localNonce_)+") so they start New Game too");
+    }
+#else
+    (void)newGame;(void)nowMs;(void)out;
+#endif
+}
+
+Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs,bool worldModule){
     Step out;
     out.gate.enabled=enabled_;out.gate.inWorld=inWorld;out.gate.gating=false;out.gate.allowed=true;out.gate.newGameArmed=false;
     if(!enabled_)return out;
@@ -465,6 +532,17 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
     // In-world: withdraw from title flow once and never gate or trigger title actions.
 #ifndef MUTANT_TITLEFLOW_IN_WORLD
     if(inWorld){
+        if(titleVisit_)endTitleVisit(out,nowMs);
+        if(localPhase_==of::TitleStartNewGame&&newGameHoldUntil_>0
+#ifndef MUTANT_TITLEFLOW_NEWGAME_HOLD_FOREVER
+           &&nowMs<newGameHoldUntil_
+#endif
+           ){
+            emitLocal(out,nowMs);   // said again every RenewMs while the hold lasts
+            peers_.clear();
+            return out;
+        }
+        newGameHoldUntil_=0;
         if(localPhase_!=of::TitleIdle){
             cancelledNonce_=std::max({cancelledNonce_,localNonce_,highestHeardNonce()});
             localPhase_=of::TitleIdle;
@@ -479,8 +557,26 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
 #endif
     if(!onTitle){
         // Splash screen or loading screen before entering the world: keep gate safe (never trigger actions off-title).
+        // What this game said stays said (the host's release is said here, while its own load runs).
+        // A New Game's world module is up long before its porter is (its opening cutscenes): the visit ends there, so the
+        // guests hear the host's New Game while they are still on the title (2026-12-16 live: waiting for the porter
+        // said nothing within a minute).
+#ifndef MUTANT_TITLEFLOW_NEWGAME_WAITS_WORLD
+        if(worldModule&&titleVisit_)endTitleVisit(out,nowMs);
+#else
+        (void)worldModule;
+#endif
+        if(localPhase_==of::TitleStartNewGame&&newGameHoldUntil_>0&&nowMs>=newGameHoldUntil_){   // the hold is over before the world
+            newGameHoldUntil_=0;cancelledNonce_=std::max(cancelledNonce_,localNonce_);
+            localPhase_=of::TitleIdle;localDifficulty_=uint8_t(of::TitleDiffNone);dirty_=true;
+        }
+#ifndef MUTANT_TITLEFLOW_OFFTITLE_SILENT
+        emitLocal(out,nowMs);
+#endif
         return out;
     }
+    titleVisit_=true;
+    if(newGameHoldUntil_>0){newGameHoldUntil_=0;localPhase_=of::TitleIdle;}   // back on the title: a held New Game is over
     if(localPhase_==of::TitleIdle){
         localPhase_=of::TitleWaiting;dirty_=true;
         out.log.push_back("on the title screen: waiting in shared title flow (session "+std::to_string(sessionKey_)+")");
@@ -522,7 +618,7 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
             }
         }else if(effNonce>notedNewGameNonce_){
             notedNewGameNonce_=effNonce;
-            out.log.push_back("host started synchronized New Game (nonce "+std::to_string(effNonce)+" difficulty "+std::to_string(effDiff)+"); Continue/Load gated until you ready or host cancels");
+            out.log.push_back("host started synchronized New Game (nonce "+std::to_string(effNonce)+" difficulty "+std::to_string(effDiff)+"); Continue/Load gated: start New Game too (or ready, or the host cancels)");
         }
     }else if(haveDir&&effPhase==of::TitleGateLoad){
         out.gate.gating=true;out.gate.allowed=isLeader_||localDirecting;
@@ -536,6 +632,12 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
 #else
                 true;
 #endif
+            // A load of this game's own already went through in this visit: a second request while it loads is never made
+            // (two title loads at once crashed the game).
+#ifndef MUTANT_TITLEFLOW_LOAD_TWICE
+            if(fresh&&loadSeen_)executedLoadNonce_=effNonce;
+            else
+#endif
             if(fresh){
                 executedLoadNonce_=effNonce;
                 out.triggerLoad=true;out.loadSpec=*out.gate.requiredSlot;out.loadNonce=effNonce;
@@ -543,8 +645,13 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
             }
         }
     }else{
-        // No active directive yet: a guest on an owned shared-story server waits for the host to release or start New Game.
+        // No active directive yet: a guest on an owned shared-story server waits while the host is on the title too, for the
+        // host to load (which releases it) or start New Game. A host already in the world (idle or gone) holds nobody.
+#ifndef MUTANT_TITLEFLOW_OWNER_STICKY
+        const bool guestWaiting=!isLeader_&&ownerOnTitle(nowMs);
+#else
         const bool guestWaiting=!isLeader_&&sawOwner_;
+#endif
         out.gate.gating=guestWaiting;out.gate.allowed=!guestWaiting;
     }
 

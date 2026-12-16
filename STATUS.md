@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 36 | 46 | 0 | 82 |
+| [New — please test](#new--please-test) | 0 | 37 | 45 | 0 | 82 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 79 | 76 | 18 | 216 |
+| All | 43 | 80 | 75 | 18 | 216 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -83,7 +83,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | <a id="both-enemies"></a>Both | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`, `enemy_separate`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#mule-camp-authority-and-copies) |
 | <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Both | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
-| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
 | <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
 | <a id="group-signals"></a>Signals: down, caught, calls, vitals (`group_signals`, `group_shout`) | Both | In development | — | [record](docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the) |
 | <a id="group-carry"></a>Carrying a downed player, H (`group_carry`) | Both | In development | — | [record](docs/VERIFICATION.md#carrying-another-player-in-group-play) |
@@ -102,7 +102,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`, `story_shared`) | Story (shared) | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#cuff-order-visibility) |
 | <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
-| <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
+| <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and the shared-story title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`; on by default for one shared story) | Story (shared) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="partner-skeleton"></a>Shown players in their own whole pose (`partner_skeleton`; every joint) | Both | In development | — | — |
 | <a id="character-looks"></a>Looks on character bodies: suit colour, hood, covered head, skeleton, name tag (`character_looks`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#character-looks) |

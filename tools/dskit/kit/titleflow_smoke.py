@@ -1,30 +1,51 @@
 #!/usr/bin/env python3
-"""The native Continue/Load gate on the title screen (title_flow_apply; docs/reference/features/title-flow.md).
+"""The shared-story title flow on the DEFAULT config (title_flow default; docs/reference/features/title-flow.md).
 
 Usage: titleflow_smoke.py TAG [--dry|--plan].
 
-Two disposable copies (s0 Host Sam the host, s1 Visiting Sam the guest) on the checkout's own server with the friends
-preset plus explicit `story_save=on` and `cargo=on` rules, `title_flow` and `title_flow_apply` on in both. `auto_continue`
-is off and `auto_load` is empty, so both stop on the title screen with no save loaded; `skip_logos` (a test-copy switch)
-shortens the boot. The copies are launched one after the other and each is required to report the title menu (the mod's
-`UI state:` line, page 8 TitleMenu) before any input is sent.
+Two disposable copies (s0 Host Sam the host, s1 Visiting Sam the guest) on the checkout's own owned keys server (the
+host's key is the server owner, as in a launcher-hosted group) with the friends preset plus explicit `story_save=on` and
+`cargo=on` rules. The copies get `story_shared: true` and NO `title_flow`, `title_flow_apply` or `title_flow_session`
+key in any mode: that is what the launcher writes in a group that plays one shared story, and the mod turns the flow and
+the Continue/Load gate on by itself (the session key is its default, 1). `auto_continue` is off and `auto_load` is empty,
+so both stop on the title screen with no save loaded; `skip_logos` (a test-copy switch) shortens the boot. The copies are
+launched one after the other and each is required to report the title menu (the mod's `UI state:` line, page 8
+TitleMenu) before any input is sent.
 
-The scenario uses only the supported commands `titleflow gate` and `titleflow allow continue` (and, for the optional
-`TITLEFLOW_RELEASE=any` mode, `titleflow allow any`). The actual Continue that the gate judges is driven through
-`pad.script` (`ENTER` on the title's first row, Continue) -- never the lab `titleload` verb, which is a mod-initiated load
-and passes the detour through the thread-local Bypass:
+Every mode first requires that the default config turned the flow on: both logs show `TITLEFLOW on: shared-story title
+flow (session 1, apply on)` and `TITLEFLOW Continue/Load gate detour installed`, the configs written for both copies have
+no title_flow key (title_flow_newgame_lab only in the lab New Game modes), the host's `titleflow status` says
+`leader=1` and the guest's `owner_seen=1`.
 
- 1 both copies on the title screen, server preset friends with story_save=on and cargo=on, both logs show
-   `TITLEFLOW Continue/Load gate detour installed`;
- 2 the host sends `titleflow gate`; the guest's `titleflow status` reports `directive=gate_load#N`;
- 3 the guest presses Continue through `pad.script`: the detour refuses it, the guest logs
+The default scenario (no env) is the automatic flow a player gets, no lab verb at all. Every Continue is pressed through
+`pad.script` (`ENTER` on the title's first row) -- never the lab `titleload` verb, a mod-initiated load that passes the
+detour through the thread-local Bypass:
+
+ 1 the guest presses Continue while the host is on the title too: the detour refuses it, the guest logs
    `TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load`, and it stays on the title;
- 4 the host sends `titleflow allow continue`: with `title_flow_apply` the guest's coordinator logs
-   `TITLEFLOW synchronized load nonce N slot 15 255: asked the game to load` and reaches the world (`UI state: gameplay
-   ... world=1`). `TITLEFLOW_RELEASE=any` instead sends `titleflow allow any` and presses Continue again through
-   `pad.script`, so the game's own Continue call is what the gate lets through (and no synchronized load is triggered).
+ 2 the HOST presses Continue itself: the host logs `TITLEFLOW the host loads slot 15 255: the guests are released (nonce
+   N, their games continue too)` (and its own Continue is not refused), the guest's coordinator logs `TITLEFLOW
+   synchronized load nonce N slot 15 255: asked the game to load` with the same nonce, and both copies reach the world
+   (`UI state: gameplay ... world=1`).
 
-The default mode starts no New Game (`titleflow ready/newgame` are not used). `TITLEFLOW_NEWGAME=1` is the opt-in native
+`TITLEFLOW_RELEASE=lab-continue` / `lab-any` keep the older lab-verb scenario (renamed from continue/any): the host sends
+`titleflow gate` (the guest's `titleflow status` reports `directive=gate_load#N`), the guest's pad Continue is refused,
+then `titleflow allow continue` makes the guest's coordinator log the synchronized load and reach the world; `lab-any`
+sends `titleflow allow any` and presses Continue again through `pad.script`, so the game's own Continue call is what the
+gate lets through (and no synchronized load is triggered).
+
+`TITLEFLOW_NEWGAME_TOGETHER=1` is the automatic synchronized New Game (never together with TITLEFLOW_NEWGAME/_DIRECT/
+_PAIRED; it arms the same title-instance observation). The host walks its own native New Game panels (the staged walk
+below) and accepts with the native Enter; with its accept and world evidence it must log `TITLEFLOW the host started a
+New Game: the guests' Continue/Load is held (nonce N) so they start New Game too`. The guest's `titleflow status` then
+shows `directive=start_newgame#N(`, its log `TITLEFLOW host started synchronized New Game (nonce N difficulty D);
+Continue/Load gated: start New Game too (or ready, or the host cancels)`, a guest pad Continue is refused with
+`TITLEFLOW refused title load slot 15 255: synchronized New Game is active` and it stays on the title; then the guest walks
+its own native panels (a second staged walk, prefix guest_newgame) and accepts with its native Enter, with its own
+`ng_accept=1` / `ng_world=1` evidence. Nobody's New Game is started by the mod (no lab verb, no `TITLEFLOW direct
+dispatched`). Both copies disarm the observation at the end.
+
+The default and lab scenarios start no New Game (`titleflow ready/newgame` are not used). `TITLEFLOW_NEWGAME=1` is the opt-in native
 New Game observation mode (title-flow.md "Not yet"): both copies arm `titleflow observe on` on the title, then s0 walks
 the game's own New Game panels **one input at a time**. After every `pad.script` it reads the actual UI state (page,
 focused row and its text, open dialog) and only sends the next input when the observation is a stage the static panel
@@ -64,10 +85,9 @@ Tuning: `TITLEFLOW_NEWGAME_ROW` (default 1), `TITLEFLOW_NEWGAME_STEP_SECONDS` (d
 `TITLEFLOW_NEWGAME_DIALOG_TRIES` (default 2 focus moves) and `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; the game's
 dialogs focus the last button, so an OK is reached from a Cancel focus by moving left).
 
-Not proven here: the live staged walk, the live detour install, the refusal and the released load have not been run from
-this kit (game-free plan and fake-game tests only); the exact dialog button names are read live and reported; the row and
-panel order are static RE only; synchronized New Game; the host's release reaching a guest that does not run the
-coordinator's own authorized load. Port: 48023; the server's own loopback port pair.
+Not proven here: the live automatic flows (release by the host's own Continue, synchronized New Game) have not been run
+from this kit (game-free plan and fake-game tests only); the exact dialog button names are read live and reported; the row
+and panel order are static RE only. Port: 48023; the server's own loopback port pair.
 """
 from feature_smoke import entry, parallel
 import os
@@ -80,14 +100,70 @@ from titleflow_ui import (button_kind, complete_first_run, first_run_reached, fi
                           stage_of, stage_plan, title_continue, title_row)
 
 
+RELEASES = ('', 'auto', 'lab-continue', 'lab-any')
+
+
+def release_mode():
+    """TITLEFLOW_RELEASE: empty/auto (the automatic flow), lab-continue or lab-any (the older lab-verb scenario)."""
+    value = os.environ.get('TITLEFLOW_RELEASE', '').strip()
+    if value not in RELEASES:
+        raise ValueError(f'TITLEFLOW_RELEASE={value!r}: use lab-continue or lab-any (renamed from continue/any); '
+                         'unset for the automatic flow')
+    return 'auto' if value in ('', 'auto') else value
+
+
+def together_mode():
+    """TITLEFLOW_NEWGAME_TOGETHER=1: the automatic synchronized New Game; separate from every lab New Game mode."""
+    if os.environ.get('TITLEFLOW_NEWGAME_TOGETHER') != '1':
+        return False
+    others = [k for k in ('TITLEFLOW_NEWGAME', 'TITLEFLOW_NEWGAME_DIRECT', 'TITLEFLOW_NEWGAME_PAIRED')
+              if os.environ.get(k) == '1']
+    if others:
+        raise ValueError('TITLEFLOW_NEWGAME_TOGETHER is a separate opt-in; it never runs together with ' + ', '.join(others))
+    return True
+
+
 def newgame_plan():
-    """The optional mode's dry plan (game-free): read before the rest of this module runs on --dry.
+    """The optional modes' dry plan (game-free): read before the rest of this module runs on --dry.
 
     The plan is the staged walk in titleflow_ui.stage_plan: one input per stage, the actual UI observation reported
     after each, and no input after an observation that is not an expected stage."""
-    if os.environ.get('TITLEFLOW_NEWGAME') != '1':
-        return {}
+    release = release_mode()
+    together = together_mode()
     row = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
+    common = ['both logs show `TITLEFLOW on:` and the gate detour installed (the default config turned the flow on)',
+              'the written configs have story_shared and no title_flow/title_flow_apply/title_flow_session key',
+              'host status leader=1, guest status owner_seen=1']
+    if together:
+        return {'scenario': {
+            'mode': 'newgame-together', 'config': 'story_shared, no title_flow keys, owned keys server',
+            'steps': common + [
+                'both copies arm the title-instance observation',
+                'the host walks its native New Game panels (staged, fail-closed) and accepts with the native Enter',
+                'host accept (start type 1, same instance, input lock) and world evidence',
+                'host logs: the host started a New Game: the guests\' Continue/Load is held (nonce N)',
+                'guest status directive=start_newgame#N( and its log: host started synchronized New Game (nonce N)',
+                'guest pad Continue refused: synchronized New Game is active; the guest stays on the title',
+                'the guest walks its own native panels (prefix guest_newgame) and accepts with its native Enter',
+                'guest accept and world evidence of its own; both observations disarmed',
+                'no lab verb and no mod-started New Game'],
+            'proves': 'the host\'s native New Game holds the guest\'s Continue/Load and the guest then starts its own '
+                      'native New Game'},
+            'newgame_together': {'row': row, 'stages': stage_plan(row), 'accept': 'native pad Enter on both copies'}}
+    if os.environ.get('TITLEFLOW_NEWGAME') != '1':
+        if release == 'auto':
+            steps = common + ['the guest\'s pad Continue is refused (waiting for the host) and it stays on the title',
+                              'the host\'s own pad Continue (no lab verb): host release line (slot 15 255, nonce N)',
+                              'the guest logs the synchronized load with the same nonce (slot 15 255)',
+                              'both copies reach the world']
+        else:
+            steps = common + ['the host sends titleflow gate; the guest\'s pad Continue is refused',
+                              'titleflow allow ' + release.split('-')[1] + ' releases it: '
+                              + ('the guest\'s synchronized load' if release == 'lab-continue'
+                                 else 'the guest\'s own Continue passes the gate'),
+                              'the guest reaches the world']
+        return {'scenario': {'mode': release, 'config': 'story_shared, no title_flow keys, owned keys server',
+                             'steps': steps}}
     direct = os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
     paired = os.environ.get('TITLEFLOW_NEWGAME_PAIRED') == '1'
     if direct and paired:
@@ -135,6 +211,7 @@ check, report, ds, log = live.check, live.report, live.ds, live.log
 TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'
+TOGETHER = together_mode()
 NG_DIRECT = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
 NG_PAIRED = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_PAIRED') == '1'
 if NG_DIRECT and NG_PAIRED:
@@ -144,14 +221,24 @@ NG_PREFLIGHT = NG_DIRECT or NG_PAIRED or os.environ.get('TITLEFLOW_NEWGAME_PREFL
 NG_STEP_TIMEOUT = float(os.environ.get('TITLEFLOW_NEWGAME_STEP_SECONDS', '25'))
 NG_DIALOG_TRIES = int(os.environ.get('TITLEFLOW_NEWGAME_DIALOG_TRIES', '2') or 2)
 NG_DIALOG_KEY = (os.environ.get('TITLEFLOW_NEWGAME_DIALOG_KEY', 'LEFT') or 'LEFT').strip().upper()
-RELEASE = os.environ.get('TITLEFLOW_RELEASE', 'continue')   # continue (the supported release) or any (pad-allowed)
+RELEASE = release_mode()   # auto (the host's own Continue), lab-continue or lab-any (the lab verbs)
 TITLE_TIMEOUT = float(os.environ.get('TITLEFLOW_TITLE_SECONDS', '300'))
 WORLD_TIMEOUT = float(os.environ.get('TITLEFLOW_WORLD_SECONDS', '300'))
 NEWGAME_TIMEOUT = float(os.environ.get('TITLEFLOW_NEWGAME_SECONDS', '120'))
 CONTINUE = (15, 255)   # world/orderflags.h TitleSaveContinueType/TitleSaveContinueIndex, the game's Continue call
 GATE_INSTALLED = 'TITLEFLOW Continue/Load gate detour installed'
+FLOW_ON = 'TITLEFLOW on: shared-story title flow (session 1, apply on)'
+TITLE_FLOW_KEYS = ('title_flow', 'title_flow_apply', 'title_flow_session')   # none of them may be in a written config
+WAITING_REASON = 'waiting for the host to release Continue/Load'
+NEWGAME_REASON = 'synchronized New Game is active'
 REFUSED = re.compile(r'TITLEFLOW refused title load slot (\d+) (\d+): (.*)')
 RELEASED = re.compile(r'TITLEFLOW synchronized load nonce (\d+) slot (\d+) (\d+): asked the game to load')
+HOST_LOADS = re.compile(r'TITLEFLOW the host loads slot (\d+) (\d+): the guests are released \(nonce (\d+), '
+                        r'their games continue too\)')
+HOST_NEWGAME = re.compile(r"TITLEFLOW the host started a New Game: the guests' Continue/Load is held \(nonce (\d+)\) "
+                          r'so they start New Game too')
+GUEST_NEWGAME = re.compile(r'TITLEFLOW host started synchronized New Game \(nonce (\d+) difficulty (\d+)\); '
+                           r'Continue/Load gated: start New Game too \(or ready, or the host cancels\)')
 STATUS = re.compile(r'TITLEFLOW status: (.*)')
 ADAPTER = re.compile(r'^TITLEFLOW adapter: ([^\n]+)', re.M)
 DIRECT_RECEIPT = re.compile(r'^TITLEFLOW direct (dispatched|aborted) \(([a-z_]+)\): ([^\n]*)', re.M)
@@ -162,14 +249,18 @@ def pad_continue():
     return ['wait 800'] + ['tap DOWN', 'wait 700'] * TITLE_ROW + ['tap ENTER', 'wait 4000']
 
 
+CONFIGURED = {}   # slot -> the config dict configure() last saw (judged after setup: the default config proof)
+
+
 def configure(c, slot):
     # No automatic load: both copies must stop at the title. The server rules are set in setup() and checked from it.
-    c.update(auto_continue=False, auto_load='', skip_logos=True,
-             title_flow=True, title_flow_apply=True, title_flow_session='titleflow-smoke')
-    if NG_DIRECT or NG_PAIRED:
-        live.keys_configure(c, slot)
+    # No title_flow key at all: story_shared (what the launcher writes) is what turns the flow and the gate on by default.
+    c.update(auto_continue=False, auto_load='', skip_logos=True, story_shared=True)
+    # The owned keys server (the host is the owner), as a player's launcher-hosted group has it.
+    live.keys_configure(c, slot)
     if (NG_DIRECT and slot == 0) or NG_PAIRED:
         c.update(title_flow_newgame_lab=True)
+    CONFIGURED[slot] = c
 
 
 def title_menu(state):
@@ -257,6 +348,28 @@ def wait_status(slot, needle, timeout):
 
 def wait_log(slot, pattern, timeout, mark=0):
     return until(lambda: pattern.search(log(slot)[mark:]), timeout)
+
+
+def press_guest_continue():
+    """The guest's Continue through pad.script (never the lab titleload verb); returns the refusal match, if any."""
+    mark = len(log(1))
+    pad_result = live.pad_done(1, pad_continue(), timeout=40)
+    report['pad_continue_gated'] = pad_result[:160]
+    return wait_log(1, REFUSED, 20, mark)
+
+
+def guest_refused_waiting():
+    """The guest's Continue is refused while the host holds Continue/Load (the lab gate or the automatic one)."""
+    refused = press_guest_continue()
+    live.require('guest_continue_refused', refused)
+    if refused:
+        check('refusal_is_continue_slot', (int(refused.group(1)), int(refused.group(2))) == CONTINUE)
+        check('refusal_waits_for_leader', refused.group(3).strip() == WAITING_REASON)
+        report['refusal'] = refused.group(0)[:240]
+    after = title_state(1)
+    report['after_refusal_s1'] = (after or '')[:200]
+    check('guest_not_in_world_after_refusal', not in_world(after))
+    check('guest_still_on_title_after_refusal', title_screen(after))
 
 
 class StagedNewGame:
@@ -475,6 +588,52 @@ def walk_to_text_size(flow):
     return state, fields
 
 
+def observed_titles():
+    """Both copies' armed title-instance observation read before any input: {slot: its title instance}."""
+    pre = {}
+    for slot in (0, 1):
+        line = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
+        live.require(f'title_observe_before_s{slot}', line)
+        live.require(f'title_no_accept_before_s{slot}', 'ng_accept=0' in (line or ''))
+        m = re.search(r'ng_this=(0x[0-9a-f]+)', line or '')
+        live.require(f'title_instance_before_s{slot}', m)
+        pre[slot] = m.group(1) if m else ''
+    return pre
+
+
+def accept_and_world(flow, instance):
+    """One copy's native New Game evidence after its text-size ENTER: the accept (start type 1 on the title INSTANCE read
+    before the walk, with the input lock it takes) and then the world the flow end starts. Names follow flow.prefix."""
+    p = flow.prefix
+
+    def accepted():
+        line = flow.status()
+        return line if 'ng_accept=1' in line else None
+    accept = until(accepted, NEWGAME_TIMEOUT, .2)
+    report[f'{p}_accept_status'] = (accept or '')[:500]
+    if not accept:
+        check(f'{p}_accept', False)
+        flow.fail('accept', f'ng_accept=1 did not appear within {NEWGAME_TIMEOUT} s')
+    check(f'{p}_accept', True)
+    m = re.search(r'ng_accept_this=(0x[0-9a-f]+)', accept)
+    check(f'{p}_start_type', 'ng_start_type=1' in accept)
+    check(f'{p}_same_instance', bool(m) and m.group(1) == instance and 'ng_same_instance=1' in accept)
+    check(f'{p}_lock_seen', flow.seen_lock or 'ng_lock_seen=1' in accept)
+    report[f'{p}_accept_this'] = m.group(1) if m else ''
+
+    def worlded():
+        line = flow.status()
+        return line if 'ng_world=1' in line else None
+    world = until(worlded, WORLD_TIMEOUT, .5)
+    report[f'{p}_world_status'] = (world or '')[:500]
+    if not world:
+        check(f'{p}_world', False)
+        flow.fail('world', f'ng_world=1 did not appear within {WORLD_TIMEOUT} s')
+    check(f'{p}_world', True)
+    check(f'{p}_flow_ms', bool(re.search(r'ng_flow_ms=\d+', world)))
+    check(f'{p}_lock_seen_final', flow.seen_lock or 'ng_lock_seen=1' in world)
+
+
 def run_newgame():
     """TITLEFLOW_NEWGAME=1: a normal pad New Game on s0 while both title instances are observed (no lab verb).
 
@@ -486,14 +645,7 @@ def run_newgame():
     """
     flow = StagedNewGame()
     try:
-        pre = {}
-        for slot in (0, 1):
-            line = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
-            live.require(f'title_observe_before_s{slot}', line)
-            live.require(f'title_no_accept_before_s{slot}', 'ng_accept=0' in (line or ''))
-            m = re.search(r'ng_this=(0x[0-9a-f]+)', line or '')
-            live.require(f'title_instance_before_s{slot}', m)
-            pre[slot] = m.group(1) if m else ''
+        pre = observed_titles()
         report['newgame_instances_before'] = {str(k): v for k, v in pre.items()}
 
         state, fields = walk_to_text_size(flow)
@@ -524,32 +676,7 @@ def run_newgame():
             flow.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])
         flow.note('text_size_accept_ui', flow.fresh_ui() or flow.last_ui)
 
-        def accepted():
-            line = flow.status()
-            return line if 'ng_accept=1' in line else None
-        accept = until(accepted, NEWGAME_TIMEOUT, .2)
-        report['newgame_accept_status'] = (accept or '')[:500]
-        if not accept:
-            check('newgame_accept', False)
-            flow.fail('accept', f'ng_accept=1 did not appear within {NEWGAME_TIMEOUT} s')
-        check('newgame_accept', True)
-        m = re.search(r'ng_accept_this=(0x[0-9a-f]+)', accept)
-        check('newgame_start_type', 'ng_start_type=1' in accept)
-        check('newgame_same_instance', bool(m) and m.group(1) == pre[0] and 'ng_same_instance=1' in accept)
-        check('newgame_lock_seen', flow.seen_lock or 'ng_lock_seen=1' in accept)
-        report['newgame_accept_this'] = m.group(1) if m else ''
-
-        def worlded():
-            line = flow.status()
-            return line if 'ng_world=1' in line else None
-        world = until(worlded, WORLD_TIMEOUT, .5)
-        report['newgame_world_status'] = (world or '')[:500]
-        if not world:
-            check('newgame_world', False)
-            flow.fail('world', f'ng_world=1 did not appear within {WORLD_TIMEOUT} s')
-        check('newgame_world', True)
-        check('newgame_flow_ms', bool(re.search(r'ng_flow_ms=\d+', world)))
-        check('newgame_lock_seen_final', flow.seen_lock or 'ng_lock_seen=1' in world)
+        accept_and_world(flow, pre[0])
 
         guest = read_status(1)
         report['newgame_guest_status'] = (guest or '')[:300]
@@ -561,6 +688,69 @@ def run_newgame():
         check('alive', live.alive())
     finally:
         flow.finish()
+
+
+def run_newgame_together():
+    """TITLEFLOW_NEWGAME_TOGETHER=1: the host's native New Game holds the guest's Continue/Load; the guest starts its own.
+
+    No lab verb and no mod-started New Game anywhere: the host walks its own native panels (walk_to_text_size) and
+    accepts with the native Enter, exactly as run_newgame does, and reaches its world without any title load. The
+    coordinator then announces the host's New Game: the guest's status shows the start_newgame directive and its log
+    line, and its pad Continue is refused because a synchronized New Game is active. The guest then walks its own native
+    panels (a second staged walk, prefix guest_newgame) and accepts with its own native Enter; each copy's own accept
+    and world evidence is read like the host's.
+    """
+    host, guest = StagedNewGame(0, 'newgame'), StagedNewGame(1, 'guest_newgame')
+    try:
+        pre = observed_titles()
+        report['newgame_instances_before'] = {str(k): v for k, v in pre.items()}
+        mark0, mark1 = len(log(0)), len(log(1))
+
+        walk_to_text_size(host)
+        host.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])
+        host.note('text_size_accept_ui', host.fresh_ui() or host.last_ui)
+        accept_and_world(host, pre[0])
+
+        started = wait_log(0, HOST_NEWGAME, 60, mark0)
+        live.require('host_newgame_logged', started)
+        nonce = int(started.group(1))
+        report['together_nonce'] = nonce
+        heard = wait_status(1, f'directive=start_newgame#{nonce}(', 40)
+        live.require('guest_hears_newgame', heard)
+        report['guest_newgame_directive_status'] = heard[:240]
+        line = wait_log(1, GUEST_NEWGAME, 30, mark1)
+        live.require('guest_newgame_line', line)
+        check('guest_newgame_nonce_matches', int(line.group(1)) == nonce)
+        report['guest_newgame_log'] = line.group(0)[:240]
+        # Nobody's New Game is started by the mod: the guest has not accepted anything yet.
+        check('guest_not_started_by_host', 'ng_accept=0' in read_status(1))
+
+        # While the host's New Game is active the guest's Continue is refused for that reason and it stays on the title.
+        refused = press_guest_continue()
+        live.require('guest_continue_refused_newgame', refused)
+        if refused:
+            check('refusal_newgame_is_continue_slot', (int(refused.group(1)), int(refused.group(2))) == CONTINUE)
+            check('refusal_newgame_reason', refused.group(3).strip() == NEWGAME_REASON)
+            report['refusal_newgame'] = refused.group(0)[:240]
+        after = title_state(1)
+        report['after_refusal_newgame_s1'] = (after or '')[:200]
+        check('guest_not_in_world_after_newgame_refusal', not in_world(after))
+        check('guest_still_on_title_after_newgame_refusal', title_screen(after))
+
+        # The guest then starts its own New Game through its native panels.
+        walk_to_text_size(guest)
+        guest.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])
+        guest.note('text_size_accept_ui', guest.fresh_ui() or guest.last_ui)
+        accept_and_world(guest, pre[1])
+
+        check('no_mod_started_newgame', 'TITLEFLOW direct dispatched' not in log(0) + log(1))
+        for slot in (0, 1):
+            ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
+            check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
+        check('alive', live.alive())
+    finally:
+        host.finish()
+        guest.finish()
 
 
 def send_titleflow(slot, *args):
@@ -711,12 +901,89 @@ def run_newgame_paired():
             flow.finish()
 
 
+def observation_tail():
+    """TITLEFLOW_OBSERVE=1: the guest's title instance is invalidated by the load; both observations are disarmed."""
+    after_load = wait_status(1, 'ng_observe=1 ng_instance=0', 20)
+    report['title_observation_after_load'] = after_load
+    check('title_observation_invalidated', after_load)
+    for slot in (0, 1):
+        ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
+        check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
+
+
+def run_automatic():
+    """The default scenario: the flow a player gets, no lab verb. The guest's Continue is refused while the host is on
+    the title; the host's own pad Continue releases the guest, whose game then loads by itself; both reach the world."""
+    guest_refused_waiting()
+    mark0, mark1 = len(log(0)), len(log(1))
+    report['pad_continue_host'] = live.pad_done(0, pad_continue(), timeout=40)[:160]
+    loads = wait_log(0, HOST_LOADS, 60, mark0)
+    live.require('host_release_logged', loads)
+    check('host_release_is_continue_slot', (int(loads.group(1)), int(loads.group(2))) == CONTINUE)
+    report['host_release'] = loads.group(0)[:240]
+    check('host_continue_not_refused', not REFUSED.search(log(0)[mark0:]))
+    released = wait_log(1, RELEASED, 60, mark1)
+    live.require('guest_synchronized_load', released)
+    check('guest_load_is_continue_slot', (int(released.group(2)), int(released.group(3))) == CONTINUE)
+    check('release_nonce_matches', released.group(1) == loads.group(3))
+    report['release'] = released.group(0)[:240]
+    for slot in (0, 1):
+        world = live.wait_ui(slot, in_world, WORLD_TIMEOUT)
+        report[f'world_s{slot}'] = (world or title_state(slot))[:200]
+        live.require(f'in_world_s{slot}', world)
+    if OBSERVE:
+        observation_tail()
+    check('alive', live.alive())
+
+
+def run_lab_release():
+    """TITLEFLOW_RELEASE=lab-continue|lab-any: the host holds the gate and releases it with the lab verbs."""
+    # 1. The host holds the gate; the guest hears it and is gated.
+    mark0 = len(log(0))
+    ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'gate')
+    live.require('host_gate_sent', until(lambda: 'TITLEFLOW lab gate:' in log(0)[mark0:], 15, .5))
+    gated = wait_status(1, 'directive=gate_load#', 40)
+    live.require('guest_hears_gate', gated)
+    report['guest_gated_status'] = gated[:200]
+    # 2. The guest presses Continue through pad.script: the native detour refuses it and the guest stays on the title.
+    guest_refused_waiting()
+    # 3. The host releases Continue/Load. The pinned continue slot is loaded by the guest's coordinator;
+    #    lab-any instead lets the guest's own pad.script Continue pass the gate.
+    mark0, mark1 = len(log(0)), len(log(1))
+    if RELEASE == 'lab-any':
+        ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'allow', 'any')
+        live.require('host_allow_sent', until(lambda: 'TITLEFLOW lab allow:' in log(0)[mark0:], 15, .5))
+        released = wait_status(1, 'directive=allow_load#', 40)
+        live.require('guest_hears_allow', released)
+        pad_result = live.pad_done(1, pad_continue(), timeout=40)
+        report['pad_continue_allowed'] = pad_result[:160]
+    else:
+        ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'allow', 'continue')
+        live.require('host_allow_sent', until(lambda: 'TITLEFLOW lab allow:' in log(0)[mark0:], 15, .5))
+        released = wait_log(1, RELEASED, 60, mark1)
+        live.require('guest_release_load', released)
+        if released:
+            check('release_is_continue_slot', (int(released.group(2)), int(released.group(3))) == CONTINUE)
+            report['release'] = released.group(0)[:240]
+    world = live.wait_ui(1, in_world, WORLD_TIMEOUT)
+    report['world_s1'] = (world or title_state(1))[:200]
+    live.require('guest_in_world_after_allow', world)
+    if OBSERVE:
+        observation_tail()
+    check('alive', live.alive())
+
+
 try:
-    server_args = ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on')
-    if NG_DIRECT or NG_PAIRED:
-        live.start_server = partial(live.start_keys_server, owned=True)
-        server_args += ('--policy-set', 'identity=keys')
+    # Always the owned keys server (identity=keys, the host is the owner): a player's launcher-hosted server has an owner.
+    live.start_server = partial(live.start_keys_server, owned=True)
+    server_args = ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on', '--policy-set', 'identity=keys')
     live.setup(configure, server_args, launch=False)
+    # The default config: story_shared and no title_flow key (the proof that the flow is on by default).
+    for slot in (0, 1):
+        written = CONFIGURED.get(slot, {})
+        stray = sorted(k for k in TITLE_FLOW_KEYS if k in written)
+        report[f'config_title_flow_keys_s{slot}'] = stray
+        live.require(f'default_config_s{slot}', written.get('story_shared') is True and not stray)
     # The server is the friends preset, with the two rules titleflow is gated by explicitly on.
     policy = live.http('GET', '/coop/policy')
     rules = {row.get('key'): row.get('value') for row in policy.get('settings', [])}
@@ -731,12 +998,16 @@ try:
         installed = until(lambda slot=slot: GATE_INSTALLED in log(slot), 60, .5)
         report[f'gate_log_s{slot}'] = '\n'.join(line for line in log(slot).splitlines() if 'TITLEFLOW' in line)[-500:]
         live.require(f'gate_installed_s{slot}', installed)
+        live.require(f'title_flow_on_s{slot}', FLOW_ON in log(slot))
     host_status = wait_status(0, 'on_title=1', 20)
     guest_status = wait_status(1, 'on_title=1', 20)
     live.require('host_coord_on_title', host_status)
     live.require('guest_coord_on_title', guest_status)
     report['status_before_gate'] = {'s0': host_status[:200], 's1': guest_status[:200]}
-    if OBSERVE or NEWGAME:
+    # The owned server: the host is the leader and the guest has seen the owner.
+    live.require('host_is_leader', wait_status(0, 'leader=1', 40))
+    live.require('guest_owner_seen', wait_status(1, 'owner_seen=1', 40))
+    if OBSERVE or NEWGAME or TOGETHER:
         for slot in (0, 1):
             ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'on')
             observed = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
@@ -747,57 +1018,12 @@ try:
         run_newgame_paired()
     elif NEWGAME:
         run_newgame()
+    elif TOGETHER:
+        run_newgame_together()
+    elif RELEASE == 'auto':
+        run_automatic()
     else:
-        # 1. The host holds the gate; the guest hears it and is gated.
-        mark0 = len(log(0))
-        ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'gate')
-        live.require('host_gate_sent', until(lambda: 'TITLEFLOW lab gate:' in log(0)[mark0:], 15, .5))
-        gated = wait_status(1, 'directive=gate_load#', 40)
-        live.require('guest_hears_gate', gated)
-        report['guest_gated_status'] = gated[:200]
-        # 2. The guest presses Continue through pad.script: the native detour refuses it and the guest stays on the title.
-        mark1 = len(log(1))
-        pad_result = live.pad_done(1, pad_continue(), timeout=40)
-        report['pad_continue_gated'] = pad_result[:160]
-        refused = wait_log(1, REFUSED, 20, mark1)
-        live.require('guest_continue_refused', refused)
-        if refused:
-            check('refusal_is_continue_slot', (int(refused.group(1)), int(refused.group(2))) == CONTINUE)
-            check('refusal_waits_for_leader', refused.group(3).strip() == 'waiting for the host to release Continue/Load')
-            report['refusal'] = refused.group(0)[:240]
-        after = title_state(1)
-        report['after_refusal_s1'] = (after or '')[:200]
-        check('guest_not_in_world_after_refusal', not in_world(after))
-        check('guest_still_on_title_after_refusal', title_screen(after))
-        # 3. The host releases Continue/Load. With title_flow_apply the pinned continue slot is loaded by the coordinator;
-        #    TITLEFLOW_RELEASE=any instead lets the guest's own pad.script Continue pass the gate.
-        mark0, mark1 = len(log(0)), len(log(1))
-        if RELEASE == 'any':
-            ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'allow', 'any')
-            live.require('host_allow_sent', until(lambda: 'TITLEFLOW lab allow:' in log(0)[mark0:], 15, .5))
-            released = wait_status(1, 'directive=allow_load#', 40)
-            live.require('guest_hears_allow', released)
-            pad_result = live.pad_done(1, pad_continue(), timeout=40)
-            report['pad_continue_allowed'] = pad_result[:160]
-        else:
-            ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'allow', 'continue')
-            live.require('host_allow_sent', until(lambda: 'TITLEFLOW lab allow:' in log(0)[mark0:], 15, .5))
-            released = wait_log(1, RELEASED, 60, mark1)
-            live.require('guest_release_load', released)
-            if released:
-                check('release_is_continue_slot', (int(released.group(2)), int(released.group(3))) == CONTINUE)
-                report['release'] = released.group(0)[:240]
-        world = live.wait_ui(1, in_world, WORLD_TIMEOUT)
-        report['world_s1'] = (world or title_state(1))[:200]
-        live.require('guest_in_world_after_allow', world)
-        if OBSERVE:
-            after_load = wait_status(1, 'ng_observe=1 ng_instance=0', 20)
-            report['title_observation_after_load'] = after_load
-            check('title_observation_invalidated', after_load)
-            for slot in (0, 1):
-                ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
-                check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
-        check('alive', live.alive())
+        run_lab_release()
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
     report['error'] = traceback.format_exc()[-1200:]

@@ -17,9 +17,10 @@ Configuration: `host_fights`, `join_fights`.
 The owner's decision: each player plays their own save and story, and in a boss fight **one game owns the fight** while
 other players join it as **visitors**. This is the first step, for the catcher fight of a BT area, over the relay's
 broadcast mode: the fight channel ([Fight channel](../wire-protocol.md#fight-channel); [The fight channel](../server-api.md#fight-channel)) and
-`fights.h`. Config (both off by default; they need the game provider and `game_thread`):
-`"host_fights": true` offers a catcher fight that starts in this game to the players near; `"join_fights": true` joins
-a fight this game is offered (always, for now; a prompt later).
+`fights.h`. Config (both on by default in group play since 2026-12-16, owner's decision: true with the relay, the game
+provider and `game_thread`, which they need; each `false` turns its half off): `host_fights` offers a catcher fight that
+starts in this game to the players near; `join_fights` joins a fight this game is offered (always, for now; a prompt
+later).
 
 ### Who owns what
 
@@ -193,7 +194,8 @@ Configuration: `fight_handoff`.
 own high-water mark, and a new visitor receives the current health immediately. Hits observed between two owner
 updates are counted before applying the next update, so that update cannot hide a visitor's hit.
 
-`"fight_handoff": true` is an additional opt-in, off by default, requiring `host_fights` or `join_fights`. An owner
+`"fight_handoff": true` is an additional opt-in, off by default, requiring `host_fights` or `join_fights` (on in group
+play by default). An owner
 with it publishes a committed health snapshot with the damage totals already accepted. A visitor with it allows the
 relay to promote their running copy when the owner leaves or stops keeping the fight. Other joined visitors follow
 the new owner even when they have not opted into taking ownership themselves. The relay chooses the eligible

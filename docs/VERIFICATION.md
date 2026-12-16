@@ -76,7 +76,21 @@ of the two-player link and "group play" for players on one server.
 ## Group play and the OpenStrand server
 
 <a id="story-bosses-in-group-play"></a>
-### Story bosses in group play (opt-in `group_bosses`; 2026-11-21)
+### Story bosses in group play (`group_bosses`, on by default in group play since 2026-12-16; 2026-11-21)
+
+**2026-12-16, live, three copies on one PC, Order 16 on the default keys.** The copies began at Order 15 complete
+(`story-25-order15-done`, per-slot saves) with the kit's group config and no `group_bosses`, `group_boss_higgs`,
+`group_boss_cliff`, `host_fights`, `join_fights` or `catch_feed` key written (only `lab_godmode`, which keeps the Sams
+alive). Each game's log said `STORYBOSS ready (group_bosses on; kinds 110..114)`, `FIGHT ready: hosts fights joins fights`
+and `CATCHFEED hook in`. After the Port Knot City arrival trigger every game held one catcher with the same id and place
+(`57345`, `-1920.47 -621.09 145.05`, read from each process); the fight's owner moved to the second game by the
+hand-off (`STORYBOSS owning BT Catcher fight 1 (hand-off successor, distance 47.6 m)`) and the other two followed it
+asleep (`CATCHERCOPY asleep`). One hit of 10 through the game's hit path on a visitor's asleep copy
+(`BOSSMIRROR strike: delivered 10 to the story catcher (an asleep copy)`) took the catcher from 100 to 92.86 in all
+three games. The rest of its life went through the owner; `ldfp_00130_defeated_catcher` and `ldfp_00130_success`
+became 1 in all three games, each logged `CATCHFEED defeat id 0xe001`, the visitors `CATCHERCOPY woken: the owner's
+catcher was defeated`, and the owner's and a visitor's game both showed the Order 16 results screen ("Target
+Eliminated!"). No `STORYBOSS` refusal in any game.
 
 Live 2026-11-22 for a BT catcher (two copies in the Boss Battle replay of the first catcher, code 287): one owner, one joined visitor, each player's hit applied once on both games (100 → 90 → 75), no refusal. Whale, titan and human bosses not run live (`mod/storyboss.h`, [Story bosses together](reference/features/story-bosses.md#story-bosses-together)). Static synthesis in `mod/game_offsets.md` ("Story bosses in group play"): `BossBattle` (bit 15 of `[*(image+0x7bf6e88)+8]`, excluding private-room replays where fact 12 is set) with BT story bosses (catcher types 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost) read and written via the verified catcher manager (`0x7bee060`) and base component (`0x3daf340`, floor 0.05 %, entity pose `+0xc8` for distance); the titan (type 3, no base component; Boss Battle replay 289 live-probed 2026-11-23) is read and written through its `DSCatcherTitanDamageComponent` state block (`*(comp+0x880)`: life `+0x50`, full `+0x54`; static 2026-11-23, unverified live). Human bosses (`HiggsFistfight` bit 34, `MemoriesOfCliff` bit 51, `WW1` bit 32, `M650Beach` bit 33; Higgs and Cliff also on a bare `BossBattle` with their actor up, as in replay 290) have experimental single-part readers/writers behind independent `group_boss_higgs` / `group_boss_cliff` flags, both off by default. Higgs: unit `0x3e2b878` (measured live, the default of `group_boss_higgs_unit_rva`), actor `0x3e2b738`, life on the actor (phase `+0x154`, life `+0x158`, phase full lives `+0x160..+0x168`; static, unverified live). Cliff (replays 292-294, live-probed 2026-11-23: one `DSCliffGameActor` alone in a `DSCliffGameActorUnit`, body with `DSCliffDamageComponent`; 292 sets `WW1`, 293 and 294 a bare `BossBattle`): unit `0x3e2a8b0` (the default of `group_boss_cliff_unit_rva`) and actor `0x3e2c958`, life on the actor `+0x160` out of his config's `MaxLife` (`*(actor+0xb8)+0x20`; static, unverified live). The destructibility candidate (`D = *(entity+0xc0)`) read 0 on every boss and the porter live and is gone. An exact unit with exactly one live LOD-2 actor is required; ambiguous, unreadable or invalid health refuses. Direct-store bar/phase/defeat effects and stagger are unverified (`mod/game_offsets.md`, "Titan and Higgs health", "Cliff health", "Human story boss readers"). A bare `BossBattle` (no catcher, no human-boss flag) is a fight still starting and is refused only if still unrecognised 30 s after the last loading, setup, pause or cutscene flag (2026-11-22: live, a Boss Battle replay of the first catcher showed the refusal notice before its supported fight; test and mutant `START_REFUSES`; live after the fix: no refusal, `start_waits` 1 on each copy). An enabled human boss whose actor is not found yet (2026-11-23 live, replay 292: `WW1` up before Cliff spawned, a refusal notice before a fight that then was shared) gets the same grace; with its flag off it is refused at once (test `humanStartGrace`, mutant `HUMAN_START_REFUSES`; live re-run pending). Over the broadcast relay fight channel using `FightInfo::kind` 110–114 only (`110` BT Catcher, `111` BT Whale, `112` BT Titan, `113` Higgs, `114` Cliff; `world/relay.cpp` sends Offers between simultaneous owners of the same story boss kind so they merge onto one owner): nearest player to the boss owns authoritative health, other players send cumulative damage events (format 111), owner mirrors health (format 110) with rate (`200 ms`) and threshold (`0.25 %`), active nearest-player hand-off with hysteresis (`15 m` margin, `2 s` hold, `5 s` cooldown) and automatic takeover on owner death/disconnect. Tests: `core/tests/broadcast.cpp`, `world/fight_test.cpp` (+ mutant `RELAY_STORYBOSS_MERGE`), `mod/storyboss_test.cpp` (35 mutants, including native-layout fake titan and human health through the real in-memory relay and default-off config checks), `mod/unit.cpp` (`CONFIG_GROUP_BOSSES`), and fake-world `mod/test_storyboss_group.py` through real `coop-world` (3 mutant `.so` builds). Unknown until a live run: live BT story boss (Whale/Titan) defeat cutscene behaviour at floor `0.05 %`, Cliff/Higgs actor unit vtables and destructibility safety, and boss stagger offsets.
 
@@ -1590,6 +1604,25 @@ The game's own message feed tells the player what happens to the session: the pa
 One copy opened the pause menu (scripted keys, no window focus), returned to the title screen and loaded its save again. The other copy hid the partner and said they were away, then back; the returning copy made its own body, gear and name label again in the new world; both showed the partner 3 to 5 mm from the other porter; no fault record in either process.
 
 ### Shared title-screen Continue and Load gate
+
+**2026-12-16, live, two copies on one PC, the default config of a shared story.** Each copy's config had
+`story_shared: true` (what the launcher writes for one shared story) and no `title_flow` key, on a friends server with an
+owner (the host's key, `identity=keys`). Both logs said `TITLEFLOW on: shared-story title flow (session 1, apply on)` and
+installed the gate; the host's status said `leader=1`, the guest's `owner_seen=1`. `dskit smoke titleflow` (no lab verb):
+the guest's pad Continue was refused (`TITLEFLOW refused title load slot 15 255: waiting for the host to release
+Continue/Load`) and it stayed on the title; the host's own pad Continue went through and released it (`TITLEFLOW the host
+loads slot 15 255: the guests are released (nonce 1, their games continue too)`); the guest's game loaded the same slot by
+itself (`TITLEFLOW synchronized load nonce 1 slot 15 255: asked the game to load`) and both reached gameplay.
+`TITLEFLOW_NEWGAME_TOGETHER=1`: the host walked the native New Game panels and accepted (start type 1, world module up);
+the first run failed (`host_newgame_logged`: the New Game was only inferred once the porter was in the world, after the
+opening cutscenes), and after the fix (the world module ends the title visit) the guest heard the host's New Game at once
+(`TITLEFLOW host started synchronized New Game (nonce 1 difficulty 2); Continue/Load gated: start New Game too ...`), its
+pad Continue was refused (`synchronized New Game is active`) while it stayed on the title, the mod started no New Game for
+it, and it walked its own native New Game panels to its own world (`ng_accept=1`, `ng_world=1`). Saves unchanged, no fault
+records, in both runs. The default run passed again with the fix.
+A game without `story_shared` is unchanged: `TITLEBOOT_PARTS=named_save,logo_skip dskit smoke titleboot` on the same
+build, with no `title_flow` or `story_shared` key written, passed with no `TITLEFLOW on:` line and no gate in either log
+(`title_flow_default_off_s0/s1`), both named saves loaded and the logo skip installed.
 
 **2026-12-11, live, two copies on one PC on a friends server.** The Continue/Load hook installed in both copies. The
 guest's pad input reached the game's Continue request for slot `15 255`. The mod refused it while the host held the
