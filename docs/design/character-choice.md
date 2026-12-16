@@ -433,8 +433,13 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   The backpack stays the porter's own when the cases cannot be drawn. Checked live (see VERIFICATION.md): the copies sit on the joints within 12 mm;
   the game shows the hidden pieces again every tick, so they are hidden again each tick. The BB pod (and the baby) follow Sam's pod part, so the game hides
   them under the self view's part mask; their nodes count as worn while the self body stands in (`chargear::podFollowsMask`), and the pod now shows on
-  the self body (6 copies). Hiding again costs about 2 to 11 us a tick (worst tick about 1.3 ms). Open: one picture about three seconds after a
-  clothes change (round 1) showed the pack beside the torso; four later changes showed the pack touching her back, so it is a short window after a change; cause unknown.
+  the self body (6 copies). Hiding again costs about 2 to 11 us a tick (worst tick about 1.3 ms). The pack beside the torso after a clothes change
+  (found 2026-12-17): the wearer was listed only while the body stood in, so a clothes change (body hidden, Sam shown) or the camera inside the body
+  took the copies off; when the body stood in again a new mirror waited for a stable plan (about 4 s) and meanwhile the porter's own pack drew on his
+  hidden skeleton, which a character's shape does not fill. Now the copies stay on the body while charbody keeps it live (`chargear::selfGearBody`:
+  standing in, latching, under the ground with the camera inside, or hidden; they follow its visibility), only the hiding of the porter's own pieces
+  follows standing in, and the pod rule follows our bit on the mask. A new body's first stand-in (after a load or a new pick) waits, latched under
+  the ground with Sam shown, until its copies are made (`chargear::SelfWait`, at most 12 s, logged as `CHARGEAR own gear: the self body waited`).
 ### 3.9 Settings
 
 Player settings go in `mod.json` through the launcher; the server rule is the owner's. Defaults are recommendations; none of
@@ -677,6 +682,10 @@ Each stage names one live check and what the games must show.
   carrier and body go at an event and come back after it, and go when the player turns back into Sam. Not yet seen: the
   hood raised by real rain (indoors, a lab stand-in raised it), the exos tint on the carrier (the sender wore no tint), the
   suit colour visibly changing Fragile's suit, and a story load with a carrier up. Seen later (2026-12-16): real rain raising the hood, the exos tint on the carrier, the carrier coming back after the private room's load; the suit colour shows only on the raised hood (the body's suit does not change).
+  Suit colour, 2026-12-17: the character models do not read the game's suit colour variable (0x2967E719): set and read back on Fragile's porter
+  suit, the Bridges porter and Sam's MULE suit, none changed, while the game's own Sam and a Sam double turned red all over; only Sam's porter-suit
+  parts read it, among them the carrier's raised hood. So no character body takes the colour and the carrier's hood takes the body's (none):
+  the hood now matches the suit under it (`charlooks::Plan::hoodSuit`).
   Tags, 2026-12-16 (tester reports of v0.4.0: names missing at times, Deadman without hands): the tag stands on the
   character body whatever `character_looks` says (`charlooks::tagBody`; v0.4.0 put it on the hidden Sam body, so no name
   was drawn over any character); the HUD's three names go to players' bodies before cases on the ground

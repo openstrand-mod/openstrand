@@ -292,8 +292,50 @@ int main(){
         for(unsigned i=0;i<settle;++i)set.tick(world,{{chargear::SelfGearKey,selfBody,std::nullopt,true,{}}});
         CHECK(w.on(selfBody)==3&&set.made(chargear::SelfGearKey)==3);
         CHECK(set.copyAt(chargear::SelfGearKey,"HLP_Backpack")!=0&&set.copies(chargear::SelfGearKey).size()==3&&set.helpers(chargear::SelfGearKey).size()==3);
-        // Not listed any more (the body stopped standing in): the copies come off.
+        // Listed while only hidden (the clothes change, the game hiding Sam): the copies stay and are hidden with the body; shown
+        // again, the same copies show at once, none is made again (live 2026-12-17: remade about 4 s after the body stood in again).
+        const unsigned creates=w.creates;
+        sites[selfBody]={false,{}};
+        for(unsigned i=0;i<settle;++i)set.tick(world,{{chargear::SelfGearKey,selfBody,std::nullopt,true,{}}});
+        CHECK(w.on(selfBody)==3&&w.piece(selfBody,"HLP_Backpack")&&!w.piece(selfBody,"HLP_Backpack")->visible&&w.removes==0);
+        sites[selfBody]={true,{}};
+        set.tick(world,{{chargear::SelfGearKey,selfBody,std::nullopt,true,{}}});
+        CHECK(w.on(selfBody)==3&&w.piece(selfBody,"HLP_Backpack")->visible&&w.creates==creates&&w.removes==0);
+        CHECK(set.of(chargear::SelfGearKey)&&set.of(chargear::SelfGearKey)->planned()&&set.of(chargear::SelfGearKey)->done());
+        // Not listed any more (the body was taken away): the copies come off.
         set.tick(world,{});CHECK(w.on(selfBody)==0&&set.made()==0);
+        // A mirror with no plan yet is done() but not planned(): the self body's wait asks for both.
+        gear::Mirrors fresh(w.api(),[&](uint64_t b)->std::optional<gear::Site>{auto it=sites.find(b);if(it==sites.end())return std::nullopt;return it->second;},
+                            []{return porterGear();},Image,[&](const std::string&){});
+        fresh.tick(world,{{chargear::SelfGearKey,selfBody,std::nullopt,true,{}}});
+        CHECK(fresh.of(chargear::SelfGearKey)&&fresh.of(chargear::SelfGearKey)->done()&&!fresh.of(chargear::SelfGearKey)->planned());
+        fresh.clear();
+    }
+    // ---- which body the own copies are on: the live self body, standing in or not
+    {
+        const uint64_t body=0x64000000;
+        CHECK(chargear::selfGearBody(true,body,body)==body);
+        CHECK(chargear::selfGearBody(true,body,0)==body);          // latching, waiting, the camera inside it, or only hidden: the copies stay
+        CHECK(chargear::selfGearBody(false,body,body)==0);         // a setting off: none
+        CHECK(chargear::selfGearBody(true,0,0)==0);
+    }
+    // ---- a new self body's first stand-in waits for its copies, at most WaitMs; never again for that body
+    {
+        using chargear::SelfWait;const uint64_t a=0x64000000,b=0x65000000;
+        SelfWait w;
+        CHECK(w.ready(0,true,true,false,0));                       // no body: nothing to wait for
+        CHECK(w.ready(a,false,true,false,100));                    // it would not stand in now: the gate decides
+        CHECK(!w.ready(a,true,true,false,1000)&&w.waits()==1);     // the porter shows gear, the copies are not made: it waits
+        CHECK(!w.ready(a,true,true,false,1000+SelfWait::WaitMs-1)&&w.waits()==1);
+        CHECK(w.ready(a,true,true,true,1500)&&w.stood(a)&&w.timeouts()==0&&w.waitedMs()==500);   // made: it stands in
+        CHECK(w.ready(a,true,true,false,1600));                    // a gear change in play: it stays (no second wait for that body)
+        CHECK(w.ready(a,false,true,false,1700)&&w.ready(a,true,true,false,1800));   // hidden and back (a clothes change): no wait
+        // A new body (a load) waits again; nothing worn: no wait.
+        CHECK(!w.ready(b,true,true,false,5000)&&!w.stood(b));
+        SelfWait none;CHECK(none.ready(a,true,false,false,0)&&none.waits()==0&&none.stood(a));
+        // Never made (a refused copy): it stands in after WaitMs, counted.
+        CHECK(!w.ready(b,true,true,false,5000+SelfWait::WaitMs-1));
+        CHECK(w.ready(b,true,true,false,5000+SelfWait::WaitMs)&&w.timeouts()==1&&w.waits()==2&&w.waitedMs()==SelfWait::WaitMs);
     }
     // ---- a piece with an offset of its own from its helper (the baby in the pod) on a body with a helper of that name: the offset goes
     // to the copy as it is (live 2026-12-16 on a body with helpers of its own: the negated one put it 322 mm from the porter's), scaled by the fit

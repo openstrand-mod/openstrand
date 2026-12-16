@@ -37,6 +37,7 @@ struct CharGearState {
     std::optional<std::vector<mod::carryplace::Placed>> carryPlaced;   // where each case sits against his backpack, last measured
     bool carryKnown=false;
     uint64_t hideUs=0,hideMaxUs=0,hideTicks=0;               // what charGearSelfHide cost while the body stood in (microseconds, summed / worst / ticks)
+    mod::chargear::SelfWait wait;unsigned waitsTold=0;      // a new self body's first stand-in waits for its copies
 };
 #ifndef _WIN32
 #pragma GCC visibility pop
@@ -45,9 +46,15 @@ struct CharGearState {
 // body, the places its pieces hang (chargear::anchorFor). Without character_gear the wearers are left as they are.
 void charGearWearers(Runtime&,std::vector<mod::gear::Wearer>&);
 // The own gear on the self body (selfview, 3.8): charGearSelfOn says the copies are wanted now (character_gear and self_character on,
-// the self body standing in for Sam); charGearWearers adds the self wearer; charGearSelfHide, called at the end of tickSelfView, hides
-// the porter's own pieces that have a copy and shows them again the tick the body stops standing in.
+// a live self body: standing in, latching or the camera inside it under the ground, or only hidden; chargear::selfGearBody);
+// charGearWearers adds the self wearer; charGearSelfHide, called at the end of tickSelfView, hides the porter's own pieces that have a
+// copy while the body stands in and shows them again the tick it stops standing in. charGearSelfReady: the self body may stand in now
+// (could: it would; a new body's first stand-in waits for its copies, chargear::SelfWait). charGearSelfMasked: our bit hides Sam (his
+// pod follows the mask and still counts as worn).
 bool charGearSelfOn(Runtime&);
+uint64_t charGearSelfBody(Runtime&);
+bool charGearSelfReady(Runtime&,bool could,uint64_t now);
+bool charGearSelfMasked(Runtime&);
 // The porter's own piece was hidden by charGearSelfHide (it still counts as his shown gear).
 bool charGearHides(Runtime&,uint64_t entity);
 void charGearSelfHide(Runtime&);

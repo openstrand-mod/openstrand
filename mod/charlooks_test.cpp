@@ -112,9 +112,10 @@ int main(){
     // ---- what a character body wears ----
     {
         mod::looks::Looks l;l.suit=4;l.cap=7;l.lens[0]=1;l.lens[1]=2;l.frame[0]=3;l.frame[1]=4;l.exos=31;l.porterSuit=true;l.skeleton=3;l.hood=true;l.hoodType=2;
-        // Fragile (16): a porter suit, no cover row: her colour, the hood, the skeleton; never the exos tint on her.
+        // Fragile (16): a porter suit, no cover row: the hood, the skeleton; never the exos tint on her. The suit colour neither: her
+        // model does not read it (live 2026-12-17), and the carrier's raised hood takes her suit's own colour, not the sender's alone.
         auto f=planFor(characters::fitFor(16),l);
-        CHECK(f.dress.suit==4&&f.dress.exos==mod::looks::None&&f.hood&&f.hoodType==2&&f.exo==Exo::Speed&&f.carrier());
+        CHECK(f.dress.suit==mod::looks::None&&f.hoodSuit==mod::looks::None&&f.dress.exos==mod::looks::None&&f.hood&&f.hoodType==2&&f.exo==Exo::Speed&&f.carrier());
         CHECK(f.hideCap&&f.dress.cap==mod::looks::None);   // the cap hides under the raised hood
         CHECK(!f.hideGlasses&&f.dress.lens[0]==1&&f.dress.frame[1]==4);
         mod::looks::Looks dry=l;dry.hood=false;auto fd=planFor(characters::fitFor(16),dry);
@@ -122,7 +123,9 @@ int main(){
         // A body that wears no porter suit: no colour, no hood (in the rain too); the skeleton still goes on.
         const characters::Fit plain=[]{characters::Fit x;x.porter_suit=false;x.cover=0;return x;}();
         auto d=planFor(plain,l);
-        CHECK(d.dress.suit==mod::looks::None&&!d.hood&&d.exo==Exo::Speed&&!d.hideCap&&d.dress.cap==7);
+        CHECK(d.dress.suit==mod::looks::None&&d.hoodSuit==mod::looks::None&&!d.hood&&d.exo==Exo::Speed&&!d.hideCap&&d.dress.cap==7);
+        // Every offered porter-suit body alike (Sam's MULE suit, the Bridges porter, Higgs' disguise): no colour on the body or the hood.
+        for(uint8_t id:{2,15,16,23,46,52,53}){auto x=planFor(characters::fitFor(id),l);CHECK(characters::fitFor(id).porter_suit&&x.dress.suit==mod::looks::None&&x.hoodSuit==mod::looks::None&&x.hood);}
         // Cover rows: hats, glasses, both.
         characters::Fit hats=plain;hats.cover=characters::kCoverHats;
         auto h=planFor(hats,dry);CHECK(h.hideCap&&!h.hideGlasses&&h.dress.cap==mod::looks::None&&h.dress.lens[0]==1);

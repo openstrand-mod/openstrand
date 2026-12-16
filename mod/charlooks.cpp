@@ -68,8 +68,19 @@ void stamp(looks::Looks& l,Exo e,const std::optional<Hood>& h){
 BodyPlan planFor(const characters::Fit& fit,const looks::Looks& l){
     BodyPlan p;p.dress=l;
     p.dress.exos=looks::None;   // the porter suit's tint list never goes on another model
-#ifndef MUTANT_CHARLOOKS_COLOUR_ANY
+    // The suit colour goes on no character body: their models do not read the game's suit colour variable (live 2026-12-17, colour 2
+    // set and read back on each: Fragile's porter suit, the Bridges porter and Sam's MULE suit kept their own colours, while the game's
+    // own Sam and a Sam double turned red all over). The raised hood on the carrier is Sam's porter suit, which reads it: it takes the
+    // body's colour (none), so it matches the suit under it (v0.4.2 coloured only the hood).
+#ifndef MUTANT_CHARLOOKS_COLOUR_KEPT
+    p.dress.suit=looks::None;
+#else
     if(!fit.porter_suit)p.dress.suit=looks::None;
+#endif
+#ifndef MUTANT_CHARLOOKS_HOOD_SENT
+    p.hoodSuit=p.dress.suit;
+#else
+    p.hoodSuit=l.suit;
 #endif
     p.exo=l.skeleton<ExoTypes?Exo(l.skeleton):Exo::None;
 #ifndef MUTANT_CHARLOOKS_HOOD_ANY

@@ -222,7 +222,8 @@ void Runtime::tickCharLooksDress(bool away,uint64_t now){
         if(st.carrierSet)if(const uint64_t c=st.carrierSet->entity(player)){
             mod::looks::Dressers::Wearer t;t.key=player;t.body=c;
             mod::looks::Looks tint;auto s=st.sent.find(player);
-            if(s!=st.sent.end()){tint.exos=s->second.exos;tint.porterSuit=s->second.porterSuit;tint.suit=s->second.suit;}
+            if(s!=st.sent.end()){tint.exos=s->second.exos;tint.porterSuit=s->second.porterSuit;}
+            tint.suit=p->second.hoodSuit;   // the body's own colour (charlooks.h planFor): the raised hood matches the suit under it
             t.looks=tint;t.heads=[]{return mod::looks::Heads{};};
             carriers.push_back(std::move(t));}}
     auto log=[this](const std::string& row){note(("CHARLOOKS "+row).c_str());};

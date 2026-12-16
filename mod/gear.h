@@ -198,6 +198,11 @@ public:
     // The helpers of the pieces that have a copy on the body (a direct child of it), in plan order.
     std::vector<std::string> helpers() const {std::vector<std::string> h;for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(made_[i].entity&&pieces_[i].parent<0)h.push_back(pieces_[i].helper);return h;}
     bool done() const {return body_&&next_>=pieces_.size();}
+#ifndef MUTANT_GEAR_PLANNED_ALWAYS
+    bool planned() const {return !pieces_.empty();}   // a plan was taken on this body (done() alone is also true before the first plan)
+#else
+    bool planned() const {return true;}
+#endif
     // The copy made for the piece on the body at `helper` (a direct child of the body), or 0.
     uint64_t copyAt(const std::string& helper) const {
         for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(pieces_[i].parent<0&&pieces_[i].helper==helper)return made_[i].entity;
