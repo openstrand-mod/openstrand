@@ -5,7 +5,7 @@ lab; a group that plays one shared story gets the shared title flow by default (
 guests' Continue/Load waits for the host, the host's Continue loads their games too, and the host's New Game asks them to
 start New Game too). Engineering reference. Paths are relative to the repository root. Configuration:
 [configuration.md](../configuration.md). The server side: [server-api.md](../server-api.md#world-events) (event kind
-`titleflow`). Status: In development, see [STATUS.md](../../../STATUS.md).
+`titleflow`). Status: Experimental (the shared-story flow, live 2026-12-16), see [STATUS.md](../../../STATUS.md).
 
 The title load `0x142624A70`, the boot-logo skip (splash page update), `WakeupPrivateRoomStateById` `0x1433CA730`, and
 the title-wait / synchronized New Game design come from Stranded Together (TrollTaylor/stranded-together@937adbe,
@@ -82,11 +82,14 @@ game leads and nothing is gated). In `mod/titleflow.cpp` (`Coordinator::step`, `
   to load`). A host's Load of another slot releases the guests to pick their own save. The host's game never re-loads
   itself, and a guest that already loaded is not loaded twice (two title loads at once crashed the game before). The
   release is said through the host's loading screen and withdrawn (`Idle`) once the host is in the world.
-- **The host's New Game holds the guests.** A host that reaches the world from the title without any title load started
-  a New Game: it says `StartNewGame` (difficulty 2) for 5 minutes (`NewGameHoldMs`), and the guests' Continue/Load is
+- **The host's New Game holds the guests.** A host whose game left the title without any title load and whose world
+  module is up (`GameModule` non-null, about 1.5 s after the native accept, long before the opening cutscenes end and the
+  porter is in the world) started a New Game: it says `StartNewGame` (difficulty 2) for 5 minutes (`NewGameHoldMs`), and the guests' Continue/Load is
   refused (`synchronized New Game is active`; the guest's log says `Continue/Load gated: start New Game too (or ready, or
   the host cancels)`), so each guest presses New Game on its own title. The mod starts no New Game itself (the native
   dispatch stays the lab's `title_flow_newgame_lab`). After the hold the host's entry goes `Idle` and the guests are free.
+- **Live (2026-12-16):** both parts passed on the default config of a shared story (`dskit smoke titleflow` and
+  `TITLEFLOW_NEWGAME_TOGETHER=1`; [the verification log](../../VERIFICATION.md#shared-title-screen-continue-and-load-gate)).
 - **Switches:** `title_flow:false` turns it all off; `title_flow_apply:false` keeps the coordination without the gate.
   The lab verbs (`titleflow gate|allow|newgame|ready|cancel`) still work.
 

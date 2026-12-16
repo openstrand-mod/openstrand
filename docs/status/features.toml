@@ -282,10 +282,11 @@ pillar = "story"
 variant = ["shared"]
 area = "story"
 keys = ["auto_load", "skip_logos", "title_flow", "title_flow_apply", "title_flow_session"]
-status = "In development"
+status = "Experimental"
+verified = "2026-12-16"
 record = "docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate"
 next = "live-test"
-task = "Verify paired New Game, splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title. The Continue/Load gate passed live again on 2026-12-16 and is on whenever `title_flow` is."
+task = "Play the shared-story title flow with real players: the host's Continue loads every guest, the host's New Game holds the guests until they start New Game too (both passed live on the default config 2026-12-16). Verify splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title. The Continue/Load gate passed live again on 2026-12-16 and is on whenever `title_flow` is."
 test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save, enter the private room, read the exact `0x2c57350` room record with `roomexit_state`, then call `roomwake ID` when `+0xa8` bit 1 is clear or private-room mode 1 is inactive. Expect: boot-logo skip and named save load in the log, then a real wake side effect (wake bit 0 -> 1 or mode 1 inactive -> active); an already-awake active room is idempotent and is not counted."
 needs = "game"
 

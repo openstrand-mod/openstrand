@@ -1522,6 +1522,25 @@ One copy opened the pause menu (scripted keys, no window focus), returned to the
 
 ### Shared title-screen Continue and Load gate
 
+**2026-12-16, live, two copies on one PC, the default config of a shared story.** Each copy's config had
+`story_shared: true` (what the launcher writes for one shared story) and no `title_flow` key, on a friends server with an
+owner (the host's key, `identity=keys`). Both logs said `TITLEFLOW on: shared-story title flow (session 1, apply on)` and
+installed the gate; the host's status said `leader=1`, the guest's `owner_seen=1`. `dskit smoke titleflow` (no lab verb):
+the guest's pad Continue was refused (`TITLEFLOW refused title load slot 15 255: waiting for the host to release
+Continue/Load`) and it stayed on the title; the host's own pad Continue went through and released it (`TITLEFLOW the host
+loads slot 15 255: the guests are released (nonce 1, their games continue too)`); the guest's game loaded the same slot by
+itself (`TITLEFLOW synchronized load nonce 1 slot 15 255: asked the game to load`) and both reached gameplay.
+`TITLEFLOW_NEWGAME_TOGETHER=1`: the host walked the native New Game panels and accepted (start type 1, world module up);
+the first run failed (`host_newgame_logged`: the New Game was only inferred once the porter was in the world, after the
+opening cutscenes), and after the fix (the world module ends the title visit) the guest heard the host's New Game at once
+(`TITLEFLOW host started synchronized New Game (nonce 1 difficulty 2); Continue/Load gated: start New Game too ...`), its
+pad Continue was refused (`synchronized New Game is active`) while it stayed on the title, the mod started no New Game for
+it, and it walked its own native New Game panels to its own world (`ng_accept=1`, `ng_world=1`). Saves unchanged, no fault
+records, in both runs. The default run passed again with the fix.
+A game without `story_shared` is unchanged: `TITLEBOOT_PARTS=named_save,logo_skip dskit smoke titleboot` on the same
+build, with no `title_flow` or `story_shared` key written, passed with no `TITLEFLOW on:` line and no gate in either log
+(`title_flow_default_off_s0/s1`), both named saves loaded and the logo skip installed.
+
 **2026-12-11, live, two copies on one PC on a friends server.** The Continue/Load hook installed in both copies. The
 guest's pad input reached the game's Continue request for slot `15 255`. The mod refused it while the host held the
 gate, and the guest stayed on the title screen. After the host released the group to Continue, the same slot loaded and
