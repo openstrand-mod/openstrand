@@ -25,7 +25,7 @@ namespace mod::skeleton {
 using Quat=enemypose::Quat;
 using Vec3f=enemypose::Vec3f;
 constexpr uint8_t Version=1;
-constexpr size_t JointsMax=enemypose::JointsMax,Head=1+4+2+2+6;
+constexpr size_t JointsMax=enemypose::EntryJointsMax,Head=1+4+2+2+6;
 constexpr float HipsMax=enemypose::HipsMax;
 constexpr uint64_t FadeInMs=150,FadeOutMs=250;
 constexpr uint64_t HoldMs=300;   // a body keeps its last pose this long without a sample before it fades back to its own

@@ -141,6 +141,11 @@ Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vec
     return a;
 }
 }
+Ai aiOfEntity(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+    const auto comps=componentsOf(s,base,entity);
+    if(!comps){Ai a;a.why="the entity's components do not read";return a;}
+    return aiOf(s,base,entity,*comps);
+}
 Bt read(const discovery::Sampler& s,uint64_t base,const Ref& r,const Vec3& porter,bool porterKnown){
     Bt b;b.ref=r;
     if(r.actor){b.actorPlace=vec(s,r.actor+game::GameActor::Place);b.live=get<uint8_t>(s,r.actor+game::GameActor::Live);b.lod=get<uint32_t>(s,r.actor+game::GameActor::Lod);
@@ -757,5 +762,10 @@ std::vector<std::string> Probe::frame(const Frame& f){
             out.push_back(watchLine(b,f.base,uint32_t(f.nowMs-watch_.start),b.poseHash));
             if(f.nowMs>=watch_.until){out.push_back(say("watch",true,"finished"));watch_=Watch{};}}}
     return out;
+}
+std::optional<std::pair<uint64_t,uint32_t>> animationManagerOf(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+    const auto comps=componentsOf(s,base,entity);if(!comps)return std::nullopt;
+    const auto a=animOf(s,entity,*comps);if(!a)return std::nullopt;
+    return std::make_pair(a->manager,a->records);
 }
 }

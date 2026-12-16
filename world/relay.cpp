@@ -1138,6 +1138,7 @@ void Relay::join(Player& v,const bc::Join& j){
         bc::Message pending;if(bc::parse(v.election.data(),v.election.size(),pending)==Error::None&&
            pending.transfer.previous==j.owner&&pending.transfer.fight==j.fight){fightSend(v,v.election);return;}}
     auto it=players_.find(j.owner);
+    if(j.op==bc::JoinOp::Yield&&(v.link||v.fightRoute)){++stats_.yieldsRefused;return;}   // the coordinating relay elects only
     if(!v.link&&(v.fightRoute||(it!=players_.end()&&it->second.fightRoute))){
         size_t route=v.fightRoute?v.fightRoute:it->second.fightRoute;
         if(!links_[route-1].config.fights)return;
@@ -1147,6 +1148,7 @@ void Relay::join(Player& v,const bc::Join& j){
         linkFightSend(links_[route-1],0,bc::encode(j));
         if(j.op==bc::JoinOp::Leave&&v.visits==j.owner&&v.fight.info.fight==j.fight){v.fightRoute=0;v.visits=0;v.fight=Player::Hosted{};v.election.clear();}
         return;}
+    if(j.op==bc::JoinOp::Yield){yield(v,j);return;}
     v.takeover=j.takeover;
     if(j.op==bc::JoinOp::Leave){
         if(v.visits&&v.visits==j.owner&&it!=players_.end()&&it->second.fight.info.fight==j.fight)leaveVisit(v,bc::FightStatus::Left);
@@ -1233,11 +1235,19 @@ void Relay::fightTick(uint64_t now){
 }
 
 // Election is performed only by the coordinating relay. Mirrors never elect on a link partition.
-bool Relay::handoff(Player& old){
+// The owner's JOIN yield: its running handoff fight to one of its visitors, the owner staying as a visitor.
+void Relay::yield(Player& o,const bc::Join& j){
+    bool ok=o.fight.on&&o.fight.info.fight==j.fight&&o.fight.visitors.count(j.owner)&&handoff(o,j.owner,true);
+    if(ok)++stats_.yields;else ++stats_.yieldsRefused;
+}
+bool Relay::handoff(Player& old,uint64_t to,bool stays){
 #ifndef MUTANT_RELAY_FIGHT_HANDOFF
     if(old.fightRoute||!old.fight.info.handoff||old.fight.state.size()<4||old.fight.state[0]!=2||old.fight.state[1]!=1)return false;
     Player* next=nullptr;double best=0;
     for(auto id:old.fight.visitors){auto& p=players_.at(id);
+#ifndef MUTANT_RELAY_YIELD_ANY
+        if(to&&id!=to)continue;
+#endif
         if(!p.takeover||!inReach(old,p,0)||(p.link&&(!links_[p.link-1].up||!links_[p.link-1].reach.fights)))continue;
         double d=distance2(where(p),old.fight.info.place);
         if(!next||d<best||(d==best&&p.id<next->id)){next=&p;best=d;}}
@@ -1251,6 +1261,9 @@ bool Relay::handoff(Player& old){
     while(false);
 #endif
     hosted.keptAt=now_;hosted.version=0;hosted.reports.clear();hosted.offeredAt.clear();hosted.visitors.erase(next->id);
+#ifndef MUTANT_RELAY_YIELD_DROPS
+    if(stays){hosted.visitors.insert(old.id);old.visits=next->id;}   // the old owner goes on as a visitor (it is told below)
+#endif
     next->visits=0;next->fight=std::move(hosted);
 #ifdef MUTANT_RELAY_FIGHT_TWO_OWNERS
     old.fight=next->fight;
@@ -1259,11 +1272,11 @@ bool Relay::handoff(Player& old){
     auto bytes=bc::encode(t);
     auto tell=[&](Player& p){p.election=bytes;p.electionAt=now_;fightSend(p,bytes);};
     tell(old);tell(*next);
-    for(auto id:next->fight.visitors){auto& p=players_.at(id);p.visits=next->id;tell(p);}
-    note("relay: fight hand-off from "+hex(old.id)+" to "+hex(next->id)+" with "+std::to_string(next->fight.visitors.size())+" visitors");
+    for(auto id:next->fight.visitors){if(id==old.id)continue;auto& p=players_.at(id);p.visits=next->id;tell(p);}
+    note("relay: fight "+std::string(stays?"yielded":"hand-off")+" from "+hex(old.id)+" to "+hex(next->id)+" with "+std::to_string(next->fight.visitors.size())+" visitors");
     return true;
 #else
-    (void)old;return false;
+    (void)old;(void)to;(void)stays;return false;
 #endif
 }
 // The ids in a linked fight datagram have explicit namespaces. The bit for an id says it belongs to the receiver's

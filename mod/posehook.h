@@ -110,6 +110,16 @@ inline bool alive(const Attachment& a,uint64_t actorEntityNow,uint64_t vtableNow
     return a.entity&&a.actor&&a.vtable&&actorEntityNow==a.entity&&vtableNow==a.vtable;
 #endif
 }
+// Whether an entity may be wrapped at all: only one whose owning actor is known and owns it now, so that alive() can
+// prove it when its handlers are given back. Wrapped without it, a detach takes it for gone: the table forgets the
+// originals while the engine still calls the wraps, and the entity's pose stops (a catcher's copy, 2026-12-15).
+inline bool provable(uint64_t entity,uint64_t actor,uint64_t actorEntityNow){
+#ifdef MUTANT_POSEHOOK_ATTACH_UNPROVEN
+    (void)actor;(void)actorEntityNow;return entity!=0;
+#else
+    return entity&&actor&&actorEntityNow==entity;
+#endif
+}
 // Attachments whose wraps could not be taken out yet (the entity's lock was held by a worker): tried again each tick until
 // they are restored or the entity is no longer the one wrapped. proven(a): see alive(). detach(a,alive): true when it is done
 // (restored, or forgotten when not alive).

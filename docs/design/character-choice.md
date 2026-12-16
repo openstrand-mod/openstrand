@@ -302,7 +302,9 @@ than copying them). One `CharacterBody` per shown player, owned by the existing 
 7. Failure ladder. A load that fails or times out refuses that id for this world and the player stays Sam; after
    `character_retry_s` (default `60,120,300`) the id is tried again, at most `character_retries` (default 5) times a world,
    and at once after a new world or when the player picks again. These are the partner's numbers made settings. A body that
-   loaded but cannot be used (validation, a fault in the pose write) stays refused for the session.
+   loaded but cannot be used (validation, a fault in the pose write) stays refused until a new world (2026-12-16: it was the
+   whole session; a check read while the body was still streaming in would have left the player as Sam until the game was
+   restarted).
 
 A body costs a load and nothing else when two players pick the same character: the streaming manager reference-counts the
 model, so the second entity shares the resource set and adds its own instance only (this is inferred, not measured; stage 6
@@ -649,7 +651,7 @@ Each stage names one live check and what the games must show.
   (backpack with ten cases, hip racks, pod with the baby, ammo pouch, the cuff measured onto the right hand), each copy 0 mm
   from where the same piece stands on that joint of the watching game's porter while standing, moving with the body while
   it walked; pick switches (Die-Hardman, Fragile, Sam) and a terminal event on the watching game (body away and back) moved
-  the copies without a fault. Open: the child's fit and a body with helpers of its own were not run live; held props
+  the copies without a fault. Later live runs (child, bodies with helpers of their own, a terminal event and the private room's load): the baby on a body's own helper was 322 mm off (the game-local negation) and the child's baby 40 mm (offset unscaled), both fixed; open: after the room's load the baby's own offset was once not read (161 mm off); held props
   (`others_held`, off by default) still hang on the hidden Sam body; the name tag is not drawn over a character body
   (stage 8's tag height). Found on the way: a piece with an offset of its own from its helper (the baby in the pod) needs
   that offset as it is; gear.h gives a Sam double's copy the negated one (`gameLocal`), which on a character body put the
@@ -667,7 +669,13 @@ Each stage names one live check and what the games must show.
   Die-Hardman's covered head drops what hangs on Sam's head helper; tags stand 0.4 m over each body's head joint; the
   carrier and body go at an event and come back after it, and go when the player turns back into Sam. Not yet seen: the
   hood raised by real rain (indoors, a lab stand-in raised it), the exos tint on the carrier (the sender wore no tint), the
-  suit colour visibly changing Fragile's suit, and a story load with a carrier up.
+  suit colour visibly changing Fragile's suit, and a story load with a carrier up. Seen later (2026-12-16): real rain raising the hood, the exos tint on the carrier, the carrier coming back after the private room's load; the suit colour shows only on the raised hood (the body's suit does not change).
+  Tags, 2026-12-16 (tester reports of v0.4.0: names missing at times, Deadman without hands): the tag stands on the
+  character body whatever `character_looks` says (`charlooks::tagBody`; v0.4.0 put it on the hidden Sam body, so no name
+  was drawn over any character); the HUD's three names go to players' bodies before cases on the ground
+  (`nametag::LabelsAtOnce` 3, body-less labels after bodies); a tag refused three times is asked for again when next
+  shown. Live: 17 characters in front close-ups (`dskit chartour --front`), each with its name and its hands drawn; the
+  Deadman report was not reproduced ([VERIFICATION.md](../VERIFICATION.md#names-over-character-bodies)).
 - **9 Self view (8 to 12 days).** Built 2026-12-16 (3.8): hide Sam and place the body, the private room, loads and cutscenes, the
   clothes change, collision off and the throw guard; the cargo menu figure stays Sam; gear is stage 7's (the seam in 3.8).
   Live (merged build): walking, running, a bike ride, a real private room entry and exit (cutscene and load: plain Sam),

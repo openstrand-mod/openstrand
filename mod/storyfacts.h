@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 namespace mod::storyfacts {
@@ -203,6 +204,13 @@ constexpr uint64_t BoolFactCtor=0x1af89c0,EmptyString=0x4562cb0;
 constexpr size_t StandInBytes=0x38,StandInRefsAt=0x18,StandInNameAt=0x20,StandInPersistentAt=0x28;constexpr uint32_t StandInRefMask=0x3fffff,StandInRefs=0x200000;
 using StandIn=std::array<uint8_t,StandInBytes>;
 StandIn standIn(uint64_t imageBase,const Info&);
+// An IntegerFact of the mod's own, for an integer fact no loaded network hands us (cutfollow.h's transition integers). Same
+// layout as the BooleanFact one (the constructor 0x1af7c80, pinned, differs only in its vtable and a 4-byte DefaultValue at
+// +0x30); the int setter 0x1afce50 reads its GUID, Persistent and DefaultValue and notifies through its vtable +0x98 (0x1af5a00).
+// guidStandIn is either kind by its GUID alone (integer: the IntegerFact layout, else the BooleanFact one).
+constexpr uint64_t IntFactCtor=0x1af7c80,IntFactVtable=0x3bb97e0;
+StandIn intStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent);
+StandIn guidStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent,bool integer);
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
 struct Api {
@@ -211,6 +219,7 @@ struct Api {
     std::function<int64_t(uint64_t fact)> getInt;              // INT64_MIN failed
     std::function<bool(uint64_t fact,int32_t v)> setInt;
     std::function<uint64_t(const Info&)> standIn;              // the address of this fact's StandIn, kept for the life of the game; 0 none
+    std::function<uint64_t(const uint8_t* guid16,bool persistent,bool integer)> guidStandIn;   // a StandIn of either kind for this GUID, kept; 0 none (full)
 };
 Api nativeApi(const discovery::Sampler&);   // throws when verify fails or off Windows
 // Read one BooleanFact's value by its 16-byte resource GUID from the FactDatabase Global context's bool value map: the
@@ -219,6 +228,9 @@ Api nativeApi(const discovery::Sampler&);   // throws when verify fails or off W
 // fact resource's exact DefaultValue from the checked static table, as the game itself does; -1 when the database,
 // context or map is unreadable (never a guessed default then).
 int readBoolFact(const discovery::Sampler&,const uint8_t guid16[16],int absent);
+// The same read for an IntegerFact, from the Global context's integer map: its value, `absent` for a key the map does not
+// hold (the game reads the resource's DefaultValue then), nothing when the database, context or map is unreadable.
+std::optional<int64_t> readIntFact(const discovery::Sampler&,const uint8_t guid16[16],int64_t absent);
 // Finds the fact objects of the allow-list in the loaded sequence networks (the BooleanFact nodes of their resources, cutfollow.h's
 // registry), checks each before every use (its class vtable and GUID), and reads and sets through the Api. It also reads the
 // Global context's FactDatabase value maps directly (read-only): those maps are the runtime's fact lists, and they hold the

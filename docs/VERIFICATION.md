@@ -1017,6 +1017,19 @@ off the body before the body went, and after the terminal and the pause menu wer
 each 0 mm from its place. Neither game faulted. Not run live: the child's fit (0.75, from the table), a body with helpers of
 its own, and a story cutscene or a load with a character body shown (the terminal's event takes the same path).
 
+**2026-12-16 (later), live, two copies on one PC, Episode 3 save, the other player as Sam in casual clothes, Sam (child) and Fragile (porter suit).**
+A body with helpers of its own (Sam in casual or private room clothes, 22 helpers): five pieces hang on its own helpers (`its own helper`), the cuff
+on the right hand joint (0 mm). The backpack and pod are within 12 mm and 0 mm of the porter's, the ammo pouch 37 mm (the body's own helper sits
+elsewhere). The baby in the pod stood 322 mm from the porter's (the game-local negation applied to its own offset, `GEARFIT` off 322 mm) and the
+picture shows it floating outside the pod beside the body. Fixed: a piece on a body's own helper takes its offset as it is (`GEAR ... placed on the
+body's own helper`); live with the fix the baby reads 0 mm. The child (0.75): backpack 9 mm, pouches, boot, head and cuff 0 mm; the baby was 40 mm
+off (its own offset was not scaled by the fit), 0 mm after the fix; pictures show the boy with the backpack, pod frame and skeleton in place.
+With Fragile shown and a raised hood, the watching game opened the terminal, the elevator cutscene and the private room's load ran (pause menu, Skip):
+the seven copies, the body and the carrier went before the event (`removed 7 pieces`, `a cutscene or other event is on`); after the room the body and
+carrier came back (`parts: 41 of 41 set (speed, hood part 54)`, shown 758 ms after live) and the gear again. Not clean: in that state (the watching game
+back from the room through the lab's exit) the plan had six pieces (no cuff) and the baby copy stood at the pod's place (161 mm off): its own offset
+was not read; not reproduced before the room, not understood. Open: the Sam double's baby (the same negation, other agent's work).
+
 ### Character looks
 
 **2026-12-16, live, two copies on one PC, Episode 3 save, indoors at a distribution centre, `character_looks` on.** The
@@ -1033,6 +1046,16 @@ back after it. Turning back into Sam removed the body and the carrier, and the s
 were alive throughout, shut down without fault records, and the original saves matched. Not checked: real rain, the exos
 tint on the carrier (the sender wore none), whether the suit colour visibly changes Fragile's suit, and a story load with a
 carrier up. Two runs.
+
+**2026-12-16 (later), live, two copies on one PC, Episode 3 save, outdoors at Lake Knot.** Real rain (the lab's rain command, `WEATHER test: rain`): the
+sender's own game raised the hood (`skeleton speed, hood up (porter)`), the second game set the carrier's hood part 54 and drew the raised hood on
+Fragile (porter suit) over the speed skeleton's lamps; with the lab's hood down the head showed again (picture crops kept with the notes). The
+exoskeleton tint: with the sender's tint at 20 and 40 the carrier's skeleton frames turned from dark to light grey (`exos variation N added`,
+`removed` back at none or 3), seen in the pictures. The suit colour (0, 2, 9, 12 set on the sender): the second game logged `suit colour N set` for
+the body and the carrier and read the value back from the body's table (12.0); on Fragile (porter suit) and on the Bridges porter the suit does not
+change, only the raised hood does (dark blue, red, gold, green); on a Sam double the suit's hood part changes the same way, so the colour belongs to the
+hood. A private room entry from the terminal with the carrier up: carrier and body went at the event, came back after the load with the hood
+(41 parts set). Not seen: the colour on a character body whose own model has a coloured piece (none found), a story load other than the room's.
 
 ### Seeing yourself as your character (`self_character`)
 
@@ -1496,6 +1519,28 @@ One copy drove its truck 140 m out of the garage at up to 12 m/s (43 km/h); the 
 ### The partner's name (opt-in `partner_tag`, on in the launcher, 2026-11-09)
 
 The partner body shows the partner's nickname above its head in the game's own hologram-name label; the names travel between the mods on every connection. Live, two copies: each showed the other's name over the partner body and the label went when the other copy closed; no fault.
+
+<a id="names-over-character-bodies"></a>
+### Names over character bodies, three at once, bodies before cases (2026-12-16)
+
+The game's HUD shows the three nearest hologram-name records, its own and the mod's alike. The mod now registers at most
+three, players' bodies before body-less labels (cases of a shared story order on the ground), so cases near a player no
+longer push his name out (a tester's log had the player's tag beside three case labels). A tag the game refused three
+times (no record list: a menu or a load) is asked for again when it is next shown, not only after a new world. The tag
+goes on the character body also with `character_looks` off. A character body that loaded but failed its checks is
+refused until the next world, not for the session. Game-free: `nametag-test`, `charlooks-test`, `charbody-test` and their
+mutants. **Live, two copies on one PC, Episode 3 save, indoors at a distribution centre (`partner_tag`, `others_gear`):**
+the first game took 17 characters in turn (`dskit chartour --front 3.2,0.3`: Fragile, Cliff, Deadman, the porters,
+Die-Hardman, Heartman, Mama, Lockne, Amelie, Higgs, the guard, the medic, Sam (MULE), Fragile (suit), Deadman (lab coat),
+Deadman (variant 1)); all validated (77 joints, Sam's names), none refused. The second game's close-ups from the front show
+each body standing whole with its hands (Amelie's bare hands; Fragile's, Die-Hardman's and Deadman's dark hands or gloves
+by the hips) and the name over its head. One tag record stayed registered through all 18 switches (`TAG player 202 shown`
+once). The name also stood at 15 m and 30 m. A body put 60 m away outside the building left the world (the game's own
+removal); the tag went with it and came back with the next body (`TAG player 202 shown` again). The other game showed the
+first game's name over its Sam. Both copies were alive and shut down cleanly. Not run live: a tag beside cases on the
+ground (the HUD order is game-free only), a story load with a character shown, `character_looks` off, a refused body
+tried again in a new world. Deadman without hands (a tester's daylight picture of v0.4.0) was not reproduced: his hands
+are drawn in every picture of this build; they are dark and sit at his hips, against a dark suit.
 
 <a id="likes-for-the-partner"></a>
 ### Likes for the partner (opt-in `partner_likes`, 2026-11-09)

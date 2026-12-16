@@ -83,6 +83,50 @@ const char* completionFactName(int row){
 const char* completionFactGuidText(int row){
     return *completionFactName(row)?CompletionGuidText:"";
 }
+namespace {
+// The script starts (cutfollow.h), from the mission fact files of build 13300582 (the IntegerFacts named *transition* and the
+// BooleanFacts named *trigger_once*, read offline; their UUIDs are the FactDatabase map keys). cs50_s02100's integer
+// (ldfn_00640_transition_type_to_cs50_s02100) is left out: the catalogue does not hold that scene.
+struct ScriptRow {const char* scene;const char* transition;const char* transitionUuid;const char* once;const char* onceUuid;};
+constexpr ScriptRow ScriptRows[]={
+    {"cs02_s03300","ldfn_00130_demo_transition_type_Cs02s03300","b3c4dabb-4264-44ab-804e-22c9a43d5953","ldfn_00130_demo_playing_Cs02s03300_trigger_once","42eaa230-32c4-4058-9805-0b6c2689851d"},
+    {"cs02_s03600","ldfn_00130_demo_transition_type_Cs02s03600","4b8a5d1d-447e-4576-af92-1bb5f5ae6613","ldfn_00130_demo_playing_Cs02s03600_trigger_once","24549652-6164-44b0-bfb2-b88c22b8c848"},
+    {"cs04_s00500","ldfn_00130_demo_transition_type_Cs04s00500","3172fcab-603c-422c-a8be-366d5b8dd311","ldfn_00320_demo_playing_Cs04s00500_trigger_once","8203d093-2773-443c-a17a-d399d8b9538d"},
+    {"cs04_s00800","ldfn_00130_demo_transition_type_Cs04s00800","1a619115-6839-4605-852e-fcc7d14013d0","ldfn_00320_demo_playing_Cs04s00800_trigger_once","8dca705d-d43e-45c7-b561-f76c303a9459"},
+    {"cs04_s00200","ldfn_00270_transition_type_to_cs04_s00200","4e13b558-cfa0-476b-8fae-86be6d5a613d",nullptr,nullptr},
+    {"cs04_s01300","ldfn_00430_transition_type_to_cs04_s01300","4a369505-e3d8-4ba0-9346-5835984ba8af",nullptr,nullptr},
+    {"cs04_s01550","ldfn_00430_transition_type_to_cs04_s01550","15447b6c-011e-4536-9ab3-177ce7c414e6",nullptr,nullptr},
+    {"cs05_s00800","ldfn_00450_transition_type_to_cs05_s00800","6eb657c4-168f-440f-a517-3d6ca090db5d",nullptr,nullptr},
+    {"cs08_s00300","ldfn_00620_transition_type_to_cs08_s00300","ffa166ec-bfe4-411e-860c-a01906281bc0",nullptr,nullptr},
+};
+bool uuidBytes(const char* t,Guid& g){
+    size_t n=0;int hi=-1;
+    for(;*t;++t){
+        if(*t=='-')continue;
+        const char c=*t;const int v=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;
+        if(v<0||n>=16)return false;
+        if(hi<0)hi=v;else{g[n++]=uint8_t(hi*16+v);hi=-1;}}
+    return n==16&&hi<0;
+}
+}
+bool scriptStart(int row,ScriptStart& out){
+    const sc::DemoRow* d=sc::Demo(row);
+    if(!d||!d->name)return false;
+    for(auto& t:ScriptRows){
+#ifndef MUTANT_CUTFOLLOW_TRANSITION_ANYROW
+        if(std::strcmp(d->name,t.scene)!=0)continue;
+#endif
+        ScriptStart r;r.transitionName=t.transition;
+        if(!uuidBytes(t.transitionUuid,r.transition))return false;
+        if(t.once){r.onceName=t.once;if(!uuidBytes(t.onceUuid,r.once))return false;r.hasOnce=true;}
+        out=r;return true;}
+    return false;
+}
+int scriptStartRows(){
+    int n=0;ScriptStart t;
+    for(int row=0;row<sc::kDemoCount;++row)if(plannable(row)&&scriptStart(row,t))++n;
+    return n;
+}
 
 std::optional<uint64_t> nativeWorld(const discovery::Sampler& s){
     uint64_t module=0,state=0,vt=0;
@@ -107,11 +151,14 @@ groupevents::Event toEvent(const Plan& p){
     groupevents::Event e;e.kind="cutplan";e.key=keyOfRow(p.row);e.value=p.ended?3:p.kind==Kind::Idle?1:2;
     auto clamp=[](double x){return std::isfinite(x)?std::clamp(x,-1.0e6,1.0e6):0.0;};
     e.data={double(cutwatch::encodeArea(p.area,p.guarded)),clamp(p.pos[0]),clamp(p.pos[1]),clamp(p.pos[2])};
+#ifndef MUTANT_CUTFOLLOW_TRANSITION_WIRE
+    if(!p.ended&&p.transition>0&&p.transition<=TransitionMax)e.data.push_back(double(p.transition));
+#endif
     return e;
 }
 Heard fromEvent(const groupevents::Event& e){
     Heard h;
-    if(e.kind!="cutplan"||e.party<=0||e.key<1||e.value<1||e.value>3||e.data.size()!=4)return h;
+    if(e.kind!="cutplan"||e.party<=0||e.key<1||e.value<1||e.value>3||(e.data.size()!=4&&e.data.size()!=5))return h;
     for(double x:e.data)if(!std::isfinite(x)||std::fabs(x)>1.0e6)return h;
     const int row=rowOfKey(e.key);
     if(row<0)return h;
@@ -121,6 +168,10 @@ Heard fromEvent(const groupevents::Event& e){
     if(e.value==2&&!fact)return h;                     // a play fact plan for a row that has none
     h.plan.row=row;h.plan.ended=e.value==3;h.plan.kind=e.value==1||(!fact)?Kind::Idle:Kind::Fact;
     h.plan.area=cutwatch::decodeArea(int(area),h.plan.guarded);h.plan.pos={e.data[1],e.data[2],e.data[3]};
+    if(e.data.size()==5){
+        const double t=e.data[4];
+        if(t!=std::floor(t)||t<1||t>TransitionMax)return h;
+        h.plan.transition=int(t);}
     h.party=e.party;h.name=e.name;h.ageMs=double(std::max<int64_t>(0,e.age))*1000.0;h.ok=true;
     return h;
 }
@@ -258,6 +309,9 @@ GateOut gate(const GateIn& in){
 #ifndef MUTANT_CUTFOLLOW_GATE_LOCALCUT
     if(in.localCut)return {Verdict::Wait,"this game plays a cutscene of its own"};
 #endif
+#ifndef MUTANT_CUTFOLLOW_GATE_OWNBOSS
+    if(in.ownBoss)return {Verdict::Wait,"this game's own boss fight is on or just won: its story starts its own cutscenes"};
+#endif
 #ifndef MUTANT_CUTFOLLOW_GATE_ACTIVE
     if(in.otherActive)return {Verdict::Wait,"another followed cutscene is in progress"};
 #endif
@@ -313,7 +367,10 @@ void Follower::hear(const Heard& h,double now){
     if(h.plan.ended){r.leaders.erase(h.party);r.ended.insert(h.party);r.heard[h.party]=now;return;}
     // A running plan after every leader of a finished life had ended: the cutscene plays again, a new life of the record.
     if((r.state==Done||r.state==Held)&&r.leaders.empty()){const int row=r.row;r=Rec{};r.row=row;r.first=now;}
-    r.plan=h.plan;r.leaders.insert(h.party);r.ended.erase(h.party);if(!h.name.empty())r.leaderName=h.name;
+    {   // A later plan without a transition integer (an older leader, or one that could not read it) keeps the one said before.
+        const int kept=r.plan.transition;r.plan=h.plan;
+        if(r.plan.transition<=0)r.plan.transition=kept;}
+    r.leaders.insert(h.party);r.ended.erase(h.party);if(!h.name.empty())r.leaderName=h.name;
     r.heard[h.party]=now-h.ageMs;
 }
 std::vector<Act> Follower::step(const Env& env,double now){
@@ -377,7 +434,7 @@ std::vector<Act> Follower::step(const Env& env,double now){
 #ifndef MUTANT_CUTFOLLOW_LEADERS
         if(!live){hold("the leader's cutscene is over");++it;continue;}
 #endif
-        GateIn g;g.enabled=env.enabled;g.watched=seen_.count(r.row)>0;g.inWorld=env.inWorld;g.areaChanging=env.areaChanging;g.localCut=env.localCut;
+        GateIn g;g.enabled=env.enabled;g.watched=seen_.count(r.row)>0;g.inWorld=env.inWorld;g.areaChanging=env.areaChanging;g.localCut=env.localCut;g.ownBoss=env.ownBoss;
         for(auto& kv:recs_)if(kv.first!=r.row&&(kv.second.state==Asked||kv.second.state==Running))g.otherActive=true;
         g.pullAllowed=pulls_.allow(now)&&r.pulls<PullsPerPlan;g.pulled=r.pulls>0;g.played=env.played?env.played(r.row):-1;
         g.leaderArea=r.plan.area;g.area=env.area;
@@ -414,6 +471,9 @@ std::vector<Act> Follower::step(const Env& env,double now){
             }
 #endif
             Act a;a.kind=r.plan.kind==Kind::Idle||g.probe.here==Here::Ready?Act::StartIdle:Act::StartFact;a.row=r.row;a.probe=g.probe;a.worldIdentity=env.worldIdentity;
+#ifndef MUTANT_CUTFOLLOW_TRANSITION_ACT
+            a.transition=r.plan.transition;
+#endif
             a.text="this game starts "+std::string(rowName(r.row))+(a.kind==Act::StartFact?" by its play fact":" as an idle network");
             r.state=Asked;r.askedAt=now;acts.push_back(a);break;}
         case Verdict::Pull:{
@@ -453,6 +513,8 @@ void Follower::result(const Act& a,bool ok,const std::string& why,double now){
 // ---- the game
 const codepins::Table& pins(){
     static const codepins::Table t={
+        {"DSMissionLogicMiscCommand PreparationBeforeCutscene",PrepareCutscene,{0x48,0x8b,0x05,-1,-1,-1,-1,0x83,0x88,0x0c,0x17,0x08,0x00,0x02,0xc3}},
+        {"DSNotifyStartInGameSequence",NotifyStartInGame,{0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1,0x44,0x8b,0x49,0x20,0xeb,-1,0x33,0xd2,0x41,0xb9,0xef,0xbe,0xad,0xde,0x48,0x8b,0x48,0x08,0x44,0x8b,0xc2,0x48,0x81,0xc1,0xb0,0x00,0x00,0x00,0x41,0x8b,0xd1}},
         {"DSNotifyStartSequence",NotifyStart,{0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1,0x44,0x8b,0x49,0x20,0xeb,-1,0x33,0xd2,0x41,0xb9,0xef,0xbe,0xad,0xde,0x48,0x8b,0x48,0x08,0x44,0x8b,0xc2,0x48,0x83,0xc1,0x70,0x41,0x8b}},
         {"SequenceNetwork Start",NetStart,{0x48,0x85,0xc9,0x74,-1,0x83,0x79,0x68,0x00,0x75,-1,0x48,0x83,0xb9,0xd8,0x00,0x00,0x00,0x00,0x75,-1,0x48,0x83,0xb9,0xe0,0x00,0x00,0x00,0x00,0x75,-1,0xc6}},
         {"FactDatabase bool get",BoolGet,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x18}},
@@ -474,6 +536,8 @@ Api nativeApi(const discovery::Sampler& s){
     a.get=[B,db](uint64_t fact){const uint64_t d=db();if(!d||!fact)return -1;return reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+BoolGet)(d,B+FactContext,fact)?1:0;};
     a.set=[B,db](uint64_t fact,bool v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+BoolSet)(d,B+FactContext,fact,v?1:0);return true;};
     a.notify=[B]{reinterpret_cast<void(*)(void*,uint32_t)>(B+NotifyStart)(nullptr,0);return true;};
+    a.prepare=[B]{reinterpret_cast<void(*)()>(B+PrepareCutscene)();return true;};
+    a.notifyInGame=[B]{reinterpret_cast<void(*)(void*,uint32_t)>(B+NotifyStartInGame)(nullptr,0);return true;};
     a.start=[B](uint64_t inst){if(!inst)return false;reinterpret_cast<void(*)(uint64_t)>(B+NetStart)(inst);return true;};
     return a;
 #endif

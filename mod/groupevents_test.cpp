@@ -12,6 +12,9 @@ int main(){
      auto a=parse(R"({"format":1,"version":"v","events":[{"kind":"cutplan","key":7,"value":2,"party":3,"data":[4,1,2,3]},{"kind":"cutplan","key":7,"value":2,"party":3,"data":[4]},{"kind":"step","key":9,"value":1,"party":2},{"kind":"fact","key":5,"value":1,"name":"a","own":true,"leader":true,"age":2,"stamp":6},{"kind":"fact","key":0,"value":1}]})");
      CHECK(a.read&&a.events.size()==3&&a.events[0].kind=="cutplan"&&a.events[0].data.size()==4&&a.events[1].kind=="step"&&a.events[2].kind=="fact"&&a.events[2].leader&&a.events[2].own&&a.events[2].name=="a");
      Event p;p.kind="cutplan";p.key=7;p.value=2;p.party=3;p.data={4,1,2,3};CHECK(body(p).find("\"data\":[4,1,2,3]")!=std::string::npos);
+     // a fifth number (the transition integer, cutfollow.h) is passed on; a sixth is not
+     auto t=parse(R"({"format":1,"version":"v","events":[{"kind":"cutplan","key":7,"value":2,"party":3,"data":[4,1,2,3,5]},{"kind":"cutplan","key":8,"value":2,"party":3,"data":[4,1,2,3,5,6]}]})");
+     CHECK(t.read&&t.events.size()==1&&t.events[0].data.size()==5&&t.events[0].data[4]==5);
      Event s;s.kind="step";s.key=9;s.value=1;CHECK(body(s).find("\"kind\":\"step\"")!=std::string::npos&&body(s).find("data")==std::string::npos);
     }
     {   // orderclaim, orderhide, setting and subtitle (world/orderflags.h): parse keeps the good, drops the bad; body says what the server takes

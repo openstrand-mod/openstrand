@@ -89,7 +89,7 @@ void Bodies::fail(uint64_t player,Slot& s,const char* why,bool session){
     ++n_.failed;failedPlayers_.insert(player);
     remove(player,s,why);
     std::string t="CHARACTER refused "+s.key+" for player "+std::to_string(player)+": "+why;
-    if(session)t+="; not tried again this session";
+    if(session)t+="; not tried again in this world";
     else if(ladder_.givenUp(id))t+="; given up for this world";
     else t+="; tried again later";
     say(t+"; the player stays Sam\n");
@@ -105,6 +105,11 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
     if(c.world!=world_){
         if(!slots_.empty()){n_.forgotten+=unsigned(slots_.size());say("CHARACTER forgot "+std::to_string(slots_.size())+" bodies: a new world\n");}
         slots_.clear();failedPlayers_.clear();ladder_.reset();world_=c.world;
+#ifndef MUTANT_CHARBODY_REFUSAL_SESSION
+        // A body that loaded but did not pass the checks is tried again in a new world: a check read while the body was
+        // still streaming in (its joints, names or collision) must not leave the player as Sam for the rest of the session.
+        refused_.clear();
+#endif
         if(api_.forgetWorld)api_.forgetWorld();
         quietUntil_=c.now+QuietMs;
     }

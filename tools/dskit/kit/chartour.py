@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Character tour (character choice, stage 6): every body of the character table spawned in turn on a warm pair, with the numbers recorded (with others_gear, the gear on each body too).
 
-Usage: chartour.py TAG [--keys a,b,..] [--from KEY] [--dwell S] [--poses-wait S] [--timeout S] [--shots] [--sam-layout HEX] [--dry]
+Usage: chartour.py TAG [--keys a,b,..] [--from KEY] [--dwell S] [--poses-wait S] [--timeout S] [--shots] [--front D[,SIDE]] [--sam-layout HEX] [--dry]
   TAG            the launch tag of the running pair (dskit warm status); slot 0 gets the commands and is read, slot 1 is watched alive
   --keys a,b     only these keys (table order); --from KEY  start at KEY (resume after a crash: relaunch, new TAG, --from the key after the one that died)
   --dwell S      seconds to wait for the pose latch after the body validated (default 8)
   --poses-wait S seconds to wait for the `CHARACTER poses:` status line, written every 30 s (default 32; 0 = do not wait)
   --timeout S    seconds to wait for the validation line before the verdict is `timeout` (default 90)
   --shots        a picture of slot 0 per body (ds.py shot chartour-KEY)
+  --front D[,S]  close-ups from the front (implies --shots): before each picture slot 1's porter is put D metres in front of
+                 slot 0's camera (S metres to its right, default 0) on slot 0's ground, facing the camera (puppet.ride
+                 place), so the body stands whole in the picture with its hands and its name tag in view
   --dry          print the keys the tour would visit and stop (no game is asked)
 
 For each key of common/characters.cpp (Sam's row is the clearing key and is not toured) it writes `character all KEY` to
@@ -16,6 +19,7 @@ poses; with others_gear the gear pieces made on the body and the GEARFIT check),
 first dead game and records the key. Record: <notes>-chartour-TAG.json and .md (written after every key; a run with --from
 keeps the rows of the earlier run of the same TAG). Verdicts: ok, refused (validation, load or latch failed), timeout, crash.
 Needs `puppet_probe` in the game's mod config. Never starts, deploys or stops a game."""
+import math
 import json, re, sys, time
 from pathlib import Path
 
@@ -47,6 +51,19 @@ def pick(rows, keys=None, start=None):
         if at is None: raise SystemExit(f'chartour: --from {start!r} is not among the keys to tour')
         out = out[at:]
     return out
+
+
+def front_spot(cam_pos, rows, ground, dist, side=0.0):
+    """Where slot 1's porter stands for a close-up from the front, in game axes (z up): DIST metres along the camera's
+    view (its second rotation row, flattened to the ground) and SIDE metres along its first row, at height GROUND, facing
+    back at the camera. -> (x, y, z, heading degrees; 0 = +x, 90 = +y, as `puppet.ride place` takes it)."""
+    def flat(v):
+        n = math.hypot(v[0], v[1])
+        if not n or not math.isfinite(n): raise ValueError('the camera row has no horizontal part')
+        return v[0] / n, v[1] / n
+    fx, fy = flat(rows[1]); rx, ry = flat(rows[0])
+    x = cam_pos[0] + fx * dist + rx * side; y = cam_pos[1] + fy * dist + ry * side
+    return x, y, ground, math.degrees(math.atan2(-fy, -fx)) % 360
 
 
 def num(m, i=1, kind=float):
@@ -99,11 +116,12 @@ def verdict(f, alive=True, timed_out=False):
 class Tour:
     """The tour over injected pieces (tests give fakes): ds(slot, *words) -> text, log(slot) -> whole mod log so far, sleep, clock."""
     def __init__(self, ds, log, rows, out_json, dwell=8, poses_wait=32, timeout=90, shots=False, sam_layout=SAM_LAYOUT,
-                 sleep=time.sleep, clock=time.monotonic, say=print, step=1.0, slots=(0, 1), removed_wait=30):
+                 sleep=time.sleep, clock=time.monotonic, say=print, step=1.0, slots=(0, 1), removed_wait=30, front=None, front_settle=3.0):
         self.ds, self.log, self.rows, self.out = ds, log, rows, Path(out_json)
         self.dwell, self.poses_wait, self.timeout, self.shots, self.sam_layout = dwell, poses_wait, timeout, shots, sam_layout
         self.sleep, self.clock, self.say, self.step, self.slots, self.removed_wait = sleep, clock, say, step, slots, removed_wait
         self.records, self.crashed = [], None
+        self.front, self.front_settle = front, front_settle   # front(): puts slot 1 before slot 0's camera, -> what it did (text)
 
     def alive(self):
         """The slots whose game is gone (ds.py alive prints True only when Windows confirmed the game runs)."""
@@ -136,8 +154,13 @@ class Tour:
         if not dead and f['validation'] == 'ok' and f['latch'] == 'ok' and self.poses_wait:
             text, dead = self.wait(mark, lambda t: 'CHARACTER poses:' in t, self.poses_wait); f = parse(text, key)
         shot = None
-        if self.shots and not dead and f['validation'] == 'ok':
-            shot = f'chartour-{key}'; self.ds(0, 'shot', shot)
+        placed = None
+        if (self.shots or self.front) and not dead and f['validation'] == 'ok':
+            if self.front:
+                try: placed = self.front()
+                except (OSError, ValueError, KeyError, IndexError) as e: placed = f'not placed: {e}'
+                self.sleep(self.front_settle)   # the body follows its player's presence and settles in its stance
+            shot = f'chartour-{key}' + ('-front' if self.front else ''); self.ds(0, 'shot', shot)
         if not dead:
             self.ds(0, 'cmd', 'puppet.character', 'character', 'all', 'sam')
             if not f['removed']:   # a refused body was removed already; a good one goes when the player is Sam again
@@ -147,7 +170,7 @@ class Tour:
         if not dead: dead = self.alive()
         v = verdict(f, alive=not dead, timed_out=timed_out)
         rec = dict(row, **{'removed_missing': False, **f}, verdict=v, layout_same=bool(f['names_match'] and f['layout'] == self.sam_layout) if f['layout'] else None,
-                   shot=shot, dead_slots=dead)
+                   shot=shot, placed=placed, dead_slots=dead)
         self.records.append(rec)
         return rec
 
@@ -201,6 +224,26 @@ def summary(records):
     return f"{len(records)} bodies: " + ', '.join(f'{c} {v}' for v, c in sorted(n.items()))
 
 
+def ground_of(slot):
+    """Slot SLOT's porter on the ground, game axes (z up), from the newest `local` record of its presence log (y up)."""
+    import glob, os, kitenv
+    f = max(glob.glob(f'{kitenv.LAB}/s{slot}/redirect-data/mod/presence-*.jsonl'), key=os.path.getmtime)
+    for line in reversed(open(f, errors='replace').read().splitlines()[-80:]):
+        try: l = json.loads(line)['local']
+        except (ValueError, KeyError): continue
+        if l.get('available'): return l['x'], l['z'], l['y']
+    raise ValueError(f'no position of slot {slot} in {f}')
+
+
+def place_front(run_ds, run, dist, side):
+    """Slot 1's porter before slot 0's camera, facing it (front_spot), on slot 0's ground. -> the place, as text."""
+    import camyaw
+    pos, rows, _ = camyaw.cam(run(0)['pid'])
+    x, y, z, h = front_spot(pos, rows, ground_of(0)[2] + 0.15, dist, side)
+    run_ds(1, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{z:.2f}', f'{h:.1f}')
+    return f'{x:.2f} {y:.2f} {z:.2f} heading {h:.1f}'
+
+
 def main(argv):
     import argparse
     p = argparse.ArgumentParser(prog='chartour.py', description=__doc__.split('\n')[0])
@@ -208,6 +251,7 @@ def main(argv):
     p.add_argument('--dwell', type=float, default=8); p.add_argument('--poses-wait', type=float, default=32)
     p.add_argument('--timeout', type=float, default=90); p.add_argument('--shots', action='store_true')
     p.add_argument('--sam-layout', default=SAM_LAYOUT); p.add_argument('--dry', action='store_true')
+    p.add_argument('--front', help='D[,SIDE]: close-ups from the front, slot 1 put D m before slot 0\'s camera')
     a = p.parse_args(argv)
     rows = table(); todo = pick(rows, a.keys.split(',') if a.keys else None, a.start)
     if a.dry:
@@ -216,7 +260,12 @@ def main(argv):
     ev = kitenv.N + '-live'
     logs = smokelib.Logs(smokelib.run_reader(ev, a.tag))
     out = Path(kitenv.N + f'-chartour-{a.tag}.json')
-    t = Tour(lambda slot, *w: smokelib.run_ds(slot, a.tag, *w, timeout=120), logs, todo, out, a.dwell, a.poses_wait, a.timeout, a.shots, a.sam_layout)
+    run_ds = lambda slot, *w: smokelib.run_ds(slot, a.tag, *w, timeout=120)
+    front = None
+    if a.front:
+        dist, side = (float(v) for v in (a.front.split(',') + ['0'])[:2])
+        front = lambda: place_front(run_ds, smokelib.run_reader(ev, a.tag), dist, side)
+    t = Tour(run_ds, logs, todo, out, a.dwell, a.poses_wait, a.timeout, a.shots or bool(front), a.sam_layout, front=front)
     t.all_rows = [r for r in rows if r['key'] != 'sam']
     if a.start and out.exists(): t.prior_records = json.loads(out.read_text())['records']
     dead = t.alive()

@@ -221,6 +221,7 @@ struct RelayStats {
     uint64_t unshown=0;          // updates not sent to a player near who is not shown that player (cap or choice)
     // Fights with visitors.
     uint64_t fights=0,offers=0,joined=0,joinsRefused=0,fightPosts=0,delivered=0,released=0;
+    uint64_t yields=0,yieldsRefused=0;   // fights handed by their owner to a nearer visitor (JOIN yield); asked but not handed
     uint64_t fightRefused=0;     // a POST from somebody who is neither the fight's owner nor one of its joined visitors, or older
     // Bug marks.
     uint64_t marks=0,marksRefused=0,marksSent=0;   // taken and logged; dropped for the rate; MARKED datagrams sent
@@ -410,7 +411,9 @@ private:
     void fightStatus(const Player& to,uint64_t owner,uint32_t fight,ds::broadcast::FightStatus,size_t visitors);
     void deliver(const Player& to,uint64_t source,uint64_t owner,uint32_t fight,uint32_t version,const uint8_t*,size_t);
     void fightTick(uint64_t now);
-    bool handoff(Player&);
+    // A fight handed to the nearest eligible visitor (`to`: that visitor only); `stays`: its owner stays in it as a visitor.
+    bool handoff(Player&,uint64_t to=0,bool stays=false);
+    void yield(Player&,const ds::broadcast::Join&);
     bool fightCompatible(const Player&,const Player&) const;
     void fightSend(const Player&,const ds::relay::Buffer&);
     void fightAnnounce(Player&);

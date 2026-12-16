@@ -158,7 +158,7 @@ static void wire(){
         Join j;j.player=0x66;j.owner=0x55;j.fight=info.fight;j.op=JoinOp::Join;b=encode(j);
         CHECK(b.size()==JoinSize&&JoinSize==32&&b[6]==13&&get(b,8,8)==0x66&&get(b,16,8)==0x55&&get(b,24,4)==info.fight&&b[28]==1);
         CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Join&&m.join.owner==0x55&&m.join.op==JoinOp::Join);
-        v=b;v[28]=3;CHECK(parseBuffer(v)==WireError::Range);v=b;v[29]=1;CHECK(parseBuffer(v,m)==WireError::None&&m.join.takeover);v[29]=2;CHECK(parseBuffer(v)==WireError::Reserved);
+        v=b;v[28]=3;CHECK(parseBuffer(v,m)==WireError::None&&m.join.op==JoinOp::Yield);v=b;v[28]=4;CHECK(parseBuffer(v)==WireError::Range);v=b;v[28]=0;CHECK(parseBuffer(v)==WireError::Range);v=b;v[29]=1;CHECK(parseBuffer(v,m)==WireError::None&&m.join.takeover);v[29]=2;CHECK(parseBuffer(v)==WireError::Reserved);
         v=b;std::fill(v.begin()+16,v.begin()+24,uint8_t(0));CHECK(parseBuffer(v)==WireError::Range);
         Status st;st.owner=0x55;st.fight=info.fight;st.status=FightStatus::Released;st.visitors=9;b=encode(st);
         CHECK(b.size()==StatusSize&&b[6]==14&&b[20]==9&&b[21]==9&&parseBuffer(b,m)==WireError::None&&m.type==Type::Status&&m.status.status==FightStatus::Released);

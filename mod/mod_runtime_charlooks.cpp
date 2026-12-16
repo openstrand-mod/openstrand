@@ -230,23 +230,30 @@ void Runtime::tickCharLooksDress(bool away,uint64_t now){
     st.carriers.tick(carriers,*st.api,now,log);
 }
 // ---- The name tag ----
+// The tag stands on the character body whenever one is shown in place of the Sam body (whose hidden entity draws no tag),
+// with character_looks on or off: the looks setting dresses the body, it does not decide whether the player is named.
 uint64_t Runtime::charTagBody(uint64_t player){
-    if(!config.characterLooks)return 0;
-    return charBodyOf(player);}
+    auto& st=*charLooksState;auto& cs=*charState;
+    const uint64_t body=charBodyOf(player);
+    if(st.tagIdOf.size()>64)st.tagIdOf.clear();   // refilled every tick for the bodies shown
+    if(body&&cs.bodies)st.tagIdOf[body]=cs.bodies->id(player);
+    return body;}
 double Runtime::charTagLift(uint64_t body){
     auto& st=*charLooksState;
-    auto id=st.idOf.find(body);
-    if(!config.characterLooks||!sampler||id==st.idOf.end())return mod::charlooks::SamTag;
+    uint8_t character=0;
+    if(auto it=st.idOf.find(body);it!=st.idOf.end())character=it->second;
+    else if(auto t=st.tagIdOf.find(body);t!=st.tagIdOf.end())character=t->second;
+    if(!sampler||!character)return mod::charlooks::SamTag;
     auto& h=st.heads[body];
     const uint64_t now=mod::nowMs();
     // The tallest plausible head seen on this body (a crouch or a fresh, unposed body reads lower): the tag stays put.
     if(!h.at||now-h.at>=2000){h.at=now?now:1;h.height.feed(mod::charlooks::readHeadZ(*sampler,body));h.z=h.height.z();}
-    const auto fit=characters::fitFor(id->second);
+    const auto fit=characters::fitFor(character);
     const double lift=mod::charlooks::tagHeight(fit,h.z);
     if(!h.told&&h.z){h.told=true;char b[160];
-        const auto* row=characters::findById(id->second);
+        const auto* row=characters::findById(character);
         std::snprintf(b,sizeof b,"CHARLOOKS tag on %s: head joint at %.2f m, tag at %.2f m%s\n",row?row->key:"?",*h.z,lift,lift==mod::charlooks::SamTag+fit.tag_height_mm/1000.0?" (the column: the head reads implausible)":"");
         note(b);}
-    if(st.heads.size()>64)for(auto it=st.heads.begin();it!=st.heads.end();)it=st.idOf.count(it->first)?std::next(it):st.heads.erase(it);
+    if(st.heads.size()>64)for(auto it=st.heads.begin();it!=st.heads.end();)it=st.idOf.count(it->first)||st.tagIdOf.count(it->first)?std::next(it):st.heads.erase(it);
     return lift;}
 }  // namespace mod_runtime

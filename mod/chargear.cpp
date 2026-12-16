@@ -90,6 +90,9 @@ Anchor anchorFor(const std::string& name,const Model& sam,const Model& body,cons
     if(!mine||mine->joint<0||size_t(mine->joint)>=sam.joints.size()||sam.joints[size_t(mine->joint)].empty())return a;
     const std::string& joint=sam.joints[size_t(mine->joint)];
     a.samJoint=mine->joint;
+#ifndef MUTANT_CHARGEAR_SCALE_UNSET
+    a.scale=fit.scale;
+#endif
     if(const Helper* own=body.helper(name)){
         const bool sameJoint=own->joint>=0&&size_t(own->joint)<body.joints.size()&&body.joints[size_t(own->joint)]==joint;
 #ifdef MUTANT_CHARGEAR_OWN_ANY
@@ -133,7 +136,7 @@ Anchor measuredAnchor(int samJoint,const Mat44& local,const Model& sam,const Mod
     if(samJoint<0||size_t(samJoint)>=sam.joints.size()||sam.joints[size_t(samJoint)].empty())return a;
     const std::string& joint=sam.joints[size_t(samJoint)];
     for(size_t j=0;j<body.joints.size();++j)if(body.joints[j]==joint){
-        a.route=Route::Measured;a.at=joint;a.joint=int(j);a.samJoint=samJoint;a.local=fitted(local,fit);return a;}
+        a.route=Route::Measured;a.at=joint;a.joint=int(j);a.samJoint=samJoint;a.local=fitted(local,fit);a.scale=fit.scale;return a;}
     return a;
 }
 uint64_t gearBody(uint64_t samBody,uint64_t characterBody,bool loading){

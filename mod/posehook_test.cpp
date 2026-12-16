@@ -179,6 +179,7 @@ void retryTests(){
     CHECK(alive(a,0x5000,0x7000));
     CHECK(!alive(a,0x5008,0x7000)&&!alive(a,0,0x7000)&&!alive(a,0x5000,0x7001)&&!alive(a,0x5000,0));   // the actor owns another entity now; freed memory
     Attachment noActor=a;noActor.actor=0;CHECK(!alive(noActor,0x5000,0x7000));
+    CHECK(provable(0x5000,0x9000,0x5000)&&!provable(0x5000,0,0x5000)&&!provable(0x5000,0x9000,0x5008)&&!provable(0x5000,0x9000,0)&&!provable(0,0x9000,0));
     Attachment noVt=a;noVt.vtable=0;CHECK(!alive(noVt,0x5000,0));
     // busy twice, then restored
     std::vector<Attachment> left{a};int tries=0,aliveCalls=0,forgotten=0;

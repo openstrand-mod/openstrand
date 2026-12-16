@@ -94,7 +94,12 @@ struct Piece {
 // Where a piece hangs on a body whose model is not Sam's (a character body, chargear.h): the name the attach call is given and,
 // for a joint, the matrix the copy's mover takes as it is (it puts the piece where Sam's helper would hold it). Nothing: the
 // piece is not made on that body.
-struct Place {std::string at;std::optional<Mat44> local;};
+// ownHelper: the piece hangs on the body's own helper of that name (no joint matrix): a piece's own offset from its helper (the baby in the
+// pod) goes to the copy as it is, not in gameLocal's form (live 2026-12-16 on a body with helpers of its own: the negated offset put the baby 322 mm
+// from where this porter's stands, outside the pod). scale: the body's gear fit scales that offset like it scales Sam's helper offsets.
+struct Place {std::string at;std::optional<Mat44> local;bool ownHelper=false;float scale=1.f;};
+// The offset with its translation scaled (the rotation as it is).
+Mat44 scaledOffset(const Mat44& offset,float scale);
 using Places=std::function<std::optional<Place>(const std::string& helper)>;
 // The pieces worth copying: the porter's direct children that are visible, a plain gear entity or the backpack, and
 // attached to a named helper. Nested gear is not copied: a piece made from its resource brings the resource's own
@@ -193,7 +198,7 @@ public:
         for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(pieces_[i].parent<0&&pieces_[i].helper==helper)return made_[i].entity;
         return 0;}
 private:
-    struct Made {uint64_t entity=0;bool shown=false;std::optional<Mat44> local,joint;};   // joint: the Place's matrix it hangs by
+    struct Made {uint64_t entity=0;bool shown=false;std::optional<Mat44> local,joint;bool ownHelper=false;float scale=1.f;};   // joint: the Place's matrix it hangs by
     Api api_;std::function<void(const std::string&)> log_;Places places_;std::set<std::string> unplaced_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
     uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false,hold_=false,replan_=false;

@@ -9,7 +9,7 @@
 //
 // The life of one body:
 //   begin   the game is not stopped (pause, load, cutscene, event), has been quiet for QuietMs, the id is not refused
-//           (characterrules::Ladder for this world, a session refusal for a body that loaded but cannot be used), and one
+//           (characterrules::Ladder for this world, a refusal until the next world for a body that loaded but cannot be used), and one
 //           body is begun per tick and every SpawnGapMs; made SpawnBelowMetres under the player so a half-made body is never
 //           seen;
 //   poll    until the load is done, at most LoadMs of time the game was running (a pause or load is not counted); the

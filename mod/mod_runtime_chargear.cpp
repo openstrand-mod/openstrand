@@ -81,6 +81,7 @@ mod::gear::Places placesFor(Runtime& r,uint64_t body,uint64_t key){
         const auto& a=it->second;
         if(a.route==mod::chargear::Route::None)return std::nullopt;
         mod::gear::Place p;p.at=a.at;if(a.route==mod::chargear::Route::Joint||a.route==mod::chargear::Route::Measured)p.local=a.local;
+        p.ownHelper=a.route==mod::chargear::Route::Own;p.scale=a.scale;
         return p;};
 }
 }

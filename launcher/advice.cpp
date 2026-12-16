@@ -83,6 +83,11 @@ const std::vector<Setting>& settings() {
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
                 {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."},
                 {"host","The host hands in; their save is offered at next start","Only the story host hands in. At their next start the others may take the host's save, which replaces their place in the story; their own save is kept."}}},
+            {"joiner_cargo","Host's cargo in my game","ask",{
+                {"ask","Ask me in the game","On your first join of a shared story, a question in the game asks what to do with your copy of the host's loose cargo."},
+                {"host","Keep the host's cargo","Your game keeps its copy of the host's loose cargo."},
+                {"order","Keep story cargo and gear","Story cargo and gear stay. The rest of the host's loose cargo is put aside, kept safe on the server, and F9 gives it back."},
+                {"merge","Put aside what the host carries","What the host already carries is put aside, kept safe on the server, and F9 gives it back. The rest stays in your game."}}},
             {"story_lead","Leading story orders","each",{
                 {"each","Each player on their own","Nobody is refused: you start and finish your own orders, whoever else has them. The group is still told who is on which."},
                 {"one","One player leads each order","The first player on a main or sub order leads it. The others' games leave its start and finish to that player and take the outcome from the group; if that player leaves, their finish is repeated."}}},

@@ -70,6 +70,15 @@ void wire(){
     auto b5=bad;b5.data[1]=1e300;CHECK(!fromEvent(b5).ok);
     auto b6=bad;b6.data[0]=2.5;CHECK(!fromEvent(b6).ok);
     auto b7=bad;b7.kind="step";CHECK(!fromEvent(b7).ok);
+    // The transition integer rides as a fifth number, only when there is one; a plan without one is as before.
+    Plan t;t.row=firstFact;t.kind=Kind::Fact;t.area=3;t.pos={1,2,3};t.transition=5;
+    auto et=toEvent(t);et.party=2;CHECK(et.data.size()==5&&et.data[4]==5);
+    auto ht=fromEvent(et);CHECK(ht.ok&&ht.plan.transition==5);
+    t.transition=0;CHECK(toEvent(t).data.size()==4);
+    t.transition=5;t.ended=true;CHECK(toEvent(t).data.size()==4);      // an ended plan needs none
+    for(double v:{0.0,-1.0,2.5,double(TransitionMax)+1}){auto x=et;x.data[4]=v;CHECK(!fromEvent(x).ok);}
+    {auto x=et;x.data.push_back(1);CHECK(!fromEvent(x).ok);}
+    {auto x=bad;auto hx=fromEvent(x);CHECK(hx.ok&&hx.plan.transition==0);}   // an older leader's four numbers
 }
 void watch(){
     Watch w;
@@ -147,6 +156,9 @@ void gating(){
     {auto g=base();g.areaChanging=true;CHECK(gate(g).verdict==Verdict::Wait);}
     {auto g=base();g.leaderArea=9;CHECK(gate(g).verdict==Verdict::Wait);}
     {auto g=base();g.localCut=true;CHECK(gate(g).verdict==Verdict::Wait);}
+    // this game's own boss fight is on or just won: its story starts the boss's cutscenes itself; the follow waits and starts nothing
+    {auto g=base();g.ownBoss=true;CHECK(gate(g).verdict==Verdict::Wait);}
+    {auto g=base();g.ownBoss=true;g.played=1;CHECK(gate(g).verdict==Verdict::Hold);}
     {auto g=base();g.otherActive=true;CHECK(gate(g).verdict==Verdict::Wait);}
     {auto g=base();g.probe.here=Here::Played;CHECK(gate(g).verdict==Verdict::Hold);}
     {auto g=base();g.probe.here=Here::Running;CHECK(gate(g).verdict==Verdict::Hold);}
@@ -315,6 +327,39 @@ void completionFollower(){
         fact=1;a=f.step(e,1000);CHECK(f.records().at(firstFact).state==Follower::Running);
     }
 }
+// The script starts: bound to their scenes by name, with the trigger-once fact where the scene has one, and the follower's
+// start carries the leader's transition integer (kept when a later plan comes without one).
+// A follower whose own boss fight is on or just won starts nothing for the leader's plan; once its own story moves on, it can.
+void ownBoss(){
+    Follower f;f.hear(heard(firstFact,2),0);
+    auto e=env();e.ownBoss=true;
+    auto a=f.step(e,0);
+    bool started=false;for(auto& x:a)if(x.kind==Act::StartFact||x.kind==Act::StartIdle)started=true;
+    CHECK(!started&&f.records().at(firstFact).state==Follower::Waiting);
+    e.ownBoss=false;a=f.step(e,100);
+    CHECK(a.size()==1&&(a[0].kind==Act::StartFact||a[0].kind==Act::StartIdle));
+}
+
+void transitions(){
+    const int row=rowNamed("cs02_s03300");
+    ScriptStart t;CHECK(row>=0&&scriptStart(row,t));
+    CHECK(std::strcmp(t.transitionName,"ldfn_00130_demo_transition_type_Cs02s03300")==0&&t.hasOnce&&std::strcmp(t.onceName,"ldfn_00130_demo_playing_Cs02s03300_trigger_once")==0);
+    const uint8_t want[16]={0xb3,0xc4,0xda,0xbb,0x42,0x64,0x44,0xab,0x80,0x4e,0x22,0xc9,0xa4,0x3d,0x59,0x53};
+    const uint8_t once[16]={0x42,0xea,0xa2,0x30,0x32,0xc4,0x40,0x58,0x98,0x05,0x0b,0x6c,0x26,0x89,0x85,0x1d};
+    CHECK(std::memcmp(t.transition.data(),want,16)==0&&std::memcmp(t.once.data(),once,16)==0);
+    CHECK(!scriptStart(-1,t)&&!scriptStart(idleRow,t)&&!scriptStart(firstFact,t));
+    CHECK(scriptStartRows()==7);   // cs04_s00500 and cs05_s00800 are chained (the scene before them starts them): not followed
+    for(const char* name:{"cs02_s03600","cs04_s00200","cs08_s00300"}){const int r=rowNamed(name);CHECK(r>=0&&plannable(r)&&scriptStart(r,t));}
+    {const int r=rowNamed("cs04_s00200");ScriptStart u;CHECK(scriptStart(r,u)&&!u.hasOnce);}
+    {   // the start act carries the leader's value
+        Follower f;Heard h=heard(row,2);h.plan.transition=5;f.hear(h,0);
+        auto a=f.step(env(),100);CHECK(a.size()==1&&a[0].kind==Act::StartFact&&a[0].transition==5);}
+    {   // a second leader without one (an older game) does not wipe it
+        Follower f;Heard h=heard(row,2);h.plan.transition=5;f.hear(h,0);f.hear(heard(row,3),10);
+        auto a=f.step(env(),100);CHECK(a.size()==1&&a[0].transition==5);}
+    {   // no value said: none carried
+        Follower f;f.hear(heard(row,2),0);auto a=f.step(env(),100);CHECK(a.size()==1&&a[0].transition==0);}
+}
 void follower(){
     {Follower f;f.hear(heard(firstFact,2),0);
      auto startEnv=env();startEnv.worldIdentity=42;auto a=f.step(startEnv,100);
@@ -474,7 +519,7 @@ void registry(){
     m.put(m.inst+NetBusyA,int32_t(1));CHECK(r5.probe(idleRow,get).here==Here::Running);
 }
 void pinned(){
-    CHECK(pins().size()==4);
+    CHECK(pins().size()==6);   // with the two calls of a script start (scriptStart)
     Fake f;CHECK(!verify(f.sampler).empty());   // fake memory has not this build's code
 #ifndef _WIN32
     bool threw=false;try{nativeApi(f.sampler);}catch(const std::exception&){threw=true;}CHECK(threw);
@@ -482,7 +527,7 @@ void pinned(){
 }
 }
 int main(){
-    table();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();follower();worldContext();registry();pinned();
+    table();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();ownBoss();transitions();follower();worldContext();registry();pinned();
     if(failures)std::printf("%d failures\n",failures);else std::printf("cutfollow ok\n");
     return failures?1:0;
 }

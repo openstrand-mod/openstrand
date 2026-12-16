@@ -21,7 +21,8 @@ struct Runtime::EnemyAnimState {
     std::map<uint64_t,PoseShape> poseShapes;   // by skeleton (cleared with the world)
     mod::enemypose::Encoder poseEnc;mod::enemypose::Player posePlay;std::map<uint64_t,uint32_t> poseHeardLayout;
     std::map<uint64_t,mod::posehook::Attachment> poseAttached;   // member -> its puppet entity (and the actor and class that prove it) whose handlers are wrapped here
-    std::set<uint64_t> poseEncKeys;                               // members the encoder holds a pose of
+    std::set<uint64_t> poseEncKeys;                               // members the encoder holds a pose of (part keys too)
+    std::map<uint64_t,uint64_t> posePartBase;                     // a skeleton's part key (enemypose::partsOf) -> its member's key
     std::vector<mod::posehook::Attachment> poseLeft;             // detaches that did not finish (a worker held the entity's lock): asked again each tick
     // Other players' skeletons (skeleton.h): per player, their body's wrap, its fade and the last pose shown.
     struct SkelBody {mod::posehook::Attachment at;mod::skeleton::Fade fade;std::optional<mod::skeleton::Pose> last;bool mismatchTold=false;uint64_t animModel=0,animEntity=0,animTryAt=0;};   // animModel: the SkinnedModel registered with the animate hook (animpose.h)

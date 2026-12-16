@@ -6,6 +6,7 @@
 #include "drivewire.h"
 #include "ownlook.h"
 #include "enemysep.h"
+#include "enemyattack.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -352,7 +353,10 @@ struct Runtime final {
     enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4,BlockShots=5,BlockEvents=6};   // BlockEvents: animmsg.h   // BlockShots: u8 aimed, u16 shots, float[4] aim
     // shots: the authority's shots since the last sample (the weapon state's per-frame count W+0x45c, read each frame) and
     // the last shot's aim point (W+0x390, used while W+0x450 has 0x40).
-    struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;};
+    // attack: the copy attacks (enemyattack.h: a Combat pulse or a shot, read every frame), said as the STEER Attacking flag;
+    // attackManager/attackAt: the manager its attack records were found in and their indices.
+    struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;
+        mod::enemyattack::Lock attack;uint64_t attackManager=0;std::vector<size_t> attackAt;};
     // A puppet's shots still to fire (pressed one frame, released the next) and the aim point to fire them at.
     struct AnimShots {uint32_t pending=0;bool held=false;std::array<float,4> aim{};bool aimed=false;uint64_t fired=0,refused=0;};
     // The enemy animation's and the final pose's state (the bindings, what was heard, the shots, the encoder and player,
@@ -377,7 +381,9 @@ struct Runtime final {
     // animation, the IK and the rest of the game's own changes) are streamed in what the ACT payload leaves, and a puppet's
     // pose handlers write them over what its own network made, on the game's animation workers (poseBoard). Off
     // (`enemyanim pose off`, or an unpinned build): the animation records alone, as before.
-    struct PoseShape {uint32_t layout=0;uint16_t joints=0;uint8_t hips=0;std::vector<uint8_t> importance;};
+    struct PoseShape {uint32_t layout=0;uint16_t joints=0;uint8_t hips=0;std::vector<uint8_t> importance;unsigned parts() const {return mod::enemypose::partsOf(joints);}};
+    void posePartsOf(uint64_t key,const PoseShape&);              // its part keys known (posePartBase)
+    uint64_t poseBaseOf(uint64_t key) const;                      // a part key's member (else the key)
     const PoseShape* poseShape(uint64_t entity);
     bool poseProven(const mod::posehook::Attachment&);           // the entity is still the one wrapped: its actor owns it and it reads as the same class
     uint64_t poseActorOf(uint64_t key);                          // the actor a member's puppet entity belongs to (0: unknown)
@@ -434,6 +440,9 @@ struct Runtime final {
     // Who may hit and ack (enemyhit.h Admission, Receiver::heard): the member's authority (now or just left) is the only game whose acks count;
     // a hit is applied only from a known player within reach; a STEER claim only from a known player (authority.h knownSource).
     bool hitFromAuthority(uint64_t from,uint64_t key,uint64_t now);
+    // The STEER Attacking flag of a member this game is the authority of: its copy attacks (enemyattack.h); told when it changes.
+    uint8_t memberAttacking(uint64_t key,uint64_t now);
+    std::map<uint64_t,bool> memberAttackTold;uint64_t memberAttacks=0;
     std::set<uint64_t> rosterIds();                       // the players this game shows or the relay lists near (this game's own id not included)
     void hitOwnership(uint64_t now);                      // who owns what, told to the receiver before any hit of the tick is judged
     struct HitCounters {uint64_t followed=0,followSkipped=0,said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
@@ -1689,8 +1698,9 @@ struct Runtime final {
     // other player's body (others.h). On with config partner_tag; `puppet.ride` "tag on" / "tag off" test it. The
     // names are the nicknames the players sent. One Tags set holds them all: key 0 is the partner, a player id another
     // player; all use the one native api, record by record, exactly as the partner's label always did.
-    // At most LabelsAtOnce records are registered at once (the partner, then the others nearest this porter): the game
-    // presents three names, and its record list has only been seen with one record of the mod's. `puppet.ride`
+    // At most LabelsAtOnce (3) records are registered at once: the partner, then the players' bodies nearest this porter,
+    // then body-less labels (cases on the ground): the game's HUD presents the three nearest records of all, so a case near
+    // a player would otherwise take his name's place. `puppet.ride`
     // "tag all" lifts the limit (a label for every shown body; not run live), "tag near" puts it back.
     std::unique_ptr<mod::nametag::Tags> nameTags;bool tagTried=false,tagTest=false;Background<mod::nametag::Api> tagJob;uint64_t tagPorter=0;
     size_t tagLimit=mod::nametag::LabelsAtOnce;
@@ -1789,7 +1799,14 @@ struct Runtime final {
     uint64_t baggageNotedAt=0,baggageNotedChecks=0,baggageNotedRefused=0;bool baggageNotedHeld=false;   // the gate's counters said every 30 s when they moved, and at once when held changes (BAGGAGE checks ..)
     // Fights with visitors (fights.h): config host_fights, join_fights, over the broadcast client's fight channel. Five
     // looks a second at this game's catcher fight (gazers only while owning or visiting one).
-    std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;
+    std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;std::vector<mod::bts::Catcher> fightCatchersSeen;   // the last look's, for the copies between looks
+    // The catcher's skeleton in every game (catchercopy::poseKey, the enemy pose stream): by pose key, this game's catchers whose
+    // pose it says, the asleep copies that show the owner's, and the one player each copy's pose is taken from. A BT-area
+    // fight's and the story catcher's apart (each made again at its own look).
+    struct CatcherPoses {std::map<uint64_t,uint64_t> mine,puppets,authority,actors;bool empty() const {return mine.empty()&&puppets.empty();}};   // actors: each copy's, to prove its entity (posehook::alive)
+    CatcherPoses catcherPosesFights,catcherPosesStory;
+    // Whether a pose entry for `key` from `from` is a catcher's from its owner (nullopt: not a catcher key here).
+    std::optional<bool> catcherPoseFrom(uint64_t key,uint64_t from) const;
 #ifdef MOD_FAKE_NETWORK
     mod::fights::Sandbox fakeBts;   // the fake world's catcher manager, gazers and porter (mod_test_bts_*)
 #endif
@@ -2011,6 +2028,10 @@ struct Runtime final {
     std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;
     std::unique_ptr<mod::cutfollow::Reader> cfReader;std::optional<mod::cutfollow::Api> cfApi;std::string cfWhy;bool cfTried=false,cfOn=false;
     uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0,cfWorld=0;int cfArea=-1;int64_t cfYou=0;
+    // The script starts of followed scenes (cutfollow.h scriptStart): the leader reads its transition integer, the follower does
+    // what the scene's script does before the play fact. cfScriptStart: true when the row is one (the in-game notify follows).
+    std::optional<mod::storyfacts::Api> cfIntApi;std::string cfIntWhy;bool cfIntTried=false;uint64_t cfTransitionsSet=0,cfScriptStarts=0;
+    bool cfScriptStart(const mod::cutfollow::Act&);
     // cutwatch.h, movefade.h: how the others' cutscenes are watched (the server's rule, this player's room guard) and the game's own fade over a move.
     mod::cutwatch::Policy cwPolicy;mod::cutwatch::Tracker cwTracker;mod::cutwatch::Mode cwMode=mod::cutwatch::Mode::Near;mod::movefade::Cover cwCover;
     std::optional<mod::movefade::Ops> cwFade;std::string cwFadeWhy;bool cwFadeTried=false,cwGuardTold=false;uint64_t cwToldAt=0;

@@ -34,6 +34,7 @@ struct Runtime::CharLooksState {
     std::map<uint64_t,uint64_t> hidden;std::set<uint64_t> headsTold;   // headsTold: bodies and copies whose head items were said once
     struct Head {mod::charlooks::HeadHeight height;std::optional<double> z;uint64_t at=0;bool told=false;};
     std::map<uint64_t,Head> heads;
+    std::map<uint64_t,uint8_t> tagIdOf;   // body -> character, for the tag's height (filled by charTagBody, looks on or off)
 };
 #ifndef _WIN32
 #pragma GCC visibility pop

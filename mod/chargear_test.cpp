@@ -121,6 +121,7 @@ int main(){
         characters::GearFit f;f.scale=0.5f;f.offset[0]=0.01f;f.offset[2]=-0.02f;
         a=chargear::anchorFor("HLP_Backpack",s,chargear::Model{{},samJoints()},f);
         CHECK(near(a.local,turned(90,0.02f,-0.075f,0.005f)));
+        CHECK(a.scale==0.5f&&chargear::anchorFor("HLP_Bbp",s,chargear::Model{{{"HLP_Bbp",5,at(0,0.2f,0)}},samJoints()},f).scale==0.5f);   // the Own route too
         // The table: Sam's child carries the gear three quarters out; a body without a row takes Sam's offsets as they are.
         CHECK(characters::gearFitFor(24).scale==0.75f&&characters::gearFitFor(3).scale==1.0f&&characters::gearFitFor(3).offset[0]==0.f);
         CHECK(characters::gearFitFor(0).scale==1.0f);
@@ -133,6 +134,7 @@ int main(){
         CHECK(chargear::nearestJoint(std::vector<std::optional<Mat44>>(5))==-1);
         auto m=chargear::measuredAnchor(4,at(0.1f,0,0),s,shifted,f);
         CHECK(m.route==chargear::Route::Measured&&m.at=="spine_4"&&m.joint==3&&m.samJoint==4&&near(m.local,at(0.06f,0,-0.02f)));
+        CHECK(m.scale==0.5f);
         CHECK(chargear::measuredAnchor(4,at(0,0,0),s,fewer,none).route==chargear::Route::None);
         CHECK(chargear::measuredAnchor(-1,at(0,0,0),s,actor,none).route==chargear::Route::None);
     }
@@ -291,6 +293,39 @@ int main(){
         CHECK(set.copyAt(chargear::SelfGearKey,"HLP_Backpack")!=0&&set.copies(chargear::SelfGearKey).size()==3&&set.helpers(chargear::SelfGearKey).size()==3);
         // Not listed any more (the body stopped standing in): the copies come off.
         set.tick(world,{});CHECK(w.on(selfBody)==0&&set.made()==0);
+    }
+    // ---- a piece with an offset of its own from its helper (the baby in the pod) on a body with a helper of that name: the offset goes
+    // to the copy as it is (live 2026-12-16 on a body with helpers of its own: the negated one put it 322 mm from the porter's), scaled by the fit
+    {
+        constexpr uint64_t BabyPiece=0x9400;
+        double shift=0;
+        auto nodes=[&shift]{auto n=porterGear();
+            n[2].posed=true;n[2].position={10,20,30};n[2].rotation={1,0,0, 0,1,0, 0,0,1};
+            gear::Node b=n[2];b.entity=BabyPiece;b.moverVtable=Image+gear::BackpackMoverVtable;b.position={10.10,20.15+shift,29.95};n.push_back(b);return n;};
+        for(float scale:{1.0f,0.5f}){
+            World w;std::map<uint64_t,gear::Site> sites;const uint64_t world=0x5000,character=0x62000000;
+            gear::Mirrors set(w.api(),[&](uint64_t b)->std::optional<gear::Site>{auto it=sites.find(b);if(it==sites.end())return std::nullopt;return it->second;},
+                              nodes,Image,[](const std::string&){});
+            sites[character]={true,{}};
+            const auto s=sam();chargear::Model body;body.joints=samJoints();body.helpers.push_back({"HLP_Bbp",5,at(0,0.2f,0)});
+            characters::GearFit fit;fit.scale=scale;
+            gear::Places places=[&](const std::string& h)->std::optional<gear::Place>{
+                auto a=chargear::anchorFor(h,s,body,fit);if(a.route==chargear::Route::None)return std::nullopt;
+                gear::Place p;p.at=a.at;if(a.route==chargear::Route::Joint)p.local=a.local;p.ownHelper=a.route==chargear::Route::Own;p.scale=a.scale;return p;};
+            for(unsigned i=0;i<gear::Mirror::CheckEvery*gear::Mirror::StableChecks+10;++i)set.tick(world,{{7,character,std::nullopt,true,places}});
+            // Both pieces on HLP_Bbp are on the body's own helper: the pod with no matrix, the baby with its offset as it is.
+            unsigned babies=0;
+            for(auto& [e,m]:w.made)if(!m.removed&&m.parent==character&&m.helper=="HLP_Bbp"&&m.raw){
+                ++babies;
+                CHECK(near(*m.raw,at(0.10f*scale,0.15f*scale,-0.05f*scale),1e-4f)&&!m.local);}
+            CHECK(babies==1);
+            // The offset the porter's baby moves to is followed the same way (a move over 5 mm).
+            shift=0.05;
+            for(unsigned i=0;i<gear::Mirror::CheckEvery*2;++i)set.tick(world,{{7,character,std::nullopt,true,places}});
+            for(auto& [e,m]:w.made)if(!m.removed&&m.parent==character&&m.helper=="HLP_Bbp"&&m.raw)
+                CHECK(near(*m.raw,at(0.10f*scale,0.20f*scale,-0.05f*scale),1e-4f)&&!m.local);
+            shift=0;
+        }
     }
     return failures?1:0;
 }

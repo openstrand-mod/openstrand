@@ -419,7 +419,7 @@ dskit trio snapshot NAME [--slot N] [--note TEXT]
 | `storydrive.py SLOT TAG VERB` | Takes a running copy through the story from its own mod log: `skip`, `orders`, `goto`, `start`, `success`, `giveup`, `interact`, `watch`, `wait`, `step FILE` |
 | `missions.py` | Orders with their state |
 | `storyplay.py TAG VERB` | Drives a running trio through orders in all three games: terminals, pick-ups, hand-ins, recycling, fabricating, catchers ([docs/story.md](docs/story.md#story-playthrough-driver)) |
-| `chartour.py TAG [--keys a,b] [--from KEY] [--dwell S] [--shots]` | The character tour of stage 6 ([docs/design/character-choice.md](../../docs/design/character-choice.md)): on a warm pair, spawns every body of `common/characters.cpp` in turn on slot 0 (`puppet.character`, needs `puppet_probe`), records spawn time, validation, joints, layout, handlers, physics, memory, latch ratio and poses, clears with `sam`, stops at the first dead game; JSON and markdown record in the notes folder |
+| `chartour.py TAG [--keys a,b] [--from KEY] [--dwell S] [--shots] [--front D[,SIDE]]` | The character tour of stage 6 ([docs/design/character-choice.md](../../docs/design/character-choice.md)): on a warm pair, spawns every body of `common/characters.cpp` in turn on slot 0 (`puppet.character`, needs `puppet_probe`), records spawn time, validation, joints, layout, handlers, physics, memory, latch ratio and poses, clears with `sam`, stops at the first dead game; JSON and markdown record in the notes folder |
 | `walkin.py`, `gazerbody.py`, `camyaw.py` | On-foot walk into a circle, a gazer throw, the camera's heading; they import `storyplay.py` |
 
 `storydrive.py` prints JSON per verb and exits 0 (done), 1 (failed or timed out), 2 (usage), 3 (the game crashed, exited
@@ -463,14 +463,18 @@ reader that imports a kit module puts its folder there itself. Most tools start 
 
 ## Character tour
 
-`dskit chartour TAG [--keys a,b] [--from KEY] [--dwell S] [--poses-wait S] [--timeout S] [--shots] [--dry]` runs on a warm pair (`dskit warm up`;
+`dskit chartour TAG [--keys a,b] [--from KEY] [--dwell S] [--poses-wait S] [--timeout S] [--shots] [--front D[,SIDE]] [--dry]` runs on a warm pair (`dskit warm up`;
 TAG is the launch tag `dskit warm status` shows; the games need `puppet_probe` in the mod config). For each key of the character table
 (Sam's row clears and is skipped) it writes `character all KEY` to `puppet.character` on slot 0, reads only the mod log lines after the
 command, waits for the validation line (`--timeout`, default 90 s), the pose latch (`--dwell`, default 8 s) and the `CHARACTER poses:` line
 (written every 30 s; `--poses-wait`, default 32 s, 0 skips it), takes a picture with `--shots`, clears with `sam`, waits for `removed` and asks
 both games `alive`. It stops at the first dead game and names the key. After a crash, relaunch the pair and run again with the new TAG and
 `--from KEY` (the key after the one that died, or the same key to try it once more): the rows of the earlier run stay in the record.
-`--dry` prints the keys and asks no game.
+`--dry` prints the keys and asks no game. `--front D[,SIDE]` takes close-ups from the front instead (pictures `chartour-KEY-front`):
+before each picture slot 1's porter is put D metres along slot 0's camera view (SIDE metres to its right) on slot 0's ground,
+facing the camera (`puppet.ride place`; the camera from `camyaw.py`, the ground from slot 0's presence log), and the body is
+given 3 s to follow; the record keeps where it was put (`placed`). Use it to look at a body's hands, face and name tag
+(`partner_tag` on in the pair's config), for example `--front 3.5,0.8`.
 
 The record is `<notes>-chartour-TAG.json` and `.md` beside the other live notes, rewritten after every key: key, label, spawned ms,
 validation, joints, layout the same as Sam's (names match and layout `bc98a3ec`, `--sam-layout` to change), MsgModifyAnimatedPose handlers,

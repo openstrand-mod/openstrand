@@ -147,10 +147,21 @@ namespace mod_runtime {
         for(auto& l:out.log)note((l+"\n").c_str());
         if(mode==mod::cutwatch::Mode::Off)out.say.clear();   // off: this game's cutscenes bring nobody
         std::vector<mod::groupevents::Event> say;
-        for(auto& p:out.say){say.push_back(cf::toEvent(p));if(!p.ended){cfFollower.watched(p.row);++cfPlanned;}}
+        for(auto& p:out.say){
+            // The row's transition integer as this game's trigger script set it (cutfollow.h): said with the plan.
+            cf::ScriptStart ss;
+            if(!p.ended&&cf::scriptStart(p.row,ss)){
+                const auto v=mod::storyfacts::readIntFact(*sampler,ss.transition.data(),0);
+                if(v&&*v>0&&*v<=cf::TransitionMax)p.transition=int(*v);
+                else note(("CUTFOLLOW "+std::string(cf::rowName(p.row))+": its transition integer "+ss.transitionName+(v?" is "+std::to_string(*v)+" here":std::string(" could not be read"))+", none said\n").c_str());}
+            say.push_back(cf::toEvent(p));if(!p.ended){cfFollower.watched(p.row);++cfPlanned;}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
         // The follower.
         cf::Env env;env.enabled=config.cutsceneFollow;env.watch={mode,double(config.cutsceneWatchMetres),int(config.cutsceneShortSeconds)};env.guard=cwTracker.in(t);env.inWorld=inWorld;env.areaChanging=changing;env.localCut=cut.on;env.area=area;
+#ifdef _WIN32
+        {uint64_t g=0,flags=0;   // the game state's BossBattle (bit 15) and AfterBeatBoss (bit 16): this game's own boss (GateIn::ownBoss)
+         if(sampler->read(sampler->base+mod::game::DSGameState::Slot,&g,8)&&g&&sampler->read(g+8,&flags,8))env.ownBoss=((flags>>15)&3)!=0;}
+#endif
         env.worldIdentity=cfWorld;
         env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
         env.probe=[&](int row){return cfReader->probe(row,api.get);};
@@ -167,8 +178,10 @@ namespace mod_runtime {
             case cf::Act::Note:note(("CUTFOLLOW "+a.text+"\n").c_str());break;
             case cf::Act::StartFact:{
                 note(("CUTFOLLOW "+a.text+"\n").c_str());
+                const bool script=cfScriptStart(a);   // what the scene's own script does first (the network branches on it as it begins)
                 const bool ok=api.set&&api.set(a.probe.fact,true);
-                if(ok&&api.notify)api.notify();
+                if(ok&&script&&api.notifyInGame)api.notifyInGame();   // the in-game queue, as the scene's script
+                else if(ok&&api.notify)api.notify();
                 cfFollower.result(a,ok,ok?"":"the play fact could not be set",t);if(ok)++cfFollowed;break;}
             case cf::Act::StartIdle:{
                 note(("CUTFOLLOW "+a.text+"\n").c_str());
@@ -202,6 +215,42 @@ namespace mod_runtime {
                 break;}
             }
         }
+    }
+    // A followed scene its own script starts (cutfollow.h scriptStart): the script's steps before the play fact, in its order.
+    // The transition integer is the leader's, set only over a 0 here (a value this game's own script set is its own); the
+    // trigger-once fact is raised; then PreparationBeforeCutscene. True when the row is a script start: the caller then sets
+    // the play fact and calls the in-game notify, whatever a step here could not do (each is logged).
+    bool Runtime::cfScriptStart(const mod::cutfollow::Act& a){
+        namespace cf=mod::cutfollow;namespace sf=mod::storyfacts;
+        cf::ScriptStart ss;
+        if(!cf::scriptStart(a.row,ss))return false;
+        ++cfScriptStarts;
+        const std::string row=cf::rowName(a.row);
+        if(!cfIntTried){cfIntTried=true;
+            cfIntWhy=sf::verify(*sampler);
+            if(cfIntWhy.empty()){try{cfIntApi=sf::nativeApi(*sampler);}catch(const std::exception& e){cfIntWhy=e.what();}}}
+        const bool facts=cfIntApi&&cfIntApi->setInt&&cfIntApi->setBool&&cfIntApi->guidStandIn;
+        if(!facts)note(("CUTFOLLOW "+row+": its script's facts cannot be set here ("+cfIntWhy+")\n").c_str());
+        if(facts&&a.transition<=0)note(("CUTFOLLOW "+row+": the leader said no transition integer ("+ss.transitionName+"; an older game): the scene may not end here\n").c_str());
+        if(facts&&a.transition>0){
+            const auto here=sf::readIntFact(*sampler,ss.transition.data(),0);
+            if(!here)note(("CUTFOLLOW "+row+": "+ss.transitionName+" could not be read here: not set\n").c_str());
+            else if(*here!=0)note(("CUTFOLLOW "+row+": "+ss.transitionName+" is already "+std::to_string(*here)+" here: kept\n").c_str());
+            else{
+                const uint64_t fact=cfIntApi->guidStandIn(ss.transition.data(),false,true);   // the ldfn_ facts are not saved
+                const bool set=fact&&cfIntApi->setInt(fact,int32_t(a.transition));
+                const auto after=sf::readIntFact(*sampler,ss.transition.data(),0);
+                note(("CUTFOLLOW "+row+": "+ss.transitionName+(set?" set to the leader's "+std::to_string(a.transition):std::string(" could not be set"))+" (reads "+(after?std::to_string(*after):std::string("unreadable"))+")\n").c_str());
+                if(set)++cfTransitionsSet;}}
+        if(facts&&ss.hasOnce){
+            const int here=sf::readBoolFact(*sampler,ss.once.data(),0);
+            if(here==0){
+                const uint64_t fact=cfIntApi->guidStandIn(ss.once.data(),false,false);
+                const bool set=fact&&cfIntApi->setBool(fact,true);
+                note(("CUTFOLLOW "+row+": "+ss.onceName+(set?" raised":" could not be raised")+" (reads "+std::to_string(sf::readBoolFact(*sampler,ss.once.data(),0))+")\n").c_str());}
+            else note(("CUTFOLLOW "+row+": "+ss.onceName+(here==1?" is already raised here":" could not be read here")+"\n").c_str());}
+        if(cfApi&&cfApi->prepare){cfApi->prepare();note(("CUTFOLLOW "+row+": prepared for the cutscene as its script does (PreparationBeforeCutscene)\n").c_str());}
+        return true;
     }
     void Runtime::tickSteps(uint64_t now){
         namespace ms=mod::missionsteps;
