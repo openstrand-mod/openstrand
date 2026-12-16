@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## v0.4.2 (2026-12-16, alpha)
+## v0.4.2 (2026-12-17, alpha)
 
 Story bosses shared between every game near them and on by default, the shared story starting together from the title
 screen, your own gear on your character, the tester-reported visual bugs (the BB outside the pod, missing name tags),

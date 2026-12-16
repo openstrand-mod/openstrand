@@ -29,7 +29,7 @@ who meet in the world see each other and play together, on a server the players 
 testers, server hosts and contributors.
 
 **Status: alpha.** The current release is
-[`v0.4.2`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.2) (2026-12-16). Expect bugs,
+[`v0.4.2`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.2) (2026-12-17). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
