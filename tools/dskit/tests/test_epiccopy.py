@@ -36,6 +36,13 @@ class EpicSlot(unittest.TestCase):
                 epiccopy.folder(0)
             self.assertIn('DS_EPIC_DATA', str(raised.exception))
 
+    def test_smoke_logs_of_an_epic_run_are_in_its_data_folder(self):
+        import smokelib
+        epic = dict(pid=7, created=0x1d, store='epic', instance='/fake/epic-data')
+        self.assertEqual(smokelib.log_path(1, epic, '/copies'), pathlib.Path('/fake/epic-data/redirect-data/mod/mod-7-000000000000001d.log'))
+        self.assertEqual(smokelib.log_path(1, dict(pid=7, created=0x1d, instance='/copies/s1'), '/copies'),
+                         pathlib.Path('/copies/s1/redirect-data/mod/mod-7-000000000000001d.log'))
+
 
 if __name__ == '__main__':
     unittest.main()
