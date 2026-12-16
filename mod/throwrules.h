@@ -41,13 +41,21 @@ constexpr size_t HeaderBytes=8,SampleBytes=44;
 constexpr unsigned MaxSamples=16;
 constexpr size_t MaxPayload=HeaderBytes+MaxSamples*SampleBytes;
 enum class Type:uint8_t{Sample=1,End=2};
-constexpr uint8_t FlagEnemy=1,FlagTest=2,FlagGone=4,FlagMask=7;   // an enemy threw it; a test throw; end: the game removed it (a burst), else lost track
+constexpr uint8_t FlagEnemy=1,FlagTest=2,FlagGone=4,FlagImpact=8,FlagMask=15;   // an enemy threw it; a test throw; end: the game removed it (a burst), else lost track;
+                                                                                // end: the thrower's game saw it burst (a war shell's fuse ran out) at this sample's place
+// A war shell's sample carries its launcher's tag in the weapon and ammo bytes (a war shell has neither): the low and high byte of a hash
+// of the launcher locator's ObjectUUID, the same in every game that loaded the war section (warshell.h launcherTag). 0: not known.
+
 constexpr float MaxCoord=1.0e6f,MaxSpeed=400.0f;
 struct Sample {
     Type type=Type::Sample;Kind kind=Kind::None;uint8_t flags=0,weapon=0,ammo=0;uint16_t id=0,seq=0,ageMs=0;
     float pos[3]={},vel[3]={},q[4]={0,0,0,1};
 };
 bool valid(const Sample&);
+// A war shell's sample carries its launcher's tag in the weapon and ammo bytes (a war shell has neither): the low and high byte of a hash
+// of the launcher locator's ObjectUUID, the same in every game that loaded the war section (warshell.h launcherTag). 0: not known.
+uint16_t warTag(const Sample&);
+void setWarTag(Sample&,uint16_t);
 // The payload of 1..MaxSamples samples, or empty when one does not encode (a kind not drawn, an unknown flag, a value out of range or not finite).
 std::vector<uint8_t> encode(const Sample*,size_t n);
 // Strict: the magic, the version, the count, the exact size, the reserved bytes zero, every sample valid. false: nothing is taken.
@@ -81,9 +89,10 @@ constexpr unsigned PerSourceMax=16,SourcesMax=32;
 constexpr double RetainMs=1000.0,TombstoneMs=60000.0,SourceIdleMs=60000.0;
 enum class Rx:uint8_t{None,Started,Updated,Ended,Dup,Full,Stale};   // Stale: a frame of a throw that went stale (lost) before it arrived
 struct Throw {
-    bool used=false;uint16_t id=0,lastSeq=0;Kind kind=Kind::None;uint8_t flags=0,weapon=0;float pos[3]={},vel[3]={},q[4]={0,0,0,1};
-    double rxMs=0,startMs=0,endedMs=0;unsigned samples=0;bool ended=false,gone=false;
+    bool used=false;uint16_t id=0,lastSeq=0;Kind kind=Kind::None;uint8_t flags=0,weapon=0,ammo=0;float pos[3]={},vel[3]={},q[4]={0,0,0,1};
+    double rxMs=0,startMs=0,endedMs=0;unsigned samples=0;bool ended=false,gone=false,impact=false;   // impact: its End said FlagImpact (it burst there)
 };
+uint16_t warTag(const Throw&);   // the launcher tag of a war shell's first sample (0: not a war shell, or not known)
 // Every source's throws, each source with its own ids and sequence (two players' throw 1 are two throws).
 class Table {
 public:

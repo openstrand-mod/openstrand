@@ -69,6 +69,9 @@ bool finite3(const float (&v)[3],float bound){
     return true;
 }
 }
+uint16_t warTag(const Sample& m){return m.kind==Kind::WarShell?uint16_t(m.weapon|(m.ammo<<8)):0;}
+void setWarTag(Sample& m,uint16_t tag){m.weapon=uint8_t(tag);m.ammo=uint8_t(tag>>8);}
+uint16_t warTag(const Throw& t){return t.kind==Kind::WarShell?uint16_t(t.weapon|(t.ammo<<8)):0;}
 bool valid(const Sample& m){
     if(m.type!=Type::Sample&&m.type!=Type::End)return false;
     if(!drawn(m.kind)||uint8_t(m.kind)>KindMax||(m.flags&~FlagMask)!=0)return false;
@@ -192,12 +195,16 @@ Rx Table::apply(uint64_t source,const Sample& m,double now,const Throw** touched
         if(int16_t(m.seq-x.lastSeq)<=0)return Rx::Dup;
 #endif
         x.lastSeq=m.seq;take(x,m,now);
-        if(m.type==Type::End){x.ended=true;x.gone=(m.flags&FlagGone)!=0;x.endedMs=now;remember(src,x.id,now,true);return Rx::Ended;}
+        if(m.type==Type::End){x.ended=true;x.gone=(m.flags&FlagGone)!=0;
+#ifndef MUTANT_THROW_IMPACT
+            x.impact=(m.flags&FlagImpact)!=0;
+#endif
+            x.endedMs=now;remember(src,x.id,now,true);return Rx::Ended;}
         return Rx::Updated;
     }
     if(m.type==Type::End)return Rx::Dup;                    // the end of a throw never seen: nothing to draw
     if(free<0)return Rx::Full;
-    Throw& x=t[free];x=Throw{};x.used=true;x.id=m.id;x.lastSeq=m.seq;x.kind=m.kind;x.flags=m.flags;x.weapon=m.weapon;x.startMs=now;take(x,m,now);
+    Throw& x=t[free];x=Throw{};x.used=true;x.id=m.id;x.lastSeq=m.seq;x.kind=m.kind;x.flags=m.flags;x.weapon=m.weapon;x.ammo=m.ammo;x.startMs=now;take(x,m,now);
     if(touched)*touched=&x;
     return Rx::Started;
 }
