@@ -672,15 +672,23 @@ def stage_onmule():
         OBS['onmule_note'] = 'the record was seen on a post at its first read after the ground: it was on the MULE between two reads'
     on_now = state['samples'][-1]['place'] == 'mule'
     if on_now:
-        check('census_names_the_mule', bool(holder))
         r = rec(0, state['index'])
         OBS['record_on_mule'] = r and dict(handle=r['handle'], carrier=r['carrier'], cid=r['cid'], loc=r['loc'], line=r['line'])
-        check('carrier_id_is_the_mules_id', bool(r and mule and mule['id'] is not None and r['cid'] == mule['id']))   # may be reassigned: see the design note
+        on_truck = bool(r and r['carrier'] == 3)   # the MULEs loaded it onto their truck (still the MULE's case)
+        OBS['on_the_mules_truck'] = on_truck
+        if on_truck:
+            live.skip('census_names_the_mule', 'on the MULEs\' truck, not on a MULE')
+            live.skip('carrier_id_is_the_mules_id', 'on the MULEs\' truck, not on a MULE')
+        else:
+            check('census_names_the_mule', bool(holder))
+            check('carrier_id_is_the_mules_id', bool(r and mule and mule['id'] is not None and r['cid'] == mule['id']))   # may be reassigned: see the design note
         got = until(lambda: (case_of(1) or {}).get('where') == 'mule', 45, 3)
         c = case_of(1)
         OBS['server_on_mule'] = server_view([c] if c else [])
         check('server_says_mule', bool(got))
-        check('server_holder_is_that_mules_uuid', bool(c) and bool(holder) and norm_uuid(c.get('holder')) == holder)
+        # The MULE that runs in the game that reported the theft (either game: an unclaimed MULE runs in each) is one of the camp's.
+        check('server_holder_is_a_camp_mule', bool(c) and norm_uuid(c.get('holder')) in (ms or {}))
+        OBS['server_holder_is_s0s_mule'] = bool(c) and bool(holder) and norm_uuid(c.get('holder')) == holder
     else:
         OBS['onmule_note'] = 'already past the MULE at the first read: the on-MULE checks are skipped, the trail below holds what was seen'
         live.skip('server_says_mule', 'the record was not on the MULE at the first read after the ground')
@@ -738,7 +746,8 @@ def stage_deliver():
     OBS['places_seen'] = sorted({s['place'] for s in state['samples']})
     homed = [l.strip()[:240] for sl in (0, 1) for l in lines(sl, r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CASES [^\n]*taken home to[^\n]*)', state['mark'][sl])]
     native = any(x['place'] == 'post' for x in state['samples'])
-    OBS['delivered_by'] = 'native' if native else 'home' if homed else None
+    # native-other: the server says post with no home line: the MULE as it runs in the other game delivered it (its ledger reported it)
+    OBS['delivered_by'] = 'native' if native else 'home' if homed else 'native-other' if reached else None
     OBS['home_lines'] = homed[:4]
     report['delivered_by'] = OBS['delivered_by']
     live.require('case_reaches_a_post', reached)
