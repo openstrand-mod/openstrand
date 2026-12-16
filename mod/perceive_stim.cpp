@@ -1,4 +1,5 @@
 #include "perceive_stim.h"
+#include "image.h"
 #include "codepins.h"
 #include <cmath>
 #include <cstring>
@@ -18,7 +19,7 @@ namespace {
 bool pointerLike(uint64_t p){return p>=0x10000&&p<0x0000800000000000ULL&&!(p&7);}
 uint32_t bits(float f){uint32_t u;std::memcpy(&u,&f,4);return u;}
 }
-Stimuli::Stimuli(const Calls& c,uint64_t base):c_calls_(c),base_(base){}
+Stimuli::Stimuli(const Calls& c,mod::ImageBase base):c_calls_(c),base_(base){}
 Stimuli::Rec* Stimuli::find(uint64_t player){auto it=recs_.find(player);return it==recs_.end()?nullptr:&it->second;}
 const Stimuli::Rec* Stimuli::find(uint64_t player) const {auto it=recs_.find(player);return it==recs_.end()?nullptr:&it->second;}
 size_t Stimuli::count() const {return recs_.size();}
@@ -208,7 +209,7 @@ Calls native(const discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("the perception stimulus calls need Windows");
 #else
-    const discovery::Sampler sm=s;const uint64_t b=s.base;Calls c;
+    const discovery::Sampler sm=s;const mod::ImageBase b=s.base;Calls c;
     auto writable=[](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};
         return at&&at<0x800000000000ULL&&n&&n<=0x800000000000ULL-at&&VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)==sizeof info
             &&info.State==MEM_COMMIT&&info.Protect==PAGE_READWRITE&&n<=info.RegionSize&&at-reinterpret_cast<uint64_t>(info.BaseAddress)<=info.RegionSize-n;};

@@ -1,4 +1,5 @@
 #include "online.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "codepins.h"
 #include <algorithm>
@@ -70,7 +71,7 @@ Api nativeApi(discovery::Sampler& s){
        !same(s,assignRva,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x39,0x48,0x8b,0xf2,0x48,0x8b,0xd9}))
         throw std::runtime_error("gateway body functions differ");
     using RequestFn=void(*)(void*,uint8_t);
-    auto request=reinterpret_cast<RequestFn>(s.base+requestRva);auto* sp=&s;const uint64_t base=s.base;
+    auto request=reinterpret_cast<RequestFn>(s.base+requestRva);auto* sp=&s;const mod::ImageBase base=s.base;
     auto buffer=std::make_shared<std::vector<uint8_t>>();
     Api a;
     a.state=[sp,base,taskSlot]{

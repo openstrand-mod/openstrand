@@ -1,4 +1,5 @@
 #include "catchfeed.h"
+#include "image.h"
 #include "codepatch.h"
 #include <algorithm>
 #include <cstring>
@@ -30,7 +31,7 @@ const char* name(Kind k){
 Rec parseRecord(const uint8_t* r){
     Rec c;std::memcpy(&c.id,r+game::CatcherRecord::Id,4);c.type=r[game::CatcherRecord::Type];c.active=r[game::CatcherRecord::Ended]==0;return c;
 }
-std::optional<std::vector<Rec>> readRecords(const discovery::Sampler& s,uint64_t base){
+std::optional<std::vector<Rec>> readRecords(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t manager=0,records=0;int32_t n=0;
     if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||n<0||n>64)return std::nullopt;
     std::vector<Rec> out;

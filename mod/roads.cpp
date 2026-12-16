@@ -1,4 +1,5 @@
 #include "roads.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #include <cmath>
@@ -15,7 +16,7 @@ static bool readMap(const discovery::Sampler& s,uint64_t at,size_t stride,std::v
     if(capacity<=0||capacity>65536||(capacity&(capacity-1))||count<0||count>capacity)return false;
     out.resize(size_t(capacity)*stride);return s.read(entries,out.data(),out.size());
 }
-Ledger readLedger(const discovery::Sampler& s,uint64_t base){
+Ledger readLedger(const discovery::Sampler& s,mod::ImageBase base){
     Ledger l;uint64_t holder=0,h=0;std::vector<uint8_t> shares,seen;
     if(!s.read(base+0x7c173b0,&holder,8)||!holder||!s.read(holder,&h,8)||!h||!readMap(s,h+0x300,0x18,shares)||!readMap(s,h+0x310,0x30,seen))return l;
     // H+0x300: +0x8 paver, +0xc the paver built first (-1: none), +0x10 the rate group, +0x14 the share (float).
@@ -71,7 +72,7 @@ Set room(const Set& need,const Set& held,float factor,bool uncapped){
     }
     return out;
 }
-std::vector<Paver> readPavers(const discovery::Sampler& s,uint64_t base){
+std::vector<Paver> readPavers(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Paver> out;uint64_t manager=0,list=0;int32_t count=0;
     if(!s.read(base+game::DSConstructionPointManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSConstructionPointManager::ObjectCount,&count,4)||!s.read(manager+game::DSConstructionPointManager::Objects,&list,8)||!list||count<=0||count>8192)return out;
     std::vector<uint64_t> all;all.resize(size_t(count));if(!s.read(list,all.data(),all.size()*8))return out;

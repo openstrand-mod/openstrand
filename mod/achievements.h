@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Steam achievements and stats while the game is played normally, and the guard that keeps them honest
 // (docs/reference/features/achievements.md). Owner decision 2026-12-09: in ordinary play, alone or in a group, the game's
 // own achievements and stats reach Steam as in the unmodded game; they are held back only while something that is not
@@ -114,7 +115,7 @@ public:
         std::function<uint64_t(std::string& why,bool& fatal)> userStats;
         std::function<bool(uint64_t)> isCode;                     // the address is code of a loaded module
         std::function<std::string()> pinsFailure;                 // "" when ds.exe's thunks are the pinned bytes, else the first difference
-        uint64_t imageBase=0;                                     // ds.exe's base (the version string is read from it)
+        mod::ImageBase imageBase={};                                     // ds.exe's base (the version string is read from it)
         codepatch::Memory* memory=nullptr;hotload::PatchTable* table=nullptr;   // null: the process's
     };
     explicit Hook(Guard& g):guard_(g){}

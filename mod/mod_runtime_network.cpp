@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "runtime.h"
 #include "body.h"
 #include "environment.h"

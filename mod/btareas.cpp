@@ -1,4 +1,5 @@
 #include "btareas.h"
+#include "image.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -759,7 +760,7 @@ bool guardedWrite(uint64_t at,const void* from,size_t n){
 }
 Api nativeApi(discovery::Sampler& s){
     Api a;
-    const uint64_t b=s.base;
+    const mod::ImageBase b=s.base;
     auto* sp=&s;
     a.rain=[sp,b](const Vec3& at,float radius,float lifetime,uint64_t owner){
         if(!owner||!weatherPins(*sp)||!finite(at)||!std::isfinite(radius)||!std::isfinite(lifetime))return false;
@@ -844,7 +845,7 @@ HandsApi nativeHands(const discovery::Sampler& s){
     std::array<uint8_t,16> l{},u{};
     if(!s.read(s.base+WeakLinkFn,l.data(),16)||l!=WeakLinkBytes||!s.read(s.base+WeakUnlinkFn,u.data(),16)||u!=WeakUnlinkBytes)
         throw std::runtime_error("the weak reference link / unlink (0x191c790 / 0x191c810) differ from the pinned image");
-    const uint64_t B=s.base;HandsApi a;
+    const mod::ImageBase B=s.base;HandsApi a;
     a.weakSet=[B](uint64_t ref,uint64_t target){reinterpret_cast<void(*)(uint64_t)>(B+WeakUnlinkFn)(ref);*reinterpret_cast<uint64_t*>(ref)=target;
         reinterpret_cast<void(*)(uint64_t)>(B+WeakLinkFn)(ref);};
     a.request=[B](uint64_t H,const Vec3& at,float radius,bool flag){alignas(16) double p[4]={at[0],at[1],at[2],0};

@@ -28,6 +28,11 @@ namespace mod_runtime {
         mod::achievements::apply(achGuard,in,achSeen);
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(!sampler)return;
+        // The guard holds Steam's stats calls; another store's copy (docs/design/epic.md) has none and keeps its own
+        // achievements.
+        if(const auto* m=sampler->base.map()){
+            if(!achSteamOnly){achSteamOnly=true;note((std::string("ACHIEVEMENTS guard off: Steam stats only; the ")+m->name+" copy has its own achievements, which this guard does not reach\n").c_str());}
+            return;}
         if(!achHook){achHook=std::make_unique<mod::achievements::Hook>(achGuard);achHook->arm();}
         if(achHook->state()==mod::achievements::Hook::State::Waiting){
             mod::achievements::Hook::Env e;

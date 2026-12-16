@@ -1,10 +1,11 @@
 #include "groupfootpaths.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <chrono>
 namespace mod::groupfootpaths {
-std::string checkCode(uint64_t base,const Read& read){
+std::string checkCode(mod::ImageBase base,const Read& read){
     for(auto& c:Checked){
         std::array<uint8_t,12> got{};
         if(!read(base+c.rva,got.data(),c.size))return std::string("unreadable: ")+c.what;
@@ -14,7 +15,7 @@ std::string checkCode(uint64_t base,const Read& read){
     }
     return "";
 }
-std::optional<Manager> readManager(uint64_t base,const Read& read,std::string& why){
+std::optional<Manager> readManager(mod::ImageBase base,const Read& read,std::string& why){
     auto qword=[&](uint64_t at,uint64_t& out){uint8_t b[8];if(!read(at,b,8))return false;out=0;for(int i=7;i>=0;--i)out=out<<8|b[i];return true;};
     uint64_t system=0,manager=0;
     if(!qword(base+RoadSystemSlot,system)||!system){why="no road system";return std::nullopt;}
@@ -27,7 +28,7 @@ std::optional<Manager> readManager(uint64_t base,const Read& read,std::string& w
 #endif
     return m;
 }
-std::string askAgain(uint64_t base,const Read& read,const Write& write){
+std::string askAgain(mod::ImageBase base,const Read& read,const Write& write){
     std::string why;auto m=readManager(base,read,why);
     if(!m)return why;
 #ifndef MUTANT_GROUPFOOTPATHS_BUSY

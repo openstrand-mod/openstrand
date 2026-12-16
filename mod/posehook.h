@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // The game's own last word on an animated pose (research/multi-sam-authority.md, "The final pose"). After an entity's
 // animation network has run and before its model is skinned, the engine sends MsgModifyAnimatedPose (descriptor
 // image+0x4b047a0) to the entity: the handlers of its components and movers (IK, damage sink, head aim, ...) change
@@ -131,11 +132,11 @@ struct Stats {std::atomic<uint64_t> calls{0},given{0},bad{0},lost{0};};   // los
 Stats& stats();
 // Windows, game thread: swap (or check again: call it each tick, handlers come and go) the entity's pose handlers. The
 // number of its handlers that are wrapped now, 0 when there are none, the list does not read, or its lock is held.
-size_t attach(uint64_t imageBase,uint64_t entity,std::string& why);
+size_t attach(mod::ImageBase imageBase,uint64_t entity,std::string& why);
 // The originals back (an entity that is gone or not proven to be the wrapped one: pass alive=false, only the table forgets it).
 // True when it is done; false when the entity's lock was held: its wraps stay, no longer given to the callback, and the caller
 // asks again (the table keeps their originals until it is done).
-bool detach(uint64_t imageBase,uint64_t entity,bool alive,uint32_t nowMs);
+bool detach(mod::ImageBase imageBase,uint64_t entity,bool alive,uint32_t nowMs);
 // Frees the table's retired slots (each tick).
 void tick(uint32_t nowMs);
 size_t originalsUsed();

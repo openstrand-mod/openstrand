@@ -126,7 +126,7 @@ std::string componentVtables(const discovery::Sampler& s,uint64_t entity){
     std::ostringstream o;
     for(int32_t i=0;i<*n;++i){const uint64_t c=pointer(s,list+8*uint64_t(i)),v=c?pointer(s,c):0;
         const uint64_t ids=pointer(s,entity+EntityComponentIds);const auto tid=ids?value<uint16_t>(s,ids+2*uint64_t(i)):std::nullopt;
-        o<<(i?" ":"")<<(v>s.base?"image+"+hex(v-s.base):hex(v));if(tid)o<<"#"<<*tid;}
+        o<<(i?" ":"")<<(v>=s.base?"image+"+hex(v-s.base):hex(v));if(tid)o<<"#"<<*tid;}
     return o.str();
 }
 MoveHelper moveHelper(const discovery::Sampler& s,uint64_t entity){

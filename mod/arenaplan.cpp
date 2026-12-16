@@ -1,4 +1,5 @@
 #include "arenaplan.h"
+#include "image.h"
 #include <array>
 #include <iomanip>
 #include <sstream>
@@ -127,7 +128,7 @@ bool inspect(const discovery::Sampler& s,Boss boss,const Gate& g,const LookupFn&
           "direct request handle/unload unknown; no load or holds taken\n";
     log(out.str());return true;
 }
-LookupFn native(uint64_t base){
+LookupFn native(mod::ImageBase base){
 #ifdef _WIN32
     return [base](uint64_t records,uint64_t id,uint8_t kinds){
         return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+Lookup)(records,id,kinds);};

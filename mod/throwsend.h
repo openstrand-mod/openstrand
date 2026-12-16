@@ -60,7 +60,7 @@ constexpr unsigned ReadWhyMax=5;
 const char* readWhyText(ReadWhy);
 using Reader=std::function<bool(uint64_t,void*,size_t)>;
 // Read the fields the ejector set. false: not a valid DSThrowable/DSJavelin eject and nothing is taken.
-ReadWhy readEject(const Reader&,uint64_t base,uint64_t entity,EjectRead&);
+ReadWhy readEject(const Reader&,mod::ImageBase base,uint64_t entity,EjectRead&);
 throwrules::Kind kindOf(const EjectRead&);
 // The five kinds the receiver has exact cinematic props for (Lethal, Hematic, Electric, Smoke, Spear): propKey's exact flag.
 bool sendable(throwrules::Kind);
@@ -90,7 +90,7 @@ public:
     bool start(const EjectRead&,uint64_t now,throwrules::Sample& out);
     // One game-thread step: read every tracked throw's vtable and root, emit due samples, end the throws the game removed
     // (End + FlagGone) or that outlive MaxLifeMs (End). `base` is the image base the vtables are compared against.
-    void tick(uint64_t now,const Reader&,uint64_t base,const std::function<void(const throwrules::Sample&)>& emit);
+    void tick(uint64_t now,const Reader&,mod::ImageBase base,const std::function<void(const throwrules::Sample&)>& emit);
     void clear();
     size_t live() const;
     size_t capacity() const {return Max;}

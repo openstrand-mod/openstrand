@@ -35,7 +35,7 @@ constexpr std::array<uint8_t,5> InlineBytes{{0x48,0x85,0xdb,0x74,0x0b}};   // te
 // Why the pinned code differs (empty when every byte checked reads as build 13300582).
 std::string verify(const discovery::Sampler&);
 // The thunk the inline scan's exhausted branch jumps to (see above), for a given overflowTake address.
-std::vector<uint8_t> thunk(uint64_t base,uint64_t take);
+std::vector<uint8_t> thunk(mod::ImageBase base,uint64_t take);
 
 // The pool's logic, over memory the caller reads (tests: fake memory; the game: the process).
 struct Ops {

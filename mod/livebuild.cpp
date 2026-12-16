@@ -1,4 +1,5 @@
 #include "livebuild.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -214,7 +215,7 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
         ++tries_[id];askedAt_[id]=now;s.build.push_back(*o.second);}
     return s;
 }
-bool takeDown(const Read& read,const Write& write,uint64_t base,const Seen& c){
+bool takeDown(const Read& read,const Write& write,mod::ImageBase base,const Seen& c){
     uint32_t id=0;uint8_t owner=0,flags[2]={};
     if(!c.object||!read(c.object+0x30,&id,4)||id!=c.id||!read(c.object+0xb2,&owner,1)||owner!=2||!read(c.object+0xaa,flags,2))return false;
     if((flags[0]&0x40)||(flags[1]&1))return false;   // marked already

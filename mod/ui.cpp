@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "image.h"
 #include <cstdio>
 #include <cstring>
 #include <tuple>
@@ -54,7 +55,7 @@ std::string tagText(const discovery::Sampler& s,uint64_t tag){
 }
 // The texts of the text tags under a tag (itself included), depth first in child order, joined by '|': at most
 // MaxTexts of them, MaxTextNodes tags looked at and MaxShownText characters.
-std::string textsUnder(const discovery::Sampler& s,uint64_t base,uint64_t root){
+std::string textsUnder(const discovery::Sampler& s,mod::ImageBase base,uint64_t root){
     std::vector<uint64_t> stack{root};std::string out;unsigned looked=0,found=0;
 #ifndef MUTANT_UI_TEXT_NODES
     while(!stack.empty()&&looked<MaxTextNodes&&found<MaxTexts){
@@ -82,7 +83,7 @@ uint64_t pathTag(const discovery::Sampler& s,uint64_t array,int32_t i){
     return at-TagEmbedded;
 }
 // The focus path (the modal one when it is not empty) and the open dialog; leaves focusKnown false when unreadable.
-void readFocus(const discovery::Sampler& s,uint64_t base,State& out){
+void readFocus(const discovery::Sampler& s,mod::ImageBase base,State& out){
     int32_t count=out.layerA;uint64_t arrayAt=LayerArrayA;
 #ifndef MUTANT_UI_MODAL_FIRST
     if(out.layerB>0){count=out.layerB;arrayAt=LayerArrayB;}
@@ -114,14 +115,14 @@ void readFocus(const discovery::Sampler& s,uint64_t base,State& out){
     out.focusTag=focus;out.dialogTag=dialog;out.focusKnown=true;
 }
 // The device menu's current sub-page through the UI hub, -1 when unreadable.
-int deviceSubPage(const discovery::Sampler& s,uint64_t base){
+int deviceSubPage(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t hub=0,device=0,vtable=0;uint8_t sub=0;
     if(!s.read(base+game::UIHub::Slot,&hub,8)||!hub||!s.read(hub,&vtable,8)||vtable!=base+game::UIHub::Vtable)return -1;
     if(!s.read(hub+game::UIHub::Device,&device,8)||!device||!s.read(device,&vtable,8)||vtable!=base+DeviceVtable||!s.read(device+DeviceSubPage,&sub,1))return -1;
     return sub;
 }
 }
-State read(const discovery::Sampler& s,uint64_t base,bool inWorld,bool focus){
+State read(const discovery::Sampler& s,mod::ImageBase base,bool inWorld,bool focus){
     State out;out.inWorld=inWorld;out.focusRead=focus;
     // The state flags.
     uint64_t state=0,vtable=0;
@@ -172,7 +173,7 @@ State read(const discovery::Sampler& s,uint64_t base,bool inWorld,bool focus){
     readFocus(s,base,out);
     return out;
 }
-std::vector<std::string> dump(const discovery::Sampler& s,uint64_t base,bool inWorld){
+std::vector<std::string> dump(const discovery::Sampler& s,mod::ImageBase base,bool inWorld){
     std::vector<std::string> rows;char line[160];
     auto hex=[&](const char* what,uint64_t address,size_t bytes){
         uint64_t vtable=0;std::vector<uint8_t> b(bytes);

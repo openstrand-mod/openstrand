@@ -1,4 +1,5 @@
 #include "discovery.h"
+#include "builds.h"
 #include "localplayer.h"
 #include "timing.h"
 #include <algorithm>
@@ -86,9 +87,14 @@ bool Sampler::region(uint64_t a,size_t n,bool nonExecutable) const {
 uint64_t Sampler::pointer(uint64_t a) const {auto p=load<uint64_t>(*this,a);require(p&&p<0x0000800000000000ULL,"null/noncanonical chain");return p;}
 void Sampler::scan(const std::string& actual,const std::string& expected) {
     // Identity gate precedes even DOS header reads.
-    require(expected==PinnedHash&&actual==expected,"DISCOVERY REFUSED: executable SHA-256 mismatch");
-    require(load<uint16_t>(*this,base)==0x5a4d,"MZ header");
-    auto peoff=load<uint32_t>(*this,add(base,0x3c));require(peoff<=1024*1024,"PE offset cap");auto pe=add(base,peoff);
+    // The config names the pinned build; the executable is the pinned one or a build mapped onto it (builds.h).
+    const auto build=image::identify(actual);
+    require(expected==PinnedHash&&build.known,"DISCOVERY REFUSED: executable SHA-256 mismatch");
+    base=image::Base(base.address(),build.map);
+    if(build.map||!image::processAt.load())image::setProcess(base);   // the game's own image (fakes are the pinned build)
+    const uint64_t at=base.address();   // the headers and the section table are this build's own
+    require(load<uint16_t>(*this,at)==0x5a4d,"MZ header");
+    auto peoff=load<uint32_t>(*this,add(at,0x3c));require(peoff<=1024*1024,"PE offset cap");auto pe=add(at,peoff);
     require(load<uint32_t>(*this,pe)==0x4550&&load<uint16_t>(*this,add(pe,4))==0x8664,"AMD64 PE header");
     auto count=load<uint16_t>(*this,add(pe,6)),opt=load<uint16_t>(*this,add(pe,20));
     require(count>0&&count<=96&&opt>=112&&opt<=4096&&load<uint16_t>(*this,add(pe,24))==0x20b,"PE32+ section bounds");
@@ -97,7 +103,7 @@ void Sampler::scan(const std::string& actual,const std::string& expected) {
     for(unsigned i=0;i<count;++i) {
         auto h=add(table,i*40);auto vs=load<uint32_t>(*this,add(h,8)),rva=load<uint32_t>(*this,add(h,12)),raw=load<uint32_t>(*this,add(h,16));
         auto size=std::max(vs,raw);require(size&&rva<imageSize&&size<=imageSize-rva,"section outside image");
-        Section s{add(base,rva),size,bool(load<uint32_t>(*this,add(h,36))&0x20000000)};
+        Section s{add(at,rva),size,bool(load<uint32_t>(*this,add(h,36))&0x20000000)};
         for(auto prev:sections)require(s.address>=add(prev.address,prev.size)||prev.address>=add(s.address,s.size),"overlapping sections");
         sections.push_back(s);
     }
@@ -257,7 +263,7 @@ std::unique_ptr<Sampler> openHostSampler(const std::string& expected) {
 #else
     std::array<wchar_t,32768> path{};auto len=GetModuleFileNameW(nullptr,path.data(),path.size());require(len&&len<path.size(),"host module path failed");
     auto hash=fileHash(std::filesystem::path(path.data()));
-    auto m=std::make_unique<Sampler>(windowsRead,reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr)));m->scan(hash,expected);return m;
+    auto m=std::make_unique<Sampler>(windowsRead,image::Base(reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr))));m->scan(hash,expected);return m;
 #endif
 }
 bool Budget::append(size_t n) {
@@ -291,8 +297,8 @@ Worker::Worker(const std::filesystem::path& config,Options options) {
             if(stopRequested(kill))throw std::runtime_error("discovery stop file exists");
             std::array<wchar_t,32768> path{};auto len=GetModuleFileNameW(nullptr,path.data(),path.size());require(len&&len<path.size(),"host module path failed");
             auto hash=fileHash(std::filesystem::path(path.data()));
-            Sampler m(windowsRead,reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr)));m.scan(hash,options.sha256);
-            std::ostringstream h;h<<"{\"type\":\"header\",\"schema\":1,\"sha256\":\""<<hash<<"\",\"module_base\":\""<<address(m.base)<<"\",\"hz\":"<<options.hz<<",\"max_mib\":"<<options.maxMiB<<",\"signatures\":[";
+            Sampler m(windowsRead,image::Base(reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr))));m.scan(hash,options.sha256);
+            std::ostringstream h;h<<"{\"type\":\"header\",\"schema\":1,\"sha256\":\""<<hash<<"\",\"module_base\":\""<<address(m.base.address())<<"\",\"hz\":"<<options.hz<<",\"max_mib\":"<<options.maxMiB<<",\"signatures\":[";
             bool first=true;for(auto& s:m.signatures){h<<(first?"":",")<<"{\"name\":\""<<s.name<<"\",\"match_count\":1,\"match\":\""<<address(s.match)<<"\",\"targets\":{";first=false;bool rfirst=true;for(auto& r:s.targets){h<<(rfirst?"":",")<<'"'<<r.first<<"\":\""<<address(r.second)<<'"';rfirst=false;}h<<"}}";}h<<"],\"roots_rva\":{";first=true;for(auto& r:options.roots){h<<(first?"":",")<<'"'<<r.first<<"\":\""<<address(r.second)<<'"';first=false;}h<<"},\"animation_slots\":"<<options.animationSlots<<",\"consistency\":\"double-read and chain recheck; non-atomic\"}";write(h.str());
             auto start=std::chrono::steady_clock::now();
             while(!stop_) {

@@ -106,7 +106,7 @@ void install(discovery::Sampler& s){
     if(!s.read(s.base+Stub,pad,sizeof pad))throw std::runtime_error("the padding is unreadable");
     for(auto c:pad)if(c!=0xcc)throw std::runtime_error("the padding is in use");
     tarOriginal=reinterpret_cast<TarFn>(s.base+TarValue);
-    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;
     const auto rel=codepatch::rel32(B+Site+5,B+Stub);if(!rel)throw std::runtime_error("structure tick code cannot be written");
     const std::vector<codepatch::Item> items={
         codepatch::code("stub",B+Stub,jump(Jump::Rax12,B+Stub,reinterpret_cast<uint64_t>(hook))),

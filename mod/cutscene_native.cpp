@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "cutscene_game.h"
 #include "gamelayout.h"
 #include <cstring>
@@ -11,7 +12,7 @@ namespace mod::cutscene::native {
 namespace {
 constexpr uint64_t DemoFunctionClass=0x3e685a8,DemoUpdate=0x31023e0,MovieUpdate=0x3257e00;
 constexpr uint64_t DemoDestroy=0x3102690,MovieDestroy=0x30ddfa0;
-MenuHook demo,movie;Memory memory;uint64_t base=0;DWORD thread=0;bool bad=false,inside=false;
+MenuHook demo,movie;Memory memory;mod::ImageBase base={};DWORD thread=0;bool bad=false,inside=false;
 Request request;std::function<void()> vote;
 std::recursive_mutex lock;
 bool read(uint64_t at,void* out,size_t n){SIZE_T got=0;return at&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),out,n,&got)&&got==n;}

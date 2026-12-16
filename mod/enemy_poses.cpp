@@ -1,4 +1,5 @@
 #include "enemy_poses.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #include <cmath>
@@ -10,7 +11,7 @@
 namespace mod::enemyposes {
 double heading(const std::array<float,9>& r){double h=std::atan2(double(r[3]),double(r[0]));return std::isfinite(h)?h:0;}
 std::array<float,9> upright(double h){float c=float(std::cos(h)),s=float(std::sin(h));return {c,-s,0,s,c,0,0,0,1};}
-bool movable(const discovery::Sampler& s,uint64_t base,uint64_t actor){
+bool movable(const discovery::Sampler& s,mod::ImageBase base,uint64_t actor){
     uint64_t vtable=0,slot=0;uint8_t live=0;
     if(!actor||(actor&7)||!s.read(actor,&vtable,8))return false;
 #ifndef MUTANT_ENEMYPOS_VTABLE

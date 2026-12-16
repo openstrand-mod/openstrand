@@ -1,4 +1,5 @@
 #include "actor_layout.h"
+#include "image.h"
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -7,7 +8,7 @@ namespace {
 bool pointerLike(uint64_t p){return p>=0x10000&&p<0x0000800000000000ULL&&!(p&7);}
 std::optional<uint64_t> q(const discovery::Sampler& s,uint64_t at){uint64_t v=0;if(!s.read(at,&v,8))return std::nullopt;return v;}
 template<class T> std::optional<T> get(const discovery::Sampler& s,uint64_t at){T v{};if(!s.read(at,&v,sizeof v))return std::nullopt;return v;}
-bool inImage(uint64_t base,uint64_t at){return at>=base&&at-base<ImageSpan;}
+bool inImage(mod::ImageBase base,uint64_t at){return at>=base&&at-base<ImageSpan;}
 }
 uint64_t actorEntity(const discovery::Sampler& s,uint64_t actor){
     auto ref=q(s,actor+game::GameActor::EntityWeak);
@@ -18,7 +19,7 @@ uint64_t actorEntity(const discovery::Sampler& s,uint64_t actor){
 #endif
     return *ref-game::WeakPtrRTTITarget::Bias;
 }
-std::optional<std::string> className(const discovery::Sampler& s,uint64_t base,uint64_t vtable){
+std::optional<std::string> className(const discovery::Sampler& s,mod::ImageBase base,uint64_t vtable){
     if(!inImage(base,vtable))return std::nullopt;
     auto f=q(s,vtable);if(!f||!inImage(base,*f))return std::nullopt;
     uint8_t code[8]{};if(!s.read(*f,code,8))return std::nullopt;
@@ -38,7 +39,7 @@ std::optional<std::string> className(const discovery::Sampler& s,uint64_t base,u
     for(char c:name)if(!(std::isalnum(static_cast<unsigned char>(c))||c=='_'||c==':'))return std::nullopt;
     return name;
 }
-AiState aiState(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+AiState aiState(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     AiState a;
     if(!pointerLike(entity))return a;
     uint32_t n=0;auto array=q(s,entity+game::Entity::Components);

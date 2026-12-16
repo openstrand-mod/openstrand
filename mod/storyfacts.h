@@ -202,7 +202,7 @@ constexpr uint64_t IntGet=0x1afc710,IntSet=0x1afce50;
 constexpr uint64_t BoolFactCtor=0x1af89c0,EmptyString=0x4562cb0;
 constexpr size_t StandInBytes=0x38,StandInRefsAt=0x18,StandInNameAt=0x20,StandInPersistentAt=0x28;constexpr uint32_t StandInRefMask=0x3fffff,StandInRefs=0x200000;
 using StandIn=std::array<uint8_t,StandInBytes>;
-StandIn standIn(uint64_t imageBase,const Info&);
+StandIn standIn(mod::ImageBase imageBase,const Info&);
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
 struct Api {

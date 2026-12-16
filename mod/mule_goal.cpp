@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "mule_goal.h"
 #include <cmath>
 #include <cstring>
@@ -16,7 +17,7 @@ std::optional<Vec3> vec(const discovery::Sampler& s,uint64_t at){Vec3 v{};if(!s.
 bool sane(const Vec3& v){for(auto x:v)if(!std::isfinite(x)||std::fabs(x)>MaxPositionM)return false;return true;}
 double distance(const Vec3& a,const Vec3& b){double d=0;for(size_t k=0;k<3;++k)d+=(a[k]-b[k])*(a[k]-b[k]);return std::sqrt(d);}
 }
-Chain read(const discovery::Sampler& s,uint64_t base,uint64_t actor){
+Chain read(const discovery::Sampler& s,mod::ImageBase base,uint64_t actor){
     Chain c;c.actor=actor;
     auto ref=q(s,actor+ActorEntity);if(!ref)return c;
     if(!*ref){c.entity=0;return c;}
@@ -84,7 +85,7 @@ Chain read(const discovery::Sampler& s,uint64_t base,uint64_t actor){
     uint32_t flags=0;if(s.read(*c.request+RequestFlags,&flags,4))c.flags=flags;
     return c;
 }
-std::string describe(const Chain& c,uint64_t base){
+std::string describe(const Chain& c,mod::ImageBase base){
     std::ostringstream o;
     auto hex=[&](const char* name,const std::optional<uint64_t>& v){o<<" "<<name<<" ";if(v)o<<std::hex<<*v<<std::dec;else o<<"unreadable";};
     auto offset=[&](const char* name,const std::optional<uint64_t>& v){o<<" "<<name<<" ";if(!v)o<<"unreadable";else if(*v>=base&&*v-base<0x10000000)o<<"image+"<<std::hex<<*v-base<<std::dec;else o<<std::hex<<*v<<std::dec;};
@@ -111,7 +112,7 @@ std::optional<Ask> ask(uint32_t argument){
 #endif
     return a;
 }
-std::string refusal(const discovery::Sampler& s,uint64_t base,const Chain& c,const Vec3& mule,const Vec3& porter,const Writable& writable,bool first){
+std::string refusal(const discovery::Sampler& s,mod::ImageBase base,const Chain& c,const Vec3& mule,const Vec3& porter,const Writable& writable,bool first){
     if(!sane(mule)||!sane(porter))return "position not finite";
 #ifndef MUTANT_MULEGOAL_NEAR
     if(distance(mule,porter)<MinPorterM)return NearPorter;
@@ -153,7 +154,7 @@ std::string refusal(const discovery::Sampler& s,uint64_t base,const Chain& c,con
     return "";
 }
 Vec3 east(const Vec3& destination,uint32_t cm){Vec3 v=destination;v[0]+=double(cm)/100.;return v;}
-std::string force(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke){
+std::string force(const discovery::Sampler& s,mod::ImageBase base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke){
     if(!poke)return "no writer";
     if(!sane(destination))return "destination not finite";
     Chain now=read(s,base,was.actor);
@@ -169,7 +170,7 @@ std::string force(const discovery::Sampler& s,uint64_t base,const Chain& was,con
     poke(*now.request+RequestFlags,&flags,1);
     return "";
 }
-std::string steer(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke){
+std::string steer(const discovery::Sampler& s,mod::ImageBase base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke){
 #ifndef MUTANT_MULEGOAL_PENDING
     Chain now=read(s,base,was.actor);
     if(now.flags&&(*now.flags&ForcedBit))return Pending;
@@ -202,7 +203,7 @@ AwareApi nativeAware(const discovery::Sampler& s){
                       {AiSleep,{0x0f,0xb6,0x51,0x48,0x83,0xea,0x01,0x74,0x13,0x83,0xea,0x01}},
                       {AiWake,{0x0f,0xb6,0x51,0x48,0x85,0xd2,0x74,0x13,0x83,0xea,0x02,0x74}}};
     for(const auto& p:pins){uint8_t got[12]{};if(!mod::codepins::read(s,s.base+p.rva,got,12)||std::memcmp(got,p.bytes,12))throw std::runtime_error("an AI function differs from the pinned image");}
-    const uint64_t b=s.base;AwareApi a;
+    const mod::ImageBase b=s.base;AwareApi a;
     a.alert=[b](uint64_t component,uint64_t entity){if(component&&entity)reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+AlertPerfect)(component,entity);};
     a.sleep=[b](uint64_t ai){if(ai)reinterpret_cast<void(*)(uint64_t)>(b+AiSleep)(ai);};
     a.wake=[b](uint64_t ai){if(ai)reinterpret_cast<void(*)(uint64_t)>(b+AiWake)(ai);};

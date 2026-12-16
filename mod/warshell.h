@@ -39,7 +39,7 @@ constexpr uint64_t Fire=0x2df9460;
 constexpr uint64_t LauncherActorVtable=0x3e032e0,LauncherUnitVtable=0x3e03420;
 // The fire accepts DSShell and the shells derived from it; the known ones are tracked. An unknown shell class is refused.
 constexpr uint64_t ShellVtables[]={0x3e01778,0x3e01f08,0x3e01a80};   // DSShell, DSMortarShell, DSPoisonGasShell
-bool shellVtable(uint64_t vtable,uint64_t base);
+bool shellVtable(uint64_t vtable,mod::ImageBase base);
 constexpr uint64_t ActorUnit=0x10,UnitShells=0x248,UnitShellsData=0x250,ShellRoot=0xC8;
 constexpr unsigned MaxShells=4096;   // a corrupt count is refused; the game's list is bounded by its own fire rate
 // The fire's first 12 bytes: mov r11,rsp ; push rbx ; push rdi ; sub rsp,0x398 (whole instructions, none rip-relative).
@@ -56,7 +56,7 @@ constexpr unsigned ReadWhyMax=6;
 const char* readWhyText(ReadWhy);
 using Reader=std::function<bool(uint64_t,void*,size_t)>;
 // The authoritative chain, read-only. false: not a valid launcher fire and nothing is taken.
-ReadWhy readFire(const Reader&,uint64_t base,uint64_t actor,FireRead&);
+ReadWhy readFire(const Reader&,mod::ImageBase base,uint64_t actor,FireRead&);
 // The opt-in hook's queue (the detour writes, the game thread drains; bounded and lock-free). offer() is the producer side
 // (the hook; the test uses it too): false when the bounded queue is full, which is counted by firesLost().
 constexpr size_t FiresMax=64;
@@ -83,7 +83,7 @@ public:
     bool start(const FireRead&,uint64_t now,throwrules::Sample& out);
     // One game-thread step: read every tracked shell's vtable and root, emit due samples, end the shells the game removed
     // (End + FlagGone) or that outlive MaxLifeMs (End). `base` is the image base the vtables are compared against.
-    void tick(uint64_t now,const Reader&,uint64_t base,const std::function<void(const throwrules::Sample&)>& emit);
+    void tick(uint64_t now,const Reader&,mod::ImageBase base,const std::function<void(const throwrules::Sample&)>& emit);
     void clear();
     size_t live() const;
     size_t capacity() const {return Max;}

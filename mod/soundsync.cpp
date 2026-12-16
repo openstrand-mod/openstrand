@@ -2,6 +2,7 @@
 // From Stranded Together (TrollTaylor/stranded-together@937adbe): native/mod/partner_sound.cpp, partner_voice.cpp, self_voice.cpp, real_body.cpp
 // (the pose's model matrices), used with the author's permission. Their MinHook hooks become capture-only detours of the mod's own layer.
 #include "soundsync.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "wrapguard.h"
 #include <algorithm>
@@ -35,7 +36,7 @@ const codepins::Table Pins={
 namespace {
 template<class T> bool rd(const Reader& r,uint64_t at,T& v){return r&&r(at,&v,sizeof v);}
 uint64_t q(const Reader& r,uint64_t at){uint64_t v=0;return rd(r,at,v)?v:0;}
-bool inImage(uint64_t a,uint64_t base,uint64_t end){return a>=base&&a<base+end;}
+bool inImage(uint64_t a,mod::ImageBase base,uint64_t end){return a>=base&&a<base.address()+end;}
 bool finite3(const double (&p)[3]){return std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2])&&std::fabs(p[0])<1e7&&std::fabs(p[1])<1e7&&std::fabs(p[2])<1e7;}
 double dist3(const double (&a)[3],const double (&b)[3]){return std::sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2]));}
 bool has(const std::string& s,const char* part){return s.find(part)!=std::string::npos;}
@@ -83,7 +84,7 @@ bool HotRing::pop(HotRec& r){
     ++tail_;
     r.kind=Hot(w[0]&0xFF);r.a=uint32_t(w[0]>>32);r.b=uint32_t(w[1]);r.obj=w[2];r.w3=w[3];r.w4=w[4];r.qpc=w[5];return true;}
 // ---- Reading the game ------------------------------------------------------------------------------------------------------------------
-uint64_t rttiOf(const Reader& r,uint64_t base,uint64_t end,uint64_t obj){
+uint64_t rttiOf(const Reader& r,mod::ImageBase base,uint64_t end,uint64_t obj){
     if(!obj)return 0;
     const uint64_t vt=q(r,obj);if(!inImage(vt,base,end))return 0;
     const uint64_t fn=q(r,vt);if(!inImage(fn,base,end))return 0;
@@ -98,13 +99,13 @@ uint64_t rttiOf(const Reader& r,uint64_t base,uint64_t end,uint64_t obj){
     if(b[1]==0x8D)return inImage(x,base,end)?x:0;
     if(b[1]==0x8B){const uint64_t v=q(r,x);return inImage(v,base,end)?v:0;}
     return 0;}
-bool rttiName(const Reader& r,uint64_t base,uint64_t end,uint64_t rtti,std::string& name){
+bool rttiName(const Reader& r,mod::ImageBase base,uint64_t end,uint64_t rtti,std::string& name){
     name.clear();
     if(!inImage(rtti,base,end))return false;
     const uint64_t p=q(r,rtti+game::RTTI::TypeName);if(!inImage(p,base,end))return false;
     for(unsigned i=0;i<80;++i){char c=0;if(!rd(r,p+i,c))return false;if(!c)return i>0;name.push_back(c);}
     return false;}
-bool readJoints(const Reader& r,uint64_t base,uint64_t entity,Joints& out){
+bool readJoints(const Reader& r,mod::ImageBase base,uint64_t entity,Joints& out){
     out=Joints{};
     if(!entity)return false;
     uint8_t a[0x3C],b[0x3C];
@@ -138,12 +139,12 @@ bool readJoints(const Reader& r,uint64_t base,uint64_t entity,Joints& out){
 #endif
         std::memcpy(out.p[s],w,sizeof w);++out.fromModel;}
     return true;}
-uint64_t talkOf(const Reader& r,uint64_t base,uint64_t entity){
+uint64_t talkOf(const Reader& r,mod::ImageBase base,uint64_t entity){
     int32_t n=0;if(!entity||!rd(r,entity+EntComponents,n)||n<1||n>96)return 0;
     const uint64_t arr=q(r,entity+EntComponents+8);if(!arr)return 0;
     for(int32_t i=0;i<n;++i){const uint64_t c=q(r,arr+8ull*unsigned(i));if(c&&q(r,c)==base+RvaTalkVtable)return c;}
     return 0;}
-OwnerFacts ownerFacts(const Reader& r,uint64_t base,uint64_t end,uint64_t ctx,uint64_t local,std::string* label){
+OwnerFacts ownerFacts(const Reader& r,mod::ImageBase base,uint64_t end,uint64_t ctx,uint64_t local,std::string* label){
     OwnerFacts f;if(label)label->clear();
     if(!ctx||!local)return f;
     std::string tn,cn;rttiName(r,base,end,rttiOf(r,base,end,ctx),tn);
@@ -171,7 +172,7 @@ OwnerFacts ownerFacts(const Reader& r,uint64_t base,uint64_t end,uint64_t ctx,ui
         if(has(n,"Baggage")||has(n,"Cargo"))f.cargo=true;
         if(has(n,"Baby")||has(n,"BB")||has(n,"Pod"))f.bb=true;}
     return f;}
-Talk readTalk(const Reader& r,uint64_t base,uint64_t end,uint64_t comp,uint64_t msg,uint64_t local){
+Talk readTalk(const Reader& r,mod::ImageBase base,uint64_t end,uint64_t comp,uint64_t msg,uint64_t local){
     Talk t;
     if(!comp||!msg)return t;
     const uint64_t owner=q(r,comp+CompOwner);
@@ -187,7 +188,7 @@ Talk readTalk(const Reader& r,uint64_t base,uint64_t end,uint64_t comp,uint64_t 
         bool zero=true;for(int k=0;k<16;++k)zero=zero&&t.guid[t.n][k]==0;
         if(!zero)++t.n;}
     t.ok=t.n>0;return t;}
-SentenceMap sentencesOf(const Reader& r,uint64_t base,uint64_t end,uint64_t local){
+SentenceMap sentencesOf(const Reader& r,mod::ImageBase base,uint64_t end,uint64_t local){
     SentenceMap m;
     const uint64_t group=local?q(r,local+VoiceManager+ManagerGroup):0;
     if(!group){m.why="the local player has no resident sentence group";return m;}
@@ -371,7 +372,7 @@ using FnStop=void(*)(uint32_t,int32_t,int);
 using FnSay=int(*)(void*,void*,int,void*);
 FnPost oPost=nullptr;FnReg oReg=nullptr,oUnreg=nullptr;FnRtpc oRtpc=nullptr;FnPlay6 oPlay1=nullptr,oPlay2=nullptr;FnPlay7 oPlay3=nullptr;FnTalk oTalk=nullptr;
 codepatch::Group group("soundsync");
-bool gIn=false,gSound=false,gVoice=false;uint64_t gBase=0,gEnd=0;
+bool gIn=false,gSound=false,gVoice=false;mod::ImageBase gBase{};uint64_t gEnd=0;
 HotRing gRing;std::atomic<uint64_t> gLocal{0};std::atomic<bool> gCapture{false};
 std::mutex talkLock;std::vector<TalkRec> gTalks;constexpr size_t TalkMax=16;
 thread_local uint64_t tCtx=0;
@@ -440,7 +441,7 @@ bool install(discovery::Sampler& s,bool sound,bool voice,std::string& why){
     if(!sound&&!voice)return true;
     if(!safecopy::install()){why="no fault-safe reads";return false;}
     if(auto bad=codepins::check(s,Pins);!bad.empty()){why=bad;return false;}
-    gBase=s.base;gEnd=0;for(const auto& sec:s.sections)gEnd=std::max(gEnd,sec.address+sec.size-s.base);
+    gBase=s.base;gEnd=0;for(const auto& sec:s.sections)gEnd=std::max(gEnd,sec.address+sec.size-s.base.address());
     if(gEnd==0){why="the image's sections are unknown";return false;}
     qpf=1e6;   // the ring's clock is steady_clock nanoseconds
     codepatch::Memory& m=codepatch::process();codepatch::Arena& a=codepatch::arena();

@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // A narrow guard for one known fault of the game while the mod is in it (game_offsets.md, "Creation callback with
 // no function"): the game's entity creation runs its completion callbacks through 0x22bdee0, which calls the
 // callback's function pointer unchecked. With a partner connected a callback with a target and no function was
@@ -11,7 +12,7 @@ namespace mod::guard {
 // the partner body, after the player moved far at once): its function pointer read as zero at one call and as heap
 // garbage at the next, 1.7 s later, and that second fault is what stopped the game. So the guard answers an execute
 // fault at the very address called from that site whenever the address is not code of the game (image..imageEnd).
-inline bool matches(uint64_t code,uint64_t kind,uint64_t address,uint64_t rip,uint64_t returnAddress,uint64_t callSite,uint64_t image=0,uint64_t imageEnd=0){
+inline bool matches(uint64_t code,uint64_t kind,uint64_t address,uint64_t rip,uint64_t returnAddress,uint64_t callSite,mod::ImageBase image={},uint64_t imageEnd=0){
 #ifdef MUTANT_GUARD_ANY_FAULT
     (void)code;(void)kind;(void)address;(void)rip;(void)image;(void)imageEnd;return returnAddress==callSite||callSite!=0;
 #else
@@ -34,14 +35,14 @@ inline bool matches(uint64_t code,uint64_t kind,uint64_t address,uint64_t rip,ui
 // that points at itself), with the main thread waiting for the job. So when the faulting call was made from that
 // walk (the walk's return address 0x30 above), the rest of the queue is abandoned: the walk resumes at its own end,
 // which empties the queue (rbp = 0 is what it writes to head and tail) and returns. `walkReturn` is the stack word.
-inline bool abandonsQueue(uint64_t walkReturn,uint64_t image){return image&&walkReturn==image+0x237e2b0;}
+inline bool abandonsQueue(uint64_t walkReturn,mod::ImageBase image){return image&&walkReturn==image+0x237e2b0;}
 // The walk itself can fault on such a queue (live: a read of zero at 0x237e2c8, the call through a node's payload
 // vtable, after five bad functions had been answered): any access violation inside the walk's loop
 // (0x237e267..0x237e2d1), or an execute fault at an address outside the game called from the walk itself (the
 // node's dispatcher, return 0x237e2b0: live, a pointer into the rep object; the payload calls, 0x237e2c6 / 0x237e2ca),
 // leaves the walk the same way. Returns how many bytes to take off the stack
 // first (0 or 8), or -1 when the fault is not the walk's.
-inline int walkFault(uint64_t code,uint64_t kind,uint64_t address,uint64_t rip,uint64_t returnAddress,uint64_t image,uint64_t imageEnd){
+inline int walkFault(uint64_t code,uint64_t kind,uint64_t address,uint64_t rip,uint64_t returnAddress,mod::ImageBase image,uint64_t imageEnd){
     if(!image||code!=0xc0000005u)return -1;
 #ifndef MUTANT_GUARD_WALK_ANY
     if(kind!=8&&rip>=image+0x237e267&&rip<image+0x237e2d2)return 0;
@@ -52,7 +53,7 @@ inline int walkFault(uint64_t code,uint64_t kind,uint64_t address,uint64_t rip,u
     return -1;
 }
 // Returns where to resume, 0 when the fault is not this one.
-inline uint64_t cullResume(uint64_t code,uint64_t kind,uint64_t rip,uint64_t rax,uint64_t rcx,uint64_t base){
+inline uint64_t cullResume(uint64_t code,uint64_t kind,uint64_t rip,uint64_t rax,uint64_t rcx,mod::ImageBase base){
     if(!base||code!=0xc0000005u||kind!=0)return 0;
 #ifdef MUTANT_GUARD_CULL_ANY
     (void)rax;(void)rcx;if(rip>=base+0x1d5cb8a&&rip<=base+0x1d5cb9a)return base+0x1d5cc09;
@@ -87,7 +88,7 @@ inline bool cullRepairable(const CullFacts& f){
 // A dangling queue can also be a ring (a node whose next is itself): the walk then never ends and never faults,
 // and the main thread waits for that job for good. No fault handler sees that. A watchdog does: when the game thread
 // has been silent, a thread that is found again and again inside the walk's own loop is sent to the walk's end.
-inline bool inWalk(uint64_t rip,uint64_t image){
+inline bool inWalk(uint64_t rip,mod::ImageBase image){
 #ifdef MUTANT_GUARD_WALK_WIDE
     return image&&rip>=image+0x237e240&&rip<image+0x237e2f5;
 #else
@@ -96,10 +97,10 @@ inline bool inWalk(uint64_t rip,uint64_t image){
 }
 // The walk's message path (0x237c430..0x237c6e1, for nodes without a dispatcher) holds the entity's lock in r12 from
 // 0x237c469 until its epilogue at 0x237c6bc: a fault below it must give the lock back before the walk is left.
-inline bool holdsEntityLock(uint64_t rip,uint64_t r12,uint64_t image){return image&&r12&&rip>=image+0x237c469&&rip<image+0x237c6bc;}
+inline bool holdsEntityLock(uint64_t rip,uint64_t r12,mod::ImageBase image){return image&&r12&&rip>=image+0x237c469&&rip<image+0x237c6bc;}
 // Inside the walk or what it calls for each node of a ring (the dispatcher 0x22bdee0, which returns at once when the
 // node's target is gone): a thread seen here at every look is a candidate.
-inline bool nearWalk(uint64_t rip,uint64_t image){return inWalk(rip,image)||(image&&rip>=image+0x22bdee0&&rip<image+0x22bdf21);}
+inline bool nearWalk(uint64_t rip,mod::ImageBase image){return inWalk(rip,image)||(image&&rip>=image+0x22bdee0&&rip<image+0x22bdf21);}
 }
 #ifdef _WIN32
 #include <windows.h>
@@ -126,7 +127,7 @@ struct Seen { uint64_t target=0,vtable=0,caller=0,caller2=0; };
 inline Seen seen[8];
 inline std::atomic<unsigned> cullRepaired{0};
 // Reads everything through checked pointers; writes only when cullRepairable agrees.
-inline void cullRepair(CONTEXT* c,uint64_t base){
+inline void cullRepair(CONTEXT* c,mod::ImageBase base){
     auto ok=[](uint64_t at,size_t n){return at&&!IsBadReadPtr(reinterpret_cast<void*>(at),n);};
     auto q=[](uint64_t at){return *reinterpret_cast<uint64_t*>(at);};auto d=[](uint64_t at){return *reinterpret_cast<uint32_t*>(at);};
     CullFacts f;f.object=c->R14;uint64_t sp=c->Rsp;
@@ -149,7 +150,7 @@ inline void cullRepair(CONTEXT* c,uint64_t base){
 // entity lock the message path holds is given back, and the walk is left through its end. False when the walk is
 // not on this stack within a few frames; the context is only changed on success.
 inline std::atomic<unsigned> unwound{0};
-inline bool unwindToWalk(CONTEXT* c,uint64_t image,uint64_t imageEnd){
+inline bool unwindToWalk(CONTEXT* c,mod::ImageBase image,uint64_t imageEnd){
     CONTEXT u=*c;uint64_t lock=0;
     if(!(u.Rip>=image&&u.Rip<imageEnd)){            // a call through a bad pointer: step back to the caller
         if(IsBadReadPtr(reinterpret_cast<void*>(u.Rsp),8))return false;
@@ -170,7 +171,8 @@ inline bool unwindToWalk(CONTEXT* c,uint64_t image,uint64_t imageEnd){
     }
     return false;
 }
-inline std::atomic<uint64_t> cullBase{0};
+inline std::atomic<uint64_t> cullBase{0};   // the image's load address (image::loaded gives its Base back)
+inline std::atomic<uint64_t> imageAt{0};
 inline std::atomic<unsigned> cullSkipped{0};
 // Evidence: the first few distinct drawables met (the cull sub-object r14, its vtable, index and flags), how often.
 struct CullSeen { std::atomic<uint64_t> object{0}; uint64_t vtable=0; uint32_t index=0,flags=0; std::atomic<unsigned> hits{0}; };
@@ -188,32 +190,32 @@ inline void cullNote(uint64_t object){
 }
 inline LONG CALLBACK handler(EXCEPTION_POINTERS* e){
     auto* r=e->ExceptionRecord;auto* c=e->ContextRecord;uint64_t s=site.load(std::memory_order_acquire);
-    if(uint64_t b=cullBase.load(std::memory_order_acquire);b&&r->NumberParameters>=2)
+    if(const mod::ImageBase b=mod::image::loaded(cullBase.load(std::memory_order_acquire));b&&r->NumberParameters>=2)
         if(uint64_t to=cullResume(r->ExceptionCode,r->ExceptionInformation[0],c->Rip,c->Rax,c->Rcx,b)){
             cullSkipped.fetch_add(1,std::memory_order_relaxed);cullNote(c->R14);
             if(c->Rip==b+0x1d5cb8a)cullRepair(c,b);
             c->Rip=to;return EXCEPTION_CONTINUE_EXECUTION;}
     if(!s||r->ExceptionCode!=EXCEPTION_ACCESS_VIOLATION||r->NumberParameters<2)return EXCEPTION_CONTINUE_SEARCH;
     if(IsBadReadPtr(reinterpret_cast<void*>(c->Rsp),8))return EXCEPTION_CONTINUE_SEARCH;
-    uint64_t back=*reinterpret_cast<uint64_t*>(c->Rsp),image=s-0x22bdf1a;
+    const uint64_t back=*reinterpret_cast<uint64_t*>(c->Rsp);const mod::ImageBase image=mod::image::loaded(imageAt.load(std::memory_order_acquire));
     if(walkOk.load(std::memory_order_acquire))
-        if(int pop=walkFault(r->ExceptionCode,r->ExceptionInformation[0],r->ExceptionInformation[1],c->Rip,back,image,image+imageSize.load(std::memory_order_acquire));pop>=0){
+        if(int pop=walkFault(r->ExceptionCode,r->ExceptionInformation[0],r->ExceptionInformation[1],c->Rip,back,image,image.address()+imageSize.load(std::memory_order_acquire));pop>=0){
             walkLeft.fetch_add(1,std::memory_order_relaxed);noteQueue(c->Rsi);
             c->Rsp+=uint64_t(pop);c->Rbp=0;c->Rip=image+0x237e2d2;return EXCEPTION_CONTINUE_EXECUTION;}
     // Anything else that faults below the walk.
-    if(walkOk.load(std::memory_order_acquire)&&unwindToWalk(c,image,image+imageSize.load(std::memory_order_acquire))){
+    if(walkOk.load(std::memory_order_acquire)&&unwindToWalk(c,image,image.address()+imageSize.load(std::memory_order_acquire))){
         unwound.fetch_add(1,std::memory_order_relaxed);walkLeft.fetch_add(1,std::memory_order_relaxed);noteQueue(c->Rsi);
         return EXCEPTION_CONTINUE_EXECUTION;
     }
     if(r->ExceptionInformation[0]!=8)return EXCEPTION_CONTINUE_SEARCH;
-    if(!matches(r->ExceptionCode,r->ExceptionInformation[0],r->ExceptionInformation[1],c->Rip,back,s,image,image+imageSize.load(std::memory_order_acquire)))return EXCEPTION_CONTINUE_SEARCH;
+    if(!matches(r->ExceptionCode,r->ExceptionInformation[0],r->ExceptionInformation[1],c->Rip,back,s,image,image.address()+imageSize.load(std::memory_order_acquire)))return EXCEPTION_CONTINUE_SEARCH;
     unsigned n=skipped.fetch_add(1,std::memory_order_relaxed);
     if(n<8){
         Seen& e=seen[n];e.target=c->Rcx;
         if(c->Rcx&&!IsBadReadPtr(reinterpret_cast<void*>(c->Rcx),8))e.vtable=*reinterpret_cast<uint64_t*>(c->Rcx);
         // 0x22bdee0 keeps 0x28 bytes of frame: its own return address is at rsp+8+0x28, the next one is searched for
         auto* sp=reinterpret_cast<uint64_t*>(c->Rsp);
-        if(!IsBadReadPtr(sp,0x100)){e.caller=sp[6];for(unsigned i=7;i<32;++i)if(sp[i]>s-0x22bdf1a&&sp[i]<s-0x22bdf1a+0x8000000){e.caller2=sp[i];break;}}
+        if(!IsBadReadPtr(sp,0x100)){e.caller=sp[6];for(unsigned i=7;i<32;++i)if(sp[i]>image.address()&&sp[i]<image.address()+0x8000000){e.caller2=sp[i];break;}}
     }
     // From the queue walk (0x237e240: push rsi, 0x20 of frame; 0x22bdee0: 0x28 of frame): leave the walk through its
     // end, which empties the queue. Otherwise (the other dispatcher, 0x23db432) the call is skipped as if it returned.
@@ -231,7 +233,7 @@ inline std::atomic<unsigned> ringsBroken{0};
 // own loop, is resumed at the walk's end with rbp = 0 (the queue is emptied). Returns how many were sent there.
 inline unsigned breakEndlessWalk(){
     uint64_t s=site.load(std::memory_order_acquire);if(!s||!walkOk.load(std::memory_order_acquire))return 0;
-    uint64_t image=s-0x22bdf1a;DWORD pid=GetCurrentProcessId(),self=GetCurrentThreadId();
+    const mod::ImageBase image=mod::image::loaded(imageAt.load(std::memory_order_acquire));DWORD pid=GetCurrentProcessId(),self=GetCurrentThreadId();
     std::vector<DWORD> threads;
     HANDLE snap=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);if(snap==INVALID_HANDLE_VALUE)return 0;
     THREADENTRY32 te{};te.dwSize=sizeof te;
@@ -263,13 +265,15 @@ inline unsigned breakEndlessWalk(){
     return sent;
 }
 // base: the game image. Installed once, ahead of the other handlers.
-inline void install(uint64_t base){
+inline void install(mod::ImageBase base){
+    if(image::unmapped(base+0x22bdf1a))return;   // a build without the dispatcher this guards (image.h): no guard
+    imageAt.store(base.address(),std::memory_order_release);
     if(site.exchange(base+0x22bdf1a,std::memory_order_acq_rel))return;
     // The culling guard only on the build whose code it was read from: the two reads and the epilogue it resumes at.
     static const uint8_t reads[14]={0x49,0x8b,0x46,0x08,0x48,0x8b,0x08,0x49,0x8b,0x06,0x48,0x83,0xe1,0xfc};
     static const uint8_t leave[9]={0xc5,0xf8,0x28,0xb4,0x24,0x80,0x00,0x00,0x00};
     if(!IsBadReadPtr(reinterpret_cast<void*>(base+0x1d5cb86),0x90)&&!std::memcmp(reinterpret_cast<void*>(base+0x1d5cb86),reads,sizeof reads)
-       &&!std::memcmp(reinterpret_cast<void*>(base+0x1d5cc09),leave,sizeof leave))cullBase.store(base,std::memory_order_release);
+       &&!std::memcmp(reinterpret_cast<void*>(base+0x1d5cc09),leave,sizeof leave))cullBase.store(base.address(),std::memory_order_release);
     // Leaving the queue walk through its end only where the walk is the code that was read.
     static const uint8_t call[10]={0x48,0x8d,0x4b,0x20,0xff,0xd0,0x48,0x8b,0x6b,0x08};
     static const uint8_t tail[35]={0x48,0x8b,0x7c,0x24,0x38,0x48,0x89,0xae,0x30,0x02,0x00,0x00,0x48,0x89,0xae,0x28,0x02,0x00,0x00,0x48,0x8b,0x6c,0x24,0x30,0x48,0x8b,0x5c,0x24,0x40,0x48,0x83,0xc4,0x20,0x5e,0xc3};

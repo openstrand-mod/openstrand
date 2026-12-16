@@ -52,7 +52,7 @@ void higgsRequire(bool yes,const std::string& why){if(!yes)throw std::runtime_er
 // only once that body is given back and destroyed (bodypool.h), so he stays owned until then (higgsUnitSweep).
 // Every actor of the Higgs unit's pool (1 for the replay's unit, N after humanload ... pool N), each checked: its class,
 // its id (kind 20, first + slot), its live byte and its unit.
-HiggsPool higgsPool(const discovery::Sampler& s,uint64_t b,const KeptWarrior& k){
+HiggsPool higgsPool(const discovery::Sampler& s,mod::ImageBase b,const KeptWarrior& k){
     HiggsPool p;uint64_t actors=0,r=0,unit=0;uint32_t first=0;
     higgsRequire(warriorUnits(s,b,k.resource,k.uuid,p.units)&&p.units.unit&&p.units.sameUuid==1,"missing/ambiguous Higgs unit or UUID");
     unit=p.units.unit;
@@ -71,7 +71,7 @@ HiggsPool higgsPool(const discovery::Sampler& s,uint64_t b,const KeptWarrior& k)
 #endif
     return p;
 }
-void higgsSame(const discovery::Sampler& s,uint64_t b,const KeptHiggs& h,bool slots){
+void higgsSame(const discovery::Sampler& s,mod::ImageBase b,const KeptHiggs& h,bool slots){
     const auto& k=h.refs;
 #ifndef MUTANT_HIGGS_SAME
     higgsRequire(reflectedType(s,b,k.resource)==HiggsResourceType&&rvaOf(s,b,k.resource)==k.resourceVtable
@@ -96,7 +96,7 @@ void higgsSame(const discovery::Sampler& s,uint64_t b,const KeptHiggs& h,bool sl
     std::array<float,3> lives{};
     higgsRequire(s.read(h.config+0x40,lives.data(),12)&&lives==h.lives,"held phase lives changed");
 }
-void higgsHold(const discovery::Sampler& s,uint64_t b,KeptHiggs& h,const HiggsApi& api,uint64_t object,const std::string& what,uint64_t owner,uint64_t at){
+void higgsHold(const discovery::Sampler& s,mod::ImageBase b,KeptHiggs& h,const HiggsApi& api,uint64_t object,const std::string& what,uint64_t owner,uint64_t at){
     if(!object)return;
     auto& k=h.refs;
 #ifndef MUTANT_HIGGS_HOLD_OBJECT
@@ -112,7 +112,7 @@ void higgsHold(const discovery::Sampler& s,uint64_t b,KeptHiggs& h,const HiggsAp
     }
     if(owner)k.slots.push_back({owner,at,object,what,false,0,0,0});
 }
-void higgsArray(const discovery::Sampler& s,uint64_t b,KeptHiggs& h,const HiggsApi& api,uint64_t owner,uint64_t offset,bool pointers){
+void higgsArray(const discovery::Sampler& s,mod::ImageBase b,KeptHiggs& h,const HiggsApi& api,uint64_t owner,uint64_t offset,bool pointers){
     HiggsArray a;a.owner=owner;a.offset=offset;a.pointers=pointers;a.stride=pointers?8:4;
     int32_t cap=0;
     higgsRequire(s.read(owner+offset,&a.count,4)&&a.count<=MaxComponents&&s.read(owner+offset+4,&cap,4)&&cap>=int32_t(a.count)
@@ -135,7 +135,7 @@ void higgsSetSlot(const discovery::Sampler& s,const WarriorApi& api,uint64_t at,
 #endif
     if(get<uint64_t>(s,at)!=object){api.release(object);throw std::runtime_error("slot write not verified (reference returned)");}
 }
-void higgsBody(const discovery::Sampler& s,uint64_t b,uint64_t resource){
+void higgsBody(const discovery::Sampler& s,mod::ImageBase b,uint64_t resource){
     const auto body=bodyData(s,resource);const auto entity=get<uint64_t>(s,body+BodyEntityResource);
 #ifndef MUTANT_HIGGS_BODY
     higgsRequire(body&&rvaOf(s,b,body)==BodyDataVtable&&refs(s,body)&&entity&&rvaOf(s,b,entity)==ControlledEntityVtable&&refs(s,entity),
@@ -153,7 +153,7 @@ void higgsBody(const discovery::Sampler& s,uint64_t b,uint64_t resource){
 }
 // The actor's own locator after the actor is gone: bookkeeping cleared (as the game's release leaves it) and its
 // reference given back, only while it is still the locator made for it (class, UUIDs).
-void higgsLocatorGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,const HiggsApi& api){
+void higgsLocatorGone(const discovery::Sampler& s,mod::ImageBase b,WarriorOwned& o,const HiggsApi& api){
     if(!o.locator)return;
     const uint64_t loc=o.locator;
     if(reflectedType(s,b,loc)!=0x4cac610||uuidAt(s,loc+8)!=o.locatorKey||uuidAt(s,loc+LocatorOriginal)!=o.locatorKey||!refs(s,loc)){o.locator=0;return;}
@@ -164,7 +164,7 @@ void higgsLocatorGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,con
 // The actor's private cloned unit (pool 1) after its actor is gone: its body pool emptied (a body still pending is
 // waited for: HiggsUnitWaiting), unlisted via 0x22fb000 (verified absent from M+0x448), then the cloned resource's
 // reference is released so its destructor (0x2646eb0) gives back its StreamingRef.
-void higgsPrivateUnitGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,const HiggsApi& api){
+void higgsPrivateUnitGone(const discovery::Sampler& s,mod::ImageBase b,WarriorOwned& o,const HiggsApi& api){
     if(!o.privateUnit||!o.resource)return;
     higgsRequire(reflectedType(s,b,o.resource)==HiggsResourceType&&uuidAt(s,o.resource+8)==o.uuid
         &&uuidAt(s,o.resource+game::BtUnitResource::Original)==o.uuid&&refs(s,o.resource),"private Higgs unit resource identity changed");
@@ -194,7 +194,7 @@ void higgsPrivateUnitGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o
     o.privateUnit=false;o.resource=0;o.unit=0;
 }
 // Releases one owned Higgs, verified; throws (ownership kept) when its identity changed or the release did not hold.
-void higgsReleaseOne(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,const HiggsApi& api){
+void higgsReleaseOne(const discovery::Sampler& s,mod::ImageBase b,WarriorOwned& o,const HiggsApi& api){
     higgsRequire(api.find&&api.release,"release/lookup callbacks missing");
 #ifndef MUTANT_HIGGS_OWN_LOCATOR
     // Already gone: the game released him (no lookup, not live) or his slot holds another Higgs now (the same id, another
@@ -225,7 +225,7 @@ void higgsReleaseOne(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,cons
     if(o.privateUnit)higgsPrivateUnitGone(s,b,o,api);
 }
 // Every owned Higgs, newest first; one that cannot be released stays owned (and the error is thrown after the rest).
-void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+void higgsReleaseOwned(const discovery::Sampler& s,mod::ImageBase b,HiggsState& state,const HiggsApi& api){
     std::string failed;
     for(size_t i=state.owned.size();i-->0;){
         try{higgsReleaseOne(s,b,state.owned[i],api);state.owned.erase(state.owned.begin()+std::ptrdiff_t(i));}
@@ -237,7 +237,7 @@ size_t higgsUnitsWaiting(const discovery::Sampler& s,const HiggsState& state,con
     size_t n=0;for(const auto& o:state.owned)if(o.privateUnit&&api.find&&!api.find(o.id)&&get<uint8_t>(s,o.actor+game::GameActor::Live,1)==0)++n;return n;
 }
 }
-std::string higgsUnitSweep(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+std::string higgsUnitSweep(const discovery::Sampler& s,mod::ImageBase b,HiggsState& state,const HiggsApi& api){
     std::string out;if(!api.find)return out;
     for(size_t i=state.owned.size();i-->0;){
         auto& o=state.owned[i];
@@ -249,7 +249,7 @@ std::string higgsUnitSweep(const discovery::Sampler& s,uint64_t b,HiggsState& st
         catch(const std::exception& e){out+="SPAWN Higgs "+hex(id)+": his private unit "+hex(unit)+" NOT unlisted: "+e.what()+"\n";}}
     return out;
 }
-void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const HiggsContext& context,HiggsState& state,const HiggsApi& api,const Log& log){
+void higgsRun(const discovery::Sampler& s,mod::ImageBase b,const Command& c,const HiggsContext& context,HiggsState& state,const HiggsApi& api,const Log& log){
     const char* name=c.verb==Verb::HiggsKeep?HiggsKeep:c.verb==Verb::HiggsKept?HiggsKept:c.verb==Verb::HiggsRestore?HiggsRestore:c.verb==Verb::HiggsDrop?HiggsDrop:c.verb==Verb::HiggsAt?HiggsAt:HiggsRelease;
     auto say=[&](const std::string& row){log("SPAWN "+std::string(name)+": "+row+"\n");};
     auto& rapi=api.resources;
@@ -475,7 +475,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
     }catch(const std::exception& e){log("SPAWN "+std::string(name)+" refused: "+e.what()+"\n");}
 }
 
-std::string higgsFallGuard(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+std::string higgsFallGuard(const discovery::Sampler& s,mod::ImageBase b,HiggsState& state,const HiggsApi& api){
     std::string out;
     state.startZ.erase(std::remove_if(state.startZ.begin(),state.startZ.end(),[&](const auto& z){
         return std::none_of(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& o){return o.id==z.first;});}),state.startZ.end());
@@ -495,7 +495,7 @@ std::string higgsFallGuard(const discovery::Sampler& s,uint64_t b,HiggsState& st
             out+="SPAWN Higgs "+hex(id)+" fell through the world (z "+std::to_string(int(at[2]))+") and was NOT released: "+e.what()+"\n";}}
     return out;
 }
-std::string higgsWatch(const discovery::Sampler& s,uint64_t b,const HiggsState& state){
+std::string higgsWatch(const discovery::Sampler& s,mod::ImageBase b,const HiggsState& state){
     std::string out;
     if(state.owned.empty())return "SPAWN higgswatch: no owned Higgs\n";
     for(const auto& o:state.owned){Vec3 at{};s.read(o.actor+game::GameActor::Place,at.data(),24);

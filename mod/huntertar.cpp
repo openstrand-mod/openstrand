@@ -1,4 +1,5 @@
 #include "huntertar.h"
+#include "image.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -229,7 +230,7 @@ bool lockList(const SnapshotLocks& locks, uint64_t lockAddress, bool& held) {
 }
 }  // namespace
 
-std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler& s, uint64_t base,
+std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler& s, mod::ImageBase base,
                                                  const SnapshotLocks& locks) {
     uint64_t hm = 0;
     if (!readVal(s, base + game::HunterManager::Slot, hm) || !pointerLike(hm)) return std::nullopt;

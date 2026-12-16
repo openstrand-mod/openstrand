@@ -1,4 +1,5 @@
 #include "missionstart.h"
+#include "image.h"
 #include "safecopy.h"
 #include "timing.h"
 #include <atomic>
@@ -130,7 +131,7 @@ void scanCache(uint64_t cache,uint64_t mission,Detail& d,const Reader& read){
     d.graphFound=0;
 }
 }
-Outcome Probe::handle(Fn fn,uint64_t a0,uint64_t a1,uint64_t base,double nowMs,const Reader& read){
+Outcome Probe::handle(Fn fn,uint64_t a0,uint64_t a1,mod::ImageBase base,double nowMs,const Reader& read){
     Outcome out;
     const unsigned index=unsigned(fn);
     if(index<1||index>3){++counts_.other;return out;}
@@ -225,7 +226,7 @@ void observe(Fn fn,uint64_t a0,uint64_t a1){
     try{
         std::lock_guard<std::mutex> guard(observeLock);
         const auto read=[](uint64_t a,void* p,size_t n){return safecopy::copy(p,reinterpret_cast<const void*>(a),n);};
-        auto outcome=globalProbe().handle(fn,a0,a1,imageBase.load(),double(mod::nowUs())/1000.0,read);
+        auto outcome=globalProbe().handle(fn,a0,a1,mod::image::loaded(imageBase.load()),double(mod::nowUs())/1000.0,read);
         if(outcome.kind==OutcomeKind::Detailed)push(outcome.line);
     }catch(...){}
 }
@@ -243,7 +244,7 @@ void install(discovery::Sampler& s){
     if(hooked)return;
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
     if(!safecopy::install())throw std::runtime_error("mission start probe: no fault-safe reads");
-    imageBase.store(s.base);
+    imageBase.store(s.base.address());
     std::vector<codepatch::Item> items;
     for(const auto& site:sites){
         const uint64_t at=s.base+site.rva;

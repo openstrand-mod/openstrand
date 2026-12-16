@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "runtime.h"
 #include "lostcargo.h"
 #include "othervehicles.h"
@@ -594,7 +595,10 @@ namespace mod_runtime {
         if(config.loginTicketGuard&&sampler){
             if(!loginGuardTried){
                 loginGuardTried=true;std::string why;
-                if(mod::loginticket::install(*sampler,why)){note("LOGIN Steam ticket guard on: a ticket answer meant for another game on this Steam account no longer moves this game's sign-in\n");health.nowText("login_ticket_guard","on");}
+                // Another store's copy (docs/design/epic.md) does not sign in with a Steam ticket: nothing to guard.
+                if(const auto* m=sampler->base.map()){note((std::string("LOGIN Steam ticket guard off: the ")+m->name+" copy signs in without a Steam ticket\n").c_str());
+                    health.ask("login_ticket_guard",false,now);health.nowText("login_ticket_guard",std::string("not needed: the ")+m->name+" copy signs in without Steam");}
+                else if(mod::loginticket::install(*sampler,why)){note("LOGIN Steam ticket guard on: a ticket answer meant for another game on this Steam account no longer moves this game's sign-in\n");health.nowText("login_ticket_guard","on");}
                 else{note(("LOGIN Steam ticket guard off: "+why+"\n").c_str());health.unsupported("login_ticket_guard","another game on this Steam account can leave this game's sign-in stuck on connecting ("+why+")",now);}}
             const auto c=mod::loginticket::counts();
             if(c.ignored!=loginGuardIgnored){
@@ -1144,7 +1148,7 @@ namespace mod_runtime {
         if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
         return [this](uint64_t vehicle,const mod::puppet::Transform& t){
             uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
-            const uint64_t b=sampler->base;if(vt!=b+mod::game::DSVehicleMotorbike::Vtable&&vt!=b+mod::game::DSVehicleTruck::Vtable&&vt!=b+mod::game::DSVehicleSpeedCar::Vtable)return false;   // motorbike, truck, speed car
+            const mod::ImageBase b=sampler->base;if(vt!=b+mod::game::DSVehicleMotorbike::Vtable&&vt!=b+mod::game::DSVehicleTruck::Vtable&&vt!=b+mod::game::DSVehicleSpeedCar::Vtable)return false;   // motorbike, truck, speed car
             for(double x:t.position)if(!std::isfinite(x))return false;
             alignas(16) mod::puppet::Transform copy=t;
             reinterpret_cast<void(*)(uint64_t,const mod::puppet::Transform*,bool)>(b+0x2361c00)(vehicle,&copy,false);

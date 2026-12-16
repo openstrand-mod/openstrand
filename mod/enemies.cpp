@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "enemies.h"
 #include "enemy_key.h"
 #include "census.h"
@@ -48,7 +49,7 @@ std::vector<Mule> readMules(const census::Census& c){
     }
     return out;
 }
-std::vector<Mule> readMules(const discovery::Sampler& s,uint64_t base){
+std::vector<Mule> readMules(const discovery::Sampler& s,mod::ImageBase base){
     static census::LocatorUuids uuids;return readMules(census::Census::take(s,base,&uuids));
 }
 std::vector<Camp> readCamps(const census::Census& c){
@@ -59,7 +60,7 @@ std::vector<Camp> readCamps(const census::Census& c){
     }
     return out;
 }
-std::vector<Camp> readCamps(const discovery::Sampler& s,uint64_t base){return readCamps(census::Census::take(s,base));}
+std::vector<Camp> readCamps(const discovery::Sampler& s,mod::ImageBase base){return readCamps(census::Census::take(s,base));}
 std::vector<uint64_t> CampSync::observe(const std::vector<Camp>& camps){
     std::vector<uint64_t> out;std::map<uint64_t,uint32_t> next;
     for(auto& c:camps){

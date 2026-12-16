@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Footpaths walked together in group play (opt-in `group_footpaths`; the server's rules `footpaths` and `footpath_days`;
 // ../world/README.md, "Footpaths walked together"). The game itself uploads the path its porter walked between two of its
 // locations and asks the server for other porters' walks near him (game_offsets.md, "Footpaths: the roads porters
@@ -36,12 +37,12 @@ inline constexpr std::array<Code,5> Checked={{
 using Read=std::function<bool(uint64_t address,uint8_t* out,size_t size)>;
 using Write=std::function<bool(uint64_t address,uint8_t value)>;
 // "" when every checked place is as expected, else what differs.
-std::string checkCode(uint64_t base,const Read&);
+std::string checkCode(mod::ImageBase base,const Read&);
 struct Manager {uint64_t address=0;uint32_t state=0;uint8_t askAgain=0;};
 // The road manager, read; nullopt with the reason when there is none (no world loaded) or it is not as expected.
-std::optional<Manager> readManager(uint64_t base,const Read&,std::string& why);
+std::optional<Manager> readManager(mod::ImageBase base,const Read&,std::string& why);
 // Set the ask-again byte: "" when written, else why not (busy, already set, unreadable, the write refused).
-std::string askAgain(uint64_t base,const Read&,const Write&);
+std::string askAgain(mod::ImageBase base,const Read&,const Write&);
 // The server's answer (world.h footpathRead).
 struct Answer {bool read=false,on=true,full=false;std::string version;uint64_t waitMs=10000;int64_t count=0;std::vector<int64_t> areas;};
 Answer parse(const std::string& body);

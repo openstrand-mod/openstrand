@@ -1,4 +1,5 @@
 #include "mulehit.h"
+#include "image.h"
 #include "codepatch.h"
 #include "enemyrelay_rules.h"
 #include "gamelayout.h"
@@ -293,7 +294,7 @@ bool replay(uint64_t,uint64_t,uint64_t,uint64_t,const MuleHit&,int,std::string& 
 uint32_t porterId(uint64_t){return 0xffffffffu;}
 #else
 namespace {
-bool installed_=false;uint64_t image_=0;
+bool installed_=false;mod::ImageBase image_{};
 using BuildFn=void(*)(uint64_t,uint64_t,uint64_t,uint8_t*);using RejectFn=uint8_t(*)(uint64_t,const uint8_t*);
 using EventFn=void(*)(uint64_t,const uint32_t*,uint8_t,uint8_t);using UpdateFn=void(*)(uint64_t);
 using AppendFn=int(*)(void*,const void*);using WeakFn=void(*)(void*);
@@ -328,11 +329,11 @@ bool uninstall(std::string& why){
     gate().watch.set({});
     if(all)installed_=false;
     return all;}
-uint32_t porterId(uint64_t base){uint32_t id=0xffffffffu;if(!safe(base+game::PorterActor::IdSlot,&id,4))return 0xffffffffu;return id;}
+uint32_t porterId(mod::ImageBase base){uint32_t id=0xffffffffu;if(!safe(base+game::PorterActor::IdSlot,&id,4))return 0xffffffffu;return id;}
 bool install(const discovery::Sampler& s,std::string& why){
     if(installed_)return true;
     why=check(s);if(!why.empty())return false;
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     image_=base;
     origReject=reinterpret_cast<RejectFn>(base+FnReject);origBuild=reinterpret_cast<BuildFn>(base+FnBuild);
     origUpdate=reinterpret_cast<UpdateFn>(base+FnCloseUpdate);origClose=reinterpret_cast<EventFn>(base+FnCloseEvent);origThrow=reinterpret_cast<EventFn>(base+FnThrowEvent);
@@ -346,7 +347,7 @@ bool install(const discovery::Sampler& s,std::string& why){
     installed_=true;return true;}
 bool watchSet(const std::vector<std::pair<uint64_t,Role>>& v){return gate().watch.set(v);}
 void allow(uint64_t entity,uint32_t ms){const uint32_t now=GetTickCount();gate().allow.grant(entity,now+ms,now);}
-bool replay(uint64_t base,uint64_t actor,uint64_t entity,uint64_t body,const MuleHit& hit,int jointCount,std::string& why){
+bool replay(mod::ImageBase base,uint64_t actor,uint64_t entity,uint64_t body,const MuleHit& hit,int jointCount,std::string& why){
     if(!installed_){why="not installed";return false;}
     if(!valid(hit,jointCount)){why="the record does not validate";return false;}
     if(!replayable(hit.attackId)){why="the attack is state only";return false;}

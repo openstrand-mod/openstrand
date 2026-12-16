@@ -1,4 +1,5 @@
 #include "ziplines.h"
+#include "image.h"
 #include "codepins.h"
 #include "own_strand.h"
 #include <algorithm>
@@ -13,7 +14,7 @@ bool standing(const Zip& z){
 #endif
     return !z.removing;
 }
-std::vector<Zip> read(const discovery::Sampler& s,uint64_t base,uint64_t imageSize){
+std::vector<Zip> read(const discovery::Sampler& s,mod::ImageBase base,uint64_t imageSize){
     std::vector<Zip> out;
     own_strand::Select only;only.record=[](const structures::Record& r){return r.type>=FirstType&&r.type<=LastType;};
     for(auto& x:own_strand::readStructures(s,base,imageSize,only)){
@@ -168,7 +169,7 @@ Api nativeApi(const discovery::Sampler& s){
     auto drop=reinterpret_cast<void(*)(Weak*)>(s.base+0x191c810);
     auto append=reinterpret_cast<void(*)(void*,Weak*)>(s.base+0x1b54bd0);
     auto move=reinterpret_cast<void(*)(Weak*,Weak*,int32_t)>(s.base+0x1b3e9d0);
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     // Both ends are ziplines (their two class pointers), and the list is the shape the game keeps.
     auto zipline=[base](uint64_t record){
         if(!record||record<0x10000)return false;

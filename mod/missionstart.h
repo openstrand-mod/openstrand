@@ -91,7 +91,7 @@ using Reader=std::function<bool(uint64_t,void*,size_t)>;
 // It never writes to the game and never throws out of the caller's catch scope.
 class Probe {
 public:
-    Outcome handle(Fn,uint64_t a0,uint64_t a1,uint64_t base,double nowMs,const Reader& read);
+    Outcome handle(Fn,uint64_t a0,uint64_t a1,mod::ImageBase base,double nowMs,const Reader& read);
     Counts counts() const {return counts_;}
     void reset();
 private:

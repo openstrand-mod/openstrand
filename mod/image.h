@@ -1,0 +1,120 @@
+#pragma once
+// The game's image in memory, for one of the supported executables (docs/design/epic.md).
+//
+// Every address in the mod's sources (gamelayout.h, the module headers, the code pin tables) is an RVA of the pinned
+// Steam ds.exe. The Epic Games Store's DeathStranding.exe is the same game build linked another way: the same functions
+// and data in the same order, but at other RVAs (some 9,600 runs, each moved by its own constant). So an address is never
+// formed as a plain sum: `sampler.base + rva` goes through Base, which moves a pinned-build RVA to where that build
+// keeps it (the run table generated offline by tools/buildmap.py, buildmap_epic.h), and `address - sampler.base` gives
+// the pinned-build RVA of an address in the image. For the pinned build (and the fake images of the tests) the map is
+// null and both are the plain sum and difference.
+//
+// An RVA that no run holds (code only the pinned build has, data no reference proves) is not guessed: it becomes an
+// address that is never mapped and never equals a real pointer (Unmapped below), so a read fails, a code pin check
+// fails (the feature stays off with its reason) and a vtable comparison is false. Base does not convert to an integer:
+// the compiler finds every sum that would bypass the map. address() is the load address itself (the PE headers, the
+// section table, an address read from the game).
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+namespace mod::image {
+// [pinned, pinned+size) of the pinned build is [build, build+size) of this one. Runs are sorted and disjoint on both sides.
+struct Run { uint32_t pinned, build, size; };
+struct Map { const char* name; const char* sha256; const Run* runs; size_t count; };
+
+// High bit set: never a canonical user-mode address, never an RVA of either build.
+constexpr uint64_t UnmappedBit=0x8000000000000000ull;
+inline bool unmapped(uint64_t v) {return (v&UnmappedBit)!=0;}
+
+// The run holding `rva` on the pinned side (or on the build side), else nullptr.
+inline const Run* holding(const Map& m,uint64_t rva,bool buildSide) {
+    size_t lo=0,hi=m.count;
+    while(lo<hi) {
+        const size_t mid=(lo+hi)/2;const Run& r=m.runs[mid];const uint64_t start=buildSide?r.build:r.pinned;
+        if(rva<start)hi=mid;
+        else if(rva-start>=r.size)lo=mid+1;
+        else return &r;
+    }
+    return nullptr;
+}
+// The run that ends exactly at `rva` (the exclusive end of a range in a source: [fn, fn+size)), else nullptr.
+inline const Run* ending(const Map& m,uint64_t rva,bool buildSide) {
+    if(!rva)return nullptr;
+    const Run* r=holding(m,rva-1,buildSide);
+    return r&&(buildSide?r->build:r->pinned)+r->size==rva?r:nullptr;
+}
+// A pinned-build RVA in this build, or UnmappedBit|rva.
+inline uint64_t toBuild(const Map& m,uint64_t rva) {
+#ifdef MUTANT_IMAGE_NO_MAP
+    return rva;
+#else
+    if(const Run* r=holding(m,rva,false))return r->build+(rva-r->pinned);
+#ifndef MUTANT_IMAGE_NO_RANGE_END
+    if(const Run* r=ending(m,rva,false))return r->build+r->size;
+#endif
+    return UnmappedBit|rva;
+#endif
+}
+// This build's RVA as the pinned build's, or UnmappedBit|rva.
+inline uint64_t toPinned(const Map& m,uint64_t rva) {
+#ifdef MUTANT_IMAGE_INVERSE_IDENTITY
+    return rva;
+#else
+    if(const Run* r=holding(m,rva,true))return r->pinned+(rva-r->build);
+    if(const Run* r=ending(m,rva,true))return r->pinned+r->size;
+    return UnmappedBit|rva;
+#endif
+}
+
+class Base {
+    uint64_t at_=0;const Map* map_=nullptr;
+public:
+    constexpr Base()=default;
+    // The pinned build (or a fake image): no map. Explicit in the mod's own build (MOD_IMAGE_STRICT, the Makefile), so
+    // a raw load address never becomes a Base that has lost its build's map; the tests' fake images convert freely.
+#ifdef MOD_IMAGE_STRICT
+    explicit
+#endif
+    constexpr Base(uint64_t at):at_(at) {}
+    constexpr Base(uint64_t at,const Map* map):at_(at),map_(map) {}
+    constexpr uint64_t address() const {return at_;}             // where the image is loaded
+    constexpr const Map* map() const {return map_;}
+    explicit constexpr operator bool() const {return at_!=0;}
+    // The address of a pinned-build RVA in this image (UnmappedBit|rva when this build has no such place).
+    uint64_t at(uint64_t rva) const {
+        if(!map_)return at_+rva;
+        const uint64_t r=toBuild(*map_,rva);
+        return unmapped(r)?r:at_+r;
+    }
+    // The pinned-build RVA of an address in this image (UnmappedBit|offset when it has none).
+    uint64_t rvaOf(uint64_t address) const {
+        const uint64_t off=address-at_;
+        if(!map_)return off;
+        if(address<at_)return UnmappedBit|off;
+        return toPinned(*map_,off);
+    }
+    uint64_t operator+(uint64_t rva) const {return at(rva);}
+    friend uint64_t operator+(uint64_t rva,const Base& b) {return b.at(rva);}
+    friend uint64_t operator-(uint64_t address,const Base& b) {return b.rvaOf(address);}
+    friend uint64_t& operator-=(uint64_t& address,const Base& b) {return address=b.rvaOf(address);}
+    // An address compared with the image is compared with its load address ("at or above the image's start").
+    friend bool operator>=(uint64_t address,const Base& b) {return address>=b.at_;}
+    friend bool operator<(uint64_t address,const Base& b) {return address<b.at_;}
+    friend bool operator==(const Base& a,const Base& b) {return a.at_==b.at_&&a.map_==b.map_;}
+    friend bool operator!=(const Base& a,const Base& b) {return !(a==b);}
+};
+// The running game's image, recorded once by the sampler's scan (discovery.cpp): a hook that keeps the load address as a
+// number (an atomic global read on the game's threads) gets its Base back with loaded().
+inline std::atomic<uint64_t> processAt{0};
+inline std::atomic<const Map*> processMap{nullptr};
+inline void setProcess(const Base& b) {processMap.store(b.map(),std::memory_order_release);processAt.store(b.address(),std::memory_order_release);}
+inline Base loaded(uint64_t at) {
+#ifdef MUTANT_IMAGE_LOADED_NO_MAP
+    return Base(at,nullptr);
+#else
+    return Base(at,at&&at==processAt.load(std::memory_order_acquire)?processMap.load(std::memory_order_acquire):nullptr);
+#endif
+}
+}
+namespace mod { using ImageBase=image::Base; }

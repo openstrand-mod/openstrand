@@ -1,4 +1,5 @@
 #include "uiprobe.h"
+#include "image.h"
 #include "codepatch.h"
 #include "localplayer.h"
 #include <algorithm>
@@ -68,7 +69,7 @@ const std::vector<Pin>& pins(){
         {LockMaskRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"input lock (mask)"}};
     static const std::vector<Pin> all=[]{auto v=p;const auto& shared=playerPins();v.insert(v.end(),shared.begin(),shared.end());return v;}();
     return all;}
-std::string checkPins(const discovery::Sampler& s,uint64_t base){
+std::string checkPins(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_UIPROBE_PINS
     return checkPinList(s,base,pins());
 #else
@@ -227,7 +228,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         return c;}
     return std::nullopt;}
 
-std::vector<uint8_t> guideImage(uint64_t at,uint64_t base,const GuideSpec& g){
+std::vector<uint8_t> guideImage(uint64_t at,mod::ImageBase base,const GuideSpec& g){
     if(g.text.size()>0xffff)return {};
     std::vector<uint8_t> b(BytesAt+g.text.size(),0);
     auto put=[&](size_t o,auto v){std::memcpy(b.data()+o,&v,sizeof v);};
@@ -266,16 +267,16 @@ std::optional<std::u16string> uiString(const discovery::Sampler& s,uint64_t hold
 
 namespace {
 // Player 0 of the manager's list (localplayer.h), the HUD's and the controller's owner.
-std::optional<uint64_t> player0(const discovery::Sampler& s,uint64_t,std::string& why){
+std::optional<uint64_t> player0(const discovery::Sampler& s,const mod::ImageBase&,std::string& why){
     const auto l=localplayer::resolve(s);if(l.record)return l.record;
     why=!l.manager?"no player manager":!l.list?"the player list does not read":"no player 0";return std::nullopt;}
 }
-std::optional<uint64_t> canvas(const discovery::Sampler& s,uint64_t base,std::string& why){
+std::optional<uint64_t> canvas(const discovery::Sampler& s,mod::ImageBase base,std::string& why){
     const auto P=player0(s,base,why);if(!P)return std::nullopt;
     const auto V=ptrAt(s,*P+PlayerView);if(!V){why="no player view";return std::nullopt;}
     const auto H=ptrAt(s,*V+ViewHud);if(!H){why="no HUD menu";return std::nullopt;}
     return H;}
-std::optional<uint64_t> hudLogic(const discovery::Sampler& s,uint64_t base,uint64_t vtable,std::string& why){
+std::optional<uint64_t> hudLogic(const discovery::Sampler& s,mod::ImageBase base,uint64_t vtable,std::string& why){
     const auto H=canvas(s,base,why);if(!H)return std::nullopt;
     const auto c=rd<int32_t>(s,*H+HudLogicCount);const auto a=ptrAt(s,*H+HudLogics);
     if(!c||*c<0||*c>512||(*c&&!a)){why="the HUD logic array does not read";return std::nullopt;}
@@ -283,7 +284,7 @@ std::optional<uint64_t> hudLogic(const discovery::Sampler& s,uint64_t base,uint6
     why="no HUD logic with vtable "+hex(vtable)+" among "+std::to_string(*c);return std::nullopt;}
 
 uint64_t todoElement(uint64_t L,uint32_t i,uint32_t j,bool bg){return L+TrackerTodo+MissionStride*i+TodoStride*j+(bg?TodoBg:TodoText);}
-std::vector<TrackerLine> trackerLines(const discovery::Sampler& s,uint64_t base,uint64_t L,int32_t& state){
+std::vector<TrackerLine> trackerLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t L,int32_t& state){
     state=rd<int32_t>(s,L+TrackerState).value_or(-1);
     std::vector<TrackerLine> out;
     auto one=[&](const std::string& where,uint64_t slot){
@@ -370,7 +371,7 @@ std::array<uint32_t,InputWords> lockMask(bool all){
     if(all){for(size_t i=0;i+1<InputWords;++i)m[i]=0xffffffffu;m[InputWords-1]=0x7ffu;return m;}
     for(uint32_t f:{0x1cu,0x1du,0x1eu,0x1fu,0x74u,0x75u,0x76u,0x77u})m[f>>5]|=1u<<(f&31);
     return m;}
-std::string pauseState(const discovery::Sampler& s,uint64_t base){
+std::string pauseState(const discovery::Sampler& s,mod::ImageBase base){
     std::string out;
     const auto gs=ptrAt(s,base+GameStateGlobal);const auto bits=gs?rd<uint64_t>(s,*gs+GameStateBits):std::nullopt;
     out+="system_pause="+(bits?std::to_string((*bits&SystemPauseBit)?1:0):std::string("?"))+" gamestate="+(bits?hex(*bits):std::string("?"));
@@ -392,16 +393,16 @@ std::string resName(const discovery::Sampler& s,uint64_t res){
         char b[16];if(!s.read(at,b,16)){for(int i=0;i<16&&out.size()<96;++i){char ch;if(!s.read(at+uint64_t(i),&ch,1))return out;if(!ch)return out;out+=(ch>=0x20&&ch<0x7f&&ch!='"')?ch:'?';}continue;}
         for(char ch:b){if(!ch)return out;out+=(ch>=0x20&&ch<0x7f&&ch!='"')?ch:'?';}}
     return out;}
-std::string className(uint64_t base,uint64_t vt){
+std::string className(mod::ImageBase base,uint64_t vt){
     const uint64_t r=vt-base;
     if(r==HudTextVtable)return "cls=HUDText";
     if(r==VtHudImage)return "cls=HUDImage";
     if(r==VtHudLayer)return "cls=HUDLayer";
     if(r==VtHudElement)return "cls=HUDElement";
     if(r==VtHudShader)return "cls=HUDShader";
-    return vt>base&&r<0x10000000?"vt=+"+hex(r):"vt="+hex(vt);}
+    return vt>=base&&r<0x10000000?"vt=+"+hex(r):"vt="+hex(vt);}
 }
-std::vector<std::string> hudTree(const discovery::Sampler& s,uint64_t base,uint64_t H,size_t max,const char* from){
+std::vector<std::string> hudTree(const discovery::Sampler& s,mod::ImageBase base,uint64_t H,size_t max,const char* from){
     std::vector<std::string> out;
     int32_t roots[Layers]={0,0};for(int L=0;L<Layers;++L)roots[L]=rd<int32_t>(s,H+CanvasRoots+LayerStride*uint64_t(L)).value_or(-1);
     out.push_back(std::string("UIPROBE hud tree from=")+from+" canvas="+hex(H)+" roots0="+std::to_string(roots[0])+" roots1="+std::to_string(roots[1])+
@@ -461,7 +462,7 @@ std::string rootOf(const discovery::Sampler& s,uint64_t H,uint64_t top){
         for(int32_t i=0;i<*n;++i){const auto v=rd<uint64_t>(s,*data+8ull*uint64_t(i));if(v&&*v==top)return "L"+std::to_string(L)+"#"+std::to_string(i);}}
     return "none";}
 }
-Fields elementFields(const discovery::Sampler& s,uint64_t base,uint64_t H,uint64_t el){
+Fields elementFields(const discovery::Sampler& s,mod::ImageBase base,uint64_t H,uint64_t el){
     Fields f;auto add=[&](const char* k,const std::string& v){f.emplace_back(k,v);};
     const auto vt=rd<uint64_t>(s,el);
     add("cls",vt?className(base,*vt):std::string("vt=?"));
@@ -499,7 +500,7 @@ std::vector<std::string> fieldDiff(const char* a,const Fields& fa,const char* b,
 #endif
         out.push_back("UIPROBE hud fields diff "+k+" "+a+"="+v+" "+b+"="+w);}
     return out;}
-uint64_t drawnText(const discovery::Sampler& s,uint64_t base,uint64_t H,const std::vector<uint64_t>& skip){
+uint64_t drawnText(const discovery::Sampler& s,mod::ImageBase base,uint64_t H,const std::vector<uint64_t>& skip){
     std::vector<uint64_t> seen;
     for(int L=0;L<Layers;++L){
         const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);
@@ -619,9 +620,9 @@ std::vector<std::string> Hud::poll(const Frame& f){
             if(H!=lifeCanvas_){out.push_back("UIPROBE hud life t="+num(f.now)+" canvas old="+hex(lifeCanvas_)+" new="+hex(H)+" in_world="+(f.inWorld?"1":"0")+" hook_canvas="+hex(canvas_)+
                 " el="+hex(el_)+(H?"":" why="+why));lifeCanvas_=H;}}}
     return out;}
-void Hud::hook(const discovery::Sampler& s,uint64_t base,uint64_t logic,double now,uint32_t thread){
+void Hud::hook(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,double now,uint32_t thread){
     std::lock_guard<std::mutex> g(m_);hookLocked(s,base,logic,now,thread);}
-void Hud::hookLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,double now,uint32_t thread){
+void Hud::hookLocked(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,double now,uint32_t thread){
     ++calls_;
     if(!thread_){thread_=thread;out_.push_back("UIPROBE hud hook first call thread="+std::to_string(thread)+" logic="+hex(logic));}
     else if(thread!=thread_&&threadChanges_<8){++threadChanges_;out_.push_back("UIPROBE hud hook thread changed from="+std::to_string(thread_)+" to="+std::to_string(thread));thread_=thread;}
@@ -652,7 +653,7 @@ void Hud::hookLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,do
         if(!o.empty()&&!k.empty())for(auto& l:fieldDiff("ours",o,"stock",k))out_.push_back(l);
         if(!c.empty()&&!k.empty())for(auto& l:fieldDiff("clone",c,"stock",k))out_.push_back(l);
         out_.push_back("UIPROBE hud fields end");}}
-uint64_t Hud::stockLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,const char* verb){
+uint64_t Hud::stockLocked(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,const char* verb){
     const auto res=ptrAt(s,logic+LogicResource);const uint64_t stock=res?ptrAt(s,*res+InfoLogTextElement).value_or(0):0;
 #ifndef MUTANT_UIPROBE_STOCK
     const auto vt=stock?rd<uint64_t>(s,stock):std::nullopt;
@@ -661,7 +662,7 @@ uint64_t Hud::stockLocked(const discovery::Sampler& s,uint64_t base,uint64_t log
     (void)base;
 #endif
     return stock;}
-void Hud::ownLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,double now){
+void Hud::ownLocked(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic,double now){
     if(!wantShown_){
         if(el_){n_->showElement(el_,false,0.f);
 #ifndef MUTANT_UIPROBE_HUDREMOVE
@@ -694,7 +695,7 @@ void Hud::ownLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,dou
         else{countSeconds_=0;out_.push_back("UIPROBE hud count end");t=shownText_;}}
     if(t!=shownText_){const uint64_t te=textOf(s,el_);n_->setText(te,t);shownText_=t;const auto back=uiString(s,te+TextString);
         out_.push_back(std::string(counting?"UIPROBE hud count":"UIPROBE hud text set")+" el="+hex(el_)+" text="+qt(t)+" now="+(back?qt(*back):std::string("(unreadable)")));}}
-void Hud::cloneLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic){
+void Hud::cloneLocked(const discovery::Sampler& s,mod::ImageBase base,uint64_t logic){
     if(!wantClone_){
         if(cloneEl_){const int i=childIndex(s,cloneParent_,cloneEl_);n_->showElement(cloneEl_,false,0.f);
 #ifndef MUTANT_UIPROBE_CLONE_REMOVE
@@ -721,7 +722,7 @@ void Hud::cloneLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic){
             " pos="+floats(s,el+ElPosition,2)+" size="+floats(s,el+ElSize,2));}
     if(cloneText_!=cloneShown_){n_->setText(cloneEl_,cloneText_);cloneShown_=cloneText_;const auto back=uiString(s,cloneEl_+TextString);
         out_.push_back("UIPROBE hud clone text set el="+hex(cloneEl_)+" text="+qt(cloneText_)+" now="+(back?qt(*back):std::string("(unreadable)")));}}
-void Hud::tweakLocked(const discovery::Sampler& s,uint64_t base){
+void Hud::tweakLocked(const discovery::Sampler& s,mod::ImageBase base){
     (void)base;
     for(const auto& [clone,t]:tweaks_){
         const uint64_t el=clone?cloneEl_:(el_?textOf(s,el_):0);const char* who=clone?"clone":"ours";
@@ -1078,7 +1079,7 @@ namespace {
 // The hooks the probe puts in: the dialogue DataSource's fill slot (.rdata vtable) and OnDecide's reflected method slot
 // (.data), each written only when it holds the game's value or the probe's; the HUD hook is ui_native.h's lab tap.
 namespace hk {
-std::mutex code;const discovery::Sampler* s=nullptr;uint64_t base=0;
+std::mutex code;const discovery::Sampler* s=nullptr;mod::ImageBase base={};
 std::atomic<Dialog*> dialog{nullptr};bool decideIn=false,fillIn=false;
 }
 // The dialogue slots (OnDecide, the DataSource's fill; codepatch.h): put back when the hook goes, unless someone else
@@ -1089,7 +1090,7 @@ void labTap(void* ctx,uint64_t logic){
     static_cast<Hud*>(ctx)->hook(*hk::s,hk::base,logic,double(GetTickCount64())/1000.0,uint32_t(GetCurrentThreadId()));}
 using TextHolder=uint64_t;
 void dsFill(uint64_t ds){
-    const uint64_t b=hk::base;
+    const mod::ImageBase b=hk::base;
     reinterpret_cast<void(*)(uint64_t)>(b+DsFillRva)(ds);
     try{
         Dialog* d=hk::dialog.load(std::memory_order_acquire);if(!d)return;
@@ -1110,7 +1111,7 @@ void dsFill(uint64_t ds){
         d->note("UIPROBE dialog rows added ds="+hex(ds)+" n="+std::to_string(added)+" of "+std::to_string(rows.size()));
     }catch(...){}}
 void onDecide(uint64_t tag,uint64_t a,uint64_t c,uint64_t e){
-    const uint64_t b=hk::base;int row=-1;
+    const mod::ImageBase b=hk::base;int row=-1;
     try{
         uint64_t view=0;std::memcpy(&view,reinterpret_cast<const void*>(tag+FnSelectView),8);
         if(view)row=reinterpret_cast<int32_t(*)(uint64_t)>(b+FocusedRva)(view);
@@ -1131,7 +1132,7 @@ struct Answered;using AnswerFn=void(*)(Answered*,uint8_t);struct Answered {const
 void answeredFn(Answered*,uint8_t type){if(Dialog* d=hk::dialog.load())d->note("UIPROBE dialog callback type="+std::to_string(type));}
 const AnswerFn answerTable[1]={answeredFn};Answered answered{answerTable};
 bool restoreDialogSlots(){
-    bool any=false;const uint64_t b=hk::base;if(!b)return false;
+    bool any=false;const mod::ImageBase b=hk::base;if(!b)return false;
     any=hk::decideIn||hk::fillIn;dialogSlots().restore();hk::decideIn=false;hk::fillIn=false;
     hk::dialog.store(nullptr);return any;}
 }
@@ -1152,7 +1153,7 @@ Native native(const discovery::Sampler& s){
     (void)s;throw std::runtime_error("the UI probe's native calls need Windows");
 #else
     if(const auto why=checkPins(s,s.base);!why.empty())throw std::runtime_error(why);
-    const uint64_t b=s.base;const auto* sp=&s;
+    const mod::ImageBase b=s.base;const auto* sp=&s;
     using StrFn=void(*)(void*,const char16_t*);using ReleaseFn=void(*)(void*);
     using AddFn=void(*)(void*,void*,uint32_t,uint8_t,uint8_t,uint8_t,float,uint32_t,uint32_t*);
     using AllocFn=uint64_t*(*)(uint64_t);using PurposeFn=void(*)(uint64_t,void*);using ShowFn=void(*)(uint64_t,uint8_t,uint8_t);using RemoveFn=void(*)(uint64_t*);

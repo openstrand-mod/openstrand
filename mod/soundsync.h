@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Sound and voice from other players' bodies, the game side (docs/reference/features/sound-sync.md; the rules are soundrules.h).
 // From Stranded Together's partner_sound.cpp, partner_voice.cpp and self_voice.cpp (same build). Two capture-only detours see our own
 // Sam's Wwise posts (PostEvent, RegisterGameObj, UnregisterGameObj, SetRTPCValue) with the SoundComponent play paths as the "who
@@ -59,27 +60,27 @@ private:
 };
 // ---- Reading the game (pure over a Reader) -------------------------------------------------------------------------------------------
 // A Decima object's RTTI descriptor through its vtable's slot 0 (`lea rax,[rip+X]; ret`): 0 when it does not decode. imageEnd: the image's size.
-uint64_t rttiOf(const Reader&,uint64_t base,uint64_t imageEnd,uint64_t obj);
-bool rttiName(const Reader&,uint64_t base,uint64_t imageEnd,uint64_t rtti,std::string& name);   // the type's name (descriptor +0x40)
+uint64_t rttiOf(const Reader&,mod::ImageBase base,uint64_t imageEnd,uint64_t obj);
+bool rttiName(const Reader&,mod::ImageBase base,uint64_t imageEnd,uint64_t rtti,std::string& name);   // the type's name (descriptor +0x40)
 struct Joints{bool ok=false;unsigned fromModel=0;double root[3]{};double p[soundrules::Slots][3]{};};
 // The entity's world root and the seven joints (the pose's model matrices of the 77-joint layout; a joint that does not read is the fallback
 // height over the root). ok: the root read. The root is refused twice-read torn, a joint farther than 3 m from it is refused.
-bool readJoints(const Reader&,uint64_t base,uint64_t entity,Joints&);
+bool readJoints(const Reader&,mod::ImageBase base,uint64_t entity,Joints&);
 // The entity's talk component (a component whose vtable is DSTalkComponent's), 0 when it has none.
-uint64_t talkOf(const Reader&,uint64_t base,uint64_t entity);
+uint64_t talkOf(const Reader&,mod::ImageBase base,uint64_t entity);
 // The registering component's owner chain and type names, as the ownership rule's facts. `ctx` is the play path's `this` (the component's
 // representation, whose +0x20 is the component when its type name ends in "Rep") or the component itself; `local` our Sam.
-soundrules::OwnerFacts ownerFacts(const Reader&,uint64_t base,uint64_t imageEnd,uint64_t ctx,uint64_t local,std::string* label=nullptr);
+soundrules::OwnerFacts ownerFacts(const Reader&,mod::ImageBase base,uint64_t imageEnd,uint64_t ctx,uint64_t local,std::string* label=nullptr);
 // ---- The talk line (the handler's message) -----------------------------------------------------------------------------------------------
 struct Talk{bool ok=false,ours=false;unsigned n=0;uint8_t guid[4][16]{};};
 // The handler's component and message: owner == local, the start byte, 1..4 entries whose sentence is a SentenceResource; the GUIDs.
-Talk readTalk(const Reader&,uint64_t base,uint64_t imageEnd,uint64_t comp,uint64_t msg,uint64_t local);
+Talk readTalk(const Reader&,mod::ImageBase base,uint64_t imageEnd,uint64_t comp,uint64_t msg,uint64_t local);
 // Our resident sentence group: GUID -> SentenceResource, every one checked to be a SentenceResource. `why` when the group is not there.
 struct SentenceMap{std::map<std::array<uint8_t,16>,uint64_t> by;unsigned situations=0,sentences=0,bad=0;std::string why;};
-SentenceMap sentencesOf(const Reader&,uint64_t base,uint64_t imageEnd,uint64_t local);
+SentenceMap sentencesOf(const Reader&,mod::ImageBase base,uint64_t imageEnd,uint64_t local);
 // ---- Capture: what our own Sam sounded, as items to send ------------------------------------------------------------------------------
 struct CaptureEnv{
-    Reader read;uint64_t base=0,imageEnd=0,local=0;
+    Reader read;mod::ImageBase base={};uint64_t imageEnd=0,local=0;
     Joints joints;                  // our Sam's, this tick
     double nowMs=0,qpcPerMs=1;      // the drain's clock and the ring's
     bool inPlay=false;              // not paused, in a menu, a cutscene or loading

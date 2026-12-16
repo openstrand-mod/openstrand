@@ -198,7 +198,7 @@ const Site Sites[]={
 // An engine string the mod made (0x190aa00) and gives back (0x190ad20): the game adds its own reference when it keeps one.
 struct Text {
     uint64_t slot=0;void(*done)(void*);
-    Text(uint64_t base,const std::string& s):done(reinterpret_cast<void(*)(void*)>(base+StringDone)){reinterpret_cast<void(*)(void*,const char*)>(base+StringFromC)(&slot,s.c_str());}
+    Text(mod::ImageBase base,const std::string& s):done(reinterpret_cast<void(*)(void*)>(base+StringDone)){reinterpret_cast<void(*)(void*,const char*)>(base+StringFromC)(&slot,s.c_str());}
     ~Text(){done(&slot);}
     Text(const Text&)=delete;Text& operator=(const Text&)=delete;
 };
@@ -288,7 +288,7 @@ private:
         void* ref=f.bytes;
         reinterpret_cast<void(*)(void*,void*,int,bool,void**)>(base_+SetComment)(nullptr,reinterpret_cast<void*>(sign),idx,whole,&ref);
     }
-    discovery::Sampler& s_;uint64_t base_;
+    discovery::Sampler& s_;mod::ImageBase base_;
 };
 }
 std::unique_ptr<Game> openGame(discovery::Sampler& s){return std::make_unique<Native>(s);}

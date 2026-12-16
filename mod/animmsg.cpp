@@ -1,4 +1,5 @@
 #include "animmsg.h"
+#include "image.h"
 #include "codepatch.h"
 #include "wrapguard.h"
 #include <atomic>
@@ -41,7 +42,7 @@ uint64_t wrapNode(uint64_t m,uint32_t id,uint32_t node,uint8_t queued){
     return origNode(m,id,node,queued);}
 }
 bool installed(){return installed_;}
-bool uninstall(uint64_t base,std::string& why){
+bool uninstall(mod::ImageBase base,std::string& why){
 #ifndef _WIN32
     (void)base;(void)why;return true;   // nothing is ever installed here
 #else
@@ -54,7 +55,7 @@ bool uninstall(uint64_t base,std::string& why){
     return true;
 #endif
 }
-bool install(uint64_t base,std::string& why){
+bool install(mod::ImageBase base,std::string& why){
 #ifndef _WIN32
     (void)base;why="Windows only";return false;
 #else

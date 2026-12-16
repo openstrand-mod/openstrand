@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "bossapi.h"
 #include "spawners.h"
 #include "multiboss.h"

@@ -1,5 +1,6 @@
 // Feature-module hot reload, the resident core (hotload.h, docs/design/hot-reload.md).
 #include "hotload.h"
+#include "image.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>

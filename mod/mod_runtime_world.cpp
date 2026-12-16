@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "image.h"
 #include "runtime_worldmules.h"
 #include "baggagegate.h"
 #include "runtime_trapsteer.h"
@@ -49,7 +50,7 @@ namespace mod_runtime {
     void Runtime::tickEntityListener(uint64_t now){
 #ifdef _WIN32
         if(!config.entityListener||!sampler)return;
-        namespace W=mod::game::World;const uint64_t base=sampler->base,self=reinterpret_cast<uint64_t>(&worldListener);
+        namespace W=mod::game::World;const mod::ImageBase base=sampler->base;const uint64_t self=reinterpret_cast<uint64_t>(&worldListener);
         mod::entityreg::WorldOps ops;
         ops.listed=[this,self](uint64_t w){return listenerListed(*sampler,w,self);};
         ops.add=[this,base,self](uint64_t w){uint64_t vt=0;int32_t n=0;
@@ -73,7 +74,7 @@ namespace mod_runtime {
     void Runtime::stopEntityListener(){
 #ifdef _WIN32
         if(!sampler||!entityPlace.on())return;
-        namespace W=mod::game::World;const uint64_t base=sampler->base,self=reinterpret_cast<uint64_t>(&worldListener);
+        namespace W=mod::game::World;const mod::ImageBase base=sampler->base;const uint64_t self=reinterpret_cast<uint64_t>(&worldListener);
         mod::entityreg::WorldOps ops;
         ops.listed=[this,self](uint64_t w){return listenerListed(*sampler,w,self);};
         ops.remove=[base,self](uint64_t w){reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+W::RemoveListener)(w,self);return true;};

@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // The one way a test command reaches the mod's command handlers (docs/debug-menu.md). A command is one line,
 // "VERB [ARGS...] STAMP\n", for one command file of the mod's folder (puppet.cargo, puppet.ride, ...). A test driver
 // writes that file (one line, the run's stamp last); the debug menu (debugmenu.h, F7) posts the same line here.
@@ -78,6 +79,6 @@ namespace debugoffsets {
 constexpr uint64_t Definitions=0x7c0dd98,Entries=0x158,Capacity=0x164,EntryStride=0x18,EntryKey=8,EntryDefinition=0x10,DefinitionName=0x34;
 }
 using DebugRead=std::function<bool(uint64_t,void*,size_t)>;
-bool debugCatalogueKey(const DebugRead&,uint64_t base,uint32_t key);
+bool debugCatalogueKey(const DebugRead&,mod::ImageBase base,uint32_t key);
 bool debugVehicleRoom(size_t requests);
 }

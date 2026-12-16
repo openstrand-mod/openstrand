@@ -19,7 +19,7 @@ struct Fingerprint {uint64_t rva;std::vector<uint8_t> bytes;};
 const std::vector<Fingerprint>& fingerprints();
 // Empty on a checked call; otherwise a refusal. The injected calls let the same guards run against fake memory.
 std::string promote(const discovery::Sampler&,const parked::Vehicle&,const parked::UnitActor&,const Calls&,const Log&);
-Calls nativeCalls(uint64_t base);
+Calls nativeCalls(mod::ImageBase base);
 // One request, one promotion attempt, readbacks through t=20 s even if the body appears earlier. A lost execution
 // gate cancels mutation permanently; observation continues. Every candidate must match id AND new actor AND place.
 class Probe {

@@ -1,4 +1,5 @@
 #include "cutfollow.h"
+#include "image.h"
 #include "ui.h"
 #include "../common/hash.h"
 #include "../data/story/native/story_catalogue.hpp"
@@ -469,7 +470,7 @@ Api nativeApi(const discovery::Sampler& s){
     (void)s;throw std::runtime_error("the cutscene follow needs the game (Windows)");
 #else
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    const uint64_t B=s.base;Api a;
+    const mod::ImageBase B=s.base;Api a;
     auto db=[B]()->uint64_t{return *reinterpret_cast<uint64_t*>(B+FactDatabase);};
     a.get=[B,db](uint64_t fact){const uint64_t d=db();if(!d||!fact)return -1;return reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+BoolGet)(d,B+FactContext,fact)?1:0;};
     a.set=[B,db](uint64_t fact,bool v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+BoolSet)(d,B+FactContext,fact,v?1:0);return true;};

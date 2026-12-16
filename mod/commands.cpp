@@ -1,4 +1,5 @@
 #include "commands.h"
+#include "image.h"
 namespace mod::commands {
 std::string line(const std::string& verbAndArgs,const std::string& stamp){
     size_t a=verbAndArgs.find_first_not_of(' '),b=verbAndArgs.find_last_not_of(' ');
@@ -185,7 +186,7 @@ std::string DebugActions::poll(const DebugState& s,const DebugApi& api,uint64_t 
     const int code=code_;code_=0;
     return api.replayCode&&api.replayCode(code)?"queued: figures view open; replay code "+std::to_string(code)+" sent; observe loading and fact 12":"refused: replay trigger failed in the figures view";
 }
-bool debugCatalogueKey(const DebugRead& read,uint64_t base,uint32_t key){
+bool debugCatalogueKey(const DebugRead& read,mod::ImageBase base,uint32_t key){
     using namespace debugoffsets;uint64_t manager=0,entries=0;uint32_t cap=0;
     if(!key||!read(base+Definitions,&manager,8)||!manager||!read(manager+Entries,&entries,8)||!entries||!read(manager+Capacity,&cap,4))return false;
 #ifndef MUTANT_DEBUGACTIONS_CATALOGUE

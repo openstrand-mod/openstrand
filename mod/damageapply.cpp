@@ -1,4 +1,5 @@
 #include "damageapply.h"
+#include "image.h"
 #include "boss_layout.h"
 #include "codepins.h"
 #include <cmath>
@@ -118,7 +119,7 @@ Ops nativeOps(discovery::Sampler& s){
         {"DamageInfo release",DamageApply::Release,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0x49,0x18,0x48,0x85,0xc9}},
         {"entity OnHit",DamageApply::OnHit,{0x48,0x8b,0x05,-1,-1,-1,-1,0x4c,0x8b,0xc2,0x48,0x8d,0x51,0xc8,0x48,0x8b}}};
     static codepins::Once checked;checked.require(s,pins,"damage apply functions");
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     Ops o;
     o.ctxCreate=[base](uint64_t owner,uint16_t attack){return reinterpret_cast<uint64_t(*)(uint64_t,uint16_t)>(base+DamageApply::CtxCreate)(owner,attack);};
     o.ctxParams=[base](uint64_t ctx){return reinterpret_cast<uint64_t(*)(uint64_t)>(base+DamageApply::CtxParams)(ctx);};

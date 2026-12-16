@@ -1,4 +1,5 @@
 #include "held.h"
+#include "image.h"
 #include "codepins.h"
 #include "entityspawn.h"
 #include "bosstrap.h"
@@ -194,7 +195,7 @@ int handOf(const std::string& h){
     return -1;
 }
 const char* handHelper(int hand){return hand==Left?"MTP_L_Hand_a":"MTP_R_Hand_a";}
-Held read(const std::vector<gear::Node>& nodes,uint64_t image,const std::function<std::string(uint64_t)>& corePath){
+Held read(const std::vector<gear::Node>& nodes,mod::ImageBase image,const std::function<std::string(uint64_t)>& corePath){
     Held out{};
     for(const auto& n:nodes){
 #ifndef MUTANT_HELD_ANY_CHILD
@@ -211,7 +212,7 @@ Held read(const std::vector<gear::Node>& nodes,uint64_t image,const std::functio
     }
     return out;
 }
-std::vector<std::string> describeWeapons(const std::vector<gear::Node>& nodes,uint64_t image,const std::function<std::string(uint64_t)>& corePath){
+std::vector<std::string> describeWeapons(const std::vector<gear::Node>& nodes,mod::ImageBase image,const std::function<std::string(uint64_t)>& corePath){
     std::vector<std::string> rows;
     for(const auto& n:nodes){
         if(n.vtable!=image+gear::WeaponVtable)continue;

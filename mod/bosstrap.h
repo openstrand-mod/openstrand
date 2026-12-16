@@ -125,7 +125,7 @@ TitanEntity bodyEntity(const discovery::Sampler&,uint64_t entity);
 std::string hexText(uint64_t);
 // The removal's pins, as read at the call (base: the image base; vtable: *(world); slot: vtable[+0x20]): empty when they
 // are the pinned build's, otherwise what differs, with the value read and the one expected.
-std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot);
+std::string removalPins(mod::ImageBase base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot);
 // A catcher fight record as read (multiboss census): which titan entity an end or a drop of fight `id` takes out after
 // it. 0 unless that record is a titan's with an entity and no other active record names the same entity (an old
 // record's entity may be another fight's by now).

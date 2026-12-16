@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "image.h"
 #include "runtime_engage.h"
 #include "runtime_hits.h"
 #include "runtime_enemyanim.h"
@@ -667,7 +668,7 @@ namespace mod_runtime {
                 // A mirrored boss: placed at the owner's place once it is SnapM off (its entity and catcher actor).
                 if(k&&k->family==mod::spawnreg::Family::Boss&&snap){const auto mv=steer->trapMirror.plan(*mk,*places[i].second,now,ts::WalkM,ts::SnapM);
                     if(mv.what!=ts::Do::Snap)continue;
-                    for(const auto& a:snap->actors)if(a.address==places[i].first&&a.entity){const uint64_t B=sampler->base;
+                    for(const auto& a:snap->actors)if(a.address==places[i].first&&a.entity){const mod::ImageBase B=sampler->base;
                         mod::bossapi::placeAt(*sampler,a.entity,mv.to,[B](uint64_t e,const mod::bossapi::Transform* x){reinterpret_cast<void(*)(uint64_t,const mod::bossapi::Transform*)>(B+mod::bossapi::SetTransform)(e,x);});
                         mod::bossapi::Transform x{};if(sampler->readStrict(a.address+mod::moverclamp::ActorPlace,x.position,24)&&sampler->readStrict(a.address+mod::moverclamp::ActorBasis,x.basis,36)){
                             for(int c=0;c<3;++c)x.position[c]=mv.to[size_t(c)];mod::moverclamp::setActor(a.address,reinterpret_cast<const uint8_t*>(&x));}
@@ -2229,7 +2230,7 @@ namespace mod_runtime {
         if(!sampler)return f;
         if(!writeWatchImageSize){uint32_t pe=0,size=0;   // SizeOfImage from the image's own PE header
             if(sampler->read(sampler->base+0x3c,&pe,4)&&pe<0x1000&&sampler->read(sampler->base+pe+0x50,&size,4))writeWatchImageSize=size;}
-        f.image=sampler->base;f.imageSize=writeWatchImageSize;return f;}
+        f.image=sampler->base.address();f.imageSize=writeWatchImageSize;return f;}
     std::optional<uint64_t> Runtime::writeWatchAddress(const mod::writewatch::Where& w,std::string& why){
         namespace ww=mod::writewatch;namespace sr=mod::spawnreg;namespace mt=mod::actorlayout;
         uint64_t start=0;

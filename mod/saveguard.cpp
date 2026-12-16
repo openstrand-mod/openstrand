@@ -77,7 +77,7 @@ const codepins::Table sites={
     {"the executor's result (S+0x12F; task kind +0x48 == 10)",0x3633a39,{0xe8,0x22,0x97,0xde,0xff,0x80,0x7e,0x48,0x0a,0x75,0x2d,0x80,0xbf,0x2f,0x01,0x00,0x00,0x01}},
 };
 using KickFn=void(*)(uint64_t);
-Guard guard;Published* published=nullptr;Api reads;uint64_t original=0,image=0;
+Guard guard;Published* published=nullptr;Api reads;uint64_t original=0;mod::ImageBase image{};
 codepatch::Group slotPatch("saveguard");bool done=false;
 void kickDetour(uint64_t s){
     if(published&&reads.phase&&reads.now){

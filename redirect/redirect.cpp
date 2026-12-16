@@ -307,12 +307,13 @@ bool feature_module(const std::wstring& path) {
                                             redirect::canonical(policy.instance+L"\\mod"),hot_process);
 }
 std::atomic_flag game_dispatching=ATOMIC_FLAG_INIT;
+const mod::dispatch::Host* host_build=&mod::dispatch::SteamHost;   // set from the executable's PE header at start
 DWORD game_thread_owner=0;
 uint64_t last_game_dispatch=0;
 void dispatch_game_thread(const redirect::trace::Call& call,BOOL result) {
     if(result || call.depth!=1 || call.tid!=game_thread_owner)return;
     auto& host=thread_trace.buffer;
-    if(call.caller<host.hostBase || call.caller-host.hostBase!=mod::dispatch::PeekReturn)return;
+    if(call.caller<host.hostBase || call.caller-host.hostBase!=host_build->peekReturn)return;
     redirect::api::Lease lease(mod_calls);if(!lease)return;
     auto tick=game_tick.load(std::memory_order_acquire);if(!tick)return;
     auto now=GetTickCount64();
@@ -327,7 +328,7 @@ void dispatch_game_thread(const redirect::trace::Call& call,BOOL result) {
     }
     void* raw[32]{};auto count=CaptureStackBackTrace(0,32,raw,nullptr);uint64_t frames[32]{};
     for(unsigned i=0;i<count;++i)frames[i]=reinterpret_cast<uint64_t>(raw[i]);
-    if(!mod::dispatch::frameStack(frames,count,host.hostBase,host.hostSize))return;
+    if(!mod::dispatch::frameStack(frames,count,host.hostBase,host.hostSize,host_build->frames))return;
     if(game_dispatching.test_and_set(std::memory_order_acquire))return;
     last_game_dispatch=now;
     const mod_game_thread_context context{sizeof(mod_game_thread_context),1,call.tid,call.depth,mod::dispatch::FrameReturn,1u,0};
@@ -341,7 +342,7 @@ LARGE_INTEGER cap_frequency{};
 void cap_game_frame(const redirect::trace::Call& call,BOOL result) {
     if(!background_cap.fps() || result || call.depth!=1 || call.tid!=game_thread_owner)return;
     auto& host=thread_trace.buffer;
-    if(call.caller<host.hostBase || call.caller-host.hostBase!=mod::dispatch::PeekReturn)return;
+    if(call.caller<host.hostBase || call.caller-host.hostBase!=host_build->peekReturn)return;
     DWORD owner=0;GetWindowThreadProcessId(GetForegroundWindow(),&owner);
     LARGE_INTEGER now;QueryPerformanceCounter(&now);
     auto us=uint64_t(now.QuadPart/cap_frequency.QuadPart)*1000000+uint64_t(now.QuadPart%cap_frequency.QuadPart)*1000000/uint64_t(cap_frequency.QuadPart);
@@ -382,7 +383,7 @@ void kbm_fill(LPMSG msg) {
 bool kbm_peek(const redirect::trace::Call& call,LPMSG msg,UINT lo,UINT hi,UINT remove) {
     if(!pad_enabled || !real_rawinput || call.depth!=1 || call.tid!=game_thread_owner || !msg || lo || hi || (remove&PM_REMOVE))return false;
     auto& host=thread_trace.buffer;
-    if(call.caller<host.hostBase || call.caller-host.hostBase!=mod::dispatch::PeekReturn)return false;
+    if(call.caller<host.hostBase || call.caller-host.hostBase!=host_build->peekReturn)return false;
     if(kbm_feed.pending()) {
         if(!kbm_window)EnumThreadWindows(GetCurrentThreadId(),kbm_find_window,reinterpret_cast<LPARAM>(&kbm_window));
         if(!kbm_window)return false;
@@ -407,7 +408,7 @@ bool kbm_get(LPMSG msg) {
     if(!kbm_feed.pop(kbm_current))return false;
     // The handler of this one event must not see the inactive-window flag; kbm_restore puts it back.
     auto host=thread_trace.buffer.hostBase;
-    auto object=*reinterpret_cast<uint8_t**>(host+(kbm_current.mouse?redirect::kbm::MouseSlot:redirect::kbm::KeyboardSlot));
+    auto object=*reinterpret_cast<uint8_t**>(host+(kbm_current.mouse?host_build->mouseSlot:host_build->keyboardSlot));
     if(object) {
         auto flag=object+(kbm_current.mouse?redirect::kbm::MouseDisabled:redirect::kbm::KeyboardDisabled);
         if(*flag){kbm_lifted=flag;kbm_lifted_value=*flag;*flag=0;}
@@ -435,7 +436,7 @@ UINT WINAPI hook_GetRawInputData(HRAWINPUT handle,UINT command,LPVOID data,PUINT
 __attribute__((noinline)) HWND WINAPI hook_GetForegroundWindow() {
     auto caller=reinterpret_cast<uint64_t>(__builtin_return_address(0));auto& host=thread_trace.buffer;
     auto window=kbm_window;
-    if(window && caller>=host.hostBase && redirect::kbm::answersForeground(kbm_holding.load(std::memory_order_acquire),caller-host.hostBase))return window;
+    if(window && caller>=host.hostBase && redirect::kbm::answersForeground(kbm_holding.load(std::memory_order_acquire),caller-host.hostBase,host_build->foregroundReturn))return window;
     return real_foreground();
 }
 
@@ -1246,6 +1247,7 @@ void install_redirect(void* self,bool releaseSession) {
             thread_trace.buffer.processStart=(uint64_t(created.dwHighDateTime)<<32)|created.dwLowDateTime;
             thread_trace.buffer.hostBase=reinterpret_cast<uint64_t>(host);
             thread_trace.buffer.hostSize=nt->OptionalHeader.SizeOfImage;
+            host_build=&mod::dispatch::hostFor(nt->FileHeader.TimeDateStamp,nt->OptionalHeader.SizeOfImage);
         }
     }
     {

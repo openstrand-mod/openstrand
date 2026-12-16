@@ -1,4 +1,5 @@
 #include "roomexit.h"
+#include "image.h"
 #include "localplayer.h"
 #include <array>
 #include <cmath>
@@ -40,7 +41,7 @@ std::string common(const Context& c){
 #endif
     return {};
 }
-bool signatures(const discovery::Sampler& s,uint64_t base){
+bool signatures(const discovery::Sampler& s,mod::ImageBase base){
     // Prepare's entire function; dispatch and receiver's entry; clear-Stay entry; native replay-id classifier.
     struct Sig {uint64_t at;std::initializer_list<uint8_t> bytes;};
     for(const auto& x:{Sig{Prepare,{0x80,0x79,0x4f,0,0x74,8,0x84,0xd2,0x74,4,0xc6,0x41,0x4f,0,0x88,0x51,0x4e,0x84,0xd2,0x75,4,0xc6,0x41,0x4f,1,0xc3}},
@@ -109,7 +110,7 @@ std::string loadGate(const Context& c){
 #endif
     return {};
 }
-bool request(const discovery::Sampler& s,uint64_t base,const Context& c,const Api& api,const Log& log){
+bool request(const discovery::Sampler& s,mod::ImageBase base,const Context& c,const Api& api,const Log& log){
     auto refuse=[&](const std::string& why){log("ROOMEXIT refused: "+why+"\n");return false;};
     log("ROOMEXIT preflight: "+ui::describe(c.ui)+", replay "+std::to_string(c.replay)+
         ", armed "+std::to_string(c.replayPending)+", arena listed "+std::to_string(c.arenaListed)+"\n");
@@ -213,7 +214,7 @@ bool request(const discovery::Sampler& s,uint64_t base,const Context& c,const Ap
     log("ROOMEXIT accepted: native listener scheduled state 2; StayPrivateRoom clear requested; world arrival unknown\n");
     return true;
 }
-Facility roomFacility(const discovery::Sampler& s,uint64_t base){
+Facility roomFacility(const discovery::Sampler& s,mod::ImageBase base){
     Facility f;uint64_t player=0,manager=0,list=0;int32_t count=0;
     if(!read(s,base+PlayerSlot,player)||!player||!read(s,player+RoomFacilityId,f.id)||!read(s,player+RoomFacilityHandle,f.handle))return f;
     f.recorded=f.id!=0xffffffff;
@@ -280,7 +281,7 @@ int64_t hashIndex(const discovery::Sampler& s,uint64_t manager,uint32_t id,uint6
     return -1;
 }
 }
-RoomRecord roomRecord(const discovery::Sampler& s,uint64_t base){
+RoomRecord roomRecord(const discovery::Sampler& s,mod::ImageBase base){
     RoomRecord r;uint64_t manager=0,player=0;
     if(read(s,base+PlayerSlot,player)&&player&&read(s,player+RoomFacilityId,r.id)){
         r.recorded=r.id!=0xffffffff;
@@ -351,14 +352,14 @@ int treeLoaded(const discovery::Sampler& s,uint64_t node,unsigned depth,unsigned
     }
     return 1;
 }
-uint64_t sceneRoot(const discovery::Sampler& s,uint64_t base){
+uint64_t sceneRoot(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t scene=0,holder=0,data=0,root=0;int32_t count=0;
     if(!read(s,base+SceneSlot,scene)||!scene||!read(s,scene+0x28,holder)||!holder||!read(s,holder+0x30,count)||count<1||
        !read(s,holder+0x38,data)||!data||!read(s,data,root))return 0;
     return root;
 }
 }
-LandLook landLook(const discovery::Sampler& s,uint64_t base){
+LandLook landLook(const discovery::Sampler& s,mod::ImageBase base){
     LandLook l;uint64_t flow=0,flags=0,player=0;uint8_t busy=0;
     if(!read(s,base+FlowSlot,flow)||!flow||!read(s,flow+0x58,flags)||!read(s,base+PlayerSlot,player)||!player||
        !read(s,player+PlayerBusy,busy))return l;
@@ -414,7 +415,7 @@ std::string describe(const Arrival& a,const Vec3& p){
      <<(!a.near?"NOT at the destination":a.lifted?"NOT on the ground (lifted or hanging)":std::fabs(a.up)>LandLiftMetres?"below the asked height (ground placement or a fall)":"at the destination")<<"\n";
     return o.str();
 }
-void state(const discovery::Sampler& s,uint64_t base,const ui::State& u,const Log& log){
+void state(const discovery::Sampler& s,mod::ImageBase base,const ui::State& u,const Log& log){
     auto value=[&](uint64_t at,unsigned size)->std::string{
         if(!at)return "?";
         uint64_t v=0;if(!s.read(at,&v,size))return "?";
@@ -461,7 +462,7 @@ void state(const discovery::Sampler& s,uint64_t base,const ui::State& u,const Lo
         +", +0xa0 "+value(streaming?streaming+0xa0:0,4)+"; scene tree root "+hex(root)+" state (+0x2e8) "+value(root?root+TreeState:0,1)+", children "+value(root?root+TreeChildren:0,4)
         +"; the landing would "+(!l.readable?"wait: state unreadable":l.room?"wait: room mode still on":l.busy?"wait: player busy bit":!l.loaded?"wait: scene tree not loaded":"fire")+"\n");
 }
-Api native(uint64_t base){
+Api native(mod::ImageBase base){
     Api a;
 #ifdef _WIN32
     a.prepare=[base](uint64_t g,bool v){reinterpret_cast<void(*)(uint64_t,bool)>(base+Prepare)(g,v);};

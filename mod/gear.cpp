@@ -1,4 +1,5 @@
 #include "gear.h"
+#include "image.h"
 #include "localplayer.h"
 #include "../common/hash.h"
 #include "codepins.h"
@@ -136,17 +137,17 @@ Mat44 gameLocal(const Mat44& offset){
 }
 namespace {
 // The plain-mover entity of the same helper that stands where the helper is: the reference for a customized mover's offset.
-const Node* referenceOn(const std::vector<Node>& nodes,const Node& piece,uint64_t image){
+const Node* referenceOn(const std::vector<Node>& nodes,const Node& piece,mod::ImageBase image){
     for(auto& o:nodes)if(&o!=&piece&&o.parent<0&&o.helper==piece.helper&&o.moverVtable==image+HelperMoverVtable&&(o.flags&FlagVisible))return &o;
     return nullptr;
 }
-std::optional<Mat44> localOf(const std::vector<Node>& nodes,const Node& n,uint64_t image){
+std::optional<Mat44> localOf(const std::vector<Node>& nodes,const Node& n,mod::ImageBase image){
     if(n.moverVtable!=image+BackpackMoverVtable)return std::nullopt;
     auto* ref=referenceOn(nodes,n,image);
     return ref?helperOffset(*ref,n):std::nullopt;
 }
 }
-std::vector<Piece> plan(const std::vector<Node>& nodes,uint64_t image){
+std::vector<Piece> plan(const std::vector<Node>& nodes,mod::ImageBase image){
     std::vector<Piece> out;std::map<int,int> copied;   // node index -> plan index
     for(int i=0;i<int(nodes.size())&&out.size()<MaxPieces;++i){
         auto& n=nodes[i];
@@ -200,7 +201,7 @@ uint64_t carrierComponent(const discovery::Sampler& s,uint64_t entity){
 }
 uint32_t helperHash(const std::string& s){return common::fnv1a32(s);}
 namespace {
-bool copyable(const Node& n,uint64_t image){
+bool copyable(const Node& n,mod::ImageBase image){
     bool kind=n.vtable==image+EntityVtable||n.vtable==image+BackpackVtable;
     bool mover=n.moverVtable==image+HelperMoverVtable||n.moverVtable==image+BackpackMoverVtable;
     return kind&&mover&&!n.helper.empty()&&n.parent<0;
@@ -210,17 +211,17 @@ uint8_t ordinalOf(const std::vector<Node>& nodes,size_t i){
 }
 uint64_t bits(uint64_t v,unsigned at,unsigned n){return v>>at&((1ull<<n)-1);}
 }
-WornSet worn(const std::vector<Node>& nodes,uint64_t image){
+WornSet worn(const std::vector<Node>& nodes,mod::ImageBase image){
     WornSet out;
     for(auto& p:plan(nodes,image))for(size_t i=0;i<nodes.size();++i)if(nodes[i].entity==p.source){out.push_back({helperHash(p.helper),ordinalOf(nodes,i)});break;}
     return out;
 }
-std::vector<uint64_t> wornSources(const std::vector<Node>& nodes,uint64_t image){
+std::vector<uint64_t> wornSources(const std::vector<Node>& nodes,mod::ImageBase image){
     std::vector<uint64_t> out;
     for(auto& p:plan(nodes,image))out.push_back(p.source);
     return out;
 }
-uint64_t sourceFor(const std::vector<Node>& nodes,uint64_t image,const Worn& id){
+uint64_t sourceFor(const std::vector<Node>& nodes,mod::ImageBase image,const Worn& id){
     for(size_t i=0;i<nodes.size();++i){
         if(!copyable(nodes[i],image))continue;
 #ifndef MUTANT_GEAR_SOURCE_ORDINAL
@@ -233,7 +234,7 @@ uint64_t sourceFor(const std::vector<Node>& nodes,uint64_t image,const Worn& id)
 }
 namespace {
 // The porter's weapon entities: his direct children of DSWeaponEntity's class, shown or hidden, in list order.
-std::vector<size_t> weaponNodes(const std::vector<Node>& nodes,uint64_t image){
+std::vector<size_t> weaponNodes(const std::vector<Node>& nodes,mod::ImageBase image){
     std::vector<size_t> out;
     for(size_t i=0;i<nodes.size();++i){
 #ifndef MUTANT_GEAR_WEAPON_KIND
@@ -245,8 +246,8 @@ std::vector<size_t> weaponNodes(const std::vector<Node>& nodes,uint64_t image){
     return out;
 }
 }
-size_t weapons(const std::vector<Node>& nodes,uint64_t image){return weaponNodes(nodes,image).size();}
-std::vector<Piece> planFor(const std::vector<Node>& nodes,uint64_t image,const WornSet& set,const std::string& weaponAt){
+size_t weapons(const std::vector<Node>& nodes,mod::ImageBase image){return weaponNodes(nodes,image).size();}
+std::vector<Piece> planFor(const std::vector<Node>& nodes,mod::ImageBase image,const WornSet& set,const std::string& weaponAt){
     std::vector<Piece> out;
     for(size_t i=0;i<nodes.size()&&out.size()<MaxPieces;++i){
         auto& n=nodes[i];if(!copyable(n,image))continue;
@@ -714,7 +715,7 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
     return a;
 #endif
 }
-std::vector<std::string> describeBody(const discovery::Sampler& s,uint64_t body,uint64_t image,
+std::vector<std::string> describeBody(const discovery::Sampler& s,uint64_t body,mod::ImageBase image,
     const std::function<std::optional<std::array<double,3>>(uint64_t)>& position){
     std::vector<std::string> rows;auto nodes=snapshot(s,body);std::map<std::string,std::array<double,3>> first;
     auto hex=[](uint64_t v){char b[24];std::snprintf(b,sizeof b,"%llx",(unsigned long long)v);return std::string(b);};

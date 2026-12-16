@@ -24,7 +24,7 @@ constexpr uint8_t LoadType=1,LoadSlot=0;               // the game's ESaveGameTy
 
 // ---- the game (Windows only; every address checked against the pinned code before use) ----
 struct SaveState { bool readable=false,inGame=false,requests=false,pending=false; uint8_t pendingType=0xff,module=0; };
-SaveState readSaveState(const discovery::Sampler&,uint64_t base);        // read-only
+SaveState readSaveState(const discovery::Sampler&,mod::ImageBase base);        // read-only
 std::function<void()> nativeSave(discovery::Sampler&);                   // DSCreateSaveGame(Automatic)
 // The pause menu's load of a slot. 0: no game running or not a numbered slot; 1: the game does not list that save;
 // 2: the game was asked (it still refuses by itself while it cannot load: readSaveState tells).

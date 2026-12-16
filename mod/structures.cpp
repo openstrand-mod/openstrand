@@ -1,4 +1,5 @@
 #include "structures.h"
+#include "image.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -30,7 +31,7 @@ unsigned window(const discovery::Sampler& s,uint64_t manager){
 }
 float f32(const uint8_t* b,size_t at){float v;std::memcpy(&v,b+at,4);return v;}
 }
-std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,uint64_t base,uint64_t imageSize){
+std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,mod::ImageBase base,uint64_t imageSize){
     std::vector<Record> out;if(!manager)return out;
     // The used part of the pool in one guarded copy (readOnce, as the cargo records): record by record were two system
     // calls each, on the game thread. Structures change rarely and the sync waits for them to stand, so a record caught
@@ -48,9 +49,9 @@ std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,uint6
         // whose menu the player opened keeps a pointer there afterwards (live 2026-11-14): requiring 0 lost the record, and
         // the sync took the structure for dismantled.
 #ifndef MUTANT_STRUCTURE_MENU
-        (void)q1;if(!(q0>=base&&q0<base+imageSize&&q2==q0+0x10))continue;
+        (void)q1;if(!(q0>=base&&q0<base.address()+imageSize&&q2==q0+0x10))continue;
 #else
-        if(!(q0>=base&&q0<base+imageSize&&q1==0&&q2==q0+0x10))continue;
+        if(!(q0>=base&&q0<base.address()+imageSize&&q1==0&&q2==q0+0x10))continue;
 #endif
         Record r;std::memcpy(&r.id,block+0x18,4);r.type=block[0x1c];r.category=block[0x1d];r.state=block[0x1e];
         std::memcpy(r.at.position.data(),block+0x28,24);std::memcpy(r.at.rotation.data(),block+0x40,36);

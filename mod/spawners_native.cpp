@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "image.h"
 #include "ordergate.h"
 #include "codepatch.h"
 #include "codepins.h"
@@ -44,7 +45,7 @@ CatcherApi nativeCatcher(discovery::Sampler& s){
     check(s,game::CatcherNative::Eligible,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56},"the territory check 0x2a15c00");
     check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     check(s,KindOf,{0x80,0x79,0x04,0x04,0x75,0x1e,0x80,0x7a,0x04,0x04,0x75,0x18,0x80,0x79,0x06,0x00},"the kind check 0x19f4770");
-    const uint64_t B=s.base;CatcherApi a;
+    const mod::ImageBase B=s.base;CatcherApi a;
     auto manager=[B]{return *reinterpret_cast<uint64_t*>(B+game::DSCatcherManager::Slot);};
     a.running=[B,manager]{const uint64_t C=manager();return C&&reinterpret_cast<bool(*)(uint64_t)>(B+game::CatcherNative::FightRuns)(C);};
     a.cleared=[B,manager](const Vec3& p){const uint64_t C=manager();return !C||reinterpret_cast<bool(*)(uint64_t,const double*)>(B+game::CatcherNative::InSphere)(C,p.data());};
@@ -91,7 +92,7 @@ MuleApi nativeMules(discovery::Sampler& s){
     check(s,MapErase,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the map erase 0x1982ef0");
     check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     auto teleport=mod::enemyposes::nativeTeleport(s);
-    const uint64_t B=s.base;MuleApi a;
+    const mod::ImageBase B=s.base;MuleApi a;
     a.objects=[B](uint64_t type){
         // As 0x2b2dce0 finds them: a query {type, 0, 0, 1} on the world registry, an Array<ptr> freed with the game's free.
         std::vector<uint64_t> out;const uint64_t registry=*reinterpret_cast<uint64_t*>(B+RegistrySlot);if(!registry)return out;
@@ -136,7 +137,7 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
     if(get<uint64_t>(s,s.base+game::DSMuleGameActor::Vtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
     if(get<uint64_t>(s,s.base+StreamManagerVtable+0x18)!=s.base+StreamLink)throw std::runtime_error("the streaming manager's link slot changed");
-    const uint64_t B=s.base;WarriorApi a;
+    const mod::ImageBase B=s.base;WarriorApi a;
     a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
     a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
     // A collection holding the unit resource, handed to the actor manager's handler as its file's load (or unload) does
@@ -188,7 +189,7 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     return a;
 #endif
 }
-bool higgsPins(const discovery::Sampler& s,uint64_t b){
+bool higgsPins(const discovery::Sampler& s,mod::ImageBase b){
 #ifndef MUTANT_HIGGS_PINS
     struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
     static const Pin pins[]={
@@ -304,7 +305,7 @@ MissionApi nativeMissions(discovery::Sampler& s){
     check(s,MissionCanStart,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the mission start check 0x33b0bc0");
     check(s,MissionLookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2},"the mission lookup 0x333b210");
     check(s,MissionBusy,{0x4c,0x63,0x81,0x00,0x15,0x08,0x00,0x45,0x85,0xc0,0x74,0x22,0x48,0x8b,0x81,0x08},"the running/queued check 0x33a1890");
-    const uint64_t B=s.base;MissionApi a;
+    const mod::ImageBase B=s.base;MissionApi a;
     auto S=[B]{return *reinterpret_cast<uint64_t*>(B+game::DSMissionSystem::Slot);};
     a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(B+MissionLookup)(s_+game::DSMissionSystem::Records,uint64_t(id),0xff):0;};
     a.canStart=[B,S](uint32_t id,bool flag){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t,bool)>(B+MissionCanStart)(s_,uint64_t(id),flag);};
@@ -327,7 +328,7 @@ FactApi nativeFacts(discovery::Sampler& s){
     check(s,FactGet,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x18},"the fact read 0x1afcc10");
     check(s,FactSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0xbf,0x3d,0x46},"the fact write 0x1afd260");
     check(s,0x1b0a700,{0x48,0x8d,0x05,0xa9,0xe0,0xd7,0x02,0xc3},"the current fact context 0x1b0a700");
-    const uint64_t B=s.base;FactApi a;
+    const mod::ImageBase B=s.base;FactApi a;
     a.get=[B](uint64_t fact){const uint64_t db=*reinterpret_cast<uint64_t*>(B+game::FactDatabase::Slot);
         return db&&reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+FactGet)(db,B+FactContext,fact);};
     a.set=[B](uint64_t fact,bool v){const uint64_t db=*reinterpret_cast<uint64_t*>(B+game::FactDatabase::Slot);
@@ -352,7 +353,7 @@ FarApi nativeFar(discovery::Sampler& s){
     check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     check(s,0x19be0d0,{0xb8,0x07,0x00,0x00,0x00,0xc3},"the catcher unit kind 7");
     if(get<uint64_t>(s,s.base+game::DSCatcherGameActorUnit::Vtable+0x38)!=s.base+0x19be0d0)throw std::runtime_error("catcher unit kind vtable changed");
-    const uint64_t B=s.base;FarApi a;
+    const mod::ImageBase B=s.base;FarApi a;
     a.findActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id):0;};
     a.releaseActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
@@ -416,7 +417,7 @@ HoldApi nativeHold(discovery::Sampler& s){
     // unloads the DLL (a helper's destructor unlinks itself from it at any time; a live titan reads it every update).
     static const uint64_t routes=uint64_t(codepatch::dataPages(HoldBlocks*HoldBlockSize));
     if(!routes)throw std::runtime_error("no memory for the hold routes");
-    const uint64_t B=s.base;HoldApi a;a.blocks=routes;
+    const mod::ImageBase B=s.base;HoldApi a;a.blocks=routes;
     a.weakSet=[B](uint64_t ref,uint64_t target){   // as the helper's init 0x2a0e010 does it
         reinterpret_cast<void(*)(uint64_t)>(B+WeakUnlink)(ref);
         *reinterpret_cast<uint64_t*>(ref)=target;

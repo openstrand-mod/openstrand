@@ -1,4 +1,5 @@
 #include "baggagegate.h"
+#include "image.h"
 #include <atomic>
 #include <cstring>
 #include <stdexcept>
@@ -39,7 +40,7 @@ const codepins::Table& pins(){
     };
     return t;
 }
-bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
+bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
     using codepatch::Jump;
     const uint64_t site=base+Check;entry=0;
     std::vector<uint8_t> got(Entry.size());
@@ -73,7 +74,7 @@ bool installed(){return hooked.load();}
 Counts counts(){return {nChecks.load(),nRefused.load(),nUnread.load(),nOwnMule.load()};}
 #ifdef _WIN32
 namespace {
-discovery::Sampler* reader=nullptr;uint64_t image=0,trampoline=0;
+discovery::Sampler* reader=nullptr;mod::ImageBase image={};uint64_t trampoline=0;
 codepatch::Group group("baggagegate");
 using CheckFn=uint64_t(*)(void*,void*,void*);
 uint64_t hook(void* list,void* dst,void* extra){

@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "voidout.h"
 #include "bt_layout.h"
 #include <cmath>
@@ -8,7 +9,7 @@
 #include <windows.h>
 #endif
 namespace mod::voidout {
-Table read(const discovery::Sampler& s,uint64_t base,bool includePending){
+Table read(const discovery::Sampler& s,mod::ImageBase base,bool includePending){
     Table t;uint64_t c=0,list=0;int32_t n=0;
     if(!s.read(base+game::DSCatcherManager::Slot,&c,8)||!c||!s.read(c+game::DSCatcherManager::Craters,&n,4)||!s.read(c+game::DSCatcherManager::Craters+8,&list,8)||!s.read(c+game::DSCatcherManager::CraterCounter,&t.counter,4))return t;
 #ifdef MUTANT_GROUPVOIDOUTS_PENDING
@@ -66,7 +67,7 @@ std::function<uint32_t()> nativeArea(discovery::Sampler& s){
 #ifdef _WIN32
     static const uint8_t want[12]={0x48,0x85,0xc0,0x74,0x0e,0x80,0xb8,0xa8,0x00,0x00,0x00,0x00};uint8_t got[12]{};
     if(!mod::codepins::read(s,s.base+0x262a8c7,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
-    uint64_t base=s.base;
+    mod::ImageBase base=s.base;
     return [&s,base]()->uint32_t{uint64_t module=0;if(!s.read(base+game::GameModule::Slot,&module,8)||!module)return 0xffff;
         return uint32_t(reinterpret_cast<uint16_t(*)(uint64_t)>(base+game::GameModule::AreaId)(module));};
 #else
@@ -74,7 +75,7 @@ std::function<uint32_t()> nativeArea(discovery::Sampler& s){
 #endif
 }
 std::function<uint32_t(const Crater&)> craterAdder(discovery::Sampler& s,Writable writable,Grow grow,Log log){
-    uint64_t base=s.base;
+    mod::ImageBase base=s.base;
     return [&s,base,writable,grow,log,logged=false](const Crater& k) mutable ->uint32_t{
         auto refuse=[&](){if(!logged){logged=true;if(log)log("VOIDOUT refused: crater identity or writable memory changed\n");}return uint32_t(0);};
         uint64_t c=0,resource=0;

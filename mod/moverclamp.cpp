@@ -144,7 +144,7 @@ void install(discovery::Sampler& s,const Code& c){
     std::memcpy(code,t.data(),t.size());std::memcpy(code+256,t2.data(),t2.size());   // the setter's thunk 256 bytes in,
     std::memcpy(code+512,t2.data(),t2.size());                                       // and again for the owner setter's store
     memory.flush(code,1024);
-    const uint64_t thunkAt=reinterpret_cast<uint64_t>(code),B=s.base;
+    const uint64_t thunkAt=reinterpret_cast<uint64_t>(code);const mod::ImageBase B=s.base;
     using codepatch::Jump;using codepatch::jump;
     // Each site becomes `call` its padding (`mov r11, thunk; jmp r11`) and nops over the rest of the store.
     const std::vector<codepatch::Item> items={

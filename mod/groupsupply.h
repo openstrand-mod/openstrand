@@ -122,7 +122,7 @@ struct Step { std::vector<groupevents::Event> say; std::vector<std::string> note
 void take(Supply&,const std::vector<groupevents::Answer>&,Counters&);
 Step step(Supply&,Ledger&,const std::vector<Structure>&,const Api&,Counters&);
 // Every built structure with an online id (own_strand::readStructures), with its counts and durability.
-std::vector<Structure> read(const discovery::Sampler&,uint64_t base,uint64_t imageSize);
+std::vector<Structure> read(const discovery::Sampler&,mod::ImageBase base,uint64_t imageSize);
 // The fields of one object, from its +0x200..+0x280 bytes and its contributors list (false: unreadable or nonsense).
 bool fields(const discovery::Sampler&,uint64_t object,Structure&);
 // The fake world's structures (mod_test_supply_*): what read and Api do to a game, in memory.

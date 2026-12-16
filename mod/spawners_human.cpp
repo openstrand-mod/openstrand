@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "image.h"
 #include "codepatch.h"
 #include "census.h"
 #include "bodypool.h"
@@ -24,7 +25,7 @@ using namespace detail;
 
 // ---- Human inventory and owned warrior experiments ----
 namespace detail {
-uint64_t tableType(const discovery::Sampler& s,uint64_t base,uint64_t vt){
+uint64_t tableType(const discovery::Sampler& s,mod::ImageBase base,uint64_t vt){
     uint64_t fn=0;uint8_t code[8]{};int32_t displacement=0;
     if(vt<base||vt-base>=0x8000000||!s.read(vt,&fn,8)
        ||fn<base||fn-base>=0x8000000||!s.read(fn,code,8)
@@ -34,12 +35,12 @@ uint64_t tableType(const discovery::Sampler& s,uint64_t base,uint64_t vt){
     return type>=base&&type-base<0x8000000?type-base:0;
 }
 }
-uint64_t reflectedType(const discovery::Sampler& s,uint64_t base,uint64_t object){
+uint64_t reflectedType(const discovery::Sampler& s,mod::ImageBase base,uint64_t object){
     uint64_t vt=0;return object&&s.read(object,&vt,8)?tableType(s,base,vt):0;
 }
 namespace detail {
 // Strict read: never count an unreadable slot as free. UUID uniqueness matters because native unit selection uses it.
-WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resource){
+WarriorPool warriorPool(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource){
     auto fail=[](const char* why)->void{throw std::runtime_error(why);};
     WarriorPool p;const auto list=census::Census::take(s,base);   // census.h
     if(!list.readable()||list.units().empty())fail("actor manager/unit list unreadable");
@@ -107,7 +108,7 @@ uint32_t warriorFree(const WarriorPool& p){
     if(p.unit.reinforceMax>=0)free=std::min(free,p.unit.reinforced>=p.unit.reinforceMax?0u:uint32_t(p.unit.reinforceMax-p.unit.reinforced));
     return free;
 }
-void warriorPath(const discovery::Sampler& s,uint64_t base,uint64_t path){
+void warriorPath(const discovery::Sampler& s,mod::ImageBase base,uint64_t path){
 #ifndef MUTANT_WARRIOR_PATH
     uint32_t n=0;uint64_t nodes=0;
     if(reflectedType(s,base,path)!=PatrolPathType||!s.read(path+PathNodes,&n,4)||!n||n>4096
@@ -131,7 +132,7 @@ bool WarriorState::world(uint64_t p,uint64_t m,bool loaded){
 namespace detail {
 // One owned warrior: released and taken off the reinforcement lists and the route map; throws before anything is
 // changed when its identity or a list cannot be verified, and after the release when the release is not confirmed.
-void releaseOwned(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const WarriorOwned& o){
+void releaseOwned(const discovery::Sampler& s,mod::ImageBase base,const MuleApi& api,const WarriorOwned& o){
     const auto pool=warriorPool(s,base,o.resource);
     const auto member=std::find(pool.ids.begin(),pool.ids.end(),o.id);
 #ifndef MUTANT_WARRIOR_OWNED
@@ -254,7 +255,7 @@ uint64_t weaponFind(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint1
     return 0;
 }
 }
-WeaponTables weaponTables(const discovery::Sampler& s,uint64_t base){
+WeaponTables weaponTables(const discovery::Sampler& s,mod::ImageBase base){
     WeaponTables t;
     if(!s.read(base+WeaponSystemSlot,&t.system,8)||!t.system){t.why="no weapon system (*(image+0x7beb0f8))";return t;}
     struct One{uint64_t at,type;std::vector<std::pair<uint16_t,uint64_t>>* out;const char* what;bool wide;};
@@ -292,7 +293,7 @@ std::string weaponIncomplete(const discovery::Sampler& s,const WeaponTables& t,u
 #endif
     return {};
 }
-std::string weaponsMissing(const discovery::Sampler& s,uint64_t base,const std::vector<uint8_t>& ids){
+std::string weaponsMissing(const discovery::Sampler& s,mod::ImageBase base,const std::vector<uint8_t>& ids){
     const auto t=weaponTables(s,base);
     if(!t.read)return "the weapon system's parameter tables are unreadable or not of weapon parameters: "+t.why;
     for(const auto id:ids)if(const auto bad=weaponIncomplete(s,t,id);!bad.empty())return "weapon id "+weaponText(id)+" "+(bad=="names no weapon parameter"?bad:"has an incomplete weapon parameter: "+bad);
@@ -302,7 +303,7 @@ namespace detail {
 // The component resources of an entity resource (Array at +0x90): empty when the array is sound (no element null
 // or uncounted). A weapon entity resource has no model of its own (live 2026-11-24: +0x48, +0x58 and +0x68 read
 // null on the soldiers' rifle while the replay used it); its components are what an entity is made of.
-std::string entityComponentsBad(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+std::string entityComponentsBad(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     uint32_t count=0;uint64_t data=0;
     if(!s.read(entity+EntityComponents,&count,4)||!s.read(entity+EntityComponents+8,&data,8)||count>MaxComponents||(count&&!data))return "its component array (+0x90) is unreadable or over "+std::to_string(MaxComponents);
     for(uint32_t i=0;i<count;++i){uint64_t c=0;uint32_t n=0;
@@ -311,14 +312,14 @@ std::string entityComponentsBad(const discovery::Sampler& s,uint64_t base,uint64
     return {};
 }
 // One line about an entity resource: vtable, references, components.
-std::string entityText(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+std::string entityText(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     if(!entity)return "0x0";
     const auto bad=entityComponentsBad(s,base,entity);
     return hex(entity)+" vtable "+hex(rvaOf(s,base,entity))+" references "+field<uint32_t>(s,entity+RefCount)+" components "+field<uint32_t>(s,entity+EntityComponents)+(bad.empty()?std::string(" (sound)"):" ("+bad+")")+" model (+0x58) "+pointerField(s,entity+EntityModel);
 }
 // Why the object a stream loaded cannot stand in for the held entity resource; empty when it can: a counted object
 // of the held one's class with its ObjectUUID and sound components.
-std::string streamedBad(const discovery::Sampler& s,uint64_t base,uint64_t loaded,uint64_t held){
+std::string streamedBad(const discovery::Sampler& s,mod::ImageBase base,uint64_t loaded,uint64_t held){
     std::array<uint8_t,16> a{},b{};
     if(!rvaOf(s,base,loaded)||rvaOf(s,base,loaded)>=0x10000000||!refs(s,loaded))return "it is not a counted engine object";
 #ifndef MUTANT_WARRIOR_WEAPON_STREAM_CLASS
@@ -335,7 +336,7 @@ uint64_t streamLoaded(const discovery::Sampler& s,uint64_t ref){
     if(!ref||!s.read(ref,&h,8)||!h||!s.read(h,&entry,8)||!entry||!s.read(h+8,&flags,8)||!((flags>>52)&0x80)||!s.read(entry+0x20,&object,8))return 0;
     return object;
 }
-std::string weaponEntityBad(const discovery::Sampler& s,uint64_t base,const WeaponTables& t,const KeptWarrior* kept,uint8_t id){
+std::string weaponEntityBad(const discovery::Sampler& s,mod::ImageBase base,const WeaponTables& t,const KeptWarrior* kept,uint8_t id){
     if(!id)return {};   // the equip does nothing for a slot whose id is 0 (0x2bac8f1)
     const uint64_t parameter=weaponFind(t.weapons,id);uint64_t entity=0;uint32_t count=0;
     if(!parameter)return "names no weapon parameter";
@@ -351,7 +352,7 @@ std::string weaponEntityBad(const discovery::Sampler& s,uint64_t base,const Weap
         return "its entity resource "+hex(entity)+" is not the object a stream of the restore has loaded (a new weapon entity's resource would not resolve, 0x291b0b0)";}
     return {};
 }
-WarriorNeeds warriorNeeds(const discovery::Sampler& s,uint64_t base,uint64_t config,const KeptWarrior* kept,int weapon){
+WarriorNeeds warriorNeeds(const discovery::Sampler& s,mod::ImageBase base,uint64_t config,const KeptWarrior* kept,int weapon){
     WarriorNeeds n;
     if(const auto t=weaponTables(s,base);t.read){n.tableRead=true;
         for(const auto& e:t.weapons){const auto id=uint8_t(e.first);
@@ -409,7 +410,7 @@ std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const Warri
     o+="; MISSING: ";for(size_t i=0;i<n.missing.size();++i)o+=(i?"; ":"")+n.missing[i];
     return o;
 }
-std::vector<uint32_t> requestWarriors(const discovery::Sampler& s,uint64_t base,ReinforceFn fn,FreeFn free,uint64_t path,uint32_t n,uint64_t resource){
+std::vector<uint32_t> requestWarriors(const discovery::Sampler& s,mod::ImageBase base,ReinforceFn fn,FreeFn free,uint64_t path,uint32_t n,uint64_t resource){
     const auto p=warriorPool(s,base,resource);warriorPath(s,base,path);
 #ifndef MUTANT_WARRIOR_NATIVE_ROOM
     if(!n||n>MaxWarriors||n>warriorFree(p))throw std::runtime_error("selected warrior unit no longer has requested capacity");
@@ -419,7 +420,7 @@ std::vector<uint32_t> requestWarriors(const discovery::Sampler& s,uint64_t base,
 #endif
     return request(fn,free,path,n,resource,p.config,p.variation,"coop-warrior");
 }
-void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const MuleApi& api,WarriorState& state,const Log& log){
+void warriorAt(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const MuleApi& api,WarriorState& state,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorat refused: "+why+"\n");};
     try{
 #ifndef MUTANT_WARRIOR_INPUT
@@ -539,7 +540,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
         log("SPAWN warriorat requested "+std::to_string(c.count)+" returned "+std::to_string(ids.size())+"; owned key coop-warrior count "+std::to_string(state.owned.size())+"\n");
     }catch(const std::exception& e){refuse(e.what());}
 }
-void warriorRelease(const discovery::Sampler& s,uint64_t base,const MuleApi& api,WarriorState& state,const Log& log){
+void warriorRelease(const discovery::Sampler& s,mod::ImageBase base,const MuleApi& api,WarriorState& state,const Log& log){
     if(state.owned.empty()){log("SPAWN warriorrelease: no owned warriors\n");return;}
     for(auto it=state.owned.begin();it!=state.owned.end();){
         try{
@@ -561,7 +562,7 @@ int bodyStream(const discovery::Sampler& s,uint64_t resource){
 namespace detail {
 // The unit made from exactly this resource object (0x22facd0 and 0x22fb000 compare unit+0x80 by address), and how
 // many units carry its UUID (0x22fac00, the reinforcement request's lookup, matches by UUID). False when unreadable.
-bool warriorUnits(const discovery::Sampler& s,uint64_t base,uint64_t resource,const std::array<uint8_t,16>& uuid,WarriorUnits& out){
+bool warriorUnits(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource,const std::array<uint8_t,16>& uuid,WarriorUnits& out){
     out={};const auto list=census::Census::take(s,base);   // census.h
     if(!list.readable())return false;
     for(const auto& e:list.units()){
@@ -581,9 +582,9 @@ bool warriorUnits(const discovery::Sampler& s,uint64_t base,uint64_t resource,co
     }
     return true;
 }
-bool imageObject(const discovery::Sampler& s,uint64_t base,uint64_t object){const uint64_t vt=rvaOf(s,base,object);return vt&&vt<0x10000000;}
+bool imageObject(const discovery::Sampler& s,mod::ImageBase base,uint64_t object){const uint64_t vt=rvaOf(s,base,object);return vt&&vt<0x10000000;}
 // A held object that is still that object with a reference.
-bool heldWarrior(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,uint64_t object){
+bool heldWarrior(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k,uint64_t object){
     if(!object)return false;
     for(const auto& h:k.held)if(h.object==object&&rvaOf(s,base,object)==h.vtable&&refs(s,object))return true;
     return false;
@@ -592,10 +593,10 @@ bool heldWarrior(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,
 // it: restorable), null with the object gone, another object, or unreadable.
 // Gone: an array element whose array no longer has the storage it had (nothing to write to; never a refusal).
 // The object that holds a slot is still the object it was: the kept resource, or a held object.
-bool slotOwner(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l){
+bool slotOwner(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k,const WarriorSlot& l){
     return l.owner==k.resource?rvaOf(s,base,k.resource)==k.resourceVtable&&refs(s,k.resource)!=0:heldWarrior(s,base,k,l.owner);
 }
-SlotNow slotNow(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l,uint64_t& now){
+SlotNow slotNow(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k,const WarriorSlot& l,uint64_t& now){
     now=0;
     if(!slotOwner(s,base,k,l))return SlotNow::Unreadable;
 #ifndef MUTANT_WARRIOR_SLOT_ARRAY
@@ -611,7 +612,7 @@ SlotNow slotNow(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,c
     if(now)return SlotNow::Other;
     return heldWarrior(s,base,k,l.object)?SlotNow::Restorable:SlotNow::Unheld;
 }
-std::string slotText(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l){
+std::string slotText(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k,const WarriorSlot& l){
     uint64_t now=0;
     switch(slotNow(s,base,k,l,now)){
         case SlotNow::Kept:return {};
@@ -622,7 +623,7 @@ std::string slotText(const discovery::Sampler& s,uint64_t base,const KeptWarrior
         default:return l.what+" is unreadable";}
 }
 }
-std::string warriorSame(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
+std::string warriorSame(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k){
     if(!k.resource)return "nothing kept";
     if(rvaOf(s,base,k.resource)!=k.resourceVtable||reflectedType(s,base,k.resource)!=MuleResourceType)return "the unit resource's vtable changed (freed or reused)";
     if(uuidAt(s,k.resource+game::BtUnitResource::Original)!=k.uuid)return "the unit resource's UUID changed";
@@ -631,7 +632,7 @@ std::string warriorSame(const discovery::Sampler& s,uint64_t base,const KeptWarr
     for(const auto& h:k.held)if(rvaOf(s,base,h.object)!=h.vtable||!refs(s,h.object))return h.what+" changed or lost its references";
     return {};
 }
-std::string warriorIntact(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
+std::string warriorIntact(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k){
 #ifdef MUTANT_WARRIOR_KEPT_INTACT
     (void)s;(void)base;(void)k;return {};
 #else

@@ -1,4 +1,5 @@
 #include "likes.h"
+#include "image.h"
 #include "codepins.h"
 #include <stdexcept>
 #include <vector>

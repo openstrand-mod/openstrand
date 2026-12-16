@@ -308,15 +308,15 @@ std::string gate(const Gate&,const Command&);
 // ---- Reads (the sampler's guarded reads) ----
 struct Unit { uint64_t address=0,vtable=0,resource=0;   // vtable: its RVA
     uint32_t index=0,first=0,pool=0,live=0; std::array<uint8_t,16> uuid{}; bool isDefault=false; int32_t reinforceMax=-1,reinforced=0; };
-std::vector<Unit> readUnits(const discovery::Sampler&,uint64_t base);
+std::vector<Unit> readUnits(const discovery::Sampler&,mod::ImageBase base);
 struct Territory { uint64_t address=0,resource=0,parameter=0; std::array<uint8_t,16> uuid{}; Vec3 centre{}; float radius=0,pointRange=0; int type=-1; bool unitLoaded=false; uint32_t unitFree=0; };
-std::vector<Territory> readTerritories(const discovery::Sampler&,uint64_t base,const std::vector<Unit>&);
+std::vector<Territory> readTerritories(const discovery::Sampler&,mod::ImageBase base,const std::vector<Unit>&);
 // ids: the catcher identifier (+0x20, the catcher's actor id) of each active record.
 struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; std::vector<uint32_t> ids; };
-Fight readFight(const discovery::Sampler&,uint64_t base);
+Fight readFight(const discovery::Sampler&,mod::ImageBase base);
 // Legacy diagnostic array-index shortcut. IDs encode kind, NOT manager-array index.
 // Never use this for human/warrior operations; use native lookup and exact pool membership.
-uint64_t actorOf(const discovery::Sampler&,uint64_t base,uint32_t id);
+uint64_t actorOf(const discovery::Sampler&,mod::ImageBase base,uint32_t id);
 std::string uuidText(const std::array<uint8_t,16>&);
 
 // ---- Catcher fights ----
@@ -360,22 +360,22 @@ uint64_t territoryParameter(const discovery::Sampler&,uint64_t territory,uint64_
 std::string parameterGap(const discovery::Sampler&,uint64_t territory,uint64_t resource,int type);
 // catcherat and catcherat_move. Every step is logged. A titan or whale territory without its parameter is refused before
 // the request; a titan made with a null actor+0xf0 all the same is released at once (api.release) and refused.
-CatcherResult catcherAt(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const Log&);
+CatcherResult catcherAt(const discovery::Sampler&,mod::ImageBase base,const Command&,const CatcherApi&,const Log&);
 // catcherat_end: the command (1, 4; 0 none) between two reads of the fight; `last` = the last catcherat's (or
 // catcherfar's) fight, its point and the moved territory's own centre, for the distance of a new cleared sphere to each.
 // The command goes only to that fight: refused when no active record carries its catcher, and (1, 4: they end every
 // fight) while more than one record is active. True when it was sent. 2 / 102 ID: the end message to that one fight.
 // 7 / 107 (EndRelease): no command; that fight's catcher actor is released and the end verified. True when verified.
 // With an ID, `last` must be the fight of that id (the caller looks it up among the fights made here).
-bool catcherEnd(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const CatcherResult* last,const Vec3* lastAt,const Log&);
+bool catcherEnd(const discovery::Sampler&,mod::ImageBase base,const Command&,const CatcherApi&,const CatcherResult* last,const Vec3* lastAt,const Log&);
 
 // A cleared sphere is 4 floats {x, y, radius, seconds left}: the fight record's territory centre, the territory's
 // encounter radius and 300 s counting down (0x2a1c526; live st1: 717.3, 252.4, 230, 286 -> 52). The spheres whose place
 // and radius are not in `before` are taken out of the catcher manager's list (C+0xa8 count, C+0xb0 data); the others
 // keep their order. The number taken out.
 using Sphere=std::array<float,4>;
-std::vector<Sphere> clearedSpheres(const discovery::Sampler&,uint64_t base);
-size_t removeNewSpheres(const discovery::Sampler&,uint64_t base,const std::vector<Sphere>& before,const Poke&);
+std::vector<Sphere> clearedSpheres(const discovery::Sampler&,mod::ImageBase base);
+size_t removeNewSpheres(const discovery::Sampler&,mod::ImageBase base,const std::vector<Sphere>& before,const Poke&);
 // The window of catcherat_end 101/104. Each tick: Write (take out the new spheres now) while the porter is in the world
 // with the same porter and catcher manager as at the end; Wait in a game event or a cutscene (`inWorld` false); Ended for
 // good at a load or a Game Over (`loaded` false), another porter or catcher manager (another world: the spheres there are
@@ -534,7 +534,7 @@ struct FarApi;
 // A ghostkeep copy is the old world's at a world change: it is taken out of the held set with every far fight that
 // borrows it (their fights were the old world's), its resource reference given back and its memory freed without a read
 // or a write of it (freeCopy); the api is needed for that (an empty api: the copy is only forgotten).
-bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint64_t porter,uint64_t manager,const Log&,const FarApi* api=nullptr);
+bool farWorld(const discovery::Sampler&,mod::ImageBase base,FarState&,bool loaded,uint64_t porter,uint64_t manager,const Log&,const FarApi* api=nullptr);
 // ---- The ghost catcher (type 4) by a territory of the mod's own: game_offsets.md "A ghost far fight" ----
 // The request's pick 0x2a0b790 takes only a listed territory whose unit resource's type byte (R+0x58) is the type, and
 // no file holds a type-4 territory. ghostkeep copies a kept octopus or quad template territory (CopyBytes: the whole
@@ -548,8 +548,8 @@ bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint
 // thread sampling an empty curve (0x32d5440 via 0x32d50e0); the spawn registry refuses the ghost.
 constexpr size_t CopyBytes=0x200,CopyAlloc=0x400;constexpr uint32_t CopyRefs=0x100000;constexpr uint8_t GhostType=4;
 // The ghost unit's resource: exactly one catcher unit whose resource's type byte is 4, with its body data loaded; why not.
-uint64_t ghostResource(const discovery::Sampler&,uint64_t base,std::string& why,uint32_t* live=nullptr);
-bool ghostKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+uint64_t ghostResource(const discovery::Sampler&,mod::ImageBase base,std::string& why,uint32_t* live=nullptr);
+bool ghostKeep(const discovery::Sampler&,mod::ImageBase base,FarState&,const FarApi&,const Log&);
 // Higgs is placed and his battle ring (actor+0x130/+0x140, where he teleports in his fight) laid HiggsLift above the
 // point: live sc4/sh1, put at the point's height on rising ground (about 2 m under the terrain there) he fell through the
 // world (to z -4149 in sc4, then a crash); from above he lands on it. The mod reads no terrain height.
@@ -580,9 +580,9 @@ std::vector<Vec3> followLine(const Vec3& from,const Vec3& to);
 // Each held titan fight, every HoldEveryMs: the checks above, then its route chosen and laid once, its height kept with
 // the titan's, and the titan's move helper pointed at it when it names another path. Game thread only. `loaded`: no
 // load, no Game Over; `porter`: the porter entity now.
-void holdStep(const discovery::Sampler&,uint64_t base,FarState&,const HoldApi&,bool loaded,uint64_t porter,uint64_t now,const Log&);
+void holdStep(const discovery::Sampler&,mod::ImageBase base,FarState&,const HoldApi&,bool loaded,uint64_t porter,uint64_t now,const Log&);
 // "MULTIBOSS mod hold ..." lines: each held fight's point, route, links and its titan's place and distance from the point.
-std::string holdText(const discovery::Sampler&,uint64_t base,const FarState&,const HoldApi&);
+std::string holdText(const discovery::Sampler&,mod::ImageBase base,const FarState&,const HoldApi&);
 bool holding(const FarState&);   // any fight with path=hold whose hold is not over
 // The body data a unit resource's R+0x38 names now (0 when not loaded).
 uint64_t bodyData(const discovery::Sampler&,uint64_t resource);
@@ -599,9 +599,9 @@ struct FarApi {
     std::function<void(uint64_t)> freeCopy;            // ... and its release (the pages given back: the copy's bytes are not read or written)
     std::optional<Vec3> porter;                        // the porter's place at the call (catcherfar path=toward); none: unreadable
 };
-void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
-void arenaKeep(const discovery::Sampler&,uint64_t base,const Command&,FarState&,const FarApi&,const Log&);
-void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+void catcherKeepNear(const discovery::Sampler&,mod::ImageBase base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
+void arenaKeep(const discovery::Sampler&,mod::ImageBase base,const Command&,FarState&,const FarApi&,const Log&);
+void arenaDrop(const discovery::Sampler&,mod::ImageBase base,FarState&,const FarApi&,const Log&);
 // arenarestore: the caller requires roomexit::restoreGate (settled open world, no replay). Each kept territory whose
 // arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
 // the held scene when it is null, each parameter reference (ParamLink) that is null again set to its held object, then
@@ -609,28 +609,28 @@ void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,c
 // logged: listed, unit free, body link. arenadrop unlists those first and nulls the references arenarestore set.
 // After a load the same holds: the territory is the held object, not looked up; one the new world lists by itself under
 // the same UUID (another object: its arena is loaded here) is left alone, never listed twice.
-void arenaRestore(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+void arenaRestore(const discovery::Sampler&,mod::ImageBase base,FarState&,const FarApi&,const Log&);
 // Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
-std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
+std::string intact(const discovery::Sampler&,mod::ImageBase base,const Kept&);
 // How many times the catcher manager lists the territory (C+0x308).
-uint32_t listings(const discovery::Sampler&,uint64_t base,uint64_t territory);
-void catcherKeep(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
-void catcherKept(const discovery::Sampler&,uint64_t base,const FarState&,const Log&);
+uint32_t listings(const discovery::Sampler&,mod::ImageBase base,uint64_t territory);
+void catcherKeep(const discovery::Sampler&,mod::ImageBase base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
+void catcherKept(const discovery::Sampler&,mod::ImageBase base,const FarState&,const Log&);
 // A whale or titan: refused before the request when the territory names no parameter resource (parameterGap; a titan
 // may go on when arenakeep still holds its P) or when the held P lost a reference it had in the arena. After the
 // request and before the game updates the new actor: a titan's or whale's actor+0xf0 must be set. A null one is set to
 // the held P when that is what the actor had in the arena and the territory names none now; otherwise the new actor is
 // released at once (0x22fbd10) and the fight refused, the territory left borrowed for catcherfar_drop. S 2 bypasses none.
-CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
+CatcherResult catcherFar(const discovery::Sampler&,mod::ImageBase base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
 // The kept references of one catcher type given back (AnyType: all, as catcherfar_drop 1 does; a titan or whale trap's
 // cleanup gives back its own type only, bosstrap.h); a kept territory that is no longer the kept object is forgotten and
 // left alone. Kept still (and counted in `held`): a territory a far fight borrows, and one whose parameter C+0xc0 names
 // (multiboss::firstData: the first fight's data stays until every fight record is gone). The number given back.
 // A ghostkeep copy: freed (freeCopy) instead of released, once no far fight borrows it and nothing lists it; its source
 // stays kept while the copy is.
-size_t giveBack(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,uint8_t type,const Log&,size_t* held=nullptr);
+size_t giveBack(const discovery::Sampler&,mod::ImageBase base,FarState&,const FarApi&,uint8_t type,const Log&,size_t* held=nullptr);
 // False when refused (a fight still runs on the borrowed territory; keyed: the rules above).
-bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
+bool catcherFarDrop(const discovery::Sampler&,mod::ImageBase base,const Command&,const FarApi&,FarState&,const Log&);
 
 // ---- Mission scene facts (scenefact) ----
 // Build 13300582. DSMissionSceneResource (vtable 0x3ebe9e8): Scene (LargeSceneUUIDRef) +0x20, SceneActivationFact +0x30,
@@ -641,7 +641,7 @@ constexpr uint64_t MissionSceneVtable=0x3ebe9e8,BooleanFactVtable=0x3bbaf58,Miss
 constexpr uint64_t FactContext=0x48887b0,FactGet=0x1afcc10,FactSet=0x1afd260;
 struct FactApi { std::function<bool(uint64_t)> get; std::function<void(uint64_t,bool)> set; };
 // False when refused (not a mission scene resource, or its activation fact is not a BooleanFact).
-bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const FactApi&,const Log&);
+bool sceneFact(const discovery::Sampler&,mod::ImageBase base,const Command&,const FactApi&,const Log&);
 
 // ---- The mission start check (missioncheck) ----
 // Build 13300582, 0x33b0bc0(S, id, flag) read instruction by instruction: rec = 0x333b210(S+0xa8, id, 0xff) (none: no);
@@ -658,10 +658,10 @@ struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool
     std::function<int()> replayRuns; };          // 0x33acd40(S, 12): 1 while a boss replay runs, -1 unread
 constexpr uint64_t MissionReset=0x3348020,MissionStartCall=0x33b80a0,MissionFact=0x33acd40;
 // missionstart: true when the start was asked (the game's check said yes and the record was reset).
-bool missionStart(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
+bool missionStart(const discovery::Sampler&,mod::ImageBase base,const Command&,const MissionApi&,const Log&);
 struct MissionVerdict { bool found=false,kindGated=false,allowed=false,version=false,busy=false,canStart=false; int kind=-1; uint16_t versionValue=0; };
 // The pieces read and the game's own answer, all logged; nothing starts a mission.
-MissionVerdict missionCheck(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
+MissionVerdict missionCheck(const discovery::Sampler&,mod::ImageBase base,const Command&,const MissionApi&,const Log&);
 
 // ---- MULE reinforcements ----
 // The game's id list (Array<u32>): the request appends to it without a check, so it is always a real one.
@@ -691,21 +691,21 @@ struct MuleApi {
     Poke poke;                                                     // the reinforcement lists
 };
 // mulereinforce: the ids it made (empty when refused). `porter` is where to look for a path without X Y Z.
-std::vector<uint32_t> muleReinforce(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,const std::optional<Vec3>& porter,const Log&);
+std::vector<uint32_t> muleReinforce(const discovery::Sampler&,mod::ImageBase base,const Command&,const MuleApi&,const std::optional<Vec3>& porter,const Log&);
 // Where an id lies in the reinforcement list, or -1.
-int32_t listed(const discovery::Sampler&,uint64_t base,uint32_t id);
+int32_t listed(const discovery::Sampler&,mod::ImageBase base,uint32_t id);
 // The map slot of an id (the game's probe: hash = crc32c(0, id) | 0x80000000, linear from hash & (capacity - 1)), or -1.
 uint32_t mapHash(uint32_t id);
 int32_t mapSlot(const discovery::Sampler&,uint64_t map,uint64_t entrySize,uint32_t id);
 // mulerelease: the ids still the game's after it (those not released).
-std::vector<uint32_t> muleRelease(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,const std::vector<uint32_t>& ids,const Log&);
+std::vector<uint32_t> muleRelease(const discovery::Sampler&,mod::ImageBase base,const Command&,const MuleApi&,const std::vector<uint32_t>& ids,const Log&);
 
 // ---- Human inventory and owned warrior experiments ----
 // Reads the reflected getter (lea rax,[rip+type]; ret), without executing an untrusted virtual method.
-uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
+uint64_t reflectedType(const discovery::Sampler&,mod::ImageBase base,uint64_t object);
 struct WarriorOwned;
 // owned: warriorat's ledger, to mark its actors (may be null).
-void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
+void humanInventory(const discovery::Sampler&,mod::ImageBase base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
 struct WarriorOwned { uint32_t id=game::GameActor::NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{};bool privateUnit=false;uint32_t serial=0; };
 // Build 13300582, read in the pinned executable (game_offsets.md "Warriors in the open world").
 // The MULE unit resource owns a reference on +0x60 config, +0x68 unit config, +0x70 low-LOD data and +0x80 variation
@@ -777,11 +777,11 @@ constexpr uint8_t HiggsRifle=0x3c,HiggsKnife=0x4e;
 const char* weaponName(uint8_t id);   // EDSWeaponId, from the executable's reflection data
 struct WeaponTables { bool read=false; std::string why; uint64_t system=0;
     std::vector<std::pair<uint16_t,uint64_t>> weapons,magazines,projectiles,parts,attacks; };
-WeaponTables weaponTables(const discovery::Sampler&,uint64_t base);
+WeaponTables weaponTables(const discovery::Sampler&,mod::ImageBase base);
 // Why the weapon id has no valid, complete parameter in these tables; empty when it has one.
 std::string weaponIncomplete(const discovery::Sampler&,const WeaponTables&,uint8_t id);
 // The first of the ids without a valid, complete parameter, as text; empty when each has one.
-std::string weaponsMissing(const discovery::Sampler&,uint64_t base,const std::vector<uint8_t>& ids);
+std::string weaponsMissing(const discovery::Sampler&,mod::ImageBase base,const std::vector<uint8_t>& ids);
 // A weapon or projectile parameter held at a keep; registered: the restore put it into the system's table.
 struct KeptWeapon { uint64_t object=0; uint16_t id=0; bool projectile=false,registered=false; };
 // The weapon entity (crash of 2026-11-24, game_offsets.md "The weapon entity a MULE weapon component needs"). The
@@ -826,7 +826,7 @@ struct KeptWarrior { uint64_t resource=0,resourceVtable=0,body=0,manager=0;   //
 // chosen: forced to one of DefaultWorldWeapons because the unit's own had no usable parameter.
 struct WarriorNeeds { std::vector<uint8_t> config,table,want; bool configRead=false,tableRead=false,set=false,forced=false,zero=false,chosen=false;
     std::map<uint8_t,std::string> bad; std::vector<std::string> missing; };
-WarriorNeeds warriorNeeds(const discovery::Sampler&,uint64_t base,uint64_t config,const KeptWarrior* kept,int weapon=-1);
+WarriorNeeds warriorNeeds(const discovery::Sampler&,mod::ImageBase base,uint64_t config,const KeptWarrior* kept,int weapon=-1);
 // One line: the ids of the config now and at the keep, the table's size, and what is missing.
 std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const WarriorNeeds&);
 struct WarriorState {
@@ -849,40 +849,40 @@ struct WarriorApi {
 };
 // Why the weapon entity of this id cannot be made (0x291af40) for a MULE weapon component, which reads it untested;
 // empty when it can, and for id 0 (no equip). kept: to tell a parameter the restore registered from the game's own.
-std::string weaponEntityBad(const discovery::Sampler&,uint64_t base,const WeaponTables&,const KeptWarrior* kept,uint8_t id);
+std::string weaponEntityBad(const discovery::Sampler&,mod::ImageBase base,const WeaponTables&,const KeptWarrior* kept,uint8_t id);
 // Shared by the warrior and the Higgs commands (tag: the command's name in the log).
 // Keep: one reference on the weapon parameter of each id, on what it references (and on what its entity resources
 // reference), and on the projectile parameters of its magazines; every reference slot recorded. Never a refusal.
-void weaponsKeep(const discovery::Sampler&,uint64_t base,KeptWarrior&,const std::vector<uint8_t>& ids,const WarriorApi&,const Log&,const std::string& tag);
+void weaponsKeep(const discovery::Sampler&,mod::ImageBase base,KeptWarrior&,const std::vector<uint8_t>& ids,const WarriorApi&,const Log&,const std::string& tag);
 // Restore: recorded references that read null are set again; a held parameter whose id the table lacks is
 // registered with the game's own handler when it is complete. entity false: the entity resources (+0x80, +0xf0) of
 // a parameter registered here stay null or are taken out, so the game makes no weapon entity from an unloaded
 // resource. Returns why nothing could be registered; empty otherwise.
-std::string weaponsRestore(const discovery::Sampler&,uint64_t base,KeptWarrior&,const WarriorApi&,WeaponEntity entity,const Log&,const std::string& tag);
+std::string weaponsRestore(const discovery::Sampler&,mod::ImageBase base,KeptWarrior&,const WarriorApi&,WeaponEntity entity,const Log&,const std::string& tag);
 // Drop: exactly the parameters the restore registered are unregistered with the game's own handler, the references
 // it set are nulled and given back, those it took out are put back. Returns why the holds must stay; empty otherwise.
-std::string weaponsDrop(const discovery::Sampler&,uint64_t base,KeptWarrior&,const WarriorApi&,const Log&,const std::string& tag);
+std::string weaponsDrop(const discovery::Sampler&,mod::ImageBase base,KeptWarrior&,const WarriorApi&,const Log&,const std::string& tag);
 // Read only: the tables, each id's parameter (registered by the restore / by the game / missing, complete or not,
 // its entity resource, its null references).
 // entity: the reader needs a weapon entity (soldiers), so the usable ids are those whose entity can be made.
-void weaponsReport(const discovery::Sampler&,uint64_t base,const KeptWarrior&,const std::vector<uint8_t>& ids,const Log&,const std::string& tag,bool entity=false);
+void weaponsReport(const discovery::Sampler&,mod::ImageBase base,const KeptWarrior&,const std::vector<uint8_t>& ids,const Log&,const std::string& tag,bool entity=false);
 // 0 no link (nothing to stream), 1 linked and not loaded, 2 loaded: the reads of 0x1de1350 and 0x1dde990 on R+0x38.
 int bodyStream(const discovery::Sampler&,uint64_t resource);
 // Preflight is repeated at the native boundary; explicit resource, config and variation are forwarded together.
-std::vector<uint32_t> requestWarriors(const discovery::Sampler&,uint64_t base,ReinforceFn,FreeFn,uint64_t path,uint32_t n,uint64_t resource);
-void warriorAt(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,WarriorState&,const Log&);
-void warriorRelease(const discovery::Sampler&,uint64_t base,const MuleApi&,WarriorState&,const Log&);
+std::vector<uint32_t> requestWarriors(const discovery::Sampler&,mod::ImageBase base,ReinforceFn,FreeFn,uint64_t path,uint32_t n,uint64_t resource);
+void warriorAt(const discovery::Sampler&,mod::ImageBase base,const Command&,const MuleApi&,WarriorState&,const Log&);
+void warriorRelease(const discovery::Sampler&,mod::ImageBase base,const MuleApi&,WarriorState&,const Log&);
 // Empty when the kept resource and every held object are still the objects kept and every recorded reference of the
 // resource names its object. A reference that reads null with its object still held is reported as restorable.
-std::string warriorIntact(const discovery::Sampler&,uint64_t base,const KeptWarrior&);
+std::string warriorIntact(const discovery::Sampler&,mod::ImageBase base,const KeptWarrior&);
 // The same without the references: only whether the resource and the held objects are still those objects.
-std::string warriorSame(const discovery::Sampler&,uint64_t base,const KeptWarrior&);
-void warriorKeep(const discovery::Sampler&,uint64_t base,const Command&,WarriorState&,const WarriorApi&,const Log&);
-void warriorKeptRead(const discovery::Sampler&,uint64_t base,const WarriorState&,const Log&);
+std::string warriorSame(const discovery::Sampler&,mod::ImageBase base,const KeptWarrior&);
+void warriorKeep(const discovery::Sampler&,mod::ImageBase base,const Command&,WarriorState&,const WarriorApi&,const Log&);
+void warriorKeptRead(const discovery::Sampler&,mod::ImageBase base,const WarriorState&,const Log&);
 // The caller requires roomexit::restoreGate (settled open world, no replay).
-void warriorRestore(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
-void warriorDrop(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
-void warriorBody(const discovery::Sampler&,uint64_t base,const MuleApi&,const WarriorApi&,WarriorState&,const Log&);
+void warriorRestore(const discovery::Sampler&,mod::ImageBase base,WarriorState&,const WarriorApi&,const Log&);
+void warriorDrop(const discovery::Sampler&,mod::ImageBase base,WarriorState&,const WarriorApi&,const Log&);
+void warriorBody(const discovery::Sampler&,mod::ImageBase base,const MuleApi&,const WarriorApi&,WarriorState&,const Log&);
 
 // ---- Higgs: bounded lab experiment; no jobs or group encounter ----
 // All guards are supplied at the command boundary as well as checked by the functions that mutate memory.
@@ -930,24 +930,24 @@ struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
 // live byte (vt[+0xf0] 0x22fc940), +0x88 the OriginalUUID the actor's deinit erases from a set (it must be its own).
 constexpr uint64_t LocatorActorId=0x7c,LocatorLive=0x78,LocatorOriginal=0x88,LocatorPlace=0x20,HiggsLocatorConfigSlot=0xb0;
 // Read only: each owned Higgs now (lookup, live, LOD, body, life, phase, pending phase, place, its locator's bookkeeping).
-std::string higgsWatch(const discovery::Sampler&,uint64_t base,const HiggsState&);
+std::string higgsWatch(const discovery::Sampler&,mod::ImageBase base,const HiggsState&);
 // Live sc4 (2026-11-25): a Higgs made at z 151 fell through the world (z -320, -1747, -4149 in 40 s); the game then
 // unlinked his body (its actor id +0x314 became 0x1fffff) while his actor's update (0x2ff0010) still sent it its place,
 // and a body component (0x2fd8990) read the null actor of that id: an access violation. An owned Higgs more than
 // HiggsFallM below where he was first seen is released (the game's own release, verified) while still live; the
 // returned text is the log ("" when nothing fell).
 constexpr double HiggsFallM=50;
-std::string higgsFallGuard(const discovery::Sampler&,uint64_t base,HiggsState&,const HiggsApi&);
+std::string higgsFallGuard(const discovery::Sampler&,mod::ImageBase base,HiggsState&,const HiggsApi&);
 // Each owned Higgs already gone (released, or by the game) whose private unit waited for his body to be given back:
 // the unit unlisted and its cloned resource released now when it can be (higgsrelease leaves it owned until then).
 // Run every tick with the body sweep; the rows say what was finished or why not.
-std::string higgsUnitSweep(const discovery::Sampler&,uint64_t base,HiggsState&,const HiggsApi&);
+std::string higgsUnitSweep(const discovery::Sampler&,mod::ImageBase base,HiggsState&,const HiggsApi&);
 bool higgsCommand(Verb);
 std::string higgsGate(const HiggsContext&,Verb);
-void higgsInventory(const discovery::Sampler&,uint64_t,const MuleApi&,const MissionApi&,const Log&);
-void higgsRun(const discovery::Sampler&,uint64_t,const Command&,const HiggsContext&,HiggsState&,const HiggsApi&,const Log&);
+void higgsInventory(const discovery::Sampler&,mod::ImageBase,const MuleApi&,const MissionApi&,const Log&);
+void higgsRun(const discovery::Sampler&,mod::ImageBase,const Command&,const HiggsContext&,HiggsState&,const HiggsApi&,const Log&);
 // Public for fake-memory pin tests; every Higgs native adapter calls it before returning a callable native.
-bool higgsPins(const discovery::Sampler&,uint64_t);
+bool higgsPins(const discovery::Sampler&,mod::ImageBase);
 HiggsApi nativeHiggs(discovery::Sampler&);
 
 // ---- Natives (Windows; they throw when the game's code differs from the pinned image, and elsewhere) ----

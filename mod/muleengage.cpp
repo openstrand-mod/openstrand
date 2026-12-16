@@ -1,4 +1,5 @@
 #include "muleengage.h"
+#include "image.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -40,7 +41,7 @@ State stateOf(const Fields& f){
     if(f.phase&&*f.phase>=PhasePreCaution&&*f.phase<=PhaseEvasion)return State::Suspicious;
     if(on(f.postureAlert))return State::Suspicious;
     return State::Calm;}
-Notice buildNotice(Kind kind,const Vec3& place,uint64_t base){
+Notice buildNotice(Kind kind,const Vec3& place,mod::ImageBase base){
     Notice n{};
     put<uint64_t>(n,0x00,base+NoticeVtable);
     put<uint64_t>(n,0x10,~uint64_t(0));
@@ -209,7 +210,7 @@ Api bind(const discovery::Sampler& s,const Calls& calls){
         (void)create;
 #endif
         return n;};
-    Api a;const uint64_t base=s.base;const Calls c=calls;
+    Api a;const mod::ImageBase base=s.base;const Calls c=calls;
     a.inject=[store,base,c](uint64_t ai,const Vec3& place)->std::string{
         if(!finite(place))return "place not finite";
         const uint64_t n=store(ai);if(!n)return "the AI has no notice store of the pinned class";
@@ -231,7 +232,7 @@ Api native(const discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("the AI notice calls need Windows");
 #else
-    const uint64_t b=s.base;Calls c;
+    const mod::ImageBase b=s.base;Calls c;
     c.add=[b](uint64_t n,const uint8_t* notice){reinterpret_cast<void*(*)(uint64_t,const uint8_t*)>(b+AddNotice)(n,notice);};
     c.remove=[b](uint64_t n,uint64_t kind){reinterpret_cast<void(*)(uint64_t,uint64_t,const double*,const float*,int,const int*)>(b+RemoveNotice)(n,kind,nullptr,nullptr,int(NoActor),nullptr);};
     c.writable=[](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};

@@ -167,7 +167,7 @@ constexpr double HookIdleSeconds=1,DumpFallbackSeconds=2;
 // The first bytes of every function the probe calls (-1: any byte, a rip displacement): its own and the player build's.
 const std::vector<Pin>& pins();
 // "" or the first pin whose bytes differ (or cannot be read).
-std::string checkPins(const discovery::Sampler&,uint64_t base);
+std::string checkPins(const discovery::Sampler&,mod::ImageBase base);
 
 // ---- The verb ----
 enum class Verb:uint8_t {State,Caption,Info,Timer,Guide,Tracker,Ds,Subtitle,Input,Hud,Pause,Dialog,PauseMenu,Lock,Bridge};
@@ -198,16 +198,16 @@ constexpr size_t GroupAt=0x00,ItemAt=0x60,TextAt=0xa0,ArrayAt=0xd8,BytesAt=0xe0;
 struct GuideSpec {uint32_t function=0xf3,style=1;float seconds=10;std::string text;};
 // The block's bytes for a block at address `at` (16-aligned) of an image at `base`; empty when the text is longer than
 // 0xffff bytes.
-std::vector<uint8_t> guideImage(uint64_t at,uint64_t base,const GuideSpec&);
+std::vector<uint8_t> guideImage(uint64_t at,mod::ImageBase base,const GuideSpec&);
 
 // ---- Readers ----
 // A UI string holder (the qword at `holder` points to {refcount, hash, length, ..., UTF-16 from +0x10}).
 std::optional<std::u16string> uiString(const discovery::Sampler&,uint64_t holder);
 // Player 0's HUD canvas (view +0x610), and its logic whose vtable is image+vtable; why says what stopped it.
-std::optional<uint64_t> canvas(const discovery::Sampler&,uint64_t base,std::string& why);
-std::optional<uint64_t> hudLogic(const discovery::Sampler&,uint64_t base,uint64_t vtable,std::string& why);
+std::optional<uint64_t> canvas(const discovery::Sampler&,mod::ImageBase base,std::string& why);
+std::optional<uint64_t> hudLogic(const discovery::Sampler&,mod::ImageBase base,uint64_t vtable,std::string& why);
 struct TrackerLine {std::string where;uint64_t element=0;std::string text;};   // text: "(not HUDText)" / "(unreadable)" when so
-std::vector<TrackerLine> trackerLines(const discovery::Sampler&,uint64_t base,uint64_t logic,int32_t& state);
+std::vector<TrackerLine> trackerLines(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,int32_t& state);
 // The element address of to-do J of mission I (text, or its background).
 uint64_t todoElement(uint64_t logic,uint32_t mission,uint32_t todo,bool background);
 // Is entry e in any of T's three lists?
@@ -222,7 +222,7 @@ std::array<uint32_t,InputWords> lockMask(bool all);
 // What the controller has in effect: `bitsA=N intA=0x.. bitsB=N intB=0x..`.
 std::string lockEffect(const discovery::Sampler&,uint64_t pc);
 // The pause readings as one line's items.
-std::string pauseState(const discovery::Sampler&,uint64_t base);
+std::string pauseState(const discovery::Sampler&,mod::ImageBase base);
 // The function bits that went on and off between two snapshots.
 struct BitChange {std::vector<uint32_t> on,off;};
 BitChange diffBits(const std::array<uint32_t,InputWords>& a,const std::array<uint32_t,InputWords>& b);
@@ -230,18 +230,18 @@ BitChange diffBits(const std::array<uint32_t,InputWords>& a,const std::array<uin
 // ---- G: the HUD canvas ----
 // Element tree of both draw-root layers as log lines (`UIPROBE hud tree ...`, one `UIPROBE hud el ...` each, then
 // `UIPROBE hud tree end ...`); `from` names who read it. A cycle or a repeated element is listed once.
-std::vector<std::string> hudTree(const discovery::Sampler&,uint64_t base,uint64_t H,size_t max,const char* from);
+std::vector<std::string> hudTree(const discovery::Sampler&,mod::ImageBase base,uint64_t H,size_t max,const char* from);
 // The writes that make a constructed HUDTextResource the probe's text box (after the constructor, before the factory):
 // the reference count, centre-top anchor, position, size, white, the font size, word wrap, centred.
 std::vector<Write> textResourceWrites(int32_t fontSize);
 // The fields of one element that decide whether it is drawn, as {key, value} in a fixed order (HUDText: its text ones too).
 using Fields=std::vector<std::pair<std::string,std::string>>;
-Fields elementFields(const discovery::Sampler&,uint64_t base,uint64_t H,uint64_t el);
+Fields elementFields(const discovery::Sampler&,mod::ImageBase base,uint64_t H,uint64_t el);
 // `UIPROBE hud fields diff KEY a=.. b=..` for every key whose values differ.
 std::vector<std::string> fieldDiff(const char* a,const Fields&,const char* b,const Fields&);
 // The first HUDText of the tree (layer 0, then 1) that is drawn now (visible, ancestors visible, alpha, fade and opacity
 // above 0, text not empty) and not in skip; 0: none.
-uint64_t drawnText(const discovery::Sampler&,uint64_t base,uint64_t H,const std::vector<uint64_t>& skip);
+uint64_t drawnText(const discovery::Sampler&,mod::ImageBase base,uint64_t H,const std::vector<uint64_t>& skip);
 // Index of el among parent's children (-1: not there).
 int childIndex(const discovery::Sampler&,uint64_t parent,uint64_t el);
 // The byte writes of a field tweak (vis anc dirty alpha fade opacity snap units; empty for pos size show and unknown keys).
@@ -330,17 +330,17 @@ public:
     std::vector<std::string> run(const struct Command&,const struct Frame&);
     std::vector<std::string> poll(const struct Frame&);
     // Inside the info log's pre-update: logic is the DSUIInfoLogHUDLogic, now in seconds (any steady clock), thread the id.
-    void hook(const discovery::Sampler&,uint64_t base,uint64_t logic,double now,uint32_t thread);
+    void hook(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,double now,uint32_t thread);
     bool active() const;
     uint64_t element() const;
     uint64_t clone() const;
     uint64_t made() const;
 private:
-    void hookLocked(const discovery::Sampler&,uint64_t base,uint64_t logic,double now,uint32_t thread);
-    void ownLocked(const discovery::Sampler&,uint64_t base,uint64_t logic,double now);
-    void cloneLocked(const discovery::Sampler&,uint64_t base,uint64_t logic);
-    void tweakLocked(const discovery::Sampler&,uint64_t base);
-    uint64_t stockLocked(const discovery::Sampler&,uint64_t base,uint64_t logic,const char* verb);
+    void hookLocked(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,double now,uint32_t thread);
+    void ownLocked(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,double now);
+    void cloneLocked(const discovery::Sampler&,mod::ImageBase base,uint64_t logic);
+    void tweakLocked(const discovery::Sampler&,mod::ImageBase base);
+    uint64_t stockLocked(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,const char* verb);
     mutable std::mutex m_;const Native* n_=nullptr;bool hooked_=false;
     // Asked (game thread).
     bool wantShown_=false;int wantLayer_=0;std::u16string wantText_;double countSeconds_=0;size_t dumpMax_=0;double dumpAsked_=0;
@@ -355,7 +355,7 @@ private:
 };
 
 struct Frame {
-    const discovery::Sampler* s=nullptr;uint64_t base=0,world=0;bool inWorld=false;double now=0;   // seconds
+    const discovery::Sampler* s=nullptr;mod::ImageBase base={};uint64_t world=0;bool inWorld=false;double now=0;   // seconds
     std::optional<uint8_t> device;   // EDSInputDeviceType of the porter's input source, when read
     std::optional<std::array<double,3>> position;   // the porter's
 };

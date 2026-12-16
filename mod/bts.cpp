@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "bts.h"
 #include "enemy_key.h"
 #include "census.h"
@@ -25,7 +26,7 @@ std::vector<Gazer> readGazers(const census::Census& c,bool dynamicToo){
     }
     return out;
 }
-std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base,bool dynamicToo){
+std::vector<Gazer> readGazers(const discovery::Sampler& s,mod::ImageBase base,bool dynamicToo){
     static census::LocatorUuids uuids;return readGazers(census::Census::take(s,base,&uuids),dynamicToo);
 }
 std::vector<uint64_t> GazerSync::observe(const std::vector<Gazer>& gazers){
@@ -153,7 +154,7 @@ std::vector<GazerHp::Write> GazerHp::apply(const std::vector<Gazer>& gazers,uint
     }
     return out;
 }
-Fights readFights(const discovery::Sampler& s,uint64_t base){
+Fights readFights(const discovery::Sampler& s,mod::ImageBase base){
     Fights f;uint64_t manager=0,records=0;int32_t n=0;
     if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||!s.read(manager+game::DSCatcherManager::Records,&records,8)||!s.read(manager+game::DSCatcherManager::ClearedCount,&f.cleared,4))return f;
     if(n<0||n>64||f.cleared<0||f.cleared>100000)return f;
@@ -165,7 +166,7 @@ uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t
     h=common::fnv1a64Bytes(&type,1,h);h^=h>>44;
     return (h&((uint64_t(1)<<44)-1))<<8|nth;
 }
-std::vector<Catcher> readCatchers(const discovery::Sampler& s,uint64_t base){
+std::vector<Catcher> readCatchers(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Catcher> out;uint64_t manager=0,records=0;int32_t n=0;
     if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||!s.read(manager+game::DSCatcherManager::Records,&records,8)||!records||n<=0||n>64)return out;
     for(int32_t i=0;i<n;++i){

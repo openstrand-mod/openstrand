@@ -1,4 +1,5 @@
 #include "signals.h"
+#include "image.h"
 #include "codepins.h"
 #include "gamelayout.h"
 #include <cmath>

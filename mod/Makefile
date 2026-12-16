@@ -16,7 +16,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread
 ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
 endif
-WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
+WINFLAGS = $(FLAGS) -DMOD_IMAGE_STRICT -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # spawners.cpp in parts (spawners_internal.h): the player part, and the lab-only verbs (spawners_lab.cpp) only in lab builds.
 SPAWNERS_PLAYER = spawners.cpp spawners_mule.cpp spawners_human.cpp spawners_higgs.cpp spawners_native.cpp
 SPAWNERS_PARTS = $(SPAWNERS_PLAYER) spawners_lab.cpp
@@ -396,7 +396,7 @@ build/mod.dll: $(SRC) $(HEADERS) | build
 # The reloadable feature module (modfeat.cpp; docs/design/hot-reload.md): lab only, never in the release archive
 # (tools/release.sh packs mod.dll by name). MODFEAT_BUILD=TEXT names the build in its `FEAT ... build TEXT` lines.
 MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
-MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
+MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -DMOD_IMAGE_STRICT -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
 MODFEAT_SRC = modfeat.cpp areachange.cpp devact.cpp actorcensus.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
 MODFEAT_HEADERS = areachange.h devact.h actorcensus.h codepins.h census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h spawners_internal.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
@@ -752,6 +752,17 @@ else
 endif
 .PHONY: safecopy-test
 test: safecopy-test
+# The image of a mapped build (image.h, builds.h; docs/design/epic.md): the run map, the known builds, moved rel32s in
+# code pins, the game-thread stack and the proxy's host table.
+IMAGE_SRC = image_test.cpp discovery.cpp
+IMAGE_MUTANTS = IMAGE_NO_MAP IMAGE_NO_RANGE_END IMAGE_INVERSE_IDENTITY IMAGE_LOADED_NO_MAP BUILDS_ANY CODEPINS_ANY_DISPLACEMENT DISPATCH_HOST_STEAM_ONLY
+build/image-test: $(IMAGE_SRC) image.h builds.h buildmap_epic.h codepins.h game_thread.h discovery.h | build
+	$(CXX) $(FLAGS) $(IMAGE_SRC) -o $@
+image-test: build/image-test
+	./build/image-test
+	python3 -B mutants.py --sources "$(IMAGE_SRC)" --prefix build/mutant-image- $(IMAGE_MUTANTS) && echo KILLED $(words $(IMAGE_MUTANTS)) image mutants
+.PHONY: image-test
+test: image-test
 # Pinned code addresses checked by their bytes (codepins.h) over fake memory.
 CODEPINS_SRC = codepins_test.cpp discovery.cpp
 CODEPINS_MUTANTS = CODEPINS_IGNORE_BYTES CODEPINS_EVERY_CALL

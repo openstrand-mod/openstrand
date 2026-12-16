@@ -231,11 +231,11 @@ inline int any(const std::string& expr,const State* s){
 inline bool validExpression(const std::string& expr){return detail::any(expr,nullptr)>=0;}
 inline bool matches(const State& s,const std::string& expr){return detail::any(expr,&s)==1;}
 // Every read is guarded: an object whose vtable is not the pinned one leaves its part unknown.
-State read(const discovery::Sampler&,uint64_t base,bool inWorld,bool focus=false);
+State read(const discovery::Sampler&,mod::ImageBase base,bool inWorld,bool focus=false);
 // The menu's objects, as text rows (addresses, vtables as image offsets, the first bytes of the page manager and the
 // layer manager; each focus path by element name with the first four tags' bytes; the open dialog; the device menu's
 // sub-page bytes). Read-only.
-std::vector<std::string> dump(const discovery::Sampler&,uint64_t base,bool inWorld=false);
+std::vector<std::string> dump(const discovery::Sampler&,mod::ImageBase base,bool inWorld=false);
 // A line when the description changed, at most one look every Every ms (unless forced).
 class Watch {
 public:

@@ -1,4 +1,5 @@
 #include "humanload.h"
+#include "image.h"
 #include "arenaload.h"
 #include "bodypool.h"
 #include "codepins.h"
@@ -1055,7 +1056,7 @@ codepins::Once TypeFactoryChecked;
 ActorApi nativeActors(discovery::Sampler& s,Family f){
     ActorApi a;
 #ifdef _WIN32
-    const uint64_t b=s.base;
+    const mod::ImageBase b=s.base;
     auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
     static const codepins::Table pinned={
         {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
@@ -1247,7 +1248,7 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
 CliffApi nativeCliff(discovery::Sampler& s){
     CliffApi a;
 #ifdef _WIN32
-    const uint64_t b=s.base;
+    const mod::ImageBase b=s.base;
     auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
     static const codepins::Table pinned={
         {"Cliff initializer",CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48}},
@@ -1298,7 +1299,7 @@ CliffApi nativeCliff(discovery::Sampler& s){
 Api native(discovery::Sampler& s){
     Api api;
 #ifdef _WIN32
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     // Mod-owned and never freed: a fresh handle cell and Location String per file per load. The engine copies the
     // String into its entry with one more reference on this text (0x190adf0), so the text must outlive any entry;
     // the count starts high enough that the engine's releases never free it.

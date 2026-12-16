@@ -1,4 +1,5 @@
 #include "storyfacts.h"
+#include "image.h"
 #include "../common/hash.h"
 #include "../data/story/native/story_catalogue.hpp"
 #include "../world/storyfacts.h"
@@ -650,7 +651,7 @@ const codepins::Table& pins(){
         return x;}();
     return t;
 }
-StandIn standIn(uint64_t imageBase,const Info& f){
+StandIn standIn(mod::ImageBase imageBase,const Info& f){
     StandIn o{};
     auto q=[&](size_t at,uint64_t v){std::memcpy(o.data()+at,&v,8);};
     q(0,imageBase+cutfollow::BoolFactVtable);std::memcpy(o.data()+cutfollow::FactGuid,f.guid.data(),16);
@@ -670,7 +671,7 @@ Api nativeApi(const discovery::Sampler& s){
     (void)s;throw std::runtime_error("the story fact mirror needs the game (Windows)");
 #else
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    const uint64_t B=s.base;Api a;
+    const mod::ImageBase B=s.base;Api a;
     auto db=[B]()->uint64_t{return *reinterpret_cast<uint64_t*>(B+cutfollow::FactDatabase);};
     a.getBool=[B,db](uint64_t fact){const uint64_t d=db();if(!d||!fact)return -1;return reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+cutfollow::BoolGet)(d,B+cutfollow::FactContext,fact)?1:0;};
     a.setBool=[B,db](uint64_t fact,bool v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+cutfollow::BoolSet)(d,B+cutfollow::FactContext,fact,v?1:0);return true;};
@@ -691,7 +692,7 @@ bool Resolver::valid(int idx,uint64_t fact) const{
 }
 Resolver::MapSource Resolver::readMaps() const{
     MapSource m;
-    const uint64_t base=s_->base;
+    const mod::ImageBase base=s_->base;
     uint64_t db=0;
     if(!s_->read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return m;
     m.database=true;
@@ -737,7 +738,7 @@ int readBoolFact(const discovery::Sampler& s,const uint8_t guid16[16],int absent
 #endif
     };
     if(!guid16)return unreadable();
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     uint64_t db=0;
     if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return unreadable();
     uint64_t contexts=0;uint32_t cap=0;

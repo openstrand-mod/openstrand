@@ -1,4 +1,5 @@
 #include "groupsupply.h"
+#include "image.h"
 #include "gamelayout.h"
 #include "groupevents.h"
 #include "own_strand.h"
@@ -172,7 +173,7 @@ bool fields(const discovery::Sampler& s,uint64_t object,Structure& x){
     if(!sane(x.own)||!sane(x.net)||!sane(x.repair)||level>16||top>16||!std::isfinite(dur))return false;
     x.object=object;x.level=level;x.top=top;x.durability=dur;x.type=type;return true;
 }
-std::vector<Structure> read(const discovery::Sampler& s,uint64_t base,uint64_t imageSize){
+std::vector<Structure> read(const discovery::Sampler& s,mod::ImageBase base,uint64_t imageSize){
     std::vector<Structure> out;
     for(auto& o:own_strand::readStructures(s,base,imageSize)){
         if(o.online.empty()||(o.record.state!=1&&o.record.state!=2))continue;

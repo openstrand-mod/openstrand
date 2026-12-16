@@ -1,4 +1,5 @@
 #include "orderhide.h"
+#include "image.h"
 #include "../world/orderflags.h"
 #include <algorithm>
 #include <cstring>

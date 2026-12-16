@@ -1,4 +1,5 @@
 #include "testmode.h"
+#include "image.h"
 #include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
@@ -88,7 +89,7 @@ const char* refusal(const Gate& g){
 #endif
     return "";
 }
-uint64_t infoBlock(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+uint64_t infoBlock(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     if(!entity)return 0;
     (void)base;const auto local=localplayer::resolve(s);
     const uint64_t player=local.record,owner=local.entity;
@@ -98,7 +99,7 @@ uint64_t infoBlock(const discovery::Sampler& s,uint64_t base,uint64_t entity){
 #endif
     return player+game::PlayerGame::Info;
 }
-uint64_t statusComponent(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+uint64_t statusComponent(const discovery::Sampler& s,mod::ImageBase base,uint64_t entity){
     uint64_t status=0;
     return infoBlock(s,base,entity)&&s.read(entity+EntityStatus,&status,8)?status:0;
 }

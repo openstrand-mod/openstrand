@@ -13,7 +13,7 @@
 namespace mod::board {
 constexpr uint64_t WaitMs=10000;
 // No snapshot when the mission table cannot be read: a load must not look like all orders ended.
-std::optional<std::string> read(const discovery::Sampler&,uint64_t base);
+std::optional<std::string> read(const discovery::Sampler&,mod::ImageBase base);
 std::optional<std::string> read(const discovery::Sampler&,const orders::Table&);   // a table already read (orders::Snapshot)
 std::vector<std::string> lines(const std::string& response);
 class Changes {

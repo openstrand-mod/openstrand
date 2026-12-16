@@ -1,4 +1,5 @@
 #include "weather.h"
+#include "image.h"
 #include "codepins.h"
 #include <cmath>
 #include <stdexcept>

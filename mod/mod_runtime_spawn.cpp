@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "image.h"
 #include "runtime_spawners.h"
 #include "codepatch.h"
 
@@ -25,7 +26,7 @@ namespace mod_runtime {
             if(t==spawnerState->ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))spawnerState->ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
         for(auto& [key,t]:spawnerState->ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
     void Runtime::tickBossOptions(uint64_t now){
-        namespace ba=mod::bossapi;if(!sampler)return;const uint64_t B=sampler->base;
+        namespace ba=mod::bossapi;if(!sampler)return;const mod::ImageBase B=sampler->base;
         for(auto it=spawnerState->optStates.begin();it!=spawnerState->optStates.end();){const auto b=bosses.bosses().find(it->first);
             if(b==bosses.bosses().end()||b->second.state==ba::State::Gone||b->second.state==ba::State::Refused)it=spawnerState->optStates.erase(it);else ++it;}
         auto send=[B](uint64_t e,void* m){reinterpret_cast<void(*)(uint64_t,void*,int)>(B+ba::SendNotify)(e,m,0);};
@@ -136,7 +137,7 @@ namespace mod_runtime {
         const auto t=bt::titanEntity(*sampler,entity);
         if(t.gone){note(("SPAWN titan entity "+bt::hexText(entity)+" is out of the world already\n").c_str());return;}
         if(!t.refused.empty()){note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: "+t.refused+"\n").c_str());return;}
-        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const mod::ImageBase B=sampler->base;
         sampler->read(B+lv::RemoveEntity,got.data(),16);sampler->read(B+lv::WorldSlot,&world,8);
         if(world&&sampler->read(world,&vtable,8)&&vtable)sampler->read(vtable+lv::WorldRemove,&remove,8);
         if(const auto no=bt::removalPins(B,got,world,vtable,remove);!no.empty()){
@@ -152,7 +153,7 @@ namespace mod_runtime {
         const auto t=bt::bodyEntity(*sampler,entity);
         if(t.gone)return;
         if(!t.refused.empty()){note(("SPAWN catcher body "+bt::hexText(entity)+" left to the game: "+t.refused+"\n").c_str());return;}
-        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const mod::ImageBase B=sampler->base;
         sampler->read(B+lv::RemoveEntity,got.data(),16);sampler->read(B+lv::WorldSlot,&world,8);
         if(world&&sampler->read(world,&vtable,8)&&vtable)sampler->read(vtable+lv::WorldRemove,&remove,8);
         if(const auto no=bt::removalPins(B,got,world,vtable,remove);!no.empty()){note(("SPAWN catcher body "+bt::hexText(entity)+" left to the game: "+no+"\n").c_str());return;}
@@ -797,14 +798,14 @@ namespace mod_runtime {
                 uint64_t actor=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind));
                 if(actor&&!mod::moverclamp::catcherActor(*sampler,actor)){note(("BOSSAPI "+std::string(ba::name(it->second.kind))+" actor 0x"+[a=actor]{std::ostringstream h;h<<std::hex<<a;return h.str();}()+" is not of the catcher actor class: not held, not placed\n").c_str());actor=0;}
                 if(!mod::moverclamp::hold(f->entity,at[0],at[1],radius)||(actor&&!mod::moverclamp::hold(actor,at[0],at[1],radius))){why="the held table is full";return R::Refused;}
-                const uint64_t B=sampler->base;
+                const mod::ImageBase B=sampler->base;
                 const auto placed=ba::placeAt(*sampler,f->entity,at,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);});
                 if(actor){ba::Transform t{};if(sampler->readStrict(actor+mod::moverclamp::ActorPlace,t.position,24)&&sampler->readStrict(actor+mod::moverclamp::ActorBasis,t.basis,36)){
                     for(int i=0;i<3;++i)t.position[i]=at[size_t(i)];mod::moverclamp::setActor(actor,reinterpret_cast<const uint8_t*>(&t));}}
                 note(("BOSSAPI "+std::string(ba::name(it->second.kind))+(placed.empty()?" placed at its point":" not placed: "+placed)+(actor?", its actor too":", no actor found")
                       +", held within "+std::to_string(int(radius))+" m; the clamps have moved "+std::to_string(mod::moverclamp::clamped())+" position(s) so far\n").c_str());
                 return R::Ok;}}
-            const uint64_t B=sampler->base;
+            const mod::ImageBase B=sampler->base;
             why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
             // The mover clamp (whaleclamp.h): the override alone did not hold a whale that attacks (live wh4).
             {std::string w;const uint64_t W=ba::whaleComponent(*sampler,f->entity,w);
@@ -834,7 +835,7 @@ namespace mod_runtime {
             if(b.state!=ba::State::Fighting||!b.anchored||!b.entity||!ba::clampHeld(b.kind))continue;
             ba::Vec3 body{};if(!sampler->readStrict(b.entity+ba::EntityPosition,body.data(),24))continue;
             const auto to=ba::putBack(b.at,body,b.radius);if(!to)continue;
-            const uint64_t B=sampler->base;
+            const mod::ImageBase B=sampler->base;
             if(ba::placeAt(*sampler,b.entity,*to,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);}).empty())++spawnerState->putBacks;}
         if(spawnerState->putBacks!=spawnerState->putBacksSaid&&now>=spawnerState->putBackLogAt){spawnerState->putBackLogAt=now+10000;spawnerState->putBacksSaid=spawnerState->putBacks;
             note(("BOSSAPI held bodies put back on their circle "+std::to_string(spawnerState->putBacks)+" time(s) so far\n").c_str());}

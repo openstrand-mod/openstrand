@@ -1,4 +1,5 @@
 #include "shelfmove.h"
+#include "image.h"
 #include "codepatch.h"
 #include "gamelayout.h"
 #include <array>
@@ -109,7 +110,7 @@ namespace {
 struct State { Policy policy; };
 std::shared_ptr<const State> state=std::make_shared<State>();
 std::atomic<bool> hooked{false};std::atomic<uint64_t> nMoves{0},nTouched{0},nVetoed{0},nUnread{0},nBox[BoxCount];
-uint64_t image=0;discovery::Sampler* reader=nullptr;uint8_t* trampolinePiece=nullptr;
+mod::ImageBase image={};discovery::Sampler* reader=nullptr;uint8_t* trampolinePiece=nullptr;
 codepatch::Group entries("shelfmove");
 using MoveFn=uint64_t(*)(void*,void*,void*);
 constexpr size_t Stolen=15;     // three whole instructions of the entry

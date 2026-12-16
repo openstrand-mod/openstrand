@@ -1,4 +1,5 @@
 #include "unitcensus.h"
+#include "image.h"
 #include "../common/json.h"
 #include "census.h"
 #include <algorithm>

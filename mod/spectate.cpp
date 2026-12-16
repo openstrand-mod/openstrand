@@ -1,4 +1,5 @@
 #include "spectate.h"
+#include "image.h"
 #include "localplayer.h"
 #include "codepins.h"
 #include <algorithm>

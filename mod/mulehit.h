@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Native hits on a MULE (research/mule-hits.md): the game's own damage record, captured on a puppet's copy and replayed on
 // the authority's. Until now a hit on a puppet was found by polling its life and stamina (enemyhit.h detect) and the authority
 // lowered the pools by hand. The game builds a normalized 0x90-byte record for each hit (attack id, life and conscious
@@ -164,7 +165,7 @@ void allow(uint64_t entity,uint32_t ms);
 // Appends a native record to the awake copy's queue so the game's own update does the rest (game thread). actor: the copy's actor,
 // entity: its entity, body: the entity of the player's body in this game (0: none, the record's weak pointer stays empty),
 // jointCount: the skeleton's joints. False and why when the record or the copy does not read as expected.
-bool replay(uint64_t imageBase,uint64_t actor,uint64_t entity,uint64_t body,const MuleHit&,int jointCount,std::string& why);
-uint32_t porterId(uint64_t imageBase);   // the local porter's actor id, 0xffffffff when unreadable
+bool replay(mod::ImageBase imageBase,uint64_t actor,uint64_t entity,uint64_t body,const MuleHit&,int jointCount,std::string& why);
+uint32_t porterId(mod::ImageBase imageBase);   // the local porter's actor id, 0xffffffff when unreadable
 std::string describe(const Captured&);
 }

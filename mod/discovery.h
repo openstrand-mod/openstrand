@@ -1,5 +1,6 @@
 #pragma once
 #include "discovery_options.h"
+#include "image.h"
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -19,10 +20,10 @@ struct Signature { std::string name; uint64_t match; std::map<std::string,uint64
 class Sampler {
     Reader read_;
 public:
-    uint64_t base;
+    image::Base base;   // a pinned-build RVA is base+rva, never base.address()+rva (image.h)
     std::vector<Section> sections;
     std::vector<Signature> signatures;
-    Sampler(Reader r,uint64_t b):read_(r),base(b) {}
+    Sampler(Reader r,image::Base b):read_(r),base(b) {}
     bool read(uint64_t,void*,size_t) const;
     mutable uint64_t reads=0;   // read and readOnce calls (profiling; not synchronised)
     // One guarded copy, without the second read that rejects tearing: for bulk tables whose readers tolerate a record

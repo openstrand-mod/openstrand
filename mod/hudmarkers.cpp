@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "hudmarkers.h"
 #include "../common/hash.h"
 #include <algorithm>
@@ -160,7 +161,7 @@ constexpr uint64_t ListInLogic=0x1a3c0,IconsInLogic=0x1a358,FirstSlot=0x80,SlotS
 using SortFn=void(*)(void*);using AddFn=void(*)(void*,uint8_t,const float*,void*,uint64_t,uint8_t);
 using AssignFn=void(*)(void*,void*,uint8_t);using ShownFn=void*(*)(void*);using CameraFn=bool(*)(void*,void*);
 std::atomic<const Board*> board{nullptr},pings{nullptr},help{nullptr},cases{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
-AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;uint64_t imageBase=0;
+AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;mod::ImageBase imageBase={};
 constexpr uint64_t CameraGetter=0x3703ab0,MenuInLogic=0x18;
 std::atomic<bool> cameraWanted{false};std::array<Camera,8> cameras{};std::atomic<unsigned> cameraCurrent{0};std::atomic<bool> cameraRead{false};
 std::atomic<uint64_t> frames{0},added{0},kept{0},restyled{0},lastLogic{0};

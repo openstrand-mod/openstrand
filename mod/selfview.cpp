@@ -1,6 +1,7 @@
 // The self view (selfview.h). The rules are ours; the mechanism and the guard's thresholds follow Stranded Together
 // (TrollTaylor/stranded-together@781ee2a, docs/real-partner-body.md 8, 33, 34, 43, 54), used as a reference only.
 #include "selfview.h"
+#include "image.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>

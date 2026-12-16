@@ -89,7 +89,7 @@ public:
 struct Rec { uint32_t id=0;uint8_t type=0;bool active=false;std::array<uint8_t,16> territory{}; };
 Rec parseRecord(const uint8_t* record);   // the first game::CatcherRecord::Stride bytes at record; territory left zero
 // The fight records now; nullopt when the manager or its list cannot be read. Reads the territory UUIDs too.
-std::optional<std::vector<Rec>> readRecords(const discovery::Sampler&,uint64_t base);
+std::optional<std::vector<Rec>> readRecords(const discovery::Sampler&,mod::ImageBase base);
 
 // An edge. late: an end seen for a catcher the feed never saw spawn. defeated, annihilated: what the track saw before this
 // edge (a Gone after a Defeat says defeated).

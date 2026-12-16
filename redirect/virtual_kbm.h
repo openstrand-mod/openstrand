@@ -32,12 +32,12 @@ inline bool serves(uint64_t handle){
 #endif
 }
 // Only the keyboard update's own check, and only while the script holds something.
-inline bool answersForeground(bool holding,uint64_t callerRva){
+inline bool answersForeground(bool holding,uint64_t callerRva,uint64_t expected=ForegroundReturn){
 #ifndef MUTANT_KBM_ALWAYS_FOREGROUND
     if(!holding)return false;
 #endif
 #ifndef MUTANT_KBM_ANY_CALLER
-    if(callerRva!=ForegroundReturn)return false;
+    if(callerRva!=expected)return false;
 #endif
     return true;
 }

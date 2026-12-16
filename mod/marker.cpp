@@ -1,4 +1,5 @@
 #include "marker.h"
+#include "image.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>

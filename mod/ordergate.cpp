@@ -1,4 +1,5 @@
 #include "ordergate.h"
+#include "image.h"
 #include "codepatch.h"
 #include "../world/orderflags.h"
 #include <algorithm>
@@ -275,7 +276,7 @@ std::string verify(const discovery::Sampler& s){static codepins::Once once;retur
 #ifdef _WIN32
 namespace {
 bool hooked_=false;
-uint64_t image=0;uint8_t *startBack=nullptr,*successBack=nullptr,*startStub=nullptr,*successStub=nullptr;
+mod::ImageBase image={};uint8_t *startBack=nullptr,*successBack=nullptr,*startStub=nullptr,*successStub=nullptr;
 codepatch::Group entries("ordergate");
 using Fn=uint8_t(*)(uint64_t,uint64_t,uint8_t,uint8_t);
 uint8_t runStart(uint64_t ms,uint64_t id,uint8_t a,uint8_t b){

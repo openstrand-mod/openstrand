@@ -179,7 +179,7 @@ Api native(const discovery::Sampler&);
 struct OwnedPath {
     uint32_t groupKey = 0;
     uint64_t address = 0;
-    uint64_t base = 0;         // image base (readMemberPatrol's vtable checks)
+    mod::ImageBase base = {};         // image base (readMemberPatrol's vtable checks)
     uint64_t worldRegistry = 0;
     uint64_t manager = 0;
     uint64_t porter = 0;
@@ -205,10 +205,10 @@ struct MemberPatrol {
     std::optional<int32_t> node; // current node index (>= 0) from DSPatrolComponent or actor+0xef8
     bool poi = false;
 };
-MemberPatrol readMemberPatrol(const discovery::Sampler&, uint64_t base, uint64_t actor);
+MemberPatrol readMemberPatrol(const discovery::Sampler&, mod::ImageBase base, uint64_t actor);
 
 // Total registered DSPatrolPath objects in W (pure guarded read of W+0x58 -> ObjectManager+0x58 TypeBuckets).
-std::optional<int64_t> countRegisteredPaths(const discovery::Sampler&, uint64_t base);
+std::optional<int64_t> countRegisteredPaths(const discovery::Sampler&, mod::ImageBase base);
 
 // Tracks distinct patrol nodes reached per actor, one counter per member whatever walked it there: the game's patrol on
 // our path (observe: node transitions, not the initial target) and the forced-destination fallback (steered: the node
@@ -232,7 +232,7 @@ public:
     // World change / load / Game Over: discards stale path handles without native calls. True when any were discarded.
     bool world(uint64_t worldRegistry, uint64_t manager, uint64_t porter, bool loaded, const Log&);
     // Creates and registers a mod-owned DSPatrolPath for groupKey. Returns its address, or 0 with `why` (and records fallback).
-    uint64_t create(const discovery::Sampler&, uint64_t base, uint32_t groupKey, const Spec&, const Gate&, const Api&, const Log&, std::string& why);
+    uint64_t create(const discovery::Sampler&, mod::ImageBase base, uint32_t groupKey, const Spec&, const Gate&, const Api&, const Log&, std::string& why);
     // Switches a live actor onto groupKey's owned path via MsgDSSetPatrolPath (and optional manager claim).
     bool assign(const discovery::Sampler&, uint32_t groupKey, uint32_t actorId, uint64_t expectedActor, const Gate&, const Api&, const Log&);
     // Sends MsgDSSetPatrolPath(NULL) to every assigned actor that still holds groupKey's path (actor+0x348 or its patrol
@@ -241,7 +241,7 @@ public:
     bool detachGroup(const discovery::Sampler&, uint32_t groupKey, const Gate&, const Api&, const Log&);
     // Runs the documented 4-step teardown for groupKey's path (detach/verify -> unclaim -> registryRemove -> clearCache -> releaseObject).
     // Returns true when groupKey no longer holds a registered path (either torn down, discarded on world change, or absent).
-    bool teardownGroup(const discovery::Sampler&, uint64_t base, uint32_t groupKey, const Gate&, const Api&, const Log&);
+    bool teardownGroup(const discovery::Sampler&, mod::ImageBase base, uint32_t groupKey, const Gate&, const Api&, const Log&);
     // Marks a group as finished in `once` mode for one actor (detaches that actor so it stops at the final node).
     bool finishOnce(const discovery::Sampler&, uint32_t groupKey, uint32_t actorId, const Gate&, const Api&, const Log&);
     // Detaches one live actor from groupKey's path (MsgDSSetPatrolPath(NULL)) when it holds it (actor+0x348): a follow

@@ -1,4 +1,5 @@
 #include "titleflow.h"
+#include "image.h"
 #include "codepatch.h"
 #include "codepins.h"
 #include "../common/hash.h"
@@ -1034,7 +1035,7 @@ std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&
     return s.str();
 }
 
-bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
+bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
     static const std::vector<uint8_t> first={0x40,0x56,0x41,0x54,0x41,0x57};   // push rsi; push r12; push r15 (6 whole bytes)
     const uint64_t at=base+LoadRva;
     std::vector<uint8_t> current(first.size());
@@ -1077,7 +1078,7 @@ std::string verifySplash(const discovery::Sampler& s){
 #ifdef _WIN32
 namespace {
 std::atomic<bool> installed{false};std::atomic<uint32_t> splashObservation{0};
-uint64_t imageBase=0;
+mod::ImageBase imageBase={};
 codepatch::Group splashGroup("skip logos");
 void stubSplash(uint64_t self,float dt){
     const auto orig=reinterpret_cast<void(*)(uint64_t,float)>(imageBase+SplashUpdateRva);
@@ -1114,7 +1115,7 @@ uint8_t runTitleLoad(uint64_t app,uint32_t type,uint32_t index){
 // New Game accept latch below reads only fixed fields of that live object (no game call, no other dereference).
 std::atomic<bool> observeInstalled{false};
 std::atomic<uint64_t> observeInstance{0},observeTicks{0},observeLastMs{0};
-uint64_t observeBase=0;
+mod::ImageBase observeBase{};
 const discovery::Sampler* observeSampler=nullptr;   // the fault-safe reader installTitleObservation was given
 codepatch::Group observeGroup("title menu observation");
 NewGameAccept observeAccept;
@@ -1173,7 +1174,7 @@ LONG CALLBACK ngGuardHandler(EXCEPTION_POINTERS* e){
     case EXCEPTION_PRIV_INSTRUCTION:case EXCEPTION_INT_DIVIDE_BY_ZERO:case EXCEPTION_INT_OVERFLOW:break;
     default:return EXCEPTION_CONTINUE_SEARCH;
     }
-    const uint64_t image=ngGuardImage.load(std::memory_order_acquire),end=ngGuardImageEnd.load(std::memory_order_acquire);
+    const mod::ImageBase image=mod::image::loaded(ngGuardImage.load(std::memory_order_acquire));const uint64_t end=ngGuardImageEnd.load(std::memory_order_acquire);
     if(!image||!end||c->Rip<image||c->Rip>=end)return EXCEPTION_CONTINUE_SEARCH;
     ngGuardTid.store(0,std::memory_order_release);
     c->Rip=reinterpret_cast<DWORD64>(mod_ng_call_fault);
@@ -1205,8 +1206,8 @@ bool invokeNewGameNativeGuarded(const discovery::Sampler& s,uint64_t instance,ui
     if(!ngGuardReady()){why="the one-shot fault guard could not be installed";return false;}
     if(ngGuardTid.load(std::memory_order_acquire)!=0){why="another guarded native call is active";return false;}
     uint64_t end=0;for(const auto& sec:s.sections)if(sec.executable&&sec.address+sec.size>end)end=sec.address+sec.size;
-    if(!end||end<=s.base){why="the game image range is unknown";return false;}
-    ngGuardImage.store(s.base,std::memory_order_release);
+    if(!end||end<=s.base.address()){why="the game image range is unknown";return false;}
+    ngGuardImage.store(s.base.address(),std::memory_order_release);
     ngGuardImageEnd.store(end,std::memory_order_release);
     ngGuardTid.store(GetCurrentThreadId(),std::memory_order_release);
     const bool ok=mod_ng_guarded_call(reinterpret_cast<void(*)(uint64_t)>(s.base+NewGameStartRva),instance);

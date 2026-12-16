@@ -82,9 +82,9 @@ const char* handHelper(int hand);
 // ---- Reading this porter ----
 // The visible DSWeaponEntity children of the porter whose helper is a hand's, by hand; the first one found in a hand holds it.
 // corePath gives an entity's resource path ("": unreadable).
-Held read(const std::vector<gear::Node>& nodes,uint64_t image,const std::function<std::string(uint64_t entity)>& corePath);
+Held read(const std::vector<gear::Node>& nodes,mod::ImageBase image,const std::function<std::string(uint64_t entity)>& corePath);
 // One row per DSWeaponEntity among the children (lab verb "gear 10"): entity, helper, hand, visible, path, item.
-std::vector<std::string> describeWeapons(const std::vector<gear::Node>& nodes,uint64_t image,const std::function<std::string(uint64_t entity)>& corePath);
+std::vector<std::string> describeWeapons(const std::vector<gear::Node>& nodes,mod::ImageBase image,const std::function<std::string(uint64_t entity)>& corePath);
 // The porter's weapon entities among his direct children, with the vtable, flags, mover and helper (the first level of gear::snapshot, read cheaply
 // enough to run four times a second: one read of the list, the whole block only of a weapon).
 // Nothing: the porter's list cannot be read (a torn or moved entity).

@@ -1,4 +1,5 @@
 #include "serverworld.h"
+#include "image.h"
 #include "fast_timers.h"
 #include "../world/idtag.h"
 #include "../world/json.h"
@@ -92,14 +93,14 @@ namespace {
 constexpr std::array<uint8_t,12> GateHead={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48};
 int32_t rel(uint32_t from,uint32_t to){return int32_t(int64_t(to)-int64_t(from)-5);}
 std::array<uint8_t,12> stubTo(uint64_t target){std::array<uint8_t,12> s{0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};std::memcpy(s.data()+2,&target,8);return s;}
-bool callsTo(const Read& read,uint64_t base,uint32_t site,uint32_t target){
+bool callsTo(const Read& read,mod::ImageBase base,uint32_t site,uint32_t target){
     std::array<uint8_t,5> got{};if(!read(base+site,got.data(),5)||got[0]!=0xe8)return false;
     int32_t r=0;std::memcpy(&r,got.data()+1,4);return r==rel(site,target);}
-bool isPadding(const Read& read,uint64_t base,uint32_t at){
+bool isPadding(const Read& read,mod::ImageBase base,uint32_t at){
     std::array<uint8_t,12> got{};if(!read(base+at,got.data(),12))return false;
     return std::all_of(got.begin(),got.end(),[](uint8_t c){return c==0xcc;});}
 }
-State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read& read,codepatch::Group& group){
+State apply(mod::ImageBase base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read& read,codepatch::Group& group){
 #ifndef MUTANT_SERVERWORLD_NOCHECK
     for(uint32_t s:GateSites)if(!callsTo(read,base,s,Gate))return State::Differs;
     if(!callsTo(read,base,LoadSite,Load)||!callsTo(read,base,SaveSite,Save))return State::Differs;
@@ -147,7 +148,7 @@ void Link::run(){
 #ifdef _WIN32
 namespace {
 using GateFn=bool(*)(void*,uint8_t,void*);using LoadFn=uint64_t(*)(void*,void*,uint64_t);using SaveFn=uint64_t(*)(void*,void*,void*,void*);
-GateFn gateOriginal=nullptr;LoadFn loadOriginal=nullptr;SaveFn saveOriginal=nullptr;uint64_t gameBase=0;
+GateFn gateOriginal=nullptr;LoadFn loadOriginal=nullptr;SaveFn saveOriginal=nullptr;mod::ImageBase gameBase{};
 std::atomic<Filter*> active{nullptr};std::atomic<uint64_t> asked{0},refused{0},loads{0},saves{0},leftOut{0};
 bool gateHook(void* object,uint8_t needPlaced,void* boxes){
     asked.fetch_add(1,std::memory_order_relaxed);

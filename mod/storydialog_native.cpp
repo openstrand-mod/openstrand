@@ -1,4 +1,5 @@
 #include "storydialog_native.h"
+#include "image.h"
 #include "codepatch.h"
 #include "ui_native.h"
 #include <algorithm>
@@ -23,7 +24,7 @@ std::string hexs(uint64_t v){char b[24];std::snprintf(b,sizeof b,"0x%llx",static
 struct Shared {
     std::mutex m;std::vector<std::u16string> extra;uint64_t ds=0,filled=0;int chosen=-1;bool cancelled=false;
 };
-Shared sh;std::mutex code;uint64_t base=0;bool decideIn=false,fillIn=false;std::atomic<bool> armed{false};
+Shared sh;std::mutex code;mod::ImageBase base={};bool decideIn=false,fillIn=false;std::atomic<bool> armed{false};
 using TextHolder=uint64_t;
 // OnDecide's method slot and the dialogue DataSource's fill slot while a dialogue of ours is up (codepatch.h): put back
 // when it closes, unless someone else wrote the slot since.
@@ -159,7 +160,7 @@ public:
         return out;}
 private:
     static constexpr uint32_t ControlsLock=0x53444c47;   // 'SDLG'
-    const discovery::Sampler* s_;uint64_t b_;uint64_t locked_=0;
+    const discovery::Sampler* s_;mod::ImageBase b_;uint64_t locked_=0;
 };
 std::string checkDialogPins(const discovery::Sampler& s){
     static const uint64_t need[]={OpenPageRva,MenuResourceRva,CopyRecordRva,FactContextRva,SetFactRva,BusyRva,FillRecordRva,EmptyStringRva,AssignRva,AssignCharsRva,QuitMenuRva,FocusedRva,ChildRva,DecideThunk,DsFillRva,LockAllRva,UnlockRva};

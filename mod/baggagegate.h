@@ -43,7 +43,7 @@ const codepins::Table& pins();
 extern const std::vector<uint8_t> Entry;
 // Puts the detour in through `group` (all or none): checks the bytes, makes the trampoline (the stolen bytes and a jump back) in `arena`,
 // writes the jump to `hook` over the entry. `entry`: the trampoline, what the hook calls for the game's own check. False and why on any refusal.
-bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why);
+bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why);
 // Windows, game thread: pins checked, detour in. The puppets are read by the hook on whatever thread asks: set them every look (a check
 // that runs while they change may see the last look's set for one check). Throws with the reason.
 void install(discovery::Sampler&);

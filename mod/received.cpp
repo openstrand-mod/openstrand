@@ -1,4 +1,5 @@
 #include "received.h"
+#include "image.h"
 #include <cstdio>
 #include <cstring>
 #include "codepatch.h"
@@ -59,7 +60,7 @@ std::vector<Change> Builder::look(const std::vector<own_strand::Structure>& stru
     }
     return out;
 }
-std::vector<Change> Builder::step(const discovery::Sampler& s,uint64_t base,uint64_t imageSize,const Write& write){
+std::vector<Change> Builder::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t imageSize,const Write& write){
     std::vector<Change> out;
     auto seen=own_strand::readStructures(s,base,imageSize,{pending,candidate});
     for(auto& c:look(seen)){
@@ -134,7 +135,7 @@ const std::vector<Byte> Changes={
 #endif
 };
 }
-Early patchAnswers(const discovery::Sampler& s,uint64_t base,const Builder::Write& code){
+Early patchAnswers(const discovery::Sampler& s,mod::ImageBase base,const Builder::Write& code){
     uint8_t prologue[sizeof Prologue]{},now[AnswerFlagsSize]{};
     if(!s.read(base+AnswerBuilder,prologue,sizeof prologue)||!s.read(base+AnswerFlags,now,sizeof now))return Early::Differs;
     uint8_t patched[AnswerFlagsSize];std::memcpy(patched,Original,sizeof patched);

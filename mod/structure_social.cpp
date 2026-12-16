@@ -1,4 +1,5 @@
 #include "structure_social.h"
+#include "image.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -7,7 +8,7 @@
 #include <windows.h>
 #endif
 namespace mod::structure_social {
-bool patchHistory(uint64_t base,const Read& read,const Write& write){
+bool patchHistory(mod::ImageBase base,const Read& read,const Write& write){
     const std::array<uint8_t,10> before={0x69,0x88,0xd8,0,0,0,0xe8,3,0,0};
     const std::array<uint8_t,10> after={0xb9,0xb8,0x0b,0,0,0x90,0x90,0x90,0x90,0x90};
     std::array<uint8_t,10> got{};
@@ -86,7 +87,7 @@ Calls nativeCalls(discovery::Sampler& s){
         {0x190ad20,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19,0x48,0x8d,0x05}},
         {0x190adf0,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48}}};
     for(auto& site:sites){std::vector<uint8_t> got(site.bytes.size());if(!s.read(s.base+site.at,got.data(),got.size())||got!=site.bytes)throw std::runtime_error("structure social function differs at "+std::to_string(site.at));}
-    const uint64_t base=s.base;auto* sp=&s;
+    const mod::ImageBase base=s.base;auto* sp=&s;
     auto drop=reinterpret_cast<void(*)(uint32_t*)>(base+0x34abff0);
     Calls c;
     c.user=[base,sp](const std::string& creator,const std::string& name){

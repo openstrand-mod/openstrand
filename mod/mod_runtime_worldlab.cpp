@@ -1,6 +1,7 @@
 // The shared world cargo lab readers on the game thread (worldlab.h; docs/design/world-cargo.md, "Live checks"): the game's
 // memory goes in, log lines come out. Refused in a release build and without puppet_probe. The only write is the W4 tag.
 #include "codepins.h"
+#include "image.h"
 #include "runtime.h"
 #include "crystals.h"
 #include <cstring>
@@ -59,7 +60,7 @@ namespace mod_runtime {
                     fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
                 const auto same=[this](uint64_t rva,const uint8_t* want){uint8_t got[16]{};return mod::codepins::read(*sampler,sampler->base+rva,got,sizeof got)&&std::memcmp(got,want,sizeof got)==0;};
                 if(same(wl::RemoveRva,removeHead)&&same(wl::AddRva,addHead)&&same(wl::FitRva,fitHead)){
-                    const uint64_t base=sampler->base;
+                    const mod::ImageBase base=sampler->base;
                     // The fit test runs under the cargo manager's lock (0x7bf49e8; enter 0x1a03f20, leave 0x1943a30), as vehicleload does.
                     mv.fits=[base](uint64_t record,uint64_t slot){
                         using Lock=void(*)(uint64_t);using Fits=bool(*)(uint64_t,uint64_t);

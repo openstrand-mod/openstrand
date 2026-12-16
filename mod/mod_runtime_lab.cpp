@@ -2,6 +2,7 @@
 // handlers that read that verb, each of which parses it once. Moved out of Runtime::tickOnce; the replies and effects are the
 // ones the inline chain gave, in the same order.
 #include "codepins.h"
+#include "image.h"
 #include "runtime.h"
 #include "corpse.h"
 #include "labverbs.h"
@@ -607,7 +608,7 @@ namespace mod_runtime {
                     // "stream 1" writes the weather forecast section to stream-weather.bin beside the command file,
                     // "stream 2" reads that file into this game's forecast, "stream 3" writes it again as
                     // stream-weather-after.bin (to compare).
-                    const uint64_t base=sampler->base;uint64_t forecast=0;auto file=rideCommand.parent_path()/(*stream==3?"stream-weather-after.bin":"stream-weather.bin");
+                    const mod::ImageBase base=sampler->base;uint64_t forecast=0;auto file=rideCommand.parent_path()/(*stream==3?"stream-weather-after.bin":"stream-weather.bin");
                     if(!sampler->read(base+0x7bf83b8,&forecast,8)||!forecast)note("STREAM no forecast object\n");
                     else if(*stream==1||*stream==3){
                         static std::vector<uint8_t> buffer(1<<20);alignas(16) static uint8_t memory[0x30],writer[0x1000];

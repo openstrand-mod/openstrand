@@ -1,4 +1,5 @@
 #include "subrelay.h"
+#include "image.h"
 #include "../common/hash.h"
 #include "../world/orderflags.h"
 #include "codepatch.h"
@@ -80,7 +81,7 @@ std::string verify(const discovery::Sampler& s){
 #ifdef _WIN32
 namespace {
 std::atomic<bool> in{false};std::atomic<uint64_t> n{0};
-const discovery::Sampler* sampler=nullptr;uint64_t image=0;
+const discovery::Sampler* sampler=nullptr;mod::ImageBase image={};
 std::mutex lock;std::vector<Seen> ring;
 thread_local int applying=0;
 codepatch::Group group("subtitle capture");

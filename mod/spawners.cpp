@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "image.h"
 #include "codepatch.h"
 #include "census.h"
 #include "bodypool.h"
@@ -258,7 +259,7 @@ std::string gate(const Gate& g,const Command& c){
 }
 
 // ---- Reads ----
-std::vector<Unit> readUnits(const discovery::Sampler& s,uint64_t base){
+std::vector<Unit> readUnits(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Unit> out;const auto list=census::Census::take(s,base);   // the actor census's one walk and bound (census.h)
     for(size_t i=0;i<list.units().size();++i){const auto& e=list.units()[i];
         Unit u;u.address=e.address;if(!u.address)continue;
@@ -272,7 +273,7 @@ std::vector<Unit> readUnits(const discovery::Sampler& s,uint64_t base){
     }
     return out;
 }
-std::vector<Territory> readTerritories(const discovery::Sampler& s,uint64_t base,const std::vector<Unit>& units){
+std::vector<Territory> readTerritories(const discovery::Sampler& s,mod::ImageBase base,const std::vector<Unit>& units){
     std::vector<Territory> out;const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return out;
     const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::TerritoryCount);const uint64_t array=get<uint64_t>(s,C+game::DSCatcherManager::Territories);
     if(n<=0||!array)return out;
@@ -299,7 +300,7 @@ std::vector<Territory> readTerritories(const discovery::Sampler& s,uint64_t base
     }
     return out;
 }
-Fight readFight(const discovery::Sampler& s,uint64_t base){
+Fight readFight(const discovery::Sampler& s,mod::ImageBase base){
     Fight f;f.manager=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!f.manager)return f;
     const int32_t n=get<int32_t>(s,f.manager+game::DSCatcherManager::RecordCount);const uint64_t records=get<uint64_t>(s,f.manager+game::DSCatcherManager::Records);
     for(int32_t i=0;i<n&&i<16&&records;++i){++f.records;
@@ -310,7 +311,7 @@ Fight readFight(const discovery::Sampler& s,uint64_t base){
     return f;
 }
 // The id's upper part is the unit class's index, not the unit's list position: found as the game's ActorById finds it.
-uint64_t actorOf(const discovery::Sampler& s,uint64_t base,uint32_t id){return census::Census::take(s,base).actorById(id);}
+uint64_t actorOf(const discovery::Sampler& s,mod::ImageBase base,uint32_t id){return census::Census::take(s,base).actorById(id);}
 uint64_t territoryParameter(const discovery::Sampler& s,uint64_t territory,uint64_t resource){
     uint64_t p=0;
     if(!territory||!s.read(territory+game::DSCatcherTerritoryLocator::Param,&p,8))return 0;
@@ -367,7 +368,7 @@ const Territory* movable(const std::vector<Territory>& all,const Vec3& at,uint8_
         const double d=distance(t.centre,at);if(d<bestD){bestD=d;best=&t;}}
     return best;
 }
-CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const Log& log){
+CatcherResult catcherAt(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const CatcherApi& api,const Log& log){
     CatcherResult r;const bool move=c.verb==Verb::CatcherAtMove;const char* verb=move?CatcherAtMove:CatcherAt;
     auto refuse=[&](const std::string& why){r.refused=why;log(std::string("SPAWN ")+verb+" refused: "+why+"\n");return r;};
     if(c.verb!=Verb::CatcherAt&&!move)return refuse("not a catcher request");
@@ -472,7 +473,7 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     log(o.str()+"\n");
     return r;
 }
-bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const CatcherResult* last,const Vec3* lastAt,const Log& log){
+bool catcherEnd(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const CatcherApi& api,const CatcherResult* last,const Vec3* lastAt,const Log& log){
     auto say=[&](const char* when,const Fight& f){
         std::ostringstream o;o<<"SPAWN catcherat_end "<<when<<": "<<f.records<<" record(s), "<<f.active<<" active";
         for(auto id:f.ids)o<<" (catcher "<<hex(id)<<")";
@@ -592,13 +593,13 @@ std::vector<uint32_t> Made::takeMules(uint32_t key){
 }
 size_t Made::muleCount() const {size_t n=0;for(auto& [k,v]:mules)n+=v.size();return n;}
 
-std::vector<Sphere> clearedSpheres(const discovery::Sampler& s,uint64_t base){
+std::vector<Sphere> clearedSpheres(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Sphere> out;const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return out;
     const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::ClearedCount);const uint64_t data=get<uint64_t>(s,C+game::DSCatcherManager::Cleared);
     for(int32_t i=0;i<n&&i<256&&data;++i){Sphere v{};if(s.read(data+16*uint64_t(i),v.data(),16))out.push_back(v);}
     return out;
 }
-size_t removeNewSpheres(const discovery::Sampler& s,uint64_t base,const std::vector<Sphere>& before,const Poke& poke){
+size_t removeNewSpheres(const discovery::Sampler& s,mod::ImageBase base,const std::vector<Sphere>& before,const Poke& poke){
     const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return 0;
     const uint64_t data=get<uint64_t>(s,C+game::DSCatcherManager::Cleared);const auto now=clearedSpheres(s,base);
     if(!data||now.size()!=size_t(std::max(get<int32_t>(s,C+game::DSCatcherManager::ClearedCount),0)))return 0;   // unread entries: leave the list alone
@@ -620,21 +621,21 @@ size_t removeNewSpheres(const discovery::Sampler& s,uint64_t base,const std::vec
 // ---- Far fights ----
 namespace detail {
 std::array<uint8_t,16> uuidAt(const discovery::Sampler& s,uint64_t at){std::array<uint8_t,16> u{};s.read(at,u.data(),16);return u;}
-uint64_t rvaOf(const discovery::Sampler& s,uint64_t base,uint64_t object){const uint64_t v=get<uint64_t>(s,object);return v?v-base:0;}
+uint64_t rvaOf(const discovery::Sampler& s,mod::ImageBase base,uint64_t object){const uint64_t v=get<uint64_t>(s,object);return v?v-base:0;}
 uint32_t refs(const discovery::Sampler& s,uint64_t object){return get<uint32_t>(s,object+RefCount)&RefMask;}
 // A scene record as the log shows it: address, vtable RVA, place (+0x20) and radius (+0x22c); "null" when 0.
-std::string sceneText(const discovery::Sampler& s,uint64_t base,uint64_t record){
+std::string sceneText(const discovery::Sampler& s,mod::ImageBase base,uint64_t record){
     if(!record)return "null";
     Vec3 p{};s.read(record+SceneRecordPosition,p.data(),24);
     return hex(record)+" vtable "+hex(rvaOf(s,base,record))+" at "+text(p)+" r "+std::to_string(int(get<float>(s,record+SceneRecordRadius)));}
 std::string keptText(const Kept& k){
     return uuidText(k.uuid)+" ("+typeName(k.type)+", "+hex(k.territory)+", resource "+hex(k.resource)+")";}
 // The catcher unit made from the territory's resource (matched by its OriginalUUID, as 0x22fac00): its free actors, or -1.
-int64_t unitFree(const discovery::Sampler& s,uint64_t base,const Kept& k){
+int64_t unitFree(const discovery::Sampler& s,mod::ImageBase base,const Kept& k){
     for(auto& u:readUnits(s,base))if(u.resource&&u.uuid==k.resourceUuid)return int64_t(u.pool>u.live?u.pool-u.live:0);
     return -1;}
 }
-std::string intact(const discovery::Sampler& s,uint64_t base,const Kept& k){
+std::string intact(const discovery::Sampler& s,mod::ImageBase base,const Kept& k){
 #ifdef MUTANT_SPAWNERS_FAR_INTACT
     (void)s;(void)base;(void)k;return {};
 #else
@@ -648,13 +649,13 @@ std::string intact(const discovery::Sampler& s,uint64_t base,const Kept& k){
     return {};
 #endif
 }
-uint32_t listings(const discovery::Sampler& s,uint64_t base,uint64_t territory){
+uint32_t listings(const discovery::Sampler& s,mod::ImageBase base,uint64_t territory){
     const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return 0;
     const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::TerritoryCount);const uint64_t array=get<uint64_t>(s,C+game::DSCatcherManager::Territories);uint32_t found=0;
     for(int32_t i=0;i<n&&i<int32_t(MaxTerritories)&&array;++i)if(get<uint64_t>(s,array+8*uint64_t(i))==territory)++found;
     return found;
 }
-void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,const std::optional<Vec3>& porter,FarState& state,const FarApi& api,const Log& log){
+void catcherKeep(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const std::optional<Vec3>& porter,FarState& state,const FarApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN catcherkeep refused: "+why+"\n");};
     if(c.verb!=Verb::CatcherKeep)return refuse("not a keep");
     if(!porter)return refuse("the porter's place is not readable");
@@ -684,7 +685,7 @@ uint64_t bodyData(const discovery::Sampler& s,uint64_t resource){
     const uint64_t entry=get<uint64_t>(s,h);const uint8_t flags=uint8_t(get<uint64_t>(s,h+8)>>52);
     return entry&&(flags&0x80)?get<uint64_t>(s,entry+0x20):0;
 }
-void catcherKeepNear(const discovery::Sampler& s,uint64_t base,const Command& c,const std::optional<Vec3>& porter,FarState& state,const FarApi& api,const Log& log){
+void catcherKeepNear(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const std::optional<Vec3>& porter,FarState& state,const FarApi& api,const Log& log){
     if(c.verb!=Verb::CatcherKeepNear){log("SPAWN catcherkeep_near refused: not a keep\n");return;}
     for(auto& k:state.kept)if((k.type==0||k.type==1)&&intact(s,base,k).empty()){
 #ifndef MUTANT_SPAWNERS_KEEP_NEAR
@@ -701,7 +702,7 @@ void catcherKeepNear(const discovery::Sampler& s,uint64_t base,const Command& c,
 }
 namespace detail {
 // Unlike the diagnostic reader, an unreadable slot is never counted as dead here.
-std::optional<BossPool> bossPool(const discovery::Sampler& s,uint64_t base,const Kept& k){
+std::optional<BossPool> bossPool(const discovery::Sampler& s,mod::ImageBase base,const Kept& k){
     BossPool out;const auto list=census::Census::take(s,base);   // census.h
     if(!list.readable()||list.units().empty())return {};
     for(const auto& e:list.units()){
@@ -725,7 +726,7 @@ std::optional<BossPool> bossPool(const discovery::Sampler& s,uint64_t base,const
 }
 // Runtime actors are owned by their unit, not the scene's ObjectCollection. Refuse a collection which contains a
 // runtime actor or its entity anyway. No arbitrary pointer graph is followed; the retained roots are data objects.
-bool arenaDataOnly(const discovery::Sampler& s,uint64_t base,const Kept& k,const BossPool& pool){
+bool arenaDataOnly(const discovery::Sampler& s,mod::ImageBase base,const Kept& k,const BossPool& pool){
     uint64_t scene=0,collection=0;int32_t n=0;uint64_t data=0;
     if(!s.read(k.territory+game::DSCatcherTerritoryLocator::Scene,&scene,8)||!scene||scene!=k.scene||rvaOf(s,base,scene)!=SceneVtable
        ||!s.read(scene+SceneCollection,&collection,8)||rvaOf(s,base,collection)!=ArenaCollectionVtable
@@ -745,7 +746,7 @@ bool arenaDataOnly(const discovery::Sampler& s,uint64_t base,const Kept& k,const
 }
 // A boss's body data as the game needs it: the link loaded and what it names a GameActorSpecificData with a reference
 // (a handle read after a load is only as good as the object behind it).
-bool bodyLoaded(const discovery::Sampler& s,uint64_t base,uint64_t resource){
+bool bodyLoaded(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource){
     const uint64_t body=bodyData(s,resource);
 #ifdef MUTANT_SPAWNERS_FAR_BODY_OBJECT
     (void)base;return body!=0;
@@ -754,7 +755,7 @@ bool bodyLoaded(const discovery::Sampler& s,uint64_t base,uint64_t resource){
 #endif
 }
 // The arena hold of an object, while it is still that object with a reference.
-bool heldNow(const discovery::Sampler& s,uint64_t base,const FarState& state,uint64_t object){
+bool heldNow(const discovery::Sampler& s,mod::ImageBase base,const FarState& state,uint64_t object){
     if(!object)return false;
     for(auto& h:state.arena)if(h.object==object&&rvaOf(s,base,object)==h.vtable&&refs(s,object))return true;
     return false;
@@ -767,12 +768,12 @@ const char* slotName(const Kept& k,const ParamLink& l){
     const uint64_t at=l.slot-k.parameter;return at>=ParamStrandObject&&at<=0x58&&at%8==0?own[(at-ParamStrandObject)/8]:"parameter reference";
 }
 // Whether the object that holds the slot is still the one it was (the kept territory and resource, or the held P).
-bool slotOwned(const discovery::Sampler& s,uint64_t base,const FarState& state,const Kept& k,const ParamLink& l){
+bool slotOwned(const discovery::Sampler& s,mod::ImageBase base,const FarState& state,const Kept& k,const ParamLink& l){
     return l.owner==ParamLink::InParameter?heldNow(s,base,state,k.parameter):intact(s,base,k).empty();
 }
 // arenarestore: each reference the boss's parameter had in its arena that is null again gets its held object back, with
 // a reference of its own (the slot is an engine Ref: whoever clears it later gives one back).
-void restoreLinks(const discovery::Sampler& s,uint64_t base,FarState& state,Kept& k,const FarApi& api,const Log& log){
+void restoreLinks(const discovery::Sampler& s,mod::ImageBase base,FarState& state,Kept& k,const FarApi& api,const Log& log){
     if(k.type!=2&&k.type!=3)return;
     if(!heldNow(s,base,state,k.parameter)){log("SPAWN arenarestore: "+keptText(k)+" has no held parameter resource: its references are left as they are\n");return;}
     for(auto& l:k.links){
@@ -794,7 +795,7 @@ bool noCatcherLinks(const discovery::Sampler& s,const BossPool& pool){
     return true;
 }
 }
-void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarState& state,const FarApi& api,const Log& log){
+void arenaKeep(const discovery::Sampler& s,mod::ImageBase base,const Command& c,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()){log("SPAWN arenakeep refused: nothing kept (catcherkeep in the arena first)\n");return;}
     auto refuse=[&](const std::string& why){log("SPAWN arenakeep refused: "+why+"; do not end/unload the replay with an arena hold\n");};
     if(c.verb!=Verb::ArenaKeep||state.borrowed.active)return refuse("not an arena keep or a far territory is borrowed");
@@ -909,7 +910,7 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
 }
 
 // Another object of the catcher manager's list with the kept territory's UUID: this world loaded that arena itself.
-uint64_t listedTwin(const discovery::Sampler& s,uint64_t base,const Kept& k){
+uint64_t listedTwin(const discovery::Sampler& s,mod::ImageBase base,const Kept& k){
     const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return 0;
     const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::TerritoryCount);const uint64_t array=get<uint64_t>(s,C+game::DSCatcherManager::Territories);
     for(int32_t i=0;i<n&&i<int32_t(MaxTerritories)&&array;++i){
@@ -917,7 +918,7 @@ uint64_t listedTwin(const discovery::Sampler& s,uint64_t base,const Kept& k){
         if(t&&t!=k.territory&&uuidAt(s,t+game::DSCatcherTerritoryLocator::UUID)==k.uuid)return t;}
     return 0;
 }
-bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loaded,uint64_t porter,uint64_t manager,const Log& log,const FarApi* api){
+bool farWorld(const discovery::Sampler& s,mod::ImageBase base,FarState& state,bool loaded,uint64_t porter,uint64_t manager,const Log& log,const FarApi* api){
     if(state.kept.empty()&&state.arena.empty()){state.porter=state.manager=0;state.between=false;state.worlds=0;return false;}
     if(!loaded||!porter||!manager){
 #ifndef MUTANT_SPAWNERS_FAR_WORLD
@@ -952,7 +953,7 @@ bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loa
     catcherKept(s,base,state,log);
     return true;
 }
-void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+void arenaRestore(const discovery::Sampler& s,mod::ImageBase base,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()||state.arena.empty()){log("SPAWN arenarestore refused: nothing kept and held (catcherkeep and arenakeep in the arena first)\n");return;}
 #ifndef MUTANT_SPAWNERS_RESTORE_MANAGERS
     uint64_t manager=0,actors=0,array=0;int32_t count=0;
@@ -1015,7 +1016,7 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
             +", listed "+std::to_string(listings(s,base,k.territory))+", unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
             +", body link "+(body?"loaded "+hex(body):std::string("not loaded yet"))+(state.worlds?", world change "+std::to_string(state.worlds)+" since the keep":std::string())+"\n");}
 }
-void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+void arenaDrop(const discovery::Sampler& s,mod::ImageBase base,FarState& state,const FarApi& api,const Log& log){
     // ar3: after arenakeep released the boss, the arena's own fight record stays active; it only matters while a territory
     // arenarestore listed is still listed (a fight could stand on it). A borrowed far territory always refuses.
 #ifndef MUTANT_SPAWNERS_DROP_FIGHT
@@ -1054,7 +1055,7 @@ void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const F
     state.arena.clear();
     for(auto& k:state.kept){k.parameter=0;k.links.clear();}
 }
-void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state,const Log& log){
+void catcherKept(const discovery::Sampler& s,mod::ImageBase base,const FarState& state,const Log& log){
     log("SPAWN catcherkept: "+std::to_string(state.kept.size())+" kept"+(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is at "+text(state.borrowed.at)+(state.borrowed.listedHere?" (listed by catcherfar)":""):"")+"\n");
     for(auto& [key,f]:state.keyed)log("SPAWN catcherkept: keyed far fight "+std::to_string(key)+" catcher "+hex(f.id)+" on territory "+hex(f.territory)+" at "+text(f.at)
                                      +(f.shared?" (shares it with another keyed fight)":f.listedHere?" (listed by catcherfar)":"")+(f.standIn?", stand-in scene record":"")+"\n");
@@ -1082,7 +1083,7 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
 }
 namespace detail {
 // The titan path the AI reads now (spawners.h, PathMove): the slot's path, its node pointers and their places.
-TitanPathNow titanPathNow(const discovery::Sampler& s,uint64_t base){
+TitanPathNow titanPathNow(const discovery::Sampler& s,mod::ImageBase base){
     TitanPathNow p;uint64_t weak=0,vtable=0,array=0;int32_t n=0;
     if(!s.read(base+game::DSCatcherTitanPath::Slot,&weak,8)){p.why="the titan path slot (image+0x7befe48) is unreadable";return p;}
     if(!weak){p.why="no titan path is registered (image+0x7befe48 is 0)";return p;}
@@ -1106,7 +1107,7 @@ bool pathTaken(const FarState& st){
 // A titan's territory moved from `from` to `to` for a fight at `to`: the titan path moved as the command's path mode
 // says when it is this arena's; `m` stays empty when it was not moved (the line says why). Nothing else of the fight
 // depends on it.
-void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3& from,const Vec3& to,PathMode mode,const FarState& st,const FarApi& api,PathMove& m,const Log& log){
+void movePath(const discovery::Sampler& s,mod::ImageBase base,const Kept& k,const Vec3& from,const Vec3& to,PathMode mode,const FarState& st,const FarApi& api,PathMove& m,const Log& log){
     m=PathMove{};
     if(k.type!=3)return;
     auto no=[&](const std::string& why){log("SPAWN catcherfar: the titan path is not moved: "+why+"\n");};
@@ -1169,7 +1170,7 @@ void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3
 }
 // The titan path back where it was, only while it is still the path that was moved and every node is where the move
 // put it (a load may have freed it and the slot names another, or nothing).
-void pathBack(const discovery::Sampler& s,uint64_t base,const PathMove& m,const FarApi& api,const Log& log){
+void pathBack(const discovery::Sampler& s,mod::ImageBase base,const PathMove& m,const FarApi& api,const Log& log){
     if(!m.path)return;
     const auto p=titanPathNow(s,base);
     bool same=p.path==m.path&&p.nodes==m.nodes&&p.places.size()==m.original.size();
@@ -1184,7 +1185,7 @@ void pathBack(const discovery::Sampler& s,uint64_t base,const PathMove& m,const 
     log("SPAWN catcherfar_drop: titan path "+hex(m.path)+" put back: "+std::to_string(back)+" of "+std::to_string(m.nodes.size())+" node(s) read back"+(back==m.nodes.size()?"":" (READ BACK DIFFERS)")+"\n");
 }
 // The active catcher fight record of that catcher actor: its entity (0 none yet) and type; false when none is active.
-bool fightOf(const discovery::Sampler& s,uint64_t base,uint32_t id,uint64_t& entity,uint8_t& type){
+bool fightOf(const discovery::Sampler& s,mod::ImageBase base,uint32_t id,uint64_t& entity,uint8_t& type){
     const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C||(id&game::GameActor::NoActor)==game::GameActor::NoActor)return false;
     const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::RecordCount,-1);const uint64_t records=get<uint64_t>(s,C+game::DSCatcherManager::Records);
     if(n<0||n>int32_t(multiboss::MaxRecords)||(n&&!records))return false;
@@ -1233,7 +1234,7 @@ bool holding(const FarState& st){
     for(auto& [key,f]:st.keyed)if(f.hold.on&&!f.hold.gone)return true;
     return false;
 }
-void holdStep(const discovery::Sampler& s,uint64_t base,FarState& state,const HoldApi& api,bool loaded,uint64_t porter,uint64_t now,const Log& log){
+void holdStep(const discovery::Sampler& s,mod::ImageBase base,FarState& state,const HoldApi& api,bool loaded,uint64_t porter,uint64_t now,const Log& log){
     const auto fights=farFights(state);
     for(auto& [who,fp]:fights){
         Far& f=*fp;Hold& h=f.hold;
@@ -1316,7 +1317,7 @@ void holdStep(const discovery::Sampler& s,uint64_t base,FarState& state,const Ho
          <<" to its own route "<<hex(R)<<(named==target&&linked?" (read back, linked)":" (READ BACK DIFFERS)")<<", link "<<h.links<<"; the titan is "<<away<<" m from its point\n";
         log(o.str());}
 }
-std::string holdText(const discovery::Sampler& s,uint64_t base,const FarState& state,const HoldApi& api){
+std::string holdText(const discovery::Sampler& s,mod::ImageBase base,const FarState& state,const HoldApi& api){
     std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
     auto line=[&](const std::string& who,const Far& f){
         const Hold& h=f.hold;if(!h.on)return;
@@ -1335,7 +1336,7 @@ std::string holdText(const discovery::Sampler& s,uint64_t base,const FarState& s
     for(auto& [key,f]:state.keyed)line("key "+std::to_string(key),f);
     return o.str();
 }
-CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
+CatcherResult catcherFar(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
     CatcherResult r;auto refuse=[&](const std::string& why){r.refused=why;log("SPAWN catcherfar refused: "+why+"\n");return r;};
     if(c.verb!=Verb::CatcherFar)return refuse("not a far request");
     if(!c.hasAt||!finite(c.at))return refuse("no point");
@@ -1559,7 +1560,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 namespace detail {
 // A borrowed territory back: its own centre, unlisted when catcherfar listed it (and it is still listed), the stand-in
 // record null again.
-void putBack(const discovery::Sampler& s,uint64_t base,const FarApi& farApi,const Far& f,const Log& log){
+void putBack(const discovery::Sampler& s,mod::ImageBase base,const FarApi& farApi,const Far& f,const Log& log){
     pathBack(s,base,f.path,farApi,log);
     Vec3 now{};farApi.poke(f.territory+game::DSCatcherTerritoryLocator::Centre,f.original.data(),24);
     const bool back=s.read(f.territory+game::DSCatcherTerritoryLocator::Centre,now.data(),24)&&now==f.original;
@@ -1577,7 +1578,7 @@ void putBack(const discovery::Sampler& s,uint64_t base,const FarApi& farApi,cons
     if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+game::DSCatcherTerritoryLocator::Scene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
 }
 // catcherfar_drop [0|1] K: one keyed far fight's territory.
-bool keyedDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
+bool keyedDrop(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
     const std::string head="SPAWN catcherfar_drop "+std::to_string(c.mode)+" "+std::to_string(c.trap);
     auto refuse=[&](const std::string& why){log(head+" refused: "+why+"; nothing written\n");return false;};
     auto it=state.keyed.find(c.trap);
@@ -1604,7 +1605,7 @@ bool keyedDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const 
     return held==0;
 }
 }
-bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
+bool catcherFarDrop(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
 #ifndef MUTANT_SPAWNERS_DROP_RESTORED
     // arenarestore's listing lives on the kept reference: giving it back first would leave a freed territory listed.
     if(c.mode==1&&!state.restored.empty()){log("SPAWN catcherfar_drop 1 refused: arenarestore has "+std::to_string(state.restored.size())+" territory(ies) listed (arenadrop first)\n");return false;}
@@ -1624,7 +1625,7 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
         size_t held=0;giveBack(s,base,state,farApi,AnyType,log,&held);return held==0;}
     return true;
 }
-uint64_t ghostResource(const discovery::Sampler& s,uint64_t base,std::string& why,uint32_t* live){
+uint64_t ghostResource(const discovery::Sampler& s,mod::ImageBase base,std::string& why,uint32_t* live){
     uint64_t found=0;size_t n=0;
     for(const auto& u:readUnits(s,base)){
         if(u.vtable!=game::DSCatcherGameActorUnit::Vtable||!u.resource||get<uint8_t>(s,u.resource+game::BtUnitResource::CatcherType,0xff)!=GhostType)continue;
@@ -1681,7 +1682,7 @@ std::string installEmptyPathGuard(const discovery::Sampler& s){
 #else
 std::string installEmptyPathGuard(const discovery::Sampler&){return "the emitter path guard needs the game (Windows)";}
 #endif
-bool ghostKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+bool ghostKeep(const discovery::Sampler& s,mod::ImageBase base,FarState& state,const FarApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN ghostkeep refused: "+why+"; nothing written\n");return false;};
     for(auto& k:state.kept)if(k.copy){log("SPAWN ghostkeep: the ghost territory "+hex(k.territory)+" is kept already\n");return true;}
     if(state.kept.size()>=MaxKept)return refuse(std::to_string(MaxKept)+" kept already (catcherfar_drop 1 gives them back)");
@@ -1713,7 +1714,7 @@ bool ghostKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const F
         +"); catcherfar X Y Z 4 1 [K] fights it; catcherfar_drop 1 frees it\n");
     return true;
 }
-size_t giveBack(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& farApi,uint8_t type,const Log& log,size_t* held){
+size_t giveBack(const discovery::Sampler& s,mod::ImageBase base,FarState& state,const FarApi& farApi,uint8_t type,const Log& log,size_t* held){
     size_t n=0;std::vector<Kept> keep;
     if(held)*held=0;
     const auto census=multiboss::read(s);

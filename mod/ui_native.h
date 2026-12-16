@@ -57,11 +57,11 @@ constexpr size_t MaxHudNodes=5000,DefaultHudNodes=1500,MaxHudDepth=32,MaxHudElem
 struct Pin {uint64_t rva;std::vector<int16_t> bytes;const char* name;};
 const std::vector<Pin>& playerPins();
 // "" or the first pin of `list` whose bytes differ (or cannot be read).
-std::string checkPinList(const discovery::Sampler&,uint64_t base,const std::vector<Pin>& list);
+std::string checkPinList(const discovery::Sampler&,mod::ImageBase base,const std::vector<Pin>& list);
 
 // ---- Readers ----
 // Player 0's controller (the input lock's owner): *(*(P+0x70)+0x330)-0x20; why says what stopped it.
-std::optional<uint64_t> controller(const discovery::Sampler&,uint64_t base,std::string& why);
+std::optional<uint64_t> controller(const discovery::Sampler&,mod::ImageBase base,std::string& why);
 // Is el in H's draw-root list of layer?
 bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
 // A top-level element's layout (0x37036d0) writes an identity transform and ignores position and anchor when it has no
@@ -70,7 +70,7 @@ bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
 uint64_t textOf(const discovery::Sampler&,uint64_t root);
 // The resource (a HUDTextResource) of the first HUDText in the canvas, hidden or not, whose style name is `style` ("dropshadow" is
 // the order tracker's); 0: none. Its typeface and style are what a text of ours borrows to look like that one.
-uint64_t textResourceWithStyle(const discovery::Sampler&,uint64_t base,uint64_t H,const std::string& style,std::vector<std::string>* styleNames=nullptr);   // styleNames: every distinct style met
+uint64_t textResourceWithStyle(const discovery::Sampler&,mod::ImageBase base,uint64_t H,const std::string& style,std::vector<std::string>* styleNames=nullptr);   // styleNames: every distinct style met
 void setBoxedText(bool on);   // lab: false makes the bare parentless text again, to compare
 
 // The bytes written into a constructed HUDTextResource (after the constructor, before the factory).

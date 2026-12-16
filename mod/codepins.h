@@ -35,10 +35,42 @@ inline bool read(const discovery::Sampler& s,uint64_t at,void* out,size_t n){
     return true;
 }
 inline std::string hexRva(uint64_t rva){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(rva));return b;}
+// On a mapped build (image.h) the linker moved what a rel32 reaches, so a pin's concrete displacement bytes differ there.
+// A difference at `i` is accepted only as such a displacement: a 4-byte window holding it, read as a signed rel32 in the
+// pin and in the game, reaches the same place (the pin's target moved through the map is the game's target, counted
+// from the window's end or from an immediate after it, the same in both builds). `end`: the first byte after it.
+// A hook's jump into other code, or any change that is not a moved displacement, stays a difference.
+inline bool movedDisplacement(const discovery::Sampler& s,const Pin& p,const std::vector<uint8_t>& got,size_t i,size_t& end){
+    const auto* m=s.base.map();
+    if(!m)return false;
+    const uint64_t at=s.base+p.rva;
+    if(image::unmapped(at))return false;
+    const uint64_t buildRva=at-s.base.address();
+    for(size_t k=i>=3?i-3:0;k<=i&&k+4<=got.size();++k) {
+        bool concrete=true;for(size_t j=k;j<k+4;++j)concrete&=p.bytes[j]>=0;
+        if(!concrete)continue;
+        uint32_t up=0,ub=0;for(size_t j=0;j<4;++j){up|=uint32_t(uint8_t(p.bytes[k+j]))<<(8*j);ub|=uint32_t(got[k+j])<<(8*j);}
+        // rip counts from the instruction's end: after the window, or after an immediate of 1, 2 or 4 bytes
+        bool same=false;
+        for(const uint64_t imm:{0,1,2,4}) {
+            const uint64_t pinnedTarget=p.rva+k+4+imm+uint64_t(int64_t(int32_t(up))),buildTarget=buildRva+k+4+imm+uint64_t(int64_t(int32_t(ub)));
+#ifndef MUTANT_CODEPINS_ANY_DISPLACEMENT
+            same|=image::toBuild(*m,pinnedTarget)==buildTarget;
+#else
+            (void)pinnedTarget;(void)buildTarget;same=true;
+#endif
+        }
+        if(!same)continue;
+        end=k+4;return true;
+    }
+    return false;
+}
 // "" when every pin's bytes are at base+rva, inside an executable section; else why the first one is not.
 inline std::string check(const discovery::Sampler& s,const Table& pins){
     for(const auto& p:pins){
         const auto at=s.base+p.rva;bool code=false;
+        // A pin the running build has no place for (image.h): the feature is not for this build (yet).
+        if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
         for(const auto& section:s.sections)
             code|=section.executable&&at>=section.address&&at-section.address<section.size&&p.bytes.size()<=section.size-(at-section.address);
         if(!code)return std::string(p.name)+" ("+hexRva(p.rva)+") is not in the game's code";
@@ -46,11 +78,14 @@ inline std::string check(const discovery::Sampler& s,const Table& pins){
         if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
         for(size_t i=0;i<got.size();++i)
 #ifndef MUTANT_CODEPINS_IGNORE_BYTES
-            if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))
+            if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i])) {
+                size_t end=0;
+                if(movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
 #else
-            if(false)
+            if(false) {
 #endif
                 return std::string(p.name)+" ("+hexRva(p.rva)+") differs from the pinned build";
+            }
     }
     return {};
 }
@@ -61,10 +96,10 @@ class Once {
 public:
     std::string verify(const discovery::Sampler& s,const Table& pins){
 #ifndef MUTANT_CODEPINS_EVERY_CALL
-        if(base_.load(std::memory_order_acquire)==s.base&&s.base)return {};
+        if(base_.load(std::memory_order_acquire)==s.base.address()&&s.base)return {};
 #endif
         auto why=check(s,pins);
-        if(why.empty())base_.store(s.base,std::memory_order_release);
+        if(why.empty())base_.store(s.base.address(),std::memory_order_release);
         return why;
     }
     void require(const discovery::Sampler& s,const Table& pins,const char* what){

@@ -50,12 +50,12 @@ constexpr int32_t RevealMax=512;
 // The game actor ids the given pulse's wave reached (actors, not script points); empty when unreadable.
 std::vector<uint32_t> readRevealed(const discovery::Sampler&,uint64_t porterEntity,uint32_t pulse);
 // The scanner's range at the last pulse, when it is a believable one (1..1000 m).
-std::optional<float> readRange(const discovery::Sampler&,uint64_t base);
+std::optional<float> readRange(const discovery::Sampler&,mod::ImageBase base);
 // A gazer (BT) of the game's actor manager (bts.h): its game actor id ((gazer class index 8 << 13) | index), its locator UUID and where
 // it is (game axes, z up).
 struct Gazer { uint32_t id=0; std::array<uint8_t,16> uuid{}; std::array<double,3> at{}; };
 std::vector<Gazer> readGazers(const census::Census&);
-std::vector<Gazer> readGazers(const discovery::Sampler&,uint64_t base);
+std::vector<Gazer> readGazers(const discovery::Sampler&,mod::ImageBase base);
 
 // --- Sending -----------------------------------------------------------------------------------------------------------
 struct Pending { uint32_t pulse=0; std::array<double,3> origin{}; uint64_t firedAt=0; };   // origin: the core's State axes

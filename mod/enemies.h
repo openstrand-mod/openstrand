@@ -31,7 +31,7 @@ uint64_t key(const std::array<uint8_t,16>& uuid);
 // Every live MULE actor of the game's actor manager (image+0x7bbb8c0) with a locator; empty when it is not there or
 // unreadable. The census form reads nothing the census has read already (census.h); the sampler form takes one.
 std::vector<Mule> readMules(const census::Census&);
-std::vector<Mule> readMules(const discovery::Sampler&,uint64_t base);
+std::vector<Mule> readMules(const discovery::Sampler&,mod::ImageBase base);
 struct Down { uint64_t key=0; uint8_t kind=Knocked; };
 // A MULE camp: its phase (the game's EDSMulePhase at +0x214: 0 normal, 1 return, 2 pre-caution, 3 caution, 4 evasion,
 // 5 alert). From caution up the camp knows someone is there: that is what is shared. The game's force function
@@ -41,7 +41,7 @@ constexpr uint32_t AlertPhase=5;
 inline bool alarmed(uint32_t phase){return phase>=3&&phase<=5;}
 struct Camp { uint64_t address=0; std::array<uint8_t,16> uuid{}; uint32_t phase=0; };
 std::vector<Camp> readCamps(const census::Census&);
-std::vector<Camp> readCamps(const discovery::Sampler&,uint64_t base);
+std::vector<Camp> readCamps(const discovery::Sampler&,mod::ImageBase base);
 class CampSync {
 public:
     // Camps that went on alert since the last look (the first look learns), except those alerted for the partner.

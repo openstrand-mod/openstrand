@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "weaponslots.h"
 #include "codepatch.h"
 #include <atomic>
@@ -35,7 +36,7 @@ std::string verify(const discovery::Sampler& s){
     return {};
 #endif
 }
-std::vector<uint8_t> thunk(uint64_t base,uint64_t take){
+std::vector<uint8_t> thunk(mod::ImageBase base,uint64_t take){
     std::vector<uint8_t> t;auto b=[&](std::initializer_list<uint8_t> x){t.insert(t.end(),x);};
     auto imm=[&](uint64_t v){for(int i=0;i<8;++i)t.push_back(uint8_t(v>>(8*i)));};
     b({0x48,0x83,0xec,0x20});b({0x4c,0x89,0xf1});b({0x48,0xb8});imm(take);b({0xff,0xd0});b({0x48,0x83,0xc4,0x20});   // sub rsp,0x20; mov rcx,r14; call take
@@ -88,7 +89,7 @@ std::string text(const Stats& st){
 
 #ifdef _WIN32
 namespace {
-Pool pool;uint64_t imageBase=0;std::atomic<bool> on{false};std::atomic<uint32_t> taken{0};uint8_t* thunkCode=nullptr;
+Pool pool;mod::ImageBase imageBase={};std::atomic<bool> on{false};std::atomic<uint32_t> taken{0};uint8_t* thunkCode=nullptr;
 codepatch::Group patches("weaponslots");
 Ops nativeOps(){Ops o;
     o.id=[](uint64_t sl){return *reinterpret_cast<volatile uint8_t*>(sl+IdByte);};
@@ -122,7 +123,7 @@ void install(discovery::Sampler& s){
     if(!thunkCode){thunkCode=codepatch::arena().take(code.size());if(!thunkCode)throw std::runtime_error("no memory for the thunk");}
     std::memcpy(thunkCode,code.data(),code.size());codepatch::process().flush(thunkCode,code.size());
     // The padding jumps to the thunk, the inline scan's exhausted branch to the padding, the allocator's entry to allocate().
-    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;
     std::string why;
     if(!patches.apply({codepatch::code("pad",B+Pad,jump(Jump::Rax12,B+Pad,reinterpret_cast<uint64_t>(thunkCode))),
                        codepatch::code("inline scan",B+InlineSite,jump(Jump::Rel5,B+InlineSite,B+Pad)),

@@ -51,10 +51,10 @@ struct Census {
     std::array<std::optional<std::array<float,2>>,3> value{};  // the config's amount range per size
     int target=-1;                             // the picked-up entry's index, -1 none (any type)
 };
-Census read(const discovery::Sampler&,uint64_t base);
+Census read(const discovery::Sampler&,mod::ImageBase base);
 
 using Log=std::function<void(const std::string&)>;   // one complete line, with its newline
 // One `WCARGO row=crystal ...` line per crystal (nearest first when the porter is known; within radius when given), then
 // `WCARGO row=end crystals=N shown=M radius=R|all centre=X,Y,Z|? ...`. A radius without a porter is refused.
-void report(const Census&,std::optional<double> radius,const std::optional<std::array<double,3>>& porter,uint64_t base,const Log&);
+void report(const Census&,std::optional<double> radius,const std::optional<std::array<double,3>>& porter,mod::ImageBase base,const Log&);
 }

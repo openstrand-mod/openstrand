@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Received structures built (config `build_received`, off by default; game_offsets.md, "Received structures built").
 // A structure the game makes from a server's answer is a Net construction record (owner byte +0xb2 == 2) that starts in
 // state 0 with object +0xaa 0x20 (still needs the online placement check) and without 0x10 (skip the range test). The
@@ -40,7 +41,7 @@ public:
     // The glue's step on the game thread: reads the pending records (own_strand::readStructures), decides, reads each
     // chosen record's two flag bytes again and writes +0xaa with `write` only while they are as they were seen.
     // Returns what was written.
-    std::vector<Change> step(const discovery::Sampler&,uint64_t base,uint64_t imageSize,const Write&);
+    std::vector<Change> step(const discovery::Sampler&,mod::ImageBase base,uint64_t imageSize,const Write&);
     unsigned changed() const {return changed_;}
     unsigned skipped() const {return skipped_;}   // chosen, then not written: the bytes had changed or the write failed
     // The log line for a change.
@@ -77,7 +78,7 @@ enum class Early{Off,Patched,Already,Differs,Failed};
 bool early(bool option,bool server);
 // Checks the builder's first bytes and the 0x28 bytes at AnswerFlags, then writes the two bytes with `code` and reads
 // them back.
-Early patchAnswers(const discovery::Sampler&,uint64_t base,const Builder::Write& code);
+Early patchAnswers(const discovery::Sampler&,mod::ImageBase base,const Builder::Write& code);
 const char* label(Early);   // "patched", "already", "differs", "failed", "off"
 std::string line(Early);    // the log line
 // One byte into the game's code (Windows: the page made writable for the write, the instruction cache flushed);

@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // Opt-in travel on a single server. Pure decisions and menu, no native calls or network work here.
 #include "dialog.h"
 #include "fast_timers.h"
@@ -34,7 +35,7 @@ Answer parse(const std::string&);
 std::optional<Grant> grant(const std::string&);
 std::string body(const State&,const std::string& target={});
 // Decode the exact double-checked construction-table snapshot. Never re-read with a display reader's fallback.
-std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>&,uint64_t imageBase,uint64_t imageSize);
+std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>&,mod::ImageBase imageBase,uint64_t imageSize);
 // The landing stays clear of known structures. Unknown table or bad coordinates refuses it. The native teleport
 // performs the riders' ground placement (+/-2 m). Its follow-up read checks for a fall; it never retries.
 std::optional<join::Plan> landing(const Grant&,const std::vector<std::array<double,3>>& structures,bool tableKnown);

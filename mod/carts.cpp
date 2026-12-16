@@ -1,4 +1,5 @@
 #include "carts.h"
+#include "image.h"
 #include "carry_place.h"
 #include "gamelayout.h"
 #include <algorithm>
@@ -11,7 +12,7 @@
 #include <windows.h>
 #endif
 namespace mod::carts {
-std::vector<Cart> read(const discovery::Sampler& s,uint64_t base){
+std::vector<Cart> read(const discovery::Sampler& s,mod::ImageBase base){
     std::vector<Cart> out;uint64_t manager=0,list=0;int32_t count=0;
     if(!s.read(base+game::DSBaggage2Manager::Slot,&manager,8)||!manager||!s.read(manager+game::DSBaggage2Manager::CarrierCount,&count,4)||!s.read(manager+game::DSBaggage2Manager::Carriers,&list,8)||!list
        ||count<=0||count>int32_t(MaxCarriers))return out;

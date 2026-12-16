@@ -131,7 +131,7 @@ const char* refusal(const Gate&);   // "" or why not
 using Block=std::array<uint8_t,BlockSize>;
 Block makeBlock(const Vec3& place,double angleDeg);
 // "" when both thunks read as the pinned build and the player system's global holds a pointer.
-std::string check(const discovery::Sampler&,uint64_t base);
+std::string check(const discovery::Sampler&,mod::ImageBase base);
 
 // The game's calls; injected so the tests run game-free.
 struct Native {
@@ -145,7 +145,7 @@ struct Native {
 Native native(const discovery::Sampler&);   // throws off Windows
 
 struct Frame {
-    const discovery::Sampler* s=nullptr;uint64_t base=0,world=0,porter=0;bool inWorld=false;
+    const discovery::Sampler* s=nullptr;mod::ImageBase base={};uint64_t world=0,porter=0;bool inWorld=false;
     std::vector<Vec3> bodies;             // the drawn other players' feet, game axes, in the order `body N` counts
 };
 class Lab {
@@ -170,7 +170,7 @@ private:
     std::map<uint32_t,Rec> recs_;
 };
 // What `dump` prints: the list and the selection (separate so a test reads them without the verb).
-std::vector<std::string> dumpLines(const discovery::Sampler&,uint64_t base,uint64_t porter,const std::vector<uint32_t>& mine);
+std::vector<std::string> dumpLines(const discovery::Sampler&,mod::ImageBase base,uint64_t porter,const std::vector<uint32_t>& mine);
 // The selector's tests on a record as the game computes them (0x27f3bd9..0x27f3c8e), in floats as the game does: the planar angle
 // atan2(-dx,dy) less the porter's heading atan2(-fx,fy) (0x25e48d0), fmod 2*pi, wrapped to [-pi,pi], as a magnitude in radians.
 float selectorAngle(double ex,double ey,float fx,float fy,double rx,double ry);
@@ -182,11 +182,11 @@ struct PadEntry {int32_t action=0;uint8_t active=0;};
 struct Arbitration {bool accept=false;int first=-1;std::string why;};
 Arbitration arbitrate(const std::vector<PadEntry>& d,uint32_t slot,uint32_t mapped);
 // `gates`: the read-only gate lines (a `PROMPT gates ...` line per group); `mine` are the mod's record ids.
-std::vector<std::string> gatesLines(const discovery::Sampler&,uint64_t base,uint64_t porter,const std::vector<uint32_t>& mine);
+std::vector<std::string> gatesLines(const discovery::Sampler&,mod::ImageBase base,uint64_t porter,const std::vector<uint32_t>& mine);
 // "" when the projection gate's first bytes read as the pinned build.
-std::string checkProject(const discovery::Sampler&,uint64_t base);
+std::string checkProject(const discovery::Sampler&,mod::ImageBase base);
 // The player-action object of a porter entity, vtables checked; why holds what stopped it.
-std::optional<uint64_t> actionObject(const discovery::Sampler&,uint64_t base,uint64_t porter,std::string& why);
+std::optional<uint64_t> actionObject(const discovery::Sampler&,mod::ImageBase base,uint64_t porter,std::string& why);
 
 RowPicture rowPicture(const Frame&);
 class RowLab {

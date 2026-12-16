@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "image.h"
 #include "codepatch.h"
 #include "census.h"
 #include "bodypool.h"
@@ -22,7 +23,7 @@
 namespace mod::spawners {
 using namespace detail;
 // ---- Mission scene facts ----
-bool sceneFact(const discovery::Sampler& s,uint64_t base,const Command& c,const FactApi& api,const Log& log){
+bool sceneFact(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const FactApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN scenefact refused: "+why+"\n");return false;};
     if(c.verb!=Verb::SceneFact||!c.address)return refuse("not a scene fact command");
 #ifndef MUTANT_SPAWNERS_SCENE_VTABLE
@@ -44,7 +45,7 @@ bool sceneFact(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 }
 
 // ---- The mission start check ----
-MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Command& c,const MissionApi& api,const Log& log){
+MissionVerdict missionCheck(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const MissionApi& api,const Log& log){
     MissionVerdict v;const uint32_t id=uint32_t(c.address);const bool flag=c.mode==1;
     const std::string head="SPAWN missioncheck "+std::to_string(id)+" flag "+std::to_string(int(flag))+": ";
     if(c.verb!=Verb::MissionCheck||!get<uint64_t>(s,base+game::DSMissionSystem::Slot)){log(head+"refused: no mission system\n");return v;}
@@ -92,7 +93,7 @@ std::string recordText(const discovery::Sampler& s,uint64_t rec){
     std::ostringstream o;o<<"rec+0x28 "<<int(get<uint8_t>(s,rec+0x28))<<", +0x29 "<<int(get<uint8_t>(s,rec+0x29))<<", +0x2a "<<int(get<uint8_t>(s,rec+0x2a))
      <<", +0x2c "<<get<uint16_t>(s,rec+0x2c)<<", +0x30 "<<hex(get<uint32_t>(s,rec+0x30));return o.str();}
 }
-bool missionStart(const discovery::Sampler& s,uint64_t base,const Command& c,const MissionApi& api,const Log& log){
+bool missionStart(const discovery::Sampler& s,mod::ImageBase base,const Command& c,const MissionApi& api,const Log& log){
     const uint32_t id=uint32_t(c.address);const std::string head="SPAWN missionstart "+std::to_string(id)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"\n");return false;};
     if(c.verb!=Verb::MissionStart)return refuse("not a mission start");
@@ -117,7 +118,7 @@ bool missionStart(const discovery::Sampler& s,uint64_t base,const Command& c,con
 namespace detail {
 bool weaponHeld(const KeptWarrior& k,uint64_t object){return std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==object;});}
 // One reference on a counted engine object, read back; false when it is not one or the count did not move.
-bool weaponHold(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,uint64_t object,const std::string& what){
+bool weaponHold(const discovery::Sampler& s,mod::ImageBase base,KeptWarrior& k,const WarriorApi& api,uint64_t object,const std::string& what){
     if(weaponHeld(k,object))return true;
     if(!imageObject(s,base,object)||!refs(s,object)||!api.addRef)return false;
     const uint32_t before=refs(s,object);
@@ -128,7 +129,7 @@ bool weaponHold(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const W
     k.held.push_back({object,rvaOf(s,base,object),what});return true;
 }
 // The references of owner at these offsets, and those of an array of references: each held and its slot recorded.
-uint32_t weaponRefs(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,uint64_t owner,const std::string& what,std::initializer_list<uint64_t> offsets,std::initializer_list<uint64_t> arrays){
+uint32_t weaponRefs(const discovery::Sampler& s,mod::ImageBase base,KeptWarrior& k,const WarriorApi& api,uint64_t owner,const std::string& what,std::initializer_list<uint64_t> offsets,std::initializer_list<uint64_t> arrays){
     uint32_t n=0;
     auto one=[&](uint64_t at,const std::string& name,uint64_t array,uint64_t data,uint32_t count,bool entity){
         const uint64_t object=get<uint64_t>(s,at);
@@ -146,7 +147,7 @@ uint32_t weaponCount(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint
 const std::vector<std::pair<uint16_t,uint64_t>>& weaponTableOf(const WeaponTables& t,const KeptWeapon& w){return w.projectile?t.projectiles:t.weapons;}
 std::string weaponKind(const KeptWeapon& w){return std::string(w.projectile?"projectile parameter ":"weapon parameter ")+(w.projectile?hex(w.id):weaponText(w.id));}
 }
-void weaponsKeep(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const std::vector<uint8_t>& ids,const WarriorApi& api,const Log& log,const std::string& tag){
+void weaponsKeep(const discovery::Sampler& s,mod::ImageBase base,KeptWarrior& k,const std::vector<uint8_t>& ids,const WarriorApi& api,const Log& log,const std::string& tag){
     auto say=[&](const std::string& row){log("SPAWN "+tag+": "+row+"\n");};
     const auto t=weaponTables(s,base);
     if(!t.read){say("the weapon parameters are NOT held: "+t.why);return;}
@@ -182,7 +183,7 @@ void weaponsKeep(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const 
         say(what+" "+hex(parameter)+" held, references "+std::to_string(before)+" -> "+std::to_string(refs(s,parameter))+"; "+std::to_string(own)+" of its references held, entity resource (+0x80) "+pointerField(s,parameter+ParameterEntity)
             +", "+std::to_string(projectiles)+" projectile parameter(s), "+std::to_string(deep)+" reference(s) one level down; "+(bad.empty()?std::string("complete"):"INCOMPLETE here: "+bad));}
 }
-std::string weaponsRestore(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,WeaponEntity mode,const Log& log,const std::string& tag){
+std::string weaponsRestore(const discovery::Sampler& s,mod::ImageBase base,KeptWarrior& k,const WarriorApi& api,WeaponEntity mode,const Log& log,const std::string& tag){
     const bool entity=mode==WeaponEntity::Held;
     auto say=[&](const std::string& row){log("SPAWN "+tag+": "+row+"\n");};
     if(k.weapons.empty())return {};
@@ -287,7 +288,7 @@ std::string weaponsRestore(const discovery::Sampler& s,uint64_t base,KeptWarrior
     say("weapon parameters "+std::to_string(weaponsBefore)+" -> "+std::to_string(t.weapons.size())+", projectile parameters "+std::to_string(projectilesBefore)+" -> "+std::to_string(t.projectiles.size()));
     return failed.empty()?pending:"registration not verified: "+failed;
 }
-std::string weaponsDrop(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,const Log& log,const std::string& tag){
+std::string weaponsDrop(const discovery::Sampler& s,mod::ImageBase base,KeptWarrior& k,const WarriorApi& api,const Log& log,const std::string& tag){
     auto say=[&](const std::string& row){log("SPAWN "+tag+": "+row+"\n");};
     std::vector<uint64_t> objects;
     const bool any=std::any_of(k.weapons.begin(),k.weapons.end(),[](const KeptWeapon& w){return w.registered;});
@@ -338,7 +339,7 @@ std::string weaponsDrop(const discovery::Sampler& s,uint64_t base,KeptWarrior& k
     k.weapons.clear();k.weaponSlots.clear();k.weaponSystem=0;
     return {};
 }
-void weaponsReport(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const std::vector<uint8_t>& ids,const Log& log,const std::string& tag,bool entity){
+void weaponsReport(const discovery::Sampler& s,mod::ImageBase base,const KeptWarrior& k,const std::vector<uint8_t>& ids,const Log& log,const std::string& tag,bool entity){
     auto say=[&](const std::string& row){log("SPAWN "+tag+" "+row+"\n");};
     const auto t=weaponTables(s,base);
     if(!t.read){say("weapon tables unreadable: "+t.why);return;}
@@ -379,7 +380,7 @@ void weaponsReport(const discovery::Sampler& s,uint64_t base,const KeptWarrior& 
 namespace detail {
 const char* streamText(int stream){return stream==2?"loaded":stream==1?"linked, not loaded":"no link";}
 }
-void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,WarriorState& state,const WarriorApi& api,const Log& log){
+void warriorKeep(const discovery::Sampler& s,mod::ImageBase base,const Command& c,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorkeep refused: "+why+"; nothing is held, do not rely on it after the replay\n");};
     if(c.verb!=Verb::WarriorKeep||!api.addRef||!api.release)return refuse("not a keep or the reference natives are missing");
     if(state.kept){
@@ -463,7 +464,7 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
         log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+game::BtUnitResource::Original)+", "+std::to_string(k.held.size())+" objects held, "+std::to_string(k.slots.size())+" references recorded; the replay may end (warriorrelease first)\n");
     }catch(const std::exception& e){refuse(e.what());}
 }
-void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorState& state,const Log& log){
+void warriorKeptRead(const discovery::Sampler& s,mod::ImageBase base,const WarriorState& state,const Log& log){
     if(!state.kept){log("SPAWN warriorkept: nothing kept\n");return;}
     const auto& k=*state.kept;const auto why=warriorIntact(s,base,k);
     WarriorUnits u;const bool read=warriorUnits(s,base,k.resource,k.uuid,u);
@@ -504,7 +505,7 @@ void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorStat
     std::string all;for(size_t i=0;i<missing.size();++i)all+=(i?"; ":"")+missing[i];
     log("SPAWN warrior realization "+(missing.empty()?std::string("ready: warriorat would not be refused for any of these"):"NOT ready: "+all)+"\n");
 }
-void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
+void warriorRestore(const discovery::Sampler& s,mod::ImageBase base,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
     if(!state.kept)return refuse("nothing kept (warriorkeep inside the Cliff replay first)");
     if(!api.list||!api.poke||!api.addRef)return refuse("the listing or reference natives are missing");
@@ -599,7 +600,7 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
     log("SPAWN warriorrestore: unit "+hex(after.unit)+" made from the kept resource "+hex(k.resource)+", pool "+std::to_string(after.pool)+" live "+std::to_string(after.live)
         +", body stream "+(stream==2?"loaded "+hex(bodyData(s,k.resource)):stream==1?std::string("linked, not loaded yet (it streams: warriorkept until loaded)"):std::string("NO LINK: the body cannot stream here"))+"\n");
 }
-void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
+void warriorDrop(const discovery::Sampler& s,mod::ImageBase base,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriordrop refused: "+why+"\n");};
     if(!state.kept){log("SPAWN warriordrop: nothing kept\n");return;}
     if(!api.release||!api.unlist)return refuse("the release natives are missing");
@@ -645,7 +646,7 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
         api.release(it->object);log("SPAWN warriordrop: "+it->what+" "+hex(it->object)+" given back\n");}
     state.kept.reset();
 }
-void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const WarriorApi& wapi,WarriorState& state,const Log& log){
+void warriorBody(const discovery::Sampler& s,mod::ImageBase base,const MuleApi& api,const WarriorApi& wapi,WarriorState& state,const Log& log){
     if(state.owned.empty()){log("WARRIORBODY: no owned warriors\n");return;}
     auto line=[&](uint64_t actor){
         const uint64_t weak=get<uint64_t>(s,actor+game::GameActor::EntityWeak);
@@ -691,7 +692,7 @@ void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,co
         }catch(const std::exception& e){log("WARRIORBODY refused id "+hex(o.id)+": "+e.what()+"\n");}
     }
 }
-void higgsInventory(const discovery::Sampler& s,uint64_t b,const MuleApi& api,const MissionApi& missions,const Log& log){
+void higgsInventory(const discovery::Sampler& s,mod::ImageBase b,const MuleApi& api,const MissionApi& missions,const Log& log){
     humanInventory(s,b,api,missions,log);
     for(const auto& u:readUnits(s,b))if(u.vtable==HiggsUnitVtable){
         const auto actors=get<uint64_t>(s,u.address+game::GameActorUnit::Actors);
@@ -703,7 +704,7 @@ void higgsInventory(const discovery::Sampler& s,uint64_t b,const MuleApi& api,co
             for(uint32_t j=0;j<std::min(n,uint32_t(MaxComponents));++j){Vec3 v{};log("HIGGSINV candidate "+std::to_string(j)+" "+(s.read(data+24*j,v.data(),24)?text(v):"unknown")+"\n");}
         }}
 }
-void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const MissionApi& missions,const Log& log,const std::vector<WarriorOwned>* owned){
+void humanInventory(const discovery::Sampler& s,mod::ImageBase base,const MuleApi& api,const MissionApi& missions,const Log& log,const std::vector<WarriorOwned>* owned){
     // Deliberately independent of storyboss::readLocal: no BossBattle/replay early-return, no sharing or writes.
     const auto units=readUnits(s,base);size_t found=0;
     for(const auto& u:units){
@@ -744,7 +745,7 @@ void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api
 }
 // ---- Higgs: the lab's keep, kept, restore and drop (higgsRun hands them here) ----
 bool detail::higgsLabVerb(Verb v){return v==Verb::HiggsKept||v==Verb::HiggsKeep||v==Verb::HiggsDrop||v==Verb::HiggsRestore;}
-void detail::higgsLab(const discovery::Sampler& s,uint64_t b,const Command& c,HiggsState& state,const HiggsApi& api,const Log& log,const char* name){
+void detail::higgsLab(const discovery::Sampler& s,mod::ImageBase b,const Command& c,HiggsState& state,const HiggsApi& api,const Log& log,const char* name){
     auto say=[&](const std::string& row){log("SPAWN "+std::string(name)+": "+row+"\n");};
     auto& rapi=api.resources;
     if(c.verb==Verb::HiggsKept){

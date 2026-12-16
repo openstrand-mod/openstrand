@@ -69,7 +69,7 @@ public:
     Census()=default;
     // Reads the unit list now (the manager, the count, the array in one copy, each unit's vtable). Pools and actors are
     // read on first use and kept. `uuids` (optional) remembers locator UUIDs across censuses; it must outlive this one.
-    static Census take(const discovery::Sampler& s,uint64_t base,LocatorUuids* uuids=nullptr){
+    static Census take(const discovery::Sampler& s,mod::ImageBase base,LocatorUuids* uuids=nullptr){
         Census c;c.s_=&s;c.base_=base;c.uuids_=uuids;
         if(!s.read(base+game::GameActorManager::Slot,&c.manager_,8)||!c.manager_)return c;
         if(uuids)uuids->look(c.manager_);
@@ -92,7 +92,7 @@ public:
     }
     bool readable() const {return readable_;}
     uint64_t manager() const {return manager_;}
-    uint64_t base() const {return base_;}
+    mod::ImageBase base() const {return base_;}
     int32_t count() const {return count_;}           // the list's count as read (also when over the ceiling)
     const std::vector<Unit>& units() const {return units_;}
     const discovery::Sampler* sampler() const {return s_;}
@@ -161,7 +161,7 @@ public:
     }
     unsigned decodes() const {return decodes_;}      // kinds decoded (tests: each at most once per census)
 private:
-    const discovery::Sampler* s_=nullptr;uint64_t base_=0,manager_=0;int32_t count_=0;bool readable_=false;
+    const discovery::Sampler* s_=nullptr;mod::ImageBase base_{};uint64_t manager_=0;int32_t count_=0;bool readable_=false;
     LocatorUuids* uuids_=nullptr;
     std::vector<Unit> units_;
     mutable std::vector<std::optional<Pool>> pools_;

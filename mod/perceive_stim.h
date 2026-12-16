@@ -62,7 +62,7 @@ struct Counters {uint64_t made=0,updated=0,released=0,removed=0,lost=0,refused=0
 class Stimuli {
 public:
     static constexpr size_t Slots=perceive::MaxStimuli;
-    Stimuli(const Calls&,uint64_t base);
+    Stimuli(const Calls&,mod::ImageBase base);
     // Make or update the stimulus of `player`'s body (entity `body`, the porter's entity `porter` for the resource). The
     // reason it was refused ("" = made or updated). The first call makes it; later ones write the place, velocity and
     // visibility under the pool lock, only while the node is still in the live list and ours.
@@ -79,7 +79,7 @@ public:
     // Any thread (the RemoveEntityNow detour): step 1 for the stimulus of a body that is going away. No lock, no allocation.
     void removing(uint64_t entity);
     bool anyPublished() const;                 // any thread: some stimulus is published (a cheap test before any other work)
-    uint64_t base() const {return base_;}
+    mod::ImageBase base() const {return base_;}
 private:
     struct Rec {uint64_t player=0,body=0,agent=0,resource=0,mgr=0,stimAt=0,parkedAt=0;bool parked=false;};
     struct Pub {std::atomic<uint64_t> player{0},stim{0},agent{0},entity{0},resource{0},mgr{0};};   // what any thread may read
@@ -90,7 +90,7 @@ private:
     unsigned step1(uint64_t mgr,uint64_t stim,uint64_t agent,uint64_t resource);   // any thread: atomic stores and compare-exchange only; the faults
     void unpublish(size_t slot);
     bool quiet() const;
-    Calls c_calls_;Counters c_;uint64_t base_;
+    Calls c_calls_;Counters c_;mod::ImageBase base_;
     std::map<uint64_t,Rec> recs_;
     Pub pub_[Slots];std::atomic<int> busy_{0};
 };

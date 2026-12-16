@@ -1,4 +1,5 @@
 #include "muleat.h"
+#include "image.h"
 #include "enemy_key.h"
 #include "gamelayout.h"
 #include "spawners.h"
@@ -36,7 +37,7 @@ bool derives(const discovery::Sampler& s,uint64_t type,uint64_t target,std::vect
     seen.push_back(type);uint8_t n=read<uint8_t>(s,s.base+type+6);if(n>8)return false;
     if(!n)return false;
     const auto bases=read<uint64_t>(s,s.base+type+0x60);
-    for(uint8_t i=0;i<n;++i){const auto parent=read<uint64_t>(s,bases+16*i);if(parent>=s.base&&parent<s.base+0x8000000&&derives(s,parent-s.base,target,seen))return true;}
+    for(uint8_t i=0;i<n;++i){const auto parent=read<uint64_t>(s,bases+16*i);if(parent>=s.base&&parent<s.base.address()+0x8000000&&derives(s,parent-s.base,target,seen))return true;}
     return false;
 }
 bool is(const discovery::Sampler& s,uint64_t object,uint64_t target){
@@ -524,7 +525,7 @@ Api native(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("MULEAT natives require Windows");
 #else
-    pin(s);const uint64_t B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
+    pin(s);const mod::ImageBase B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
     a.list=wa.list;a.unlist=wa.unlist;a.destroy=wa.release;a.find=ma.findActor;a.release=ma.release;a.poke=ma.poke;
     bool keptKnown=true;for(const auto& p:keptPins()){std::array<uint8_t,16> bytes{};keptKnown&=s.readStrict(B+p.rva,bytes.data(),bytes.size())&&bytes==p.bytes;}
     if(keptKnown){

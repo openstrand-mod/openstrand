@@ -1,4 +1,5 @@
 #include "rideprompt.h"
+#include "image.h"
 #include "codepatch.h"
 #include "codepins.h"
 #include "gamelayout.h"

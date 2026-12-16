@@ -6,7 +6,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 source = (ROOT/'discovery.cpp').read_text()
 mutants = [
- ('hash', 'expected==PinnedHash&&actual==expected', 'true'),
+ ('hash', 'expected==PinnedHash&&build.known', 'true'),
  ('unmapped', 'if(!a||!m.read(a,b.data(),n))return "null";', 'if(!a)return "null";m.read(a,b.data(),n);'),
  ('torn', '||std::memcmp(x,y,n)!=0', ''),
  ('torn', '||x!=y', ''),

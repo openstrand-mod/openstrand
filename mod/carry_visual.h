@@ -90,7 +90,7 @@ public:
     static constexpr uint64_t Remind=60000;
     // ok: the read worked this tick. Returns the line to log, or "" (most ticks).
     bool down() const {return down_;}
-    std::string observe(bool ok,const Why& why,const char* context,uint64_t nowMs,uint64_t imageBase);
+    std::string observe(bool ok,const Why& why,const char* context,uint64_t nowMs,mod::ImageBase imageBase);
 private:
     bool down_=false; uint64_t since_=0,reminded_=0;
 };

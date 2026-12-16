@@ -1,4 +1,5 @@
 #include "whaleclamp.h"
+#include "image.h"
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -76,7 +77,7 @@ void install(discovery::Sampler& s,const Code& c){
     auto& memory=c.memory?*c.memory:codepatch::process();
     const auto t=thunk(reinterpret_cast<uint64_t>(&clampThunk),s.base+Site+9);std::memcpy(code,t.data(),t.size());
     memory.flush(code,t.size());
-    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;
     // The padding becomes `mov r11, thunk; jmp r11`, the site `call` the padding and four nops.
     const std::vector<codepatch::Item> items={
         codepatch::code("pad",B+Pad,jump(Jump::R11_13,B+Pad,reinterpret_cast<uint64_t>(code))),

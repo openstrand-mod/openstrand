@@ -1,4 +1,5 @@
 #include "carry_visual.h"
+#include "image.h"
 #include <algorithm>
 #include <map>
 #include <sstream>
@@ -69,7 +70,7 @@ std::optional<std::vector<Item>> readCarried(const discovery::Sampler& s,uint64_
     }
     return out;
 }
-std::string Outage::observe(bool ok,const Why& why,const char* context,uint64_t now,uint64_t base){
+std::string Outage::observe(bool ok,const Why& why,const char* context,uint64_t now,mod::ImageBase base){
     std::ostringstream o;
     if(ok){
         if(!down_)return {};

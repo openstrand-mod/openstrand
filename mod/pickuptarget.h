@@ -17,7 +17,7 @@ constexpr uint64_t HandlerVtable=0x3d81e58;
 // (+0x228, the record a started pick-up works on, was never seen set for an E pick-up live, 2026-12-03: not read.)
 struct Target { int32_t candidate=-1; };
 // nullopt when the chain cannot be read (why says where).
-std::optional<Target> read(const discovery::Sampler&,uint64_t base,uint64_t porter,uint64_t manager,std::string& why);
+std::optional<Target> read(const discovery::Sampler&,mod::ImageBase base,uint64_t porter,uint64_t manager,std::string& why);
 // A record pointer as an index of this manager's table, -1 when it is none.
 int32_t indexOf(uint64_t record,uint64_t manager);
 }

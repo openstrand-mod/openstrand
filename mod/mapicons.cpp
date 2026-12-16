@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "mapicons.h"
 #include "gamelayout.h"
 #include "../common/hash.h"
@@ -146,7 +147,7 @@ void install(discovery::Sampler& s,const Board& b){
     labelOriginal=reinterpret_cast<LabelFn>(s.base+Label);textMake=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+0x191ca20);textAssign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+0x191caf0);textDrop=reinterpret_cast<void(*)(Text*)>(s.base+0x191cad0);
     original=reinterpret_cast<GatherFn>(s.base+Gather);addItem=reinterpret_cast<AddFn>(s.base+AddItem);board.store(&b,std::memory_order_release);
     // Each padding becomes `mov rax, hook; jmp rax`, then the call's four displacement bytes (one store) point at it.
-    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;
     const auto rel=codepatch::rel32(B+CallSite+5,B+Stub),rel2=codepatch::rel32(B+LabelSite+5,B+LabelStub);
     if(!rel||!rel2)throw std::runtime_error("map code cannot be written");
     const std::vector<codepatch::Item> items={
@@ -165,7 +166,7 @@ Stats stats(){return {updates.load(std::memory_order_relaxed),taken.load(std::me
 std::function<uint32_t()> nativeArea(discovery::Sampler& s){
     static const uint8_t want[12]={0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x7d,0xe8,0x4b,0x05,0x48};uint8_t got[12]{};
     if(!mod::codepins::read(s,s.base+game::GameModule::AreaId,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
-    auto* sp=&s;const uint64_t base=s.base;
+    auto* sp=&s;const mod::ImageBase base=s.base;
     return [sp,base]()->uint32_t{uint64_t module=0;if(!sp->read(base+game::GameModule::Slot,&module,8)||!module)return 0;const uint32_t a=reinterpret_cast<uint16_t(*)(uint64_t)>(base+game::GameModule::AreaId)(module);return a==0xffff?0:a;};
 }
 #else

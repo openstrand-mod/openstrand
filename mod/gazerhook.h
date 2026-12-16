@@ -229,7 +229,7 @@ ApplyOutcome applyArmedKill(const ArmRequest& req, GazerState& st);
 detour::Spec spec();
 codepins::Table pins();
 std::string verify(const discovery::Sampler&);
-bool installOn(codepatch::Group& group, codepatch::Memory& memory, codepatch::Arena& arena, uint64_t base,
+bool installOn(codepatch::Group& group, codepatch::Memory& memory, codepatch::Arena& arena, mod::ImageBase base,
                uint64_t hook, uint64_t& entry, std::string& why);
 
 // Process-wide hook control (Windows installs the inline detour; non-Windows throws on install). install() is opt-in,

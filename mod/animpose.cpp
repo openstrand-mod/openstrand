@@ -2,6 +2,7 @@
 // (TrollTaylor/stranded-together@781ee2a): native/mod/real_body.cpp (Detour, ApplyBody, CheckHdr, CallPoseFns,
 // CheckHookSites), docs/real-partner-body.md section 3.
 #include "animpose.h"
+#include "image.h"
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -265,7 +266,7 @@ namespace {
 uint8_t* trampolinePiece=nullptr;
 codepatch::Group group("animpose");
 std::atomic<bool> up{false};
-uint64_t image=0;
+mod::ImageBase image={};
 bool winRead(void*,uint64_t at,void* out,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(at),out,n,&got)&&got==n;}
 bool winWrite(void*,uint64_t at,const void* in,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&WriteProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),in,n,&got)&&got==n;}
 void winMatrices(void*,uint64_t pose){reinterpret_cast<void(*)(void*)>(image+ModelMatrices)(reinterpret_cast<void*>(pose));}

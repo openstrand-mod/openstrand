@@ -1,4 +1,5 @@
 #include "actorcensus.h"
+#include "image.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -219,7 +220,7 @@ Census read(const discovery::Sampler& s,unsigned kinds,const World& w){
             c.cargoRead=true;
             constexpr unsigned chunk=256;const uint64_t stride=game::DSBaggage2Manager::RecordStride;
             std::vector<uint8_t> buf(size_t(chunk*stride));
-            for(uint64_t base=0;base<BagMax;base+=chunk){
+            for(mod::ImageBase base={};base<BagMax;base+=chunk){
                 const unsigned cnt=unsigned(BagMax-base<chunk?BagMax-base:chunk);
                 if(!s.read(mgr+game::DSBaggage2Manager::Records+stride*base,buf.data(),size_t(stride*cnt)))continue;
                 for(unsigned j=0;j<cnt;++j){

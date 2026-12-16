@@ -1,4 +1,5 @@
 #include "missionsteps.h"
+#include "image.h"
 #include "codepatch.h"
 #include <algorithm>
 #include <cmath>
@@ -132,7 +133,7 @@ uint64_t lost(){return lostCount.load();}
 bool installed(){return hooked.load();}
 #ifdef _WIN32
 namespace {
-uint64_t image=0;uint8_t* trampoline=nullptr;uint8_t* stub=nullptr;
+mod::ImageBase image={};uint8_t* trampoline=nullptr;uint8_t* stub=nullptr;
 codepatch::Group entries("missionsteps");
 using Run=uint64_t(*)(uint64_t,uint64_t,uint64_t);
 // Watch-only: the entry goes into the ring and the handler runs unchanged.

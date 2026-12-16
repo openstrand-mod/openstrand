@@ -1,4 +1,5 @@
 #include "notice.h"
+#include "image.h"
 #include "codepins.h"
 #include "fast_timers.h"
 #include "nametag.h"
@@ -119,7 +120,7 @@ Api nativeApi(discovery::Sampler& s){
     using StrFn=void(*)(void*,const char16_t*);using ReleaseFn=void(*)(void*);
     auto add=reinterpret_cast<AddFn>(s.base+entries[0].rva);auto make=reinterpret_cast<StrFn>(s.base+entries[1].rva);
     auto release=reinterpret_cast<ReleaseFn>(s.base+entries[2].rva);
-    auto* sp=&s;const uint64_t base=s.base;
+    auto* sp=&s;const mod::ImageBase base=s.base;
     Api a;
     a.show=[sp,base,add,make,release](const std::u16string& text,uint8_t icon)->bool{
         if(text.empty()||text.size()>160||(icon!=PlainIcon&&icon!=LikeIcon))return false;

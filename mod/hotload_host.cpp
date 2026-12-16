@@ -137,7 +137,7 @@ std::string unstamped(const std::string& line,const std::string& stamp) {
 
 Host::Host(Loader& l,Memory& m,Services s,fs::path folder,std::string stamp)
     :loader_(l),memory_(m),services_(std::move(s)),folder_(std::move(folder)),stamp_(std::move(stamp)) {
-    api_.size=sizeof api_;api_.abi=MODFEAT_ABI;api_.ctx=this;api_.image_base=services_.imageBase;
+    api_.size=sizeof api_;api_.abi=MODFEAT_ABI;api_.ctx=this;api_.image_base=services_.imageBase.map()?0:services_.imageBase.address();   // the lab module knows only the pinned build's RVAs: on a mapped build (image.h) it runs as in a game-free host
     api_.log=&cLog;api_.post=&cPost;api_.read=&cRead;api_.write=&cWrite;api_.patch=&cPatch;api_.unpatch=&cUnpatch;
     api_.park=&cPark;api_.claim=&cClaim;api_.now_ms=&cNow;
     api_.park_data=&cParkData;api_.claim_data=&cClaimData;

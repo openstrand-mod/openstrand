@@ -36,9 +36,9 @@ struct Online { std::string id; uint32_t area=0; uint8_t kind=NoKind,state=0,lis
 struct Select { bool(*record)(const structures::Record&)=nullptr; bool(*object)(const Structure&)=nullptr; };
 constexpr uint64_t ObjectFields=0xa8;                // flags +0xa8, owner +0xb2, creator +0xb4, online id +0xb8: one read
 // Every construction record with its flags, owner byte, creator and online id (objects that cannot be read are left out).
-std::vector<Structure> readStructures(const discovery::Sampler&,uint64_t base,uint64_t imageSize,Select={});
+std::vector<Structure> readStructures(const discovery::Sampler&,mod::ImageBase base,uint64_t imageSize,Select={});
 // Every element of every area's three lists.
-std::vector<Online> readOnline(const discovery::Sampler&,uint64_t base);
+std::vector<Online> readOnline(const discovery::Sampler&,mod::ImageBase base);
 bool mine(const Structure&);   // a built Player variant
 bool mine(const Online&);      // creator user 1, not failed
 // The server's object letter for a construction type (both variants), and for an EDSNetSyncObjectType; 0 when none.

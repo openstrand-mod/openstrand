@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "groundz.h"
 #include "gamelayout.h"
 #include <cstring>
@@ -63,7 +64,7 @@ Cast native(discovery::Sampler& s){
     if(!s.read(s.base+FilterVtable,&slot,8)||slot!=s.base+0x1a47ea0)throw std::runtime_error("the query filter's vtable differs");
     // The MULE ground projection calls the query as read (0x2dd5ab5) with this filter's vtable (0x2dd550e).
     if(!s.read(s.base+0x2dd5ab5,&op,1)||op!=0xe8||!s.read(s.base+0x2dd5ab6,&rel,4)||0x2dd5ab5+5+int64_t(rel)!=int64_t(QueryFn))throw std::runtime_error("the ground projection does not call the query");
-    const uint64_t base=s.base;
+    const mod::ImageBase base=s.base;
     return [base](const Vec3& from,const Vec3& to)->std::optional<std::vector<Vec3>>{
         for(double v:from)if(!std::isfinite(v))return std::nullopt;
         for(double v:to)if(!std::isfinite(v))return std::nullopt;

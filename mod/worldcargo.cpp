@@ -1,4 +1,5 @@
 #include "worldcargo.h"
+#include "image.h"
 #include "../common/hash.h"
 #include "codepatch.h"
 #include "../world/json.h"
@@ -76,7 +77,7 @@ uint64_t denied(){return rejected.load();}
 bool installed(){return hooked.load();}
 #ifdef _WIN32
 namespace {
-uint64_t image=0;discovery::Sampler* reader=nullptr;uint8_t* createTrampoline=nullptr;uint8_t* generatorTrampoline=nullptr;
+mod::ImageBase image={};discovery::Sampler* reader=nullptr;uint8_t* createTrampoline=nullptr;uint8_t* generatorTrampoline=nullptr;
 thread_local uint32_t jobUid=0,jobSeed=0;
 using Create=uint64_t(*)(uint64_t,uint8_t*);
 using Job=void(*)(uint64_t,uint8_t*);

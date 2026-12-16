@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "image.h"
 #include "replayhooks.h"
 #include "gamelayout.h"
 #include <atomic>
@@ -12,7 +13,7 @@ std::atomic<bool> on{false};std::atomic<int64_t> mission{-1};std::atomic<int32_t
 std::mutex lock;std::vector<Record> ring;
 void keep(const Record& r){std::lock_guard<std::mutex> g(lock);if(ring.size()>=Ring)ring.erase(ring.begin());ring.push_back(r);}
 #ifdef _WIN32
-uint64_t imageBase=0;
+mod::ImageBase imageBase={};
 using Fn=uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t);
 Fn acceptFn=nullptr,blackboardFn=nullptr,scriptFn=nullptr,startFn=nullptr;
 uint32_t word(uint64_t at){uint32_t v=0;if(at)std::memcpy(&v,reinterpret_cast<void*>(at),4);return v;}

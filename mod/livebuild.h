@@ -1,4 +1,5 @@
 #pragma once
+#include "image.h"
 // What other players build, at once (opt-in with `build_received` in group play; ../world/README.md, "What others build,
 // at once"). The game asks the server for other players' structures only when it loads an area, and only for some kinds,
 // so what another player builds while this one plays would appear at his next load of that area, or never (a
@@ -96,7 +97,7 @@ private:
 using Read=std::function<bool(uint64_t,void*,size_t)>;
 using Write=std::function<bool(uint64_t,const void*,size_t)>;
 constexpr uint64_t EmptyString=0x4562cb0;
-bool takeDown(const Read&,const Write&,uint64_t base,const Seen&);
+bool takeDown(const Read&,const Write&,mod::ImageBase base,const Seen&);
 // The reads, on a thread of their own at the server's pace: each answer read is kept for the game thread (take), and
 // `since` follows the last one. If the game thread does not take them for a while, they are dropped and the next read
 // is a full one.

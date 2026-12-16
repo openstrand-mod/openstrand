@@ -4,9 +4,24 @@
 namespace mod::discovery {class Sampler;}
 #include <array>
 #include <cstdint>
+#include "image.h"
 namespace mod::dispatch {
 constexpr uint64_t PeekReturn=0x1a19387, FrameReturn=0x263d2ae;
 constexpr std::array<uint64_t,5> FrameStack={PeekReturn,0x1a17aec,FrameReturn,0x263a869,0x263753d};
+// The proxy's view of the game executable (it carries no build map, image.h): the places it matches on the game
+// thread, for each supported executable, told apart by the PE header's TimeDateStamp and SizeOfImage. The Epic Games
+// Store's are the pinned ones moved through its map (tools/buildmap.py, docs/design/epic.md), each checked by the bytes
+// around it. Another executable is taken as the pinned one: the proxy then matches nothing it does not know, and the
+// mod refuses that build by its hash.
+struct Host {uint32_t stamp,imageSize;uint64_t peekReturn;std::array<uint64_t,5> frames;uint64_t foregroundReturn,keyboardSlot,mouseSlot;};
+constexpr Host SteamHost{0x65b642b2,0x81b6000,PeekReturn,FrameStack,0x19b9697,0x5559208,0x5559200};
+constexpr Host EpicHost{0x65b64487,0x81b8000,0x1a17077,{0x1a17077,0x1a157dc,0x263ff9e,0x263d559,0x263a22d},0x19b7147,0x555af98,0x555af90};
+inline const Host& hostFor(uint32_t stamp,uint32_t imageSize) {
+#ifndef MUTANT_DISPATCH_HOST_STEAM_ONLY
+    if(stamp==EpicHost.stamp&&imageSize==EpicHost.imageSize)return EpicHost;
+#endif
+    return SteamHost;
+}
 struct Sites {uint64_t peekCall,getCall,framePattern,outerCall,loopCall,peekIat,getIat,outerTarget,loopTarget,applicationGlobal;};
 constexpr Sites PinnedSites{0x1a19381,0x1a19398,0x263d29e,0x263a864,0x2637538,0x3b3a7b8,0x3b3a7c0,0x263cfe0,0x263a5d0,0x577d3f0};
 #ifdef MOD_FAKE_NETWORK
@@ -39,15 +54,21 @@ public:
         thread_=actual;return true;
     }
 };
-inline bool frameStack(const uint64_t* frames,size_t count,uint64_t base,uint64_t size) {
+// `base`: a load address (the proxy, with the stack of its Host) or the mod's image (a Base: frames - base is then the
+// pinned build's RVA, and the pinned stack applies to every build).
+template<class B> inline bool frameStackOf(const uint64_t* frames,size_t count,const B& base,uint64_t size,const std::array<uint64_t,5>& stack) {
     size_t index=0;
     for(size_t i=0;i<count;++i) {
         if(frames[i]<base || frames[i]-base>=size)continue;
 #ifndef MUTANT_DISPATCH_STACK
-        if(index>=FrameStack.size() || frames[i]-base!=FrameStack[index])return false;
+        if(index>=stack.size() || frames[i]-base!=stack[index])return false;
 #endif
-        if(++index==FrameStack.size())return true;
+        if(++index==stack.size())return true;
     }
     return false;
 }
+inline bool frameStack(const uint64_t* frames,size_t count,uint64_t base,uint64_t size,const std::array<uint64_t,5>& stack=FrameStack) {
+    return frameStackOf(frames,count,base,size,stack);
+}
+inline bool frameStack(const uint64_t* frames,size_t count,const image::Base& base,uint64_t size) {return frameStackOf(frames,count,base,size,FrameStack);}
 }

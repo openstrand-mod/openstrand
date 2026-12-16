@@ -1,4 +1,5 @@
 #include "promptlab.h"
+#include "image.h"
 #include <chrono>
 #include <algorithm>
 #include <cmath>
@@ -39,18 +40,18 @@ std::string num(double v){if(v==0)v=0;char b[40];std::snprintf(b,sizeof b,"%.3f"
 std::string at3(const Vec3& p){return "("+num(p[0])+","+num(p[1])+","+num(p[2])+")";}
 bool pointerLike(uint64_t v){return v>=0x10000&&v<0x800000000000ULL;}
 // The ids of the game's list; false (and why) when it does not read as a list.
-bool readList(const discovery::Sampler& s,uint64_t base,uint64_t& array,uint32_t& count,std::string& why){
+bool readList(const discovery::Sampler& s,mod::ImageBase base,uint64_t& array,uint32_t& count,std::string& why){
     uint64_t G=0;if(!s.read(base+game::DSPlayerSystem::Slot,&G,8)||!pointerLike(G)){why="the player system is not readable";return false;}
     int32_t n=0;if(!s.read(G+ListCount,&n,4)||!s.read(G+ListArray,&array,8)){why="the player system's list is not readable";return false;}
     if(n<0||uint32_t(n)>MaxList){why="the list count reads as "+std::to_string(n);return false;}
     if(n&&!pointerLike(array)){why="the list array is not a pointer";return false;}
     count=uint32_t(n);return true;}
-bool ids(const discovery::Sampler& s,uint64_t base,std::vector<uint32_t>& out,std::string& why){
+bool ids(const discovery::Sampler& s,mod::ImageBase base,std::vector<uint32_t>& out,std::string& why){
     uint64_t array=0;uint32_t n=0;if(!readList(s,base,array,n,why))return false;
     out.clear();for(uint32_t i=0;i<n;++i){uint32_t id=0;if(!s.read(array+uint64_t(i)*RecordSize,&id,4)){why="a record is not readable";return false;}out.push_back(id);}
     return true;}
 // The index and address of the record with this id in the game's list.
-bool findRecord(const discovery::Sampler& s,uint64_t base,uint32_t id,uint64_t& at,uint32_t& index,std::string& why){
+bool findRecord(const discovery::Sampler& s,mod::ImageBase base,uint32_t id,uint64_t& at,uint32_t& index,std::string& why){
     uint64_t array=0;uint32_t n=0;if(!readList(s,base,array,n,why))return false;
     for(uint32_t i=0;i<n;++i){uint32_t v=0;if(!s.read(array+uint64_t(i)*RecordSize,&v,4)){why="a record is not readable";return false;}
         if(v==id){at=array+uint64_t(i)*RecordSize;index=i;return true;}}
@@ -213,7 +214,7 @@ Block makeBlock(const Vec3& place,double angleDeg){
 #endif
     return b;}
 
-std::string checkProject(const discovery::Sampler& s,uint64_t base){
+std::string checkProject(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_PROJECT_PIN
     uint8_t got[sizeof ProjectBytes]{};
     if(!s.read(base+ProjectRva,got,sizeof got))return "the projection gate is not readable";
@@ -223,7 +224,7 @@ std::string checkProject(const discovery::Sampler& s,uint64_t base){
 #endif
     return {};}
 
-std::string check(const discovery::Sampler& s,uint64_t base){
+std::string check(const discovery::Sampler& s,mod::ImageBase base){
     uint8_t got[sizeof RegisterBytes]{};
 #ifndef MUTANT_PROMPTLAB_PINS
     if(!s.read(base+RegisterRva,got,sizeof RegisterBytes))return "the register export is not readable";
@@ -235,7 +236,7 @@ std::string check(const discovery::Sampler& s,uint64_t base){
     return {};
 }
 
-std::optional<uint64_t> actionObject(const discovery::Sampler& s,uint64_t base,uint64_t porter,std::string& why){
+std::optional<uint64_t> actionObject(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter,std::string& why){
     if(!porter){why="no porter entity";return std::nullopt;}
     uint64_t C=0,P=0,A=0,vt=0;
     if(!s.read(porter+PorterController,&C,8)||!pointerLike(C)){why="the porter's controller is not readable";return std::nullopt;}
@@ -246,7 +247,7 @@ std::optional<uint64_t> actionObject(const discovery::Sampler& s,uint64_t base,u
     if(!s.read(A,&vt,8)||vt!=base+ActionVtable){why="the player-action object's vtable is not 0x3d82080";return std::nullopt;}
     return A;}
 
-std::vector<std::string> dumpLines(const discovery::Sampler& s,uint64_t base,uint64_t porter,const std::vector<uint32_t>& mine){
+std::vector<std::string> dumpLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter,const std::vector<uint32_t>& mine){
     std::vector<std::string> out;std::string why;uint64_t array=0;uint32_t n=0;
     if(!readList(s,base,array,n,why)){out.push_back("PROMPT dump refused: "+why);return out;}
     out.push_back("PROMPT dump list count="+std::to_string(n)+" array="+hex(array)+(n>MaxDump?" (first "+std::to_string(MaxDump)+" shown)":""));
@@ -268,7 +269,7 @@ std::vector<std::string> dumpLines(const discovery::Sampler& s,uint64_t base,uin
     return out;}
 
 // ---- gates ----
-std::vector<std::string> gatesLines(const discovery::Sampler& s,uint64_t base,uint64_t porter,const std::vector<uint32_t>& mine){
+std::vector<std::string> gatesLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter,const std::vector<uint32_t>& mine){
     std::vector<std::string> out;std::string why;
     const auto A=actionObject(s,base,porter,why);
     if(!A){out.push_back("PROMPT gates refused: action object not reached: "+why);return out;}
@@ -548,7 +549,7 @@ std::vector<std::string> RowLab::frame(const Frame& f){
 
 #ifdef _WIN32
 Native native(const discovery::Sampler& s){
-    Native n;const uint64_t B=s.base;
+    Native n;const mod::ImageBase B=s.base;
     n.registerInfo=[B](const Block* b,uint32_t id,uint32_t slot,uint32_t label,uint32_t a5,bool flag){
         reinterpret_cast<void(*)(const void*,uint32_t,uint32_t,uint32_t,uint32_t,uint8_t)>(B+RegisterRva)(b->data(),id,slot,label,a5,flag?1:0);};
     n.unregisterInfo=[B](uint32_t id){reinterpret_cast<void(*)(uint32_t)>(B+UnregisterRva)(id);};

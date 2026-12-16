@@ -365,7 +365,7 @@ private:
         out=reinterpret_cast<uint32_t(*)(uint64_t)>(slot)(obj);return true;
     }
     struct EntryAt { uint64_t entry=0;std::vector<uint64_t> rows; };
-    discovery::Sampler& s_;uint64_t base_;alignas(16) uint8_t req_[RequestBytes]{};std::vector<uint64_t> list_;std::vector<EntryAt> entries_;
+    discovery::Sampler& s_;mod::ImageBase base_;alignas(16) uint8_t req_[RequestBytes]{};std::vector<uint64_t> list_;std::vector<EntryAt> entries_;
 };
 }
 std::unique_ptr<Game> nativeGame(discovery::Sampler& s,std::string* why){
