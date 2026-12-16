@@ -21,7 +21,7 @@ struct Values {
     std::string groupPolicy="friends";
     std::string challenge;
     long long crashSeenMs=0;               // the newest game crash the player was told about (UTC ms; crashcard.h)
-    bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,showAdvanced=false,styleForAll=true,styleWasSet=false;
+    bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,styleForAll=true,styleWasSet=false;
 };
 // The pairs for the keys of Values, with the player's name and the game folder (UTF-8), in the order of the file.
 Pairs pairs(const Values&,const std::string& name,const std::string& game);

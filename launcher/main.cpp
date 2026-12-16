@@ -58,7 +58,7 @@ unsigned& othersDrawn=saved.othersDrawn;   // Settings: other players drawn as f
 launcher::GroupChoices groupChoices;   // the Group settings page (group_features.h)
 bool &styleForAll=saved.styleForAll,&styleWasSet=saved.styleWasSet;   // as host: everyone who joins uses this launcher's group settings; whether this launcher set the server's rule
 std::string styleNote;                    // what came of it, for the status line
-bool &showAll=saved.showAll,&showAdvanced=saved.showAdvanced;   // every setting of the Group settings page / the advanced ones of Settings
+bool &showAll=saved.showAll;   // Show every setting: every setting of the Group settings page and the few of Settings most players do not need (one switch, a box on each page)
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
@@ -1881,7 +1881,7 @@ int settingsRow(int labelId,int fieldId,int y,int fieldX,int fieldW,int W){
 void layoutSettings(int W){
     int y=0,col=std::min(470,W*52/100);
     auto option=[&](int id,int x,int w){int h=optionH(id,w);place(id,X0+x,y,w,h);y+=h+4;};
-    bool adv=showAdvanced;
+    bool adv=showAll;
     for(int id:std::initializer_list<int>{221,Port,CoopRules,PublishJobs,223,GroupPolicy,224,HLinks,Protocol,222})show(id,adv);
     place(HGame,X0,y,W,26);y+=34;
     int h=wrapH(220,W);place(220,X0,y,W,h);y+=h+6;place(GamePath,X0,y,W,th::sizes.field);y+=th::sizes.field+10;
@@ -2562,8 +2562,9 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==StyleForAll){styleForAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==ShowCharacters){groupChoices.showCharacters=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==SelfCharacter){groupChoices.selfCharacter=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
-                if(id==ShowAllBox){showAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
-                if(id==AdvancedBox){showAdvanced=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
+                if(id==ShowAllBox||id==AdvancedBox){   // one switch, a box on each page: the other box follows
+                    showAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
+                    SendMessageW(child(id==ShowAllBox?AdvancedBox:ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);saveSettings();render();}
                 for(auto& e:ExtraControls)if(id==e.first){   // the built group features (group_features.h extras())
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
                     for(auto& x:launcher::extras())if(std::string(x.key)==e.second)groupChoices.*x.field=checked;
@@ -2651,7 +2652,7 @@ void buildControls(){
     control(PageSettings,PortMapBox,L"BUTTON",L"Open my router's port while hosting (UPnP, NAT-PMP)",BS_AUTOCHECKBOX);
     SendMessageW(child(PortMapBox),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,PortFx,L"Turn it on when you host and a friend outside your home cannot join, unless you both use Tailscale. Your router then lets players reach this PC while you host.");
-    control(PageSettings,AdvancedBox,L"BUTTON",L"Show advanced settings",BS_AUTOCHECKBOX);SendMessageW(child(AdvancedBox),BM_SETCHECK,showAdvanced?BST_CHECKED:BST_UNCHECKED,0);
+    control(PageSettings,AdvancedBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX);SendMessageW(child(AdvancedBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,223,L"Rules of a new group world:");control(PageSettings,GroupPolicy,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Friends: everything shared",L"Solo archive: one player",L"Public: members, review, limits"})SendMessageW(child(GroupPolicy),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     for(int i=0;i<3;++i)if(groupPolicy==PolicyNames[i])SendMessageW(child(GroupPolicy),CB_SETCURSEL,i,0);
@@ -2816,7 +2817,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         updateSettings=update::settingsFromIni(readIni());
         groupChoices=launcher::groupChoicesFromIni(readIni());
         styleForAll=GetPrivateProfileIntW(L"launcher",L"style_for_all",1,settingsFile.c_str())!=0;styleWasSet=GetPrivateProfileIntW(L"launcher",L"style_was_set",0,settingsFile.c_str())!=0;
-        showAll=GetPrivateProfileIntW(L"launcher",L"show_all_settings",0,settingsFile.c_str())!=0;showAdvanced=GetPrivateProfileIntW(L"launcher",L"show_advanced",0,settingsFile.c_str())!=0;
+        showAll=GetPrivateProfileIntW(L"launcher",L"show_all_settings",0,settingsFile.c_str())!=0;   // an old show_advanced line is ignored (merged into it, v0.4.2)
         if(launcher::advice::fresh(readIni()))takeStyle(launcher::advice::Style::Story);   // a launcher that was never started begins with what is recommended
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}
         std::string listTests,useTest;bool listTestsOnly=false;   // --list-test-saves, --use-test-save ID

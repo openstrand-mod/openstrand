@@ -145,7 +145,7 @@ int main(int argc,char** argv){
 
     // ---- the Play page's host choices and the Playthroughs window
     for(auto c:{"LegacyLobby","YourColour","OthersDeath","NewGroupFeatures","TestModeBox","EnemyPos","FightHandoff"})check_msg(!op::forControl(c),std::string("a removed control has no entry: ")+c);
-    for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode","fight_handoff"})check_msg(!op::forIni(k),std::string("a removed key has no entry: ")+k);
+    for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode","fight_handoff","show_advanced"})check_msg(!op::forIni(k),std::string("a removed key has no entry: ")+k);
     for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"})check_msg(!op::forControl(c),std::string("the retired two-player lobby has no entry: ")+c);
     for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check_msg(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
