@@ -144,14 +144,14 @@ int main(int argc,char** argv){
     }
 
     // ---- the Play page's host choices and the Playthroughs window
-    for(auto c:{"LegacyLobby","YourColour","OthersDeath","NewGroupFeatures","TestModeBox","EnemyPos"})check_msg(!op::forControl(c),std::string("a removed control has no entry: ")+c);
-    for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode"})check_msg(!op::forIni(k),std::string("a removed key has no entry: ")+k);
+    for(auto c:{"LegacyLobby","YourColour","OthersDeath","NewGroupFeatures","TestModeBox","EnemyPos","FightHandoff"})check_msg(!op::forControl(c),std::string("a removed control has no entry: ")+c);
+    for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode","fight_handoff"})check_msg(!op::forIni(k),std::string("a removed key has no entry: ")+k);
     for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"})check_msg(!op::forControl(c),std::string("the retired two-player lobby has no entry: ")+c);
     for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check_msg(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
     for(auto c:{"StoryFinish","StoryLead","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
-    for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","FightHandoff","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
+    for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
     check_msg(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
     for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check_msg(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
     {auto o=op::forControl("HostShared");check_msg(o&&o->status==op::Status::Plain&&std::string(o->ini)=="host_story","the shared story is finished (released in 0.3.0)");}
@@ -168,10 +168,9 @@ int main(int argc,char** argv){
             // a feature that needs another choice, the server or other players shown says so in its own text
             if(o)check_msg(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check_msg(listed.size()==28,"twenty-eight group features have a box");
+        check_msg(listed.size()==27,"twenty-seven group features have a box");
         auto load=op::forIni("group_load");check_msg(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
         auto br=op::forIni("group_boss_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos,"the boss on demand needs the story bosses, and says so");
-        auto ho=op::forIni("fight_handoff");check_msg(ho&&std::string(ho->what).find("Offer my fights")!=std::string::npos,"the hand-off needs offered fights, and says so");
         auto zip=op::forIni("group_ziplines");check_msg(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");
         for(auto key:{"route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"}){auto o=op::forIni(key);check_msg(o&&*o->control&&o->who==op::Who::Me,std::string("a key choice: ")+key);}
         {auto o=op::forIni("job_board_key");check_msg(o&&std::string(o->what).find("Needs jobs")!=std::string::npos,"the job board key says it needs jobs");}

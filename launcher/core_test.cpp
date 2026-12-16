@@ -958,13 +958,16 @@ int main(int argc,char** argv) {
              auto fresh2=launcher::advice::upgradeDefaults("[launcher]\ngame=C:\\x\n");require_exit_msg(fresh2.turnedOn.empty(),"an ini that never saved a choice lists nothing");
              require_exit_msg(launcher::groupChoicesFromIni("").spectate&&launcher::groupChoicesFromIni("").groupZiplines,"absent keys are the new defaults");}
             std::string written;for(auto& kv:launcher::groupChoicesPairs(old))written+=kv.first+";";
-            require_exit_msg(written.find("new_group_features")==std::string::npos&&written.find("others_death_pose")==std::string::npos,"the umbrella and the death pose are never written again");}
+            require_exit_msg(written.find("new_group_features")==std::string::npos&&written.find("others_death_pose")==std::string::npos,"the umbrella and the death pose are never written again");
+            {launcher::Session h;h.group=launcher::Group::Host;h.server="100.70.1.2";h.playerId=77;h.noticeToken="Ab12cd34";h.choices=launcher::groupChoicesFromIni("[launcher]\nfight_handoff=1\nhost_fights=1\n");
+             std::string pairs;for(auto& kv:launcher::groupChoicesPairs(h.choices))pairs+=kv.first+";";
+             require_exit_msg(pairs.find("fight_handoff")==std::string::npos&&launcher::config(h).find("fight_handoff")==std::string::npos,"the removed fight hand-off box: an old file's line is ignored and never written (the shared catchers hand fights over)");}}
     }
     {   // The built group features that had no control, and the key choices (group_features.h extras(), keyOptions()). Each is
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==28,"twenty-eight features have a box");
+        require_exit_msg(launcher::extras().size()==27,"twenty-seven features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -974,13 +977,12 @@ int main(int argc,char** argv) {
             if(key=="group_ziplines")return token&&buildReceived;
             if(key=="group_load")return handover;
             if(key=="group_boss_replays")return c.storyBosses;
-            if(key=="fight_handoff")return c.hostFights||c.joinFights;
             return true;};   // the others need only other players shown (set), gestures nothing
         auto mod_has=[&](const mod::Config& m,const std::string& key){
             const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"story_panel",m.storyPanel},{"gestures",m.gestures},
                 {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},{"group_boss_replays",m.groupBossReplays},
                 {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
-                {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"fight_handoff",m.fightHandoff},{"case_markers",m.caseMarkers}};
+                {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"case_markers",m.caseMarkers}};
             auto it=fields.find(key);require_exit_msg(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
         for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
             if(std::string(e.key)=="status_screen"||std::string(e.key)=="keep_own_look")continue;   // on in the mod unless written false: their own checks below

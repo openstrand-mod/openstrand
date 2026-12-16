@@ -219,7 +219,6 @@ Opened by **Change...** on **Play**.
 | Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker. Group play only. | next game start | me | New — please test |
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | In development — not ready for testing |
 | Story boss on demand | `group_boss_replays` | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | next game start | everyone in the group | In development — not ready for testing |
-| Fights carry on when a player leaves | `fight_handoff` | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | next game start | everyone in the group | In development — not ready for testing |
 | Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
 | Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | In development — not ready for testing |
 | Key to hand cargo over | `handover_key` | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | next game start | me | New — please test |
@@ -371,7 +370,6 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_scan` | false | Group settings: Share Odradek scans | In development | everyone |
 | `group_roster` | false | Group settings: Player list | In development | me |
 | `group_carry` | false | Group settings: Carry a player who is down | In development | everyone |
-| `fight_handoff` | false | Group settings: Fights carry on when a player leaves | In development | everyone |
 | `cutscene_window_seconds` | 120 | Group settings: Players in a cutscene together | Experimental 2026-12-01 | everyone |
 
 ### Keys the launcher writes automatically
@@ -509,6 +507,7 @@ A key the mod does not act on must not look as if it works, so it has no control
 | Key | Why it is left out |
 |---|---|
 | `cutscene_together` | The mod parses it and hands it to the cutscene vote, but nothing acts on it ([cutscene-vote.md](features/cutscene-vote.md)); the launcher never writes it |
+| `fight_handoff` | `group_boss_mirror`, on by default, turns the hand-off on, so a box had no effect; the key matters only in a hand-written configuration with the mirror off (its box was removed in v0.4.2, [the audit](../design/launcher-options-audit.md)). An old `fight_handoff` line in `launcher.ini` is ignored |
 
 ### Must not be exposed
 

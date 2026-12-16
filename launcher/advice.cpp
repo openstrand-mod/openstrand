@@ -144,7 +144,6 @@ const std::vector<Setting>& settings() {
             {"group_board","Shared delivery board","P, then Next page, lists what the others are delivering and where.","You have to ask what the others are delivering."},
             {"group_replays","Boss Battle replays together","A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there.","Each of you replays alone."},
             {"group_boss_replays","Story boss on demand","Fight a whale or titan replay together without the story save.","Those bosses are met in the story only."},
-            {"fight_handoff","Fights carry on when a player leaves","Another player takes the fight over.","The fight ends for everyone when its player leaves."},
         };
         // what the recommended style turns on is recommended ("1"); the modes in development and the unfinished are the player's taste
         const Set story=apply(Style::Story,Set{});

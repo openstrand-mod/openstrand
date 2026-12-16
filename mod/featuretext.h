@@ -82,7 +82,6 @@ inline constexpr Text Table[]={
     {"group_board","Shared delivery board","Press P, then Next page, to see the other players' active orders with destination and cargo.","Group settings"},
     {"group_replays","Boss Battle replays together","A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all.","Group settings"},
     {"group_boss_replays","Story boss on demand","Fight a whale or titan Boss Battle replay together as a story boss, without the story save.","Group settings"},
-    {"fight_handoff","Fights carry on when a player leaves","When the player who offered a fight leaves, another player in it takes it over.","Group settings"},
     {"route_record_key","Key to record a route","The key that records a route in the game and starts a challenge at its start.","Group settings"},
     {"job_board_key","Key for the job board","A key that opens the job board in the game, besides the menu on F7.","Group settings"},
     {"handover_key","Key to hand cargo over","The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.","Group settings"},

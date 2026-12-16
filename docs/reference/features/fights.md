@@ -195,7 +195,8 @@ own high-water mark, and a new visitor receives the current health immediately. 
 updates are counted before applying the next update, so that update cannot hide a visitor's hit.
 
 `"fight_handoff": true` is an additional opt-in, off by default, requiring `host_fights` or `join_fights` (on in group
-play by default). An owner
+play by default). The launcher has no box for it (v0.4.2): `group_boss_mirror`, on by default, turns it on, so it matters only
+in a hand-written configuration with the mirror off. An owner
 with it publishes a committed health snapshot with the damage totals already accepted. A visitor with it allows the
 relay to promote their running copy when the owner leaves or stops keeping the fight. Other joined visitors follow
 the new owner even when they have not opted into taking ownership themselves. The relay chooses the eligible

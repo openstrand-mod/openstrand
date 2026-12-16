@@ -37,7 +37,7 @@ const std::vector<Extra>& extras() {
         {"rider_pose",&GroupChoices::riderPose,true},{"vehicle_push",&GroupChoices::vehiclePush,true},
         {"parked_vehicles",&GroupChoices::parkedVehicles,true},{"group_voidouts",&GroupChoices::groupVoidouts,true},{"group_footpaths",&GroupChoices::groupFootpaths,true},
         {"group_wear",&GroupChoices::groupWear,true},{"group_ziplines",&GroupChoices::groupZiplines,true},{"group_board",&GroupChoices::groupBoard,true},
-        {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},{"fight_handoff",&GroupChoices::fightHandoff,false},
+        {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
         {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"keep_own_look",&GroupChoices::keepOwnLook,true}};
@@ -365,7 +365,7 @@ std::string groupChoicesConfig(const Session& s) {
     // out, never refused. Written with their own key, in the order of extras().
     {
         const bool handover=token&&others;                                        // group_handover, as groupFeaturesConfig writes it
-        const bool fights=c.hostFights||c.joinFights,bosses=c.storyBosses&&others;
+        const bool bosses=c.storyBosses&&others;
         for(auto& e:extras()){
             std::string k=e.key;
             if(k=="case_markers"||k=="status_screen"||k=="keep_own_look")continue;   // written by the group config itself, true or false, with the case ledger
@@ -379,7 +379,6 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
             else if(k=="group_load")met=handover;
             else if(k=="group_boss_replays")met=bosses;
-            else if(k=="fight_handoff")met=fights;
 #ifdef MUTANT_CHOICES_EXTRA_NEEDS
             met=true;
 #endif

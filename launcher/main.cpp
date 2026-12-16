@@ -125,11 +125,11 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
-enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
+enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,
       RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
-      {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
+      {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"}};
 enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine};
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
 std::vector<int> headingIds;                  // static headings: a hairline runs from the text to the right edge (paintRules)
@@ -1968,7 +1968,7 @@ void layoutGroup(int W){
         head(HHelping);box(GroupPullFree,"group_pull_free");box(GroupCarry,"group_carry");box(GroupLoad,"group_load");
         head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");
         head(HWorld);box(ParkedVehicles,"parked_vehicles");box(VehiclePush,"vehicle_push");box(GroupZiplines,"group_ziplines");box(GroupFootpaths,"group_footpaths");box(GroupWear,"group_wear");box(GroupVoidouts,"group_voidouts");
-        head(HFights);box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsHost,"host_fights");box(FightsJoin,"join_fights");box(FightHandoff,"fight_handoff");box(GroupReplays,"group_replays");box(BossReplays,"group_boss_replays");
+        head(HFights);box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsHost,"host_fights");box(FightsJoin,"join_fights");box(GroupReplays,"group_replays");box(BossReplays,"group_boss_replays");
         head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(KeepOwnLook,"keep_own_look");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
         head(HKeys);
@@ -2729,7 +2729,6 @@ void buildControls(){
     control(PageGroup,GroupBoard,L"BUTTON",L"Shared delivery board: P (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupReplays,L"BUTTON",L"Boss Battle replays together (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,BossReplays,L"BUTTON",L"Story boss on demand (everyone)",BS_AUTOCHECKBOX);
-    control(PageGroup,FightHandoff,L"BUTTON",L"Fights carry on when a player leaves (everyone)",BS_AUTOCHECKBOX);
     for(auto& e:ExtraControls)for(auto& x:launcher::extras())if(std::string(x.key)==e.second)SendMessageW(child(e.first),BM_SETCHECK,groupChoices.*x.field?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,273,L"Key to record a route:");label(PageGroup,294,L"Key to hand cargo over:");label(PageGroup,295,L"Key for Strandbox:");label(PageGroup,274,L"Key for the job board:");label(PageGroup,275,L"Key to shove in a hostile race:");label(PageGroup,276,L"");
     control(PageGroup,RouteKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,HandoverKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,StrandboxKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);

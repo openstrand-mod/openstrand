@@ -28,7 +28,7 @@ struct GroupChoices {
     // The group-play features with a box of their own (extras() below lists each with its launcher.ini key and its default).
     bool groupMarkers=true,riderPose=true,vehiclePush=true,gestures=true,groupLoad=true,
          parkedVehicles=true,groupVoidouts=true,groupReplays=false,groupBossReplays=false,groupFootpaths=true,groupWear=true,
-         groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,fightHandoff=false,
+         groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
