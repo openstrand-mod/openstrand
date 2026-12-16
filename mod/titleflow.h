@@ -217,8 +217,9 @@ public:
     // Read-only snapshot of coordinator state for the synchronized New Game launch adapter (no state mutation).
     NewGameCoordView newGameState(double nowMs) const;
     uint64_t epochGeneration() const {return epochGen_;}
-    // Advance one tick on the game thread.
-    Step step(bool onTitle,bool inWorld,double nowMs);
+    // Advance one tick on the game thread. worldModule: the game's world module is up (GameModule non-null), which a New
+    // Game reaches about 1.5 s after its accept, long before its opening cutscenes end and the porter is in the world.
+    Step step(bool onTitle,bool inWorld,double nowMs,bool worldModule=false);
     std::string describe(double nowMs) const;
 private:
     uint32_t highestHeardNonce() const;
@@ -226,6 +227,7 @@ private:
     bool ownerOnTitle(double nowMs) const;
     void prunePeers(double nowMs);
     void emitLocal(Step& out,double nowMs);
+    void endTitleVisit(Step& out,double nowMs);
 
     bool enabled_=false;
     int64_t sessionKey_=world::orderflags::TitleDefaultKey;

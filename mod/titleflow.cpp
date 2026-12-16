@@ -495,7 +495,31 @@ void Coordinator::emitLocal(Step& out,double nowMs){
     out.say.push_back(toEvent(sessionKey_,localPhase_,localNonce_,localDifficulty_,localSaveType_,localSaveIndex_));
 }
 
-Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
+// The title visit ends (the world module is up, or the porter is in the world). The host left the title and no load went
+// through the gate: a New Game. Its guests' Continue/Load is held for a while so they start New Game too (said as the
+// host's StartNewGame; nobody's New Game is started for them).
+void Coordinator::endTitleVisit(Step& out,double nowMs){
+    const bool newGame=isLeader_&&watchLoads_&&titleVisit_&&!loadSeen_
+#ifndef MUTANT_TITLEFLOW_NEWGAME_ANY_LOAD
+        ;
+#else
+        ||(isLeader_&&watchLoads_&&titleVisit_);
+#endif
+    titleVisit_=false;loadSeen_=false;
+#ifndef MUTANT_TITLEFLOW_HOST_NEWGAME_SILENT
+    if(newGame){
+        localPhase_=of::TitleStartNewGame;localNonce_=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedNewGameNonce_})+1;
+        localDifficulty_=uint8_t(2);localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+        executedNewGameNonce_=localNonce_;   // this game's own New Game is done: it is never started again here
+        newGameHoldUntil_=nowMs+NewGameHoldMs;dirty_=true;
+        out.log.push_back("the host started a New Game: the guests' Continue/Load is held (nonce "+std::to_string(localNonce_)+") so they start New Game too");
+    }
+#else
+    (void)newGame;(void)nowMs;(void)out;
+#endif
+}
+
+Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs,bool worldModule){
     Step out;
     out.gate.enabled=enabled_;out.gate.inWorld=inWorld;out.gate.gating=false;out.gate.allowed=true;out.gate.newGameArmed=false;
     if(!enabled_)return out;
@@ -508,24 +532,7 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
     // In-world: withdraw from title flow once and never gate or trigger title actions.
 #ifndef MUTANT_TITLEFLOW_IN_WORLD
     if(inWorld){
-        // The host left the title for the world and no load went through the gate: a New Game. Its guests' Continue/Load
-        // is held for a while so they start New Game too (said as the host's StartNewGame; nobody's New Game is started for them).
-        const bool newGame=isLeader_&&watchLoads_&&titleVisit_&&!loadSeen_
-#ifndef MUTANT_TITLEFLOW_NEWGAME_ANY_LOAD
-            ;
-#else
-            ||(isLeader_&&watchLoads_&&titleVisit_);
-#endif
-        titleVisit_=false;loadSeen_=false;
-#ifndef MUTANT_TITLEFLOW_HOST_NEWGAME_SILENT
-        if(newGame){
-            localPhase_=of::TitleStartNewGame;localNonce_=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedNewGameNonce_})+1;
-            localDifficulty_=uint8_t(2);localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
-            executedNewGameNonce_=localNonce_;   // this game's own New Game is done: it is never started again here
-            newGameHoldUntil_=nowMs+NewGameHoldMs;dirty_=true;
-            out.log.push_back("the host started a New Game: the guests' Continue/Load is held (nonce "+std::to_string(localNonce_)+") so they start New Game too");
-        }
-#endif
+        if(titleVisit_)endTitleVisit(out,nowMs);
         if(localPhase_==of::TitleStartNewGame&&newGameHoldUntil_>0
 #ifndef MUTANT_TITLEFLOW_NEWGAME_HOLD_FOREVER
            &&nowMs<newGameHoldUntil_
@@ -551,6 +558,18 @@ Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
     if(!onTitle){
         // Splash screen or loading screen before entering the world: keep gate safe (never trigger actions off-title).
         // What this game said stays said (the host's release is said here, while its own load runs).
+        // A New Game's world module is up long before its porter is (its opening cutscenes): the visit ends there, so the
+        // guests hear the host's New Game while they are still on the title (2026-12-16 live: waiting for the porter
+        // said nothing within a minute).
+#ifndef MUTANT_TITLEFLOW_NEWGAME_WAITS_WORLD
+        if(worldModule&&titleVisit_)endTitleVisit(out,nowMs);
+#else
+        (void)worldModule;
+#endif
+        if(localPhase_==of::TitleStartNewGame&&newGameHoldUntil_>0&&nowMs>=newGameHoldUntil_){   // the hold is over before the world
+            newGameHoldUntil_=0;cancelledNonce_=std::max(cancelledNonce_,localNonce_);
+            localPhase_=of::TitleIdle;localDifficulty_=uint8_t(of::TitleDiffNone);dirty_=true;
+        }
 #ifndef MUTANT_TITLEFLOW_OFFTITLE_SILENT
         emitLocal(out,nowMs);
 #endif

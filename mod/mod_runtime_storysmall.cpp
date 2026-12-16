@@ -83,7 +83,9 @@ namespace mod_runtime {
             tfCoord.watchLoads(config.titleFlowApply&&mod::titleflow::titleGateInstalled());
             for(auto& p:mod::titleflow::takeLoadPasses())
                 if(auto said=tfCoord.titleLoadSeen(p,t);!said.empty())note(("TITLEFLOW "+said+"\n").c_str());
-            auto step=tfCoord.step(tfOnTitle,inWorld,t);
+            uint64_t module=0;   // the world module (a New Game's comes up ~1.5 s after the accept, its porter minutes later)
+            const bool worldModule=sampler->read(sampler->base+mod::game::GameModule::Slot,&module,8)&&module!=0;
+            auto step=tfCoord.step(tfOnTitle,inWorld,t,worldModule);
             mod::titleflow::publishGate(step.gate);
             for(auto& e:step.say)say.push_back(e);
             for(auto& l:step.log)note(("TITLEFLOW "+l+"\n").c_str());

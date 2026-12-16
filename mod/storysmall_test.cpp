@@ -351,6 +351,19 @@ static void titleAuto(){
      auto x=g.step(true,false,5100);CHECK(x.gate.newGameArmed&&!x.gate.allowed&&!x.triggerNewGame&&has(x.log,"start New Game too"));
      LoadInput in;in.enabled=true;in.gating=x.gate.gating;in.allowed=x.gate.allowed;in.newGameArmed=x.gate.newGameArmed;in.requested=ContinueSpec;
      CHECK(decideLoad(in).why==GateWhy::NewGameActive);}
+    // 5b. The New Game's world module comes up ~1.5 s after the accept, minutes before its porter (the opening cutscenes):
+    //     the host's New Game is said then, while its guests are still on the title; the hold also ends off the title.
+    //     A load's world module says nothing (the load was seen first).
+    {Coordinator h(true,sess);h.watchLoads(true);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     auto f=h.step(false,false,2000,false);CHECK(f.say.empty()||f.say[0].value!=of::TitleStartNewGame);   // the fade: no module yet
+     auto m=h.step(false,false,2500,true);
+     CHECK(m.say.size()==1&&m.say[0].value==of::TitleStartNewGame&&!m.triggerNewGame&&has(m.log,"the host started a New Game"));
+     auto m2=h.step(false,false,2500+RenewMs+1,true);CHECK(m2.say.size()==1&&m2.say[0].value==of::TitleStartNewGame&&m2.log.empty());
+     auto w=h.step(false,true,60000);CHECK(!has(w.log,"the host started a New Game"));   // said once, not again in the world
+     auto e=h.step(false,false,2500+NewGameHoldMs+1,true);CHECK(e.say.size()==1&&e.say[0].value==of::TitleIdle);}
+    {Coordinator h(true,sess);h.watchLoads(true);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
+     h.titleLoadSeen(ContinueSpec,1100);auto m=h.step(false,false,2500,true);
+     for(auto& x:m.say)CHECK(x.value!=of::TitleStartNewGame);CHECK(!has(m.log,"New Game"));}
     // 6. Without the gate detour no load can be seen, so nothing is inferred: the host just withdraws.
     {Coordinator h(true,sess);h.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);h.step(true,false,1000);
      auto w=h.step(false,true,5000);CHECK(w.say.size()==1&&w.say[0].value==of::TitleIdle);}
