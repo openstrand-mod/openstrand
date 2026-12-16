@@ -43,7 +43,7 @@ Set apply(Style style,Set s) {
 #ifndef MUTANT_ADVICE_LEAD
     c.storyLead=d.storyLead;   // nobody is refused in any style (owner, 2026-12-13)
 #endif
-    c.hostFights=c.joinFights=style!=Style::Own;   // catcher fights together are in Story and Together, not in Own pace
+    c.fights=style!=Style::Own;   // catcher fights together are in Story and Together, not in Own pace
     c.enemyAuthority=d.enemyAuthority;   // on in every style
     if(style==Style::Own){
         c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
@@ -114,8 +114,7 @@ const std::vector<Setting>& settings() {
             {"quick_chat","Quick chat wheel","Hold X for eight ready lines. While it is open, keys 1 to 8 belong to it.","You talk by text chat or voice only."},
             {"spectate","Watch other players' deliveries","You can watch a friend's view. Your own porter stands still meanwhile, so stop somewhere safe.","You see friends when they are near you or on the map."},
             {"group_bosses","Story bosses together","Players near each other fight one boss with one health bar. Those who do not want it should keep away.","Each of you fights your own boss, side by side."},
-            {"host_fights","Offer my fights","Friends near you may enter your fight with catchers as visitors.","You fight catchers alone."},
-            {"join_fights","Join offered fights","Your game joins a friend's fight when you are near. You can be hurt in it.","You are left out of friends' fights."},
+            {"group_fights","Fights together","Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near. You can be hurt in it.","You fight catchers alone and are left out of friends' fights."},
             {"group_signals","Signals of players near","Friends near you who are down, caught or calling are told to you by name.","You are not told when a friend near you is down or caught."},
             {"group_shout","Shouts","A friend's call within 80 m is voiced on their body. Needs signals.","Calls are silent."},
             {"group_rescue","Blood for a player who is down","Press N next to a friend who is down or caught to give them blood.","You cannot give a friend blood."},
@@ -275,7 +274,6 @@ Upgrade upgradeDefaults(const std::string& ini) {
         keys={"spectate","group_bosses","quick_chat","group_enemy_authority"};
         for(auto& e:extras())if(e.on)keys.push_back(e.key);
     }
-    keys.push_back("host_fights");keys.push_back("join_fights");
     for(auto& k:keys){
         if(exemptFromUpgrade(k)||strand::iniGet(ini,"launcher",k)!="0")continue;
 #ifndef MUTANT_UPGRADE_NO_WRITE

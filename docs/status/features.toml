@@ -1949,7 +1949,7 @@ verified = "2026-11-23"
 record = "docs/VERIFICATION.md#fights-with-visitors"
 next = "live-test"
 task = "Run a catcher fight with more than one visitor (three games), and check what a visit leaves in the visitor's saved game (both not run live)."
-test = "Setup: three players in one group on one server with the default settings (Offer my fights and Join offered fights are on by default). Do: one player is caught at a BT area and fights the catcher; the other two join as visitors and hit it; then each saves and loads. Expect: every hit reaches all three games once, the cleared fight ends every copy, and nothing of the fight is left in a visitor's loaded save."
+test = "Setup: three players in one group on one server with the default settings (Fights together is on by default). Do: one player is caught at a BT area and fights the catcher; the other two join as visitors and hit it; then each saves and loads. Expect: every hit reaches all three games once, the cleared fight ends every copy, and nothing of the fight is left in a visitor's loaded save."
 needs = "two-pcs"
 
 [[feature]]

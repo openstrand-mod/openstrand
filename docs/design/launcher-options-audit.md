@@ -15,6 +15,7 @@ players can do; not done).
 |---|---|---|---|
 | Fights carry on when a player leaves (`fight_handoff`) | off | Hands a catcher fight to another player in it when its owner leaves. The mod turns hand-off on whenever `group_boss_mirror` is on (`mod_runtime_events.cpp`: `handoff=fight_handoff\|\|group_boss_mirror`), and the mirror is on by default: the box changed nothing. | REMOVE-SUPERSEDED by the one-catcher fights of the shared story bosses (`group_boss_mirror`, on). Launcher row, field and text removed; the mod key stays for the lab (it matters only with `group_boss_mirror` off; `fights2` smoke). |
 | Boss Battle replays together (`group_replays`) + Story boss on demand (`group_boss_replays`) | both off | `group_replays` starts a private-room Boss Battle replay in the others' rooms and shares one boss life; `group_boss_replays` (needs story bosses) makes that replay one shared story boss (`storyboss.h`), which then owns the life (`groupreplay` stops sharing it). | MERGE into **Boss Battle replays together**: one box writes `group_replays`, and `group_boss_replays` with it while story bosses together are on. Both mod keys stay (the replay start and the boss are separate modules; the old life share is the fallback with story bosses off). |
+| Offer my fights (`host_fights`) + Join offered fights (`join_fights`) | both on in Story with friends and Stay together, off in Own pace | `host_fights` offers a catcher fight in this game to the players near; `join_fights` joins a fight another game offers, as a visitor (`fights.h`). Separate mod modules, one catcher entity. | MERGE (owner, 2026-12-16) into **Fights together** (`group_fights`): one box writes both mod keys with the same value (written as `false` when unticked), with the same defaults as before. The mod keys stay; the launcher no longer offers one-sided fights (offer without joining, or join without offering). The two `launcher.ini` keys are no longer read or written (an old file's lines are ignored; the box starts on, so a file that had turned the fights off shows them on once). |
 | Show advanced settings (`show_advanced`) + Show every setting (`show_all_settings`) | both off | Launcher only: one hid four Settings rows (port, publishing jobs, rules of a new world, invite links), the other the group settings under the play style. | MERGE into **Show every setting** (`show_all_settings`): one switch, a box on both pages. `show_advanced` is no longer read or written (an old file's line is ignored). |
 
 Also fixed: the key pickers called F9 "the story catch-up of a two-player lobby" (retired after 0.3.7); F9 now gives back
@@ -22,12 +23,14 @@ put-aside cargo (`joiner_restore_key`), and the warning says so.
 
 ## Owner decisions
 
-| Option | Why it is not removed here |
+The owner's answers (2026-12-16):
+
+| Option | Answer |
 |---|---|
-| Offer my fights (`host_fights`) + Join offered fights (`join_fights`) | One catcher entity makes them one feature, like Story bosses together; merging takes away the one-sided choice (let friends into my fights without joining theirs). |
-| Waiting for votes (`cutscene_vote_seconds`), Players in a cutscene together (`cutscene_window_seconds`) | Timing knobs with tested defaults; their siblings (`cutscene_watch_metres`, `cutscene_short_seconds`) are file only already. Moving them to file only hides a group choice. |
-| Finish story orders: "the host hands in" (`story_finish=host`) | Not ready (the text says so) and close to the Shared story start from the host's save; removing the value drops a planned way to play. |
-| Shouts (`group_shout`) into Signals of players near (`group_signals`) | Shouts are the voiced half of a call that signals already report; a player may want silent signals. |
+| Offer my fights + Join offered fights | Merge into one box. Done: see Removed and merged. |
+| Waiting for votes (`cutscene_vote_seconds`), Players in a cutscene together (`cutscene_window_seconds`) | Keep in the launcher: timing knobs with tested defaults. |
+| Shouts (`group_shout`) and Signals of players near (`group_signals`) | Keep separate: shouts are the voiced half of a call that signals already report, and a player may want silent signals. |
+| Finish story orders: "the host hands in" (`story_finish=host`) | Under review: it is not ready (the text says so) and close to the Shared story start from the host's save. Nothing changed here. |
 
 ## Kept
 
@@ -50,7 +53,7 @@ put-aside cargo (`joiner_restore_key`), and the warning says so.
 | Help struggle free, Carry, Blood, Load onto a vehicle (`group_pull_free`, `group_carry`, `group_rescue`, `group_load`) | on | Four helping actions | KEEP |
 | Map pins, delivery board, Odradek scans, seated riders (`group_markers`, `group_board`, `group_scan`, `rider_pose`) | on / on / off (Unfinished) / on | Seeing each other | KEEP |
 | Vehicles left, solid vehicles, ziplines, footpaths, wear, voidouts (`parked_vehicles`, `vehicle_push`, `group_ziplines`, `group_footpaths`, `group_wear`, `group_voidouts`) | on | The shared world | KEEP |
-| MULEs react to every Sam (`group_enemy_authority`), Story bosses together (`group_bosses`), Offer my fights, Join offered fights | on | Enemies and fights together | KEEP (fights: see owner decisions) |
+| MULEs react to every Sam (`group_enemy_authority`), Story bosses together (`group_bosses`), Fights together (`group_fights`) | on | Enemies and fights together | KEEP |
 | Signals (`group_signals`), Lost cargo notices (`lost_cargo_notices`) | on | Down/caught/calling players named; a notice when someone delivers cargo you lost | KEEP: lost cargo notices read the game's own lost-cargo missions, which the world cargo ledger leaves to the game ([world cargo](world-cargo.md)) |
 | Materials and repairs, Signs at once (`group_materials`, `group_signs`) | on | Shared structures | KEEP |
 | Story orders on screen (`story_panel`), Story cases on the map (`case_markers`), Mod status screen (`status_screen`) | on | Story strip and F4 panel; case markers; F5 screen | KEEP |
@@ -60,7 +63,7 @@ put-aside cargo (`joiner_restore_key`), and the warning says so.
 | Updates (`update_check`, `update_prereleases`, `update_skipped`) | on / off | The About page | KEEP |
 | Bookkeeping keys (`group_secret`, `player_id`, `defaults_version`, `crash_seen_ms`, `style_was_set`, `update_last`, `max_log_mb`, `challenge`, `queued_job*`) | | No control; the launcher's memory | KEEP |
 
-## Where this work stopped (2026-12-16, done except the owner decisions)
+## Where this work stopped (2026-12-16, done except the host hands-in review)
 
 Done: the audit above; the three removals and merges and the F9 text, each with its tests; the launcher's core, option-text,
 advice, settings and ids checks and every launcher mutant stage (core, group), `launcher-group-test`, the mod's unit and
@@ -72,4 +75,7 @@ The `CHOICES_HUMAN_BOSSES` mutant is gone with its cause: the mod turns Higgs an
 written `false` is only ever needed for `group_bosses` itself), so the launcher's explicit `group_boss_higgs` and
 `group_boss_cliff` writes were redundant and are removed.
 
-Left: only the owner decisions above, which are open and not implemented.
+The fights merge: the launcher tests (core, option text, advice, ids, settings, group socket test) and the core and group mutant
+stages, with `CHOICES_FIGHTS_ONE_KEY` (the box writes only one of the two mod keys), pass.
+
+Left: the review of "the host hands in" (`story_finish=host`).

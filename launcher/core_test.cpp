@@ -793,8 +793,8 @@ int main(int argc,char** argv) {
     }
     {   // The Group settings page (group_features.h): defaults change nothing, each choice reaches the mod's real parser, a
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
-        launcher::GroupChoices none;none.spectate=none.storyBosses=none.hostFights=none.joinFights=false;for(auto& e:launcher::extras())none.*e.field=false;   // every choice off
-        require_exit_msg(none.storyFinish=="each"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&none.enemyAuthority
+        launcher::GroupChoices none;none.spectate=none.storyBosses=none.fights=false;for(auto& e:launcher::extras())none.*e.field=false;   // every choice off
+        require_exit_msg(none.storyFinish=="each"&&!none.spectate&&!none.storyBosses&&!none.fights&&none.enemyAuthority
               &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&true,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         for(auto group:{launcher::Group::Host,launcher::Group::Join})for(bool token:{false,true}){
@@ -828,7 +828,7 @@ int main(int argc,char** argv) {
             require_exit_msg(!token||parsed.storyFinish=="together","the story choices reach the mod");
             s.choices=none;s.choices.storyFinish="together";
             require_exit_msg(mod::parseConfig(launcher::config(s)).storyFinish==(token?"together":"each"),"the story choices follow split story cargo, which is always on");
-            s.choices=none;s.choices.spectate=s.choices.storyBosses=s.choices.hostFights=s.choices.joinFights=true;
+            s.choices=none;s.choices.spectate=s.choices.storyBosses=s.choices.fights=true;
             {bool refused=false;try{parsed=mod::parseConfig(launcher::config(s));}catch(const std::exception&){refused=true;}
              require_exit_msg(!refused,"a choice never makes a config the mod refuses");}
             require_exit_msg(parsed.spectate&&parsed.groupBosses&&parsed.hostFights&&parsed.joinFights,"the experimental group choices reach the mod");
@@ -838,10 +838,17 @@ int main(int argc,char** argv) {
                 require_exit_msg(!po.groupBosses&&!po.groupBossHiggs&&!po.groupBossCliff&&!po.hostFights&&!po.joinFights,"shared bosses and fights turned off reach the mod as off");
                 auto lone=off;lone.othersDrawn=0;lone.choices.storyBosses=false;
                 require_exit_msg(launcher::groupChoicesConfig(lone).find("\"group_bosses\":false")!=std::string::npos,"story bosses turned off are written whatever the players drawn");
-                auto on=off;on.choices.storyBosses=on.choices.hostFights=on.choices.joinFights=true;auto pn=mod::parseConfig(launcher::config(on));
+                auto on=off;on.choices.storyBosses=on.choices.fights=true;auto pn=mod::parseConfig(launcher::config(on));
                 require_exit_msg(pn.groupBosses&&pn.groupBossHiggs&&pn.groupBossCliff&&pn.hostFights&&pn.joinFights,"shared bosses and fights turned on reach the mod as on");
-                auto half=off;half.choices.hostFights=true;auto ph=mod::parseConfig(launcher::config(half));
-                require_exit_msg(ph.hostFights&&!ph.joinFights&&!ph.groupBosses,"each of the three is its own choice");
+                auto half=off;half.choices.fights=true;auto ph=mod::parseConfig(launcher::config(half));
+                require_exit_msg(ph.hostFights&&ph.joinFights&&!ph.groupBosses,"the fights box writes both mod keys with its one value, and is not the story bosses");
+                auto offText=launcher::groupChoicesConfig(off);
+                require_exit_msg(offText.find("\"host_fights\":false")!=std::string::npos&&offText.find("\"join_fights\":false")!=std::string::npos,"the fights box unticked writes both mod keys as false");
+                auto onText=launcher::groupChoicesConfig(half);
+                require_exit_msg(onText.find("\"host_fights\":true")!=std::string::npos&&onText.find("\"join_fights\":true")!=std::string::npos,"the fights box ticked writes both mod keys as true");
+                require_exit_msg(launcher::groupChoicesFromIni("[launcher]\nhost_fights=0\njoin_fights=0\n").fights&&!launcher::groupChoicesFromIni("[launcher]\ngroup_fights=0\n").fights,"the box reads its own key; an old file's host_fights and join_fights lines are ignored");
+                std::string fp;for(auto& kv:launcher::groupChoicesPairs(half.choices))fp+=kv.first+";";
+                require_exit_msg(fp.find("group_fights;")!=std::string::npos&&fp.find("host_fights")==std::string::npos&&fp.find("join_fights")==std::string::npos,"the launcher.ini has one key for the fights, and the two of the mod are never saved there");
             }
             require_exit_msg(parsed.retiredKeys.empty()&&launcher::config(s).find("group_enemy_positions")==std::string::npos,"the retired MULEs in the same place is never written");
             s.choices=none;s.choices.bodyDetail=60;s.choices.bodyHide=400;
@@ -868,13 +875,13 @@ int main(int argc,char** argv) {
             require_exit_msg(parsed.cutsceneWatchMetres==(token?0u:120u)&&parsed.cutsceneShortSeconds==(token?0u:15u),"the distance and the shortest length are written when they are not the defaults");
             s.choices.cutsceneWatchMetres=100001;s.choices.cutsceneShortSeconds=601;require_exit_msg(launcher::config(s)==before,"a distance or a length the mod would refuse is not written");s.choices=none;
         }
-        {launcher::Session solo;solo.choices.spectate=solo.choices.hostFights=true;solo.choices.bodyDetail=90;
+        {launcher::Session solo;solo.choices.spectate=solo.choices.fights=true;solo.choices.bodyDetail=90;
          launcher::Session plain;
          require_exit_msg(launcher::config(solo)==launcher::config(plain),"group choices leave a solo config unchanged");}
-        launcher::GroupChoices set;set.spectate=set.storyBosses=set.hostFights=set.joinFights=true;set.storyFinish="together";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
+        launcher::GroupChoices set;set.spectate=set.storyBosses=set.fights=true;set.storyFinish="together";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         auto back=launcher::groupChoicesFromIni(ini);
-        require_exit_msg(back.storyFinish=="together"&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
+        require_exit_msg(back.storyFinish=="together"&&back.spectate&&back.storyBosses&&back.fights&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
         for(std::string mode:{"each","one"}){launcher::Session s2;s2.group=launcher::Group::Host;s2.server="100.70.1.2";s2.playerId=77;s2.noticeToken="token";s2.choices.storyLead=mode;
          require_exit_msg(launcher::groupChoicesConfig(s2).find("\"story_lead\":\""+mode+"\"")!=std::string::npos&&mod::parseConfig(launcher::config(s2)).storyLead==mode,"the story lead choice reaches the mod");
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
@@ -931,27 +938,27 @@ int main(int argc,char** argv) {
              auto up=launcher::advice::upgradeDefaults(older);
              std::set<std::string> on(up.turnedOn.begin(),up.turnedOn.end());
              require_exit_msg(on.count("spectate")&&on.count("group_bosses")&&on.count("quick_chat")&&on.count("group_signals")&&on.count("group_enemy_authority"),"an old ini with explicit 0s: the new features are turned on and named");
-             require_exit_msg(!on.count("group_carry")&&!on.count("group_scan")&&!on.count("group_replays")&&on.count("host_fights")&&!on.count("join_fights")&&!on.count("group_shout")&&!on.count("group_enemy_positions"),"only what changed is named (the catcher fights too), and what is in development, unfinished or retired is left");
+             require_exit_msg(!on.count("group_carry")&&!on.count("group_scan")&&!on.count("group_replays")&&!on.count("host_fights")&&!on.count("group_fights")&&!on.count("group_shout")&&!on.count("group_enemy_positions"),"only what changed is named, and what is in development, unfinished or retired is left (the old fight lines are not the fights box)");
              auto c=launcher::groupChoicesFromIni(up.ini);
              require_exit_msg(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
              require_exit_msg(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
-             {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\nhost_fights=0\njoin_fights=0\n");
+             {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\ngroup_fights=0\n");
               for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel"&&k!="status_screen"&&k!="keep_own_look")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
               auto kept=launcher::advice::upgradeDefaults(ownIni);
               require_exit_msg(kept.turnedOn.empty()&&!launcher::groupChoicesFromIni(kept.ini).groupSignals&&launcher::strand::iniGet(kept.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a player on Own pace keeps the features off, and the upgrade is recorded");}
              auto again=launcher::advice::upgradeDefaults(up.ini);require_exit_msg(again.turnedOn.empty()&&again.ini==up.ini,"a second start changes nothing");
              auto turnedOff=launcher::strand::iniSet(up.ini,"launcher","group_signals","0");auto third=launcher::advice::upgradeDefaults(turnedOff);
              require_exit_msg(third.turnedOn.empty()&&third.ini==turnedOff&&!launcher::groupChoicesFromIni(third.ini).groupSignals,"after the upgrade a choice to turn one off is kept");
-             {   // version 2 (2026-12-16): a file recorded at 1 gets only the catcher fights; a file at 2 is left alone
-                 auto v1=launcher::strand::iniSet(older,"launcher",launcher::advice::DefaultsKey,"1");v1=launcher::strand::iniSet(v1,"launcher","join_fights","0");
+             {   // version 2 (2026-12-16) added only the catcher fights, whose one box has a new key: a file recorded at 1 gets nothing named; a file at 2 is left alone
+                 auto v1=launcher::strand::iniSet(older,"launcher",launcher::advice::DefaultsKey,"1");
                  auto second=launcher::advice::upgradeDefaults(v1);
                  std::set<std::string> on2(second.turnedOn.begin(),second.turnedOn.end());
-                 require_exit_msg(on2==std::set<std::string>{"host_fights","join_fights"},"an ini recorded at version 1 gets only the catcher fights turned on");
+                 require_exit_msg(on2.empty(),"an ini recorded at version 1 turns nothing else on: the fights box has a key of its own, which no older file has");
                  auto c2=launcher::groupChoicesFromIni(second.ini);
-                 require_exit_msg(c2.hostFights&&c2.joinFights&&!c2.spectate&&!c2.storyBosses&&!c2.groupSignals&&launcher::strand::iniGet(second.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"the rest stays as the player has it and version 2 is recorded");
+                 require_exit_msg(c2.fights&&!c2.spectate&&!c2.storyBosses&&!c2.groupSignals&&launcher::strand::iniGet(second.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"the rest stays as the player has it and version 2 is recorded");
                  auto v2=launcher::strand::iniSet(older,"launcher",launcher::advice::DefaultsKey,"2");auto left=launcher::advice::upgradeDefaults(v2);
                  require_exit_msg(left.turnedOn.empty()&&left.ini==v2,"an ini recorded at version 2 is left alone");
-                 require_exit_msg(launcher::advice::upgradeNotice({"host_fights","join_fights"}).find("Offer my fights, Join offered fights")!=std::string::npos,"the notice names the catcher fights by their labels");
+                 require_exit_msg(launcher::advice::upgradeNotice({"group_fights","spectate"}).find("Fights together, Watch other players' deliveries")!=std::string::npos,"the notice names a setting by its label, the fights box among them");
              }
              auto fresh=launcher::advice::upgradeDefaults("");require_exit_msg(fresh.turnedOn.empty()&&launcher::strand::iniGet(fresh.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a new ini lists nothing and is marked");
              auto fresh3=launcher::advice::upgradeDefaults("[launcher]\ngroup_signals=0\n");require_exit_msg(fresh3.turnedOn.empty(),"a settings file that was never started lists nothing");
@@ -993,11 +1000,11 @@ int main(int argc,char** argv) {
                 {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"case_markers",m.caseMarkers}};
             auto it=fields.find(key);require_exit_msg(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
-        for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
+        for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<2;++fights)for(auto& e:launcher::extras()){
             if(std::string(e.key)=="status_screen"||std::string(e.key)=="keep_own_look")continue;   // on in the mod unless written false: their own checks below
             launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
             {for(auto& x:launcher::extras())s.choices.*x.field=false;s.choices.spectate=false;}   // one feature at a time
-            s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=false;
+            s.choices.*e.field=true;s.choices.fights=fights==1;s.choices.storyBosses=false;
             std::string text;bool refused=false;mod::Config parsed;
             try{text=launcher::config(s);parsed=mod::parseConfig(text);}catch(const std::exception&){refused=true;}
             require_exit_msg(!refused,std::string("a feature never makes a config the mod refuses: ")+e.key);
@@ -1014,7 +1021,7 @@ int main(int argc,char** argv) {
         {   // all of them at once, with everything they build on, parse
             launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";
             for(auto& e:launcher::extras())all.choices.*e.field=true;
-            all.choices.storyBosses=all.choices.hostFights=all.choices.joinFights=true;
+            all.choices.storyBosses=all.choices.fights=true;
             auto parsed=mod::parseConfig(launcher::config(all));
             bool every=true;for(auto& e:launcher::extras())every=every&&(std::string(e.key)=="status_screen"||std::string(e.key)=="keep_own_look"||mod_has(parsed,e.key));require_exit_msg(every,"every feature at once reaches the mod");}
         {   // The mod status screen is on in the mod unless written false, in every session: solo and group play alike.

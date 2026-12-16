@@ -147,7 +147,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
     if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
     c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.storyBosses=strand::iniGet(ini,"launcher","group_bosses")!="0";   // on unless turned off
-    c.hostFights=strand::iniGet(ini,"launcher","host_fights")!="0";c.joinFights=strand::iniGet(ini,"launcher","join_fights")!="0";   // on unless turned off
+    c.fights=strand::iniGet(ini,"launcher","group_fights")!="0";   // on unless turned off (an old file's host_fights and join_fights lines are ignored)
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
     c.storyDialogs=strand::iniGet(ini,"launcher","story_dialogs")!="0";   // on by default: absent is on
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
@@ -173,7 +173,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     std::vector<std::pair<std::string,std::string>> pairs{{"story_finish",c.storyFinish},
             {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},{"cutscene_watch",c.cutsceneWatch},
             {"cutscene_watch_metres",std::to_string(c.cutsceneWatchMetres)},{"cutscene_short_seconds",std::to_string(c.cutsceneShortSeconds)},
-            {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
+            {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"group_fights",b(c.fights)},
             {"group_enemy_authority",b(c.enemyAuthority)},
             {"story_dialogs",b(c.storyDialogs)},
             {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
@@ -350,11 +350,14 @@ std::string groupChoicesConfig(const Session& s) {
     if(c.enemyAuthority)json+=",\"group_enemy_authority\":true";
 #endif
     // The fights are on in the mod where it can run them: a turned-off choice is written as false, never left out.
-    if(c.hostFights)json+=",\"host_fights\":true";
-    if(c.joinFights)json+=",\"join_fights\":true";
+    // One box, two mod keys (separate modules: the mod offers my fights, and joins the fights others offer): both get the box's value.
+#ifndef MUTANT_CHOICES_FIGHTS_ONE_KEY
+    if(c.fights)json+=",\"host_fights\":true,\"join_fights\":true";
+#else
+    if(c.fights)json+=",\"host_fights\":true";
+#endif
 #ifndef MUTANT_CHOICES_OFF_UNWRITTEN
-    if(!c.hostFights)json+=",\"host_fights\":false";
-    if(!c.joinFights)json+=",\"join_fights\":false";
+    if(!c.fights)json+=",\"host_fights\":false,\"join_fights\":false";
 #endif
     // The features with no control before: each is written only where the mod's configuration accepts it, so a choice that
     // cannot work in this session (no notice token, no other players drawn, a feature it builds on switched off) is left

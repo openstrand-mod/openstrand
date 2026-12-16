@@ -130,8 +130,9 @@ int main(int argc,char** argv){
     for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
      check_msg(order==std::vector<std::string>({"story_finish","story_lead","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
-    for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_authority"}){
+    for(auto key:{"spectate","group_fights","group_bosses","group_enemy_authority"}){
         auto o=op::forIni(key);check_msg(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
+    check_msg(op::forIni("group_fights")&&!op::forIni("host_fights")&&!op::forIni("join_fights")&&!op::forControl("FightsHost")&&!op::forControl("FightsJoin")&&std::string(op::forIni("group_fights")->control)=="FightsBox","one box for the fights: the mod's host_fights and join_fights have no launcher option of their own");
     check_msg(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
     {   // My character and Show characters (character choice): personal, new, and the text says what the others see and what is offered
         auto o=op::forIni("my_character");

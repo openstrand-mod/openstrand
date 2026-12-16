@@ -189,7 +189,7 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
 
 - A member farther than 300 m from the trap's place when it fires does not get it.
 - Joining the fight needs fights with visitors: **host** on the game of the member who sets the trap off, **join** on
-  the others (`host_fights`, `join_fights`; on by default in group play since 2026-12-16), and a server that runs
+  the others (`host_fights`, `join_fights`; the launcher's **Fights together** box writes both, on by default in group play since 2026-12-16), and a server that runs
   fights (`--fight-visitors`) ([Fights with visitors](../reference/features/fights.md#fights-with-visitors)). Without
   them the fight is only in the game of the member who set it off.
 - When the trap's stage or the run ends, each game cleans up its own part: its MULEs released, the fight it owns or
