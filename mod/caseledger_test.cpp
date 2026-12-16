@@ -36,10 +36,11 @@ static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 // The game, as far as the core can tell: records, a porter, a clock, and what the core's actions do to them.
 struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
-    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000, loads=0; bool refuseAdd=false, applyActions=true;
+    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000, loads=0; bool refuseAdd=false, applyActions=true, intoPost=false;
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices, logs; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
+    std::vector<Tick::MuleAt> mules; std::vector<Tick::PostAt> posts; std::vector<std::array<double,3>> others;
     explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
     uint64_t add(uint32_t hash,uint8_t kind,uint8_t loc,double x,double y,double z){
         Record r;r.slot=nextSlot++;r.index=nextIndex++;r.hash=hash;r.state=uint32_t(loc)<<8|kind;r.position={x,y,z};r.life[0]=1;r.life[1]=0.5f;
@@ -51,7 +52,7 @@ struct Game {
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;t.mules=mules;t.posts=posts;t.others=others;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& n:o.log)logs.push_back(n);
@@ -70,6 +71,8 @@ struct Game {
             case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
             case Action::Tag:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)mod::worldcargo::guid(a.id,r.origin);break;
             case Action::Veto:vetoed[a.index]=a.on;break;
+            case Action::IntoPost:{uint32_t c=0;uint8_t k=0;if(!intoPost||!mod::worldpost::parse(a.post,c,k))break;
+                for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.state=(r.state&0xff)|2u<<8;r.carrier=9;r.carrierId=0x123;r.postConstruction=c;r.postSlot=k;}break;}
             case Action::SetLife:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.life[0]=a.life[0];r.life[1]=a.life[1];}break;
             case Action::SetAmount:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)r.amount=a.amount;break;
             default:break;}}
@@ -1299,8 +1302,8 @@ static void muleGround(){
         }
     }
 }
-// A stolen case that lands in a MULE post is a shelf case held by the post: its carrier is the construction id and slot
-// kind (worldpost.h), never the local carrier id. Without a known construction the existing storage text stays.
+// A stolen case that lands in a MULE post is in the place `post`: its carrier is the construction id and slot kind (worldpost.h),
+// never the local carrier id. Without a known construction it is a shelf with the existing storage text.
 static void postCarrier(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
     auto stolen=[&](Game& g){
@@ -1311,13 +1314,124 @@ static void postCarrier(){
     Game g("ann");boot(g);auto r=stolen(g);
     r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPublic;
     auto o=g.tick();const Request* put=find(o,Op::Put);
-    CHECK(put&&put->where=="shelf"&&put->carrier=="post-4242-20");
+    CHECK(put&&put->where=="post"&&put->carrier=="post-4242-20");
     CHECK(put&&put->carrier!="locker"&&put->carrier!=std::to_string(r->carrierId));
     // A terminal shelf (no construction known) says `locker`, as before.
     Game k("ann");boot(k);auto r2=stolen(k);
     r2->carrier=9;r2->carrierId=mod::worldpost::CarrierIdNone;
     auto o2=k.tick();const Request* p2=find(o2,Op::Put);
     CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
+}
+// A MULE's delivery to its post, with the server: the authority reports `post`, every game near it shows the case there (a copy
+// made at the post), any porter who takes it there has it, and the game whose post held it lets its record go.
+static void mulePost(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    world::cases::Store server;Game a("ann"),b("bob");a.porter={0,0,0};b.porter={300,0,0};boot(a);boot(b);
+    std::map<std::string,std::array<double,3>> at{{"ann",{0,0,0}},{"bob",{300,0,0}}};
+    auto lookup=[&](const std::string& who,const std::string&,const std::string&){auto p=at[who];return world::cases::Place{p[0],p[1],p[2],0,226,int64_t(a.now/1000),true};};
+    auto pump=[&](Game& g,unsigned dt=100){auto o=g.tick(dt);for(auto& q:o.requests){auto ans=server.say(g.me,json::parse(body(q)),int64_t(g.now/1000),lookup,0,1);g.core.reply(q.tag,ans.status,ans.body.dump(),g.now);}return o;};
+    auto feed=[&](Game& g){g.core.feed(200,server.read(g.me,0,226,g.porter[0],g.porter[2],3000,int64_t(g.now/1000),lookup,0).dump(),g.now);};
+    auto made=server.say("ann",json::parse(R"({"op":"make","ref":1,"hash":77,"item":0,"life":[1,0.5],"where":"ground","x":5,"y":0,"z":0,"area":226})"),int64_t(a.now/1000),lookup,0,1);
+    CHECK(made.status==200);const std::string id=made.body.get("case").get("id").string();
+    feed(a);a.tick();a.tick();auto x=a.core.caseOf(a.hashed(Crate,1)?a.hashed(Crate,1)->slot:0)==id?a.hashed(Crate,1)->slot:0;CHECK(x);if(!x)return;
+    // The MULE gathers it (ann's game runs it), walks home and puts it in its post 120 m on.
+    auto r=a.rec(x);r->state=2u<<8;r->carrier=8;r->mule=uuid;r->muleAuthority=true;r->position={20,0,0};
+    for(int k=0;k<5;++k){pump(a);}
+    CHECK(server.find(id)&&server.find(id)->where=="mule");
+    at["ann"]={-400,0,0};a.porter={-400,0,0};   // ann walked on: the landing is checked against the MULE's camp
+    r=a.rec(x);r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;r->position={140,0,0};
+    auto o=pump(a);const Request* put=find(o,Op::Put);
+    CHECK(put&&put->where=="post"&&put->carrier=="post-4242-19");
+    auto c=server.find(id);CHECK(c&&c->where=="post"&&c->holder.empty()&&c->carrier=="post-4242-19");
+    // The game whose post holds it keeps its record there: no delete, no take, no new report.
+    feed(a);for(int k=0;k<20;++k){o=pump(a);CHECK(!has(o,Action::Delete)&&!find(o,Op::Take)&&!find(o,Op::Put));}
+    CHECK(a.rec(x)&&a.core.caseOf(x)==id);
+    // Bob's game never saw the MULE: it makes its copy where the post stands, named for the post, and reports nothing while it lies.
+    feed(b);o=pump(b);auto mk=act(o.actions,Action::Create);
+    CHECK(mk&&mk->id==id&&mk->post=="post-4242-19"&&mk->at==std::array<double,3>{140,0,0});
+    for(int k=0;k<20;++k){o=pump(b);CHECK(!find(o,Op::Take)&&!has(o,Action::Delete));}
+    auto y=b.hashed(Crate,1);CHECK(y&&b.core.caseOf(y->slot)==id&&b.count(Crate)==1&&act(b.actions,Action::IntoPost));if(!y)return;
+    CHECK(act(b.actions,Action::IntoPost)->slot==y->slot&&act(b.actions,Action::IntoPost)->post=="post-4242-19");   // asked once; the game here could not
+    // A copy that fell off the post's shelf is still that case's (made at 140, lying 3 m below): no second copy is made.
+    {Game f("bob");f.porter={150,0,0};boot(f);f.core.feed(200,feedOf({R"({"id":"cfell","hash":77,"where":"post","holder":"","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"amount":50,"life":[1,0.5]})"}),f.now);
+     auto o=f.tick();CHECK(countOf(o,Action::Create)==1);f.rs.back().position={140,-3,0};
+     size_t amounts=0;for(int k=0;k<200;++k){o=f.tick();CHECK(countOf(o,Action::Create)==0);amounts+=countOf(o,Action::SetAmount);}
+     CHECK(f.count(Crate)==1&&f.core.caseOf(f.rs.back().slot)=="cfell"&&amounts==1&&f.rs.back().amount==50);   // the ledger's own copy: its amount set
+     // After a load it is found again where it lies.
+     Game g("bob");g.porter={150,0,0};auto h=g.add(Crate,7,1,141,-3,0);boot(g,false);g.core.feed(200,feedOf({R"({"id":"cfell","hash":77,"where":"post","holder":"","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"life":[1,0.5]})"}),g.now);
+     o=g.tick();CHECK(g.core.caseOf(h)=="cfell"&&countOf(o,Action::Create)==0);}
+    // Far from the post bob's take is refused; at it (the menu closed) he has it.
+    const auto ys=y->slot;b.set(ys,2,300,0,0);o=pump(b);CHECK(find(o,Op::Take));CHECK(server.find(id)->where=="post");
+    at["bob"]={150,0,0};b.porter={150,0,0};b.menu=Menu::Open;for(int k=0;k<60;++k){o=pump(b);CHECK(!find(o,Op::Take));}
+    b.menu=Menu::Closed;for(int k=0;k<300&&server.find(id)->where=="post";++k)pump(b);
+    c=server.find(id);CHECK(c&&c->where=="porter"&&c->holder=="bob"&&b.rec(ys));
+    // Ann's game learns bob has it: the record in its post goes.
+    feed(a);pump(a);CHECK(!a.rec(x)&&a.count(Crate)==0);
+}
+// A MULE post is the camp's, never the porter's storage: its contents are not named in a hello (the server would adopt the camp's
+// loot as his). After a load the record in the post is the case the ledger has there, and a
+// MULE that takes it out of the post again is reported by its authority.
+static void postHello(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    auto inPost=[&](Game& g,uint32_t hash){auto h=g.add(hash,0,2,140,0,0);auto r=g.rec(h);r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;return h;};
+    {Game g("ann");g.add(1,0,1,0,0,0);inPost(g,Crate);auto o=g.tick();const Request* h=find(o,Op::Hello);CHECK(h&&h->held.empty());}
+    {Game g("ann");g.add(1,0,1,0,0,0);auto x=genRec(g,GenHash,2,140,0,0);auto r=g.rec(x);r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;
+     auto o=g.tick();const Request* h=find(o,Op::Hello);CHECK(h&&h->held.empty());}   // nor the lost cargo a generator put there
+    // A case of his own he put in a post is found again after the hello, by the ledger's shelf (matchLedger), as any storage.
+    {Game g("ann");boot(g);auto h=inPost(g,Crate);
+     g.core.feed(200,feedOf({R"({"id":"cmine","hash":77,"where":"shelf","holder":"ann","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"life":[1,0.5]})"}),g.now);
+     auto o=g.tick();CHECK(g.core.caseOf(h)=="cmine"&&!has(o,Action::Delete)&&!find(o,Op::Put));}
+    // A load: the record in the post is matched to the post case, not made again.
+    Game g("ann");boot(g);const std::string post=R"({"id":"cpost","hash":77,"where":"post","holder":"","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"life":[1,0.5]})";
+    g.porter={130,0,0};g.core.feed(200,feedOf({post}),g.now);auto h=inPost(g,Crate);auto o=g.tick();
+    CHECK(g.core.caseOf(h)=="cpost"&&!has(o,Action::Create)&&!has(o,Action::Delete));
+    o=g.tick();CHECK(!has(o,Action::Create)&&g.count(Crate)==1);
+    // Its MULE takes it out again: the authority reports the MULE.
+    auto r=g.rec(h);r->carrier=8;r->mule=uuid;r->muleAuthority=true;o=g.tick();const Request* put=find(o,Op::Put);
+    CHECK(put&&put->where=="mule"&&put->carrier==uuid&&put->fromWhere=="post");
+}
+// A stolen case its MULE keeps too long goes home to the MULE post nearest the MULE: sent by the game that runs that MULE, only with no
+// porter near the MULE, after Config::homeAfterMs. The record on the MULE goes when the server has it in the post, and the copy is made
+// there; a refusal leaves it with the MULE. On the MULEs' truck it stays the MULE's; taken off by the porter it is his.
+static void muleHome(){
+    const std::string uuid="0123456789abcdef0123456789abcdef",stolen=cj("cstolen","mule",uuid,100,0,0,Crate);
+    auto setup=[&](Game& g){boot(g);g.mules={{uuid,{100,0,0}}};g.posts={{"post-562-19",{300,0,0}},{"post-561-19",{150,0,0}}};
+        auto h=g.add(Crate,0,2,100,0,0);auto r=g.rec(h);r->type=0;r->mule=uuid;r->muleAuthority=true;r->carrier=8;
+        g.core.feed(200,feedOf({stolen}),g.now);g.tick();CHECK(g.core.caseOf(h)=="cstolen");return h;};
+    auto logged=[&](Game& g,const std::string& what){unsigned n=0;for(auto& l:g.logs)if(l.find(what)!=std::string::npos)++n;return n;};
+    auto homeOf=[](const std::vector<Request>& v)->const Request*{for(auto& q:v)if(q.op==Op::Put&&q.where=="post")return &q;return nullptr;};
+    {Game g("ann");auto h=setup(g);
+     auto reqs=g.collect(239000,1000);CHECK(!homeOf(reqs)&&g.rec(h));
+     reqs=g.collect(2000,1000);const Request* q=homeOf(reqs);
+     CHECK(q&&q->id=="cstolen"&&q->carrier=="post-561-19"&&q->at==std::array<double,3>{150,0,0}&&q->fromWhere=="mule"&&q->fromHolder==uuid);
+     if(!q)return;CHECK(g.rec(h));   // nothing goes before the server has it
+     const std::string post=R"({"id":"cstolen","hash":77,"where":"post","holder":"","carrier":"post-561-19","x":150,"y":0,"z":0,"area":226,"changed":5,"life":[1,0.5]})";
+     g.core.reply(q->tag,200,okOf(post),g.now);auto o=g.tick();auto ip=act(o.actions,Action::IntoPost);
+     CHECK(ip&&ip->slot==h&&ip->post=="post-561-19"&&g.rec(h)&&!has(o,Action::Delete)&&!has(o,Action::Create)&&!find(o,Op::Put));
+     // The game did not put it there: after Config::intoPostWaitMs the record on the MULE goes and the copy is made at the post.
+     std::vector<Action> acts;for(int k=0;k<60;++k){o=g.tick();for(auto& a:o.actions)acts.push_back(a);CHECK(!find(o,Op::Put));}
+     auto mk=act(acts,Action::Create);CHECK(!g.rec(h)&&act(acts,Action::Delete)&&mk&&mk->post=="post-561-19"&&mk->at==std::array<double,3>{150,0,0});
+     CHECK(logged(g,"taken home to post-561-19")==1);}
+    // The game puts it in the post: it stays, the case's record there, nothing else made or reported.
+    {Game g("ann");g.intoPost=true;auto h=setup(g);auto reqs=g.collect(241000,1000);const Request* q=homeOf(reqs);CHECK(q);if(!q)return;
+     g.core.reply(q->tag,200,okOf(R"({"id":"cstolen","hash":77,"where":"post","holder":"","carrier":"post-561-19","x":150,"y":0,"z":0,"area":226,"changed":5,"life":[1,0.5]})"),g.now);
+     std::vector<Action> acts;std::vector<Request> rq;for(int k=0;k<100;++k){auto o=g.tick();for(auto& a:o.actions)acts.push_back(a);for(auto& r:o.requests)rq.push_back(r);}
+     CHECK(g.rec(h)&&g.rec(h)->carrier==9&&g.core.caseOf(h)=="cstolen"&&!act(acts,Action::Delete)&&!act(acts,Action::Create)&&!find(rq,Op::Put)&&!find(rq,Op::Take));}
+    // Refused: the MULE keeps it and it is asked again later.
+    {Game g("ann");auto h=setup(g);auto reqs=g.collect(241000,1000);const Request* q=homeOf(reqs);CHECK(q);if(!q)return;
+     g.core.reply(q->tag,403,R"({"format":1,"code":"far","case":)"+stolen+"}",g.now);g.collect(1000);CHECK(g.rec(h)&&g.core.caseOf(h)=="cstolen");
+     reqs=g.collect(20000,1000);CHECK(homeOf(reqs)&&g.rec(h));}
+    // Another game runs the MULE; a porter (his own or another's) by the MULE; no post near: nothing.
+    {Game g("ann");setup(g);g.mules.clear();CHECK(!homeOf(g.collect(300000,1000)));}
+    {Game g("ann");setup(g);g.porter={90,0,0};CHECK(!homeOf(g.collect(300000,1000)));g.porter={0,0,0};CHECK(homeOf(g.collect(2000,1000)));}
+    {Game g("ann");setup(g);g.others={{110,0,0}};CHECK(!homeOf(g.collect(300000,1000)));}
+    {Game g("ann");setup(g);g.posts={{"post-9-19",{500,0,0}}};CHECK(!homeOf(g.collect(300000,1000))&&logged(g,"no MULE post stands within")==1);}
+    // The MULEs load it onto their truck: still the MULE's, never his vehicle.
+    {Game g("ann");auto h=setup(g);auto r=g.rec(h);r->carrier=3;r->carrierId=0x20009;auto reqs=g.collect(5000);
+     CHECK(!find(reqs,Op::Put)&&!find(reqs,Op::Take)&&g.rec(h));}
+    // He takes it off the MULE (or its truck) with the menu: it lies by him for a moment, then it is his.
+    {Game g("ann");auto h=setup(g);g.set(h,2,100,0,0);g.porter={101,0,0};auto o=g.tick();const Request* put=find(o,Op::Put);
+     CHECK(put&&put->where=="ground"&&put->at==std::array<double,3>{101,0,0}&&g.rec(h));}
 }
 // Joiner cargo, stage 1: the launcher's origin and host save id ride on the hello (and on nothing else), only when it said so.
 static void joinerMarker(){
@@ -1422,7 +1536,7 @@ static void joinerAsk(){
     // The question never blocks the rest of the ledger: a case of the feed is still made while it stands.
     {JoinerLab L("ask");L.pump();L.pump();L.g.core.feed(200,feedOf({cj("c5","ground","",30,0,0,9)}),L.g.now);auto o=L.g.tick();CHECK(asked(L)&&act(o.actions,Action::Create)&&act(o.actions,Action::Create)->id=="c5");}
 }
-int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

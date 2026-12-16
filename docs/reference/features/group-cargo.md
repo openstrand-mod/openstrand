@@ -145,8 +145,20 @@ goes.
 A case that lands in a post is a `shelf` case. Its carrier is the post's construction id and slot kind
 (`post-<construction>-<slot>`: 19 private, 20 public, 22 supply), never the game's local carrier id, which is a
 per-game index. The construction id is read the way the game's own postbox path reads it. When it cannot be read the
-carrier stays `locker`, as for a terminal shelf. A MULE's authority reports a stolen case landing in a post as a
-`shelf` case of that post; other games show no copy, as for any shelf held by another account. Taking a case back from a post is never refused for distance, wherever the porter stands; the case lands where they are. A copy of a ground case that this game's own MULEs carry into a post while the porter is far from the case is not reported as the porter's take. A take the server does refuse is asked again at growing intervals (up to 5 minutes), logged and told once, and the item stays on the porter's back.
+carrier stays `locker`, as for a terminal shelf. A case of a porter's own he puts in a post stays his `shelf` case.
+
+A stolen case a MULE carries home is in the place `post` (nobody's): the game that runs the MULE reports it, and every game
+near the post shows it there. That game has the record in the post itself; every other game makes its copy at the post and puts
+it in the post with the game's own calls (when the game does not take it there, the copy lies on the ground at the post). Whoever stands within 30 m of it and takes it
+(from the post's menu, or picks the copy up) has it, for everyone; every other game's copy goes. A MULE does not always carry
+it home by itself: it fights on while a porter is near, drives its truck's round with it (still the MULE's, never a porter's
+vehicle), or never had it in the game that runs the camp after a hand-over. So a case its MULE has kept for 4 minutes, with no
+porter within 40 m of the MULE, is taken home by the game that runs the MULE, to the MULE post nearest it (within 300 m): the
+record moves from the MULE into the post, and the other games' copies are made there. A porter who takes it off a MULE or its truck with the cargo menu
+has it at once (it is set down by him and taken). The contents of a MULE post are never named as the porter's storage when the
+game says hello to the ledger.
+
+Taking a case back from a post of his own is never refused for distance, wherever the porter stands; the case lands where they are. A copy of a ground case that this game's own MULEs carry into a post while the porter is far from the case is not reported as the porter's take. A take the server does refuse is asked again at growing intervals (up to 5 minutes), logged and told once, and the item stays on the porter's back.
 
 The lab command `wcargo posts [near R]` lists the records on MULE posts with the construction id and slot kind, the
 record index and the id family. Code: `worldpost.*` (the reader), `caseledger.cpp` (`storageOf`), `worldlab.cpp`

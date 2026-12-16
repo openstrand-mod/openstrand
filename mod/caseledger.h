@@ -85,8 +85,10 @@ struct Action {
                 Veto,          // `on`: make the record `index` not take-able (true) or take-able again (false)
                 Tag,          // write a map case origin GUID; retry until readback agrees
                 ReplaceMule,  // replace an untouched carried MULE roll through the game-thread interface (native stub)
-                Arrive } kind=Create;   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
+                Arrive,        // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
+                IntoPost } kind=Create;   // put the record `index` (slot) into the MULE post `post` with the game's own calls   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
+    std::string post;   // Create of a case in a MULE post: its carrier text (post-CONSTRUCTION-SLOT), empty otherwise
     uint32_t index=0,carrierId=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
     // Create/Arrive of a story unit (unit >= 0): the order's own tag, for the maker that fills the creation record. Delete: the order the record's cargo belongs to (0 when it is no order's), for the order guard (orderstrip.h).
     uint64_t mission=0; int unit=-1; uint8_t type=0, flags=0;
@@ -114,6 +116,12 @@ struct Config {
            vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
+    // A stolen case on a MULE (or the MULE's truck) this long, with no porter within homeClear of the MULE, is taken home to the MULE
+    // post nearest the MULE within homeRange by the game that runs the MULE: the game's own MULE may fight on, drive its truck's round
+    // for ever, or never have had it (the camp changed hands). Two minutes after the lab's slowest delivery seen (124 s).
+    uint64_t homeAfterMs=240000; double homeRange=300, homeClear=40;
+    uint64_t intoPostWaitMs=5000;
+    double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
     unsigned makesPerTick=8, lifeWritesMax=3;   // lifeWritesMax: writes of a ground copy's condition that did not stick before it is left alone
     // Shared map-placed and generated lost cargo (docs/design/world-cargo.md): a nonzero Record.origin names w<GUID>; a record that a lost-cargo generator made
     // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
@@ -146,6 +154,12 @@ struct Tick {
     uint64_t world=0;                   // the porter entity: a new one is another world (a load, a Game Over); 0 not known
     uint64_t loads=0;                   // loading screens the game has shown (ui flags): a change is a load, even of the same save
     uint64_t now=0;                     // ms
+    // A stolen case its MULE keeps too long is taken home to the camp's post by the game that runs that MULE (Core::home):
+    struct MuleAt { std::string uuid; std::array<double,3> at{}; };
+    struct PostAt { std::string carrier; std::array<double,3> at{}; };   // carrier: post-CONSTRUCTION-SLOT, the slot a MULE delivers into
+    std::vector<MuleAt> mules;          // the MULEs this game runs (world MULE authority), where they are
+    std::vector<PostAt> posts;          // the MULE posts standing in this game
+    std::vector<std::array<double,3>> others;   // the other players' porters in this game, where known
 };
 
 class Core {
@@ -205,13 +219,16 @@ private:
         bool lifeSynced=false;                           // this copy's condition was the ledger's once (or it was carried): a lower value is wear, not a stale default
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
         uint32_t vetoIndex=0;
+        bool homed=false;                                // its case was taken home to a post: this record on the MULE goes in the post (or goes) once the server says so
+        uint64_t intoPostAt=0;                           // when IntoPost was asked for this record (0: not yet)
     };
     struct Entry {
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
         unsigned takeRefused=0;                          // takes of this case the server refused in a row (spaced out the more there are; see reply)
+        uint64_t muleSince=0;                            // when this game first read it `mule` (0 when it is not)
         bool reserved=false;
     };
-    struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
+    struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; bool post=false; };
     struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; std::set<uint64_t> copy; std::string answer; };   // copy: the hello's untagged items (the host's cargo copy); answer: the joiner answer this hello carries
     struct Round {uint32_t next=0;uint64_t opens=0;uint32_t item=0;float amount=0;};
     std::map<std::string,Round> muleRounds_;std::map<std::string,uint64_t> fixDone_;std::set<std::string> fixSkipped_,fixAgain_;   // fix replacement: round -> the record replaced; MULEs and rounds already noted
@@ -224,6 +241,8 @@ private:
     std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
+    std::vector<Tick::MuleAt> mulesRun_; std::vector<Tick::PostAt> posts_; std::vector<std::array<double,3>> others_;
+    void home();
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
     std::vector<uint64_t> prevSlots_; uint64_t world_=0,loads_=0;
     std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_; std::set<std::string> logTold_;   // logTold_: a log line said once (a reason for a skipped arrival)

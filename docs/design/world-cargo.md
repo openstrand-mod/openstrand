@@ -133,7 +133,7 @@ authority, `worldmules`). So the ledger names **the MULE's loot round**: `m<loca
   check must still confirm.
 - Stolen cargo: a ledger case a MULE takes from a porter moves to carrier 8. Today the core reads that as the case
   leaving their back. New place `mule` (holder: the MULE's uuid): the authority game of that MULE reports `put` to
-  `mule` and, at the drop or the postbox delivery, `put` to `ground` or `shelf`; the other games show nothing on
+  `mule` and, at the drop or the post delivery, `put` to `ground` or `post`; the other games show nothing on
   their asleep copy (the case is drawn by nothing until it lands).
 
 **MULE authority.** With world MULE authority one game simulates each MULE and the others keep an asleep copy that
@@ -173,11 +173,28 @@ reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as t
 The MULE's authority also reports a case gathered from `ground` this way when its porter is within 150 m of the case.
 The case's position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
 landing; a nearby game may take over reports on an authority change. Other games create no case until a `put` to
-`ground` or `shelf`. A custodian absent for `case_absent_seconds` (the rule porter cases use) is cleared; while a stolen case
+`ground` or `post`. A custodian absent for `case_absent_seconds` (the rule porter cases use) is cleared; while a stolen case
 has no custodian, the next game that reports the MULE (`put` to `mule`) becomes custodian, with no distance check against the
 stale place.
 A case leaves the MULE (`put` to `ground`, `shelf` or `cart`) only at a place within reach of the reporting porter's own
 position (150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names.
+
+**Home to the post.** A MULE's delivery is the place `post` (`carrier: post-<construction>-<slot>`, no holder): every game near
+the post reads it, the game whose MULE delivered it keeps its record in the post, every other game makes its copy at the post
+and puts it in the post's private slot with the game's own calls (`worldpost::place`: the remove and add of `wcargo take`, the
+other way; a copy the game does not take there lies at the post, recognised within 5 m), and any porter within 30 m takes it
+(`take`), for everyone. The landing is checked against the MULE's last reported place
+(the post within 250 m of it), not against the custodian's porter, who may have walked on; the game whose porter is within 250 m of
+the MULE may report it too (the camp's runner after a hand-over). Live (before this change), the game's own MULE delivered once in three thefts: it
+fights on while a porter is in sight (smoke ms2: 13 minutes 15-30 m from a porter it could not knock down), loads the case onto
+the camp's truck, which drove its round with it for 12 minutes (i1; the ledger then said `vehicle` of the porter); and after a
+hand-over of the camp (by the code, not seen live) the old runner's game deletes its record (that MULE is now another game's) and
+the new runner's MULE never had it, so nothing ever delivers it. So the game that runs the MULE takes a case home itself
+(`caseledger.cpp` `home`): `mule` for 4 minutes (`Config::homeAfterMs`), no porter within 40 m of the MULE (this game's or a
+drawn body), the MULE post nearest the MULE within 300 m (`worldpost::points`, the construction manager's objects whose carrier is
+of type 9); it reports `put post` and, once the server says so, moves its record from the MULE or its truck into the post with
+the same calls (or, when that does not take within 5 s, deletes it, and its copy is made at the post as in every other game). A case on the MULEs' truck stays `mule`. A porter who takes it off a MULE or its truck with the cargo menu reports
+`put ground` where he stands, then the ordinary take.
 
 ### Untouched MULE item agreement
 
@@ -336,8 +353,8 @@ terminal shelf (the record alone does not establish a terminal facility's constr
 **Contents.** A post's contents are ordinary cargo records, so each keeps its family: a map item `w`, a generated
 item `g`, a MULE item `m`, an order unit `u`, or a porter's own case. A world item taken from a post is claimed like
 any take when it reaches the porter's back (`make`), and every other game's copy goes. When a MULE's authority
-delivers a stolen ledger case to a post it reports `put` to `shelf` with the post's carrier; other games show no copy,
-as for any shelf held by another account.
+delivers a stolen ledger case to a post it reports `put` to `post` with the post's carrier; every game near shows it there
+([Home to the post](#mule-cargo)). A post's contents are never named in a porter's `hello`.
 
 **Lab.** `wcargo posts [near R]` lists the records on MULE posts: the local carrier id, the construction id and slot
 kind it maps to, the record index and the id family. No server id family and no case schema change.
@@ -515,7 +532,7 @@ Use each process's own stamp for `puppet.cargo` and `pad.script`; all coordinate
 6. Let an awake authority MULE steal an already claimed case from A; read carrier 8 and the same handle. The feed
    must say `where: mule`, holder the UUID. B must draw no case. Knock the thief out with `mule 0 STAMP`; once the
    real record is on the ground the authority must report `put ground`, and both games must have one case there.
-   Repeat with a MULE's delivery to a camp post (carrier 9): `put shelf`, no porter take. Repeat after an authority
+   Repeat with a MULE's delivery to a camp post (carrier 9): `put post`, a copy at the post in B, B's take. Repeat after an authority
    handoff. Do not simulate theft by rewriting only the record's carrier fields: that bypasses the game's carrier.
    The smoke `mulesteal` runs this step for a crate lying in the camp (recipe and unknowns:
    [Live MULE theft](#live-mule-theft-the-recipe-and-the-unknowns)).
