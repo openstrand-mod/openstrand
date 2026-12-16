@@ -185,7 +185,7 @@ int main(){
         r.run(w,2000);CHECK(r.g.begins==0&&r.b.state(7)==State::None&&!r.b.samHidden(7)&&r.b.counters().failed==1);
         CHECK(r.has("the game would not start the load")&&r.g.ends==0);
     }
-    // ---- validation: a body that cannot be used is removed, refused for the session, the player stays Sam ----
+    // ---- validation: a body that cannot be used is removed, refused until a new world, the player stays Sam ----
     {
         auto refused=[&](auto change,const char* why){
             Run r;change(r.g);r.settle();

@@ -988,6 +988,21 @@ left a fault record, both copies passed isolation checks and the original saves 
 is on by default since this run. A followed cutscene, a talk with many lines and a different-difficulty pair remain
 open.
 
+### Other players' Sams: the baby in the pod
+
+**2026-12-16, live, two copies on one PC, Episode 3 save, indoors at a distribution centre, gear on (`others_gear`,
+`others_carry`).** Until this fix each game's copy of the other player gave the baby the porter's offset with its sign
+turned (`gameLocal`); the owner had seen the BB floating outside the pod on
+other players' Sams since 2026-11-30. Static reading of the plain helper mover's update shows a piece stands at its local
+matrix times the helper's world, with no sign turned, so the old copy stood about 32 cm from its place (not measured
+before the fix in this run). After the fix (the offset as it is, `samLocal`), the kit's pose reader
+(`looks_read.py PID pose`) read, in both games, the copy's baby within 1 mm of where the porter's own baby stands in its pod (the
+porter's: 0, -19, -160 mm in the pod's frame), with the same rotation, while the two players stood 3 m apart facing each
+other. Pictures from each game show the other player's BB inside the pod on the chest. The same run logged, in each game,
+which of the porter's body variants the other players' Sams were dressed from ("suit", no switch under way). A body variant
+switch while others are drawn (the private room's clothes, a naked or skeleton-only variant) was not run live: the log line
+that warns about it is tested without a game only.
+
 ### Gear looks and BB pod lighting
 
 **2026-12-12, live, two copies on one PC.** With gear-look apply off, both games twice read stable

@@ -143,6 +143,13 @@ Mat44 gameLocal(const Mat44& offset){
 #endif
     return m;
 }
+Mat44 samLocal(const Mat44& offset){
+#ifndef MUTANT_GEAR_SAM_LOCAL_NEGATED
+    return offset;
+#else
+    return gameLocal(offset);
+#endif
+}
 namespace {
 // The plain-mover entity of the same helper that stands where the helper is: the reference for a customized mover's offset.
 const Node* referenceOn(const std::vector<Node>& nodes,const Node& piece,uint64_t image){
@@ -717,7 +724,7 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
     a.localMatrix=[identity,setLocal,sp](uint64_t e,const Mat44& m){
         uint64_t mover=0,v=0;
         if(!identity(e)||!q(*sp,e+Mover,mover)||!mover||!q(*sp,mover,v)||v!=sp->base+HelperMoverVtable)return;
-        const Mat44 g=gameLocal(m);setLocal(mover,g.data());};
+        const Mat44 g=samLocal(m);setLocal(mover,g.data());};
     a.rawLocal=[identity,setLocal,sp](uint64_t e,const Mat44& m){
         uint64_t mover=0,v=0;
         if(!identity(e)||!q(*sp,e+Mover,mover)||!mover||!q(*sp,mover,v)||v!=sp->base+HelperMoverVtable)return;

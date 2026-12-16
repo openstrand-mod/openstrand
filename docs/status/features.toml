@@ -868,8 +868,8 @@ pillar = "both"
 area = "meeting"
 keys = ["others_gear", "others_looks", "others_carry"]
 status = "Supported"
-verified = "2026-11-18"
-record = "docs/VERIFICATION.md#alpha-for-outside-testers"
+verified = "2026-12-16"
+record = "docs/VERIFICATION.md#other-players-sams-the-baby-in-the-pod"
 next = "none"
 
 [[feature]]

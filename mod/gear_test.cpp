@@ -553,6 +553,13 @@ int main(){
         if(pieces[1].local){   // what the game's setter is given: the translation negated (live: the copy sat at the mirrored place), the rotation as it is
             auto g=gameLocal(*pieces[1].local);auto& l=*pieces[1].local;
             CHECK(closeTo(g[12],-l[12])&&closeTo(g[13],-l[13])&&closeTo(g[14],-l[14])&&closeTo(g[15],1.f)&&closeTo(g[0],l[0])&&closeTo(g[1],l[1])&&closeTo(g[4],l[4])&&closeTo(g[10],l[10]));}
+        if(pieces[1].local){   // a copy on another player's Sam: the game puts a plain mover's piece at local x the helper's world (rows),
+            // so the offset given as it is puts the copy's baby where the porter's stands (the pod stands at its helper)
+            auto l=samLocal(*pieces[1].local);const auto& pod=nodes[0];
+            double at[3];for(unsigned j=0;j<3;++j){at[j]=pod.position[j];for(unsigned k=0;k<3;++k)at[j]+=double(l[12+k])*pod.rotation[3*k+j];}
+            CHECK(std::fabs(at[0]-nodes[1].position[0])<1e-4&&std::fabs(at[1]-nodes[1].position[1])<1e-4&&std::fabs(at[2]-nodes[1].position[2])<1e-4);
+            for(unsigned i=0;i<3;++i)for(unsigned j=0;j<3;++j){double r=0;for(unsigned k=0;k<3;++k)r+=double(l[4*i+k])*pod.rotation[3*k+j];CHECK(std::fabs(r-nodes[1].rotation[3*i+j])<1e-4);}
+        }
         // A pose that is not read, a reference that is not a rotation, or a piece far from its helper: no offset.
         {auto a=nodes[0],b=nodes[1];b.posed=false;CHECK(!helperOffset(a,b));a=nodes[0];a.rotation={2,0,0, 0,2,0, 0,0,2};CHECK(!helperOffset(a,nodes[1]));
          b=nodes[1];b.position[2]+=5;CHECK(!helperOffset(nodes[0],b));}

@@ -62,6 +62,11 @@ std::optional<Mat44> helperOffset(const Node& reference,const Node& piece);
 // offset as helperOffset gives it, a copy sat at the porter's baby offset negated (all three axes, at four yaws), so the setter applies the
 // local translation with the opposite sign; the rotation part is given as it is.
 Mat44 gameLocal(const Mat44& offset);
+// What the plain helper mover of a piece on another player's Sam (a double: Sam's own helpers) is given for such an offset: the
+// offset as it is. The game puts a plain mover's piece at local x helper world (the mover's update 0x23a7450 through 0x195df70),
+// so no sign is turned; gameLocal's negation put the copy's baby about 32 cm from its place, outside the pod (owner-seen since
+// 2026-11-30). Live 2026-12-16: the copy's baby read within 1 mm of the porter's, in the pod's frame.
+Mat44 samLocal(const Mat44& offset);
 // A piece with its own offset from its helper on a copy hung on a joint by a Place's matrix: the matrix the setter is
 // given (the offset as it is, in front of the Place's matrix; not gameLocal's form).
 Mat44 jointLocal(const Mat44& offset,const Mat44& joint);

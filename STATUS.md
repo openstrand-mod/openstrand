@@ -159,7 +159,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="many-players"></a>Many players at once (broadcast relay; one game showed 16 others) | Both | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-players) |
 | <a id="partner-animation"></a>Movement and animation of shown players (`partner_animation`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-moves-like-their-porter) |
 | <a id="partner-poses"></a>Down, caught and resting poses (`partner_poses`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#a-downed-or-caught-partner-in-the-games-own) |
-| <a id="others-gear"></a>Gear and carried cargo of other players (`others_gear`, `others_looks`, `others_carry`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="others-gear"></a>Gear and carried cargo of other players (`others_gear`, `others_looks`, `others_carry`) | Both | Supported | 2026-12-16 | [record](docs/VERIFICATION.md#other-players-sams-the-baby-in-the-pod) |
 | <a id="others-vehicles"></a>Other players' vehicles, and riding along with J (`others_vehicles`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="others-carts"></a>Other players' floating carriers (`others_carts`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#floating-carriers-in-group-play) |
 | <a id="player-map"></a>Other players on the game's map (`player_map`; rule `map`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#other-players-on-the-games-map) |

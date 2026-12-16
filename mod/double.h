@@ -262,8 +262,27 @@ std::function<void(const std::array<float,4>&,const std::array<float,4>&,const T
 // The partner's own body: a second Sam the mod creates from the resident double's resource with the script export
 // EntityResource_ExportedCreateEntity (game_offsets.md, "The partner's own body, live"), so the game's own double is
 // never borrowed. The body is created visible and awake; it is parked (hidden, asleep) so a Double backend can take it.
+// The porter's body variant when a body is dressed. A body copies the double's outfit as it is at that moment and keeps it
+// for the rest of the world, and the double wears the porter's variant (his streaming control dresses it). The streaming
+// control (DSPlayerEntity +0x54f8, vtable 3d815d8, owner +0x48; update 0x27caae0, selfview.h): +0x70 its state (0 idle,
+// 1 streaming, 2 apply, 3 waiting for the paint effect), +0x74 the variant worn, +0x75 the one wanted. The variants, from
+// Stranded Together's notes (TrollTaylor/stranded-together@89858fc, room_outfit_rules.hpp; facts only): 0 suit, 1 private
+// room clothes, 2 MULE suit, 3 CDT suit, 4 naked, 5 casual clothes, 6 beach suit, 7 skeleton only. A body dressed while the
+// porter is naked, in his private or casual clothes, has only his skeleton, or is between two variants would show the
+// other players' Sams that way until the next world: said in the log (a tester saw a naked Sam, 2026-12-15).
+constexpr uint64_t StreamingVtable=0x3d815d8,StreamingOwner=0x48,StreamingState=0x70,StreamingWorn=0x74,StreamingWanted=0x75;
+constexpr uint8_t BodyVariants=8;
+struct BodyVariant {int32_t state=0;uint8_t worn=0,wanted=0;};
+const char* bodyVariantName(uint8_t);                 // "suit" .. "skeleton only"; "unknown" past the table
+bool bodyVariantSuspect(const BodyVariant&);         // not a suit (0, 2, 3, 6), or a switch under way (state, wanted)
+std::string bodyVariantRow(const std::optional<BodyVariant>&);   // the BODY line said when a body is dressed
+// The porter's streaming control read when every link checks (vtable, owner); nothing otherwise. Reads only.
+std::optional<BodyVariant> readBodyVariant(const discovery::Sampler&,uint64_t porter);
 struct OwnBodyApi {
     std::function<uint64_t(uint64_t porter)> resource;                   // the resident double's resource, 0 if none
+    // Optional, reads only: the porter's body variant (readBodyVariant), said when a body is dressed and when it changes
+    // afterwards (the body keeps what it was dressed in).
+    std::function<std::optional<BodyVariant>(uint64_t porter)> variant;
     std::function<uint64_t(uint64_t resource,const Transform&)> create;  // 0 when the game refused
     std::function<bool(uint64_t body)> alive;                            // still the body class with the same resource
     std::function<void(uint64_t body)> park;                             // hide and put to sleep
@@ -291,6 +310,7 @@ public:
     static constexpr unsigned RemakeSettleTicks=100;   // about 5 s between removing an undressed body and making the next
     // After a game event or cutscene: about 3 s of play before a body is made (the game dresses its double back first).
     static constexpr unsigned EventSettleTicks=60;
+    static constexpr unsigned VariantEveryTicks=20;   // the porter's body variant is looked at about once a second while a body lives
     static constexpr unsigned BootsEveryTicks=20,MaxBootsTries=90;   // about 1 s apart, for about 90 s
     explicit OwnBody(OwnBodyApi api,std::function<void(const std::string&)> record):api_(std::move(api)),record_(std::move(record)) {}
     // One call per game-thread tick while own-body mode is wanted. Returns the body to drive (0: none yet, or given
@@ -323,6 +343,8 @@ private:
     OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0,made_=0;unsigned failures_=0,refusals_=0,told_=0,forced_=0;Retry retry_;bool refused_=false;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
     bool booted_=false,bootsOn_=false;unsigned bootsTries_=0,bootsWait_=0;
     bool dressing_=false,heavy_=false;   // dressing_: made and parked, the dress still to come
+    std::optional<BodyVariant> dressedIn_;uint8_t toldWorn_=0xff;unsigned variantTicks_=0;   // the porter's variant at the dress; the last change said
+    void watchVariant(uint64_t porter);
     bool dress(uint64_t porter);         // the dress step; false when the body was removed (could not be dressed)
     void wearBoots(uint64_t porter,bool budget);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
 };
