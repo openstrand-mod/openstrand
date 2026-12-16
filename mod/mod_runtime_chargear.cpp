@@ -6,6 +6,7 @@
 #include "runtime_chargear.h"
 #include "runtime_selfview.h"
 #include "gamelayout.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -156,11 +157,13 @@ void charGearSelfHide(Runtime& r){
     api.state=[gears,porter](uint64_t e)->std::optional<mod::chargear::SourceHider::State>{
         const auto s=gears->sourceState(e,porter);if(!s)return std::nullopt;return mod::chargear::SourceHider::State{s->first,s->second};};
     api.show=[gears,porter](uint64_t e,bool shown){gears->sourceShow(e,porter,shown);};
+    const uint64_t t0=mod::nowUs();
     const size_t before=g.hider.hidden();const unsigned rehides=g.hider.rehides(),restores=g.hider.restores();
     g.hider.tick(sources,on&&!sources.empty(),api);
+    if(on){const uint64_t d=mod::nowUs()-t0;g.hideUs+=d;g.hideMaxUs=std::max(g.hideMaxUs,d);++g.hideTicks;}
     const uint64_t now=mod::nowMs();
     if((g.hider.hidden()!=before||g.hider.rehides()!=rehides||g.hider.restores()!=restores)&&now-g.selfNotedAt>=500){g.selfNotedAt=now;
-        r.note(("CHARGEAR own gear: "+std::to_string(g.hider.hidden())+" of the porter's own pieces hidden ("+std::to_string(sources.size())+" copies on the self body; hid "+std::to_string(g.hider.hides())+", again "+std::to_string(g.hider.rehides())+", shown again "+std::to_string(g.hider.restores())+")\n").c_str());}
+        r.note(("CHARGEAR own gear: "+std::to_string(g.hider.hidden())+" of the porter's own pieces hidden ("+std::to_string(sources.size())+" copies on the self body; hid "+std::to_string(g.hider.hides())+", again "+std::to_string(g.hider.rehides())+", shown again "+std::to_string(g.hider.restores())+"; hide step "+std::to_string(g.hideTicks?g.hideUs/g.hideTicks:0)+" us a tick, worst "+std::to_string(g.hideMaxUs)+" us over "+std::to_string(g.hideTicks)+" ticks)\n").c_str());}
 }
 void charGearOwnCarry(Runtime& r,const std::optional<mod::carry::Summary>& read,const std::optional<std::vector<mod::carryplace::Placed>>& placed){
     auto& g=state(r);

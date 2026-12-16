@@ -36,6 +36,7 @@ struct CharGearState {
     std::vector<mod::stack::Item> carryItems;                 // what the porter carries on his back (cargo_stack.h), last read
     std::optional<std::vector<mod::carryplace::Placed>> carryPlaced;   // where each case sits against his backpack, last measured
     bool carryKnown=false;
+    uint64_t hideUs=0,hideMaxUs=0,hideTicks=0;               // what charGearSelfHide cost while the body stood in (microseconds, summed / worst / ticks)
 };
 #ifndef _WIN32
 #pragma GCC visibility pop
