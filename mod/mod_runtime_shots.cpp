@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "runtime_shots.h"
+#include <sstream>
 #include "runtime_others.h"
 #include <cmath>
 #include <cstdio>
@@ -194,8 +195,12 @@ void Runtime::tickThrows(uint64_t now){
     auto& st=*shotsState;auto& th=st.throws;
     th.expire(double(now));   // the bounded receiver lifecycle on the game-thread clock: stale ends, retained ends retire, owners leave
     const bool online=crowd->client().online();
-    // Opt-in receiver-only visual placement and cleanup for exact throw descriptors (throwprops.h, off by default).
-    if(config.throwPropsApply&&config.gameThread&&sampler){
+    // The lab's test war shell (`warshelltest`): received from a test source as if another player's, on this tick's clock.
+    if(st.warTest.on)warTestStep(now);
+    // Receiver-only visual placement and cleanup (throwprops.h): exact throw props (throw_props_apply, opt-in) and the other
+    // players' war shells (war_shells_draw: a stand-in carrier with the shell's own effects).
+    const bool drawWar=config.warShellsDraw;
+    if((config.throwPropsApply||drawWar)&&config.gameThread&&sampler){
         const auto anchor=anchorNow();
         const bool settled=online&&inWorldNow()&&anchor.entity!=0&&anchor.pose.available&&!inEvent&&!photoGuard.paused();
         st.throwPropsPorter=anchor.entity;
@@ -213,8 +218,10 @@ void Runtime::tickThrows(uint64_t now){
 #else
             try{
                 api=mod::throwprops::nativeApi(*sampler,[this]{return shotsState->throwPropsPorter;},[this](const std::string& row){note(row.c_str());});
+                if(drawWar)warShellEffects(api);
                 st.throwProps=std::make_unique<mod::throwprops::Manager>(std::move(api));
-                note("THROWPROPS on: exact cinematic props placed for received throws (unsupported kinds fail closed)\n");
+                note(config.throwPropsApply?"THROWPROPS on: exact cinematic props placed for received throws (unsupported kinds fail closed)\n"
+                                           :"THROWPROPS on for war shells only: a stand-in carrier with the shell's own effects\n");
             }catch(const std::exception& e){
                 st.throwPropsFailed=true;
                 note((std::string("THROWPROPS off: ")+e.what()+"\n").c_str());
@@ -223,9 +230,9 @@ void Runtime::tickThrows(uint64_t now){
         }
         if(st.throwProps){
             mod::throwprops::Frame f;
-            f.settled=settled;f.world=anchor.entity;f.self=config.playerId;f.nowMs=now;
+            f.settled=settled;f.world=anchor.entity;f.self=config.playerId;f.nowMs=now;f.warShells=drawWar;
             if(anchor.pose.available)f.sam=anchor.pose.position;
-            st.throwProps->tick(true,f,th.table());
+            st.throwProps->tick(config.throwPropsApply,f,th.table());
             const auto& pc=st.throwProps->counters();
             if(now>=st.throwPropsNotedAt+30000&&(pc.begun||pc.unsupported||pc.badOwner||pc.tooFar||pc.expired||pc.capFull||pc.failed||pc.lost)){
                 st.throwPropsNotedAt=now;
@@ -233,7 +240,11 @@ void Runtime::tickThrows(uint64_t now){
                     +" begun "+std::to_string(pc.begun)+" realized "+std::to_string(pc.realized)+" placed "+std::to_string(pc.placed)
                     +" ended "+std::to_string(pc.ended)+" unsupported "+std::to_string(pc.unsupported)+" bad_owner "+std::to_string(pc.badOwner)
                     +" far "+std::to_string(pc.tooFar)+" expired "+std::to_string(pc.expired)+" cap_full "+std::to_string(pc.capFull)
-                    +" failed "+std::to_string(pc.failed)+" lost "+std::to_string(pc.lost)+"\n").c_str());
+                    +" failed "+std::to_string(pc.failed)+" lost "+std::to_string(pc.lost)
+                    +" | war drawn "+std::to_string(pc.warDrawn)+" flights "+std::to_string(pc.flights)+" bursts "+std::to_string(pc.impacts)
+                    +" burst_done "+std::to_string(pc.burstsDone)+" bursting "+std::to_string(st.throwProps->bursting())
+                    +" effects "+std::to_string(st.warEffects)+" looks "+std::to_string(st.warLooks)+" (exact "+std::to_string(st.warLooksExact)+")"
+                    +" no_look "+std::to_string(st.warLookMissing)+"\n").c_str());
             }
         }
     } else if(st.throwProps){
@@ -251,5 +262,60 @@ void Runtime::tickThrows(uint64_t now){
         st.throwsNotedAt=now;st.throwsNotedHeard=c.heardSamples+c.badPayload;
         note(("THROWS sent "+std::to_string(c.sentSamples)+" heard "+std::to_string(c.heardSamples)+" (started "+std::to_string(c.started)+", ended "+std::to_string(c.ended)+", dupes "+std::to_string(c.dups)
             +", stale "+std::to_string(c.stale)+") live "+std::to_string(th.table().live())+" sources "+std::to_string(th.table().sources())+" bad payloads "+std::to_string(c.badPayload)+"\n").c_str());}
+}
+
+#ifndef MOD_FAKE_NETWORK
+// The shell's own effects on a war shell's carrier (warshell.h "The receiver"): the look of the shell resource this game's own
+// launcher with that tag uses (or the newest learned), the game's own effect call on our carrier, each effect checked first.
+void Runtime::warShellEffects(mod::throwprops::Api& api){
+    namespace ws=mod::warshell;
+    auto& st=*shotsState;
+    if(!st.warEffectTried){
+        st.warEffectTried=true;
+        try{st.warEffect=ws::nativeEffect(*sampler);note("WARSHELLS draw: the shell's own effects are put on the carriers (the game's effect call)\n");}
+        catch(const std::exception& e){st.warEffectWhy=e.what();note(("WARSHELLS draw: effects off ("+st.warEffectWhy+"); the carriers are drawn bare\n").c_str());}}
+    if(!st.warEffect)return;
+    auto look=[this](uint16_t tag,ws::Look& l)->bool{
+        auto& st=*shotsState;bool exact=false;
+        const uint64_t res=st.warLaunchers.find(tag,&exact);
+        const auto why=ws::readLook([this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);},sampler->base,res,l);
+        if(why!=ws::LookWhy::Ok){
+            ++st.warLookMissing;
+            if(st.warLookNoted<8){++st.warLookNoted;std::ostringstream o;o<<"WARSHELLS draw: tag 0x"<<std::hex<<tag<<std::dec<<" drawn bare: "<<ws::lookWhyText(why)<<" (launchers "<<st.warLaunchers.size()<<")\n";note(o.str().c_str());}
+            return false;}
+        ++st.warLooks;if(exact)++st.warLooksExact;
+        if(st.warLookNoted<8){++st.warLookNoted;std::ostringstream o;o<<"WARSHELLS draw: tag 0x"<<std::hex<<tag<<" resource 0x"<<l.resource<<std::dec<<" ("<<(exact?"its launcher's":"the newest learned")
+            <<") flight effects "<<l.flightN<<" impact effects "<<l.impactN<<(l.impactFromExplosion?" (from the explosion's components)":"")<<" hold "<<l.holdMs<<" ms\n";note(o.str().c_str());}
+        return true;};
+    auto put=[this](uint64_t entity,uint64_t effect){
+        auto& st=*shotsState;
+        if(!mod::warshell::effectResource([this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);},sampler->base,effect))return false;
+        if(!st.warEffect(entity,effect))return false;
+        ++st.warEffects;return true;};
+    api.flight=[look,put](uint64_t entity,uint16_t tag){
+        ws::Look l;if(!look(tag,l))return;
+        for(size_t i=0;i<l.flightN;++i)put(entity,l.flight[i]);};
+    api.impact=[look,put](uint64_t entity,uint16_t tag)->uint32_t{
+        ws::Look l;if(!look(tag,l))return 0;
+        size_t n=0;for(size_t i=0;i<l.impactN;++i)n+=put(entity,l.impact[i])?1:0;
+        return n?l.holdMs:0;};
+}
+#else
+void Runtime::warShellEffects(mod::throwprops::Api&){}
+#endif
+// The lab's test war shell: straight down from `from` to `to` in durMs, one sample every 100 ms, then an End that says it burst.
+void Runtime::warTestStep(uint64_t now){
+    namespace tr=mod::throwrules;
+    auto& st=*shotsState;auto& w=st.warTest;
+    if(now<w.lastMs+100)return;
+    w.lastMs=now;
+    const double t=now>=w.start?double(now-w.start)/double(w.durMs):0.0;
+    tr::Sample s;s.kind=tr::Kind::WarShell;s.id=w.id;s.seq=++w.seq;s.flags=tr::FlagTest;s.ageMs=tr::ageOf(double(now-w.start));
+    const double k=t>1?1:t;
+    for(int i=0;i<3;++i){s.pos[i]=float(w.from[i]+(w.to[i]-w.from[i])*k);s.vel[i]=float((w.to[i]-w.from[i])/(double(w.durMs)/1000.0));}
+    if(t>=1){s.type=tr::Type::End;s.flags|=tr::FlagImpact;for(float& v:s.vel)v=0;w.on=false;}
+    const auto payload=tr::encode(&s,1);
+    const bool taken=!payload.empty()&&st.throws.receive(ShotsState::WarTestSource,payload.data(),payload.size(),double(now));
+    if(!taken||!w.on){std::ostringstream o;o<<"WARSHELLS test shell "<<w.id<<(taken?(w.on?" sample":" burst"):" refused")<<" at "<<s.pos[0]<<","<<s.pos[1]<<","<<s.pos[2]<<"\n";note(o.str().c_str());if(!taken)w.on=false;}
 }
 }

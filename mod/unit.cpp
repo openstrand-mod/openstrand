@@ -132,6 +132,10 @@ int main() {
      assert(!mod::parseConfig(porter).throwPropsApply&&!mod::parseConfig(good).throwPropsApply&&mod::parseConfig(porter).warShells);
      assert(!mod::parseConfig(good).warShells&&!mod::parseConfig(withKeys(porter,"\"shot_sync\":false")).warShells);
      assert(!mod::parseConfig(withKeys(porter,"\"war_shells\":false")).warShells);
+     // Drawing the other players' war shells: on with war_shells, off without it, switchable, refused without its channel.
+     assert(mod::parseConfig(porter).warShellsDraw&&!mod::parseConfig(good).warShellsDraw&&!mod::parseConfig(withKeys(porter,"\"war_shells\":false")).warShellsDraw);
+     assert(!mod::parseConfig(withKeys(porter,"\"war_shells_draw\":false")).warShellsDraw&&mod::parseConfig(withKeys(porter,"\"war_shells\":false,\"war_shells_draw\":true")).warShellsDraw);
+     assert(refused(withKeys(porter,"\"shot_sync\":false,\"war_shells_draw\":true"))&&refused(withKeys(good,"\"war_shells_draw\":true")));
      assert(!mod::parseConfig(porter).throwSend&&!mod::parseConfig(good).throwSend);
      assert(mod::parseConfig(withKeys(porter,"\"throw_props_apply\":true")).throwPropsApply);
      assert(mod::parseConfig(withKeys(porter,"\"war_shells\":true")).warShells);

@@ -10,6 +10,7 @@
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
 namespace mod::board {class Link;}
+namespace mod::throwprops {struct Api;}
 namespace mod::catchfeed {struct Edge;}
 namespace mod::body {class Probe;}
 namespace mod::environment {class Reader;}
@@ -2063,6 +2064,8 @@ struct Runtime final {
     void tickWarShells(uint64_t now);   // war shells (warshell.h): opt-in launcher-fire observation, queues the authority's shells into the throw channel
     void tickThrowsSend(uint64_t now);   // player throwables (throwsend.h): opt-in observation of the native DSThrowable ejector, queues this game's own Sam's throws
     void tickThrows(uint64_t now);   // thrown items on the shot channel (throwrules.h): sends the queued samples in turn with the shots, ages the throws heard
+    void warShellEffects(mod::throwprops::Api& api);   // war_shells_draw: the shell's own effects on the carriers (warshell.h "The receiver")
+    void warTestStep(uint64_t now);                    // the lab's test war shell (`warshelltest`), received as another player's
     // Hostile vehicle tackle (vehicletackle.h, F4): VehicleTackleState in runtime_vehicletackle.h, read by mod_runtime_vehicletackle.cpp alone.
     struct VehicleTackleState;mod::FeatureState<VehicleTackleState> vehicleTackleState;
     void tickVehicleTackle(uint64_t now);
