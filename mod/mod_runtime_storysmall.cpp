@@ -36,7 +36,7 @@ namespace mod_runtime {
             tfInit=true;
             tfCoord.configure(true,mod::titleflow::sessionKeyOf(config.titleFlowSession));
             tfNewGameAdapter.reset();
-            note(("TITLEFLOW on: opt-in shared-playthrough title flow (session "+std::to_string(tfCoord.sessionKey())+(config.titleFlowApply?", apply on":", observe/coordinate only (title_flow_apply is off)")+(config.titleFlowNewGameLab?", newgame_lab on (automatic invocation disabled)":"")+")\n").c_str());
+            note(("TITLEFLOW on: shared-story title flow (session "+std::to_string(tfCoord.sessionKey())+(config.titleFlowApply?", apply on":", observe/coordinate only (title_flow_apply is off)")+(config.titleFlowNewGameLab?", newgame_lab on (automatic invocation disabled)":"")+")\n").c_str());
             if(auto ng=mod::titleflow::verifyNewGame(*sampler);!ng.empty())note(("TITLEFLOW note: "+ng+"\n").c_str());
         }
         if(config.titleFlow&&config.titleFlowApply&&!tfGateTried){
@@ -78,6 +78,11 @@ namespace mod_runtime {
         if(config.titleFlow){
             const auto u=mod::ui::read(*sampler,sampler->base,inWorld);
             tfOnTitle=mod::titleflow::isTitleUi(u,inWorld,tfOnTitle);
+            // The title loads the gate let through tell the coordinator this visit ended in a load (not a New Game); the host's
+            // own load releases the guests. Only with the gate in: without it no load is seen, so nothing is inferred.
+            tfCoord.watchLoads(config.titleFlowApply&&mod::titleflow::titleGateInstalled());
+            for(auto& p:mod::titleflow::takeLoadPasses())
+                if(auto said=tfCoord.titleLoadSeen(p,t);!said.empty())note(("TITLEFLOW "+said+"\n").c_str());
             auto step=tfCoord.step(tfOnTitle,inWorld,t);
             mod::titleflow::publishGate(step.gate);
             for(auto& e:step.say)say.push_back(e);

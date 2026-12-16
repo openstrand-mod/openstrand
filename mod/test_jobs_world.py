@@ -203,7 +203,7 @@ def convoyTraps(library,world_):
         try:
             trap=[{'id':'t2','when':{'enter':'a1'},'do':[{'boss_trap':{'boss':'octopus','at':[40,5,0]}},{'mule_trap':{'count':2,'at':[45,5,3]}}]}]
             text=job('Trap convoy',extra_triggers=trap,team_min=3,stages=[{'id':'s1','objectives':[{'reach':['c1']}]},{'id':'s2','objectives':[{'reach':['c2','c3']}]}])
-            for name,at,player,extra in [('Ann',(0,0,5),1,{'host_fights':True}),('Bob',(2,0,5),2,{'join_fights':True}),('Cee',(1,2,5),3,{})]:
+            for name,at,player,extra in [('Ann',(0,0,5),1,{'host_fights':True,'join_fights':False}),('Bob',(2,0,5),2,{'join_fights':True,'host_fights':False}),('Cee',(1,2,5),3,{'host_fights':False,'join_fights':False})]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
                 g=Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss',**extra});games.append(g)
                 g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(200)   # one map, as live
@@ -549,7 +549,7 @@ def bossTraps(library,world_):
             command(d,'unload');run(games,1)
             # A convoy: Ann's titan is hers alone.
             text=job('Titan convoy',extra_triggers=trap,team_min=2,stages=stages)
-            for name,at,player,extra in [('Ann',(0,0,5),1,{'host_fights':True}),('Bob',(2,0,5),2,{'join_fights':True})]:
+            for name,at,player,extra in [('Ann',(0,0,5),1,{'host_fights':True,'join_fights':False}),('Bob',(2,0,5),2,{'join_fights':True,'host_fights':False})]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
                 g=Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','job_arena_bosses':True,**extra});games.append(g)
                 g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(200);g.lib.mod_test_arena_trap.argtypes=[c.c_int,c.c_double]

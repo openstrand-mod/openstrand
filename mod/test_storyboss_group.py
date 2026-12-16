@@ -57,7 +57,7 @@ def shared(library, world):
                 ('Dan', (8, 0, 0), 4, 3, on),     # different boss (Titan)
                 ('Eve', (9, 0, 0), 5, 4, on),     # unknown boss type
                 ('Fay', (6, 0, 0), 6, 5, on),     # bystander (no boss)
-                ('Gus', (7, 0, 0), 7, 6, {}),     # group_bosses off!
+                ('Gus', (7, 0, 0), 7, 6, {'group_bosses': False}),     # group_bosses off (on by default in group play)!
             ]
             for name, pos, pid, slot, extra in specs:
                 states[name] = root / ('state-' + name)

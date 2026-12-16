@@ -258,15 +258,22 @@ int main() {
      {assert(!mod::parseConfig(relayed).groupCarry&&mod::parseConfig(withKeys(relayed,"\"group_carry\":true")).groupCarry);
       assert(refused(withKeys(relayed,"\"group_carry\":1")));
       assert(refused(withKeys(o,"\"group_carry\":true")));}                                                                     // no relay
-     // Story bosses together (storyboss.h): opt-in, group play over broadcast relay with others, game_thread and puppet_probe.
-     assert(!mod::parseConfig(relayed).groupBosses&&mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBosses);
-     assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":false")).groupBosses);
+     // Story bosses together (storyboss.h): on by default in group play over the broadcast relay with others, game_thread and
+     // puppet_probe (owner 2026-12-16), the human bosses with it; each switchable, and off without its needs (never refused).
+     {auto on=mod::parseConfig(relayed);assert(on.groupBosses&&on.groupBossHiggs&&on.groupBossCliff);
+      assert(mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBosses);
+      auto off=mod::parseConfig(withKeys(relayed,"\"group_bosses\":false"));assert(!off.groupBosses&&!off.groupBossHiggs&&!off.groupBossCliff);
+      auto higgs=mod::parseConfig(withKeys(relayed,"\"group_boss_higgs\":false"));assert(higgs.groupBosses&&!higgs.groupBossHiggs&&higgs.groupBossCliff);
+      auto cliff=mod::parseConfig(withKeys(relayed,"\"group_boss_cliff\":false"));assert(cliff.groupBosses&&cliff.groupBossHiggs&&!cliff.groupBossCliff);
+      assert(!mod::parseConfig(o).groupBosses&&!mod::parseConfig(o).groupBossHiggs);                                         // no relay: off by itself
+      assert(refused(withKeys(relayed,"\"group_bosses\":false,\"group_boss_higgs\":true")));}                            // a human boss still needs the story bosses
      assert(refused(withKeys(o,"\"group_bosses\":true"))&&refused(withKeys(relayed,"\"group_bosses\":1")));                   // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));   // no others
      // Boss Battle replays shared as story bosses (group_boss_replays): off by default, only with group_bosses.
      assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBossReplays);
      assert(mod::parseConfig(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":true")).groupBossReplays);
-     assert(refused(withKeys(relayed,"\"group_boss_replays\":true"))&&refused(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":1")));
+     assert(mod::parseConfig(withKeys(relayed,"\"group_boss_replays\":true")).groupBossReplays);                            // the story bosses are on by default
+     assert(refused(withKeys(relayed,"\"group_bosses\":false,\"group_boss_replays\":true"))&&refused(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":1")));
      // A route challenge started together (docs/ROUTES.md "Starting together"): off by default; group play with K.
      assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true")).routeTogether);
      assert(refused(withKeys(o,"\"route_together\":true"))&&refused(withKeys(relayed,"\"route_together\":1")));                         // no relay; not a bool
@@ -303,13 +310,18 @@ int main() {
      for(auto show:{"everyone","friends","nobody"})assert(mod::parseConfig(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"show_others\":\"")+show+"\"").c_str())).showOthers==show);
      for(auto bad:{"\"all\"","\"Friends\"","\"\"","1"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"show_others\":")+bad).c_str())));
      assert(refused(r("\"show_others\":\"nobody\"")));                                         // no relay
-     // Fights with visitors: off by default; only in broadcast, with a relay, the game provider and the game thread.
-     assert(!c.hostFights&&!c.joinFights&&!c.fightHandoff);
+     // Fights with visitors: on by default in group play (owner 2026-12-16: the shared catchers ship on), each switchable;
+     // only in broadcast, with a relay, the game provider and the game thread; off without them (never refused).
+     assert(c.hostFights&&c.joinFights&&!c.fightHandoff);
+     assert(!mod::parseConfig(o).hostFights&&!mod::parseConfig(o).joinFights);                                         // no relay: off by itself
      assert(refused(r("\"fight_handoff\":true")));
      {auto f=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":true,\"fight_handoff\":true"));assert(f.fightHandoff);}
+     {auto f=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"fight_handoff\":true"));assert(f.fightHandoff&&f.hostFights);}   // the defaults count
+     assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"host_fights\":false,\"join_fights\":false,\"fight_handoff\":true")));
      {auto b=r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"host_fights\":true,\"join_fights\":true");
       auto f=mod::parseConfig(b);assert(f.hostFights&&f.joinFights);
-      assert(!mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":true")).hostFights);}
+      auto j=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"host_fights\":false"));assert(!j.hostFights&&j.joinFights);
+      auto h=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":false"));assert(h.hostFights&&!h.joinFights);}
      for(auto key:{"host_fights","join_fights"}){
          assert(refused(r((std::string("\"")+key+"\":true").c_str())));                                                                        // no relay
          assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"")+key+"\":1").c_str())));}
@@ -539,8 +551,15 @@ int main() {
         assert(refused(withKeys(token,"\"order_gate_wide_s\":301"))&&refused(withKeys(token,"\"order_gate\":false,\"order_gate_apply\":true"))&&refused(withKeys(token,"\"order_hide\":false,\"order_hide_apply\":true"))&&refused(withKeys(token,"\"subtitle_relay\":false,\"subtitle_relay_apply\":true")));
         assert(refused(withKeys(online,"\"order_gate\":true"))&&refused(withKeys(online,"\"order_hide\":true"))&&refused(withKeys(online,"\"subtitle_relay\":true"))&&refused(withKeys(online,"\"setting_match\":true")));
         assert(mod::parseConfig(withKeys(token,"\"auto_load\":\"3 12\"")).autoLoad=="3 12"&&refused(withKeys(token,"\"auto_load\":3"))&&mod::parseConfig(withKeys(token,"\"skip_logos\":true")).skipLogos);
-        // Opt-in B9 title flow (title_flow, title_flow_apply, title_flow_newgame_lab, title_flow_session): all off by default, preserves existing flow outside opt-in.
+        // B9 title flow (title_flow, title_flow_apply, title_flow_newgame_lab, title_flow_session): off outside a shared story,
+        // so a solo game and a group of own stories keep their title as it was.
         assert(!g.titleFlow&&!g.titleFlowApply&&!g.titleFlowNewGameLab&&g.titleFlowSession.empty());
+        // On by default in a shared story (the launcher's story_shared) with its needs (owner 2026-12-16), the gate with it; switchable.
+        {auto shared=mod::parseConfig(withKeys(token,"\"story_shared\":true"));assert(shared.titleFlow&&shared.titleFlowApply&&!shared.titleFlowNewGameLab);
+         auto off=mod::parseConfig(withKeys(token,"\"story_shared\":true,\"title_flow\":false"));assert(!off.titleFlow&&!off.titleFlowApply);
+         assert(!mod::parseConfig(withKeys(token,"\"story_shared\":true,\"title_flow_apply\":false")).titleFlowApply);
+         assert(!mod::parseConfig(withKeys(online,"\"story_shared\":true")).titleFlow);                                  // no notice token: off, not refused
+         assert(!mod::parseConfig(withKeys(token,"\"story_shared\":false")).titleFlow);}
         assert(mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlow&&mod::parseConfig(withKeys(token,"\"title_flow\":true")).titleFlowApply);   // the gate is on with title_flow (proven live 2026-12-11, 2026-12-16)
         assert(!mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":false")).titleFlowApply);   // and switchable
         assert(mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_apply\":true,\"title_flow_session\":\"camp-a\"")).titleFlowApply&&mod::parseConfig(withKeys(token,"\"title_flow\":true,\"title_flow_session\":\"camp-a\"")).titleFlowSession=="camp-a");

@@ -32,11 +32,12 @@ def visit(library,world):
             # (fight_handoff, test_fights_group.py); this is the visit without it, released when the owner goes.
             plain=dict(group_boss_mirror=False)
             both=dict(host_fights=True,join_fights=True,**plain)
-            o=Game(folder,library,'Ona',(0,0,0),1,0,relay,dict(host_fights=True,**plain))
+            # Both are on by default in group play (owner 2026-12-16): each game here says what it does.
+            o=Game(folder,library,'Ona',(0,0,0),1,0,relay,dict(host_fights=True,join_fights=False,**plain))
             a=Game(folder,library,'Abe',(6,0,0),2,1,relay,both)          # a visitor that also hosts its own fights
-            b=Game(folder,library,'Bea',(0,8,0),3,2,relay,dict(join_fights=True,**plain))
-            own=Game(folder,library,'Cy',(9,9,0),4,3,relay,dict(join_fights=True,**plain))
-            off=Game(folder,library,'Dot',(3,3,0),5,4,relay)
+            b=Game(folder,library,'Bea',(0,8,0),3,2,relay,dict(join_fights=True,host_fights=False,**plain))
+            own=Game(folder,library,'Cy',(9,9,0),4,3,relay,dict(join_fights=True,host_fights=False,**plain))
+            off=Game(folder,library,'Dot',(3,3,0),5,4,relay,dict(host_fights=False,join_fights=False))
             games=[o,a,b,own,off]
             own.lib.mod_test_bts_start(1);own.lib.mod_test_bts_hit(0,25)   # Cy's game runs a fight of its own
             oracle(run(games,15,lambda:all(g.status()['others']['bodies']==4 for g in games)),('the games never saw each other',[g.status()['others'] for g in games]))

@@ -470,7 +470,14 @@ Config parseConfig(const std::string& s) {
     if(values.count("auto_load"))c.autoLoad=text("auto_load");   // "TYPE INDEX": the title load of that save slot at the title (titleflow.h); empty: off
     c.skipLogos=boolean("skip_logos",false);               // the boot logos skipped (titleflow.h); for test copies
     if(c.skipLogos&&!c.gameThread)throw std::runtime_error("skip_logos requires game_thread");
-    c.titleFlow=boolean("title_flow",false);               // opt-in B9 shared-story title flow (synchronized New Game & Continue/Load gating; titleflow.h)
+    // B9 shared-story title flow (synchronized New Game & Continue/Load gating; titleflow.h): on by default in a group that
+    // plays one shared story (the launcher's story_shared) where its needs hold (owner 2026-12-16); "title_flow":false keeps it out.
+    // A solo game or a group of own stories has no story_shared, so its title is untouched.
+#ifndef MUTANT_CONFIG_TITLE_FLOW_DEFAULT
+    c.titleFlow=boolean("title_flow",c.storyShared&&c.gameThread&&!c.onlineServer.empty()&&serverApiBase(c.onlineServer)&&tokenText);
+#else
+    c.titleFlow=boolean("title_flow",false);
+#endif
 #ifndef MUTANT_CONFIG_TITLE_FLOW
     // The group events courier needs the server's API base and a well-formed notice token, not just a non-empty string.
     if(c.titleFlow&&(!c.gameThread||c.onlineServer.empty()||!serverApiBase(c.onlineServer)||!tokenText))
@@ -614,12 +621,20 @@ Config parseConfig(const std::string& s) {
             }
     } else if(values.count("relay_key")||values.count("player_id")||values.count("relay_mode")||values.count("show_others"))throw std::runtime_error("relay_key, relay_mode, show_others and player_id require relay");
     // Fights with visitors (fights.h): over the broadcast relay's fight channel, in the game thread, with the game's
-    // own BT reads and catcher calls. Off by default.
+    // own BT reads and catcher calls. On by default in group play where the mod can run them (the shared catchers of the
+    // story and the BT areas ship on, owner 2026-12-16); "host_fights"/"join_fights": false keeps each out.
+    {
+#ifndef MUTANT_CONFIG_FIGHTS_DEFAULT
+        const bool fightsCan=!c.relay.empty()&&c.provider=="game"&&c.gameThread;
+#else
+        const bool fightsCan=false;
+#endif
+        c.hostFights=boolean("host_fights",fightsCan);c.joinFights=boolean("join_fights",fightsCan);
+    }
     c.fightHandoff=boolean("fight_handoff",false);
 #ifndef MUTANT_CONFIG_FIGHT_HANDOFF
-    if(c.fightHandoff&&(!boolean("host_fights",false)&&!boolean("join_fights",false)))throw std::runtime_error("fight_handoff requires host_fights or join_fights");
+    if(c.fightHandoff&&!c.hostFights&&!c.joinFights)throw std::runtime_error("fight_handoff requires host_fights or join_fights");
 #endif
-    c.hostFights=boolean("host_fights",false);c.joinFights=boolean("join_fights",false);
 // Pings and likes between players (grouppings.h): through the broadcast relay, on the game thread (a like is given
     // the game's way, the pings drawn on the HUD), only in group play with others shown.
 #ifndef MUTANT_CONFIG_TRAVEL
@@ -870,8 +885,13 @@ Config parseConfig(const std::string& s) {
     if((c.hostFights||c.joinFights)&&(c.relay.empty()||c.provider!="game"||!c.gameThread))
         throw std::runtime_error("host_fights and join_fights require the game provider and game_thread");
 #endif
-    // Story bosses together (storyboss.h): over the broadcast relay's fight channel (kinds 110..114), group play only.
+    // Story bosses together (storyboss.h): over the broadcast relay's fight channel (kinds 110..114), group play only. On by
+    // default where its needs hold (owner 2026-12-16: the shared story bosses ship on); "group_bosses":false keeps it out.
+#ifndef MUTANT_CONFIG_GROUP_BOSSES_DEFAULT
+    c.groupBosses=boolean("group_bosses",!c.relay.empty()&&c.others!=0&&c.gameThread&&c.puppetProbe);
+#else
     c.groupBosses=boolean("group_bosses",false);
+#endif
 #ifndef MUTANT_CONFIG_GROUP_BOSSES
     if(c.groupBosses&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe))
         throw std::runtime_error("group_bosses requires others, game_thread and puppet_probe");
@@ -880,8 +900,14 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_GROUP_BOSS_REPLAYS
     if(c.groupBossReplays&&!c.groupBosses)throw std::runtime_error("group_boss_replays requires group_bosses");
 #endif
+    // The human bosses (Higgs, Cliff) go with the story bosses unless turned off one by one.
+#ifndef MUTANT_CONFIG_HUMAN_BOSSES_DEFAULT
+    c.groupBossHiggs=boolean("group_boss_higgs",c.groupBosses);
+    c.groupBossCliff=boolean("group_boss_cliff",c.groupBosses);
+#else
     c.groupBossHiggs=boolean("group_boss_higgs",false);
     c.groupBossCliff=boolean("group_boss_cliff",false);
+#endif
 #ifndef MUTANT_STORYBOSS_HUMAN_CONFIG
     if((c.groupBossHiggs||c.groupBossCliff)&&!c.groupBosses)
         throw std::runtime_error("group_boss_higgs and group_boss_cliff require group_bosses");
