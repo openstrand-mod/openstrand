@@ -364,7 +364,7 @@ int setupVerb(int argc,wchar_t** argv,const install::Migration& migration){
                 return r.state==S::UnsupportedBuild?install::UnsupportedBuild:r.state==S::UpToDate||r.state==S::NotInstalled||r.state==S::UpdateAvailable||r.state==S::ByModManager?install::Ok:install::Failed;
             }
             std::string list;
-            for(auto& g:install::findGames(steamRoots(),{steamGame()})){l.game=g;auto r=install::status(l);list+=json?(list.empty()?"":",")+install::reportJson(r):utf8(g.wstring())+": "+plain(r);}
+            for(auto& g:installedGames()){l.game=g;auto r=install::status(l);list+=json?(list.empty()?"":",")+install::reportJson(r):utf8(g.wstring())+": "+plain(r);}
             out(so,json?"{\"schema\":1,\"games\":["+list+"]}\n":list.empty()?"No DEATH STRANDING DIRECTOR'S CUT found in the Steam libraries.\n":list);
             return install::Ok;
         }
@@ -2796,7 +2796,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         // launcher.ini is UTF-8 (writeSettings): read as such, not through GetPrivateProfileStringW, which reads a file
         // without a byte-order mark in the ANSI code page (a game folder in D:\Spiele\Ä came back as D:\Spiele\Ã„).
         auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception& e){launcher::logSwallow(std::string("launcher.ini: reading ")+utf8(key),e);return std::wstring(fallback);}};
-        player=read(L"name",L"Porter");gameFolder=read(L"game",steamInstalledGame().c_str());
+        player=read(L"name",L"Porter");gameFolder=read(L"game",defaultGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         hostSet=pf::hostSettings(readIni());

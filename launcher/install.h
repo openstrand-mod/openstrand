@@ -99,6 +99,31 @@ std::vector<fs::path> findGames(const std::vector<fs::path>& steamRoots,const st
 fs::path steamStartsElsewhere(const fs::path& game,const std::vector<fs::path>& manifestGames,const fs::path& uninstallEntry);
 std::string sha256File(const fs::path&);
 
+// The Epic Games Store copy (docs/design/epic.md): the same game build with its own executable, DeathStranding.exe, and
+// the Epic account in place of Steam's. Its install is found in the Epic Games Launcher's manifests
+// (<ProgramData>\Epic\EpicGamesLauncher\Data\Manifests\*.item, JSON with AppName and InstallLocation) and in Legendary's
+// installed.json (an object keyed by app name, each with install_path), and started through the Epic launcher, which
+// hands the game its sign-in.
+inline constexpr const char* EpicExe="DeathStranding.exe";
+inline constexpr const char* EpicApp="c38f51843fdf4db0b24fc907b8d78221";
+inline constexpr const char* EpicNamespace="0a9e3c5ab6684506bd624a849ca0cf39";
+inline constexpr const char* EpicItem="202e7a517bac4c278cec2ea3cd4dec05";
+enum class Store : uint8_t {None,Steam,Epic};
+const char* storeName(Store);   // "", "Steam", "Epic Games Store"
+// The game's executable in a folder: ds.exe (Steam) or DeathStranding.exe (Epic), whatever the letter case. A folder
+// with both is a Steam folder (the Steam executable is the one Steam starts). Empty path and Store::None: neither.
+struct FoundExe {fs::path exe;Store store=Store::None;};
+FoundExe gameExe(const fs::path& game);
+// One Epic launcher manifest: its InstallLocation when it is this game's (AppName or MainGameAppName), else "".
+std::string epicInstallLocation(const std::string& itemJson);
+// Legendary's installed.json: this game's install_path, else "".
+std::string legendaryInstallPath(const std::string& installedJson);
+// Every Epic install of the game: each manifest in `manifestsDir` and each Legendary file, only folders that hold
+// DeathStranding.exe, each once.
+std::vector<fs::path> findEpicGames(const fs::path& manifestsDir,const std::vector<fs::path>& legendaryFiles);
+// The Epic launcher's start address for the game (it signs the player in and passes the ownership token).
+std::string epicLaunchUri();
+
 // The data folder under its earlier name, %LOCALAPPDATA%\DeathStrandingCoop (co-op saves, settings, player key, logs,
 // the launcher's folder), moved to %LOCALAPPDATA%\OpenStrand. `local` is %LOCALAPPDATA%. Never deletes or overwrites a
 // file, and running it again carries on where it stopped:

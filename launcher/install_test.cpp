@@ -271,5 +271,33 @@ int main(int argc,char** argv) {
         require_exit_msg(steamStartsElsewhere(other,{},other).empty()&&steamStartsElsewhere(manifest,{},other)==other,"no appmanifest: the uninstall entry decides");
         require_exit_msg(steamStartsElsewhere(other,{},{}).empty(),"Steam names no folder: the start is tried");
     }
-    std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, the data folder and install under the earlier name, Steam libraries\n";
+    {   // The Epic Games Store copy (docs/design/epic.md): its executable, its launcher's manifests and Legendary's list
+        auto epic=root/"Games"/"DS Epic",both=root/"both",none=root/"none";
+        testsup::write_file(epic/"DeathStranding.exe","the Epic executable");
+        testsup::write_file(both/"ds.exe",Game);testsup::write_file(both/"DeathStranding.exe","the Epic executable");
+        fs::create_directories(none);
+        require_exit_msg(gameExe(epic).store==Store::Epic&&gameExe(epic).exe.filename()=="DeathStranding.exe","DeathStranding.exe: an Epic folder");
+        require_exit_msg(gameExe(both).store==Store::Steam&&gameExe(both).exe.filename()=="ds.exe","a folder with both executables is Steam's (Steam starts ds.exe)");
+        require_exit_msg(gameExe(none).store==Store::None&&gameExe(none).exe.empty(),"neither executable: no game");
+        const std::string item="{\"FormatVersion\":0,\"DisplayName\":\"DEATH STRANDING DIRECTOR'S CUT\",\"InstallLocation\":\""+epic.generic_u8string()+
+                               "\",\"AppName\":\"c38f51843fdf4db0b24fc907b8d78221\",\"MainGameAppName\":\"c38f51843fdf4db0b24fc907b8d78221\"}";
+        require_exit_msg(epicInstallLocation(item)==epic.generic_u8string(),"an Epic manifest of this game: its install folder");
+        require_exit_msg(epicInstallLocation("{\"AppName\":\"Fortnite\",\"InstallLocation\":\"C:/Fortnite\"}").empty(),"another game's manifest is ignored");
+        require_exit_msg(epicInstallLocation("{\"AppName\":\"x\",\"MainGameAppName\":\"c38f51843fdf4db0b24fc907b8d78221\",\"InstallLocation\":\"C:/DLC\"}")=="C:/DLC","a manifest whose main game is this one counts");
+        require_exit_msg(epicInstallLocation("not json").empty()&&epicInstallLocation("[1]").empty(),"an unreadable manifest is ignored");
+        const std::string legendary="{\"c38f51843fdf4db0b24fc907b8d78221\":{\"title\":\"DEATH STRANDING DIRECTOR'S CUT\",\"install_path\":\""+epic.generic_u8string()+"\"},\"other\":{\"install_path\":\"C:/x\"}}";
+        require_exit_msg(legendaryInstallPath(legendary)==epic.generic_u8string()&&legendaryInstallPath("{}").empty(),"Legendary's installed.json: this game's folder only");
+        auto manifests=root/"Manifests";
+        testsup::write_file(manifests/"A.item",item);testsup::write_file(manifests/"B.item","{\"AppName\":\"Other\",\"InstallLocation\":\""+both.generic_u8string()+"\"}");
+        testsup::write_file(manifests/"C.item","{\"AppName\":\"c38f51843fdf4db0b24fc907b8d78221\",\"InstallLocation\":\""+none.generic_u8string()+"\"}");
+        testsup::write_file(manifests/"notes.txt",item);
+        testsup::write_file(root/"legendary"/"installed.json",legendary);
+        auto games=findEpicGames(manifests,{root/"legendary"/"installed.json",root/"missing.json"});
+        require_exit_msg(games.size()==1&&games[0]==epic,"the Epic install once: the launcher and Legendary name the same folder, a folder without the executable and other games are skipped");
+        require_exit_msg(findEpicGames(root/"no manifests",{}).empty(),"no Epic launcher, no Legendary: nothing found");
+        require_exit_msg(epicLaunchUri()=="com.epicgames.launcher://apps/0a9e3c5ab6684506bd624a849ca0cf39%3A202e7a517bac4c278cec2ea3cd4dec05%3Ac38f51843fdf4db0b24fc907b8d78221?action=launch&silent=true",
+                         "the Epic launcher's start address names the game's namespace, item and app");
+        fs::remove_all(epic);fs::remove_all(both);fs::remove_all(none);fs::remove_all(manifests);fs::remove_all(root/"legendary");
+    }
+    std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, the data folder and install under the earlier name, Steam libraries, the Epic copy\n";
 }

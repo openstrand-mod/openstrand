@@ -42,6 +42,25 @@ def pinned_hash():
     return found[0]
 
 
+def mapped_builds():
+    """The other builds the mod runs in (mod/buildmap_*.h, made by tools/buildmap.py): [(name, sha256)]."""
+    out = []
+    for header in sorted((ROOT / 'mod').glob('buildmap_*.h')):
+        found = re.findall(r'constexpr const char\* (\w+)Sha256="([0-9a-f]{64})"', header.read_text())
+        if len(found) != 1:
+            raise SystemExit('%s: expected exactly one ...Sha256' % header.name)
+        out.append(found[0])
+    return out
+
+
+BUILD_NAMES = {'Epic': 'Epic Games Store 4027081.179'}
+
+
+def builds():
+    return [{'name': 'Steam build 13300582', 'sha256': pinned_hash()}] + \
+        [{'name': BUILD_NAMES.get(n, n), 'sha256': h} for n, h in mapped_builds()]
+
+
 def manifest(version, files):
     """files: {package path: bytes}."""
     return {
@@ -49,8 +68,8 @@ def manifest(version, files):
         'id': ID,
         'name': NAME,
         'version': version,
-        'game': {'name': "DEATH STRANDING DIRECTOR'S CUT", 'steam_appid': 1850570, 'exe': ['ds.exe'],
-                 'builds': [{'name': 'Steam build 13300582', 'sha256': pinned_hash()}]},
+        'game': {'name': "DEATH STRANDING DIRECTOR'S CUT", 'steam_appid': 1850570, 'exe': ['ds.exe', 'DeathStranding.exe'],
+                 'builds': builds()},
         # The proxy does not chain-load another avrt.dll (redirect/ has no chain support): chain_file is null and Setup
         # refuses a foreign avrt.dll instead of keeping it.
         'proxy': {'file': 'avrt.dll', 'system_dll': 'avrt.dll', 'chain_file': None},
@@ -74,7 +93,7 @@ def check(zip_path):
         assert m['schema'] == 1 and m['id'] == ID, 'coop-mod.json schema or id'
         assert m['version'] == zip_path.name[len('openstrand-'):-len('.zip')], 'coop-mod.json version differs from the zip name'
         assert sorted(m['game']) == ['builds', 'exe', 'name', 'steam_appid'], 'coop-mod.json game keys'
-        assert [b['sha256'] for b in m['game']['builds']] == [pinned_hash()], 'coop-mod.json build differs from the pinned ds.exe hash'
+        assert [b['sha256'] for b in m['game']['builds']] == [b['sha256'] for b in builds()], 'coop-mod.json builds differ from the pinned and mapped hashes'
         assert sorted(m['proxy']) == ['chain_file', 'file', 'system_dll'], 'coop-mod.json proxy keys'
         assert sorted(m['updates']) == ['github', 'nexus'], 'coop-mod.json updates keys'
         assert [(f['root'], f['path']) for f in m['files']] == LAYOUT, 'coop-mod.json file list'
