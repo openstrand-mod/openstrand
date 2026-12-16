@@ -89,7 +89,7 @@ void Bodies::fail(uint64_t player,Slot& s,const char* why,bool session){
     ++n_.failed;failedPlayers_.insert(player);
     remove(player,s,why);
     std::string t="CHARACTER refused "+s.key+" for player "+std::to_string(player)+": "+why;
-    if(session)t+="; not tried again this session";
+    if(session)t+="; not tried again until a new world";
     else if(ladder_.givenUp(id))t+="; given up for this world";
     else t+="; tried again later";
     say(t+"; the player stays Sam\n");
@@ -105,6 +105,11 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
     if(c.world!=world_){
         if(!slots_.empty()){n_.forgotten+=unsigned(slots_.size());say("CHARACTER forgot "+std::to_string(slots_.size())+" bodies: a new world\n");}
         slots_.clear();failedPlayers_.clear();ladder_.reset();world_=c.world;
+        // A refusal lasts for its world only: a body read mid-stream (joints, names, collision) may pass in the next one
+        // (the same lesson as Stranded Together 1.0.9, whose failed loads were given up for the whole session).
+#ifndef MUTANT_CHARBODY_REFUSAL_KEPT
+        refused_.clear();
+#endif
         if(api_.forgetWorld)api_.forgetWorld();
         quietUntil_=c.now+QuietMs;
     }

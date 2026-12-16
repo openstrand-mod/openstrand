@@ -185,7 +185,7 @@ int main(){
         r.run(w,2000);CHECK(r.g.begins==0&&r.b.state(7)==State::None&&!r.b.samHidden(7)&&r.b.counters().failed==1);
         CHECK(r.has("the game would not start the load")&&r.g.ends==0);
     }
-    // ---- validation: a body that cannot be used is removed, refused for the session, the player stays Sam ----
+    // ---- validation: a body that cannot be used is removed, refused until a new world, the player stays Sam ----
     {
         auto refused=[&](auto change,const char* why){
             Run r;change(r.g);r.settle();
@@ -193,14 +193,15 @@ int main(){
             r.run(w,500);
             CHECK(r.b.state(7)==State::None&&!r.b.samHidden(7));
             CHECK(r.g.ends==1&&r.g.plans.size()==1&&r.g.plans[0]==Teardown::RemoveEntity&&r.g.outstanding()==0&&r.g.doubleReleases==0);
-            CHECK(r.has("validation fragile_suit for player 7: refused")&&r.has(why)&&r.has("not tried again this session"));
+            CHECK(r.has("validation fragile_suit for player 7: refused")&&r.has(why)&&r.has("not tried again until a new world"));
             CHECK(r.b.refused(Fragile));
             const unsigned begins=r.g.begins;r.run(w,400000);CHECK(r.g.begins==begins);   // never again, whatever the wait
             CHECK(r.g.shown.empty()||!r.g.shown.begin()->second);                          // never drawn
-            // A new world forgets the ladder but a session refusal stays.
-            r.world=8;r.run(w,10000);CHECK(r.g.begins==begins);
             // Another character still works.
             std::vector<Want> w2{want(7,Cliff)};r.g.good=Game().good;r.g.collision=Collision{true,0,false};r.run(w2,1000);CHECK(r.g.begins==begins+1);
+            // A new world forgets the refusal with the ladder: the body is tried once more (it now passes) and drawn.
+            CHECK(r.b.refused(Fragile));
+            r.world=8;r.run(w,10000);CHECK(!r.b.refused(Fragile)&&r.g.begins==begins+2&&r.b.samHidden(7));
         };
         refused([](Game& g){g.good.guidMatches=false;},"its resource GUID differs");
         refused([](Game& g){g.good.controlledResource=false;},"not a DSControlledEntityResource");

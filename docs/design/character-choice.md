@@ -302,7 +302,8 @@ than copying them). One `CharacterBody` per shown player, owned by the existing 
 7. Failure ladder. A load that fails or times out refuses that id for this world and the player stays Sam; after
    `character_retry_s` (default `60,120,300`) the id is tried again, at most `character_retries` (default 5) times a world,
    and at once after a new world or when the player picks again. These are the partner's numbers made settings. A body that
-   loaded but cannot be used (validation, a fault in the pose write) stays refused for the session.
+   loaded but cannot be used (validation, a fault in the pose write) stays refused until a new world (it was the whole session
+   until 2026-12-16: a body read mid-stream stayed refused, the failure Stranded Together 1.0.9 fixed for its loads).
 
 A body costs a load and nothing else when two players pick the same character: the streaming manager reference-counts the
 model, so the second entity shares the resource set and adds its own instance only (this is inferred, not measured; stage 6

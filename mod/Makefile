@@ -3051,7 +3051,7 @@ test: soundsync-test
 # The life of a character body on another player (charbody.h, entityspawn.h): load clock, validation, collision, placement,
 # teardown in every state, the ladder, the world change and the fall back to the Sam body.
 CHARBODY_SRC = charbody_test.cpp charbody.cpp ../common/characters.cpp
-CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK CHARPOSE_DETACH_SKIPPED
+CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_REFUSAL_KEPT CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK CHARPOSE_DETACH_SKIPPED
 build/charbody-test: $(CHARBODY_SRC) charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARBODY_SRC) -o $@
 charbody-test: build/charbody-test
