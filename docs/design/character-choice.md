@@ -388,7 +388,7 @@ and the root rule.
 
 ### 3.8 The self view (stage 9, own setting)
 
-**Status: built (2026-12-16), partly checked live.** `self_character` (default **on**, launcher: "See myself as my character",
+**Status: built and checked live (2026-12-16, on the merged v0.4.1 build).** `self_character` (default **on**, launcher: "See myself as my character",
 Me group, under Show other players as their characters): a player who picked a character other than Sam also sees themself as
 it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinned game side) and
 [`mod/mod_runtime_selfview.cpp`](../../mod/mod_runtime_selfview.cpp) (the tick after the other players' bodies).
@@ -416,6 +416,9 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
 - **Throw guard.** Sam's position is judged in 1 s windows while the body stands in (shake, drag, lift; the partner's
   thresholds); riding, his capsule out of the world, a teleport or a frozen tick make a window not judged. Two bad windows
   take the body away for this world, a second trip for the session; the log says `SELFVIEW Sam is being thrown`.
+- **The camera inside the body.** The game fades its own Sam when the camera comes very close (against a wall); the body has
+  no such fade. While the HUD's camera is within 0.5 m of Sam's upright line (0.7 m to count as far again) the body is
+  moved under the ground, still posed, and the bit stays on, so nothing is drawn there (`camera inside` in the stats).
 - **Cargo menu figure.** Stays Sam: it is a separate entity in the subspace (the partner's section 15 shows it as their
   figure route); not built here.
 - **Stage 7's seam.** `Runtime::selfBodyOf()` is the self body's entity while it stands in, else 0; gear fitted to the
@@ -663,8 +666,9 @@ Each stage names one live check and what the games must show.
   suit colour visibly changing Fragile's suit, and a story load with a carrier up.
 - **9 Self view (8 to 12 days).** Built 2026-12-16 (3.8): hide Sam and place the body, the private room, loads and cutscenes, the
   clothes change, collision off and the throw guard; the cargo menu figure stays Sam; gear is stage 7's (the seam in 3.8).
-  Live so far: the body shown and posed in place of Sam while walking and running, the second game unchanged; the bike, a real
-  private room entry and a cutscene are not yet seen. The plan was: own setting, default off, own stages: hide Sam and place the body (3), the private
+  Live (merged build): walking, running, a bike ride, a real private room entry and exit (cutscene and load: plain Sam),
+  the camera against a wall (the body goes under the ground), the second game unchanged, never thrown; a clothes change
+  outside a load not yet seen. The plan was: own setting, default off, own stages: hide Sam and place the body (3), the private
   room, clothes change, loads and cutscenes (3), collision-off and the throw guard (2), cargo menu figure (2), the gear
   already shown from stage 7 (1). Live check: one game with `self_character` on rides a bike, enters the private room and a
   cutscene, and is never thrown; the second game's screen is unchanged.

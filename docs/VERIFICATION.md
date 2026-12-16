@@ -989,6 +989,20 @@ carrier up. Two runs.
 > seen yet: a real private room entry, a cutscene, a load, the clothes change and the bike; a third run stopped at Steam's
 > "not logged in" message on the lab copies. Result: partly passed.
 
+> **2026-12-16, live, the merged v0.4.1 build (stages 7, 8 and 9 together), two copies on one PC, Episode 3 save (Lake Knot
+> terminal), `others_gear` on as the launcher writes it; five runs.** The first game (Fragile, self view on) entered the
+> private room from the terminal for real, twice: `SELFVIEW Sam shown again: a cutscene` as the elevator cutscene began,
+> then `body not shown: the private room (taken away)` and `a load (taken away)`, the stats reading `clothes busy` in the
+> load. Its own screen showed plain Sam in the elevator cutscene and in the room. Back outside (the lab's room exit), Sam
+> was shown for the hold, then Fragile again (`SELFVIEW showing fragile in place of Sam (show 2, fitted)`, part-0 word
+> `0x8000000000000000`). On a spawned bike the screen showed Fragile mounting, riding and getting off (`RIDE local kind=1`,
+> then `kind=0`); walking and running showed Fragile wearing Sam's backpack and pouches. Every stats line of every run read
+> `trips 0`. The second game drew the first player as Fragile with gear (`CHARACTER ... shown 1`), unchanged by the self
+> view. With Sam's back to a pillar the camera went inside the body and the player looked out through Fragile's head;
+> fixed the same day (the body goes under the ground while the camera is within 0.5 m, counted as `camera inside` in the
+> stats) and seen again at the same spot with no head drawn. The clothes change was seen only inside the room's load,
+> where the load already keeps Sam plain; a clothes change outside a load was not seen. Result: passed.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe
