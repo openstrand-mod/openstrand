@@ -177,6 +177,37 @@ class TourRuns(unittest.TestCase):
         self.assertEqual([w for s, w in fake.calls if w[0] == 'shot'], [('shot', 'chartour-a')])
         self.assertEqual(t.records[0]['shot'], 'chartour-a')
 
+    def test_front_close_ups_put_slot_1_before_the_camera_first_and_only_for_good_bodies(self):
+        fake = Fake({'a': OK, 'b': BAD_VALIDATION}); placed = []
+        def front():
+            placed.append(len(fake.calls)); return '1 2 3 heading 4'
+        t = tour(fake, 'ab', self.tmp, shots=False, front=front)
+        self.assertEqual([w for s, w in fake.calls if w[0] == 'shot'], [('shot', 'chartour-a-front')])   # --front alone takes pictures
+        self.assertEqual(len(placed), 1)
+        self.assertEqual(fake.calls[placed[0]], (0, ('shot', 'chartour-a-front')))   # placed, then the picture
+        self.assertEqual((t.records[0]['placed'], t.records[1]['placed']), ('1 2 3 heading 4', None))
+
+    def test_a_failed_placement_is_recorded_and_the_picture_still_taken(self):
+        fake = Fake({'a': OK})
+        def front(): raise ValueError('camera not unique')
+        t = tour(fake, 'a', self.tmp, front=front)
+        self.assertEqual(t.records[0]['placed'], 'not placed: camera not unique'); self.assertEqual(t.records[0]['shot'], 'chartour-a-front')
+
+
+class FrontSpot(unittest.TestCase):
+    """Where slot 1 stands for a close-up: along the camera's view on the ground, facing back at the camera."""
+    def test_straight_ahead_and_facing_the_camera(self):
+        # A camera at (10, 20, 5) looking along +y (view row (0, 1, 0)), right row +x.
+        x, y, z, h = chartour.front_spot((10, 20, 5), [(1, 0, 0), (0, 1, 0), (0, 0, 1)], 3.0, 4)
+        self.assertAlmostEqual(x, 10); self.assertAlmostEqual(y, 24); self.assertEqual(z, 3.0); self.assertAlmostEqual(h, 270)
+
+    def test_a_tilted_view_is_flattened_and_the_side_moves_along_the_right_row(self):
+        x, y, z, h = chartour.front_spot((0, 0, 2), [(0, -1, 0), (0.6, 0, -0.8), (0.8, 0, 0.6)], 0.0, 5, 1)
+        self.assertAlmostEqual(x, 5); self.assertAlmostEqual(y, -1); self.assertAlmostEqual(h, 180)
+
+    def test_a_view_straight_down_is_refused(self):
+        with self.assertRaises(ValueError): chartour.front_spot((0, 0, 0), [(1, 0, 0), (0, 0, -1), (0, 1, 0)], 0, 4)
+
 
 class Cli(unittest.TestCase):
     def run_tool(self, *a):
