@@ -127,6 +127,8 @@ tools/dskit/launch_instance.py           kit-live
 tools/dskit/stop_instance.py             kit-live
 tools/dskit/deploy_redirect.py           kit-live
 tools/dskit/kit/deploy-*.py              kit-live
+tools/dskit/kit/obstacle_walk.py         rescue bosses jobs story
+tools/dskit/kit/walkto.py                rescue bosses
 tools/dskit/kit/*                        kit-tools
 tools/dskit/*                            kit-tools
 tools/status.py                          none
@@ -337,6 +339,8 @@ mod/runtime_hits.*                       enemies mule-authority
 mod/runtime_trapsteer.*                  enemies bosses
 mod/trap*                                enemies bosses
 mod/patrolpath.*                         enemies
+mod/groundz*                             strandbox spawners bosses jobs
+mod/spotcheck*                           strandbox spawners bosses jobs
 mod/spawners*                            strandbox spawners
 mod/spawn*                               strandbox spawners
 mod/runtime_spawn*                       strandbox spawners
@@ -470,6 +474,7 @@ smoke groupload      covers: handover vehicles
 smoke bosses         covers: bosses bts
 smoke debugmenu      covers: ui spawners
 smoke spawnprobe     covers: spawners
+smoke obstacles      covers: spawners strandbox
 smoke spawntest      covers: spawners strandbox
 smoke spawnfar       covers: bts enemies
 smoke jobs           covers: jobs strandbox

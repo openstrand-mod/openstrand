@@ -287,6 +287,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 |---|---|
 | `ui` (default) | In-game pages in group play; gauges and dialogue read from game memory |
 | `debugmenu`, `spawnprobe`, `spawntest` | The in-game debug menu; what an open-world spawner finds; the mod's spawner commands |
+| `obstacles` | The mod's `ray` and `spotcheck` lines at a real rock, and an obstacle-aware walk into it (`obstacle_walk.py`) |
 
 ## Choosing the smokes for a change
 
