@@ -60,15 +60,16 @@ put-aside cargo (`joiner_restore_key`), and the warning says so.
 | Updates (`update_check`, `update_prereleases`, `update_skipped`) | on / off | The About page | KEEP |
 | Bookkeeping keys (`group_secret`, `player_id`, `defaults_version`, `crash_seen_ms`, `style_was_set`, `update_last`, `max_log_mb`, `challenge`, `queued_job*`) | | No control; the launcher's memory | KEEP |
 
-## Where this work stopped (2026-12-16, paused by the owner)
+## Where this work stopped (2026-12-16, done except the owner decisions)
 
 Done: the audit above; the three removals and merges and the F9 text, each with its tests; the launcher's core, option-text,
-advice, settings and ids checks, the core launcher mutants up to the known failure below, the mod's unit and status-screen
-tests, `make status-check`, the mod's mutant and layout audits, the Windows mod and launcher builds; the Settings and Group
-settings pages photographed (no game) with the shared Show every setting box; `launchergroup` passed live on this build.
+advice, settings and ids checks and every launcher mutant stage (core, group), `launcher-group-test`, the mod's unit and
+status-screen tests, `make status-check`, the mod's mutant and layout audits, the Windows mod and launcher builds; the
+Settings and Group settings pages photographed (no game) with the shared Show every setting box; `launchergroup` passed
+live on this build.
 
-Left: the launcher's group-stage mutants and `launcher-group-test` (not run after the core stage stopped). The core stage
-stops at `CHOICES_HUMAN_BOSSES`, which survives on the base commit too (the mod now turns the human bosses on with
-`group_bosses`, so dropping the launcher's explicit `group_boss_higgs`/`group_boss_cliff` changes nothing it can see): not
-caused by this branch; it needs its own fix (drop the redundant writes and the mutant, or test the written text). The owner
-decisions above are open.
+The `CHOICES_HUMAN_BOSSES` mutant is gone with its cause: the mod turns Higgs and Cliff on with `group_bosses` (and a
+written `false` is only ever needed for `group_bosses` itself), so the launcher's explicit `group_boss_higgs` and
+`group_boss_cliff` writes were redundant and are removed.
+
+Left: only the owner decisions above, which are open and not implemented.

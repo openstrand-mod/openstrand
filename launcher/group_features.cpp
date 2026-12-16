@@ -330,12 +330,8 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
 #ifndef MUTANT_CHOICES_NEEDS
     if(c.spectate&&others)json+=",\"spectate\":true";
-    // Story bosses together covers the human bosses too (Higgs, Cliff), which the mod reads with two keys of their own
-    if(c.storyBosses&&others){json+=",\"group_bosses\":true";
-#ifndef MUTANT_CHOICES_HUMAN_BOSSES
-        json+=",\"group_boss_higgs\":true,\"group_boss_cliff\":true";
-#endif
-    }
+    // Story bosses together covers the human bosses too (Higgs, Cliff): the mod turns them on with group_bosses
+    if(c.storyBosses&&others)json+=",\"group_bosses\":true";
 #ifndef MUTANT_CHOICES_OFF_UNWRITTEN
     else if(!c.storyBosses)json+=",\"group_bosses\":false";   // the mod's default is on in group play: a turned-off choice is written
 #endif
@@ -347,7 +343,7 @@ std::string groupChoicesConfig(const Session& s) {
     }
 #else
     if(c.spectate)json+=",\"spectate\":true";
-    if(c.storyBosses)json+=",\"group_bosses\":true,\"group_boss_higgs\":true,\"group_boss_cliff\":true";
+    if(c.storyBosses)json+=",\"group_bosses\":true";
 #ifndef MUTANT_CHOICES_OFF_UNWRITTEN
     else json+=",\"group_bosses\":false";
 #endif
