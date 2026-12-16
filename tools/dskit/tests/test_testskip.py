@@ -18,6 +18,9 @@ class Decide(unittest.TestCase):
 class Real(unittest.TestCase):
     """A fake checkout with a cache tool: no pass recorded reruns, a recorded pass skips, an edit reruns again."""
     def test_roundtrip(self):
+        # A suite run with FORCE=1 (a forced full test run) must not make the skip half of this check fail.
+        saved = os.environ.pop('FORCE', None)
+        if saved is not None: self.addCleanup(os.environ.__setitem__, 'FORCE', saved)
         with tempfile.TemporaryDirectory() as d:
             mod = Path(d) / 'mod'; (mod / 'tools').mkdir(parents=True)
             (mod / 'tools' / 'test_cache.py').write_text(

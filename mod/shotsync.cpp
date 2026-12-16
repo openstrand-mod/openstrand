@@ -376,7 +376,7 @@ void setHostile(bool,const hostiledmg::Facts&){}
 void setAim(const AimView&){}
 float takePendingBlood(){return 0;}
 std::vector<AimLine> takeAimLines(){return {};}
-void tick(uint64_t,uint64_t){}
+void tick(mod::ImageBase,uint64_t){}
 std::vector<Captured> takeCaptured(){return {};}
 uint64_t registry(){return 0;}
 uint64_t dummy(){return 0;}

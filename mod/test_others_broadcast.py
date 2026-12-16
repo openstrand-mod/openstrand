@@ -46,11 +46,11 @@ def crowd(library,world,swarm):
             stand=subprocess.Popen([swarm,'--relay','127.0.0.1:%d'%relay,'--key',KEY,'--mode','broadcast','--count','3','--centre',str(x),str(y),str(z),'--radius','9',
                                     '--speed','0','--first-id','1001','--seconds','120','--stop',str(stop)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
             sams=['Sam 1001','Sam 1002','Sam 1003']
-            # Five others for Ann; the name labels go to the four nearest (Bob 3 m, Cee 6 m, two of the stand-ins at 9 m),
-            # with the names the stand-ins posted.
-            oracle(run(games,15,lambda:others(a.status())['bodies']==5 and others(a.status())['shown']==5 and len(labels(a.status()))==4 and not 'Porter' in labels(a.status())),
+            # Five others for Ann; the name labels go to the three nearest (Bob 3 m, Cee 6 m, one of the stand-ins at 9 m:
+            # the HUD shows three, nametag::LabelsAtOnce), with the names the stand-ins posted.
+            oracle(run(games,15,lambda:others(a.status())['bodies']==5 and others(a.status())['shown']==5 and len(labels(a.status()))==3 and not 'Porter' in labels(a.status())),
                    ('the stand-ins never shown',others(a.status()),a.status()['label_names'],a.log()[-1500:]))
-            l=labels(a.status());oracle('Bob' in l and 'Cee' in l and len([n for n in l if n in sams])==2,('labels',l))
+            l=labels(a.status());oracle('Bob' in l and 'Cee' in l and len([n for n in l if n in sams])==1,('labels',l))
             oracle(run(games,5,lambda:others(cc.status())['bodies']==5),('Cee does not see everybody',others(cc.status())))
             # Gear and cases: Bob's cuff and his three cases on his body; Cee sends none and takes none (dropped).
             def dressed():

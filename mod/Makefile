@@ -17,6 +17,8 @@ ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -DMOD_IMAGE_STRICT -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
+# Windows builds of the tests: the fake images there are raw numbers, which only the mod's own build refuses (image.h)
+WINTESTFLAGS = $(filter-out -DMOD_IMAGE_STRICT,$(WINFLAGS))
 # spawners.cpp in parts (spawners_internal.h): the player part, and the lab-only verbs (spawners_lab.cpp) only in lab builds.
 SPAWNERS_PLAYER = spawners.cpp spawners_mule.cpp spawners_human.cpp spawners_higgs.cpp spawners_native.cpp
 SPAWNERS_PARTS = $(SPAWNERS_PLAYER) spawners_lab.cpp
@@ -738,7 +740,7 @@ SAFECOPY_WIN_MUTANTS = SAFECOPY_UNHANDLED SAFECOPY_GUARD_LOST
 build/safecopy-test: $(SAFECOPY_SRC) safecopy.h safecopy.inc discovery.h | build
 	$(CXX) $(FLAGS) $(SAFECOPY_SRC) -o $@
 build/safecopy-test.exe: $(SAFECOPY_SRC) safecopy.h safecopy.inc discovery.h | build
-	$(MINGW) $(WINFLAGS) $(SAFECOPY_SRC) -o $@ -lbcrypt
+	$(MINGW) $(WINTESTFLAGS) $(SAFECOPY_SRC) -o $@ -lbcrypt
 safecopy-test: build/safecopy-test
 	./build/safecopy-test
 	python3 -B mutants.py --sources "$(SAFECOPY_SRC)" --prefix build/mutant-safecopy- $(SAFECOPY_MUTANTS) && echo KILLED $(words $(SAFECOPY_MUTANTS)) safe copy mutants
@@ -747,7 +749,7 @@ ifeq ($(SKIP_WINDOWS_TESTS),1)
 else
 	$(MAKE) build/safecopy-test.exe
 	@./build/safecopy-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "safecopy-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/safecopy-test.exe
-	@if ./build/safecopy-test.exe >/dev/null 2>&1; then for m in $(SAFECOPY_WIN_MUTANTS); do $(MINGW) $(WINFLAGS) -DMUTANT_$$m $(SAFECOPY_SRC) -o build/mutant-safecopy-$$m.exe -lbcrypt || exit 1; \
+	@if ./build/safecopy-test.exe >/dev/null 2>&1; then for m in $(SAFECOPY_WIN_MUTANTS); do $(MINGW) $(WINTESTFLAGS) -DMUTANT_$$m $(SAFECOPY_SRC) -o build/mutant-safecopy-$$m.exe -lbcrypt || exit 1; \
 	  if ./build/mutant-safecopy-$$m.exe >/dev/null 2>&1; then echo "SURVIVED $$m (Windows)"; exit 1; fi; done; echo "KILLED $(words $(SAFECOPY_WIN_MUTANTS)) safe copy mutants (Windows)"; fi
 endif
 .PHONY: safecopy-test
@@ -939,8 +941,8 @@ gear-windows-test: gear_test.cpp gear.cpp gear.h puppet.cpp pose.cpp discovery.c
 ifeq ($(SKIP_WINDOWS_TESTS),1)
 	@echo "gear-windows-test: skipped (SKIP_WINDOWS_TESTS=1)"
 else
-	$(MINGW) $(WINFLAGS) gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o build/gear-test.exe -lbcrypt -lwinmm
-	$(MINGW) $(WINFLAGS) -DMUTANT_GEAR_LOCKS gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o build/mutant-gear-locks.exe -lbcrypt -lwinmm
+	$(MINGW) $(WINTESTFLAGS) gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o build/gear-test.exe -lbcrypt -lwinmm
+	$(MINGW) $(WINTESTFLAGS) -DMUTANT_GEAR_LOCKS gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o build/mutant-gear-locks.exe -lbcrypt -lwinmm
 	@./build/gear-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "gear-windows-test: no Windows interop, skipped"; exit 0; fi; \
 	 ./build/gear-test.exe || exit 1; \
 	 ./build/mutant-gear-locks.exe >/dev/null 2>build/gear-locks.err; code=$$?; if test $$code -ne 1 || ! grep -q oracle build/gear-locks.err; then echo "SURVIVED GEAR_LOCKS (exit $$code)"; exit 1; fi; echo KILLED MUTANT_GEAR_LOCKS
@@ -2226,7 +2228,7 @@ ENEMYANIM_MUTANTS = ENEMYANIM_QUICK_AIM ENEMYANIM_FULL_NEVER ENEMYANIM_ROSE_LOST
 build/enemyanim-test: $(ENEMYANIM_SRC) enemyanim.h discovery.h | build
 	$(CXX) $(FLAGS) $(ENEMYANIM_SRC) -o $@
 build/enemyanim-test.exe: $(ENEMYANIM_SRC) enemyanim.h | build
-	$(MINGW) $(WINFLAGS) $(ENEMYANIM_SRC) -o $@ -lbcrypt
+	$(MINGW) $(WINTESTFLAGS) $(ENEMYANIM_SRC) -o $@ -lbcrypt
 enemyanim-test: build/enemyanim-test
 	./build/enemyanim-test
 	python3 -B mutants.py --sources "$(ENEMYANIM_SRC)" --prefix build/mutant-enemyanim- $(ENEMYANIM_MUTANTS) && echo KILLED $(words $(ENEMYANIM_MUTANTS)) enemy animation mutants
@@ -2245,7 +2247,7 @@ MULEENGAGE_MUTANTS = MULEENGAGE_BYTE MULEENGAGE_DOWN MULEENGAGE_PHASE MULEENGAGE
 build/muleengage-test: $(MULEENGAGE_SRC) muleengage.h discovery.h | build
 	$(CXX) $(FLAGS) $(MULEENGAGE_SRC) -o $@
 build/muleengage-test.exe: $(MULEENGAGE_SRC) muleengage.h | build
-	$(MINGW) $(WINFLAGS) $(MULEENGAGE_SRC) -o $@ -lbcrypt
+	$(MINGW) $(WINTESTFLAGS) $(MULEENGAGE_SRC) -o $@ -lbcrypt
 muleengage-test: build/muleengage-test
 	./build/muleengage-test
 	python3 -B mutants.py --sources "$(MULEENGAGE_SRC)" --prefix build/mutant-muleengage- $(MULEENGAGE_MUTANTS) && echo KILLED $(words $(MULEENGAGE_MUTANTS)) mule engagement mutants
@@ -2265,7 +2267,7 @@ PERCEIVE_MUTANTS = PERCEIVE_CHANNEL_UNCHECKED PERCEIVE_SOFT_HARD PERCEIVE_SHOWN 
 build/perceive-test: $(PERCEIVE_SRC) perceive.h perceive_stim.h perceive_hook.h authority.h discovery.h codepatch.h codepins.h wrapguard.h | build
 	$(CXX) $(FLAGS) $(PERCEIVE_SRC) -o $@
 build/perceive-test.exe: $(PERCEIVE_SRC) perceive.h perceive_stim.h perceive_hook.h | build
-	$(MINGW) $(WINFLAGS) $(PERCEIVE_SRC) -o $@ -lbcrypt
+	$(MINGW) $(WINTESTFLAGS) $(PERCEIVE_SRC) -o $@ -lbcrypt
 perceive-test: build/perceive-test
 	./build/perceive-test
 	python3 -B mutants.py --sources "$(PERCEIVE_SRC)" --prefix build/mutant-perceive- $(PERCEIVE_MUTANTS) && echo KILLED $(words $(PERCEIVE_MUTANTS)) perception mutants
@@ -2304,7 +2306,7 @@ MULEHIT_MUTANTS = MULEHIT_PIN_BYTES MULEHIT_PIN_SLOTS MULEHIT_CLASS_ALL MULEHIT_
 build/mulehit-test: $(MULEHIT_SRC) mulehit.h enemyhit.h enemyrelay_rules.h enemyanim.h enemies.h discovery.h | build
 	$(CXX) $(FLAGS) $(MULEHIT_SRC) -o $@
 build/mulehit-test.exe: $(MULEHIT_SRC) mulehit.h enemyhit.h enemyrelay_rules.h enemyanim.h enemies.h | build
-	$(MINGW) $(WINFLAGS) $(MULEHIT_SRC) -o $@ -lbcrypt
+	$(MINGW) $(WINTESTFLAGS) $(MULEHIT_SRC) -o $@ -lbcrypt
 mulehit-test: build/mulehit-test
 	./build/mulehit-test
 	python3 -B mutants.py --sources "$(MULEHIT_SRC)" --prefix build/mutant-mulehit- $(MULEHIT_MUTANTS) && echo KILLED $(words $(MULEHIT_MUTANTS)) native hit mutants

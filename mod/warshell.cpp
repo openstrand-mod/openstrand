@@ -1,6 +1,7 @@
 #include "warshell.h"
 #include <algorithm>
 #include "image.h"
+#include "../common/hash.h"
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -102,7 +103,7 @@ ReadWhy readFire(const Reader& read,mod::ImageBase base,uint64_t actor,FireRead&
     return ReadWhy::Ok;
 }
 uint16_t launcherTag(const uint8_t (&uuid)[16]){
-    uint32_t h=2166136261u;for(uint8_t b:uuid){h^=b;h*=16777619u;}
+    const uint32_t h=common::fnv1a32Bytes(uuid,sizeof uuid);
     const uint16_t t=uint16_t(h^(h>>16));return t?t:1;
 }
 const char* readWhyText(ReadWhy w){

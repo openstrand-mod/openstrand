@@ -191,13 +191,19 @@ def status_property(library,world):
             oracle(strip(g)!=[] and status(g)['on'] and status(g)['key']==0x74 and not status(g)['open'] and status(g)['rows']==[],('closed at the start',status(g)))
             press(g);oracle(run([g],4,lambda:status(g)['open']),('F5 did not open it',status(g),g.log()[-400:]))
             r=status(g)['rows']
-            oracle(status(g)['page']==0 and r[0]=='OPENSTRAND STATUS 1/3: OpenStrand' and has(r,'Server:') and has(r,'Mode:') and has(r,'No problems.') and has(r,'Press F5 for the next page'),('the summary page',status(g)))
+            n=status(g)['pages']                                               # the On page splits in two or more when many features are on
+            oracle(n>=3,('too few pages',status(g)))
+            oracle(status(g)['page']==0 and r[0]=='OPENSTRAND STATUS 1/%d: OpenStrand'%n and has(r,'Server:') and has(r,'Mode:') and has(r,'No problems.') and has(r,'Press F5 for the next page'),('the summary page',status(g)))
             oracle(run([g],3,lambda:strip(g)==[]),('the strip stayed under the status screen',strip(g)))
             press(g);oracle(run([g],4,lambda:status(g)['page']==1),('the second press did not turn the page',status(g)))
-            oracle(status(g)['rows'][0]=='OPENSTRAND STATUS 2/3: Problems' and has(status(g)['rows'],'No problems.'),('the problems page',status(g)))
-            press(g);oracle(run([g],4,lambda:status(g)['page']==2),('the third press did not turn the page',status(g)))
-            r=status(g)['rows']
-            oracle(r[0]=='OPENSTRAND STATUS 3/3: On in this game' and has(r,'Story orders on screen') and has(r,'Mod status screen: open with F5') and has(r,'Press F5 or Esc to close'),('the on page',r))
+            oracle(status(g)['rows'][0]=='OPENSTRAND STATUS 2/%d: Problems'%n and has(status(g)['rows'],'No problems.'),('the problems page',status(g)))
+            on=[]
+            for page in range(2,n):
+                press(g);oracle(run([g],4,lambda:status(g)['page']==page),('a press did not turn to page',page+1,status(g)))
+                r=status(g)['rows'];on+=r
+                oracle(r[0].startswith('OPENSTRAND STATUS %d/%d: On in this game'%(page+1,n)),('the on page',page+1,r))
+                oracle(has(r,'Press F5 or Esc to close') if page==n-1 else has(r,'Press F5 for the next page'),('the press line',page+1,r))
+            oracle(has(on,'Story orders on screen') and has(on,'Mod status screen: open with F5'),('the on pages',on))
             press(g);oracle(run([g],4,lambda:not status(g)['open']),('the press after the last page did not close it',status(g)))
             oracle(status(g)['rows']==[] and run([g],4,lambda:strip(g)!=[]),('the strip did not come back',strip(g),status(g)))
             press(g);run([g],3,lambda:status(g)['open']);press(g,'ESC');oracle(run([g],4,lambda:not status(g)['open']),('Escape did not close it',status(g)))

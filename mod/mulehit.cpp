@@ -290,7 +290,7 @@ bool installed(){return false;}
 bool uninstall(std::string&){return true;}
 bool watchSet(const std::vector<std::pair<uint64_t,Role>>& v){return gate().watch.set(v);}
 void allow(uint64_t,uint32_t){}
-bool replay(uint64_t,uint64_t,uint64_t,uint64_t,const MuleHit&,int,std::string& why){why="Windows only";return false;}
+bool replay(mod::ImageBase,uint64_t,uint64_t,uint64_t,const MuleHit&,int,std::string& why){why="Windows only";return false;}
 uint32_t porterId(uint64_t){return 0xffffffffu;}
 #else
 namespace {
