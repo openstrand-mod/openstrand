@@ -713,7 +713,9 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   its case with `existing:true`. An unavailable round returns `409`, code `mule-round`. `mule_restock_minutes`
   defaults to 120 minutes (0 opens the next round immediately). MULE cases are outside the ordinary case caps.
 - Stolen cases use `put` to `where: mule`, `carrier: <MULE locator UUID>`. Their stored holder is the UUID and their
-  carrier is empty. The reporting account is saved separately as custodian. That account, or a game within 15 m
+  carrier is empty. A case gathered from `ground` is taken when the reporting porter stands within 500 m of where it lay
+  (`MuleGatherRange`: his game shows ground cases within 400 m of him), else `403 not-yours`. The reporting account is saved
+  separately as custodian. That account, or a game within 15 m
   of the last reported place, may report movement or a landing with `put ground`, `put post` or `put shelf`. Other games
   draw no copy while the case is on a MULE.
 - A MULE's delivery is `put` to `where: post`, `carrier: post-<construction>-<slot>` (the MULE post's construction id and slot

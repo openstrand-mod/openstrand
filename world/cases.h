@@ -15,9 +15,16 @@
 namespace world::cases {
 constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
-constexpr double MuleGatherRange=150;   // the MULE's authority porter must be near the case it gathered from the ground
-constexpr double PostTakeRange=30;
-constexpr double PostReach=250;        // a MULE delivers to its camp's post: within this of where its custodian last reported the MULE     // a porter takes from a MULE post standing at it (the server's place for him may lag a little)
+// A MULE's theft is reported by the game whose MULE took the case: his game shows a ground case within 400 m of its porter (the mod's
+// caseledger Config::createRange) and keeps the cases it made, and the camp's MULEs run around him. The porter withdraws from a camp
+// that fights him: live, the lab stood 146-155 m from the thief and a 150 m rule refused about half the thefts. 100 m more for the
+// server's place of him lagging.
+constexpr double MuleGatherRange=500;
+// Where a case leaving a MULE (or landing in a post from the ground) may land: within this of the reporting custodian's porter, never
+// at a place he only names, so a put to mule never becomes a remote take.
+constexpr double MuleLandRange=150;
+constexpr double PostTakeRange=30;     // a porter takes from a MULE post standing at it (the server's place for him may lag a little)
+constexpr double PostReach=250;        // a MULE delivers to its camp's post: within this of where its custodian last reported the MULE
 constexpr size_t FirstsMax=20000;      // first-hello markers kept (account + host-save generation); beyond this nothing is ever put aside
 constexpr size_t StashMax=100000,StashBatchesMax=64;   // items and batches kept in all stashes / in one account's; beyond them nothing is put aside
 constexpr int64_t ReplayWindow=3600;     // seconds an unconfirmed put-aside is replayed to a repeated hello
@@ -231,10 +238,10 @@ public:
             // Only a MULE puts into its post: a case comes there from a MULE (or from the ground it gathered between two reads, or another post).
             if(dest=="post"&&c.where!="mule"&&c.where!="ground"&&c.where!="post")return error(403,"not-yours",&c);
 #ifndef MUTANT_CASES_POST_LANDING_ANYWHERE
-            if(dest=="post"&&c.where!="mule"&&!near(here,p,c.custodian==me||c.where=="ground"?MuleGatherRange:15))return error(403,"far",&c);
+            if(dest=="post"&&c.where!="mule"&&!near(here,p,c.custodian==me||c.where=="ground"?MuleLandRange:15))return error(403,"far",&c);
 #endif
-            // A case leaving a MULE lands within reach of the porter who reports it (the authority's porter is near its MULE, as
-            // it must be to have gathered the case: 150 m), never at a place he only names: a put to mule must not become a take.
+            // A case leaving a MULE lands within reach of the porter who reports it (MuleLandRange), never at a place he only names:
+            // a put to mule must not become a take.
 #ifndef MUTANT_CASES_MULE_EXIT_ANYWHERE
             // A MULE walks home to its post while its custodian's porter goes on with his trip: the landing is checked against where the
             // custodian last reported the MULE (its camp), not against a porter who may have walked off.
@@ -243,7 +250,7 @@ public:
 #else
             const bool home=false;
 #endif
-            if(c.where=="mule"&&dest!="mule"&&!home&&!near(here,p,c.custodian==me?MuleGatherRange:15))return error(403,"far",&c);
+            if(c.where=="mule"&&dest!="mule"&&!home&&!near(here,p,c.custodian==me?MuleLandRange:15))return error(403,"far",&c);
 #endif
             if(storage(dest)&&!carrierOk(carrier))return error(400,"carrier");
             if(storage(dest)){
@@ -251,7 +258,7 @@ public:
                 // Native MULE delivery can land at a post while its authority's porter is far away.
 #ifndef MUTANT_CASES_MULE_SHELF_PORTER_NEAR
                 if(c.where!="mule"&&!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
-                if(c.where=="mule"&&!near(here,target,c.custodian==me?MuleGatherRange:15))return error(403,"far",&c);
+                if(c.where=="mule"&&!near(here,target,c.custodian==me?MuleLandRange:15))return error(403,"far",&c);
 #else
                 if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
 #endif

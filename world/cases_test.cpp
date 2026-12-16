@@ -743,14 +743,16 @@ static void floodBounds(){
         cases::Store loaded;loaded.load(l.s.save());CHECK(loaded.read("bob",0,1,0,0,3000,l.now).get("mules").items().size()==2);
     }
 }
+// A MULE's theft from the ground is reported by a game whose porter may stand well off the camp (live mcs1: 155 m, refused by the old
+// 150 m rule): within MuleGatherRange it is taken, beyond it refused and nothing changes.
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
-    for(double distance:{150.,400.}){
+    for(double distance:{150.,155.,450.,600.}){
         Lab l;auto id=l.make("ann",1,"ground",100);l.places["bob"].x=100+distance;
         auto put=l.step(id,"put");put.set("where","mule");put.set("carrier",uuid);
         put.set("x",700);put.set("y",0);put.set("z",0);put.set("area",1);
         const auto before=l.s.save().dump();auto answer=l.say("bob",put);
-        if(distance==150){
+        if(distance<cases::MuleGatherRange){
             CHECK(answer.status==200&&l.s.find(id)->where=="mule"&&l.s.find(id)->holder==uuid&&l.s.find(id)->custodian=="bob");
             CHECK(l.s.find(id)->carrier.empty()&&l.s.find(id)->at.x==700);
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
