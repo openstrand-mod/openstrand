@@ -27,6 +27,7 @@ struct Runtime::SelfViewState {
     // What the log says: changes, and a line every StatsMs while the self view is wanted.
     mod::selfview::Why told=mod::selfview::Why::Off;bool toldShown=false,toldHook=false;uint64_t statsAt=0;
     uint64_t sets=0,clears=0,repairs=0,shows=0,published=0,unreadable=0,trips=0,lost=0;
+    bool camNear=false;uint64_t camNears=0;                     // the camera is inside the body (selfview.h cameraNear): the body is under the ground; times it went
     double gapMax=0;                                            // the largest body-to-Sam distance read at the tick (metres) since the last stats line
 };
 #ifndef _WIN32

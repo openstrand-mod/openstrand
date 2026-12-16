@@ -46,11 +46,11 @@ double gap(const std::array<double,3>& a,const std::array<double,3>& b){return s
 }
 uint64_t Runtime::selfBodyOf() const {
     const auto& st=*selfState;
-    return st.onSam&&st.masked&&st.bodies?st.bodies->shownEntity(SelfViewState::Key):0;}
+    return st.onSam&&st.masked&&!st.camNear&&st.bodies?st.bodies->shownEntity(SelfViewState::Key):0;}
 void Runtime::selfViewDrop(const char* why){
     auto& st=*selfState;
     if(st.masked&&st.api&&st.api->reason){st.api->reason(st.masked,false);++st.clears;}   // checked: a porter that does not read as one is not written
-    st.masked=0;st.onSam=false;
+    st.masked=0;st.onSam=false;st.camNear=false;selfViewWantCamera=false;
     if(st.poser)st.poser->forget();
     if(st.bodies&&st.bodies->size()){st.bodies->clear();note((std::string("SELFVIEW Sam shown again and the body taken away: ")+why+"\n").c_str());}
     st.ready.reset();st.guard.clear();}
@@ -117,12 +117,26 @@ void Runtime::tickSelfView(uint64_t now){
     if(!st.bodies)return;
     mod::puppet::Transform sam;if(porter)sam=mod::puppet::transform(anchor.pose);
     const bool ready=st.ready.ready(now);
+    // The camera inside the body (selfview.h): the HUD's camera, wanted while the body may stand in; read in game axes, as Sam.
+    selfViewWantCamera=d.keep&&porter!=0;
+    {bool near=false;
+        if(selfViewWantCamera&&!stopped&&porter){mod::hudmarkers::Camera cam;bool got=false;
+#ifndef MOD_FAKE_NETWORK
+            got=mod::hudmarkers::camera(cam);
+#else
+            if(fakeCamera){cam=*fakeCamera;got=true;}
+#endif
+            if(got)near=sv::cameraNear(st.camNear,sv::cameraGap(cam.at,sam.position));}
+        else if(stopped)near=st.camNear;   // frozen: as it was
+        if(near&&!st.camNear)++st.camNears;
+        st.camNear=near;}
     std::vector<mod::charbody::Want> wants;
     bool onSam=false;
     if(d.keep&&porter){
         mod::charbody::Want w;w.player=SelfViewState::Key;w.id=st.pick;w.at=sam;
         if(stopped&&st.onSam)onSam=true;                                                  // frozen where it stands
-        else if(d.show&&ready)onSam=true;                                                // stands in: on the porter
+        else if(d.show&&ready){onSam=true;                                               // stands in: on the porter
+            if(st.camNear)w.at.position[2]-=mod::charbody::SpawnBelowMetres;}             // the camera inside it: under the ground, still posed
         else if(!ready)w.at.position[2]-=mod::charbody::SpawnBelowMetres;                 // not posed yet: visible, under the ground, while it latches
         else w.shown=false;                                                               // posed but not to be shown: hidden, kept
         wants.push_back(w);}
@@ -184,7 +198,7 @@ void Runtime::tickSelfView(uint64_t now){
     if(!standing&&st.toldShown){st.toldShown=false;note((std::string("SELFVIEW Sam shown again: ")+sv::whyText(d.show?sv::Why::Waiting:d.why)+"\n").c_str());}
     if(d.why!=st.told&&!(d.why==sv::Why::Shown||d.why==sv::Why::Hold)){note((std::string("SELFVIEW body not shown: ")+sv::whyText(d.why)+(d.keep?" (kept)":" (taken away)")+"\n").c_str());}
     st.told=d.why;
-    if(standing&&body){auto bp=mod::puppet::readEntityPose(*sampler,body);if(bp.available)st.gapMax=std::max(st.gapMax,gap(mod::puppet::transform(bp).position,sam.position));}
+    if(standing&&body&&!st.camNear){auto bp=mod::puppet::readEntityPose(*sampler,body);if(bp.available)st.gapMax=std::max(st.gapMax,gap(mod::puppet::transform(bp).position,sam.position));}
     // ---- 6. the throw guard
     if(standing){
         bool excluded=ctx.stopped||cache.local.vehicle!=0;
@@ -210,7 +224,7 @@ void Runtime::tickSelfView(uint64_t now){
         o<<"SELFVIEW stats: "<<sv::whyText(d.why)<<(standing?", standing in":"")<<", body "<<(st.bodies->size()?(st.bodies->live()?"live":"loading"):"none")
          <<", pose "<<(st.poser?mod::charpose::modeText(st.poser->mode(SelfViewState::Key)):"-")<<", ready "<<int(st.ready.ready(now))
          <<", mask root 0x"<<std::hex<<m.root<<" global 0x"<<m.global<<std::dec<<", sets "<<st.sets<<", clears "<<st.clears<<", repairs "<<st.repairs
-         <<", published "<<st.published<<", unreadable "<<st.unreadable<<", gap max "<<st.gapMax<<" m, throw "<<sv::verdictText(st.guard.verdict())<<", trips "<<st.trips
+         <<", published "<<st.published<<", unreadable "<<st.unreadable<<", gap max "<<st.gapMax<<" m, throw "<<sv::verdictText(st.guard.verdict())<<", trips "<<st.trips<<", camera inside "<<st.camNears
          <<", clothes "<<(f.clothesKnown?(f.clothesBusy?"busy":"idle"):"?")<<", gs 0x"<<std::hex<<f.gs<<std::dec<<"\n";
         note(o.str().c_str());st.gapMax=0;}
 }

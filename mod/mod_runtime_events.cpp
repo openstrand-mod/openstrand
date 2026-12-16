@@ -346,8 +346,8 @@ namespace mod_runtime {
         const bool jobsMarked=!jobMarksNow.empty()||jobMarked;   // a job's places (tickJobs), on the pings' set
         // The shot aim at other players' bodies needs the HUD's camera whatever marker features are on (shotaim.h): it asks for it here too,
         // for the case that none of the other callers of wantCamera runs.
-        if(sampler&&!hudFailed)mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding()||shotAimWantCamera);
-        if(!mod::hudmarkers::hookNeeded(distant,pings,watch,help,jobsMarked,shotAimWantCamera)||!sampler||hudFailed)return;
+        if(sampler&&!hudFailed)mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding()||shotAimWantCamera||selfViewWantCamera);
+        if(!mod::hudmarkers::hookNeeded(distant,pings,watch,help,jobsMarked,shotAimWantCamera||selfViewWantCamera)||!sampler||hudFailed)return;
         static mod::hudmarkers::Board board;   // the HUD's job reads it for as long as the game runs
         if(!hudHooked&&inWorldNow()){hudHooked=true;
 #ifndef MOD_FAKE_NETWORK

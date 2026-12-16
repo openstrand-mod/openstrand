@@ -528,6 +528,7 @@ struct Runtime final {
     struct PerceiveState;mod::FeatureState<PerceiveState> perceive;
     void tickPerceive(uint64_t now);
     void stopPerceive();   // every stimulus released and both detours out (the module is going away, or the world changed)
+    bool selfViewWantCamera=false;        // the camera is wanted for the self view (selfview.h cameraNear), while the own body may stand in for Sam
     bool shotAimWantCamera=false;         // the camera is wanted for the shot aim at other players' bodies (shotaim.h), while a hostile run with full damage is under way
     std::string aimWhy_;mod::hostiledmg::Level aimLevel_=mod::hostiledmg::Level::Stamina;   // the last "HOSTILE state" line: why the aim is on or off
     bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)

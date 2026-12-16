@@ -123,6 +123,21 @@ MaskAct maskAct(bool show,bool bodyStandsIn,bool bitSet){
 #endif
     return MaskAct::None;}
 
+// ---- The camera inside the body ---------------------------------------------------------------------------------------------
+double cameraGap(const std::array<double,3>& c,const std::array<double,3>& feet){
+    const double z=std::clamp(c[2],feet[2]+BodyLowM,feet[2]+BodyHighM);
+    const double dx=c[0]-feet[0],dy=c[1]-feet[1],dz=c[2]-z;
+    return std::sqrt(dx*dx+dy*dy+dz*dz);}
+bool cameraNear(bool wasNear,double gap){
+    if(!(gap==gap))return false;
+#ifdef MUTANT_SELFVIEW_CAMERA_NO_HYSTERESIS
+    wasNear=false;   // the mutant: one threshold, the body flickers at the edge
+#endif
+#ifdef MUTANT_SELFVIEW_CAMERA_NEVER_NEAR
+    return false;    // the mutant: the player looks out through the character's head
+#endif
+    return gap<(wasNear?CameraFarM:CameraNearM);}
+
 // ---- ThrowGuard ---------------------------------------------------------------------------------------------------------------
 namespace {
 double len(const std::array<double,3>& a){return std::sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]);}

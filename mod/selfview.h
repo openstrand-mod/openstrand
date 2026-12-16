@@ -115,6 +115,16 @@ private:
 enum class MaskAct:uint8_t {None,Set,Clear};
 MaskAct maskAct(bool show,bool bodyStandsIn,bool bitSet);
 
+// ---- The camera inside the body --------------------------------------------------------------------------------------------
+// The game fades its own Sam when the camera comes very close (against a wall, in a tight corner); the body has no such fade,
+// so the player would look out through the inside of the character's head. While the camera (the one the HUD draws with) is
+// nearer than CameraNearM to the porter's upright line (BodyLowM..BodyHighM over his feet, z up), the body is moved under the
+// ground for those frames (still posed, so it is back at once) and our bit stays on: nobody is drawn there, as in the game. It
+// counts as far again only past CameraFarM, so a camera at the edge does not make the body flicker.
+constexpr double CameraNearM=0.5,CameraFarM=0.7,BodyLowM=0.3,BodyHighM=1.8;
+double cameraGap(const std::array<double,3>& camera,const std::array<double,3>& feet);   // metres; NaN in, NaN out
+bool cameraNear(bool wasNear,double gap);                                                // a NaN gap: not near
+
 // ---- The throw guard ------------------------------------------------------------------------------------------------------
 // Sam's world position sampled every tick while the body stands in for him, judged in windows of WindowMs:
 //   shake  the path is ShakeSpeed m/s or faster and the steps jerk ShakeJerks times or more (a step that differs from the one

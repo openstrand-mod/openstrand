@@ -88,6 +88,17 @@ void mask(){
     CHECK(maskAct(false,false,true)==MaskAct::Clear);   // a bit left with no body at all: repaired
     CHECK(maskAct(false,false,false)==MaskAct::None);
 }
+void cameraInside(){
+    const std::array<double,3> feet{10,20,100};
+    CHECK(std::fabs(cameraGap({10,20,101.6},feet))<1e-9);                      // in the head
+    CHECK(std::fabs(cameraGap({12,20,101},feet)-2)<1e-9);                      // the usual third-person camera, 2 m behind
+    CHECK(std::fabs(cameraGap({10,20,103.8},feet)-2)<1e-9);                    // 2 m over the head
+    CHECK(std::fabs(cameraGap({10,20,99.3},feet)-1)<1e-9);                     // under the feet
+    CHECK(cameraNear(false,cameraGap({10.2,20,101.6},feet)));                  // against a wall: the body goes
+    CHECK(!cameraNear(false,cameraGap({11.5,20,101.6},feet)));                 // over the shoulder: shown
+    CHECK(!cameraNear(false,.6)&&cameraNear(true,.6)&&!cameraNear(true,.75));  // the edge: kept near until past CameraFarM
+    CHECK(!cameraNear(true,std::nan(""))&&std::isnan(cameraGap({std::nan(""),0,0},feet)));
+}
 // A walker: position per frame at `fps`, speed m/s along x; `up` m/s up; `wobble` m of a back-and-forth step every frame.
 struct Feed {ThrowGuard g;double ms=0;std::array<double,3> at{0,0,100};unsigned bad=0,judged=0,trips=0;
     ThrowGuard::Verdict worst=ThrowGuard::Verdict::Calm;
@@ -118,7 +129,7 @@ void throwGuard(){
 }
 }
 int main(){
-    gate();ready();mask();throwGuard();
+    gate();ready();mask();cameraInside();throwGuard();
     if(failures)std::fprintf(stderr,"selfview: %u failures\n",failures);
     return failures?1:0;
 }
