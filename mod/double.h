@@ -269,7 +269,9 @@ std::function<void(const std::array<float,4>&,const std::array<float,4>&,const T
 // Stranded Together's notes (TrollTaylor/stranded-together@89858fc, room_outfit_rules.hpp; facts only): 0 suit, 1 private
 // room clothes, 2 MULE suit, 3 CDT suit, 4 naked, 5 casual clothes, 6 beach suit, 7 skeleton only. A body dressed while the
 // porter is naked, in his private or casual clothes, has only his skeleton, or is between two variants would show the
-// other players' Sams that way until the next world: said in the log (a tester saw a naked Sam, 2026-12-15).
+// other players' Sams that way (a tester saw a naked Sam, 2026-12-15). So a made body waits for a suit before its dress
+// (OwnBody::VariantWaitTicks of play at most, then it is dressed anyway and the log warns), and a body dressed in
+// something else is dressed again, with the same in-place swap, once the porter has settled back into a suit.
 constexpr uint64_t StreamingVtable=0x3d815d8,StreamingOwner=0x48,StreamingState=0x70,StreamingWorn=0x74,StreamingWanted=0x75;
 constexpr uint8_t BodyVariants=8;
 struct BodyVariant {int32_t state=0;uint8_t worn=0,wanted=0;};
@@ -311,6 +313,11 @@ public:
     // After a game event or cutscene: about 3 s of play before a body is made (the game dresses its double back first).
     static constexpr unsigned EventSettleTicks=60;
     static constexpr unsigned VariantEveryTicks=20;   // the porter's body variant is looked at about once a second while a body lives
+    // A made body is not dressed while the porter wears no suit or is between two variants (bodyVariantSuspect), for at most
+    // about 30 s of such ticks; then it is dressed anyway. A body dressed so is dressed again (OwnBodyApi::dress, a heavy
+    // call on a tick with the budget) when the porter has settled into a suit, at most MaxRedresses times per world; a
+    // body that cannot be dressed again is removed and made anew (the undressed path).
+    static constexpr unsigned VariantWaitTicks=600,MaxRedresses=4;
     static constexpr unsigned BootsEveryTicks=20,MaxBootsTries=90;   // about 1 s apart, for about 90 s
     explicit OwnBody(OwnBodyApi api,std::function<void(const std::string&)> record):api_(std::move(api)),record_(std::move(record)) {}
     // One call per game-thread tick while own-body mode is wanted. Returns the body to drive (0: none yet, or given
@@ -325,7 +332,7 @@ public:
     // between is left to the caller's acquire). The body is returned only once it is dressed. budget: false when another
     // heavy call already ran this tick: no step is taken (mayMake only paces creations).
     uint64_t tick(const Anchor& porter,bool event=false,bool mayMake=true,bool budget=true);
-    void forget(){body_=0;sincePlay_=0;dressing_=false;}   // the world is gone: no native removal, including boots
+    void forget(){body_=0;sincePlay_=0;dressing_=false;redress_=false;}   // the world is gone: no native removal, including boots
     // Refused creations: after MaxFailures in a row the body is not asked for again for a while (retry.h: 5 s, 30 s, 60 s, 120 s,
     // then every 300 s of play; the ticks of a pause, a load or a game event do not count), and at once in a new world or after
     // retryNow() (the world was reloaded under the same porter). The first success after a refusal is said once.
@@ -344,7 +351,10 @@ private:
     bool booted_=false,bootsOn_=false;unsigned bootsTries_=0,bootsWait_=0;
     bool dressing_=false,heavy_=false;   // dressing_: made and parked, the dress still to come
     std::optional<BodyVariant> dressedIn_;uint8_t toldWorn_=0xff;unsigned variantTicks_=0;   // the porter's variant at the dress; the last change said
+    unsigned variantWait_=0,redresses_=0;bool redress_=false;   // ticks waited for a suit before this body's dress; dresses again this world; one due
     void watchVariant(uint64_t porter);
+    bool waitForSuit(uint64_t porter);   // true: the dress waits (the porter wears no suit, and the wait has not run out)
+    void redress(uint64_t porter);       // the due dress again, on a tick with the budget
     bool dress(uint64_t porter);         // the dress step; false when the body was removed (could not be dressed)
     void wearBoots(uint64_t porter,bool budget);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
 };
