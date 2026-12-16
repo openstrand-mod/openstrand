@@ -290,11 +290,11 @@ static_assert(vehicleKind(vehicleType(ds::Motorbike))==ds::Motorbike&&vehicleKin
 // a pose holds its skeleton at +0x20 and its joint transforms at +0x30. A skeleton: joint count +0x20, joints +0x28.
 // (From Stranded Together; checked against this build: mod/game_offsets.md, "SkinnedModel animate hook".)
 namespace SkinnedModel {
-constexpr uint64_t Poses=0x170,PoseBytes=0x70,PoseIndex=0x250,PoseSkeleton=0x20,PoseJoints=0x30;
+constexpr uint64_t Poses=0x170,PoseBytes=0x70,PoseIndex=0x250,PoseSkeleton=0x20,PoseJoints=0x30,PoseMatrices=0x40,MatrixBytes=0x40;
 constexpr uint64_t skeletonOf(int64_t k){return Poses+PoseBytes*uint64_t(k)+PoseSkeleton;}
 constexpr uint64_t jointsOf(int64_t k){return Poses+PoseBytes*uint64_t(k)+PoseJoints;}
 static_assert(skeletonOf(0)==0x190&&jointsOf(0)==0x1a0&&jointsOf(1)==0x210,"pose fields");
 }
-namespace Skeleton { constexpr uint64_t JointCount=0x20,Joints=0x28; }
+namespace Skeleton { constexpr uint64_t JointCount=0x20,Joints=0x28,JointBytes=0x10; }   // Joint: Name +0
 
 }

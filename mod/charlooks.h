@@ -169,6 +169,7 @@ std::optional<double> readHeadZ(const discovery::Sampler&,uint64_t entity);
 // the model bracket 0x2391620(model, 1) .. 0x23966a0(model), as ApplyMeshControl 0x26d9120 calls it.
 constexpr uint64_t EntityApd=0x180,ApdVtable=0x3cf2b18,ApdOwner=0x48,ApdEnabled=0x38,ApdParts=0x100,ApdPartArray=0x108,PartParent=0x18,PartFlags=0x2c;
 constexpr uint64_t SkinnedModelVtable=0x3d0adb8;
+constexpr uint64_t PartSetterRva=0x22b2770,ModelBracketRva=0x2391620,ModelBracketEndRva=0x23966a0;
 constexpr uint32_t MaxParts=512;
 std::optional<Tree> readTree(const discovery::Sampler&,uint64_t entity);
 struct PartsApi {std::function<std::optional<Tree>(uint64_t entity)> tree;std::function<bool(uint64_t entity,unsigned part,bool on)> set;};

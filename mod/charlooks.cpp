@@ -288,9 +288,9 @@ std::optional<double> readHeadZ(const discovery::Sampler& s,uint64_t entity){
     uint64_t model=0,v=0,owner=0,matrices=0;int32_t k=0;
     if(!q(s,entity+game::Entity::Model,model)||!model||!q(s,model,v)||v!=s.base+SkinnedModelVtable||!q(s,model+game::EntityComponent::Owner,owner)||owner!=entity)return std::nullopt;
     if(!s.read(model+sm::PoseIndex,&k,4)||k<0||k>1)return std::nullopt;
-    if(!q(s,model+sm::Poses+sm::PoseBytes*uint64_t(k)+0x40,matrices)||!matrices)return std::nullopt;
+    if(!q(s,model+sm::Poses+sm::PoseBytes*uint64_t(k)+sm::PoseMatrices,matrices)||!matrices)return std::nullopt;
     float m[16];
-    if(!s.read(matrices+0x40ull*HeadJoint,m,sizeof m))return std::nullopt;
+    if(!s.read(matrices+sm::MatrixBytes*HeadJoint,m,sizeof m))return std::nullopt;
     for(float f:m)if(!std::isfinite(f))return std::nullopt;
     return double(m[14]);}   // the translation row's z
 std::optional<Tree> readTree(const discovery::Sampler& s,uint64_t e){
@@ -309,12 +309,12 @@ std::optional<Tree> readTree(const discovery::Sampler& s,uint64_t e){
 #ifdef _WIN32
 PartsApi nativeParts(discovery::Sampler& s){
     static const codepins::Table pins={
-        {"part setter",0x22b2770,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x30,0x0f,0xb6,0x41,0x38,0x0f,0xb6,0xf2}},
-        {"model bracket",0x2391620,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x79,0x48,0x48,0x8b,0xd9,0x8b,0xf2}},
-        {"model bracket end",0x23966a0,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}}};
+        {"part setter",PartSetterRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x30,0x0f,0xb6,0x41,0x38,0x0f,0xb6,0xf2}},
+        {"model bracket",ModelBracketRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x79,0x48,0x48,0x8b,0xd9,0x8b,0xf2}},
+        {"model bracket end",ModelBracketEndRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}}};
     static codepins::Once checked;checked.require(s,pins,"carrier part calls");
     using SetFn=void(*)(uint64_t,uint64_t,int);using OpenFn=void(*)(uint64_t,uint32_t);using CloseFn=void(*)(uint64_t);
-    auto setter=reinterpret_cast<SetFn>(s.base+0x22b2770);auto open=reinterpret_cast<OpenFn>(s.base+0x2391620);auto close=reinterpret_cast<CloseFn>(s.base+0x23966a0);
+    auto setter=reinterpret_cast<SetFn>(s.base+PartSetterRva);auto open=reinterpret_cast<OpenFn>(s.base+ModelBracketRva);auto close=reinterpret_cast<CloseFn>(s.base+ModelBracketEndRva);
     auto* sp=&s;
     PartsApi a;
     a.tree=[sp](uint64_t e){return readTree(*sp,e);};

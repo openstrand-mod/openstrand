@@ -177,7 +177,7 @@ static void joinerAside(){
      auto gone=l.say("bob",joinHello({Item(555)}));CHECK(doOf(gone)==V({"adopt"}));
      auto r=l.say("bob",parse("{\"op\":\"restore\"}"));CHECK(r.status==200&&r.body.get("restored").integer()==2&&r.body.get("remaining").integer()==0&&l.s.stashedItems("bob")==0);
      auto list=r.body.get("cases").items();CHECK(list.size()==2&&list[0].get("hash").integer()==100&&list[0].get("amount").real()==3&&list[0].get("life").items()[0].real()==0.75&&list[0].get("where").string()=="porter"&&list[0].get("holder").string()=="bob");
-     auto c=l.s.find(list[0].get("id").string());CHECK(c&&c->holder=="bob"&&c->where=="porter"&&c->life[1]==0.5&&c->amount==3);
+     if(list.size()==2){auto c=l.s.find(list[0].get("id").string());CHECK(c&&c->holder=="bob"&&c->where=="porter"&&c->life[1]==0.5&&c->amount==3);}   // the check above failed when the list is short
      auto twice=l.say("bob",parse("{\"op\":\"restore\"}"));CHECK(twice.body.get("restored").integer()==0&&l.s.size()==2);   // never more than was put aside
      CHECK(l.say("ann",parse("{\"op\":\"restore\"}")).body.get("restored").integer()==0);
      auto after=l.say("bob",joinHello(copyWithGear()));CHECK(doOf(after)==V({"keep","adopt","adopt","adopt"})&&l.s.stashedItems("bob")==0);}   // the same host save never again (the restored crate is theirs now: kept)

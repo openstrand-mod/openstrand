@@ -57,7 +57,7 @@ std::optional<Model> readModel(const discovery::Sampler& s,uint64_t entity){
     if(!s.read(model+game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!q(s,model+game::SkinnedModel::skeletonOf(k),skeleton)||!skeleton)return std::nullopt;
     int32_t joints=0;uint64_t list=0;
     if(!array(s,skeleton+game::Skeleton::JointCount,MaxJoints,joints,list)||!joints)return std::nullopt;
-    for(int32_t j=0;j<joints;++j){uint64_t name=0;if(!q(s,list+0x10*uint64_t(j),name))return std::nullopt;m.joints.push_back(text(s,name));}
+    for(int32_t j=0;j<joints;++j){uint64_t name=0;if(!q(s,list+game::Skeleton::JointBytes*uint64_t(j),name))return std::nullopt;m.joints.push_back(text(s,name));}
     return m;
 }
 const char* routeText(Route r){return r==Route::Own?"its own helper":r==Route::Joint?"the joint":r==Route::Measured?"the joint, measured on this porter":"nowhere";}

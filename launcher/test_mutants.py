@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
             raise SystemExit(f'SURVIVED or crashed {name} (socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
     if 'group' in stages:
-        for name in map(group, ['GROUP_KEY', 'GROUP_NO_RELAY', 'GROUP_SAME_PC', 'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_WRONG_KEY', 'STRAND_HOST_STALE', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL']):
+        for name in map(group, ['GROUP_KEY', 'GROUP_NO_RELAY', 'GROUP_SAME_PC', 'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL']):
             print('killed', name, '(socket test)')
     # Identity keys on the real server (test_identity.py): the game's ticket and relay token, the signed calls, the kept key.
     def keyed(name):

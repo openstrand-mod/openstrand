@@ -76,6 +76,9 @@ regular live regressions, not yet in a tester's game.
 - **"Cannot replace launcher configuration"** when another program (an antivirus, a sync tool) held the file for a
   moment: the launcher waits and tries again, and if it still fails it names the file and the system's reason.
 
+- **Launcher: the note under "Host's cargo in my game" shared its window id with the Quick chat box** on the Group page,
+  so the launcher could find the note where it meant the box. The note has its own id now.
+
 ### Changed
 
 - **The crash notice names the DLLs the game was refused** before it crashed, and how to allow one (`extra-modules.txt`).
