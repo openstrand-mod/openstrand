@@ -48,8 +48,37 @@ struct Reader {
     uint64_t get(int k){uint64_t v=0;for(int j=0;j<k;++j)v|=uint64_t(p[i++])<<(8*j);return v;}
 };
 }
+uint64_t partKey(uint64_t key,unsigned part){
+    if(part==0)return key;
+#ifndef MUTANT_ENEMYPOSE_PART_SAME_KEY
+    uint64_t x=key*0x9E3779B97F4A7C15ull+uint64_t(part)*0xD1B54A32D192ED03ull;
+    x^=x>>29;x*=0xBF58476D1CE4E5B9ull;x^=x>>32;x&=KeyMax;return x?x:1;
+#else
+    return key;
+#endif
+}
+uint32_t partLayout(uint32_t layout,unsigned part){return part==0?layout:layout^(0x9E3779B9u*part);}
+std::optional<Pose> partOf(uint64_t key,uint32_t layout,const std::vector<Quat>& whole,const Vec3f& hips,uint8_t hipsJoint,uint32_t t,unsigned part){
+    if(whole.empty()||whole.size()>JointsMax||part>=partsOf(whole.size())||hipsJoint>=whole.size())return std::nullopt;   // (hipsJoint, a u8, is always within part 0)
+    Pose p;p.key=partKey(key,part);p.layout=partLayout(layout,part);p.t=t;p.hips=hips;
+    const size_t from=size_t(part)*EntryJointsMax,to=std::min(whole.size(),from+EntryJointsMax);
+    p.joints=uint16_t(to-from);p.q.assign(whole.begin()+std::ptrdiff_t(from),whole.begin()+std::ptrdiff_t(to));
+    p.hipsJoint=part==0?hipsJoint:0;
+    if(!valid(p))return std::nullopt;
+    return p;
+}
+bool mergePart(Snapshot& s,unsigned part,const std::vector<Quat>& q,const std::vector<bool>& known){
+#ifndef MUTANT_ENEMYPOSE_PART_AT_ZERO
+    const size_t from=size_t(part)*EntryJointsMax;
+#else
+    const size_t from=0;
+#endif
+    if(s.joints>JointsMax||q.size()!=known.size()||from+q.size()>s.joints||q.size()>EntryJointsMax)return false;
+    for(size_t j=0;j<q.size();++j)if(known[j]&&from+j>0)s.set(unsigned(from+j),q[j]);
+    return true;
+}
 bool valid(const Pose& p){
-    if(p.key==0||p.key>KeyMax||p.joints<1||p.joints>JointsMax||p.q.size()!=p.joints||p.hipsJoint>=p.joints)return false;
+    if(p.key==0||p.key>KeyMax||p.joints<1||p.joints>EntryJointsMax||p.q.size()!=p.joints||p.hipsJoint>=p.joints)return false;
     if(!finite3(p.hips,HipsMax))return false;
     for(const auto& q:p.q)if(!unitQ(q))return false;
     return true;
@@ -96,7 +125,7 @@ size_t entryBytes(unsigned joints,unsigned set){return EntryHead+(joints+7)/8+4*
 std::vector<uint8_t> encodeEntries(const std::vector<Entry>& v){
     std::vector<uint8_t> o;
     for(const Entry& e:v){
-        if(e.key==0||e.key>KeyMax||e.joints<1||e.joints>JointsMax||e.set.size()!=e.joints||e.q.size()!=e.joints||e.hipsJoint>=e.joints||!finite3(e.hips,HipsWire))
+        if(e.key==0||e.key>KeyMax||e.joints<1||e.joints>EntryJointsMax||e.set.size()!=e.joints||e.q.size()!=e.joints||e.hipsJoint>=e.joints||!finite3(e.hips,HipsWire))
             throw std::invalid_argument("enemypose: invalid entry");
         put(o,e.key,7);put(o,e.layout,4);o.push_back(uint8_t(e.joints-1));o.push_back(e.seq);put(o,e.tLow,2);o.push_back(e.full?1:0);
         for(float h:e.hips)put(o,uint16_t(quantHips(h)),2);
@@ -264,7 +293,7 @@ bool Player::has(uint64_t key) const {auto it=k_.find(key);return it!=k_.end()&&
 void Player::forget(uint64_t key){k_.erase(key);}
 void Player::hear(uint64_t from,const std::vector<Entry>& es,uint64_t now){
     for(const Entry& e:es){
-        if(e.key==0||e.key>KeyMax||e.joints<1||e.joints>JointsMax||e.set.size()!=e.joints||e.q.size()!=e.joints||e.hipsJoint>=e.joints)continue;
+        if(e.key==0||e.key>KeyMax||e.joints<1||e.joints>EntryJointsMax||e.set.size()!=e.joints||e.q.size()!=e.joints||e.hipsJoint>=e.joints)continue;
         auto it=k_.find(e.key);
         bool fresh=it==k_.end();
         if(!fresh){
@@ -402,7 +431,7 @@ bool Player::sample(uint64_t key,uint64_t now,std::vector<Quat>& out,Vec3f& hips
 
 // ---- Board
 namespace {
-constexpr size_t WEntity=0,WMeta=2,WWeight=3,WMask=4,WHips=12,WQuat=15;
+constexpr size_t WEntity=0,WMeta=2,WWeight=3,WMask=4,WHips=WMask+JointsMax/32,WQuat=WHips+3;
 uint32_t bits(float f){uint32_t u;std::memcpy(&u,&f,4);return u;}
 float unbits(uint32_t u){float f;std::memcpy(&f,&u,4);return f;}
 constexpr int Retries=4;
@@ -427,7 +456,7 @@ bool Board::publish(uint64_t entity,const Snapshot& in){
     W(WEntity,uint32_t(entity));W(WEntity+1,uint32_t(entity>>32));
     W(WMeta,uint32_t(in.joints)|(uint32_t(in.hipsJoint)<<16));
     W(WWeight,bits(in.weight));
-    for(size_t i=0;i<8;++i){
+    for(size_t i=0;i<JointsMax/32;++i){
         uint32_t m=0;for(int b=0;b<4;++b)m|=uint32_t(in.mask[i*4+b])<<(8*b);
         W(WMask+i,m);
     }
@@ -482,7 +511,7 @@ Board::Find Board::lookup(uint64_t entity,Snapshot& out,uint32_t* have) const {
             uint32_t meta=R(WMeta);
             t.joints=uint16_t(meta&0xffff);t.hipsJoint=uint8_t(meta>>16);
             t.weight=unbits(R(WWeight));
-            for(size_t k=0;k<8;++k){uint32_t m=R(WMask+k);for(int b=0;b<4;++b)t.mask[k*4+b]=uint8_t(m>>(8*b));}
+            for(size_t k=0;k<JointsMax/32;++k){uint32_t m=R(WMask+k);for(int b=0;b<4;++b)t.mask[k*4+b]=uint8_t(m>>(8*b));}
             for(int k=0;k<3;++k)t.hips[k]=unbits(R(WHips+k));
             size_t cnt=std::min<size_t>(t.joints,JointsMax);
             for(size_t j=0;j<cnt;++j)for(int c=0;c<4;++c)t.q[j][c]=unbits(R(WQuat+j*4+c));

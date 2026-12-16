@@ -118,7 +118,7 @@ float Fade::step(bool have,uint64_t now){
     return w_;
 }
 bool toSnapshot(const Pose& p,uint64_t entity,float weight,enemypose::Snapshot& s){
-    if(!entity||p.joints<1||p.joints>enemypose::JointsMax||p.hipsJoint>=p.joints||p.hipsJoint>255||!(weight>=0&&weight<=1)||!hipsOk(p.hips))return false;
+    if(!entity||p.joints<1||p.joints>JointsMax||p.hipsJoint>=p.joints||p.hipsJoint>255||!(weight>=0&&weight<=1)||!hipsOk(p.hips))return false;
     s.entity=entity;s.joints=p.joints;s.hipsJoint=uint8_t(p.hipsJoint);s.weight=weight;s.hips=p.hips;s.mask={};
 #ifndef MUTANT_SKELETON_SNAPSHOT_ROOT
     for(size_t j=1;j<p.joints;++j)if(p.set[j])s.set(unsigned(j),p.q[j]);

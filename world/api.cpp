@@ -629,6 +629,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     // A story cutscene plan (mod/cutfollow.h): the leader's cutscene row, how it started and where he stands; the others' games
     // start the same cutscene. The rules `cutscene_skip` (each: every player has his own cutscenes) and `cutscene_watch` (off) decide. In the
     // area number, area+20000 says the leader's move guard held (a private room); a plan stays valid as before and is passed on as it came.
+    // A fifth number, when there is one, is the scene's transition integer as the leader's game set it (1..1000000): the others set
+    // it before the scene starts (mod/cutfollow.h transitionFact).
     if(kind=="cutplan"){
 #ifndef MUTANT_CUTPLAN_RULE
         if(policy_.cutsceneSkip=="each")return refuse(403,"cutplan-off","cutscenes are each player's own on this server");
@@ -639,9 +641,12 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         const Value& v=d.get("data");
 #ifndef MUTANT_CUTPLAN_DATA
         auto real=[](const Value& x){return (x.isInt()||x.kind()==json::Value::Real)&&std::isfinite(x.real())&&std::fabs(x.real())<=CutPlanMost;};
-        if(key<1||key>=(int64_t(1)<<52)||value<1||value>3||v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed");
-        for(auto& x:v.items())if(!real(x))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed");
+        if(key<1||key>=(int64_t(1)<<52)||value<1||value>3||v.kind()!=json::Value::Array||(v.items().size()!=4&&v.items().size()!=5))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed, and at most a fifth (the transition)");
+        for(auto& x:v.items())if(!real(x))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed, and at most a fifth (the transition)");
         if(!v.items()[0].isInt()||v.items()[0].integer()<-1||v.items()[0].integer()>32000)return refuse(400,"cutplan","the area is a whole number -1..32000");
+#ifndef MUTANT_CUTPLAN_TRANSITION
+        if(v.items().size()==5&&(!v.items()[4].isInt()||v.items()[4].integer()<1||v.items()[4].integer()>1000000))return refuse(400,"cutplan","the transition is a whole number 1..1000000");
+#endif
 #else
         if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutplan","four numbers are needed");
 #endif

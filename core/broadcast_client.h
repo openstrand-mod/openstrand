@@ -163,6 +163,11 @@ public:
     // joinFight: JOIN now and every FightJoinEveryMs until the server answers; false while hosting. leaveFight: JOIN leave.
     bool joinFight(uint64_t owner,uint32_t fight,uint64_t now,bool takeover=false);
     void leaveFight();
+    // yieldFight (the owner): JOIN yield, asking the server to hand this fight to its visitor `to` (an eligible one) and to
+    // keep this player in it as a visitor. False (nothing sent) when not hosting or offline. Asked again by the caller until
+    // the TRANSFER comes; the TRANSFER to `to` then makes this player a joined visitor of the new owner's fight, as a
+    // visitor who was handed along.
+    bool yieldFight(uint64_t to);
     // The owner: its fight's state for the visitors; a joined visitor: his report for the owner. A new version each
     // call; false (nothing sent) in any other role, offline, or for bytes the wire cannot carry.
     bool postFight(const std::vector<uint8_t>&);
@@ -244,7 +249,7 @@ private:
     void transfer(const Transfer&,uint64_t now);
     void delivered(const Post&);
     void visitEnds(FightStatus);
-    bool takeover_=false,takeoverUpdates_=false;bool hosting_=false,visiting_=false,joined_=false,fightsHere_=false;FightInfo host_{};uint64_t keepAt_=0,joinAt_=0;uint8_t visitors_=0;
+    bool takeover_=false,takeoverUpdates_=false;uint64_t yieldTo_=0;bool hosting_=false,visiting_=false,joined_=false,fightsHere_=false;FightInfo host_{};uint64_t keepAt_=0,joinAt_=0;uint8_t visitors_=0;
     uint64_t visitOwner_=0;uint32_t visitFight_=0,postVersion_=0;std::map<uint64_t,uint32_t> deliveredVersion_;
     std::map<uint64_t,std::pair<Offer,uint64_t>> offers_;std::vector<FightNews> fightNews_;
     // Bug marks: when this player's were sent (the last hour), and the ones passed on to him.

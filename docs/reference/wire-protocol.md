@@ -543,8 +543,9 @@ Bodies after the 8-byte header:
   catcher fight, `110..114` story bosses); `u8` max visitors (`1..32`); `u8` handoff flag (`0` or `1`); `u16` radius
   metres (`1..1000`); `reserved[2]`; `i32[3]` place (cm, core axes, within 100 km); `u32` area.
 - `OFFER`: as `FIGHT`, with owner id first and current visitor count (`0..32`) in place of `op`.
-- `JOIN`: `u64` player id; `u64` owner; `u32` fight id; `u8` op (`1` join, `2` leave); `u8` takeover eligibility (`0`
-  or `1`, byte 29); `reserved[2]`.
+- `JOIN`: `u64` player id; `u64` owner; `u32` fight id; `u8` op (`1` join, `2` leave, `3` yield); `u8` takeover eligibility (`0`
+  or `1`, byte 29); `reserved[2]`. Yield is the owner's: `owner` names one of its eligible visitors, the fight id is the
+  owner's own, and the server hands the fight to that visitor as below, keeping the old owner in it as a visitor.
 - `STATUS`: `u64` owner; `u32` fight id; `u8` status (`1` Open, `2` Joined, `3` Full, `4` NoFight, `5` Far, `6` Busy,
   `7` Closed, `8` Gone, `9` Released, `10` Left, `11` Off); `u8` current visitor count; `reserved[2]`.
 - `POST`: `u64` player id; `u64` owner (the owner themselves for their state, the fight's owner for a visitor's report);
@@ -591,6 +592,12 @@ and acknowledge transfers.
 | 56 | 2 | `u16` snapshot size (`0..1076`) |
 | 58 | 2 | Reserved zero |
 | 60 | snapshot size | Committed fight snapshot (at most 1,076 bytes) |
+
+An owner may also hand its fight over while staying (`JOIN` yield): the server checks that the named player is a visitor
+of that fight, eligible and in reach, and that the owner's latest post is a hand-off snapshot, then transfers exactly as
+above with that visitor as the successor and the old owner added to the new fight's visitors. The old owner's client
+takes the `TRANSFER` naming the visitor it asked for as a visit of the new owner's fight (joined, `JOIN` sent). A
+refused yield is dropped and counted (`yieldsRefused`); an older server drops op `3` as out of range.
 
 The client accepts `TRANSFER` only if it matches its current owner/visitor role and previous owner/fight, resets
 delivery versions, and switches to the single successor (duplicates are ignored). The mod imports the committed
@@ -677,7 +684,8 @@ Numbers `106..107` sit above the contiguous range (`typeKnown`; `TypeLast` stays
 - `STEER` body after the 8-byte header: `u64` player id; `u32` sequence; `u8 g` groups (`1..4`); `u8 p` poses
   (`0..12`); `reserved[2]`; `g` x (`i32` cell x, `i32` cell y, `u16` the sender's flat distance to the cell centre in
   decimetres, `u8` poses in group, `reserved`); then the poses group by group, `p` x 22 bytes as `ENEMIES` (`u56` key
-  `1..2^52-1`, `i32[3]` cm game axes within 100 km, `i16` heading `pi / 32767`, `u8` flags `0..15`).
+  `1..2^52-1`, `i32[3]` cm game axes within 100 km, `i16` heading `pi / 32767`, `u8` flags `0..15`: 1 alive, 2 attacking
+  (`mod/enemyattack.h`: the authority's copy attacks, no other game takes it meanwhile), 4 holds a porter).
 - `STEERED`: the same layout with server-verified `source` in place of player id.
 
 Cells must appear in strictly increasing `(x, y)` order within +/-100 km (`cell = floor(x / 128), floor(y / 128)` on

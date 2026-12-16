@@ -537,6 +537,13 @@ namespace mod_runtime {
         std::set<uint64_t> r;for(const auto& o:othersShown)r.insert(o.id);
         if(crowd)for(const auto& [id,name]:crowd->client().nearby())r.insert(id);
         return r;}
+    uint8_t Runtime::memberAttacking(uint64_t key,uint64_t now){
+        const auto it=animState->animMine.find(key);
+        const bool a=it!=animState->animMine.end()&&it->second.attack.locked(now);
+        bool& was=memberAttackTold[key];
+        if(a!=was){was=a;if(a)++memberAttacks;
+            noteLimited("enemyattack-"+std::to_string(key),5000,"ENEMYATTACK "+mod::bosstrap::hexText(key)+(a?": attacks, it stays in this game":": the attack is over")+" ("+std::to_string(memberAttacks)+" attacks)\n");}
+        return a?mod::trapsteer::Attacking:0;}
     bool Runtime::hitFromAuthority(uint64_t from,uint64_t key,uint64_t now){
         return from!=0&&(trapAuth.of(key)==from||trapAuth.justLeft(key,from,now,5000));}
     void Runtime::authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
@@ -550,7 +557,7 @@ namespace mod_runtime {
                 continue;}
             const uint64_t was=trapAuth.of(k);
             if(mod::trapsteer::isBtKey(k))wbtAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);   // a pinned grab keeps its victim's game
-            else trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);
+            else trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now,(p.flags&mod::trapsteer::Attacking)!=0);   // its attack ends there (enemyattack.h)
             steer->trapMirror.member(k,trapAuth.of(k));
             if(trapAuth.of(k)!=was){
                 if(mod::trapsteer::isBtKey(k))note(("AUTHORITY world gazer "+mod::bosstrap::hexText(k)+": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());
@@ -659,7 +666,7 @@ namespace mod_runtime {
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
                         +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+authorityScores(*mk,sams,now)+")\n").c_str());
                     steer->trapMirror.member(*mk,trapAuth.of(*mk));
-                    if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);}
+                    if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive|memberAttacking(*mk,now);mine.push_back(m);}
                     continue;}
                 if(!places[i].second)continue;
                 if(owned){ts::Member m;m.key=*mk;m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);continue;}
@@ -1177,16 +1184,21 @@ namespace mod_runtime {
             const auto& x=names[size_t(j)];
             if(x.rfind("MTP_",0)==0)shape.importance[size_t(j)]=2;           // a mount point: no mesh
             else if(x.find("_H_")!=std::string::npos)shape.importance[size_t(j)]=1;   // a finger: when there is room
-            if(x.find("Hips")!=std::string::npos&&!shape.hips)shape.hips=uint8_t(j);}
+            if(x.find("Hips")!=std::string::npos&&!shape.hips&&j<256)shape.hips=uint8_t(j);}
         if(!shape.hips)shape.hips=1;
         shape.layout=mod::enemyanim::layoutHash(names);shape.joints=uint16_t(n);
-        animState->poseEnc.setImportance(shape.layout,shape.importance);
+        // Beyond one entry (the story catcher's 342 joints) the skeleton goes as parts, each its own member of the stream.
+        for(unsigned i=0;i<shape.parts();++i){const size_t from=size_t(i)*mod::enemypose::EntryJointsMax,to=std::min(size_t(n),from+mod::enemypose::EntryJointsMax);
+            animState->poseEnc.setImportance(mod::enemypose::partLayout(shape.layout,i),std::vector<uint8_t>(shape.importance.begin()+std::ptrdiff_t(from),shape.importance.begin()+std::ptrdiff_t(to)));}
         return &shape;}
+    void Runtime::posePartsOf(uint64_t key,const PoseShape& shape){for(unsigned i=1;i<shape.parts();++i)animState->posePartBase[mod::enemypose::partKey(key,i)]=key;}
+    uint64_t Runtime::poseBaseOf(uint64_t key) const{const auto b=animState->posePartBase.find(key);return b==animState->posePartBase.end()?key:b->second;}
     void Runtime::poseHear(uint64_t from,const std::vector<uint8_t>& bytes,uint64_t now){
         auto v=mod::enemypose::decodeEntries(bytes.data(),bytes.size());
         if(!v){++animState->poseRefused;return;}
         std::vector<mod::enemypose::Entry> mine;
-        for(auto& e:*v){if(trapAuth.of(e.key)!=from){++animState->poseRefused;continue;}animState->poseHeardLayout[e.key]=e.layout;mine.push_back(std::move(e));}
+        for(auto& e:*v){const uint64_t base=poseBaseOf(e.key);const auto c=catcherPoseFrom(base,from);   // a part is its member's
+            if(c?!*c:trapAuth.of(base)!=from){++animState->poseRefused;continue;}animState->poseHeardLayout[e.key]=e.layout;mine.push_back(std::move(e));}
         animState->poseHeardN+=mine.size();if(!mine.empty())animState->posePlay.hear(from,mine,now);}
     // Member -> entity of the copies the pose stream concerns: this game's awake ones (said) or its puppets (written), the MULEs' and
     // the world gazers'.
@@ -1194,7 +1206,12 @@ namespace mod_runtime {
         std::map<uint64_t,uint64_t> v;
         if(mine){for(const auto& [k,m]:animState->animMine)if(m.b.entity)v[k]=m.b.entity;v.insert(wbt->wbtMineEntity.begin(),wbt->wbtMineEntity.end());}
         else{for(const auto& [k,p]:animState->animPuppets)if(p.entity)v[k]=p.entity;v.insert(wbt->wbtPuppetEntity.begin(),wbt->wbtPuppetEntity.end());}
+        // The shared catchers' (one catcher entity): the owner's said, a visitor's asleep copies shown.
+        for(const auto* c:{&catcherPosesFights,&catcherPosesStory}){const auto& m=mine?c->mine:c->puppets;v.insert(m.begin(),m.end());}
         return v;}
+    std::optional<bool> Runtime::catcherPoseFrom(uint64_t key,uint64_t from) const{
+        for(const auto* c:{&catcherPosesFights,&catcherPosesStory}){const auto a=c->authority.find(key);if(a!=c->authority.end())return a->second==from;}
+        return std::nullopt;}
     void Runtime::poseSay(mod::enemyact::Payload& pl,uint64_t now){
         if(!animState->poseOn)return;
         const auto mines=poseEntities(true);if(mines.empty())return;
@@ -1203,10 +1220,12 @@ namespace mod_runtime {
             uint64_t md=0,b=0;int32_t k=0;
             if(!sampler->read(entity+mod::game::Entity::Model,&md,8)||!sampler->read(md+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!sampler->read(md+mod::game::SkinnedModel::jointsOf(k),&b,8)||!b)continue;
             rec.resize(size_t(shape->joints)*12);if(!sampler->read(b,rec.data(),rec.size()*4))continue;
-            mod::enemypose::Pose p;p.key=mk;p.layout=shape->layout;p.joints=shape->joints;p.hipsJoint=shape->hips;p.t=uint32_t(now);p.q.resize(shape->joints);
-            for(size_t j=0;j<p.q.size();++j)std::memcpy(p.q[j].data(),&rec[12*j],16);
-            std::memcpy(p.hips.data(),&rec[12*size_t(shape->hips)+4],12);
-            animState->poseEnc.offer(p,now);animState->poseEncKeys.insert(mk);}
+            std::vector<mod::enemypose::Quat> whole(shape->joints);mod::enemypose::Vec3f hips{};
+            for(size_t j=0;j<whole.size();++j)std::memcpy(whole[j].data(),&rec[12*j],16);
+            std::memcpy(hips.data(),&rec[12*size_t(shape->hips)+4],12);
+            posePartsOf(mk,*shape);
+            for(unsigned part=0;part<shape->parts();++part)if(auto p=mod::enemypose::partOf(mk,shape->layout,whole,hips,shape->hips,uint32_t(now),part)){
+                animState->poseEnc.offer(*p,now);animState->poseEncKeys.insert(p->key);}}
         size_t n=0;pl.poses=animState->poseEnc.build(mod::enemyact::poseRoom(pl),now,&n);
         if(!pl.poses.empty()){++animState->poseSaid;animState->poseEntriesSaid+=n;}}
     bool Runtime::restoreHooks(std::string& why){
@@ -1233,6 +1252,7 @@ namespace mod_runtime {
         if(const auto p=animState->animPuppets.find(key);p!=animState->animPuppets.end())return p->second.actor;
         if(const auto m=animState->animMine.find(key);m!=animState->animMine.end())return m->second.b.actor;
         if(const auto w=wbt->wbtInfo.find(key);w!=wbt->wbtInfo.end())return w->second.actor;
+        for(const auto* c:{&catcherPosesFights,&catcherPosesStory})if(const auto a=c->actors.find(key);a!=c->actors.end())return a->second;
         return 0;}
     void Runtime::poseLetGo(const mod::posehook::Attachment& a,uint64_t now){
         poseBoard().clear(a.entity);
@@ -1250,10 +1270,12 @@ namespace mod_runtime {
     // What the pose maps hold is the current members' only: a member that is gone (killed, released, another world) leaves no
     // encoder state to spend the payload on, no heard pose and no layout.
     void Runtime::poseForget(const std::map<uint64_t,uint64_t>& mines,const std::map<uint64_t,uint64_t>& puppets){
-        for(auto it=animState->poseHeardLayout.begin();it!=animState->poseHeardLayout.end();){if(puppets.count(it->first)||mines.count(it->first))++it;else{animState->posePlay.forget(it->first);it=animState->poseHeardLayout.erase(it);}}
+        auto current=[&](uint64_t k){const uint64_t b=poseBaseOf(k);return puppets.count(b)||mines.count(b);};   // a part lives with its member
+        for(auto it=animState->poseHeardLayout.begin();it!=animState->poseHeardLayout.end();){if(current(it->first))++it;else{animState->posePlay.forget(it->first);it=animState->poseHeardLayout.erase(it);}}
         std::vector<uint64_t> stale;
-        for(const auto& k:animState->poseEncKeys)if(!mines.count(k))stale.push_back(k);
-        for(uint64_t k:stale){animState->poseEnc.forget(k);animState->poseEncKeys.erase(k);}}
+        for(const auto& k:animState->poseEncKeys)if(!mines.count(poseBaseOf(k)))stale.push_back(k);
+        for(uint64_t k:stale){animState->poseEnc.forget(k);animState->poseEncKeys.erase(k);}
+        for(auto it=animState->posePartBase.begin();it!=animState->posePartBase.end();)if(puppets.count(it->second)||mines.count(it->second))++it;else it=animState->posePartBase.erase(it);}
     void Runtime::poseTick(uint64_t now){
         const auto puppets=poseEntities(false),mines=poseEntities(true);
         for(auto it=animState->poseAttached.begin();it!=animState->poseAttached.end();){auto p=puppets.find(it->first);
@@ -1265,10 +1287,16 @@ namespace mod_runtime {
         if(!animState->poseOn)return;
         if(!animState->poseTold)mod::posehook::callback(&poseApply);
         for(const auto& [mk,entity]:puppets){if(!entity)continue;
+            // An entity whose actor is not known could not be proven when its handlers are given back: it would be taken for
+            // gone, its originals forgotten while the engine still calls the wraps (posehook::detach), and its pose would stop.
+            const uint64_t actor=poseActorOf(mk);
+            if(!mod::posehook::provable(entity,actor,actor?mod::actorlayout::actorEntity(*sampler,actor):0)){const std::string why="its actor does not prove the entity";
+                if(why!=animState->poseWhy){animState->poseWhy=why;note(("ENEMYPOSE stream: a puppet's pose is left to its records: "+why+"\n").c_str());}continue;}
+            if(const auto* shape=poseShape(entity))posePartsOf(mk,*shape);   // its parts' entries are taken as its own
             std::string why;const size_t n=mod::posehook::attach(sampler->base,entity,why);   // each tick: handlers come and go
             if(n){if(!animState->poseTold){animState->poseTold=true;note(("ENEMYPOSE stream: "+std::to_string(n)+" pose handler(s) of a puppet wrapped\n").c_str());}
                 auto& at=animState->poseAttached[mk];
-                if(at.entity!=entity){at=mod::posehook::Attachment{};at.entity=entity;at.actor=poseActorOf(mk);uint64_t vt=0;if(sampler->read(entity,&vt,8))at.vtable=vt;}}
+                if(at.entity!=entity){at=mod::posehook::Attachment{};at.entity=entity;at.actor=actor;uint64_t vt=0;if(sampler->read(entity,&vt,8))at.vtable=vt;}}
             else if(why!=animState->poseWhy&&why!="Windows only"){animState->poseWhy=why;note(("ENEMYPOSE stream: a puppet's pose is left to its records: "+why+"\n").c_str());}}}
     void Runtime::poseFrame(uint64_t now){
         if(animState->poseAttached.empty())return;
@@ -1286,12 +1314,21 @@ namespace mod_runtime {
          for(size_t i=mod::enemypose::BoardSlots;i<order.size();++i)poseBoard().clear(animState->poseAttached[order[i].second].entity);
          if(order.size()>mod::enemypose::BoardSlots)order.resize(mod::enemypose::BoardSlots);}
         for(const auto& [dist,mk]:order){const uint64_t e=animState->poseAttached[mk].entity;(void)dist;
-            const auto* shape=poseShape(e);auto l=animState->poseHeardLayout.find(mk);
-            if(!shape||l==animState->poseHeardLayout.end()||l->second!=shape->layout||!animState->posePlay.sample(mk,now,q,hips,weight,&known,&hipsJoint)||q.size()!=shape->joints||weight<=0){
-                if(shape&&l!=animState->poseHeardLayout.end()&&l->second!=shape->layout)++animState->poseMismatch;
-                poseBoard().clear(e);continue;}
-            static mod::enemypose::Snapshot s;s.entity=e;s.joints=shape->joints;s.hipsJoint=hipsJoint;s.weight=weight;s.hips=hips;s.mask={};
-            for(size_t j=1;j<q.size();++j)if(known[j])s.set(unsigned(j),q[j]);
+            // Each part of the skeleton as heard (one for most): part 0 carries the hips and must be there; a later part not
+            // heard yet leaves its joints to the local animation. The weight is the least of the parts' (they fade in together).
+            const auto* shape=poseShape(e);
+            static mod::enemypose::Snapshot s;bool ok=shape!=nullptr;float w=1;
+            if(ok){s=mod::enemypose::Snapshot{};s.entity=e;s.joints=shape->joints;}
+            for(unsigned part=0;ok&&part<shape->parts();++part){const uint64_t key=mod::enemypose::partKey(mk,part);
+                const size_t size=std::min<size_t>(shape->joints-size_t(part)*mod::enemypose::EntryJointsMax,mod::enemypose::EntryJointsMax);
+                const auto l=animState->poseHeardLayout.find(key);
+                const bool layoutOk=l!=animState->poseHeardLayout.end()&&l->second==mod::enemypose::partLayout(shape->layout,part);
+                if(l!=animState->poseHeardLayout.end()&&!layoutOk)++animState->poseMismatch;
+                const bool got=layoutOk&&animState->posePlay.sample(key,now,q,hips,weight,&known,&hipsJoint)&&q.size()==size&&weight>0&&mod::enemypose::mergePart(s,part,q,known);
+                if(!got){if(part==0)ok=false;continue;}
+                w=std::min(w,weight);if(part==0){s.hips=hips;s.hipsJoint=hipsJoint;}}
+            if(!ok){poseBoard().clear(e);continue;}
+            s.weight=w;
             if(poseBoard().publish(e,s))++animState->poseShownN;}}
     // ---- Other players' skeletons (skeleton.h) ---------------------------------------------------------------------------------
     namespace {
@@ -1790,7 +1827,8 @@ namespace mod_runtime {
     }
     void Runtime::tickEnemyAnim(uint64_t now){
         namespace ea=mod::enemyanim;namespace bc=ds::broadcast;namespace sp=mod::spawners;
-        if(!crowd||!sampler||(!regState->spawnRegReady&&!config.groupEnemyAuthority)){animDrop();animState->animWorld=0;animState->animTickedAt=0;return;}
+        // (a shared catcher's skeleton rides the same stream: on with group_boss_mirror whatever the enemies' settings)
+        if(!crowd||!sampler||(!regState->spawnRegReady&&!config.groupEnemyAuthority&&catcherPosesFights.empty()&&catcherPosesStory.empty())){animDrop();animState->animWorld=0;animState->animTickedAt=0;return;}
         auto& client=crowd->client();
         // What was heard: a member's sample is taken from its authority only.
         hitOwnership(now);   // before any hit of the payloads below is judged
@@ -1970,10 +2008,18 @@ namespace mod_runtime {
             block.resize(size_t(n)*48);if(!sampler->read(slots,block.data(),block.size()))return false;
             raw.resize(n);for(uint32_t i=0;i<n;++i){raw[i].kind=ea::Kind(block[48*size_t(i)+0xd]);std::memcpy(raw[i].raw.data(),block.data()+48*size_t(i)+0x20,16);}
             return true;};
-        for(auto& [mk,m]:animState->animMine)if(readRaw(m.b)){for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i].raw={};m.gather.add(raw);}
+        for(auto& [mk,m]:animState->animMine)if(readRaw(m.b)){
+            // Its attack (enemyattack.h): a Combat pulse this frame (the records found once per manager).
+            if(m.attackManager!=m.b.manager){m.attackManager=m.b.manager;uint64_t slots=0;std::vector<std::string> names(raw.size());
+                if(sampler->read(m.b.manager+0x58,&slots,8))for(size_t i=0;i<raw.size();++i){uint64_t p=0;char t[48]{};if(sampler->read(slots+48*i,&p,8)&&p&&sampler->read(p,t,sizeof t-1))names[i]=t;}
+                m.attackAt=mod::enemyattack::attackRecords(names,mod::enemyattack::Set::Human);}
+            {bool a=false;for(size_t i:m.attackAt)if(i<raw.size()){const auto& r=raw[i];
+                if(r.kind==ea::Kind(0)&&r.raw[0])a=true;else if(r.kind==ea::Kind(1)){float f;std::memcpy(&f,r.raw.data(),4);if(std::isfinite(f)&&f!=0)a=true;}}
+             m.attack.see(a,now);}
+            for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i].raw={};m.gather.add(raw);}
         // The authority's shots this frame (the weapon update counts them, 0x2940a60) and the aim they flew at.
         for(auto& [mk,m]:animState->animMine)if(const uint64_t W=weaponState(m.b.weapon)){int32_t n=0;
-            if(sampler->read(W+0x45c,&n,4)&&n>0&&n<64){m.shots+=uint32_t(n);uint32_t f=0;
+            if(sampler->read(W+0x45c,&n,4)&&n>0&&n<64){m.shots+=uint32_t(n);uint32_t f=0;m.attack.see(true,now);   // a shot is an attack (enemyattack.h)
                 m.shotAimed=sampler->read(W+0x450,&f,4)&&(f&0x40)&&sampler->read(W+0x390,m.shotAim.data(),16);}}
         poseFrame(now);
         if(animState->animPuppets.empty())return;

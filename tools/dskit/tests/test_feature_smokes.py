@@ -1551,7 +1551,7 @@ class GroupBatch(unittest.TestCase):
                                   cleanup=lambda *a: None, no_faults=lambda slot, launches: True)
         scope = dict(live=live, runtime=runtime, mods=[], originals=[], ds=ds, log=lambda slot: logs[slot], report={},
             since=lambda slot: logs[slot], parallel=lambda actions: [a() for a in actions], WAITUI=True,
-            re=re, time=SimpleNamespace(sleep=lambda _: None, monotonic=lambda: 0.), until=lambda pred, *a: pred(), WAIT=0, WALK_MS=1,
+            re=re, time=SimpleNamespace(sleep=lambda _: None, monotonic=lambda: 0.), until=lambda pred, *a: pred(), WAIT=0, WATCH_S=0, WALK_MS=1,
             PROBE=probe, SPAWNPROBE=spawnprobe, SPAWNPROBE_PATHS=True, SPAWNFAR=spawnfar, SPAWNFAR_AT='1145,295,165', SPAWNFAR_GROUND_Z=149.0, SPAWNFAR_FORCE=False, SPAWNFAR_DATA=spawnfar_data, SPAWNFAR_SCENE=spawnfar_data, MISSIONCHECK=missioncheck, WARRIORS=False, WARWORLD=False, WARWORLD_LOAD=False,
             ARENAKEEP=arenakeep, ARENAKEEP_WAIT=1, ARENAKEEP_ROUTE=arena_route, GAMEOVER_DOWNS={}, LOAD_ROW=1, ARENAKEEP_FORCE=arena_force,
             ROOMEXIT=arena_route == 'roomexit', STORYLOAD=False, ROOMEXIT_SETTLE=[], ROOMEXIT_WAIT=1, ROOMEXIT_TRIES=3, ROOMEXIT_OBSERVE=60, ROOMEXIT_AHEAD_M=40.0,

@@ -933,7 +933,10 @@ namespace mod_runtime {
     }
     bool Runtime::fightVisiting() const {return fights&&(fights->role()==mod::fights::Role::Visitor||fights->shown());}
     void Runtime::tickFights(uint64_t now){
-        if(auto* g=bossGlueGet())g->finishTick(now);
+        if(auto* g=bossGlueGet()){g->finishTick(now);   // the owner's catchers' attacks, every tick (enemyattack.h)
+            std::vector<uint64_t> fightMine;for(const auto& [k,e]:catcherPosesFights.mine)fightMine.push_back(e);
+            const std::optional<std::array<double,3>> sam=cache.available&&!cache.gated?std::optional<std::array<double,3>>{{cache.local.position[0],cache.local.position[2],cache.local.position[1]}}:std::nullopt;   // the game's axes
+            g->attackTick(now,fightMine,sam);}
         if(storyBoss&&storyBoss->role()!=mod::storyboss::Role::None)return;   // story boss owns the fight channel right now
 #ifndef MOD_MUTANT_FIGHT_SETTINGS
         if(!crowd||!sampler||!(config.hostFights||config.joinFights))return;
@@ -956,32 +959,56 @@ namespace mod_runtime {
             catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());health.refuse("host_fights","fights cannot be shared here (the game's fight calls differ)",mod::nowMs());}return;}
             // A shown copy sent back: the catcher command 1, and the cleared sphere it adds taken out again by the
             // keep-clear window of catcherat_end 101 (tickSpawners), so the visitor's world keeps no cleared area.
+            // One catcher entity (fights.h): the shown copy's catchers are woken before the mod ends the copy.
+            api.unfollow=[this](const char* why){if(auto* g=bossGlueGet())g->fightUnfollow(why);};
             api.sendBack=[this,command=api.command]{
                 auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
                 command(1);spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());
                 note(("SPAWN the fight shown for a visit is sent back (catcher command 1); new cleared spheres are taken out for "+std::to_string(mod::spawners::KeepClearMs/1000)+" s\n").c_str());};
 #endif
-            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;s.finish=config.groupBossFinish;
+            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.finish=config.groupBossFinish;s.copies=config.groupBossMirror;
+            s.handoff=config.fightHandoff||config.groupBossMirror;   // one catcher: it runs in the game of the Sam it engages (fights.h)
 #ifdef MOD_MUTANT_FIGHT_SETTINGS
             s.host=s.join=true;
 #endif
             fights=std::make_unique<mod::fights::Fights>(s,std::move(api),[this](const std::string& row){note(row.c_str());});
             note((std::string("FIGHT ready:")+(s.host?" hosts fights":"")+(s.join?" joins fights":"")+"\n").c_str());}
-        if(now<fightsReadAt+200)return;
+        if(now<fightsReadAt+200){
+#ifndef MOD_FAKE_NETWORK
+            // The copies follow every tick (the owner's place led by its velocity), on the last look's catchers.
+            if(!fightCatchersSeen.empty())if(auto* g=bossGlueGet())g->fightCopies(fightCatchersSeen,fights->follow(),now);
+#endif
+            return;}
         fightsReadAt=now;
         std::array<double,3> at{cache.local.position[0],cache.local.position[1],cache.local.position[2]};bool available=cache.available&&!cache.gated;
 #ifdef MOD_FAKE_NETWORK
         auto l=fakeBts.local(at,available);l.area=gameArea;
 #else
         mod::fights::Local l;l.fights=mod::bts::readFights(*sampler,sampler->base);l.at=at;l.area=gameArea;l.available=available;l.dead=vitalsSeen.dead;l.caught=vitalsSeen.caught;
-        {auto u=mod::ui::read(*sampler,sampler->base,cache.available);l.boss=(u.flagsKnown&&(u.flags&(uint64_t(1)<<15)))||replayRunning;}   // BossBattle (ui.h), or a boss replay (fact 12)
+        {auto u=mod::ui::read(*sampler,sampler->base,cache.available);l.boss=(u.flagsKnown&&(u.flags&(uint64_t(1)<<15)))||replayRunning;
+         if(u.flagsKnown&&(u.flags&(uint64_t(1)<<17)))l.caught=true;}   // Annihilation: a catcher's grab (the vitals' caught stays 0 through it)   // BossBattle (ui.h), or a boss replay (fact 12)
+        if(auto* g=bossGlueGet())l.attacking=g->fightAttacking(now);
         if(l.fights.active>0)l.catchers=mod::bts::readCatchers(*sampler,sampler->base);
         if(fights->role()!=mod::fights::Role::None)l.gazers=censusNow().gazers(*sampler);
+        // One catcher entity: the owner's catchers' places go with its states (fights.h).
+        if(fights->role()==mod::fights::Role::Owner&&config.groupBossMirror&&!l.catchers.empty())if(auto* g=bossGlueGet())l.places=g->fightPlaces(l.catchers);
 #endif
 #ifndef MOD_MUTANT_ARENA_TRAP_OFFERED
         if(arenaAnyFight())l.boss=true;   // a titan or whale trap's fight: never offered, never a visit (jobrunner.h)
 #endif
         fights->tick(l,crowd->client(),now);
+#ifndef MOD_FAKE_NETWORK
+        // A visitor's shown copy: its catchers asleep at the owner's (nothing followed: what was put to sleep is woken).
+        if(auto* g=bossGlueGet())g->fightCopies(l.catchers,fights->follow(),now);
+        fightCatchersSeen=fights->follow()?l.catchers:std::vector<mod::bts::Catcher>{};
+        // The catcher's skeleton: the owner says its catchers' poses (those placed at this look), a visitor's asleep copies show them.
+        catcherPosesFights={};
+        if(auto* g=bossGlueGet();g&&config.groupBossMirror){
+            const uint64_t owner=fights->owner();
+            if(fights->role()==mod::fights::Role::Owner&&!l.places.empty())for(const auto& k:g->fightPoseMine())catcherPosesFights.mine[mod::catchercopy::poseKey(owner,k.catcherKey)]=k.entity;
+            else if(fights->role()==mod::fights::Role::Visitor&&fights->follow())for(const auto& k:g->fightPoseCopies()){
+                const uint64_t key=mod::catchercopy::poseKey(owner,k.catcherKey);catcherPosesFights.puppets[key]=k.entity;catcherPosesFights.authority[key]=owner;catcherPosesFights.actors[key]=k.actor;}}
+#endif
     }
     mod::bossmirror::Glue* Runtime::bossGlueGet(){
 #ifdef MOD_FAKE_NETWORK
@@ -1031,12 +1058,23 @@ namespace mod_runtime {
         mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
         humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
         auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays,humans);
+        l.caught=vitalsSeen.caught||(u.flagsKnown&&(u.flags&(uint64_t(1)<<17)));   // Annihilation: a catcher's grab
+        if(auto* g=bossGlueGet())l.attacking=g->storyAttacking(now);
 #endif
         const auto refusedBefore=storyBoss->counters().refusedUnknown;
 #ifndef MOD_FAKE_NETWORK
         if(auto* g=bossGlueGet())g->tick(l,*storyBoss,now,cache.gated);   // the owner's frame in l; a visitor's copy; hits captured since
 #endif
         storyBoss->tick(l,crowd->client(),now);
+#ifndef MOD_FAKE_NETWORK
+        if(auto* g=bossGlueGet())g->storyBodies(storyBoss->role()==mod::storyboss::Role::Owner,l.kind,l.parts);   // the bodies its attacks are read from (enemyattack.h)
+        // The story catcher's skeleton: the owner says its pose, a visitor's asleep copy shows it.
+        catcherPosesStory={};
+        if(auto* g=bossGlueGet();g&&config.groupBossMirror){
+            const uint64_t owner=storyBoss->owner(),key=mod::catchercopy::poseKey(owner,mod::catchercopy::StoryCatcherKey);
+            if(storyBoss->role()==mod::storyboss::Role::Owner&&g->storyPoseMine())catcherPosesStory.mine[key]=g->storyPoseMine();
+            else if(storyBoss->role()==mod::storyboss::Role::Visitor&&owner&&g->storyPoseCopy()){catcherPosesStory.puppets[key]=g->storyPoseCopy();catcherPosesStory.authority[key]=owner;catcherPosesStory.actors[key]=g->storyPoseCopyActor();}}
+#endif
 #ifndef MOD_FAKE_NETWORK
         if(auto* g=bossGlueGet())g->syncScale(l,*storyBoss,now);   // refresh A4 applier scale after new reports/role changes, before OnMsgEntityUpdate
 #endif
@@ -1058,7 +1096,7 @@ namespace mod_runtime {
         if(fights)fights->onCatchEdge(e);
         if(storyBoss)storyBoss->onCatchEdge(e);
         // Wake consumers to read the updated fight state on this/next tick rather than waiting for poll intervals.
-        fightsReadAt=0;storyBossReadAt=0;jobFightAt=0;
+        fightsReadAt=0;fightCatchersSeen.clear();catcherPosesFights={};catcherPosesStory={};storyBossReadAt=0;jobFightAt=0;
     }
     void Runtime::resetCatchConsumers(){
         catchFeedState->outcomes.reset();

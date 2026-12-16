@@ -78,7 +78,7 @@ Answer parse(const std::string& text){
                 auto numbers=[&](const char* k,std::vector<double>& out){for(auto& x:e.get(k).items()){const double n=x.real(std::nan(""));if(!std::isfinite(n))fine=false;else out.push_back(n);}};
                 numbers("place",v.place);numbers("data",v.data);
                 v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();
-                if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="finishask"?unsigned(world::storycases::AskUnitsMax):v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan"?4u:3u)||((v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan")&&v.data.size()!=4)||(v.kind=="step"&&!v.data.empty()))continue;}   // cutplan: cutfollow.h; step: missionsteps.h
+                if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="finishask"?unsigned(world::storycases::AskUnitsMax):v.kind=="cutplan"?5u:v.kind=="cutscene"||v.kind=="timer"?4u:3u)||((v.kind=="cutscene"||v.kind=="timer")&&v.data.size()!=4)||(v.kind=="cutplan"&&v.data.size()!=4&&v.data.size()!=5)||(v.kind=="step"&&!v.data.empty()))continue;}   // cutplan: cutfollow.h (a fifth number: the transition integer); step: missionsteps.h
             if(v.kind=="caseready"&&(v.key<1||uint64_t(v.key)>0xffffffffull||v.value<0||v.value>2||!v.place.empty()||!v.data.empty()))continue;
             if(v.kind=="caseready"){   // the order text the announcing mod reported (mod/ordernames.h); optional
                 const auto& n=e.get("number");

@@ -709,6 +709,15 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   cutscene also sets). A Sam says it in the ACT container too (section 6, one byte) when their game knows better than their
   flags (loading, the lab override) and for 1.5 s after it stops differing; a game hears it for 3 s. Each hand-over
   line logs the threat of every Sam (`player P threat T [unable]`).
+- **An attack begun ends in its game** (`mod/enemyattack.h`): the authority's copy is read every frame, and its
+  `Combat` record, set for one frame as an attack starts (a MULE's jog attack or swing, a soldier's or a Demens's burst),
+  or a shot of its weapon, holds the member 2.5 s; the authority says it in its STEER poses (the `Attacking` flag) and
+  a game that hears it takes the member neither for being nearer nor for a hit until the authority says the attack is
+  over, or 1 s passes with no word (a Sam that cannot be fought, a silent authority, a pin and a first claim still take
+  it). The hold is at most 8 s in a row, then open 3 s whatever is seen: a Demens fires every 0.9 s, and one that never
+  stops would otherwise stay with a Sam 40 m off while another stands beside it (live 2026-12-15). `ENEMYATTACK` lines
+  log it. Live (mulesam engage and switch, no godmode): a MULE's two attacks and a soldier's held, the hand-overs fell
+  between them.
 - **Agreement:** every game computes the same rule, but only the game whose Sam wins claims the member: the epoch one
   up, carried in bits 40 to 47 of its STEER poses' keys. A game takes a member's poses from its authority only; a later
   epoch, or the same epoch from a lower player id, is the authority from then on. An authority not heard for 3 s is

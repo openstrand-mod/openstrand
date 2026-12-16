@@ -646,6 +646,7 @@ const codepins::Table& pins(){
         codepins::Table x=cutfollow::pins();
         x.push_back({"FactDatabase int get",IntGet,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x18,0x48,0x8b,0xf9,0x48,0x8b,0xcb,0x49,0x8b,0xf0,0x48,0x8b,0xea,0xff,0x15,-1,-1,-1,-1,0x84,0xc0,0x75,0x09,0x48,0x8b,0xcb}});
         x.push_back({"FactDatabase int set",IntSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40,0x48,0x8d,0x59,0x18,0x44,0x89,0x4c,0x24,0x38,0x48,0x8b,0xe9,0xc6,0x44,0x24,0x30,0x00}});
+        x.push_back({"IntegerFact constructor",IntFactCtor,{0x48,0x85,0xd2,0x74,0x37,0x48,0xc7,0x42,0x08,0,0,0,0,0x48,0x8d,0x05,0x1c,0xb0,0xa6,0x02,0xc7,0x42,0x10,0,0,0,0,0x33,0xc9,0x48,0xc7,0x42,0x14,0,0,0,0,0x48,0x89,0x42,0x20,0x48,0x8d,0x05,0x30,0x1b,0x0c,0x02,0x48,0x89,0x02,0x66,0xc7,0x42,0x28,0x00,0x01,0x89,0x4a,0x30,0xc3}});
         x.push_back({"BooleanFact constructor",BoolFactCtor,{0x48,0x85,0xd2,0x74,0x36,0x48,0xc7,0x42,0x08,0,0,0,0,0x48,0x8d,0x05,0xdc,0xa2,0xa6,0x02,0xc7,0x42,0x10,0,0,0,0,0x48,0xc7,0x42,0x14,0,0,0,0,0x48,0x89,0x42,0x20,0x48,0x8d,0x05,0x6a,0x25,0x0c,0x02,0x48,0x89,0x02,0x66,0xc7,0x42,0x28,0x00,0x01,0xc6,0x42,0x30,0x00,0xc3}});
         return x;}();
     return t;
@@ -659,6 +660,16 @@ StandIn standIn(uint64_t imageBase,const Info& f){
     o[StandInPersistentAt]=f.persistent?1:0;   // Fact.Persistent: a saved fact lasts in this player's own save
 #endif
     o[0x29]=1;o[0x30]=0;        // as the constructor leaves them; DefaultValue 0: a rising fact starts low
+    return o;
+}
+StandIn intStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent){return guidStandIn(imageBase,guid16,persistent,true);}
+StandIn guidStandIn(uint64_t imageBase,const uint8_t guid16[16],bool persistent,bool integer){
+    StandIn o{};
+    auto q=[&](size_t at,uint64_t v){std::memcpy(o.data()+at,&v,8);};
+    q(0,imageBase+(integer?IntFactVtable:cutfollow::BoolFactVtable));std::memcpy(o.data()+cutfollow::FactGuid,guid16,16);
+    std::memcpy(o.data()+StandInRefsAt,&StandInRefs,4);q(StandInNameAt,imageBase+EmptyString);
+    o[StandInPersistentAt]=persistent?1:0;
+    o[0x29]=1;   // as both constructors leave it (the word 0x100 at +0x28); DefaultValue (+0x30: 4 bytes, or 1) 0
     return o;
 }
 std::string verify(const discovery::Sampler& s){
@@ -680,6 +691,13 @@ Api nativeApi(const discovery::Sampler& s){
         auto& k=kept[size_t(f.idx)];
         if(!made[size_t(f.idx)]){const StandIn o=standIn(B,f);std::memcpy(k.data(),o.data(),o.size());made[size_t(f.idx)]=true;}
         return reinterpret_cast<uint64_t>(k.data());};
+    a.guidStandIn=[B](const uint8_t* guid16,bool persistent,bool integer)->uint64_t{   // one for each GUID, never freed (a listener may hold it)
+        alignas(16) static std::array<std::array<uint8_t,64>,32> kept;static std::array<std::array<uint8_t,16>,32> keys{};static size_t used=0;
+        if(!guid16)return 0;
+        for(size_t i=0;i<used;++i)if(std::memcmp(keys[i].data(),guid16,16)==0)return reinterpret_cast<uint64_t>(kept[i].data());
+        if(used>=kept.size())return 0;
+        const StandIn o=guidStandIn(B,guid16,persistent,integer);std::memcpy(kept[used].data(),o.data(),o.size());std::memcpy(keys[used].data(),guid16,16);
+        return reinterpret_cast<uint64_t>(kept[used++].data());};
     a.getInt=[B,db](uint64_t fact)->int64_t{const uint64_t d=db();if(!d||!fact)return INT64_MIN;return reinterpret_cast<int32_t(*)(uint64_t,uint64_t,uint64_t)>(B+IntGet)(d,B+cutfollow::FactContext,fact);};
     a.setInt=[B,db](uint64_t fact,int32_t v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,int32_t)>(B+IntSet)(d,B+cutfollow::FactContext,fact,v);return true;};
     return a;
@@ -727,6 +745,38 @@ Resolver::MapSource Resolver::readMaps() const{
     readMap(CtxIntMap,CtxIntCapacity,true);
     return m;
 }
+namespace {
+// One key of the Global context's bool or integer value map: 1 found (value), 0 the readable map does not hold it, -1 unreadable.
+int globalMapLookup(const discovery::Sampler& s,const uint8_t guid16[16],bool integer,int64_t& value){
+    const uint64_t base=s.base;
+    uint64_t db=0;
+    if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return -1;
+    uint64_t contexts=0;uint32_t cap=0;
+    if(!s.read(db+DbContexts,&contexts,8)||!mapPointer(contexts)||
+       !s.read(db+DbContextCapacity,&cap,4)||cap==0||cap>FactMapMax||(cap&(cap-1))!=0)return -1;
+    std::vector<uint8_t> table(size_t(cap)*DbContextStride);
+    if(!s.read(contexts,table.data(),table.size()))return -1;
+    std::array<uint8_t,16> key{};
+    if(!s.read(base+cutfollow::FactContext,key.data(),key.size()))return -1;
+    uint64_t context=0;
+    for(uint32_t i=0;i<cap;++i){
+        const uint8_t* e=table.data()+size_t(i)*DbContextStride;
+        if(load32(e)==0)continue;
+        if(std::memcmp(e+DbContextGuid,key.data(),16)==0){context=load64(e+DbContextRecord);break;}}
+    if(!mapPointer(context))return -1;
+    uint64_t entries=0;uint32_t n=0;
+    const uint64_t mapAt=integer?CtxIntMap:CtxBoolMap,capAt=integer?CtxIntCapacity:CtxBoolCapacity;
+    if(!s.read(context+mapAt,&entries,8)||!mapPointer(entries)||
+       !s.read(context+capAt,&n,4)||n==0||n>FactMapMax||(n&(n-1))!=0)return -1;
+    std::vector<uint8_t> rows(size_t(n)*FactMapStride);
+    if(!s.read(entries,rows.data(),rows.size()))return -1;
+    for(uint32_t i=0;i<n;++i){
+        const uint8_t* e=rows.data()+size_t(i)*FactMapStride;
+        if(load32(e)==0)continue;
+        if(std::memcmp(e+FactMapGuid,guid16,16)==0){value=integer?int64_t(int32_t(load32(e+FactMapValue))):int64_t(e[FactMapValue]);return 1;}}
+    return 0;
+}
+}
 int readBoolFact(const discovery::Sampler& s,const uint8_t guid16[16],int absent){
     // An unreadable database/context/map is unknown, never the resource default: a false baseline must be positive.
     auto unreadable=[](){
@@ -737,34 +787,18 @@ int readBoolFact(const discovery::Sampler& s,const uint8_t guid16[16],int absent
 #endif
     };
     if(!guid16)return unreadable();
-    const uint64_t base=s.base;
-    uint64_t db=0;
-    if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return unreadable();
-    uint64_t contexts=0;uint32_t cap=0;
-    if(!s.read(db+DbContexts,&contexts,8)||!mapPointer(contexts)||
-       !s.read(db+DbContextCapacity,&cap,4)||cap==0||cap>FactMapMax||(cap&(cap-1))!=0)return unreadable();
-    std::vector<uint8_t> table(size_t(cap)*DbContextStride);
-    if(!s.read(contexts,table.data(),table.size()))return unreadable();
-    std::array<uint8_t,16> key{};
-    if(!s.read(base+cutfollow::FactContext,key.data(),key.size()))return unreadable();
-    uint64_t context=0;
-    for(uint32_t i=0;i<cap;++i){
-        const uint8_t* e=table.data()+size_t(i)*DbContextStride;
-        if(load32(e)==0)continue;
-        if(std::memcmp(e+DbContextGuid,key.data(),16)==0){context=load64(e+DbContextRecord);break;}}
-    if(!mapPointer(context))return unreadable();
-    uint64_t entries=0;uint32_t n=0;
-    if(!s.read(context+CtxBoolMap,&entries,8)||!mapPointer(entries)||
-       !s.read(context+CtxBoolCapacity,&n,4)||n==0||n>FactMapMax||(n&(n-1))!=0)return unreadable();
-    std::vector<uint8_t> rows(size_t(n)*FactMapStride);
-    if(!s.read(entries,rows.data(),rows.size()))return unreadable();
-    for(uint32_t i=0;i<n;++i){
-        const uint8_t* e=rows.data()+size_t(i)*FactMapStride;
-        if(load32(e)==0)continue;
-        if(std::memcmp(e+FactMapGuid,guid16,16)==0){
-            const int v=int(e[FactMapValue]);
-            return v==0||v==1?v:unreadable();}}
-    return absent;   // the game reads the fact resource's DefaultValue for a key it does not hold
+    int64_t v=0;
+    const int found=globalMapLookup(s,guid16,false,v);
+    if(found<0)return unreadable();
+    if(found==0)return absent;   // the game reads the fact resource's DefaultValue for a key it does not hold
+    return v==0||v==1?int(v):unreadable();
+}
+std::optional<int64_t> readIntFact(const discovery::Sampler& s,const uint8_t guid16[16],int64_t absent){
+    if(!guid16)return std::nullopt;
+    int64_t v=0;
+    const int found=globalMapLookup(s,guid16,true,v);
+    if(found<0)return std::nullopt;
+    return found?v:absent;
 }
 void Resolver::refresh(){
     const auto facts=reader_->boolFacts();

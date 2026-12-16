@@ -37,6 +37,20 @@
 #include <vector>
 namespace mod::storyboss {
 constexpr uint8_t StateFormat=110,ReportFormat=111;
+// The owner's story catcher place (catchercopy.h), its own message so a build that knows only the state skips it (an older
+// decoder refuses a catcher state that carries a frame): 112 | kind | pos 3 x i32 cm | yaw u16 | vel 3 x i16 cm/s = 22 bytes.
+// Sent every PlaceEveryMs while it moves (PlaceMoveM, PlaceTurnDeg), every PlaceKeepMs when it stands.
+constexpr uint8_t PlaceFormat=112;constexpr size_t PlaceBytes=22;
+// The bosses one entity follows by its place (PlaceFormat): the story catcher, the whale and the titan, each a visitor's asleep
+// copy (catchercopy.h). Higgs and Cliff carry their place in the state (bossmirror.h).
+constexpr bool placedKind(uint8_t kind){
+#ifndef MUTANT_STORYBOSS_PLACED_CATCHER_ONLY
+    return kind==ds::broadcast::StoryBossCatcher||kind==ds::broadcast::StoryBossWhale||kind==ds::broadcast::StoryBossTitan;
+#else
+    return kind==ds::broadcast::StoryBossCatcher;
+#endif
+}
+constexpr uint64_t PlaceEveryMs=150,PlaceKeepMs=1000;constexpr double PlaceMoveM=0.25,PlaceTurnDeg=5.0;
 constexpr size_t MaxParts=8;
 constexpr uint16_t BossRange=300;
 constexpr float FinishSlack=0.01f;       // percent: float noise in `was - due` (live: 0.0500305 for a visitor at the floor); a part this near the floor is finished
@@ -49,8 +63,22 @@ constexpr uint64_t MirrorEveryMs=200;
 constexpr uint64_t HitKeepMs=3000;           // a visitor's hit rides in his reports this long (the owner takes each once)
 constexpr uint64_t ElectionBaseMs=200,ElectionMaxMs=1500;
 constexpr double HandOffMarginMetres=15.0;
+// The story catcher hunts at its Sam's heels: a fixed 15 m would never let another Sam take it (the owner a few metres from
+// it). Its margin is a quarter of the owner's distance, between 3 and 15 m, as a BT-area fight's (fights.h).
+constexpr double CatcherMarginMinM=3.0,CatcherMarginShare=0.25;
+inline double handOffMargin(uint8_t kind,double ownerDistance){
+#ifndef MUTANT_STORYBOSS_CATCHER_FIXED_MARGIN
+    if(kind==ds::broadcast::StoryBossCatcher){double m=ownerDistance*CatcherMarginShare;return m<CatcherMarginMinM?CatcherMarginMinM:m>HandOffMarginMetres?HandOffMarginMetres:m;}
+#else
+    (void)kind;(void)ownerDistance;
+#endif
+    return HandOffMarginMetres;}
 constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
 constexpr uint64_t RejoinQuietMs=3000;
+// After the owner's boss was defeated (a Defeated state, or a catcher closed at the floor), this game takes and hosts no fight
+// for this long: its own boss is being finished by the glue (BOSSMIRROR) and must not be elected as a new fight meanwhile
+// (live 2026-12-14: a visitor elected itself owner of a catcher that was dying). A boss still here after it is fought again.
+constexpr uint64_t DefeatQuietMs=10000;
 constexpr uint64_t BossStartGraceMs=30000;
 // While in a fight (owner or visitor), a look that does not see it (BossBattle off without AfterBeatBoss, or the boss not
 // read) is taken as a misread for this long before the fight is left: one bad read never drops a shared fight.
@@ -95,6 +123,8 @@ struct State {
 Mirror quantised(const Mirror&);
 std::vector<uint8_t> encode(const State&);
 std::optional<State> decodeState(const std::vector<uint8_t>&);
+std::vector<uint8_t> encodePlace(uint8_t kind,const Mirror&);            // empty when out of range
+std::optional<std::pair<uint8_t,Mirror>> decodePlace(const std::vector<uint8_t>&);   // the kind and the place (poseKnown)
 
 // Participant damage report (POST payload, format 111):
 //   0 u8 format(111) | 1 u8 bossKind(110..114) | 2 u8 nParts(1..8) | 3 u8 flags(bit 0: hasStagger, bit 1: alive)
@@ -146,6 +176,10 @@ uint8_t bossPhaseOf(const std::vector<Part>&);
 
 // One look at this game.
 struct Local {
+    // The owner's catcher place goes out in its frames and visitors' copies follow it (catchercopy.h; group_boss_mirror): a
+    // visitor's distance, which it reports only while its copy follows, is then to the one catcher, and the catcher is handed
+    // off by distance like any story boss (the boss runs in the game of the Sam it is nearest).
+    bool copiesFollow=false;
     bool inBoss=false;                     // BossBattle game-state flag is set
     bool isReplay=false;                   // fact 12: private-room Boss Battle replay (left to group_replays)
     bool understood=false;                 // recognised health layout; human layouts require explicit experimental opt-in
@@ -157,6 +191,8 @@ struct Local {
     std::vector<Part> parts;               // boss parts in deterministic order
     bool available=false;                  // porter readable, not loading/cutscene
     bool dead=false;
+    bool caught=false;                     // the porter is caught (vitals.h): neither hands a boss over nor takes one
+    bool attacking=false;                  // this game's catcher attacks (enemyattack.h): the owner keeps it until it is over
     bool defeated=false;                   // AfterBeatBoss flag rose
     std::array<double,3> at{};             // porter position in core/relay axes (metres)
     uint32_t area=0;
@@ -184,6 +220,7 @@ struct OwnerFrame {
     uint8_t bossPhase=0;                   // as in State
     bool defeated=false;                   // the owner's State said Defeated
     uint64_t at=0;                         // when it arrived
+    uint64_t placeAt=0;                    // when the owner's catcher place (PlaceFormat) last arrived; the mirror holds it
 };
 
 struct Settings {
@@ -234,6 +271,7 @@ std::function<void(const Part&,float)> nativeHurt(discovery::Sampler&);
 
 struct Counters {
     uint64_t hosted=0,joined=0,released=0,states=0,reports=0;
+    uint64_t places=0,placesTaken=0;      // the owner's catcher place sent, and taken by a visitor (PlaceFormat)
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,staggerApplied=0,writes=0,mirrorWrites=0;
     uint64_t mirrorSkippedRate=0,mirrorSkippedThreshold=0;
     uint64_t handOffsSent=0,handOffsTaken=0,merges=0,refusedUnknown=0,kindMismatch=0,malformed=0;
@@ -344,7 +382,8 @@ private:
     uint64_t reportAt_=0,lastMirrorAt_=0;
     bool mirroredOnce_=false;
     std::optional<State> pendingMirror_;
-    bool lifeOwned_=false,ownerDefeated_=false;
+    uint64_t placeAt_=0;Mirror placeSent_;bool placeSentOnce_=false;void postPlace(const Local&,ds::broadcast::Client&,uint64_t now);   // the owner's catcher place (PlaceFormat)
+    bool lifeOwned_=false,ownerDefeated_=false;uint64_t defeatQuietUntil_=0;   // defeatQuietUntil_: DefeatQuietMs after the owner's defeat
     OwnerFrame frame_;
     uint32_t hitSeq_=0;
     std::vector<std::pair<Hit,uint64_t>> ring_;   // the last HitsMax hits and when they were landed
@@ -385,7 +424,7 @@ public:
     void lingerNoCatcher();                // BossBattle stays on (ending cutscene) after the catcher record disappears
     void setBossPos(const std::array<double,3>& pos);
     void clearBossPos();
-    bool dead=false,isReplay=false;
+    bool dead=false,caught=false,attacking=false,isReplay=false;
     bool settling=false;                   // start-up flags (loading, setup, pause, cutscene) during BossBattle
     uint32_t area=0;
     Local local(const std::array<double,3>& porterAt,bool available=true) const;
@@ -400,6 +439,7 @@ public:
     std::optional<Mirror> mirror;
     float bossLife=-1;
     std::vector<Hit> hitsApplied;
+    bool copiesFollow=false;   // Local::copiesFollow
     bool applyOk=true,finishOk=true,lingerOnFinish=false,linger_=false;   // lingerOnFinish: the ended catcher's boss flag stays on (the ending cutscene) with no catcher left (live)
     uint64_t finishesAtFloor=0;   // finishes made on a part already at the floor
     uint64_t finishes=0;

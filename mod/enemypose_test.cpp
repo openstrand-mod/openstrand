@@ -507,7 +507,7 @@ void board(){
         for(uint64_t e=1;e<=BoardSlots;++e)if(e!=7)CHECK(b.find(e,out));
         CHECK(!b.publish(0,s));
         Snapshot bad=s;bad.joints=0;CHECK(!b.publish(1,bad));
-        bad.joints=257;CHECK(!b.publish(1,bad));
+        bad.joints=uint16_t(JointsMax+1);CHECK(!b.publish(1,bad));
         Snapshot one;Fill::make(one,9,1);CHECK(b.publish(1,one)&&b.find(1,out)&&out.joints==1&&consistent(out));
     }
     {   // one writer, four readers: no torn read
@@ -680,8 +680,48 @@ void applyAllocates(){
     CHECK(heapCalls.load()==0);
 }
 }
+// A skeleton beyond one entry (the story catcher's 342 joints): its parts go as members and merge into one snapshot.
+void parts(){
+    CHECK(partsOf(1)==1&&partsOf(256)==1&&partsOf(257)==2&&partsOf(342)==2&&partsOf(512)==2);
+    CHECK(partKey(77,0)==77&&partLayout(0xabcd,0)==0xabcd);
+    CHECK(partKey(77,1)!=77&&partKey(77,1)!=partKey(77,2)&&partKey(77,1)!=partKey(78,1)&&partKey(77,1)>=1&&partKey(77,1)<=KeyMax);
+    CHECK(partLayout(0xabcd,1)!=0xabcd&&partLayout(0xabcd,1)!=partLayout(0xabcd,2));
+    std::vector<Quat> whole(342);for(size_t j=0;j<whole.size();++j){const float a=float(j)*0.004f;whole[j]={std::sin(a),0,0,std::cos(a)};}
+    const Vec3f hips{0.1f,0.9f,-0.2f};
+    auto p0=partOf(77,0xabcd,whole,hips,1,1234,0),p1=partOf(77,0xabcd,whole,hips,1,1234,1);
+    CHECK(p0&&p1&&!partOf(77,0xabcd,whole,hips,1,1234,2));
+    if(p0&&p1){
+        CHECK(p0->key==77&&p0->layout==0xabcd&&p0->joints==256&&p0->hipsJoint==1&&p0->hips==hips&&p0->q[255]==whole[255]&&p0->t==1234);
+        CHECK(p1->key==partKey(77,1)&&p1->layout==partLayout(0xabcd,1)&&p1->joints==86&&p1->hipsJoint==0&&p1->q[0]==whole[256]&&p1->q[85]==whole[341]);
+        CHECK(valid(*p0)&&valid(*p1));
+        // through the wire: each part is an ordinary entry
+        Encoder en;CHECK(en.offer(*p0,0)&&en.offer(*p1,0));
+        size_t n=0;const auto bytes=en.build(4000,0,&n);CHECK(n==2);
+        auto dec=decodeEntries(bytes.data(),bytes.size());CHECK(dec&&dec->size()==2);
+        Player pl;if(dec)pl.hear(9,*dec,0);
+        Snapshot s;s.joints=342;
+        for(unsigned part=0;part<2;++part){std::vector<Quat> q;Vec3f h{};float w=0;std::vector<bool> known;
+            CHECK(pl.sample(partKey(77,part),1000,q,h,w,&known));CHECK(mergePart(s,part,q,known));}
+        auto near=[](const Quat& a,const Quat& b){double d=0;for(int c=0;c<4;++c)d+=double(a[c])*b[c];return std::fabs(d)>0.9999;};
+        CHECK(!s.has(0)&&s.has(1)&&s.has(255)&&s.has(256)&&s.has(341)&&!s.has(342));
+        CHECK(near(s.q[300],whole[300])&&near(s.q[256],whole[256])&&near(s.q[100],whole[100]));
+        // a part too long for the snapshot, or past its end, is refused
+        Snapshot small;small.joints=300;std::vector<Quat> q86(86,Quat{0,0,0,1});std::vector<bool> k86(86,true);
+        CHECK(!mergePart(small,1,q86,k86));CHECK(!mergePart(small,2,std::vector<Quat>(1,Quat{0,0,0,1}),std::vector<bool>(1,true)));
+        CHECK(!mergePart(s,1,q86,std::vector<bool>(85,true)));
+    }
+    // whole skeletons beyond the snapshot, a hips joint past the skeleton, an empty one
+    CHECK(!partOf(77,1,std::vector<Quat>(513,Quat{0,0,0,1}),hips,1,0,0));
+    CHECK(!partOf(77,1,std::vector<Quat>(100,Quat{0,0,0,1}),hips,150,0,0));
+    CHECK(!partOf(77,1,{},hips,0,0,0));
+    // a 342-joint snapshot goes through the board and onto a joint array
+    {Board b;Snapshot s;s.joints=342;s.weight=1;s.hipsJoint=1;for(unsigned j=1;j<342;++j)s.set(j,Quat{0,0,std::sin(0.1f),std::cos(0.1f)});
+     CHECK(b.publish(4,s));Snapshot out;CHECK(b.find(4,out)&&out.joints==342&&out.has(341)&&out.q[341]==s.q[341]);
+     std::vector<uint8_t> rec(342*JointRecord,0);for(size_t j=0;j<342;++j){float id[12]={0,0,0,1,0,0,0,0,1,1,1,0};std::memcpy(rec.data()+j*JointRecord,id,48);}
+     CHECK(applyTo(rec.data(),342,out));float z=0;std::memcpy(&z,rec.data()+341*JointRecord+8,4);CHECK(std::fabs(z-std::sin(0.1f))<1e-4f);}
+}
 int main(){
-    codec();wire();fuzz();encoder();player();network();board();boardPlaces();boardCached();apply();applyAllocates();container();
+    codec();wire();fuzz();encoder();player();network();board();boardPlaces();boardCached();apply();applyAllocates();container();parts();
     if(failures){std::fprintf(stderr,"enemypose test: %d failure(s)\n",failures);return 1;}
     std::puts("enemypose: all checks passed");return 0;
 }

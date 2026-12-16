@@ -28,11 +28,14 @@ def visit(library,world):
     with tempfile.TemporaryDirectory() as folder:
         try:
             wait_ready(server)
-            both=dict(host_fights=True,join_fights=True)
-            o=Game(folder,library,'Ona',(0,0,0),1,0,relay,dict(host_fights=True))
+            # group_boss_mirror off: with it (the default) the fight goes on in a visitor's game when the owner's goes
+            # (fight_handoff, test_fights_group.py); this is the visit without it, released when the owner goes.
+            plain=dict(group_boss_mirror=False)
+            both=dict(host_fights=True,join_fights=True,**plain)
+            o=Game(folder,library,'Ona',(0,0,0),1,0,relay,dict(host_fights=True,**plain))
             a=Game(folder,library,'Abe',(6,0,0),2,1,relay,both)          # a visitor that also hosts its own fights
-            b=Game(folder,library,'Bea',(0,8,0),3,2,relay,dict(join_fights=True))
-            own=Game(folder,library,'Cy',(9,9,0),4,3,relay,dict(join_fights=True))
+            b=Game(folder,library,'Bea',(0,8,0),3,2,relay,dict(join_fights=True,**plain))
+            own=Game(folder,library,'Cy',(9,9,0),4,3,relay,dict(join_fights=True,**plain))
             off=Game(folder,library,'Dot',(3,3,0),5,4,relay)
             games=[o,a,b,own,off]
             own.lib.mod_test_bts_start(1);own.lib.mod_test_bts_hit(0,25)   # Cy's game runs a fight of its own

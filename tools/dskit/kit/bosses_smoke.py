@@ -733,6 +733,7 @@ runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log, since = live.check, live.report, live.ds, live.log, live.since
 report['mode'] = MODE
 WAIT = int(os.environ.get('BOSSES_WAIT', '150'))
+WATCH_S = float(os.environ.get('BOSSES_WATCH_S', '0'))   # replay: seconds the fight runs untouched before the hits (a boss's own attacks)
 WALK_MS = int(os.environ.get('BOSSES_WALK_MS', '8000'))
 LETTERS = 'abcdefghijklmnop'
 if not 1 <= len(SAVES) <= 3 or not all(re.fullmatch(r'(auto|manual|quick)save\d+', s) for s in SAVES):
@@ -3623,6 +3624,9 @@ def hits():
     owner, visitor = report['owner_slot'], report['visitor_slot']
     start = live.require('equal_initial_health', until(lambda: first_lives_equal(bosses()), 60))
     report['start_life'] = start
+    if WATCH_S > 0:   # half the watch, a picture of both games (one boss in each), then the rest
+        time.sleep(WATCH_S / 2); report['pictures_watch'] = [picture(s, f'watch-s{s}') for s in (0, 1)]
+        time.sleep(WATCH_S / 2); report['watched_s'] = WATCH_S
     first = report['latest_boss'][0]
     # A titan (no catcher base component) and Higgs are hurt through the mod's story-boss writer; catchers as before.
     command = 'storybosshit' if not first.get('catchers') or first['catchers'][0].get('titan') else 'catcher'

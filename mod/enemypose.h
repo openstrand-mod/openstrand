@@ -33,7 +33,9 @@ using Quat=std::array<float,4>;   // x, y, z, w; unit
 using Vec3f=std::array<float,3>;
 constexpr uint64_t KeyMax=(uint64_t(1)<<52)-1;
 constexpr size_t OffsetWindow=40;
-constexpr size_t JointsMax=256,BoardSlots=64,EntryHead=23;
+// JointsMax: what a snapshot (Board, applyTo) holds; EntryJointsMax: what one wire entry and one Pose carry (u8 joints-1).
+// A skeleton beyond EntryJointsMax goes as parts (partsOf): the story catcher has 342 joints (live, 2026-12-15).
+constexpr size_t JointsMax=512,EntryJointsMax=256,BoardSlots=64,EntryHead=23;
 constexpr float HipsMax=16;   // metres
 constexpr float DeltaDeg=0.6f;
 constexpr uint64_t FullMs=400;
@@ -45,7 +47,7 @@ constexpr double QuatErrorDeg=0.35;   // what the quaternion codec stays within
 struct Pose {
     uint64_t key=0;          // the member (bare key, 1..KeyMax)
     uint32_t layout=0;       // FNV-1a of the joint names (enemyanim::layoutHash)
-    uint16_t joints=0;       // 1..JointsMax
+    uint16_t joints=0;       // 1..EntryJointsMax
     std::vector<Quat> q;     // joints rotations (local, unit)
     Vec3f hips{};            // the local translation of joint hipsJoint, metres, |c| <= HipsMax
     uint8_t hipsJoint=0;
@@ -129,6 +131,17 @@ private:
     std::map<uint64_t,Key> k_;Counters c_;
 };
 
+// A skeleton of more than EntryJointsMax joints goes as parts of at most EntryJointsMax joints, each an ordinary member of
+// the stream (its own entries, fulls and budget; an older build sees members it has no copy for): part 0 under the
+// member's own key and layout holds joints 0.. and the hips, part i under partKey(key,i) and partLayout(layout,i) holds
+// joints i*EntryJointsMax... The puppet merges each part's sample into one snapshot (mergePart).
+inline unsigned partsOf(size_t joints){return unsigned((joints+EntryJointsMax-1)/EntryJointsMax);}
+uint64_t partKey(uint64_t key,unsigned part);       // 1..KeyMax; part 0: the key
+uint32_t partLayout(uint32_t layout,unsigned part);  // part 0: the layout
+// Part `part` of a whole skeleton's rotations (`whole` joints, any count up to JointsMax): a valid Pose when the whole one is,
+// under the part's key and layout; the hips are part 0's (another part carries the same, unused, with hipsJoint 0).
+std::optional<Pose> partOf(uint64_t key,uint32_t layout,const std::vector<Quat>& whole,const Vec3f& hips,uint8_t hipsJoint,uint32_t t,unsigned part);
+
 // What the animation worker threads read. One writer thread publishes (publish, clear), any thread finds.
 struct Snapshot {
     uint64_t entity=0;uint16_t joints=0;uint8_t hipsJoint=0;float weight=0;Vec3f hips{};
@@ -137,6 +150,9 @@ struct Snapshot {
     bool has(unsigned j) const {return j<joints&&(mask[j/8]>>(j%8)&1);}
     void set(unsigned j,const Quat& v){q[j]=v;mask[j/8]=uint8_t(mask[j/8]|(1u<<(j%8)));}
 };
+// A part's sample (its joints' rotations and which are real) written into a whole snapshot of s.joints joints at the
+// part's place; the snapshot's joint 0 is never set (the receiver's root). False when the part does not fit the snapshot.
+bool mergePart(Snapshot& s,unsigned part,const std::vector<Quat>& q,const std::vector<bool>& known);
 class Board {
 public:
     enum class Find { No, Yes, Busy };
@@ -154,7 +170,7 @@ public:
     Find lookup(uint64_t entity,Snapshot&,uint32_t* have=nullptr) const;
     bool find(uint64_t entity,Snapshot& out) const {return lookup(entity,out)==Find::Yes;}
 private:
-    static constexpr size_t Words=2+1+1+8+3+JointsMax*4;   // entity, meta, weight, mask, hips, quats
+    static constexpr size_t MaskWords=JointsMax/32,Words=2+1+1+MaskWords+3+JointsMax*4;   // entity, meta, weight, mask, hips, quats
     struct Slot { std::atomic<uint32_t> seq{0};std::atomic<uint32_t> w[Words]; };
     Slot slot_[BoardSlots];
 };

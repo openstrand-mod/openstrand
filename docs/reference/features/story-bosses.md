@@ -31,6 +31,21 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   nearer to the boss than the owner for 2 s (after a 5 s cooldown), the owner sends a `HandOff` state naming that
   participant and steps down to visitor while the successor takes over at the current health. If the owner dies, leaves
   or disconnects, the nearest surviving participant takes over at the synced health.
+  The story catcher (110), the whale (111) and the titan (112) are handed off by distance only while the visitors' copies follow the owner's catcher (below):
+  otherwise each game's catcher hunts that game's own Sam and its distance says nothing about the others'. Never while
+  the owner's catcher attacks (at the owner's Sam, charging at it, or acting, and 2.5 s after: `enemyattack.h`, as the
+  BT-area catchers in `fights.md`). The story catcher's animation set is its own: it acts by gestures held 1 to 2 s
+  every 6 to 8 s (its wind-ups, blows and the grab), so a gesture, the grab's target, a held gesture, the capture wait
+  and its jump warp are its attack records. The other story bosses keep their fight in the owner's game while they
+  attack too, each by its own records (read live from the Boss Battle replays): the whale by the story catcher's
+  gestures; the titan by its combos, its grab (`Annihilation`: held from when it goes for a Sam until the grab ends, a
+  minute or more, and never cut short: handed over mid-grab, the held Sam read 0 m from it and took the titan straight
+  back), its wind-up, and its calls for hunters and jellyfish (not `Tentacle`, held the whole fight until it is down); Higgs by his bursts of fire (`Fire_Primary`, about 4 s, then about 7 s of
+  reloading), not the stance around a whole volley; Cliff by his aim (`Posture_Fire`, about 4 s), his gestures (2 to
+  8 s) and `Combat`. The whale's and the titan's distance says nothing of an attack: only their records count. An
+  attack held longer than 8 s opens the hand-off for 3 s, except the titan's grab. After the
+  owner's boss is defeated a game elects and joins nothing for 10 s while its own boss gets the finishing hit, and a
+  bare `BossBattle` once its boss was beaten (`AfterBeatBoss`, or those 10 s) is the fight's ending, not refused.
 - **Health and damage mirroring.** Other players send cumulative damage (and optional stagger) reports (`ReportFormat`
   111, every 250 ms on change or 1 s keep-alive) to the owner; the owner applies incremental deltas (`>= 0.05 %`, never
   below `Floor = 0.05 %` so BT catchers stay killable). The owner broadcasts authoritative health (`StateFormat` 110,
@@ -136,8 +151,27 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
 - **The frame.** The owner's State (format 110) carries, with flag bit 1, a 26-byte mirror block for Higgs and Cliff: defeated,
   asleep, hidden, immune and pose-known flags, Cliff's state, the flags word (Occupied is a bit of it), the position in whole
   centimetres in core axes, the yaw in 2^16 steps and the velocity. The block is posted with every State; the decoder refuses a short block,
-  a stray byte, an unknown flag, a state above 15, a non-finite position, and a block on a catcher's State. A catcher's copy gets no
-  block: it stays asleep (an awake copy of a catcher annihilates the visitor, live) and follows by its life alone.
+  a stray byte, an unknown flag, a state above 15, a non-finite position, and a block on a catcher's State (an older build
+  refuses that State whole, so a catcher's place has its own message).
+- **The story catcher's, the whale's and the titan's copy** (`catchercopy.h`, glue in `bossmirror_glue.cpp`; the whale and
+  the titan since 2026-12-15: before, each game ran its own, and two Sams standing still were grabbed at once by two titans).
+  For a whale or titan the copy follows its own part (beside the hunters it calls, which each game still runs for itself),
+  and its distance is to its own body, not the nearest hunter (a hunter at a Sam's feet read the titan 0 m away and handed
+  it over every few seconds). The owner sends its catcher's place
+  (`PlaceFormat` 112: kind, position in centimetres in core axes, yaw, velocity; 22 bytes) every 150 ms while it moves
+  (0.25 m or 5 degrees) and every second when it stands; a build that does not know it skips it. In a visitor's game the
+  visitor's own catcher is put to sleep (the calls `MsgSleepAIIndividual`'s handler makes on its AI; an awake copy of a
+  catcher annihilates the visitor, live, an asleep one was harmless for 120 s at 2 m) and placed at the owner's every look
+  (the entity's and the actor's transform setters, led by the velocity for the message's age). It starts only on a fresh
+  place (500 ms), within 250 m of its own catcher, on an AI it finds running, and only once that catcher has risen (12 s
+  after it was first seen, or once it moved 2 m: a catcher put to sleep before it rises is never drawn); it is woken when the visit ends, when no
+  place arrived for 3 s, and before the finishing hit of the owner's defeat. A visitor whose copy does not follow reports
+  no distance. Live (order 16, three games): the one catcher at the same place in all three, a hand-off moved its AI to
+  the nearer Sam's game, damage on an asleep copy reached the owner, and every game credited the defeat. The asleep copy
+  also shows the owner's catcher's own movements through the enemy pose stream, keyed by the owner and the story catcher
+  (`catchercopy::poseKey`, `fights.md` "Every game shows the catcher's own movements"). Live (replays 289 and 291, two
+  games, 2026-12-15): the visitor's titan and whale asleep at the owner's, posed by it, the visitor's Sam not grabbed; the
+  owner's grab ended only the owner's game, and the visitor's then took the fight over.
 - **The copy** (`bossmirror.h`, rules in `bossmirror_rules.h`, layout in `boss_layout.h`). `guestStep` says each tick what to do:
   freeze (`MsgGameActorSequenceOccupied{1}` through `PostToActor`; never on a copy that is hidden or asleep, because the message shows and
   wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release
@@ -145,7 +179,9 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   the actor teleport (`vt+0x40`) beyond it at most every 500 ms. A copy 10 m off after 3 teleports in 2 s is released and left alone for 5 s.
   Frames older than 500 ms hold the copy where it is; older than 3 s release it. Higgs's phase 3 (the ending) is held and, after 5 s,
   released. The hidden flag follows the owner's boss only when the mod hid it. The copy's life is the owner's percent of the phase's full life,
-  never below 1; Cliff's gauge is posted as the game's own life function posts it (`0x2fe9c10`).
+  never below 1; Cliff's gauge is posted as the game's own life function posts it (`0x2fe9c10`). A frozen copy also shows
+  the owner's Higgs's or Cliff's own pose on the same story pose stream as the catcher (live 2026-12-15, replay 290: about
+  500 poses heard and every pose given to the copy's model).
 - **The defeat.** The owner's defeat (Cliff state 2, or the flag) latches a hold: the copy stays frozen and is placed while frames come, hidden once
   they stop, its gauge shows 0 while its life stays 1, and it is released only on the link's loss, the copy's unload, a 5-minute limit or the
   area change. Applying the real defeat in a visitor's game (so that game's story credits it) is not done yet: see the live checks.
@@ -167,7 +203,7 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
   attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
   The Titan has the same path but the static check only; it is not different code.
-- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names) on this game's own Cliff or Higgs through the game's hit path: on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
+- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names; for the story catcher and a BT-area fight's catcher the finishing attack `0x168`, on a visitor's asleep copy too) on this game's own Cliff, Higgs, story catcher or BT-area fight's catcher through the game's hit path: on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
 - **Tests.** `bossmirror_rules_test.cpp` (8 mutants), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling fake oracle, 8 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
   (the DamageInfo sequence over a fake memory, 4 mutants), and the hit, mirror and finish cases of `storyboss_test.cpp` and
   `fights_test.cpp` (`FIGHT_FINISH_OFF`).

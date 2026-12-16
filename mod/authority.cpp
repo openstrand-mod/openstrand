@@ -43,12 +43,12 @@ double Table::threatOf(uint64_t key,uint64_t player,uint64_t now) const {
 }
 void Table::claim(Entry& e,uint64_t self,uint64_t now){
     if(e.player!=self)e.prev=e.player;
-    e.player=self;e.epoch=uint8_t(e.epoch+1);e.heardAt=now;e.changedAt=now;e.candidate=0;++e.handovers;++e.claims;
+    e.player=self;e.epoch=uint8_t(e.epoch+1);e.heardAt=now;e.changedAt=now;e.candidate=0;e.attackingAt=0;++e.handovers;++e.claims;
 }
-void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
+void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now,bool attacking){
     auto it=t_.find(key);if(it==t_.end()){++ignored;return;}
     Entry& e=it->second;
-    if(from==e.player&&epoch==e.epoch){e.heardAt=now;return;}
+    if(from==e.player&&epoch==e.epoch){e.heardAt=now;e.attackingAt=attacking?now:0;return;}
 #ifndef MUTANT_AUTHORITY_EPOCH_IGNORED
 #ifndef MUTANT_AUTHORITY_SILENT_KEEPS
     const bool silent=from!=e.player&&e.player&&now>e.heardAt+StaleMs;
@@ -72,7 +72,7 @@ void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
 #endif
     if(!wins){++ignored;return;}
     if(from!=e.player){++e.handovers;e.changedAt=now;e.prev=e.player;}
-    e.player=from;e.epoch=epoch;e.heardAt=now;e.candidate=0;
+    e.player=from;e.epoch=epoch;e.heardAt=now;e.candidate=0;e.attackingAt=attacking?now:0;
 }
 uint64_t Table::lastChange(uint64_t group) const {
     uint64_t t=0;if(!group)return 0;
@@ -205,6 +205,10 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
 #endif
 #ifndef MUTANT_AUTHORITY_CAMP_NO_BLOCK
     if(cg&&!unable&&((!hit&&cg->blockNearer)||(hit&&cg->blockThreat))){e.candidate=0;return Why::None;}
+#endif
+#ifndef MUTANT_AUTHORITY_ATTACK_TAKEN
+    // The authority's copy attacks: it ends there (a nearer Sam or a hit takes it after the attack, the hold anew).
+    if(!unable&&e.player!=self&&e.attackingAt&&now<e.attackingAt+AttackHeardMs){e.candidate=0;return Why::None;}
 #endif
     if(e.candidate!=best->player){e.candidate=best->player;e.candidateSince=now;}
 #ifndef MUTANT_AUTHORITY_NO_HOLD

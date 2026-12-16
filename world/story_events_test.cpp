@@ -48,6 +48,14 @@ static void plans(){
     CHECK(s.say(ta,plan(k,2,3,2e6))==400);
     CHECK(s.say(ta,R"({"kind":"cutplan","key":5,"value":2,"data":[1,2,3]})")==400&&s.say(ta,R"({"kind":"cutplan","key":5,"value":2})")==400);
     CHECK(s.say(ta,plan(k,2,-1))==200);
+    // A fifth number, the scene's transition integer (mod/cutfollow.h): a whole number 1..1000000, passed on as it came.
+    Server t;auto x=t.token("ann"),y=t.token("bob");
+    CHECK(t.say(x,R"({"kind":"cutplan","key":7,"value":2,"data":[3,1,2,3,5]})")==200);
+    auto got=t.read(y,"cutplan");CHECK(got.size()==1&&got[0].get("data").items().size()==5&&got[0].get("data").items()[4].integer()==5);
+    for(auto bad:{"0","-1","2.5","1000001"})
+        CHECK(t.say(x,std::string(R"({"kind":"cutplan","key":7,"value":2,"data":[3,1,2,3,)")+bad+"]}")==400);
+    CHECK(t.say(x,R"({"kind":"cutplan","key":7,"value":2,"data":[3,1,2,3,5,6]})")==400);
+    CHECK(t.say(x,R"({"kind":"cutplan","key":7,"value":2,"data":[3,1,2,3,1000000]})")==200);
 }
 static void rule(){
     Server off({"cutscene_skip=each"});auto ta=off.token("ann");CHECK(off.say(ta,plan(5,2))==403);

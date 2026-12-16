@@ -342,8 +342,8 @@ void resolver(){
      CHECK(rm.resolved()==1&&rm.read(absent).value==0&&rm.read(gi).known);}   // the emptied slot's 1 is not read
     {Fake m;m.setupMaps(-1,0,-1,0);m.put(m.intMap,uint32_t(0x80000004));m.put_bytes(m.intMap+4,info(absent).guid.data(),16);m.put(m.intMap+0x14,uint32_t(1));
      Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();CHECK(rm.resolved()==0&&rm.read(absent).value==0);}   // a boolean in the integer map is not taken
-    // The pins: the cutscene follow's four, the integer pair and the fact constructor.
-    CHECK(pins().size()==7);Fake z;CHECK(!verify(z.sampler).empty());
+    // The pins: the cutscene follow's six, the integer pair and the two fact constructors.
+    CHECK(pins().size()==10);Fake z;CHECK(!verify(z.sampler).empty());
 #ifndef _WIN32
     bool threw=false;try{nativeApi(z.sampler);}catch(const std::exception&){threw=true;}CHECK(threw);
 #endif
@@ -372,6 +372,24 @@ void guidRead(){
      CHECK(readBoolFact(k.sampler,wanted,0)==0);}
     // A stored value outside a bool stays unknown rather than becoming true.
     {Fake v;v.setupMaps(p,0,-1,0);v.mapBool(wanted,2,1);CHECK(readBoolFact(v.sampler,wanted,0)==-1);}
+    // The integer read (cutfollow.h's transition integers): the integer map only, a key not held reads the caller's default,
+    // an unreadable map is nothing; a bool of the same key is not taken for it.
+    {   const int gi=firstWhere([](const Info& x){return x.isInt;});
+        Fake n;n.setupMaps(p,1,gi,5);
+        auto v=readIntFact(n.sampler,info(gi).guid.data(),0);CHECK(v&&*v==5);
+        v=readIntFact(n.sampler,info(p).guid.data(),0);CHECK(v&&*v==0);            // held in the bool map only
+        v=readIntFact(n.sampler,absent,-7);CHECK(v&&*v==-7);
+        CHECK(!readIntFact(n.sampler,nullptr,0));
+        n.put(n.intMap+0x14,int32_t(-3));v=readIntFact(n.sampler,info(gi).guid.data(),0);CHECK(v&&*v==-3);
+        Fake d;d.setupMaps(p,1,gi,5);d.deny(d.intMap,4*0x18);CHECK(!readIntFact(d.sampler,info(gi).guid.data(),0));
+        Fake c;c.setupMaps(p,1,gi,5);c.put(c.ctx+0x5c,uint32_t(3));CHECK(!readIntFact(c.sampler,info(gi).guid.data(),0));}
+    // The IntegerFact of the mod's own: the constructor's layout with the integer vtable, the GUID, a lasting reference count.
+    {   const uint64_t base=0x140000000;const auto o=intStandIn(base,wanted,false);
+        uint64_t vt=0,text=0;uint32_t refs=0,def=7;std::memcpy(&vt,o.data(),8);std::memcpy(&refs,o.data()+0x18,4);std::memcpy(&text,o.data()+0x20,8);std::memcpy(&def,o.data()+0x30,4);
+        CHECK(vt==base+IntFactVtable&&text==base+EmptyString&&refs==StandInRefs&&o[0x28]==0&&o[0x29]==1&&def==0);
+        CHECK(std::memcmp(o.data()+8,wanted,16)==0&&intStandIn(base,wanted,true)[0x28]==1);
+        const auto b=guidStandIn(base,wanted,false,false);uint64_t bvt=0;std::memcpy(&bvt,b.data(),8);
+        CHECK(bvt==base+mod::cutfollow::BoolFactVtable&&std::memcmp(b.data()+8,wanted,16)==0&&b[0x29]==1&&b[0x30]==0);}
 }
 
 // The read-only diagnosis: the manager/list are there, then each way a pass finds nothing (the open world and the

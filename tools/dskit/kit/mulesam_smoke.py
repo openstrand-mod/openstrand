@@ -22,7 +22,8 @@ engage_s1     sleeping puppet, one epoch); the copies within 1.5 m of each other
               or the MULE's records show an attack (Posture_Alert / CombatID), the far Sam's blood does not fall. engage_s1 is the
               same with s1 near (a hand-over from the trap owner s0). MULESAM_GODMODE=off puts lab_godmode off in both copies so
               the blood can fall (the far Sam is out of reach); default on (a Game Over would end the later stages).
-switch        engaged s0 (8 m), s1 40 m; then s1 is put 6 m from the member and s0 40 m away: authority passes to s1 within 4 s in
+switch        engaged s0 (8 m), s1 40 m; then s1 is put 6 m from the member and s0 40 m away: authority passes to s1 within 4 s (plus
+              SWITCH_ATTACK_HOLD_S: an attack begun ends in its game, held at most 8 s, mod/enemyattack.h) in
               both games, the woken copy shows an attack within 10 s, its pose is followed by s0's puppet (enemypose.py, median
               <= 6 degrees over 10 s).
 threat        s0 engaged at 10 m, s1 at 30 m; s1 lands a simulated hit on its puppet (HIT_VERB `enemyhit tag K member M LIFE
@@ -150,6 +151,7 @@ ABLE_VERB = 'authority able yes'
 LAB_FAR_MIN_M = 25.0             # the Sam that is not targeted stands at least this far from the fight
 COPY_M, COPY_WINDOW_S, COPY_MIN_PAIRS = 1.5, 10.0, 8   # the copies' places: pairs read at once for this long
 SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
+SWITCH_ATTACK_HOLD_S = 8.0       # the mod's enemyattack MaxHoldMs: an attacking enemy is handed over after its attack (a gunner after at most 8 s)
 PERCEIVE_S = 24.0                # one side's window: the counters line comes every 10 s, the mod reads the sensor every 100 ms
 PERCEIVE_SIDES = (('east', 1, 0), ('north', 0, 1), ('west', -1, 0), ('south', 0, -1))
 THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
@@ -359,7 +361,7 @@ ENGAGE_CHECKS = [('engage_authority_agrees', 'authority agrees in both games on 
                  ('engage_far_ge_25m', 'LAB RULE: the far Sam at least 25 m from the member in his own game, every read')]
 CHECKS = {   # stage: [(check, what it judges)]; the plan prints them, the run makes every one (tests check both)
     'switch': [('switch_start_agrees', 'before: authority agrees on s0 (near 8 m), s1 40 m'),
-               ('switch_authority_in_4s', 'after s1 is put 6 m away and s0 40 m: both games agree on s1 within 4 s (mine / puppet asleep, one epoch)'),
+               ('switch_authority_in_4s', 'after s1 is put 6 m away and s0 40 m: both games agree on s1 within 4 s, plus 8 s while the enemy attacks (mine / puppet asleep, one epoch)'),
                ('switch_epoch_up', 'the agreed epoch is higher than before'), ('switch_woken_attacks', 'the woken copy shows an attack within 10 s (animvars)'),
                ('switch_pose_follows', 'enemypose.py: s0\'s puppet within 6 degrees (median) of s1\'s copy over 10 s'),
                ('switch_far_ge_25m', 'LAB RULE: the Sam not targeted (s1, then s0) at least 25 m from the member, every read')],
@@ -1311,9 +1313,9 @@ def switch(ctx):
     place = member_at(ctx)[0] or ctx['member']
     around_member(ctx, 1, 0, R['to_near_m'], R['to_far_m'], 'act', where=place)
     sent = time.monotonic()
-    ok, secs, st = poll_agreement(ctx, 1, SWITCH_S + 4, 1, since=sent)
+    ok, secs, st = poll_agreement(ctx, 1, SWITCH_S + SWITCH_ATTACK_HOLD_S + 4, 1, since=sent)
     v['switched'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'), rtt=st.get('rtt'), epoch_before=epoch_before)
-    check('switch_authority_in_4s', ok and secs is not None and secs <= SWITCH_S)
+    check('switch_authority_in_4s', ok and secs is not None and secs <= SWITCH_S + SWITCH_ATTACK_HOLD_S)
     check('switch_epoch_up', ok and epoch_before is not None and st['agree']['epoch'] is not None and st['agree']['epoch'] > epoch_before)
     time.sleep(2); far_distance(ctx, 0)
     clock = lambda: max([c for c in (CT.pose_clock(log(0)), CT.pose_clock(log(1))) if c is not None], default=None)

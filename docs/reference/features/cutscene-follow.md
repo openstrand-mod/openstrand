@@ -51,6 +51,12 @@ comes later in the same cutscene opens one more plan.
 
 - the row's network is in its wait loop here with the play fact unset: the fact is set and `DSNotifyStartSequence` called; the
   fact is put back a second after the cutscene began here (so the game's own mission still plays it);
+- a scene its own script starts when the leader walks into its trigger (`scriptStart`: nine scenes, among them the Order 16
+  arrival `cs02_s03300`) is started the way that script does it: the leader says the scene's transition integer (how Sam
+  came: 5 on foot) as a fifth number of the plan, and the follower sets it (over a 0 only), raises the scene's trigger-once
+  fact, calls `PreparationBeforeCutscene`, sets the play fact and calls `DSNotifyStartInGameSequence`. The network branches
+  on the integer as it begins; with 0 no branch matched and the follower stayed at `Cutscene+BossBattle` with no HUD after
+  the scene (live 2026-12-14); started the script's way, all three games came back to play;
 - a self-starting idle network is started by its own start function;
 - the network is not in this game's registry (its scene is not streamed in) and Sam is more than 40 m from the leader's place:
   Sam is moved next to it (a spot of his own on a ring round the place) so it streams in, then the gate is asked again;
