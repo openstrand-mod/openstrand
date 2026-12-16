@@ -8,7 +8,9 @@
 #include "cargo.h"
 #include "gamelayout.h"
 #include "discovery.h"
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 namespace mod::worldpost {
@@ -23,4 +25,25 @@ std::string carrier(const cargo::Record&);
 // Fill postConstruction and postSlot on every record on a MULE post whose construction can be read. `why` gets the reason
 // when the construction manager itself cannot be read. Returns how many records were named.
 size_t annotate(const discovery::Sampler&,std::vector<cargo::Record>&,std::string* why=nullptr);
+// The MULE posts that stand in this game: every object of the construction manager's list (count +0x56a258, pointers +0x56a260)
+// whose carrier (object +0xc8, made by 0x2cd4c80 with its type in its first byte) is a MULE post's (type 9), with the construction id
+// (+0x30) and its place (object +0x40, the record's world transform at record +0x28, record = object + 0x18; game axes). Where a
+// MULE that kept a stolen case too long takes it home (caseledger.h, Tick::posts). Empty with `why` when the manager is not readable.
+constexpr uint64_t ObjectCarrierAt=0xc8,ObjectPlaceAt=0x40;
+constexpr uint32_t ObjectsMax=20000;
+struct Point { uint32_t construction=0; std::array<double,3> at{}; uint64_t object=0,carrier=0; };
+std::vector<Point> points(const discovery::Sampler&,std::string* why=nullptr);
+// Putting a cargo record into a MULE post's slot with the game's own calls, as the game's queued load moves a piece between carriers
+// (the remove and add `wcargo take` makes from a post onto the porter, here the other way): a record on a carrier (a MULE, its truck)
+// is removed from its slot (record +0x90; the slot's carrier +0x28, its kind +1) and added to the post's slot of that kind (the post
+// carrier's slots: count +0x10, array +0x18); a record lying in the world is only added. Read back: on a type 9 carrier in that slot.
+// When the add does not take it, a removed record is added back where it was. Game thread only; the calls are bound by the caller.
+struct Calls {
+    std::function<void(uint64_t carrier,uint64_t record,uint8_t slotKind)> remove;
+    std::function<bool(uint64_t carrier,uint8_t slotKind,uint64_t record)> add;
+};
+// "" when the record is in the post's slot (also when it already was), else why not.
+std::string place(const discovery::Sampler&,uint64_t cargoManager,uint32_t index,uint64_t handle,const Point& post,uint8_t slotKind,const Calls&);
+// post-CONSTRUCTION-SLOT (the ledger's carrier text) -> its parts; false when it is not one.
+bool parse(const std::string& carrier,uint32_t& construction,uint8_t& slotKind);
 }

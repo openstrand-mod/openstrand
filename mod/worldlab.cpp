@@ -149,9 +149,19 @@ void mules(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Co
     for(auto& m:ms){double d=0;for(int k=0;k<3;++k)d+=std::pow(m.actor.position[k]-(*porter)[k],2);
         if(d>std::pow(c.radius.value_or(150),2))continue;
         uint64_t e58=0;const bool haveE58=s.readOnce(m.actor.address+0xe58,&e58,8);
+        // What the MULE is doing (muleengage.h): its phase (+0x110, 5 alert), the target's actor id (+0x374), its life state (+0xea0)
+        // and the actor flags (+0xea4: bit 1 temporary baggage). `?` when unreadable.
+        int32_t phase=0,life=0;uint32_t target=0,flags=0;
+        const bool havePhase=s.readOnce(m.actor.address+0x110,&phase,4),haveTarget=s.readOnce(m.actor.address+0x374,&target,4),
+                   haveLife=s.readOnce(m.actor.address+0xea0,&life,4),haveFlags=s.readOnce(m.actor.address+0xea4,&flags,4);
         auto o=stream();o<<"WCARGO row=mule uuid="<<mulecargo::uuid(m.actor.uuid)<<std::hex<<" actor=0x"<<m.actor.address<<" id=0x"<<m.carrier<<" name=0x"<<m.name
             <<" e58="<<(haveE58?"0x":"unreadable")<<(haveE58?e58:0)<<" carrierPtr=0x"<<m.carrierPtr<<std::dec
-            <<" at="<<m.actor.position[0]<<","<<m.actor.position[1]<<","<<m.actor.position[2];log(o.str()+"\n");++shown;
+            <<" at="<<m.actor.position[0]<<","<<m.actor.position[1]<<","<<m.actor.position[2];
+        if(havePhase)o<<" phase="<<phase;else o<<" phase=?";
+        if(haveTarget)o<<" target=0x"<<std::hex<<target<<std::dec;else o<<" target=?";
+        if(haveLife)o<<" life="<<life;else o<<" life=?";
+        if(haveFlags)o<<" flags=0x"<<std::hex<<flags<<std::dec;else o<<" flags=?";
+        log(o.str()+"\n");++shown;
         for(auto& r:rs){bool carried=r.carrier==8&&cargo::location(r)==2&&mulecargo::carriedBy(r,m,ms);double n=0;for(int k=0;k<3;++k)n+=std::pow(r.position[k]-m.actor.position[k],2);
             if(!carried&&!(r.type==16&&cargo::location(r)==1&&n<=9))continue;
             auto l=stream();l<<"WCARGO row=mulecargo uuid="<<mulecargo::uuid(m.actor.uuid)<<" i="<<r.index<<" cat="<<unsigned(r.type)<<" carrier="<<unsigned(r.carrier)<<std::hex
