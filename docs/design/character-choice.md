@@ -431,7 +431,7 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   the game shows the hidden pieces again every tick, so they are hidden again each tick. The BB pod (and the baby) follow Sam's pod part, so the game hides
   them under the self view's part mask; their nodes count as worn while the self body stands in (`chargear::podFollowsMask`), and the pod now shows on
   the self body (6 copies). Hiding again costs about 2 to 11 us a tick (worst tick about 1.3 ms). Open: one picture about three seconds after a
-  clothes change (round 1) showed the pack beside the torso; four later changes did not reproduce it and the cause is unknown.
+  clothes change (round 1) showed the pack beside the torso; four later changes showed the pack touching her back, so it is a short window after a change; cause unknown.
 ### 3.9 Settings
 
 Player settings go in `mod.json` through the launcher; the server rule is the owner's. Defaults are recommendations; none of
