@@ -9,7 +9,7 @@ const std::vector<StyleText>& styles() {
           "You can hand cargo to a friend next to you (H) and load it onto their vehicle.",
           "Finishing an order with cases missing needs a friend to agree (hold F10).",
           "A cutscene is skipped when more than half of you vote for it.",
-          "Players near each other meet the same MULEs in the same places and fight story bosses together.",
+          "Players near each other meet the same MULEs in the same places and fight story bosses and catchers together.",
           "Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on. Options that are in development or unfinished stay off."},
          "More keys to know. A case a friend carries stays theirs: finish early only with their agreement, or wait. If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this)."},
         {Style::Together,"Stay together","For a group that always plays at the same time and wants to do everything side by side.",
@@ -20,7 +20,7 @@ const std::vector<StyleText>& styles() {
          "One player who is away or idle holds up the others. Choose another style when someone has to leave for a while."},
         {Style::Own,"Own pace","For friends who each play their own story side by side and want company, without the newer co-op features.",
          {"You see each other and each other's structures, and deliver alone.",
-          "The new features (signals, rescue, story bosses, vehicles and the rest) are off; you can switch any of them on.",
+          "The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.",
           "Nobody waits for anybody, and everyone skips cutscenes on their own."},
          "Your stories drift apart quickly, and then you no longer have the same orders. A shared order still shares its cases."},
     };
@@ -43,7 +43,7 @@ Set apply(Style style,Set s) {
 #ifndef MUTANT_ADVICE_LEAD
     c.storyLead=d.storyLead;   // nobody is refused in any style (owner, 2026-12-13)
 #endif
-    c.hostFights=c.joinFights=false;
+    c.hostFights=c.joinFights=style!=Style::Own;   // catcher fights together are in Story and Together, not in Own pace
     c.enemyAuthority=d.enemyAuthority;   // on in every style
     if(style==Style::Own){
         c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
@@ -52,7 +52,7 @@ Set apply(Style style,Set s) {
         for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen"||k=="keep_own_look";}
         return s;
     }
-    // every new feature on; the in-development modes and the unfinished stay off (extras() has them off)
+    // every new feature on, the shared catcher fights too; the in-development modes and the unfinished stay off (extras() has them off)
     c.storyEarly="ask";c.cutsceneSkip="majority";
     c.spectate=c.storyBosses=true;s.quickChat=true;
     for(auto& e:extras()){
@@ -259,7 +259,8 @@ namespace {
 Upgrade upgradeDefaults(const std::string& ini) {
     Upgrade u;u.ini=ini;
 #ifndef MUTANT_UPGRADE_NEVER
-    if(strand::iniGet(ini,"launcher",DefaultsKey)==DefaultsVersion)return u;
+    const std::string recorded=strand::iniGet(ini,"launcher",DefaultsKey);
+    if(recorded==DefaultsVersion)return u;
     u.ini=strand::iniSet(u.ini,"launcher",DefaultsKey,DefaultsVersion);
 #ifndef MUTANT_UPGRADE_FRESH_LISTS
     if(fresh(ini))return u;   // nothing was ever saved: the defaults apply, there is nothing to change or tell
@@ -267,8 +268,16 @@ Upgrade upgradeDefaults(const std::string& ini) {
 #ifndef MUTANT_UPGRADE_OWN
     if(styleOf(Set{groupChoicesFromIni(ini),strand::iniGet(ini,"launcher","quick_chat")!="0"})==Style::Own)return u;   // Own pace is a way to play, not a leftover
 #endif
-    std::vector<std::string> keys{"spectate","group_bosses","quick_chat","group_enemy_authority"};
-    for(auto& e:extras())if(e.on)keys.push_back(e.key);
+    // Version 1 turned on the whole list; version 2 added the shared catcher fights. A file recorded at 1 gets only what version 2 added.
+    std::vector<std::string> keys;
+#ifndef MUTANT_UPGRADE_V2_ALL
+    if(recorded!="1")
+#endif
+    {
+        keys={"spectate","group_bosses","quick_chat","group_enemy_authority"};
+        for(auto& e:extras())if(e.on)keys.push_back(e.key);
+    }
+    keys.push_back("host_fights");keys.push_back("join_fights");
     for(auto& k:keys){
         if(exemptFromUpgrade(k)||strand::iniGet(ini,"launcher",k)!="0")continue;
 #ifndef MUTANT_UPGRADE_NO_WRITE

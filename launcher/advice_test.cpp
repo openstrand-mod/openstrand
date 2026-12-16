@@ -67,11 +67,11 @@ int main(){
         for(auto st:{S::Story,S::Together}){
             auto all=ad::apply(st,none);
             check_msg(all.choices.groupSignals&&all.choices.groupShout&&all.choices.groupRescue&&all.choices.lostCargoNotices&&all.choices.groupLoad&&all.choices.storyBosses&&all.choices.spectate&&all.choices.groupRoster
-                  &&all.choices.groupZiplines&&all.choices.groupVoidouts&&all.choices.groupWear&&all.choices.groupBoard&&all.choices.groupFootpaths&&all.choices.groupMarkers&&all.choices.gestures&&all.choices.riderPose&&all.choices.vehiclePush&&all.choices.parkedVehicles&&all.choices.groupPullFree&&all.choices.groupCarry&&all.quickChat,"Story and Together turn on every new story co-op feature");
-            check_msg(!all.choices.groupReplays&&!all.choices.groupBossReplays&&!all.choices.fightHandoff&&!all.choices.hostFights&&!all.choices.joinFights&&!all.choices.groupScan,"and leave the modes in development and the unfinished off");
+                  &&all.choices.groupZiplines&&all.choices.groupVoidouts&&all.choices.groupWear&&all.choices.groupBoard&&all.choices.groupFootpaths&&all.choices.groupMarkers&&all.choices.gestures&&all.choices.riderPose&&all.choices.vehiclePush&&all.choices.parkedVehicles&&all.choices.groupPullFree&&all.choices.groupCarry&&all.choices.hostFights&&all.choices.joinFights&&all.quickChat,"Story and Together turn on every new story co-op feature, the shared catcher fights included");
+            check_msg(!all.choices.groupReplays&&!all.choices.groupBossReplays&&!all.choices.fightHandoff&&!all.choices.groupScan,"and leave the modes in development and the unfinished off");
         }
         {auto own=ad::apply(S::Own,ad::Set{});
-         check_msg(!own.choices.groupSignals&&!own.choices.storyBosses&&!own.choices.spectate&&!own.choices.gestures&&!own.quickChat&&own.choices.groupMaterials&&own.choices.groupSigns,"Own pace keeps the new features off");}
+         check_msg(!own.choices.groupSignals&&!own.choices.storyBosses&&!own.choices.spectate&&!own.choices.gestures&&!own.choices.hostFights&&!own.choices.joinFights&&!own.quickChat&&own.choices.groupMaterials&&own.choices.groupSigns,"Own pace keeps the new features off");}
         {launcher::GroupChoices d;ad::Set def{d,true};
          check_msg(d.spectate&&d.storyBosses&&d.groupSignals&&d.groupShout&&d.groupRoster&&d.groupZiplines&&!d.groupScan&&!d.groupReplays&&!d.fightHandoff,"the defaults of GroupChoices are everything new on");}
         for(auto& t:ad::styles())for(auto m:t.means)check_msg(std::string(m).find("waits at your destination")==std::string::npos,"no pre-ledger wording in a style");
@@ -82,7 +82,7 @@ int main(){
         for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.routeKey==0x77&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
     }
     // every group choice that is not a key or a number has an entry, with a consequence for each value
-    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version","my_character","show_characters","self_character","joiner_cargo"},seen;
+    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version","my_character","show_characters","self_character"},seen;   // joiner_cargo has an entry (advice.cpp)
     for(auto& kv:launcher::groupChoicesPairs(launcher::GroupChoices{}))if(!own.count(kv.first))keys.insert(kv.first);
     for(auto& x:ad::settings()){
         check_msg(seen.insert(x.key).second&&keys.count(x.key),"one entry per choice, and only for a choice: "+x.key);

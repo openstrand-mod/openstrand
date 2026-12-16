@@ -135,7 +135,6 @@ std::string keyNote(const GroupChoices& c) {
 }
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
-    auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
     if(strand::iniGet(ini,"launcher","story_lead")=="one")c.storyLead="one";
@@ -148,7 +147,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
     if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
     c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.storyBosses=strand::iniGet(ini,"launcher","group_bosses")!="0";   // on unless turned off
-    c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
+    c.hostFights=strand::iniGet(ini,"launcher","host_fights")!="0";c.joinFights=strand::iniGet(ini,"launcher","join_fights")!="0";   // on unless turned off
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
     c.storyDialogs=strand::iniGet(ini,"launcher","story_dialogs")!="0";   // on by default: absent is on
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
@@ -337,6 +336,9 @@ std::string groupChoicesConfig(const Session& s) {
         json+=",\"group_boss_higgs\":true,\"group_boss_cliff\":true";
 #endif
     }
+#ifndef MUTANT_CHOICES_OFF_UNWRITTEN
+    else if(!c.storyBosses)json+=",\"group_bosses\":false";   // the mod's default is on in group play: a turned-off choice is written
+#endif
     if(c.enemyAuthority&&others&&token){json+=",\"group_enemy_authority\":true";
 #ifndef MUTANT_CHOICES_ENEMY_APPLY
         // with it: a tie-up counts in the game that runs the MULE, and enemies notice, aim at and chase every player
@@ -346,10 +348,18 @@ std::string groupChoicesConfig(const Session& s) {
 #else
     if(c.spectate)json+=",\"spectate\":true";
     if(c.storyBosses)json+=",\"group_bosses\":true,\"group_boss_higgs\":true,\"group_boss_cliff\":true";
+#ifndef MUTANT_CHOICES_OFF_UNWRITTEN
+    else json+=",\"group_bosses\":false";
+#endif
     if(c.enemyAuthority)json+=",\"group_enemy_authority\":true";
 #endif
+    // The fights are on in the mod where it can run them: a turned-off choice is written as false, never left out.
     if(c.hostFights)json+=",\"host_fights\":true";
     if(c.joinFights)json+=",\"join_fights\":true";
+#ifndef MUTANT_CHOICES_OFF_UNWRITTEN
+    if(!c.hostFights)json+=",\"host_fights\":false";
+    if(!c.joinFights)json+=",\"join_fights\":false";
+#endif
     // The features with no control before: each is written only where the mod's configuration accepts it, so a choice that
     // cannot work in this session (no notice token, no other players drawn, a feature it builds on switched off) is left
     // out, never refused. Written with their own key, in the order of extras().
