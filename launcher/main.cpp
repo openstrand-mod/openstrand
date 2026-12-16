@@ -249,17 +249,28 @@ void setHelpText(const std::wstring& s){auto c=child(HelpLine);if(c&&text(c)!=s)
 // running it is the only account folder the co-op saves (or, failing that, the ordinary saves) have.
 fs::path coopGame(){return saves::gameFolder(options.data/"redirect-data"/"local");}
 fs::path ordinaryGame(){return saves::gameFolder(known(FOLDERID_LocalAppData));}
+bool epicCopy();
 uint32_t steamAccount(){
+    // The Epic copy's saves are not the Steam account's: nothing is signed for or read from Steam's account for it.
+    if(epicCopy())return 0;
     DWORD value=0,size=sizeof(value);
     if(RegGetValueW(HKEY_CURRENT_USER,L"Software\\Valve\\Steam\\ActiveProcess",L"ActiveUser",RRF_RT_REG_DWORD,nullptr,&value,&size)==ERROR_SUCCESS&&value)return value;
     for(auto& folder:{coopGame(),ordinaryGame()}){auto found=saves::accounts(folder);if(found.size()==1)return found[0];}
     return 0;
 }
-fs::path coopAccount(){auto id=steamAccount();if(!id)throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");return coopGame()/std::to_string(id);}
+// The chosen game folder is the Epic Games Store copy (docs/design/epic.md): its saves belong to the Epic account,
+// which the launcher's save tools do not know yet, and it signs in to a group server by this install's key.
+bool epicCopy(){try{return install::gameExe(fs::path(gameFolder)).store==install::Store::Epic;}catch(const std::exception& e){launcher::logSwallow("looking at the game folder",e);return false;}}
+// Why a feature that needs the Steam account cannot run: for the Epic copy, what works instead.
+std::string noSteamAccount(){
+    return epicCopy()?"This needs a Steam account, and the game folder chosen in Settings is the Epic Games Store copy. Copying saves and test saves "
+                      "work with the Steam copy only for now; group servers that know players by their keys (the default) work with either."
+                     :"Your Steam account is not known yet. Start Steam, then try again.";}
+fs::path coopAccount(){auto id=steamAccount();if(!id)throw std::runtime_error(noSteamAccount());return coopGame()/std::to_string(id);}
 std::optional<saves::Checkpoint> ownSave(){try{return saves::newest(coopAccount());}catch(const std::exception& e){launcher::logSwallow("reading the own save",e);return std::nullopt;}}
 void importSaves(HWND h){
     if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before copying saves.");
-    auto id=steamAccount();if(!id)throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
+    auto id=steamAccount();if(!id)throw std::runtime_error(noSteamAccount());
     auto from=ordinaryGame()/std::to_string(id),to=coopGame()/std::to_string(id);
     bool have=bool(saves::newest(to));
     if(MessageBoxW(h,have?L"Copy your ordinary Death Stranding saves into co-op?\n\nYour current co-op saves move to a backups folder. Your ordinary saves are only read, never changed."
@@ -539,11 +550,11 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr){
     auto send=strand::transport(t);strand::Policy rules;auto fetched=strand::fetchPolicy(t,send,rules);
     if(fetched==strand::Fetch::Old){
         if(s.publishJobs)throw std::runtime_error("This server does not support job publishing. Turn off Publish jobs from Strandbox to join.");
-        if(t.account.empty())throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
+        if(t.account.empty())throw std::runtime_error(noSteamAccount());
         MessageBoxW(window,wtext(strand::fetchText(fetched)).c_str(),L"Group server",MB_OK|MB_ICONINFORMATION);return true;}
     if(fetched!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(fetched));
     {std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);}   // a server that takes keys: as this install's key
-    if(t.account.empty())throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
+    if(t.account.empty())throw std::runtime_error(noSteamAccount());
     if(rulesOut)*rulesOut=rules;
     strand::Me me;std::string why;auto chosen=strand::remembered(readIni(),rules);
     std::string mine=strand::fetchMe(t,send,me,why)?me.text():why;
@@ -664,7 +675,7 @@ void strandView(){
     auto refresh=[&]{
         std::string why;auto fetched=strand::fetchPolicy(t,send,rules);shown=fetched==strand::Fetch::Ok;std::string info=shown?rules.text():strand::fetchText(fetched);
         if(shown&&!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){shown=false;info+="\r\n\r\n"+why;}
-        if(shown&&t.account.empty()){shown=false;info+="\r\n\r\nYour Steam account is not known yet. Start Steam, then try again.";}
+        if(shown&&t.account.empty()){shown=false;info+="\r\n\r\n"+noSteamAccount();}
         me=strand::Me();
         if(shown&&strand::fetchMe(t,send,me,why))info+="\r\n\r\n"+me.text()+(me.known?"\r\nYour choices here: "+strand::choicesText({me.offerBuilds.empty()?rules.value("offer_builds"):me.offerBuilds,me.offerOld.empty()?rules.value("offer_old"):me.offerOld})+".":"");
         SetWindowTextW(item(Info),wtext(info).c_str());
@@ -1625,7 +1636,7 @@ strand::Target challengeTarget(strand::Transport& send){
     auto t=targetOf(strandSession);send=strand::transport(t);strand::Policy rules;std::string why;
     auto fetched=strand::fetchPolicy(t,send,rules);if(fetched!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(fetched));
     if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);
-    if(t.account.empty())throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
+    if(t.account.empty())throw std::runtime_error(noSteamAccount());
     return t;}
 void refreshServer(){
     strand::Transport send;auto t=challengeTarget(send);std::string why;
