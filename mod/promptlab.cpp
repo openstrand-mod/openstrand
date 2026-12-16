@@ -1,4 +1,5 @@
 #include "promptlab.h"
+#include "codepins.h"
 #include "image.h"
 #include <chrono>
 #include <algorithm>
@@ -216,21 +217,20 @@ Block makeBlock(const Vec3& place,double angleDeg){
 
 std::string checkProject(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_PROJECT_PIN
-    uint8_t got[sizeof ProjectBytes]{};
-    if(!s.read(base+ProjectRva,got,sizeof got))return "the projection gate is not readable";
-    if(std::memcmp(got,ProjectBytes,sizeof got))return "the projection gate's bytes differ from build 13300582";
+    (void)base;   // the sampler's own image (codepins.h): a mapped build's moved displacements are the same code
+    if(auto why=codepins::differs(s,"projection gate",ProjectRva,ProjectBytes,sizeof ProjectBytes);!why.empty())
+        return why.find("not readable")!=std::string::npos?"the projection gate is not readable":"the projection gate's bytes differ from build 13300582";
 #else
     (void)s;(void)base;
 #endif
     return {};}
 
 std::string check(const discovery::Sampler& s,mod::ImageBase base){
-    uint8_t got[sizeof RegisterBytes]{};
 #ifndef MUTANT_PROMPTLAB_PINS
-    if(!s.read(base+RegisterRva,got,sizeof RegisterBytes))return "the register export is not readable";
-    if(std::memcmp(got,RegisterBytes,sizeof RegisterBytes))return "the register export's bytes differ from build 13300582";
-    if(!s.read(base+UnregisterRva,got,sizeof UnregisterBytes))return "the unregister export is not readable";
-    if(std::memcmp(got,UnregisterBytes,sizeof UnregisterBytes))return "the unregister export's bytes differ from build 13300582";
+    if(auto why=codepins::differs(s,"register export",RegisterRva,RegisterBytes,sizeof RegisterBytes);!why.empty())
+        return why.find("not readable")!=std::string::npos?"the register export is not readable":"the register export's bytes differ from build 13300582";
+    if(auto why=codepins::differs(s,"unregister export",UnregisterRva,UnregisterBytes,sizeof UnregisterBytes);!why.empty())
+        return why.find("not readable")!=std::string::npos?"the unregister export is not readable":"the unregister export's bytes differ from build 13300582";
 #endif
     uint64_t G=0;if(!s.read(base+game::DSPlayerSystem::Slot,&G,8)||!pointerLike(G))return "the player system is not there yet";
     return {};

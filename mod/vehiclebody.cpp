@@ -1,4 +1,5 @@
 #include "vehiclebody.h"
+#include "codepins.h"
 #include "image.h"
 #include "gamelayout.h"
 #include <algorithm>
@@ -100,7 +101,7 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
         need(bool(f.resolve)&&bool(f.scene)&&bool(f.create)&&bool(f.promote),"vehicle body native calls missing");
 #endif
 #ifndef MUTANT_VBODY_SIGNATURE
-        for(auto& fp:fingerprints()){std::vector<uint8_t> got(fp.bytes.size());need(s.read(s.base+fp.rva,got.data(),got.size())&&got==fp.bytes,"vehicle body instruction fingerprint differs");}
+        for(auto& fp:fingerprints())need(codepins::differs(s,"vehicle body",fp.rva,fp.bytes.data(),fp.bytes.size()).empty(),"vehicle body instruction fingerprint differs");
 #endif
 #ifndef MUTANT_VBODY_IDENTITY
         need(v.kind==ds::Motorbike||v.kind==ds::Truck,"vehicle body kind unsupported");

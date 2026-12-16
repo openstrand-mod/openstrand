@@ -765,8 +765,8 @@ image-test: build/image-test
 test: image-test
 # Pinned code addresses checked by their bytes (codepins.h) over fake memory.
 CODEPINS_SRC = codepins_test.cpp discovery.cpp
-CODEPINS_MUTANTS = CODEPINS_IGNORE_BYTES CODEPINS_EVERY_CALL
-build/codepins-test: $(CODEPINS_SRC) codepins.h discovery.h | build
+CODEPINS_MUTANTS = CODEPINS_IGNORE_BYTES CODEPINS_EVERY_CALL CODEPINS_HELPER_ANY CODEPINS_TARGET_PLAIN_SUM CODEPINS_ANY_DISPLACEMENT CODEPINS_PARTIAL_ANY
+build/codepins-test: $(CODEPINS_SRC) codepins.h discovery.h image.h | build
 	$(CXX) $(FLAGS) $(CODEPINS_SRC) -o $@
 codepins-test: build/codepins-test
 	./build/codepins-test

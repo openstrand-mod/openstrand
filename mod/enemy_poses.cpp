@@ -33,9 +33,8 @@ std::function<bool(uint64_t,const Place&)> nativeTeleport(discovery::Sampler& s)
     static codepins::Once muleChecked,baseChecked;
     muleChecked.require(s,mulePin,"MULE teleport function differs");
     baseChecked.require(s,basePin,"actor teleport function differs");
-    int32_t rel=0;uint8_t op=0;
-    if(!s.read(s.base+0x2ad216c,&op,1)||op!=0xe8||!s.read(s.base+0x2ad216d,&rel,4)||0x2ad216c+5+int64_t(rel)!=int64_t(BaseTeleport))throw std::runtime_error("MULE teleport does not call the actor teleport");
-    if(!s.read(s.base+0x22f8dd5,&op,1)||op!=0xe8||!s.read(s.base+0x22f8dd6,&rel,4)||0x22f8dd5+5+int64_t(rel)!=int64_t(EntityTeleport))throw std::runtime_error("actor teleport does not call the entity teleport");
+    if(!codepins::direct(s,"MULE teleport call",0x2ad216c,0xe8,BaseTeleport).empty())throw std::runtime_error("MULE teleport does not call the actor teleport");
+    if(!codepins::direct(s,"actor teleport call",0x22f8dd5,0xe8,EntityTeleport).empty())throw std::runtime_error("actor teleport does not call the entity teleport");
     uint64_t slot=0;if(!s.read(s.base+game::DSMuleGameActor::Vtable+TeleportSlot,&slot,8)||slot!=s.base+TeleportFunction)throw std::runtime_error("MULE actor vtable differs");
     auto* sp=&s;
     return [sp](uint64_t actor,const Place& p)->bool{

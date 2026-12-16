@@ -221,21 +221,17 @@ void RowShow::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t P,co
     showing_=true;index_=i;refused_=nullptr;}
 
 namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n,uint8_t* got=nullptr){
-    uint8_t buf[32]{};if(n>sizeof buf||!codepins::read(s,s.base+rva,buf,n))return false;
-    if(got)std::memcpy(got,buf,n);
-    return !std::memcmp(buf,want,n);}
+bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"HUD row",rva,want,n).empty();}
 }
 std::string checkRowSite(const discovery::Sampler& s,mod::ImageBase base){
     (void)base;
     uint8_t got[12]{};
-    if(!s.read(s.base+RowSite-7,got,12))return "the producer's call site is not readable";
+    if(!codepins::read(s,s.base+RowSite-7,got,12))return "the producer's call site is not readable";
 #ifndef MUTANT_PROMPTLAB_ROW_SITE
-    if(std::memcmp(got,RowSiteBytes,12)){
-        // Already the mod's own call (the stub's displacement): fine for a second install, not for any other change.
-        return "the producer's call site differs from build 13300582 (not the original call)";}
-    int32_t rel=0;std::memcpy(&rel,got+8,4);
-    if(uint64_t(int64_t(RowSite+5)+rel)!=RowProducer)return "the producer's call does not target 0x27d1460";
+    // The game's own bytes (codepins.h: the mod's own call is read as the original; the padding below tells a second install).
+    if(!codepins::differs(s,"producer call site",RowSite-7,RowSiteBytes,12).empty())
+        return "the producer's call site differs from build 13300582 (not the original call)";
+    if(!codepins::reaches(s,"producer call",RowSite,1,5,RowProducer).empty())return "the producer's call does not target 0x27d1460";
 #endif
     uint8_t pad[12]{};
     if(!s.read(s.base+RowStub,pad,12))return "the stub padding is not readable";
@@ -262,8 +258,8 @@ const std::array<RowPin,10> RenderPins={{
 }};
 std::string checkRowRenderer(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_RENDER_PIN
-    for(const auto& p:RenderPins){std::array<uint8_t,16> b{};
-        if(!s.read(base+p.rva,b.data(),b.size())||b!=p.bytes)return "renderer target "+hex(p.rva)+" differs from build 13300582";}
+    for(const auto& p:RenderPins)
+        if(!codepins::differs(s,"renderer target",p.rva,p.bytes.data(),p.bytes.size()).empty())return "renderer target "+hex(p.rva)+" differs from build 13300582";
     const auto slot=rd<uint64_t>(s,base+RowUpdateSlot);
     if(!slot||*slot!=base+RowUpdate)return "the action renderer update slot differs from build 13300582";
 #else
@@ -652,10 +648,11 @@ std::string patchHooks(const discovery::Sampler& s,mod::ImageBase B,uint64_t pro
     if(const auto why=checkRowSite(s,B);!why.empty())return why;
     if(const auto why=checkRowRenderer(s,B);!why.empty())return why;
     // The renderer's slot, the stub `mov rax, producer; jmp rax` in the padding, then the producer call's target.
-    const int32_t rel=int32_t(int64_t(RowStub)-int64_t(RowSite+5));std::string why;
+    // the call's new rel32 between the places site and stub have in the running build (a mapped build may move them apart)
+    const auto rel=codepatch::rel32(B+RowSite+5,B+RowStub);if(!rel)return "the row stub is out of reach";std::string why;
     if(!group.apply({codepatch::slot("row update slot",B+RowUpdateSlot,renderer),
                      codepatch::code("row stub",B+RowStub,codepatch::jump(codepatch::Jump::Rax12,B+RowStub,producer)),
-                     codepatch::code("row call",B+RowSite+1,codepatch::bytesOf(rel))},why))return why;
+                     codepatch::code("row call",B+RowSite+1,codepatch::bytesOf(*rel))},why))return why;
     return {};
 }
 #ifdef _WIN32

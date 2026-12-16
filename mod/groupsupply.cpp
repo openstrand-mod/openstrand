@@ -1,4 +1,5 @@
 #include "groupsupply.h"
+#include "codepins.h"
 #include "image.h"
 #include "gamelayout.h"
 #include "groupevents.h"
@@ -183,8 +184,7 @@ std::vector<Structure> read(const discovery::Sampler& s,mod::ImageBase base,uint
 }
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
-    auto same=[&s](uint64_t rva,std::initializer_list<uint8_t> want){
-        std::vector<uint8_t> got(want.size());return s.read(s.base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
+    auto same=[&s](uint64_t rva,std::initializer_list<uint8_t> want){return codepins::differs(s,"group supply",rva,want.begin(),want.size()).empty();};
     // The routines shared with roads.cpp (give, status, queue, the level totals), the repair method and this porter's repair.
     if(!same(0x2c321a0,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x40})||!same(0x2c59770,{0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8b,0xec})
        ||!same(0x2c69170,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20})||!same(0x2c5d9d0,{0x40,0x55,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48})

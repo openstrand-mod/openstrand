@@ -625,11 +625,11 @@ std::string newGameCallChainDiffer(const discovery::Sampler& s){
         {NewGameSaveSite,NewGameSaveRva,true,"settings save"},
     };
     for(const auto& c:sites){
-        uint8_t b[5];const uint64_t at=s.base+c.at;
-        if(!s.read(at,b,5))return std::string("native New Game ")+c.name+" call site is not readable";
-        if(b[0]!=(c.tail?0xe9:0xe8))return std::string("native New Game ")+c.name+" call site is not a direct "+(c.tail?"jump":"call");
-        int32_t rel=0;std::memcpy(&rel,b+1,4);
-        if(int64_t(c.at)+5+rel!=int64_t(c.target))return std::string("native New Game ")+c.name+" target differs";
+        // the target decoded where the call is in the running build (codepins.h direct): a mapped build moves the rel32
+        uint8_t b=0;
+        if(!codepins::read(s,s.base+c.at,&b,1))return std::string("native New Game ")+c.name+" call site is not readable";
+        if(b!=(c.tail?0xe9:0xe8))return std::string("native New Game ")+c.name+" call site is not a direct "+(c.tail?"jump":"call");
+        if(!codepins::direct(s,c.name,c.at,c.tail?0xe9:0xe8,c.target).empty())return std::string("native New Game ")+c.name+" target differs";
     }
     return {};
 }
@@ -1068,9 +1068,8 @@ std::string verifySplash(const discovery::Sampler& s){
     // DSUISplashScreenMenuFunction::vfunc_14 prologue (build 13300582): mov [rsp+0x10],rbx; push rdi; sub rsp,0x30.
     static const uint8_t prologue[10]={0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30};
 #ifndef MUTANT_TITLEFLOW_SPLASH_PIN
-    std::vector<uint8_t> got(sizeof prologue);
-    if(!s.read(s.base+SplashUpdateRva,got.data(),got.size()))return "the splash update prologue could not be read";
-    if(std::memcmp(got.data(),prologue,sizeof prologue)!=0)return "the splash update prologue differs";
+    if(auto why=codepins::differs(s,"splash update",SplashUpdateRva,prologue,sizeof prologue);!why.empty())
+        return why.find("not readable")!=std::string::npos?"the splash update prologue could not be read":"the splash update prologue differs";
 #endif
     return {};
 }

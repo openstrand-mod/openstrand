@@ -553,9 +553,9 @@ const std::vector<BackpackCall>& backpackCalls(){
 }
 bool backpackSignatures(const discovery::Sampler& s){
     for(auto& call:backpackCalls()){
-        uint64_t at=s.base+call.rva;std::array<uint8_t,32> bytes{};
-        bool code=false;for(auto& section:s.sections)if(section.executable&&at>=section.address&&at-section.address<=section.size&&bytes.size()<=section.size-(at-section.address))code=true;
-        if(!code||!s.readOnce(at,bytes.data(),bytes.size())||bytes!=call.bytes)return false;
+        uint64_t at=s.base+call.rva;
+        bool code=false;for(auto& section:s.sections)if(section.executable&&at>=section.address&&at-section.address<=section.size&&call.bytes.size()<=section.size-(at-section.address))code=true;
+        if(!code||!codepins::differs(s,"backpack call",call.rva,call.bytes.data(),call.bytes.size()).empty())return false;
     }
     return true;
 }

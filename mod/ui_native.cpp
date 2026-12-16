@@ -1,4 +1,5 @@
 #include "ui_native.h"
+#include "codepins.h"
 #include "image.h"
 #include "codepatch.h"
 #include "localplayer.h"
@@ -51,11 +52,15 @@ const std::vector<Pin>& playerPins(){
         {UnlockRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48},"input unlock"}};
     return p;}
 std::string checkPinList(const discovery::Sampler& s,mod::ImageBase base,const std::vector<Pin>& list){
+    (void)base;   // the sampler's own image: on a mapped build a moved rel32 (the OnDecide thunk's) is the same code (codepins.h)
     for(const auto& p:list){
-        std::vector<uint8_t> got(p.bytes.size());
-        if(!s.read(base+p.rva,got.data(),got.size()))return std::string(p.name)+" is not readable";
 #ifndef MUTANT_UINATIVE_PIN_BYTES
-        for(size_t i=0;i<got.size();++i)if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))return std::string(p.name)+" ("+hex(p.rva)+") differs from build 13300582";
+        if(auto why=codepins::differs(s,p.name,p.rva,p.bytes);!why.empty())
+            return why.find("not readable")!=std::string::npos?std::string(p.name)+" is not readable"
+                  :why.find("no place")!=std::string::npos?why:std::string(p.name)+" ("+hex(p.rva)+") differs from build 13300582";
+#else
+        std::vector<uint8_t> got(p.bytes.size());
+        if(!codepins::read(s,s.base+p.rva,got.data(),got.size()))return std::string(p.name)+" is not readable";
 #endif
     }
     return {};}

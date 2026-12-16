@@ -1,4 +1,5 @@
 #include "patrolpath.h"
+#include "codepins.h"
 #include "image.h"
 #include "gamelayout.h"
 #include <algorithm>
@@ -153,8 +154,7 @@ Api native(const discovery::Sampler& s) {
     throw std::runtime_error("native patrol path registration needs the game (Windows)");
 #else
     auto checkBytes = [&](uint64_t rva, const std::array<uint8_t, 16>& want) {
-        std::array<uint8_t, 16> got{};
-        if (!s.readStrict(s.base + rva, got.data(), got.size()) || got != want)
+        if (!codepins::differs(s, "patrol path", rva, want.data(), want.size()).empty())
             throw std::runtime_error("pinned code differs at " + hex(rva));
     };
     for (const auto& p : pins()) checkBytes(p.rva, p.bytes);
@@ -171,8 +171,8 @@ Api native(const discovery::Sampler& s) {
     checkPtr(NodeVtable + 0x08, NodeDelDtor, "DSPatrolPathNode dtor");
     checkPtr(MsgSetPatrolPathVtable + 0x00, MsgSetPatrolGetRtti, "MsgDSSetPatrolPath GetRTTI");
     {
-        std::array<uint8_t, 11> msgDtorGot{}, msgDtorWant{{0x48,0x8d,0x05,0xa9,0x62,0x19,0x02,0x48,0x89,0x01,0xc3}};
-        if (!s.readStrict(s.base + MsgDtor, msgDtorGot.data(), msgDtorGot.size()) || msgDtorGot != msgDtorWant)
+        static const uint8_t msgDtorWant[11] = {0x48,0x8d,0x05,0xa9,0x62,0x19,0x02,0x48,0x89,0x01,0xc3};
+        if (!codepins::differs(s, "MsgDtor", MsgDtor, msgDtorWant, sizeof msgDtorWant).empty())
             throw std::runtime_error("pinned code differs at 0x19f0360 (MsgDtor)");
     }
 

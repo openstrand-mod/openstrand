@@ -1,4 +1,5 @@
 #include "structure_social.h"
+#include "codepins.h"
 #include "image.h"
 #include <algorithm>
 #include <array>
@@ -86,7 +87,7 @@ Calls nativeCalls(discovery::Sampler& s){
         {0x190aa00,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x01}},
         {0x190ad20,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19,0x48,0x8d,0x05}},
         {0x190adf0,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48}}};
-    for(auto& site:sites){std::vector<uint8_t> got(site.bytes.size());if(!s.read(s.base+site.at,got.data(),got.size())||got!=site.bytes)throw std::runtime_error("structure social function differs at "+std::to_string(site.at));}
+    for(auto& site:sites){if(!codepins::differs(s,"structure social",site.at,site.bytes.data(),site.bytes.size()).empty())throw std::runtime_error("structure social function differs at "+std::to_string(site.at));}
     const mod::ImageBase base=s.base;auto* sp=&s;
     auto drop=reinterpret_cast<void(*)(uint32_t*)>(base+0x34abff0);
     Calls c;

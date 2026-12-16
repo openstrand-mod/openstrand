@@ -63,29 +63,108 @@ inline bool movedDisplacement(const discovery::Sampler& s,const Pin& p,const std
         if(!same)continue;
         end=k+4;return true;
     }
+    // A pin that ends inside a displacement (a function's first 16 bytes cut through a `mov rax,[rip+d]`): the window
+    // runs past the pin, so the pin holds only its low bytes. The game's whole rel32 (read past the pin) reaches a place
+    // that the map moves back to the pinned build; the pinned build's rel32 to that place must have the pin's low bytes.
+    for(size_t k=i>=3?i-3:0;k<=i;++k) {
+        if(k+4<=got.size())continue;
+        bool concrete=true;for(size_t j=k;j<got.size();++j)concrete&=p.bytes[j]>=0;
+        if(!concrete)continue;
+        uint8_t window[4]{};const size_t have=got.size()-k;
+        for(size_t j=0;j<have;++j)window[j]=got[k+j];
+        if(!read(s,at+got.size(),window+have,4-have))continue;   // past the pin: the game's own bytes
+        uint32_t ub=0;for(size_t j=0;j<4;++j)ub|=uint32_t(window[j])<<(8*j);
+        for(const uint64_t imm:{0,1,2,4}) {
+            const uint64_t buildTarget=buildRva+k+4+imm+uint64_t(int64_t(int32_t(ub)));
+            const uint64_t pinnedTarget=image::toPinned(*m,buildTarget);
+            if(image::unmapped(pinnedTarget))continue;
+            const uint32_t up=uint32_t(pinnedTarget-(p.rva+k+4+imm));
+            bool low=true;
+#ifndef MUTANT_CODEPINS_PARTIAL_ANY
+            for(size_t j=0;j<have;++j)low&=uint8_t(up>>(8*j))==uint8_t(p.bytes[k+j]);
+#endif
+            if(low){end=got.size();return true;}
+        }
+    }
     return false;
+}
+// "" when the pin's bytes are at base+rva (the one rule: equal on the pinned build; on a mapped build also a moved rel32
+// displacement), else why not: no place in this build, not readable, or a difference. Not the section test of check().
+inline std::string compare(const discovery::Sampler& s,const Pin& p){
+    const auto at=s.base+p.rva;
+    // A pin the running build has no place for (image.h): the feature is not for this build (yet).
+    if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
+    std::vector<uint8_t> got(p.bytes.size());
+    if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
+    for(size_t i=0;i<got.size();++i)
+#ifndef MUTANT_CODEPINS_IGNORE_BYTES
+        if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i])) {
+            size_t end=0;
+            if(movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
+#else
+        if(false) {
+#endif
+            return std::string(p.name)+" ("+hexRva(p.rva)+") differs from the pinned build";
+        }
+    return {};
+}
+// A hand-made check of the game's code bytes (a call site, a thunk, a function's head): the same rule as check(), for
+// code that is not in a table. -1: any byte. Never compare the game's code by hand: that refuses a moved displacement.
+inline std::string differs(const discovery::Sampler& s,const char* name,uint64_t rva,const std::vector<int16_t>& bytes){
+#ifndef MUTANT_CODEPINS_HELPER_ANY
+    return compare(s,Pin{name,rva,bytes});
+#else
+    (void)s;(void)name;(void)rva;(void)bytes;return {};   // the mutant: a hand-made check that takes anything
+#endif
+}
+inline std::string differs(const discovery::Sampler& s,const char* name,uint64_t rva,const uint8_t* bytes,size_t n){
+    return differs(s,name,rva,std::vector<int16_t>(bytes,bytes+n));
+}
+// A relative operand in the game's code: the instruction at pinned-build RVA `rva`, `len` bytes long, holds a rel32 at
+// +relOff (an e8/e9 target, a rip-relative displacement; rip counts from the instruction's end). Its target is decoded
+// where the instruction is in the running build, (base+rva)+len+rel32, so on a mapped build it is the build's own
+// displacement counted from the build's own address. Never decode it as rva+len+rel32: on a mapped build that adds the
+// build's displacement to the pinned build's RVA and reaches nowhere. On the pinned build both are the same sum.
+// The address the rel32 reaches, or 0 when the instruction has no place in this build or is not readable.
+inline uint64_t reachedAddress(const discovery::Sampler& s,uint64_t rva,unsigned relOff,unsigned len){
+    const uint64_t at=s.base+rva;int32_t rel=0;
+    if(image::unmapped(at)||relOff+4>len||!read(s,at+relOff,&rel,4))return 0;
+#ifndef MUTANT_CODEPINS_TARGET_PLAIN_SUM
+    return at+len+uint64_t(int64_t(rel));
+#else
+    return s.base+(rva+len+uint64_t(int64_t(rel)));   // the mutant: the build's displacement added to the pinned RVA
+#endif
+}
+// The same target as a pinned-build RVA (address - base), for a caller that names it; UnmappedBit|.. when the target
+// has no place in the pinned build or the instruction is not readable (never equal to an RVA of either build).
+inline uint64_t target(const discovery::Sampler& s,uint64_t rva,unsigned relOff,unsigned len){
+    const uint64_t to=reachedAddress(s,rva,relOff,len);
+    return to?to-s.base:image::UnmappedBit|rva;
+}
+// "" when that operand reaches the pinned-build RVA `want` (the place `want` has in the running build), else why not.
+inline std::string reaches(const discovery::Sampler& s,const char* name,uint64_t rva,unsigned relOff,unsigned len,uint64_t want){
+    const char* build=s.base.map()?s.base.map()->name:"pinned";
+    if(image::unmapped(s.base+rva))return std::string(name)+" ("+hexRva(rva)+") has no place in this game build ("+build+")";
+    if(image::unmapped(s.base+want))return std::string(name)+" target ("+hexRva(want)+") has no place in this game build ("+build+")";
+    const uint64_t to=reachedAddress(s,rva,relOff,len);
+    if(!to)return std::string(name)+" ("+hexRva(rva)+") is not readable";
+    if(to!=s.base+want)return std::string(name)+" ("+hexRva(rva)+") does not reach "+hexRva(want)+" as in the pinned build";
+    return {};
+}
+// "" when the instruction at rva is a direct call (0xe8) or jump (0xe9) whose rel32 reaches `want`, else why not.
+inline std::string direct(const discovery::Sampler& s,const char* name,uint64_t rva,uint8_t opcode,uint64_t want){
+    if(auto why=differs(s,name,rva,std::vector<int16_t>{opcode});!why.empty())return why;
+    return reaches(s,name,rva,1,5,want);
 }
 // "" when every pin's bytes are at base+rva, inside an executable section; else why the first one is not.
 inline std::string check(const discovery::Sampler& s,const Table& pins){
     for(const auto& p:pins){
         const auto at=s.base+p.rva;bool code=false;
-        // A pin the running build has no place for (image.h): the feature is not for this build (yet).
-        if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
+        if(image::unmapped(at))return compare(s,p);
         for(const auto& section:s.sections)
             code|=section.executable&&at>=section.address&&at-section.address<section.size&&p.bytes.size()<=section.size-(at-section.address);
         if(!code)return std::string(p.name)+" ("+hexRva(p.rva)+") is not in the game's code";
-        std::vector<uint8_t> got(p.bytes.size());
-        if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
-        for(size_t i=0;i<got.size();++i)
-#ifndef MUTANT_CODEPINS_IGNORE_BYTES
-            if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i])) {
-                size_t end=0;
-                if(movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
-#else
-            if(false) {
-#endif
-                return std::string(p.name)+" ("+hexRva(p.rva)+") differs from the pinned build";
-            }
+        if(auto why=compare(s,p);!why.empty())return why;
     }
     return {};
 }

@@ -1,4 +1,5 @@
 #include "movefade.h"
+#include "codepins.h"
 #include <cstdio>
 #include "gamelayout.h"
 #include <stdexcept>
@@ -30,12 +31,8 @@ const Rip Rips[]={
     {G::InBody+LookupCallAt,1,5,game::PlayerManager::NumberLookup,"the fade in calls the player-number lookup"},
 };
 std::string ripCheck(const discovery::Sampler& s){
-    for(const auto& r:Rips){
-        int32_t rel=0;
-        if(!s.readOnce(s.base+r.insn+r.relOff,&rel,sizeof rel))return std::string(r.name)+" is not readable";
-        const uint64_t target=r.insn+r.len+uint64_t(int64_t(rel));
-        if(target!=r.want)return std::string(r.name)+" differs from the pinned build";
-    }
+    // decoded where the instruction is in the running build (codepins.h reaches): a mapped build moves the displacement
+    for(const auto& r:Rips)if(auto why=codepins::reaches(s,r.name,r.insn,r.relOff,r.len,r.want);!why.empty())return why;
     return {};
 }
 }

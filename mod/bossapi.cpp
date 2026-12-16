@@ -407,9 +407,9 @@ uint64_t whaleComponent(const discovery::Sampler& s,uint64_t entity,std::string&
 std::string anchorPins(const discovery::Sampler& s){
 #ifndef MUTANT_BOSSAPI_ANCHOR_PIN
     static const uint8_t handler[]={0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,0x75,0x03,0x00,0x00,0x80,0x7a,0x18,0x00,0x74,0x55,0x48,0x8b,0x52,0x20};
-    uint8_t got[sizeof handler]{};if(!mod::codepins::read(s,s.base+OverrideHandler,got,sizeof got)||std::memcmp(got,handler,sizeof got))return "the whale's OverridePosition handler differs from build 13300582";
+    if(!mod::codepins::differs(s,"override handler",OverrideHandler,handler,sizeof handler).empty())return "the whale's OverridePosition handler differs from build 13300582";
     static const uint8_t sender[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50};
-    uint8_t g2[sizeof sender]{};if(!mod::codepins::read(s,s.base+SendNotify,g2,sizeof g2)||std::memcmp(g2,sender,sizeof g2))return "the notify sender 0x235c990 differs";
+    if(!mod::codepins::differs(s,"notify sender",SendNotify,sender,sizeof sender).empty())return "the notify sender 0x235c990 differs";
     uint64_t vt0=0;if(!rd(s,s.base+NotifyVtable,vt0)||vt0!=s.base+NotifyType)return "the MsgDsNotify vtable differs";
 #else
     (void)s;
@@ -435,7 +435,7 @@ std::string whaleAnchor(const discovery::Sampler& s,uint64_t entity,const Vec3& 
 std::string placeAt(const discovery::Sampler& s,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set){
 #ifndef MUTANT_BOSSAPI_PLACE_PIN
     static const uint8_t head[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
-    uint8_t got[sizeof head]{};if(!mod::codepins::read(s,s.base+SetTransform,got,sizeof got)||std::memcmp(got,head,sizeof got))return "the entity transform setter 0x22dff80 differs from build 13300582";
+    if(!mod::codepins::differs(s,"transform setter",SetTransform,head,sizeof head).empty())return "the entity transform setter 0x22dff80 differs from build 13300582";
 #endif
     for(double v:at)if(!std::isfinite(v)||std::fabs(v)>100000)return "the point is out of range";
     Transform t{};if(!s.readStrict(entity+game::Entity::Position,t.position,24)||!s.readStrict(entity+game::Entity::Rotation,t.basis,36))return "the entity's transform is unreadable";

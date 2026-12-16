@@ -134,16 +134,16 @@ void label(void* item,Text* title,Text* detail,uint8_t flag){
 codepatch::Group patches("mapicons");
 }
 void install(discovery::Sampler& s,const Board& b){
-    static const uint8_t site[13]={0xe8,0x08,0x2e,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xe0,0x6f,0x00,0x00};uint8_t got[13]{},pad[12]{};
-    static const uint8_t addHead[16]={0x40,0x55,0x53,0x57,0x48,0x8d,0xac,0x24,0x60,0xff,0xff,0xff,0x48,0x81,0xec,0xa0};uint8_t head[16]{};
-    if(!mod::codepins::read(s,s.base+CallSite,got,13)||std::memcmp(got,site,13))throw std::runtime_error("map update differs");
-    if(!mod::codepins::read(s,s.base+AddItem,head,16)||std::memcmp(head,addHead,16))throw std::runtime_error("map icon list differs");
+    static const uint8_t site[13]={0xe8,0x08,0x2e,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xe0,0x6f,0x00,0x00};uint8_t pad[12]{};
+    static const uint8_t addHead[16]={0x40,0x55,0x53,0x57,0x48,0x8d,0xac,0x24,0x60,0xff,0xff,0xff,0x48,0x81,0xec,0xa0};
+    if(!mod::codepins::differs(s,"map update",CallSite,site,13).empty())throw std::runtime_error("map update differs");
+    if(!mod::codepins::differs(s,"map icon list",AddItem,addHead,16).empty())throw std::runtime_error("map icon list differs");
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("map padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("map padding in use");
-    static const uint8_t labelCall[9]={0xe8,0xe5,0x99,0x02,0x00,0x48,0x8b,0x4d,0x10};uint8_t labelGot[9]{},labelPad[12]{};
-    if(!mod::codepins::read(s,s.base+LabelSite,labelGot,9)||std::memcmp(labelGot,labelCall,9))throw std::runtime_error("map label differs");
+    static const uint8_t labelCall[9]={0xe8,0xe5,0x99,0x02,0x00,0x48,0x8b,0x4d,0x10};uint8_t labelPad[12]{};
+    if(!mod::codepins::differs(s,"map label",LabelSite,labelCall,9).empty())throw std::runtime_error("map label differs");
     if(!s.read(s.base+LabelStub,labelPad,12))throw std::runtime_error("map padding unreadable");for(auto c:labelPad)if(c!=0xcc)throw std::runtime_error("map padding in use");
-    static const uint8_t makeHead[6]={0x40,0x53,0x48,0x83,0xec,0x20},assignHead[5]={0x48,0x89,0x5c,0x24,0x08},dropHead[5]={0x48,0x8b,0x09,0xb8,0xff};uint8_t a[6]{},b2[5]{},c2[5]{};
-    if(!mod::codepins::read(s,s.base+0x191ca20,a,6)||std::memcmp(a,makeHead,6)||!mod::codepins::read(s,s.base+0x191caf0,b2,5)||std::memcmp(b2,assignHead,5)||!mod::codepins::read(s,s.base+0x191cad0,c2,5)||std::memcmp(c2,dropHead,5))throw std::runtime_error("game strings differ");
+    static const uint8_t makeHead[6]={0x40,0x53,0x48,0x83,0xec,0x20},assignHead[5]={0x48,0x89,0x5c,0x24,0x08},dropHead[5]={0x48,0x8b,0x09,0xb8,0xff};
+    if(!mod::codepins::differs(s,"string make",0x191ca20,makeHead,6).empty()||!mod::codepins::differs(s,"string assign",0x191caf0,assignHead,5).empty()||!mod::codepins::differs(s,"string drop",0x191cad0,dropHead,5).empty())throw std::runtime_error("game strings differ");
     labelOriginal=reinterpret_cast<LabelFn>(s.base+Label);textMake=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+0x191ca20);textAssign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+0x191caf0);textDrop=reinterpret_cast<void(*)(Text*)>(s.base+0x191cad0);
     original=reinterpret_cast<GatherFn>(s.base+Gather);addItem=reinterpret_cast<AddFn>(s.base+AddItem);board.store(&b,std::memory_order_release);
     // Each padding becomes `mov rax, hook; jmp rax`, then the call's four displacement bytes (one store) point at it.
@@ -164,8 +164,8 @@ void setAttachedKind(uint8_t k){extraKind.store(k,std::memory_order_relaxed);}
 bool installed(){return hooked.load(std::memory_order_acquire);}
 Stats stats(){return {updates.load(std::memory_order_relaxed),taken.load(std::memory_order_relaxed),refused.load(std::memory_order_relaxed),shownArea.load(std::memory_order_relaxed),mode.load(std::memory_order_relaxed),extraTaken.load(std::memory_order_relaxed),extraRefused.load(std::memory_order_relaxed)};}
 std::function<uint32_t()> nativeArea(discovery::Sampler& s){
-    static const uint8_t want[12]={0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x7d,0xe8,0x4b,0x05,0x48};uint8_t got[12]{};
-    if(!mod::codepins::read(s,s.base+game::GameModule::AreaId,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
+    static const uint8_t want[12]={0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x7d,0xe8,0x4b,0x05,0x48};
+    if(!mod::codepins::differs(s,"area function",game::GameModule::AreaId,want,12).empty())throw std::runtime_error("area function differs");
     auto* sp=&s;const mod::ImageBase base=s.base;
     return [sp,base]()->uint32_t{uint64_t module=0;if(!sp->read(base+game::GameModule::Slot,&module,8)||!module)return 0;const uint32_t a=reinterpret_cast<uint16_t(*)(uint64_t)>(base+game::GameModule::AreaId)(module);return a==0xffff?0:a;};
 }

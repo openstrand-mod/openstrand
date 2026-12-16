@@ -159,9 +159,7 @@ Api nativeApi(const discovery::Sampler& s){
     static codepins::Once checked;checked.require(s,code,"zipline link routine differs");
     // The same routines are the ones the zipline's own link (0x2ce5520) and unlink (0x2ce57f0) call, at these sites.
     static const uint64_t calls[][2]={{0x2ce55fa,0x191c790},{0x2ce560b,0x1b54bd0},{0x2ce5615,0x191c810},{0x2ce58c6,0x191c810},{0x2ce58ec,0x1b3e9d0}};
-    for(auto& c:calls){uint8_t b[5]{};int32_t rel=0;
-        if(!s.read(s.base+c[0],b,5)||b[0]!=0xe8)throw std::runtime_error("zipline link call differs");
-        std::memcpy(&rel,b+1,4);if(s.base+c[0]+5+int64_t(rel)!=s.base+c[1])throw std::runtime_error("zipline link call differs");}
+    for(auto& c:calls)if(!codepins::direct(s,"zipline link call",c[0],0xe8,c[1]).empty())throw std::runtime_error("zipline link call differs");
     uint64_t slots[3]{};
     if(!s.read(s.base+ObjectClass,slots,sizeof slots)||slots[2]!=s.base+0x2ce5520)throw std::runtime_error("zipline class differs");
     struct Weak { uint64_t target,prev,next; };

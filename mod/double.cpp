@@ -991,7 +991,7 @@ void checkConstructRequest(discovery::Sampler& s){
                         {0x2c2acf0,{0x48,0x89,0x5c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x20,0x48,0x89,0x7c,0x24,0x40}},   // queue push
                         {0x28aca00,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57}},   // request destructor
                         {0x190aa00,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9}}};                                     // string from a C string
-    for(auto& site:sites){std::vector<uint8_t> got(site.bytes.size());require(s.read(s.base+site.rva,got.data(),got.size())&&got==site.bytes,"construction request function differs");}
+    for(auto& site:sites)require(codepins::differs(s,"construction request",site.rva,site.bytes.data(),site.bytes.size()).empty(),"construction request function differs");
 }
 // One request on the manager's queue, as the game's own build menu makes it. `online`: the online id the record takes
 // (request +0x68, an engine string: the queue's copy 0x28abf70 adds a reference and the destructor 0x28aca00 drops ours),
@@ -1053,7 +1053,7 @@ std::function<bool(uint64_t,unsigned,bool)> nativePartToggle(discovery::Sampler&
     (void)s;throw std::runtime_error("native part toggle requires Windows");
 #else
     const std::vector<uint8_t> toggleSig={0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x57,0x48,0x83,0xec,0x30,0x0f,0xb6,0x59,0x2c,0x4d};
-    {std::vector<uint8_t> at(toggleSig.size());require(s.read(s.base+0x22b8fe0,at.data(),at.size())&&at==toggleSig,"part toggle signature differs");}
+    require(codepins::differs(s,"part toggle",0x22b8fe0,toggleSig.data(),toggleSig.size()).empty(),"part toggle signature differs");
     using ToggleFn=void(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t);auto toggle=reinterpret_cast<ToggleFn>(s.base+0x22b8fe0);
     const uint64_t artParts=s.base+0x3cf2b18;
     return [&s,toggle,artParts](uint64_t body,unsigned index,bool on){
@@ -1098,7 +1098,7 @@ BootsApi nativeBootsApi(discovery::Sampler& s){
         {0x2362ba0,{0x48,0x85,0xc9,0x75,0x03,0x33,0xc0,0xc3,0x48,0x83,0xc1,0x58,0xe9,0xdf,0xbd,0xa7,0xff},"resource getter"},
         {0x23806a0,{0x48,0x83,0xec,0x58,0x48,0x8b,0x84,0x24,0x98,0,0,0,0x4c,0x8b,0x94,0x24,0x90,0,0,0,0x4c,0x8b,0x9c,0x24,0x88,0,0,0,0xc5,0xf8,0x10,0},"create entity"},
         {0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff},"remove entity"}}};
-    for(auto& e:entries){std::vector<uint8_t> at(e.bytes.size());if(!(s.read(s.base+e.rva,at.data(),at.size())&&at==e.bytes))throw std::runtime_error(std::string(e.what)+" signature differs");}
+    for(auto& e:entries)if(!codepins::differs(s,e.what,e.rva,e.bytes.data(),e.bytes.size()).empty())throw std::runtime_error(std::string(e.what)+" signature differs");
     using ReparentFn=void(*)(uint64_t,uint64_t,bool);auto parentTo=reinterpret_cast<ReparentFn>(s.base+entries[0].rva);
     using PushFn=void(*)(uint64_t);auto push=reinterpret_cast<PushFn>(s.base+entries[1].rva);
     using VarsFn=uint64_t(*)(uint64_t);auto vars=reinterpret_cast<VarsFn>(s.base+entries[2].rva);
@@ -1163,7 +1163,7 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
     // ArtPartsVariation_sExportedApplyArtPartsVariation (22bc100): adds a component built from a resource and applies
     // it. Mask bit 8 gives the body the resident double's art-parts resource (the porter's, 52 parts) this way.
     const std::vector<uint8_t> applySig={0x48,0x83,0xec,0x28,0x48,0x85,0xc9,0x74,0x19,0x48,0x85,0xd2,0x74,0x14,0x41,0xb0,0x01,0xe8,0x7a,0xed,0x08,0x00};
-    {std::vector<uint8_t> at(applySig.size());require(s.read(s.base+0x22bc100,at.data(),at.size())&&at==applySig,"apply variation signature differs");}
+    require(codepins::differs(s,"apply variation",0x22bc100,applySig.data(),applySig.size()).empty(),"apply variation signature differs");
     using ApplyFn=void(*)(uint64_t,uint64_t);auto apply=reinterpret_cast<ApplyFn>(s.base+0x22bc100);
     const uint64_t camera=s.base+0x3d198e8,twin=s.base+game::DSPlayerAKukanEntity::Vtable;
     using MakeFn=uint64_t(*)(uint64_t);
@@ -1174,13 +1174,13 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
     const std::vector<uint8_t> setModelSig={0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8d,0x6c,0x24,0xd9,
         0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0xc5,0xf8,0x29,0xb4,0x24,0xc0,0x00,0x00,0x00,0x48,0x8b,0x05,0xf4,0x2f,0xc0,0x02,0x48,0x33,0xc4,0x48,0x89,0x45,0x0f,
         0x4c,0x8b,0xb1,0xb8,0x00,0x00,0x00};
-    bool setModelOk=false;{std::vector<uint8_t> at(setModelSig.size());setModelOk=s.read(s.base+0x235e010,at.data(),at.size())&&at==setModelSig;}
+    const bool setModelOk=codepins::differs(s,"set model",0x235e010,setModelSig.data(),setModelSig.size()).empty();
     using SetModelFn=void(*)(uint64_t,uint64_t,float);auto setModel=reinterpret_cast<SetModelFn>(s.base+0x235e010);
     // The in-place art-parts replacement (235d320: entity, ArtPartsDataResource, force) that the porter's
     // DSPlayerStreamingControlComponent calls on the porter and on the resident double (game_offsets.md). Mask 0x80 only.
     const std::vector<uint8_t> inPlaceSig={0x40,0x55,0x57,0x41,0x56,0x48,0x8b,0xec,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0xfd,0x3c,0xc0,0x02,0x48,0x33,0xc4,
         0x48,0x89,0x45,0xe0,0x48,0x8b,0x81,0x80,0x01,0x00,0x00,0x4c,0x8b,0xf2,0x48,0x8b,0xf9,0x48,0x85,0xc0,0x74,0x0f,0x48,0x39,0x50,0x30};
-    bool inPlaceOk=false;{std::vector<uint8_t> at(inPlaceSig.size());inPlaceOk=s.read(s.base+0x235d320,at.data(),at.size())&&at==inPlaceSig;}
+    const bool inPlaceOk=codepins::differs(s,"in-place art parts",0x235d320,inPlaceSig.data(),inPlaceSig.size()).empty();
     using InPlaceFn=void(*)(uint64_t,uint64_t,bool);auto inPlace=reinterpret_cast<InPlaceFn>(s.base+0x235d320);
     return [&s,artParts,make,entries,mask,apply,camera,twin,note,setModelOk,setModel,inPlaceOk,inPlace](uint64_t body){
         unsigned m=mask?mask():7;
@@ -1214,7 +1214,7 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
             // (part, enable, entity, entity model, ArtPartsData), the call EnableModelPartFromHash makes.
             if(m&2){
                 const std::vector<uint8_t> toggleSig={0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x57,0x48,0x83,0xec,0x30,0x0f,0xb6,0x59,0x2c,0x4d};
-                std::vector<uint8_t> at(toggleSig.size());if(!s.read(s.base+0x22b8fe0,at.data(),at.size())||at!=toggleSig)return report(false);
+                if(!codepins::differs(s,"part toggle",0x22b8fe0,toggleSig.data(),toggleSig.size()).empty())return report(false);
                 uint32_t count=0;uint64_t arr=0,part=0,model=0;
                 if(!s.read(old+0x100,&count,4)||count!=1||!q(s,old+0x108,arr)||!q(s,arr,part)||!part||!q(s,body+game::Entity::Model,model))return report(false);
                 using ToggleFn=void(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t);reinterpret_cast<ToggleFn>(s.base+0x22b8fe0)(part,false,body,model,old);
@@ -1223,8 +1223,7 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
             // Mask 9 also removes the body's own one-part ArtPartsData (EntityComponent_ExportedRemove, 23618c0).
             if(m&1){
                 const std::vector<uint8_t> removeSig={0x48,0x85,0xc9,0x74,0x0c,0x48,0x8b,0xd1,0x48,0x8b,0x49,0x48,0xe9};
-                std::vector<uint8_t> at(removeSig.size());
-                if(!s.read(s.base+0x23618c0,at.data(),at.size())||at!=removeSig)return report(false);
+                if(!codepins::differs(s,"entity component remove",0x23618c0,removeSig.data(),removeSig.size()).empty())return report(false);
                 using RemoveFn=void(*)(uint64_t);reinterpret_cast<RemoveFn>(s.base+0x23618c0)(old);
             }
             return report(true);

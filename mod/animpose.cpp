@@ -2,6 +2,7 @@
 // (TrollTaylor/stranded-together@781ee2a): native/mod/real_body.cpp (Detour, ApplyBody, CheckHdr, CallPoseFns,
 // CheckHookSites), docs/real-partner-body.md section 3.
 #include "animpose.h"
+#include "codepins.h"
 #include "image.h"
 #include <chrono>
 #include <cmath>
@@ -55,9 +56,9 @@ std::string verifyPins(discovery::Sampler& s){
 #else
     if(auto why=codepins::check(s,pins());!why.empty())return why;
     auto target=[&](uint64_t call,uint64_t want,const char* what)->std::string{   // the e8 at `call`, its target must be `want`
-        int32_t rel=0;
-        if(!codepins::read(s,s.base+call+1,&rel,4))return std::string(what)+" call is not readable";
-        if(s.base+call+5+int64_t(rel)!=s.base+want)return std::string(what)+" call does not lead to the pinned function";
+        const auto why=codepins::reaches(s,what,call,1,5,want);
+        if(why.find("not readable")!=std::string::npos)return std::string(what)+" call is not readable";
+        if(!why.empty())return std::string(what)+" call does not lead to the pinned function";
         return {};};
     if(auto why=target(AnimateTail+3,ModelMatrices,"animate tail model matrices");!why.empty())return why;
     if(auto why=target(AnimateTail+AnimateTailBoundsCall,Bounds,"animate tail bounds");!why.empty())return why;

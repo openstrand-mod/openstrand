@@ -36,9 +36,9 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     static codepins::Once checkedPins;checkedPins.require(s,entries,"entity spawner functions");
     constexpr uint64_t WorldGlobal=game::World::Slot;
     {   // the spawner constructor's vtable store and the world global the removal reads
-        int32_t disp=0;
-        if(!s.readOnce(s.base+SpawnerCtorStore + 3,&disp,4)||uint64_t(SpawnerCtorStore + 7 + int64_t(disp))!=SpawnerVtable)throw std::runtime_error("entity spawner functions: the spawner constructor stores another vtable");
-        if(!s.readOnce(s.base+bosstrap::leave::RemoveEntity + 9,&disp,4)||uint64_t(bosstrap::leave::RemoveEntity + 13 + int64_t(disp))!=WorldGlobal)throw std::runtime_error("entity spawner functions: the removal reads another world global");
+        // decoded where the instruction is in the running build (codepins.h reaches): a mapped build moves the rel32
+        if(!codepins::reaches(s,"spawner constructor vtable",SpawnerCtorStore,3,7,SpawnerVtable).empty())throw std::runtime_error("entity spawner functions: the spawner constructor stores another vtable");
+        if(!codepins::reaches(s,"removal world global",bosstrap::leave::RemoveEntity+6,3,7,WorldGlobal).empty())throw std::runtime_error("entity spawner functions: the removal reads another world global");
     }
     using CreateFn=void*(*)(void**,const void*,void*,void*,const void*);using SpawnerFn=void(*)(void*,void*);using RealizeFn=void*(*)(void*);
     using EntityFn=void(*)(void*);using StrCtorFn=void(*)(void*,const char*);using StrDtorFn=void(*)(void*);
