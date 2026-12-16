@@ -1104,8 +1104,8 @@ hood. A private room entry from the terminal with the carrier up: carrier and bo
 > `RIDE local kind=1`, ridden about 5 s, got off, `kind=0`) were photographed from behind or the side: the character, the pack with its cases and the pod stayed
 > on her; on the bike the pack stood on her back. Hiding again: about 2 to 11 us a tick over 2,800 ticks (worst tick about 1.3 ms), the game shows the pieces
 > again each tick (about two per tick), so the cost is kept. Clothes change in the field (suit, cap, variant bytes written into the porter): the same log lines as
-> round 1, five times in all; pictures one second apart showed Sam in the new outfit, then Fragile with the pack on her back; the pack stood off her back in
-> none of five later pictures (including a side view ten seconds after), so the one picture of round 1 (about three seconds after a change) was not reproduced and
+> round 1, three changes in round 2 (two on the earlier build without the pod fix); pictures one second apart showed Sam in the new outfit, then Fragile with the pack on her back; the pack stood off her back in
+> none of the later pictures (including a side view ten seconds after), so the one picture of round 1 (about three seconds after a change) was not reproduced and
 > its cause is unknown (a body not yet posed while the copies are placed is the guess, not checked). The bike hint on the screen and a tutorial pop-up swallowed
 > a key press once each. Not seen: a real terminal outfit change; the other copy's picture of this character. Result: passed, with that one picture open.
 
