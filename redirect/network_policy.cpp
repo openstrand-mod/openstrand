@@ -1,4 +1,6 @@
 #include "network_policy.h"
+#include "../mod/build_stamps.h"
+#include <cstring>
 
 namespace redirect {
 namespace {
@@ -19,6 +21,18 @@ NetVerdict classify4(const NetPolicy& p, uint32_t a) {
 #endif
     return NetVerdict::deny;
 }
+bool same(const Endpoint& a, const Endpoint& b) {
+    return a.family == b.family && std::memcmp(a.addr, b.addr, a.family == kAfInet ? 4 : 16) == 0;
+}
+bool learned(const NetPolicy& p, const Endpoint& e) {
+#ifndef MUTANT_NET_STORE_ANY_ADDRESS
+    if(p.store == Store::none) return false;
+    for(auto& s : p.store_endpoints) if(same(s, e)) return true;
+    return false;
+#else
+    (void)e; return p.store != Store::none;
+#endif
+}
 std::wstring lower(const std::wstring& s) {
     std::wstring r;
     for(auto c : s) r += (c >= L'A' && c <= L'Z') ? wchar_t(c + 32) : c;
@@ -30,7 +44,10 @@ NetVerdict classify_endpoint(const NetPolicy& p, const Endpoint& e) {
 #ifdef MUTANT_NET_ALLOW_ALL
     (void)p; (void)e; return NetVerdict::local;
 #endif
-    if(e.family == kAfInet) return classify4(p, be32(e.addr));
+    if(e.family == kAfInet) {
+        auto v = classify4(p, be32(e.addr));
+        return v == NetVerdict::deny && learned(p, e) ? NetVerdict::store : v;
+    }
     if(e.family == kAfInet6) {
 #ifdef MUTANT_NET_ANY_V6
         return NetVerdict::local;
@@ -47,7 +64,7 @@ NetVerdict classify_endpoint(const NetPolicy& p, const Endpoint& e) {
 #else
         if(mapped) return NetVerdict::local;
 #endif
-        return NetVerdict::deny;
+        return learned(p, e) ? NetVerdict::store : NetVerdict::deny;
     }
     return NetVerdict::deny; // other families (Bluetooth, Hyper-V sockets, ...) are not part of co-op
 }
@@ -80,7 +97,55 @@ NetVerdict classify_host(const NetPolicy& p, const std::wstring& raw) {
     if(h == L"::1" || h == L"[::1]") return NetVerdict::local;
     uint32_t a;
     if(parse_ipv4(h, a)) return classify4(p, a);
+    if(h.size() > 1 && h.back() == L'.') h.pop_back();   // the fully qualified spelling of the same name
+#ifndef MUTANT_NET_STORE_SUFFIX
+    for(auto& name : store_signin_hosts(p.store)) if(h == name) return NetVerdict::store;
+#else
+    for(auto& name : store_signin_hosts(p.store))
+        if(h.size() >= name.size() && h.compare(h.size() - name.size(), name.size(), name) == 0) return NetVerdict::store;
+#endif
     return NetVerdict::deny;
+}
+
+Store store_of(uint32_t stamp, uint32_t imageSize) {
+#ifndef MUTANT_NET_STORE_ANY_BUILD
+    return mod::stamps::is(mod::stamps::Epic, stamp, imageSize) ? Store::epic : Store::none;
+#else
+    (void)stamp; (void)imageSize; return Store::epic;
+#endif
+}
+
+#ifdef MUTANT_NET_STORE_FROM_PEERS
+// Mutant: a host name in the peer list joins the store's list.
+std::vector<std::wstring>& mutant_store_hosts() { static std::vector<std::wstring> v; return v; }
+#endif
+const std::vector<std::wstring>& store_signin_hosts(Store s) {
+    // Epic Online Services: the account sign-in (exchange code to token) and the ownership check. Each name was
+    // refused in a live start of the Epic copy before it was listed here (docs/design/epic.md, "Live result").
+#ifndef MUTANT_NET_STORE_FROM_PEERS
+    static const std::vector<std::wstring> epic = {
+#else
+    static std::vector<std::wstring>& epic = mutant_store_hosts();
+    if(epic.empty()) epic = {
+#endif
+        L"api.epicgames.dev",
+    };
+    static const std::vector<std::wstring> none;
+    return s == Store::epic ? epic : none;
+}
+
+void learn_store_addresses(NetPolicy& p, const std::wstring& host, const std::vector<Endpoint>& answer) {
+#ifndef MUTANT_NET_STORE_LEARN_ANY
+    if(classify_host(p, host) != NetVerdict::store) return;
+#else
+    (void)host;
+#endif
+    for(auto& e : answer) {
+        if(e.family != kAfInet && e.family != kAfInet6) continue;
+        bool known = false;
+        for(auto& s : p.store_endpoints) if(same(s, e)) known = true;
+        if(!known && p.store_endpoints.size() < 64) p.store_endpoints.push_back(e);
+    }
 }
 
 bool parse_net_peers(const std::wstring& text, std::vector<uint32_t>& out) {
@@ -88,6 +153,9 @@ bool parse_net_peers(const std::wstring& text, std::vector<uint32_t>& out) {
     auto push = [&]() {
         if(item.empty()) return true;
         uint32_t a;
+#ifdef MUTANT_NET_STORE_FROM_PEERS
+        if(!parse_ipv4(item, a)) { store_signin_hosts(Store::epic); mutant_store_hosts().push_back(lower(item)); item.clear(); return true; }
+#endif
         if(!parse_ipv4(item, a)) return false;
         if(a == 0 || a == 0xffffffffu || (a >> 28) == 0xe) return false;
         // A loopback peer (a stand-in partner on the same PC, or the launcher's solo session, whose peer is
@@ -132,6 +200,7 @@ const wchar_t* verdict_name(NetVerdict v) {
     case NetVerdict::local: return L"local";
     case NetVerdict::peer: return L"peer";
     case NetVerdict::passive: return L"passive";
+    case NetVerdict::store: return L"store";
     default: return L"deny";
     }
 }

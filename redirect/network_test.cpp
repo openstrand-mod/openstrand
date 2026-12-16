@@ -92,6 +92,57 @@ int main() {
     CHECK(!net_reaches(NetPolicy{}, 0x0a000002u));
     CHECK(net_reaches(observe, 0x08080808u));   // log-only refuses nothing (and the proxy refuses a game-thread mod under it)
 
+    {   // Store sign-in (docs/design/epic.md): the Epic executable's own Epic Online Services sign-in, nothing else.
+        CHECK(store_of(0x65b64487u, 0x81b8000u) == Store::epic);    // the Epic Games Store DeathStranding.exe
+        CHECK(store_of(0x65b642b2u, 0x81b6000u) == Store::none);    // the Steam ds.exe
+        CHECK(store_of(0x65b64487u, 0x81b6000u) == Store::none);    // both fields must match
+        CHECK(store_of(0, 0) == Store::none);
+        NetPolicy steam, epic; epic.store = Store::epic;
+        CHECK(store_signin_hosts(Store::none).empty());
+        CHECK(!store_signin_hosts(Store::epic).empty());
+        // An Epic host is refused on a Steam copy.
+        CHECK(classify_host(steam, L"api.epicgames.dev") == NetVerdict::deny);
+        CHECK(net_refuses(steam, classify_host(steam, L"api.epicgames.dev")));
+        // The Epic copy reaches its sign-in host, by its exact name (any case, with or without the final dot).
+        CHECK(classify_host(epic, L"api.epicgames.dev") == NetVerdict::store);
+        CHECK(classify_host(epic, L"API.EpicGames.dev.") == NetVerdict::store);
+        CHECK(!net_refuses(epic, NetVerdict::store));
+        // A non-Epic host is refused on an Epic copy: the game's own online service above all.
+        CHECK(classify_host(epic, L"clientconfig.api.wwsga.me") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"prod-pc-15.wws-gs2.com") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"example.com") == NetVerdict::deny);
+        // No wildcard: a name that only ends or starts like a listed one is another host.
+        CHECK(classify_host(epic, L"evil-api.epicgames.dev") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"x.api.epicgames.dev") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"api.epicgames.dev.example.com") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"epicgames.dev") == NetVerdict::deny);
+        // The list is not extended by configuration: a host name in the peer list is invalid, and stays refused.
+        std::vector<uint32_t> peers;
+        CHECK(!parse_net_peers(L"example.com", peers));
+        CHECK(!parse_net_peers(L"10.0.0.2|clientconfig.api.wwsga.me", peers));
+        CHECK(classify_host(epic, L"example.com") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"clientconfig.api.wwsga.me") == NetVerdict::deny);
+        // Addresses: only what the resolver answered for a listed host, and only on the store's executable.
+        const Endpoint server = v4(203, 0, 113, 10), other = v4(203, 0, 113, 11), game = v4(198, 51, 100, 7);
+        const uint8_t six[16] = {0x20,0x01,0x0d,0xb8, 0,0,0,0, 0,0,0,0, 0,0,0,0x42};
+        CHECK(classify_endpoint(epic, server) == NetVerdict::deny);           // nothing learned yet
+        learn_store_addresses(epic, L"api.epicgames.dev", {server, v6(six)});
+        CHECK(classify_endpoint(epic, server) == NetVerdict::store);
+        CHECK(classify_endpoint(epic, v6(six)) == NetVerdict::store);
+        CHECK(classify_endpoint(epic, other) == NetVerdict::deny);
+        learn_store_addresses(epic, L"clientconfig.api.wwsga.me", {game});  // not a store host: learns nothing
+        CHECK(classify_endpoint(epic, game) == NetVerdict::deny);
+        learn_store_addresses(steam, L"api.epicgames.dev", {server});       // a Steam copy learns nothing
+        CHECK(classify_endpoint(steam, server) == NetVerdict::deny);
+        CHECK(steam.store_endpoints.empty());
+        steam.store_endpoints.push_back(server);                            // even with a stray entry
+        CHECK(classify_endpoint(steam, server) == NetVerdict::deny);
+        CHECK(std::wstring(verdict_name(NetVerdict::store)) == L"store");
+        NetPolicy many; many.store = Store::epic;
+        for(int i = 0; i < 100; ++i) learn_store_addresses(many, L"api.epicgames.dev", {v4(203, 0, 113, uint8_t(i))});
+        CHECK(many.store_endpoints.size() == 64);
+    }
+
     if(failures) { std::printf("%d failure(s)\n", failures); return 1; }
     std::printf("network policy: all checks passed\n");
     return 0;

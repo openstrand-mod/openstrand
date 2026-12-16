@@ -5,7 +5,9 @@ namespace mod::discovery {class Sampler;}
 #include <array>
 #include <cstdint>
 #include "image.h"
+#include "build_stamps.h"
 namespace mod::dispatch {
+namespace stamps=mod::stamps;
 constexpr uint64_t PeekReturn=0x1a19387, FrameReturn=0x263d2ae;
 constexpr std::array<uint64_t,5> FrameStack={PeekReturn,0x1a17aec,FrameReturn,0x263a869,0x263753d};
 // The proxy's view of the game executable (it carries no build map, image.h): the places it matches on the game
@@ -14,8 +16,8 @@ constexpr std::array<uint64_t,5> FrameStack={PeekReturn,0x1a17aec,FrameReturn,0x
 // around it. Another executable is taken as the pinned one: the proxy then matches nothing it does not know, and the
 // mod refuses that build by its hash.
 struct Host {uint32_t stamp,imageSize;uint64_t peekReturn;std::array<uint64_t,5> frames;uint64_t foregroundReturn,keyboardSlot,mouseSlot;};
-constexpr Host SteamHost{0x65b642b2,0x81b6000,PeekReturn,FrameStack,0x19b9697,0x5559208,0x5559200};
-constexpr Host EpicHost{0x65b64487,0x81b8000,0x1a17077,{0x1a17077,0x1a157dc,0x263ff9e,0x263d559,0x263a22d},0x19b7147,0x555af98,0x555af90};
+constexpr Host SteamHost{stamps::Steam.stamp,stamps::Steam.imageSize,PeekReturn,FrameStack,0x19b9697,0x5559208,0x5559200};
+constexpr Host EpicHost{stamps::Epic.stamp,stamps::Epic.imageSize,0x1a17077,{0x1a17077,0x1a157dc,0x263ff9e,0x263d559,0x263a22d},0x19b7147,0x555af98,0x555af90};
 inline const Host& hostFor(uint32_t stamp,uint32_t imageSize) {
 #ifndef MUTANT_DISPATCH_HOST_STEAM_ONLY
     if(stamp==EpicHost.stamp&&imageSize==EpicHost.imageSize)return EpicHost;

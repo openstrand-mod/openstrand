@@ -986,9 +986,27 @@ bool net_audit(const wchar_t* api,redirect::NetVerdict v,const std::wstring& des
     note(kind,std::wstring(api)+L" "+destination,std::wstring(redirect::verdict_name(v))+L" caller="+caller_module(caller));
     return !refuse;
 }
+// The store sign-in's learned addresses grow while other threads classify: a reader-writer lock around both.
+SRWLOCK net_lock=SRWLOCK_INIT;
 bool net_address(const wchar_t* api,const sockaddr* a,int len,void* caller) {
     std::wstring text;auto e=endpoint(a,len,text);
-    return net_audit(api,redirect::classify_endpoint(net,e),text,caller);
+    AcquireSRWLockShared(&net_lock);auto v=redirect::classify_endpoint(net,e);ReleaseSRWLockShared(&net_lock);
+    return net_audit(api,v,text,caller);
+}
+// A resolver answered a store sign-in host (network_policy.h): keep its addresses so the connection can follow.
+void learn_store(const std::wstring& host,const std::vector<redirect::Endpoint>& answer) {
+    if(net.store==redirect::Store::none || answer.empty()) return;
+    AcquireSRWLockExclusive(&net_lock);
+    auto before=net.store_endpoints.size();redirect::learn_store_addresses(net,host,answer);auto after=net.store_endpoints.size();
+    ReleaseSRWLockExclusive(&net_lock);
+    if(after>before) note(L"NET_STORE",host,L"learned "+std::to_wstring(after-before)+L" address(es); "+std::to_wstring(after)+L" in all");
+}
+template<class Info> void learn_store_info(const std::wstring& host,const Info* r) {
+    if(net.store==redirect::Store::none) return;
+    std::vector<redirect::Endpoint> answer;std::wstring text;
+    // MinGW names ADDRINFOEXW's next pointer with another struct tag of the same layout.
+    for(;r;r=reinterpret_cast<const Info*>(r->ai_next)) if(r->ai_addr) answer.push_back(endpoint(r->ai_addr,(int)r->ai_addrlen,text));
+    learn_store(host,answer);
 }
 std::wstring ascii_host(const char* h) {std::wstring w;if(h) for(;*h;++h) w+=(unsigned char)*h<128?wchar_t(*h):L'?';return w;}
 bool net_host(const wchar_t* api,const std::wstring& host,void* caller) {
@@ -1049,21 +1067,34 @@ int WSAAPI hook_WSAIoctl(SOCKET s,DWORD code,LPVOID in,DWORD inlen,LPVOID out,DW
 }
 INT WSAAPI hook_getaddrinfo(PCSTR node,PCSTR service,const ADDRINFOA* hints,PADDRINFOA* result) {
     if(!net_host(L"getaddrinfo",ascii_host(node),__builtin_return_address(0))) {if(result) *result=nullptr;WSASetLastError(WSAHOST_NOT_FOUND);return WSAHOST_NOT_FOUND;}
-    return ::getaddrinfo(node,service,hints,result);
+    auto rc=::getaddrinfo(node,service,hints,result);
+    if(rc==0 && result) learn_store_info(ascii_host(node),*result);
+    return rc;
 }
 INT WSAAPI hook_GetAddrInfoW(PCWSTR node,PCWSTR service,const ADDRINFOW* hints,PADDRINFOW* result) {
     if(!net_host(L"GetAddrInfoW",node?node:L"",__builtin_return_address(0))) {if(result) *result=nullptr;WSASetLastError(WSAHOST_NOT_FOUND);return WSAHOST_NOT_FOUND;}
-    return ::GetAddrInfoW(node,service,hints,result);
+    auto rc=::GetAddrInfoW(node,service,hints,result);
+    if(rc==0 && result && node) learn_store_info(node,*result);
+    return rc;
 }
 using AddrInfoExFn=INT(WSAAPI*)(PCWSTR,PCWSTR,DWORD,LPGUID,const ADDRINFOEXW*,PADDRINFOEXW*,timeval*,LPOVERLAPPED,LPLOOKUPSERVICE_COMPLETION_ROUTINE,LPHANDLE);
 AddrInfoExFn real_addrinfo_ex=nullptr;
 INT WSAAPI hook_GetAddrInfoExW(PCWSTR node,PCWSTR service,DWORD ns,LPGUID id,const ADDRINFOEXW* hints,PADDRINFOEXW* result,timeval* t,LPOVERLAPPED o,LPLOOKUPSERVICE_COMPLETION_ROUTINE r,LPHANDLE h) {
     if(!net_host(L"GetAddrInfoExW",node?node:L"",__builtin_return_address(0))) {if(result) *result=nullptr;WSASetLastError(WSAHOST_NOT_FOUND);return WSAHOST_NOT_FOUND;}
-    return real_addrinfo_ex(node,service,ns,id,hints,result,t,o,r,h);
+    auto rc=real_addrinfo_ex(node,service,ns,id,hints,result,t,o,r,h);
+    // Only an answer given at once is learned; an overlapped one arrives later, and its connection stays refused.
+    if(rc==0 && !o && !r && result && node) learn_store_info(node,*result);
+    return rc;
 }
 hostent* WSAAPI hook_gethostbyname(const char* name) {
     if(!net_host(L"gethostbyname",ascii_host(name),__builtin_return_address(0))) {WSASetLastError(WSAHOST_NOT_FOUND);return nullptr;}
-    return ::gethostbyname(name);
+    auto h=::gethostbyname(name);
+    if(h && net.store!=redirect::Store::none && h->h_addrtype==AF_INET && h->h_length==4) {
+        std::vector<redirect::Endpoint> answer;
+        for(int i=0;h->h_addr_list[i];++i) {redirect::Endpoint e;e.family=redirect::kAfInet;memcpy(e.addr,h->h_addr_list[i],4);answer.push_back(e);}
+        learn_store(ascii_host(name),answer);
+    }
+    return h;
 }
 using ByNameWFn=BOOL(WSAAPI*)(SOCKET,LPWSTR,LPWSTR,LPDWORD,LPSOCKADDR,LPDWORD,LPSOCKADDR,const timeval*,LPWSAOVERLAPPED);
 using ByNameAFn=BOOL(WSAAPI*)(SOCKET,LPCSTR,LPCSTR,LPDWORD,LPSOCKADDR,LPDWORD,LPSOCKADDR,const timeval*,LPWSAOVERLAPPED);
@@ -1216,6 +1247,11 @@ void install_redirect(void* self,bool releaseSession) {
         if(n>=4096 || (n && !redirect::parse_net_mode(value,net.mode))) fatal("redirect: invalid network policy\n");
         n=::GetEnvironmentVariableW(L"COOP_NETWORK_PEERS",value,4096);
         if(n>=4096 || (n && !redirect::parse_net_peers(value,net.peers))) fatal("redirect: invalid network peer list\n");
+        {   // The store sign-in exception (network_policy.h) belongs to the executable, read from its own PE header.
+            auto exe=reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+            auto nt=reinterpret_cast<IMAGE_NT_HEADERS64*>(exe+reinterpret_cast<IMAGE_DOS_HEADER*>(exe)->e_lfanew);
+            net.store=redirect::store_of(nt->FileHeader.TimeDateStamp,nt->OptionalHeader.SizeOfImage);
+        }
 #ifndef MUTANT_NET_UNHOOKED
         // ws2_32 and winhttp are static imports of this proxy, so both are loaded before DllMain runs.
 #define ADDNET(module,name) {auto m=GetModuleHandleW(L##module); auto o=m?real_gpa(m,#name):nullptr; if(!o) fatal("redirect: missing required network API " #name "\n");entries.push_back({#name,(FARPROC)hook_##name,o});}
@@ -1229,7 +1265,8 @@ void install_redirect(void* self,bool releaseSession) {
         ADDNETOPT(WSASendMsg,real_sendmsg_export);
 #undef ADDNETOPT
 #endif
-        note(L"NETWORK",net.mode==redirect::NetMode::enforce?L"enforce":L"log-only",L"peers="+std::to_wstring(net.peers.size()));
+        note(L"NETWORK",net.mode==redirect::NetMode::enforce?L"enforce":L"log-only",L"peers="+std::to_wstring(net.peers.size())+
+            (net.store==redirect::Store::epic?L" store=epic sign-in hosts="+std::to_wstring(redirect::store_signin_hosts(net.store).size()):L""));
     }
     {
         wchar_t value[16]{};auto n=::GetEnvironmentVariableW(L"COOP_THREAD_TRACE",value,16);
