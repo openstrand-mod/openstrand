@@ -365,7 +365,6 @@ std::string groupChoicesConfig(const Session& s) {
     // out, never refused. Written with their own key, in the order of extras().
     {
         const bool handover=token&&others;                                        // group_handover, as groupFeaturesConfig writes it
-        const bool bosses=c.storyBosses&&others;
         for(auto& e:extras()){
             std::string k=e.key;
             if(k=="case_markers"||k=="status_screen"||k=="keep_own_look")continue;   // written by the group config itself, true or false, with the case ledger
@@ -388,7 +387,7 @@ std::string groupChoicesConfig(const Session& s) {
 #ifndef MUTANT_CHOICES_REPLAY_BOSS
             // Boss Battle replays together is one box: with the story bosses the replay is one shared story boss too (the mod's
             // group_boss_replays, which needs group_bosses); without them the replay's own life share runs.
-            if(met&&k=="group_replays"&&bosses)json+=",\"group_boss_replays\":true";
+            if(met&&k=="group_replays"&&c.storyBosses&&others)json+=",\"group_boss_replays\":true";
 #endif
 #ifndef MUTANT_CHOICES_DRIVE_APPLY
             if(met&&others&&k=="parked_vehicles")json+=",\"vehicle_drive_apply\":true";   // the others' vehicles as real ones; the mod needs the parked vehicles for it
