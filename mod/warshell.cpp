@@ -1,6 +1,8 @@
 #include "warshell.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 namespace mod::warshell {
 namespace {
 // The fire's whole prologue: mov r11,rsp ; push rbx ; push rdi ; sub rsp,0x398. 12 bytes, no rip-relative operand.
@@ -85,7 +87,22 @@ ReadWhy readFire(const Reader& read,uint64_t base,uint64_t actor,FireRead& out){
     if(!finite3(p))return ReadWhy::Spawn;
 #endif
     out.actor=actor;out.unit=unit;out.shell=shell;std::memcpy(out.spawn,p,sizeof p);
+    // The locator: the launcher's name in every game and its shell resource. Optional: a fire whose locator does not read is
+    // still taken, with tag 0 (the receivers then draw it with the newest shell look they learned).
+    uint64_t loc=0;
+    if(read(actor+ActorLocator,&loc,8)&&loc&&read(loc,&vt,8)&&vt==base+LauncherLocatorVtable){
+        uint8_t uuid[16];uint64_t res=0;
+#ifndef MUTANT_WARSHELL_TAG
+        if(read(loc+LocatorUuid,uuid,sizeof uuid)){out.locator=loc;out.tag=launcherTag(uuid);}
+#else
+        (void)uuid;
+#endif
+        if(read(loc+LocatorShellResource,&res,8))out.resource=res;}
     return ReadWhy::Ok;
+}
+uint16_t launcherTag(const uint8_t (&uuid)[16]){
+    uint32_t h=2166136261u;for(uint8_t b:uuid){h^=b;h*=16777619u;}
+    const uint16_t t=uint16_t(h^(h>>16));return t?t:1;
 }
 const char* readWhyText(ReadWhy w){
     switch(w){
@@ -141,6 +158,7 @@ void sampleAt(const Tracker::Shell& s,throwrules::Sample& m,bool end,uint8_t fla
     m=throwrules::Sample{};m.type=end?throwrules::Type::End:throwrules::Type::Sample;m.kind=throwrules::Kind::WarShell;
     m.id=s.id;m.seq=s.seq;m.flags=flags;m.ageMs=throwrules::ageOf(now>=s.startMs?double(now-s.startMs):0.0);
     for(int k=0;k<3;++k)m.pos[k]=float(s.last[k]);
+    throwrules::setWarTag(m,s.tag);
 }
 }
 bool Tracker::start(const FireRead& f,uint64_t now,throwrules::Sample& out){
@@ -153,7 +171,7 @@ bool Tracker::start(const FireRead& f,uint64_t now,throwrules::Sample& out){
 #else
     if(!x)x=&shells_[0];   // the mutant overwrites a live shell
 #endif
-    x->used=true;x->ptr=f.shell;x->id=++nextId_;x->seq=0;x->startMs=now;x->lastMs=now;
+    x->used=true;x->ptr=f.shell;x->id=++nextId_;x->seq=0;x->tag=f.tag;x->startMs=now;x->lastMs=now;
     std::memcpy(x->pos,f.spawn,sizeof x->pos);std::memcpy(x->last,f.spawn,sizeof x->last);
     sampleAt(*x,out,false,0,now);
     out.vel[0]=out.vel[1]=out.vel[2]=0;
@@ -182,6 +200,18 @@ void Tracker::tick(uint64_t now,const Reader& read,uint64_t base,const std::func
 #endif
             }
         }
+        if(!end){
+            // A burst: the fuse ran out and the game made its explosion here. The End carries the burst's place.
+            uint32_t burst=0;
+#ifndef MUTANT_WARSHELL_BURST
+            if(read(s.ptr+ShellBurst,&burst,4)&&burst){
+                ++s.seq;throwrules::Sample e;sampleAt(s,e,true,throwrules::FlagImpact,now);
+                for(int k=0;k<3;++k){e.pos[k]=float(p[k]);e.vel[k]=0;}
+                emit(e);s.used=false;continue;}
+#else
+            (void)burst;
+#endif
+        }
         if(end){
             ++s.seq;throwrules::Sample e;sampleAt(s,e,true,flags,now);e.vel[0]=e.vel[1]=e.vel[2]=0;emit(e);s.used=false;continue;
         }
@@ -198,7 +228,98 @@ void Tracker::tick(uint64_t now,const Reader& read,uint64_t base,const std::func
 }
 void Tracker::clear(){for(auto& s:shells_)s=Shell{};}
 size_t Tracker::live() const {size_t n=0;for(const auto& s:shells_)n+=s.used?1u:0u;return n;}
+// ---- The receiver: the shell's own look ----
+const char* lookWhyText(LookWhy w){
+    switch(w){
+        case LookWhy::Ok:return "ok";
+        case LookWhy::NoResource:return "no shell resource learned";
+        case LookWhy::NotShellResource:return "not a shell resource";
+        case LookWhy::NoEffects:return "the shell resource names no effect";
+        default:return "unknown";
+    }
+}
+bool effectResource(const Reader& read,uint64_t base,uint64_t object){
+    uint64_t vt=0;
+    if(!object||!read(object,&vt,8))return false;
+#ifndef MUTANT_WARSHELL_EFFECT_VTABLE
+    for(uint64_t v:EffectResourceVtables)if(vt==base+v)return true;
+    return false;
+#else
+    return true;
+#endif
+}
+namespace {
+uint32_t lifeMs(const Reader& read,uint64_t at){
+    float f=0;if(!read(at,&f,4)||!std::isfinite(f)||f<=0||f>60)return 0;
+    return uint32_t(f*1000.0f);
+}
+}
+LookWhy readLook(const Reader& read,uint64_t base,uint64_t resource,Look& out){
+    out=Look{};
+    if(!resource)return LookWhy::NoResource;
+    uint64_t vt=0;
+    if(!read(resource,&vt,8))return LookWhy::NotShellResource;
+    bool shellRes=false;for(uint64_t v:ShellResourceVtables)shellRes|=vt==base+v;
+#ifndef MUTANT_WARSHELL_LOOK_VTABLE
+    if(!shellRes)return LookWhy::NotShellResource;
+#endif
+    out.resource=resource;
+    for(uint64_t at:{ResTrail,ResWhistle}){
+        uint64_t e=0;if(read(resource+at,&e,8)&&effectResource(read,base,e))out.flight[out.flightN++]=e;}
+    uint32_t hold=lifeMs(read,resource+ResLifeAfterExplode);
+    uint64_t boom=0;
+    if(read(resource+ResExplosionEffect,&boom,8)&&effectResource(read,base,boom)){
+        out.impact[out.impactN++]=boom;hold=std::max(hold,lifeMs(read,boom+EffectLifeTime));}
+    else{
+        // The explosion's own effect components stand in for an empty ExplosionEffect: their look only.
+        uint64_t ex=0,exVt=0;
+        if(read(resource+ResExplosion,&ex,8)&&ex&&read(ex,&exVt,8)&&exVt==base+ExplosionResourceVtable){
+            uint32_t countCap[2]={};uint64_t data=0;
+            if(read(ex+EntityComponents,countCap,8)&&countCap[0]<=ComponentsMax&&countCap[0]<=countCap[1]&&read(ex+EntityComponents+8,&data,8)&&data)
+                for(uint32_t i=0;i<countCap[0]&&out.impactN<out.impact.size();++i){
+                    uint64_t c=0;if(read(data+8ull*i,&c,8)&&effectResource(read,base,c)){
+                        out.impact[out.impactN++]=c;out.impactFromExplosion=true;hold=std::max(hold,lifeMs(read,c+EffectLifeTime));}}}}
+    out.holdMs=std::clamp(hold?hold:HoldDefaultMs,HoldMinMs,HoldMaxMs);
+    return out.flightN||out.impactN?LookWhy::Ok:LookWhy::NoEffects;
+}
+void Launchers::learn(uint16_t tag,uint64_t resource,uint64_t now){
+    if(!resource)return;
+    latest_=resource;
+    if(!tag)return;
+    for(auto& r:rows_)if(r.tag==tag){r.resource=resource;r.at=now;return;}
+    if(rows_.size()>=Max){
+        // The oldest is forgotten (a section has a few dozen launchers at most; a load forgets them all anyway).
+        auto oldest=std::min_element(rows_.begin(),rows_.end(),[](const Row& a,const Row& b){return a.at<b.at;});
+#ifndef MUTANT_WARSHELL_LAUNCHERS_CAP
+        rows_.erase(oldest);
+#else
+        (void)oldest;
+#endif
+    }
+    rows_.push_back({tag,resource,now});
+}
+uint64_t Launchers::find(uint16_t tag,bool* exact) const {
+    if(exact)*exact=false;
+    if(tag)for(const auto& r:rows_)if(r.tag==tag){if(exact)*exact=true;return r.resource;}
+    return latest_;
+}
+const codepins::Table& effectPins(){
+    // mov [rsp+0x18],rbx ; mov [rsp+0x20],rsi ; push rdi ; sub rsp,0x40 ; mov rax,[rip+cookie] ; xor rax,rsp ; mov [rsp+0x30],rax ;
+    // mov rsi,rcx ; mov rbx,rdx ; lea rcx,[rsp+0x20] ; call 0x1920cf0
+    static const codepins::Table t={{"war shell effect add",AddEffect,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40,
+        0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x30,0x48,0x8b,0xf1,0x48,0x8b,0xda,0x48,0x8d,0x4c,0x24,0x20,0xe8}}};
+    return t;
+}
 #ifdef _WIN32
+std::function<uint64_t(uint64_t,uint64_t)> nativeEffect(discovery::Sampler& s){
+    static codepins::Once checked;
+    checked.require(s,effectPins(),"war shell effects");
+    using Fn=void*(*)(void*,void*);
+    const auto fn=reinterpret_cast<Fn>(s.base+AddEffect);
+    return [fn](uint64_t entity,uint64_t resource)->uint64_t{
+        if(!entity||!resource)return 0;
+        return reinterpret_cast<uint64_t>(fn(reinterpret_cast<void*>(entity),reinterpret_cast<void*>(resource)));};
+}
 namespace {
 std::atomic<bool> hooked_{false};
 std::atomic<discovery::Sampler*> reader_{nullptr};uint64_t image_=0,trampoline_=0;
@@ -227,6 +348,7 @@ bool install(discovery::Sampler& s,std::string& why){
 bool installed(){return hooked_.load();}
 void uninstall(){if(!hooked_.exchange(false))return;std::string why;group_.restore(why);reader_.store(nullptr,std::memory_order_release);}   // the trampoline stays: a call may still be in it, and then finds no reader
 #else
+std::function<uint64_t(uint64_t,uint64_t)> nativeEffect(discovery::Sampler&){throw std::runtime_error("war shell effects need the game");}
 bool install(discovery::Sampler&,std::string& why){why="war shells need the game";return false;}
 bool installed(){return false;}
 void uninstall(){}
