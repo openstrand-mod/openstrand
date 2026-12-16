@@ -554,11 +554,15 @@ namespace mod_runtime {
     }
     void Runtime::tickGroupEnemies(uint64_t now){
         if(!config.groupEnemies||config.strandToken.empty()||!sampler)return;
-        // No cargo moves into a MULE or a MULE post while this game holds a MULE for another game (baggagegate.h). The detour on the game's
-        // own check is a native write: only with group_baggage_gate_apply.
+        // No cargo moves into a MULE this game follows for another game, nor into a MULE post while it follows MULEs and runs none
+        // (baggagegate.h). The detour on the game's own check is a native write: only with group_baggage_gate_apply.
         if(config.groupBaggageGate&&config.groupBaggageGateApply){
             if(!baggageGateTried){baggageGateTried=true;try{mod::baggagegate::install(*sampler);note("BAGGAGE the can-move check is gated\n");}catch(const std::exception& e){note((std::string("BAGGAGE gate unavailable: ")+e.what()+"\n").c_str());}}
-            mod::baggagegate::setPuppets(worldPuppetsHeld());}
+            const auto gate=worldPuppetCarriers(now);const bool held=gate.held;mod::baggagegate::setPuppets(gate.carriers,gate.held&&!gate.runs);
+            if(mod::baggagegate::installed()&&(now>=baggageNotedAt+30000||held!=baggageNotedHeld)){const auto n=mod::baggagegate::counts();
+                if(n.checks!=baggageNotedChecks||n.refused!=baggageNotedRefused||held!=baggageNotedHeld){baggageNotedAt=now;baggageNotedChecks=n.checks;baggageNotedRefused=n.refused;baggageNotedHeld=held;
+                    note(("BAGGAGE checks "+std::to_string(n.checks)+" refused "+std::to_string(n.refused)+" unread "+std::to_string(n.unread)+" puppets "+(held?"yes":"no")
+                         +" (carriers "+std::to_string(gate.carriers.size())+", runs "+(gate.runs?"yes":"no")+", own MULE moves "+std::to_string(n.ownMule)+")\n").c_str());}}}
         if(!enemyTried){try{campAlert=censusWriter(mod::enemies::nativeAlert(*sampler));}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat)return;

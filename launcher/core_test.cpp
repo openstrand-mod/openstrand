@@ -811,9 +811,10 @@ int main(int argc,char** argv) {
                 require_exit_msg(g.vehicleDriveApply==token&&g.parkedVehicles==token,"the others' vehicles are real ones, with the parked vehicles");
                 require_exit_msg(g.storyFactsApply==g.storyFacts&&g.subtitleRelayApply==g.subtitleRelay&&(!token||(g.storyFactsApply&&g.subtitleRelayApply)),"the group's story facts are set and its subtitles shown, with the mirror and the relay (proven live 2026-12-16)");
                 require_exit_msg(!g.titleFlow&&!g.titleFlowApply,"the launcher writes no title flow; its gate (on with title_flow) stays out of group play");
-                require_exit_msg(!g.groupEnemyNativeDamage&&!g.groupCorpseApply&&!g.groupBaggageGateApply&&!g.warShells,"what no live run has proven stays off");
+                require_exit_msg(g.groupEnemyNativeDamage==token&&g.groupCorpseApply&&g.groupBaggageGateApply&&g.warShells,
+                                 "the MULEs' native hit path (with their authority), the corpse hide, the baggage gate and the war shells, proven live 2026-12-16, are on by the mod's defaults");
                 d.choices.enemyAuthority=false;d.choices.parkedVehicles=false;g=mod::parseConfig(launcher::config(d));
-                require_exit_msg(!g.groupEnemyRestrain&&!g.groupEnemyPerceiveApply&&!g.groupEnemyPerceivePickApply&&!g.vehicleDriveApply,"off with the choice they belong to");
+                require_exit_msg(!g.groupEnemyRestrain&&!g.groupEnemyPerceiveApply&&!g.groupEnemyPerceivePickApply&&!g.vehicleDriveApply&&!g.groupEnemyNativeDamage,"off with the choice they belong to");
             }
             s.choices.enemyAuthority=false;require_exit_msg(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;require_exit_msg(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}

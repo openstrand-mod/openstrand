@@ -3,8 +3,13 @@
 // menu's, a MULE's grab or the baggage manager's own queued request, asks the game's core check 0x2cd2390 (list, destination slot, extra)
 // first; it answers 1 (allowed) or 0 with a reason in the global at image+0x7bf4950 (3 is its own "cannot move"). A move into a MULE's pack
 // (carrier type 8) or a MULE post (9) in a game that only holds that MULE for another game (a puppet: its authority runs it) would put a
-// real piece into a body that is not the one deciding, and the piece is lost when that game reloads. So while this game follows a MULE for
-// another game, a move into a MULE or a MULE post is refused with the game's own reason; the authority's game moves as usual.
+// real piece into a body that is not the one deciding, and the piece is lost when that game reloads. So a move into a MULE this game follows
+// for another game (a puppet here) is refused with the game's own reason, and a move into a MULE post is refused while this game follows
+// MULEs and runs none itself. A MULE this game runs takes and delivers as usual, also while it follows others in the same camp (live
+// 2026-12-16 ae8ma: with the first rule, "refuse while any puppet is held", a split camp refused the takes of the MULEs each game ran).
+// Which MULE a move goes into: the destination (the check's second argument) holds the carrier component at +0x28 (the check reads its
+// carrier id at +0x38, decompiled 0x2cd2390), the same pointer a MULE holds at actor+0xe58 (live wc6: a record's slot carrier equals
+// its MULE's).
 // Who may take cargo another player holds is the case ledger's veto (caseledger.cpp leaseOther: the pick-up record's veto bit), not this.
 //
 // The pure rule is refuse(); the game side is one inline detour on the check, installed only when the config key `group_baggage_gate_apply`
@@ -22,10 +27,16 @@ namespace mod::baggagegate {
 constexpr uint64_t Check=0x2cd2390,Reason=0x7bf4950,ReasonStore=0x2cd23e7;
 namespace carrier { constexpr uint8_t Sam=1,Mule=8,MulePost=9; }
 constexpr uint32_t Refused=3;
+constexpr uint64_t DstCarrierPtr=0x28,ActorCarrierPtr=0xe58;
+constexpr size_t PuppetsMax=64;
 // A move's destination carrier is a MULE's pack or a MULE post.
 bool intoMule(uint8_t dstCarrier);
-// The rule: refuse a move into a MULE or MULE post while this game holds a MULE for another game. `on`: the feature's key.
-bool refuse(bool on,bool puppetsHere,uint8_t dstCarrier);
+// The rule. `on`: the feature's key. intoPuppet: the destination is the pack of a MULE this game follows for another game.
+// postsHeld: this game follows MULEs and runs none itself. A move into a MULE is refused only into a puppet; into a MULE post only
+// while postsHeld; anything else never.
+bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld);
+// The puppets' carrier components (at most PuppetsMax, zeros dropped): is `carrierPtr` one of them.
+bool isPuppet(const uint64_t* puppets,size_t n,uint64_t carrierPtr);
 // The pins of the check's entry (its first 30 bytes) and the reason store (the mov to the reason global).
 const codepins::Table& pins();
 // The entry's first 12 bytes: whole instructions, none relative to the instruction pointer; the detour steals them.
@@ -33,11 +44,14 @@ extern const std::vector<uint8_t> Entry;
 // Puts the detour in through `group` (all or none): checks the bytes, makes the trampoline (the stolen bytes and a jump back) in `arena`,
 // writes the jump to `hook` over the entry. `entry`: the trampoline, what the hook calls for the game's own check. False and why on any refusal.
 bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why);
-// Windows, game thread: pins checked, detour in. `puppets` is read by the hook on whatever thread asks: set it every look. Throws with the reason.
+// Windows, game thread: pins checked, detour in. The puppets are read by the hook on whatever thread asks: set them every look (a check
+// that runs while they change may see the last look's set for one check). Throws with the reason.
 void install(discovery::Sampler&);
 void uninstall();
 bool installed();
-void setPuppets(bool puppetsHere);
-struct Counts {uint64_t checks=0,refused=0,unread=0;};
+// The carrier components of the MULEs this game follows for another game (actor+0xe58 of each puppet; at most PuppetsMax kept) and
+// whether this game runs none itself.
+void setPuppets(const std::vector<uint64_t>& carriers,bool postsHeld);
+struct Counts {uint64_t checks=0,refused=0,unread=0,ownMule=0;};   // ownMule: moves into a MULE this game runs while it follows others
 Counts counts();
 }

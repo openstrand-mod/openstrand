@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "runtime_worldmules.h"
+#include "baggagegate.h"
 #include "runtime_trapsteer.h"
 #include "enemypuppet_layout.h"
 
@@ -327,6 +328,18 @@ namespace mod_runtime {
         tickPuppetFreeze(now,worldOnly);}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
     bool Runtime::worldPuppetsHeld(){for(const auto& [key,w]:worldMules->worldWalkers)if(w.puppet||w.slept)return true;return false;}
+    // The baggage gate's view (baggagegate.h): the carrier component (actor+0xe58) of each MULE followed here for another game, read only
+    // through an actor a fresh look saw; whether this game runs a MULE itself (a walker neither a puppet nor asleep by the rule).
+    Runtime::GateView Runtime::worldPuppetCarriers(uint64_t now){
+        GateView v;
+        for(const auto& [key,w]:worldMules->worldWalkers){
+            if(!(w.puppet||w.slept)){v.runs=true;continue;}
+            v.held=true;
+            const auto it=worldMules->worldInfo.find(key);
+            if(it==worldMules->worldInfo.end()||now>it->second.seenAt+WorldFreshMs||!it->second.actor||!sampler)continue;
+            uint64_t c=0;
+            if(sampler->read(it->second.actor+mod::baggagegate::ActorCarrierPtr,&c,8)&&c&&v.carriers.size()<mod::baggagegate::PuppetsMax)v.carriers.push_back(c);}
+        return v;}
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.
     void Runtime::worldForget(const char* why){
         puppetGlue[1].reset();puppetGlueTried[1]=false;   // the old world's actors: nothing is posted

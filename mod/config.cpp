@@ -642,21 +642,34 @@ Config parseConfig(const std::string& s) {
     // A followed copy kept 0.6 m off the local Sam (enemysep.h; Stranded Together's issue #30 rule). Off until a live measurement shows copies inside the player's body.
     c.enemySeparate=boolean("enemy_separate",false);
     if(c.enemySeparate&&!c.groupEnemyAuthority)throw std::runtime_error("enemy_separate requires group_enemy_authority");
-    // The MULE DamageInfo -> OnHit apply is its own opt-in, off by default until the native path is accepted in a live game. It runs
-    // on the game thread and only where this game holds the MULE: it needs the camps' authority and game_thread.
+    // The MULE DamageInfo -> OnHit apply (enemyhit_apply.h): on by default where it can run (proven live 2026-12-16: a relayed hit the
+    // record queue left landed once through the game's own path). It runs on the game thread and only where this game holds the MULE,
+    // so it follows the camps' authority and game_thread; asked for without them it is refused.
+#ifndef MUTANT_CONFIG_NATIVE_DAMAGE_DEFAULT
+    c.groupEnemyNativeDamage=boolean("group_enemy_native_damage",c.groupEnemyAuthority&&c.gameThread);
+#else
     c.groupEnemyNativeDamage=boolean("group_enemy_native_damage",false);
+#endif
 #ifndef MUTANT_CONFIG_GROUP_ENEMY_NATIVE_DAMAGE
     if(c.groupEnemyNativeDamage&&(!c.groupEnemyAuthority||!c.gameThread))
         throw std::runtime_error("group_enemy_native_damage requires group_enemy_authority and game_thread");
 #endif
     // A dead MULE's corpse (corpse.h): lying, carried or gone is shared through the `mule` world events (on by default; it acts only with
-    // group_enemies). The hide of the copy another game has carried off or disposed of is a native call: group_corpse_apply, off by default.
+    // group_enemies). The hide of the copy another game has carried off or disposed of is a native call: group_corpse_apply, on by default (proven live 2026-12-16).
     c.groupCorpses=boolean("group_corpses",true);
+#ifndef MUTANT_CONFIG_CORPSE_APPLY_DEFAULT
+    c.groupCorpseApply=boolean("group_corpse_apply",true);
+#else
     c.groupCorpseApply=boolean("group_corpse_apply",false);
+#endif
     // A move of cargo into a MULE or a MULE post is refused while this game holds a MULE for another game (baggagegate.h). The game's
-    // own check is detoured only with group_baggage_gate_apply, off by default.
+    // own check is detoured with group_baggage_gate_apply, on by default (proven live 2026-12-16).
     c.groupBaggageGate=boolean("group_baggage_gate",true);
+#ifndef MUTANT_CONFIG_BAGGAGE_GATE_APPLY_DEFAULT
+    c.groupBaggageGateApply=boolean("group_baggage_gate_apply",true);
+#else
     c.groupBaggageGateApply=boolean("group_baggage_gate_apply",false);
+#endif
     // The world's gazers under the same scheme (btworld.h): its own key, off by default (a hunt or grab with two Sams has not been run).
     c.groupGazerAuthority=boolean("group_gazer_authority",false);
 #ifndef MUTANT_CONFIG_GROUP_GAZER_AUTHORITY
@@ -1010,9 +1023,14 @@ Config parseConfig(const std::string& s) {
     // Hostile mode (hostile.h): off unless asked for, also in test mode; this player's consent to be shoved and to shove
     // in a hostile race. hostile_key: a key of its own for the shove (a virtual-key code; 0, the default: puppet.job shove only).
     c.shotSync=boolean("shot_sync",true);
-    // The war sections' shell launchers observed, their shells sent on the throw channel (warshell.h). Off by default: the
-    // observation detour is new and has not been run live, and the launcher freeze (which this does not do) is not built.
+    // The war sections' shell launchers observed, their shells sent on the throw channel (warshell.h). On by default where it can
+    // run (shot_sync, the game provider, game_thread; proven live 2026-12-16 in a war area); asked for without them it is refused.
+    // The launcher freeze (which this does not do) is not built.
+#ifndef MUTANT_CONFIG_WAR_SHELLS_DEFAULT
+    c.warShells=boolean("war_shells",c.shotSync&&c.provider=="game"&&c.gameThread);
+#else
     c.warShells=boolean("war_shells",false);
+#endif
     if(c.warShells&&!c.shotSync)throw std::runtime_error("war_shells requires shot_sync (its samples ride the shot channel)");
     if(c.warShells&&(c.provider!="game"||!c.gameThread))throw std::runtime_error("war_shells requires the game provider and game_thread");
     // Opt-in receiver-only visual placement for exact pre-existing cinematic throw props (throwprops.h). Off by default:

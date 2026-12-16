@@ -23,6 +23,7 @@
 #include "enemies.h"
 #include "enemyhit.h"
 #include "enemyrelay_rules.h"
+#include "gamelayout.h"
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -102,6 +103,15 @@ struct Ops {
 // the MULE serial prefix (0x5C). The caller sets noOwner/owner from the resolved attacker.
 bool buildRequest(const enemyhit::Hit&,const Target&,damageapply::Request& out);
 
+// Who a hit through the DamageInfo path is credited to: the attack context's owner and the attacker id written at P+0x20 (the MULE's
+// record copies it to R+0x64). A hit this game's own player made: no owner, credit 0 (Engine::applyDamage then takes the local porter's
+// id). A relayed hit: the sender's body here as the owner (0 when this game shows none) and the sender's own GameActor id when one is read
+// on that body, else the game's "no actor" id 0x1fffff (game::GameActor::NoActor), the same source the record queue replay writes
+// (mulehit::replay). Our bodies have no GameActor (live 2026-12-13: the path was skipped for every relayed hit), and the knowledge route
+// ignores an invalid source, so the hit lands with its damage and reaction but turns the MULE on nobody. Never the local porter's id.
+struct Attribution {uint64_t owner=0;uint32_t credit=0;};
+Attribution attribute(uint64_t from,uint64_t self,uint64_t body,bool idRead,uint32_t id);
+
 // Deterministic non-zero dedupe key for a relayed hit (sender + seq, or explicit event serial when given).
 uint32_t relayDedupeKey(uint64_t from,uint16_t seq,uint32_t eventSerial=0);
 
@@ -114,8 +124,8 @@ public:
     uint32_t credit() const {return ops_.creditId?ops_.creditId():0;}   // this game's own porter's actor id (the credit a local hit gets; lab rows compare it)
 
     // Attempts native DamageInfo -> OnHit apply on the authority's awake MULE. `attackerBody` is the sender's body entity here (0: no
-    // owner) and `attackerId` the attacker id the game credits (0: this game's own porter, damageapply::creditId). A relayed hit must
-    // pass the sender's own body and id; an unknown attacker is refused (Unattributed) rather than credited to the local porter.
+    // owner) and `attackerId` the attacker id the game credits (0: this game's own porter, damageapply::creditId). A relayed hit passes
+    // attribute()'s owner and credit (the sender's id, or NoActor), never 0.
     // `eventSerial` (0: none) is refused only when it is exactly a serial this engine has already injected (an echo by value).
     Outcome applyDamage(uint64_t from,const enemyhit::Hit&,const Target&,const Settings&,uint64_t now,uint32_t eventSerial=0,
                         uint64_t attackerBody=0,uint32_t attackerId=0);

@@ -841,31 +841,28 @@ namespace mod_runtime {
         }
         const eha::Target target=sampler?eha::readTarget(*sampler,h.key,actor,mine,true,v->cond,joints):eha::Target{};
         const eha::Settings settings{config.groupEnemyNativeDamage,config.groupEnemyRestrain};
-        // Sender attribution: a hit this game's own player made keeps the local porter credit and no context owner. A relayed hit is
-        // applied with the sender's body here as the context owner and its GameActor id as the credit; when this game does not show
-        // the sender's body (or its id) the DamageInfo path is skipped rather than crediting the hit to the authority's own Sam.
-        uint64_t attackerBody=0;uint32_t attackerId=0;
+        // Sender attribution (eha::attribute): a hit this game's own player made keeps the local porter credit and no context owner. A
+        // relayed hit is applied with the sender's body here as the context owner and its GameActor id as the credit, or the game's own
+        // "no actor" id when the body has none (our bodies have none): never the authority's own Sam.
+        uint64_t attackerBody=0;uint32_t remoteId=0;bool idRead=false;
         if(from!=config.playerId){
             attackerBody=otherBodies?otherBodies->entity(from):0;
             // A failed read must not leave an output-buffer value in the credit: only a successful read of a real actor id counts.
-            uint32_t remoteId=0;
-            const bool read=attackerBody&&sampler&&sampler->read(attackerBody+mod::game::Entity::ActorId,&remoteId,4);
-            attackerId=(read&&remoteId!=mod::game::GameActor::NoActor)?remoteId:0;
+            idRead=attackerBody&&sampler&&sampler->read(attackerBody+mod::game::Entity::ActorId,&remoteId,4);
         }
-        const bool attributed=from==config.playerId||(attackerBody!=0&&attackerId!=0);
+        const auto who=eha::attribute(from,config.playerId,attackerBody,idRead,remoteId);
+        const uint32_t attackerId=who.credit;
         if(settings.nativeDamageApply&&(h.flags&eh::FlagNative)&&mod::enemyrelay::damageApplyAttackOk(h.native.attackId)){
-            if(!attributed){
-                note(("ENEMYHIT damageapply key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)
-                    +": the sender's body or actor id is not readable here, so the hit is not credited to the local porter: the pools instead\n").c_str());
-            }else{
-            const auto out=hits->hitApply.applyDamage(from,h,target,settings,now,0,attackerBody,attackerId);
+            {
+            const auto out=hits->hitApply.applyDamage(from,h,target,settings,now,0,who.owner,attackerId);
             if(out.verdict==eha::Verdict::AppliedDamageInfo){
                 ++hitStat.applied;
                 hits->hitNative[h.key]={now,v->life,v->stamina};
                 std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT damageapply key "<<mod::bosstrap::hexText(h.key)<<" from "<<from<<" seq "<<h.seq
                     <<" attack 0x"<<std::hex<<out.attack<<std::dec<<" amount "<<out.amount<<" serial 0x"<<std::hex<<out.serial<<std::dec;
-                if(attackerBody)o<<" attacker 0x"<<std::hex<<attackerId<<std::dec;
+                if(from!=config.playerId)o<<" attacker 0x"<<std::hex<<attackerId<<std::dec;
                 o<<" local 0x"<<std::hex<<hits->hitApply.credit()<<std::dec;   // the authority's own porter: a relayed hit must never carry this credit
+                if(from!=config.playerId)o<<(attackerId==mod::game::GameActor::NoActor?" (no actor id: the game's own none)":"")<<(who.owner?" owner body":" no owner");
                 o<<"\n";note(o.str().c_str());
                 return;
             }

@@ -200,6 +200,27 @@ void damageApplyAndProtections(){
     CHECK(enc.applyDamage(2,nativeHit(0x117,25.f,30.f,101,200,5,42),noCredit.target(),on,2000).verdict==Verdict::Unattributed
           &&noCredit.calls.empty()&&enc.counters().unattributed==1);
 
+    // attribute(): a relayed hit is credited to the sender's own actor id when its body here reads one, else to the game's "no actor"
+    // id (our bodies have no GameActor, live 2026-12-13), never to this game's own porter (credit 0 = the local porter). A local hit
+    // keeps the local porter and no owner.
+    {
+        constexpr uint32_t No=mod::game::GameActor::NoActor;
+        auto a=attribute(7,7,0x90000,true,0x777u);CHECK(a.owner==0&&a.credit==0);                                // our own hit
+        a=attribute(2,7,0x90000,true,0x777u);CHECK(a.owner==0x90000&&a.credit==0x777u);                         // a body with an actor id
+        a=attribute(2,7,0x90000,true,No);CHECK(a.owner==0x90000&&a.credit==No);                                  // a body without one
+        a=attribute(2,7,0x90000,false,0x777u);CHECK(a.owner==0x90000&&a.credit==No);                             // an unread id is no id
+        a=attribute(2,7,0,false,0);CHECK(a.owner==0&&a.credit==No);                                              // no body shown here
+        a=attribute(2,7,0x90000,true,0);CHECK(a.credit==No);
+        // Through the engine: the no-actor credit is written and the game is called; the local porter's id never is.
+        FakeWorld nb=w;nb.calls.clear();Engine en(nb.ops());
+        a=attribute(2,7,0x90000,true,No);
+        CHECK(en.applyDamage(2,nativeHit(0x117,25.f,30.f,101,200,5,46),nb.target(),on,2000,0,a.owner,a.credit).verdict==Verdict::AppliedDamageInfo);
+        CHECK(nb.get<uint32_t>(nb.params+DamageApply::ParamCredit)==No&&nb.get<uint32_t>(nb.params+DamageApply::ParamCredit)!=nb.credit);
+        a=attribute(2,7,0,false,0);nb.calls.clear();
+        CHECK(en.applyDamage(2,nativeHit(0x117,25.f,30.f,101,200,5,47),nb.target(),on,2100,0,a.owner,a.credit).verdict==Verdict::AppliedDamageInfo);
+        CHECK(nb.calls.size()>0&&nb.calls[0]=="ctx 0 279"&&nb.get<uint32_t>(nb.params+DamageApply::ParamCredit)==No);
+    }
+
     // Echo guard: only the exact serials this engine already injected are echoes. A genuine native event id that merely shares a
     // synthetic prefix is not.
     FakeWorld echoWorld=w;echoWorld.calls.clear();

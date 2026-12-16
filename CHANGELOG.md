@@ -6,8 +6,8 @@ verification status is in [STATUS.md](STATUS.md).
 ## v0.4.1 (2026-12-16, alpha)
 
 Fixes for problems two testers hit on v0.4.0 when one hosted and the other joined, the rest of character choice
-(gear, looks and seeing yourself as your character), and three story features that write into the game, now proven
-live and on. The fixes were checked with game-free tests and the regular live regressions, not yet in a tester's game.
+(gear, looks and seeing yourself as your character), and seven features that write into the game (story, subtitles, MULEs,
+corpses, cargo, war shells), now proven live and on. The fixes were checked with game-free tests and the regular live regressions, not yet in a tester's game.
 
 ### New
 
@@ -33,6 +33,18 @@ live and on. The fixes were checked with game-free tests and the regular live re
 - **The title-screen Continue/Load gate** (`title_flow_apply`) now comes on with `title_flow`: while the host holds
   it, a guest's Continue waits on the title screen and loads the save when the host releases it. `title_flow` itself
   stays off by default.
+- **MULE hits through the game's own damage path** (`group_enemy_native_damage`, on with the MULEs' authority): a hit
+  another player lands on a MULE your game runs now goes through the game's own damage path when the record queue
+  cannot take it, instead of being dropped (the other player's body has no actor id in your game). It counts once and
+  fills the tie gauge.
+- **Carried-off corpses disappear everywhere** (`group_corpse_apply`, on): when another player carries off or disposes
+  of a MULE corpse, your copy is hidden; it shows again if they put it down, and stays hidden once it is gone.
+- **No cargo lost into a MULE another game runs** (`group_baggage_gate_apply`, on): your game refuses to move cargo into
+  a MULE it only follows for another player, so nothing disappears when that player's game reloads. The gate is now
+  per MULE: MULEs your game runs still steal and deliver, also in a camp shared with another player (as first built,
+  it would have stopped every take in a shared camp).
+- **War shells shared** (`war_shells`, on with the shot sync): in the war areas the shells of the launchers your game
+  runs are sent to the other players. The other players' games do not draw them yet.
 
 ### Fixed
 

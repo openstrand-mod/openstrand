@@ -733,6 +733,13 @@ and restrain gauge remain unverified by this check.
 **2026-12-13, live, two copies on one PC, hits and tie-ups relayed.** The guest hit and tied a MULE the host's game runs. The
 host's MULE lost life and its tie gauge filled. With `group_enemy_restrain` off the gauge stayed empty. Both copies passed isolation and fault checks, and the original saves matched.
 
+**2026-12-16, live, two copies on one PC, the native `DamageInfo` path (`group_enemy_native_damage`).** `dskit smoke mulesam` stage
+`relay` with the record queue refused in the host (`mulehit replay off`, lab): the guest's relayed hit on a MULE the host runs, 150 m
+apart, went through the game's own `DamageInfo` -> `OnHit` once (`ENEMYHIT damageapply ... attacker 0x1fffff ... owner body`, then
+`settled ... stamina 1500.0 -> 1300.0`), the MULE turned suspicious, the echo of the injected hit was recognized (counted once) and the
+tie gauge filled. Before the fix the same path skipped every relayed hit ("the client's body has no actor id in the host's game"); the
+credit is now the game's own none id. No fault record, the saves matched.
+
 ### MULEs in the same place in group play (`group_enemy_positions`, opt-in, with `group_enemies`; the relay's STEER, types 106 and 107)
 
 Retired after v0.3.7 (superseded by `group_enemy_authority`); this record is kept as history. Its tests
@@ -750,6 +757,59 @@ Design: [enemies.md](reference/features/enemies.md#the-same-mule-health-on-every
 | Same health in a fight | two games at one MULE with the authority in one; `mulesam_smoke.py` stage `vitals` | the `AUTHORITY` rows' `life` and `stamina` of the member agree in both games within 2 % of full while the MULE is fought, and fell below full |
 | A hand-over keeps the damage | the same, then `authority mute 14` in the authority's game; stage `vitalslost` | the other game takes the member and its `life` is within 2 % of the value read before, not full; `ENEMYHIT carried ... (the old authority's word at a hand-over)` |
 | A soldier is not written | a WW1 soldier near a followed copy | no `ENEMYHIT followed` for its key |
+
+### A dead MULE's corpse shared (`group_corpses`, `group_corpse_apply`)
+
+Design: [enemies.md](reference/features/enemies.md#corpses-group_corpses-group_corpse_apply).
+
+**2026-12-16, live, two copies on one PC (`dskit smoke muleapply`, stage `corpse`).** s0 ran the Lake Knot camp, s1 followed its MULEs
+as puppets 12 m from the corpse. s0 killed a MULE; both games listed it dead within 40 s. The pad pick-up of the corpse missed on every
+side (the game's first-kill radio call plays meanwhile), so the carried news was said through the server with s0's token: s1 logged
+`CORPSE carried elsewhere: hide key ...` and the actor's hidden bit read back set; the lying news showed it again (bit clear); the gone
+news hid it for good (bit set). No fault record, the saves matched. The mutant run (`MULEAPPLY_CORPSE=off`) logged
+`(not done: group_corpse_apply is off)` and the copy stayed shown. The pictures for the record (`corpse-*-s1`) frame s1's porter
+from behind and do not show the corpse clearly.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Hidden while carried elsewhere | `muleapply` stage `corpse` | `s1_hides_it`, `s1_hidden_bit_set` |
+| Shown again when it lies | the same | `s1_shows_it_again` |
+| Hidden for good when gone | the same | `s1_hides_it_when_gone` |
+| Not yet run | a real carry to an incinerator, a second PC | the other game's copy follows each step |
+
+### The baggage gate (`group_baggage_gate`, `group_baggage_gate_apply`)
+
+Design: [enemies.md](reference/features/enemies.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply).
+
+**2026-12-16, live, two copies on one PC (`dskit smoke muleapply`, stage `gate`).** The detour went in in both games
+(`BAGGAGE the can-move check is gated`). The first rule ("refuse while this game follows any MULE") refused the take of a MULE s0 ran
+itself once the camp split between the two games (run ae8ma: about 2,000 refused moves in s1, most of them into MULEs s1 ran), so the
+gate is now per MULE: a move into a MULE is refused only when that MULE is a puppet here (the destination's carrier component, `+0x28`,
+equals the puppet's `actor+0xe58`), a move into a post only where this game runs no MULE. Run ae9ma, the camp split (s0 followed 4
+MULEs, s1 5): s1 made a crate and asked the game's own MULE take (`wcargo gather`) for the MULE s0 runs: `result=not taken`, the crate
+stayed on the ground, s1's refused counter grew (9 refused in the run). s0 made the same take: the crate went onto the MULE (location
+2, carrier 8), s0 refused nothing. s1's porter picked its crate up (location 2, carrier 1). s1 let 2,855 moves into the MULEs it runs
+itself through. No fault record, the saves matched. The mutant run (`MULEAPPLY_GATE=off`) let s1's take put the crate on the puppet
+MULE (the loss the gate prevents).
+
+| Check | Setup | Expect |
+|---|---|---|
+| Refused where the MULE is followed | `muleapply` stage `gate` | `gate_refused_take_s1`, `gate_refused_counter_grew_s1` |
+| Done where the MULE is run | the same | `authority_take_permitted_s0` (`authority_not_refused_s0` when s0 follows no MULE) |
+| A porter's own pick-up | the same | `porter_move_permitted_s1` |
+| Not yet run | the cargo menu's move into a MULE post, a second PC | the game's own refusal message |
+
+### War shells observed and sent (`war_shells`)
+
+Design: [enemies.md](reference/features/enemies.md#thrown-items-and-war-shells).
+
+**2026-12-16, live, two copies on one PC (`dskit smoke bosses`, Cliff's first war replay, area 500).** With `war_shells` on in both
+games the detour went in (`WARSHELLS on`). In the war each game observed about 30 launcher fires, sent the shells of the launchers it
+is the authority for (5 and 9 shells, 135 and 288 flight samples, 4 and 7 ended) and left the rest (`not ours` 16 and 8); each game heard
+the other's samples (`THROWS ... heard 304` and `144`, no bad payloads). The game's own launchers kept firing in both. No fault record,
+the saves matched. The smoke itself stopped at its own boss-hit check (`hit_converged_s1`), which fails the same way in earlier runs of
+this replay without `war_shells`. Not shown: the receiver does not draw a war shell yet (no exact shell prop, fails closed), so each
+screen shows its own launchers' shells only.
 
 ### A gazer another player hurt (`group_gazer_health`)
 
