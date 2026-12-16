@@ -275,6 +275,11 @@ double tagHeight(const characters::Fit& fit,std::optional<double> headZ){
     if(headZ)return *headZ+OverHead;
 #endif
     return SamTag+fit.tag_height_mm/1000.0;}
+uint64_t tagBody(uint64_t samBody,uint64_t characterBody){
+#ifndef MUTANT_CHARLOOKS_TAG_ON_SAM
+    if(characterBody)return characterBody;
+#endif
+    return samBody;}
 void HeadHeight::feed(std::optional<double> z){
     if(!z||!std::isfinite(*z)||*z<HeadMin||*z>HeadMax)return;
 #ifndef MUTANT_CHARLOOKS_HEAD_LATEST

@@ -23,9 +23,9 @@ struct Api {
 };
 class Tag {
 public:
-    static constexpr unsigned MaxFailures=3;static constexpr size_t MaxName=24;
+    static constexpr unsigned MaxFailures=3;static constexpr size_t MaxName=24;   // refusals in a row before it stops asking (until it is not wanted for a tick)
     Tag(Api api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)){}
-    // permitted=false or no point: the label goes. A new name replaces it.
+    // permitted=false or no point: the label goes (and earlier refusals are forgotten). A new name replaces it.
     void tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour=0);
     void forget(const char* why);   // the world was replaced: the record goes back to remove(), which checks its list
     uint64_t record() const {return record_;}
@@ -36,10 +36,14 @@ private:
 // one Api: each label is a record of its own, made after its body is there, moved with it every tick, removed when the
 // body hides or its key is no longer listed. The game's HUD presents three hologram names at a time, the nearest by
 // its own sort, and how many records its list takes has only been seen with one of the mod's: so the set registers at
-// most `limit` records at once (LabelsAtOnce by default), key 0 first and then the bodies nearest the viewer. A body
-// that has its label keeps it until another is KeepMetres nearer, so two at about the same distance do not swap every
-// tick. limit 0 registers one for every shown body (not run live).
-constexpr size_t LabelsAtOnce=4;constexpr double KeepMetres=2;
+// most `limit` records at once (LabelsAtOnce by default), key 0 first, then the bodies nearest the viewer, then the
+// labels without a body (cases on the ground, far players) nearest the viewer. A label that has its record keeps it until
+// another of its kind is KeepMetres nearer, so two at about the same distance do not swap every tick. LabelsAtOnce is the
+// HUD's own count (it presents the nearest three records, game_offsets.md "Finding the marker HUD and a custom label"):
+// with more of the mod's own records the HUD would pick the nearest three itself, and a case lying nearer than a player
+// would hide his name. limit 0 registers one for every shown body (not run live).
+constexpr size_t LabelsAtOnce=3;constexpr double KeepMetres=2;
+constexpr double BodilessAfter=1e12;   // added to a body-less label's distance in the choice: after every body
 // Where a body's label goes (above its head); nothing while the body is hidden, gone or unreadable.
 using Where=std::function<std::optional<std::array<double,3>>(uint64_t body)>;
 // at: where the label goes for one without a body (a player not drawn here, at his place on the map); a body's label

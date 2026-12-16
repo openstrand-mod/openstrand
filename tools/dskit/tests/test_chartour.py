@@ -27,7 +27,7 @@ CHARACTER spawned {k} for player 202 in 300 ms
 CHARACTER validation {k} for player 202: refused (joint count differs; joints 61, layout 11223344, names differ)
 CHARACTER census {k} for player 202: MsgModifyAnimatedPose handlers 0, physics instances 3, collision flag 1
 CHARACTER removed {k} for player 202: joint count differs
-CHARACTER refused {k} for player 202: joint count differs; not tried again this session; the player stays Sam
+CHARACTER refused {k} for player 202: joint count differs; not tried again in this world; the player stays Sam
 """
 LOAD_FAILED = """CHARACTER begun {k} for player 202 (p)
 CHARACTER removed {k} for player 202: the load timed out
@@ -121,7 +121,7 @@ class TourRuns(unittest.TestCase):
         a, b = t.records[0], t.records[1]
         self.assertEqual((a['spawned_ms'], a['joints'], a['layout_same'], a['handlers'], a['physics'], a['memory_delta_mb'], a['latch_ratio'],
                           a['poses_written'], a['poses_refused']), (242, 77, True, 2, 0, 14.8, 0.975166, 469, 0))
-        self.assertEqual((b['layout_same'], b['validation'], b['refused']), (False, 'refused', 'joint count differs; not tried again this session; the player stays Sam'))
+        self.assertEqual((b['layout_same'], b['validation'], b['refused']), (False, 'refused', 'joint count differs; not tried again in this world; the player stays Sam'))
         self.assertIsNone(t.records[2]['validation'])
         self.assertFalse(t.crashed)
 

@@ -1,3 +1,4 @@
+#include "charlooks.h"
 #include "codepins.h"
 #include "runtime_storystate.h"
 #include "runtime_catchfeed.h"
@@ -626,7 +627,7 @@ namespace mod_runtime {
         std::vector<mod::nametag::Named> named;
         // Every other player whose body exists (key: the player's id), with the name that player sent.
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies))named.push_back(std::move(n));
-        for(auto& n:named)if(n.body)if(const uint64_t c=charTagBody(n.key))n.body=c;   // a player drawn as a character: the tag on that body
+        for(auto& n:named)if(n.body)n.body=mod::charlooks::tagBody(n.body,charTagBody(n.key));   // a player drawn as a character: the tag on that body
         // group_roster: the watched player's name marked on his tag (roster.h).
         if(roster&&roster->watching())for(auto& n:named)if(n.key==roster->watching()&&n.body)n.name=u">> "+n.name+u" <<";
         // group_signals: each player's blood and stamina after his name, from his presence (groupsignals.h).

@@ -37,6 +37,19 @@ int main(){
     Hud n;n.refuse=99;Tag g(n.api(),[](const std::string&){});
     for(int i=0;i<10;++i)g.tick(true,u"Sam",&p);
     CHECK(n.creates==Tag::MaxFailures&&!g.record());
+    // Given up while the HUD had no record list (a menu, a load): once the label is not wanted for a tick (the body hidden,
+    // an event), it is asked for again when the body is shown next, not only after a new world.
+    {
+        Hud m;m.refuse=Tag::MaxFailures;std::vector<std::string> rows;Tag k(m.api(),[&](const std::string& r){rows.push_back(r);});
+        for(int i=0;i<5;++i)k.tick(true,u"Sam",&p);
+        CHECK(m.creates==Tag::MaxFailures&&!k.record());
+        k.tick(true,u"Sam",nullptr);CHECK(std::find(rows.begin(),rows.end(),"TAG tried again when shown next\n")!=rows.end());
+        k.tick(true,u"Sam",&p);CHECK(k.record()&&m.live.size()==1&&m.creates==Tag::MaxFailures+1);
+        // A single refusal is not carried into the next showing either.
+        Hud o;o.refuse=Tag::MaxFailures;Tag j(o.api(),[](const std::string&){});
+        j.tick(true,u"Sam",&p);j.tick(true,u"Sam",&p);j.tick(false,u"Sam",&p);j.tick(true,u"Sam",&p);CHECK(!j.record()&&o.creates==3);
+        j.tick(true,u"Sam",&p);CHECK(j.record()&&o.creates==4);
+    }
     // Wire: a name in 9-byte chunks round-trips (multibyte characters across chunk edges); long names are cut on a
     // character boundary; an empty name is one event; chunks out of order or a broken run are refused.
     {
@@ -117,7 +130,7 @@ int main(){
         bodies[0x50]={10,0,0};bodies[0x80]={40,0,0};bodies[0x10]={500,0,0};tags.limit(0);tags.tick(true,named,&viewer);CHECK(hud.live.size()==5);
         // Without a viewer the order listed decides (the partner still first).
         tags.limit(2);tags.tick(true,named,nullptr);CHECK(hud.live.size()==2&&has(0)&&has(5));
-        Tags usual(hud.api(),{},{});(void)usual;CHECK(LabelsAtOnce==4);
+        Tags usual(hud.api(),{},{});(void)usual;CHECK(LabelsAtOnce==3);   // the HUD presents three
     }
     // A player without a body (one not drawn here) gets his label at the point given, which moves it; a body's label goes
     // where the body is even with a point given, and none while the body is hidden; without a point, none. The limit
@@ -134,6 +147,27 @@ int main(){
         bodies.erase(0x50);tags.tick(true,named,&viewer);CHECK(!has(5)&&has(0x4855000000000001ull));
         bodies[0x50]={10,0,2};named.push_back({0x4855000000000003ull,0,u"nearer",std::array<double,3>{50,0,2}});tags.tick(true,named,&viewer);
         CHECK(hud.live.size()==2&&has(5)&&has(0x4855000000000003ull)&&!has(0x4855000000000001ull));
+    }
+    // The players drawn as bodies before the labels without a body: three cases lying nearer than a player (a story order's
+    // cases dropped beside him) never take his place among the records the HUD presents; with room, the nearest cases fill
+    // it, and a far player's body still goes before a nearer case.
+    {
+        Hud hud;std::map<uint64_t,std::array<double,3>> bodies;
+        Tags tags(hud.api(),[&](uint64_t body)->std::optional<std::array<double,3>>{auto it=bodies.find(body);if(it==bodies.end())return std::nullopt;return it->second;},{});
+        auto has=[&](uint64_t key){return tags.record(key)!=0;};
+        const uint64_t c1=0x4d43000000000001ull,c2=0x4d43000000000002ull,c3=0x4d43000000000003ull;
+        bodies[0x50]={8,0,2};std::array<double,3> viewer{0,0,0};
+        std::vector<Named> named{{c1,0,u"Case 1",std::array<double,3>{1,0,1}},{c2,0,u"Case 2",std::array<double,3>{2,0,1}},{c3,0,u"Case 3",std::array<double,3>{3,0,1}},
+                                 {5,0x50,u"lenny",{}}};
+        tags.tick(true,named,&viewer);
+        CHECK(hud.live.size()==LabelsAtOnce&&has(5)&&has(c1)&&has(c2)&&!has(c3));
+        // A second player, far away: both players, one case.
+        bodies[0x60]={60,0,2};named.push_back({6,0x60,u"far one",{}});tags.tick(true,named,&viewer);
+        CHECK(hud.live.size()==LabelsAtOnce&&has(5)&&has(6)&&has(c1)&&!has(c2)&&!has(c3));
+        // Four players: the three nearest players, no case.
+        bodies[0x70]={30,0,2};bodies[0x80]={40,0,2};named.push_back({7,0x70,u"seven",{}});named.push_back({8,0x80,u"eight",{}});
+        tags.tick(true,named,&viewer);
+        CHECK(hud.live.size()==LabelsAtOnce&&has(5)&&has(7)&&has(8)&&!has(6)&&!has(c1));
     }
     if(failures)return 1;
     std::puts("nametag tests passed");return 0;

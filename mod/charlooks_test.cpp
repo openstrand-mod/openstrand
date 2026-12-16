@@ -239,6 +239,8 @@ int main(){
         CHECK(std::fabs(tagHeight(fit,std::nullopt)-2.0)<1e-9);
         CHECK(std::fabs(tagHeight(fit,0.1)-2.0)<1e-9&&std::fabs(tagHeight(fit,7.0)-2.0)<1e-9);   // not a head: the column
         CHECK(std::fabs(tagHeight(fit,std::nan(""))-2.0)<1e-9);
+        // The tag goes on the character body standing in for the player, else on his Sam body.
+        CHECK(tagBody(0xa0,0xc0)==0xc0&&tagBody(0xa0,0)==0xa0&&tagBody(0,0)==0);
         // The tag keeps the tallest plausible head (a fresh body read 0.68 m live, then 1.54 m).
         HeadHeight hh;hh.feed(0.68);CHECK(!hh.z());hh.feed(1.54);hh.feed(1.1);hh.feed(std::nullopt);hh.feed(9.0);
         CHECK(hh.z()&&std::fabs(*hh.z()-1.54)<1e-9);

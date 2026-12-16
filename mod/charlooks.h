@@ -153,6 +153,10 @@ private:
 constexpr double SamTag=2.1,OverHead=0.4,HeadMin=0.8,HeadMax=2.6;
 constexpr unsigned HeadJoint=31;   // JNT_C_B_008_Head in Sam's order (every offered body has it there)
 double tagHeight(const characters::Fit&,std::optional<double> headZ);
+// The body a player's name tag stands on: the character body shown in place of his Sam body, else the Sam body. Whatever
+// character_looks says (that setting dresses the body; the Sam body is hidden while a character stands in, and a hidden
+// body gets no tag, so v0.4.0 drew no name over any character).
+uint64_t tagBody(uint64_t samBody,uint64_t characterBody);
 // The tallest plausible head seen on one body: a crouch, a fall or a body not posed yet reads lower, the tag stays put.
 class HeadHeight {
 public:

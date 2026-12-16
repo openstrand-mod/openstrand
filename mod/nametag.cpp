@@ -56,6 +56,12 @@ std::optional<std::string> Receiver::feed(const ds::CargoEvent& e){
 void Tag::tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour){
     bool want=permitted&&at&&!name.empty();
     if(record_&&(!want||name!=name_)){api_.remove(record_);record_=0;log_("TAG removed\n");}
+#ifndef MUTANT_NAMETAG_GIVEUP_FOREVER
+    // Not wanted (the body hidden, a game event or a load, no point): the refusals so far are forgotten, so a label that
+    // was refused while the HUD had no record list (a menu, a load) is tried again the next time its body is shown,
+    // instead of staying off until the world changes or the player leaves.
+    if(!want&&failures_){if(failures_>=MaxFailures)log_("TAG tried again when shown next\n");failures_=0;}
+#endif
     if(!want)return;
     for(double x:*at)if(!std::isfinite(x))return;
     if(!record_){
@@ -127,6 +133,11 @@ void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<
             }
 #else
             (void)viewer;
+#endif
+#ifndef MUTANT_NAMETAG_TAGS_BODIES_FIRST
+            // The players drawn as bodies before every label without a body (the cases on the ground, far players): the HUD
+            // presents the nearest few records whoever made them, so a case lying nearer than a player must not take his place.
+            if(!named[i].body)d+=BodilessAfter;
 #endif
 #ifndef MUTANT_NAMETAG_TAGS_FIRST
             if(named[i].key==0)d=-1e300;
