@@ -153,8 +153,9 @@ it in the post with the game's own calls (when the game does not take it there, 
 (from the post's menu, or picks the copy up) has it, for everyone; every other game's copy goes. A MULE does not always carry
 it home by itself: it fights on while a porter is near, drives its truck's round with it (still the MULE's, never a porter's
 vehicle), or never had it in the game that runs the camp after a hand-over. So a case its MULE has kept for 4 minutes, with no
-porter within 40 m of the MULE, is taken home by the game that runs the MULE, to the MULE post nearest it (within 300 m): the
-record moves from the MULE into the post, and the other games' copies are made there. A porter who takes it off a MULE or its truck with the cargo menu
+porter within 40 m of the MULE, is taken home by the game that runs the MULE (for a MULE no game has claimed, the game whose
+porter is nearest it), to the MULE post nearest it (within 300 m): the record moves from the MULE into the post, and every
+other game's record on the MULE or its truck goes and its copy is made there. A porter who takes it off a MULE or its truck with the cargo menu
 has it at once (it is set down by him and taken). The contents of a MULE post are never named as the porter's storage when the
 game says hello to the ledger.
 

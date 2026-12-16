@@ -556,8 +556,19 @@ take by anyone within 30 m that clears the custodian, save and load) and killed 
 passed `caseledger-test` with 72 mutants killed, 13 of them new: the post copy shown and put in the post in each game,
 the take, the hello, the home after 4 minutes with no porter near, the truck and the take-back off the MULE.
 `worldpost-test` killed 8 mutants (the post list and the remove-and-add into a post, restored on failure), `worldlab-test`
-13 and `casecourier-test` 4. The Windows build passed. Not run live yet: the home, the native placement into a post, the
-other player's take from the post.
+13 and `casecourier-test` 4. The Windows build passed.
+
+**2026-12-17, live once, two copies on one PC (`dskit smoke mulesteal`, Lake Knot camp, porter withdrawn 250 m).** A MULE
+stole the crate in 50 s and loaded it onto the camp's truck. The MULE ran in both games (nobody had claimed it). After
+240 s both games tried to take it home: the server refused the farther game (`403 far`) and took the other's
+(`post-562-19`, 116 m from the MULE, no holder). That game made its copy at the post and put it in the post's private
+slot with the game's own calls (`CASES into post …: in the post`; the census read it on carrier 9, slot 19). The other
+player then took it from the post (`wcargo take`): the server said `porter` held by that player, the first game's record
+went, and one record remained across both games. Two faults were found and fixed: the first game kept its record on the
+truck after the case reached the post, so it showed nothing there (a record on a MULE or its truck that was never in the
+post now goes), and both runners of an unclaimed MULE took it home (now only the game whose porter is nearest, and a
+refused home waits a minute). The fixes passed their targeted tests and mutants; they have not been run live. The MULE's
+own delivery and the hand-over case were not seen in this run.
 
 **2026-12-05, game-free.** The MULE census, identity reader and ledger core passed. The two-game fake-world scenario
 uses the real server store: A takes a MULE's loot, B deletes its different local roll, re-init before restock stays
