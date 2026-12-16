@@ -67,16 +67,21 @@ every feature stays written against one executable, and the Epic copy needs no f
 3. Code runs: consecutive pairs with the same offset become one run. Gaps between two proven neighbours are aligned
    instruction by instruction (`objdump`, rip-relative targets compared as one token); at least 80% of the
    instructions must match in blocks of four or more. A gap function of the same length that every agreeing caller
-   reaches at the candidate's start is taken whole (an inline jump table disassembles as noise). Otherwise the gap
-   stays out.
+   reaches at the candidate's start is taken whole (an inline jump table disassembles as noise). Code left between
+   two runs of the same offset that is as long in both builds (several functions in one gap, or a block too short to
+   confirm) is taken whole at that offset when every byte that differs is a 4-byte displacement reaching the same
+   place through the map (a rel32, or a jump table's image-relative constant) and no reference from a proven function
+   into it disagrees. Otherwise the gap stays out.
 4. Data runs: points from consistent references, vtables paired by their mapped slots, and pointer slots paired by a
    unique pointer to a mapped function or to a string both builds hold once. Runs of one offset grow while the bytes are
    equal (image pointers compared through the code map).
 5. `--check HEADER` verifies every code pin of `mod/` in both executables through the map (displacements as above) and
    lists every address literal the map leaves out.
 
-For the Epic build: 9,323 runs; 280 of the 285 code pins have the same bytes in both builds (the other five are the
-Steam login ticket and the rescue pull, below), and all six signatures match once in each executable.
+For the Epic build: 10,425 runs (1,102 of them from the gap rule of step 3, 268,789 bytes of code; 33 gaps a proven
+reference contradicts and 268 with a difference no displacement explains stay out); 282 of the 285 code pins have the
+same bytes in both builds (the other three are the Steam login ticket, below), and all six signatures match once in each
+executable.
 
 ## Addresses in the source
 
@@ -103,9 +108,25 @@ Nothing changes for contributors: keep writing Steam RVAs. Rules that matter:
 ## What the map leaves out
 
 Unmapped on purpose, because the Epic executable has no such code: the Steam stats hook (`achievements`), the Steam
-login ticket guard (`loginticket`) and the Steam login manager layout. A few addresses fall in functions whose code
-differs between the builds; those features report "has no place in this game build (epic)" until the map holds them
-(see [open items](#open-items)).
+login ticket guard (`loginticket`) and the Steam login manager layout. A few addresses fall in code or data the map
+does not prove yet; those features report "has no place in this game build (epic)" until the map holds them (see
+[open items](#open-items)). The rescue pull and the double's construction request were among them until the gap rule
+(step 3) placed their functions: [Mapped later](#mapped-later).
+
+### Mapped later
+
+Two features were off on the Epic copy until the gap rule (2026-12-17): their functions sit in gaps the alignment left
+out (a function with a switch whose neighbours' instruction counts differ, a jump table the code database splits into
+pieces). Each address below is the Steam RVA and its place in `DeathStranding.exe`.
+
+| Feature | What it needs | Evidence |
+|---|---|---|
+| Help struggle free (`rescue.cpp` `nativePullApi`, `struggle`) | The drag routine `0x287f250` -> `0x2881fc0` (compared with the routine pointer at drag state +0x130); its pins "pull release test" `0x287fd26` -> `0x2882a96` and "pull progress" `0x287fd96` -> `0x2882b06`. Mapped before: the drag state vtable `0x3d841f8`, the porter, controller and player state vtables and the blood setter `0x27400f0` (its pin passes). | The gap `0x287f1fb`..`0x2881a10` lies between two runs moved by `0x2d70` and is as long in both builds. The routine (1,919 instructions to its first jump table) has every instruction at the same offset with the same length and text; the 430 operands that differ each reach the same place through the map. Its two jump tables (40 cases) give the same case targets. Its one reference, slot 4 of the vtable at `0x4bd1420`, maps to `0x4bd3400`, which holds `0x2881fc0`. Both pins have the same bytes at their new places. |
+| The double's construction request (`double.cpp` `queueConstruct`) | The type-to-id-kind call `0x2ccf1d0` -> `0x2cd1f40`. Mapped before, each passing its byte check: the request constructor and destructor, the word at request +2, the new id, the queue push, the string copy, the area id call and the two globals (construction manager, game module). | The gap `0x2ccf149`..`0x2ccf430` lies between two runs moved by `0x2d70`, as long in both builds. 14 instructions, the same lengths and text; the image-base `lea` and the two table offsets differ, each the same place through the map; its jump table's 46 cases match; all nine callers sit at their mapped places and call `0x2cd1f40`. Its 16 checked bytes pass the `codepins` rule (the `lea` reaches the image base in both). |
+
+No feature code changed: both features check their bytes as before, and the map now gives the checks a place. The same
+rule placed the developer actions' faint state (`devact`, lab builds only). `make -C mod image-test` requires these four
+places in the Epic map.
 
 ## Launcher
 
@@ -131,9 +152,9 @@ differs between the builds; those features report "has no place in this game bui
 ## Open items
 
 - The Epic account in the launcher is done game-free (see the saves row above). Not yet seen live: a join with shared story saves on the Epic copy. A no-key server cannot know an Epic player (no Steam id); the message says so and keys servers (the default) work. The mod's `look_player` stays Steam-only (0 for Epic).
-- Addresses still unmapped in functions whose code differs between the builds: listed by `--check`. On the Epic copy
-  the features behind them refuse with their reason: the rescue pull (0x287fd26, 0x287fd96, 0x287f250), the double's
-  construction request (its type-to-id call 0x2ccf1d0 differs), and the faint state of the developer actions.
+- Addresses still unmapped: listed by `--check` (besides the Steam-only ones: a BT probe's knowledge update
+  `0x29a84c0` and its vtable `0x3da6648`, the patrol path constructor `0x2b6d600`, and the data at `0x623267b`,
+  `0x63949d3` and `0x782598d`). On the Epic copy the features behind them refuse with their reason.
 - The Epic Online Services overlay is a module outside the game folder; the proxy's module policy refuses it (seen
   live; the overlay only).
 - The Epic sign-in: by the owner's decision (2026-12-16) the Epic copy may reach Epic's own sign-in hosts, listed by
@@ -167,13 +188,13 @@ name. With `api.epicgames.dev` listed (2026-12-16, second session):
 - One feature refused on the Epic copy: `STORYPANEL unavailable: OnDecide thunk (0x30d57b0) differs from build
   13300582`, because its byte check compares by hand instead of through `codepins` (displacements moved by the map).
 
-## Where the work stands (2026-12-16)
+## Where the work stands (2026-12-17)
 
 Done: the build map and the mod and proxy on it; the launcher finding, installing and starting the Epic copy; the
 Epic sign-in host list; the launcher's Epic account (`epic_<id>`); every hand-made byte check through `codepins`; the
 achievements guard on the EOS imports. Live: a solo start to the title (`ACHIEVEMENTS guard ON (Epic)`, story panel
 on) and `dskit smoke epicgroup` with a Steam host passed ([verification](../verification/tools.md#epic-games-store-copy)).
 
-Left: the map gaps (the rescue pull `0x287fd26`, `0x287fd96`, `0x287f250`, and the double's construction request
-`0x2ccf1d0`; both refuse with their reason on Epic), the feature module's raw image-base sums (lab only), an Epic
-player on another PC, Epic hosting, and a shared story save between a Steam and an Epic account.
+Left: the rescue pull and the double's construction request on the Epic copy in a live run (mapped game-free on
+2026-12-17, [Mapped later](#mapped-later)), the feature module's raw image-base sums (lab only), an Epic player on
+another PC, Epic hosting, and a shared story save between a Steam and an Epic account.

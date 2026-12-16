@@ -2522,7 +2522,7 @@ status = "Experimental"
 verified = "2026-12-16"
 record = "docs/verification/tools.md#epic-games-store-copy"
 next = "live-test"
-task = "An Epic player on their own PC joins a Steam host (and hosts one), plays a shared story save across the two stores; map the rescue pull and the double's construction request for the Epic build."
+task = "An Epic player on their own PC joins a Steam host (and hosts one), plays a shared story save across the two stores; check Help struggle free and the double's construction request live on the Epic copy (mapped game-free)."
 test = "Setup: a Steam player and an Epic Games Store player on different PCs, each with OpenStrand installed. Do: the Steam player hosts, the Epic player uses Join a friend; then swap who hosts. Expect: both see each other move with name tags, cargo hand-over works, and the Epic player's mod log says `GAME build epic` and `ACHIEVEMENTS guard ON (Epic)`; press F2 at any problem and send diagnostics."
 needs = "two-pcs"
 

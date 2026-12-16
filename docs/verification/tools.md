@@ -78,6 +78,18 @@ with its name and the Hand Over Cargo prompt. Off on the Epic copy with their re
 two stores). Unknown: an Epic player on another PC and network, Epic hosting, the shared story save between a Steam and
 an Epic account, the Epic launcher's own start.
 
+**2026-12-17, game-free: the rescue pull and the double's construction request mapped.** The generator, rerun unchanged
+on the same executables and code databases, gave the checked-in map byte for byte; with its new gap rule
+([design](../design/epic.md#the-build-map), step 3) it gave 10,425 runs, every run of the old map unchanged and 1,102
+gaps added, each re-checked against the final map (every differing byte a displacement reaching the same place).
+`--check`: 282 of 285 code pins the same in both builds, the three others the Steam login ticket. The drag routine, both
+pull pins and the type-to-id-kind call were checked one by one: instructions, jump tables, references and bytes
+([evidence](../design/epic.md#mapped-later)). Tests: `make -C mod image-test` (it now requires the four places; it fails
+on the old map), `codepins-test`, `rescue-test` with the two pull-free mutants, `double-test`, `godmode-test`,
+`tools/test_buildmap.py` (the gap rule on fake images: a displacement reaching elsewhere, a contradicting reference,
+another shift and a missing image-base run each refuse the gap). Result: passed. Not yet run: both features in a live
+Epic game.
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**
