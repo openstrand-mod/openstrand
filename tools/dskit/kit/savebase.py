@@ -58,6 +58,10 @@ def capture(slot, name):
 def switch(slot, name, only=None):
     if running(): sys.exit('ds.exe is running: stop the copies first')
     src=ep1_source(slot) if name=='ep1' else f'{BASE}/{name}'
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import epiccopy
+    if epiccopy.is_epic(slot[1:]):   # DS_EPIC_SLOT: the Epic copy takes the baseline re-signed for its account (epiccopy.py)
+        if not os.path.isdir(src): sys.exit(f'no baseline {name} ({src})')
+        print(slot, '(Epic) ->', os.path.basename(src), ' '.join(epiccopy.seed(src, only, profile_from=1 - int(slot[1:])))); return
     a=acct(slot)
     if not os.path.isdir(src): sys.exit(f'no baseline {name} ({src}): make it from a copy that has played there: savebase.py capture {slot} {name}')
     if not os.path.isdir(a) and os.path.isdir(os.path.dirname(a)):   # a copy that never saved: its account folder is made (a test copy's own redirect-data)

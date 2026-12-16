@@ -182,7 +182,9 @@ class Process:
         psapi.EnumProcessModulesEx.argtypes = [c.c_void_p, c.c_void_p, c.c_ulong, c.c_void_p, c.c_ulong]
         if not psapi.EnumProcessModulesEx(self.handle, modules, c.sizeof(modules), c.byref(needed), 3) or not modules[0]:
             raise OSError('EnumProcessModulesEx')
-        self.base = modules[0]
+        import os, sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # the Epic copy: RVAs through the build map
+        self.base = imagemap.loaded(pid, modules[0])
 
     def read(self, address, size):
         c = self.c

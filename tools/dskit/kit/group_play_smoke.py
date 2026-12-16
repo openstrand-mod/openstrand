@@ -29,7 +29,9 @@ class GroupRun:
         self.folder = kitenv.run_dir(f'{name}-{tag}')
         self.key = name + re.sub(r'\W', '', tag)
         self.runtime = Runtime(name, tag, kitenv.N, self.cwd, self.tools, self.mod, self.lab, self.folder)
-        self.mods = [self.lab / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]
+        import epiccopy   # DS_EPIC_SLOT: the Epic copy's data folder in that copy's place
+        self.folders = [epiccopy.folder(s) for s in (0, 1)]
+        self.mods = [f / 'redirect-data/mod/mod.json' for f in self.folders]
         self.originals = [p.read_text() for p in self.mods]
         self.report = dict(tag=tag, live_verified=False)
         self.ok = True; self.started = time.monotonic()
@@ -47,7 +49,7 @@ class GroupRun:
 
     def file(self, slot, stem, suffix):
         run = self.runtime.run(slot)
-        return self.lab / f's{slot}/redirect-data/mod' / f"{stem}-{run['pid']}-{run['created']:016x}.{suffix}"
+        return self.folders[slot] / 'redirect-data/mod' / f"{stem}-{run['pid']}-{run['created']:016x}.{suffix}"
 
     def log(self, slot):
         path = self.file(slot, 'mod', 'log')
@@ -180,6 +182,7 @@ class GroupRun:
 
     @contextmanager
     def watch(self, slot, kind, *args):
+        import kitenv   # imported at construction only (the module stays game-free): watch and text_reader need it too
         target = subprocess.check_output(['wslpath', '-w', str(self.tools / 'group_play_read.py')], text=True).strip()
         output = self.runtime.ev / f'{self.tag}-{kind}-s{slot}.jsonl'
         # A file avoids pipe backpressure while the scenario is driving the games.
@@ -201,6 +204,7 @@ class GroupRun:
             self.check(kind + '_no_errors', child.returncode == 0 and not errors)
 
     def text_reader(self, slot, filename):
+        import kitenv
         target = subprocess.check_output(['wslpath', '-w', str(self.tools / filename)], text=True).strip()
         result = subprocess.run([*kitenv.WINPY, target, str(self.runtime.run(slot)['pid'])],
                                 capture_output=True, text=True, timeout=90)

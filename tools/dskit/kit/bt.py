@@ -10,7 +10,9 @@ def q(a):
     b = rd(a, 8); return struct.unpack('<Q', b)[0] if len(b) == 8 else 0
 def i32(a):
     b = rd(a, 4); return struct.unpack('<i', b)[0] if len(b) == 4 else 0
-mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3); base = mods[0]
+mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3)
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import imagemap   # Epic copy: RVAs through the build map
+base = imagemap.loaded(pid, mods[0])
 G = q(base + 0x7bebec0); C = q(base + 0x7bee060); H = q(base + 0x7becbd0); M = q(base + 0x7bbb8c0)
 tf = rd(G + 0x238, 1); pos = rd(G + 0x118, 24)
 print('gazer manager %x timefall %s sampled at %s' % (G, tf[0] if tf else '?', '%.1f,%.1f,%.1f' % struct.unpack('<ddd', pos) if len(pos) == 24 else '?'))

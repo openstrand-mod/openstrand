@@ -465,14 +465,19 @@ class Runtime:
             if result.returncode:
                 self.ending[evidence_key] = (result.stderr or result.stdout).strip()[-500:]
             return result.returncode == 0
+        import epiccopy
+        kit = [slot for slot in self.slots if not epiccopy.is_epic(slot)]   # the Epic copy is no kit copy: nothing to verify
+        for slot in self.slots:
+            if slot not in kit: self.ending[f'verify_s{slot}'] = 'the Epic copy (DS_EPIC_SLOT): not a kit copy, not verified'
         def verify_slot(slot):
-            peers = [a for s in self.others(slot) for a in ('--peer-instance', str(self.lab / f's{s}'))]
+            if slot not in kit: return True
+            peers = [a for s in self.others(slot) if s in kit for a in ('--peer-instance', str(self.lab / f's{s}'))]
             return verify(['--verify', str(self.lab / f's{slot}'), *peers], f'verify_s{slot}')
         def ep1(slot):
             return subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', 'ep1'], capture_output=True, timeout=120).returncode == 0
         def slots():   # both verifies, then both restores (a verify reads its peer's folder)
-            group = [a for slot in self.slots for a in ('--verify-group', str(self.lab / f's{slot}'))]
-            if len(self.slots) > 1 and verify(group, 'verify_group'):
+            group = [a for slot in kit for a in ('--verify-group', str(self.lab / f's{slot}'))]
+            if len(kit) > 1 and verify(group, 'verify_group'):
                 results.update({f'verify_s{slot}': True for slot in self.slots})
             else:
                 # One at a time: two concurrent full source scans can fail together under memory pressure. In the
@@ -505,7 +510,8 @@ class Runtime:
             if started_slot != slot:
                 continue
             r = json.loads(self.runfile(slot, tag).read_text())
-            path = self.lab / f's{slot}/redirect-data' / f"crash-{r['pid']}-{r['created']:016x}.log"
+            folder = Path(r['instance']) if r.get('store') == 'epic' else self.lab / f's{slot}'   # the Epic copy's data folder (epiccopy.py)
+            path = folder / 'redirect-data' / f"crash-{r['pid']}-{r['created']:016x}.log"
             # Include every launch, even one followed by a successful restart.
             if not path.exists() or re.search(r'^(CRASH|HANG)\b', path.read_bytes().decode('utf-16-le', 'replace').lstrip('\ufeff'), re.M):
                 return False

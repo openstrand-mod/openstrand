@@ -281,6 +281,19 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `titleflow` | The shared-story title flow on the default config (`story_shared`, no `title_flow` key; owned keys server): both logs show `TITLEFLOW on:` and the gate installed, the host is leader and the guest sees the owner; the guest's pad Continue is refused while the host is on the title, then the host's own pad Continue (no lab verb) logs the release, the guest's synchronized load follows with the same nonce and both copies reach the world. `TITLEFLOW_RELEASE=lab-continue\|lab-any` keeps the lab-verb release. `TITLEFLOW_NEWGAME_TOGETHER=1`: the host's native New Game (staged panels, native Enter) holds the guest's Continue/Load (`synchronized New Game is active`, guest directive) until the guest walks its own native panels and starts its own New Game. `TITLEFLOW_OBSERVE=1` adds the title-instance observation; `TITLEFLOW_NEWGAME=1` walks the game's New Game panels one input at a time (reading the screen/focus after each and failing closed on an unknown stage) to observe the native accept, input lock and world start (read-only, no automatic entry) |
 | `ordergate` | The order gate on the C1 Port Knot order (native 120, display 14; default `ORDERGATE_MODE=lease`): the guest `pad.script` load refused on the title, one copy claims the shared order and the other follows, the stopped holder lease expires to the follower, and apply off shows the detours absent. `ORDERGATE_MODE=wide` reuses the `order16` recipe and follower staging on `story-25-order15-done` to check the followed-cutscene wide lock and native story-order suppression (`ORDERGATE_APPLY=on` vs `off`), or skips with guarded diagnostics naming the missing checkpoint state |
 
+### The Epic Games Store copy in one copy's place
+
+`epicgroup` joins an Epic copy to the Steam copy s0 through the launcher. To run another two-copy smoke with the Epic copy
+in s0's or s1's place, set `DS_EPIC_SLOT=0` or `1` with epicgroup's three settings (`DS_EPIC_GAME`, `DS_EPIC_DATA`,
+`DS_EPIC_START`; `kit/epiccopy.py`): `ds.py` starts it through `DS_EPIC_START` with a kit copy's isolation environment
+and records its identity, so `alive`, `pad`, `cmd`, `wait` and `stop` work as for a kit copy; `savebase.py` gives its
+account the baseline's checkpoints re-signed for its `epic_<id>` user; the smokes find its mod folder through
+`epiccopy.folder()`, and it is not source-verified (it is no kit copy). `dskit epiccopy.py init 0` once gives its
+mod.json s0's kit settings. The memory readers `groupstate.py` (and `group_play_read.py`), `bt.py`, `world_records.py`
+and `rope_line.py` add their Steam RVAs through the mod's build map on `DeathStranding.exe` (`kit/imagemap.py`), so
+their reads are the same places in either build. Used so far with `pullfree` and `livebuild`
+([design](../../docs/design/epic.md)).
+
 ### One copy, reads before writes
 
 | Smoke | Checks |

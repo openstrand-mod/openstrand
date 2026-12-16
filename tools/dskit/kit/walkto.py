@@ -11,7 +11,7 @@ tol = float(sys.argv[5]) if len(sys.argv) > 5 else 1.2
 face = float(sys.argv[6]) if len(sys.argv) > 6 else None
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS)); import kitenv
-LAB = kitenv.LAB / f's{slot}' / 'redirect-data' / 'mod'
+import epiccopy; LAB = epiccopy.folder(slot) / 'redirect-data' / 'mod'   # DS_EPIC_SLOT: the Epic copy's mod folder
 def keys(*steps):
     subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, 'keys', *steps], capture_output=True, text=True, timeout=60)
 def presence_file():
