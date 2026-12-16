@@ -182,6 +182,42 @@ bool podFollowsMask(const std::string& helper){
     return helper=="HLP_Bbp";
 #endif
 }
+uint64_t selfGearBody(bool on,uint64_t live,uint64_t standing){
+    if(!on)return 0;
+#ifndef MUTANT_CHARGEAR_SELF_STANDING_ONLY
+    return live?live:standing;
+#else
+    return standing;
+#endif
+}
+bool SelfWait::ready(uint64_t body,bool could,bool wanted,bool made,uint64_t now){
+#ifndef MUTANT_CHARGEAR_SELF_WAIT_SAME_BODY
+    if(body!=body_){body_=body;stood_=false;waiting_=false;timing_=false;}
+#else
+    if(body!=body_){body_=body;waiting_=false;timing_=false;}
+#endif
+    if(!body||!could)return true;   // nothing stands in now: the gate decides as it did
+#ifndef MUTANT_CHARGEAR_SELF_WAIT_AGAIN
+    if(stood_)return true;
+#endif
+    if(!timing_){timing_=true;since_=now;}
+    const bool over=now-since_>=WaitMs;
+#ifndef MUTANT_CHARGEAR_SELF_WAIT_FOREVER
+    bool go=!wanted||made||over;
+#else
+    bool go=!wanted||made;
+#endif
+#ifdef MUTANT_CHARGEAR_SELF_WAIT_UNWANTED
+    go=made||over;
+#endif
+#ifdef MUTANT_CHARGEAR_SELF_NO_WAIT
+    go=true;
+#endif
+    if(!go){if(!waiting_){waiting_=true;++waits_;}return false;}
+    if(waiting_&&wanted&&!made)++timeouts_;
+    waited_=waiting_?now-since_:0;
+    stood_=true;waiting_=false;return true;
+}
 gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn){
 #ifdef MUTANT_CHARGEAR_SELF_PACK_ALWAYS
     (void)casesDrawn;return worn;

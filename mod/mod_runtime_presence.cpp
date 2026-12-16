@@ -348,8 +348,9 @@ namespace mod_runtime {
         return out;
 #else
         auto nodes=mod::gear::snapshot(*sampler,porter);
-        // A piece hidden for the self body (charGearSelfHide) is still shown gear: the plan, the set sent and the looks read it so.
-        const bool masked=charGearSelfOn(*this);
+        // A piece hidden for the self body (charGearSelfHide) is still shown gear: the plan, the set sent and the looks read it so. So is the
+        // pod while our bit hides Sam (also with the camera inside the body, whose copies stay).
+        const bool masked=charGearSelfMasked(*this);
         for(auto& n:nodes)if(charGearHides(*this,n.entity)||(masked&&mod::chargear::podFollowsMask(n.helper)))n.flags|=mod::gear::FlagVisible;
         return nodes;
 #endif

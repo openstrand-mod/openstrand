@@ -86,15 +86,36 @@ mod::gear::Places placesFor(Runtime& r,uint64_t body,uint64_t key){
         return p;};
 }
 }
-bool charGearSelfOn(Runtime& r){
-    return r.config.characterGear&&r.config.selfCharacter&&r.gears&&r.selfBodyOf()!=0;
+uint64_t charGearSelfBody(Runtime& r){
+    return mod::chargear::selfGearBody(r.config.characterGear&&r.config.selfCharacter&&r.gears,r.selfBodyLive(),r.selfBodyOf());
+}
+bool charGearSelfOn(Runtime& r){return charGearSelfBody(r)!=0;}
+bool charGearSelfMasked(Runtime& r){return r.config.characterGear&&r.config.selfCharacter&&(*r.selfState).masked!=0;}
+bool charGearSelfReady(Runtime& r,bool could,uint64_t now){
+    const uint64_t body=charGearSelfBody(r);
+    if(!body||!r.sampler)return true;
+    worldIs(r,r.gearPorter);
+    auto& g=state(r);
+    bool wanted=false,made=false;
+    if(could&&!g.wait.stood(body)&&r.gearPorter){
+        // What the self body will wear (charGearWearers: the porter's shown gear, without the backpack while no cases can be drawn on it)
+        // and whether its copies are made (the self mirror on this body took a plan and tried every piece of it).
+        wanted=!mod::chargear::selfWorn(mod::gear::worn(r.gearNodes(r.gearPorter),r.sampler->base),r.stacks!=nullptr).empty();
+        const auto* m=r.gears->of(mod::chargear::SelfGearKey);
+        made=m&&m->body()==body&&m->planned()&&m->done();
+    }
+    const bool ready=g.wait.ready(body,could,wanted,made,now);
+    if(g.wait.waits()!=g.waitsTold&&ready){g.waitsTold=g.wait.waits();
+        r.note(("CHARGEAR own gear: the self body waited "+std::to_string(g.wait.waitedMs())+" ms for its copies before it stood in"
+                +(g.wait.timeouts()?" ("+std::to_string(g.wait.timeouts())+" stood in without them after "+std::to_string(mod::chargear::SelfWait::WaitMs/1000)+" s)":std::string())+"\n").c_str());}
+    return ready;
 }
 void charGearWearers(Runtime& r,std::vector<mod::gear::Wearer>& wearers){
     worldIs(r,r.gearPorter);
     auto& g=state(r);g.onCharacter=0;
     // The player's own gear on the self body, once the body stands in for Sam and both models read (the body's gear fit: the pick's).
     if(charGearSelfOn(r)){
-        const uint64_t body=r.selfBodyOf();
+        const uint64_t body=charGearSelfBody(r);
         const auto* sam=samModel(r);const auto* model=bodyModel(r,body);
         if(sam&&model){
             g.ids[body]=(*r.selfState).pick;g.keys[body]=mod::chargear::SelfGearKey;
@@ -140,7 +161,8 @@ void charGearSelfHide(Runtime& r){
     auto& g=state(r);
     const uint64_t porter=r.gearPorter;
     if(porter!=g.world)return;
-    const bool on=charGearSelfOn(r)&&(*r.selfState).porter==porter;
+    // Only while the body stands in for Sam (the copies stay on it while it latches, waits or is hidden, and Sam with his own pieces shows then).
+    const bool on=charGearSelfOn(r)&&r.selfBodyOf()!=0&&(*r.selfState).porter==porter;
     // The porter's own pieces that have a copy on the self body: read from his gear as it stands now (the game replaces his pieces: a
     // source kept from the plan can be a freed one), by the helpers the copies hang for, twice every ... 100 ms.
     const uint64_t now0=mod::nowMs();
@@ -175,7 +197,7 @@ bool charGearSelfLoad(Runtime& r,mod::stack::Load& l){
     l=mod::stack::Load{};l.key=mod::chargear::SelfGearKey;
     if(!charGearSelfOn(r)||!r.stacks)return false;
     const uint64_t pack=r.gears->copyAt(mod::chargear::SelfGearKey,"HLP_Backpack");
-    const uint64_t body=r.selfBodyOf();
+    const uint64_t body=charGearSelfBody(r);
     if(!pack||!body)return true;   // no copy of the backpack yet: listed, not permitted (no cases)
     uint64_t flags=0;const bool shown=r.sampler->read(body+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);
     const auto pose=r.packPose(pack,body);

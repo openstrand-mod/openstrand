@@ -761,10 +761,12 @@ struct Runtime final {
     bool animHookUp();                       // the animate hook, installed by its first caller at start-up (animpose.h); true while it is up
     mod::enemypose::Board& characterPoseBoard();   // the board the animate hook reads the players' poses from (skeleton.h)
     // The self view (selfview.h, mod_runtime_selfview.cpp; SelfViewState in runtime_selfview.h): this player sees themself as their
-    // own character. selfBodyOf: the self body's entity while it stands in for the porter, else 0 (stage 7's gear placement follows it).
+    // own character. selfBodyOf: the self body's entity while it stands in for the porter, else 0 (the porter's own pieces are hidden
+    // then); selfBodyLive: while charbody keeps it live, standing in or not (the copies of his gear stay on it, chargear.h SelfWait).
     struct SelfViewState;mod::FeatureState<SelfViewState> selfState;
     void tickSelfView(uint64_t now);
     uint64_t selfBodyOf() const;
+    uint64_t selfBodyLive() const;
     void selfViewDrop(const char* why);      // Sam shown again and the self body taken away (shutdown, reload)
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that

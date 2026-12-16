@@ -48,6 +48,9 @@ double gap(const std::array<double,3>& a,const std::array<double,3>& b){return s
 uint64_t Runtime::selfBodyOf() const {
     const auto& st=*selfState;
     return st.onSam&&st.masked&&!st.camNear&&st.bodies?st.bodies->shownEntity(SelfViewState::Key):0;}
+uint64_t Runtime::selfBodyLive() const {
+    const auto& st=*selfState;
+    return st.bodies&&st.bodies->state(SelfViewState::Key)==mod::charbody::State::Live?st.bodies->entity(SelfViewState::Key):0;}
 void Runtime::selfViewDrop(const char* why){
     auto& st=*selfState;
     if(st.masked&&st.api&&st.api->reason){st.api->reason(st.masked,false);++st.clears;}   // checked: a porter that does not read as one is not written
@@ -118,7 +121,9 @@ void Runtime::tickSelfView(uint64_t now){
             health.unavailable("self_character","you see yourself as Sam: the game's spawner calls differ",mod::nowMs());}}
     if(!st.bodies)return;
     mod::puppet::Transform sam;if(porter)sam=mod::puppet::transform(anchor.pose);
-    const bool ready=st.ready.ready(now);
+    // A new body's first stand-in also waits for the copies of the porter's gear on it (chargear.h SelfWait): meanwhile it stays latched
+    // under the ground and Sam shows with his own pieces, never the character with the porter's pack drawing beside it.
+    const bool ready=st.ready.ready(now)&&charGearSelfReady(*this,d.show&&st.ready.ready(now)&&!stopped&&porter,now);
     // The camera inside the body (selfview.h): the HUD's camera, wanted while the body may stand in; read in game axes, as Sam.
     selfViewWantCamera=d.keep&&porter!=0;
     {bool near=false;
@@ -218,7 +223,8 @@ void Runtime::tickSelfView(uint64_t now){
                 note((std::string("SELFVIEW Sam is being thrown: the body goes (Sam shown) ")+(session?"for the session":"until a new world loads")+"\n").c_str());
                 health.fail("self_character","your character's body was pushing Sam, so you see yourself as Sam here",mod::nowMs());}}}
     else st.guard.clear();
-    // Stage 7's gear on the self body: the copies are made by tickGear (the self wearer, charGearWearers) on selfBodyOf(); here, after the
+    // Stage 7's gear on the self body: the copies are made by tickGear (the self wearer, charGearWearers) on the live body (kept while it is hidden
+    // or under the ground, chargear::selfGearBody), and a new body waits for them before it stands in (charGearSelfReady above); here, after the
     // body was placed and posed this tick, the porter's own pieces that have a copy are hidden, and shown again the tick the body stops standing in.
     // (the guard at the top of this function runs it on every way out, so a return before here cannot leave a piece hidden)
     if(wanted&&now>=st.statsAt+StatsMs){st.statsAt=now;std::ostringstream o;o.precision(3);

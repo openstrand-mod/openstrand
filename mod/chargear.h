@@ -111,6 +111,31 @@ gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn);
 // While Sam's part mask hides Sam, the game hides the BB pod (and the baby) too: they follow Sam's pod part. They are still worn
 // gear, so the nodes of the pod's helper are marked shown for the plan, the set sent and the copy. True for the helper of the pod.
 bool podFollowsMask(const std::string& helper);
+// The copies live on the self body as long as charbody keeps it live, not only while it stands in for Sam: under the ground while it
+// latches or the camera is inside it, hidden while the game changes Sam's clothes or hides him (the copies follow the body's
+// visibility), and they come back with it at once. Live 2026-12-17 (a field clothes change, and the camera against a wall): listed
+// only while the body stood in, the copies came off and were made again about 4 s after it stood in again, and meanwhile the porter's
+// own pack drew on his hidden skeleton, off the character's back. Only the porter's pieces are hidden while it stands in (SourceHider).
+// on: character_gear and self_character; live: the self body while charbody keeps it live (0: none); standing: the body while it
+// stands in for Sam (0: not now). The body the own copies are on (0: none: the self wearer is not listed and its copies come off).
+uint64_t selfGearBody(bool on,uint64_t live,uint64_t standing);
+// The first stand-in of a body waits for its copies (Sam stays shown, the body latched under the ground), so a body never stands in
+// with the porter's own pieces drawing beside it: until the copies of the plan are made, at most WaitMs after it could first have
+// stood in (a load holds the copies for gear.h's settle time, about 2 s longer than the body's own quiet time and latch).
+class SelfWait {
+public:
+    static constexpr uint64_t WaitMs=12000;
+    // body: the live self body (0: none); could: it would stand in now (posed, the gate shows, not frozen); wanted: the porter shows
+    // gear the self body wears; made: the copies on this body are made (a plan taken and every piece of it tried). True: it may stand
+    // in. After a body stood in once it never waits again (a gear change in play is followed piece by piece).
+    bool ready(uint64_t body,bool could,bool wanted,bool made,uint64_t now);
+    bool stood(uint64_t body) const {return body&&body==body_&&stood_;}
+    unsigned waits() const {return waits_;}       // bodies that waited for their copies
+    unsigned timeouts() const {return timeouts_;} // ... and stood in without them after WaitMs
+    uint64_t waitedMs() const {return waited_;}   // how long the last one waited
+private:
+    uint64_t body_=0,since_=0,waited_=0;bool stood_=false,waiting_=false,timing_=false;unsigned waits_=0,timeouts_=0;
+};
 class SourceHider {
 public:
     // What one of the porter's own pieces reads as: shown, and whether it is still his worn gear (a child of the porter). The cargo

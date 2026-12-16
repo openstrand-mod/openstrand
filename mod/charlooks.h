@@ -2,8 +2,9 @@
 // Looks on character bodies (docs/design/character-choice.md stage 8, 3.3 and 3.6, risk 13; config `character_looks`). A
 // player drawn as a character (charbody.h) is dressed from the looks they send (looks.h) with the body's fit row
 // (characters::Fit) deciding what fits:
-//   - the suit colour only on a body that wears a porter suit (`porter_suit`); the exos tint never on the body itself (its
-//     art parts are not the porter suit's; it goes on the carrier below),
+//   - the suit colour on no body (no character's model reads the game's suit colour variable, live 2026-12-17), and on the carrier's
+//     raised hood only what the body shows (so the hood matches the suit under it); the exos tint never on the body itself (its art
+//     parts are not the porter suit's; it goes on the carrier below),
 //   - the head items: Sam's cap and glasses copies (gear.h, stage 7) are hidden on a body whose `cover` row says its own
 //     mesh covers the head, and the cap under a drawn rain hood; elsewhere they stay and take the sender's colours,
 //   - the exoskeleton and the rain hood through an "exo carrier": a hidden Sam body (`demo_sam_clean`, the table's Sam row:
@@ -71,7 +72,8 @@ void stamp(looks::Looks&,Exo,const std::optional<Hood>&);
 
 // ---- The receiver: what a character body wears ----
 struct BodyPlan {
-    looks::Looks dress;                  // what the body's own Dress gets: the suit colour only on a porter suit, never exos
+    looks::Looks dress;                  // what the body's own Dress gets: never the suit colour (no body's model reads it), never exos
+    uint8_t hoodSuit=looks::None;        // the suit colour the carrier takes (its raised hood is Sam's): the body's own, so the hood matches it
     bool hideCap=false,hideGlasses=false;
     bool hood=false;uint8_t hoodType=0;  // the raised hood, on the carrier (porter suits only)
     Exo exo=Exo::None;
