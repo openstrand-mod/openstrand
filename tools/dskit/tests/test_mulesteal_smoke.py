@@ -119,6 +119,14 @@ class Trail(unittest.TestCase):
         bad = H.judge_trail([self.sample(0, 'ground', 0, 2)])
         self.assertEqual(len(bad), 1)
 
+    def test_a_post_shown_everywhere_and_a_copy_made_there_by_the_home_are_no_violation(self):
+        trail = [self.sample(0, 'ground', 0, 1), self.sample(30, 'mule', 0, 0), self.sample(270, 'post', 1, 1), self.sample(300, 'post', 1, 1)]
+        for s in trail:
+            s['s0_total'] = 1
+        self.assertEqual(H.judge_trail(trail), [])
+        bad = H.judge_trail(trail + [dict(t=400, server_where='post', s0_extra=2, s0_total=2, s1_copies=2)])
+        self.assertEqual([b['what'] for b in bad], ['s0 has 2 Resins records', 's1 shows 2 copy(ies) while the server says post'])
+
     def test_unread_counts_are_not_judged(self):
         self.assertEqual(H.judge_trail([dict(t=0, server_where='mule', s0_extra=None, s1_copies=None)]), [])
 
@@ -157,7 +165,7 @@ class Registration(unittest.TestCase):
         for key in ('case_ledger', 'share_world_cargo', 'group_enemies', 'group_enemy_authority', 'lab_godmode'):
             self.assertIn(key, plan['config_keys'])
         self.assertEqual(plan['recipes'], ['calm', 'alert', 'near'])
-        for name in ('server_says_mule', 'server_says_shelf', 'take_on_the_porter', 'no_duplicate_over_the_trail'):
+        for name in ('server_says_mule', 'server_says_post', 's1_shows_the_case_at_the_post', 'server_holder_is_s1', 'no_duplicate_over_the_trail'):
             self.assertIn(repr(name), plan['assertions'])
 
     def test_plan_alias_and_env_recipes(self):

@@ -64,17 +64,18 @@ Stages (two copies, case_ledger, share_world_cargo, group_enemies and group_enem
  onmule  Hard: the mod's MULE census names the record (row=mulecargo: handle on a MULE uuid), the server says `mule` held by
          that MULE's locator uuid, s0 has no second record, s1 no copy of it (within 40 s), both alive.
  deliver follows the record every MULESTEAL_TRAIL_S (15) for MULESTEAL_DELIVER_S (900) with a census of both games every
-         third read. Observed: the MULE's place and its distance to the nearest post, `worldmules`, the CASES lines.
+         third read. Observed: the MULE's place, phase, target and flags, its distance to the nearest post, `worldmules`, the
+         CASES lines, and how it got there (`delivered_by`: native, the same handle on a post carrier; home, the game that runs the
+         MULE took it home after the ledger's 4 minutes, its `taken home to` line).
          MULESTEAL_RETREAT_M (0): the porter first withdraws that far from the camp (a MULE that stole keeps fighting a porter in sight).
-         Hard: the same handle on a post carrier (9) with the post's construction id and slot; the server says `shelf`
-         with carrier `post-CONSTRUCTION-SLOT` held by s0's account; s1 has no copy anywhere (by design a shelf held by
-         another account is drawn by nothing; the post rows s1 lists are recorded: the brief's "post holds it" is read from them).
-         A drop to the ground on the way is followed (the server must say ground, s1 one copy) and the wait goes on.
- back    s0 takes it from the post (`wcargo take INDEX`, the native remove and add): Hard: loc 2 carrier 1 on s0, the server says
-         porter held by s0, the post no longer lists the handle, s1 no copy. s1 cannot take it (it has no record): recorded.
+         Hard: the server says `post` (no holder, carrier `post-CONSTRUCTION-SLOT`) at a camp post; when native, that carrier is the
+         post row's; s0 has one record at the post (in it, or the copy at it) and s1 shows its copy there (observed: whether the
+         copy went into the post, `CASES into post` lines).
+ back    s1 (the other player) takes its copy: from the post (`wcargo take INDEX`, the game's own remove and add) when it is in
+         it, else picked up where it lies. Hard: s1 carries one more, the server says porter held by s1's account, s0's record goes.
  end     Hard: over the whole trail, s0 never had a second Resins record and s1 never a copy while the server said
-         mule or shelf (45 s grace after each change of the server's place); at most one live ledger case; both games
-         alive, no fault record, no CASES refusal. Observed, never judged: every CASES, MULECARGO and WORLDMULE line.
+         mule or shelf (45 s grace after each change of the server's place); at most one live ledger case and one record in both
+         games together; both games alive, no fault record, no CASES refusal. Observed, never judged: every CASES, MULECARGO and WORLDMULE line.
 
 Not known before the first run: whether any rung makes the real AI take a lone crate (the whole point), whether the ledger
 reports `put mule` for a ground crate the MULE took while s0 stood 90 m away (the 150 m rule) or only after the move, how long
@@ -94,11 +95,11 @@ import traceback
 RESINS = 0x0782598d   # 125983117
 Z = '143.63'
 PICKUP = ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000']
-LIVE_WHERE = ('ground', 'porter', 'vehicle', 'cart', 'shelf', 'lost', 'mule')   # every `where` but gone and delivered
+LIVE_WHERE = ('ground', 'porter', 'vehicle', 'cart', 'shelf', 'lost', 'mule', 'post')   # every `where` but gone and delivered
 RECIPES = ('calm', 'alert', 'near', 'carried')
 ROW = re.compile(r'(WCARGO row=\w+[^\n]*)')
 REFUSAL = re.compile(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?CASES [^\n]*(?:status [45]\d\d|not applied|refused|no record of|unavailable|could not be read)[^\n]*', re.M)
-TEXT_LINES = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?((?:CASES|MULECARGO|WORLDMULE|AUTHORITY world MULE|MULE test)[^\n]*)'
+TEXT_LINES = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?((?:CASES|MULECARGO|WORLDMULE|AUTHORITY world MULE|MULE test|BAGGAGE|MULEENGAGE|MULEPOST)[^\n]*)'
 GRACE_S = 45          # the server's change of place reaches the other game within this
 
 
@@ -202,7 +203,8 @@ def mule_rows(text):
     mules, cargo = {}, []
     for f in wcargo_rows(text, 'mule'):
         mules[norm_uuid(f.get('uuid'))] = dict(uuid=norm_uuid(f.get('uuid')), at=point(f.get('at')), id=number(f.get('id')),
-                                                actor=number(f.get('actor')), e58=number(f.get('e58')))
+                                                actor=number(f.get('actor')), e58=number(f.get('e58')), phase=number(f.get('phase')),
+                                                target=number(f.get('target')), life=number(f.get('life')), flags=number(f.get('flags')))
     for f in wcargo_rows(text, 'mulecargo'):
         cargo.append(dict(uuid=norm_uuid(f.get('uuid')), index=number(f.get('i')), cat=number(f.get('cat')),
                           carrier=number(f.get('carrier')), handle=number(f.get('handle')), hash=number(f.get('hash')),
@@ -261,21 +263,26 @@ def shelf_carrier(construction, slot):
 
 
 def judge_trail(samples, grace=GRACE_S):
-    """Violations of 'no duplicates at any time' over the trail samples ({t, server_where, s0_extra, s1_copies}).
-    s0_extra: Resins records in s0's game beyond its baseline and the stolen handle. s1_copies: Resins records beyond s1's baseline.
-    s1 may show one copy while the server says ground (or the case is otherwise lying); none while it says mule or shelf, once
-    GRACE seconds have passed since the server's place changed. Samples with None for a count were not read."""
+    """Violations of 'no duplicates at any time' over the trail samples ({t, server_where, s0_extra, s0_total, s1_copies}).
+    s0_extra: Resins records in s0's game beyond its baseline and the stolen handle; s0_total, when read: all of them, the stolen handle
+    included (a MULE's delivery taken home replaces the record on the MULE by a copy at the post: one record, another handle).
+    s1_copies: Resins records beyond s1's baseline. s1 may show one copy while the server says ground or post (or the case is otherwise
+    lying); none while it says mule or shelf, once GRACE seconds have passed since the server's place changed. Samples with None for a
+    count were not read."""
     bad, changed, last = [], None, None
     for s in samples:
         where = s.get('server_where')
         if where != last:
             changed, last = s['t'], where
-        if s.get('s0_extra') not in (None, 0):
+        if s.get('s0_total') is not None:
+            if s['s0_total'] > 1 and not (changed is not None and s['t'] - changed < grace):
+                bad.append(dict(t=s['t'], what='s0 has %s Resins records' % s['s0_total']))
+        elif s.get('s0_extra') not in (None, 0):
             bad.append(dict(t=s['t'], what='s0 has %s extra Resins record(s)' % s['s0_extra']))
         copies = s.get('s1_copies')
         if copies is None:
             continue
-        allowed = 1 if where in ('ground', 'lost', 'porter', 'cart', 'vehicle') else 0
+        allowed = 1 if where in ('ground', 'lost', 'porter', 'cart', 'vehicle', 'post') else 0
         if where in ('mule', 'shelf') and changed is not None and s['t'] - changed < grace:
             allowed = max(allowed, 1)
         if where in ('ground', 'lost') and changed is not None and s['t'] - changed < grace:
@@ -329,7 +336,7 @@ entry('mulesteal', __doc__, __file__, lambda: dict(
     stages=['setup', 'crate', 'steal', 'onmule', 'deliver', 'back', 'end'], baseline='ep3-28h', policy_set='cargo=on',
     recipes=S['recipes'], camp_at=S['camp'], standoff_m=S['standoff'], deliver_s=S['deliver'],
     unverified='whether any rung makes the real MULE AI take a lone crate; delivery time; whether the ledger reports put mule for a ground '
-               'crate taken while s0 stands 90 m away; whether s1 shows the case on the post (by design no)'))
+               'crate taken while s0 stands 90 m away; whether the MULE delivers by itself or is taken home'))
 
 from group_live import Live, until, in_world
 
@@ -479,6 +486,7 @@ def sample(deep=False):
     if deep:
         a, b = census(0), census(1)
         s['s0_extra'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']])
+        s['s0_total'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS])
         s['s1_copies'] = None if b is None else len([x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS])
     state['samples'].append(s)
     return s
@@ -647,8 +655,8 @@ def stage_steal():
     report['rung'] = state['rung'] if stolen else None
     last = state['samples'][-1] if state['samples'] else {}
     OBS['steal'] = dict(rung=state['rung'], at_s=elapsed(), place=last.get('place'), record=last)
-    live.require('record_left_the_ground_by_ai', stolen and last.get('place') in ('mule', 'post'))
-    check('record_on_a_mule_carrier_same_handle', last.get('place') in ('mule', 'post') and last.get('loc') == 2)
+    live.require('record_left_the_ground_by_ai', stolen and last.get('place') in ('mule', 'post', 'vehicle'))
+    check('record_on_a_mule_carrier_same_handle', last.get('place') in ('mule', 'post', 'vehicle') and last.get('loc') == 2)
 
 
 def stage_onmule():
@@ -688,6 +696,14 @@ def stage_onmule():
     check('alive_after_steal', live.alive())
 
 
+def copies_near(slot, at, radius=40):
+    """The Resins records of one game beyond its baseline within RADIUS metres of AT (all three axes); None when unread."""
+    rows = census(slot)
+    if rows is None:
+        return None
+    return [x for x in new_records(rows, base['handles'][slot]) if x['hash'] == RESINS and x['at'] and at and math.dist(x['at'], at) <= radius]
+
+
 def stage_deliver():
     camp = state['camp']
     # MULESTEAL_RETREAT_M (0 = stay at the standoff): a MULE that has stolen keeps fighting a porter in sight and never heads for its
@@ -706,71 +722,82 @@ def stage_deliver():
         mule = (ms or {}).get(holder) if holder else None
         post_rows_now = posts(0) or []
         d, p = nearest([r['at'] for r in post_rows_now if r['at'] and (metres(r['at'], camp) or 1e9) <= 150], mule['at'] if mule else s.get('at'))
-        trail.append(dict(t=s['t'], place=s['place'], server=s.get('server_where'), mule_at=mule and mule['at'], to_post_m=d))
-        if s['place'] == 'post':
+        trail.append(dict(t=s['t'], place=s['place'], server=s.get('server_where'), mule_at=mule and mule['at'], to_post_m=d,
+                          phase=mule and mule.get('phase'), target=mule and mule.get('target'), flags=mule and mule.get('flags')))
+        # In the post: the game's own MULE put the record there (the same handle on a post carrier), or the MULE kept it too long and
+        # the game that runs it took it home (caseledger.h home: the server says post, the record on the MULE goes, a copy is made at the post).
+        if s['place'] == 'post' or s.get('server_where') == 'post':
             reached = True
             break
-        if s['place'] in ('porter', 'gone', 'other'):
+        if s['place'] == 'porter' or s.get('server_where') in ('porter', 'gone', 'lost', 'delivered'):
             break
         time.sleep(max(0.0, S['trail'] - 3))
     OBS['trail'] = trail[-120:]
     OBS['seconds_to_post'] = first_seen(state['samples'], 'post')
     OBS['places_seen'] = sorted({s['place'] for s in state['samples']})
-    live.require('record_reaches_a_post_same_handle', reached)
-    r = rec(0, state['index'])
-    rows = posts(0) or []
-    row = post_with(rows, state['handle'])
-    state['post'] = row
-    OBS['post_row'] = row
-    check('post_row_names_the_handle', row is not None)
-    check('post_construction_and_slot_read', bool(row) and row['construction'] is not None and row['slot'] in (19, 20, 22))
-    check('post_is_a_camp_post', bool(row) and bool(row['at']) and (metres(row['at'], camp) or 1e9) <= 150)
-    got = until(lambda: (case_of(1) or {}).get('where') == 'shelf', 60, 3)
+    homed = [l.strip()[:240] for sl in (0, 1) for l in lines(sl, r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CASES [^\n]*taken home to[^\n]*)', state['mark'][sl])]
+    native = any(x['place'] == 'post' for x in state['samples'])
+    OBS['delivered_by'] = 'native' if native else 'home' if homed else None
+    OBS['home_lines'] = homed[:4]
+    report['delivered_by'] = OBS['delivered_by']
+    live.require('case_reaches_a_post', reached)
+    got = until(lambda: (case_of(1) or {}).get('where') == 'post', 60, 3)
     c = case_of(1)
     OBS['server_on_post'] = server_view([c] if c else [])
-    check('server_says_shelf', bool(got))
-    if row and row['construction'] is not None:
-        check('server_carrier_names_the_post', bool(c) and c.get('carrier') == shelf_carrier(row['construction'], row['slot']))
+    check('server_says_post', bool(got))
+    check('server_post_has_no_holder', bool(c) and not c.get('holder'))
+    check('server_carrier_names_a_post', bool(c) and bool(re.fullmatch(r'post-\d+-\d+', str(c.get('carrier') or ''))))
+    at = [c['x'], c['z'], c['y']] if c and all(isinstance(c.get(k), (int, float)) for k in 'xyz') else None   # the wire is y up: game axes
+    state['post_at'] = at
+    check('post_is_a_camp_post', bool(at) and math.dist(at, camp) <= 200)
+    if native:
+        row = post_with(posts(0) or [], state['handle'])
+        OBS['post_row'] = row
+        check('native_post_row_is_the_servers', bool(row) and bool(c) and c.get('carrier') == shelf_carrier(row['construction'], row['slot']))
     else:
-        live.skip('server_carrier_names_the_post', 'the post row could not name its construction or slot')
-    check('server_holder_is_s0', bool(c) and bool(state['account']) and c.get('holder') == state['account'])
-    time.sleep(8)
-    b = census(1) or []
-    copies = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
-    check('s1_no_copy_while_the_post_holds_it', len(copies) == 0)
-    s1_posts = posts(1) or []
-    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in s1_posts if p['hash'] == RESINS]
-    OBS['s1_post_rows_new_vs_baseline'] = len([p for p in s1_posts if p['hash'] == RESINS]) - len([p for p in base['posts'][1] if p['hash'] == RESINS])
+        live.skip('native_post_row_is_the_servers', 'taken home: the record on the MULE went and a copy was made at the post')
+    # Every game near the post shows it there: s0 one record (in the post, or the copy at it), s1 its copy at it.
+    s0 = []; s1 = []
+    until(lambda: s0.__setitem__(slice(None), copies_near(0, at) or []) or len(s0) == 1, 60, 5)
+    until(lambda: s1.__setitem__(slice(None), copies_near(1, at) or []) or len(s1) == 1, 60, 5)
+    OBS['s0_at_post'] = s0[:3]; OBS['s1_at_post'] = s1[:3]
+    check('s0_one_record_at_the_post', len(s0) == 1)
+    check('s1_shows_the_case_at_the_post', len(s1) == 1)
+    state['s1_copy'] = s1[0] if s1 else None
+    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in (posts(1) or []) if p['hash'] == RESINS]
 
 
 def stage_back():
-    row = state['post']
-    live.require('post_row_known_for_take', bool(row))
-    # A player takes from a post standing at it: the server refuses a take far from the case's place (`far`, run 3 took it
-    # from the 250 m retreat). The porter goes to 3 m from the post first.
-    if row.get('at'):
-        OBS['back_goto_post'] = bool(goto(0, standoff(row['at'], 3)))
-        time.sleep(3)
-    mark = len(log(0))
-    text, ok = ask(0, ['wcargo', 'take', row['index']], r'WCARGO row=take i=%d [^\n]*(?:result=|refused)' % row['index'], 30)
-    res = re.findall(r'WCARGO row=take i=%d [^\n]*' % row['index'], text)
-    OBS['take_lines'] = [x[:400] for x in res[-3:]]
-    check('take_on_the_porter', bool(res) and 'result=on the porter' in res[-1])
-    time.sleep(3)
-    r = rec(0, state['index'])
-    check('record_on_s0_back_same_handle', bool(r) and r['handle'] == state['handle'] and r['loc'] == 2 and r['carrier'] == 1)
-    check('s0_carries_one_more', (carried(0) or 0) == base['carried'][0] + 1)
+    """s1 (another player) takes it at the post: it is his, for everyone; s0's record of it goes."""
+    copy = state.get('s1_copy')
+    live.require('s1_has_a_copy_at_the_post', bool(copy and copy.get('at')))
+    at = copy['at']
+    account1 = status(1).get('account', '')
+    OBS['s1_account_known'] = bool(account1)
+    got = False
+    OBS['s1_copy_in_the_post'] = in_post = copy.get('loc') == 2 and copy.get('carrier') == 9
+    if in_post:   # its copy went into the post: the post's take (the game's own remove and add, as its menu does)
+        goto(1, standoff(at, 3)); time.sleep(3)
+        text, _ = ask(1, ['wcargo', 'take', copy['index']], r'WCARGO row=take i=%d [^\n]*(?:result=|refused)' % copy['index'], 30)
+        OBS['s1_take_lines'] = [x[:400] for x in re.findall(r'WCARGO row=take i=%d [^\n]*' % copy['index'], text)][-3:]
+        got = bool(until(lambda: (carried(1) or 0) > base['carried'][1], 15, 2))
+    else:         # it lies at the post: picked up
+        for _ in range(3):
+            goto(1, [at[0] - 3.0, at[1], at[2]]); place(1, [at[0] - 0.9, at[1], at[2]], 0); time.sleep(3)
+            ds(1, 'pad', *PICKUP)
+            if until(lambda: (carried(1) or 0) > base['carried'][1], 10, 2):
+                got = True
+                break
+    check('s1_takes_it', got)
     got = until(lambda: (case_of(1) or {}).get('where') == 'porter', 60, 3)
     c = case_of(1)
     OBS['server_after_take'] = server_view([c] if c else [])
     check('server_says_porter', bool(got))
-    check('server_holder_is_s0_after_take', bool(c) and c.get('holder') == state['account'])
-    rows = posts(0) or []
-    check('post_no_longer_lists_it', post_with(rows, state['handle']) is None)
-    time.sleep(8)
-    b = census(1) or []
-    check('s1_no_copy_after_take', len([x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]) == 0)
-    OBS['s1_take'] = 'not attempted: s1 has no record of the case (a shelf held by another account is drawn by nothing)'
+    check('server_holder_is_s1', bool(c) and bool(account1) and c.get('holder') == account1)
+    s0 = [0]
+    until(lambda: s0.__setitem__(0, len([x for x in new_records(census(0) or [], base['handles'][0]) if x['hash'] == RESINS])) or s0[0] == 0, 60, 5)
+    check('s0_record_goes', s0[0] == 0)
+    check('s1_carries_one_more', (carried(1) or 0) == base['carried'][1] + 1)
 
 
 def stage_end():
@@ -781,10 +808,9 @@ def stage_end():
     report['server_final'] = live_now
     check('ledger_at_most_one_live_case', len(live_now) <= 1)
     a, b = census(0) or [], census(1) or []
-    extra0 = [x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']]
+    all0 = [x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS]
     copies1 = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
-    check('s0_one_record_at_the_end', not extra0)
-    check('s1_no_record_at_the_end', not copies1)
+    check('one_record_in_all_at_the_end', len(all0) + len(copies1) == 1)
     report['trail'] = trail_view()
     mark = state.get('mark') or (0, 0)
     report['lines'] = {'s%d' % s: [l.strip()[:260] for l in lines(s, TEXT_LINES, mark[s])][-60:] for s in (0, 1)}
