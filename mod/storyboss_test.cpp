@@ -1095,12 +1095,37 @@ static void catchFeedConsumer(){
      CHECK(o.boss->counters().catchDefeats==0&&o.boss->role()==storyboss::Role::Owner&&!v.boss->takeOwnerDefeated());}
 }
 
+
+// A human boss beaten in the owner's game: BossBattle stays on with AfterBeatBoss through the ending and the reader no longer
+// sees him (Cliff's life 0, Higgs past his last phase). The owner posts the defeat (the visitor's copy gets it), not a type
+// change (live 2026-12-17). The visitor's own boss, still standing, starts no fight of its own while its defeat is given.
+// Mutant HUMAN_DEFEAT_DROPPED.
+static void humanDefeatInTheEnding(){
+    for(uint8_t kind:{uint8_t(bc::StoryBossCliff),uint8_t(bc::StoryBossHiggs)}){
+        Sim s;storyboss::Settings on;on.cliff=true;on.higgs=true;
+        auto& o=s.add(1,{0,0,0},on);auto& v=s.add(2,{5,0,0},on);
+        o.game.setBossPos({2,0,0});v.game.setBossPos({2,0,0});
+        o.game.start(kind,1);v.game.start(kind,1);
+        s.run(2500);CHECK(o.boss->role()==storyboss::Role::Owner&&v.boss->joined());
+        o.game.lingerBeaten();s.run(400);
+        CHECK(v.boss->takeOwnerDefeated());
+        CHECK(o.boss->role()==storyboss::Role::None&&v.boss->role()==storyboss::Role::None);
+        bool unsupported=false,defeated=false;
+        for(auto& r:o.logs){unsupported=unsupported||r.find("unsupported type")!=std::string::npos;defeated=defeated||r.find("closed ownership (story boss defeated)")!=std::string::npos;}
+        CHECK(defeated&&!unsupported);
+        // the visitor's boss stands while the glue gives it the defeat: held quiet, no new fight
+        for(int i=0;i<300;++i){v.boss->holdDefeatQuiet(s.clock(v));s.step();}
+        CHECK(v.boss->role()==storyboss::Role::None);
+        s.run(12000);CHECK(v.boss->role()==storyboss::Role::Owner);   // the hold let go: its own fight again
+    }
+}
+
 int main(){
     placeWire();catcherOwnership();
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
-    mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();catchFeedConsumer();
+    mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();humanDefeatInTheEnding();catchFeedConsumer();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

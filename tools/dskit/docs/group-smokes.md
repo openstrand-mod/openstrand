@@ -319,6 +319,21 @@ its terminal, so every boss is beaten and every row open), enter the private roo
   kind 111 or 112, `group_bosses.replays` true in both, then the shared owner and visitor and hits-once checks (one owner
   and one joined visitor of the same fight and kind (110-112) in `mod_status`; the first boss part's life equal in both
   games; the owner's hit (10) and the visitor's (15) reach both once; the owner applied damage and the visitor took states).
+  Cliff and Higgs (`BOSSES_REPLAY=292`-`294`, `290`): the visitor's copy is frozen and keeps the owner's life
+  (`group_boss_mirror`), so a life write there is not damage. The visitor's hit is `bossstrike 500` (the game's hit path on
+  the copy): `visitor_hit_caught` (the copy's applier caught it), `visitor_hit_applied_once` (the owner applied it once) and a
+  drop of the pinned attack's raw damage times `damageScale(2)` in both games. `BOSSES_GODMODE=1` (`lab_godmode`, the
+  default for these replays; Higgs's fire otherwise ends both games before the hits) and `0` to leave it off.
+- `BOSSES_STRIKE=1` (a catcher, the whale or the titan): the visitor's hit is `bossstrike 500` (the hematic finishing
+  attack through the game's hit path, on the visitor's asleep copy) instead of the life writer; both games must then agree
+  on one lower life and keep it (`visitor_strike_delivered`, `hit_once_sN`).
+- `BOSSES_DEFEAT=1` (Cliff or Higgs) adds the stage `defeat` after `hits`: each round the owner's life goes to the floor with
+  the dev aid `storybosshit 200` (0.05 %), the visitor's copy follows, and the visitor's `bossstrike 500` is the blow, relayed
+  and applied in the owner's game through its hit path (Higgs: a round per phase; at most `BOSSES_DEFEAT_ROUNDS`, 8). Then
+  up to `BOSSES_DEFEAT_WAIT` s (90) of reads once a second, latching the first time each game shows each sign
+  (`defeat.seen`). Checks: `defeat_last_blow_relayed`, `defeat_owner_boss` (Cliff's state 2, Higgs's phase 3 or
+  AfterBeatBoss in the owner's game), `defeat_counted_owner` and `defeat_counted_visitor` (AfterBeatBoss in each game),
+  `defeat_visitor_copy_real` (the visitor's mod gave its copy the real defeat), `defeat_no_game_over`.
   Both copies in `BossBattle` with an active catcher and fact 12 clear is the campaign form of the check (`REPLAY boss
   replay runs 0, BossBattle 1`, the mod's `replay 0` watcher).
 - `BOSSES_APPLIER=1` on a Cliff (`BOSSES_REPLAY=292`-`294`) or Higgs (`290`) replay (`BOSSES_REPLAY=292 BOSSES_APPLIER=1

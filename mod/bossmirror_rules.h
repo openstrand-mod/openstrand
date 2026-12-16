@@ -174,6 +174,22 @@ inline constexpr bool gaugeDue(int lastPosted,float life){return life>=0.f&&int(
 inline constexpr bool ownerDefeated(bool flag,uint8_t state){return flag||state==2;}
 inline constexpr bool defeatLatch(const Profile& p,bool frozen,bool latched,bool frameOfBoss,bool flag,uint8_t state){
     return p.defeatHold&&frozen&&!latched&&frameOfBoss&&ownerDefeated(flag,state);}
+// A visitor's copy given the owner's defeat (the glue's hits through the game's own path): done when the game's own death
+// ran (Cliff's state 2, Higgs past his last phase), this game's AfterBeatBoss rose, or the copy is gone. A life of 0 is not
+// it: Cliff's sections and Higgs's phases 0 and 1 end there and the next starts (live 2026-12-17: a Cliff copy hit once to 0
+// went to his next section at 75 %, and the visitor's game kept the fight).
+inline constexpr bool copyDefeatDone(Kind k,bool realized,bool dead,int phase,bool beatenHere){
+#ifndef MUTANT_MIRROR_COPY_DEFEAT_LIFE
+    return !realized||beatenHere||(k==Kind::Cliff?dead:phase>=3);
+#else
+    return !realized||beatenHere||dead||phase>=3||true;
+#endif
+}
+// Before each of those hits the copy's life is the owner's beaten one, the floor (one point: the hit ends his section, phase or
+// life); tries 1 s apart, enough for Cliff's four sections with his staggers between.
+inline constexpr float CopyDefeatLife=1.f;
+inline constexpr unsigned CopyDefeatTries=40;
+inline constexpr bool copyDefeatLower(float life,float maxLife){return maxLife>0.f&&life>CopyDefeatLife;}
 // The gauge's value: 0 once defeated (the game's own post at the boss's death), else the copy's life.
 inline constexpr float gaugeValue(bool defeated,float life){return defeated?0.f:life;}
 // In the defeat hold the copy is hidden once the owner's frames stop and kept hidden.

@@ -60,6 +60,7 @@ private:
     std::unique_ptr<Engine> engine_;Kind engineKind_=Kind::Cliff;uint64_t engineActor_=0,engineEntity_=0;
     struct Defeat {Kind kind=Kind::Cliff;uint64_t actor=0,entity=0,nextAt=0;unsigned tries=0;bool on=false;} defeat_;
     bool hookTried_=false;
+    bool beatenHere_=false;   // this game's AfterBeatBoss (the copy's defeat ran)
     bool applyTold_=false;
     ScalePlan scaleLast_;
     // The story catcher's copy in a visitor's game (catchercopy.h): this game's catcher entity it follows with, and the calls.

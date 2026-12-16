@@ -17,7 +17,7 @@ namespace {
 bool human(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs||kind==ds::broadcast::StoryBossCliff;}
 Kind kindOf(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs?Kind::Higgs:Kind::Cliff;}
 Kind otherKind(Kind k){return k==Kind::Cliff?Kind::Higgs:Kind::Cliff;}
-constexpr unsigned DefeatTries=5;
+constexpr unsigned DefeatTries=CopyDefeatTries;
 constexpr uint64_t DefeatWaitMs=1000;
 }
 bool catcherStillLive(const discovery::Sampler& s,uint64_t entity,uint64_t life,uint64_t vtable,uint32_t actor){
@@ -192,10 +192,14 @@ void Glue::finishTick(uint64_t now){
     // The real defeat of a visitor's copy: hits through the game's own path until its death runs (or the tries are spent).
     if(defeat_.on&&now>=defeat_.nextAt){
         View v=nativeView(s_,defeat_.kind,defeat_.actor,defeat_.entity);
-        if(!v.realized||v.dead||v.life<=0.f||defeat_.tries>=DefeatTries){
-            log_(std::string("BOSSMIRROR the copy's defeat ")+(v.realized&&!v.dead&&v.life>0.f?"was not reached":"ran")+" after "+std::to_string(defeat_.tries)+" hit(s)\n");
+        const bool done=copyDefeatDone(defeat_.kind,v.realized,v.dead,v.phase,beatenHere_);
+        if(done||defeat_.tries>=DefeatTries){
+            log_(std::string("BOSSMIRROR the copy's defeat ")+(done?"ran":"was not reached")+" after "+std::to_string(defeat_.tries)+" hit(s)"+
+                 (!v.realized?" (the copy is gone)":beatenHere_?" (this game's boss is beaten)":"")+"\n");
             defeat_.on=false;
         }else{
+            // its life the owner's beaten one first (the floor), so the game's own hit ends his section, phase or life
+            if(copyDefeatLower(v.life,v.maxLife))try{auto o=nativeOps(s_,defeat_.kind,defeat_.actor,defeat_.entity);if(o.writeLife)o.writeLife(CopyDefeatLife);}catch(const std::exception&){}
             hit(defeat_.entity,profile(defeat_.kind).testAttack,HitAmountMax);
             ++defeat_.tries;defeat_.nextAt=now+DefeatWaitMs;
         }
@@ -356,6 +360,8 @@ void Glue::catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now
 void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool cutscene){
     // The owner's boss was defeated and this visitor's fight ended with it: the copy gets the real defeat so this game's own story credits it.
     const bool ownerDefeated=sb.takeOwnerDefeated();
+    beatenHere_=l.defeated;
+    if(defeat_.on)sb.holdDefeatQuiet(now);   // this game's boss still stands while it is given the defeat: not a new fight here
     catcherTick(l,sb,now,ownerDefeated);
     if(ownerDefeated&&settings_.mirror&&ready_&&engine_){
         engine_->leave("the owner's boss was defeated");hook::watch(engineKind_,0);sb.setLifeOwned(false);

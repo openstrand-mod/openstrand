@@ -312,6 +312,8 @@ public:
     const OwnerFrame& ownerFrame() const {return frame_;}
     // The owner's boss was defeated and this visitor's fight ended with it: true once (the visitor's own copy then gets the real defeat).
     bool takeOwnerDefeated(){bool v=ownerDefeated_;ownerDefeated_=false;return v;}
+    // While this game's own boss is being given the owner's defeat (the mirror glue's hits), no new fight is started here.
+    void holdDefeatQuiet(uint64_t now){if(defeatQuietUntil_<now+DefeatQuietMs)defeatQuietUntil_=now+DefeatQuietMs;}
     const std::vector<Part>& parts() const {return parts_;}
     std::vector<std::string> takeNotices();
 private:
@@ -384,7 +386,7 @@ private:
     bool mirroredOnce_=false;
     std::optional<State> pendingMirror_;
     uint64_t placeAt_=0;Mirror placeSent_;bool placeSentOnce_=false;void postPlace(const Local&,ds::broadcast::Client&,uint64_t now);   // the owner's catcher place (PlaceFormat)
-    bool lifeOwned_=false,ownerDefeated_=false;uint64_t defeatQuietUntil_=0;   // defeatQuietUntil_: DefeatQuietMs after the owner's defeat
+    bool lifeOwned_=false,ownerDefeated_=false,seenUnbeaten_=false;uint64_t defeatQuietUntil_=0;   // defeatQuietUntil_: DefeatQuietMs after the owner's defeat
     OwnerFrame frame_;
     uint32_t hitSeq_=0;
     std::vector<std::pair<Hit,uint64_t>> ring_;   // the last HitsMax hits and when they were landed
@@ -423,6 +425,7 @@ public:
     void addStagger(size_t part,float percent);
     void end(bool defeated=true);
     void lingerNoCatcher();                // BossBattle stays on (ending cutscene) after the catcher record disappears
+    void lingerBeaten();                   // a human boss beaten: BossBattle stays on with AfterBeatBoss and no boss to read (live)
     void setBossPos(const std::array<double,3>& pos);
     void clearBossPos();
     bool dead=false,caught=false,attacking=false,isReplay=false;

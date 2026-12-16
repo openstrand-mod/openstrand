@@ -1714,7 +1714,7 @@ class GroupBatch(unittest.TestCase):
         for shape, kind in (('cliff', 114), ('higgs', 113)):
             report = self.run_boss_scenario(mode='replay', replay=True, kind=kind, shape=shape, defeat=True)
             self.assertIn('defeat', report['stage_names'])
-            for name in ('defeat_last_blow_relayed', 'defeat_owner_boss', 'defeat_counted_owner', 'defeat_visitor_copy_real',
+            for name in ('defeat_last_blow_relayed', 'defeat_owner_boss', 'defeat_counted_owner', 'defeat_visitor_copy_real', 'defeat_visitor_copy_ran',
                          'defeat_counted_visitor', 'defeat_no_game_over'):
                 self.assertTrue(report['checks'][name], name)
             self.assertTrue(report['defeat']['rounds'][0]['lowered'])   # the dev aid took the owner's life to the floor first

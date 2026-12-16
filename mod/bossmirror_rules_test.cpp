@@ -112,6 +112,11 @@ void hits(){
     CHECK(scaleDamage(0.f,0.5f)==0.f&&scaleDamage(-5.f,0.5f)==-5.f&&std::isnan(scaleDamage(NAN,0.5f)));
     CHECK(scaleDamage(1e-38f,0.1f)>0.f);
     CHECK(pointUsable(1,2,3)&&pointUsable(0,0,1)&&!pointUsable(0,0,0)&&!pointUsable(NAN,0,0)&&!pointUsable(1,INFINITY,0));
+    // the copy's real defeat: the game's own death, not a life of 0 (Cliff's sections, Higgs's phases 0 and 1)
+    CHECK(!copyDefeatDone(Kind::Cliff,true,false,0,false)&&copyDefeatDone(Kind::Cliff,true,true,0,false));
+    CHECK(!copyDefeatDone(Kind::Higgs,true,false,0,false)&&!copyDefeatDone(Kind::Higgs,true,false,2,false)&&copyDefeatDone(Kind::Higgs,true,false,3,false));
+    CHECK(copyDefeatDone(Kind::Cliff,true,false,0,true)&&copyDefeatDone(Kind::Higgs,false,false,0,false));
+    CHECK(copyDefeatLower(10500.f,14000.f)&&!copyDefeatLower(CopyDefeatLife,14000.f)&&!copyDefeatLower(10.f,0.f));
     CHECK(profile(Kind::Cliff).gauge&&!profile(Kind::Higgs).gauge&&text(HitR::Lethal)[0]=='l'&&text(Why::Phase)[0]=='a');
 }
 }

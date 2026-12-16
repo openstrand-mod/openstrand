@@ -270,7 +270,7 @@ void StoryBoss::resetAll(bc::Client& client,const char* why,bool tellServer,uint
         ++counters_.released;
         log_(std::string("STORYBOSS left fight of player ")+std::to_string(owner_)+" ("+why+")\n");
     }
-    role_=Role::None;owner_=0;fight_=0;kind_=0;joined_=false;
+    role_=Role::None;owner_=0;fight_=0;kind_=0;joined_=false;seenUnbeaten_=false;
     visitors_.clear();handingOff_=false;handOffCandidateId_=0;handOffCandidateSince_=0;
     lastLives_.clear();lastStagger_.clear();mine_=Report{};sent_=Report{};sentOnce_=false;
     pendingMirror_.reset();mirroredOnce_=false;visitorsTold_=0;waitingSince_=0;
@@ -894,6 +894,20 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         }
 #endif
     }
+    // A human boss (Cliff, Higgs) beaten in this fight: AfterBeatBoss rises while BossBattle stays on through the ending, and
+    // the reader no longer sees him (Cliff's life 0, Higgs past his last phase). That is the defeat, not a change of type
+    // (live 2026-12-17: the owner closed a beaten Cliff's fight as unsupported, so the visitor's copy never got the defeat).
+    if(role_!=Role::None&&!l.defeated)seenUnbeaten_=true;
+#ifndef MUTANT_STORYBOSS_HUMAN_DEFEAT_DROPPED
+    if(role_!=Role::None&&isHumanKind(kind_)&&seenUnbeaten_&&l.inBoss&&l.defeated&&!l.understood){
+        damage_.observe({},true);
+        refusedNoted_=false;lastRefusal_.clear();becomeOwnerNow_=false;handOffTarget_=0;misreadSince_=0;
+        if(role_==Role::Owner&&!parts_.empty())postState(Phase::Defeated,0,l,client,now);
+        resetAll(client,"story boss defeated",true,now,false);
+        defeatQuietUntil_=now+DefeatQuietMs;
+        return;
+    }
+#endif
     // In a fight, a look that does not see it (BossBattle off with no AfterBeatBoss, or a boss that could be read and was
     // not) is waited out for MisreadGraceMs before the fight is left. A refusal, death and a real defeat act at once.
     {const bool humanOff=(l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)&&!humanEnabled(settings_,l.kind);
@@ -1370,6 +1384,7 @@ void Sandbox::addStagger(size_t part,float percent){
     staggers_[part]=std::clamp(staggers_[part]+percent,0.f,100.f);
 }
 void Sandbox::end(bool defeated){active_=false;linger_=false;defeated_=defeated;starting_=false;lives_.clear();staggers_.clear();}
+void Sandbox::lingerBeaten(){active_=false;linger_=true;understood_=false;starting_=true;defeated_=true;lives_.clear();staggers_.clear();}
 void Sandbox::lingerNoCatcher(){active_=false;linger_=true;understood_=false;starting_=true;defeated_=false;lives_.clear();staggers_.clear();}
 void Sandbox::setBossPos(const std::array<double,3>& pos){hasBossPos_=true;bossPos_=pos;}
 void Sandbox::clearBossPos(){hasBossPos_=false;}

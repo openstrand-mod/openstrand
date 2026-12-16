@@ -48,6 +48,13 @@ since 2026-12-08 (lo-smokes), when the campaign search, the default before, had 
    both. Higgs (row 34, code 290; or BOSSES_HIGGS=1) also sets `group_boss_higgs`, Cliff (rows 36-38, codes 292-294; or
    BOSSES_CLIFF=1) `group_boss_cliff`. A titan (its life on the damage component, no base component), Higgs or Cliff is hurt with the mod's `storybosshit 100+N` (the story-boss writer itself)
    instead of `catcher 100+N`; lives are read by group_features_read `boss` (titan as a catcher, Higgs as `higgs`, Cliff as `cliff`).
+   Higgs and Cliff: the visitor's copy is frozen and keeps the owner's life (group_boss_mirror), so the visitor's hit is
+   `bossstrike 500` (the game's hit path on the copy, caught and relayed; expected drop: the pinned attack's raw damage times
+   damageScale(2)), and BOSSES_GODMODE (default 1 for these replays) writes lab_godmode so the boss's fire leaves both Sams up.
+   BOSSES_STRIKE=1 (a catcher, the whale or the titan): the visitor's hit is `bossstrike 500` on its asleep copy too.
+   BOSSES_DEFEAT=1 (Cliff or Higgs) adds the stage `defeat`: the owner's life to the floor (`storybosshit 200`), the visitor's
+   relayed `bossstrike` as the blow (Higgs: per phase), then each game's own defeat read (AfterBeatBoss, Cliff's state 2,
+   Higgs's phase 3) and the visitor's copy given its real defeat.
 
    BOSSES_APPLIER=1 (a Cliff or Higgs replay: BOSSES_REPLAY=292-294 or 290) is the A4 native applier scaling acceptance, instead
    of the `hits` stage: one hit of the boss's pinned attack (`bossstrike`: 0x47 Cliff, 0x104 Higgs) through the game's own hit
@@ -3753,7 +3760,8 @@ def defeat():
     0), the visitor's copy following it, then the visitor's `bossstrike` (the game's hit path on its frozen copy) relayed to the
     owner, whose game applies it through its own hit path: the blow that ends the boss (Higgs: the phase). Then each game's own
     state: AfterBeatBoss, Cliff's death (state 2) or Higgs's ending (phase 3), and the visitor's copy given its real defeat
-    (`BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat`)."""
+    (`BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat`, then `the copy's defeat ran`: the game's own
+    death in the visitor's game, read by the mod)."""
     kind = 'higgs' if HIGGS else 'cliff'
     marks = {s: len(log(s)) for s in (0, 1)}
     rec = report['defeat'] = dict(kind=kind, rounds=[], seen={})
@@ -3814,6 +3822,7 @@ def defeat():
                                     or 'phase3' in seen[owner] or 'after_beat' in seen[owner]))
     check('defeat_counted_owner', 'after_beat' in seen[owner])
     check('defeat_visitor_copy_real', re.search(r"^BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat", text[visitor], re.M))
+    check('defeat_visitor_copy_ran', re.search(r"^BOSSMIRROR the copy's defeat ran", text[visitor], re.M))
     check('defeat_counted_visitor', 'after_beat' in seen[visitor])
     check('defeat_no_game_over', not any('game_over' in seen[s] for s in (0, 1)))
     check('both_alive', live.alive((0, 1)))
