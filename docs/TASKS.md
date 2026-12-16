@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 82 | 0 | 0 | 0 | 0 | 82 |
+| [New — please test](#new--please-test) | 83 | 0 | 0 | 0 | 0 | 83 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 4 | 12 | 6 | 1 | 78 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 148 | 4 | 12 | 6 | 2 | 172 |
+| All | 149 | 3 | 12 | 6 | 2 | 172 |
 
 ## New — please test
 
@@ -277,6 +277,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Server rules: presets, limits, review, withdrawal, removing a player's builds** (id `server-rules`): Experimental; needs two PCs. [status](../STATUS.md#server-rules) · [record](VERIFICATION.md#server-policy)
   - Task: Play under the Public rules and check owner review, withdrawal and removing a player's builds as they show in the players' games; kick and ban are not in the launcher's Server owner window yet.
   - Test: Setup: host from the launcher with **Rules of a new group world** set to **Public**; a second player joins. Do: the second player builds a ladder; the host accepts it in **Server owner**, **Accept selected**; the builder then uses **Withdraw selected**; finally the host uses **Remove all of player...**. Expect: the ladder appears in the host's game only after acceptance, then becomes a remnant or goes as the rules say, and is gone after the removal.
+- **The Epic Games Store copy of the game** (id `epic-store`): Experimental; needs two PCs. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
+  - Task: An Epic player on their own PC joins a Steam host (and hosts one), plays a shared story save across the two stores; map the rescue pull and the double's construction request for the Epic build.
+  - Test: Setup: a Steam player and an Epic Games Store player on different PCs, each with OpenStrand installed. Do: the Steam player hosts, the Epic player uses Join a friend; then swap who hosts. Expect: both see each other move with name tags, cargo hand-over works, and the Epic player's mod log says `GAME build epic` and `ACHIEVEMENTS guard ON (Epic)`; press F2 at any problem and send diagnostics.
 - **Crash and hang recorder** (id `crash-recorder`): Experimental; needs the game. [status](../STATUS.md#crash-recorder) · [record](VERIFICATION.md#crash-and-hang-recorder)
   - Task: Catch a real game crash with the crash recorder and read it with `tools/diag_report.py` (only a forced fault in a research build has been recorded live).
   - Test: Setup: play normally with OpenStrand. Do: when the game crashes or hangs, restart nothing; in the launcher **About**, **Send diagnostics**, and attach the zip to a bug report. Expect: the zip holds a crash log with module and offset stack (and a memory dump), and `python3 tools/diag_report.py <zip>` summarises it.
@@ -454,8 +457,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: The stimulus and its record in a MULE's player channel passed live. Build the next stage: aim, turn, range and walk toward the picked body.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)
   - Task: Obtain a code-signing certificate (owner) and set `SIGN_CMD` for `tools/release.sh` so every `.exe` and `.dll` is signed.
-- **The Epic Games Store copy of the game** (id `epic-store`): In development; needs two PCs. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
-  - Task: Merge the paused Epic account and byte-check branches, then run the Epic copy with a Steam copy in one group (docs/design/epic.md, where the work stopped).
 - **Chain-loading another mod's `avrt.dll` instead of refusing to install beside it** (id `avrt-chain-load`): Planned; needs the game. [status](../STATUS.md#avrt-chain-load) · [reference](players/install.md#conflicts)
   - Task: Make Setup keep another mod's `avrt.dll` under a new name and have the proxy load it, instead of refusing to install.
 
