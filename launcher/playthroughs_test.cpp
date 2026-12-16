@@ -461,6 +461,31 @@ static void journals_are_not_trusted() {
 static void host_saves() {
     {World w("readback");populate(w);Store s(w.cfg());s.open();auto before=files(w.tree());w.fs_.corruptWrite=true;
      CHECK(throws([&]{s.takeHostSave(s.active(),1001,save(20,20));}));CHECK(files(w.tree())==before);}
+    {   // the Epic copy's saves: redirect-data\locallow, the Epic account's folder, signed "epic_<id>" (docs/design/epic.md)
+        World w("epic");
+        const std::string text="0123456789abcdef0123456789abcdef";auto eid=*sv::epicAccount(text);
+        auto tree=w.data/"redirect-data"/"locallow"/"kojimaproductions"/"deathstrandingdc";
+        testsup::write_file(tree/text/"manualsave0"/"checkpoint.dat",save(10,1));
+        auto c=w.cfg();c.epic=[]{return true;};
+        Store s(c);s.open();auto A=s.active();
+        CHECK(s.ok()&&s.hasProgress(A));   // the active set is the locallow tree
+        auto host=save(30,20);auto mine=sv::resign(host,sv::userFor(eid));
+        CHECK(throws([&]{s.takeHostSave(A,sv::Account::unknownEpic(),host);}));
+        auto r=s.takeHostSave(A,eid,host);
+        CHECK(r.outcome==TakeResult::Installed&&r.moved==1);
+        CHECK(get(tree/text/"manualsave0"/"checkpoint.dat")==mine&&sv::inspect(mine).user=="epic_"+text);
+        CHECK(!fs::exists(w.data/"redirect-data"/"local"));   // nothing lands in the Steam copy's tree
+        CHECK(s.stillHostCopy(A,eid)&&!s.stillHostCopy(A,1001)&&!s.stillHostCopy(A,sv::Account::unknownEpic())&&s.get(A)->takenEpic==text);
+        {Store again(c);again.open();CHECK(again.stillHostCopy(A,eid)&&again.hostGeneration(A,eid)==fingerprint(host));}   // from the index
+        CHECK(s.takeHostSave(A,eid,host).outcome==TakeResult::Unchanged);
+        auto h=s.history(A);CHECK(h.size()==1&&h[0].account==eid&&h[0].account!=sv::Account(1001));
+        {   // switching playthroughs moves the Epic folder like a Steam one
+            auto B=s.create("Other",Kind::Own);s.activate(B);
+            CHECK(!fs::exists(tree/text/"manualsave0")&&get(w.data/"playthroughs"/A/"saves"/text/"manualsave0"/"checkpoint.dat")==mine);
+            s.activate(A);CHECK(get(tree/text/"manualsave0"/"checkpoint.dat")==mine);
+        }
+        CHECK(s.undo(A,eid)&&get(tree/text/"manualsave0"/"checkpoint.dat")==save(10,1)&&s.get(A)->takenEpic.empty()&&!s.stillHostCopy(A,eid));
+    }
     World w("host");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("Friend",Kind::Shared,"0123456789abcdef");
     auto host=save(30,20);auto mine=sv::resign(host,sv::userForAccount(1001));
     auto saves=allCheckpoints(w.data);auto before=files(w.data);

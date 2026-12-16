@@ -76,7 +76,7 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 |---|---|---|---|---|---|
 | Open co-op save folder |  | Shows the folder where your co-op saves are kept. Co-op play never writes to your ordinary saves. | when clicked | me | none |
 | Back up co-op saves |  | Copies your co-op saves into a backup folder, so you can go back to them. | when clicked | me | none |
-| Copy my Steam saves into co-op |  | Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are. | when clicked | me | New — please test |
+| Copy my saves into co-op |  | Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are. | when clicked | me | New — please test |
 | Test saves |  | Saves made for testing: a new game, or a game far along. They are used only for co-op play. | when clicked | me | none |
 | Use this test save |  | Puts the selected test save in your co-op folder. The save you had there is kept in a backup folder. | when clicked | me | none |
 | Get test saves |  | Opens the page in your browser where the test saves can be downloaded. Nothing is installed until you choose a save. | when clicked | me | none |
@@ -144,7 +144,7 @@ Opened by **Change...** on **Play**.
 
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Game folder | `game` | The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered. | next launcher start | me | none |
+| Game folder | `game` | The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered; the Epic Games Store copy works from its own folder. | next launcher start | me | none |
 | Other players shown | `others_drawn` | How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map. | next game start | me | none |
 | Game port | `port` | The network port a game you host uses, with the next one; a group server you host uses the port 100 higher. Change it only if another program needs the default. | next game start | me | none |
 | Build other players' structures | `build_received` | Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world. | next game start | me | none |

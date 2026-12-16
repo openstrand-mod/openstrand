@@ -6,6 +6,7 @@
 // game-free: the window code and the transfer of the host's save only call this API.
 // Design and the on-disk layout: docs/reference/launcher.md "Playthroughs".
 #include "../common/json.h"
+#include "saves.h"
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -45,6 +46,7 @@ struct Playthrough {
     Summary last;                        // from the newest save the last time this playthrough was looked at
     std::string hostFingerprint;         // of the host save this playthrough last took ("" = none)
     uint32_t takenAccount=0,takenCrc=0;  // the file that was installed (after re-signing): to tell whether it was played on
+    std::string takenEpic;               // ... for an Epic account (its id; takenAccount is 0 then); "" for a Steam account
     json::Value extra=json::Value::object();   // the stored object as read: fields this version does not know, kept
 };
 
@@ -79,6 +81,7 @@ struct Config {
     std::filesystem::path data;               // the launcher's data folder: redirect-data/, playthroughs/
     std::function<bool()> gameRunning;        // true or a throw refuse every change to the active saves (required)
     Fs* fs=nullptr;                           // default: the real file system
+    std::function<bool()> epic;               // true: the saves are the Epic copy's (redirect-data\locallow, not local); default false
     std::function<int64_t()> clock;           // unix seconds; default: now
     std::function<std::string()> newId;       // default: random; the result must be a valid id
 };
@@ -89,7 +92,7 @@ struct TakeResult {
     std::string historyEntry;   // its folder name under history\ ("" when nothing was replaced)
     bool replacedProgress=false;   // the replaced set was not a copy of a host save
 };
-struct HistoryEntry {std::string name,reason,fingerprintBefore;int64_t time=0;uint32_t account=0;int folders=0;bool disposable=false;};
+struct HistoryEntry {std::string name,reason,fingerprintBefore;int64_t time=0;saves::Account account;int folders=0;bool disposable=false;};
 
 class Store {
 public:
@@ -129,17 +132,17 @@ public:
 
     // The host's checkpoint becomes the newest (and only) save of that playthrough for that account, re-signed for it.
     // What was there goes to history\<time>\. Throws for anything that is not a checkpoint, anything over 16 MB.
-    TakeResult takeHostSave(const std::string& id,uint32_t account,const std::string& hostFile);
+    TakeResult takeHostSave(const std::string& id,const saves::Account& account,const std::string& hostFile);
     // Whether the playthrough's save for that account is still exactly the host's save as taken (the one checkpoint, the file's checksum
     // the one kept at the take): nothing of the player's own is saved over it. The mod then puts the player's own look back after the
     // game loads it (the host's save carries the host's colours and worn items).
-    bool stillHostCopy(const std::string& id,uint32_t account) const;
+    bool stillHostCopy(const std::string& id,const saves::Account& account) const;
     // The id of the host save this playthrough's save for that account still is ("" when it is not the host's as taken any more, or none was
     // taken): the take's fingerprint, which names that exact host save. The game's first hello carries it (joiner cargo,
     // docs/design/joiner-cargo.md), so the server puts the host's cargo copy aside once per account and host save.
-    std::string hostGeneration(const std::string& id,uint32_t account) const;
+    std::string hostGeneration(const std::string& id,const saves::Account& account) const;
     // Puts back the set the last takeHostSave replaced (the set now in place goes to history). False: nothing to undo.
-    bool undo(const std::string& id,uint32_t account);
+    bool undo(const std::string& id,const saves::Account& account);
     std::vector<HistoryEntry> history(const std::string& id) const;   // newest first
 
     // Where a playthrough's saves are now: the game's own folder for the active one.

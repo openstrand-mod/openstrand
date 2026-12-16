@@ -245,36 +245,40 @@ void showCharacter(){
 // and shown by setHelpText; empty hides nothing, the strip keeps its place).
 void setHelpText(const std::wstring& s){auto c=child(HelpLine);if(c&&text(c)!=s)SetWindowTextW(c,s.c_str());}
 [[maybe_unused]] void helpFor(int page,const std::wstring& s){if(page>=0&&page<Pages){helpTexts[page]=s;if(page==selectedTab)setHelpText(s);}}
-// Where this player's co-op saves are, and whose they are. The account is the one signed in to Steam; without Steam
-// running it is the only account folder the co-op saves (or, failing that, the ordinary saves) have.
-fs::path coopGame(){return saves::gameFolder(options.data/"redirect-data"/"local");}
-fs::path ordinaryGame(){return saves::gameFolder(known(FOLDERID_LocalAppData));}
+// Where this player's co-op saves are, and whose they are. The account is the one signed in to Steam (the Steam copy's
+// number) or the Epic account id the Epic copy made its save folder for (docs/design/epic.md); without Steam running
+// the Steam number is the only account folder the co-op saves (or, failing that, the ordinary saves) have.
 bool epicCopy();
-uint32_t steamAccount(){
-    // The Epic copy's saves are not the Steam account's: nothing is signed for or read from Steam's account for it.
-    if(epicCopy())return 0;
+fs::path coopGame(const saves::Account& a){return saves::gameFolder(saves::coopRoot(a,options.data));}
+fs::path ordinaryGame(const saves::Account& a){return saves::gameFolder(saves::profileRoot(a,known(FOLDERID_LocalAppData)));}
+saves::Account gameAccount(){
+    if(epicCopy()) {
+        // Nothing is read from the Epic launcher: the game made its save folder on its first start, named by the account id.
+        auto none=saves::Account::unknownEpic();
+        auto found=saves::newestEpicAccount({coopGame(none),ordinaryGame(none)});
+        return found?*found:none;
+    }
     DWORD value=0,size=sizeof(value);
-    if(RegGetValueW(HKEY_CURRENT_USER,L"Software\\Valve\\Steam\\ActiveProcess",L"ActiveUser",RRF_RT_REG_DWORD,nullptr,&value,&size)==ERROR_SUCCESS&&value)return value;
-    for(auto& folder:{coopGame(),ordinaryGame()}){auto found=saves::accounts(folder);if(found.size()==1)return found[0];}
-    return 0;
+    if(RegGetValueW(HKEY_CURRENT_USER,L"Software\\Valve\\Steam\\ActiveProcess",L"ActiveUser",RRF_RT_REG_DWORD,nullptr,&value,&size)==ERROR_SUCCESS&&value)return saves::Account(uint32_t(value));
+    saves::Account steam;
+    for(auto& folder:{coopGame(steam),ordinaryGame(steam)}){auto found=saves::accounts(folder);if(found.size()==1)return saves::Account(found[0]);}
+    return steam;
 }
-// The chosen game folder is the Epic Games Store copy (docs/design/epic.md): its saves belong to the Epic account,
-// which the launcher's save tools do not know yet, and it signs in to a group server by this install's key.
+uint32_t steamAccount(){auto a=gameAccount();return a.store==saves::Store::Steam?a.steam:0;}   // the Steam number: 0 for an Epic copy or none
+// The chosen game folder is the Epic Games Store copy (docs/design/epic.md): its saves belong to the Epic account and it
+// signs in to a group server by this install's key.
 bool epicCopy(){try{return install::gameExe(fs::path(gameFolder)).store==install::Store::Epic;}catch(const std::exception& e){launcher::logSwallow("looking at the game folder",e);return false;}}
-// Why a feature that needs the Steam account cannot run: for the Epic copy, what works instead.
-std::string noSteamAccount(){
-    return epicCopy()?"This needs a Steam account, and the game folder chosen in Settings is the Epic Games Store copy. Copying saves and test saves "
-                      "work with the Steam copy only for now; group servers that know players by their keys (the default) work with either."
-                     :"Your Steam account is not known yet. Start Steam, then try again.";}
-fs::path coopAccount(){auto id=steamAccount();if(!id)throw std::runtime_error(noSteamAccount());return coopGame()/std::to_string(id);}
+const char* storeName(){return epicCopy()?"Epic":"Steam";}
+std::string noAccount(){return saves::unknownWhy(epicCopy()?saves::Store::Epic:saves::Store::Steam);}
+fs::path coopAccount(){auto a=gameAccount();if(!a.known())throw std::runtime_error(noAccount());return coopGame(a)/a.folder();}
 std::optional<saves::Checkpoint> ownSave(){try{return saves::newest(coopAccount());}catch(const std::exception& e){launcher::logSwallow("reading the own save",e);return std::nullopt;}}
 void importSaves(HWND h){
     if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before copying saves.");
-    auto id=steamAccount();if(!id)throw std::runtime_error(noSteamAccount());
-    auto from=ordinaryGame()/std::to_string(id),to=coopGame()/std::to_string(id);
+    auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
+    auto from=ordinaryGame(id)/id.folder(),to=coopGame(id)/id.folder();
     bool have=bool(saves::newest(to));
     if(MessageBoxW(h,have?L"Copy your ordinary Death Stranding saves into co-op?\n\nYour current co-op saves move to a backups folder. Your ordinary saves are only read, never changed."
-                         :L"Copy your ordinary Death Stranding saves into co-op?\n\nYour ordinary saves are only read, never changed.",L"Copy my Steam saves",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+                         :L"Copy your ordinary Death Stranding saves into co-op?\n\nYour ordinary saves are only read, never changed.",L"Copy my saves",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     auto aside=options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr)));
     int copied=saves::importOrdinary(from,to,aside);afterSavesChanged();
     MessageBoxW(h,(std::to_wstring(copied)+L" save(s) copied into co-op. Continue in the game loads the newest."+(have?L"\n\nEarlier co-op saves: "+aside.wstring():L"")).c_str(),L"Copy complete",MB_OK);
@@ -315,8 +319,8 @@ void useTestSave(HWND h){
     auto i=int(SendMessageW(child(TestList),LB_GETCURSEL,0,0));if(!testPack||i<0||size_t(i)>=testPack->sets.size())return;
     auto set=testPack->sets[size_t(i)];
     if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before using a test save.");
-    if(MessageBoxW(h,wtext("Use the test save \""+set.title+"\"?\n\nYour current co-op saves move to a backups folder (never deleted). The test save is signed for your Steam account. Your ordinary Steam saves are not touched.").c_str(),L"Use this test save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
-    auto o=testsaves::useCommand(testPack->location(),set.id,options.data,known(FOLDERID_LocalAppData),steamAccount(),backupAllowed(gameRunning(gameFolder)),std::time(nullptr));
+    if(MessageBoxW(h,wtext("Use the test save \""+set.title+"\"?\n\nYour current co-op saves move to a backups folder (never deleted). The test save is signed for your "+storeName()+" account. Your ordinary "+storeName()+" saves are not touched.").c_str(),L"Use this test save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    auto o=testsaves::useCommand(testPack->location(),set.id,options.data,known(FOLDERID_LocalAppData),gameAccount(),backupAllowed(gameRunning(gameFolder)),std::time(nullptr));
     if(o.code!=testsaves::ExitOk)throw std::runtime_error(o.message);
     afterSavesChanged();
     MessageBoxW(h,wtext(o.message+"\n\nStart the game with Play solo, Host or Join.").c_str(),L"Test save ready",MB_OK);
@@ -431,7 +435,7 @@ void identity(){
     keys=playerKeys(options.data/"player.key");   // made once; on servers that take keys it is this player
 }
 // A group server as this launcher talks to it: the account the game signs in as, and this install's key for signing.
-strand::Target targetOf(const Session& s){auto t=strand::target(s,steamAccount());t.keys=&keys;return t;}
+strand::Target targetOf(const Session& s){auto t=strand::target(s,steamAccount());t.epic=epicCopy();t.keys=&keys;return t;}
 // The host's group settings as the server's rule play_style, which a joining launcher reads before it starts the game. Never
 // in the way of the start: an older server, or a call that fails, is said and each player's own settings apply.
 void shareStyle(const Session& s,const strand::Policy& rules){
@@ -463,9 +467,9 @@ void hostIdentity(Session& s){
 }
 uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}return groupSecret;}
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
-std::string hostGenerationOf(uint32_t account){try{return store&&store->ok()&&account?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
-bool loadsHostSave(uint32_t account){try{return store&&store->ok()&&account&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
-Session chosenSession(){Session s;s.account=steamAccount();s.lookFromOther=loadsHostSave(s.account);s.hostGeneration=hostGenerationOf(s.account);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
+std::string hostGenerationOf(const saves::Account& account){try{return store&&store->ok()&&account.known()?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
+bool loadsHostSave(const saves::Account& account){try{return store&&store->ok()&&account.known()&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
+Session chosenSession(){Session s;auto me=gameAccount();s.account=steamAccount();s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -550,11 +554,11 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr){
     auto send=strand::transport(t);strand::Policy rules;auto fetched=strand::fetchPolicy(t,send,rules);
     if(fetched==strand::Fetch::Old){
         if(s.publishJobs)throw std::runtime_error("This server does not support job publishing. Turn off Publish jobs from Strandbox to join.");
-        if(t.account.empty())throw std::runtime_error(noSteamAccount());
+        if(t.account.empty())throw std::runtime_error(strand::noAccount(t));
         MessageBoxW(window,wtext(strand::fetchText(fetched)).c_str(),L"Group server",MB_OK|MB_ICONINFORMATION);return true;}
     if(fetched!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(fetched));
     {std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);}   // a server that takes keys: as this install's key
-    if(t.account.empty())throw std::runtime_error(noSteamAccount());
+    if(t.account.empty())throw std::runtime_error(strand::noAccount(t));
     if(rulesOut)*rulesOut=rules;
     strand::Me me;std::string why;auto chosen=strand::remembered(readIni(),rules);
     std::string mine=strand::fetchMe(t,send,me,why)?me.text():why;
@@ -675,7 +679,7 @@ void strandView(){
     auto refresh=[&]{
         std::string why;auto fetched=strand::fetchPolicy(t,send,rules);shown=fetched==strand::Fetch::Ok;std::string info=shown?rules.text():strand::fetchText(fetched);
         if(shown&&!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){shown=false;info+="\r\n\r\n"+why;}
-        if(shown&&t.account.empty()){shown=false;info+="\r\n\r\n"+noSteamAccount();}
+        if(shown&&t.account.empty()){shown=false;info+="\r\n\r\n"+strand::noAccount(t);}
         me=strand::Me();
         if(shown&&strand::fetchMe(t,send,me,why))info+="\r\n\r\n"+me.text()+(me.known?"\r\nYour choices here: "+strand::choicesText({me.offerBuilds.empty()?rules.value("offer_builds"):me.offerBuilds,me.offerOld.empty()?rules.value("offer_old"):me.offerOld})+".":"");
         SetWindowTextW(item(Info),wtext(info).c_str());
@@ -1115,7 +1119,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         plan.decision.mine=store->progress(store->active());if(auto a=store->get(store->active()))mineName=a->name;}
     auto answer=pf::Answer::Take;
     if(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn){answer=askJoin(plan,mineName);}
-    auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,steamAccount()},spoof,[&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why);});
+    auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,gameAccount()},spoof,[&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why);});
     if(joined.start&&look.meta.generation>0){
         // Every take is remembered (covered or not), and so is "use my own" to the offered finished save: it is not offered again.
         for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception& e){launcher::logSwallow("finished story: recording a field on the playthrough",e);}
@@ -1167,7 +1171,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
         finishHostPlaythrough=store->field(p->id,"finish_host_playthrough");
         finishTaken=ff::readTaken([&](const std::string& key){return store->field(p->id,key);});
         // An offer staged by an earlier run is kept, neither fetched nor announced again.
-        if(finishContext.shared)if(auto staged=ff::loadStaged(options.data/"playthroughs"/p->id/"finish-staging",steamAccount())){
+        if(finishContext.shared)if(auto staged=ff::loadStaged(options.data/"playthroughs"/p->id/"finish-staging",gameAccount())){
             finishStaged=staged->generation;try{atomicWrite(mod/"story-finish-offer.json",ff::document(*staged,finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-offer.json",e);}}
     }
     writeFinishSession();
@@ -1215,7 +1219,7 @@ void finishGuestTick(){
     if(finishGuestJob.finished()){finishGuestJob.collect();if(finishGuestEpoch==finishEpoch&&finishGuestGot>finishStaged)finishStaged=finishGuestGot;finishNext=GetTickCount()+15000;}
     if(finishGuestJob.busy()||GetTickCount()<finishNext||!gameWasUp||!haveStrand||!finishContext.shared||finishContext.publisher)return;
     auto c=finishContext;auto s=strandSession;auto hostPlaythrough=finishHostPlaythrough;auto taken=finishTaken;if(finishStaged>taken.generation){taken.generation=finishStaged;taken.hash.clear();}
-    auto account=steamAccount();auto data=options.data;const auto epoch=finishEpoch;
+    auto account=gameAccount();auto data=options.data;const auto epoch=finishEpoch;
     finishGuestJob.start([c,s,hostPlaythrough,taken,account,data,epoch]{
         finishGuestGot=0;finishGuestEpoch=epoch;try{
             auto t=targetOf(s);auto fetch=strand::transport(t);strand::Policy rules;
@@ -1371,7 +1375,7 @@ void playthroughsView(){
             store->remove(p->id);refresh("");note("\""+p->name+"\" is in the trash: "+utf8((options.data/"playthroughs"/"trash").wstring())+". Its saves are not deleted.");return;}
         if(id==PtUndo){
             if(MessageBoxW(pop.h,wtext("Put back the save that the host's save replaced in \""+p->name+"\"?\n\nThe save that is there now goes to the history, so you can undo this too.").c_str(),L"Undo last host save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
-            bool done=store->undo(p->id,steamAccount());afterSavesChanged();refresh(p->id);
+            bool done=store->undo(p->id,gameAccount());afterSavesChanged();refresh(p->id);
             note(done?"Put back the save that the host's save replaced. The save that was there is in the history.":"There is nothing to undo here.");return;}
     };
     pop.notify=[&](int id,int code){
@@ -1404,7 +1408,7 @@ void playthroughsView(){
         refresh(keep);});
     afterSavesChanged();
 }
-const char* startedWords(){return options.direct?"the test copy was started directly":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
+const char* startedWords(){return options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
     requireStart();
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
@@ -1421,7 +1425,7 @@ void joinSession(Session s){
     if(!rules.server.empty()){std::string said;if(!joinStory(s,rules,said)){playStatus=said.empty()?"Not joined: the game is not started.":said;render();return;}if(!said.empty())saveNote+=(saveNote.empty()?"":" ")+said;}
     requireStart();
     strandSession=s;haveStrand=true;
-    options.game=gameFolder;launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(prepared.account);prepared.hostGeneration=hostGenerationOf(prepared.account);   // the host's save may have just been taken
+    options.game=gameFolder;launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(gameAccount());prepared.hostGeneration=hostGenerationOf(gameAccount());   // the host's save may have just been taken
         prepareFinishContext(prepared,rules,false);});
     jobLaunched(s);
     startVoiceForGroup(strandSession);
@@ -1636,7 +1640,7 @@ strand::Target challengeTarget(strand::Transport& send){
     auto t=targetOf(strandSession);send=strand::transport(t);strand::Policy rules;std::string why;
     auto fetched=strand::fetchPolicy(t,send,rules);if(fetched!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(fetched));
     if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);
-    if(t.account.empty())throw std::runtime_error(noSteamAccount());
+    if(t.account.empty())throw std::runtime_error(strand::noAccount(t));
     return t;}
 void refreshServer(){
     strand::Transport send;auto t=challengeTarget(send);std::string why;
@@ -1780,9 +1784,9 @@ void layoutPlay(int W){
     EnableWindow(child(Primary),choice==3?[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():TRUE);
     show(Invite,hostingGroup());show(Copy,hostingGroup());
     show(203,!join&&!pub);
-    if(!join&&!pub){set(203,choice==0?wtext(pf::hostDescription(hostSet.story)):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");
+    if(!join&&!pub){set(203,choice==0?wtext(pf::hostDescription(hostSet.story)):L"Play by yourself with the separate co-op saves. Your ordinary saves stay separate.");
         {   // what the player is about to start with, from what the launcher already knows: whether there is a save at all, and for a host what is shared
-            std::string facts=ownSave()?std::string():"You have no co-op save yet, so the game starts a new story. Saves: Copy my Steam saves.";
+            std::string facts=ownSave()?std::string():"You have no co-op save yet, so the game starts a new story. Saves: Copy my saves.";
             if(choice==0)facts+=std::string(facts.empty()?"":"\n")+"Friends outside your home need Settings: Open my router's port while hosting.";
             if(choice==0&&hostSet.story==pf::Story::Shared&&!share.line.empty())facts+="\n"+share.line;
             if(choice==0){auto st=ad::styleOf(adviceSet());facts+=(facts.empty()?"":"\n")+std::string("Play style: ")+(st==ad::Style::Custom?"your own mix":ad::text(st).label)+(styleForAll?", for everyone who joins (Group settings).":". Your friends should choose the same (Group settings).");}
@@ -2142,7 +2146,7 @@ void offerClipboard(){
 void primary(){
     if(choice==0)startGroup();
     else if(choice==3)joinPublic();
-    else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);playStatus=options.prepareOnly?"Configuration prepared; no game started.":"Steam launch requested using separate co-op saves.";}
+    else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
         if(paste.empty())throw std::runtime_error("Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.");
@@ -2391,7 +2395,7 @@ void preview(const std::string& name){
         plan.decision.reason=name=="warn"?"Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).":"The host's save and yours cannot be compared. Which one do you start from?";
         askJoin(plan,"Server 3fa9c2");return;}
     if(name=="spoof"){askSpoof("Anna's server","Anna's server");return;}
-    if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
+    if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.epic=[]{return epicCopy();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
         atomicWrite(options.data/"playthroughs"/"index.json","{not json");store->open();refreshPlayLine();playthroughsView();return;}
     Session s=chosenSession();s.group=Group::Host;s.secret=424242;s.ownerKey=world::identity::hex(keys.pub);strandSession=s;haveStrand=true;render();
     auto t=targetOf(s);auto send=strand::transport(t);
@@ -2618,8 +2622,8 @@ void buildControls(){
     control(0,PubRows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     label(0,203,L"");label(0,204,L"");control(0,VoiceMute,L"BUTTON",L"Mute");control(0,VoiceDeafen,L"BUTTON",L"Deafen");control(0,VoiceStop,L"BUTTON",L"Stop voice");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");
     label(1,210,L"Only the separate co-op save trees are included in backups. Close the game first.");
-    label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>, the newest 5 kept\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
-    control(1,OpenSaves,L"BUTTON",L"Open co-op save folder");control(1,BackUp,L"BUTTON",L"Back up co-op saves");control(1,Import,L"BUTTON",L"Copy my Steam saves into co-op");
+    label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local (Epic copy: locallow), roaming, documents, savedgames, profile. Backups: backups\\<time>, the newest 5 kept\nYour ordinary game saves are opened only when you choose Copy my saves, and then only read.").c_str());
+    control(1,OpenSaves,L"BUTTON",L"Open co-op save folder");control(1,BackUp,L"BUTTON",L"Back up co-op saves");control(1,Import,L"BUTTON",L"Copy my saves into co-op");
     label(1,212,L"Ready-made co-op saves to start from (a separate download beside each release)");
     control(1,TestList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(1,213,L"");
     control(1,UseTest,L"BUTTON",L"Use this test save");control(1,GetTest,L"BUTTON",L"Get test saves...");
@@ -2651,7 +2655,7 @@ void buildControls(){
     control(PageJobs,JLike,L"BUTTON",L"Like");control(PageJobs,JUnlike,L"BUTTON",L"Unlike");
     control(PageJobs,JMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageJobs,JQueue,L"BUTTON",L"Queue for next launch");
     control(PageJobs,JClear,L"BUTTON",L"Clear queue");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
-    label(PageSettings,220,L"Launcher / game folder (applies next start)\nSteam mode must use the folder registered with Steam.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
+    label(PageSettings,220,L"Launcher / game folder (applies next start)\nUse the folder of your Steam or Epic Games copy; Steam mode must use the folder registered with Steam.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
     label(PageSettings,225,L"Other players drawn as full characters (15 recommended; more costs frame rate, and group play needs at least 1)");control(PageSettings,OthersDrawn,L"EDIT",std::to_wstring(othersDrawn).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     label(PageSettings,221,L"Network / host UDP port (1024..65435, default 49000)");control(PageSettings,Port,L"EDIT",std::to_wstring(port).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     control(PageSettings,BuildReceived,L"BUTTON",L"Build other players' structures when they arrive (group servers)",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
@@ -2894,7 +2898,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(registerOnly){registerHandler(executable);return 0;}
         // Playthroughs: opened before anything reads or changes a save. It finishes or rolls back a change that a crash of the
         // launcher interrupted, and never throws: when it cannot read its file, every change refuses and the game is not started.
-        {pt::Config c;c.data=options.data;c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
+        {pt::Config c;c.data=options.data;c.epic=[]{return epicCopy();};c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
          if(!store->note().empty()){diagnostic.Line("playthroughs: "+store->note());}
          if(!store->error().empty()){diagnostic.Line("playthroughs: "+store->error());}
          refreshPlayLine();}
@@ -2905,7 +2909,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         // redirected) and the exit code: 0 done, 1 failed, 3 pack missing or damaged, 4 the game is running.
         if(listTestsOnly||!useTest.empty()){
             auto o=listTestsOnly?testsaves::listCommand(testPackPath())
-                :testsaves::useCommand(testPackPath(),useTest,options.data,known(FOLDERID_LocalAppData),steamAccount(),backupAllowed(gameRunning(gameFolder)),std::time(nullptr));
+                :testsaves::useCommand(testPackPath(),useTest,options.data,known(FOLDERID_LocalAppData),gameAccount(),backupAllowed(gameRunning(gameFolder)),std::time(nullptr));
             afterSavesChanged();
             auto line=o.message+(o.message.empty()||o.message.back()=='\n'?"":"\n");DWORD n=0;HANDLE out=GetStdHandle(STD_OUTPUT_HANDLE);
             if(out&&out!=INVALID_HANDLE_VALUE&&!WriteFile(out,line.data(),DWORD(line.size()),&n,nullptr))launcher::logSwallow("headless report: writing to standard output","Windows error "+std::to_string(GetLastError()));

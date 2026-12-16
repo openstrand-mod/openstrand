@@ -265,6 +265,13 @@ int main(int argc,char** argv) {
         auto local=launcher::groupJoin(v,0,me);require_exit_msg(st::account(local,1234)=="p78","a joiner on the host's PC acts as the name their game signs in with, never as the host's Steam account");
         v.route[0]={CI_LAN,{192,168,1,20}};auto far=launcher::groupJoin(v,0,me);
         require_exit_msg(st::account(far,99)=="76561197960265827"&&st::target(far,99).address=="192.168.1.20","a joiner on another PC is their own Steam account at the server's address");
+        {   // a player with no account to name on a no-key server is told in the store's words
+            st::Target steamPlayer,epicPlayer;epicPlayer.epic=true;
+            auto sw=st::noAccount(steamPlayer),ew=st::noAccount(epicPlayer),lw=st::noAccount(epicPlayer,false);
+            require_exit_msg(sw.find("Start Steam")!=std::string::npos,"a Steam player is told to start Steam");
+            require_exit_msg(ew.find("Start Steam")==std::string::npos&&ew.find("keys")!=std::string::npos&&ew.find("Epic")!=std::string::npos,"an Epic player is not told to sign in to Steam, and is told what works");
+            require_exit_msg(lw[0]=='t'&&lw.substr(1)==ew.substr(1),"the same sentence continues a longer one");
+        }
         const std::string doc=R"({"format":1,"server":"a1b2c3d4e5f6a7b8","preset":"public","players":{"count":2,"limit":16},"settings":[)"
             R"({"key":"join","value":"open","preset":"open","text":"Open to anyone."},{"key":"build","value":"everyone","preset":"members","text":"What any player builds here may be shared."},)"
             R"({"key":"offer_builds","value":"ask","preset":"yes","text":"Unless you choose otherwise, what you build here waits for your answer."},)"
@@ -703,6 +710,8 @@ int main(int argc,char** argv) {
         require_exit_msg(r.find("Ana Smith")==npos&&r.find("Users\\<user>\\AppData")!=npos&&r.find("/Users/<user>/x")!=npos,"Windows user name hidden");
         require_exit_msg(launcher::redact("Local\\KojimaProductions\\DeathStrandingDC\\239700001\\profile account 239700002 steam_76561198000000001 76561198000000002 userdata/239700003/1850570")
               =="Local\\KojimaProductions\\DeathStrandingDC\\<steam-account>\\profile account <steam-account> steam_<steam-account> <steam-id> userdata/<steam-account>/1850570","Steam accounts are hidden in the text report");
+        require_exit_msg(launcher::redact("LocalLow\\KojimaProductions\\DeathStrandingDC\\0123456789abcdef0123456789ABCDEF\\profile epic_0123456789abcdef0123456789abcdef x_0123456789abcdef0123456789abcdef")
+              =="LocalLow\\KojimaProductions\\DeathStrandingDC\\<epic-account>\\profile epic_<epic-account> x_0123456789abcdef0123456789abcdef","Epic accounts are hidden in the text report");
         require_exit_msg(launcher::redact("sessions 12 DS-AB 10.1.2.3 300.1.2.3 x\\users\\")=="sessions 12 DS-AB 10.1.x.x 300.1.2.3 x\\users\\","only real secrets, addresses and names change");
         auto big=launcher::diagnostics(d,std::string(400000,'h'));
         require_exit_msg(big.size()<=launcher::DiagnosticsMax&&big.find("(report shortened)")!=npos&&r.size()<launcher::DiagnosticsMax,"report bounded");

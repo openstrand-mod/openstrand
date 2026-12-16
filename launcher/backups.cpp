@@ -33,7 +33,11 @@ bool linked(const fs::path& p) {
 }  // namespace
 
 bool saveTreeName(const std::string& name) {
+#ifdef MUTANT_BACKUPS_EPIC_TREE
     for (const char* leaf : {"local", "roaming", "documents", "savedgames", "profile"})
+#else
+    for (const char* leaf : {"local", "locallow", "roaming", "documents", "savedgames", "profile"})   // locallow: the Epic copy's saves
+#endif
         if (name == leaf) return true;
     return false;
 }

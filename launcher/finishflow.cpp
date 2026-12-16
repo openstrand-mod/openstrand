@@ -135,23 +135,28 @@ std::filesystem::path partFile(const std::filesystem::path& folder){
 #endif
     return folder/"finished.part";
 }
-std::optional<Staged> loadStaged(const std::filesystem::path& folder,uint32_t account){
+std::optional<Staged> loadStaged(const std::filesystem::path& folder,const saves::Account& account){
     try{
         const auto v=json::parseFile(read(folder/"offer.json",8192),8192);Staged s;s.covered=world::storyfinish::coverage(v);s.generation=v.get("generation").integer();s.hash=v.get("sha256").string();s.host=world::storysave::title(v.get("host").string());s.otherStory=v.get("other_story").boolean();
         if(s.generation<=0||!world::storysave::hashText(s.hash))return {};
         const auto bytes=read(folder/"checkpoint.dat",world::storysave::MaxBytes);
 #ifndef MUTANT_HOSTFINISH_STAGED_HASH
-        if(world::storysave::hash(bytes)!=s.hash||saves::inspect(bytes).user!=saves::userForAccount(account))return {};
+        if(world::storysave::hash(bytes)!=s.hash||saves::inspect(bytes).user!=saves::userFor(account))return {};
 #endif
         return s;
     }catch(const std::exception& e){logSwallow("finished story: the staged save cannot be used",e);return {};}
 }
-Staged stage(const Session& c,const storysave::Meta& m,const std::string& bytes,uint32_t account,const std::filesystem::path& destination,const std::string& host,playthroughs::Fs* fs){
-    if(eligible(c,m,{},"",m.generation+1)==Offer::None||!account||bytes.size()!=size_t(m.size)||world::storysave::hash(bytes)!=m.hash||!saves::inspect(bytes).checkpoint)throw std::runtime_error("The host's finished save could not be verified.");
-    auto mine=saves::resign(bytes,saves::userForAccount(account));Staged s;s.generation=m.generation;s.covered=world::storyfinish::coverage(m.coverage);s.hash=world::storysave::hash(mine);s.host=host;
+Staged stage(const Session& c,const storysave::Meta& m,const std::string& bytes,const saves::Account& account,const std::filesystem::path& destination,const std::string& host,playthroughs::Fs* fs){
+    if(eligible(c,m,{},"",m.generation+1)==Offer::None||!account.known()||bytes.size()!=size_t(m.size)||world::storysave::hash(bytes)!=m.hash||!saves::inspect(bytes).checkpoint)throw std::runtime_error("The host's finished save could not be verified.");
+#ifdef MUTANT_HOSTFINISH_EPIC_USER
+    auto mine=saves::resign(bytes,saves::userForAccount(account.steam));Staged s;   // (mutant) an Epic account is signed as Steam account 0
+#else
+    auto mine=saves::resign(bytes,saves::userFor(account));Staged s;
+#endif
+    s.generation=m.generation;s.covered=world::storyfinish::coverage(m.coverage);s.hash=world::storysave::hash(mine);s.host=host;
     if(fs)fs->write(destination,mine);else atomicWrite(destination,mine);
 #ifndef MUTANT_HOSTFINISH_READBACK
-    if(read(destination,world::storysave::MaxBytes)!=mine||saves::inspect(mine).user!=saves::userForAccount(account))throw std::runtime_error("The staged save could not be verified.");
+    if(read(destination,world::storysave::MaxBytes)!=mine||saves::inspect(mine).user!=saves::userFor(account))throw std::runtime_error("The staged save could not be verified.");
 #endif
     return s;
 }

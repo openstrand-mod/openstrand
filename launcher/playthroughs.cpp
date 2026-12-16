@@ -81,7 +81,11 @@ std::vector<fs::path> accountFolders(const fs::path& tree) {
     std::vector<fs::path> out;std::error_code ec;
     for(fs::directory_iterator it(tree,ec),end;!ec&&it!=end;it.increment(ec)) {
         auto name=it->path().filename().string();std::error_code e;
+#ifdef MUTANT_PT_EPIC_FOLDERS
         if(digits(name)&&(it->is_directory(e)||it->is_symlink(e)))out.push_back(it->path());
+#else
+        if((digits(name)||saves::validEpicId(name))&&(it->is_directory(e)||it->is_symlink(e)))out.push_back(it->path());   // Steam's number, or an Epic id
+#endif
     }
     std::sort(out.begin(),out.end());return out;
 }
@@ -264,7 +268,27 @@ bool relOk(const std::string& r) {   // a path from a journal: inside redirect-d
     return r.rfind("redirect-data/",0)==0||r.rfind("playthroughs/",0)==0;
 #endif
 }
-const std::set<std::string> PatchKeys={"last_played","title","place","play_seconds","saved_at","host_fingerprint","taken_account","taken_crc"};
+const std::set<std::string> PatchKeys={"last_played","title","place","play_seconds","saved_at","host_fingerprint","taken_account","taken_epic","taken_crc"};
+}
+
+// An account in an index or history record: "account" (the Steam number) or "epic" (the Epic id).
+static saves::Account accountOf(const json::Value& v) {
+    if(v.get("epic").isString())if(auto a=saves::epicAccount(v.get("epic").string()))return *a;
+    return saves::Account(uint32_t(v.get("account").integer()));
+}
+static void setAccount(json::Value& m,const saves::Account& a) {
+    if(a.store==saves::Store::Epic)m.set("epic",a.epic);else m.set("account",int64_t(a.steam));
+}
+// Whether the file a playthrough last took was taken for that account.
+static bool takenBy(const Playthrough& p,const saves::Account& a) {
+    return a.store==saves::Store::Epic?!a.epic.empty()&&p.takenEpic==a.epic:p.takenEpic.empty()&&p.takenAccount==a.steam;
+}
+static void setTaken(json::Value& pt,const saves::Account& a) {
+#ifdef MUTANT_PT_EPIC_TAKEN
+    pt.set("taken_account",int64_t(a.steam));pt.set("taken_epic",std::string());   // (mutant) an Epic account is not remembered
+#else
+    pt.set("taken_account",int64_t(a.store==saves::Store::Steam?a.steam:0));pt.set("taken_epic",a.store==saves::Store::Epic?a.epic:std::string());
+#endif
 }
 
 Store::Store(Config c):cfg(std::move(c)) {
@@ -272,7 +296,13 @@ Store::Store(Config c):cfg(std::move(c)) {
     if(!cfg.gameRunning)fail("Playthroughs need to know whether the game runs.");
 }
 fs::path Store::root() const {return cfg.data/"playthroughs";}
-fs::path Store::tree() const {return saves::gameFolder(cfg.data/"redirect-data"/"local");}
+fs::path Store::tree() const {
+#ifdef MUTANT_PT_EPIC_TREE
+    return saves::gameFolder(cfg.data/"redirect-data"/"local");
+#else
+    return saves::gameFolder(cfg.data/"redirect-data"/(cfg.epic&&cfg.epic()?"locallow":"local"));
+#endif
+}
 fs::path Store::abs(const std::string& r) const {return cfg.data/fs::path(r);}
 std::string Store::rel(const fs::path& p) const {return p.lexically_relative(cfg.data).generic_string();}
 int64_t Store::now() const {return cfg.clock?cfg.clock():int64_t(std::time(nullptr));}
@@ -306,6 +336,7 @@ static json::Value toJson(const Playthrough& p) {
     o.set("created",p.created);o.set("last_played",p.lastPlayed);
     o.set("title",p.last.title);o.set("place",p.last.place);o.set("play_seconds",p.last.playSeconds);o.set("saved_at",p.last.savedAt);
     o.set("host_fingerprint",p.hostFingerprint);o.set("taken_account",int64_t(p.takenAccount));o.set("taken_crc",int64_t(p.takenCrc));
+    if(!p.takenEpic.empty())o.set("taken_epic",p.takenEpic);
     return o;
 }
 void Store::writeIndex() {
@@ -351,6 +382,7 @@ void Store::loadIndex(const std::string& text_) {
         p.last.known=!p.last.title.empty()||p.last.playSeconds>=0;
         p.hostFingerprint=e.get("host_fingerprint").string().substr(0,64);
         p.takenAccount=uint32_t(e.get("taken_account").integer());p.takenCrc=uint32_t(e.get("taken_crc").integer());
+        p.takenEpic=e.get("taken_epic").string().substr(0,32);
         p.extra=e;
         read.push_back(std::move(p));
     }
@@ -506,6 +538,7 @@ void Store::apply(const Journal& j) {
             else if(k=="saved_at")p->last.savedAt=v.integer();
             else if(k=="host_fingerprint")p->hostFingerprint=v.string().substr(0,64);
             else if(k=="taken_account")p->takenAccount=uint32_t(v.integer());
+            else if(k=="taken_epic")p->takenEpic=v.string().substr(0,32);
             else if(k=="taken_crc")p->takenCrc=uint32_t(v.integer());
         }
     }
@@ -714,11 +747,11 @@ std::vector<HistoryEntry> Store::history(const std::string& id) const {
             HistoryEntry e;e.name=it->path().filename().string();
 #ifndef MUTANT_PT_HISTORY_EMPTY
             // a change that was undone leaves its entry.json with no folders: that is not a set to go back to
-            {bool any=false;for(auto& folder:v.get("folders").items())if(fs::is_directory(it->path()/std::to_string(uint32_t(v.get("account").integer()))/folder.string(),ec))any=true;
+            {bool any=false;for(auto& folder:v.get("folders").items())if(fs::is_directory(it->path()/accountOf(v).folder()/folder.string(),ec))any=true;
              if(!any)continue;}
 #endif
             e.reason=v.get("reason").string();e.time=v.get("time").integer();
-            e.account=uint32_t(v.get("account").integer());e.fingerprintBefore=v.get("fingerprint_before").string();
+            e.account=accountOf(v);e.fingerprintBefore=v.get("fingerprint_before").string();
             e.folders=int(v.get("folders").items().size());e.disposable=v.get("disposable").boolean();
             out.push_back(e);
         } catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading a history entry",e);}
@@ -743,10 +776,10 @@ void Store::prune(const std::string& id) {
     }
 }
 
-bool Store::stillHostCopy(const std::string& id,uint32_t account) const {
+bool Store::stillHostCopy(const std::string& id,const saves::Account& account) const {
     auto* p=find(id);
-    if(!p||!account||p->hostFingerprint.empty()||p->takenAccount!=account)return false;
-    auto folders=checkpointFolders(setFolder(id)/std::to_string(account));
+    if(!p||!account.known()||p->hostFingerprint.empty()||!takenBy(*p,account))return false;
+    auto folders=checkpointFolders(setFolder(id)/account.folder());
     if(folders.size()!=1||folders[0].filename()!=saves::InstallFolder)return false;
 #ifndef MUTANT_PT_HOSTCOPY_PLAYED
     try {return saves::crc32(readFile(folders[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception&) {return false;}
@@ -754,7 +787,7 @@ bool Store::stillHostCopy(const std::string& id,uint32_t account) const {
     return true;   // the mutant: a save the player has played on and saved over still counts as the host's
 #endif
 }
-std::string Store::hostGeneration(const std::string& id,uint32_t account) const {
+std::string Store::hostGeneration(const std::string& id,const saves::Account& account) const {
 #ifndef MUTANT_PT_GENERATION_PLAYED
     if(!stillHostCopy(id,account))return {};
 #else
@@ -762,16 +795,16 @@ std::string Store::hostGeneration(const std::string& id,uint32_t account) const 
 #endif
     auto* p=find(id);return p?p->hostFingerprint:std::string();
 }
-TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std::string& hostFile) {
+TakeResult Store::takeHostSave(const std::string& id,const saves::Account& account,const std::string& hostFile) {
     requireChange();
     auto* p=find(id);if(!p)fail("No such playthrough.");
-    if(!account)fail("Your Steam account is not known yet. Start Steam, or play solo once, then join again.");
+    if(!account.known())fail(account.store==saves::Store::Steam?"Your Steam account is not known yet. Start Steam, or play solo once, then join again.":saves::unknownWhy(account.store));
     // the 16 MB bound is saves::inspect's (MaxSave), checked next; saves_test covers it
 #ifndef MUTANT_PT_TAKE_VALIDATE
     try {if(!saves::inspect(hostFile).checkpoint)fail("The host sent a profile, not a save, and it was not used.");}
     catch(const std::exception&) {fail("The host's file is not a Death Stranding save and was not used.");}
 #endif
-    auto user=saves::userForAccount(account);
+    auto user=saves::userFor(account);
 #ifndef MUTANT_PT_TAKE_RESIGN
     auto mine=saves::resign(hostFile,user);
     try {if(saves::inspect(mine).user!=user)fail("The save could not be signed for your account.");}
@@ -782,13 +815,13 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     auto fp=fingerprint(hostFile);
     bool isActive=id==activeId;
     if(isActive&&running())fail("Close the game before taking the host's save.");
-    auto set=setFolder(id),acct=set/std::to_string(account);
+    auto set=setFolder(id),acct=set/account.folder();
     checkLinks(set);
     // Already in place and not played on since: nothing to do.
     {
         auto folders=checkpointFolders(acct);std::error_code ec;
 #ifndef MUTANT_PT_TAKE_IDEMPOTENT
-        if(p->hostFingerprint==fp&&p->takenAccount==account&&folders.size()==1&&saves::saveFolder(folders[0].filename().string())&&
+        if(p->hostFingerprint==fp&&takenBy(*p,account)&&folders.size()==1&&saves::saveFolder(folders[0].filename().string())&&
            folders[0].filename()==saves::InstallFolder&&fs::is_regular_file(folders[0]/"checkpoint.dat",ec)&&readFile(folders[0]/"checkpoint.dat")==mine) {
             TakeResult r;r.outcome=TakeResult::Unchanged;return r;
         }
@@ -797,7 +830,7 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     // The new file is written whole, next to nothing that exists, before anything moves.
     auto staging=root()/id/"staging";
     if(present(staging))fs->removeAll(staging);
-    auto staged=staging/std::to_string(account)/saves::InstallFolder;
+    auto staged=staging/account.folder()/saves::InstallFolder;
     fs->write(staged/"checkpoint.dat",mine);
 #ifndef MUTANT_PT_TAKE_READBACK
     if(readFile(staged/"checkpoint.dat")!=mine)fail("The host's save could not be checked after writing. Your present saves were kept.");
@@ -808,17 +841,17 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     if(!old.empty()) {
         auto name=historyName(id,j.time);auto entry=root()/id/"history"/name;
         bool disposable=false;
-        if(old.size()==1&&p->takenAccount==account&&!p->hostFingerprint.empty()&&old[0].filename()==saves::InstallFolder) {
+        if(old.size()==1&&takenBy(*p,account)&&!p->hostFingerprint.empty()&&old[0].filename()==saves::InstallFolder) {
             try {disposable=saves::crc32(readFile(old[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading a save to compare",e);}
         }
         json::Value m=json::Value::object(),names=json::Value::array();
         for(auto& f:old)names.push(f.filename().string());
-        m.set("format",1);m.set("time",j.time);m.set("account",int64_t(account));m.set("reason","before-host-save");
-        m.set("fingerprint_before",p->hostFingerprint);m.set("taken_account_before",int64_t(p->takenAccount));m.set("taken_crc_before",int64_t(p->takenCrc));
+        m.set("format",1);m.set("time",j.time);setAccount(m,account);m.set("reason","before-host-save");
+        m.set("fingerprint_before",p->hostFingerprint);m.set("taken_account_before",int64_t(p->takenAccount));m.set("taken_epic_before",p->takenEpic);m.set("taken_crc_before",int64_t(p->takenCrc));
         m.set("host_fingerprint",fp);m.set("disposable",disposable);m.set("folders",names);
 #ifndef MUTANT_PT_TAKE_HISTORY
         fs->write(entry/"entry.json",m.dump());
-        for(auto& f:old)j.steps.push_back({rel(f),rel(entry/std::to_string(account)/f.filename())});
+        for(auto& f:old)j.steps.push_back({rel(f),rel(entry/account.folder()/f.filename())});
 #else
         for(auto& f:old)fs->removeAll(f);   // (mutant) the old set is simply gone
 #endif
@@ -826,7 +859,7 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     }
     j.steps.push_back({rel(staged),rel(acct/saves::InstallFolder)});
     json::Value pt=json::Value::object();
-    pt.set("host_fingerprint",fp);pt.set("taken_account",int64_t(account));pt.set("taken_crc",int64_t(saves::crc32(mine)));
+    pt.set("host_fingerprint",fp);setTaken(pt,account);pt.set("taken_crc",int64_t(saves::crc32(mine)));
     j.patch.set(id,pt);
     run(j,true);
     {std::error_code ec;fs::remove_all(staging,ec);}   // only the empty folders of ours are left
@@ -834,19 +867,19 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     if(auto* q=find(id)){refreshIn(*q);try {writeIndex();} catch(const std::exception& e) {launcher::logSwallow("playthroughs: saving the index after a refresh",e);}}
     return r;
 }
-bool Store::undo(const std::string& id,uint32_t account) {
+bool Store::undo(const std::string& id,const saves::Account& account) {
     requireChange();
     auto* p=find(id);if(!p)fail("No such playthrough.");
     if(id==activeId&&running())fail("Close the game before undoing.");
     std::optional<HistoryEntry> entry;
     for(auto& e:history(id))if(e.account==account&&e.reason=="before-host-save"){entry=e;break;}
     if(!entry)return false;
-    auto set=setFolder(id),acct=set/std::to_string(account);
+    auto set=setFolder(id),acct=set/account.folder();
     checkLinks(set);
     auto dir=root()/id/"history"/entry->name;
     json::Value before;
     try {before=json::Parser::parse(readFile(dir/"entry.json"));} catch(const std::exception&) {fail("The history entry cannot be read.");}
-    auto restore=checkpointFolders(dir/std::to_string(account));
+    auto restore=checkpointFolders(dir/account.folder());
     if(restore.empty())fail("The history entry has no saves in it.");
     for(auto& f:restore)if(reparse(f)||linkedFile(f/"checkpoint.dat"))fail("Refusing linked save folders.");
     Journal j;j.op="undo";j.time=now();
@@ -854,16 +887,16 @@ bool Store::undo(const std::string& id,uint32_t account) {
     if(!now_.empty()) {
         auto name=historyName(id,std::max(j.time,entry->time+1));auto h2=root()/id/"history"/name;
         bool disposable=false;
-        if(now_.size()==1&&p->takenAccount==account&&!p->hostFingerprint.empty()&&now_[0].filename()==saves::InstallFolder) {
+        if(now_.size()==1&&takenBy(*p,account)&&!p->hostFingerprint.empty()&&now_[0].filename()==saves::InstallFolder) {
             try {disposable=saves::crc32(readFile(now_[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading a save to compare",e);}
         }
         json::Value m=json::Value::object(),names=json::Value::array();
         for(auto& f:now_)names.push(f.filename().string());
-        m.set("format",1);m.set("time",j.time);m.set("account",int64_t(account));m.set("reason","undone");
+        m.set("format",1);m.set("time",j.time);setAccount(m,account);m.set("reason","undone");
         m.set("fingerprint_before",p->hostFingerprint);m.set("disposable",disposable);m.set("folders",names);
         fs->write(h2/"entry.json",m.dump());
 #ifndef MUTANT_PT_UNDO_LOSS
-        for(auto& f:now_)j.steps.push_back({rel(f),rel(h2/std::to_string(account)/f.filename())});
+        for(auto& f:now_)j.steps.push_back({rel(f),rel(h2/account.folder()/f.filename())});
 #else
         for(auto& f:now_)fs->removeAll(f);
 #endif
@@ -872,7 +905,7 @@ bool Store::undo(const std::string& id,uint32_t account) {
     j.steps.push_back({rel(dir/"entry.json"),rel(dir/"undone.json")});
     json::Value pt=json::Value::object();
     pt.set("host_fingerprint",before.get("fingerprint_before").string());
-    pt.set("taken_account",before.get("taken_account_before").integer());pt.set("taken_crc",before.get("taken_crc_before").integer());
+    pt.set("taken_account",before.get("taken_account_before").integer());pt.set("taken_epic",before.get("taken_epic_before").string());pt.set("taken_crc",before.get("taken_crc_before").integer());
     j.patch.set(id,pt);
 #ifdef MUTANT_PT_UNDO_NOOP
     return true;
