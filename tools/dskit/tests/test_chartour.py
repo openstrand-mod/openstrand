@@ -27,7 +27,7 @@ CHARACTER spawned {k} for player 202 in 300 ms
 CHARACTER validation {k} for player 202: refused (joint count differs; joints 61, layout 11223344, names differ)
 CHARACTER census {k} for player 202: MsgModifyAnimatedPose handlers 0, physics instances 3, collision flag 1
 CHARACTER removed {k} for player 202: joint count differs
-CHARACTER refused {k} for player 202: joint count differs; not tried again this session; the player stays Sam
+CHARACTER refused {k} for player 202: joint count differs; not tried again in this world; the player stays Sam
 """
 LOAD_FAILED = """CHARACTER begun {k} for player 202 (p)
 CHARACTER removed {k} for player 202: the load timed out
@@ -121,7 +121,7 @@ class TourRuns(unittest.TestCase):
         a, b = t.records[0], t.records[1]
         self.assertEqual((a['spawned_ms'], a['joints'], a['layout_same'], a['handlers'], a['physics'], a['memory_delta_mb'], a['latch_ratio'],
                           a['poses_written'], a['poses_refused']), (242, 77, True, 2, 0, 14.8, 0.975166, 469, 0))
-        self.assertEqual((b['layout_same'], b['validation'], b['refused']), (False, 'refused', 'joint count differs; not tried again this session; the player stays Sam'))
+        self.assertEqual((b['layout_same'], b['validation'], b['refused']), (False, 'refused', 'joint count differs; not tried again in this world; the player stays Sam'))
         self.assertIsNone(t.records[2]['validation'])
         self.assertFalse(t.crashed)
 
@@ -176,6 +176,37 @@ class TourRuns(unittest.TestCase):
         fake = Fake({'a': OK, 'b': BAD_VALIDATION}); t = tour(fake, 'ab', self.tmp, shots=True)
         self.assertEqual([w for s, w in fake.calls if w[0] == 'shot'], [('shot', 'chartour-a')])
         self.assertEqual(t.records[0]['shot'], 'chartour-a')
+
+    def test_front_close_ups_put_slot_1_before_the_camera_first_and_only_for_good_bodies(self):
+        fake = Fake({'a': OK, 'b': BAD_VALIDATION}); placed = []
+        def front():
+            placed.append(len(fake.calls)); return '1 2 3 heading 4'
+        t = tour(fake, 'ab', self.tmp, shots=False, front=front)
+        self.assertEqual([w for s, w in fake.calls if w[0] == 'shot'], [('shot', 'chartour-a-front')])   # --front alone takes pictures
+        self.assertEqual(len(placed), 1)
+        self.assertEqual(fake.calls[placed[0]], (0, ('shot', 'chartour-a-front')))   # placed, then the picture
+        self.assertEqual((t.records[0]['placed'], t.records[1]['placed']), ('1 2 3 heading 4', None))
+
+    def test_a_failed_placement_is_recorded_and_the_picture_still_taken(self):
+        fake = Fake({'a': OK})
+        def front(): raise ValueError('camera not unique')
+        t = tour(fake, 'a', self.tmp, front=front)
+        self.assertEqual(t.records[0]['placed'], 'not placed: camera not unique'); self.assertEqual(t.records[0]['shot'], 'chartour-a-front')
+
+
+class FrontSpot(unittest.TestCase):
+    """Where slot 1 stands for a close-up: along the camera's view on the ground, facing back at the camera."""
+    def test_straight_ahead_and_facing_the_camera(self):
+        # A camera at (10, 20, 5) looking along +y (view row (0, 1, 0)), right row +x.
+        x, y, z, h = chartour.front_spot((10, 20, 5), [(1, 0, 0), (0, 1, 0), (0, 0, 1)], 3.0, 4)
+        self.assertAlmostEqual(x, 10); self.assertAlmostEqual(y, 24); self.assertEqual(z, 3.0); self.assertAlmostEqual(h, 270)
+
+    def test_a_tilted_view_is_flattened_and_the_side_moves_along_the_right_row(self):
+        x, y, z, h = chartour.front_spot((0, 0, 2), [(0, -1, 0), (0.6, 0, -0.8), (0.8, 0, 0.6)], 0.0, 5, 1)
+        self.assertAlmostEqual(x, 5); self.assertAlmostEqual(y, -1); self.assertAlmostEqual(h, 180)
+
+    def test_a_view_straight_down_is_refused(self):
+        with self.assertRaises(ValueError): chartour.front_spot((0, 0, 0), [(1, 0, 0), (0, 0, -1), (0, 1, 0)], 0, 4)
 
 
 class Cli(unittest.TestCase):

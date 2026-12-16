@@ -1698,8 +1698,9 @@ struct Runtime final {
     // other player's body (others.h). On with config partner_tag; `puppet.ride` "tag on" / "tag off" test it. The
     // names are the nicknames the players sent. One Tags set holds them all: key 0 is the partner, a player id another
     // player; all use the one native api, record by record, exactly as the partner's label always did.
-    // At most LabelsAtOnce records are registered at once (the partner, then the others nearest this porter): the game
-    // presents three names, and its record list has only been seen with one record of the mod's. `puppet.ride`
+    // At most LabelsAtOnce (3) records are registered at once: the partner, then the players' bodies nearest this porter,
+    // then body-less labels (cases on the ground): the game's HUD presents the three nearest records of all, so a case near
+    // a player would otherwise take his name's place. `puppet.ride`
     // "tag all" lifts the limit (a label for every shown body; not run live), "tag near" puts it back.
     std::unique_ptr<mod::nametag::Tags> nameTags;bool tagTried=false,tagTest=false;Background<mod::nametag::Api> tagJob;uint64_t tagPorter=0;
     size_t tagLimit=mod::nametag::LabelsAtOnce;

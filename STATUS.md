@@ -106,6 +106,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="partner-skeleton"></a>Shown players in their own whole pose (`partner_skeleton`; every joint) | Both | In development | — | — |
 | <a id="character-looks"></a>Looks on character bodies: suit colour, hood, covered head, skeleton, name tag (`character_looks`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#character-looks) |
+| <a id="names-over-bodies"></a>Names over other players' bodies and character bodies, three at once, players before cases (`partner_tag`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#names-over-character-bodies) |
 | <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#held-item-replication) |
 | <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#gear-looks-and-bb-pod-lighting) |
 | <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |
