@@ -438,6 +438,17 @@ std::string redact(const std::string& in) {
     std::string out;out.reserve(in.size());
     for(size_t i=0;i<in.size();) {
         [[maybe_unused]] unsigned parts[4];
+#ifndef MUTANT_DIAG_EPIC_ACCOUNT
+        // The Epic copy's account: 32 hex digits, the folder under DeathStrandingDC and the id after epic_ in a save.
+        {   bool hit=false;
+            for(const char* lead:{"deathstrandingdc\\","deathstrandingdc/","epic_"}) {
+                size_t n=std::char_traits<char>::length(lead);if(!startsNoCase(in,i,lead))continue;
+                size_t d=i+n;while(d<in.size()&&std::isxdigit(static_cast<unsigned char>(in[d])))++d;
+                if(d-(i+n)==32){out.append(in,i,n);out+="<epic-account>";i=d;hit=true;break;}
+            }
+            if(hit)continue;
+        }
+#endif
 #ifndef MUTANT_DIAG_STEAM_ACCOUNT
         // Steam accounts: the 32-bit number that names save and userdata folders ("account N" in the mod's log too),
         // steam_<64-bit id> inside saves, and 64-bit ids (7656119...). Each one finds a player's Steam profile.

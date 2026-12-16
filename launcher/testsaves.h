@@ -13,6 +13,7 @@
 //    "size":123}]}]}
 //
 // The first file of a set is the checkpoint Continue should load: it is written last.
+#include "saves.h"
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -57,9 +58,10 @@ std::optional<std::filesystem::path> find(const std::filesystem::path& launcherF
 // "0.1.0-alpha.10" after "0.1.0-alpha.9": digit runs compare as numbers.
 bool versionBefore(const std::string& a,const std::string& b);
 
-// The co-op account folder test saves go into: <data>\redirect-data\local\KojimaProductions\DeathStrandingDC\<account>.
+// The co-op account folder test saves go into: <data>\redirect-data\local\KojimaProductions\DeathStrandingDC\<account>, for the Epic copy
+// ...\redirect-data\locallow\...\<Epic account id>.
 // Never the ordinary saves under %LOCALAPPDATA%\KojimaProductions (`local` is that folder's parent, only for the check).
-std::filesystem::path coopAccount(const std::filesystem::path& data,const std::filesystem::path& local,uint32_t accountId);
+std::filesystem::path coopAccount(const std::filesystem::path& data,const std::filesystem::path& local,const saves::Account& accountId);
 
 // One set, installed: its checkpoints re-signed for `accountId` replace the co-op saves of `account`, which move to
 // `aside` first (never deleted). Every file is read and checked before anything changes. Returns the saves moved.
@@ -67,7 +69,7 @@ std::filesystem::path coopAccount(const std::filesystem::path& data,const std::f
 // The two SHA-256s, the hex XOR of the last bytes, the file's size (re-signing between steam_<64-bit id>s keeps it).
 struct Damage {const char* damaged;const char* repaired;const char* mask;uint64_t size;};
 extern const std::vector<Damage> KnownDamage;                                // testsaves_repairs.inc
-int use(const Pack&,const Set&,const std::filesystem::path& account,uint32_t accountId,const std::filesystem::path& aside,
+int use(const Pack&,const Set&,const std::filesystem::path& account,const saves::Account& accountId,const std::filesystem::path& aside,
         const std::vector<Damage>& known=KnownDamage);
 
 // The command line (and the window's) steps: exit codes 0 done, 1 failed, 3 pack missing or damaged, 4 the game is
@@ -75,7 +77,7 @@ int use(const Pack&,const Set&,const std::filesystem::path& account,uint32_t acc
 inline constexpr int ExitOk=0,ExitFailed=1,ExitPack=3,ExitRunning=4;
 struct Outcome {int code=ExitFailed;std::string message;std::filesystem::path aside;int moved=0;};
 Outcome useCommand(const std::optional<std::filesystem::path>& pack,const std::string& id,const std::filesystem::path& data,
-                   const std::filesystem::path& local,uint32_t accountId,bool allowed,long long now);
+                   const std::filesystem::path& local,const saves::Account& accountId,bool allowed,long long now);
 Outcome listCommand(const std::optional<std::filesystem::path>& pack);   // message: "id<TAB>title" lines
 
 // ---- checkpoints the re-sign damaged before 2026-11-24 ----

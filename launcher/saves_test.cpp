@@ -66,6 +66,33 @@ int main(int argc,char** argv) {
         std::mt19937 r(7);
         for(int k=0;k<20000;++k){std::string junk(r()%64,'\0');for(auto& c:junk)c=char(r());if(r()%4==0)junk=A.substr(0,r()%A.size())+junk;try{inspect(junk);resign(junk,userB);}catch(const std::exception&){}}
     }
+    {   // accounts of the two stores (docs/design/epic.md)
+        const std::string id="0123456789abcdef0123456789abcdef";
+        require_exit_msg(validEpicId(id)&&validEpicId("0123456789ABCDEF0123456789abcdef"),"an Epic id is 32 hex digits");
+        for(auto bad:{"","0123456789abcdef0123456789abcde","0123456789abcdef0123456789abcdef0","0123456789abcdef0123456789abcdeg","0123456789abcdef0123456789abcde-","123"})
+            require_exit_msg(!validEpicId(bad)&&!epicAccount(bad),"anything else is not an Epic id");
+        require_exit_msg(epicAccount("0123456789ABCDEF0123456789ABCDEF")->epic=="0123456789abcdef0123456789abcdef","an Epic id is kept lower case");
+        auto e=*epicAccount(id);Account s(39734272);
+        require_exit_msg(std::string(e.root())=="locallow","the Epic copy's saves are under LocalLow");
+        require_exit_msg(std::string(s.root())=="local"&&s.folder()=="39734272"&&e.folder()==id,"the Steam copy's stay under Local, by number");
+        require_exit_msg(userFor(e)=="epic_"+id&&e.user()==userFor(e),"the Epic save user");
+        require_exit_msg(userFor(s)==userB&&userFor(Account(1))==userA,"the Steam save user is unchanged");
+        require_exit_msg(coopRoot(e,"/d")==fs::path("/d")/"redirect-data"/"locallow"&&coopRoot(s,"/d")==fs::path("/d")/"redirect-data"/"local","the co-op tree by store");
+        require_exit_msg(profileRoot(s,"/u/AppData/Local")==fs::path("/u/AppData/Local")&&profileRoot(e,"/u/AppData/Local")==fs::path("/u/AppData/LocalLow"),"the real profile by store");
+        require_exit_msg(!Account().known()&&!Account::unknownEpic().known()&&e.known()&&s.known()&&e!=s&&Account(5)==Account(5),"accounts and unknown ones");
+        require_exit_msg(unknownWhy(Store::Epic).find("Steam")==std::string::npos&&unknownWhy(Store::Steam).find("Start Steam")!=std::string::npos,"an unknown account is told in the store's words");
+        auto game=root/"epicfolders"/"kojimaproductions"/"deathstrandingdc";
+        const std::string older="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",newer="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        fs::create_directories(game/older);fs::create_directories(game/newer);fs::create_directories(game/"_coop_probe");fs::create_directories(game/"123");
+        testsup::write_file(game/"cccccccccccccccccccccccccccccccc","a file, not a folder");
+        fs::last_write_time(game/older,fs::file_time_type::clock::now()-std::chrono::hours(5));
+        fs::last_write_time(game/newer,fs::file_time_type::clock::now()-std::chrono::hours(1));
+        fs::last_write_time(game/"_coop_probe",fs::file_time_type::clock::now());
+        require_exit_msg(epicAccounts(game)==std::vector<std::string>{newer,older},"the Epic folders, newest first, ignore every other name");
+        auto pick=newestEpicAccount({root/"nothing-here",game});
+        require_exit_msg(pick&&pick->epic==newer&&pick->store==Store::Epic,"the newest Epic folder is the account, skipping folders that are not there");
+        require_exit_msg(!newestEpicAccount({root/"nothing-here"})&&!newestEpicAccount({}),"no Epic folder, no account");
+    }
     {   // folders: newest
         auto game=root/"local"/"kojimaproductions"/"deathstrandingdc";auto account=game/"123";
         testsup::write_file(account/"autosave1"/"checkpoint.dat",A);testsup::write_file(account/"manualsave2"/"checkpoint.dat",big(100,2));

@@ -1400,7 +1400,7 @@ The lobby offers the host's newest co-op checkpoint; the guest's Ready fetches i
 <a id="the-ordinary-saves-copied-into-co-op"></a>
 ### The ordinary saves copied into co-op (launcher, 2026-11-14)
 
-Saves, "Copy my Steam saves into co-op": checkpoints (and settings, when co-op has none) are copied, read only; co-op saves already there move to a backups folder. Game-free tests only.
+Saves, "Copy my saves into co-op": checkpoints (and settings, when co-op has none) are copied, read only; co-op saves already there move to a backups folder. Game-free tests only.
 
 <a id="setup-from-the-launcher"></a>
 ### Setup from the launcher (2026-11-14)

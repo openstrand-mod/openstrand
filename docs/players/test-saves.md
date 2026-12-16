@@ -24,7 +24,7 @@ that folder manually if you want to remove them.
 To continue from your existing story progress instead of starting a new co-op save:
 
 1. Close the game.
-2. In the launcher, open **Saves** and choose **Copy my Steam saves into co-op**.
+2. In the launcher, open **Saves** and choose **Copy my saves into co-op**.
 
 The launcher reads your ordinary checkpoints without modifying them and copies them into your co-op folder. The game's
 settings and key bindings are copied too if your co-op folder does not already have them. Any previous co-op saves move

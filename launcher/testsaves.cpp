@@ -227,9 +227,9 @@ bool linked(const fs::path& p) {
     std::error_code ec;auto s=fs::symlink_status(p,ec);
     return fs::is_symlink(s)||(fs::is_regular_file(s)&&fs::hard_link_count(p,ec)!=1);
 }
-int installSet(const fs::path& account,uint32_t accountId,const std::vector<std::pair<std::string,std::string>>& files,const fs::path& aside,
+int installSet(const fs::path& account,const saves::Account& accountId,const std::vector<std::pair<std::string,std::string>>& files,const fs::path& aside,
                const std::vector<Damage>& known) {
-    if(!accountId)throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
+    if(!accountId.known())throw std::runtime_error(saves::unknownWhy(accountId.store));
     std::vector<std::pair<std::string,std::string>> mine;   // everything re-signed first: nothing changes when one is bad
     for(auto& f:files) {
         if(!saves::saveFolder(f.first))throw std::runtime_error("A test save names a folder that is not a save folder.");
@@ -238,7 +238,7 @@ int installSet(const fs::path& account,uint32_t accountId,const std::vector<std:
 #ifdef MUTANT_TESTSAVES_RESIGN
         mine.emplace_back(lower(f.first),f.second);
 #else
-        mine.emplace_back(lower(f.first),saves::resign(f.second,saves::userForAccount(accountId)));
+        mine.emplace_back(lower(f.first),saves::resign(f.second,saves::userFor(accountId)));
 #endif
 #ifndef MUTANT_REPAIR_INSTALL
         if(auto fixed=repaired(mine.back().second,known))mine.back().second=*fixed;   // a pack from before 2026-11-24
@@ -300,15 +300,17 @@ std::optional<fs::path> find(const fs::path& launcherFolder) {
     return best;
 }
 
-fs::path coopAccount(const fs::path& data,const fs::path& local,uint32_t accountId) {
+fs::path coopAccount(const fs::path& data,const fs::path& local,const saves::Account& accountId) {
 #ifdef MUTANT_TESTSAVES_ORDINARY
-    (void)data;return saves::gameFolder(local)/std::to_string(accountId);
+    (void)data;return saves::gameFolder(saves::profileRoot(accountId,local))/accountId.folder();
+#elif defined(MUTANT_TESTSAVES_EPIC_TREE)
+    (void)local;return saves::gameFolder(data/"redirect-data"/"local")/accountId.folder();
 #else
-    (void)local;return saves::gameFolder(data/"redirect-data"/"local")/std::to_string(accountId);
+    (void)local;return saves::gameFolder(saves::coopRoot(accountId,data))/accountId.folder();
 #endif
 }
 
-int use(const Pack& pack,const Set& set,const fs::path& account,uint32_t accountId,const fs::path& aside,const std::vector<Damage>& known) {
+int use(const Pack& pack,const Set& set,const fs::path& account,const saves::Account& accountId,const fs::path& aside,const std::vector<Damage>& known) {
     std::vector<std::pair<std::string,std::string>> files;   // the first one listed (Continue's) is written last
     for(size_t i=1;i<=set.files.size();++i) {
         auto& f=set.files[i%set.files.size()];
@@ -364,7 +366,7 @@ Outcome listCommand(const std::optional<fs::path>& where) {
     catch(const std::exception& e){o.code=ExitFailed;o.message=e.what();}
     return o;
 }
-Outcome useCommand(const std::optional<fs::path>& where,const std::string& id,const fs::path& data,const fs::path& local,uint32_t accountId,bool allowed,long long now) {
+Outcome useCommand(const std::optional<fs::path>& where,const std::string& id,const fs::path& data,const fs::path& local,const saves::Account& accountId,bool allowed,long long now) {
     Outcome o;
     try {
         if(!where){o.code=ExitPack;o.message="No test save pack found. Get it from the release page ("+std::string(ReleasePage)+") and put the zip beside the launcher.";return o;}
@@ -375,7 +377,7 @@ Outcome useCommand(const std::optional<fs::path>& where,const std::string& id,co
 #else
         (void)allowed;
 #endif
-        if(!accountId){o.message="Your Steam account is not known yet. Start Steam, then try again.";return o;}
+        if(!accountId.known()){o.message=saves::unknownWhy(accountId.store);return o;}
         auto base=data/"backups"/("before-test-save-"+std::to_string(now));o.aside=base;std::error_code ec;
         for(int n=2;fs::exists(o.aside,ec);++n){o.aside=base;o.aside+="-"+std::to_string(n);}
         o.moved=use(pack,*set,coopAccount(data,local,accountId),accountId,o.aside);

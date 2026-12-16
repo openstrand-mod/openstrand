@@ -116,13 +116,12 @@ differs between the builds; those features report "has no place in this game bui
 |---|---|
 | Achievements guard (Steam stats) | Off: "no Steam stats in this build"; the game's own Epic achievements run as without the mod. |
 | Login ticket guard | Off with its reason; it guards a Steam call that the Epic build does not make. |
-| Saves folder and save user | The Epic copy's folder and `epic_<id>` user; see open items. |
+| Saves folder and save user | The launcher's account is a store-aware `Account` (`launcher/saves.h`): the Epic copy's folder is `redirect-data\locallow\...\<id>` (real profile: LocalLow) and the save user is `epic_<id>`, seen in the Epic copy's profile. The id is the newest 32-hex folder the game made under DeathStrandingDC (co-op tree first, then the real LocalLow); no Epic launcher file is read. Copying saves, test saves, playthroughs, shared story saves and backups use it. |
 | Steam account in the launcher | Not needed to start or join; the features that read Steam's account say so. |
 
 ## Open items
 
-- The Epic account in the launcher (save folder, shared story saves, test saves, playthroughs): the launcher's
-  account is Steam's 32-bit number today.
+- The Epic account in the launcher is done game-free (see the saves row above). Not yet seen live: a join with shared story saves on the Epic copy. A no-key server cannot know an Epic player (no Steam id); the message says so and keys servers (the default) work. The mod's `look_player` stays Steam-only (0 for Epic).
 - Addresses still unmapped in functions whose code differs between the builds: listed by `--check`.
 - The Epic Online Services overlay is a module outside the game folder; the proxy's module policy refuses it (seen
   live; the overlay only).

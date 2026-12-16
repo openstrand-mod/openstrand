@@ -21,9 +21,11 @@ struct Target {
     std::string name;   // the player's name in the launcher: the server shows it, never the Steam name
     bool playJobs=false;      // a queued job needs a run-only token
     bool publishJobs=false;   // explicitly allow the game to publish jobs for this player
+    bool epic=false;          // the game is the Epic Games Store copy: it has no Steam account (the launcher sets this)
 };
 std::string account(const Session&,uint32_t steamAccount);
 Target target(const Session&,uint32_t steamAccount);
+std::string noAccount(const Target&,bool sentence=true);   // why `account` is empty, in player words (store aware)
 // The server's policy as it shows it: every setting with its value, the preset's value and one line in words.
 struct Setting { std::string key,value,preset,text; };
 struct Policy {

@@ -93,7 +93,7 @@ struct Joined {
 // Carries the plan out with the store: finds or makes the server's playthrough, switches to it and takes the host's save
 // (`fetch` downloads it first, so a failed or cancelled download changes nothing). Every failure is a plain sentence in
 // `status` and `start` false; a switch that went wrong is put back. Never starts when the store cannot be used.
-struct JoinTarget {std::string serverId,serverName,hash;uint32_t account=0;};
+struct JoinTarget {std::string serverId,serverName,hash;saves::Account account;};
 Joined enactJoin(playthroughs::Store&,const Plan&,Answer,const JoinTarget&,Spoof,
                  const std::function<bool(std::string& bytes,std::string& why)>& fetch);
 

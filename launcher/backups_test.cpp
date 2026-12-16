@@ -24,6 +24,7 @@ static void backupFolder(const fs::path& base, const std::string& name, uint64_t
 static const auto fill = [](const fs::path& partial) { testsup::write_file(partial / "local" / "save", "x"); };
 
 int main() {
+    check_msg(saveTreeName("local") && saveTreeName("locallow") && saveTreeName("profile") && !saveTreeName("temp"), "the save trees of a backup include the Epic copy's locallow");
     // ---- names and the marker ----
     check_msg(stampName("1765000000") && stampName("1765000000-2") && stampName("7") && stampName("1765000000-123"), "a stamp name is digits, and -N for a second backup in a second");
     check_msg(!stampName("") && !stampName("before-import-1") && !stampName("17650000000000") && !stampName("1765000000-") && !stampName("-2") &&

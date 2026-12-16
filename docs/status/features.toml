@@ -2603,7 +2603,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op"
 next = "live-test"
 task = "Copy a player's ordinary Steam saves into co-op from the launcher and load the copied checkpoint in the game (game-free tests only so far)."
-test = "Setup: a PC with ordinary Death Stranding saves. Do: in the launcher **Saves**, **Copy my Steam saves into co-op**; then **Play solo** and **Continue** in the game. Expect: the newest ordinary checkpoint loads in co-op; co-op saves that were there before are in the backups folder; the ordinary saves are unchanged."
+test = "Setup: a PC with ordinary Death Stranding saves. Do: in the launcher **Saves**, **Copy my saves into co-op**; then **Play solo** and **Continue** in the game. Expect: the newest ordinary checkpoint loads in co-op; co-op saves that were there before are in the backups folder; the ordinary saves are unchanged."
 needs = "game"
 
 [[feature]]

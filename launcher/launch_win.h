@@ -171,7 +171,7 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     if(ready)ready(s);
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
-    for(auto name:{"local","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
+    for(auto name:{"local","locallow","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
     if(o.direct) {
         for(auto& e:values)if(!SetEnvironmentVariableW(wtext(e.first).c_str(),wtext(e.second).c_str()))throw std::runtime_error("Cannot set the isolated child environment.");
     } else atomicWrite(o.data/"launcher-session.ini",bytes);

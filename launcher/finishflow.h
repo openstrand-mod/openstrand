@@ -45,8 +45,8 @@ Fields recordFields(Record,const storysave::Meta&);
 // The staging folder's download file: one fixed name, every other .part file in the folder removed first.
 std::filesystem::path partFile(const std::filesystem::path& folder);
 // A staged offer from an earlier run, if its save is still there and unchanged (so it is neither fetched nor announced again).
-std::optional<Staged> loadStaged(const std::filesystem::path& folder,uint32_t account);
-Staged stage(const Session&,const storysave::Meta&,const std::string& bytes,uint32_t account,const std::filesystem::path& destination,const std::string& host,playthroughs::Fs* fs=nullptr);
+std::optional<Staged> loadStaged(const std::filesystem::path& folder,const saves::Account& account);
+Staged stage(const Session&,const storysave::Meta&,const std::string& bytes,const saves::Account& account,const std::filesystem::path& destination,const std::string& host,playthroughs::Fs* fs=nullptr);
 
 // ---- One sharing round of the host ----
 // The covered save first (when the mod named one), then always the ordinary newest-save round: a covered upload neither settles
