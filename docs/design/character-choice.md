@@ -428,8 +428,10 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   cases of the porter's own cargo go on the backpack copy (cargo_stack.h, read through `tickCarry`), and the porter's own pieces that have a copy are
   hidden (`chargear::SourceHider`) and shown again the tick the body stops standing in, the camera goes inside the body, or the cargo menu moves them.
   The backpack stays the porter's own when the cases cannot be drawn. Checked live (see VERIFICATION.md): the copies sit on the joints within 12 mm;
-  the game shows the hidden pieces again every tick, so they are hidden again each tick. Open: one picture right after a clothes change showed the
-  backpack copy standing off the back (the joint offsets read 12 mm), and the BB pod was not seen on the self body.
+  the game shows the hidden pieces again every tick, so they are hidden again each tick. The BB pod (and the baby) follow Sam's pod part, so the game hides
+  them under the self view's part mask; their nodes count as worn while the self body stands in (`chargear::podFollowsMask`), and the pod now shows on
+  the self body (6 copies). Hiding again costs about 2 to 11 us a tick (worst tick about 1.3 ms). Open: one picture about three seconds after a
+  clothes change (round 1) showed the pack beside the torso; four later changes did not reproduce it and the cause is unknown.
 ### 3.9 Settings
 
 Player settings go in `mod.json` through the launcher; the server rule is the owner's. Defaults are recommendations; none of

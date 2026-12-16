@@ -247,6 +247,7 @@ int main(){
         const auto noCases=chargear::selfWorn(worn,false);
         CHECK(noCases.size()==2&&noCases[0].helper==gear::helperHash("HLP_Bbp")&&noCases[1].helper==gear::helperHash("HLP_Hcuf"));
         CHECK(chargear::SelfGearKey!=0);
+        CHECK(chargear::podFollowsMask("HLP_Bbp")&&!chargear::podFollowsMask("HLP_Backpack")&&!chargear::podFollowsMask(""));
         // The hider against a table of the porter's pieces: entity -> shown (absent: not worn gear).
         std::map<uint64_t,bool> table={{1,true},{2,true},{3,false},{4,true}};std::set<uint64_t> away;   // away: the cargo menu moved it off the porter
         std::vector<std::pair<uint64_t,bool>> writes;

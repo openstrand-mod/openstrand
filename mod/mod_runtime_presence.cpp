@@ -349,7 +349,8 @@ namespace mod_runtime {
 #else
         auto nodes=mod::gear::snapshot(*sampler,porter);
         // A piece hidden for the self body (charGearSelfHide) is still shown gear: the plan, the set sent and the looks read it so.
-        for(auto& n:nodes)if(charGearHides(*this,n.entity))n.flags|=mod::gear::FlagVisible;
+        const bool masked=charGearSelfOn(*this);
+        for(auto& n:nodes)if(charGearHides(*this,n.entity)||(masked&&mod::chargear::podFollowsMask(n.helper)))n.flags|=mod::gear::FlagVisible;
         return nodes;
 #endif
     }

@@ -108,6 +108,9 @@ constexpr uint64_t SelfGearKey=~uint64_t(0);
 // The set of pieces the self body wears. The backpack is left out when the cases cannot be drawn on its copy (the copy brings none:
 // gear.h's empty carrier, cargo_stack.h draws the cases): the porter's own backpack then stays, with the cargo it carries.
 gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn);
+// While Sam's part mask hides Sam, the game hides the BB pod (and the baby) too: they follow Sam's pod part. They are still worn
+// gear, so the nodes of the pod's helper are marked shown for the plan, the set sent and the copy. True for the helper of the pod.
+bool podFollowsMask(const std::string& helper);
 class SourceHider {
 public:
     // What one of the porter's own pieces reads as: shown, and whether it is still his worn gear (a child of the porter). The cargo

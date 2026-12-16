@@ -175,6 +175,13 @@ std::optional<Mat44> jointModel(const discovery::Sampler& s,uint64_t entity,int 
     return m;
 }
 
+bool podFollowsMask(const std::string& helper){
+#ifdef MUTANT_CHARGEAR_POD_HIDDEN
+    return false;
+#else
+    return helper=="HLP_Bbp";
+#endif
+}
 gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn){
 #ifdef MUTANT_CHARGEAR_SELF_PACK_ALWAYS
     (void)casesDrawn;return worn;
