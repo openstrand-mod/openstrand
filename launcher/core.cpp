@@ -89,6 +89,12 @@ std::string worldAddress(const Session& s){
 #endif
     return "http://"+groupServer(s)+":"+std::to_string(worldPort(s))+pathOf(worldPrefix(s))+who+"/auth/ds";
 }
+std::string keylessAccount(const Session& s){
+    if(s.group==Group::None)return {};
+    // The same names as worldAddress gives the game without a ticket: a /k/NAME is that NAME, otherwise the Steam account's id.
+    if((s.group==Group::Join&&loopback(s.server))||s.epic)return playerIdValid(s.playerId)?"p"+std::to_string(s.playerId):std::string();
+    return s.account?std::to_string(76561197960265728ull+s.account):std::string();
+}
 std::string worldName(const std::string& player){
     // Well-formed UTF-8 without control characters: the same rule as the directory's names (common/utf8.h).
     if(!unicode::validText(player))return {};
@@ -118,6 +124,12 @@ std::vector<std::string> worldArguments(const Session& s,const std::string& data
 #endif
         // The host's key is the owner's: his signed calls are the owner's actions on the running server.
         if(!s.ownerKey.empty())for(auto more:{std::string("--owner"),s.ownerKey})a.push_back(more);
+        // ... and on a server without keys his game is named by the account it signs in as: the owner key never signs a
+        // game in there, so without this no game would lead the group (the title flow, the host's cutscene vote). The server
+        // uses it only while it does not take keys, and it gives no owner rights.
+#ifndef MUTANT_GROUP_HOST_ACCOUNT
+        if(auto host=keylessAccount(s);!host.empty())for(auto more:{std::string("--host-account"),host})a.push_back(more);
+#endif
         return a;
     }
     return {};   // a joiner and a solo game run no server
