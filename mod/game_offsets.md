@@ -14320,6 +14320,12 @@ Character Blocker (the MULE ground projection's). A hit's `+0x00` is a `PhysicsI
 eax,[rcx+0x58]`), the layer its low 7 bits, and its vtable tells the kind (`PhysicsInstance` `0x3bddcc0`,
 `PhysicsCollisionInstance` `0x3bdde88`, the mover proxy `0x3bdc020`). `groundz.h` RayCast casts any ray with a chosen
 layer and reads both; the lab lines `ray` and `spotcheck` (spotcheck.h) use it.
+Live (2026-12-17, a waist-high ray at the rocky slope by the BT area at 668,252): with layers 0x08,
+0x4f and 0x22 the ray stops at 7.75 m on a `PhysicsCollisionInstance` of layer 41 "Player and Bullet blocker no solid
+navi"; with 0x2f and 0x0e it passes that blocker and stops at 11.46 m on layer 1 Static; with 0x09 it stops at 0.35 m on
+the porter's own mover proxy (layer 8). So 0x2f does not see the player blockers, and 0x08 (what spotcheck and the walk
+probes use) and 0x4f agree there. A ray that starts under the terrain does not see it (one-sided): spotcheck's
+underground rule rests on that.
 
 **Higgs fell through the world (live sc4, sh1, 2026-11-25).** At 1146,323 (z 151.1) and 1135,324 (z 150) Higgs fell
 at once (sc4: to z -4149, then a crash); at 1134,301 (z 149.8 and 150) he stood for 45 min (sc3) and 30 s (ch4) with the
