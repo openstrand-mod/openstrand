@@ -920,6 +920,11 @@ ownlook-test: build/ownlook-test
 .PHONY: ownlook-test
 build/structures-test: structures_test.cpp structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) structures_test.cpp structures.cpp discovery.cpp -o $@
+structures-test: build/structures-test
+	./build/structures-test
+	python3 -B mutants.py --sources "structures_test.cpp structures.cpp discovery.cpp" --prefix build/mutant-structures- STRUCTURE_PAIR_RAW && echo KILLED 1 structure table mutant
+.PHONY: structures-test
+test: structures-test
 build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build
 	$(CXX) $(FLAGS) cargo_test.cpp cargo.cpp discovery.cpp -o $@
 .PHONY: cargo-test

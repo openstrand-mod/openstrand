@@ -47,11 +47,18 @@ std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,mod::
         uint64_t q0,q1,q2;std::memcpy(&q0,block,8);std::memcpy(&q1,block+8,8);std::memcpy(&q2,block+16,8);
         // A record starts with two of its class's image pointers (+0, +10 = +0 + 0x10). +8 is usually 0, but a structure
         // whose menu the player opened keeps a pointer there afterwards (live 2026-11-14): requiring 0 lost the record, and
-        // the sync took the structure for dismantled.
-#ifndef MUTANT_STRUCTURE_MENU
-        (void)q1;if(!(q0>=base&&q0<base.address()+imageSize&&q2==q0+0x10))continue;
+        // the sync took the structure for dismantled. The two are 0x10 apart in the pinned build; another build can keep
+        // them elsewhere (the Epic copy's rain shelter: +0x30, live 2026-12-17, so its records were not seen and it was
+        // built again and again), so the pair is compared through the build map.
+#ifndef MUTANT_STRUCTURE_PAIR_RAW
+        const uint64_t v0=q0-base;const bool pair=!mod::image::unmapped(v0)&&q2-base==v0+0x10;
 #else
-        if(!(q0>=base&&q0<base.address()+imageSize&&q1==0&&q2==q0+0x10))continue;
+        const bool pair=q2==q0+0x10;
+#endif
+#ifndef MUTANT_STRUCTURE_MENU
+        (void)q1;if(!(q0>=base&&q0<base.address()+imageSize&&pair))continue;
+#else
+        if(!(q0>=base&&q0<base.address()+imageSize&&q1==0&&pair))continue;
 #endif
         Record r;std::memcpy(&r.id,block+0x18,4);r.type=block[0x1c];r.category=block[0x1d];r.state=block[0x1e];
         std::memcpy(r.at.position.data(),block+0x28,24);std::memcpy(r.at.rotation.data(),block+0x40,36);
