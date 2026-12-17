@@ -143,11 +143,11 @@ crash-record-test: crash_record_test.cpp test_crash_record_windows.py build/cras
 # such names and the start ticket's text (unicode_test.cpp). Host: the portable rules and 6 mutants. Native Windows (WSL
 # interop): the system's case table against CompareStringOrdinal for every unit, the codec against Windows' UTF-8, NTFS,
 # and a real ticket taken by release_redirect_enabled() in a folder named in four scripts; 2 mutant builds must fail it.
-UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h package_win.h ../common/utf8.h
+UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h package_win.h ../mod/build_stamps.h ../common/utf8.h
 unicode-test: $(UNICODE_DEPS) | build
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror unicode_test.cpp path_map.cpp -o build/unicode-test
 	./build/unicode-test
-	@python3 -B ../mod/mutants.py --sources "path_map.cpp unicode_test.cpp" --prefix build/mutant-unicode- UNICODE_FOLD UNICODE_DEVICE UNICODE_SURROGATE UNICODE_LENIENT TICKET_LATIN1 TICKET_ANY_BYTES && echo KILLED 6 unicode mutants
+	@python3 -B ../mod/mutants.py --sources "path_map.cpp unicode_test.cpp" --prefix build/mutant-unicode- UNICODE_FOLD UNICODE_DEVICE UNICODE_SURROGATE UNICODE_LENIENT TICKET_LATIN1 TICKET_ANY_BYTES PACKAGE_ANY_BUILD && echo KILLED 7 unicode mutants
 	$(CXX) $(FLAGS) -Werror -DCOOP_PROXY_AVRT unicode_test.cpp path_map.cpp -o build/unicode-test.exe
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_UNICODE_FOLD unicode_test.cpp path_map.cpp -o build/mutant-unicode-fold.exe
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_TICKET_LATIN1 unicode_test.cpp path_map.cpp -o build/mutant-unicode-ticket-latin1.exe

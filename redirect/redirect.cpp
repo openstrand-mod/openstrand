@@ -1222,7 +1222,9 @@ void install_redirect(void* self,bool releaseSession) {
         auto cfg=policy.instance+L"\\mod\\mod.json";
         HANDLE f=real_cf(cfg.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
         if(f!=INVALID_HANDLE_VALUE){static char bytes[mod::ConfigMax+1];DWORD n=0;bool ok=ReadFile(f,bytes,sizeof bytes,&n,nullptr);CloseHandle(f);
-            if(ok&&n<=mod::ConfigMax)maxMb=mod::parseConfig(std::string(bytes,n)).maxLogMb;}
+            // A config the parser refuses is reported, and refused, by bootstrap_mod with its reason; here it only
+            // leaves the log size at its default (an exception here ended the game without a word: Xbox probe, 2026-12-17).
+            if(ok&&n<=mod::ConfigMax){try{maxMb=mod::parseConfig(std::string(bytes,n)).maxLogMb;}catch(...){}}}
         if(!player_log.Open(diag::DefaultLogsDir(),"proxy",maxMb))OutputDebugStringA("redirect: player diagnostic log unavailable");
     }
     for(auto& e:modules.extra) note(L"MODULE_EXTRA",e,L"admitted by the player's extra-modules.txt for this copy");

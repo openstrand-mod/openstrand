@@ -5,6 +5,7 @@
 #include <cstdint>
 #include "redirect.h"
 #include "../common/utf8.h"
+#include "../mod/build_stamps.h"
 
 // The release proxy is inert without an explicit, short-lived launcher ticket.
 // Explicit environment configuration always selects the existing lab path.
@@ -74,6 +75,17 @@ inline bool valid(const Values& v,const std::wstring& exe,uint64_t now) {
         }
         return true;
     } catch(...) {return false;}
+}
+// A packaged game (the Xbox app's copy, package_win.h) whose executable is not one of the builds the mod runs in (its PE
+// header, mod/build_stamps.h) is left alone even with a valid ticket: the mod would refuse that build and a required mod
+// ends the game, so the player gets the plain game instead (docs/design/xbox.md). Any other executable is decided as
+// before (the mod refuses an unknown build by its hash).
+inline bool unsupported_package(bool packaged,uint32_t stamp,uint32_t imageSize) {
+#ifdef MUTANT_PACKAGE_ANY_BUILD
+    (void)packaged;(void)stamp;(void)imageSize;return false;
+#else
+    return packaged&&!mod::stamps::is(mod::stamps::Steam,stamp,imageSize)&&!mod::stamps::is(mod::stamps::Epic,stamp,imageSize);
+#endif
 }
 inline Mode decide(bool release,bool explicitEnvironment,bool validTicket) {
     if(!release||explicitEnvironment)return Mode::environment;

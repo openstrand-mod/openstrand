@@ -17,10 +17,11 @@ Checks: the Xbox copy's mod names its build (GAME build xbox); its Steam login g
 guard is on; both reach the world; both come online on the relay and each shows the other; both sign in to the shared
 world as two players; pictures of both; the Xbox account's real cloud saves (the package's wgs folder and the Xbox
 GameSave folders) are byte-for-byte as before. Restores s0's mod.json; the Xbox folder is left as it was found.
-DS_XBOX_SOLO=1: the proxy in the Xbox copy alone (no server, no s0, no launcher): the ticket and config written here,
-the package started through the shell. Records the proxy's package lines, refused modules, network and denied paths and
-the mod's last lines; checks the ticket is taken, the package path is read as the install folder, the game still runs,
-and the Xbox saves are unchanged."""
+DS_XBOX_SOLO=1: the Xbox copy alone with the proxy beside it and a valid start ticket (no server, no s0, no launcher,
+which refuses the Xbox copy while no map exists): the ticket and config written here, the package started through the
+shell. While the mod has no map for this build the proxy must stand down: checks the ticket is taken, no proxy log is
+made, the game still runs after DS_XBOX_SOLO_S seconds, and the Xbox saves are unchanged; stops the game and the
+package's launch helper this run started."""
 import glob, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 import kitenv
@@ -106,6 +107,7 @@ def copy_signed(src, to, user):
 XBOX_ACCOUNT = None   # set from the first live start (docs/design/xbox.md "Saves")
 
 mod0 = LAB / 's0/redirect-data/mod/mod.json'; original0 = mod0.read_text()
+t_start = None   # when the shell was asked to start the package (Windows local time)
 xbox_pid = None; started = []; proxy = XBOX / 'avrt.dll'; had_proxy = proxy.exists(); had_ticket = TICKET.exists()
 saves_before = tree_hash(XBOX_SAVES); report['xbox_saves_files'] = saves_before[1]
 try:
@@ -142,7 +144,7 @@ try:
     check('launcher_wrote_ticket', TICKET.exists())
     if not ok: raise SystemExit
     cX.update(auto_continue=True); tmp = modX.with_suffix('.tmp'); tmp.write_text(json.dumps(cX)); tmp.replace(modX)
-    subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
+    t_start = ps('Get-Date -Format o').strip(); subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
     xbox_pid = until(lambda: (xbox_pids() or [None])[0], 120)
     check('xbox_started', bool(xbox_pid))
     if not xbox_pid: raise SystemExit
@@ -173,8 +175,8 @@ except StopIteration:
     # the config and the start ticket written here as the launcher writes them, the mod set to stop at its build check.
     try:
         modX = DATA / 'redirect-data/mod/mod.json'
-        cX = {k: v for k, v in json.loads(original0).items() if k not in ('server', 'session', 'relay', 'relay_key', 'online_server', 'player_id')}
-        cX.update(auto_continue=True, virtual_pad=False); modX.write_text(json.dumps(cX))
+        cX = {k: v for k, v in json.loads(original0).items() if k not in ('server', 'relay', 'relay_key', 'online_server', 'player_id', 'role', 'peer', 'peer_slot')}
+        cX.update(auto_continue=True, virtual_pad=False, session=cX.get('session') or 1); modX.write_text(json.dumps(cX))
         env = isolation('127.0.0.1')
         values = {k: env[k] for k in ('COOP_MODULE_INSTANCE', 'COOP_REDIRECT_INSTANCE', 'COOP_REAL_LOCAL', 'COOP_REAL_ROAMING',
                                        'COOP_REAL_DOCUMENTS', 'COOP_REAL_SAVEDGAMES', 'COOP_NETWORK_PEERS')}
@@ -183,13 +185,16 @@ except StopIteration:
         TICKET.parent.mkdir(parents=True, exist_ok=True)
         TICKET.write_bytes(''.join(f'{k}={v}\n' for k, v in values.items()).encode())
         report['ticket_keys'] = len(values)
-        subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
+        t_start = ps('Get-Date -Format o').strip(); subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
         xbox_pid = until(lambda: (xbox_pids() or [None])[0], 120)
         check('xbox_started', bool(xbox_pid))
         if not xbox_pid: raise SystemExit
         check('ticket_taken', bool(until(lambda: not TICKET.exists(), 60)))
-        check('proxy_on', bool(until(lambda: 'PACKAGE_ALIAS' in proxy_log(), 60)))
         time.sleep(int(os.environ.get('DS_XBOX_SOLO_S', '90')))
+        # No map for this build yet: the proxy must leave the game alone (startup_policy.h unsupported_package), so the
+        # player gets the plain game. Expected: no proxy log, the game running.
+        report['proxy_log'] = bool(glob.glob(str(DATA / 'redirect-data/redirect-*.log')))
+        check('proxy_stood_down', not report['proxy_log'])
         text = proxy_log()
         report['package'] = [l for l in text.splitlines() if 'PACKAGE' in l][:6]
         report['refused_modules'] = sorted({l for l in text.splitlines() if 'MODULE_REFUSE' in l})[:20]
@@ -210,6 +215,8 @@ except SystemExit as e:
     if str(e): report['stopped'] = str(e)
 finally:
     if xbox_pid: ps(f'Stop-Process -Id {xbox_pid} -ErrorAction SilentlyContinue'); report['stop_xbox'] = bool(until(lambda: xbox_pid not in xbox_pids(), 30))
+    if t_start:   # the package's launch helper the shell started for us (it outlives a game that ended early)
+        report['helpers_stopped'] = ps("Get-Process GameLaunchHelper -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\%s_*' -and $_.StartTime -ge [DateTime]::Parse('%s') } | ForEach-Object { Stop-Process -Id $_.Id; $_.Id }" % (FAMILY.split('_')[0], t_start)).split()
     if 0 in started: report['stop_s0'] = ds(0, 'stop')[-100:]
     subprocess.run(['powershell.exe', '-NoProfile', '-Command', "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\xbox-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
     tmp = mod0.with_suffix('.tmp'); tmp.write_text(original0); tmp.replace(mod0)

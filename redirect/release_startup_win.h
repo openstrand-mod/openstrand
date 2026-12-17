@@ -49,6 +49,15 @@ inline bool release_redirect_enabled() {
     if(release_startup::decide(true,false,valid)==release_startup::Mode::passthrough) {
         return release_passthrough();
     }
+    {   // The executable's PE header: a packaged build the mod does not run in plays as the plain game.
+        auto base=reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));uint32_t stamp=0,size=0;
+        if(base){auto pe=base+*reinterpret_cast<const int32_t*>(base+0x3c);stamp=*reinterpret_cast<const uint32_t*>(pe+8);size=*reinterpret_cast<const uint32_t*>(pe+24+56);}
+        if(release_startup::unsupported_package(!package_layout::current().name.empty(),stamp,size)) {
+            DeleteFileW(file.c_str());   // single use, as for a ticket taken
+            const char* line="OpenStrand: off (this game build is not supported: the Xbox app's copy); the plain game runs.\n";
+            OutputDebugStringA(line);return release_passthrough();
+        }
+    }
     // A ticket is single-use. If consumption fails, remain inert rather than apply a partial setup.
     if(!valid||!DeleteFileW(file.c_str())) {
 #ifdef MUTANT_MISSING_CONFIG_CLOSES
