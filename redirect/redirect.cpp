@@ -1119,7 +1119,7 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
 }
 }
 static bool release_session=false;   // a player's release session (a ticket), as install_redirect was told; the nested instance is now allowed in every session
-static std::wstring package_name;   // the packaged game's full name (package_win.h), "" for any other
+std::wstring& package_name=forever<std::wstring>();   // the packaged game's full name (package_win.h), "" for any other
 void flush_redirect_log() {flush_counts();player_game_log.Close(true);player_log.Close(true);}
 void install_redirect(void* self,bool releaseSession) {
     own=(HMODULE)self;game_thread_owner=GetCurrentThreadId();
