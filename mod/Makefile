@@ -27,6 +27,7 @@ HEADERS = ../common/crash_rules.h achievements.h eos_achievements.h authority_ca
 SRC += cargo_snapshot.cpp
 SRC += shotrules.cpp shotaim.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
 HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
+HEADERS += image.h builds.h buildmap_epic.h   # the build map: a change relinks mod.dll (objcache compiles what read them)
 SRC += soundrules.cpp soundsync.cpp mod_runtime_sound.cpp
 HEADERS += soundrules.h soundsync.h runtime_sound.h
 HEADERS += voidoutlost_rules.h cargo_snapshot.h ../common/test_support.h perceive.h perceive_stim.h perceive_hook.h runtime_perceive.h
