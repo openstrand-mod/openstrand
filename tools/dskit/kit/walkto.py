@@ -8,8 +8,8 @@ and checks for stuck (little progress while W is held: it steps back and tries t
 the evidence instead of pushing W). An old mod build without the ray verb walks on the stuck check alone. Then optionally
 turns to face FACE_DEG (game yaw: 0 north (+y), 90 east (+x)).
 Prints one JSON line: at, yaw, distance, gain, result (arrived | stuck | timeout | no_position), probes (ok | unavailable),
-legs, stuck (on a stuck or timeout: the last positions and headings tried; the full evidence
-goes to stderr). WALKTO_BUDGET_S (default 100) bounds the walk. The copy's window is focused once."""
+legs, stuck (on a stuck or timeout: the last positions and headings tried). The whole walk (positions, headings, the
+last probes) always goes to stderr. WALKTO_BUDGET_S (default 100) bounds the walk. The copy's window is focused once."""
 import json, math, os, subprocess, sys, time
 from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
@@ -76,6 +76,6 @@ out = {'at': end and [round(end[0], 2), round(end[1], 2)], 'yaw': end and round(
 if done['result'] in ('stuck', 'timeout'):   # before result: callers keep the tail of this line
     e = done['evidence']
     out['stuck'] = dict(pos=e['positions'][-2:], heads=e['headings'][-3:], n=e['stuck_events'])
-    print(json.dumps(done), file=sys.stderr)
+print(json.dumps(done), file=sys.stderr)   # the whole walk (positions, headings, last probes) for the caller's evidence
 out.update(result=done['result'], probes=done['probes'], legs=done['legs'])
 print(json.dumps(out))

@@ -74,6 +74,13 @@ class Inside(unittest.TestCase):
             expect_mutant_caught(self, self.test_nudged_to_a_place_our_rays_confirm)
 
 
+class OffLine(unittest.TestCase):
+    def test_left_right_and_on(self):
+        self.assertAlmostEqual(ob.off_line((0, 0), (10, 0), (5, 2)), 2.0)
+        self.assertAlmostEqual(ob.off_line((0, 0), (10, 0), (5, -3)), -3.0)
+        self.assertAlmostEqual(ob.off_line((0, 0), (10, 0), (7, 0)), 0.0)
+
+
 class Plan(unittest.TestCase):
     def test_dry_plan_names_every_check(self):
         p = ob.plan()

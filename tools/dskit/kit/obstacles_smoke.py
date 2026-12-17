@@ -90,6 +90,12 @@ def inside_ok(spot, stand):
     return bool(stand) and stand.get('ground') is not None and abs(stand['ground'] - spot['nudged'][2]) < 0.5 and not stand.get('head_hit')
 
 
+def off_line(a, b, q):
+    """Signed distance of Q from the line A -> B (m, + to the left)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]; n = math.hypot(dx, dy) or 1.0
+    return (dx * (q[1] - a[1]) - dy * (q[0] - a[0])) / n
+
+
 def plan():
     return dict(feature='obstacles', copies=1, slot=0, baseline=BASELINE, config=CONFIG, at=PLACES, toward=TOWARD, fan_deg=FAN, fan_m=FAN_M,
                 layers=LAYERS, steps=['until UI state: gameplay', f'goto {AT}', f'{SETTLE} s', 'ray fan (waist) -> the nearest hit at least 4 m away',
@@ -194,6 +200,11 @@ def live(tag):
         try: walk = json.loads(w.stdout.strip().splitlines()[-1])
         except (ValueError, IndexError): walk = dict(result='unreadable', out=w.stdout[-300:])
         report['walk'] = walk
+        try:   # off the straight line: how far the walker went round (positions from walkto's stderr)
+            trace = json.loads(w.stderr.strip().splitlines()[-1])['evidence']
+            report['walk_trace'] = dict(positions=trace['positions'], headings=trace['headings'])
+            report['walk_off_line_m'] = round(max(abs(off_line(start, target, (q[1], q[2]))) for q in trace['positions']), 2)
+        except (ValueError, IndexError, KeyError, TypeError): report['walk_off_line_m'] = None
         end = feet(); d_end = math.dist(end[:2], target) if end else None; report['walk_end_m'] = d_end and round(d_end, 2)
         resolved = (walk.get('result') == 'arrived' and d_end is not None and d_end < 2.0) or (walk.get('result') == 'stuck' and bool(walk.get('stuck')))
         report['walk_result'] = walk.get('result')

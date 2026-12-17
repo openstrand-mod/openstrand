@@ -278,7 +278,7 @@ class Walker:
     def walk(self, target, tol=1.2, budget_s=150.0, max_legs=60):
         tx, ty = target
         t0 = self.clock(); det = StuckDetector()
-        ev = dict(positions=collections.deque(maxlen=8), headings=collections.deque(maxlen=12),
+        ev = dict(positions=collections.deque(maxlen=40), headings=collections.deque(maxlen=40),
                   probes=collections.deque(maxlen=3), stuck_events=0, boxed=0)
         avoid = []; side = 0; legs = 0; best = None; no_gain = 0; here = None; d = None
 
