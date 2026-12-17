@@ -170,14 +170,27 @@ keep-out; stolen ledger cases use the ledger whenever it is enabled.
 
 A stolen case has `where: mule`, `holder: <locator UUID>`, and no local carrier id on the server. The MULE's authority
 reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as the porter holding it.
-The MULE's authority also reports a case gathered from `ground` this way when its porter is within 150 m of the case.
+A case gathered from `ground` is reported this way only by the game whose porter is the nearest to the case: at once when it runs
+the MULE, else when the server still says `ground` 2 minutes later (`Config::theftWaitMs`: a camp that changed hands after the
+theft; the new runner's MULE never had it). A MULE runs in every game whose porter is near enough (a far game may not know the near
+game's claim), so a farther game whose own copy of the MULE took its copy never reports it (live mf1, mf4: it did, and the crate
+vanished in front of the near porter); its record stays on its MULE until the nearer game says where the case is. The server takes it from a porter within 500 m of the case (`MuleGatherRange`: a game shows
+ground cases within 400 m of its porter; live mcs1 the porter stood 155 m off and the old 150 m rule refused the theft, as it did
+about half the time at the smoke's standoff). A case on the porter's own back is reported at once.
 The case's position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
 landing; a nearby game may take over reports on an authority change. Other games create no case until a `put` to
 `ground` or `post`. A custodian absent for `case_absent_seconds` (the rule porter cases use) is cleared; while a stolen case
 has no custodian, the next game that reports the MULE (`put` to `mule`) becomes custodian, with no distance check against the
 stale place.
 A case leaves the MULE (`put` to `ground`, `shelf` or `cart`) only at a place within reach of the reporting porter's own
-position (150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names.
+position (`MuleLandRange` 150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names;
+on the `ground` the custodian may also land it within 150 m of where he last reported the MULE, which he reports only within
+500 m of his porter (live mf2: the MULE dropped it at its post 173 m from the porter and the landing was refused). A refused
+landing is asked again later while the record stays where the MULE put it (it was deleted until the home 8 minutes later).
+A game reports where a stolen case lands only when its porter is the nearest to where the server has the MULE; a farther game,
+whose own copy of the MULE may have put its copy down long before (live mf3: the far game's MULE put its copy in the post 6
+minutes before the near game's MULE took the case, then reported it delivered at once), waits as long as a home by another game
+(8 minutes) and keeps its record meanwhile.
 
 **Home to the post.** A MULE's delivery is the place `post` (`carrier: post-<construction>-<slot>`, no holder): every game near
 the post reads it, the game whose MULE delivered it keeps its record in the post, every other game makes its copy at the post
@@ -191,10 +204,20 @@ the camp's truck, which drove its round with it for 12 minutes (i1; the ledger t
 hand-over of the camp (by the code, not seen live) the old runner's game deletes its record (that MULE is now another game's) and
 the new runner's MULE never had it, so nothing ever delivers it. So the game that runs the MULE takes a case home itself
 (`caseledger.cpp` `home`): `mule` for 4 minutes (`Config::homeAfterMs`), no porter within 40 m of the MULE (this game's or a
-drawn body), the MULE post nearest the MULE within 300 m (`worldpost::points`, the construction manager's objects whose carrier is
-of type 9); it reports `put post` and, once the server says so, moves its record from the MULE or its truck into the post with
-the same calls (or, when that does not take within 5 s, deletes it, and its copy is made at the post as in every other game). A case on the MULEs' truck stays `mule`. A porter who takes it off a MULE or its truck with the cargo menu reports
-`put ground` where he stands, then the ordinary take.
+drawn body), the MULE post nearest where the server has the case (the MULE or its truck as last reported) within 240 m
+(`worldpost::points`, the construction manager's objects whose carrier is of type 9; the server takes a home within 250 m of that
+place); it reports `put post` and, once the server says so, moves its record from the MULE or its truck into the post with
+the same calls (or, when that does not take within 5 s, deletes it, and its copy is made at the post as in every other game). For a
+MULE nobody claimed (it runs in every game near it), a game whose record is on that MULE or its truck goes first; any other waits
+8 minutes and then only the one whose porter is nearest the MULE.
+
+**The MULEs' truck is MULE custody.** A record that goes from a MULE straight onto a vehicle (carrier 3; live: id 131081) is on
+the MULEs' truck (`Local::muleTruck`), the MULE's whatever the porter does: reported `put mule` from there when the server still
+says `ground` (live mcs1: the theft report was refused, then the truck drove its round with the case for 15 minutes while the
+ledger, reading it as the porter's vehicle 152 m away, said nothing), its place followed while it drives, taken home as on a MULE.
+A vehicle the record reaches any other way (the porter's own truck after he took it back) is his. A porter who takes it off a MULE
+or its truck with the cargo menu reports `put ground` where he stands, then the ordinary take. A refused `CASES` request is
+logged whole: what was asked (from, to, place), where the porter stood, and the server's entire answer.
 
 ### Untouched MULE item agreement
 

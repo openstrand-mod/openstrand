@@ -70,6 +70,11 @@ struct Request {
 };
 std::string body(const Request&);                       // the JSON the server takes
 const char* opName(Op);
+// What a request asks, for the log: where the case was believed to be, where it goes and where, e.g. `ground -> mule 0123.. at 1,2,3`.
+std::string describe(const Request&);
+// The log line of the server's answer to one request: op, id, what was asked (describe), the porter's place when it was sent, the
+// status, the refusal code and, for a refusal, the server's whole body (never cut: the case in it says why).
+std::string answerLine(const std::string& op,const std::string& id,const std::string& asked,int status,const std::string& body);
 // The ledger id of generated lost cargo: "g" + the generator's UniqueId + "." + its seed (decimal both), "" for a record no generator made.
 std::string generatedId(uint32_t generator,uint32_t round);
 
@@ -116,13 +121,21 @@ struct Config {
            vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
-    // A stolen case on a MULE (or the MULE's truck) this long, with no porter within homeClear of the MULE, is taken home to the MULE
-    // post nearest the MULE within homeRange by the game that runs the MULE: the game's own MULE may fight on, drive its truck's round
-    // for ever, or never have had it (the camp changed hands). Two minutes after the lab's slowest delivery seen (124 s).
-    uint64_t homeAfterMs=240000; double homeRange=300, homeClear=40;
+    // A stolen case on a MULE (or the MULEs' truck) this long, with no porter within homeClear of the MULE, is taken home by the game that
+    // runs the MULE to the MULE post nearest the case's place on the server (where the MULE was last reported) within homeRange: the
+    // server takes a home within 250 m of that place (world/cases.h PostReach). The game's own MULE may fight on, drive its truck's
+    // round for ever, or never have had it (the camp changed hands). Two minutes after the lab's slowest delivery seen (124 s). A MULE
+    // nobody claimed runs in every game near it: a game whose record of it is on that MULE (or its truck) goes first; another waits
+    // twice as long (two games sending it to two posts: one is refused).
+    uint64_t homeAfterMs=240000; double homeRange=240, homeClear=40;
+    // A MULE that gathers a ground case runs in every game whose porter is near enough to have it running (a far game may not know
+    // the near game's claim): only the game whose porter is nearest the case reports the theft, at once when it runs the MULE, else
+    // when the server still says `ground` this long after its own MULE took it (a camp that changed hands). A farther game never
+    // does (live mf1, mf4: the far game's MULE took its copy, 205 m away, and the crate vanished in front of the near porter).
+    uint64_t theftWaitMs=120000;
     uint64_t homeRetryMs=60000;     // a refused home (another game took it there, or the server found this game too far) is asked again this late
-    uint64_t intoPostWaitMs=5000;
-    double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
+    uint64_t intoPostWaitMs=5000;   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
+    double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made
     unsigned makesPerTick=8, lifeWritesMax=3;   // lifeWritesMax: writes of a ground copy's condition that did not stick before it is left alone
     // Shared map-placed and generated lost cargo (docs/design/world-cargo.md): a nonzero Record.origin names w<GUID>; a record that a lost-cargo generator made
     // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
@@ -223,6 +236,8 @@ private:
         bool homed=false;                                // its case was taken home to a post: this record on the MULE goes in the post (or goes) once the server says so
         uint64_t intoPostAt=0;                           // when IntoPost was asked for this record (0: not yet)
         bool posted=false;                               // this game has had it in a MULE post (a MULE that takes it out again is reported)
+        bool muleTruck=false;                            // on a vehicle it went onto straight from a MULE (the MULEs' truck, rob_truck_baggage): still the MULE's
+        uint64_t muleAt=0;                               // when it went onto a MULE (0 while it is on neither a MULE nor its truck)
     };
     struct Entry {
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;

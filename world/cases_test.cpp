@@ -649,15 +649,27 @@ static void muleNoLongRange(){
     Lab l;auto id=l.make("ann",1,"ground",100);l.places["bob"].x=240;   // 140 m from the case: it may be gathered
     auto toMule=l.step(id,"put");toMule.set("where","mule");toMule.set("carrier",uuid);toMule.set("x",700);toMule.set("y",0);toMule.set("z",0);toMule.set("area",1);
     CHECK(l.say("bob",toMule).status==200&&l.s.find(id)->custodian=="bob");
-    for(auto dest:{"shelf","cart","ground"}){
+    for(auto dest:{"shelf","cart"}){
         auto out=l.step(id,"put");out.set("where",dest);out.set("carrier","locker");out.set("x",700);out.set("y",0);out.set("z",0);out.set("area",1);
         CHECK(l.say("bob",out).status==403&&l.s.find(id)->where=="mule");}
+    auto beyond=l.step(id,"put");beyond.set("where","ground");beyond.set("x",900);beyond.set("y",0);beyond.set("z",0);beyond.set("area",1);
+    CHECK(l.say("bob",beyond).status==403&&l.s.find(id)->where=="mule");   // far from the porter and from the MULE's last place
+    auto away=l.step(id,"put");away.set("where","mule");away.set("carrier",uuid);away.set("x",800);away.set("y",0);away.set("z",0);away.set("area",1);
+    CHECK(l.say("bob",away).status==403&&l.s.find(id)->at.x==700);   // a MULE 560 m from the reporting porter is not his to report
     auto dropped=l.step(id,"put");dropped.set("where","ground");dropped.set("x",260);dropped.set("y",0);dropped.set("z",0);dropped.set("area",1);
     CHECK(l.say("cee",dropped).status==403);                       // not the custodian, not near the MULE's last place
     CHECK(l.say("bob",dropped).status==200&&l.s.find(id)->where=="ground"&&l.s.find(id)->at.x==260);   // the authority's own landing works
     auto post=l.make("ann",7,"ground",300);auto up=l.step(post,"put");up.set("where","mule");up.set("carrier",uuid);up.set("x",300);up.set("y",0);up.set("z",0);up.set("area",1);
     CHECK(l.say("bob",up).status==200);auto shelf=l.step(post,"put");shelf.set("where","shelf");shelf.set("carrier","9");shelf.set("x",330);shelf.set("y",0);shelf.set("z",0);shelf.set("area",1);
     CHECK(l.say("bob",shelf).status==200&&l.s.find(post)->where=="shelf"&&l.s.find(post)->holder=="bob");   // delivery to a post, carrier 9
+    // The MULE drops it where it walks, farther than MuleLandRange from the custodian's porter (live mf2: at its post, 173 m off):
+    // on the ground near where the custodian last reported the MULE, only by the custodian.
+    Lab m;auto walk=m.make("ann",1,"ground",100);
+    auto took=m.step(walk,"put");took.set("where","mule");took.set("carrier",uuid);took.set("x",300);took.set("y",0);took.set("z",0);took.set("area",1);
+    CHECK(m.say("bob",took).status==200&&m.s.find(walk)->custodian=="bob");
+    auto there=m.step(walk,"put");there.set("where","ground");there.set("x",320);there.set("y",0);there.set("z",0);there.set("area",1);
+    m.places["cee"].x=400;CHECK(m.say("cee",there).status==403);   // not the custodian, not within 15 m of the MULE
+    CHECK(m.say("bob",there).status==200&&m.s.find(walk)->where=="ground"&&m.s.find(walk)->at.x==320);
 }
 // A MULE post is a place of the world, not a porter's storage: the MULE's authority lands a stolen case there (where post, no holder,
 // the post's construction and slot as carrier), every game near it reads it, and whoever stands at the post takes it.
@@ -743,14 +755,16 @@ static void floodBounds(){
         cases::Store loaded;loaded.load(l.s.save());CHECK(loaded.read("bob",0,1,0,0,3000,l.now).get("mules").items().size()==2);
     }
 }
+// A MULE's theft from the ground is reported by a game whose porter may stand well off the camp (live mcs1: 155 m, refused by the old
+// 150 m rule): within MuleGatherRange it is taken, beyond it refused and nothing changes.
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
-    for(double distance:{150.,400.}){
+    for(double distance:{150.,155.,450.,600.}){
         Lab l;auto id=l.make("ann",1,"ground",100);l.places["bob"].x=100+distance;
         auto put=l.step(id,"put");put.set("where","mule");put.set("carrier",uuid);
         put.set("x",700);put.set("y",0);put.set("z",0);put.set("area",1);
         const auto before=l.s.save().dump();auto answer=l.say("bob",put);
-        if(distance==150){
+        if(distance<cases::MuleGatherRange){
             CHECK(answer.status==200&&l.s.find(id)->where=="mule"&&l.s.find(id)->holder==uuid&&l.s.find(id)->custodian=="bob");
             CHECK(l.s.find(id)->carrier.empty()&&l.s.find(id)->at.x==700);
         }else CHECK(answer.status==403&&l.s.save().dump()==before);

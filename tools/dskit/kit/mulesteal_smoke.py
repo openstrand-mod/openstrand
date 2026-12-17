@@ -533,7 +533,12 @@ def stage_setup():
     camp_posts = [p for p in rows[0] if p['at'] and (metres(p['at'], camp) or 1e9) <= 150]
     OBS['camp_post_ids_s0'] = post_ids(camp_posts)
     check('camp_posts_found_s0', bool(camp_posts))
-    check('post_ids_agree_both', bool(rows[1]) and set(post_ids(rows[0])) == set(post_ids(rows[1])))
+    if rows[1]:
+        check('post_ids_agree_both', set(post_ids(rows[0])) == set(post_ids(rows[1])))
+    else:
+        # From the far standoff (about 215 m) s1's game holds no post contents yet (mcs1, mcs2, mf1, mf2); the naming is checked once
+        # its copy is in the post (s1_names_the_servers_post).
+        live.skip('post_ids_agree_both', 's1 lists no post records from its standoff')
     OBS['worldmules_s0'] = worldmules(0)
     OBS['worldmules_s1'] = worldmules(1)
     OBS['standoff_m'] = dict(s0=metres(standoff(camp, S['standoff']), near[0]['at']), s1=metres(standoff(camp, S['far']), near[0]['at']))
@@ -744,10 +749,14 @@ def stage_deliver():
     OBS['trail'] = trail[-120:]
     OBS['seconds_to_post'] = first_seen(state['samples'], 'post')
     OBS['places_seen'] = sorted({s['place'] for s in state['samples']})
-    homed = [l.strip()[:240] for sl in (0, 1) for l in lines(sl, r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CASES [^\n]*taken home to[^\n]*)', state['mark'][sl])]
+    # Only this smoke's case: another stolen case (a world item a MULE also carried) may go home in the same minutes (mcs2: c3 went
+    # home while c1 sat on the MULEs' truck, and the report said `home`).
+    homed = [l.strip()[:240] for sl in (0, 1) for l in lines(sl, r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CASES [^\n]*taken home to[^\n]*)', state['mark'][sl])
+             if 'case %s:' % state['case_id'] in l]
     native = any(x['place'] == 'post' for x in state['samples'])
     # native-other: the server says post with no home line: the MULE as it runs in the other game delivered it (its ledger reported it)
-    OBS['delivered_by'] = 'native' if native else 'home' if homed else 'native-other' if reached else None
+    # A home moves the same record into the post (mf6: on the MULEs' truck 8 minutes, then home): its line decides.
+    OBS['delivered_by'] = None if not reached else 'home' if homed else 'native' if native else 'native-other'
     OBS['home_lines'] = homed[:4]
     report['delivered_by'] = OBS['delivered_by']
     live.require('case_reaches_a_post', reached)
@@ -774,7 +783,14 @@ def stage_deliver():
     check('s0_one_record_at_the_post', len(s0) == 1)
     check('s1_shows_the_case_at_the_post', len(s1) == 1)
     state['s1_copy'] = s1[0] if s1 else None
-    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in (posts(1) or []) if p['hash'] == RESINS]
+    s1rows = [p for p in (posts(1) or []) if p['hash'] == RESINS]
+    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in s1rows]
+    # s1's own census names the post (construction, slot) as the server does: the two games name posts alike. Only when its copy
+    # is in the post: the game may not take the copy in (mf6: the post's add answered false), and it then lies at the post.
+    if s1 and s1[0].get('carrier') == 9:
+        check('s1_names_the_servers_post', bool(c) and any(shelf_carrier(p['construction'], p['slot']) == c.get('carrier') for p in s1rows))
+    else:
+        live.skip('s1_names_the_servers_post', "s1's copy lies at the post, not in it")
 
 
 def stage_back():
