@@ -131,6 +131,19 @@ class Match(unittest.TestCase):
         m2 = S.Matcher(self.P, self.B)
         self.assertEqual(m2._gap([(1, 'c', self.Pn['C']), (2, 'c', self.Pn['A'])], [(1, 'c', self.Bn['A'])], 'calls', 1), 0)
 
+    def test_inlined_callee_explains_the_size(self):
+        # pinned A (20 insns) calls D (20); the build's A is 50 instructions and calls nothing: D inlined
+        self.P.total[self.Pn['A']] = 4
+        self.B.total[self.Bn['A']] = 40
+        self.B.events[self.Bn['A']] = []
+        m = S.Matcher(self.P, self.B)
+        m.pair(self.Pn['D'], self.Bn['D'], {'hand': 1})
+        self.assertFalse(m.shape_ok(self.Pn['A'], self.Bn['A']))
+        self.assertTrue(m.inlined_ok(self.Pn['A'], self.Bn['A']))
+        # still calling D: not inlined
+        self.B.events[self.Bn['A']] = [(1, 'c', self.Bn['D'])]
+        self.assertFalse(m.inlined_ok(self.Pn['A'], self.Bn['A']))
+
     def test_chunks_count_with_their_root(self):
         self.P.parent[0x9000] = self.Pn['A']
         self.P.funcs[0x9000] = (0x9100, 30)

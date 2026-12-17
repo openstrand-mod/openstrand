@@ -48,8 +48,8 @@ code hash where Epic's holds a file hash; the rest (the map, `scan()`'s refusal 
 The launcher and Setup cannot read the file either. They know the Xbox build by its package: name and version from
 `appxmanifest.xml` (`KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0`), listed in `coop-mod.json` under the build. A new
 version of the package is refused as unsupported until a map is made for it; the mod checks the code itself in any
-case. The supported package is the map header's `XboxPackage` (`tools/buildmap.py --package`); `builds.h` names none
-today (next section), so the launcher refuses the Xbox copy with a message that says so, and Setup lists no Xbox build.
+case. The supported package is `builds.h`'s `XboxPackage`; it names none until the mod's features are verified on the Xbox
+build (next section), so the launcher refuses the Xbox copy with a message that says so, and Setup lists no Xbox build.
 
 ## The build
 
@@ -63,23 +63,41 @@ and moved to its preferred base is the file's code):
 | Functions (`.pdata`) | 247,846 | 230,400 |
 | `.text` | 62.1 MB | 65.1 MB |
 | Functions with the same bytes once displacements are masked | | about 69,700 |
-| Functions the aligner pairs, byte-checked (`tools/buildmap.py`) | | 43,672 |
-| Code pins of `mod/` placed by that map (`--check`) | 477 | 7 (1 differs, 470 unmapped) |
-| Address literals of `mod/` the map leaves out | | 1,312 of 1,402 |
-| Start-up signatures (`discovery_signatures.h`) found once | 6 | 3 |
+| Functions paired by structure (`tools/structmap.py`) | | 111,003 (82,438 high confidence) |
+| Code pins of `mod/` placed by `buildmap_xbox.h` (`buildmap.py --check`) | 477 | 384 (143 the same bytes, 241 differ), 93 unmapped |
+| Address literals of `mod/` the map leaves out | | 270 of 1,410 |
+| Start-up signatures (`discovery_signatures.h`) found once | 6 | 6 (3 with their own bytes) |
 
-The code generation differs, not only the layout: the same function (WorldNode's orientation matrix) stores through a
-frame register in one build and through `rsp` in the other, so no byte check of the Steam build's patch sites holds.
-The map is therefore not committed: with it the mod would name the build and then refuse at its start-up signatures.
-What the Xbox build needs is its own port: functions matched by structure rather than by bytes, then each pin and
-patch site checked by hand. Strings alone do not carry it: the 470 unplaced pins sit in 362 functions, of which 11
-reference a string (5 of those match one Xbox function by their strings), so the matching has to come from the call
-graph and vtable slots outward from what does match. Its message loop is an example: Steam's `PeekMessageA`
-call returns to `0x1a19387`, the Xbox build's to `0x1a7a107`.
+The code generation differs, not only the layout: the same function (WorldNode's orientation matrix) takes its node in
+`rdx` in one build and `rcx` in the other, prologues save other registers, small functions are inlined in one and
+called in the other, so no byte check of the Steam build's patch sites can carry over by bytes alone.
 
-`tools/buildmap.py` gained what this needed and keeps it: an aligner that anchors on functions unique to both builds
-(`matching_blocks`; SequenceMatcher on the whole lists did not finish in 30 minutes on these two), `--identity code`
-and `--package`.
+`tools/structmap.py` matches the two compiles by structure and writes the map. Anchors: the byte pairs of
+`buildmap.py`, the Decima RTTI of both (constructors, destructors, script methods, message handlers, vtables, the
+exported functions by their name strings, through a one-jump thunk where one build has it or with a callee inlined), strings referenced once in
+each, imports, the same code (displacements masked) found once elsewhere, and a few pairs read by hand
+(`structmap_xbox_hints.json`, each with its reason). From there it propagates: two paired functions' calls and
+references aligned in order, an unpaired stretch between two agreeing neighbours paired position by position (or one
+unpaired call each side when inlining changed the count), single unpaired callers, vtable slots; then similarity
+(calls, callers, data, constants, member displacements, size) and, for the functions the mod names, a wider search
+scored half by similarity and half by instruction alignment. A pair two candidates claim is left out. Inside each pinned
+function it aligns the instructions by shape (registers and frame slots may differ; displacements, immediates and
+targets through the map may not) and places every pin with a verdict: `same`, `regs`, `entry` (a function's first
+bytes, its prologue compiled otherwise), `partial`, `differs` or `unplaced`. The header (`buildmap_xbox.h`) holds the
+PE headers, every function start the mod names and their callees, the aligned instructions of every pinned function,
+the data and vtables the mod names, and a build-side order (`Map.byBuild`) because the two sides are not in the same
+order. Its identity is the code hash (`codehash.h`).
+
+The mod checks each pin's bytes through the map as for Epic, so every pin that differs keeps its feature off with the
+reason "differs from the pinned build", and every pin the map leaves out keeps it off with "has no place in this game
+build". The start-up signatures have an Xbox list of their own (the same names, references and order); the main-loop
+dispatch (`game_thread.h` `XboxHost`) and its sites are the pinned ones through the map, each checked by
+`image_test.cpp`. Porting a feature means reading its differing pins in the Xbox code and giving the mod the Xbox
+bytes or offsets; the matcher's per-pin report lists them per source file.
+
+Member offsets: of the 120 the mod uses that the RTTI describes, none differ; of the displacements in the aligned
+instructions of the pinned functions (about 8,000), the few that differ are another base register (a sub-object
+pointer) or alignment noise, but each feature's port has to confirm its own.
 
 ## Launcher
 
@@ -137,15 +155,27 @@ backups, the shared story save) know Steam's and Epic's layouts only.
   none unlock in a modded game while those hosts are refused. The mod's achievement rule (allowed in co-op, held in
   Strandbox and test copies) has no hook in this build yet.
 
+A packaged game also sees some System32 files bound by Windows to another package: in the Xbox app's game,
+`System32\xgameruntime.dll` (the Gaming Runtime, which the game needs to start) opens as the same file name in
+`WindowsApps\Microsoft.GamingServices_<version>_x64__8wekyb3d8bbwe`, so its final path differs from its name and the
+proxy's evidence check refused it: the game ended a second after its start (live 2026-12-17). For a packaged game only,
+that final path, the same file name directly in a Gaming Services package folder, without reparse points on its way,
+now confirms the System32 file (`module_policy.h` `bound_system_module`); nothing else is read as bound.
+
+Network: the Xbox app's game signs in to Xbox Live and reads its achievements through XCurl inside the game process.
+By the owner's decision (2026-12-17) the Xbox executable (`store_of`, by its PE stamp) reaches any host name under
+`xboxlive.com` and the addresses its resolver returned for them, as the Epic executable reaches its sign-in host. The
+game's own online service stays refused.
+
 ## A player's Xbox copy today
 
-While no map exists the Xbox copy must stay the plain game, never a game that ends:
+Until its features are verified the Xbox copy is not offered:
 
 - Setup lists no Xbox build, so it does not install into the Xbox folder (its message says the Xbox copy is not
-  supported yet); the launcher refuses to start it with the same words.
-- If the proxy is there anyway (put by hand) and a valid ticket names the Xbox `ds.exe`, the proxy stands down for a
-  packaged executable that is neither the Steam nor the Epic build (`startup_policy.h` `unsupported_package`) and the
-  plain game runs. Without a ticket it stands down as for any copy.
+  supported yet); the launcher refuses to start it with the same words (`builds.h` `XboxPackage` is empty).
+- If the proxy is there anyway (put by hand) and a valid ticket names the Xbox `ds.exe`, the proxy now runs the mod for
+  this build (`startup_policy.h` `unsupported_package` admits its stamp). Another package version is still a packaged
+  executable the mod does not know, and the proxy stands down for it. Without a ticket it stands down as for any copy.
 
 The live probe of 2026-12-17 (unit xb2) ended the Xbox game a second after its start: the proxy read the release
 config for its log size before anything else and the parser's exception (the probe's own config lacked `session`)
@@ -156,8 +186,13 @@ refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 
 ## Where it stands
 
-2026-12-17: the launcher finds the Xbox copy and starts it through the Xbox app; the proxy reads the package path as
-the install folder and admits the package's own modules; the mod can name a build by its code. The build itself is
-not supported: see The build. Seen live: the proxy beside the Xbox `ds.exe` with a valid ticket stands down and the
-plain game reaches its title screen, its saves untouched. Not yet seen live: the package aliases and module rules in a
-running game (they act once a map exists), group play, Xbox Live and achievements. Live checks are in [verification/tools.md](../verification/tools.md#xbox-app-copy).
+2026-12-17: the mod names the Xbox build and passes its start-up checks there: in a live start of the Xbox copy with
+the proxy and a valid ticket (kit `xboxgroup`, `DS_XBOX_SOLO=1`) the mod logged `GAME build xbox (mapped onto the
+pinned build, 94150 runs)` after its code hash and its six signatures, and the main-loop sites passed. What breaks
+first: the mod's start needs the other players' bodies' functions (`puppet.cpp`), and two of their four pins differ in
+this compile, so `mod_init` refuses ("puppet functions: actor resource (0x2362ba0) has no place in this game build",
+since then placed and differing) and the proxy ends a game whose mod is required. Before that the proxy refused the
+Gaming Runtime (Proxy, above). Xbox Live passes by name; the game's own service is refused. The Xbox saves stayed byte
+for byte as before in every start. Porting means each feature's differing pins read in the Xbox code (the matcher's
+report lists them per source file), starting with the start-up path. Not yet seen live: any feature in the Xbox game,
+group play, achievements. Live checks are in [verification/tools.md](../verification/tools.md#xbox-app-copy).

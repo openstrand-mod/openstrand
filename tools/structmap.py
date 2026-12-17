@@ -337,6 +337,17 @@ class Matcher:
         cb = sum(1 for _, k, _ in self.B.events.get(b, ()) if k == 'c')
         return abs(ca - cb) <= max(3, max(ca, cb) // 2)
 
+    def inlined_ok(self, a, b):
+        """The build's function is the pinned one with its callees inlined (or their fast paths): its size within a
+        factor of three of the pinned function's and its callees' together, and it calls none of them."""
+        callees = [t for _, k, t in self.P.events.get(a, ()) if k == 'c']
+        if not callees:
+            return False
+        na = self.P.ninsn(a) + sum(self.P.ninsn(t) for t in callees)
+        nb = self.B.ninsn(b)
+        called = {t for _, k, t in self.B.events.get(b, ()) if k == 'c'}
+        return bool(na and nb) and 1 / 3 <= na / nb <= 3.0 and not any(self.f.get(t) in called for t in callees)
+
     def accept(self, strong_only=False):
         """Take every voted pair that is unambiguous both ways. Returns how many were taken."""
         rev = collections.defaultdict(collections.Counter)
@@ -484,7 +495,7 @@ class Matcher:
                 ev = self.P.events.get(a, ())
                 if self.P.ninsn(a) <= 2 and len(ev) == 1 and ev[0][1] == 'c' and self.shape_ok(ev[0][2], fn):
                     a = ev[0][2]
-                else:
+                elif not self.inlined_ok(a, fn):
                     continue
             self.vote(a, fn, 'export'); n += 1
         return n
