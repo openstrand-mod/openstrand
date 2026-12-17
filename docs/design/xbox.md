@@ -12,6 +12,7 @@ repository contains no game files.
 - [Proxy](#proxy)
 - [Saves](#saves)
 - [Store-only parts](#store-only-parts)
+- [A player's Xbox copy today](#a-players-xbox-copy-today)
 - [Where it stands](#where-it-stands)
 
 ## The package
@@ -119,9 +120,9 @@ The game keeps its saves with the Xbox app's cloud saves: it writes plain files 
 `%LOCALAPPDATA%\Packages\KOJIMAPRODUCTIONSCo.Ltd.DSDC_98qq2hk7wynyj\SystemAppData\xgs\<user>_<title>\<container>\`
 (`profile\profile.dat`, `autosave0`..., `manualsave3`...: the Steam folder's layout), and Gaming Services copies
 them into the cloud store `...\SystemAppData\wgs` and up after the game ends (seen: `wgs` written 11 s after the game
-was stopped). The save user string is `ms_<32 hex digits>`. Since the game writes `xgs` with ordinary file calls, the
-proxy's LocalAppData root already moves those writes into the copy's data folder, so nothing the modded game saves
-reaches `xgs`, `wgs` or the cloud (see Where it stands for what was seen live). The launcher's save tools (Copy my saves,
+was stopped). The save user string is `ms_<32 hex digits>`. If the game writes `xgs` with ordinary file calls, as
+the layout suggests, the proxy's LocalAppData root moves those writes into the copy's data folder and nothing the
+modded game saves reaches `xgs`, `wgs` or the cloud; that is not yet seen live (the mod does not run in this build). The launcher's save tools (Copy my saves,
 backups, the shared story save) know Steam's and Epic's layouts only.
 
 ## Store-only parts
@@ -135,6 +136,21 @@ backups, the shared story save) know Steam's and Epic's layouts only.
 - Achievements: Xbox achievements are written by the game's own Xbox Live calls, which the network policy refuses, so
   none unlock in a modded game while those hosts are refused. The mod's achievement rule (allowed in co-op, held in
   Strandbox and test copies) has no hook in this build yet.
+
+## A player's Xbox copy today
+
+While no map exists the Xbox copy must stay the plain game, never a game that ends:
+
+- Setup lists no Xbox build, so it does not install into the Xbox folder (its message says the Xbox copy is not
+  supported yet); the launcher refuses to start it with the same words.
+- If the proxy is there anyway (put by hand) and a valid ticket names the Xbox `ds.exe`, the proxy stands down for a
+  packaged executable that is neither the Steam nor the Epic build (`startup_policy.h` `unsupported_package`) and the
+  plain game runs. Without a ticket it stands down as for any copy.
+
+The live probe of 2026-12-17 (unit xb2) ended the Xbox game a second after its start: the proxy read the release
+config for its log size before anything else and the parser's exception (the probe's own config lacked `session`)
+escaped `install_redirect`, which ends a process without a word. That read now keeps the default size; the config is
+refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 
 ## Where it stands
 

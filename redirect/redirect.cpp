@@ -1120,6 +1120,9 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
 }
 static bool release_session=false;   // a player's release session (a ticket), as install_redirect was told; the nested instance is now allowed in every session
 std::wstring& package_name=forever<std::wstring>();   // the packaged game's full name (package_win.h), "" for any other
+void redirect_init_failed(const char* why) {
+    char line[600];snprintf(line,sizeof line,"redirect: initialization exception: %.500s\n",why?why:"");fatal(line);
+}
 void flush_redirect_log() {flush_counts();player_game_log.Close(true);player_log.Close(true);}
 void install_redirect(void* self,bool releaseSession) {
     own=(HMODULE)self;game_thread_owner=GetCurrentThreadId();

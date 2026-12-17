@@ -12,7 +12,11 @@ BOOL WINAPI DllMain(HINSTANCE self,DWORD reason,LPVOID) {
         // unless a launcher ticket or an explicit test environment requests isolation.
         if(!release_redirect_enabled()) return TRUE;
         // Synchronous redirection only. Mod startup happens after loader return.
-        try {install_redirect(self,release_ticket_selected);} catch(...) {OutputDebugStringA("redirect: initialization exception");TerminateProcess(GetCurrentProcess(),125);return FALSE;}
+        // An exception here ends the game: its reason goes to the proxy's log when that is open (an Xbox probe, 2026-12-17,
+        // ended with an empty log and no word why).
+        try {install_redirect(self,release_ticket_selected);}
+        catch(const std::exception& e) {redirect_init_failed(e.what());return FALSE;}
+        catch(...) {redirect_init_failed("non-standard exception");return FALSE;}
         proxy_ready=true;
     }
     if(reason==DLL_PROCESS_DETACH) flush_redirect_log();

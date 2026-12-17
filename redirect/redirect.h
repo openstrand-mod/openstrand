@@ -59,6 +59,8 @@ std::wstring hex_flags(unsigned long);
 }
 #ifdef _WIN32
 void install_redirect(void* self,bool releaseSession=false);
+// install_redirect threw: the reason to the log (when open), the debugger and stderr, then the process ends (code 125).
+[[noreturn]] void redirect_init_failed(const char* why);
 // Writes pending DENY/DEVICE counts. Safe to call at any time, never blocks.
 void flush_redirect_log();
 #endif
