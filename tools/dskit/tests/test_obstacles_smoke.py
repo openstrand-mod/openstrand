@@ -46,25 +46,31 @@ class Lines(unittest.TestCase):
 
 
 class Rock(unittest.TestCase):
-    FAN = [(0.0, dict(first=[0, 9, 101], dist=9.0)), (10.0, dict(first=[1, 5, 101], dist=5.0)), (20.0, dict(first=[2, 4, 101], dist=4.0)), (30.0, {})]
+    D = [2 + 0.5 * i for i in range(30)]
 
-    def test_the_nearest_tall_level_hit(self):
-        # 20 deg: a hill face (the ground before it 2 m up); 10 deg: a rock 1.8 m tall on level ground; 0 deg: farther
-        grounds = {0.0: (100.0, 102.0), 10.0: (100.1, 101.9), 20.0: (102.0, 104.0)}
-        self.assertEqual(ob.rock_from(self.FAN, grounds, 100.0)[0], 10.0)
+    def profile(self, bumps):
+        h = [100.0 + 0.05 * d for d in self.D]   # a gentle rise
+        for lo, hi, up in bumps:
+            h = [v + up if lo <= d < hi else v for d, v in zip(self.D, h)]
+        return h
 
-    def test_a_low_bump_is_no_rock(self):
-        self.assertIsNone(ob.rock_from(self.FAN, {10.0: (100.0, 100.5)}, 100.0))
+    def test_a_rock_on_a_slope(self):
+        r = ob.rock_in_profile(self.D, self.profile([(6.0, 8.0, 1.8)]))
+        self.assertIsNotNone(r); self.assertAlmostEqual(r['face'], 5.75, 1); self.assertGreaterEqual(r['top'] - r['before'], 1.3)
 
-    def test_mutant_hill_faces_count(self):
-        def no_level(fan, grounds, feet_z):
-            best = None
-            for h, r in fan:
-                if r.get('first') and h in grounds and grounds[h][1] - grounds[h][0] >= ob.ROCK_TALL_M and (best is None or r['dist'] < best[1]['dist']):
-                    best = (h, r)
-            return best
-        with patch.object(ob, 'rock_from', no_level):
-            expect_mutant_caught(self, self.test_the_nearest_tall_level_hit)
+    def test_a_terrace_or_a_low_bump_is_no_rock(self):
+        self.assertIsNone(ob.rock_in_profile(self.D, self.profile([(6.0, 99.0, 2.0)])))   # up and never down: a terrace
+        self.assertIsNone(ob.rock_in_profile(self.D, self.profile([(6.0, 8.0, 0.8)])))    # knee high
+        self.assertIsNone(ob.rock_in_profile(self.D, [None] * len(self.D)))
+
+    def test_mutant_terraces_count(self):
+        def no_way_down(dists, heights):
+            for i in range(2, len(dists)):
+                if None not in (heights[i], heights[i - 2]) and heights[i] - heights[i - 2] >= ob.ROCK_TALL_M:
+                    return dict(face=dists[i], before=heights[i - 2], top=heights[i], back=dists[i])
+            return None
+        with patch.object(ob, 'rock_in_profile', no_way_down):
+            expect_mutant_caught(self, self.test_a_terrace_or_a_low_bump_is_no_rock)
 
 
 class Inside(unittest.TestCase):

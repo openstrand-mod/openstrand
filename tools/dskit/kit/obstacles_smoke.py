@@ -4,12 +4,12 @@ Usage: obstacles_smoke.py TAG [--dry|--plan]  (dskit smoke obstacles TAG)
 
 s0 on the Episode 3 baseline (ep3-28h) with game_thread and puppet_probe, put at OBSTACLES_AT (default 668,252,175: the
 rescue and pullfree smokes' start by the BT area, where a blind walk to the gazers went into a rock).
-  1. Find a rock: waist-high rays (`ray`, mod/groundz.h) in a fan around the bearing to OBSTACLES_TOWARD (default 631,258,
-     the gazers), OBSTACLES_FAN_M long. A hit counts as a rock when the ground just before it is about level with the
-     porter (not a hill face: `groundz` there within ROCK_LEVEL_M of the feet) and the top over a point 0.5 m inside it
-     is at least ROCK_TALL_M over that ground. The nearest such hit is the rock.
-  2. The same ray toward the rock with each layer of LAYERS: which ones stop at it (`layers`), and the rock's hit layer
-     and kind; `ray_stops_at_rock`: the walking layer's ray (no layer given) stops within 0.5 m of the first hit.
+  1. Find a rock: waist-high rays (`ray`, mod/groundz.h) in a fan for the report, then the ground's profile along five
+     lines toward OBSTACLES_TOWARD (default 631,258, the gazers; 0, +-15, +-30 deg, 2..45 m every 0.5 m, each point a
+     vertical ray from 4 m over the feet). A rock is where the profile rises ROCK_TALL_M within 1 m and comes back down
+     within ROCK_SPAN_M (rock_in_profile); the nearest is taken.
+  2. A waist ray from 4 m before the rock's face, with each layer of LAYERS: which ones stop at it (`layers`), and the
+     rock's hit layer and kind; `ray_stops_at_rock`: the walking layer's ray (no layer given) stops within 1 m of the face.
   3. `spotcheck` of three points: inside the rock (its middle along the ray, at the ground's height), 1.5 m under the
      porter's feet, and the porter's own feet. Inside: verdict inside or underground, nudged to a clear point within 4 m
      that is outside the rock's span along the ray; under: verdict underground, nudged to within 0.5 m of the feet's
@@ -31,8 +31,11 @@ FAN_M = float(os.environ.get('OBSTACLES_FAN_M', '30'))
 FAN = tuple(range(-60, 61, 10))
 LAYERS = (8, 0x4f, 0x2f, 9, 0x0e, 0x22)
 WAIST = 1.0
-ROCK_LEVEL_M = 0.8
+COLUMN_UP, COLUMN_DOWN = 4.0, 6.0
 ROCK_TALL_M = 1.3
+ROCK_SPAN_M = 8.0
+PROFILE_DEG = (0, -15, 15, -30, 30)
+PROFILE_FROM, PROFILE_TO, PROFILE_STEP = 2.0, 45.0, 0.5
 SETTLE = int(os.environ.get('OBSTACLES_SETTLE', '20'))
 RAY = re.compile(r'^RAY (\d+) layer (\d+) hits (\d+)(?: first (\S+) (\S+) (\S+) dist (\S+) hitlayer (\S+) kind (\S+))?', re.M)
 GZ = re.compile(r'^GROUNDZ (\S+) (\S+) (\S+) (.*)$', re.M)
@@ -72,17 +75,23 @@ def parse_spots(text):
     return out
 
 
-def rock_from(fan, grounds, feet_z):
-    """The nearest fan hit that is a rock: FAN [(heading, ray result)], GROUNDS {heading: (ground before, top inside)}."""
-    best = None
-    for heading, r in fan:
-        if not r.get('first') or heading not in grounds: continue
-        before, top = grounds[heading]
-        if before is None or top is None: continue
-        if abs(before - feet_z) > ROCK_LEVEL_M or top - before < ROCK_TALL_M: continue
-        if best is None or r['dist'] < best[1]['dist']:
-            best = (heading, r)
-    return best
+def rock_in_profile(dists, heights):
+    """A rock on a ground profile (heights at DISTS along a line; None: no ground there): the first place the ground rises
+    ROCK_TALL_M or more within 1 m and comes back down to within 0.6 m of the height before it within ROCK_SPAN_M (a bump,
+    not a terrace or a hill). dict(face, before, top, back) in metres along the line, or None."""
+    for i in range(1, len(dists)):
+        j0 = max((k for k in range(i) if dists[i] - dists[k] >= 0.99), default=None)
+        if j0 is None or heights[i] is None or heights[j0] is None: continue
+        before = heights[j0]
+        if heights[i] - before < ROCK_TALL_M: continue
+        top = heights[i]
+        for k in range(i + 1, len(dists)):
+            if dists[k] - dists[i] > ROCK_SPAN_M: break
+            if heights[k] is None: continue
+            top = max(top, heights[k])
+            if heights[k] <= before + 0.6:
+                return dict(face=round((dists[i - 1] + dists[i]) / 2, 2), before=before, top=top, back=dists[k])
+    return None
 
 
 def inside_ok(spot, near, far, start, heading):
@@ -138,6 +147,15 @@ def live(tag):
             try: out.append(float(r[2]) if r[3].startswith('ground') else None)
             except ValueError: out.append(None)
         return out + [None] * (len(points) - len(out))
+    def column(points, z):
+        """The highest surface under each point between COLUMN_UP over Z and COLUMN_DOWN under it (vertical rays: a tree's
+        crown or a bridge higher up is not taken), None where nothing was hit."""
+        out = []
+        for k in range(0, len(points), 60):
+            batch = points[k:k + 60]
+            r = parse_rays(ask('ray', rays_text([(x, y, z + COLUMN_UP, x, y, z - COLUMN_DOWN) for x, y in batch]), r'^RAY end'))
+            out += [r.get(i, {}).get('first', [None, None, None])[2] for i in range(len(batch))]
+        return out
     M = LAB / 's0/redirect-data/mod/mod.json'; original = M.read_text()
     try:
         subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', BASELINE], check=True, capture_output=True)
@@ -151,36 +169,38 @@ def live(tag):
         f = feet(); report['feet'] = f
         if not f: raise SystemExit
         x0, y0, z0 = f[0], f[1], f[2]; b = bearing((x0, y0), TOWARD); report['bearing'] = round(b, 1)
-        # 1. the fan
+        # 1. the fan (evidence: what waist rays meet around), then the ground's profile along lines toward the gazers
         fan_rays = []
         for d in FAN:
             dx, dy = unit(b + d); fan_rays.append((x0, y0, z0 + WAIST, x0 + dx * FAN_M, y0 + dy * FAN_M, z0 + WAIST))
         res = parse_rays(ask('ray', rays_text(fan_rays), r'^RAY end'))
-        fan = [((b + d) % 360, res.get(i, {})) for i, d in enumerate(FAN)]
-        report['fan'] = [dict(heading=round(h, 1), dist=r.get('dist'), hitlayer=r.get('hitlayer'), kind=r.get('kind')) for h, r in fan]
-        pts, keys = [], []
-        for h, r in fan:
-            if not r.get('first'): continue
-            dx, dy = unit(h); d = r['dist']
-            pts += [(x0 + dx * (d - 0.6), y0 + dy * (d - 0.6), z0 + 2), (x0 + dx * (d + 0.5), y0 + dy * (d + 0.5), z0 + 2)]; keys.append(h)
-        g = ground(pts) if pts else []
-        grounds = {h: (g[2 * i], g[2 * i + 1]) for i, h in enumerate(keys)} if g else {}
-        report['fan_grounds'] = {f'{h:.0f}': v for h, v in grounds.items()}
-        rock = rock_from(fan, grounds, z0)
-        check('rock_found', bool(rock))
-        if not rock: raise SystemExit
-        heading, hit = rock; dx, dy = unit(heading); near = hit['dist']; ground_z = grounds[heading][0]
-        # the far face: a ray back from 12 m beyond the near face
-        back = parse_rays(ask('ray', rays_text([(x0 + dx * (near + 12), y0 + dy * (near + 12), z0 + WAIST, x0, y0, z0 + WAIST)]), r'^RAY end'))
-        far = near + 12 - back[0]['dist'] if back.get(0, {}).get('dist') is not None else near + 1.0
-        report['rock'] = dict(heading=round(heading, 1), near_m=near, far_m=round(far, 2), hit=hit['first'], hitlayer=hit['hitlayer'], kind=hit['kind'],
-                              ground=ground_z, top=grounds[heading][1])
-        # 2. the layers
-        one = (x0, y0, z0 + WAIST, x0 + dx * (near + 3), y0 + dy * (near + 3), z0 + WAIST)
+        report['fan'] = [dict(heading=round((b + d) % 360, 1), dist=res.get(i, {}).get('dist'), hitlayer=res.get(i, {}).get('hitlayer'),
+                              kind=res.get(i, {}).get('kind')) for i, d in enumerate(FAN)]
+        report['feet_ground'] = ground([(x0, y0, z0 + 2)])[0]
+        found = []; report['profiles'] = {}
+        for d in PROFILE_DEG:
+            h = (b + d) % 360; dx, dy = unit(h)
+            dists = [PROFILE_FROM + PROFILE_STEP * i for i in range(int((PROFILE_TO - PROFILE_FROM) / PROFILE_STEP) + 1)]
+            heights = column([(x0 + dx * t, y0 + dy * t) for t in dists], z0)
+            report['profiles'][f'{h:.0f}'] = [None if v is None else round(v, 2) for v in heights]
+            r = rock_in_profile(dists, heights)
+            if r: found.append((r['face'], h, r))
+        check('rock_found', bool(found))
+        if not found: raise SystemExit
+        face, heading, prof = min(found); dx, dy = unit(heading); ground_z = prof['before']
+        # the face by a waist ray from 4 m before it, the far face by a ray back from 12 m beyond
+        s0 = face - 4; S = (x0 + dx * s0, y0 + dy * s0, ground_z + WAIST)
+        one = (*S, x0 + dx * (face + 4), y0 + dy * (face + 4), ground_z + WAIST)
         lr = parse_rays(ask('ray', rays_text([one] + [one + (L,) for L in LAYERS]), r'^RAY end'))
         report['layers'] = {('default' if i == 0 else f'0x{LAYERS[i - 1]:x}'): dict(dist=r.get('dist'), hitlayer=r.get('hitlayer'), kind=r.get('kind'))
                             for i, r in sorted(lr.items())}
-        check('ray_stops_at_rock', lr.get(0, {}).get('dist') is not None and abs(lr[0]['dist'] - near) < 0.5)
+        hit = lr.get(0, {})
+        check('ray_stops_at_rock', hit.get('dist') is not None and abs(s0 + hit['dist'] - face) < 1.0)
+        near = s0 + hit['dist'] if hit.get('dist') is not None else face
+        back = parse_rays(ask('ray', rays_text([(x0 + dx * (near + 12), y0 + dy * (near + 12), ground_z + WAIST, *S)]), r'^RAY end'))
+        far = near + 12 - back[0]['dist'] if back.get(0, {}).get('dist') is not None else prof['back']
+        report['rock'] = dict(heading=round(heading, 1), profile=prof, near_m=round(near, 2), far_m=round(far, 2), hit=hit.get('first'),
+                              hitlayer=hit.get('hitlayer'), kind=hit.get('kind'), ground=ground_z)
         # 3. spotchecks
         mid = (near + far) / 2
         inside = (x0 + dx * mid, y0 + dy * mid, ground_z)
