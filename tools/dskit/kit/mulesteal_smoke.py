@@ -533,7 +533,12 @@ def stage_setup():
     camp_posts = [p for p in rows[0] if p['at'] and (metres(p['at'], camp) or 1e9) <= 150]
     OBS['camp_post_ids_s0'] = post_ids(camp_posts)
     check('camp_posts_found_s0', bool(camp_posts))
-    check('post_ids_agree_both', bool(rows[1]) and set(post_ids(rows[0])) == set(post_ids(rows[1])))
+    if rows[1]:
+        check('post_ids_agree_both', set(post_ids(rows[0])) == set(post_ids(rows[1])))
+    else:
+        # From the far standoff (about 215 m) s1's game holds no post contents yet (mcs1, mcs2, mf1, mf2); the naming is checked once
+        # its copy is in the post (s1_names_the_servers_post).
+        live.skip('post_ids_agree_both', 's1 lists no post records from its standoff')
     OBS['worldmules_s0'] = worldmules(0)
     OBS['worldmules_s1'] = worldmules(1)
     OBS['standoff_m'] = dict(s0=metres(standoff(camp, S['standoff']), near[0]['at']), s1=metres(standoff(camp, S['far']), near[0]['at']))
@@ -777,7 +782,10 @@ def stage_deliver():
     check('s0_one_record_at_the_post', len(s0) == 1)
     check('s1_shows_the_case_at_the_post', len(s1) == 1)
     state['s1_copy'] = s1[0] if s1 else None
-    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in (posts(1) or []) if p['hash'] == RESINS]
+    s1rows = [p for p in (posts(1) or []) if p['hash'] == RESINS]
+    OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in s1rows]
+    # s1's own census names the post (construction, slot) as the server does: the two games name posts alike.
+    check('s1_names_the_servers_post', bool(c) and any(shelf_carrier(p['construction'], p['slot']) == c.get('carrier') for p in s1rows))
 
 
 def stage_back():
