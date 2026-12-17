@@ -1305,6 +1305,15 @@ static void muleGround(){
         auto later=g.collect(3000,1000);const Request* p=find(later,Op::Put);
         CHECK(p&&p->id==id&&p->where=="mule"&&p->carrier==uuid&&p->fromWhere=="ground");
     }
+    // Its MULE drops it where the server refuses the landing (far): the record stays while the landing is asked again (live mf2).
+    {Game g("ann");boot(g);auto slot=ground(g,id,5);g.set(slot,2,7,2,3);auto r=g.rec(slot);r->carrier=8;r->mule=uuid;r->muleAuthority=true;
+     auto o=g.tick();const Request* put=find(o,Op::Put);CHECK(put&&put->where=="mule");
+     if(put)g.core.reply(put->tag,200,R"({"format":1,"case":)"+cj(id,"mule",uuid,7,2,3)+"}",g.now);
+     g.set(slot,1,180,0,0);r=g.rec(slot);r->mule=uuid;r->muleAuthority=true;
+     o=g.tick();put=find(o,Op::Put);CHECK(put&&put->where=="ground");
+     if(put)g.core.reply(put->tag,403,R"({"format":1,"code":"far","case":)"+cj(id,"mule",uuid,7,2,3)+"}",g.now);
+     bool deleted=false,again=false;for(int k=0;k<600;++k){auto t=g.tick(100);deleted=deleted||has(t,Action::Delete);if(auto p=find(t,Op::Put))again=again||p->where=="ground";}
+     CHECK(!deleted&&g.rec(slot)&&g.core.caseOf(slot)==id&&again);}
     // A MULE that takes it out of a post again is still reported only by the game that runs it.
     {Game g("ann");boot(g);g.core.feed(200,feedOf({R"({"id":"cpost","hash":)"+std::to_string(Crate)+R"(,"where":"post","holder":"","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"life":[1,0.5]})"}),g.now);
      auto h=g.add(Crate,0,2,140,0,0);auto r=g.rec(h);r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;g.porter={130,0,0};

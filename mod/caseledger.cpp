@@ -865,7 +865,14 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             if(now_>=en.retryAt){Request q=base(Op::Put,en);q.where="ground";q.at=porter_;q.area=area_;en.opTag=send(q,Pending{});}
             return;}
 #endif
+#ifndef MUTANT_CASELEDGER_LANDING_RETRY_DELETED
+        if(l.muleAuthority&&(l.where==InWorld||stored(l.where))){
+            // A refused landing is asked again later; meanwhile the record stays where its MULE put it (live mf2: refused as far, the
+            // crate the MULE dropped at its post was deleted in front of the porter until the home 8 minutes later).
+            if(now_<en.retryAt)return;
+#else
         if(l.muleAuthority&&(l.where==InWorld||stored(l.where))&&now_>=en.retryAt){
+#endif
             Request q=base(Op::Put,en);q.where=l.where==InWorld?"ground":placeName(l.where);q.carrier=stored(l.where)?l.storage:std::string();q.at=l.position;q.area=area_;
             // Delivered to its camp's post: the place `post`, nobody's, which every game near it shows and any porter there takes.
 #ifndef MUTANT_CASELEDGER_POST_AS_SHELF

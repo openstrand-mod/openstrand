@@ -715,7 +715,8 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 - Stolen cases use `put` to `where: mule`, `carrier: <MULE locator UUID>`. Their stored holder is the UUID and their
   carrier is empty. A case gathered from `ground` is taken when the reporting porter stands within 500 m of where it lay
   (`MuleGatherRange`: his game shows ground cases within 400 m of him), else `403 not-yours`. The reporting account is saved
-  separately as custodian. That account, or a game within 15 m
+  separately as custodian. A MULE is reported (`put mule`) only within 500 m of the reporting porter. The custodian may land
+  it on the `ground` within 150 m of his porter or of where he last reported the MULE (it drops it where it walks). That account, or a game within 15 m
   of the last reported place, may report movement or a landing with `put ground`, `put post` or `put shelf`. Other games
   draw no copy while the case is on a MULE.
 - A MULE's delivery is `put` to `where: post`, `carrier: post-<construction>-<slot>` (the MULE post's construction id and slot

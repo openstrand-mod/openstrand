@@ -21,7 +21,9 @@ constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
 // server's place of him lagging.
 constexpr double MuleGatherRange=500;
 // Where a case leaving a MULE (or landing in a post from the ground) may land: within this of the reporting custodian's porter, never
-// at a place he only names, so a put to mule never becomes a remote take.
+// at a place he only names, so a put to mule never becomes a remote take. On the ground it may also land within this of where the
+// custodian last reported the MULE (the MULE drops it where it walks: live mf2, at its post 173 m from the porter, was refused);
+// a MULE is reported only within MuleGatherRange of the reporting porter.
 constexpr double MuleLandRange=150;
 constexpr double PostTakeRange=30;     // a porter takes from a MULE post standing at it (the server's place for him may lag a little)
 constexpr double PostReach=250;        // a MULE delivers to its camp's post: within this of where its custodian last reported the MULE
@@ -234,6 +236,9 @@ public:
             if(dest!="ground"&&dest!="mule"&&dest!="post"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
             const auto carrier=d.get("carrier").string();
             if(dest=="mule"&&!muleUuid(carrier))return error(400,"carrier");
+#ifndef MUTANT_CASES_MULE_AT_ANYWHERE
+            if(dest=="mule"&&!near(here,p,MuleGatherRange))return error(403,"far",&c);   // a MULE runs around its reporter's porter
+#endif
             if(dest=="post"&&!postCarrier(carrier))return error(400,"carrier");
             // Only a MULE puts into its post: a case comes there from a MULE (or from the ground it gathered between two reads, or another post).
             if(dest=="post"&&c.where!="mule"&&c.where!="ground"&&c.where!="post")return error(403,"not-yours",&c);
@@ -250,7 +255,12 @@ public:
 #else
             const bool home=false;
 #endif
-            if(c.where=="mule"&&dest!="mule"&&!home&&!near(here,p,c.custodian==me?MuleLandRange:15))return error(403,"far",&c);
+#ifndef MUTANT_CASES_MULE_LAND_PORTER_ONLY
+            const bool dropped=dest=="ground"&&c.custodian==me&&near(c.at,p,MuleLandRange);   // where the MULE walks
+#else
+            const bool dropped=false;
+#endif
+            if(c.where=="mule"&&dest!="mule"&&!home&&!dropped&&!near(here,p,c.custodian==me?MuleLandRange:15))return error(403,"far",&c);
 #endif
             if(storage(dest)&&!carrierOk(carrier))return error(400,"carrier");
             if(storage(dest)){

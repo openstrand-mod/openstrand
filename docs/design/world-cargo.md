@@ -183,7 +183,10 @@ landing; a nearby game may take over reports on an authority change. Other games
 has no custodian, the next game that reports the MULE (`put` to `mule`) becomes custodian, with no distance check against the
 stale place.
 A case leaves the MULE (`put` to `ground`, `shelf` or `cart`) only at a place within reach of the reporting porter's own
-position (`MuleLandRange` 150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names.
+position (`MuleLandRange` 150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names;
+on the `ground` the custodian may also land it within 150 m of where he last reported the MULE, which he reports only within
+500 m of his porter (live mf2: the MULE dropped it at its post 173 m from the porter and the landing was refused). A refused
+landing is asked again later while the record stays where the MULE put it (it was deleted until the home 8 minutes later).
 
 **Home to the post.** A MULE's delivery is the place `post` (`carrier: post-<construction>-<slot>`, no holder): every game near
 the post reads it, the game whose MULE delivered it keeps its record in the post, every other game makes its copy at the post
