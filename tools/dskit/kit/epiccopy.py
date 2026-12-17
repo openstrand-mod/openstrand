@@ -42,6 +42,10 @@ def settings():
 
 
 def lin(p): return Path(subprocess.run(['wslpath', '-u', p], capture_output=True, text=True, check=True).stdout.strip())
+def start_program():
+    """DS_EPIC_START as WSL starts it: a Windows path by its /mnt form."""
+    start = settings()[2]
+    return str(lin(start)) if re.match(r'[A-Za-z]:\\', start) else start
 def game(): return lin(settings()[0])
 def data(): return lin(settings()[1])
 
@@ -149,8 +153,7 @@ def launch(n, run_file, extra_env=None):
     executable, Legendary with the isolation environment. The run file holds its identity (pid, creation time, image),
     so ds.py's alive and stop work as for a kit copy."""
     sys.path.insert(0, str(KIT.parent)); sys.path.insert(0, str(KIT)); import kitenv, dsconfig
-    game_win, data_win, start = settings()
-    if re.match(r'[A-Za-z]:\\', start): start = str(lin(start))   # a Windows path: started from WSL by its /mnt form
+    game_win, data_win, _ = settings(); start = start_program()
     run_file = Path(run_file)
     if run_file.exists(): raise SystemExit(f'run output exists: {run_file}')
     if not (game() / IMAGE).is_file(): raise SystemExit(f'no {IMAGE} in DS_EPIC_GAME')

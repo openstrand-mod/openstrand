@@ -36,6 +36,13 @@ class EpicSlot(unittest.TestCase):
                 epiccopy.folder(0)
             self.assertIn('DS_EPIC_DATA', str(raised.exception))
 
+    def test_a_windows_start_program_is_started_by_its_wsl_path(self):
+        env = {'DS_EPIC_GAME': 'C:\\G', 'DS_EPIC_DATA': 'C:\\D'}
+        with mock.patch.dict(os.environ, dict(env, DS_EPIC_START='C:\\Tools\\start.exe')), mock.patch.object(epiccopy, 'lin', lambda p: pathlib.Path('/mnt/c/Tools/start.exe')):
+            self.assertEqual(epiccopy.start_program(), '/mnt/c/Tools/start.exe')
+        with mock.patch.dict(os.environ, dict(env, DS_EPIC_START='/usr/local/bin/start')):
+            self.assertEqual(epiccopy.start_program(), '/usr/local/bin/start')
+
     def test_smoke_logs_of_an_epic_run_are_in_its_data_folder(self):
         import smokelib
         epic = dict(pid=7, created=0x1d, store='epic', instance='/fake/epic-data')

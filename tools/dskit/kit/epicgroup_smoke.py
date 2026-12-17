@@ -103,7 +103,7 @@ try:
     report['launch_s0'] = ds(0, 'launch')[-100:]; started.append(0)
     check('in_world_s0', 'AUTO in game' in (ds(0, 'wait', 'AUTO in game', '240') or ''))
     if epic_pids(): raise SystemExit('the Epic copy already runs')
-    subprocess.Popen([START, 'launch', EPIC_APP, '--skip-version-check'], env=wsl(isolation()), cwd='/mnt/c', stdin=subprocess.DEVNULL,
+    subprocess.Popen([epiccopy.start_program(), 'launch', EPIC_APP, '--skip-version-check'], env=wsl(isolation()), cwd='/mnt/c', stdin=subprocess.DEVNULL,
                      stdout=open(RUN / 'epic-start.out', 'w'), stderr=subprocess.STDOUT)
     epic_pid = until(lambda: (epic_pids() or [None])[0], 120)
     check('epic_started', bool(epic_pid))
