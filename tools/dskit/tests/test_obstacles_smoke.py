@@ -45,56 +45,39 @@ class Lines(unittest.TestCase):
         self.assertEqual(ob.rays_text([(1, 2, 3, 4, 5, 6), (1, 2, 3, 4, 5, 6, 79)]), '1.00 2.00 3.00 4.00 5.00 6.00;1.00 2.00 3.00 4.00 5.00 6.00 79')
 
 
-class Rock(unittest.TestCase):
-    D = [2 + 0.5 * i for i in range(30)]
-
-    def profile(self, bumps):
-        h = [100.0 + 0.05 * d for d in self.D]   # a gentle rise
-        for lo, hi, up in bumps:
-            h = [v + up if lo <= d < hi else v for d, v in zip(self.D, h)]
-        return h
-
-    def test_a_rock_on_a_slope(self):
-        r = ob.rock_in_profile(self.D, self.profile([(6.0, 8.0, 1.8)]))
-        self.assertIsNotNone(r); self.assertAlmostEqual(r['face'], 5.75, 1); self.assertGreaterEqual(r['top'] - r['before'], 1.3)
-
-    def test_a_terrace_or_a_low_bump_is_no_rock(self):
-        self.assertIsNone(ob.rock_in_profile(self.D, self.profile([(6.0, 99.0, 2.0)])))   # up and never down: a terrace
-        self.assertIsNone(ob.rock_in_profile(self.D, self.profile([(6.0, 8.0, 0.8)])))    # knee high
-        self.assertIsNone(ob.rock_in_profile(self.D, [None] * len(self.D)))
-
-    def test_mutant_terraces_count(self):
-        def no_way_down(dists, heights):
-            for i in range(2, len(dists)):
-                if None not in (heights[i], heights[i - 2]) and heights[i] - heights[i - 2] >= ob.ROCK_TALL_M:
-                    return dict(face=dists[i], before=heights[i - 2], top=heights[i], back=dists[i])
-            return None
-        with patch.object(ob, 'rock_in_profile', no_way_down):
-            expect_mutant_caught(self, self.test_a_terrace_or_a_low_bump_is_no_rock)
+class Obstacle(unittest.TestCase):
+    def test_the_nearest_hit_far_enough(self):
+        fan = [(0.0, 'r0', dict(first=[0, 9, 101], dist=9.0)), (10.0, 'r1', dict(first=[1, 5, 101], dist=5.0)),
+               (20.0, 'r2', dict(first=[2, 2, 101], dist=2.0)), (30.0, 'r3', dict(layer=8, hits=0))]
+        self.assertEqual(ob.obstacle_from(fan)[:2], (10.0, 'r1'))   # 2 m: too near to walk at
+        self.assertIsNone(ob.obstacle_from([(30.0, 'r3', dict(layer=8, hits=0))]))
 
 
 class Inside(unittest.TestCase):
-    def spot(self, nudged, verdict='inside', after='clear', moved=1.0):
-        return dict(verdict=verdict, after=after, moved=moved, nudged=nudged)
+    def spot(self, verdict='inside', after='clear', moved=1.0, z=100.0):
+        return dict(verdict=verdict, after=after, moved=moved, nudged=[1.0, 2.0, z])
 
-    def test_nudged_out_of_the_rock(self):
-        # the rock spans 5..7 m along heading 0 (north) from the start
-        self.assertTrue(ob.inside_ok(self.spot([1.0, 6.0, 100]), 5, 7, (0, 0), 0))     # beside it
-        self.assertTrue(ob.inside_ok(self.spot([0.0, 4.5, 100]), 5, 7, (0, 0), 0))     # in front of it
-        self.assertFalse(ob.inside_ok(self.spot([0.0, 6.0, 100]), 5, 7, (0, 0), 0))    # still in it
-        self.assertFalse(ob.inside_ok(self.spot([1.0, 6.0, 100], verdict='clear'), 5, 7, (0, 0), 0))
-        self.assertFalse(ob.inside_ok(self.spot([1.0, 6.0, 100], after='inside'), 5, 7, (0, 0), 0))
-        self.assertFalse(ob.inside_ok(self.spot([5.0, 6.0, 100], moved=5.0), 5, 7, (0, 0), 0))
+    def test_nudged_to_a_place_our_rays_confirm(self):
+        good = dict(ground=100.1, head_hit=False)
+        self.assertTrue(ob.inside_ok(self.spot(), good))
+        self.assertTrue(ob.inside_ok(self.spot(verdict='underground'), good))
+        self.assertFalse(ob.inside_ok(self.spot(verdict='clear'), good))
+        self.assertFalse(ob.inside_ok(self.spot(after='inside'), good))
+        self.assertFalse(ob.inside_ok(self.spot(moved=0), good))
+        self.assertFalse(ob.inside_ok(self.spot(moved=5.0), good))
+        self.assertFalse(ob.inside_ok(self.spot(), dict(ground=101.0, head_hit=False)))   # floating or sunk
+        self.assertFalse(ob.inside_ok(self.spot(), dict(ground=100.0, head_hit=True)))    # a roof over the head
+        self.assertFalse(ob.inside_ok(self.spot(), None))
 
-    def test_mutant_any_nudge_passes(self):
-        with patch.object(ob, 'inside_ok', lambda spot, *a: bool(spot) and spot['moved'] > 0):
-            expect_mutant_caught(self, self.test_nudged_out_of_the_rock)
+    def test_mutant_the_mods_word_alone(self):
+        with patch.object(ob, 'inside_ok', lambda spot, stand: bool(spot) and spot['after'] == 'clear' and spot['moved'] > 0):
+            expect_mutant_caught(self, self.test_nudged_to_a_place_our_rays_confirm)
 
 
 class Plan(unittest.TestCase):
     def test_dry_plan_names_every_check(self):
         p = ob.plan()
-        for k in ('rock_found', 'ray_stops_at_rock', 'spot_inside', 'spot_under', 'spot_feet', 'walk_resolved'):
+        for k in ('obstacle_found', 'ray_stops_at_obstacle', 'spot_inside', 'spot_under', 'spot_feet', 'walk_resolved'):
             self.assertIn(k, p['pass_requires'])
         self.assertIn('smoke obstacles', (KIT / 'smoke-areas.txt').read_text())
 
