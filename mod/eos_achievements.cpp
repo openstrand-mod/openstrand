@@ -87,19 +87,28 @@ Hook::State Hook::step(const Env& env,uint64_t now){
     if(!get(env.read,unlock,tu)||!tu||(env.isCode&&!env.isCode(tu))){fail(std::string(kUnlock)+"'s import slot does not hold code");return state();}
     if(!get(env.read,ingest,ti)||!ti||(env.isCode&&!env.isCode(ti))){fail(std::string(kIngest)+"'s import slot does not hold code");return state();}
     oUnlock_=reinterpret_cast<FnUnlock>(uintptr_t(tu));oIngest_=reinterpret_cast<FnIngest>(uintptr_t(ti));
+    // The tick, where held-back calls reach EOS. Without it they reach EOS at once (as before), and the log says so.
+    std::string tickWhy;uint64_t tt=0;
+    const uint64_t tick=importSlot(env.read,env.imageBase,kDll,kTick,tickWhy);
+    if(tick&&(!get(env.read,tick,tt)||!tt||(env.isCode&&!env.isCode(tt)))){tt=0;tickWhy=std::string(kTick)+"'s import slot does not hold code";}
+    oTick_=tt?reinterpret_cast<FnTick>(uintptr_t(tt)):nullptr;
     std::vector<codepatch::Item> items{
         codepatch::slot(std::string("achievements ")+kUnlock,unlock,uint64_t(uintptr_t(&detUnlock)),tu),
 #ifndef MUTANT_EOSACH_STATS_UNHOOKED
         codepatch::slot(std::string("achievements ")+kIngest,ingest,uint64_t(uintptr_t(&detIngest)),ti),
 #endif
     };
+    if(tt)items.push_back(codepatch::slot(std::string("achievements ")+kTick,tick,uint64_t(uintptr_t(&detTick)),tt));
     group_=env.memory&&env.table?std::make_unique<codepatch::Group>("achievements-epic",*env.memory,*env.table):std::make_unique<codepatch::Group>("achievements-epic");
     g_hook.store(this,std::memory_order_release);
     std::string applyWhy;
     if(!group_->apply(items,applyWhy)){g_hook.store(nullptr);fail("the import table could not be patched: "+applyWhy);return state();}
+    tickOn_.store(tt!=0,std::memory_order_release);
     state_.store(State::Installed,std::memory_order_release);
     say(std::string("ACHIEVEMENTS guard ON (Epic): ")+kUnlock+" and "+kIngest+" import slots; in ordinary play every call reaches Epic, "
         "held back while a test tool is in use and for the session after a spawn, a lab command or god mode\n");
+    say(tt?std::string("ACHIEVEMENTS Epic: a held-back call reaches EOS empty from the game's next ")+kTick+"\n"
+          :"ACHIEVEMENTS Epic: a held-back call reaches EOS empty at once ("+tickWhy+")\n");
     return state();
 }
 
@@ -126,7 +135,8 @@ void Hook::detUnlock(void* handle,const UnlockOptions* o,void* clientData,void* 
     {h->oUnlock_(handle,o,clientData,callback);return;}
 #endif
     UnlockOptions none=*o;none.achievementsCount=0;none.achievementIds=nullptr;   // reaches EOS empty: the callback still comes
-    h->oUnlock_(handle,&none,clientData,callback);
+    Pending p;p.unlock=true;p.handle=handle;p.u=none;p.clientData=clientData;p.callback=callback;
+    if(!h->later(p))h->oUnlock_(handle,&none,clientData,callback);
 }
 void Hook::detIngest(void* handle,const IngestOptions* o,void* clientData,void* callback){
     Hook* h=current();if(!h||!h->oIngest_)return;
@@ -146,6 +156,25 @@ void Hook::detIngest(void* handle,const IngestOptions* o,void* clientData,void* 
         }
     if(!block||!o){h->oIngest_(handle,o,clientData,callback);return;}
     IngestOptions none=*o;none.statsCount=0;none.stats=nullptr;
-    h->oIngest_(handle,&none,clientData,callback);
+    Pending p;p.unlock=false;p.handle=handle;p.i=none;p.clientData=clientData;p.callback=callback;
+    if(!h->later(p))h->oIngest_(handle,&none,clientData,callback);
+}
+bool Hook::later(Pending p){
+#ifndef MUTANT_EOSACH_BLOCK_AT_ONCE
+    if(!tickOn_.load(std::memory_order_acquire))return false;
+    std::lock_guard<std::mutex> g(pendingLock_);pending_.push_back(p);return true;
+#else
+    (void)p;return false;
+#endif
+}
+uint32_t Hook::waiting() const {std::lock_guard<std::mutex> g(pendingLock_);return uint32_t(pending_.size());}
+void Hook::detTick(void* platform){
+    Hook* h=current();if(!h||!h->oTick_)return;
+    h->oTick_(platform);
+    std::vector<Pending> now;{std::lock_guard<std::mutex> g(h->pendingLock_);now.swap(h->pending_);}
+    for(auto& p:now){
+        if(p.unlock)h->oUnlock_(p.handle,&p.u,p.clientData,p.callback);
+        else h->oIngest_(p.handle,&p.i,p.clientData,p.callback);
+    }
 }
 }

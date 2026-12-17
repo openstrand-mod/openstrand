@@ -24,6 +24,15 @@ int main() {
     CHECK(unmapped(toBuild(map,0x3000)));                     // only the pinned build has it
     CHECK(unmapped(toBuild(map,0x1f00)));
     CHECK(toPinned(map,0x2050)==0x2010);
+    {   // Runs in another order on the build side (the Epic map has 1,892 such runs): the inverse finds each.
+        static const Run swapped[]={{0x1000,0x5000,0x10},{0x2000,0x1000,0x10},{0x3000,0x3000,0x10}};
+        static const Map other{"swapped","00",swapped,3};
+        CHECK(toPinned(other,0x5004)==0x1004);
+        CHECK(toPinned(other,0x1008)==0x2008);
+        CHECK(toPinned(other,0x3000)==0x3000);
+        CHECK(unmapped(toPinned(other,0x2000)));
+        CHECK(toBuild(other,0x1004)==0x5004&&toBuild(other,0x2008)==0x1008);
+    }
     CHECK(toPinned(map,0x2140)==0x2100);
     CHECK(unmapped(toPinned(map,0x2000)));                    // the build's own bytes before the moved run
 
@@ -55,6 +64,12 @@ int main() {
     // and its two pins, and the construction request's type-to-id-kind call. A map made without them turns both off again.
     CHECK(toBuild(EpicMap,0x287f250)==0x2881fc0&&toBuild(EpicMap,0x287fd26)==0x2882a96&&toBuild(EpicMap,0x287fd96)==0x2882b06);
     CHECK(toBuild(EpicMap,0x2ccf1d0)==0x2cd1f40);
+    // The inverse on the checked-in map, where the build side runs in another order: the rain shelter's two class
+    // pointers (live 2026-12-17) and the generator's, each back at its pinned RVA.
+    CHECK(toPinned(EpicMap,0x3ddd058)==0x3ddb098&&toPinned(EpicMap,0x3ddd088)==0x3ddb0a8);
+    CHECK(toPinned(EpicMap,0x3ddffa8)==0x3dde050&&toPinned(EpicMap,0x3ddffb8)==0x3dde060);
+    { size_t back=0;for(size_t i=0;i<EpicMap.count;++i){const Run& r=EpicMap.runs[i];back+=toPinned(EpicMap,r.build)==r.pinned;}
+      CHECK(back==EpicMap.count); }
 
     {   // A code pin on a mapped build: a rel32 that reaches the same place through the map is the same code.
         std::vector<uint8_t> image(0x3000,0xcc);

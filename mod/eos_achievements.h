@@ -9,6 +9,11 @@
 // replaces them through the patch table (codepatch.h), as the Steam guard replaces vtable slots. While the guard blocks,
 // a call still reaches EOS, with no achievement or stat in it, so the game gets its completion callback as usual and
 // nothing is written; otherwise it passes unchanged.
+// A blocked call reaches EOS from the game's next EOS_Platform_Tick (a third import slot, after the real tick), not from
+// inside the game's call: EOS answers an empty call at once, inside it, and the game's completion callback then waited
+// on a lock its caller held (live 2026-12-17, the Epic copy hung right after each held-back unlock: one thread in the
+// callback, called from EOS from the mod's detour, waiting; the main thread waiting on that job). In the tick the
+// callback runs where EOS runs every callback. Without the tick import a blocked call reaches EOS at once, as before.
 //
 // Pure apart from the process (the tests give the memory, the import table and the originals).
 #include "achievements.h"
@@ -24,7 +29,7 @@
 #include <vector>
 namespace mod::eosach {
 constexpr char kDll[]="EOSSDK-Win64-Shipping.dll";
-constexpr char kUnlock[]="EOS_Achievements_UnlockAchievements",kIngest[]="EOS_Stats_IngestStat";
+constexpr char kUnlock[]="EOS_Achievements_UnlockAchievements",kIngest[]="EOS_Stats_IngestStat",kTick[]="EOS_Platform_Tick";
 
 // PE header: e_lfanew, and the import directory's RVA and size (optional header at +0x18, data directory 1).
 namespace pe { constexpr uint64_t Lfanew=0x3c,ImportDir=0x18+0x78,ImportDirSize=0x18+0x7c; }
@@ -38,6 +43,7 @@ static_assert(sizeof(void*)!=8||(offsetof(UnlockOptions,achievementIds)==16&&off
 static_assert(sizeof(void*)!=8||(offsetof(IngestOptions,stats)==16&&offsetof(IngestOptions,statsCount)==24&&offsetof(IngestData,ingestAmount)==16),"EOS layout");
 using FnUnlock=void(*)(void* handle,const UnlockOptions*,void* clientData,void* callback);
 using FnIngest=void(*)(void* handle,const IngestOptions*,void* clientData,void* callback);
+using FnTick=void(*)(void* platform);
 
 // ---------------------------------------------------------------- the import table
 using Read=std::function<bool(uint64_t,void*,size_t)>;
@@ -65,6 +71,8 @@ public:
     static Hook* current();
     static void detUnlock(void* handle,const UnlockOptions*,void* clientData,void* callback);
     static void detIngest(void* handle,const IngestOptions*,void* clientData,void* callback);
+    static void detTick(void* platform);
+    uint32_t waiting() const;   // blocked calls not yet given to EOS (the next tick gives them)
     uint32_t achievements() const {return ach_.load();}
     uint32_t stats() const {return stat_.load();}
     uint32_t blocked() const {return blocked_.load();}
@@ -77,7 +85,12 @@ private:
     std::mutex lock_;std::deque<std::string> lines_;
     Read read_;
     std::atomic<uint32_t> ach_{0},stat_{0},blocked_{0};
-    FnUnlock oUnlock_=nullptr;FnIngest oIngest_=nullptr;
+    FnUnlock oUnlock_=nullptr;FnIngest oIngest_=nullptr;FnTick oTick_=nullptr;
+    // A blocked call, emptied, for the next tick.
+    struct Pending {bool unlock=true;void* handle=nullptr;UnlockOptions u{};IngestOptions i{};void* clientData=nullptr;void* callback=nullptr;};
+    mutable std::mutex pendingLock_;std::vector<Pending> pending_;
+    std::atomic<bool> tickOn_{false};   // the tick slot is patched: held-back calls wait for it
+    bool later(Pending p);   // queued for the tick (false: no tick hooked, give it to EOS now)
     std::unique_ptr<codepatch::Group> group_;
 };
 }

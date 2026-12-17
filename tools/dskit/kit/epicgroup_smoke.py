@@ -28,7 +28,8 @@ EPIC_APP = 'c38f51843fdf4db0b24fc907b8d78221'
 PORT = 49100
 import smokelib
 win = smokelib.win
-def lin(p): return Path(subprocess.run(['wslpath', '-u', p], capture_output=True, text=True, check=True).stdout.strip())
+import epiccopy   # the Epic copy's helpers (also DS_EPIC_SLOT's, for the two-copy smokes)
+lin, wsl, ps, epic_pids, epic_account, copy_signed = epiccopy.lin, epiccopy.wsl, epiccopy.ps, epiccopy.pids, epiccopy.account, epiccopy.copy_signed
 missing = [k for k in ('DS_EPIC_GAME', 'DS_EPIC_DATA', 'DS_EPIC_START') if not os.environ.get(k)]
 if missing: sys.exit('epicgroup: set ' + ', '.join(missing) + ' (see the usage)')
 EPIC_WIN, DATA_WIN, START = os.environ['DS_EPIC_GAME'], os.environ['DS_EPIC_DATA'], os.environ['DS_EPIC_START']
@@ -46,19 +47,7 @@ modlog = smokelib.Logs(run)
 
 def isolation(peers=''):
     """A kit copy's isolation environment (redirect_support.redirect_env), for the scratch data folder."""
-    from common import load_profile
-    from redirect_support import redirect_env, quiet_env
-    env = dict(redirect_env(load_profile(), LAB / 's0'))
-    env.update(COOP_MODULE_INSTANCE=DATA_WIN, COOP_REDIRECT_INSTANCE=DATA_WIN + '\\redirect-data', COOP_NETWORK_PEERS=peers,
-               COOP_THREAD_TRACE='1', COOP_VIRTUAL_PAD='1', COOP_BACKGROUND_FPS=os.environ.get('DS_BACKGROUND_FPS', '2'), **quiet_env())
-    return env
-def wsl(env): return dict(os.environ, **env, WSLENV=':'.join(filter(None, [os.environ.get('WSLENV', '')] + list(env))))
-def ps(cmd): return subprocess.run(['powershell.exe', '-NoProfile', '-Command', cmd], capture_output=True, text=True, timeout=60).stdout
-def epic_pids():
-    """Processes of the Epic copy's executable in DS_EPIC_GAME (never another copy)."""
-    out = ps("Get-Process DeathStranding -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.Id)|$($_.Path)\" }")
-    want = (EPIC_WIN.rstrip('\\') + '\\DeathStranding.exe').lower()
-    return [int(l.split('|')[0]) for l in out.splitlines() if '|' in l and l.split('|', 1)[1].strip().lower() == want]
+    return epiccopy.isolation(0, peers)
 def epic_log():
     logs = sorted(glob.glob(str(DATA / 'redirect-data/mod/mod-*.log')), key=os.path.getmtime)
     return Path(logs[-1]).read_text(errors='replace') if logs else ''
@@ -68,38 +57,22 @@ def prepare(args, env):
     try: return p.wait(timeout=60)
     except subprocess.TimeoutExpired:
         p.kill(); return 'timeout (an error dialog?)'
-EPIC_SAVES = 'redirect-data/locallow/kojimaproductions/deathstrandingdc'
-def epic_account():
-    """The Epic copy's account folder (32 hex digits, the one with a profile) and the save user its profile names."""
-    sys.path.insert(0, str(TOOLS)); import dsresign
-    for prof in sorted(glob.glob(str(DATA / EPIC_SAVES / '*/profile/profile.dat')), key=os.path.getmtime, reverse=True):
-        if not re.fullmatch(r'[0-9a-f]{32}', Path(prof).parent.parent.name): continue
-        raw = Path(prof).read_bytes(); head, data = dsresign.split(raw); data = bytearray(data); dsresign.xor(data)
-        return Path(prof).parent.parent, dsresign.user_id(data)
-    return None, None
-def copy_signed(src, to, user):
-    """Every file of src into to, a save block re-signed for user (a file that is not one, a picture or a .cfg, as it is)."""
-    sys.path.insert(0, str(TOOLS)); import dsresign
-    to.mkdir(parents=True, exist_ok=True)
-    for f in src.iterdir():
-        if f.is_file():
-            raw = f.read_bytes()
-            try: raw = dsresign.resign(raw, user)
-            except Exception: pass
-            (to / f.name).write_bytes(raw)
 def seed(account, user):
-    """s0's profile files and newest checkpoint re-signed for the Epic account: its profile and manualsave0."""
+    """s0's profile files and newest checkpoint re-signed for the Epic account: its profile and manualsave0, its only save
+    (a two-copy smoke with DS_EPIC_SLOT leaves its own checkpoints there, and the game continues from the newest)."""
     saves = LAB / 's0/redirect-data/local/kojimaproductions/deathstrandingdc'
     profiles = [f for f in saves.glob('*/profile') if (f / 'profile.dat').is_file()]
     if profiles: copy_signed(max(profiles, key=lambda f: (f / 'profile.dat').stat().st_mtime), account / 'profile', user)
     folders = [f for f in saves.glob('*/*save*') if (f / 'checkpoint.dat').is_file()]
     newest = max(folders, key=lambda f: (f / 'checkpoint.dat').stat().st_mtime)
     to = account / 'manualsave0'
-    if to.exists(): shutil.rmtree(to)
+    for f in account.iterdir():
+        if epiccopy.SAVE.match(f.name): shutil.rmtree(f)
     copy_signed(newest, to, user)
     return newest.name
 
 mod0 = LAB / 's0/redirect-data/mod/mod.json'; original0 = mod0.read_text()
+modE = DATA / 'redirect-data/mod/mod.json'; originalE = modE.read_text() if modE.exists() else None
 epic_pid = None; started = []; proxy = EPIC / 'avrt.dll'; had_proxy = proxy.exists()
 try:
     account, user = epic_account()
@@ -121,7 +94,6 @@ try:
     env0 = redirect_env(load_profile(), LAB / 's0')
     report['launcher_exit_s0'] = prepare(['--game-dir', win(LAB / 's0'), '--data-dir', win(LAB / 's0'), '--dev-session', str(session), '--group-host'], env0)
     report['launcher_exit_epic'] = prepare(['--game-dir', EPIC_WIN, '--data-dir', DATA_WIN, '--dev-session', str(session), '--group-join', f'127.0.0.1:{PORT}'], isolation())
-    modE = DATA / 'redirect-data/mod/mod.json'
     configs = [json.loads(mod0.read_text()), json.loads(modE.read_text()) if modE.exists() else {}]
     for name, c in zip(('s0', 'epic'), configs):
         report[f'config_{name}'] = {k: c.get(k) for k in ('server', 'session', 'relay', 'player_id', 'online_server')}
@@ -133,7 +105,7 @@ try:
     report['launch_s0'] = ds(0, 'launch')[-100:]; started.append(0)
     check('in_world_s0', 'AUTO in game' in (ds(0, 'wait', 'AUTO in game', '240') or ''))
     if epic_pids(): raise SystemExit('the Epic copy already runs')
-    subprocess.Popen([START, 'launch', EPIC_APP, '--skip-version-check'], env=wsl(isolation()), cwd='/mnt/c', stdin=subprocess.DEVNULL,
+    subprocess.Popen([epiccopy.start_program(), 'launch', EPIC_APP, '--skip-version-check'], env=wsl(dict(isolation(), COOP_CRASH_RECORD='2')),   # the crash recorder, as every smoke's copies cwd='/mnt/c', stdin=subprocess.DEVNULL,
                      stdout=open(RUN / 'epic-start.out', 'w'), stderr=subprocess.STDOUT)
     epic_pid = until(lambda: (epic_pids() or [None])[0], 120)
     check('epic_started', bool(epic_pid))
@@ -154,11 +126,18 @@ try:
     report['world_players'] = len(world.get('players', [])); check('two_players_in_the_world', report['world_players'] == 2)
     ds(0, 'shot', f'epic-{tag}-steam')
     shot = EV / f'{tag}-epic-{tag}-epic.png'
-    r = subprocess.run([*kitenv.WINPY, win(TOOLS / 'shot.py'), str(epic_pid), win(shot), '2'], capture_output=True, text=True, timeout=60,
-                       env=dict(os.environ, SHOT_PRINTWINDOW='1', WSLENV='SHOT_PRINTWINDOW'))
-    report['epic_shot'] = shot.name if shot.exists() else r.stderr[-200:]
+    try:   # a game that stopped answering does not answer PrintWindow either: recorded, and alive_both below decides
+        r = subprocess.run([*kitenv.WINPY, win(TOOLS / 'shot.py'), str(epic_pid), win(shot), '2'], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, SHOT_PRINTWINDOW='1', WSLENV='SHOT_PRINTWINDOW'))
+        report['epic_shot'] = shot.name if shot.exists() else r.stderr[-200:]
+    except subprocess.TimeoutExpired:
+        report['epic_shot'] = 'no picture in 60 s (the window did not answer)'
     report['notable_epic'] = [l for l in epic_log().splitlines() if re.search(r'GAME build|guard|has no place|refused|unavailable|failed|FAILED|exception', l)][-12:]
     check('alive_both', ds(0, 'alive') == 'True' and epic_pid in epic_pids())
+    # The Epic copy's crash recorder (its crash log in the data folder): a hang or a crash counts, not only a gone process.
+    logs = sorted(glob.glob(str(DATA / f'redirect-data/crash-{epic_pid}-*.log')), key=os.path.getmtime)
+    report['faults_epic'] = __import__('crashlog').records(logs[-1]) if logs else None
+    check('no_fault_records_epic', report['faults_epic'] == 0)
 except SystemExit as e:
     ok = False
     if str(e): report['stopped'] = str(e)
@@ -167,6 +146,7 @@ finally:
     if 0 in started: report['stop_s0'] = ds(0, 'stop')[-100:]
     subprocess.run(['powershell.exe', '-NoProfile', '-Command', "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\epic-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
     tmp = mod0.with_suffix('.tmp'); tmp.write_text(original0); tmp.replace(mod0)
+    if originalE is not None: tmp = modE.with_suffix('.tmp'); tmp.write_text(originalE); tmp.replace(modE)
     if not had_proxy and proxy.exists() and not epic_pids():
         try: proxy.unlink()
         except OSError as e: report['proxy_left'] = str(e)

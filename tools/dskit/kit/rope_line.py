@@ -15,7 +15,9 @@ def q(a):
     r = rd(a, 8); return struct.unpack('<Q', r)[0] if len(r) == 8 else 0
 def u(a):
     r = rd(a, 4); return struct.unpack('<I', r)[0] if len(r) == 4 else 0
-mods = (ctypes.c_void_p * 1)(); n = ctypes.c_ulong(); psapi.EnumProcessModules(ctypes.c_void_p(h), mods, 8, ctypes.byref(n)); B = mods[0]
+mods = (ctypes.c_void_p * 1)(); n = ctypes.c_ulong(); psapi.EnumProcessModules(ctypes.c_void_p(h), mods, 8, ctypes.byref(n))
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import imagemap   # Epic copy: RVAs through the build map
+B = imagemap.loaded(int(sys.argv[1]), mods[0])
 M = q(B + 0x7bf4960); out = {'found': False, 'offset': None, 'floats': [], 'object': False}
 if M:
     count = u(M + 0x56a258); L = q(M + 0x56a260)

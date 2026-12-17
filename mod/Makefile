@@ -27,6 +27,7 @@ HEADERS = ../common/crash_rules.h achievements.h eos_achievements.h authority_ca
 SRC += cargo_snapshot.cpp
 SRC += shotrules.cpp shotaim.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
 HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
+HEADERS += image.h builds.h buildmap_epic.h   # the build map: a change relinks mod.dll (objcache compiles what read them)
 SRC += soundrules.cpp soundsync.cpp mod_runtime_sound.cpp
 HEADERS += soundrules.h soundsync.h runtime_sound.h
 HEADERS += voidoutlost_rules.h cargo_snapshot.h ../common/test_support.h perceive.h perceive_stim.h perceive_hook.h runtime_perceive.h
@@ -757,7 +758,7 @@ test: safecopy-test
 # The image of a mapped build (image.h, builds.h; docs/design/epic.md): the run map, the known builds, moved rel32s in
 # code pins, the game-thread stack and the proxy's host table.
 IMAGE_SRC = image_test.cpp discovery.cpp
-IMAGE_MUTANTS = IMAGE_NO_MAP IMAGE_NO_RANGE_END IMAGE_INVERSE_IDENTITY IMAGE_LOADED_NO_MAP BUILDS_ANY CODEPINS_ANY_DISPLACEMENT DISPATCH_HOST_STEAM_ONLY CODEHASH_ALL_SECTIONS
+IMAGE_MUTANTS = IMAGE_NO_MAP IMAGE_NO_RANGE_END IMAGE_INVERSE_IDENTITY IMAGE_BUILD_PINNED_ORDER IMAGE_LOADED_NO_MAP BUILDS_ANY CODEPINS_ANY_DISPLACEMENT DISPATCH_HOST_STEAM_ONLY CODEHASH_ALL_SECTIONS
 build/image-test: $(IMAGE_SRC) image.h builds.h buildmap_epic.h codehash.h codepins.h game_thread.h discovery.h | build
 	$(CXX) $(FLAGS) $(IMAGE_SRC) -o $@
 image-test: build/image-test
@@ -920,6 +921,11 @@ ownlook-test: build/ownlook-test
 .PHONY: ownlook-test
 build/structures-test: structures_test.cpp structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) structures_test.cpp structures.cpp discovery.cpp -o $@
+structures-test: build/structures-test
+	./build/structures-test
+	python3 -B mutants.py --sources "structures_test.cpp structures.cpp discovery.cpp" --prefix build/mutant-structures- STRUCTURE_PAIR_RAW && echo KILLED 1 structure table mutant
+.PHONY: structures-test
+test: structures-test
 build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build
 	$(CXX) $(FLAGS) cargo_test.cpp cargo.cpp discovery.cpp -o $@
 .PHONY: cargo-test
@@ -2137,7 +2143,7 @@ test: achievements-test
 # The Epic copy's achievements guard (eos_achievements.h): the same rule on the two EOS imports, found by name in the
 # import table, patched through the patch table in a fake process, every call through the patched slots.
 EOSACH_SRC = eos_achievements_test.cpp eos_achievements.cpp achievements.cpp $(CODEPATCH_LIB)
-EOSACH_MUTANTS = EOSACH_ANY_DLL EOSACH_STATS_UNHOOKED EOSACH_PASS_ALWAYS EOSACH_BLOCK_FORWARDS
+EOSACH_MUTANTS = EOSACH_ANY_DLL EOSACH_STATS_UNHOOKED EOSACH_PASS_ALWAYS EOSACH_BLOCK_FORWARDS EOSACH_BLOCK_AT_ONCE
 build/eosach-test: $(EOSACH_SRC) eos_achievements.h achievements.h codepatch.h codepatch_fake.h hotload.h | build
 	$(CXX) $(FLAGS) $(EOSACH_SRC) -o $@
 .PHONY: eosach-test

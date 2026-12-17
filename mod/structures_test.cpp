@@ -60,6 +60,21 @@ int main(){
         count=0;CHECK(readTable(sm,manager,base,image).empty());
         objects={manager+PoolBase+5,manager+PoolBase+7ull*Stride};count=2;CHECK(readTable(sm,manager,base,image).size()==4);
     }
+    {   // Another build (a build map): a record's two class pointers are compared through the map. The Epic copy keeps
+        // the rain shelter's second pointer 0x30 after its first (live 2026-12-17); in the pinned build it is 0x10 after.
+        static const mod::image::Run runs[]={{0x3000000,0x3000000,0x8},{0x3000010,0x3000030,0x10}};
+        static const mod::image::Map map{"test","00",runs,2};
+        const uint64_t at=0x140000000,image=0x8000000,manager=0x20000000;
+        const mod::image::Base base(at,&map);
+        uint64_t lo=manager+TableEnd-uint64_t(MaxRecords)*Stride;std::vector<unsigned char> mem(size_t(MaxRecords)*Stride);
+        auto rec=[&](unsigned i,uint32_t id,uint64_t q2){uint64_t r=manager+TableEnd-i*Stride-lo,q0=at+0x3000000;
+            std::memcpy(&mem[r],&q0,8);std::memcpy(&mem[r+16],&q2,8);std::memcpy(&mem[r+0x18],&id,4);mem[r+0x1c]=19;mem[r+0x1e]=2;};
+        rec(1,900,at+0x3000030);   // the shelter as the Epic copy holds it: the pinned build's +0x10 through the map
+        rec(2,901,at+0x3000010);   // 0x10 after in this image: no class pair here (that place has no pinned RVA)
+        mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if(a<lo||a+n>lo+mem.size())return false;std::memcpy(o,&mem[a-lo],n);return true;},at};
+        auto t=readTable(sm,manager,base,image);
+        CHECK(t.size()==1&&t[0].id==900);
+    }
     // The porter's matrix (live: rows -0.819,0.574,0 / -0.574,-0.819,0 / 0,0,1) is yaw 145 degrees.
     { auto r=rotation(145*Pi/180,0,0);CHECK(std::fabs(r[0]+.81915)<1e-4&&std::fabs(r[1]-.57358)<1e-4&&std::fabs(r[3]+.57358)<1e-4&&std::fabs(r[4]+.81915)<1e-4&&std::fabs(r[8]-1)<1e-6); }
     if(!failures)std::puts("structure table and rotation checks passed");

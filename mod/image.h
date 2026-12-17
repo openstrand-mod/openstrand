@@ -14,12 +14,17 @@
 // fails (the feature stays off with its reason) and a vtable comparison is false. Base does not convert to an integer:
 // the compiler finds every sum that would bypass the map. address() is the load address itself (the PE headers, the
 // section table, an address read from the game).
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace mod::image {
-// [pinned, pinned+size) of the pinned build is [build, build+size) of this one. Runs are sorted and disjoint on both sides.
+// [pinned, pinned+size) of the pinned build is [build, build+size) of this one. Runs are sorted by their pinned side and
+// disjoint on both sides, but not in the same order on the build side: the Epic map has 1,892 runs placed before the run
+// above them (tables and data the other link laid out in another order), so the build side is searched through its own
+// order (byBuild).
 struct Run { uint32_t pinned, build, size; };
 struct Map { const char* name; const char* sha256; const Run* runs; size_t count; };
 
@@ -27,11 +32,33 @@ struct Map { const char* name; const char* sha256; const Run* runs; size_t count
 constexpr uint64_t UnmappedBit=0x8000000000000000ull;
 inline bool unmapped(uint64_t v) {return (v&UnmappedBit)!=0;}
 
+// The map's runs in their build-side order, made once per map and kept for the process (a few maps at most: the game's,
+// the tests'). nullptr when the cache is full (then the build side is searched run by run).
+inline const uint32_t* byBuild(const Map& m) {
+    struct Order { const Map* map; std::vector<uint32_t> runs; };
+    static std::atomic<const Order*> cache[8]={};
+    for(auto& c:cache){const Order* o=c.load(std::memory_order_acquire);if(!o)break;if(o->map==&m)return o->runs.data();}
+    auto* made=new Order{&m,std::vector<uint32_t>(m.count)};
+    for(size_t i=0;i<m.count;++i)made->runs[i]=uint32_t(i);
+    std::sort(made->runs.begin(),made->runs.end(),[&](uint32_t a,uint32_t b){return m.runs[a].build<m.runs[b].build;});
+    for(auto& c:cache){
+        const Order* seen=nullptr;
+        if(c.compare_exchange_strong(seen,made,std::memory_order_acq_rel))return made->runs.data();
+        if(seen->map==&m){delete made;return seen->runs.data();}
+    }
+    delete made;return nullptr;
+}
 // The run holding `rva` on the pinned side (or on the build side), else nullptr.
 inline const Run* holding(const Map& m,uint64_t rva,bool buildSide) {
+    const uint32_t* order=nullptr;
+#ifndef MUTANT_IMAGE_BUILD_PINNED_ORDER
+    if(buildSide&&!(order=byBuild(m))){
+        for(size_t i=0;i<m.count;++i)if(rva>=m.runs[i].build&&rva-m.runs[i].build<m.runs[i].size)return &m.runs[i];
+        return nullptr;}
+#endif
     size_t lo=0,hi=m.count;
     while(lo<hi) {
-        const size_t mid=(lo+hi)/2;const Run& r=m.runs[mid];const uint64_t start=buildSide?r.build:r.pinned;
+        const size_t mid=(lo+hi)/2;const Run& r=m.runs[order?order[mid]:mid];const uint64_t start=buildSide?r.build:r.pinned;
         if(rva<start)hi=mid;
         else if(rva-start>=r.size)lo=mid+1;
         else return &r;
