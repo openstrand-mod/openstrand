@@ -12,7 +12,11 @@ from pathlib import Path
 
 UNMAPPED = 1 << 63
 HEADER = Path(__file__).resolve().parents[3] / 'mod' / 'buildmap_epic.h'   # the checkout this kit is part of
+XBOX_HEADER = HEADER.with_name('buildmap_xbox.h')
 EPIC_IMAGE = 'deathstranding.exe'   # the launcher's rule: a folder holding DeathStranding.exe (and no ds.exe) is Epic's
+# The Xbox app's copy (docs/design/xbox.md) is a ds.exe too: it runs from its package path (WindowsApps\<package full
+# name>, a junction to <drive>\XboxGames\DSDC\Content), so the image path of its process names the package.
+XBOX_PACKAGE = 'kojimaproductionsco.ltd.dsdc_'
 
 
 def runs(text):
@@ -71,18 +75,35 @@ class MappedBase(int):
 _maps = {}
 
 
-def epic_map(header=None):
-    path = Path(header or HEADER)
+def _map(path, what):
+    path = Path(path)
     if path not in _maps:
-        if not path.is_file(): raise FileNotFoundError(f'{path}: the Epic build map (a reader on DeathStranding.exe needs it)')
+        if not path.is_file(): raise FileNotFoundError(f'{path}: the {what} build map (a reader on that copy needs it)')
         _maps[path] = Map(runs(path.read_text(encoding='utf-8')))
     return _maps[path]
+
+
+def epic_map(header=None):
+    return _map(header or HEADER, 'Epic')
+
+
+def xbox_map(header=None):
+    return _map(header or XBOX_HEADER, 'Xbox')
+
+
+def is_xbox(image):
+    """An image path of the Xbox app's copy: ds.exe in its package path, or in an XboxGames ...\\Content folder."""
+    text = str(image).replace('\\', '/').casefold()
+    if not text.endswith('/ds.exe'): return False
+    return XBOX_PACKAGE in text or ('/xboxgames/' in text and text.endswith('/content/ds.exe'))
 
 
 def for_image(image, address, header=None):
     """The base a reader adds RVAs to, for a process whose executable is IMAGE (a path) loaded at ADDRESS."""
     if Path(str(image).replace('\\', '/')).name.casefold() == EPIC_IMAGE:
         return MappedBase(address, epic_map(header))
+    if is_xbox(image):
+        return MappedBase(address, xbox_map(header))
     return address
 
 
@@ -104,5 +125,5 @@ def image_path(pid):
 
 
 def loaded(pid, address):
-    """The base for process PID's executable loaded at ADDRESS: plain on ds.exe, mapped on the Epic copy."""
+    """The base for process PID's executable loaded at ADDRESS: plain on Steam's ds.exe, mapped on the Epic and Xbox copies."""
     return for_image(image_path(pid), address)

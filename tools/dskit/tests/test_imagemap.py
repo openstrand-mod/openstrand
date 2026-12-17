@@ -53,6 +53,22 @@ class ImageMap(unittest.TestCase):
             self.assertIsInstance(base, imagemap.MappedBase)
             self.assertEqual(base + 0x2010, LOAD + 0x2410)
 
+    def test_xbox_executable_gets_its_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            header = pathlib.Path(tmp) / 'buildmap_xbox.h'; header.write_text(HEADER)
+            for image in (r'C:\Program Files\WindowsApps\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\ds.exe',
+                          r'C:\XboxGames\DSDC\Content\ds.exe'):
+                base = imagemap.for_image(image, LOAD, header)
+                self.assertIsInstance(base, imagemap.MappedBase, image)
+                self.assertEqual(base + 0x2010, LOAD + 0x2410)
+        self.assertIs(type(imagemap.for_image(r'C:\copies\s0\ds.exe', LOAD)), int)
+        self.assertFalse(imagemap.is_xbox(r'C:\Program Files\WindowsApps\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\gamelaunchhelper.exe'))
+
+    def test_checked_in_xbox_map_places_a_pinned_function(self):
+        real = imagemap.xbox_map()
+        self.assertEqual(real.to_build(0x2f5a590), 0x3492190)   # the vehicle drive controller's Attach
+        self.assertEqual(real.to_pinned(0x3492190), 0x2f5a590)
+
     def test_checked_in_map_places_the_rescue_and_construction_code(self):
         # docs/design/epic.md, Mapped later: what the Epic rescue/construction smokes read in the Epic copy.
         real = imagemap.epic_map()
