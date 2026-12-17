@@ -27,6 +27,17 @@ int main() {
     CHECK(toPinned(map,0x2140)==0x2100);
     CHECK(unmapped(toPinned(map,0x2000)));                    // the build's own bytes before the moved run
 
+    {   // Another compile (docs/design/xbox.md): functions in another order, so the runs sorted by `pinned` are not sorted
+        // by `build`; byBuild lists them in the build's order and both directions still find their run.
+        static const Run cross[]={{0x1000,0x5000,0x10},{0x2000,0x1000,0x10},{0x3000,0x3000,0x10}};
+        static const uint32_t order[]={1,2,0};
+        static const Map xmap{"cross","00",cross,3,order};
+        CHECK(toBuild(xmap,0x1004)==0x5004&&toBuild(xmap,0x2004)==0x1004&&toBuild(xmap,0x3004)==0x3004);
+        CHECK(toPinned(xmap,0x5004)==0x1004&&toPinned(xmap,0x1004)==0x2004&&toPinned(xmap,0x3004)==0x3004);
+        CHECK(toPinned(xmap,0x5010)==0x1010);                    // a run's exclusive end, on the build side
+        CHECK(unmapped(toPinned(xmap,0x2004))&&unmapped(toPinned(xmap,0x5020)));
+    }
+
     const uint64_t at=0x140000000;
     const Base pinned(at),epic(at,&map);
     CHECK(pinned+0x3000==at+0x3000);                          // the pinned build: the plain sum

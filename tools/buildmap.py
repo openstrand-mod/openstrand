@@ -720,13 +720,9 @@ def resolve(expr, fname, consts, incs, alias, scopes, depth=0):
     return v if isinstance(v, int) and v >= 0 else None
 
 
-def check(a):
-    """Every code pin of mod/ (a {"name",0xRVA,{bytes}} entry) checked in both executables, the build's through the map;
-    and every address literal of mod/ that the map leaves out. Exit 1 when a pin that the map places differs."""
-    P, B = PE(a.pinned), PE(a.build)
-    runs = load_runs(a.check)
-    starts = [r[0] for r in runs]
-    bstarts = [r[1] for r in runs]
+def mod_sources(sizeimage):
+    """The code pins of mod/ ([(file, name, rva, bytes)]), its address literals ({rva: {files}}, every hex literal in the
+    pinned image's range) and the pins whose RVA is not one constant ([(file, name, expression, line)])."""
     root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
     sys.path.insert(0, str(root))
     from layout_audit import strip
@@ -745,8 +741,20 @@ def check(a):
                 pins.append((f.name, m.group(1), rva, b))
         for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', strip(text)):
             v = int(m.group(1), 16)
-            if 0x1000000 <= v < P.sizeimage:
+            if 0x1000000 <= v < sizeimage:
                 literals[v].add(f.name)
+    return pins, literals, unresolved
+
+
+def check(a):
+    """Every code pin of mod/ (a {"name",0xRVA,{bytes}} entry) checked in both executables, the build's through the map;
+    and every address literal of mod/ that the map leaves out. Exit 1 when a pin that the map places differs."""
+    P, B = PE(a.pinned), PE(a.build)
+    runs = load_runs(a.check)
+    starts = [r[0] for r in runs]
+    byb = sorted(runs, key=lambda r: r[1])          # another compile's map is not in the pinned order on the build side
+    bruns, bstarts = byb, [r[1] for r in byb]
+    pins, literals, unresolved = mod_sources(P.sizeimage)
     bad = 0
     counts = collections.Counter()
     for f, name, rva, want in pins:
@@ -772,7 +780,7 @@ def check(a):
                         ub = struct.unpack('<i', bytes(whole))[0] if whole else None
                         hit = False
                         for e in (0, 1, 2, 4):
-                            back = ub is not None and to_pinned(runs, bstarts, at + k + 4 + e + ub)
+                            back = ub is not None and to_pinned(bruns, bstarts, at + k + 4 + e + ub)
                             if back is not None and back is not False:
                                 up = (back - (rva + k + 4 + e)) & 0xffffffff
                                 hit |= all((up >> (8 * j)) & 0xff == want[k + j] for j in range(len(want) - k))

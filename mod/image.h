@@ -19,9 +19,12 @@
 #include <cstdint>
 
 namespace mod::image {
-// [pinned, pinned+size) of the pinned build is [build, build+size) of this one. Runs are sorted and disjoint on both sides.
+// [pinned, pinned+size) of the pinned build is [build, build+size) of this one. Runs are sorted by `pinned` and disjoint
+// on both sides. A build linked from the same compile (Epic) keeps the pinned build's order, so the runs are sorted by
+// `build` too; another compile (the Xbox app's, docs/design/xbox.md) places functions in another order, and its map
+// carries `byBuild`: the run indices in the order of `build`.
 struct Run { uint32_t pinned, build, size; };
-struct Map { const char* name; const char* sha256; const Run* runs; size_t count; };
+struct Map { const char* name; const char* sha256; const Run* runs; size_t count; const uint32_t* byBuild=nullptr; };
 
 // High bit set: never a canonical user-mode address, never an RVA of either build.
 constexpr uint64_t UnmappedBit=0x8000000000000000ull;
@@ -31,7 +34,13 @@ inline bool unmapped(uint64_t v) {return (v&UnmappedBit)!=0;}
 inline const Run* holding(const Map& m,uint64_t rva,bool buildSide) {
     size_t lo=0,hi=m.count;
     while(lo<hi) {
-        const size_t mid=(lo+hi)/2;const Run& r=m.runs[mid];const uint64_t start=buildSide?r.build:r.pinned;
+        const size_t mid=(lo+hi)/2;
+#ifndef MUTANT_IMAGE_IGNORE_BYBUILD
+        const Run& r=m.runs[buildSide&&m.byBuild?m.byBuild[mid]:mid];
+#else
+        const Run& r=m.runs[mid];
+#endif
+        const uint64_t start=buildSide?r.build:r.pinned;
         if(rva<start)hi=mid;
         else if(rva-start>=r.size)lo=mid+1;
         else return &r;
