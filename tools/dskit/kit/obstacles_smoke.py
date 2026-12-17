@@ -6,7 +6,8 @@ s0 on the Episode 3 baseline (ep3-28h) with game_thread and puppet_probe, put at
 rescue and pullfree smokes' start by the BT area, where a blind walk to the gazers went into a rock).
   1. Find a rock: waist-high rays (`ray`, mod/groundz.h) in a fan for the report, then the ground's profile along five
      lines toward OBSTACLES_TOWARD (default 631,258, the gazers; 0, +-15, +-30 deg, 2..45 m every 0.5 m, each point a
-     vertical ray from 4 m over the feet). A rock is where the profile rises ROCK_TALL_M within 1 m and comes back down
+     vertical ray from 4 m over the ground found last), then all round; with no rock there the next place of OBSTACLES_AT
+     (default `668,252,175;1145,295,165`, the second open ground by Lake Knot City, its lines from the porter's heading). A rock is where the profile rises ROCK_TALL_M within 1 m and comes back down
      within ROCK_SPAN_M (rock_in_profile); the nearest is taken.
   2. A waist ray from 4 m before the rock's face, with each layer of LAYERS: which ones stop at it (`layers`), and the
      rock's hit layer and kind; `ray_stops_at_rock`: the walking layer's ray (no layer given) stops within 1 m of the face.
@@ -25,7 +26,9 @@ from pathlib import Path
 
 BASELINE = 'ep3-28h'
 CONFIG = dict(game_thread=True, puppet_probe=True)
-AT = tuple(float(v) for v in os.environ.get('OBSTACLES_AT', '668,252,175').split(','))
+# Places tried in turn until one has a rock: the rescue start by the BT area, then open ground by Lake Knot City.
+PLACES = [tuple(float(v) for v in p.split(',')) for p in os.environ.get('OBSTACLES_AT', '668,252,175;1145,295,165').split(';') if p.strip()]
+AT = PLACES[0]
 TOWARD = tuple(float(v) for v in os.environ.get('OBSTACLES_TOWARD', '631,258').split(','))
 FAN_M = float(os.environ.get('OBSTACLES_FAN_M', '30'))
 FAN = tuple(range(-60, 61, 10))
@@ -35,6 +38,7 @@ COLUMN_UP, COLUMN_DOWN = 4.0, 6.0
 ROCK_TALL_M = 1.3
 ROCK_SPAN_M = 8.0
 PROFILE_DEG = (0, -15, 15, -30, 30)
+ROUND_DEG = tuple(range(45, 360, 30))   # then all round (every 30 deg off the bearing, those not done)
 PROFILE_FROM, PROFILE_TO, PROFILE_STEP = 2.0, 45.0, 0.5
 SETTLE = int(os.environ.get('OBSTACLES_SETTLE', '20'))
 RAY = re.compile(r'^RAY (\d+) layer (\d+) hits (\d+)(?: first (\S+) (\S+) (\S+) dist (\S+) hitlayer (\S+) kind (\S+))?', re.M)
@@ -105,7 +109,7 @@ def inside_ok(spot, near, far, start, heading):
 
 
 def plan():
-    return dict(feature='obstacles', copies=1, slot=0, baseline=BASELINE, config=CONFIG, at=AT, toward=TOWARD, fan_deg=FAN, fan_m=FAN_M,
+    return dict(feature='obstacles', copies=1, slot=0, baseline=BASELINE, config=CONFIG, at=PLACES, toward=TOWARD, fan_deg=FAN, fan_m=FAN_M,
                 layers=LAYERS, steps=['until UI state: gameplay', f'goto {AT}', f'{SETTLE} s', 'ray fan (waist) -> groundz before/inside each hit -> rock',
                                       'ray toward the rock with each layer', 'spotcheck inside / under / feet', 'goto 6 m before the face',
                                       'walkto.py to 4 m past the far face'],
@@ -167,26 +171,32 @@ def live(tag):
         check('in_world', 'AUTO in game' in (ds('wait', 'AUTO in game', '240') or ''))
         if not report['in_world']: raise SystemExit
         report['play'] = wait_play(ds, log)
-        done, report['goto_answers'] = goto(ds, log, AT); time.sleep(SETTLE)
-        f = feet(); report['feet'] = f
-        if not f: raise SystemExit
-        x0, y0, z0 = f[0], f[1], f[2]; b = bearing((x0, y0), TOWARD); report['bearing'] = round(b, 1)
-        # 1. the fan (evidence: what waist rays meet around), then the ground's profile along lines toward the gazers
-        fan_rays = []
-        for d in FAN:
-            dx, dy = unit(b + d); fan_rays.append((x0, y0, z0 + WAIST, x0 + dx * FAN_M, y0 + dy * FAN_M, z0 + WAIST))
-        res = parse_rays(ask('ray', rays_text(fan_rays), r'^RAY end'))
-        report['fan'] = [dict(heading=round((b + d) % 360, 1), dist=res.get(i, {}).get('dist'), hitlayer=res.get(i, {}).get('hitlayer'),
-                              kind=res.get(i, {}).get('kind')) for i, d in enumerate(FAN)]
-        report['feet_ground'] = ground([(x0, y0, z0 + 2)])[0]
-        found = []; report['profiles'] = {}
-        for d in PROFILE_DEG:
-            h = (b + d) % 360; dx, dy = unit(h)
-            dists = [PROFILE_FROM + PROFILE_STEP * i for i in range(int((PROFILE_TO - PROFILE_FROM) / PROFILE_STEP) + 1)]
-            heights = column([(x0 + dx * t, y0 + dy * t) for t in dists], z0)
-            report['profiles'][f'{h:.0f}'] = [None if v is None else round(v, 2) for v in heights]
-            r = rock_in_profile(dists, heights)
-            if r: found.append((r['face'], h, r))
+        found = []; report['places'] = []
+        dists = [PROFILE_FROM + PROFILE_STEP * i for i in range(int((PROFILE_TO - PROFILE_FROM) / PROFILE_STEP) + 1)]
+        for at in PLACES:
+            place = dict(asked=at); report['places'].append(place)
+            done, place['goto_answers'] = goto(ds, log, at); time.sleep(SETTLE)
+            f = feet(); place['feet'] = f
+            if not f: continue
+            x0, y0, z0 = f[0], f[1], f[2]; b = bearing((x0, y0), TOWARD) if at == PLACES[0] else f[3]; place['bearing'] = round(b, 1)
+            # 1. the fan (evidence: what waist rays meet around), then the ground's profile along lines from the porter
+            fan_rays = []
+            for d in FAN:
+                dx, dy = unit(b + d); fan_rays.append((x0, y0, z0 + WAIST, x0 + dx * FAN_M, y0 + dy * FAN_M, z0 + WAIST))
+            res = parse_rays(ask('ray', rays_text(fan_rays), r'^RAY end'))
+            place['fan'] = [dict(heading=round((b + d) % 360, 1), dist=res.get(i, {}).get('dist'), hitlayer=res.get(i, {}).get('hitlayer'),
+                                 kind=res.get(i, {}).get('kind')) for i, d in enumerate(FAN)]
+            place['feet_ground'] = ground([(x0, y0, z0 + 2)])[0]
+            place['profiles'] = {}
+            for d in PROFILE_DEG + ROUND_DEG:
+                h = (b + d) % 360; dx, dy = unit(h)
+                heights = column([(x0 + dx * t, y0 + dy * t) for t in dists], z0)
+                place['profiles'][f'{h:.0f}'] = [None if v is None else round(v, 2) for v in heights]
+                r = rock_in_profile(dists, heights)
+                if r: found.append((r['face'], h, r))
+                if found and d in PROFILE_DEG[-1:]: break   # a rock on the lines toward the gazers: no need to look all round
+            if found: break
+        report['feet'] = f
         check('rock_found', bool(found))
         if not found: raise SystemExit
         face, heading, prof = min(found); dx, dy = unit(heading); ground_z = prof['before']
