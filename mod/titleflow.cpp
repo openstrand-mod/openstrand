@@ -690,11 +690,18 @@ std::string Coordinator::describe(double nowMs) const {
 
 // ---- Pins & pure detour builder ---------------------------------------------------------------------------------------
 const codepins::Table& loadPins(){
-    static const codepins::Table t={{"title load",LoadRva,{0x40,0x56,0x41,0x54,0x41,0x57,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x05}}};
+    // Xbox app build (docs/design/xbox.md): the same function compiled with the application object's fields read as
+    // globals (app+0x8d4/+0x700/+0x710 at image+0x712b0d4/...), so rcx (the app the callers still pass) is not read:
+    // push rsi; push r13; push r14; push r15; sub rsp,0x88; xor r13d,r13d.
+    static const codepins::Table t={{"title load",LoadRva,{0x40,0x56,0x41,0x54,0x41,0x57,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x05},
+        {{"xbox",{0x40,0x56,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x45,0x33,0xed}}}}};
     return t;
 }
 const codepins::Table& roomPins(){
-    static const codepins::Table t={{"private room wake",RoomWakeRva,{0x48,0x83,0xec,0x28,0x8b,0xd1,0x48,0x8b,0x0d,-1,-1,-1,-1,0xe8,-1,-1,-1,-1,0x48,0x85,0xc0,0x74,0x1a}}};
+    // Xbox: the body the script export's thunk jumps to (the room-flow start it tail-calls on Steam is inlined after it):
+    // sub rsp,0x48; mov edx,ecx; mov rcx,[rooms]; call find; mov rdx,rax; test rax,rax; je.
+    static const codepins::Table t={{"private room wake",RoomWakeRva,{0x48,0x83,0xec,0x28,0x8b,0xd1,0x48,0x8b,0x0d,-1,-1,-1,-1,0xe8,-1,-1,-1,-1,0x48,0x85,0xc0,0x74,0x1a},
+        {{"xbox",{0x48,0x83,0xec,0x48,0x8b,0xd1,0x48,0x8b,0x0d,-1,-1,-1,-1,0xe8,-1,-1,-1,-1,0x48,0x8b,0xd0,0x48,0x85,0xc0,0x0f,0x84,-1,-1,-1,-1}}}}};
     return t;
 }
 std::string verifyLoad(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,loadPins());}
@@ -705,11 +712,19 @@ const codepins::Table& newGamePins(){
     // fade's end runs OnStartGameFlowImpl (0x327b1a0): push rbx; sub rsp,0x20; mov rbx,rcx; call the UI hub getter. Its
     // New Game branch writes the starting area (0x32cc050) and starts the "ds_world" asset (0x3669400) while GameModule
     // is null. RIP displacements wildcarded.
+    // Xbox app build: OnPressAcceptFontSize is the RTTI method itself (no thunk) with the start cue inlined (Menu+0xe0:
+    // +0x40 = [this+0x110], +0x48 = 1); OnStartGameFlowImpl likewise, its New Game branch with the starting-area write
+    // inlined (that pin sits on the inlined `lea rax,"_l000_area00"; mov [area],rax`) and the "ds_world" start inlined
+    // too; the world start's own copy (MenuModule::StartGame's target) is pinned as before.
     static const codepins::Table t={
-        {"native New Game start (DSUITitleMenuFunction::OnPressAcceptFontSize)",NewGameStartRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x91,0x10,0x01,0x00,0x00}},
-        {"native New Game flow end (DSUITitleMenuFunction::OnStartGameFlowImpl)",NewGameFlowRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8}},
-        {"native New Game starting area",NewGameSetAreaRva,{0x48,0x89,0x0d,-1,-1,-1,-1,0xc3}},
-        {"native New Game world start",NewGameStartWorldRva,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x48,0x8b,0xfa}},
+        {"native New Game start (DSUITitleMenuFunction::OnPressAcceptFontSize)",NewGameStartRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x91,0x10,0x01,0x00,0x00},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x8b,0xf9,0x41,0xb0,0x01,0x48,0x8b,0x90,0xe0,0x00,0x00,0x00,0x48,0x8b,0x81,0x10,0x01,0x00,0x00,0x48,0x89,0x42,0x40,0xc6,0x42,0x48,0x01}}}},
+        {"native New Game flow end (DSUITitleMenuFunction::OnStartGameFlowImpl)",NewGameFlowRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8},
+            {{"xbox",{0x4c,0x89,0x44,0x24,0x18,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8}}}},
+        {"native New Game starting area",NewGameSetAreaRva,{0x48,0x89,0x0d,-1,-1,-1,-1,0xc3},
+            {{"xbox",{0x48,0x8d,0x05,-1,-1,-1,-1,0x48,0x89,0x05,-1,-1,-1,-1}}}},
+        {"native New Game world start",NewGameStartWorldRva,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x48,0x8b,0xfa},
+            {{"xbox",{0x48,0x83,0xec,0x28,0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x0f,0x85,-1,-1,-1,-1,0x48,0x85,0xd2}}}},
         // The pre-accept sentinel: both the constructor and the title page init write 0x02ff at +0x130 (start type
         // 0xff = -1, difficulty 2 = Normal). The live text-size-panel read on 2026-12-11 saw exactly -1/2.
         {"native New Game start type sentinel (constructor)",TitleStartTypeCtorSite,{0x66,0xc7,0x83,0x30,0x01,0x00,0x00,0xff,0x02}},
@@ -720,18 +735,37 @@ const codepins::Table& newGamePins(){
 namespace {
 // The direct call/jump targets of OnPressAcceptFontSize's start sequence, at the offsets the partner's verified sources
 // name (native/mod/title_wait.cpp, the text-size accept's own start). Read-only; a target that moved is refused.
-std::string newGameCallChainDiffer(const discovery::Sampler& s){
-    struct Site{uint64_t at,target;bool tail;const char* name;};
-    static const Site sites[]={
-        {NewGameCueSite,NewGameCueRva,false,"start cue"},
-        {NewGameFadeSite,NewGameFadeRva,false,"root fade"},
-        {NewGameUiSite,game::UIHub::Getter,false,"UI globals"},
-        {NewGameInputSite,NewGameInputRva,false,"input lock"},
-        {NewGameProfileGetSite,NewGameProfileGetRva,false,"profile getter"},
-        {NewGameProfileSetSite,NewGameProfileSetRva,false,"profile set"},
-        {NewGameSaveSite,NewGameSaveRva,true,"settings save"},
+bool xboxBuild(const discovery::Sampler& s){return s.base.map()&&s.base.map()->name&&std::strcmp(s.base.map()->name,"xbox")==0;}
+// The Xbox app build inlines four of the seven callees (the start cue, the profile getter, the profile set of type 6 and
+// the settings save; only the set has an out-of-line copy there, 0x366e880): their call sites are checked as the inlined bytes
+// (the cue in the start pin above, the other three here), the fade, the UI getter and the input lock stay direct calls.
+const codepins::Table& newGameInlinedPins(){
+    static const codepins::Table t={
+        // mov rbx,[profile holder]; movzx eax,[this+0x131]; mov rcx,[rbx+0x300]; cmp [rcx+6],al; je; mov [rcx+6],al;
+        // mov rax,[profile holder]; mov byte [rax+0x69d],1  (Steam: getter -> holder+0x260, set(profile, 6, [this+0x131]))
+        {"native New Game profile difficulty (inlined getter and set)",NewGameProfileGetSite,{0xe8,-1,-1,-1,-1},
+            {{"xbox",{0x48,0x8b,0x1d,-1,-1,-1,-1,0x0f,0xb6,0x87,0x31,0x01,0x00,0x00,0x48,0x8b,0x8b,0x00,0x03,0x00,0x00,0x38,0x41,0x06,0x74,0x11,0x88,0x41,0x06,0x48,0x8b,0x05,-1,-1,-1,-1,0xc6,0x80,0x9d,0x06,0x00,0x00,0x01}}}},
+        // the settings save (holder+0x69d dirty -> write, +0x30 = 1; +0x698 -> +0x248 = 1) and the function's return
+        {"native New Game settings save (inlined)",NewGameSaveSite,{0xe9,-1,-1,-1,-1},
+            {{"xbox",{0x48,0x8b,0x1d,-1,-1,-1,-1,0x80,0xbb,0x9d,0x06,0x00,0x00,0x00,0x74,0x33,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x8b,0x83,0x00,0x03,0x00,0x00,0x4c,0x8b,0x01,0x80,0x78,0x5e,0x00,0x0f,0x95,0xc2,0x41,0xff,0x50,0x28,0xe8,-1,-1,-1,-1,0xe8,-1,-1,-1,-1,0x83,0x7b,0x30,0x00,0x75,0x07,0xc7,0x43,0x30,0x01,0x00,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x80,0xb8,0x98,0x06,0x00,0x00,0x00,0x74,0x13,0x83,0xb8,0x48,0x02,0x00,0x00,0x00,0x75,0x0a,0xc7,0x80,0x48,0x02,0x00,0x00,0x01,0x00,0x00,0x00,0x48,0x8b,0x5c,0x24,0x30,0x48,0x83,0xc4,0x20,0x5f,0xc3}}}},
     };
+    return t;
+}
+std::string newGameCallChainDiffer(const discovery::Sampler& s){
+    struct Site{uint64_t at,target;bool tail;const char* name;bool inlinedXbox;};
+    static const Site sites[]={
+        {NewGameCueSite,NewGameCueRva,false,"start cue",true},
+        {NewGameFadeSite,NewGameFadeRva,false,"root fade",false},
+        {NewGameUiSite,game::UIHub::Getter,false,"UI globals",false},
+        {NewGameInputSite,NewGameInputRva,false,"input lock",false},
+        {NewGameProfileGetSite,NewGameProfileGetRva,false,"profile getter",true},
+        {NewGameProfileSetSite,NewGameProfileSetRva,false,"profile set",true},
+        {NewGameSaveSite,NewGameSaveRva,true,"settings save",true},
+    };
+    const bool xbox=xboxBuild(s);
+    if(xbox)if(auto why=codepins::check(s,newGameInlinedPins());!why.empty())return why;
     for(const auto& c:sites){
+        if(xbox&&c.inlinedXbox)continue;
         // the target decoded where the call is in the running build (codepins.h direct): a mapped build moves the rel32
         uint8_t b=0;
         if(!codepins::read(s,s.base+c.at,&b,1))return std::string("native New Game ")+c.name+" call site is not readable";
@@ -769,8 +803,11 @@ bool startNewGameNative(const discovery::Sampler& s,uint8_t,std::string& why){
 const codepins::Table& titleMenuPins(){
     // DSUITitleMenuFunction::vfunc_14 (Update) prologue, build 13300582:
     // mov [rsp+0x10],rbx; mov [rsp+0x18],rbp; mov [rsp+0x20],rsi; push rdi; sub rsp,0x40.
+    // Xbox: mov [rsp+8],rbx; mov [rsp+0x10],rbp; mov [rsp+0x18],rsi; mov [rsp+0x20],rdi; push r14; sub rsp,0x30
+    // (this in rcx, dt in xmm1 as on Steam).
     static const codepins::Table t={{"title menu update (DSUITitleMenuFunction::vfunc_14)",TitleUpdateRva,
-        {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40}}};
+        {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x30}}}}};
     return t;
 }
 std::string titleMenuPinsDiffer(const discovery::Sampler& s,uint64_t stub){
@@ -1143,7 +1180,11 @@ std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&
 }
 
 bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
-    static const std::vector<uint8_t> first={0x40,0x56,0x41,0x54,0x41,0x57};   // push rsi; push r12; push r15 (6 whole bytes)
+    // push rsi; push r12; push r15 (6 whole bytes, no rip-relative operand). The Xbox app build: push rsi; push r13;
+    // push r14 (also 6 whole bytes, Rel5 fits; its push r15 follows and runs from the original after the jump back).
+    static const std::vector<uint8_t> pinned={0x40,0x56,0x41,0x54,0x41,0x57},xbox={0x40,0x56,0x41,0x55,0x41,0x56};
+    const auto* map=base.map();
+    const std::vector<uint8_t>& first=map&&map->name&&std::strcmp(map->name,"xbox")==0?xbox:pinned;
     const uint64_t at=base+LoadRva;
     std::vector<uint8_t> current(first.size());
     if(!memory.read(at,current.data(),current.size())){why="title load prologue could not be read";return false;}
@@ -1173,9 +1214,11 @@ std::string verifySplash(const discovery::Sampler& s){
     if(vt!=s.base+SplashUpdateRva)return "the splash page's vtable differs";
 #endif
     // DSUISplashScreenMenuFunction::vfunc_14 prologue (build 13300582): mov [rsp+0x10],rbx; push rdi; sub rsp,0x30.
-    static const uint8_t prologue[10]={0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30};
+    // Xbox: rbx saved at [rsp+8]; the same fields (+0xa0 state, +0xa1 next, +0xa8 tag) and dt in xmm1.
+    static const codepins::Pin prologue{"splash update",SplashUpdateRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x30}}}};
 #ifndef MUTANT_TITLEFLOW_SPLASH_PIN
-    if(auto why=codepins::differs(s,"splash update",SplashUpdateRva,prologue,sizeof prologue);!why.empty())
+    if(auto why=codepins::differs(s,prologue);!why.empty())
         return why.find("not readable")!=std::string::npos?"the splash update prologue could not be read":"the splash update prologue differs";
 #endif
     return {};

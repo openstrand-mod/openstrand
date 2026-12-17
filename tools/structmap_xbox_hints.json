@@ -15,6 +15,86 @@
    "pinned": "0x1e04e30",
    "build": "0x1ea6080",
    "why": "WorldNode's orientation matrix: the same 33 instructions reading the node's +0x38..+0x58 floats and the constant 1.0 (paired), the node in rdx instead of rcx; the Xbox build registers it as WorldNode_ExportedGetOrientation, whose pinned export 0x1e0d220 calls it"
+  },
+  {
+   "pinned": "0x2624a70",
+   "build": "0x26b15a0",
+   "why": "title load (Application ContinueLastSave target): export Application_sExportedContinueLastSave 0x2642a00->0x26b4870 tail-jumps to it with dl=0xf r8b=0xff after the same GameModule (0x7be6318->0x54a3ba0) test; the Xbox body reads the app's fields as globals at app+offset with app=0x712a800 (the data pair of 0x7be6330; Application ctor 0x261fe00->0x26a8510 constructs it): [app+0x8d4]=0x712b0d4, [app+0x700]=0x712af00 in the inner check 0x26b14c0 (Steam 0x26376e0: same cmp dl,0xff / r8b,0xfc / r8b,0xfe), [app+0x710]=0x712af10; calls 0x32431f0 (pair of 0x3635630) with the same frame args; writes +0x24=1,+0x25=type,+0x26=index on [app+0x710]; 'campaign' string; returns al=1. Third caller 0x3290410 pairs Steam caller 0x36655d0."
+  },
+  {
+   "pinned": "0x33ca730",
+   "build": "0x3990ec0",
+   "why": "WakeupPrivateRoomStateById: DSMissionSafetyHouseCommandSymbols registers 'DSMissionSafetyHouseCommand_sWakeupPrivateRoomStateById' with thunk 0x399eaa0 = jmp 0x3990ec0 (Steam registers 0x33ca730 directly, 0x336d19f); body: mov edx,ecx; mov rcx,[0x54a3de0 = pair of 0x7bf4960]; call 0x2dd4430 (pair of 0x2c57350); test; or byte [rax+0xa8],2; then the room-flow start (Steam tail call 0x3411c30 on [0x7c0d6c0]) inlined on [0x54a4ce0 = pair of 0x7c0d6c0]."
+  },
+  {
+   "pinned": "0x3279dd0",
+   "build": "0x3844400",
+   "why": "DSUITitleMenuFunction::OnPressAcceptFontSize: Xbox RTTI method 'OnPressAcceptFontSize' of DSUITitleMenuFunction (ctor 0x326f220->0x3842780 rtti) is the body itself (Steam's method 0x3268f30 is a thunk to 0x3279dd0; map already pairs 0x3268f30->0x3844400); same body: [rcx+0x110] cue (inlined: Menu 0x548d768 +0xe0 -> +0x40/+0x48=1), fade 0x1bcc180(=0x1b56940) with [this+0xa0],[[this+0x50]+0xd0], r8b=1; [this+0x130]=1; UI getter 0x355af80(=0x30125a0); edx=0x63ed7512; input lock 0x355c990(=0x300e240); [this+0x131] as profile byte 6."
+  },
+  {
+   "pinned": "0x327b1a0",
+   "build": "0x3844010",
+   "why": "DSUITitleMenuFunction::OnStartGameFlowImpl: Xbox RTTI method 'OnStartGameFlowImpl' is the body (Steam thunk 0x3268fb0 -> 0x327b1a0; map pairs 0x3268fb0->0x3844010); same body: rbx=this; UI getter 0x355af80; edx=0x63ed7512; lock release 0x355c8d0 (=0x300e270); [this+0xa0]; switch on movsx [this+0x130]: 0 -> jmp 0x3290410 with edx=0xf r8d=-1 (Steam jmp 0x36655d0 same args), 1 -> '_l000_area00' + 'ds_world' (strings paired 0x3e94ce0->0x45c12d8, 0x3d5d058->0x4465848), 3 -> other flow."
+  },
+  {
+   "pinned": "0x1b1eb60",
+   "build": "0x1b93d20",
+   "why": "menu PageFinished (MenuActionQuitMenu post): the splash update (0x3278770->0x3837960, vtable slot 14 of 0x3e94988->0x45bf830) tail-jumps to it right after SetFocus([this+0xa8]) in the same case; both build a MenuActionQuitMenu (RTTI 0x488e3c0->0x4e86700, vtbl 0x3bbd918->0x43461c0) and pass it to the menu's post (0x1b1dc00 / 0x1b93570) with r8=r9=[rsp+0x20]=0. Xbox reads the menu from the global 0x548d768 (pair of the Menu slot 0x57965f8) instead of rcx; rcx is not read."
+  },
+  {
+   "pinned": "0x36655d0",
+   "build": "0x3290410",
+   "why": "title flow continue start: OnStartGameFlowImpl's start type 0 branch tail-jumps to it in both (edx=0xf, r8d=-1 identical), and it is the third caller of the title load in both (0x366565a -> 0x2624a70; 0x32904a9 -> 0x26b15a0)."
+  },
+  {
+   "pinned": "0x1dec480",
+   "build": "0x1e86720",
+   "why": "callee of the inlined settings save (Steam 0x3587d20 calls 0x1dec480 then 0x22aa7d0; Xbox inlined save in 0x3844400 and the 3 other save callers' pairs call 0x1e86720 then 0x2311c60): same frame (push rbp; lea rbp,[rsp-0xc8]; sub rsp,0x1c8), first call on lea rcx,[0x7ae9dd0 -> data pair 0x7045aa0], same self-linked list head compare, then [0x577d3f0 -> pair 0x548d558]."
+  },
+  {
+   "pinned": "0x241c790",
+   "build": "0x24897d0",
+   "why": "Scene reevaluate: the tail jmp of Scene_ExportedSetForcedActivation (Steam 0x241decb jmp 0x241c790; Xbox export 0x2495e70, same bytes, 0x2495e7b jmp 0x24897d0); same member sequence (cmp [rcx+0x29a]; [rcx+0x29c]; [rcx+0x298]; cmp [rcx+0x330],2; [rcx+0x258]; [rcx+0x260]; [rcx+0x1e0] then [rax+0x29c]); map10 calls:2"
+  },
+  {
+   "pinned": "0x241dec0",
+   "build": "0x2495e70",
+   "why": "Scene_ExportedSetForcedActivation by export name in both RTTI dumps; identical 16 bytes (test rcx; je; mov [rcx+0x330],dl; jmp reevaluate)"
+  },
+  {
+   "pinned": "0x33c7010",
+   "build": "0x3992570",
+   "why": "DSMissionLargeSceneCommand registration: name 'ActivateMissionLargeScene' registered with thunk Steam 0x33c98e0 (jmp 0x33c7010) / Xbox 0x399e4a0 (jmp 0x3992570) in 0x3367690 / 0x3992400; only referrer of 'ActivateMissionLargeScene: MissionResource is null (%s)' in both"
+  },
+  {
+   "pinned": "0x33c6e50",
+   "build": "0x3992920",
+   "why": "same registration: 'ActivateFreeMissionScene' with thunk Steam 0x33c98d0 (jmp 0x33c6e50) / Xbox 0x399e470 (jmp 0x3992920); both take (UUID* rcx, u8 dl, u8 r8b)"
+  },
+  {
+   "pinned": "0x1de3f30",
+   "build": "0x1e76750",
+   "why": "streaming manager vtable slot +0x10 (Steam vtable 0x3c1dec8, Xbox 0x43816e8 stored by the paired ctor 0x1dd9310/0x1e75f70); identical first 20 bytes; same SM+0x68 lock, SM+0xa0 map lookup (0x1de0440/0x1e835d0), bucket stride 0x28 +0x18/+0x20, entry 0x30 bytes, handle word |= SM"
+  },
+  {
+   "pinned": "0x1ddf0f0",
+   "build": "0x1e77f00",
+   "why": "streaming manager vtable slot +0x38; same body (rel8 differs); tail-calls the request (0x1ddf180/0x1e77f30) and the release (0x1de6240/0x1e78480)"
+  },
+  {
+   "pinned": "0x1ddf180",
+   "build": "0x1e77f30",
+   "why": "the ask's level!=0 tail target in both; cmp [rcx+0x99],0 first; flags word = (-level)<<0x34 | (old & 0x800fffffffffffff) in both"
+  },
+  {
+   "pinned": "0x1de6240",
+   "build": "0x1e78480",
+   "why": "the ask's level==0 tail target in both; cmp [rcx+0x99],0; reads handle+8 >>0x34; SM+0x68 lock"
+  },
+  {
+   "pinned": "0x1de6930",
+   "build": "0x1e76b10",
+   "why": "streaming manager vtable slot +0x20; cmp [rcx+0x99],0 then on shutdown *(*ref)=0 and return, same in both"
   }
  ],
  "sites": [
@@ -47,6 +127,78 @@
    "build": "0x4525a28",
    "size": 8,
    "why": "saveguard KickSlot: the vtable slot holding the capture job's kick (0x362db80 / 0x32480a0, the only pointer to the kick in each image); the slots before it pair one for one (0x18f5a20/0x193f4d0, 0x18e9b10/0x1932830, 0x1a89090/0x1af9640, 0x1a890e0/0x1af9680, 0x3627500/0x32455d0 by the data map) with one virtual fewer (0x36271b0) in the Xbox build"
+  },
+  {
+   "pinned": "0x36338c6",
+   "build": "0x3247277",
+   "size": 1,
+   "why": "saveguard: the executor's capture job: Steam [rdi+0xa0]=task, [rdi+0xac]=r15d, [rsi+0xc]=2 after mov rax,[rbp-0x19]; the Xbox executor 0x3246f50 (pair of 0x3633640) stores the task held in r14 ([rsi+0xa0]=r14, [rsi+0xac]=r15d, [r14+0xc]=2) with the same following release (lock xadd word [rbx+0x38])"
+  },
+  {
+   "pinned": "0x32cc050",
+   "build": "0x384409c",
+   "size": 1,
+   "why": "the starting-area write (Steam 0x32cc050: mov [0x7c08ff8],rcx; ret; one caller, OnStartGameFlowImpl's New Game branch) is inlined in Xbox OnStartGameFlowImpl: lea rax,'_l000_area00'; mov [0x83c4468],rax (0x83c4468 = Xbox of 0x7c08ff8, see data). Instruction lengths differ: one site."
+  },
+  {
+   "pinned": "0x3279de4",
+   "build": "0x384440a",
+   "size": 1,
+   "why": "call start cue 0x3284870 (mov rax,[Menu]; mov rcx,[rax+0xe0]; mov [rcx+0x40],rdx; mov byte [rcx+0x48],1) inlined in Xbox OnPressAcceptFontSize from 0x384440a (mov rax,[0x548d768]) to 0x384442d; no out-of-line copy found."
+  },
+  {
+   "pinned": "0x3279dfe",
+   "build": "0x384443f",
+   "size": 5,
+   "why": "call root fade: Steam e8 -> 0x1b56940, Xbox e8 -> 0x1bcc180 (map pair, high)."
+  },
+  {
+   "pinned": "0x3279e0a",
+   "build": "0x384444b",
+   "size": 5,
+   "why": "call UI hub getter: Steam e8 -> 0x30125a0, Xbox e8 -> 0x355af80 (map pair, high; both read the UIHub slot 0x7c00128/0x54a4c50)."
+  },
+  {
+   "pinned": "0x3279e17",
+   "build": "0x3844458",
+   "size": 5,
+   "why": "call input lock with edx=0x63ed7512: Steam e8 -> 0x300e240, Xbox e8 -> 0x355c990 (map pair; Xbox body sets [[U+0x158]+0x20] |= 8 as Steam's 0x300e320)."
+  },
+  {
+   "pinned": "0x3279e1c",
+   "build": "0x384445d",
+   "size": 1,
+   "why": "call profile getter 0x2dd4170 ([0x7be6a48]+0x260) inlined: mov rbx,[0x712af18 = pair of 0x7be6a48]; the +0x260 folds into the set's +0x300 (=profile+0xa0)."
+  },
+  {
+   "pinned": "0x3279e31",
+   "build": "0x384446b",
+   "size": 1,
+   "why": "call profile set 0x2dcf930(profile, 6, [this+0x131]) inlined: mov rcx,[rbx+0x300]; cmp [rcx+6],al; je; mov [rcx+6],al; mov rax,[0x712af18]; mov byte [rax+0x69d],1 (Steam 0x2dcf930 body: [profile+0xa0][type] = value, dirty [[0x7be6a48]+0x69d]=1)."
+  },
+  {
+   "pinned": "0x3279e67",
+   "build": "0x38444bf",
+   "size": 1,
+   "why": "tail jmp settings save 0x2dcdab0 inlined (0x38444bf..0x384452f): [holder+0x69d] dirty test, vcall [r8+0x28] with ([holder+0x300]+0x5e != 0), calls 0x1e86720/0x2311c60 (Steam 0x1dec480/0x22aa7d0), [holder+0x30]=1, [holder+0x698] -> [holder+0x248]=1, as Steam 0x3587d20/0x3587da0. All 4 Steam callers' Xbox pairs inline it: no Xbox function."
+  },
+  {
+   "pinned": "0x32786bb",
+   "build": "0x3842d30",
+   "size": 9,
+   "why": "title page init (vfunc_13, vtable slot 13 0x3278430->0x3842950) start-type sentinel: mov word [rbx+0x130],0x2ff, identical 9 bytes, between the same +0x134=0 / +0x138=0 and +0x139=1 / +0x13c / +0x140 writes; phase-1 aligned it to the wrong instruction."
+  },
+  {
+   "pinned": "0x7c08ff8",
+   "build": "0x83c4468",
+   "size": 8,
+   "why": "starting area name pointer: written by the area setter (Steam 0x32cc050; Xbox inlined at 0x38440a3) and read+cleared by the area loader (Steam 0x32bf0d0 +0x4a/+0x7e, Xbox 0x3896230 +0x4c/+0x184: same [rdi+0x48]==0xffff test, [rdi+0xa8]=1, read, store 0)."
+  },
+  {
+   "pinned": "0x3c1dec8",
+   "build": "0x43816e8",
+   "size": 72,
+   "why": "StreamingManager vtable: stored at [obj] by the paired ctor (Steam 0x1dd9327, Xbox 0x1e75f8a); slots 0,2,3,4,6,7,8 hold map10 pairs of the Steam slots (0x1dda8b0->0x1e76100, 0x1de3f30->0x1e76750, 0x1ddb370->0x1e76cb0, 0x1de6930->0x1e76b10, 0x1de6a60->0x1e76e80, 0x1ddf0f0->0x1e77f00, 0x1de5070->0x1e78b50)"
   }
  ]
 }
