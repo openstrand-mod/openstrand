@@ -95,6 +95,23 @@ dispatch (`game_thread.h` `XboxHost`) and its sites are the pinned ones through 
 `image_test.cpp`. Porting a feature means reading its differing pins in the Xbox code and giving the mod the Xbox
 bytes or offsets; the matcher's per-pin report lists them per source file.
 
+Porting a pin has two halves, and each has one home:
+
+- Its place is always the map's. A function the matcher left out is paired by hand in
+  `tools/structmap_xbox_hints.json` (`pairs`, for `structmap.py match --hints`); a single instruction whose shape
+  changed, or data no reference pairs, is a `site` there (`{pinned, build, size, why}`, for `structmap.py port
+  --hints`), a run that wins over the aligner's. Each entry says what proves it, read in both builds.
+- Its bytes: where the Xbox code at that place does the same thing in other bytes, the pin names them beside the
+  pinned ones, `{"name",rva,{pinned bytes},{{"xbox",{Xbox bytes}}}}` (`codepins.h` `Pin::builds`). The mod compares
+  the bytes of the build whose map has that name, as they are (no moved displacement is taken in them: a rel32 there is
+  either written out or `-1`); the pinned build never reads them. `buildmap.py --check` and `structmap.py port` read
+  them too (verdict `own`).
+
+`mod/buildmap_xbox.h` is generated: `structmap.py match --resume <map> --hints tools/structmap_xbox_hints.json
+--similar-rounds 0`, then `structmap.py port --map <that> --hints tools/structmap_xbox_hints.json --name xbox --title
+"Xbox app's ds.exe (package 1.4.1961.0)" --signatures --header mod/buildmap_xbox.h`. Two branches that both add
+hints merge the hints file and regenerate the header; the header is never merged by hand.
+
 Member offsets: of the 120 the mod uses that the RTTI describes, none differ; of the displacements in the aligned
 instructions of the pinned functions (about 8,000), the few that differ are another base register (a sub-object
 pointer) or alignment noise, but each feature's port has to confirm its own.

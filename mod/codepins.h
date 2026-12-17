@@ -19,11 +19,23 @@
 #include <vector>
 
 namespace mod::codepins {
-// Another build's own bytes for a pin (its place comes from the map): checked instead of the pinned bytes on that build.
-// (Stand-in for the shared per-build pin core of feat/xbox-pin-core; that branch's version wins on merge.)
+// Another compile's own bytes at a pin's place (the Xbox app's build, docs/design/xbox.md): the same function or
+// instruction, read and compared by hand in both builds, compiled to other bytes (registers, an inlined callee). Chosen
+// by the running map's name (image.h Map::name); the place itself is always the map's (base+rva).
 struct BuildBytes {const char* build;std::vector<int16_t> bytes;};
-struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;std::vector<BuildBytes> builds={};};   // -1: any byte (a rip displacement)
+struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;std::vector<BuildBytes> builds={};};   // -1: any byte
 using Table=std::vector<Pin>;
+// The bytes the running build must have at the pin: its own when the pin names them, else the pinned build's. own: set
+// when they are the build's own (compared as they are: no moved displacement to accept, -1 is still any byte).
+inline const std::vector<int16_t>& wanted(const discovery::Sampler& s,const Pin& p,bool& own){
+    own=false;
+#ifndef MUTANT_CODEPINS_IGNORE_BUILD_BYTES
+    if(const auto* m=s.base.map())
+        for(const auto& b:p.builds)
+            if(b.build&&m->name&&std::string(b.build)==m->name){own=true;return b.bytes;}
+#endif
+    return p.bytes;
+}
 
 // Puts the game's bytes back into a copy of [at, at+n) where it holds a patch of the mod's own, as the patch was written.
 using OwnPatches=void(*)(uint64_t at,uint8_t* bytes,size_t n);
@@ -38,7 +50,7 @@ inline bool read(const discovery::Sampler& s,uint64_t at,void* out,size_t n){
     return true;
 }
 // The running build's map name ("xbox", "epic"), "" on the pinned build: for code whose game calls differ per build.
-inline std::string buildName(const discovery::Sampler& s){return s.base.map()?s.base.map()->name:"";}
+inline std::string buildName(const discovery::Sampler& s){return s.base.map()&&s.base.map()->name?s.base.map()->name:"";}
 inline std::string hexRva(uint64_t rva){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(rva));return b;}
 // On a mapped build (image.h) the linker moved what a rel32 reaches, so a pin's concrete displacement bytes differ there.
 // A difference at `i` is accepted only as such a displacement: a 4-byte window holding it, read as a signed rel32 in the
@@ -99,23 +111,18 @@ inline std::string compare(const discovery::Sampler& s,const Pin& p){
     const auto at=s.base+p.rva;
     // A pin the running build has no place for (image.h): the feature is not for this build (yet).
     if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
-    if(const auto* m=s.base.map())
-        for(const auto& b:p.builds)if(std::string(b.build)==m->name){
-            std::vector<uint8_t> got(b.bytes.size());
-            if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
-            for(size_t i=0;i<got.size();++i)if(b.bytes[i]>=0&&got[i]!=uint8_t(b.bytes[i]))return std::string(p.name)+" ("+hexRva(p.rva)+") differs from this build's own bytes ("+m->name+")";
-            return {};
-        }
-    std::vector<uint8_t> got(p.bytes.size());
+    bool own=false;const auto& want=wanted(s,p,own);
+    std::vector<uint8_t> got(want.size());
     if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
     for(size_t i=0;i<got.size();++i)
 #ifndef MUTANT_CODEPINS_IGNORE_BYTES
-        if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i])) {
+        if(want[i]>=0&&got[i]!=uint8_t(want[i])) {
             size_t end=0;
-            if(movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
+            if(!own&&movedDisplacement(s,p,got,i,end)){i=end-1;continue;}
 #else
         if(false) {
 #endif
+            if(own)return std::string(p.name)+" ("+hexRva(p.rva)+") differs from this build's own bytes ("+s.base.map()->name+")";
             return std::string(p.name)+" ("+hexRva(p.rva)+") differs from the pinned build";
         }
     return {};
@@ -131,6 +138,14 @@ inline std::string differs(const discovery::Sampler& s,const char* name,uint64_t
 }
 inline std::string differs(const discovery::Sampler& s,const char* name,uint64_t rva,const uint8_t* bytes,size_t n){
     return differs(s,name,rva,std::vector<int16_t>(bytes,bytes+n));
+}
+// The same with another build's own bytes (BuildBytes above): a hand-made check of a site another compile changed.
+inline std::string differs(const discovery::Sampler& s,const Pin& p){
+#ifndef MUTANT_CODEPINS_HELPER_ANY
+    return compare(s,p);
+#else
+    (void)s;(void)p;return {};
+#endif
 }
 // A relative operand in the game's code: the instruction at pinned-build RVA `rva`, `len` bytes long, holds a rel32 at
 // +relOff (an e8/e9 target, a rip-relative displacement; rip counts from the instruction's end). Its target is decoded
@@ -171,10 +186,11 @@ inline std::string direct(const discovery::Sampler& s,const char* name,uint64_t 
 // "" when every pin's bytes are at base+rva, inside an executable section; else why the first one is not.
 inline std::string check(const discovery::Sampler& s,const Table& pins){
     for(const auto& p:pins){
-        const auto at=s.base+p.rva;bool code=false;
+        const auto at=s.base+p.rva;bool code=false,own=false;
         if(image::unmapped(at))return compare(s,p);
+        const size_t n=wanted(s,p,own).size();
         for(const auto& section:s.sections)
-            code|=section.executable&&at>=section.address&&at-section.address<section.size&&p.bytes.size()<=section.size-(at-section.address);
+            code|=section.executable&&at>=section.address&&at-section.address<section.size&&n<=section.size-(at-section.address);
         if(!code)return std::string(p.name)+" ("+hexRva(p.rva)+") is not in the game's code";
         if(auto why=compare(s,p);!why.empty())return why;
     }

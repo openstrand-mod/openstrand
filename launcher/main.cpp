@@ -65,6 +65,7 @@ namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
 namespace ff=launcher::finishflow;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
 void prepareFinishContext(Session&,const strand::Policy&,bool publisher);
+fs::path finishMod();int64_t localOffset(int64_t);
 bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
@@ -460,13 +461,31 @@ void shareStyle(const Session& s,const strand::Policy& rules){
 void hostIdentity(Session& s){
     auto t=targetOf(s);strand::Passes p;bool keyed=false;std::string why;
     strand::Policy rules;
-    if(!strand::hostPassesOwn(t,strand::transport(t),options.prepareOnly?1:20,p,keyed,why,&rules,[&]{return !options.prepareOnly&&replaceWorldServer(options,s);})){if(options.prepareOnly&&!s.publishJobs)return;throw std::runtime_error(why);}
+    const bool serverHere=!options.prepareOnly||options.hostServer;   // this launcher started the group's server (launch_win.h)
+    if(!strand::hostPassesOwn(t,strand::transport(t),serverHere?20:1,p,keyed,why,&rules,[&]{return serverHere&&replaceWorldServer(options,s);})){if(options.prepareOnly&&!options.hostServer&&!s.publishJobs)return;throw std::runtime_error(why);}
     strand::usePolicy(s,rules);   // test mode, when his server's rules say so
     shareStyle(s,rules);
     if(keyed)strand::usePasses(s,p);
     strand::useJobToken(s,p);
     strand::useNoticeToken(s,p);   // what his game is told about his builds there, when the server gave a token
     prepareFinishContext(s,rules,true);
+}
+// The host's newest save on his server before his game starts (Shared story): a friend who joins at once, or whose
+// launcher looks before the window's sharing rounds have sent it, starts from it the first time (the owner's default) and
+// plays the group's story. The window's rounds go on from there (beginSharing, shareTick). Never in the way of the start.
+void shareBeforeStart(const Session& s){
+    if(hostSet.story!=pf::Story::Shared)return;
+    storysave::Publisher publisher;std::string resetSeen,covered;pf::PublishResult r;
+    try{
+        for(int look=0;look<4;++look){   // the publisher sends a save two looks agree on (storysave.h)
+            auto mine=ownSave();if(!mine){diagnostic.Line("shared story at the start: no save of the host's yet");return;}
+            auto file=coopAccount()/mine->folder/"checkpoint.dat";auto t=targetOf(s);auto fetch=strand::transport(t);
+            r=ff::sharingRound(publisher,t,fetch,finishContext,finishMod(),coopAccount(),mine,file,int64_t(std::time(nullptr)),false,false,localOffset(int64_t(std::time(nullptr))),resetSeen,covered);
+            if(pf::settled(r.what))break;
+            Sleep(250);
+        }
+    }catch(const std::exception& e){r.what=pf::Shared::Failed;r.message=e.what();}
+    diagnostic.Line("shared story at the start: "+std::string(r.what==pf::Shared::Uploaded?"sent":r.what==pf::Shared::Unchanged?"the server has it":r.what==pf::Shared::NoSave?"no save":r.what==pf::Shared::RuleOff?"story_save is off":r.what==pf::Shared::Failed?"failed":"not yet")+(r.message.empty()?"":": "+r.message));
 }
 uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}return groupSecret;}
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
@@ -1164,9 +1183,9 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
         else finishContext.why="Waiting to learn whether this launcher may publish for the group.";
     }else{
         auto start=pf::effectiveStart(pf::rulesOf(rules),p->start);
-        const bool group=p->kind==pt::Kind::Shared&&p->serverId==rules.server;
+        const auto story=pf::joinerStory(pf::rulesOf(rules),p,rules.server);const bool group=story.group;
         s.ownStory=!group;   // not the group's story: a friend's cutscene (cutscene_watch auto) is not this game's business
-        finishContext.shared=group&&start!=pt::Start::Mine;
+        finishContext.shared=story.shared;
         s.sharedStory=oneSharedStory(finishContext.shared);
         if(!group)finishContext.why="This save set is not the group's story, so the host's finished saves are not offered.";
         else if(start==pt::Start::Mine)finishContext.why="Your start rule keeps your own save at every start, so the host's finished saves are not offered to you.";
@@ -1415,7 +1434,7 @@ const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options
 void startGroup(){
     requireStart();
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
-    launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);s=prepared;});
+    launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
     jobLaunched(s);
     strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);
     if(!options.prepareOnly)beginSharing();
@@ -2851,6 +2870,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--game-dir")gameFolder=value();
             else if(a==L"--data-dir")options.data=value();
             else if(a==L"--prepare-only")options.prepareOnly=true;
+            else if(a==L"--dev-host-server")options.hostServer=true;   // with --prepare-only --group-host: the group's server is started as for a game (a test starts the game itself)
             else if(a==L"--register-protocol")registerOnly=true;
             else if(a==L"--diagnostics")diagnosticsOnly=true;
             else if(a==L"--diagnostics-zip")diagnosticsZipOnly=true;
@@ -2887,6 +2907,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(!equalPath(options.data,defaultData)||devStart)options.direct=true;   // --data-dir and --dev-start imply --dev-direct
         if((!given.offerBuilds.empty()||!given.offerOld.empty()||!strandReport.empty())&&!(devStart&&groupMode==2))throw std::runtime_error("--strand-builds, --strand-old and --strand-policy go with --dev-direct --dev-start --group-join.");
         if(policyGiven&&!(devStart&&groupMode==1))throw std::runtime_error("--group-policy goes with --dev-direct --dev-start --group-host.");
+        if(options.hostServer&&!(devStart&&groupMode==1&&options.prepareOnly))throw std::runtime_error("--dev-host-server goes with --dev-direct --dev-start --prepare-only --group-host.");
         if((!ownerAction.kind.empty()||!ownerReport.empty())&&ownerError.empty()&&(!options.direct||devStart||groupMode||ownerAction.kind.empty()||ownerReport.empty()))
             ownerError="--owner-... is one action with --owner-report FILE (or -) and --dev-direct, without --dev-start.";
         // Headless owner calls: whatever goes wrong is in the report (exit 3), never a dialog nobody is there to close.
@@ -2932,7 +2953,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(devStart&&groupMode) {   // group play without the window: host the server, or join one by invite or by address
             requireStart();
             Session s=chosenSession();
-            if(groupMode==1){s.group=Group::Host;s.secret=devSessionGiven?devSession:groupKey();s.ownerKey=world::identity::hex(keys.pub);launchGame(options,s,hostIdentity);jobLaunched(s);return 0;}
+            // As the window's Host a game: the server, the host's passes and story context, his save on the server before the game.
+            if(groupMode==1){s.group=Group::Host;s.secret=devSessionGiven?devSession:groupKey();s.ownerKey=world::identity::hex(keys.pub);
+                launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly||options.hostServer)shareBeforeStart(prepared);});jobLaunched(s);return 0;}
             else {
                 cr_result r{};bool group=false;int kind=recognise(groupTarget,r,group);
                 if(group&&(kind==CR_INVITE||kind==CR_LINK))s=groupJoin(r.invite,groupRoute(r.invite,probeServers(r.invite)),s);
@@ -2955,6 +2978,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 if(j.keyed)strand::usePasses(s,j.passes);
                 strand::useNoticeToken(s,j.passes);
                 strand::useJobToken(s,j.passes);
+                // As the window's join (joinSession): the story join first (the host's save the first time, then the player's own;
+                // no question on that path), then the story context the game is told (story_shared for the group's playthrough).
+                if(!j.policy.server.empty()){std::string said;const bool go=joinStory(s,j.policy,said);diagnostic.Line("group join story: "+(said.empty()?std::string("the active playthrough carries on"):said));if(!go)return 3;}
+                launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(gameAccount());prepared.hostGeneration=hostGenerationOf(gameAccount());prepareFinishContext(prepared,j.policy,false);});
+                jobLaunched(s);return 0;
             }
             launchGame(options,s);jobLaunched(s);return 0;
         }

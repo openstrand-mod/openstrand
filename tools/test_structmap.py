@@ -162,6 +162,23 @@ class Header(unittest.TestCase):
         self.assertEqual(S.first_bytes_win([[0x100, 0x200, 0x10]], {0x200: 0x100}), [[0x100, 0x200, 0x10]])
         self.assertEqual(S.first_bytes_win([[0x10a, 0x200, 5]], {0x200: 0x100}), [[0x10b, 0x201, 4]])
 
+    def test_hand_sites_win(self):
+        sites = [(0x105, 0x305, 2, 'read by hand')]
+        # a run over the site's pinned bytes keeps its other bytes; one over its build bytes too; the site is added
+        self.assertEqual(S.with_hand_sites([[0x100, 0x200, 0x10]], sites), [[0x100, 0x200, 5], [0x107, 0x207, 9], [0x105, 0x305, 2]])
+        self.assertEqual(S.with_hand_sites([[0x400, 0x300, 0x10]], sites), [[0x400, 0x300, 5], [0x407, 0x307, 9], [0x105, 0x305, 2]])
+        # a run elsewhere is kept whole; a run inside the site goes
+        self.assertEqual(S.with_hand_sites([[0x500, 0x600, 4], [0x105, 0x205, 1]], sites), [[0x500, 0x600, 4], [0x105, 0x305, 2]])
+        self.assertEqual(S.disjoint(S.with_hand_sites([[0x100, 0x200, 0x10]], sites))[1], 0)
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as h:
+            h.write('{"pairs": [], "sites": [{"pinned": "0x105", "build": "0x305", "size": 2, "why": "w"}, '
+                    '{"pinned": "0x10", "build": "0x20", "why": "one byte"}]}')
+        try:
+            self.assertEqual(S.hand_sites(h.name), [(0x105, 0x305, 2, 'w'), (0x10, 0x20, 1, 'one byte')])
+        finally:
+            os.unlink(h.name)
+        self.assertEqual(S.hand_sites(None), [])
+
 
 class Instructions(unittest.TestCase):
     def ins(self, text, rva=0):

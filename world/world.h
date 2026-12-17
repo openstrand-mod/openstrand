@@ -382,6 +382,13 @@ public:
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
     std::string owner() const {std::lock_guard<std::mutex> g(lock_);return owner_;}
+    // The host's game on a server that does not take keys (identity none): the account that game signs in as (the Steam
+    // id, or the /k/NAME its launcher writes for an Epic copy), given by the host's launcher with each start (--host-account)
+    // and not saved. That game is the host in the game's own matters (who leads the title screen, the host's vote in a
+    // cutscene, the host's story facts), as the owner key's game is on a server with keys. It gives no owner rights: signed
+    // calls are the owner's only with the owner key. Under keys it names nobody (a key's account signs in by ticket only).
+    void setHostAccount(const std::string& account);
+    std::string hostAccount() const {std::lock_guard<std::mutex> g(lock_);return host_;}
     // A player of this world or its owner (signatures.h keeps the nonces of other keys apart).
     bool knownAccount(const std::string& key) const {std::lock_guard<std::mutex> g(lock_);return players_.count(key)||(!owner_.empty()&&key==owner_);}
     // One gateway call: `name` is the last path element ("createObject"), `body` the request body as received.
@@ -534,6 +541,10 @@ private:
     // Identity: the owner's account, and the tickets and relay tokens the launchers took (by text).
     struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0;bool publish=false; };   // used: first sign-in; a token's last HELLO
     std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_,jobTokens_;
+    std::string host_;   // setHostAccount: not saved
+    // Whether the game of this account is the host's (lock held): the owner key's, or the host account's under identity none.
+    bool isHostLocked(const std::string& key) const;
+    bool hasHostLocked() const;   // a host is named at all (the owner key, or the host account under identity none)
     // An object's state changed (what notices, built and signs read). byStamp_ finds what changed after a stamp without
     // a walk over every object; an entry whose object is gone or stamped again since is skipped where it is read.
     uint64_t stamps_=0;std::map<uint64_t,std::string> byStamp_;

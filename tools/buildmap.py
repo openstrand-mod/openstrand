@@ -609,7 +609,21 @@ def to_build(runs, starts, rva):
     return None
 
 
-_PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*([^{}",]+?)\s*,\s*\{(\s*(?:-1|0[xX][0-9a-fA-F]+|\d+)(?:\s*,\s*(?:-1|0[xX][0-9a-fA-F]+|\d+))*\s*,?\s*)\}\s*\}')
+_BYTES = r'(\s*(?:-1|0[xX][0-9a-fA-F]+|\d+)(?:\s*,\s*(?:-1|0[xX][0-9a-fA-F]+|\d+))*\s*,?\s*)'
+# {"name", rva, {bytes}} with, optionally, other builds' own bytes: , {{"build", {bytes}}, ...} (codepins.h Pin::builds)
+_PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*([^{}",]+?)\s*,\s*\{' + _BYTES + r'\}'
+                  r'(?:\s*,\s*\{((?:\s*\{\s*"[^"]+"\s*,\s*\{[^{}]*\}\s*\}\s*,?)+)\s*\})?\s*\}')
+_BUILD = re.compile(r'\{\s*"([^"]+)"\s*,\s*\{' + _BYTES + r'\}\s*\}')
+
+
+def pin_bytes(text):
+    """A pin's byte list as written ({0x48,-1,...}): -1 any byte."""
+    return [-1 if x.strip() == '-1' else int(x.strip(), 0) for x in text.split(',') if x.strip()]
+
+
+def pin_builds(m):
+    """{build name: bytes} of a _PIN match's other-build bytes (empty when it names none)."""
+    return {b.group(1): pin_bytes(b.group(2)) for b in _BUILD.finditer(m.group(4) or '')}
 _DECL = re.compile(r'\b(?:constexpr|const)\b([^;{}]*?\b[A-Za-z_]\w*\s*=[^;]*);')
 _TOK = re.compile(r'\b(namespace|struct|class|enum)\b|#\s*define\s+(\w+)[ \t]+([^\n]+)|[{};]|\b(?:constexpr|const)\b')
 
@@ -720,9 +734,10 @@ def resolve(expr, fname, consts, incs, alias, scopes, depth=0):
     return v if isinstance(v, int) and v >= 0 else None
 
 
-def mod_sources(sizeimage):
+def mod_sources(sizeimage, builds=None):
     """The code pins of mod/ ([(file, name, rva, bytes)]), its address literals ({rva: {files}}, every hex literal in the
-    pinned image's range) and the pins whose RVA is not one constant ([(file, name, expression, line)])."""
+    pinned image's range) and the pins whose RVA is not one constant ([(file, name, expression, line)]). builds: a dict
+    filled with {(file, name, rva): {build name: that build's own bytes}} for the pins that name them."""
     root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
     sys.path.insert(0, str(root))
     from layout_audit import strip
@@ -733,12 +748,14 @@ def mod_sources(sizeimage):
             continue
         text = f.read_text(errors='replace')
         for m in _PIN.finditer(text):
-            b = [-1 if x.strip() in ('-1',) else int(x.strip(), 0) for x in m.group(3).split(',') if x.strip()]
+            b = pin_bytes(m.group(3))
             rva = resolve(m.group(2), f.name, consts, incs, alias, scopes)
             if rva is None:
                 unresolved.append((f.name, m.group(1), m.group(2), text.count('\n', 0, m.start()) + 1))
             else:
                 pins.append((f.name, m.group(1), rva, b))
+                if builds is not None and pin_builds(m):
+                    builds[(f.name, m.group(1), rva)] = pin_builds(m)
         for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', strip(text)):
             v = int(m.group(1), 16)
             if 0x1000000 <= v < sizeimage:
@@ -754,7 +771,8 @@ def check(a):
     starts = [r[0] for r in runs]
     byb = sorted(runs, key=lambda r: r[1])          # another compile's map is not in the pinned order on the build side
     bruns, bstarts = byb, [r[1] for r in byb]
-    pins, literals, unresolved = mod_sources(P.sizeimage)
+    own = {}
+    pins, literals, unresolved = mod_sources(P.sizeimage, own)
     bad = 0
     counts = collections.Counter()
     for f, name, rva, want in pins:
@@ -801,9 +819,19 @@ def check(a):
             print('PINNED DIFFERS %s %s %#x' % (f, name, rva))
             continue
         at = to_build(runs, starts, rva)
+        mine = own.get((f, name, rva), {}).get(a.name)
         if at is None:
             counts['unmapped in the build'] += 1
             print('unmapped  %-28s %#x %s' % (f, rva, name))
+        elif mine is not None:
+            # the build's own bytes (codepins.h Pin::builds): compared as they are, no moved displacement accepted
+            got = B.raw(at, len(mine))
+            if got is not None and all(w < 0 or g == w for w, g in zip(mine, got)):
+                counts['own bytes in the build'] += 1
+            else:
+                counts['DIFFERS from its own bytes'] += 1
+                bad += 1
+                print('OWN DIFFERS %-26s %#x -> %#x %s' % (f, rva, at, name))
         elif same(B, at, moved=True):
             counts['same bytes in both builds'] += 1
         else:

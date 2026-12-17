@@ -1,6 +1,6 @@
 // openstrand-server: the players' own server for the game's shared world (README.md). One process, one world file.
 //   openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET] [--log events.log] [--trace calls.log]
-//              [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--name TEXT]
+//              [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--host-account ACCOUNT] [--name TEXT]
 //              [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS]
 //               [--relay-players N] [--broadcast-full METRES] [--broadcast-interval MS]
 //               [--broadcast-animation METRES] [--broadcast-budget BYTES] [--broadcast-flush MS] [--broadcast-rate N]
@@ -480,7 +480,7 @@ int main(int argc,char** argv){
     bool fastTimers=world::defaultFastTimers(),timeoutGiven=false,intervalGiven=false,flushGiven=false;
     std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
-    std::string policyPreset,owner,name,defaultName;bool naming=false;std::vector<std::string> policySets;
+    std::string policyPreset,owner,hostAccount,name,defaultName;bool naming=false;std::vector<std::string> policySets;
     std::string directoryUrl,directoryKey,directoryAddress,directoryRegion,directoryVersion,regionGroup;long regionLinks=8,regionEvery=30;
     world::GateConfig gateConfig;bool limits=true;
     auto link=[&](const std::string& option)->world::LinkConfig&{if(links.empty()){std::cerr<<option<<" comes after --link NAME\n";std::exit(2);}return links.back();};
@@ -541,9 +541,10 @@ int main(int argc,char** argv){
         else if(a=="--idle-seconds")idleSeconds=int(std::min(std::max(std::atol(next().c_str()),1L),3600L));
         else if(a=="--limit-loopback")gateConfig.loopback=true;else if(a=="--no-ip-limits")limits=false;
         else if(a=="--owner"){owner=world::identity::AccountPrefix+next();if(!world::identity::accountIsKey(owner)){std::cerr<<"--owner: the owner's public key, 64 hex digits\n";return 2;}}
+        else if(a=="--host-account"){hostAccount=next();if(!world::accountKeyText(hostAccount)||world::identity::accountIsKey(hostAccount)){std::cerr<<"--host-account: the account the host's game signs in as (a Steam id, or the NAME of /k/NAME), not a key\n";return 2;}}
         else if(a=="--default-name"){defaultName=next();if(!world::serverNameText(defaultName))defaultName.clear();}
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
-        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--name TEXT] [--default-name TEXT]\n"
+        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--host-account ACCOUNT] [--name TEXT] [--default-name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
                         "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
                         "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
@@ -604,6 +605,8 @@ int main(int argc,char** argv){
     // The owner's key (the host's launcher gives its own): his signed calls are the owner's actions (README, "Identity").
     // Whoever starts the server with the world file is its owner, so a new key replaces the one the world had.
     if(!owner.empty()&&owner!=w.owner()){w.setOwner(owner);save(w);}
+    // The host's game on a server without keys (world.h setHostAccount): given with each start, not saved.
+    if(!hostAccount.empty())w.setHostAccount(hostAccount);
     // This world's display name, saved with it (README, "Builder names").
     if(naming&&name!=w.name()){w.setName(name);save(w);}
     else if(!naming&&!defaultName.empty()&&w.name().empty()){w.setName(defaultName);save(w);}   // the launcher's: never over a name the owner gave
@@ -762,6 +765,7 @@ int main(int argc,char** argv){
                       +(relayConfig.fightVisitors?", fights with at most "+std::to_string(relayConfig.fightVisitors)+" visitors":", no fights")+")");
     line(policyText(w.policy(),false)+policyNote);
     if(!w.owner().empty())line("owner key "+w.owner().substr(8,16)+"... (signed calls of this key are the owner's)");
+    if(!w.hostAccount().empty())line("host account "+w.hostAccount()+(w.policy().identity=="keys"?" (not used: this server knows players by their keys)":" (the host's game: it leads the title screen)"));
     if(!w.name().empty())line("server name "+w.name()+" (the home of its builders on linked servers)");
     line("limits: "+std::to_string(maxConnections)+" connections (idle "+std::to_string(idleSeconds)+" s; when full the one idle longest gives its place)"+(gate?", per address "+std::to_string(gateConfig.connections)+" at once, "+std::to_string(int(gateConfig.rate))+" requests a second (burst "
          +std::to_string(int(gateConfig.burst))+"), blocked "+std::to_string(gateConfig.blockMs/1000)+" s after "+std::to_string(gateConfig.strikes)+" unknown paths in a minute"+(gateConfig.loopback?", loopback too":", loopback exempt"):std::string(", none per address")));

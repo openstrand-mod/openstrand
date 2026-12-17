@@ -28,6 +28,19 @@ detour through the thread-local Bypass:
    synchronized load nonce N slot 15 255: asked the game to load` with the same nonce, and both copies reach the world
    (`UI state: gameplay ... world=1`).
 
+`TITLEFLOW_LAUNCHER=1` runs the default scenario on the group a player's launcher makes, not on the kit's own server: the
+checkout's launcher hosts on s0 (`--group-host`, its server started by the launcher with its DEFAULT rules: the Friends
+preset, no player keys, the launcher's key the owner's and the host's game named by the Steam account it signs in as) and
+s1 joins it for the first time (`--group-join 127.0.0.1:49100`: no playthrough of that server yet, so its launcher takes the
+host's save into a new shared playthrough); keylessgroup.py. The configs are the launchers' own, with only the test
+switches added (auto_continue off, skip_logos, virtual_pad, puppet_probe). Checks before any game starts: both launchers
+ran; one server runs from the launcher's folder with `--policy friends`, `--owner` and `--host-account` = a Steam id;
+the server has identity none, story_save and cargo on; the host signs in as its Steam account (no /k/, no /t/) and the
+joiner as /k/pN; BOTH configs have story_shared (the first-time joiner too) and no title_flow key; the joiner had no
+playthrough of the server and now plays a new shared one of it. Once both are on the title: the server's players are the
+host account and pN, the host's status says leader=1 and the guest's owner_seen=1; then the default scenario. The ending
+stops the launcher's server by its exact path and puts each copy's launcher state back.
+
 `TITLEFLOW_RELEASE=lab-continue` / `lab-any` keep the older lab-verb scenario (renamed from continue/any): the host sends
 `titleflow gate` (the guest's `titleflow status` reports `directive=gate_load#N`), the guest's pad Continue is refused,
 then `titleflow allow continue` makes the guest's coordinator log the synchronized load and reach the world; `lab-any`
@@ -101,6 +114,7 @@ from titleflow_ui import (button_kind, complete_first_run, first_run_reached, fi
 
 
 RELEASES = ('', 'auto', 'lab-continue', 'lab-any')
+LAUNCHER_SWITCHES = dict(auto_continue=False, auto_load='', skip_logos=True, virtual_pad=True, puppet_probe=True)   # the only additions
 
 
 def release_mode():
@@ -162,6 +176,14 @@ def newgame_plan():
                               + ('the guest\'s synchronized load' if release == 'lab-continue'
                                  else 'the guest\'s own Continue passes the gate'),
                               'the guest reaches the world']
+        if os.environ.get('TITLEFLOW_LAUNCHER') == '1' and release == 'auto':
+            return {'scenario': {'mode': 'launcher', 'config': "the launchers' own configs (s0 --group-host, s1 a first-time --group-join) plus "
+                                 + ', '.join(sorted(LAUNCHER_SWITCHES)),
+                                 'server': 'started by the host launcher: Friends preset, no player keys, --owner, --host-account',
+                                 'steps': ['both launchers ran; the server command line and rules; host signs in as Steam, joiner as /k/pN',
+                                           'both configs story_shared, no title_flow keys; the joiner plays a new shared playthrough of the server']
+                                          + common + ['the server players are the host account and pN',
+                                                      'guest pad Continue refused; host pad Continue releases; both in the world']}}
         return {'scenario': {'mode': release, 'config': 'story_shared, no title_flow keys, owned keys server',
                              'steps': steps}}
     direct = os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
@@ -209,11 +231,14 @@ runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.log
 
 TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
+LAUNCHER = os.environ.get('TITLEFLOW_LAUNCHER') == '1'
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'
 TOGETHER = together_mode()
 NG_DIRECT = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_DIRECT') == '1'
 NG_PAIRED = NEWGAME and os.environ.get('TITLEFLOW_NEWGAME_PAIRED') == '1'
+if LAUNCHER and (NEWGAME or TOGETHER or OBSERVE or release_mode() != 'auto'):
+    raise SystemExit('TITLEFLOW_LAUNCHER runs the default scenario only (no New Game, observation or lab release mode)')
 if NG_DIRECT and NG_PAIRED:
     raise SystemExit('TITLEFLOW_NEWGAME_DIRECT and TITLEFLOW_NEWGAME_PAIRED are separate opt-ins; choose one')
 NEWGAME_ROW = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
@@ -911,6 +936,40 @@ def observation_tail():
         check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
 
 
+def judge_launcher_group(group):
+    """TITLEFLOW_LAUNCHER: what the two launchers did, before any game starts (keylessgroup.Pair.start's answer)."""
+    port, key = group['port'], group['key']
+    report['launcher_group'] = {k: group.get(k) for k in ('host_exit', 'join_exit', 'server', 'session')}
+    live.require('host_launcher_ran', group.get('host_exit') == 0 and group['configs_changed'].get(0))
+    server = group.get('server', {})
+    live.require('launcher_started_one_server', server.get('running') == 1)
+    command = server.get('command', '')
+    account = re.search(r'"--host-account" "([^"]*)"', command)
+    report['host_account'] = account.group(1) if account else None
+    check('server_default_rules', '"--policy" "friends"' in command and '--policy-set' not in command)
+    check('server_owner_key', re.search(r'"--owner" "[0-9a-f]{64}"', command) is not None)
+    live.require('server_host_account_steam', account is not None and re.fullmatch(r'7656\d{13}', account.group(1)) is not None)
+    joined = group.get('join_report', {})
+    live.require('join_launcher_ran', group.get('join_exit') == 0 and joined.get('start') is True and group['configs_changed'].get(1))
+    host, guest = group['configs'][0], group['configs'][1]
+    report['launcher_configs'] = {slot: {k: c.get(k) for k in ('online_server', 'player_id', 'story_shared', 'session', 'title_flow')}
+                                  for slot, c in group['configs'].items()}
+    check('host_signs_in_as_steam', host.get('online_server') == f'http://127.0.0.1:{port}/{key}/auth/ds')
+    check('joiner_signs_in_by_name', guest.get('online_server') == f'http://127.0.0.1:{port}/{key}/k/p{guest.get("player_id")}/auth/ds')
+    check('joiner_account_reported', joined.get('account') == f'p{guest.get("player_id")}')
+    for slot in (0, 1):
+        CONFIGURED[slot] = group['configs'][slot]
+    # The first-time joiner: no playthrough of this server before, the new shared one active now.
+    before, after = group.get('joiner_before') or {}, group.get('joiner_after') or {}
+    server_id = (joined.get('policy') or {}).get('server', '')
+    report['joiner_playthroughs'] = {'before': [(p.get('kind'), p.get('server_id')) for p in before.get('playthroughs', [])],
+                                     'after': [(p.get('kind'), p.get('server_id'), p.get('id') == after.get('active')) for p in after.get('playthroughs', [])]}
+    check('joiner_first_time', bool(server_id) and not any(p.get('server_id') == server_id for p in before.get('playthroughs', [])))
+    active = next((p for p in after.get('playthroughs', []) if p.get('id') == after.get('active')), {})
+    live.require('joiner_plays_the_groups_story', active.get('kind') == 'shared' and active.get('server_id') == server_id)
+    return account.group(1) if account else ''
+
+
 def run_automatic():
     """The default scenario: the flow a player gets, no lab verb. The guest's Continue is refused while the host is on
     the title; the host's own pad Continue releases the guest, whose game then loads by itself; both reach the world."""
@@ -973,11 +1032,21 @@ def run_lab_release():
     check('alive', live.alive())
 
 
+PAIR = None
 try:
-    # Always the owned keys server (identity=keys, the host is the owner): a player's launcher-hosted server has an owner.
-    live.start_server = partial(live.start_keys_server, owned=True)
-    server_args = ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on', '--policy-set', 'identity=keys')
-    live.setup(configure, server_args, launch=False)
+    if LAUNCHER:
+        # The launchers' own group (keylessgroup.py): the host's launcher starts the DEFAULT server, s1 joins it first-time.
+        import keylessgroup
+        import time
+        PAIR = keylessgroup.Pair(live, live.mod, live.lab, live.run, 100000 + int(time.time()) % 800000)
+        group = PAIR.start(LAUNCHER_SWITCHES)
+        host_account = judge_launcher_group(group)
+        live.port, live.key = group['port'], group['key']
+    else:
+        # The owned keys server (identity=keys, the host is the owner): a player's launcher-hosted server has an owner.
+        live.start_server = partial(live.start_keys_server, owned=True)
+        server_args = ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on', '--policy-set', 'identity=keys')
+        live.setup(configure, server_args, launch=False)
     # The default config: story_shared and no title_flow key (the proof that the flow is on by default).
     for slot in (0, 1):
         written = CONFIGURED.get(slot, {})
@@ -991,6 +1060,9 @@ try:
     check('server_friends', policy.get('preset') == 'friends')
     check('story_save_on', rules.get('story_save') == 'on')
     check('cargo_on', rules.get('cargo') == 'on')
+    if LAUNCHER:
+        report['server_policy']['identity'] = rules.get('identity')
+        live.require('server_without_keys', rules.get('identity') == 'none')
     # Both copies stop on the title before any input (the guest is launched first, as the pair's launcher does).
     live.require('on_title_s1', launch_to_title(1))
     live.require('on_title_s0', launch_to_title(0))
@@ -1004,7 +1076,14 @@ try:
     live.require('host_coord_on_title', host_status)
     live.require('guest_coord_on_title', guest_status)
     report['status_before_gate'] = {'s0': host_status[:200], 's1': guest_status[:200]}
-    # The owned server: the host is the leader and the guest has seen the owner.
+    if LAUNCHER:
+        # Both games signed in as the server knows them: the host's game IS the host account, the joiner's its own name.
+        players = keylessgroup.wait_players(PAIR, 2)
+        report['server_players'] = players
+        keys = [k for k, _ in players]
+        live.require('server_knows_host_game_as_host_account', host_account in keys)
+        check('server_knows_joiner_by_name', f'p{CONFIGURED[1].get("player_id")}' in keys and len(keys) == 2)
+    # The owned server (or, without keys, the host account): the host is the leader and the guest has seen the owner.
     live.require('host_is_leader', wait_status(0, 'leader=1', 40))
     live.require('guest_owner_seen', wait_status(1, 'owner_seen=1', 40))
     if OBSERVE or NEWGAME or TOGETHER:
@@ -1028,5 +1107,9 @@ except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
     report['error'] = traceback.format_exc()[-1200:]
 finally:
+    if PAIR is not None:
+        check('launcher_server_stopped', PAIR.stop())
     runtime.cleanup(mods, originals, check)
+    if PAIR is not None:
+        check('launcher_state_restored', PAIR.restore())
     live.finish()

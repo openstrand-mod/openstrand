@@ -134,6 +134,11 @@ inline constexpr unsigned MinHostPort=1024,MaxHostPort=65435,ServerPortOffset=10
 unsigned relayPort(const Session&);   // the relay's UDP port: the server's own port, unless the public list says another
 std::string worldPrefix(const Session&);
 std::string worldAddress(const Session&);
+// The account a server that does not take keys (identity none: the Friends preset a host's launcher starts) knows this
+// session's game by: the name in its address (/k/pN: a joiner on the host's PC, or the Epic copy), else the Steam id of
+// the account that plays (Session::account). "" when not known (solo, or no Steam account and no player number). The host's
+// launcher names its own game to its server by it (worldArguments --host-account): the owner key names nobody's game there.
+std::string keylessAccount(const Session&);
 std::string worldName(const std::string& playerName);   // the player's name as the display name of a server without one: at most 12 characters and 16 bytes of UTF-8, "" when it cannot be one
 std::vector<std::string> worldArguments(const Session&,const std::string& dataFile);
 // The game's mod.json for the session: solo (no server, nothing networked) or a group's, checked by mod::parseConfig.
