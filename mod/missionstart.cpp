@@ -27,6 +27,7 @@ std::string uuidText(const uint8_t* u){
     return s;
 }
 }
+bool xboxBuild(const mod::image::Map* m){return m&&m->name&&std::strcmp(m->name,"xbox")==0;}
 const char* fnName(Fn fn){
     switch(fn){
     case Fn::Transition:return "transition";
@@ -108,6 +109,15 @@ std::string countersLine(const Counts& c){
     return o.str();
 }
 namespace {
+// The graph's two program pointers (+0x08 StartScript, +0x10 StartScriptDontExecWhenEntry).
+void readGraph(uint64_t graph,Detail& d,const Reader& read){
+    d.graphFound=1;d.graph=graph;
+    if(!graph)return;
+    uint8_t programs[0x18];
+    if(read(graph+GraphProgram1,programs,sizeof programs)){
+        d.graphRead=true;d.program1=load<uint64_t>(programs);d.program2=load<uint64_t>(programs+8);
+    }
+}
 void scanCache(uint64_t cache,uint64_t mission,Detail& d,const Reader& read){
     if(!cache)return;
     uint32_t count=0;uint64_t slots=0;
@@ -120,12 +130,7 @@ void scanCache(uint64_t cache,uint64_t mission,Detail& d,const Reader& read){
         if(!read(slots+uint64_t(i)*SlotSize,slot,SlotSize))return;
         if(load<uint32_t>(slot+SlotUsed)==0)continue;
         if(load<uint64_t>(slot+SlotMission)!=mission)continue;
-        d.graphFound=1;d.graph=load<uint64_t>(slot+SlotGraph);
-        if(!d.graph)return;
-        uint8_t programs[0x18];
-        if(read(d.graph+GraphProgram1,programs,sizeof programs)){
-            d.graphRead=true;d.program1=load<uint64_t>(programs);d.program2=load<uint64_t>(programs+8);
-        }
+        readGraph(load<uint64_t>(slot+SlotGraph),d,read);
         return;
     }
     d.graphFound=0;
@@ -160,7 +165,8 @@ Outcome Probe::handle(Fn fn,uint64_t a0,uint64_t a1,mod::ImageBase base,double n
         uint64_t database=0;
         if(read(base+FactDatabaseRva,&database,8)){out.detail.factDbRead=true;out.detail.factDbPresent=database!=0;}
     }else if(fn==Fn::Programs){
-        scanCache(a0,record.mission,out.detail,read);
+        if(xboxBuild(base.map()))readGraph(a0,out.detail,read);   // the Xbox build's runner is given the graph itself
+        else scanCache(a0,record.mission,out.detail,read);
     }
     out.line=format(fn,out.record,out.detail);
     ++counts_.detail;out.kind=OutcomeKind::Detailed;
@@ -199,9 +205,15 @@ std::vector<uint8_t> stubBytes(uint32_t fn,const std::vector<uint8_t>& stolen,ui
 }
 const codepins::Table& pins(){
     static const codepins::Table t={
-        {"mission start transition",TransitionRva,{0x40,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0x41,0x10,0x48,0x8b,0xf1,0x48,0x89,0x5c,0x24,0x48,0x48,0x89,0x7c,0x24,0x58,0x33,0xff,0x48,0x89,0xb8,0x90,0x00,0x00,0x00}},
-        {"mission start progress",ProgressRva,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x50,0x48,0x8b,0xd9,0x48,0x8b,0x49,0x08,0x48,0x85,0xc9,0x74,0x35,0x48,0x8b,0x01,0xff}},
-        {"mission start programs",ProgramsRva,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,0xaf,0xa8,0xbb,0x01,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x28,0x48,0x8b,0x42,0x38,0x48,0x8d,0x59}},
+        // The Xbox app's build (docs/design/xbox.md): the transition and the progress are the same functions with other prologues
+        // (0x143924BC0, 0x143925240); the programs runner's graph-cache lookup is inlined into the progress there, and its place is
+        // the rest of it, 0x1439738D0(graph G, record R) (ProgramsXbox below).
+        {"mission start transition",TransitionRva,{0x40,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0x41,0x10,0x48,0x8b,0xf1,0x48,0x89,0x5c,0x24,0x48,0x48,0x89,0x7c,0x24,0x58,0x33,0xff,0x48,0x89,0xb8,0x90,0x00,0x00,0x00},
+            {{"xbox",{0x40,0x53,0x56,0x41,0x54,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x38,0x48,0x8b,0x41,0x10,0x45,0x33,0xe4,0x48,0x89,0x6c,0x24,0x78,0x48,0x8b,0xf1,0x48,0x89,0xbc,0x24,0x80,0x00,0x00,0x00,0x4c,0x89,0xa0,0x90,0x00,0x00,0x00}}}},
+        {"mission start progress",ProgressRva,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x50,0x48,0x8b,0xd9,0x48,0x8b,0x49,0x08,0x48,0x85,0xc9,0x74,0x35,0x48,0x8b,0x01,0xff},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xd9,0x48,0x8b,0x49,0x08,0x48,0x85,0xc9,0x74,0x2c,0x48,0x8b,0x01,0xff,0x90,0x60,0x01,0x00,0x00}}}},
+        {"mission start programs",ProgramsRva,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,0xaf,0xa8,0xbb,0x01,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x28,0x48,0x8b,0x42,0x38,0x48,0x8d,0x59},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x28,0x48,0x8b,0x41,0x08,0x4c,0x8d,0x35,-1,-1,-1,-1,0x33,0xf6,0x48,0x8b,0xea,0x48,0x8b,0xf9}}}},
     };
     return t;
 }
@@ -231,11 +243,13 @@ void observe(Fn fn,uint64_t a0,uint64_t a1){
     }catch(...){}
 }
 namespace {
-struct Site {const char* name;uint64_t rva;uint32_t fn;size_t steal;};
+// steal: the whole instructions the jump covers, in the pinned build and in the Xbox app's (where the transition starts with
+// push rbx; push rsi; push r12: 5 bytes; the other two with a 5-byte mov [rsp+0x18|0x20],rbx in both). None is rip-relative.
+struct Site {const char* name;uint64_t rva;uint32_t fn;size_t steal,stealXbox;};
 constexpr Site sites[]={
-    {"mission start transition",TransitionRva,uint32_t(Fn::Transition),6},
-    {"mission start progress",ProgressRva,uint32_t(Fn::Progress),5},
-    {"mission start programs",ProgramsRva,uint32_t(Fn::Programs),5},
+    {"mission start transition",TransitionRva,uint32_t(Fn::Transition),6,5},
+    {"mission start progress",ProgressRva,uint32_t(Fn::Progress),5,5},
+    {"mission start programs",ProgramsRva,uint32_t(Fn::Programs),5,5},
 };
 bool hooked=false;
 codepatch::Group entries("mission start probe");
@@ -246,19 +260,24 @@ void install(discovery::Sampler& s){
     if(!safecopy::install())throw std::runtime_error("mission start probe: no fault-safe reads");
     imageBase.store(s.base.address());
     std::vector<codepatch::Item> items;
+    const bool xbox=xboxBuild(s.base.map());
     for(const auto& site:sites){
         const uint64_t at=s.base+site.rva;
+        const size_t steal=xbox?site.stealXbox:site.steal;
         std::vector<uint8_t> expect;bool foundPin=false;
         for(const auto& pin:pins())if(pin.rva==site.rva){
             foundPin=true;
-            if(pin.bytes.size()<site.steal)throw std::runtime_error(std::string(site.name)+": the pin is shorter than the detour");
-            for(size_t i=0;i<site.steal;++i)expect.push_back(uint8_t(pin.bytes[i]));
+            bool own=false;const auto& bytes=codepins::wanted(s,pin,own);   // this build's own bytes when the pin names them
+            if(bytes.size()<steal)throw std::runtime_error(std::string(site.name)+": the pin is shorter than the detour");
+            for(size_t i=0;i<steal;++i){
+                if(bytes[i]<0)throw std::runtime_error(std::string(site.name)+": the stolen bytes hold a displacement");
+                expect.push_back(uint8_t(bytes[i]));}
         }
         if(!foundPin)throw std::runtime_error(std::string(site.name)+": no pin");
-        auto stub=stubBytes(site.fn,expect,at+site.steal,reinterpret_cast<uint64_t>(&missionstart_hook));
+        auto stub=stubBytes(site.fn,expect,at+steal,reinterpret_cast<uint64_t>(&missionstart_hook));
         uint8_t* piece=codepatch::arena().put(stub);
         if(!piece)throw std::runtime_error(std::string(site.name)+": no executable piece near the game");
-        auto bytes=codepatch::jump(codepatch::Jump::Rel5,at,reinterpret_cast<uint64_t>(piece),site.steal,0x90);
+        auto bytes=codepatch::jump(codepatch::Jump::Rel5,at,reinterpret_cast<uint64_t>(piece),steal,0x90);
         if(bytes.empty())throw std::runtime_error(std::string(site.name)+": the jump does not fit");
         items.push_back(codepatch::code(site.name,at,bytes,expect));
     }

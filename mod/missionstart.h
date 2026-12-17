@@ -8,6 +8,9 @@
 //   0x33481f0  the Ready-to-Progress start transition; rcx = instance I.
 //   0x3348980  the progress half of the transition, called from 0x33481f0+0x302 with the same I.
 //   0x33a6770  the StartScript runner; rcx = graph cache `*(S+0x30)`, rdx = mission record R.
+// The Xbox app's build (docs/design/xbox.md) inlines the runner's cache lookup into the progress half and calls the rest,
+// 0x1439738D0, only for a found graph: rcx = graph G, rdx = record R. Its place is that function, so on that build the
+// programs line reads G from the first argument (found=1 always; a mission without a graph is not seen there).
 // Instance I: +0x08 its resource M, +0x10 its record R, +0x20 u16 instance flags (bit 0 dirty).
 // Record R: +0x00 the resource again, +0x08 the instance, +0x2a u8 result (1 not started, 2 under way/failed,
 //   4 completed), +0x2c u16 state (1 available, 4 in progress, 8 failed, 16 success, 64 not available), +0x30 u32
@@ -44,6 +47,7 @@ constexpr double DetailIntervalMs=1000;         // one detailed line per functio
 constexpr size_t MaxRateSlots=16,MaxRing=256,MaxGraphSlots=4096;
 
 enum class Fn:uint32_t {Transition=1,Progress=2,Programs=3};
+bool xboxBuild(const mod::image::Map*);   // the Xbox app's build (its runner takes the graph, not the cache)
 const char* fnName(Fn);
 
 struct Instance {bool ok=false;uint64_t resource=0,record=0;uint16_t flags=0;};

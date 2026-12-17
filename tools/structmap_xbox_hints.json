@@ -95,6 +95,26 @@
    "pinned": "0x1de6930",
    "build": "0x1e76b10",
    "why": "streaming manager vtable slot +0x20; cmp [rcx+0x99],0 then on shutdown *(*ref)=0 and return, same in both"
+  },
+  {
+   "pinned": "0x33527d0",
+   "build": "0x3918d90",
+   "why": "timer SetCurTime: slot 5 (+0x28) of the timer vtable pair 0x3eb8520->0x45dc2d8 (slot 1 = Start 0x3350e80->0x3919600, map same bytes); identical 0x59 bytes (mov r9,[rcx+0x68]; vmovsd [rcx+0x38],xmm1; threshold walk +0x64); the Xbox SetCurTimeSecondsF script body 0x3992290 (registrar 0x399a130 'DSMissionEventTimerCommand_sSetCurTimeSecondsF') ends in jmp [rax+0x28] with xmm1 = double, as Steam 0x33c96d0 calls [rdx+0x28]"
+  },
+  {
+   "pinned": "0x3352830",
+   "build": "0x3919820",
+   "why": "control-mode-1 timer SetCurTime: slot 5 (+0x28) of the mode-1 vtable pair 0x3eb85b0->0x45dc380; identical bytes vmovsd [rcx+0x38],xmm1; ret"
+  },
+  {
+   "pinned": "0x33c9780",
+   "build": "0x399e640",
+   "why": "StartMissionEventTimer script method: registered under 'DSMissionEventTimerCommand_sStartMissionEventTimer' in both (Steam registrar 0x3364a30, Xbox 0x3991ef0 lea 0x399e640 before the name); Steam calls the lookup 0x33ccdb0 then jmp [rdx+0x8], Xbox inlines lookup+find ([0x54a4cc0]+0x50, count/list, +0x28 mission, +0x1c id) and ends in jmp [rax+0x8]"
+  },
+  {
+   "pinned": "0x33a5b50",
+   "build": "0x3975f10",
+   "why": "mission handler run: Steam callers 0x33a5c20->0x3976bd0 (map) and 0x33a5e70->0x39768c0 (map) call/jump it at the same place (after the record lookup and state==4 test); body: lazily makes entry+0x10 via 0x33a3d10/0x3975e40 (map pair), reads entry+0x18/+0x1c var slots, [entry+0x10]+0x30, clears +0x10 unless byte +0x20; prologue push rbx; sub rsp,0x40|0x50 + cookie (0x4f61030->0x48d7000)"
   }
  ],
  "sites": [
@@ -199,6 +219,54 @@
    "build": "0x43816e8",
    "size": 72,
    "why": "StreamingManager vtable: stored at [obj] by the paired ctor (Steam 0x1dd9327, Xbox 0x1e75f8a); slots 0,2,3,4,6,7,8 hold map10 pairs of the Steam slots (0x1dda8b0->0x1e76100, 0x1de3f30->0x1e76750, 0x1ddb370->0x1e76cb0, 0x1de6930->0x1e76b10, 0x1de6a60->0x1e76e80, 0x1ddf0f0->0x1e77f00, 0x1de5070->0x1e78b50)"
+  },
+  {
+   "pinned": "0x33ccdb0",
+   "build": "0x399e640",
+   "size": 1,
+   "why": "timer lookup by script, inlined on Xbox: its head (r8=mission rcx; test rcx; je; mov rax,[mission system]; mov rdx,[rax+0x50]; test; je) is the start of StartMissionEventTimer 0x399e640 (pair of 0x33c9780, which calls 0x33ccdb0); instruction lengths differ, so size 1"
+  },
+  {
+   "pinned": "0x33ccdcb",
+   "build": "0x399e64b",
+   "size": 7,
+   "why": "the lookup's mov rax,[rip+d] of the mission system slot (48 8b 05 disp32 both, 7 bytes): Steam reaches 0x7c0aff8, Xbox 0x54a4cc0 (map data pair); ordertimers' LookupMissionMov reads its rip operand at +3"
+  },
+  {
+   "pinned": "0x333b830",
+   "build": "0x399e65b",
+   "size": 1,
+   "why": "timer find (Steam's only caller is the lookup) inlined on Xbox: movsxd rax,[mgr]; jle; mov list,[mgr+8]; loop cmp [timer+0x28],mission; cmp [timer+0x1c],id at 0x399e65b in StartMissionEventTimer"
+  },
+  {
+   "pinned": "0x33423d0",
+   "build": "0x397e774",
+   "size": 1,
+   "why": "order hidden getter (mov eax,[rcx+0x30]; shr eax,0x13; and al,1) inlined on Xbox: where Steam 0x33c5460+0xc7 calls it (after cmp word [rcx+0x48],3), its pair 0x397e6c0 (map high) has mov eax,[rdx+0x30]; shr eax,0x13; test al,1; the rest of both loops identical (+0xa550/+0xa560 list, stride 0xa0)"
+  },
+  {
+   "pinned": "0x33e1270",
+   "build": "0x391f8f7",
+   "size": 1,
+   "why": "destination marker refresh, inlined on Xbox (no standalone copy: its body occurs only inlined, 20 sites): in the setter 0x391f860 (pair of 0x3344ce0, which tail-jumps to it) at 0x391f8f7: mov rax,[info]; test; cmp byte [rax+0x46],1; test [rax+0x74],0x400000; lea rcx,[info+0x10]; call 0x39cdb20 (pair 0x33de810); cmp [rax+8],0; [info+0x30] bit 4; mov rcx,[[ms+8]+0x20]; call 0x39c2bd0 (pair 0x33e82f0)"
+  },
+  {
+   "pinned": "0x33a6770",
+   "build": "0x39738d0",
+   "size": 1,
+   "why": "mission start programs: Xbox inlines its graph-cache lookup into the progress 0x3925240 (pair of 0x3348980, the only caller of 0x33a6770: [ms+0x30] cache, +0x8 slots, +0x14 count, 0x18 stride, record+0x38 key) and calls the rest 0x39738d0(graph, record) (its only caller): 'MissionId' set on graph+0x8 then graph+0x10 from record+0x38, as Steam 0x33a67d0..; different arguments, so a site (the hook's place), not a function pair"
+  },
+  {
+   "pinned": "0x3eb8520",
+   "build": "0x45dc2d8",
+   "size": 144,
+   "why": "timer vtable (18 slots): the factory DSMissionEventTimerResource::vfunc_13 0x33a3dc0->0x39470e0 (map high) builds it when resource+0x40 (TimerControlMode) != 1 (Steam via ctor 0x33301d0, inlined on Xbox); slot1 Start 0x3919600 (pair of 0x3350e80), slot5 SetCurTime 0x3918d90; dtor slot0 0x3917340 also loads it; base ctor 0x3330120->0x3918680 sets base vtable 0x3eb8490->0x45dc410 (map data)"
+  },
+  {
+   "pinned": "0x3eb85b0",
+   "build": "0x45dc380",
+   "size": 144,
+   "why": "control-mode-1 timer vtable (18 slots): built by the same factory when resource+0x40 == 1, 0xa0 bytes, with +0x90=0x7f7fffff, +0x94=0x7fffffff, +0x98=1 as Steam ctor 0x33306b0; slot5 0x3919820 = vmovsd [rcx+0x38],xmm1; ret; slots 1-4 stub_ret in both"
   }
  ]
 }
