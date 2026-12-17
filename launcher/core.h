@@ -60,6 +60,9 @@ struct Session {
     // The player's own look (the mod's keep_own_look): the Steam account that plays (0: not known) and whether this start loads another
     // player's save, the host's as taken and not saved over (playthroughs.h stillHostCopy). Set at the start, once the save to load is chosen.
     uint32_t account=0;bool lookFromOther=false;
+    // The game folder is the Epic Games Store copy (docs/design/epic.md): it has no Steam account to sign in with, so on a
+    // server that does not take keys its game signs in under its own name (worldAddress), as a joiner on the host's PC does.
+    bool epic=false;
     // Joiner cargo (docs/design/joiner-cargo.md): the id of the host save this start loads as taken ("" when the save is the player's own, playthroughs.h hostGeneration); the mod's hello says it.
     std::string hostGeneration;
     std::string jobToken;

@@ -78,6 +78,11 @@ std::string worldAddress(const Session& s){
 #ifndef MUTANT_GROUP_SAME_PC
     if(s.group==Group::Join&&loopback(s.server))who="/k/p"+std::to_string(s.playerId);
 #endif
+#ifndef MUTANT_GROUP_EPIC_NAMED
+    // The Epic copy, hosting or joining from any PC: a server that does not take keys knows a Steam player by the Steam
+    // account the game signs in with, and the Epic copy has none (its sign-in failed: error 50000, offline mode).
+    if(s.epic)who="/k/p"+std::to_string(s.playerId);
+#endif
 #ifndef MUTANT_GROUP_TICKET
     // A server that takes keys: the ticket the launcher took names the player (never an address anyone can write).
     if(!s.signInTicket.empty())who="/t/"+s.signInTicket;

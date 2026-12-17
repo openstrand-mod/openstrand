@@ -32,6 +32,8 @@ int main(int argc,char** argv) {
         launcher::Session me;me.name="Joiner";me.playerId=78;
         auto joiner=launcher::groupJoin(v,0,me);
         std::cout<<"join "<<mod::parseConfig(launcher::config(joiner)).onlineServer<<"\njoinaccount "<<launcher::strand::account(joiner,1234)<<'\n';
+        auto epic=h;epic.epic=true;epic.playerId=79;   // an Epic host: no Steam account to sign in with
+        std::cout<<"epichost "<<mod::parseConfig(launcher::config(epic)).onlineServer<<"\nepicaccount "<<launcher::strand::account(epic,0)<<'\n';
         return 0;
     }
     if(argc>=6&&std::string(argv[1]).rfind("--strand",0)==0) {   // for test_group.py: the launcher's side of the server's rules, on a real socket
@@ -180,6 +182,10 @@ int main(int argc,char** argv) {
          auto rules=h;rules.serverTestMode=true;auto t=mod::parseConfig(launcher::config(rules)).testMode;
          require_exit_msg(t.on&&t.materialsKey==0x55&&t.stamina&&t.blood,"the server's rules put every game there in test mode (U, stamina, blood)");}
         require_exit_msg(hc.onlineServer=="http://127.0.0.1:49103/w305419896/auth/ds","the host's game signs in on loopback, as its own account");
+        {auto epic=h;epic.epic=true;epic.playerId=91;
+         require_exit_msg(mod::parseConfig(launcher::config(epic)).onlineServer=="http://127.0.0.1:49103/w305419896/k/p91/auth/ds","an Epic host has no Steam account: his game signs in under its own name");
+         epic.signInTicket="9f8e7d6c5b4a39281706f5e4d3c2b1a0";
+         require_exit_msg(mod::parseConfig(launcher::config(epic)).onlineServer=="http://127.0.0.1:49103/w305419896/t/9f8e7d6c5b4a39281706f5e4d3c2b1a0/auth/ds","on a server that takes keys the ticket names him");}
         noRetired(launcher::config(h),"a group host's config");
         auto a=launcher::worldArguments(h,"D");
         require_exit_msg(a==std::vector<std::string>{"--port","49103","--bind","0.0.0.0","--prefix","w305419896","--data","D","--idle-exit","21600","--policy","friends","--relay-port","49103","--relay-key","w305419896","--default-name",h.name},"group server command line: shared world, rules and relay");
@@ -211,6 +217,8 @@ int main(int argc,char** argv) {
         auto j=launcher::groupJoin(r.invite,1,me);auto jc=mod::parseConfig(launcher::config(j));
         require_exit_msg(jc.server=="100.70.1.2"&&jc.relay=="100.70.1.2:49103"&&jc.relayKey==hc.relayKey&&jc.session==hc.session&&jc.playerId==77&&jc.slot==3&&jc.nickname=="Fragile"&&jc.others==launcher::GroupOthers,"a joiner's config names the server from the invite");
         require_exit_msg(jc.onlineServer=="http://100.70.1.2:49103/w305419896/auth/ds","a joiner on another PC signs in as its own account");
+        {auto epic=me;epic.epic=true;
+         require_exit_msg(mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,epic))).onlineServer=="http://100.70.1.2:49103/w305419896/k/p77/auth/ds","an Epic joiner on another PC signs in under its own name (no Steam account)");}
         require_exit_msg(jc.buildReceived,"a joiner builds other players' structures too");
         {auto off=me;off.buildReceived=false;require_exit_msg(!mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,off))).buildReceived,"a joiner's own setting");}
         require_exit_msg(launcher::networkPeers(j)=="100.70.1.2","a joiner's proxy lists the server and nothing else");

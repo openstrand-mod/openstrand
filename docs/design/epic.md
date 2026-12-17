@@ -157,7 +157,7 @@ places in the Epic map.
 
 ## Open items
 
-- The Epic account in the launcher is done game-free (see the saves row above). Not yet seen live: a join with shared story saves on the Epic copy. A no-key server cannot know an Epic player (no Steam id); the message says so and keys servers (the default) work. The mod's `look_player` stays Steam-only (0 for Epic).
+- The Epic account in the launcher is done game-free (see the saves row above). Not yet seen live: a join with shared story saves on the Epic copy. A server that does not take keys (the Friends preset a host's launcher starts) knows a Steam player by the Steam account the game signs in with, which the Epic copy has none of: until v0.4.3 an Epic host, or an Epic player joining from another PC, got the game's error 50000 and went on in offline mode. The launcher now names the Epic copy's game by its player number there (`/k/pN`, as a joiner on the host's PC is named); a server that takes keys names it by its ticket as before. The mod's `look_player` stays Steam-only (0 for Epic).
 - Addresses still unmapped: listed by `--check` (besides the Steam-only ones: a BT probe's knowledge update
   `0x29a84c0` and its vtable `0x3da6648`, the patrol path constructor `0x2b6d600`, and the data at `0x623267b`,
   `0x63949d3` and `0x782598d`). On the Epic copy the features behind them refuse with their reason.
@@ -223,6 +223,15 @@ on) and `dskit smoke epicgroup` with a Steam host passed ([verification](../veri
 The rescue pull and the double's construction request work live with the Epic copy beside a Steam copy, each in both
 roles ([live result](#live-result)).
 
-Left: the feature module's raw image-base sums (lab only), an Epic player on another PC, Epic hosting, a shared story
-save between a Steam and an Epic account, and an unblocked Epic achievement in ordinary play (not run: it would
-unlock on a real account).
+Two PCs, two stores (2026-12-17, live): the Epic copy hosted with the launcher's `--group-host` and its default Friends
+preset, and a Steam copy on another PC joined with `--group-join` over the network. On the v0.4.2 launcher the Epic
+host's game could not sign in (error 50000, offline mode) and the server listed only the Steam player. With the
+launcher naming the Epic copy (`/k/pN`), the same run passed: both games signed in (the server's world listed two
+players), each saw and labelled the other, each drew the other as the character he chose (validated, posed, dressed,
+hands clear of the jacket), and cargo hand-over was on in both. The same run with a Steam copy in place of the Epic
+one passed too (the control).
+
+Left: the feature module's raw image-base sums (lab only), an Epic player joining from another PC (the launcher names
+it as it names the host; not seen live), a cargo hand-over driven to the end with an Epic player, a shared story save
+between a Steam and an Epic account, and an unblocked Epic achievement in ordinary play (not run: it would unlock on a
+real account).
