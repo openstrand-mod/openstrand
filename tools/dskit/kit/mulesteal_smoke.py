@@ -744,10 +744,13 @@ def stage_deliver():
     OBS['trail'] = trail[-120:]
     OBS['seconds_to_post'] = first_seen(state['samples'], 'post')
     OBS['places_seen'] = sorted({s['place'] for s in state['samples']})
-    homed = [l.strip()[:240] for sl in (0, 1) for l in lines(sl, r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CASES [^\n]*taken home to[^\n]*)', state['mark'][sl])]
+    # Only this smoke's case: another stolen case (a world item a MULE also carried) may go home in the same minutes (mcs2: c3 went
+    # home while c1 sat on the MULEs' truck, and the report said `home`).
+    homed = [l.strip()[:240] for sl in (0, 1) for l in lines(sl, r'^(?:\d+ \d+ [0-9a-fA-F]+ )?(CASES [^\n]*taken home to[^\n]*)', state['mark'][sl])
+             if 'case %s:' % state['case_id'] in l]
     native = any(x['place'] == 'post' for x in state['samples'])
     # native-other: the server says post with no home line: the MULE as it runs in the other game delivered it (its ledger reported it)
-    OBS['delivered_by'] = 'native' if native else 'home' if homed else 'native-other' if reached else None
+    OBS['delivered_by'] = None if not reached else 'native' if native else 'home' if homed else 'native-other'
     OBS['home_lines'] = homed[:4]
     report['delivered_by'] = OBS['delivered_by']
     live.require('case_reaches_a_post', reached)
