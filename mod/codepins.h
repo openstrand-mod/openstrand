@@ -19,7 +19,10 @@
 #include <vector>
 
 namespace mod::codepins {
-struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;};   // -1: any byte (a rip displacement)
+// Another build's own bytes for a pin (its place comes from the map): checked instead of the pinned bytes on that build.
+// (Stand-in for the shared per-build pin core of feat/xbox-pin-core; that branch's version wins on merge.)
+struct BuildBytes {const char* build;std::vector<int16_t> bytes;};
+struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;std::vector<BuildBytes> builds={};};   // -1: any byte (a rip displacement)
 using Table=std::vector<Pin>;
 
 // Puts the game's bytes back into a copy of [at, at+n) where it holds a patch of the mod's own, as the patch was written.
@@ -34,6 +37,8 @@ inline bool read(const discovery::Sampler& s,uint64_t at,void* out,size_t n){
 #endif
     return true;
 }
+// The running build's map name ("xbox", "epic"), "" on the pinned build: for code whose game calls differ per build.
+inline std::string buildName(const discovery::Sampler& s){return s.base.map()?s.base.map()->name:"";}
 inline std::string hexRva(uint64_t rva){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(rva));return b;}
 // On a mapped build (image.h) the linker moved what a rel32 reaches, so a pin's concrete displacement bytes differ there.
 // A difference at `i` is accepted only as such a displacement: a 4-byte window holding it, read as a signed rel32 in the
@@ -94,6 +99,13 @@ inline std::string compare(const discovery::Sampler& s,const Pin& p){
     const auto at=s.base+p.rva;
     // A pin the running build has no place for (image.h): the feature is not for this build (yet).
     if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
+    if(const auto* m=s.base.map())
+        for(const auto& b:p.builds)if(std::string(b.build)==m->name){
+            std::vector<uint8_t> got(b.bytes.size());
+            if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
+            for(size_t i=0;i<got.size();++i)if(b.bytes[i]>=0&&got[i]!=uint8_t(b.bytes[i]))return std::string(p.name)+" ("+hexRva(p.rva)+") differs from this build's own bytes ("+m->name+")";
+            return {};
+        }
     std::vector<uint8_t> got(p.bytes.size());
     if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
     for(size_t i=0;i<got.size();++i)
