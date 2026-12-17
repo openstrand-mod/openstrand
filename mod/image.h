@@ -23,10 +23,11 @@
 namespace mod::image {
 // [pinned, pinned+size) of the pinned build is [build, build+size) of this one. Runs are sorted by their pinned side and
 // disjoint on both sides, but not in the same order on the build side: the Epic map has 1,892 runs placed before the run
-// above them (tables and data the other link laid out in another order), so the build side is searched through its own
-// order (byBuild).
+// above them (tables and data the other link laid out in another order), and another compile (the Xbox app's,
+// docs/design/xbox.md) places functions in another order altogether. A generated map may carry `byBuild` (the run indices
+// in the order of `build`); otherwise the order is made once at run time (byBuild below).
 struct Run { uint32_t pinned, build, size; };
-struct Map { const char* name; const char* sha256; const Run* runs; size_t count; };
+struct Map { const char* name; const char* sha256; const Run* runs; size_t count; const uint32_t* byBuild=nullptr; };
 
 // High bit set: never a canonical user-mode address, never an RVA of either build.
 constexpr uint64_t UnmappedBit=0x8000000000000000ull;
@@ -52,7 +53,7 @@ inline const uint32_t* byBuild(const Map& m) {
 inline const Run* holding(const Map& m,uint64_t rva,bool buildSide) {
     const uint32_t* order=nullptr;
 #ifndef MUTANT_IMAGE_BUILD_PINNED_ORDER
-    if(buildSide&&!(order=byBuild(m))){
+    if(buildSide&&!(order=m.byBuild?m.byBuild:byBuild(m))){
         for(size_t i=0;i<m.count;++i)if(rva>=m.runs[i].build&&rva-m.runs[i].build<m.runs[i].size)return &m.runs[i];
         return nullptr;}
 #endif

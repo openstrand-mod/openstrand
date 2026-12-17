@@ -139,6 +139,16 @@ threw. After the fix (the read keeps its default; a packaged build the mod does 
 xb3: ticket taken, no proxy log, the game at its title screen after 90 s (picture), the Xbox saves (`wgs`, `xgs`,
 GameSave: 18 files) byte for byte as before. Result: passed. Unknown: the proxy's package aliases and module rules in
 a running Xbox game (they act only once the mod has a map for this build), group play, Xbox Live, achievements.
+**2026-12-17, live, the mod in the Xbox copy (kit `xboxgroup`, `DS_XBOX_SOLO=1`, the map from `tools/structmap.py`).**
+xp1: the game ended a second after its start, the mod never loaded: the proxy refused `System32\xgameruntime.dll`,
+which a packaged game opens through Gaming Services' package (its final path differs). After `bound_system_module`,
+xp2 and xp3: ticket taken, `GAME build xbox (mapped onto the pinned build, 94150 runs)` (code hash and start-up
+signatures passed), the MULE pool left at 256 (its pin differs), then `mod_init` refused: "puppet functions: actor
+resource (0x2362ba0) has no place in this game build (xbox)" (logged by the proxy since xp3), and the proxy ended the
+game as for any required mod that fails. Xbox Live: `achievements.xboxlive.com` passed as a store host, the game's own
+`clientconfig.api.wwsga.me` refused. Every start: the Xbox saves (18 files) byte for byte as before, the launch helper
+and the crash dialog of that start closed. Result: the build is named and its start-up checks pass; the mod does not
+start yet. Unknown: every feature in the Xbox game.
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**

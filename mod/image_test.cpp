@@ -10,7 +10,11 @@
 #include "game_thread.h"
 #include <cstdio>
 #include <cstring>
+#include <sstream>
 #include "../common/test_support.h"
+namespace mod::discovery {
+#include "discovery_signatures.h"
+}
 using namespace mod;
 using namespace mod::image;
 
@@ -35,6 +39,17 @@ int main() {
     }
     CHECK(toPinned(map,0x2140)==0x2100);
     CHECK(unmapped(toPinned(map,0x2000)));                    // the build's own bytes before the moved run
+
+    {   // Another compile (docs/design/xbox.md): functions in another order, so the runs sorted by `pinned` are not sorted
+        // by `build`; byBuild lists them in the build's order and both directions still find their run.
+        static const Run cross[]={{0x1000,0x5000,0x10},{0x2000,0x1000,0x10},{0x3000,0x3000,0x10}};
+        static const uint32_t order[]={1,2,0};
+        static const Map xmap{"cross","00",cross,3,order};
+        CHECK(toBuild(xmap,0x1004)==0x5004&&toBuild(xmap,0x2004)==0x1004&&toBuild(xmap,0x3004)==0x3004);
+        CHECK(toPinned(xmap,0x5004)==0x1004&&toPinned(xmap,0x1004)==0x2004&&toPinned(xmap,0x3004)==0x3004);
+        CHECK(toPinned(xmap,0x5010)==0x1010);                    // a run's exclusive end, on the build side
+        CHECK(unmapped(toPinned(xmap,0x2004))&&unmapped(toPinned(xmap,0x5020)));
+    }
 
     const uint64_t at=0x140000000;
     const Base pinned(at),epic(at,&map);
@@ -136,6 +151,7 @@ int main() {
 
     // The proxy: the Epic executable by its PE header, everything else as the pinned one.
     CHECK(&dispatch::hostFor(0x65b64487,0x81b8000)==&dispatch::EpicHost);
+    CHECK(&dispatch::hostFor(0x698aa5db,0x86e0000)==&dispatch::XboxHost);
     CHECK(&dispatch::hostFor(0x65b642b2,0x81b6000)==&dispatch::SteamHost);
     CHECK(&dispatch::hostFor(0x65b64487,0x81b6000)==&dispatch::SteamHost);
     CHECK(&dispatch::hostFor(0,0)==&dispatch::SteamHost);
@@ -143,6 +159,53 @@ int main() {
     CHECK(dispatch::EpicHost.peekReturn==toBuild(EpicMap,dispatch::SteamHost.peekReturn));
     for(size_t i=0;i<dispatch::FrameStack.size();++i)CHECK(dispatch::EpicHost.frames[i]==toBuild(EpicMap,dispatch::SteamHost.frames[i]));
     CHECK(dispatch::EpicHost.foregroundReturn==toBuild(EpicMap,dispatch::SteamHost.foregroundReturn));
+    // The Xbox app's (another compile, tools/structmap.py): the same places through its map, the slots too. The
+    // PeekMessage return 0x1a7a107 was also seen live, before any map existed (docs/design/xbox.md).
+    CHECK(dispatch::XboxHost.peekReturn==0x1a7a107&&dispatch::XboxHost.peekReturn==toBuild(XboxMap,dispatch::SteamHost.peekReturn));
+    for(size_t i=0;i<dispatch::FrameStack.size();++i)CHECK(dispatch::XboxHost.frames[i]==toBuild(XboxMap,dispatch::SteamHost.frames[i]));
+    CHECK(dispatch::XboxHost.foregroundReturn==toBuild(XboxMap,dispatch::SteamHost.foregroundReturn));
+    CHECK(dispatch::XboxHost.keyboardSlot==toBuild(XboxMap,dispatch::SteamHost.keyboardSlot)&&dispatch::XboxHost.mouseSlot==toBuild(XboxMap,dispatch::SteamHost.mouseSlot));
+    {   // The main-loop sites validateSites reads, each placed by instruction alignment (the calls, the frame call's
+        // pattern, the two import slots, the two callees and the application global).
+        const auto& p=dispatch::PinnedSites;
+        CHECK(toBuild(XboxMap,p.peekCall)==0x1a7a101&&toBuild(XboxMap,p.getCall)==0x1a7a118&&toBuild(XboxMap,p.framePattern)==0x26b003e);
+        CHECK(toBuild(XboxMap,p.outerCall)==0x26af7a1&&toBuild(XboxMap,p.loopCall)==0x26af3a4);
+        CHECK(toBuild(XboxMap,p.peekIat)==0x3e0cb48&&toBuild(XboxMap,p.getIat)==0x3e0cb28);
+        CHECK(toBuild(XboxMap,p.outerTarget)==0x26afd20&&toBuild(XboxMap,p.loopTarget)==0x26af580&&toBuild(XboxMap,p.applicationGlobal)==0x548d558);
+    }
+    CHECK(identify(XboxMap.sha256).known&&identify(XboxMap.sha256).map==&XboxMap&&std::string(storeOf(XboxMap.sha256))=="xbox");
+    CHECK(XboxMap.byBuild!=nullptr&&EpicMap.byBuild==nullptr);
+    {   // Its map in both directions: every run found again from its build side.
+        size_t bad=0;
+        for(size_t i=0;i<XboxMap.count;++i){const Run& r=XboxMap.runs[i];bad+=toPinned(XboxMap,r.build)!=r.pinned||toBuild(XboxMap,r.pinned)!=r.build;}
+        CHECK(bad==0);
+        for(size_t i=1;i<XboxMap.count;++i)CHECK(XboxMap.runs[XboxMap.byBuild[i-1]].build+XboxMap.runs[XboxMap.byBuild[i-1]].size<=XboxMap.runs[XboxMap.byBuild[i]].build);
+    }
+    {   // The Xbox app's start-up signatures (another compile): the same names, references and order as the pinned list,
+        // and the scan of an Xbox image takes them. Last: the scan sets the process's map.
+        const auto pinnedList=discovery::candidates(),xboxList=discovery::xboxCandidates();
+        CHECK(pinnedList.size()==xboxList.size());
+        for(size_t k=0;k<pinnedList.size()&&k<xboxList.size();++k){
+            CHECK(std::string(pinnedList[k].name)==xboxList[k].name&&pinnedList[k].refs.size()==xboxList[k].refs.size());
+            for(size_t r=0;r<pinnedList[k].refs.size()&&r<xboxList[k].refs.size();++r)CHECK(std::string(pinnedList[k].refs[r].name)==xboxList[k].refs[r].name);
+        }
+        std::vector<uint8_t> image(0x4000,0xcc);
+        auto put32=[&](size_t o,uint32_t v){std::memcpy(&image[o],&v,4);};auto put16=[&](size_t o,uint16_t v){std::memcpy(&image[o],&v,2);};
+        std::memset(image.data(),0,0x1000);
+        put16(0,0x5a4d);put32(0x3c,0x80);put32(0x80,0x4550);put16(0x84,0x8664);put16(0x86,2);put16(0x94,0xf0);put16(0x98,0x20b);put32(0x98+56,0x4000);
+        size_t h=0x188;put32(h+8,0x1000);put32(h+12,0x1000);put32(h+16,0x1000);put32(h+36,0x20000000);
+        h+=40;put32(h+8,0x2000);put32(h+12,0x2000);put32(h+16,0x2000);
+        unsigned k=0;
+        for(const auto& c:xboxList){size_t o=0x1000+k*0x100,j=0;std::istringstream tokens(c.pattern);std::string t;
+            while(tokens>>t)image[o+j++]=t=="??"?0:uint8_t(std::stoul(t,nullptr,16));
+            for(const auto& r:c.refs){size_t target=std::string(r.name)=="player_manager_global"?0x2000:0x2100+k*0x100;size_t end=o+r.instruction+r.length;put32(end-4,uint32_t(int32_t(target-end)));}
+            ++k;}
+        discovery::Sampler s([&](uint64_t a,void* out,size_t n){if(a<at||a+n>at+image.size())return false;std::memcpy(out,image.data()+(a-at),n);return true;},Base(at));
+        std::string why;try{s.scan(XboxMap.sha256,discovery::PinnedHash);}catch(const std::exception& e){why=e.what();}
+        CHECK(why.empty()&&s.signatures.size()==6&&s.base.map()==&XboxMap);
+        if(s.signatures.size()==6)CHECK(s.signatures[1].targets.at("player_manager_global")==at+0x2000&&s.signatures[5].targets.at("cutscene_sound_global")==at+0x2600);
+        if(!why.empty())std::fprintf(stderr,"xbox scan: %s\n",why.c_str());
+    }
     if(failures){std::fprintf(stderr,"image: %u failures\n",failures);return 1;}
     std::puts("image test passed: map, inverse, unmapped, loaded, known builds, moved displacements, frame stack, proxy host");return 0;
 }

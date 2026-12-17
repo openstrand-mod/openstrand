@@ -50,6 +50,23 @@ int main(int argc,char** argv) {
         CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\Other.App_1.0.0.0_x64__abc\\x.dll",true));
         CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\x.dll",true)&&!module_allowed(xbox,L"C:\\XboxGames\\DSDC\\x.dll",true));
         CHECK(!module_allowed(xbox,L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyjX\\x.dll",true));
+        // The Gaming Runtime, bound into System32 for a packaged game: its final path in Gaming Services' package is the
+        // evidence for the System32 path (live 2026-12-17: refused, the game ended). Nothing wider.
+        {auto gs=xbox;gs.windows=L"C:\\Windows";gs.program_files=L"C:\\Program Files";
+         const std::wstring sys=L"C:\\Windows\\System32\\xgameruntime.dll",
+             bound=L"C:\\Program Files\\WindowsApps\\Microsoft.GamingServices_39.120.8001.0_x64__8wekyb3d8bbwe\\xgameruntime.dll";
+         CHECK(bound_system_module(gs,sys,bound));
+         CHECK(bound_system_module(gs,L"c:\\windows\\system32\\XGameRuntime.dll",L"c:\\program files\\windowsapps\\microsoft.gamingservices_39.120.8001.0_x64__8wekyb3d8bbwe\\xgameruntime.dll"));
+         CHECK(!bound_system_module(gs,sys,L"C:\\Program Files\\WindowsApps\\Microsoft.GamingServices_39.120.8001.0_x64__8wekyb3d8bbwe\\other.dll"));
+         CHECK(!bound_system_module(gs,sys,L"C:\\Program Files\\WindowsApps\\Other.App_1.0.0.0_x64__8wekyb3d8bbwe\\xgameruntime.dll"));
+         CHECK(!bound_system_module(gs,sys,L"C:\\Program Files\\WindowsApps\\Microsoft.GamingServices_39.120.8001.0_x64__abcdefgh\\xgameruntime.dll"));
+         CHECK(!bound_system_module(gs,sys,L"C:\\Program Files\\WindowsApps\\Microsoft.GamingServices_39.120.8001.0_x64__8wekyb3d8bbwe\\sub\\xgameruntime.dll"));
+         CHECK(!bound_system_module(gs,sys,L"C:\\Program Files\\WindowsApps\\Microsoft.GamingServices_1_x64__8wekyb3d8bbwe\\Other_x64__8wekyb3d8bbwe\\xgameruntime.dll"));
+         CHECK(!bound_system_module(gs,sys,L"C:\\Users\\x\\Microsoft.GamingServices_1_x64__8wekyb3d8bbwe\\xgameruntime.dll"));
+         CHECK(!bound_system_module(gs,L"C:\\Windows\\System32\\sub\\xgameruntime.dll",bound));
+         CHECK(!bound_system_module(gs,L"C:\\Other\\xgameruntime.dll",bound));
+         auto plain=gs;plain.packages.clear();CHECK(!bound_system_module(plain,sys,bound));   // a game without a package
+        }
         {auto game=xbox;game.packages.clear();   // the game's own folder by its package path: admitted as the install folder
          CHECK(module_allowed(game,L"C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\\XCurl.dll",true));}
         {auto none=xbox;none.packages.clear();none.aliases.clear();none.release_game=L"";

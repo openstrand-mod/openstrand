@@ -18,9 +18,14 @@ constexpr std::array<uint64_t,5> FrameStack={PeekReturn,0x1a17aec,FrameReturn,0x
 struct Host {uint32_t stamp,imageSize;uint64_t peekReturn;std::array<uint64_t,5> frames;uint64_t foregroundReturn,keyboardSlot,mouseSlot;};
 constexpr Host SteamHost{stamps::Steam.stamp,stamps::Steam.imageSize,PeekReturn,FrameStack,0x19b9697,0x5559208,0x5559200};
 constexpr Host EpicHost{stamps::Epic.stamp,stamps::Epic.imageSize,0x1a17077,{0x1a17077,0x1a157dc,0x263ff9e,0x263d559,0x263a22d},0x19b7147,0x555af98,0x555af90};
+// The Xbox app's (another compile, docs/design/xbox.md): each return address is the instruction after the call the
+// structural map places (tools/structmap.py; the PeekMessage return 0x1a7a107 was also seen live), the keyboard and
+// mouse slots the globals the map pairs by their references.
+constexpr Host XboxHost{stamps::Xbox.stamp,stamps::Xbox.imageSize,0x1a7a107,{0x1a7a107,0x1a7ef3c,0x26b004e,0x26af7a6,0x26af3a9},0x1a0a032,0x548c2f8,0x548c2e0};
 inline const Host& hostFor(uint32_t stamp,uint32_t imageSize) {
 #ifndef MUTANT_DISPATCH_HOST_STEAM_ONLY
     if(stamp==EpicHost.stamp&&imageSize==EpicHost.imageSize)return EpicHost;
+    if(stamp==XboxHost.stamp&&imageSize==XboxHost.imageSize)return XboxHost;
 #endif
     return SteamHost;
 }

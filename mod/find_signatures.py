@@ -64,6 +64,35 @@ CANDIDATES = (
     ),
 )
 
+# The same six places in the Xbox app's ds.exe (another compile, docs/design/xbox.md): its own bytes, ported by
+# tools/structmap.py port --signatures from the structural map (each instruction placed, displacements as ??), each
+# unique in that build's code and reaching the place the map gives the pinned build's target. Same names, references
+# and order as CANDIDATES (the sampler reads them by index).
+# DSPlayerEntity_sExportedGetLocalDSPlayerEntity, MenuSaveDataDialog_sExportedIsSaveDataLoadingOrRequested and
+# DSSoundNodeGraphBindings_sGetCutsceneSoundPlaying keep the pinned bytes. Player_sExportedGetLocalPlayer_impl: the
+# Xbox body loads the selection record with a lea (the record itself, which is signature 0's dsplayer_type_metadata;
+# the pinned reference reads its +4); only the log reads it. WorldNode_orientation_matrix_body: the node in rdx.
+XBOX_CANDIDATES = (
+    CANDIDATES[0],
+    Candidate(
+        "Player_sExportedGetLocalPlayer_impl",
+        "85 C9 75 ?? 48 8B 0D ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ??",
+        (RipRef("player_manager_global", 4, 7), RipRef("player_selection_state", 20, 7)),
+    ),
+    Candidate(
+        "WorldNode_orientation_matrix_body",
+        "C5 FA 10 42 4C C5 FA 11 4C 24 14 C5 FA 10 4A 40 C5 FA 11 44 24 18 C5 FA 10 05 ?? ?? ?? ?? C5 FA",
+        (RipRef("matrix_constant", 22, 8),),
+    ),
+    CANDIDATES[3],
+    Candidate(
+        "DSPlayerEntity_sExportedHasBaggage_body",
+        "48 8B 05 ?? ?? ?? ?? 83 78 14 02 0F 8F ?? ?? ?? ?? 48 8B 89 D0 54 00 00 48 8D 54 24 30 45 33 F6",
+        (RipRef("baggage_related_global", 0, 7),),
+    ),
+    CANDIDATES[5],
+)
+
 
 def parse_pattern(text):
     tokens = text.split()

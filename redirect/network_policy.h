@@ -12,6 +12,8 @@
 // Online Services inside the game process (the Steam copy's sign-in runs in the Steam client, outside it), and does not
 // start without that sign-in. On that executable only, the host names of store_signin_hosts() pass, and so do the
 // addresses the resolver returned for them. The list is compiled in: no environment variable or config extends it.
+// The Xbox app's executable likewise reaches Xbox Live by name (the owner's decision, 2026-12-17): any host name under
+// xboxlive.com (store_signin_suffix), on that executable only.
 // The game's own online service stays refused on every copy.
 //
 // Pure code (no Windows headers): redirect.cpp converts sockaddr/host arguments and calls these.
@@ -21,8 +23,9 @@
 
 namespace redirect {
 enum class NetMode { enforce, log_only };
-// The store whose sign-in the running executable makes itself: none (the Steam ds.exe, or anything unknown) or Epic.
-enum class Store { none, epic };
+// The store whose sign-in the running executable makes itself: none (the Steam ds.exe, or anything unknown), Epic or
+// the Xbox app.
+enum class Store { none, epic, xbox };
 // Windows address family values (AF_INET, AF_INET6), so the classifier tests run on Linux.
 constexpr int kAfInet = 2, kAfInet6 = 23;
 struct Endpoint {
@@ -40,6 +43,9 @@ Store store_of(uint32_t stamp, uint32_t imageSize);
 // The one list of host names a store's executable may reach for its sign-in and ownership check: exact names, no
 // wildcards. Empty for Store::none.
 const std::vector<std::wstring>& store_signin_hosts(Store);
+// The one domain a store's executable may reach any host of, with its leading dot (".xboxlive.com" for the Xbox app);
+// empty for the others.
+const std::wstring& store_signin_suffix(Store);
 // A resolver answered `host`: when the host is on the store's list, its addresses are kept (at most 64) and a
 // connection to them is then a store verdict. Anything else learns nothing.
 void learn_store_addresses(NetPolicy&, const std::wstring& host, const std::vector<Endpoint>& answer);

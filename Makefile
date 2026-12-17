@@ -23,6 +23,7 @@ base-objcache:
 	python3 -B tools/test_story_state.py
 	python3 -B tools/test_buildmap_pins.py
 	python3 -B tools/test_buildmap.py
+	python3 -B tools/test_structmap.py
 base-common:
 	$(MAKE) -C common test
 base-testsaves:
