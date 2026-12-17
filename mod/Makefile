@@ -3124,9 +3124,10 @@ character-rules-test: build/character-rules-test
 test: character-rules-test
 
 # Who is drawn as which character on this game (charplan.h driving charbody.h, docs/design/character-choice.md stage 5): the
-# budget with 20 fake players, a cutscene, show_characters, the server rule on the receiver, the retry ladder and the load clock.
+# budget with 20 fake players (and the log saying which limit left a player as Sam), a cutscene, show_characters, the server rule on
+# the receiver, the retry ladder and the load clock.
 CHARPLAN_SRC = charplan_test.cpp charplan.cpp charbody.cpp ../common/characters.cpp
-CHARPLAN_MUTANTS = CHARACTERS_BUDGET_OFF CHARACTERS_KINDS_OFF CHARACTERS_CUTSCENE_KEEPS_BODY CHARACTERS_RETRY_NEVER CHARACTERS_SHOW_OFF_IGNORED CHARACTERS_RULE_ON_RECEIVER_IGNORED
+CHARPLAN_MUTANTS = CHARACTERS_BUDGET_OFF CHARACTERS_KINDS_OFF CHARACTERS_CUTSCENE_KEEPS_BODY CHARACTERS_RETRY_NEVER CHARACTERS_SHOW_OFF_IGNORED CHARACTERS_RULE_ON_RECEIVER_IGNORED CHARPLAN_LIMIT_UNSAID
 build/charplan-test: $(CHARPLAN_SRC) charplan.h charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARPLAN_SRC) -o $@
 charplan-test: build/charplan-test

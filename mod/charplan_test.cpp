@@ -77,6 +77,22 @@ int main(){
         for(int i=0;i<300;++i){r.players[0]=player(100,Fragile,i%2?78:82);r.tick();}
         CHECK(r.live()==V({100})&&r.g.begins==begun&&r.g.ends==0);
     }
+    // ---- a player who walks beyond character_metres is drawn as Sam, and the log says it is the distance ----
+    {
+        Rig r;r.players={player(100,Fragile,70)};r.run(8000);CHECK(r.live()==V({100}));
+        r.players[0]=player(100,Fragile,120.4);r.run(12000);   // past the hold (character_hold_s)
+        CHECK(r.live().empty()&&r.g.ends==1);
+        CHECK(r.has("CHARACTER removed fragile for player 100: the player is 120 m away, beyond character_metres (80 m)"));
+        CHECK(!r.has("the player is Sam again"));
+        // a player who really picks Sam again is still told so
+        Rig s;s.players={player(100,Fragile,30)};s.run(8000);CHECK(s.live()==V({100}));
+        s.players[0]=player(100,characters::SamId,30);s.run(3000);
+        CHECK(s.live().empty()&&s.has("CHARACTER removed fragile for player 100: the player is Sam again")&&!s.has("character_metres"));
+        // past character_bodies (not the distance): the log names the budget
+        characterrules::Settings one;one.bodies=1;one.holdS=0;Rig n(one);n.players={player(7,Fragile,30)};n.run(8000);CHECK(n.live()==V({7}));
+        n.players.push_back(player(8,Fragile,5));n.run(3000);
+        CHECK(n.live()==V({8})&&n.has("CHARACTER removed fragile for player 7: other players are nearer (character_bodies / character_kinds)")&&!n.has("Sam again"));
+    }
     // ---- a cutscene takes every body; the remake waits for the quiet time ----
     {
         Rig r;r.players=crowd();r.run(15000);CHECK(r.live()==nearest8&&r.g.ends==0);
