@@ -13,7 +13,9 @@ N = Path(__import__('kitenv').N+'')
 EV = Path(str(N) + '-live'); TOOLS = Path(__import__('kitenv').TOOLS); LAB = __import__('kitenv').LAB
 slot, tag, cmd, args = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4:]
 import epiccopy   # DS_EPIC_SLOT: the Epic Games Store copy stands in for this copy (epiccopy.py)
+import xboxcopy   # DS_XBOX_SLOT: the Xbox app's copy stands in for this copy (xboxcopy.py)
 EPIC = epiccopy.is_epic(slot)
+XBOX = xboxcopy.is_xbox(slot)
 inst = epiccopy.folder(slot)
 # pairs: s0/s1, s2/s3; DS_PEERS=0,1 names the other copies of a larger run (trio.py: s0 s1 s2)
 peers = [LAB / f's{p}' for p in os.environ['DS_PEERS'].split(',') if p] if os.environ.get('DS_PEERS') else [LAB / f's{slot ^ 1}']
@@ -99,6 +101,9 @@ if cmd == 'launch':
     if EPIC:   # the Epic copy: started through DS_EPIC_START with a kit copy's isolation, no kit gates (epiccopy.py)
         r = epiccopy.launch(slot, run_file, dict(kv.split('=', 1) for kv in os.environ.get('DS_EXTRA_ENV', '').split(',') if kv))
         print(json.dumps({k: r[k] for k in ('pid', 'created', 'run_file')})); sys.exit(0)
+    if XBOX:   # the Xbox app's copy: a start ticket with a kit copy's isolation, started through the shell (xboxcopy.py)
+        r = xboxcopy.launch(slot, run_file)
+        print(json.dumps({k: r[k] for k in ('pid', 'created', 'run_file')})); sys.exit(0)
     import launch_instance
     from common import load_profile
     original = launch_instance.redirect_env
@@ -150,6 +155,7 @@ elif cmd == 'stop':
         if d: (EV / f'{tag}-s{slot}-dialog.txt').write_text(d + '\n'); print('DIALOG saved', EV / f'{tag}-s{slot}-dialog.txt')
     except Exception as e: print('dialog check failed:', e)
     if EPIC: print(json.dumps(epiccopy.stop(run_file))[:600]); sys.exit(0)
+    if XBOX: r = xboxcopy.stop(run_file); print(json.dumps(r)[:600]); sys.exit(0 if r.get('ok') else 1)
     from stop_instance import stop
     from common import load_profile
     # --defer-verification: the grouped ending stops every copy at once and verifies them once afterwards.

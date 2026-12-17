@@ -294,6 +294,19 @@ and `rope_line.py` add their Steam RVAs through the mod's build map on `DeathStr
 their reads are the same places in either build. Used so far with `pullfree` and `livebuild`
 ([design](../../docs/design/epic.md)).
 
+### The Xbox app's copy in one copy's place
+
+`DS_XBOX_SLOT=0` or `1` with xboxgroup's two settings (`DS_XBOX_GAME`, `DS_XBOX_DATA`; `kit/xboxcopy.py`) puts the
+Xbox app's copy in that copy's place the same way. The Xbox app starts its copy itself, so `ds.py launch` writes the
+proxy's start ticket (a kit copy's isolation for the data folder, the release proxy's keys only) and starts the package
+through the shell; `alive`, `cmd`, `wait` and `stop` work as for a kit copy, and `stop` also closes the Xbox app's
+crash dialog and the launch helper of that start and compares the Xbox account's real saves (the package's
+`SystemAppData` and the `GameSave` folders) with their hash at the launch. A ticket cannot switch on the proxy's
+virtual pad, so this copy has none: `dskit xboxcopy.py init 0` gives its mod.json s0's kit settings with
+`auto_continue` (it loads its save by itself) and no `virtual_pad`, and smokes drive it by lab lines only. The memory
+readers move their RVAs through `mod/buildmap_xbox.h` on the package's `ds.exe` (`kit/imagemap.py`)
+([design](../../docs/design/xbox.md)).
+
 ### One copy, reads before writes
 
 | Smoke | Checks |

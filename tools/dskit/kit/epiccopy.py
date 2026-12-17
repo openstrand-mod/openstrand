@@ -35,6 +35,12 @@ def is_epic(n):
     return n is not None and slot() == int(n)
 
 
+def is_store_copy(n):
+    """Copy N is a store's own copy (Epic or Xbox app) standing in for a kit copy: no kit gates, no source verification."""
+    sys.path.insert(0, str(KIT)); import xboxcopy
+    return is_epic(n) or xboxcopy.is_xbox(n)
+
+
 def settings():
     missing = [k for k in ('DS_EPIC_GAME', 'DS_EPIC_DATA', 'DS_EPIC_START') if not os.environ.get(k)]
     if missing: raise SystemExit('the Epic copy: set ' + ', '.join(missing) + ' (epiccopy.py)')
@@ -51,8 +57,11 @@ def data(): return lin(settings()[1])
 
 
 def folder(n):
-    """The folder of copy N: the Epic data folder when N is DS_EPIC_SLOT, else the kit copy sN."""
+    """The folder of copy N: the Epic data folder when N is DS_EPIC_SLOT, the Xbox one when it is DS_XBOX_SLOT
+    (xboxcopy.py), else the kit copy sN."""
     if is_epic(n): return data()
+    sys.path.insert(0, str(KIT)); import xboxcopy
+    if xboxcopy.is_xbox(n): return xboxcopy.data()
     sys.path.insert(0, str(KIT)); import kitenv
     return kitenv.LAB / f's{int(n)}'
 

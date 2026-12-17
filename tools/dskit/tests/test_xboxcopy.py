@@ -1,0 +1,63 @@
+"""xboxcopy: DS_XBOX_SLOT puts the Xbox app's copy in one copy's place; its start ticket carries only the proxy's keys."""
+import os
+import pathlib
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'kit'))
+import epiccopy  # noqa: E402
+import xboxcopy  # noqa: E402
+
+XBOX = dict(DS_XBOX_GAME='C:\\XboxGames\\DSDC\\Content', DS_XBOX_DATA='C:\\scratch\\xbox-data', DS_EPIC_SLOT='')
+PACKAGE = 'C:\\Program Files\\WindowsApps\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0_x64__98qq2hk7wynyj\\ds.exe'
+
+
+class XboxSlot(unittest.TestCase):
+    def test_no_slot_without_the_setting(self):
+        with mock.patch.dict(os.environ, {'DS_XBOX_SLOT': '', 'DS_EPIC_SLOT': ''}):
+            self.assertIsNone(xboxcopy.slot())
+            self.assertFalse(xboxcopy.is_xbox(0) or xboxcopy.is_xbox(1) or epiccopy.is_store_copy(0))
+
+    def test_slot_is_zero_or_one_and_not_beside_an_epic_slot(self):
+        for bad in ('2', 'x', '-1'):
+            with mock.patch.dict(os.environ, {'DS_XBOX_SLOT': bad}), self.assertRaises(SystemExit):
+                xboxcopy.slot()
+        with mock.patch.dict(os.environ, {'DS_XBOX_SLOT': '1', 'DS_EPIC_SLOT': '0'}), self.assertRaises(SystemExit):
+            xboxcopy.slot()
+
+    def test_folder_of_the_xbox_slot_is_its_data_folder(self):
+        with mock.patch.dict(os.environ, dict(XBOX, DS_XBOX_SLOT='1')), \
+                mock.patch.object(xboxcopy, 'lin', lambda p: pathlib.Path('/fake') / p.split('\\')[-1]):
+            self.assertTrue(xboxcopy.is_xbox(1) and xboxcopy.is_xbox('1') and not xboxcopy.is_xbox(0))
+            self.assertTrue(epiccopy.is_store_copy(1) and not epiccopy.is_store_copy(0) and not epiccopy.is_epic(1))
+            self.assertEqual(epiccopy.folder(1), pathlib.Path('/fake/xbox-data'))
+            import kitenv
+            self.assertEqual(epiccopy.folder(0), kitenv.LAB / 's0')
+
+    def test_only_the_xbox_copys_ds_exe_is_its_process(self):
+        with mock.patch.dict(os.environ, XBOX):
+            self.assertTrue(xboxcopy.owns(PACKAGE))
+            self.assertTrue(xboxcopy.owns('c:\\xboxgames\\dsdc\\content\\DS.EXE'))
+            self.assertFalse(xboxcopy.owns('C:\\coop\\lab\\deathstranding\\s0\\ds.exe'))
+            self.assertFalse(xboxcopy.owns(PACKAGE.replace('ds.exe', 'GameLaunchHelper.exe')))
+            self.assertFalse(xboxcopy.owns('C:\\Program Files\\WindowsApps\\Other.Game_1.0_x64__abc\\ds.exe'))
+
+    def test_ticket_holds_the_proxys_keys_the_target_and_two_minutes(self):
+        env = {k: 'v-' + k for k in xboxcopy.TICKET_KEYS}
+        env.update(COOP_VIRTUAL_PAD='1', COOP_BACKGROUND_FPS='2')   # kit switches the release proxy refuses in a ticket
+        lines = xboxcopy.ticket_text(env, 'C:\\XboxGames\\DSDC\\Content\\ds.exe', now=1000).splitlines()
+        keys = [l.split('=', 1)[0] for l in lines]
+        self.assertEqual(sorted(keys), sorted(list(xboxcopy.TICKET_KEYS) + ['target', 'expires']))
+        self.assertIn('expires=1120', lines)
+        self.assertIn('target=C:\\XboxGames\\DSDC\\Content\\ds.exe', lines)
+
+    def test_ticket_keys_are_the_release_proxys(self):
+        # redirect/startup_policy.h Keys: a key the proxy does not know makes it refuse the whole ticket.
+        text = (pathlib.Path(__file__).resolve().parents[3] / 'redirect' / 'startup_policy.h').read_text()
+        listed = text.split('Keys[] = {', 1)[1].split('};', 1)[0]
+        self.assertEqual(sorted(xboxcopy.TICKET_KEYS), sorted(k.strip().strip('"') for k in listed.replace('\n', '').split(',') if k.strip()))
+
+
+if __name__ == '__main__':
+    unittest.main()
