@@ -58,14 +58,16 @@ def prepare(args, env):
     except subprocess.TimeoutExpired:
         p.kill(); return 'timeout (an error dialog?)'
 def seed(account, user):
-    """s0's profile files and newest checkpoint re-signed for the Epic account: its profile and manualsave0."""
+    """s0's profile files and newest checkpoint re-signed for the Epic account: its profile and manualsave0, its only save
+    (a two-copy smoke with DS_EPIC_SLOT leaves its own checkpoints there, and the game continues from the newest)."""
     saves = LAB / 's0/redirect-data/local/kojimaproductions/deathstrandingdc'
     profiles = [f for f in saves.glob('*/profile') if (f / 'profile.dat').is_file()]
     if profiles: copy_signed(max(profiles, key=lambda f: (f / 'profile.dat').stat().st_mtime), account / 'profile', user)
     folders = [f for f in saves.glob('*/*save*') if (f / 'checkpoint.dat').is_file()]
     newest = max(folders, key=lambda f: (f / 'checkpoint.dat').stat().st_mtime)
     to = account / 'manualsave0'
-    if to.exists(): shutil.rmtree(to)
+    for f in account.iterdir():
+        if epiccopy.SAVE.match(f.name): shutil.rmtree(f)
     copy_signed(newest, to, user)
     return newest.name
 
@@ -103,7 +105,7 @@ try:
     report['launch_s0'] = ds(0, 'launch')[-100:]; started.append(0)
     check('in_world_s0', 'AUTO in game' in (ds(0, 'wait', 'AUTO in game', '240') or ''))
     if epic_pids(): raise SystemExit('the Epic copy already runs')
-    subprocess.Popen([epiccopy.start_program(), 'launch', EPIC_APP, '--skip-version-check'], env=wsl(isolation()), cwd='/mnt/c', stdin=subprocess.DEVNULL,
+    subprocess.Popen([epiccopy.start_program(), 'launch', EPIC_APP, '--skip-version-check'], env=wsl(dict(isolation(), COOP_CRASH_RECORD='2')),   # the crash recorder, as every smoke's copies cwd='/mnt/c', stdin=subprocess.DEVNULL,
                      stdout=open(RUN / 'epic-start.out', 'w'), stderr=subprocess.STDOUT)
     epic_pid = until(lambda: (epic_pids() or [None])[0], 120)
     check('epic_started', bool(epic_pid))
