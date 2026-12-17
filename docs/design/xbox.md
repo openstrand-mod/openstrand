@@ -70,8 +70,10 @@ and moved to its preferred base is the file's code):
 The code generation differs, not only the layout: the same function (WorldNode's orientation matrix) stores through a
 frame register in one build and through `rsp` in the other, so no byte check of the Steam build's patch sites holds.
 The map is therefore not committed: with it the mod would name the build and then refuse at its start-up signatures.
-What the Xbox build needs is its own port: functions matched by structure (strings, call graph, vtable slots) rather
-than by bytes, then each pin and patch site checked by hand. Its message loop is an example: Steam's `PeekMessageA`
+What the Xbox build needs is its own port: functions matched by structure rather than by bytes, then each pin and
+patch site checked by hand. Strings alone do not carry it: the 470 unplaced pins sit in 362 functions, of which 11
+reference a string (5 of those match one Xbox function by their strings), so the matching has to come from the call
+graph and vtable slots outward from what does match. Its message loop is an example: Steam's `PeekMessageA`
 call returns to `0x1a19387`, the Xbox build's to `0x1a7a107`.
 
 `tools/buildmap.py` gained what this needed and keeps it: an aligner that anchors on functions unique to both builds

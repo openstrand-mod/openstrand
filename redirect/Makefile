@@ -13,7 +13,7 @@ endif
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm
 PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp crash_record.cpp test_run.cpp redirect.cpp proxy.cpp ../mod/config.cpp
-PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
+PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h package_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
 all: build/thread_trace_probe_module.dll build/thread_trace_probe.exe build/d3dcompiler_47.dll build/avrt.dll build/mutant-avrt-forward-broken.dll build/mutant-missing-config-closes.dll build/proxy_fixture.exe build/redirect_probe.exe build/redirect_probe_module.dll build/hooks-disabled.dll build/mutant-queries-unmapped.dll build/mutant-find-unmapped.dll build/mutant-attributes-unmapped.dll build/mutant-net-unhooked.dll build/net_probe.exe build/pad_probe.exe build/research-crash-fault.dll
 build:
 	mkdir -p build
@@ -143,7 +143,7 @@ crash-record-test: crash_record_test.cpp test_crash_record_windows.py build/cras
 # such names and the start ticket's text (unicode_test.cpp). Host: the portable rules and 6 mutants. Native Windows (WSL
 # interop): the system's case table against CompareStringOrdinal for every unit, the codec against Windows' UTF-8, NTFS,
 # and a real ticket taken by release_redirect_enabled() in a folder named in four scripts; 2 mutant builds must fail it.
-UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h ../common/utf8.h
+UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h package_win.h ../common/utf8.h
 unicode-test: $(UNICODE_DEPS) | build
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror unicode_test.cpp path_map.cpp -o build/unicode-test
 	./build/unicode-test
