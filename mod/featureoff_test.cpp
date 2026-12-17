@@ -17,6 +17,7 @@ int main() {
     CHECK(isMismatch("puppet functions: actor resource (0x2362ba0) has no place in this game build (xbox)"));
     CHECK(isMismatch("cargo give: cargo give (0x2cd6a60) differs from the pinned build"));
     CHECK(isMismatch("part toggle signature differs"));
+    CHECK(isMismatch("cargo give (0x2cd6a60) differs from this build's own bytes (xbox)"));   // codepins.h Pin::builds
     CHECK(!isMismatch("test fault") && !isMismatch("puppet entity no longer readable") && !isMismatch(""));
 
     // The children of a part's features follow it (case ledger -> order cargo, markers, shared lost cargo -> its veto, MULE

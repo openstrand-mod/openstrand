@@ -55,7 +55,7 @@ inline bool isCore(const std::string& name){
 // A refusal of a game function this build does not have as pinned (codepins.h, signature checks), as opposed to any
 // other error (a bug, a failed read).
 inline bool isMismatch(const std::string& why){
-    for(const char* m:{"has no place in this game build","differs from the pinned build","signature differs","function differs",
+    for(const char* m:{"has no place in this game build","differs from the pinned build","differs from this build's own bytes","signature differs","function differs",
                        "does not reach","is not in the game's code","as in the pinned build"})
         if(why.find(m)!=std::string::npos)return true;
     return false;}
