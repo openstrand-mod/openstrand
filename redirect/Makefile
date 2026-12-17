@@ -13,7 +13,7 @@ endif
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm
 PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp crash_record.cpp test_run.cpp redirect.cpp proxy.cpp ../mod/config.cpp
-PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
+PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h package_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
 all: build/thread_trace_probe_module.dll build/thread_trace_probe.exe build/d3dcompiler_47.dll build/avrt.dll build/mutant-avrt-forward-broken.dll build/mutant-missing-config-closes.dll build/proxy_fixture.exe build/redirect_probe.exe build/redirect_probe_module.dll build/hooks-disabled.dll build/mutant-queries-unmapped.dll build/mutant-find-unmapped.dll build/mutant-attributes-unmapped.dll build/mutant-net-unhooked.dll build/net_probe.exe build/pad_probe.exe build/research-crash-fault.dll
 build:
 	mkdir -p build
@@ -143,11 +143,11 @@ crash-record-test: crash_record_test.cpp test_crash_record_windows.py build/cras
 # such names and the start ticket's text (unicode_test.cpp). Host: the portable rules and 6 mutants. Native Windows (WSL
 # interop): the system's case table against CompareStringOrdinal for every unit, the codec against Windows' UTF-8, NTFS,
 # and a real ticket taken by release_redirect_enabled() in a folder named in four scripts; 2 mutant builds must fail it.
-UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h ../common/utf8.h
+UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h package_win.h ../mod/build_stamps.h ../common/utf8.h
 unicode-test: $(UNICODE_DEPS) | build
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror unicode_test.cpp path_map.cpp -o build/unicode-test
 	./build/unicode-test
-	@python3 -B ../mod/mutants.py --sources "path_map.cpp unicode_test.cpp" --prefix build/mutant-unicode- UNICODE_FOLD UNICODE_DEVICE UNICODE_SURROGATE UNICODE_LENIENT TICKET_LATIN1 TICKET_ANY_BYTES && echo KILLED 6 unicode mutants
+	@python3 -B ../mod/mutants.py --sources "path_map.cpp unicode_test.cpp" --prefix build/mutant-unicode- UNICODE_FOLD UNICODE_DEVICE UNICODE_SURROGATE UNICODE_LENIENT TICKET_LATIN1 TICKET_ANY_BYTES PACKAGE_ANY_BUILD && echo KILLED 7 unicode mutants
 	$(CXX) $(FLAGS) -Werror -DCOOP_PROXY_AVRT unicode_test.cpp path_map.cpp -o build/unicode-test.exe
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_UNICODE_FOLD unicode_test.cpp path_map.cpp -o build/mutant-unicode-fold.exe
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_TICKET_LATIN1 unicode_test.cpp path_map.cpp -o build/mutant-unicode-ticket-latin1.exe
@@ -166,10 +166,10 @@ portable-test: thread-trace-test | build
 	@python3 -B ../mod/mutants.py --sources "objects.cpp objects_test.cpp" OBJECT_NONE OBJECT_ALL OBJECT_CASE OBJECT_PREFIX
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror path_map.cpp module_policy.cpp module_test.cpp -o build/module-test
 	./build/module-test module_fixture.txt
-	@python3 -B ../mod/mutants.py --sources "path_map.cpp module_policy.cpp module_test.cpp" --args "module_fixture.txt" MODULE_NOTICED_ENDS MODULE_CLOSED_OPEN MODULE_LOADED_GOES_ON MODULE_FOREIGN_UNPATCHED MODULE_DISCORD MODULE_ALL MODULE_ROOT MODULE_PATCH MODULE_DEFENDER MODULE_REQUEST MODULE_FLAGS MODULE_NO_PREFIX MODULE_ANY_PREFIX MODULE_DOUBLED MODULE_DOUBLED_ANY MODULE_REASON MODULE_RELEASE_ROOT MODULE_RELEASE_WIDE MODULE_STEAM_APPS_NONE MODULE_REFUSED_STAYS MODULE_STRICT_GOES_ON MODULE_EXTRA_ANY MODULE_EXTRA_FOLDER MODULE_EXTRA_NOT_DLL MODULE_OVERLAY
+	@python3 -B ../mod/mutants.py --sources "path_map.cpp module_policy.cpp module_test.cpp" --args "module_fixture.txt" MODULE_NOTICED_ENDS MODULE_CLOSED_OPEN MODULE_LOADED_GOES_ON MODULE_FOREIGN_UNPATCHED MODULE_DISCORD MODULE_ALL MODULE_ROOT MODULE_PATCH MODULE_DEFENDER MODULE_REQUEST MODULE_FLAGS MODULE_NO_PREFIX MODULE_ANY_PREFIX MODULE_DOUBLED MODULE_DOUBLED_ANY MODULE_REASON MODULE_RELEASE_ROOT MODULE_RELEASE_WIDE MODULE_STEAM_APPS_NONE MODULE_REFUSED_STAYS MODULE_STRICT_GOES_ON MODULE_EXTRA_ANY MODULE_EXTRA_FOLDER MODULE_EXTRA_NOT_DLL MODULE_OVERLAY MODULE_PACKAGE_NONE MODULE_PACKAGE_WIDE ALIAS_OFF
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror path_map.cpp path_test.cpp -o build/path-test
 	./build/path-test
-	@python3 -B ../mod/mutants.py --sources "path_map.cpp path_test.cpp" GAMEFILE_OFF GAMEFILE_FOLDER GAMEFILE_QUERY DENY ROOT CASE TRAVERSAL PREFIX DEVICE NVROOT REPARSE QUERY_READS QUERY_ROOT0 FIND SUFFIX HEX XUSB_OFF XUSB_ANY_INTERFACE XUSB_ANY_HEAD XUSB_SUFFIX SETTINGS_ANY_KEY SETTINGS_KEPT
+	@python3 -B ../mod/mutants.py --sources "path_map.cpp path_test.cpp" GAMEFILE_OFF GAMEFILE_FOLDER GAMEFILE_QUERY DENY ROOT CASE TRAVERSAL PREFIX DEVICE NVROOT REPARSE QUERY_READS QUERY_ROOT0 FIND SUFFIX HEX XUSB_OFF XUSB_ANY_INTERFACE XUSB_ANY_HEAD XUSB_SUFFIX SETTINGS_ANY_KEY SETTINGS_KEPT ALIAS_OFF ALIAS_PREFIX
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror hook_list_test.cpp -o build/hook-list-test
 	./build/hook-list-test
 	@python3 -B ../mod/mutants.py --sources "hook_list_test.cpp" --prefix build/mutant-hooks- NO_FIND NO_ATTRIBUTES

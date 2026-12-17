@@ -35,7 +35,9 @@ inline constexpr const char* ProxyMarker="COOP_REDIRECT_INSTANCE";
 // file comes from the package without the "app/" (the package is the launcher's folder, so the installed launcher sees
 // its own package and the game's proxy and mod compare against it).
 struct Entry {std::string root,path,sha256;uint64_t size=0;};
-struct Manifest {std::string id,version;std::vector<std::string> builds;std::vector<Entry> files;};
+// builds: the executables' SHA-256 (Steam, Epic); packages: the Xbox app packages by full name and version
+// (KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0): the Xbox copy's ds.exe is encrypted on disk, so Setup knows its build by the package.
+struct Manifest {std::string id,version;std::vector<std::string> builds,packages;std::vector<Entry> files;};
 Manifest readManifest(const fs::path& package);   // Error(Usage) when it is missing or not a schema 1 manifest of this mod
 
 // A receipt sits beside every installed file (<file>.coop-receipt.json): schema 1, id, version, the SHA-256 Setup put
@@ -108,10 +110,11 @@ inline constexpr const char* EpicExe="DeathStranding.exe";
 inline constexpr const char* EpicApp="c38f51843fdf4db0b24fc907b8d78221";
 inline constexpr const char* EpicNamespace="0a9e3c5ab6684506bd624a849ca0cf39";
 inline constexpr const char* EpicItem="202e7a517bac4c278cec2ea3cd4dec05";
-enum class Store : uint8_t {None,Steam,Epic};
-const char* storeName(Store);   // "", "Steam", "Epic Games Store"
+enum class Store : uint8_t {None,Steam,Epic,Xbox};
+const char* storeName(Store);   // "", "Steam", "Epic Games Store", "Xbox app"
 // The game's executable in a folder: ds.exe (Steam) or DeathStranding.exe (Epic), whatever the letter case. A folder
-// with both is a Steam folder (the Steam executable is the one Steam starts). Empty path and Store::None: neither.
+// with both is a Steam folder (the Steam executable is the one Steam starts). A ds.exe beside the Xbox package's
+// appxmanifest.xml naming this game is the Xbox copy (below). Empty path and Store::None: neither.
 struct FoundExe {fs::path exe;Store store=Store::None;};
 FoundExe gameExe(const fs::path& game);
 // One Epic launcher manifest: its InstallLocation when it is this game's (AppName or MainGameAppName), else "".
@@ -123,6 +126,28 @@ std::string legendaryInstallPath(const std::string& installedJson);
 std::vector<fs::path> findEpicGames(const fs::path& manifestsDir,const std::vector<fs::path>& legendaryFiles);
 // The Epic launcher's start address for the game (it signs the player in and passes the ownership token).
 std::string epicLaunchUri();
+
+// The Xbox app / PC Game Pass copy (docs/design/xbox.md): the Microsoft Store (GDK) package of the game, installed where
+// the Xbox app chose: <drive>\<gaming root>\<folder>\Content, each drive's gaming roots named by its .GamingRoot file.
+// Its executable is ds.exe, encrypted on disk (only the started game reads it), with the package's appxmanifest.xml
+// beside it naming the package and its version. The Xbox app starts it (shell:AppsFolder\<family>!<app>) and signs
+// the player in.
+inline constexpr const char* XboxPackage="KOJIMAPRODUCTIONSCo.Ltd.DSDC";
+inline constexpr const char* XboxFamily="KOJIMAPRODUCTIONSCo.Ltd.DSDC_98qq2hk7wynyj";
+inline constexpr const char* XboxAppId="SubmissionMaster";
+inline constexpr const char* XboxManifest="appxmanifest.xml";
+// The package's version (1.4.1961.0) when the manifest's Identity is this game's package, else "".
+std::string xboxPackageVersion(const std::string& appxManifest);
+// "<package>_<version>" of the Xbox copy in `game` (the name coop-mod.json lists), "" when it is not one.
+std::string xboxPackageOf(const fs::path& game);
+// The folders a drive's .GamingRoot file names, relative to the drive ("XboxGames"): "RGBX", a 32-bit count, then
+// that many UTF-16 names, each ended by a zero. Empty for anything else.
+std::vector<std::string> gamingRoots(const std::string& gamingRootFile);
+// Every Xbox install of the game below the gaming roots of these drives (each a drive's root folder, "C:\\"):
+// <root>\<folder>\Content holding the package, each once.
+std::vector<fs::path> findXboxGames(const std::vector<fs::path>& drives);
+// The start address of the Xbox copy (the package's application, through the shell).
+std::string xboxLaunchUri();
 
 // The data folder under its earlier name, %LOCALAPPDATA%\DeathStrandingCoop (co-op saves, settings, player key, logs,
 // the launcher's folder), moved to %LOCALAPPDATA%\OpenStrand. `local` is %LOCALAPPDATA%. Never deletes or overwrites a

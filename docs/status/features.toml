@@ -2527,6 +2527,17 @@ test = "Setup: a Steam player and an Epic Games Store player on different PCs, e
 needs = "two-pcs"
 
 [[feature]]
+id = "xbox-store"
+name = "The Xbox app (PC Game Pass) copy of the game"
+pillar = "foundation"
+area = "tools"
+status = "In development"
+record = "docs/design/xbox.md#where-it-stands"
+next = "research"
+task = "The Xbox app's ds.exe is another compile of the game: the pinned build's map places 7 of the mod's 477 code pins. Port the mod's addresses to that build (a map that matches functions by structure, then each pin checked), then the game thread's sites and the start-up signatures."
+needs = "game"
+
+[[feature]]
 id = "test-saves"
 name = "Test saves, signed for the player's account"
 pillar = "foundation"

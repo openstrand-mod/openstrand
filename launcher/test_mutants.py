@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     if 'install' in stages:
         for name in mutants.parallel(installer, ['OVERWRITE_FOREIGN', 'TRUSTS_EXISTENCE', 'RECEIPT_IGNORES_PENDING', 'NO_BUILD_CHECK', 'IGNORES_RUNNING',
                                                  'NO_PACKAGE_CHECK', 'STALE_KEPT', 'NO_ROLLBACK', 'UNINSTALL_DELETES_CHANGED', 'UNINSTALL_DELETES_FOREIGN',
-                                                 'MANIFEST_ESCAPE', 'FOLLOWS_LINKS', 'VDF_ESCAPES', 'VDF_FIRST_ONLY', 'ACF_IGNORED', 'GAME_DUPLICATES', 'UNINSTALL_ENTRY_ONLY', 'EPIC_FIRST', 'EPIC_ANY_APP',
+                                                 'MANIFEST_ESCAPE', 'FOLLOWS_LINKS', 'VDF_ESCAPES', 'VDF_FIRST_ONLY', 'ACF_IGNORED', 'GAME_DUPLICATES', 'UNINSTALL_ENTRY_ONLY', 'EPIC_FIRST', 'EPIC_ANY_APP', 'XBOX_ANY_PACKAGE', 'XBOX_ANY_FOLDER', 'XBOX_ANY_PACKAGE_NAME',
                                                  'UNINSTALL_IGNORES_FAILURE', 'LEGACY_RECEIPT_REFUSED', 'MIGRATE_FOLLOWS_LINKS', 'MIGRATE_IGNORES_RUNNING',
                                                  'MIGRATE_NO_RECURSE', 'MIGRATE_OVERWRITES', 'MIGRATE_DROPS_OLD']):
             print('killed install', name)

@@ -91,7 +91,10 @@ Manifest readManifest(const fs::path& package) {
     try{v=json::parse(slurp(package/ManifestName));}catch(const std::exception&){throw Error("The package has no readable coop-mod.json. Extract the whole package again.",Usage);}
     if(v.get("schema").integer()!=1||v.get("id").string()!=Id||!v.get("files").isArray())throw Error("coop-mod.json is not this mod's (schema 1, id "+std::string(Id)+").",Usage);
     m.id=Id;m.version=v.get("version").string();
-    for(auto& b:v.get("game").get("builds").items())if(hex64(b.get("sha256").string()))m.builds.push_back(b.get("sha256").string());
+    for(auto& b:v.get("game").get("builds").items()) {
+        if(hex64(b.get("sha256").string()))m.builds.push_back(b.get("sha256").string());
+        if(!b.get("package").string().empty())m.packages.push_back(b.get("package").string());
+    }
     for(auto& f:v.get("files").items()) {
         Entry e{f.get("root").isNull()?"game":f.get("root").string(),f.get("path").string(),f.get("sha256").string(),uint64_t(f.get("size").integer())};
         if((e.root!="game"&&e.root!="data")||!safeRelative(e.path)||!hex64(e.sha256))throw Error("coop-mod.json lists an unsafe or unknown file: "+e.path,Usage);
@@ -210,6 +213,23 @@ Report status(const Layout& l) {
     Report r;auto m=readManifest(l.package);r.version=m.version;r.game=l.game;
     const auto found=l.game.empty()?FoundExe{}:gameExe(l.game);auto exe=found.exe;
     if(found.store==Store::None){r.state=State::NotAGameFolder;r.problems.push_back("No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in this folder. Choose the DEATH STRANDING DIRECTOR'S CUT folder.");return r;}
+    if(found.store==Store::Xbox) {
+        // Its ds.exe is encrypted on disk (docs/design/xbox.md): the package's name and version say the build. The mod
+        // checks the running game's code again before it starts.
+        const auto package=xboxPackageOf(l.game);
+#ifndef MUTANT_INSTALL_XBOX_ANY_PACKAGE
+        if(!m.builds.empty()&&std::find(m.packages.begin(),m.packages.end(),package)==m.packages.end()) {
+#else
+        if(false) {
+#endif
+            r.state=State::UnsupportedBuild;r.build="unsupported";
+            r.problems.push_back(m.packages.empty()?"The Xbox app copy of the game is not supported yet: its game build differs from the Steam and Epic Games Store ones, so co-op would stay off. Use the Steam or Epic copy."
+                                 :"This game version ("+package+") is not the one OpenStrand supports on the Xbox app, so co-op would stay off. "
+                                  "Let the Xbox app finish updating the game, then check for a newer OpenStrand.");
+            return r;
+        }
+        r.build="Xbox app "+package.substr(package.find('_')+1);
+    } else {
     r.gameSha256=sha256File(exe);
 #ifndef MUTANT_INSTALL_NO_BUILD_CHECK
     if(!m.builds.empty()&&std::find(m.builds.begin(),m.builds.end(),r.gameSha256)==m.builds.end()) {
@@ -223,6 +243,7 @@ Report status(const Layout& l) {
     }
 #endif
     r.build=found.store==Store::Epic?"Epic Games Store 4027081.179":"Steam build 13300582";
+    }
     r.items=plan(l,m);
     std::vector<File> states;bool linked=false,versions=false,receipts=false;
     for(auto& i:r.items) {
@@ -566,9 +587,14 @@ std::vector<fs::path> findGames(const std::vector<fs::path>& steamRoots,const st
     return found;
 }
 
-const char* storeName(Store s){return s==Store::Steam?"Steam":s==Store::Epic?"Epic Games Store":"";}
+const char* storeName(Store s){return s==Store::Steam?"Steam":s==Store::Epic?"Epic Games Store":s==Store::Xbox?"Xbox app":"";}
 FoundExe gameExe(const fs::path& game) {
     auto steam=anyCase(game,GameExe);
+#ifndef MUTANT_INSTALL_XBOX_ANY_FOLDER
+    if(regular(steam)&&!xboxPackageOf(game).empty())return {steam,Store::Xbox};
+#else
+    if(regular(steam)&&regular(anyCase(game,XboxManifest)))return {steam,Store::Xbox};
+#endif
 #ifndef MUTANT_INSTALL_EPIC_FIRST
     if(regular(steam))return {steam,Store::Steam};
 #endif
@@ -619,4 +645,74 @@ std::vector<fs::path> findEpicGames(const fs::path& manifestsDir,const std::vect
 std::string epicLaunchUri() {
     return std::string("com.epicgames.launcher://apps/")+EpicNamespace+"%3A"+EpicItem+"%3A"+EpicApp+"?action=launch&silent=true";
 }
+
+namespace {
+// The value of `name="..."` inside one element's start tag (no entities: package names and versions have none).
+std::string attribute(const std::string& tag,const std::string& name) {
+    for(size_t at=0;(at=tag.find(name+"=\"",at))!=std::string::npos;at+=name.size()) {
+        if(at&&!std::isspace(static_cast<unsigned char>(tag[at-1])))continue;
+        const auto from=at+name.size()+2,to=tag.find('"',from);
+        return to==std::string::npos?std::string():tag.substr(from,to-from);
+    }
+    return {};
+}
+}
+std::string xboxPackageVersion(const std::string& xml) {
+    // <Identity Name="KOJIMAPRODUCTIONSCo.Ltd.DSDC" Publisher="..." Version="1.4.1961.0" .../>: the package's own identity
+    // (a dependency is a PackageDependency element, never an Identity).
+    for(size_t at=0;(at=xml.find("<Identity",at))!=std::string::npos;at+=9) {
+        if(at+9<xml.size()&&!std::isspace(static_cast<unsigned char>(xml[at+9])))continue;
+        const auto end=xml.find('>',at);if(end==std::string::npos)return {};
+        const auto tag=xml.substr(at,end-at);
+#ifndef MUTANT_INSTALL_XBOX_ANY_PACKAGE_NAME
+        if(attribute(tag,"Name")!=XboxPackage)return {};
+#endif
+        auto v=attribute(tag,"Version");
+        int dots=0;for(char c:v){if(c=='.')++dots;else if(!std::isdigit(static_cast<unsigned char>(c)))return {};}
+        return dots==3&&v.front()!='.'&&v.back()!='.'&&v.find("..")==std::string::npos?v:std::string();
+    }
+    return {};
+}
+std::string xboxPackageOf(const fs::path& game) {
+    const auto m=anyCase(game,XboxManifest);
+    if(!regular(m))return {};
+    std::string xml;try{xml=slurp(m);}catch(const Error&){return {};}
+    if(xml.size()>1024*1024)return {};
+    const auto v=xboxPackageVersion(xml);
+    return v.empty()?std::string():std::string(XboxPackage)+"_"+v;
+}
+std::vector<std::string> gamingRoots(const std::string& f) {
+    std::vector<std::string> out;
+    if(f.size()<8||f.compare(0,4,"RGBX"))return out;
+    const uint32_t count=uint32_t(uint8_t(f[4]))|uint32_t(uint8_t(f[5]))<<8|uint32_t(uint8_t(f[6]))<<16|uint32_t(uint8_t(f[7]))<<24;
+    size_t at=8;
+    for(uint32_t i=0;i<count&&i<64;++i) {
+        std::string name;bool ended=false;
+        for(;at+1<f.size();at+=2) {
+            const unsigned c=uint8_t(f[at])|unsigned(uint8_t(f[at+1]))<<8;
+            if(!c){at+=2;ended=true;break;}
+            // A folder name the launcher can spell: printable ASCII, no separators that leave the drive's folder.
+            if(c<32||c>126||c==':'||c=='*'||c=='?'||c=='"'||c=='<'||c=='>'||c=='|')return {};
+            name+=char(c);
+        }
+        if(!ended||name.empty()||name.find("..")!=std::string::npos)return {};
+        out.push_back(name);
+    }
+    return out;
+}
+std::vector<fs::path> findXboxGames(const std::vector<fs::path>& drives) {
+    std::vector<fs::path> found;std::set<std::string> seen;
+    for(auto& drive:drives) {
+        std::string file;try{if(regular(drive/".GamingRoot"))file=slurp(drive/".GamingRoot");}catch(const Error&){}
+        for(auto& root:gamingRoots(file)) {
+            const auto folder=drive/fs::u8path(root);
+            std::error_code ec;std::vector<fs::path> games;
+            for(fs::directory_iterator it(folder,ec),end;!ec&&it!=end;it.increment(ec))games.push_back(it->path()/"Content");
+            std::sort(games.begin(),games.end());
+            for(auto& g:games)if(gameExe(g).store==Store::Xbox&&seen.insert(samePath(g)).second)found.push_back(g);
+        }
+    }
+    return found;
+}
+std::string xboxLaunchUri() {return std::string("shell:AppsFolder\\")+XboxFamily+"!"+XboxAppId;}
 }

@@ -86,6 +86,21 @@ std::wstring canonical(const std::wstring& input) {
 bool within(const std::wstring& p,const std::wstring& r) {
     return !r.empty() && (p==r || (p.size()>r.size() && p.compare(0,r.size(),r)==0 && p[r.size()]==L'\\'));
 }
+std::wstring unalias(const std::vector<Mapping>& aliases,const std::wstring& p) {
+#ifndef MUTANT_ALIAS_OFF
+    for(auto& a:aliases) {
+        auto real=canonical(a.real), target=canonical(a.target);
+#ifdef MUTANT_ALIAS_PREFIX
+        if(!real.empty() && !target.empty() && p.compare(0,real.size(),real)==0) return target+p.substr(real.size());
+#else
+        if(!real.empty() && !target.empty() && within(p,real)) return target+p.substr(real.size());
+#endif
+    }
+#else
+    (void)aliases;
+#endif
+    return p;
+}
 std::wstring hex_flags(unsigned long v) {
 #ifdef MUTANT_HEX
     return std::to_wstring(v); // the live-run bug: decimal digits after a 0x prefix
@@ -197,7 +212,7 @@ Result map(const Policy& c,const std::wstring& raw,bool write,bool unsafe) {
 #endif
     }
     if(sp.kind==PathKind::refused) return {Action::deny,L""};
-    auto p=canonical(sp.path), instance=canonical(c.instance), steam=canonical(c.steam);
+    auto p=unalias(c.aliases,canonical(sp.path)), instance=canonical(c.instance), steam=canonical(c.steam);
     auto deny=[&]() { return Result{
 #ifdef MUTANT_DENY
         Action::allow,
@@ -288,6 +303,7 @@ Result map_query(const Policy& c,const std::wstring& raw,bool wildcard) {
     }
 #endif
     if(p.empty()) p=canonical(sp.path);
+    p=unalias(c.aliases,p);
     if(!p.empty()) {
         if(instance.empty()) return {Action::deny,p};
         if(within(p,instance)) return {Action::allow,raw};

@@ -1,5 +1,6 @@
 #include "discovery.h"
 #include "builds.h"
+#include "codehash.h"
 #include "localplayer.h"
 #include "timing.h"
 #include <algorithm>
@@ -262,8 +263,14 @@ std::unique_ptr<Sampler> openHostSampler(const std::string& expected) {
     (void)expected;throw std::runtime_error("game provider requires Windows; host tests use fake memory only");
 #else
     std::array<wchar_t,32768> path{};auto len=GetModuleFileNameW(nullptr,path.data(),path.size());require(len&&len<path.size(),"host module path failed");
-    auto hash=fileHash(std::filesystem::path(path.data()));
-    auto m=std::make_unique<Sampler>(windowsRead,image::Base(reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr))));m->scan(hash,expected);return m;
+    const auto at=reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr));
+    // The executable's file names the build (Steam, Epic). The Xbox app's ds.exe is encrypted on disk (docs/design/xbox.md):
+    // when its file cannot be read, or its hash names no build, the code as loaded is asked (codehash.h).
+    std::string hash,why;
+    try{hash=fileHash(std::filesystem::path(path.data()));}catch(const std::exception& e){why=e.what();}
+    if(!image::identify(hash).known){auto code=image::codeSha256(windowsRead,at);if(image::identify(code).known)hash=code;}
+    require(!hash.empty(),why.empty()?"cannot open host executable read-only":why.c_str());
+    auto m=std::make_unique<Sampler>(windowsRead,image::Base(at));m->scan(hash,expected);return m;
 #endif
 }
 bool Budget::append(size_t n) {

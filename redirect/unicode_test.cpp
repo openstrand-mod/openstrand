@@ -207,6 +207,13 @@ int main(int argc,char** argv) {
     if(argc==2&&!std::strcmp(argv[1],"--ticket-child"))return ticketChild();
 #endif
     codec();paths();ticket();
+    {   // A packaged game: only the Steam and Epic builds take a ticket (the Xbox app's ds.exe plays as the plain game).
+        CHECK(release_startup::unsupported_package(true,0x698aa5db,0x86e0000));
+        CHECK(!release_startup::unsupported_package(true,mod::stamps::Steam.stamp,mod::stamps::Steam.imageSize));
+        CHECK(!release_startup::unsupported_package(true,mod::stamps::Epic.stamp,mod::stamps::Epic.imageSize));
+        CHECK(release_startup::unsupported_package(true,mod::stamps::Steam.stamp,mod::stamps::Epic.imageSize));
+        CHECK(!release_startup::unsupported_package(false,0x698aa5db,0x86e0000));   // not packaged: decided as before
+    }
 #ifdef _WIN32
     systemCase();systemCodec();
     auto base=stage();check_msg(!base.empty(),"make the Unicode test folder");

@@ -39,6 +39,8 @@ static void package(const fs::path& p,const std::string& v,bool extra=false) {
     testsup::write_file(p/"build.tmp",Game);
     json::Value build=json::Value::object();build.set("name","Steam build 13300582");build.set("sha256",sha256File(p/"build.tmp"));fs::remove(p/"build.tmp");
     json::Value builds=json::Value::array();builds.push(build);
+    // The Xbox copy's build: the hash of its code (the mod's identity) and the package Setup knows it by.
+    json::Value xbox=json::Value::object();xbox.set("name","Xbox app 1.4.1961.0");xbox.set("sha256",std::string(64,'7'));xbox.set("package","KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0");builds.push(xbox);
     json::Value game=json::Value::object();game.set("name","DEATH STRANDING DIRECTOR'S CUT");game.set("steam_appid",1850570);game.set("builds",builds);
     json::Value m=json::Value::object();m.set("schema",1);m.set("id",Id);m.set("name","OpenStrand");m.set("version",v);m.set("game",game);m.set("files",list);
     testsup::write_file(p/"coop-mod.json",m.dump());
@@ -299,5 +301,37 @@ int main(int argc,char** argv) {
                          "the Epic launcher's start address names the game's namespace, item and app");
         fs::remove_all(epic);fs::remove_all(both);fs::remove_all(none);fs::remove_all(manifests);fs::remove_all(root/"legendary");
     }
-    std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, the data folder and install under the earlier name, Steam libraries, the Epic copy\n";
+    {   // The Xbox app copy (docs/design/xbox.md): ds.exe beside the package's appxmanifest.xml, found under the gaming roots
+        // each drive's .GamingRoot names, started through the shell, its build known by the package (its ds.exe is encrypted).
+        auto manifest=[](const std::string& name,const std::string& version){return "<?xml version=\"1.0\"?>\n<Package xmlns=\"x\">\n  <Identity Name=\""+name+
+            "\" Publisher=\"CN=DCE84364-03E2-477E-AF13-373A77578E28\" Version=\""+version+"\" ProcessorArchitecture=\"x64\" />\n  <Dependencies>\n"
+            "    <PackageDependency Name=\"Microsoft.VCLibs.140.00.UWPDesktop\" MinVersion=\"14.0.33728.0\" />\n  </Dependencies>\n</Package>\n";};
+        require_exit_msg(xboxPackageVersion(manifest("KOJIMAPRODUCTIONSCo.Ltd.DSDC","1.4.1961.0"))=="1.4.1961.0","the package's own identity and version");
+        require_exit_msg(xboxPackageVersion(manifest("Other.Game","1.4.1961.0")).empty(),"another package is not this game");
+        require_exit_msg(xboxPackageVersion(manifest("KOJIMAPRODUCTIONSCo.Ltd.DSDC","1.4.x.0")).empty()&&xboxPackageVersion(manifest("KOJIMAPRODUCTIONSCo.Ltd.DSDC","1.4")).empty()
+                         &&xboxPackageVersion("<IdentityX Name=\"KOJIMAPRODUCTIONSCo.Ltd.DSDC\" Version=\"1.0.0.0\"/>").empty()&&xboxPackageVersion("").empty(),"no version, or not an Identity: nothing");
+        auto drive=root/"C",content=drive/"XboxGames"/"DSDC"/"Content",other=drive/"XboxGames"/"Other"/"Content",gone=drive/"XboxGames"/"Half"/"Content";
+        testsup::write_file(content/"ds.exe","encrypted on disk");testsup::write_file(content/"appxmanifest.xml",manifest("KOJIMAPRODUCTIONSCo.Ltd.DSDC","1.4.1961.0"));
+        testsup::write_file(other/"ds.exe","another game's ds.exe");testsup::write_file(other/"appxmanifest.xml",manifest("Other.Game","2.0.0.0"));
+        testsup::write_file(gone/"appxmanifest.xml",manifest("KOJIMAPRODUCTIONSCo.Ltd.DSDC","1.4.1961.0"));
+        require_exit_msg(gameExe(content).store==Store::Xbox&&gameExe(content).exe.filename()=="ds.exe"&&std::string(storeName(Store::Xbox))=="Xbox app","ds.exe beside this game's package: the Xbox copy");
+        require_exit_msg(gameExe(other).store==Store::Steam&&xboxPackageOf(other).empty(),"another package's manifest beside a ds.exe does not make an Xbox copy");
+        require_exit_msg(xboxPackageOf(content)=="KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0","the package's full name and version");
+        const std::string gr=std::string("RGBX\x01\0\0\0",8)+std::string("X\0b\0o\0x\0G\0a\0m\0e\0s\0\0\0",20);
+        require_exit_msg(gamingRoots(gr)==std::vector<std::string>{"XboxGames"},"a drive's .GamingRoot: its gaming root");
+        require_exit_msg(gamingRoots("RGBY"+gr.substr(4)).empty()&&gamingRoots(gr.substr(0,12)).empty()&&gamingRoots(std::string("RGBX\x01\0\0\0",8)+std::string(".\0.\0\0\0",6)).empty(),"another file, a cut one, a name leaving the drive: nothing");
+        testsup::write_file(drive/".GamingRoot",gr);
+        auto found=findXboxGames({drive,root/"D",drive});
+        require_exit_msg(found.size()==1&&found[0]==content,"the Xbox install once: other packages, a folder without ds.exe and a drive without a gaming root are skipped");
+        require_exit_msg(xboxLaunchUri()=="shell:AppsFolder\\KOJIMAPRODUCTIONSCo.Ltd.DSDC_98qq2hk7wynyj!SubmissionMaster","the shell starts the package's application");
+        // Setup on the Xbox copy: the package version is the build; ds.exe is never read (it cannot be, outside the game).
+        auto data2=root/"xdata";Layout x{pkg,content,data2,true};
+        auto s=status(x);require_exit_msg(s.state==State::NotInstalled&&s.build=="Xbox app 1.4.1961.0"&&s.gameSha256.empty(),"a supported Xbox package: Install, known by its package");
+        require_exit_msg(code([&]{install(x,none);})==Ok&&fs::exists(content/"avrt.dll")&&status(x).state==State::UpToDate,"installed beside the Xbox copy's ds.exe");
+        uninstall(x,none);require_exit_msg(!fs::exists(content/"avrt.dll"),"and removed again");
+        testsup::write_file(content/"appxmanifest.xml",manifest("KOJIMAPRODUCTIONSCo.Ltd.DSDC","1.4.2000.0"));
+        require_exit_msg(status(x).state==State::UnsupportedBuild&&code([&]{install(x,none);})==UnsupportedBuild&&!fs::exists(content/"avrt.dll"),"another package version: exit 3, nothing written");
+        fs::remove_all(drive);fs::remove_all(data2);
+    }
+    std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, the data folder and install under the earlier name, Steam libraries, the Epic copy, the Xbox copy\n";
 }

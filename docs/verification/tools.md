@@ -90,6 +90,30 @@ on the old map), `codepins-test`, `rescue-test` with the two pull-free mutants, 
 another shift and a missing image-base run each refuse the gap). Result: passed. Not yet run: both features in a live
 Epic game.
 
+## Xbox app copy
+
+Design and why the build is not supported: [design/xbox.md](../design/xbox.md#where-it-stands).
+
+**2026-12-17, game-free.** The Xbox app's `ds.exe` read back from the running game: `tools/buildmap.py` pairs 43,672
+functions; `--check` places 7 of the mod's 477 code pins (1 differs, 470 unmapped) and leaves out 1,312 of 1,402
+address literals; 3 of the 6 start-up signatures are found. Result: no map; the Xbox copy is refused. Tests: the
+launcher's `install-test` (Xbox discovery, `.GamingRoot`, package version; mutants `XBOX_ANY_PACKAGE`,
+`XBOX_ANY_FOLDER`, `XBOX_ANY_PACKAGE_NAME`), the proxy's `portable-test` (`ALIAS_OFF`, `ALIAS_PREFIX`,
+`MODULE_PACKAGE_NONE`, `MODULE_PACKAGE_WIDE`), `unicode-test` (`PACKAGE_ANY_BUILD`; a real ticket on Windows),
+`avrt-proxy-test`, `make -C mod image-test` (`CODEHASH_ALL_SECTIONS`), `tools/test_buildmap.py`. Result: passed.
+
+**2026-12-17, live, the Xbox copy alone, started through the shell, no proxy.** It ran from its WindowsApps package
+path (a junction to the install folder), loaded its own DLLs and the C++ runtime framework through WindowsApps, and
+wrote its saves under `Packages\<family>\SystemAppData\xgs`; Gaming Services copied them to `wgs` after the game was
+stopped. Result: as described in the design.
+
+**2026-12-17, live, the proxy beside the Xbox `ds.exe` with a valid start ticket (kit `xboxgroup`, `DS_XBOX_SOLO=1`).**
+First run (xb2): the game ended a second after its start, the proxy's log made but empty, and the Xbox app showed "The
+game has crashed. Error code: (0x7d)" (125, the proxy's exit code): the proxy's start-up read of the probe's config
+threw. After the fix (the read keeps its default; a packaged build the mod does not run in plays as the plain game)
+xb3: ticket taken, no proxy log, the game at its title screen after 90 s (picture), the Xbox saves (`wgs`, `xgs`,
+GameSave: 18 files) byte for byte as before. Result: passed. Unknown: the proxy's package aliases and module rules in
+a running Xbox game (they act only once the mod has a map for this build), group play, Xbox Live, achievements.
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**

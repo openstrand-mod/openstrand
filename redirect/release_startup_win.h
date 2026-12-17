@@ -1,5 +1,6 @@
 #pragma once
 #include "startup_policy.h"
+#include "package_win.h"
 inline bool release_ticket_selected=false;
 
 inline bool release_passthrough() {
@@ -38,13 +39,24 @@ inline bool release_redirect_enabled() {
                     ticket=release_startup::parse(std::string(bytes,count));
                     FILETIME ft;GetSystemTimeAsFileTime(&ft);
                     uint64_t seconds=((uint64_t(ft.dwHighDateTime)<<32)|ft.dwLowDateTime)/10000000-11644473600ULL;
-                    valid=release_startup::valid(ticket,exe,seconds);
+                    // A packaged game (the Xbox app's copy) runs from its package path, a junction to its install folder,
+                    // which is what the launcher names (package_win.h).
+                    valid=release_startup::valid(ticket,redirect::unalias(package_layout::current().aliases,redirect::canonical(exe)),seconds);
                 }
             }
         }
     } catch(...) {valid=false;}
     if(release_startup::decide(true,false,valid)==release_startup::Mode::passthrough) {
         return release_passthrough();
+    }
+    {   // The executable's PE header: a packaged build the mod does not run in plays as the plain game.
+        auto base=reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));uint32_t stamp=0,size=0;
+        if(base){auto pe=base+*reinterpret_cast<const int32_t*>(base+0x3c);stamp=*reinterpret_cast<const uint32_t*>(pe+8);size=*reinterpret_cast<const uint32_t*>(pe+24+56);}
+        if(release_startup::unsupported_package(!package_layout::current().name.empty(),stamp,size)) {
+            DeleteFileW(file.c_str());   // single use, as for a ticket taken
+            const char* line="OpenStrand: off (this game build is not supported: the Xbox app's copy); the plain game runs.\n";
+            OutputDebugStringA(line);return release_passthrough();
+        }
     }
     // A ticket is single-use. If consumption fails, remain inert rather than apply a partial setup.
     if(!valid||!DeleteFileW(file.c_str())) {

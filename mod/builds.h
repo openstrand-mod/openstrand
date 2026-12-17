@@ -17,6 +17,10 @@ inline Known identify(const std::string& sha256) {
     return {true,Mapped[0],Mapped[0]->name};
 #endif
 }
+// The Xbox app package (name_version) whose game build the mod runs in, for the launcher and Setup, which cannot read
+// its encrypted ds.exe (docs/design/xbox.md). None yet: the Xbox app's ds.exe is another compile of the game, which the
+// pinned build's map does not reach; a build map for it (tools/buildmap.py --package) names it here.
+inline constexpr const char* XboxPackage="";
 // The store a build belongs to, for the log and the launcher's words ("steam", "epic"; "" for an unknown one).
 inline const char* storeOf(const std::string& sha256) {return identify(sha256).name;}
 }

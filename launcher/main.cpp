@@ -268,7 +268,10 @@ uint32_t steamAccount(){auto a=gameAccount();return a.store==saves::Store::Steam
 // The chosen game folder is the Epic Games Store copy (docs/design/epic.md): its saves belong to the Epic account and it
 // signs in to a group server by this install's key.
 bool epicCopy(){try{return install::gameExe(fs::path(gameFolder)).store==install::Store::Epic;}catch(const std::exception& e){launcher::logSwallow("looking at the game folder",e);return false;}}
-const char* storeName(){return epicCopy()?"Epic":"Steam";}
+// The Xbox app's copy (docs/design/xbox.md): started by the Xbox app; its saves are its own (the launcher's save tools are
+// not made for them yet).
+bool xboxCopy(){try{return install::gameExe(fs::path(gameFolder)).store==install::Store::Xbox;}catch(const std::exception& e){launcher::logSwallow("looking at the game folder",e);return false;}}
+const char* storeName(){return epicCopy()?"Epic":xboxCopy()?"Xbox":"Steam";}
 std::string noAccount(){return saves::unknownWhy(epicCopy()?saves::Store::Epic:saves::Store::Steam);}
 fs::path coopAccount(){auto a=gameAccount();if(!a.known())throw std::runtime_error(noAccount());return coopGame(a)/a.folder();}
 std::optional<saves::Checkpoint> ownSave(){try{return saves::newest(coopAccount());}catch(const std::exception& e){launcher::logSwallow("reading the own save",e);return std::nullopt;}}
@@ -1408,7 +1411,7 @@ void playthroughsView(){
         refresh(keep);});
     afterSavesChanged();
 }
-const char* startedWords(){return options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
+const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
     requireStart();
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;

@@ -43,13 +43,16 @@ def pinned_hash():
 
 
 def mapped_builds():
-    """The other builds the mod runs in (mod/buildmap_*.h, made by tools/buildmap.py): [(name, sha256)]."""
+    """The other builds the mod runs in (mod/buildmap_*.h, made by tools/buildmap.py): [(name, sha256, package)]. The
+    package (the Xbox app's, "" for the others) is how Setup knows a build whose executable it cannot read."""
     out = []
     for header in sorted((ROOT / 'mod').glob('buildmap_*.h')):
-        found = re.findall(r'constexpr const char\* (\w+)Sha256="([0-9a-f]{64})"', header.read_text())
+        text = header.read_text()
+        found = re.findall(r'constexpr const char\* (\w+)Sha256="([0-9a-f]{64})"', text)
         if len(found) != 1:
             raise SystemExit('%s: expected exactly one ...Sha256' % header.name)
-        out.append(found[0])
+        package = re.findall(r'constexpr const char\* %sPackage="([^"]+)"' % found[0][0], text)
+        out.append(found[0] + (package[0] if package else '',))
     return out
 
 
@@ -57,8 +60,14 @@ BUILD_NAMES = {'Epic': 'Epic Games Store 4027081.179'}
 
 
 def builds():
-    return [{'name': 'Steam build 13300582', 'sha256': pinned_hash()}] + \
-        [{'name': BUILD_NAMES.get(n, n), 'sha256': h} for n, h in mapped_builds()]
+    out = [{'name': 'Steam build 13300582', 'sha256': pinned_hash()}]
+    for n, h, package in mapped_builds():
+        b = {'name': BUILD_NAMES.get(n, n), 'sha256': h}
+        if package:
+            b['name'] = 'Xbox app ' + package.rsplit('_', 1)[-1] if n == 'Xbox' else b['name']
+            b['package'] = package
+        out.append(b)
+    return out
 
 
 def manifest(version, files):

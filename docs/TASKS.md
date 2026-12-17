@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 83 | 0 | 0 | 0 | 0 | 83 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 13 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 149 | 3 | 12 | 6 | 2 | 172 |
+| All | 149 | 3 | 13 | 6 | 2 | 173 |
 
 ## New — please test
 
@@ -485,6 +485,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Find how the mod or proxy can carry the game's plain HTTP over TLS (a certificate per server or a TLS front), then design an encrypted relay keyed from the player's signed session.
 - **No Steam ids handed to other players through `lookup` on servers without player keys** (id `lookup-steam-ids`): Planned; needs the game. [status](../STATUS.md#lookup-steam-ids) · [reference](hosting/rented-server.md#unfixed-gaps)
   - Task: Find whether the game accepts a `lookup` answer without `boundAccount`; if it does not, require player keys on every public server.
+- **The Xbox app (PC Game Pass) copy of the game** (id `xbox-store`): In development; needs the game. [status](../STATUS.md#xbox-store) · [reference](design/xbox.md#where-it-stands)
+  - Task: The Xbox app's ds.exe is another compile of the game: the pinned build's map places 7 of the mod's 477 code pins. Port the mod's addresses to that build (a map that matches functions by structure, then each pin checked), then the game thread's sites and the start-up signatures.
 - **Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`)** (id `test-mode`): Experimental; needs the game. [status](../STATUS.md#test-mode) · [record](VERIFICATION.md#test-mode-for-alpha-testers)
   - Task: Find the field that holds a vehicle's battery charge so test mode can keep it full (unknown today).
 
