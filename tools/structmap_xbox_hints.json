@@ -1,0 +1,20 @@
+{
+ "about": "Function pairs of the pinned Steam ds.exe and the Xbox app's ds.exe (package 1.4.1961.0) read by hand, for tools/structmap.py match --hints: functions the structural stages leave out because the other compile inlined their callees. Each says what proves it.",
+ "pairs": [
+  {
+   "pinned": "0x1a17a90",
+   "build": "0x1a7ee10",
+   "why": "the frame callback caller: both read the keyboard and mouse globals (paired by references) and call the callback at object +0xc0 (mov rax,[obj+0xc0]; test rax,rax; je; call rax; movzx esi,al); the Xbox one has two small callees inlined"
+  },
+  {
+   "pinned": "0x23ca2e0",
+   "build": "0x24341f0",
+   "why": "Player_sExportedGetLocalPlayer's body: both exports are one jump (0x23c9fb0 -> 0x23ca2e0, 0x243ad00 -> 0x24341f0, the export pair by its name string); both bodies test the index, load the player manager global (paired) and test it"
+  },
+  {
+   "pinned": "0x1e04e30",
+   "build": "0x1ea6080",
+   "why": "WorldNode's orientation matrix: the same 33 instructions reading the node's +0x38..+0x58 floats and the constant 1.0 (paired), the node in rdx instead of rcx; the Xbox build registers it as WorldNode_ExportedGetOrientation, whose pinned export 0x1e0d220 calls it"
+  }
+ ]
+}

@@ -48,10 +48,13 @@ class Code:
         self.text_end = int(meta.get('text_end', '0'), 16) if meta.get('text_end') else 0
         self.funcs = {}             # start -> (end, ninsn)
         self.parent = {}            # chunk start -> its root function
+        self.gap = set()                # leaf functions codedb found between unwind entries (they may hold several)
         for s, e, n, k, p in c.execute('select start,end,ninsn,kind,parent from functions'):
             self.funcs[s] = (e, n or 0)
             if k == 1 and p and p != s:
                 self.parent[s] = p
+            if k == 2:
+                self.gap.add(s)
         self.starts = sorted(self.funcs)
         self.chunks = collections.defaultdict(list)     # root -> its pieces [(start, end)], the root's own first
         for st in self.starts:
@@ -59,6 +62,7 @@ class Code:
             self.chunks[r].append((st, self.funcs[st][0]))
         self.total = {r: sum(self.funcs[x][1] for x, _ in v) for r, v in self.chunks.items()}
         ev = collections.defaultdict(list)          # root function -> [(insn, class, target)]
+        pending = []                                # code addresses loaded inside a merged leaf function
         for fi, ff, to in c.execute('select from_insn,from_func,"to" from calls'):
             if to in self.funcs and to not in self.parent:
                 ev[ff].append((fi, 'c', to))
@@ -68,6 +72,8 @@ class Code:
             if self.text_end and t < self.text_end:
                 if t in self.funcs and t not in self.parent:
                     ev[ff].append((fi, 'f', t))     # the address of a function (a callback, a vtable-less table)
+                elif t not in self.funcs:
+                    pending.append((fi, t))
             else:
                 ev[ff].append((fi, 'd%d' % (sz or 0), t))
         for fi, ff, t, k, sz in c.execute('select from_insn,from_func,target,kind,size from refs where kind in (3,4)'):
@@ -80,12 +86,34 @@ class Code:
             for _, k, t in v:
                 if k == 'c':
                     self.callers[t].add(f)
+        # A call into the middle of a leaf function codedb merged with its neighbour starts a function there.
+        inside = set()
+        for fi, ff, to in c.execute('select from_insn,from_func,"to" from calls'):
+            if to not in self.funcs:
+                inside.add(to)
+        self.splits = 0
+        for fi, t in pending:
+            if self.split_at(t) or t in self.funcs and t not in self.parent:
+                f = self.root(fi)
+                if f is not None:
+                    self.events.setdefault(f, []).append((fi, 'f', t))
+                    self.events[f].sort()
+        for t in sorted(inside):
+            if self.split_at(t):
+                for fi, ff, to in c.execute('select from_insn,from_func,"to" from calls where "to"=?', (t,)):
+                    f = self.root(fi)
+                    if f is not None:
+                        self.events.setdefault(f, []).append((fi, 'c', t))
+                        self.events[f].sort()
+                        self.callers[t].add(f)
         self.strings = {}
         for rva, text in c.execute('select rva,text from strings'):
             self.strings[rva] = text
         self.strrefs = collections.defaultdict(set)
-        for s, ff in c.execute('select string_rva,from_func from strrefs'):
+        self.strref_at = collections.defaultdict(list)
+        for s, fi, ff in c.execute('select string_rva,from_insn,from_func from strrefs'):
             self.strrefs[s].add(ff)
+            self.strref_at[s].append((fi, ff))
         self.vtables = set(r for r, in c.execute('select rva from vtables'))
         self.dusers = collections.defaultdict(set)  # data item -> the functions referencing it
         for f, v in self.events.items():
@@ -108,6 +136,42 @@ class Code:
     def next_data(self, rva):
         i = bisect.bisect_right(self.data_starts, rva)
         return self.data_starts[i] if i < len(self.data_starts) else None
+
+    def split_at(self, t):
+        """Start a function at t inside a leaf function (kind 2) that holds it: its events from t on move to the new
+        one. False when t is no such place."""
+        if t in self.funcs:
+            return False
+        i = bisect.bisect_right(self.starts, t) - 1
+        if i < 0:
+            return False
+        s = self.starts[i]
+        e, n = self.funcs[s]
+        if s not in self.gap or not s < t < e:
+            return False
+        k = max(1, round(n * (t - s) / (e - s)))
+        self.funcs[s], self.funcs[t] = (t, k), (e, max(1, n - k))
+        self.starts.insert(i + 1, t)
+        self.gap.add(t)
+        self.chunks[s] = [(s, t)]
+        self.chunks[t] = [(t, e)]
+        self.total[s], self.total[t] = k, max(1, n - k)
+        ev = self.events.get(s, [])
+        mine = [x for x in ev if x[0] < t]
+        moved = [x for x in ev if x[0] >= t]
+        if moved:
+            self.events[s], self.events[t] = mine, moved
+            for _, kd, x in moved:
+                if kd == 'c':
+                    self.callers[x].add(t)
+                    if not any(y == x and k2 == 'c' for _, k2, y in mine):
+                        self.callers[x].discard(s)
+                elif kd[0] in 'di' and hasattr(self, 'dusers'):
+                    self.dusers[x].add(t)
+                    if not any(y == x for _, _, y in mine):
+                        self.dusers[x].discard(s)
+        self.splits += 1
+        return True
 
     def root(self, rva):
         """The root function holding rva (a chunk's parent), or None."""
@@ -216,7 +280,7 @@ def hx(v):
 
 
 # ------------------------------------------------------------------ matching
-STRONG = ('bytes', 'rtti', 'string', 'import', 'export')
+STRONG = ('bytes', 'rtti', 'string', 'import', 'export', 'hand', 'samebytes')
 
 
 class Matcher:
@@ -242,6 +306,8 @@ class Matcher:
         if a is None or b is None:
             return
         a, b = self.P.parent.get(a, a), self.B.parent.get(b, b)
+        if src in STRONG + ('vtable',):        # a named or slotted function starts there, whatever codedb merged
+            self.P.split_at(a); self.B.split_at(b)
         if a not in self.P.funcs or b not in self.B.funcs:
             return
         self.votes[a][b] += w
@@ -385,6 +451,44 @@ class Matcher:
                 self.vote(hx(ep[e['name']]), hx(e['fn']), 'export'); n += 1
         return n
 
+    def export_anchors(self, exports_p):
+        """The pinned build's exported functions (rtti_dump's list: name, function) found in the build by their name
+        string: the function registered next to it is the nearest code address loaded before the string, in the
+        function that loads the string, or, when that function only takes the address as an argument (another
+        compile moved the registration into a helper), before the one call of that helper."""
+        bytext = collections.defaultdict(list)
+        for r, t in self.B.strings.items():
+            bytext[t].append(r)
+        n = 0
+        for e in exports_p:
+            a = hx(e['fn'])
+            rs = bytext.get(e['name'], [])
+            if len(rs) != 1 or len(self.B.strref_at.get(rs[0], ())) != 1:
+                continue
+            at, R = self.B.strref_at[rs[0]][0]
+            fn = None
+            before = [t for i, k, t in self.B.events.get(R, ()) if k == 'f' and i < at]
+            if before:
+                fn = before[-1]
+            else:
+                sites = [(i, f) for f in self.B.callers.get(R, ()) for i, k, t in self.B.events.get(f, ()) if k == 'c' and t == R]
+                if len(sites) == 1:
+                    i0, f = sites[0]
+                    before = [t for i, k, t in self.B.events.get(f, ()) if k == 'f' and i < i0]
+                    if before:
+                        fn = before[-1]
+            if fn is None:
+                continue
+            if fn in self.B.funcs and not self.shape_ok(a, fn):
+                # the pinned export is a thunk (one jump) to its body, which the build registers directly
+                ev = self.P.events.get(a, ())
+                if self.P.ninsn(a) <= 2 and len(ev) == 1 and ev[0][1] == 'c' and self.shape_ok(ev[0][2], fn):
+                    a = ev[0][2]
+                else:
+                    continue
+            self.vote(a, fn, 'export'); n += 1
+        return n
+
     def vtable_slots(self):
         """Every paired vtable slot by slot: equal counts position by position, else aligned on paired slots."""
         n = 0
@@ -482,6 +586,12 @@ class Matcher:
                 xa, xb = [x for x in ga if x[1] == cls], [y for y in gb if y[1] == cls]
                 if len(xa) == len(xb):
                     todo += list(zip(xa, xb))
+                elif cls == 'c':
+                    # inlining changed the count: one unpaired call left on each side between two agreeing neighbours
+                    ua = [x for x in xa if x[2] not in self.f]
+                    ub = [y for y in xb if y[2] not in self.fb]
+                    if len(ua) == 1 and len(ub) == 1:
+                        todo.append((ua[0], ub[0]))
         for (_, k, x), (_, _, y) in todo:
             if k in ('c', 'f', 'v'):
                 if x not in self.f and y not in self.fb:
@@ -605,6 +715,65 @@ class Matcher:
             took += 1
         return took
 
+    def same_bytes(self, focus, placer):
+        """The functions of `focus` still unpaired whose whole code, displacements as wildcards, occurs exactly once in
+        the build's code, at a function start nobody holds (the same bytes in another place: the aligner pairs only in
+        order)."""
+        code = placer.ib.raw(0x1000, self.B.text_end - 0x1000)
+        took = 0
+        for a in sorted(focus):
+            if a in self.f or a in self.P.parent:
+                continue
+            xs = [i for i in placer._dis('p', a) if i.mnem != 'int3']
+            if not xs or sum(i.size for i in xs) < 12:
+                continue
+            pat = [None if t == '??' else int(t, 16) for i in xs for t in wildcard(i, placer.pbase)]
+            hits = find_all(code, pat)
+            if len(hits) != 1:
+                continue
+            b = hits[0] + 0x1000
+            self.B.split_at(b)
+            if b in self.B.funcs and b not in self.fb:
+                self.pair(a, b, {'samebytes': 1})
+                took += 1
+        return took
+
+    def deep(self, focus, placer, floor=0.5, margin=0.12):
+        """The pinned functions of `focus` still unpaired: a wider candidate set (references shared through the map with
+        up to 200 users, vtable neighbours four slots either side, the callees of their callers' partners) scored by
+        half the similarity and half the share of instructions that align by shape. Taken when clearly the best."""
+        slots = self._slots()
+        took = 0
+        for a in sorted(focus):
+            if a in self.f or a in self.P.parent:
+                continue
+            cs = collections.Counter({b: 1 for b in self.candidates(a, slots)})
+            for _, k, t in self.P.events.get(a, ()):
+                if k[0] in 'di' and t in self.d:
+                    users = self.B.dusers.get(self.d[t], ())
+                    if len(users) <= 200:
+                        for y in users:
+                            if y not in self.fb:
+                                cs[y] += 1
+            for sb, i, n in slots.get(a, ()):
+                for j in range(max(0, i - 4), min(len(sb), i + 5)):
+                    if sb[j] not in self.fb:
+                        cs[sb[j]] += 1
+            sc = []
+            for b, _ in cs.most_common(40):
+                if b in self.fb or b not in self.B.funcs:
+                    continue
+                sc.append((0.5 * self.similarity(a, b) + 0.5 * placer.compare(a, b), b))
+            sc.sort(reverse=True)
+            if not sc:
+                continue
+            s1, b1 = sc[0]
+            s2 = sc[1][0] if len(sc) > 1 else 0.0
+            if s1 >= floor and s1 - s2 >= margin:
+                self.pair(a, b1, {'deep': round(s1, 2), 'runner-up': round(s2, 2)})
+                took += 1
+        return took
+
     def run(self, rounds=40):
         t = time.time()
         while self.accept(strong_only=True):
@@ -624,6 +793,8 @@ class Matcher:
     def confidence(self, a):
         w = self.why.get(a, {})
         if 'shape differs' in w:
+            return 'medium'
+        if 'deep' in w:
             return 'medium'
         if 'similar' in w:
             return 'high' if w['similar'] >= 0.8 and w['similar'] - w['runner-up'] >= 0.3 else 'medium'
@@ -771,6 +942,29 @@ class Placer:
             return 'C?' if t < self.B.text_end else 'D?'
         return place
 
+    def _dis(self, side, f):
+        key = (side, f)
+        if key not in self.cache:
+            C, path, base = (self.P, self.ppath, self.pbase) if side == 'p' else (self.B, self.bpath, self.bbase)
+            self.cache[key] = [i for lo, hi in C.chunks.get(f, [(f, C.funcs[f][0])]) for i in disasm(path, base, lo, hi)]
+        return self.cache[key]
+
+    def compare(self, a, b):
+        """The share of instructions of a pinned function and a build function that align by shape (0..1), for a pair
+        not yet in the map (the map's own pairs place their targets)."""
+        xa, xb = self._dis('p', a), self._dis('b', b)
+        if not xa or not xb:
+            return 0.0
+        ra = self.P.chunks.get(a, [(a, self.P.funcs[a][0])])
+        rb = self.B.chunks.get(b, [(b, self.B.funcs[b][0])])
+        pa, pb = self._place_p(ra), self._place_b(rb)
+        sa = [shape(i, self.pbase, pa) for i in xa if i.mnem != 'int3']
+        sb = [shape(i, self.bbase, pb) for i in xb if i.mnem != 'int3']
+        if not sa or not sb:
+            return 0.0
+        n = sum(blk.size for blk in SequenceMatcher(None, sa, sb, autojunk=False).get_matching_blocks())
+        return n / max(len(sa), len(sb))
+
     def function(self, a):
         """(pinned insns, build insns, {i: (j, how)}, exact texts a, b) of a paired root function, cached."""
         if a in self.cache:
@@ -790,6 +984,7 @@ class Placer:
     def site(self, rva, n):
         """Where the n bytes at pinned RVA rva are in the build, and the verdict on them:
         same     every instruction they cover has the same shape and the same registers in the build
+        entry    a function's first bytes: the function is paired, its prologue compiled otherwise
         regs     the same shapes, other registers or frame slots (a hook that reads a register must be checked)
         partial  the first instruction has the same shape, a later one does not
         differs  the first instruction is placed by its mnemonic only (another operand, displacement or immediate)
@@ -817,6 +1012,11 @@ class Placer:
             rows.append((xa[i].text, xb[j].text))
             kinds.append('same' if how == 'shape' and ea[i] == eb[j] else 'regs' if how == 'shape' else 'mnemonic')
         first = al.get(i0)
+        if first is None and rva == a:
+            # a function's entry: the function is paired, so its first byte is the build function's first byte; its
+            # prologue was compiled otherwise (a call needs nothing more; a detour there must be checked)
+            out = dict(verdict='entry', func=a, bfunc=self.f[a], rows=rows, site=self.f[a])
+            return out
         if first is None:
             v = 'unplaced'
         elif kinds[0] == 'mnemonic':
@@ -867,15 +1067,28 @@ def wildcard(insn, imagebase=0x140000000):
 
 
 def find_all(code, pat, limit=2):
-    """Offsets of a byte pattern (None: any byte) in code, at most `limit`."""
-    first = next(i for i, v in enumerate(pat) if v is not None)
+    """Offsets of a byte pattern (None: any byte) in code, at most `limit`: found by its longest concrete stretch."""
+    best, i = (0, 0), 0
+    while i < len(pat):
+        if pat[i] is None:
+            i += 1
+            continue
+        j = i
+        while j < len(pat) and pat[j] is not None:
+            j += 1
+        if j - i > best[1] - best[0]:
+            best = (i, j)
+        i = j
+    needle = bytes(pat[best[0]:best[1]])
+    if not needle:
+        return []
     hits, at = [], 0
     while len(hits) < limit:
-        at = code.find(bytes([pat[first]]), at)
+        at = code.find(needle, at)
         if at < 0:
             break
-        s = at - first
-        if s >= 0 and s + len(pat) <= len(code) and all(v is None or code[s + i] == v for i, v in enumerate(pat)):
+        s = at - best[0]
+        if s >= 0 and s + len(pat) <= len(code) and all(v is None or code[s + k] == v for k, v in enumerate(pat)):
             hits.append(s)
         at += 1
     return hits
@@ -952,22 +1165,53 @@ def disjoint(runs):
     return [r for i, r in enumerate(out) if i in keep], len(out) - len(keep)
 
 
+def first_bytes_win(runs, starts):
+    """Instruction runs cut where they would put a paired function's first byte (build side, `starts` build -> pinned)
+    at another pinned place: a prologue compiled otherwise aligns its later instructions there, and the function pair
+    is the stronger evidence."""
+    keys = sorted(starts)
+    out = []
+    for p, b, n in runs:
+        i = bisect.bisect_left(keys, b)
+        while n > 0 and i < len(keys) and keys[i] < b + n:
+            k = keys[i]
+            if starts[k] != p + (k - b):
+                if k > b:
+                    out.append([p, b, k - b])
+                cut = k - b + 1
+                p, b, n = p + cut, b + cut, n - cut
+            i += 1
+        if n > 0:
+            out.append([p, b, n])
+    return out
+
+
 def header_runs(pl, f, d, literals, pins, ip, ib):
     """The runs of the build's map: every paired function's first byte; every instruction placed by its shape in each
     function the mod pins or names an address inside; every paired data item the mod names (as long as the shorter of
     its two extents to the next referenced item, at most 0x1000), every paired vtable (its common slots) and RTTI
     descriptor; the PE headers."""
     runs = [[0, 0, 0x1000]]
-    for a, b in f.items():
-        runs.append([a, b, 1])
-    focus = set()
-    for v in list(literals) + [p[2] for p in pins]:
+    focus, starts = set(), set()
+    pinned_at = {p[2] for p in pins}
+    for v in list(literals) + list(pinned_at):
         if v < pl.P.text_end:
             r = pl.P.root(v)
-            if r is not None and r in f and (r != v or v in {p[2] for p in pins}):
-                focus.add(r)
+            if r is not None and r in f:
+                starts.add(r)
+                if r != v or v in pinned_at:
+                    focus.add(r)
+    inner = []
     for a in sorted(focus):
-        runs += pl.runs(a)
+        inner += pl.runs(a)
+        for _, k, t in pl.P.events.get(a, ()):     # what the mod's code decodes from these functions: their callees
+            if k in ('c', 'f') and t in f:
+                starts.add(t)
+            elif k[0] in 'di' and t in d:
+                runs.append([t, d[t], 1])           # a rip operand's target: a pin's moved displacement reaches it
+    for a in starts:
+        runs.append([a, f[a], 1])
+    runs += first_bytes_win(inner, {f[a]: a for a in starts})
     keys = sorted(d)
     named = set()
     for v in literals:
@@ -975,12 +1219,18 @@ def header_runs(pl, f, d, literals, pins, ip, ib):
         if v >= pl.P.text_end and i >= 0 and v - keys[i] < 0x1000:
             named.add(keys[i])                 # the item holding the literal (a global's field, a table's entry)
     for a, b in d.items():
-        if not (a in named or a in pl.P.vtables):
+        if a not in named:
             continue
         np_, nb_ = pl.P.next_data(a), pl.B.next_data(b)
         n = min((np_ or a + 8) - a, (nb_ or b + 8) - b, 0x1000)
         if a in pl.P.vtables:
-            n = 8 * min(len(ip.vtable(a, stop=np_)), len(ib.vtable(b, stop=nb_))) or 8
+            # a vtable as far as its slots agree through the map (a virtual the build added moves every later slot)
+            sa, sb = ip.vtable(a, stop=np_), ib.vtable(b, stop=nb_)
+            k = 0
+            while k < min(len(sa), len(sb)) and f.get(sa[k]) == sb[k]:
+                runs.append([sa[k], sb[k], 1])
+                k += 1
+            n = 8 * k or 8
         runs.append([a, b, max(1, n)])
     return runs, focus
 
@@ -1060,6 +1310,20 @@ def port(a, say):
                 sigs.append(dict(name=c.name, error='pinned pattern occurs %d times' % len(hits)))
                 continue
             at = hits[0] + 0x1000
+            # the pinned bytes may be the build's too: once in its code, each reference reaching the mapped target
+            bhits = find_all(ib.raw(0x1000, B.text_end - 0x1000), pat)
+            if len(bhits) == 1:
+                where = bhits[0] + 0x1000
+                agree = {}
+                for r in c.refs:
+                    end_p, end_b = at + r.instruction + r.length, where + r.instruction + r.length
+                    tp = end_p + struct.unpack('<i', ip.raw(end_p - 4, 4))[0]
+                    tb = end_b + struct.unpack('<i', ib.raw(end_b - 4, 4))[0]
+                    agree[r.name] = dict(pinned=tp, build=tb, mapped=d.get(tp) == tb)
+                if all(v['mapped'] for v in agree.values()):
+                    sigs.append(dict(name=c.name, pattern=c.pattern, refs=[(r.name, r.instruction, r.length) for r in c.refs],
+                                     pinned=at, build=where, targets=agree, same=True))
+                    continue
             try:
                 text, refs, where = port_signature(pl, ib, c.pattern, [(r.name, r.instruction, r.length) for r in c.refs], at)
                 xa, xb = pl.function(P.root(at))[:2]
@@ -1098,6 +1362,9 @@ def main(argv=None):
         m.add_argument('--%s-rtti' % side)
     m.add_argument('--seed', action='store_true', help="start from buildmap.py's byte-proven pairs")
     m.add_argument('--similar-rounds', type=int, default=6, help='rounds of the similarity stage (0: none)')
+    m.add_argument('--deep', action='store_true', help='then pair the functions mod/ pins or names by instructions too')
+    m.add_argument('--resume', help='start from this match JSON (its pairs taken as they are)')
+    m.add_argument('--hints', help="pairs read by hand (JSON {'pairs': [{pinned, build, why}]}), taken first")
     m.add_argument('--out', required=True)
     m.add_argument('-v', '--verbose', action='store_true')
     p = sub.add_parser('port', help='place the pins and literals of mod/ through a match; write the map header')
@@ -1122,13 +1389,33 @@ def main(argv=None):
     ip, ib = Image(a.pinned), Image(a.build)
     say('databases read in %.0fs' % (time.time() - t))
     mt = Matcher(P, B, ip, ib, say)
-    if a.seed:
+    if a.resume:
+        r = json.load(open(a.resume))
+        for k, v in r['functions'].items():
+            x, y = int(k, 16), int(v['build'], 16)
+            P.split_at(x); B.split_at(y)
+            mt.pair(x, y, v['evidence'])
+        for k, v in r['data'].items():
+            mt.dpair(int(k, 16), int(v['build'], 16), v['evidence'])
+        say('resumed %d functions, %d data' % (len(mt.f), len(mt.d)))
+    if a.hints:
+        for h in json.load(open(a.hints))['pairs']:
+            x, y = hx(h['pinned']), hx(h['build'])
+            P.split_at(x); B.split_at(y)
+            if x in mt.f:
+                mt.fb.pop(mt.f[x], None)
+            if y in mt.fb:
+                mt.f.pop(mt.fb[y], None)
+            mt.pair(x, y, {'hand': h['why']})
+        say('hand pairs: %d' % len(mt.f))
+    if a.seed and not a.resume:
         s = seed_from_buildmap(a.pinned, a.pinned_db, a.build, a.build_db)
         mt.seed_pairs(s)
         say('seed: %d byte-proven pairs' % len(s))
     if a.pinned_rtti and a.build_rtti:
         (rp, ep), (rb, eb) = rtti(a.pinned_rtti), rtti(a.build_rtti)
         say('rtti votes: %d' % mt.rtti_anchors(rp, rb, ep, eb))
+        say('export votes by name string: %d' % mt.export_anchors(ep))
     say('string votes: %d' % mt.string_anchors())
     say('import votes: %d' % mt.import_anchors())
     mt.run()
@@ -1139,6 +1426,26 @@ def main(argv=None):
         if not took:
             break
         mt.run()
+    if a.deep:
+        import os
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import buildmap
+        pins, literals, _ = buildmap.mod_sources(ip.sizeimage)
+        focus = {P.root(v) for v in [p[2] for p in pins] + list(literals) if v < P.text_end} - {None}
+        pl = Placer(a.pinned, a.build, ip.imagebase, ib.imagebase, P, B, mt.f, mt.d)
+        pl.ib = ib
+        took = mt.same_bytes(focus, pl)
+        say('same bytes elsewhere: +%d' % took)
+        if took:
+            mt.run()
+        for i in range(3):
+            t1 = time.time()
+            pl.fb, pl.db = mt.fb, mt.db
+            took = mt.deep(focus, pl)
+            say('deep %d: +%d of %d functions the mod names in %.0fs' % (i, took, sum(1 for x in focus if x not in mt.f), time.time() - t1))
+            if not took:
+                break
+            mt.run()
     out = mt.dump()
     out['stats'] = {'functions': len(mt.f), 'of_pinned': len(P.funcs) - len(P.parent), 'of_build': len(B.funcs) - len(B.parent),
                     'data': len(mt.d), 'conflicts': len(out['conflicts']),

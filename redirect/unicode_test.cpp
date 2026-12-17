@@ -207,8 +207,9 @@ int main(int argc,char** argv) {
     if(argc==2&&!std::strcmp(argv[1],"--ticket-child"))return ticketChild();
 #endif
     codec();paths();ticket();
-    {   // A packaged game: only the Steam and Epic builds take a ticket (the Xbox app's ds.exe plays as the plain game).
-        CHECK(release_startup::unsupported_package(true,0x698aa5db,0x86e0000));
+    {   // A packaged game: the Steam, Epic and Xbox app builds take a ticket; any other build plays as the plain game.
+        CHECK(!release_startup::unsupported_package(true,0x698aa5db,0x86e0000));   // the Xbox app's build: mapped
+        CHECK(release_startup::unsupported_package(true,0x698aa5db,0x86f0000));    // another package version
         CHECK(!release_startup::unsupported_package(true,mod::stamps::Steam.stamp,mod::stamps::Steam.imageSize));
         CHECK(!release_startup::unsupported_package(true,mod::stamps::Epic.stamp,mod::stamps::Epic.imageSize));
         CHECK(release_startup::unsupported_package(true,mod::stamps::Steam.stamp,mod::stamps::Epic.imageSize));

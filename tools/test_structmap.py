@@ -120,6 +120,17 @@ class Match(unittest.TestCase):
         self.assertEqual(m.confidence(self.Pn['A']), 'medium')
         self.assertIn('shape differs', m.why[self.Pn['A']])
 
+    def test_inlined_neighbour_leaves_one_unpaired_call(self):
+        # The build inlined one of two calls in a stretch: two calls against one, and only one of each unpaired.
+        m = S.Matcher(self.P, self.B)
+        m.pair(self.Pn['D'], self.Bn['D'], {'hand': 1})
+        before = m._gap([(1, 'c', self.Pn['D']), (2, 'c', self.Pn['A'])], [(1, 'c', self.Bn['A'])], 'calls', 1)
+        self.assertEqual(before, 1)
+        self.assertEqual(m.votes[self.Pn['A']].most_common(1)[0][0], self.Bn['A'])
+        # two unpaired on one side: which one the build kept is not known, so no vote
+        m2 = S.Matcher(self.P, self.B)
+        self.assertEqual(m2._gap([(1, 'c', self.Pn['C']), (2, 'c', self.Pn['A'])], [(1, 'c', self.Bn['A'])], 'calls', 1), 0)
+
     def test_chunks_count_with_their_root(self):
         self.P.parent[0x9000] = self.Pn['A']
         self.P.funcs[0x9000] = (0x9100, 30)
@@ -128,6 +139,15 @@ class Match(unittest.TestCase):
         self.P.total[self.Pn['A']] += 30
         self.assertEqual(self.P.ninsn(self.Pn['A']), 50)
         self.assertEqual(self.P.root(0x9010), self.Pn['A'])
+
+
+class Header(unittest.TestCase):
+    def test_first_bytes_win(self):
+        # an instruction run puts the build function's first byte (paired with pinned 0x100) at pinned 0x10a: cut there
+        self.assertEqual(S.first_bytes_win([[0x105, 0x1fb, 0x10]], {0x200: 0x100}), [[0x105, 0x1fb, 5], [0x10b, 0x201, 0xa]])
+        # the same place: kept whole
+        self.assertEqual(S.first_bytes_win([[0x100, 0x200, 0x10]], {0x200: 0x100}), [[0x100, 0x200, 0x10]])
+        self.assertEqual(S.first_bytes_win([[0x10a, 0x200, 5]], {0x200: 0x100}), [[0x10b, 0x201, 4]])
 
 
 class Instructions(unittest.TestCase):

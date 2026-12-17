@@ -84,7 +84,8 @@ inline bool unsupported_package(bool packaged,uint32_t stamp,uint32_t imageSize)
 #ifdef MUTANT_PACKAGE_ANY_BUILD
     (void)packaged;(void)stamp;(void)imageSize;return false;
 #else
-    return packaged&&!mod::stamps::is(mod::stamps::Steam,stamp,imageSize)&&!mod::stamps::is(mod::stamps::Epic,stamp,imageSize);
+    return packaged&&!mod::stamps::is(mod::stamps::Steam,stamp,imageSize)&&!mod::stamps::is(mod::stamps::Epic,stamp,imageSize)
+        &&!mod::stamps::is(mod::stamps::Xbox,stamp,imageSize);
 #endif
 }
 inline Mode decide(bool release,bool explicitEnvironment,bool validTicket) {

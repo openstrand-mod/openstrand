@@ -18,10 +18,11 @@ guard is on; both reach the world; both come online on the relay and each shows 
 world as two players; pictures of both; the Xbox account's real cloud saves (the package's wgs folder and the Xbox
 GameSave folders) are byte-for-byte as before. Restores s0's mod.json; the Xbox folder is left as it was found.
 DS_XBOX_SOLO=1: the Xbox copy alone with the proxy beside it and a valid start ticket (no server, no s0, no launcher,
-which refuses the Xbox copy while no map exists): the ticket and config written here, the package started through the
-shell. While the mod has no map for this build the proxy must stand down: checks the ticket is taken, no proxy log is
-made, the game still runs after DS_XBOX_SOLO_S seconds, and the Xbox saves are unchanged; stops the game and the
-package's launch helper this run started."""
+which does not offer the Xbox copy until its features are verified): the ticket and config written here, the package
+started through the shell. Checks the ticket is taken, the proxy runs, the mod names the build (GAME build xbox: its
+code hash and the six start-up signatures passed), the game still runs after DS_XBOX_SOLO_S seconds, and the Xbox saves
+are unchanged; reports whether it reached the world and what the mod turned off or refused (the first things to port);
+stops the game and the package's launch helper this run started, and closes the Xbox app's crash dialog of this start."""
 import glob, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 import kitenv
@@ -190,18 +191,22 @@ except StopIteration:
         check('xbox_started', bool(xbox_pid))
         if not xbox_pid: raise SystemExit
         check('ticket_taken', bool(until(lambda: not TICKET.exists(), 60)))
-        time.sleep(int(os.environ.get('DS_XBOX_SOLO_S', '90')))
-        # No map for this build yet: the proxy must leave the game alone (startup_policy.h unsupported_package), so the
-        # player gets the plain game. Expected: no proxy log, the game running.
+        # The mod runs in this build (buildmap_xbox.h): it names the build once its code hash and start-up signatures pass.
+        check('xbox_build_recognised', bool(until(lambda: 'GAME build xbox' in xbox_log() or xbox_pid not in xbox_pids(), 120)) and 'GAME build xbox' in xbox_log())
+        report['in_world_xbox'] = bool(until(lambda: 'AUTO in game' in xbox_log() or xbox_pid not in xbox_pids(), int(os.environ.get('DS_XBOX_SOLO_S', '90'))) and 'AUTO in game' in xbox_log())
         report['proxy_log'] = bool(glob.glob(str(DATA / 'redirect-data/redirect-*.log')))
-        check('proxy_stood_down', not report['proxy_log'])
+        check('proxy_ran', report['proxy_log'])
+        log = xbox_log().splitlines()
+        report['refusal'] = [l[:240] for l in log if 'REFUSED' in l or 'STOPPED' in l][:6]
+        report['features_off'] = [l[:240] for l in log if re.search(r'has no place|differs from the pinned build|unavailable|refused|failed|FAILED|exception|deferred', l)][:60]
+        report['features_off_count'] = len([l for l in log if re.search(r'has no place|differs from the pinned build', l)])
         text = proxy_log()
         report['package'] = [l for l in text.splitlines() if 'PACKAGE' in l][:6]
         report['refused_modules'] = sorted({l for l in text.splitlines() if 'MODULE_REFUSE' in l})[:20]
         report['network'] = sorted({re.sub(r'tid=\d+', '', l)[:200] for l in text.splitlines() if re.search(r'NET', l)})[:30]
         report['denied'] = sorted({l[:200] for l in text.splitlines() if 'DENY' in l})[:30]
         report['redirected_saves'] = sorted({l[:220] for l in text.splitlines() if 'REDIRECT' in l and re.search(r'(?i)packages', l)})[:20]
-        report['mod_log'] = xbox_log().splitlines()[-15:]
+        report['mod_log'] = xbox_log().splitlines()[-25:]
         shot = EV / f'{tag}-xbox-{tag}-solo.png'
         subprocess.run([*kitenv.WINPY, win(TOOLS / 'shot.py'), str(xbox_pid), win(shot), '2'], capture_output=True, text=True, timeout=60,
                        env=dict(os.environ, SHOT_PRINTWINDOW='1', WSLENV='SHOT_PRINTWINDOW'))

@@ -111,7 +111,14 @@ void Sampler::scan(const std::string& actual,const std::string& expected) {
     // Snapshot executable sections once; every copy uses the guarded reader.
     std::vector<std::pair<Section,std::vector<unsigned char>>> code;
     for(auto s:sections)if(s.executable) {require(s.size<=128*1024*1024,"code size cap");std::vector<unsigned char> b(s.size);require(read(s.address,b.data(),b.size()),"unreadable code section");code.emplace_back(s,std::move(b));}
-    for(auto c:candidates()) {
+    // Another compile (the Xbox app's, docs/design/xbox.md) has its own bytes for the same six places: its own list, the
+    // same names, references and order. A build linked from the pinned compile (Epic) shares the pinned list.
+#ifndef MUTANT_DISCOVERY_PINNED_SIGNATURES
+    const bool ownSignatures=build.map&&std::string(build.map->name)=="xbox";
+#else
+    const bool ownSignatures=false;
+#endif
+    for(auto c:ownSignatures?xboxCandidates():candidates()) {
         std::vector<int> pattern;std::istringstream tokens(c.pattern);std::string t;
         while(tokens>>t)pattern.push_back(t=="??"?-1:std::stoi(t,nullptr,16));
         require(!pattern.empty()&&pattern.size()<=32,"pattern bounds");

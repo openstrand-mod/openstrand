@@ -757,8 +757,8 @@ test: safecopy-test
 # The image of a mapped build (image.h, builds.h; docs/design/epic.md): the run map, the known builds, moved rel32s in
 # code pins, the game-thread stack and the proxy's host table.
 IMAGE_SRC = image_test.cpp discovery.cpp
-IMAGE_MUTANTS = IMAGE_NO_MAP IMAGE_NO_RANGE_END IMAGE_IGNORE_BYBUILD IMAGE_INVERSE_IDENTITY IMAGE_LOADED_NO_MAP BUILDS_ANY CODEPINS_ANY_DISPLACEMENT DISPATCH_HOST_STEAM_ONLY CODEHASH_ALL_SECTIONS
-build/image-test: $(IMAGE_SRC) image.h builds.h buildmap_epic.h codehash.h codepins.h game_thread.h discovery.h | build
+IMAGE_MUTANTS = IMAGE_NO_MAP IMAGE_NO_RANGE_END IMAGE_IGNORE_BYBUILD DISCOVERY_PINNED_SIGNATURES IMAGE_INVERSE_IDENTITY IMAGE_LOADED_NO_MAP BUILDS_ANY CODEPINS_ANY_DISPLACEMENT DISPATCH_HOST_STEAM_ONLY CODEHASH_ALL_SECTIONS
+build/image-test: $(IMAGE_SRC) image.h builds.h buildmap_epic.h buildmap_xbox.h codehash.h codepins.h game_thread.h discovery.h discovery_signatures.h | build
 	$(CXX) $(FLAGS) $(IMAGE_SRC) -o $@
 image-test: build/image-test
 	./build/image-test
