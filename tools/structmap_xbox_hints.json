@@ -16,5 +16,37 @@
    "build": "0x1ea6080",
    "why": "WorldNode's orientation matrix: the same 33 instructions reading the node's +0x38..+0x58 floats and the constant 1.0 (paired), the node in rdx instead of rcx; the Xbox build registers it as WorldNode_ExportedGetOrientation, whose pinned export 0x1e0d220 calls it"
   }
+ ],
+ "sites": [
+  {
+   "pinned": "0x341c100",
+   "build": "0x26c02c8",
+   "size": 1,
+   "why": "saveguard: the save processor thunk (mov rcx,[rcx+8]; jmp processor) is inlined in GameModule's update 0x26c0090 (pair of 0x263bad0): mov rcx,[rcx+8]; call 0x3a0f3d0 (the processor's pair), right after the per-frame call's W load from 0x54a4d18 (pair of 0x7c0d6b0)"
+  },
+  {
+   "pinned": "0x3632d60",
+   "build": "0x26c02aa",
+   "size": 1,
+   "why": "saveguard: the save system's per-frame call is inlined in GameModule's update 0x26c0090 (its caller 0x263bad0's pair): cmp [GameModule 0x54a3ba0],0; W=[0x54a4d18]; W? processor([W+8], dt xmm1 = module+0x118); executor(module+0x2a0) = 0x3246f50 (pair of 0x3633640), the same steps as 0x3632d60"
+  },
+  {
+   "pinned": "0x36323b0",
+   "build": "0x3a0edbe",
+   "size": 1,
+   "why": "saveguard: the is-saving query (S+0x88 count, S+0x90 queue, head+0xC in 1..3 or 4) is inlined in the pending-or-saving query 0x3a0edb0 (pair of 0x3409c30) as GameModule+0x328/+0x330 (= 0x2a0+0x88/0x90), head+0xC, the same tests; no standalone copy exists (the test bytes occur only inlined)"
+  },
+  {
+   "pinned": "0x3633a39",
+   "build": "0x3247401",
+   "size": 1,
+   "why": "saveguard: the executor's result: Steam calls 0x341d160 (M=[W+8]; M+0x10c=task+0x10, M+0x10d=task+0x11) then tests task+0x48==10 and S+0x12F==1; the Xbox executor 0x3246f50 (pair of 0x3633640) inlines that call (W=[0x54a4d18], the same two stores) followed by the same two tests"
+  },
+  {
+   "pinned": "0x3f199f0",
+   "build": "0x4525a28",
+   "size": 8,
+   "why": "saveguard KickSlot: the vtable slot holding the capture job's kick (0x362db80 / 0x32480a0, the only pointer to the kick in each image); the slots before it pair one for one (0x18f5a20/0x193f4d0, 0x18e9b10/0x1932830, 0x1a89090/0x1af9640, 0x1a890e0/0x1af9680, 0x3627500/0x32455d0 by the data map) with one virtual fewer (0x36271b0) in the Xbox build"
+  }
  ]
 }
