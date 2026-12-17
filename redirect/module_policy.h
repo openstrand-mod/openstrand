@@ -35,6 +35,13 @@ bool parse_module_extra(const std::string& text,std::vector<std::wstring>& out);
 // Evidence means an absolute long path opened without reparse ancestors, whose
 // final DOS path equals its lexical path. Hard links are permitted for DLL reads.
 bool module_allowed(const ModulePolicy&, const std::wstring&, bool evidence);
+// A packaged game sees some System32 files bound by Windows to a Microsoft package (the bind filter): the Gaming
+// Runtime that Gaming Services installs, System32\xgameruntime.dll, opens in the Xbox app's game as
+// <ProgramFiles>\WindowsApps\Microsoft.GamingServices_<version>_x64__8wekyb3d8bbwe\xgameruntime.dll, and the game ends
+// without it (live 2026-12-17). For a packaged game only (`packages` not empty), `final` (the opened file's final path)
+// stands as the evidence for `path` when `path` is directly in System32 and `final` is the same file name directly in a
+// Gaming Services package folder directly under WindowsApps. Nothing else is read as bound.
+bool bound_system_module(const ModulePolicy&, const std::wstring& path, const std::wstring& final);
 // Why a module was refused, for the log: one of a few fixed texts. `request_valid`: the name asked for is a form the
 // policy reads (true for a module that was only noticed).
 const wchar_t* module_refusal_reason(const ModulePolicy&, const std::wstring& path, bool request_valid, bool evidence);

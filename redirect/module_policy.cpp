@@ -196,6 +196,33 @@ std::wstring module_request_path(const std::wstring& requested) {
     return split.kind==PathKind::drive?split.path:requested;
 #endif
 }
+bool bound_system_module(const ModulePolicy& c,const std::wstring& path,const std::wstring& final) {
+#ifdef MUTANT_MODULE_BOUND_OFF
+    (void)c;(void)path;(void)final;return false;
+#else
+    auto p=canonical(path),f=canonical(final),w=canonical(c.windows),pf=canonical(c.program_files);
+#ifndef MUTANT_MODULE_BOUND_UNPACKAGED
+    if(c.packages.empty()) return false;
+#endif
+    if(p.empty()||f.empty()||w.empty()||pf.empty()) return false;
+    auto at=p.find_last_of(L'\\');
+    if(p.substr(0,at)!=w+L"\\system32") return false;
+    const auto name=p.substr(at);   // with its separator
+    const std::wstring apps=pf+L"\\windowsapps\\", publisher=L"_x64__8wekyb3d8bbwe";
+#ifndef MUTANT_MODULE_BOUND_ANY_PACKAGE
+    const std::wstring family=L"microsoft.gamingservices_";
+#else
+    const std::wstring family=L"";
+#endif
+    if(f.size()<=apps.size()+family.size()+name.size()||f.compare(0,apps.size()+family.size(),apps+family)!=0) return false;
+    if(f.compare(f.size()-name.size(),name.size(),name)!=0) return false;
+    auto folder=f.substr(apps.size(),f.size()-name.size()-apps.size());
+#ifndef MUTANT_MODULE_BOUND_DEEP
+    if(folder.find(L'\\')!=std::wstring::npos) return false;
+#endif
+    return folder.size()>family.size()+publisher.size()&&folder.compare(folder.size()-publisher.size(),publisher.size(),publisher)==0;
+#endif
+}
 const wchar_t* module_refusal_reason(const ModulePolicy& c,const std::wstring& path,bool request_valid,bool evidence) {
     if(c.mode==ModuleMode::strict) return L"strict mode";
 #ifndef MUTANT_MODULE_REASON

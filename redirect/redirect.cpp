@@ -639,7 +639,11 @@ bool module_evidence(const std::wstring& path) {
     if(!n || n>=32768) return false;
     std::wstring final(final_path);
     if(final.compare(0,4,L"\\\\?\\")==0) final.erase(0,4);
-    return redirect::canonical(final)==p;
+    auto f=redirect::canonical(final);
+    if(f==p) return true;
+    // The Gaming Runtime a packaged game sees bound into System32 (module_policy.h bound_system_module): the file it is
+    // bound to, in Gaming Services' package, without reparse points on its way either.
+    return !f.empty()&&redirect::bound_system_module(modules,p,f)&&safe_tree(f,false);
 }
 void module_audit(const std::wstring& p,const wchar_t* phase,bool allowed,const wchar_t* why=nullptr) {
     note(allowed?L"MODULE_ALLOW":L"MODULE_REFUSE",p,
