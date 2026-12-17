@@ -84,6 +84,17 @@ int main(){try{
     {Server disk;disk.f.storySaves.open(path);CHECK(generation(disk.get(&disk.member))==0);CHECK(disk.begin(4,"stale").status==409);CHECK(disk.publish(6,"new").status==200);}
     {std::ofstream f(path.string()+".story-save",std::ios::binary|std::ios::trunc);f<<"damaged store";}
     {Server disk;bool failed=false;try{disk.f.storySaves.open(path);}catch(const std::exception&){failed=true;}CHECK(failed);CHECK(disk.get(&disk.member).status==503);CHECK(disk.call(nullptr,"GET","policy").status==200);}
+    // The host's launcher says whether the host plays the group's one shared story; a joiner reads it with no save there (a New Game together).
+    {Server st;auto style=[&](const id::Keys* k,const char* body){return st.call(k,"POST","owner/story-save",body);};
+     auto hostShared=[&]{return json::parse(st.get(&st.member).body).get("host_shared").boolean();};
+     CHECK(st.get(&st.member).status==200&&generation(st.get(&st.member))==0&&!hostShared());          // nothing said: not shared, no save
+     CHECK(style(&st.owner,"{\"op\":\"shared_story\",\"shared\":true}").status==200&&hostShared()&&generation(st.get(&st.member))==0);
+     CHECK(style(&st.member,"{\"op\":\"shared_story\",\"shared\":false}").status==403&&hostShared());   // only the owner's key says it
+     CHECK(style(nullptr,"{\"op\":\"shared_story\",\"shared\":false}").status==401&&hostShared());
+     CHECK(style(&st.owner,"{\"op\":\"shared_story\",\"shared\":\"yes\"}").status==400&&hostShared());
+     CHECK(style(&st.owner,"{\"op\":\"shared_story\",\"shared\":false}").status==200&&!hostShared());
+     CHECK(style(&st.owner,"{\"op\":\"shared_story\",\"shared\":true}").status==200&&st.publish(1,"one").status==200&&hostShared());   // a save does not change it
+     auto off=st.w.policy();off.storySave="off";st.w.setPolicy(off);CHECK(style(&st.owner,"{\"op\":\"shared_story\",\"shared\":true}").status==403);}
     return failures?1:0;
     }catch(const std::exception& e){std::fprintf(stderr,"story save oracle: unexpected exception: %s\n",e.what());return 1;}
 }

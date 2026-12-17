@@ -1002,6 +1002,7 @@ Owner operations:
 {"op":"chunk","generation":1,"sha256":"<same hash>","offset":0,"bytes":"<lowercase hex, at most 262144 decoded bytes>"}
 {"op":"remove"}
 {"op":"forget_finished"}
+{"op":"shared_story","shared":true}
 ```
 
 Completion-capable servers advertise `story_finish_host: true` in `/coop/policy`. `begin` optionally accepts a
@@ -1014,6 +1015,11 @@ saves arrive. A missing `coverage` or `finished` never implies a completed order
 fields. `forget_finished` clears all completion coverage while preserving checkpoints and the generation high
 water mark; the host launcher uses it after a timeline reset. Guests stage verified, re-signed bytes outside
 active saves and use the ordinary next-start adoption transaction.
+
+`shared_story` is how the host's launcher says whether the host plays the group's one shared story (`true`) or each player their
+own (`false`); it needs `story_save=on` (`403` otherwise) and the owner's key, and a non-boolean `shared` is `400`. The story save
+description reports it as `host_shared` (false until the host's launcher says so; it is not kept across a server restart, the launcher
+says it at every host start). A first-time joiner with no host save on the server joins the group's playthrough when it is true.
 
 `begin` accepts one checkpoint of 1..16777216 bytes; the existing 4 MiB HTTP body limit stays unchanged. A generation
 is a positive signed 64-bit integer below INT64_MAX. Older generations, conflicting reuse of a generation and

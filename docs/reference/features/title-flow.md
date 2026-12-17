@@ -93,6 +93,12 @@ on its default server no game led and each guest loaded its own save.) In `mod/t
   refused (`synchronized New Game is active`; the guest's log says `Continue/Load gated: start New Game too (or ready, or
   the host cancels)`), so each guest presses New Game on its own title. The mod starts no New Game itself (the native
   dispatch stays the lab's `title_flow_newgame_lab`). After the hold the host's entry goes `Idle` and the guests are free.
+- **A New Game together has a playthrough for the joiner too.** When the host plays the shared story but has no save on the server
+  yet, a first-time joiner no longer keeps their own story: the host's launcher says its play style to the server (`shared_story`,
+  the story save's `host_shared`), and the joiner's launcher makes the group's playthrough for this server empty and plays it
+  (`story_shared` on in the joiner's game, so both title flows run). The host's first upload is that same story: a joiner who
+  played in it continues their own save, one who did not takes the host's save as before. With the host on "Each our own story", or
+  a start rule of "my own always", the joiner keeps their own story as before.
 - **Live (2026-12-16):** both parts passed on the default config of a shared story (`dskit smoke titleflow` and
   `TITLEFLOW_NEWGAME_TOGETHER=1`; [the verification log](../../VERIFICATION.md#shared-title-screen-continue-and-load-gate)).
 - **Switches:** `title_flow:false` turns it all off; `title_flow_apply:false` keeps the coordination without the gate.

@@ -9,6 +9,8 @@ launcher starts the openstrand-server.exe beside itself, and one path keeps one 
          The launcher starts the group's server as for a game (its DEFAULT rules: the Friends preset, no player keys, its key
          the owner's, its game named by the Steam account it signs in as), shares the host's newest save there and
          writes s0's mod.json.
+         With host_saves=False (TITLEFLOW_NEWJOIN=1) s0 has no save first (the empty save baseline `nosave`): the host has none to
+         share, but plays the shared story, so the server says so (story-save host_shared) and the joiner joins its playthrough.
   join   openstrand.exe --dev-direct --game-dir s1 --data-dir s1 --dev-start --prepare-only --dev-session N
          --group-join 127.0.0.1:PORT --strand-policy REPORT
          A first-time joiner: s1 has no playthrough of this server (its playthroughs and launcher.ini are put aside for
@@ -129,12 +131,14 @@ class Pair:
         path = self.data(slot) / 'playthroughs/index.json'
         return json.loads(path.read_text()) if path.exists() else {}
 
-    def start(self, switches, baseline=('ep3-28h',)):
+    def start(self, switches, baseline=('ep3-28h',), host_saves=True):
         """Host, then join, then SWITCHES added to both written configs (the test's only additions). Returns what the
         smoke judges (titleflow_smoke.judge_launcher_group): the configs as the launchers wrote them."""
         out = {'port': PORT, 'key': f'w{self.session}', 'session': self.session}
         self.run.mkdir(parents=True, exist_ok=True)
         self.live.savebase(baseline)
+        if not host_saves:   # a New Game together: the host has no save, so none is on the server (the empty baseline `nosave`)
+            subprocess.run(['python3', str(self.live.tools / 'savebase.py'), 's0', 'nosave'], check=True, capture_output=True)
         self.install()
         self.set_aside()
         out['joiner_before'] = self.playthroughs(1)

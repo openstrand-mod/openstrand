@@ -122,6 +122,11 @@ static void hostFinish(const fs::path& dir,const std::string& a,const std::strin
     auto begin=json::Value::object();begin.set("op","begin");begin.set("generation",10);begin.set("size",int64_t(a.size()));begin.set("sha256",wire::hash(a));begin.set("title","");begin.set("coverage",huge);
     CHECK(s.f.storySaves.api(s.w,"POST","owner/story-save","",begin.dump(),id::account(s.keys.pub),std::time(nullptr)).status==400);
     CHECK(storysave::forgetFinished(s.t,fetch,why));CHECK(storysave::describe(s.t,fetch,d,why)&&!d.finished&&d.save.generation>0);
+    // The host's play style: nothing said is "not shared"; the owner's launcher says it, a joiner's describe reads it, with no save there.
+    {Server st;st.f.storySaves.open(dir/"style-world");auto sfetch=st.fetch();std::string w;storysave::Description sd;
+     CHECK(storysave::describe(st.t,sfetch,sd,w)&&!sd.hostShared&&sd.save.generation==0);
+     CHECK(storysave::announceStyle(st.t,sfetch,true,w)&&storysave::describe(st.t,sfetch,sd,w)&&sd.hostShared&&sd.save.generation==0);
+     CHECK(storysave::announceStyle(st.t,sfetch,false,w)&&storysave::describe(st.t,sfetch,sd,w)&&!sd.hostShared);}
     // One sharing round: the covered save first, then always the ordinary one; the covered upload does not settle the phase.
     for(int failing=0;failing<2;++failing){
         Server r;r.f.storySaves.open(dir/("round-world"+std::to_string(failing)));auto base=r.fetch();bool failed=false;

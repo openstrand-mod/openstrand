@@ -174,12 +174,26 @@ Plan planJoin(const Rules& r,pt::Start own,bool hasOwn,const pt::Summary& mine,c
 #else
     p.serverStory=offer.present;
 #endif
+    // The host has no save on the server yet but plays the group's shared story (a New Game together): the joiner joins the group's playthrough
+    // too, and starts it from nothing with the host. "Each our own story" (hostShared false) and a start rule of "my own always" keep the player's own.
+#ifndef MUTANT_PLAYFLOW_NEWTOGETHER
+    p.newTogether=!offer.present&&l.hostShared&&p.start!=pt::Start::Mine;
+#else
+    p.newTogether=!offer.present&&p.start!=pt::Start::Mine;
+#endif
+    if(p.newTogether){p.serverStory=true;p.note="The host has no save yet: you start the group's new story together.";}
 #ifndef MUTANT_PLAYFLOW_AHEAD
     if(p.act==Plan::Mine&&p.start==pt::Start::HostFirst&&hasOwn&&offer.present&&p.decision.ahead==pt::Ahead::HostAhead)
         p.note="The host is further ahead than you (play time "+playTime(shownSeconds(offer.host))+"). You keep your own save; to take the host's, change When you join its server in Playthroughs.";
 #endif
     if(p.act==Plan::Take&&p.decision.report)p.note="The host's save replaces your own, which was further ahead. Your own save is kept in the history.";
     return p;
+}
+std::string lastTakenOf(const pt::Store& s,const pt::Playthrough& p) {
+#ifndef MUTANT_PLAYFLOW_TOGETHER_KEPT
+    if(p.hostFingerprint.empty()&&!s.field(p.id,"new_together").empty())return "new-game-together";
+#endif
+    return p.hostFingerprint;
 }
 JoinerStory joinerStory(const Rules& r,const std::optional<pt::Playthrough>& active,const std::string& serverId) {
     JoinerStory out;
@@ -258,6 +272,16 @@ Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const JoinTarge
 #endif
         bool take=plan.act==Plan::Take||((plan.act==Plan::Ask||plan.act==Plan::Warn)&&answer==Answer::Take);
         if(!take&&(plan.act==Plan::Ask||plan.act==Plan::Warn)&&answer==Answer::Cancel){out.status="Not joined: you cancelled before the game started.";return out;}
+        if(!take&&plan.newTogether&&!mine) {   // the group's new story with the host: its playthrough is made empty (the host's first save is the same story)
+            std::vector<std::string> used;for(auto& p:store.list())used.push_back(p.name);
+            const std::string before=store.active();std::string id;
+            try {
+                id=store.create(serverStoryName(target.serverName,serverId,used),pt::Kind::Shared,serverId,pt::Start::HostFirst);
+                store.setField(id,"group_hash",target.hash);store.setField(id,"new_together","1");
+                store.activate(id);store.refresh(id);
+            } catch(...) {try{if(store.active()!=before)store.activate(before);}catch(const std::exception&){}throw;}
+            out.status="You start the group's new story with the host in "+nameOf(id)+".";out.start=true;out.playthrough=id;return out;
+        }
         if(!take) {   // continue with a save of the player's own
             if(mine&&(store.hasProgress(mine->id)||plan.act==Plan::Mine)) {
                 if(store.active()!=mine->id)store.activate(mine->id);
