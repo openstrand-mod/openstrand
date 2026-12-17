@@ -1,5 +1,5 @@
 {
- "about": "Function pairs of the pinned Steam ds.exe and the Xbox app's ds.exe (package 1.4.1961.0) read by hand, for tools/structmap.py match --hints: functions the structural stages leave out because the other compile inlined their callees. Each says what proves it.",
+ "about": "Places of the pinned Steam ds.exe and the Xbox app's ds.exe (package 1.4.1961.0) read by hand. pairs: function pairs for tools/structmap.py match --hints, functions the structural stages leave out (the other compile inlined their callees). sites: single places for tools/structmap.py port --hints ({pinned, build, size, why}: an instruction whose shape changed, data no reference pairs), each a run of the map that wins over the aligner. Each says what proves it. mod/buildmap_xbox.h is generated from this file: merge this file and regenerate, never merge the header by hand.",
  "pairs": [
   {
    "pinned": "0x1a17a90",

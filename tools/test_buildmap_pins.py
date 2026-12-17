@@ -68,6 +68,16 @@ class Pins(unittest.TestCase):
         self.assertEqual(buildmap._PIN.findall('{"s1",false,{}} {"a",0x10,{0x1,-1}}')[0][1], '0x10')
         self.assertEqual(len(buildmap._PIN.findall('{"s1",false,{}} {"a",0x10,{0x1,-1}}')), 1)
 
+    def test_pin_with_other_builds_bytes(self):
+        text = ('{"a",0x10,{0x1,-1}}, {"b",Fn,{0x48,0x85},{{"xbox",{0x40,-1,0x53}},{"epic",{0x2}}}},'
+                ' {"c",0x20,{0x3},{{"xbox",{0x4}}}}')
+        ms = list(buildmap._PIN.finditer(text))
+        self.assertEqual([m.group(1) for m in ms], ['a', 'b', 'c'])
+        self.assertEqual(buildmap.pin_bytes(ms[1].group(3)), [0x48, 0x85])
+        self.assertEqual(buildmap.pin_builds(ms[0]), {})
+        self.assertEqual(buildmap.pin_builds(ms[1]), {'xbox': [0x40, -1, 0x53], 'epic': [2]})
+        self.assertEqual(buildmap.pin_builds(ms[2]), {'xbox': [4]})
+
     def test_real_mod_pins_all_resolve(self):
         root = ROOT/'mod'
         c = buildmap.constants(root, strip)

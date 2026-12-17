@@ -97,6 +97,14 @@ struct JoinTarget {std::string serverId,serverName,hash;saves::Account account;}
 Joined enactJoin(playthroughs::Store&,const Plan&,Answer,const JoinTarget&,Spoof,
                  const std::function<bool(std::string& bytes,std::string& why)>& fetch);
 
+// The story a joiner's game plays, once the join is carried out (the window's and the headless join both read it before the
+// game's config is written): `group` when the active playthrough is this server's shared one (the one the first join made
+// and took the host's save into, or one joined before), `shared` when that story is also the group's ONE story (the start
+// rule is not "your own always"; the play style may still keep each player's story: main.cpp oneSharedStory). Owner
+// decision 2026-11-30: the host's save the first time, then the player's own, both in the group's story.
+struct JoinerStory {bool group=false,shared=false;};
+JoinerStory joinerStory(const Rules&,const std::optional<playthroughs::Playthrough>& active,const std::string& serverId);
+
 // ---- What the host shares ---------------------------------------------------------------------------------------------
 enum class Shared {Uploaded,Unchanged,Waiting,NoSave,RuleOff,Failed};
 struct PublishResult {Shared what=Shared::Waiting;std::string message;storysave::Meta meta;};
