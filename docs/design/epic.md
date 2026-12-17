@@ -195,6 +195,15 @@ Epic sign-in host list; the launcher's Epic account (`epic_<id>`); every hand-ma
 achievements guard on the EOS imports. Live: a solo start to the title (`ACHIEVEMENTS guard ON (Epic)`, story panel
 on) and `dskit smoke epicgroup` with a Steam host passed ([verification](../verification/tools.md#epic-games-store-copy)).
 
+Two PCs, two stores (2026-12-17, live): the Epic copy hosted with the launcher's `--group-host` and its default Friends
+preset, and a Steam copy on another PC joined with `--group-join` over the network. On the v0.4.2 launcher the Epic
+host's game could not sign in (error 50000, offline mode) and the server listed only the Steam player. With the
+launcher naming the Epic copy (`/k/pN`), the same run passed: both games signed in (the server's world listed two
+players), each saw and labelled the other, each drew the other as the character he chose (validated, posed, dressed,
+hands clear of the jacket), and cargo hand-over was on in both. The same run with a Steam copy in place of the Epic
+one passed too (the control).
+
 Left: the rescue pull and the double's construction request on the Epic copy in a live run (mapped game-free on
-2026-12-17, [Mapped later](#mapped-later)), the feature module's raw image-base sums (lab only), an Epic player on
-another PC, Epic hosting, and a shared story save between a Steam and an Epic account.
+2026-12-17, [Mapped later](#mapped-later)), the feature module's raw image-base sums (lab only), an Epic player joining
+from another PC (the launcher names it as it names the host; not seen live), a cargo hand-over driven to the end with
+an Epic player, and a shared story save between a Steam and an Epic account.
