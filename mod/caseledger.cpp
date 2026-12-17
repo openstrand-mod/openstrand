@@ -870,6 +870,15 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             // A refused landing is asked again later; meanwhile the record stays where its MULE put it (live mf2: refused as far, the
             // crate the MULE dropped at its post was deleted in front of the porter until the home 8 minutes later).
             if(now_<en.retryAt)return;
+#ifndef MUTANT_CASELEDGER_LANDING_FAR_FIRST
+            // The MULE runs in a farther game too (it may not know the nearer game's claim) and lands its own copy there on its own
+            // time: the game whose porter is nearest where the server has the MULE says where it lands; a farther one only when the
+            // MULE has kept it as long as a home by another game waits (live mf3: the far game's MULE had put its copy in the post
+            // 6 minutes before, and the moment the near game's MULE took the case the far game reported it delivered).
+            if(porterKnown_&&en.muleSince&&now_-en.muleSince<2*cfg_.homeAfterMs){
+                bool nearest=true;for(auto& o:others_)if(dist(o,c.at)<dist(porter_,c.at))nearest=false;
+                if(!nearest)return;}
+#endif
 #else
         if(l.muleAuthority&&(l.where==InWorld||stored(l.where))&&now_>=en.retryAt){
 #endif

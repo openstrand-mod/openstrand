@@ -1314,6 +1314,19 @@ static void muleGround(){
      if(put)g.core.reply(put->tag,403,R"({"format":1,"code":"far","case":)"+cj(id,"mule",uuid,7,2,3)+"}",g.now);
      bool deleted=false,again=false;for(int k=0;k<600;++k){auto t=g.tick(100);deleted=deleted||has(t,Action::Delete);if(auto p=find(t,Op::Put))again=again||p->where=="ground";}
      CHECK(!deleted&&g.rec(slot)&&g.core.caseOf(slot)==id&&again);}
+    // A farther game whose own MULE copy lands it (in the post, on the ground) waits while the nearer game's MULE has it (live mf3).
+    {Game g("ann");boot(g);g.porter={200,0,0};g.others={{150,0,0}};
+     const std::string onMule=R"({"format":1,"case":)"+cj("cfar","mule",uuid,0,0,0)+"}";
+     // Every request answered as the server would while the MULE has it (a follow is taken; a landing is not asked yet).
+     auto run=[&](unsigned ms){std::vector<Request> all;for(unsigned t=0;t<ms;t+=1000){auto o=g.tick(1000);for(auto& q:o.requests){all.push_back(q);g.core.reply(q.tag,200,onMule,g.now);}}return all;};
+     g.core.feed(200,feedOf({cj("cfar","mule",uuid,0,0,0)}),g.now);g.tick();
+     auto h=g.add(Crate,0,1,20,0,0);auto r=g.rec(h);r->type=0;r->mule=uuid;r->muleAuthority=true;r->carrier=8;r->state=2u<<8;run(3000);
+     CHECK(g.core.caseOf(h)=="cfar");
+     r=g.rec(h);if(r){r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;r->position={20,0,0};}
+     bool landed=false;for(auto& q:run(470000))landed=landed||(q.op==Op::Put&&q.where=="post");
+     CHECK(!landed&&g.rec(h)&&g.core.caseOf(h)=="cfar");
+     for(auto& q:run(20000))landed=landed||(q.op==Op::Put&&q.where=="post"&&q.carrier=="post-4242-19");
+     CHECK(landed);}
     // A MULE that takes it out of a post again is still reported only by the game that runs it.
     {Game g("ann");boot(g);g.core.feed(200,feedOf({R"({"id":"cpost","hash":)"+std::to_string(Crate)+R"(,"where":"post","holder":"","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"life":[1,0.5]})"}),g.now);
      auto h=g.add(Crate,0,2,140,0,0);auto r=g.rec(h);r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;g.porter={130,0,0};

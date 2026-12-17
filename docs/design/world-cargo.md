@@ -187,6 +187,10 @@ position (`MuleLandRange` 150 m for the custodian, 15 m for anyone else near the
 on the `ground` the custodian may also land it within 150 m of where he last reported the MULE, which he reports only within
 500 m of his porter (live mf2: the MULE dropped it at its post 173 m from the porter and the landing was refused). A refused
 landing is asked again later while the record stays where the MULE put it (it was deleted until the home 8 minutes later).
+A game reports where a stolen case lands only when its porter is the nearest to where the server has the MULE; a farther game,
+whose own copy of the MULE may have put its copy down long before (live mf3: the far game's MULE put its copy in the post 6
+minutes before the near game's MULE took the case, then reported it delivered at once), waits as long as a home by another game
+(8 minutes) and keeps its record meanwhile.
 
 **Home to the post.** A MULE's delivery is the place `post` (`carrier: post-<construction>-<slot>`, no holder): every game near
 the post reads it, the game whose MULE delivered it keeps its record in the post, every other game makes its copy at the post
