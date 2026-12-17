@@ -90,6 +90,31 @@ on the old map), `codepins-test`, `rescue-test` with the two pull-free mutants, 
 another shift and a missing image-base run each refuse the gap). Result: passed. Not yet run: both features in a live
 Epic game.
 
+**2026-12-17, live, the Epic copy in one kit copy's place (`DS_EPIC_SLOT=0` or `1`), with the other a Steam kit copy.**
+The kit launches, stops and drives the Epic copy through Legendary (`tools/dskit/kit/epiccopy.py`), and its readers
+move their RVAs through the build map (`imagemap.py`). Final build: every smoke passed with the Epic copy in each role.
+- `pullfree`: Steam frees Epic and Epic frees Steam. The caught copy's drag state, read from its process, turns
+  eligible. Its progress goes 0 to 25 of 100 when the helper presses, and the game releases it (`Is_Drag`/`Caught`
+  clear, native handle invalid). No blood moves.
+- `livebuild`: the Epic copy as builder (its construction request builds a generator that reaches the Steam game) and
+  as receiver (the stand-in's shelter and three anchors, and the Steam host's generator, each built once and
+  standing, the shelter gone when removed).
+- `epicgroup`: passed, with no fault records on the Epic copy.
+
+The earlier runs found two mod faults on the Epic copy:
+- The game hung after every held-back EOS unlock: four runs, a hang record each time. Thread stacks showed the
+  game's completion callback, called by EOS from inside the guard's detour, waiting on a lock. Fixed: the empty call
+  goes from the next `EOS_Platform_Tick`. Live: three held-back unlocks in one run with no fault.
+- Received shelters were rebuilt three times. The build map's inverse missed out-of-order runs. Fixed in `image.h`,
+  and `structures.cpp` now compares through the map.
+
+Tests: `make -C mod image-test` (8 mutants, the inverse checked on every run of the real map), `structures-test`
+(new, its mutant), `eosach-test` (5 mutants), `codepins-test`, `double-test`, `godmode-test`, `rescue-test` with the
+pull-free mutants, `game-thread-test-2`, and the kit's `test_imagemap.py`, `test_epiccopy.py`, `test_group_smoke.py`
+and `test_reader_imports.py`. Result: passed. Unknown: an unblocked Epic achievement in ordinary play (Epic's
+Connect sign-in is refused by the network policy; whether EOS then answers inside the call too is not known), and
+the Epic copy on another PC.
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**

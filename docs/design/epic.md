@@ -113,6 +113,12 @@ does not prove yet; those features report "has no place in this game build (epic
 [open items](#open-items)). The rescue pull and the double's construction request were among them until the gap rule
 (step 3) placed their functions: [Mapped later](#mapped-later).
 
+Data the map moves but whose layout it does not keep: the two class pointers at the start of a construction record
+are 0x10 apart in the pinned build, but the Epic image lays some classes' tables out differently (the rain shelter's
+second pointer is 0x30 after its first, `0x3ddd058`/`0x3ddd088`, which are `0x3ddb098`/`0x3ddb0a8` in the pinned
+build). `structures.cpp` compares the pair through the map; with the raw distance the Epic copy did not see shelters
+other players built, and built them again (live 2026-12-17).
+
 ### Mapped later
 
 Two features were off on the Epic copy until the gap rule (2026-12-17): their functions sit in gaps the alignment left
@@ -144,7 +150,7 @@ places in the Epic map.
 
 | Part | On the Epic copy |
 |---|---|
-| Achievements guard | The same rule on the Epic path: `mod/eos_achievements.h` swaps the game's import slots of `EOS_Achievements_UnlockAchievements` and `EOS_Stats_IngestStat` (each called through its slot, checked in the executable) and, while the guard blocks, sends EOS the call with nothing in it. Not yet seen live. |
+| Achievements guard | The same rule on the Epic path: `mod/eos_achievements.h` swaps the game's import slots of `EOS_Achievements_UnlockAchievements` and `EOS_Stats_IngestStat` (each called through its slot, checked in the executable) and, while the guard blocks, sends EOS the call with nothing in it from the game's next `EOS_Platform_Tick` (a third slot), after the real tick. Sent inside the game's own call (until 2026-12-17), EOS answered at once and the game's completion callback waited on a lock its caller held: the Epic copy hung after every held-back unlock ([live result](#live-result)). |
 | Login ticket guard | Off with its reason; it guards a Steam call that the Epic build does not make. |
 | Saves folder and save user | The launcher's account is a store-aware `Account` (`launcher/saves.h`): the Epic copy's folder is `redirect-data\locallow\...\<id>` (real profile: LocalLow) and the save user is `epic_<id>`, seen in the Epic copy's profile. The id is the newest 32-hex folder the game made under DeathStrandingDC (co-op tree first, then the real LocalLow); no Epic launcher file is read. Copying saves, test saves, playthroughs, shared story saves and backups use it. |
 | Steam account in the launcher | Not needed to start or join; the features that read Steam's account say so. |
@@ -188,13 +194,35 @@ name. With `api.epicgames.dev` listed (2026-12-16, second session):
 - One feature refused on the Epic copy: `STORYPANEL unavailable: OnDecide thunk (0x30d57b0) differs from build
   13300582`, because its byte check compares by hand instead of through `codepins` (displacements moved by the map).
 
+The rescue pull and the double's construction request with the Epic copy in one kit copy's place (`DS_EPIC_SLOT`,
+2026-12-17; [verification](../verification/tools.md#epic-games-store-copy)):
+
+- The Epic copy logs `GAME build epic (mapped onto the pinned build, 10425 runs)`, `PULL on`, `PULL struggle path
+  found` and `LIVEBUILD on`; no "unavailable" line for the pull or the construction request.
+- Help struggle free in both directions (`dskit smoke pullfree`): the caught copy's drag state, read from its process
+  through the map, turns eligible, its progress goes 0 to 25 when the helper presses, and the game releases it.
+- The double's construction: the Epic copy builds a generator through its own construction request, uploaded and
+  standing in the Steam game; as receiver it builds the stand-in's shelter and climbing anchors (`LIVEBUILD`), each
+  once, standing, taken down when the server removes them, and the Steam host's generator.
+- Two faults found on the way, both of the mod on the Epic copy:
+  - The achievements guard held an unlock back by sending EOS an empty call from inside the game's call. EOS
+    answered at once, and the game's completion callback (Epic-only code) waited on a lock its caller held. The
+    game hung right after every held-back unlock (four runs, the crash recorder's hang record each time). The guard
+    now sends that call from the game's next `EOS_Platform_Tick`.
+  - Shelters other players built were built again and again, then given up. The build map's inverse searched the
+    build side in pinned order, but 1,892 runs are out of that order there, so `address - base` failed for them.
+    Among them were the rain shelter's class pointers, and the structure reader dropped those records. The inverse
+    now has its own build-side order, and the reader compares the pair through the map.
+
 ## Where the work stands (2026-12-17)
 
 Done: the build map and the mod and proxy on it; the launcher finding, installing and starting the Epic copy; the
 Epic sign-in host list; the launcher's Epic account (`epic_<id>`); every hand-made byte check through `codepins`; the
 achievements guard on the EOS imports. Live: a solo start to the title (`ACHIEVEMENTS guard ON (Epic)`, story panel
 on) and `dskit smoke epicgroup` with a Steam host passed ([verification](../verification/tools.md#epic-games-store-copy)).
+The rescue pull and the double's construction request work live with the Epic copy beside a Steam copy, each in both
+roles ([live result](#live-result)).
 
-Left: the rescue pull and the double's construction request on the Epic copy in a live run (mapped game-free on
-2026-12-17, [Mapped later](#mapped-later)), the feature module's raw image-base sums (lab only), an Epic player on
-another PC, Epic hosting, and a shared story save between a Steam and an Epic account.
+Left: the feature module's raw image-base sums (lab only), an Epic player on another PC, Epic hosting, a shared story
+save between a Steam and an Epic account, and an unblocked Epic achievement in ordinary play (not run: it would
+unlock on a real account).
