@@ -474,6 +474,11 @@ namespace mod_runtime {
     void Runtime::stopFeature(const char* call,const char* what){
         const auto name=featureName(call);
         if(std::find(stoppedFeatures.begin(),stoppedFeatures.end(),name)==stoppedFeatures.end())stoppedFeatures.push_back(name);
+        // A game function this build does not have as pinned, found by the feature itself: off as at the start-up (featureoff.h).
+        if(mod::featureoff::isMismatch(what)){
+            health.refuse(name,"off: a game function differs in this game build ("+std::string(what)+"); the rest of OpenStrand keeps running",mod::nowMs());
+            if(featuresOff.off(name,what))note((mod::featureoff::line(name,what)+"; the rest of the mod keeps running\n").c_str());
+            return;}
         health.refuse(name,"stopped after an error ("+std::string(what)+"); the rest of OpenStrand keeps running",mod::nowMs());
         note(("FEATURE "+name+" stopped for this session after an error: "+what+"; the rest of the mod keeps running\n").c_str());
     }

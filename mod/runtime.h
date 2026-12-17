@@ -1181,6 +1181,12 @@ struct Runtime final {
     // log lines; tickHealth sets what is asked for and what each is doing; the status document carries it as `health`.
     mod::modstatus::Health health;
     void tickHealth(uint64_t now);
+    // Features off because their game functions do not match this build (featureoff.h, docs/design/feature-off.md):
+    // startPart runs one part of the start-up; a refusal turns that part, the features it serves and their dependents off
+    // (said once each, FEATURE <name> off: <why>) and the start-up goes on. A core part's refusal still refuses the mod.
+    mod::featureoff::Ledger featuresOff;
+    bool startPart(const char* name,const std::function<void()>& f);
+    void partOff(const std::string& name,const std::string& why);
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
     // The ledger's own state (the reads, the requests sent, the gives, the log throttles, the poke's clock, the repeats and
     // refusals, the game's cargo calls, the world cargo set, the tags, the MULE cargo tracker, the world watch, the hand-over
