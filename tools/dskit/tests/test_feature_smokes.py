@@ -1590,7 +1590,7 @@ class GroupBatch(unittest.TestCase):
             ROOM_MENU=[['wait 1500'], ['tap ENTER', 'wait 2500']], SKIP='point 0.855 0.845 {} LMB', SKIP_TRIES=17,
             SAVES=list(saves), MAP=mode == 'map', REPLAY='289' if mode == 'replay' else '', LETTERS='abcdefgh', CODES=list(codes),
             SHOWN=r'OTHERS near 1 connected 1 bodies made 1 shown 1',
-            subprocess=SimpleNamespace(run=lambda *a, **k: SimpleNamespace(returncode=0)),
+            subprocess=SimpleNamespace(PIPE=-1, run=lambda *a, **k: SimpleNamespace(returncode=0), Popen=lambda *a, **k: SimpleNamespace(communicate=lambda timeout=None: ('{}', ''))),
             BASELINES=smoke.BASELINES, first_lives_equal=reader.first_lives_equal, traceback=__import__('traceback'),
             check=lambda name, value: checks.update({name: bool(value)}))
         exec(compile(ast.Module(body, []), 'bosses:scenario', 'exec'), scope)

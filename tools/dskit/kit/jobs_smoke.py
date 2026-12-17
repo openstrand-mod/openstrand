@@ -102,7 +102,7 @@ Before and after the run: blood, craters and cleared spheres (`world_changes`). 
 end and the real saves compared as always. Pass: in the world, the deployed mod has jobs (`JOBS on`), alive, no
 fault record, saves unchanged, both slots verify. The findings are the steps."""
 import argparse, json, math, os, re, shutil, subprocess, sys, time
-import smokelib
+import smokelib, obstacle_walk
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spawnprobe_smoke import places, read_spawners, POS
@@ -783,16 +783,24 @@ def live(tag):
             here = end; turn()
         return None, end, legs
     def walk_line(start, direction, total_ms):
-        """After Go: W in legs of JOBS_LEG_MS, where he is after each; stops when a leg moved him less than 1 m (stuck).
-        The legs (place, metres along the line, metres off it) for the report."""
-        legs = []; last = start; walked = 0
+        """After Go: W in legs of JOBS_LEG_MS along DIRECTION, where he is after each; stops when a leg moved him less than
+        1 m (stuck), or when rays (obstacle_walk.py) show a rock or wall in the way, or its stuck check fires: `stuck` then
+        holds the evidence (why, the positions, the probe states). The legs (place, metres along the line, metres off it)."""
+        legs = []; last = start; walked = 0; yaw = math.degrees(math.atan2(direction[0], direction[1]))
+        def send(text): ds('cmd', 'puppet.cargo', 'ray', text)
+        walker = obstacle_walk.Walker(lambda: (lambda p: p and (p[0], p[1], p[2], None))(where()),
+                                      lambda batch: obstacle_walk.ask_rays(batch, send, log, time.sleep, time.monotonic),
+                                      None, walk, lambda ms: ds('pad', f'key S {ms}', 'wait 300'), time.monotonic, time.sleep)
         while walked < total_ms:
-            ms = min(s['leg_ms'], total_ms - walked); walk(ms); walked += ms
-            now = where()
+            ms = min(s['leg_ms'], total_ms - walked)
+            r = walker.line(yaw, ms, leg_ms=ms); walked += ms
+            now = list(r['legs'][-1]) if r['legs'] else (list(last) if r['result'] == 'blocked' else None)
             if not now: break
             dx, dy = now[0] - start[0], now[1] - start[1]
             legs.append(dict(at=now, along=round(dx * direction[0] + dy * direction[1], 1), off=round(abs(-dx * direction[1] + dy * direction[0]), 1),
                              moved=round(math.dist(now[:2], last[:2]), 1)))
+            if r['result'] != 'done':
+                legs[-1]['stuck'] = dict(why=r['result'], probing=r['probes'], positions=r['evidence']['positions'], probes=r['evidence']['probes'][-2:]); break
             if math.dist(now[:2], last[:2]) < 1: break
             last = now
         return legs

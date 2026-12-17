@@ -384,6 +384,20 @@ namespace mod_runtime {
                     else for(const auto& q:*points){const auto g=groundUnder(q[0],q[1],std::isnan(q[2])?std::nullopt:std::optional<double>(q[2]));
                         std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"GROUNDZ "<<q[0]<<" "<<q[1]<<" ";
                         if(g.found||!std::isnan(q[2]))o<<g.z;else o<<"none";o<<" "<<g.source<<"\n";note(o.str().c_str());}}
+                else if(const auto rays=mod::groundz::parseRay(text,mod::runStamp())){
+                    // Any ray through the physics query (groundz.h): the hit nearest its start, its layer and kind.
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("RAY refused: needs puppet_probe (the lab's command files)\n");
+                    else if(!gameContext)note("RAY refused: not on the game thread\n");
+                    else if(const auto cast=this->rays();!cast)note("RAY refused: the physics query is unavailable (the mod log says why)\n");
+                    else{std::string out;for(size_t i=0;i<rays->size();++i){const auto& r=(*rays)[i];out+=mod::groundz::rayRow(i,r,cast(r.from,r.to,r.layer))+"\n";}
+                        out+="RAY end "+std::to_string(rays->size())+"\n";note(out.c_str());}}
+                else if(const auto spots=mod::spotcheck::parse(text,mod::runStamp())){
+                    // Is a point standable (spotcheck.h): its verdict and where the spawn paths would put it.
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPOTCHECK refused: needs puppet_probe (the lab's command files)\n");
+                    else if(!gameContext)note("SPOTCHECK refused: not on the game thread\n");
+                    else if(const auto cast=this->rays();!cast)note("SPOTCHECK refused: the physics query is unavailable (the mod log says why)\n");
+                    else{std::string out;for(const auto& q:*spots)out+=mod::spotcheck::row(q,mod::spotcheck::nudge(cast,q,mod::spotcheck::SpotLayer))+"\n";
+                        out+="SPOTCHECK end "+std::to_string(spots->size())+"\n";note(out.c_str());}}
                 else if(const auto kinds=mod::spawnreg::parsePreload(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNPRELOAD refused: needs puppet_probe (the lab's command files)\n");
                     else{spawnRegSetup();const uint64_t t=mod::nowMs();

@@ -13,15 +13,27 @@ def todo1():
     o = subprocess.run([*kitenv.WINPY, smokelib.win(kitenv.KIT / 'objectives.py'), str(pid)], capture_output=True, text=True, timeout=120).stdout
     return dict(re.findall(r'(m00127_todo_0[12]_StateFact|idfp_00127_\w+)\s+= (\d)', o))  # order 15's facts only
 print('before', todo1(), flush=True)
-last = None
-for leg in range(int(__import__("os").environ.get("WALK_LEGS", "14"))):
-    pos, rows, b = camyaw.cam(pid)
-    want = math.degrees(math.atan2(X - pos[0], Y - pos[1])) % 360
-    err = (want - b[1] + 540) % 360 - 180
-    print('leg', leg, 'pos %.0f,%.0f' % (pos[0], pos[1]), 'dist %.0f' % math.hypot(X - pos[0], Y - pos[1]), 'cam %.0f want %.0f' % (b[1], want), flush=True)
-    if math.hypot(X - pos[0], Y - pos[1]) < R - 30: break
-    stuck = last and math.hypot(pos[0] - last[0], pos[1] - last[1]) < 3; last = pos
-    steps = ['mouse %d 0 300' % int(err / 0.0209), 'wait 400']
-    steps += (['key SPACE 300', 'wait 1500', 'key A 1500', 'key W 3000'] if stuck else ['key W 5000'])
-    sp.pad_done(t, s, steps, timeout=40)
+import obstacle_walk as ow
+def cam_yaw():
+    return camyaw.cam(pid)[2][1]
+def position():   # the porter's feet point from the presence log (game axes); else the camera's place (its height is not the feet's)
+    pose = ow.read_pose(ow.presence_file(s, t) or '')
+    if pose: return pose
+    pos = camyaw.cam(pid)[0]
+    return (pos[0], pos[1], pos[2], None)
+def rays(batch):
+    return ow.ask_rays(batch, lambda text: sp.ds(t, s, 'cmd', 'puppet.cargo', 'ray', text), lambda: sp.log(t, s), time.sleep, time.monotonic)
+def turn_to(heading):   # the camera's heading is the way W goes
+    err = (heading - cam_yaw() + 540) % 360 - 180
+    if abs(err) > 6: sp.pad_done(t, s, ['mouse %d 0 300' % int(err / 0.0209), 'wait 400'], timeout=40)
+def hold_w(ms): sp.pad_done(t, s, ['key W %d' % ms, 'wait 300'], timeout=40 + ms // 1000)
+def back(ms): sp.pad_done(t, s, ['key S %d' % ms, 'wait 300'], timeout=40)
+legs = int(__import__("os").environ.get("WALK_LEGS", "14"))
+walker = ow.Walker(position, rays, turn_to, hold_w, back, time.monotonic, time.sleep, log=lambda m: print(m, flush=True), leg_ms=3000)
+done = walker.walk((X, Y), tol=max(R - 30, 1.0), budget_s=legs * 25, max_legs=legs * 3)
+print('walk', done['result'], 'at', done['at'], 'distance', done['distance'], 'legs', done['legs'], 'probes', done['probes'], flush=True)
+if done['result'] in ('stuck', 'timeout'):
+    print('evidence', done['evidence'], flush=True)
+    # last resort after the helper gave up: jump, then sidestep and push on, as before
+    sp.pad_done(t, s, ['key SPACE 300', 'wait 1500', 'key A 1500', 'key W 3000'], timeout=40)
 print('after', todo1(), flush=True)

@@ -959,9 +959,12 @@ def candidate(index, save):
             walkers = [subprocess.Popen(['python3', '-B', str(live.tools / 'walkto.py'), str(s), runtime.active[s],
                        str(first['at'][0] + 3 * s), str(first['at'][1]), '6'], stdout=subprocess.PIPE, text=True) for s in (0, 1)]
             seen['walks'] = [w.communicate(timeout=240)[0][-160:] for w in walkers]
-        else:       # nothing to walk to: both forward, as a player leaving the checkpoint would
+        else:       # nothing to walk to: both forward, as a player leaving the checkpoint would (walkto.py --ahead:
+            # rays and a stuck check, WALK_MS the time budget at about 1.5 m/s)
             seen['trigger'] = dict(forward_ms=WALK_MS)
-            seen['walks'] = [ds(s, 'keys', 'focus', 'wait:800', f'hold:W:{WALK_MS}', 'wait:500')[-160:] for s in (0, 1)]
+            walkers = [subprocess.Popen(['python3', '-B', str(live.tools / 'walkto.py'), str(s), runtime.active[s],
+                       '--ahead', f'{WALK_MS / 1000 * 1.5:.1f}', '1.5'], stdout=subprocess.PIPE, text=True) for s in (0, 1)]
+            seen['walks'] = [w.communicate(timeout=240)[0][-160:] for w in walkers]
         until(in_battle, 90)
     seen['pictures_after_wait'] = [picture(s, save + '-after') for s in (0, 1)]
     seen['at_end'] = brief()

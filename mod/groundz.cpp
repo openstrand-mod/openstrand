@@ -2,6 +2,8 @@
 #include "image.h"
 #include "groundz.h"
 #include "gamelayout.h"
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
@@ -37,6 +39,56 @@ Ground groundAt(const Cast& cast,double x,double y,std::optional<double> hint){
     g.source=given?"given (no ground under the point: not streamed in?)":"none (no ground under the point: not streamed in?)";
     return g;
 }
+Cast placesOf(const RayCast& ray,uint32_t layer){
+    if(!ray)return nullptr;
+    return [ray,layer](const Vec3& from,const Vec3& to)->std::optional<std::vector<Vec3>>{
+        const auto hits=ray(from,to,layer);if(!hits)return std::nullopt;
+        std::vector<Vec3> out;for(const auto& h:*hits)out.push_back(h.at);return out;};
+}
+std::optional<Hit> nearest(const std::vector<Hit>& hits,const Vec3& from){
+    std::optional<Hit> best;double bestD=0;
+    for(const auto& h:hits){
+        if(!std::isfinite(h.at[0])||!std::isfinite(h.at[1])||!std::isfinite(h.at[2]))continue;
+        const double d=std::sqrt((h.at[0]-from[0])*(h.at[0]-from[0])+(h.at[1]-from[1])*(h.at[1]-from[1])+(h.at[2]-from[2])*(h.at[2]-from[2]));
+#ifndef MUTANT_RAY_FARTHEST
+        if(!best||d<bestD){best=h;bestD=d;}
+#else
+        if(!best||d>bestD){best=h;bestD=d;}
+#endif
+    }
+    return best;
+}
+std::optional<std::vector<Ray>> parseRay(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::string verb;in>>verb;if(verb!="ray"||stamp.empty())return std::nullopt;
+    std::string rest;std::getline(in,rest);
+    const auto end=rest.rfind(stamp);if(end==std::string::npos||rest.find_first_not_of(" \t",end+stamp.size())!=std::string::npos)return std::nullopt;
+    rest=rest.substr(0,end);
+    std::vector<Ray> out;std::stringstream rays(rest);std::string one;
+    while(std::getline(rays,one,';')){
+        std::istringstream r(one);std::vector<std::string> w;for(std::string t;r>>t;)w.push_back(t);
+        if(w.empty())continue;
+        if(w.size()<6||w.size()>7)return std::nullopt;
+        Ray ray;double v[6];
+        for(size_t i=0;i<6;++i){char* e=nullptr;const double d=std::strtod(w[i].c_str(),&e);if(!e||*e||!std::isfinite(d)||std::fabs(d)>Limit)return std::nullopt;v[i]=d;}
+        ray.from={v[0],v[1],v[2]};ray.to={v[3],v[4],v[5]};
+        if(w.size()==7){char* e=nullptr;const unsigned long l=std::strtoul(w[6].c_str(),&e,0);if(!e||*e||w[6][0]=='-'||l>LayerMask)return std::nullopt;ray.layer=uint32_t(l);}
+        out.push_back(ray);
+        if(out.size()>MaxRays)return std::nullopt;}
+    if(out.empty())return std::nullopt;
+    return out;
+}
+std::string rayRow(size_t i,const Ray& r,const std::optional<std::vector<Hit>>& hits){
+    std::ostringstream o;o<<"RAY "<<i<<" ";
+    if(!hits){o<<"failed the ground query did not run";return o.str();}
+    o<<"layer "<<r.layer<<" hits "<<hits->size();
+    const auto h=nearest(*hits,r.from);
+    if(!h){o<<" clear";return o.str();}
+    const double d=std::sqrt((h->at[0]-r.from[0])*(h->at[0]-r.from[0])+(h->at[1]-r.from[1])*(h->at[1]-r.from[1])+(h->at[2]-r.from[2])*(h->at[2]-r.from[2]));
+    char b[160];std::snprintf(b,sizeof b," first %.2f %.2f %.2f dist %.2f",h->at[0],h->at[1],h->at[2],d);o<<b;
+    o<<" hitlayer ";if(h->layer==NoLayer)o<<"?";else o<<h->layer;
+    o<<" kind ";if(!h->kind)o<<"?";else{char k[24];std::snprintf(k,sizeof k,"0x%llx",(unsigned long long)h->kind);o<<k;}
+    return o.str();
+}
 std::optional<std::vector<std::array<double,3>>> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::string verb;in>>verb;if(verb!="groundz"||stamp.empty())return std::nullopt;
     std::string rest;std::getline(in,rest);
@@ -55,33 +107,42 @@ std::optional<std::vector<std::array<double,3>>> parse(const std::string& line,c
     return out;
 }
 #ifdef _WIN32
-Cast native(discovery::Sampler& s){
+RayCast nativeRay(discovery::Sampler& s){
     const uint8_t want[16]={0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0xb0};
     const uint8_t wantFree[10]={0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9};
+    const uint8_t wantFilterInfo[4]={0x8b,0x41,0x58,0x89};   // get_CollisionFilterInfo's body: mov eax,[rcx+0x58]; mov [rdx],eax
     uint64_t slot=0;
     if(!mod::codepins::differs(s,"physics query",QueryFn,want,16).empty())throw std::runtime_error("the physics query 0x1c20ce0 differs");
     if(!mod::codepins::differs(s,"engine free",game::Engine::Free,wantFree,10).empty())throw std::runtime_error("the free 0x19d5870 differs");
     if(!s.read(s.base+FilterVtable,&slot,8)||slot!=s.base+0x1a47ea0)throw std::runtime_error("the query filter's vtable differs");
     // The MULE ground projection calls the query as read (0x2dd5ab5) with this filter's vtable (0x2dd550e).
     if(!mod::codepins::direct(s,"ground projection call",0x2dd5ab5,0xe8,QueryFn).empty())throw std::runtime_error("the ground projection does not call the query");
-    const mod::ImageBase base=s.base;
-    return [base](const Vec3& from,const Vec3& to)->std::optional<std::vector<Vec3>>{
+    const bool layersReadable=mod::codepins::differs(s,"collision filter info",0x1c3e950,wantFilterInfo,4).empty();
+    const mod::ImageBase base=s.base;const discovery::Sampler* sp=&s;
+    return [base,sp,layersReadable](const Vec3& from,const Vec3& to,uint32_t layer)->std::optional<std::vector<Hit>>{
         for(double v:from)if(!std::isfinite(v))return std::nullopt;
         for(double v:to)if(!std::isfinite(v))return std::nullopt;
+        if(layer>LayerMask)return std::nullopt;
         uint64_t world=0;std::memcpy(&world,reinterpret_cast<const void*>(base+WorldSlot),8);
         alignas(16) double ray[6]={from[0],from[1],from[2],to[0],to[1],to[2]};
         alignas(16) static uint8_t hits[MaxHits*HitSize];std::memset(hits,0,sizeof hits);
         alignas(16) uint8_t filter[FilterSize]{};
         const uint64_t vt=base+FilterVtable;std::memcpy(filter,&vt,8);
-        const uint32_t layer=MuleLayer,mask=0xff;std::memcpy(filter+0x08,&layer,4);std::memcpy(filter+0x0c,&mask,4);
+        const uint32_t mask=0xff;std::memcpy(filter+0x08,&layer,4);std::memcpy(filter+0x0c,&mask,4);
         using Query=int(*)(uint64_t,const double*,uint8_t*,uint32_t,uint8_t*,bool);
         const int n=reinterpret_cast<Query>(base+QueryFn)(world,ray,hits,MaxHits,filter,true);
         uint64_t data=0;std::memcpy(&data,filter+0x20,8);
         if(data)reinterpret_cast<void(*)(uint64_t)>(base+game::Engine::Free)(data);
         if(n<0||uint32_t(n)>MaxHits)return std::nullopt;
-        std::vector<Vec3> out;
-        for(int i=0;i<n;++i){Vec3 p{};std::memcpy(p.data(),hits+size_t(i)*HitSize+HitPlace,24);out.push_back(p);}
+        std::vector<Hit> out;
+        for(int i=0;i<n;++i){Hit h;std::memcpy(h.at.data(),hits+size_t(i)*HitSize+HitPlace,24);
+            uint64_t inst=0;std::memcpy(&inst,hits+size_t(i)*HitSize+HitCollidable,8);
+            uint64_t ivt=0;uint32_t info=0;
+            if(inst&&sp->readOnce(inst,&ivt,8)&&ivt>=base){const uint64_t rva=ivt-base;if(!image::unmapped(rva)&&rva<0x10000000)h.kind=rva;}
+            if(inst&&layersReadable&&sp->readOnce(inst+InstanceFilterInfo,&info,4))h.layer=info&LayerMask;
+            out.push_back(h);}
         return out;};
 }
+Cast native(discovery::Sampler& s){return placesOf(nativeRay(s),MuleLayer);}
 #endif
 }

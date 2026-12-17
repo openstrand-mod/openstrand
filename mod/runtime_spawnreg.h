@@ -24,6 +24,7 @@ struct Runtime::SpawnRegState {
     uint64_t fakeSpawnNext=1;
 #endif
     mod::groundz::Cast groundCast;bool groundTried=false;   // the ground under a point (runtime.h groundUnder)
+    mod::groundz::RayCast rayCast;bool rayTried=false;      // any ray (runtime.h rays): `ray`, `spotcheck`, the spawn paths' nudge
     // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
     std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)

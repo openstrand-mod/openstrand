@@ -383,7 +383,7 @@ namespace mod_runtime {
                     const auto before=idsOf(cliffMade.owned);
                     try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
                         cliffMade.world(anchorNow().entity,manager,true);
-                        for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                        for(const auto& at:spotsFor(g.p,sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p))))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
                     catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                     m=newIds(cliffMade.owned,before);}
                 if(m.empty())why="none made (the mod log says why)";
@@ -468,7 +468,7 @@ namespace mod_runtime {
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";regState->spawnBts.erase(g.key);return R::Refused;}
                     m.push_back(0);}   // the area itself
                 else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
-                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
+                    for(const auto& at:spotsFor(g.p,sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p))))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
                     // life (%) for gazers: each new one's ten lives scaled (actor+0x180..+0x1a4).
                     if(const int pct=g.p.options.number("life",100);pct!=100&&kind==bt::Kind::Gazer){unsigned n=0;
                         for(const auto& o:h.owned()){std::array<float,sr::GazerLives> l{};
@@ -493,13 +493,28 @@ namespace mod_runtime {
 #endif
     }
     mod::groundz::Ground Runtime::groundUnder(double x,double y,std::optional<double> hint){
-#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-        if(!regState->groundTried&&sampler){regState->groundTried=true;try{regState->groundCast=mod::groundz::native(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}
-#endif
+        if(!regState->groundTried&&sampler){regState->groundTried=true;if(const auto r=rays())regState->groundCast=mod::groundz::placesOf(r,mod::groundz::MuleLayer);}
         return mod::groundz::groundAt(regState->groundCast,x,y,hint);}
+    mod::groundz::RayCast Runtime::rays(){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(!regState->rayTried&&sampler){regState->rayTried=true;try{regState->rayCast=mod::groundz::nativeRay(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        return regState->rayCast;}
+    mod::groundz::Vec3 Runtime::spotNudged(const mod::groundz::Vec3& at,const std::string& what,bool keep){
+        const auto r=rays();if(!r)return at;
+        namespace sc=mod::spotcheck;
+        sc::Nudge n;
+        if(keep){n.at=at;n.spot=sc::classify(r,at,sc::SpotLayer);n.after=n.spot;}
+        else n=sc::nudge(r,at,sc::SpotLayer);
+        if(const auto w=sc::warning(at,n);!w.empty())note(("SPOTCHECK warning: "+what+" at "+w+(keep?" (ground=keep: not moved)":"")+"\n").c_str());
+        return n.at;}
     std::function<std::optional<double>(double,double,double)> Runtime::groundFor(const mod::spawnreg::Placement& p){
         if(p.options.get("ground")=="keep")return {};
         return groundFn();}
+    std::vector<mod::spawnreg::Vec3> Runtime::spotsFor(const mod::spawnreg::Placement& p,std::vector<mod::spawnreg::Vec3> points){
+        if(p.options.get("ground")=="keep")return points;   // the given heights, as groundFor
+        for(auto& at:points)at=spotNudged(at,"spawn "+p.kind+" member");
+        return points;}
     std::function<std::optional<double>(double,double,double)> Runtime::groundFn(){
         return [this](double x,double y,double hint)->std::optional<double>{const auto g=groundUnder(x,y,hint);if(g.found)return g.z;return std::nullopt;};}
     std::optional<float> Runtime::bossLifeOf(uint32_t key){
@@ -2103,11 +2118,14 @@ namespace mod_runtime {
         sr::Placement p=c.placement;
         if(p.options.get("ground")=="keep"){   // a trap's ground=keep: the given height, no ground cast
             if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: ground=keep needs a height\n").c_str());news("ground=keep needs a height");return;}
-            note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept (ground=keep)\n").c_str());}
+            note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept (ground=keep)\n").c_str());
+            spotNudged({p.at[0],p.at[1],p.at[2]},"spawn "+p.kind,true);}
         else{const auto g=groundUnder(p.at[0],p.at[1],p.zGiven?std::optional<double>(p.at[2]):std::nullopt);
          if(g.found){note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": ground "+std::to_string(g.z)+(p.zGiven?" (given "+std::to_string(p.at[2])+")":std::string())+", "+g.source+"\n").c_str());p.at[2]=g.z;}
          else if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: no height given and "+g.source+"\n").c_str());news("no ground under the point");return;}
-         else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());}
+         else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());
+         // Under the ground, inside a rock or a wall (spotcheck.h): the nearest clear point near it, with a warning; never refused.
+         const auto spot=spotNudged({p.at[0],p.at[1],p.at[2]},"spawn "+p.kind);p.at={spot[0],spot[1],spot[2]};}
         std::string why;const uint32_t key=spawnFront.place(p,why);
         if(!key){note(("SPAWNREG spawn "+p.kind+" refused: "+why+"\n").c_str());news(why);return;}
         news("");

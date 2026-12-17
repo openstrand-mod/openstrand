@@ -318,9 +318,16 @@ struct Runtime final {
     void spawnRegSetup();
     // The ground under a point (groundz.h), on the game thread: the physics query the MULE's ground projection makes.
     mod::groundz::Ground groundUnder(double x,double y,std::optional<double> hint);
+    // The physics query for any ray (groundz.h RayCast), made once; empty when its code differs or off the game.
+    mod::groundz::RayCast rays();
+    // A placement point checked (spotcheck.h): the point, or the nearest clear standable point when it is under the ground
+    // or inside a rock or a wall, with a warning in the log naming WHAT. Never refuses. keep: judged and warned, not moved.
+    mod::groundz::Vec3 spotNudged(const mod::groundz::Vec3& at,const std::string& what,bool keep=false);
     // A group's members on the ground under their own points, unless the trap keeps the given height (ground=keep).
     std::function<std::optional<double>(double,double,double)> groundFor(const mod::spawnreg::Placement& p);
     std::function<std::optional<double>(double,double,double)> groundFn();
+    // Each member point of a group checked and nudged like the group's own (spotNudged), unless the trap keeps its heights.
+    std::vector<mod::spawnreg::Vec3> spotsFor(const mod::spawnreg::Placement& p,std::vector<mod::spawnreg::Vec3> points);
     // A convoy spawn trap's boss life (trapsync): this game's keyed fight of a boss key, its life in percent (nullopt:
     // not read), and the lowering writer (`traplife`): never raised, never to zero (bossstate::hit, storyboss's writer).
     std::map<unsigned,std::vector<std::optional<float>>> trapLives;uint64_t trapLivesAt=0;
