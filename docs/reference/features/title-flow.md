@@ -49,7 +49,8 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
 - **`title_flow` and `title_flow_apply`** coordinate players on the title screen (`TitleMenu`, `SaveDataLoadMenu`, and
   in-title confirmation dialogs) through `/coop/events` kind `titleflow` (`world/orderflags.h`):
   - **Server rules:** gated by `story_save=on` and `cargo=on` (off on `public` and `solo` presets); when the server has
-    an owner, only the owner may post leader phases (`StartNewGame`, `GateLoad`, `AllowLoad`); monotonic nonce check
+    an owner, only the host's game may post leader phases (`StartNewGame`, `GateLoad`, `AllowLoad`): the game signed in
+    with the owner key, or on a server without player keys the account `--host-account` names; monotonic nonce check
     rejects stale replays (`409`); identical repeats refresh expiry (`60 s`) idempotently; kick/ban clears entries. A
     change of the server's process epoch (a restart) makes each game forget the peers, the owner it had seen and its
     local title phase, then start the flow again under the same opt-in and session key.
@@ -70,7 +71,11 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
 
 Owner decision 2026-12-16: the shared story groups get the title flow by default, with nothing to press beyond the
 game's own title menu. The host is the server's owner (the launcher's hosted server; on a server without an owner no
-game leads and nothing is gated). In `mod/titleflow.cpp` (`Coordinator::step`, `Coordinator::titleLoadSeen`):
+game leads and nothing is gated). A server without player keys (the Friends preset the launcher starts by default) knows
+each game by the account it signs in with, not by the owner key, so the host's launcher also names his game there:
+`--host-account` with the Steam account the game signs in as, or `pN` (its player number) for an Epic copy. That game
+leads; under player keys the owner key alone decides, as before. (Before v0.4.3 the launcher passed only `--owner`, so
+on its default server no game led and each guest loaded its own save.) In `mod/titleflow.cpp` (`Coordinator::step`, `Coordinator::titleLoadSeen`):
 
 - **Guests wait for the host on the title.** While the host's game is on the title (its fresh `titleflow` entry is not
   `Idle`), a guest's Continue or Load is refused (`TITLEFLOW refused title load slot ..: waiting for the host to release

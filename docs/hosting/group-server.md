@@ -88,7 +88,7 @@ save](../players/launcher.md#starting-from-the-hosts-save)).
 ```sh
 openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET]
            [--log events.log] [--trace calls.log] [--idle-exit SECONDS]
-           [--owner KEY] [--name TEXT] [--max-log-mb 200]
+           [--owner KEY] [--host-account ACCOUNT] [--name TEXT] [--max-log-mb 200]
            [--policy friends|solo|public] [--policy-set KEY=VALUE]...
            [--max-connections 32] [--ip-connections 8] [--ip-rate 20] [--ip-burst 200]
            [--ip-strikes 30] [--ip-block 900] [--request-seconds 30] [--idle-seconds 60]
@@ -106,6 +106,7 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
 | `--log FILE` | none | Write event and relay lines to `FILE`. |
 | `--trace FILE` | none | Write every HTTP call and body, for debugging; see below. |
 | `--owner KEY` | none | Owner's Ed25519 public key (64 hex digits); see below. |
+| `--host-account ACCOUNT` | none | The host's game on a server without player keys; see below. |
 | `--name TEXT` | none | Display name shown on linked servers (`Name · Home`); see below. |
 | `--default-name TEXT` | none | The name of a world that has none (the launcher gives its host's name); an invalid one is ignored. |
 | `--max-log-mb N` | `200` | Startup pruning budget for session logs (5–2000 MB). |
@@ -126,6 +127,12 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
   ticket and token responses and header tokens are never written.
 - **`--owner`:** saved with the world; starting with another key replaces it. Signed calls from this key administer
   the running server.
+- **`--host-account`:** on a server without player keys (`identity=none`, the Friends preset) games are known by the
+  account they sign in with (a Steam id, or a name such as `p77`), not by the owner key. The game signed in as this
+  account is the host's: it leads the title screen of a shared story group, its cutscenes and its story facts. It gives
+  no owner rights (those stay with `--owner`), is not saved with the world, and is ignored under player keys, where the
+  owner key's game is the host's. The launcher passes it for its own server; like every account on such a server,
+  anyone who knows the address and the account can sign in as it.
 - **`--name`:** 1–12 characters, at most 16 bytes of UTF-8, no control characters, no space at either end. Saved with
   the world; set it on a stopped world with `openstrand-server policy --data world.json --name TEXT`.
 - **`--test-fast-timers`:** shrinks polling hints, rate windows, cooldowns, relay heartbeats and link intervals for

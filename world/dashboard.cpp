@@ -150,7 +150,7 @@ Reply World::storyStateRead(const std::string& token,const std::string& signer,i
         if(story&&!orders)continue;
         if(now<e.at||now-e.at>eventKeep(kind))continue;
         const Player* by=playerById(e.by);if(!by||by->banned)continue;
-        in.players.push_back({party,by->name,!owner_.empty()&&by->key==owner_});
+        in.players.push_back({party,by->name,isHostLocked(by->key)});
         const uint64_t at=uint64_t(e.at)*1000;
         if(kind=="caseready")in.heard.push_back({uint64_t(key),party,int(e.value),at,0,party==viewer,uint32_t(e.number),e.category,e.name});
         else if(kind=="finishask"&&e.value>0){ss::Ask a;a.mission=uint64_t(key);a.party=party;a.nonce=e.value;for(double x:e.data)a.units.push_back(int(x));a.at=at;a.name=by->name;in.asks.push_back(a);}
@@ -161,7 +161,7 @@ Reply World::storyStateRead(const std::string& token,const std::string& signer,i
             ++c.total;const bool voted=e.value==cutscene::Voted||e.value==cutscene::Decided;
             if(voted){c.voters.push_back(party);}
             if(e.value==cutscene::Decided)c.decided=true;
-            if(!owner_.empty()&&by->key==owner_)c.hostIn=true;
+            if(isHostLocked(by->key))c.hostIn=true;
             if(party==viewer){c.mineIn=true;c.mineVoted=voted;}
         }
     }

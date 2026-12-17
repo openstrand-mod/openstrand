@@ -611,9 +611,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #ifndef MUTANT_TITLEFLOW_DATA
         if(!orderflags::titleValid(key,value,data))return refuse(400,"titleflow","a bounded session key, phase 0..5 and valid [nonce, difficulty, save_type, save_index] are needed");
 #endif
-        const bool leader=!owner_.empty()&&me->key==owner_;
+        const bool leader=isHostLocked(me->key);
 #ifndef MUTANT_TITLEFLOW_LEADER
-        if(!owner_.empty()&&orderflags::titleLeaderPhase(value)&&!leader)return refuse(403,"titleflow-leader","only the server host may start or gate the group from the title screen");
+        if(hasHostLocked()&&orderflags::titleLeaderPhase(value)&&!leader)return refuse(403,"titleflow-leader","only the server host may start or gate the group from the title screen");
 #endif
 #ifndef MUTANT_TITLEFLOW_PARTY
         party=supplyParty(me->id);
@@ -779,10 +779,10 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
             if(value!=orderflags::TitleIdle&&int64_t(data[0])<int64_t(found->second.data[0]))return refuse(409,"titleflow-stale","an older title flow nonce was ignored");
 #endif
             // Idempotent heartbeat / repeat of identical state: refresh expiry without bumping stamp.
-            if(found->second.value==value&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);out.set("leader",!owner_.empty()&&me->key==owner_);return ok(out);}
+            if(found->second.value==value&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);out.set("leader",isHostLocked(me->key));return ok(out);}
         }else if(found!=events_.end()&&found->second.by!=me->id){return refuse(409,"titleflow-party","this title flow entry belongs to another player");}
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
-        Value out=Value::object();out.set("format",1);out.set("leader",!owner_.empty()&&me->key==owner_);return ok(out);
+        Value out=Value::object();out.set("format",1);out.set("leader",isHostLocked(me->key));return ok(out);
     }
     if(kind=="orderclaim"||kind=="orderhide"||kind=="setting"||kind=="subtitle"){
         const size_t most=kind=="orderclaim"?orderflags::ClaimPerPlayer:kind=="orderhide"?orderflags::HidePerPlayer:kind=="setting"?orderflags::SettingPerPlayer:orderflags::SubtitlePerPlayer;
@@ -816,7 +816,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         const storyfacts::Row* row=storyfacts::find(key);
         storyfacts::Held held;
         if(found!=events_.end()){held.have=true;held.value=found->second.value;held.leader=!found->second.data.empty()&&found->second.data[0]==1;held.at=found->second.at;}
-        const bool leader=!owner_.empty()&&me->key==owner_;
+        const bool leader=isHostLocked(me->key);
         const auto verdict=storyfacts::merge(row,held,value,leader,now);
         if(verdict.bad)return refuse(400,"fact",verdict.why);
         Value out=Value::object();out.set("format",1);
@@ -1066,7 +1066,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             Value p=Value::array();for(size_t i=0;i<e.second.data.size();++i){
                 int64_t x=int64_t(e.second.data[i]);
 #ifndef MUTANT_CUTSCENE_HOST
-                if(i==1){const Player* by=playerById(e.second.by);if(by&&by->key==owner_&&!owner_.empty())x|=cutscene::FlagHost;}   // the server says who is the host
+                if(i==1){const Player* by=playerById(e.second.by);if(by&&isHostLocked(by->key))x|=cutscene::FlagHost;}   // the server says who is the host
 #endif
                 p.push(x);}
             v.set("data",p);}
@@ -1079,7 +1079,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             const Player* by=playerById(e.second.by);
             if(by)v.set("name",by->name);
 #ifndef MUTANT_TITLEFLOW_READ_LEADER
-            v.set("leader",by&&!owner_.empty()&&by->key==owner_);
+            v.set("leader",by&&isHostLocked(by->key));
 #else
             v.set("leader",true);
 #endif

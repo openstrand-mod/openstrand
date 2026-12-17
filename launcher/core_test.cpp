@@ -25,6 +25,8 @@ int main(int argc,char** argv) {
     std::set_terminate([]{try{if(auto e=std::current_exception())std::rethrow_exception(e);}catch(const std::exception& e){std::cerr<<"launcher oracle: "<<e.what()<<'\n';std::_Exit(1);}catch(...){}std::abort();});
     if((argc==5||argc==6)&&std::string(argv[1])=="--group") {   // for test_group.py: what the launcher gives the group's server and the games
         launcher::Session h;h.name="Host";h.port=unsigned(std::stoul(argv[2]));h.secret=uint32_t(std::stoul(argv[3]));h.group=launcher::Group::Host;h.playerId=77;if(argc==6)h.policy=argv[5];
+        // As the host's launcher: its key the owner's, and the Steam account that plays (the one in test_group.py's ticket).
+        h.ownerKey=std::string(64,'a');h.account=0x12345678;
         for(auto& a:launcher::worldArguments(h,argv[4]))std::cout<<"arg "<<a<<'\n';
         auto hc=mod::parseConfig(launcher::config(h));
         std::cout<<"relay "<<hc.relay<<"\nkey "<<hc.relayKey<<"\nsession "<<hc.session<<"\nhost "<<hc.onlineServer<<'\n';
@@ -34,6 +36,8 @@ int main(int argc,char** argv) {
         std::cout<<"join "<<mod::parseConfig(launcher::config(joiner)).onlineServer<<"\njoinaccount "<<launcher::strand::account(joiner,1234)<<'\n';
         auto epic=h;epic.epic=true;epic.playerId=79;   // an Epic host: no Steam account to sign in with
         std::cout<<"epichost "<<mod::parseConfig(launcher::config(epic)).onlineServer<<"\nepicaccount "<<launcher::strand::account(epic,0)<<'\n';
+        auto epicArgs=launcher::worldArguments(epic,argv[4]);   // the account the Epic host's server is told is his game
+        for(size_t i=0;i+1<epicArgs.size();++i)if(epicArgs[i]=="--host-account")std::cout<<"epichostaccount "<<epicArgs[i+1]<<'\n';
         return 0;
     }
     if(argc>=6&&std::string(argv[1]).rfind("--strand",0)==0) {   // for test_group.py: the launcher's side of the server's rules, on a real socket
@@ -252,6 +256,17 @@ int main(int argc,char** argv) {
          require_exit_msg(kjc.onlineServer=="http://192.168.1.20:49103/w305419896/t/abc123/auth/ds"&&kjc.relayKey=="tok9","a keyed joiner too");
          auto same=r.invite;same.route[0]={CI_LAN,{127,0,0,1}};auto kl=launcher::groupJoin(same,0,me);kl.signInTicket="abc123";
          require_exit_msg(mod::parseConfig(launcher::config(kl)).onlineServer=="http://127.0.0.1:49103/w305419896/t/abc123/auth/ds","on the host's PC the ticket names the host, not a name in the address");}
+        // A server without keys (the Friends preset) knows the host's game by the account it signs in as, never by the owner
+        // key: the host's launcher names that account to its server (--host-account), so his game leads the group there.
+        {auto steam=h;steam.account=0x12345678;steam.ownerKey=std::string(64,'c');auto sa=launcher::worldArguments(steam,"D");
+         require_exit_msg(sa.size()==a.size()+4&&sa[sa.size()-4]=="--owner"&&sa[sa.size()-2]=="--host-account"&&sa.back()=="76561198265685624"
+                          &&sa.back()==launcher::strand::account(steam,steam.account),"a Steam host names his game to his server by his Steam id");
+         auto epic=steam;epic.epic=true;epic.account=0;epic.playerId=91;auto ea=launcher::worldArguments(epic,"D");
+         require_exit_msg(ea.back()=="p91"&&ea[ea.size()-2]=="--host-account"&&ea.back()==launcher::strand::account(epic,0),"an Epic host names his game by the name in its address");
+         auto unknown=h;unknown.account=0;require_exit_msg(launcher::worldArguments(unknown,"D")==a&&launcher::keylessAccount(unknown).empty(),"no Steam account known: no host account");
+         auto local=r.invite;local.route[0]={CI_LAN,{127,0,0,1}};auto lj=launcher::groupJoin(local,0,me);lj.account=0x12345678;
+         require_exit_msg(launcher::keylessAccount(lj)=="p77"&&launcher::keylessAccount(launcher::groupJoin(r.invite,1,me)).empty(),"a joiner on the host's PC is his name; one on another PC with no Steam account known is nobody");
+         launcher::Session alone;alone.account=0x12345678;require_exit_msg(launcher::keylessAccount(alone).empty(),"a solo game has no server account");}
     }
     {   // This install's key: made once, kept, the same on every start; a damaged file is an error and stays as it was.
         namespace wid=world::identity;auto file=root/"player.key";std::error_code ec;fs::remove(file,ec);

@@ -181,6 +181,21 @@ Plan planJoin(const Rules& r,pt::Start own,bool hasOwn,const pt::Summary& mine,c
     if(p.act==Plan::Take&&p.decision.report)p.note="The host's save replaces your own, which was further ahead. Your own save is kept in the history.";
     return p;
 }
+JoinerStory joinerStory(const Rules& r,const std::optional<pt::Playthrough>& active,const std::string& serverId) {
+    JoinerStory out;
+    if(!active||serverId.empty())return out;
+#ifndef MUTANT_PLAYFLOW_JOINER_SERVER
+    out.group=active->kind==pt::Kind::Shared&&active->serverId==serverId;
+#else
+    out.group=active->kind==pt::Kind::Shared;
+#endif
+#ifndef MUTANT_PLAYFLOW_JOINER_MINE
+    out.shared=out.group&&effectiveStart(r,active->start)!=pt::Start::Mine;
+#else
+    out.shared=out.group;
+#endif
+    return out;
+}
 std::string askText(const Plan& p,const std::string& mineName,int64_t offset) {
     std::string out=p.decision.reason+"\n\n";
     out+="Your own save"+(mineName.empty()?std::string():" ("+mineName+")")+":\n"+saveLines(p.decision.mine,offset)+"\n\n";
