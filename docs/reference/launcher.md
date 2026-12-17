@@ -61,13 +61,16 @@ server) and every game connects to that server alone.
   `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
   2. Starts `openstrand-server.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json
-     --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`, where `P` is the host port + 100
+     --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY [--host-account ACCOUNT]`, where
+     `ACCOUNT` is the account the host's game signs in as on a server without player keys (its Steam id, or `pN` for an
+     Epic copy; left out when the launcher cannot tell it) and `P` is the host port + 100
      (`49100` by default; TCP and UDP). `--policy` sets rules for a new world only; existing worlds retain their saved
      policy (the owner changes it with `openstrand-server policy` while the server is stopped). An already-running server stays
      running and the duplicate start exits. The server exits after 6 hours idle. Windows Firewall must allow
      `openstrand-server.exe` on `P` TCP and UDP (the launcher does not check or modify server firewall rules).
   3. On a keyed server (`identity=keys`), waits up to 10 s for the server to answer and requests a sign-in ticket and
-     relay token before writing `mod.json`.
+     relay token before writing `mod.json`. With shared story, sends the host's newest save to the server before the
+     game starts, so that a player joining for the first time takes it.
   4. Writes `mod.json` and launches the game through Steam.
 - **Joiner:** pastes a `DSG-...` group invite (code, join URL or `openstrand://` link; clipboard is offered
   automatically):
@@ -201,7 +204,10 @@ Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success
   skipping the TCP probe), plus `--strand-builds yes|no|ask`, `--strand-old yes|no`, `--strand-policy FILE|-` (emits
   JSON: `fetched` in `ok|old|wrong-key|unreachable|bad`, `start`, `message`, `account`, `keyed`, `choices`, `policy`).
   With `--prepare-only`, `--group-join` still fetches tickets/tokens on keyed servers, while `--group-host` fetches
-  them only if its server is already running.
+  them only if its server is already running. `--group-host --prepare-only --dev-host-server` starts the group's server
+  as for a game (a test then starts the games itself) and, with shared story, sends the host's save to it first. A
+  headless `--group-join` makes the same story join as the window's (the host's save into a new shared playthrough the
+  first time, then the player's own) before it writes `mod.json`.
 
 ### Group play limits
 
