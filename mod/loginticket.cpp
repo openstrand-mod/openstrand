@@ -58,10 +58,15 @@ void hook(uint64_t cb,const void* answer){
 bool install(discovery::Sampler& s,std::string& why){
     if(in)return true;
     image=s.base;
-    static const codepins::Table pins={{"Steam login ask",game::SteamLogin::Ask,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20}},
-                                       {"Steam login: ticket state 2",0x34715d4,{0xc6,0x46,0x38,0x02}},
-                                       {"Steam login: ticket handle",0x347161a,{0x89,0x86,0x64,0x07,0x00,0x00}},
-                                       {"Steam login: ticket ready state 3",0x3471534,{0xc6,0x43,0x38,0x03}}};
+    // Steam only, by design. The Epic and Xbox app copies have no Steam sign-in: the Xbox build (docs/design/xbox.md)
+    // has no steam_api64 import and no Steam ticket code, its DSNetLoginManager signs in without a Steam ticket, so
+    // these places have no counterpart there and the runtime never installs this guard on a mapped build
+    // ("LOGIN Steam ticket guard off: the <build> copy signs in without a Steam ticket"). {"xbox",{}}: absent in that
+    // build by design (codepins.h), never read there.
+    static const codepins::Table pins={{"Steam login ask",game::SteamLogin::Ask,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20},{{"xbox",{}}}},
+                                       {"Steam login: ticket state 2",0x34715d4,{0xc6,0x46,0x38,0x02},{{"xbox",{}}}},
+                                       {"Steam login: ticket handle",0x347161a,{0x89,0x86,0x64,0x07,0x00,0x00},{{"xbox",{}}}},
+                                       {"Steam login: ticket ready state 3",0x3471534,{0xc6,0x43,0x38,0x03},{{"xbox",{}}}}};
     static codepins::Once checked;
     why=checked.verify(s,pins);if(!why.empty())return false;
     uint64_t run=0,ask=0;

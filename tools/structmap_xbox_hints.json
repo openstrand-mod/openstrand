@@ -115,6 +115,41 @@
    "pinned": "0x33a5b50",
    "build": "0x3975f10",
    "why": "mission handler run: Steam callers 0x33a5c20->0x3976bd0 (map) and 0x33a5e70->0x39768c0 (map) call/jump it at the same place (after the record lookup and state==4 test); body: lazily makes entry+0x10 via 0x33a3d10/0x3975e40 (map pair), reads entry+0x18/+0x1c var slots, [entry+0x10]+0x30, clears +0x10 unless byte +0x20; prologue push rbx; sub rsp,0x40|0x50 + cookie (0x4f61030->0x48d7000)"
+  },
+  {
+   "pinned": "0x346f690",
+   "build": "0x3a65310",
+   "why": "online: login request (task, force): DSNetLoginManager (0x3a65300 returns the name); same body (movzx edi,dl; [0x7c141e0]<->[0x54a4d90] state 0/6 test; +0x38==7, +0x309, +0x318, +0x320, +0x309=1, +0x30c=0); called by the OnLogin handler 0x37caeb0 (Steam 0x322f830, same +0x39/+0x3a/+0x28 tests, same 0x221cb252 cue, +0x4d0=1) and the retry 0x3a999d0 (Steam 0x349d860, +0x1c/+0x1d) through the same static pointer to the task slot. The map's medium pair 0x346f380->0x3a65310 is the other Steam variant (its +0x30c=0 and 0x7c192f0 test preamble are not in 0x3a65310)."
+  },
+  {
+   "pinned": "0x19da0e0",
+   "build": "0x1a2d810",
+   "why": "online: gateway body read (mode 2 only on Xbox: in rdx, out r8, al = ok; base64 decode 0x195f980 = pair of 0x19151d0; key schedule 0x1a2e6b0 reads the same 32-byte key the Steam body's lea 0x4593388 names, Xbox 0x48df6f8, the only copy)"
+  },
+  {
+   "pinned": "0x19da6a0",
+   "build": "0x1a2d2a0",
+   "why": "online: gateway body write (mode 2 only: in rdx, out r8; the other caller of the key schedule 0x1a2e6b0; nonce from the LCG 0x19660d/0x3c6ef35f, base64 encode 0x195f810 = pair of 0x1915470, the result assigned into [r8]); its caller 0x1a2b060"
+  },
+  {
+   "pinned": "0x3055f40",
+   "build": "0x356ce70",
+   "why": "help show DSUINodeGraphBindings_sShowCommonTelop: Xbox registrar 0x356a930 binds the name string 'DSUINodeGraphBindings_sShowCommonTelop' (via 0x356f6a0) to jmp thunk 0x35721b0 -> 0x356ce70, as Steam registrar 0x3014830 binds thunk 0x3055050 -> 0x3055f40; same args (ecx pivot, xmm1 x, xmm2 y, r9 text, 5th text2 -> entry+0x28, 6th seconds -> entry+0x30), same telop array (UI owner 0x355af80 [pair 0x30125a0] +0xa0, +0x38 count, +0x40 array, stride 0x140, +0x130), calls telop add 0x35af140 (pair 0x30293f0)"
+  },
+  {
+   "pinned": "0x2e4eeb0",
+   "build": "0x2fabf50",
+   "why": "likes receive DSLikeCommand_sReceiveLike: Xbox registrar 0x2fac230 binds the name string to jmp thunk 0x2fac6d0 -> 0x2fabf50 (Steam entry 0x2e4d770 jumps to 0x2e4eeb0); same args (amount ecx, person rdx, reason r8w); person path: lookup [0x54a4b78] (= map 0x7bfd948) then 0x30862d0 (pair 0x2f40a80) with 7; no-person path: 0x2f7fbe0 (pair 0x2e138e0), which reads the likes state 0x54a3e68 (= map 0x7bf83b0) itself"
+  },
+  {
+   "pinned": "0x273bb10",
+   "build": "0x27cee80",
+   "why": "voice play (body, index): the export DSPlayerEntity_sExportedPlayAkukanVoice (Xbox 0x27ca440) jumps to it as on Steam; same body: +0x790 lock, +0x58 resource, +0x118 count, +0x120 containers, the 'JNT_C_B_008_Head' joint string, MsgDSStartTalk vtable 0x440bdc8 (RTTI)"
+  },
+  {
+   "pinned": "0x22d3fe0",
+   "build": "0x233d840",
+   "why": "DSTalkComponent::PlaySentence: slot 13 (+0x68) of vtbl<DSTalkComponent> 0x440e400 (RTTI; Steam 0x3cf65e0 slot 13 = 0x22d3fe0); same (this, sentence rdx null-checked, r8d, r9 +0x20 float), this+0x48, this+0x58 send (0x233db50), this+0x70 = int, returns al = 1 / 0 in both"
   }
  ],
  "sites": [
@@ -267,6 +302,24 @@
    "build": "0x45dc380",
    "size": 144,
    "why": "control-mode-1 timer vtable (18 slots): built by the same factory when resource+0x40 == 1, 0xa0 bytes, with +0x90=0x7f7fffff, +0x94=0x7fffffff, +0x98=1 as Steam ctor 0x33306b0; slot5 0x3919820 = vmovsd [rcx+0x38],xmm1; ret; slots 1-4 stub_ret in both"
+  },
+  {
+   "pinned": "0x4dfa130",
+   "build": "0x4b7fcf0",
+   "size": 8,
+   "why": "online: the sign-in address slot: the only pointer to 'https://prod-pc-15.wws-gs2.com/auth/ds' (Steam 0x4dfa108 / Xbox 0x4b7fc98, same engine string header in front); the aligner's 0x30-byte string run ran past the string into the slot at the wrong place"
+  },
+  {
+   "pinned": "0x3e53850",
+   "build": "0x4583b38",
+   "size": 48,
+   "why": "InfoLogHUD vtable (notice.h HudVtable): the final vtable stored by the InfoLogHUD ctor, Steam 0x307e520 / Xbox 0x35e4000 (both reference the string 'InfoLogHUD'); slots 0 dtor (references the vtable), 2 stub_ret 0x1932830, 3 0x357df20, 4 0x357df90, 5 0x1932b80 match Steam's slots by their pairs"
+  },
+  {
+   "pinned": "0x3cf65e0",
+   "build": "0x440e400",
+   "size": 128,
+   "why": "vtbl<DSTalkComponent> (soundsync RvaTalkVtable): RTTI pair; the map covers only 0x20 bytes, and soundsync reads slot 13 (+0x68, PlaySentence 0x22d3fe0 -> 0x233d840); 16 slots"
   }
  ]
 }

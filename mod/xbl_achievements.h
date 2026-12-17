@@ -43,8 +43,9 @@ constexpr uint64_t Callback=0x26a38e0;      // the completion routine
 constexpr uint64_t WaitCmp1=0x26a3696,WaitCmp2=0x26a36ab;   // the wait's two reads of the flag
 constexpr int32_t HeldResult=int32_t(0x80004004);   // E_ABORT: a call that failed at once
 using FnUpdate=int32_t(*)(void* context,uint64_t xuid,uint32_t titleId,const char* scid,const char* achievementId,uint32_t percent,void* async);
-// The bytes checked before the patch (-1: a displacement, its target checked on its own).
-struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;};
+// The bytes checked before the patch (-1: a displacement, its target checked on its own). The Xbox build's own places
+// and bytes, not codepins pins of the pinned build (no Steam counterpart: the Steam copy's worker calls Steam stats).
+struct Pin {uint64_t rva;const char* name;std::vector<int16_t> bytes;};
 const std::vector<Pin>& pins();
 // The address a `c6 05 rel32 imm8` (mov byte [rip+d],imm8), `80 3d rel32 imm8` (cmp byte [rip+d],imm8) or
 // `48 8d 05 rel32` (lea rax,[rip+d]) at `at` reaches; 0 when unreadable.

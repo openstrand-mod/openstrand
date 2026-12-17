@@ -46,6 +46,10 @@ private:
 uint8_t setting(size_t rows);
 unsigned rowOf(size_t rows,uint8_t type);
 Api nativeApi(discovery::Sampler&);
+// The menu resource (DSUIMenuResource) members: CommonDialogueMenuPage and Fact_CommonDialogue_Opened. The Xbox app's build
+// has 16 more bytes in its MenuResource base (two members of its own), so every member after it sits 0x10 later there
+// (RTTI of both builds; its own simple dialogue call 0x366d640 reads [res+0x228] and [res+0x3d8]).
+constexpr uint64_t DlgUp=0x20,DlgRecord=0x30,DlgAnswer=0x88,PageDialog=0x218,FactOpened=0x3c8,XboxPageDialog=0x228,XboxFactOpened=0x3d8;
 // How open() puts a filled record on the screen: the direct branch of the game's own show call (0x30f3540) without its
 // pause. That call opens the page with PauseGame 1 (0x300d700's fourth argument), so a menu of the mod's froze this
 // player's world while the others' went on (live 2026-12-07: time scale 0 while the P page was up). The same steps as
@@ -58,7 +62,7 @@ struct Game {
     std::function<void(uint64_t,uint64_t,uint64_t,uint8_t)> openPage;     // 0x300d700(hub, dialogue, page, pauseGame)
     std::function<uint64_t()> factContext;                                // 0x1b0a700
     std::function<void(uint64_t,uint8_t,uint64_t)> setFact;               // 0x2992f30(the dialogue-opened fact, 1, context)
+    uint64_t pageDialog=PageDialog,factOpened=FactOpened;                 // the menu resource's members (above): the running build's
 };
-constexpr uint64_t DlgUp=0x20,DlgRecord=0x30,DlgAnswer=0x88,PageDialog=0x218,FactOpened=0x3c8;
 void show(const Game&,uint64_t hub,uint64_t dialogue,const void* record);
 }
