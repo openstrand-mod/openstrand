@@ -158,4 +158,6 @@ refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 
 2026-12-17: the launcher finds the Xbox copy and starts it through the Xbox app; the proxy reads the package path as
 the install folder and admits the package's own modules; the mod can name a build by its code. The build itself is
-not supported: see The build. Live checks are in [verification/tools.md](../verification/tools.md#xbox-app-copy).
+not supported: see The build. Seen live: the proxy beside the Xbox `ds.exe` with a valid ticket stands down and the
+plain game reaches its title screen, its saves untouched. Not yet seen live: the package aliases and module rules in a
+running game (they act once a map exists), group play, Xbox Live and achievements. Live checks are in [verification/tools.md](../verification/tools.md#xbox-app-copy).
