@@ -124,11 +124,18 @@ try:
     report['world_players'] = len(world.get('players', [])); check('two_players_in_the_world', report['world_players'] == 2)
     ds(0, 'shot', f'epic-{tag}-steam')
     shot = EV / f'{tag}-epic-{tag}-epic.png'
-    r = subprocess.run([*kitenv.WINPY, win(TOOLS / 'shot.py'), str(epic_pid), win(shot), '2'], capture_output=True, text=True, timeout=60,
-                       env=dict(os.environ, SHOT_PRINTWINDOW='1', WSLENV='SHOT_PRINTWINDOW'))
-    report['epic_shot'] = shot.name if shot.exists() else r.stderr[-200:]
+    try:   # a game that stopped answering does not answer PrintWindow either: recorded, and alive_both below decides
+        r = subprocess.run([*kitenv.WINPY, win(TOOLS / 'shot.py'), str(epic_pid), win(shot), '2'], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, SHOT_PRINTWINDOW='1', WSLENV='SHOT_PRINTWINDOW'))
+        report['epic_shot'] = shot.name if shot.exists() else r.stderr[-200:]
+    except subprocess.TimeoutExpired:
+        report['epic_shot'] = 'no picture in 60 s (the window did not answer)'
     report['notable_epic'] = [l for l in epic_log().splitlines() if re.search(r'GAME build|guard|has no place|refused|unavailable|failed|FAILED|exception', l)][-12:]
     check('alive_both', ds(0, 'alive') == 'True' and epic_pid in epic_pids())
+    # The Epic copy's crash recorder (its crash log in the data folder): a hang or a crash counts, not only a gone process.
+    logs = sorted(glob.glob(str(DATA / f'redirect-data/crash-{epic_pid}-*.log')), key=os.path.getmtime)
+    report['faults_epic'] = __import__('crashlog').records(logs[-1]) if logs else None
+    check('no_fault_records_epic', report['faults_epic'] == 0)
 except SystemExit as e:
     ok = False
     if str(e): report['stopped'] = str(e)
