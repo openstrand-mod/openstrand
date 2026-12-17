@@ -1214,5 +1214,149 @@ class Scenario(unittest.TestCase):
         self.assertEqual(result['newgame_paired_first_run_skip_s0']['kind'], 'first_run_page_unpinned')
 
 
+# TITLEFLOW_LAUNCHER=1: the launchers' own group (keylessgroup.Pair is replaced by FakePair; its answer is scripted).
+HOST_ACCOUNT = '76561198000000001'
+SERVER_ID = 'abc123def'
+
+
+def launcher_group():
+    command = ('"C:\\coop\\launcher-test\\openstrand-server.exe" "--port" "49100" "--bind" "0.0.0.0" "--prefix" "w123456" '
+               '"--data" "world.json" "--idle-exit" "21600" "--policy" "friends" "--relay-port" "49100" "--relay-key" "w123456" '
+               '"--default-name" "Porter" "--owner" "' + 'a' * 64 + '" "--host-account" "' + HOST_ACCOUNT + '"')
+    return {'port': 49100, 'key': 'w123456', 'session': 123456, 'host_exit': 0, 'join_exit': 0,
+            'server': {'running': 1, 'pid': 42, 'command': command},
+            'join_report': {'start': True, 'account': 'p555', 'policy': {'server': SERVER_ID, 'preset': 'friends'}},
+            'configs': {0: {'online_server': 'http://127.0.0.1:49100/w123456/auth/ds', 'player_id': 777, 'story_shared': True},
+                        1: {'online_server': 'http://127.0.0.1:49100/w123456/k/p555/auth/ds', 'player_id': 555, 'story_shared': True}},
+            'configs_changed': {0: True, 1: True},
+            'joiner_before': {'active': 'own1', 'playthroughs': [{'id': 'own1', 'kind': 'own', 'server_id': ''}]},
+            'joiner_after': {'active': 'sh1', 'playthroughs': [{'id': 'own1', 'kind': 'own', 'server_id': ''},
+                                                               {'id': 'sh1', 'kind': 'shared', 'server_id': SERVER_ID}]}}
+
+
+class FakePair:
+    group, players_, stopped, restored, made = None, [], True, True, []
+
+    def __init__(self, live, mod, lab, run, session):
+        FakePair.made.append(session)
+
+    def start(self, switches, baseline=('ep3-28h',)):
+        import copy
+        FakePair.switches = dict(switches)
+        return copy.deepcopy(FakePair.group)
+
+    def players(self):
+        return list(FakePair.players_)
+
+    def stop(self):
+        return FakePair.stopped
+
+    def restore(self):
+        return FakePair.restored
+
+
+LAUNCHER_ENV = {'TITLEFLOW_LAUNCHER': '1'}
+LAUNCHER_CHECKS = ['host_launcher_ran', 'launcher_started_one_server', 'server_default_rules', 'server_owner_key',
+                   'server_host_account_steam', 'join_launcher_ran', 'host_signs_in_as_steam', 'joiner_signs_in_by_name',
+                   'joiner_account_reported', 'joiner_first_time', 'joiner_plays_the_groups_story', 'server_without_keys',
+                   'server_knows_host_game_as_host_account', 'server_knows_joiner_by_name', 'launcher_server_stopped',
+                   'launcher_state_restored'] + AUTO_CHECKS
+
+
+class LauncherGroup(unittest.TestCase):
+    """The default scenario on the group the launchers make: a keyless server whose host the launcher names by the
+    Steam account (the host leads), and a first-time joiner who plays the group's story (story_shared)."""
+
+    def run_launcher(self, *, change=None, players=None, identity='none', failing=None, **world):
+        import keylessgroup
+        from unittest import mock
+        group = launcher_group()
+        if change:
+            change(group)
+        FakePair.group, FakePair.made = group, []
+        FakePair.players_ = [(HOST_ACCOUNT, 'Porter'), ('p555', 'Porter')] if players is None else players
+        w = titleflow_world(**world)
+        w.http_rules.insert(0, ('GET', __import__('re').compile(r'/coop/policy'), lambda w, body, token: {
+            'preset': 'friends', 'settings': [{'key': 'story_save', 'value': 'on'}, {'key': 'cargo', 'value': 'on'},
+                                              {'key': 'identity', 'value': identity}]}))
+        with mock.patch.object(keylessgroup, 'Pair', FakePair), \
+                mock.patch.object(keylessgroup, 'wait_players', lambda pair, count, seconds=60: pair.players()):
+            report, code = run_smoke('titleflow', w, env=LAUNCHER_ENV)
+        if failing is None:
+            self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
+            for name in LAUNCHER_CHECKS:
+                self.assertIs(report.get(name), True, name)
+        else:
+            self.assertEqual(code, 1, (failing, report.get('error')))
+            self.assertIs(report.get(failing), False, (failing, report))
+        return report, w
+
+    def test_the_launchers_group_passes_and_adds_only_the_test_switches(self):
+        report, w = self.run_launcher()
+        self.assertEqual(FakePair.switches, {'auto_continue': False, 'auto_load': '', 'skip_logos': True, 'virtual_pad': True,
+                                             'puppet_probe': True})
+        self.assertEqual(report['host_account'], HOST_ACCOUNT)
+        self.assertEqual(len(FakePair.made), 1)
+        self.assertEqual((w.ui(0), w.ui(1)), (WORLD, WORLD))
+        self.assertFalse([c for c in w.calls if c[0] == 'setup'], 'the kit server is not used')
+
+    def test_the_plan_names_the_launcher_mode(self):
+        plan = json.loads(subprocess.run([sys.executable, str(KIT / 'titleflow_smoke.py'), 't1', '--plan'], capture_output=True,
+                                         text=True, env=dict(os.environ, TITLEFLOW_LAUNCHER='1')).stdout or '{}')
+        self.assertEqual(plan.get('scenario', {}).get('mode'), 'launcher', plan)
+
+    def test_without_a_host_account_nobody_leads(self):
+        # The bug of v0.4.2: the launcher named its server's owner by its key only; under identity none nobody led.
+        def drop(g):
+            g['server']['command'] = g['server']['command'].replace('"--host-account" "' + HOST_ACCOUNT + '"', '')
+        self.run_launcher(change=drop, failing='server_host_account_steam')
+        self.run_launcher(leader=False, owner_seen=False, failing='host_is_leader')
+
+    def test_a_first_time_joiner_without_shared_story_fails(self):
+        def plain(g):
+            del g['configs'][1]['story_shared']
+        self.run_launcher(change=plain, failing='default_config_s1')
+        def own(g):
+            g['joiner_after']['active'] = 'own1'
+        self.run_launcher(change=own, failing='joiner_plays_the_groups_story')
+        def returning(g):
+            g['joiner_before']['playthroughs'].append({'id': 'old', 'kind': 'shared', 'server_id': SERVER_ID})
+        self.run_launcher(change=returning, failing='joiner_first_time')
+
+    def test_the_server_must_be_the_default_one(self):
+        self.run_launcher(identity='keys', failing='server_without_keys')
+        def policy_set(g):
+            g['server']['command'] += ' "--policy-set" "identity=keys"'
+        self.run_launcher(change=policy_set, failing='server_default_rules')
+        def two(g):
+            g['server']['running'] = 2
+        self.run_launcher(change=two, failing='launcher_started_one_server')
+
+    def test_sign_ins_and_launcher_runs_are_judged(self):
+        self.run_launcher(players=[('p777', 'Porter'), ('p555', 'Porter')], failing='server_knows_host_game_as_host_account')
+        def keyed(g):
+            g['configs'][0]['online_server'] = 'http://127.0.0.1:49100/w123456/k/p777/auth/ds'
+        self.run_launcher(change=keyed, failing='host_signs_in_as_steam')
+        def host_failed(g):
+            g['host_exit'] = 3
+        self.run_launcher(change=host_failed, failing='host_launcher_ran')
+        def join_failed(g):
+            g['join_report']['start'] = False
+        self.run_launcher(change=join_failed, failing='join_launcher_ran')
+
+    def test_the_ending_stops_the_server_and_restores_the_launchers(self):
+        try:
+            FakePair.stopped = False
+            self.run_launcher(failing='launcher_server_stopped')
+            FakePair.stopped, FakePair.restored = True, False
+            self.run_launcher(failing='launcher_state_restored')
+        finally:
+            FakePair.stopped = FakePair.restored = True
+
+    def test_launcher_mode_runs_the_default_scenario_only(self):
+        report, code = run_smoke('titleflow', titleflow_world(), env=dict(LAUNCHER_ENV, TITLEFLOW_NEWGAME_TOGETHER='1'))
+        self.assertEqual(code, 1)
+
+
 if __name__ == '__main__':
     unittest.main()
