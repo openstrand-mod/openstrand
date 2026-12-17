@@ -149,7 +149,9 @@ While no map exists the Xbox copy must stay the plain game, never a game that en
 
 The live probe of 2026-12-17 (unit xb2) ended the Xbox game a second after its start: the proxy read the release
 config for its log size before anything else and the parser's exception (the probe's own config lacked `session`)
-escaped `install_redirect`, which ends a process without a word. That read now keeps the default size; the config is
+escaped `install_redirect`, which ends a process without a word. The Xbox app then shows "The game has crashed.
+Error code: (0x7d)": 0x7d is 125, the exit code the proxy ends a game with, so that dialog after a start with the
+proxy points at the proxy's log. That read now keeps the default size; the config is
 refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 
 ## Where it stands

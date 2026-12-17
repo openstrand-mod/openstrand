@@ -215,6 +215,8 @@ except SystemExit as e:
     if str(e): report['stopped'] = str(e)
 finally:
     if xbox_pid: ps(f'Stop-Process -Id {xbox_pid} -ErrorAction SilentlyContinue'); report['stop_xbox'] = bool(until(lambda: xbox_pid not in xbox_pids(), 30))
+    if t_start:   # the Xbox app's "The game has crashed" dialog for a start of ours stays open until closed
+        report['crash_dialogs_closed'] = ps("Get-Process GamingServicesUI -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge [DateTime]::Parse('%s') -and $_.MainWindowTitle -like '*DEATH STRANDING*' } | ForEach-Object { [void]$_.CloseMainWindow(); $_.Id }" % t_start).split()
     if t_start:   # the package's launch helper the shell started for us (it outlives a game that ended early)
         report['helpers_stopped'] = ps("Get-Process GameLaunchHelper -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\%s_*' -and $_.StartTime -ge [DateTime]::Parse('%s') } | ForEach-Object { Stop-Process -Id $_.Id; $_.Id }" % (FAMILY.split('_')[0], t_start)).split()
     if 0 in started: report['stop_s0'] = ds(0, 'stop')[-100:]
