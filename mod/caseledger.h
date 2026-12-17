@@ -129,9 +129,9 @@ struct Config {
     // twice as long (two games sending it to two posts: one is refused).
     uint64_t homeAfterMs=240000; double homeRange=240, homeClear=40;
     // A MULE that gathers a ground case runs in every game whose porter is near enough to have it running (a far game may not know
-    // the near game's claim): the game whose porter is nearest the case reports the theft at once, any other only when the server
-    // still says `ground` this long after its own MULE took it (live mf1: the far game's MULE took its copy first, 205 m away, and
-    // the crate vanished in front of the near porter).
+    // the near game's claim): only the game whose porter is nearest the case reports the theft, at once when it runs the MULE, else
+    // when the server still says `ground` this long after its own MULE took it (a camp that changed hands). A farther game never
+    // does (live mf1, mf4: the far game's MULE took its copy, 205 m away, and the crate vanished in front of the near porter).
     uint64_t theftWaitMs=120000;
     uint64_t homeRetryMs=60000;     // a refused home (another game took it there, or the server found this game too far) is asked again this late
     uint64_t intoPostWaitMs=5000;   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)

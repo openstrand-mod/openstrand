@@ -170,11 +170,11 @@ keep-out; stolen ledger cases use the ledger whenever it is enabled.
 
 A stolen case has `where: mule`, `holder: <locator UUID>`, and no local carrier id on the server. The MULE's authority
 reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as the porter holding it.
-A case gathered from `ground` is reported this way by the game that runs the MULE when its porter is the nearest to the case; a
-MULE runs in every game whose porter is near enough (a far game may not know the near game's claim), so any other game whose MULE
-took its copy reports it only when the server still says `ground` 2 minutes later (`Config::theftWaitMs`; live mf1: the far game's
-MULE took its copy first and the crate vanished in front of the near porter). That covers a camp that changed hands after the theft
-(the new runner's MULE never had it). The server takes it from a porter within 500 m of the case (`MuleGatherRange`: a game shows
+A case gathered from `ground` is reported this way only by the game whose porter is the nearest to the case: at once when it runs
+the MULE, else when the server still says `ground` 2 minutes later (`Config::theftWaitMs`: a camp that changed hands after the
+theft; the new runner's MULE never had it). A MULE runs in every game whose porter is near enough (a far game may not know the near
+game's claim), so a farther game whose own copy of the MULE took its copy never reports it (live mf1, mf4: it did, and the crate
+vanished in front of the near porter); its record stays on its MULE until the nearer game says where the case is. The server takes it from a porter within 500 m of the case (`MuleGatherRange`: a game shows
 ground cases within 400 m of its porter; live mcs1 the porter stood 155 m off and the old 150 m rule refused the theft, as it did
 about half the time at the smoke's standoff). A case on the porter's own back is reported at once.
 The case's position follows the MULE. The server remembers the reporting account as custodian so it can report a distant

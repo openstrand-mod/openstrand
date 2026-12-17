@@ -831,9 +831,11 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         // there): not taken, so this record goes below, and the copy at the post follows.
         // Taken from the ground or from this porter's back, it is this game's own MULE AI that has it (a puppet never gathers): this game
         // reports it whichever game runs that MULE now (the camp may have changed hands since; the new runner's MULE never had it).
-        // Taken from the ground, the game whose porter is nearest the case says so at once; a farther game's MULE (it runs there too)
-        // waits for that report (Config::theftWaitMs), then reports its own: the camp may have changed hands since the theft, and the
-        // new runner's MULE never had it.
+        // Taken from the ground, only the game whose porter is nearest the case says so: at once when it runs the MULE, else when the
+        // server still says `ground` Config::theftWaitMs later (the camp may have changed hands since the theft, and the new runner's
+        // MULE never had it). A farther game's MULE runs its own copy of the camp (it may not know the nearer game's claim) and never
+        // reports a theft the nearer game's world did not see (live mf1, mf4: the far game's MULE took its copy, the crate vanished in
+        // front of the near porter); its record stays on its MULE until the nearer game says where the case is.
         bool nearest=true;
 #ifndef MUTANT_CASELEDGER_THEFT_FAR_FIRST
         if(c.where=="ground"&&porterKnown_)for(auto& o:others_)if(dist(o,c.at)<dist(porter_,c.at))nearest=false;
@@ -843,7 +845,7 @@ void Core::convergeLocal(uint64_t slot,Local& l){
 #else
         const bool late=false;
 #endif
-        const bool reporter=mine||(l.muleAuthority&&nearest)||late;
+        const bool reporter=mine||(nearest&&(l.muleAuthority||late));
         if(taken&&reporter&&!l.mule.empty()&&now_>=en.retryAt){
             Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;
             en.opTag=send(q,Pending{});return;}

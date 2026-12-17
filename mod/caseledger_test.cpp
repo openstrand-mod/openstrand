@@ -1285,9 +1285,9 @@ static void muleCargo(){
 // may have changed hands since the theft: the new runner's MULE never had it), and no copy is deleted on the way.
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".1";
-    // The game that runs the MULE, its porter the nearest to the case, says so at once; a game that does not run it (the camp changed
-    // hands since), or whose porter is farther from the case than another's (the far game's MULE runs there too: live mf1), only when
-    // the server still says `ground` 120 s after its MULE took it.
+    // The game that runs the MULE, its porter the nearest to the case, says so at once; one that does not run it (the camp changed
+    // hands since) only when the server still says `ground` 120 s after its MULE took it; one whose porter is farther from the case
+    // than another's (the far game's MULE runs there too: live mf1, mf4) never.
     for(int k=0;k<3;++k){
         const bool authority=k!=1,farther=k==2;
         Game g("ann");boot(g);auto slot=ground(g,id,5);
@@ -1302,7 +1302,8 @@ static void muleGround(){
             continue;}
         CHECK(!put);
         auto early=g.collect(118000,1000);CHECK(!find(early,Op::Put)&&g.rec(slot)&&g.core.caseOf(slot)==id);
-        auto later=g.collect(3000,1000);const Request* p=find(later,Op::Put);
+        auto later=g.collect(farther?600000:3000,1000);const Request* p=find(later,Op::Put);
+        if(farther){CHECK(!p&&!has(g.tick(),Action::Delete)&&g.rec(slot)&&g.core.caseOf(slot)==id);continue;}   // never: its world alone saw it
         CHECK(p&&p->id==id&&p->where=="mule"&&p->carrier==uuid&&p->fromWhere=="ground");
     }
     // Its MULE drops it where the server refuses the landing (far): the record stays while the landing is asked again (live mf2).
