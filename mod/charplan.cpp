@@ -28,7 +28,7 @@ std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Playe
 #else
     const characters::Rule rule;   // the mutant: every offered character is allowed whatever the server says
 #endif
-    std::map<uint64_t,uint8_t> shownId;
+    std::map<uint64_t,uint8_t> shownId;std::map<uint64_t,double> away;
     std::vector<characterrules::Candidate> candidates;
     for(const Player& p:players){
         uint8_t id=characters::SamId;
@@ -46,7 +46,7 @@ std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Playe
         characterrules::Candidate c;c.player=p.id;c.id=id;
         auto at=lastAt_.find(p.id);
         c.distance=f.here&&at!=lastAt_.end()?dist(*f.here,at->second.position):0;
-        candidates.push_back(c);shownId[p.id]=id;
+        candidates.push_back(c);shownId[p.id]=id;away[p.id]=c.distance;
     }
     characterrules::Settings s=settings_;
 #ifdef MUTANT_CHARACTERS_BUDGET_OFF
@@ -64,6 +64,12 @@ std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Playe
         if(at==lastAt_.end())continue;   // never seen: nothing to place yet
         charbody::Want w;w.player=p.id;w.shown=p.goal.has_value();w.at=at->second;
         if(take.count(p.id))w.id=shownId[p.id];
+#ifndef MUTANT_CHARPLAN_LIMIT_UNSAID
+        else if(auto a=away.find(p.id);a!=away.end()){   // a pick the budget left as Sam: say which limit (charbody's log)
+            if(s.metres>0&&a->second>s.metres){w.limit=charbody::Want::Limit::Distance;w.metres=a->second;w.edge=s.metres;}
+            else w.limit=charbody::Want::Limit::Budget;
+        }
+#endif
         out.push_back(w);
     }
     return out;

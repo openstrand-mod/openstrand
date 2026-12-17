@@ -91,6 +91,11 @@ struct Want {
     uint8_t id=characters::SamId;   // the character this player is drawn as; Sam (or an unknown id): no body
     bool shown=true;                // false: the player is hidden (stale, a private room, a cutscene): the body is hidden too
     puppet::Transform at;           // where the player stands
+    // Why a player who picked a character is wanted as Sam here (charplan.h's budget): too far (beyond character_metres,
+    // `metres` away, `edge` the limit) or past character_bodies / character_kinds. None: the player's own choice.
+    enum class Limit:uint8_t {None,Distance,Budget};
+    Limit limit=Limit::None;
+    double metres=0,edge=0;
 };
 struct Context {
     uint64_t now=0;

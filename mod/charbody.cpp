@@ -124,8 +124,15 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
         auto w=by.find(it->first);
         const bool keep=w!=by.end()&&w->second->id==it->second.id&&w->second->id!=characters::SamId&&characters::findById(w->second->id);
         if(!keep){
-            const char* why=w==by.end()?(c.event?"a cutscene or other event is on":"the player is gone"):w->second->id==characters::SamId?"the player is Sam again":"the player picked another character";
-            remove(it->first,it->second,why);it=slots_.erase(it);
+            std::string why=w==by.end()?(c.event?"a cutscene or other event is on":"the player is gone"):w->second->id==characters::SamId?"the player is Sam again":"the player picked another character";
+            // Sam only because of this game's budget, not the player's choice: say which limit.
+            if(w!=by.end()&&w->second->id==characters::SamId){
+                if(w->second->limit==Want::Limit::Distance)
+                    why="the player is "+std::to_string(long(std::lround(w->second->metres)))+" m away, beyond character_metres ("+std::to_string(long(std::lround(w->second->edge)))+" m); drawn as Sam until nearer";
+                else if(w->second->limit==Want::Limit::Budget)
+                    why="other players are nearer (character_bodies / character_kinds); drawn as Sam until a place is free";
+            }
+            remove(it->first,it->second,why.c_str());it=slots_.erase(it);
         }else ++it;
     }
     // The bodies that exist.
