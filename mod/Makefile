@@ -2142,7 +2142,7 @@ test: achievements-test
 # The Epic copy's achievements guard (eos_achievements.h): the same rule on the two EOS imports, found by name in the
 # import table, patched through the patch table in a fake process, every call through the patched slots.
 EOSACH_SRC = eos_achievements_test.cpp eos_achievements.cpp achievements.cpp $(CODEPATCH_LIB)
-EOSACH_MUTANTS = EOSACH_ANY_DLL EOSACH_STATS_UNHOOKED EOSACH_PASS_ALWAYS EOSACH_BLOCK_FORWARDS
+EOSACH_MUTANTS = EOSACH_ANY_DLL EOSACH_STATS_UNHOOKED EOSACH_PASS_ALWAYS EOSACH_BLOCK_FORWARDS EOSACH_BLOCK_AT_ONCE
 build/eosach-test: $(EOSACH_SRC) eos_achievements.h achievements.h codepatch.h codepatch_fake.h hotload.h | build
 	$(CXX) $(FLAGS) $(EOSACH_SRC) -o $@
 .PHONY: eosach-test
