@@ -3,7 +3,8 @@
 // again for the same image (a new image is checked again); the offline proof finds duplicates and misplaced pins.
 // Hand-made checks on a mapped build: a moved rel32 in the bytes passes (also one the pin cuts short), and the
 // relative-target variant decodes a rel32 where the instruction is in that build (never as the pinned RVA plus the
-// build's displacement).
+// build's displacement). A pin with another build's own bytes (Pin::builds) is compared with those, as they are, where
+// the map has that build's name; never on the pinned build.
 #include "codepins.h"
 #include <array>
 #include <cstdio>
@@ -92,6 +93,24 @@ int main(){
         CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,pm[0]}).empty());
         CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,uint8_t(pm[0]^1),pm[1]})=="load head (0x2040) differs from the pinned build");
         CHECK(differs(m,"load head",0x2040,std::vector<int16_t>{0x48,0x8b,0x05,pm[0],uint8_t(pm[1]^1)})=="load head (0x2040) differs from the pinned build");
+        // another compile's own bytes (Pin::builds): chosen by the map's name, at the map's place, compared as they are
+        {
+            const Pin own{"own",0x2010,{0x48,0x83,0xec,0x28,0x90},{{"other",{0x90}},{"fake",{0xe8,-1,-1,-1,-1}}}};
+            CHECK(differs(m,own).empty());
+            CHECK(differs(m,Pin{"own",0x2010,{0x48,0x83,0xec,0x28,0x90}})=="own (0x2010) differs from the pinned build");
+            CHECK(differs(m,Pin{"own",0x2010,{0xe8},{{"other",{0x90}}}}).empty());          // another build's bytes: not these
+            CHECK(differs(m,Pin{"own",0x2010,{0x90},{{"other",{0xe8}}}})=="own (0x2010) differs from the pinned build");
+            CHECK(differs(m,Pin{"own",0x2010,{0xe8},{{"fake",{0xe9,-1}}}})=="own (0x2010) differs from this build's own bytes (fake)");
+            // the build's own bytes are taken as they are: no moved displacement is accepted in them
+            CHECK(differs(m,Pin{"own",0x2010,{0xe8},{{"fake",{0xe8,uint8_t(bc[0]^1),bc[1],bc[2],bc[3]}}}})=="own (0x2010) differs from this build's own bytes (fake)");
+            CHECK(differs(m,Pin{"own",0x2010,{0xe8},{{"fake",{0xe8,bc[0],bc[1],bc[2],bc[3]}}}}).empty());
+            CHECK(differs(m,Pin{"gap",0x2f00,{0xcc},{{"fake",{0xcc}}}})=="gap (0x2f00) has no place in this game build (fake)");
+            // check(): the section bound counts the build's own length
+            m.sections={{base+0x2000,0x1000,true}};
+            CHECK(check(m,{own}).empty());
+            CHECK(check(m,{Pin{"long",0x2010,{0xe8},{{"fake",std::vector<int16_t>(0xfc0,-1)}}}})=="long (0x2010) is not in the game's code");
+            m.sections.clear();
+        }
         // the pinned build (no map): the same calls are the plain sum and the plain compare
         std::vector<uint8_t> flat(0x4000,0xcc);
         const auto pc=le(rel(0x2015,0x3020));std::copy_n(std::array<uint8_t,5>{{0xe8,pc[0],pc[1],pc[2],pc[3]}}.begin(),5,flat.begin()+0x2010);
@@ -100,6 +119,9 @@ int main(){
         CHECK(reaches(p,"call",0x2010,1,5,0x3020).empty()&&target(p,0x2010,1,5)==0x3020);
         CHECK(differs(p,"call",0x2010,std::vector<int16_t>{0xe8,pc[0],pc[1],pc[2],pc[3]}).empty());
         CHECK(!differs(p,"thunk",0x2030,thunk,sizeof thunk).empty());
+        // the pinned build has no map name: a pin's other-build bytes never apply to it
+        CHECK(differs(p,Pin{"own",0x2010,{0xe8,pc[0],pc[1],pc[2],pc[3]},{{"fake",{0x90}}}}).empty());
+        CHECK(!differs(p,Pin{"own",0x2010,{0x90},{{"fake",{0xe8}}}}).empty());
     }
     if(failures){std::fprintf(stderr,"codepins: %u failures\n",failures);return 1;}
     std::puts("codepins test passed");return 0;

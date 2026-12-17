@@ -1287,6 +1287,33 @@ def seed_from_buildmap(pinned, pinned_db, build, build_db):
     return [(p, v[1]) for p, v in b.pairs.items()]
 
 
+def hand_sites(path):
+    """The hints file's single places read by hand ({"sites": [{pinned, build, size, why}]}): an instruction the aligner
+    leaves out (its shape changed), or data no reference pairs. [(pinned, build, size, why)]."""
+    if not path:
+        return []
+    return [(hx(s['pinned']), hx(s['build']), int(s.get('size', 1)), s['why']) for s in json.load(open(path)).get('sites', [])]
+
+
+def with_hand_sites(runs, sites):
+    """The runs with each hand site added, and the bytes of every other run that overlap one on either side cut out
+    (the rest of that run kept): what was read by hand wins over the aligner."""
+    out = []
+    for p, b, n in runs:
+        cut = []                                   # [lo, hi) offsets of this run another site claims
+        for sp, sb, sn, _ in sites:
+            for start, s0 in ((p, sp), (b, sb)):
+                lo, hi = max(0, s0 - start), min(n, s0 + sn - start)
+                if lo < hi:
+                    cut.append((lo, hi))
+        at = 0
+        for lo, hi in sorted(cut) + [(n, n)]:
+            if lo > at:
+                out.append([p + at, b + at, lo - at])
+            at = max(at, hi)
+    return out + [[sp, sb, sn] for sp, sb, sn, _ in sites]
+
+
 def port(a, say):
     """Place every code pin and address literal of mod/ through a match, write the build's map header and the report."""
     import os
@@ -1296,17 +1323,31 @@ def port(a, say):
     P, B = Code(a.pinned_db), Code(a.build_db)
     ip, ib = Image(a.pinned), Image(a.build)
     pl = Placer(a.pinned, a.build, ip.imagebase, ib.imagebase, P, B, f, d)
-    pins, literals, unresolved = buildmap.mod_sources(ip.sizeimage)
+    own = {}
+    pins, literals, unresolved = buildmap.mod_sources(ip.sizeimage, own)
+    sites = hand_sites(a.hints)
     conf = {int(k, 16): v['confidence'] for k, v in m['functions'].items()}
     rows = []
     for fname, name, rva, want in pins:
         r = pl.site(rva, len(want))
         r.update(file=fname, name=name, rva=rva, n=len(want), confidence=conf.get(r.get('func')))
+        for sp, sb, sn, why in sites:
+            if sp <= rva < sp + sn:
+                r.update(site=sb + (rva - sp), hand=why)
+                if r['verdict'] in ('unplaced', 'differs'):
+                    r['verdict'] = 'hand'
         if 'site' in r:
             got = ib.raw(r['site'], len(want)) or b''
             r['same_bytes'] = all(w < 0 or w == g for w, g in zip(want, got))
+            mine = own.get((fname, name, rva), {}).get(a.name)
+            if mine is not None:
+                got = ib.raw(r['site'], len(mine)) or b''
+                r['own_bytes'] = len(got) == len(mine) and all(w < 0 or w == g for w, g in zip(mine, got))
+                if r['own_bytes'] and r['verdict'] in ('partial', 'differs', 'hand', 'entry', 'regs'):
+                    r['verdict'] = 'own'
         rows.append(r)
     runs, focus = header_runs(pl, f, d, literals, pins, ip, ib)
+    runs = with_hand_sites(runs, sites)
     runs, dropped = disjoint(runs)
     say('%d runs (%d dropped on the build side), %d functions aligned by instruction' % (len(runs), dropped, len(focus)))
     sigs = []
@@ -1383,6 +1424,7 @@ def main(argv=None):
         p.add_argument('--%s' % side, required=True)
         p.add_argument('--%s-db' % side, required=True)
     p.add_argument('--map', required=True, help="the match's JSON")
+    p.add_argument('--hints', help="the hand pairs' JSON: its 'sites' (single places read by hand) become runs")
     p.add_argument('--name', default='xbox')
     p.add_argument('--title')
     p.add_argument('--package')

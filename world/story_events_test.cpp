@@ -281,6 +281,25 @@ static void titleflows(){
     auto bobId=s.w.apiMe(aBob).get("player").string();CHECK(!bobId.empty());
     s.w.kick(bobId);
     for(auto& e:s.read(tc,"titleflow"))CHECK(e.get("name").string()!="bob");
+    // A server without keys (the Friends preset a host's launcher starts): the owner key's game never signs in there, so the
+    // launcher names the host's game by the account it signs in as (--host-account). That game leads; nobody else does.
+    {Server h;h.w.setOwner(aAnn);h.w.setHostAccount("76561198000000001");
+     auto th=h.token("76561198000000001"),tg=h.token("p78");
+     CHECK(h.raw("POST","/s3cret/coop/events",titleEv(1,of::TitleWaiting,0),{{"x-coop-token",th}}).body.find("\"leader\":true")!=std::string::npos);
+     CHECK(h.raw("POST","/s3cret/coop/events",titleEv(1,of::TitleWaiting,0),{{"x-coop-token",tg}}).body.find("\"leader\":false")!=std::string::npos);
+     CHECK(h.say(tg,titleEv(1,of::TitleAllowLoad,1,255,15,255))==403&&h.say(tg,titleEv(1,of::TitleGateLoad,1))==403);   // a guest never leads
+     CHECK(h.say(th,titleEv(1,of::TitleAllowLoad,1,255,15,255))==200);
+     bool hostLeads=false,guestLeads=false;
+     for(auto& e:h.read(tg,"titleflow")){if(e.get("name").string()=="76561198000000001")hostLeads=e.get("leader").boolean();if(e.get("name").string()=="p78")guestLeads=e.get("leader").boolean();}
+     CHECK(hostLeads&&!guestLeads);
+     // Without an owner key too (a server started by hand with --host-account): the host account alone leads.
+     Server n;n.w.setHostAccount("p77");auto tn=n.token("p77"),to=n.token("p78");
+     CHECK(n.say(to,titleEv(1,of::TitleGateLoad,1))==403&&n.say(tn,titleEv(1,of::TitleGateLoad,1))==200);
+     // Under keys the host account names nobody: a name is not proof, and the owner key's game is the host there.
+     h.w.setPolicy([]{Policy p=presetPolicy("friends");setPolicy(p,"identity=keys");return p;}());
+     {auto r=h.raw("POST","/s3cret/coop/events",titleEv(1,of::TitleGateLoad,2),{{"x-coop-token",th}});CHECK(r.status==403&&r.body.find("titleflow-leader")!=std::string::npos);}
+     // A key is never a host account (the owner key is --owner).
+     bool refused=false;try{h.w.setHostAccount(aBob);}catch(const std::exception&){refused=true;}CHECK(refused);}
     // Per-player cap (4 sessions) and flood limit (20 per 10 s).
     Server lim;auto la=lim.token("ann");
     for(int i=1;i<=4;++i)CHECK(lim.say(la,titleEv(i,of::TitleWaiting,0))==200);

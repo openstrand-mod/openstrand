@@ -556,6 +556,29 @@ void World::setOwner(const std::string& account){
     std::lock_guard<std::mutex> g(lock_);
     if(owner_!=account){owner_=account;dirty_=true;++changes_;note(account.empty()?"no owner key":"owner key "+account.substr(8,16));}
 }
+void World::setHostAccount(const std::string& account){
+    if(!account.empty()&&(account.size()>MaxKeyBytes||identity::accountIsKey(account)))bad("the host account is the account the host's game signs in as, not a key");
+    std::lock_guard<std::mutex> g(lock_);
+    host_=account;   // said by the server's start-up lines (main.cpp)
+}
+bool World::hasHostLocked() const {
+#ifndef MUTANT_HOST_ACCOUNT_IGNORED
+    if(!host_.empty()&&policy_.identity!="keys")return true;
+#endif
+    return !owner_.empty();
+}
+bool World::isHostLocked(const std::string& key) const {
+    if(key.empty())return false;
+    if(!owner_.empty()&&key==owner_)return true;
+#ifndef MUTANT_HOST_ACCOUNT_IGNORED
+#ifndef MUTANT_HOST_ACCOUNT_KEYS
+    if(policy_.identity=="keys")return false;   // under keys the owner key's game is the host; a name can be anybody's
+#endif
+    return !host_.empty()&&key==host_;
+#else
+    return false;
+#endif
+}
 Reply World::signInLocked(const std::string& key,const std::string& displayName,const std::string& gateway,const AccountSource& source){
     if(key.empty()||key.size()>MaxKeyBytes||displayName.size()>MaxNameBytes)return refuse(400,"bad-account","account key or name refused");
     auto found=players_.find(key);

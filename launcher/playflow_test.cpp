@@ -185,6 +185,13 @@ static void enacting() {
     auto shared=*s.get(s.active());CHECK(shared.kind==pt::Kind::Shared&&shared.serverId==server&&shared.start==pt::Start::HostFirst&&!shared.hostFingerprint.empty());
     CHECK(s.progress(shared.id).playSeconds==10*3600+5*60+9&&s.progress(first).playSeconds==28*3600+5*60+9);   // theirs is untouched in its own playthrough
     CHECK(shared.last.known&&shared.last.place=="Lake Knot City");
+    // ...and that game plays the group's shared story at once (the first time already, not only once the player has played it)
+    {auto story=pf::joinerStory(rules,s.get(s.active()),server);CHECK(story.group&&story.shared);
+     CHECK(!pf::joinerStory(rules,s.get(first),server).group);                                  // their own story is not the group's
+     CHECK(!pf::joinerStory(rules,s.get(s.active()),"otherserver99").group);                    // nor is another server's
+     auto mine=shared;mine.start=pt::Start::Mine;auto kept=pf::joinerStory(rules,mine,server);CHECK(kept.group&&!kept.shared);   // "your own always": not one shared story
+     CHECK(!pf::joinerStory({"on","mine"},shared,server).shared&&pf::joinerStory({"on","host_always"},mine,server).shared);   // the host's rule wins
+     CHECK(!pf::joinerStory(rules,std::nullopt,server).group&&!pf::joinerStory(rules,shared,"").group);}
     // 2. the second join: continue the own save, no download
     j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string&,std::string&){CHECK(false);return false;});
     CHECK(j.start&&s.active()==shared.id);

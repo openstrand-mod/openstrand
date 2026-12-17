@@ -28,7 +28,9 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
     # the way a friends server signs in, by the names and Steam ids the launcher writes for it.
     p=subprocess.Popen([world,*args,'--policy-set','identity=none'],stdout=subprocess.PIPE,text=True)
     try:
-        named=p.stdout.readline();check(named.startswith('server name Host'),'a server without a name is named after its host: '+named)
+        named=p.stdout.readline()
+        while named.startswith('owner key'):named=p.stdout.readline()   # the host's key is the owner's (said once, before the name)
+        check(named.startswith('server name Host'),'a server without a name is named after its host: '+named)
         first,second=p.stdout.readline(),p.stdout.readline()
         check('listening on 0.0.0.0:%d'%port in first and 'relay on 0.0.0.0:%d'%port in second,'server and relay listen on the port the launcher names: '+first+second)
         p.stdout.readline();check(p.stdout.readline().startswith('policy public:'),'a new world has the rules the host chose')
@@ -81,6 +83,43 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
         # Refused joins: a key the server does not know, nobody listening.
         j=strand('--strand','127.0.0.1',str(port),'w1',account,ini);check(j['fetched']==['2'] and j['start']==['0'],'a wrong key: not joined: %r'%j)
         j=strand('--strand','127.0.0.1',str(free_port()),key,account,ini);check(j['fetched']==['3'] and j['start']==['0'] and 'did not answer' in j['message'][0],'nobody listening: not joined: %r'%j)
+        c.close()
+    finally:
+        p.kill();p.wait()
+    # The DEFAULT group server (the Friends preset, no keys), started exactly as the host's launcher starts it: the owner key
+    # signs no game in there, so the launcher names the host's game by the account it signs in as (--host-account). That
+    # game leads the shared title screen (titleflow), the joiner's on the same PC does not, and the joiner is refused the
+    # host's phases. The Epic host is named by the name in its address.
+    lines=subprocess.run([helper,'--group',str(49000+slot),'305419896',os.path.join(d,'friends.json')],capture_output=True,text=True,check=True).stdout.splitlines()
+    args=[l[4:] for l in lines if l.startswith('arg ')];said=dict(l.split(' ',1) for l in lines if not l.startswith('arg '))
+    check(args[args.index('--policy')+1]=='friends' and '--policy-set' not in args,'the default group server: friends rules, nothing more')
+    check('--host-account' in args and args[args.index('--host-account')+1]=='76561198265685624','the host\'s game named by its Steam id: %r'%args)
+    check(said.get('epichostaccount')==said['epicaccount']=='p79','an Epic host\'s game named by the name it signs in under: %r'%said)
+    p=subprocess.Popen([world,*args],stdout=subprocess.PIPE,text=True)
+    try:
+        servertest.wait_ready(p)
+        c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+        def get(path,headers={}):
+            c.request('GET',path,headers=headers);r=c.getresponse();return r.status,json.loads(r.read() or b'{}')
+        def post(path,body,headers={}):
+            c.request('POST',path,body=json.dumps(body),headers=headers);r=c.getresponse();return r.status,json.loads(r.read() or b'{}')
+        status,policy=get('/%s/coop/policy'%said['key'])
+        check(status==200 and policy['preset']=='friends' and [x['value'] for x in policy['settings'] if x['key']=='identity']==['none'],'a server without keys: %r'%policy.get('preset'))
+        status,host=sign_in(said['host'],'Host');check(status==200 and host['user']['providerId']=='76561198265685624','the host\'s game signs in as his Steam account')
+        status,join=sign_in(said['join'],'Joiner');check(status==200 and join['user']['providerId']=='p78','the joiner on his PC under its own name')
+        tokens={}
+        for name,account in (('host','76561198265685624'),('join','p78')):
+            status,t=post('/%s/coop/notice-token'%said['key'],{'player':account});check(status==200 and t.get('token'),'a notice token for the %s\'s game'%name);tokens[name]=t['token']
+        def title(who,phase,nonce,slot=(255,1000)):   # (type, index); 255 and 1000: no save named
+            return post('/%s/coop/events'%said['key'],{'kind':'titleflow','key':1,'value':phase,'data':[nonce,255,slot[0],slot[1]]},{'X-Coop-Token':tokens[who]})
+        WAITING,GATE,ALLOW=1,4,5   # world/orderflags.h TitlePhase
+        status,said_host=title('host',WAITING,0);check(status==200 and said_host.get('leader') is True,'the host\'s game leads the title screen: %r'%said_host)
+        status,said_join=title('join',WAITING,0);check(status==200 and said_join.get('leader') is False,'the joiner\'s does not: %r'%said_join)
+        check(title('join',GATE,1)[0]==403 and title('join',ALLOW,1,(15,255))[0]==403,'the joiner cannot gate or release the group')
+        check(title('host',ALLOW,1,(15,255))[0]==200,'the host releases the group')
+        status,read=get('/%s/coop/events'%said['key'],{'X-Coop-Token':tokens['join']})
+        rows={e['name']:e for e in read.get('events',[]) if e.get('kind')=='titleflow'}
+        check(status==200 and rows.get('Host',{}).get('leader') is True and rows['Host']['value']==ALLOW and rows.get('Joiner',{}).get('leader') is False,'the joiner reads the host\'s release as the leader\'s: %r'%rows)
         c.close()
     finally:
         p.kill();p.wait()
