@@ -113,7 +113,7 @@ bool readCase(const json::Value& v,Case& c){
     c.yaw=v.get("yaw").real();c.area=v.get("area").integer();c.mission=uint64_t(v.get("mission").integer());
     c.until=v.get("until").integer();c.changed=v.get("changed").integer();
     c.unit=int(v.get("unit").integer(-1));c.flags=uint8_t(v.get("flags").integer());c.type=uint8_t(v.get("type").integer());
-    c.by=v.get("by").string();c.delivered=v.get("delivered").integer();
+    c.by=v.get("by").string();c.custodian=v.get("custodian").string();c.delivered=v.get("delivered").integer();
     if(c.unit<-1||c.unit>63)return false;
     return true;
 }
@@ -849,6 +849,12 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         if(taken&&reporter&&!l.mule.empty()&&now_>=en.retryAt){
             Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;
             en.opTag=send(q,Pending{});return;}
+#ifndef MUTANT_CASELEDGER_FOREIGN_CUSTODY_KEPT
+        // Another game reported the MULE (the server's custodian): only that game follows and lands it. This game's own copy of the
+        // MULE (an unclaimed MULE runs in every game near it) carries a copy of its own: it goes (live mci2: the far game's MULE had put
+        // its copy in the post while the near game's MULE held the case, a second crate for 4 minutes).
+        if(c.where=="mule"&&!c.custodian.empty()&&c.custodian!=me_){deleteLocal(slot,l);return;}
+#endif
         if(c.where=="mule"&&c.holder==l.mule&&l.muleAuthority){
             if(now_>=en.movedAt+cfg_.moveEveryMs&&dist(l.position,c.at)>cfg_.moveRange){Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;en.opTag=send(q,Pending{});en.movedAt=now_;}
             return;}
@@ -856,6 +862,11 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         if(taken)return;
         deleteLocal(slot,l);return;}
     if(c.where=="mule"){
+#ifndef MUTANT_CASELEDGER_FOREIGN_CUSTODY_KEPT
+        // Another game is the MULE's custodian: a copy this game's own MULE copy dropped, put in a post or loaded onto a truck is not the
+        // case (that game says where it lands); it goes. Taken off by this porter himself, it is the ordinary take below.
+        if(!c.custodian.empty()&&c.custodian!=me_&&!(l.where==OnPorter&&l.carrier==cargo::CarrierPlayer)){deleteLocal(slot,l);return;}
+#endif
 #ifndef MUTANT_CASELEDGER_MULE_TRUCK_VEHICLE
         // Loaded onto the MULEs' truck (rob_truck_baggage; live: a truck drove its round with it for 12 minutes): still the MULE's,
         // never the porter's vehicle; its MULE takes it home (home).
@@ -877,7 +888,8 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             // time: the game whose porter is nearest where the server has the MULE says where it lands; a farther one only when the
             // MULE has kept it as long as a home by another game waits (live mf3: the far game's MULE had put its copy in the post
             // 6 minutes before, and the moment the near game's MULE took the case the far game reported it delivered).
-            if(porterKnown_&&en.muleSince&&now_-en.muleSince<2*cfg_.homeAfterMs){
+            // The custodian itself lands it at once; the nearest rule is for a case nobody is the custodian of now.
+            if(porterKnown_&&en.muleSince&&now_-en.muleSince<2*cfg_.homeAfterMs&&c.custodian!=me_){
                 bool nearest=true;for(auto& o:others_)if(dist(o,c.at)<dist(porter_,c.at))nearest=false;
                 if(!nearest)return;}
 #endif
@@ -1086,23 +1098,38 @@ void Core::home(){
         if(now_-en.muleSince<cfg_.homeAfterMs)continue;
 #endif
         const Tick::MuleAt* m=nullptr;for(auto& x:mulesRun_)if(x.uuid==c.holder)m=&x;
-        if(!m)continue;   // another game runs it (or nobody here): that game takes it home
         // This game's record of it is on that MULE or on the MULEs' truck: its own MULE took it.
-        bool holds=false;
-        if(en.slot){auto l=locals_.find(en.slot);holds=l!=locals_.end()&&l->second.id==id&&!l->second.dead&&(l->second.where==OnMule||(l->second.where==OnVehicle&&l->second.muleTruck));}
+        bool holds=false;const Local* held=nullptr;
+        if(en.slot){auto l=locals_.find(en.slot);holds=l!=locals_.end()&&l->second.id==id&&!l->second.dead&&(l->second.where==OnMule||(l->second.where==OnVehicle&&l->second.muleTruck));if(holds)held=&l->second;}
+        const bool onTruck=held&&held->where==OnVehicle;
+#ifndef MUTANT_CASELEDGER_HOME_TRUCK_NEEDS_MULE
+        // On the truck in this game, the custodian's: the MULE may have got off, be down or out of this game's list (live mci3: it
+        // fought the porter 40 m off for 15 minutes); the truck still has it.
+        if(!m&&!(onTruck&&c.custodian==me_))continue;
+#else
+        if(!m)continue;
+#endif
 #ifndef MUTANT_CASELEDGER_HOME_HOLDER_NOT_FIRST
         // A MULE nobody claimed runs in every game near it, and the MULE as it runs in another game never had the case: a game that
         // holds it goes first, any other only after twice the time (live mcr2: both games sent it home, to two posts; one was refused).
-        if(!m->claimed&&!holds&&now_-en.muleSince<2*cfg_.homeAfterMs)continue;
+        if(m&&!m->claimed&&!holds&&now_-en.muleSince<2*cfg_.homeAfterMs)continue;
 #endif
-        bool clear=!porterKnown_||dist(porter_,m->at)>cfg_.homeClear;
+        // No porter where the case is: by the MULE that carries it (he may knock it down and take it back), or at the truck it lies on
+        // (he may take it off); a fight with the MULE away from its truck keeps nothing there (live mci3: the MULE fought the porter at
+        // his standoff, the truck stood parked 41 m from him, and the case never went home).
+#ifndef MUTANT_CASELEDGER_HOME_TRUCK_BY_MULE
+        const auto& where=onTruck?held->position:m->at;const double reach=onTruck?cfg_.truckClear:cfg_.homeClear;
+#else
+        const auto& where=m?m->at:held->position;const double reach=cfg_.homeClear;
+#endif
+        bool clear=!porterKnown_||dist(porter_,where)>reach;
 #ifndef MUTANT_CASELEDGER_HOME_IN_A_FIGHT
-        for(auto& o:others_)if(dist(o,m->at)<=cfg_.homeClear)clear=false;
+        for(auto& o:others_)if(dist(o,where)<=reach)clear=false;
 #endif
 #ifndef MUTANT_CASELEDGER_HOME_EVERY_RUNNER
         // Of the games that do not hold it, the one whose porter is nearest the MULE takes it home (the server may refuse the others
         // as too far).
-        if(!m->claimed&&!holds&&porterKnown_)for(auto& o:others_)if(dist(o,m->at)<dist(porter_,m->at))clear=false;
+        if(m&&!m->claimed&&!holds&&porterKnown_)for(auto& o:others_)if(dist(o,m->at)<dist(porter_,m->at))clear=false;
 #endif
         if(!clear)continue;
         // The post nearest where the server has the case (the MULE or its truck as last reported): the server takes a home within 250 m
@@ -1111,14 +1138,14 @@ void Core::home(){
 #ifndef MUTANT_CASELEDGER_HOME_FROM_MULE
         const auto& from=c.at;
 #else
-        const auto& from=m->at;
+        const auto& from=m?m->at:held->position;
 #endif
         for(auto& x:posts_){const double d=dist(x.at,from);if(d<=best){best=d;p=&x;}}
         if(!p){if(logTold_.insert("nohome"+id).second)out_.log.push_back("case "+id+": its MULE has kept it "+std::to_string((now_-en.muleSince)/1000)+" s but no MULE post stands within "+std::to_string(int(cfg_.homeRange))+" m of where it is here");continue;}
         Request q=base(Op::Put,en);q.where="post";q.carrier=p->carrier;q.at=p->at;q.area=area_;
         en.opTag=send(q,Pending{});en.retryAt=now_+5*cfg_.retryMs;en.homeAt=now_+cfg_.homeRetryMs;
         if(en.slot){auto l=locals_.find(en.slot);if(l!=locals_.end()&&l->second.id==id)l->second.homed=true;}
-        out_.log.push_back("case "+id+": its MULE kept it "+std::to_string((now_-en.muleSince)/1000)+" s; taken home to "+p->carrier+" ("+std::to_string(int(best))+" m from where the MULE has it"+(holds?", on this game's MULE":"")+")");}
+        out_.log.push_back("case "+id+": its MULE kept it "+std::to_string((now_-en.muleSince)/1000)+" s; taken home to "+p->carrier+" ("+std::to_string(int(best))+" m from where the MULE has it"+(onTruck?", on this game's MULE truck":holds?", on this game's MULE":"")+")");}
 #endif
 }
 

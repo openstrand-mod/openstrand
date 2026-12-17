@@ -29,6 +29,8 @@ static std::string feedOf(const std::vector<std::string>& cases,const std::strin
     return s+R"(],"removed":[)"+removed+"]}";
 }
 static std::string okOf(const std::string& c){return R"({"format":1,"case":)"+c+"}";}
+// A case as the server sends it with its custodian (mule, post: the account whose game reported the MULE).
+static std::string custody(const std::string& c,const std::string& who){return c.substr(0,c.size()-1)+R"(,"custodian":")"+who+R"("})";}
 static std::string existingOf(const std::string& c){return R"({"format":1,"existing":true,"case":)"+c+"}";}   // a make that found its case already there
 static std::string movedOf(const std::string& c){return R"({"format":1,"code":"moved","case":)"+c+"}";}
 static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
@@ -1482,6 +1484,19 @@ static void muleHome(){
     {Game g("ann");auto h=setup(g);auto r=g.rec(h);r->carrier=3;r->carrierId=0x20009;auto reqs=g.collect(5000);
      CHECK(!find(reqs,Op::Put)&&!find(reqs,Op::Take)&&g.rec(h));
      reqs=g.collect(240000,1000);const Request* q=homeOf(reqs);CHECK(q&&q->carrier=="post-561-19"&&g.logs.size()&&logged(g,"on this game's MULE")==1);}
+    // Live mci3: the MULE got off its truck and fought the porter at his standoff for 15 minutes while the truck stood parked 41 m from
+    // him with the case. The case is on the truck: no porter at the truck (15 m) is the rule, not one by the MULE; nor need the MULE
+    // still be in this game's list (it may be down or gone) when this game is the custodian whose record is on the truck.
+    auto onTruck=[&](Game& g,std::array<double,3> truck){boot(g);g.posts={{"post-561-19",{150,0,0}}};
+        auto h=g.add(Crate,0,2,truck[0],truck[1],truck[2]);auto r=g.rec(h);r->type=0;r->mule=uuid;r->muleAuthority=true;r->carrier=8;
+        g.core.feed(200,feedOf({custody(cj("ctruck","mule",uuid,truck[0],truck[1],truck[2],Crate),"ann")}),g.now);g.tick();
+        r=g.rec(h);if(!r)return h;r->carrier=3;r->carrierId=0x20009;g.tick();return h;};
+    {Game g("ann");g.porter={0,0,0};g.mules={{uuid,{-20,0,0}}};auto h=onTruck(g,{41,0,0});CHECK(g.rec(h)&&g.core.caseOf(h)=="ctruck");
+     auto reqs=g.collect(241000,1000);const Request* q=homeOf(reqs);CHECK(q&&q->carrier=="post-561-19"&&logged(g,"on this game's MULE truck")==1);}
+    {Game g("ann");g.porter={30,0,0};g.mules={{uuid,{300,0,0}}};onTruck(g,{41,0,0});CHECK(!homeOf(g.collect(300000,1000)));
+     g.porter={0,0,0};CHECK(homeOf(g.collect(2000,1000)));}
+    {Game g("ann");g.porter={0,0,0};onTruck(g,{41,0,0});CHECK(homeOf(g.collect(241000,1000)));}
+    {Game g("bob");g.porter={0,0,0};auto h=onTruck(g,{41,0,0});CHECK(!homeOf(g.collect(300000,1000))&&!g.rec(h));}   // ann's custody: bob's copy goes, hers to take home
     // He takes it off the MULE (or its truck) with the menu: it lies by him for a moment, then it is his.
     {Game g("ann");auto h=setup(g);g.set(h,2,100,0,0);g.porter={101,0,0};auto o=g.tick();const Request* put=find(o,Op::Put);
      CHECK(put&&put->where=="ground"&&put->at==std::array<double,3>{101,0,0}&&g.rec(h));}
@@ -1534,6 +1549,57 @@ static void ownTruckAfterMule(){
     // Onto his own truck.
     r=g.rec(h);r->carrier=3;r->carrierId=0x2000b;reqs=g.collect(3000);put=find(reqs,Op::Put);
     CHECK(put&&put->where=="vehicle"&&put->carrier==std::to_string(0x2000b));
+}
+// Live mci2, with the server: an unclaimed MULE runs in both games. Bob's (far) copy of the MULE took his copy of the crate while it lay
+// on the ground (kept: his world alone saw it); then ann's MULE took the case and her game reported it, so the server names her the
+// custodian. Bob's copy goes at once, wherever his MULE copy has it (on it, or put in its post), and he reports nothing; when ann's game
+// takes it home he has the copy at the post.
+static void muleCustody(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    for(bool landed:{true,false}){
+        world::cases::Store server;Game a("ann"),b("bob");a.porter={150,0,0};b.porter={-200,0,0};boot(a);boot(b);
+        a.others={b.porter};b.others={a.porter};
+        std::map<std::string,std::array<double,3>> at{{"ann",a.porter},{"bob",b.porter}};
+        auto lookup=[&](const std::string& who,const std::string&,const std::string&){auto p=at[who];return world::cases::Place{p[0],p[1],p[2],0,226,int64_t(a.now/1000),true};};
+        std::vector<std::string> refused;
+        auto pump=[&](Game& g,unsigned dt=100){auto o=g.tick(dt);for(auto& q:o.requests){auto ans=server.say(g.me,json::parse(body(q)),int64_t(g.now/1000),lookup,0,1);
+            if(ans.status!=200)refused.push_back(g.me+" "+opName(q.op)+" "+q.where);g.core.reply(q.tag,ans.status,ans.body.dump(),g.now);}return o;};
+        auto feed=[&](Game& g){g.core.feed(200,server.read(g.me,0,226,g.porter[0],g.porter[2],3000,int64_t(g.now/1000),lookup,0).dump(),g.now);};
+        auto made=server.say("ann",json::parse(R"({"op":"make","ref":1,"hash":77,"item":0,"life":[1,0.5],"where":"ground","x":5,"y":0,"z":0,"area":226})"),int64_t(a.now/1000),lookup,0,1);
+        CHECK(made.status==200);const std::string id=made.body.get("case").get("id").string();
+        feed(a);feed(b);for(int k=0;k<3;++k){pump(a);pump(b);}
+        auto* ra=a.hashed(Crate,1);auto* rb=b.hashed(Crate,1);CHECK(ra&&rb);if(!ra||!rb)return;
+        const uint64_t x=ra->slot,y=rb->slot;CHECK(a.core.caseOf(x)==id&&b.core.caseOf(y)==id);
+        // Bob's MULE copy takes his copy (and, landed, puts it in its post): nothing is reported, the server keeps it on the ground.
+        auto r=b.rec(y);r->state=2u<<8;r->carrier=8;r->mule=uuid;r->muleAuthority=true;r->position={20,0,0};
+        for(int k=0;k<30;++k){auto o=pump(b);CHECK(!find(o,Op::Put)&&!has(o,Action::Delete));}
+        if(landed){r=b.rec(y);r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;r->position={140,0,0};
+            for(int k=0;k<30;++k){auto o=pump(b);CHECK(!find(o,Op::Put)&&!has(o,Action::Delete));}}
+        CHECK(server.find(id)->where=="ground"&&b.rec(y));
+        // Ann's MULE takes the case: her game reports it and is its custodian.
+        r=a.rec(x);r->state=2u<<8;r->carrier=8;r->mule=uuid;r->muleAuthority=true;r->position={20,0,0};
+        for(int k=0;k<5;++k)pump(a);
+        auto c=server.find(id);CHECK(c&&c->where=="mule"&&c->holder==uuid&&c->custodian=="ann");
+        // Bob's game hears it: his copy goes, and he reports nothing (no move of his MULE copy, no landing).
+        feed(b);std::vector<Request> rq;for(int k=0;k<20;++k){auto o=pump(b);for(auto& q:o.requests)rq.push_back(q);}
+        CHECK(!b.rec(y)&&b.count(Crate)==0&&!find(rq,Op::Put)&&refused.empty());
+        for(int k=0;k<100;++k){auto o=pump(b);CHECK(!has(o,Action::Create)&&!find(o,Op::Put));}
+        CHECK(b.count(Crate)==0&&a.rec(x)&&a.core.caseOf(x)==id);
+        // Four minutes on ann's game takes it home; bob has the copy at the post.
+        a.mules={{uuid,{20,0,0}}};a.posts={{"post-4242-19",{140,0,0}}};
+        for(int k=0;k<260&&server.find(id)->where!="post";++k)pump(a,1000);
+        c=server.find(id);CHECK(c&&c->where=="post"&&c->carrier=="post-4242-19");
+        feed(b);std::vector<Action> acts;for(int k=0;k<5;++k){auto o=pump(b);for(auto& q:o.actions)acts.push_back(q);}
+        auto mk=act(acts,Action::Create);CHECK(mk&&mk->post=="post-4242-19"&&b.count(Crate)==1&&refused.empty());
+    }
+    // The custodian itself lands it at once, even with another porter nearer the MULE's place (the nearest rule is for a case nobody
+    // is the custodian of now).
+    {Game g("ann");boot(g);g.porter={200,0,0};g.others={{150,0,0}};
+     g.core.feed(200,feedOf({custody(cj("cmine","mule",uuid,0,0,0),"ann")}),g.now);g.tick();
+     auto h=g.add(Crate,0,2,0,0,0);auto r=g.rec(h);r->type=0;r->mule=uuid;r->muleAuthority=true;r->carrier=8;
+     CHECK(!find(g.collect(3000),Op::Put)&&g.core.caseOf(h)=="cmine");
+     r=g.rec(h);if(r){r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPrivate;r->position={20,0,0};}
+     auto rq=g.collect(2000);bool landed=false;for(auto& q:rq)landed=landed||(q.op==Op::Put&&q.where=="post");CHECK(landed);}
 }
 // A refusal is logged whole, with what was asked and where the porter stood (live mcs1: the line was cut 160 characters in).
 static void answerLines(){
@@ -1650,7 +1716,7 @@ static void joinerAsk(){
     // The question never blocks the rest of the ledger: a case of the feed is still made while it stands.
     {JoinerLab L("ask");L.pump();L.pump();L.g.core.feed(200,feedOf({cj("c5","ground","",30,0,0,9)}),L.g.now);auto o=L.g.tick();CHECK(asked(L)&&act(o.actions,Action::Create)&&act(o.actions,Action::Create)->id=="c5");}
 }
-int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();answerLines();storagePlaces();makeRefs();
+int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();
