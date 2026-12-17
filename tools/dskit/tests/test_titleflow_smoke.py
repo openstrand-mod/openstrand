@@ -1220,7 +1220,7 @@ SERVER_ID = 'abc123def'
 
 
 def launcher_group():
-    command = ('"C:\\coop\\launcher-test\\openstrand-server.exe" "--port" "49100" "--bind" "0.0.0.0" "--prefix" "w123456" '
+    command = ('"C:\\Games\\launcher-test\\openstrand-server.exe" "--port" "49100" "--bind" "0.0.0.0" "--prefix" "w123456" '
                '"--data" "world.json" "--idle-exit" "21600" "--policy" "friends" "--relay-port" "49100" "--relay-key" "w123456" '
                '"--default-name" "Porter" "--owner" "' + 'a' * 64 + '" "--host-account" "' + HOST_ACCOUNT + '"')
     return {'port': 49100, 'key': 'w123456', 'session': 123456, 'host_exit': 0, 'join_exit': 0,
