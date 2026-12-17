@@ -46,6 +46,22 @@ void detours(){
     bytes[site+3]^=1;bytes.erase(site+5);CHECK(!detour::install(g2,mem,arena,base,s,1,entry,why)&&why.find("unreadable")!=std::string::npos);
     bytes[site+5]=0x57;
     CHECK(detour::install(g2,mem,arena,base,s,1,entry,why));
+    // A mapped build with its own first bytes (detour.h BuildExpect): checked and stolen with those, at the mapped place.
+    {
+        static const image::Run runs[]={{0x100,0x900,0x40}};
+        static const image::Map other{"xbox","",runs,1};
+        const std::vector<uint8_t> own={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x90};   // 14: whole instructions
+        detour::Spec bs{"built",0x100,Jump::Ind14,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0x01,0x90,0x90},{{"xbox",own}}};
+        CHECK(detour::forBuild(bs,&other).expect==own&&detour::forBuild(bs,nullptr).expect==bs.expect);
+        static const image::Map epic{"epic","",runs,1};CHECK(detour::forBuild(bs,&epic).expect==bs.expect);   // another build: the pinned bytes
+        const image::Base mb(base,&other);const uint64_t at=base+0x900;
+        std::map<uint64_t,uint8_t> b2;for(size_t i=0;i<own.size();++i)b2[at+i]=own[i];b2[at+own.size()]=0xc3;
+        MapMemory m2(b2);hotload::PatchTable t2;Group g3("t3",m2,t2);Arena a2(m2,base);uint64_t e2=0;
+        CHECK(detour::install(g3,m2,a2,mb,bs,0x7ff000005678,e2,why)&&e2&&m2.pool.size()==1&&std::equal(own.begin(),own.end(),m2.pool[0].begin()));
+        uint64_t back2=0;std::memcpy(&back2,m2.pool[0].data()+own.size()+6,8);CHECK(back2==at+own.size());
+        CHECK(g3.restore()&&b2[at]==0x48&&b2[at+13]==0x90);
+        Group g4("t4",m2,t2);bs.builds.clear();CHECK(!detour::install(g4,m2,a2,mb,bs,1,e2,why)&&why.find("differs")!=std::string::npos);   // the pinned bytes are not the build's
+    }
 }
 void rules(){
     using namespace hostiledmg;
