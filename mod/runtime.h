@@ -1936,7 +1936,7 @@ struct Runtime final {
     // Steam achievements and stats (achievements.h, docs/reference/features/achievements.md): they reach Steam as in the unmodded game,
     // and are held back only while a test tool is in use and for the session after a spawn, a lab command or god mode. Config
     // `achievement_guard` (on by default). achCommands counts the lab lines taken, achPlaced the groups the spawn paths accepted.
-    mod::achievements::Guard achGuard;std::unique_ptr<mod::achievements::Hook> achHook;std::unique_ptr<mod::eosach::Hook> achEos;mod::achievements::Inputs achSeen;bool achSteamOnly=false;   // told once: another store's copy has no Steam stats to guard
+    mod::achievements::Guard achGuard;std::unique_ptr<mod::achievements::Hook> achHook;std::unique_ptr<mod::eosach::Hook> achEos;std::unique_ptr<mod::xblach::Hook> achXbl;mod::achievements::Inputs achSeen;bool achSteamOnly=false;   // told once: another store's copy has no Steam stats to guard
     uint64_t achCommands=0,achPlaced=0,achStatusAt=0;
     void tickAchievements(uint64_t now);
     std::string achievementsJson() const;
