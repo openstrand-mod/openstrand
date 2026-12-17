@@ -130,8 +130,9 @@ An untouched MULE carries the same item in every game: the game that runs the MU
 (`MULECARGO fix report`), and the other games replace their own roll with it once per round (`MULECARGO fix replaced`).
 Ambiguous knock-out drops stay per game.
 
-A MULE that steals a ledger case carries it without a second copy in other games. The game whose MULE took it reports
-it (wherever its porter stands, up to 500 m from the case), and then where it lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
+A MULE that steals a ledger case carries it without a second copy in other games. The game that runs the MULE reports
+it when its porter is the nearest to the case; another game whose MULE took its own copy reports it only if nobody has after 2
+minutes (up to 500 m from the case). Then it reports where it lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
 stolen shared cases. Engineering details and the census are in
 [the world cargo design](../../design/world-cargo.md#mule-round-implementation).
 

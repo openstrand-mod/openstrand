@@ -1285,14 +1285,25 @@ static void muleCargo(){
 // may have changed hands since the theft: the new runner's MULE never had it), and no copy is deleted on the way.
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".1";
-    for(bool authority:{false,true}){
+    // The game that runs the MULE, its porter the nearest to the case, says so at once; a game that does not run it (the camp changed
+    // hands since), or whose porter is farther from the case than another's (the far game's MULE runs there too: live mf1), only when
+    // the server still says `ground` 120 s after its MULE took it.
+    for(int k=0;k<3;++k){
+        const bool authority=k!=1,farther=k==2;
         Game g("ann");boot(g);auto slot=ground(g,id,5);
         CHECK(g.core.caseOf(slot)==id);
+        if(farther){g.porter={200,0,0};g.others={{150,0,0}};}
         g.set(slot,2,7,2,3);auto r=g.rec(slot);r->carrier=8;r->mule=uuid;r->muleAuthority=authority;
         auto o=g.tick();const Request* put=find(o,Op::Put);
         CHECK(!has(o,Action::Delete)&&g.rec(slot)&&g.core.caseOf(slot)==id);
-        CHECK(put&&put->id==id&&put->where=="mule"&&put->carrier==uuid&&put->at==std::array<double,3>{7,2,3}&&put->area==g.area);
-        CHECK(put&&put->fromWhere=="ground"&&put->fromHolder.empty());
+        if(authority&&!farther){
+            CHECK(put&&put->id==id&&put->where=="mule"&&put->carrier==uuid&&put->at==std::array<double,3>{7,2,3}&&put->area==g.area);
+            CHECK(put&&put->fromWhere=="ground"&&put->fromHolder.empty());
+            continue;}
+        CHECK(!put);
+        auto early=g.collect(118000,1000);CHECK(!find(early,Op::Put)&&g.rec(slot)&&g.core.caseOf(slot)==id);
+        auto later=g.collect(3000,1000);const Request* p=find(later,Op::Put);
+        CHECK(p&&p->id==id&&p->where=="mule"&&p->carrier==uuid&&p->fromWhere=="ground");
     }
     // A MULE that takes it out of a post again is still reported only by the game that runs it.
     {Game g("ann");boot(g);g.core.feed(200,feedOf({R"({"id":"cpost","hash":)"+std::to_string(Crate)+R"(,"where":"post","holder":"","carrier":"post-4242-19","x":140,"y":0,"z":0,"area":226,"changed":1,"life":[1,0.5]})"}),g.now);

@@ -831,11 +831,19 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         // there): not taken, so this record goes below, and the copy at the post follows.
         // Taken from the ground or from this porter's back, it is this game's own MULE AI that has it (a puppet never gathers): this game
         // reports it whichever game runs that MULE now (the camp may have changed hands since; the new runner's MULE never had it).
-#ifndef MUTANT_CASELEDGER_MULE_THEFT_AUTHORITY_ONLY
-        const bool reporter=l.muleAuthority||c.where=="ground"||mine;
-#else
-        const bool reporter=l.muleAuthority;
+        // Taken from the ground, the game whose porter is nearest the case says so at once; a farther game's MULE (it runs there too)
+        // waits for that report (Config::theftWaitMs), then reports its own: the camp may have changed hands since the theft, and the
+        // new runner's MULE never had it.
+        bool nearest=true;
+#ifndef MUTANT_CASELEDGER_THEFT_FAR_FIRST
+        if(c.where=="ground"&&porterKnown_)for(auto& o:others_)if(dist(o,c.at)<dist(porter_,c.at))nearest=false;
 #endif
+#ifndef MUTANT_CASELEDGER_MULE_THEFT_AUTHORITY_ONLY
+        const bool late=c.where=="ground"&&l.muleAt&&now_-l.muleAt>=cfg_.theftWaitMs;
+#else
+        const bool late=false;
+#endif
+        const bool reporter=mine||(l.muleAuthority&&nearest)||late;
         if(taken&&reporter&&!l.mule.empty()&&now_>=en.retryAt){
             Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;
             en.opTag=send(q,Pending{});return;}
@@ -1221,7 +1229,7 @@ Output Core::tick(const Tick& in){
         auto it=locals_.find(r.slot);
         if(it!=locals_.end()&&it->second.hash!=r.hash){vanished(it->first,it->second);locals_.erase(it);it=locals_.end();}
         if(it==locals_.end()){
-            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
+            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;if(loc==OnMule)l.muleAt=now_;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
             if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=worldId(r);
@@ -1240,6 +1248,7 @@ Output Core::tick(const Tick& in){
 #else
         l.muleTruck=loc==OnVehicle;
 #endif
+        if(loc==OnMule&&!l.muleAt)l.muleAt=now_;else if(loc!=OnMule&&!l.muleTruck)l.muleAt=0;
         l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
         if(!l.story&&!generatedId(r).empty())l.world=true;   // kept when the game unlinks it on pick-up
         if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=worldId(r);   // named when the generator's history or the MULE's round shows it (the game may unlink it later)

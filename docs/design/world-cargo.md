@@ -170,10 +170,13 @@ keep-out; stolen ledger cases use the ledger whenever it is enabled.
 
 A stolen case has `where: mule`, `holder: <locator UUID>`, and no local carrier id on the server. The MULE's authority
 reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as the porter holding it.
-The game whose MULE gathered a case from `ground` (or from its porter's back) reports it this way, whichever game runs that MULE
-now (after a hand-over the new runner's MULE never had it), when its porter is within 500 m of the case (`MuleGatherRange`: a game
-shows ground cases within 400 m of its porter; live mcs1 the porter stood 155 m off and the old 150 m rule refused the theft, as
-it did about half the time at the smoke's standoff).
+A case gathered from `ground` is reported this way by the game that runs the MULE when its porter is the nearest to the case; a
+MULE runs in every game whose porter is near enough (a far game may not know the near game's claim), so any other game whose MULE
+took its copy reports it only when the server still says `ground` 2 minutes later (`Config::theftWaitMs`; live mf1: the far game's
+MULE took its copy first and the crate vanished in front of the near porter). That covers a camp that changed hands after the theft
+(the new runner's MULE never had it). The server takes it from a porter within 500 m of the case (`MuleGatherRange`: a game shows
+ground cases within 400 m of its porter; live mcs1 the porter stood 155 m off and the old 150 m rule refused the theft, as it did
+about half the time at the smoke's standoff). A case on the porter's own back is reported at once.
 The case's position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
 landing; a nearby game may take over reports on an authority change. Other games create no case until a `put` to
 `ground` or `post`. A custodian absent for `case_absent_seconds` (the rule porter cases use) is cleared; while a stolen case

@@ -128,6 +128,11 @@ struct Config {
     // nobody claimed runs in every game near it: a game whose record of it is on that MULE (or its truck) goes first; another waits
     // twice as long (two games sending it to two posts: one is refused).
     uint64_t homeAfterMs=240000; double homeRange=240, homeClear=40;
+    // A MULE that gathers a ground case runs in every game whose porter is near enough to have it running (a far game may not know
+    // the near game's claim): the game whose porter is nearest the case reports the theft at once, any other only when the server
+    // still says `ground` this long after its own MULE took it (live mf1: the far game's MULE took its copy first, 205 m away, and
+    // the crate vanished in front of the near porter).
+    uint64_t theftWaitMs=120000;
     uint64_t homeRetryMs=60000;     // a refused home (another game took it there, or the server found this game too far) is asked again this late
     uint64_t intoPostWaitMs=5000;   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
     double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made
@@ -232,6 +237,7 @@ private:
         uint64_t intoPostAt=0;                           // when IntoPost was asked for this record (0: not yet)
         bool posted=false;                               // this game has had it in a MULE post (a MULE that takes it out again is reported)
         bool muleTruck=false;                            // on a vehicle it went onto straight from a MULE (the MULEs' truck, rob_truck_baggage): still the MULE's
+        uint64_t muleAt=0;                               // when it went onto a MULE (0 while it is on neither a MULE nor its truck)
     };
     struct Entry {
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
