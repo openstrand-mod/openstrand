@@ -90,7 +90,8 @@ order. Its identity is the code hash (`codehash.h`).
 
 The mod checks each pin's bytes through the map as for Epic, so every pin that differs keeps its feature off with the
 reason "differs from the pinned build", and every pin the map leaves out keeps it off with "has no place in this game
-build". The start-up signatures have an Xbox list of their own (the same names, references and order); the main-loop
+build". A pin that refuses turns only its feature off; the mod keeps running with the rest (`docs/design/feature-off.md`), and only
+the core (the code hash, the start-up signatures, the game-thread dispatch) refuses the mod. The start-up signatures have an Xbox list of their own (the same names, references and order); the main-loop
 dispatch (`game_thread.h` `XboxHost`) and its sites are the pinned ones through the map, each checked by
 `image_test.cpp`. Porting a feature means reading its differing pins in the Xbox code and giving the mod the Xbox
 bytes or offsets; the matcher's per-pin report lists them per source file.
