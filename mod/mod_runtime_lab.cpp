@@ -528,8 +528,13 @@ namespace mod_runtime {
                         const bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,float(std::min<uint32_t>(*v,500)));
                         row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the story catcher"+(g->catcherCopy()&&g->catcherCopy()->asleep()?" (an asleep copy)":"");
                     }
-                    else if(l.understood&&(l.kind==ds::broadcast::StoryBossWhale||l.kind==ds::broadcast::StoryBossTitan)){
-                        // The whale's or the titan's own part (not a hunter it called; a visitor's asleep copy included): the same hit.
+                    else if(l.understood&&l.kind==ds::broadcast::StoryBossTitan){
+                        // Not the titan: a hit with no attacker made his notify handler (DSCatcherTitanComponent::OnMsgDsNotify) read
+                        // a null entity, and the game hung (live 2026-12-17, replay 289, on a visitor's asleep copy).
+                        row+="refused: the titan's notify handler needs an attacker (a hit with none faulted live); use storybosshit";
+                    }
+                    else if(l.understood&&l.kind==ds::broadcast::StoryBossWhale){
+                        // The whale's own part (not a hunter it called; a visitor's asleep copy included): the same hit.
                         const uint64_t e=g->giantEntity(l);
                         const bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,float(std::min<uint32_t>(*v,500)));
                         row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the "+mod::storyboss::kindName(l.kind)

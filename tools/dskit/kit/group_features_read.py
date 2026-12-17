@@ -186,7 +186,8 @@ def cliff(read, base):
         state, flags, phase = unpack(read, actor + 0x1f4, '<III')
         found.append(dict(actor=actor, life=life, full=full, percent=100 * life / full,
                           escapes=unpack(read, actor + 0x210, '<i')[0], at=list(unpack(read, actor + 0x28, '<3d')),
-                          state=state & 0xff, dead=state & 0xff == 2, occupied=bool(flags >> 14 & 1), cliff_phase=phase))
+                          state=state & 0xff, dead=state & 0xff == 2, occupied=bool(flags >> 14 & 1), cliff_phase=phase,
+                          flags=flags))
     if len(found) > 1:
         raise ValueError('more than one Cliff actor')
     return found[0] if found else None

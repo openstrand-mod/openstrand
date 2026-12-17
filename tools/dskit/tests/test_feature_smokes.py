@@ -1248,8 +1248,8 @@ class GroupBatch(unittest.TestCase):
         m.pack(0xd1f4, '<III', 0x102, 1 << 14, 3)   # state 2 (his death ran; the low byte), Occupied, phase 3
         state = reader.boss(m.read, 0)
         self.assertIsNone(state['higgs'])
-        self.assertEqual({k: state['cliff'][k] for k in ('life', 'full', 'percent', 'escapes', 'state', 'dead', 'occupied', 'cliff_phase')},
-                         dict(life=400., full=1000., percent=40., escapes=1, state=2, dead=True, occupied=True, cliff_phase=3))
+        self.assertEqual({k: state['cliff'][k] for k in ('life', 'full', 'percent', 'escapes', 'state', 'dead', 'occupied', 'cliff_phase', 'flags')},
+                         dict(life=400., full=1000., percent=40., escapes=1, state=2, dead=True, occupied=True, cliff_phase=3, flags=1 << 14))
         self.assertAlmostEqual(reader.first_lives_equal([state, dict(catchers=[], cliff=dict(percent=40.2))]), 40)
         m.pack(0xd160, '<f', 1200.)
         self.assertIn('invalid Cliff life', reader.boss(m.read, 0)['cliff']['error'])
@@ -1601,7 +1601,7 @@ class GroupBatch(unittest.TestCase):
         if mode == 'map': return report
         if shape in ('higgs', 'cliff'):   # the visitor's hit is the pinned attack's, relayed (bossstrike), not 15 points
             if not defeat: self.assertEqual([round(v, 3) for v in life], [round(60 - (505 / 1000 if shape == 'cliff' else 1190 / 6000) * 200 / 3, 3)] * 2)
-        else: self.assertEqual(life, [53.0, 53.0] if strike else [45.0, 45.0])
+        else: self.assertEqual(life, [53.0, 53.0] if strike and shape != 'titan' else [45.0, 45.0])   # the titan is not struck
         if mode == 'replay': return report
         self.assertEqual(report['chosen'], saves[boss_at])
         self.assertEqual(list(report['candidates']), list(saves[:boss_at + 1]))
@@ -1704,11 +1704,15 @@ class GroupBatch(unittest.TestCase):
         with self.assertRaises(AssertionError): self.run_boss_scenario(mode='campaign', replay=True)   # campaign needs fact 12 clear
 
     def test_a_giants_visitor_hit_can_be_the_games_own_hit_applied_once(self):
-        report = self.run_boss_scenario(mode='replay', replay=True, kind=112, shape='titan', strike=True)
+        report = self.run_boss_scenario(mode='replay', replay=True, kind=111, shape='catcher', strike=True)   # the whale
         self.assertEqual((report['visitor_strike']['before'], report['visitor_strike']['after']), (60.0, 53.0))
         self.assertTrue(report['checks']['visitor_strike_delivered'] and report['checks']['hit_once_s0'])
         with self.assertRaises(AssertionError):   # a hit counted twice: the lives never agree on one lower value
-            self.run_boss_scenario(mode='replay', replay=True, kind=112, shape='titan', strike=True, duplicate=True)
+            self.run_boss_scenario(mode='replay', replay=True, kind=111, shape='catcher', strike=True, duplicate=True)
+        # the titan is not struck (a hit with no attacker faulted his notify handler live): the writer, as without the option
+        titan = self.run_boss_scenario(mode='replay', replay=True, kind=112, shape='titan', strike=True)
+        self.assertIn('skipped', titan['visitor_strike'])
+        self.assertTrue(titan['checks']['hit_once_s0'] and titan['checks']['hit_once_s1'])
 
     def test_a_human_boss_is_fought_to_its_defeat_counted_in_both_games(self):
         for shape, kind in (('cliff', 114), ('higgs', 113)):

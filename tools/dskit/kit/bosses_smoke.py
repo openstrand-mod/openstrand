@@ -51,7 +51,8 @@ since 2026-12-08 (lo-smokes), when the campaign search, the default before, had 
    Higgs and Cliff: the visitor's copy is frozen and keeps the owner's life (group_boss_mirror), so the visitor's hit is
    `bossstrike 500` (the game's hit path on the copy, caught and relayed; expected drop: the pinned attack's raw damage times
    damageScale(2)), and BOSSES_GODMODE (default 1 for these replays) writes lab_godmode so the boss's fire leaves both Sams up.
-   BOSSES_STRIKE=1 (a catcher, the whale or the titan): the visitor's hit is `bossstrike 500` on its asleep copy too.
+   BOSSES_STRIKE=1 (a catcher or the whale; not the titan, whose notify handler faulted on a hit with no attacker): the
+   visitor's hit is `bossstrike 500` on its asleep copy too.
    BOSSES_DEFEAT=1 (Cliff or Higgs) adds the stage `defeat`: the owner's life to the floor (`storybosshit 200`), the visitor's
    relayed `bossstrike` as the blow (Higgs: per phase), then each game's own defeat read (AfterBeatBoss, Cliff's state 2,
    Higgs's phase 3) and the visitor's copy given its real defeat.
@@ -593,10 +594,10 @@ MODE = 'map' if MAP else 'replay' if REPLAY else 'campaign'
 # (live 2026-12-15: Higgs shot both Sams during the watch, Game Over in both, the fight handed off and then dropped).
 GODMODE = os.environ.get('BOSSES_GODMODE', '1' if REPLAY and (HIGGS or CLIFF) else '0') == '1'
 # BOSSES_DEFEAT=1 (replay mode, Cliff or Higgs, after `hits`): the boss driven to its defeat. The owner's life is lowered with
-# the dev aid `storybosshit` to just under one relayed hit; the last blow is the visitor's `bossstrike` (the game's hit path on
+# the dev aid `storybosshit` to the floor (0.05 %); the last blow is the visitor's `bossstrike` (the game's hit path on
 # its frozen copy, relayed, applied in the owner's game), Higgs once per phase. The defeat is read from both games' state.
 DEFEAT = os.environ.get('BOSSES_DEFEAT', '') == '1'
-# BOSSES_STRIKE=1 (replay mode, a catcher, the whale or the titan): the visitor's hit is `bossstrike 500` (the game's hit path,
+# BOSSES_STRIKE=1 (replay mode, a catcher or the whale; the titan keeps the writer): the visitor's hit is `bossstrike 500` (the game's hit path,
 # the hematic finishing attack, on its asleep copy) instead of the life writer; its damage is the game's own, so the check is
 # that both games then agree on one lower life and keep it (applied once).
 STRIKE = os.environ.get('BOSSES_STRIKE', '') == '1'
@@ -3712,7 +3713,11 @@ def hits():
             report['visitor_hit'] = dict(command='bossstrike 500', kind=kind, attack=hex(APPLIER_ATTACK[kind]), raw=APPLIER_RAW[kind],
                                          factor=round(damage_scale(2), 4), full=full, expected=expected)
             ds(slot, 'cmd', 'puppet.cargo', 'bossstrike', '500')
-        elif STRIKE and slot == visitor:   # a catcher, the whale or the titan: the game's hit path on the visitor's (asleep) copy
+        elif STRIKE and slot == visitor and command == 'storybosshit':   # the titan: not struck (a hit with no attacker faulted live)
+            report['visitor_strike'] = dict(skipped='the titan is not struck: his notify handler faulted on a hit with no attacker')
+            expected = max(expected - hit, .05)
+            ds(slot, 'cmd', 'puppet.cargo', command, str(100 + hit))
+        elif STRIKE and slot == visitor:   # a catcher or the whale: the game's hit path on the visitor's (asleep) copy
             before = expected
             ds(slot, 'cmd', 'puppet.cargo', 'bossstrike', '500')
             landed = until(lambda: (v := first_lives_equal(bosses())) is not None and v < before - .5 and v, 30)
@@ -3747,7 +3752,8 @@ def human_brief(snap, kind):
     """The few fields of a snapshot the defeat is judged on."""
     row = snap.get(kind) or {}
     return dict(after_beat=snap.get('after_beat'), states=snap.get('states'), error=snap.get('error'),
-                **{k: row.get(k) for k in ('life', 'full', 'percent', 'phase', 'state', 'dead', 'occupied', 'down')}, present=bool(row))
+                **{k: row.get(k) for k in ('life', 'full', 'percent', 'phase', 'state', 'dead', 'occupied', 'down', 'escapes', 'flags')},
+                present=bool(row))
 
 def human_down(snap, kind):
     """The boss is beaten in this game: AfterBeatBoss, or Cliff's own death (state 2), or Higgs's ending (phase 3)."""
