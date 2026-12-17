@@ -148,13 +148,15 @@ def live(tag):
             except ValueError: out.append(None)
         return out + [None] * (len(points) - len(out))
     def column(points, z):
-        """The highest surface under each point between COLUMN_UP over Z and COLUMN_DOWN under it (vertical rays: a tree's
-        crown or a bridge higher up is not taken), None where nothing was hit."""
-        out = []
-        for k in range(0, len(points), 60):
-            batch = points[k:k + 60]
-            r = parse_rays(ask('ray', rays_text([(x, y, z + COLUMN_UP, x, y, z - COLUMN_DOWN) for x, y in batch]), r'^RAY end'))
-            out += [r.get(i, {}).get('first', [None, None, None])[2] for i in range(len(batch))]
+        """The highest surface under each point between COLUMN_UP over the last height found (Z at first) and COLUMN_DOWN
+        under it, ten points per `ray` line so the window follows a hill (a ray that starts under the ground does not see
+        it: ob2); a tree's crown or a bridge higher up is not taken. None where nothing was hit."""
+        out = []; ref = z
+        for k in range(0, len(points), 10):
+            batch = points[k:k + 10]
+            r = parse_rays(ask('ray', rays_text([(x, y, ref + COLUMN_UP, x, y, ref - COLUMN_DOWN) for x, y in batch]), r'^RAY end'))
+            got = [r.get(i, {}).get('first', [None, None, None])[2] for i in range(len(batch))]
+            out += got; ref = next((v for v in reversed(got) if v is not None), ref)
         return out
     M = LAB / 's0/redirect-data/mod/mod.json'; original = M.read_text()
     try:
