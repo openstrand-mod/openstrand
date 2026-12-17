@@ -644,6 +644,7 @@ unsigned mod_status(char* out,unsigned cap) {
          bool first=true;if(r.statusPanel)for(auto& t:r.statusPanel->shown())if(!t.empty()){o<<(first?"":",")<<"\""<<ascii(t)<<"\"";first=false;}
          o<<"]}";}
         o<<",\"health\":"<<r.health.json(mod::nowMs());   // the feature health table (modstatus.h): state, reason, since, failures, what it does now
+        o<<",\"features_off\":"<<r.featuresOff.json();   // what this build's game functions turned off, and why (featureoff.h)
         {   // The story cases' markers and pins (casemarkers.h, config case_markers): what is drawn, with its label.
             auto text=[](const std::u16string& w){std::string s;for(char16_t c:w)s.push_back(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?char(c):'?');return s;};
             o<<",\"case_markers\":{\"on\":"<<(r.config.caseMarkers&&r.caseCore?"true":"false")<<",\"marks\":[";

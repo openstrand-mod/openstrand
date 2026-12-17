@@ -101,7 +101,7 @@ bool charGearSelfReady(Runtime& r,bool could,uint64_t now){
         // What the self body will wear (charGearWearers: the porter's shown gear, without the backpack while no cases can be drawn on it)
         // and whether its copies are made (the self mirror on this body took a plan and tried every piece of it).
         wanted=!mod::chargear::selfWorn(mod::gear::worn(r.gearNodes(r.gearPorter),r.sampler->base),r.stacks!=nullptr).empty();
-        const auto* m=r.gears->of(mod::chargear::SelfGearKey);
+        const auto* m=r.gears?r.gears->of(mod::chargear::SelfGearKey):nullptr;   // no gear calls in this build: none made
         made=m&&m->body()==body&&m->planned()&&m->done();
     }
     const bool ready=g.wait.ready(body,could,wanted,made,now);
@@ -195,7 +195,7 @@ void charGearOwnCarry(Runtime& r,const std::optional<mod::carry::Summary>& read,
 bool charGearSelfLoad(Runtime& r,mod::stack::Load& l){
     auto& g=state(r);
     l=mod::stack::Load{};l.key=mod::chargear::SelfGearKey;
-    if(!charGearSelfOn(r)||!r.stacks)return false;
+    if(!charGearSelfOn(r)||!r.stacks||!r.gears)return false;
     const uint64_t pack=r.gears->copyAt(mod::chargear::SelfGearKey,"HLP_Backpack");
     const uint64_t body=charGearSelfBody(r);
     if(!pack||!body)return true;   // no copy of the backpack yet: listed, not permitted (no cases)

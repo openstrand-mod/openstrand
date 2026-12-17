@@ -49,6 +49,37 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             }
         } catch(const std::exception& e) {std::lock_guard<std::timed_mutex> guard(mutex);failed=true;failure=e.what();try{note(failure.c_str());}catch(...){}running=false;}
     }
+    bool Runtime::startPart(const char* name,const std::function<void()>& f){
+        try{
+#ifdef MOD_FAKE_NETWORK
+            // The fake world has no game code: a test names the parts whose pins refuse (MOD_TEST_MISMATCH=puppet,cargo_give).
+            if(const char* t=std::getenv("MOD_TEST_MISMATCH")){const std::string list=std::string(",")+t+",";
+                if(list.find(std::string(",")+name+",")!=std::string::npos)throw std::runtime_error(std::string(name)+" test pin (0x1000) has no place in this game build (fake)");}
+#endif
+            f();return true;
+        }catch(const std::exception& e){
+#ifdef MUTANT_FEATUREOFF_REFUSE_ALL
+            throw;   // the mutant: any part refuses the mod, as before this framework
+#endif
+            if(mod::featureoff::isCore(name))throw;   // nothing works without it: the mod refuses as before
+            partOff(name,e.what());return false;}
+    }
+    void Runtime::partOff(const std::string& name,const std::string& why){
+        namespace fo=mod::featureoff;
+        if(featuresOff.off(name,why))note((fo::line(name,why)+"; the rest of the mod keeps running\n").c_str());
+        const auto* p=fo::part(name);if(!p)return;
+        const auto now=mod::nowMs();
+        std::vector<std::string> keys(p->keys.begin(),p->keys.end());
+        for(auto& k:keys){health.unavailable(k,fo::reasonFor(*p,why),now);
+            if(featuresOff.off(k,why,name))note((fo::line(k,"needs "+name)+"\n").c_str());}
+        for(auto& k:fo::dependents(keys)){
+            std::string parent;for(auto& f:mod::modstatus::registry())if(k==f.key)parent=f.parent;
+            health.unavailable(k,fo::reasonNeeds(mod::modstatus::titleOf(parent)),now);
+            if(featuresOff.off(k,"needs "+parent,parent))note((fo::line(k,"needs "+parent)+"\n").c_str());}
+#ifndef MUTANT_FEATUREOFF_ROWS_RUN
+        for(auto* row:p->rows)if(!featureStopped(row))stoppedFeatures.push_back(row);
+#endif
+    }
     void Runtime::init(const std::filesystem::path& path) {
         modFolder=path.parent_path();
         config=mod::parseConfig(readConfig(path));mod::setFastTimers(config.testFastTimers);
@@ -110,12 +141,15 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
 #else
                 const auto sites=mod::dispatch::PinnedSites;
 #endif
-                mod::dispatch::validateSites(*sampler,sites);gameGate=mod::dispatch::Gate(sites.framePattern+16);dispatchVerified=true;
+                startPart("dispatch",[&]{mod::dispatch::validateSites(*sampler,sites);gameGate=mod::dispatch::Gate(sites.framePattern+16);dispatchVerified=true;});   // core: refuses the mod
             }
             if(config.puppetProbe) {
                 puppetCommand=path.parent_path()/"puppet.spawn";
+                // Each part of the game's calls below starts on its own (startPart): one this build does not have as pinned is
+                // off with its features, the rest start (featureoff.h).
+                mod::puppet::Api api;bool apiOn=true;
 #ifdef MOD_FAKE_NETWORK
-                mod::puppet::Api api;
+                apiOn=startPart("puppet",[]{});
                 api.local=[this]{return anchorNow();};
                 api.read=[this](uint64_t e){return mod::puppet::readEntityPose(*sampler,e);};
                 api.canCreate=[](uint64_t){return true;};
@@ -124,15 +158,16 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 api.place=[this](uint64_t,const mod::puppet::Transform& t){fake->setEntityPose(0x8000,t.position.data(),t.rotation.data());};
                 api.remove=[this](uint64_t){fake->mutate([&]{fake->blocked=fake->base+0x80c8;});};
 #else
-                auto api=mod::puppet::nativeApi(*sampler);
+                apiOn=startPart("puppet",[&]{api=mod::puppet::nativeApi(*sampler);});
 #ifdef MOD_PUPPET_DOUBLE_RESOURCE
+                if(apiOn)
                 // Experiment builds only: create from the resident double's resource, which has no player controller.
                 {auto getResource=api.resource;auto* sp=&*sampler;uint64_t camera=sampler->base+0x3d198e8,akukan=sampler->base+mod::game::DSPlayerAKukanEntity::Vtable;
                  api.resource=[getResource,sp,camera,akukan](uint64_t porter){auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d?getResource(d):0;};
                  api.canCreate=[](uint64_t r){return r!=0;};}
 #endif
 #endif
-                puppet=std::make_unique<mod::puppet::Probe>(std::move(api),[this](const std::string& row){note(row.c_str());});
+                if(apiOn)puppet=std::make_unique<mod::puppet::Probe>(std::move(api),[this](const std::string& row){note(row.c_str());});
                 twinCommand=path.parent_path()/"puppet.double";cargoCommand=path.parent_path()/"puppet.cargo";bodyCommand=path.parent_path()/"puppet.body";gearCommand=path.parent_path()/"puppet.gear";
                 markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";rosterCommand=path.parent_path()/"puppet.roster";spectateCommand=path.parent_path()/"puppet.spectate";characterCommand=path.parent_path()/"puppet.character";mapCommand=path.parent_path()/"puppet.map";pinsCommand=path.parent_path()/"puppet.pins";chatCommand=path.parent_path()/"puppet.chat";
 #ifdef MOD_FAKE_NETWORK
@@ -143,7 +178,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                     const double camOrigin[3]{0,0,1.6},origin[3]{};const float identity[9]{1,0,0,0,1,0,0,0,1};
                     memcpy(fake->data.data()+0xa0c8,camOrigin,24);memcpy(fake->data.data()+0xa0e0,identity,36);
                     memcpy(fake->data.data()+0xa8c8,origin,24);memcpy(fake->data.data()+0xa8e0,identity,36);});
-                mod::puppet::DoubleApi twinApi;
+                mod::puppet::DoubleApi twinApi;const bool twinOn=startPart("double",[]{});
                 twinApi.local=[this]{return anchorNow();};
                 twinApi.find=[this](uint64_t p){return mod::puppet::findDouble(*sampler,p,fake->base+0xff00,fake->base+0xff10);};
                 twinApi.flags=[this](uint64_t e){return mod::puppet::readFlags(*sampler,e);};
@@ -157,7 +192,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 twinApi.upgrade=[](uint64_t,uint64_t){return uint64_t(0);};twinApi.downgrade=[](uint64_t,uint64_t){};
                 twinApi.effects=[](uint64_t,bool){};
 #else
-                auto twinApi=mod::puppet::nativeDoubleApi(*sampler);
+                mod::puppet::DoubleApi twinApi;const bool twinOn=startPart("double",[&]{twinApi=mod::puppet::nativeDoubleApi(*sampler);});
                 twinApi.local=[this]{return anchorNow();};   // the porter resolved once a tick, as everywhere (localplayer.h)
 #ifdef _WIN32
                 {   // the creation-callback guard (guard_win.h), once the call site is known to be the one read
@@ -167,8 +202,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                     else note("GUARD not installed: the call site differs\n");
                 }
 #endif
-                cargoCreate=mod::puppet::nativeCargoCreate(*sampler);cargoGive=mod::puppet::nativeCargoGive(*sampler);
-                try{mod::cargo::setKnownItem(mod::puppet::nativeKnownItem(*sampler));
+                startPart("cargo_create",[&]{cargoCreate=mod::puppet::nativeCargoCreate(*sampler);});startPart("cargo_give",[&]{cargoGive=mod::puppet::nativeCargoGive(*sampler);});
+                if(cargoCreate&&cargoGive)try{mod::cargo::setKnownItem(mod::puppet::nativeKnownItem(*sampler));
                     // Never queue an id no item has: its spawn never resolves and a private room's setup waits for it (cargo.h).
                     auto refuse=[this](uint32_t id,const char* what){health.fail("case_ledger","a friend's case could not be made here: the game has no item with its id",mod::nowMs());
                         if(cargoIdRefusals.tell(id))note(("CARGO refused to "+std::string(what)+" id "+std::to_string(id)+
@@ -176,10 +211,10 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                     cargoCreate=[make=cargoCreate,refuse](uint32_t id,const mod::puppet::Transform& t){if(!mod::cargo::knownItem(id)){refuse(id,"make");return;}make(id,t);};
                     cargoGive=[give=cargoGive,refuse](uint32_t id){if(!mod::cargo::knownItem(id)){refuse(id,"give");return;}give(id);};}
                 catch(const std::exception& e){note((std::string("CARGO id check unavailable: ")+e.what()+"\n").c_str());}
-                cargoDelete=mod::puppet::nativeCargoDelete(*sampler);try{cargoPlace=mod::puppet::nativeCargoPlace(*sampler);}catch(const std::exception& e){note((std::string("CARGO place unavailable: ")+e.what()+"\n").c_str());}construct=mod::puppet::nativeConstruct(*sampler);try{constructRequest=mod::puppet::nativeConstructRequest(*sampler);}catch(const std::exception& e){note((std::string("CONSTRUCT request unavailable: ")+e.what()+"\n").c_str());}partToggle=mod::puppet::nativePartToggle(*sampler);unconstruct=mod::puppet::nativeRemoveConstructions(*sampler);
-                gameEvent=mod::puppet::nativeGameEvent(*sampler);
-                if(config.autoContinue){continueLastSave=mod::puppet::nativeContinueLastSave(*sampler);autoContinue=mod::AutoContinue(true);}
-                body=std::make_unique<mod::body::Probe>(mod::body::nativeApi(*sampler),sampler->base+mod::game::DSPlayerAKukanEntity::Vtable,[this](const std::string& row){note(row.c_str());});
+                startPart("cargo_delete",[&]{cargoDelete=mod::puppet::nativeCargoDelete(*sampler);});try{cargoPlace=mod::puppet::nativeCargoPlace(*sampler);}catch(const std::exception& e){note((std::string("CARGO place unavailable: ")+e.what()+"\n").c_str());}startPart("construct",[&]{construct=mod::puppet::nativeConstruct(*sampler);});try{constructRequest=mod::puppet::nativeConstructRequest(*sampler);}catch(const std::exception& e){note((std::string("CONSTRUCT request unavailable: ")+e.what()+"\n").c_str());}startPart("part_toggle",[&]{partToggle=mod::puppet::nativePartToggle(*sampler);});startPart("unconstruct",[&]{unconstruct=mod::puppet::nativeRemoveConstructions(*sampler);});
+                startPart("game_event",[&]{gameEvent=mod::puppet::nativeGameEvent(*sampler);});
+                if(config.autoContinue&&startPart("continue",[&]{continueLastSave=mod::puppet::nativeContinueLastSave(*sampler);}))autoContinue=mod::AutoContinue(true);
+                startPart("body",[&]{body=std::make_unique<mod::body::Probe>(mod::body::nativeApi(*sampler),sampler->base+mod::game::DSPlayerAKukanEntity::Vtable,[this](const std::string& row){note(row.c_str());});});
 #endif
 #ifdef MOD_FAKE_NETWORK
                 gameEvent=[this]{return fakeEvent.load();};
@@ -211,7 +246,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                         if(!fakePhotoMode.load())fake->setEntityPose(at(e),t.position.data(),t.rotation.data());};
                     p.drive.animate=[this](uint64_t e,double,uint32_t actions){fakeOtherActions[e]=actions;};
                     return p;};
-                otherBodies=std::make_unique<mod::others::Bodies>([this](uint64_t){
+                if(!(apiOn&&twinOn))otherBodies=std::make_unique<mod::others::Bodies>(mod::others::Bodies::Make{});   // as in the game: no maker without both parts
+                else otherBodies=std::make_unique<mod::others::Bodies>([this](uint64_t){
                     return std::make_unique<mod::others::Body>(bodyParts(),[this](const std::string& row){note(("OTHERS "+row).c_str());});});
                 // The fake engine's side of gear.h: a piece is a row in a table, with its parent, helper and visibility.
                 {mod::gear::Api api;
@@ -221,7 +257,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                  api.visible=[this](uint64_t e,bool on){auto it=fakePieces.find(e);if(it!=fakePieces.end())it->second.visible=on;};
                  api.remove=[this](uint64_t e){fakePieces.erase(e);};
                  api.alive=[this](uint64_t e){return fakePieces.count(e)!=0;};
-                 makeGears(std::move(api));}
+                 startPart("gear",[&]{makeGears(std::move(api));});}
 #endif
 #if defined(MOD_PUPPET_DOUBLE_RESOURCE) && !defined(MOD_FAKE_NETWORK)
                 // Experiment builds only: once the probe has created our own body, the double backend drives it
@@ -230,8 +266,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                  parkSleep=twinApi.sleep;parkVisible=twinApi.visible;}
 #endif
                 if(config.bodyRepGuard)twinApi.guard=[](uint64_t e){mod::repguard::borrowed(e);};   // it must not show this porter's cargo while borrowed
-                twin=std::make_unique<mod::puppet::Double>(std::move(twinApi),[this](const std::string& row){note(row.c_str());});
-                twin->walk(true);   // borrow the porter's animation network (game_offsets.md)
+                if(twinOn){twin=std::make_unique<mod::puppet::Double>(std::move(twinApi),[this](const std::string& row){note(row.c_str());});
+                    twin->walk(true);}   // borrow the porter's animation network (game_offsets.md)
 #ifndef MOD_FAKE_NETWORK
                 {
                     auto* sp=&*sampler;uint64_t camera=sampler->base+0x3d198e8,akukan=sampler->base+mod::game::DSPlayerAKukanEntity::Vtable;
@@ -261,10 +297,12 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                         p.settle=[this,kept](uint64_t body,uint64_t,uint64_t now){
                             quietInventoryOf(body,now,kept->quietBody,kept->quietComponent);};
                         return p;};
-                    auto bodiesNamed=[this](const char* label){return std::make_unique<mod::others::Bodies>([this,label](uint64_t){
+                    // Other players' bodies need the actor calls and the double's: without either, none is made (Bodies with no maker).
+                    auto bodiesNamed=[this,made=apiOn&&twinOn](const char* label){if(!made)return std::make_unique<mod::others::Bodies>(mod::others::Bodies::Make{});
+                        return std::make_unique<mod::others::Bodies>([this,label](uint64_t){
                         return std::make_unique<mod::others::Body>(bodyParts(),[this,label](const std::string& row){note((std::string(label)+row).c_str());});});};
                     crowdBodies=bodiesNamed("CROWD ");otherBodies=bodiesNamed("OTHERS ");
-                    makeGears(mod::gear::nativeApi(*sampler,[this](const std::string& row){note(row.c_str());}));
+                    startPart("gear",[&]{makeGears(mod::gear::nativeApi(*sampler,[this](const std::string& row){note(row.c_str());}));});
                 }
 #endif
             }

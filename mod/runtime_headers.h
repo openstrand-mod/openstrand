@@ -183,6 +183,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "cargo.h"
 #include "mulecargo.h"
 #include "modstatus.h"
+#include "featureoff.h"
 #include "marker.h"
 #include "carry_visual.h"
 #include "gear.h"
