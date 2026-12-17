@@ -15440,9 +15440,23 @@ here.
     (about 14 percent), so the floor is written first. A visitor's game, told that the owner closed the fight with the catcher at the floor, gives its
     own catcher the same hit and ends it too (life 0, `AfterBeatBoss`).
   - Octopus only (replay 287). The Titan, the whale and a catcher in the order-15 BT area are not run.
+- **The real defeat in both games (live 2026-12-17, replays 292 and 290, two copies).**
+  - **Cliff's sections.** His life function (`0x2fe9c10`) puts the next section line at `max - max*[config+0x3c]*([actor+0x210]+1)`
+    (`+0x3c` 0.25: four sections; `+0x210` the sections he has ended). A blow that takes his life to the line or below stops there when he
+    can stagger (`0x2fc5b40`: not with `+0x1f8` bit 12), sets `+0x1f8` bit 9 and his state to 1; the owner's Cliff went 0.05 % ->
+    75 % (10500 of 14000) -> 50 % -> 25 % -> his death (state 2, `AfterBeatBoss`, the results). At the last section the line is 0 and a blow
+    kills him (`0x2fbcb20`). A frozen copy's `+0x210` stays 0 (its life is written, it ends no section), so 40 game-path hits at a life of 1
+    left it at 1 (each caught at the first line); with `+0x210` set to 3 one hit killed it (state 2, `AfterBeatBoss` in the visitor's game).
+  - **After the death** `BossBattle` stays on with `AfterBeatBoss` through the ending, and Cliff's life reads 0 (his reader refuses).
+  - **Higgs, replay 290** has one phase (phase 0, full 12000): a blow at the floor takes him to 0 and the game sets `AfterBeatBoss` (no
+    phase 1). His phase-2 finish (`entry+0x68 == 6` in his applier) comes in a `MsgDSHiggsTarryDamage` whose kind the sender sets from
+    its own state (`0x2893080` reads its `+0x328`); no Boss Battle replay reaches it, so a multi-phase Higgs defeat is not run.
+  - **The titan's notify handler** (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a921c0` -> `0x2a2f860`) reads an entity from the
+    message's `+0x68` id and dereferences it without a check: a hematic `0x168` hit with no owner on a visitor's asleep titan copy faulted
+    there (a first-chance null read at `+0x2a30013`) and the visitor's game hung 15 s. The whale took the same hit cleanly (90 -> 88.61 %).
 - **Not established:** the yaw convention of a placed copy (the placement error in yaw is not measured); a real weapon's hit point and damage on a copy;
-  whether a real defeat of Cliff or Higgs can be applied to a visitor's copy (the owner's defeat in these replays was not reached); the HUD id of
-  Cliff's gauge on a copy (the gauge shows, its value was not read).
+  a multi-phase Higgs's defeat on a visitor's copy (phases 1 and 2, and his kind-6 finish); the HUD id of Cliff's gauge on a copy (the gauge
+  shows, its value was not read).
 
 ## Stranded Together addresses (shots and hostile damage, static)
 

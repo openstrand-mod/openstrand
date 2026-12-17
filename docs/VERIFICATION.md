@@ -101,6 +101,31 @@ Live 2026-11-22 for a BT catcher (two copies in the Boss Battle replay of the fi
 > regression. Result: passed. Unknown: which opt-in settings the run used; it does not establish replays started in
 > the other players' rooms (`group_replays`), a story BT boss on demand (`group_boss_replays`) or fight hand-off.
 
+**2026-12-17, live, two copies on one PC, the Boss Battle replays of Cliff (292), Higgs (290), the whale (291) and the
+titan (289), one owner and one visitor each, the default `group_bosses` with `group_boss_replays` and `lab_godmode`.**
+The visitor's hit on Cliff or Higgs went through the game's hit path on its frozen copy (`bossstrike`): caught there
+(`BOSSMIRROR hit captured on the copy: attack 71` / `260`), applied once in the owner's game through its hit path, and
+both games then read the same life (Cliff 87.595 %, Higgs 83.389 %: the pinned attack's raw damage times
+`damageScale(2)`). The fight was then driven to its end: each round the owner's life went to the 0.05 % floor with the
+lab's life writer and the visitor's relayed hit was the blow. Cliff ended his four sections in the owner's game
+(75, 50, 25 %) and died (state 2, `AfterBeatBoss`, the results); the owner posted the defeat; the visitor's game gave
+its own Cliff the real defeat (his section count to the last, one hit through the game's hit path) and its Cliff died
+too (state 2, `AfterBeatBoss`, 76.8 s after the stage began in both). Higgs's replay has one phase: the owner's Higgs
+reached 0 on the relayed blow (`AfterBeatBoss` 3.1 s), and the visitor's own Higgs after its first defeat hit (3.9 s).
+No Game Over, no fault records, saves unchanged. The whale: the owner's hit (10) and the visitor's game-path hit on its
+asleep copy (90 to 88.61) each counted once, the same life in both games. The titan: a game-path hit with no attacker
+on the visitor's asleep copy faulted the titan's notify handler (a first-chance null read in
+`DSCatcherTitanComponent::OnMsgDsNotify`) and the visitor's game hung for 15 s, so the lab's hit refuses the titan;
+with the lab's life writer instead, the owner's hit (10) and the visitor's (15) each counted once (100, 90, 75 % in both
+games, no fault). A game-path hit on a titan is not run.
+Two mod bugs were found and fixed: the owner's game closed a beaten human boss's fight as an unsupported type
+(BossBattle stays on through the ending while the boss can no longer be read), so the visitors never heard of the
+defeat; and the visitor's copy was given one hit and counted done at a life of 0, which only ends one of Cliff's
+sections. The earlier `hit_converged` failures of these replays were the test's: it wrote life on the visitor's frozen
+copy, which is not damage (the copy keeps the owner's life), and Higgs's fire ended both games without god mode. Not
+run: Higgs's multi-phase fight (his phase-2 finish is a special hit the player's own move sends; no replay has it), a
+real weapon's hit, and the titan's hunters and tar, which are still each game's own.
+
 **2026-12-11, live, two copies on one PC, Cliff Boss Battle replay.** With one owner and one visitor,
 the native owner applier received a 505-point hit and applied 336.667 damage with group scaling enabled.
 Cliff's life fell from 14,000 to 13,663.333, matching the applier's record. Both copies passed the fault

@@ -324,9 +324,10 @@ its terminal, so every boss is beaten and every row open), enter the private roo
   the copy): `visitor_hit_caught` (the copy's applier caught it), `visitor_hit_applied_once` (the owner applied it once) and a
   drop of the pinned attack's raw damage times `damageScale(2)` in both games. `BOSSES_GODMODE=1` (`lab_godmode`, the
   default for these replays; Higgs's fire otherwise ends both games before the hits) and `0` to leave it off.
-- `BOSSES_STRIKE=1` (a catcher, the whale or the titan): the visitor's hit is `bossstrike 500` (the hematic finishing
-  attack through the game's hit path, on the visitor's asleep copy) instead of the life writer; both games must then agree
-  on one lower life and keep it (`visitor_strike_delivered`, `hit_once_sN`).
+- `BOSSES_STRIKE=1` (a catcher or the whale): the visitor's hit is `bossstrike 500` (the hematic finishing attack through
+  the game's hit path, on the visitor's asleep copy) instead of the life writer; both games must then agree on one lower life
+  and keep it (`visitor_strike_delivered`, `hit_once_sN`). The titan keeps the life writer (`visitor_strike.skipped`): a hit
+  with no attacker faulted his notify handler live and the lab's hit refuses him.
 - `BOSSES_DEFEAT=1` (Cliff or Higgs) adds the stage `defeat` after `hits`: each round the owner's life goes to the floor with
   the dev aid `storybosshit 200` (0.05 %), the visitor's copy follows, and the visitor's `bossstrike 500` is the blow, relayed
   and applied in the owner's game through its hit path (Higgs: a round per phase; at most `BOSSES_DEFEAT_ROUNDS`, 8). Then
