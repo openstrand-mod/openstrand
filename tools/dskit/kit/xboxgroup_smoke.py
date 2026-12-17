@@ -93,7 +93,7 @@ XBOX_SAVES = [LOCAL / 'Packages' / FAMILY / 'SystemAppData' / d for d in ('wgs',
 SOLO = os.environ.get('DS_XBOX_SOLO') == '1'
 def proxy_log():
     logs = sorted(glob.glob(str(DATA / 'redirect-data/redirect-*.log')), key=os.path.getmtime)
-    return Path(logs[-1]).read_text(errors='replace') if logs else ''
+    return Path(logs[-1]).read_bytes().decode('utf-16-le', 'replace') if logs else ''   # the proxy writes UTF-16
 
 def copy_signed(src, to, user):
     """Every file of src into to, a save block re-signed for user (a file that is not one, a picture or a .cfg, as it is)."""
@@ -201,6 +201,7 @@ except StopIteration:
         report['features_off'] = [l[:240] for l in log if re.search(r'has no place|differs from the pinned build|unavailable|refused|failed|FAILED|exception|deferred', l)][:60]
         report['features_off_count'] = len([l for l in log if re.search(r'has no place|differs from the pinned build', l)])
         text = proxy_log()
+        report['mod_init_failed'] = [l[:400] for l in text.splitlines() if 'MOD_INIT_FAILED' in l][:2]
         report['package'] = [l for l in text.splitlines() if 'PACKAGE' in l][:6]
         report['refused_modules'] = sorted({l for l in text.splitlines() if 'MODULE_REFUSE' in l})[:20]
         report['network'] = sorted({re.sub(r'tid=\d+', '', l)[:200] for l in text.splitlines() if re.search(r'NET', l)})[:30]

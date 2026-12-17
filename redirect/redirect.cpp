@@ -1285,7 +1285,8 @@ void install_redirect(void* self,bool releaseSession) {
 #undef ADDNETOPT
 #endif
         note(L"NETWORK",net.mode==redirect::NetMode::enforce?L"enforce":L"log-only",L"peers="+std::to_wstring(net.peers.size())+
-            (net.store==redirect::Store::epic?L" store=epic sign-in hosts="+std::to_wstring(redirect::store_signin_hosts(net.store).size()):L""));
+            (net.store==redirect::Store::epic?L" store=epic sign-in hosts="+std::to_wstring(redirect::store_signin_hosts(net.store).size()):
+             net.store==redirect::Store::xbox?L" store=xbox sign-in hosts=*"+redirect::store_signin_suffix(net.store):L""));
     }
     {
         wchar_t value[16]{};auto n=::GetEnvironmentVariableW(L"COOP_THREAD_TRACE",value,16);
@@ -1452,7 +1453,13 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
             // mod_init takes the config path as UTF-8 (../common/utf8.h; the mod decodes it): any folder name works.
             std::string path;if(!unicode::encode(config,path)) fatal("redirect: mod config path is not valid Unicode\n");
             started=init(path.c_str())!=0;
-            if(!started) {OutputDebugStringA(error());note(L"MOD_INIT_FAILED",L"provider/hook/load unavailable",dll);}
+            if(!started) {
+                // The mod's own reason in the log too (the first thing a new game build breaks shows here), at most 512
+                // characters; text that is not UTF-8 is left out.
+                const char* why=error();std::string text=why?std::string(why).substr(0,512):std::string();std::wstring wide;
+                OutputDebugStringA(text.c_str());
+                note(L"MOD_INIT_FAILED",L"provider/hook/load unavailable",dll+(unicode::decode(text,wide)&&!wide.empty()?L" why="+wide:L""));
+            }
         }
         if(!started) {
             if(c.required) fatal("redirect: REQUIRED mod failed to load/start; provider or hook unavailable\n");

@@ -160,7 +160,7 @@ test: thread-trace-test iat-race-test module-hold-test avrt-proxy-test crash-rec
 portable-test: thread-trace-test | build
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror network_policy.cpp network_test.cpp -o build/network-test
 	./build/network-test
-	@python3 -B ../mod/mutants.py --sources "network_policy.cpp network_test.cpp" NET_ALLOW_ALL NET_EXACT_LOOPBACK NET_NO_PEERS NET_ANY_V6 NET_MAPPED_LOCAL NET_NAME_PREFIX NET_NEVER_REFUSE NET_REFUSE_LOG_ONLY NET_PEER_LOOPBACK_LISTED NET_SERVER_UNLISTED NET_STORE_ANY_BUILD NET_STORE_SUFFIX NET_STORE_ANY_ADDRESS NET_STORE_LEARN_ANY NET_STORE_FROM_PEERS
+	@python3 -B ../mod/mutants.py --sources "network_policy.cpp network_test.cpp" NET_ALLOW_ALL NET_EXACT_LOOPBACK NET_NO_PEERS NET_ANY_V6 NET_MAPPED_LOCAL NET_NAME_PREFIX NET_NEVER_REFUSE NET_REFUSE_LOG_ONLY NET_PEER_LOOPBACK_LISTED NET_SERVER_UNLISTED NET_STORE_ANY_BUILD NET_STORE_SUFFIX NET_STORE_ANY_ADDRESS NET_STORE_LEARN_ANY NET_STORE_FROM_PEERS NET_STORE_XBOX_NONE NET_STORE_XBOX_LOOSE
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror objects.cpp objects_test.cpp -o build/objects-test
 	./build/objects-test
 	@python3 -B ../mod/mutants.py --sources "objects.cpp objects_test.cpp" OBJECT_NONE OBJECT_ALL OBJECT_CASE OBJECT_PREFIX

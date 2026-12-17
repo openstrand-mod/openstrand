@@ -116,6 +116,19 @@ int main() {
         CHECK(classify_host(epic, L"x.api.epicgames.dev") == NetVerdict::deny);
         CHECK(classify_host(epic, L"api.epicgames.dev.example.com") == NetVerdict::deny);
         CHECK(classify_host(epic, L"epicgames.dev") == NetVerdict::deny);
+        // The Xbox app's copy reaches Xbox Live by name (any host under xboxlive.com), and nothing else; no other copy does.
+        CHECK(store_of(0x698aa5dbu, 0x86e0000u) == Store::xbox);
+        CHECK(store_of(0x698aa5dbu, 0x86f0000u) == Store::none);
+        NetPolicy xbox; xbox.store = Store::xbox;
+        CHECK(classify_host(xbox, L"achievements.xboxlive.com") == NetVerdict::store);
+        CHECK(classify_host(xbox, L"user.auth.XboxLive.com.") == NetVerdict::store);
+        CHECK(classify_host(xbox, L"xboxlive.com") == NetVerdict::deny);
+        CHECK(classify_host(xbox, L"evilxboxlive.com") == NetVerdict::deny);
+        CHECK(classify_host(xbox, L"achievements.xboxlive.com.example.com") == NetVerdict::deny);
+        CHECK(classify_host(xbox, L"clientconfig.api.wwsga.me") == NetVerdict::deny);
+        CHECK(classify_host(xbox, L"api.epicgames.dev") == NetVerdict::deny);
+        CHECK(classify_host(steam, L"achievements.xboxlive.com") == NetVerdict::deny);
+        CHECK(classify_host(epic, L"achievements.xboxlive.com") == NetVerdict::deny);
         // The list is not extended by configuration: a host name in the peer list is invalid, and stays refused.
         std::vector<uint32_t> peers;
         CHECK(!parse_net_peers(L"example.com", peers));

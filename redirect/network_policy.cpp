@@ -100,6 +100,8 @@ NetVerdict classify_host(const NetPolicy& p, const std::wstring& raw) {
     if(h.size() > 1 && h.back() == L'.') h.pop_back();   // the fully qualified spelling of the same name
 #ifndef MUTANT_NET_STORE_SUFFIX
     for(auto& name : store_signin_hosts(p.store)) if(h == name) return NetVerdict::store;
+    if(auto& tail = store_signin_suffix(p.store); !tail.empty() && h.size() > tail.size() &&
+       h.compare(h.size() - tail.size(), tail.size(), tail) == 0) return NetVerdict::store;
 #else
     for(auto& name : store_signin_hosts(p.store))
         if(h.size() >= name.size() && h.compare(h.size() - name.size(), name.size(), name) == 0) return NetVerdict::store;
@@ -109,7 +111,11 @@ NetVerdict classify_host(const NetPolicy& p, const std::wstring& raw) {
 
 Store store_of(uint32_t stamp, uint32_t imageSize) {
 #ifndef MUTANT_NET_STORE_ANY_BUILD
-    return mod::stamps::is(mod::stamps::Epic, stamp, imageSize) ? Store::epic : Store::none;
+    if(mod::stamps::is(mod::stamps::Epic, stamp, imageSize)) return Store::epic;
+#ifndef MUTANT_NET_STORE_XBOX_NONE
+    if(mod::stamps::is(mod::stamps::Xbox, stamp, imageSize)) return Store::xbox;
+#endif
+    return Store::none;
 #else
     (void)stamp; (void)imageSize; return Store::epic;
 #endif
@@ -132,6 +138,17 @@ const std::vector<std::wstring>& store_signin_hosts(Store s) {
     };
     static const std::vector<std::wstring> none;
     return s == Store::epic ? epic : none;
+}
+
+const std::wstring& store_signin_suffix(Store s) {
+    // Xbox Live: the Xbox app's game signs in, reads its achievements and title storage through XCurl inside the game
+    // process (live 2026-12-17: achievements.xboxlive.com refused). Any name under the domain, never the domain's look-alikes.
+#ifndef MUTANT_NET_STORE_XBOX_LOOSE
+    static const std::wstring xbox = L".xboxlive.com", none;
+#else
+    static const std::wstring xbox = L"xboxlive.com", none;
+#endif
+    return s == Store::xbox ? xbox : none;
 }
 
 void learn_store_addresses(NetPolicy& p, const std::wstring& host, const std::vector<Endpoint>& answer) {
