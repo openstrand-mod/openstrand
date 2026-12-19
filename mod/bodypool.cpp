@@ -84,10 +84,17 @@ Clear clear(const discovery::Sampler& s,uint64_t unit,const Find& find,const Des
 #endif
     c.room=Room::Ready;return c;
 }
+const codepins::Table& destroyPin(){
+    static const codepins::Table t={{"body destroy",BodyDestroy,{0x40,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x28,0x48,0x63,0x41,0x50,0x45,0x33},
+#ifndef MUTANT_BODYPOOL_PIN_STEAM_BYTES
+        {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x63,0x41,0x50,0x4c,0x8d,0x51,0x50,0x48,0x8b,0xda}}}
+#endif
+        }};
+    return t;
+}
 bool pinned(const discovery::Sampler& s,uint64_t unit){
-    static const std::array<uint8_t,16> want{{0x40,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x28,0x48,0x63,0x41,0x50,0x45,0x33}};
     uint64_t vt=0,slot=0;
-    return codepins::differs(s,"body destroy",BodyDestroy,want.data(),want.size()).empty()&&rd(s,unit,vt)&&vt&&rd(s,vt+UnitDestroySlot,slot)&&slot==s.base+BodyDestroy;
+    return codepins::compare(s,destroyPin()[0]).empty()&&rd(s,unit,vt)&&vt&&rd(s,vt+UnitDestroySlot,slot)&&slot==s.base+BodyDestroy;
 }
 Find nativeFind(discovery::Sampler& s){
 #ifdef _WIN32

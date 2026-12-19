@@ -8,6 +8,14 @@
 #include <vector>
 #include "gamelayout.h"
 namespace mod::arenaplan {
+const codepins::Table& pinTable(){
+    static const codepins::Table t={{"lookup",Lookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2},
+#ifndef MUTANT_ARENAPLAN_PIN_STEAM_BYTES
+        {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}}}
+#endif
+        }};
+    return t;
+}
 namespace {
 template<class T> bool read(const discovery::Sampler& s,uint64_t a,T& v){
     const bool ok=s.readStrict(a,&v,sizeof v);
@@ -21,8 +29,7 @@ std::string hex(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.s
 // Raw byte order, matching the full UUID inventories; never truncate a load key.
 std::string uuid(const Uuid& v){std::ostringstream o;o<<std::hex<<std::setfill('0');for(auto b:v)o<<std::setw(2)<<unsigned(b);return o.str();}
 bool pin(const discovery::Sampler& s){
-    const std::array<uint8_t,16> want={0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2};
-    return codepins::differs(s,"lookup",Lookup,want.data(),want.size()).empty();
+    return codepins::compare(s,pinTable()[0]).empty();
 }
 struct Fact {uint64_t object=0;Uuid key{};};
 bool fact(const discovery::Sampler& s,uint64_t at,Fact& f){

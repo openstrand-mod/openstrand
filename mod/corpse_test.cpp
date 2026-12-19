@@ -1,3 +1,4 @@
+#include "xboxpins_test.h"
 #include "corpse.h"
 #include <cstdio>
 #include <set>
@@ -6,6 +7,7 @@ using namespace mod::corpse;
 static Look look(uint64_t key,bool dead,bool carried=false,bool realized=true,bool hidden=false,bool removed=false){Look l;l.key=key;l.dead=dead;l.carried=carried;l.realized=realized;l.hidden=hidden;l.removed=removed;return l;}
 static bool has(const std::vector<Fate>& v,uint64_t key,uint8_t value){for(auto& f:v)if(f.key==key&&f.value==value)return true;return false;}
 int main(){
+    REQUIRE(mod::corpse::hidePin().size()==1);REQUIRE(mod::corpse::hidePin()[0].builds.size()==1);REQUIRE(mod::xboxpins::problems(mod::corpse::hidePin()).empty());
     // The wire values: 3 lying, 4 carried, 5 gone; everything else is a live down or unknown.
     CHECK(fromValue(3)==State::Lying&&fromValue(4)==State::Carried&&fromValue(5)==State::Gone);
     CHECK(!fromValue(0)&&!fromValue(1)&&!fromValue(2)&&!fromValue(6)&&!fromValue(255));

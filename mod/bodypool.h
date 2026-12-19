@@ -22,6 +22,7 @@
 // The same sweep runs every tick for the units of mod-made human actors, so a body given back when one of them drops
 // to a lower detail level is gone before he comes back up.
 #include "gamelayout.h"
+#include "codepins.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
@@ -55,6 +56,7 @@ Destroy native(discovery::Sampler&);
 constexpr uint64_t ActorManagerSlot=game::GameActorManager::Slot,ActorById=game::GameActorManager::ActorById;
 Find nativeFind(discovery::Sampler&);
 bool pinned(const discovery::Sampler&,uint64_t unit);
+const codepins::Table& destroyPin();   // the body destroy function, with the Xbox build's own bytes (same scan, the erase is out of line there)
 
 // ---- The game's actor/locator bookkeeping, which an actor's release erases unchecked ----
 // Live mx4 (2026-11-26): `despawn` of a Higgs crashed the game in his release (0x22fbd10 -> 0x22f8df0 -> his vt[+0xd0]

@@ -1,4 +1,5 @@
 // A unit's pool of bodies (bodypool.h) against fake memory: which bodies are destroyed, which are waited for.
+#include "xboxpins_test.h"
 #include "bodypool.h"
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,7 @@ struct Fake : testsup::Memory {
 };
 }
 int main(){
+    CHECK(destroyPin().size()==1);CHECK(destroyPin()[0].builds.size()==1);CHECK(mod::xboxpins::problems(destroyPin()).empty());
     // Nothing in the pool: ready, nothing destroyed.
     {Fake f;auto c=f.run();CHECK(c.room==Room::Ready&&c.destroyed==0&&f.destroyed.empty());}
     // A body another actor had, given back (actor id none, not pending): destroyed through the unit's own call, verified.

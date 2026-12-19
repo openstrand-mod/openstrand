@@ -530,6 +530,31 @@
    "pinned": "0x23f60d0",
    "build": "0x2477b10",
    "why": "the world's entity-ignore body: the entity-tree thunk (paired by identical bytes) ends in a jmp to it in both builds, with the same arguments (world manager, entity, filter, flag byte); both read entity+0x88 and test bit 31 first and take the flag byte as the fourth argument"
+  },
+  {
+   "pinned": "0x19d5650",
+   "build": "0x1a25bc0",
+   "why": "game heap allocation (size): both take the size in rcx, call the thread's allocator object's slot +0x20 with (size, 0x10) and call the same 'System Memory OverRun!' failure function when it returns null; the message clone code (message RTTI factory, then copy) calls it for the buffer in both builds"
+  },
+  {
+   "pinned": "0x2a98510",
+   "build": "0x2bfc9c0",
+   "why": "DSMuleGameActorLocator constructor body: the type's constructor body in each build's RTTI record, reached by the one-jump factory that both builds' RTTI constructor slot points at"
+  },
+  {
+   "pinned": "0x333b210",
+   "build": "0x28e96b0",
+   "why": "Mission record lookup (record map, id, kinds mask): same three-table probe by kind bit, same 0x18-byte entries returning the value at +0x10."
+  },
+  {
+   "pinned": "0x22f8360",
+   "build": "0x2361070",
+   "why": "Weapon slot removal by owner (slot count at +0x50, 24-byte slots at +0x58, owner+0x20 key): same scan, then the same trailing call through the game heap object."
+  },
+  {
+   "pinned": "0x2ab1090",
+   "build": "0x2beac30",
+   "why": "MULE actor hide virtual: same base call, then the same hide/show calls on the owner's component at +0x160 and the same field at +0x290."
   }
  ],
  "sites": [
@@ -1306,6 +1331,30 @@
    "build": "0x39dcf04",
    "size": 7,
    "why": "The faint state passes the same two transforms in rdx and r8 after the wake lookup. Its flow manager load moved inside the id 5 request, from the same global as GameOver."
+  },
+  {
+   "pinned": "0x4c1aa50",
+   "build": "0x50840a0",
+   "size": 8,
+   "why": "DSPatrolPath RTTI object, constructor slot (+0x20): the factory that takes the object in rdx and jumps to the constructor body; the object's other members map already and the type's size (0xf0) is the same in both builds"
+  },
+  {
+   "pinned": "0x4c1c7f0",
+   "build": "0x5084160",
+   "size": 8,
+   "why": "DSPatrolPathNode RTTI object, constructor slot (+0x20): the factory that takes the object in rdx, same in both builds"
+  },
+  {
+   "pinned": "0x4c0da90",
+   "build": "0x507dbf0",
+   "size": 8,
+   "why": "DSMuleGameActorLocator RTTI object, constructor slot (+0x20): the factory that takes the object in rdx and jumps to the constructor body"
+  },
+  {
+   "pinned": "0x2919f78",
+   "build": "0x2a100c9",
+   "size": 32,
+   "why": "weapon slot allocator's scan loop (slots at +0x70, stride 0x530, free id byte 0x5d at +0x12, 0x120 of them): the same instructions after the lock call in both builds"
   }
  ]
 }

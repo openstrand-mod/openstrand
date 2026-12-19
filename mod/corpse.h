@@ -15,6 +15,7 @@
 //
 // Design from Stranded Together (native/mod/enemy_rules.hpp CorpseState, HostCorpseState, CorpseLease; docs/enemy-sync.md section 35),
 // rewritten for N players: no host, the server's revision orders the news, a key held by another game is never said again from here.
+#include "codepins.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
@@ -73,5 +74,6 @@ bool contested(State remote,bool carriedHere);
 // ---- the game: the actor's hide (vtable +0x48, DSMuleGameActor 0x2ab1090), checked by its bytes. Windows, game thread. -----------------------
 constexpr uint64_t RvaHide=0x2ab1090,SlotHide=0x48,FlagsOffset=0x88;
 constexpr uint32_t HiddenBit=1;
+const codepins::Table& hidePin();   // the MULE actor hide function, with the Xbox build's own bytes (same vfunc, same fields)
 std::function<void(uint64_t actor,bool hidden)> nativeHide(discovery::Sampler&);   // throws when the code differs, and off Windows
 }

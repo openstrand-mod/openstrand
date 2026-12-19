@@ -4,6 +4,14 @@
 #include <set>
 #include <stdexcept>
 namespace mod::corpse {
+const codepins::Table& hidePin(){
+    static const codepins::Table t={{"MULE actor hide",RvaHide,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x40},
+#ifndef MUTANT_CORPSE_PIN_STEAM_BYTES
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40}}}
+#endif
+        }};
+    return t;
+}
 const char* text(State s){
     switch(s){
         case State::None:return "alive";
@@ -132,8 +140,7 @@ std::function<void(uint64_t,bool)> nativeHide(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native corpse hide requires Windows");
 #else
-    const uint8_t want[12]={0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x40};
-    if(!mod::codepins::differs(s,"MULE actor hide",RvaHide,want,12).empty())throw std::runtime_error("MULE actor hide function differs");
+    if(!mod::codepins::compare(s,hidePin()[0]).empty())throw std::runtime_error("MULE actor hide function differs");
     auto* sp=&s;
     return [sp](uint64_t actor,bool hidden){
         uint64_t vt=0,fn=0;

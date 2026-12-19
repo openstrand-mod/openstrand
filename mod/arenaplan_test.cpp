@@ -1,3 +1,4 @@
+#include "xboxpins_test.h"
 #include "arenaplan.h"
 #include "gamelayout.h"
 #include <array>
@@ -26,6 +27,8 @@ struct World {
     }
 };
 int main(){try{
+    REQUIRE(mod::arenaplan::pinTable().size()==1);REQUIRE(mod::arenaplan::pinTable()[0].builds.size()==1);REQUIRE(mod::xboxpins::problems(mod::arenaplan::pinTable()).empty());
+    {auto img=std::make_unique<mod::fakexbox::Image>();img->put(mod::arenaplan::pinTable());REQUIRE(mod::codepins::compare(img->sampler,mod::arenaplan::pinTable()[0]).empty());}
     REQUIRE(parse("arenaplan titan run","run")==Boss::Titan);REQUIRE(parse("arenaplan whale run\n","run")==Boss::Whale);
     for(auto t:{"arenaplan titan old","arenaplan titan run extra","arenaplan catcher run","arenaplan run","arenaload titan run"})REQUIRE(!parse(t,"run"));
     REQUIRE(!parse("arenaplan titan run",""));

@@ -1,6 +1,7 @@
 #pragma once
 // Read-only boss-arena research, pinned build 13300582. No load, fact write, reference hold or unload adapter.
 // puppet.cargo: arenaplan titan|whale STAMP. See game_offsets.md, "Direct arena loading inventory".
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <optional>
@@ -8,6 +9,7 @@
 namespace mod::arenaplan {
 enum class Boss:uint8_t {Titan,Whale};
 constexpr uint64_t Lookup=0x333b210;
+const codepins::Table& pinTable();   // the mission record lookup, with the Xbox build's own bytes
 constexpr uint64_t MainClass=0x3ec7ad0,SubClass=0x3ec7f28,FreeClass=0x3ebf308;
 constexpr uint64_t SceneClass=0x3ebe9e8,FactClass=0x3bbaf58;
 struct Gate {bool lab=false,thread=false,loaded=false;};
