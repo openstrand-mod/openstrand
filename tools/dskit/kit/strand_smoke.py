@@ -65,7 +65,7 @@ try:
     check('requests_changed', 'RECEIVED answer requests changed' in modlog())
     both = lambda: (lambda o: o.get(bridge) == (0, 2) and o.get(shelter) == (0, 2))(objects())
     check('both_activated', bool(until(both, 60)))
-    porter = lambda: len(re.findall(r'^object \S+ type \w in area \d+ by Porter$', events(), re.M))
+    porter = lambda: len(re.findall(r'^object \S+ type \w in area \d+ by (?!Bea$).+$', events(), re.M))   # the porter's name is the store account's: anybody but the builder
     check('offered_20', bool(until(lambda: porter() >= 20, 420, 5))); report['offered'] = porter()
     report['offer_lines'] = [l for l in modlog().splitlines() if l.startswith('OFFER') and ('own structures' in l or 'failed' in l or 'refused' in l)][-6:]
     check('offer_counted', any(re.match(r'OFFER \d+ own structures', l) for l in report['offer_lines']))
