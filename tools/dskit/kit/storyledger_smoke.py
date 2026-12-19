@@ -216,6 +216,9 @@ def configure(c, slot):
     # No cutscene following: the order's end starts a story cutscene, and the first holder would be taken into it (seven
     # minutes) instead of standing at his terminal for the last stage.
     c.update(case_ledger=True, group_orders=True, share_story_cases=True, cutscene_follow=False)
+    # STORYLEDGER_FACTS=0: the group's story facts are read but not set here (a control run for the last stage: a fact of the
+    # next order's cutscenes, set in a game that still has the order to finish, makes its story skip them).
+    if os.environ.get('STORYLEDGER_FACTS') == '0': c['story_facts_apply'] = False
 
 
 # -- readers ------------------------------------------------------------------------------------------------------------
