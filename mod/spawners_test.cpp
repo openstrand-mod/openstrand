@@ -1047,7 +1047,7 @@ int main(){
             for(const auto& p:*t){
                 CHECK(p.builds.size()==1&&p.builds[0].bytes.empty());
                 auto img=std::make_unique<mod::fakexbox::Image>();auto q=p;q.builds.clear();img->put(q);   // its pinned bytes where the Xbox place is
-                CHECK(!codepins::compare(img->sampler,p).empty());}
+                CHECK(!mod::codepins::compare(img->sampler,p).empty());}
         auto img=std::make_unique<mod::fakexbox::Image>();
         for(const auto* t:{&catcherPins(),&catcherXboxPins(),&mulePins(),&warriorPins(),&warriorXboxPins(),&missionPins(),&factPins(),&farPins(),&holdPins()})img->put(*t);
         CHECK(catcherProblems(img->sampler).empty()&&mulesProblems(img->sampler).empty()&&warriorProblems(img->sampler).empty());
@@ -1057,6 +1057,10 @@ int main(){
         CHECK(emptyPathPins(path->sampler).empty());
         auto wrong=std::make_unique<mod::fakexbox::Image>();wrong->put(emptyPathTable());wrong->rip(PathSampleCall,1,5,PathSample+0x10);
         CHECK(!emptyPathPins(wrong->sampler).empty());
+        // The pinned build's sampler bytes at the Xbox place are not that function: refused there.
+        {auto steam=emptyPathTable();for(auto& p:steam)p.builds.clear();
+         auto stand=std::make_unique<mod::fakexbox::Image>();stand->put(steam);stand->rip(PathSampleCall,1,5,PathSample);
+         CHECK(!emptyPathPins(stand->sampler).empty());}
         // The mission lookup's first argument: the record table on the pinned build, the system itself on the Xbox build.
         World w;
         CHECK(missionRecords(w.sampler().base,0x1000)==0x1000+mod::game::DSMissionSystem::Records);
