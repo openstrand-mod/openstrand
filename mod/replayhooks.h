@@ -16,6 +16,7 @@
 // mismatch. The records are kept in a small ring the mod drains on the game thread.
 #include "discovery.h"
 #include <cstdint>
+#include <string>
 #include <vector>
 namespace mod::replayhooks {
 enum class Kind : uint8_t { Accept=1, Blackboard=2, Script=3, Start=4 };
@@ -23,6 +24,12 @@ enum class Kind : uint8_t { Accept=1, Blackboard=2, Script=3, Start=4 };
 // Start: a=mission id, b=the check's result (0 or 1).
 struct Record { Kind kind=Kind::Accept; uint64_t a=0,b=0,c=0; };
 constexpr size_t Ring=64;
+// One of the four sites: the call (in its caller), the callee, the padding behind code the stub is put into, and the callee's
+// first bytes. The pinned build's pinned-build RVAs; the Xbox build's are its own (image.h BuildOnly), for it inlines
+// the accept's getter and moved the others.
+struct Place { const char* name; uint64_t call,target,pad; std::vector<int16_t> head; };
+const std::vector<Place>& places(bool xbox);
+std::string verify(const discovery::Sampler&);   // "" when every site of the running build is as expected
 void install(discovery::Sampler&);   // throws when it cannot; game thread
 bool installed();
 std::vector<Record> drain();         // the records since the last drain (the newest Ring)

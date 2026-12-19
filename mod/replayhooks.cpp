@@ -2,6 +2,7 @@
 #include "image.h"
 #include "replayhooks.h"
 #include "gamelayout.h"
+#include "buildsel.h"
 #include <atomic>
 #include <cstring>
 #include <mutex>
@@ -11,7 +12,7 @@ namespace mod::replayhooks {
 namespace {
 std::atomic<bool> on{false};std::atomic<int64_t> mission{-1};std::atomic<int32_t> code{-1};
 std::mutex lock;std::vector<Record> ring;
-void keep(const Record& r){std::lock_guard<std::mutex> g(lock);if(ring.size()>=Ring)ring.erase(ring.begin());ring.push_back(r);}
+[[maybe_unused]] void keep(const Record& r){std::lock_guard<std::mutex> g(lock);if(ring.size()>=Ring)ring.erase(ring.begin());ring.push_back(r);}
 #ifdef _WIN32
 mod::ImageBase imageBase={};
 using Fn=uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t);
@@ -34,35 +35,85 @@ uint64_t start(uint64_t s,uint64_t id,uint64_t r8,uint64_t r9){
     keep({Kind::Start,id,ok?1u:0u,0});
     return result;}
 codepatch::Group patches("replayhooks");
-struct Site { uint64_t call,target,pad; uint8_t head[8]; Fn* original; void* hook; };
+struct Hook { Fn* original; void* hook; };
 #endif
 }
 bool installed(){return on.load();}
 int64_t lastMission(){return mission.load();}
 int32_t lastCode(){return code.load();}
 std::vector<Record> drain(){std::lock_guard<std::mutex> g(lock);std::vector<Record> out;out.swap(ring);return out;}
+const std::vector<Place>& places(bool xbox){
+    // Xbox: the build's own places (image.h BuildOnly), because the build inlines the small getter the menu's accept calls (the
+    // hook takes the next call that gets the same hub and sees the same menu data in rcx), and hands the record table by the
+    // mission system itself (the hook passes every argument on untouched, so that is the game's business).
+    static const std::vector<Place> pinned={
+        {"accept",0x30ee879,0x307a4f0,0x30ee89f,{0x48,0x83,0xec,0x28,0xe8,0xa7,0x80,0xf9}},
+        {"blackboard",0x27677ef,0x273fe10,0x27679fe,{0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20}},
+        {"script",0x33c9c45,0x333b890,0x33c9c6e,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83}},
+        {"start",0x33b80bc,0x33b0bc0,0x33b8710,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57}}};
+    static const std::vector<Place> xboxPlaces={
+        {"accept",0x366ca49,0x355af80,0x366cab4,{0x48,0x81,0xec,0xe8,0x00,0x00,0x00,0x48}},
+        {"blackboard",0x28dbe21,0x27c4e60,0x28dc401,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74}},
+        {"script",0x399f19e,0x3982280,0x399f1c4,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83}},
+        {"start",0x3953e26,0x3953720,0x3953fc4,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57}}};
+    return xbox?xboxPlaces:pinned;
+}
+static bool xboxBuild(const discovery::Sampler& s){
+#ifndef MUTANT_REPLAYHOOKS_XBOX_AS_PINNED
+    return buildsel::xbox(s);
+#else
+    (void)s;return false;
+#endif
+}
+static uint64_t where(const discovery::Sampler& s,bool xbox,uint64_t v){return xbox?s.base.only({"xbox",v}):uint64_t(s.base+v);}
+// "" when the place's call, its target's first bytes and the padding behind are as expected, else why not.
+static std::string verifyPlace(const discovery::Sampler& s,const Place& p,bool xbox){
+    const std::string name=std::string("replay ")+p.name;
+    if(!xbox){
+        if(!codepins::differs(s,"replay call",p.call,std::vector<int16_t>{0xe8}).empty())return "a replay call site differs";
+        if(!codepins::reaches(s,"replay call",p.call,1,5,p.target).empty())return "a replay call's target differs";
+        if(!codepins::differs(s,"replay function",p.target,p.head).empty())return "a replay function differs";
+    }else{
+        const uint64_t call=where(s,true,p.call),target=where(s,true,p.target);
+        if(image::unmapped(call)||image::unmapped(target))return name+" has no place in this build";
+        uint8_t c[5]{};
+        if(!codepins::read(s,call,c,5)||c[0]!=0xe8)return "a replay call site differs";
+        int32_t rel;std::memcpy(&rel,c+1,4);
+#ifndef MUTANT_REPLAYHOOKS_XBOX_TARGET
+        if(call+5+int64_t(rel)!=target)return "a replay call's target differs";
+#endif
+        std::vector<uint8_t> got(p.head.size());
+        if(!codepins::read(s,target,got.data(),got.size()))return "a replay function differs";
+        for(size_t i=0;i<got.size();++i)if(got[i]!=uint8_t(p.head[i]))return "a replay function differs";
+    }
+    uint8_t pad[12]{};const uint64_t at=where(s,xbox,p.pad);
+    if(image::unmapped(at)||!s.read(at,pad,12))return "padding unreadable";
+#ifndef MUTANT_REPLAYHOOKS_PAD
+    for(auto b:pad)if(b!=0xcc)return "padding in use";
+#endif
+    return {};
+}
+std::string verify(const discovery::Sampler& s){
+    const bool xbox=xboxBuild(s);
+    for(const auto& p:places(xbox))if(auto why=verifyPlace(s,p,xbox);!why.empty())return why;
+    return {};
+}
 #ifdef _WIN32
 void install(discovery::Sampler& s){
     if(on.load())return;
-    Site sites[4]={
-        {0x30ee879,0x307a4f0,0x30ee89f,{0x48,0x83,0xec,0x28,0xe8,0xa7,0x80,0xf9},&acceptFn,reinterpret_cast<void*>(accept)},
-        {0x27677ef,0x273fe10,0x27679fe,{0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20},&blackboardFn,reinterpret_cast<void*>(blackboard)},
-        {0x33c9c45,0x333b890,0x33c9c6e,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83},&scriptFn,reinterpret_cast<void*>(script)},
-        {0x33b80bc,0x33b0bc0,0x33b8710,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57},&startFn,reinterpret_cast<void*>(start)}};
-    for(auto& site:sites){
-        uint8_t pad[12]{};
-        if(!mod::codepins::differs(s,"replay call",site.call,std::vector<int16_t>{0xe8}).empty())throw std::runtime_error("a replay call site differs");
-        if(!mod::codepins::reaches(s,"replay call",site.call,1,5,site.target).empty())throw std::runtime_error("a replay call's target differs");
-        if(!mod::codepins::differs(s,"replay function",site.target,site.head,8).empty())throw std::runtime_error("a replay function differs");
-        if(!s.read(s.base+site.pad,pad,12))throw std::runtime_error("padding unreadable");
-        for(auto b:pad)if(b!=0xcc)throw std::runtime_error("padding in use");}
+    const bool xbox=xboxBuild(s);
+    const auto& list=places(xbox);
+    Hook hooks[4]={{&acceptFn,reinterpret_cast<void*>(accept)},{&blackboardFn,reinterpret_cast<void*>(blackboard)},
+        {&scriptFn,reinterpret_cast<void*>(script)},{&startFn,reinterpret_cast<void*>(start)}};
+    if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
     imageBase=s.base;
     std::vector<codepatch::Item> items;
-    for(auto& site:sites){
-        *site.original=reinterpret_cast<Fn>(s.base+site.target);
-        const auto to=codepatch::rel32(s.base+site.call+5,s.base+site.pad);if(!to)throw std::runtime_error("code cannot be written");
-        items.push_back(codepatch::code("replay stub",s.base+site.pad,codepatch::jump(codepatch::Jump::Rax12,s.base+site.pad,reinterpret_cast<uint64_t>(site.hook))));
-        items.push_back(codepatch::code("replay call",s.base+site.call+1,codepatch::bytesOf(*to)));}
+    for(size_t i=0;i<4;++i){
+        const uint64_t call=where(s,xbox,list[i].call),target=where(s,xbox,list[i].target),pad=where(s,xbox,list[i].pad);
+        *hooks[i].original=reinterpret_cast<Fn>(target);
+        const auto to=codepatch::rel32(call+5,pad);if(!to)throw std::runtime_error("code cannot be written");
+        items.push_back(codepatch::code("replay stub",pad,codepatch::jump(codepatch::Jump::Rax12,pad,reinterpret_cast<uint64_t>(hooks[i].hook))));
+        items.push_back(codepatch::code("replay call",call+1,codepatch::bytesOf(*to)));}
     std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     on.store(true);
 }
