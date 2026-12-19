@@ -200,7 +200,7 @@ holder. Nothing waits. A copy started by hand with `ds.py launch` does not take 
 | `wait TEXT SECONDS` | Wait for a mod log line (`AUTO in game`: the world is loaded) |
 | `log N` | The last N lines of the copy's mod log |
 | `shot NAME` | A picture of the copy's window, also when it has no focus (`<evidence>/TAG-NAME.png`) |
-| `pad LINE..` | Write a `pad.script`: `key W+SHIFT 1500`, `mouse 800 0 400`, `tap E`, `click L`, `wait 500`, `waitui STATE MS` (grammar in `mod/pad.h`) |
+| `pad LINE..` | Write a `pad.script`: `key W+SHIFT 1500`, `mouse 800 0 400`, `tap E`, `click L`, `wait 500`, `waitui STATE MS`, `key W 8000 until near X Y M`, `wait 15000 until still 800`, `until carried HASH N` (grammar in `mod/pad.h`) |
 | `keys STEP..` | The older step syntax `tap:KEY[:ms] hold:KEY:ms wait:ms look:dx:dy click:L`, translated to a pad script |
 | `cmd FILE VERB..` | One mod command file (for example `puppet.cargo`, `puppet.ride`); the answer lines are printed |
 | `double crowd N`, `alive` | The lab's stand-in crowd of N more Sams around the porter; whether the process is alive |

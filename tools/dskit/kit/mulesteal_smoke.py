@@ -35,8 +35,11 @@ RESEARCH NOTE (what the real game does, what the kit can drive)
  `wcargo mule|posts|census|take`, `rec`, `worldmules` (who runs each camp MULE). Not readable today: a MULE's task or its
  actor flags (`+0xea4`, camp phase `+0x214`) outside `wcargo gather`'s own log line; the smoke therefore follows the MULE's
  place and its distance to the post as the proxy for "carrying it to the post" and records `worldmules` rows.
- THE RECIPE (default MULESTEAL_RECIPES=calm,near,gather; each rung waits for the record to leave the ground, the first theft ends
- the ladder; a failed rung costs nothing but its wait):
+ TWO QUESTIONS, TWO RUNS. The default (MULESTEAL_RECIPES=gather) asks whether the co-op layer handles a theft: the game's own take call
+ makes it at once, so every run judges the ledger, the post and the take-back. MULESTEAL_RECIPES=natural (calm,near) asks whether the
+ game's AI steals by itself: a chance, so run it several times and count `natural` in the reports (`acted`, `seconds`). A natural run in
+ which no MULE took the crate fails with report `outcome` `ai_did_not_act`: the co-op layer was not judged.
+ THE RECIPE (each rung waits for the record to leave the ground, the first theft ends the ladder; a failed rung costs its wait):
    calm     the crate lies 3 m from the camp's central MULE (made by `create` with s0 5 m west of it, godmode on); s0 then
             stands MULESTEAL_STANDOFF_M (90) from the camp centre, s1 behind him (150): outside every sight rule, so only
             the baggage radar and the camp's own sensors can send a MULE to it. Wait MULESTEAL_CALM_S (240).
@@ -44,7 +47,7 @@ RESEARCH NOTE (what the real game does, what the kit can drive)
             that notices cargo goes for it.
    near     s0 (godmode on) goes to MULESTEAL_NEAR_M (35) from the centre for MULESTEAL_NEAR_S (180) so the camp fights him
             (no damage, no knock-down), the crate lying in the middle; then back at the standoff for 120 s.
-   gather   the last rung: the game's own MULE take call (`wcargo gather UUID INDEX`, 0x2acc050, what the camp manager's update
+   gather   the default, alone (after other rungs when listed): the game's own MULE take call (`wcargo gather UUID INDEX`, 0x2acc050, what the camp manager's update
             calls for a theft) by the standing camp MULE nearest the crate. It puts the record on that MULE's carrier as an AI pick-up
             does, so every later stage (theft report, custody, home, post, take-back) is proven on every run. Reported as rung
             `gather` and `left_by` `gather` (the AI rungs: `ai`); the AI's own theft is observed, not required.
@@ -103,9 +106,14 @@ import traceback
 
 RESINS = 0x0782598d   # 125983117
 Z = '143.63'
-PICKUP = ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000']
+def pickup(count):
+    """The pad that picks the crate up, done as soon as Sam carries COUNT of them (pad.h `until`)."""
+    return ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 10000 until carried %d %d' % (RESINS, count)]
+
+
 LIVE_WHERE = ('ground', 'porter', 'vehicle', 'cart', 'shelf', 'lost', 'mule', 'post')   # every `where` but gone and delivered
 RECIPES = ('calm', 'alert', 'near', 'gather', 'carried')
+NATURAL = ('calm', 'near')   # MULESTEAL_RECIPES=natural
 ROW = re.compile(r'(WCARGO row=\w+[^\n]*)')
 REFUSAL = re.compile(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?CASES [^\n]*(?:status [45]\d\d|not applied|refused|no record of|unavailable|could not be read)[^\n]*', re.M)
 TEXT_LINES = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?((?:CASES|MULECARGO|WORLDMULE|AUTHORITY world MULE|MULE test|BAGGAGE|MULEENGAGE|MULEPOST)[^\n]*)'
@@ -310,13 +318,13 @@ def first_seen(samples, place):
 
 
 def recipes_from(env):
-    """MULESTEAL_RECIPES (comma list of calm, alert, near, gather, carried) as a list; the default has no carried and no alert (in ten
-    runs, mf1-mf7 and mci1-mci3, the alert never made the near game's MULE take the crate)."""
-    raw = env.get('MULESTEAL_RECIPES', 'calm,near,gather')
-    out = [r.strip() for r in raw.split(',') if r.strip()]
+    """MULESTEAL_RECIPES (comma list of calm, alert, near, gather, carried, or natural = calm,near) as a list. The default is gather
+    alone; alert is in neither (in ten runs, mf1-mf7 and mci1-mci3, it never made the near game's MULE take the crate)."""
+    raw = env.get('MULESTEAL_RECIPES', 'gather')
+    out = [x for r in raw.split(',') if r.strip() for x in (NATURAL if r.strip() == 'natural' else (r.strip(),))]
     bad = [r for r in out if r not in RECIPES]
     if bad or not out:
-        raise SystemExit('MULESTEAL_RECIPES: a comma list of %s (got %r)' % (', '.join(RECIPES), raw))
+        raise SystemExit('MULESTEAL_RECIPES: natural or a comma list of %s (got %r)' % (', '.join(RECIPES), raw))
     return list(dict.fromkeys(out))
 
 
@@ -479,6 +487,18 @@ def godmode(slot, on):
     ds(slot, 'cmd', 'puppet.cargo', 'godmode', 'on' if on else 'off')
 
 
+def camp_ready(slot):
+    """The camp as SLOT's game lists it once it has streamed in: ({uuid: mule}, cargo rows, post rows, [the MULEs, nearest first]) when a
+    MULE is within MULESTEAL_ANCHOR_M of the centre and the posts are listed, the same number of each in two reads running. None yet."""
+    ms, cargo = mules(slot)
+    rows = posts(slot) if ms else None
+    near = sorted((m for m in (ms or {}).values() if m['at']), key=lambda m: metres(m['at'], state['camp']))
+    size = (len(ms or {}), len(rows or []))
+    steady, state['camp_size'] = state.get('camp_size') == size, size
+    OBS['camp_seen'] = dict(mules=size[0], posts=size[1], nearest_m=metres(near[0]['at'], state['camp']) if near else None)
+    return (ms, cargo, rows, near) if steady and rows and near and metres(near[0]['at'], state['camp']) <= S['anchor'] else None
+
+
 def elapsed():
     return round(time.monotonic() - state['t0'])
 
@@ -519,24 +539,24 @@ def stage_setup():
     camp = state['camp']
     live.require('s0_at_standoff', goto(0, standoff(camp, S['standoff'])))
     live.require('s1_far_behind', goto(1, standoff(camp, S['far'])))
-    time.sleep(25)   # the camp streams in
+    live.ready('s0_ready_at_standoff', 0)
+    live.ready('s1_ready_far_behind', 1)
+    began = time.monotonic()
+    camp_now = until(lambda: camp_ready(0), 120, 2)   # streamed in, and a MULE on its rounds near enough (the anchor)
+    OBS['camp_ready_s'] = round(time.monotonic() - began, 1)
+    live.require('camp_ready_s0', bool(camp_now))
+    ms, cargo, posts0, near = camp_now
     base['ids'] = {x['id'] for x in (server_cases(0) or [])}
     for s in (0, 1):
         now = census(s) or []
         base['handles'][s] = {x['handle'] for x in now if x['hash'] == RESINS}
         base['carried'][s] = carried(s) or 0
     report['baseline'] = dict(ids=sorted(base['ids']), handles={'s%d' % s: sorted(hex(h) for h in base['handles'][s]) for s in (0, 1)}, carried=base['carried'])
-    ms, cargo = mules(0)
-    live.require('s0_lists_camp_mules', bool(ms))
     OBS['mules_s0'] = [dict(uuid=m['uuid'], at=m['at'], id=m['id'], from_camp=metres(m['at'], camp)) for m in ms.values()][:40]
     OBS['mule_cargo_rows_s0'] = [c for c in cargo][:40]
-    near = sorted((m for m in ms.values() if m['at']), key=lambda m: metres(m['at'], camp) or 1e9)
-    # MULESTEAL_ANCHOR_M (120): the camp's MULEs walk their rounds; the nearest is the thief's anchor (the crate is set by it)
-    live.require('camp_has_a_mule_near', bool(near) and (metres(near[0]['at'], camp) or 1e9) <= S['anchor'])
     state['anchor'] = near[0]
     OBS['anchor_mule'] = dict(uuid=near[0]['uuid'], at=near[0]['at'], from_camp=metres(near[0]['at'], camp))
-    rows = {s: posts(s) for s in (0, 1)}
-    live.require('posts_listed_s0', bool(rows[0]))
+    rows = {0: posts0, 1: posts(1)}
     for s in (0, 1):
         base['posts'][s] = rows[s] or []
         OBS['posts_s%d' % s] = [dict(construction=p['construction'], slot=p['slot'], family=p['family'], handle=p['handle'], at=p['at']) for p in (rows[s] or [])][:60]
@@ -558,13 +578,16 @@ def stage_crate():
     camp, anchor = state['camp'], state['anchor']
     mule = anchor['at']
     here = [mule[0] - 5.0, mule[1], mule[2] + 0.3]   # 5 m west of the central MULE, facing west (heading 180): the crate lands 2 m behind
-    place(0, here, 180); time.sleep(10)
+    place(0, here, 180)
+    live.ready('s0_ready_at_the_mule', 0, at=here)
     mark = len(log(0))
     ds(0, 'cmd', 'puppet.cargo', 'create', str(RESINS))
     live.require('crate_made_s0', until(lambda: 'CARGO create id=' in log(0)[mark:], 20))
-    time.sleep(4)
-    now = census(0) or []
-    new = [x for x in new_records(now, base['handles'][0]) if x['hash'] == RESINS]
+    new = []
+    def landed():
+        new[:] = [x for x in new_records(census(0) or [], base['handles'][0]) if x['hash'] == RESINS]
+        return len(new) == 1 and new[0]['loc'] == 1
+    until(landed, 20, 1)
     live.require('one_new_record_s0', len(new) == 1)
     state['index'], state['handle'] = new[0]['index'], new[0]['handle']
     report['crate'] = dict(index=state['index'], handle=hex(state['handle']), at=new[0]['at'], loc=new[0]['loc'], from_mule_m=metres(new[0]['at'], mule))
@@ -651,9 +674,9 @@ def rung_carried():
     at = state['samples'][-1]['at'] or [state['camp'][0], state['camp'][1], state['camp'][2]]
     got = False
     for _ in range(3):
-        place(0, [at[0] - 0.9, at[1], at[2]], 0); time.sleep(3)
-        ds(0, 'pad', *PICKUP)
-        if until(lambda: (carried(0) or 0) > base['carried'][0], 8, 2):
+        place(0, [at[0] - 0.9, at[1], at[2]], 0)
+        OBS['carried_pickup'] = said = live.pad_done(0, ['wait 10000 until near %.2f %.2f 0.7' % (at[0] - 0.9, at[1]), 'wait 10000 until still 500'] + pickup(base['carried'][0] + 1), timeout=50)
+        if said.startswith('PAD script finished'):
             got = True
             break
     OBS['carried_picked_up'] = got
@@ -695,6 +718,10 @@ def stage_steal():
     # Who moved it: the game's AI (calm, alert, near, carried) or the game's own take call (gather, the last rung).
     report['left_by'] = ('gather' if state['rung'] == 'gather' else 'ai') if stolen else None
     OBS['ai_took_it'] = bool(stolen) and state['rung'] != 'gather'
+    if 'gather' not in S['recipes']:   # the AI was asked, nothing forced: one draw of a chance, never the co-op layer's failure
+        report['natural'] = dict(acted=bool(stolen), seconds=OBS['rungs'] and sum(r['seconds'] for r in OBS['rungs']), rung=report['rung'])
+        if not stolen:
+            report['outcome'] = 'ai_did_not_act'
     live.require('record_left_the_ground_by_a_mule', stolen and last.get('place') in ('mule', 'post', 'vehicle'))
     check('record_on_a_mule_carrier_same_handle', last.get('place') in ('mule', 'post', 'vehicle') and last.get('loc') == 2)
 
@@ -843,9 +870,9 @@ def stage_back():
         got = bool(until(lambda: (carried(1) or 0) > base['carried'][1], 15, 2))
     else:         # it lies at the post: picked up
         for _ in range(3):
-            goto(1, [at[0] - 3.0, at[1], at[2]]); place(1, [at[0] - 0.9, at[1], at[2]], 0); time.sleep(3)
-            ds(1, 'pad', *PICKUP)
-            if until(lambda: (carried(1) or 0) > base['carried'][1], 10, 2):
+            goto(1, [at[0] - 3.0, at[1], at[2]]); place(1, [at[0] - 0.9, at[1], at[2]], 0)
+            OBS['s1_pickup'] = said = live.pad_done(1, ['wait 10000 until near %.2f %.2f 0.7' % (at[0] - 0.9, at[1]), 'wait 10000 until still 500'] + pickup(base['carried'][1] + 1), timeout=50)
+            if said.startswith('PAD script finished'):
                 got = True
                 break
     check('s1_takes_it', got)
@@ -886,7 +913,7 @@ def stage_end():
 try:
     live.setup(configure, ('--policy-set', 'cargo=on'))
     live.run_stages([('setup', stage_setup), ('crate', stage_crate), ('steal', stage_steal), ('onmule', stage_onmule),
-                     ('deliver', stage_deliver), ('back', stage_back), ('end', stage_end)])
+                     ('deliver', stage_deliver), ('back', stage_back), ('end', stage_end)], setup=('setup', 'crate'))
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
     report['error'] = traceback.format_exc()[-1200:]

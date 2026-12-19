@@ -90,6 +90,36 @@ int main(){
     for(const char* bad:{"pad S1\nwaitui paused\n","pad S1\nwaitui 5000\n","pad S1\nwaitui pawsed 5000\n","pad S1\nwaitui paused 0\n",
                          "pad S1\nwaitui paused 5000 x\n","pad S1\nwaitui page: 100\n","pad S1\nwaitui menu+ 100\n"})
         CHECK(refused([&]{parse(bad,"S1");}));
+    // until: a step that holds its keys ends as soon as the condition is there; its time out stops the script and says what was seen.
+    { auto k=parse("pad S1\nkey W+SHIFT 8000 until near 1431.5 -704 2\nwait 3000 until still 800\nkey E 2000 until carried 125983117 2\nwait 500 until ui gameplay\ntap F 100\n","S1");
+      CHECK(k.size()==6&&k[0].until.kind==Cond::Near&&k[0].until.x==1431.5&&k[0].until.y==-704&&k[0].until.metres==2&&k[0].ms==8000&&k[0].keys.count==2);
+      CHECK(k[1].until.kind==Cond::Still&&k[1].until.ms==800&&k[2].until.hash==125983117&&k[2].until.count==2&&k[3].waitUi=="gameplay"&&k[3].until.kind==Cond::None&&!k[4].waits());
+      Player q;Gamepad g;Keys held;q.load(k);
+      CHECK(q.sample(0,g,&held)&&held.count==2&&q.awaiting(0)&&q.awaiting(0)->kind==Cond::Near&&!q.waiting(0));
+      q.saw("9.0 m away");q.met(3000);
+      CHECK(q.sample(3000,g,&held)&&held.count==0&&q.index()==1&&q.awaiting(3000)&&q.awaiting(3000)->kind==Cond::Still);   // W let go at once
+      q.met(3900);CHECK(q.sample(3900,g,&held)&&held.vk[0]==0x45&&q.awaiting(3900));
+      q.saw("carries 1");CHECK(q.sample(5899,g,&held)&&!q.failed());
+      CHECK(!q.sample(5900,g,&held)&&held.count==0&&q.failed()&&q.failure()=="until carried 125983117 2 not there after 2000 ms (last: carries 1)");
+      q.load(k);q.sample(0,g);CHECK(!q.sample(8000,g)&&q.failure()=="until near 1431.5 -704 2 not there after 8000 ms (last: never looked at)");
+      q.load(k);q.sample(0,g);q.saw("old");q.met(1);q.met(2);q.met(3);CHECK(q.waiting(3)&&*q.waiting(3)=="gameplay"&&!q.awaiting(3));
+      CHECK(!q.sample(600,g)&&q.failure()=="until ui gameplay not there after 500 ms"); }
+    { Judge j;std::string v;Seen s;Cond near;near.kind=Cond::Near;near.x=10;near.y=0;near.metres=2;
+      CHECK(!j.check(near,0,1,s,0,v)&&v=="porter not readable");
+      s.placed=true;s.x=6.6;s.z=50;CHECK(!j.check(near,0,1,s,0,v)&&v=="3.4 m away at 6.6,0.0,50.0");
+      s.x=8;CHECK(!j.check(near,0,1,s,0,v));s.x=8.1;CHECK(j.check(near,0,1,s,0,v));       // height does not count
+      Cond still;still.kind=Cond::Still;still.ms=500;
+      CHECK(!j.check(still,1,1,s,1000,v)&&!j.check(still,1,1,s,1499,v)&&j.check(still,1,1,s,1500,v));
+      CHECK(!j.check(still,2,1,s,1600,v)&&!j.check(still,2,2,s,9000,v));                  // another step, another script: counted anew
+      s.z=49;CHECK(!j.check(still,2,2,s,9600,v));s.z=48;CHECK(!j.check(still,2,2,s,10200,v));   // falling is not still
+      CHECK(j.check(still,2,2,s,10700,v));
+      s.placed=false;CHECK(!j.check(still,2,2,s,10800,v));s.placed=true;CHECK(!j.check(still,2,2,s,10900,v));
+      Cond cargo;cargo.kind=Cond::Carried;cargo.count=2;s.carried=5;
+      CHECK(!j.check(cargo,3,2,s,0,v)&&v=="cargo not readable");s.cargo=true;CHECK(j.check(cargo,3,2,s,0,v));s.carried=1;CHECK(!j.check(cargo,3,2,s,0,v)&&v=="carries 1"); }
+    for(const char* bad:{"pad S1\nkey W 10 until\n","pad S1\nkey W 10 until near 1 2\n","pad S1\nkey W 10 until near 1 x 2\n","pad S1\nkey W 10 until near 1 2 0\n",
+                         "pad S1\nwait 500 until still 500\n","pad S1\nwait 500 until carried 1 0\n","pad S1\nwait 500 until carried 0x1 1\n","pad S1\nwait 500 until ui pawsed\n",
+                         "pad S1\ntap E until near 1 2 3\n","pad S1\nwaitui paused 50 until still 10\n","pad S1\nkey W until near 1 2 3\n","pad S1\nwait 500 until carried 4294967296 1\n"})
+        CHECK(refused([&]{parse(bad,"S1");}));
     if(!failures)std::puts("pad script parse and timing checks passed");
     return failures?1:0;
 }

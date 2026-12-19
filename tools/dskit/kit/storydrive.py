@@ -109,7 +109,7 @@ def pad_ms(lines):
     """About how long a pad script runs (its last number, plus the 200 ms release after a press)."""
     total = 0
     for l in lines:
-        w = l.split()
+        w = l.split(' until ')[0].split()   # `key W 8000 until near X Y M`: at most its own 8000
         if not w or not w[-1].isdigit(): continue
         total += int(w[-1]) + (200 if w[0] in ('tap', 'press', 'click') else 0)
     return total

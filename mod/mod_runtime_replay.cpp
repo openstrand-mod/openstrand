@@ -687,9 +687,30 @@ namespace mod_runtime {
                 padRunning=true;note(("PAD script started steps="+std::to_string(n)+"\n").c_str());
             } catch(const std::exception& e) {note((std::string("PAD script refused: ")+e.what()+"\n").c_str());}
         }
+        if(padRunning)tickPadUntil();
         if(padRunning) {bool done,failed;std::string why;{std::lock_guard<std::mutex> l(padShared.lock);done=padShared.player.done();failed=padShared.player.failed();why=padShared.player.failure();}
             if(done&&failed){padRunning=false;note(("PAD script FAILED: "+why+" (UI state: "+(uiWatch.text().empty()?"not read":uiWatch.text())+")\n").c_str());}
             else if(done){padRunning=false;note("PAD script finished\n");}}
+    }
+    // The `until near|still|carried` step that is running, looked at once a tick (pad.h; `until ui` is tickUi's, as waitui).
+    void Runtime::tickPadUntil() {
+        const auto now=mod::nowMs();mod::pad::Cond c;size_t step=0;uint8_t load=0;
+        {std::lock_guard<std::mutex> l(padShared.lock);auto* w=padShared.player.awaiting(now);if(!w)return;
+            c=*w;step=padShared.player.index();load=padShared.player.loads();}
+        mod::pad::Seen s;
+        if(sampler){
+            const auto anchor=anchorNow();
+            if(anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;s.placed=true;s.x=p[0];s.y=p[1];s.z=p[2];}
+            uint64_t manager=0;
+            if(c.kind==mod::pad::Cond::Carried&&anchor.entity&&cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+                if(auto items=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager)){
+                    s.cargo=true;for(const auto& i:*items)s.carried+=i.hash==c.hash;}
+        }
+        std::string value;const bool holds=padJudge.check(c,step,load,s,now,value);
+        {std::lock_guard<std::mutex> l(padShared.lock);auto& p=padShared.player;
+            if(!p.awaiting(now)||p.index()!=step||p.loads()!=load)return;   // another step or script since
+            p.saw(value);if(holds)p.met(now);}
+        if(holds)note(("PAD until met: "+c.text+" ("+value+")\n").c_str());
     }
     void Runtime::sampleCutscene(mod::cutscene::Callback source){
         if(!cutsceneWatch.enabled()||!sampler)return;

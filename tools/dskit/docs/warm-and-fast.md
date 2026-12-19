@@ -101,6 +101,20 @@ are `replay_fact_12_both` or `campaign_not_replay_both`, and `hit_converged_sN`.
 `in_world_sN`, `both_shown`, `warm_alive`) stay blocking. `--dry` lists `stages` and `soft_requires`; with `--warm` also what
 the warm run attaches to, runs and keeps (`--from` too).
 
+## Setup or feature: what a failure says
+
+A failed report has `failure`: `setup` when only checks of the setup failed (the launch, or a stage named in
+`live.run_stages(.., setup=('setup', 'crate'))`), so the feature was not judged; `feature` in every other case, a crash during
+the setup included. The exit code is 1 for both.
+
+`live.ready(NAME, SLOT, at=[X, Y, Z])` requires a Sam a step can start from: in the world with nothing open, not dead or caught, near
+the place and standing still. It replaces a fixed sleep after a placement; `ready.NAME` in the report has the seconds and, on a
+failure, the last value seen.
+
+Test a mechanism and a natural trigger apart. The default run of a smoke makes the event happen (the game's own call, an exact
+placement) and judges what the mod does with it. A run that waits for the game's AI to act is a chance: give it its own setting, run it
+several times and report how often it acted.
+
 ## Faster waits and launches
 
 - `group_live.until(pred, secs)` without a step asks a cheap predicate (a log read) again after 0.25 s and an expensive one (a

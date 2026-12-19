@@ -1,6 +1,7 @@
 #include "pad.h"
 #include "ui.h"
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <sstream>
 #include <stdexcept>
@@ -66,6 +67,52 @@ int16_t speed(const std::string& word,size_t n){
     auto v=std::stol(word);if(v<-MaxMouseSpeed||v>MaxMouseSpeed)fail(n,"mouse speed out of range");
     return int16_t(v);
 }
+double number(const std::string& word,size_t n){
+    size_t used=0;double v=0;
+    if(word.empty()||word.size()>12||word.find_first_not_of("-.0123456789")!=std::string::npos)fail(n,"until needs a decimal number, not "+word);
+    try{v=std::stod(word,&used);}catch(const std::exception&){fail(n,"until needs a number, not "+word);}
+    if(used!=word.size()||!std::isfinite(v))fail(n,"until needs a number, not "+word);
+    return v;
+}
+uint32_t whole(const std::string& word,size_t n){
+    if(word.empty()||word.size()>10||word.find_first_not_of("0123456789")!=std::string::npos)fail(n,"until needs a whole number, not "+word);
+    const auto v=std::stoull(word);if(v>0xffffffffull)fail(n,"until number out of range "+word);
+    return uint32_t(v);
+}
+// The words after `until` into the step.
+void until(const std::vector<std::string>& w,Step& s,size_t n){
+    auto& c=s.until;for(const auto& x:w)c.text+=(c.text.empty()?"":" ")+x;
+    if(w.size()==2&&w[0]=="ui"){if(!ui::validExpression(w[1]))fail(n,"unknown ui state "+w[1]);s.waitUi=w[1];}
+    else if(w.size()==4&&w[0]=="near"){c.x=number(w[1],n);c.y=number(w[2],n);c.metres=number(w[3],n);if(c.metres<=0)fail(n,"until near: metres above 0");c.kind=Cond::Near;}
+    else if(w.size()==2&&w[0]=="still"){c.ms=duration(w[1],n);if(c.ms>=s.ms)fail(n,"until still: shorter than the step");c.kind=Cond::Still;}
+    else if(w.size()==3&&w[0]=="carried"){c.hash=whole(w[1],n);c.count=whole(w[2],n);if(!c.count)fail(n,"until carried: 1 or more");c.kind=Cond::Carried;}
+    else fail(n,"until near X Y M | still MS | carried HASH N | ui STATE");
+}
+std::string fixed(double v){char b[32];std::snprintf(b,sizeof b,"%.1f",v);return b;}
+}
+bool Judge::check(const Cond& c,size_t step,uint8_t load,const Seen& s,uint64_t now,std::string& value){
+    if(step!=step_||load!=load_){step_=step;load_=load;held_=false;}
+    if(c.kind==Cond::Carried){
+        if(!s.cargo){value="cargo not readable";return false;}
+        value="carries "+std::to_string(s.carried);return s.carried>=c.count;
+    }
+    if(!s.placed){held_=false;value="porter not readable";return false;}
+    const std::string at=" at "+fixed(s.x)+","+fixed(s.y)+","+fixed(s.z);
+    if(c.kind==Cond::Near){const double d=std::hypot(s.x-c.x,s.y-c.y);value=fixed(d)+" m away"+at;
+#ifdef MUTANT_PADSCRIPT_UNTIL_NEAR
+        return true;
+#else
+        return d<c.metres;
+#endif
+    }
+    if(c.kind!=Cond::Still)return false;
+    double dz=s.z-z_;
+#ifdef MUTANT_PADSCRIPT_UNTIL_FALL
+    dz=0;
+#endif
+    if(!held_||std::hypot(std::hypot(s.x-x_,s.y-y_),dz)>StillM){held_=true;x_=s.x;y_=s.y;z_=s.z;since_=now;}
+    value="still for "+std::to_string(now-since_)+" ms"+at;
+    return now-since_>=c.ms;
 }
 std::vector<Step> parse(const std::string& text,const std::string& stamp){
     if(text.size()>MaxBytes)throw std::runtime_error("pad script too large");
@@ -81,6 +128,9 @@ std::vector<Step> parse(const std::string& text,const std::string& stamp){
             header=true;continue;
         }
         Step s;s.line=line;
+        std::vector<std::string> cond;bool conditional=false;
+        for(size_t i=1;i<w.size();++i)if(w[i]=="until"){cond.assign(w.begin()+long(i)+1,w.end());w.resize(i);conditional=true;break;}
+        if(conditional&&w[0]!="key"&&w[0]!="hold"&&w[0]!="stick"&&w[0]!="look"&&w[0]!="mouse"&&w[0]!="point"&&w[0]!="wait")fail(n,"until does not go with "+w[0]);
         if(w[0]=="press"||w[0]=="hold"){
             if(w.size()!=3)fail(n,w[0]+" BUTTONS MS");
             buttons(w[1],s.pad,n);s.ms=duration(w[2],n);steps.push_back(s);
@@ -128,6 +178,7 @@ std::vector<Step> parse(const std::string& text,const std::string& stamp){
             if(w.size()!=2)fail(n,"wait MS");
             s.ms=duration(w[1],n);steps.push_back(s);
         } else fail(n,"unknown command "+w[0]);
+        if(conditional)until(cond,steps.back(),n);
         if(steps.size()>MaxSteps)fail(n,"too many steps");
     }
     if(!header)throw std::runtime_error("pad script empty");
@@ -146,8 +197,11 @@ bool Player::sample(uint64_t now,Gamepad& out,Keys* keys){
         if(t<=at){index_=i;out=steps_[i].pad;if(keys){*keys=steps_[i].keys;keys->wheelStep=uint8_t(loads_*37u+i+1u);if(!keys->wheelStep)keys->wheelStep=1;}return true;}
 #endif
 #ifndef MUTANT_PADSCRIPT_WAITUI_TIMEOUT
-        // A waitui step that ran its whole time without the state: the script stops here, nothing after it is pressed.
-        if(!steps_[i].waitUi.empty()&&!met_[i]){index_=i;done_=true;failed_=true;failure_="waitui "+steps_[i].waitUi+" not there after "+std::to_string(steps_[i].ms)+" ms";return false;}
+        // A waitui or until step that ran its whole time without it: the script stops here, nothing after it is pressed.
+        if(steps_[i].waits()&&!met_[i]){index_=i;done_=true;failed_=true;const auto& c=steps_[i].until;
+            failure_=(c.text.empty()?"waitui "+steps_[i].waitUi:"until "+c.text)+" not there after "+std::to_string(steps_[i].ms)+" ms";
+            if(c.kind!=Cond::None)failure_+=" (last: "+(seen_.empty()?std::string("never looked at"):seen_)+")";
+            return false;}
 #endif
     }
     index_=steps_.size();done_=true;return false;
@@ -157,9 +211,14 @@ const std::string* Player::waiting(uint64_t now){
     if(!sample(now,g)||index_>=steps_.size()||steps_[index_].waitUi.empty()||met_[index_])return nullptr;
     return &steps_[index_].waitUi;
 }
+const Cond* Player::awaiting(uint64_t now){
+    Gamepad g;
+    if(!sample(now,g)||index_>=steps_.size()||steps_[index_].until.kind==Cond::None||met_[index_])return nullptr;
+    return &steps_[index_].until;
+}
 void Player::met(uint64_t now){
-    if(!waiting(now))return;
-    met_[index_]=1;
+    if(!waiting(now)&&!awaiting(now))return;
+    met_[index_]=1;seen_.clear();
 #ifndef MUTANT_PADSCRIPT_WAITUI_SKIP
     uint64_t end=start_;for(size_t i=0;i<=index_;++i)end+=steps_[i].ms;
     skipped_+=end-(now+skipped_);

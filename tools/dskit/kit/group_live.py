@@ -9,6 +9,7 @@ the games and server `dskit warm up` left running instead of starting its own, a
 on in soft mode; `until` and `wait_ui` poll as fast as what they read allows.
 """
 import contextlib
+import functools
 import json
 import os
 from pathlib import Path
@@ -60,7 +61,7 @@ def all_shown(text, copies=2):
     return bool(sams and chars) and int(sams[-1]) + int(chars[-1]) >= n
 # Report keys a resumed run (--from) never takes from the last report: they describe that run, not the scenario.
 RUN_KEYS = {'tag', 'pass', 'live_verified', 'seconds', 'error', 'ending', 'warm', 'stages', 'failed_stage', 'soft_failures',
-            'resumed_from', 'log_marks', 'warnings'}
+            'resumed_from', 'log_marks', 'warnings', 'failure', 'ready'}
 
 
 until = smokelib.until   # the one polling loop (smokelib.until: adaptive step, a last ask at the deadline)
@@ -95,10 +96,22 @@ class WarmRefused(RuntimeError):
     """The warm session cannot run this smoke as it is (config, baseline, server, mode): nothing was changed."""
 
 
+def counted_as_setup(method):
+    """Checks that fail inside METHOD are the setup's (Live.failure); the mark stays when it raises."""
+    @functools.wraps(method)
+    def run(self, *args, **kwargs):
+        self.setting_up = True
+        result = method(self, *args, **kwargs)
+        self.setting_up = False
+        return result
+    return run
+
+
 class Live:
     # Defaults for a Live made without __init__ (the tests): a cold run, no stage open.
     warm, soft, stage_name, marks, options = None, False, None, {}, {}
     slots = (0, 1)   # the copies of the run; trio.py passes (0, 1, 2)
+    setting_up, setup_stages = False, ()   # inside setup(); the stages run_stages(setup=..) named
 
     def __init__(self, name, tag, port, session=None, keys=None, slots=None):
         """session: a warm session (warm.py) to attach to, else the one dskit named (--warm), else a cold run.
@@ -142,6 +155,8 @@ class Live:
             if not value: self.report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
         else:
             self.ok = self.ok and bool(value)
+            if not value:
+                self.__dict__.setdefault('failed_checks', []).append((name, self.setting_up or self.stage_name in self.setup_stages))
         if self.stage_name:
             self.stage_checks.setdefault(self.stage_name, []).append(name)
         return bool(value)
@@ -413,6 +428,32 @@ class Live:
             written.append(c)
         return written
 
+    def ready(self, name, slot, at=None, within=3.0, still_ms=800, seconds=20):
+        """Requires a Sam a step can start from: in the world with nothing open, not dead or caught, within WITHIN metres of AT
+        (game axes, when given) and standing still for STILL_MS. The game says when (pad.h `until`), so it takes as long as it
+        takes, at most SECONDS a step. report['ready'][NAME] has what was seen; its failure in a setup stage is a setup failure."""
+        seen = self.report.setdefault('ready', {})[name] = dict(slot=slot)
+        started, why = time.monotonic(), ''
+        state = self.wait_ui(slot, in_world, seconds)
+        if not state:
+            why = 'not in the world: ' + (self.ui(slot) or 'no UI line')[:200]
+        if not why:
+            try:
+                vitals = self.reader(slot, 'groupstate.py', 'vitals')
+            except Exception as e:
+                vitals = {}; seen['vitals_error'] = str(e)[-160:]   # unread is said, not judged: the steps below still prove him there
+            if vitals.get('dead') or vitals.get('caught'):
+                why = 'Sam is ' + ('dead' if vitals.get('dead') else 'caught')
+        if not why:
+            ms, lines = int(seconds * 1000), []
+            if at:
+                lines.append(f'wait {ms} until near {at[0]:.2f} {at[1]:.2f} {within:g}')
+            lines.append(f'wait {ms} until still {int(still_ms)}')
+            answer = self.pad_done(slot, lines, timeout=len(lines) * seconds + 10)
+            why = '' if answer.startswith('PAD script finished') else answer[:300]
+        seen.update(seconds=round(time.monotonic() - started, 1), why=why)
+        return self.require(name, not why)
+
     def launch_both(self, slots=None, wait='240'):
         """Both games launched and loaded: one after the other by default (s1 waited for before s0 starts).
         DSKIT_PARALLEL_LAUNCH=1 launches and loads them at once, for configs where the games do not both sign in: a
@@ -444,6 +485,7 @@ class Live:
                 out[f's{slot}'] = dict(picture='no picture: ' + str(e)[-160:])
         return out
 
+    @counted_as_setup
     def setup(self, configure, server_args=(), before_launch=None, baseline=('ep3-28h',), launch=True, rankings=False):
         # baseline: savebase.py's arguments after the slot (bosses: the `full` baseline with one checkpoint kept).
         server_args = fast.server_args(server_args)   # DSKIT_FAST=1: --test-fast-timers (a warm session must have it too)
@@ -568,10 +610,13 @@ class Live:
             for check in kept.get('checks', []):
                 self.check(check, last.get(check))
 
-    def run_stages(self, stages, fresh=()):
+    def run_stages(self, stages, fresh=(), setup=()):
         """STAGES: [(name, callable)] run in order, each inside stage(name). --from NAME (warm) starts there.
         fresh: stage names that need games just as their save left them: a warm run that would start at one refuses when
-        an earlier smoke used the games (dskit warm relaunch), unless --from names it (you know where the games are)."""
+        an earlier smoke used the games (dskit warm relaunch), unless --from names it (you know where the games are).
+        setup: stage names that only bring the games to where the feature is tried; when nothing but their checks failed the
+        report's `failure` says `setup`: the feature was not judged."""
+        self.setup_stages = tuple(setup)
         names = [n for n, _ in stages]
         asked = self.options.get('from_stage')
         start = asked or names[0]
@@ -594,11 +639,21 @@ class Live:
         slots = self.slots if slots is None else slots
         return all(self.ds(s, 'alive') == 'True' for s in slots)
 
+    def failure(self):
+        """`setup` when only checks of the setup failed (the feature was never judged), else `feature`. One failed check outside
+        the setup (a crash, the ending's checks) makes it `feature`: nothing about the feature is hidden behind the setup."""
+        failed = self.__dict__.get('failed_checks', [])
+        if failed:
+            return 'setup' if all(in_setup for _, in_setup in failed) else 'feature'
+        return 'setup' if self.setting_up or self.report.get('failed_stage') in self.setup_stages else 'feature'
+
     def finish(self):
         self.report['ending'] = self.runtime.ending
         skipped = self.report.get('outcome') == 'skipped'   # a documented skip is not a live verification
         self.report['pass'] = self.ok
         self.report['live_verified'] = bool(self.ok and not skipped)
+        if not self.ok:
+            self.report['failure'] = self.failure()
         self.report['seconds'] = round(time.monotonic() - self.started)
         if self.warm and os.environ.get('DSKIT_WARM_SESSION') and self.report.get('stages'):
             # The next `--from` keeps the stages before it from here (written whole, then moved into place). A run that

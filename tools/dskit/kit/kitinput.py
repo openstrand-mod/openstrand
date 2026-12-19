@@ -32,6 +32,6 @@ def duration_ms(lines):
     """How long a script of these lines runs (the release gap after a click included)."""
     total = 0
     for line in lines:
-        w = line.split()
+        w = line.split(' until ')[0].split()
         total += int(w[3]) if w[0] == 'mouse' else int(w[-1]) if w[0] in ('wait', 'key') else int(w[2]) + 200 if w[0] == 'click' else 0
     return total

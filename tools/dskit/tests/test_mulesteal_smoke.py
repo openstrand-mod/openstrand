@@ -138,11 +138,13 @@ class Trail(unittest.TestCase):
 class Settings(unittest.TestCase):
     def test_defaults(self):
         s = H.settings({})
-        self.assertEqual((s['recipes'], s['camp'], s['standoff'], s['far'], s['deliver']), (['calm', 'near', 'gather'], [1370.0, 216.0, 150.0], 90.0, 150.0, 900.0))
+        self.assertEqual((s['recipes'], s['camp'], s['standoff'], s['far'], s['deliver']), (['gather'], [1370.0, 216.0, 150.0], 90.0, 150.0, 900.0))
         self.assertGreaterEqual(s['standoff'], 60)   # the lab's rule: nearer than 60 m the porter is attacked
 
     def test_the_carried_recipe_is_opt_in_and_validated(self):
         self.assertEqual(H.settings({'MULESTEAL_RECIPES': 'carried,calm,calm'})['recipes'], ['carried', 'calm'])
+        self.assertEqual(H.recipes_from({'MULESTEAL_RECIPES': 'natural'}), ['calm', 'near'])   # the AI alone: nothing forced
+        self.assertEqual(H.recipes_from({'MULESTEAL_RECIPES': 'natural,gather'}), ['calm', 'near', 'gather'])
         with self.assertRaises(SystemExit):
             H.settings({'MULESTEAL_RECIPES': 'calm,force'})
         with self.assertRaises(SystemExit):
@@ -164,7 +166,7 @@ class Registration(unittest.TestCase):
         self.assertEqual(plan['stages'], ['setup', 'crate', 'steal', 'onmule', 'deliver', 'back', 'end'])
         for key in ('case_ledger', 'share_world_cargo', 'group_enemies', 'group_enemy_authority', 'lab_godmode'):
             self.assertIn(key, plan['config_keys'])
-        self.assertEqual(plan['recipes'], ['calm', 'near', 'gather'])
+        self.assertEqual(plan['recipes'], ['gather'])
         for name in ('server_says_mule', 'server_says_post', 's1_shows_the_case_at_the_post', 'server_holder_is_s1', 'no_duplicate_over_the_trail'):
             self.assertIn(repr(name), plan['assertions'])
 
@@ -190,13 +192,13 @@ class Registration(unittest.TestCase):
         self.assertIn('mulesteal', feature_smoke.GROUP_BATCH)
 
     def test_no_forced_steal_in_the_scenario(self):
-        # The game's own AI goes first: no field write, no forced goal anywhere, and the game's own take call (`gather`) only in the
-        # last rung, which is reported as `gather`, never as the AI's theft.
+        # No field write, no forced goal anywhere, and the game's own take call (`gather`) only in its own rung, which is reported as
+        # `gather`, never as the AI's theft.
         body = SOURCE.split('\ntry:\n    live.setup', 1)[0].split('def stage_setup', 1)[1]
         for word in ("'field'", "'mulegoal'", "'mulegoto'", "'mulefix'"):
             self.assertNotIn(word, body)
         outside = body.split('def rung_gather', 1)[0] + body.split('def rung_carried', 1)[1]
-        self.assertNotIn("'gather'", outside.replace("'gather' if state['rung'] == 'gather'", '').replace("state['rung'] != 'gather'", ''))
+        self.assertNotIn("'gather'", outside.replace("'gather' if state['rung'] == 'gather'", '').replace("state['rung'] != 'gather'", '').replace("'gather' not in S['recipes']", ''))
         self.assertEqual(H.recipes_from({})[-1], 'gather')
         self.assertIn("report['left_by']", body)
 

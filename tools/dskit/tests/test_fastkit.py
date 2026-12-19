@@ -442,6 +442,63 @@ class WarmAttach(unittest.TestCase):
         self.assertFalse((self.folder / 'm0').exists())
 
 
+class Failure(unittest.TestCase):
+    """report['failure']: setup only when nothing but the setup's checks failed."""
+    def live(self):
+        live = object.__new__(group_live.Live); live.report, live.ok = {}, True
+        live.stage_checks = {}
+        return live
+
+    def run_one(self, fail_in, after=None):
+        live = self.live()
+        def stage(name): return lambda: live.require(name + '_ok', name != fail_in)
+        try:
+            live.run_stages([(n, stage(n)) for n in ('setup', 'crate', 'steal')], setup=('setup', 'crate'))
+        except RuntimeError:
+            pass
+        if after:
+            live.check(after, False)
+        return live.failure()
+
+    def test_a_failed_setup_stage_is_the_setup(self):
+        self.assertEqual((self.run_one('setup'), self.run_one('crate'), self.run_one('steal')), ('setup', 'setup', 'feature'))
+
+    def test_a_crash_after_a_failed_setup_is_not_hidden(self):
+        self.assertEqual(self.run_one('crate', after='no_crash_records'), 'feature')
+
+    def test_a_failed_launch_is_the_setup(self):
+        live = self.live()
+        with self.assertRaises(RuntimeError):
+            group_live.counted_as_setup(lambda self: self.require('in_world_s0', False))(live)
+        self.assertEqual(live.failure(), 'setup')
+
+    def ready(self, ui='UI state: gameplay', vitals=None, pad='PAD script finished', at=None):
+        live, sent = self.live(), []
+        live.wait_ui = lambda slot, pred, secs: ui if pred(ui) else None
+        live.ui = lambda slot: ui
+        live.reader = lambda slot, *a: vitals or {}
+        live.pad_done = lambda slot, lines, timeout: sent.append(lines) or pad
+        try:
+            live.ready('s0_ready', 0, at=at)
+        except RuntimeError:
+            pass
+        return live.report, sent
+
+    def test_ready_waits_for_the_place_and_for_a_standing_sam(self):
+        report, sent = self.ready(at=[10.0, -5.5, 90.0])
+        self.assertTrue(report['s0_ready'])
+        self.assertEqual(sent, [['wait 20000 until near 10.00 -5.50 3', 'wait 20000 until still 800']])
+
+    def test_ready_says_why_not(self):
+        why = 'PAD script FAILED: until near 10 5 3 not there after 20000 ms (last: 41.0 m away at 1.0,2.0,3.0)'
+        report, _ = self.ready(pad=why)
+        self.assertEqual((report['s0_ready'], report['ready']['s0_ready']['why']), (False, why))
+        report, sent = self.ready(ui='UI state: paused flags=PauseMenu')
+        self.assertEqual((report['s0_ready'], sent), (False, []))
+        report, sent = self.ready(vitals=dict(dead=True))
+        self.assertEqual((report['ready']['s0_ready']['why'], sent), ('Sam is dead', []))
+
+
 class Stages(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())

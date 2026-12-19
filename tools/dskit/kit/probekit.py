@@ -631,7 +631,7 @@ def pad_ms(lines):
     """How long a pad script runs at most (mod/pad.h: a tap or click is its hold, 120 by default, and 200 released)."""
     total = 0
     for line in lines:
-        w = line.split()
+        w = line.split(' until ')[0].split()
         if w[0] in ('wait', 'hold', 'press'): total += int(w[-1]) + (200 if w[0] == 'press' else 0)
         elif w[0] in ('key', 'waitui', 'wheel'): total += int(w[2])
         elif w[0] in ('tap', 'click'): total += (int(w[2]) if len(w) > 2 else 120) + 200

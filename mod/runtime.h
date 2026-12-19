@@ -2020,6 +2020,8 @@ struct Runtime final {
     std::filesystem::path padCommand;bool padRunning=false,posePublished=false,poseLogged=false;
     // pad.script: a stamp-guarded script (pad.h) that replaces any running one; consumed when read.
     void tickPad();
+    void tickPadUntil();
+    mod::pad::Judge padJudge;
     // ui.h: which screen the game shows, read-only. A line per change while scripted input is on (virtual_pad) or after
     // `puppet.ui on`; `puppet.ui state` writes the line now, `puppet.ui dump` the candidate memory for the highlighted
     // entry. A running script's waitui step is answered here.

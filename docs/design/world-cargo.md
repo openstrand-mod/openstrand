@@ -579,7 +579,9 @@ process's own stamp.
 P2 needs the game's own MULE to take a ledger case and carry it to its post. `wcargo gather` (the game's take-baggage method
 `0x2acc050`) puts the record on the MULE (location 2, carrier 8, same handle, matched through the record's slot to the actor's
 carrier at `+0xe58`), but the MULE then kept it for 15 minutes and never delivered: the native take alone gives it no errand.
-The smoke `mulesteal` (`dskit smoke mulesteal TAG`, tools/dskit) therefore forces nothing and lets the game's AI act.
+The smoke `mulesteal` (`dskit smoke mulesteal TAG`, tools/dskit) asks two questions in two runs. Its default makes the theft with
+that take call and judges the mod's part: the ledger, the post (the game that runs the MULE takes the case home) and the take-back.
+`MULESTEAL_RECIPES=natural` forces nothing and lets the game's AI act.
 
 What the game does (static, from the AI's data names and the actor code; not verified live except the third point):
 
