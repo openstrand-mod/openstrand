@@ -10,7 +10,10 @@ The Xbox app starts its copy itself, so nothing in the kit's environment reaches
 start ticket (the launcher's file, single use, two minutes) with a kit copy's isolation for the data folder and starts
 the package through the shell, as the launcher does. A ticket carries only the player's settings, so this copy has no
 virtual pad and no kit timing switches: it loads its save by itself (auto_continue) and is driven by the mod's lab
-lines (ds.py cmd), never by pad input. `xboxcopy.py init` gives its mod.json the other copy's kit settings once.
+lines (ds.py cmd). Scripted input (pad.script) needs the kit's test proxy, redirect/build/testpad-avrt.dll
+(make -C redirect build/testpad-avrt.dll; never released), which launch puts beside ds.exe in place of the release
+proxy when the copy's mod.json sets virtual_pad (proxy_dll). `xboxcopy.py init` gives its mod.json the other copy's
+kit settings once.
 The Xbox copy is not a kit copy: no source verification, no slot gates; its account's real saves (the package's
 SystemAppData and the Xbox GameSave folders) are hashed before a launch and compared at its stop."""
 import base64, glob, hashlib, json, os, re, shutil, subprocess, sys, time

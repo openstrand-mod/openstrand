@@ -65,8 +65,9 @@ and moved to its preferred base is the file's code):
 | `.text` | 62.1 MB | 65.1 MB |
 | Functions with the same bytes once displacements are masked | | about 69,700 |
 | Functions paired by structure (`tools/structmap.py`) | | 111,204 (82,604 high confidence) |
-| Code pins of `mod/` in `buildmap_xbox.h` (`buildmap.py --check`) | 752 | 706 placed and holding (230 the same bytes, 476 with the Xbox build's own), 46 absent by design |
-| Address literals of `mod/` the map leaves out | | 141 of 1,502 (code inlined there, places of one build only) |
+| Code pins of `mod/` in `buildmap_xbox.h` (`buildmap.py --check`) | 821 | 760 placed and holding (258 the same bytes, 502 with the Xbox build's own), 61 absent by design, none differing; 1 unresolved (the game-thread dispatch frame call, known) |
+| Raw byte checks outside the pin tables (`buildmap.py --check` names each with its file and line) | | 19 |
+| Address literals of `mod/` the map leaves out | | 121 of 1,472 (code inlined there, places of one build only) |
 | Start-up signatures (`discovery_signatures.h`) found once | 6 | 6 (3 with their own bytes) |
 
 The code generation differs, not only the layout: the same function (WorldNode's orientation matrix) takes its node in
@@ -224,13 +225,31 @@ refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 
 ## Where it stands
 
-2026-12-19, live: a Steam copy and the Xbox app's copy in one group (kit `xboxgroup`, pass). Both reach the world, come
-online on the relay, show and label each other, and sign in to the shared world as two players; the cases the Steam player
-had claimed leave the Xbox player's load instead of doubling. The creation callback guard, the achievements guard and the
-network policy are on. The Xbox account's real saves are byte for byte as before. Alone, the Xbox copy ran at about 146
-frames a second with the mod.
+2026-12-19, live: a Steam copy as player 1 and the Xbox app's copy as player 2. These passed:
 
-Off there today, each with its reason in the mod's log: the teleport behind group travel and rides, and parked vehicles
-(their byte checks hold the pinned build's bytes only). Not yet seen live on the Xbox build: fights, MULE camps, building,
-the story followed over orders, achievements reaching Xbox Live in co-op. Live checks are in
-[verification/tools.md](../verification/tools.md#xbox-app-copy).
+- the group: both in one world, names, cargo claims. Both reach the world, come online on the relay, show and label each
+  other, and sign in to the shared world as two players; the cases the Steam player had claimed leave the Xbox player's
+  load instead of doubling;
+- the shared catcher fight, with the hand-over;
+- story orders;
+- MULE camps;
+- BTs and timefall;
+- the hand prompt (the keycap picture is ported);
+- group travel.
+
+The creation callback guard, the achievements guard and the network policy are on. In these runs the Xbox account's real
+saves stayed byte for byte as before. Alone, the Xbox copy ran at about 146 frames a second with the mod.
+
+Parked vehicles: every feature check passed (the Xbox player got into the host's truck and drove it). The run as a
+whole was marked failed by one wrongly worded test check, since corrected; it has not yet been seen passing as a whole.
+
+Not yet seen live: vehicles, cargo and live building.
+<!-- XBOX-LIVE-PENDING -->
+
+Still unseen: the body guard, the private-room exit command (ported in code, with game-free tests), and achievements
+reaching Xbox Live in co-op.
+
+Known limit: the lab command `finish N` is refused on this build, because the compiler folded the graph-event function
+into its caller; `finish N+1000000000` works. Players are not affected.
+
+Live checks are in [verification/tools.md](../verification/tools.md#xbox-app-copy).

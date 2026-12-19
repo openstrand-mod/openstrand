@@ -302,8 +302,14 @@ proxy's start ticket (a kit copy's isolation for the data folder, the release pr
 through the shell; `alive`, `cmd`, `wait` and `stop` work as for a kit copy, and `stop` also closes the Xbox app's
 crash dialog and the launch helper of that start and compares the Xbox account's real saves (the package's
 `SystemAppData` and the `GameSave` folders) with their hash at the launch. A ticket cannot switch on the proxy's
-virtual pad, so this copy has none: `dskit xboxcopy.py init 0` gives its mod.json s0's kit settings with
-`auto_continue` (it loads its save by itself) and no `virtual_pad`, and smokes drive it by lab lines only. The memory
+virtual pad, so the player proxy (`avrt.dll`) gives this copy none: `dskit xboxcopy.py init 0` gives its mod.json s0's
+kit settings with `auto_continue` (it loads its save by itself) and no `virtual_pad`, and smokes drive it by lab lines.
+For scripted input (`pad.script`: keys, mouse and gamepad, as in a kit copy) build the kit's test proxy with
+`make -C redirect build/testpad-avrt.dll` (`avrt.dll` plus `-DCOOP_TEST_PAD`, which has a valid start ticket also set
+`COOP_VIRTUAL_PAD`) and set `virtual_pad` in the copy's mod.json: `launch` then puts `testpad-avrt.dll` beside `ds.exe`
+as its `avrt.dll` instead of the release one (the player proxy when the test proxy is not built or `virtual_pad` is
+off). `testpad-avrt.dll` is for the kit only: it is not built by the release, never shipped, and never goes into a
+player's game folder. The memory
 readers move their RVAs through `mod/buildmap_xbox.h` on the package's `ds.exe` (`kit/imagemap.py`)
 ([design](../../docs/design/xbox.md)).
 

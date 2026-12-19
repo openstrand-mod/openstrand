@@ -117,7 +117,7 @@ the Epic copy on another PC.
 
 ## Xbox app copy
 
-Design and why the build is not supported: [design/xbox.md](../design/xbox.md#where-it-stands).
+Design and where the port stands (the Xbox copy is not offered to players yet): [design/xbox.md](../design/xbox.md#where-it-stands).
 
 **2026-12-17, game-free.** The Xbox app's `ds.exe` read back from the running game: `tools/buildmap.py` pairs 43,672
 functions; `--check` places 7 of the mod's 477 code pins (1 differs, 470 unmapped) and leaves out 1,312 of 1,402
@@ -149,6 +149,19 @@ game as for any required mod that fails. Xbox Live: `achievements.xboxlive.com` 
 `clientconfig.api.wwsga.me` refused. Every start: the Xbox saves (18 files) byte for byte as before, the launch helper
 and the crash dialog of that start closed. Result: the build is named and its start-up checks pass; the mod does not
 start yet. Unknown: every feature in the Xbox game.
+**2026-12-19, live, a Steam copy as player 1 and the Xbox copy as player 2 (kits `xboxgroup`, `fights2`, `orders`,
+`groupenemies`, `groupbt`, `handprompt`, `travel`, `parked`; build map of 821 pins, 0 differing, 1 unresolved).**
+Passed: the group (both in one world, names, cargo claims; the Steam player's claimed cases leave the Xbox player's load
+instead of doubling), the shared catcher fight with its hand-over, story orders, MULE camps, BTs and timefall, the hand
+prompt (the keycap picture was missing on the Xbox build and is ported), and group travel. Parked vehicles: every feature
+check passed (the Xbox player got into the host's truck and drove it); the run as a whole was marked failed by one
+wrongly worded test check, since corrected; a later run failed on the Steam side (the host's walk to the truck ended
+stuck, so nothing Xbox was tested), and the whole run has not been seen passing. Scripted input in the Xbox copy runs
+through the kit's `testpad-avrt.dll` test proxy. The Xbox account's real saves were byte for byte as before each
+launch checked. The lab command `finish N` is refused on this build (the graph-event function is folded into its
+caller); `finish N+1000000000` works; players are not affected. Vehicles, cargo and live building: not yet seen live.
+Unknown: the body guard, the private-room exit command, achievements reaching Xbox Live in co-op.
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**

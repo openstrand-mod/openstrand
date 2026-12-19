@@ -486,7 +486,7 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 - **No Steam ids handed to other players through `lookup` on servers without player keys** (id `lookup-steam-ids`): Planned; needs the game. [status](../STATUS.md#lookup-steam-ids) · [reference](hosting/rented-server.md#unfixed-gaps)
   - Task: Find whether the game accepts a `lookup` answer without `boundAccount`; if it does not, require player keys on every public server.
 - **The Xbox app (PC Game Pass) copy of the game** (id `xbox-store`): In development; needs the game. [status](../STATUS.md#xbox-store) · [reference](design/xbox.md#where-it-stands)
-  - Task: The Xbox app's ds.exe is another compile of the game: the pinned build's map places 7 of the mod's 477 code pins. Port the mod's addresses to that build (a map that matches functions by structure, then each pin checked), then the game thread's sites and the start-up signatures.
+  - Task: The Xbox app's ds.exe is another compile of the game: the build map places 760 of the mod's 821 code pins (61 absent by design, 1 unresolved), and a Steam copy and the Xbox copy have played together live (group, catcher fights, orders, MULE camps, BTs, hand prompt, travel). Remaining: live checks of vehicles, cargo and building, the body guard and achievements in co-op, then the owner's go to offer the copy to players (XboxPackage in mod/builds.h).
 - **Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`)** (id `test-mode`): Experimental; needs the game. [status](../STATUS.md#test-mode) · [record](VERIFICATION.md#test-mode-for-alpha-testers)
   - Task: Find the field that holds a vehicle's battery charge so test mode can keep it full (unknown today).
 

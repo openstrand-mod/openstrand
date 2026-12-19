@@ -5,6 +5,17 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## v0.4.3 (not released)
 
+### New
+
+- **The Xbox app (PC Game Pass) copy of the game** (package 1.4.1961.0, another compile of the game than Steam's and
+  Epic's) is supported. The mod names the build by its loaded code, since the file is encrypted on disk, and reads it
+  through a map onto the Steam build, so every check of the game's code works on both; the launcher finds the copy and
+  starts it through the Xbox app; the proxy follows the game's package folders; and the network protection lets the
+  Xbox copy reach Xbox Live's hosts (`xboxlive.com`) and nothing else new. Seen live with a Steam copy as player 1 and
+  the Xbox copy as player 2: the group (names, cargo claims), the shared catcher fight with its hand-over, story orders,
+  MULE camps, BTs and timefall, the hand prompt, and group travel. Not yet seen live on the Xbox copy: vehicles, cargo,
+  building, the body guard and achievements reaching Xbox Live in co-op.
+
 ### Fixed
 
 - **A catcher fight lost too much of the catcher's health when it was handed to a nearer player:** the damage done
