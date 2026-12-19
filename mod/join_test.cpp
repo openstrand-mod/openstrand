@@ -1,4 +1,6 @@
 #include "join.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cstdio>
 #include <cstring>
 #include <limits>
@@ -155,6 +157,27 @@ int main(){
     {Image i;auto s=i.sampler();CHECK(movableIdentity(s,i.base+0x2800,i.base+0x2a00,i.sites));
         CHECK(!movableIdentity(s,i.base+0x2800,i.base+0x2a08,i.sites));CHECK(!movableIdentity(s,0,i.base+0x2a00,i.sites));
         i.put<uint64_t>(0x2a00,i.base+0x2000);CHECK(!movableIdentity(s,i.base+0x2800,i.base+0x2a00,i.sites));}
+    // The Xbox app's build: its own three code prefixes, the mode-2 call at +0xe3 of its player teleport (the map's site hint),
+    // the same vtable slots; the pinned build's bytes at those places are refused, and the progress code's own prefix is read.
+    {   namespace fx=mod::fakexbox;const MoveSites m;
+        const std::vector<fx::Site> hint={{m.playerTeleport+m.callAt,0x26d31c3,5}};
+        auto lay=[&](fx::Image& img,bool steamBytes){
+            for(auto p:moveCode()){if(steamBytes)p.builds.clear();img.put(p);}
+            img.rip(m.playerTeleport+m.callAt,1,5,m.entityTeleport);
+            img.pointer(m.playerVtable,m.playerType);img.pointer(m.playerVtable+m.playerSlot,m.playerTeleport);
+            img.pointer(m.entityVtable,m.entityType);img.pointer(m.entityVtable+m.entitySlot,m.placeOnGround);};
+        auto x=std::make_unique<fx::Image>(hint);lay(*x,false);CHECK(verifyMoveCode(x->sampler).empty());
+        auto steam=std::make_unique<fx::Image>(hint);lay(*steam,true);CHECK(has(verifyMoveCode(steam->sampler),"PlayerGame teleport"));
+        for(size_t i=0;i<3;++i){auto one=std::make_unique<fx::Image>(hint);lay(*one,false);   // each of the three, one byte off
+            one->mem[one->build(moveCode()[i].rva)+1]^=1;CHECK(has(verifyMoveCode(one->sampler),moveCode()[i].name));}
+        auto call=std::make_unique<fx::Image>(hint);lay(*call,false);call->mem[0x26d31c3]=0x90;CHECK(has(verifyMoveCode(call->sampler),"call site differs"));
+        auto where=std::make_unique<fx::Image>(hint);lay(*where,false);where->ripAt(m.playerTeleport+m.callAt,0,1,5,m.placeOnGround);
+        CHECK(has(verifyMoveCode(where->sampler),"calls something else"));
+        // ClearEpisode: `sub rsp,0x30` in the Xbox build, 0x20 in the pinned one; the integer lookup is the same in both
+        auto p=std::make_unique<fx::Image>();p->put(progressCode());
+        CHECK(mod::codepins::differs(p->sampler,progressCode()[0]).empty()&&mod::codepins::differs(p->sampler,progressCode()[1]).empty());
+        auto q=std::make_unique<fx::Image>();for(auto k:progressCode()){k.builds.clear();q->put(k);}
+        CHECK(!mod::codepins::differs(q->sampler,progressCode()[0]).empty()&&mod::codepins::differs(q->sampler,progressCode()[1]).empty());}
     if(!failures)std::puts("join decisions, native move and read-only progress discovery passed");
     return failures?1:0;
 }
