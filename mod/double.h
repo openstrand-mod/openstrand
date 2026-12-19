@@ -156,6 +156,10 @@ std::function<uint32_t(uint8_t,const Transform&,const std::string&,const std::ar
 // Research: switch art part `index` of the body's porter-derived ArtPartsData (the one with 52 parts) on or off with the
 // toggle worker 22b8fe0. False when there is no such component or index.
 std::function<bool(uint64_t body,unsigned index,bool on)> nativePartToggle(discovery::Sampler&);
+// The start of the toggle worker 22b8fe0, which the Xbox build has only inline in its part setter and the mod replays
+// there: the part's +0x2c bit 0 (`flags`) takes `on`; switching on under a parent that is off, or whose own parents are
+// not all on (`ancestorsOn`, asked only then), stops there (false); otherwise the child worker is to run (true).
+bool partToggleReplay(uint8_t& flags,bool on,bool hasParent,bool parentOn,const std::function<bool()>& ancestorsOn);
 // Mask bits (one or two hex digits after `own`): without 8 or 0x30: 1 cover, 2 cover+anim, 4 facial (empty components).
 // 8: ApplyArtPartsVariation with the resident double's art-parts resource; with 8, 2 also switches the leftover one-part
 // ArtPartsData's part off and 1 removes it (hangs). Research bits (game_offsets.md, "Dressing the own body: the engine's

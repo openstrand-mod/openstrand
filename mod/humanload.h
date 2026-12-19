@@ -218,13 +218,18 @@ CliffApi nativeCliff(discovery::Sampler&);   // throws when a pin differs
 // untested once the plane's state (+0x2f0) is 1 or 2 (0x2dfeb29, 0x2dfeb60, 0x2dfeba9). So each is inserted with a locator of its class from the file (a gun's must name the
 // unit resource at +0xb8; an airplane's is optional), then put at the point: actor+0x28 the place (3 doubles) and +0x40
 // the rotation (9 floats), what 0x22f8aa0 writes. Actor vtables: gun 0x3ea6058 (init 0x32b5e10), launcher 0x3e032e0,
-// airplane 0x3e036f0 (both init 0x2713fc0 -> 0x2dc9210). Unit vtables: gun 0x3ea61b0, launcher 0x3e03420, airplane
+// airplane 0x3e036f0 (both init 0x2713fc0 -> 0x2dc9210, ShortInit). Unit vtables: gun 0x3ea61b0, launcher 0x3e03420, airplane
 // 0x3e086e0. Locator types: gun 0x4da9030 (FixedGunGameActorUnit +0xb8), launcher 0x4c728b0, airplane 0x4c72c00.
 constexpr uint64_t GunUnitVtable=0x3ea61b0,LauncherUnitVtable=0x3e03420,PlaneUnitVtable=0x3e086e0;
 constexpr uint64_t GunActorVtable=0x3ea6058,LauncherActorVtable=0x3e032e0,PlaneActorVtable=0x3e036f0;
 constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,PlaneResourceType=0x4c763b0;
 constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
-constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorRotation=0x40;
+// ShortInit: DSGameActor's initializer (its vt[+0xb8]); the launcher's and the airplane's vtables reach it through
+// DSPlayerGameActor's one-jump thunk 0x2713fc0 in build 13300582 and hold it directly in the Xbox app's build (that
+// compile folded the thunk), so their slot is checked with initReaches.
+constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2dc9210,ActorRotation=0x40;
+// The code a vtable slot holds is `want` (a pinned-build RVA) itself, or a one-jump thunk to it.
+bool initReaches(const discovery::Sampler&,uint64_t slot,uint64_t want);
 constexpr uint32_t MaxAt=PoolCeiling;   // actors one line asks for (the pool decides how many fit)
 struct Owned {Kind kind=Kind::Gun;uint32_t id=game::GameActor::NoActor;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};
 // A fixed gun's own locator (live sk2: the resident guns have no locator in any file the mod holds; and one shared

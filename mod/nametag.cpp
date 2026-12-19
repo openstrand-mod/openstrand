@@ -10,6 +10,9 @@
 #include <new>
 #include <stdexcept>
 #include <vector>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 namespace mod::nametag {
 std::u16string fromUtf8(const std::string& s){
     std::u16string out;
@@ -180,42 +183,87 @@ void Tags::forget(const char* why){
     }
 }
 size_t Tags::shown() const {size_t n=0;for(auto& [key,tag]:tags_)if(tag->record())++n;return n;}
+namespace records {
+namespace {
+int32_t& i32(uint8_t* p,size_t at){return *reinterpret_cast<int32_t*>(p+at);}
+int32_t i32(const uint8_t* p,size_t at){int32_t v;std::memcpy(&v,p+at,4);return v;}
+}
+void join(uint8_t* list,uint8_t* record,const Ops& ops){
+    ops.lock(list+Lock);
+    i32(record,Id)=i32(list,NextId);
+    ops.append(list+Array,record);
+#ifndef MUTANT_NAMETAG_SAME_ID
+    ++i32(list,NextId);
+#endif
+    ops.unlock(list+Lock);
+}
+size_t leave(uint8_t* list,const uint8_t* record,const Ops& ops){
+    ops.lock(list+Lock);
+    const int32_t id=i32(record,Id);size_t gone=0;
+    for(int32_t i=i32(list,Array)-1;i>=0;--i){
+        auto* data=*reinterpret_cast<uint8_t***>(list+Data);
+        if(!data||i32(data[i],Id)!=id)continue;
+        const int32_t count=i32(list,Array);
+#ifndef MUTANT_NAMETAG_REMOVE_LAST
+        std::memmove(data+i,data+i+1,size_t(count-1-i)*sizeof(void*));
+#endif
+        i32(list,Array)=count-1;++gone;
+    }
+    ops.unlock(list+Lock);
+    return gone;
+}
+}
 Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native name tag API requires Windows");
 #else
-    // The hologram-name record constructor (registers with the record list) and destructor (unregisters, releases its
-    // string), and the native UI string: from UTF-16, assign, release (as 0x2d8799c..0x2d87a3e use them).
+    // The hologram-name record is registered and unregistered by the mod (records above), as the game's constructor and
+    // destructor do: the list's lock, its next id, the game's Array append; its text is the native UI string made from
+    // UTF-16, assigned and released by the game's string calls (as 0x2d8799c..0x2d87a3e use them). The empty string a
+    // new record starts with is the game's shared one (its reference count taken, as the constructor does).
+    // Xbox: from UTF-16 and assign are the same functions compiled otherwise (the init inlined; assign's jump shorter).
     static const codepins::Table entries={
-        {"tag record constructor",0x307e170,{0x40,0x53,0x48,0x83,0xec,0x20,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x11,0x01,0x48,0x8b}},
-        {"tag record destructor",0x3081db0,{0x41,0x55,0x48,0x83,0xec,0x30,0x4c,0x8b,0xe9,0xe8,0x22,0xfd,0xf8,0xff,0x84,0xc0}},
-        {"tag string from UTF-16",0x191ca20,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
-        {"tag string assign",0x191caf0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa,0x48,0x8b,0x09,0x48,0x3b,0x0a,0x74,0x22}},
+        {"tag list append",game::World::ArrayAppend,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}}},
+        {"tag string from UTF-16",0x191ca20,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57}}}},
+        {"tag string assign",0x191caf0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa,0x48,0x8b,0x09,0x48,0x3b,0x0a,0x74,0x22},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa,0x48,0x8b,0x09,0x48,0x3b,0x0a,0x74,0x1c}}}},
         {"tag string release",0x191cad0,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}}};
     static codepins::Once checked;checked.require(s,entries,"tag functions");
-    using RecFn=void*(*)(void*);using StrFn=void(*)(void*,const char16_t*);using AssignFn=void(*)(void*,const void*);using ReleaseFn=void(*)(void*);
-    auto construct=reinterpret_cast<RecFn>(s.base+entries[0].rva);auto destruct=reinterpret_cast<RecFn>(s.base+entries[1].rva);
-    auto make=reinterpret_cast<StrFn>(s.base+entries[2].rva);auto assign=reinterpret_cast<AssignFn>(s.base+entries[3].rva);
-    auto release=reinterpret_cast<ReleaseFn>(s.base+entries[4].rva);
-    const uint64_t listSlot=s.base+game::UIHub::Slot;auto* sp=&s;
+    constexpr uint64_t EmptyText=0x4f6cf10;   // the game's shared empty string (the constructor's first load)
+    using AppendFn=int32_t(*)(void*,void*);using StrFn=void(*)(void*,const char16_t*);using AssignFn=void(*)(void*,const void*);using ReleaseFn=void(*)(void*);
+    auto append=reinterpret_cast<AppendFn>(s.base+entries[0].rva);
+    auto make=reinterpret_cast<StrFn>(s.base+entries[1].rva);auto assign=reinterpret_cast<AssignFn>(s.base+entries[2].rva);
+    auto release=reinterpret_cast<ReleaseFn>(s.base+entries[3].rva);
+    const uint64_t listSlot=s.base+game::UIHub::Slot,emptyText=s.base+EmptyText;auto* sp=&s;
+    if(image::unmapped(emptyText))throw std::runtime_error("tag functions: the empty string has no place in this game build");
+    records::Ops ops;
+    ops.lock=[](uint8_t* l){AcquireSRWLockExclusive(reinterpret_cast<PSRWLOCK>(l));};
+    ops.unlock=[](uint8_t* l){ReleaseSRWLockExclusive(reinterpret_cast<PSRWLOCK>(l));};
+    ops.append=[append](uint8_t* a,uint8_t* r){append(a,r);};
     auto place=[](unsigned char* r,const std::array<double,3>& at){float v[4]={float(at[0]),float(at[1]),float(at[2]),0.f};std::memcpy(r,v,16);};
     Api a;
     // The list each record joined: a record is only unregistered from the list that is current now; one whose list
     // was replaced (a new world) is left as it is, never freed, since the old list may still point at it.
     auto lists=std::make_shared<std::map<uint64_t,uint64_t>>();
     auto currentList=[sp,listSlot]()->uint64_t{uint64_t owner=0,list=0;if(!sp->read(listSlot,&owner,8)||!owner||!sp->read(owner+0xf0,&list,8))return 0;return list;};
-    a.create=[construct,make,assign,release,currentList,lists,place](const std::u16string& name,const std::array<double,3>& at)->uint64_t{
-        uint64_t list=currentList();if(!list)return 0;   // no record list
-        auto* r=static_cast<unsigned char*>(::operator new(0x30,std::align_val_t(16)));std::memset(r,0,0x30);
-        construct(r);(*lists)[reinterpret_cast<uint64_t>(r)]=list;
-        alignas(16) unsigned char text[16]{};make(text,name.c_str());assign(r+0x10,text);release(text);
+    a.create=[sp,emptyText,ops,make,assign,release,currentList,lists,place](const std::u16string& name,const std::array<double,3>& at)->uint64_t{
+        uint64_t list=currentList(),empty=0;if(!list)return 0;   // no record list
+        if(!sp->read(emptyText,&empty,8)||!empty)return 0;
+        auto* r=static_cast<unsigned char*>(::operator new(records::Size,std::align_val_t(16)));std::memset(r,0,records::Size);
+        InterlockedIncrement(reinterpret_cast<volatile LONG*>(empty));std::memcpy(r+records::Text,&empty,8);
+        records::join(reinterpret_cast<uint8_t*>(list),r,ops);(*lists)[reinterpret_cast<uint64_t>(r)]=list;
+        alignas(16) unsigned char text[16]{};make(text,name.c_str());assign(r+records::Text,text);release(text);
         place(r,at);return reinterpret_cast<uint64_t>(r);};
     a.move=[place](uint64_t r,const std::array<double,3>& at){place(reinterpret_cast<unsigned char*>(r),at);};
-    a.remove=[destruct,currentList,lists](uint64_t r){
+    a.remove=[ops,release,currentList,lists](uint64_t r){
         auto it=lists->find(r);if(it==lists->end())return;
-        bool same=it->second==currentList();lists->erase(it);
+        const uint64_t list=it->second;bool same=list==currentList();lists->erase(it);
         if(!same)return;   // its list is gone or replaced: leak the 0x30 bytes rather than free what it may point at
-        destruct(reinterpret_cast<void*>(r));::operator delete(reinterpret_cast<void*>(r),std::align_val_t(16));};
+        records::leave(reinterpret_cast<uint8_t*>(list),reinterpret_cast<const uint8_t*>(r),ops);
+        release(reinterpret_cast<unsigned char*>(r)+records::Text);
+        ::operator delete(reinterpret_cast<void*>(r),std::align_val_t(16));};
     return a;
 #endif
 }

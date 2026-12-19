@@ -90,10 +90,24 @@ void pinning(){
         for(const auto& pin:pinTable(g)){size_t k=0;while(k<pin.bytes.size()&&pin.bytes[k]<0)++k;Fake f;f.put(f.B+pin.rva+k,uint8_t(pin.bytes[k]^0x55));auto s=f.sampler();REQUIRE(!pins(s,g).empty());}
         {Fake f;auto s=f.sampler();s.sections.clear();REQUIRE(!pins(s,g).empty());}
     }
-    {Fake f;f.put<int32_t>(f.B+0x2cd1380+6+3,0x1234);auto s=f.sampler();REQUIRE(!pins(s,Group::Cargo).empty()&&pins(s,Group::Actors).empty());}                 // another manager global
+    {Fake f;f.put<int32_t>(f.B+BaggageArrayCode+6+3,0x1234);auto s=f.sampler();REQUIRE(!pins(s,Group::Cargo).empty()&&pins(s,Group::Actors).empty());}                 // another manager global
     {Fake f;f.put(f.B+0x4c1acc0+game::RTTI::TypeName,f.B+Fake::NAMES+0x40);auto s=f.sampler();REQUIRE(pins(s,Group::Actors).empty());}                              // the bot's name is the cart's: the cart still passes
     {Fake f;f.put(f.B+BotVtable,uint64_t(0));f.put(f.B+CartVtable,uint64_t(0));auto s=f.sampler();REQUIRE(!pins(s,Group::Actors).empty());}                         // neither class
     {Fake f;auto s=f.sampler();auto c=read(s,AllKinds,world());(void)c;}
+    {   // the Xbox build (a map named "xbox", here one-to-one): its own bytes pass, the pinned bytes where it names its own do not
+        static const mod::image::Run whole[]={{0,0,0x8000000}};static const mod::image::Map xbox{"xbox","00",whole,1};
+        auto lay=[](Fake& f,bool own){for(Group g:{Group::Actors,Group::Cargo})for(const auto& pin:pinTable(g)){
+            const auto* b=&pin.bytes;if(own)for(const auto& o:pin.builds)if(std::string(o.build)=="xbox")b=&o.bytes;
+            for(size_t i=0;i<b->size();++i)f.put(f.B+pin.rva+i,uint8_t((*b)[i]<0?0:(*b)[i]));}
+            // the global's load (the first instruction of the baggage pin) reaches the manager's slot
+            f.put<int32_t>(f.B+BaggageArrayCode+6+3,int32_t(int64_t(game::DSBaggage2Manager::Slot)-int64_t(BaggageArrayCode+6+7)));};
+        auto xs=[](Fake& f){mod::discovery::Sampler s([&f](uint64_t a,void* p,size_t n){return f.read(a,p,n);},mod::image::Base(Fake::B,&xbox));
+            s.sections.push_back({Fake::B,0x8000000,true});return s;};
+        {Fake f;lay(f,true);auto s=xs(f);REQUIRE(pins(s,Group::Actors).empty()&&pins(s,Group::Cargo).empty());}
+        {Fake f;lay(f,false);auto s=xs(f);REQUIRE(!pins(s,Group::Actors).empty()&&!pins(s,Group::Cargo).empty());}
+        size_t named=0;for(Group g:{Group::Actors,Group::Cargo})for(const auto& pin:pinTable(g))named+=!pin.builds.empty();
+        REQUIRE(named==6);
+    }
 }
 void reading(){
     // a world: a bot with a locator, a cart without, two MULEs (one not in use), a gazer; an actor of an unknown class

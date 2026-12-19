@@ -128,9 +128,14 @@ namespace mod_runtime {
         if(perfChecked)return perfUsable;perfChecked=true;
 #ifdef _WIN32
         static const mod::codepins::Table perfPins={
-            {"PERF body rate",0x235f5a0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xfa}},
+            // Xbox: the rate setter (the entity's +0x204 byte, the world's +0x130 list) with its world call inlined.
+            {"PERF body rate",0x235f5a0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xfa},
+                {{"xbox",{0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x30,0x33,0xdb,0x0f,0xb6,0xf2}}}},
             {"PERF body shadow",0x234cfa0,{0x48,0x85,0xc9,0x0f,0x84,0x91,0x00,0x00,0x00}},
-            {"PERF min LOD",0x237c930,{0x3b,0x91,0xa0,0x01,0x00,0x00,0x74,0x10,0x89,0x91,0xa0,0x01,0x00,0x00}},
+            // The least level of detail is set as the game's setter does it (bodylod.h setMinLod): the Xbox app's build has
+            // no setter of its own (inlined), so the pin is the node's level of detail worked out again, which both have.
+            {"PERF LOD again",0x2377010,{0x40,0x56,0x48,0x83,0xec,0x20,0x83,0x89,0xa4,0x01,0x00,0x00,0x10,0x48,0x8b,0xf1,0x8b,0x89,0xa8,0x01,0x00,0x00},
+                {{"xbox",{0x48,0x83,0xec,0x08,0x44,0x8b,0x81,0xa8,0x01,0x00,0x00,0x4c,0x8b,0xd9,0x83,0x89,0xa4,0x01,0x00,0x00,0x10}}}},
             {"PERF cloth",0x239f5a0,{0x48,0x85,0xc9,0x74,0x10,0xc5,0xf8,0x57,0xc0}}};
         const std::string why=sampler?mod::codepins::check(*sampler,perfPins):"no sampler";perfUsable=why.empty();
 #else
@@ -171,7 +176,11 @@ namespace mod_runtime {
             if(rate!=a.rate){reinterpret_cast<void(*)(uint64_t,uint8_t)>(sampler->base+0x235f5a0)(e,rate);a.rate=rate;}
             if(rate!=a.ownRate)++slowed;
             {const uint32_t want=distant&&perfMinLod<99?perfMinLod:0;uint64_t r=0,back=0;
-             if(want!=a.minLod&&sampler->read(e+0x60,&r,8)&&r&&sampler->read(r+0x80,&back,8)&&back==e){reinterpret_cast<void(*)(uint64_t,uint32_t)>(sampler->base+0x237c930)(r,want);a.minLod=want;}}
+             if(want!=a.minLod&&sampler->read(e+0x60,&r,8)&&r&&sampler->read(r+0x80,&back,8)&&back==e){
+                 auto again=reinterpret_cast<void(*)(uint64_t,uint32_t)>(sampler->base+0x2377010);
+                 mod::bodylod::setMinLod(r,want,[this](uint64_t at,uint32_t& v){return sampler->read(at,&v,4);},
+                     [](uint64_t at,uint32_t v){*reinterpret_cast<volatile uint32_t*>(at)=v;},again);
+                 a.minLod=want;}}
             // Shadow and cloth: the policy's, the lab's switches over it.
             const auto look=mod::bodylod::look(bodyLod.state(lk.key),mod::bodylod::Lab{perfShadow,perfPbd},distant);
             uint64_t m=0;std::optional<float> cloth;

@@ -48,8 +48,11 @@ namespace mod::animpose {
 // ds.exe RVAs (partner VA minus 0x140000000, the same build 13300582).
 constexpr uint64_t Animate=0x23aa540,AnimateTail=0x23aa83a,AnimateTailBoundsCall=0x22,ModelMatrices=0x1d8aa20,Bounds=0x1d8a660,ForcedUpdate=0x239d890;
 constexpr uint64_t PoseGetter=0x23a0740,SkinnedModelVtable=0x3d0adb8,SkinnedModelSlot0=0x23a0950,PoseGetterSlot=0x70;
-// The animate prologue's whole instructions (push rbp; sub rsp,0xf0; lea rbp,[rsp+0x20]): none is rip-relative.
-constexpr size_t EntryBytes=14;
+// The animate prologue's whole instructions (push rbp; sub rsp,0xf0; lea rbp,[rsp+0x20]): none is rip-relative. The Xbox
+// app's compile (docs/design/xbox.md) saves more registers first: push rbp/rdi/r12/r14/r15; sub rsp,0x1d0 is 16 bytes,
+// none rip-relative either. entryBytes(): the running build's.
+constexpr size_t EntryBytes=14,EntryBytesXbox=16,EntryBytesMax=16;
+size_t entryBytes(const discovery::Sampler&);
 namespace layout {
 constexpr uint64_t Entity=0x48,Poses=0x170,PoseIndex=0x250,Aabb=0x2e0,BoneBoxes=0x308,BoundsOn=0x338,PoseBytes=0x70;
 constexpr uint64_t Skeleton=0x20,State=0x28,Local=0x30,LocalEnd=0x38,Matrices=0x40,MatricesEnd=0x48;

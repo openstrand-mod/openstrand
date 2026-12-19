@@ -499,6 +499,15 @@ void checks(){
      f.put<uint64_t>(P1+0x20,1|(uint64_t(1)<<32));f.put<uint64_t>(P1+0x28,ARR);f.put<uint64_t>(ARR,P2);f.put<uint64_t>(P2+0x30,T);
      const auto before=f.bytes;Command c;c.verb=Verb::Scene;c.address=T;c.deep=true;auto s=f.sampler();f.rows.clear();scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
      CHECK(f.bytes==before&&f.said("reached from entry \"ds/entities/npc/higgs/higgs_game_actor\"")&&f.said("at depth 2"));}
+    {   // an actor's initializer slot: the initializer itself, or a one-jump thunk to it (Steam's launcher and airplane
+        // reach DSGameActor's through DSPlayerGameActor's thunk; the Xbox build holds it directly); nothing else
+        Fake f;auto s=f.sampler();const uint64_t thunk=B+0x2713fc0,other=B+0x2713fd0;
+        f.put<uint8_t>(thunk,0xe9);f.put<int32_t>(thunk+1,int32_t(int64_t(ShortInit)-int64_t(0x2713fc0+5)));
+        f.put<uint8_t>(other,0xe8);f.put<int32_t>(other+1,int32_t(int64_t(ShortInit)-int64_t(0x2713fd0+5)));
+        CHECK(initReaches(s,B+ShortInit,ShortInit)&&initReaches(s,thunk,ShortInit));
+        CHECK(!initReaches(s,thunk,GunInit)&&!initReaches(s,other,ShortInit)&&!initReaches(s,0,ShortInit)&&!initReaches(s,B+GunInit,ShortInit));
+        f.put<int32_t>(thunk+1,int32_t(int64_t(ShortInit)-int64_t(0x2713fc0+5))+1);CHECK(!initReaches(s,thunk,ShortInit));
+    }
 }
 }
 int main(){checks();if(failures)return 1;std::puts("humanload tests passed");}

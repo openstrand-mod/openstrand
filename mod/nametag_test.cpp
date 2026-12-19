@@ -4,6 +4,7 @@
 #include "nametag.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include "../common/test_support.h"
 using namespace mod::nametag;
@@ -168,6 +169,29 @@ int main(){
         bodies[0x70]={30,0,2};bodies[0x80]={40,0,2};named.push_back({7,0x70,u"seven",{}});named.push_back({8,0x80,u"eight",{}});
         tags.tick(true,named,&viewer);
         CHECK(hud.live.size()==LabelsAtOnce&&has(5)&&has(7)&&has(8)&&!has(6)&&!has(c1));
+    }
+    {   // the record list, as the game's record constructor and destructor keep it: ids in turn, under the lock, removal by
+        // id from the back with the others kept in order; the array's memory is kept
+        alignas(16) uint8_t list[0x40]{};uint8_t* store[8]{};int locks=0,unlocks=0;bool locked=false;
+        *reinterpret_cast<int32_t*>(list+records::NextId)=7;*reinterpret_cast<int32_t*>(list+records::Array+4)=8;
+        *reinterpret_cast<uint8_t***>(list+records::Data)=store;
+        records::Ops ops;
+        ops.lock=[&](uint8_t* l){CHECK(l==list+records::Lock&&!locked);locked=true;++locks;};
+        ops.unlock=[&](uint8_t* l){CHECK(l==list+records::Lock&&locked);locked=false;++unlocks;};
+        ops.append=[&](uint8_t* a,uint8_t* r){CHECK(locked&&a==list+records::Array);auto& n=*reinterpret_cast<int32_t*>(a);store[n++]=r;};
+        auto count=[&]{return *reinterpret_cast<int32_t*>(list+records::Array);};
+        auto id=[](const uint8_t* r){int32_t v;std::memcpy(&v,r+records::Id,4);return v;};
+        alignas(16) uint8_t a[0x30]{},b[0x30]{},c[0x30]{},game[0x30]{};
+        records::join(list,a,ops);records::join(list,b,ops);
+        store[2]=game;std::memcpy(game+records::Id,"\x09\0\0\0",4);*reinterpret_cast<int32_t*>(list+records::Array)=3;   // the game's own, id 9
+        *reinterpret_cast<int32_t*>(list+records::NextId)=10;records::join(list,c,ops);
+        CHECK(id(a)==7&&id(b)==8&&id(c)==10&&count()==4&&*reinterpret_cast<int32_t*>(list+records::NextId)==11);
+        CHECK(records::leave(list,b,ops)==1&&count()==3&&store[0]==a&&store[1]==game&&store[2]==c);
+        CHECK(records::leave(list,b,ops)==0&&count()==3);
+        CHECK(records::leave(list,a,ops)==1&&count()==2&&store[0]==game&&store[1]==c);
+        CHECK(records::leave(list,c,ops)==1&&count()==1&&store[0]==game);
+        CHECK(*reinterpret_cast<uint8_t***>(list+records::Data)==store&&*reinterpret_cast<int32_t*>(list+records::Array+4)==8);
+        CHECK(locks==unlocks&&locks==7&&!locked);
     }
     if(failures)return 1;
     std::puts("nametag tests passed");return 0;

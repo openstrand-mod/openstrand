@@ -251,6 +251,17 @@ std::optional<uint32_t> higgsStamina(const discovery::Sampler& s,std::string& wh
     if(!std::isfinite(value)||value<=0||value>=1e8f){why="Higgs's stamina parameter reads "+std::to_string(value);return std::nullopt;}
     return uint32_t(value);
 }
+bool initReaches(const discovery::Sampler& s,uint64_t slot,uint64_t want){
+    const uint64_t at=s.base+want;
+    if(!slot||image::unmapped(at))return false;
+    if(slot==at)return true;
+#ifdef MUTANT_HUMANLOAD_INIT_THUNK
+    return false;
+#else
+    uint8_t op=0;int32_t rel=0;   // a one-jump thunk (e9 rel32) to it
+    return codepins::read(s,slot,&op,1)&&op==0xe9&&codepins::read(s,slot+1,&rel,4)&&slot+5+uint64_t(int64_t(rel))==at;
+#endif
+}
 bool pins(const discovery::Sampler& s){if(!staminaPins(s).empty())return false;std::string why;return al::streamingManager(s,why)!=0;}
 
 std::optional<Command> parse(const std::string& line,const std::string& stamp){

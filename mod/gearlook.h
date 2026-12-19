@@ -47,7 +47,9 @@ constexpr uint64_t EntityApd=0x180,ApdOwner=0x48,ApdSv=0xf0,SvApd=0x80,SvCount=0
     SvEntryValues=0x0c,ComponentResource=0x30,ComponentOwner=0x48,VariationApplied=0x50,ResourceGuid=0x08;
 constexpr unsigned MaxLiveEntries=128;
 // Game calls (RVAs): the add and remove calls are looks.h's; the shader variable component and its three functions.
-constexpr uint64_t ApplyVariationCall=0x22bc100,RemoveComponentCall=0x235b910,SvCreateCall=0x22b03c0,SvAddCall=0x22bd420,
+// RemoveComponentCall is the entity's remove (entity, component): the one-line wrapper 0x235b910 (component) that passed the
+// component's owner (+48) is inlined in the Xbox build, so the mod passes the owner itself, as the wrapper did.
+constexpr uint64_t ApplyVariationCall=0x22bc100,RemoveComponentCall=0x235b930,SvCreateCall=0x22b03c0,SvAddCall=0x22bd420,
     SvExistsCall=0x22bd8c0,SvSetCall=0x22bdcc0;
 // The porter's BB (RE atlas: 0x2716f60 reads stress +4334 and max +fb0 of the parameter component the porter holds at +54c0):
 // parameter component vtable 3d7cb10; the inventory (+54c8) has a reference to the pod at +4d48

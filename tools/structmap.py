@@ -1314,12 +1314,21 @@ def with_hand_sites(runs, sites):
     return out + [[sp, sb, sn] for sp, sb, sn, _ in sites]
 
 
+def entry_site(r, rva):
+    """A pin on a function's first byte is where the header puts it (the function pair), even when the aligned rows
+    place the first common instruction further in (the build inlined what the pinned function calls)."""
+    if r.get('func') == rva and r.get('bfunc') is not None:
+        r['site'] = r['bfunc']
+    return r
+
+
 def pin_row(pl, ib, runs, sites, conf, mine, fname, name, rva, want):
     """A pin's report row: where the aligner places it (site) and its verdict. The build's own bytes (mine, codepins.h
     Pin::builds) are judged where the header puts the pin (header), the place the mod reads; no bytes (mine == []):
     absent in this build by design."""
     r = pl.site(rva, len(want))
     r.update(file=fname, name=name, rva=rva, n=len(want), confidence=conf.get(r.get('func')))
+    entry_site(r, rva)
     for sp, sb, sn, why in sites:
         if sp <= rva < sp + sn:
             r.update(site=sb + (rva - sp), hand=why)

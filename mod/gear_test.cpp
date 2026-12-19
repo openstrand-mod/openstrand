@@ -494,11 +494,13 @@ int main(){
     }
     {
         // Pin every native call, including the lock-taking inventory getter and the register/remove implementations.
-        std::map<uint64_t,std::array<uint8_t,32>> code;
+        std::map<uint64_t,std::vector<uint8_t>> code;
         mod::discovery::Sampler s{[&](uint64_t a,void* out,size_t n){auto it=code.find(a);
             if(it==code.end()||n!=it->second.size())return false;
             std::memcpy(out,it->second.data(),n);return true;},Image};
-        for(auto& c:backpackCalls()){code[Image+c.rva]=c.bytes;s.sections.push_back({Image+c.rva,c.bytes.size(),true});}
+        auto bytes=[](const mod::codepins::Pin& c){std::vector<uint8_t> b;for(auto x:c.bytes)b.push_back(uint8_t(x));return b;};
+        for(auto& c:backpackCalls()){code[Image+c.rva]=bytes(c);s.sections.push_back({Image+c.rva,c.bytes.size(),true});}
+        CHECK(backpackCalls().size()==6&&backpackCalls()[BackpackFind].rva==0x23c5d80&&backpackCalls()[BackpackUnlink].rva==0x191c810);
         CHECK(backpackSignatures(s));
         for(auto& c:backpackCalls()){
             code[Image+c.rva][0]^=1;CHECK(!backpackSignatures(s));
@@ -509,10 +511,20 @@ int main(){
             for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+1);++i)mirror.tick(body,b.porter,[&]{return plan;},t,true);
             CHECK(w.creates==1&&w.byHelper("HLP_Hcuf")&&!w.byHelper("HLP_Backpack"));
             CHECK(!g.copyAllowed(b.real)&&!g.copyAllowed(b.real)&&b.log.size()==1);
-            code[Image+c.rva]=c.bytes;
+            code[Image+c.rva]=bytes(c);
         }
         s.sections[0].executable=false;CHECK(!backpackSignatures(s));s.sections[0].executable=true;
         code.erase(code.begin());CHECK(!backpackSignatures(s));
+    }
+    {
+        // porter+648 set as the game's setter does it: nothing when it already holds the link; else the old link undone
+        // while the slot still holds it, the new value (backpack+20, 0 for none) stored, then linked.
+        uint64_t slot=0x1000;std::vector<std::pair<char,uint64_t>> calls;
+        auto unlink=[&](uint64_t* p){calls.push_back({'u',*p});};auto link=[&](uint64_t* p){calls.push_back({'l',*p});};
+        setLink(&slot,0x5000,unlink,link);
+        CHECK(slot==0x5020&&calls.size()==2&&calls[0]==std::make_pair('u',uint64_t(0x1000))&&calls[1]==std::make_pair('l',uint64_t(0x5020)));
+        calls.clear();setLink(&slot,0x5000,unlink,link);CHECK(calls.empty()&&slot==0x5020);
+        setLink(&slot,0,unlink,link);CHECK(slot==0&&calls.size()==2&&calls[0].second==0x5020&&calls[1].second==0);
     }
     {
         // "gear 9": the body's subtree as rows; the second piece on a helper (the baby after the pod) shows its offset from the first.

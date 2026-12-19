@@ -19,6 +19,7 @@
 #include "discovery.h"
 #include "../common/hash.h"
 #include "puppet.h"
+#include "codepins.h"
 #include "../core/core.h"
 #include <optional>
 #include <cstdint>
@@ -137,9 +138,17 @@ struct Api {
 constexpr uint64_t PorterBackpack=0x648;
 constexpr uint32_t BackpackNames[2]={0x0e183ae5,0x04b03cdc};
 constexpr uint64_t BackpackChildren[2]={0x370,0x390};
-struct BackpackCall {uint64_t rva;std::array<uint8_t,32> bytes;};
-const std::vector<BackpackCall>& backpackCalls();
+// The native calls the backpack restore makes, checked by their bytes (codepins.h): the porter's weak link (unlink, link),
+// the local player's name register (add, remove, find) and the player lookup those enter. Each pinned wrapper's bytes
+// reach into the locked implementation it calls (register 23c3640, remove 23c6ef0); the Xbox compile inlines both, and
+// the player lookup, into the wrappers (their own bytes, BuildBytes). Indices: BackpackUnlink.. below.
+const codepins::Table& backpackCalls();
+enum BackpackCallIndex {BackpackUnlink,BackpackLink,BackpackAdd,BackpackErase,BackpackLookup,BackpackFind};
 bool backpackSignatures(const discovery::Sampler&);
+// porter+648 made a link to the backpack (its entity+20; none for 0) the way the game's own setter does it (pinned build
+// 373fa50, inlined into DSBackpackEntity's MsgEntityInit by the Xbox compile): only when it changes, the old link
+// undone, the value stored, then the new link made.
+void setLink(uint64_t* slot,uint64_t backpack,const std::function<void(uint64_t*)>& unlink,const std::function<void(uint64_t*)>& link);
 struct BackpackApi {
     std::function<void(uint64_t porter,uint64_t backpack)> set;
     std::function<std::optional<uint64_t>(uint32_t name)> find;   // 0: missing, nullopt: no player

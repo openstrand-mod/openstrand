@@ -75,5 +75,22 @@ public:
 private:
     std::string pending_;unsigned next_=0,total_=0;
 };
+// The hologram-name record list (the UI hub's +0xf0) as the game's record constructor and destructor use it (0x307e170,
+// 0x3081db0): an SRW lock at +0x20, the next record id at +0x28, an Array of record pointers {count i32, capacity i32,
+// data} at +0x30; a record's text (the game's string) at +0x10, its id at +0x1c. The Xbox app's build has neither
+// function (both are inlined into their one caller, the destructor with the game's free of the record), so the mod
+// registers and unregisters its own record itself, on every build, as they do.
+namespace records {
+constexpr size_t Lock=0x20,NextId=0x28,Array=0x30,Data=0x38,Text=0x10,Id=0x1c,Size=0x30;
+struct Ops {
+    std::function<void(uint8_t* lock)> lock,unlock;
+    std::function<void(uint8_t* array,uint8_t* record)> append;   // the game's Array append (0x1904030)
+};
+// Under the list's lock: the record takes the next id and is appended.
+void join(uint8_t* list,uint8_t* record,const Ops&);
+// Under the list's lock: every entry with the record's id removed, the last first, the others kept in order (the array
+// keeps its memory, as the game's remove does when asked to). Returns how many went.
+size_t leave(uint8_t* list,const uint8_t* record,const Ops&);
+}
 Api nativeApi(discovery::Sampler&);
 }

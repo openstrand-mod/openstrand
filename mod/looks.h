@@ -42,9 +42,10 @@ constexpr unsigned PorterSuitVariant=0,ExosCount=44;
 constexpr uint8_t SuitColours=15,SuitSilver=15,SuitGold=16,None=0xff,SkeletonTypes=5,HoodTypes=3;
 constexpr uint8_t WireType=7;                 // gear::GearWireType (the gear state's event type; static_assert in looks.cpp)
 constexpr uint64_t WireMark=1ull<<32;
-// Game calls (RVAs).
+// Game calls (RVAs). RemoveComponentCall is the entity's remove (entity, component); the Steam build's one-line wrapper
+// 0x235b910 (component, passing its owner +48) is inlined in the Xbox build.
 constexpr uint64_t SuitColourCall=0x284cda0,CapColourCall=0x284aa30,GlassesCall=0x284abf0,ApplyVariationCall=0x22bc100,
-    RemoveComponentCall=0x235b910,VariationOfCall=0x27a2eb0;
+    RemoveComponentCall=0x235b930,VariationOfCall=0x27a2eb0;
 struct Looks {
     uint8_t suit=None,cap=None,lens[2]{None,None},frame[2]{None,None},exos=None;
     bool porterSuit=false;   // the sender wears the porter suit: its exos index means something (the list is the porter suit's)

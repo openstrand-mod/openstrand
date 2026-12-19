@@ -280,10 +280,63 @@ void installAndPins(){
         Exe gone;gone.bytes.erase(ExeBase+ap::Bounds);auto g=gone.sampler();CHECK(!ap::verifyPins(g).empty());
     }
 }
+// The Xbox app's compile (docs/design/xbox.md) through a map named "xbox": its own bytes at the mapped places (read from
+// that build), the tail at its own `mov rcx,rdi` with the calls 7 and 0x26 bytes in; the install copies its 16-byte
+// prologue (five pushes and sub rsp) to the trampoline, not the pinned 14, and jumps back after them.
+void xboxInstall(){
+    constexpr uint64_t Detour=0x7ff612345678ull;
+    constexpr uint64_t XAnimate=0x24117a0,XTail=0x2411cfb,XMatrices=0x1e19a80,XBounds=0x1e196c0,XForced=0x2411510,XGetter=0x2320060,
+        XVtable=0x441ff48,XSlot0=0x240cce0;
+    static const image::Run runs[]={{ap::Bounds,XBounds,0x10},{ap::ModelMatrices,XMatrices,0x10},{ap::ForcedUpdate,XForced,0x20},
+        {ap::PoseGetter,XGetter,0x18},{ap::SkinnedModelSlot0,XSlot0,1},{ap::Animate,XAnimate,0x20},{ap::AnimateTail,XTail,3},
+        {ap::AnimateTail+3,XTail+7,5},{ap::AnimateTail+ap::AnimateTailBoundsCall,XTail+0x26,5},{ap::SkinnedModelVtable,XVtable,0x78}};
+    static const image::Map xbox{"xbox","00",runs,sizeof runs/sizeof runs[0]};
+    static const image::Map other{"other","00",runs,sizeof runs/sizeof runs[0]};
+    struct XExe {
+        std::map<uint64_t,uint8_t> bytes;
+        void put(uint64_t rva,std::initializer_list<uint8_t> b){uint64_t at=ExeBase+rva;for(uint8_t x:b)bytes[at++]=x;}
+        void rel(uint64_t call,uint64_t to){const int32_t r=int32_t(int64_t(to)-int64_t(call+5));for(int i=0;i<4;++i)bytes[ExeBase+call+1+uint64_t(i)]=uint8_t(r>>(8*i));}
+        XExe(){
+            put(XAnimate,{0x40,0x55,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0xd0,0x01,0x00,0x00,0x48,0x8d,0x6c,0x24,0x40,0x48,0x89,0x9d,0xc8,0x01,0x00,0x00,0x48,0x89,0xb5,0xd0});
+            put(XTail,{0x48,0x8b,0xcf,0x44,0x89,0x65,0x30,0xe8,0,0,0,0,0x44,0x39,0xa3,0x38,0x03,0x00,0x00,0x74,0x16,0x4c,0x8d,0x83,0xe0,0x02,0x00,0x00,
+                0x48,0x8b,0xcf,0x48,0x8d,0x93,0x08,0x03,0x00,0x00,0xe8,0,0,0,0});
+            rel(XTail+7,XMatrices);rel(XTail+0x26,XBounds);
+            put(XMatrices,{0x4c,0x8b,0xdc,0x53,0x56,0x48,0x81,0xec,0xb8,0x00,0x00,0x00,0x48,0x8b,0x05,0x6d});
+            put(XBounds,{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x41,0x20,0x4d,0x8b,0xd8,0x4c,0x8b,0xd2});
+            put(XForced,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,0xfe,0xfb,0xff,0xff,0x48,0x8d,0x9f,0xa8,0x03,0x00,0x00});
+            put(XGetter,{0x48,0x63,0x81,0x50,0x02,0x00,0x00,0x48,0x6b,0xc0,0x70,0x48,0x05,0x70,0x01,0x00,0x00,0x48,0x03,0xc1,0xc3});
+            for(unsigned i=0;i<0x78;++i)bytes[ExeBase+XVtable+i]=0;
+            auto q=[&](uint64_t at,uint64_t v){for(int i=0;i<8;++i)bytes[ExeBase+at+uint64_t(i)]=uint8_t(v>>(8*i));};
+            q(XVtable,ExeBase+XSlot0);q(XVtable+ap::PoseGetterSlot,ExeBase+XGetter);
+        }
+        discovery::Sampler sampler(const image::Map& m){
+            discovery::Sampler s([this](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=bytes.find(a+i);if(it==bytes.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},image::Base(ExeBase,&m));
+            s.sections.push_back({ExeBase+0x1000,0x5000000,true});return s;}
+        std::vector<uint8_t> get(uint64_t rva,size_t n){std::vector<uint8_t> v;for(size_t i=0;i<n;++i)v.push_back(bytes.at(ExeBase+rva+i));return v;}
+    };
+    {
+        XExe exe;auto s=exe.sampler(xbox);CHECK(ap::verifyPins(s).empty());CHECK(ap::entryBytes(s)==16);
+        codepatch::MapMemory mem(exe.bytes);hotload::PatchTable table;codepatch::Group group("animpose",mem,table);codepatch::Arena arena(mem,ExeBase+0x6000000);
+        const auto original=exe.get(XAnimate,16);uint8_t* tramp=nullptr;
+        CHECK(ap::plan(s,mem,arena,group,Detour,tramp).empty());
+        const auto entry=exe.get(XAnimate,16);
+        uint64_t to=0;std::memcpy(&to,&entry[2],8);
+        CHECK(entry[0]==0x48&&entry[1]==0xb8&&to==Detour&&entry[10]==0xff&&entry[11]==0xe0&&entry[12]==0x90&&entry[15]==0x90);
+        CHECK(tramp&&std::memcmp(tramp,original.data(),16)==0&&tramp[16]==0xff&&tramp[17]==0x25);   // the whole 16-byte prologue, then jmp [rip]
+        uint64_t back=0;std::memcpy(&back,tramp+16+6,8);CHECK(back==ExeBase+XAnimate+16);
+        CHECK(exe.get(XAnimate+16,5)==std::vector<uint8_t>({0x48,0x8d,0x6c,0x24,0x40}));   // lea rbp,[rsp+0x40]: not touched
+        CHECK(group.restore()&&exe.get(XAnimate,16)==original);
+    }
+    {   // the pinned bytes are not the Xbox build's: a map of another name refuses it; a changed Xbox byte or call too
+        XExe exe;auto s=exe.sampler(other);CHECK(!ap::verifyPins(s).empty());CHECK(ap::entryBytes(s)==ap::EntryBytes);
+        for(uint64_t at:{XAnimate+12,XTail+13,XTail+8,XTail+0x27,XMatrices+4,XBounds+5,XForced+9,XGetter+10,XVtable+ap::PoseGetterSlot}){
+            XExe x;x.bytes[ExeBase+at]^=0x01;auto xs=x.sampler(xbox);CHECK(!ap::verifyPins(xs).empty());}
+    }
+}
 }
 int main(){
     writesOnlyRegistered();refusesWhatDoesNotMatch();skipsATornOrUnreadablePose();appliesTheFit();rigAndLatch();tableSize();
-    removeWaitsForTheDetour();forcedUpdates();installAndPins();
+    removeWaitsForTheDetour();forcedUpdates();installAndPins();xboxInstall();
     if(failures){std::fprintf(stderr,"animpose: %u failures\n",failures);return 1;}
     std::puts("animpose test passed");return 0;
 }

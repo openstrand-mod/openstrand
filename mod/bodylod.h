@@ -18,6 +18,22 @@
 #include <utility>
 #include <vector>
 namespace mod::bodylod {
+// A body's least level of detail (the lab's perfminlod): the render node's +0x1a0, then the node's level of detail
+// worked out again (0x2377010: the node, 1). The Steam build has a setter that does both (0x237c930); the Xbox app's
+// build inlined it into its two callers, so the mod does the two steps itself on every build. True when it changed.
+constexpr uint64_t MinLodOffset=0x1a0;
+template<class Read,class Write,class Again> bool setMinLod(uint64_t node,uint32_t want,Read read,Write write,Again again){
+    uint32_t now=0;
+    if(!node||!read(node+MinLodOffset,now))return false;
+#ifndef MUTANT_BODYLOD_MINLOD_ALWAYS
+    if(now==want)return false;
+#endif
+    write(node+MinLodOffset,want);
+#ifndef MUTANT_BODYLOD_MINLOD_NO_AGAIN
+    again(node,1u);
+#endif
+    return true;
+}
 constexpr unsigned DetailMetres=30;   // config body_detail_metres: shadow and cloth off beyond it (0: never)
 constexpr unsigned HideMetres=0;      // config body_hide_metres: hidden beyond it (0: never; the HUD markers show far players)
 constexpr unsigned MetresMax=10000;   // the most either may be

@@ -1462,7 +1462,7 @@ test: throwsend-test
 ENEMYPOS_SRC = enemy_poses_test.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
 # Cheaper bodies far away (bodylod.h): the margins, the game's own values put back, hidden bodies as far players.
 BODYLOD_SRC = bodylod_test.cpp bodylod.cpp
-BODYLOD_MUTANTS = BODYLOD_FLAP BODYLOD_MARGIN BODYLOD_FORGET BODYLOD_UNKNOWN BODYLOD_DRAWN BODYLOD_LAB BODYLOD_SHADOW_FRESH BODYLOD_OWN BODYLOD_RESTORE
+BODYLOD_MUTANTS = BODYLOD_FLAP BODYLOD_MARGIN BODYLOD_FORGET BODYLOD_UNKNOWN BODYLOD_DRAWN BODYLOD_LAB BODYLOD_SHADOW_FRESH BODYLOD_OWN BODYLOD_RESTORE BODYLOD_MINLOD_ALWAYS BODYLOD_MINLOD_NO_AGAIN
 build/bodylod-test: $(BODYLOD_SRC) bodylod.h | build
 	$(CXX) $(FLAGS) $(BODYLOD_SRC) -o $@
 # Footpaths walked together in group play (groupfootpaths.h): the road manager's ask-again byte, the server's read.
@@ -1474,7 +1474,7 @@ footpaths-test: build/groupfootpaths-test
 .PHONY: footpaths-test
 bodylod-test: build/bodylod-test
 	./build/bodylod-test
-	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod- $(BODYLOD_MUTANTS) && echo KILLED 9 body detail mutants
+	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod- $(BODYLOD_MUTANTS) && echo KILLED $(words $(BODYLOD_MUTANTS)) body detail mutants
 .PHONY: bodylod-test
 # A unit's pool of bodies (bodypool.h): free bodies destroyed, pending and stale ones waited for.
 BODYPOOL_SRC = bodypool_test.cpp bodypool.cpp discovery.cpp ../core/core.cpp
@@ -1836,7 +1836,7 @@ game-thread-test-7: build/puppet-test build/carry-visual-test build/marker-test 
 	./build/controls-test
 	./build/enemies-test
 	./build/bodylod-test
-	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod-unit- $(BODYLOD_MUTANTS) && echo KILLED 9 body detail mutants
+	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod-unit- $(BODYLOD_MUTANTS) && echo KILLED $(words $(BODYLOD_MUTANTS)) body detail mutants
 	./build/chat-test
 	./build/groupsignals-test
 	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 16 group signals mutants
@@ -2480,7 +2480,7 @@ test: charfit-test
 # The SkinnedModel animate hook (animpose.h): the detour writes only registered, checked models; removal drains; forced
 # updates only when stale and awake; the install refuses a changed pin.
 ANIMPOSE_SRC = animpose_test.cpp animpose.cpp skeleton.cpp enemypose.cpp charfit.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
-ANIMPOSE_MUTANTS = ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN ANIMPOSE_ARM_SPREAD_DROPPED
+ANIMPOSE_MUTANTS = ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN ANIMPOSE_ARM_SPREAD_DROPPED ANIMPOSE_ENTRY_PINNED_LENGTH
 build/animpose-test: $(ANIMPOSE_SRC) animpose.h charfit.h skeleton.h enemypose.h codepatch.h codepatch_fake.h codepins.h | build
 	$(CXX) $(FLAGS) $(ANIMPOSE_SRC) -o $@
 animpose-test: build/animpose-test

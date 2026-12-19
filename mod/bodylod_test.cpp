@@ -91,6 +91,15 @@ int main(){
     // A fresh body far at once: off on its first tick, the own value from the same read.
     {Applied a;auto c=a.step(Look{false,ClothOff},2.0f);CHECK(c.shadow&&!*c.shadow&&c.cloth&&*c.cloth==ClothOff&&*a.ownCloth()==2.0f);}
 
+    {   // the least level of detail: stored, then worked out again with 1; nothing when it is already so or unreadable
+        std::map<uint64_t,uint32_t> mem{{0x1000+MinLodOffset,0}};std::vector<std::pair<uint64_t,uint32_t>> again;
+        auto rd=[&](uint64_t a,uint32_t& v){auto it=mem.find(a);if(it==mem.end())return false;v=it->second;return true;};
+        auto wr=[&](uint64_t a,uint32_t v){mem[a]=v;};auto ag=[&](uint64_t n,uint32_t f){again.emplace_back(n,f);};
+        CHECK(setMinLod(0x1000,3,rd,wr,ag)&&mem[0x1000+MinLodOffset]==3&&again.size()==1&&again[0]==std::make_pair(uint64_t(0x1000),uint32_t(1)));
+        CHECK(!setMinLod(0x1000,3,rd,wr,ag)&&again.size()==1);
+        CHECK(!setMinLod(0x2000,3,rd,wr,ag)&&!setMinLod(0,3,rd,wr,ag)&&again.size()==1);
+        CHECK(setMinLod(0x1000,0,rd,wr,ag)&&mem[0x1000+MinLodOffset]==0&&again.size()==2);
+    }
     if(failures){std::fprintf(stderr,"bodylod: %d failures\n",failures);return 1;}
     std::puts("bodylod: OK");return 0;
 }

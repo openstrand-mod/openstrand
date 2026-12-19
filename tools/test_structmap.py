@@ -162,6 +162,11 @@ class Header(unittest.TestCase):
         self.assertEqual(S.first_bytes_win([[0x100, 0x200, 0x10]], {0x200: 0x100}), [[0x100, 0x200, 0x10]])
         self.assertEqual(S.first_bytes_win([[0x10a, 0x200, 5]], {0x200: 0x100}), [[0x10b, 0x201, 4]])
 
+    def test_entry_pins_sit_at_the_function_pair(self):
+        self.assertEqual(S.entry_site({'func': 0x100, 'bfunc': 0x200, 'site': 0x208}, 0x100)['site'], 0x200)
+        self.assertEqual(S.entry_site({'func': 0x100, 'bfunc': 0x200, 'site': 0x208}, 0x104)['site'], 0x208)
+        self.assertEqual(S.entry_site({'func': 0x100, 'site': 0x208}, 0x100)['site'], 0x208)
+
     def test_hand_sites_win(self):
         sites = [(0x105, 0x305, 2, 'read by hand')]
         # a run over the site's pinned bytes keeps its other bytes; one over its build bytes too; the site is added
