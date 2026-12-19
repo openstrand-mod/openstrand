@@ -610,18 +610,36 @@ int main(){
          // the call is the original one (the mov before it), and targets the producer
          img->mem[img->build(RowSite-7)+2]^=1;CHECK(!checkRowSite(img->sampler,img->sampler.base).empty());img->mem[img->build(RowSite-7)+2]^=1;
          img->rip(RowSite,1,5,RowProducer+0x30);CHECK(!checkRowSite(img->sampler,img->sampler.base).empty());}
-        // The renderer: its own bytes, the five lookup functions left out, the glyph work off
+        // The renderer: its own bytes, the three helpers it inlines left out, and what the mod calls in their place checked
         {auto img=std::make_unique<Img>();mod::codepins::Table t;
          for(const auto& rp:RenderPins){
              mod::codepins::Pin pin{"renderer target",rp.rva,std::vector<int16_t>(rp.bytes.begin(),rp.bytes.end())};
              if(!rp.xbox.empty()||rp.noXbox)pin.builds.push_back({"xbox",rp.xbox});
-             if(rp.noXbox){CHECK(rp.rva==KeyLookup||rp.rva==ImageSet||rp.rva==KeyEntryCtor||rp.rva==KeyEntryUpdate||rp.rva==KeyPairRelease);continue;}
+             if(rp.noXbox){CHECK(rp.rva==ImageSet||rp.rva==KeyEntryUpdate||rp.rva==KeyPairRelease);continue;}
              t.push_back(pin);}
-         CHECK(t.size()==5&&mod::xboxpins::problems(t).empty());
-         img->put(t);img->pointer(RowUpdateSlot,RowUpdate);
-         CHECK(checkRowRenderer(img->sampler,img->sampler.base).empty()&&!hasGlyphNatives(img->sampler));
+         CHECK(t.size()==7&&mod::xboxpins::problems(t).empty());CHECK(mod::xboxpins::problems(xboxKeyPins()).empty());
+         img->put(t);img->put(xboxKeyPins());put(*img,xboxKeyPlaces());img->pointer(RowUpdateSlot,RowUpdate);
+         CHECK(checkRowRenderer(img->sampler,img->sampler.base).empty());
+         for(const auto& o:xboxKeyPlaces()){img->mem[o.at.rva+1]^=0x21;CHECK(checkRowRenderer(img->sampler,img->sampler.base).find("keycap code")!=std::string::npos);img->mem[o.at.rva+1]^=0x21;}
+         for(const auto& p:xboxKeyPins()){img->mem[img->build(p.rva)+1]^=0x21;CHECK(checkRowRenderer(img->sampler,img->sampler.base).find("keycap code")!=std::string::npos);img->mem[img->build(p.rva)+1]^=0x21;}
+         CHECK(keyHelpAt(img->sampler.base)==0x338);
          img->mem[img->build(RowUpdate)+3]^=1;CHECK(!checkRowRenderer(img->sampler,img->sampler.base).empty());}
-        {World w;auto s=w.sampler();CHECK(hasGlyphNatives(s));}   // the pinned build has them
+        {World w;auto s=w.sampler();CHECK(keyHelpAt(s.base)==0x328);}   // the pinned build's place
+        // The keycap entry's update and release the Xbox build inlines: both textures from their references, one without a UUID or a
+        // handle left alone; a pair's handle stopped, its slot cleared, destroyed and freed, once and in that order.
+        {std::array<uint64_t,4> normal{0,0,123,0},empty{0,0,0,0};uint64_t normalRef[2]={reinterpret_cast<uint64_t>(normal.data()),0},holdRef[2]={reinterpret_cast<uint64_t>(empty.data()),0};
+         std::array<uint64_t,6> icon{};icon[4]=reinterpret_cast<uint64_t>(normalRef);icon[5]=reinterpret_cast<uint64_t>(holdRef);const auto I=reinterpret_cast<uint64_t>(icon.data());
+         std::vector<std::string> did;uint64_t* pairSeen=nullptr;xboxkeys::Calls c;
+         c.set=[&](uint64_t h,uint64_t r){did.push_back("set "+std::to_string(h)+(r==I+0x20?" normal":r==I+0x28?" hold":" ?"));return uint64_t(0x7000+h);};
+         c.stop=[&](uint64_t h){did.push_back("stop "+std::to_string(h));};
+         c.destroy=[&](uint64_t h){did.push_back("destroy "+std::to_string(h)+(pairSeen&&*pairSeen?" kept":""));};
+         c.free=[&](uint64_t h){did.push_back("free "+std::to_string(h));};
+         using Did=std::vector<std::string>;
+         KeyEntry e{1,2,5,0,6,0};xboxkeys::update(c,e,I);CHECK((did==Did{"set 5 normal"})&&e[3]==0x7005&&e[5]==0);
+         did.clear();empty[3]=9;xboxkeys::update(c,e,I);CHECK((did==Did{"set 5 normal","set 6 hold"})&&e[5]==0x7006);
+         did.clear();holdRef[0]=0;e[2]=0;xboxkeys::update(c,e,I);CHECK(did.empty()&&e[5]==0x7006);xboxkeys::update(c,e,0);CHECK(did.empty());
+         pairSeen=&e[4];xboxkeys::release(c,&e[4]);CHECK((did==Did{"stop 6","destroy 6","free 6"})&&!e[4]&&!e[5]);
+         did.clear();xboxkeys::release(c,&e[4]);CHECK(did.empty());}
         // The rows' own memory writes: what the game's helpers do (a no-op out of range; the producer's source mode refuses an add).
         {uint8_t head[0x24]={};uint32_t tok=0x4f535201u,act=5,label=9;std::memcpy(head,&tok,4);std::memcpy(head+4,&act,4);std::memcpy(head+8,&label,4);
          for(unsigned d=0;d<2;++d){head[0xc+12*d]=SourceNone;int32_t f=-1;std::memcpy(head+0x10+12*d,&f,4);}

@@ -64,8 +64,6 @@ void remove(void* A,int i);                     // the empty row: zeroes, both d
 const std::vector<codepins::OnlyPin>& xboxRowPins();
 /// The producer and the row helpers as code pins; the Xbox build has its own producer head and no helpers.
 const codepins::Table& rowCode();
-// Whether the build has the keyboard glyph lookup and the keycap streaming functions (the Xbox build's are not found).
-bool hasGlyphNatives(const discovery::Sampler&);
 // U = *(image+HudGlobal), A = *(U+HudActionSource): eight rows from A+0x20, stride 0x40; A+0x220 is the source mode (non-zero: special).
 constexpr uint64_t HudGlobal=game::UIHub::Slot,HudActionSource=game::UIHub::ActionSource,RowsAt=0x20,RowStride=0x40,ActSpecialMode=0x220;constexpr int RowCount=8;
 // Offsets inside a row: the 0x24-byte header (token, action, label, two 0xc descriptors {source u8, function u32 at +4, style u32 at +8}) then the state.
@@ -132,8 +130,8 @@ constexpr uint64_t StringCtor=0x191ca20,StringRelease=0x191cad0,TextSet=0x3646c4
 // HUDElement fade opacity / rate; HUDImage draw multiplies its alpha by FadeAt. Neither changes text layout.
 constexpr uint64_t FadeAt=0xa8,FadeSet=0x3701b80;
 using Fade=std::array<float,2>;
-// xbox: that build's own bytes (-1 any) where they are not the pinned build's; noXbox: the Xbox build's function for it is not found
-// (the keyboard glyph lookup and keycap streaming): not checked there, and the glyph and keycap work then refuses (hudrow.cpp).
+// xbox: that build's own bytes (-1 any) where they are not the pinned build's; noXbox: the Xbox build has it inlined into its callers,
+// so it is absent there by design and the mod does the same work itself (xboxkeys).
 struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;std::vector<int16_t> xbox={};bool noXbox=false;};
 constexpr uint64_t KeyEntryCtor=0x3288ed0,KeyEntryUpdate=0x3297040,KeyPairRelease=0x3289c40;
 constexpr uint64_t KeyHelpVtable=0x3e9d108,KeyCodeVtable=0x3e9c410,InputIconVtable=0x3e9c2c8;
@@ -160,6 +158,21 @@ private:
     std::vector<Saved> saved_;std::array<std::string,2> last_{};std::vector<std::string> lines_;
     void report(unsigned row,const std::string&);
 };
+// What the Xbox build inlines of the glyph and keycap work: the image's set (ImageSet is a null check before ImageTexture, and
+// the mod never sets a null texture), the keycap entry's update (0x3297040) and its pair's release (0x3289c40).
+constexpr uint64_t ImageTexture=0x3646da0,KeyHandleSet=0x328f470,KeyHandleStop=0x328c7a0;
+constexpr uint32_t KeyHandleSize=0x48;
+// The key-help resource in the UI hub's resource collection (hub + 0x388): +0x328 on the pinned build (0x30004b0), +0x338 on the
+// Xbox build (its entry update 0x385a060 and action icon 0x3858930 read it there, with the same lists inside).
+inline uint64_t keyHelpAt(const image::Base& base){
+#ifndef MUTANT_XBOXKEYS_HELP_AT
+    return buildsel::xbox(base)?0x338:0x328;
+#else
+    (void)base;return 0x328;
+#endif
+}
+const codepins::Table& xboxKeyPins();
+const std::vector<codepins::OnlyPin>& xboxKeyPlaces();
 // A separate 0x30-byte runtime entry, never inserted into a native hash table. Only its two streaming pairs are native-owned.
 using KeyEntry=std::array<uint64_t,6>;
 struct KeycapNative {
@@ -167,6 +180,14 @@ struct KeycapNative {
     std::function<void(KeyEntry&,uint64_t)> update; // DSUIInputIconResource
     std::function<void(uint64_t*)> release;        // one pair, reverse construction order
 };
+namespace xboxkeys {
+struct Calls {
+    std::function<uint64_t(uint64_t handle,uint64_t reference)> set;   // 0x3861610: the texture, or the game's placeholder while it loads
+    std::function<void(uint64_t handle)> stop,destroy,free;             // 0x38612f0(handle,0); 0x38611c0; the sized delete 0x3decab0(handle,0x48)
+};
+void update(const Calls&,KeyEntry& entry,uint64_t icon);   // both textures; a reference without a UUID, or no handle, is left alone
+void release(const Calls&,uint64_t* pair);                  // the texture forgotten, then the handle stopped, taken out and destroyed
+}
 class ExtraKeycap {
 public:
     ExtraKeycap()=default;

@@ -328,9 +328,9 @@ const std::array<RowPin,10> RenderPins={{
     {StringCtor,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66},{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57}},
     {StringRelease,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}},
     {TextSet,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-    {KeyLookup,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},{},true},
+    {KeyLookup,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
     {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00},{},true},
-    {KeyEntryCtor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41},{},true},
+    {KeyEntryCtor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41},{0x48,0x89,0x5c,0x24,0x10,0x56,0x48,0x83,0xec,0x20,0xc5,0xf8,0x10,0x02,0x33,0xf6}},
     {KeyEntryUpdate,{0x48,0x85,0xd2,0x0f,0x84,0x7c,0x00,0x00,0x00,0x55,0x48,0x83,0xec,0x20,0x48,0x89},{},true},
     {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00},{},true},
     {FadeSet,{0xc5,0xe0,0x57,0xdb,0xc5,0xf8,0x2f,0xd3,0x76,0x3a,0xc5,0xfa,0x10,0x89,0xa8,0x00}}
@@ -342,19 +342,58 @@ codepins::Pin renderPin(const RowPin& p){
     if(!p.xbox.empty()||p.noXbox)pin.builds.push_back({"xbox",p.xbox});
     return pin;}
 }
-bool hasGlyphNatives(const discovery::Sampler& s){
-#ifndef MUTANT_HANDPROMPT_GLYPH_NATIVES
-    return !onXbox(s);
+const codepins::Table& xboxKeyPins(){
+    static const codepins::Table t={
+        {"image texture set",ImageTexture,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30},{{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x20}}}},
+        // The whole head up to the UUID compare: the handle's layout the mod relies on (+0x18, +0x20).
+        {"keycap handle set",KeyHandleSet,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x41,0x0f,0xb6,0xf0},{{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x02,0x48,0x8b,0xd9,0x48,0x8b,0x08,0x48,0x85,0xc9,0x74,-1,0x48,0x83,0x79,0x10,0x00,0x75,-1,0x48,0x83,0x79,0x18,0x00,0x74,-1,0x48,0x8b,0x41,0x10,0x48,0x39,0x43,0x18}}}},
+        {"keycap handle stop",KeyHandleStop,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x83,0xec,0x20,0x48,0x83,0x79,0x38,0x00,0x0f,0xb6,0xf2},{{"xbox",{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x30,0x45,0x33,0xff,0x48,0x89,0x74,0x24,0x60,0x44,0x89,0x7c,0x24,0x20,0x48,0x8b,0xf9}}}}};
+    return t;}
+const std::vector<codepins::OnlyPin>& xboxKeyPlaces(){
+    static const std::vector<codepins::OnlyPin> pins={
+        {"keycap handle destructor",{"xbox",0x38611c0},{0x40,0x53,0x48,0x83,0xec,0x20,0x33,0xd2,0x48,0x8b,0xd9,0xe8,0x20,0x01,0x00,0x00}},
+        {"sized delete",{"xbox",0x3decab0},{0xe9,0xab,0x62,0xbb,0xfd,0xcc,0xcc,0xcc}},
+        // The entry's inlined release in its constructor: stop(handle,0), the slot cleared, the destructor, delete(handle,0x48).
+        {"keycap pair release",{"xbox",0x3858495},{0x33,0xd2,0xe8,0x54,0x8e,0x00,0x00,0x48,0x8b,0x7b,0x10,0x48,0x85,0xff,0x74,0x17,0x48,0x8b,0xcf,0x48,0x89,0x73,0x10,0xe8,0x0f,0x8d,0x00,0x00,0x8d,0x56,0x48,0x48,0x8b,0xcf,0xe8}},
+        // The key-help resource's place in the collection, read by the entry update (mov r11,[rax+0x338]).
+        {"key help resource",{"xbox",0x385a0b7},{0x4c,0x8b,0x98,0x38,0x03,0x00,0x00}}};
+    return pins;}
+namespace xboxkeys {
+void update(const Calls& c,KeyEntry& entry,uint64_t icon){
+    if(!icon)return;
+    for(size_t i=0;i<2;++i){
+        const uint64_t reference=icon+0x20+8*i,object=**reinterpret_cast<const uint64_t* const*>(reference);
+#ifndef MUTANT_XBOXKEYS_EMPTY_REFERENCE
+        if(!object||(!*reinterpret_cast<const uint64_t*>(object+0x10)&&!*reinterpret_cast<const uint64_t*>(object+0x18)))continue;
 #else
-    (void)s;return true;
+        (void)object;
 #endif
+        if(entry[2+2*i])entry[3+2*i]=c.set(entry[2+2*i],reference);
+    }
+}
+void release(const Calls& c,uint64_t* pair){
+    pair[1]=0;const uint64_t handle=pair[0];if(!handle)return;
+#ifndef MUTANT_XBOXKEYS_NO_STOP
+    c.stop(handle);
+#endif
+#ifndef MUTANT_XBOXKEYS_KEPT
+    pair[0]=0;
+#endif
+    c.destroy(handle);
+#ifndef MUTANT_XBOXKEYS_LEAK
+    c.free(handle);
+#endif
+}
 }
 std::string checkRowRenderer(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_RENDER_PIN
     for(const auto& p:RenderPins){
         const auto pin=renderPin(p);
-        if(p.noXbox&&!hasGlyphNatives(s))continue;   // that build's own function for it is not found: not called there
+        if(p.noXbox&&onXbox(s))continue;   // inlined there: what the mod calls instead is checked below
         if(!codepins::differs(s,pin).empty())return "renderer target "+hex(p.rva)+" differs from build 13300582";}
+    if(onXbox(s)){
+        for(const auto& p:xboxKeyPins())if(const auto why=codepins::compare(s,p);!why.empty())return "the keycap code differs: "+why;
+        for(const auto& p:xboxKeyPlaces())if(const auto why=codepins::compare(s,p);!why.empty())return "the keycap code differs: "+why;}
     const auto slot=rd<uint64_t>(s,base+RowUpdateSlot);
     if(!slot||*slot!=base+RowUpdate)return "the action renderer update slot differs from build 13300582";
 #else
@@ -432,7 +471,7 @@ void ExtraKeycap::sync(const discovery::Sampler& s,mod::ImageBase base,uint64_t 
     const auto U=ptrAt(s,base+HudGlobal);
     const auto service=U?ptrAt(s,*U+0x3c0):std::nullopt;
     const auto collection=U?ptrAt(s,*U+0x388):std::nullopt;
-    const auto help=collection?ptrAt(s,*collection+0x328):std::nullopt;
+    const auto help=collection?ptrAt(s,*collection+keyHelpAt(s.base)):std::nullopt;
     const std::array<uint64_t,4> epoch={world,U.value_or(0),service.value_or(0),help.value_or(0)};
 #ifndef MUTANT_PROMPTLAB_KEY_EPOCH
     if(epoch!=epoch_)reset(n);
@@ -833,9 +872,17 @@ RowHook rowHook(const discovery::Sampler& s){
         hookGlyphs=RowGlyphs{};
         renderRefusal="not applied";
         hookKeyNative=KeycapNative{};hookRenderNative=RowRenderNative{};
-        if(hasGlyphNatives(s)){
         hookKeyNative.construct=[B](KeyEntry& entry,const std::array<uint32_t,4>& binding){
             reinterpret_cast<void(*)(void*,const void*)>(B+KeyEntryCtor)(entry.data(),binding.data());};
+        if(onXbox(s)){
+            xboxkeys::Calls calls;const uint64_t destroy=B.only(xboxKeyPlaces()[0].at),drop=B.only(xboxKeyPlaces()[1].at);
+            calls.set=[B](uint64_t handle,uint64_t reference){return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(B+KeyHandleSet)(handle,reference);};
+            calls.stop=[B](uint64_t handle){reinterpret_cast<void(*)(uint64_t,uint8_t)>(B+KeyHandleStop)(handle,0);};
+            calls.destroy=[destroy](uint64_t handle){reinterpret_cast<void(*)(uint64_t)>(destroy)(handle);};
+            calls.free=[drop](uint64_t handle){reinterpret_cast<void(*)(uint64_t,uint32_t)>(drop)(handle,KeyHandleSize);};
+            hookKeyNative.update=[calls](KeyEntry& entry,uint64_t icon){xboxkeys::update(calls,entry,icon);};
+            hookKeyNative.release=[calls](uint64_t* pair){xboxkeys::release(calls,pair);};
+        }else{
         hookKeyNative.update=[B](KeyEntry& entry,uint64_t icon){reinterpret_cast<void(*)(void*,uint64_t)>(B+KeyEntryUpdate)(entry.data(),icon);};
         hookKeyNative.release=[B](uint64_t* pair){reinterpret_cast<void(*)(uint64_t*)>(B+KeyPairRelease)(pair);};}
         hookRenderer=reinterpret_cast<Renderer>(B+RowUpdate);
@@ -845,11 +892,11 @@ RowHook rowHook(const discovery::Sampler& s){
             reinterpret_cast<void(*)(uint64_t,const uint64_t*)>(B+TextSet)(e,&handle);
             reinterpret_cast<void(*)(uint64_t*)>(B+StringRelease)(&handle);};
         hookRenderNative.nativeText=[B](uint64_t e,uint64_t str){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+TextSet)(e,str);};
-        if(hasGlyphNatives(s)){
         hookRenderNative.key=[&s,B](uint64_t manager,const std::array<uint32_t,4>& descriptor){
             const uint64_t entry=reinterpret_cast<uint64_t(*)(uint64_t,const uint32_t*,uint8_t)>(B+KeyLookup)(manager,descriptor.data(),0);
             return pointerLike(entry)?ptrAt(s,entry+0x18).value_or(0):0;};
-        hookRenderNative.image=[B](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+ImageSet)(e,texture);};}
+        const uint64_t setImage=onXbox(s)?B+ImageTexture:B+ImageSet;
+        hookRenderNative.image=[setImage](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(setImage)(e,texture);};
         const auto fadeWritable=[](uint64_t e){
             MEMORY_BASIC_INFORMATION m{};const uint64_t at=e+FadeAt;
             return pointerLike(e)&&!(at&3)&&VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)&&m.State==MEM_COMMIT&&

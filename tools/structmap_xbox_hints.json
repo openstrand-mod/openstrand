@@ -655,6 +655,26 @@
    "pinned": "0x335f3a0",
    "build": "0x391ba10",
    "why": "the goals resource SetEpisode: the loop over the episodes (count +0x40, array +0x48) comparing the 16-byte id, the CRC32 of the id into the fact at +0x68, the clear of the fact at +0xa0; the build's function at 0x391b920 reads +0x30/+0x38/+0x60/+0x98 and is the long-term goal setter"
+  },
+  {
+   "pinned": "0x328d8f0",
+   "build": "0x3858930",
+   "why": "the input icon of an action: both callers (0x30cae00 / 0x3640210) compare its texture with the HUD image's and set it; the icon table base +0x34 + 16*action, the second table at 0x14b entries"
+  },
+  {
+   "pinned": "0x328eb00",
+   "build": "0x3858bb0",
+   "why": "the input icon lookup by binding: same prologue, the switch over the binding's tag 1..4, the hash maps of the icon manager at 16*(n+..), called twice by the action icon function with (manager, binding, hold)"
+  },
+  {
+   "pinned": "0x3288ed0",
+   "build": "0x3858460",
+   "why": "the input icon entry's constructor (0x30 bytes): the 16-byte binding at +0, two texture handles of 0x48 bytes at +0x10 and +0x20, registered with the streaming service"
+  },
+  {
+   "pinned": "0x328f470",
+   "build": "0x3861610",
+   "why": "the texture handle's set from a reference: the UUID compared with +0x18/+0x20, flags +0x40 |= 6, kind 9 at +8 (an argument on the pinned build, a constant here), then the update call"
   }
  ],
  "sites": [
