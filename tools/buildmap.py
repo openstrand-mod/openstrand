@@ -616,9 +616,39 @@ _PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*([^{}",]+?)\s*,\s*\{' + _BYTES + r'\}'
 # a build named with no bytes ({"xbox",{}}): that build has no such code by design (codepins.h refuses the pin there)
 _BUILD = re.compile(r'\{\s*"([^"]+)"\s*,\s*\{(' + _BYTES + r')?\}\s*\}')
 # image.h BuildOnly{"build",0x...}: a place only that build has, an offset in its own image (not a pinned-build literal)
-# (each {"build",0x...} of the statement from the word BuildOnly on: constexpr image::BuildOnly A{"xbox",0x...},B{...};)
-_ONLY_STATEMENT = re.compile(r'\bBuildOnly\b[^;]*')
+# (each {"build",0x...} of the statement from the word BuildOnly or OnlyPin on: constexpr image::BuildOnly A{"xbox",0x...},B{...};)
+_ONLY_STATEMENT = re.compile(r'\b(?:BuildOnly|OnlyPin)\b[^;]*')
 _ONLY = re.compile(r'\{\s*"([^"]+)"\s*,\s*0[xX]([0-9a-fA-F]+)\s*\}')
+
+# a pin of such a place (codepins.h OnlyPin): "name", BuildOnly{"build",0x...} (or {"build",0x...}, or a BuildOnly constant), {bytes}
+_ONLY_PIN = re.compile(r'"([^"\n]+)"\s*,\s*(?:(?:(?:\w+::)*BuildOnly\s*)?\{\s*"([^"]+)"\s*,\s*0[xX]([0-9a-fA-F]+)\s*\}|((?:\w+::)*\w+))\s*,\s*\{' + _BYTES + r'\}')
+_ONLY_NAMED = re.compile(r'\b(\w+)\s*=?\s*\{\s*"([^"]+)"\s*,\s*0[xX]([0-9a-fA-F]+)\s*\}')
+
+
+def keep_build_names(text, stripped):
+    """STRIPPED (layout_audit.strip: comments and strings blanked, same length) with the build names of TEXT's {"build",0x...}
+    back in: without them no BuildOnly place is seen, and its offset counts as a pinned-build literal."""
+    out = list(stripped)
+    for m in _ONLY.finditer(text):
+        if stripped[m.start()] == '{':                  # not inside a comment or a string
+            out[m.start():m.end()] = m.group(0)
+    return ''.join(out)
+
+
+def only_constants(code):
+    """{name: (build, offset)} of the BuildOnly constants declared in CODE (keep_build_names)."""
+    return {m.group(1): (m.group(2), int(m.group(3), 16))
+            for s in _ONLY_STATEMENT.finditer(code) for m in _ONLY_NAMED.finditer(s.group(0)) if m.group(1) != 'BuildOnly'}
+
+
+def only_pins(text, named):
+    """[(name, build, offset, bytes)] of the OnlyPin entries of TEXT; NAMED: only_constants of the sources."""
+    out = []
+    for m in _ONLY_PIN.finditer(text):
+        at = (m.group(2), int(m.group(3), 16)) if m.group(2) else named.get(m.group(4).split('::')[-1])
+        if at:
+            out.append((m.group(1), at[0], at[1], pin_bytes(m.group(5))))
+    return out
 
 
 def pin_bytes(text):
@@ -739,22 +769,31 @@ def resolve(expr, fname, consts, incs, alias, scopes, depth=0):
     return v if isinstance(v, int) and v >= 0 else None
 
 
-def mod_sources(sizeimage, builds=None, only=None):
+def mod_sources(sizeimage, builds=None, only=None, onlypins=None):
     """The code pins of mod/ ([(file, name, rva, bytes)]), its address literals ({rva: {files}}, every hex literal in the
     pinned image's range) and the pins whose RVA is not one constant ([(file, name, expression, line)]). builds: a dict
     filled with {(file, name, rva): {build name: that build's own bytes}} for the pins that name them (no bytes: absent
     in that build by design). only: a dict filled with {(build name, offset): {files}}, image.h BuildOnly places, which
-    are not pinned-build literals."""
+    are not pinned-build literals. onlypins: a list filled with (file, name, build name, offset, bytes), their pins."""
     root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
     sys.path.insert(0, str(root))
     from layout_audit import strip
     pins, literals, unresolved = [], collections.defaultdict(set), []
     consts, incs, alias, scopes = constants(root, strip)
-    for f in sorted(root.glob('*.[ch]*')):
-        if '_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py':
-            continue
-        text = f.read_text(errors='replace')
+    files = [f for f in sorted(root.glob('*.[ch]*'))
+             if not ('_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py')]
+    texts = {f: f.read_text(errors='replace') for f in files}
+    codes = {f: keep_build_names(t, strip(t)) for f, t in texts.items()}
+    named = {}
+    for c in codes.values():
+        named.update(only_constants(c))
+    for f in files:
+        text = texts[f]
+        if onlypins is not None:
+            onlypins.extend((f.name,) + p for p in only_pins(text, named))
         for m in _PIN.finditer(text):
+            if m.group(2).split('::')[-1] in named:
+                continue                                # an OnlyPin by a constant: only_pins reads it
             b = pin_bytes(m.group(3))
             rva = resolve(m.group(2), f.name, consts, incs, alias, scopes)
             if rva is None:
@@ -764,7 +803,7 @@ def mod_sources(sizeimage, builds=None, only=None):
                 if builds is not None and pin_builds(m):
                     builds[(f.name, m.group(1), rva)] = pin_builds(m)
         places = []
-        for v in address_literals(strip(text), sizeimage, places):
+        for v in address_literals(codes[f], sizeimage, places):
             literals[v].add(f.name)
         for b, v in places:
             if only is not None:
@@ -792,8 +831,8 @@ def check(a):
     starts = [r[0] for r in runs]
     byb = sorted(runs, key=lambda r: r[1])          # another compile's map is not in the pinned order on the build side
     bruns, bstarts = byb, [r[1] for r in byb]
-    own, only = {}, {}
-    pins, literals, unresolved = mod_sources(P.sizeimage, own, only)
+    own, only, onlypins = {}, {}, []
+    pins, literals, unresolved = mod_sources(P.sizeimage, own, only, onlypins)
     bad = 0
     counts = collections.Counter()
     for f, name, rva, want in pins:
@@ -876,6 +915,16 @@ def check(a):
     for o in outside:
         bad += 1
         print('  OUTSIDE %#x %s' % (o, ' '.join(sorted(only[(a.name, o)]))))
+    checked = 0
+    for f, name, build, at, want in onlypins:
+        if build != a.name:
+            continue
+        got = B.raw(at, len(want)) or b''
+        checked += 1
+        if len(got) != len(want) or any(w >= 0 and w != g for w, g in zip(want, got)):
+            bad += 1
+            print('  DIFFERS   %-28s %#x %s (this build only)' % (f, at, name))
+    print('pins of those places: %d' % checked)
     return 1 if bad else 0
 
 
