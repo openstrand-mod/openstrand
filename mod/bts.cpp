@@ -291,13 +291,38 @@ std::function<void(uint64_t)> nativeDestroy(discovery::Sampler& s){
 const char* bringText(Bring b){
     switch(b){case Bring::Started:return "started";case Bring::Running:return "a fight runs here already";
         case Bring::Cleared:return "the place is in a cleared sphere";default:return "no catcher territory holds the place";}}
+// The prologues of the catcher bring's calls (build 13300582): the fight start, the actor lookup, "a fight runs", "in a
+// cleared sphere", with the Xbox app's own bytes where the compile changed them (docs/design/xbox.md). The Xbox fight start
+// takes the catcher manager from its global (the pinned build's first argument is that same manager, which the mod passes) and
+// lost its fourth argument (0 there too); the other three are the same code.
+const codepins::Table& bringTable(){
+    static const codepins::Table t={
+        {"catcher bring: fight start",game::CatcherNative::Request,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10},
+#ifndef MUTANT_BTS_PIN_STEAM_BYTES
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x55,0x56,0x57,0x48,0x83}}}
+#endif
+        },
+        {"catcher bring: actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18}},
+        {"catcher bring: fight runs",game::CatcherNative::FightRuns,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20}},
+        {"catcher bring: in a cleared sphere",game::CatcherNative::InSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08}}};
+    return t;
+}
+// The catcher command (0x2a928c0): the same switch on the Xbox build, compiled with other registers and its own lock around the start.
+const codepins::Pin& commandPin(){
+    static const codepins::Pin p{"catcher command",game::CatcherNative::Command,{0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9},
+#ifndef MUTANT_BTS_PIN_STEAM_BYTES
+        {{"xbox",{0x4c,0x8b,0xdc,0x48,0x81,0xec,0xf8}}}
+#endif
+    };
+    return p;
+}
+std::string bringPins(const discovery::Sampler& s){
+    for(const auto& p:bringTable())if(!codepins::differs(s,p).empty())return "catcher bring function differs";
+    return {};
+}
 std::function<Bring(const std::array<double,3>&)> nativeBring(discovery::Sampler& s){
 #ifdef _WIN32
-    // Pinned by their first bytes (build 13300582): the fight start, the actor lookup, "a fight runs", "in a cleared sphere".
-    struct Pin {uint64_t rva;uint8_t bytes[10];};
-    static const Pin pins[]={{game::CatcherNative::Request,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10}},{game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18}},
-                             {game::CatcherNative::FightRuns,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20}},{game::CatcherNative::InSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08}}};
-    for(auto& p:pins){if(!mod::codepins::differs(s,"catcher bring function",p.rva,p.bytes,10).empty())throw std::runtime_error("catcher bring function differs");}
+    if(const auto why=bringPins(s);!why.empty())throw std::runtime_error(why);
     return [&s](const std::array<double,3>& place){
         uint64_t manager=0,actors=0;
         if(!s.read(s.base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(s.base+game::GameActorManager::Slot,&actors,8)||!actors)return Bring::NoTerritory;
@@ -322,8 +347,7 @@ std::function<Bring(const std::array<double,3>&)> nativeBring(discovery::Sampler
 }
 std::function<void(uint8_t)> nativeCatcher(discovery::Sampler& s){
 #ifdef _WIN32
-    static const uint8_t want[7]={0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9};
-    if(!mod::codepins::differs(s,"catcher command",game::CatcherNative::Command,want,7).empty())throw std::runtime_error("catcher command function differs");
+    if(!mod::codepins::differs(s,commandPin()).empty())throw std::runtime_error("catcher command function differs");
     auto f=reinterpret_cast<void(*)(uint8_t)>(s.base+game::CatcherNative::Command);
     return [f](uint8_t command){f(command);};
 #else

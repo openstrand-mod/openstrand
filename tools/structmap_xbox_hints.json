@@ -1361,6 +1361,30 @@
    "build": "0x5ac9ac0",
    "size": 8,
    "why": "the render culling manager's pointer: 172 of the 186 paired functions that read 0x578c130 read 0x5ac9ac0 in the build (the automatic 0x4ea06e0 came from one call and has 3)"
+  },
+  {
+   "pinned": "0x23b0102",
+   "build": "0x2421042",
+   "size": 13,
+   "why": "moverclamp: the padding the catcher mover hook's thunk jump is written into (13 int3 bytes between two functions); the Xbox build's padding after the mover function that holds the hooked store at 0x2420d90"
+  },
+  {
+   "pinned": "0x22d03bf",
+   "build": "0x231ff61",
+   "size": 13,
+   "why": "moverclamp: the padding the entity transform setter's thunk jump is written into (13 int3 bytes after the setter at 0x231fce0, whose store at 0x231fd16 is hooked)"
+  },
+  {
+   "pinned": "0x2a513ef",
+   "build": "0x2b5c3e3",
+   "size": 13,
+   "why": "whaleclamp: the padding the whale override call's thunk jump is written into (13 int3 bytes between two functions, the Xbox build's own gap near the hooked call)"
+  },
+  {
+   "pinned": "0x275900f",
+   "build": "0x27ddf03",
+   "size": 12,
+   "why": "repguard: the padding the rep update guard's 12-byte jump is written into (12 of 13 int3 bytes after the function next to the handler 0x27dd300; the message table's jump 0x27dd940 goes to the handler directly)"
   }
  ]
 }

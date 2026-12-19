@@ -117,9 +117,7 @@ uint64_t sensorResults(uint64_t n,uint64_t a2,uint64_t a3,uint64_t a4){
 }
 void install(discovery::Sampler& s,stim::Stimuli& st,Sensor* se){
     if(installed())return;
-    static const codepins::Table pins={
-        {"World::RemoveEntityNow",stim::RemoveEntityNow,std::vector<int16_t>(stim::RemoveEntityPin,stim::RemoveEntityPin+sizeof stim::RemoveEntityPin)},
-        {"DSAINoticeAndKnowledge::ProcessSensorResults",stim::ProcessSensorResults,std::vector<int16_t>(stim::SensorResultsPin,stim::SensorResultsPin+sizeof stim::SensorResultsPin)}};
+    static const codepins::Table pins={stim::pinTable()[3],stim::pinTable()[4]};   // with the Xbox build's own bytes
     static codepins::Once checked;checked.require(s,pins,"perception detours");
     const mod::ImageBase image=s.base;
     stimuli=&st;sensor=se;

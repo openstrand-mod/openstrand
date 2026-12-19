@@ -404,12 +404,39 @@ uint64_t whaleComponent(const discovery::Sampler& s,uint64_t entity,std::string&
     if(count!=1){why=std::to_string(count)+" DSCatcherWhaleComponent(s) on the entity";return 0;}
     return found;
 }
+// The pinned code of the whale's hold (build 13300582) with the Xbox app's own bytes (docs/design/xbox.md): the whale
+// component's OverridePosition case (the same compare, store and flag, the displacements moved) and the engine's notify
+// sender (its entry compiled with other saved registers; mode 0 asks the message's own class for its RTTI before the
+// component's handler, where the pinned build passes the message itself).
+const codepins::Table& anchorTable(){
+    static const codepins::Table t={
+        {"override handler",OverrideHandler,{0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,0x75,0x03,0x00,0x00,0x80,0x7a,0x18,0x00,0x74,0x55,0x48,0x8b,0x52,0x20},
+#ifndef MUTANT_BOSSAPI_PIN_STEAM_BYTES
+            {{"xbox",{0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,-1,-1,-1,-1,0x80,0x7a,0x18,0x00,0x74,0x47,0x48,0x8b,0x52,0x20}}}
+#endif
+        },
+        {"notify sender",SendNotify,{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50},
+#ifndef MUTANT_BOSSAPI_PIN_STEAM_BYTES
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20}}}
+#endif
+        }};
+    return t;
+}
+// The entity transform setter: the same body on the Xbox build (the store at +0xc8, the lock at +0x288), saved registers
+// at other stack slots.
+const codepins::Table& placeTable(){
+    static const codepins::Table t={
+        {"transform setter",SetTransform,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00},
+#ifndef MUTANT_BOSSAPI_PIN_STEAM_BYTES
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00}}}
+#endif
+        }};
+    return t;
+}
 std::string anchorPins(const discovery::Sampler& s){
 #ifndef MUTANT_BOSSAPI_ANCHOR_PIN
-    static const uint8_t handler[]={0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,0x75,0x03,0x00,0x00,0x80,0x7a,0x18,0x00,0x74,0x55,0x48,0x8b,0x52,0x20};
-    if(!mod::codepins::differs(s,"override handler",OverrideHandler,handler,sizeof handler).empty())return "the whale's OverridePosition handler differs from build 13300582";
-    static const uint8_t sender[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50};
-    if(!mod::codepins::differs(s,"notify sender",SendNotify,sender,sizeof sender).empty())return "the notify sender 0x235c990 differs";
+    if(!mod::codepins::differs(s,anchorTable()[0]).empty())return "the whale's OverridePosition handler differs from build 13300582";
+    if(!mod::codepins::differs(s,anchorTable()[1]).empty())return "the notify sender 0x235c990 differs";
     uint64_t vt0=0;if(!rd(s,s.base+NotifyVtable,vt0)||vt0!=s.base+NotifyType)return "the MsgDsNotify vtable differs";
 #else
     (void)s;
@@ -434,8 +461,7 @@ std::string whaleAnchor(const discovery::Sampler& s,uint64_t entity,const Vec3& 
 }
 std::string placeAt(const discovery::Sampler& s,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set){
 #ifndef MUTANT_BOSSAPI_PLACE_PIN
-    static const uint8_t head[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
-    if(!mod::codepins::differs(s,"transform setter",SetTransform,head,sizeof head).empty())return "the entity transform setter 0x22dff80 differs from build 13300582";
+    if(!mod::codepins::differs(s,placeTable()[0]).empty())return "the entity transform setter 0x22dff80 differs from build 13300582";
 #endif
     for(double v:at)if(!std::isfinite(v)||std::fabs(v)>100000)return "the point is out of range";
     Transform t{};if(!s.readStrict(entity+game::Entity::Position,t.position,24)||!s.readStrict(entity+game::Entity::Rotation,t.basis,36))return "the entity's transform is unreadable";

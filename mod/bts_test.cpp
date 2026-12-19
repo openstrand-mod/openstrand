@@ -1,7 +1,9 @@
+#include "xboxpins_test.h"
 #include "bts.h"
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include "../common/test_support.h"
 using namespace mod::bts;
 static Gazer gazer(uint8_t n,float life,uint32_t flags=0){Gazer g;g.address=0x1000+n;g.uuid[0]=n;g.uuid[9]=n;g.life=life;g.flags=flags;return g;}
@@ -145,6 +147,14 @@ int main(){
       b.heard(key(gazer(3,0).uuid),500,t);CHECK(b.apply({gazer(3,300)},t,skip).empty()&&b.pending()==0);
       GazerHp c;c.observe({gazer(4,300)},t,true);CHECK(c.observe({gazer(4,0)},t+1000,true).empty()); }
     readCatchersKeys();
+    // The bring's pins and the catcher command on the Xbox build: its own bytes pass there, the pinned bytes do not (the fight
+    // start and the command were compiled otherwise), and the pinned build still reads the pinned bytes.
+    { CHECK(bringTable().size()==4&&mod::xboxpins::withXbox(bringTable())==1&&mod::xboxpins::problems(bringTable()).empty());
+      const mod::codepins::Table cmd={commandPin()};CHECK(mod::xboxpins::withXbox(cmd)==1&&mod::xboxpins::problems(cmd).empty());
+      auto x=std::make_unique<mod::fakexbox::Image>();x->put(bringTable());CHECK(bringPins(x->sampler).empty());
+      auto old=std::make_unique<mod::fakexbox::Image>();for(auto p:bringTable()){p.builds.clear();old->put(p);}CHECK(!bringPins(old->sampler).empty());
+      x->put(commandPin());CHECK(mod::codepins::differs(x->sampler,commandPin()).empty());
+      auto oc=std::make_unique<mod::fakexbox::Image>();auto q=commandPin();q.builds.clear();oc->put(q);CHECK(!mod::codepins::differs(oc->sampler,commandPin()).empty()); }
     // Fixed places: a catcher keeps its place while another is not read; a new one goes after them; forget() starts over.
     { auto c=[](float p,uint32_t id){Catcher x;x.life=0x5000+id;x.percent=p;x.id=id;return x;};
       Slots s;auto a=s.place({c(100,7),c(80,9)});CHECK(a.size()==2&&a[0].id==7&&a[1].id==9);

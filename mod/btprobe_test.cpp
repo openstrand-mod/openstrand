@@ -1,6 +1,7 @@
 // The BT lab probe (btprobe.h) on fake memory: the near list and its fields, the AI sleep chain, the pause pins, the
 // placement and its undo, the hold, the pose table (bend and copy), the copy command and what a world change does.
 // One mutant per protection (Makefile BTPROBE_MUTANTS).
+#include "xboxpins_test.h"
 #include "btprobe.h"
 #include "mstate.h"
 #include "moverclamp.h"
@@ -274,7 +275,26 @@ void watching(){
     for(int i=0;i<40;++i){r.p.frame(r.f);r.f.nowMs+=50;}CHECK(!r.p.active());   // it ends
 }
 }
+// The Xbox build: its own bytes at the mapped places (an identity map here), the same vtable slots; the pinned bytes refuse.
+void xboxBuild(){
+    CHECK(mod::xboxpins::problems(pauseTable()).empty());CHECK(mod::xboxpins::problems(placeTable()).empty());
+    CHECK(mod::xboxpins::withXbox(pauseTable())==2&&mod::xboxpins::withXbox(placeTable())==2);
+    static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};static const mod::image::Map xmap{"xbox","00",runs,1};
+    auto sampler=[&](World& w){return mod::discovery::Sampler([&w](uint64_t a,void* o,size_t n){return w.read(a,o,n);},mod::image::Base(Image,&xmap));};
+    auto xb=[&](World& w){pins(w);
+        for(const auto* tb:{&pauseTable(),&placeTable()})for(const auto& p:*tb)if(!p.builds.empty()){
+            std::vector<uint8_t> b;for(int16_t v:p.builds[0].bytes)b.push_back(v<0?0:uint8_t(v));w.bytes(p.rva,b.data(),b.size());}};
+    {World w;xb(w);auto s=sampler(w);CHECK(pauseCheck(s,s.base).empty());
+     const uint64_t actor=Heap+0x500000;w.put<uint64_t>(actor,Image+mod::game::DSGazerGameActor::Vtable);
+     CHECK(placeCheck(s,s.base,actor).empty());
+     w.put<uint8_t>(Image+FnEntityPlace+4,0x08);CHECK(!placeCheck(s,s.base,actor).empty());}   // the pinned bytes of the entity setter
+    {World w;pins(w);auto s=sampler(w);const uint64_t actor=Heap+0x500000;w.put<uint64_t>(actor,Image+mod::game::DSGazerGameActor::Vtable);
+     CHECK(!placeCheck(s,s.base,actor).empty());}
+    {World w;pins(w);auto s=sampler(w);CHECK(!pauseCheck(s,s.base).empty());}   // the pinned bytes on the Xbox build
+    {World w;xb(w);auto s=sampler(w);w.put<uint8_t>(Image+FnActorUpdate+5,0xc0);CHECK(!pauseCheck(s,s.base).empty());}
+}
 int main(){
+    xboxBuild();
     parsing();gate();listing();sleeping();pausing();placing();holding();posing();copying();worldChange();watching();
     if(failures){std::fprintf(stderr,"btprobe oracle: %d failures\n",failures);return 1;}
     std::puts("btprobe oracle ok");return 0;

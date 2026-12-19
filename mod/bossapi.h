@@ -30,6 +30,7 @@
 // Lab: `bossplace titan|whale|octopus|quad N X Y Z [hold|roam|toward] [spread M] STAMP`, `bossrelease KEY|all STAMP`,
 // `bosses STAMP`. The spawn registry (spawnreg.h) is the front door for the Strandbox, the jobs and `spawn`.
 #include "bt_layout.h"
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <cstddef>
@@ -223,6 +224,10 @@ std::string whaleAnchor(const discovery::Sampler&,uint64_t entity,const Vec3& at
 // 20 m from the porter, and never moved again, so no clamp ever saw a write): the engine's entity transform setter
 // 0x22dff80(E, &transform) with the entity's own basis and the point as position. "" when done, else why.
 constexpr uint64_t SetTransform=0x22dff80;
+// The whale hold's pinned code, each with the Xbox app's own bytes (bossapi.cpp): [0] the OverridePosition handler, [1] the
+// notify sender; and the transform setter.
+const codepins::Table& anchorTable();
+const codepins::Table& placeTable();
 std::string placeAt(const discovery::Sampler&,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set);
 // The fight's catcher actor: the catcher unit of `type` whose actor has the fight's id (0: none).
 uint64_t catcherActor(const discovery::Sampler&,uint32_t id,uint8_t type);

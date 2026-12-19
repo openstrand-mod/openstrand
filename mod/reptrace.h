@@ -20,6 +20,10 @@ constexpr size_t MaxBodies=64,MaxStacks=48,Frames=10;
 struct Stack {uint64_t count=0;bool porter=false;std::array<uint64_t,Frames> at{};};   // return addresses as image offsets
 // The bodies to watch and this porter's rep (entity+0x60), published every tick (game thread).
 void watch(const std::vector<uint64_t>& bodies,uint64_t porterRep);
+// "" when the trace can be installed in the running build, else why not. The Xbox build has no queue append function to
+// replace: the compiler inlined its 13 instructions into the two wrappers (0x2446d00 and 0x2446db0, the counterparts of
+// 0x23d7e40 and 0x23d7ef0), so there is nothing to name the writers at; the trace is refused there, not half installed.
+std::string unsupported(const discovery::Sampler&);
 void install(discovery::Sampler&);   // throws when it cannot; game thread, between frames
 bool installed();
 std::vector<Stack> stacks();         // what was recorded so far

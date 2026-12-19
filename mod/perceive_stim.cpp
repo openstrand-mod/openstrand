@@ -196,13 +196,25 @@ void Stimuli::tick(uint64_t t){
         c_calls_.lock(r.mgr,false);
         if(finished)done.push_back(id);}
     for(uint64_t id:done)recs_.erase(id);}
-Calls bind(const discovery::Sampler& s,const Calls& game){
+const codepins::Table& pinTable(){
     static const codepins::Table pins={
         {"perception stimulus create",Create,std::vector<int16_t>(CreatePin,CreatePin+sizeof CreatePin)},
         {"perception stimulus remove",Remove,std::vector<int16_t>(RemovePin,RemovePin+sizeof RemovePin)},
-        {"streaming reference object",RefGet,std::vector<int16_t>(RefGetPin,RefGetPin+sizeof RefGetPin)},
+        {"streaming reference object",RefGet,std::vector<int16_t>(RefGetPin,RefGetPin+sizeof RefGetPin),
+#ifndef MUTANT_PERCEIVE_PIN_STEAM_BYTES
+            {{"xbox",std::vector<int16_t>(RefGetXboxPin,RefGetXboxPin+sizeof RefGetXboxPin/sizeof RefGetXboxPin[0])}}
+#endif
+        },
         {"World::RemoveEntityNow",RemoveEntityNow,std::vector<int16_t>(RemoveEntityPin,RemoveEntityPin+sizeof RemoveEntityPin)},
-        {"DSAINoticeAndKnowledge::ProcessSensorResults",ProcessSensorResults,std::vector<int16_t>(SensorResultsPin,SensorResultsPin+sizeof SensorResultsPin)}};
+        {"DSAINoticeAndKnowledge::ProcessSensorResults",ProcessSensorResults,std::vector<int16_t>(SensorResultsPin,SensorResultsPin+sizeof SensorResultsPin),
+#ifndef MUTANT_PERCEIVE_PIN_STEAM_BYTES
+            {{"xbox",std::vector<int16_t>(SensorResultsXboxPin,SensorResultsXboxPin+sizeof SensorResultsXboxPin/sizeof SensorResultsXboxPin[0])}}
+#endif
+        }};
+    return pins;
+}
+Calls bind(const discovery::Sampler& s,const Calls& game){
+    const auto& pins=pinTable();
     if(const auto why=codepins::check(s,pins);!why.empty())throw std::runtime_error("the perception calls differ from the pinned image: "+why);
     return game;}
 Calls native(const discovery::Sampler& s){

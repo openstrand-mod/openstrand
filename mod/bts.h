@@ -2,6 +2,7 @@
 // BTs (bts.cpp): the gazers (the floating BT) found by their locator UUID, which is the same in every player's game,
 // the catcher (boss) fight state and the catchers' life, and the game's own calls that destroy a gazer, hurt a catcher
 // or send one away. game_offsets.md, "BTs".
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -9,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 namespace mod::census { class Census; }
 namespace mod::bts {
@@ -125,6 +127,10 @@ std::function<void(uint64_t actor)> nativeDestroy(discovery::Sampler&);
 std::function<void(uint64_t actor,uint32_t cause)> nativeDestroyAs(discovery::Sampler&);
 // The game's catcher control command (0x2a928c0): 0 brings a catcher to the player, 1 returns it (area cleared).
 std::function<void(uint8_t command)> nativeCatcher(discovery::Sampler&);
+// The pinned prologues of the catcher bring's calls and of the catcher command, each with the Xbox app's own bytes (bts.cpp).
+const codepins::Table& bringTable();
+const codepins::Pin& commandPin();
+std::string bringPins(const discovery::Sampler&);   // "" when the four bring functions read as pinned for this build
 // The catcher command 0 (BringCatcher) at a place of the caller's (the game's axes: x, y flat, z up) instead of at this
 // porter: the same checks (no fight runs, the place is in no cleared sphere), the same start (0x29fafb0 with type 8 "any",
 // source 1, the default rotation) and the same marks on the actor and the manager. The game picks the territory that holds
