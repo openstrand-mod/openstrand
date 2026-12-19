@@ -8,6 +8,9 @@
 #include <map>
 #include <vector>
 #include "../common/test_support.h"
+#include "xboxpins_test.h"
+#include "fakexbox.h"
+#include <memory>
 using namespace mod::uiprobe;
 namespace {
 constexpr uint64_t Image=0x140000000ULL,Hub=0x20000000ULL,TimerObj=0x21000000ULL,TimerArr=0x21001000ULL,Entry=0x21002000ULL,Entry2=0x21003000ULL;
@@ -145,6 +148,34 @@ static void testPins(){
     CHECK(checkPins(s,Image).empty());
     w.put<uint8_t>(Image+TimerRemove+3,0x90);
     CHECK(!checkPins(s,Image).empty());
+}
+// The Xbox build: its own bytes at the places the map gives; the pins it has no function for are left out there.
+static void testXboxPins(){
+    mod::codepins::Table named;std::vector<const mod::codepins::Pin*> absent;
+    for(const auto& p:pins()){
+        if(p.builds.empty()||p.rva==mod::uinative::LockAllRva)continue;
+        if(p.builds[0].bytes.empty())absent.push_back(&p);else named.push_back(p);}
+    {auto why=mod::xboxpins::problems(named);if(!why.empty())fprintf(stderr,"%s\n",why.c_str());CHECK(why.empty());}
+    bool timerRemove=false,guideShow=false,guideHide=false,clone=false,removeChild=false;
+    for(const auto* p:absent){timerRemove=timerRemove||p->rva==TimerRemove;guideShow=guideShow||p->rva==GuideShowRva;guideHide=guideHide||p->rva==GuideHideRva;clone=clone||p->rva==CloneRva;removeChild=removeChild||p->rva==RemoveChildRva;}
+    CHECK(timerRemove&&guideShow&&guideHide&&clone&&removeChild);
+    auto img=std::make_unique<mod::fakexbox::Image>();img->put(named);
+    bool infoLog=false,alloc1=false,purpose=false,subtitle=false,telop=false,lockMask=false,listRemove=false;
+    for(const auto& p:named){infoLog=infoLog||p.rva==InfoAddRva;alloc1=alloc1||p.rva==TimerAlloc1;purpose=purpose||p.rva==TimerPurpose;subtitle=subtitle||p.rva==SubtitleRva;
+        telop=telop||p.rva==TelopRva;lockMask=lockMask||p.rva==LockMaskRva;listRemove=listRemove||p.rva==TimerListRemove;}
+    CHECK(infoLog&&alloc1&&purpose&&subtitle&&telop&&lockMask&&listRemove);
+    CHECK(mod::uinative::checkPinList(img->sampler,img->sampler.base,named).empty());
+    for(const auto* p:absent){
+        CHECK(mod::uinative::checkPinList(img->sampler,img->sampler.base,{*p}).empty());   // left out on that build
+        Rig r;
+        for(size_t i=0;i<p->bytes.size();++i)r.w.put<uint8_t>(Image+p->rva+i,p->bytes[i]<0?uint8_t(0x5a):uint8_t(p->bytes[i]));
+        CHECK(mod::uinative::checkPinList(r.s,Image,{*p}).empty());                        // the pinned build has them
+        r.w.put<uint8_t>(Image+p->rva,0x00);CHECK(!mod::uinative::checkPinList(r.s,Image,{*p}).empty());}
+    // Each named pin's bytes matter on the Xbox build.
+    for(const auto& p:named){
+        const auto at=img->build(p.rva);const auto keep=img->mem[at];img->mem[at]^=0x55;
+        CHECK(!mod::uinative::checkPinList(img->sampler,img->sampler.base,{p}).empty());
+        img->mem[at]=keep;}
 }
 static void testGuideImage(){
     GuideSpec g;g.function=0x27;g.style=1;g.seconds=12;g.text="Hold to agree";
@@ -446,6 +477,6 @@ static void testMenus(){
     out=r.say("uiprobe bridge off",r.frame(20.3));CHECK(r.w.get<uint8_t>(Top+TopMenuBridge)==2&&has(out,"restored=2"));
 }
 int main(){
-    testParse();testGate();testPins();testGuideImage();testStringsAndTracker();testTimer();testDataSource();testInput();testHudParse();testHudTree();testHud();testHudFields();testMenus();
+    testParse();testGate();testPins();testXboxPins();testGuideImage();testStringsAndTracker();testTimer();testDataSource();testInput();testHudParse();testHudTree();testHud();testHudFields();testMenus();
     if(failures){std::fprintf(stderr,"uiprobe: %d failure(s)\n",failures);return 1;}
     std::puts("uiprobe test passed");return 0;}

@@ -14,6 +14,21 @@
    "pinned": "0x3091090",
    "build": "0x35fe270",
    "why": "the HUD marker slot assignment: first test reads the slot's kind at +0xac against 0xaf, then the same slot fields (+0x10 layer count, +0x18 layer array, +0xb0 id, +0xbc index) and the icon resource at logic+0x1a358"
+  },
+  {
+   "pinned": "0x30bbd40",
+   "build": "0x3627a20",
+   "why": "Timer list allocator for the second list: the same body as the first allocator's pair (a 0x48-byte entry, the same fields cleared, the same shared-pointer add), but it stores 0x10000 at +4 and appends to the list at +0x30/+0x38."
+  },
+  {
+   "pinned": "0x30ccd70",
+   "build": "0x3628290",
+   "why": "Timer purpose text setter: assigns the string at the timer's +8 and releases the passed string; the Xbox body takes the same two arguments, the second as the address of the string handle the caller built."
+  },
+  {
+   "pinned": "0x30c7650",
+   "build": "0x36280c0",
+   "why": "Timer list remover: walks the lists at +0x20..+0x60 back to front, comparing each entry with the holder's value and removing the first match from each list; the Xbox body has the same five lists and loop."
   }
  ],
  "sites": [

@@ -2,6 +2,8 @@
 #include "image.h"
 #include "codepatch.h"
 #include "localplayer.h"
+#include "dialog.h"
+#include "cutfollow.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -49,24 +51,33 @@ std::string bitList(const std::vector<uint32_t>& v){
 
 const std::vector<Pin>& pins(){
     static const std::vector<Pin> p={
-        {"info-log add",InfoAddRva,{0x44,0x88,0x4c,0x24,0x20,0x44,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x53}},
-        {"timer allocator 0",TimerAlloc0,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8d,0x71,0x20,0x48,0x89}},
-        {"timer allocator 1",TimerAlloc1,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8d,0x71,0x30,0x48,0x89}},
-        {"timer purpose text",TimerPurpose,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x83,0xc1,0x08,0x48,0x8b,0xda,0xe8,0x6e,0xfd}},
+        {"info-log add",InfoAddRva,{0x44,0x88,0x4c,0x24,0x20,0x44,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x53},
+         {{"xbox",{0x48,0x8b,0xc4,0x44,0x88,0x48,0x20,0x44,0x89,0x40,0x18,0x48,0x89,0x50,0x10,0x53,0x56,0x57,0x41,0x54,0x41,0x57,0x48,0x83,0xec,0x50}}}},
+        {"timer allocator 0",TimerAlloc0,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8d,0x71,0x20,0x48,0x89},
+         {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20,0xb9,0x48,0x00,0x00,0x00,0xe8,-1,-1,-1,-1,0x33,0xc9,0x48,0x85,0xc0}}}},
+        {"timer allocator 1",TimerAlloc1,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8d,0x71,0x30,0x48,0x89},
+         {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x30,0xb9,0x48,0x00,0x00,0x00,0xe8,-1,-1,-1,-1,0x33,0xc9,0x48,0x85,0xc0}}}},
+        {"timer purpose text",TimerPurpose,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x83,0xc1,0x08,0x48,0x8b,0xda,0xe8,0x6e,0xfd},
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf1,0x48,0x8b,0xfa,0x48,0x8b,0x49,0x08}}}},
         {"timer show",TimerShow,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x80}},
-        {"timer remove",TimerRemove,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x39,0x00,0x48,0x8b,0xf9,0x74,0x22,0x48}},
-        {"ShowOperationGuide",GuideShowRva,{0x48,0x83,0xec,0x68,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89}},
-        {"HideOperationGuide",GuideHideRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x48,0x8b,0xf9}},
-        {"ShowPrototypeSubtitle",SubtitleRva,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0xc5,0xf8,0x29,0x74,0x24,0x30}},
-        {"ShowCommonTelop",0x3055f40,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x48,0x89,0x70,0x18,0x57,0x48,0x81,0xec,0xa0,0x01,0x00,0x00,0xc5,0xf8,0x29,0x70,0xe8}},
-        {"HideTelop",0x3054b10,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x8b,0xf9,0xe8,0x7c,0xda,0xfb,0xff}},
+        {"timer remove",TimerRemove,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x39,0x00,0x48,0x8b,0xf9,0x74,0x22,0x48},{{"xbox",{}}}},   // inlined where it is called there: timerRemove below does it with the list remover
+        {"timer list remover",TimerListRemove,{0x40,0x57,0x41,0x57,0x48,0x83,0xec,0x28,0x48,0x8b,0xf9,0x4c,0x8b,0xfa,0x48,0x8b},
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x4c,0x8b,0x0a,0x48,0x8b,0xfa,0x48,0x8b,0xd9,0x4d,0x85,0xc9,0x0f,0x84,-1,-1,-1,-1}}}},
+        {"ShowOperationGuide",GuideShowRva,{0x48,0x83,0xec,0x68,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89},{{"xbox",{}}}},
+        {"HideOperationGuide",GuideHideRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x48,0x8b,0xf9},{{"xbox",{}}}},
+        {"ShowPrototypeSubtitle",SubtitleRva,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0xc5,0xf8,0x29,0x74,0x24,0x30},
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x30,0xc5,0xf8,0x29,0x74,0x24,0x20,0x48,0x8b,0xd9,0xc5,0xf8,0x28,0xf1,0xe8,-1,-1,-1,-1}}}},
+        {"ShowCommonTelop",TelopRva,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x48,0x89,0x70,0x18,0x57,0x48,0x81,0xec,0xa0,0x01,0x00,0x00,0xc5,0xf8,0x29,0x70,0xe8},
+         {{"xbox",{0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x55,0x56,0x57,0x48,0x8d,0xa8,0x48,0xff,0xff,0xff,0x48,0x81,0xec,0xa0,0x01,0x00,0x00}}}},
+        {"HideTelop",HideTelopRva,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x8b,0xf9,0xe8,0x7c,0xda,0xfb,0xff}},   // only the call's displacement moves on Xbox: the build map's moved-displacement rule covers it
         // G: the HUD canvas (the rest: ui_native.h).
-        {"HUD child from a resource",CloneRva,{0x48,0x8b,0xc2,0x4c,0x8b,0xc1,0x48,0x8b,0x51,0x30,0x48,0x8b,0xc8,0xe9,-1,-1,-1,-1}},
-        {"HUD child remove",RemoveChildRva,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x48}},
+        {"HUD child from a resource",CloneRva,{0x48,0x8b,0xc2,0x4c,0x8b,0xc1,0x48,0x8b,0x51,0x30,0x48,0x8b,0xc8,0xe9,-1,-1,-1,-1},{{"xbox",{}}}},   // a thunk to the factory (ui_native.h): there the mod calls the factory itself,
+        {"HUD child remove",RemoveChildRva,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x48},{{"xbox",{}}}},
         {"HUD element position",PositionRva,{0xc5,0xf8,0x10,0x02,0xc5,0xf8,0xc2,0x89,0xf0,0x00,0x00,0x00,0x00,0xc5,0xf9,0xd7}},
         // Menus and input locks.
         {"pause menu opener",PauseOpenRva,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,-1,-1,-1,-1,0x33,0xd2}},
-        {"input lock (mask)",LockMaskRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
+        {"input lock (mask)",LockMaskRva,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0xf8,0x7f,0x00,0x00}}}}};
     static const std::vector<Pin> all=[]{auto v=p;const auto& shared=playerPins();v.insert(v.end(),shared.begin(),shared.end());return v;}();
     return all;}
 std::string checkPins(const discovery::Sampler& s,mod::ImageBase base){
@@ -699,7 +710,7 @@ void Hud::cloneLocked(const discovery::Sampler& s,mod::ImageBase base,uint64_t l
     if(!wantClone_){
         if(cloneEl_){const int i=childIndex(s,cloneParent_,cloneEl_);n_->showElement(cloneEl_,false,0.f);
 #ifndef MUTANT_UIPROBE_CLONE_REMOVE
-            if(i>=0)n_->removeChild(cloneParent_,i);
+            if(i>=0&&n_->removeChild)n_->removeChild(cloneParent_,i);
 #endif
             out_.push_back("UIPROBE hud clone removed el="+hex(cloneEl_)+" parent="+hex(cloneParent_)+" index="+std::to_string(i)+" still_child="+(childIndex(s,cloneParent_,cloneEl_)>=0?"1":"0"));
             cloneEl_=0;cloneParent_=0;cloneShown_.clear();}
@@ -842,6 +853,7 @@ std::vector<std::string> Lab::run(const Command& c,const Frame& f){
                 " current_is_mine="+(curKnown&&!guides_.empty()&&cur==guides_.back()?"1":"0")+" shown_flag="+(shown?std::to_string(*shown):"?")+
                 " hide_asked="+(hide?std::to_string(*hide):"?")+" device="+(f.device?std::to_string(*f.device):std::string("unknown")));
             return out;}
+        if(!n_.guideShow||!n_.guideHide){say("UIPROBE guide unavailable: this build's functions for it are not found");return out;}
         if(c.mode==Mode::Off){if(guides_.empty()){say("UIPROBE guide off: none");return out;}if(!needWorld("guide"))return out;
             n_.guideHide(guides_.back());say("UIPROBE guide hide asked group="+hex(guides_.back()));return out;}
         if(!needWorld("guide"))return out;
@@ -1163,8 +1175,8 @@ Native native(const discovery::Sampler& s){
     Native n;
     n.caption=[b,sp](const std::u16string& title,const std::u16string& body){
         uint64_t owner=0,telops=0;if(!sp->read(b+HubGlobal,&owner,8)||!owner||!sp->read(owner+HubTelop,&telops,8)||!telops)return false;
-        reinterpret_cast<TelopFn>(b+0x3055f40)(0,140.f,560.f,title.c_str(),body.c_str(),60.f);return true;};
-    n.captionHide=[b]{reinterpret_cast<HideFn>(b+0x3054b10)(0,1);};
+        reinterpret_cast<TelopFn>(b+TelopRva)(0,140.f,560.f,title.c_str(),body.c_str(),60.f);return true;};
+    n.captionHide=[b]{reinterpret_cast<HideFn>(b+HideTelopRva)(0,1);};
     n.info=[b,sp,make,release](const std::u16string& text,uint8_t colour)->bool{
         namespace nt=mod::notice;
         uint64_t owner=0,hud=0,vtable=0,clock=0;double now=0;
@@ -1178,7 +1190,14 @@ Native native(const discovery::Sampler& s){
     n.timerAdd=[b](uint64_t T,uint32_t kind)->uint64_t{const auto slot=reinterpret_cast<AllocFn>(b+(kind?TimerAlloc1:TimerAlloc0))(T);return slot?*slot:0;};
     n.timerText=[b,make](uint64_t e,const std::u16string& t){alignas(16) unsigned char str[16]{};make(str,t.c_str());reinterpret_cast<PurposeFn>(b+TimerPurpose)(e,str);};   // consumed by the callee
     n.timerShow=[b](uint64_t e,bool on){reinterpret_cast<ShowFn>(b+TimerShow)(e,on?1:0,0);};
-    n.timerRemove=[b](uint64_t e){uint64_t holder=e;reinterpret_cast<RemoveFn>(b+TimerRemove)(&holder);};
+    n.timerRemove=[b,sp](uint64_t e){
+        uint64_t holder=e;
+        if(!xboxBuild(*sp)){reinterpret_cast<RemoveFn>(b+TimerRemove)(&holder);return;}
+        // The remove function is inlined where it is called there: the same three steps (the hub's timer list at +0x70).
+        uint64_t U=0,list=0;
+        if(!holder||!sp->read(b+HubGlobal,&U,8)||!U||!sp->read(U+0x70,&list,8)||!list)return;
+        reinterpret_cast<void(*)(uint64_t,uint64_t*)>(b+TimerListRemove)(list,&holder);
+        *reinterpret_cast<uint8_t*>(list+0x72)=0;};
     n.timerHold=[](uint64_t e){InterlockedIncrement(reinterpret_cast<volatile LONG*>(e));};
     n.writeF32=[](uint64_t at,float v){
         MEMORY_BASIC_INFORMATION m{};
@@ -1186,8 +1205,9 @@ Native native(const discovery::Sampler& s){
         std::memcpy(reinterpret_cast<void*>(at),&v,4);return true;};
     n.allocate=[](size_t bytes)->uint64_t{void* p=codepatch::dataPages(bytes);return reinterpret_cast<uint64_t>(p);};
     n.writeBytes=[](uint64_t at,const std::vector<uint8_t>& v){std::memcpy(reinterpret_cast<void*>(at),v.data(),v.size());return true;};
-    n.guideShow=[b](uint64_t g){reinterpret_cast<GuideShowFn>(b+GuideShowRva)(g);};
-    n.guideHide=[b](uint64_t g){reinterpret_cast<GuideHideFn>(b+GuideHideRva)(g,0);};
+    if(!xboxBuild(s)){   // the Xbox build's own functions for these two are not found: left unset there (the verbs refuse)
+        n.guideShow=[b](uint64_t g){reinterpret_cast<GuideShowFn>(b+GuideShowRva)(g);};
+        n.guideHide=[b](uint64_t g){reinterpret_cast<GuideHideFn>(b+GuideHideRva)(g,0);};}
     n.subtitle=[b](const std::u16string& t,float sec){reinterpret_cast<SubFn>(b+SubtitleRva)(t.c_str(),sec);};
     n.regions=[]{
         std::vector<Region> out;MEMORY_BASIC_INFORMATION m{};uint64_t a=0x10000;
@@ -1202,8 +1222,14 @@ Native native(const discovery::Sampler& s){
         {std::lock_guard<std::mutex> g(hk::code);hk::s=sp;hk::base=b;}
         return labTapOn(*sp,&labTap,h);};
     {const Calls c=calls(s);n.makeText=c.makeText;n.addRoot=c.addRoot;n.removeRoot=c.removeRoot;n.showElement=c.showElement;n.setText=c.setText;}
-    n.cloneElement=[b](uint64_t parent,uint64_t res)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(b+CloneRva)(parent,res);};
-    n.removeChild=[b](uint64_t parent,int i){reinterpret_cast<void(*)(uint64_t,int32_t)>(b+RemoveChildRva)(parent,i);};
+    if(xboxBuild(s)){
+        // The pinned build's clone is a thunk: the factory with the resource, the parent's canvas (+0x30) and the parent.
+        n.cloneElement=[b,sp](uint64_t parent,uint64_t res)->uint64_t{
+            uint64_t canvas=0;if(!sp->read(parent+XboxLayerCanvas,&canvas,8))return 0;
+            return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t)>(b+FactoryRva)(res,canvas,parent);};
+    }else{
+        n.cloneElement=[b](uint64_t parent,uint64_t res)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(b+CloneRva)(parent,res);};
+        n.removeChild=[b](uint64_t parent,int i){reinterpret_cast<void(*)(uint64_t,int32_t)>(b+RemoveChildRva)(parent,i);};}
     n.setPosition=[b](uint64_t el,float x,float y){alignas(16) float p[4];std::memcpy(p,reinterpret_cast<const void*>(el+ElPosition),sizeof p);p[0]=x;p[1]=y;
         reinterpret_cast<void(*)(uint64_t,float*)>(b+PositionRva)(el,p);};
     n.setSize=[](uint64_t el,float w,float h){alignas(8) float z[2]={w,h};const uint64_t vt=*reinterpret_cast<const uint64_t*>(el);
@@ -1215,7 +1241,8 @@ Native native(const discovery::Sampler& s){
         if(!sp->read(b+HubGlobal,&U,8)||!U||!sp->read(U+HubDialog,&dlg,8)||!dlg)return "no dialogue object";
         if(!sp->read(dlg+DlgUp,&up,1)||up||!sp->read(dlg+DlgWaiting,&waiting,4)||waiting)return "the dialogue is up or has a queue";
         {std::lock_guard<std::mutex> g(hk::code);
-            const uint64_t decide=b+DecideSlot,fill=b+DialogDsVtable+DsFillSlot;
+            const bool xbox=xboxBuild(*sp);
+            const uint64_t decide=xbox?b.only(XboxDecideSlot):b+DecideSlot,fill=b+DialogDsVtable+DsFillSlot;
             const uint64_t myDecide=reinterpret_cast<uint64_t>(&onDecide),myFill=reinterpret_cast<uint64_t>(&dsFill);
             const uint64_t cd=slotValue(decide),cf=slotValue(fill);
             if(cd!=b+DecideThunk&&cd!=myDecide)return "OnDecide's method slot holds "+hex(cd);
@@ -1229,7 +1256,7 @@ Native native(const discovery::Sampler& s){
         using Text=uint64_t;
         const auto fillRec=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(b+FillRecordRva);
         const auto make=reinterpret_cast<void(*)(Text*,const char16_t*)>(b+MakeStringRva);const auto drop=reinterpret_cast<void(*)(Text*)>(b+ReleaseRva);
-        const auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(b+AssignRva);const auto empty=reinterpret_cast<void(*)(Text*)>(b+EmptyStringRva);
+        const auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(b+AssignRva);const auto empty=[sp](Text* t){emptyText(*sp,t);};
         alignas(16) uint8_t record[0x48]{};auto field=[&](size_t at){return reinterpret_cast<Text*>(record+at);};
         for(size_t at:{0x10,0x18,0x20,0x28})empty(field(at));
         const size_t shown=std::min<size_t>(rows.size(),3);const uint8_t kind=shown==1?0:shown==2?3:4;   // OK, Yes/No, Yes/No/Cancel
@@ -1242,10 +1269,16 @@ Native native(const discovery::Sampler& s){
         *reinterpret_cast<uint16_t*>(dlg+DlgUp)=1;*reinterpret_cast<uint8_t*>(dlg+DlgAnswer)=0;
         reinterpret_cast<void(*)(uint64_t,void*)>(b+CopyRecordRva)(dlg+DlgRecord,record);
         const uint64_t res=reinterpret_cast<uint64_t(*)(uint64_t)>(b+MenuResourceRva)(U);
-        uint64_t page=0;std::memcpy(&page,reinterpret_cast<const void*>(res+PageDialog),8);
+        uint64_t page=0;const bool xbox=xboxBuild(*sp);
+        std::memcpy(&page,reinterpret_cast<const void*>(res+(xbox?dialog::XboxPageDialog:PageDialog)),8);
         reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b+OpenPageRva)(U,dlg,page,pause?1:0);
-        const uint64_t ctx=reinterpret_cast<uint64_t(*)()>(b+FactContextRva)();uint64_t fact=0;std::memcpy(&fact,reinterpret_cast<const void*>(res+FactOpened),8);
-        reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b+SetFactRva)(fact,1,ctx);
+        uint64_t fact=0;std::memcpy(&fact,reinterpret_cast<const void*>(res+(xbox?dialog::XboxFactOpened:FactOpened)),8);
+        if(xbox){   // its fact set is the FactDatabase's own bool set (the two helpers are inlined there), as dialog.cpp does
+            uint64_t db=0;std::memcpy(&db,reinterpret_cast<const void*>(b+cutfollow::FactDatabase),8);
+            if(db)reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b+cutfollow::BoolSet)(db,b+cutfollow::FactContext,fact,1);
+        }else{
+            const uint64_t ctx=reinterpret_cast<uint64_t(*)()>(b+FactContextRva)();
+            reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b+SetFactRva)(fact,1,ctx);}
         for(size_t at:{0x28,0x20,0x18,0x10})drop(field(at));
         return "";};
     n.dialogRestore=[]{std::lock_guard<std::mutex> g(hk::code);try{if(restoreDialogSlots())Sleep(0);}catch(...){}};

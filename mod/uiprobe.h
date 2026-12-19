@@ -151,7 +151,7 @@ constexpr uint64_t OrdersVtable=0x3e82998,DsRoot=0x28,DsTop=0x90;constexpr uint3
 constexpr size_t MaxNodes=4000,MaxDepth=16,MaxChildren=4096,MaxHits=64;
 constexpr uint64_t ScanBytesPerTick=32ull<<20,ScanChunk=4ull<<20,ScanTotalCap=16ull<<30;
 // Subtitle, info log, telop, strings.
-constexpr uint64_t SubtitleRva=0x30551a0,InfoAddRva=0x3084d10;
+constexpr uint64_t SubtitleRva=0x30551a0,InfoAddRva=0x3084d10,TelopRva=0x3055f40,HideTelopRva=0x3054b10,TimerListRemove=0x30c7650;
 constexpr size_t MaxText=256,MaxInfoText=160,MaxStringRead=1024,MaxHudText=1024;
 constexpr double MaxSeconds=600;
 // Pause, menus, the common dialogue and the input locks: ui_native.h.
