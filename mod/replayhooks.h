@@ -30,6 +30,12 @@ constexpr size_t Ring=64;
 struct Place { const char* name; uint64_t call,target,pad; std::vector<int16_t> head; };
 const std::vector<Place>& places(bool xbox);
 std::string verify(const discovery::Sampler&);   // "" when every site of the running build is as expected
+// The calls the group replay and the private room trigger make themselves, each bound only when its first bytes are the
+// running build's own ("" when so, else why not): the mission start and fact check, the replay flag writer, the private
+// room request (the exit one has no function on the Xbox build) with the facility look.
+std::string missionCallsDiffer(const discovery::Sampler&);
+std::string flagWriterDiffers(const discovery::Sampler&);
+std::string roomRequestDiffers(const discovery::Sampler&,bool enter);
 void install(discovery::Sampler&);   // throws when it cannot; game thread
 bool installed();
 std::vector<Record> drain();         // the records since the last drain (the newest Ring)

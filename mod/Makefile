@@ -1517,8 +1517,8 @@ spawners-test: build/spawners-test
 test: spawners-test
 
 # The replay hooks' sites per build (replayhooks.h).
-REPLAYHOOKS_SRC = replayhooks_test.cpp replayhooks.cpp discovery.cpp
-REPLAYHOOKS_MUTANTS = REPLAYHOOKS_XBOX_AS_PINNED REPLAYHOOKS_XBOX_TARGET REPLAYHOOKS_PAD
+REPLAYHOOKS_SRC = replayhooks_test.cpp replayhooks.cpp orders.cpp discovery.cpp
+REPLAYHOOKS_MUTANTS = REPLAYHOOKS_XBOX_AS_PINNED REPLAYHOOKS_XBOX_TARGET REPLAYHOOKS_PAD REPLAYHOOKS_XBOX_EXIT
 build/replayhooks-test: $(REPLAYHOOKS_SRC) replayhooks.h discovery.h fakexbox.h codepins.h | build
 	$(CXX) $(FLAGS) $(REPLAYHOOKS_SRC) -o $@
 .PHONY: replayhooks-test

@@ -3,12 +3,20 @@
 #include "replayhooks.h"
 #include "gamelayout.h"
 #include "buildsel.h"
+#include "orders.h"
 #include <atomic>
 #include <cstring>
 #include <mutex>
 #include <stdexcept>
 #include "codepatch.h"
 namespace mod::replayhooks {
+static bool xboxBuild(const discovery::Sampler& s){
+#ifndef MUTANT_REPLAYHOOKS_XBOX_AS_PINNED
+    return buildsel::xbox(s);
+#else
+    (void)s;return false;
+#endif
+}
 namespace {
 std::atomic<bool> on{false};std::atomic<int64_t> mission{-1};std::atomic<int32_t> code{-1};
 std::mutex lock;std::vector<Record> ring;
@@ -38,6 +46,44 @@ codepatch::Group patches("replayhooks");
 struct Hook { Fn* original; void* hook; };
 #endif
 }
+namespace {
+// The calls the group replay and the private room trigger make themselves: the mission start (the order table's pin: the same
+// function), the mission fact check, the porter's replay flag writer (the Xbox build's has three parameters, the fourth the
+// mod passes is ignored there), the private room request (the Xbox build's is the enter case alone: its callers all pass the
+// enter event, and it takes the facility in r9 as the pinned build's does) and the facility look.
+const codepins::Pin& factPin(){
+    static const codepins::Pin p{"mission fact",0x33acd40,{0x48,0x83,0xec,0x28,0x0f,0xb6,0xc2,0xff,0xc8,0x83,0xf8,0x0c},
+        {{"xbox",{0x48,0x83,0xec,0x48,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}}}};
+    return p;
+}
+const codepins::Pin& flagWriterPin(){
+    static const codepins::Pin p{"replay flag writer",0x273fe10,{0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x30}}}};
+    return p;
+}
+const codepins::Pin& roomRequestPin(){
+    static const codepins::Pin p{"private room request",0x3411950,{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x81,0xfa,0xf9,0x67,0x37,0x30,0x74},
+        {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x1d,-1,-1,-1,-1,0x48,0x8b,0x43,0x10}}}};
+    return p;
+}
+const codepins::Pin& roomLookPin(){
+    static const codepins::Pin p{"private room look",0x2c57cf0,{0x40,0x53,0x48,0x83,0xec,0x20,0x81,0xfa,0xff,0xff,0x1f,0x00,0x74,0x3a,0x8b,0xc2},
+        {{"xbox",{0x81,0xfa,0xff,0xff,0x1f,0x00,0x74,0x4b,0x8b,0xc2,0x25,0xff,0x1f,0x00,0x00,0x4c}}}};
+    return p;
+}
+}
+std::string missionCallsDiffer(const discovery::Sampler& s){
+    if(auto why=codepins::compare(s,orders::requestSites().front());!why.empty())return why;
+    return codepins::compare(s,factPin());
+}
+std::string flagWriterDiffers(const discovery::Sampler& s){return codepins::compare(s,flagWriterPin());}
+std::string roomRequestDiffers(const discovery::Sampler& s,bool enter){
+#ifndef MUTANT_REPLAYHOOKS_XBOX_EXIT
+    if(!enter&&xboxBuild(s))return "the private room exit request is not a function of this build (its only request function is the enter case)";
+#endif
+    if(auto why=codepins::compare(s,roomRequestPin());!why.empty())return why;
+    return codepins::compare(s,roomLookPin());
+}
 bool installed(){return on.load();}
 int64_t lastMission(){return mission.load();}
 int32_t lastCode(){return code.load();}
@@ -57,13 +103,6 @@ const std::vector<Place>& places(bool xbox){
         {"script",0x399f19e,0x3982280,0x399f1c4,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83}},
         {"start",0x3953e26,0x3953720,0x3953fc4,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57}}};
     return xbox?xboxPlaces:pinned;
-}
-static bool xboxBuild(const discovery::Sampler& s){
-#ifndef MUTANT_REPLAYHOOKS_XBOX_AS_PINNED
-    return buildsel::xbox(s);
-#else
-    (void)s;return false;
-#endif
 }
 static uint64_t where(const discovery::Sampler& s,bool xbox,uint64_t v){return xbox?s.base.only({"xbox",v}):uint64_t(s.base+v);}
 // "" when the place's call, its target's first bytes and the padding behind are as expected, else why not.
