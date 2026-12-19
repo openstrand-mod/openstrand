@@ -1,5 +1,6 @@
 #include "charlooks.h"
 #include "codepins.h"
+#include "labpins.h"
 #include "image.h"
 #include "runtime_storystate.h"
 #include "runtime_catchfeed.h"
@@ -764,8 +765,7 @@ namespace mod_runtime {
         gameTickUs.store(mod::nowUs(),std::memory_order_relaxed);
         if(!repTried&&sampler){repTried=true;
 #ifdef _WIN32
-            static const uint8_t want[17]={0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0x99,0x28,0x02,0x00,0x00};
-            if(mod::codepins::differs(*sampler,"rep flush",0x237e240,want,17).empty()){auto f=reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x237e240);repFlush=[f](uint64_t rep){f(rep);};}
+            if(mod::labpins::repFlushDiffers(*sampler).empty()){auto f=reinterpret_cast<void(*)(uint64_t)>(sampler->base+mod::labpins::RepFlush);repFlush=[f](uint64_t rep){f(rep);};}
 #endif
         }
         // Only what was queued during this tick (the queue was empty when the tick began, or the entity is new to
