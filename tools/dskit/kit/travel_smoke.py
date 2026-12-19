@@ -86,11 +86,22 @@ def dialogue(slot, wanted, seconds):
         time.sleep(2.6)
     return g
 
+def focused(text):
+    """The row of the common dialogue that has the focus, by the mod's last UI state line; None before one."""
+    said = re.findall(r'^UI state: .*focus=lst_item_common_dialogue#(\d+)', text, re.M)
+    return int(said[-1]) if said else None
+
 def choose(slot, rows, row):
-    steps = []
-    for _ in range(rows.index(row)):
-        steps += ['key RIGHT 120', 'wait 300']
-    return live.pad_done(slot, steps + ['key ENTER 120', 'wait 600'])
+    """Moves the focus to ROW, one key at a time, and takes it: at a low frame rate a key can move it twice or not at all."""
+    want = rows.index(row)
+    for _ in range(4 * len(rows)):
+        if focused(log(slot)) == want:
+            break
+        live.pad_done(slot, ['key RIGHT 90', 'wait 400'])
+        time.sleep(.8)   # the mod writes the new focus on its next UI read
+    else:
+        return False
+    return live.pad_done(slot, ['key ENTER 120', 'wait 600'])
 
 def try_travel(slot):
     """P, Go to player, Go. Returns what the two dialogues showed."""
