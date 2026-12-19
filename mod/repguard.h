@@ -14,13 +14,21 @@
 // returns at once for the mod's bodies and calls the game's handler for every other entity. Every byte is checked
 // first; nothing is changed on a mismatch. The bodies are published each tick (game thread); the check runs on the
 // game's workers and does not lock.
+#include "codepins.h"
 #include "discovery.h"
 #include <cstdint>
+#include <string>
 #include <vector>
 namespace mod::repguard {
 constexpr size_t MaxBodies=72;
 void bodies(const std::vector<uint64_t>& entities);   // the mod's bodies now (others, crowd, the partner's)
 void borrowed(uint64_t entity);                       // the game's resident double while the mod has it awake (0: none)
+// The rep update entry's jump and the handler it reaches, with the Xbox build's own bytes. The Xbox build has no
+// jump stub between them (its message table's jump goes to the handler itself), so the stub is checked on the pinned
+// build only.
+const codepins::Table& pinTable();
+// "" when the entry can be guarded in the running build (every byte, the jump chain, an unused 12-byte pad), else why not.
+std::string verify(const discovery::Sampler&);
 void install(discovery::Sampler&);                   // throws when it cannot; game thread
 bool installed();
 uint64_t skipped();                                  // handler calls skipped for bodies so far

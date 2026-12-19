@@ -56,6 +56,7 @@
 //
 // Pure: parse, enumerate, read, the pins, the Probe state machine on injected calls, the pose table. Windows only: native.
 #include "bossapi.h"
+#include "codepins.h"
 #include "bt_layout.h"
 #include "discovery.h"
 #include <array>
@@ -135,6 +136,8 @@ std::string watchLine(const Bt&,mod::ImageBase base,uint32_t ms,const std::optio
 // ---- The pins ----
 // "" when the pause levers read as the pinned build: the knowledge slot and its prologue, the actor update slot and prologue,
 // the suspended-test slot and its bytes.
+const codepins::Table& pauseTable();   // the knowledge update, actor update and suspended test, with the Xbox build's own bytes
+const codepins::Table& placeTable();   // the actor and entity transform setters, likewise
 std::string pauseCheck(const discovery::Sampler&,mod::ImageBase base);
 // "" when both placement calls read as pinned (0x22dff80's head, the shared actor setter's bytes and the actor's slot 2).
 std::string placeCheck(const discovery::Sampler&,mod::ImageBase base,uint64_t actor);

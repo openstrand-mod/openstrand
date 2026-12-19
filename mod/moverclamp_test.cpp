@@ -1,4 +1,5 @@
 // Game-free tests of the held catchers' mover clamp (moverclamp.h).
+#include "xboxpins_test.h"
 #include "moverclamp.h"
 #include "codepatch_fake.h"
 #include <cmath>
@@ -66,6 +67,40 @@ int main(){try{
      FakeCode code(mem);mod::hotload::PatchTable table;install(s,Code{&code,&table,page});REQUIRE(installed()&&code.writes==7&&mem!=before);
      REQUIRE(mem[B+Pad]==0x49&&mem[B+Site]==0xe8&&mem[B+SetSite]==0xe8&&mem[B+OwnerSite]==0xe8);
      uninstall();REQUIRE(!installed()&&mem==before);}
+    // The Xbox app's build: its own bytes for the commit (the owner in rsi, the position in xmm8, eight bytes), the owner load and the
+    // actor setter pass; the pinned bytes do not; the third writer has no code there and is not checked or patched; the thunk
+    // takes rsi and xmm8; five writes install (two thunks, two sites, the slot).
+    {REQUIRE(pinTable().size()==5&&mod::xboxpins::withXbox(pinTable())==3&&mod::xboxpins::problems(pinTable()).empty());
+     REQUIRE(ownerPinTable().size()==2);for(const auto& p:ownerPinTable())REQUIRE(p.builds.size()==1&&p.builds[0].bytes.empty());
+     std::map<uint64_t,uint8_t> xm;
+     auto putx=[&](uint64_t a,const std::vector<int16_t>& v){for(size_t i=0;i<v.size();++i)xm[a+i]=uint8_t(v[i]);};
+     for(const auto& p:pinTable()){std::vector<int16_t> v=p.bytes;for(const auto& b:p.builds)if(std::string(b.build)=="xbox")v=b.bytes;putx(B+p.rva,v);}
+     for(int i=0;i<13;++i){xm[B+Pad+uint64_t(i)]=0xcc;xm[B+SetPad+uint64_t(i)]=0xcc;}
+     auto put8=[&](uint64_t a,uint64_t v){for(int i=0;i<8;++i)xm[a+uint64_t(i)]=uint8_t(v>>(8*i));};
+     put8(B+mod::game::DSCatcherGameActor::Vtable+ActorSetSlot,B+ActorSet);put8(B+mod::game::DSCatcherGameActor::Vtable+CatcherSetupSlot,B+CatcherActorSetup);
+     static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};static const mod::image::Map xmap{"xbox","00",runs,1};
+     auto rdx=[&](uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){auto it=xm.find(a+i);if(it==xm.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;};
+     mod::discovery::Sampler xs{rdx,mod::image::Base(B,&xmap)},ps{rdx,B};
+     REQUIRE(verify(xs).empty()&&!verify(ps).empty());   // (the pinned build's own pins are not in this image)
+     xm[B+Site+3]=0xb6;REQUIRE(verify(xs).find("commit")!=std::string::npos);xm[B+Site+3]=0x86;   // the pinned store's modrm is not the Xbox's
+     for(size_t i=0;i<9;++i)xm[B+Site+i]=SiteBytes[i];REQUIRE(verify(xs).find("commit")!=std::string::npos);
+     for(size_t i=0;i<8;++i)xm[B+Site+i]=XboxSiteBytes[i];xm[B+Site+8]=0;
+     xm[B+OwnerLoad]=0x4c;REQUIRE(verify(xs).find("owner")!=std::string::npos);xm[B+OwnerLoad]=0x49;
+     xm[B+ActorSet+24]=0x8b;REQUIRE(verify(xs).find("actor transform setter")!=std::string::npos);xm[B+ActorSet+24]=0x8d;
+     xm[B+SetPad+2]=0;REQUIRE(verify(xs).find("0x22d03bf")!=std::string::npos);xm[B+SetPad+2]=0xcc;REQUIRE(verify(xs).empty());
+     using FakeCode=mod::codepatch::MapMemory;static uint8_t page[4096];const auto before=xm;
+     for(int k=0;k<5;++k){FakeCode code(xm);mod::hotload::PatchTable table;code.failAt=k;bool threw=false;
+         try{install(xs,Code{&code,&table,page});}catch(const std::exception&){threw=true;}
+         REQUIRE(threw&&!installed());REQUIRE(xm==before);}
+     FakeCode code(xm);mod::hotload::PatchTable table;install(xs,Code{&code,&table,page});
+     REQUIRE(installed()&&code.writes==5&&xm[B+Site]==0xe8&&xm[B+Site+5]==0x90&&xm[B+Site+7]==0x90&&xm[B+SetSite]==0xe8&&xm[B+Pad]==0x49);
+     REQUIRE(xm.count(B+OwnerSite)==0&&xm.count(B+OwnerPad)==0);   // the third writer is not touched
+     // the first thunk saved and reloaded xmm8, took the entity from rsi, and ends with the Xbox store
+     REQUIRE(page[15]==0xc5&&page[16]==0x79&&page[17]==0x11&&page[21]==0x48&&page[22]==0x89&&page[23]==0xf1);
+     uninstall();REQUIRE(!installed()&&xm==before);
+     const auto tx=thunk(0x1122334455667788ull,true),tp=thunk(0x1122334455667788ull);
+     REQUIRE(tx.size()==tp.size()-1&&std::memcmp(tx.data()+tx.size()-9,XboxSiteBytes.data(),8)==0&&tx.back()==0xc3);
+     REQUIRE(tx[22]==0x89&&tx[23]==0xf1&&tx[21]==0x48&&tp[21]==0x4c&&tp[22]==0x89&&tp[23]==0xf1);}
     // Only catcher actors are held (live sc4: a Higgs and soldiers share the setter): a Higgs-class actor is not one.
     {const uint64_t Cat=0x21000000,Hig=0x21001000;put64(Cat,B+mod::game::DSCatcherGameActor::Vtable);put64(Hig,B+0x3e2b738);
      REQUIRE(catcherActor(s,Cat));REQUIRE(!catcherActor(s,Hig));REQUIRE(!catcherActor(s,0));}

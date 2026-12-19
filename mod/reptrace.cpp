@@ -1,3 +1,4 @@
+#include "buildsel.h"
 #include "codepins.h"
 #include "image.h"
 #include "reptrace.h"
@@ -48,6 +49,14 @@ void updating(uint64_t entity){
 codepatch::Group patches("reptrace");
 #endif
 }
+std::string unsupported(const discovery::Sampler& s){
+#ifndef MUTANT_REPTRACE_XBOX
+    if(buildsel::xbox(s))return "the Xbox build inlines the rep queue append into two wrappers: no function to trace";
+#else
+    (void)s;
+#endif
+    return {};
+}
 void watch(const std::vector<uint64_t>& b,uint64_t rep){
     for(size_t i=0;i<MaxBodies;++i)bodies[i].store(i<b.size()?b[i]:0,std::memory_order_relaxed);
     porterRep.store(rep,std::memory_order_relaxed);
@@ -64,6 +73,7 @@ std::vector<Stack> stacks(){
 #ifdef _WIN32
 void install(discovery::Sampler& s){
     if(on.load())return;
+    if(const std::string why=unsupported(s);!why.empty())throw std::runtime_error(why);
     static const uint8_t appendCode[0x35]={0x48,0x8b,0x81,0x30,0x02,0,0,0x48,0x85,0xc0,0x75,0x09,0x48,0x89,0x91,0x28,0x02,0,0,0xeb,0x04,0x48,0x89,0x50,0x08,
         0x48,0x89,0x91,0x30,0x02,0,0,0x8b,0x81,0xa4,0x01,0,0,0x0f,0xba,0xf0,0x1c,0x0f,0xba,0xe8,0x1b,0x89,0x81,0xa4,0x01,0,0,0xc3};
     if(!mod::codepins::differs(s,"rep append",0x237a3f0,appendCode,sizeof appendCode).empty())throw std::runtime_error("rep append differs");

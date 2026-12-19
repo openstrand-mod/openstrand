@@ -1,6 +1,7 @@
 // Enemies that perceive every Sam (perceive.h, perceive_stim.h, perceive_hook.h): the eligibility and tracking rules, the
 // stimulus velocity, the target pick, the bucket plan, the stimulus driver on a fake pool (make, update, the two-step release,
 // the destroy guard, refusals) and the sensor result's bucket on fake memory.
+#include "xboxpins_test.h"
 #include "perceive.h"
 #include "perceive_hook.h"
 #include "perceive_stim.h"
@@ -287,6 +288,19 @@ void stimuli(){
      t.place(8,E2,Porter,{1,2,3},v0,1,0);t.release(8,10);t.tick(12);CHECK(t.holds(8)&&g.mem.get<uint8_t>(g.node(1)+stim::SOff)==1);}
 }
 void binding(){
+    // The Xbox build: its own bytes for the two recompiled functions (the others' bytes are the same there); the pinned bytes refuse.
+    CHECK(mod::xboxpins::problems(stim::pinTable()).empty());CHECK(mod::xboxpins::withXbox(stim::pinTable())==2);
+    {static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};static const mod::image::Map xmap{"xbox","00",runs,1};
+     auto xfill=[&](testsup::Memory& m,bool xbytes){
+        m.put_bytes(Image+stim::Create,stim::CreatePin,sizeof stim::CreatePin);m.put_bytes(Image+stim::Remove,stim::RemovePin,sizeof stim::RemovePin);
+        m.put_bytes(Image+stim::RemoveEntityNow,stim::RemoveEntityPin,sizeof stim::RemoveEntityPin);
+        if(xbytes){uint8_t a[16],b[17];for(int i=0;i<16;++i)a[i]=uint8_t(stim::RefGetXboxPin[i]);for(int i=0;i<17;++i)b[i]=uint8_t(stim::SensorResultsXboxPin[i]);
+            m.put_bytes(Image+stim::RefGet,a,16);m.put_bytes(Image+stim::ProcessSensorResults,b,17);}
+        else{m.put_bytes(Image+stim::RefGet,stim::RefGetPin,sizeof stim::RefGetPin);m.put_bytes(Image+stim::ProcessSensorResults,stim::SensorResultsPin,sizeof stim::SensorResultsPin);}};
+     auto xs=[&](testsup::Memory& m){mod::discovery::Sampler s(m.reader(),mod::image::Base(Image,&xmap));s.sections.push_back({Image,0x3b00000,true});return s;};
+     {testsup::Memory m;xfill(m,true);auto s=xs(m);Game g;bool threw=false;try{stim::bind(s,g.calls);}catch(const std::exception&){threw=true;}CHECK(!threw);}
+     {testsup::Memory m;xfill(m,false);auto s=xs(m);Game g;bool threw=false;try{stim::bind(s,g.calls);}catch(const std::exception&){threw=true;}CHECK(threw);}   // the pinned bytes on the Xbox build
+     for(const uint64_t at:{stim::RefGet,stim::ProcessSensorResults}){testsup::Memory m;xfill(m,true);m.put<uint8_t>(Image+at+3,0xcc);auto s=xs(m);Game g;bool threw=false;try{stim::bind(s,g.calls);}catch(const std::exception&){threw=true;}CHECK(threw);}}
     const uint64_t pins[][2]={{stim::Create,0},{stim::Remove,1},{stim::RefGet,2},{stim::RemoveEntityNow,3},{stim::ProcessSensorResults,4}};
     auto fill=[&](testsup::Memory& m){
         m.put_bytes(Image+stim::Create,stim::CreatePin,sizeof stim::CreatePin);m.put_bytes(Image+stim::Remove,stim::RemovePin,sizeof stim::RemovePin);

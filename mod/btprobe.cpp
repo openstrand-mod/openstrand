@@ -238,13 +238,36 @@ std::string watchLine(const Bt& b,mod::ImageBase,uint32_t ms,const std::optional
 }
 
 // ---- pins ----
-namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"btprobe",rva,want,n).empty();}
-// The pinned build's leading bytes [dis, read from the executable].
-constexpr uint8_t KnowledgeBytes[]={0x4c,0x8b,0xdc,0x41,0x56,0x48,0x81,0xec,0xe0,0x02,0x00,0x00,0x48,0x8b,0x05,0x5d};
-constexpr uint8_t ActorUpdateBytes[]={0x41,0x56,0x48,0x81,0xec,0xc0,0x01,0x00,0x00,0xc5,0xf8,0x29,0xbc,0x24,0x80,0x01};
-constexpr uint8_t SuspendedBytes[]={0x8b,0x81,0x88,0x00,0x00,0x00,0xd1,0xe8,0x24,0x01,0xc3};
-constexpr uint8_t EntityPlaceBytes[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
+// The leading bytes of each function, per build [dis, read from both executables]: -1 is a displacement the other
+// build or a rebuild moves. The Xbox build's own copies are recompiled, so their bytes differ.
+const codepins::Table& pauseTable(){
+    static const codepins::Table t={
+        {"knowledge update",FnKnowledgeUpdate,{0x4c,0x8b,0xdc,0x41,0x56,0x48,0x81,0xec,0xe0,0x02,0x00,0x00,0x48,0x8b,0x05,0x5d},
+#ifndef MUTANT_BTPROBE_PIN_STEAM_BYTES
+            {{"xbox",{0x4c,0x8b,0xdc,0x41,0x55,0x48,0x81,0xec,0x50,0x03,0x00,0x00,0x48,0x8b,0x05,-1}}}
+#endif
+        },
+        {"actor update",FnActorUpdate,{0x41,0x56,0x48,0x81,0xec,0xc0,0x01,0x00,0x00,0xc5,0xf8,0x29,0xbc,0x24,0x80,0x01},
+#ifndef MUTANT_BTPROBE_PIN_STEAM_BYTES
+            {{"xbox",{0x41,0x56,0x48,0x81,0xec,0x20,0x02,0x00,0x00,0xc5,0x78,0x29,0xac,0x24,0x80,0x01}}}
+#endif
+        },
+        {"suspended test",FnSuspended,{0x8b,0x81,0x88,0x00,0x00,0x00,0xd1,0xe8,0x24,0x01,0xc3}}};   // the same bytes on the Xbox build
+    return t;
+}
+const codepins::Table& placeTable(){
+    static const codepins::Table t={
+        {"actor transform setter",FnActorPlace,{moverclamp::ActorSetBytes.begin(),moverclamp::ActorSetBytes.end()},
+#ifndef MUTANT_BTPROBE_PIN_STEAM_BYTES
+            {{"xbox",{moverclamp::XboxActorSetBytes.begin(),moverclamp::XboxActorSetBytes.end()}}}
+#endif
+        },
+        {"entity transform setter",FnEntityPlace,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00},
+#ifndef MUTANT_BTPROBE_PIN_STEAM_BYTES
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00}}}
+#endif
+        }};
+    return t;
 }
 std::string pauseCheck(const discovery::Sampler& s,mod::ImageBase base){
     uint64_t v=0;
@@ -255,9 +278,9 @@ std::string pauseCheck(const discovery::Sampler& s,mod::ImageBase base){
     if(!s.read(base+game::DSGazerGameActor::Vtable+SlotActorSuspended,&v,8))return "the gazer actor's vtable is unreadable";
     if(v!=base+FnSuspended)return "the suspended-test slot holds another function";
 #ifndef MUTANT_BTPROBE_PINS
-    if(!bytesAre(s,FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes))return "the knowledge update's bytes differ from build 13300582";
-    if(!bytesAre(s,FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes))return "the actor update's bytes differ from build 13300582";
-    if(!bytesAre(s,FnSuspended,SuspendedBytes,sizeof SuspendedBytes))return "the suspended test's bytes differ from build 13300582";
+    if(!codepins::differs(s,pauseTable()[0]).empty())return "the knowledge update's bytes differ from the supported builds";
+    if(!codepins::differs(s,pauseTable()[1]).empty())return "the actor update's bytes differ from the supported builds";
+    if(!codepins::differs(s,pauseTable()[2]).empty())return "the suspended test's bytes differ from the supported builds";
 #endif
     return {};
 }
@@ -266,8 +289,8 @@ std::string placeCheck(const discovery::Sampler& s,mod::ImageBase base,uint64_t 
     if(!actor||!s.read(actor,&vt,8)||!pointerLike(vt)||!s.read(vt+SlotActorPlace,&slot,8))return "the actor's vtable is unreadable";
     if(slot!=base+FnActorPlace)return "the actor's placement slot holds another function (a detour is installed?)";
 #ifndef MUTANT_BTPROBE_PINS
-    if(!bytesAre(s,FnActorPlace,moverclamp::ActorSetBytes.data(),moverclamp::ActorSetBytes.size()))return "the actor transform setter 0x22f8aa0 differs from build 13300582";
-    if(!bytesAre(s,FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes))return "the entity transform setter 0x22dff80 differs from build 13300582";
+    if(!codepins::differs(s,placeTable()[0]).empty())return "the actor transform setter 0x22f8aa0 differs from the supported builds";
+    if(!codepins::differs(s,placeTable()[1]).empty())return "the entity transform setter 0x22dff80 differs from the supported builds";
 #endif
     return {};
 }

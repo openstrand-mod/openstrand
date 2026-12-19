@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <vector>
 #include "gamelayout.h"
+#include "buildsel.h"
 namespace mod::arenaplan {
 const codepins::Table& pinTable(){
     static const codepins::Table t={{"lookup",Lookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2},
@@ -76,7 +77,11 @@ std::optional<Plan> read(const discovery::Sampler& s,Boss boss,const Gate& g,con
 #else
     (void)pin;
 #endif
-    p.record=lookup(system+game::DSMissionSystem::Records,p.id,0xff);
+#ifndef MUTANT_ARENAPLAN_RECORDS_THIS
+    p.record=lookup(buildsel::missionRecordsThis(s,system+game::DSMissionSystem::Records),p.id,0xff);
+#else
+    p.record=lookup(system+game::DSMissionSystem::Records,p.id,0xff);   // the mutant: the Steam argument on every build
+#endif
     if(!p.record)return refuse("mission record absent in this save");
     uint64_t vt=0,resourceId=0;
     if(!read(s,p.record,p.resource)||!p.resource||!read(s,p.resource,vt)||!read(s,p.resource+8,p.resourceKey)||

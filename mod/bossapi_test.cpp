@@ -1,11 +1,13 @@
 // The boss API's Director against a fake executor, and the whale controller fix against fake memory.
 #include <cmath>
+#include "xboxpins_test.h"
 #include "bossapi.h"
 #include "spawners.h"
 #include "multiboss.h"
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <set>
 #include "../common/test_support.h"
 using namespace mod::bossapi;
@@ -97,7 +99,23 @@ void quadChecks(){
     f.pos[0]=1175;f.comp[3]=8;f.actorPos[0]=1175;t.step(f,1150);
     auto end=t.step(f,1000+QuadTrace::WindowMs);CHECK(t.done()&&end.size()==1&&end[0].find("outside both clamp sites")!=std::string::npos&&end[0].find("actor's transform")!=std::string::npos&&end[0].find("+0x18 (2)")!=std::string::npos);
 }
+// The whale hold's pins on the Xbox build: the tables name the Xbox app's own bytes (and refuse the pinned ones there), the
+// hold reaches past its pin checks on those bytes, and is refused on the pinned bytes standing in the Xbox image.
+void xboxPins(){
+    CHECK(anchorTable().size()==2&&mod::xboxpins::withXbox(anchorTable())==2&&mod::xboxpins::problems(anchorTable()).empty());
+    CHECK(placeTable().size()==1&&mod::xboxpins::withXbox(placeTable())==1&&mod::xboxpins::problems(placeTable()).empty());
+    auto img=std::make_unique<mod::fakexbox::Image>();img->put(anchorTable());img->put(placeTable());img->pointer(NotifyVtable,NotifyType);
+    const std::string anchored=whaleAnchor(img->sampler,0x1000,{1,2,3},true,[](uint64_t,NotifyMessage*){});
+    CHECK(anchored.find("differs")==std::string::npos&&anchored.find("components are unreadable")!=std::string::npos);
+    const std::string placed=placeAt(img->sampler,0x1000,{1,2,3},[](uint64_t,const Transform*){});
+    CHECK(placed.find("differs")==std::string::npos&&placed.find("transform is unreadable")!=std::string::npos);
+    auto steam=std::make_unique<mod::fakexbox::Image>();
+    for(const auto& p:anchorTable()){auto q=p;q.builds.clear();steam->put(q);}for(const auto& p:placeTable()){auto q=p;q.builds.clear();steam->put(q);}steam->pointer(NotifyVtable,NotifyType);
+    CHECK(whaleAnchor(steam->sampler,0x1000,{1,2,3},true,[](uint64_t,NotifyMessage*){}).find("differs")!=std::string::npos);
+    CHECK(placeAt(steam->sampler,0x1000,{1,2,3},[](uint64_t,const Transform*){}).find("differs")!=std::string::npos);
+}
 void checks(){
+    xboxPins();
     // Three titans that hold: one load with room to grow (PoolHeadroom), then one spawn per tick, each fighting once it
     // has an entity: present only then (coming before).
     // Keys: past KeySpan placements they come round again, never onto a boss still known; ended bosses are forgotten,
