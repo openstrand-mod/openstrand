@@ -1301,7 +1301,9 @@ received-test: build/received-test
 
 # Offering the existing strand to a server (offer_strand.h, config offer_strand): which records and how, one at a time, the
 # game's code and uploader checked; and the game's body.
-build/offer-strand-test: offer_strand_test.cpp offer_strand.cpp offer_strand.h received.cpp received.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
+OFFERSTRAND_SRC = offer_strand_test.cpp offer_strand.cpp received.cpp own_strand.cpp structures.cpp discovery.cpp
+OFFERSTRAND_MUTANTS = OFFER_SIGNATURE OFFER_IDENTITY OFFER_XBOX_BYTES
+build/offer-strand-test: offer_strand_test.cpp offer_strand.cpp offer_strand.h codepins.h fakexbox.h received.cpp received.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) offer_strand_test.cpp offer_strand.cpp received.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
 
 build/carts-test: carts_test.cpp carts.cpp carts.h carry_place.cpp carry_place.h discovery.cpp | build
@@ -1838,6 +1840,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 	./build/body-test
 	./build/online-test
 	./build/offer-strand-test
+	python3 -B mutants.py --sources "$(OFFERSTRAND_SRC)" --prefix build/mutant-offerstrand- $(OFFERSTRAND_MUTANTS)
 	./build/crowd-test
 	$(MAKE) storyboss-test
 	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_POSE CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED CROWD_LOOKS_OFF CROWD_LOOKS_RESEND CROWD_LOOKS_NEEDS_GEAR CROWD_HELD_OFF CROWD_HELD_SEND CROWD_GEARLOOKS_OFF CROWD_GEARLOOKS_SEND CROWD_HELD_BEFORE_GEARLOOKS CROWD_CHARACTER_DROPPED CROWD_CHARACTER_MIXED && echo KILLED 25 crowd mutants

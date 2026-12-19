@@ -6,6 +6,8 @@
 #include <set>
 #include <vector>
 #include "../common/test_support.h"
+#include "fakexbox.h"
+#include <memory>
 using namespace mod::offer_strand;
 namespace own_strand=mod::own_strand;
 // Sparse fake process memory: blocks at fixed addresses, a read must fall inside one block.
@@ -157,7 +159,21 @@ static void identity(){
     m.put<int32_t>(O+CreateQueue,int32_t(MaxQueue)+1);CHECK(queued(s,O,a,false)==-1);
     CHECK(queued(s,0,a,false)==-1);
 }
-int main(){
+// The Xbox app's build: the re-create queue and the upload queue are slots of its own uploader class (0x3a81cf0, 0x3a7c150 in the map's places).
+static void xbox(){
+    using mod::fakexbox::Image;const Sites at;
+    auto image=[&]{auto img=std::make_unique<Image>();img->put(codePins(at));
+        const uint64_t O=0x6000000;
+        img->pointer(at.slot,at.global);img->pointer(at.global,O);img->pointer(O,at.vtable);
+        img->pointer(at.vtable+SlotUpload,at.queue);img->pointer(at.vtable+SlotRecreate,at.recreate);return img;};
+    {auto img=image();CHECK(verifyCode(img->sampler,at).empty());CHECK(uploader(img->sampler,at)==img->sampler.base.address()+img->build(0x6000000));}
+    {auto img=image();for(auto p:codePins(at)){p.builds.clear();img->put(p);}CHECK(!verifyCode(img->sampler,at).empty());}   // the pinned bytes are not this build's
+    {auto img=image();img->mem[img->build(at.recreate)+1]^=1;CHECK(!verifyCode(img->sampler,at).empty());}
+    {auto img=image();img->mem[img->build(at.recreate)+36]^=0xff;CHECK(verifyCode(img->sampler,at).empty());}   // the call's displacement is free
+    {auto img=image();img->pointer(at.vtable+SlotRecreate,at.queue);CHECK(uploader(img->sampler,at)==0);}
+    {auto img=image();img->pointer(at.vtable+SlotUpload,at.recreate);CHECK(uploader(img->sampler,at)==0);}
+}
+int main(){xbox();
     Memory m;mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){return m.read(a,p,n);},0x140000000};
     const uint64_t none=m.string(""),post=m.string("pK3v9QmZ0aB1c"),capital=m.string("NQ7fT2nP4xY8w"),wrong=m.string("lA1b2C3d4E5f6");
     const uint64_t bridge=m.string("bK3v9QmZ0aB1c"),huge=m.string("pHUGE",100),odd=m.string("p-1b2C3d4E5f6");
