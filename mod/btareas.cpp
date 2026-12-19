@@ -51,12 +51,12 @@ bool parseU32(const std::string& tok,uint32_t& out){
 }
 uint64_t tableType(const discovery::Sampler& s,uint64_t vt){
     uint64_t fn=0;uint8_t code[8]{};int32_t disp=0;
-    if(vt<s.base||vt-s.base>=MaxImageSpan||!rd(s,vt,fn)
-       ||fn<s.base||fn-s.base>=MaxImageSpan||!s.read(fn,code,8)
+    if(vt<s.base||s.base.offset(vt)>=MaxImageSpan||!rd(s,vt,fn)
+       ||fn<s.base||s.base.offset(fn)>=MaxImageSpan||!s.read(fn,code,8)
        ||code[0]!=0x48||code[1]!=0x8d||code[2]!=0x05||code[7]!=0xc3)return 0;
     std::memcpy(&disp,code+3,4);
     const uint64_t t=uint64_t(int64_t(fn)+7+disp);
-    return (t>=s.base&&t-s.base<MaxImageSpan)?(t-s.base):0;
+    return (t>=s.base&&s.base.offset(t)<MaxImageSpan)?(t-s.base):0;
 }
 struct StreamLinkInfo {
     bool readable=false;
@@ -268,7 +268,7 @@ Snapshot readSnapshot(const discovery::Sampler& s){
     rd(s,s.base+WeatherStateSlot,snap.weatherState);
     if(rd(s,s.base+game::GazerManager::Slot,snap.gazerManager)&&snap.gazerManager){
         uint64_t vt=0;
-        if(rd(s,snap.gazerManager,vt)&&vt>=s.base&&vt-s.base<MaxImageSpan)snap.gazerManagerVtable=vt-s.base;
+        if(rd(s,snap.gazerManager,vt)&&vt>=s.base&&s.base.offset(vt)<MaxImageSpan)snap.gazerManagerVtable=vt-s.base;
         snap.gazerManagerType=reflectedType(s,snap.gazerManager);
         rd(s,snap.gazerManager+game::GazerManager::Timefall,snap.timefall);
         rd(s,snap.gazerManager+GazerSampledPos,snap.sampledPos);
@@ -288,7 +288,7 @@ Snapshot readSnapshot(const discovery::Sampler& s){
                 uint64_t a=0,avt=0;
                 if(!rd(s,regArr+8*uint64_t(i),a)||!a)continue;
                 BtAreaInfo info;info.address=a;
-                if(rd(s,a,avt)&&avt>=s.base&&avt-s.base<MaxImageSpan)info.vtable=avt-s.base;
+                if(rd(s,a,avt)&&avt>=s.base&&s.base.offset(avt)<MaxImageSpan)info.vtable=avt-s.base;
                 info.typeRva=reflectedType(s,a);
                 info.sceneDerived=(info.vtable==SceneClass||isDerivedFrom(s,a,SceneTypeDesc));   // SceneResource (0x3d15558) is not a Scene
                 info.active=std::find(activeList.begin(),activeList.end(),a)!=activeList.end();
@@ -308,13 +308,13 @@ Snapshot readSnapshot(const discovery::Sampler& s){
     }
     if(rd(s,s.base+game::HunterManager::Slot,snap.hunterManager)&&snap.hunterManager){
         uint64_t vt=0;
-        if(rd(s,snap.hunterManager,vt)&&vt>=s.base&&vt-s.base<MaxImageSpan)snap.hunterManagerVtable=vt-s.base;
+        if(rd(s,snap.hunterManager,vt)&&vt>=s.base&&s.base.offset(vt)<MaxImageSpan)snap.hunterManagerVtable=vt-s.base;
         snap.hunterManagerType=reflectedType(s,snap.hunterManager);
         rd(s,snap.hunterManager+game::HunterManager::CrowdWeak,snap.hunterCrowd);
     }
     if(rd(s,s.base+game::DSCatcherJellyfishManager::Slot,snap.jellyfishManager)&&snap.jellyfishManager){
         uint64_t vt=0;
-        if(rd(s,snap.jellyfishManager,vt)&&vt>=s.base&&vt-s.base<MaxImageSpan)snap.jellyfishManagerVtable=vt-s.base;
+        if(rd(s,snap.jellyfishManager,vt)&&vt>=s.base&&s.base.offset(vt)<MaxImageSpan)snap.jellyfishManagerVtable=vt-s.base;
         snap.jellyfishManagerType=reflectedType(s,snap.jellyfishManager);
     }
     if(rd(s,s.base+game::DSCatcherManager::Slot,snap.catcherManager)&&snap.catcherManager){
@@ -335,11 +335,11 @@ Snapshot readSnapshot(const discovery::Sampler& s){
                 if(!u||!e.vtableKnown)continue;
                 if(!matchUnitClass(s,u,vt,kind))continue;
                 BtUnitInfo info;info.kind=kind;info.unit=u;
-                if(vt>=s.base&&vt-s.base<MaxImageSpan){
+                if(vt>=s.base&&s.base.offset(vt)<MaxImageSpan){
                     info.vtable=vt-s.base;
                     uint64_t ins=0,kfn=0;
-                    if(rd(s,vt+UnitInsertSlot,ins)&&ins>=s.base&&ins-s.base<MaxImageSpan)info.insertRva=ins-s.base;
-                    if(rd(s,vt+UnitKindSlot,kfn)&&kfn>=s.base&&kfn-s.base<MaxImageSpan)info.kindFnRva=kfn-s.base;
+                    if(rd(s,vt+UnitInsertSlot,ins)&&ins>=s.base&&s.base.offset(ins)<MaxImageSpan)info.insertRva=ins-s.base;
+                    if(rd(s,vt+UnitKindSlot,kfn)&&kfn>=s.base&&s.base.offset(kfn)<MaxImageSpan)info.kindFnRva=kfn-s.base;
                 }
                 info.typeRva=reflectedType(s,u);
                 rd(s,u+game::GameActorUnit::FirstId,info.first);
@@ -347,7 +347,7 @@ Snapshot readSnapshot(const discovery::Sampler& s){
                 rd(s,u+game::GameActorUnit::Resource,info.resource);
                 if(info.resource){
                     uint64_t rvt=0;
-                    if(rd(s,info.resource,rvt)&&rvt>=s.base&&rvt-s.base<MaxImageSpan)info.resourceVtable=rvt-s.base;
+                    if(rd(s,info.resource,rvt)&&rvt>=s.base&&s.base.offset(rvt)<MaxImageSpan)info.resourceVtable=rvt-s.base;
                     info.resourceTypeRva=reflectedType(s,info.resource);
                     rd(s,info.resource+game::BtUnitResource::Pool,info.maxInstances);
                     rd(s,info.resource+game::BtUnitResource::Entities,info.maxEntities);
@@ -369,16 +369,16 @@ Snapshot readSnapshot(const discovery::Sampler& s){
                             if(rd(s,a+game::GameActor::Lod,lod)&&lod>=2)++info.realized;
                             if(!info.firstActor){
                                 info.firstActor=a;uint64_t avt=0,setup=0;
-                                if(rd(s,a,avt)&&avt>=s.base&&avt-s.base<MaxImageSpan){
+                                if(rd(s,a,avt)&&avt>=s.base&&s.base.offset(avt)<MaxImageSpan){
                                     info.firstActorVtable=avt-s.base;
-                                    if(rd(s,avt+ActorSetupSlot,setup)&&setup>=s.base&&setup-s.base<MaxImageSpan)info.firstActorSetupRva=setup-s.base;
+                                    if(rd(s,avt+ActorSetupSlot,setup)&&setup>=s.base&&s.base.offset(setup)<MaxImageSpan)info.firstActorSetupRva=setup-s.base;
                                 }
                             }
                         }else if(!info.freeActor){
                             info.freeActor=a;uint64_t avt=0,setup=0;
-                            if(rd(s,a,avt)&&avt>=s.base&&avt-s.base<MaxImageSpan){
+                            if(rd(s,a,avt)&&avt>=s.base&&s.base.offset(avt)<MaxImageSpan){
                                 info.freeActorVtable=avt-s.base;
-                                if(rd(s,avt+ActorSetupSlot,setup)&&setup>=s.base&&setup-s.base<MaxImageSpan)info.freeActorSetupRva=setup-s.base;
+                                if(rd(s,avt+ActorSetupSlot,setup)&&setup>=s.base&&s.base.offset(setup)<MaxImageSpan)info.freeActorSetupRva=setup-s.base;
                             }
                         }
                     }

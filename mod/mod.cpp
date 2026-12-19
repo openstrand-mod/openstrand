@@ -450,8 +450,14 @@ int mod_game_thread_tick(const mod_game_thread_context* context) {
     // Independently attest the actual stack; C ABI fields alone are not proof.
     void* raw[32]{};auto count=CaptureStackBackTrace(0,32,raw,nullptr);uint64_t frames[32]{};
     for(unsigned i=0;i<count;++i)frames[i]=reinterpret_cast<uint64_t>(raw[i]);
-    uint64_t size=0;for(auto section:r.sampler->sections)size=std::max(size,section.address-r.sampler->base+section.size);
-    if(!mod::dispatch::frameStack(frames,count,r.sampler->base,size)){++r.gameRejected;return 0;}
+    uint64_t size=0;for(auto section:r.sampler->sections)size=std::max(size,r.sampler->base.offset(section.address)+section.size);
+    if(!mod::dispatch::frameStack(frames,count,r.sampler->base,size)){
+        // The proxy already matched this stack: a mod that rejects every one of them never ticks. Said once, with the places seen.
+        if(++r.gameRejected==200&&!r.gameGate.thread())try{
+            std::string m="STALL the game-thread callback was rejected 200 times, the mod is not running: stack";
+            for(unsigned i=0,n=0;i<count&&n<8;++i)if(frames[i]>=r.sampler->base&&r.sampler->base.offset(frames[i])<size){char t[24];std::snprintf(t,sizeof t," 0x%llx",(unsigned long long)r.sampler->base.offset(frames[i]));m+=t;++n;}
+            r.note((m+"\n").c_str());}catch(...){}
+        return 0;}
 #endif
     if(!r.gameGate.accept(*context,currentThread())){++r.gameRejected;return 0;}
     std::string err;

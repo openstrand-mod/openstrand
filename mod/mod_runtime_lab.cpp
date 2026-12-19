@@ -711,7 +711,7 @@ namespace mod_runtime {
                     // Test: "upgrade 0" lists this porter's and the partner's structures with their levels;
                     // "upgrade ID" takes structure ID one level up as its menu would (materials delivered, level-up queued).
                     try{
-                        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
                         auto all=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);auto api=mod::roads::nativeLevels(*sampler);std::ostringstream o;
                         for(auto& r:all){
                             if(r.id<mod::structures::PlayerFirst)continue;
@@ -730,7 +730,7 @@ namespace mod_runtime {
                     // ID*10 + M" (10000000 + ID*10 + M for an ID of 100000 or more) repairs structure ID with 50 of material M as this porter (the menu's routines);
                     // "supply 3000000 + ID" wears it to half its durability (a lab write, to see a repair arrive).
                     try{
-                        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
                         auto table=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);std::ostringstream o;
                         auto idOf=[&](uint64_t object){for(auto& r:table)if(r.object==object)return r.id;return 0u;};
                         auto list=[&](const mod::groupsupply::Set& s){std::string x;for(auto v:s)x+=" "+std::to_string(v);return x;};

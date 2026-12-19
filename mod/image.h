@@ -113,6 +113,9 @@ public:
     constexpr Base(uint64_t at,const Map* map):at_(at),map_(map) {}
     constexpr uint64_t address() const {return at_;}             // where the image is loaded
     constexpr const Map* map() const {return map_;}
+    // How far an address is from the load address: sizes and "inside the image" checks. Not a pinned RVA: `address - base` is that,
+    // and has no answer for the image's end or for a place only this build has.
+    constexpr uint64_t offset(uint64_t address) const {return address-at_;}
     explicit constexpr operator bool() const {return at_!=0;}
     // The address of a pinned-build RVA in this image (UnmappedBit|rva when this build has no such place).
     uint64_t at(uint64_t rva) const {

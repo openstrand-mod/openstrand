@@ -8,7 +8,7 @@ namespace {
 bool pointerLike(uint64_t p){return p>=0x10000&&p<0x0000800000000000ULL&&!(p&7);}
 std::optional<uint64_t> q(const discovery::Sampler& s,uint64_t at){uint64_t v=0;if(!s.read(at,&v,8))return std::nullopt;return v;}
 template<class T> std::optional<T> get(const discovery::Sampler& s,uint64_t at){T v{};if(!s.read(at,&v,sizeof v))return std::nullopt;return v;}
-bool inImage(mod::ImageBase base,uint64_t at){return at>=base&&at-base<ImageSpan;}
+bool inImage(mod::ImageBase base,uint64_t at){return at>=base&&base.offset(at)<ImageSpan;}
 }
 uint64_t actorEntity(const discovery::Sampler& s,uint64_t actor){
     auto ref=q(s,actor+game::GameActor::EntityWeak);

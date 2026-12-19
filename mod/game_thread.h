@@ -61,14 +61,22 @@ public:
         thread_=actual;return true;
     }
 };
-// `base`: a load address (the proxy, with the stack of its Host) or the mod's image (a Base: frames - base is then the
-// pinned build's RVA, and the pinned stack applies to every build).
+// `base`: a load address (the proxy, with the stack of its Host) or the mod's image (a Base: base + frame is then that
+// frame's place in this build, and the pinned stack applies to every build). The places are compared, never the frames
+// moved back to pinned RVAs: a return address is the end of its call, where the next mapped run may start, so the way
+// back can name another pinned RVA (the Xbox build's fifth frame: 0x2637540 for 0x263753d).
+inline uint64_t loadAddress(uint64_t base) {return base;}
+inline uint64_t loadAddress(const image::Base& base) {return base.address();}
 template<class B> inline bool frameStackOf(const uint64_t* frames,size_t count,const B& base,uint64_t size,const std::array<uint64_t,5>& stack) {
     size_t index=0;
     for(size_t i=0;i<count;++i) {
-        if(frames[i]<base || frames[i]-base>=size)continue;
+        if(frames[i]<loadAddress(base) || frames[i]-loadAddress(base)>=size)continue;
 #ifndef MUTANT_DISPATCH_STACK
-        if(index>=stack.size() || frames[i]-base!=stack[index])return false;
+#ifndef MUTANT_DISPATCH_STACK_INVERSE
+        if(index>=stack.size() || frames[i]!=base+stack[index])return false;
+#else
+        if(index>=stack.size() || frames[i]-base!=stack[index])return false;   // the mutant: the frame moved back to a pinned RVA
+#endif
 #endif
         if(++index==stack.size())return true;
     }

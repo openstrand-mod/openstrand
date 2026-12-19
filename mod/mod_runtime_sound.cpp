@@ -37,7 +37,7 @@ void Runtime::tickSound(uint64_t now){
     if(config.othersVoice&&haveMe&&double(now)>=st.sentencesAt+5000.0){
         st.sentencesAt=double(now);++st.censusReads;
         uint64_t imgEnd=ss::imageEnd();
-        if(!imgEnd)for(const auto& sec:sampler->sections)imgEnd=std::max(imgEnd,sec.address+sec.size-sampler->base);
+        if(!imgEnd)for(const auto& sec:sampler->sections)imgEnd=std::max(imgEnd,sampler->base.offset(sec.address+sec.size));
         ss::Reader censusRd=st.on?rd:ss::Reader([this](uint64_t a,void* p,size_t n){return sampler&&sampler->readOnce(a,p,n);});
         st.sentences=ss::sentencesOf(censusRd,sampler->base,imgEnd,anchor.entity);
         st.localTalker=ss::talkOf(censusRd,sampler->base,anchor.entity)!=0;

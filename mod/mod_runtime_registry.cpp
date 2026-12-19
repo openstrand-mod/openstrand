@@ -2716,7 +2716,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
         uint64_t manager=0;
         if(sampler&&sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8)&&manager){
-            if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+            if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
             for(const auto& r:mod::structures::readTable(*sampler,manager,sampler->base,imageSize)){
                 ts::Row w;w.id=r.id;w.type=r.type;w.category=r.category;w.state=r.state;w.level=r.level;w.recordAt=r.at.position;w.recordRot=r.at.rotation;
                 uint8_t owner=0,flags=0;float durability=0;uint64_t entity=0;

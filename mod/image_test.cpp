@@ -123,6 +123,14 @@ int main() {
         CHECK(!dispatch::frameStack(frames,6,at,0x8000000));     // the raw load address does not move them
         frames[3]=at+dispatch::FrameStack[2];CHECK(!dispatch::frameStack(frames,6,b,0x8000000));
     }
+    {   // The real Xbox map: the stack seen on its game thread (the proxy's Host) is the pinned stack in this image, although
+        // its fifth return address, the end of one mapped run, is also where the next run starts.
+        const Base b(at,&XboxMap);
+        uint64_t frames[8]={0x7ff000001234};
+        for(size_t i=0;i<dispatch::XboxHost.frames.size();++i)frames[i+1]=at+dispatch::XboxHost.frames[i];
+        CHECK(dispatch::frameStack(frames,6,b,0x86e0000));
+        ++frames[5];CHECK(!dispatch::frameStack(frames,6,b,0x86e0000));
+    }
 
     {   // The identity of an executable read from memory (codehash.h, docs/design/xbox.md): its code sections only, so a
         // load at another address (relocated data) or data the game changed since keeps it; one code byte does not.

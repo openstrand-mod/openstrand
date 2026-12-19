@@ -47,7 +47,7 @@ namespace mod_runtime {
                         // Refuse a partially readable table: readTable's normal per-record fallback is for display only.
                         std::vector<uint8_t> raw(mod::structures::MaxRecords*mod::structures::Stride);
                         known=sampler->readStrict(manager+mod::structures::TableEnd-raw.size(),raw.data(),raw.size());
-                        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
                         if(known){auto decoded=mod::travel::structures(raw,sampler->base,imageSize);known=bool(decoded);if(decoded)positions=std::move(*decoded);}}
                     auto plan=travelDecision.take(*granted,travelState(now),gameArea,now,positions,known&&travelEntity&&travelEntity==anchorNow().entity);
                     if(plan){
@@ -1206,7 +1206,7 @@ namespace mod_runtime {
         if(!supplyTried){supplyTried=true;try{supplyApi=mod::groupsupply::nativeApi(*sampler);note("SUPPLY on: materials and repairs put into structures are shared through the server\n");}
             catch(const std::exception& e){note((std::string("SUPPLY unavailable: ")+e.what()+"\n").c_str());health.refuse("group_materials","materials and repairs of shared structures stay in each game here (the game's supply calls differ)",mod::nowMs());}}
         if(!supplyApi)return;
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
         auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);const uint64_t settle=mod::activeTimers().groupMaterialsSettleMs;
 #endif
         // After a load the save's numbers arrive over the first looks: nothing is said until the porter has settled.
@@ -1237,7 +1237,7 @@ namespace mod_runtime {
                 note("WEAR on: the durability of shared structures is kept in step through the server\n");}
             catch(const std::exception& e){note((std::string("WEAR unavailable: ")+e.what()+"\n").c_str());health.refuse("group_wear","timefall wear is not kept in step with the others here (the game's wear calls differ)",mod::nowMs());}}
         if(!wearApi)return;
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
         auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);const uint64_t settle=mod::activeTimers().groupWearSettleMs;
         const std::array<double,3> at=anchor.pose.position;const std::array<double,3>* porter=anchor.entity&&anchor.pose.available?&at:nullptr;
 #endif
@@ -1279,7 +1279,7 @@ namespace mod_runtime {
         if(!cache.available||cache.gated||inEvent)return;
         if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("LEVEL unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","structure levels others reached do not reach you here (the game's level call differs)",mod::nowMs());}}
         if(!levelApi.raise)return;
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
         auto all=mod::own_strand::readStructures(*sampler,sampler->base,imageSize);
         std::map<int64_t,const mod::own_strand::Structure*> byKey;for(auto& s:all)if(!s.online.empty()){
             if(config.groupZiplines&&s.record.type>=mod::ziplines::FirstType&&s.record.type<=mod::ziplines::LastType)continue;

@@ -667,7 +667,7 @@ namespace mod_runtime {
         if(on!=receivedOn){receivedOn=on;if(config.buildReceived)note(on?"RECEIVED on: structures this server hands the game are built at once\n":"RECEIVED off: not signed in to the server\n");}
         if(!on)return;
         if(!receivedWrite)receivedWrite=mod::received::nativeWrite();
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
         auto t0=mod::nowUs();
         for(auto& c:receivedBuilder.step(*sampler,sampler->base,imageSize,receivedWrite))note(mod::received::Builder::line(c).c_str());
         if(!receivedTimed){receivedTimed=true;std::ostringstream o;o<<"RECEIVED first scan: "<<(mod::nowUs()-t0)/1000.<<" ms\n";note(o.str().c_str());}
@@ -712,7 +712,7 @@ namespace mod_runtime {
         if(!constructServed&&!liveTried){liveTried=true;
             try{constructServed=mod::puppet::nativeConstructServed(*sampler);}catch(const std::exception& e){note((std::string("LIVEBUILD unavailable: ")+e.what()+"\n").c_str());health.refuse("build_received","other players' new structures do not appear while you play here (the game's build call differs); they appear after a reload",mod::nowMs());}}
         if(!constructServed)return;
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
         std::vector<mod::livebuild::Seen> seen;
         if(config.buildSocial&&!structureSocial&&!structureSocialTried){structureSocialTried=true;
 #ifndef MOD_FAKE_NETWORK
@@ -807,7 +807,7 @@ namespace mod_runtime {
             note("ZIPLINES on: links only read (no game to call)\n");
 #endif
         }
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
 #ifdef MOD_FAKE_NETWORK
         auto all=fakeZips.all;
 #else
@@ -1542,7 +1542,7 @@ namespace mod_runtime {
 #endif
         }
         if(!offerAsk)return;
-        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
         mod::offer_strand::Offerer::Calls calls;
         calls.scan=[this]{return mod::own_strand::readStructures(*sampler,sampler->base,imageSize,mod::offer_strand::select());};
         calls.ask=offerAsk;
