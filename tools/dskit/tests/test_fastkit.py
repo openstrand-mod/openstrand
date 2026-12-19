@@ -581,6 +581,17 @@ class FastPolling(unittest.TestCase):
             self.assertLess(time.monotonic() - started, 1.6)
             self.assertIsNone(live.wait_ui(0, lambda u: 'never' in u, .5))
 
+    def test_wait_ui_waits_for_a_log_that_is_not_there_yet(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'mod.log'   # a game that has just started: its mod opens the log some seconds later
+            live = fake_live(Path(folder))
+            live.log_path = lambda slot: log
+            live.ui = lambda slot, timeout=8: ''
+            def later():
+                time.sleep(.9); log.write_text('UI state: gameplay flags=- page=none world=1\n')
+            threading.Thread(target=later).start()
+            self.assertEqual(live.wait_ui(0, group_live.in_world, 10), 'UI state: gameplay flags=- page=none world=1')
+
     def test_in_world(self):
         self.assertTrue(group_live.in_world('UI state: busy flags=PrivateRoom+StayPrivateRoom page=unknown world=1'))
         for state in ('UI state: menu flags=TerminalOperation', 'UI state: gameplay flags=PauseMenu', 'UI state: cutscene flags=Cutscene',

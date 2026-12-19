@@ -250,8 +250,10 @@ class Live:
                     return state
                 offset = path.stat().st_size if path.exists() else offset
                 continue
-            with path.open('rb') as f:
-                f.seek(offset); chunk = f.read()
+            try:
+                with path.open('rb') as f:
+                    f.seek(offset); chunk = f.read()
+            except FileNotFoundError: continue   # the game has just started: its mod has not opened the log yet
             whole = chunk.rfind(b'\n') + 1
             offset += whole
             lines = re.findall(r'^UI state: .*$', chunk[:whole].decode('utf-8', 'replace'), re.M)
