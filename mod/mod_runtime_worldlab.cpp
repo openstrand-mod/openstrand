@@ -5,6 +5,7 @@
 #include "runtime.h"
 #include "crystals.h"
 #include "baggagegate.h"
+#include "vehicleload.h"
 #include <cstring>
 
 namespace mod_runtime {
@@ -59,14 +60,16 @@ namespace mod_runtime {
                     addHead[16]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x4d},
                     fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
                 const auto same=[this](uint64_t rva,const uint8_t* want){return mod::codepins::differs(*sampler,"mule goal",rva,want,16).empty();};
-                if(same(wl::RemoveRva,removeHead)&&same(wl::AddRva,addHead)&&same(wl::FitRva,fitHead)){
+                // The fit test runs under the cargo manager's lock, entered and left as vehicleload does for the running build
+                // (vehicleload::cargoLock: the pinned build's thunks 0x1a03f20 / 0x1943a30, the Xbox build's import slots).
+                const mod::vehicleload::CargoLockFns lock=mod::vehicleload::cargoLock(*sampler);
+                if(lock.enter&&same(wl::RemoveRva,removeHead)&&same(wl::AddRva,addHead)&&same(wl::FitRva,fitHead)){
                     const mod::ImageBase base=sampler->base;
-                    // The fit test runs under the cargo manager's lock (0x7bf49e8; enter 0x1a03f20, leave 0x1943a30), as vehicleload does.
-                    mv.fits=[base](uint64_t record,uint64_t slot){
-                        using Lock=void(*)(uint64_t);using Fits=bool(*)(uint64_t,uint64_t);
-                        reinterpret_cast<Lock>(base+0x1a03f20)(base+0x7bf49e8);
+                    mv.fits=[base,lock](uint64_t record,uint64_t slot){
+                        using Fits=bool(*)(uint64_t,uint64_t);
+                        lock.enter(base+mod::vehicleload::CargoLock);
                         const bool ok=reinterpret_cast<Fits>(base+wl::FitRva)(record,slot);
-                        reinterpret_cast<Lock>(base+0x1943a30)(base+0x7bf49e8);
+                        lock.leave(base+mod::vehicleload::CargoLock);
                         return ok;};
                     mv.remove=[base](uint64_t carrier,uint64_t record,uint8_t slotType){
                         reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+wl::RemoveRva)(carrier,record,slotType,1,0);};

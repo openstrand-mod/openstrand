@@ -1,4 +1,5 @@
 #include "vehicletackle.h"
+#include "fakexbox.h"
 #include "../common/test_support.h"
 #include <cassert>
 #include <cmath>
@@ -782,6 +783,14 @@ void testPins() {
         mem[base + p.rva] = std::move(raw);
     }
     assert(verify(s).empty());
+
+    // The Xbox app's build: every row at the map's place with that build's own bytes.
+    {
+        mod::fakexbox::Image img;
+        assert(!verify(img.sampler).empty());
+        img.put(pins());
+        assert(verify(img.sampler).empty());
+    }
 }
 }  // namespace
 

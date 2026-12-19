@@ -46,6 +46,10 @@ constexpr uint64_t WeaponAt=0x430,AmmoAt=0x431,ThrowerAt=0x358,RootAt=0xC8,Throw
 // none rip-relative): an R11_13 detour steals exactly them.
 extern const std::vector<uint8_t> Entry;
 extern const detour::Spec EjectSite;
+// The Xbox app's ejector starts `mov [rsp+0x20],rbx; push rbp; push rsi; push rdi; push r12; push r13; push r14` (14 bytes, whole
+// instructions, none rip-relative): the same R11_13 detour steals those. The site for `build` (codepins::buildName).
+extern const std::vector<uint8_t> XboxEntry;
+const detour::Spec& ejectSite(const std::string& build);
 const codepins::Table& pins();
 // The entity the ejector returned, after the original ran.
 struct EjectRead {

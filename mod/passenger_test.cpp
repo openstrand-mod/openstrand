@@ -1,4 +1,7 @@
 #include "passenger.h"
+#include "collide.h"
+#include "fakexbox.h"
+#include <memory>
 #include "gamelayout.h"
 #include <cstring>
 #include <set>
@@ -162,6 +165,22 @@ int main(){
       CHECK(!held.heldBy(10,api)&&!held.release(10,api)&&enabled==1);
       CHECK(held.acquire(10,api));
       CHECK(!held.release(11,api)&&enabled==1);
+    }
+    {   // the Xbox app's build: its own tables pass on an image laid out so; the pinned tables do not, nor its tables on the pinned layout
+        using mod::fakexbox::Image;
+        for(Part part:{Part::Mover,Part::Setters,Part::Capsule}){
+            auto img=std::make_unique<Image>();img->put(pins("xbox",part));
+            if(part==Part::Capsule){img->ripAt(mod::collide::DisableInlineAt,9,1,5,mod::collide::AddRemoveWorld);
+                img->ripAt(mod::collide::EnableInlineAt,0x1e,1,5,mod::collide::AddRemoveWorld);}
+            const auto why=mod::codepins::check(img->sampler,pins("xbox",part));
+            if(!why.empty())std::fprintf(stderr,"xbox passenger: %s\n",why.c_str());
+            CHECK(why.empty());
+            if(part!=Part::Setters){auto bad=std::make_unique<Image>();bad->put(pins("",part));CHECK(!mod::codepins::check(bad->sampler,pins("xbox",part)).empty());}
+        }
+        // no Disable or Enable of its own, no mover-direct fixed hold or let go: their callers instead
+        for(const auto& p:pins("xbox",Part::Capsule))CHECK(p.rva!=mod::collide::Disable&&p.rva!=mod::collide::Enable);
+        for(const auto& p:pins("xbox",Part::Mover))CHECK(p.rva!=FixedHold&&p.rva!=LetGo);
+        CHECK(pins("xbox",Part::Mover).size()==pins("",Part::Mover).size());
     }
     if(failures){std::fprintf(stderr,"passenger oracle: %d failures\n",failures);return 1;}
     std::puts("passenger ok");return 0;

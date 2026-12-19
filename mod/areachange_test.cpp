@@ -1,6 +1,8 @@
 // Game-free tests of the lab area change (areachange.h) in fake memory laid out as build 13300582: the session, the area
 // manager, the game state, the loading screen and the pinned code, with a fake game that takes a request and runs a load.
 #include "areachange.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -188,8 +190,44 @@ void manual(){
     {World w;Lines l;Driver d;auto s=w.sampler();auto api=w.api();w.busyValue=1;Command st;
      REQUIRE(d.command(st,s,api,true,1000,l.log())==1&&l.v.size()==1&&l.has("busy=1")&&l.has("area=200"));}
 }
+// The Xbox app's build: its own table (no RequestAreaChange; the switch and the state set its steps call) and the area change
+// event's load of the area manager (another register: any ModRM 00 reg 101 is a rip load, a ModRM with another mode is not).
+void xboxBuild(){
+    auto lay=[](mod::fakexbox::Image& img,int16_t modrm){
+        img.put(pinTable("xbox"));
+        for(const auto& g:globalLoads("xbox"))img.rip(g.at,3,7,g.global,{0x48,0x8b,modrm});
+    };
+    {auto img=std::make_unique<mod::fakexbox::Image>();lay(*img,0x1d);REQUIRE(pins(img->sampler).empty());}
+    {auto img=std::make_unique<mod::fakexbox::Image>();lay(*img,0x9d);REQUIRE(!pins(img->sampler).empty());}   // [rbp+disp32]: no global
+    {auto img=std::make_unique<mod::fakexbox::Image>();for(auto p:pinTable("")){p.builds.clear();img->put(p);}   // the pinned build's bytes
+     for(const auto& g:globalLoads(""))img->rip(g.at,3,7,g.global,{0x48,0x8b,0x05});
+     REQUIRE(!pins(img->sampler).empty());}
+    REQUIRE(pinTable("xbox").size()==5&&pinTable("").size()==4&&pinTable("epic").size()==4);
+    bool hasRequest=false;for(const auto& p:pinTable("xbox"))hasRequest=hasRequest||p.rva==RequestArea;REQUIRE(!hasRequest);
+    REQUIRE(globalLoads("xbox")[0].at==RequestCallerLoad&&globalLoads("")[0].at==RequestArea+RequestAreaLoad);
+}
+// RequestAreaChange's steps (the Xbox app's build): the gate, the switch's arguments, the state set after a granted switch.
+void steps(){
+    struct Fake {World w;unsigned busyCalls=0,switches=0,sets=0;uint8_t grant=1;bool busy=false;uint64_t mgr=0,gs=0,bits=0;int a=0,b=0;uint16_t area=0;
+        RequestOps ops(){RequestOps o;
+            o.read=[this](uint64_t at,void* p,size_t n){return w.read(at,p,n);};
+            o.busy=[this](uint64_t){++busyCalls;return busy;};
+            o.switchArea=[this](uint64_t m,uint16_t ar,int32_t x,int32_t y){++switches;mgr=m;area=ar;a=x;b=y;return grant;};
+            o.stateSet=[this](uint64_t g,uint64_t bt){++sets;gs=g;bits=bt;};
+            return o;}
+        int go(int area){return requestSteps(ops(),World::B+AreaMgrSlot,World::B+GameStateSlot,World::S,area);}};
+    {Fake f;REQUIRE(f.go(100)==1&&f.switches==1&&f.mgr==World::M&&f.area==100&&f.a==-1&&f.b==-1&&f.sets==1&&f.gs==World::G&&f.bits==GsAreaChanging);}
+    {Fake f;f.grant=0;REQUIRE(f.go(100)==0&&f.switches==1&&f.sets==0);}
+    {Fake f;f.busy=true;REQUIRE(f.go(100)==0&&f.busyCalls==1&&f.switches==0);}
+    {Fake f;REQUIRE(f.go(200)==0&&f.switches==0);}                                       // already there
+    {Fake f;f.w.put<uint8_t>(World::M+MgrValid,0);REQUIRE(f.go(100)==0&&f.switches==0);}
+    {Fake f;f.w.put<uint64_t>(World::B+AreaMgrSlot,0);REQUIRE(f.go(100)==0&&f.switches==0);}
+    {Fake f;f.w.bytes.erase(World::B+AreaMgrSlot);REQUIRE(f.go(100)==-1);}
+    {Fake f;f.w.put<uint64_t>(World::B+GameStateSlot,0);REQUIRE(f.go(100)==1&&f.sets==0);}
+    {Fake f;REQUIRE(f.go(-1)==0&&f.go(MaxArea+1)==0&&f.switches==0);}
+}
 int main(){
-    try{commands();reading();sections();gate();acceptRule();goes();manual();}
+    try{commands();reading();sections();gate();acceptRule();goes();manual();xboxBuild();steps();}
     catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
     std::cout<<"areachange tests passed\n";return 0;
 }

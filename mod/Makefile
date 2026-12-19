@@ -153,8 +153,8 @@ test: charlooks-test
 SRC += collide.cpp ridecam.cpp saveguard.cpp rideprompt.cpp
 HEADERS += collide.h ridecam.h saveguard.h rideprompt.h
 COLLIDE_SRC = collide_test.cpp collide.cpp discovery.cpp
-COLLIDE_MUTANTS = COLLIDE_FORGET COLLIDE_FAR COLLIDE_JUMP COLLIDE_LADDER COLLIDE_VEHICLE COLLIDE_FAST COLLIDE_ABOVE COLLIDE_NEAR COLLIDE_OVERLAP COLLIDE_SEPARATED COLLIDE_CAP COLLIDE_GONE COLLIDE_PLACE_FIRST COLLIDE_RETRY
-build/collide-test: $(COLLIDE_SRC) collide.h discovery.h puppet.h gamelayout.h codepins.h codepatch.h | build
+COLLIDE_MUTANTS = COLLIDE_FORGET COLLIDE_FAR COLLIDE_JUMP COLLIDE_LADDER COLLIDE_VEHICLE COLLIDE_FAST COLLIDE_ABOVE COLLIDE_NEAR COLLIDE_OVERLAP COLLIDE_SEPARATED COLLIDE_CAP COLLIDE_GONE COLLIDE_PLACE_FIRST COLLIDE_RETRY COLLIDE_XBOX_PINNED COLLIDE_XBOX_DISABLE_STAYS COLLIDE_XBOX_ENABLE_ANY_OWNER
+build/collide-test: $(COLLIDE_SRC) collide.h discovery.h puppet.h gamelayout.h codepins.h codepatch.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(COLLIDE_SRC) -o $@
 collide-test: build/collide-test
 	./build/collide-test
@@ -317,8 +317,8 @@ cutwatch-test: build/cutwatch-test
 	python3 -B mutants.py --sources "$(CUTWATCH_SRC)" --prefix build/mutant-cutwatch- $(CUTWATCH_MUTANTS)
 test: cutwatch-test
 MOVEFADE_SRC = movefade_test.cpp movefade.cpp discovery.cpp
-MOVEFADE_MUTANTS = MOVEFADE_STACK MOVEFADE_OWN MOVEFADE_LAYER MOVEFADE_GIVEUP MOVEFADE_NOIN MOVEFADE_SETTLE
-build/movefade-test: $(MOVEFADE_SRC) movefade.h codepins.h discovery.h ../common/test_support.h | build
+MOVEFADE_MUTANTS = MOVEFADE_STACK MOVEFADE_OWN MOVEFADE_LAYER MOVEFADE_GIVEUP MOVEFADE_NOIN MOVEFADE_SETTLE MOVEFADE_XBOX_STEAM_RIPS MOVEFADE_XBOX_PINNED_TABLE
+build/movefade-test: $(MOVEFADE_SRC) movefade.h codepins.h fakexbox.h discovery.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(MOVEFADE_SRC) -o $@
 .PHONY: movefade-test
 movefade-test: build/movefade-test
@@ -986,7 +986,7 @@ build/help-test: help_test.cpp help.cpp help.h discovery.cpp | build
 HANDOVER_SRC = handover_test.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp
 # Cargo loaded onto another player's vehicle (vehicleload.h), against the same server Store.
 VEHICLELOAD_SRC = vehicleload_test.cpp vehicleload.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp
-VEHICLELOAD_MUTANTS = LOAD_REACH LOAD_BLIND LOAD_RECEIVED_EARLY LOAD_RELEASE_EARLY LOAD_ACCEPT_ANY LOAD_RIDDEN_ANY LOAD_SLOT_ZERO
+VEHICLELOAD_MUTANTS = LOAD_REACH LOAD_BLIND LOAD_RECEIVED_EARLY LOAD_RELEASE_EARLY LOAD_ACCEPT_ANY LOAD_RIDDEN_ANY LOAD_SLOT_ZERO VLOAD_LOCK_THUNKS
 build/vehicleload-test: $(VEHICLELOAD_SRC) vehicleload.h handover.h ../world/handover.h ../world/json.h cargo.h carry_visual.h nametag.h | build
 	$(CXX) $(FLAGS) -pthread $(VEHICLELOAD_SRC) -o $@
 HANDOVER_MUTANTS = HANDOVER_ORDER HANDOVER_REACH HANDOVER_KEEP_VOID HANDOVER_RELEASE_EARLY HANDOVER_RECEIVED_BLIND HANDOVER_GIVE_AGAIN HANDOVER_EQUIPMENT_ANY HANDOVER_EQUIPMENT_HAND HANDOVER_GEAR_OTHER HANDOVER_GEAR_ADOPTED HANDOVER_GEAR_KIND_ZERO
@@ -1155,20 +1155,46 @@ test: serverinfo-test
 build/livebuild-test: livebuild_test.cpp livebuild.cpp livebuild.h structures.h ../world/json.h | build
 	$(CXX) $(FLAGS) livebuild_test.cpp livebuild.cpp -o $@
 # Signs other players put up, at once (groupsigns.h): the answer, the plan and the reader of the game's sign list.
-build/groupsigns-test: groupsigns_test.cpp groupsigns.cpp groupsigns.h livebuild.cpp livebuild.h structures.h ../world/json.h | build
-	$(CXX) $(FLAGS) groupsigns_test.cpp groupsigns.cpp livebuild.cpp -o $@
+GROUPSIGNS_SRC = groupsigns_test.cpp groupsigns.cpp livebuild.cpp discovery.cpp
+GROUPSIGNS_MUTANTS = GROUPSIGNS_CAP GROUPSIGNS_EXP GROUPSIGNS_FAR GROUPSIGNS_FULL_KEEPS GROUPSIGNS_LIKES_STALE GROUPSIGNS_PHRASES GROUPSIGNS_REMOVED_KEPT GROUPSIGNS_REMOVE_OWN GROUPSIGNS_RETRY_AT_ONCE GROUPSIGNS_SELF_ANY GROUPSIGNS_XBOX_AS_PINNED
+build/groupsigns-test: $(GROUPSIGNS_SRC) groupsigns.h livebuild.h structures.h codepins.h image.h ../world/json.h | build
+	$(CXX) $(FLAGS) $(GROUPSIGNS_SRC) -o $@
+groupsigns-test: build/groupsigns-test
+	./build/groupsigns-test
+	python3 -B mutants.py --sources "$(GROUPSIGNS_SRC)" --prefix build/mutant-groupsigns- $(GROUPSIGNS_MUTANTS) && echo KILLED $(words $(GROUPSIGNS_MUTANTS)) groupsigns mutants
+.PHONY: groupsigns-test
 build/zipline-levels-test: zipline_levels_test.cpp zipline_levels.cpp zipline_levels.h ziplines.cpp ziplines.h groupevents.cpp groupevents.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) zipline_levels_test.cpp zipline_levels.cpp ziplines.cpp groupevents.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
 build/ziplines-test: ziplines_test.cpp ziplines.cpp ziplines.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) ziplines_test.cpp ziplines.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
-build/serverworld-test: serverworld_test.cpp serverworld.cpp serverworld.h ../world/idtag.h ../world/json.h discovery.cpp codepatch.h codepatch_fake.h $(CODEPATCH_LIB) | build
-	$(CXX) $(FLAGS) -pthread serverworld_test.cpp serverworld.cpp discovery.cpp $(CODEPATCH_LIB) -o $@
-build/freebuild-test: freebuild_test.cpp freebuild.cpp freebuild.h | build
-	$(CXX) $(FLAGS) freebuild_test.cpp freebuild.cpp -o $@
+SERVERWORLD_SRC = serverworld_test.cpp serverworld.cpp discovery.cpp $(CODEPATCH_LIB)
+SERVERWORLD_MUTANTS = SERVERWORLD_NOCHECK SERVERWORLD_PLAIN_REL SERVERWORLD_OTHER_SERVER SERVERWORLD_XBOX_AS_PINNED
+build/serverworld-test: $(SERVERWORLD_SRC) serverworld.h ../world/idtag.h ../world/json.h codepatch.h codepatch_fake.h image.h | build
+	$(CXX) $(FLAGS) -pthread $(SERVERWORLD_SRC) -o $@
+serverworld-test: build/serverworld-test
+	./build/serverworld-test
+	python3 -B mutants.py --sources "$(SERVERWORLD_SRC)" --prefix build/mutant-serverworld- $(SERVERWORLD_MUTANTS) && echo KILLED $(words $(SERVERWORLD_MUTANTS)) server world mutants
+.PHONY: serverworld-test
+FREEBUILD_SRC = freebuild_test.cpp freebuild.cpp
+FREEBUILD_MUTANTS = FREEBUILD_NOCHECK FREEBUILD_ROLLBACK FREEBUILD_PINNED_BYTES
+build/freebuild-test: $(FREEBUILD_SRC) freebuild.h image.h | build
+	$(CXX) $(FLAGS) $(FREEBUILD_SRC) -o $@
+freebuild-test: build/freebuild-test
+	./build/freebuild-test
+	python3 -B mutants.py --sources "$(FREEBUILD_SRC)" --prefix build/mutant-freebuild- $(FREEBUILD_MUTANTS) && echo KILLED $(words $(FREEBUILD_MUTANTS)) free build mutants
+.PHONY: freebuild-test
 build/groupreplay-test: groupreplay_test.cpp groupreplay.cpp groupreplay.h | build
 	$(CXX) $(FLAGS) groupreplay_test.cpp groupreplay.cpp -o $@
 build/groupweather-test: groupweather_test.cpp groupweather.cpp groupweather.h | build
 	$(CXX) $(FLAGS) groupweather_test.cpp groupweather.cpp -o $@
+# The weather call's per-build shape (weather.h): the core's arguments and the Xbox app's pins.
+build/weather-test: weather_test.cpp weather.cpp weather.h codepins.h fakexbox.h discovery.cpp discovery.h | build
+	$(CXX) $(FLAGS) weather_test.cpp weather.cpp discovery.cpp ../core/core.cpp -o $@
+.PHONY: weather-test
+weather-test: build/weather-test
+	./build/weather-test
+	python3 -B mutants.py --sources "weather_test.cpp weather.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-weather- WEATHER_CLEAR_AS_RAIN WEATHER_XBOX_WRAPPERS && echo KILLED 2 weather mutants
+test: weather-test
 build/rescue-test: rescue_test.cpp rescue.cpp rescue.h vitals.cpp vitals.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 GROUPPINGS_SRC = grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp
@@ -1177,8 +1203,14 @@ build/grouppings-test: grouppings_test.cpp grouppings.cpp grouppings.h hudmarker
 	$(CXX) $(FLAGS) -pthread grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp -o $@
 build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
 	$(CXX) $(FLAGS) -pthread hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
-build/mapicons-test: mapicons_test.cpp mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) -pthread mapicons_test.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
+MAPICONS_SRC = mapicons_test.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp
+MAPICONS_MUTANTS = MAPICONS_MANY MAPICONS_NAME MAPICONS_NO_REACH MAPICONS_OFF MAPICONS_PLACE MAPICONS_SELF MAPICONS_SPLIT MAPICONS_STUCK MAPICONS_WAIT
+build/mapicons-test: $(MAPICONS_SRC) mapicons.h serverinfo.h playerstats.h dialog.h codepins.h image.h ../world/json.h | build
+	$(CXX) $(FLAGS) -pthread $(MAPICONS_SRC) -o $@
+mapicons-test: build/mapicons-test
+	./build/mapicons-test
+	python3 -B mutants.py --sources "$(MAPICONS_SRC)" --prefix build/mutant-mapicons- $(MAPICONS_MUTANTS) && echo KILLED $(words $(MAPICONS_MUTANTS)) mapicons mutants
+.PHONY: mapicons-test
 # Map markers shared (groupmarkers.h, config group_markers): own pins from the game's records, when they are said, the others' on the map.
 build/groupmarkers-test: groupmarkers_test.cpp groupmarkers.cpp groupmarkers.h mapicons.cpp mapicons.h marker.cpp marker.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
 	$(CXX) $(FLAGS) -pthread groupmarkers_test.cpp groupmarkers.cpp mapicons.cpp marker.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
@@ -1221,17 +1253,22 @@ robustness-test: build/double-test build/voidout-test
 	python3 -B test_game_thread_mutants.py double voidout
 .PHONY: robustness-test
 
-RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp passenger.cpp discovery.cpp
-build/rideprompt-test: $(RIDEPROMPT_SRC) rideprompt.h | build
+RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp passenger.cpp collide.cpp discovery.cpp
+build/rideprompt-test: $(RIDEPROMPT_SRC) rideprompt.h collide.h codepins.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(RIDEPROMPT_SRC) -o $@
 rideprompt-test: build/rideprompt-test
 	./build/rideprompt-test
-	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY RIDEPROMPT_BACKING RIDEPROMPT_FOLLOWER RIDEPROMPT_FOLLOWER_KIND RIDEPROMPT_FOLLOWER_ACTOR RIDEPROMPT_FOLLOWER_REACH RIDEPROMPT_HELD_GATE RIDEPROMPT_HELD_ENTITY
+	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY RIDEPROMPT_BACKING RIDEPROMPT_FOLLOWER RIDEPROMPT_FOLLOWER_KIND RIDEPROMPT_FOLLOWER_ACTOR RIDEPROMPT_FOLLOWER_REACH RIDEPROMPT_HELD_GATE RIDEPROMPT_HELD_ENTITY RIDEPROMPT_XBOX_BYTES
 .PHONY: rideprompt-test
 test: rideprompt-test
 
-build/passenger-test: passenger_test.cpp passenger.cpp passenger.h discovery.cpp | build
-	$(CXX) $(FLAGS) passenger_test.cpp passenger.cpp discovery.cpp -o $@
+PASSENGER_SRC = passenger_test.cpp passenger.cpp collide.cpp discovery.cpp
+build/passenger-test: $(PASSENGER_SRC) passenger.h collide.h codepins.h fakexbox.h | build
+	$(CXX) $(FLAGS) $(PASSENGER_SRC) -o $@
+passenger-test: build/passenger-test
+	./build/passenger-test
+	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED && echo KILLED the passenger Xbox mutant
+.PHONY: passenger-test
 
 build/place-test: carry_place_test.cpp carry_place.cpp carry_place.h carry_visual.h structures.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp -o $@
@@ -1242,8 +1279,14 @@ build/roads-test: roads_test.cpp roads.cpp roads.h discovery.cpp | build
 build/own-strand-test: own_strand_test.cpp own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) own_strand_test.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
 # Received structures built (received.h, config build_received): the decision and the scan over fake memory.
-build/received-test: received_test.cpp received.cpp received.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
-	$(CXX) $(FLAGS) received_test.cpp received.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
+RECEIVED_SRC = received_test.cpp received.cpp own_strand.cpp structures.cpp discovery.cpp
+RECEIVED_MUTANTS = RECEIVED_EARLY_OPTION RECEIVED_OPTION RECEIVED_SERVER RECEIVED_BUILT RECEIVED_PLAYER RECEIVED_SAVED RECEIVED_REMOVAL RECEIVED_ONLINE RECEIVED_ONCE RECEIVED_RECHECK RECEIVED_PLACEMENT RECEIVED_AREA RECEIVED_RANGE RECEIVED_HOLD RECEIVED_IDENTITY RECEIVED_AGAIN RECEIVED_READBACK RECEIVED_ROLLBACK RECEIVED_XBOX_PLACEMENT RECEIVED_XBOX_AS_PINNED
+build/received-test: $(RECEIVED_SRC) received.h own_strand.h structures.h image.h | build
+	$(CXX) $(FLAGS) $(RECEIVED_SRC) -o $@
+received-test: build/received-test
+	./build/received-test
+	python3 -B mutants.py --sources "$(RECEIVED_SRC)" --prefix build/mutant-received- $(RECEIVED_MUTANTS) && echo KILLED $(words $(RECEIVED_MUTANTS)) received mutants
+.PHONY: received-test
 
 # Offering the existing strand to a server (offer_strand.h, config offer_strand): which records and how, one at a time, the
 # game's code and uploader checked; and the game's body.
@@ -1299,9 +1342,9 @@ drivewire-test: build/drivewire-test
 	./build/drivewire-test
 	python3 -B mutants.py --sources "$(DRIVEWIRE_SRC)" --prefix build/mutant-drivewire- $(DRIVEWIRE_MUTANTS) && echo KILLED $(words $(DRIVEWIRE_MUTANTS)) drive payload mutants
 test: drivewire-test
-DRIVENATIVE_SRC = drivenative_test.cpp
-DRIVENATIVE_MUTANTS = DRIVE_STALE_NATIVE
-build/drivenative-test: $(DRIVENATIVE_SRC) drivenative.h drivefollow.h | build
+DRIVENATIVE_SRC = drivenative_test.cpp discovery.cpp
+DRIVENATIVE_MUTANTS = DRIVE_STALE_NATIVE DRIVE_MODEL_UNCHECKED DRIVE_XBOX_AS_PINNED DRIVE_ENGINE_STATE DRIVE_ENGINE_FLAGS DRIVE_CONTROLLER_NO_ADDREF
+build/drivenative-test: $(DRIVENATIVE_SRC) drivenative.h drivefollow.h drivepins.h codepins.h fakexbox.h image.h | build
 	$(CXX) $(FLAGS) $(DRIVENATIVE_SRC) -o $@
 .PHONY: drivenative-test
 drivenative-test: build/drivenative-test
@@ -1355,8 +1398,8 @@ corpse-test: build/corpse-test
 test: corpse-test
 # The baggage can-move gate (baggagegate.h): the rule, the pins and the detour's bytes over a fake code space.
 BAGGAGEGATE_SRC = baggagegate_test.cpp baggagegate.cpp codepatch.cpp hotload.cpp discovery.cpp
-BAGGAGEGATE_MUTANTS = BAGGAGEGATE_POST BAGGAGEGATE_OFF BAGGAGEGATE_AUTHORITY BAGGAGEGATE_BACK BAGGAGEGATE_SPLIT_POST
-build/baggagegate-test: $(BAGGAGEGATE_SRC) baggagegate.h codepatch.h codepatch_fake.h codepins.h discovery.h hotload.h | build
+BAGGAGEGATE_MUTANTS = BAGGAGEGATE_POST BAGGAGEGATE_OFF BAGGAGEGATE_AUTHORITY BAGGAGEGATE_BACK BAGGAGEGATE_SPLIT_POST BAGGAGEGATE_XBOX_STORE
+build/baggagegate-test: $(BAGGAGEGATE_SRC) baggagegate.h codepatch.h codepatch_fake.h codepins.h discovery.h hotload.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(BAGGAGEGATE_SRC) -o $@
 baggagegate-test: build/baggagegate-test
 	./build/baggagegate-test
@@ -1408,8 +1451,8 @@ test: warshell-test
 # Player throwables (throwsend.h): the native ejector's chain, the own-authoritative gate, the flight tracker, and the
 # observation detour's pin and trampoline over a fake code space, with mutants.
 THROWSEND_SRC = throwsend_test.cpp throwsend.cpp throwrules.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp
-THROWSEND_MUTANTS = THROWSEND_OFF THROWSEND_ONLINE THROWSEND_SAM THROWSEND_OWN THROWSEND_KIND THROWSEND_RANGE THROWSEND_LIVE THROWSEND_VTABLE THROWSEND_THROWER THROWSEND_FIELDS THROWSEND_LIFECYCLE THROWSEND_CAP THROWSEND_QUEUE_CAP THROWSEND_TRAMPOLINE
-build/throwsend-test: $(THROWSEND_SRC) throwsend.h codepatch.h codepatch_fake.h codepins.h detour.h discovery.h throwrules.h | build
+THROWSEND_MUTANTS = THROWSEND_OFF THROWSEND_ONLINE THROWSEND_SAM THROWSEND_OWN THROWSEND_KIND THROWSEND_RANGE THROWSEND_LIVE THROWSEND_VTABLE THROWSEND_THROWER THROWSEND_FIELDS THROWSEND_LIFECYCLE THROWSEND_CAP THROWSEND_QUEUE_CAP THROWSEND_TRAMPOLINE THROWSEND_XBOX_ENTRY
+build/throwsend-test: $(THROWSEND_SRC) throwsend.h codepatch.h codepatch_fake.h codepins.h detour.h discovery.h throwrules.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(THROWSEND_SRC) -o $@
 throwsend-test: build/throwsend-test
 	./build/throwsend-test
@@ -1494,9 +1537,9 @@ mstate-test: build/mstate-test
 	python3 -B mutants.py --sources "$(MSTATE_SRC)" --prefix build/mutant-mstate- $(MSTATE_MUTANTS) && echo KILLED $(words $(MSTATE_MUTANTS)) mstate mutants
 test: mstate-test
 # Structures in a boss trap's tar (tar.structures sink|spare): which traps spare, the circles, the hook's answer, structstate.
-TARSTRUCTS_SRC = tarstructs_test.cpp tarstructs.cpp mstate.cpp spawnreg.cpp
-TARSTRUCTS_MUTANTS = TARSTRUCTS_ANY_KIND TARSTRUCTS_DEFAULT_SINK TARSTRUCTS_OUTSIDE TARSTRUCTS_SINK_SPARED TARSTRUCTS_NO_LINGER TARSTRUCTS_TILT_ROW
-build/tarstructs-test: $(TARSTRUCTS_SRC) tarstructs.h mstate.h spawnreg.h spawnkinds.h trapopts.h assets.h discovery.h | build
+TARSTRUCTS_SRC = tarstructs_test.cpp tarstructs.cpp mstate.cpp spawnreg.cpp discovery.cpp
+TARSTRUCTS_MUTANTS = TARSTRUCTS_ANY_KIND TARSTRUCTS_DEFAULT_SINK TARSTRUCTS_OUTSIDE TARSTRUCTS_SINK_SPARED TARSTRUCTS_NO_LINGER TARSTRUCTS_TILT_ROW TARSTRUCTS_XBOX_SINK_SPARED TARSTRUCTS_XBOX_AS_PINNED
+build/tarstructs-test: $(TARSTRUCTS_SRC) tarstructs.h mstate.h spawnreg.h spawnkinds.h trapopts.h assets.h discovery.h codepins.h image.h | build
 	$(CXX) $(FLAGS) $(TARSTRUCTS_SRC) -o $@
 .PHONY: tarstructs-test
 tarstructs-test: build/tarstructs-test
@@ -1555,7 +1598,7 @@ build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 # The cargo menu's move (shelfmove.h): the classification, the policy, the pins and the post add's code; one mutant per protection.
 SHELFMOVE_SRC = shelfmove_test.cpp shelfmove.cpp discovery.cpp
 SHELFMOVE_MUTANTS = SHELFMOVE_DST SHELFMOVE_NO_STORE SHELFMOVE_UNDO SHELFMOVE_ALL SHELFMOVE_INDEX SHELFMOVE_MASK
-build/shelfmove-test: $(SHELFMOVE_SRC) shelfmove.h codepins.h codepatch.h | build
+build/shelfmove-test: $(SHELFMOVE_SRC) shelfmove.h codepins.h codepatch.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(SHELFMOVE_SRC) codepatch.cpp hotload.cpp -o $@
 shelfmove-test: build/shelfmove-test
 	./build/shelfmove-test
@@ -1563,8 +1606,8 @@ shelfmove-test: build/shelfmove-test
 .PHONY: shelfmove-test
 # The terminal's delivery chain (delivery.h): the rules, the job over a fake mission system, the pins; one mutant per protection.
 DELIVERY_SRC = delivery_test.cpp delivery.cpp orders.cpp cargo.cpp discovery.cpp
-DELIVERY_MUTANTS = DELIVERY_SLOT_BITS DELIVERY_COUNTS_THREE DELIVERY_COUNTS_IGNORED DELIVERY_OTHERS DELIVERY_ELSEWHERE DELIVERY_PARTIAL DELIVERY_HELD DELIVERY_MISSING DELIVERY_CHOOSE_ANY DELIVERY_SUCCESS_ALWAYS DELIVERY_SUCCESS_ZERO_REFUSED DELIVERY_LEAVE_FOREIGN DELIVERY_NO_LEAVE DELIVERY_DELETE_EARLY DELIVERY_NO_RESET DELIVERY_NOT_TAKEN
-build/delivery-test: $(DELIVERY_SRC) delivery.h orders.h cargo.h codepins.h | build
+DELIVERY_MUTANTS = DELIVERY_SLOT_BITS DELIVERY_COUNTS_THREE DELIVERY_COUNTS_IGNORED DELIVERY_OTHERS DELIVERY_ELSEWHERE DELIVERY_PARTIAL DELIVERY_HELD DELIVERY_MISSING DELIVERY_CHOOSE_ANY DELIVERY_SUCCESS_ALWAYS DELIVERY_SUCCESS_ZERO_REFUSED DELIVERY_LEAVE_FOREIGN DELIVERY_NO_LEAVE DELIVERY_DELETE_EARLY DELIVERY_NO_RESET DELIVERY_NOT_TAKEN DELIVERY_XBOX_PINNED_TABLE DELIVERY_LEAVE_HALF
+build/delivery-test: $(DELIVERY_SRC) delivery.h orders.h cargo.h codepins.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(DELIVERY_SRC) -o $@
 delivery-test: build/delivery-test
 	./build/delivery-test
@@ -1660,10 +1703,16 @@ storycases-config-test: build/unit
 	./build/unit
 	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS)
 test: storycases-test
-build/othervehicles-test: othervehicles_test.cpp othervehicles.cpp othervehicles.h passenger.cpp passenger.h ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
-	$(CXX) $(FLAGS) othervehicles_test.cpp othervehicles.cpp passenger.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
-build/ride-test: ride_test.cpp ride.cpp ride.h codepins.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
-	$(CXX) $(FLAGS) ride_test.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
+build/othervehicles-test: othervehicles_test.cpp othervehicles.cpp othervehicles.h passenger.cpp passenger.h collide.cpp ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
+	$(CXX) $(FLAGS) othervehicles_test.cpp othervehicles.cpp passenger.cpp collide.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
+RIDE_SRC = ride_test.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp
+RIDE_MUTANTS = RIDE_RECORD_PINNED RIDE_RECORD_FIELDS
+build/ride-test: $(RIDE_SRC) ride.h codepins.h fakexbox.h | build
+	$(CXX) $(FLAGS) $(RIDE_SRC) -o $@
+ride-test: build/ride-test
+	./build/ride-test
+	python3 -B mutants.py --sources "$(RIDE_SRC)" --prefix build/mutant-ride- $(RIDE_MUTANTS) && echo KILLED $(words $(RIDE_MUTANTS)) ride mutants
+.PHONY: ride-test
 build/gear-test: gear_test.cpp gear.cpp gear.h puppet.cpp puppet.h pose.cpp discovery.cpp localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o $@
 gear-test: build/gear-test
@@ -1729,6 +1778,7 @@ game-thread-test-2: build/structures-test build/likes-test build/own-strand-test
 	./build/handover-test
 	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS) && echo KILLED $(words $(HANDOVER_MUTANTS)) handover mutants
 	./build/ziplines-test
+	python3 -B mutants.py --sources "ziplines_test.cpp ziplines.cpp own_strand.cpp structures.cpp discovery.cpp" --prefix build/mutant-ziplines-xbox- ZIPLINES_XBOX_PINNED_CALLS && echo KILLED 1 zipline build mutant
 game-thread-test-3: build/walk-test build/signals-test build/received-test build/debugmenu-test build/roster-test build/groupreplay-test build/vehicleload-test build/structure-social-test build/zipline-levels-test
 	./build/walk-test
 	./build/signals-test
@@ -1738,7 +1788,7 @@ game-thread-test-3: build/walk-test build/signals-test build/received-test build
 	python3 -B mutants.py --sources "$(ROSTER_SRC)" --prefix build/mutant-roster- $(ROSTER_MUTANTS) && echo KILLED 19 roster mutants
 	./build/groupreplay-test
 	./build/vehicleload-test
-	python3 -B mutants.py --sources "$(VEHICLELOAD_SRC)" --prefix build/mutant-vehicleload- $(VEHICLELOAD_MUTANTS) && echo KILLED 7 vehicleload mutants
+	python3 -B mutants.py --sources "$(VEHICLELOAD_SRC)" --prefix build/mutant-vehicleload- $(VEHICLELOAD_MUTANTS) && echo KILLED $(words $(VEHICLELOAD_MUTANTS)) vehicleload mutants
 	$(MAKE) lostcargo-test
 	./build/structure-social-test
 	./build/zipline-levels-test
@@ -1809,7 +1859,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/pad-test
 	./build/ride-test
 	./build/passenger-test
-	python3 -B mutants.py --sources "passenger_test.cpp passenger.cpp discovery.cpp" --prefix build/mutant-passenger-save- PASSENGER_SAVE_OFF PASSENGER_MOVER_STALE PASSENGER_CAPSULE_STALE PASSENGER_EDGE PASSENGER_LANDED && echo KILLED the passenger save-guard, stale-mover and capsule mutants
+	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-save- PASSENGER_SAVE_OFF PASSENGER_MOVER_STALE PASSENGER_CAPSULE_STALE PASSENGER_EDGE PASSENGER_LANDED && echo KILLED the passenger save-guard, stale-mover and capsule mutants
 	./build/place-test
 	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
 	./build/others-test
@@ -1823,6 +1873,7 @@ game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/ca
 	./build/cargo-test
 	./build/stack-test
 	./build/roads-test
+	python3 -B mutants.py --sources "roads_test.cpp roads.cpp discovery.cpp" --prefix build/mutant-roads- ROAD_QUEUE_ANY_OBJECT ROAD_QUEUE_NO_COUNT ROAD_LEDGER_EMPTY ROAD_ROOM_FLOOR ROAD_HELD_OTHERS && echo KILLED 5 road mutants
 	./build/carts-test
 	for m in CARTS_SCAN_ALWAYS CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
 	./build/orders-test
@@ -1870,8 +1921,14 @@ environment-test: build/environment-test
 .PHONY: environment-test
 
 # Native structure ownership, label likes, and the native history polling interval.
-build/structure-social-test: structure_social_test.cpp structure_social.cpp structure_social.h discovery.cpp | build
-	$(CXX) $(FLAGS) structure_social_test.cpp structure_social.cpp discovery.cpp -o $@
+SOCIAL_SRC = structure_social_test.cpp structure_social.cpp discovery.cpp
+SOCIAL_MUTANTS = SOCIAL_BIND SOCIAL_CODE SOCIAL_HALF SOCIAL_ID SOCIAL_LIKES SOCIAL_OWN SOCIAL_PACE SOCIAL_REPEAT SOCIAL_STALE SOCIAL_XBOX_STATE
+build/structure-social-test: $(SOCIAL_SRC) structure_social.h codepins.h image.h | build
+	$(CXX) $(FLAGS) $(SOCIAL_SRC) -o $@
+structure-social-test: build/structure-social-test
+	./build/structure-social-test
+	python3 -B mutants.py --sources "$(SOCIAL_SRC)" --prefix build/mutant-social- $(SOCIAL_MUTANTS) && echo KILLED $(words $(SOCIAL_MUTANTS)) structure social mutants
+.PHONY: structure-social-test
 
 build/playerstats-test: playerstats_test.cpp playerstats.cpp playerstats.h serverinfo.cpp serverinfo.h dialog.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) playerstats_test.cpp playerstats.cpp serverinfo.cpp dialog.cpp discovery.cpp -o $@
@@ -2087,7 +2144,7 @@ debug-actions-test: build/commands-test build/debugmenu-test
 
 # Experimental actor-backed vehicle body promotion, game-free fake-memory sequence and protection mutants.
 VEHICLEBODY_SRC = vehiclebody_test.cpp vehiclebody.cpp discovery.cpp ../core/core.cpp
-VEHICLEBODY_MUTANTS = VBODY_CALLS VBODY_BOUNDS VBODY_GATE VBODY_READ VBODY_SIGNATURE VBODY_CLASS VBODY_MEMBER VBODY_IDENTITY VBODY_CONTEXT VBODY_STATE VBODY_DIAGNOSTICS VBODY_PLACE VBODY_RESOURCE VBODY_SCENE VBODY_CREATE VBODY_READBACK VBODY_PERIOD VBODY_OWNED VBODY_ONCE VBODY_DEADLINE
+VEHICLEBODY_MUTANTS = VBODY_PROMOTE_LIVE VBODY_PROMOTE_PINNED VBODY_CALLS VBODY_BOUNDS VBODY_GATE VBODY_READ VBODY_SIGNATURE VBODY_CLASS VBODY_MEMBER VBODY_IDENTITY VBODY_CONTEXT VBODY_STATE VBODY_DIAGNOSTICS VBODY_PLACE VBODY_RESOURCE VBODY_SCENE VBODY_CREATE VBODY_READBACK VBODY_PERIOD VBODY_OWNED VBODY_ONCE VBODY_DEADLINE
 build/vehiclebody-test: $(VEHICLEBODY_SRC) vehiclebody.h parked.h discovery.h | build
 	$(CXX) $(FLAGS) $(VEHICLEBODY_SRC) -o $@
 .PHONY: vehiclebody-test
@@ -2142,8 +2199,8 @@ test: godmode-test
 
 # Lab area change (areachange.h): the request gate, the pinned code, the loading screen's Accept and its settle rule.
 AREACHANGE_SRC = areachange_test.cpp areachange.cpp discovery.cpp ../core/core.cpp
-AREACHANGE_MUTANTS = AREACHANGE_RANGE AREACHANGE_TARGET AREACHANGE_SESSION AREACHANGE_SAME AREACHANGE_PENDING AREACHANGE_GS AREACHANGE_BUSY AREACHANGE_SETTLED AREACHANGE_ACCEPT_STATE AREACHANGE_ACCEPT_SHOWN AREACHANGE_ACCEPT_PENDING AREACHANGE_HOLD_KEEP AREACHANGE_SETTLE AREACHANGE_PINS AREACHANGE_TO AREACHANGE_LOADBUSY AREACHANGE_ONCE AREACHANGE_NOACCEPT AREACHANGE_MANUAL_HOLD AREACHANGE_ARRIVE_BITS AREACHANGE_ARRIVE_SCREEN AREACHANGE_STAND
-build/areachange-test: $(AREACHANGE_SRC) areachange.h codepins.h discovery.h | build
+AREACHANGE_MUTANTS = AREACHANGE_RANGE AREACHANGE_TARGET AREACHANGE_SESSION AREACHANGE_SAME AREACHANGE_PENDING AREACHANGE_GS AREACHANGE_BUSY AREACHANGE_SETTLED AREACHANGE_ACCEPT_STATE AREACHANGE_ACCEPT_SHOWN AREACHANGE_ACCEPT_PENDING AREACHANGE_HOLD_KEEP AREACHANGE_SETTLE AREACHANGE_PINS AREACHANGE_TO AREACHANGE_LOADBUSY AREACHANGE_ONCE AREACHANGE_NOACCEPT AREACHANGE_MANUAL_HOLD AREACHANGE_ARRIVE_BITS AREACHANGE_ARRIVE_SCREEN AREACHANGE_STAND AREACHANGE_RIP_ANY_MODRM AREACHANGE_XBOX_PINNED_TABLE AREACHANGE_STEPS_VALID AREACHANGE_STEPS_BUSY AREACHANGE_STEPS_STATE
+build/areachange-test: $(AREACHANGE_SRC) areachange.h codepins.h discovery.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(AREACHANGE_SRC) -o $@
 .PHONY: areachange-test
 areachange-test: build/areachange-test

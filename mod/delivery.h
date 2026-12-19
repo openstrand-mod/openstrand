@@ -40,6 +40,17 @@ constexpr uint32_t BagDelivered=0x80;                 // DSBaggage2 +0x204 bit 7
 // point (virtual +0xd0: one of three functions, the ones orders.cpp lists) and that point's id (virtual +0x90), as the builder asks.
 constexpr uint64_t OrderKey=0x38,OrderState=0x2c,OrderResult=0x2a,ResourceDestination=0xd0,PointIdSlot=0x90;
 constexpr uint64_t DestinationGetters[3]={0x336b250,0x3366180,0x336d2e0};
+// The completed list's own reset (LeaveDone): the game's free of its data (+0x81528) and the list zeroed (+0x81520, 16 bytes).
+// The Xbox app's build has no such function (its leave 0x34030d0 does those steps inline): leaveDoneSteps() is them, with the
+// allocator's free (null-safe in both builds). LeaveCall: the pinned leave's call of LeaveDone, the place of the inlined steps.
+constexpr uint64_t Free=0x19d5870,CompletedHead=0x81520,CompletedData=0x81528,LeaveCall=0x3403101;
+struct LeaveOps {
+    std::function<bool(uint64_t,void*,size_t)> read;
+    std::function<bool(uint64_t,const void*,size_t)> write;
+    std::function<void(uint64_t)> free;
+};
+// false when the list's data is unreadable (nothing freed or written).
+bool leaveDoneSteps(const LeaveOps&,uint64_t missionSystem);
 // ---- the cargo id: the order's key with the unit in bits 48..53 (DSBaggage2 +0x18, unit rows at mission system +0x18) ----
 constexpr unsigned SlotShift=48;
 constexpr uint64_t SlotBits=0x3full<<SlotShift,KeyMask=~SlotBits;
@@ -153,7 +164,8 @@ Choice choose(bool running,const std::vector<UnitFact>&);
 std::string verify(const discovery::Sampler&);
 // The native Game (Windows, game thread). null with `why` set when the pins differ or off Windows.
 std::unique_ptr<Game> nativeGame(discovery::Sampler&,std::string* why);
-const std::vector<codepins::Pin>& pinTable();           // the pins verify() checks (the offline uniqueness proof reads them)
+const std::vector<codepins::Pin>& pinTable();           // the pins verify() checks on the pinned build (the offline uniqueness proof reads them)
+const std::vector<codepins::Pin>& pinTable(const std::string& build);   // the pins of `build` (codepins::buildName)
 // The lab's one job (puppet.cargo "deliver ID"): started on a game thread, stepped by tick().
 class Lab {
 public:

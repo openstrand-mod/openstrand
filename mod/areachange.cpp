@@ -130,31 +130,95 @@ bool Accept::tick(uint64_t now,bool waiting){
 #endif
 }
 namespace {
-// A rip-relative `mov reg,[rip+disp32]` (48 8b 05|0d) at rva: the global it loads (a pinned-build RVA, decoded where the
-// instruction is in the running build: codepins.h target), 0 when the instruction is another.
+// A rip-relative `mov reg,[rip+disp32]` (48 8b, ModRM 00 reg 101) at rva: the global it loads (a pinned-build RVA, decoded where
+// the instruction is in the running build: codepins.h target), 0 when the instruction is another.
 uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva){
     if(!codepins::differs(s,"rip load",rva,std::vector<int16_t>{0x48,0x8b}).empty())return 0;
-    uint8_t reg=0;if(!codepins::read(s,s.base+rva+2,&reg,1)||(reg!=0x05&&reg!=0x0d))return 0;
+    uint8_t modrm=0;if(!codepins::read(s,s.base+rva+2,&modrm,1))return 0;
+#ifndef MUTANT_AREACHANGE_RIP_ANY_MODRM
+    if((modrm&0xc7)!=0x05)return 0;
+#endif
     return codepins::target(s,rva,3,7);
 }
 }
-std::string pins(const discovery::Sampler& s){
-    static const codepins::Table table={
-        {"busy predicate",BusyPredicate,{0x48,0x83,0xec,0x28,0x48,0x81,0xc1,0xa0,0x02,0x00,0x00,0xe8,-1,-1,-1,-1,0x84,0xc0,0x75,-1,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1}},
-        {"RequestAreaChange",RequestArea,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x05,-1,-1,-1,-1,0x41,0x8b,0xf1,0x41,0x8b}},
-        {"loading screen OnPressAccept",PressAccept,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,-1,-1,-1,-1,0x48,0x8b,0x98,0xc8,0x02,0x00,0x00,0x48,0x8b,0xcb,0xe8,-1,-1,-1}},
-        {"loading screen LoadBusy",LoadBusy,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1,0x83,0xb9,0x4c,0x04,0x00,0x00,0x00,0x75,-1,0xe8,-1}},
-    };
-    static const struct{const char* name;uint64_t at,global;} globals[]={
-        {"RequestAreaChange loads the area manager",RequestArea+RequestAreaLoad,AreaMgrSlot},{"OnPressAccept loads the game state",PressAccept+PressAcceptLoad,GameStateSlot},
-        {"LoadBusy loads the session",LoadBusy+LoadBusyLoad,SessionSlot},{"the UI root getter loads the UI root",UiRootGetterLoad,UiRootSlot}};
-#ifndef MUTANT_AREACHANGE_PINS
-    if(auto why=codepins::check(s,table);!why.empty())return why;
-    for(const auto& g:globals)if(ripTarget(s,g.at)!=g.global)return std::string(g.name)+" differs from the pinned build";
+const codepins::Table& pinTable(const std::string& build){
+    // Each function's start; the Xbox app's own bytes where its compile differs (its busy predicate has the save list and the
+    // manager's busy check inlined, its OnPressAccept the closing step).
+    static const codepins::Pin busy{"busy predicate",BusyPredicate,{0x48,0x83,0xec,0x28,0x48,0x81,0xc1,0xa0,0x02,0x00,0x00,0xe8,-1,-1,-1,-1,0x84,0xc0,0x75,-1,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1},
+        {{"xbox",{0x48,0x83,0xec,0x28,0x48,0x8b,0x81,0x30,0x03,0x00,0x00,0x48,0x63,0x89,0x28,0x03,0x00,0x00,0x4c,0x8d,0x04,0xc8,0x49,0x3b,0xc0,0x74,0x1c,0x0f,0x1f,0x44,0x00,0x00}}}};
+    static const codepins::Pin request{"RequestAreaChange",RequestArea,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x05,-1,-1,-1,-1,0x41,0x8b,0xf1,0x41,0x8b}};
+    static const codepins::Pin accept{"loading screen OnPressAccept",PressAccept,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,-1,-1,-1,-1,0x48,0x8b,0x98,0xc8,0x02,0x00,0x00,0x48,0x8b,0xcb,0xe8,-1,-1,-1},
+        {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0xe8,-1,-1,-1,-1,0x48,0x8b,0x98,0xc8,0x02,0x00,0x00,0x48,0x8b,0xcb,0xe8,-1,-1,-1,-1,0x84,0xc0,0x75,0x23,0x48,0x8b}}}};
+    static const codepins::Pin loadBusy{"loading screen LoadBusy",LoadBusy,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1,0x83,0xb9,0x4c,0x04,0x00,0x00,0x00,0x75,-1,0xe8,-1}};
+    static const codepins::Pin switchArea{"area switch",SwitchArea,{0x40,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x40,0x48,0x8d,0x05,-1,-1,-1,-1,0x0f,0xb7,0xea},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x40,0x0f,0xb7,0xf2}}}};
+    static const codepins::Pin stateSet{"game state bit set",StateSet,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20}}}};
+    static const codepins::Table pinned={busy,request,accept,loadBusy};
+    static const codepins::Table xbox={busy,accept,loadBusy,switchArea,stateSet};
+#ifndef MUTANT_AREACHANGE_XBOX_PINNED_TABLE
+    return build=="xbox"?xbox:pinned;
 #else
-    (void)table;(void)globals;
+    return pinned;
+#endif
+}
+const std::vector<GlobalLoad>& globalLoads(const std::string& build){
+    static const GlobalLoad accept{"OnPressAccept loads the game state",PressAccept+PressAcceptLoad,GameStateSlot},
+        loadBusy{"LoadBusy loads the session",LoadBusy+LoadBusyLoad,SessionSlot},ui{"the UI root getter loads the UI root",UiRootGetterLoad,UiRootSlot};
+    static const std::vector<GlobalLoad> pinned={{"RequestAreaChange loads the area manager",RequestArea+RequestAreaLoad,AreaMgrSlot},accept,loadBusy,ui};
+    static const std::vector<GlobalLoad> xbox={{"the area change event loads the area manager",RequestCallerLoad,AreaMgrSlot},accept,loadBusy,ui};
+    return build=="xbox"?xbox:pinned;
+}
+std::string pins(const discovery::Sampler& s){
+    const std::string build=codepins::buildName(s);
+#ifndef MUTANT_AREACHANGE_PINS
+    if(auto why=codepins::check(s,pinTable(build));!why.empty())return why;
+    for(const auto& g:globalLoads(build))if(ripTarget(s,g.at)!=g.global)return std::string(g.name)+" differs from the pinned build";
+#else
+    (void)build;
 #endif
     return {};
+}
+int requestSteps(const RequestOps& o,uint64_t mgrSlot,uint64_t gsSlot,uint64_t session,int area){
+    uint64_t mgr=0;uint16_t current=NoArea;uint8_t valid=0;
+    if(!o.read(mgrSlot,&mgr,8))return -1;
+    if(!mgr)return 0;
+    if(!o.read(mgr+MgrValid,&valid,1)||!o.read(mgr+MgrArea,&current,2))return -1;
+#ifndef MUTANT_AREACHANGE_STEPS_VALID
+    if(!valid)return 0;
+#endif
+    if(area<0||area>MaxArea||current==uint16_t(area))return 0;
+#ifndef MUTANT_AREACHANGE_STEPS_BUSY
+    if(o.busy(session))return 0;
+#endif
+    if(!o.switchArea(mgr,uint16_t(area),-1,-1))return 0;
+    uint64_t gs=0;
+#ifndef MUTANT_AREACHANGE_STEPS_STATE
+    if(o.read(gsSlot,&gs,8)&&gs)o.stateSet(gs,GsAreaChanging);
+#endif
+    return 1;
+}
+std::function<int(uint64_t,int)> nativeRequest(const discovery::Sampler& s){
+#ifdef _WIN32
+    if(codepins::buildName(s)!="xbox"){
+        auto request=reinterpret_cast<uint8_t(*)(uint64_t,int16_t,int32_t,int32_t)>(s.base+RequestArea);
+        return [request](uint64_t session,int area){return request(session,int16_t(area),-1,-1)?1:0;};
+    }
+    auto busy=reinterpret_cast<uint8_t(*)(uint64_t)>(s.base+BusyPredicate);
+    auto switchArea=reinterpret_cast<uint8_t(*)(uint64_t,uint16_t,int32_t,int32_t)>(s.base+SwitchArea);
+    auto stateSet=reinterpret_cast<void(*)(uint64_t,uint64_t)>(s.base+StateSet);
+    const uint64_t mgrSlot=s.base+AreaMgrSlot,gsSlot=s.base+GameStateSlot;
+    return [s,busy,switchArea,stateSet,mgrSlot,gsSlot](uint64_t session,int area){
+        RequestOps o;
+        o.read=[&s](uint64_t a,void* p,size_t n){return s.read(a,p,n);};
+        o.busy=[busy](uint64_t x){return busy(x)!=0;};
+        o.switchArea=[switchArea](uint64_t m,uint16_t a,int32_t x,int32_t y){return switchArea(m,a,x,y);};
+        o.stateSet=[stateSet](uint64_t g,uint64_t bits){stateSet(g,bits);};
+        return requestSteps(o,mgrSlot,gsSlot,session,area);
+    };
+#else
+    (void)s;return [](uint64_t,int){return -1;};
+#endif
 }
 std::vector<discovery::Section> imageSections(const discovery::Sampler& s){
     std::vector<discovery::Section> out;

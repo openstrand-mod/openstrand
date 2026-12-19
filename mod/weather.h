@@ -2,7 +2,9 @@
 // The game's own timed local weather influence (game_offsets.md, "Weather replication follow-up"): rain (0x2e14f60) or
 // clear (0x2e14fa0) at a place, keyed by an owner the mod holds, so the game does not save it (its writer keeps only
 // ownerless ones). groupweather.h decides where and when; forecast records, the save and story state are never written.
+#include "codepins.h"
 #include "discovery.h"
+#include <cstdint>
 #include <array>
 #include <functional>
 #include <optional>
@@ -18,5 +20,15 @@ struct Api {
 };
 // A map condition below Wet is rain (lower is wetter).
 constexpr float Wet=-0.5f;
-Api nativeApi(discovery::Sampler&);   // Windows, pinned build; throws when the image differs
+// The game's weather state W = *(image+Slot); rain and clear are wrappers of Core(W, const double* position, float radius,
+// float lifetime, float target, u8 type, void* owner, bool detach) (W's lock +0x69a8, the owned influences +0x90/+0x98).
+constexpr uint64_t Slot=0x7bf83b8,RainFn=0x2e14f60,ClearFn=0x2e14fa0,Core=0x2e15df0;
+// What rain and clear pass the core: the target condition and the influence's type.
+struct CoreArgs {float target=0;uint8_t type=0;bool ok=false;};
+CoreArgs coreArgs(Mode);
+// The pins of `build` (codepins::buildName). The Xbox app's build compiled its wrappers for their callers (its rain passes
+// detach 0, its clear detach 1 and the weather global for any W): the mod calls its core there with the wrappers' arguments
+// and detach 0 (a detached influence would be ownerless and saved).
+const codepins::Table& pinTable(const std::string& build);
+Api nativeApi(discovery::Sampler&);   // Windows; throws when the image differs
 }

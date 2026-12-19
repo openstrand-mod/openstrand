@@ -118,6 +118,12 @@ int main(){
      auto after=check(net);CHECK(after.missing.empty()&&after.ghosts.empty()&&after.links==4&&after.across==4);}
     // Not on Linux: no game to call.
     {bool threw=false;try{nativeApi(s);}catch(const std::exception&){threw=true;}CHECK(threw);}
+    // The calls that prove the link routines: the pinned build's five; the Xbox app's build has the take and the move
+    // inlined (no call of the take in its link, the take in the unlink's inlined move at the move call's place).
+    { const auto& p=linkCalls(""),&e=linkCalls("epic"),&x=linkCalls("xbox");
+      CHECK(p.size()==5&&e==p&&p[0][0]==0x2ce55fa&&p[4][1]==0x1b3e9d0);
+      CHECK(x.size()==4&&x[0][1]==0x1b54bd0&&x[3][0]==0x2ce58ec&&x[3][1]==0x191c790);
+      for(auto& c:x)CHECK(c[0]!=0x2ce55fa); }
     if(failures){std::fprintf(stderr,"ziplines: %d failures\n",failures);return 1;}
     std::puts("ziplines: reader, the game's rule, repair pace and levels pass");
     return 0;

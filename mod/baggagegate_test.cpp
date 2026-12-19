@@ -1,6 +1,8 @@
 // The baggage can-move gate (baggagegate.h): the rule, the pins over fake memory and the detour's patch through a fake code space.
 #include "baggagegate.h"
 #include "codepatch_fake.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -51,6 +53,18 @@ int main(){
         uint64_t back=0;std::memcpy(&back,t+18,8);CHECK(back==base+Check+12);
         CHECK(g.restore()&&mem==before);
         mem[base+Check+3]^=1;uint64_t e2=1;CHECK(!installOn(g,code,arena,base,1,e2,why)&&why.find("differs")!=std::string::npos&&e2==0);mem[base+Check+3]^=1; }
+    // The Xbox app's build: its own entry and reason store pass; the stolen 12 bytes are the same there; its store's rip operand
+    // is at +2 of 6 bytes (read as the pinned build's +3 of 7 it reaches elsewhere).
+    {   auto img=std::make_unique<mod::fakexbox::Image>();img->put(pins());
+        const auto x=reasonStore("xbox"),p=reasonStore("");
+        img->rip(ReasonStore,x.relOff,x.len,Reason,{0x89,0x3d});
+        CHECK(mod::codepins::check(img->sampler,pins()).empty());
+        CHECK(mod::codepins::reaches(img->sampler,"reason store",ReasonStore,x.relOff,x.len,Reason).empty());
+        CHECK(!mod::codepins::reaches(img->sampler,"reason store",ReasonStore,p.relOff,p.len,Reason).empty());
+        CHECK(p.relOff==3&&p.len==7&&reasonStore("epic").len==7);
+        for(size_t i=0;i<Entry.size();++i)CHECK(int16_t(Entry[i])==pins()[0].builds[0].bytes[i]); }
+    {   auto img=std::make_unique<mod::fakexbox::Image>();for(auto q:pins()){q.builds.clear();img->put(q);}
+        CHECK(!mod::codepins::check(img->sampler,pins()).empty()); }
     CHECK(counts().checks==0&&!installed());
     if(!failures)std::puts("baggage gate checks passed");
     return failures?1:0;

@@ -1,4 +1,7 @@
 #include "mapicons.h"
+#include "image.h"
+#include <map>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,7 +13,34 @@ using namespace mod::mapicons;
 static const char* Doc=R"({"format":1,"on":true,"players":[{"id":"7","name":"Ann","x":12.5,"y":-3,"z":4,"yaw":1,"area":200},{"id":"8","name":"Bob","x":1,"y":2,"z":3}]})";
 template<class F> bool soon(F f){for(int i=0;i<2000;++i){if(f())return true;std::this_thread::sleep_for(std::chrono::milliseconds(1));}return f();}
 static std::vector<Icon> onBoard(const Board& b){Board::Picture p;b.read(p);return std::vector<Icon>(p.icons.begin(),p.icons.begin()+p.count);}
+// The Xbox app's build, its bytes as read from its executable at the places the map gives: accepted; the pinned bytes
+// there, or a call that reaches elsewhere: refused.
+static void xbox(){
+    using namespace mod::mapicons;
+    constexpr uint64_t B=0x140000000;
+    static const mod::image::Run runs[]={{uint32_t(TextMake),0x196b410,0x10},{uint32_t(TextDrop),0x196b550,0x10},{uint32_t(TextAssign),0x196bb80,0x10},
+        {uint32_t(LabelSite),0x374efe1,0x10},{uint32_t(AddItem),0x37560b0,0x20},{uint32_t(LabelStub),0x374cf52,12},{uint32_t(Stub),0x374cb51,12},
+        {uint32_t(CallSite),0x374ebe7,0x10},{uint32_t(Gather),0x374f5c0,0x10},{uint32_t(Label),0x3757410,0x10}};
+    static const mod::image::Map xmap{"xbox","00",runs,sizeof runs/sizeof runs[0]};
+    const mod::image::Base xb(B,&xmap);
+    std::map<uint64_t,uint8_t> mem;
+    auto put=[&](uint64_t a,std::vector<uint8_t> v){for(size_t i=0;i<v.size();++i)mem[a+i]=v[i];};
+    auto image=[&]{mem.clear();
+        put(B+0x374ebe7,{0xe8,0xd4,0x09,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xcc,0x60,0x00,0x00});
+        put(B+0x374efe1,{0xe8,0x2a,0x84,0x00,0x00,0x48,0x8b,0x4d,0x10});
+        put(B+0x37560b0,{0x40,0x55,0x53,0x57,0x41,0x57,0x48,0x8d,0x6c,0x24,0x88,0x48,0x81,0xec,0x78,0x01});
+        put(B+0x196b410,{0x48,0x89,0x5c,0x24,0x08,0x48});put(B+0x196bb80,{0x48,0x89,0x5c,0x24,0x08});put(B+0x196b550,{0x48,0x8b,0x09,0xb8,0xff});};
+    mod::discovery::Sampler s{[&](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},xb};
+    s.sections.push_back({B+0x1000,0x4000000,true});
+    image();CHECK(checkCode(s).empty());
+    image();mem[B+0x374ebe8]^=0x10;CHECK(!checkCode(s).empty());           // the update's call reaches elsewhere
+    image();mem[B+0x374efe2]^=0x10;CHECK(!checkCode(s).empty());           // the label call reaches elsewhere
+    image();put(B+0x37560b0,{0x40,0x55,0x53,0x57,0x48,0x8d,0xac,0x24,0x60,0xff,0xff,0xff,0x48,0x81,0xec,0xa0});CHECK(!checkCode(s).empty());   // the pinned head
+    image();put(B+0x374ebe7,{0xe8,0x08,0x2e,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xe0,0x6f,0x00,0x00});CHECK(!checkCode(s).empty());
+    CHECK(xb+Stub==B+0x374cb51&&xb+LabelStub==B+0x374cf52);
+}
 int main(){
+    xbox();
     {   auto a=parse(Doc);CHECK(a.read&&a.on&&a.players.size()==2&&a.players[0].name=="Ann"&&a.players[0].x==12.5&&a.players[0].y==-3&&a.players[0].area==200&&a.players[1].area==0);
         for(auto bad:{"","x","[1]","{\"format\":2}"})CHECK(!parse(bad).read);
         CHECK(!parse(R"({"format":1,"on":false,"players":[]})").on);

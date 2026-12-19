@@ -111,7 +111,50 @@ static void answers(){
 #endif
     }
 }
+// The Xbox app's build: its own head and stores (request at rbp-0x60), where the map puts the pinned RVAs.
+const uint8_t XboxBuilderStart[9]={0x40,0x55,0x53,0x57,0x41,0x54,0x41,0x55,0x41};
+const uint8_t XboxStores[XboxAnswerFlagsSize]={0x44,0x88,0xad,0xc3,0x05,0x00,0x00,0xbe,0x01,0x00,0x00,0x00,0xc6,0x85,0xc5,0x05,
+    0x00,0x00,0x01,0xc6,0x85,0xcd,0x05,0x00,0x00,0x01,0x49,0x8b,0x07,0x0f,0xb6,0x88,0x10,0x01,0x00,0x00,0x88,0x8d,0xc9,0x05,
+    0x00,0x00,0x88,0x8d,0xdd,0x05,0x00,0x00};
+// The Xbox block run as the processor runs it (its five forms; anything else refused).
+static bool runXbox(const uint8_t* code,size_t n,uint8_t answer,std::map<unsigned,uint8_t>& request){
+    request={{0x623,0},{0x625,1},{0x629,0},{0x62d,0},{0x63b,1},{0x63d,1},{0x63e,0}};
+    auto disp=[&](size_t k){uint32_t d;std::memcpy(&d,code+k,4);return unsigned(d+0x60);};
+    unsigned ecx=0x100;bool rax=false;size_t i=0;
+    while(i<n){
+        if(i+7<=n&&code[i]==0x44&&code[i+1]==0x88&&code[i+2]==0xad){request[disp(i+3)]=0;i+=7;}                 // mov [rbp+d],r13b (0)
+        else if(i+5<=n&&code[i]==0xbe){i+=5;}                                                                   // mov esi,imm32
+        else if(i+7<=n&&code[i]==0xc6&&code[i+1]==0x85){request[disp(i+2)]=code[i+6];i+=7;}                    // mov byte [rbp+d],imm
+        else if(i+3<=n&&code[i]==0x49&&code[i+1]==0x8b&&code[i+2]==0x07){rax=true;i+=3;}                        // mov rax,[r15]
+        else if(i+7<=n&&code[i]==0x0f&&code[i+1]==0xb6&&code[i+2]==0x88){uint32_t d;std::memcpy(&d,code+i+3,4);if(!rax||d!=0x110)return false;ecx=answer;i+=7;}
+        else if(i+6<=n&&code[i]==0x88&&code[i+1]==0x8d){if(ecx>0xff)return false;request[disp(i+2)]=uint8_t(ecx);i+=6;}   // mov [rbp+d],cl
+        else return false;
+    }
+    return true;
+}
+static void xboxAnswers(){
+    static const mod::image::Run runs[]={{uint32_t(AnswerBuilder),0x2e170c0,0x10},{uint32_t(AnswerFlags),0x2e17baf,0x28}};
+    static const mod::image::Map xmap{"xbox","00",runs,2};
+    const mod::ImageBase xb(Base,&xmap);
+    std::map<unsigned,uint8_t> r;
+    CHECK(runXbox(XboxStores,sizeof XboxStores,0,r)&&r[0x62d]==1&&r[0x63d]==0&&!builtAtOnce(r)&&!areaDone(r));   // the game's own
+    auto image=[&](Memory& m,bool own){m.block(xb+AnswerBuilder,9);std::memcpy(m.at(xb+AnswerBuilder,9),own?XboxBuilderStart:BuilderStart,9);
+        m.block(xb+AnswerFlags,XboxAnswerFlagsSize);std::memcpy(m.at(xb+AnswerFlags,XboxAnswerFlagsSize),XboxStores,XboxAnswerFlagsSize);
+        if(!own)std::memcpy(m.at(xb+AnswerFlags,AnswerFlagsSize),Stores,AnswerFlagsSize);};
+    {Memory m;image(m,true);mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){return m.read(a,p,n);},xb};
+     std::vector<std::pair<uint64_t,uint8_t>> writes;auto code=[&](uint64_t a,uint8_t v){writes.push_back({a,v});*m.at(a,1)=v;return true;};
+     CHECK(patchAnswers(s,xb,code)==Early::Patched&&writes.size()==2);
+     if(writes.size()==2)CHECK(writes[0]==std::make_pair(xb+AnswerFlags+0x15,uint8_t(0xde))&&writes[1]==std::make_pair(xb+AnswerFlags+0x2c,uint8_t(0xc9)));
+     const uint8_t* now=m.at(xb+AnswerFlags,XboxAnswerFlagsSize);
+     CHECK(runXbox(now,XboxAnswerFlagsSize,0,r)&&r[0x62d]==0&&r[0x63d]==1&&r[0x629]==0&&r[0x625]==1&&r[0x623]==0&&builtAtOnce(r)&&areaDone(r)&&r.size()==7);
+     writes.clear();CHECK(patchAnswers(s,xb,code)==Early::Already&&writes.empty());}
+    {   // The pinned build's head and stores where the Xbox build's are expected: nothing written.
+     Memory m;image(m,false);mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){return m.read(a,p,n);},xb};
+     unsigned writes=0;auto code=[&](uint64_t a,uint8_t v){++writes;*m.at(a,1)=v;return true;};
+     CHECK(patchAnswers(s,xb,code)==Early::Differs&&!writes);}
+}
 int main(){
+    xboxAnswers();
     // Whether the mod looks at all: the option, a server in the config and the game signed in to it, all three.
     CHECK(active(true,true,true));
     CHECK(!active(false,true,true));

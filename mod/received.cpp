@@ -115,6 +115,19 @@ namespace {
 //   +0x22 88 85 cd 05 00 00      mov [rbp+0x5cd],al         request +0x63d (object +0xaa 0x10)
 // (the request is at rbp-0x70).
 const uint8_t Prologue[9]={0x40,0x55,0x53,0x41,0x54,0x41,0x55,0x41,0x57};
+// The Xbox build's (read from its code; the request at rbp-0x60):
+//   +0x00 44 88 ad c3 05 00 00   mov [rbp+0x5c3],r13b (0)   request +0x623
+//   +0x07 be 01 00 00 00         mov esi,1
+//   +0x0c c6 85 c5 05 00 00 01   mov byte [rbp+0x5c5],1     request +0x625
+//   +0x13 c6 85 cd 05 00 00 01   mov byte [rbp+0x5cd],1     request +0x62d; [rbp+0x5de] is +0x63e
+//   +0x1a 49 8b 07               mov rax,[r15]              the answer
+//   +0x1d 0f b6 88 10 01 00 00   movzx ecx,byte [rax+0x110] the answer's byte
+//   +0x24 88 8d c9 05 00 00      mov [rbp+0x5c9],cl         request +0x629
+//   +0x2a 88 8d dd 05 00 00      mov [rbp+0x5dd],cl         request +0x63d
+const uint8_t XboxPrologue[9]={0x40,0x55,0x53,0x57,0x41,0x54,0x41,0x55,0x41};
+const uint8_t XboxOriginal[XboxAnswerFlagsSize]={0x44,0x88,0xad,0xc3,0x05,0x00,0x00,0xbe,0x01,0x00,0x00,0x00,0xc6,0x85,0xc5,0x05,
+    0x00,0x00,0x01,0xc6,0x85,0xcd,0x05,0x00,0x00,0x01,0x49,0x8b,0x07,0x0f,0xb6,0x88,0x10,0x01,0x00,0x00,0x88,0x8d,0xc9,0x05,
+    0x00,0x00,0x88,0x8d,0xdd,0x05,0x00,0x00};
 const uint8_t Original[AnswerFlagsSize]={0xc6,0x85,0xb3,0x05,0x00,0x00,0x00,0xc6,0x85,0xb5,0x05,0x00,0x00,0x01,0xc6,0x85,
     0xbd,0x05,0x00,0x00,0x01,0x0f,0xb6,0x81,0x10,0x01,0x00,0x00,0x88,0x85,0xb9,0x05,0x00,0x00,0x88,0x85,0xcd,0x05,0x00,0x00};
 struct Byte{size_t at;uint8_t from,to;};
@@ -134,27 +147,42 @@ const std::vector<Byte> Changes={
     {0x17,0x81,0x85},{0x18,0x10,0xb5},{0x19,0x01,0x05},   // the answer's byte read from request +0x625 (1): +0x629 = 1 too
 #endif
 };
+const std::vector<Byte> XboxChanges={
+#ifndef MUTANT_RECEIVED_XBOX_PLACEMENT
+    {0x15,0xcd,0xde},                                // the store of 1 to +0x63e, not +0x62d (as above)
+#endif
+    {0x2c,0xdd,0xc9},                                // the answer's byte to +0x629 again, +0x63d keeps 1
+};
+// The builder's head, its stores and the changes as this build has them.
+struct Spec {const uint8_t* prologue;const uint8_t* original;size_t size;const std::vector<Byte>* changes;};
+Spec spec(const mod::ImageBase& base){
+#ifndef MUTANT_RECEIVED_XBOX_AS_PINNED
+    if(base.map()&&std::strcmp(base.map()->name,"xbox")==0)return {XboxPrologue,XboxOriginal,XboxAnswerFlagsSize,&XboxChanges};
+#endif
+    return {Prologue,Original,AnswerFlagsSize,&Changes};
+}
 }
 Early patchAnswers(const discovery::Sampler& s,mod::ImageBase base,const Builder::Write& code){
-    uint8_t prologue[sizeof Prologue]{},now[AnswerFlagsSize]{};
-    if(!s.read(base+AnswerBuilder,prologue,sizeof prologue)||!s.read(base+AnswerFlags,now,sizeof now))return Early::Differs;
-    uint8_t patched[AnswerFlagsSize];std::memcpy(patched,Original,sizeof patched);
-    for(auto& c:Changes)patched[c.at]=c.to;
+    const Spec sp=spec(base);const auto& changes=*sp.changes;
+    uint8_t prologue[sizeof Prologue]{},now[XboxAnswerFlagsSize]{};
+    if(!s.read(base+AnswerBuilder,prologue,sizeof prologue)||!s.read(base+AnswerFlags,now,sp.size))return Early::Differs;
+    uint8_t patched[XboxAnswerFlagsSize];std::memcpy(patched,sp.original,sp.size);
+    for(auto& c:changes)patched[c.at]=c.to;
 #ifndef MUTANT_RECEIVED_IDENTITY
-    if(std::memcmp(prologue,Prologue,sizeof prologue))return Early::Differs;
+    if(std::memcmp(prologue,sp.prologue,sizeof prologue))return Early::Differs;
 #ifndef MUTANT_RECEIVED_AGAIN
-    if(!std::memcmp(now,patched,sizeof now))return Early::Already;
+    if(!std::memcmp(now,patched,sp.size))return Early::Already;
 #endif
-    if(std::memcmp(now,Original,sizeof now))return Early::Differs;
+    if(std::memcmp(now,sp.original,sp.size))return Early::Differs;
 #endif
     std::vector<Byte> done;
-    for(auto& c:Changes){
+    for(auto& c:changes){
         if(!code||!code(base+AnswerFlags+c.at,c.to))break;
         done.push_back(c);}
-    uint8_t back[AnswerFlagsSize]{};
-    bool ok=done.size()==Changes.size();
+    uint8_t back[XboxAnswerFlagsSize]{};
+    bool ok=done.size()==changes.size();
 #ifndef MUTANT_RECEIVED_READBACK
-    ok=ok&&s.read(base+AnswerFlags,back,sizeof back)&&!std::memcmp(back,patched,sizeof back);
+    ok=ok&&s.read(base+AnswerFlags,back,sp.size)&&!std::memcmp(back,patched,sp.size);
 #endif
     if(ok)return Early::Patched;
 #ifndef MUTANT_RECEIVED_ROLLBACK

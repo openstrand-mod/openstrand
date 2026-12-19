@@ -1,6 +1,8 @@
 // The cargo menu's move (shelfmove.h): what a move is, who may veto it, the pins and the post add's code. Each protection has a
 // MUTANT_SHELFMOVE_* build of shelfmove.cpp that must fail it.
 #include "shelfmove.h"
+#include "fakexbox.h"
+#include <memory>
 #include <map>
 #include <set>
 #include "../common/test_support.h"
@@ -71,6 +73,12 @@ int main(){
       // the detour is not there without the game: installing refuses, nothing is hooked
       auto s=make(mem,Base);bool threw=false;try{install(s,nullptr);}catch(const std::exception&){threw=true;}CHECK(threw&&!installed()&&hookAddress()==0);
       std::string why;uint8_t guid[16]{};CHECK(!addToPost(s,0x1000,guid,&why)&&!why.empty()); }
+    // ---- the Xbox app's build: its own bytes pass, the pinned build's do not; the detour's stolen 15 bytes are the same three
+    // stores there (no rip-relative operand to move)
+    { auto img=std::make_unique<mod::fakexbox::Image>();img->put(pinTable());CHECK(verify(img->sampler).empty()); }
+    { auto img=std::make_unique<mod::fakexbox::Image>();for(auto p:pinTable()){p.builds.clear();img->put(p);}CHECK(!verify(img->sampler).empty()); }
+    { const auto& mv=pinTable()[0];CHECK(mv.rva==Move&&mv.builds.size()==1);
+      for(size_t i=0;i<15;++i)CHECK(mv.builds[0].bytes[i]==mv.bytes[i]&&mv.bytes[i]>=0); }
     if(!failures)std::puts("cargo menu move checks passed");
     return failures?1:0;
 }

@@ -48,7 +48,16 @@ private:
 // The pins and the rip checks of the fade's code. verify: "" when every byte and every call or global the fade reads is this
 // build's, else the first mismatch; the first call of a session proves them.
 const codepins::Table& pins();
+// The Xbox app's build (docs/design/xbox.md) compiled the fade otherwise: FadeOutScreen / FadeInScreen call the UI hub's getter and
+// read UIHub::FadeObject themselves (no fade object getter), jump straight to the bodies (the thunks are still there for other
+// callers), and the bodies walk the player list inline (no call of the number lookup). The same calls, arguments and members:
+// its own pins and rip checks, places through the map. pins("xbox") is that table; any other name the pinned build's.
+const codepins::Table& pins(const std::string& build);
 std::string verify(const discovery::Sampler&);
+// A rip-relative operand or a call the verify reads: the instruction at `insn` holds a 32-bit displacement at `relOff` and is `len`
+// bytes long; its target must be `want`. rips(build): the list for that build's name ("xbox"; any other the pinned build's).
+struct Rip {uint64_t insn;unsigned relOff,len;uint64_t want;const char* name;};
+const std::vector<Rip>& rips(const std::string& build);
 // The game's side for the Windows build (throws elsewhere or when verify fails). Reads go through the sampler first: the player list
 // is walked here before the fade in is called, since the game's code dereferences it unchecked.
 Ops nativeOps(const discovery::Sampler&);
@@ -56,4 +65,6 @@ Ops nativeOps(const discovery::Sampler&);
 constexpr uint64_t BindingsFadeOut=0x3015418,BindingsFadeOutName=0x3015439,BindingsFadeIn=0x3015445,BindingsFadeInName=0x3015466,
     NameFadeOut=0x3e419c0,NameFadeIn=0x3e41978,ObjectGlobalLoad=0x3012469,JumpOutThunk=0x2fff250,JumpInThunk=0x2fff0c0,FadeObjectLoad=0x3012494;
 constexpr unsigned CallAt=0x1a,JumpAt=0x3d,ListLoadAt=0x17,LookupCallAt=0x26;   // in the two bindings and the two bodies
+// Xbox only: the UI hub getter's load of UIHub::Slot (its build reads the hub there; the pinned build reads it in the fade object getter too).
+constexpr uint64_t HubGetterLoad=0x30125b9;
 }

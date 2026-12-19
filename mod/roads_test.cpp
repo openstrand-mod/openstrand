@@ -1,4 +1,5 @@
 #include "roads.h"
+#include "gamelayout.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -46,6 +47,26 @@ int main(){
       CHECK(room({3,0,0,0,0,0},{0,0,0,0,0,0},0.5f)==Set({2,U,U,U,U,U}));                        // 1.5 rounds up
       CHECK(room({980,0,2240,3360,0,0},{20,0,40,60,0,0},0.f)==Set({0,U,0,0,U,U}));
       CHECK(room({980,0,2240,3360,0,0},{20,0,40,60,0,0},0.4f,true)==Set({U,U,U,U,U,U})); }    // the paver's "no cap" byte
+    // The level-up queue the Xbox app's build has only inlined (queueSteps): the object must be in the manager's list;
+    // its id goes to the array's grown storage at [count], the count goes up, under the manager's lock.
+    { Memory m;const uint64_t mgr=0x40000000,list=0x41000000,obj=0x42000000,other=0x43000000,store=0x44000000;
+      m.put<int32_t>(mgr+mod::game::DSConstructionPointManager::ObjectCount,3);m.put<uint64_t>(mgr+mod::game::DSConstructionPointManager::Objects,list);
+      m.put<uint64_t>(list,0);m.put<uint64_t>(list+8,0x45000000);m.put<uint64_t>(list+16,obj);
+      m.put<int32_t>(obj+0x30,2042);m.put<int32_t>(other+0x30,77);
+      m.put<int32_t>(mgr+QueueArray,2);m.put<int32_t>(mgr+QueueArray+4,2);m.put<uint64_t>(mgr+QueueArray+8,store);
+      m.put<int32_t>(store,11);m.put<int32_t>(store+4,12);
+      int locks=0,depth=0,grown=-1;
+      QueueOps o;
+      o.read=[&m](uint64_t a,void* p,size_t n){return m.read(a,p,n);};
+      o.write=[&m](uint64_t a,const void* p,size_t n){for(size_t i=0;i<n;++i)m.put<uint8_t>(a+i,static_cast<const uint8_t*>(p)[i]);return true;};
+      o.lock=[&](uint64_t l,bool enter){CHECK(l==mgr+QueueLock);if(enter){++locks;++depth;}else --depth;};
+      o.grow=[&](uint64_t a,int32_t n){CHECK(a==mgr+QueueArray&&depth==1);grown=n;return store;};
+      CHECK(queueSteps(o,mgr,obj)==2042&&grown==3&&locks==1&&depth==0);
+      int32_t n=0,id=0;m.read(mgr+QueueArray,&n,4);m.read(store+8,&id,4);CHECK(n==3&&id==2042);
+      CHECK(queueSteps(o,mgr,other)==-1&&locks==1);                       // not the manager's: nothing queued, no lock
+      m.read(mgr+QueueArray,&n,4);CHECK(n==3);
+      o.grow=[](uint64_t,int32_t){return uint64_t(0);};                     // no storage: the game still counts it
+      CHECK(queueSteps(o,mgr,obj)==2042);m.read(mgr+QueueArray,&n,4);CHECK(n==4&&depth==0); }
     if(failures){std::fprintf(stderr,"road oracle: %d failures\n",failures);return 1;}
     std::puts("roads ok");return 0;
 }

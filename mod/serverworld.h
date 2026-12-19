@@ -30,6 +30,17 @@ namespace mod::serverworld {
 constexpr uint32_t Gate=0x2c35fb0,GateStub=0x2c362f0,LoadSite=0x2e11b75,Load=0x2c9bc70,LoadStub=0x2c35420;
 inline constexpr std::array<uint32_t,6> GateSites={0x2c65993,0x2c8653b,0x2c87fee,0x2c88142,0x2c8a8b1,0x2c923d1};
 constexpr uint32_t SaveSite=0x2ccef1f,Save=0x2ccec10,SaveStub=0x2c92480;   // the one call of the records' save writer
+// The Xbox app's build (docs/design/xbox.md) inlines the load wrapper 0x2c9bc70 into its caller: there the hook follows the
+// wrapper's call of the records' own load 0x2c9b780 (pinned at 0x2c9bc8f; the build calls it from the caller), which is the
+// part the wrapper's hook is for (the records, their numbers and the load pass of the gate all happen inside it). Its
+// records' load and save writer take no manager (they read [image+DSConstructionPointManager::Slot] themselves), so the save
+// hook reads the manager from there too. Its gate's first bytes are its own. The stubs' padding places come from the map.
+constexpr uint32_t LoadRecordsSite=0x2c9bc8f,LoadRecords=0x2c9b780;
+inline constexpr std::array<uint8_t,12> XboxGateHead={0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x57,0x48,0x81,0xec,0xe0};
+// Where this build's places differ from the pinned build's: the load call and its target, the gate's head, and whether the
+// records' writer gets its manager in rcx.
+struct Places {uint32_t loadSite,load;std::array<uint8_t,12> gateHead;bool managerArgument;};
+Places places(const mod::ImageBase&);
 constexpr size_t SkipAt=0xad;constexpr uint8_t SkipBit=8;   // the manager's records; the writer's skip bit
 constexpr size_t OwnerAt=0xb2,OnlineIdAt=0xb8,RecordIdAt=0x30;    // in a construction object
 constexpr uint32_t OwnIdsFrom=10000;                              // the player's own records are numbered from here

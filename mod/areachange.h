@@ -33,6 +33,11 @@ constexpr uint64_t SessionLoadPending=0x44c,UiLoadingScreen=0x2c8,LoadingShown=0
 // The functions: RequestAreaChange(session, i16 area, i32 -1, i32 -1) -> u8, the busy predicate(session) -> u8, the loading
 // screen's OnPressAccept(null), its LoadBusy(ls) -> u8.
 constexpr uint64_t RequestArea=0x26368a0,BusyPredicate=0x26303b0,PressAccept=0x3258eb0,LoadBusy=0x324ee40;
+// RequestAreaChange's own steps (the Xbox app's build compiled it into its one caller, the area-change event 0x33e5a60): the
+// busy predicate (the session's save list, then the manager's own busy check), the manager's switch(mgr, u16 area, i32,
+// i32) -> u8 and, when the switch is granted, the game state's bit set(gs, AreaChanging). The caller's load of the area
+// manager is that global's place on a build without RequestAreaChange.
+constexpr uint64_t SwitchArea=0x32c6b80,StateSet=0x2dce3d0,RequestCaller=0x33e5a60,RequestCallerLoad=0x33e5ae9;
 // DSGameState words (EDSGameStateForScript bits 0..30; EDSGameStateForScript2 above 32).
 constexpr uint64_t GsCutscene=1ull<<6,GsMovie=1ull<<18,GsLoading=1ull<<22,GsSetup=1ull<<26,GsSystemPause=1ull<<28,
     GsAreaChanging=1ull<<29,GsWaitCloseLoadingScreen=1ull<<41;
@@ -85,6 +90,27 @@ struct Api {
 // The pinned code the calls rely on (the bytes of each function's start, the area manager global its request loads, the
 // session and game state globals its callers load). "" when all match, else why not; nothing is called before this is "".
 std::string pins(const discovery::Sampler&);
+
+// The pins of `build` (codepins::buildName): the pinned build's four functions; the Xbox app's build has no RequestAreaChange
+// (pinned instead: the switch, the manager's busy check and the state set its steps call).
+const codepins::Table& pinTable(const std::string& build);
+// The rip-relative loads that name the globals (pinned-build RVA of the instruction, the global's pinned RVA): on the Xbox
+// app's build the area manager's is the request's caller's load.
+struct GlobalLoad{const char* name;uint64_t at,global;};
+const std::vector<GlobalLoad>& globalLoads(const std::string& build);
+// RequestAreaChange(session, area, -1, -1) step by step (what the pinned build's function does, for a build that has it
+// inlined): 1 the switch was granted (and the state set), 0 refused (no valid manager, already there, busy, or the switch
+// said no), -1 unreadable.
+struct RequestOps {
+    std::function<bool(uint64_t,void*,size_t)> read;
+    std::function<bool(uint64_t session)> busy;   // the busy predicate
+    std::function<uint8_t(uint64_t mgr,uint16_t area,int32_t,int32_t)> switchArea;
+    std::function<void(uint64_t gs,uint64_t bits)> stateSet;
+};
+int requestSteps(const RequestOps&,uint64_t mgrSlot,uint64_t gsSlot,uint64_t session,int area);
+// The game's own request for this build (the function on the pinned build, its steps on the Xbox app's): the calls of
+// Api::request. Pins checked first (pins()). Windows only.
+std::function<int(uint64_t session,int area)> nativeRequest(const discovery::Sampler&);
 
 // The image's sections from its PE header (so the pins can tell code from data): empty when the header is not readable.
 std::vector<discovery::Section> imageSections(const discovery::Sampler&);

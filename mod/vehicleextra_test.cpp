@@ -1,3 +1,4 @@
+#include "fakexbox.h"
 #include "vehicleextra.h"
 #include <cassert>
 #include <cmath>
@@ -101,6 +102,15 @@ void testPersistAndPins() {
         mem[base + p.rva] = std::move(raw);
     }
     assert(verify(s).empty());
+
+    // The Xbox app's build: every row at the map's place (the battery notify at its inlined copy) with that build's bytes.
+    {
+        mod::fakexbox::Image img({{BatteryNotifyRva, 0x2bfce41, 18}});
+        assert(!verify(img.sampler).empty());
+        img.put(pins());
+        assert(verify(img.sampler).empty());
+        assert(img.build(BatteryNotifyRva) == 0x2bfce41);
+    }
 }
 
 void testPersistClassification() {

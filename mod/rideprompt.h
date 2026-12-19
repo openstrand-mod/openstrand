@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include "codepins.h"
 
 namespace mod::discovery { class Sampler; }
 namespace mod::rideprompt {
@@ -11,6 +12,11 @@ constexpr uint64_t FreshMs = 150;
 // request/action fields the hooks read or write.
 constexpr uint64_t RideActionVtable=0x3d82cf8,IconProviderCall=0x279d870,RideStartCall=0x27d5a80;
 constexpr uint64_t RequestActor=0x98,RequestStart=0x24,RequestReach=0x50;
+// The icon provider's own stores the hooks rely on (the icon 5 and its crossed-out byte, the target actor and reason, the disable
+// latch) and the start's state stores: checked, never patched.
+constexpr uint64_t IconCrossedAt=0x279e693,IconTargetAt=0x279e6ec,LatchAt=0x279e9a5,StartStoresAt=0x27d5b97;
+// The hooked calls and the sites above, with the Xbox app's own bytes (docs/design/xbox.md).
+const codepins::Table& pinTable();
 // Why an offer did or did not match an actor at a time. Diagnostics only: the hooks record it, nothing decides by it.
 enum class Mismatch { None, NoOffer, InvalidActor, OtherActor, Stale };
 const char* mismatchName(Mismatch);

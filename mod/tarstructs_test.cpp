@@ -1,6 +1,9 @@
 // Structures in a boss trap's tar (tarstructs.h) without a game: which traps spare, the circles and their linger, the
 // hook's answer through the published table, the option's table entry, and the structstate lines.
 #include "tarstructs.h"
+#include "discovery.h"
+#include "image.h"
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -15,7 +18,38 @@ static to::Options opts(const std::string& words){
 static sr::Group group(uint32_t key,const std::string& kind,const std::string& o,sr::State st,double x=1145,double y=295){
     sr::Group g;g.key=key;g.p.kind=kind;g.p.at={x,y,0};g.p.options=opts(o);g.state=st;return g;}
 static float fakeTar(const double*,uint64_t){return 0.7f;}
+static float fakeSample(uint64_t,const double*){return 0.7f;}
+// The Xbox build: the tick calls the tar pool's sample itself (the tar value function inlined), so the hook is hookSample
+// on that call; install()'s checks accept the Xbox code where the map puts the pinned places, and refuse the pinned code.
+static void xbox(){
+    constexpr uint64_t B=0x140000000;
+    static const mod::image::Run runs[]={{uint32_t(Stub),0x2dbf2b3,12},{uint32_t(Site-5),0x2dbee5d,10},{uint32_t(TarSample),0x2f967d0,0x10}};
+    static const mod::image::Map xmap{"xbox","00",runs,3};
+    const mod::image::Base xb(B,&xmap);
+    testsup::RegionMemory m;
+    auto image=[&](bool own){
+        uint8_t call[10];std::memcpy(call,XboxSiteBytes.data(),10);
+        if(!own)std::memcpy(call,SiteBytes.data()+5,10);
+        m.place(xb+(Site-5),call,10);
+        m.place(xb+TarSample,XboxSampleHead.data(),XboxSampleHead.size());};
+    mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){return m.read(a,p,n);},xb};
+    image(true);
+    CHECK(xb+Site==B+0x2dbee62&&xb+TarSample==B+0x2f967d0);
+    CHECK(xboxBuild(s));
+    CHECK(checkSite(s,true).empty());                                   // e8 at 0x2dbee62 reaches 0x2f967d0: the sample
+    CHECK(!checkSite(s,false).empty());                                 // the pinned build's call is not there
+    image(false);CHECK(!checkSite(s,true).empty());                     // the pinned code where the Xbox code is expected
+    {const mod::image::Base pb(B,nullptr);mod::discovery::Sampler ps{[&](uint64_t a,void* p,size_t n){return m.read(a,p,n);},pb};
+     CHECK(!xboxBuild(ps));}
+    // The hook: the sample, 0 inside a published circle (the tick divides it by a constant and tests > 0).
+    useTarSample(fakeSample);publish({});const double near[3]{1200,300,0},far[3]{5000,5000,0};
+    CHECK(hookSample(0,near)==0.7f);
+    publish({{1145,295,600}});const uint64_t before=sparedCount();
+    CHECK(hookSample(0,near)==0.f&&sparedCount()==before+1&&hookSample(0,far)==0.7f);
+    publish({});useTarSample(nullptr);
+}
 int main(){
+    xbox();
     // The option: an enum of the catcher kinds, default spare (so a set option is only ever sink).
     {const auto* d=to::find("tar.structures");CHECK(d&&d->def&&std::string(d->def)=="spare"&&d->type==to::Type::Enum);
      to::Options o;CHECK(to::put(o,"tar.structures","spare").empty()&&o.empty());

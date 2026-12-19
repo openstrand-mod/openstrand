@@ -5,6 +5,7 @@
 // player on a buddy bot (game_offsets.md, "Riding along"): no seat, no physics, no driver change; the truck goes where
 // the partner drives it and the porter goes with it. He gets off with the same key, and is let go by himself when the
 // partner gets out, the truck goes, a game event starts or the link drops; he is then set down beside the truck.
+#include "codepins.h"
 #include "puppet.h"
 #include <cstdint>
 #include <array>
@@ -20,6 +21,17 @@ constexpr unsigned Key=0x4a;                         // J: the default passenger
 constexpr uint8_t Free=0,Held=2;
 // The game's entity teleport used to place the seated porter (build 13300582).
 constexpr uint64_t TeleportCall=0x235a010;
+// The player mover's own calls (game_offsets.md, "Riding along"): the follow hold, the hold at a fixed place, the let go.
+constexpr uint64_t FollowHold=0x26bcfa0,FixedHold=0x26bd130,LetGo=0x2696c50,NameMake=0x190aa00,NameFree=0x190ad20,SlotAdd=0x191c790;
+// The player-side setters (bools, floats, one-frame pulses).
+constexpr uint64_t SetBool=0x273f7f0,SetFloat=0x2741df0,Pulse=0x2741c80;
+// The Xbox app's build (docs/design/xbox.md) has the fixed hold and the let go only inlined into the player's own calls of them,
+// which take the mover from their first argument's +8 (the pinned build's 0x2743a70 and 0x270b360 jump to the two). There the mod
+// calls these with {0, mover}: the same arguments otherwise.
+constexpr uint64_t FixedHoldVia=0x2743a70,LetGoVia=0x270b360;
+// The checked calls for a build ("xbox"; any other name the pinned build's): the mover's, the setters', the capsule's and the place's.
+enum class Part { Mover, Setters, Capsule };
+const codepins::Table& pins(const std::string& build,Part);
 struct Look {
     bool permitted=false;          // partner connected, no game event here, this porter on foot
     bool partnerInTruck=false;     // the partner drives a truck and this game shows it

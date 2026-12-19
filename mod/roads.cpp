@@ -5,6 +5,11 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
+#include <string>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 namespace mod::roads {
 static bool sane(const Set& s){for(auto v:s)if(v<0||v>100000000)return false;return true;}
 // One of the game's open-addressing maps: entries, count, capacity (a power of two); a used slot's first dword (its
@@ -85,14 +90,72 @@ std::vector<Paver> readPavers(const discovery::Sampler& s,mod::ImageBase base){
     }
     return out;
 }
+int32_t queueSteps(const QueueOps& o,uint64_t manager,uint64_t object){
+    // 0x2c69170: the object must be one of the manager's (a used slot of its list), else nothing (-1).
+    int32_t count=0;uint64_t list=0;bool found=false;
+    if(!object||!o.read(manager+game::DSConstructionPointManager::ObjectCount,&count,4)||!o.read(manager+game::DSConstructionPointManager::Objects,&list,8)||count<0||count>65536)return -1;
+    for(int32_t i=0;i<count&&!found;++i){uint64_t at=0;if(!o.read(list+uint64_t(i)*8,&at,8))return -1;found=at&&at==object;}
+#ifndef MUTANT_ROAD_QUEUE_ANY_OBJECT
+    if(!found)return -1;
+#endif
+    int32_t id=-1,n=0;
+    o.lock(manager+QueueLock,true);
+    if(o.read(object+0x30,&id,4)&&o.read(manager+QueueArray,&n,4)&&n>=0){
+        // The array's storage for n+1 ids, the id at [n], then the count (the game counts it even without storage).
+        const uint64_t data=o.grow(manager+QueueArray,n+1);
+        if(data)o.write(data+uint64_t(n)*4,&id,4);
+#ifndef MUTANT_ROAD_QUEUE_NO_COUNT
+        ++n;o.write(manager+QueueArray,&n,4);
+#endif
+    }
+    o.lock(manager+QueueLock,false);
+    return id;
+}
+Queue nativeQueue(discovery::Sampler& s){
+#ifdef _WIN32
+    if(codepins::buildName(s)!="xbox"){
+        static const codepins::Table pins={{"road queue",QueueFn,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}}};
+        static codepins::Once checked;checked.require(s,pins,"road functions differ");
+        auto queue=reinterpret_cast<void(*)(uint64_t,uint64_t)>(s.base+QueueFn);
+        return [queue](uint64_t manager,uint64_t object){queue(manager,object);};
+    }
+    // The Xbox app's build: the caller's inlined steps (its 0x2e57ac5..0x2e57b53, at the pinned caller's call of the
+    // queue), and the array grow (the same steps, its allocator counts per thread).
+    static const codepins::Table pins={
+        {"road queue (inlined in the terminal's delivery)",QueueCaller,{0x48,0x8b,0x0d,-1,-1,-1,-1,0x49,0x8b,0xd7,0xe8,-1,-1,-1,-1},
+         {{"xbox",{0x4c,0x8b,0x35,-1,-1,-1,-1,0x49,0x8b,0x8e,0x60,0xa2,0x56,0x00,0x49,0x63,0x86,0x58,0xa2,0x56,0x00,0x48,0x8d,0x14,0xc1,
+                   0x48,0x3b,0xca,0x0f,0x84,-1,-1,-1,-1,0x48,0x8b,0x01,0x48,0x85,0xc0,0x74,0x05,0x48,0x3b,0xc6,0x74,0x0b,0x48,0x83,0xc1,
+                   0x08,0x48,0x3b,0xca,0x75,0xea,0xeb,0x54,0x49,0x8d,0x9e,0xb8,0xa5,0x56,0x00,0x48,0x8b,0xcb,0xff,0x15,-1,-1,-1,-1,0x85,
+                   0xc0,0x75,0x09,0x48,0x8b,0xcb,0xff,0x15,-1,-1,-1,-1,0x41,0x8b,0x96,0xa8,0xa2,0x56,0x00,0x49,0x8d,0x8e,0xa8,0xa2,0x56,
+                   0x00,0x8b,0x76,0x30,0xff,0xc2,0xe8,-1,-1,-1,-1,0x49,0x63,0x8e,0xa8,0xa2,0x56,0x00,0x89,0x34,0x88,0x41,0xff,0x86,0xa8,
+                   0xa2,0x56,0x00}}}},
+        {"array grow",QueueGrow,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x8b},
+         {{"xbox",{0x40,0x53,0x55,0x41,0x56,0x48,0x83,0xec,0x20,0x44,0x8b,0xf2,0x48,0x8b,0x69,0x08}}}}};
+    static codepins::Once checked;checked.require(s,pins,"road functions differ");
+    auto grow=reinterpret_cast<uint64_t(*)(uint64_t,int32_t)>(s.base+QueueGrow);
+    auto* sp=&s;
+    return [sp,grow](uint64_t manager,uint64_t object){
+        QueueOps o;
+        o.read=[sp](uint64_t a,void* p,size_t n){return sp->read(a,p,n);};
+        o.write=[](uint64_t a,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(a),p,n);return true;};
+        o.lock=[](uint64_t lock,bool enter){
+            auto* cs=reinterpret_cast<CRITICAL_SECTION*>(lock);
+            if(enter){if(!TryEnterCriticalSection(cs))EnterCriticalSection(cs);}else LeaveCriticalSection(cs);};
+        o.grow=[grow](uint64_t array,int32_t count){return grow(array,count);};
+        queueSteps(o,manager,object);
+    };
+#else
+    (void)s;throw std::runtime_error("native roads need the game");
+#endif
+}
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
+    // The Xbox app's build (another compile): the same functions with their own prologues (each read whole there).
     static const codepins::Table roadPins={
-        {"road give",0x2c321a0,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x40}},
-        {"road status",0x2c59770,{0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8b,0xec}},
-        {"road own",0x2c41540,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54}},
-        {"road queue",0x2c69170,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}}};
-    static const codepins::Table highwayPins={{"highway queue",0x3473fb0,{0x40,0x53,0x48,0x83,0xec,0x60}}};
+        {"road give",0x2c321a0,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x40},{{"xbox",{0x40,0x53,0x55,0x57,0x48,0x83,0xec,0x20,0x8b}}}},
+        {"road status",0x2c59770,{0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8b,0xec},{{"xbox",{0x4c,0x8b,0xdc,0x55,0x53,0x56,0x49,0x8d,0x6b,0xa1}}}},
+        {"road own",0x2c41540,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54},{{"xbox",{0x48,0x8b,0xc4,0x55,0x56,0x41,0x56,0x48,0x8d,0x6c}}}}};
+    static const codepins::Table highwayPins={{"highway queue",0x3473fb0,{0x40,0x53,0x48,0x83,0xec,0x60},{{"xbox",{0x40,0x53,0x55,0x57,0x41,0x56}}}}};
     static codepins::Once roadsChecked,highwayChecked;
     roadsChecked.require(s,roadPins,"road functions differ");
     highwayChecked.require(s,highwayPins,"highway queue function differs");
@@ -100,7 +163,7 @@ Api nativeApi(discovery::Sampler& s){
     auto give=reinterpret_cast<void(*)(uint64_t,uint64_t,const int32_t*,uint8_t,void*)>(s.base+0x2c321a0);
     auto status=reinterpret_cast<uint8_t(*)(uint64_t,int32_t*,int32_t*)>(s.base+0x2c59770);
     auto own=reinterpret_cast<void(*)(uint64_t,const int32_t*)>(s.base+0x2c41540);
-    auto queue=reinterpret_cast<void(*)(uint64_t,uint64_t)>(s.base+0x2c69170);
+    auto queue=nativeQueue(s);
     auto paver=[&s](uint64_t object){uint8_t type=0;return object&&s.read(object+0x34,&type,1)&&type==0x24;};
     Api api;
     api.give=[&s,give,paver](uint64_t object,const Set& mats){
@@ -137,13 +200,14 @@ Api nativeApi(discovery::Sampler& s){
 }
 Levels nativeLevels(discovery::Sampler& s){
 #ifdef _WIN32
-    static const codepins::Table levelPins={{"construction level",0x2c5d9d0,{0x40,0x55,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48}}};
+    static const codepins::Table levelPins={{"construction level",0x2c5d9d0,{0x40,0x55,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48}}}}};
     static codepins::Once levelChecked;levelChecked.require(s,levelPins,"construction level function differs");
     nativeApi(s);                                                       // checks the routines shared with the pavers
     auto total=reinterpret_cast<void(*)(uint64_t,uint32_t,int32_t*)>(s.base+0x2c5d9d0);
     auto give=reinterpret_cast<void(*)(uint64_t,uint64_t,const int32_t*,uint8_t,void*)>(s.base+0x2c321a0);
     auto own=reinterpret_cast<void(*)(uint64_t,const int32_t*)>(s.base+0x2c41540);
-    auto queue=reinterpret_cast<void(*)(uint64_t,uint64_t)>(s.base+0x2c69170);
+    auto queue=nativeQueue(s);
     auto lacking=[&s,total](uint64_t object,uint32_t level,Set& need,std::string& why){
         Set have{},net{};uint64_t first=0,config=0;uint32_t most=0;bool any=false;
         if(!object||!s.read(object,&first,8)||first<s.base||!s.read(object+0x90,&config,8)||!config||!s.read(config+0x98,&most,4)){why="unreadable";return false;}

@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <cstring>
 #include <chrono>
+#include <algorithm>
 #include <map>
+#include <vector>
 #include "../common/test_support.h"
 using namespace mod::serverworld;
 static const std::string Key="abcd1234";
@@ -28,6 +30,7 @@ static Memory game(){
     Memory m;for(uint32_t s:GateSites)call(m,s,Gate);call(m,LoadSite,Load);call(m,SaveSite,Save);
     const uint8_t head[12]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48};m.put(Base+Gate,head,12);
     uint8_t pad[12];std::memset(pad,0xcc,12);m.put(Base+GateStub,pad,12);m.put(Base+LoadStub,pad,12);m.put(Base+SaveStub,pad,12);return m;}
+static std::array<uint8_t,12> GateHead12(){return {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48};}
 static int64_t target(const Memory& m,uint32_t site){int32_t r=0;uint8_t b[4];for(int i=0;i<4;++i)b[i]=m.bytes.at(Base+site+1+i);std::memcpy(&r,b,4);return int64_t(site)+5+r;}
 int main(){
     {   // The bytes this build holds, as read from its code: every call is to the test the record has to pass.
@@ -95,6 +98,32 @@ int main(){
         auto reached=[&](uint32_t site){int32_t r=0;uint8_t b[4];for(int i=0;i<4;++i)b[i]=m.bytes.at(mb+site+1+i);std::memcpy(&r,b,4);return mb+site+5+uint64_t(int64_t(r));};
         CHECK(reached(LoadSite)==mb+LoadStub&&reached(SaveSite)==mb+SaveStub);
         for(uint32_t s:GateSites){CHECK(reached(s)==mb+GateStub);}}
+    {   // The Xbox app's build (another compile): the places the map gives it, the gate's own head, and the load call that is
+        // the records' own load (its wrapper is inlined there); the wrapper's call is not the one that is checked.
+        struct P {uint32_t pinned,build,size;};
+        std::vector<P> at={{Gate,0x2dc1bf0,0x20},{GateStub,0x2dc1fc4,12},{LoadStub,0x2ddd304,12},{SaveStub,0x2de3494,12},
+            {LoadRecordsSite,0x2f6c1f7,5},{LoadRecords,0x2ddf2f0,0x10},{SaveSite,0x2f6b4a8,5},{Save,0x2ddefe0,0x10},
+            {0x2c65993,0x2e0376f,5},{0x2c8653b,0x2de2996,5},{0x2c87fee,0x2de3d01,5},{0x2c88142,0x2de3e6f,5},{0x2c8a8b1,0x2dea884,5},{0x2c923d1,0x2de36a0,5}};
+        std::sort(at.begin(),at.end(),[](const P& a,const P& b){return a.pinned<b.pinned;});
+        static std::vector<mod::image::Run> runs;for(auto& p:at)runs.push_back({p.pinned,p.build,p.size});
+        static const mod::image::Map xmap{"xbox","00",runs.data(),runs.size()};
+        const mod::ImageBase xb(Base,&xmap);
+        auto build=[&](bool ownHead){
+            Memory m;auto callAt=[&](uint32_t site,uint32_t to){uint8_t c[5]={0xe8};const int32_t r=int32_t(int64_t(xb+to)-int64_t(xb+site)-5);std::memcpy(c+1,&r,4);m.put(xb+site,c,5);};
+            for(uint32_t g:GateSites)callAt(g,Gate);
+            callAt(LoadRecordsSite,LoadRecords);callAt(SaveSite,Save);
+            m.put(xb+Gate,ownHead?XboxGateHead.data():GateHead12().data(),12);
+            uint8_t pad[12];std::memset(pad,0xcc,12);m.put(xb+GateStub,pad,12);m.put(xb+LoadStub,pad,12);m.put(xb+SaveStub,pad,12);
+            return m;};
+        {auto m=build(true);mod::codepatch::MapMemory code(m.bytes);mod::hotload::PatchTable table;mod::codepatch::Group group("serverworld xbox",code,table);
+         CHECK(apply(xb,0x1111,0x2222,0x3333,m.reader(),group)==State::On);
+         auto reached=[&](uint32_t site){int32_t r=0;uint8_t b[4];for(int i=0;i<4;++i)b[i]=m.bytes.at(xb+site+1+i);std::memcpy(&r,b,4);return xb+site+5+uint64_t(int64_t(r));};
+         CHECK(reached(LoadRecordsSite)==xb+LoadStub&&reached(SaveSite)==xb+SaveStub);
+         for(uint32_t g:GateSites){CHECK(reached(g)==xb+GateStub);}
+         CHECK(!places(xb).managerArgument&&places(xb).load==LoadRecords&&places(mod::ImageBase(Base)).load==Load);}
+        {auto m=build(false);mod::codepatch::MapMemory code(m.bytes);mod::hotload::PatchTable table;mod::codepatch::Group group("serverworld xbox",code,table);
+         CHECK(apply(xb,1,2,3,m.reader(),group)==State::Differs&&code.writes==0);}   // the pinned build's head there: refused
+    }
     {   // The server's answer, and how soon to ask again.
         auto a=parse(R"({"format":1,"server":"abcd1234","world":"server","wait_ms":60000,"untagged":["lPUBLISHER123","x",7]})");
         CHECK(a.read&&a.server==Key&&a.world=="server"&&a.waitMs==60000&&a.untagged==std::vector<std::string>{"lPUBLISHER123"});

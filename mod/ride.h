@@ -4,6 +4,7 @@
 // vehicle unit table (no nearby vehicle needed), moved every tick through its VehicleMover's transform playback (mode 1),
 // left parked where the partner got off, replaced when he rides another kind, and removed when he leaves or the session
 // or world ends. One vehicle at a time; the pool is the mod's own, never the game's.
+#include "codepins.h"
 #include "discovery.h"
 #include "puppet.h"
 #include <functional>
@@ -43,6 +44,20 @@ private:
 };
 // Signature-checked native calls (Windows, pinned build); throws elsewhere or when the image differs.
 Api nativeApi(discovery::Sampler&);
+// The game's calls nativeApi makes, checked by their bytes (codepins.h), with the Xbox app's build's own bytes: the creator
+// (pool, descriptor word*, WorldTransform*, float), the removal (pool, entity), the mover's target (mover, WorldTransform*),
+// and the pool record constructor (record). The Xbox build inlines that constructor (its pool constructor writes each
+// record itself): there the mod writes the record by hand (writeRecord), its row is the inlined copy.
+const codepins::Table& nativePins();
+constexpr uint64_t Creator=0x2f532c0,Removal=0x2b7b9e0,MoverTarget=0x2f801b0,RecordCtor=0x2f51e90;
+// The record's vtable (slot 0: its 0x50-byte deleting destructor), the VehicleMover's vtable and its slot 0.
+constexpr uint64_t RecordVtable=0x3e22910,MoverVtable=0x3e28010,MoverRtti=0x2f6be60;
+// The pool: entities +0, sources +0x20, records +RecordsAt, RecordBytes each.
+constexpr uint64_t RecordsAt=0x40,RecordBytes=0x50;
+bool recordByHand(const std::string& build);
+// The record as the pinned 0x2f51e90 and the Xbox pool constructor write it: +0 vtable, +8 and +0xc 1000.0f, byte +0x14 0,
+// +0x30/+0x38/+0x40 0, dword +0x48 0.
+void writeRecord(uint64_t record,uint64_t vtable);
 // Game transform of the partner's vehicle from presence (adapter axes): rider position + offset, vehicle angles.
 Transform vehicleTransform(const std::array<double,3>& riderPosition,const std::array<double,3>& offset,const std::array<double,3>& angles);
 }

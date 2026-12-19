@@ -10,10 +10,8 @@ namespace {
 constexpr int PlayersMax=256;
 [[maybe_unused]] bool pointerLike(uint64_t p){return p>=0x10000&&p<0x0000800000000000ull;}
 template<class T> bool rd(const discovery::Sampler& s,uint64_t at,T& out){return at&&s.read(at,&out,sizeof out);}
-// A rip-relative operand or a call: `insn` (rva) holds a 32-bit displacement at `relOff` and is `len` bytes long; the target must be `want`.
-struct Rip {uint64_t insn;unsigned relOff,len;uint64_t want;const char* name;};
 namespace G=game::ScreenFade;
-const Rip Rips[]={
+const std::vector<Rip> Rips={
     {BindingsFadeOut,3,7,G::FadeOut,"the bindings' registration names FadeOutScreen's function"},
     {BindingsFadeOutName,3,7,NameFadeOut,"... with the name FadeOutScreen"},
     {BindingsFadeIn,3,7,G::FadeIn,"the bindings' registration names FadeInScreen's function"},
@@ -30,12 +28,36 @@ const Rip Rips[]={
     {G::InBody+ListLoadAt,3,7,game::PlayerManager::Slot,"the fade in reads the player manager"},
     {G::InBody+LookupCallAt,1,5,game::PlayerManager::NumberLookup,"the fade in calls the player-number lookup"},
 };
+// The Xbox app's build: the same registration, the getter of the UI hub called by both bindings, the bindings' jumps straight to the
+// bodies (each thunk still jumps to its body), the bodies' load of the player manager (the lookup is inlined there: its members are in
+// the bodies' own pin bytes).
+const std::vector<Rip> XboxRips={
+    {BindingsFadeOut,3,7,G::FadeOut,"the bindings' registration names FadeOutScreen's function"},
+    {BindingsFadeOutName,3,7,NameFadeOut,"... with the name FadeOutScreen"},
+    {BindingsFadeIn,3,7,G::FadeIn,"the bindings' registration names FadeInScreen's function"},
+    {BindingsFadeInName,3,7,NameFadeIn,"... with the name FadeInScreen"},
+    {G::FadeOut+CallAt,1,5,game::UIHub::Getter,"FadeOutScreen gets the UI hub by its getter"},
+    {G::FadeIn+CallAt,1,5,game::UIHub::Getter,"FadeInScreen gets the UI hub by its getter"},
+    {HubGetterLoad,3,7,game::UIHub::Slot,"the getter reads the UI hub"},
+    {G::FadeOut+JumpAt,1,5,G::OutBody,"FadeOutScreen jumps to the fade out"},
+    {JumpOutThunk,1,5,G::OutBody,"the fade out's thunk jumps to it"},
+    {G::FadeIn+JumpAt,1,5,G::InBody,"FadeInScreen jumps to the fade in"},
+    {JumpInThunk,1,5,G::InBody,"the fade in's thunk jumps to it"},
+    {G::OutBody+ListLoadAt,3,7,game::PlayerManager::Slot,"the fade out reads the player manager"},
+    {G::InBody+ListLoadAt,3,7,game::PlayerManager::Slot,"the fade in reads the player manager"},
+};
 std::string ripCheck(const discovery::Sampler& s){
     // decoded where the instruction is in the running build (codepins.h reaches): a mapped build moves the displacement
-    for(const auto& r:Rips)if(auto why=codepins::reaches(s,r.name,r.insn,r.relOff,r.len,r.want);!why.empty())return why;
+#ifndef MUTANT_MOVEFADE_XBOX_STEAM_RIPS
+    const auto& list=rips(codepins::buildName(s));
+#else
+    const auto& list=rips("");
+#endif
+    for(const auto& r:list)if(auto why=codepins::reaches(s,r.name,r.insn,r.relOff,r.len,r.want);!why.empty())return why;
     return {};
 }
 }
+const std::vector<Rip>& rips(const std::string& build){return build=="xbox"?XboxRips:Rips;}
 
 // ---- the rule
 bool Cover::start(double now,const char* why,const Ops& o,std::string& log){
@@ -106,6 +128,13 @@ std::string Cover::tick(double now,const Ops& o){
 }
 
 // ---- the game
+namespace {
+// The Xbox app's fade out and fade in start alike (as the pinned build's do): through PlayerGame::View.
+const std::vector<int16_t> XboxBody={0x40,0x53,0x55,0x41,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x8b,0xd9,0xc5,0xf8,0x29,0x74,0x24,0x20,0x45,0x0f,0xb6,0xf0,
+    0xc5,0xf8,0x28,0xf3,0x0f,0xb6,0xea,0x4c,0x8b,0x48,0x40,0x48,0x63,0x40,0x38,0x49,0x8d,0x0c,0xc1,0x4c,0x3b,0xc9,0x0f,0x84,-1,-1,-1,-1,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00,
+    0x49,0x8b,0x01,0x83,0xb8,0x88,0x00,0x00,0x00,0x00,0x74,0x18,0x49,0x83,0xc1,0x08,0x4c,0x3b,0xc9,0x75,0xeb,0xc5,0xf8,0x28,0x74,0x24,0x20,0x48,0x83,0xc4,0x30,0x41,0x5e,
+    0x5d,0x5b,0xc3,0x48,0x85,0xc0,0x0f,0x84,-1,-1,-1,-1,0x48,0x89,0x74,0x24,0x58,0x48,0x8b,0xb0,0xd0,0x00,0x00,0x00};
+}
 const codepins::Table& pins(){
     static const codepins::Table t={
         {"FadeOutScreen",G::FadeOut,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0xc5,0xf8,0x29,0x74,0x24,0x20,0x0f,0xb6,0xfa,0xc5,0xf8,0x28,0xf2,0x0f,0xb6,0xd9,0xe8,-1,-1,-1,-1,0xc5,0xf8,0x28,0xde,0x44,0x0f,0xb6,0xc7,0x0f,0xb6,0xd3,0x48,0x8b,0xc8,
@@ -123,9 +152,36 @@ const codepins::Table& pins(){
     };
     return t;
 }
+const codepins::Table& pins(const std::string& build){
+    if(build!="xbox")return pins();
+    // The bindings: the hub getter's call, then [hub+0x3e8] (UIHub::FadeObject) read inline; the same arguments (cl color, dl time,
+    // xmm2) passed on (rcx the fade object, dl, r8b, xmm3). The bodies: the player manager's list walked inline (+0x40 entries, +0x38
+    // count, an entry's Player::Number +0x88 == 0), then PlayerGame::View +0xd0. The state: +0x12 the mode as in the pinned build.
+    // The pinned table without the fade object getter (this build has none), each pin with this build's bytes.
+    static const codepins::Table t=[]{
+        const std::vector<int16_t> binding={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x30,0xc5,0xf8,0x29,0x74,0x24,0x20,0x0f,0xb6,0xda,0xc5,0xf8,0x28,0xf2,
+            0x0f,0xb6,0xf9,0xe8,-1,-1,-1,-1,0xc5,0xf8,0x28,0xde,0x44,0x0f,0xb6,0xc3,0x40,0x0f,0xb6,0xd7,0x48,0x8b,0x88,0xe8,0x03,0x00,0x00,0x48,0x8b,0x5c,0x24,0x40,
+            0xc5,0xf8,0x28,0x74,0x24,0x20,0x48,0x83,0xc4,0x30,0x5f,0xe9};
+        const std::vector<int16_t> state={0x40,0x53,0x48,0x83,0xec,0x20,0x0f,0xb6,0x41,0x12,0x48,0x8b,0xd9,0x3c,0x01,0x75,0x25,0xe8,-1,-1,-1,-1,0x84,0xc0,0x74,0x08};
+        codepins::Table x;
+        for(auto p:pins()){
+            if(p.rva==G::ObjectGetter||p.rva==FadeObjectLoad)continue;
+            if(p.rva==G::FadeOut||p.rva==G::FadeIn)p.builds={{"xbox",binding}};
+            else if(p.rva==G::State)p.builds={{"xbox",state}};
+            else if(p.rva==G::OutBody||p.rva==G::InBody)p.builds={{"xbox",XboxBody}};
+            x.push_back(p);
+        }
+        return x;}();
+    return t;
+}
 std::string verify(const discovery::Sampler& s){
-    static codepins::Once once;
+    static codepins::Once once,xbox;
+    const std::string build=codepins::buildName(s);
+#ifndef MUTANT_MOVEFADE_XBOX_PINNED_TABLE
+    if(auto why=(build=="xbox"?xbox:once).verify(s,pins(build));!why.empty())return why;
+#else
     if(auto why=once.verify(s,pins());!why.empty())return why;
+#endif
     return ripCheck(s);
 }
 Ops nativeOps(const discovery::Sampler& s){

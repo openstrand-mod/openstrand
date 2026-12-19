@@ -101,9 +101,30 @@ void Link::run(){
         auto seen=extra_.size();wake_.wait_for(g,std::chrono::milliseconds(wait),[&]{return stop_||extra_.size()!=seen;});
     }
 }
+// The game's code install() changes and calls, each build's bytes (the Xbox app's build: another compile,
+// docs/design/xbox.md; its calls' displacements differ, so there the calls are checked by where they reach).
+const codepins::Table& pins(){
+    static const codepins::Table t={
+        {"map update",CallSite,{0xe8,0x08,0x2e,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xe0,0x6f,0x00,0x00},
+         {{"xbox",{0xe8,-1,-1,-1,-1,0x48,0x8b,0xcb,0xe8,-1,-1,-1,-1}}}},
+        {"map icon list",AddItem,{0x40,0x55,0x53,0x57,0x48,0x8d,0xac,0x24,0x60,0xff,0xff,0xff,0x48,0x81,0xec,0xa0},
+         {{"xbox",{0x40,0x55,0x53,0x57,0x41,0x57,0x48,0x8d,0x6c,0x24,0x88,0x48,0x81,0xec,0x78,0x01}}}},
+        {"map label",LabelSite,{0xe8,0xe5,0x99,0x02,0x00,0x48,0x8b,0x4d,0x10},{{"xbox",{0xe8,-1,-1,-1,-1,0x48,0x8b,0x4d,0x10}}}},
+        {"string make",TextMake,{0x40,0x53,0x48,0x83,0xec,0x20},{{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48}}}},
+        {"string assign",TextAssign,{0x48,0x89,0x5c,0x24,0x08}},
+        {"string drop",TextDrop,{0x48,0x8b,0x09,0xb8,0xff}}};
+    return t;
+}
+std::string checkCode(const discovery::Sampler& s){
+    if(auto why=codepins::check(s,pins());!why.empty())return "map code differs: "+why;
+#ifndef MUTANT_MAPICONS_NO_REACH
+    if(auto why=codepins::reaches(s,"map update",CallSite,1,5,Gather);!why.empty())return why;
+    if(auto why=codepins::reaches(s,"map label",LabelSite,1,5,Label);!why.empty())return why;
+#endif
+    return {};
+}
 #ifdef _WIN32
 namespace {
-constexpr uint64_t CallSite=0x31bac63,Gather=0x31bda70,AddItem=0x31a8780,Stub=0x31ba24b,LabelSite=0x319c5e6,Label=0x31c5fd0,LabelStub=0x31b9cfb;
 using GatherFn=void(*)(void*,float);using AddFn=bool(*)(void*,void*);using Text=uint64_t;using LabelFn=void(*)(void*,Text*,Text*,uint8_t);
 LabelFn labelOriginal=nullptr;void(*textMake)(Text*,const char16_t*)=nullptr;void(*textAssign)(Text*,const Text*)=nullptr;void(*textDrop)(Text*)=nullptr;
 std::atomic<const Board*> board{nullptr},extraBoard{nullptr};std::atomic<uint8_t> kind{DefaultKind},extraKind{0};std::atomic<bool> hooked{false};GatherFn original=nullptr;AddFn addItem=nullptr;
@@ -134,17 +155,11 @@ void label(void* item,Text* title,Text* detail,uint8_t flag){
 codepatch::Group patches("mapicons");
 }
 void install(discovery::Sampler& s,const Board& b){
-    static const uint8_t site[13]={0xe8,0x08,0x2e,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xe0,0x6f,0x00,0x00};uint8_t pad[12]{};
-    static const uint8_t addHead[16]={0x40,0x55,0x53,0x57,0x48,0x8d,0xac,0x24,0x60,0xff,0xff,0xff,0x48,0x81,0xec,0xa0};
-    if(!mod::codepins::differs(s,"map update",CallSite,site,13).empty())throw std::runtime_error("map update differs");
-    if(!mod::codepins::differs(s,"map icon list",AddItem,addHead,16).empty())throw std::runtime_error("map icon list differs");
-    if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("map padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("map padding in use");
-    static const uint8_t labelCall[9]={0xe8,0xe5,0x99,0x02,0x00,0x48,0x8b,0x4d,0x10};uint8_t labelPad[12]{};
-    if(!mod::codepins::differs(s,"map label",LabelSite,labelCall,9).empty())throw std::runtime_error("map label differs");
-    if(!s.read(s.base+LabelStub,labelPad,12))throw std::runtime_error("map padding unreadable");for(auto c:labelPad)if(c!=0xcc)throw std::runtime_error("map padding in use");
-    static const uint8_t makeHead[6]={0x40,0x53,0x48,0x83,0xec,0x20},assignHead[5]={0x48,0x89,0x5c,0x24,0x08},dropHead[5]={0x48,0x8b,0x09,0xb8,0xff};
-    if(!mod::codepins::differs(s,"string make",0x191ca20,makeHead,6).empty()||!mod::codepins::differs(s,"string assign",0x191caf0,assignHead,5).empty()||!mod::codepins::differs(s,"string drop",0x191cad0,dropHead,5).empty())throw std::runtime_error("game strings differ");
-    labelOriginal=reinterpret_cast<LabelFn>(s.base+Label);textMake=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+0x191ca20);textAssign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+0x191caf0);textDrop=reinterpret_cast<void(*)(Text*)>(s.base+0x191cad0);
+    if(auto why=checkCode(s);!why.empty())throw std::runtime_error(why);
+    uint8_t pad[12]{},labelPad[12]{};
+    if(!s.read(s.base+Stub,pad,12)||!s.read(s.base+LabelStub,labelPad,12))throw std::runtime_error("map padding unreadable");
+    for(int i=0;i<12;++i)if(pad[i]!=0xcc||labelPad[i]!=0xcc)throw std::runtime_error("map padding in use");
+    labelOriginal=reinterpret_cast<LabelFn>(s.base+Label);textMake=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+TextMake);textAssign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+TextAssign);textDrop=reinterpret_cast<void(*)(Text*)>(s.base+TextDrop);
     original=reinterpret_cast<GatherFn>(s.base+Gather);addItem=reinterpret_cast<AddFn>(s.base+AddItem);board.store(&b,std::memory_order_release);
     // Each padding becomes `mov rax, hook; jmp rax`, then the call's four displacement bytes (one store) point at it.
     using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;

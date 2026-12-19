@@ -2,6 +2,8 @@
 // jump, ladder, the porter above, the nearest few) and the driver that carries them out through the game's calls, against a
 // fake game that records every call in order.
 #include "collide.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cstdio>
 #include <set>
 #include "../common/test_support.h"
@@ -152,6 +154,37 @@ int main(){
         Game h;auto b=h.api();Capsules d;h.live={0x1001};d.tick(sam(),{body(1,2,0)},positions(at),b,1000,{});
         h.failPlace=true;d.tick(sam(),{body(1,2,0)},positions(at),b,1100,{});
         CHECK(d.failed(1)&&d.inWorld()==0);
+    }
+    // ---- the Xbox app's build ----
+    {   // its own table and Humanoid::Init's calls as that build makes them pass on an image laid out so; the pinned table there does not
+        auto laid=[](bool steamCalls){
+            auto img=std::make_unique<mod::fakexbox::Image>();
+            img->put(pins("xbox"));
+            if(!steamCalls){
+                img->ripAt(HumanoidInit,0,1,5,NewGuid);img->ripAt(HumanoidInit,0xd,3,7,RttiNone);img->ripAt(HumanoidInit,0x14,3,7,CapsuleRtti);
+                img->ripAt(HumanoidInit,0x1b,1,5,CreateComponent);img->ripAt(HumanoidInit,0x29,1,5,AddComponent);
+            }else img->ripAt(HumanoidInit,0x29,1,5,AddComponentThunk);
+            img->ripAt(HumanoidConfigureCall,0,1,5,Configure);
+            img->ripAt(DisableInlineAt,9,1,5,AddRemoveWorld);img->ripAt(EnableInlineAt,0x1e,1,5,AddRemoveWorld);
+            img->pointer(ListenerVtable+8,ListenerFilterThunk);
+            return verify(img->sampler);};
+        auto w=laid(false);if(!w.empty())std::fprintf(stderr,"xbox: %s\n",w.c_str());CHECK(w.empty());
+        CHECK(!laid(true).empty());
+        const auto& x=pins("xbox");
+        for(const auto& p:x)CHECK(p.rva!=AddComponentThunk&&p.rva!=Disable&&p.rva!=Enable&&p.rva!=SetVelocity);
+        CHECK(x.size()==pins("").size()-4+3);
+    }
+    {   // the inlined Disable and Enable: the counter, the owner's in-world flag, AddRemoveWorld's argument
+        std::map<uint64_t,int64_t> mem;std::vector<std::pair<uint64_t,bool>> adds;
+        Inline m;m.get=[&](uint64_t a){return int32_t(mem[a]);};m.set=[&](uint64_t a,int32_t v){mem[a]=v;};m.q=[&](uint64_t a){return uint64_t(mem[a]);};
+        m.add=[&](uint64_t c,bool in){adds.push_back({c,in});};
+        const uint64_t comp=0x5000,owner=0x9000;mem[comp+CapOwner]=int64_t(owner);mem[owner+mod::game::Entity::Flags]=int64_t(FlagInWorld|FlagInitialized);
+        disableInline(comp,m);CHECK(mem[comp+CapDisable]==1&&adds.size()==1&&adds[0].first==comp&&!adds[0].second);
+        disableInline(comp,m);CHECK(mem[comp+CapDisable]==2&&adds.size()==2);
+        enableInline(comp,m);CHECK(mem[comp+CapDisable]==1&&adds.size()==3&&!adds[2].second);   // still disabled once
+        enableInline(comp,m);CHECK(mem[comp+CapDisable]==0&&adds.size()==4&&adds[3].second);    // back in the world
+        mem[owner+mod::game::Entity::Flags]=0;mem[comp+CapDisable]=1;
+        enableInline(comp,m);CHECK(mem[comp+CapDisable]==0&&adds.size()==4);                   // the owner is out of the world: counted only
     }
     return failures?1:0;
 }

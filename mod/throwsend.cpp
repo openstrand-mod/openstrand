@@ -101,13 +101,26 @@ const std::vector<uint8_t> Entry=
     EjectEntry;
 #endif
 const detour::Spec EjectSite{"DSThrowable eject",Eject,codepatch::Jump::R11_13,Entry};
+const std::vector<uint8_t> XboxEntry={0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56};
+const detour::Spec& ejectSite(const std::string& build){
+    static const detour::Spec xbox{"DSThrowable eject",Eject,codepatch::Jump::R11_13,XboxEntry};
+#ifndef MUTANT_THROWSEND_XBOX_ENTRY
+    return build=="xbox"?xbox:EjectSite;
+#else
+    (void)build;return EjectSite;
+#endif
+}
 const codepins::Table& pins(){
     static const codepins::Table t={
         // The entry with the rest of the prologue (to the saved rsi) so an offline proof can tell it from the two other
         // occurrences of the 13 entry bytes; the rip displacement of `mov rax,[rip+...]` is a wildcard.
         {"DSThrowable eject",Eject,{0x4c,0x8b,0xdc,0x55,0x53,0x57,0x49,0x8d,0xab,0xb8,0xfe,0xff,0xff,
             0x48,0x81,0xec,0x30,0x02,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,
-            0x48,0x33,0xc4,0x48,0x89,0x85,0xc0,0x00,0x00,0x00,0x49,0x89,0x73,0x20}},
+            0x48,0x33,0xc4,0x48,0x89,0x85,0xc0,0x00,0x00,0x00,0x49,0x89,0x73,0x20},
+         // The Xbox app's build: the same ejector (owner rcx, target rdx, spread r8, xmm3, the byte at +0x28 and the int at
+         // +0x30 of the caller's frame; the same +0x430/+0x431/+0x358/+0xc8 writes), another prologue.
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0xf0,0xfd,0xff,0xff,
+                   0x48,0x81,0xec,0x10,0x03,0x00,0x00,0xc5,0x78,0x29,0xac,0x24,0x90,0x02,0x00,0x00}}}},
     };
     return t;
 }
@@ -233,7 +246,7 @@ bool install(discovery::Sampler& s,std::string& why){
     if(auto w=codepins::check(s,pins());!w.empty()){why=w;return false;}
     reader_.store(&s,std::memory_order_release);image_=s.base;
     uint64_t entry=0;
-    if(!detour::install(group_,codepatch::process(),codepatch::arena(),s.base,EjectSite,reinterpret_cast<uint64_t>(&hook),entry,why)){reader_.store(nullptr,std::memory_order_release);return false;}
+    if(!detour::install(group_,codepatch::process(),codepatch::arena(),s.base,ejectSite(codepins::buildName(s)),reinterpret_cast<uint64_t>(&hook),entry,why)){reader_.store(nullptr,std::memory_order_release);return false;}
     trampoline_=entry;hooked_.store(true);return true;
 }
 bool installed(){return hooked_.load();}

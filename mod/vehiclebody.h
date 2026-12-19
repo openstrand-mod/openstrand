@@ -15,8 +15,19 @@ struct Calls {
     std::function<void(uint64_t)> create;
     std::function<void(uint64_t)> promote;
 };
-struct Fingerprint {uint64_t rva;std::vector<uint8_t> bytes;};
+// A checked span of the pinned build and the Xbox app's build's own bytes at the map's place of it (-1: any byte).
+struct Fingerprint {uint64_t rva;std::vector<uint8_t> bytes;std::vector<int16_t> xbox;};
 const std::vector<Fingerprint>& fingerprints();
+// The Xbox app's build inlines the LOD promotion (Promote: live byte +0x20, actor vt+0x100, then LOD +0x24 = 2; its copy in
+// the vehicle unit update passes 0 as the second argument): there the mod does those steps itself (promoteLod).
+bool promoteByHand(const std::string& build);
+constexpr uint64_t ActorLive=0x20,ActorLod=0x24,ActorCreateBody=0x100;
+template<class Create> void promoteLod(uint64_t actor,Create createBody){
+#ifndef MUTANT_VBODY_PROMOTE_LIVE
+    if(!*reinterpret_cast<const volatile uint8_t*>(actor+ActorLive))return;
+#endif
+    if(createBody(actor))*reinterpret_cast<volatile uint32_t*>(actor+ActorLod)=2;
+}
 // Empty on a checked call; otherwise a refusal. The injected calls let the same guards run against fake memory.
 std::string promote(const discovery::Sampler&,const parked::Vehicle&,const parked::UnitActor&,const Calls&,const Log&);
 Calls nativeCalls(mod::ImageBase base);

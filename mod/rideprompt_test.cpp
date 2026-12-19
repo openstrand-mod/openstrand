@@ -1,4 +1,5 @@
 #include "rideprompt.h"
+#include "fakexbox.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include "../common/test_support.h"
@@ -190,5 +191,15 @@ int main() {
     CHECK(std::string(backingName(Backing::Native)) == "native");
     localTargets();
     interception();
+    {   // the Xbox app's build: the table passes on an image laid out so (the provider and start through the vtable's same slots), the
+        // pinned bytes there do not
+        auto img=std::make_unique<mod::fakexbox::Image>();img->put(pinTable());
+        const auto why=mod::codepins::check(img->sampler,pinTable());
+        if(!why.empty())std::fprintf(stderr,"xbox rideprompt: %s\n",why.c_str());
+        CHECK(why.empty());
+        auto steam=std::make_unique<mod::fakexbox::Image>();
+        for(auto p:pinTable()){p.builds.clear();steam->put(p);}
+        CHECK(!mod::codepins::check(steam->sampler,pinTable()).empty());
+    }
     return failures ? 1 : 0;
 }

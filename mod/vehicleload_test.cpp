@@ -6,6 +6,7 @@
 // (left on the server, never said received); the owner's game started again; the giver gone (he keeps it); taken back;
 // an offer that is not his or a server with cargo off (never taken). Every run ends with exactly one item.
 #include "vehicleload.h"
+#include "fakexbox.h"
 #include "gamelayout.h"
 #include "../world/handover.h"
 #include "../core/core.h"
@@ -200,8 +201,19 @@ static void notHis(){
     // A hand-over (no dest) is not this Desk's.
     Game dee("Dee",4,{12,22,30});e.dest="";e.to=4;a.forme={e};dee.desk.read(a,s.ms);CHECK(dee.stepNow(s).say.empty());
 }
+// The Xbox app's build: the queue's append and fit test checked by that build's bytes at the map's places; the lock through
+// the import slots (no enter thunk there), the pinned build through its two thunks.
+void xbox(){
+    mod::fakexbox::Image img;
+    CHECK(!mod::codepins::check(img.sampler,mod::vehicleload::loadPins()).empty());
+    img.put(mod::vehicleload::loadPins());
+    CHECK(mod::codepins::check(img.sampler,mod::vehicleload::loadPins()).empty());
+    const auto x=mod::vehicleload::lockCalls("xbox"),p=mod::vehicleload::lockCalls("");
+    CHECK(!x.thunks&&x.enter==0x3b3a528&&x.leave==0x3b3a538);
+    CHECK(p.thunks&&p.enter==0x1a03f20&&p.leave==0x1943a30&&mod::vehicleload::lockThunkPins()[0].rva==p.enter);
+}
 int main(){
-    aiming();carriers();rides();loaded();full();broken();gone();notHis();
+    aiming();carriers();rides();loaded();full();broken();gone();notHis();xbox();
     if(failures){std::fprintf(stderr,"%u vehicleload oracle failures\n",failures);return 1;}
     std::puts("vehicleload tests passed");return 0;
 }

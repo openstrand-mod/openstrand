@@ -1,4 +1,5 @@
 #include "vehiclebody.h"
+#include "fakexbox.h"
 #include <cstdio>
 #include <cstring>
 #include <limits>
@@ -141,4 +142,23 @@ static void probes(){
         api.unitActors=[&](uint8_t){return std::vector<parked::UnitActor>{actor};};api.promote=[&](const auto&,const auto&,const auto&){++calls;return std::string();};
         p.step(t,good,api,[](const auto&){});CHECK(p.done()&&calls==0);}
 }
-int main(){nativeSequence();probes();if(!failures)std::puts("vehicle body fake-memory guards, one-shot promotion and 20-second observations passed");return failures?1:0;}
+// The Xbox app's build: each fingerprint at the map's place with that build's own bytes; the promotion by hand.
+void xbox(){
+    CHECK(promoteByHand("xbox")&&!promoteByHand("")&&!promoteByHand("epic"));
+    mod::fakexbox::Image img({{Promote,0x34ef529,24},{0x2f690ba,0x34eb2a0,13}});
+    for(auto& f:fingerprints())img.bytes(img.build(f.rva),f.xbox.empty()?std::vector<int16_t>(f.bytes.begin(),f.bytes.end()):f.xbox);
+    for(auto& f:fingerprints()){
+        codepins::Pin pin{"vehicle body",f.rva,std::vector<int16_t>(f.bytes.begin(),f.bytes.end())};
+        if(!f.xbox.empty())pin.builds.push_back({"xbox",f.xbox});
+        const auto why=codepins::differs(img.sampler,pin);if(!why.empty())std::printf("xbox: %s\n",why.c_str());
+        CHECK(why.empty());}
+    CHECK(img.build(Promote)==0x34ef529);
+    // promoteLod: a live actor whose vt+0x100 made a body is LOD 2; not live, or no body: untouched.
+    alignas(8) uint8_t actor[0x40]{};unsigned calls=0;bool made=true;
+    auto create=[&](uint64_t a){++calls;CHECK(a==reinterpret_cast<uint64_t>(actor));return made;};
+    auto lod=[&]{uint32_t v;std::memcpy(&v,actor+0x24,4);return v;};
+    promoteLod(reinterpret_cast<uint64_t>(actor),create);CHECK(calls==0&&lod()==0);
+    actor[0x20]=1;made=false;promoteLod(reinterpret_cast<uint64_t>(actor),create);CHECK(calls==1&&lod()==0);
+    made=true;promoteLod(reinterpret_cast<uint64_t>(actor),create);CHECK(calls==2&&lod()==2);
+}
+int main(){nativeSequence();probes();xbox();if(!failures)std::puts("vehicle body fake-memory guards, one-shot promotion and 20-second observations passed");return failures?1:0;}

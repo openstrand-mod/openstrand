@@ -26,6 +26,7 @@
 // (TrollTaylor/stranded-together@937adbe, native/mod/partner_collision.cpp and docs/real-partner-body.md sections 11 and
 // 11.5); every address was checked in the RE atlas and in the executable.
 // Everything here is game-free except nativeApi (Windows).
+#include "codepins.h"
 #include "discovery.h"
 #include "puppet.h"
 #include <array>
@@ -54,7 +55,32 @@ constexpr uint64_t NewGuid=0x1920cf0,CreateComponent=0x22b4fc0,AddComponentThunk
     HumanoidRttiLea=0x14,HumanoidCreateCall=0x1b,HumanoidAddCall=0x29,
     HumanoidFilter=0x3744220,ListenerFilterThunk=0x24417b0,HumanoidInit=0x373a7d1,HumanoidConfigureCall=0x373a8e8,
     CapsuleRtti=0x4b39f70,NoneNameGlobal=0x4b386d0,CapsuleVtable=0x3d1bd08,ListenerVtable=0x3d1bd70,
-    MoverRigidVtable=0x3bdbd00,MoverResourceVtable=0x3bde620;
+    MoverRigidVtable=0x3bdbd00,MoverResourceVtable=0x3bde620,
+    // The type CreateComponent compares its second argument with (RTTI<ENTITY_TYPE_NONE>): the pinned build passes it through the
+    // global NoneNameGlobal, the Xbox app's build by its own address.
+    RttiNone=0x4b02740;
+// The Xbox app's build (docs/design/xbox.md) inlines three of the calls into their callers: Disable is `++[comp+0x58]` then
+// AddRemoveWorld(comp, false); Enable `--[comp+0x58]` then, while the owner is in the world (owner +0x88 bit 14),
+// AddRemoveWorld(comp, [comp+0x58] <= 0); SetVelocity the mover's (comp +0x60) vtable +0x128 (the same slot of the same
+// PhysicsCharacterMoverRigidBody vtable). AddComponent has no thunk, and Humanoid::Init passes RttiNone by its address. The mod does
+// the same there. The game's own inlined copies are pinned at these places of the pinned build's calls (the map places them):
+// Disable by Humanoid's own (0x373e920), Enable by the mounter's (0x2458ed0), SetVelocity by HumanoidMover's vfunc_24.
+constexpr uint64_t DisableInlineAt=0x373e99c,EnableInlineAt=0x2458f01,SetVelocityInlineAt=0x36096ad;
+constexpr uint64_t MoverSetVelocitySlot=0x128;
+// The calls Disable and Enable make inline (the Xbox app's build): `add`(comp, inWorld) is AddRemoveWorld; the counter and the owner's
+// flags are read and written through the given functions (the game thread's own memory in the game).
+struct Inline {
+    std::function<int32_t(uint64_t)> get;std::function<void(uint64_t,int32_t)> set;std::function<uint64_t(uint64_t)> q;
+    std::function<void(uint64_t comp,bool inWorld)> add;
+};
+// The game's own memory and AddRemoveWorld of the image at `base` (the running game: no checks, verify first).
+Inline gameInline(ImageBase base);
+void disableInline(uint64_t comp,const Inline&);
+void enableInline(uint64_t comp,const Inline&);
+// The checked calls and sites of the collision for a build ("xbox"; any other name the pinned build's). verify: "" when every pin and
+// every call Humanoid::Init makes leads where nativeApi takes it, else why not.
+const codepins::Table& pins(const std::string& build);
+std::string verify(const discovery::Sampler&);
 // CapsuleComponent: owner +0x48, disable counter +0x58, in the world +0x5c, mover +0x60, mover resource +0x68, contact filter
 // +0x70 (the listener at +0x50 jumps to it), type +0x78, layer +0x7c, group +0x80. The porter's weak reference to its
 // capsule: +0x5a0 (the capsule + 0x20). PhysicsCharacterMoverResource (0x68): refcount +0x18, standing height +0x30,

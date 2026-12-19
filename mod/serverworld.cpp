@@ -91,6 +91,13 @@ bool Filter::fromServerObject(const uint8_t* o) const {
 const char* label(State s){return s==State::On?"on":s==State::Differs?"differs":"failed";}
 namespace {
 constexpr std::array<uint8_t,12> GateHead={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x20,0x57,0x48};
+bool isXbox(const mod::ImageBase& base){
+#ifndef MUTANT_SERVERWORLD_XBOX_AS_PINNED
+    return base.map()&&std::strcmp(base.map()->name,"xbox")==0;
+#else
+    (void)base;return false;
+#endif
+}
 // A call's rel32 from the call at `site` to `to`, both pinned-build RVAs counted where they are in the running build (image.h):
 // on a mapped build the call and its target may move by different amounts, so the RVAs' own difference is not the rel32.
 int32_t rel(mod::ImageBase base,uint32_t site,uint32_t to){
@@ -108,11 +115,17 @@ bool isPadding(const Read& read,mod::ImageBase base,uint32_t at){
     std::array<uint8_t,12> got{};if(!read(base+at,got.data(),12))return false;
     return std::all_of(got.begin(),got.end(),[](uint8_t c){return c==0xcc;});}
 }
+Places places(const mod::ImageBase& base){
+    if(isXbox(base))return {LoadRecordsSite,LoadRecords,XboxGateHead,false};
+    return {LoadSite,Load,GateHead,true};
+}
 State apply(mod::ImageBase base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read& read,codepatch::Group& group){
+    const Places at=places(base);
+    const uint32_t LoadSite=at.loadSite,Load=at.load;   // this build's load call (the names the code below has always used)
 #ifndef MUTANT_SERVERWORLD_NOCHECK
     for(uint32_t s:GateSites)if(!callsTo(read,base,s,Gate))return State::Differs;
     if(!callsTo(read,base,LoadSite,Load)||!callsTo(read,base,SaveSite,Save))return State::Differs;
-    std::array<uint8_t,12> head{};if(!read(base+Gate,head.data(),12)||head!=GateHead)return State::Differs;
+    std::array<uint8_t,12> head{};if(!read(base+Gate,head.data(),12)||head!=at.gateHead)return State::Differs;
     if(!isPadding(read,base,GateStub)||!isPadding(read,base,LoadStub)||!isPadding(read,base,SaveStub))return State::Differs;
 #endif
     // The stubs first, then the calls that lead to them: one group, all of them or none.
@@ -156,7 +169,7 @@ void Link::run(){
 #ifdef _WIN32
 namespace {
 using GateFn=bool(*)(void*,uint8_t,void*);using LoadFn=uint64_t(*)(void*,void*,uint64_t);using SaveFn=uint64_t(*)(void*,void*,void*,void*);
-GateFn gateOriginal=nullptr;LoadFn loadOriginal=nullptr;SaveFn saveOriginal=nullptr;mod::ImageBase gameBase{};
+GateFn gateOriginal=nullptr;LoadFn loadOriginal=nullptr;SaveFn saveOriginal=nullptr;mod::ImageBase gameBase{};bool managerArgument=true;
 std::atomic<Filter*> active{nullptr};std::atomic<uint64_t> asked{0},refused{0},loads{0},saves{0},leftOut{0};
 bool gateHook(void* object,uint8_t needPlaced,void* boxes){
     asked.fetch_add(1,std::memory_order_relaxed);
@@ -173,7 +186,9 @@ uint64_t loadHook(void* a,void* b,uint64_t c){
 // The records' save writer (manager, stream): the server's records carry the writer's skip bit only while it runs.
 uint64_t saveHook(void* manager,void* stream,void* r8,void* r9){
     std::vector<uint8_t*> marked;
-    auto* f=active.load(std::memory_order_acquire);auto* m=static_cast<uint8_t*>(manager);
+    auto* f=active.load(std::memory_order_acquire);
+    // The pinned build passes the manager; the Xbox build's writer reads it from the manager's slot (rcx is not set).
+    auto* m=managerArgument?static_cast<uint8_t*>(manager):*reinterpret_cast<uint8_t**>(gameBase+game::DSConstructionPointManager::Slot);
     if(f&&m){
         uint32_t count=0;uint8_t** list=nullptr;std::memcpy(&count,m+game::DSConstructionPointManager::ObjectCount,4);std::memcpy(&list,m+game::DSConstructionPointManager::Objects,8);
         if(list)for(uint32_t i=0;i<count&&i<0x10000;++i){uint8_t* o=list[i];if(o&&!(o[SkipAt]&SkipBit)&&f->fromServerObject(o)){o[SkipAt]|=SkipBit;marked.push_back(o);}}
@@ -185,7 +200,8 @@ uint64_t saveHook(void* manager,void* stream,void* r8,void* r9){
 }
 }
 void install(discovery::Sampler& s,Filter& f){
-    gateOriginal=reinterpret_cast<GateFn>(s.base+Gate);loadOriginal=reinterpret_cast<LoadFn>(s.base+Load);saveOriginal=reinterpret_cast<SaveFn>(s.base+Save);gameBase=s.base;active.store(&f,std::memory_order_release);
+    const Places at=places(s.base);managerArgument=at.managerArgument;
+    gateOriginal=reinterpret_cast<GateFn>(s.base+Gate);loadOriginal=reinterpret_cast<LoadFn>(s.base+at.load);saveOriginal=reinterpret_cast<SaveFn>(s.base+Save);gameBase=s.base;active.store(&f,std::memory_order_release);
     auto* sp=&s;
     static codepatch::Group group("serverworld");
     const State st=apply(s.base,reinterpret_cast<uint64_t>(&gateHook),reinterpret_cast<uint64_t>(&loadHook),reinterpret_cast<uint64_t>(&saveHook),

@@ -39,6 +39,9 @@ bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld);
 bool isPuppet(const uint64_t* puppets,size_t n,uint64_t carrierPtr);
 // The pins of the check's entry (its first 30 bytes) and the reason store (the mov to the reason global).
 const codepins::Table& pins();
+// The reason store's rip operand per build (codepins::buildName): its displacement at +relOff of a len-byte instruction.
+struct StoreShape {unsigned relOff,len;};
+StoreShape reasonStore(const std::string& build);
 // The entry's first 12 bytes: whole instructions, none relative to the instruction pointer; the detour steals them.
 extern const std::vector<uint8_t> Entry;
 // Puts the detour in through `group` (all or none): checks the bytes, makes the trampoline (the stolen bytes and a jump back) in `arena`,

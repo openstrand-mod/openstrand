@@ -70,6 +70,11 @@ Builder::Write nativeWrite();
 // CreateConstruction, the save's records and every other request come from other code.
 constexpr uint64_t AnswerBuilder=0x2c5f850,AnswerFlags=0x2c601c0;
 constexpr size_t AnswerFlagsSize=0x28;
+// The Xbox app's build (another compile; docs/design/xbox.md): the same stores at the place the map gives AnswerFlags, with
+// the request at rbp-0x60 (so each store's displacement is 0x10 more) and a `mov esi,1` among them, 0x30 bytes. The same
+// two changes: the store of 1 into +0x62d goes to +0x63e (byte +0x15: 0xcd -> 0xde), the answer's byte into +0x63d goes to
+// +0x629 (byte +0x2c: 0xdd -> 0xc9).
+constexpr size_t XboxAnswerFlagsSize=0x30;
 // Patched (written now or found so), Differs (the code is not this build's: nothing written), Failed (a write did not
 // take; what was written is put back).
 enum class Early{Off,Patched,Already,Differs,Failed};

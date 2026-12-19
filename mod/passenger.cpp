@@ -265,12 +265,64 @@ std::string capsuleFailure() {
       << " slots " << capsuleCurrent.load();
     return o.str();
 }
+namespace {
+const codepins::Table& steamPins(Part part){
+    static const codepins::Table mover={
+        {"follow hold",FollowHold,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x20}},
+        {"let go",LetGo,{0xc5,0xfa,0x11,0x89,0x30,0x07,0x00,0x00}},
+        {"name",NameMake,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9}},
+        {"name release",NameFree,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19}},
+        {"slot",SlotAdd,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09}},
+        {"fixed hold",FixedHold,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0xc4,0xc1,0x78,0x10,0x00}}};
+    static const codepins::Table setters={
+        {"set bool",SetBool,{0x8b,0xc2,0x41,0xc0,0xe0,0x04,0x48,0x8d,0x14,0x40,0x0f,0xb6,0x84,0x91,0xc8,0x4d,0x00,0x00}},
+        {"set float",SetFloat,{0x8b,0xc2,0x48,0x8d,0x14,0x40,0xc5,0xfa,0x10,0x84,0x91,0x0c,0x47,0x00,0x00}},
+        {"pulse",Pulse,{0x8b,0xc2,0x48,0x8d,0x14,0x40,0x0f,0xb6,0x84,0x91,0xc8,0x4d,0x00,0x00,0x24,0xfb,0x0c,0x02}}};
+    static const codepins::Table capsule={
+        {"disable capsule",collide::Disable,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0xee,0x2d,0xfd,0xff}},
+        {"enable capsule",collide::Enable,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0x8a,0xcc,0xfd,0xff}},
+        {"place the seated porter",TeleportCall,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8}}};
+    return part==Part::Mover?mover:part==Part::Setters?setters:capsule;
+}
+const codepins::Table& xboxPins(Part part){
+    static const codepins::Table mover={
+        // the same arguments; registers saved by moves, so the blend is read at [rsp+0x58] (the same sixth argument)
+        {"follow hold",FollowHold,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x20},{{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,
+            0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x20,0xc5,0xfa,0x10,0x44,0x24}}}},
+        // mov rax,[rcx+8]; test; je; then the pinned build's let go on rax
+        {"let go (the player's call, inlined)",LetGoVia,{0x48,0x8b,0x49,0x08,0x48,0x85,0xc9,0x0f,0x85,-1,-1,-1,-1,0xc3},{{"xbox",{0x48,0x8b,0x41,0x08,0x48,0x85,0xc0,0x74,
+            0x17,0xc5,0xfa,0x11,0x88,0x30,0x07,0x00,0x00,0xc5,0xfa,0x11,0x88,0x3c,0x07,0x00,0x00,0xc6,0x80,0x20,0x07,0x00,0x00,0x03}}}},
+        {"name",NameMake,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9}},
+        {"name release",NameFree,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19}},
+        {"slot",SlotAdd,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09}},
+        // mov rbx,[rcx+8]; mov edi,edx; test rbx; je; then the pinned build's fixed hold on rbx
+        {"fixed hold (the player's call, inlined)",FixedHoldVia,{0x48,0x8b,0x49,0x08,0x48,0x85,0xc9,0x0f,0x85,-1,-1,-1,-1,0xc3},{{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,
+            0x48,0x83,0xec,0x20,0x48,0x8b,0x59,0x08,0x8b,0xfa,0x48,0x85,0xdb,0x0f,0x84,-1,-1,-1,-1,0xc4,0xc1,0x78,0x10,0x00,0xc5,0xf8}}}}};
+    // the same leaf functions, byte for byte
+    static const codepins::Table& setters=steamPins(Part::Setters);
+    // the capsule's inlined Disable and Enable with AddRemoveWorld (collide.h), and the place's own bytes
+    static const codepins::Table capsule=[]{
+        codepins::Table t;
+        for(const auto& p:collide::pins("xbox"))
+            if(p.rva==collide::AddRemoveWorld||p.rva==collide::DisableInlineAt||p.rva==collide::EnableInlineAt)t.push_back(p);
+        t.push_back({"place the seated porter",TeleportCall,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0x6c,0x24,0xb9}}}});
+        return t;}();
+    return part==Part::Mover?mover:part==Part::Setters?setters:capsule;
+}
+}
+const codepins::Table& pins(const std::string& build,Part part){
+#ifndef MUTANT_PASSENGER_XBOX_PINNED
+    return build=="xbox"?xboxPins(part):steamPins(part);
+#else
+    (void)build;return steamPins(part);
+#endif
+}
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
-    auto same=[&s](uint64_t rva,std::initializer_list<uint8_t> want){return codepins::differs(s,"passenger",rva,want.begin(),want.size()).empty();};
-    if(!same(0x26bcfa0,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x20})||!same(0x2696c50,{0xc5,0xfa,0x11,0x89,0x30,0x07,0x00,0x00})
-       ||!same(0x190aa00,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(0x190ad20,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19})
-       ||!same(0x191c790,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09}))throw std::runtime_error("passenger functions differ");
+    const bool onXbox=codepins::buildName(s)=="xbox";
+    const std::string build=onXbox?"xbox":"";
+    if(!codepins::check(s,pins(build,Part::Mover)).empty())throw std::runtime_error("passenger functions differ");
     mod::ImageBase base=s.base;
     auto mover=[&s,base](uint64_t porter){uint64_t m=0,v=0;return porter&&s.read(porter+game::Entity::Mover,&m,8)&&m&&s.read(m,&v,8)&&v==base+game::DSPlayerMover::Vtable?m:uint64_t(0);};
     Api a;
@@ -280,20 +332,21 @@ Api nativeApi(discovery::Sampler& s){
         if(!m||!vehicle||!s.read(vehicle+game::Entity::Model,&model,8)||!model||!s.read(porter+0x934,&joint,4))return false;
         alignas(16) uint8_t name[32]{};alignas(16) uint64_t slot[4]{vehicle+game::WeakPtrRTTITarget::Bias,0,0,0};
         alignas(16) float local[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, seat.right,seat.forward,seat.up,1};
-        reinterpret_cast<void(*)(void*,const char*)>(base+0x190aa00)(name,seat.helper);
-        reinterpret_cast<void(*)(void*)>(base+0x191c790)(slot);                  // the attach releases this slot itself
-        reinterpret_cast<void(*)(uint64_t,uint32_t,void*,void*,float*,float)>(base+0x26bcfa0)(m,joint,slot,name,local,0.25f);
-        reinterpret_cast<void(*)(void*)>(base+0x190ad20)(name);
+        reinterpret_cast<void(*)(void*,const char*)>(base+NameMake)(name,seat.helper);
+        reinterpret_cast<void(*)(void*)>(base+SlotAdd)(slot);                  // the attach releases this slot itself
+        reinterpret_cast<void(*)(uint64_t,uint32_t,void*,void*,float*,float)>(base+FollowHold)(m,joint,slot,name,local,0.25f);
+        reinterpret_cast<void(*)(void*)>(base+NameFree)(name);
         return true;
     };
     // The game's own world transform: three doubles, then a 3x3 of floats (the entity pose's layout).
     struct World { double position[3];float rotation[9]; };
-    if(!same(0x26bd130,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0xc4,0xc1,0x78,0x10,0x00}))throw std::runtime_error("passenger functions differ");
-    a.hold=[base,mover](uint64_t porter,const Transform& at){
+    a.hold=[base,mover,onXbox](uint64_t porter,const Transform& at){
         uint64_t m=mover(porter);if(!m)return false;
         alignas(16) World w{};for(int k=0;k<3;++k)w.position[k]=at.position[size_t(k)];for(int k=0;k<9;++k)w.rotation[k]=at.rotation[size_t(k)];
         alignas(16) float local[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-        reinterpret_cast<void(*)(uint64_t,uint32_t,const World*,const float*,float)>(base+0x26bd130)(m,0xffffffffu,&w,local,0.25f);
+        using Hold=void(*)(uint64_t,uint32_t,const World*,const float*,float);
+        if(!onXbox)reinterpret_cast<Hold>(base+FixedHold)(m,0xffffffffu,&w,local,0.25f);
+        else{alignas(16) uint64_t holder[2]{0,m};reinterpret_cast<Hold>(base+FixedHoldVia)(reinterpret_cast<uint64_t>(holder),0xffffffffu,&w,local,0.25f);}
         return true;
     };
     a.move=[&s,mover](uint64_t porter,const Transform& at)->bool{
@@ -303,17 +356,18 @@ Api nativeApi(discovery::Sampler& s){
         std::memcpy(reinterpret_cast<void*>(m+0x7c0),w.position,sizeof(w.position));std::memcpy(reinterpret_cast<void*>(m+0x7d8),w.rotation,sizeof(w.rotation));
         return true;
     };
-    a.release=[base,mover](uint64_t porter){uint64_t m=mover(porter);if(m)reinterpret_cast<void(*)(uint64_t,float)>(base+0x2696c50)(m,0.0f);};
+    a.release=[base,mover,onXbox](uint64_t porter){
+        uint64_t m=mover(porter);if(!m)return;
+        if(!onXbox){reinterpret_cast<void(*)(uint64_t,float)>(base+LetGo)(m,0.0f);return;}
+        alignas(16) uint64_t holder[2]{0,m};reinterpret_cast<void(*)(uint64_t,float)>(base+LetGoVia)(reinterpret_cast<uint64_t>(holder),0.0f);};
     // The player-side setters (leaf functions on the porter entity's own records: bools at +0x4dc8, floats at +0x470c,
     // 12 bytes each; the player's flush hands changed ones to its animation network). Not offered when they differ.
-    if(same(0x273f7f0,{0x8b,0xc2,0x41,0xc0,0xe0,0x04,0x48,0x8d,0x14,0x40,0x0f,0xb6,0x84,0x91,0xc8,0x4d,0x00,0x00})
-       &&same(0x2741df0,{0x8b,0xc2,0x48,0x8d,0x14,0x40,0xc5,0xfa,0x10,0x84,0x91,0x0c,0x47,0x00,0x00})
-       &&same(0x2741c80,{0x8b,0xc2,0x48,0x8d,0x14,0x40,0x0f,0xb6,0x84,0x91,0xc8,0x4d,0x00,0x00,0x24,0xfb,0x0c,0x02})){
+    if(codepins::check(s,pins(build,Part::Setters)).empty()){
         a.seated=[base,mover](uint64_t porter,const std::optional<Pose>& p){
             if(!mover(porter))return false;   // the player's own entity (its mover is the player mover)
-            auto setBool=reinterpret_cast<void(*)(uint64_t,uint32_t,bool)>(base+0x273f7f0);
-            auto setFloat=reinterpret_cast<void(*)(uint64_t,uint32_t,float)>(base+0x2741df0);   // the value is the third argument: xmm2
-            auto pulse=reinterpret_cast<void(*)(uint64_t,uint32_t)>(base+0x2741c80);
+            auto setBool=reinterpret_cast<void(*)(uint64_t,uint32_t,bool)>(base+SetBool);
+            auto setFloat=reinterpret_cast<void(*)(uint64_t,uint32_t,float)>(base+SetFloat);   // the value is the third argument: xmm2
+            auto pulse=reinterpret_cast<void(*)(uint64_t,uint32_t)>(base+Pulse);
             if(!p){setBool(porter,control::IsVehicle,false);return true;}   // the riding state's cleanup (0x27e96fb)
             // The mount's order (0x2772ee9..0x2772f05, 0x2774469..0x2774693): Is_Vehicle, the two pulses, the type,
             // the seat and the steering.
@@ -324,12 +378,7 @@ Api nativeApi(discovery::Sampler& s){
     constexpr uint64_t CapsuleRef=collide::SamCapsuleRef,CapsuleBias=collide::WeakBias,CapsuleVtable=collide::CapsuleVtable;
     constexpr uint64_t CapsuleMover=collide::CapMover,CapsuleSlots=collide::CapDisable;
     constexpr uint64_t Disable=collide::Disable,Enable=collide::Enable,Teleport=TeleportCall;
-    static const codepins::Table capsulePins{
-        {"disable capsule", Disable, {0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0xee,0x2d,0xfd,0xff}},
-        {"enable capsule", Enable, {0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0x8a,0xcc,0xfd,0xff}},
-        {"place the seated porter", Teleport, {0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8}},
-    };
-    if (codepins::check(s,capsulePins).empty()) {
+    if (codepins::check(s,pins(build,Part::Capsule)).empty()) {
         a.capsule.find=[&s,base,mover](uint64_t porter){
             uint64_t ref=0,vt=0,owner=0,physics=0;uint32_t slots=0;
             capsulePorter.store(porter);capsuleRef.store(0);capsuleVt.store(0);capsuleOwner.store(0);
@@ -354,8 +403,15 @@ Api nativeApi(discovery::Sampler& s){
             capsuleStage.store(8);
             return capsule;
         };
-        a.capsule.disable=[base](uint64_t c){reinterpret_cast<void(*)(uint64_t)>(base+Disable)(c);};
-        a.capsule.enable=[base](uint64_t c){reinterpret_cast<void(*)(uint64_t)>(base+Enable)(c);};
+        if(onXbox){
+            // inlined in the Xbox app's build: the same counter, owner flag and AddRemoveWorld (collide.h)
+            const collide::Inline m=collide::gameInline(base);
+            a.capsule.disable=[m](uint64_t c){collide::disableInline(c,m);};
+            a.capsule.enable=[m](uint64_t c){collide::enableInline(c,m);};
+        }else{
+            a.capsule.disable=[base](uint64_t c){reinterpret_cast<void(*)(uint64_t)>(base+Disable)(c);};
+            a.capsule.enable=[base](uint64_t c){reinterpret_cast<void(*)(uint64_t)>(base+Enable)(c);};
+        }
         a.exactSeat=[base,mover](uint64_t porter,const Transform& at){
             if(!mover(porter))return false;
             alignas(16) World world{};

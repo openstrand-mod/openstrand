@@ -20,6 +20,7 @@
 // the Desk that turns the server's answers into what each game must do. mod.cpp runs it on the game thread beside the
 // hand-over's Desk, through the hand-over's courier (the answers are told apart by `dest`).
 #include "handover.h"
+#include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include <array>
@@ -90,6 +91,21 @@ Request request(uint32_t index,uint32_t carrier,uint8_t slot);
 struct Native { std::function<bool(uint64_t record,uint64_t slot)> fits; std::function<void(const Request&)> queue; };
 #ifdef _WIN32
 Native nativeLoad(discovery::Sampler&);
+#endif
+// The calls above, checked by their first bytes (codepins.h), with the Xbox app's build's own bytes where they differ.
+constexpr uint64_t QueueAppend=0x2c2a9c0,SlotFits=0x2cd22c0,CargoLock=0x7bf49e8;
+codepins::Table loadPins();
+// The cargo manager's lock (an SRW lock at CargoLock): the pinned build calls it through two thunks (enter 0x1a03f20,
+// leave 0x1943a30: jmp [AcquireSRWLockExclusive] / jmp [ReleaseSRWLockExclusive]); the Xbox app's build has no enter thunk
+// and calls the kernel through its import slots (the places of the pinned slots 0x3b3a528 / 0x3b3a538) at each use.
+// thunks: call these RVAs (checked by their bytes); else read the call's target from these import slots.
+struct LockCalls { uint64_t enter=0,leave=0; bool thunks=true; };
+LockCalls lockCalls(const std::string& build);
+codepins::Table lockThunkPins();
+#ifdef _WIN32
+// The lock's two calls for the running build, or why not (thunk bytes differ; an import slot is not the kernel's call).
+struct CargoLockFns { void(*enter)(uint64_t)=nullptr; void(*leave)(uint64_t)=nullptr; std::string why; };
+CargoLockFns cargoLock(const discovery::Sampler&);
 #endif
 // --- What the game must do (game thread).
 struct Act { enum Kind:uint8_t{Remove,Drop,Make,Load} kind=Remove; uint32_t hash=0,index=0,carrier=0; uint8_t slot=0; std::array<double,3> at{}; std::string id; };

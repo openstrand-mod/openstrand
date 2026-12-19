@@ -70,6 +70,10 @@ private:
     std::map<Pair,unsigned> missing_,ghosts_,tries_;std::set<Pair> givenUp_;std::map<std::string,uint32_t> said_;
     void plan(std::map<Pair,unsigned>& seen,const std::vector<Pair>& now,std::vector<Pair>& out,Step& s,size_t& budget);
 };
+// The calls of the game's link (0x2ce5520) and unlink (0x2ce57f0) that prove the routines below are the zipline's own:
+// {call site, callee} as pinned-build RVAs. The Xbox app's build (another compile) has the link's take (0x191c790) and
+// the unlink's move (0x1b3e9d0) inlined: there the unlink's inlined move calls the take at the pinned move call's place.
+const std::vector<std::array<uint64_t,2>>& linkCalls(const std::string& build);
 // The game's own pieces of its link routine (0x2ce5520) and unlink loop (0x2ce57f0), each checked before use; on the
 // game thread only. Both take records (a Pair): link puts `to` into `from`'s list (false when it is there already or
 // either is not a zipline); unlink takes that entry out of `from`'s list. Throws when this build differs.

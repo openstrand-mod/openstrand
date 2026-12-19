@@ -36,10 +36,21 @@ bool isPuppet(const uint64_t* puppets,size_t n,uint64_t carrierPtr){
 const std::vector<uint8_t> Entry={0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55};
 const codepins::Table& pins(){
     static const codepins::Table t={
-        {"baggage can-move check",Check,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0x70,0x0b,0xff,0xff,0xb8,0x90,0xf5,0x00,0x00,0xe8}},
-        {"baggage check reason store",ReasonStore,{0x44,0x89,0x3d,0x62,0x25,0xf2,0x04}},
+        // The Xbox app's build: the same entry (the stolen 12 bytes equal) with a 0x10 smaller frame; its reason store is a
+        // `mov [rip],edi` (no REX: 6 bytes, the displacement at +2).
+        {"baggage can-move check",Check,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0x70,0x0b,0xff,0xff,0xb8,0x90,0xf5,0x00,0x00,0xe8},
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0x80,0x0b,0xff,0xff,0xb8,0x80,0xf5,0x00,0x00,0xe8}}}},
+        {"baggage check reason store",ReasonStore,{0x44,0x89,0x3d,0x62,0x25,0xf2,0x04},{{"xbox",{0x89,0x3d,-1,-1,-1,-1}}}},
     };
     return t;
+}
+StoreShape reasonStore(const std::string& build){
+#ifndef MUTANT_BAGGAGEGATE_XBOX_STORE
+    if(build=="xbox")return {2,6};
+#else
+    (void)build;
+#endif
+    return {3,7};
 }
 bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
     using codepatch::Jump;
@@ -101,7 +112,8 @@ uint64_t hook(void* list,void* dst,void* extra){
 void install(discovery::Sampler& s){
     if(hooked.load())return;
     if(auto why=codepins::check(s,pins());!why.empty())throw std::runtime_error(why);
-    if(!codepins::reaches(s,"reason store",ReasonStore,3,7,Reason).empty())throw std::runtime_error("baggage check: the reason global is not where it was pinned");
+    const auto store=reasonStore(codepins::buildName(s));
+    if(!codepins::reaches(s,"reason store",ReasonStore,store.relOff,store.len,Reason).empty())throw std::runtime_error("baggage check: the reason global is not where it was pinned");
     reader=&s;image=s.base;
     std::string why;uint64_t entry=0;
     if(!installOn(group,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&hook),entry,why))throw std::runtime_error(why);

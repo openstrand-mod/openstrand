@@ -1,6 +1,7 @@
 #pragma once
 #include "image.h"
 // Native builder labels and structure likes for livebuild copies. All calls/writes run on the game thread.
+#include "codepins.h"
 #include "own_strand.h"
 #include <functional>
 #include <string>
@@ -12,6 +13,9 @@ using Write=std::function<bool(uint64_t,const uint8_t*,size_t)>;
 constexpr uint32_t HistoryPace=0x2e1b839;
 // Replace only the native history poll interval (normally settings seconds * 1000) with 3000 ms.
 // The game's own in-flight state, saved history cursor, awards and notices remain in charge.
+// The game's functions nativeCalls goes through, each build's first bytes; the user record's state byte for this build.
+const codepins::Table& pins();
+uint64_t userStateAt(const discovery::Sampler&);
 bool patchHistory(mod::ImageBase base,const Read&,const Write&);
 struct Calls {
     std::function<uint32_t(const std::string&,const std::string&)> user; // returned user reference is owned

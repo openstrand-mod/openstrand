@@ -4,6 +4,8 @@
 #include "codepatch_fake.h"
 #include "codepins.h"
 #include "detour.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -133,6 +135,24 @@ int main(){
          CHECK(std::memcmp(t,Entry.data(),Entry.size())==0&&t[Entry.size()]==0xff&&t[Entry.size()+1]==0x25);
          uint64_t back=0;std::memcpy(&back,t+Entry.size()+6,8);CHECK(back==base+Eject+Entry.size());
          CHECK(g.restore()&&mem==before);}}
+    // The Xbox app's build: its pin passes; its 14-byte entry (whole instructions) is the head of that pin and what the same
+    // R11_13 detour steals there; the pinned build's 13 bytes are refused on its code.
+    {auto img=std::make_unique<mod::fakexbox::Image>();img->put(pins());CHECK(mod::codepins::check(img->sampler,pins()).empty());}
+    {auto img=std::make_unique<mod::fakexbox::Image>();for(auto p:pins()){p.builds.clear();img->put(p);}CHECK(!mod::codepins::check(img->sampler,pins()).empty());}
+    {const auto& x=ejectSite("xbox");CHECK(&ejectSite("")==&EjectSite&&&ejectSite("epic")==&EjectSite);
+     CHECK(x.expect==XboxEntry&&XboxEntry.size()==14&&x.form==mod::codepatch::Jump::R11_13&&pins()[0].builds.size()==1);
+     for(size_t i=0;i<XboxEntry.size();++i)CHECK(int16_t(XboxEntry[i])==pins()[0].builds[0].bytes[i]);
+     std::map<uint64_t,uint8_t> xm;const auto& xb=pins()[0].builds[0].bytes;
+     for(size_t i=0;i<xb.size();++i)xm[base+Eject+i]=xb[i]>=0?uint8_t(xb[i]):uint8_t(0);
+     mod::codepatch::MapMemory code(xm);mod::hotload::PatchTable table;mod::codepatch::Group g("throwsend-xbox",code,table);
+     mod::codepatch::Arena arena(code,0);uint64_t entry=0;std::string why;const auto before=xm;
+     CHECK(!mod::detour::install(g,code,arena,base,EjectSite,0x7ff600001000,entry,why)&&xm==before);
+     why.clear();const bool ok=mod::detour::install(g,code,arena,base,x,0x7ff600001000,entry,why);CHECK(ok);
+     if(ok){const auto* tr=reinterpret_cast<const uint8_t*>(entry);
+         CHECK(std::memcmp(tr,XboxEntry.data(),14)==0&&tr[14]==0xff&&tr[15]==0x25);
+         uint64_t back=0;std::memcpy(&back,tr+14+6,8);CHECK(back==base+Eject+14);
+         CHECK(xm[base+Eject]==0x49&&xm[base+Eject+1]==0xbb);
+         CHECK(g.restore()&&xm==before);}}
     if(!failures)std::puts("player throw send checks passed");
     return failures?1:0;
 }

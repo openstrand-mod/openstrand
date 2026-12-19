@@ -43,6 +43,13 @@ namespace mod::tarstructs {
 constexpr uint64_t Site=0x2cc4eea,Stub=0x2cc4da0,TarValue=0x298e110;
 constexpr std::array<uint8_t,15> SiteBytes{{0x33,0xd2,0x48,0x8d,0x8c,0x24,0x98,0x00,0x00,0x00,0xe8,0x21,0x92,0xcc,0xff}};
 constexpr std::array<uint8_t,8> TarValueHead{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b}};
+// The Xbox app's build (another compile; docs/design/xbox.md) inlines the tar value function into the structure tick: there
+// the tick calls the tar pool's sample 0x2e2f0a0 (its pair; it reads its pool itself, rcx unused) with the point in rdx
+// (lea rdx,[rsp+0x30]; call) and divides the answer by the same constant, so the same call site (the map's place for Site)
+// is sent to hookSample, which answers 0 inside a spared circle as hook() does. XboxSiteBytes are the 10 bytes from Site-5.
+constexpr uint64_t TarSample=0x2e2f0a0;
+constexpr std::array<uint8_t,10> XboxSiteBytes{{0x48,0x8d,0x54,0x24,0x30,0xe8,0x69,0x79,0x1d,0x00}};
+constexpr std::array<uint8_t,7> XboxSampleHead{{0x48,0x83,0xec,0x78,0x48,0x8b,0x05}};
 constexpr const char* Kinds="titan,whale,octopus,quad,ghost";   // the catcher kinds: their fights flood the shared tar pool
 constexpr double SpareRadiusM=600,EncounterMarginM=100;        // a spared circle: 600 m, or tar.encounter + 100 m when larger
 constexpr uint64_t LingerMs=30000;                             // kept so long after the trap is gone (its tar drains)
@@ -69,10 +76,18 @@ uint64_t sparedCount();
 // Windows: the stub and the call site written (once); throws why not. Elsewhere: throws.
 void install(discovery::Sampler&);
 bool installed();
+// The checks install() makes of the game's code before it writes: "" when this build's (xbox: the Xbox build's) call
+// site and function are there, else why not. xboxBuild: whether the sampler's build is the Xbox app's.
+std::string checkSite(const discovery::Sampler&,bool xbox);
+bool xboxBuild(const discovery::Sampler&);
 // The hook itself (what the stub jumps to): the game's tar value at p (3 f64), 0 inside a published circle.
 float hook(const double* p,uint64_t entity);
 using TarFn=float(*)(const double*,uint64_t);
 void useTarValue(TarFn);   // the function hook() asks (install() sets the game's; the tests a fake)
+// The Xbox build's hook: the tar pool's sample at p (rdx), 0 inside a published circle.
+float hookSample(uint64_t unused,const double* p);
+using SampleFn=float(*)(uint64_t,const double*);
+void useTarSample(SampleFn);
 
 // ---- structstate ----
 struct Ask {double x=0,y=0,r=0;bool mark=false;};

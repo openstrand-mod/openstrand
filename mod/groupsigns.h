@@ -9,6 +9,7 @@
 //
 // Game-free here: the answer, the plan (what to put up, take down, show again, when to give up) and the reader of the
 // game's sign list. The calls into the game are Windows-only (openGame) and checked by their bytes before use.
+#include "codepins.h"
 #include "structures.h"
 #include <array>
 #include <atomic>
@@ -51,6 +52,13 @@ struct Held { std::string id; uint8_t owner=0,kind=0; std::array<double,3> posit
 // left out. The caller holds the manager's lock (+0x68, an SRW lock) shared.
 using Read=std::function<bool(uint64_t,void*,size_t)>;
 constexpr uint64_t ManagerGlobal=0x7c12f10;constexpr uint32_t MaxHeld=1024;
+// The game's routines a sign is made through (groupsigns.cpp), each build's first bytes (the Xbox app's build too:
+// another compile, docs/design/xbox.md); selfPins: the "is it this player" test, a function of its own only in the
+// pinned build (the Xbox build has it inlined, so there the mod tests it: userIsSelf, the same `[user] == 1`).
+const codepins::Table& routinePins();
+const codepins::Table& selfPins();
+bool userIsSelf(const uint8_t* user);
+bool xboxBuild(const discovery::Sampler&);
 std::vector<Held> readHeld(const Read&,uint64_t manager);
 // What to do now: the comments' likes to show again on a sign the game holds (its address and index then).
 struct Update { Sign sign; Held held; };

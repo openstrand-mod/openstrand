@@ -3,6 +3,9 @@
 // again only after a while, given up after three tries, taken down as Net signs only, likes shown again when they
 // change, a full read dropping what is gone), and the reader of the game's sign list.
 #include "groupsigns.h"
+#include "discovery.h"
+#include "image.h"
+#include <vector>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -120,7 +123,43 @@ static void reader(){
     d(m+0x28,MaxHeld+1);CHECK(readHeld(read,m).empty());
     CHECK(readHeld(read,0).empty());
 }
+// The Xbox app's build: the routines' own first bytes where the map puts the pinned RVAs (the user release is the small
+// wrapper 0x3aaf760, not the map's 0x3aadfa0, which takes the user in rdx); no "is it this player" function there.
+static void xbox(){
+    using namespace mod::groupsigns;
+    constexpr uint64_t B=0x140000000;
+    struct P{uint32_t pinned,build;};
+    static const P places[]={{0x190aa00,0x1959c00},{0x190ad20,0x19319a0},{0x19f24b0,0x1a45090},{0x19f5e50,0x1a4cbf0},{0x3464da0,0x3a5dc50},
+        {0x34650e0,0x3a5e210},{0x34651e0,0x3a5afe0},{0x3466590,0x3a5ad60},{0x3466790,0x3a5aea0},{0x34675b0,0x3a5d150},{0x3468c50,0x3a5fcd0},
+        {0x34abff0,0x3aaf760},{0x34ac430,0x3aaf780},{0x34b0100,0x3aaaa40}};
+    static std::vector<mod::image::Run> runs;for(auto& p:places)runs.push_back({p.pinned,p.build,0x20});
+    static const mod::image::Map xmap{"xbox","00",runs.data(),runs.size()};
+    const mod::image::Base xb(B,&xmap);
+    std::map<uint64_t,uint8_t> mem;
+    auto put=[&](const mod::codepins::Pin& p,bool own){
+        const std::vector<int16_t>* bytes=&p.bytes;
+        if(own)for(auto& b:p.builds)if(std::string(b.build)=="xbox")bytes=&b.bytes;
+        for(size_t i=0;i<bytes->size();++i)mem[xb+p.rva+i]=uint8_t((*bytes)[i]<0?0x5a:(*bytes)[i]);};
+    mod::discovery::Sampler s{[&](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},xb};
+    s.sections.push_back({B+0x1000,0x4000000,true});
+    CHECK(xboxBuild(s));
+    CHECK(routinePins().size()==14);
+    for(auto& p:routinePins())put(p,true);
+    CHECK(mod::codepins::check(s,routinePins()).empty());
+    CHECK(!mod::codepins::check(s,selfPins()).empty());           // no such function there: not asked for on Xbox
+    CHECK(xb+0x34abff0==B+0x3aaf760);
+    {unsigned refused=0;for(auto& p:routinePins()){bool differs=false;
+        for(auto& b:p.builds)if(std::string(b.build)=="xbox"){std::vector<int16_t> x=b.bytes;differs=x.size()>p.bytes.size()||!std::equal(x.begin(),x.end(),p.bytes.begin());}
+        if(!differs)continue;
+        mem.clear();put(p,false);refused+=!mod::codepins::check(s,{p}).empty();}
+     CHECK(refused==8);}   // the pinned bytes refused where the code differs (RecordDone, UserFind, UserAssign, StringDone differ only in rip displacements)
+    const uint8_t self[8]={1,0,0,0,7,0,0,0},other[8]={2,0,0,0,7,0,0,0},none[8]{};
+    CHECK(userIsSelf(self)&&!userIsSelf(other)&&!userIsSelf(none));
+    const mod::image::Base pb(B,nullptr);mod::discovery::Sampler ps{[](uint64_t,void*,size_t){return false;},pb};
+    CHECK(!xboxBuild(ps));
+}
 int main(){
+    xbox();
     answers();plans();removals();likes();room();reader();
     if(failures){std::fprintf(stderr,"%u groupsigns oracle failures\n",failures);return 1;}
     std::puts("groupsigns: answers, the plan, removals, likes, the game's room and the reader all as expected");

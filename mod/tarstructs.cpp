@@ -57,7 +57,7 @@ std::vector<Circle> Tracker::step(const std::map<uint32_t,spawnreg::Group>& grou
 namespace {
 struct Slot {std::atomic<double> x{0},y{0},r{0};};
 Slot slots[MaxCircles];std::atomic<uint32_t> slotCount{0},seq{0};std::atomic<uint64_t> sparedN{0};std::atomic<bool> hooked{false};
-TarFn tarOriginal=nullptr;
+TarFn tarOriginal=nullptr;SampleFn sampleOriginal=nullptr;
 }
 void publish(const std::vector<Circle>& cs){
     const uint32_t s=seq.load(std::memory_order_relaxed);
@@ -94,6 +94,35 @@ float hook(const double* p,uint64_t entity){
     }
     return v;
 }
+void useTarSample(SampleFn f){sampleOriginal=f;}
+float hookSample(uint64_t unused,const double* p){
+    const float v=sampleOriginal?sampleOriginal(unused,p):0.f;
+    if(v>0&&p&&slotCount.load(std::memory_order_relaxed)&&spared(p[0],p[1])){sparedN.fetch_add(1,std::memory_order_relaxed);
+#ifndef MUTANT_TARSTRUCTS_XBOX_SINK_SPARED
+        return 0.f;
+#endif
+    }
+    return v;
+}
+// "" when the call site and the function it reaches are this build's, else why not; `xbox`: the Xbox build's.
+std::string checkSite(const discovery::Sampler& s,bool xbox){
+    if(xbox){
+        if(!mod::codepins::differs(s,"structure tick tar call",Site-5,XboxSiteBytes.data(),XboxSiteBytes.size()).empty())return "the structure tick's tar call differs";
+        if(auto why=mod::codepins::reaches(s,"structure tick tar call",Site,1,5,TarSample);!why.empty())return why;
+        if(!mod::codepins::differs(s,"tar sample",TarSample,XboxSampleHead.data(),XboxSampleHead.size()).empty())return "the tar sample function differs";
+        return {};
+    }
+    if(!mod::codepins::differs(s,"structure tick tar call",Site-10,SiteBytes.data(),SiteBytes.size()).empty())return "the structure tick's tar call differs";
+    if(!mod::codepins::differs(s,"tar value",TarValue,TarValueHead.data(),TarValueHead.size()).empty())return "the tar value function differs";
+    return {};
+}
+bool xboxBuild(const discovery::Sampler& s){
+#ifndef MUTANT_TARSTRUCTS_XBOX_AS_PINNED
+    return mod::codepins::buildName(s)=="xbox";
+#else
+    (void)s;return false;
+#endif
+}
 #ifdef _WIN32
 namespace {
 codepatch::Group patches("tarstructs");
@@ -101,15 +130,17 @@ codepatch::Group patches("tarstructs");
 void install(discovery::Sampler& s){
     if(installed())return;
     uint8_t pad[12]{};
-    if(!mod::codepins::differs(s,"structure tick tar call",Site-10,SiteBytes.data(),SiteBytes.size()).empty())throw std::runtime_error("the structure tick's tar call differs");
-    if(!mod::codepins::differs(s,"tar value",TarValue,TarValueHead.data(),TarValueHead.size()).empty())throw std::runtime_error("the tar value function differs");
+    const bool xbox=xboxBuild(s);
+    if(auto why=checkSite(s,xbox);!why.empty())throw std::runtime_error(why);
     if(!s.read(s.base+Stub,pad,sizeof pad))throw std::runtime_error("the padding is unreadable");
     for(auto c:pad)if(c!=0xcc)throw std::runtime_error("the padding is in use");
-    tarOriginal=reinterpret_cast<TarFn>(s.base+TarValue);
+    if(xbox)sampleOriginal=reinterpret_cast<SampleFn>(s.base+TarSample);
+    else tarOriginal=reinterpret_cast<TarFn>(s.base+TarValue);
     using codepatch::Jump;using codepatch::jump;const mod::ImageBase B=s.base;
     const auto rel=codepatch::rel32(B+Site+5,B+Stub);if(!rel)throw std::runtime_error("structure tick code cannot be written");
+    const uint64_t to=xbox?reinterpret_cast<uint64_t>(hookSample):reinterpret_cast<uint64_t>(hook);
     const std::vector<codepatch::Item> items={
-        codepatch::code("stub",B+Stub,jump(Jump::Rax12,B+Stub,reinterpret_cast<uint64_t>(hook))),
+        codepatch::code("stub",B+Stub,jump(Jump::Rax12,B+Stub,to)),
         codepatch::code("call",B+Site+1,codepatch::bytesOf(*rel))};   // one store within one cache line
     std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     hooked.store(true,std::memory_order_release);

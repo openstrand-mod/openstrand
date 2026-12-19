@@ -77,6 +77,14 @@ Api nativeApi(discovery::Sampler& s){
     api.npcPinned=npcOnce.verify(s,drivepins::npcBits()).empty();
     api.bodyPinned=bodyOnce.verify(s,drivepins::body()).empty();
     const mod::ImageBase b=s.base;
+    // The Xbox app's build: SetEngine and SetController by hand (drivenative.h); every other call is the game's own there.
+    const bool hand=byHand(codepins::buildName(s));
+    static_assert(EntityModel==game::Entity::Model,"the entity's model");
+    auto addRef=[b](uint64_t* h){reinterpret_cast<void(*)(void*)>(b+HandleAddRef)(h);};
+    auto release=[b](uint64_t* h){reinterpret_cast<void(*)(void*)>(b+HandleRelease)(h);};
+    auto engine=[b,hand,addRef,release](void* blk,bool on){
+        if(hand)engineByHand(reinterpret_cast<uint64_t>(blk),on,addRef,release);
+        else reinterpret_cast<void(*)(void*,uint8_t)>(b+CtlEngine)(blk,on?1:0);};
     // structural: the input object's vtable slots, the vehicles' SetDriver slots and the physics system global
     uint64_t g=0;
     const uint64_t want[5]={InVtable0,InReset,InVtable2,InVtable3,InVtable4};
@@ -106,7 +114,8 @@ Api nativeApi(discovery::Sampler& s){
         return true;};
     // The chassis body of a vehicle entity: its id and motion record (cached in the slot, re-checked on each read).
     auto findBody=[sp,b,api](uint64_t e,uint8_t kind,uint32_t& id,uint64_t& motion)->bool{
-        int idx=-1;const uint64_t inst=firstInstance(api,e,kind,&idx,reinterpret_cast<uint64_t(*)(uint64_t,int*)>(b+FirstInst));
+        int idx=-1;const uint64_t inst=firstInstance(api,e,kind,&idx,[sp,b](uint64_t ent,int* index){
+            return viaModel(ent,index,[sp](uint64_t a,uint64_t& v){return q(*sp,a,v);},reinterpret_cast<uint64_t(*)(uint64_t,int*)>(b+ModelFirstInst));});
         auto inImage=[&](uint64_t p){for(auto& sec:sp->sections)if(p>=sec.address&&p-sec.address<sec.size)return true;return false;};
         auto inText=[&](uint64_t p){for(auto& sec:sp->sections)if(sec.executable&&p>=sec.address&&p-sec.address<sec.size)return true;return false;};
         uint64_t vt=0,act=0;
@@ -169,7 +178,9 @@ Api nativeApi(discovery::Sampler& s){
             if(ok){
                 auto* handle=reinterpret_cast<uint64_t*>(blk);
                 if(*handle!=e+game::WeakPtrRTTITarget::Bias){reinterpret_cast<void(*)(void*)>(b+HandleRelease)(handle);*handle=e+game::WeakPtrRTTITarget::Bias;reinterpret_cast<void(*)(void*)>(b+HandleAddRef)(handle);}
-                reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+SetController)(e,block+InputOff);
+                if(hand)controllerByHand(e+game::WeakPtrRTTITarget::Bias,block+InputOff,addRef,
+                                         [b](uint64_t* h,uint64_t input){reinterpret_cast<void(*)(uint64_t*,uint64_t)>(b+SetController)(h,input);});
+                else reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+SetController)(e,block+InputOff);
                 *reinterpret_cast<uint64_t*>(block+CtlComponent)=0;
                 uint32_t actor=0;sp->read(e+game::Entity::ActorId,&actor,4);
                 *reinterpret_cast<uint32_t*>(block+CtlActor)=actor;*reinterpret_cast<uint32_t*>(block+CtlState)=2;*reinterpret_cast<uint32_t*>(block+CtlDriver)=id;
@@ -177,7 +188,7 @@ Api nativeApi(discovery::Sampler& s){
             }
         }
         if(!ok){reinterpret_cast<void(*)(void*)>(b+CtlDtor)(blk);codepatch::releasePages(blk);why="the controller refused the attach";return 0;}
-        reinterpret_cast<void(*)(void*,uint8_t)>(b+CtlEngine)(blk,1);
+        engine(blk,true);
         const uint64_t in=block+InputOff;uint64_t cur=0,seat=0;
         const bool vtOk=q(*sp,in,cur)&&cur==b+InVtable;
         if(vtOk)*reinterpret_cast<uint64_t*>(in)=reinterpret_cast<uint64_t>(&g_vtCopy[1]);
@@ -187,7 +198,7 @@ Api nativeApi(discovery::Sampler& s){
             why="the input object is not as expected";
             // let go the way a detach does, then report the failure
             ib->on=0;if(vtOk)*reinterpret_cast<uint64_t*>(in)=b+InVtable;
-            reinterpret_cast<void(*)(void*,uint8_t)>(b+CtlEngine)(blk,0);reinterpret_cast<void(*)(void*)>(b+CtlDetach)(blk);reinterpret_cast<void(*)(void*)>(b+CtlDtor)(blk);
+            engine(blk,false);reinterpret_cast<void(*)(void*)>(b+CtlDetach)(blk);reinterpret_cast<void(*)(void*)>(b+CtlDtor)(blk);
             codepatch::releasePages(blk);return 0;}
         sl.block=block;sl.id=id;
         slots->push_back(sl);return int(slots->size()-1);};
@@ -216,7 +227,7 @@ Api nativeApi(discovery::Sampler& s){
         // stays allocated with its inputs off, never freed under a reference we cannot see.
         if(!live){sl->leaked=true;sl->entity=0;sl->block=0;return;}
         void* blk=reinterpret_cast<void*>(sl->block);
-        reinterpret_cast<void(*)(void*,uint8_t)>(b+CtlEngine)(blk,0);reinterpret_cast<void(*)(void*)>(b+CtlDetach)(blk);reinterpret_cast<void(*)(void*)>(b+CtlDtor)(blk);
+        engine(blk,false);reinterpret_cast<void(*)(void*)>(b+CtlDetach)(blk);reinterpret_cast<void(*)(void*)>(b+CtlDtor)(blk);
         if(api.npcPinned){   // the NPC-driven bits SetDriver set, as the game's own get-off clears them (only on a vehicle nobody drives)
             int32_t has=0;uint32_t drv=0;
             if(sp->read(e+HasDriver,&has,4)&&has==0&&sp->read(e+DriverId,&drv,4)&&drv==NoActor){

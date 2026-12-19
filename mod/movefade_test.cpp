@@ -1,5 +1,7 @@
 // The screen fade over an automatic move (movefade.h): the cover's rule against a fake UI, and the pins' shape.
 #include "movefade.h"
+#include "fakexbox.h"
+#include <memory>
 #include "gamelayout.h"
 #include "../common/test_support.h"
 #include <cstring>
@@ -89,8 +91,32 @@ void pinShape(){
     CHECK(out&&in&&state);
 }
 }
+void xboxBuild(){
+    // The Xbox app's build: its own table (no fade object getter, the bindings and bodies with their own bytes) and its own rip
+    // checks pass on an image laid out as that build is; the pinned table or the pinned rips there are refused.
+    const auto& x=pins("xbox");
+    CHECK(x.size()==6);
+    for(const auto& p:x){CHECK(p.rva!=mod::game::ScreenFade::ObjectGetter&&p.rva!=FadeObjectLoad);}
+    size_t own=0;for(const auto& p:x)own+=!p.builds.empty();CHECK(own==5);
+    // the bindings' jumps are 5 bytes later in that build, the bodies' loads of the player manager at +9 (the hints place them)
+    using mod::fakexbox::Shift;namespace G=mod::game::ScreenFade;
+    auto laid=[&](bool corrupt){
+        auto img=std::make_unique<mod::fakexbox::Image>(std::vector<mod::fakexbox::Site>{{G::FadeOut+JumpAt,G::FadeOut+Shift+0x42,5},
+            {G::FadeIn+JumpAt,G::FadeIn+Shift+0x42,5},{G::OutBody+ListLoadAt,G::OutBody+Shift+9,7},{G::InBody+ListLoadAt,G::InBody+Shift+9,7}});
+        img->put(x);
+        for(const auto& r:rips("xbox"))img->rip(r.insn,r.relOff,r.len,r.want);
+        if(corrupt)img->mem[img->build(G::FadeOut)+0x2e]=0xe0;   // the inline [hub+0x3e8] load
+        return verify(img->sampler);};
+    {auto w=laid(false);if(!w.empty())std::fprintf(stderr,"xbox verify: %s\n",w.c_str());CHECK(w.empty());}
+    CHECK(laid(true).find("FadeOutScreen")!=std::string::npos);
+    // laid out as the pinned build: the xbox table refuses it
+    mod::fakexbox::Image steam;for(const auto& p:pins()){auto q=p;q.builds.clear();steam.put(q);}
+    for(const auto& r:rips(""))steam.rip(r.insn,r.relOff,r.len,r.want);
+    CHECK(!verify(steam.sampler).empty());
+    CHECK(rips("xbox").size()==13&&rips("").size()==15);
+}
 int main(){
-    normal();settle();refused();extended();giveUp();retry();takenOver();pinShape();
+    normal();settle();refused();extended();giveUp();retry();takenOver();pinShape();xboxBuild();
     if(failures)return 1;
     std::puts("movefade ok");return 0;
 }

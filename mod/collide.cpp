@@ -179,10 +179,39 @@ bool samCapsuleInWorld(const discovery::Sampler& s,uint64_t porter){
     return s.read(c,&vt,8)&&vt==s.base+CapsuleVtable&&s.read(c+CapOwner,&owner,8)&&owner==porter&&s.read(c+CapInWorld,&in,1)&&in==1&&s.read(c+CapDisable,&disabled,4)&&disabled<=0;
 }
 
-Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::function<void(const std::string&)> log){
-#ifndef _WIN32
-    (void)s;(void)porter;(void)log;throw std::runtime_error("native collision API requires Windows");
-#else
+void disableInline(uint64_t comp,const Inline& m){
+    m.set(comp+CapDisable,m.get(comp+CapDisable)+1);
+#ifndef MUTANT_COLLIDE_XBOX_DISABLE_STAYS
+    m.add(comp,false);
+#endif
+}
+void enableInline(uint64_t comp,const Inline& m){
+    m.set(comp+CapDisable,m.get(comp+CapDisable)-1);
+    const uint64_t owner=m.q(comp+CapOwner);
+#ifndef MUTANT_COLLIDE_XBOX_ENABLE_ANY_OWNER
+    if(!owner||!(m.q(owner+game::Entity::Flags)&FlagInWorld))return;
+#endif
+    m.add(comp,m.get(comp+CapDisable)<=0);
+}
+Inline gameInline(ImageBase base){
+    Inline m;
+    m.get=[](uint64_t a){int32_t v;std::memcpy(&v,reinterpret_cast<const void*>(a),4);return v;};
+    m.set=[](uint64_t a,int32_t v){std::memcpy(reinterpret_cast<void*>(a),&v,4);};
+    m.q=[](uint64_t a){uint64_t v;std::memcpy(&v,reinterpret_cast<const void*>(a),8);return v;};
+    m.add=[base](uint64_t comp,bool in){reinterpret_cast<void(*)(uint64_t,bool)>(base+AddRemoveWorld)(comp,in);};
+    return m;
+}
+namespace {
+// The instruction `off` bytes after the place of the pinned RVA `anchor` in the running build (inside that build's own pin bytes),
+// its rel32 at relOff, reaches the pinned RVA `want`.
+std::string reachesAt(const discovery::Sampler& s,const char* name,uint64_t anchor,unsigned off,unsigned relOff,unsigned len,uint64_t want){
+    const uint64_t at=s.base+anchor;int32_t rel=0;
+    if(image::unmapped(at))return std::string(name)+" ("+codepins::hexRva(anchor)+") has no place in this game build";
+    if(!codepins::read(s,at+off+relOff,&rel,4))return std::string(name)+" ("+codepins::hexRva(anchor)+") is not readable";
+    if(image::unmapped(s.base+want)||at+off+len+uint64_t(int64_t(rel))!=s.base+want)return std::string(name)+" ("+codepins::hexRva(anchor)+") does not reach "+codepins::hexRva(want);
+    return {};
+}
+const codepins::Table& steamPins(){
     static const codepins::Table entries={
         {"new guid",NewGuid,{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0x05}},
         {"create component",CreateComponent,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x54,0x41,0x56}},
@@ -201,15 +230,78 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         {"humanoid capsule sequence",HumanoidInit,{0xe8,-1,-1,-1,-1,0x48,0x8b,0x15,-1,-1,-1,-1,0x4c,0x8d,0x4c,0x24,0x40,0x45,0x33,0xc0,0x48,0x8d,0x0d,-1,-1,-1,-1,
             0xe8,-1,-1,-1,-1,0x48,0x8b,0xd0,0x48,0x8b,0xcf,0x48,0x8b,0xf0,0xe8}},
         {"humanoid configure call",HumanoidConfigureCall,{0xe8}}};
-    static codepins::Once checked;checked.require(s,entries,"collision functions");
-    // Humanoid::Init's own calls lead where the sequence below takes them (the contract is the game's, not a guess).
-    auto rip=[&s](uint64_t at,unsigned op,unsigned len)->uint64_t{int32_t d=0;return s.read(s.base+at+op,&d,4)?s.base+at+len+int64_t(d):0;};
-    if(rip(HumanoidInit,1,5)!=s.base+NewGuid||rip(HumanoidInit+HumanoidRttiLea,3,7)!=s.base+CapsuleRtti||rip(HumanoidInit+HumanoidCreateCall,1,5)!=s.base+CreateComponent
-       ||rip(HumanoidInit+HumanoidAddCall,1,5)!=s.base+AddComponentThunk||rip(HumanoidInit+5,3,7)!=s.base+NoneNameGlobal||rip(HumanoidConfigureCall,1,5)!=s.base+Configure
-       ||rip(AddComponentThunk,1,5)!=s.base+AddComponent)throw std::runtime_error("collision: Humanoid::Init's capsule calls do not lead where expected");
-    uint64_t slot=0,name=0,vt=0;
-    if(!s.read(s.base+ListenerVtable+8,&slot,8)||slot!=s.base+ListenerFilterThunk||!s.read(s.base+NoneNameGlobal,&name,8)||!name)throw std::runtime_error("collision: the capsule listener or the component name differ");
-    (void)vt;
+    return entries;
+}
+// The Xbox app's build: the same functions with its own bytes; no thunk, Disable, Enable or SetVelocity of their own (inlined: their
+// inlined copies pinned instead); the listener thunk with its callee inlined (the physics object's +0x60, its entity -0x38, then
+// [listener+0x20] with the owner at listener-8, as in the pinned build).
+const codepins::Table& xboxPins(){
+    static const codepins::Table entries=[]{
+        const std::vector<std::pair<uint64_t,std::vector<int16_t>>> own={
+            {CreateComponent,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x49,0x8b,0xf1,0x49}},
+            {AddComponent,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57}},
+            {Configure,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x32,0x48,0x8b,0xfa,0x48,0x8b,0xd9}},
+            {AddRemoveWorld,{0x40,0x53,0x48,0x83,0xec,0x50,0x48,0x8b,0x05}},
+            {HumanoidFilter,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xda,0x48,0x8b,0xf9,0x48,0x85,0xd2,0x0f,0x84,-1,-1,-1}},
+            {ListenerFilterThunk,{0x48,0x8b,0x42,0x08,0x48,0x8b,0x50,0x60,0x48,0x85,0xd2,0x74,0x15,0x80,0x7a,0x08,0x00,0x74,0x0f,0x48,0x8b,0x41,0x20,0x48,0x83,0xc2,0xc8,
+                0x48,0x8b,0x49,0xf8,0x48,0xff,0xe0}},
+            // call NewGuid; lea r9,[rsp+50]; xor r8d,r8d; lea rdx,[RttiNone]; lea rcx,[RTTI]; call CreateComponent; mov rdx,rax; mov rcx,rsi;
+            // mov rdi,rax; call AddComponent
+            {HumanoidInit,{0xe8,-1,-1,-1,-1,0x4c,0x8d,0x4c,0x24,0x50,0x45,0x33,0xc0,0x48,0x8d,0x15,-1,-1,-1,-1,0x48,0x8d,0x0d,-1,-1,-1,-1,0xe8,-1,-1,-1,-1,0x48,0x8b,0xd0,
+                0x48,0x8b,0xce,0x48,0x8b,0xf8,0xe8}}};
+        codepins::Table t;
+        for(auto p:steamPins()){
+            if(p.rva==AddComponentThunk||p.rva==SetVelocity||p.rva==Disable||p.rva==Enable)continue;
+            for(const auto& o:own)if(o.first==p.rva)p.builds={{"xbox",o.second}};
+            t.push_back(p);
+        }
+        // the inlined copies (pinned build: the calls they replace)
+        t.push_back({"capsule disable, inlined in Humanoid's (++[capsule+0x58], add or remove off)",DisableInlineAt,{0xe8,-1,-1,-1,-1},
+            {{"xbox",{0xff,0x41,0x38,0x48,0x83,0xc1,0xe0,0x33,0xd2,0xe8,-1,-1,-1,-1}}}});
+        t.push_back({"capsule enable, inlined in the mounter's (--[capsule+0x58], owner +0x88 bit 14, add or remove)",EnableInlineAt,{0xe8,-1,-1,-1,-1},
+            {{"xbox",{0xff,0x49,0x58,0x48,0x8b,0x41,0x48,0x48,0x8b,0x90,0x88,0x00,0x00,0x00,0x48,0xc1,0xea,0x0e,0xf6,0xc2,0x01,0x74,0x0c,0x83,0x79,0x58,0x00,0x0f,0x9e,0xc2,
+                0xe8,-1,-1,-1,-1}}}});
+        t.push_back({"capsule set velocity, inlined in HumanoidMover's (the mover +0x60, its vtable +0x128)",SetVelocityInlineAt,{0xe8,-1,-1,-1,-1},
+            {{"xbox",{0x48,0x85,0xc9,0x48,0x8d,0x41,0x40,0xba,0x60,0x00,0x00,0x00,0x48,0x0f,0x44,0xc2,0x48,0x8b,0x08,0x48,0x85,0xc9,0x74,0x0c,0x48,0x8b,0x01,0x48,0x8b,0xd3,
+                0xff,0x90,0x28,0x01,0x00,0x00}}}});
+        return t;}();
+    return entries;
+}
+}
+const codepins::Table& pins(const std::string& build){return build=="xbox"?xboxPins():steamPins();}
+std::string verify(const discovery::Sampler& s){
+    static codepins::Once steam,xbox;
+#ifndef MUTANT_COLLIDE_XBOX_PINNED
+    const bool onXbox=codepins::buildName(s)=="xbox";
+#else
+    const bool onXbox=false;
+#endif
+    if(auto why=(onXbox?xbox:steam).verify(s,pins(onXbox?"xbox":""));!why.empty())return why;
+    // Humanoid::Init's own calls lead where the sequence takes them (the contract is the game's, not a guess); decoded where each
+    // instruction is in the running build.
+    std::string why;
+    auto all=[&why](std::initializer_list<std::string> l){for(const auto& w:l)if(why.empty()&&!w.empty())why=w;};
+    if(onXbox)all({reachesAt(s,"Humanoid::Init's NewGuid",HumanoidInit,0,1,5,NewGuid),reachesAt(s,"Humanoid::Init's RTTI<ENTITY_TYPE_NONE>",HumanoidInit,0xd,3,7,RttiNone),
+        reachesAt(s,"Humanoid::Init's capsule RTTI",HumanoidInit,0x14,3,7,CapsuleRtti),reachesAt(s,"Humanoid::Init's CreateComponent",HumanoidInit,0x1b,1,5,CreateComponent),
+        reachesAt(s,"Humanoid::Init's AddComponent",HumanoidInit,0x29,1,5,AddComponent),reachesAt(s,"Humanoid::Init's Configure",HumanoidConfigureCall,0,1,5,Configure),
+        reachesAt(s,"the inlined disable's add or remove",DisableInlineAt,9,1,5,AddRemoveWorld),reachesAt(s,"the inlined enable's add or remove",EnableInlineAt,0x1e,1,5,AddRemoveWorld)});
+    else all({reachesAt(s,"Humanoid::Init's NewGuid",HumanoidInit,0,1,5,NewGuid),reachesAt(s,"Humanoid::Init's capsule RTTI",HumanoidInit,HumanoidRttiLea,3,7,CapsuleRtti),
+        reachesAt(s,"Humanoid::Init's CreateComponent",HumanoidInit,HumanoidCreateCall,1,5,CreateComponent),
+        reachesAt(s,"Humanoid::Init's AddComponent",HumanoidInit,HumanoidAddCall,1,5,AddComponentThunk),reachesAt(s,"Humanoid::Init's name",HumanoidInit,5,3,7,NoneNameGlobal),
+        reachesAt(s,"Humanoid::Init's Configure",HumanoidConfigureCall,0,1,5,Configure),reachesAt(s,"the add component thunk",AddComponentThunk,0,1,5,AddComponent)});
+    if(!why.empty())return "collision: "+why;
+    uint64_t slot=0;
+    if(!s.read(s.base+ListenerVtable+8,&slot,8)||slot!=s.base+ListenerFilterThunk)return "collision: the capsule listener differs";
+    if(!onXbox){uint64_t name=0;if(!s.read(s.base+NoneNameGlobal,&name,8)||!name)return "collision: the component name differs";}
+    return {};
+}
+
+Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::function<void(const std::string&)> log){
+#ifndef _WIN32
+    (void)s;(void)porter;(void)log;throw std::runtime_error("native collision API requires Windows");
+#else
+    if(auto why=verify(s);!why.empty())throw std::runtime_error(why.rfind("collision",0)==0?why:"collision functions: "+why);
+    const bool onXbox=codepins::buildName(s)=="xbox";
     using GuidFn=void(*)(void*);using CreateFn=uint64_t(*)(const void*,const void*,void*,const void*);using AddFn=void(*)(uint64_t,uint64_t);
     using ConfigureFn=void(*)(uint64_t,const Cfg*);using PlaceFn=void(*)(uint64_t,const void*);using CompFn=void(*)(uint64_t);
     const mod::ImageBase base=s.base;auto* sp=&s;
@@ -250,15 +342,19 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         return reinterpret_cast<uint64_t>(to);};
     struct World {double position[3];float rotation[9];};
     auto world=[](const puppet::Transform& t){alignas(16) World w{};for(int k=0;k<3;++k)w.position[k]=t.position[size_t(k)];for(int k=0;k<9;++k)w.rotation[k]=t.rotation[size_t(k)];return w;};
-    auto placeAt=[base](uint64_t comp,const puppet::Transform& t){
+    auto placeAt=[base,onXbox](uint64_t comp,const puppet::Transform& t){
         alignas(16) World w{};for(int k=0;k<3;++k)w.position[k]=t.position[size_t(k)];for(int k=0;k<9;++k)w.rotation[k]=t.rotation[size_t(k)];
         alignas(16) static const float zero[4]={0,0,0,0};
-        reinterpret_cast<PlaceFn>(base+SetTransform)(comp,&w);reinterpret_cast<PlaceFn>(base+SetVelocity)(comp,zero);};
+        reinterpret_cast<PlaceFn>(base+SetTransform)(comp,&w);
+        if(!onXbox){reinterpret_cast<PlaceFn>(base+SetVelocity)(comp,zero);return;}
+        // the Xbox app's SetVelocity, inlined there: the mover's vtable +0x128
+        const uint64_t mover=*reinterpret_cast<const uint64_t*>(comp+CapMover);
+        if(mover)reinterpret_cast<PlaceFn>((*reinterpret_cast<const uint64_t* const*>(mover))[MoverSetVelocitySlot/8])(mover,zero);};
     (void)world;
     auto loggedSelf=std::make_shared<bool>(false);
     Api a;
     a.valid=valid;
-    a.attach=[sp,base,q,porter,tall,placeAt,valid,log,loggedSelf](uint64_t body,const puppet::Transform& at)->Made{
+    a.attach=[sp,base,q,porter,tall,placeAt,valid,log,loggedSelf,onXbox](uint64_t body,const puppet::Transform& at)->Made{
         const uint64_t sam=porter?porter():0;uint64_t ref=0,res=0,vt=0,flags=0;
         if(!sam||!q(sam+SamCapsuleRef,ref)||!ref||!q(ref-WeakBias+CapResource,res)||!res)return {};
         if(!q(body+game::Entity::Flags,flags)||!(flags&FlagInWorld)||!(flags&FlagInitialized))return {};
@@ -269,7 +365,10 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         float usedStanding=0,usedRadius=0;
         sp->read(use+ResStanding,&usedStanding,4);sp->read(use+ResRadius,&usedRadius,4);
         alignas(16) uint8_t guid[16]{};reinterpret_cast<GuidFn>(base+NewGuid)(guid);
-        uint64_t nameText=0;if(!q(base+NoneNameGlobal,nameText)||!nameText)return {};
+        // the type the game passes as the component's second argument (RTTI<ENTITY_TYPE_NONE>): through the global, or by its address
+        uint64_t nameText=0;
+        if(onXbox)nameText=base+RttiNone;
+        else if(!q(base+NoneNameGlobal,nameText)||!nameText)return {};
         const uint64_t comp=reinterpret_cast<CreateFn>(base+CreateComponent)(reinterpret_cast<const void*>(base+CapsuleRtti),reinterpret_cast<const void*>(nameText),nullptr,guid);
         if(!comp)return {};
         if(!q(comp,vt)||vt!=base+CapsuleVtable||!q(comp+CapListener,vt)||vt!=base+ListenerVtable)return {};   // not added: left alone
@@ -285,6 +384,13 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         if(!sp->read(comp+CapInWorld,&in,1)||in!=1)return Made{comp,false,usedStanding,usedRadius};
         return Made{comp,true,usedStanding,usedRadius};};
     a.place=[base,placeAt](uint64_t comp,const puppet::Transform& t){placeAt(comp,t);return true;};
+    if(onXbox){
+        // the Xbox app's Disable and Enable, inlined there (collide.h): the same counter, owner flag and AddRemoveWorld
+        const Inline m=gameInline(base);
+        a.enable=[m](uint64_t comp){enableInline(comp,m);return true;};
+        a.disable=[m](uint64_t comp){disableInline(comp,m);return true;};
+        return a;
+    }
     a.enable=[base](uint64_t comp){reinterpret_cast<CompFn>(base+Enable)(comp);return true;};
     a.disable=[base](uint64_t comp){reinterpret_cast<CompFn>(base+Disable)(comp);return true;};
     return a;

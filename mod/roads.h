@@ -52,4 +52,21 @@ Api nativeApi(discovery::Sampler&);
 struct Levels { std::function<std::string(uint64_t object,uint32_t level)> raise,upgrade;   // returns what was done, for the log
                 std::function<void(uint64_t object,const Set&)> give,deliver; };            // materials from the partner; test: a delivery by this player
 Levels nativeLevels(discovery::Sampler&);
+// The construction manager's level-up queue, what the structure's menu calls after a delivery: the game's 0x2c69170
+// (manager, object) on the pinned build. The Xbox app's build has no such function: its one caller (the terminal's
+// delivery, 0x2cf98e0) has it inlined (the manager's object list, its lock +0x56a5b8, the object's id +0x30 appended
+// to the array +0x56a2a8 through the array's grow 0x1941a80), so there the mod takes the same steps (docs/design/xbox.md).
+constexpr uint64_t QueueFn=0x2c69170,QueueCaller=0x2cf9c52,QueueGrow=0x1941a80,QueueLock=0x56a5b8,QueueArray=0x56a2a8;
+struct QueueOps {
+    std::function<bool(uint64_t,void*,size_t)> read;
+    std::function<bool(uint64_t,const void*,size_t)> write;
+    std::function<void(uint64_t lock,bool enter)> lock;                 // the manager's critical section
+    std::function<uint64_t(uint64_t array,int32_t count)> grow;         // the array's storage for `count` ids (0: none)
+};
+// The inlined steps on any memory: the object's id, or -1 when the object is not in the manager's list (nothing queued).
+int32_t queueSteps(const QueueOps&,uint64_t manager,uint64_t object);
+// The queue of this build: the game's function, or the steps where the build has it only inlined. Throws (with why)
+// when neither is pinned in this build.
+using Queue=std::function<void(uint64_t manager,uint64_t object)>;
+Queue nativeQueue(discovery::Sampler&);
 }

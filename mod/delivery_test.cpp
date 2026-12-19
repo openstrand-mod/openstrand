@@ -3,6 +3,9 @@
 // event list, the mission tick completes the order and queues its cargo for deletion, the leave's resets free the lists, the
 // leave's deletion takes the pieces). Every protection has a MUTANT_DELIVERY_* build of delivery.cpp that must fail it.
 #include "delivery.h"
+#include "fakexbox.h"
+#include <cstring>
+#include <memory>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -157,6 +160,21 @@ int main(){
       { auto wild=mem;for(auto& p:pinTable())for(size_t i=0;i<p.bytes.size();++i)if(p.bytes[i]<0)wild[Base+p.rva+i]=0x11;auto s=make(wild);CHECK(mod::codepins::check(s,pinTable()).empty()); }   // a displacement is not part of the pin
       CHECK(pinTable().size()==9);
       std::set<uint64_t> rvas;for(auto& p:pinTable())rvas.insert(p.rva);CHECK(rvas.size()==9); }
+    // ---- the Xbox app's build: its own bytes, no LeaveDone (its steps at the leave's call, and the free they call)
+    { const auto& x=pinTable("xbox");CHECK(x.size()==10&&pinTable("").size()==9&&pinTable("epic").size()==9);
+      bool leave=false,call=false,fr=false;for(auto& p:x){leave|=p.rva==LeaveDone;call|=p.rva==LeaveCall;fr|=p.rva==Free;}
+      CHECK(!leave&&call&&fr);
+      { auto img=std::make_unique<mod::fakexbox::Image>();img->put(x);CHECK(verify(img->sampler).empty()); }
+      { auto img=std::make_unique<mod::fakexbox::Image>();for(auto p:x){p.builds.clear();img->put(p);}CHECK(!verify(img->sampler).empty()); } }
+    // ---- LeaveDone's steps: the data freed, the completed list's 16 bytes zeroed
+    { std::map<uint64_t,uint8_t> m;const uint64_t ms=0x10000000;uint64_t data=0x7777,freed=1;unsigned frees=0;
+      auto put=[&](uint64_t a,const void* p,size_t n){for(size_t i=0;i<n;++i)m[a+i]=static_cast<const uint8_t*>(p)[i];return true;};
+      const int32_t head[2]={3,8};put(ms+CompletedHead,head,8);put(ms+CompletedData,&data,8);
+      LeaveOps o;o.read=[&](uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;};
+      o.write=put;o.free=[&](uint64_t p){freed=p;++frees;};
+      CHECK(leaveDoneSteps(o,ms)&&frees==1&&freed==0x7777);
+      for(uint64_t i=0;i<16;++i)CHECK(m[ms+CompletedHead+i]==0);
+      CHECK(!leaveDoneSteps(o,0x20000000)&&frees==1); }
     // ---- the chain, end to end: every piece taken, the order completed, the lists empty, the cargo gone
     { Fake g;Job j;CHECK(run(j,g)==State::Done);
       CHECK(g.calls.size()>=6&&g.calls[0]=="build"&&g.calls[1]=="evaluate"&&g.calls[2]=="post"&&g.calls[3]=="reset"&&g.calls[4]=="success");

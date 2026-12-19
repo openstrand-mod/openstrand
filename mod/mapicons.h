@@ -4,6 +4,7 @@
 // to the icon list the map menu builds at every update (game_offsets.md, "Icons on the device map"). No marker, entity or
 // mission is made: nothing reaches the save, the world or the HUD, and walking up to a place triggers nothing.
 #include "discovery.h"
+#include "codepins.h"
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -72,6 +73,13 @@ struct Stats {uint64_t updates=0,taken=0,refused=0;uint32_t shownArea=0,mode=0;u
 // Windows: puts the map's update and its icon label through the mod (two retargeted calls; every byte checked first, nothing changed on a mismatch).
 // Throws when it cannot. board lives as long as the process. Game thread.
 void install(discovery::Sampler&,const Board& board);
+// The game's places install() uses (pinned-build RVAs; game_offsets.md, "Icons on the device map"): the map update's call
+// of its gather, the item add, the label call and its function, the two paddings it puts its stubs in, the wide strings.
+constexpr uint64_t CallSite=0x31bac63,Gather=0x31bda70,AddItem=0x31a8780,Stub=0x31ba24b,LabelSite=0x319c5e6,Label=0x31c5fd0,LabelStub=0x31b9cfb,
+                   TextMake=0x191ca20,TextAssign=0x191caf0,TextDrop=0x191cad0;
+// Their bytes in each build, and the check install() makes first ("" when this build's code is there, else why not).
+const codepins::Table& pins();
+std::string checkCode(const discovery::Sampler&);
 void setKind(uint8_t);
 // A second set of icons beside the players (groupmarkers.h: the other players' map pins), with its own kind and its own
 // labels; its ids carry a tag of their own (top byte 0x4d too, for the label). May be given before or after install;

@@ -2,6 +2,8 @@
 // partner gets off, replaced on another kind, removed when the partner goes, forgotten when the world drops it.
 #include "ride.h"
 #include "providers.h"
+#include "fakexbox.h"
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -72,6 +74,20 @@ int main(){
             auto t=vehicleTransform({10,5,20},{1,-2,3},{0.5,0,0});
             REQUIRE(t.position[0]==11&&t.position[1]==23&&t.position[2]==3);
             auto r=mod::rotationFromAngles({0.5,0,0});REQUIRE(t.rotation==r);
+        }
+        {   // the Xbox app's build: the record written by hand as its pool constructor does, every row placed with its own bytes
+            REQUIRE(recordByHand("xbox")&&!recordByHand("")&&!recordByHand("epic"));
+            alignas(16) uint8_t rec[0x50];std::memset(rec,0xab,sizeof rec);writeRecord(reinterpret_cast<uint64_t>(rec),0x1455fd38);
+            uint64_t vt=0,q30=1,q38=1,q40=1;float f8=0,fc=0;uint32_t d48=1;
+            std::memcpy(&vt,rec,8);std::memcpy(&f8,rec+8,4);std::memcpy(&fc,rec+0xc,4);std::memcpy(&q30,rec+0x30,8);std::memcpy(&q38,rec+0x38,8);
+            std::memcpy(&q40,rec+0x40,8);std::memcpy(&d48,rec+0x48,4);
+            REQUIRE(vt==0x1455fd38&&f8==1000.0f&&fc==1000.0f&&rec[0x14]==0&&q30==0&&q38==0&&q40==0&&d48==0);
+            REQUIRE(rec[0x10]==0xab&&rec[0x18]==0xab&&rec[0x4c]==0xab);   // nothing else written
+            mod::fakexbox::Image img({{RecordCtor,0x34c0f61,24},{RecordVtable,0x455fd38,8}});
+            img.put(nativePins());
+            const std::string why=mod::codepins::check(img.sampler,nativePins());
+            if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());
+            REQUIRE(why.empty()&&img.build(RecordCtor)==0x34c0f61);
         }
         std::printf("ride: partner vehicle oracles passed\n");return 0;
     }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
