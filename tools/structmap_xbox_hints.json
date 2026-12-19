@@ -1618,6 +1618,12 @@
    "build": "0x3836b30",
    "size": 25,
    "why": "the skip menu function's skip call: Steam builds call the hub getter, mark the object at hub+0x2b0, then jump on; the Xbox DSUISkipMenuFunction::OnSkip is the same call, the load of hub+0x2b0 and a jump to the marking function"
+  },
+  {
+   "pinned": "0x2634f7f",
+   "build": "0x26d31c3",
+   "size": 5,
+   "why": "PlayerGame teleport's mode-2 call of the entity teleport: both load r8b=1, r9d=0, rdx=the transform, rcx=the player's entity (+0x70), call, then set player+0x16c to 1"
   }
  ]
 }
