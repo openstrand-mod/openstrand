@@ -1,5 +1,6 @@
 #include "xboxpins_test.h"
 #include "arenaplan.h"
+#include "buildsel.h"
 #include "gamelayout.h"
 #include <array>
 #include <iostream>
@@ -28,7 +29,11 @@ struct World {
 };
 int main(){try{
     REQUIRE(mod::arenaplan::pinTable().size()==1);REQUIRE(mod::arenaplan::pinTable()[0].builds.size()==1);REQUIRE(mod::xboxpins::problems(mod::arenaplan::pinTable()).empty());
-    {auto img=std::make_unique<mod::fakexbox::Image>();img->put(mod::arenaplan::pinTable());REQUIRE(mod::codepins::compare(img->sampler,mod::arenaplan::pinTable()[0]).empty());}
+    {auto img=std::make_unique<mod::fakexbox::Image>();img->put(mod::arenaplan::pinTable());REQUIRE(mod::codepins::compare(img->sampler,mod::arenaplan::pinTable()[0]).empty());
+     // The Xbox build's lookup takes the mission system, not its record table (both read table field +0x66668 = system +0x66710).
+     const uint64_t system=0x200000000ull,table=system+mod::game::DSMissionSystem::Records;
+     REQUIRE(mod::buildsel::missionRecordsThis(img->sampler.base,table)==system);REQUIRE(mod::buildsel::missionRecordsThis(img->sampler.base,0)==0);
+     REQUIRE(mod::buildsel::missionRecordsThis(mod::ImageBase(0x140000000ull,nullptr),table)==table);}
     REQUIRE(parse("arenaplan titan run","run")==Boss::Titan);REQUIRE(parse("arenaplan whale run\n","run")==Boss::Whale);
     for(auto t:{"arenaplan titan old","arenaplan titan run extra","arenaplan catcher run","arenaplan run","arenaload titan run"})REQUIRE(!parse(t,"run"));
     REQUIRE(!parse("arenaplan titan run",""));

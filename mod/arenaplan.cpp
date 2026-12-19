@@ -1,4 +1,5 @@
 #include "arenaplan.h"
+#include "buildsel.h"
 #include "image.h"
 #include "codepins.h"
 #include <array>
@@ -139,7 +140,7 @@ bool inspect(const discovery::Sampler& s,Boss boss,const Gate& g,const LookupFn&
 LookupFn native(mod::ImageBase base){
 #ifdef _WIN32
     return [base](uint64_t records,uint64_t id,uint8_t kinds){
-        return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+Lookup)(records,id,kinds);};
+        return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+Lookup)(buildsel::missionRecordsThis(base,records),id,kinds);};
 #else
     (void)base;return {};
 #endif
