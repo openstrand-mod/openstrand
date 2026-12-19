@@ -3,20 +3,29 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## v0.4.3 (not released)
+## v0.4.3 (2026-12-20, alpha)
+
+The Xbox app (PC Game Pass) copy of the game, experimental; two faults that could stop a friend's story after an order;
+other players' Sams no longer drawn undressed; and the rest of the Epic copy's features. Checked with game-free tests and
+live runs on two game copies, not yet in a tester's game. The group's server has to be updated together with the game.
 
 ### New
 
-- **The Xbox app (PC Game Pass) copy of the game** (package 1.4.1961.0, another compile of the game than Steam's and
-  Epic's) is supported. The mod names the build by its loaded code, since the file is encrypted on disk, and reads it
-  through a map onto the Steam build, so every check of the game's code works on both; the launcher finds the copy and
-  starts it through the Xbox app; the proxy follows the game's package folders; and the network protection lets the
-  Xbox copy reach Xbox Live's hosts (`xboxlive.com`) and nothing else new. Seen live with a Steam copy as player 1 and
-  the Xbox copy as player 2: the group (names, cargo claims), the shared catcher fight with its hand-over, story orders,
-  MULE camps, BTs and timefall, the hand prompt, group travel, vehicles (parked ones too), shared cargo, building (live building,
-  ziplines, free building), and the shared story's title screen. The launcher finds the Xbox account's saves for playthroughs and test saves. Not yet seen
-  live on the Xbox copy: joining a shared story through the launcher with the host's save, the body guard, and
-  achievements reaching Xbox Live in co-op.
+- **The Xbox app (PC Game Pass) copy of the game, experimental** (package 1.4.1961.0). It is another compile of the game than
+  Steam's and Epic's, encrypted on disk: the mod names it by its loaded code and reads it through a map onto the Steam
+  build, with the Xbox build's own bytes checked wherever they differ. Setup and the launcher find the copy, install into
+  it and start it through the Xbox app; the launcher finds the Xbox account's saves; and the network protection lets the Xbox
+  copy reach Xbox Live's hosts (`xboxlive.com`) and nothing else new. Seen live together with a Steam copy: the group
+  (names, cargo claims), the shared catcher fight with its hand-over, story orders and their cutscenes, MULE camps, BTs and
+  timefall, the hand prompt, group travel, vehicles (parked ones too), shared cargo, building, ziplines, the strand server, and
+  the shared story's title screen.
+- **A feature whose game code does not match your copy switches itself off** with a message and the rest of the mod runs;
+  before, one mismatch kept the whole mod off.
+
+### Changed
+
+- **War shells show once:** your own game's launchers hold their fire while another player's game runs them
+  (`war_shells_freeze`, on with `war_shells_draw`).
 
 ### Fixed
 
@@ -35,6 +44,27 @@ verification status is in [STATUS.md](STATUS.md).
   copy, and a case left on the MULEs' truck goes home when no porter is at the truck.
 - **A player who joins a shared story for the first time while the host has no save yet** starts the New Game together
   with the host instead of in a playthrough of their own.
+- **Another player's Sam could be drawn undressed:** the body now waits for the player's suit, and one dressed too early is
+  dressed again.
+- **Deadman had no visible hands:** his black gloves lay against his black jacket. His arms now stand out from it.
+- **The pack no longer sits beside your own character** after a clothes change, and a porter suit's colour no longer shows on
+  the hood alone.
+- **A beaten Cliff or Higgs is beaten in the visitor's game too;** before, the visitor's game could start the fight over.
+- **Stolen cases go home to the MULE post** and come back to whoever takes them there.
+- **The Epic copy:** Help struggle free and the double's construction request work; a held-back achievement no longer
+  freezes the game; a rain shelter is no longer built again and again.
+- **On a server without player keys the host leads the title screen and the cutscene vote,** as on one with keys.
+- **The diagnostics report names the game build of an Epic or Xbox copy** instead of calling it unsupported.
+
+### Known issues
+
+- Not yet seen live on the Xbox copy: joining a shared story through the launcher with the host's save, the body guard,
+  achievements reaching Xbox Live in co-op, and the Xbox player's own truck and structures on a Steam player's screen.
+- Some story scenes that run on into the next ones (25 of 98) are no longer watched together when one player hands in the order
+  first: each player gets them at their own hand-in.
+- MULEs do not always carry stolen cargo all the way home.
+- The titan fight's tar and hunters are each player's own, and the finish of a Higgs fight with several phases has not been seen
+  in a visitor's game yet.
 
 ## v0.4.2 (2026-12-17, alpha)
 

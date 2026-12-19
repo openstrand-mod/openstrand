@@ -49,7 +49,8 @@ After:
 
 ## What you need
 
-- DEATH STRANDING DIRECTOR'S CUT on Steam (Windows, build 13300582, betas: None), kept up to date by Steam. The
+- DEATH STRANDING DIRECTOR'S CUT on Steam (Windows, build 13300582, betas: None), kept up to date by Steam, or
+  (experimental) the Epic Games Store copy or the Xbox app's PC Game Pass copy (1.4.1961.0). The
   launcher checks the build and tells you if it is not the supported one.
 - `OpenStrand-Setup.exe` from the [Releases page](https://github.com/openstrand-mod/openstrand/releases) and,
   optionally, the test saves from the same page.

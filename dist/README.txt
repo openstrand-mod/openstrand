@@ -6,6 +6,7 @@ anything you care about. OpenStrand keeps its own saves; your ordinary saves are
 
 You need
   - DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (the current Steam build; betas: None), and Steam running.
+    Experimental: the Epic Games Store copy of the same version, or the Xbox app's PC Game Pass copy (1.4.1961.0).
   - Windows 10 or 11, 64-bit.
   - The other players' invite, or a server address from the person running the group's server.
 
@@ -59,7 +60,8 @@ Playing
   Keys in the game: F2 marks a problem (see below), J rides along on another player's vehicle, B pings the map.
 
 Known issues (alpha)
-  - Only Steam build 13300582 is supported; other builds are refused and the game plays without co-op.
+  - Supported: Steam build 13300582, the Epic Games Store copy of the same version and the Xbox app's 1.4.1961.0 (both
+    experimental). Other builds are refused and the game plays without co-op.
   - Tested mostly as two copies on one PC; two PCs are new. Report what happens.
   - Structures other players built may overlap things in your world (they skip the game's spacing checks).
   - Traffic between players and the server is not encrypted: play on a LAN, a VPN, or a server you trust.

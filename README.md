@@ -17,19 +17,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.2">Download</a> ·
+  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.3">Download</a> ·
   <a href="docs/players/testers.md">Help test</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="https://discord.gg/cXVDf3dfSt">Discord</a>
 </p>
 
-OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582, or the
-Epic Games Store copy of the same version). Players
+OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582; the
+Epic Games Store copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.4.1961.0). Players
 who meet in the world see each other and play together, on a server the players run themselves. It is for players,
 testers, server hosts and contributors.
 
 **Status: alpha.** The current release is
-[`v0.4.2`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.2) (2026-12-17). Expect bugs,
+[`v0.4.3`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.3) (2026-12-20). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
@@ -116,8 +116,8 @@ status: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](d
 
 ## Quick start
 
-Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (betas: None), with Steam running, or the Epic
-Games Store copy of the same version (experimental); 64-bit Windows 10 or 11.
+Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (betas: None), with Steam running, or
+(both experimental) the Epic Games Store copy of the same version or the Xbox app's PC Game Pass copy, 1.4.1961.0; 64-bit Windows 10 or 11.
 
 1. Download `OpenStrand-Setup.exe` from the
    [Releases page](https://github.com/openstrand-mod/openstrand/releases) and run it. Choose **Install**.
@@ -271,7 +271,7 @@ needed.
 ```sh
 make test                          # every game-free test and mutant
 make all                           # Windows binaries (proxy, mod, probes)
-tools/release.sh v0.4.2           # release files into local/release/; publishes nothing
+tools/release.sh v0.4.3           # release files into local/release/; publishes nothing
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;

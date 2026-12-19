@@ -8,8 +8,8 @@ game, and a link to the record of that check. For players, server hosts and cont
 
 - Target: DEATH STRANDING DIRECTOR'S CUT on PC, Steam app 1850570, build 13300582. `ds.exe` SHA-256
   `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Other builds are refused.
-- Latest release: [`v0.4.2`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.2) (alpha,
-  2026-12-16).
+- Latest release: [`v0.4.3`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.3) (alpha,
+  2026-12-20).
 - Evidence for every row: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
   Terms: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 38 | 45 | 0 | 83 |
+| [New — please test](#new--please-test) | 0 | 39 | 45 | 0 | 84 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 31 | 18 | 84 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 81 | 76 | 18 | 218 |
+| All | 43 | 82 | 75 | 18 | 218 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -146,6 +146,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="login-ticket-guard"></a>Steam sign-in answers for another game on the same account are ignored (`login_ticket_guard`) | Foundation | In development | — | [reference](docs/reference/features/login-ticket-guard.md#live-checks) |
 | <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
 | <a id="epic-store"></a>The Epic Games Store copy of the game | <a id="foundation-tools"></a>Foundation | Experimental | 2026-12-16 | [record](docs/verification/tools.md#epic-games-store-copy) |
+| <a id="xbox-store"></a>The Xbox app (PC Game Pass) copy of the game | Foundation | Experimental | 2026-12-20 | [record](docs/verification/tools.md#xbox-app-copy) |
 | <a id="crash-recorder"></a>Crash and hang recorder | Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | Foundation | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
 
@@ -283,7 +284,6 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="attack-resistant-hosting"></a>Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="code-signing"></a>Code signing for Setup and the binaries | Foundation | Planned | — | [reference](docs/reference/release.md#release-build) |
 | <a id="rename-move"></a>Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand | Foundation | In development | — | [reference](docs/reference/installer.md) |
-| <a id="xbox-store"></a>The Xbox app (PC Game Pass) copy of the game | Foundation | In development | — | [reference](docs/design/xbox.md#where-it-stands) |
 | <a id="copy-saves"></a>Copying ordinary saves into co-op | Foundation | In development | — | [record](docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op) |
 | <a id="test-mode"></a>Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Foundation | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
 | <a id="debug-menu"></a>Debug menu, F7 (`debug_menu`) | Foundation | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |

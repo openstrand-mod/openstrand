@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 83 | 0 | 0 | 0 | 0 | 83 |
+| [New — please test](#new--please-test) | 84 | 0 | 0 | 0 | 0 | 84 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 13 | 6 | 1 | 78 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 149 | 3 | 13 | 6 | 2 | 173 |
+| All | 150 | 3 | 12 | 6 | 2 | 173 |
 
 ## New — please test
 
@@ -280,6 +280,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **The Epic Games Store copy of the game** (id `epic-store`): Experimental; needs two PCs. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
   - Task: An Epic player on their own PC joins a Steam host (and hosts one), plays a shared story save across the two stores; check Help struggle free and the double's construction request live on the Epic copy (mapped game-free).
   - Test: Setup: a Steam player and an Epic Games Store player on different PCs, each with OpenStrand installed. Do: the Steam player hosts, the Epic player uses Join a friend; then swap who hosts. Expect: both see each other move with name tags, cargo hand-over works, and the Epic player's mod log says `GAME build epic` and `ACHIEVEMENTS guard ON (Epic)`; press F2 at any problem and send diagnostics.
+- **The Xbox app (PC Game Pass) copy of the game** (id `xbox-store`): Experimental; needs two PCs. [status](../STATUS.md#xbox-store) · [record](verification/tools.md#xbox-app-copy)
+  - Task: An Xbox app player on their own PC joins a Steam host (and hosts one) and plays a shared story save across the two stores. Also unseen live: the body guard, achievements reaching Xbox Live in co-op, and the Xbox player's own truck and structures on the Steam player's screen.
+  - Test: Setup: a Steam player and an Xbox app (PC Game Pass) player on different PCs, each with OpenStrand installed. Do: the Steam player hosts a shared story, the Xbox player uses Join a friend; then swap who hosts. Expect: both see each other move with name tags, cargo hand-over works, the story continues after an order each player hands in, and the Xbox player's mod log says `GAME build xbox`; press F2 at any problem and send diagnostics.
 - **Crash and hang recorder** (id `crash-recorder`): Experimental; needs the game. [status](../STATUS.md#crash-recorder) · [record](VERIFICATION.md#crash-and-hang-recorder)
   - Task: Catch a real game crash with the crash recorder and read it with `tools/diag_report.py` (only a forced fault in a research build has been recorded live).
   - Test: Setup: play normally with OpenStrand. Do: when the game crashes or hangs, restart nothing; in the launcher **About**, **Send diagnostics**, and attach the zip to a bug report. Expect: the zip holds a crash log with module and offset stack (and a memory dump), and `python3 tools/diag_report.py <zip>` summarises it.
@@ -485,8 +488,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Find how the mod or proxy can carry the game's plain HTTP over TLS (a certificate per server or a TLS front), then design an encrypted relay keyed from the player's signed session.
 - **No Steam ids handed to other players through `lookup` on servers without player keys** (id `lookup-steam-ids`): Planned; needs the game. [status](../STATUS.md#lookup-steam-ids) · [reference](hosting/rented-server.md#unfixed-gaps)
   - Task: Find whether the game accepts a `lookup` answer without `boundAccount`; if it does not, require player keys on every public server.
-- **The Xbox app (PC Game Pass) copy of the game** (id `xbox-store`): In development; needs the game. [status](../STATUS.md#xbox-store) · [reference](design/xbox.md#where-it-stands)
-  - Task: The Xbox app's ds.exe is another compile of the game: the build map places 760 of the mod's 821 code pins (61 absent by design, 1 unresolved), and a Steam copy and the Xbox copy have played together live (group, catcher fights, orders, MULE camps, BTs, hand prompt, travel, vehicles, cargo, building, title screen). Remaining: live checks of joining a shared story through the launcher with the host's save, the body guard and achievements in co-op, then the owner's go to offer the copy to players (XboxPackage in mod/builds.h).
 - **Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`)** (id `test-mode`): Experimental; needs the game. [status](../STATUS.md#test-mode) · [record](VERIFICATION.md#test-mode-for-alpha-testers)
   - Task: Find the field that holds a vehicle's battery charge so test mode can keep it full (unknown today).
 

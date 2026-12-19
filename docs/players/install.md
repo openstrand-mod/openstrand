@@ -17,9 +17,10 @@ are in [Installer and diagnostics exporter](../reference/installer.md).
 
 ## Requirements
 
-- DEATH STRANDING DIRECTOR'S CUT on Steam (build 13300582, betas: None).
+- DEATH STRANDING DIRECTOR'S CUT on Steam (build 13300582, betas: None). Experimental: the Epic Games Store copy of the
+  same version, or the Xbox app's PC Game Pass copy (1.4.1961.0).
 - 64-bit Windows 10 or 11.
-- Steam running.
+- Steam running (for an Epic or Xbox copy, its own launcher, signed in).
 
 ## Install with Setup
 
@@ -28,7 +29,7 @@ are in [Installer and diagnostics exporter](../reference/installer.md).
 2. Optional: check the hash in PowerShell with `Get-FileHash OpenStrand-Setup.exe` against the `.sha256` file.
 3. Run `OpenStrand-Setup.exe`. Because the alpha is not code-signed, Windows SmartScreen may show "Windows
    protected your PC"; choose **More info**, then **Run anyway**.
-4. Setup lists every copy of the game in your Steam libraries and verifies its build. Choose **Install**.
+4. Setup lists every copy of the game it finds (Steam, Epic Games Store, Xbox app) and verifies its build. Choose **Install**.
 
 ### What Setup changes
 

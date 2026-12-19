@@ -117,7 +117,7 @@ the Epic copy on another PC.
 
 ## Xbox app copy
 
-Design and where the port stands (the Xbox copy is not offered to players yet): [design/xbox.md](../design/xbox.md#where-it-stands).
+Design and where the port stands (offered to players since v0.4.3, experimental): [design/xbox.md](../design/xbox.md#where-it-stands).
 
 **2026-12-17, game-free.** The Xbox app's `ds.exe` read back from the running game: `tools/buildmap.py` pairs 43,672
 functions; `--check` places 7 of the mod's 477 code pins (1 differs, 470 unmapped) and leaves out 1,312 of 1,402
