@@ -116,7 +116,7 @@ private:
     static int cBoss(void*,uint32_t,const void*,uint64_t,const void**,uint64_t*);
     void change(const std::function<void()>& what);
     Loader& loader_;Memory& memory_;Services services_;std::filesystem::path folder_;std::string stamp_;
-    PatchTable patches_;HandOver handOver_;Machine machine_;modfeat_host api_{};modfeat_services services_api_{};
+    PatchTable patches_;HandOver handOver_;Machine machine_;modfeat_host api_{};std::string buildName_;modfeat_services services_api_{};
     std::string reply_;   // the last spawner reply the module reads
     Module current_,candidate_;bool loaded_=false,staged_=false;
     uint64_t loads_=0;size_t parked_=0;Outcome last_=Outcome::Refused;std::string build_;

@@ -30,6 +30,7 @@
 #include "modfeat_abi.h"
 #include "actorcensus.h"
 #include "areachange.h"
+#include "builds.h"
 #include "devact.h"
 #include "bossfront.h"
 #include "bossplace.h"
@@ -61,6 +62,42 @@ mod::areachange::Driver areaDriver;   // the running `areachange go`: dropped wi
 std::vector<mod::discovery::Section> areaSections;
 mod::devact::Driver devDriver;        // the running `devact goto|place`: dropped with the module (Sam stays where he is)
 void say(const std::string& s){if(host)host->log(host->ctx,("FEAT "+s).c_str());}
+// The build the resident runs in (modfeat_host::build, image.h): the game's real load address and, on a build other than
+// the pinned one, its map. Every address in this module is a Steam (pinned build) RVA, as in every source of the mod;
+// it becomes an address only through `imageBase.at(rva)`, and a place the build does not have (image::unmapped) is refused,
+// never read, called or patched. A build name this module does not know leaves `buildKnown` false: nothing that needs an address runs.
+mod::ImageBase imageBase;
+std::string buildName;
+bool buildKnown=false;
+bool takeBuild(const modfeat_host* h){
+    imageBase=mod::ImageBase();buildName=h->build?h->build:"";buildKnown=false;
+    if(buildName=="steam"){imageBase=mod::ImageBase(h->image_base,nullptr);return buildKnown=true;}
+    for(const mod::image::Map* m:mod::image::Mapped)
+        if(m->name&&buildName==m->name){imageBase=mod::ImageBase(h->image_base,m);return buildKnown=true;}
+    return false;
+}
+// `VERB refused: ...` for a verb that needs addresses, when the build is not one this module has a map for.
+int refuseBuild(const char* verb){
+    host->log(host->ctx,(std::string(verb)+" refused: this module has no map for the build '"+buildName+"'").c_str());return -1;}
+std::string hex(uint64_t v){char b[24];std::snprintf(b,sizeof b,"%llx",static_cast<unsigned long long>(v));return b;}
+// The address of the Steam RVA range [rva, rva+n) of a developer's `feat peek|patch` (and of nothing else): the RVA is a
+// Steam RVA, as in the sources and the research record, mapped to this build's place. False, with why: no place on this
+// build, or the range runs over a gap of the map (its last byte is not where the first byte's run puts it).
+bool placeOf(uint64_t rva,uint64_t n,uint64_t& at,std::string& why){
+#ifndef MUTANT_MODFEAT_RAW_RVA
+    const uint64_t first=imageBase.at(rva);
+#ifndef MUTANT_MODFEAT_UNMAPPED_OK
+    if(mod::image::unmapped(first)){why="RVA "+hex(rva)+" has no place on the "+buildName+" build";return false;}
+#endif
+    if(n>1){
+        const uint64_t last=imageBase.at(rva+n-1);
+        if(mod::image::unmapped(last)||last-first!=n-1){why="RVA "+hex(rva)+" +"+std::to_string(n)+" runs over a gap of the "+buildName+" build's map";return false;}
+    }
+    at=first;return true;
+#else
+    (void)why;at=imageBase.address()+rva;(void)n;return true;   // mutant: the typed number as a raw offset
+#endif
+}
 uint64_t now(){return host->now_ms(host->ctx);}
 bool hexBytes(const std::string& t,std::vector<uint8_t>& out){
     if(t.empty()||t.size()%2||t.size()>128||t.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)return false;
@@ -92,7 +129,8 @@ int unitCensus(const std::string& line){
     const bool known=host->services&&host->services->world&&host->services->world(host->ctx,&w)==1;
     const mod::unitcensus::Gate g{known&&w.lab,known&&w.thread,known&&w.settled};
     if(auto why=mod::unitcensus::refusal(g);!why.empty()){host->log(host->ctx,("UNITCENSUS refused: "+why+"\n").c_str());return 1;}
-    mod::discovery::Sampler sampler([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},mod::ImageBase(host->image_base));   // the pinned build: the lab module has no build map (Steam copies only)
+    if(!buildKnown)return refuseBuild("UNITCENSUS");
+    mod::discovery::Sampler sampler([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},imageBase);
     try{
         const auto census=mod::unitcensus::read(sampler,c->locations);
         if(c->json){host->log(host->ctx,mod::unitcensus::json(census,*c).c_str());return 1;}
@@ -103,20 +141,23 @@ int unitCensus(const std::string& line){
 // areachange (areachange.h): the reads go through the host's guarded reader, the calls into the game are the module's own
 // on the game thread (each is pinned by its bytes first; a different build refuses before any call).
 mod::discovery::Sampler areaSampler(){
-    mod::discovery::Sampler s([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},mod::ImageBase(host->image_base));
+    mod::discovery::Sampler s([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},imageBase);
     if(areaSections.empty())areaSections=mod::areachange::imageSections(s);
     s.sections=areaSections;
     return s;
 }
+// The game function at a Steam RVA of this build, or null when the build has no place for it (never called then).
+#ifdef _WIN32
+template<class F> F* gameFn(uint64_t rva){const uint64_t a=imageBase.at(rva);return mod::image::unmapped(a)?nullptr:reinterpret_cast<F*>(a);}
+#endif
 mod::areachange::Api areaApi(){
     mod::areachange::Api a;
 #ifdef _WIN32
-    const uint64_t b=host->image_base;
-    a.request=[b](uint64_t session,int area){
-        return reinterpret_cast<uint8_t(*)(uint64_t,int16_t,int32_t,int32_t)>(b+mod::areachange::RequestArea)(session,int16_t(area),-1,-1)?1:0;};
-    a.busy=[b](uint64_t session){return reinterpret_cast<uint8_t(*)(uint64_t)>(b+mod::areachange::BusyPredicate)(session)?1:0;};
-    a.loadBusy=[b](uint64_t ls){return reinterpret_cast<uint8_t(*)(uint64_t)>(b+mod::areachange::LoadBusy)(ls)?1:0;};
-    a.accept=[b]{reinterpret_cast<void(*)(void*)>(b+mod::areachange::PressAccept)(nullptr);return true;};
+    // RequestAreaChange has no function of its own on the Xbox build: areachange's own request (nativeRequest) takes its steps there.
+    a.request=[](uint64_t session,int area){const auto s=areaSampler();return mod::areachange::nativeRequest(s)(session,area);};
+    a.busy=[](uint64_t session){auto f=gameFn<uint8_t(uint64_t)>(mod::areachange::BusyPredicate);return f?(f(session)?1:0):-1;};
+    a.loadBusy=[](uint64_t ls){auto f=gameFn<uint8_t(uint64_t)>(mod::areachange::LoadBusy);return f?(f(ls)?1:0):-1;};
+    a.accept=[]{auto f=gameFn<void(void*)>(mod::areachange::PressAccept);if(!f)return false;f(nullptr);return true;};
 #endif
     return a;
 }
@@ -128,6 +169,7 @@ void areaLog(const std::string& l){host->log(host->ctx,l.c_str());}
 int areaChange(const std::string& line){
     const auto c=mod::areachange::parse(line);
     if(!c){areaLog("AREACHANGE usage: areachange state | go AREA(0.."+std::to_string(mod::areachange::MaxArea)+") [noaccept] | accept | stop");return -1;}
+    if(!buildKnown)return refuseBuild("AREACHANGE");
     const auto sampler=areaSampler();
     return areaDriver.command(*c,sampler,areaApi(),areaWorldSettled(),now(),areaLog);
 }
@@ -144,16 +186,19 @@ mod::devact::World devWorld(){
 mod::devact::Api devApi(){
     mod::devact::Api a;
 #ifdef _WIN32
-    const uint64_t b=host->image_base;
     using mod::devact::Xf;
-    a.faintSpot=[b](uint64_t system,Xf* out){
-        return int(reinterpret_cast<uint64_t(*)(uint64_t,Xf*,uint8_t)>(b+mod::devact::FaintSpot)(system,out,1)&0xff)?1:0;};
-    a.faintReq=[b](uint64_t flow,const Xf& at,const Xf& wake){
-        Xf x=at,y=wake;reinterpret_cast<void(*)(uint64_t,Xf*,Xf*)>(b+mod::devact::FaintReq)(flow,&x,&y);return true;};
-    a.gameOver=[b](int reason){
-        reinterpret_cast<void(*)(uint8_t,uint8_t,uint64_t,uint8_t,uint8_t)>(b+mod::devact::GameOverCmd)(1,uint8_t(reason),0,1,0);return true;};
-    a.shoes=[b](uint64_t status,float rate){
-        reinterpret_cast<void(*)(uint64_t,float,bool)>(b+mod::devact::ShoesByRate)(status,rate,false);return true;};
+    a.faintSpot=[](uint64_t system,Xf* out){
+        auto f=gameFn<uint64_t(uint64_t,Xf*,uint8_t)>(mod::devact::FaintSpot);if(!f)return -1;
+        return int(f(system,out,1)&0xff)?1:0;};
+    a.faintReq=[](uint64_t flow,const Xf& at,const Xf& wake){
+        auto f=gameFn<void(uint64_t,Xf*,Xf*)>(mod::devact::FaintReq);if(!f)return false;
+        Xf x=at,y=wake;f(flow,&x,&y);return true;};
+    a.gameOver=[](int reason){
+        auto f=gameFn<void(uint8_t,uint8_t,uint64_t,uint8_t,uint8_t)>(mod::devact::GameOverCmd);if(!f)return false;
+        f(1,uint8_t(reason),0,1,0);return true;};
+    a.shoes=[](uint64_t status,float rate){
+        auto f=gameFn<void(uint64_t,float,bool)>(mod::devact::ShoesByRate);if(!f)return false;
+        f(status,rate,false);return true;};
 #endif
     a.post=[](const std::string& file,const std::string& line){return host->post(host->ctx,file.c_str(),line.c_str())==1;};
     return a;
@@ -163,12 +208,14 @@ void devLog(const std::string& l){host->log(host->ctx,l.c_str());}
 int devAct(const std::string& line){
     const auto c=mod::devact::parse(line);
     if(!c){devLog("DEVACT usage: devact state | faint [X Y [Z]] | gameover [REASON 1..255] | boots PERCENT(0..100)|log | goto X Y [Z] | place ID | stop");return -1;}
+    if(!buildKnown)return refuseBuild("DEVACT");
     const auto sampler=devSampler();
     return devDriver.command(*c,sampler,devWorld(),devApi(),now(),devLog);
 }
 int actorCensus(const std::string& line){
     const auto c=mod::actorcensus::parse(line);
     if(!c){devLog("ACTORCENSUS usage: actorcensus [kinds=N(1..15)] [radius=M] [tag=T] [nolines]");return -1;}
+    if(!buildKnown)return refuseBuild("ACTORCENSUS");
     modfeat_world w{};w.size=sizeof w;mod::actorcensus::World world;
     if(host->services&&host->services->world&&host->services->world(host->ctx,&w)==1){
         world.lab=w.lab;world.thread=w.thread;world.settled=w.settled;world.porterKnown=w.porter_known;for(int i=0;i<3;++i)world.at[i]=w.porter_at[i];}
@@ -210,16 +257,21 @@ int run(const std::string& line){
     }
     if(sub=="peek"){
         std::string r,n;uint64_t rva=0,len=0;in>>r>>n;
-        if(!number(r,rva,16)||!number(n,len)||!len||len>64){say("usage: feat peek RVA(hex) N(1..64)");return -1;}
-        uint8_t b[64];
-        if(!host->read(host->ctx,host->image_base+rva,b,len)){say("peek "+r+" unreadable");return -1;}
+        if(!number(r,rva,16)||!number(n,len)||!len||len>64){say("usage: feat peek RVA(hex) N(1..64)   (a Steam RVA: mapped to the running build)");return -1;}
+        uint8_t b[64];uint64_t at=0;std::string why;
+        if(!buildKnown)return refuseBuild("FEAT peek");
+        if(!placeOf(rva,len,at,why)){say("peek "+r+" refused: "+why);return -1;}
+        if(!host->read(host->ctx,at,b,len)){say("peek "+r+" unreadable");return -1;}
         say("peek "+r+" "+hexOf(b,size_t(len)));return 1;
     }
     if(sub=="patch"){
         std::string r,e,n;uint64_t rva=0;std::vector<uint8_t> expect,bytes;in>>r>>e>>n;
         if(!number(r,rva,16)||!hexBytes(e,expect)||!hexBytes(n,bytes)||expect.size()!=bytes.size()){
-            say("usage: feat patch RVA(hex) EXPECT(hex) NEW(hex), the same length");return -1;}
-        const uint32_t id=host->patch(host->ctx,"feat patch",host->image_base+rva,bytes.data(),uint32_t(bytes.size()),expect.data());
+            say("usage: feat patch RVA(hex) EXPECT(hex) NEW(hex), the same length   (a Steam RVA: mapped to the running build)");return -1;}
+        uint64_t at=0;std::string why;
+        if(!buildKnown)return refuseBuild("FEAT patch");
+        if(!placeOf(rva,bytes.size(),at,why)){say("patch "+r+" refused: "+why);return -1;}
+        const uint32_t id=host->patch(host->ctx,"feat patch",at,bytes.data(),uint32_t(bytes.size()),expect.data());
         if(!id)return -1;
         say("patch "+std::to_string(id)+" at "+r+": "+e+" -> "+n);return 1;
     }
@@ -316,11 +368,11 @@ MODFEAT_API int modfeat_attach(const modfeat_host* h) {
 #ifdef MODFEAT_TEST_NOATTACH   // hotload_host_test.cpp: a module that refuses to attach (and so holds nothing)
         return 0;
 #endif
-        host=h;timers.clear();nextId=1;held.drop();boss.drop();areaDriver=mod::areachange::Driver();areaSections.clear();devDriver=mod::devact::Driver();
+        host=h;takeBuild(h);timers.clear();nextId=1;held.drop();boss.drop();areaDriver=mod::areachange::Driver();areaSections.clear();devDriver=mod::devact::Driver();
         claimTimers();
         takeDirector();   // first: the registry's boss family uses it
         takeRegistry();
-        say(std::string("labfeat attached: build ")+MODFEAT_BUILD+", generation "+std::to_string(h->generation)+", "+
+        say(std::string("labfeat attached: build ")+MODFEAT_BUILD+", game build "+(buildKnown?buildName:"'"+buildName+"' (no map here)")+", generation "+std::to_string(h->generation)+", "+
             std::to_string(timers.size())+" timer(s) taken over"+
             (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string())+
             (boss.holds()?", the boss Director with "+std::to_string(boss.director().bosses().size())+" boss(es)":std::string()));
@@ -337,7 +389,7 @@ MODFEAT_API int modfeat_command(const char* line) {
 MODFEAT_API void modfeat_tick(uint64_t t) {
     try {
         if(!host)return;
-        {const auto sampler=areaSampler();areaDriver.tick(sampler,areaApi(),areaWorldSettled(),t,areaLog);
+        if(buildKnown){const auto sampler=areaSampler();areaDriver.tick(sampler,areaApi(),areaWorldSettled(),t,areaLog);
          if(devDriver.running())devDriver.tick(sampler,devWorld(),devApi(),t,devLog);}
         unsigned posted=0;
         for(auto it=timers.begin();it!=timers.end()&&posted<PostsPerTick;){

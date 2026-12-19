@@ -4,11 +4,13 @@
 // of this process) jumps into the module, then a broken build, a module that refuses to attach, and an unload.
 // Usage: hotload-host-test WORK_FOLDER BUILD_FOLDER EXT   (EXT .so or .dll; the four test modules are copied in)
 #include "hotload_host.h"
+#include "builds.h"
 #include "hotload_name.h"
 #include <cstdio>
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 #include "../common/test_support.h"
@@ -90,7 +92,56 @@ int main(int argc,char** argv) {
     CHECK(std::memcmp(code,pristine,sizeof code)==0);CHECK(host.phase()==Phase::Empty);CHECK(staged(work)==0);
     CHECK(!host.command("feat ver"));
     mark=lines.size();CHECK(host.command("featstatus"));CHECK(has("FEAT status phase empty generation 22",mark));
+    // A mapped host (the Xbox app's build, image.h) and a pinned one: the module is handed the game's real load address and the
+    // build's name, and forms every RVA of `feat peek` / `feat patch` (a Steam RVA) through the build's map. A fake image whose
+    // byte at an address is the address's low byte tells which place was read: the map's, or the raw offset.
+    {
+        constexpr uint64_t fake=0x7ff600000000ull,span=0x10000000ull;
+        struct Image : Memory {
+            size_t reads=0,writes=0;uint64_t wroteAt=0;std::vector<uint8_t> wrote;std::map<uint64_t,uint8_t> over;   // what was written
+            bool read(uint64_t a,void* out,size_t n) override {
+                if(a<fake||a+n>fake+span)return false;
+                ++reads;
+                for(size_t i=0;i<n;++i){const auto it=over.find(a+i);static_cast<uint8_t*>(out)[i]=it!=over.end()?it->second:uint8_t(a+i);}
+                return true;}
+            bool write(uint64_t a,const void* in,size_t n) override {
+                if(a<fake||a+n>fake+span)return false;
+                ++writes;wroteAt=a;wrote.assign(static_cast<const uint8_t*>(in),static_cast<const uint8_t*>(in)+n);
+                for(size_t i=0;i<n;++i)over[a+i]=wrote[i];return true;}
+        } image;
+        Services m=s;
+        m.read=[&image](uint64_t a,void* out,size_t n){return image.read(a,out,n);};
+        auto settle=[&](Host& h){h.command("featunload");};
+        {   // Xbox: Steam RVA 0x12f9610 is at 0x12e1848 there
+            m.imageBase=mod::ImageBase(fake,&mod::image::XboxMap);
+            Host mh(*loader,image,m,work,"4343-0123456789abcdef");
+            mark=lines.size();CHECK(mh.command("reload "+a));CHECK(has("game build xbox",mark));
+            mark=lines.size();CHECK(mh.command("feat peek 12f9610 4"));CHECK(has("peek 12f9610 48494a4b",mark));
+            size_t reads=image.reads;
+            mark=lines.size();CHECK(mh.command("feat peek 26368a0 4"));CHECK(has("peek 26368a0 refused: RVA 26368a0 has no place on the xbox build",mark));   // RequestAreaChange: not a function there
+            mark=lines.size();CHECK(mh.command("feat peek 1941aac 4"));CHECK(has("peek 1941aac refused: RVA 1941aac +4 runs over a gap of the xbox build's map",mark));
+            mark=lines.size();CHECK(mh.command("feat peek 13076ec 4"));CHECK(has("peek 13076ec refused",mark));
+            CHECK(image.reads==reads);                     // none of the three refusals read the game
+            mark=lines.size();CHECK(mh.command("feat patch 26368a0 00 90"));CHECK(has("patch 26368a0 refused: RVA 26368a0 has no place",mark));
+            mark=lines.size();CHECK(mh.command("feat patch 1941aac 00000000 90909090"));CHECK(has("patch 1941aac refused",mark));
+            CHECK(image.writes==0);
+            mark=lines.size();CHECK(mh.command("feat patch 12f9610 48494a4b 90909090"));CHECK(has("patch 1 at 12f9610: 48494a4b -> 90909090",mark));
+            CHECK(image.writes==1&&image.wroteAt==fake+0x12e1848&&image.wrote==std::vector<uint8_t>(4,0x90));
+            mark=lines.size();CHECK(mh.command("feat patch 12f9610 10111213 90909090"));CHECK(!has("patch 2 at",mark));   // the raw offset's bytes are not there
+            CHECK(image.writes==1);
+            settle(mh);CHECK(image.writes==2&&image.wrote==std::vector<uint8_t>({0x48,0x49,0x4a,0x4b}));   // put back where it was written
+        }
+        image.writes=0;
+        {   // the pinned build: an RVA is the offset itself
+            m.imageBase=mod::ImageBase(fake);
+            Host ph(*loader,image,m,work,"4444-0123456789abcdef");
+            mark=lines.size();CHECK(ph.command("reload "+a));CHECK(has("game build steam",mark));
+            mark=lines.size();CHECK(ph.command("feat peek 12f9610 4"));CHECK(has("peek 12f9610 10111213",mark));
+            mark=lines.size();CHECK(ph.command("feat peek 26368a0 4"));CHECK(has("peek 26368a0 a0a1a2a3",mark));
+            settle(ph);
+        }
+    }
     if(failures){std::fprintf(stderr,"hotload host: %d failure(s)\n",failures);return 1;}
-    std::puts("hotload host: 22 loads, 20 reloads under a running timer and a patch into the module, a refused build, a refused attach and an unload pass");
+    std::puts("hotload host: 22 loads, 20 reloads under a running timer and a patch into the module, a refused build, a refused attach, an unload, and a mapped (Xbox) and a pinned host pass");
     return 0;
 }

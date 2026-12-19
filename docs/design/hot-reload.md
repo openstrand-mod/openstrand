@@ -3,7 +3,7 @@
 Design of reloading the mod's feature code inside a running game, so that a change to lab and
 [Strandbox](../players/strandbox.md) code is tried in about 30 s instead of a game restart and a save load (about
 5 min). Engineering reference for contributors working on the mod. Status: **In development** (2026-11-25): the
-resident loader, its patch and hand-over tables, module ABI 2 with the resident's typed services, and the reloadable
+resident loader, its patch and hand-over tables, module ABI 3 with the resident's typed services, and the reloadable
 module holding the lab-command layer, the spawn registry (with its trap-option parsing, lifetimes, waves and respawns),
 the catcher bosses' Director, the boss options' policy and `unitcensus` are built and tested without the game; nothing of it has run in a game. Lab
 builds only; the player build does not load a feature module and runs the same registry and Director code linked into `mod.dll`.
@@ -72,7 +72,7 @@ design keeps `mod.dll` loaded and reloads a second, smaller module beside it.
                        │  game-thread entry, command dispatch, every existing feature,
                        │  hotload::Host: loader, PatchTable, HandOver, reload Machine
                        │
-                       │  modfeat_* C ABI 2 (modfeat_abi.h)    host->log/post/read/write/patch/
+                       │  modfeat_* C ABI 3 (modfeat_abi.h)    host->log/post/read/write/patch/
                        v                                       unpatch/park/claim/park_data/claim_data,
                      modfeat-<stamp>-<n>.dll (reloadable)      services: world, spawners, weapon slots, boss Exec
                         the lab-command layer (`feat ...`), the spawn registry and the Director (lent), the boss
@@ -408,3 +408,13 @@ Not run yet. In a lab copy with `puppet_probe` on, in the open world:
   the Windows host test over a network path).
 - Unknown: the cost of the lent registry and Director in a game copy: every step and every call carries the whole
   state across the boundary (some kilobytes for tens of groups); not measured live.
+
+## The module on a mapped build (ABI 3, 2026-12-19)
+
+The host hands the module the game's real load address on every build (`image_base`) and the build's name (`build`: "steam",
+"epic", "xbox"). The module picks that build's map from its own copy of `builds.h` and forms every address through it
+(`ImageBase::at`), as the resident does; its samplers, the areachange and devact calls and `feat peek` / `feat patch` all
+use it. `feat peek|patch RVA` takes a **Steam RVA** (the number every source and the research record uses), mapped to the
+running build; a raw offset of another build is not accepted. An RVA the build has no place for, or a range that runs over a
+gap of the map, is refused with a line and never read, called or patched. A build name the module has no map for leaves
+every verb that needs an address refused. Host and module are built together: an ABI change needs no compatibility.

@@ -24,8 +24,11 @@ extern "C" {
 #define MODFEAT_API __attribute__((visibility("default")))
 #endif
 /* ABI 2 (2026-11-25): data hand-over (park_data/claim_data), the resident's typed service table (services) and the
-   module's service export (modfeat_call). A module of another ABI number is not loaded. */
-#define MODFEAT_ABI 2u
+   module's service export (modfeat_call). ABI 3 (2026-12-19): the host hands over the game's real load address on every
+   build and the name of the build ("steam", "epic", "xbox", image.h), so the module forms every address through that
+   build's map (a Steam RVA is a place only the map can turn into this build's). A module of another ABI number is not
+   loaded; host and module are always built together. */
+#define MODFEAT_ABI 3u
 /* The world as the resident reads it now, for the module's diagnostics (unitcensus: settled, thread). */
 typedef struct modfeat_world {
     uint32_t size;
@@ -75,7 +78,8 @@ typedef struct modfeat_services {
 typedef struct modfeat_host {
     uint32_t size, abi;
     void* ctx;
-    uint64_t image_base;  /* the game executable's base (0 in a game-free host) */
+    uint64_t image_base;  /* the game executable's load address on every build (0 in a game-free host); never add an RVA to it
+                             directly: the module forms an address with the build's map (build below) */
     uint64_t generation;  /* this module's load number in the process, from 1 */
     /* One line for the mod log (a trailing newline is added when missing). */
     void (*log)(void* ctx, const char* line);
@@ -103,6 +107,9 @@ typedef struct modfeat_host {
     uint32_t (*claim_data)(void* ctx, const char* kind, uint32_t schema,
                            void (*each)(void* user, uint64_t key, const void* data, uint64_t n), void* user);
     const modfeat_services* services;
+    /* ABI 3. The build the resident runs in: "steam" (the pinned build, also in a game-free host), "epic" or "xbox"
+       (the maps of image.h). Valid from modfeat_attach until modfeat_detach returns. */
+    const char* build;
 } modfeat_host;
 typedef struct modfeat_info {
     uint32_t size, abi;

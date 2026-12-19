@@ -451,12 +451,21 @@ NOTPARKED = build/mutant-modfeat-notparked
 $(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	mkdir -p $(NOTPARKED)
 	$(MODFEAT_SO) -DMUTANT_MODFEAT_REGISTRY_NOT_PARKED $(if $(findstring noattach,$@),-DMODFEAT_TEST_NOATTACH,'-DMODFEAT_BUILD="$(if $(findstring -a.so,$@),A,B)"') $(MODFEAT_SRC) -o $@
-hotload-test: build/hotload-test build/hotload-host-test $(HOTLOAD_SO) build/modfeat.dll build/hotload-spawn-test $(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so
+# The module's own address mapping (modfeat.cpp placeOf): a module that adds a typed RVA to the load address raw, and one that
+# accepts a place the build does not have; the host test must fail on each (only module a is rebuilt, the rest are copied).
+HOTLOAD_HOST_MUTANTS = HOTLOAD_KEEP_STAGED HOTLOAD_ZERO_BASE HOTLOAD_BUILD_STEAM
+MODFEAT_MAP_MUTANTS = RAW_RVA UNMAPPED_OK
+build/mutant-modfeat-RAW_RVA/modfeat-test-a.so build/mutant-modfeat-UNMAPPED_OK/modfeat-test-a.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	mkdir -p $(@D)
+	$(MODFEAT_SO) -DMUTANT_MODFEAT_$(patsubst build/mutant-modfeat-%/modfeat-test-a.so,%,$@) '-DMODFEAT_BUILD="A"' $(MODFEAT_SRC) -o $@
+hotload-test: build/hotload-test build/hotload-host-test $(HOTLOAD_SO) build/mutant-modfeat-RAW_RVA/modfeat-test-a.so build/mutant-modfeat-UNMAPPED_OK/modfeat-test-a.so build/modfeat.dll build/hotload-spawn-test $(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so
 	./build/hotload-test
 	python3 -B mutants.py --sources "$(HOTLOAD_SRC)" --prefix build/mutant-hotload- $(HOTLOAD_MUTANTS) && echo KILLED $(words $(HOTLOAD_MUTANTS)) hotload mutants
 	./build/hotload-host-test build/hotload-host build .so > build/hotload-host.log || { tail -20 build/hotload-host.log; exit 1; }
 	tail -1 build/hotload-host.log
-	python3 -B mutants.py --sources "$(HOTLOAD_HOST_SRC)" --args "build/hotload-host-mutant build .so" --prefix build/mutant-hotload-host- HOTLOAD_KEEP_STAGED && echo KILLED MUTANT_HOTLOAD_KEEP_STAGED
+	python3 -B mutants.py --sources "$(HOTLOAD_HOST_SRC)" --args "build/hotload-host-mutant build .so" --prefix build/mutant-hotload-host- $(HOTLOAD_HOST_MUTANTS) && echo KILLED $(words $(HOTLOAD_HOST_MUTANTS)) hotload host mutants
+	@for m in $(MODFEAT_MAP_MUTANTS); do d=build/mutant-modfeat-$$m; for n in b badabi noattach; do cp build/modfeat-test-$$n.so $$d/; done; \
+	  if ./build/hotload-host-test build/hotload-host-$$m $$d .so > build/hotload-host-$$m.log 2>&1; then echo "SURVIVED MUTANT_MODFEAT_$$m"; exit 1; fi; echo "KILLED MUTANT_MODFEAT_$$m"; done
 	./build/hotload-spawn-test build/hotload-spawn build .so > build/hotload-spawn.log || { tail -20 build/hotload-spawn.log; exit 1; }
 	tail -1 build/hotload-spawn.log
 	python3 -B mutants.py --sources "$(HOTLOAD_SPAWN_SRC)" --args "build/hotload-spawn-mutant build .so" --prefix build/mutant-hotload-spawn- $(HOTLOAD_SPAWN_MUTANTS) && echo KILLED $(words $(HOTLOAD_SPAWN_MUTANTS)) hotload spawn mutants
