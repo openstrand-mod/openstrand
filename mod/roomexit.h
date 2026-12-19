@@ -31,6 +31,10 @@ struct Event {
     uint16_t reserved=0;
 };
 static_assert(sizeof(Event)==0x1c && offsetof(Event,delivery)==0x18 && offsetof(Event,source)==0x19);
+// Xbox build: the inlined prepare (hold true only) and the event class its dispatch helper is chosen by.
+bool nativeSignaturesOk(const discovery::Sampler& s,mod::ImageBase base);
+void xboxPrepare(uint8_t* flow,bool hold);
+bool xboxEventQueued(const Event* e);
 using Vec3=std::array<double,3>;
 // The sanity box of a destination (game axes, z up): the playable map is within it.
 constexpr double MaxHorizontal=16000,MinHeight=-500,MaxHeight=3000;

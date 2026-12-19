@@ -4,6 +4,11 @@
    "pinned": "0x3668f00",
    "build": "0x3290140",
    "why": "Load-a-slot request: the same ESaveGameType and ESaveGameSlot checks, the same save-exists call, the same restore request with the load request inlined; the same signature (type in dl, slot in r8b)."
+  },
+  {
+   "pinned": "0x33c4bc0",
+   "build": "0x398e460",
+   "why": "The receiver's event broadcast for a service event (delivery 2 and above): the same local DSGraphServiceArgs copy of the event's six words, the same mission system member read; the Xbox build inlines the receiver's dispatch into its callers and calls this function directly."
   }
  ],
  "sites": []
