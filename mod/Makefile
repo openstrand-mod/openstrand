@@ -105,12 +105,13 @@ mulecargo-test: build/mulecargo-test
 .PHONY: mulecargo-test
 test: mulecargo-test
 # The order cargo creator's entry check (orderload.h): the game's bytes or the world-cargo veto's own entry patch.
-ORDERLOAD_MUTANTS = ORDERLOAD_HOOK_REFUSED ORDERLOAD_HOOK_ANY
-build/orderload-test: orderload_test.cpp orderload.h | build
-	$(CXX) $(FLAGS) orderload_test.cpp -o $@
+ORDERLOAD_MUTANTS = ORDERLOAD_HOOK_REFUSED ORDERLOAD_HOOK_ANY ORDERLOAD_XBOX_BYTES
+ORDERLOAD_SRC = orderload_test.cpp orderload.cpp discovery.cpp ../core/core.cpp
+build/orderload-test: $(ORDERLOAD_SRC) orderload.h worldcargo.h fakexbox.h | build
+	$(CXX) $(FLAGS) $(ORDERLOAD_SRC) -o $@
 orderload-test: build/orderload-test
 	./build/orderload-test
-	python3 -B mutants.py --sources "orderload_test.cpp" --prefix build/mutant-orderload- $(ORDERLOAD_MUTANTS) && echo KILLED $(words $(ORDERLOAD_MUTANTS)) order cargo entry mutants
+	python3 -B mutants.py --sources "$(ORDERLOAD_SRC)" --prefix build/mutant-orderload- $(ORDERLOAD_MUTANTS) && echo KILLED $(words $(ORDERLOAD_MUTANTS)) order cargo entry mutants
 .PHONY: orderload-test
 test: orderload-test
 SRC += modstatus.cpp
@@ -1089,8 +1090,8 @@ worldpost-test: build/worldpost-test
 .PHONY: worldpost-test
 test: worldpost-test
 WORLDCARGO_SRC = worldcargo_test.cpp worldcargo.cpp discovery.cpp
-WORLDCARGO_MUTANTS = WORLDCARGO_VETO_OFF WORLDCARGO_CACHE_SCOPE WORLDCARGO_BYTES WORLDCARGO_GENERATOR_KEY WORLDCARGO_TAG
-build/worldcargo-test: $(WORLDCARGO_SRC) worldcargo.h discovery.h | build
+WORLDCARGO_MUTANTS = WORLDCARGO_VETO_OFF WORLDCARGO_CACHE_SCOPE WORLDCARGO_BYTES WORLDCARGO_GENERATOR_KEY WORLDCARGO_TAG WORLDCARGO_STOLEN_PINNED
+build/worldcargo-test: $(WORLDCARGO_SRC) worldcargo.h discovery.h fakexbox.h codepins.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_SRC) -o $@
 worldcargo-test: build/worldcargo-test
 	./build/worldcargo-test

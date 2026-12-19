@@ -1,10 +1,12 @@
 #pragma once
 // World cargo identity and creation suppression. Bytes of a GUID stay in record order, without UUID byte swapping.
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
 #include <set>
 #include <string>
+#include <vector>
 namespace mod::worldcargo {
 using Guid=std::array<uint8_t,16>;
 inline std::string id(const Guid& g){
@@ -27,6 +29,11 @@ std::string encode(const std::string& scope,const std::set<std::string>&);
 bool decode(const std::string& text,const std::string& scope,std::set<std::string>&);
 constexpr uint64_t CreateRva=0x2c470e0,GeneratorRva=0x3443810;
 std::string verify(const discovery::Sampler&);
+// The two entries' pins and the bytes a hook steals from each in the running build (the pin's own bytes there: whole
+// instructions, 13 or more; empty when the pin has a wildcard).
+const codepins::Pin& createPin();
+const codepins::Pin& generatorPin();
+std::vector<uint8_t> stolen(const discovery::Sampler&,const codepins::Pin&);
 void set(bool on,const std::set<std::string>&);
 void install(discovery::Sampler&);
 void uninstall();
