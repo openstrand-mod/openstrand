@@ -150,6 +150,366 @@
    "pinned": "0x22d3fe0",
    "build": "0x233d840",
    "why": "DSTalkComponent::PlaySentence: slot 13 (+0x68) of vtbl<DSTalkComponent> 0x440e400 (RTTI; Steam 0x3cf65e0 slot 13 = 0x22d3fe0); same (this, sentence rdx null-checked, r8d, r9 +0x20 float), this+0x48, this+0x58 send (0x233db50), this+0x70 = int, returns al = 1 / 0 in both"
+  },
+  {
+   "pinned": "0x235b8f0",
+   "build": "0x23b2290",
+   "why": "the entity removal thunk (bosstrap.h RemoveEntity): mov rdx,rcx; xor r9d,r9d; mov rcx,[world global]; xor r8d,r8d; mov rax,[rcx]; jmp [rax+0x20]: the only such code in each build, each reading the paired world global (0x7bc4e70 -> 0x54a3908), whose vtable's +0x20 slot is the paired removal (0x3587110 -> 0x318c5e0)"
+  },
+  {
+   "pinned": "0x235f5a0",
+   "build": "0x23adf30",
+   "why": "an entity's update rate setter: cmp [rcx+0x204],dl; the paired lock global (0x7bc4828 -> 0x7109a20) taken around the store of +0x204 and the world global's +0x130 list (Xbox inlines the list call 0x23fc0e0); called from the pairs of four of its callers (0x2373940 -> 0x23e1200, 0x23ff700 -> 0x246fde0, 0x2cb6f30 -> 0x2d830e0, 0x35f9390 -> 0x320f6b0)"
+  },
+  {
+   "pinned": "0x2377010",
+   "build": "0x23dec70",
+   "why": "a render node's level of detail worked out again (node, flags): or [rcx+0x1a4],0x10; +0x1a8 |= flags; then over +0x1e8 entries of +0x1f0 (Xbox inlines 0x1df1ff0); the only code with that or in the Xbox build; tail-jumped to by the pairs of the min-LOD setter's two callers"
+  },
+  {
+   "pinned": "0x2317410",
+   "build": "0x237d410",
+   "why": "the min-LOD setter's caller: rcx+0x20 -> +0x30 -> +0x20 dword, node at rcx+0x28; the Xbox one has the setter (cmp/store +0x1a0, then the paired 0x2377010 with 1) inlined"
+  },
+  {
+   "pinned": "0x23178a0",
+   "build": "0x237d3e0",
+   "why": "the min-LOD setter's other caller: node at rcx+0x28, least detail 0; the Xbox one has the setter inlined (compare +0x1a0 with 0, store, the paired 0x2377010 with 1)"
+  },
+  {
+   "pinned": "0x26e7120",
+   "build": "0x2770460",
+   "why": "DSPlayerSystem_sExportedSendDSPlayerMessage's body (gestures.cpp): Xbox registers that export name (string 0x4471928, helper 0x27644f0 called from 0x27548c0+0x74c) with lea 0x2767260, a jmp to 0x2770460; both bodies test the player system global (Steam 0x7be7980, Xbox 0x54a3be0, paired), find the local player and hand (message edx, arg r8d, float xmm3, r9) to the player's DSPlayerState handler and dispatch (Steam 0x27e0750, Xbox 0x28af0c0, paired); Xbox has the local player lookup and the handler 0x2737db0 inlined"
+  },
+  {
+   "pinned": "0x242daf0",
+   "build": "0x24a2820",
+   "why": "CameraEntity::GetRTTI: Xbox RTTI dump gives CameraEntity get_rtti 0x24a2820 and vtable 0x442c030 (map of Steam CameraEntity vtable 0x3d198e8) whose slot 0 is 0x24a2820, as Steam slot 0 is 0x242daf0; the byte matcher had paired 0x24a2820 with Steam 0x24289e0 (AIPropertyFactComponentResource::vfunc_4)"
+  },
+  {
+   "pinned": "0x2c2acf0",
+   "build": "0x2e09c50",
+   "why": "the construction request queue push (double.cpp checkConstructRequest): in the paired request builders (0x2c5f850 -> 0x2e170c0) the call right after lea rcx,[manager+0x56a278]; lea rdx,[request] (same queue offset in both); the same growable array push of 0x6c8-byte requests in both"
+  },
+  {
+   "pinned": "0x2ccf1d0",
+   "build": "0x2e13870",
+   "why": "the construction request id kind (double.cpp checkConstructRequest): the same 46-case switch, both jump tables decoded identical; called at the same place in the paired request builders (0x2c5f850 -> 0x2e170c0)"
+  },
+  {
+   "pinned": "0x1c6b0e0",
+   "build": "0x1cf0e00",
+   "why": "the render flags push (double.cpp BootsApi): test of the render global, test [rcx+8], the flag compute call (0x1cf0d30, which the map took for the push itself), then tail jmp [r9+0x58]; all three Xbox callers pair with Steam callers of 0x1c6b0e0"
+  },
+  {
+   "pinned": "0x23618c0",
+   "build": "0x23c7630",
+   "why": "EntityComponent_ExportedRemove (double.cpp mask 9): the Xbox export helper 0x23c6910 refers only to that name string and its sole caller 0x23b82a0 passes lea 0x23c7630 (at 0x23b833e); same body in both: test rcx; mov rdx,rcx; mov rcx,[rcx+0x48]; jmp to the paired remover (0x235b930 -> 0x23b4340); the map had given 0x23c7630 to 0x3771aa0 (DamagePassOnComponent_ExportedDetach), which the mod does not use"
+  },
+  {
+   "pinned": "0x22b8fe0",
+   "build": "0x231a220",
+   "why": "the art-parts part toggle (double.cpp partToggle): the paired part setter (0x22b2770 -> 0x231a0f0) calls 0x22b8fe0 in Steam and 0x231a220 in Xbox; 0x231a220 takes (ArtPartsData, on, index) and holds 0x22b8fe0's whole body inline: and/or of the part's +0x2c bit 0, the parent +0x18 bit 0 test and the paired chain check (0x22b94d0 -> 0x2321420), then the paired child worker (0x22b8f10 -> 0x2321170) with flag 0, which does the rest of 0x22b8fe0 (bit 1, vcall +0x78, children)"
+  },
+  {
+   "pinned": "0x22b8f10",
+   "build": "0x2321170",
+   "why": "the art-parts child toggle worker (part, on, entity, model, ArtPartsData, check parent): instruction for instruction the same in both (cmp [rsp+0x78],0; +0x2c bits 0/1; vcall [rax+0x78]; loop over +0x8 count of +0x10 children calling itself with 1); called by the paired toggle entry (0x22b8fe0 -> 0x231a220)"
+  },
+  {
+   "pinned": "0x22b94d0",
+   "build": "0x2321420",
+   "why": "the art-parts parent chain check: the same 12 instructions in both (walk +0x18 parents, fail on a clear +0x2c bit 0); called from the toggle's parent test in both (0x22b8fe0 -> inline in 0x231a220)"
+  },
+  {
+   "pinned": "0x22fb3e0",
+   "build": "0x2363080",
+   "why": "the actor registry insert: called at the same place (after actor +0x18 = locator, +0x8e = 0, r8d = id +0x8) by GameActor::vfunc_23 in both (0x22f7ba0 -> 0x235f370, vtable pair); both take the paired registry global (0x7bbb8c0 -> 0x54a38e0), its lock +0x4d0 through the paired imports (0x3b3a518 -> 0x3e0c550, 0x3b3a528 -> 0x3e0c530) and hash the locator's +8/+0x10 with crc32 into the map at +0x4c0"
+  },
+  {
+   "pinned": "0x2dc9210",
+   "build": "0x279e280",
+   "why": "DSGameActor::vfunc_23 (its initializer): slot 23 (+0xb8) of the DSGameActor vtable in both (Steam 0x3dfedc0, Xbox 0x44d5c48 by RTTI name); the Xbox one has GameActor::vfunc_23 inlined and ends in the same tail jmp [[actor+0x10]+0x130]. Replaces the map's call-vote pair with 0x2363080, which is the registry insert"
+  },
+  {
+   "pinned": "0x22fbd10",
+   "build": "0x2363eb0",
+   "why": "the actor release: called after the same 0x1fffff id check with the id at +0xc0 by the RTTI-paired GameActorSetupSequenceEntityVariableInstance destructor (0x24d5b50 -> 0x2563920) and vfunc_1 (0x24d8dd0 -> 0x2563a00); the same body (units +0x448/+0x440 indexed by id >> 13, unit +0x30/+0x40/+0x48, actor +0x20, unit vt+0x108, actor vt+0xd0) with the unit release 0x22f8df0 inlined; the Xbox one loads the manager global (0x54a38e0) itself and takes the id pointer in rdx as before"
+  },
+  {
+   "pinned": "0x2cd1f60",
+   "build": "0x2d991b0",
+   "why": "DSBaggage2_GetBaggageCaseType: both are registered under that name string (Steam lea at 0x2c0679d in DSBaggage2Symbols::vfunc_2, Xbox lea at 0x2d860b2 passed to the registration helper 0x2d98720 that references the string); identical bytes mov rax,[rcx+0x28]; movzx eax,byte [rax+0x3b]; ret"
+  },
+  {
+   "pinned": "0x283af00",
+   "build": "0x28c9b30",
+   "why": "add a name to the local player (gear.cpp backpack name add): DSBackpackEntity's MsgEntityInit (RTTI handler 0x2bdf370 -> 0x2d067a0) calls it with ecx=0xe183ae5, rdx=[backpack+0x370], r8d=0 in both builds (Xbox call at 0x2d069f1); the Xbox body inlines the player lookup (manager global, paired) and the locked register 0x23c3640 (lock at player +0x148, map at +0x138, flag r8b)"
+  },
+  {
+   "pinned": "0x284a670",
+   "build": "0x28c9c80",
+   "why": "remove a name from the local player (gear.cpp backpack name remove): DSBackpackEntity's MsgPrepareForRemoval (RTTI handler 0x2be2cf0 -> 0x2d079d0) calls it with ecx=0xe183ae5 in both builds; the Xbox body inlines the player lookup and the locked remove 0x23c6ef0 (the map had paired 0x23c6ef0 itself here, but 0x23c6ef0 takes the player in rcx and 0x28c9c80 takes only the name like 0x284a670)"
+  },
+  {
+   "pinned": "0x23c5d80",
+   "build": "0x2434130",
+   "why": "find a name on the local player (gear.cpp backpack name find): identical bodies (player lookup, lock +0x148, map +0x138 search, unlock), called with the name 0x3aebc9f0 by 0x2cc3300 and by its pair 0x2d7d660"
+  },
+  {
+   "pinned": "0x27a2eb0",
+   "build": "0x289a2a0",
+   "why": "the porter suit's variation by index (looks.cpp variation of): component +0x78 resource reference, then the resource's Variants count +0x48 and array +0x50, index edx; Xbox inlines the reference getter 0x1dde990 (its pair 0x234bd60's body); called with [porter+0x54f8] by the exos setter 0x2686810 -> 0x2791250 (both test and store +0x3a50 of the mesh controller) and by 0x272a070 -> 0x27d2cf0 (paired high)"
+  },
+  {
+   "pinned": "0x235b930",
+   "build": "0x23b4340",
+   "why": "an entity's remove component (entity, component) (gearlook.cpp/looks.cpp remove component): the same opening (r11 frame, flags +0x88 bit 31 test, component vtable +0x38 kind test, 0x235bf60 -> 0x23addd0 on kind 3, lock at +0x288); the Steam wrapper 0x235b910 (mov rdx,rcx; mov rcx,[rcx+0x48]; jmp 0x235b930) is inlined in Xbox callers, e.g. the cap colour 0x2878450 (mov rcx,[rax+0x48]; mov rdx,rax; call 0x23b4340) where Steam's 0x284aa30 calls 0x235b910"
+  },
+  {
+   "pinned": "0x2f5a950",
+   "build": "0x289d110",
+   "why": "the drive input object's vtable slot 2 (pinned vtable 0x3e229b8 +0x10, Xbox vtable 0x455f838 +0x10): both bodies are mov dword [rcx+0x48],0; ret"
+  },
+  {
+   "pinned": "0x2f6a990",
+   "build": "0x34cd320",
+   "why": "the drive input object's vtable slot 4 (pinned vtable 0x3e229b8 +0x20, Xbox vtable 0x455f838 +0x20): the same code in both builds"
+  },
+  {
+   "pinned": "0x2f532c0",
+   "build": "0x348db10",
+   "why": "the pooled vehicle creator (pool, descriptor word*, WorldTransform*, float): the only callee of that shape in the Xbox pair of its caller 0x26cae00; reads the vehicle manager slot (0x54a4c40 = map of 0x7bfecc0) +0x28 unit table by descriptor & 0xf, the unit's +0x80 resource, the same 0xfc0/0x1c0 descriptor test and +0x58/+0x38 resource chain, calls the pool spawn (0x2f534e0 / 0x348d800) with the same arguments, then clears [pool+i*8+0x20] and returns [pool+i*8]"
+  },
+  {
+   "pinned": "0x2390260",
+   "build": "0x23fc650",
+   "why": "the model's first physics instance (model, int* index): count +0x58, array +0x60 of 0x100-byte entries, entry +0xd0 pointer and +0x1c bit 8, writes -1 or the index; identical code; its Xbox caller 0x2ba7560 passes entity +0xb8 (the model) as the pinned wrapper 0x234dcd0 does"
+  },
+  {
+   "pinned": "0x1dde990",
+   "build": "0x1e79ab0",
+   "why": "the resource reference resolver (Ref*): [ref] header, tag bit 59 of [header+8], loaded object [header+0x20], a balanced lock inc / release (0x19f5e50 = 0x1a4cbf0), returns the object. Phase 1 paired it with 0x234bd60, which reads its reference from [rcx+0x58] (another function); 0x1e79ab0 was paired with 0x2390460, an index search over [rcx+0x60]+0xd8 (wrong)"
+  },
+  {
+   "pinned": "0x3054950",
+   "build": "0x3571fb0",
+   "why": "FadeInScreen: the UI node graph bindings register it with the name string FadeInScreen (paired by string) in both builds (lea rax,fn just before lea rdx,name)"
+  },
+  {
+   "pinned": "0x30549a0",
+   "build": "0x3571f60",
+   "why": "FadeOutScreen: registered with the name string FadeOutScreen in both builds; same arguments (cl, dl, xmm2), the hub getter then the body"
+  },
+  {
+   "pinned": "0x2fff260",
+   "build": "0x3557090",
+   "why": "the fade out body: FadeOutScreen's tail jump target in the Xbox build (the pinned build goes through the thunk 0x2fff250); same start, player-number lookup inlined"
+  },
+  {
+   "pinned": "0x2fff250",
+   "build": "0x3557070",
+   "why": "the fade out thunk: a lone jmp to the fade out body in both builds"
+  },
+  {
+   "pinned": "0x2fff0f0",
+   "build": "0x3557250",
+   "why": "the fade in body: FadeInScreen's tail jump target in the Xbox build and the target of the thunk 0x3557080 (paired with 0x2fff0c0)"
+  },
+  {
+   "pinned": "0x2fffcc0",
+   "build": "0x3557590",
+   "why": "the fade state: reads +0x12 (1: the fading checks under the +0x28 lock, returns 1 or 2; 0: the HUD fade logic's +0x20), the lock part as a callee in the Xbox build"
+  },
+  {
+   "pinned": "0x2348220",
+   "build": "0x23b3f90",
+   "why": "Entity AddComponent: Humanoid::Init's call after CreateComponent reaches it directly in the Xbox build (the pinned build through the one-jump thunk 0x2348210); same body (vt+0x38 kind 3 test, +0x68 resource +0x31, the +0x90 component array)"
+  },
+  {
+   "pinned": "0x24417b0",
+   "build": "0x24ba940",
+   "why": "CapsuleComponent's listener (+0x50 vtable) slot 1 in both builds: gets the other entity, then jumps to [listener+0x20] (the contact filter) with the owner at listener-8"
+  },
+  {
+   "pinned": "0x2458ed0",
+   "build": "0x24d5890",
+   "why": "the mounter's re-enable (+0x70 capsule reference, +0x88 latch, then vtable +0x60): the same steps; the Xbox build inlines the capsule Enable it calls"
+  },
+  {
+   "pinned": "0x2743a70",
+   "build": "0x27bb2b0",
+   "why": "the player's fixed-place hold call (DSPlayerParamComponent+0x8380 vtable slot 105 in both builds): mover = [this+8], then the hold; the Xbox build has the hold 0x26bd130 inlined here, it has no copy of its own (the map's 0x26bd130 pair is this caller)"
+  },
+  {
+   "pinned": "0x270b360",
+   "build": "0x27bb4d0",
+   "why": "the player's let-go call (the same vtable, slot 112): mover = [this+8], then the let go 0x2696c50, inlined in the Xbox build (+0x730, +0x73c, state 3)"
+  },
+  {
+   "pinned": "0x2741df0",
+   "build": "0x27c6e30",
+   "why": "the player-side float setter: the same bytes; the map's 0x28cd6f0 is the riding state's own setter that loads the porter from [state+0x30] first"
+  },
+  {
+   "pinned": "0x2741c80",
+   "build": "0x27c6db0",
+   "why": "the player-side one-frame pulse: the same bytes, next to the bool setter 0x273f7f0 / 0x27c6dd0"
+  },
+  {
+   "pinned": "0x1b54bd0",
+   "build": "0x1bcd140",
+   "why": "the zipline link's list append: the same body (grow check, element store, count increment); the map's 0x2e09c50 is another function of the same size; the Xbox link 0x2e5b560 (pair of 0x2ce5520 by vtable 0x44c8568 slot 2) calls 0x1bcd140 where the pinned link calls 0x1b54bd0"
+  },
+  {
+   "pinned": "0x26303b0",
+   "build": "0x26bb5d0",
+   "why": "the area-change busy predicate: the session's save list (+0x328/+0x330 entries, kind +0xc in 6..15) then the area manager global (paired) +0x28 state check; the Xbox one has both callees 0x362d4d0 and 0x1de1310 inlined; the paired loading screen LoadBusy 0x324ee40/0x3809020 calls it at the same place"
+  },
+  {
+   "pinned": "0x3258eb0",
+   "build": "0x380c6b0",
+   "why": "the loading screen OnPressAccept: DSUILoadingScreenMenuFunction::OnPressAccept is a jump to it in the pinned build; both call the UI root getter (paired 0x30125a0/0x355af80), read +0x2c8, call LoadBusy (paired), then the game state global's flag call, +0x18 test and +0x28 store"
+  },
+  {
+   "pinned": "0x33e5a60",
+   "build": "0x39d1980",
+   "why": "the area-change event handler: both test the mode byte, store +0xac=1 and +0x88=0, read +0xb8/+0xbc, look up the place (+0x568/+0x578) and pass +0xb4 as the area; the Xbox one has RequestAreaChange 0x26368a0 inlined (its call of the switch with r8d/r9d and the state set with 0x20000000)"
+  },
+  {
+   "pinned": "0x32c6b80",
+   "build": "0x38966e0",
+   "why": "the area manager's switch: the same log string RequestSwitchArea. CurrentArea:%d => %d, the same +0x48/+0x4c/+0xa0/+0xa4 uses; called by the RequestAreaChange steps in both builds"
+  },
+  {
+   "pinned": "0x1de1310",
+   "build": "0x1e7fac0",
+   "why": "the area manager's busy check: +0x28 state 0 or 5, then the same +0x18/+0x20 queue check; the Xbox busy predicate's inlined copy and the inlined RequestAreaChange call 0x1e7fac0"
+  },
+  {
+   "pinned": "0x336b250",
+   "build": "0x3942f70",
+   "why": "DSExMissionResourceBase vtable slot 26 (+0xd0), the first destination getter: the RTTI vtables 0x3ec6b48/0x3ec7ad0/0x3ec7f28 (paired by RTTI to 0x45e2668/0x45e2408/0x45e2aa0) hold it there; the same +0xd8 count, +0xe0 list, reference count +0x18"
+  },
+  {
+   "pinned": "0x3366180",
+   "build": "0x39424e0",
+   "why": "DSCollectMissionResource vtable slot 26 (+0xd0): the RTTI vtables 0x3ec0230/0x3ec0d78 (paired by RTTI to 0x45e2f30/0x45e2ce8) hold it there; the same +0xc0 count, +0xc8 list"
+  },
+  {
+   "pinned": "0x336d2e0",
+   "build": "0x3943620",
+   "why": "DSDynamicLostObjectMissionResource vtable slot 26 (+0xd0): the RTTI vtable 0x3ec85e0 (paired by RTTI to 0x45e28c0) holds it there; the same +0xd0 count, +0xd8 list"
+  },
+  {
+   "pinned": "0x34030d0",
+   "build": "0x39ecbf0",
+   "why": "the terminal's leave: both reset the request at mission system +0x815c8 (0x28ba220/0x296acc0, paired), then empty the completed list (the pinned build's call of 0x33a1760, inlined in the Xbox one: free [+0x81528], zero +0x81520/+0x81528), the deferred list (+0x81530/+0x81538) and delete the pieces taken"
+  },
+  {
+   "pinned": "0x2c43590",
+   "build": "0x2dc5800",
+   "why": "the closed-area check of another player's structure: both test +0xaf bit 0x20 and +0xb2 == 2 first, end with or +0xaa |= 0x40, +0xab |= 1, +0xaf |= 0x20 (the tail occurs once in each build), and are called from DSConstructionPoint vfunc 3 (+0x1d70 / +0x1d7f, paired by string) and one other paired caller"
+  },
+  {
+   "pinned": "0x2cf5700",
+   "build": "0x2e2f300",
+   "why": "DSJumpStandConstructionPoint vtable slot 12 in both builds (the type's RTTI vtable 0x3de0d38 / 0x44c4600)"
+  },
+  {
+   "pinned": "0x2c9b780",
+   "build": "0x2ddf2f0",
+   "why": "the construction records' load: the same two hash constants (0x679b4b7d, 0x323dc9ec) into the same call (0x26215a0 / 0x26a7c90), the manager [0x7bf4960] / [0x54a3de0] (paired data); in the Xbox build its wrapper 0x2c9bc70 is inlined into the caller, which calls it at 0x2f6c1f7"
+  },
+  {
+   "pinned": "0x2ccec10",
+   "build": "0x2ddefe0",
+   "why": "the construction records' save writer: the same loop over manager +0x56a258/+0x56a260 with the same skip tests (+0xad & 8, owner +0xb2, +0xb1 & 2); its only caller is the save chain (0x2ccef1f / 0x2f6b4a8)"
+  },
+  {
+   "pinned": "0x2e2f0a0",
+   "build": "0x2f967d0",
+   "why": "the tar pool's sample (map pair, high): same pool fields read, rdx the point; the tar value wrapper 0x298e110 is inlined into the Xbox structure tick, which calls this directly"
+  },
+  {
+   "pinned": "0x34abff0",
+   "build": "0x3aaf760",
+   "why": "the user id release wrapper: `mov rdx,rcx; mov rcx,[user global]; test; jne inner; ret` in the pinned build, `cmp [user global 0x54a4df8],0; je; mov rdx,rcx; jmp 0x3aadfa0` in the Xbox build; the Xbox sign consumer 0x3a5efd0 calls 0x3aaf760 right after the user assign 0x3aaf780 where the pinned consumer calls 0x34abff0. The map's 0x3aadfa0 is the inner function (user in rdx); its 0x2f38990 -> 0x3aaf760 pair is a 6-byte flag setter, wrong"
+  },
+  {
+   "pinned": "0x34aec90",
+   "build": "0x3aadfa0",
+   "why": "the user id release's inner function: both `push rbp; push rsi; sub rsp; cmp dword [rdx],2; mov rbp,rdx; ...`, reached from the wrappers 0x34abff0 / 0x3aaf760"
+  },
+  {
+   "pinned": "0x1c3e950",
+   "build": "0x1ccfcf0",
+   "why": "PhysicsInstance::get_CollisionFilterInfo: the pinned RTTI getter 0x1c36160 is a thunk to the body 0x1c3e950 (mov eax,[rcx+0x58]; mov [rdx],eax; ret); the Xbox RTTI getter of the same name registers the same 3-instruction body 0x1ccfcf0 directly"
+  },
+  {
+   "pinned": "0x2b649a0",
+   "build": "0x2c83f50",
+   "why": "DsMuleMissionCommand_sExportedForceSetCPPhase: the pinned export 0x2b642d0 is a jump to 0x2b649a0 (look the camp up by UUID, 0x2af93f0, then switch on the phase 0..5 at camp+0x208); the Xbox export registered with the same name string (MuleCP_ForceSetCPPhase, registration 0x2c82128) is 0x2c83f50: the same lookup (0x2c067f0, the same +0xe0/+0xd8 scan) and camp+0x208 handed to the outlined phase switch 0x2c75a90 (the same six cases on +0x8/+0xc/+0x1c)"
+  },
+  {
+   "pinned": "0x2af6930",
+   "build": "0x2c38220",
+   "why": "MULE damage queue: called by the paired MULE defeat (0x2aa8000 -> 0x2bf51f0) at the same place with (damage component +0xe90, kind+1); both run the component's vt+0x170 with a record, set record+0x58 |= 8 when the paired alert check 0x2aac870 -> 0x2bef470 says so, and append the 0x90-byte record to component+0x50 with the paired append 0x2af1660 -> 0x2c35430; the Xbox one has no by-the-player argument (every pinned caller passes 0)"
+  },
+  {
+   "pinned": "0x2b23440",
+   "build": "0x2c291a0",
+   "why": "MULE damage step: the pinned flush 0x2af97d0 (one caller, the defeat) loops 0x2b23440(component) while component+0x50 > 0; the Xbox defeat 0x2bf51f0 has that loop inlined calling 0x2c291a0; the same prologue bytes and 312 of 442 instructions alike (map10 pair, callers 1)"
+  },
+  {
+   "pinned": "0x2e98310",
+   "build": "0x3007b70",
+   "why": "the notice store's drop by id (lists = store+0x568, id): fdiff 33 of 34 rows alike (the same map lookup at +0x18, then +0x10 = -1, +0x78 &= 0xfa, +0x44 = 0); called with ([notice+0x10]) right after the store's vt+0x70 in the pinned removal 0x2e981c0 and in each Xbox inline copy of it (e.g. 0x2c1830d in 0x2c18050, the pair of the removal's caller 0x2b231c0)"
+  },
+  {
+   "pinned": "0x34d5a80",
+   "build": "0x30c9350",
+   "why": "AIIndividualComponent_ExportedAlertForEntity's body: the pinned export 0x34ef1d0 is jmp 0x34d5a80, its Xbox pair (map10 export evidence) 0x30e7250 is jmp 0x30c9350; both take (component rcx, entity rdx), test the owner's +0x88 bit 7 and build an AIAlertForEntityMessage (the pinned one through calls, the Xbox one inline: vtbl<AIAlertForEntityMessage>)"
+  },
+  {
+   "pinned": "0x2be3270",
+   "build": "0x2ceaf90",
+   "why": "DSAIIndividualComponent::OnMsgSleepAIIndividual (named handler in both, the pinned name a thunk to it): ai = [component+0x50], message byte +0x10 picks sleep or wake; the pinned one jumps to 0x2551cb0 / 0x2560d90, the Xbox one has both bodies inline (the same switches on ai+0x48: sleep 1,2 kept, 3->1, else 2; wake 0,3 kept, 2->0, else 3); the Xbox image has no standalone copy of either"
+  },
+  {
+   "pinned": "0x299c1a0",
+   "build": "0x2aa67b0",
+   "why": "BT gameplay check: called by DSGazerGameActor::vfunc_28 right after the +0x1b4 bit-25 test in both (Steam 0x29961b9, Xbox 0x2a9d581); all 3 Steam callers' pairs call it; the Xbox body merges the two event-mask tests into one constant (0x211801642fe9d64b|0x0010420041441932) and loads the manager itself"
+  },
+  {
+   "pinned": "0x2781e70",
+   "build": "0x28a1830",
+   "why": "drag (pull) state constructor: stores the drag vtable (Steam 0x3d841f8, Xbox 0x44861e8) and the routine at +0x130; 94 of 119/116 rows the same; the map's 0x289f560 has 4 rows the same (the sibling state's constructor)"
+  },
+  {
+   "pinned": "0x2b07fb0",
+   "build": "0x2c46aa0",
+   "why": "DSMuleWeaponComponent::OnMsgGameActorSequenceOccupied: the pinned handler is a jmp thunk (0x2b2d750) to this body, which calls 0x2bb60f0 (cmp [rdx+0x10],0; setne; mov [rcx+0x268],al); the Xbox registers the body itself as the handler (RTTI name) with that setter inlined; the rest identical (+0x4f0, 0x2aac870 -> 0x2bef470 ==3, +0x88, tail jmp 0x2bc5fc0 -> 0x2cd7bf0 with r8b=1 and dl=on/0)"
+  },
+  {
+   "pinned": "0x2bb5c70",
+   "build": "0x2cd7cd0",
+   "why": "the NPC weapon update: the pinned DSNpcWeaponComponent::OnMsgModifyAnimatedPose is a jmp thunk (0x2bc7840) to it; the Xbox registers the body itself (RTTI handler name); both start cmp byte [rcx+0x268],0; jne out; then +0xd0 test"
+  },
+  {
+   "pinned": "0x271bc00",
+   "build": "0x27c85c0",
+   "why": "Sam's MsgDamage handler: the pinned DSPlayerEntity::OnMsgDamage 0x2759760 is a one-jump thunk to 0x271bc00; the Xbox registers the body itself as DSPlayerEntity::OnMsgDamage (0x27c85c0, RTTI handler): the same 24 instructions (+0x520 damage component, its slot +0xf0 with msg+0x20, tail jump on, else msg+8 = 1)"
+  },
+  {
+   "pinned": "0x2713fc0",
+   "build": "0x279e280",
+   "why": "slot 23 (+0xb8) of the shell launcher and airplane actor vtables (0x3e032e0 -> 0x44df4a0, 0x3e036f0 -> 0x44dfb30) in both builds; Steam's is a 5-byte jmp to DSGameActor::vfunc_23 0x2dc9210, the Xbox slot holds DSGameActor::vfunc_23 itself (the player actor's slot 23 too)"
+  },
+  {
+   "pinned": "0x2b53c20",
+   "build": "0x2c4c380",
+   "why": "MULE close-combat update: slot 3 (+0x18) of the DSMuleWeaponComponent+0x430 vtable in both (0x3dba370 -> 0x44ab7a0, 12 slots, slot 7 the paired event latch 0x2b459b0 -> 0x2c4ca60); the same body (frame 0x250, owner +0x8 -> +0xa8 slot +0xe0 call, state +0x10 == 5, +0x6e0 index *0x30 into +0x58, flag +0x20)"
   }
  ],
  "sites": [
@@ -320,6 +680,564 @@
    "build": "0x440e400",
    "size": 128,
    "why": "vtbl<DSTalkComponent> (soundsync RvaTalkVtable): RTTI pair; the map covers only 0x20 bytes, and soundsync reads slot 13 (+0x68, PlaySentence 0x22d3fe0 -> 0x233d840); 16 slots"
+  },
+  {
+   "pinned": "0x23aa83a",
+   "build": "0x2411cfb",
+   "size": 3,
+   "why": "SkinnedModel animate's tail (animpose.cpp): the pose pointer moved to rcx before the model-matrices call. Steam 0x23aa83a mov rcx,rdi; call 0x1d8aa20 (matrices); cmp [rbx+0x338],0; je; lea r8,[rbx+0x2e0]; mov rcx,rdi; lea rdx,[rbx+0x308]; call 0x1d8a660 (bounds). Xbox 0x2411cfb mov rcx,rdi; mov [rbp+0x30],r12d; call 0x1e19a80 (paired matrices); cmp [rbx+0x338],r12d; je; the same bounds call to 0x1e196c0 (paired); the aligner had taken a mov of the inlined pose finish at 0x2411cad"
+  },
+  {
+   "pinned": "0x2737db0",
+   "build": "0x27704df",
+   "size": 1,
+   "why": "the DSPlayerState message handler (gestures.cpp's check that the send reaches the dispatch): Steam 0x2737db0 mov rbx,[rcx+0x520]; test; je; vtable call [rax]; IsKindOf RTTI<DSPlayerState>; call dispatch 0x27e0750. On Xbox it is inlined in the send body 0x2770460 at 0x27704df: mov rbx,[rcx+0x520]; test rbx,rbx; je; mov rax,[rbx]; call [rax]; the same type test; call 0x28af0c0 (the paired dispatch); no other copy exists (0x28af0c0 has this one caller)"
+  },
+  {
+   "pinned": "0x27e0c39",
+   "build": "0x28af4ed",
+   "size": 7,
+   "why": "gesture request 7 in the dispatch (message 0x26c38479): Steam 0x27e0c39 mov r8d,[0x4af1150]; mov edx,7; mov rcx,[rdi+0x428]; xorps xmm3; call 0x273fba0. Xbox 0x28af4ed mov rcx,[r9+0x428]; mov edx,7; ...; call 0x2815140 (paired with 0x273f9a0, the function Steam's wrapper 0x273fba0 calls; the wrapper is inlined: [rcx+0x2c0]+0xc8, mask [0x4ff1f24]=0x1fffff as [0x4af1150], -1.0, variant). The aligner had placed it at the later mov r9d (0x28af501), after the request number"
+  },
+  {
+   "pinned": "0x22fb41f",
+   "build": "0x23630b8",
+   "size": 7,
+   "why": "in the registry insert pair (0x22fb3e0 -> 0x2363080): lea r8,[rbp+8], the start of the crc32 of the locator's +8 and +0x10 into the map at +0x4c0; the Xbox one loads the registry global inside the function and also hashes +0x88"
+  },
+  {
+   "pinned": "0x2cd1386",
+   "build": "0x2d60c66",
+   "size": 7,
+   "why": "the baggage array export DSBaggage2 (0x2cd1380) is a jmp thunk in the Xbox build (0x2d4ab20 -> body 0x2d60c60); +6 is the mov of the DSBaggage2Manager global (0x7bf4968 -> 0x54a3dc8, data pair) before the 0x1fffff index mask, the 0x240 stride (lea rax,[rax+rax*8]; shl rax,6) and the +0x41 in-use byte in both"
+  },
+  {
+   "pinned": "0x19f4830",
+   "build": "0x1a465e0",
+   "size": 1,
+   "why": "the type factory: the runtime place is the function start (the map's call-vote pair 0x19f4830 -> 0x1a465e0, 77 calls); the same contract (descriptor kind byte +4 picks the constructor from +0x20/+0x48/[+0x10]+0x10, size helper, alloc, constructor(descriptor, object), returns the object), the Xbox one with its two switches outlined (0x1a46530, 0x1a46440). This site makes the port report read the function start, not the aligner's 0x1a465e5"
+  },
+  {
+   "pinned": "0x2b7e290",
+   "build": "0x35095f5",
+   "size": 7,
+   "why": "the player parameter getter (+0xe0, else +0xe8) has no copy of its own in the Xbox build: it is inlined at the Higgs stamina call site (0x2fc289c -> 0x35095ee, in the DSHiggsGameActor initializer pair 0x2fc2610 -> 0x3509430, after the paired global 0x7bf29b8 -> 0x54a3d88); 0x35095f5 is its first instruction mov rax,[rcx+0xe0], the same 16 bytes as the pinned getter. The mod never calls it"
+  },
+  {
+   "pinned": "0x2b7e470",
+   "build": "0x3509608",
+   "size": 4,
+   "why": "the parameter table getter (+0x28, the float at 4*index) is inlined at the same call site in the Xbox build with the index 0x6a folded: mov rax,[rax+0x28]; vcvttss2si ecx,[rax+0x1a8] (0x1a8 = 4*0x6a). The mod never calls it"
+  },
+  {
+   "pinned": "0x3d60906",
+   "build": "0x28786cb",
+   "size": 1,
+   "why": "the suit colour limit (looks.h SuitLimitRva, 15): Steam's colour setter 0x284cda0 compares with this data byte (cmp dl,[0x3d60906]); its Xbox pair 0x28786b0 has the limit as the immediate of cmp sil,0xf at 0x28786c8 (40 80 fe 0f), the byte at 0x28786cb"
+  },
+  {
+   "pinned": "0x2805d86",
+   "build": "0x28861dd",
+   "size": 7,
+   "why": "the inventory update's mesh controller (charlooks.cpp): Steam 0x2805ce0 lea r13,[rax+0xa60] right after mov r15,[rax+0x54c0] (rax = [rcx+0x60], the porter); its Xbox pair 0x2886150 lea r14,[rax+0xa60] right after mov r9,[rax+0x54c0], the same opening (the same xmm saves, cookie, [rcx+0x60])"
+  },
+  {
+   "pinned": "0x2812c5e",
+   "build": "0x2893ce0",
+   "size": 6,
+   "why": "the hood state machine's state load (charlooks.cpp hood state): Steam 0x28125a0 mov eax,[rsi+0x4970] then cmp eax,0xc and the 13-case switch; its Xbox pair 0x28934c0 loads it at the loop head movsxd rax,[rbp+0x4970]; cmp eax,0xc; ja; jump table 0x2894e80 (13 cases); the only load before a switch in either"
+  },
+  {
+   "pinned": "0x27f0fd9",
+   "build": "0x2866066",
+   "size": 7,
+   "why": "the accessory list's first worn flag (mod_runtime_ownlook.cpp): Steam's inventory update 0x27eec30 walks the list inline from lea rdi,[rsi+0x3816]; Xbox's update 0x288a570 calls the walk helper 0x2866060 (inventory rcx, kind dl) for each kind, which starts add rcx,0x3816; cmp [rcx-0x1d],r10b; cmp [rcx],0; [rcx+0x2] +0x34 test: the same layout"
+  },
+  {
+   "pinned": "0x27f0fe6",
+   "build": "0x288cadd",
+   "size": 9,
+   "why": "glasses A worn test (kind 0x0d; mod_runtime_ownlook.cpp): Steam cmp [rax-0x1d],0xd in the inline walk, then and 0xfd of +0x4c80; Xbox mov dl,0xd; mov rcx,rdi; call 0x2866060 (the walk helper), then the same and 0xfd of [rdi+0x4c80]"
+  },
+  {
+   "pinned": "0x27f1001",
+   "build": "0x2866099",
+   "size": 13,
+   "why": "64 accessory entries of 0x40 bytes (mod_runtime_ownlook.cpp): Steam inc rdx; add rax,0x40; cmp rdx,0x40; jl; Xbox's walk helper 0x2866060 inc eax; add rcx,0x40; cmp eax,0x40; jl"
+  },
+  {
+   "pinned": "0x27f14b6",
+   "build": "0x288ceb7",
+   "size": 9,
+   "why": "the cap's worn test (kind 0x0f; mod_runtime_ownlook.cpp): Steam cmp [rax-0x1d],0xf, then and 0xdf of +0x4c80 and the hood state +0x4970 read; Xbox mov dl,0xf; mov rcx,rdi; call 0x2866060, then the same and 0xdf of [rdi+0x4c80] and read of [rdi+0x4970]"
+  },
+  {
+   "pinned": "0x27313d4",
+   "build": "0x27b7a48",
+   "size": 7,
+   "why": "the mesh controller update's call site (selfview.h ControllerUpdateSite): Steam 0x2731390 (reached by a jmp from DSPlayerEntityRep::OnMsgEntityRepUpdate 0x2759880) lea rcx,[rdi+0xa60]; call 0x26c16d0; then [rdi+0x54c8] call 0x27d3d70; Xbox inlines it into the handler's pair 0x27b7980 (RTTI): lea rcx,[rbp+0xa60]; call 0x2793e10 (paired with 0x26c16d0); then [rbp+0x54c8] call 0x288fbd0 (paired with 0x27d3d70)"
+  },
+  {
+   "pinned": "0x2f5a310",
+   "build": "0x2f45990",
+   "size": 24,
+   "why": "VehicleDriveCtl SetEngine is inlined in the Xbox build: the engine-on copy in the Xbox pair of 0x2dde350 (ctl at +0x330: state +0x348 2 -> 3, the handle +0x330 copied to a temporary and addref'd, flags at handle+0x544 |= 1, &= ~2, release), the same steps as the pinned function's on branch"
+  },
+  {
+   "pinned": "0x2f6f4a0",
+   "build": "0x34a3081",
+   "size": 24,
+   "why": "the vehicle's is-driven test (+0x63c, +0x528, input vt+0x18) is inlined in the Xbox pair of its caller 0x2f9cb00"
+  },
+  {
+   "pinned": "0x2f5a678",
+   "build": "0x3492277",
+   "size": 19,
+   "why": "Attach: the drive component lookup (entity+0x90, the drive component's RTTI key 0x50223f0 = map of 0x4b35d30, component lookup 0x2310490)"
+  },
+  {
+   "pinned": "0x242d660",
+   "build": "0x3492333",
+   "size": 24,
+   "why": "the drive component's route source (+0x78 ? +0x50 : +0x98 ? [+0x88] : 0) is inlined in the Xbox Attach before its read of [source+0x30]"
+  },
+  {
+   "pinned": "0x2f5a65a",
+   "build": "0x3492249",
+   "size": 20,
+   "why": "Attach: SetController on the vehicle. The Xbox build builds a temporary vehicle handle (vehicle+0x20, 0, 0), addrefs it and passes its address; the Xbox SetController releases it"
+  },
+  {
+   "pinned": "0x2f5a68b",
+   "build": "0x349228a",
+   "size": 14,
+   "why": "Attach: ctl+0x100 = the drive component, after the vehicle+0x318 lock address"
+  },
+  {
+   "pinned": "0x2f5a6b2",
+   "build": "0x34922b1",
+   "size": 25,
+   "why": "Attach: ctl+0x1c = vehicle+0x314 read under the vehicle+0x318 lock"
+  },
+  {
+   "pinned": "0x1c43e24",
+   "build": "0x23f9c26",
+   "size": 24,
+   "why": "the drive-to helper is inlined in the Xbox pair of its caller 0x23940c0: instance +0xdb live byte, +0x90 body id, +0x68"
+  },
+  {
+   "pinned": "0x1c34496",
+   "build": "0x1ca705f",
+   "size": 11,
+   "why": "the velocity writer: motion = [sys+0x20]+0x158 + index*0x80 (shl rbx,7; add rbx,[rbp+0x158]), the same bytes"
+  },
+  {
+   "pinned": "0x1c344b5",
+   "build": "0x1ca707c",
+   "size": 5,
+   "why": "the velocity writer: the linear velocity read at motion+0x40 (the Xbox build subtracts it directly)"
+  },
+  {
+   "pinned": "0x2f51e90",
+   "build": "0x34c0f61",
+   "size": 24,
+   "why": "the vehicle pool record constructor is inlined in the Xbox pool constructor: record vtable, +8 and +0xc = 1000.0, byte +0x14 = 0, +0x30/+0x38/+0x40 = 0, dword +0x48 = 0 (records at pool+0x40, 0x50 each)"
+  },
+  {
+   "pinned": "0x3e22910",
+   "build": "0x455fd38",
+   "size": 8,
+   "why": "the vehicle pool record's vtable: the Xbox pool constructor stores it at each record; slot 0 is the 0x50-byte scalar deleting destructor in both builds (0x2f52610 / 0x3496450)"
+  },
+  {
+   "pinned": "0x2f5a260",
+   "build": "0x2bfce41",
+   "size": 18,
+   "why": "the vehicle battery notify is inlined in the Xbox build: test [record+0x48] bit 0, the 0x70b73cde event call, clear bit 0. Phase 1 paired the function with 0x2bfce20, the caller that holds this inlined copy"
+  },
+  {
+   "pinned": "0x22f6e90",
+   "build": "0x34ef529",
+   "size": 24,
+   "why": "the actor LOD promotion (live +0x20, vt+0x100, then +0x24 = 2) is inlined in the Xbox build; this copy is in the Xbox pair (0x34ef3e0) of the vehicle unit update 0x2f77180, which calls it with rdx = 0"
+  },
+  {
+   "pinned": "0x2f690ba",
+   "build": "0x34eb2a0",
+   "size": 13,
+   "why": "the body creator clears the pending record's bit 2 (+0x8c) by an inlined copy of the bit helper 0x2cb27a0 in the Xbox build"
+  },
+  {
+   "pinned": "0x30549dd",
+   "build": "0x3571fa2",
+   "size": 5,
+   "why": "FadeOutScreen's tail jump (to the fade out body in the Xbox build, to its thunk in the pinned)"
+  },
+  {
+   "pinned": "0x305498d",
+   "build": "0x3571ff2",
+   "size": 5,
+   "why": "FadeInScreen's tail jump (to the fade in body in the Xbox build, to its thunk in the pinned)"
+  },
+  {
+   "pinned": "0x30549ba",
+   "build": "0x3571f7a",
+   "size": 5,
+   "why": "FadeOutScreen's first call (the fade object getter in the pinned build, the UI hub getter in the Xbox build)"
+  },
+  {
+   "pinned": "0x305496a",
+   "build": "0x3571fca",
+   "size": 5,
+   "why": "FadeInScreen's first call (the fade object getter in the pinned build, the UI hub getter in the Xbox build)"
+  },
+  {
+   "pinned": "0x30125b9",
+   "build": "0x355af99",
+   "size": 7,
+   "why": "the UI hub getter's load of the hub slot"
+  },
+  {
+   "pinned": "0x2fff277",
+   "build": "0x3557099",
+   "size": 7,
+   "why": "the fade out body's load of the player manager slot"
+  },
+  {
+   "pinned": "0x2fff107",
+   "build": "0x3557259",
+   "size": 7,
+   "why": "the fade in body's load of the player manager slot"
+  },
+  {
+   "pinned": "0x3015418",
+   "build": "0x356b1d1",
+   "size": 7,
+   "why": "the bindings' registration: lea of FadeOutScreen's function"
+  },
+  {
+   "pinned": "0x3015439",
+   "build": "0x356b1e7",
+   "size": 7,
+   "why": "the bindings' registration: lea of the name FadeOutScreen"
+  },
+  {
+   "pinned": "0x3015445",
+   "build": "0x356b1f3",
+   "size": 7,
+   "why": "the bindings' registration: lea of FadeInScreen's function"
+  },
+  {
+   "pinned": "0x3015466",
+   "build": "0x356b209",
+   "size": 7,
+   "why": "the bindings' registration: lea of the name FadeInScreen"
+  },
+  {
+   "pinned": "0x373e99c",
+   "build": "0x3371e0b",
+   "size": 5,
+   "why": "Humanoid's capsule Disable call (fn 0x373e920 / 0x3371d50): inlined in the Xbox build as inc [ref+0x38]; add rcx,-0x20; AddRemoveWorld(comp, 0)"
+  },
+  {
+   "pinned": "0x2458f01",
+   "build": "0x24d58b6",
+   "size": 5,
+   "why": "the mounter's capsule Enable call: inlined in the Xbox build (dec [comp+0x58], owner +0x88 bit 14, AddRemoveWorld(comp, [comp+0x58] <= 0))"
+  },
+  {
+   "pinned": "0x36096ad",
+   "build": "0x322132d",
+   "size": 5,
+   "why": "HumanoidMover::vfunc_24's capsule SetVelocity call (vtable pair): inlined in the Xbox build as [comp+0x60] (mover), its vtable +0x128"
+  },
+  {
+   "pinned": "0x3d1bd70",
+   "build": "0x442c558",
+   "size": 24,
+   "why": "data: CapsuleComponent's listener vtable (+0x50), stored by the capsule constructor and destructor of both builds next to the capsule vtable (0x3d1bd08 / 0x442c938, paired by RTTI)"
+  },
+  {
+   "pinned": "0x373a7d1",
+   "build": "0x336ea47",
+   "size": 5,
+   "why": "Humanoid::Init's NewGuid call that starts the capsule sequence (CreateComponent, AddComponent follow at the same offsets)"
+  },
+  {
+   "pinned": "0x279e693",
+   "build": "0x290071d",
+   "size": 4,
+   "why": "the ride icon provider's icon 5 and crossed-out byte stores (request +9 = 1, request = 5): rsi in the pinned build, r14 in the Xbox build"
+  },
+  {
+   "pinned": "0x279e6ec",
+   "build": "0x2900779",
+   "size": 6,
+   "why": "the ride icon provider's target actor (+0x98) and reason (+0x88, +0x20 = 0x3965574, +0x24) stores, in another order in the Xbox build"
+  },
+  {
+   "pinned": "0x2cf9c52",
+   "build": "0x2e57ac5",
+   "size": 15,
+   "why": "the construction manager's level-up queue: the pinned build calls 0x2c69170 (mov rcx,[manager global]; mov rdx,r15; call) from the terminal's delivery 0x2cf98e0 after the paver status call 0x2c59770; the Xbox build's pair 0x2e576c0 has the queue inlined at the same place after its status call 0x2dc62e0 (the same object list +0x56a258/+0x56a260, lock +0x56a5b8 through TryEnter/Enter/LeaveCriticalSection, id +0x30 appended to +0x56a2a8 through the array grow 0x1965e20, then the same or [rbp+0x1c],2); no other Xbox function writes +0x56a2a8 that way"
+  },
+  {
+   "pinned": "0x33e5ae9",
+   "build": "0x39d1a5f",
+   "size": 7,
+   "why": "the area-change event handler's load of the area manager global (mov rdi,[rip] in the pinned build, mov rbx,[rip] in the Xbox build, both reach the paired global 0x7ae90e8/0x549dc20)"
+  },
+  {
+   "pinned": "0x3258ed5",
+   "build": "0x380c6ce",
+   "size": 7,
+   "why": "OnPressAccept's load of the game state global (mov rcx,[rip]; both reach the paired global 0x7bf6e88/0x54a3e30, right before the flag call)"
+  },
+  {
+   "pinned": "0x2ce560b",
+   "build": "0x2e5b67a",
+   "size": 5,
+   "why": "the zipline link's call of the list append (paired 0x1b54bd0/0x1bcd140)"
+  },
+  {
+   "pinned": "0x2ce5615",
+   "build": "0x2e5b683",
+   "size": 5,
+   "why": "the zipline link's call of the drop (paired 0x191c810/0x196b230)"
+  },
+  {
+   "pinned": "0x2ce58c6",
+   "build": "0x2e5bb57",
+   "size": 5,
+   "why": "the zipline unlink's call of the drop (paired 0x191c810/0x196b230)"
+  },
+  {
+   "pinned": "0x2ce58ec",
+   "build": "0x2e5bb84",
+   "size": 5,
+   "why": "the zipline unlink's call of the move (0x1b3e9d0, inlined in the Xbox build): the place is its inlined take's call (paired 0x191c790/0x196b1b0)"
+  },
+  {
+   "pinned": "0x2cd23e7",
+   "build": "0x2d91376",
+   "size": 6,
+   "why": "the baggage can-move check's reason store, the first write of the reason global (paired 0x7bf4950/0x71bf5a8) after the argument saves: mov [rip],r15d (7 bytes) in the pinned build, mov [rip],edi (6 bytes) in the Xbox build"
+  },
+  {
+   "pinned": "0x3403101",
+   "build": "0x39ecc23",
+   "size": 5,
+   "why": "the terminal leave's call of the completed list's reset 0x33a1760 (no Xbox function): the Xbox leave does its steps inline at this place, right after the paired request reset call"
+  },
+  {
+   "pinned": "0x2c3adfe",
+   "build": "0x2dfaf1e",
+   "size": 1,
+   "why": "free build, jump ramp ground probe: the cmov after the per-point probe call (0x2cd35f0 / 0x2deb970, paired high) in the loop over +0x4d8 points: cmove r14d,eax(0) / cmovne edx,ecx(r13b)"
+  },
+  {
+   "pinned": "0x2c3bcc6",
+   "build": "0x2dfc2c5",
+   "size": 1,
+   "why": "free build, jump ramp sweep: cmove ebx,edi / cmove ebx,r15d after the sweep call (0x2c43360 / 0x2df1fb0) with the same nine stack arguments (0x11, 1, 0)"
+  },
+  {
+   "pinned": "0x2cf5c62",
+   "build": "0x2e30322",
+   "size": 1,
+   "why": "free build, jump ramp settling: the first je of `test eax,eax; je; test bl/dil; je; or +0xaa,0x40` after the third ground call (0x1c0f800 / 0x1c94740) in DSJumpStandConstructionPoint vfunc 12"
+  },
+  {
+   "pinned": "0x2cf5c65",
+   "build": "0x2e30326",
+   "size": 1,
+   "why": "free build, jump ramp settling: the second je of the same sequence"
+  },
+  {
+   "pinned": "0x2c436d7",
+   "build": "0x2dc5b40",
+   "size": 1,
+   "why": "free build, other players' structures in closed areas: the jne after the area call, before or +0xaa,0x40 (the paired function's tail)"
+  },
+  {
+   "pinned": "0x2c9bc8f",
+   "build": "0x2f6c1f7",
+   "size": 5,
+   "why": "the call of the construction records' load (0x2c9b780 / 0x2ddf2f0): in the pinned build inside the load wrapper 0x2c9bc70, in the Xbox build in the wrapper's caller (0x2e11820 / 0x2f6bdb0), after the call of 0x2c9b1d0's counterpart 0x2d6dad0 (same r8b argument, manager [0x7bf4968] / [0x54a3dc8])"
+  },
+  {
+   "pinned": "0x2ccef1f",
+   "build": "0x2f6b4a8",
+   "size": 5,
+   "why": "the one call of the records' save writer (0x2ccec10 / 0x2ddefe0): in the pinned build inside the save wrapper 0x2ccef00, inlined into its caller in the Xbox build"
+  },
+  {
+   "pinned": "0x2c362f0",
+   "build": "0x2dc1fc4",
+   "size": 12,
+   "why": "int3 padding for the server world's gate stub: 13 bytes of cc after the Xbox build's gate function 0x2dc1bf0 (0x2c35fb0's pair)"
+  },
+  {
+   "pinned": "0x2c35420",
+   "build": "0x2ddd304",
+   "size": 12,
+   "why": "int3 padding for the server world's load stub: 15 bytes of cc from 0x2ddd301, beside the records' load 0x2ddf2f0"
+  },
+  {
+   "pinned": "0x2c92480",
+   "build": "0x2de3494",
+   "size": 12,
+   "why": "int3 padding for the server world's save stub: 15 bytes of cc from 0x2de3491, before the load pass 0x2de34a0 (0x2c921d0's pair; the pinned stub is the padding after that function)"
+  },
+  {
+   "pinned": "0x2c601c0",
+   "build": "0x2e17baf",
+   "size": 40,
+   "why": "the answer builder's request flag stores (0x2c5f850 / 0x2e170c0, slot 15 of the same vtable, 0x3e09460 / 0x44e1a58: ten of its slots paired): mov [req+0x623],0; [req+0x625],1; [req+0x62d],1; the answer's +0x110 into +0x629 and +0x63d, request at rbp-0x70 / rbp-0x60"
+  },
+  {
+   "pinned": "0x2cc4ee5",
+   "build": "0x2dbee5d",
+   "size": 10,
+   "why": "structure tick (0x2cc4db0 / 0x2dbed40, map high) tar call: Steam xor edx,edx; lea rcx,[rsp+0x98]; call tar value; Xbox lea rdx,[rsp+0x30]; call the tar sample (wrapper inlined), both before the +0xaa bit 2 test"
+  },
+  {
+   "pinned": "0x2cc4da0",
+   "build": "0x2dbf2b3",
+   "size": 12,
+   "why": "padding for the tar stub: 13 cc after a ret, before the function at 0x2dbf2c0, 0x5ab bytes from the call site"
+  },
+  {
+   "pinned": "0x319c5e6",
+   "build": "0x374efe1",
+   "size": 9,
+   "why": "the map label function (0x319c410 / 0x374ef40: item = [rcx+idx*8+8], kind 0xae lookup, the Xbox one with the marker lookup inlined): its generic call of the label 0x31c5fd0 / 0x3757410 (paired; both have 4 callers, 3 in this function) with rcx item, rdx title, r8 detail, r9d 0, followed by mov rcx,[rbp+0x10]"
+  },
+  {
+   "pinned": "0x31ba24b",
+   "build": "0x374cb51",
+   "size": 12,
+   "why": "padding for the map update stub: 15 cc after a ret, a function after it; 0x2096 bytes before the call site 0x374ebe7"
+  },
+  {
+   "pinned": "0x31b9cfb",
+   "build": "0x374cf52",
+   "size": 12,
+   "why": "padding for the map label stub: 14 cc after a ret, a function after it; within rel32 of the label call 0x374efe1"
+  },
+  {
+   "pinned": "0x7bfcfc8",
+   "build": "0x7127868",
+   "size": 4,
+   "why": "the local porter's actor id (game::PorterActor::IdSlot): the only global the actor manager's vtable slot 8 getter reads (pinned 0x2f0fe20 in vtable 0x3e1b408 set by its constructor 0x2f04680; Xbox 0x3080760 in vtable 0x44f2a20 set by the paired constructor 0x3080770: mov eax,[rip+..]; mov [rdx],eax; mov rax,rdx; ret); the map had only the end of an unrelated run there (0x54a4b70, an 8-byte GameModule slot)"
+  },
+  {
+   "pinned": "0x2ad216c",
+   "build": "0x2bed6af",
+   "size": 1,
+   "why": "the MULE teleport's call into the teleport chain: the pinned override 0x2ad20a0 calls the actor teleport 0x22f8d90 there (whose call 0x22f8dd5 reaches the entity teleport 0x235a010); the Xbox override 0x2bed5b0 (slot +0x40 of the paired vtbl<DSMuleGameActor> 0x44a7b78) has that actor teleport inlined (vcall +0x10, lod +0x24 == 2, entity weak +0x68 - 0x20, vcall +0x18) and its call reaches the entity teleport's place 0x23af3c0 directly"
+  },
+  {
+   "pinned": "0x27a6320",
+   "build": "0x2781084",
+   "size": 1,
+   "why": "catcher drag context *(T+0xd8)+0x4a0: Steam's 14-byte accessor (162 callers) has no Xbox body (its bytes 48 8b 81 d8 00 00 00 48 05 a0 04 00 00 occur nowhere); its place is the inline in the catcher holds-porter code (Steam call at 0x28c678d inside 0x28c6770 called from 0x26eb6c8; Xbox mov rcx,[rdi+0xd8]; add rcx,0x4a0 at 0x2781084 right after the same +0x5370/+0x80 loads at 0x278106c)"
+  },
+  {
+   "pinned": "0x28c6795",
+   "build": "0x29927b4",
+   "size": 4,
+   "why": "catcher handle test: Steam mov r9d,[rax+0xc]; cmp r9d,0x1fffff after the context call in 0x28c6770; Xbox 0x29927b0 (called with the context from the holds-porter inline at 0x2781092) starts mov eax,[rcx+0xc]; mov rdx,rcx; cmp eax,0x1fffff, then the same actor-table lookup (manager slot 0x54a38e0, 0x2362f50)"
+  },
+  {
+   "pinned": "0x3d841f8",
+   "build": "0x44861e8",
+   "size": 272,
+   "why": "drag (pull) state vtable, 34 slots: slot 19 (Steam 0x27bcc00, Xbox 0x28a17c0, 20/20 rows the same) is the only code that loads the drag routine table (Steam 0x4bd1420, Xbox 0x42c1a40, slot 4 = the drag routine 0x287f250 / 0x29939e0); 25 of 34 slots pair through the map, slots 9/10 are bigger Xbox inlines; the map's 0x4486958 is a sibling (slot 19 0x289f4f0)"
+  },
+  {
+   "pinned": "0x287fd96",
+   "build": "0x29946ae",
+   "size": 8,
+   "why": "drag routine pull increment: Steam loads kick [rax+0x1160] here, Xbox loads scale [rsi+0x2c8] first (0x29946ae), then the same resets of +0x3ec/+0x420/+0x3cc/+0x2ac, kick*scale+[rsi+0x3c8] stored at +0x3c8 (0x29946dc..0x29946f4)"
+  },
+  {
+   "pinned": "0x2cc4ee0",
+   "build": "0x2dbee58",
+   "size": 16,
+   "why": "structure tick tar call: Steam xor edx,edx; lea rcx,[rsp+0x98]; call 0x298e110 at 0x2cc4ee0..0x2cc4eef; Xbox ...je; lea rdx,[rsp+0x30]; call 0x2f967d0 ending at the same place (call at 0x2dbee62 = place of 0x2cc4eea), so Site, Site+1 and Site+5 land on the call, its rel32 and its end"
+  },
+  {
+   "pinned": "0x2916873",
+   "build": "0x2a2df0c",
+   "size": 1,
+   "why": "bullet Enqueue's system: the pinned Enqueue takes it in rcx (mov rsi,rcx); the Xbox one loads it from the bullet system global (mov rsi,[rip] -> 0x54a3c38, the map's place of 0x7beb108) and uses rsi the same way (lock +0x2a018, slots count +0xc, serial +8, 0xf0 records)"
+  },
+  {
+   "pinned": "0x294d3fd",
+   "build": "0x2a2d292",
+   "size": 1,
+   "why": "CreateBullet's body reads the weapon registry global: mov rdi,[rip] -> 0x7beb0f8 on the pinned build, mov rax,[rip] -> 0x54a3c30 (the map's place of 0x7beb0f8) on the Xbox, followed there by [registry+0x5d718] - 0x20 (the dummy owner, shotsync RegDummy/RefDelta); MagazineById reads the same global itself on the Xbox"
+  },
+  {
+   "pinned": "0x27a4390",
+   "build": "0x29a2d06",
+   "size": 1,
+   "why": "the current-weapon getter (inventory slot +0x1c78, 0x70 per slot, instances +0xd0, id +0x12, 0x5d none): no standalone copy on the Xbox (it is inlined in every caller); the map pairs it with the wrapper 0x29a2cf0, whose body from 0x29a2d06 is the getter (movzx eax,[rdx+0x1c78]; imul rcx,rax,0x70; mov r8,[rcx+rdx+0xd0]; cmp byte [r8+0x12],0x5d). The mod only reads the layout this pin proves, it never calls the getter"
+  },
+  {
+   "pinned": "0x3ed5140",
+   "build": "0x45f4820",
+   "size": 112,
+   "why": "the private room's listener vtable: the only vtable whose slot 9 (+0x48) is the room handler 0x340d6b0 -> 0x39df820; stored by the listener's constructor in both (0x3408a3a, 0x39da48d) between the same field setup (+0x90 &= ~3, +0x98, +0xa0, +0xa8, +0xac = 0xffff, +0x80 owner); 14 slots, slots 10-13 the shared empty stub. The run map's 0x45f5f88 is a string table"
+  },
+  {
+   "pinned": "0x341baf0",
+   "build": "0x39d3434",
+   "size": 1,
+   "why": "the flow's prepare latch (if +0x4f and v: +0x4f = 0; +0x4e = v; if !v: +0x4f = 1): no out-of-line copy in the Xbox image; inlined with v = 1 in the room exit node 0x33e5e80 -> 0x39d31f0 right after the flow slot load (0x54a4ce0, 0x7c0d6c0's place) and before the same exit event (0x52015c68, 0x303767f9, +0x18 = 0x100) is dispatched; with v = 0 as mov word [flow+0x4e],0x100 at 0x395c2f2 (the tail of 0x339f750 -> 0x395c1c0)"
+  },
+  {
+   "pinned": "0x33bbe50",
+   "build": "0x39d8c80",
+   "size": 1,
+   "why": "clear StayPrivateRoom: Steam ClearStay(_, false) tail-calls 0x2dd0040(*(0x7bf6e88), 1 << 39); the Xbox room node 0x33e6430 -> 0x39d89b0 inlines both at the same place (after the same exit dispatch, before +0x88 = 1): *(0x54a3e30) (0x7bf6e88's place), lock +0x20, +0x10 &= ~(1 << 39), unlock, as 0x2dd0040 -> 0x2f1a570 does"
+  },
+  {
+   "pinned": "0x2f2769e",
+   "build": "0x2bfe769",
+   "size": 1,
+   "why": "MULE pool entries: the pinned allocator 0x2f27650 (one caller, the MULE manager init 0x2afc940 -> 0x2bfe5e0) is inlined in the Xbox init with n=256; its block size n*0x40+0x10 (mov eax,0x40; mul) is mov ecx,0x4010 before the heap call 0x1a25bc0"
+  },
+  {
+   "pinned": "0x2f276cd",
+   "build": "0x2bfe77c",
+   "size": 1,
+   "why": "MULE pool entries: the count stored before the entries (mov [rax],rbx) is mov qword [rax],0x100, then lea rbp,[rax+0x10] in both"
+  },
+  {
+   "pinned": "0x2f276d3",
+   "build": "0x2bfe78d",
+   "size": 1,
+   "why": "MULE pool entries: the constructor loop over n entries of 0x40 (test r15d,r15d; loop sub rbx,1) is mov ecx,0x100 with the entry constructor inlined (sub rcx,1; jne)"
+  },
+  {
+   "pinned": "0x2f27708",
+   "build": "0x2bfe7dd",
+   "size": 1,
+   "why": "MULE pool entries: the registry loop count (mov r10,r15) before the loop writing byte [entry+0x2d]=0xc and the registry pointer is mov r9d,0x100 before the same loop"
+  },
+  {
+   "pinned": "0x2f27735",
+   "build": "0x2bfe810",
+   "size": 1,
+   "why": "MULE pool entries: the group's size in the object registry (mov [rsi+0x5e7c],r15d) is mov dword [rbx+0x5e7c],0x100; rbx the registry loaded from 0x7bfd940's place 0x54a4b90"
+  },
+  {
+   "pinned": "0x2f2773c",
+   "build": "0x2bfe81a",
+   "size": 1,
+   "why": "MULE pool entries: the registry count (add [rsi+0x5dc0],r15d) is add dword [rbx+0x5dc0],0x100"
   }
  ]
 }
