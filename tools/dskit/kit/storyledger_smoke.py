@@ -213,7 +213,9 @@ state = {}   # down_unit and the account of each slot
 
 
 def configure(c, slot):
-    c.update(case_ledger=True, group_orders=True, share_story_cases=True)
+    # No cutscene following: the order's end starts a story cutscene, and the first holder would be taken into it (seven
+    # minutes) instead of standing at his terminal for the last stage.
+    c.update(case_ledger=True, group_orders=True, share_story_cases=True, cutscene_follow=False)
 
 
 # -- readers ------------------------------------------------------------------------------------------------------------
