@@ -1,0 +1,9 @@
+{
+ "pairs": [
+  {"pinned":"0x3012450","build":"0x355af80","why":"the UI hub getter: both builds' skip function and fade functions call it first and read the hub object's pointer fields (Xbox 0x355af80 is called by the skip menu function's OnSkip at 0x3836b30)"},
+  {"pinned":"0x3030050","build":"0x38363d0","why":"the skip object's marking function: both set bit 2 of the byte at +0x20 and then clear the hub's pending fields (the Steam jump target of 0x327b090, the Xbox jump target of OnSkip)"}
+ ],
+ "sites": [
+  {"pinned":"0x327b090","build":"0x3836b30","size":25,"why":"the skip menu function's skip call: Steam builds call the hub getter, mark the object at hub+0x2b0, then jump on; the Xbox DSUISkipMenuFunction::OnSkip is the same call, the load of hub+0x2b0 and a jump to the marking function"}
+ ]
+}

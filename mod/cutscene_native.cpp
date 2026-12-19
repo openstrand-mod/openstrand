@@ -102,7 +102,7 @@ bool open(const discovery::Sampler& s,const Scene& scene){
     reinterpret_cast<void(*)(uint64_t,uint8_t)>(s.base+0x3112570)(d,mode);return true;
 }
 bool skip(const discovery::Sampler& s,const Scene& scene){
-    if(!allowed(s,scene)||!function(s,0x327b090,{0x48,0x83,0xec,0x28,0xe8,0x07,0x75,0xd9,0xff}))return false;
+    if(!allowed(s,scene)||!s.region(s.base+0x327b090,9)||!skipWhy(s).empty())return false;
     auto state=ui::read(s,s.base,false);if(!state.menuKnown||!state.page||(state.pageId!=2&&state.pageId!=5))return false;
     if(state.pageId==5){auto fast=readFast(s);if(!fast.bits||!(*fast.bits&1))return false;}
     auto u=ptr(s.base+game::UIHub::Slot);if(!object(u,game::UIHub::Vtable)||!object(ptr(u+0x2b0),SkipClass))return false;

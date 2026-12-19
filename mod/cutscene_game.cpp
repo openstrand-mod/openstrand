@@ -1,5 +1,6 @@
 #include "cutscene_game.h"
 #include "../common/hash.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cstring>
 #include <cmath>
@@ -260,5 +261,21 @@ void Trigger::tick(const Scene& s,uint64_t now,const Ops& ops){
         return;
     }
     if(s.pageReady){if(ops.skip&&ops.skip()){queued_=true;at_=now;}else{waiting_=false;if(attempts_>=limit)pending_=false;}}
+}
+namespace native {
+std::string skipWhy(const discovery::Sampler& s){
+    using mod::codepins::Pin;
+    static const Pin head{"cutscene skip function",0x327b090,{0x48,0x83,0xec,0x28,0xe8,0x07,0x75,0xd9,0xff},
+        {{"xbox",{0x48,0x83,0xec,0x28,0xe8,-1,-1,-1,-1,0x48,0x8b,0x88,0xb0,0x02,0x00,0x00,0x48,0x83,0xc4,0x28,0xe9,-1,-1,-1,-1}}}};
+    if(auto why=mod::codepins::compare(s,head);!why.empty())return why;
+#ifndef MUTANT_CUTGAME_SKIP_TARGETS
+    if(mod::codepins::buildName(s)=="xbox"){
+        // The build's own function holds the two calls inline: the UI hub getter, then the jump to the function that marks the skip object.
+        if(auto why=mod::codepins::reaches(s,"cutscene skip: the hub getter call",0x327b094,1,5,0x3012450);!why.empty())return why;
+        if(auto why=mod::codepins::reaches(s,"cutscene skip: the jump to the marking function",0x327b0a4,1,5,0x3030050);!why.empty())return why;
+    }
+#endif
+    return {};
+}
 }
 }
