@@ -403,7 +403,12 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
 #endif
         visitors_.clear();claimed_=false;near_.clear();yieldTo_=candidate_=0;place_=t.info.place;
         lastVisit_={owner_,fight_};mine_=Report{};mine_.token=common::random64();sent_=Report{};sentOnce_=false;reportAt_=0;
-        last_.clear();caught_=l.caught;alive_.clear();for(auto& g:l.gazers)alive_[bts::key(g.uuid)]=g.life>0;
+        // Counted from the life handed over: what it lost before is in that state, only a hit it does not hold yet is his to report.
+        last_.clear();
+#ifndef MUTANT_FIGHT_YIELD_DAMAGE_TWICE
+        for(size_t i=0;i<catchers_.size();++i)last_.push_back(i<snapshot->lives.size()?std::max(snapshot->lives[i],Floor):catchers_[i].percent);
+#endif
+        caught_=l.caught;alive_.clear();for(auto& g:l.gazers)alive_[bts::key(g.uuid)]=g.life>0;
         ++counters_.yieldsGiven;lapsedInRow_=0;applyState(*snapshot,l,client,now);
         log_("FIGHT handed fight "+std::to_string(t.fight)+" to the nearer player "+std::to_string(owner_)+": visiting it, this game's catchers follow his\n");
     }else if(oldRole==Role::Visitor){

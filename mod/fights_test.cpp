@@ -576,6 +576,18 @@ static void engaged(){
     {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
      catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});p.joinsLost=true;t.run(1500);p.game.start();t.run(9000);
      CHECK(q.fights->role()==fights::Role::Owner&&t.relay.visiting(1)==2&&p.fights->follow());}
+    // A catcher already hurt is handed over with its life: nothing counted before is counted again as the old owner's (live
+    // 2026-12-19: his 25 % was taken off twice); a hit of his that the handed state did not hold yet is, once.
+    for(bool late:{false,true}){
+     Sim t;auto& p=t.add(1,{0,0,0},true,false,true,true);auto& q=t.add(2,{28,0,0},false,true,true,true);
+     catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});t.run(1500);p.game.start();t.run(2000);
+     t.hit(p,30);t.hit(q,10);t.run(1500);CHECK(near(life(p),60)&&near(life(q),60)&&p.fights->role()==fights::Role::Owner);
+     for(int i=0;i<1000&&!p.fights->counters().yieldsAsked;++i)t.step();
+     CHECK(p.fights->counters().yieldsAsked==1);if(late)t.hit(p,15);
+     const float want=late?45.f:60.f;
+     t.run(6000);CHECK(q.fights->role()==fights::Role::Owner&&p.fights->role()==fights::Role::Visitor);
+     CHECK(near(life(q),want)&&near(life(p),want));
+     t.hit(p,20);t.run(1500);CHECK(near(life(q),want-20)&&near(life(p),want-20));}
     // Hand-off off, or copies off: never.
     {Sim t;auto& p=t.add(1,{0,0,0},true,false,true,false);auto& q=t.add(2,{28,0,0},false,true,true,false);
      catcherAt(p,{20,0,0});catcherAt(q,{28,0,0});t.run(1500);p.game.start();t.run(10000);
