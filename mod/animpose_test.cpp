@@ -5,12 +5,14 @@
 // MUTANT_ANIMPOSE_* macro this test must fail on (Makefile animpose-test).
 #include "animpose.h"
 #include "codepatch_fake.h"
+#include "fakexbox.h"
 #include "skeleton.h"
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <thread>
 #include "../common/test_support.h"
 using namespace mod;
@@ -334,7 +336,18 @@ void xboxInstall(){
     }
 }
 }
+// The four setters the mod calls: the same bytes in both builds, a different function there refused.
+void setters(){
+    namespace ap=mod::animpose;
+    auto img=std::make_unique<mod::fakexbox::Image>();img->put(ap::setterPins());
+    CHECK(ap::settersOk(img->sampler)&&ap::setterPins().size()==4);
+    for(const auto& p:ap::setterPins()){
+        const uint64_t at=img->build(p.rva);img->mem[at+1]^=1;
+        CHECK(!ap::settersOk(img->sampler));img->mem[at+1]^=1;}
+    CHECK(ap::settersOk(img->sampler));
+}
 int main(){
+    setters();
     writesOnlyRegistered();refusesWhatDoesNotMatch();skipsATornOrUnreadablePose();appliesTheFit();rigAndLatch();tableSize();
     removeWaitsForTheDetour();forcedUpdates();installAndPins();xboxInstall();
     if(failures){std::fprintf(stderr,"animpose: %u failures\n",failures);return 1;}

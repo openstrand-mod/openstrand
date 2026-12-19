@@ -81,6 +81,7 @@
 //        the record is an ordinary item (kind 7) lying in the world with no mission and no GUID of its own; untag only for a
 //        record this command tagged (same handle). The record is read back and logged. The game's own GUID check then sees the
 //        tag (docs/design/world-cargo.md, "Live checks").
+#include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include "mulecargo.h"
@@ -132,6 +133,8 @@ void gather(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Com
 struct Port { uint64_t carrier=0,slot=0; };
 constexpr uint64_t RemoveRva=0x2c50150,AddRva=0x2c7dbd0,FitRva=0x2cd22c0;
 constexpr uint8_t BackPackSlot=1,MulePostCarrier=9,PlayerCarrier=1;
+// The fit test as a code pin: its head (the stack-probe call's displacement aside), the same in both builds.
+const codepins::Table& fitCode();
 std::optional<Port> porterBack(const discovery::Sampler&,uint64_t porterEntity);
 // The game's three calls; each is empty when the pinned image's bytes differ. fits: the fit test under the manager's lock;
 // remove: 0x2c50150(carrier, record, slot type, 1, 0); add: 0x2c7dbd0(carrier, slot type, record, 1, 1) -> its bool.

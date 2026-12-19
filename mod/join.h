@@ -67,6 +67,11 @@ struct MoveSites {
 // The code prefixes of the native move (the pinned build's RVAs, the Xbox app's own bytes): player teleport, entity teleport,
 // ground placement; and of the progress reader: ClearEpisode, the fact database's integer lookup.
 const codepins::Table& moveCode();
+// The vehicle placement the mod calls (a thunk that jumps to the entity teleport with a zero fourth argument), and that teleport.
+// The Xbox build's thunk is the same four instructions with its own jump displacement.
+const codepins::Table& vehiclePlaceCode();
+// "" when the build holds both and the thunk jumps to the entity teleport, else why not.
+std::string vehiclePlaceWhy(const discovery::Sampler&);
 const codepins::Table& progressCode();
 // Empty when the image matches; otherwise the first reason it does not. Reads only.
 std::string verifyMoveCode(const discovery::Sampler&,const MoveSites& sites={});

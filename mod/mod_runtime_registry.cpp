@@ -2044,8 +2044,7 @@ namespace mod_runtime {
         // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).
         static constexpr std::array<uint64_t,4> Setters{0x23971e0,0x2397220,0x2397260,0x23972c0};
         if(!animState->animSettersTried){animState->animSettersTried=true;animState->animSettersOk=true;
-            const std::vector<int16_t> want{0x48,0x85,0xc9,0x74,-1,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
-            for(uint64_t rva:Setters)if(!mod::codepins::differs(*sampler,"animation setter",rva,want).empty()){animState->animSettersOk=false;break;}
+            animState->animSettersOk=mod::animpose::settersOk(*sampler);
             if(!animState->animSettersOk)note("ENEMYANIM the animation setters are not the pinned build's: puppets are placed, not animated\n");}
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);using SetVecFn=void(*)(uint64_t,int,const float*);
         auto setB=reinterpret_cast<SetBoolFn>(sampler->base+Setters[0]);auto setF=reinterpret_cast<SetFloatFn>(sampler->base+Setters[1]);

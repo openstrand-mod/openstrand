@@ -822,6 +822,78 @@ def address_literals(code, sizeimage, places=None):
     code = _ONLY_STATEMENT.sub(take, code)
     return [v for v in (int(m.group(1), 16) for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', code)) if 0x1000000 <= v < sizeimage]
 
+_RAW_CALL = re.compile(r'\bcodepins\s*::\s*differs\s*\(')
+
+
+def _split_args(code, i):
+    """The top-level comma-separated arguments of the call whose '(' is at code[i-1], and the index after its ')'."""
+    depth, args, cur, j = 1, [], i, i
+    while j < len(code) and depth:
+        c = code[j]
+        if c in '([{':
+            depth += 1
+        elif c in ')]}':
+            depth -= 1
+            if depth == 0:
+                break
+        elif c == ',' and depth == 1:
+            args.append((cur, j)); cur = j + 1
+        j += 1
+    args.append((cur, j))
+    return args, j + 1
+
+
+def _mutant_lines(text):
+    """The line numbers (1-based) inside a branch that exists only in a mutant build (#ifdef MUTANT_x, or the #else of #ifndef MUTANT_x)."""
+    stack, out = [], set()
+    for n, line in enumerate(text.split('\n'), 1):
+        s = line.strip()
+        if s.startswith('#'):
+            d = re.sub(r'^#\s*', '', s)
+            if re.match(r'if(def)?\s+MUTANT_|ifdef\s+MUTANT_|if\s+defined\(MUTANT_', d):
+                stack.append(True)
+            elif re.match(r'ifndef\s+MUTANT_', d):
+                stack.append(False)
+            elif re.match(r'if', d):
+                stack.append(None)
+            elif d.startswith('else') and stack and stack[-1] is not None:
+                stack[-1] = not stack[-1]
+            elif d.startswith('endif') and stack:
+                stack.pop()
+        if any(x for x in stack):
+            out.add(n)
+    return out
+
+
+def raw_byte_checks(root=None):
+    """Every codepins::differs(s, "name", rva, bytes) of mod/ with its own byte list (four or more arguments): bytes held
+    for one build only, so a build with other code refuses them. They have no per-build form (codepins.h Pin builds), which the
+    pin checks above cannot see. [(file, line, name, kind)]; the calls only a mutant build makes are left out. tests, codepins.h,
+    image.h and the maps are not scanned."""
+    here = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
+    root = root or here
+    sys.path.insert(0, str(here))
+    from layout_audit import strip
+    out = []
+    for f in sorted(root.glob('*.[ch]*')):
+        if '_test' in f.name or f.name.startswith('buildmap_') or f.suffix == '.py' or f.name in ('codepins.h', 'image.h'):
+            continue
+        text = f.read_text(errors='replace')
+        code = strip(text)
+        mutant = _mutant_lines(text)
+        for m in _RAW_CALL.finditer(code):
+            args, _ = _split_args(code, m.end())
+            if len(args) < 4:
+                continue                                    # differs(s, Pin): the pin form
+            line = code.count('\n', 0, m.start()) + 1
+            if line in mutant:
+                continue
+            name = text[args[1][0]:args[1][1]].strip()
+            lit = code[args[3][0]:args[3][1]]
+            kind = 'literal bytes' if re.search(r'0[xX][0-9a-fA-F]+|\{\s*-?\d', lit) else 'byte array ' + lit.strip()
+            out.append((f.name, line, name, kind))
+    return out
+
 
 def check(a):
     """Every code pin of mod/ (a {"name",0xRVA,{bytes}} entry) checked in both executables, the build's through the map;
@@ -925,6 +997,10 @@ def check(a):
             bad += 1
             print('  DIFFERS   %-28s %#x %s (this build only)' % (f, at, name))
     print('pins of those places: %d' % checked)
+    raw = raw_byte_checks()
+    for f, line, name, kind in raw:
+        print('  raw byte check %s:%d %s (%s)' % (f, line, name, kind))
+    print('raw byte checks: %d' % len(raw))
     return 1 if bad else 0
 
 

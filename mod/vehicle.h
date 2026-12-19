@@ -1,4 +1,5 @@
 #pragma once
+#include "codepins.h"
 #include "discovery.h"
 #include "localplayer.h"
 #include <array>
@@ -58,4 +59,8 @@ public:
     std::string tick(uint64_t nowUs); // Empty when disabled/not due; otherwise one bounded "VEHICLE {json}\n" row.
 };
 std::string row(const Observation&);
+// The four class type getters (`lea rax,[rip+type]; ret`, the same in both builds: only the displacement moves): "" when the getter at
+// this pinned RVA has that shape in the running build.
+const codepins::Table& getterPins();
+std::string checkGetter(const discovery::Sampler&,uint64_t getter);
 }

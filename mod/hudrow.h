@@ -62,6 +62,8 @@ void remove(void* A,int i);                     // the empty row: zeroes, both d
 }
 // The places in the Xbox producer the layout above is read from, checked byte for byte.
 const std::vector<codepins::OnlyPin>& xboxRowPins();
+/// The producer and the row helpers as code pins; the Xbox build has its own producer head and no helpers.
+const codepins::Table& rowCode();
 // Whether the build has the keyboard glyph lookup and the keycap streaming functions (the Xbox build's are not found).
 bool hasGlyphNatives(const discovery::Sampler&);
 // U = *(image+HudGlobal), A = *(U+HudActionSource): eight rows from A+0x20, stride 0x40; A+0x220 is the source mode (non-zero: special).

@@ -211,4 +211,13 @@ void skipCall(){
      mod::discovery::Sampler s([&](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;},mod::image::Base(0x140000000,nullptr));
      assert(mod::cutscene::native::skipWhy(s).empty());mem[at+1]^=1;assert(!mod::cutscene::native::skipWhy(s).empty());}
 }
-int main(){skipCall();identity();settle();rooted();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}
+void demoSkip(){
+    using mod::fakexbox::Image;
+    const std::vector<int16_t> head{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x48,0x8b,0xf9};
+    auto build=[&](int16_t first){auto img=std::make_unique<Image>(std::vector<mod::fakexbox::Site>{{0x3112570,0x3693c20,0x20}});
+        auto h=head;h[0]=first;img->bytes(0x3693c20,h);return img;};
+    {auto img=build(0x48);assert(mod::cutscene::native::demoSkipWhy(img->sampler).empty());}   // the Xbox build holds the same function there
+    {auto img=build(0x49);assert(!mod::cutscene::native::demoSkipWhy(img->sampler).empty());}
+    {auto img=std::make_unique<Image>(std::vector<mod::fakexbox::Site>{{0x3112570,0x3693c20,0x20}});assert(!mod::cutscene::native::demoSkipWhy(img->sampler).empty());}
+}
+int main(){demoSkip();skipCall();identity();settle();rooted();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}

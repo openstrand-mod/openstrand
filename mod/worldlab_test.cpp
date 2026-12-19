@@ -3,9 +3,11 @@
 #include "worldlab.h"
 #include "recprobe.h"
 #include "worldpost.h"
+#include "fakexbox.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include "../common/test_support.h"
 using namespace mod::worldlab;
 namespace rp=mod::recprobe;
@@ -375,7 +377,18 @@ static void taking(){
      CHECK(has(runp(*parse("wcargo postcheck 5 t",std::string("t")),pc),"the record is not in use")&&calls==0);
      {Memory n;n.put(Memory::Manager,uint64_t(0));n.lines.clear();postCheck(n.s,Memory::Manager,Memory::Vtable,pcmd,pc,n.log());CHECK(has(n.end(),"cargo manager unreadable")&&calls==0);}}
 }
-int main(){
+static void fitCodeTest(){
+    // The fit test's head on the Xbox build: the same bytes but for the stack-probe call's displacement, which is that build's own.
+    namespace cp=mod::codepins;
+    auto img=std::make_unique<mod::fakexbox::Image>();img->put(mod::worldlab::fitCode());
+    CHECK(cp::check(img->sampler,mod::worldlab::fitCode()).empty());
+    const uint64_t at=img->build(mod::worldlab::FitRva);
+    img->mem[at+7]^=0x55;CHECK(cp::check(img->sampler,mod::worldlab::fitCode()).empty());   // the probe's displacement is free
+    img->mem[at+7]^=0x55;img->mem[at+11]^=1;CHECK(!cp::check(img->sampler,mod::worldlab::fitCode()).empty());
+    img->mem[at+11]^=1;img->mem[at+1]^=1;CHECK(!cp::check(img->sampler,mod::worldlab::fitCode()).empty());
+    CHECK(mod::worldlab::fitCode().size()==1);
+}
+int main(){fitCodeTest();
     mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();gathering();taking();
     if(failures){std::fprintf(stderr,"%u worldlab oracle failures\n",failures);return 1;}
     std::puts("worldlab tests passed");return 0;

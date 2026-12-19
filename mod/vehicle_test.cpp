@@ -1,5 +1,7 @@
 #include "vehicle.h"
 #include "fake_memory.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -105,7 +107,14 @@ std::vector<Test> tests={
     {"stamp",[]{World w;Monitor m(w.sampler);auto before=w.reads;REQUIRE(!m.command("watch wrong\n","current",1000000));REQUIRE(m.tick(1000000).empty()&&w.reads==before);REQUIRE(!m.command("watch current","current",1000000));REQUIRE(m.command("read current\n","current",1000000));REQUIRE(!m.tick(1000000).empty());REQUIRE(m.tick(1250000).empty());}},
     {"monitor_rate",[]{World w;Monitor m(w.sampler);REQUIRE(m.command("watch current\n","current",1000000));REQUIRE(!m.tick(1000000).empty());auto before=w.reads;REQUIRE(m.tick(1249999).empty()&&w.reads==before);REQUIRE(!m.tick(1250000).empty());REQUIRE(m.tick(1250000).empty());REQUIRE(!m.tick(2000000).empty());REQUIRE(m.tick(2000000).empty());REQUIRE(!m.command("off wrong\n","current",2000000));REQUIRE(!m.tick(2250000).empty());REQUIRE(m.command("off current\n","current",2250000));REQUIRE(m.tick(2500000).empty());}},
     {"monitor_cap",[]{World w;Monitor m(w.sampler);m.command("watch current\n","current",0);unsigned rows=0;for(uint64_t us=0;us<=Monitor::DurationUs+Monitor::PeriodUs;us+=Monitor::PeriodUs)if(!m.tick(us).empty())++rows;REQUIRE(rows==Monitor::MaxSamples);REQUIRE(m.tick(Monitor::DurationUs*2).empty());m.command("watch current\n","current",0);REQUIRE(!m.tick(0).empty());REQUIRE(m.tick(Monitor::DurationUs).empty());m.command("watch current\n","current",100);REQUIRE(m.tick(99).empty());REQUIRE(m.tick(200000).empty());}},
-    {"log",[]{World w;Reader r(w.sampler);auto text=row(r.read(1000000));REQUIRE(text.find("\"position\":[100,200,30]")!=std::string::npos);REQUIRE(text.find("\"speed\":null")!=std::string::npos);REQUIRE(text.find("\"riding\":true")!=std::string::npos);w.f.menu();text=row(r.read(1250000));REQUIRE(text.find("\"available\":false,\"riding\":null")!=std::string::npos);REQUIRE(text.find("\"position\":null")!=std::string::npos);}}
+    {"log",[]{World w;Reader r(w.sampler);auto text=row(r.read(1000000));REQUIRE(text.find("\"position\":[100,200,30]")!=std::string::npos);REQUIRE(text.find("\"speed\":null")!=std::string::npos);REQUIRE(text.find("\"riding\":true")!=std::string::npos);w.f.menu();text=row(r.read(1250000));REQUIRE(text.find("\"available\":false,\"riding\":null")!=std::string::npos);REQUIRE(text.find("\"position\":null")!=std::string::npos);}},
+    {"xbox getters",[]{   // the Xbox app's build: the same `lea rax,[rip+type]; ret` at the map's places, other displacements; a changed getter is refused
+        namespace fx=mod::fakexbox;auto img=std::make_unique<fx::Image>();
+        REQUIRE(getterPins().size()==4);
+        for(const auto& p:getterPins())img->bytes(img->build(p.rva),{0x48,0x8d,0x05,0x34,0x12,0x00,0x00,0xc3});
+        for(const auto& p:getterPins())REQUIRE(checkGetter(img->sampler,p.rva).empty());
+        for(const auto& p:getterPins()){img->mem[img->build(p.rva)+7]=0x90;REQUIRE(!checkGetter(img->sampler,p.rva).empty());}
+        REQUIRE(!checkGetter(img->sampler,0x1234).empty());}},
 };
 }
 int main(int argc,char** argv) {

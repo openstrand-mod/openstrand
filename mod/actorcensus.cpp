@@ -29,9 +29,27 @@ uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva,unsigned dispAt,unsi
 // A class by its exact vtable: vt[0] is the RTTI getter (`lea rax,rtti; ret`) and the RTTI's name is the class's.
 struct Cls {const char* name;uint64_t vt,getter,rtti;};
 constexpr Cls Bot={"DSDeliveryBotGameActor",BotVtable,BotGetter,BotRtti},Cart={"DSCartGameActor",CartVtable,CartGetter,CartRtti};
+}
+// The RTTI getters (`lea rax,[rip+type]; ret`): the same shape in both builds, only the displacement moves.
+const codepins::Table& getterPins(){
+    static const codepins::Table pins={
+#ifndef MUTANT_ACTORCENSUS_GETTER
+        {"delivery bot RTTI getter",BotGetter,{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}},
+        {"cart RTTI getter",CartGetter,{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}}};
+#else
+        {"delivery bot RTTI getter",BotGetter,{0x48,0x8d,0x05,-1,-1,-1,-1,-1}},   // the mutant: the return is not checked
+        {"cart RTTI getter",CartGetter,{0x48,0x8d,0x05,-1,-1,-1,-1,-1}}};
+#endif
+    return pins;
+}
+namespace {
+bool getterOk(const discovery::Sampler& s,uint64_t getter){
+    for(const auto& p:getterPins())if(p.rva==getter)return codepins::differs(s,p).empty();
+    return false;
+}
 bool classOk(const discovery::Sampler& s,const Cls& c){
     uint64_t slot0=0,namePtr=0;
-    if(!q(s,s.base+c.vt,slot0)||slot0!=s.base+c.getter||!codepins::differs(s,"RTTI getter",c.getter,std::vector<int16_t>{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}).empty())return false;
+    if(!q(s,s.base+c.vt,slot0)||slot0!=s.base+c.getter||!getterOk(s,c.getter))return false;
     if(ripTarget(s,c.getter,3,7)!=c.rtti||!q(s,s.base+c.rtti+game::RTTI::TypeName,namePtr)||!namePtr)return false;
     char name[48]={};if(!s.read(namePtr,name,sizeof name-1))return false;
     return std::strcmp(name,c.name)==0;

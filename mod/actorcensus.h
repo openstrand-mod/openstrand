@@ -38,6 +38,8 @@ const char* kindName(Kind);
 // The game's classes: the actors' vtables (exact; no class derives from them), the cargo manager's records.
 constexpr uint64_t BotVtable=0x3dc2790,CartVtable=0x3d5f5f8,ActorTransformGetter=0x1a87230;
 // The two classes' vtable[0] getters and the RTTI records they return (the class check in actorcensus.cpp).
+// The two class getters as pins (the same shape in both builds).
+const codepins::Table& getterPins();
 constexpr uint64_t BotGetter=0x2b6abe0,BotRtti=0x4c1acc0,CartGetter=0x264f320,CartRtti=0x4bab890;
 // The baggage array's code (the pinned function whose rip-relative load names the baggage manager global).
 constexpr uint64_t BaggageArrayCode=0x2cd1380;

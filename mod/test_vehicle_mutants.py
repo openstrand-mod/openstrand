@@ -15,6 +15,7 @@ MUTANTS = [
     ('table getter identity', 'table_identity', 'if(value<uint64_t>(table)!=s.base+t.getter)return false;', ''),
     ('getter instruction identity', 'getter_identity', 'return shape.empty()&&codepins::reaches(s,"type getter",t.getter,3,7,t.metadata).empty();', 'return true;'),
     ('bike getter unchecked', 'table_identity', 'require(c.type(parent,Bike),"vehicle type unverified");', ''),
+    ('type getter shape unchecked', 'xbox getters', 'return codepins::differs(s,p);', 'return {};'),
     ('truck kinds swapped', 'truck', 'o.kind=Kind::Truck;}', 'o.kind=Kind::Motorbike;}'),
     ('car unsupported', 'car', '{require(c.type(parent,Car),"vehicle type unverified");o.kind=Kind::Car;}', '{}'),
     ('kind consistency', 'kind', 'require(c.value<uint32_t>(add(o.vehicle,g::VehicleEntity::Type))==o.expectedKindValue(),"vehicle kind differs");', ''),

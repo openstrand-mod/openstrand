@@ -49,10 +49,6 @@ uint64_t destroy(MenuHook& hook,uint64_t self,uint64_t a,uint64_t b,uint64_t c){
 }
 uint64_t demoDestroy(uint64_t s,uint64_t a,uint64_t b,uint64_t c){return destroy(demo,s,a,b,c);}
 uint64_t movieDestroy(uint64_t s,uint64_t a,uint64_t b,uint64_t c){return destroy(movie,s,a,b,c);}
-bool function(const discovery::Sampler& s,uint64_t rva,const std::initializer_list<uint8_t>& expected){
-    return expected.size()<=16&&s.region(s.base+rva,expected.size())&&
-        mod::codepins::differs(s,"cutscene function",rva,expected.begin(),expected.size()).empty();
-}
 bool allowed(const discovery::Sampler& s,const Scene& scene){
     if(!onThread()||!scene.active||!scene.id||!scene.skippable||scene.loading||scene.choice)return false;
     auto state=ui::read(s,s.base,false);const auto flags=state.flags|state.next;
@@ -94,7 +90,7 @@ bool healthy(){std::lock_guard<std::recursive_mutex> guard(lock);return !bad;}
 void shutdown(){std::lock_guard<std::recursive_mutex> guard(lock);demo.restore(memory);movie.restore(memory);request={};vote={};}
 bool open(const discovery::Sampler& s,const Scene& scene){
     if(!thread){thread=GetCurrentThreadId();base=s.base;}
-    if(!allowed(s,scene)||!function(s,0x3112570,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20}))return false;
+    if(!allowed(s,scene)||!s.region(s.base+0x3112570,16)||!demoSkipWhy(s).empty())return false;
     auto u=ptr(s.base+game::UIHub::Slot),d=object(u,game::UIHub::Vtable)?ptr(u+0x298):0;if(!object(d,DemoClass))return false;
     auto state=mod::cutscene::read(s);uint8_t mode=0;
     // Use the authored fade mode when the reachable skip policy provides it, as native 0x35705b0 does.
@@ -102,7 +98,7 @@ bool open(const discovery::Sampler& s,const Scene& scene){
     reinterpret_cast<void(*)(uint64_t,uint8_t)>(s.base+0x3112570)(d,mode);return true;
 }
 bool skip(const discovery::Sampler& s,const Scene& scene){
-    if(!allowed(s,scene)||!function(s,0x327b090,{0x48,0x83,0xec,0x28,0xe8,0x07,0x75,0xd9,0xff}))return false;
+    if(!allowed(s,scene)||!s.region(s.base+0x327b090,9)||!skipWhy(s).empty())return false;
     auto state=ui::read(s,s.base,false);if(!state.menuKnown||!state.page||(state.pageId!=2&&state.pageId!=5))return false;
     if(state.pageId==5){auto fast=readFast(s);if(!fast.bits||!(*fast.bits&1))return false;}
     auto u=ptr(s.base+game::UIHub::Slot);if(!object(u,game::UIHub::Vtable)||!object(ptr(u+0x2b0),SkipClass))return false;

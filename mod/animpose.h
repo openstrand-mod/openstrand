@@ -45,6 +45,12 @@
 #include <string>
 #include <vector>
 namespace mod::animpose {
+// The animation manager's variable setters (AnimationManager_ExportedSet{Bool,Float,Vec3,Vec4}AnimationVariable): each starts
+// `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4`. Both builds hold the same bytes (the je's offset
+// is the function's own), read from both executables.
+const codepins::Table& setterPins();
+// Whether this build holds the four setters the mod calls.
+bool settersOk(const discovery::Sampler&);
 // ds.exe RVAs (partner VA minus 0x140000000, the same build 13300582).
 constexpr uint64_t Animate=0x23aa540,AnimateTail=0x23aa83a,AnimateTailBoundsCall=0x22,ModelMatrices=0x1d8aa20,Bounds=0x1d8a660,ForcedUpdate=0x239d890;
 constexpr uint64_t PoseGetter=0x23a0740,SkinnedModelVtable=0x3d0adb8,SkinnedModelSlot0=0x23a0950,PoseGetterSlot=0x70;

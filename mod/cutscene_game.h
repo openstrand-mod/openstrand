@@ -84,6 +84,8 @@ namespace native {
 // build it is DSUISkipMenuFunction::OnSkip, a call to the hub getter and a jump to a function of its own that marks the object it is
 // given and then clears the fields.
 std::string skipWhy(const discovery::Sampler&);
+// The demo page's skip function the mod calls: "" when this build holds it at the mapped place, else why not.
+std::string demoSkipWhy(const discovery::Sampler&);
 using Request=std::function<bool()>;
 bool sync(const discovery::Sampler&,const State&,bool needed,Request,const std::function<void()>& vote);
 bool healthy();

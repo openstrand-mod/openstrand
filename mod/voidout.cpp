@@ -81,8 +81,9 @@ std::string growDiffers(const discovery::Sampler& s){
     const bool xbox=false;
 #endif
     if(xbox){for(const auto& p:xboxGrowPins())if(auto why=codepins::compare(s,p);!why.empty())return why;return {};}
-    static const uint8_t grow[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41};
-    return codepins::differs(s,"crater list",game::CatcherNative::CraterGrow,grow,16);
+    // The Xbox build's list growth is its own function, checked above, so this pin is refused there.
+    static const codepins::Pin grow{"crater list",game::CatcherNative::CraterGrow,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41},{{"xbox",{}}}};
+    return codepins::differs(s,grow);
 }
 uint64_t growList(const discovery::Sampler& s,uint64_t arr,uint64_t list,int32_t cap,const GrowCalls& calls,const std::function<bool(uint64_t,const void*,size_t)>& poke){
     int32_t n=0;

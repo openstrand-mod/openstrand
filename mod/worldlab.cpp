@@ -13,6 +13,17 @@
 #include <vector>
 namespace mod::worldlab {
 namespace rp=mod::recprobe;
+const codepins::Table& fitCode(){
+    // 0x2cd22c0: mov eax,0x1e9d8; call __chkstk; sub rsp,rax; mov rax,[cookie]. The probe and the cookie are at other places in
+    // the Xbox build; the rest is the same (checked by reading both: the callee takes the same two arguments).
+    static const codepins::Table t{
+#ifndef MUTANT_WORLDLAB_FIT_STEAM_DISP
+        {"fit test",FitRva,{0xb8,0xd8,0xe9,0x01,0x00,0xe8,-1,-1,-1,-1,0x48,0x2b,0xe0,0x48,0x8b,0x05}}
+#else
+        {"fit test",FitRva,{0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05}}
+#endif
+    };
+    return t;}
 namespace {
 constexpr unsigned Stride=rp::RecordSize,Max=rp::MaxIndex,Chunk=16,Records=0x20;
 constexpr uint64_t UserLimit=0x0000800000000000ULL;

@@ -178,6 +178,15 @@ int main(){
         CHECK(mod::codepins::differs(p->sampler,progressCode()[0]).empty()&&mod::codepins::differs(p->sampler,progressCode()[1]).empty());
         auto q=std::make_unique<fx::Image>();for(auto k:progressCode()){k.builds.clear();q->put(k);}
         CHECK(!mod::codepins::differs(q->sampler,progressCode()[0]).empty()&&mod::codepins::differs(q->sampler,progressCode()[1]).empty());}
+    {   // The vehicle placement thunk: its own jump displacement on the Xbox build, which must land in that build's entity teleport.
+        namespace fx=mod::fakexbox;
+        const std::vector<fx::Site> hint={{0x2361c08,0x23c7958,5}};
+        auto lay=[&](fx::Image& img,uint64_t to){img.put(vehiclePlaceCode());img.rip(0x2361c08,1,5,to);};
+        {auto x=std::make_unique<fx::Image>(hint);lay(*x,0x235a010);CHECK(vehiclePlaceWhy(x->sampler).empty());}
+        {auto x=std::make_unique<fx::Image>(hint);lay(*x,0x2634f00);CHECK(!vehiclePlaceWhy(x->sampler).empty());}   // jumps elsewhere
+        {auto x=std::make_unique<fx::Image>(hint);lay(*x,0x235a010);x->mem[x->build(0x2361c00)+4]^=1;CHECK(!vehiclePlaceWhy(x->sampler).empty());}
+        {auto x=std::make_unique<fx::Image>(hint);lay(*x,0x235a010);x->mem[x->build(0x235a010)+1]^=1;CHECK(!vehiclePlaceWhy(x->sampler).empty());}   // another teleport
+        CHECK(vehiclePlaceCode().size()==2);}
     if(!failures)std::puts("join decisions, native move and read-only progress discovery passed");
     return failures?1:0;
 }

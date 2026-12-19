@@ -19,6 +19,26 @@ constexpr Type Bike{g::DSVehicleMotorbike::Vtable,g::DSVehicleMotorbike::GetRTTI
 constexpr Type Truck{g::DSVehicleTruck::Vtable,g::DSVehicleTruck::GetRTTI,g::DSVehicleTruck::Descriptor};
 constexpr Type Car{g::DSVehicleSpeedCar::Vtable,g::DSVehicleSpeedCar::GetRTTI,g::DSVehicleSpeedCar::Descriptor};
 void require(bool ok,const char* reason) {if(!ok)throw std::runtime_error(reason);}
+}
+const codepins::Table& getterPins(){
+    static const codepins::Table pins={
+        {"porter RTTI getter",game::DSPlayerEntity::GetRTTI,{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}},
+        {"motorbike RTTI getter",game::DSVehicleMotorbike::GetRTTI,{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}},
+        {"truck RTTI getter",game::DSVehicleTruck::GetRTTI,{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}},
+        {"speed car RTTI getter",game::DSVehicleSpeedCar::GetRTTI,{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3}}};
+    return pins;
+}
+std::string checkGetter(const discovery::Sampler& s,uint64_t getter){
+    for(const auto& p:getterPins())if(p.rva==getter){
+#ifndef MUTANT_VEHICLE_GETTER_SHAPE
+        return codepins::differs(s,p);
+#else
+        (void)s;return {};
+#endif
+    }
+    return "not a known type getter";
+}
+namespace {
 bool pointer(uint64_t p) {return p>=0x10000&&p<0x0000800000000000ULL&&p%8==0;}
 uint64_t add(uint64_t p,uint64_t offset) {
     require(pointer(p)&&offset<0x0000800000000000ULL-p,"invalid pointer");return p+offset;
@@ -48,7 +68,7 @@ struct Copies {
         if(table!=s.base+t.table)return false;
         if(value<uint64_t>(table)!=s.base+t.getter)return false;
         // Reviewable lea rax,[rip+metadata]; ret, its disp32 decoded where the getter is in the running build (codepins.h).
-        const auto shape=codepins::differs(s,"type getter",t.getter,std::vector<int16_t>{0x48,0x8d,0x05,-1,-1,-1,-1,0xc3});
+        const auto shape=checkGetter(s,t.getter);
         require(shape.find("not readable")==std::string::npos,"memory unreadable or torn");
         return shape.empty()&&codepins::reaches(s,"type getter",t.getter,3,7,t.metadata).empty();
     }

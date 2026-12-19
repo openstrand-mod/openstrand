@@ -114,7 +114,6 @@ std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
 }
 
 // First bytes of 0x333d700 (build 13300582): mov [rsp+8],rbx; push rdi; sub rsp,0x20; mov rbx,rcx; mov rdi,rdx.
-static const uint8_t GoalBytes[16]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa};
 // The Xbox app's build has no such function: its one caller (0x39aa2e0, the pinned 0x33a2bb0) holds the same steps inline
 // (virtual +0xd0, else +0x1a8, then +0x80 of what it returns, three qwords copied), so the mod makes those calls itself
 // (goalByVirtuals) after checking the inline copy is the one read. Bytes of the inlined copy, at their own place.
@@ -135,7 +134,9 @@ bool goalSiteOk(const discovery::Sampler& s){
     (void)s;return true;
 #endif
     if(xboxBuild(s)){for(const auto& p:xboxGoalInline())if(!mod::codepins::compare(s,p).empty())return false;return true;}
-    return mod::codepins::differs(s,"order goal",0x333d700,GoalBytes,16).empty();
+    // Absent in the Xbox build by design (xboxGoalInline holds the work there), so the pin is refused on it.
+    static const mod::codepins::Pin goal{"order goal",0x333d700,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa},{{"xbox",{}}}};
+    return mod::codepins::differs(s,goal).empty();
 }
 bool goalByVirtuals(const uint64_t* holder,double* out,const std::function<uint64_t(uint64_t,uint32_t)>& call,const std::function<bool(uint64_t,void*,size_t)>& read){
     if(!holder||!*holder||!out)return false;
