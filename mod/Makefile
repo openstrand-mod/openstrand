@@ -1254,13 +1254,14 @@ build/strand-notices-test: strand_notices_test.cpp strand_notices.cpp strand_not
 	$(CXX) $(FLAGS) strand_notices_test.cpp strand_notices.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 build/controls-test: controls_test.cpp controls.cpp controls.h discovery.cpp | build
 	$(CXX) $(FLAGS) controls_test.cpp controls.cpp discovery.cpp -o $@
-build/voidout-test: voidout_test.cpp voidout.cpp voidout.h discovery.cpp | build
+build/voidout-test: voidout_test.cpp voidout.cpp voidout.h discovery.cpp fakexbox.h codepins.h buildsel.h | build
 	$(CXX) $(FLAGS) voidout_test.cpp voidout.cpp discovery.cpp -o $@
 
 robustness-test: build/double-test build/voidout-test
 	./build/double-test
 	./build/voidout-test
 	python3 -B test_game_thread_mutants.py double voidout
+	python3 -B mutants.py --sources "voidout_test.cpp voidout.cpp discovery.cpp" --prefix build/mutant-voidout-xbox- VOIDOUT_GROW_PINNED VOIDOUT_GROW_COUNT && echo KILLED the voidout grow mutants
 .PHONY: robustness-test
 
 RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp passenger.cpp collide.cpp discovery.cpp

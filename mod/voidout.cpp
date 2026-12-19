@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "buildsel.h"
 #include "image.h"
 #include "voidout.h"
 #include "bt_layout.h"
@@ -63,6 +64,40 @@ bool Sync::wanted(const Table& t,const Crater& k){
 #endif
     return true;
 }
+static const std::vector<codepins::Pin>& xboxGrowPins(){
+    static const std::vector<codepins::Pin> v={
+        {"crater alloc",GameAlloc,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x8b,0x15,-1,-1,-1,-1},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x65}}}},
+        {"crater record copy",RecordCopy,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x41},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}}},
+        {"crater free",game::Engine::Free,{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0x0f,0x84,-1,-1,-1,-1},
+            {{"xbox",{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc9,0x48,0x85,0xc9,0x0f,0x84,-1,-1,-1,-1}}}}};
+    return v;
+}
+std::string growDiffers(const discovery::Sampler& s){
+#ifndef MUTANT_VOIDOUT_GROW_PINNED
+    const bool xbox=buildsel::xbox(s);
+#else
+    const bool xbox=false;
+#endif
+    if(xbox){for(const auto& p:xboxGrowPins())if(auto why=codepins::compare(s,p);!why.empty())return why;return {};}
+    static const uint8_t grow[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41};
+    return codepins::differs(s,"crater list",game::CatcherNative::CraterGrow,grow,16);
+}
+uint64_t growList(const discovery::Sampler& s,uint64_t arr,uint64_t list,int32_t cap,const GrowCalls& calls,const std::function<bool(uint64_t,const void*,size_t)>& poke){
+    int32_t n=0;
+    if(cap<=0||!s.read(arr,&n,4)||!calls.alloc||!calls.copy||!calls.release||!poke)return 0;
+    const uint64_t fresh=calls.alloc(uint64_t(cap)*game::CatcherCrater::Stride);
+    if(!fresh)return 0;
+#ifndef MUTANT_VOIDOUT_GROW_COUNT
+    calls.copy(fresh,list,n<cap?n:cap);
+#else
+    calls.copy(fresh,list,cap);
+#endif
+    if(list)calls.release(list);
+    if(!poke(arr+4,&cap,4))return 0;
+    return fresh;
+}
 std::function<uint32_t()> nativeArea(discovery::Sampler& s){
 #ifdef _WIN32
     static const uint8_t want[12]={0x48,0x85,0xc0,0x74,0x0e,0x80,0xb8,0xa8,0x00,0x00,0x00,0x00};
@@ -115,13 +150,22 @@ std::function<uint32_t(const Crater&)> craterAdder(discovery::Sampler& s,Writabl
 }
 std::function<uint32_t(const Crater&)> nativeAdd(discovery::Sampler& s,Log log){
 #ifdef _WIN32
-    static const uint8_t grow[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x48,0x89,0x7c,0x24,0x18,0x41};
-    if(!mod::codepins::differs(s,"crater list",game::CatcherNative::CraterGrow,grow,16).empty())throw std::runtime_error("crater list function differs");
+    if(!growDiffers(s).empty())throw std::runtime_error("crater list function differs");
     auto writable=[](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};
         return at&&at<0x800000000000ULL&&n<=0x800000000000ULL-at
             &&VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)==sizeof info&&info.State==MEM_COMMIT&&info.Protect==PAGE_READWRITE
             &&n<=info.RegionSize&&at-reinterpret_cast<uint64_t>(info.BaseAddress)<=info.RegionSize-n;};
-    return craterAdder(s,writable,reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,int32_t)>(s.base+game::CatcherNative::CraterGrow),std::move(log));
+    Grow grow=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,int32_t)>(s.base+game::CatcherNative::CraterGrow);
+    if(buildsel::xbox(s)){
+        const mod::ImageBase base=s.base;discovery::Sampler* sp=&s;
+        GrowCalls calls;
+        calls.alloc=[base](uint64_t bytes){return reinterpret_cast<uint64_t(*)(uint64_t)>(base+GameAlloc)(bytes);};
+        calls.copy=[base](uint64_t to,uint64_t from,int32_t n){reinterpret_cast<void(*)(uint64_t,uint64_t,int32_t)>(base+RecordCopy)(to,from,n);};
+        calls.release=[base](uint64_t p){reinterpret_cast<void(*)(uint64_t)>(base+game::Engine::Free)(p);};
+        grow=[sp,calls](uint64_t arr,uint64_t list,int32_t cap){
+            return growList(*sp,arr,list,cap,calls,[](uint64_t at,const void* v,size_t n){std::memcpy(reinterpret_cast<void*>(at),v,n);return true;});};
+    }
+    return craterAdder(s,writable,grow,std::move(log));
 #else
     (void)s;(void)log;throw std::runtime_error("voidouts need the game");
 #endif

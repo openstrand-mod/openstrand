@@ -15,6 +15,8 @@
 #include <vector>
 namespace mod::voidout {
 constexpr uint8_t WireType=17;
+// The game's allocator and its crater-record copy (pinned-build RVAs); the Xbox build's grow calls the same three.
+constexpr uint64_t GameAlloc=0x19d5650,RecordCopy=0x29ef2d0;
 struct Crater { uint32_t id=0; std::array<double,3> position{}; float radius=0,yaw=0; uint32_t area=0; bool disabled=false,active=false; };
 struct Table { bool readable=false; uint32_t counter=0; std::vector<Crater> craters; };
 // The active list and the id counter (C+0x2a8). Not readable: the manager is not there.
@@ -41,6 +43,17 @@ std::function<uint32_t()> nativeArea(discovery::Sampler&);
 using Writable=std::function<bool(uint64_t,size_t)>;
 using Grow=std::function<uint64_t(uint64_t,uint64_t,int32_t)>;
 using Log=std::function<void(const std::string&)>;
+// The game's grow of a crater array (arr: count, capacity, data pointer): a fresh data block of `cap` records, the records
+// still counted copied over, the old block released, the capacity stored; returns the fresh block (0: refused). The Xbox build
+// has no function of that name (it grows inside its own append), so the mod makes the same three calls itself.
+struct GrowCalls {
+    std::function<uint64_t(uint64_t)> alloc;                   // the game's allocator: bytes -> block
+    std::function<void(uint64_t,uint64_t,int32_t)> copy;       // the records' copy: destination, source, count
+    std::function<void(uint64_t)> release;                     // the game's free
+};
+uint64_t growList(const discovery::Sampler&,uint64_t arr,uint64_t list,int32_t cap,const GrowCalls&,const std::function<bool(uint64_t,const void*,size_t)>& poke);
+// "" when the running build's grow code is the one the mod calls (the pinned build's function; the Xbox build's allocator, copy and free).
+std::string growDiffers(const discovery::Sampler&);
 // The same queue writer on host: only the OS protection query and native allocator are injected.
 std::function<uint32_t(const Crater&)> craterAdder(discovery::Sampler&,Writable,Grow,Log);
 std::function<uint32_t(const Crater&)> nativeAdd(discovery::Sampler&,Log);

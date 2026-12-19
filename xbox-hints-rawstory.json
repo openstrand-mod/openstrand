@@ -9,6 +9,16 @@
    "pinned": "0x33c4bc0",
    "build": "0x398e460",
    "why": "The receiver's event broadcast for a service event (delivery 2 and above): the same local DSGraphServiceArgs copy of the event's six words, the same mission system member read; the Xbox build inlines the receiver's dispatch into its callers and calls this function directly."
+  },
+  {
+   "pinned": "0x19d5650",
+   "build": "0x1a25bc0",
+   "why": "Game allocator: the size in rcx, the allocator object of the thread's heap block called through its slot +0x20 with alignment 0x10, the out-of-memory handler on a null result; the same counter increment and decrement around it; the paired callers call it with the same size argument."
+  },
+  {
+   "pinned": "0x29ef2d0",
+   "build": "0x2b0c400",
+   "why": "Crater record array copy (destination, source, count): the same overlap test between the two blocks, the same per-record copy of a leading qword, two cleared qwords and a nested copy, then the same scalar fields at the same offsets; the Xbox append helper that grows the crater list calls it where the pinned build's grow calls the pinned one."
   }
  ],
  "sites": []
