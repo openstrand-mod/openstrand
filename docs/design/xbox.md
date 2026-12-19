@@ -50,6 +50,7 @@ The launcher and Setup cannot read the file either. They know the Xbox build by 
 version of the package is refused as unsupported until a map is made for it; the mod checks the code itself in any
 case. The supported package is `builds.h`'s `XboxPackage`; it names none until the mod's features are verified on the Xbox
 build (next section), so the launcher refuses the Xbox copy with a message that says so, and Setup lists no Xbox build.
+A test start (`--dev-direct`) accepts the package the map is made from (`XboxMappedPackage`).
 
 ## The build
 
@@ -63,9 +64,9 @@ and moved to its preferred base is the file's code):
 | Functions (`.pdata`) | 247,846 | 230,400 |
 | `.text` | 62.1 MB | 65.1 MB |
 | Functions with the same bytes once displacements are masked | | about 69,700 |
-| Functions paired by structure (`tools/structmap.py`) | | 111,003 (82,438 high confidence) |
-| Code pins of `mod/` placed by `buildmap_xbox.h` (`buildmap.py --check`) | 477 | 384 (143 the same bytes, 241 differ), 93 unmapped |
-| Address literals of `mod/` the map leaves out | | 270 of 1,410 |
+| Functions paired by structure (`tools/structmap.py`) | | 111,204 (82,604 high confidence) |
+| Code pins of `mod/` in `buildmap_xbox.h` (`buildmap.py --check`) | 752 | 706 placed and holding (230 the same bytes, 476 with the Xbox build's own), 46 absent by design |
+| Address literals of `mod/` the map leaves out | | 141 of 1,502 (code inlined there, places of one build only) |
 | Start-up signatures (`discovery_signatures.h`) found once | 6 | 6 (3 with their own bytes) |
 
 The code generation differs, not only the layout: the same function (WorldNode's orientation matrix) takes its node in
@@ -112,6 +113,18 @@ Porting a pin has two halves, and each has one home:
 --similar-rounds 0`, then `structmap.py port --map <that> --hints tools/structmap_xbox_hints.json --name xbox --title
 "Xbox app's ds.exe (package 1.4.1961.0)" --signatures --header mod/buildmap_xbox.h`. Two branches that both add
 hints merge the hints file and regenerate the header; the header is never merged by hand.
+
+What the byte checks cannot see, and how it is checked instead:
+
+- Data places carry no bytes to compare. Each is voted on by the paired functions that use it, and each vtable is checked
+  slot by slot: its functions must be the pairs of the pinned table's. Two arrays used by the same functions tie in a vote;
+  the order of use and the entry size in each one's destructor settle it (the MULE reinforcement lists were one apart).
+- The same function can take its arguments otherwise: the mission record lookup takes the mission system there, not its
+  record table (`buildsel.h` `missionRecordsThis`). A call is enabled only after its registers are compared in both builds.
+- A return address maps back to a pinned address ambiguously: compare `address == base + RVA`, never `address - base`.
+- Work the Xbox build has inlined has no function to call; the mod does the same work itself (`spawners_native.cpp`
+  `collectionAdd`, `fightById`, `lodFinishXbox`; `hudrow.cpp` `row`).
+- Places only the Xbox build has are written as `image::BuildOnly{"xbox",...}`; the checker reads them from the source.
 
 Member offsets: of the 120 the mod uses that the RTTI describes, none differ; of the displacements in the aligned
 instructions of the pinned functions (about 8,000), the few that differ are another base register (a sub-object
@@ -169,10 +182,11 @@ backups, the shared story save) know Steam's and Epic's layouts only.
 
 - Sign-in: the Xbox app signs the player in before the game starts (Gaming Services, outside the game); the Steam
   login ticket guard stands down for any mapped build, as for Epic.
-- Network: the game reaches Xbox Live itself (its code holds `*.xboxlive.com` services: real-time activity, session
-  directory, social), through `XCurl.dll` in the game folder. The proxy's network policy refuses those hosts as it
-  refuses every host but the group's; whether the Xbox copy should reach them (as the Epic copy reaches its sign-in
-  host) is the owner's decision.
+- Sign-in to a group's server: the game's login task first asks Xbox Live for a token made for the sign-in address (its
+  virtual function at +0x50). Xbox Live makes none for a private address, and the game then says "Offline Mode, error
+  10000". The group's server needs none, as the launcher's address names the player, so while the game is pointed at a
+  group's server that step is done without one (`online.cpp` `skipToken`). A player's Xbox Live token is never made for,
+  or sent to, a group's server.
 - Achievements: Xbox achievements are written by the game's own Xbox Live call (the TrophySystem worker's
   `XblAchievementsUpdateAchievementForTitleIdAsync`), which reaches Xbox Live by name (Network, below). The mod's
   achievement rule (allowed in co-op, held in Strandbox and test copies) holds it at that call site
@@ -210,13 +224,13 @@ refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 
 ## Where it stands
 
-2026-12-17: the mod names the Xbox build and passes its start-up checks there: in a live start of the Xbox copy with
-the proxy and a valid ticket (kit `xboxgroup`, `DS_XBOX_SOLO=1`) the mod logged `GAME build xbox (mapped onto the
-pinned build, 94150 runs)` after its code hash and its six signatures, and the main-loop sites passed. What breaks
-first: the mod's start needs the other players' bodies' functions (`puppet.cpp`), and two of their four pins differ in
-this compile, so `mod_init` refuses ("puppet functions: actor resource (0x2362ba0) has no place in this game build",
-since then placed and differing) and the proxy ends a game whose mod is required. Before that the proxy refused the
-Gaming Runtime (Proxy, above). Xbox Live passes by name; the game's own service is refused. The Xbox saves stayed byte
-for byte as before in every start. Porting means each feature's differing pins read in the Xbox code (the matcher's
-report lists them per source file), starting with the start-up path. Not yet seen live: any feature in the Xbox game,
-group play, achievements. Live checks are in [verification/tools.md](../verification/tools.md#xbox-app-copy).
+2026-12-19, live: a Steam copy and the Xbox app's copy in one group (kit `xboxgroup`, pass). Both reach the world, come
+online on the relay, show and label each other, and sign in to the shared world as two players; the cases the Steam player
+had claimed leave the Xbox player's load instead of doubling. The creation callback guard, the achievements guard and the
+network policy are on. The Xbox account's real saves are byte for byte as before. Alone, the Xbox copy ran at about 146
+frames a second with the mod.
+
+Off there today, each with its reason in the mod's log: the teleport behind group travel and rides, and parked vehicles
+(their byte checks hold the pinned build's bytes only). Not yet seen live on the Xbox build: fights, MULE camps, building,
+the story followed over orders, achievements reaching Xbox Live in co-op. Live checks are in
+[verification/tools.md](../verification/tools.md#xbox-app-copy).
