@@ -169,6 +169,10 @@ both games; a case put down by the Steam player shown once in the Xbox game, pic
 copy; a generator built by the Xbox player with free building, still standing a minute later. The first building runs
 failed on a fault of the port: no structure was recognised, since a record's two class pointers lie at another distance
 for each class on this build (`mod::structures::classPair`; mutants `STRUCTURE_PAIR_RAW`, `STRUCTURE_PAIR_XBOX`).
+Later the same night, also passed: `parked` as a whole (the Xbox player drove the Steam player's truck 46 m), `travel` again,
+`titleflow` (it first failed: the menu's page table starts at `+0x1f8` on this build, `+0x1e8` on Steam's, so the title screen
+was never recognised; `ui::pageTable`, mutant `UI_XBOX_PAGES`), and `strand` with the Xbox copy as player 1 (two structures of
+other players built, 26 of its own uploaded).
 Unknown: the Xbox player's own truck on the Steam player's screen, and structures the Xbox player builds shown to others.
 
 ## Diagnostics exporter, reader and test saves

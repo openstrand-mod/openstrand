@@ -13,8 +13,8 @@ verification status is in [STATUS.md](STATUS.md).
   starts it through the Xbox app; the proxy follows the game's package folders; and the network protection lets the
   Xbox copy reach Xbox Live's hosts (`xboxlive.com`) and nothing else new. Seen live with a Steam copy as player 1 and
   the Xbox copy as player 2: the group (names, cargo claims), the shared catcher fight with its hand-over, story orders,
-  MULE camps, BTs and timefall, the hand prompt, group travel, vehicles, shared cargo, and building (live building,
-  ziplines, free building). The launcher finds the Xbox account's saves for playthroughs and test saves. Not yet seen
+  MULE camps, BTs and timefall, the hand prompt, group travel, vehicles (parked ones too), shared cargo, building (live building,
+  ziplines, free building), and the shared story's title screen. The launcher finds the Xbox account's saves for playthroughs and test saves. Not yet seen
   live on the Xbox copy: joining a shared story through the launcher with the host's save, the body guard, and
   achievements reaching Xbox Live in co-op.
 

@@ -2534,7 +2534,7 @@ area = "tools"
 status = "In development"
 record = "docs/design/xbox.md#where-it-stands"
 next = "research"
-task = "The Xbox app's ds.exe is another compile of the game: the build map places 760 of the mod's 821 code pins (61 absent by design, 1 unresolved), and a Steam copy and the Xbox copy have played together live (group, catcher fights, orders, MULE camps, BTs, hand prompt, travel, vehicles, cargo, building). Remaining: live checks of joining a shared story through the launcher with the host's save, the body guard and achievements in co-op, then the owner's go to offer the copy to players (XboxPackage in mod/builds.h)."
+task = "The Xbox app's ds.exe is another compile of the game: the build map places 760 of the mod's 821 code pins (61 absent by design, 1 unresolved), and a Steam copy and the Xbox copy have played together live (group, catcher fights, orders, MULE camps, BTs, hand prompt, travel, vehicles, cargo, building, title screen). Remaining: live checks of joining a shared story through the launcher with the host's save, the body guard and achievements in co-op, then the owner's go to offer the copy to players (XboxPackage in mod/builds.h)."
 needs = "game"
 
 [[feature]]

@@ -247,20 +247,21 @@ refused by `bootstrap_mod`, with its reason in the log, as for every copy.
 - vehicles: the Steam player's truck shown and driven on the Xbox player's screen, with the Xbox player riding along;
 - shared cargo: a case the Steam player put down is shown once to the Xbox player, who picks it up and carries it;
 - building: what the Steam player and the server's other players build stands in the Xbox game and goes when it is
-  removed; ziplines link in both games; and, with the Xbox copy as player 1, free building.
+  removed; ziplines link in both games; and, with the Xbox copy as player 1, free building;
+- parked vehicles: the Xbox player gets into the truck the Steam player left and drives it away;
+- the title screen: both games wait there for the shared story together;
+- with the Xbox copy as player 1, the strand server: other players' structures stand in its world, and its own are offered.
 
 The creation callback guard, the achievements guard and the network policy are on. In these runs the Xbox account's real
 saves stayed byte for byte as before. Alone, the Xbox copy ran at about 146 frames a second with the mod.
 
-Parked vehicles: every feature check passed (the Xbox player got into the host's truck and drove it). The run as a
-whole was marked failed by one wrongly worded test check, since corrected; it has not yet been seen passing as a whole.
-
 The first live building runs showed a fault of the port, since corrected: no structure was recognised on the Xbox copy,
-because the two class pointers of a structure's record lie at another distance from each other there, for each class.
+because the two class pointers of a structure's record lie at another distance from each other there, for each class. The
+first title screen run showed another: the menu's table of pages starts 16 bytes later on this build (`ui::pageTable`), so
+every page was taken for the one two places on, and the mod never knew the title screen.
 
 Not yet seen live: joining a shared story through the launcher with the host's save, the body guard, and achievements
 reaching Xbox Live in co-op.
-<!-- XBOX-LIVE-PENDING -->
 
 Still unseen: the body guard, the private-room exit command (ported in code, with game-free tests), and achievements
 reaching Xbox Live in co-op.
