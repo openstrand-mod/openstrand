@@ -117,9 +117,10 @@ def resting(text):
     said = re.findall(r'REST this porter (sits down|is up)', text)
     return bool(said) and said[-1] == 'sits down'
 def stand_up(slot):
-    for _ in range(3):
+    # Sitting, a step gets them up; asleep (later), only C does (group_features_read.py porter_action).
+    for key in ('key W 700', 'tap C', 'key W 700', 'tap C'):
         if not resting(log(slot)): return True
-        ds(slot, 'pad', 'key W 700', 'wait 300'); until(lambda: not resting(log(slot)), 8, 1)
+        ds(slot, 'pad', key, 'wait 1200'); until(lambda: not resting(log(slot)), 10, 1)
     return not resting(log(slot))
 def left_ids(): return re.findall(r'PARKED left vehicle \d+ is (y\w+) on the server', log(0))
 SERVER_LOG = lambda: (RUN / 'events.log').read_text(errors='replace') if (RUN / 'events.log').exists() else ''
@@ -171,7 +172,10 @@ try:
     check('second_copy', bool(copy)); report['copy2'] = copy
     if not copy: raise SystemExit
     p = copy['pos']; ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
-    check('visitor_stands', stand_up(1))   # a porter at rest takes the key for getting up, not for the truck
+    if not stand_up(1):   # the long teleport puts a porter down on their feet
+        x, y, _ = door_spot(garage_at, truck_at, p, 1.0, 5.0); ds(1, 'cmd', 'puppet.ride', 'goto', f'{x:.1f}', f'{y:.1f}', f'{p[2] + .6:.1f}')
+        until(lambda: not resting(log(1)), 20, 1)
+    check('visitor_stands', not resting(log(1)))   # a porter at rest takes the key for getting up, not for the truck
     for ahead, left in DOORS:
         x, y, heading = door_spot(garage_at, truck_at, p, ahead, left)
         ds(1, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{p[2] + .6:.2f}', f'{heading:.1f}'); time.sleep(4)
