@@ -1355,6 +1355,12 @@
    "build": "0x2a100c9",
    "size": 32,
    "why": "weapon slot allocator's scan loop (slots at +0x70, stride 0x530, free id byte 0x5d at +0x12, 0x120 of them): the same instructions after the lock call in both builds"
+  },
+  {
+   "pinned": "0x578c130",
+   "build": "0x5ac9ac0",
+   "size": 8,
+   "why": "the render culling manager's pointer: 172 of the 186 paired functions that read 0x578c130 read 0x5ac9ac0 in the build (the automatic 0x4ea06e0 came from one call and has 3)"
   }
  ]
 }
