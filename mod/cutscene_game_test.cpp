@@ -3,6 +3,8 @@
 #include <cstring>
 #include <iostream>
 #include "../common/test_support.h"
+#include "fakexbox.h"
+#include <memory>
 using namespace mod::cutscene;
 namespace {
 struct Fake : testsup::Memory {
@@ -185,4 +187,25 @@ void trigger(){
     t.reset();failed=0;assert(t.ask(s));for(unsigned i=0;i<5;++i)t.tick(s,i*SkipAckMs,ops);assert(t.exhausted());
 }
 }
-int main(){identity();settle();rooted();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}
+void skipCall(){
+    using mod::fakexbox::Image;
+    const std::vector<int16_t> steam{0x48,0x83,0xec,0x28,0xe8,0x07,0x75,0xd9,0xff};
+    const std::vector<int16_t> xbox{0x48,0x83,0xec,0x28,0xe8,0,0,0,0,0x48,0x8b,0x88,0xb0,0x02,0x00,0x00,0x48,0x83,0xc4,0x28,0xe9,0,0,0,0};
+    auto build=[&](bool right,uint64_t jumpTo,bool getterRight,const std::vector<int16_t>& body){
+        auto img=std::make_unique<Image>(std::vector<mod::fakexbox::Site>{{0x327b090,0x3836b30,0x19}});
+        img->bytes(0x3836b30,body);
+        img->rip(0x327b094,1,5,getterRight?0x3012450:0x3012451);
+        img->rip(0x327b0a4,1,5,right?jumpTo:jumpTo+0x10,{0xe9});
+        return img;};
+    // the build's own function: the getter call and the jump reach the pinned build's functions as the map places them
+    {auto img=build(true,0x3030050,true,xbox);assert(mod::cutscene::native::skipWhy(img->sampler).empty());}
+    {auto img=build(false,0x3030050,true,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // the jump goes elsewhere
+    {auto img=build(true,0x3030050,false,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // another getter
+    {auto img=build(true,0x3030050,true,steam);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}    // the pinned build's bytes are not this build's
+    {auto bad=xbox;bad[12]=0xb8;auto img=build(true,0x3030050,true,bad);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // another object offset
+    // the pinned build: its own head, no map
+    {std::map<uint64_t,uint8_t> mem;const uint64_t at=0x140000000+0x327b090;for(size_t i=0;i<steam.size();++i)mem[at+i]=uint8_t(steam[i]);
+     mod::discovery::Sampler s([&](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;},mod::image::Base(0x140000000,nullptr));
+     assert(mod::cutscene::native::skipWhy(s).empty());mem[at+1]^=1;assert(!mod::cutscene::native::skipWhy(s).empty());}
+}
+int main(){skipCall();identity();settle();rooted();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}

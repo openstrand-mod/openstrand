@@ -107,9 +107,15 @@ float hookSample(uint64_t unused,const double* p){
 // "" when the call site and the function it reaches are this build's, else why not; `xbox`: the Xbox build's.
 std::string checkSite(const discovery::Sampler& s,bool xbox){
     if(xbox){
-        if(!mod::codepins::differs(s,"structure tick tar call",Site-5,XboxSiteBytes.data(),XboxSiteBytes.size()).empty())return "the structure tick's tar call differs";
+        // The build's own bytes (the call's displacement any: reaches() proves where it goes), at the map's place of the pinned site.
+        std::vector<int16_t> call(XboxSiteBytes.begin(),XboxSiteBytes.end());for(size_t i=6;i<10;++i)call[i]=-1;
+        const mod::codepins::Pin site{"structure tick tar call",Site-5,std::vector<int16_t>(SiteBytes.begin()+5,SiteBytes.end()),{{"xbox",call}}};
+        if(!mod::codepins::compare(s,site).empty())return "the structure tick's tar call differs";
+#ifndef MUTANT_TARSTRUCTS_XBOX_ANY_CALL
         if(auto why=mod::codepins::reaches(s,"structure tick tar call",Site,1,5,TarSample);!why.empty())return why;
-        if(!mod::codepins::differs(s,"tar sample",TarSample,XboxSampleHead.data(),XboxSampleHead.size()).empty())return "the tar sample function differs";
+#endif
+        const mod::codepins::Pin sample{"tar sample",TarSample,{},{{"xbox",std::vector<int16_t>(XboxSampleHead.begin(),XboxSampleHead.end())}}};
+        if(!mod::codepins::compare(s,sample).empty())return "the tar sample function differs";
         return {};
     }
     if(!mod::codepins::differs(s,"structure tick tar call",Site-10,SiteBytes.data(),SiteBytes.size()).empty())return "the structure tick's tar call differs";
