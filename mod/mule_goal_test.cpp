@@ -176,7 +176,7 @@ void aware(){
             auto read=[this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;};
             mod::discovery::Sampler s=map?mod::discovery::Sampler(read,mod::image::Base(Image_,map)):mod::discovery::Sampler(read,Image_);
             s.sections.push_back({Image_+0x1000,0x3f00000,true});return s;}
-        static constexpr uint64_t Image_=0x140000000ULL;
+        const uint64_t Image_=0x140000000ULL;
     };
     static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};
     static const mod::image::Map xmap{"xbox","00",runs,1};

@@ -1,0 +1,35 @@
+{
+  "pairs": [],
+  "sites": [
+    {
+      "pinned": "0x27418eb",
+      "build": "0x276e3c9",
+      "size": 1,
+      "why": "SetShoesLifeByRate: the export jumps to the player lookup and inlined rate calculation. After the +0x368 test, (+0x334 + +0x330) times the saved rate goes to the same setter on +0x320, now a tail jump."
+    },
+    {
+      "pinned": "0x2cd8a5c",
+      "build": "0x2dd96e0",
+      "size": 1,
+      "why": "GetNearestConstructionPointId calls 0x2dd96b0 with kind 0x12. This branch selects manager+0x56a258, data at +8, stride 8. Both loops check +0x38 and +0x36 and minimize squared distance to +0x40/+0x48/+0x50."
+    },
+    {
+      "pinned": "0x2cd8b3c",
+      "build": "0x2e09612",
+      "size": 1,
+      "why": "GetNearestConstructionPointId registered by name through 0x2e09240. After the nearest search the result is -1 for null, otherwise the dword at point+0x30 goes to the saved second argument."
+    },
+    {
+      "pinned": "0x33c9a8e",
+      "build": "0x39dcadb",
+      "size": 7,
+      "why": "GameOver passes the same type, reason, mission and sentinel 0x1fffff. The manager load moved into its request 0x39dcad0, before locking manager+0x588."
+    },
+    {
+      "pinned": "0x285672d",
+      "build": "0x39dcf04",
+      "size": 7,
+      "why": "The faint state passes the same two transforms in rdx and r8 after the wake lookup. Its flow manager load moved inside the id 5 request, from the same global as GameOver."
+    }
+  ]
+}

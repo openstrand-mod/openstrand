@@ -2,6 +2,7 @@
 // component and boots, the game state, the flow manager, the construction point manager and the pinned code, with a fake game
 // that takes the faint, Game Over and boots calls and places Sam where a command file line says.
 #include "devact.h"
+#include "fakexbox.h"
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -35,7 +36,9 @@ struct Fake : testsup::Memory {
     Fake(){
         for(Group g:{Group::Boots,Group::GameOver,Group::Faint,Group::Structure})laySig(g);
         operands();
-        zero(G,0x20);zero(P,0x2000);zero(ST,0x500);zero(FLOW,0x10);zero(SYS,0x10);zero(MGR,0x600000);zero(CFG,0x300);
+        zero(G,0x20);zero(P,0x2000);zero(ST,0x500);zero(FLOW,0x10);zero(SYS,0x10);zero(CFG,0x300);
+        // Sparse memory: only the manager's live list is read.
+        zero(MGR+game::DSConstructionPointManager::ObjectCount,16);
         put(B+ac::GameStateSlot,G);put(B+FlowMgrSlot,FLOW);put(B+PlayerSystemSlot,SYS);put(B+CpMgrSlot,MGR);
         put<uint64_t>(P+EntityFlags,0);put(P+PlayerLife,ST);setSam(100,200,30);
         for(int i=0;i<9;++i)put<float>(P+game::Entity::Rotation+4*i,i%4==0?1.f:0.f);
@@ -175,6 +178,43 @@ void pinning(){
     for(uint64_t at:{GameOverCmd+0x2e,GameOverCmd+0x35}){Fake f;f.put<int32_t>(f.B+at+(at==GameOverCmd+0x2e?3:1),0x1234);auto s=f.sampler();REQUIRE(!pins(s,Group::GameOver).empty()&&pins(s,Group::Faint).empty());}
     for(uint64_t at:{FaintStatePlayer,FaintStateSpot,FaintStateFlow,FaintStateReq}){Fake f;f.put<int32_t>(f.B+at+((at==FaintStateSpot||at==FaintStateReq)?1:3),0x1234);auto s=f.sampler();REQUIRE(!pins(s,Group::Faint).empty()&&pins(s,Group::GameOver).empty());}
 }
+void xboxPins(){
+    // The GameOver call moved up by seven bytes. Both manager loads moved into the requests.
+    mod::fakexbox::Image x({{GameOverCmd+GameOverFlowLoad,0x39dcadb,7},
+                            {GameOverCmd+GameOverCall,GameOverCmd+mod::fakexbox::Shift+0x2e,5},
+                            {FaintStateFlow,FaintReq+mod::fakexbox::Shift+0x34,7}});
+    for(Group g:{Group::Boots,Group::GameOver,Group::Faint,Group::Structure})x.put(pinTable(g));
+    x.rip(ShoesExport,1,5,ShoesByRate);
+    x.rip(ShoesByRate,3,7,game::PlayerManager::Slot);
+    x.ripAt(0x27418eb,0x1b,1,5,0x2741720);
+    x.rip(GameOverCmd+GameOverFlowLoad,3,7,FlowMgrSlot);
+    x.rip(GameOverCmd+GameOverCall,1,5,GameOverReq);
+    x.rip(FaintStatePlayer,3,7,PlayerSystemSlot,{0x48,0x8b,0x0d});
+    x.rip(FaintStateSpot,1,5,FaintSpot);
+    x.rip(FaintStateFlow,3,7,FlowMgrSlot);
+    x.rip(FaintStateReq,1,5,FaintReq);
+    for(Group g:{Group::Boots,Group::GameOver,Group::Faint,Group::Structure}){
+        REQUIRE(pins(x.sampler,g).empty());
+        for(const auto& p:pinTable(g)){
+            auto& b=x.mem[x.build(p.rva)];b^=1;REQUIRE(!pins(x.sampler,g).empty());b^=1;
+        }
+    }
+    auto corrupt=[&](Group g,uint64_t site,unsigned offset){
+        auto& b=x.mem[x.build(site)+offset];b^=1;REQUIRE(!pins(x.sampler,g).empty());b^=1;};
+    corrupt(Group::Boots,ShoesExport,1);corrupt(Group::Boots,ShoesByRate,3);corrupt(Group::Boots,0x27418eb,0x1c);
+    corrupt(Group::GameOver,GameOverCmd+GameOverFlowLoad,3);corrupt(Group::GameOver,GameOverCmd+GameOverCall,1);
+    corrupt(Group::Faint,FaintStateFlow,3);corrupt(Group::Faint,FaintStateReq,1);
+#ifndef _WIN32
+    Fake f;Lines l;Driver d;auto api=f.api();uint64_t target=0;float amount=0;
+    api.shoes=[&](uint64_t component,float life){target=component;amount=life;return true;};
+    x.value(ac::GameStateSlot,Fake::G);
+    mod::discovery::Sampler s([&](uint64_t at,void* out,size_t n){
+        return at<x.at_?f.read(at,out,n):x.sampler.read(at,out,n);},x.sampler.base);
+    s.sections=x.sampler.sections;
+    REQUIRE(d.command(C("devact boots 75"),s,f.world,api,1000,l.log())==1);
+    REQUIRE(target==Fake::ST+0x320&&amount==300.f);
+#endif
+}
 void actions(){
     // faint: the game's wake point, the call arguments, once per 30 s
     {Fake f;Lines l;Driver d;auto s=f.sampler();auto api=f.api();
@@ -304,7 +344,7 @@ void places(){
      REQUIRE(d.command(C("devact place 590"),s,f.world,api,1000,l.log())==-1&&f.posts.empty()&&l.has("differs from the pinned build"));}
 }
 int main(){
-    try{commands();rules();reading();pinning();actions();gotos();places();}
+    try{commands();rules();reading();pinning();xboxPins();actions();gotos();places();}
     catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
     std::cout<<"devact tests passed\n";return failures?1:0;
 }

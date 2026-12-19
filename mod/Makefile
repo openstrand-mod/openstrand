@@ -1850,7 +1850,7 @@ game-thread-test-8: build/double-test build/gear-test build/testmode-test build/
 	./build/voidout-test
 	./build/enemy-poses-test
 	./build/mule-goal-test
-	python3 -B mutants.py --sources "$(MULEGOAL_SRC)" --prefix build/mutant-mulegoal- MULEGOAL_COMPONENT MULEGOAL_CAPACITY MULEGOAL_KEY MULEGOAL_INDEX MULEGOAL_OFFSET MULEGOAL_NEAR MULEGOAL_DSCOMPONENT MULEGOAL_AGREE MULEGOAL_AI_VTABLE MULEGOAL_WALKING MULEGOAL_D_VTABLE MULEGOAL_WRITABLE MULEGOAL_SAME MULEGOAL_REACH MULEGOAL_RUNNING MULEGOAL_PENDING && echo KILLED 16 mule goal mutants
+	python3 -B mutants.py --sources "$(MULEGOAL_SRC)" --prefix build/mutant-mulegoal- MULEGOAL_COMPONENT MULEGOAL_CAPACITY MULEGOAL_KEY MULEGOAL_INDEX MULEGOAL_OFFSET MULEGOAL_NEAR MULEGOAL_DSCOMPONENT MULEGOAL_AGREE MULEGOAL_AI_VTABLE MULEGOAL_WALKING MULEGOAL_D_VTABLE MULEGOAL_WRITABLE MULEGOAL_SAME MULEGOAL_REACH MULEGOAL_RUNNING MULEGOAL_PENDING MULEGOAL_XBOX_SLEEP && echo KILLED 17 mule goal mutants
 	./build/quickchat-test
 	./build/rescue-test
 	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE PULL_FREE_OLD_CHAIN && echo KILLED 2 pull-free mutants
@@ -2247,8 +2247,8 @@ test: xblach-test
 # Lab dev actions (devact.h): faint, Game Over, boots' life, a ground goto and a place by structure behind the lab gate, each
 # call pinned by its bytes, with the goto and landing rules and the fall watch.
 DEVACT_SRC = devact_test.cpp devact.cpp discovery.cpp ../core/core.cpp
-DEVACT_MUTANTS = DEVACT_REASON DEVACT_PERCENT DEVACT_PLACE_AGAIN DEVACT_STILL DEVACT_JUMP DEVACT_WATCH_DROP DEVACT_STAND DEVACT_ASLEEP DEVACT_GS DEVACT_SETTLED DEVACT_PINS DEVACT_GAP DEVACT_TARGET DEVACT_LAB DEVACT_THREAD DEVACT_NEXT DEVACT_BACK DEVACT_RUNNING DEVACT_WORN DEVACT_WAKE DEVACT_FLOW DEVACT_OFF
-build/devact-test: $(DEVACT_SRC) devact.h areachange.h codepins.h discovery.h | build
+DEVACT_MUTANTS = DEVACT_REASON DEVACT_PERCENT DEVACT_PLACE_AGAIN DEVACT_STILL DEVACT_JUMP DEVACT_WATCH_DROP DEVACT_STAND DEVACT_ASLEEP DEVACT_GS DEVACT_SETTLED DEVACT_PINS DEVACT_GAP DEVACT_TARGET DEVACT_LAB DEVACT_THREAD DEVACT_NEXT DEVACT_BACK DEVACT_RUNNING DEVACT_WORN DEVACT_WAKE DEVACT_FLOW DEVACT_OFF DEVACT_XBOX_TARGET DEVACT_XBOX_RATE
+build/devact-test: $(DEVACT_SRC) devact.h areachange.h codepins.h discovery.h buildsel.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(DEVACT_SRC) -o $@
 .PHONY: devact-test
 devact-test: build/devact-test
