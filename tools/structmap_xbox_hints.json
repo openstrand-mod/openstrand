@@ -570,6 +570,81 @@
    "pinned": "0x29ef2d0",
    "build": "0x2b0c400",
    "why": "Crater record array copy (destination, source, count): the same overlap test between the two blocks, the same per-record copy of a leading qword, two cleared qwords and a nested copy, then the same scalar fields at the same offsets; the Xbox append helper that grows the crater list calls it where the pinned build's grow calls the pinned one."
+  },
+  {
+   "pinned": "0x22fb000",
+   "build": "0x2362cb0",
+   "why": "Actor manager removed-objects handler: right after the loaded-objects handler pair in both builds; takes the collection (filtered by the locator and unit-resource types) and removes each unit resource from the manager's unit list (+0x440 count, +0x448 array) with the same compaction; the Xbox build reads the manager from its global instead of an argument"
+  },
+  {
+   "pinned": "0x292b820",
+   "build": "0x2a0fd30",
+   "why": "Weapon system removed-objects handler: the unload counterpart of the loaded-objects handler pair, placed right after it in the build; filters the collection to weapon parameters and removes each from the system's table (count at +0x10, array at +0x18) with the same compaction; the Xbox build reads the system from the global that the system's slot maps to"
+  },
+  {
+   "pinned": "0x19d5770",
+   "build": "0x1a25cf0",
+   "why": "Game heap reallocation (pointer, size): same structure as the allocation pair (pointer 0 allocates through the allocator function paired as 0x19d5650, else the same range test of the pointer against the heap pools); the collection and array growth code calls it with the old block and the new size in both builds"
+  },
+  {
+   "pinned": "0x2b914b0",
+   "build": "0x2caf9e0",
+   "why": "Actor registration by kind: same five parameters, the same exclusive lock, and for kind 6 the same short-circuit on a serial already in the table at +0x38 (key at actor+0xc), then the same append to the list at +0x58 and the same keyed insert; every kind-dispatching game actor initialiser calls it in both builds"
+  },
+  {
+   "pinned": "0x2a0e010",
+   "build": "0x2b9f680",
+   "why": "Move helper initialiser: the second slot of the move helper class's table, whose first slot is the paired function 0x29f9960; same prologue (three register saves and a fourth push)"
+  },
+  {
+   "pinned": "0x1906220",
+   "build": "0x1954f20",
+   "why": "The object collection's destructor function (slot of the collection's table; the second argument is the collection on the Xbox build): stores the table of the collection class (paired 0x3b880f8 -> 0x4326d18), destroys the fields behind it (the elements at +0x18, the cached index at +0x10)"
+  },
+  {
+   "pinned": "0x364f400",
+   "build": "0x3275010",
+   "why": "the HUD element factory: both call the resource's virtual +0x70 and +0x28, set the element's owner at +0x28 of the new object, test the HUDText RTTI and append the element to the canvas text list at +0x1f20/+0x1f28 (the Steam jump thunk 0x36fb8b0 is the same function's pair)"
+  },
+  {
+   "pinned": "0x308ea00",
+   "build": "0x35f0d10",
+   "why": "the HUD world-marker record adder: same six arguments (list, kind byte, position, marker, id, flag), the same 0x40-byte record at list+0x10 and the same switch over the kinds 8..0x32, 0x47..0x4c, 0x59..0x67, 0x97, 0xa3, 0xa4; the distance test through the same helper pair"
+  },
+  {
+   "pinned": "0x3091090",
+   "build": "0x35fe270",
+   "why": "the HUD marker slot assignment: first test reads the slot's kind at +0xac against 0xaf, then the same slot fields (+0x10 layer count, +0x18 layer array, +0xb0 id, +0xbc index) and the icon resource at logic+0x1a358"
+  },
+  {
+   "pinned": "0x30bbd40",
+   "build": "0x3627a20",
+   "why": "Timer list allocator for the second list: the same body as the first allocator's pair (a 0x48-byte entry, the same fields cleared, the same shared-pointer add), but it stores 0x10000 at +4 and appends to the list at +0x30/+0x38."
+  },
+  {
+   "pinned": "0x30ccd70",
+   "build": "0x3628290",
+   "why": "Timer purpose text setter: assigns the string at the timer's +8 and releases the passed string; the Xbox body takes the same two arguments, the second as the address of the string handle the caller built."
+  },
+  {
+   "pinned": "0x30c7650",
+   "build": "0x36280c0",
+   "why": "Timer list remover: walks the lists at +0x20..+0x60 back to front, comparing each entry with the holder's value and removing the first match from each list; the Xbox body has the same five lists and loop."
+  },
+  {
+   "pinned": "0x3700750",
+   "build": "0x33326a0",
+   "why": "The HUD parent's remove-child-by-index function: takes the parent and an index, adds a reference to the child, detaches it (the same helper pair 0x3700290/0x33324c0), clears its owner and calls the same virtuals (+0x28 with 0, +0x38), takes it out of the list at +0x40/+0x48 and releases it; the Xbox body does the list search inline."
+  },
+  {
+   "pinned": "0x3055140",
+   "build": "0x3572170",
+   "why": "ShowOperationGuide: builds the same request on the stack (the group at +0, the word 0x101 at +8, the rest zero) and passes it to the guide logic's show function (the pair of 0x300e910) with the UI hub's member at +0x3a8; the Xbox build registers it in the node graph bindings under the same name."
+  },
+  {
+   "pinned": "0x3054ac0",
+   "build": "0x35720b0",
+   "why": "HideOperationGuide(group, flag): with the flag 0 stores group==logic+0x30 into the byte at logic+0x122 unless set, otherwise the same into +0x124; the Xbox body has the logic object inlined (hub +0xa8) and is the one registered as HideOperationGuide."
   }
  ],
  "sites": [
@@ -1400,6 +1475,138 @@
    "build": "0x27ddf03",
    "size": 12,
    "why": "repguard: the padding the rep update guard's 12-byte jump is written into (12 of 13 int3 bytes after the function next to the handler 0x27dd300; the message table's jump 0x27dd940 goes to the handler directly)"
+  },
+  {
+   "pinned": "0x7bf0fe0",
+   "build": "0x83c38a0",
+   "size": 16,
+   "why": "Reinforcement id list {i32 count, i32 capacity, data}. The reinforce function appends the new actor id here first (first of three lists it grows through the same array grow helper), the release function removes from it first. The aligner paired it with the third list (the lifetimes)."
+  },
+  {
+   "pinned": "0x7bf0ff0",
+   "build": "0x83c38b0",
+   "size": 16,
+   "why": "Reinforcement identifier-hash list {i32 count, i32 capacity, data}. Appended right after the name's crc32 in the reinforce function (third list grown there, the one holding the hash); on the pinned build it lies before the lifetimes, here it follows the ids with no gap."
+  },
+  {
+   "pinned": "0x7bf1050",
+   "build": "0x83c38c0",
+   "size": 16,
+   "why": "Reinforcement lifetime list {i32 count, i32 capacity, data} of floats. Second list grown by the reinforce function (a float store from the lifetime register), after the ids and before the hashes, as on the pinned build."
+  },
+  {
+   "pinned": "0x7bf1060",
+   "build": "0x71b0458",
+   "size": 16,
+   "why": "Reinforcement camp map {entries, i32 count at +8, i32 capacity at +0xc}, entries of 12 bytes {u32 hash, u32 id, u32 camp}. Its static destructor clears 12-byte entries; the reinforce function inserts into it after the MsgDSMuleRegistCP message, as on the pinned build; the release function tests it before the route map."
+  },
+  {
+   "pinned": "0x7bf1080",
+   "build": "0x71b0468",
+   "size": 16,
+   "why": "Reinforcement route map {entries, count at +8, capacity at +0xc}, entries of 24 bytes {u32 hash, u32 id, 16 bytes}. Its static destructor clears 24-byte entries, the insert helper copies 16 bytes after the id and grows at 200/256 load, the same as the pinned build's inline insert. The aligner paired it with the camp map."
+  },
+  {
+   "pinned": "0x7be630a",
+   "build": "0x548d725",
+   "size": 1,
+   "why": "Cutscene skip 'consumed' byte. The skip sequence event's update tests it and then clears it, the demo pause menu's update stores 1 into it, and the skip event's start clears it, in the same functions in both builds (their pairs reference this byte). The pinned build's neighbouring byte at +1 (written with a not-equal-2 test in the skip event's start) is the byte before it here (0x548d724): the two bytes lie in opposite order."
+  },
+  {
+   "pinned": "0x7bd21c0",
+   "build": "0x7117010",
+   "size": 8,
+   "why": "Master cutscene sequence handle pointer. Its static clear function stores -1 into the qword 0x10 before, -1 into the dword 8 before and 0 into the byte 4 before, then clears the pointer (the same sequence at the same offsets here); the sequence update function reads it 6 times at the same places in both builds."
+  },
+  {
+   "pinned": "0x3d82080",
+   "build": "0x4484c98",
+   "size": 8,
+   "why": "Vtable of the object the player state keeps at +0x828 (player action). Its constructor calls a base constructor and then stores this vtable; the two base constructors zero the same fields (+0x58, +0x60, +0x68). 31 of its 39 slots hold the pairs of the pinned slots; the pinned build's second vtable store (0x3d82078) is the Xbox build's 0x4484800, which is not this one."
+  },
+  {
+   "pinned": "0x3e6aaa8",
+   "build": "0x459ba30",
+   "size": 8,
+   "why": "Vtable of the device menu object (UI hub +0x150). The constructor built from the name string 'DeviceMenu' initialises the same fields in both builds (+0x60 = 0x25250000, +0x64 = 0x25, +0x68 = 1, +0x78 = -1, +0x7c = 1) and stores this vtable last; slot 1 is the same 8-byte jump stub and slot 2 the shared empty stub."
+  },
+  {
+   "pinned": "0x3e6b060",
+   "build": "0x459b7a0",
+   "size": 8,
+   "why": "Vtable of the demo pause menu function object (UI hub +0x298). Its constructor sets the name 'DemoPauseMenu', stores this vtable, then the string 'ui_demo_pause_menu_view' at +0x20 and a word at +0x28, and the hub keeps it at +0x298 in both builds; 6 of 10 slots are pairs, the others are unpaired functions."
+  },
+  {
+   "pinned": "0x3e94640",
+   "build": "0x45bf160",
+   "size": 8,
+   "why": "Vtable of the skip menu function object (UI hub +0x2b0). Constructor: name 'SkipMenu', this vtable, a word zeroed at +0x20 and a byte at +0x22, kept by the hub at +0x2b0 in both builds; 8 of 10 slots are pairs."
+  },
+  {
+   "pinned": "0x3dc37f8",
+   "build": "0x44b03c8",
+   "size": 8,
+   "why": "Vtable (one slot, the destructor) of the 0x30-byte AI agent object kept at the component object +0x3c50. The constructor allocates 0x30 bytes and fills the same fields (+8, +0x10, +0x18/+0x1c, +0x20, +0x28); the destructor releases the array at +0x20 and a 12-byte-entry map and frees 0x30 bytes in both builds."
+  },
+  {
+   "pinned": "0x3f15240",
+   "build": "0x45227d8",
+   "size": 16,
+   "why": "Slots 7 and 8 (+0x38, +0x40) of the subtitle owner's vtable (base 0x3f15208 maps to 0x45227a0): the request function and the remove function, which pair with the functions stored there on this build; 6 of the 10 slots are pairs."
+  },
+  {
+   "pinned": "0x4d0bb18",
+   "build": "0x4af9018",
+   "size": 8,
+   "why": "Function slot of the script method record {name pointer 'OnDecide', unknown pointer, function} of the common dialogue menu function: the pinned slot holds the jump thunk to OnDecide, here the record at 0x4af9008 holds the thunk that pairs with it and its name is the same string."
+  },
+  {
+   "pinned": "0x3e09388",
+   "build": "0x44e1ee0",
+   "size": 8,
+   "why": "Vtable of the catcher jellyfish manager (0x120 bytes, no RTTI). The singleton constructor allocates 0x120 bytes and stores this vtable; 13 of its 17 slots are pairs. The singleton slot 0x7becbc0 maps to 0x54a3d20, which this constructor writes."
+  },
+  {
+   "pinned": "0x3da5848",
+   "build": "0x4498198",
+   "size": 8,
+   "why": "Slot 28 (+0xe0) of the gazer game actor's vtable (RTTI vtable 0x3da5768 maps to 0x44980b8): holds the update method, which pairs with the pinned update method (vtable slot evidence)."
+  },
+  {
+   "pinned": "0x3db7078",
+   "build": "0x44a7b78",
+   "size": 320,
+   "why": "MULE game actor vtable (40 slots): the map covers its first 0x90 bytes; the body creation slot at +0x100 holds the paired function 0x2ab4db0 -> 0x2be93f0 in both builds, so the whole table translates by the same offset"
+  },
+  {
+   "pinned": "0x3e2b738",
+   "build": "0x45659f8",
+   "size": 320,
+   "why": "Higgs game actor vtable (40 slots): the slots at +0xb0, +0xb8 and +0xe0 hold the paired functions 0x2fc90d0 -> 0x3509400, 0x2fc2610 -> 0x3509430 and 0x2ff0010 -> 0x3509c80, so the whole table translates by the same offset"
+  },
+  {
+   "pinned": "0x3e2b878",
+   "build": "0x4565b48",
+   "size": 336,
+   "why": "Higgs game actor unit vtable (42 slots): the slots at +0x28, +0x30, +0x100, +0x130 and +0x138 hold the paired functions 0x2dcff20 -> 0x2f15c00, 0x2dcffb0 -> 0x2f15c90, 0x18e9b10 -> 0x1932830, 0x2dc9f40 -> 0x2f15bc0 and 0x2dc9ed0 -> 0x2f15b70, so the whole table translates by the same offset"
+  },
+  {
+   "pinned": "0x3db1c50",
+   "build": "0x44a2b10",
+   "size": 56,
+   "why": "Move helper class function table (7 slots): slot 0 holds the paired 0x29f9960 -> 0x2b81c50 and slot 1 the move helper initialiser 0x2a0e010 -> 0x2b9f680, so the whole table translates by the same offset"
+  },
+  {
+   "pinned": "0x3daf530",
+   "build": "0x449e8f0",
+   "size": 336,
+   "why": "Catcher game actor unit vtable (42 slots): the map covers its first 0x20 bytes; the slot at +0x38 holds the paired kind function 0x19be0d0 -> 0x1a0ded0 (returns 7) in both builds, so the whole table translates by the same offset"
+  },
+  {
+   "pinned": "0x34a174a",
+   "build": "0x3a9d582",
+   "size": 9,
+   "why": "The road manager reset sets the ask-again byte pair with the same store (word 0x100 at +0x3610 through rdi), followed by the same 0xffffffff store at +0x3618 and zeroes at +0x3620/+0x3628; the Xbox function also has the same writes to +0x35d0/+0x35d8 before it."
   }
  ]
 }
