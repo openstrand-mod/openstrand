@@ -1009,8 +1009,14 @@ lostcargo-test: build/lostcargo-test
 	./build/lostcargo-test
 	python3 -B mutants.py --sources "lostcargo_test.cpp lostcargo.cpp" --prefix build/mutant-lostcargo- LOSTCARGO_PARSE LOSTCARGO_TWICE LOSTCARGO_FIRST && echo KILLED 3 lost cargo mutants
 .PHONY: lostcargo-test
-build/parked-test: parked_test.cpp parked.cpp parked.h vehicleextra.cpp vehicleextra.h discovery.cpp ../world/json.h | build
+PARKED_SRC = parked_test.cpp parked.cpp vehicleextra.cpp discovery.cpp
+build/parked-test: parked_test.cpp parked.cpp parked.h vehicleextra.cpp vehicleextra.h discovery.cpp ../world/json.h fakexbox.h codepins.h | build
 	$(CXX) $(FLAGS) -pthread parked_test.cpp parked.cpp vehicleextra.cpp discovery.cpp -o $@
+# The Xbox app's own request code: the mutant holds every build to the pinned build's bytes.
+parked-test: build/parked-test
+	./build/parked-test
+	python3 -B mutants.py --sources "$(PARKED_SRC)" --prefix build/mutant-parked- PARKED_XBOX_BYTES && echo KILLED 1 parked mutant
+.PHONY: parked-test
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2).
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp worldpost.cpp discovery.cpp
 CASELEDGER_MUTANTS = CASELEDGER_DELIVERED_OWN CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_RESERVE_NEAR CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE CASELEDGER_STAGED_TAKEN CASELEDGER_LIFE_HOLDER CASELEDGER_GROUND_LIFE_UP CASELEDGER_UNIT_BY_HASH CASELEDGER_UNIT_DELIVERED_KEPT CASELEDGER_ARRIVED_REPORTED CASELEDGER_TRUCK_PORTER CASELEDGER_LOCKER_UNREPORTED CASELEDGER_COMPLETED_UNDELIVERED CASELEDGER_WORLD_LOAD_MISSED CASELEDGER_REF_PER_PROCESS CASELEDGER_WORLD_OFF CASELEDGER_WORLD_LOSER_KEEPS CASELEDGER_WORLD_REGEN_KEPT CASELEDGER_WORLD_UNTOUCHED_SENT CASELEDGER_WORLD_ROUND_IGNORED CASELEDGER_WORLD_STAGED_CLAIMED CASELEDGER_LIFE_WRITES_UNBOUNDED CASELEDGER_LIFE_ZERO_REPORTED

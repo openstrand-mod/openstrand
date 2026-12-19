@@ -4,6 +4,8 @@
 #include "parked.h"
 #include "discovery.h"
 #include "gamelayout.h"
+#include "fakexbox.h"
+#include <memory>
 #include "../world/json.h"
 #include <chrono>
 #include <cmath>
@@ -293,8 +295,24 @@ static void persistCensusCheck(){
     a.releasePending.reset();CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Unknown);
     CHECK(census.size()==2&&census[0].kind==2&&census[1].keep==mod::vehicleextra::PersistKeep::Drop);
 }
+// The game code of the vehicle requests: the Xbox app's own bytes are accepted there, the pinned build's are not (the unit kind call
+// sits 8 bytes into the Xbox function: the map's site hint), and the pinned build's own pins are unchanged.
+void requestCodePins(){
+    namespace fx=mod::fakexbox;
+    const std::vector<fx::Site> hint={{0x2f654f6,0x34eea88,15}};
+    const auto& table=mod::parked::requestCode();
+    CHECK(table.size()==5);
+    auto x=std::make_unique<fx::Image>(hint);x->put(table);
+    for(const auto& p:table)CHECK(mod::codepins::differs(x->sampler,p).empty());
+    auto steam=std::make_unique<fx::Image>(hint);for(auto p:table){p.builds.clear();steam->put(p);}
+    for(const auto& p:table){   // the pinned build's bytes pass where the Xbox app's are the same (the unit kind call, the engine strings)
+        const bool same=p.builds.empty()||std::string(p.name)=="vehicle request unit kind";CHECK(mod::codepins::differs(steam->sampler,p).empty()==same);}
+    CHECK(mod::parked::verifyRequestCode(x->sampler).empty());CHECK(!mod::parked::verifyRequestCode(steam->sampler).empty());
+    for(size_t i=0;i<table.size();++i){auto one=std::make_unique<fx::Image>(hint);one->put(table);
+        const auto& p=table[i];one->mem[one->build(p.rva)+(p.rva==0x2f654f6?1:0)+1]^=1;CHECK(!mod::codepins::differs(one->sampler,p).empty());}
+}
 int main(){
-    parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();copyPlace();persistCensusCheck();
+    requestCodePins();parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();copyPlace();persistCensusCheck();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }

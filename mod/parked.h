@@ -20,6 +20,7 @@
 //   real one takes its place.
 //
 // Game-free here: the answer, the message bodies, the plan, the courier with a stand-in for HTTP.
+#include "codepins.h"
 #include "vehicleextra.h"
 #include <array>
 #include <atomic>
@@ -180,4 +181,10 @@ struct Api {
 };
 }
 namespace mod::discovery { class Sampler; }
-namespace mod::parked { Api nativeApi(discovery::Sampler&); }
+namespace mod::parked {
+Api nativeApi(discovery::Sampler&);
+// The game code the vehicle requests call: the unit's request queue and its unit-kind call, the actor release and the two engine
+// string functions, by the pinned build's bytes and the Xbox app's own (the same functions, other frames).
+const codepins::Table& requestCode();
+std::string verifyRequestCode(const discovery::Sampler&);   // "" when every one is as pinned for the running build
+}
