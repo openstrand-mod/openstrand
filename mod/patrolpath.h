@@ -71,6 +71,11 @@ inline bool msgDtorInRdx(const std::string& build) {
 }
 constexpr uint64_t ClaimPath = 0x2bbb780;          // void(*)(uint64_t PM, const uint32_t* actorId, uint64_t path)
 constexpr uint64_t UnclaimPath = 0x2baa3f0;        // void(*)(uint64_t PM, const uint32_t* actorId, uint64_t path)
+// The Xbox build has no UnclaimPath function (inlined into its caller): its body is run from the two functions it calls. Under PM+0xd8
+// (an SRWLOCK, exclusive) the claim map at PM+0x78 is searched by the path's 16-byte uuid (path+8) and the entry found is erased.
+constexpr uint64_t ClaimMapFind = 0x1b03d10;       // int(*)(void* map, const Uuid* key): index or -1
+constexpr uint64_t ClaimMapErase = 0x2bbc0a0;      // void(*)(void* map, int index)
+constexpr uint64_t ClaimMap = 0x78, ClaimLock = 0xd8;
 
 // RTTI, vtables and sizes
 constexpr uint64_t PathTypeRtti = 0x4c1aa30, PathVtable = 0x3dc4550, PathGetRtti = 0x2b80850, PathDelDtor = 0x2b77150;
@@ -183,8 +188,18 @@ struct Api {
     Poke poke;
 };
 
-struct Pin { uint64_t rva; std::array<uint8_t, 16> bytes; };
-const std::vector<Pin>& pins();
+// The checked prologues of every game function the native adapter calls (each with its Xbox bytes), and the Xbox build's two map
+// functions for the unclaim.
+const codepins::Table& pinTable();
+const codepins::Table& xboxUnclaimPins();
+// The unclaim on a build with no UnclaimPath function: the same steps the game's inlined copy runs (lock the manager's claim lock,
+// find the path's uuid in its claim map, erase the entry found, unlock). Nothing is erased when the uuid is not in the map.
+struct UnclaimOps {
+    std::function<void(uint64_t lock)> lock, unlock;
+    std::function<int(uint64_t map, const Uuid& key)> find;
+    std::function<void(uint64_t map, int index)> erase;
+};
+void unclaimByUuid(uint64_t manager, const Uuid& key, const UnclaimOps& ops);
 // Native adapter (Windows only): verifies every pinned prologue and vtable; throws on mismatch or off Windows.
 Api native(const discovery::Sampler&);
 

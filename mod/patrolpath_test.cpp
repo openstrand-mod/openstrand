@@ -625,7 +625,40 @@ void testXboxMsgDtor() {
     CHECK(msgDtorInRdx("xbox") && !msgDtorInRdx("") && !msgDtorInRdx("epic"));
 }
 
+// The Xbox build: every called function's pin names that build's bytes (the ones with other bytes there), and refuses the pinned ones.
+void testXboxPins() {
+    for (const auto* t : {&pinTable(), &xboxUnclaimPins()}) {
+        const std::string why = mod::xboxpins::problems(*t);
+        if (!why.empty()) std::fprintf(stderr, "%s\n", why.c_str());
+        CHECK(why.empty());
+    }
+    CHECK(pinTable().size() == 13 && mod::xboxpins::withXbox(pinTable()) == 11);   // the release and the actor lookup keep their bytes
+    CHECK(xboxUnclaimPins().size() == 2 && mod::xboxpins::withXbox(xboxUnclaimPins()) == 2);
+}
+
+// The Xbox build's unclaim: lock, find the uuid in the claim map, erase what was found, unlock; nothing erased for a missing uuid.
+void testUnclaimByUuid() {
+    std::vector<std::string> log;
+    UnclaimOps ops;
+    int found = 3;
+    ops.lock = [&](uint64_t l) { log.push_back("lock " + std::to_string(l)); };
+    ops.unlock = [&](uint64_t l) { log.push_back("unlock " + std::to_string(l)); };
+    ops.find = [&](uint64_t m, const Uuid& k) { log.push_back("find " + std::to_string(m) + " " + std::to_string(k[0])); return found; };
+    ops.erase = [&](uint64_t m, int i) { log.push_back("erase " + std::to_string(m) + " " + std::to_string(i)); };
+    Uuid key{}; key[0] = 9;
+    unclaimByUuid(1000, key, ops);
+    CHECK((log == std::vector<std::string>{"lock 1216", "find 1120 9", "erase 1120 3", "unlock 1216"}));
+    log.clear(); found = -1;
+    unclaimByUuid(1000, key, ops);
+    CHECK((log == std::vector<std::string>{"lock 1216", "find 1120 9", "unlock 1216"}));
+    log.clear();
+    unclaimByUuid(0, key, ops);
+    CHECK(log.empty());
+}
+
 int main() {
+    testXboxPins();
+    testUnclaimByUuid();
     testXboxMsgDtor();
     testGates();
     testPoints();

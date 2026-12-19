@@ -1,0 +1,6 @@
+{"pairs":[
+{"pinned":"0x19d5650","build":"0x1a25bc0","why":"game heap allocation (size): both take the size in rcx, call the thread's allocator object's slot +0x20 with (size, 0x10) and call the same 'System Memory OverRun!' failure function when it returns null; the message clone code (message RTTI factory, then copy) calls it for the buffer in both builds"}
+],"sites":[
+{"pinned":"0x4c1aa30","build":"0x5084080","size":40,"why":"DSPatrolPath RTTI object: the type's size (0xf0), its constructor slot at +0x20 (the factory that takes the object in rdx and jumps to the constructor body) and its vtable are the same in both builds"},
+{"pinned":"0x4c1c7d0","build":"0x5084140","size":40,"why":"DSPatrolPathNode RTTI object: size 0xe0, the constructor slot at +0x20 is the factory that takes the object in rdx, same in both builds"}
+]}
