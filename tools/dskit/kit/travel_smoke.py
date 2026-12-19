@@ -110,7 +110,7 @@ def try_travel(slot):
     if not page:
         return dict(page=None)
     choose(slot, page['rows'], 'Go to player')
-    menu = dialogue(slot, 'Go', 15)
+    menu = dialogue(slot, 'Travel to', 15)
     if not menu or NAMES[1] not in menu.get('body', ''):
         return dict(page=page, menu=menu)
     choose(slot, menu['rows'], 'Go')

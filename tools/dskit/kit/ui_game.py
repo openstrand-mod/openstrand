@@ -20,10 +20,20 @@ for i in range(count):
     if struct.unpack('<I', rd(p + 0x88, 4))[0] == 0: P = p
 E = q(P + 0x70); S = q(E + 0x54e0); D = q(E + 0x54c8)
 PLACES = dict(stamina=(S + 0x110, S + 0x104), blood=(S + 0xc0, S + 0xc4), battery=(D + 0x4810, D + 0x4814))
+def counted(raw):
+    """The text of a counted UI string (the mod's uiprobe.h uiString: refcount, hash, length, then UTF-16 from +0x10);
+    None when the bytes are not one."""
+    if len(raw) < 0x12: return None
+    n = struct.unpack_from('<I', raw, 8)[0]; end = 0x10 + 2 * n
+    if not 0 < n < 1000 or len(raw) < end + 2 or raw[end:end + 2] != b'\0\0': return None
+    t = raw[0x10:end].decode('utf-16-le', 'ignore')
+    return t if '\0' not in t else None
 def text(handle):
-    # The string's start is not known exactly, so every even offset is tried. Plain text wins over a longer run of
-    # other letters: bytes next to a short label ("Close") can read as a longer string of unrelated characters.
-    raw = rd(handle, 2048); best = (False, 0, '')
+    # A counted string first. Else every even offset is tried, plain text before a longer run of other letters: that can
+    # still take the bytes next to a short label ("Go") for it.
+    raw = rd(handle, 2048); exact = counted(raw)
+    if exact is not None: return exact
+    best = (False, 0, '')
     for at in range(4, 40, 2):
         t = raw[at:].decode('utf-16-le', 'ignore').split('\0')[0]
         if t and all(c == '\n' or (' ' <= c < '\ud800') for c in t):
