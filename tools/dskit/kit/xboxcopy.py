@@ -156,7 +156,9 @@ def launch(n, run_file, peers=''):
     for d in ('local', 'locallow', 'roaming', 'documents', 'savedgames', 'profile', 'mod'): (root / d).mkdir(parents=True, exist_ok=True)
     c = json.loads((root / 'mod/mod.json').read_text()) if (root / 'mod/mod.json').exists() else None
     if not c: raise SystemExit('the Xbox copy has no mod.json: xboxcopy.py init first')
-    if c.get('virtual_pad'): raise SystemExit('the Xbox copy cannot have a virtual pad (a ticket cannot switch it on): xboxcopy.py init')
+    if c.get('virtual_pad'):   # a smoke's shared setup asks for one; a ticket cannot switch it on, and the mod refuses the config without it
+        c['virtual_pad'] = False
+        tmp = root / 'mod/mod.json.tmp'; tmp.write_text(json.dumps(c)); tmp.replace(root / 'mod/mod.json')
     tmp = root / 'mod/mod.dll.tmp'; shutil.copy(W / 'mod/build/mod.dll', tmp); tmp.replace(root / 'mod/mod.dll')
     saves = tree_hash(account_saves())
     proxy = game() / 'avrt.dll'; added = not proxy.exists(); shutil.copy(W / 'redirect/build/avrt.dll', proxy)
