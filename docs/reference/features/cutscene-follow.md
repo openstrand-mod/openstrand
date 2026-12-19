@@ -67,7 +67,8 @@ comes later in the same cutscene opens one more plan.
 The last rule is there because such a chain carries the story on. Behind order 10, `cs00_s00300` runs through to Sam's death.
 In a game whose own order was still open the story had no next piece after it, and Sam stood at the crater without his
 controls for good (live 2026-12-20, three runs, with two Steam copies too). Scenes in the middle of an order, and scenes that
-end by themselves, are watched together as before.
+end by themselves, are watched together as before. With the rule both players got the scenes at their own hand-in and went on to
+order 20, with a Steam and an Xbox copy and with two Steam copies (kit `storyledger` with `STORYLEDGER_FOLLOW=1`).
 
 A followed cutscene ends when this game's cutscene kind falls (quiet for 1.5 s). One row runs on into its boss fight with the
 kind still set: the Order 16 arrival `cs02_s03300` (catalogue row 60, live 2026-12-12), whose follower stayed at

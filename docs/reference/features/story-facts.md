@@ -42,7 +42,7 @@ it. Live, 2026-12-19, with the writes on: one player handed in order 10, its cut
 group, and they were set in the other game, which still had order 10 open. That player then handed in order 10, got none of the
 cutscenes behind it, and order 20 had not begun a minute later. The same run with `story_facts_apply` off passed: both
 players got the cutscenes and order 20. With the wait below and the writes on it passed too: the second game held back eleven
-facts until then (kit `storyledger`).
+facts until then (kit `storyledger`). It passes with the shared cutscenes on as well ([cutscene-follow.md](cutscene-follow.md#the-follower)).
 
 So a rising fact is set only once a later main order is under way or completed in this game (`storyfacts.h` `Reach`). The number in
 a fact's name is the order's record id, and the ids of the main orders rise in story order. Sub orders do not count, since

@@ -25,7 +25,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **A player who finished a story order after a friend could lose the story behind it:** the cutscenes after the order did
   not play and the next order did not begin, because the friend's "already played" marks had been copied into that
   player's game too early. A game now takes such a mark only once its own story is past that order. Seen with
-  order 10, with the group's shared cutscenes switched off.
+  order 10.
 - **A player could be left standing without controls after a friend handed in a story order:** the friend's cutscenes were
   started in their game while their own order was still open, and the story had nothing to go on to afterwards. Story scenes
   that run on into the next ones now wait for each player's own hand-in. All other shared cutscenes are still watched together.
