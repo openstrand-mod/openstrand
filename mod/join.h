@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include "../core/core.h"
+#include "codepins.h"
 #include "discovery.h"
 #include "puppet.h"
 #include <functional>
@@ -63,6 +64,10 @@ struct MoveSites {
         entityType=game::DSPlayerEntity::GetRTTI;
     unsigned playerSlot=0xa8, entitySlot=0x20, callAt=0x7f;
 };
+// The code prefixes of the native move (the pinned build's RVAs, the Xbox app's own bytes): player teleport, entity teleport,
+// ground placement; and of the progress reader: ClearEpisode, the fact database's integer lookup.
+const codepins::Table& moveCode();
+const codepins::Table& progressCode();
 // Empty when the image matches; otherwise the first reason it does not. Reads only.
 std::string verifyMoveCode(const discovery::Sampler&,const MoveSites& sites={});
 // The local porter (localplayer.h: manager -> player number 0 -> entity +0x70), with the position (+0xc8, 3 x f64)
