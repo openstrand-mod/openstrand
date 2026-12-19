@@ -158,12 +158,12 @@ static void testXboxPins(){
     {auto why=mod::xboxpins::problems(named);if(!why.empty())fprintf(stderr,"%s\n",why.c_str());CHECK(why.empty());}
     bool timerRemove=false,guideShow=false,guideHide=false,clone=false,removeChild=false;
     for(const auto* p:absent){timerRemove=timerRemove||p->rva==TimerRemove;guideShow=guideShow||p->rva==GuideShowRva;guideHide=guideHide||p->rva==GuideHideRva;clone=clone||p->rva==CloneRva;removeChild=removeChild||p->rva==RemoveChildRva;}
-    CHECK(timerRemove&&guideShow&&guideHide&&clone&&removeChild);
+    CHECK(timerRemove&&!guideShow&&!guideHide&&clone&&!removeChild);   // the guide functions have the Xbox build's own bytes   // the child remover has the Xbox build's own function
     auto img=std::make_unique<mod::fakexbox::Image>();img->put(named);
-    bool infoLog=false,alloc1=false,purpose=false,subtitle=false,telop=false,lockMask=false,listRemove=false;
+    bool infoLog=false,alloc1=false,purpose=false,subtitle=false,telop=false,lockMask=false,listRemove=false,childRemove=false,guideShowNamed=false,guideHideNamed=false;
     for(const auto& p:named){infoLog=infoLog||p.rva==InfoAddRva;alloc1=alloc1||p.rva==TimerAlloc1;purpose=purpose||p.rva==TimerPurpose;subtitle=subtitle||p.rva==SubtitleRva;
-        telop=telop||p.rva==TelopRva;lockMask=lockMask||p.rva==LockMaskRva;listRemove=listRemove||p.rva==TimerListRemove;}
-    CHECK(infoLog&&alloc1&&purpose&&subtitle&&telop&&lockMask&&listRemove);
+        telop=telop||p.rva==TelopRva;lockMask=lockMask||p.rva==LockMaskRva;listRemove=listRemove||p.rva==TimerListRemove;childRemove=childRemove||p.rva==RemoveChildRva;guideShowNamed=guideShowNamed||p.rva==GuideShowRva;guideHideNamed=guideHideNamed||p.rva==GuideHideRva;}
+    CHECK(infoLog&&alloc1&&purpose&&subtitle&&telop&&lockMask&&listRemove&&childRemove&&guideShowNamed&&guideHideNamed);
     CHECK(mod::uinative::checkPinList(img->sampler,img->sampler.base,named).empty());
     for(const auto* p:absent){
         CHECK(mod::uinative::checkPinList(img->sampler,img->sampler.base,{*p}).empty());   // left out on that build

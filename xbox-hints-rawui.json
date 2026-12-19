@@ -29,6 +29,21 @@
    "pinned": "0x30c7650",
    "build": "0x36280c0",
    "why": "Timer list remover: walks the lists at +0x20..+0x60 back to front, comparing each entry with the holder's value and removing the first match from each list; the Xbox body has the same five lists and loop."
+  },
+  {
+   "pinned": "0x3700750",
+   "build": "0x33326a0",
+   "why": "The HUD parent's remove-child-by-index function: takes the parent and an index, adds a reference to the child, detaches it (the same helper pair 0x3700290/0x33324c0), clears its owner and calls the same virtuals (+0x28 with 0, +0x38), takes it out of the list at +0x40/+0x48 and releases it; the Xbox body does the list search inline."
+  },
+  {
+   "pinned": "0x3055140",
+   "build": "0x3572170",
+   "why": "ShowOperationGuide: builds the same request on the stack (the group at +0, the word 0x101 at +8, the rest zero) and passes it to the guide logic's show function (the pair of 0x300e910) with the UI hub's member at +0x3a8; the Xbox build registers it in the node graph bindings under the same name."
+  },
+  {
+   "pinned": "0x3054ac0",
+   "build": "0x35720b0",
+   "why": "HideOperationGuide(group, flag): with the flag 0 stores group==logic+0x30 into the byte at logic+0x122 unless set, otherwise the same into +0x124; the Xbox body has the logic object inlined (hub +0xa8) and is the one registered as HideOperationGuide."
   }
  ],
  "sites": [
