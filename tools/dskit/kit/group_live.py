@@ -113,7 +113,7 @@ class Live:
         if session is None and self.options.get('warm'):
             session = json.loads(Path(os.environ['DSKIT_WARM_SESSION']).read_text())
         self.warm = session
-        self.mods = [self.lab / f's{s}/redirect-data/mod/mod.json' for s in self.slots]
+        self.mods = [self.folder(s) / 'redirect-data/mod/mod.json' for s in self.slots]
         self.tokens, self.ids = [], []
         self.report = {'tag': tag, 'live_verified': False}
         self.ok, self.started = True, time.monotonic()
@@ -167,9 +167,14 @@ class Live:
     def ds(self, slot, *args):
         return self.runtime.ds(slot, self.tag, *args)
 
+    def folder(self, slot):
+        """The folder of the copy that plays SLOT: the kit copy's, or a store copy's data folder (DS_EPIC_SLOT, DS_XBOX_SLOT)."""
+        import epiccopy
+        return epiccopy.folder(slot) if epiccopy.is_store_copy(slot) else self.lab / f's{slot}'
+
     def log_path(self, slot):
         r = self.runtime.run(slot)
-        return self.lab / f's{slot}/redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log"
+        return self.folder(slot) / 'redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log"
 
     def log(self, slot):
         path = self.log_path(slot)
