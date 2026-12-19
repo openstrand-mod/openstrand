@@ -185,9 +185,14 @@ try:
     r1 = rides(1); check('visitor_in_copy', bool(r1) and r1[-1][0] == '2' and r1[-1][1] == copy['entity'])
     check('take_told', bool(until(lambda: f'took the vehicle {vid2}' in log(1), 10)))
     check('server_names_taker', bool(until(lambda: re.search(rf'vehicle {vid2} taken by (?!Host Sam)\S', SERVER_LOG()), 10)))   # this server has no player keys: it knows a store copy's player by the account's name
-    ds(1, 'pad', 'key W 3000', 'wait 2000'); time.sleep(6)
-    after = copy_of(1, vid2); report['copy2_after'] = after
-    check('copy_driven', bool(after and after['pos'] and math.dist(after['pos'], copy['pos']) > 3))
+    time.sleep(8)   # getting seated: a key pressed at once is partly lost
+    for _ in range(3):
+        ds(1, 'pad', 'key W 3000', 'wait 2000'); time.sleep(6)
+        after = copy_of(1, vid2); report['copy2_after'] = after
+        moved = math.dist(after['pos'], copy['pos']) if after and after['pos'] else 0.0
+        report.setdefault('copy2_moved', []).append(round(moved, 2))
+        if moved > 3: break
+    check('copy_driven', moved > 3)
     check('copy_marked_driven', bool(after) and int(after['flags'], 16) & 0x80000000 != 0)
     check('host_back_lost', host_in(real) and bool(until(lambda: f'back of {vid2}: someone was first' in log(0), 15)))
 
