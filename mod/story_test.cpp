@@ -1,4 +1,5 @@
 #include "story.h"
+#include "fakexbox.h"
 #include "../launcher/saves_vectors.h"
 #include <cstdio>
 #include <cstring>
@@ -46,6 +47,23 @@ int main(){
       put(manager+0xc8,4,1);st=readSaveState(s,base);CHECK(st.pending&&st.pendingType==4);
       put(manager+0xc8,0xff,1);put(module+0x2a0+0x88,1,4);put(module+0x450,3,1);st=readSaveState(s,base);CHECK(st.requests&&!st.pending&&st.module==3);
       deny=true;CHECK(!readSaveState(s,base).readable); }
+    // The game functions of the native save and load, per build: the Xbox app's compile has no thunk and no load request of
+    // its own (inlined), and its own bytes at the others.
+    { using mod::fakexbox::Image;
+      for(const char* which:{"save","load"}){
+          const bool save=std::string(which)=="save";
+          auto why=[&](const Image& i){return save?saveSitesWhy(i.sampler):loadSitesWhy(i.sampler);};
+          auto& both=save?saveSites(false):loadSites(false);auto& only=save?saveSites(true):loadSites(true);
+          { Image img;img.put(both);CHECK(why(img).empty());            // the Xbox build: no pinned-only function needed
+            auto& first=both.front();                                   // a function of this build whose bytes changed
+            img.mem[img.build(first.rva)]^=1;CHECK(!why(img).empty()); }
+          { Image img;img.put(both);img.put(only);                      // the pinned bytes of the pinned-only ones must not be read as Xbox's
+            CHECK(why(img).empty());img.mem[img.build(only.front().rva)]^=1;CHECK(why(img).empty()); }
+          for(const auto& p:both){                                     // the pinned build's own bytes at an Xbox function: refused where they differ
+              Image img;img.put(both);img.bytes(img.build(p.rva),p.bytes);
+              bool differ=false;for(size_t i=0;i<p.bytes.size()&&i<p.builds[0].bytes.size();++i)differ|=p.builds[0].bytes[i]>=0&&p.bytes[i]!=p.builds[0].bytes[i];
+              CHECK(differ==!why(img).empty()); }
+      } }
     if(!failures)std::puts("story saves checks passed");
     return failures?1:0;
 }

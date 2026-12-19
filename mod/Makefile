@@ -1756,6 +1756,14 @@ build/coop-swarm.exe: $(SWARM) | build
 	$(MINGW) $(WINFLAGS) $(SWARM_SRC) -o $@ -lws2_32 -lbcrypt -lwinmm
 build/story-test: story_test.cpp story.cpp story.h ../launcher/saves.cpp ../launcher/saves.h ../launcher/saves_vectors.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) story_test.cpp story.cpp ../launcher/saves.cpp discovery.cpp ../core/core.cpp -o $@
+# The native save and load requests' functions per build (the Xbox app's bytes, the inlined thunk and request).
+STORY_SRC = story_test.cpp story.cpp ../launcher/saves.cpp discovery.cpp ../core/core.cpp
+STORY_MUTANTS = STORY_XBOX_AS_PINNED STORY_PINNED_ONLY_EVERYWHERE
+.PHONY: story-test
+story-test: build/story-test
+	./build/story-test
+	python3 -B mutants.py --sources "$(STORY_SRC)" --prefix build/mutant-story- $(STORY_MUTANTS) && echo KILLED $(words $(STORY_MUTANTS)) story mutants
+test: story-test
 # Route challenges (route.h, docs/reference/features/route-challenges.md): the core, the string's fuzzed parser, the
 # track, and a mutant for every check.
 ROUTE_MUTANTS = ROUTE_CASES ROUTE_CORNER ROUTE_CRC ROUTE_DUPLICATE ROUTE_FLAT ROUTE_FOOT ROUTE_GRACE ROUTE_GRACE_RESET ROUTE_JUMP ROUTE_NAME ROUTE_PADDING ROUTE_POINTS ROUTE_PROGRESS ROUTE_RANGE ROUTE_REACH ROUTE_READY ROUTE_RECORD_STEP ROUTE_SIMPLIFY ROUTE_SPEED ROUTE_START_CASES ROUTE_TELEPORT_FLAG ROUTE_TIME ROUTE_TRACK_CLAIM ROUTE_TRACK_ROUTE ROUTE_TRAILING ROUTE_VARINT ROUTE_VEHICLE ROUTE_WINDOW ROUTE_ZONES ROUTE_HOLD ROUTE_TOGETHER_CLAIM ROUTE_TRACK_MARK ROUTE_TRACK_FLAGS ROUTE_RESULT_MARK
