@@ -650,6 +650,11 @@
    "pinned": "0x3484f80",
    "build": "0x3a81cf0",
    "why": "the uploader's re-create queue slot (vtable slot 13, +0x68): both builds call the object's slot 0 and append to the list at uploader +0x78 (a frame register differs); same slot of the same class"
+  },
+  {
+   "pinned": "0x335f3a0",
+   "build": "0x391ba10",
+   "why": "the goals resource SetEpisode: the loop over the episodes (count +0x40, array +0x48) comparing the 16-byte id, the CRC32 of the id into the fact at +0x68, the clear of the fact at +0xa0; the build's function at 0x391b920 reads +0x30/+0x38/+0x60/+0x98 and is the long-term goal setter"
   }
  ],
  "sites": [
@@ -1624,6 +1629,18 @@
    "build": "0x26d31c3",
    "size": 5,
    "why": "PlayerGame teleport's mode-2 call of the entity teleport: both load r8b=1, r9d=0, rdx=the transform, rcx=the player's entity (+0x70), call, then set player+0x16c to 1"
+  },
+  {
+   "pinned": "0x2f654f6",
+   "build": "0x34eea88",
+   "size": 15,
+   "why": "the vehicle request queue's call of the unit kind (vtable slot 0x150 of the unit: mov rax,[rcx]; mov rdi,rdx; mov rbx,rcx; call [rax+0x150]): the pinned build has it after a stack cookie load, the other build 8 bytes into the function, which has no cookie"
+  },
+  {
+   "pinned": "0x23aa83d",
+   "build": "0x2411d02",
+   "size": 5,
+   "why": "the animation tail's call of the model matrices function: the other build stores a register to the stack between the move of the model into rcx and the call, so the call is 7 bytes further on than the function-relative place"
   }
  ]
 }
