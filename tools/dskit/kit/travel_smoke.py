@@ -27,7 +27,7 @@ request (status 200) naming s1's keyed relay id, then a second answered 429; the
 refused: HTTP 429`, no second native move and s0 where it stood; both games alive.
 
 Documented assumptions (not confirmed in a running game):
- 1. HOME (1145,295,165) and the point 190 m east of it are open ground where `goto` leaves a porter standing.
+ 1. The clear spot nearest HOME (1145,295,165; structure_places.py) and the point 190 m east of it are open ground where `goto` leaves a porter standing.
  2. The server page's rows are `Next page`, `Close`, `Go to player` (serverinfo.cpp) and the travel dialogue's `Next player`,
     `Go`, `Close` (travel.cpp), read by ui_game.py as the dialogue's first three rows; a key reaches the dialogue about
     2 s after it opens.
@@ -48,6 +48,7 @@ import math
 import re
 import time
 import traceback
+import structure_places
 from group_live import Live, until, NAMES
 
 live = Live('travel', __import__('sys').argv[1], 47998)
@@ -117,8 +118,11 @@ try:
     for s in (0, 1):
         ds(s, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    live.require('s1_at_home', goto(1, HOME))
-    live.require('s0_east_of_s1', goto(0, (HOME[0] + EAST_M, HOME[1], HOME[2])))
+    # The mod refuses a landing within 60 m of a structure: s1 stands at the spot nearest HOME that is clear of them in s0's world.
+    home = structure_places.clear_spot(HOME, runtime.reader(0, 'structure_places.py')['places']); report['home'] = home
+    live.require('clear_spot_found', bool(home))
+    live.require('s1_at_home', goto(1, home))
+    live.require('s0_east_of_s1', goto(0, (home[0] + EAST_M, home[1], home[2])))
     time.sleep(6)   # the server's state and relay places are at most 3 s old when asked
     start0, there = where(0), where(1)
     report['start_s0'], report['destination_s1'] = start0, there

@@ -150,10 +150,11 @@ try:
     copy = until(lambda: (lambda c: c if c and c['entity'] else None)(copy_of(1, vid2)), 40, 3) if vid2 else None
     check('second_copy', bool(copy)); report['copy2'] = copy
     if not copy: raise SystemExit
-    p = copy['pos']; ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3); ds(1, 'cmd', 'puppet.ride', 'goto', f'{p[0] + 3:.2f}', f'{p[1]:.2f}', f'{p[2] + 1:.2f}'); time.sleep(5)
-    for _ in range(3):
-        ds(1, 'pad', 'key F 300', 'wait 500'); time.sleep(3)
-        r1 = rides(1)
+    p = copy['pos']; ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
+    for dx, dy in ((2.8, 0), (-2.8, 0), (0, 2.8), (0, -2.8), (2, 2), (-2, -2), (2, -2), (-2, 2)):   # which side the cab's door is on depends on how the host left it
+        ds(1, 'cmd', 'puppet.ride', 'goto', f'{p[0] + dx:.2f}', f'{p[1] + dy:.2f}', f'{p[2] + 1:.2f}'); time.sleep(4)
+        ds(1, 'pad', 'key F 300', 'wait 500'); time.sleep(4)
+        r1 = rides(1); report.setdefault('visitor_tries', []).append([dx, dy, r1[-1] if r1 else None])
         if r1 and r1[-1][0] == '2' and r1[-1][1] == copy['entity']: break
     r1 = rides(1); check('visitor_in_copy', bool(r1) and r1[-1][0] == '2' and r1[-1][1] == copy['entity'])
     check('take_told', bool(until(lambda: f'took the vehicle {vid2}' in log(1), 10)))
