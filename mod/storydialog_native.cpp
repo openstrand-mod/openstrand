@@ -3,6 +3,8 @@
 #include "image.h"
 #include "codepatch.h"
 #include "ui_native.h"
+#include "dialog.h"
+#include "cutfollow.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -87,7 +89,8 @@ public:
         // The game's own UI-busy test; over a terminal menu it is busy by definition, and the dialogue is tried there anyway.
         if(!overMenu&&reinterpret_cast<uint8_t(*)(uint64_t,uint8_t)>(b_+BusyRva)(U,0)!=0)return "the game's UI is busy";
         {std::lock_guard<std::mutex> g(code);
-            const uint64_t decide=b_+DecideSlot,fill=b_+DialogDsVtable+DsFillSlot;
+            const bool xbox=xboxBuild(*s_);   // the OnDecide method slot sits elsewhere in its image (ui_native.h)
+            const uint64_t decide=xbox?b_.only(XboxDecideSlot):b_+DecideSlot,fill=b_+DialogDsVtable+DsFillSlot;
             const uint64_t myDecide=reinterpret_cast<uint64_t>(&onDecide),myFill=reinterpret_cast<uint64_t>(&dsFill);
             const uint64_t cd=slotValue(decide),cf=slotValue(fill);
             if(cd!=b_+DecideThunk&&cd!=myDecide)return "OnDecide's method slot holds "+hexs(cd);
@@ -104,7 +107,7 @@ public:
         using Text=uint64_t;
         const auto fillRec=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(b_+FillRecordRva);
         const auto make=reinterpret_cast<void(*)(Text*,const char16_t*)>(b_+MakeStringRva);const auto drop=reinterpret_cast<void(*)(Text*)>(b_+ReleaseRva);
-        const auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(b_+AssignRva);const auto empty=reinterpret_cast<void(*)(Text*)>(b_+EmptyStringRva);
+        const auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(b_+AssignRva);const auto empty=[this](Text* t){emptyText(*s_,t);};
         alignas(16) uint8_t record[0x48]{};auto field=[&](size_t at){return reinterpret_cast<Text*>(record+at);};
         for(size_t at:{0x10,0x18,0x20,0x28})empty(field(at));
         const size_t shown=std::min<size_t>(rows.size(),3);const uint8_t kind=shown==1?0:shown==2?3:4;   // OK, Yes/No, Yes/No/Cancel
@@ -117,10 +120,18 @@ public:
         *reinterpret_cast<uint16_t*>(dlg+DlgUp)=1;*reinterpret_cast<uint8_t*>(dlg+DlgAnswer)=0;
         reinterpret_cast<void(*)(uint64_t,void*)>(b_+CopyRecordRva)(dlg+DlgRecord,record);
         const uint64_t res=reinterpret_cast<uint64_t(*)(uint64_t)>(b_+MenuResourceRva)(U);
-        uint64_t page=0;std::memcpy(&page,reinterpret_cast<const void*>(res+PageDialog),8);
+        // The menu resource's members sit 0x10 later on the Xbox build (dialog.h), and its fact set is the FactDatabase's own bool set
+        // (the pinned build's two helpers are inlined there): the same calls dialog.cpp makes.
+        const bool xbox=xboxBuild(*s_);
+        uint64_t page=0;std::memcpy(&page,reinterpret_cast<const void*>(res+(xbox?dialog::XboxPageDialog:PageDialog)),8);
         reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b_+OpenPageRva)(U,dlg,page,0);
-        const uint64_t ctx=reinterpret_cast<uint64_t(*)()>(b_+FactContextRva)();uint64_t fact=0;std::memcpy(&fact,reinterpret_cast<const void*>(res+FactOpened),8);
-        reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b_+SetFactRva)(fact,1,ctx);
+        uint64_t fact=0;std::memcpy(&fact,reinterpret_cast<const void*>(res+(xbox?dialog::XboxFactOpened:FactOpened)),8);
+        if(xbox){
+            uint64_t db=0;std::memcpy(&db,reinterpret_cast<const void*>(b_+cutfollow::FactDatabase),8);
+            if(db)reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b_+cutfollow::BoolSet)(db,b_+cutfollow::FactContext,fact,1);
+        }else{
+            const uint64_t ctx=reinterpret_cast<uint64_t(*)()>(b_+FactContextRva)();
+            reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b_+SetFactRva)(fact,1,ctx);}
         for(size_t at:{0x28,0x20,0x18,0x10})drop(field(at));
         return "";}
     // The message node of the dialogue's data source (the same tree the extra rows go into). Not proven live: both places the
@@ -165,12 +176,18 @@ private:
 };
 std::string checkDialogPins(const discovery::Sampler& s){
     static const uint64_t need[]={OpenPageRva,MenuResourceRva,CopyRecordRva,FactContextRva,SetFactRva,BusyRva,FillRecordRva,EmptyStringRva,AssignRva,AssignCharsRva,QuitMenuRva,FocusedRva,ChildRva,DecideThunk,DsFillRva,LockAllRva,UnlockRva};
-    for(const auto& p:playerPins()){
-        if(std::find(std::begin(need),std::end(need),p.rva)==std::end(need))continue;
-        // through codepins.h: on a mapped build the OnDecide thunk's moved rel32 is the same code
-        if(auto why=codepins::differs(s,p.name,p.rva,p.bytes);!why.empty())
-            return why.find("not readable")!=std::string::npos?std::string(p.name)+" is not readable"
-                  :why.find("no place")!=std::string::npos?why:std::string(p.name)+" ("+hexs(p.rva)+") differs from build 13300582";}
+    std::vector<Pin> list;
+    for(const auto& p:playerPins())if(std::find(std::begin(need),std::end(need),p.rva)!=std::end(need))list.push_back(p);
+    // through codepins.h: on a mapped build the OnDecide thunk's moved rel32 is the same code; a pin the Xbox build has no function for
+    // (the fact helpers, the empty string) is left out there (checkPinList)
+    if(auto why=checkPinList(s,s.base,list);!why.empty())return why;
+    if(xboxBuild(s)){
+        // Its fact set: the FactDatabase bool set (dialog.cpp's check, the same pin as cutfollow.cpp's), and the slot of OnDecide.
+        static const codepins::Table factSet={
+            {"dialogue fact set (FactDatabase bool set)",cutfollow::BoolSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40,0x48,0x8d,0x59,0x18,0x44,0x88,0x4c},
+                {{"xbox",{0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x68,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x58,0x48,0x8d,0x59,0x18,0x44,0x88,0x4c,0x24,0x50,0x48,0x8b,0xe9,0x49,0x8b,0xf0,0x48,0x8b,0xcb,0x4c,0x8b,0xe2}}}}};
+        static codepins::Once factChecked;
+        if(auto why=factChecked.verify(s,factSet);!why.empty())return why;}
     return {};}
 }
 std::unique_ptr<Port> makePort(const discovery::Sampler& s,std::string& why){

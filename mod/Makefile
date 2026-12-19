@@ -3010,8 +3010,8 @@ test: uiprobe-test
 # The game's UI calls the player build uses (ui_native.h): its pins, the HUD readers (draw roots, the text in our own layer, a
 # text resource by its style) on fake memory.
 UI_NATIVE_SRC = ui_native_test.cpp ui_native.cpp discovery.cpp ../core/core.cpp
-UI_NATIVE_MUTANTS = UINATIVE_PIN_BYTES UINATIVE_STYLE_ANY UINATIVE_TEXT_ROOT UINATIVE_LISTED
-build/ui-native-test: $(UI_NATIVE_SRC) ui_native.h discovery.h localplayer.h gamelayout.h ../common/test_support.h | build
+UI_NATIVE_MUTANTS = UINATIVE_PIN_BYTES UINATIVE_STYLE_ANY UINATIVE_TEXT_ROOT UINATIVE_LISTED UINATIVE_ABSENT_CHECKED UINATIVE_LAYER_SWAP UINATIVE_BUILD_ANY UINATIVE_XBOX_PINS_ANY
+build/ui-native-test: $(UI_NATIVE_SRC) ui_native.h discovery.h localplayer.h gamelayout.h ../common/test_support.h xboxpins_test.h fakexbox.h codepins.h | build
 	$(CXX) $(FLAGS) $(UI_NATIVE_SRC) -o $@
 .PHONY: ui-native-test
 ui-native-test: build/ui-native-test
