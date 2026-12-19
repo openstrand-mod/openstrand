@@ -50,6 +50,8 @@ inline bool read(const discovery::Sampler& s,uint64_t at,void* out,size_t n){
 #endif
     return true;
 }
+// The running build's map name ("xbox", "epic"), "" on the pinned build: for code whose game calls differ per build.
+inline std::string buildName(const discovery::Sampler& s){return s.base.map()&&s.base.map()->name?s.base.map()->name:"";}
 inline std::string hexRva(uint64_t rva){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(rva));return b;}
 // On a mapped build (image.h) the linker moved what a rel32 reaches, so a pin's concrete displacement bytes differ there.
 // A difference at `i` is accepted only as such a displacement: a 4-byte window holding it, read as a signed rel32 in the

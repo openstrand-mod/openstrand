@@ -1,0 +1,187 @@
+"""The Xbox app's copy as one of the kit's copies (docs/design/xbox.md), as epiccopy.py does it for the Epic copy.
+
+DS_XBOX_SLOT=0 or 1 puts the Xbox app's copy in that copy's place in a two-copy smoke: ds.py launches, stops and reads
+it, the smokes find its mod folder and logs through epiccopy.folder(), and the memory readers move their RVAs through
+the Xbox build map (imagemap.py). The other copy stays a kit copy. Settings, as xboxgroup_smoke.py's:
+  DS_XBOX_GAME   the Xbox copy's folder (Windows path, ...\\XboxGames\\DSDC\\Content); launch puts the checkout's release
+                 proxy (avrt.dll) beside its ds.exe and stop takes it away again when launch put it there
+  DS_XBOX_DATA   a scratch data folder for that copy (Windows path): its isolated saves, its mod and mod.json, its logs
+The Xbox app starts its copy itself, so nothing in the kit's environment reaches the game: launch writes the proxy's
+start ticket (the launcher's file, single use, two minutes) with a kit copy's isolation for the data folder and starts
+the package through the shell, as the launcher does. A ticket carries only the player's settings, so this copy has no
+virtual pad and no kit timing switches: it loads its save by itself (auto_continue) and is driven by the mod's lab
+lines (ds.py cmd), never by pad input. `xboxcopy.py init` gives its mod.json the other copy's kit settings once.
+The Xbox copy is not a kit copy: no source verification, no slot gates; its account's real saves (the package's
+SystemAppData and the Xbox GameSave folders) are hashed before a launch and compared at its stop."""
+import glob, hashlib, json, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+
+FAMILY = 'KOJIMAPRODUCTIONSCo.Ltd.DSDC_98qq2hk7wynyj'
+START = 'shell:AppsFolder\\' + FAMILY + '!SubmissionMaster'
+IMAGE = 'ds.exe'
+KIT = Path(__file__).resolve().parent
+
+
+def slot():
+    """The copy the Xbox copy stands in for (DS_XBOX_SLOT), or None."""
+    value = os.environ.get('DS_XBOX_SLOT', '').strip()
+    if not value: return None
+    if value not in ('0', '1'): raise SystemExit('DS_XBOX_SLOT must be 0 or 1, not ' + repr(value))
+    if os.environ.get('DS_EPIC_SLOT', '').strip(): raise SystemExit('DS_XBOX_SLOT and DS_EPIC_SLOT: one store copy at a time')
+    return int(value)
+
+
+def is_xbox(n):
+    return n is not None and slot() == int(n)
+
+
+def settings():
+    missing = [k for k in ('DS_XBOX_GAME', 'DS_XBOX_DATA') if not os.environ.get(k)]
+    if missing: raise SystemExit('the Xbox copy: set ' + ', '.join(missing) + ' (xboxcopy.py)')
+    return os.environ['DS_XBOX_GAME'].rstrip('\\'), os.environ['DS_XBOX_DATA'].rstrip('\\')
+
+
+def lin(p): return Path(subprocess.run(['wslpath', '-u', p], capture_output=True, text=True, check=True).stdout.strip())
+def game(): return lin(settings()[0])
+def data(): return lin(settings()[1])
+def ps(cmd): return subprocess.run(['powershell.exe', '-NoProfile', '-Command', cmd], capture_output=True, text=True, timeout=60, cwd='/mnt/c').stdout
+def local_app_data(): return lin(ps('[Environment]::GetFolderPath("LocalApplicationData")').strip())
+def ticket(): return local_app_data() / 'OpenStrand' / 'launcher-session.ini'
+
+
+def owns(path_text):
+    """A process image path of the Xbox copy: its ds.exe in DS_XBOX_GAME or in its package's WindowsApps junction."""
+    p = path_text.strip().lower()
+    return p == (settings()[0] + '\\' + IMAGE).lower() or (('\\windowsapps\\' + FAMILY.split('_')[0].lower() + '_') in p and p.endswith('\\' + IMAGE))
+
+
+def pids():
+    """Processes of the Xbox copy's ds.exe (never a kit copy's)."""
+    out = ps("Get-Process ds -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.Id)|$($_.Path)\" }")
+    return [int(l.split('|')[0]) for l in out.splitlines() if '|' in l and owns(l.split('|', 1)[1])]
+
+
+def account_saves():
+    """The Xbox account's real saves: the package's cloud save folders and the Xbox app's GameSave folder."""
+    return [local_app_data() / 'Packages' / FAMILY / 'SystemAppData' / d for d in ('wgs', 'xgs')] + [game().parent.parent / 'GameSave']
+
+
+def tree_hash(roots):
+    """Every file below the folders, by path and bytes."""
+    h = hashlib.sha256(); n = 0
+    for r in roots:
+        for f in sorted(Path(r).rglob('*')) if Path(r).exists() else []:
+            if f.is_file():
+                try: b = f.read_bytes()
+                except OSError: b = b'<unreadable>'
+                h.update(str(f).encode() + b'\0' + hashlib.sha256(b).digest()); n += 1
+    return h.hexdigest(), n
+
+
+def isolation(kit_slot, peers=''):
+    """What the start ticket carries: a kit copy's isolation environment (redirect_support.redirect_env of copy
+    KIT_SLOT) pointed at the Xbox data folder, the release proxy's ticket keys only."""
+    sys.path.insert(0, str(KIT.parent)); sys.path.insert(0, str(KIT)); import kitenv
+    from common import load_profile
+    from redirect_support import redirect_env
+    game_win, data_win = settings()
+    env = dict(redirect_env(load_profile(), kitenv.LAB / f's{int(kit_slot)}'))
+    env.update(COOP_MODULE_INSTANCE=data_win, COOP_REDIRECT_INSTANCE=data_win + '\\redirect-data', COOP_NETWORK_PEERS=peers,
+               COOP_REDIRECT_STEAM=game_win, COOP_MODULE_POLICY='allowlist', COOP_NETWORK_POLICY='enforce')
+    return env
+
+
+TICKET_KEYS = ('COOP_MODULE_INSTANCE', 'COOP_REDIRECT_INSTANCE', 'COOP_REDIRECT_STEAM', 'COOP_REAL_LOCAL', 'COOP_REAL_ROAMING',
+               'COOP_REAL_DOCUMENTS', 'COOP_REAL_SAVEDGAMES', 'COOP_MODULE_POLICY', 'COOP_NETWORK_POLICY', 'COOP_NETWORK_PEERS')
+
+
+def ticket_text(env, target, now=None):
+    """The launcher's start ticket for TARGET (the Xbox ds.exe, Windows path): the release proxy's keys, two minutes."""
+    values = {k: env[k] for k in TICKET_KEYS}
+    values.update(target=target, expires=str(int(now if now is not None else time.time()) + 120))
+    return ''.join(f'{k}={v}\n' for k, v in values.items())
+
+
+def init(other):
+    """The Xbox copy's mod.json from kit copy OTHER's (the smokes' starting settings): its own slot number, its save
+    loaded by itself (auto_continue) and no virtual pad (a ticket cannot switch the proxy's pad on)."""
+    sys.path.insert(0, str(KIT)); import kitenv
+    c = json.loads((kitenv.LAB / f's{int(other)}/redirect-data/mod/mod.json').read_text())
+    c.update(slot=1 - int(other), auto_continue=True, virtual_pad=False)
+    target = data() / 'redirect-data/mod/mod.json'; target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix('.tmp'); tmp.write_text(json.dumps(c)); tmp.replace(target)
+    return target
+
+
+def launch(n, run_file, peers=''):
+    """Start the Xbox copy in copy N's place: the checkout's mod.dll in its data folder, the release proxy beside its
+    ds.exe, the start ticket, the package through the shell. The run file holds its identity (pid, creation time,
+    image) and the hash of the account's real saves, so ds.py's alive and stop work as for a kit copy."""
+    sys.path.insert(0, str(KIT.parent)); sys.path.insert(0, str(KIT)); import kitenv, dsconfig, epiccopy
+    game_win, data_win = settings()
+    run_file = Path(run_file)
+    if run_file.exists(): raise SystemExit(f'run output exists: {run_file}')
+    if not (game() / IMAGE).is_file() or not (game() / 'appxmanifest.xml').is_file(): raise SystemExit('DS_XBOX_GAME is not the Xbox copy')
+    if pids(): raise SystemExit('the Xbox copy already runs')
+    W = Path(kitenv.W); root = data() / 'redirect-data'
+    for d in ('local', 'locallow', 'roaming', 'documents', 'savedgames', 'profile', 'mod'): (root / d).mkdir(parents=True, exist_ok=True)
+    c = json.loads((root / 'mod/mod.json').read_text()) if (root / 'mod/mod.json').exists() else None
+    if not c: raise SystemExit('the Xbox copy has no mod.json: xboxcopy.py init first')
+    if c.get('virtual_pad'): raise SystemExit('the Xbox copy cannot have a virtual pad (a ticket cannot switch it on): xboxcopy.py init')
+    tmp = root / 'mod/mod.dll.tmp'; shutil.copy(W / 'mod/build/mod.dll', tmp); tmp.replace(root / 'mod/mod.dll')
+    saves = tree_hash(account_saves())
+    proxy = game() / 'avrt.dll'; added = not proxy.exists(); shutil.copy(W / 'redirect/build/avrt.dll', proxy)
+    t = ticket(); t.parent.mkdir(parents=True, exist_ok=True)
+    started = ps('Get-Date -Format o').strip()
+    try:
+        tmp = t.with_suffix('.tmp'); tmp.write_bytes(ticket_text(isolation(n, peers), game_win + '\\' + IMAGE).encode()); tmp.replace(t)
+        subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
+        deadline = time.time() + 120; pid = None
+        while time.time() < deadline and not pid:
+            found = pids(); pid = found[0] if found else None
+            if not pid: time.sleep(2)
+        if not pid: raise SystemExit('the Xbox copy did not start within 120 s (signed in to the Xbox app?)')
+        deadline = time.time() + 60
+        while t.exists() and time.time() < deadline: time.sleep(1)
+        if t.exists(): raise SystemExit('the Xbox copy did not take its start ticket')
+    except BaseException:
+        if t.exists(): t.unlink(missing_ok=True)
+        if added and not pids(): proxy.unlink(missing_ok=True)   # nothing started: the Xbox folder as it was
+        raise
+    record = dict(epiccopy.identity(pid), pid=pid, session=dsconfig.SESSION, store='xbox', instance=str(data()), proxy_added=added,
+                  started=started, account_saves=list(saves))
+    tmp = run_file.with_suffix('.tmp'); tmp.write_text(json.dumps(record)); tmp.replace(run_file)
+    return dict(record, run_file=str(run_file))
+
+
+def stop(run_file):
+    """Stop the recorded Xbox process by identity (pid, creation time, image); close the Xbox app's crash dialog and the
+    package's launch helper of this start; the proxy goes when launch put it there; the account's real saves compared."""
+    sys.path.insert(0, str(KIT.parent)); import dsconfig
+    from redirect_support import Bridge
+    r = json.loads(Path(run_file).read_text())
+    if r.get('session') != dsconfig.SESSION: raise ValueError('PID belongs to another session (DSKIT_SESSION)')
+    result = dict(ok=True, pid=r['pid'], stopped=(Bridge().stop(run_file) or {}).get('stopped', 'terminated'))
+    for _ in range(15):
+        if r['pid'] not in pids(): break
+        time.sleep(1)
+    since = r.get('started')
+    if since:
+        result['crash_dialogs_closed'] = ps("Get-Process GamingServicesUI -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge [DateTime]::Parse('%s') -and $_.MainWindowTitle -like '*DEATH STRANDING*' } | ForEach-Object { [void]$_.CloseMainWindow(); $_.Id }" % since).split()
+        result['helpers_stopped'] = ps("Get-Process GameLaunchHelper -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\%s_*' -and $_.StartTime -ge [DateTime]::Parse('%s') } | ForEach-Object { Stop-Process -Id $_.Id; $_.Id }" % (FAMILY.split('_')[0], since)).split()
+    proxy = game() / 'avrt.dll'
+    if r.get('proxy_added') and proxy.exists() and not pids():
+        try: proxy.unlink(); result['proxy'] = 'removed'
+        except OSError as e: result['proxy'] = 'left: ' + str(e)
+    if r.get('account_saves'):
+        now = list(tree_hash(account_saves()))
+        result['account_saves_unchanged'] = now == r['account_saves']
+        if not result['account_saves_unchanged']: result['ok'] = False
+    return result
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['init']:
+        print(init(int(sys.argv[2]) if len(sys.argv) > 2 else 1 - (slot() if slot() is not None else 1)))
+    else:
+        print(__doc__); sys.exit(2)

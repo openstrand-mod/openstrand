@@ -466,9 +466,9 @@ class Runtime:
                 self.ending[evidence_key] = (result.stderr or result.stdout).strip()[-500:]
             return result.returncode == 0
         import epiccopy
-        kit = [slot for slot in self.slots if not epiccopy.is_epic(slot)]   # the Epic copy is no kit copy: nothing to verify
+        kit = [slot for slot in self.slots if not epiccopy.is_store_copy(slot)]   # a store's copy is no kit copy: nothing to verify
         for slot in self.slots:
-            if slot not in kit: self.ending[f'verify_s{slot}'] = 'the Epic copy (DS_EPIC_SLOT): not a kit copy, not verified'
+            if slot not in kit: self.ending[f'verify_s{slot}'] = 'a store copy (DS_EPIC_SLOT/DS_XBOX_SLOT): not a kit copy, not verified'
         def verify_slot(slot):
             if slot not in kit: return True
             peers = [a for s in self.others(slot) if s in kit for a in ('--peer-instance', str(self.lab / f's{s}'))]
@@ -510,7 +510,7 @@ class Runtime:
             if started_slot != slot:
                 continue
             r = json.loads(self.runfile(slot, tag).read_text())
-            folder = Path(r['instance']) if r.get('store') == 'epic' else self.lab / f's{slot}'   # the Epic copy's data folder (epiccopy.py)
+            folder = Path(r['instance']) if r.get('store') in ('epic', 'xbox') else self.lab / f's{slot}'   # a store copy's data folder
             path = folder / 'redirect-data' / f"crash-{r['pid']}-{r['created']:016x}.log"
             # Include every launch, even one followed by a successful restart.
             if not path.exists() or re.search(r'^(CRASH|HANG)\b', path.read_bytes().decode('utf-16-le', 'replace').lstrip('\ufeff'), re.M):

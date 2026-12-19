@@ -140,7 +140,7 @@ def log_path(slot, run, lab=LAB):
     """The mod log of the game a run record names: mod-PID-CREATED.log, else (an old record without `created`) the newest
     mod-PID-*.log. None when there is none."""
     folder = Path(lab) / f's{slot}/redirect-data/mod'
-    if run.get('store') == 'epic': folder = Path(run['instance']) / 'redirect-data/mod'   # the Epic copy (epiccopy.py)
+    if run.get('store') in ('epic', 'xbox'): folder = Path(run['instance']) / 'redirect-data/mod'   # a store's copy (epiccopy.py, xboxcopy.py)
     if 'created' in run:
         return folder / f"mod-{run['pid']}-{run['created']:016x}.log"
     logs = list(folder.glob(f"mod-{run['pid']}-*.log"))
