@@ -9,7 +9,6 @@
 #include "codepatch.h"
 namespace mod::mulepool {
 namespace {
-constexpr std::array<uint8_t,5> Imm256{{0xba,0x00,0x01,0x00,0x00}};   // mov edx,0x100
 // The six inlined constants of the Xbox init (mulepool.h XboxInit), each the pinned build's instruction and the Xbox's.
 const codepins::Pin XboxPins[]={
     {"pool block size",PoolBlockSizeAt,{0xb8,0x40,0x00,0x00,0x00},{{"xbox",{0xb9,0x10,0x40,0x00,0x00}}}},            // mov ecx,0x4010
@@ -31,8 +30,11 @@ uint32_t clamp(uint32_t want){
 }
 std::string check(const discovery::Sampler& s){
 #ifndef MUTANT_MULEPOOL_BYTES
-    if(!codepins::differs(s,"pool size",CtorImm,Imm256.data(),Imm256.size()).empty())return "the pool size at "+std::to_string(CtorImm)+" is not `mov edx,0x100`";
-    if(!xbox(s)){if(!codepins::differs(s,"pool size",InitImm,Imm256.data(),Imm256.size()).empty())return "the pool size at "+std::to_string(InitImm)+" is not `mov edx,0x100`";}
+    // `mov edx,0x100`: the constructor's is the same in both builds; the initialiser's is inlined in the Xbox build (XboxPins below).
+    static const codepins::Pin ctorImm{"pool size (constructor)",CtorImm,{0xba,0x00,0x01,0x00,0x00}};
+    static const codepins::Pin initImm{"pool size (initialiser)",InitImm,{0xba,0x00,0x01,0x00,0x00},{{"xbox",{}}}};
+    if(!codepins::differs(s,ctorImm).empty())return "the pool size at "+std::to_string(CtorImm)+" is not `mov edx,0x100`";
+    if(!xbox(s)){if(!codepins::differs(s,initImm).empty())return "the pool size at "+std::to_string(InitImm)+" is not `mov edx,0x100`";}
 #ifndef MUTANT_MULEPOOL_XBOX_PINS
     else for(const auto& p:XboxPins)if(auto why=codepins::differs(s,p);!why.empty())return "the inlined pool size: "+why;
 #endif
