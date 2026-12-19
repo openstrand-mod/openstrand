@@ -2,6 +2,7 @@
 // Native action-HUD rows for build 13300582. Shared by the product hand-over prompt and promptlab.
 // Presentation only: no input dispatch, mission notification or cargo calls. Every native target is pinned.
 #include "codepatch.h"
+#include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include <array>
@@ -24,6 +25,10 @@ std::optional<uint32_t> rowKey(uint32_t vk);
 constexpr uint64_t RowSite=0x27da09b,RowProducer=0x27d1460,RowStub=0x27da044;
 // 0x27da094..0x27da09f: mov rcx,[rbx+0x420]; call rel32 (target 0x27d1460).
 constexpr uint8_t RowSiteBytes[12]={0x48,0x8b,0x8b,0x20,0x04,0x00,0x00,0xe8,0xc0,0x73,0xff,0xff};
+// The Xbox build: the call is at 0x28a69d0 (`mov rcx,[rsi+0x420]` before it), the twelve padding bytes are the last of the
+// fifteen before the function at 0x28a54b0, and the row helpers are inlined into the producer (checked in place, below; the
+// mod's own writes are xboxrows).
+constexpr image::BuildOnly XboxRowStub={"xbox",0x28a54a4};
 constexpr uint8_t RowProducerBytes[8]={0x40,0x55,0x53,0x56,0x48,0x8d,0xac,0x24};
 // The game's row helpers, pinned by their first bytes: 0x30495b0 add(A,i,header24), 0x3046810/30/50 availability/executed/feedback
 // (A,i,u8), 0x3046870 progress (A,i,f32), 0x302fe70 remove (A,i).
@@ -34,6 +39,18 @@ constexpr uint8_t RowExecBytes[18]={0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48
 constexpr uint8_t RowFeedbackBytes[18]={0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x4b,0xc3};
 constexpr uint8_t RowProgressBytes[15]={0x83,0xfa,0x08,0x7d,0x23,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2f,0xc2,0x77,0x0c};
 constexpr uint8_t RowRemoveBytes[16]={0x83,0xfa,0x08,0x7d,0x57,0x45,0x33,0xc9,0x48,0x63,0xd2,0x48,0xc1,0xe2,0x06,0x48};
+// The Xbox build has no row helper functions: what they do is inlined into the producer, on the same layout. The mod does it
+// itself on the row memory (A: the action source, i: 0..7), each a no-op for i>=8 as the game's helpers are.
+namespace xboxrows {
+void add(void* A,int i,const void* header);   // not while A+0x220 is set; not when the header is the row's own (a changed row sets +0x48, clears +0x4d)
+void available(void* A,int i,uint8_t v);void executed(void* A,int i,uint8_t v);void feedback(void* A,int i,uint8_t v);
+void progress(void* A,int i,float v);          // clamped to 0..1
+void remove(void* A,int i);                     // the empty row: zeroes, both descriptors {7,-1,0}
+}
+// The places in the Xbox producer the layout above is read from, checked byte for byte.
+const std::vector<codepins::OnlyPin>& xboxRowPins();
+// Whether the build has the keyboard glyph lookup and the keycap streaming functions (the Xbox build's are not found).
+bool hasGlyphNatives(const discovery::Sampler&);
 // U = *(image+HudGlobal), A = *(U+HudActionSource): eight rows from A+0x20, stride 0x40; A+0x220 is the source mode (non-zero: special).
 constexpr uint64_t HudGlobal=game::UIHub::Slot,HudActionSource=game::UIHub::ActionSource,RowsAt=0x20,RowStride=0x40,ActSpecialMode=0x220;constexpr int RowCount=8;
 // Offsets inside a row: the 0x24-byte header (token, action, label, two 0xc descriptors {source u8, function u32 at +4, style u32 at +8}) then the state.
@@ -100,7 +117,9 @@ constexpr uint64_t StringCtor=0x191ca20,StringRelease=0x191cad0,TextSet=0x3646c4
 // HUDElement fade opacity / rate; HUDImage draw multiplies its alpha by FadeAt. Neither changes text layout.
 constexpr uint64_t FadeAt=0xa8,FadeSet=0x3701b80;
 using Fade=std::array<float,2>;
-struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;};
+// xbox: that build's own bytes (-1 any) where they are not the pinned build's; noXbox: the Xbox build's function for it is not found
+// (the keyboard glyph lookup and keycap streaming): not checked there, and the glyph and keycap work then refuses (hudrow.cpp).
+struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;std::vector<int16_t> xbox={};bool noXbox=false;};
 constexpr uint64_t KeyEntryCtor=0x3288ed0,KeyEntryUpdate=0x3297040,KeyPairRelease=0x3289c40;
 constexpr uint64_t KeyHelpVtable=0x3e9d108,KeyCodeVtable=0x3e9c410,InputIconVtable=0x3e9c2c8;
 extern const std::array<RowPin,10> RenderPins;
