@@ -103,9 +103,9 @@ struct Fake {
 void xboxPins(){
     const auto& t=pinTable();REQUIRE(t.size()==10&&mod::xboxpins::withXbox(t)==5);
     const std::string why=mod::xboxpins::problems(t);if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());REQUIRE(why.empty());
-    const auto& k=keptTable("xbox");REQUIRE(k.size()==4&&mod::xboxpins::withXbox(k)==2);
+    const auto& k=keptTable("xbox");REQUIRE(k.size()==4&&mod::xboxpins::withXbox(k)==2);   // the erase and the release; the record index and the retirement are the same in both builds
     const std::string kwhy=mod::xboxpins::problems(k);if(!kwhy.empty())std::fprintf(stderr,"%s\n",kwhy.c_str());REQUIRE(kwhy.empty());
-    REQUIRE(keptTable("").size()==6&&mod::xboxpins::withXbox(keptTable(""))==0&&keptTable("epic").size()==6);
+    REQUIRE(keptTable("").size()==6&&mod::xboxpins::withXbox(keptTable(""))==5&&keptTable("epic").size()==6);   // the two functions and the three lookup sites the Xbox build has no place for
 }
 int main(){try{
     xboxPins();
