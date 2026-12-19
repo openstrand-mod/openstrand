@@ -1475,11 +1475,12 @@ BODYLOD_MUTANTS = BODYLOD_FLAP BODYLOD_MARGIN BODYLOD_FORGET BODYLOD_UNKNOWN BOD
 build/bodylod-test: $(BODYLOD_SRC) bodylod.h | build
 	$(CXX) $(FLAGS) $(BODYLOD_SRC) -o $@
 # Footpaths walked together in group play (groupfootpaths.h): the road manager's ask-again byte, the server's read.
-build/groupfootpaths-test: groupfootpaths_test.cpp groupfootpaths.cpp groupfootpaths.h ../world/json.h | build
-	$(CXX) $(FLAGS) -pthread groupfootpaths_test.cpp groupfootpaths.cpp -o $@
+FOOTPATHS_SRC = groupfootpaths_test.cpp groupfootpaths.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+build/groupfootpaths-test: $(FOOTPATHS_SRC) groupfootpaths.h fakexbox.h discovery.h ../world/json.h | build
+	$(CXX) $(FLAGS) -pthread $(FOOTPATHS_SRC) -o $@
 footpaths-test: build/groupfootpaths-test
 	./build/groupfootpaths-test
-	python3 -B mutants.py --sources "groupfootpaths_test.cpp groupfootpaths.cpp" --prefix build/mutant-footpaths- GROUPFOOTPATHS_CODE GROUPFOOTPATHS_STATE GROUPFOOTPATHS_BUSY GROUPFOOTPATHS_FULL GROUPFOOTPATHS_COOLDOWN && echo KILLED 5 footpath mutants
+	python3 -B mutants.py --sources "$(FOOTPATHS_SRC)" --prefix build/mutant-footpaths- GROUPFOOTPATHS_CODE GROUPFOOTPATHS_STATE GROUPFOOTPATHS_BUSY GROUPFOOTPATHS_FULL GROUPFOOTPATHS_COOLDOWN && echo KILLED 5 footpath mutants
 .PHONY: footpaths-test
 bodylod-test: build/bodylod-test
 	./build/bodylod-test

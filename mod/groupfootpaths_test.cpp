@@ -10,6 +10,8 @@
 #include <map>
 #include <thread>
 #include "../common/test_support.h"
+#include "fakexbox.h"
+#include <memory>
 using namespace mod::groupfootpaths;
 constexpr uint64_t Base=0x140000000,System=0x200000000,Mgr=0x300000000;
 struct Game {
@@ -26,6 +28,24 @@ static void code(){
     // Any byte of any checked place differs (another build), or is missing: refused, with what it is.
     for(auto& c:Checked)for(size_t i=0;i<c.size;++i){Game h;h.m[Base+c.rva+i]^=0x41;auto why=checkCode(Base,h.reader());CHECK(why.find(c.what)!=std::string::npos);}
     Game h;h.m.erase(Base+Checked[2].rva+3);CHECK(checkCode(Base,h.reader()).find("unreadable")==0);
+}
+// The Xbox build: its own bytes at the places the map gives (the reset site is one of the map's hand-placed sites).
+static void xboxCode(){
+    auto img=std::make_unique<mod::fakexbox::Image>(std::vector<mod::fakexbox::Site>{{0x34a174a,0x3a9d582,9}});
+    const Read rd=[&](uint64_t a,uint8_t* o,size_t n){return img->sampler.read(a,o,n);};
+    for(auto& c:Checked)img->bytes(img->build(c.rva),std::vector<int16_t>(c.xbox.begin(),c.xbox.begin()+long(c.size)));
+    CHECK(checkCode(img->sampler.base,rd).empty());
+    // The pinned build's bytes there are another register (the state read): refused.
+    for(auto& c:Checked)for(size_t i=0;i<c.size;++i){
+        if(c.xbox[i]<0)continue;
+        auto keep=img->mem[img->build(c.rva)+i];img->mem[img->build(c.rva)+i]^=0x41;
+        CHECK(checkCode(img->sampler.base,rd).find(c.what)!=std::string::npos);
+        img->mem[img->build(c.rva)+i]=keep;}
+    // A displacement that moved is not a difference; the Steam bytes are not this build's.
+    img->mem[img->build(Checked[1].rva)+2]=0x86^0x01;CHECK(!checkCode(img->sampler.base,rd).empty());
+    img->mem[img->build(Checked[1].rva)+2]=0x86;
+    for(unsigned i=8;i<12;++i){img->mem[img->build(Checked[0].rva)+i]^=0x55;}
+    CHECK(checkCode(img->sampler.base,rd).empty());
 }
 static void manager(){
     {Game g;std::string why;auto m=readManager(Base,g.reader(),why);CHECK(m&&m->address==Mgr&&m->state==0&&m->askAgain==0);}
@@ -81,7 +101,7 @@ static void poller(){
     if(sinces.size()>1)CHECK(sinces[1]=="e-1");
 }
 int main(){
-    code();manager();writes();answers();refresh();poller();
+    code();xboxCode();manager();writes();answers();refresh();poller();
     if(failures){std::fprintf(stderr,"%u footpath oracle failures\n",failures);return 1;}
     std::puts("group footpaths: code checks, the road manager, the ask-again byte, answers and the refresh rule hold");
     return 0;

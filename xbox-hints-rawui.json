@@ -16,5 +16,12 @@
    "why": "the HUD marker slot assignment: first test reads the slot's kind at +0xac against 0xaf, then the same slot fields (+0x10 layer count, +0x18 layer array, +0xb0 id, +0xbc index) and the icon resource at logic+0x1a358"
   }
  ],
- "sites": []
+ "sites": [
+  {
+   "pinned": "0x34a174a",
+   "build": "0x3a9d582",
+   "size": 9,
+   "why": "The road manager reset sets the ask-again byte pair with the same store (word 0x100 at +0x3610 through rdi), followed by the same 0xffffffff store at +0x3618 and zeroes at +0x3620/+0x3628; the Xbox function also has the same writes to +0x35d0/+0x35d8 before it."
+  }
+ ]
 }
