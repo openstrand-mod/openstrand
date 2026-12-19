@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "fakexbox.h"
 #include "../common/test_support.h"
 using namespace mod::carts;
 namespace layout=mod::game;
@@ -112,6 +113,15 @@ int main(){
     {   // a porter who tows nothing is searched for carriers four times a second, one who tows every tick
         ScanGate g;CHECK(g.due(1000));g.found(false);CHECK(!g.due(1050)&&!g.due(1249)&&g.due(1250));
         g.found(true);CHECK(g.due(1300)&&g.due(1350));g.found(false);CHECK(!g.due(1400)&&g.due(1600));}
+    {   // the send's head, per build: the pinned build's bytes are not what the Xbox build holds there
+        namespace fx=mod::fakexbox;
+        const std::vector<int16_t> steam{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83};
+        const std::vector<int16_t> xbox{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x40};
+        auto sites=[]{return std::vector<fx::Site>{{mod::carts::SendRva,0x23ad810,0x40}};};
+        {fx::Image im(sites());im.bytes(0x23ad810,xbox);CHECK(mod::carts::sendOk(im.sampler));}
+        {fx::Image im(sites());im.bytes(0x23ad810,steam);CHECK(!mod::carts::sendOk(im.sampler));}
+        {fx::Image im(sites());im.bytes(0x23ad810,xbox);im.mem[0x23ad810+17]^=1;CHECK(!mod::carts::sendOk(im.sampler));}
+    }
     if(!failures)std::puts("carts read, towed, place and display checks passed");
     return failures?1:0;
 }

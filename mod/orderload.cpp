@@ -6,17 +6,35 @@
 #include <cstring>
 #include <stdexcept>
 namespace mod::orderload {
+// The record constructor (its first bytes, the pinned check was at +0x10 of it), the name member's release (the Xbox build's is
+// a wrapper that tests its user global first: the record's name member in rcx there too) and the mission system's own filler
+// (layout reference): each at its Xbox place with its Xbox bytes (0x27e8060, 0x3aaf760, 0x3948080).
+namespace {
+const codepins::Table Sites={
+    {"order cargo record constructor",0x277fc90,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57},{{"xbox",{0x45,0x33,0xc0,0x48,0x8b,0xd1,0x4c,0x89,0x01,0x4c,0x89,0x41,0x08,0x4c,0x89,0x41,0x10}}}},
+    {"order cargo name release",0x34abff0,{0x48,0x8b,0xd1,0x48,0x8b,0x0d,0x86,0x17,0x77,0x04,0x48,0x85,0xc9,0x0f,0x85,0x8d},{{"xbox",{0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x74,0x08,0x48,0x8b,0xd1,0xe9,-1,-1,-1,-1}}}},
+    {"order cargo filler",0x33a3a50,{0x48,0x89,0x5c,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x83,0xec,0x50,0x48,0x8b,0xe9},{{"xbox",{0x40,0x53,0x57,0x41,0x56,0x48,0x83,0xec,0x50,0x48,0x8b,0xda,0x49,0x8b,0xf8,0x48,0x8b,0xd1}}}}};
+const std::array<uint8_t,16> Pinned=CreatorBytes;
+}
+const codepins::Table& sites(){return Sites;}
+std::string sitesWhy(const discovery::Sampler& s){
+    for(const auto& p:Sites)if(auto why=codepins::compare(s,p);!why.empty())return why;
+    return {};
+}
+const std::array<uint8_t,16>& creatorOriginal(const discovery::Sampler& s){
+#ifndef MUTANT_ORDERLOAD_XBOX_BYTES
+    return codepins::buildName(s)=="xbox"?CreatorBytesXbox:Pinned;
+#else
+    (void)s;return Pinned;
+#endif
+}
 std::function<bool(const Case&)> nativeCreate(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native order cargo API requires Windows");
 #else
-    struct Site{uint64_t rva;uint8_t bytes[16];};
     {std::array<uint8_t,16> got{};
-     if(!s.read(s.base+0x2c470e0,got.data(),16)||!creatorEntryOk(got,worldcargo::createHook()))throw std::runtime_error("order cargo creation function differs");}
-    const Site sites[]={{0x277fca0,{0x48,0x83,0xec,0x40,0x33,0xed,0x48,0x8b,0xd9,0xc5,0xf9,0x57,0xc0,0xc5,0xf8,0x11}},        // record constructor + 0x10
-                        {0x34abff0,{0x48,0x8b,0xd1,0x48,0x8b,0x0d,0x86,0x17,0x77,0x04,0x48,0x85,0xc9,0x0f,0x85,0x8d}},        // its name member's release
-                        {0x33a3a50,{0x48,0x89,0x5c,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x83,0xec,0x50,0x48,0x8b,0xe9}}};       // the mission system's own filler (layout reference)
-    for(auto& site:sites){if(!mod::codepins::differs(s,"order cargo site",site.rva,site.bytes,16).empty())throw std::runtime_error("order cargo creation function differs");}
+     if(!s.read(s.base+0x2c470e0,got.data(),16)||!creatorEntryOk(got,worldcargo::createHook(),creatorOriginal(s)))throw std::runtime_error("order cargo creation function differs");}
+    if(!sitesWhy(s).empty())throw std::runtime_error("order cargo creation function differs");
     const mod::ImageBase base=s.base;auto* sp=&s;
     return [base,sp](const Case& c)->bool{
         uint64_t manager=0;if(!sp->read(base+game::DSBaggage2Manager::Slot,&manager,8)||!manager)return false;

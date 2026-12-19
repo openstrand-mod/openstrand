@@ -2,6 +2,8 @@
 // handlers that read that verb, each of which parses it once. Moved out of Runtime::tickOnce; the replies and effects are the
 // ones the inline chain gave, in the same order.
 #include "codepins.h"
+#include "labpins.h"
+#include "worldcargo.h"
 #include "image.h"
 #include "runtime.h"
 #include "runtime_shots.h"
@@ -598,9 +600,8 @@ namespace mod_runtime {
                     // as its hand-to-carrier move does (27eb050): remove 2c50150(carrier, record, 0x4f, 1, 0), insert
                     // 2c7dbd0(carrier, slot, record, 2, 1). The case stays only while the player grips (both mouse buttons).
 #ifdef _WIN32
-                    static const uint8_t removeHead[8]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89},insertHead[8]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57};
                     uint64_t comp=0,vt=0,carrier=0,slots=0,record=0;int32_t count=0;
-                    bool ok=mod::codepins::differs(*sampler,"carrier remove",0x2c50150,removeHead,8).empty()&&mod::codepins::differs(*sampler,"carrier insert",0x2c7dbd0,insertHead,8).empty()
+                    bool ok=mod::worldcargo::carrierCallsDiffer(*sampler).empty()
                         &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     for(int32_t i=0;ok&&i<count&&!record;++i){uint64_t slot=0;uint8_t type=0;int32_t stacks=0;uint64_t arr=0;
@@ -621,9 +622,8 @@ namespace mod_runtime {
                     // Lab: the top N cases of the porter's back onto the nearest attached cart (its one slot, type 0) with
                     // the game's own calls (remove 2c50150 as above, insert 2c7dbd0(cart carrier, 0, record, 2, 1)).
 #ifdef _WIN32
-                    static const uint8_t removeHead[8]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89},insertHead[8]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57};
                     uint64_t comp=0,vt=0,carrier=0,slots=0;int32_t count=0;
-                    bool ok=mod::codepins::differs(*sampler,"carrier remove",0x2c50150,removeHead,8).empty()&&mod::codepins::differs(*sampler,"carrier insert",0x2c7dbd0,insertHead,8).empty()
+                    bool ok=mod::worldcargo::carrierCallsDiffer(*sampler).empty()
                         &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     uint64_t cart=0;double best=1e18;auto here=mod::puppet::transform(anchor.pose).position;
@@ -851,8 +851,7 @@ namespace mod_runtime {
                 case Lab::Catcher:{
                 if(auto catcher=mod::puppet::parseCargoCommand(text,mod::runStamp(),"catcher");catcher) {
                     // Research: the game's catcher (boss BT) control command: 0 bring at the player, 1 return, 4 force off.
-                    static const uint8_t want[7]={0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9};
-                    if(mod::codepins::differs(*sampler,"catcher command",mod::game::CatcherNative::Command,want,7).empty()){
+                    if(mod::labpins::catcherCommandDiffers(*sampler).empty()){
                         if(*catcher>=100){
                             // "catcher 100+N": takes N percent off this game's first catcher, as a hit here would.
                             auto all=mod::bts::readCatchers(*sampler,sampler->base);
@@ -901,7 +900,6 @@ namespace mod_runtime {
                     // porter; 2: linked to the vehicle he rides. The cart's mode (+0x698: 1 ridden, 2 pulled) and puller id
                     // (+0x77c) are logged before and after.
 #ifdef _WIN32
-                    static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};
                     const mod::carts::Cart* best=nullptr;double bestD=1e18;auto all=censusNow().carts(*sampler);auto here=mod::puppet::transform(anchor.pose).position;
                     for(auto& c:all){double d=std::hypot(c.position[0]-here[0],c.position[1]-here[1]);if(c.entity&&d<bestD){bestD=d;best=&c;}}
                     uint64_t target=*link==1?anchor.entity:*link==2?(localVehicle.riding?localVehicle.entity:0):0;
@@ -925,13 +923,13 @@ namespace mod_runtime {
                             const auto hold=mod::vehicleextra::classifyHold(in);
                             o<<" | id "<<c.id<<" at "<<int(c.position[0])<<","<<int(c.position[1])<<","<<int(c.position[2])<<" attached "<<c.attached<<" mode "<<m<<" puller 0x"<<std::hex<<id<<" root 0x"<<root<<std::dec<<" hold "<<mod::vehicleextra::holdName(hold);}
                         note((o.str()+"\n").c_str());}
-                    else if(!mod::codepins::differs(*sampler,"cart link",0x265a260,want,14).empty())note("CART link refused: the link routine differs\n");
+                    else if(!mod::labpins::cartLinkDiffers(*sampler).empty())note("CART link refused: the link routine differs\n");
                     else if(!best||bestD>30)note("CART link: no cart within 30 m\n");
                     else if(*link==2&&!target)note("CART link: this porter rides no vehicle\n");
                     else{
                         auto mode=[&]{uint32_t m=0,id=0;sampler->read(best->entity+0x698,&m,4);sampler->read(best->entity+0x77c,&id,4);std::ostringstream o;o<<"mode "<<m<<" puller 0x"<<std::hex<<id;return o.str();};
                         std::string before=mode();
-                        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,target,false);censusNow().invalidateCarts();
+                        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+mod::labpins::CartLink)(best->entity,target,false);censusNow().invalidateCarts();
                         std::ostringstream o;o<<"CART link "<<*link<<" cart "<<best->id<<" at "<<int(bestD)<<" m: "<<before<<" -> "<<mode()<<"\n";note(o.str().c_str());}
 #else
                     note("CART link needs the game\n");
@@ -953,8 +951,8 @@ namespace mod_runtime {
                 if(auto reason=mod::puppet::parseCargoCommand(text,mod::runStamp(),"catcherend");reason) {
                     // Research: the game's end-of-fight message to every active catcher (0x2a6cf20(manager, -1, &reason,
                     // 0, 0)); the reasons it is called with differ in what the fight leaves (a cleared sphere or not).
-                    static const uint8_t want[8]={0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b};uint64_t manager=0;
-                    if(mod::codepins::differs(*sampler,"catcher end reason",mod::game::CatcherNative::EndReason,want,8).empty()&&sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)&&manager){
+                    uint64_t manager=0;
+                    if(mod::labpins::catcherEndDiffers(*sampler).empty()&&sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)&&manager){
                         uint32_t hash=*reason;reinterpret_cast<void(*)(uint64_t,int32_t,const uint32_t*,uint32_t,uint32_t)>(sampler->base+mod::game::CatcherNative::EndReason)(manager,-1,&hash,0,0);
                         note(("BT test: catcher end reason "+std::to_string(hash)+"\n").c_str());
                     }else note("BT test: catcher end function differs\n");

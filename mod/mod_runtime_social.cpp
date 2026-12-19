@@ -1,4 +1,5 @@
 #include "codepins.h"
+#include "labpins.h"
 #include "image.h"
 #include "runtime.h"
 #include "lostcargo.h"
@@ -1164,15 +1165,14 @@ namespace mod_runtime {
     bool Runtime::towWhileDriving(){
         if(!localVehicle.riding||!localVehicle.entity||!sampler)return false;
 #ifdef _WIN32
-        static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};
-        if(!mod::codepins::differs(*sampler,"cart link",0x265a260,want,14).empty()){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
+        if(!mod::labpins::cartLinkDiffers(*sampler).empty()){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
         auto shown=otherCartIds();
         const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=censusNow().carts(*sampler);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}
         if(!best){note("TOW no floating carrier of yours within 8 m of the vehicle\n");return true;}
         uint32_t mode=0;sampler->read(best->entity+0x698,&mode,4);
         const bool letGo=mode==2;
-        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,letGo?0:localVehicle.entity,false);censusNow().invalidateCarts();
+        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+mod::labpins::CartLink)(best->entity,letGo?0:localVehicle.entity,false);censusNow().invalidateCarts();
         uint32_t after=0,puller=0;sampler->read(best->entity+0x698,&after,4);sampler->read(best->entity+0x77c,&puller,4);
         std::ostringstream o;o<<"TOW "<<(letGo?"let go":"hooked")<<" floating carrier "<<best->id<<" at "<<std::fixed<<std::setprecision(1)<<bestD<<" m: mode "<<mode<<" -> "<<after<<" puller 0x"<<std::hex<<puller<<"\n";note(o.str().c_str());
         return true;

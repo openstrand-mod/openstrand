@@ -3,6 +3,7 @@
 // checkpoint on disk (stat only), the game's save state (read-only), and the game's own requests to save and to load a
 // slot (game_offsets.md, "Saving and loading on request"). The host's finished-order capture (storyfinish.h) and the
 // lab commands use them. Nothing here writes story memory.
+#include "codepins.h"
 #include "discovery.h"
 #include "../launcher/saves.h"
 #include <cstdint>
@@ -25,6 +26,12 @@ constexpr uint8_t LoadType=1,LoadSlot=0;               // the game's ESaveGameTy
 // ---- the game (Windows only; every address checked against the pinned code before use) ----
 struct SaveState { bool readable=false,inGame=false,requests=false,pending=false; uint8_t pendingType=0xff,module=0; };
 SaveState readSaveState(const discovery::Sampler&,mod::ImageBase base);        // read-only
+// "" when the functions the two requests reach are the running build's (every build, not only Windows), else why not.
+// The tables themselves (tests): the functions every build has, and those only the pinned build has.
+const mod::codepins::Table& saveSites(bool pinnedOnly);
+const mod::codepins::Table& loadSites(bool pinnedOnly);
+std::string saveSitesWhy(const discovery::Sampler&);
+std::string loadSitesWhy(const discovery::Sampler&);
 std::function<void()> nativeSave(discovery::Sampler&);                   // DSCreateSaveGame(Automatic)
 // The pause menu's load of a slot. 0: no game running or not a numbered slot; 1: the game does not list that save;
 // 2: the game was asked (it still refuses by itself while it cannot load: readSaveState tells).

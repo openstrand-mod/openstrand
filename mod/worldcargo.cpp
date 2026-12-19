@@ -56,17 +56,63 @@ bool decode(const std::string& text,const std::string& scope,std::set<std::strin
     }catch(const std::exception&){return false;}
 }
 namespace {
-constexpr std::array<uint8_t,13> CreateBytes{{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x48,0x81,0xec,0x58,0x01,0x00,0x00}};
+// The creator's and the generator job's entries. The Xbox app's build (docs/design/xbox.md) has both: the creator 0x2d389f0
+// (same manager in rcx, record in rdx) starts with other instructions, and its 13th byte falls inside a `sub rsp,imm32`, so
+// 16 bytes (whole instructions) are the ones stolen there; the job 0x3a32990 starts with other registers and frame sizes,
+// 13 bytes ending on an instruction there too. No RIP-relative operand in any of them.
+const codepins::Pin CreatePin{"cargo creation entry",CreateRva,{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x48,0x81,0xec,0x58,0x01,0x00,0x00},
+    {{"xbox",{0x48,0x89,0x5c,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x81,0xec,0x50,0x01,0x00,0x00}}}};
 // Whole instructions through lea rbp,[rsp-0x2d0]; no RIP-relative operands.
-constexpr std::array<uint8_t,13> GeneratorBytes{{0x40,0x55,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0x30,0xfd,0xff,0xff}};
+const codepins::Pin GeneratorPin{"generator job entry",GeneratorRva,{0x40,0x55,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0x30,0xfd,0xff,0xff},
+    {{"xbox",{0x40,0x55,0x57,0x41,0x56,0x48,0x8d,0xac,0x24,0x50,0xfd,0xff,0xff}}}};
 struct State {bool on=false;std::set<std::string> ids;};
 std::shared_ptr<const State> state=std::make_shared<State>();
 std::atomic<uint64_t> rejected{0};std::atomic<bool> hooked{false};
 }
+const codepins::Pin& createPin(){return CreatePin;}
+const codepins::Pin& generatorPin(){return GeneratorPin;}
+namespace {
+const std::vector<codepins::Pin>& carrierPins(){
+    static const std::vector<codepins::Pin> v={
+        {"carrier remove",CarrierRemoveRva,{0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x74,0x24,0x48,0x48,0x8d,0x99,0xa0,0x00},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x20}}}},
+        {"carrier add",CarrierAddRva,{0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,-1,-1,-1,-1},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57}}}}};
+    return v;
+}
+}
+std::string carrierCallsDiffer(const discovery::Sampler& s){
+    for(auto p:carrierPins()){
+#ifdef MUTANT_WORLDCARGO_CARRIER_PINNED
+        p.builds.clear();
+#endif
+        if(auto why=codepins::differs(s,p);!why.empty())return why;
+    }
+    return {};
+}
+std::string muleTakeDiffers(const discovery::Sampler& s){
+    static const codepins::Pin p{"mule take",MuleTakeRva,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1},
+        {{"xbox",{0x40,0x53,0x55,0x41,0x56,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,-1,-1,-1,-1}}}};
+#ifndef MUTANT_WORLDCARGO_CARRIER_PINNED
+    return codepins::differs(s,p);
+#else
+    codepins::Pin q=p;q.builds.clear();return codepins::differs(s,q);
+#endif
+}
+std::vector<uint8_t> stolen(const discovery::Sampler& s,const codepins::Pin& pin){
+    bool own=false;
+#ifndef MUTANT_WORLDCARGO_STOLEN_PINNED
+    const auto& want=codepins::wanted(s,pin,own);
+#else
+    const auto& want=(void(codepins::wanted(s,pin,own)),pin.bytes);
+#endif
+    std::vector<uint8_t> out;for(auto b:want){if(b<0)return {};out.push_back(uint8_t(b));}
+    return out;
+}
 std::string verify(const discovery::Sampler& s){
 #ifndef MUTANT_WORLDCARGO_BYTES
-    if(!codepins::differs(s,"cargo creation entry",CreateRva,CreateBytes.data(),CreateBytes.size()).empty())return "cargo creation entry differs from build 13300582";
-    if(!codepins::differs(s,"generator job entry",GeneratorRva,GeneratorBytes.data(),GeneratorBytes.size()).empty())return "generator job entry differs from build 13300582";
+    if(!codepins::differs(s,CreatePin).empty())return "cargo creation entry differs from this game build";
+    if(!codepins::differs(s,GeneratorPin).empty())return "generator job entry differs from this game build";
 #else
     (void)s;
 #endif
@@ -84,11 +130,12 @@ using Job=void(*)(uint64_t,uint8_t*);
 codepatch::Group entries("worldcargo");
 // The entry's first 13 bytes, then `jmp [rip]` back to the rest of it: an arena piece taken once and rewritten on each
 // install (it stays: a game job can still be returning through it after shutdown restored the entry).
-uint8_t* trampoline(uint8_t*& piece,uint64_t at,const std::array<uint8_t,13>& bytes){
-    if(!piece)piece=codepatch::arena().take(32);
+uint8_t* trampoline(uint8_t*& piece,uint64_t at,const std::vector<uint8_t>& bytes){
+    if(!piece)piece=codepatch::arena().take(48);
     if(!piece)throw std::runtime_error("world cargo trampoline allocation failed");
-    std::memcpy(piece,bytes.data(),13);const auto back=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(piece)+13,at+13);
-    std::memcpy(piece+13,back.data(),back.size());codepatch::process().flush(piece,13+back.size());return piece;}
+    const size_t n=bytes.size();
+    std::memcpy(piece,bytes.data(),n);const auto back=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(piece)+n,at+n);
+    std::memcpy(piece+n,back.data(),back.size());codepatch::process().flush(piece,n+back.size());return piece;}
 // Entry patches use mov rax,imm64; jmp rax; nop. The trampoline's tail preserves registers, including the prologue's r11 stack pointer.
 codepatch::Item patch(const char* what,uint64_t at,uint64_t to){return codepatch::code(what,at,codepatch::jump(codepatch::Jump::Rax12,at,to,13));}
 uint64_t create(uint64_t manager,uint8_t* record){
@@ -106,7 +153,9 @@ void generate(uint64_t manager,uint8_t* job){
 void install(discovery::Sampler& s){
     if(installed())return;
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    image=s.base;reader=&s;trampoline(createTrampoline,image+CreateRva,CreateBytes);trampoline(generatorTrampoline,image+GeneratorRva,GeneratorBytes);
+    image=s.base;reader=&s;const auto createStolen=stolen(s,CreatePin),generatorStolen=stolen(s,GeneratorPin);
+    if(createStolen.size()<13||generatorStolen.size()<13)throw std::runtime_error("world cargo entries are not whole bytes");
+    trampoline(createTrampoline,image+CreateRva,createStolen);trampoline(generatorTrampoline,image+GeneratorRva,generatorStolen);
     std::string why;
     if(!entries.apply({patch("generator entry",image+GeneratorRva,reinterpret_cast<uint64_t>(&generate)),patch("create entry",image+CreateRva,reinterpret_cast<uint64_t>(&create))},why))
         throw std::runtime_error(why);

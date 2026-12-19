@@ -2,6 +2,7 @@
 // Orders (orders.cpp): the game's static order table read-only, what the story orders do, the units of a shared order
 // (UnitSync), the goals and the game's own finish and request calls (game_offsets.md, "Orders"). Which orders a group
 // shares is grouporders.h.
+#include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include <cstdint>
@@ -89,6 +90,10 @@ struct Goal {
 using GoalCall=std::function<bool(const uint64_t* holder,double* out)>;
 // The function's first bytes are the ones this build has (false: the call is never made).
 bool goalSiteOk(const discovery::Sampler&);
+// The Xbox app's build has no goal function: the same three virtual calls made here (object, vtable slot offset -> what it
+// returns; read(address,to,n) copies the game's memory). False when there is no holder, no delivery point, or no position.
+bool goalByVirtuals(const uint64_t* holder,double* out,const std::function<uint64_t(uint64_t object,uint32_t slot)>& call,const std::function<bool(uint64_t,void*,size_t)>& read);
+const std::vector<mod::codepins::OnlyPin>& xboxGoalInline();   // the inlined copy's bytes (tests)
 // The mission system's static orders: the one with `id`, or with id 0 every main order (category detail 0) and every
 // order under way. Each order's resource is checked (readable, a vtable and the two virtual slots in the image, the
 // first delivery point's vtable when the class is known) before the game's function is asked; `call` is that function.
@@ -126,6 +131,14 @@ struct FinishCalls {
 struct FinishResult { bool done=false; std::string reason; std::vector<std::string> steps; };
 // The first bytes of the four functions used are this build's (false: nothing is called).
 bool finishSitesOk(const discovery::Sampler&);
+bool finishGraphOk(const discovery::Sampler&);          // the graph event's functions exist (not on the Xbox app's build)
+const mod::codepins::Table& finishSites(bool graph);     // the tables (tests)
+// The first argument of the record lookup: the records table (+0xa8 of the mission system) on the pinned build, the mission
+// system itself on the Xbox build (its function adds the table's offset itself).
+uint64_t recordArgument(const discovery::Sampler&,uint64_t table);
+// The game's start, success and fail requests, as checked for this build (every build, not only Windows).
+const mod::codepins::Table& requestSites();
+std::string requestSitesWhy(const discovery::Sampler&);
 FinishResult finishOrder(const discovery::Sampler&,mod::ImageBase base,const FinishAsk&,const FinishCalls&);
 FinishCalls nativeFinish(discovery::Sampler&);   // throws when the bytes differ or off Windows
 // The order table and the unit table, read at most once per FreshMs for every consumer (the story cases, group orders,

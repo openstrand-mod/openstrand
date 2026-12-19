@@ -4,6 +4,7 @@
 // The game's creator is the cargo creator with the creation record the mission system fills (game_offsets.md, "Order
 // cargo"), so the made unit is the order's cargo: the order's id, the unit, and a place in the manager's list of order
 // cargo that the mission code walks. The game refuses a second record with the handle of a unit that still exists.
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -25,6 +26,11 @@ struct Case { Tag tag; uint32_t name=0; uint64_t id=0; std::array<double,3> posi
 // the mission system fills it for an order's cargo (0x33a3a50). Game thread. False when the game refused (the unit's
 // handle is in use, or the manager is absent).
 std::function<bool(const Case&)> nativeCreate(discovery::Sampler&);
+// The functions the creator is called with, checked for this build (every build, not only Windows): "" or why not. The entry
+// itself is read separately (creatorEntryOk: the veto's patch may stand there).
+std::string sitesWhy(const discovery::Sampler&);
+const codepins::Table& sites();
+const std::array<uint8_t,16>& creatorOriginal(const discovery::Sampler&);
 // The creator's first 16 bytes as the game has them.
 constexpr std::array<uint8_t,16> CreatorBytes{{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x48,0x81,0xec,0x58,0x01,0x00,0x00,0x48,0x8b,0x05}};
 // Whether the creator's entry as read can be called: the game's own bytes, or the world-cargo creation veto's entry patch
@@ -32,15 +38,17 @@ constexpr std::array<uint8_t,16> CreatorBytes{{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x4
 // the game's bytes 13..15. The veto is installed before the world loads, so without this the order cargo creator was refused
 // for the whole session and no other game's dropped case could be made here. A call then goes through the veto (which passes
 // an order's cargo: no map GUID) to the game's creator, as the game's own calls do.
-inline bool creatorEntryOk(const std::array<uint8_t,16>& got,uint64_t hook){
-    if(got==CreatorBytes)return true;
+// The Xbox app's build (docs/design/xbox.md) has the creator at 0x2d389f0 with other first bytes.
+constexpr std::array<uint8_t,16> CreatorBytesXbox{{0x48,0x89,0x5c,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x81,0xec,0x50,0x01,0x00,0x00}};
+inline bool creatorEntryOk(const std::array<uint8_t,16>& got,uint64_t hook,const std::array<uint8_t,16>& original=CreatorBytes){
+    if(got==original)return true;
 #ifndef MUTANT_ORDERLOAD_HOOK_REFUSED
     if(!hook||got[0]!=0x48||got[1]!=0xb8||got[10]!=0xff||got[11]!=0xe0||got[12]!=0x90)return false;
     uint64_t to=0;for(int i=0;i<8;++i)to|=uint64_t(got[2+i])<<(8*i);
 #ifndef MUTANT_ORDERLOAD_HOOK_ANY
     if(to!=hook)return false;
 #endif
-    for(int i=13;i<16;++i)if(got[i]!=CreatorBytes[i])return false;
+    for(int i=13;i<16;++i)if(got[i]!=original[i])return false;
     return true;
 #else
     return false;

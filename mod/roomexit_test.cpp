@@ -5,6 +5,7 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include "fakexbox.h"
 #include "../common/test_support.h"
 using namespace mod::roomexit;
 namespace {
@@ -257,6 +258,34 @@ int main(){
         CHECK(out.find("ROOMEXIT state room record: id (P+0xfeb0) 0x4d, lookup array, object 0x1310000 (id 0x4d), flags (+0xa8) 0x2, wake bit 1, private-room mode (GF+0x10[1]) 0x700000, active 0x1")!=std::string::npos);}
     {World w;w.bytes.clear();auto s=w.sampler();std::string out;state(s,Base,w.c.ui,[&](const std::string& row){out+=row;});
         CHECK(out.find("?")!=std::string::npos&&out.find("none recorded")!=std::string::npos&&out.find("state unreadable")!=std::string::npos);}
+    // Xbox build: prepare, dispatch and clear-Stay are inlined there, so the helpers and the inline bytes are pinned where they are.
+    {
+        namespace fx=mod::fakexbox;
+        const std::vector<int16_t> ready{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1};
+        const std::vector<int16_t> queued{0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40};
+        const std::vector<int16_t> clearer{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20};
+        const std::vector<int16_t> handler{0x48,0x83,0xec,0x38,0x48,0x8b,0x81,0x80,0,0,0,0x4c,0x8b,0xda};
+        const std::vector<int16_t> replay{0x48,0x81,0xf9,0xa0,0x50,0,0,0x77,0x47,0x0f,0x84,0x82,0,0,0};
+        const std::vector<int16_t> inlined{0x80,0x78,0x4f,0x00,0x74,0x04,0xc6,0x40,0x4f,0x00,0xc6,0x40,0x4e,0x01};
+        auto lay=[&](fx::Image& im){
+            im.bytes(0x398e540,ready);im.bytes(0x398e460,queued);im.bytes(0x2f1a570,clearer);im.bytes(0x39df820,handler);
+            im.bytes(0x3965e40,replay);im.bytes(0x39d3434,inlined);};
+        auto sites=[]{return std::vector<fx::Site>{{0x2dd0040,0x2f1a570,0x20},{0x33c4ac0,0x398e540,0x20},{0x33c4bc0,0x398e460,0x20},
+            {RoomHandler,0x39df820,0x20},{0x33cb020,0x3965e40,0x20}};};
+        {fx::Image im(sites());lay(im);CHECK(nativeSignaturesOk(im.sampler,im.sampler.base));}
+        {fx::Image im(sites());lay(im);im.mem[0x39d3434]=0xcc;CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}   // the prepare inline
+        {fx::Image im(sites());lay(im);im.mem[0x398e460+2]^=1;CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}
+        {fx::Image im(sites());lay(im);im.mem[0x398e540+2]^=1;CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}
+        {fx::Image im(sites());lay(im);im.mem[0x2f1a570+2]^=1;CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}
+        {fx::Image im(sites());lay(im);im.mem[0x39df820+2]^=1;CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}
+        {fx::Image im(sites());lay(im);im.mem[0x3965e40+2]^=1;CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}
+        // The pinned build's own function bytes are not what that build holds.
+        {fx::Image im(sites());lay(im);im.bytes(0x39df820,{0x48,0x83,0xec,0x48,0x48,0x8b,0x81,0x80,0,0,0,0x48,0x85,0xc0});CHECK(!nativeSignaturesOk(im.sampler,im.sampler.base));}
+        // The inlined prepare's writes and the dispatch helper chosen by the event's delivery byte.
+        uint8_t flow[0x60]{};flow[0x4f]=1;xboxPrepare(flow,true);CHECK(flow[0x4e]==1&&flow[0x4f]==0);
+        bool threw=false;try{xboxPrepare(flow,false);}catch(const std::runtime_error&){threw=true;}CHECK(threw);
+        Event e;e.delivery=0;CHECK(!xboxEventQueued(&e));e.delivery=1;CHECK(!xboxEventQueued(&e));e.delivery=2;CHECK(xboxEventQueued(&e));
+    }
     if(failures)return 1;
     std::puts("roomexit: native event layout, preparation/dispatch/ack ordering, refusal gates, destination, facility, landing, state, world restore gate and room load gate passed");
 }

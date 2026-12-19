@@ -23,6 +23,10 @@ namespace mod::roomexit {
 constexpr uint64_t FlowSlot=0x7c0d6c0, MissionSlot=game::DSMissionSystem::Slot, PlayerSlot=game::DSPlayerSystem::Slot;
 constexpr uint64_t RoomVtable=0x3ed5140, RoomHandler=0x340d6b0;
 constexpr uint64_t Prepare=0x341baf0, Dispatch=0x33bac50, ClearStay=0x33bbe50;
+// The Xbox build inlines those three: the helpers dispatch calls (ready and queued event) and the flag clearer clear-Stay calls
+// (pinned-build RVAs), the receiver's lock, and the prepare's inline (an offset of that build's own image).
+constexpr uint64_t ReadyHelper=0x33c4ac0, QueuedHelper=0x33c4bc0, FlagClearer=0x2dd0040, ReplayClassifier=0x33cb020, DispatchLock=0x10a0;
+constexpr uint64_t XboxPrepareInline=0x39d3434;
 // The native dispatcher copies 0x1c bytes, including the final reserved u16.
 struct Event {
     uint32_t kind=0x52015c68, action=0x303767f9;
@@ -31,6 +35,10 @@ struct Event {
     uint16_t reserved=0;
 };
 static_assert(sizeof(Event)==0x1c && offsetof(Event,delivery)==0x18 && offsetof(Event,source)==0x19);
+// Xbox build: the inlined prepare (hold true only) and the event class its dispatch helper is chosen by.
+bool nativeSignaturesOk(const discovery::Sampler& s,mod::ImageBase base);
+void xboxPrepare(uint8_t* flow,bool hold);
+bool xboxEventQueued(const Event* e);
 using Vec3=std::array<double,3>;
 // The sanity box of a destination (game axes, z up): the playable map is within it.
 constexpr double MaxHorizontal=16000,MinHeight=-500,MaxHeight=3000;

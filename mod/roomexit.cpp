@@ -8,6 +8,14 @@
 #include <iomanip>
 #include <vector>
 #include <sstream>
+#ifdef _WIN32
+// windows.h defines `near`, which this file uses as a name: declare the three lock calls the Xbox dispatch makes.
+extern "C" {
+__declspec(dllimport) int __stdcall TryEnterCriticalSection(void*);
+__declspec(dllimport) void __stdcall EnterCriticalSection(void*);
+__declspec(dllimport) void __stdcall LeaveCriticalSection(void*);
+}
+#endif
 #include <stdexcept>
 namespace mod::roomexit {
 namespace {
@@ -42,8 +50,36 @@ std::string common(const Context& c){
 #endif
     return {};
 }
+// Xbox build: the prepare, dispatch and clear-Stay functions are inlined into their callers there, so their own bytes do not
+// exist; the code the mod reproduces is pinned at its real places instead (the helpers dispatch calls, the flag clearer
+// clear-Stay calls, and the prepare inline).
+const std::vector<mod::codepins::Pin>& xboxHelpers(){
+    static const std::vector<mod::codepins::Pin> v={
+        {"room exit dispatch ready",ReadyHelper,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1}}}},
+        {"room exit dispatch queued",QueuedHelper,{},{{"xbox",{0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40}}}},
+        {"room exit flag clearer",FlagClearer,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20}}}}};
+    return v;
+}
+const std::vector<mod::codepins::OnlyPin>& xboxPrepareInline(){
+    static const std::vector<mod::codepins::OnlyPin> v={{"room exit prepare inline",{"xbox",XboxPrepareInline},
+        {0x80,0x78,0x4f,0x00,0x74,0x04,0xc6,0x40,0x4f,0x00,0xc6,0x40,0x4e,0x01}}};
+    return v;
+}
 bool signatures(const discovery::Sampler& s,mod::ImageBase base){
     (void)base;   // the sampler's own image (codepins.h): on a mapped build a moved rip displacement is the same code
+#ifndef MUTANT_ROOMEXIT_XBOX_AS_PINNED
+    const bool xbox=mod::codepins::buildName(s)=="xbox";
+#else
+    const bool xbox=false;
+#endif
+    if(xbox){
+        for(const auto& p:xboxHelpers())if(!mod::codepins::compare(s,p).empty())return false;
+        for(const auto& p:xboxPrepareInline())if(!mod::codepins::compare(s,p).empty())return false;
+        static const uint8_t handler[]={0x48,0x83,0xec,0x38,0x48,0x8b,0x81,0x80,0,0,0,0x4c,0x8b,0xda};
+        static const uint8_t replay[]={0x48,0x81,0xf9,0xa0,0x50,0,0,0x77,0x47,0x0f,0x84,0x82,0,0,0};
+        return codepins::differs(s,"room exit",RoomHandler,handler,sizeof handler).empty()&&
+               codepins::differs(s,"room exit",ReplayClassifier,replay,sizeof replay).empty();
+    }
     // Prepare's entire function; dispatch and receiver's entry; clear-Stay entry; native replay-id classifier.
     struct Sig {uint64_t at;std::initializer_list<uint8_t> bytes;};
     for(const auto& x:{Sig{Prepare,{0x80,0x79,0x4f,0,0x74,8,0x84,0xd2,0x74,4,0xc6,0x41,0x4f,0,0x88,0x51,0x4e,0x84,0xd2,0x75,4,0xc6,0x41,0x4f,1,0xc3}},
@@ -56,6 +92,7 @@ bool signatures(const discovery::Sampler& s,mod::ImageBase base){
     return true;
 }
 }
+bool nativeSignaturesOk(const discovery::Sampler& s,mod::ImageBase base){return signatures(s,base);}
 bool inBounds(const Vec3& p){
     for(double v:p)if(!std::isfinite(v))return false;
 #ifdef MUTANT_ROOMEXIT_BOUNDS
@@ -463,12 +500,43 @@ void state(const discovery::Sampler& s,mod::ImageBase base,const ui::State& u,co
         +", +0xa0 "+value(streaming?streaming+0xa0:0,4)+"; scene tree root "+hex(root)+" state (+0x2e8) "+value(root?root+TreeState:0,1)+", children "+value(root?root+TreeChildren:0,4)
         +"; the landing would "+(!l.readable?"wait: state unreadable":l.room?"wait: room mode still on":l.busy?"wait: player busy bit":!l.loaded?"wait: scene tree not loaded":"fire")+"\n");
 }
+// The inlined prepare: with the release latch set it clears it when the hold is raised, stores the hold, and sets the release
+// latch when the hold is dropped (the pinned function's body, and the inline bytes at their own place).
+void xboxPrepare(uint8_t* flow,bool hold){
+#ifndef MUTANT_ROOMEXIT_XBOX_PREPARE
+    if(!hold)throw std::runtime_error("roomexit drops the hold only inside the game's own code on this build");
+#endif
+    if(flow[0x4f]&&hold)flow[0x4f]=0;
+    flow[0x4e]=hold?1:0;
+    if(!hold)flow[0x4f]=1;
+}
+bool xboxEventQueued(const Event* e){
+#ifndef MUTANT_ROOMEXIT_XBOX_QUEUE
+    return e->delivery>1;
+#else
+    return e->delivery>0;
+#endif
+}
 Api native(mod::ImageBase base){
     Api a;
 #ifdef _WIN32
+    if((base.map()&&base.map()->name&&std::string(base.map()->name)=="xbox")){
+        // Prepare, Dispatch and ClearStay are inlined there: the same writes and the helpers they call, made here (xboxHelpers).
+        a.prepare=[](uint64_t g,bool v){xboxPrepare(reinterpret_cast<uint8_t*>(g),v);};
+        a.dispatch=[base](uint64_t r,const Event& e,bool v){
+            if(!v)return;
+            void* lock=reinterpret_cast<void*>(r+DispatchLock);
+            if(!TryEnterCriticalSection(lock))EnterCriticalSection(lock);
+            reinterpret_cast<void(*)(uint64_t,const Event*)>(base+(xboxEventQueued(&e)?QueuedHelper:ReadyHelper))(r,&e);
+            LeaveCriticalSection(lock);};
+        a.clearStay=[base](uint64_t,bool v){
+            if(v)throw std::runtime_error("roomexit sets Stay only inside the game's own code on this build");
+            reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+FlagClearer)(*reinterpret_cast<uint64_t*>(base+game::DSGameState::Slot),0x8000000000ULL);};
+    }else{
     a.prepare=[base](uint64_t g,bool v){reinterpret_cast<void(*)(uint64_t,bool)>(base+Prepare)(g,v);};
     a.dispatch=[base](uint64_t r,const Event& e,bool v){reinterpret_cast<void(*)(uint64_t,const Event*,bool)>(base+Dispatch)(r,&e,v);};
     a.clearStay=[base](uint64_t r,bool v){reinterpret_cast<void(*)(uint64_t,bool)>(base+ClearStay)(r,v);};
+    }
     a.poke=[](uint64_t at,const void* data,size_t n){std::memcpy(reinterpret_cast<void*>(at),data,n);};
     a.replayId=[base](uint64_t id){return reinterpret_cast<bool(*)(uint64_t)>(base+0x33cb020)(id);};
 #else

@@ -22,8 +22,8 @@ WINTESTFLAGS = $(filter-out -DMOD_IMAGE_STRICT,$(WINFLAGS))
 # spawners.cpp in parts (spawners_internal.h): the player part, and the lab-only verbs (spawners_lab.cpp) only in lab builds.
 SPAWNERS_PLAYER = spawners.cpp spawners_mule.cpp spawners_human.cpp spawners_higgs.cpp spawners_native.cpp
 SPAWNERS_PARTS = $(SPAWNERS_PLAYER) spawners_lab.cpp
-SRC = achievements.cpp eos_achievements.cpp xbl_achievements.cpp mod_runtime_achievements.cpp catchercopy.cpp enemyattack.cpp bossmirror.cpp bossmirror_hook.cpp bossmirror_glue.cpp damageapply.cpp enemyhit_apply.cpp casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp spotcheck.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp patrolpath.cpp enemy_poses.cpp enemypuppet.cpp enemypuppet_glue.cpp signals.cpp ui.cpp orderload.cpp carts.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_perceive.cpp perceive.cpp perceive_stim.cpp perceive_hook.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp $(SPAWNERS_PLAYER) actor_layout.cpp skeleton.cpp
-HEADERS = ../common/crash_rules.h achievements.h eos_achievements.h xbl_achievements.h authority_camp.h enemypuppet.h enemypuppet_glue.h enemypuppet_rules.h enemypuppet_layout.h enemyrelay_rules.h enemyhit_apply.h catchercopy.h bossmirror.h bossmirror_rules.h bossmirror_hook.h bossmirror_glue.h damageapply.h boss_layout.h census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h spotcheck.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h build/identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h runtime_headers.h tickstages.h featurestate.h featureoff.h runtime_engage.h runtime_hits.h runtime_enemyanim.h runtime_storystate.h runtime_worldbts.h runtime_worldmules.h runtime_trapsteer.h runtime_spawners.h runtime_spawnreg.h runtime_arena.h runtime_cases.h runtime_others.h actor_layout.h spawners_internal.h labverbs.h othervehicles.h delivery.h shelfmove.h skeleton.h
+SRC = achievements.cpp eos_achievements.cpp xbl_achievements.cpp mod_runtime_achievements.cpp catchercopy.cpp enemyattack.cpp bossmirror.cpp bossmirror_hook.cpp bossmirror_glue.cpp damageapply.cpp enemyhit_apply.cpp casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp spotcheck.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp patrolpath.cpp enemy_poses.cpp enemypuppet.cpp enemypuppet_glue.cpp signals.cpp ui.cpp orderload.cpp carts.cpp labpins.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_perceive.cpp perceive.cpp perceive_stim.cpp perceive_hook.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp $(SPAWNERS_PLAYER) actor_layout.cpp skeleton.cpp
+HEADERS = ../common/crash_rules.h achievements.h eos_achievements.h xbl_achievements.h authority_camp.h enemypuppet.h enemypuppet_glue.h enemypuppet_rules.h enemypuppet_layout.h enemyrelay_rules.h enemyhit_apply.h catchercopy.h bossmirror.h bossmirror_rules.h bossmirror_hook.h bossmirror_glue.h damageapply.h boss_layout.h census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h spotcheck.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h labpins.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h build/identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h runtime_headers.h tickstages.h featurestate.h featureoff.h runtime_engage.h runtime_hits.h runtime_enemyanim.h runtime_storystate.h runtime_worldbts.h runtime_worldmules.h runtime_trapsteer.h runtime_spawners.h runtime_spawnreg.h runtime_arena.h runtime_cases.h runtime_others.h actor_layout.h spawners_internal.h labverbs.h othervehicles.h delivery.h shelfmove.h skeleton.h
 SRC += cargo_snapshot.cpp
 SRC += shotrules.cpp shotaim.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
 HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
@@ -105,12 +105,13 @@ mulecargo-test: build/mulecargo-test
 .PHONY: mulecargo-test
 test: mulecargo-test
 # The order cargo creator's entry check (orderload.h): the game's bytes or the world-cargo veto's own entry patch.
-ORDERLOAD_MUTANTS = ORDERLOAD_HOOK_REFUSED ORDERLOAD_HOOK_ANY
-build/orderload-test: orderload_test.cpp orderload.h | build
-	$(CXX) $(FLAGS) orderload_test.cpp -o $@
+ORDERLOAD_MUTANTS = ORDERLOAD_HOOK_REFUSED ORDERLOAD_HOOK_ANY ORDERLOAD_XBOX_BYTES
+ORDERLOAD_SRC = orderload_test.cpp orderload.cpp discovery.cpp ../core/core.cpp
+build/orderload-test: $(ORDERLOAD_SRC) orderload.h worldcargo.h fakexbox.h | build
+	$(CXX) $(FLAGS) $(ORDERLOAD_SRC) -o $@
 orderload-test: build/orderload-test
 	./build/orderload-test
-	python3 -B mutants.py --sources "orderload_test.cpp" --prefix build/mutant-orderload- $(ORDERLOAD_MUTANTS) && echo KILLED $(words $(ORDERLOAD_MUTANTS)) order cargo entry mutants
+	python3 -B mutants.py --sources "$(ORDERLOAD_SRC)" --prefix build/mutant-orderload- $(ORDERLOAD_MUTANTS) && echo KILLED $(words $(ORDERLOAD_MUTANTS)) order cargo entry mutants
 .PHONY: orderload-test
 test: orderload-test
 SRC += modstatus.cpp
@@ -1089,8 +1090,8 @@ worldpost-test: build/worldpost-test
 .PHONY: worldpost-test
 test: worldpost-test
 WORLDCARGO_SRC = worldcargo_test.cpp worldcargo.cpp discovery.cpp
-WORLDCARGO_MUTANTS = WORLDCARGO_VETO_OFF WORLDCARGO_CACHE_SCOPE WORLDCARGO_BYTES WORLDCARGO_GENERATOR_KEY WORLDCARGO_TAG
-build/worldcargo-test: $(WORLDCARGO_SRC) worldcargo.h discovery.h | build
+WORLDCARGO_MUTANTS = WORLDCARGO_VETO_OFF WORLDCARGO_CACHE_SCOPE WORLDCARGO_BYTES WORLDCARGO_GENERATOR_KEY WORLDCARGO_TAG WORLDCARGO_STOLEN_PINNED WORLDCARGO_CARRIER_PINNED
+build/worldcargo-test: $(WORLDCARGO_SRC) worldcargo.h discovery.h fakexbox.h codepins.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_SRC) -o $@
 worldcargo-test: build/worldcargo-test
 	./build/worldcargo-test
@@ -1253,13 +1254,14 @@ build/strand-notices-test: strand_notices_test.cpp strand_notices.cpp strand_not
 	$(CXX) $(FLAGS) strand_notices_test.cpp strand_notices.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 build/controls-test: controls_test.cpp controls.cpp controls.h discovery.cpp | build
 	$(CXX) $(FLAGS) controls_test.cpp controls.cpp discovery.cpp -o $@
-build/voidout-test: voidout_test.cpp voidout.cpp voidout.h discovery.cpp | build
+build/voidout-test: voidout_test.cpp voidout.cpp voidout.h discovery.cpp fakexbox.h codepins.h buildsel.h | build
 	$(CXX) $(FLAGS) voidout_test.cpp voidout.cpp discovery.cpp -o $@
 
 robustness-test: build/double-test build/voidout-test
 	./build/double-test
 	./build/voidout-test
 	python3 -B test_game_thread_mutants.py double voidout
+	python3 -B mutants.py --sources "voidout_test.cpp voidout.cpp discovery.cpp" --prefix build/mutant-voidout-xbox- VOIDOUT_GROW_PINNED VOIDOUT_GROW_COUNT && echo KILLED the voidout grow mutants
 .PHONY: robustness-test
 
 RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp passenger.cpp collide.cpp discovery.cpp
@@ -1515,9 +1517,29 @@ spawners-test: build/spawners-test
 	python3 -B mutants.py --sources "$(SPAWNERS_SRC)" --prefix build/mutant-spawners- $(SPAWNERS_MUTANTS) && echo KILLED $(words $(SPAWNERS_MUTANTS)) spawner mutants
 test: spawners-test
 
+# The replay hooks' sites per build (replayhooks.h).
+REPLAYHOOKS_SRC = replayhooks_test.cpp replayhooks.cpp orders.cpp discovery.cpp
+REPLAYHOOKS_MUTANTS = REPLAYHOOKS_XBOX_AS_PINNED REPLAYHOOKS_XBOX_TARGET REPLAYHOOKS_PAD REPLAYHOOKS_XBOX_EXIT
+build/replayhooks-test: $(REPLAYHOOKS_SRC) replayhooks.h discovery.h fakexbox.h codepins.h | build
+	$(CXX) $(FLAGS) $(REPLAYHOOKS_SRC) -o $@
+.PHONY: replayhooks-test
+replayhooks-test: build/replayhooks-test
+	./build/replayhooks-test
+	python3 -B mutants.py --sources "$(REPLAYHOOKS_SRC)" --prefix build/mutant-replayhooks- $(REPLAYHOOKS_MUTANTS) && echo KILLED $(words $(REPLAYHOOKS_MUTANTS)) replay hook mutants
+test: replayhooks-test
+# The lab natives' heads per build (labpins.h).
+LABPINS_SRC = labpins_test.cpp labpins.cpp discovery.cpp
+LABPINS_MUTANTS = LABPINS_PINNED
+build/labpins-test: $(LABPINS_SRC) labpins.h discovery.h fakexbox.h codepins.h | build
+	$(CXX) $(FLAGS) $(LABPINS_SRC) -o $@
+.PHONY: labpins-test
+labpins-test: build/labpins-test
+	./build/labpins-test
+	python3 -B mutants.py --sources "$(LABPINS_SRC)" --prefix build/mutant-labpins- $(LABPINS_MUTANTS) && echo KILLED $(words $(LABPINS_MUTANTS)) lab natives mutants
+test: labpins-test
 # Native room exit event, with one mutant for each gate and transaction protection.
 ROOMEXIT_SRC = roomexit_test.cpp roomexit.cpp discovery.cpp
-ROOMEXIT_MUTANTS = ROOMEXIT_READ ROOMEXIT_LAB ROOMEXIT_THREAD ROOMEXIT_REPLAY ROOMEXIT_UI ROOMEXIT_RIDING ROOMEXIT_ROOM ROOMEXIT_ARENA ROOMEXIT_SIGNATURE ROOMEXIT_RECEIVER ROOMEXIT_IDLE ROOMEXIT_QUEUED ROOMEXIT_CONTROL ROOMEXIT_ORDER ROOMEXIT_PREPARED ROOMEXIT_LAYOUT ROOMEXIT_ACK ROOMEXIT_STAY ROOMEXIT_RESTORE_WORLD ROOMEXIT_DESTINATION ROOMEXIT_BOUNDS ROOMEXIT_FACILITY ROOMEXIT_RECORD_HASH ROOMEXIT_RECORD_UNKNOWN_HASH ROOMEXIT_RECORD_UNKNOWN_ID ROOMEXIT_RECORD_WAKE ROOMEXIT_LAND_ROOM ROOMEXIT_LAND_BUSY ROOMEXIT_LAND_LOADED ROOMEXIT_LAND_UI ROOMEXIT_LAND_ONCE ROOMEXIT_LAND_EXPIRE ROOMEXIT_LAND_LIFT ROOMEXIT_LOAD_ROOM ROOMEXIT_LOAD_ARENA ROOMEXIT_LOAD_SAVING ROOMEXIT_LOAD_SLOT
+ROOMEXIT_MUTANTS = ROOMEXIT_XBOX_AS_PINNED ROOMEXIT_XBOX_QUEUE ROOMEXIT_XBOX_PREPARE ROOMEXIT_READ ROOMEXIT_LAB ROOMEXIT_THREAD ROOMEXIT_REPLAY ROOMEXIT_UI ROOMEXIT_RIDING ROOMEXIT_ROOM ROOMEXIT_ARENA ROOMEXIT_SIGNATURE ROOMEXIT_RECEIVER ROOMEXIT_IDLE ROOMEXIT_QUEUED ROOMEXIT_CONTROL ROOMEXIT_ORDER ROOMEXIT_PREPARED ROOMEXIT_LAYOUT ROOMEXIT_ACK ROOMEXIT_STAY ROOMEXIT_RESTORE_WORLD ROOMEXIT_DESTINATION ROOMEXIT_BOUNDS ROOMEXIT_FACILITY ROOMEXIT_RECORD_HASH ROOMEXIT_RECORD_UNKNOWN_HASH ROOMEXIT_RECORD_UNKNOWN_ID ROOMEXIT_RECORD_WAKE ROOMEXIT_LAND_ROOM ROOMEXIT_LAND_BUSY ROOMEXIT_LAND_LOADED ROOMEXIT_LAND_UI ROOMEXIT_LAND_ONCE ROOMEXIT_LAND_EXPIRE ROOMEXIT_LAND_LIFT ROOMEXIT_LOAD_ROOM ROOMEXIT_LOAD_ARENA ROOMEXIT_LOAD_SAVING ROOMEXIT_LOAD_SLOT
 build/roomexit-test: $(ROOMEXIT_SRC) roomexit.h ui.h discovery.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(ROOMEXIT_SRC) -o $@
 .PHONY: roomexit-test
@@ -1757,6 +1779,14 @@ build/coop-swarm.exe: $(SWARM) | build
 	$(MINGW) $(WINFLAGS) $(SWARM_SRC) -o $@ -lws2_32 -lbcrypt -lwinmm
 build/story-test: story_test.cpp story.cpp story.h ../launcher/saves.cpp ../launcher/saves.h ../launcher/saves_vectors.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) story_test.cpp story.cpp ../launcher/saves.cpp discovery.cpp ../core/core.cpp -o $@
+# The native save and load requests' functions per build (the Xbox app's bytes, the inlined thunk and request).
+STORY_SRC = story_test.cpp story.cpp ../launcher/saves.cpp discovery.cpp ../core/core.cpp
+STORY_MUTANTS = STORY_XBOX_AS_PINNED STORY_PINNED_ONLY_EVERYWHERE
+.PHONY: story-test
+story-test: build/story-test
+	./build/story-test
+	python3 -B mutants.py --sources "$(STORY_SRC)" --prefix build/mutant-story- $(STORY_MUTANTS) && echo KILLED $(words $(STORY_MUTANTS)) story mutants
+test: story-test
 # Route challenges (route.h, docs/reference/features/route-challenges.md): the core, the string's fuzzed parser, the
 # track, and a mutant for every check.
 ROUTE_MUTANTS = ROUTE_CASES ROUTE_CORNER ROUTE_CRC ROUTE_DUPLICATE ROUTE_FLAT ROUTE_FOOT ROUTE_GRACE ROUTE_GRACE_RESET ROUTE_JUMP ROUTE_NAME ROUTE_PADDING ROUTE_POINTS ROUTE_PROGRESS ROUTE_RANGE ROUTE_REACH ROUTE_READY ROUTE_RECORD_STEP ROUTE_SIMPLIFY ROUTE_SPEED ROUTE_START_CASES ROUTE_TELEPORT_FLAG ROUTE_TIME ROUTE_TRACK_CLAIM ROUTE_TRACK_ROUTE ROUTE_TRAILING ROUTE_VARINT ROUTE_VEHICLE ROUTE_WINDOW ROUTE_ZONES ROUTE_HOLD ROUTE_TOGETHER_CLAIM ROUTE_TRACK_MARK ROUTE_TRACK_FLAGS ROUTE_RESULT_MARK
@@ -1886,9 +1916,9 @@ game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/ca
 	./build/roads-test
 	python3 -B mutants.py --sources "roads_test.cpp roads.cpp discovery.cpp" --prefix build/mutant-roads- ROAD_QUEUE_ANY_OBJECT ROAD_QUEUE_NO_COUNT ROAD_LEDGER_EMPTY ROAD_ROOM_FLOOR ROAD_HELD_OTHERS && echo KILLED 5 road mutants
 	./build/carts-test
-	for m in CARTS_SCAN_ALWAYS CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
+	for m in CARTS_SCAN_ALWAYS CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES CARTS_SEND_PINNED; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
 	./build/orders-test
-	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK && echo KILLED 11 finish mutants
+	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK ORDER_XBOX_AS_PINNED ORDER_GOAL_FALLBACK ORDER_RECORD_ARGUMENT BUILDSEL_RECORDS_TABLE ORDER_FINISH_GRAPH_XBOX ORDER_GOAL_BYTES && echo KILLED 17 finish and Xbox mutants
 	./build/delivery-test
 	python3 -B mutants.py --sources "$(DELIVERY_SRC)" --prefix build/mutant-delivery- $(DELIVERY_MUTANTS) && echo KILLED $(words $(DELIVERY_MUTANTS)) terminal delivery mutants
 	./build/shelfmove-test
@@ -2864,8 +2894,8 @@ test: arenakinds-test
 
 # The weapon slot overflow pool (weaponslots.h): the pool, the byte checks, the thunk; one mutant per protection.
 WEAPONSLOTS_SRC = weaponslots_test.cpp weaponslots.cpp discovery.cpp
-WEAPONSLOTS_MUTANTS = WEAPONSLOTS_BYTES WEAPONSLOTS_THUNK WEAPONSLOTS_FREEID WEAPONSLOTS_INLINE WEAPONSLOTS_RELEASE
-build/weaponslots-test: $(WEAPONSLOTS_SRC) weaponslots.h discovery.h | build
+WEAPONSLOTS_MUTANTS = WEAPONSLOTS_BYTES WEAPONSLOTS_THUNK WEAPONSLOTS_FREEID WEAPONSLOTS_INLINE WEAPONSLOTS_RELEASE WEAPONSLOTS_XBOX_AS_PINNED
+build/weaponslots-test: $(WEAPONSLOTS_SRC) weaponslots.h discovery.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(WEAPONSLOTS_SRC) -o $@
 weaponslots-test: build/weaponslots-test
 	./build/weaponslots-test

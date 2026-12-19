@@ -1,5 +1,6 @@
 #include "codepins.h"
 #include "image.h"
+#include "buildsel.h"
 #include "orders.h"
 #include "ordergate.h"
 #include <algorithm>
@@ -12,6 +13,13 @@
 #include <windows.h>
 #endif
 namespace mod::orders {
+namespace {
+// "" when every pin of the table has its bytes (this build's own where it names them): the rule of differs().
+std::string tableWhy(const discovery::Sampler& s,const mod::codepins::Table& pins){
+    for(const auto& p:pins)if(auto why=mod::codepins::compare(s,p);!why.empty())return why;
+    return {};
+}
+}
 std::vector<Order> readOrders(const discovery::Sampler& s,mod::ImageBase base,std::map<uint64_t,uint8_t>& details){return readOrders(s,readTable(s,base),details);}
 std::vector<Order> readOrders(const discovery::Sampler& s,const Table& t,std::map<uint64_t,uint8_t>& details){
     std::vector<Order> out;if(!t.ok)return out;
@@ -76,15 +84,22 @@ std::vector<StoryMove> StoryWatch::observe(const std::vector<Order>& orders){
     seen_.swap(next);primed_=true;
     return out;
 }
+// The game's start, success and fail requests, each checked by its first bytes. The Xbox app's build (docs/design/xbox.md) has
+// all three, compiled with other registers and prologues: start 0x33b80a0 is 0x3953e10 (same arguments: system, id, two flag
+// bytes, the second in r9b), success 0x33b82d0 is 0x3954540 (the same bytes), fail 0x33b75e0 is 0x3954770.
+namespace {
+const mod::codepins::Table RequestSites={
+    {"order request start",0x33b80a0,{0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45},{{"xbox",{0x40,0x53,0x55,0x41,0x56,0x48,0x83,0xec,0x30,0x45,0x33,0xc0,0x45,0x0f,0xb6,0xf1}}}},
+    {"order request success",0x33b82d0,{0x40,0x53,0x55,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x40,0x45,0x0f,0xb6},{{"xbox",{0x40,0x53,0x55,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x40,0x45,0x0f,0xb6,0xf0}}}},
+    {"order request fail",0x33b75e0,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0xf1,0x48,0x85,0xd2},{{"xbox",{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0xf1,0x48,0x85,0xd2}}}}};
+}
+const mod::codepins::Table& requestSites(){return RequestSites;}
+std::string requestSitesWhy(const discovery::Sampler& s){return tableWhy(s,RequestSites);}
 std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native order API requires Windows");
 #else
-    struct Site{uint64_t rva;uint8_t bytes[16];};
-    const Site sites[]={{0x33b80a0,{0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45}},
-                        {0x33b82d0,{0x40,0x53,0x55,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x40,0x45,0x0f,0xb6}},
-                        {0x33b75e0,{0x48,0x89,0x5c,0x24,0x18,0x56,0x48,0x83,0xec,0x30,0x48,0x8b,0xf1,0x48,0x85,0xd2}}};
-    for(auto& site:sites){if(!mod::codepins::differs(s,"order request",site.rva,site.bytes,16).empty())throw std::runtime_error("order request function differs");}
+    if(!requestSitesWhy(s).empty())throw std::runtime_error("order request function differs");
     const mod::ImageBase base=s.base;auto* sp=&s;
     return [base,sp](uint64_t id,uint8_t what)->bool{
         uint64_t system=0;if(!sp->read(base+game::DSMissionSystem::Slot,&system,8)||!system||!id)return false;
@@ -100,11 +115,38 @@ std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
 
 // First bytes of 0x333d700 (build 13300582): mov [rsp+8],rbx; push rdi; sub rsp,0x20; mov rbx,rcx; mov rdi,rdx.
 static const uint8_t GoalBytes[16]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa};
+// The Xbox app's build has no such function: its one caller (0x39aa2e0, the pinned 0x33a2bb0) holds the same steps inline
+// (virtual +0xd0, else +0x1a8, then +0x80 of what it returns, three qwords copied), so the mod makes those calls itself
+// (goalByVirtuals) after checking the inline copy is the one read. Bytes of the inlined copy, at their own place.
+const std::vector<mod::codepins::OnlyPin>& xboxGoalInline(){
+    static const std::vector<mod::codepins::OnlyPin> v={{"order goal inline",{"xbox",0x39aae0d},
+        {0x48,0x8b,0x0e,0x48,0x85,0xc9,0x74,0x0e,0x48,0x8b,0x01,0xff,0x90,0xd0,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x11,0x48,0x8b,0x0e,0x48,0x8b,0x01,0xff,0x90,0xa8,0x01,0x00,0x00,0x48,0x85,0xc0,0x74,0x27,0x48,0x8b,0x10,0x48,0x8b,0xc8,0xff,0x92,0x80,0x00,0x00,0x00,0xc5,0xfb,0x10,0x48,0x10,0xc5,0xf8,0x10,0x00,0xc5,0xfb,0x11,0x8c,0x24,0xa0,0x00,0x00,0x00,0xc5,0xf8,0x11,0x84,0x24,0x90,0x00,0x00,0x00}}};
+    return v;
+}
+static bool xboxBuild(const discovery::Sampler& s){
+#ifndef MUTANT_ORDER_XBOX_AS_PINNED
+    return mod::codepins::buildName(s)=="xbox";
+#else
+    (void)s;return false;
+#endif
+}
 bool goalSiteOk(const discovery::Sampler& s){
 #ifdef MUTANT_ORDER_GOAL_BYTES
     (void)s;return true;
 #endif
+    if(xboxBuild(s)){for(const auto& p:xboxGoalInline())if(!mod::codepins::compare(s,p).empty())return false;return true;}
     return mod::codepins::differs(s,"order goal",0x333d700,GoalBytes,16).empty();
+}
+bool goalByVirtuals(const uint64_t* holder,double* out,const std::function<uint64_t(uint64_t,uint32_t)>& call,const std::function<bool(uint64_t,void*,size_t)>& read){
+    if(!holder||!*holder||!out)return false;
+    uint64_t point=call(*holder,0xd0);
+#ifndef MUTANT_ORDER_GOAL_FALLBACK
+    if(!point)point=call(*holder,0x1a8);
+#endif
+    if(!point)return false;
+    const uint64_t at=call(point,0x80);
+    double v[3];if(!at||!read(at,v,sizeof v))return false;
+    std::memcpy(out,v,sizeof v);return true;
 }
 namespace {
 // The resource class decides where its delivery points array is: virtual +0xd0 is one of three functions, each reading
@@ -185,36 +227,58 @@ GoalCall nativeGoal(discovery::Sampler& s){
 #else
     if(!goalSiteOk(s))throw std::runtime_error("goal position function differs");
     const mod::ImageBase base=s.base;
+    if(xboxBuild(s))return [](const uint64_t* holder,double* out)->bool{
+        return goalByVirtuals(holder,out,[](uint64_t object,uint32_t slot)->uint64_t{
+            const auto table=*reinterpret_cast<const uint64_t* const*>(object);
+            return reinterpret_cast<uint64_t(*)(uint64_t)>(table[slot/8])(object);},
+            [](uint64_t at,void* to,size_t n){std::memcpy(to,reinterpret_cast<const void*>(at),n);return true;});};
     return [base](const uint64_t* holder,double* out)->bool{
         return reinterpret_cast<uint8_t(*)(const uint64_t*,double*)>(base+0x333d700)(holder,out)!=0;};
 #endif
 }
 
 namespace {
-// First bytes (before any rip-relative operand) of the functions finishOrder calls, build 13300582.
-struct FinishSite { uint64_t rva; size_t n; uint8_t bytes[16]; };
-const FinishSite FinishSites[]={
-    {0x333b210,12,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b}},
-    {0x33a5400,12,{0x40,0x53,0x55,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b}},
-    {0x33a6ab0,12,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b}},
-    {0x33b7700,16,{0x40,0x53,0x57,0x48,0x83,0xec,0x28,0x48,0x8b,0xfa,0x48,0x8b,0xd9,0x48,0x8b,0x12}}};
+// First bytes (before any rip-relative operand) of the functions finishOrder calls, build 13300582, and the Xbox build's own.
+// The Xbox compile has the record lookup (0x333b210 is 0x28e96b0: it takes the mission system itself, not the records table at
+// +0xa8: its own add of 0x66710 is the pinned build's 0xa8+0x66668), the decision (0x39751a0) and the queue (0x3954370), but no
+// graph-event function of its own: its caller holds the trigger's steps inline, with a fixed terminal and no flag, so the
+// graph event (and its question) is not offered there and "finish N+1000000000" is the way.
+const mod::codepins::Table FinishSites={
+    {"order finish record",0x333b210,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b},{{"xbox",{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,-1,-1,-1,-1}}}},
+    {"order finish queue",0x33b7700,{0x40,0x53,0x57,0x48,0x83,0xec,0x28,0x48,0x8b,0xfa,0x48,0x8b,0xd9,0x48,0x8b,0x12},{{"xbox",{0x40,0x53,0x57,0x48,0x83,0xec,0x38,0x48,0x8b,0xfa,0x41,0xb0,0xff,0x48,0x8b,0x12}}}}};
+const mod::codepins::Table FinishGraphSites={
+    {"order finish graph event",0x33a5400,{0x40,0x53,0x55,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b}},
+    {"order finish graph question",0x33a6ab0,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b}}};
 std::string hex(uint64_t v){std::ostringstream o;o<<std::hex<<v;return o.str();}
+}
+const mod::codepins::Table& finishSites(bool graph){return graph?FinishGraphSites:FinishSites;}
+bool finishGraphOk(const discovery::Sampler& s){
+    return !xboxBuild(s)&&tableWhy(s,FinishGraphSites).empty();
+}
+uint64_t recordArgument(const discovery::Sampler& s,uint64_t table){
+#ifndef MUTANT_ORDER_RECORD_ARGUMENT
+    return mod::buildsel::missionRecordsThis(s.base,table);
+#else
+    (void)s;return table;
+#endif
 }
 bool finishSitesOk(const discovery::Sampler& s){
 #ifdef MUTANT_FINISH_SIGNATURE
     (void)s;return true;
 #endif
-    for(auto& site:FinishSites){if(!mod::codepins::differs(s,"order finish",site.rva,site.bytes,site.n).empty())return false;}
-    return true;
+    return tableWhy(s,FinishSites).empty()&&(xboxBuild(s)||tableWhy(s,FinishGraphSites).empty());
 }
 FinishResult finishOrder(const discovery::Sampler& s,mod::ImageBase base,const FinishAsk& ask,const FinishCalls& calls){
     FinishResult r;auto refuse=[&](const std::string& why){r.reason=why;r.steps.push_back("refused: "+why);return r;};
     const uint64_t id=ask.id;
     if(!id)return refuse("no order id");
     if(!finishSitesOk(s))return refuse("a function's first bytes differ from this build's");
+#ifndef MUTANT_ORDER_FINISH_GRAPH_XBOX
+    if(ask.graph&&!finishGraphOk(s))return refuse("this game build has no graph event function: use finish N+1000000000 (no graph event)");
+#endif
     uint64_t system=0,graphs=0;
     if(!s.read(base+game::DSMissionSystem::Slot,&system,8)||!system||!s.read(system+0x30,&graphs,8)||!graphs)return refuse("mission system or graph manager not readable");
-    uint64_t rec=calls.record(system+game::DSMissionSystem::Records,id);
+    uint64_t rec=calls.record(recordArgument(s,system+game::DSMissionSystem::Records),id);
     if(!rec)return refuse("no such order");
     uint64_t key=0,resource=0,instance=0;uint16_t state=0;
     if(!s.read(rec+0x38,&key,8)||key!=id)return refuse("the record does not carry that id");
@@ -283,8 +347,10 @@ FinishCalls nativeFinish(discovery::Sampler& s){
     if(!finishSitesOk(s))throw std::runtime_error("finish functions differ");
     const mod::ImageBase base=s.base;FinishCalls c;
     c.record=[base](uint64_t table,uint64_t id)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+0x333b210)(table,id,0xff);};
+    if(finishGraphOk(s))
     c.trigger=[base](uint64_t graphs,uint64_t record,uint32_t terminal,const void* actors){
         reinterpret_cast<void(*)(uint64_t,uint64_t,uint32_t,const void*,uint8_t)>(base+0x33a5400)(graphs,record,terminal,actors,0);};
+    if(finishGraphOk(s))
     c.decides=[base](uint64_t graphs,uint64_t record)->bool{return (reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(base+0x33a6ab0)(graphs,record)&0xff)!=0;};
     c.mark=[](uint64_t at,uint16_t mask)->bool{MEMORY_BASIC_INFORMATION info{};
         if(!at||at>=0x800000000000ULL||VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)!=sizeof info||info.State!=MEM_COMMIT||info.Protect!=PAGE_READWRITE

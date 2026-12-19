@@ -129,13 +129,27 @@ void Display::forget(){
 #endif
 }
 std::set<uint32_t> Display::ids() const {std::set<uint32_t> s;for(auto& c:carts_)if(c.cart)s.insert(c.cart);return s;}
+namespace {
+// Xbox build: the same function (entity rcx, message rdx, mode r8d: mode 0 posts the message to the entity's receiver; the
+// message's layout, vtable slot 0 and its position/rotation writes are those of the pinned build), other prologue.
+const codepins::Pin& sendPin(){
+    static const codepins::Pin p{"cart teleport",SendRva,{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x40}}}};
+    return p;
+}
+}
+bool sendOk(const discovery::Sampler& s){
+#ifndef MUTANT_CARTS_SEND_PINNED
+    return codepins::differs(s,sendPin()).empty();
+#else
+    return codepins::differs(s,"cart teleport",SendRva,std::vector<int16_t>{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83}).empty();
+#endif
+}
 #ifdef _WIN32
 Api nativeApi(discovery::Sampler& s,std::function<void(uint32_t,const Place&)> create,std::function<void(uint32_t)> erase){
-    constexpr uint64_t sendRva=0x235c990;   // the cart's message send
-    const uint64_t send=s.base+sendRva;
+    const uint64_t send=s.base+SendRva;   // the cart's message send
     if(!create||!erase)throw std::runtime_error("cargo create/delete unavailable");
-    static const uint8_t sendHead[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83};
-    if(!codepins::differs(s,"cart teleport",sendRva,sendHead,sizeof sendHead).empty())throw std::runtime_error("cart teleport function differs from the pinned image");
+    if(!sendOk(s))throw std::runtime_error("cart teleport function differs from the pinned image");
     const uint64_t teleport=s.base+game::MsgDSBaggage2SetWorldTransform::Vtable,managerSlot=s.base+game::DSBaggage2Manager::Slot;
     // Tickets: one per cart asked for. A ticket removed before its cart came stays as `dropped` and its record is
     // deleted when the cart comes (or forgotten after 15 s), so no cart is left behind in the world.
