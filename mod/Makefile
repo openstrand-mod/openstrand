@@ -1572,7 +1572,7 @@ mstate-test: build/mstate-test
 test: mstate-test
 # Structures in a boss trap's tar (tar.structures sink|spare): which traps spare, the circles, the hook's answer, structstate.
 TARSTRUCTS_SRC = tarstructs_test.cpp tarstructs.cpp mstate.cpp spawnreg.cpp discovery.cpp
-TARSTRUCTS_MUTANTS = TARSTRUCTS_ANY_KIND TARSTRUCTS_DEFAULT_SINK TARSTRUCTS_OUTSIDE TARSTRUCTS_SINK_SPARED TARSTRUCTS_NO_LINGER TARSTRUCTS_TILT_ROW TARSTRUCTS_XBOX_SINK_SPARED TARSTRUCTS_XBOX_AS_PINNED
+TARSTRUCTS_MUTANTS = TARSTRUCTS_ANY_KIND TARSTRUCTS_DEFAULT_SINK TARSTRUCTS_OUTSIDE TARSTRUCTS_SINK_SPARED TARSTRUCTS_NO_LINGER TARSTRUCTS_TILT_ROW TARSTRUCTS_XBOX_SINK_SPARED TARSTRUCTS_XBOX_AS_PINNED TARSTRUCTS_XBOX_ANY_CALL
 build/tarstructs-test: $(TARSTRUCTS_SRC) tarstructs.h mstate.h spawnreg.h spawnkinds.h trapopts.h assets.h discovery.h codepins.h image.h | build
 	$(CXX) $(FLAGS) $(TARSTRUCTS_SRC) -o $@
 .PHONY: tarstructs-test
