@@ -1,4 +1,5 @@
 #include "orders.h"
+#include "fakexbox.h"
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -213,6 +214,39 @@ int main(){
           CHECK(!finishSitesOk(w.sampler));auto r=finishOrder(w.sampler,FinishWorld::Base,{0x30001,true},c);CHECK(!r.done&&w.calls.empty()&&r.reason.find("first bytes")!=std::string::npos);}
       FinishWorld e;e.put<uint64_t>(FinishWorld::Base+0x7c0aff8,uint64_t(0));auto ce=e.fake();auto re=finishOrder(e.sampler,FinishWorld::Base,{0x30001,true},ce);
       CHECK(!re.done&&e.calls.empty()); }
+    // The Xbox app's build: its own bytes for the three requests and the finish functions, no goal function (the same three
+    // virtual calls made by the mod), no graph-event functions (the graph event is refused, "no graph event" is not).
+    { using mod::fakexbox::Image;
+      { Image img;img.put(requestSites());CHECK(requestSitesWhy(img.sampler).empty());
+        for(const auto& p:requestSites()){Image bad;bad.put(requestSites());bad.mem[bad.build(p.rva)]^=1;CHECK(!requestSitesWhy(bad.sampler).empty());}
+        // the pinned build's bytes are not the Xbox build's: start and fail differ
+        Image pinnedBytes;pinnedBytes.put(requestSites());pinnedBytes.bytes(pinnedBytes.build(0x33b80a0),requestSites()[0].bytes);CHECK(!requestSitesWhy(pinnedBytes.sampler).empty()); }
+      { Image img;for(const auto& p:xboxGoalInline())img.bytes(p.at.rva,p.bytes);
+        CHECK(goalSiteOk(img.sampler));
+        Image bad;for(const auto& p:xboxGoalInline())bad.bytes(p.at.rva,p.bytes);bad.mem[xboxGoalInline()[0].at.rva+14]^=1;CHECK(!goalSiteOk(bad.sampler));
+        Image none;CHECK(!goalSiteOk(none.sampler)); }
+      { Image img;img.put(finishSites(false));
+        CHECK(finishSitesOk(img.sampler)&&!finishGraphOk(img.sampler));
+        const uint64_t table=img.sampler.base.address()+0x100000+0xa8;
+        CHECK(recordArgument(img.sampler,table)==table-0xa8);                      // the mission system itself
+        mod::orders::FinishCalls none;none.record=[](uint64_t,uint64_t){return uint64_t(0);};
+        auto r=finishOrder(img.sampler,img.sampler.base,{0x30001,true},none);CHECK(!r.done&&r.reason.find("no graph event")!=std::string::npos);
+        auto q=finishOrder(img.sampler,img.sampler.base,{0x30001,false},none);CHECK(q.reason.find("no graph event")==std::string::npos);
+        for(const auto& p:finishSites(false)){Image bad;bad.put(finishSites(false));bad.mem[bad.build(p.rva)]^=1;CHECK(!finishSitesOk(bad.sampler));} }
+      { World w;const uint64_t table=World::Base+0x100+0xa8;CHECK(recordArgument(w.sampler,table)==table); }   // the pinned build: the table
+      // goalByVirtuals: +0xd0 first, +0x1a8 when it returns nothing, then +0x80, three doubles
+      { std::map<std::pair<uint64_t,uint32_t>,uint64_t> ret;std::vector<std::pair<uint64_t,uint32_t>> asked;
+        const double pos[3]={10.5,-20,30.25};
+        auto call=[&](uint64_t o,uint32_t slot){asked.push_back({o,slot});auto it=ret.find({o,slot});return it==ret.end()?uint64_t(0):it->second;};
+        auto read=[&](uint64_t at,void* to,size_t n){if(at!=0x7000||n!=sizeof pos)return false;std::memcpy(to,pos,n);return true;};
+        const uint64_t object=0x1000,holder=object;double out[3]{};
+        ret[{object,0xd0}]=0x2000;ret[{0x2000,0x80}]=0x7000;
+        CHECK(goalByVirtuals(&holder,out,call,read)&&out[0]==10.5&&out[1]==-20&&out[2]==30.25&&asked.size()==2&&asked[0].second==0xd0&&asked[1].second==0x80);
+        ret.clear();ret[{object,0x1a8}]=0x3000;ret[{0x3000,0x80}]=0x7000;asked.clear();out[0]=0;
+        CHECK(goalByVirtuals(&holder,out,call,read)&&out[0]==10.5&&asked.size()==3&&asked[1].second==0x1a8);          // the fallback
+        ret.clear();CHECK(!goalByVirtuals(&holder,out,call,read));                                                      // no delivery point at all
+        ret[{object,0xd0}]=0x2000;ret[{0x2000,0x80}]=0x7100;CHECK(!goalByVirtuals(&holder,out,call,read));             // unreadable position
+        const uint64_t none=0;asked.clear();CHECK(!goalByVirtuals(&none,out,call,read)&&asked.empty()&&!goalByVirtuals(nullptr,out,call,read)); } }
     if(!failures)std::puts("order table, unit, story and finish checks passed");
     return failures?1:0;
 }
