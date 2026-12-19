@@ -159,8 +159,17 @@ wrongly worded test check, since corrected; a later run failed on the Steam side
 stuck, so nothing Xbox was tested), and the whole run has not been seen passing. Scripted input in the Xbox copy runs
 through the kit's `testpad-avrt.dll` test proxy. The Xbox account's real saves were byte for byte as before each
 launch checked. The lab command `finish N` is refused on this build (the graph-event function is folded into its
-caller); `finish N+1000000000` works; players are not affected. Vehicles, cargo and live building: not yet seen live.
+caller); `finish N+1000000000` works; players are not affected.
 Unknown: the body guard, the private-room exit command, achievements reaching Xbox Live in co-op.
+
+**2026-12-19, live, the same pair (kits `vehicles`, `livebuild`, `zipline`, `caseledger`; `freebuild` with the Xbox copy
+as player 1).** Passed: the Steam player's truck shown, followed and ridden by the Xbox player; structures of the server's
+other players and a generator the Steam player built standing in the Xbox game, and gone once removed; ziplines linked in
+both games; a case put down by the Steam player shown once in the Xbox game, picked up and carried there, with no second
+copy; a generator built by the Xbox player with free building, still standing a minute later. The first building runs
+failed on a fault of the port: no structure was recognised, since a record's two class pointers lie at another distance
+for each class on this build (`mod::structures::classPair`; mutants `STRUCTURE_PAIR_RAW`, `STRUCTURE_PAIR_XBOX`).
+Unknown: the Xbox player's own truck on the Steam player's screen, and structures the Xbox player builds shown to others.
 
 ## Diagnostics exporter, reader and test saves
 
