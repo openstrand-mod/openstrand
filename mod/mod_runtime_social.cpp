@@ -1,3 +1,4 @@
+#include "join.h"
 #include "codepins.h"
 #include "labpins.h"
 #include "image.h"
@@ -1145,8 +1146,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         return [this](uint64_t,const mod::puppet::Transform& t){fakePlace(t,false);return true;};
 #elif defined(_WIN32)
-        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){return mod::codepins::differs(*sampler,"vehicle place",rva,want.begin(),want.size()).empty();};
-        if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
+        if(!mod::join::vehiclePlaceWhy(*sampler).empty())return {};
         return [this](uint64_t vehicle,const mod::puppet::Transform& t){
             uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
             const mod::ImageBase b=sampler->base;if(vt!=b+mod::game::DSVehicleMotorbike::Vtable&&vt!=b+mod::game::DSVehicleTruck::Vtable&&vt!=b+mod::game::DSVehicleSpeedCar::Vtable)return false;   // motorbike, truck, speed car

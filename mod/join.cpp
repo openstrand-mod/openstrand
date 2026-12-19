@@ -74,6 +74,21 @@ std::string Mover::tick(uint64_t now) {
 // functions with other registers: its player teleport (0x26d30e0) keeps the player in rdi/rbx and the mode in esi/r8d, takes the
 // stack frame at +0x18 and has the dismount message's send inlined (the same arguments: player, transform, mode); its entity
 // teleport (0x23af3c0) and ground placement (0x336f4a0) are the same functions with other frames (docs/design/xbox.md).
+const codepins::Table& vehiclePlaceCode(){
+    static const codepins::Table t={
+        {"vehicle place thunk",0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,-1,-1,-1,-1}},
+        moveCode()[1]};
+    return t;
+}
+std::string vehiclePlaceWhy(const discovery::Sampler& s){
+    if(auto why=codepins::check(s,vehiclePlaceCode());!why.empty())return why;
+#ifndef MUTANT_MOVE_PLACE_NO_REACH
+    // the thunk's jump (at +8) lands in the entity teleport, in this build's own place for it
+    return codepins::reaches(s,"vehicle place thunk jump",0x2361c08,1,5,0x235a010);
+#else
+    return {};
+#endif
+}
 const codepins::Table& moveCode(){static const codepins::Table t={
     {"PlayerGame teleport",0x2634f00,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x1d,0xc1,0x92,0x02,0x48,
         0x33,0xc4,0x48,0x89,0x44,0x24,0x38,0x48,0x8b,0x79,0x70,0x41,0x8b,0xd8,0x48,0x8b,0xea,0x48,0x8b,0xf1},

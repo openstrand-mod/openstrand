@@ -6,7 +6,7 @@ import mutants
 ROOT = Path(__file__).resolve().parent
 SOURCES = [ROOT / s for s in ['join_test.cpp', 'join.cpp', 'discovery.cpp', '../core/core.cpp']]
 FAMILIES = [('PROGRESS', ['COHERENT', 'BOUNDS', 'KEY', 'UNIQUE', 'IDENTITY', 'ZERO']),
-            ('MOVE', ['ONCE', 'EVENT', 'VEHICLE', 'BOUNDS', 'READBACK', 'SETTLE', 'SIGNATURE', 'IDENTITY', 'XBOX_BYTES'])]
+            ('MOVE', ['ONCE', 'EVENT', 'VEHICLE', 'BOUNDS', 'READBACK', 'SETTLE', 'SIGNATURE', 'IDENTITY', 'XBOX_BYTES', 'PLACE_NO_REACH'])]
 with tempfile.TemporaryDirectory() as directory:
     builds = mutants.MacroBuilds(directory, [ROOT, ROOT.parent / 'core'])
     builds.prepare(SOURCES)
