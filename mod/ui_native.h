@@ -69,7 +69,9 @@ std::string checkPinList(const discovery::Sampler&,mod::ImageBase base,const std
 //    that holds only the two fields they read, +0x28 (the layer's resource, its index at +0xb0) and +0x30 (the canvas);
 //  - the dialogue box: the OnDecide method slot and the empty-string helper (a plain string of no characters is the same).
 // Places only that build has (image.h BuildOnly: offsets in its own image), with the bytes they must have.
-constexpr image::BuildOnly XboxLayerAdd={"xbox",0x325df70},XboxLayerRemove={"xbox",0x325dff0},XboxDecideSlot={"xbox",0x4af9018};
+constexpr image::BuildOnly XboxLayerAdd={"xbox",0x325df70};
+constexpr image::BuildOnly XboxLayerRemove={"xbox",0x325dff0};
+constexpr image::BuildOnly XboxDecideSlot={"xbox",0x4af9018};
 constexpr uint64_t XboxLayerResource=0x28,XboxLayerCanvas=0x30,XboxLayerIndex=0xb0;
 // The stand-in layer object those functions run on: its fields at the offsets above, nothing else.
 struct XboxLayer {
