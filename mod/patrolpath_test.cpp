@@ -1,6 +1,7 @@
 // Game-free tests for mod-owned DSPatrolPath registration, switching, safe teardown, world-change safety,
 // readback (path/node/count) and visited-node tracking (patrolpath.h).
 #include "patrolpath.h"
+#include "xboxpins_test.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -614,7 +615,18 @@ void testSteerPatrol() {
 }
 }
 
+// The Xbox build: the message release's pin holds that build's bytes and refuses the pinned ones there, and the message goes in rdx.
+void testXboxMsgDtor() {
+    const auto& t = msgDtorPin();
+    CHECK(t.size() == 1 && mod::xboxpins::withXbox(t) == 1);
+    const std::string why = mod::xboxpins::problems(t);
+    if (!why.empty()) std::fprintf(stderr, "%s\n", why.c_str());
+    CHECK(why.empty());
+    CHECK(msgDtorInRdx("xbox") && !msgDtorInRdx("") && !msgDtorInRdx("epic"));
+}
+
 int main() {
+    testXboxMsgDtor();
     testGates();
     testPoints();
     testCreateSwitchTeardown();

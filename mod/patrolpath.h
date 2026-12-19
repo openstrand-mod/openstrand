@@ -16,6 +16,7 @@
 //   5. Refill DSPatrolPathManager's cache from W (0x2bc7280), now without the path.
 // On a world change (load, Game Over, W tearing down or changed), handles are discarded without native calls.
 #include "gamelayout.h"
+#include "codepins.h"
 #include "discovery.h"
 #include "spawnreg.h"
 #include <array>
@@ -57,6 +58,17 @@ constexpr uint64_t ClearCache = 0x2bc70f0;         // void(*)(): resets PM+0xa8/
 constexpr uint64_t UpdateCache = 0x2bc7280;        // void(*)(uint8_t flag) (requires PM != 0 && W != 0)
 constexpr uint64_t ActorSendMsg = 0x22fb870;       // void(*)(uint64_t M, uint32_t actorId, const void* msg, uint8_t flag)
 constexpr uint64_t MsgDtor = 0x19f0360;            // void(*)(void* msg)
+// The release's pin (its own bytes on the Xbox build).
+const codepins::Table& msgDtorPin();
+// The message's release takes the message in rcx on the pinned build and in rdx on the Xbox build (the same function as the boss gauge
+// message's: bossmirror.h msgInRdx).
+inline bool msgDtorInRdx(const std::string& build) {
+#ifndef MUTANT_PATROLPATH_MSGDTOR_RCX
+    return build == "xbox";
+#else
+    (void)build; return false;
+#endif
+}
 constexpr uint64_t ClaimPath = 0x2bbb780;          // void(*)(uint64_t PM, const uint32_t* actorId, uint64_t path)
 constexpr uint64_t UnclaimPath = 0x2baa3f0;        // void(*)(uint64_t PM, const uint32_t* actorId, uint64_t path)
 

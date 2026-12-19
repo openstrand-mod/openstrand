@@ -148,6 +148,21 @@ const std::vector<Pin>& pins() {
     return p;
 }
 
+const codepins::Table& msgDtorPin() {
+    // `lea rax,[RTTIObject vtable]; mov [obj],rax; ret`: the Xbox build's copy (the pair of the RTTIObject destructor body, whose
+    // vtable is the pinned one's through the map) takes the message in rdx (msgDtorInRdx, patrolpath.h).
+    static const codepins::Table t = [] {
+        codepins::Table x = {
+            {"MsgDtor", MsgDtor, {0x48,0x8d,0x05,0xa9,0x62,0x19,0x02,0x48,0x89,0x01,0xc3},
+                {{"xbox", {0x48,0x8d,0x05,-1,-1,-1,-1,0x48,0x89,0x02,0xc3}}}}};
+#ifdef MUTANT_PATROLPATH_MSGDTOR_BYTES
+        for (auto& p : x) p.builds.clear();   // the mutant: the Xbox build is held to the pinned bytes
+#endif
+        return x;
+    }();
+    return t;
+}
+
 Api native(const discovery::Sampler& s) {
 #ifndef _WIN32
     (void)s;
@@ -171,8 +186,7 @@ Api native(const discovery::Sampler& s) {
     checkPtr(NodeVtable + 0x08, NodeDelDtor, "DSPatrolPathNode dtor");
     checkPtr(MsgSetPatrolPathVtable + 0x00, MsgSetPatrolGetRtti, "MsgDSSetPatrolPath GetRTTI");
     {
-        static const uint8_t msgDtorWant[11] = {0x48,0x8d,0x05,0xa9,0x62,0x19,0x02,0x48,0x89,0x01,0xc3};
-        if (!codepins::differs(s, "MsgDtor", MsgDtor, msgDtorWant, sizeof msgDtorWant).empty())
+        if (!codepins::differs(s, msgDtorPin()[0]).empty())
             throw std::runtime_error("pinned code differs at 0x19f0360 (MsgDtor)");
     }
 
@@ -213,12 +227,14 @@ Api native(const discovery::Sampler& s) {
         const uint64_t W = *reinterpret_cast<uint64_t*>(B + WorldRegistrySlot);
         if (PM && W) reinterpret_cast<void(*)(uint8_t)>(B + UpdateCache)(flag);
     };
-    a.sendPatrolPath = [B](uint32_t actorId, uint64_t path) {
+    const bool dtorInRdx = msgDtorInRdx(codepins::buildName(s));
+    a.sendPatrolPath = [B, dtorInRdx](uint32_t actorId, uint64_t path) {
         const uint64_t M = *reinterpret_cast<uint64_t*>(B + ActorManagerSlot);
         if (!M) return;
         alignas(8) struct { uint64_t vtable; uint64_t state; uint64_t path; } msg{B + MsgSetPatrolPathVtable, 0, path};
         reinterpret_cast<void(*)(uint64_t, uint32_t, const void*, uint8_t)>(B + ActorSendMsg)(M, actorId, &msg, 1);
-        reinterpret_cast<void(*)(void*)>(B + MsgDtor)(&msg);
+        if (dtorInRdx) reinterpret_cast<void(*)(void*, void*)>(B + MsgDtor)(nullptr, &msg);
+        else reinterpret_cast<void(*)(void*)>(B + MsgDtor)(&msg);
     };
     a.claimPath = [B](uint32_t actorId, uint64_t path) {
         const uint64_t PM = *reinterpret_cast<uint64_t*>(B + PatrolManagerSlot);
