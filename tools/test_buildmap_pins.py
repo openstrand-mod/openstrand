@@ -105,6 +105,41 @@ class Pins(unittest.TestCase):
         self.assertEqual(buildmap.address_literals(code, 0x8000000, places), [0x2c00000, 0x2b00000])
         self.assertEqual(places, [('xbox', 0x26a363f), ('xbox', 0x3b7ff70), ('epic', 0x1234)])
 
+    def test_raw_byte_checks_are_found_named_and_counted(self):
+        d = Path(self.t.name)/'raw'
+        d.mkdir()
+        (d/'a.cpp').write_text(
+            'bool f(S& s){\n'
+            '    if(!codepins::differs(s,"alpha",0x100,{0x48,0x89}).empty())return false;\n'
+            '    static const uint8_t want[2]={1,2};\n'
+            '    if(!mod::codepins::differs(s,"beta, with comma",Fn+4,want,2).empty())return false;\n'
+            '    if(!codepins::differs(s,somePin).empty())return false;\n'                      # the Pin form: not raw
+            '    // codepins::differs(s,"gone",1,{1})\n'                                           # a comment
+            '#ifdef MUTANT_X\n'
+            '    codepins::differs(s,"mutant only",0x1,{0x1});\n'
+            '#else\n'
+            '    codepins::differs(s,"gamma",0x1,std::vector<int16_t>{0x1,-1});\n'
+            '#endif\n'
+            '#ifndef MUTANT_Y\n'
+            '    codepins::differs(s,"delta",0x1,want,2);\n'
+            '#else\n'
+            '    codepins::differs(s,"mutant else",0x1,want,2);\n'
+            '#endif\n}\n')
+        (d/'a_test.cpp').write_text('codepins::differs(s,"test",1,{1});\n')
+        (d/'codepins.h').write_text('inline std::string differs(s,"x",1,{1}){}\ncodepins::differs(s,"decl",1,{1});')
+        got = buildmap.raw_byte_checks(d)
+        self.assertEqual([(f, n, kind) for f, line, n, kind in got],
+                         [('a.cpp', '"alpha"', 'literal bytes'), ('a.cpp', '"beta, with comma"', 'byte array want'),
+                          ('a.cpp', '"gamma"', 'literal bytes'), ('a.cpp', '"delta"', 'byte array want')])
+        self.assertEqual([line for f, line, n, kind in got], [2, 4, 10, 13])
+
+    def test_real_mod_raw_byte_checks_are_reported(self):
+        raw = buildmap.raw_byte_checks()
+        self.assertTrue(all(name.startswith('"') or name for _, _, name, _ in raw))
+        self.assertEqual(len(raw), len(set((f, line, name) for f, line, name, _ in raw)))
+        for f, line, name, kind in raw:
+            self.assertNotIn('_test', f)
+
     def test_real_mod_pins_all_resolve(self):
         root = ROOT/'mod'
         c = buildmap.constants(root, strip)
