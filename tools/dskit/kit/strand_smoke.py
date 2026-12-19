@@ -41,7 +41,8 @@ def obj(t, x, y, z, **extra):
     o.update(extra); return o
 events = lambda: (RUN / 'events.log').read_text(errors='replace') if (RUN / 'events.log').exists() else ''
 modlog = smokelib.own_log(EV, lambda: tag)
-m = LAB / 's0/redirect-data/mod/mod.json'; orig = m.read_text()
+import epiccopy   # DS_EPIC_SLOT=0, DS_XBOX_SLOT=0: a store copy's data folder in s0's place
+m = epiccopy.folder(0) / 'redirect-data/mod/mod.json'; orig = m.read_text()
 try:
     subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', 'ep3-28h'], check=True, capture_output=True)
     RUN.mkdir(parents=True, exist_ok=True); shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
@@ -84,6 +85,7 @@ finally:
     saves = subprocess.run(['python3', '-B', 'snapshot_saves.py', '--compare', N + '-save-before.json', '--settle-seconds', os.environ.get('DSKIT_SETTLE', '0')], capture_output=True, text=True, cwd=DS)
     check('saves_unchanged', '"changes": []' in saves.stdout and saves.returncode == 0)
     for s in (0, 1):
+        if epiccopy.is_store_copy(s): continue   # not a kit copy
         v = subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(LAB / f's{s}'), '--peer-instance', str(LAB / f's{1 - s}')], capture_output=True, cwd=DS)
         check(f'verify_s{s}', v.returncode == 0)
     subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', 'ep1'], capture_output=True)
