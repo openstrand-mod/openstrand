@@ -40,7 +40,7 @@ class XboxSlot(unittest.TestCase):
         with mock.patch.dict(os.environ, XBOX):
             self.assertTrue(xboxcopy.owns(PACKAGE))
             self.assertTrue(xboxcopy.owns('c:\\xboxgames\\dsdc\\content\\DS.EXE'))
-            self.assertFalse(xboxcopy.owns('C:\\coop\\lab\\deathstranding\\s0\\ds.exe'))
+            self.assertFalse(xboxcopy.owns('C:\\kit\\copies\\s0\\ds.exe'))
             self.assertFalse(xboxcopy.owns(PACKAGE.replace('ds.exe', 'GameLaunchHelper.exe')))
             self.assertFalse(xboxcopy.owns('C:\\Program Files\\WindowsApps\\Other.Game_1.0_x64__abc\\ds.exe'))
 

@@ -340,6 +340,88 @@ class WalkerTests(unittest.TestCase):
             expect_mutant_caught(self, self.test_a_head_high_beam_is_seen_by_the_head_ray)
 
 
+class CameraWorld(World):
+    """As the game: a look turns the camera only; the body (what position() shows) comes round to it over 0.6 s of W, and
+    a step back faces it away from the camera. TRUE_GAIN mouse units turn the camera one degree."""
+    TRUE_GAIN = 18.0
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw); self.camera = self.yaw; self.looks = []
+
+    def look(self, units): self.camera = (self.camera + units / self.TRUE_GAIN) % 360.0; self.looks.append(units); self.t += 0.5
+
+    def hold_w(self, ms):
+        left = ms
+        while left > 0:
+            step = min(100, left); err = ow.wrap(self.camera - self.yaw)
+            self.yaw = (self.yaw + err * min(1.0, step / max(step, 600 - (ms - left)))) % 360.0
+            self._move(step, 1); self.t -= 0.3; left -= step
+        self.t += 0.3; self.held_ms += ms
+
+    def back(self, ms):
+        self.yaw = (self.camera + 180.0) % 360.0; self._move(ms, 1)
+
+    def walker(self, turner=None, **kw):
+        t = self.turner = (turner or ow.Turner)(self.position, self.look, self.hold_w, self.back)
+        return ow.Walker(self.position, self.rays, t.turn_to, t.hold_w, t.back, self.clock, self.sleep, **kw)
+
+
+class LooksAgainStanding(ow.Turner):
+    """The old way: up to three looks, each measured on the body of a standing porter."""
+    def turn_to(self, heading):
+        for _ in range(3):
+            err = ow.wrap(heading - self.position()[3])
+            if abs(err) <= self.NEAR_DEG: return
+            self.look(int(10.0 * err))
+
+
+class TrustsTheBodyAfterABackStep(ow.Turner):
+    def back(self, ms):
+        self._back(ms); self.leg = None; self.camera = self.position()[3]
+
+
+class TurnerTests(unittest.TestCase):
+    WALKS = [((0, 0), 0.0, (9, 3)), ((0, 0), 180.0, (0, 12)), ((0, 0), 90.0, (-8, -6))]
+
+    def arrive(self, turner=None):
+        for start, yaw, to in self.WALKS:
+            w = CameraWorld([], start=start, yaw=yaw); r = w.walker(turner).walk(to, 0.9, budget_s=60)
+            self.assertEqual(r['result'], 'arrived', (to, r)); self.assertLessEqual(r['legs'], 11)
+            self.assertLessEqual(len(w.looks), r['legs'])   # each look is a slow round trip to a real copy: the old way took 21 to 30 a walk
+
+    def test_walks_with_turns_arrive(self): self.arrive()
+
+    def test_mutant_looking_again_while_standing_is_caught(self):
+        expect_mutant_caught(self, lambda: self.arrive(LooksAgainStanding))
+
+    def test_one_look_a_leg_and_the_gain_is_learned(self):
+        w = CameraWorld([], yaw=180.0); r = w.walker().walk((6, 14), 0.9, budget_s=60)
+        self.assertEqual(r['result'], 'arrived', r); self.assertLessEqual(len(w.looks), r['legs'])
+        self.assertLess(abs(w.turner.gain - w.TRUE_GAIN), 1.5)
+
+    def after_a_back_step(self, turner=None):
+        w = CameraWorld([], yaw=0.0); w.walker(turner); t = w.turner
+        t.turn_to(0.0); t.hold_w(900); t.back(700); t.turn_to(0.0)   # the camera still looks north: nothing to turn
+        self.assertEqual(w.looks, [])
+
+    def test_a_back_step_does_not_move_the_camera(self): self.after_a_back_step()
+
+    def test_mutant_the_body_trusted_after_a_back_step_is_caught(self):
+        expect_mutant_caught(self, lambda: self.after_a_back_step(TrustsTheBodyAfterABackStep))
+
+    def test_a_short_or_blocked_leg_teaches_nothing(self):
+        w = CameraWorld([], yaw=0.0); w.walker(); t = w.turner
+        t.turn_to(90.0); t.hold_w(250); gain = t.gain; t.turn_to(90.0)
+        self.assertEqual((t.gain, len(w.looks)), (gain, 1))
+        w = CameraWorld([Box(-9, 0.5, 9, 3), Box(0.5, -9, 3, 9)], yaw=0.0); w.walker(); t = w.turner
+        t.turn_to(90.0); t.hold_w(900); gain = t.gain; t.turn_to(90.0)
+        self.assertEqual((t.gain, len(w.looks)), (gain, 1))
+
+    def test_round_an_unseen_wall_with_the_camera_apart_from_the_body(self):
+        w = CameraWorld([Box(-1, 8, 1, 9, hidden=True)], yaw=0.0); r = w.walker().walk((0, 20), budget_s=120)
+        self.assertEqual(r['result'], 'arrived', r)
+
+
 class Poses(unittest.TestCase):
     def test_the_newest_local_pose_in_game_axes(self):
         lines = [json.dumps(dict(local=dict(available=True, x=1.0, y=7.0, z=2.0, yaw_deg=90.0))),

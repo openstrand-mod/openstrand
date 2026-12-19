@@ -18,6 +18,7 @@ RUN = __import__('kitenv').run_dir(f'pk-{base}')
 tag = base + 'a'
 TRUCK = 0x3e26790
 WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '418.5', None), ('1055.2', '418.5', '35')]
+DOOR = ('1055.2', '418.5', '143.7', '35')   # beside the garage truck's door, on the garage floor
 def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
@@ -121,7 +122,8 @@ try:
     time.sleep(12)
     # 1. The host gets into the garage truck, drives it out and gets out.
     for attempt in range(3):
-        report.setdefault('walk0', []).extend(walk(0, WAYPOINTS))
+        if attempt == 0: report['walk0'] = walk(0, WAYPOINTS)
+        else: ds(0, 'cmd', 'puppet.ride', 'place', *DOOR); report['host_placed'] = attempt; time.sleep(5)   # the walk is not what is tested
         keys(0, 'tap:7C', 'wait:300', 'tap:F:250', 'wait:3000')
         if until(lambda: (lambda r: r and r[-1][0] == '2')(rides(0)), 12): break
     r = rides(0); check('host_in_truck', bool(r) and r[-1][0] == '2'); real = r[-1][1] if r else None

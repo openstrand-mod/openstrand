@@ -29,21 +29,8 @@ PRESENCE = ow.presence_file(slot, tag)
 def local():
     return ow.read_pose(PRESENCE) if PRESENCE else None
 wrap = ow.wrap
-gain = [10.0]   # mouse units per degree, refined from each observed turn
-def look(err):
-    keys(f'look:{int(max(-2500, min(2500, gain[0] * err)))}:0', 'wait:250')
-def turn_to(heading):
-    """Turns the camera to the game yaw HEADING by mouse look (up to 3 tries until within 12 degrees)."""
-    for _ in range(3):
-        here = local()
-        if not here: return
-        err = wrap(heading - here[3])
-        if abs(err) <= 12: return
-        look(err); time.sleep(0.3)
-        after = local()
-        if after:
-            turned = wrap(after[3] - here[3])
-            if abs(turned) > 5 and (turned > 0) == (err > 0): gain[0] = max(4.0, min(25.0, gain[0] * err / turned))
+FACE_GAIN = 10.0   # mouse units a degree for the facing steps: their short W taps bring the body round only part of the way
+def look(units): keys(f'look:{units}:0', 'wait:250')
 log_text = smokelib.own_log(kitenv.N + '-live', tag, slot)
 def rays(batch):
     def send(text): subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, 'cmd', 'puppet.cargo', 'ray', text],
@@ -58,10 +45,11 @@ if ahead is not None:
         here = local()
         if here: break
         time.sleep(0.4)
-    if not here: print(json.dumps(dict(at=None, yaw=None, distance=None, gain=gain[0], result='no_position'))); sys.exit(0)
+    if not here: print(json.dumps(dict(at=None, yaw=None, distance=None, gain=None, result='no_position'))); sys.exit(0)
     dx, dy = ow.unit(here[3]); tx, ty = here[0] + dx * ahead, here[1] + dy * ahead
     budget = min(budget, ahead / 1.5 * 2 + 20)
-walker = ow.Walker(local, rays, turn_to, hold_w, back, time.monotonic, time.sleep, log=lambda t: print(t, file=sys.stderr))
+turner = ow.Turner(local, look, hold_w, back)   # the camera's yaw, learned from each leg
+walker = ow.Walker(local, rays, turner.turn_to, turner.hold_w, turner.back, time.monotonic, time.sleep, log=lambda t: print(t, file=sys.stderr))
 done = walker.walk((tx, ty), tol, budget_s=budget)
 if face is not None:
     for _ in range(6):
@@ -69,10 +57,10 @@ if face is not None:
         if not here: break
         err = wrap(face - here[3])
         if abs(err) < 10: break
-        keys(f'look:{int(max(-2500, min(2500, gain[0] * err)))}:0', 'wait:200', 'hold:W:120', 'wait:300')
+        keys(f'look:{int(max(-2500, min(2500, FACE_GAIN * err)))}:0', 'wait:200', 'hold:W:120', 'wait:300')
 end = local()
 out = {'at': end and [round(end[0], 2), round(end[1], 2)], 'yaw': end and round(end[3], 1),
-       'distance': end and round(math.hypot(tx - end[0], ty - end[1]), 2), 'gain': round(gain[0], 1)}
+       'distance': end and round(math.hypot(tx - end[0], ty - end[1]), 2), 'gain': round(turner.gain, 1)}
 if done['result'] in ('stuck', 'timeout'):   # before result: callers keep the tail of this line
     e = done['evidence']
     out['stuck'] = dict(pos=e['positions'][-2:], heads=e['headings'][-3:], n=e['stuck_events'])

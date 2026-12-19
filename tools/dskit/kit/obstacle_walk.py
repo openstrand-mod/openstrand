@@ -240,6 +240,67 @@ def read_pose(path):
     return pose_from_lines(tail)
 
 
+# ------------------------------------------------------------------ turning
+
+class Turner:
+    """Turns the camera by mouse look for a Walker. The porter's yaw in the presence log is the BODY's: it stays as it is
+    while he stands and only follows the camera over a walking leg (0.6 to 0.9 s seen live), and a step back faces it away
+    from the camera. So the camera's yaw is kept here as an estimate: set from the body after a long enough W leg, moved by
+    what each look should have turned, and left alone by steps back. One look a turn: reading the body straight after a look
+    shows no turn, and correcting that again turns far too much. The gain (mouse units a degree) is learned from each leg.
+    position() as the Walker's; look(units), hold_w(ms) and back(ms) do the input. Give the Walker turn_to, hold_w and back."""
+    GAIN = 16.0              # mouse units a degree to begin with (15 to 25 learned live)
+    GAIN_RANGE = (4.0, 25.0)
+    MAX_UNITS = 2500
+    NEAR_DEG = 12.0          # nearer than this the camera is left alone
+    SETTLE_MS = 600          # a W leg shorter than this does not bring the body round to the camera
+    MOVED_M = 0.3            # nor does one that went nowhere
+
+    def __init__(self, position, look, hold_w, back, gain=None):
+        self.position, self.look, self._hold_w, self._back = position, look, hold_w, back
+        self.gain = gain or self.GAIN
+        self.camera = None   # estimated yaw of the camera
+        self.turn = None     # (camera before the last look, degrees it was meant to turn)
+        self.leg = None      # (x, y) where a settling W leg began
+
+    def _learn(self):
+        """Reads the body after a W leg: it faces where the camera does."""
+        leg, self.leg = self.leg, None
+        here = self.position()
+        if here is None or here[3] is None:
+            return
+        if self.camera is None:
+            self.camera = here[3]
+        if leg is None or math.hypot(here[0] - leg[0], here[1] - leg[1]) < self.MOVED_M:
+            return
+        if self.turn:
+            before, meant = self.turn; turned = wrap(here[3] - before)
+            if abs(meant) > 15 and abs(turned) > 5 and (turned > 0) == (meant > 0):
+                self.gain = max(self.GAIN_RANGE[0], min(self.GAIN_RANGE[1], self.gain * meant / turned))
+        self.camera, self.turn = here[3], None
+
+    def turn_to(self, heading):
+        self._learn()
+        if self.camera is None:
+            return
+        err = wrap(heading - self.camera)
+        if abs(err) <= self.NEAR_DEG:
+            return
+        units = max(-self.MAX_UNITS, min(self.MAX_UNITS, self.gain * err))
+        self.look(int(units))
+        self.turn = (self.camera, units / self.gain)
+        self.camera = (self.camera + units / self.gain) % 360.0
+
+    def hold_w(self, ms):
+        here = self.position() if ms >= self.SETTLE_MS else None
+        self.leg = here and (here[0], here[1])
+        self._hold_w(ms)
+
+    def back(self, ms):
+        self._learn()        # before the step back faces the body the other way
+        self._back(ms)
+
+
 # ------------------------------------------------------------------ walker
 
 class Walker:
