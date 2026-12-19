@@ -176,8 +176,15 @@ modded game saves reaches `xgs`, `wgs` or the cloud. The game asks the Gaming Ru
 save-folder code checks the answer holds `SystemAppData` and offers the "saved data on the network is different"
 choice); `profile.dat` and the save slots are then opened by name with `CreateFileW` and friends, which the proxy
 hooks in every module's imports (also `DeleteFileW`, `MoveFileExW`, `CopyFileW`, the directory and attribute calls,
-and the C runtime's `remove`). Not yet seen live. The launcher's save tools (Copy my saves,
-backups, the shared story save) know Steam's and Epic's layouts only.
+and the C runtime's `remove`). Seen live: the Xbox copy's saves land in the copy's data folder.
+
+The launcher's save tools (Copy my saves, playthroughs, the host's story save, test saves) know this layout
+(`launcher/saves.h` `Store::Xbox`). The account folder's name (`<16 hex digits>_<32 hex digits>`) does not give the save
+user, so the launcher reads it from the folder's `profile.dat`; before the game's first start there is no account, and the
+launcher says so. A save is signed for that user like a Steam or Epic one: the live runs load a Steam copy's saves this
+way. The mod finds the story's save folder by the running build's store (`mod/story.h` `account`). A report from
+the launcher hides the folder name and the save user. Not yet seen live: a join that takes the host's story save through
+the launcher.
 
 ## Store-only parts
 
@@ -186,7 +193,8 @@ backups, the shared story save) know Steam's and Epic's layouts only.
 - Sign-in to a group's server: the game's login task first asks Xbox Live for a token made for the sign-in address (its
   virtual function at +0x50). Xbox Live makes none for a private address, and the game then says "Offline Mode, error
   10000". The group's server needs none, as the launcher's address names the player, so while the game is pointed at a
-  group's server that step is done without one (`online.cpp` `skipToken`). A player's Xbox Live token is never made for,
+  group's server that step is done without one (`online.cpp` `skipToken`). On a server without keys the launcher puts the player's
+  own name in that address, as for the Epic copy (`launcher/core.h` `noSteam`). A player's Xbox Live token is never made for,
   or sent to, a group's server.
 - Achievements: Xbox achievements are written by the game's own Xbox Live call (the TrophySystem worker's
   `XblAchievementsUpdateAchievementForTitleIdAsync`), which reaches Xbox Live by name (Network, below). The mod's
