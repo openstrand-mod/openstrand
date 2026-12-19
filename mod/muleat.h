@@ -1,4 +1,5 @@
 #pragma once
+#include "codepins.h"
 // Direct MULE/Demens unit streaming and owned actor pools, build 13300582.
 // See game_offsets.md "MULEs and Demens without a camp". No path or camp is borrowed.
 #include "discovery.h"
@@ -30,6 +31,9 @@ struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
 const std::vector<Pin>& pins();
 // Optional retained-state reset; separate pins so an unknown build keeps the previous spawn/release behaviour.
 const std::vector<Pin>& keptPins();
+// The same pins as codepins pins with the Xbox build's own bytes (the native adapter's functions; the retained-state reset of a build).
+const codepins::Table& pinTable();
+const codepins::Table& keptTable(const std::string& build);
 constexpr uint64_t KeptMap=0x7b8,KeptRecords=0x7d0,KeptCount=0x7c8,KeptStride=0x98;
 constexpr uint64_t DeadTimerSlot=0x7bfd958;
 // The weapon system's slot pool (live big1 crash, 2026-11-24): DSWeaponSystem (*(image+0x7beb0f8)) holds 0x120 weapon

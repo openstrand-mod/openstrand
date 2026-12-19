@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <limits>
 #include "../common/test_support.h"
+#include "xboxpins_test.h"
 using namespace mod::muleat;
 namespace sp=mod::spawners;
 struct Fake {
@@ -97,7 +98,17 @@ struct Fake {
     bool release(){auto s=sampler();return mod::muleat::release(s,g,api(),state,log());}
     bool drop(){auto s=sampler();return mod::muleat::drop(s,g,api(),state,log());}
 };
+// The Xbox build: every native function's pin names that build's bytes where its compile differs and refuses the pinned ones; the
+// retained-state reset has its own pins there (the Steam lookup sites are replaced by the retirement's own record index).
+void xboxPins(){
+    const auto& t=pinTable();REQUIRE(t.size()==10&&mod::xboxpins::withXbox(t)==5);
+    const std::string why=mod::xboxpins::problems(t);if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());REQUIRE(why.empty());
+    const auto& k=keptTable("xbox");REQUIRE(k.size()==4&&mod::xboxpins::withXbox(k)==2);
+    const std::string kwhy=mod::xboxpins::problems(k);if(!kwhy.empty())std::fprintf(stderr,"%s\n",kwhy.c_str());REQUIRE(kwhy.empty());
+    REQUIRE(keptTable("").size()==6&&mod::xboxpins::withXbox(keptTable(""))==0&&keptTable("epic").size()==6);
+}
 int main(){try{
+    xboxPins();
     // A defeated occupant is released, its unit is dropped, and the next pool gets the same GameActorID.
     // Both knockout and death previously restored the first occupant's position/flags through Setup.name.
     for(const auto life:{4u,3u}){Fake f;f.complete();auto old=f.state.batches[0].actors[0];const Vec3 corpse{1221.5,294.7,30};

@@ -62,7 +62,7 @@ uint64_t streaming(const discovery::Sampler& s){
 }
 void pin(const discovery::Sampler& s){
 #ifndef MUTANT_MULEAT_PIN
-    for(const auto& p:pins())require(read<std::array<uint8_t,16>>(s,s.base+p.rva)==p.bytes,"native code differs at "+hex(p.rva));
+    for(const auto& p:pinTable())if(auto why=codepins::differs(s,p);!why.empty())require(false,"native code differs at "+hex(p.rva)+": "+why);
     require(read<uint64_t>(s,s.base+Resource+0x20)==s.base+0x2a96be0&&read<uint64_t>(s,s.base+Locator+0x20)==s.base+0x2a952b0,"native factory descriptor changed");
 #else
     (void)s;
@@ -327,6 +327,49 @@ const std::vector<Pin>& keptPins(){static const std::vector<Pin> p={
     // Native retirement: erase this key, then mark this 0x98-byte record free (0x2af1910).
     {0x2af1c0b,{0xe8,0x00,0xee,0x29,0xff,0xc6,0x83,0x94,0x00,0x00,0x00,0x01,0x48,0x8d,0x4d,0xbf}}
     };return p;}
+// The pins as codepins::Pin, with the Xbox build's own bytes where its compile differs (docs/design/xbox.md): the same functions at
+// the map's places. The factory (message/object factory by RTTI) takes the RTTI in rcx and returns the object in both; the unit
+// insert, the resource and actor factories keep their bytes; the locator's factory is the same one-jump wrapper (only its jump's displacement moved, which a pin accepts once the constructor body has its place: 0x2a98510); the
+// five streaming functions are the arena load's (arenaload.cpp pins them with the same bytes; the Xbox ask takes three arguments, as
+// the mod's call passes: manager, ref, level).
+const codepins::Table& pinTable(){static const codepins::Table t=[]{
+    static const char* const names[]={"object factory","unit insert","locator factory","resource factory","actor factory","stream link","stream ask","stream request","stream release","stream unlink"};
+    const std::vector<std::pair<uint64_t,std::vector<int16_t>>> xbox={
+        {Factory,{0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9}},
+        {arenaload::StreamAskFn,{0x48,0x8b,0x02,0x4c,0x8b,0x08,0x4d,0x85,0xc9,0x74,0x1c,0x49,0x83,0x79,0x10,0x00}},
+        {arenaload::StreamRequestFn,{0x40,0x55,0x41,0x54,0x41,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0x05,-1,-1,-1,-1}},
+        {arenaload::StreamReleaseFn,{0x40,0x56,0x41,0x57,0x48,0x83,0xec,0x68,0x80,0xb9,0x99,0x00,0x00,0x00,0x00}},
+        {arenaload::StreamUnlinkFn,{0x40,0x55,0x57,0x48,0x83,0xec,0x48,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b,0xfa}}};
+    codepins::Table x;size_t i=0;
+    for(const auto& p:pins()){
+        codepins::Pin q{names[i++],p.rva,std::vector<int16_t>(p.bytes.begin(),p.bytes.end())};
+#ifndef MUTANT_MULEAT_PIN_STEAM_BYTES
+        for(const auto& b:xbox)if(b.first==p.rva)q.builds.push_back({"xbox",b.second});
+#endif
+        x.push_back(q);}
+    return x;}();return t;}
+// The retained-state reset's pins for a build. The pinned build's own: the map's erase (12-byte entries), the death timer's release,
+// the retirement's erase call and the three sites of the record lookup. The Xbox build's: the same erase and release functions
+// (their own bytes; the release takes the timer system as a global there and ignores its first argument, which the mod passes as the
+// same object, DeadTimerSlot), the retirement's erase call (the same call, then the same free mark at record+0x94), and its record
+// lookup (the pinned retirement's own index, stride 0x98 and +0x7d0 record array: the same bytes in both builds).
+const codepins::Table& keptTable(const std::string& build){
+    static const codepins::Table steam=[]{codepins::Table x;size_t i=0;
+        static const char* const names[]={"kept map erase","death timer release","kept lookup call","kept lookup index","kept lookup record","kept retirement erase"};
+        for(const auto& p:keptPins())x.push_back({names[i++],p.rva,std::vector<int16_t>(p.bytes.begin(),p.bytes.end())});
+        return x;}();
+    static const codepins::Table xbox={
+        {"kept map erase",0x1d90a10,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57}}}},
+        {"death timer release",0x2f377d0,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x83,0x3a,0xff,0x48,0x8b,0xda},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x83,0x3a,0xff,0x48,0x8b,0xda}}}},
+        {"kept record index",0x2af1b9c,{0x48,0x63,0x08,0x48,0x69,0xd9,0x98,0x00,0x00,0x00,0x48,0x03,0x9f,0xd0,0x07,0x00,0x00}},
+        {"kept retirement erase",0x2af1c0b,{0xe8,0x00,0xee,0x29,0xff,0xc6,0x83,0x94,0x00,0x00,0x00,0x01}}};   // only the call's displacement moved
+#ifndef MUTANT_MULEAT_KEPT_STEAM_TABLE
+    return build=="xbox"?xbox:steam;}
+#else
+    (void)xbox;(void)build;return steam;}   // the mutant: the Xbox build is held to the pinned build's pins
+#endif
 bool forgetKept(const discovery::Sampler& s,uint32_t nameKey,uint32_t id,const Api& api,const Log& log){
 #ifdef MUTANT_MULEAT_KEPT
     (void)s;(void)nameKey;(void)id;(void)api;(void)log;return true;
@@ -334,7 +377,7 @@ bool forgetKept(const discovery::Sampler& s,uint32_t nameKey,uint32_t id,const A
     try{
         require(nameKey==(sp::mapHash(id)^0x6d756c65u),"not an owned generated name");
 #ifndef MUTANT_MULEAT_KEPT_PIN
-        for(const auto& p:keptPins())require(read<std::array<uint8_t,16>>(s,s.base+p.rva)==p.bytes,"retained-state code differs at "+hex(p.rva));
+        for(const auto& p:keptTable(codepins::buildName(s)))if(auto why=codepins::differs(s,p);!why.empty())require(false,"retained-state code differs at "+hex(p.rva)+": "+why);
 #endif
         const auto m=read<uint64_t>(s,s.base+mod::game::MuleManager::Slot);require(m!=0,"no MULE manager");
         const auto map=m+KeptMap,data=read<uint64_t>(s,map);
@@ -528,7 +571,7 @@ Api native(discovery::Sampler& s){
 #else
     pin(s);const mod::ImageBase B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
     a.list=wa.list;a.unlist=wa.unlist;a.destroy=wa.release;a.find=ma.findActor;a.release=ma.release;a.poke=ma.poke;
-    bool keptKnown=true;for(const auto& p:keptPins()){std::array<uint8_t,16> bytes{};keptKnown&=s.readStrict(B+p.rva,bytes.data(),bytes.size())&&bytes==p.bytes;}
+    bool keptKnown=true;for(const auto& p:keptTable(codepins::buildName(s)))keptKnown&=codepins::differs(s,p).empty();
     if(keptKnown){
         a.eraseKept=[B](uint64_t map,uint32_t bucket){reinterpret_cast<void(*)(uint64_t,uint32_t)>(B+0x1d90a10)(map,bucket);};
         a.releaseKeptTimer=[B](uint64_t system,uint64_t field){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+0x2f377d0)(system,field);};
