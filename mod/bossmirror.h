@@ -8,6 +8,7 @@
 // GuestHidden / DefeatHideTick, native/mod/enemy_sync.cpp Post / BossOccupied / BossPlace / BossTeleport / BossSetHidden);
 // there it follows one partner, here the owner of the fight. Static only: nothing here has run in OpenStrand.
 #include "bossmirror_rules.h"
+#include "codepins.h"
 #include "discovery.h"
 #include "storyboss.h"
 #include <array>
@@ -68,6 +69,17 @@ private:
     RefreezeGate gate_;
     int lastGauge_=-1;
 };
+// The boss gauge message's constructor and release (boss_layout.h BossGauge): the pinned build's copies take the message in rcx, the
+// Xbox build's (the RTTI-registered MsgScene constructor and RTTIObject destructor, this second) in rdx.
+inline bool msgInRdx(const std::string& build){
+#ifndef MUTANT_BOSSMIRROR_MSG_RCX
+    return build=="xbox";
+#else
+    (void)build;return false;
+#endif
+}
+// The pins of the native calls (the Xbox build's own bytes where its compile differs), checked once per image.
+const codepins::Table& pinTable();
 // The native Ops for one boss actor (Windows): the pinned calls of boss_layout.h on the actor `actor` of the kind. Throws when this
 // build differs or the actor is not the boss's. Elsewhere it throws.
 Ops nativeOps(discovery::Sampler&,Kind,uint64_t actor,uint64_t entity);

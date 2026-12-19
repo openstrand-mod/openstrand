@@ -1,6 +1,7 @@
 #include "census.h"
 // Fake memory has no UI/replay state: read actors in open world, independently of fight records.
 #include "bossstate.h"
+#include "xboxpins_test.h"
 #include "../world/json.h"
 #include <cmath>
 #include <cstring>
@@ -109,4 +110,12 @@ void writes(){
     {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::A+0x28&&++reads==3)w.put(World::Records+0xf0,uint8_t(1));};REQUIRE(!w.hit().changed&&w.writes==0);}
     {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::A+0x28&&++reads==3)w.put(World::D+0x880,World::S2);};REQUIRE(!w.hit().changed&&w.writes==0);REQUIRE(reads>=3);}
 }
-int main(){try{commands();reader();writes();std::cout<<"bossstate: fake actor/record, porter, command and write guards passed\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
+// The Xbox build: the three boss functions' pins hold its own bytes and refuse the pinned ones there.
+void xbox(){
+    const auto& t=pinTable();
+    REQUIRE(t.size()==3&&mod::xboxpins::withXbox(t)==3);
+    const std::string why=mod::xboxpins::problems(t);
+    if(!why.empty())std::cerr<<why<<"\n";
+    REQUIRE(why.empty());
+}
+int main(){try{commands();reader();writes();xbox();std::cout<<"bossstate: fake actor/record, porter, command and write guards passed\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

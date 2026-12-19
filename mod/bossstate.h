@@ -1,6 +1,7 @@
 #pragma once
 // Lab diagnostics independent of BossBattle/replay gating. Build 13300582; game_offsets.md,
 // "Boss state outside a replay". Unknown fields stay null; a health write is not proof of combat damage acceptance.
+#include "codepins.h"
 #include "discovery.h"
 #include "multiboss.h"
 #include <array>
@@ -10,6 +11,8 @@
 #include <vector>
 namespace mod::census { class Census; }
 namespace mod::bossstate {
+// The pins of the boss functions that identify the build (the Xbox build's own first bytes included), checked before a lab hit.
+const codepins::Table& pinTable();
 constexpr uint32_t NoActor=game::GameActor::NoActor;   // also read by the runtime
 struct Command { bool hit=false; unsigned damage=0; };
 std::optional<Command> parse(const std::string&,const std::string& stamp);

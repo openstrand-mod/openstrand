@@ -9,6 +9,7 @@
 #include "boss_layout.h"
 #include "damageapply.h"
 #include "storyboss.h"
+#include "xboxpins_test.h"
 #include "bt_layout.h"
 #include "../world/relay.h"
 #include "../common/test_support.h"
@@ -417,6 +418,16 @@ void isolationOwnershipAndBounds(){
      CHECK(r.valid&&r.attack==0x47&&near(r.raw,505.f,0.01f)&&near(r.out,505.f*mb::ScaleMin,0.05f)&&r.targetMatch&&r.scaled);}
 }
 
+// The Xbox build: both appliers' pins hold the build's own prologues (the same 13 and 15 whole-instruction bytes the detours steal) and
+// refuse the pinned ones there.
+void xboxBuild(){
+    const auto& t=mb::hook::pinTable();
+    CHECK(t.size()==2&&mod::xboxpins::withXbox(t)==2);
+    CHECK(t[0].builds[0].bytes.size()==13&&t[1].builds[0].bytes.size()==15);
+    const std::string why=mod::xboxpins::problems(t);
+    if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());
+    CHECK(why.empty());
+}
 void unknownBuildPinRefusal(){
     constexpr uint64_t Base=0x140000000ull;
     static const uint8_t CliffBytes[]={0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x81,0xec,0x80,0x00,0x00,0x00};
@@ -469,6 +480,7 @@ int main(){
     endToEndHumanScaling(mb::Kind::Higgs);
     higgsSpecialAndPhase2Floor();
     isolationOwnershipAndBounds();
+    xboxBuild();
     unknownBuildPinRefusal();
     if(failures){std::fprintf(stderr,"bossmirror hook: %u failure(s)\n",failures);return 1;}
     std::puts("bossmirror hook: Cliff and Higgs native applier scaling, ownership, phase-2 special, bounds and pins hold");

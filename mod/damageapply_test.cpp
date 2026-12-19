@@ -1,6 +1,7 @@
 // The game's own damage path for one hit (damageapply.h) run over a fake memory: the receiver is checked, the context is stamped
 // (attack, resource, serial, credit), one DamageInfo is built and handed to OnHit, then released. Refusals stop before any call.
 #include "damageapply.h"
+#include "xboxpins_test.h"
 #include "boss_layout.h"
 #include <cmath>
 #include <cstdio>
@@ -115,6 +116,14 @@ void finisher(){
     h.tick(1000,[](uint64_t,float&){return false;},hit);CHECK(h.pending()==0);        // unreadable: done, never hit again
 }
 }
-int main(){delivers();resourceKept();refused();finisher();
+// The Xbox build: the attack context, its parameter block and the DamageInfo init hold its own prologues and refuse the pinned ones there.
+void xboxBuild(){
+    const auto& t=pinTable();
+    CHECK(t.size()==5&&mod::xboxpins::withXbox(t)==3);
+    const std::string why=mod::xboxpins::problems(t);
+    if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());
+    CHECK(why.empty());
+}
+int main(){xboxBuild();delivers();resourceKept();refused();finisher();
     if(failures){std::fprintf(stderr,"damageapply: %u failure(s)\n",failures);return 1;}
     std::puts("damageapply: one hit goes through the game's own damage path, refusals stop before a call");return 0;}

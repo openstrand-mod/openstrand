@@ -1,6 +1,7 @@
 // The boss copy engine (bossmirror.h) over a fake copy: it freezes the copy, places it, follows the owner's hidden flag, keeps its life
 // at the owner's (never below 1), posts the gauge, holds the owner's defeat, and lets go as the rules say.
 #include "bossmirror.h"
+#include "xboxpins_test.h"
 #include <cmath>
 #include <cstdio>
 #include "../common/test_support.h"
@@ -107,7 +108,17 @@ void releaseShows(){
     // leave(): let go without a check
     Copy d;Engine g(Kind::Cliff,d.ops(),nullptr);g.step(frame(),0,true,false,true);g.leave("test");CHECK(!g.frozen()&&d.occupiedOff==1);
 }
+// The Xbox build: the native calls' pins hold its own bytes (eight pins, five with other bytes) and refuse the pinned bytes there; the
+// gauge message's constructor and release take the message in rdx there and in rcx on every other build.
+void xboxBuild(){
+    const auto& t=pinTable();
+    CHECK(t.size()==8&&mod::xboxpins::withXbox(t)==5);
+    const std::string why=mod::xboxpins::problems(t);
+    if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());
+    CHECK(why.empty());
+    CHECK(msgInRdx("xbox")&&!msgInRdx("")&&!msgInRdx("epic"));
 }
-int main(){freezeAndPlace();higgsNoGauge();hiddenFollow_();entryRefused();bandDrive();notHolding_();defeatHold();refreeze();releaseShows();
+}
+int main(){xboxBuild();freezeAndPlace();higgsNoGauge();hiddenFollow_();entryRefused();bandDrive();notHolding_();defeatHold();refreeze();releaseShows();
     if(failures){std::fprintf(stderr,"bossmirror: %u failure(s)\n",failures);return 1;}
     std::puts("bossmirror: the copy is frozen, placed, held, followed and let go as the rules say");return 0;}

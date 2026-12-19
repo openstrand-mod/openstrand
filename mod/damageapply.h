@@ -6,6 +6,7 @@
 // Ported from Stranded Together (TrollTaylor, pinned commit 937adbe: native/mod/enemy_combat.cpp ApplyCall and BossApply,
 // native/mod/bt_catlink.cpp finish); the sequence is theirs, the steps and the memory are behind Ops so a test can run it.
 // Static only: nothing here has run in OpenStrand (game_offsets.md, "Stranded Together addresses (batch 1, static)").
+#include "codepins.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
@@ -13,6 +14,8 @@
 #include <vector>
 
 namespace mod::damageapply {
+// The pins of the game calls (the Xbox build's own first bytes where its compile differs).
+const codepins::Table& pinTable();
 // The attacks that finish a catcher (hematic, floors the catcher's life only when it does not reach 0) and what they carry.
 constexpr uint16_t FinishAttack=0x168,FinishAttackAlt=0x0e;
 constexpr float FinishAmount=100.f;

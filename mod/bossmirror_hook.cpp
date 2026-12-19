@@ -46,12 +46,24 @@ void record(ApplierRead r){
 }
 float clampAmount(float v){return std::isfinite(v)?std::clamp(v,0.f,HitAmountMax):0.f;}
 float loadScale(size_t i){return bitsFloat(scaledBits[i].load(std::memory_order_acquire));}
-const codepins::Table& applierPins(){
-    static const codepins::Table pins={
-        {"cliff damage applier",BossApplier::Cliff,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x81,0xec,0x80,0x00,0x00,0x00}},
-        {"higgs damage applier",BossApplier::Higgs,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20}}};
+}
+// The Xbox build's own first bytes: the same two appliers (same arguments, entry and component offsets; the Higgs one has its
+// actor lookup inlined) compiled with other prologues. Both stay whole instructions, none relative, in the stolen 13 and 15 bytes.
+const codepins::Table& pinTable(){
+    static const codepins::Table pins=[]{
+    codepins::Table t={
+        {"cliff damage applier",BossApplier::Cliff,{0x48,0x89,0x5c,0x24,0x20,0x56,0x48,0x81,0xec,0x80,0x00,0x00,0x00},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x81,0xec,0x80,0x00,0x00,0x00}}}},
+        {"higgs damage applier",BossApplier::Higgs,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x30}}}}};
+#ifdef MUTANT_BOSSMIRROR_HOOK_XBOX_BYTES
+    for(auto& p:t)p.builds.clear();   // the mutant: the Xbox build is held to the pinned bytes
+#endif
+    return t;}();
     return pins;
 }
+namespace {
+const codepins::Table& applierPins(){return pinTable();}
 }
 bool verifyPins(discovery::Sampler& s,std::string& why){
     why=codepins::check(s,applierPins());

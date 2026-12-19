@@ -1,6 +1,7 @@
 // The cutscene follow (cutfollow.h): the rows that may be followed, the plan on the wire, the leader's watch and planner, the
 // follower's gate and records for several players, and the registry reader over fake memory.
 #include "cutfollow.h"
+#include "xboxpins_test.h"
 #include "ui.h"
 #include "../data/story/native/story_catalogue.hpp"
 #include "../common/test_support.h"
@@ -520,6 +521,12 @@ void registry(){
 }
 void pinned(){
     CHECK(pins().size()==6);   // with the two calls of a script start (scriptStart)
+    {   // the Xbox build: only the fact setter's prologue differs (its helper is inlined there); its own bytes pass, the pinned ones are refused
+        CHECK(mod::xboxpins::withXbox(pins())==1&&std::string(pins()[5].name)=="FactDatabase bool set");
+        const std::string why=mod::xboxpins::problems(pins());
+        if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());
+        CHECK(why.empty());
+    }
     Fake f;CHECK(!verify(f.sampler).empty());   // fake memory has not this build's code
 #ifndef _WIN32
     bool threw=false;try{nativeApi(f.sampler);}catch(const std::exception&){threw=true;}CHECK(threw);

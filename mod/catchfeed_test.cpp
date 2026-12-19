@@ -1,6 +1,7 @@
 // The catcher notify feed (catchfeed.h) over fake memory: the hashes, the ring (order, wrap, a full ring, producers on other
 // threads), the record reader, the feed's rules for every edge and every way an edge can be missed or doubled, and the pins.
 #include "catchfeed.h"
+#include "xboxpins_test.h"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -198,6 +199,21 @@ int main(){
         // World reset forgets all outcomes.
         tr.reset();
         CHECK(tr.size()==0&&tr.outcome(0x22,7202)==Outcome::Unknown);
+    }
+    // ---- the Xbox build: the entry and the four hash compares hold its own bytes (the hash is in another register there) and refuse
+    // the pinned ones; the 12 stolen bytes are whole instructions without a wildcard (no rip displacement among them)
+    {
+        const auto t=pins();
+        CHECK(mod::xboxpins::withXbox(t)==5&&t[1].builds.empty());   // the record search is the same bytes in both builds
+        const std::string why=mod::xboxpins::problems(t);
+        if(!why.empty())std::fprintf(stderr,"%s\n",why.c_str());
+        CHECK(why.empty());
+        const auto& x=t[0].builds[0].bytes;
+        CHECK(x.size()>=Stolen);
+        bool plain=true;for(size_t i=0;i<Stolen&&i<x.size();++i)plain&=x[i]>=0;
+        CHECK(plain);
+        const std::vector<int16_t> head={0x40,0x55,0x57,0x41,0x56,0x41,0x57,0x48,0x8d,0x6c,0x24,0xc9};   // push rbp,rdi,r14,r15; lea rbp,[rsp-0x37]
+        CHECK(std::vector<int16_t>(x.begin(),x.begin()+Stolen)==head);
     }
     if(failures)return 1;
     std::puts("catchfeed passed");return 0;

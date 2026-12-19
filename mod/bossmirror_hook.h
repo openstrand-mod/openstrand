@@ -7,6 +7,7 @@
 //   both bosses ignore DamageInfo.amount and derive damage from the attack id (game_offsets.md).
 // Pins and patch use codepins.h / codepatch.h (docs/design/hot-reload.md).
 #include "bossmirror_rules.h"
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -37,6 +38,8 @@ struct ApplierRead {
 ApplierRead lastApplier();
 // Verify the pinned prologues of both appliers in `s` (portable, read-only; returns false and fills `why` on unknown builds).
 bool verifyPins(discovery::Sampler&,std::string& why);
+// The two appliers' pins: the pinned prologues and the Xbox build's own bytes.
+const codepins::Table& pinTable();
 // Install both detours (throws when this build differs); idempotent. uninstall() puts the code back.
 void install(discovery::Sampler&);
 void uninstall();

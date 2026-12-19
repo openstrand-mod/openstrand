@@ -289,9 +289,9 @@ cutstate-test: build/cutstate-test
 test: cutstate-test
 CUTFOLLOW_SRC = cutfollow_test.cpp cutfollow.cpp cutwatch.cpp discovery.cpp groupevents.cpp
 CUTFOLLOW_MUTANTS = CUTFOLLOW_CHAIN CUTFOLLOW_BOSS CUTFOLLOW_WATCH_FIRST CUTFOLLOW_WATCH_EDGE CUTFOLLOW_WATCH_RUNNING CUTFOLLOW_PICK_TWO CUTFOLLOW_ENDED CUTFOLLOW_ONCE CUTFOLLOW_ROOT CUTFOLLOW_MOVIE CUTFOLLOW_GATE_WATCHED CUTFOLLOW_GATE_PLAYED CUTFOLLOW_GATE_AREA CUTFOLLOW_GATE_LOCALCUT CUTFOLLOW_GATE_ACTIVE CUTFOLLOW_GATE_NEAR CUTFOLLOW_SPACING CUTFOLLOW_RING CUTFOLLOW_RETAIN CUTFOLLOW_LEADERS CUTFOLLOW_TIMEOUT CUTFOLLOW_RESTORE CUTFOLLOW_BUSY CUTFOLLOW_COMPLETION CUTFOLLOW_COMPLETION_ANY CUTFOLLOW_COMPLETION_STALE CUTFOLLOW_COMPLETION_CONTEXT CUTFOLLOW_WORLD_BARRIER CUTFOLLOW_WORLD_CUTSCENE CUTFOLLOW_GATE_OWNBOSS
-build/cutfollow-test: $(CUTFOLLOW_SRC) cutfollow.h cutwatch.h cutstate.h ui.h codepins.h discovery.h groupevents.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
+build/cutfollow-test: $(CUTFOLLOW_SRC) xboxpins_test.h fakexbox.h cutfollow.h cutwatch.h cutstate.h ui.h codepins.h discovery.h groupevents.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
 	$(CXX) $(FLAGS) $(CUTFOLLOW_SRC) -o $@
-CUTFOLLOW_MUTANTS += CUTFOLLOW_RESTORE_STALE CUTFOLLOW_RESTORE_WORLD CUTFOLLOW_MODE_OFF CUTFOLLOW_MODE_NEAR CUTFOLLOW_MOVE_GUARD CUTFOLLOW_MOVE_SHORT CUTFOLLOW_TOLD CUTFOLLOW_BACK CUTFOLLOW_TRANSITION_WIRE CUTFOLLOW_TRANSITION_ACT CUTFOLLOW_TRANSITION_ANYROW
+CUTFOLLOW_MUTANTS += CUTFOLLOW_XBOX_BYTES CUTFOLLOW_RESTORE_STALE CUTFOLLOW_RESTORE_WORLD CUTFOLLOW_MODE_OFF CUTFOLLOW_MODE_NEAR CUTFOLLOW_MOVE_GUARD CUTFOLLOW_MOVE_SHORT CUTFOLLOW_TOLD CUTFOLLOW_BACK CUTFOLLOW_TRANSITION_WIRE CUTFOLLOW_TRANSITION_ACT CUTFOLLOW_TRANSITION_ANYROW
 .PHONY: cutfollow-test
 cutfollow-test: build/cutfollow-test
 	./build/cutfollow-test
@@ -1090,8 +1090,8 @@ test: worldcargo-test
 .PHONY: worldcargo-test
 # The catcher notify feed (catchfeed.h): hashes, ring, record reader, edge rules, pins.
 CATCHFEED_SRC = catchfeed_test.cpp catchfeed.cpp discovery.cpp ../core/core.cpp
-CATCHFEED_MUTANTS = CATCHFEED_HASH_SWAPPED CATCHFEED_RING_LOSS_UNCOUNTED CATCHFEED_NO_RECENT CATCHFEED_PENDING_KEPT CATCHFEED_DUPLICATE_SPAWN CATCHFEED_SPAWN_UNCONFIRMED CATCHFEED_LATE_DROPPED CATCHFEED_RECORD_GONE_SILENT CATCHFEED_GONE_FORGETS_REASON CATCHFEED_PINS_UNCHECKED CATCHFEED_ENDED_RESPAWNS CATCHFEED_OUTCOME_STALE_RESPAWN CATCHFEED_ANNIHILATE_OVERRIDDEN CATCHFEED_PLAIN_GONE_DEFEATS CATCHFEED_OUTCOME_EXPIRE_KEPT
-build/catchfeed-test: $(CATCHFEED_SRC) catchfeed.h bt_layout.h codepins.h discovery.h | build
+CATCHFEED_MUTANTS = CATCHFEED_XBOX_BYTES CATCHFEED_HASH_SWAPPED CATCHFEED_RING_LOSS_UNCOUNTED CATCHFEED_NO_RECENT CATCHFEED_PENDING_KEPT CATCHFEED_DUPLICATE_SPAWN CATCHFEED_SPAWN_UNCONFIRMED CATCHFEED_LATE_DROPPED CATCHFEED_RECORD_GONE_SILENT CATCHFEED_GONE_FORGETS_REASON CATCHFEED_PINS_UNCHECKED CATCHFEED_ENDED_RESPAWNS CATCHFEED_OUTCOME_STALE_RESPAWN CATCHFEED_ANNIHILATE_OVERRIDDEN CATCHFEED_PLAIN_GONE_DEFEATS CATCHFEED_OUTCOME_EXPIRE_KEPT
+build/catchfeed-test: $(CATCHFEED_SRC) xboxpins_test.h fakexbox.h catchfeed.h bt_layout.h codepins.h discovery.h | build
 	$(CXX) $(FLAGS) $(CATCHFEED_SRC) -o $@
 catchfeed-test: build/catchfeed-test
 	./build/catchfeed-test
@@ -2177,8 +2177,8 @@ test: unitcensus-test
 
 # Replay-independent lab boss diagnostics and owned far-boss health probe.
 BOSSSTATE_SRC = bossstate_test.cpp bossstate.cpp multiboss.cpp discovery.cpp ../core/core.cpp
-BOSSSTATE_MUTANTS = BOSSSTATE_STAMP BOSSSTATE_ARITY BOSSSTATE_RANGE BOSSSTATE_LAB BOSSSTATE_THREAD BOSSSTATE_WORLD BOSSSTATE_BOUNDS BOSSSTATE_ACTIVE BOSSSTATE_CLASS BOSSSTATE_OWNER BOSSSTATE_LIFE BOSSSTATE_POSITION BOSSSTATE_BLOOD BOSSSTATE_OWNED BOSSSTATE_RECORD BOSSSTATE_PINS BOSSSTATE_FLOOR BOSSSTATE_STALE
-build/bossstate-test: $(BOSSSTATE_SRC) bossstate.h census.h multiboss.h discovery.h | build
+BOSSSTATE_MUTANTS = BOSSSTATE_XBOX_BYTES BOSSSTATE_STAMP BOSSSTATE_ARITY BOSSSTATE_RANGE BOSSSTATE_LAB BOSSSTATE_THREAD BOSSSTATE_WORLD BOSSSTATE_BOUNDS BOSSSTATE_ACTIVE BOSSSTATE_CLASS BOSSSTATE_OWNER BOSSSTATE_LIFE BOSSSTATE_POSITION BOSSSTATE_BLOOD BOSSSTATE_OWNED BOSSSTATE_RECORD BOSSSTATE_PINS BOSSSTATE_FLOOR BOSSSTATE_STALE
+build/bossstate-test: $(BOSSSTATE_SRC) xboxpins_test.h fakexbox.h bossstate.h census.h multiboss.h discovery.h | build
 	$(CXX) $(FLAGS) $(BOSSSTATE_SRC) -o $@
 .PHONY: bossstate-test
 bossstate-test: build/bossstate-test
@@ -2577,8 +2577,8 @@ endif
 test: bt-identity-test bt-authority-test bt-snapshot-test
 # One hit through the game's own damage path (damageapply.h), over a fake memory.
 DAMAGEAPPLY_SRC = damageapply_test.cpp damageapply.cpp discovery.cpp
-DAMAGEAPPLY_MUTANTS = DAMAGE_RECEIVER DAMAGE_SERIAL DAMAGE_CREDIT FINISH_FOREVER
-build/damageapply-test: $(DAMAGEAPPLY_SRC) damageapply.h boss_layout.h codepins.h ../common/test_support.h | build
+DAMAGEAPPLY_MUTANTS = DAMAGE_XBOX_BYTES DAMAGE_RECEIVER DAMAGE_SERIAL DAMAGE_CREDIT FINISH_FOREVER
+build/damageapply-test: $(DAMAGEAPPLY_SRC) xboxpins_test.h fakexbox.h damageapply.h boss_layout.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(DAMAGEAPPLY_SRC) -o $@
 DAMAGEAPPLY_MUTANTS += FINISH_OLD_WORLD FINISH_STALE_ENTITY
 damageapply-test: build/damageapply-test
@@ -2607,8 +2607,8 @@ enemyattack-test: build/enemyattack-test
 test: enemyattack-test
 .PHONY: enemyattack-test
 BOSSMIRROR_SRC = bossmirror_test.cpp bossmirror.cpp storyboss.cpp bts.cpp config.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
-BOSSMIRROR_MUTANTS = MIRROR_ENGINE_NO_FREEZE_CHECK MIRROR_ENGINE_LIFE_ZERO MIRROR_ENGINE_GAUGE_REPEAT MIRROR_ENGINE_HIDE_ALWAYS MIRROR_ENGINE_DEFEAT_LIFE
-build/bossmirror-test: $(BOSSMIRROR_SRC) bossmirror.h bossmirror_rules.h boss_layout.h storyboss.h ../common/test_support.h | build
+BOSSMIRROR_MUTANTS = BOSSMIRROR_XBOX_BYTES BOSSMIRROR_MSG_RCX MIRROR_ENGINE_NO_FREEZE_CHECK MIRROR_ENGINE_LIFE_ZERO MIRROR_ENGINE_GAUGE_REPEAT MIRROR_ENGINE_HIDE_ALWAYS MIRROR_ENGINE_DEFEAT_LIFE
+build/bossmirror-test: $(BOSSMIRROR_SRC) xboxpins_test.h fakexbox.h bossmirror.h bossmirror_rules.h boss_layout.h storyboss.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(BOSSMIRROR_SRC) -o $@
 bossmirror-test: build/bossmirror-test
 	./build/bossmirror-test
@@ -2628,8 +2628,8 @@ test: bossmirror-rules-test
 # A4 native boss applier scaling fake oracle (bossmirror_hook.h, bossmirror_glue.h, storyboss.h): Cliff and Higgs applier detours.
 BOSSMIRROR_HOOK_SRC = bossmirror_hook_test.cpp bossmirror_hook.cpp bossmirror_glue.cpp catchercopy.cpp enemyattack.cpp bossapi.cpp $(SPAWNERS_PARTS) bodypool.cpp multiboss.cpp btprobe.cpp spawnreg.cpp spawnwire.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp enemyanim.cpp actor_layout.cpp mule_goal.cpp mstate.cpp posehook.cpp bossmirror.cpp damageapply.cpp storyboss.cpp bts.cpp config.cpp providers.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 BOSSMIRROR_HOOK_SRC += cutfollow.cpp cutwatch.cpp groupevents.cpp
-BOSSMIRROR_HOOK_MUTANTS = APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED APPLIER_READ_RAW MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
-build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build
+BOSSMIRROR_HOOK_MUTANTS = BOSSMIRROR_HOOK_XBOX_BYTES APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED APPLIER_READ_RAW MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
+build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) xboxpins_test.h fakexbox.h bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(BOSSMIRROR_HOOK_SRC) -o $@
 BOSSMIRROR_HOOK_MUTANTS += FINISH_CATCHER_IDENTITY
 bossmirror-hook-test: build/bossmirror-hook-test

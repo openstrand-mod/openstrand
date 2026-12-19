@@ -515,6 +515,16 @@
    "pinned": "0x234ceb0",
    "build": "0x23b7ce0",
    "why": "Entity SetParentAndAttachToHelper body: each build's exported-binding thunk (named by the string Entity_ExportedSetParentAndAttachToHelper, registered next to the neighbouring Entity bindings) jumps to it, and it is that thunk's only caller; same arguments (entity, parent, helper name, flag), same steps (helper name string, set parent call, flag sets bit 0x200 of the entity's +0x88, teleport message sent when the name is not empty and a parent is given)"
+  },
+  {
+   "pinned": "0x240b760",
+   "build": "0x248c4c0",
+   "why": "the MsgScene constructor: both write the MsgScene vtable (paired), byte [this+8]=0 and byte [this+0x10]=1 and nothing else. The pinned build's copy takes this in rcx and returns it, the Xbox build's is the RTTI-registered constructor (MsgScene ctor 0x2403e70 -> 0x248c4c0) and takes this in rdx, so a caller passes the message in both registers or picks the register by build; the boss gauge message (MsgMissionGameActorNotify, whose own Xbox constructor 0x398d8d0 inlines the same three stores) is built with it"
+  },
+  {
+   "pinned": "0x19f0360",
+   "build": "0x196f0d0",
+   "why": "the RTTIObject destructor body: both only store the RTTIObject vtable (paired, 0x3b86610 -> 0x4325980) into the object and return. The pinned build's body takes the object in rcx; its RTTI-registered destructor 0x19208e0 is a thunk that moves rdx into rcx and jumps here, and the Xbox build's 0x196f0d0 (the pair of that thunk) is the same store taking the object in rdx"
   }
  ],
  "sites": [
