@@ -40,31 +40,32 @@ std::optional<std::vector<std::array<double,3>>> structures(const std::vector<ui
     }
     return out;
 }
-std::optional<join::Plan> landing(const Grant& g,const std::vector<std::array<double,3>>& structures,bool known){
-    auto p=g.game;
+std::optional<join::Plan> landing(const Grant& g,const std::vector<std::array<double,3>>& structures,bool known,std::string* why){
+    auto p=g.game;auto no=[&](const char* text)->std::optional<join::Plan>{if(why)*why=text;return {};};
 #ifndef MUTANT_TRAVEL_BOUNDS
-    if(!known||!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||std::abs(p[0])>15990||std::abs(p[1])>15990||p[2]<-499||p[2]>2999)return {};
+    if(!known||!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||std::abs(p[0])>15990||std::abs(p[1])>15990||p[2]<-499||p[2]>2999)return no(known?"that place is outside the map":"the structures near there could not be read");
 #else
     (void)known;
 #endif
     // Three metres beside the target, with the same one-metre lift the riders use when set down.
     p[0]+=3;p[2]+=1;
 #ifndef MUTANT_TRAVEL_STRUCTURE
-    for(auto& s:structures){for(double v:s)if(!std::isfinite(v))return {};if(std::hypot(s[0]-p[0],s[1]-p[1])<60&&std::abs(s[2]-p[2])<30)return {};}
+    for(auto& s:structures){for(double v:s)if(!std::isfinite(v))return no("the structures near there could not be read");if(std::hypot(s[0]-p[0],s[1]-p[1])<60&&std::abs(s[2]-p[2])<30)return no("that player is too close to a structure");}
 #else
     (void)structures;
 #endif
     join::Plan plan;plan.position={p[0],p[2],p[1]};return plan;
 }
 std::optional<join::Plan> Decision::take(const Grant& g,const State& s,uint32_t area,uint64_t now,const std::vector<std::array<double,3>>& structures,bool known){
-    auto target=std::move(target_);target_.clear();
+    auto target=std::move(target_);target_.clear();why_.clear();
 #ifndef MUTANT_TRAVEL_GRANT
-    if(target.empty()||target!=g.target||now<at_||now-at_>FreshMs||area!=g.area)return {};
+    if(target.empty()||target!=g.target||now<at_||now-at_>FreshMs){why_="the server's answer came too late";return {};}
+    if(area!=g.area){why_="that player is in another region";return {};}
 #else
     (void)target;(void)area;(void)now;
 #endif
-    if(!ready(s,g.cases))return {};
-    return landing(g,structures,known);
+    if(!ready(s,g.cases)){why_="you must be in play, on foot and within the cargo rule";return {};}
+    return landing(g,structures,known,&why_);
 }
 bool Menu::show(){dialog::Request r;if(players_.empty()){r.body=u"No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.";r.rows={u"Close"};}
     else{r.body=u"Travel to "+serverinfo::wide(players_[page_].name)+u"?";r.rows={u"Next player",u"Go",u"Close"};}return api_.open(r);}

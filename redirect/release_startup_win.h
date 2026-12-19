@@ -79,6 +79,11 @@ inline bool release_redirect_enabled() {
 #ifndef MUTANT_TICKET_NO_OBSERVER
     if(!SetEnvironmentVariableW(L"COOP_THREAD_TRACE",L"1"))return release_passthrough();
 #endif
+#ifdef COOP_TEST_PAD
+    // build/testpad-avrt.dll only, never released: a test copy that a ticket starts (the Xbox app's) with the scripted
+    // gamepad, keyboard and mouse the kit's copies get through their environment (virtual_pad.h).
+    if(!SetEnvironmentVariableW(L"COOP_VIRTUAL_PAD",L"1"))return release_passthrough();
+#endif
     release_ticket_selected=true;
     return true;
 #endif

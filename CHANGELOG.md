@@ -9,6 +9,12 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **A catcher fight lost too much of the catcher's health when it was handed to a nearer player:** the damage done
   before the hand-over was taken off a second time. The catcher now keeps the health it had.
+- **A refused travel to another player says why:** too close to a structure, another region, not on foot or over the
+  cargo rule, or a late answer from the server. Before, one message named all of them.
+- **A case MULEs stole comes back to the same place in every game:** another game's own MULE no longer keeps a second
+  copy, and a case left on the MULEs' truck goes home when no porter is at the truck.
+- **A player who joins a shared story for the first time while the host has no save yet** starts the New Game together
+  with the host instead of in a playthrough of their own.
 
 ## v0.4.2 (2026-12-17, alpha)
 

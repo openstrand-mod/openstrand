@@ -65,7 +65,7 @@ namespace mod_runtime {
 #else
                         chatLines.emplace_back(u"Travel native move unavailable in this build.");
 #endif
-                    }else{chatLines.emplace_back(u"Travel refused: player state, stale answer or landing near a structure.");note("TRAVEL refused local state, answer age, region or landing\n");}
+                    }else{chatLines.emplace_back(u"Travel refused: "+mod::serverinfo::wide(travelDecision.why())+u".");note(("TRAVEL refused here: "+travelDecision.why()+"\n").c_str());}
                 }
                 travelPending.clear();
             }else{

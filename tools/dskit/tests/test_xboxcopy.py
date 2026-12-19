@@ -122,6 +122,19 @@ class XboxSlot(unittest.TestCase):
         listed = text.split('Keys[] = {', 1)[1].split('};', 1)[0]
         self.assertEqual(sorted(xboxcopy.TICKET_KEYS), sorted(k.strip().strip('"') for k in listed.replace('\n', '').split(',') if k.strip()))
 
+    def test_scripted_input_takes_the_kits_own_proxy_and_never_the_players(self):
+        with tempfile.TemporaryDirectory() as tree:
+            build = pathlib.Path(tree) / 'redirect/build'; build.mkdir(parents=True)
+            self.assertEqual(xboxcopy.proxy_dll(tree, dict(virtual_pad=True)).name, 'avrt.dll')   # not built: the player proxy, no scripted input
+            (build / 'testpad-avrt.dll').write_bytes(b'x')
+            self.assertEqual(xboxcopy.proxy_dll(tree, dict(virtual_pad=True)).name, 'testpad-avrt.dll')
+            self.assertEqual(xboxcopy.proxy_dll(tree, dict(virtual_pad=False)).name, 'avrt.dll')
+            self.assertEqual(xboxcopy.proxy_dll(tree, {}).name, 'avrt.dll')
+        root = pathlib.Path(__file__).resolve().parents[3]
+        rules = [l for l in (root / 'redirect/Makefile').read_text().splitlines() if 'COOP_TEST_PAD' in l]
+        self.assertEqual(len(rules), 1); self.assertNotIn('AVRT_VERSION_RES', rules[0])
+        self.assertNotIn('testpad', (root / 'tools/release.sh').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

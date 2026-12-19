@@ -29,6 +29,12 @@ int main(){
     for(auto pos:{std::array<double,3>{17000,20,30},{10,17000,30},{10,20,-501},{10,20,3001},{std::numeric_limits<double>::quiet_NaN(),20,30}}){Grant bad=*g;bad.game=pos;CHECK(!landing(bad,{},true));}
     {Decision d;CHECK(!d.take(*g,good,200,100,{},true));d.request("2",100);CHECK(d.take(*g,good,200,100,{},true));CHECK(!d.take(*g,good,200,100,{},true));}
     {Decision d;d.request("3",100);CHECK(!d.take(*g,good,200,100,{},true));d.request("2",100);CHECK(!d.take(*g,good,200,3101,{},true));d.request("2",100);CHECK(!d.take(*g,good,100,101,{},true));d.request("2",100);CHECK(!d.take(*g,good,200,99,{},true));}
+    // A refusal names its own cause, and a plan clears it.
+    {Decision d;auto why=[&](const State& s,uint32_t area,uint64_t now,const std::vector<std::array<double,3>>& near,bool known){d.request("2",100);d.take(*g,s,area,now,near,known);return d.why();};
+     auto foot=good;foot.play=false;
+     CHECK(why(good,200,3101,{},true).find("too late")!=std::string::npos);CHECK(why(good,100,101,{},true).find("region")!=std::string::npos);
+     CHECK(why(foot,200,101,{},true).find("on foot")!=std::string::npos);CHECK(why(good,200,101,{{13,20,30}},true).find("close to a structure")!=std::string::npos);
+     CHECK(why(good,200,101,{},false).find("could not be read")!=std::string::npos);CHECK(why(good,200,101,{},true).empty());}
     {Game game;Menu menu(game.api());CHECK(menu.start({{"2","Bob"},{"3","Cy"}},0));CHECK(game.last.rows.size()==3);game.answer=0;CHECK(!menu.tick(true,10));CHECK(!menu.tick(true,11));CHECK(game.last.body.find(u"Cy")!=std::u16string::npos);game.answer=1;auto id=menu.tick(true,12);CHECK(id&&*id=="3"&&!menu.active());
      CHECK(menu.start({{"2","Bob"}},20));game.answer=1;CHECK(!menu.tick(false,21));CHECK(menu.start({},30));game.answer=0;CHECK(!menu.tick(true,31));}
     {Game game;serverinfo::Fetch fetch;bool selected=false;fetch.travel=[&]{selected=true;};serverinfo::Screen info(game.api(),fetch,[](const std::string&){});serverinfo::Facts facts;info.tick(true,true,facts,0);CHECK(game.last.rows.back()==u"Go to player");game.answer=1;info.tick(false,true,facts,1);CHECK(selected&&!info.open());}

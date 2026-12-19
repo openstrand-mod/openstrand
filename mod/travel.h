@@ -38,13 +38,14 @@ std::string body(const State&,const std::string& target={});
 std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>&,mod::ImageBase imageBase,uint64_t imageSize);
 // The landing stays clear of known structures. Unknown table or bad coordinates refuses it. The native teleport
 // performs the riders' ground placement (+/-2 m). Its follow-up read checks for a fall; it never retries.
-std::optional<join::Plan> landing(const Grant&,const std::vector<std::array<double,3>>& structures,bool tableKnown);
+std::optional<join::Plan> landing(const Grant&,const std::vector<std::array<double,3>>& structures,bool tableKnown,std::string* why=nullptr);
 class Decision {
 public:
     void request(std::string target,uint64_t now){target_=std::move(target);at_=now;}
+    const std::string& why() const {return why_;}   // why the last take() gave no plan, in words for the player; "" when it gave one
     std::optional<join::Plan> take(const Grant&,const State&,uint32_t area,uint64_t now,const std::vector<std::array<double,3>>& structures,bool tableKnown);
 private:
-    std::string target_;uint64_t at_=0;
+    std::string target_,why_;uint64_t at_=0;
 };
 // One player per page. Next, Go, Close fit the game's three-button dialogue; Go is an explicit confirmation.
 class Menu {

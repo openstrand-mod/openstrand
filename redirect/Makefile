@@ -24,6 +24,9 @@ AVRT_DEPS = $(PROXY_DEPS) avrt.def avrt_stubs.inc
 # AVRT_VERSION_RES: the release's VERSIONINFO resource object (tools/release.sh), empty otherwise.
 build/avrt.dll: $(AVRT_DEPS) | build
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -shared $(PROXY_SRC) avrt.def $(AVRT_VERSION_RES) -o $@ $(LIBS)
+# The kit's, for the Xbox app's copy (tools/dskit/kit/xboxcopy.py): the player proxy with the scripted gamepad. Never released.
+build/testpad-avrt.dll: $(AVRT_DEPS) | build
+	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DCOOP_TEST_PAD -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
 # The proxy's lease on the mod's API (api_lease.h).
 build/api-lease-test: api_lease_test.cpp api_lease.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@

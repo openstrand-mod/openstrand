@@ -213,6 +213,17 @@ def init(other):
     return target
 
 
+TEST_PROXY = 'testpad-avrt.dll'
+
+
+def proxy_dll(tree, config):
+    """The proxy for a start with mod config CONFIG: the player build's, or with virtual_pad the kit's own build of it
+    (make -C redirect build/testpad-avrt.dll), the same code with the scripted gamepad, keyboard and mouse on. A ticket
+    cannot switch those on in the player build."""
+    build = Path(tree) / 'redirect/build'
+    return build / TEST_PROXY if config.get('virtual_pad') and (build / TEST_PROXY).is_file() else build / 'avrt.dll'
+
+
 def launch(n, run_file, peers='127.0.0.1'):
     """Start the Xbox copy in copy N's place: the checkout's mod.dll in its data folder, the release proxy beside its
     ds.exe, the start ticket, the package through the shell. The run file holds its identity (pid, creation time,
@@ -227,12 +238,13 @@ def launch(n, run_file, peers='127.0.0.1'):
     for d in ('local', 'locallow', 'roaming', 'documents', 'savedgames', 'profile', 'mod'): (root / d).mkdir(parents=True, exist_ok=True)
     c = json.loads((root / 'mod/mod.json').read_text()) if (root / 'mod/mod.json').exists() else None
     if not c: raise SystemExit('the Xbox copy has no mod.json: xboxcopy.py init first')
-    if c.get('virtual_pad'):   # a smoke's shared setup asks for one; a ticket cannot switch it on, and the mod refuses the config without it
+    dll = proxy_dll(W, c)
+    if c.get('virtual_pad') and dll.name != TEST_PROXY:   # no test proxy built: the player proxy has no scripted input, and refuses a config that asks for it
         c['virtual_pad'] = False
         tmp = root / 'mod/mod.json.tmp'; tmp.write_text(json.dumps(c)); tmp.replace(root / 'mod/mod.json')
     tmp = root / 'mod/mod.dll.tmp'; shutil.copy(W / 'mod/build/mod.dll', tmp); tmp.replace(root / 'mod/mod.dll')
     saves = tree_hash(account_saves())
-    proxy = game() / 'avrt.dll'; added = not proxy.exists(); shutil.copy(W / 'redirect/build/avrt.dll', proxy)
+    proxy = game() / 'avrt.dll'; added = not proxy.exists(); shutil.copy(dll, proxy)
     t = ticket(); t.parent.mkdir(parents=True, exist_ok=True)
     started = ps('Get-Date -Format o').strip()
     try:
