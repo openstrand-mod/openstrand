@@ -54,6 +54,11 @@ std::string refusal(int row){
     if(sc::GuidZero(d->play)&&!sc::DemoSelfStart(*d))return "no play fact and no self-start";
     return {};
 }
+int missionOf(int row){const sc::DemoRow* d=sc::Demo(row);return d?d->mission:0;}
+bool runsOn(int row){
+    const sc::DemoRow* d=sc::Demo(row);const sc::DemoRow* n=sc::Demo(row+1);
+    return d&&n&&d->mission>0&&n->mission==d->mission&&n->chain;
+}
 int64_t keyOfRow(int row){const sc::DemoRow* d=sc::Demo(row);return d&&plannable(row)?hashKey(idOf(*d)):0;}
 int rowOfKey(int64_t key){auto& m=index().byKey;auto f=m.find(key);return f==m.end()?-1:f->second;}
 bool hasPlayFact(int row){const sc::DemoRow* d=sc::Demo(row);return d&&!sc::GuidZero(d->play);}
@@ -150,6 +155,9 @@ std::optional<uint64_t> nativeWorld(const discovery::Sampler& s){
 // ---- wire
 groupevents::Event toEvent(const Plan& p){
     groupevents::Event e;e.kind="cutplan";e.key=keyOfRow(p.row);e.value=p.ended?3:p.kind==Kind::Idle?1:2;
+#ifndef MUTANT_CUTFOLLOW_ORDER_WIRE
+    if(!p.ended&&p.handedIn)e.value+=3;
+#endif
     auto clamp=[](double x){return std::isfinite(x)?std::clamp(x,-1.0e6,1.0e6):0.0;};
     e.data={double(cutwatch::encodeArea(p.area,p.guarded)),clamp(p.pos[0]),clamp(p.pos[1]),clamp(p.pos[2])};
 #ifndef MUTANT_CUTFOLLOW_TRANSITION_WIRE
@@ -159,15 +167,16 @@ groupevents::Event toEvent(const Plan& p){
 }
 Heard fromEvent(const groupevents::Event& e){
     Heard h;
-    if(e.kind!="cutplan"||e.party<=0||e.key<1||e.value<1||e.value>3||(e.data.size()!=4&&e.data.size()!=5))return h;
+    if(e.kind!="cutplan"||e.party<=0||e.key<1||e.value<1||e.value>5||(e.data.size()!=4&&e.data.size()!=5))return h;
     for(double x:e.data)if(!std::isfinite(x)||std::fabs(x)>1.0e6)return h;
     const int row=rowOfKey(e.key);
     if(row<0)return h;
     const double area=e.data[0];
     if(area!=std::floor(area)||area<-1||area>32000)return h;
     const bool fact=hasPlayFact(row);
-    if(e.value==2&&!fact)return h;                     // a play fact plan for a row that has none
-    h.plan.row=row;h.plan.ended=e.value==3;h.plan.kind=e.value==1||(!fact)?Kind::Idle:Kind::Fact;
+    const int64_t v=e.value>3?e.value-3:e.value;
+    if(v==2&&!fact)return h;                     // a play fact plan for a row that has none
+    h.plan.row=row;h.plan.ended=v==3;h.plan.handedIn=e.value>3;h.plan.kind=v==1||(!fact)?Kind::Idle:Kind::Fact;
     h.plan.area=cutwatch::decodeArea(int(area),h.plan.guarded);h.plan.pos={e.data[1],e.data[2],e.data[3]};
     if(e.data.size()==5){
         const double t=e.data[4];
@@ -296,6 +305,12 @@ GateOut gate(const GateIn& in){
     if(in.played==1)return {Verdict::Hold,"this game has played it (its play fact is set)"};
 #endif
     if(!in.inWorld)return {Verdict::Wait,"not in the world"};
+#ifndef MUTANT_CUTFOLLOW_GATE_ORDER
+    if(in.orderDone==0)return {Verdict::Hold,"it runs on past an order still open here: it plays at this player's own hand-in"};
+#endif
+#ifndef MUTANT_CUTFOLLOW_GATE_ORDER_UNREAD
+    if(in.orderDone<0)return {Verdict::Wait,"whether its order is completed here is not read yet"};
+#endif
     if(in.areaChanging)return {Verdict::Wait,"an area change is under way"};
     // near: a cutscene beyond the distance, or in another area, is not this player's: nothing is started and nobody moved here
 #ifndef MUTANT_CUTFOLLOW_MODE_NEAR
@@ -439,6 +454,12 @@ std::vector<Act> Follower::step(const Env& env,double now){
         for(auto& kv:recs_)if(kv.first!=r.row&&(kv.second.state==Asked||kv.second.state==Running))g.otherActive=true;
         g.pullAllowed=pulls_.allow(now)&&r.pulls<PullsPerPlan;g.pulled=r.pulls>0;g.played=env.played?env.played(r.row):-1;
         g.leaderArea=r.plan.area;g.area=env.area;
+#ifndef MUTANT_CUTFOLLOW_ORDER_ANYROW
+        if(r.plan.handedIn&&runsOn(r.row))
+#else
+        if(r.plan.handedIn)
+#endif
+            g.orderDone=env.orderDone?env.orderDone(missionOf(r.row)):-1;
         g.dist=env.poseKnown?dist3(env.pos,r.plan.pos):-1;
         g.probe=env.probe?env.probe(r.row):Probe{};
         g.mode=env.watch.mode;g.nearM=env.watch.nearM;

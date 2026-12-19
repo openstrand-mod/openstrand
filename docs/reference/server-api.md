@@ -573,7 +573,8 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
     `name`, never back to its sender. Cap: 16 entries/player (`429`); 60 says per 10 s/player (`429`).
 - `cutplan`
   - Payload: `key` (52-bit hash of the cutscene row's play fact, or of its network when it has none), `value` (`1` an idle
-    network's start, `2` a play fact, `3` the leader's cutscene is over), `data: [area, x, y, z]` (a whole area number -1..32000
+    network's start, `2` a play fact, `3` the leader's cutscene is over, `4` and `5` as `1` and
+    `2` when the leader's game has completed the order the scene belongs to, or could not read it), `data: [area, x, y, z]` (a whole area number -1..32000
     and the leader's place; an area number from 20000 up is the area plus 20000 and says the leader's move guard held, which
     the server passes on untouched, and an older mod reads it as another area and does not follow); a fifth number, when
     there is one, is the scene's transition integer as the leader's game set it (a whole number 1..1000000, `400` otherwise;

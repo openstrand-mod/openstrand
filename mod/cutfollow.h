@@ -38,6 +38,12 @@ using Guid=cutstate::Guid;
 // class, so they never get here; the root classes veto the rest (Planner).
 std::string refusal(int row);
 inline bool plannable(int row){return refusal(row).empty();}
+// The order (mission) of the row, 0 unknown; and whether the row's cutscene runs on into the next one of the same order (the next
+// row is `chain`). Such a scene behind an order's hand-in carries the story to its next piece (order 10: cs00_s00300 to Sam's
+// death): a game whose own order is still open has no next piece and is left without its controls (live 2026-12-20), so it is
+// not started there; the player has these scenes at his own hand-in.
+int missionOf(int row);
+bool runsOn(int row);
 // The row on the wire: a 52-bit hash of its play fact GUID (its network GUID when it has none), never 0. rowOfKey: -1 unknown.
 int64_t keyOfRow(int row);
 int rowOfKey(int64_t key);
@@ -89,8 +95,9 @@ struct Plan {
     int area=-1;std::array<double,3> pos{};               // the leader's area and place (game axes, Z up) when it began
     bool guarded=false;                                   // his private-room guard held when he said it: nobody is moved to it (cutwatch.h)
     int transition=0;                                     // the leader's transition integer of the row (scriptStart), 0 none or not read
+    bool handedIn=false;                                  // the leader's game has completed the order this row belongs to, or could not read it (runsOn)
 };
-// Event kind `cutplan`: key keyOfRow, value 1 idle plan, 2 play fact plan, 3 ended; data: area, x, y, z. The server sets the party.
+// Event kind `cutplan`: key keyOfRow, value 1 idle plan, 2 play fact plan, 3 ended, 4 and 5 as 1 and 2 with the row's order handed in by the leader; data: area, x, y, z. The server sets the party.
 // A guarded plan says its area plus cutwatch::GuardAreaOffset (no new field: older games and servers take it as before).
 // A plan with a transition integer says it as a fifth number (only when it is above 0, so a plan without one is as before).
 groupevents::Event toEvent(const Plan&);
@@ -156,6 +163,9 @@ struct GateIn {
     int leaderArea=-1,area=-1;
     double dist=-1;           // Sam to the leader's place (-1 unknown)
     Probe probe;
+    // The scene runs on into the next ones (runsOn) and the leader has handed its order in: whether this game has completed that
+    // order (1, 0 no, -1 not read). 1 too when the rule does not apply.
+    int orderDone=1;
     // How the others' cutscenes are watched (cutwatch.h): the mode, the distance of `near` (0 no limit), whether the row is shorter than
     // the least that moves anyone, and the guard's reason (nullptr none) for a move.
     cutwatch::Mode mode=cutwatch::Mode::Anywhere;double nearM=0;bool shortCut=false;const char* guard=nullptr;
@@ -184,6 +194,7 @@ struct Env {
     cutwatch::GuardIn guard;                                   // this game's own room and passage state; the leader's comes with the plan
     std::function<Probe(int row)> probe;      // what this game has of the row's network (read only)
     std::function<int(int row)> played;       // 1 played here, 0 not, -1 not read
+    std::function<int(int mission)> orderDone;   // this game has completed the story order: 1, 0 no, -1 the orders are not read
     // The exact completion fact of the row (completionFact): 1 true, 0 false, -1 not read or no such fact. Read only.
     std::function<int(int row)> finished;
 };

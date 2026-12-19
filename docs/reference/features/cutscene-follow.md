@@ -60,7 +60,14 @@ comes later in the same cutscene opens one more plan.
 - a self-starting idle network is started by its own start function;
 - the network is not in this game's registry (its scene is not streamed in) and Sam is more than 40 m from the leader's place:
   Sam is moved next to it (a spot of his own on a ring round the place) so it streams in, then the gate is asked again;
-- already played here, already running, or this game watched it: held.
+- already played here, already running, or this game watched it: held;
+- the scene runs on into the next ones (`runsOn`, 25 of the 98 followable rows), the leader has handed its order in, and the
+  order is still open here: held. The player sees these scenes at their own hand-in.
+
+The last rule is there because such a chain carries the story on. Behind order 10, `cs00_s00300` runs through to Sam's death.
+In a game whose own order was still open the story had no next piece after it, and Sam stood at the crater without his
+controls for good (live 2026-12-20, three runs, with two Steam copies too). Scenes in the middle of an order, and scenes that
+end by themselves, are watched together as before.
 
 A followed cutscene ends when this game's cutscene kind falls (quiet for 1.5 s). One row runs on into its boss fight with the
 kind still set: the Order 16 arrival `cs02_s03300` (catalogue row 60, live 2026-12-12), whose follower stayed at

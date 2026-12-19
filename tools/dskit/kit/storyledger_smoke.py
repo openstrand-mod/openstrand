@@ -220,8 +220,8 @@ def configure(c, slot):
     # STORYLEDGER_FACTS=0: the group's story facts are read but not set here (a control run for the last stage: a fact of the
     # next order's cutscenes, set in a game that still has the order to finish, makes its story skip them).
     if os.environ.get('STORYLEDGER_FACTS') == '0': c['story_facts_apply'] = False
-    # STORYLEDGER_FOLLOW=1: the players' default. The first holder is taken into the other's cutscenes, sees them to their end and
-    # only then hands in the order he still has open.
+    # STORYLEDGER_FOLLOW=1: the players' default. The first holder still has the order open, so the cutscenes behind the other's
+    # hand-in must not start in his game (they left him without controls, live 2026-12-20); he gets them at his own hand-in.
     if FOLLOW: c['cutscene_follow'] = True
 
 
@@ -566,8 +566,13 @@ def stage_complete():
     check('server_all_four_delivered', all(got.get('u%d.%d' % (MISSION, u), {}).get('where') == 'delivered' for u in UNITS) or all(
         c.get('where') == 'delivered' for c in feed(o).values()))
     if FOLLOW:
+        # His own order is open, and the scene behind the other's hand-in runs on into the next ones: held (cutfollow.h runsOn).
+        def held(): return re.findall(r'^CUTFOLLOW held: [^\n]*order still open here[^\n]*', log(h), re.M)[:8]
+        wait(held, 30, 2.0)
+        v['holder_held'] = held()
         v['holder_followed'] = re.findall(r'^CUTFOLLOW [^\n]*began here[^\n]*', log(h), re.M)[:8]
-        check('holder_followed_a_cutscene', bool(v['holder_followed']))
+        check('holder_held_at_his_open_order', bool(v['holder_held']))
+        check('holder_not_taken_into_the_cutscene', not v['holder_followed'])
         v['holder_follow_screens'] = drive_to_calm(h, limit=COMPLETE_SKIP_S)
         if not v['holder_follow_screens']['ok']:   # what he sees, and whether it passes by itself
             v['followed_pictures'] = [live.pictures('followed')]

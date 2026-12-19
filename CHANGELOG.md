@@ -26,6 +26,9 @@ verification status is in [STATUS.md](STATUS.md).
   not play and the next order did not begin, because the friend's "already played" marks had been copied into that
   player's game too early. A game now takes such a mark only once its own story is past that order. Seen with
   order 10, with the group's shared cutscenes switched off.
+- **A player could be left standing without controls after a friend handed in a story order:** the friend's cutscenes were
+  started in their game while their own order was still open, and the story had nothing to go on to afterwards. Story scenes
+  that run on into the next ones now wait for each player's own hand-in. All other shared cutscenes are still watched together.
 - **A refused travel to another player says why:** too close to a structure, another region, not on foot or over the
   cargo rule, or a late answer from the server. Before, one message named all of them.
 - **A case MULEs stole comes back to the same place in every game:** another game's own MULE no longer keeps a second

@@ -43,7 +43,8 @@ static void plans(){
     CHECK(s.say(tb,plan(k,2))==200);auto ra=s.read(ta,"cutplan");CHECK(ra.size()==1&&ra[0].get("name").string()=="bob");   // two leaders, two parties
     CHECK(s.read(tb,"cutplan")[0].get("party").integer()!=ra[0].get("party").integer());
     // the checks
-    CHECK(s.say(ta,plan(k,0))==400&&s.say(ta,plan(k,4))==400&&s.say(ta,plan(0,2))==400&&s.say(ta,plan(int64_t(1)<<52,2))==400);
+    CHECK(s.say(ta,plan(k,4))==200&&s.say(ta,plan(k,5))==200);       // 4 and 5: the leader's order is handed in
+    CHECK(s.say(ta,plan(k,0))==400&&s.say(ta,plan(k,6))==400&&s.say(ta,plan(0,2))==400&&s.say(ta,plan(int64_t(1)<<52,2))==400);
     CHECK(s.say(ta,plan(k,2,40000))==400&&s.say(ta,plan(k,2,-2))==400&&s.say(ta,R"({"kind":"cutplan","key":5,"value":2,"data":[2.5,1,2,3]})")==400);
     CHECK(s.say(ta,plan(k,2,3,2e6))==400);
     CHECK(s.say(ta,R"({"kind":"cutplan","key":5,"value":2,"data":[1,2,3]})")==400&&s.say(ta,R"({"kind":"cutplan","key":5,"value":2})")==400);

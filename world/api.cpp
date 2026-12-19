@@ -641,8 +641,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         const Value& v=d.get("data");
 #ifndef MUTANT_CUTPLAN_DATA
         auto real=[](const Value& x){return (x.isInt()||x.kind()==json::Value::Real)&&std::isfinite(x.real())&&std::fabs(x.real())<=CutPlanMost;};
-        if(key<1||key>=(int64_t(1)<<52)||value<1||value>3||v.kind()!=json::Value::Array||(v.items().size()!=4&&v.items().size()!=5))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed, and at most a fifth (the transition)");
-        for(auto& x:v.items())if(!real(x))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed, and at most a fifth (the transition)");
+        if(key<1||key>=(int64_t(1)<<52)||value<1||value>5||v.kind()!=json::Value::Array||(v.items().size()!=4&&v.items().size()!=5))return refuse(400,"cutplan","a key, a state 1..5 and four numbers (area, x, y, z) are needed, and at most a fifth (the transition)");
+        for(auto& x:v.items())if(!real(x))return refuse(400,"cutplan","a key, a state 1..5 and four numbers (area, x, y, z) are needed, and at most a fifth (the transition)");
         if(!v.items()[0].isInt()||v.items()[0].integer()<-1||v.items()[0].integer()>32000)return refuse(400,"cutplan","the area is a whole number -1..32000");
 #ifndef MUTANT_CUTPLAN_TRANSITION
         if(v.items().size()==5&&(!v.items()[4].isInt()||v.items()[4].integer()<1||v.items()[4].integer()>1000000))return refuse(400,"cutplan","the transition is a whole number 1..1000000");

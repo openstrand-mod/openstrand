@@ -533,8 +533,40 @@ void pinned(){
 #endif
 }
 }
+// A scene that runs on into the next ones (order 10: cs00_s00300 to Sam's death) and is played behind the order's hand-in is not
+// started in a game whose own order is still open: it would be left without its controls (live 2026-12-20).
+void openOrder(){
+    int chained=-1,alone=-1,heads=0;
+    for(int i=0;i<sc::kDemoCount;++i)if(plannable(i)){
+        if(std::strcmp(sc::Demo(i)->name,"cs00_s00300")==0)chained=i;
+        if(runsOn(i))++heads;else if(alone<0&&hasPlayFact(i))alone=i;}
+    CHECK(chained>=0&&alone>=0&&runsOn(chained)&&missionOf(chained)==10&&heads>=15&&heads<=30);
+    CHECK(!runsOn(-1)&&!runsOn(sc::kDemoCount)&&!runsOn(sc::kDemoCount-1)&&missionOf(-1)==0);
+    {   // the wire: said with the plan, never with its end
+        Plan p;p.row=chained;p.handedIn=true;auto e=toEvent(p);e.party=2;CHECK(e.value==5);
+        auto h=fromEvent(e);CHECK(h.ok&&h.plan.handedIn&&h.plan.kind==Kind::Fact&&!h.plan.ended);
+        Plan i;i.row=idleRow;i.kind=Kind::Idle;i.handedIn=true;e=toEvent(i);e.party=2;CHECK(e.value==4);
+        h=fromEvent(e);CHECK(h.ok&&h.plan.handedIn&&h.plan.kind==Kind::Idle);
+        e.value=5;CHECK(!fromEvent(e).ok);e.value=6;CHECK(!fromEvent(e).ok);
+        p.ended=true;e=toEvent(p);e.party=2;CHECK(e.value==3&&fromEvent(e).plan.ended&&!fromEvent(e).plan.handedIn);}
+    auto run=[&](int row,bool handedIn,int done,int* asked=nullptr){
+        Follower f;auto h=heard(row,2);h.plan.handedIn=handedIn;f.hear(h,0);
+        Env e=env();e.orderDone=[&,done](int m){CHECK(m==missionOf(row));if(asked)++*asked;return done;};
+        auto a=f.step(e,100);
+        if(a.size()==1&&a[0].kind==Act::StartFact)return 's';
+        return f.records().at(row).state==Follower::Held?'h':'w';};
+    CHECK(run(chained,true,0)=='h');          // his own order is open
+    CHECK(run(chained,true,1)=='s');          // completed here too: watched together
+    CHECK(run(chained,true,-1)=='w');         // not read yet
+    int asked=0;CHECK(run(chained,false,0,&asked)=='s'&&asked==0);   // in the middle of the leader's order: watched together
+    CHECK(run(alone,true,0,&asked)=='s'&&asked==0);                  // a scene that ends by itself: watched together
+    {   // the orders are read a moment later
+        Follower f;auto h=heard(chained,2);h.plan.handedIn=true;f.hear(h,0);int done=-1;Env e=env();e.orderDone=[&](int){return done;};
+        CHECK(f.step(e,100).empty());done=1;auto a=f.step(e,200);CHECK(a.size()==1&&a[0].kind==Act::StartFact);}
+    {Follower f;auto h=heard(chained,2);h.plan.handedIn=true;f.hear(h,0);CHECK(f.step(env(),100).empty());}   // nobody to ask: not started
+}
 int main(){
-    table();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();ownBoss();transitions();follower();worldContext();registry();pinned();
+    table();openOrder();wire();watch();picking();planner();gating();watching();watchingFollower();guardWire();spacing();completion();completionFollower();ownBoss();transitions();follower();worldContext();registry();pinned();
     if(failures)std::printf("%d failures\n",failures);else std::printf("cutfollow ok\n");
     return failures?1:0;
 }

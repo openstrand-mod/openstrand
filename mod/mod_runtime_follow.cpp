@@ -147,8 +147,12 @@ namespace mod_runtime {
         for(auto& l:out.log)note((l+"\n").c_str());
         if(mode==mod::cutwatch::Mode::Off)out.say.clear();   // off: this game's cutscenes bring nobody
         std::vector<mod::groupevents::Event> say;
+        const auto orderDone=[&](int mission)->int{   // this game's own order: 1 completed, 0 not, -1 not read (cutfollow.h runsOn)
+            const auto reach=mod::storyfacts::reachOf(inWorld?orderSnap.orders(*sampler,sampler->base,now):std::vector<mod::orders::Order>{});
+            return !reach.known?-1:reach.completed.count(mission)?1:0;};
         for(auto& p:out.say){
             // The row's transition integer as this game's trigger script set it (cutfollow.h): said with the plan.
+            if(!p.ended)p.handedIn=orderDone(cf::missionOf(p.row))!=0;   // not read: said as handed in, so the others look at their own order
             cf::ScriptStart ss;
             if(!p.ended&&cf::scriptStart(p.row,ss)){
                 const auto v=mod::storyfacts::readIntFact(*sampler,ss.transition.data(),0);
@@ -165,6 +169,7 @@ namespace mod_runtime {
         env.worldIdentity=cfWorld;
         env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
         env.probe=[&](int row){return cfReader->probe(row,api.get);};
+        env.orderDone=orderDone;
         env.played=[&](int row){const auto p=cfReader->probe(row,api.get);return p.value;};
         // The one exact completion fact (cs02_s03300's demo-finished fact), read only from the FactDatabase. Every
         // other row has none (completionFact false), so its quiet cutscene end is the only completion.
