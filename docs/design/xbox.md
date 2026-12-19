@@ -158,7 +158,11 @@ The game keeps its saves with the Xbox app's cloud saves: it writes plain files 
 them into the cloud store `...\SystemAppData\wgs` and up after the game ends (seen: `wgs` written 11 s after the game
 was stopped). The save user string is `ms_<32 hex digits>`. If the game writes `xgs` with ordinary file calls, as
 the layout suggests, the proxy's LocalAppData root moves those writes into the copy's data folder and nothing the
-modded game saves reaches `xgs`, `wgs` or the cloud; that is not yet seen live (the mod does not run in this build). The launcher's save tools (Copy my saves,
+modded game saves reaches `xgs`, `wgs` or the cloud. The game asks the Gaming Runtime only for the folder (its
+save-folder code checks the answer holds `SystemAppData` and offers the "saved data on the network is different"
+choice); `profile.dat` and the save slots are then opened by name with `CreateFileW` and friends, which the proxy
+hooks in every module's imports (also `DeleteFileW`, `MoveFileExW`, `CopyFileW`, the directory and attribute calls,
+and the C runtime's `remove`). Not yet seen live. The launcher's save tools (Copy my saves,
 backups, the shared story save) know Steam's and Epic's layouts only.
 
 ## Store-only parts
@@ -169,9 +173,11 @@ backups, the shared story save) know Steam's and Epic's layouts only.
   directory, social), through `XCurl.dll` in the game folder. The proxy's network policy refuses those hosts as it
   refuses every host but the group's; whether the Xbox copy should reach them (as the Epic copy reaches its sign-in
   host) is the owner's decision.
-- Achievements: Xbox achievements are written by the game's own Xbox Live calls, which the network policy refuses, so
-  none unlock in a modded game while those hosts are refused. The mod's achievement rule (allowed in co-op, held in
-  Strandbox and test copies) has no hook in this build yet.
+- Achievements: Xbox achievements are written by the game's own Xbox Live call (the TrophySystem worker's
+  `XblAchievementsUpdateAchievementForTitleIdAsync`), which reaches Xbox Live by name (Network, below). The mod's
+  achievement rule (allowed in co-op, held in Strandbox and test copies) holds it at that call site
+  (`xbl_achievements.h`; [achievements](../reference/features/achievements.md)): a held-back call never reaches the
+  library and ends the worker's wait at once.
 
 A packaged game also sees some System32 files bound by Windows to another package: in the Xbox app's game,
 `System32\xgameruntime.dll` (the Gaming Runtime, which the game needs to start) opens as the same file name in

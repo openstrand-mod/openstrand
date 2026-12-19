@@ -7,7 +7,8 @@
 //   4. Opt-in shared-playthrough title flow (`title_flow`, `title_flow_apply`, `title_flow_session`, all off by default):
 //      synchronized New Game coordination and Continue/Load gating over `/coop/events` kind `titleflow` (world/orderflags.h).
 //      - Preserves the existing launcher/title and per-player saves whenever `title_flow` is off.
-//      - Continue/Load gating uses a verified Rel5 detour on 0x142624A70 (first 6 bytes: push rsi; push r12; push r15) behind
+//      - Continue/Load gating uses a verified Rel5 detour on 0x142624A70 (first 6 bytes: push rsi; push r12; push r15; on
+//        the Xbox app build push rsi; push r13; push r14) behind
 //        `title_flow_apply`, with thread-local Bypass for the mod's own authorized calls.
 //      - Synchronized New Game coordinates readiness, difficulty, monotonic nonce and leader authority through the server.
 //        The native New Game path is pinned (build 13300582, narrowed partner sources in native/mod/title_wait.cpp):
@@ -58,6 +59,12 @@ constexpr uint64_t NewGameCueSite=0x3279de4,NewGameCueRva=0x3284870,NewGameFadeS
     NewGameProfileGetSite=0x3279e1c,NewGameProfileGetRva=0x2dd4170,
     NewGameProfileSetSite=0x3279e31,NewGameProfileSetRva=0x2dcf930,
     NewGameSaveSite=0x3279e67,NewGameSaveRva=0x2dcdab0;
+// The Xbox app build (docs/design/xbox.md) inlines the cue, the profile getter, the profile set and the settings save into
+// OnPressAcceptFontSize (the cue, the getter and the save have no out-of-line copy there at all; the set has, 0x366e880):
+// there NewGameCueRva, NewGameProfileGetRva, NewGameProfileSetRva and NewGameSaveRva are not read as call targets; their sites carry the inlined bytes instead (titleflow.cpp newGameInlinedPins). The
+// title load there reads the application object's fields as globals and ignores the rcx the callers pass; its first
+// 6 bytes are push rsi; push r13; push r14 (whole instructions, the same Rel5 steal). The fields of this file (+0x130,
+// +0x131, +0xa0, +0x50/+0xd0, +0x110; the splash's +0xa0/+0xa1/+0xa8) are the same in both builds.
 // DSUITitleMenuFunction (RTTI descriptor 0x4d74090, size 0x148): vtable 0x3e94be8 (the instance's first qword), slot 14
 // (+0x70) = 0x3278ab0, the per-frame Update(this, dt). It is the only verified source of the live instance (`this`) the
 // native New Game path needs; see the observation below.

@@ -20,11 +20,14 @@
 namespace mod::ordertimers {
 // The game's timer state (+0x20).
 enum State:int {Idle=-1,Running=0,Paused=1,StandBy=2,Ended=3};
+// The two timer classes' vtables (18 slots each; the Xbox build keeps them at 0x1445DC2D8 and 0x1445DC380, the same slots, built by
+// the same factory on the resource's TimerControlMode +0x40).
 constexpr uint64_t Vtable=0x3eb8520,VtableMode1=0x3eb85b0,SetCurSlot=0x28,SetCur=0x33527d0,SetCurMode1=0x3352830;
 constexpr uint64_t StartSlot=0x8,StartFn=0x3350e80;   // the scripts' StartMissionEventTimer calls slot +0x8 (0x33c9780)
 constexpr uint64_t Timers=0x50,TimersCount=0,TimersList=8;                       // DSMissionSystem +0x50: i32 count, +8 the timer pointers
 constexpr uint64_t TRes=0x10,TId=0x1c,TState=0x20,TMission=0x28,TLimit=0x30,TElapsed=0x38,TAsk=0x58,ResDisplay=0x24;
-constexpr uint64_t LookupMissionMov=0x33ccdb0+27;   // in the scripts' timer lookup: mov rax,[DSMissionSystem slot] (RIP operand at +3, 7 long)
+constexpr uint64_t LookupMissionMov=0x33ccdb0+27;   // in the scripts' timer lookup: mov rax,[DSMissionSystem slot] (RIP operand at +3, 7 long;
+                                                    // on the Xbox build the same instruction inlined at 0x14399E64B, placed by the map)
 constexpr int MaxTimers=64;
 // The asked-for change's flag byte ([timer+0x58] points at it): the highest asked-for one wins, so only 0x40 alone keeps a running timer running.
 constexpr uint8_t AskPause=0x20,AskStandby=0x10,AskEnd=0x08,AskOther=AskPause|AskStandby|AskEnd;

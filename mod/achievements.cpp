@@ -84,11 +84,11 @@ std::vector<int16_t> signature(const std::string& hex){
 const codepins::Table& pins(){
     // ds.exe's own use of ISteamUserStats012, from Stranded Together (native/mod/steam_stats.cpp kSites, VA - 0x140000000).
     static const codepins::Table table={
-        {"steam stats: the interface's init (GetHSteamUser, FindOrCreateUserInterface)",StatsInitRva,signature("40 53 48 83 EC 20 48 8B D9 FF 15 ?? ?? ?? ?? 8B C8 48 8D 15 ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 89 03")},
-        {"steam stats: SetAchievement thunk (vt+0x38)",SetAchievementRva,signature("40 53 48 83 EC 20 48 8B D9 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 8B D3 48 8B 08 48 8B 01 48 83 C4 20 5B 48 FF 60 38")},
-        {"steam stats: SetStat(int32) thunk (vt+0x20)",SetStatIntRva,signature("48 89 5C 24 08 57 48 83 EC 20 48 8B F9 8B DA 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 44 8B C3 48 8B D7 48 8B 08 48 8B 01 48 8B 5C 24 30 48 83 C4 20 5F 48 FF 60 20")},
-        {"steam stats: SetStat(float) thunk (vt+0x18)",SetStatFloatRva,signature("40 53 48 83 EC 30 48 8B D9 C5 F8 29 74 24 20 48 8D 0D ?? ?? ?? ?? C5 F8 28 F1 FF 15 ?? ?? ?? ?? C5 F8 28 D6 48 8B D3 48 8B 08 48 8B 01 C5 F8 28 74 24 20 48 83 C4 30 5B 48 FF 60 18")},
-        {"steam stats: StoreStats thunk (vt+0x50)",StoreStatsRva,signature("48 83 EC 28 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 8B 08 48 8B 01 48 83 C4 28 48 FF 60 50")},
+        {"steam stats: the interface's init (GetHSteamUser, FindOrCreateUserInterface)",StatsInitRva,signature("40 53 48 83 EC 20 48 8B D9 FF 15 ?? ?? ?? ?? 8B C8 48 8D 15 ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 89 03"),{{"xbox",{}}}},
+        {"steam stats: SetAchievement thunk (vt+0x38)",SetAchievementRva,signature("40 53 48 83 EC 20 48 8B D9 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 8B D3 48 8B 08 48 8B 01 48 83 C4 20 5B 48 FF 60 38"),{{"xbox",{}}}},
+        {"steam stats: SetStat(int32) thunk (vt+0x20)",SetStatIntRva,signature("48 89 5C 24 08 57 48 83 EC 20 48 8B F9 8B DA 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 44 8B C3 48 8B D7 48 8B 08 48 8B 01 48 8B 5C 24 30 48 83 C4 20 5F 48 FF 60 20"),{{"xbox",{}}}},
+        {"steam stats: SetStat(float) thunk (vt+0x18)",SetStatFloatRva,signature("40 53 48 83 EC 30 48 8B D9 C5 F8 29 74 24 20 48 8D 0D ?? ?? ?? ?? C5 F8 28 F1 FF 15 ?? ?? ?? ?? C5 F8 28 D6 48 8B D3 48 8B 08 48 8B 01 C5 F8 28 74 24 20 48 83 C4 30 5B 48 FF 60 18"),{{"xbox",{}}}},
+        {"steam stats: StoreStats thunk (vt+0x50)",StoreStatsRva,signature("48 83 EC 28 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 8B 08 48 8B 01 48 83 C4 28 48 FF 60 50"),{{"xbox",{}}}},
     };
     return table;
 }

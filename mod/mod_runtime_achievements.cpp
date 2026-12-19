@@ -43,6 +43,18 @@ namespace mod_runtime {
                 for(const auto& line:achEos->take())note(line.c_str());
                 return;
             }
+            // The Xbox app's copy (docs/design/xbox.md): the same rule on the TrophySystem worker's one Xbox Live call (xbl_achievements.h).
+            if(std::string(m->name)=="xbox"){
+                if(!achXbl){achXbl=std::make_unique<mod::xblach::Hook>(achGuard);achXbl->arm();}
+                if(achXbl->state()==mod::xblach::Hook::State::Waiting){
+                    mod::xblach::Hook::Env e;
+                    e.read=[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);};
+                    e.imageBase=sampler->base.address();
+                    achXbl->step(e,now);
+                }
+                for(const auto& line:achXbl->take())note(line.c_str());
+                return;
+            }
             if(!achSteamOnly){achSteamOnly=true;note((std::string("ACHIEVEMENTS guard off: Steam stats only; the ")+m->name+" copy's achievements are not reached by this guard\n").c_str());}
             return;}
         if(!achHook){achHook=std::make_unique<mod::achievements::Hook>(achGuard);achHook->arm();}
@@ -71,7 +83,7 @@ namespace mod_runtime {
             o<<']';};
         o<<"{\"on\":"<<(config.achievementGuard?"true":"false")<<",\"blocked\":"<<(config.achievementGuard&&achGuard.blocked()?"true":"false")
          <<",\"why\":\""<<(config.achievementGuard?achGuard.why():std::string())<<"\",\"held\":";list(false);o<<",\"tainted\":";list(true);
-        o<<",\"hook\":\""<<(achHook?achHook->status():achEos?achEos->status():std::string("not started"))<<"\"}";
+        o<<",\"hook\":\""<<(achHook?achHook->status():achEos?achEos->status():achXbl?achXbl->status():std::string("not started"))<<"\"}";
         return o.str();
     }
 #ifndef _WIN32
