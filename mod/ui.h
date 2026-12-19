@@ -112,6 +112,14 @@ constexpr uint64_t TerminalHides=PausedMask|LoadingMask|(CutsceneMask&~bit(6));
 #else
 constexpr uint64_t TerminalHides=PausedMask|LoadingMask|CutsceneMask;
 #endif
+// The cargo menu (BaggageSelect) and no other event with it: not a terminal's, a pause, a load, a cutscene, the private room or a death.
+inline bool cargoMenuOpen(const State& s){
+#ifndef MUTANT_UI_CARGO_MENU_ANY
+    constexpr uint64_t Other=TerminalMask|PausedMask|LoadingMask|CutsceneMask|bit(3)|bit(13)|bit(31+11);   // + PrivateRoom, GameOver, PlayerDied
+#else
+    constexpr uint64_t Other=0;
+#endif
+    return s.flagsKnown&&(s.flags&bit(4))&&!((s.flags|s.next)&Other);}
 inline bool terminalOpen(const State& s){return s.flagsKnown&&((s.flags|s.next)&TerminalMask)&&!((s.flags|s.next)&TerminalHides);}
 // From the flags alone (the open page is reported, not judged): loading, then paused, menu, cutscene, any other state
 // of the game's own stopping mask (busy); with none of them, gameplay when the porter is in the world, else frontend.

@@ -681,7 +681,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"set_down_tries\":"<<k.setDownTries<<",\"last_resorts\":"<<k.lastResorts<<",\"set_down_at\":"<<v3(k.setDownAt)<<",\"kept_out\":"<<k.keptOut
           <<",\"pushes\":"<<k.pushes<<",\"push_refused\":"<<k.pushRefused<<",\"porter\":"<<v3(r.riderHere)<<",\"vehicles\":"<<(r.fleet?r.fleet->size():0);
 #ifdef MOD_FAKE_NETWORK
-         o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
+         o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_pack_flags\":"<<int(r.fakePackFlags)<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
 #endif
          o<<"}";}
         {const auto cn=r.collide?r.collide->counters():mod::collide::Counters{};

@@ -34,7 +34,11 @@ keeps what they carry without a second copy. Design: [docs/design/case-ledger.md
 `CASES unit <id> delivered because its order <m> completed here ...`, `CASES unit <id> arrived copy not made: <reason>` (once per unit and
 reason) and `CASES <id> life written N times in S s` when one action keeps coming back for the same case ([logs.md](../logs.md)). Not done yet (logged as `CASES <action> not applied (unverified)`): moving a record, writing a
 case's condition, making a record not take-able while another porter holds the lease. The cargo menu's state is not read yet,
-so a pick-up is reported after a short walk. Test: `test_cases_group.py`.
+so a pick-up is reported after a short walk. A case set down in the cargo menu is said 0.5 s after it leaves the porter, while
+the menu is still open, at the porter's place; its true place follows once the menu lets go of it. The friends' copies
+follow that correction when it is more than 1 m. Loose cargo the open menu takes up from the ground is not reported. While the
+menu is open the ledger only reports (`CASES put <id> said from the open cargo menu`): the cargo menu is a game event, and nothing
+is made, moved or removed in the game until it closes. Test: `test_cases_group.py`.
 
 Story cargo is in the ledger too: every unit of an order under way in several games is one case (`u<mission>.<unit>`). The
 runtime gives the core the orders `storycases` finds shared, so story units need `share_story_cases`, which is on by default

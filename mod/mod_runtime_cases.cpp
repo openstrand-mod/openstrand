@@ -342,12 +342,23 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
         // Count the game's loading screens (rising edges) on every call: the ledger tick below may not run during a load, and
         // loading the same save twice leaves the same handles and porter entity.
+        bool cargoMenu=false;
         if(sampler){
-            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);cargoMenu=mod::ui::cargoMenuOpen(u);
             if(u.flagsKnown){
                 const bool loading=((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))!=0;
                 if(loading&&!cases->caseLoadingNow)++cases->caseLoads;
                 cases->caseLoadingNow=loading;}}
+#endif
+#ifndef MOD_FAKE_NETWORK
+        // The cargo menu is a game event too. What the porter sets down in it is said at once (the others see it), nothing more.
+        if(inEvent&&cargoMenu&&!cases->caseLoadingNow&&now-cases->caseReadAt>=250){
+            cases->caseReadAt=now;
+            auto said=caseCore->menuTick(cases->caseRecords(true),now);
+            for(auto& q:said.requests){cases->caseSent[q.tag]={q.op,q.id,0,caseAsked(q,q.at)};
+                note(("CASES "+std::string(opName(q.op))+" "+q.id+(q.id.empty()?"":" ")+"said from the open cargo menu\n").c_str());}
+            if(!said.requests.empty())caseCourier->send(std::move(said.requests));
+            return;}
 #endif
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;

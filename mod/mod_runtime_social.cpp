@@ -1109,7 +1109,7 @@ namespace mod_runtime {
 #endif
             },[this](const std::string& row){note(row.c_str());});
             note("VEHICLES on: other players' trucks and bikes are shown here\n");}
-        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;riderSeated=false;riderCapsule.forget();riderHeight.reset();heldSeat.reset();ridden.clear();}
+        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;riderSeated=false;riderCapsule.forget();riderPack.forget();riderHeight.reset();heldSeat.reset();ridden.clear();}
         std::vector<mod::othervehicles::Seen> seen;
         for(auto& s:othersShown){
             mod::othervehicles::Seen v;v.id=s.id;v.visible=s.visible&&s.render.visible;const auto& st=s.render.state;v.kind=st.vehicle;
@@ -1500,6 +1500,8 @@ namespace mod_runtime {
         }
         if(rider.riding()&&at)ridden.see(*at,chosen->kind);
         if(!rider.riding()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}
+        else if(mod::passenger::packHidden(ridden.kind(),riderSeated)&&riderPack.hold(anchor.entity,passengerApi.pack))
+            note("PASSENGER pack hidden in the cab\n");
         if(rider.riding()&&here&&now>=riderNotedAt+2000){riderNotedAt=now;std::ostringstream o;o<<"PASSENGER riding at "<<here->position[0]<<","<<here->position[1]<<","<<here->position[2];
             if(heldSeat)o<<" seat at "<<seatTarget[0]<<","<<seatTarget[1]<<","<<seatTarget[2]<<(seatMoved?" (held there)":" (not held: the game's hold is off)");o<<"\n";note(o.str().c_str());}
         if(config.saveGuard&&saveGuardApi){

@@ -65,6 +65,7 @@ constexpr uint64_t Vtable=0x3d7cbb0,Blood=0xc0,BloodMax=0xc4,StaminaMax=0x104,St
 // DSPlayerInventoryComponent (+0x54c8): back pointer to the entity +0x60; boots +0x4d80/+0x4d88; battery +0x4810 of
 // +0x4814 (+0x47f8 cleared); scan state +0x4850, scan count +0x4874.
 namespace DSPlayerInventoryComponent {
+constexpr uint64_t Vtable=0x3d81a88;
 constexpr uint64_t Owner=0x60,Boots=0x4d80,BootsComponent=0x4d88,BatteryClear=0x47f8,Battery=0x4810,BatteryMax=0x4814,
     ScanState=0x4850,ScanCount=0x4874;
 }

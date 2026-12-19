@@ -13,6 +13,7 @@ Offsets (mod/game_offsets.md "A seated rider and solid vehicles", mod/passenger.
              the hold, 2 held, 3 blending off
   Is_Vehicle the bool record at porter+0x4dc8+12*0x19: bit 4 (0x10) its value, bit 2 (4) dirty, bit 1 (2) a pulse;
              the game's predicate 0x2717c40 is reported too
+  pack flags *(porter+0x54c8)+0x4c7c: bit 0 hides the backpack, bit 1 the spare shoes on it (None: not read)
   Vehicle_Type the float at porter+0x470c+12*0x1b (1 truck, 0 bike, 10 floating carrier)
 A failed read of the porter is an error (exit 1), never an empty state. An entity that cannot be read is reported
 as {"error": ...} so the smoke can tell "vehicle gone" from "porter unknown".
@@ -30,6 +31,7 @@ MOVER_CLASS = 0x3d6f018
 CONTROLS, FLOATS, STRIDE = 0x4dc8, 0x470c, 12
 IS_VEHICLE, VEHICLE_TYPE = 0x19, 0x1b
 IS_VEHICLE_VALUE = 0x10
+INVENTORY, PACK_FLAGS = 0x54c8, 0x4c7c   # the porter's inventory component and its byte of wishes to hide gear
 # Keep-out boxes (passenger.h Box, box()): half right, half forward, height; the margin the mod adds when it moves.
 TRUCK_BOX = (1.5, 3.8, 3.3)
 BIKE_BOX = (0.45, 1.25, 1.5)
@@ -79,6 +81,10 @@ def rider(read, base, porter_entity, entities=()):
                mover_is_player_mover=mover_class == MOVER_CLASS, mover_state=state,
                is_vehicle_raw=raw, is_vehicle_bit=bool(raw & IS_VEHICLE_VALUE), is_vehicle=predicate(raw),
                vehicle_type=vtype, entities={})
+    try:   # the game's wishes to hide the pack (bit 0) and the spare shoes on it (bit 1): passenger.h PackFlags
+        out['pack_flags'] = _unpack(read, _unpack(read, porter_entity + INVENTORY, '<Q')[0] + PACK_FLAGS, '<B')[0]
+    except (OSError, ValueError):
+        out['pack_flags'] = None
     for e in entities:
         try:
             out['entities'][e] = dict(pose(read, int(e, 16)), vt=_unpack(read, int(e, 16), '<Q')[0] - base)

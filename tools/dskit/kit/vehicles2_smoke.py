@@ -6,6 +6,7 @@ the garage truck out and sits in it; in the visitor's game (s1), judged from mem
  1 keep-out: placed inside the shown truck, he is out of its 7.6 x 3 m box within a tick (entity +0xc8);
  2 seated: J within 4.5 m; mover held (+0xb0 -> +0x720 = 2), Is_Vehicle bit 4 set, Vehicle_Type 1.0, at the cab seat
    (0.43 right, 0.82 ahead, 1.94 up) within 0.2 m; a picture for the record only;
+   His pack is hidden in the cab (`pack_flags` bits 0 and 1) and shown again after the release; a picture of each game;
  3 carried: the host drives 30 m, the rider stays within 0.3 m of the seat;
  4 height: placed 6 m above the seat, back on it within about a second;
  5 release: J again (with VEHICLES2_CAMERA_GUARD=1, the normal save asked while riding ends the ride first);
@@ -266,7 +267,7 @@ def configure(i):
     c = runtime.config(originals[i]); session = session or c['session']
     c.update(server='127.0.0.1', session=session, game_thread=True, puppet_probe=True, partner_tag=True, others=32, relay=f'127.0.0.1:{RPORT}', relay_key=KEY, relay_mode='broadcast', player_id=201 + i,
              nickname=('Host Sam', 'Visiting Sam')[i], online_server=f'http://127.0.0.1:{PORT}/{KEY}/k/{ACCOUNTS[i]}/auth/ds', virtual_pad=True, strand_token=tokens[i], strand_notices=True,
-             others_vehicles=True, rider_pose=True, vehicle_push=True, debug_menu=(BIKE and i == 0))
+             others_vehicles=True, rider_pose=True, vehicle_push=True, others_gear=True, debug_menu=(BIKE and i == 0))
     # The scoped camera/save guard acceptance is visitor only: never inherit either key from a slot's base config.
     c.pop('ride_camera', None); c.pop('save_guard', None)
     if NATIVE_PROMPT and i == 1:
@@ -494,6 +495,15 @@ try:
     else:
         check('seated_vehicle_type_truck', state['vehicle_type'] == 1.0)
         check('seated_at_cab_seat', math.dist(state['pos'], seat) <= 0.2)
+    if not BIKE:   # the pack stands out of the cab's back: hidden with the game's own flags, and not worn by his body at the host
+        check('pack_hidden_in_cab', bool(until(lambda: ((read(1, shown).get('pack_flags') or 0) & 3) == 3, 5, .5)))
+        time.sleep(5)   # the gear he shows goes out once a second; the host takes it off his copy
+        report['gear_sent_s1'] = re.findall(r"GEAR \d+ events of this porter's \d+ pieces[^\n]*", log(1))[-4:]
+        changes = lambda: re.findall(r"GEAR player 202 the porter's gear changed: [^\n]*", log(0))   # his body at the host
+        check('pack_off_his_body_at_host', bool(until(lambda: any(re.search('removed: .*HLP_Backpack', l) for l in changes()), 15, 1)))
+        report['gear_at_host'] = changes()[-4:]
+        try: report['seated_shot_host'] = ds(0, 'shot', 'seated-host')[-200:]
+        except Exception as error: report['seated_shot_host'] = 'failed: ' + str(error)[-200:]
     try: report['seated_shot'] = ds(1, 'shot', 'seated')[-200:]   # for the record: never judged
     except Exception as error: report['seated_shot'] = 'failed: ' + str(error)[-200:]
 
@@ -609,6 +619,9 @@ try:
     rise = state['pos'][2] - truck['pos'][2]
     report['released'] = dict(mover_state=state['mover_state'], is_vehicle_raw=state['is_vehicle_raw'], height_over_truck_m=round(rise, 2))
     check('released_is_vehicle_clear', not state['is_vehicle_bit'])
+    if not BIKE:
+        check('pack_shown_again', state.get('pack_flags') is not None and not state['pack_flags'] & 3)
+        check('pack_back_at_host', bool(until(lambda: any(re.search('to make: .*HLP_Backpack', l) for l in re.findall(r'GEAR player 202 [^\n]*', log(0))), 20, 1)))
     check('released_mover_free', state['mover_state'] == 0)
     check('released_height_near_truck', -2.5 <= rise <= 2.0)
     free = next((i for i in range(1, len(data)) if data[i][2] == 0 and data[i - 1][2] != 0), None)

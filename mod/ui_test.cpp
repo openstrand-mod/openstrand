@@ -27,6 +27,9 @@ int main(){
     CHECK(read(s,base,false).kind==Kind::Frontend);
     CHECK(matches(play,"gameplay")&&matches(play,"!paused")&&matches(play,"!PauseMenu+!Loading")&&!matches(play,"page:none"));
     // The terminal's menu (the hand-in card): its two flags, not while paused or loading, not from unknown flags.
+    {State t;CHECK(!cargoMenuOpen(t));t.flags=bit(4)|bit(8)|bit(31+19);CHECK(!cargoMenuOpen(t));t.flagsKnown=true;CHECK(cargoMenuOpen(t));   // live: BaggageSelect+Subspace+StaySubspace
+     for(uint64_t other:{bit(0),bit(1),bit(2),bit(3),bit(6),bit(13),bit(22),bit(28),bit(31+11)}){t.flags=bit(4)|other;CHECK(!cargoMenuOpen(t));t.flags=bit(4);t.next=other;CHECK(!cargoMenuOpen(t));t.next=0;}
+     t.flags=bit(5)|bit(8);CHECK(!cargoMenuOpen(t));}
     {State t;t.flagsKnown=true;t.flags=bit(0);CHECK(terminalOpen(t));t.flags=bit(1);CHECK(terminalOpen(t));t.flags=0;t.next=bit(0);CHECK(terminalOpen(t));
      t.next=0;t.flags=bit(4);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(2);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(22);CHECK(!terminalOpen(t));
      // The terminal's own Cutscene flag (seen live with every terminal menu) keeps it open; a real cutscene closes it.

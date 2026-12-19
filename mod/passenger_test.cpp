@@ -166,6 +166,29 @@ int main(){
       CHECK(held.acquire(10,api));
       CHECK(!held.release(11,api)&&enabled==1);
     }
+    {   // the pack in a truck's cab: hidden with the game's own bits, kept hidden, and only the mod's bits given back
+      CHECK(packHidden(::ds::Truck,true)&&!packHidden(::ds::Truck,false)&&!packHidden(::ds::Motorbike,true)&&!packHidden(CartKind,true));
+      uint64_t current=20;uint8_t flags=0x44;bool readable=true;unsigned writes=0;
+      PackApi api;
+      api.find=[&](uint64_t porter){return porter==10?current:uint64_t(0);};
+      api.flags=[&](uint64_t i)->std::optional<uint8_t>{CHECK(i==current);if(!readable)return std::nullopt;return flags;};
+      api.set=[&](uint64_t i,uint8_t bits,bool on){CHECK(i==current&&!(bits&~3));++writes;flags=uint8_t(on?flags|bits:flags&~bits);};
+      PackHold held;
+      CHECK(!held.hold(10,PackApi{})&&!held.release(10,api)&&!held.hold(11,api)&&!writes);
+      readable=false;CHECK(!held.hold(10,api)&&!held.release(10,api)&&!writes);readable=true;
+      CHECK(held.hold(10,api)&&flags==0x47&&!held.hold(10,api)&&writes==1);
+      flags=0x44;CHECK(!held.hold(10,api)&&flags==0x47&&writes==2);          // the game cleared them: set again
+      CHECK(held.release(10,api)&&flags==0x44&&!held.release(10,api)&&writes==3);
+      flags=0x45;CHECK(held.hold(10,api)&&flags==0x47&&held.release(10,api)&&flags==0x45);   // the game hid the pack itself: its bit stays
+      flags=0x47;writes=0;CHECK(!held.hold(10,api)&&!held.release(10,api)&&flags==0x47&&!writes);
+      flags=0x44;CHECK(held.hold(10,api));current=21;flags=0x47;writes=0;
+      CHECK(!held.release(10,api)&&!writes&&flags==0x47);                     // another inventory (a load): not written
+      flags=0x44;CHECK(held.hold(10,api));current=22;flags=0x44;CHECK(held.hold(10,api)&&held.release(10,api)&&flags==0x44);
+    }
+    {   // not looked up in the Xbox app's build: refused there, so the pack stays as it is
+        auto img=std::make_unique<mod::fakexbox::Image>();img->put(pins("",Part::Pack));
+        CHECK(!mod::codepins::check(img->sampler,pins("xbox",Part::Pack)).empty());
+    }
     {   // the Xbox app's build: its own tables pass on an image laid out so; the pinned tables do not, nor its tables on the pinned layout
         using mod::fakexbox::Image;
         for(Part part:{Part::Mover,Part::Setters,Part::Capsule}){

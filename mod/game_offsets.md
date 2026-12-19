@@ -2459,6 +2459,16 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   that teleports a vehicle through its mover was seen (`0x2fee525..0x2fee65f` writes mover `+0xa68` and calls
   `0x235a010`), but the mover type it checks (`0x4cacb20`) was not identified, so it is not used.
 
+### The wish to hide the pack
+
+**Evidence:** static and live (2026-12-20: bits 0 and 1 set and cleared, the pack gone and back on both screens).
+
+`DSPlayerInventoryComponent` (porter `+0x54c8`) byte `+0x4c7c`: bit 0 hides the backpack, bit 1 the spare shoes on it. The
+component's update `0x27eec30` tests both every frame (`0x27f04aa`: `movzx edx,[rsi+0x4c7c]; test dl,1`) and clears the piece's shown
+state. Writer: the entity event `0x293a380` (bits 0 to 4 from its own bytes `+0x30`, `+0x31`, `+0x33` to `+0x35`). Bits 5 to 7 belong to
+other code of the component (`0x28125a0`, `0x27e7d00`, `0x27bc1f0`): write only the two bits. Found by Stranded Together
+([CREDITS.md](../CREDITS.md)), checked against this build.
+
 ## Carried cargo: where the game puts each case
 
 **Evidence:** Static, the reads confirmed live (2026-11-13).

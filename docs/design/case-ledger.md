@@ -86,6 +86,7 @@ converges.
 | `release` | any | same, my lease dropped | the lease holder (sent when they walk 5 m away); no `from` |
 | `take` | `ground` (free or leased to me), `vehicle`/`cart`/`shelf` of mine | `porter` me | the reserver, else anyone if free. Only a ground take is refused for distance (10 m): a case in the porter's own storage is already on their back when the take arrives (a post's terminal menu is not at the place the case was left, and the server's position can lag), so it is never `far`, and it lands where the porter is |
 | `put` | `porter` or `vehicle`/`cart`/`shelf` me | `ground`, `vehicle`/`cart`/`shelf` of mine | the holder |
+| `put` | `ground`, set down by me | `ground` within 5 m (`PlaceAgain`): its place said again | who set it down, while no other leases it |
 | `give` | `porter` me | `porter` other, `vehicle`/`cart` of other | the holder; the other within 10 m (15 m for a vehicle), same area |
 | `deliver` | `porter` me | `delivered` | the holder; credits per [What becomes of](#what-becomes-of-todays-features) |
 | `lose` | `porter` me | `lost` at a place | the holder's game (death, voidout, the game's own lost cargo) |
@@ -103,7 +104,13 @@ Truck (3) and Bike (4) mean `vehicle`; Cart (2) means `cart`; TerminalShelf (14)
 (delivery-point/postbox storage), means `shelf`. PrivateRoomStorage (17) means `shelf` with carrier `private-room`.
 Vehicle and cart names use record `+0x84`, stable across a load in the same game, scoped to the holder account.
 The record alone does not establish the facility construction id, so the core uses `locker` for terminal shelves.
-Location 2 with Ground (12) stays on the cargo-menu staging path. Other known carrier types are not porter cases.
+Location 2 with Ground (12) is the cargo menu's ground. A case that went there from the porter (or their vehicle or cart) and
+stayed `menuDownMs` (0.5 s) is set down: `put` (or `make`, for an item that is not a case yet) at the porter's place, because the
+record holds a carry-frame place until the menu lets go of it. Then its true place is sent with another `put` when it lies more
+than 0.25 m away. Chosen back onto the porter, it is a `take`. The open menu also moves loose cargo near the porter to this
+carrier; a record that did not come from the porter is not reported. The menu raises the game's event flag, so the ledger's normal tick
+stands still; `Core::menuTick` runs instead (`ui::cargoMenuOpen`: BaggageSelect without a terminal, pause, load, cutscene,
+private room or death) and sends requests only, never an action in the game. Other known carrier types are not porter cases.
 
 ## Holding is a lock
 

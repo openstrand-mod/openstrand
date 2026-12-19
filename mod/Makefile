@@ -1028,6 +1028,7 @@ CASELEDGER_MUTANTS += CASELEDGER_MULE_GROUND_IGNORED
 CASELEDGER_MUTANTS += CASELEDGER_LOAD_SCREEN_MISSED CASELEDGER_MULE_RULE
 CASELEDGER_MUTANTS += CASELEDGER_MULE_FIX_REPORT CASELEDGER_MULE_FIX_REPLACE CASELEDGER_MULE_FIX_CATEGORY CASELEDGER_MULE_FIX_MANY CASELEDGER_MULE_FIX_AGAIN
 CASELEDGER_MUTANTS += CASELEDGER_ACCOUNT_LATE
+CASELEDGER_MUTANTS += CASELEDGER_MENU_DROP_LATE CASELEDGER_MENU_MAKE_LATE CASELEDGER_MENU_PLACE_KEPT CASELEDGER_MENU_ADOPTED_DROPPED CASELEDGER_MENU_TICK_ADOPTED
 CASELEDGER_MUTANTS += CASELEDGER_MATERIALS_ONLY CASELEDGER_HELLO_UNBOUNDED CASELEDGER_WORLD_ITEM_MADE
 CASELEDGER_MUTANTS += CASELEDGER_COMPLETED_ARRIVED_KEPT CASELEDGER_ARRIVE_STALE_ORDER CASELEDGER_DELETE_MISSION
 CASELEDGER_MUTANTS += CASELEDGER_TAKE_RETRY_FLAT CASELEDGER_TAKE_REFUSED_SILENT CASELEDGER_TAKE_FAR_REPORTED
@@ -1285,7 +1286,7 @@ build/passenger-test: $(PASSENGER_SRC) passenger.h collide.h codepins.h fakexbox
 	$(CXX) $(FLAGS) $(PASSENGER_SRC) -o $@
 passenger-test: build/passenger-test
 	./build/passenger-test
-	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED && echo KILLED the passenger Xbox mutant
+	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED PASSENGER_PACK_ANY_RIDE PASSENGER_PACK_ONCE PASSENGER_PACK_GAMES_BITS PASSENGER_PACK_STALE && echo KILLED the passenger Xbox and pack mutants
 .PHONY: passenger-test
 
 build/place-test: carry_place_test.cpp carry_place.cpp carry_place.h carry_visual.h structures.cpp discovery.cpp | build
@@ -1762,12 +1763,12 @@ gear-test: build/gear-test
 .PHONY: gear-test
 build/carry-visual-test: carry_visual_test.cpp carry_visual.cpp carry_visual.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp -o $@
-UI_MUTANTS = UI_ROOM_EXIT UI_TERMINAL_CUTSCENE UI_TEXT_BOUND UI_TEXT_CLASS UI_TEXT_NODES UI_MODAL_FIRST UI_FOCUS_PARENT UI_DEVICE_PAGE UI_XBOX_PAGES
+UI_MUTANTS = UI_CARGO_MENU_ANY UI_ROOM_EXIT UI_TERMINAL_CUTSCENE UI_TEXT_BOUND UI_TEXT_CLASS UI_TEXT_NODES UI_MODAL_FIRST UI_FOCUS_PARENT UI_DEVICE_PAGE UI_XBOX_PAGES
 build/ui-test: ui_test.cpp ui.cpp ui.h discovery.cpp | build
 	$(CXX) $(FLAGS) ui_test.cpp ui.cpp discovery.cpp -o $@
 ui-test: build/ui-test
 	./build/ui-test
-	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 9 ui mutants
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED $(words $(UI_MUTANTS)) ui mutants
 .PHONY: ui-test
 build/pad-test: pad_test.cpp pad.cpp pad.h ui.h | build
 	$(CXX) $(FLAGS) pad_test.cpp pad.cpp -o $@
@@ -1867,7 +1868,7 @@ game-thread-test-5: build/hudmarkers-test build/carryplayer-test build/groupeven
 game-thread-test-6: build/game-thread-test build/ui-test build/auto-continue-test build/vitals-test build/bts-test build/pickuptarget-test build/serverinfo-test build/grouppings-test build/groupsupply-test build/strand-notices-test
 	./build/game-thread-test
 	./build/ui-test
-	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 9 ui mutants
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED $(words $(UI_MUTANTS)) ui mutants
 	./build/auto-continue-test
 	python3 -B mutants.py --sources "auto_continue_test.cpp" --prefix build/mutant-autocontinue- AUTO_ONCE_IN_GAME AUTO_BESIDE_NAMED_LOAD && echo KILLED 2 auto continue mutants
 	./build/vitals-test

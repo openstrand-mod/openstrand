@@ -249,6 +249,13 @@ static void feedAndSave(){
     move=l.step(vehicle,"take");CHECK(l.say("ann",move).status==200);move=l.step(vehicle,"put");move.set("where","cart");move.set("carrier","cart1");move.set("x",0);move.set("y",0);move.set("z",0);move.set("area",1);CHECK(l.say("ann",move).status==200);
     CHECK(has(l.feed("ann",0,2,9000,9000,1).get("cases"),vehicle));
 }
+// Set down through the cargo menu: the place is said again once the menu has let go of it, by who set it down and near it.
+static void placedAgain(){
+    Lab l;const auto id=l.make("ann",70,"porter");
+    auto put=[&](const std::string& who,double x){auto p=l.step(id,"put");p.set("where","ground");p.set("x",x);p.set("y",0);p.set("z",0);p.set("area",1);return l.say(who,p).status;};
+    CHECK(put("ann",10)==200&&put("bob",11)==403&&put("ann",11)==200&&l.s.find(id)->at.x==11);
+    CHECK(put("ann",40)==403&&l.s.find(id)->at.x==11);
+}
 static void amounts(){
     Lab l;l.places.clear();
     auto d=makeBody(1,"porter");d.set("amount",125.5);
@@ -770,4 +777,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

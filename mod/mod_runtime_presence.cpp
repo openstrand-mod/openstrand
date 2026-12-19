@@ -430,6 +430,7 @@ namespace mod_runtime {
         std::ostringstream o;o<<"PASSENGER seated: the game's riding pose (Is_Vehicle, Vehicle_Type "<<p->vehicleType<<")\n";note(o.str().c_str());
     }
     void Runtime::standRider(uint64_t porter){
+        if(riderPack.release(porter,passengerApi.pack))note("PASSENGER pack shown again\n");
         if(riderCapsule.release(porter,passengerApi.capsule))note("PASSENGER seat capsule released\n");
         if(!riderSeated)return;
         riderSeated=false;

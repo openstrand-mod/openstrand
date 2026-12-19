@@ -368,6 +368,59 @@ static void pickup(){
     for(int i=0;i<5;++i){m.porter[0]+=0.3;CHECK(!find(m.tick(),Op::Take));}
     m.rec(ms)->carrier=mod::cargo::CarrierPlayer;CHECK(find(m.tick(),Op::Take));
 }
+// Set down through the cargo menu: the record sits on the menu's Ground carrier until the menu closes, then on the ground.
+static void menuDrop(){
+    const auto stage=[](Game& g,uint64_t s){g.set(s,2,100,100,20);g.rec(s)->carrier=mod::cargo::CarrierGround;};
+    const auto seen=[](const std::vector<Request>& v){return find(v,Op::Put)||find(v,Op::Make)||find(v,Op::Take);};
+    // A case of the ledger he carries: said while the menu is still open, at his place; then where it lies.
+    Game g("me");boot(g);g.porter={50,60,7};g.menu=Menu::Unknown;g.core.feed(200,feedOf({cj("c1","porter","me",50,60,7)}),g.now);g.tick();g.tick();
+    uint64_t s=g.hashed(Crate,2)->slot;stage(g,s);CHECK(g.collect(300).empty());
+    auto reqs=g.collect(700);const Request* p=find(reqs,Op::Put);
+    CHECK(p&&p->id=="c1"&&p->where=="ground"&&p->at[0]==50&&p->at[1]==60&&p->fromWhere=="porter");if(!p)return;
+    g.core.reply(p->tag,200,okOf(cj("c1","ground","",50,60,7,Crate,"",2)),g.now);
+    CHECK(!seen(g.collect(20000)));                       // the menu stays open: told once, not taken
+    g.actions.clear();g.set(s,1,100,100,20);CHECK(!seen(g.collect(2000))&&!act(g.actions,Action::Move));   // released, still at its carry-frame place
+    g.set(s,1,50.8,60,7);reqs=g.collect(1500);p=find(reqs,Op::Put);
+    CHECK(p&&p->fromWhere=="ground"&&p->at[0]==50.8&&!act(g.actions,Action::Move));if(!p)return;
+    g.core.reply(p->tag,200,okOf(cj("c1","ground","",50.8,60,7,Crate,"",3)),g.now);
+    CHECK(!seen(g.collect(5000))&&!act(g.actions,Action::Move)&&g.count(Crate)==1);
+    // Put back onto his back in the menu: a take. Taken by another while his menu has it: his copy goes.
+    for(bool bob:{false,true}){
+        Game h("me");boot(h);h.porter={50,60,7};h.menu=Menu::Unknown;h.core.feed(200,feedOf({cj("c1","porter","me",50,60,7)}),h.now);h.tick();h.tick();
+        uint64_t hs=h.hashed(Crate,2)->slot;stage(h,hs);reqs=h.collect(1000);p=find(reqs,Op::Put);CHECK(p);if(!p)return;
+        h.core.reply(p->tag,200,okOf(cj("c1","ground","",50,60,7,Crate,"",2)),h.now);
+        if(bob){h.core.feed(200,feedOf({cj("c1","porter","bob",50,60,7,Crate,"",3)}),h.now);h.run(300);CHECK(h.count(Crate)==0);}
+        else{h.rec(hs)->carrier=mod::cargo::CarrierPlayer;CHECK(find(h.collect(300),Op::Take));}}
+    // His own item, not a case yet: made at once too, and placed again where it lies.
+    Game o("me");o.add(Crate,7,2,100,100,20);o.porter={50,60,7};o.menu=Menu::Unknown;boot(o,false);uint64_t os=o.rs[0].slot;
+    stage(o,os);reqs=o.collect(1000);const Request* m=find(reqs,Op::Make);CHECK(m&&m->where=="ground"&&m->at[0]==50);if(!m)return;
+    o.core.reply(m->tag,200,okOf(cj("c9","ground","",50,60,7)),o.now);CHECK(!seen(o.collect(3000))&&o.core.caseOf(os)=="c9");
+    o.set(os,1,49.2,60,7);reqs=o.collect(1500);p=find(reqs,Op::Put);CHECK(p&&p->id=="c9"&&p->at[0]==49.2);
+    // What the menu takes up from the ground never left his back: nothing is said, for a loose item or for a case.
+    Game w("me");boot(w);w.porter={50,60,7};w.menu=Menu::Unknown;uint64_t loose=w.add(Crate,7,1,51,60,7);w.run(40000);
+    stage(w,loose);CHECK(!seen(w.collect(5000)));
+}
+// The game's event flag is up with the cargo menu: only menuTick runs, then tick() again when it closes.
+static void menuEvent(){
+    const auto stage=[](Game& g,uint64_t s){g.set(s,2,100,100,20);g.rec(s)->carrier=mod::cargo::CarrierGround;};
+    const auto menu=[](Game& g,unsigned ms){std::vector<Request> all;for(unsigned t=0;t<ms;t+=250){g.now+=250;auto o=g.core.menuTick(g.rs,g.now);CHECK(o.actions.empty());for(auto& q:o.requests)all.push_back(q);}return all;};
+    {Game early("me");early.add(Crate,7,2,0,0,0);CHECK(menu(early,2000).empty());}   // before the hello: nothing
+    for(int end=0;end<3;++end){   // 0 confirmed, 1 undone, 2 taken by another meanwhile
+        Game g("me");const uint64_t loose=g.add(Crate,7,1,51,60,7);boot(g);   // lay there from the start: never a case
+        g.porter={50,60,7};g.menu=Menu::Unknown;g.core.feed(200,feedOf({cj("c1","porter","me",50,60,7)}),g.now);g.tick();g.tick();
+        const uint64_t s=g.hashed(Crate,2)->slot;
+        CHECK(menu(g,2000).empty());stage(g,loose);CHECK(menu(g,3000).empty());   // the menu took up what lay there: not said
+        stage(g,s);CHECK(menu(g,500).empty());auto reqs=menu(g,500);
+        CHECK(reqs.size()==1&&reqs[0].op==Op::Put&&reqs[0].id=="c1"&&reqs[0].where=="ground"&&reqs[0].at[0]==50);if(reqs.size()!=1)return;
+        g.core.reply(reqs[0].tag,200,okOf(cj("c1","ground","",50,60,7,Crate,"",2)),g.now);CHECK(menu(g,20000).empty());
+        g.set(loose,1,51,60,7);g.actions.clear();
+        if(end==0){g.set(s,1,100,100,20);CHECK(g.collect(1500).empty());g.set(s,1,50.8,60,7);reqs=g.collect(1500);const Request* p=find(reqs,Op::Put);
+            CHECK(p&&p->at[0]==50.8&&g.actions.empty()&&!find(reqs,Op::Make));}
+        else if(end==1){g.set(s,2,50,60,7);reqs=menu(g,1000);CHECK(reqs.empty());CHECK(find(g.collect(300),Op::Take));}
+        else{g.core.feed(200,feedOf({cj("c1","porter","bob",50,60,7,Crate,"",3)}),g.now);CHECK(menu(g,1000).empty()&&g.rec(s));g.set(s,1,50.8,60,7);g.run(300);CHECK(!g.rec(s)&&g.rec(loose));}}
+    Game o("me");o.add(Crate,7,2,0,0,0);o.porter={50,60,7};boot(o,false);stage(o,o.rs[0].slot);   // his own item: made
+    auto reqs=menu(o,1000);CHECK(reqs.size()==1&&reqs[0].op==Op::Make&&reqs[0].at[0]==50);
+}
 static void loser(){
     Game g("me");boot(g);uint64_t s=ground(g,"c1",3);g.collect(300);
     g.set(s,2,100,100,20);g.rec(s)->carrier=0;auto o=g.tick();const Request* t=find(o,Op::Take);CHECK(t);
@@ -1719,7 +1772,7 @@ static void joinerAsk(){
 int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
-    reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();
+    reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();
     storyBodies();storyTake();storyMapping();storyDown();arrivalAfterHandin();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();helloBounded();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;

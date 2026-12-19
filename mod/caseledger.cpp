@@ -775,6 +775,39 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     if(en)en->retryAt=now+5*cfg_.retryMs;   // 403 (too far, not yours, cargo off), 429 (caps): not at once again
 }
 
+// Put on the cargo menu's ground by the porter. The menu also takes up every loose piece near him (those never left his back:
+// menuDownAt stays 0), and gives each back to the world when it closes.
+bool Core::menuDown(const Local& l) const {
+    return porterKnown_&&l.menuDownAt&&now_-l.menuDownAt>=cfg_.menuDownMs;}
+bool Core::sayMenuDown(uint64_t slot,Local& l){
+    if(!menuDown(l)||l.dead||((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id)))return false;
+    if(l.id.empty()){
+        // An item that is no case yet: made at the porter's place, as one set down by hand is made where it lies.
+        if(l.story||!l.genId.empty()||l.world||!shares(l.kind)||l.mission||l.announced||now_<l.retryAt)return false;
+        if(!l.makeRef)l.makeRef=nextRef_++;
+        Request q;q.op=Op::Make;q.ref=l.makeRef;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.where="ground";
+        q.amount=l.amount;q.at=porter_;q.area=area_;
+        Pending p;p.slot=slot;send(q,p);l.announced=true;l.menuPut=true;return true;}
+    auto e=cases_.find(l.id);if(e==cases_.end())return false;
+    Entry& en=e->second;const Case& c=en.c;
+    if(en.opTag||now_<en.retryAt||(c.unit>=0&&!missions_.count(c.mission))||c.holder!=me_||!(c.where=="porter"||stored(c.where)))return false;
+    Request q=base(Op::Put,en);q.where="ground";q.at=porter_;q.area=area_;
+    l.menuPut=true;en.opTag=send(q,Pending{});return true;}
+Output Core::menuTick(const std::vector<cargo::Record>& records,uint64_t now){
+    now_=now;
+    if(!primed_||helloPending_)return {};
+    for(auto& r:records){
+        auto it=locals_.find(r.slot);if(it==locals_.end()||it->second.hash!=r.hash)continue;
+        Local& l=it->second;   // as the last full tick left it: where the case was before the menu took it
+        if(placeOf(r)!=OnPorter||r.carrier!=cargo::CarrierGround){l.menuDownAt=0;continue;}
+#ifndef MUTANT_CASELEDGER_MENU_TICK_ADOPTED
+        if(!l.menuDownAt&&((l.where==OnPorter&&l.carrier==cargo::CarrierPlayer)||l.where==OnVehicle||l.where==OnCart))l.menuDownAt=now_;
+#else
+        if(!l.menuDownAt)l.menuDownAt=now_;
+#endif
+        sayMenuDown(r.slot,l);}
+    Output o;std::swap(o.requests,out_.requests);return o;   // nothing is done to the game while its menu is up: the actions wait for the next tick
+}
 void Core::convergeLocal(uint64_t slot,Local& l){
     if((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id))return;
     if(l.dead){
@@ -787,6 +820,9 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         if(!l.genId.empty())return;   // generated lost cargo: matchGenerated claims it when it is taken; an untouched one is never sent
 #ifndef MUTANT_CASELEDGER_WORLD_ITEM_MADE
         if(l.world)return;   // world cargo with share_world_cargo off (or not linked): each game keeps its own, now that every kind is shared
+#endif
+#ifndef MUTANT_CASELEDGER_MENU_MAKE_LATE
+        if(sayMenuDown(slot,l))return;
 #endif
         // Not a case of the ledger: a shared-kind record set down by this porter becomes `make` on the ground. What he
         // picked up from the game is his own until he sets it down.
@@ -980,6 +1016,15 @@ void Core::convergeLocal(uint64_t slot,Local& l){
                 Request q=base(Op::Take,en);en.opTag=send(q,Pending{});}
             return;}
         if(l.where!=InWorld)return;
+        // Set down through the cargo menu and said at the porter's place: now that the menu has let go of it, where it lies.
+        if(l.menuPut){
+            if(now_-l.stillSince<cfg_.settleMs||(porterKnown_&&now_-l.downAt<cfg_.carryWaitMs&&dist(l.position,porter_)>cfg_.nearRange))return;
+            l.menuPut=false;
+#ifndef MUTANT_CASELEDGER_MENU_PLACE_KEPT
+            if(dist(l.position,c.at)>cfg_.menuPlaceDelta&&dist(l.position,c.at)<=cfg_.releaseRange){
+                Request q=base(Op::Put,en);q.where="ground";q.at=l.position;q.area=area_;en.opTag=send(q,Pending{});return;}
+#endif
+        }
         // Veto: another porter holds the lease, so this copy cannot be taken. Only near him: the game's area and load
         // passes may free a far record that carries the veto bit (it is also the game's removal mark).
         double d=porterKnown_?dist(l.position,porter_):1e9;
@@ -1033,6 +1078,9 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             Request q=base(Op::Release,en);send(q,Pending{});en.reserved=false;}
         return;}
     if(mine||(stored(c.where)&&c.holder==me_)){
+#ifndef MUTANT_CASELEDGER_MENU_DROP_LATE
+        if(sayMenuDown(slot,l))return;
+#endif
         if(l.where!=InWorld||menu_==Menu::Open)return;
         // Set down (or dropped by the game): the case lies here. Not while the record still keeps its carry-frame place.
         bool settled=now_-l.stillSince>=cfg_.settleMs;
@@ -1285,6 +1333,13 @@ Output Core::tick(const Tick& in){
             claimExpect(r.slot,ref,r);
             continue;}
         Local& l=it->second;uint8_t was=l.where;
+        if(loc==OnPorter&&r.carrier==cargo::CarrierGround){
+#ifndef MUTANT_CASELEDGER_MENU_ADOPTED_DROPPED
+            if((was==OnPorter&&l.carrier==cargo::CarrierPlayer)||was==OnVehicle||was==OnCart)l.menuDownAt=now_;
+#else
+            if(!l.menuDownAt)l.menuDownAt=now_;
+#endif
+        }else{l.menuDownAt=0;if(loc!=InWorld)l.menuPut=false;}
         l.index=r.index;l.where=loc;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         // The MULEs' truck is a vehicle the record went onto straight from a MULE (live mcr2, mcs1: MULE, then carrier 3 id 131081);
         // a vehicle it reached any other way (his own truck after he took it back) is a porter's.

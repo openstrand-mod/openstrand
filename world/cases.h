@@ -26,6 +26,7 @@ constexpr double MuleGatherRange=500;
 // a MULE is reported only within MuleGatherRange of the reporting porter.
 constexpr double MuleLandRange=150;
 constexpr double PostTakeRange=30;     // a porter takes from a MULE post standing at it (the server's place for him may lag a little)
+constexpr double PlaceAgain=5;         // whoever set a case down says its place again within this of the first (the cargo menu let go of it)
 constexpr double PostReach=250;        // a MULE delivers to its camp's post: within this of where its custodian last reported the MULE
 constexpr size_t FirstsMax=20000;      // first-hello markers kept (account + host-save generation); beyond this nothing is ever put aside
 constexpr size_t StashMax=100000,StashBatchesMax=64;   // items and batches kept in all stashes / in one account's; beyond them nothing is put aside
@@ -43,6 +44,7 @@ struct Case {
     int64_t mission=0,until=0,made=0,changed=0,lastLife=-1,delivered=0;uint64_t stamp=0;
     int unit=-1;uint8_t flags=0,type=0;   // a story unit (id u<mission>.<unit>): its tag, as the order's own case is made again
     std::string by;                      // who delivered it
+    std::string placedBy;                // who set it down where it lies (not saved): he may say its place again (PlaceAgain)
     std::set<std::string> destroyed;
     bool dropped=false;   // set on the ground by its holder's absence: his again when he says hello before anyone takes it
 };
@@ -200,12 +202,14 @@ public:
 #ifndef MUTANT_CASES_TAKE_IGNORES_LEASE
             if(!c.lease.empty()&&c.lease!=me)return error(403,"leased",&c);
 #endif
-            c.where="porter";c.holder=me;c.carrier.clear();c.custodian.clear();c.at=here;seen_[me]=now;clearLease(c);touch(c,now);return done(c);
+            c.where="porter";c.holder=me;c.carrier.clear();c.custodian.clear();c.placedBy.clear();c.at=here;seen_[me]=now;clearLease(c);touch(c,now);return done(c);
         }
         if(op=="gone"&&c.where=="ground"){
             if(!near(here,c.at,10))return error(403,"far",&c);
             c.destroyed.insert(me);if(me!=c.owner&&c.destroyed.size()<2){touch(c,now);return done(c);}
         }else if(!held&&!(op=="put"&&((storage(c.where)&&c.holder==me)
+            // Set down through the cargo menu it is said at the porter's place; the game writes the true one when the menu lets go of it.
+            ||placedAgain(c,me,d)
             ||(c.where=="ground"&&(d.get("where").string()=="mule"||d.get("where").string()=="post")
 #ifndef MUTANT_CASES_MULE_GROUND_ANYWHERE
                 &&near(here,c.at,MuleGatherRange)
@@ -289,6 +293,7 @@ public:
         }else{
             c.where=op=="deliver"?"delivered":"gone";c.holder.clear();c.carrier.clear();c.custodian.clear();
             if(op=="deliver"){c.by=me;c.delivered=now;}}
+        c.placedBy=op=="put"&&c.where=="ground"?me:std::string();
         clearLease(c);c.destroyed.clear();c.dropped=false;touch(c,now);
 #ifndef MUTANT_CASES_MAP_RETIRE
         if(c.id[0]=='w'&&ended(c)){retired_[c.id]=c;trimRetired();}
@@ -692,6 +697,16 @@ private:
 #endif
         return done(c);
     }
+    // Whoever set a case down may say its place again while it lies there, within PlaceAgain of the first and not leased by another.
+    static bool placedAgain(const Case& c,const std::string& me,const json::Value& d){
+        Place p;if(c.where!="ground"||d.get("where").string()!="ground"||!place(d,p)||!(c.lease.empty()||c.lease==me))return false;
+#ifndef MUTANT_CASES_PLACE_AGAIN_ANYONE
+        if(c.placedBy!=me)return false;
+#endif
+#ifndef MUTANT_CASES_PLACE_AGAIN_FAR
+        if(!near(c.at,p,PlaceAgain))return false;
+#endif
+        return true;}
     Answer make(const std::string& me,const json::Value& d,int64_t now,int64_t muleRestockMinutes){
         if(d.has("id")&&d.get("id").string().substr(0,1)=="m")return makeMule(me,d,now,muleRestockMinutes);
         if(d.has("id"))return (d.get("id").string().substr(0,1)=="g"||d.get("id").string().substr(0,1)=="w")?makeGenerated(me,d,now):makeUnit(me,d,now);
@@ -706,7 +721,7 @@ private:
         c.mission=d.get("mission").integer();size_t mine=0,live=0;for(auto& kv:cases_)if(counted(kv.second)){++live;mine+=kv.second.creator==me;}
         if(mine>=PerPlayer||live>=MaxCases||counter_==uint64_t(INT64_MAX))return error(429,"caps");
         uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);c.id="c"+id;
-        if(c.where=="porter"){c.holder=me;seen_[me]=now;}c.made=now;touch(c,now);cases_.emplace(c.id,c);refs_[key]=c.id;return done(c);
+        if(c.where=="porter"){c.holder=me;seen_[me]=now;}else c.placedBy=me;c.made=now;touch(c,now);cases_.emplace(c.id,c);refs_[key]=c.id;return done(c);
     }
     // Condition. The holder reports his porter cases (condition and amount). A case on the ground may be worn down by any
     // signed-in player near it: its first value may only go down and the maximum stays; an entry that is not lower is

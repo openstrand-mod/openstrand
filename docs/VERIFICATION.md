@@ -571,6 +571,13 @@ and the sender returned to gameplay. The follow-up run with the hook off left th
 porter after the scripted menu selected a different action. Both copies passed fault and
 isolation checks and the original saves matched. The allowed store and MULE-post move remain open.
 
+**2026-12-20, live, cargo set down in the cargo menu, two copies on one PC, Episode 3 save.** The visitor chose Offload for a
+ledger crate in Manage Cargo and left the menu open: their log said `CASES put c1 said from the open cargo menu`, and the host's
+game made its copy while the visitor's UI still read `menu=Baggage`. Undone (ESC, OK), the case was the visitor's again and the host's
+copy was deleted. Confirmed, the server held one ground case and each game one record, the two 0.79 m apart (a copy follows the
+server's place beyond 1 m). The menu opened beside that crate and closed again sent nothing. Result: passed. Unknown: a vehicle's or a
+terminal's cargo menu, an item that is not a case yet, two PCs, the Xbox app's copy.
+
 ### MULE cargo (`share_world_cargo`, `case_ledger`)
 
 **2026-12-17, game-free: stolen cases home to the MULE post.** Before this change, live runs of `dskit smoke mulesteal`
@@ -747,6 +754,12 @@ cab seat and the vehicle state bit. The log recorded capsule disable while seate
 returned to free on the ground. A second run using F reached the displayed truck, whose actor ID was the game's
 `0x1fffff` sentinel. The game's Use Vehicle action produced no board. Both runs stopped without fault records and the
 original saves matched.
+
+**2026-12-20, live, no pack in the cab, two copies on one PC, Episode 3 save, `others_gear` on.** While the visitor sat in the host's
+truck, bits 0 and 1 of their inventory's `+0x4c7c` read 1 and their own screen showed no pack; the host's game removed the pack
+and the spare shoes from the visitor's body (`5 pieces kept, 2 removed: HLP_Boot HLP_Backpack`). After getting off the bits read 0 and the
+host's game made both again. Result: passed. Seen in the same pictures, and in one of 2026-12-13: the seated passenger's upper body
+stands out through the truck's roof on both screens. Open.
 
 **2026-12-11, live, native Use Vehicle, two copies on one PC.** A garage truck's actor-backed
 follower was attached in the guest's game. The initial position at 2.88 m produced no native offer.

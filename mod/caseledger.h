@@ -115,12 +115,14 @@ struct Config {
     // copy leaves his back and he is told). reserveNear brings back the old rule (within reserveRange, released beyond
     // releaseRange): kept for tests of leases.
     bool reserveNear=false;
+    double menuPlaceDelta=0.25;   // a menu drop that lies farther than this from the place said for it is said again
     double reserveRange=2, releaseRange=3, lifeRange=4, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
            dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
            arriveRange=60, arriveNear=4,      // story units: the arrived copy is made within 60 m of the destination, and counted within 4 m
            takeStagedRange=8,                  // a staged hand-in lying this close is taken back so it can be delivered
            vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
+             menuDownMs=500,                  // a case the porter put on the cargo menu's ground this long is set down: the menu need not close
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
     // A stolen case on a MULE (or the MULEs' truck) this long, with no porter within homeClear of the MULE, is taken home by the game that
     // runs the MULE to the MULE post nearest the case's place on the server (where the MULE was last reported) within homeRange: the
@@ -188,6 +190,9 @@ public:
     // One call per game tick; returns everything that is due, including what the answers and feeds since the last tick
     // asked for.
     Output tick(const Tick&);
+    // Instead of tick() while the game's cargo menu is up (a game event: nothing is done to the game then): only what the porter set
+    // down in the menu is said. The answer holds requests, never an action.
+    Output menuTick(const std::vector<cargo::Record>&,uint64_t now);
     // The server answered request `tag` (status 0: no answer).
     void reply(uint64_t tag,int status,const std::string& body,uint64_t now);
     void feed(const Feed&,uint64_t now);
@@ -233,6 +238,8 @@ private:
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         unsigned lifeWrites=0;                           // writes of the ledger's condition into this ground copy since it last equalled it
         bool lifeSynced=false;                           // this copy's condition was the ledger's once (or it was carried): a lower value is wear, not a stale default
+        uint64_t menuDownAt=0;                           // when the cargo menu took it off the porter (or his storage) onto its Ground carrier: set down, though the menu is open (0: not)
+        bool menuPut=false;                              // said set down at the porter's place while the menu had it: the true place follows once it lies
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
         uint32_t vetoIndex=0;
         bool homed=false;                                // its case was taken home to a post: this record on the MULE goes in the post (or goes) once the server says so
@@ -263,6 +270,8 @@ private:
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     std::vector<Tick::MuleAt> mulesRun_; std::vector<Tick::PostAt> posts_; std::vector<std::array<double,3>> others_;
     void home();
+    bool menuDown(const Local&) const;
+    bool sayMenuDown(uint64_t slot,Local&);
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
     std::vector<uint64_t> prevSlots_; uint64_t world_=0,loads_=0;
     std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_; std::set<std::string> logTold_;   // logTold_: a log line said once (a reason for a skipped arrival)

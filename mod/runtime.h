@@ -927,6 +927,7 @@ struct Runtime final {
     mod::ridecam::Feeder rideCam;mod::ridecam::Published rideCamPub;std::optional<mod::ridecam::Api> rideCamApi;bool rideCamFailed=false;
     bool ridePromptTried=false,ridePromptReady=false;uint64_t ridePromptAt=0;   // the bounded prompt diagnostic's own clock
     mod::passenger::CapsuleHold riderCapsule;
+    mod::passenger::PackHold riderPack;   // the pack hidden in a truck's cab (passenger.h PackFlags)
     mod::saveguard::Published saveGuardPub;std::optional<mod::saveguard::Api> saveGuardApi;bool saveGuardFailed=false;unsigned saveGuardOffs=0,saveGuardRefusals=0;
     // A rider held at a place (the bike): the place follows the display vehicle. Every tick and every frame between.
     uint64_t heldPorter=0;
@@ -1545,7 +1546,7 @@ struct Runtime final {
     // it), the fake ground placement (ground at one height, none at x >= the cliff), his riding controls, and the
     // vehicles the fleet made here.
     uint8_t fakeRideKind=0,fakeMover=0;std::optional<mod::puppet::Transform> fakeHeld;double fakeRoof=std::nan("");
-    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;
+    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;uint8_t fakePackFlags=0x44;
     std::map<uint64_t,mod::puppet::Transform> fakeVehicles;uint64_t fakeVehicleNext=0x7000000;
     static constexpr uint64_t FakeOwnVehicle=0x6f00000;
     void fakePlace(const mod::puppet::Transform& t,bool ground){
@@ -1599,6 +1600,9 @@ struct Runtime final {
             fakeMover=mod::passenger::Held;fakeHeld=t;return true;};
         a.release=[this](uint64_t){fakeMover=mod::passenger::Free;fakeHeld.reset();};
         a.seated=[this](uint64_t,const std::optional<mod::passenger::Pose>& p){fakeIsVehicle=bool(p);if(p)fakeVehicleType=p->vehicleType;return true;};
+        a.pack.find=[](uint64_t porter){return porter;};
+        a.pack.flags=[this](uint64_t){return std::optional<uint8_t>(fakePackFlags);};
+        a.pack.set=[this](uint64_t,uint8_t bits,bool on){fakePackFlags=uint8_t(on?fakePackFlags|bits:fakePackFlags&~bits);};
         return a;
     }
     mod::ride::Api fakeVehicleApi(){

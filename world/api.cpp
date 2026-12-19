@@ -1668,13 +1668,14 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     {cases::Store::Joiner j;j.mode=policy_.joinerCargo;j.fallback=policy_.joinerCargoFallback;j.gear=policy_.joinerCargoGear;j.timeout=policy_.joinerCargoTimeout;cases_.joiner(j);}
 #endif
     const auto liveWorldBefore=cases_.liveWorld();
+    const auto* lying=d.isObject()?cases_.find(d.get("id").string()):nullptr;const bool again=lying&&lying->where=="ground";   // its place said again: not another set-down
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds,policy_.muleRestockMinutes);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     if(liveWorldBefore<=20000&&cases_.liveWorld()>20000)note("world cargo: more than 20000 live cases");
     for(const auto& w:cases_.takeWarnings())note(w);
     // The cargo statistics count what a porter set down in the world and what he took from it.
     if(a.status==200&&d.isObject()){const std::string op=d.get("op").string();
-        if(op=="put"&&d.get("where").string()=="ground")players_.at(me->key).stats.add(stats::CargoPlaced);
+        if(op=="put"&&d.get("where").string()=="ground"&&!again)players_.at(me->key).stats.add(stats::CargoPlaced);
         else if(op=="take")players_.at(me->key).stats.add(stats::CargoTaken);}
 #ifndef MUTANT_CASES_NO_HOLDER_NAME
     nameHolders(a.body,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});

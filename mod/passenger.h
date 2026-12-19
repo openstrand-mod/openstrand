@@ -29,8 +29,9 @@ constexpr uint64_t SetBool=0x273f7f0,SetFloat=0x2741df0,Pulse=0x2741c80;
 // which take the mover from their first argument's +8 (the pinned build's 0x2743a70 and 0x270b360 jump to the two). There the mod
 // calls these with {0, mover}: the same arguments otherwise.
 constexpr uint64_t FixedHoldVia=0x2743a70,LetGoVia=0x270b360;
-// The checked calls for a build ("xbox"; any other name the pinned build's): the mover's, the setters', the capsule's and the place's.
-enum class Part { Mover, Setters, Capsule };
+// The checked code for a build ("xbox"; any other name the pinned build's): the mover's calls, the setters, the capsule's and the
+// place's, and the inventory update's test of the pack flags.
+enum class Part { Mover, Setters, Capsule, Pack };
 const codepins::Table& pins(const std::string& build,Part);
 struct Look {
     bool permitted=false;          // partner connected, no game event here, this porter on foot
@@ -173,6 +174,26 @@ public:
 private:
     uint64_t porter_ = 0, component_ = 0;
 };
+// The pack of a porter seated in a cab: it is as deep as the seat's back and stands out of the cab. The inventory component's
+// byte PackFlags holds the game's own wishes to hide gear (bit 0 the backpack, bit 1 the spare shoes on it); its update
+// (PackTest) reads them every frame, and an entity event (0x293a380) writes them. Set in the cab, they hide the pack on this
+// screen, and on the others', which copy only the gear he shows (gear.h plan()).
+constexpr uint64_t PackFlags=0x4c7c,PackTest=0x27f04aa;
+constexpr uint8_t HidePack=1,HideSpareShoes=2;
+struct PackApi {
+    std::function<uint64_t(uint64_t porter)> find;                         // his inventory component, checked; 0: not read
+    std::function<std::optional<uint8_t>(uint64_t inventory)> flags;
+    std::function<void(uint64_t inventory,uint8_t bits,bool on)> set;       // those bits only: the byte's others are the game's
+};
+bool packHidden(uint8_t kind,bool seated);   // a ride that hides the pack: a truck's cab seat
+class PackHold {
+public:
+    bool hold(uint64_t porter,const PackApi&);      // every tick of such a ride (the game may clear them); true when it hides now
+    bool release(uint64_t porter,const PackApi&);   // gives back the bits this hold set, never one the game had set itself
+    void forget() { porter_=inventory_=0;bits_=0; }
+private:
+    uint64_t porter_=0,inventory_=0;uint8_t bits_=0;
+};
 // Why the last capsule lookup stopped and what it read there: diagnostics only, bounded by the caller's log throttle.
 std::string capsuleFailure();
 // The game's routines (Windows only): hold `porter` on `helper` of `vehicle`, let it go, read the follow state.
@@ -187,6 +208,7 @@ struct Api {
     // setters differ from the pinned build (the ride itself still works).
     std::function<bool(uint64_t porter,const std::optional<Pose>&)> seated;
     CapsuleApi capsule;
+    PackApi pack;   // empty when the inventory update differs (the Xbox app's build: not looked up there)
     std::function<bool(uint64_t porter,const Transform&)> exactSeat;
 };
 // The follow state (the mover's byte 0x720) of a porter, read only from a live DSPlayerMover: the mover pointer must be a user

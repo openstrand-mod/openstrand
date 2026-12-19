@@ -19,16 +19,22 @@ the status JSON `group_cases` and the server's own `GET /coop/cases`:
    porter, holder s1's account.
  5 the end: one record of the crate across both games (s1 carries it, none on the ground in either) and one live case in
    the ledger; both games alive, no fault records, no CASES refusal, failure or `not applied` line.
+ 6 undo: s1 chooses Offload for the crate in Cargo Management, then ESC and OK: back on s1's back, s0's copy gone again.
+ 7 menu: the same, confirmed. s0's game makes its copy while s1's menu is still open; after Confirm there is one ground case,
+   one record in each game, at the same place (within the mod's 1 m), and s0 made it once.
+ 8 beside: the menu opened next to that case and closed with nothing chosen sends nothing about it.
 Not known before the first run (stage 3 changed 2026-12: the shipped mod reserves nothing on approach, commit 10be37e4): the exact query the server's feed answers for a plain `x`/`z` read (the smoke reads without
 `area` and filters by place), and whether s0's reserve shows as `CASES reserve` (a log line is chatty-limited: the lease is
 read from the server's case too).
 """
 from feature_smoke import entry
 entry('caseledger', __doc__, __file__)
+import math
 import re
 import sys
 import time
 import traceback
+import storyplay
 from group_live import Live, until
 
 live = Live('caseledger', sys.argv[1], 48011)
@@ -112,6 +118,39 @@ def lines(slot, pattern, start=0):
     return re.findall(pattern, log(slot)[start:], re.M)
 
 
+def menu_open(slot):
+    """Cargo Management from the map, as storyplay.offload opens it."""
+    storyplay.stand_up(live.tag, slot)
+    storyplay.pad_done(live.tag, slot, ['key TAB 600', 'wait 3500', 'click L', 'wait 3500'], timeout=40)
+    return 'menu=Baggage' in storyplay.ui(live.tag, slot)
+
+
+def menu_offload(slot):
+    """Offload chosen for one Resins row; the menu stays open, nothing confirmed."""
+    if not menu_open(slot) or not storyplay.focus_to(live.tag, slot, 'Resins'): return False
+    storyplay.pad_done(live.tag, slot, ['tap ENTER', 'wait 2000'], timeout=20)
+    if not storyplay.focus_to(live.tag, slot, 'Offload', limit=6): return False
+    storyplay.pad_done(live.tag, slot, ['tap ENTER', 'wait 500'], timeout=20)
+    return True
+
+
+def lying():
+    """The server's ground cases of the item, wherever they lie (the run's server starts empty)."""
+    return [c for c in cases_get(1).get('cases', []) if c.get('hash') == RESINS and c.get('where') == 'ground']
+
+
+def around(slot, cases, r=8.0):
+    """A game's ground records of the crate's item near where the server says the cases lie."""
+    mark = len(log(slot)); ds(slot, 'cmd', 'puppet.cargo', 'list', '0')
+    line = until(lambda: re.search(r'^CARGO list \d+ records[^\n]*', log(slot)[mark:], re.M), 15, .5)
+    out = []
+    for m in re.finditer(r'i=(\d+) slot=\w+ h=0x\w+ s=0x(\w+) item=0x(\w+) at=([-\d.e+]+),([-\d.e+]+),([-\d.e+]+)', line.group(0) if line else ''):
+        pos = tuple(float(m[k]) for k in (4, 5, 6))
+        if int(m[3], 16) == RESINS and int(m[2], 16) >> 8 & 0xff == 1 and any(math.hypot(pos[0] - c['x'], pos[1] - c['z']) < r for c in cases):
+            out.append((int(m[1]), int(m[2], 16), pos))
+    return out
+
+
 base_carried = {0: 0, 1: 0}
 try:
     live.setup(configure, ('--policy-set', 'cargo=on'))
@@ -170,6 +209,42 @@ try:
     check('s1_carries_one_more', carried(1).get(RESINS, 0) == base_carried[1] + 1)
     check('s0_carries_none_more', carried(0).get(RESINS, 0) == base_carried[0])
     check('no_ground_record_s0', not listing(0)); check('no_ground_record_s1', not [m for m in listing(1) if m[1] >> 8 & 0xff == 1])
+    # 6. chosen and then undone (ESC, OK): back on his back, and gone from s0's ground
+    place(1, 1050.0, 410.0, 180); time.sleep(6); n1 = carried(1).get(RESINS, 0)
+    mark0, mark1 = len(log(0)), len(log(1)); chosen = menu_offload(1); time.sleep(8)
+    undo = {'chosen': chosen, 'ui': [storyplay.ui(live.tag, 1)[:200]]}
+    storyplay.pad_done(live.tag, 1, ['tap ESC 150', 'wait 2500'], timeout=30); undo['ui'].append(storyplay.ui(live.tag, 1)[:300])
+    for key in ('LEFT', 'UP'):   # 'Changes will be undone': the cursor starts on Cancel
+        if storyplay.focus_to(live.tag, 1, 'text="OK', key=key, limit=2): break
+    undo['ui'].append(storyplay.ui(live.tag, 1)[:300])
+    storyplay.pad_done(live.tag, 1, ['tap ENTER', 'wait 3000'], timeout=30); undo['closed'] = storyplay.to_gameplay(live.tag, 1)
+    time.sleep(12); after = lying()
+    undo.update(carried=carried(1).get(RESINS, 0), ledger=after, s0=around(0, after), s1=around(1, after), lines_s1=lines(1, r'^CASES [^\n]*', mark1)[-10:], lines_s0=lines(0, r'^CASES [^\n]*', mark0)[-10:])
+    report['menu_undo'] = undo
+    check('menu_undo_back', chosen and undo['carried'] == n1 and not after and 'CASES delete record' in log(0)[mark0:])
+    # 7. the cargo menu: s1 sets one Resins down in it; s0's game shows it while s1's menu is still open
+    mark0, mark1, n1 = len(log(0)), len(log(1)), carried(1).get(RESINS, 0)
+    menu = {'opened': menu_offload(1)}
+    menu['record_staged'] = lines(1, r'^CASES (?:put|make) [^\n]*', mark1)[-3:]
+    shown = until(lambda: re.search(r'^CASES create \S+ item %d at ' % RESINS, log(0)[mark0:], re.M), 15, 1)
+    menu['ui_then'] = storyplay.ui(live.tag, 1)[:200]
+    check('menu_offload_chosen', menu['opened'])
+    check('menu_drop_shown_while_open', bool(shown) and 'menu=Baggage' in menu['ui_then'])
+    storyplay.focus_to(live.tag, 1, 'Confirm', limit=40)
+    storyplay.pad_done(live.tag, 1, ['tap ENTER', 'wait 5000'], timeout=30); menu['closed'] = storyplay.to_gameplay(live.tag, 1)
+    time.sleep(10)
+    down = lying(); lie1, lie0 = around(1, down), around(0, down)
+    menu.update(ledger=down, s1=lie1, s0=lie0, lines_s1=lines(1, r'^CASES [^\n]*', mark1)[-10:], lines_s0=lines(0, r'^CASES [^\n]*', mark0)[-10:], carried=carried(1).get(RESINS, 0))
+    report['menu_drop'] = menu
+    check('menu_drop_one_case', len(down) == 1 and menu['carried'] == n1 - 1)
+    check('menu_drop_one_record_each', len(lie1) == 1 and len(lie0) == 1)
+    check('menu_drop_same_place', bool(lie1 and lie0) and math.dist(lie1[0][2], lie0[0][2]) <= 1.0)   # a copy follows the ledger's place only beyond Config::moveRange (1 m)
+    check('menu_drop_created_once', len(lines(0, r'^CASES create \S+ item %d at ' % RESINS, mark0)) == 1)
+    # 8. the menu opened beside the loose case and closed with nothing chosen: nothing is said about it
+    mark1 = len(log(1)); version = [(c['id'], c.get('rev')) for c in down]
+    opened = menu_open(1); time.sleep(6); storyplay.to_gameplay(live.tag, 1); time.sleep(6)
+    said = lines(1, r'^CASES (?:put|make|take|add) [^\n]*', mark1); report['menu_beside'] = dict(opened=opened, said=said[:6], before=version)
+    check('menu_beside_says_nothing', opened and not said)
     for s in (0, 1):
         bad = lines(s, r'^CASES [^\n]*(?:status [45]\d\d|not applied|no record of|unavailable|could not be read)[^\n]*', marks[s])
         report['refusals_s%d' % s] = bad[:6]

@@ -223,6 +223,47 @@ std::optional<uint8_t> moverState(const discovery::Sampler& s,uint64_t porter){
     if(!s.read(m+0x720,&st,1))return std::nullopt;
     return st;
 }
+bool packHidden(uint8_t kind,bool seated){
+#ifndef MUTANT_PASSENGER_PACK_ANY_RIDE
+    return seated&&kind==ds::Truck;
+#else
+    (void)kind;return seated;
+#endif
+}
+bool PackHold::hold(uint64_t porter,const PackApi& api){
+    if(!api.find||!api.flags||!api.set)return false;
+    const auto inventory=api.find(porter);
+    if(!inventory)return false;
+    if(porter!=porter_||inventory!=inventory_)forget();
+    const auto flags=api.flags(inventory);
+    if(!flags)return false;
+    const uint8_t missing=uint8_t((HidePack|HideSpareShoes)&~*flags);
+    const bool first=!inventory_;
+    porter_=porter;inventory_=inventory;
+    if(!missing)return false;
+#ifdef MUTANT_PASSENGER_PACK_ONCE
+    if(!first)return false;
+#endif
+    bits_|=missing;api.set(inventory,missing,true);
+    return first;
+}
+bool PackHold::release(uint64_t porter,const PackApi& api){
+    const auto inventory=inventory_;
+#ifndef MUTANT_PASSENGER_PACK_GAMES_BITS
+    const uint8_t bits=bits_;
+#else
+    const uint8_t bits=inventory?HidePack|HideSpareShoes:0;
+#endif
+#ifndef MUTANT_PASSENGER_PACK_STALE
+    const bool same=inventory&&porter==porter_&&api.find&&api.find(porter)==inventory;
+#else
+    const bool same=inventory!=0;
+#endif
+    forget();
+    if(!same||!bits||!api.set)return false;
+    api.set(inventory,bits,false);
+    return true;
+}
 bool CapsuleHold::acquire(uint64_t porter, const CapsuleApi& api) {
     if (!porter || component_ || !api.find || !api.disable || !api.enable) return false;
     const auto component = api.find(porter);
@@ -286,7 +327,10 @@ const codepins::Table& steamPins(Part part){
         {"enable capsule",collide::Enable,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0x8a,0xcc,0xfd,0xff},
             {{"xbox",{}}}},
         {"place the seated porter",TeleportCall,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8}}};
-    return part==Part::Mover?mover:part==Part::Setters?setters:capsule;
+    // movzx edx,[rsi+0x4c7c]; test dl,1; je: the pack's wish to be hidden. Not looked up in the Xbox app's build.
+    static const codepins::Table pack={
+        {"pack flags",PackTest,{0x0f,0xb6,0x96,0x7c,0x4c,0x00,0x00,0xf6,0xc2,0x01,0x74,0x32},{{"xbox",{}}}}};
+    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?pack:capsule;
 }
 const codepins::Table& xboxPins(Part part){
     static const codepins::Table mover={
@@ -312,7 +356,7 @@ const codepins::Table& xboxPins(Part part){
         t.push_back({"place the seated porter",TeleportCall,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8},
             {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0x6c,0x24,0xb9}}}});
         return t;}();
-    return part==Part::Mover?mover:part==Part::Setters?setters:capsule;
+    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?steamPins(part):capsule;
 }
 }
 const codepins::Table& pins(const std::string& build,Part part){
@@ -378,6 +422,15 @@ Api nativeApi(discovery::Sampler& s){
             setBool(porter,control::IsVehicle,true);pulse(porter,control::RewindNoInter);pulse(porter,control::ForceUpperReset);
             setFloat(porter,control::VehicleType,p->vehicleType);setFloat(porter,control::VehicleSeat,0);setFloat(porter,control::TurnHeading,0);
             return true;};
+    }
+    if(codepins::check(s,pins(build,Part::Pack)).empty()){
+        a.pack.find=[&s,base](uint64_t porter){
+            uint64_t v=0,inv=0,owner=0;
+            return porter&&s.read(porter,&v,8)&&v==base+game::DSPlayerEntity::Vtable&&s.read(porter+game::DSPlayerEntity::InventoryComponent,&inv,8)&&inv
+                &&s.read(inv,&v,8)&&v==base+game::DSPlayerInventoryComponent::Vtable&&s.read(inv+game::EntityComponent::Owner,&owner,8)&&owner==porter?inv:uint64_t(0);};
+        a.pack.flags=[&s](uint64_t inv)->std::optional<uint8_t>{uint8_t b=0;if(!s.read(inv+PackFlags,&b,1))return std::nullopt;return b;};
+        a.pack.set=[](uint64_t inv,uint8_t bits,bool on){auto* b=reinterpret_cast<uint8_t*>(inv+PackFlags);
+            if(on)__atomic_fetch_or(b,bits,__ATOMIC_RELAXED);else __atomic_fetch_and(b,uint8_t(~bits),__ATOMIC_RELAXED);};
     }
     constexpr uint64_t CapsuleRef=collide::SamCapsuleRef,CapsuleBias=collide::WeakBias,CapsuleVtable=collide::CapsuleVtable;
     constexpr uint64_t CapsuleMover=collide::CapMover,CapsuleSlots=collide::CapDisable;

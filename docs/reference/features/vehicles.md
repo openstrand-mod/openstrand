@@ -38,7 +38,11 @@ the side with a jitter; deeper than 2 m: left alone) (`VEHICLES this porter's ve
 mount's own calls on their animation records (`Is_Vehicle`, the two entry pulses, `Vehicle_Type` 1 for a truck, 0 for
 a bike, 10 for a floating carrier, `Vehicle_Seat` and `Turn_Heading` 0) and clears `Is_Vehicle` when they get off;
 the truck's rider sits in the cab's other seat (0.43 m right, 0.82 m ahead, 1.94 m up, where the driver's game shows
-them) instead of hanging on its side (`PASSENGER seated: ...`, `PASSENGER stands again`). **Kept at the seat's
+them) instead of hanging on its side (`PASSENGER seated: ...`, `PASSENGER stands again`). **No pack in the cab:** the
+game's own wishes to hide the pack and the spare shoes on it (the inventory component's `+0x4c7c`, bits 0 and 1) are set while a
+rider sits in a truck's cab, and the bits the mod set are cleared when they get off (`PASSENGER pack hidden in the cab`, `PASSENGER
+pack shown again`); the other players copy the gear the rider shows, so it goes from their screens too. Not on a bike or a floating
+carrier, and not in the Xbox app's build (mutants PACK_ANY_RIDE, PACK_ONCE, PACK_GAMES_BITS, PACK_STALE). **Kept at the seat's
 height:** a rider found more than 0.75 m off their seat's height three ticks running once held is moved onto it exactly
 and held again, at most every 2 s and five times a ride (`PASSENGER back on the seat: ...`). game_offsets.md, "A
 seated rider and solid vehicles". Tests: `passenger_test.cpp` (mutants CAB, POSE, DRIFT, RESEAT_GAP, ONE_SIDE,
