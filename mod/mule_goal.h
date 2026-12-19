@@ -84,6 +84,12 @@ Poke nativePoke();
 // AI (+0x50): 0x2551cb0(AI) to sleep, 0x2560d90(AI) to wake (each changes the AI's state byte +0x48). Each called on the
 // game thread with a chain whose component and AI are the classes read (Chain::agree); the prologues are pinned.
 constexpr uint64_t AlertPerfect=0x34d5a80,AiSleep=0x2551cb0,AiWake=0x2560d90;
+// The Xbox app's build (docs/design/xbox.md) has the sleep and wake bodies only inlined in that handler (its own place
+// pinned whole): there the same change of the state byte is made here, on the game thread like the calls.
+constexpr uint64_t SleepHandler=0x2be3270;
+uint8_t asleep(uint8_t state);   // 1 and 2 kept, 3 -> 1, else 2
+uint8_t awake(uint8_t state);    // 0 and 3 kept, 2 -> 0, else 3
+std::string checkAware(const discovery::Sampler&);   // "" when the calls are the pinned (or this build's own) code
 struct AwareApi {std::function<void(uint64_t component,uint64_t entity)> alert;std::function<void(uint64_t ai)> sleep,wake;};
 AwareApi nativeAware(const discovery::Sampler&);   // throws when a prologue differs (and off Windows)
 }

@@ -23,6 +23,7 @@
 // (game_offsets.md, "Blood for a downed or caught player"), on the game thread, checked by its signature first.
 // group_pull_free adds bounded struggle progress in the active drag, leaving escape and cleanup to the game.
 // See game_offsets.md, "Assisting the BT struggle"; the cord-cut sub-state is never requested.
+#include "codepins.h"
 #include "vitals.h"
 #include "gamelayout.h"
 #include "../core/core.h"
@@ -98,6 +99,9 @@ struct Api {
     std::function<bool(uint64_t status,float& value,float& maximum)> read;
     std::function<bool(uint64_t status,float value)> set;
 };
+// The blood setter's first bytes and the drag routine's pull increment and release test, per build (codepins.h).
+const codepins::Table& bloodPins();
+const codepins::Table& pullPins();
 Api nativeApi(discovery::Sampler&);   // throws when the setter's signature is not where the pinned build has it
 }
 

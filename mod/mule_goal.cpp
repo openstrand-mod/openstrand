@@ -1,3 +1,4 @@
+#include "buildsel.h"
 #include "codepins.h"
 #include "image.h"
 #include "mule_goal.h"
@@ -194,17 +195,38 @@ Poke nativePoke(){
     return [](uint64_t,const void*,size_t){};
 #endif
 }
+uint8_t asleep(uint8_t state){return state==1||state==2?state:state==3?1:2;}
+uint8_t awake(uint8_t state){return state==0||state==3?state:state==2?0:3;}
+std::string checkAware(const discovery::Sampler& s){
+    using mod::codepins::Pin;
+    static const Pin alert{"the alert for an entity",AlertPerfect,{0x48,0x83,0xec,0x38,0x48,0x85,0xc9,0x0f,0x84,0x92,0x00,0x00},
+        {{"xbox",{0x48,0x83,0xec,0x38,0x4c,0x8b,0xc2,0x48,0x85,0xc9,0x0f,0x84}}}};
+    static const Pin sleep{"the AI sleep",AiSleep,{0x0f,0xb6,0x51,0x48,0x83,0xea,0x01,0x74,0x13,0x83,0xea,0x01}};
+    static const Pin wake{"the AI wake",AiWake,{0x0f,0xb6,0x51,0x48,0x85,0xd2,0x74,0x13,0x83,0xea,0x02,0x74}};
+    // The handler: the pinned build jumps to the two; the Xbox build has them inline, the changes asleep and awake make.
+    static const Pin handler{"the sleep message handler",SleepHandler,{0x48,0x8b,0x49,0x50,0x48,0x85,0xc9,0x74,0x0f,0x80,0x7a,0x10,0x00,0x0f,0x85,-1,-1,-1,-1,0xe9,-1,-1,-1,-1,0xc3},
+        {{"xbox",{0x4c,0x8b,0x41,0x50,0x4d,0x85,0xc0,0x74,0x3f,0x80,0x7a,0x10,0x00,0x41,0x0f,0xb6,0x48,0x48,0x74,0x1b,0x83,0xe9,0x01,0x74,0x2f,0x83,0xe9,0x01,
+                  0x74,0x2a,0x83,0xf9,0x01,0x74,0x06,0x41,0xc6,0x40,0x48,0x02,0xc3,0x41,0xc6,0x40,0x48,0x01,0xc3,0x85,0xc9,0x74,0x15,0x83,0xe9,0x02,0x74,0x0b,
+                  0x83,0xf9,0x01,0x74,0x0b,0x41,0xc6,0x40,0x48,0x03,0xc3,0x41,0xc6,0x40,0x48,0x00,0xc3}}}};
+    if(!mod::codepins::differs(s,alert).empty())return "the alert function differs from the pinned image";
+    if(!mod::codepins::differs(s,handler).empty())return "the sleep message handler differs from the pinned image";
+#ifndef MUTANT_MULEGOAL_XBOX_SLEEP
+    if(buildsel::xbox(s))return "";
+#endif
+    if(!mod::codepins::differs(s,sleep).empty()||!mod::codepins::differs(s,wake).empty())return "an AI function differs from the pinned image";
+    return "";
+}
 AwareApi nativeAware(const discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("the AI calls need Windows");
 #else
-    struct Pin {uint64_t rva;uint8_t bytes[12];};
-    const Pin pins[]={{AlertPerfect,{0x48,0x83,0xec,0x38,0x48,0x85,0xc9,0x0f,0x84,0x92,0x00,0x00}},
-                      {AiSleep,{0x0f,0xb6,0x51,0x48,0x83,0xea,0x01,0x74,0x13,0x83,0xea,0x01}},
-                      {AiWake,{0x0f,0xb6,0x51,0x48,0x85,0xd2,0x74,0x13,0x83,0xea,0x02,0x74}}};
-    for(const auto& p:pins){if(!mod::codepins::differs(s,"AI function",p.rva,p.bytes,12).empty())throw std::runtime_error("an AI function differs from the pinned image");}
+    if(auto why=checkAware(s);!why.empty())throw std::runtime_error(why);
     const mod::ImageBase b=s.base;AwareApi a;
     a.alert=[b](uint64_t component,uint64_t entity){if(component&&entity)reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+AlertPerfect)(component,entity);};
+    if(buildsel::xbox(s)){
+        a.sleep=[](uint64_t ai){if(ai){auto* state=reinterpret_cast<volatile uint8_t*>(ai+AiState);*state=asleep(*state);}};
+        a.wake=[](uint64_t ai){if(ai){auto* state=reinterpret_cast<volatile uint8_t*>(ai+AiState);*state=awake(*state);}};
+        return a;}
     a.sleep=[b](uint64_t ai){if(ai)reinterpret_cast<void(*)(uint64_t)>(b+AiSleep)(ai);};
     a.wake=[b](uint64_t ai){if(ai)reinterpret_cast<void(*)(uint64_t)>(b+AiWake)(ai);};
     return a;

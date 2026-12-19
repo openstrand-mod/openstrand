@@ -106,18 +106,33 @@ std::optional<std::vector<std::array<double,3>>> parse(const std::string& line,c
     if(out.empty())return std::nullopt;
     return out;
 }
+// The pinned code the native cast needs. The Xbox app's build (docs/design/xbox.md): the same query (it inlines the
+// hits' constructor and keeps a bigger frame; its first argument is unused in both builds, the arguments and the 0x40-byte
+// hits and 0x28-byte filter as above), the same free (another scratch register), the getter without its thunk.
+namespace {
+const codepins::Pin QueryPin{"physics query",QueryFn,{0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0xb0},
+    {{"xbox",{0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0xd0}}}};
+const codepins::Pin FreePin{"engine free",game::Engine::Free,{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9},
+    {{"xbox",{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc9,0x48,0x85,0xc9}}}};
+// get_CollisionFilterInfo's body: mov eax,[rcx+0x58]; mov [rdx],eax
+const codepins::Pin FilterInfoPin{"collision filter info",FilterInfo,{0x8b,0x41,0x58,0x89}};
+}
+std::string checkNative(const discovery::Sampler& s,bool& layersReadable){
+    uint64_t slot=0;layersReadable=false;
+#ifndef MUTANT_GROUNDZ_ANY_QUERY
+    if(!codepins::differs(s,QueryPin).empty())return "the physics query 0x1c20ce0 differs";
+#endif
+    if(!codepins::differs(s,FreePin).empty())return "the free 0x19d5870 differs";
+    if(!s.read(s.base+FilterVtable,&slot,8)||slot!=s.base+FilterDtor)return "the query filter's vtable differs";
+    // The MULE ground projection calls the query as read (0x2dd5ab5) with this filter's vtable (0x2dd550e).
+    if(!codepins::direct(s,"ground projection call",ProjectionCall,0xe8,QueryFn).empty())return "the ground projection does not call the query";
+    layersReadable=codepins::differs(s,FilterInfoPin).empty();
+    return {};
+}
 #ifdef _WIN32
 RayCast nativeRay(discovery::Sampler& s){
-    const uint8_t want[16]={0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0xb0};
-    const uint8_t wantFree[10]={0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9};
-    const uint8_t wantFilterInfo[4]={0x8b,0x41,0x58,0x89};   // get_CollisionFilterInfo's body: mov eax,[rcx+0x58]; mov [rdx],eax
-    uint64_t slot=0;
-    if(!mod::codepins::differs(s,"physics query",QueryFn,want,16).empty())throw std::runtime_error("the physics query 0x1c20ce0 differs");
-    if(!mod::codepins::differs(s,"engine free",game::Engine::Free,wantFree,10).empty())throw std::runtime_error("the free 0x19d5870 differs");
-    if(!s.read(s.base+FilterVtable,&slot,8)||slot!=s.base+0x1a47ea0)throw std::runtime_error("the query filter's vtable differs");
-    // The MULE ground projection calls the query as read (0x2dd5ab5) with this filter's vtable (0x2dd550e).
-    if(!mod::codepins::direct(s,"ground projection call",0x2dd5ab5,0xe8,QueryFn).empty())throw std::runtime_error("the ground projection does not call the query");
-    const bool layersReadable=mod::codepins::differs(s,"collision filter info",0x1c3e950,wantFilterInfo,4).empty();
+    bool layersReadable=false;
+    if(auto why=checkNative(s,layersReadable);!why.empty())throw std::runtime_error(why);
     const mod::ImageBase base=s.base;const discovery::Sampler* sp=&s;
     return [base,sp,layersReadable](const Vec3& from,const Vec3& to,uint32_t layer)->std::optional<std::vector<Hit>>{
         for(double v:from)if(!std::isfinite(v))return std::nullopt;

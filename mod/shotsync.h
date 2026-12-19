@@ -14,6 +14,7 @@
 //
 // Everything that reads the game does so through a Reader, so the pure side (registry reads, record to shot, the replay's arguments,
 // the bullet judge, the Sam filter's decision) runs in the tests on a byte map. Windows only: install, hooks, capture, replay.
+#include "buildsel.h"
 #include "codepins.h"
 #include "detour.h"
 #include "hostiledmg.h"
@@ -40,6 +41,9 @@ constexpr uint64_t RecSize=0xF0,SlotSerial=0xEC,SlotRefs=0x48,SlotRecord=0x10,Re
     EntityReceiver=0x38,EntityRoot=0xC8,InvSlot=0x1C78,InvInstances=0xD0,PlayerInventory=0x54C8,InvOwner=0x48;
 constexpr unsigned Slots=16;
 extern const detour::Spec EnqueueSite,BulletASite,BulletBSite,HitProcSite,BtSite;
+// The bullet system an Enqueue works on: its rcx on the pinned build; on the Xbox app's build the Enqueue takes none and reads
+// [base+RvaSysGlobal] itself (0: unreadable).
+uint64_t enqueueSystem(const Reader&,mod::ImageBase base,uint64_t rcx);
 extern const codepins::Table Pins;   // everything else the replay and the judges read, by its bytes
 // ---- Reading the game (pure over a Reader) --------------------------------------------------------------------------------------------
 uint64_t registryOf(const Reader&,mod::ImageBase base);                       // [base+RegGlobal]: the weapon, magazine and category registry (0: unreadable)

@@ -257,6 +257,12 @@ uint32_t actorsAt(const discovery::Sampler&,const State&,uint32_t count,const sp
 // Every actor made here (of one kind, or all): released and verified; false when one stays.
 bool actorsRelease(const discovery::Sampler&,std::optional<Kind>,ActorState&,const ActorApi&,const Log&);
 ActorApi nativeActors(discovery::Sampler&,Family);   // throws when a pin differs
+// The checks nativeActors and nativeCliff make before any call: "" when the natives they call are the pinned build's
+// (or the build's own bytes) and the vtables name them; otherwise which differs.
+std::string actorNatives(const discovery::Sampler&,Family);   // insertion, lookup, release, the family's vtable slots
+std::string gunLocatorNatives(const discovery::Sampler&);     // the type factory and the gun locator's constructor
+std::string cliffNatives(const discovery::Sampler&);          // Cliff's initializer, insertion, lookup, release, vtables
+std::string cliffLocatorNatives(const discovery::Sampler&);   // the type factory and Cliff's locator constructor
 
 // ---- The spawns, for the Strandbox and the jobs (no lab gate; the caller's own gates and the spawners' checks apply) ----
 // context: the settled-world facts the lab line reads (spawners::HiggsContext without puppet_probe, which is set here).

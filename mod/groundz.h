@@ -30,7 +30,7 @@
 #include <vector>
 namespace mod::groundz {
 using Vec3=std::array<double,3>;
-constexpr uint64_t QueryFn=0x1c20ce0,FilterVtable=0x3ba8938,WorldSlot=0x578c140;
+constexpr uint64_t QueryFn=0x1c20ce0,FilterVtable=0x3ba8938,WorldSlot=0x578c140,FilterDtor=0x1a47ea0,ProjectionCall=0x2dd5ab5,FilterInfo=0x1c3e950;
 constexpr uint32_t MuleLayer=0x4f,MaxHits=0x30;
 // Layers (EPhysicsCollisionLayerGame) the lab line names; WalkLayer: what a walking porter collides with (Player).
 constexpr uint32_t PlayerLayer=0x08,RayStaticLayer=0x2f,WalkLayer=PlayerLayer,NoLayer=0xffffffff;
@@ -59,6 +59,9 @@ Ground groundAt(const Cast&,double x,double y,std::optional<double> hint);
 std::optional<double> highest(const std::vector<Vec3>& hits,double top);
 // `groundz X Y [Z]` or `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` STAMP: the points (Z NaN when not given); nullopt: not this line.
 std::optional<std::vector<std::array<double,3>>> parse(const std::string&,const std::string& stamp);
+// "" when the pinned code the native cast calls is there (the query, the free, the filter's vtable, the MULE projection's
+// call); layersReadable: the hits' collision layer can be read (get_CollisionFilterInfo's body). Else why not.
+std::string checkNative(const discovery::Sampler&,bool& layersReadable);
 #ifdef _WIN32
 RayCast nativeRay(discovery::Sampler&);   // throws when the pinned code differs; the sampler must outlive the cast
 Cast native(discovery::Sampler&);         // placesOf(nativeRay, MuleLayer)

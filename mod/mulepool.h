@@ -19,6 +19,15 @@
 #include <string>
 namespace mod::mulepool {
 constexpr uint64_t CtorImm=0x2aedc9e,InitImm=0x2afc9c6,RegistrySlot=0x7bfd940;
+// The Xbox app's build (docs/design/xbox.md): the constructor's `mov edx,0x100` is the same, but the init has the
+// entries allocator 0x2f27650 (its only caller) inlined with n=256 as six constants. Each sits where an instruction of
+// 0x2f27650 that uses n sits (hand sites of the map's hints): the block's size n*0x40+0x10, the count before the
+// entries, the constructor loop, the registry loop, the group's size (registry +0x5e7c) and the registry count
+// (+0x5dc0). Their allocator, bitmap and registry read the sizes from fields, as on Steam. imm: the immediate's offset.
+struct XboxImm {uint64_t rva;uint8_t imm;bool size;};   // size: the immediate is n*0x40+0x10, else n
+constexpr XboxImm XboxInit[]={{0x2f2769e,1,true},{0x2f276cd,3,false},{0x2f276d3,1,false},{0x2f27708,2,false},{0x2f27735,6,false},{0x2f2773c,6,false}};
+constexpr uint32_t immFor(const XboxImm& x,uint32_t n){return x.size?n*0x40+0x10:n;}
+bool xbox(const discovery::Sampler&);   // the running build is the Xbox app's
 constexpr uint32_t Default=256,RegistryCapacity=3000,RegistryUsedMeasured=2698,Margin=64;
 constexpr uint32_t Max=Default+RegistryCapacity-RegistryUsedMeasured-Margin;   // 494
 uint32_t clamp(uint32_t want);

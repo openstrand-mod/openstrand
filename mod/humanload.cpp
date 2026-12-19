@@ -37,11 +37,14 @@ uint32_t count(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint64_t o
 const char* replayOf(Kind k){return info(k).replay;}
 // Cliff's weapon ids: inferred from the weapon id names (CliffRifle, CliffHandGun); his component's list was not read.
 constexpr uint8_t CliffRifle=0x4c,CliffHandGun=0x5b;
-// Higgs's stamina: the call site in his initializer and the two getters (read only, never called).
+// Higgs's stamina: the call site in his initializer and the two getters (read only, never called). The Xbox build
+// inlines both getters there: the parameter slot's load, +0xe0 else +0xe8, then +0x28 and the float at 4 * 0x6a.
 const codepins::Table StaminaPins={
-    {"Higgs stamina call site",0x2fc289c,{0x48,0x8b,0x0d,0x15,0x01,0xc3,0x04,0xe8,0xe8,0xb9,0xbb,0xff,0xba,0x6a,0x00,0x00}},
+    {"Higgs stamina call site",0x2fc289c,{0x48,0x8b,0x0d,0x15,0x01,0xc3,0x04,0xe8,0xe8,0xb9,0xbb,0xff,0xba,0x6a,0x00,0x00},
+        {{"xbox",{0x48,0x8b,0x0d,0x93,0xa7,0xf9,0x01,0x48,0x8b,0x81,0xe0,0x00,0x00,0x00,0x48,0x85}}}},
     {"Higgs stamina getter",0x2b7e290,{0x48,0x8b,0x81,0xe0,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x07,0x48,0x8d,0x81,0xe8}},
-    {"Higgs stamina table getter",0x2b7e470,{0x48,0x8b,0x41,0x28,0x48,0x63,0xd2,0xc5,0xfa,0x10,0x04,0x90,0xc3,0xcc,0xcc,0xcc}}};
+    {"Higgs stamina table getter",0x2b7e470,{0x48,0x8b,0x41,0x28,0x48,0x63,0xd2,0xc5,0xfa,0x10,0x04,0x90,0xc3,0xcc,0xcc,0xcc},
+        {{"xbox",{0x48,0x8b,0x40,0x28,0xc5,0xfa,0x2c,0x88,0xa8,0x01,0x00,0x00}}}}};
 std::string staminaPins(const discovery::Sampler& s){   // "" when every pin is the pinned build's
 #ifdef MUTANT_HUMANLOAD_PIN
     (void)s;return {};
@@ -1051,21 +1054,49 @@ bool actorsRelease(const discovery::Sampler& s,std::optional<Kind> kind,ActorSta
     log("HUMANLOAD humanrelease: "+std::to_string(n)+" released, "+std::to_string(as.owned.size())+" still owned\n");
     return all;
 }
-const codepins::Table TypeFactoryPin={{"type factory",0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}}};   // pinned as muleat pins it
-codepins::Once TypeFactoryChecked;
+// The type factory (rcx: the type's descriptor; returns the new object). Pinned as muleat pins it; the Xbox build calls
+// the descriptor's own size getter, then the same allocation and the constructor at the descriptor's +0x20.
+const codepins::Table TypeFactoryPin={{"type factory",0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c},
+    {{"xbox",{0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48}}}}};
+// The natives the actor adapters call. The Xbox release loads the actor manager from its slot itself and takes the id
+// pointer in rdx as the pinned one does, so the same call fits both.
+const codepins::Pin InsertPin={"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}};
+const codepins::Pin LookupPin={"actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}};
+const codepins::Pin ReleasePin={"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},
+    {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57}}}};
+const codepins::Table ActorPins={InsertPin,LookupPin,ReleasePin};
+const codepins::Table CliffPins={{"Cliff initializer",CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48},
+    {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x55,0x41}}}},InsertPin,LookupPin,ReleasePin};
+std::string actorNatives(const discovery::Sampler& s,Family f){
+    if(auto why=codepins::check(s,ActorPins);!why.empty())return why;
+    auto q=[&](uint64_t r){uint64_t v=0;s.read(s.base+r,&v,8);return v;};
+    if(q(unitVtable(f)+0x28)!=s.base+sp::HiggsInsert)return "the unit's insertion (vt[+0x28]) is not the pinned one";
+    if(q(actorVtable(f)+0xb8)!=s.base+(f==Family::Gun?GunInit:ShortInit))return "the actor's initializer (vt[+0xb8]) is not the pinned one";
+    if(q(actorVtable(f)+0x10)!=s.base+0x22f8aa0)return "the actor's transform setter (vt[+0x10]) is not the pinned one";
+    return {};
+}
+std::string gunLocatorNatives(const discovery::Sampler& s){
+    if(auto why=codepins::check(s,TypeFactoryPin);!why.empty())return why;
+    uint64_t ctor=0;s.read(s.base+GunLocatorType+0x20,&ctor,8);
+    return ctor==s.base+GunLocatorConstructor?std::string():"the gun locator's constructor is not the pinned one";
+}
+std::string cliffNatives(const discovery::Sampler& s){
+    if(auto why=codepins::check(s,CliffPins);!why.empty())return why;
+    auto q=[&](uint64_t r){uint64_t v=0;s.read(s.base+r,&v,8);return v;};
+    if(q(sp::CliffUnitVtable+0x28)!=s.base+sp::HiggsInsert)return "Cliff's unit insertion (vt[+0x28]) is not the pinned one";
+    if(q(CliffActorVtable+0xb8)!=s.base+CliffInit)return "Cliff's initializer (vt[+0xb8]) is not the pinned one";
+    return {};
+}
+std::string cliffLocatorNatives(const discovery::Sampler& s){
+    if(auto why=codepins::check(s,TypeFactoryPin);!why.empty())return why;
+    uint64_t ctor=0;s.read(s.base+CliffLocatorType+0x20,&ctor,8);
+    return ctor==s.base+CliffLocatorConstructor?std::string():"Cliff's locator constructor is not the pinned one";
+}
 ActorApi nativeActors(discovery::Sampler& s,Family f){
     ActorApi a;
 #ifdef _WIN32
     const mod::ImageBase b=s.base;
-    auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
-    static const codepins::Table pinned={
-        {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-        {"actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
-        {"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
-    static codepins::Once checked;
-    if(const auto why=checked.verify(s,pinned);!why.empty())throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image: "+why);
-    if(q(unitVtable(f)+0x28)!=b+sp::HiggsInsert||q(actorVtable(f)+0xb8)!=b+(f==Family::Gun?GunInit:ShortInit)||q(actorVtable(f)+0x10)!=b+0x22f8aa0)
-        throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image");
+    if(const auto why=actorNatives(s,f);!why.empty())throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image: "+why);
     a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id):0;};
     a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
     a.insert=[&s,b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
@@ -1081,8 +1112,8 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
     a.destroyBody=bodypool::native(s);
     if(f==Family::Gun){
         // The type factory 0x19f4830 (pinned as muleat pins it) with the gun locator's descriptor, whose +0x20 is its constructor.
-        if(!TypeFactoryChecked.verify(s,TypeFactoryPin).empty()||q(GunLocatorType+0x20)!=b+GunLocatorConstructor)
-            throw std::runtime_error("the type factory or the gun locator's constructor differ from the pinned image");
+        if(const auto why=gunLocatorNatives(s);!why.empty())
+            throw std::runtime_error("the type factory or the gun locator's constructor differ from the pinned image: "+why);
         const auto wa=sp::nativeWarriors(s);
         a.gunLocator=[b,wa](uint64_t resource,const sp::Vec3& at,float yaw)->uint64_t{
             static uint64_t serial=0;Uuid id{{0x67,0x75,0x6e,0x6c,0x6f,0x63,0x61,0x74}};const uint64_t n=++serial;std::memcpy(id.data()+8,&n,8);
@@ -1249,16 +1280,7 @@ CliffApi nativeCliff(discovery::Sampler& s){
     CliffApi a;
 #ifdef _WIN32
     const mod::ImageBase b=s.base;
-    auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
-    static const codepins::Table pinned={
-        {"Cliff initializer",CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48}},
-        {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-        {"actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
-        {"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
-    static codepins::Once checked;
-    if(const auto why=checked.verify(s,pinned);!why.empty())throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image: "+why);
-    if(q(sp::CliffUnitVtable+0x28)!=b+sp::HiggsInsert||q(CliffActorVtable+0xb8)!=b+CliffInit)
-        throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image");
+    if(const auto why=cliffNatives(s);!why.empty())throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image: "+why);
     a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id):0;};
     a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
     a.insert=[&s,b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
@@ -1276,7 +1298,7 @@ CliffApi nativeCliff(discovery::Sampler& s){
     // His own locator (humanload.h, live mx2): the type factory 0x19f4830 with DSCliffGameActorLocator (constructor
     // 0x2fac750 in its descriptor's +0x20), counted once (the mod's reference), a new id as ObjectUUID and OriginalUUID,
     // his place, the file's config (counted) and a copy of the file's battle point at his place (never freed).
-    if(TypeFactoryChecked.verify(s,TypeFactoryPin).empty()&&q(CliffLocatorType+0x20)==b+CliffLocatorConstructor){
+    if(cliffLocatorNatives(s).empty()){
         const auto wa=sp::nativeWarriors(s);
         a.locator=[b,wa](const sp::Vec3& at,uint64_t file)->uint64_t{
             if(!file)return 0;

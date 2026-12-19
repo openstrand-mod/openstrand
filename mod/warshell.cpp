@@ -9,6 +9,8 @@ namespace mod::warshell {
 namespace {
 // The fire's whole prologue: mov r11,rsp ; push rbx ; push rdi ; sub rsp,0x398. 12 bytes, no rip-relative operand.
 const std::vector<uint8_t> FireEntry={0x4c,0x8b,0xdc,0x53,0x57,0x48,0x81,0xec,0x98,0x03,0x00,0x00};
+// The Xbox app's build saves r13 as well: mov r11,rsp ; push rbx ; push rdi ; push r13 ; sub rsp,0x270. 14 bytes, the same rule.
+const std::vector<uint8_t> FireEntryXbox={0x4c,0x8b,0xdc,0x53,0x57,0x41,0x55,0x48,0x81,0xec,0x70,0x02,0x00,0x00};
 #ifdef MUTANT_WARSHELL_TRAMPOLINE
 const std::vector<uint8_t> FireEntryShort(FireEntry.begin(),FireEntry.end()-1);   // the mutant steals one byte too few
 #endif
@@ -45,9 +47,10 @@ const std::vector<uint8_t> Entry=
 #else
     FireEntry;
 #endif
-const detour::Spec FireSite{"shell launcher fire",Fire,codepatch::Jump::Rax12,Entry};
+const detour::Spec FireSite{"shell launcher fire",Fire,codepatch::Jump::Rax12,Entry,{{"xbox",FireEntryXbox}}};
 const codepins::Table& pins(){
-    static const codepins::Table t={{"shell launcher fire",Fire,std::vector<int16_t>(Entry.begin(),Entry.end())}};
+    static const codepins::Table t={{"shell launcher fire",Fire,std::vector<int16_t>(Entry.begin(),Entry.end()),
+        {{"xbox",std::vector<int16_t>(FireEntryXbox.begin(),FireEntryXbox.end())}}}};
     return t;
 }
 bool shellVtable(uint64_t vtable,mod::ImageBase base){
@@ -402,7 +405,10 @@ const codepins::Table& effectPins(){
     // mov [rsp+0x18],rbx ; mov [rsp+0x20],rsi ; push rdi ; sub rsp,0x40 ; mov rax,[rip+cookie] ; xor rax,rsp ; mov [rsp+0x30],rax ;
     // mov rsi,rcx ; mov rbx,rdx ; lea rcx,[rsp+0x20] ; call 0x1920cf0
     static const codepins::Table t={{"war shell effect add",AddEffect,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40,
-        0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x30,0x48,0x8b,0xf1,0x48,0x8b,0xda,0x48,0x8d,0x4c,0x24,0x20,0xe8}}};
+        0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x30,0x48,0x8b,0xf1,0x48,0x8b,0xda,0x48,0x8d,0x4c,0x24,0x20,0xe8},
+        // the Xbox app's build: no stack cookie. mov [rsp+8],rbx ; mov [rsp+0x10],rsi ; push rdi ; sub rsp,0x30 ; mov rsi,rcx ;
+        // mov rbx,rdx ; lea rcx,[rsp+0x20] ; call (the same arguments: entity in rcx, resource in rdx)
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0xf1,0x48,0x8b,0xda,0x48,0x8d,0x4c,0x24,0x20,0xe8}}}}};
     return t;
 }
 #ifdef _WIN32

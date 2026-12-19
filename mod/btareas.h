@@ -96,7 +96,7 @@ constexpr uint64_t EntryUuid=0x10,EntryObject=0x20,EntryLinks=0x28;
 constexpr uint64_t CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArray=0x40;
 
 // Pinned native functions (16- or 32-byte prologues checked before any call).
-constexpr uint64_t WeatherRainFn=0x2e14f60,WeatherClearFn=0x2e14fa0;
+constexpr uint64_t WeatherRainFn=0x2e14f60,WeatherClearFn=0x2e14fa0;   // weather.h has their pins and the per-build call
 constexpr uint64_t GenericInsertFn=0x2dcff20,ActorReleaseFn=0x22fbd10;
 // The actors' setups vt[+0xb8], read in ds.exe: each tests the locator for null (game_offsets.md, "Ordinary BTs in the
 // open world"). btat refuses a unit whose free actor has another setup.

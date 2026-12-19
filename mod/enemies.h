@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <string>
 #include <vector>
 namespace mod::census { class Census; }
 namespace mod::enemies {
@@ -69,4 +70,15 @@ private:
 };
 // The game's own defeat (0x2aa8000): through the damage component when the MULE has a body, by state otherwise.
 std::function<void(uint64_t actor,uint8_t kind)> nativeDefeat(discovery::Sampler&);
+// The native calls' code and members: the camp phase (the export's body), the defeat, the damage queue (component,
+// kind+1, by the player) and its step (what the queue's flush 0x2af97d0 runs until the queue is empty); the MULE actor's
+// damage component, the component's queue (count, records of 0x90 bytes) and a record's source.
+constexpr uint64_t CampPhaseFn=0x2b649a0,DefeatFn=0x2aa8000,DamageQueueFn=0x2af6930,DamageStepFn=0x2b23440;
+constexpr uint64_t DamageComponent=0xe90,QueueCount=0x50,QueueData=0x58,QueueRecord=0x90,RecordSource=0x64;
+// "" when the pinned code nativeAlert / nativeDefeat call is there, else why not; direct: the damage queue and its step
+// are there too (else the defeat goes through the game's own function only).
+std::string checkAlert(const discovery::Sampler&);
+std::string checkDefeat(const discovery::Sampler&,bool& direct);
+// The source member of the record the damage queue appended last on `component` (0 when its queue is unreadable or empty).
+uint64_t lastRecordSource(const discovery::Sampler&,uint64_t component);
 }

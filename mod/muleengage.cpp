@@ -1,5 +1,6 @@
 #include "muleengage.h"
 #include "image.h"
+#include "buildsel.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -192,14 +193,41 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(!tag||!member)return std::nullopt;
     a.tag=uint32_t(*tag);a.member=unsigned(*member);return a;
 }
+size_t removeKind(const discovery::Sampler& s,uint64_t store,uint8_t kind,const Walk& w){
+    if(!pointerLike(store)||!w.list||!w.forget||!w.drop)return 0;
+    const uint64_t list=w.list(store+NoticeLists,kind);int32_t count=0;uint64_t at=0;
+    if(!pointerLike(list)||!s.read(list,&count,4)||!s.read(list+8,&at,8)||count<=0||count>MaxKindNotices||!pointerLike(at))return 0;
+    size_t removed=0;
+    for(int32_t i=0;i<count;++i,at+=NoticeBytes){
+        uint8_t flags=0;uint64_t id=0;
+        if(!s.read(at+NoticeFlags,&flags,1)||!(flags&1))continue;
+        w.forget(store,at);
+#ifndef MUTANT_MULEENGAGE_DROP_ID
+        if(!s.read(at+NoticeId,&id,8))continue;
+#endif
+        w.drop(store+NoticeLists,id);++removed;}
+    return removed;}
+std::string check(const discovery::Sampler& s){
+    static const codepins::Table addPin={{"AddNotice",AddNotice,{0x48,0x89,0x5c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x60},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xda}}}}};
+    static const codepins::Table removePin={{"the notice removal",RemoveNotice,{0x4c,0x89,0x4c,0x24,0x20,0x55,0x57,0x41,0x54,0x41,0x55,0x41,0x57,0x48,0x83,0xec,0x20}}};
+    static const codepins::Table walkPin={{"the notice kind list",KindList,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40,0x48},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40,0x48}}}},
+        {"the notice drop",DropNotice,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,-1,-1,-1,-1},
+        {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,-1,-1,-1,-1}}}}};
+#ifndef MUTANT_MULEENGAGE_PIN
+    if(const auto why=codepins::check(s,addPin);!why.empty())return "AddNotice differs from the pinned image: "+why;
+#endif
+#ifndef MUTANT_MULEENGAGE_XBOX_WALK
+    if(buildsel::xbox(s)){
+        if(const auto why=codepins::check(s,walkPin);!why.empty())return "the notice walk differs from the pinned image: "+why;
+        return "";}
+#endif
+    if(const auto why=codepins::check(s,removePin);!why.empty())return "the notice removal differs from the pinned image: "+why;
+    return "";}
 Api bind(const discovery::Sampler& s,const Calls& calls){
     if(!calls.add||!calls.remove)throw std::runtime_error("no AI notice calls");
-    static const codepins::Table addPin={{"AddNotice",AddNotice,{0x48,0x89,0x5c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x60}}};
-    static const codepins::Table removePin={{"the notice removal",RemoveNotice,{0x4c,0x89,0x4c,0x24,0x20,0x55,0x57,0x41,0x54,0x41,0x55,0x41,0x57,0x48,0x83,0xec,0x20}}};
-#ifndef MUTANT_MULEENGAGE_PIN
-    if(const auto why=codepins::check(s,addPin);!why.empty())throw std::runtime_error("AddNotice differs from the pinned image: "+why);
-#endif
-    if(const auto why=codepins::check(s,removePin);!why.empty())throw std::runtime_error("the notice removal differs from the pinned image: "+why);
+    if(const auto why=check(s);!why.empty())throw std::runtime_error(why);
     // The AI's store: a pointer whose vtable is DSAINoticeAndKnowledge's with the pinned create function.
     auto store=[s](uint64_t ai)->uint64_t{
         uint64_t n=0,vt=0,create=0;
@@ -234,7 +262,16 @@ Api native(const discovery::Sampler& s){
 #else
     const mod::ImageBase b=s.base;Calls c;
     c.add=[b](uint64_t n,const uint8_t* notice){reinterpret_cast<void*(*)(uint64_t,const uint8_t*)>(b+AddNotice)(n,notice);};
-    c.remove=[b](uint64_t n,uint64_t kind){reinterpret_cast<void(*)(uint64_t,uint64_t,const double*,const float*,int,const int*)>(b+RemoveNotice)(n,kind,nullptr,nullptr,int(NoActor),nullptr);};
+    if(buildsel::xbox(s)){
+        Walk w;
+        w.list=[b](uint64_t lists,uint32_t kind){return reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+KindList)(lists,kind);};
+        w.forget=[](uint64_t n,uint64_t notice){uint64_t vt=*reinterpret_cast<const uint64_t*>(n);
+            reinterpret_cast<void(*)(uint64_t,uint64_t)>(*reinterpret_cast<const uint64_t*>(vt+ForgetSlot))(n,notice);};
+        w.drop=[b](uint64_t lists,uint64_t id){reinterpret_cast<bool(*)(uint64_t,uint64_t)>(b+DropNotice)(lists,id);};
+        const discovery::Sampler* sp=&s;
+        c.remove=[sp,w](uint64_t n,uint64_t kind){removeKind(*sp,n,uint8_t(kind),w);};
+    }else
+        c.remove=[b](uint64_t n,uint64_t kind){reinterpret_cast<void(*)(uint64_t,uint64_t,const double*,const float*,int,const int*)>(b+RemoveNotice)(n,kind,nullptr,nullptr,int(NoActor),nullptr);};
     c.writable=[](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};
         return at&&at<0x800000000000ULL&&n&&n<=0x800000000000ULL-at&&VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)==sizeof info
             &&info.State==MEM_COMMIT&&info.Protect==PAGE_READWRITE&&n<=info.RegionSize&&at-reinterpret_cast<uint64_t>(info.BaseAddress)<=info.RegionSize-n;};

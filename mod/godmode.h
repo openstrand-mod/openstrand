@@ -76,6 +76,11 @@ bool letGo(const discovery::Sampler&,uint64_t entity,const ByteWrite&);
 // aligned 8-byte store, put back at off or a world change. Only the exact original or patched bytes are ever replaced.
 constexpr uint64_t EatTest=0x2a2cb91,EatBranch=0x2a2cb98;
 constexpr unsigned char EatOriginal[6]={0x0f,0x84,0x63,0x09,0x00,0x00},EatPatched[6]={0xe9,0x64,0x09,0x00,0x00,0x90};
+// The Xbox build's test and branch are the same instructions at its own place (still inside one aligned word, at +1 of
+// it), to its own exit 0x956 past them: `je` 0f 84 56 09 00 00 -> `jmp` e9 57 09 00 00 90.
+constexpr unsigned char XboxEatOriginal[6]={0x0f,0x84,0x56,0x09,0x00,0x00},XboxEatPatched[6]={0xe9,0x57,0x09,0x00,0x00,0x90};
+const unsigned char* eatOriginal(const discovery::Sampler&);
+const unsigned char* eatPatched(const discovery::Sampler&);
 enum class Branch { Original,Patched,Other };
 Branch eatBranch(const discovery::Sampler&);
 // The game state words (*(image+0x7bf6e88): current +8, requests +0x10) and the catcher manager's annihilation fields

@@ -125,7 +125,13 @@ int main(){
      REQUIRE_EXIT(removalPins(B,leave::RemoveEntityBytes,W,B+0x3d5d140,B+0x237ae10).find("vt[+0x20] is image+0x237ae10, expected image+0x3587110")!=std::string::npos);
      auto hooked=leave::RemoveEntityBytes;hooked[0]=0xe9;
      REQUIRE_EXIT(removalPins(B,hooked,W,B+0x3d5d140,B+0x3587110).find("reads e98bd1")!=std::string::npos);
-     REQUIRE_EXIT(!removalPins(B,leave::RemoveEntityBytes,0,0,0).empty());}
+     REQUIRE_EXIT(!removalPins(B,leave::RemoveEntityBytes,0,0,0).empty());
+     // The Xbox app's build: its own bytes (its own displacement) pass there, the pinned ones do not.
+     static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};static const mod::image::Map xmap{"xbox","00",runs,1};
+     const mod::ImageBase X(B,&xmap);
+     REQUIRE_EXIT(removalPins(X,leave::XboxRemoveEntityBytes,W,B+0x3d5d140,B+0x3587110).empty());
+     REQUIRE_EXIT(removalPins(X,leave::RemoveEntityBytes,W,B+0x3d5d140,B+0x3587110).find("expected 488bd14533c9488b0d6b160f03")!=std::string::npos);
+     REQUIRE_EXIT(!removalPins(B,leave::XboxRemoveEntityBytes,W,B+0x3d5d140,B+0x3587110).empty());}
     // Which titan entity an end or a drop takes out: that record's, a titan's, not one an active record of another fight
     // names (an old record's entity may be another titan's by now).
     {std::vector<SeenRecord> r{{0xe001,3,false,0x500},{0xe002,3,true,0x600},{0xe003,2,true,0x700},{0xe004,3,true,0x500}};

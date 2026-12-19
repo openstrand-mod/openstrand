@@ -1,4 +1,5 @@
 #include "bosstrap.h"
+#include "buildsel.h"
 #include "image.h"
 #include <algorithm>
 #include <cstdio>
@@ -196,8 +197,13 @@ std::string hexText(uint64_t v){return hex(v);}
 std::string removalPins(mod::ImageBase base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot){
     using namespace leave;
 #ifndef MUTANT_BOSSTRAP_PIN_BYTES
-    if(bytes!=RemoveEntityBytes){std::string got,want;char b[4];
-        for(size_t i=0;i<16;++i){std::snprintf(b,sizeof b,"%02x",bytes[i]);got+=b;std::snprintf(b,sizeof b,"%02x",RemoveEntityBytes[i]);want+=b;}
+#ifndef MUTANT_BOSSTRAP_XBOX_BYTES
+    const auto& expected=buildsel::xbox(base)?XboxRemoveEntityBytes:RemoveEntityBytes;
+#else
+    const auto& expected=RemoveEntityBytes;
+#endif
+    if(bytes!=expected){std::string got,want;char b[4];
+        for(size_t i=0;i<16;++i){std::snprintf(b,sizeof b,"%02x",bytes[i]);got+=b;std::snprintf(b,sizeof b,"%02x",expected[i]);want+=b;}
         return "the entity removal 0x235b8f0 reads "+got+", expected "+want;}
 #endif
     if(!world)return "the world (image+0x7bc4e70) is null";

@@ -244,7 +244,22 @@ int main(){
      const auto* t=reinterpret_cast<const uint8_t*>(entry);
      CHECK(std::memcmp(t,Entry.data(),Entry.size())==0&&t[Entry.size()]==0xff&&t[Entry.size()+1]==0x25);
      uint64_t back=0;std::memcpy(&back,t+Entry.size()+6,8);CHECK(back==base+Fire+Entry.size());
-     CHECK(g.restore()&&mem==before);}
+     CHECK(g.restore()&&mem==before);
+     // The Xbox app's build: its own 14-byte prologue (push r13 as well) is pinned and stolen whole; the pinned bytes there fail.
+     static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};
+     static const mod::image::Map xmap{"xbox","00",runs,1};
+     mod::discovery::Sampler xs([&](uint64_t a,void* out,size_t n){
+        for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}
+        return true;},mod::image::Base(base,&xmap));xs.sections=s.sections;
+     CHECK(!mod::codepins::check(xs,pins()).empty());
+     const auto x=mod::detour::forBuild(FireSite,&xmap);
+     CHECK(x.expect.size()==14&&x.expect[5]==0x41&&x.expect[6]==0x55);
+     for(size_t i=0;i<x.expect.size();++i)mem[base+Fire+i]=x.expect[i];
+     CHECK(mod::codepins::check(xs,pins()).empty()&&!mod::codepins::check(s,pins()).empty());
+     const auto tx=mod::detour::trampoline(x,base+Fire);
+     CHECK(tx.size()>14&&std::memcmp(tx.data(),x.expect.data(),14)==0);
+     const auto& ex=effectPins()[0].builds;
+     CHECK(ex.size()==1&&std::strcmp(ex[0].build,"xbox")==0&&ex[0].bytes.size()==27);}
     if(!failures)std::puts("war shell checks passed");
     return failures?1:0;
 }

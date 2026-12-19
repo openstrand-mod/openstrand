@@ -13,6 +13,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <string>
 #include <vector>
 namespace mod::enemyposes {
 // Heading of a rotation (rows, the game's z up) and the upright rotation of a heading.
@@ -26,4 +27,7 @@ std::function<bool(uint64_t actor,const Place&)> nativeTeleport(discovery::Sampl
 // The checks nativeTeleport makes on an actor, on any platform (the test runs them on fake memory).
 bool movable(const discovery::Sampler&,mod::ImageBase base,uint64_t actor);
 constexpr uint64_t TeleportSlot=0x40,TeleportFunction=0x2ad20a0,BaseTeleport=0x22f8d90,EntityTeleport=0x235a010;
+constexpr uint64_t MuleTeleportCall=0x2ad216c,BaseTeleportCall=0x22f8dd5;   // the override's call, the base's call
+// "" when the code nativeTeleport calls is the pinned (or this build's own) code, else why not; on any platform.
+std::string checkTeleport(const discovery::Sampler&);
 }

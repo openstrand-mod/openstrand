@@ -1,3 +1,4 @@
+#include "buildsel.h"
 #include "codepins.h"
 #include "image.h"
 #include "enemies.h"
@@ -148,13 +149,39 @@ const Mule* Sync::wanted(const std::vector<Mule>& mules,const Down& d) const {
     }
     return nullptr;
 }
+// The pinned code of the native calls. The Xbox app's build (docs/design/xbox.md): the camp phase is the export's own
+// body (the pinned export 0x2b642d0 is a jump to 0x2b649a0; the Xbox one looks the camp up and calls the phase switch
+// itself); the damage queue lost its "by the player" argument (every caller of the pinned build passes 0, the Xbox
+// compile dropped it) and the flush 0x2af97d0 is inlined into its only caller, the defeat.
+namespace {
+const codepins::Pin CampPhase{"camp phase",CampPhaseFn,{0x40,0x57,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05,0x80,0xc6,0x3f,0x02},
+    {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0xda,0x48,0x8b,0xd1,0xe8,-1,-1,-1,-1}}}};
+const codepins::Pin Defeat{"MULE defeat",DefeatFn,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0x1f,0x90,0x4b},
+    {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}}}};
+const codepins::Pin DamageQueue{"MULE damage queue",DamageQueueFn,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xf0,0x00,0x00,0x00,0x48},
+    {{"xbox",{0x4c,0x8b,0xdc,0x49,0x89,0x5b,0x18,0x57,0x48,0x81,0xec,0xc0}}}};
+const codepins::Pin DamageStep{"MULE damage step",DamageStepFn,{0x40,0x55,0x53,0x56,0x57,0x41,0x57,0x48,0x8d,0x6c,0x24,0xd0}};
+}
+std::string checkAlert(const discovery::Sampler& s){return codepins::differs(s,CampPhase).empty()?std::string():"camp phase function differs";}
+std::string checkDefeat(const discovery::Sampler& s,bool& direct){
+    direct=false;
+    if(!codepins::differs(s,Defeat).empty())return "MULE defeat function differs";
+    direct=codepins::differs(s,DamageQueue).empty()&&codepins::differs(s,DamageStep).empty();
+    return {};
+}
+// The record the damage queue appended last (the component's queue: +0x50 count, +0x58 records of 0x90 bytes): its
+// source (+0x64) becomes the player, what the pinned build's queue writes when told "by the player". 0 when unreadable.
+uint64_t lastRecordSource(const discovery::Sampler& s,uint64_t component){
+    int32_t n=0;uint64_t data=0;
+    if(!component||!s.read(component+QueueCount,&n,4)||n<=0||!s.read(component+QueueData,&data,8)||!data)return 0;
+    return data+uint64_t(n-1)*QueueRecord+RecordSource;
+}
 std::function<void(const std::array<uint8_t,16>&)> nativeAlert(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native enemy API requires Windows");
 #else
-    const uint8_t want[16]={0x40,0x57,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05,0x80,0xc6,0x3f,0x02};
-    if(!mod::codepins::differs(s,"camp phase",0x2b649a0,want,16).empty())throw std::runtime_error("camp phase function differs");
-    auto f=reinterpret_cast<void(*)(const uint8_t*,int)>(s.base+0x2b649a0);
+    if(auto why=checkAlert(s);!why.empty())throw std::runtime_error(why);
+    auto f=reinterpret_cast<void(*)(const uint8_t*,int)>(s.base+CampPhaseFn);
     return [f](const std::array<uint8_t,16>& uuid){alignas(16) uint8_t u[16];std::memcpy(u,uuid.data(),16);f(u,int(AlertPhase));};
 #endif
 }
@@ -162,23 +189,27 @@ std::function<void(uint64_t,uint8_t)> nativeDefeat(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native enemy API requires Windows");
 #else
-    const uint8_t want[16]={0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0x1f,0x90,0x4b};
-    if(!mod::codepins::differs(s,"MULE defeat",0x2aa8000,want,16).empty())throw std::runtime_error("MULE defeat function differs");
-    auto f=reinterpret_cast<void(*)(void*,int)>(s.base+0x2aa8000);
+    bool direct=false;
+    if(auto why=checkDefeat(s,direct);!why.empty())throw std::runtime_error(why);
+    auto f=reinterpret_cast<void(*)(void*,int)>(s.base+DefeatFn);
     // With a body the game's function queues a damage event on the MULE's damage component (0x2af6930(component,
-    // kind+1, by the player?), then 0x2af97d0) and passes "not by the player"; live, an alerted MULE took no notice of
-    // that. The same two calls are made here with the player as the one who did it; without a body, the game's
-    // function sets the state itself.
-    const uint8_t wantA[12]={0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xf0,0x00,0x00,0x00,0x48};
-    bool direct=mod::codepins::differs(s,"MULE damage queue",0x2af6930,wantA,12).empty();
-    auto queue=reinterpret_cast<void(*)(void*,int,uint8_t)>(s.base+0x2af6930);auto flush=reinterpret_cast<void(*)(void*)>(s.base+0x2af97d0);
+    // kind+1, by the player?), then 0x2af97d0, which runs 0x2b23440 until the queue is empty) and passes "not by the
+    // player"; live, an alerted MULE took no notice of that. The same calls are made here with the player as the one who
+    // did it; without a body, the game's function sets the state itself. On the Xbox build the queue has no "by the
+    // player" argument: the record it appended gets the player as its source, as the pinned build's queue writes it.
+    auto queue=reinterpret_cast<void(*)(void*,int,uint8_t)>(s.base+DamageQueueFn);auto step=reinterpret_cast<void(*)(void*)>(s.base+DamageStepFn);
+    const bool xbox=buildsel::xbox(s);const uint64_t idSlot=s.base+game::PorterActor::IdSlot;
     auto* sp=&s;
-    return [f,queue,flush,direct,sp](uint64_t actor,uint8_t kind){
+    return [f,queue,step,direct,xbox,idSlot,sp](uint64_t actor,uint8_t kind){
         if(!actor||kind>Dead)return;
         uint32_t lod=0;uint64_t component=0;
 #ifndef MUTANT_ENEMY_NOBODY
-        if(direct&&sp->read(actor+game::GameActor::Lod,&lod,4)&&lod==2&&sp->read(actor+0xe90,&component,8)&&component){
-            queue(reinterpret_cast<void*>(component),int(kind)+1,1);flush(reinterpret_cast<void*>(component));return;}
+        if(direct&&sp->read(actor+game::GameActor::Lod,&lod,4)&&lod==2&&sp->read(actor+DamageComponent,&component,8)&&component){
+            queue(reinterpret_cast<void*>(component),int(kind)+1,1);
+            uint32_t self=0;
+            if(xbox)if(const uint64_t at=lastRecordSource(*sp,component);at&&sp->read(idSlot,&self,4))*reinterpret_cast<volatile uint32_t*>(at)=self;
+            for(int i=0;i<64;++i){int32_t n=0;if(!sp->read(component+QueueCount,&n,4)||n<=0)break;step(reinterpret_cast<void*>(component));}
+            return;}
 #endif
         f(reinterpret_cast<void*>(actor),int(kind));};
 #endif

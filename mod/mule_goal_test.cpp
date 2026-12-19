@@ -1,6 +1,9 @@
 // MULE goal probes (mule_goal.h) on fake memory: the chain read link by link, each broken link reported and not
 // followed, and every check the forced-destination write makes before it touches anything.
 #include "mule_goal.h"
+#include "image.h"
+#include <initializer_list>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -161,8 +164,41 @@ void writes(){
       CHECK(force(s,Image,c,mule,porter,east(*c.destination,300),true,w.writable(),w.poke())=="the MULE's objects changed"&&!w.pokes&&before==w.heap); }
 }
 }
+// The sleep and wake the Xbox app's build has only inline in the sleep message handler: the changes asleep and awake make
+// are the pinned bodies' switches, and the checks take each build's own bytes.
+void aware(){
+    const uint8_t sleeps[6]={2,1,2,1,2,2},wakes[6]={0,3,0,3,3,3};
+    for(uint8_t st=0;st<6;++st){CHECK(asleep(st)==sleeps[st]);CHECK(awake(st)==wakes[st]);}
+    struct Image {
+        std::map<uint64_t,uint8_t> mem;
+        void put(uint64_t rva,std::initializer_list<uint8_t> b){uint64_t at=Image_+rva;for(auto v:b)mem[at++]=v;}
+        mod::discovery::Sampler sampler(const mod::image::Map* map){
+            auto read=[this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;};
+            mod::discovery::Sampler s=map?mod::discovery::Sampler(read,mod::image::Base(Image_,map)):mod::discovery::Sampler(read,Image_);
+            s.sections.push_back({Image_+0x1000,0x3f00000,true});return s;}
+        static constexpr uint64_t Image_=0x140000000ULL;
+    };
+    static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};
+    static const mod::image::Map xmap{"xbox","00",runs,1};
+    Image steam;
+    steam.put(AlertPerfect,{0x48,0x83,0xec,0x38,0x48,0x85,0xc9,0x0f,0x84,0x92,0x00,0x00});
+    steam.put(AiSleep,{0x0f,0xb6,0x51,0x48,0x83,0xea,0x01,0x74,0x13,0x83,0xea,0x01});
+    steam.put(AiWake,{0x0f,0xb6,0x51,0x48,0x85,0xd2,0x74,0x13,0x83,0xea,0x02,0x74});
+    steam.put(SleepHandler,{0x48,0x8b,0x49,0x50,0x48,0x85,0xc9,0x74,0x0f,0x80,0x7a,0x10,0x00,0x0f,0x85,1,2,3,4,0xe9,5,6,7,8,0xc3});
+    CHECK(checkAware(steam.sampler(nullptr)).empty());
+    {Image v=steam;v.put(AiWake,{0x90});CHECK(!checkAware(v.sampler(nullptr)).empty());}
+    Image xbox;
+    xbox.put(AlertPerfect,{0x48,0x83,0xec,0x38,0x4c,0x8b,0xc2,0x48,0x85,0xc9,0x0f,0x84});
+    xbox.put(SleepHandler,{0x4c,0x8b,0x41,0x50,0x4d,0x85,0xc0,0x74,0x3f,0x80,0x7a,0x10,0x00,0x41,0x0f,0xb6,0x48,0x48,0x74,0x1b,0x83,0xe9,0x01,0x74,0x2f,0x83,0xe9,0x01,
+        0x74,0x2a,0x83,0xf9,0x01,0x74,0x06,0x41,0xc6,0x40,0x48,0x02,0xc3,0x41,0xc6,0x40,0x48,0x01,0xc3,0x85,0xc9,0x74,0x15,0x83,0xe9,0x02,0x74,0x0b,
+        0x83,0xf9,0x01,0x74,0x0b,0x41,0xc6,0x40,0x48,0x03,0xc3,0x41,0xc6,0x40,0x48,0x00,0xc3});
+    CHECK(checkAware(xbox.sampler(&xmap)).empty());          // no sleep or wake body of its own
+    CHECK(!checkAware(xbox.sampler(nullptr)).empty());       // the pinned build's bytes are not there
+    CHECK(!checkAware(steam.sampler(&xmap)).empty());        // nor the Xbox build's in the pinned image
+    {Image v=xbox;v.put(SleepHandler+0x27,{0x03});CHECK(!checkAware(v.sampler(&xmap)).empty());}   // another change of state
+}
 int main(){
-    reads();asks();writes();
+    reads();asks();writes();aware();
     if(failures){std::fprintf(stderr,"mule goal oracle: %d failures\n",failures);return 1;}
     std::puts("mule goal oracle: PASS");return 0;
 }

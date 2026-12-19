@@ -46,5 +46,20 @@ int main(){try{
      REQUIRE(std::memcmp(t.data(),head,sizeof head)==0);uint64_t f=0;std::memcpy(&f,t.data()+20,8);REQUIRE(f==0x1122334455667788ull);
      const uint8_t tail[]={0xff,0xd0,0x48,0x83,0xc4,0x28,0x41,0x59,0x41,0x58,0x5a,0x58,0x4c,0x89,0xf9,0xc5,0xf8,0x77,0xff,0x60,0x68};
      REQUIRE(t.size()==28+sizeof tail&&std::memcmp(t.data()+28,tail,sizeof tail)==0);}
+    // The Xbox app's build: its own site and component load bytes pass (the pinned ones fail), and the thunk reads rbx
+    // (the whale component) and calls with r14 (the mover).
+    {std::map<uint64_t,uint8_t> mem;const uint64_t B=0x140000000;for(size_t i=0;i<9;++i)mem[B+Site+i]=XboxSiteBytes[i];for(int i=0;i<13;++i)mem[B+Pad+uint64_t(i)]=0xcc;
+     const uint8_t w[3]={0x48,0x8b,0xd9};for(int i=0;i<3;++i)mem[B+ComponentLoad+uint64_t(i)]=w[i];
+     static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};static const mod::image::Map xmap{"xbox","00",runs,1};
+     auto rd=[&](uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;};
+     mod::discovery::Sampler xs{rd,mod::image::Base(B,&xmap)},ps{rd,B};
+     REQUIRE(verify(xs).empty()&&!verify(ps).empty());
+     mem[B+ComponentLoad+2]=0xf1;REQUIRE(verify(xs).find("register")!=std::string::npos);mem[B+ComponentLoad+2]=0xd9;
+     using FakeCode=mod::codepatch::MapMemory;static uint8_t page[4096];const auto before=mem;
+     FakeCode code(mem);mod::hotload::PatchTable table;install(xs,Code{&code,&table,page});REQUIRE(installed());
+     REQUIRE(page[10]==0x48&&page[11]==0x89&&page[12]==0xd9&&page[40]==0x4c&&page[41]==0x89&&page[42]==0xf1);
+     uninstall();REQUIRE(!installed()&&mem==before);
+     auto t=thunk(0x1122334455667788ull,0,true),p=thunk(0x1122334455667788ull,0);
+     REQUIRE(t.size()==p.size()&&t[12]==0xd9&&p[12]==0xf1&&t[42]==0xf1&&p[42]==0xf9);}
     std::cout<<"whaleclamp tests passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

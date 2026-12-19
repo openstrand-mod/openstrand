@@ -1,6 +1,7 @@
 // MULE engagement (muleengage.h): the state read from fields, the notice struct byte by byte, the sight rule step by step,
 // the terrain line-of-sight hook, the keep-alive schedule, the hand-over decision, and the calls' guards on fake memory.
 #include "muleengage.h"
+#include "image.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -183,10 +184,11 @@ struct World {
     void put(uint64_t at,const void* v,size_t n){auto& m=mem[at&~0xfffffULL];if(m.empty())m.resize(0x100000);std::memcpy(m.data()+(at&0xfffff),v,n);}
     template<class T> void put(uint64_t at,T v){put(at,&v,sizeof v);}
     template<class T> T get(uint64_t at){T v{};auto it=mem.find(at&~0xfffffULL);if(it!=mem.end())std::memcpy(&v,it->second.data()+(at&0xfffff),sizeof v);return v;}
-    mod::discovery::Sampler sampler(){
-        mod::discovery::Sampler s([this](uint64_t at,void* out,size_t n){
+    mod::discovery::Sampler sampler(const mod::image::Map* map=nullptr){
+        auto read=[this](uint64_t at,void* out,size_t n){
             auto it=mem.find(at&~0xfffffULL);if(it==mem.end()||(at&0xfffff)+n>0x100000)return false;
-            std::memcpy(out,it->second.data()+(at&0xfffff),n);return true;},Image);
+            std::memcpy(out,it->second.data()+(at&0xfffff),n);return true;};
+        mod::discovery::Sampler s=map?mod::discovery::Sampler(read,mod::image::Base(Image,map)):mod::discovery::Sampler(read,Image);
         s.sections.push_back({Image,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     static constexpr uint64_t Ai=Heap+0x10000,Store=Heap+0x20000,Vtable=Heap+0x30000,Actor=Heap+0x40000;
     World(){
@@ -230,8 +232,38 @@ void calls(){
 #endif
 }
 }
+// The Xbox app's build: its own AddNotice prologue, and no removal function (each caller has it inlined): the kind's list
+// is walked instead, each active notice forgotten by the store and dropped by its id.
+void xbox(){
+    static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};
+    static const mod::image::Map xmap{"xbox","00",runs,1};
+    World w;
+    const uint8_t add[]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xda};
+    const uint8_t list[]={0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40,0x48};
+    const uint8_t drop[]={0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,1,2,3,4};
+    const uint8_t none[sizeof RemovePin]={};
+    w.put(Image+AddNotice,add,sizeof add);w.put(Image+KindList,list,sizeof list);w.put(Image+DropNotice,drop,sizeof drop);
+    w.put(Image+RemoveNotice,none,sizeof none);
+    {auto xs=w.sampler(&xmap);CHECK(check(xs).empty());auto s=w.sampler();CHECK(!check(s).empty());}
+    {World v;v.put(Image+KindList,list,sizeof list);v.put(Image+DropNotice,drop,sizeof drop);auto xs=v.sampler(&xmap);CHECK(!check(xs).empty());}   // the pinned AddNotice
+    {World v;v.put(Image+AddNotice,add,sizeof add);v.put(Image+KindList,list,sizeof list);auto xs=v.sampler(&xmap);CHECK(!check(xs).empty());}   // no drop
+    // The walk: three notices of kind InCombat, the middle one inactive.
+    constexpr uint64_t List=Heap+0x50000,Items=Heap+0x60000;
+    w.put<int32_t>(List,3);w.put<uint64_t>(List+8,Items);
+    for(uint64_t i=0;i<3;++i){w.put<uint8_t>(Items+i*NoticeBytes+NoticeFlags,i==1?0:1);w.put<uint64_t>(Items+i*NoticeBytes+NoticeId,11+i);}
+    std::vector<uint64_t> forgot;std::vector<std::pair<uint64_t,uint64_t>> dropped;
+    Walk k;k.list=[&](uint64_t lists,uint32_t kind){return lists==World::Store+NoticeLists&&kind==InCombat?List:0;};
+    k.forget=[&](uint64_t n,uint64_t at){CHECK(n==World::Store);forgot.push_back(at);};
+    k.drop=[&](uint64_t lists,uint64_t id){dropped.push_back({lists,id});};
+    auto xs=w.sampler(&xmap);
+    CHECK(removeKind(xs,World::Store,InCombat,k)==2);
+    CHECK((forgot==std::vector<uint64_t>{Items,Items+2*NoticeBytes}));
+    CHECK((dropped==std::vector<std::pair<uint64_t,uint64_t>>{{World::Store+NoticeLists,11},{World::Store+NoticeLists,13}}));
+    CHECK(removeKind(xs,World::Store,PlayerVisual,k)==0&&dropped.size()==2);   // no list of that kind
+    w.put<int32_t>(List,MaxKindNotices+1);CHECK(removeKind(xs,World::Store,InCombat,k)==0);
+}
 int main(){
-    states();notices();sight();terrain();keeper();parsing();calls();
+    states();notices();sight();terrain();keeper();parsing();calls();xbox();
     if(failures){std::fprintf(stderr,"%d failure(s)\n",failures);return 1;}
     std::puts("mule engage oracle ok");
     return 0;

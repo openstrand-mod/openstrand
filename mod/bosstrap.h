@@ -106,6 +106,9 @@ constexpr uint64_t WorldClass=0x3d5d140,WorldRemove=0x20,WorldRemoveImpl=0x35871
 // 0x235b8f0: mov rdx,rcx; xor r9d,r9d; mov rcx,[rip+0x5869573] (the world slot; a RIP-relative displacement, the same
 // at any image base); xor r8d,r8d; then jmp [rax+0x20].
 constexpr std::array<uint8_t,16> RemoveEntityBytes{{0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0}};
+// The Xbox app's build inlines it at every call but keeps the same body at 0x23b2290 (image.h's map), taken by address
+// where the pinned build takes 0x235b8f0 (the twelve lea sites of both builds pair up); its displacement is its own.
+constexpr std::array<uint8_t,16> XboxRemoveEntityBytes{{0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x6b,0x16,0x0f,0x03,0x45,0x33,0xc0}};
 constexpr uint64_t InWorld=1ull<<29,Leaving=1ull<<30,Removed=1ull<<31;
 constexpr std::array<uint64_t,3> Children{{0xd60,0xd78,0xd90}};
 constexpr uint32_t MaxComponents=512;

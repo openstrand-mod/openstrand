@@ -157,7 +157,7 @@ void sites(){
     for(const auto* sp:{&EnqueueSite,&BulletASite,&BulletBSite,&HitProcSite,&BtSite})
         CHECK(sp->expect.size()>=codepatch::size(sp->form)&&!detour::trampoline(*sp,0x140000000+sp->rva).empty());
     CHECK(EnqueueSite.rva==0x2916860&&EnqueueSite.expect.size()==12&&BulletASite.expect.size()==14&&BulletBSite.rva==0x2912380&&HitProcSite.expect.size()==13&&BtSite.rva==0x2992d80&&BtSite.expect.size()==13);
-    CHECK(Pins.size()==16);
+    CHECK(Pins.size()==17);
     for(const auto& p:Pins)CHECK(p.name&&*p.name&&!p.bytes.empty()&&p.bytes.size()<=100&&p.rva>0x1000&&p.rva<0x5000000);
     bool create=false;for(const auto& p:Pins)create|=p.rva==RvaCreate&&p.bytes[0]==0x0f&&p.bytes[1]==0xb6;
     CHECK(create);
@@ -180,8 +180,23 @@ void aiming(){
     {AimView rock=v;rock.bodies[0].base[1]=rock.bodies[0].top[1]=40;auto e=reaim(ov,rock,1050);CHECK(e.used&&!e.wrote&&e.out.verdict==shotaim::Verdict::nearer);}   // the game's round met the ray in front of that body
 }
 }
+// The Xbox app's build: the Enqueue takes no bullet system in rcx (it reads the global itself), so the hook reads the global; three
+// detours steal the Xbox's own first bytes (whole instructions, long enough for their jump).
+void xbox(){
+    static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};
+    static const mod::image::Map xmap{"xbox","00",runs,1},other{"epic","00",runs,1};
+    const uint64_t B=0x140000000;std::map<uint64_t,uint8_t> mem;
+    const uint64_t sys=0x2222333344445555ull;for(int i=0;i<8;++i)mem[B+RvaSysGlobal+i]=uint8_t(sys>>(8*i));
+    Reader r=[&](uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;};
+    CHECK(enqueueSystem(r,mod::ImageBase(B,&xmap),0x77)==sys);
+    CHECK(enqueueSystem(r,mod::ImageBase(B,&other),0x77)==0x77&&enqueueSystem(r,mod::ImageBase(B),0x77)==0x77);
+    for(const auto* sp:{&EnqueueSite,&BulletASite,&BulletBSite,&HitProcSite,&BtSite}){
+        const auto x=detour::forBuild(*sp,&xmap);
+        CHECK(x.expect.size()>=codepatch::size(x.form)&&!detour::trampoline(x,B+x.rva).empty());}
+    CHECK(detour::forBuild(EnqueueSite,&xmap).expect[11]==0x40&&detour::forBuild(BtSite,&xmap).expect.size()==15&&detour::forBuild(BulletASite,&xmap).expect==BulletASite.expect);
+}
 int main(){
-    reads();shots();preparing();judging();filtering();aiming();sites();
+    reads();shots();preparing();judging();filtering();aiming();sites();xbox();
     if(failures){std::fprintf(stderr,"shotsync test: %u failure(s)\n",failures);return 1;}
     std::puts("shotsync: all checks passed");return 0;
 }

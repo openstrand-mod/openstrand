@@ -13,6 +13,7 @@
 //
 // Ported from Stranded Together (TrollTaylor, pinned commit 937adbe: native/mod/enemy_sync.cpp FreezeCopy, UnfreezeCopy, PostRelease, ReleaseMirror,
 // ActorPlaceFar, RestoreWeapon, the mirror driver and its lease loop). Static only: nothing here has run in OpenStrand.
+#include "codepins.h"
 #include "discovery.h"
 #include "enemypuppet_rules.h"
 #include <array>
@@ -136,6 +137,9 @@ private:
 // The native Ops for one MULE actor (Windows): the pinned calls of enemypuppet_layout.h and boss_layout.h on the actor `actor` with its entity
 // `entity`. Throws when this build differs or the actor is not a MULE's. Elsewhere it throws.
 Ops nativeOps(discovery::Sampler&,uint64_t actor,uint64_t entity);
+// The pins nativeOps checks first (each call's entry, and the weapon's Occupied handler that sets the flag): the pinned build's
+// bytes, and the Xbox app's own where it compiles them otherwise.
+const codepins::Table& nativePins();
 // The copy as the game has it now; View{} (not realized) when the actor is not a MULE's. Windows only.
 View nativeView(discovery::Sampler&,uint64_t actor,uint64_t entity);
 }

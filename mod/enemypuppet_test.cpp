@@ -115,6 +115,27 @@ void fleet(){
     fl.releaseAll(2500,"test");CHECK(fl.frozen()==0&&fk[3].unposts==1);
 }
 }
-int main(){freezeAndRelease();unhide();bit13();refusals();taken();cutscene();dead();notHolding();far();fleet();
+// The native pins in both builds: each build's own bytes at the same (mapped) places pass, the other build's do not; the four
+// calls the Xbox app compiles otherwise carry its bytes.
+void pins(){
+    const auto& t=mod::enemypuppet::nativePins();
+    static const mod::image::Run runs[]={{0x1000,0x1000,0x7ff0000}};
+    static const mod::image::Map xmap{"xbox","00",runs,1};
+    const uint64_t B=0x140000000;
+    auto fill=[&](std::map<uint64_t,uint8_t>& m,bool xbox){for(const auto& p:t){const auto& b=xbox&&!p.builds.empty()?p.builds[0].bytes:p.bytes;
+        for(size_t i=0;i<b.size();++i)m[B+p.rva+i]=b[i]<0?uint8_t(0x11):uint8_t(b[i]);}};
+    std::map<uint64_t,uint8_t> pm,xm;fill(pm,false);fill(xm,true);
+    auto sampler=[&](std::map<uint64_t,uint8_t>& m,mod::image::Base base){
+        mod::discovery::Sampler s([&m](uint64_t a,void* out,size_t n){
+            for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},base);
+        s.sections={{B+0x2000000,0x1000000,true}};return s;};
+    size_t xboxOwn=0;for(const auto& p:t)if(!p.builds.empty()&&std::string(p.builds[0].build)=="xbox")++xboxOwn;
+    CHECK(t.size()==9&&xboxOwn==4);
+    CHECK(mod::codepins::check(sampler(pm,mod::image::Base(B)),t).empty());
+    CHECK(mod::codepins::check(sampler(xm,mod::image::Base(B,&xmap)),t).empty());
+    CHECK(!mod::codepins::check(sampler(pm,mod::image::Base(B,&xmap)),t).empty());
+    CHECK(!mod::codepins::check(sampler(xm,mod::image::Base(B)),t).empty());
+}
+int main(){pins();freezeAndRelease();unhide();bit13();refusals();taken();cutscene();dead();notHolding();far();fleet();
     if(!failures)std::puts("enemy puppet tests passed");
     return failures?1:0;}

@@ -134,8 +134,18 @@ struct Api {
     // its target NoActor. The reason when refused.
     std::function<std::string(uint64_t ai,uint64_t actor)> calm;
 };
+// The Xbox app's build (docs/design/xbox.md) has no removal function: every caller has it inlined, as the same walk over the
+// store's per-kind lists (store+0x568): the kind's list from 0x2e98ec0(lists, kind) ({i32 count, notices of 0x80 bytes}),
+// each active notice (+0x78 bit 0) handed to the store's vt+0x70 and then dropped by its id (+0x10) with 0x2e98310(lists,
+// id). removeKind does that walk; it is what the removal does for our arguments (no place, any actor, no key).
+constexpr uint64_t KindList=0x2e98ec0,DropNotice=0x2e98310,NoticeLists=0x568,ForgetSlot=0x70,NoticeId=0x10,NoticeFlags=0x78;
+constexpr int32_t MaxKindNotices=0x10000;
+struct Walk {std::function<uint64_t(uint64_t lists,uint32_t kind)> list;std::function<void(uint64_t store,uint64_t notice)> forget;
+             std::function<void(uint64_t lists,uint64_t id)> drop;};
+size_t removeKind(const discovery::Sampler&,uint64_t store,uint8_t kind,const Walk&);
 // Checks the two prologues against the image and returns the api; throws when they differ. Each call checks that the AI's
 // store has the DSAINoticeAndKnowledge vtable with the pinned create function before it calls anything.
+std::string check(const discovery::Sampler&);   // "" when the calls are the pinned (or this build's own) code, else why
 Api bind(const discovery::Sampler&,const Calls&);
 Api native(const discovery::Sampler&);   // bind with the game's functions; throws off Windows
 }
