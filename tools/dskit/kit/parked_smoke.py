@@ -158,7 +158,7 @@ try:
         if r1 and r1[-1][0] == '2' and r1[-1][1] == copy['entity']: break
     r1 = rides(1); check('visitor_in_copy', bool(r1) and r1[-1][0] == '2' and r1[-1][1] == copy['entity'])
     check('take_told', bool(until(lambda: f'took the vehicle {vid2}' in log(1), 10)))
-    check('server_names_taker', bool(until(lambda: f'vehicle {vid2} taken by Visiting Sam' in SERVER_LOG(), 10)))
+    check('server_names_taker', bool(until(lambda: re.search(rf'vehicle {vid2} taken by (?!Host Sam)\S', SERVER_LOG()), 10)))   # this server has no player keys: it knows a store copy's player by the account's name
     ds(1, 'pad', 'key W 3000', 'wait 2000'); time.sleep(6)
     after = copy_of(1, vid2); report['copy2_after'] = after
     check('copy_driven', bool(after and after['pos'] and math.dist(after['pos'], copy['pos']) > 3))

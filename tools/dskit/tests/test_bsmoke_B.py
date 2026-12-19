@@ -183,7 +183,8 @@ def travel_world(target=7002, move=True, land_off=0.0, cooldown=True, tell=True,
     def status(w, slot, args):
         # The real server answers travel only under identity=keys (world/travel.cpp): any other identity is `on:false`, no list.
         keyed = 'identity=keys' in w.server_args
-        return {'status': {'travel': {'on': keyed, 'server_on': keyed, 'players': 1 if keyed else 0, 'menu': False, 'stage': 0}}}
+        carry = 'travel_cases=1000' in w.server_args   # Sam carries cases in the save, and the rule's default is none
+        return {'status': {'travel': {'on': keyed, 'server_on': keyed, 'players': 1 if keyed and carry else 0, 'menu': False, 'stage': 0}}}
     w.reader('status', status)
 
     def rider(w, slot, args):
@@ -197,6 +198,7 @@ def travel_world(target=7002, move=True, land_off=0.0, cooldown=True, tell=True,
         d = st['dialog'] if slot == 0 else None
         return dict(d or {'up': False, 'body': '', 'rows': []})
     w.reader('rider', rider)
+    w.reader('structure_places.py', lambda w, slot, args: {'places': [[1, 1150.0, 300.0, 150.0]]})   # beside HOME: the mod refuses a landing there
     w.reader('ui_game.py', ui)
     w.reader('info', lambda w, slot, args: list(st['info']) if slot == 1 else [])
 
@@ -217,7 +219,7 @@ def travel_world(target=7002, move=True, land_off=0.0, cooldown=True, tell=True,
         there = st['pos'][1]
         st['pos'][0] = [there[0] + 3.0 + land_off, there[1], there[2] + 1.0]
         w.log(0, 'TRAVEL JOIN native move called: PlayerGame teleport mode 2 from 1,2,3 to 4,5,6 (game axes, distance 190.0 m)',
-              'TRAVEL JOIN moved local porter: readback 0.4 m from the target',
+              'JOIN moved local porter: readback 0.4 m from the target',
               'TRAVEL JOIN settle check: porter holding, 0.5 m from the target after 3 s')
         if tell:
             st['info'].append('Host Sam is travelling to you')
@@ -275,6 +277,7 @@ class Travel(Helpers, unittest.TestCase):
         w = travel_world()
         report = self.assertPasses(w, TRAVEL_CHECKS)
         self.assertEqual(report['travel_requests'], [(7002, 200), (7002, 429)])
+        self.assertGreaterEqual((report['home'][0] - 1150) ** 2 + (report['home'][1] - 300) ** 2, 75 ** 2)   # s1 waits clear of the structure
         self.assertEqual(report['optional']['streaming_and_clearance']['result'], 'skipped')
         self.assertTrue(any(c[0] == 'http' for c in w.calls) or True)
 

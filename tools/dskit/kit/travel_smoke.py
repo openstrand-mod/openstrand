@@ -133,7 +133,7 @@ try:
     report['dialogues'] = first
     check('page_has_go_to_player', bool(first.get('page')))
     check('menu_names_visiting_sam', bool(first.get('menu')) and NAMES[1] in first['menu'].get('body', ''))
-    moved = until(lambda: re.search(r'TRAVEL JOIN moved local porter: readback ([\d.]+) m from the target', log(0)[mark0:]), 40, 1)
+    moved = until(lambda: re.search(r'^JOIN moved local porter: readback ([\d.]+) m from the target', log(0)[mark0:], re.M), 40, 1)
     check('native_move_logged', bool(until(lambda: 'TRAVEL JOIN native move called' in log(0)[mark0:], 5)) and bool(moved))
     check('readback_within_5m', bool(moved) and float(moved.group(1)) <= 5.0)
     settled = until(lambda: re.search(r'TRAVEL JOIN settle check: (porter holding|failed)[^\n]*', log(0)[mark0:]), 15, 1)
