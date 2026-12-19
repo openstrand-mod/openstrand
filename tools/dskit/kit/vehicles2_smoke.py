@@ -257,7 +257,8 @@ def save_job_finished(start, before):
         if before is None and pending:
             return dict(index=start + m.start(), why='the save request cleared (no save folder was readable)')
     return None
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; session = 0; auto_load = None   # a relaunch's named checkpoint (VEHICLES2_SAVE_FLOW)
 ACCOUNTS = ('hostsam', 'visitsam')
 def configure(i):

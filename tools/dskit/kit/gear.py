@@ -1,6 +1,7 @@
 """Native Windows, read-only: the porter's attached children with type names (MSVC RTTI), resource, mover, helper.
 Usage: gear.py PID ENTITY_HEX [DEPTH]"""
 import ctypes,ctypes.wintypes as w,struct,sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32');ps=ctypes.WinDLL('psapi');pid=int(sys.argv[1]);root=int(sys.argv[2],16);maxd=int(sys.argv[3]) if len(sys.argv)>3 else 3
 h=k.OpenProcess(0x0410,False,pid)
 def rd(a,n):
@@ -9,7 +10,7 @@ def rd(a,n):
     return b.raw
 q=lambda a:struct.unpack('<Q',rd(a,8))[0]
 d=lambda a:struct.unpack('<I',rd(a,4))[0]
-mods=(ctypes.c_void_p*4)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
+mods=(ctypes.c_void_p*4)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(pid, mods[0])
 cache={}
 def tname(obj):
     vt=q(obj)

@@ -2,11 +2,12 @@
 0x710 apart; a record starts with a pointer into the image and has id +18 (u32), type +1c, category +1d, state +1e,
 position +28 (3 f64). Usage: contable.py PID"""
 import ctypes,ctypes.wintypes as w,struct,sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32');ps=ctypes.WinDLL('psapi');pid=int(sys.argv[1]);h=k.OpenProcess(0x0410,False,pid)
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     return b.raw[:g.value] if k.ReadProcessMemory(h,ctypes.c_void_p(a),b,n,ctypes.byref(g)) else b''
-mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
+mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(pid, mods[0])
 mgr=struct.unpack('<Q',rd(base+0x7bf4960,8))[0];blob=rd(mgr,0x570000);print('manager',hex(mgr),'read',hex(len(blob)))
 vt=base+0x3ddd290;found=[]
 for o in range(0,len(blob)-0x60,8):

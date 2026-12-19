@@ -50,7 +50,8 @@ def position0():
 def tags(slot, who): return re.findall(rf'^SIGNALS tag {who}: (.*)$', log(slot), re.M)
 def stamina(text):
     m = re.search(r' S(\d+)', text or ''); return int(m.group(1)) if m else None
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 stop = RUN / 'swarm.stop'
 try:
     for s in ('s0', 's1'): subprocess.run(['python3', str(TOOLS / 'savebase.py'), s, 'ep3-28h'], check=True, capture_output=True)
@@ -134,5 +135,6 @@ finally:
     saves = subprocess.run(['python3', '-B', 'snapshot_saves.py', '--compare', N + '-save-before.json', '--settle-seconds', os.environ.get('DSKIT_SETTLE', '0')], capture_output=True, text=True, cwd=DS)
     check('saves_unchanged', '"changes": []' in saves.stdout and saves.returncode == 0)
     for s in (0, 1):
+        if epiccopy.is_store_copy(s): continue   # not a kit copy
         v = subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(LAB / f's{s}'), '--peer-instance', str(LAB / f's{1 - s}')], capture_output=True, cwd=DS); check(f'verify_s{s}', v.returncode == 0)
     report['pass'] = ok; report['seconds'] = round(time.time() - t0); print(json.dumps(report, indent=1, ensure_ascii=False)); sys.exit(0 if ok else 1)

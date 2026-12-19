@@ -33,7 +33,7 @@ import struct
 import sys
 
 IMAGE_BASE = 0x140000000
-PIN_RE = re.compile(r'\{"([^"]+)",\s*(\w+),\s*\{([^}]*)\}\}', re.S)
+PIN_RE = re.compile(r'\{"([^"]+)",\s*(\w+),\s*\{([^}]*)\}\s*[,}]', re.S)   # an entry can go on with other builds' bytes
 RVA_RE = re.compile(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(0x[0-9a-fA-F]+)')
 MANAGER_SLOT = 0x7bf5798
 STATUS, STATE = 0xc0, 0xc8

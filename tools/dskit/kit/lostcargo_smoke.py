@@ -87,7 +87,8 @@ def memory(slot, item=0):
     try: return json.loads(r.stdout)
     except Exception: return {'error': (r.stdout + r.stderr)[-300:]}
 runtime = Runtime('lostcargo', base, N, DS, TOOLS, W, LAB, RUN)
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; ids = ['', '']; session = 0
 def game_session(i):
     # The session the game itself holds now. The server keeps one session per player and a game's sign-in ends the one

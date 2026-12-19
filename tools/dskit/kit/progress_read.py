@@ -12,6 +12,7 @@ retired reward-sharing reader (mod/rewards.cpp at 19027bce / 97a99389); likes at
 grade at *(base+0x7bfd960), residents system at *(base+0x7bfd948), cargo manager at *(base+0x7bf4968).
 Read-only: ReadProcessMemory only; no writes, no remote threads."""
 import ctypes
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 import ctypes.wintypes as w
 import struct
 import sys
@@ -80,7 +81,7 @@ class Proc:
         if not self.ps.EnumProcessModulesEx(self.h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3) or not mods[0]:
             self.close()
             raise RuntimeError('EnumProcessModulesEx failed (error %d)' % ctypes.get_last_error())
-        self.base = mods[0]
+        self.base = imagemap.loaded(int(pid), mods[0])
 
     def close(self):
         if getattr(self, 'h', None):

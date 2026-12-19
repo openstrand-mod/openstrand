@@ -1,6 +1,7 @@
 """Native Windows, read-only: watch the construction table for new records of a type; log each change of such a record
 (offset: old->new bytes) and dump a reference record. Usage: watch.py PID TYPE SECONDS OUT [REF_ID]"""
 import ctypes,ctypes.wintypes as w,struct,sys,time
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32');ps=ctypes.WinDLL('psapi');pid=int(sys.argv[1]);typ=int(sys.argv[2]);secs=float(sys.argv[3]);out=open(sys.argv[4],'w');ref=int(sys.argv[5]) if len(sys.argv)>5 else 0
 h=k.OpenProcess(0x0410,False,pid)
 def rd(a,n):
@@ -8,7 +9,7 @@ def rd(a,n):
     return b.raw[:g.value] if k.ReadProcessMemory(h,ctypes.c_void_p(a),b,n,ctypes.byref(g)) else b''
 base=None
 while not base:
-    mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
+    mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(pid, mods[0])
     time.sleep(.2)
 known={100327,100328,100329};last={};t0=time.time();refdone=False
 while time.time()-t0<secs:

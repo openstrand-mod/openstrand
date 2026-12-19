@@ -17,7 +17,7 @@ import re
 import struct
 import sys
 
-PIN_RE = re.compile(r'\{"([^"]+)",\s*(\w+),\s*\{([^}]*)\}\}', re.S)
+PIN_RE = re.compile(r'\{"([^"]+)",\s*(\w+),\s*\{([^}]*)\}\s*[,}]', re.S)   # an entry can go on with other builds' bytes
 RVA_RE = re.compile(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(0x[0-9a-fA-F]+)')
 PAD_LINE = re.compile(r'(tap|key|press) [A-Z0-9+]+( \d{1,4})?|click [LRM]( \d{1,4})?|wait \d{1,5}|point (0(\.\d+)?|1(\.0+)?) (0(\.\d+)?|1(\.0+)?) \d{1,5}( [A-Z0-9+]+)?')
 

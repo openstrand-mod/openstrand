@@ -2,13 +2,14 @@
 cargo records that belong to an order; the six event-list counts that gate saving. Usage: missions.py PID [all]
 [units=ID,ID]   (ids in hex: those orders' unit rows are always printed, beyond the 40 rows `all` shows)"""
 import ctypes, ctypes.wintypes as w, struct, sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k = ctypes.WinDLL('kernel32'); ps = ctypes.WinDLL('psapi'); pid = int(sys.argv[1]); h = k.OpenProcess(0x0410, False, pid)
 def rd(a, n):
     b = ctypes.create_string_buffer(n); g = ctypes.c_size_t()
     return b.raw[:g.value] if a and k.ReadProcessMemory(h, ctypes.c_void_p(a), b, n, ctypes.byref(g)) else b''
 def q(a):
     b = rd(a, 8); return struct.unpack('<Q', b)[0] if len(b) == 8 else 0
-mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3); base = mods[0]
+mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3); base = imagemap.loaded(pid, mods[0])
 STATE = {1: 'Available', 2: 'Ready', 4: 'Progress', 8: 'Failed', 16: 'Success', 32: 'Cancel', 64: 'NotAvailable', 128: 'Returned', 256: 'Used', 512: 'Missing', 1024: 'Consign', 2048: 'CompleteAutomation'}
 S = q(base + 0x7c0aff8); print('mission system %x' % S)
 extra = {int(x, 16) for a in sys.argv[2:] if a.startswith('units=') for x in a[6:].split(',') if x}

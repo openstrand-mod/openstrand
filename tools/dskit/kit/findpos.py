@@ -2,10 +2,11 @@
 report the address and, as an entity guess, the qword at hit-0xc8 (vtable rva when inside the image).
 Usage: findpos.py PID X Y [TOL]"""
 import ctypes,ctypes.wintypes as w,struct,sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32');ps=ctypes.WinDLL('psapi')
 pid=int(sys.argv[1]);X=float(sys.argv[2]);Y=float(sys.argv[3]);tol=float(sys.argv[4]) if len(sys.argv)>4 else .02
 h=k.OpenProcess(0x0410,False,pid)
-mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
+mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(pid, mods[0])
 class MBI(ctypes.Structure):_fields_=[('Base',ctypes.c_uint64),('Alloc',ctypes.c_uint64),('AP',w.DWORD),('pad',w.DWORD),('Size',ctypes.c_uint64),('State',w.DWORD),('Protect',w.DWORD),('Type',w.DWORD),('pad2',w.DWORD)]
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()

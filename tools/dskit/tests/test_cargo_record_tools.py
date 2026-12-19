@@ -45,7 +45,8 @@ class Kernel:
 def run(tool, *args):
     k = Kernel(world())
     out = io.StringIO()
-    with mock.patch.object(ctypes, 'WinDLL', lambda name: k, create=True), mock.patch.object(sys, 'argv', [tool, '1', *args]), contextlib.redirect_stdout(out):
+    sys.path.insert(0, str(KIT)); import imagemap   # the fake process is the pinned build: its base as it is
+    with mock.patch.object(imagemap, 'loaded', lambda pid, address: address), mock.patch.object(ctypes, 'WinDLL', lambda name: k, create=True), mock.patch.object(sys, 'argv', [tool, '1', *args]), contextlib.redirect_stdout(out):
         try: runpy.run_path(str(KIT / tool), run_name='__main__')
         except SystemExit: pass
     return out.getvalue()

@@ -37,7 +37,8 @@ ID, TYPE, OWNER, STATE, ONLINE, BODY, SOLID, MARK = range(8)
 def summary(rs): return dict(total=len(rs), own=sum(r[OWNER] == 1 for r in rs), net=sum(r[OWNER] == 2 for r in rs), game=sum(r[OWNER] == 0 for r in rs),
                              own_up=sum(r[OWNER] == 1 and r[STATE] != 0 for r in rs), net_up=sum(r[OWNER] == 2 and r[STATE] != 0 for r in rs), game_up=sum(r[OWNER] == 0 and r[STATE] != 0 for r in rs))
 runtime = Runtime('supply', base, N, DS, TOOLS, W, LAB, RUN)
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; sessions = ['', '']; sid = ''; session = 0
 ACCOUNTS = ('hostsam', 'visitsam')
 def configure(i):

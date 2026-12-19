@@ -268,7 +268,8 @@ def find_rows():   # each findMissions in the trace, without account ids: (time,
 def find_answers(mid, start=0):   # findMissions answers (any game's) since START that hand out mission MID
     return sum(1 for body, status, answer in calls('findMissions')[start:] if status == 200 and mid and mid in answer)
 runtime = Runtime('lockers', base, N, DS, TOOLS, W, LAB, RUN)
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; ids = ['', '']; session = 0
 ACCOUNTS = ('hostsam', 'visitsam')
 def configure(i):

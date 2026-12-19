@@ -1,8 +1,9 @@
 """Native Windows, read-only: the game's online/login state. Usage: online.py PID"""
 import ctypes,ctypes.wintypes as w,sys,struct
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32',use_last_error=True);ps=ctypes.WinDLL('psapi');pid=int(sys.argv[1]);h=k.OpenProcess(0x0410,False,pid)
 k.ReadProcessMemory.argtypes=[w.HANDLE,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t)]
-mods=(ctypes.c_void_p*4)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);B=mods[0]
+mods=(ctypes.c_void_p*4)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);B=imagemap.loaded(pid, mods[0])
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     return b.raw if k.ReadProcessMemory(h,a,b,n,ctypes.byref(g)) and g.value==n else None

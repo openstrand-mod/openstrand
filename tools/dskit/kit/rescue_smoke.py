@@ -51,7 +51,8 @@ def http(method, path, body=None, token=''):
 def bt(slot):
     return subprocess.run(PY + [win(TOOLS / 'bt.py'), str(run(slot)['pid'])], capture_output=True, text=True, errors='replace', timeout=90).stdout
 runtime = Runtime('rescue', base, N, DS, TOOLS, W, LAB, RUN)
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; session = 0
 ACCOUNTS = ('hostsam', 'visitsam')
 def configure(i):

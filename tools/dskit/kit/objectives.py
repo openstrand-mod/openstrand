@@ -8,6 +8,7 @@ exposes, and the todo nodes' display/state facts. Fact values come from the game
 
 The fact options read outside the mission graph: fact=NAME (repeatable) prints one named BooleanFact/IntegerFact
 from the static FACTS table below; factfile=CORE_PATH prints every fact of a known ldf core (full path or
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 basename); facts=order16 prints all 45 facts of ldf_00130.core plus ldfp_00120_start and ldfp_00120_success;
 facts=order38 prints the facts that show when order 38's countdown starts (ldf_00270.core; see
 docs/reference/features/order-timers.md). The table embeds each resource's UUID and DefaultValue (built offline from
@@ -264,7 +265,7 @@ def main():
     def u16(a): b = rd(a, 2); return struct.unpack('<H', b)[0] if len(b) == 2 else 0
     def u64(a): b = rd(a, 8); return struct.unpack('<Q', b)[0] if len(b) == 8 else 0
     def u8(a): b = rd(a, 1); return b[0] if b else 0
-    mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3); base = mods[0]
+    mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3); base = imagemap.loaded(pid, mods[0])
     S = q(base + MISSION_SYSTEM); db = q(base + FACT_DATABASE); ctx_key = rd(base + FACT_GLOBAL_CONTEXT, 16)
     if not json_mode:
         print('mission system %x fact database %x' % (S, db))

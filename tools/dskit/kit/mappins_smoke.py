@@ -47,7 +47,8 @@ def shown(slot):   # "PINS shown: N of P players ..." -> (N, P)
 def map_open(slot):   # "PINS map open: updates U pins taken T refused R map area A porter area B"
     m = last(slot, r'^PINS map open: updates (\d+) pins taken (\d+) refused (\d+) map area (\d+) porter area (\d+)'); return [int(v) for v in m] if m else None
 runtime = Runtime('mappins', tag, N, DS, TOOLS, W, LAB, RUN)
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 ACCOUNTS = ('hostsam', 'visitsam'); tokens = [None, None]
 try:
     for s in ('s0', 's1'): subprocess.run(['python3', str(TOOLS / 'savebase.py'), s, 'ep3-28h'], check=True, capture_output=True)

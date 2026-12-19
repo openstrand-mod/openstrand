@@ -12,6 +12,7 @@ Prints (JSON with --json):
   paths       (--paths, slow) DSPatrolPath objects found by vtable in private memory: UUID, node count, first node
 All offsets: build 13300582, research/open-world-spawners.md in the mod repository. Nothing is written."""
 import json
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 import struct
 import sys
 
@@ -40,7 +41,7 @@ class Memory:
         self.h = self.k.OpenProcess(0x0410, False, pid)
         mods = (ctypes.c_void_p * 1024)(); need = w.DWORD()
         ps.EnumProcessModulesEx(self.h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3)
-        self.base = mods[0]
+        self.base = imagemap.loaded(pid, mods[0])
 
     def rd(self, a, n):
         c = self.ctypes; b = c.create_string_buffer(n); g = c.c_size_t()

@@ -70,7 +70,8 @@ def online(slot):
     except Exception as error: raise RuntimeError('online vehicle reader failed: ' + (r.stdout + r.stderr)[-300:]) from error
 def copy_of(slot, vid): return next((v for v in online(slot) if v['id'] == vid), None)
 runtime = Runtime('parked', base, N, DS, TOOLS, W, LAB, RUN)
-mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+import epiccopy   # DS_EPIC_SLOT, DS_XBOX_SLOT: a store copy's data folder in that copy's place
+mods = [epiccopy.folder(s) / 'redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
 tokens = [None, None]; session = 0
 ACCOUNTS = ('hostsam', 'visitsam')
 def configure(i):

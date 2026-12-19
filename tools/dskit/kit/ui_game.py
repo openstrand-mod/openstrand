@@ -5,6 +5,7 @@ Usage: ui_game.py PID                     one JSON line: stamina, blood, battery
        ui_game.py PID set NAME VALUE      writes stamina, blood or battery (a test lowers one to see it kept or not)
 Offsets: the mod's game_offsets.md, "Blood, stamina and battery" and "Common dialogue"."""
 import ctypes, json, struct, sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k = ctypes.WinDLL('kernel32'); psapi = ctypes.WinDLL('psapi'); k.OpenProcess.restype = ctypes.c_void_p
 pid = int(sys.argv[1]); h = k.OpenProcess(0x0438, False, pid)
 def rd(a, n):
@@ -12,7 +13,7 @@ def rd(a, n):
     return b.raw[:g.value] if k.ReadProcessMemory(ctypes.c_void_p(h), ctypes.c_void_p(a), b, n, ctypes.byref(g)) else b''
 def q(a): return struct.unpack('<Q', rd(a, 8))[0]
 def f(a): return round(struct.unpack('<f', rd(a, 4))[0], 2)
-mods = (ctypes.c_void_p * 1)(); n = ctypes.c_ulong(); psapi.EnumProcessModules(ctypes.c_void_p(h), mods, 8, ctypes.byref(n)); B = mods[0]
+mods = (ctypes.c_void_p * 1)(); n = ctypes.c_ulong(); psapi.EnumProcessModules(ctypes.c_void_p(h), mods, 8, ctypes.byref(n)); B = imagemap.loaded(pid, mods[0])
 m = q(B + 0x7bc7568); count = struct.unpack('<i', rd(m + 0x38, 4))[0]; L = q(m + 0x40); P = None
 for i in range(count):
     p = q(L + 8 * i)

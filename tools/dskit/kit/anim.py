@@ -1,6 +1,7 @@
 """Native Windows, read-only: dump an entity's MorphemeAnimationManager variable slots.
 Usage: anim.py PID ENTITY_HEX [header]   (prints index, slot qwords and value as float/byte)"""
 import ctypes, ctypes.wintypes as w, struct, sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k = ctypes.WinDLL('kernel32', use_last_error=True); ps = ctypes.WinDLL('psapi')
 pid = int(sys.argv[1]); ent = int(sys.argv[2], 16); h = k.OpenProcess(0x0400 | 0x0010, False, pid)
 def rd(a, n):
@@ -9,7 +10,7 @@ def rd(a, n):
     return b.raw
 q = lambda a: struct.unpack('<Q', rd(a, 8))[0]
 mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3)
-base = mods[0]
+base = imagemap.loaded(pid, mods[0])
 count = struct.unpack('<I', rd(ent + 0x90, 4))[0]; arr = q(ent + 0x98)
 mgr = next(c for c in (q(arr + 8 * i) for i in range(count)) if q(c) == base + 0x3d09910)
 print('manager', hex(mgr))

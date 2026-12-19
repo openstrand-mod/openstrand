@@ -3,6 +3,7 @@ hash (+34, the id CreateBaggage takes: resins 0x0782598d is a 'Resins ({0})' ite
 cargo records (manager image+7bf4968, 0x1e98 = 7832 records at +20, stride 0x240, item pointer at +28); then committed memory is
 scanned for objects with that vtable. Usage: listitems.py PID [FILTER-REGEX]"""
 import ctypes,ctypes.wintypes as w,struct,sys,re
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32');ps=ctypes.WinDLL('psapi');pid=int(sys.argv[1]);flt=re.compile(sys.argv[2],re.I) if len(sys.argv)>2 else None
 h=k.OpenProcess(0x0410,False,pid)
 class MBI(ctypes.Structure):_fields_=[('base',ctypes.c_uint64),('abase',ctypes.c_uint64),('aprot',w.DWORD),('pad',w.DWORD),('size',ctypes.c_uint64),('state',w.DWORD),('prot',w.DWORD),('type',w.DWORD),('pad2',w.DWORD)]
@@ -10,7 +11,7 @@ def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     return b.raw[:g.value] if a and k.ReadProcessMemory(h,ctypes.c_void_p(a),b,n,ctypes.byref(g)) else b''
 q=lambda a:struct.unpack('<Q',(rd(a,8) or b'\0'*8).ljust(8,b'\0'))[0]
-mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
+mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(pid, mods[0])
 CARGO_RECORDS=0x1e98   # the table's size (fill loop cmp rdx,0x1e98); not 511
 mgr=q(base+0x7bf4968);vts={}
 TABLE=rd(mgr+0x20,CARGO_RECORDS*0x240)   # one read for the whole table

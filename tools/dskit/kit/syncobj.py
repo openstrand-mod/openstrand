@@ -3,9 +3,10 @@ map at +0x1e8: 24-byte entries with the value at +0x10; a value has three lists 
 an element has its id string at +8, type at +0x10, state at +0x11: 0 Downloaded 1 Activating 2 Activated 3 Zombie 4 Fail
 5 AlwaysFail 6 Removed). Usage: syncobj.py PID [IDTEXT | ALL (letter/type/state table) | ALLIDS (list, id, type, state)]"""
 import ctypes,ctypes.wintypes as w,struct,sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 k=ctypes.WinDLL('kernel32');ps=ctypes.WinDLL('psapi');pid=int(sys.argv[1]);h=k.OpenProcess(0x0410,False,pid)
 k.ReadProcessMemory.argtypes=[w.HANDLE,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t)]
-mods=(ctypes.c_void_p*4)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);B=mods[0]
+mods=(ctypes.c_void_p*4)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);B=imagemap.loaded(pid, mods[0])
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     return b.raw if a and k.ReadProcessMemory(h,a,b,n,ctypes.byref(g)) and g.value==n else None
