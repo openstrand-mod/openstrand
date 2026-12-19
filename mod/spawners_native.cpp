@@ -329,7 +329,7 @@ CatcherApi nativeCatcher(discovery::Sampler& s){
         try{
             if(const uint64_t fight=fightById(C,id)){
                 alignas(16) auto message=endMessage(B+EndNotifyVtable,reason,0,0);
-                reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(B+EndNotifySend)(fight,message.data(),1);}
+                reinterpret_cast<void(*)(uint64_t,void*,uint32_t)>(B+EndNotifySend)(fight,message.data(),1);}
         }catch(...){LeaveCriticalSection(lock);throw;}
         LeaveCriticalSection(lock);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
