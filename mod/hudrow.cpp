@@ -35,7 +35,7 @@ uint8_t inputSource(const discovery::Sampler& s,mod::ImageBase base,uint64_t por
     if(!state)return SourceNone;
 #endif
     const auto action=ptrAt(s,*state+0x828);
-    if(!action||rd<uint64_t>(s,*action)!=base+0x3d82080)return SourceNone;
+    if(!action||rd<uint64_t>(s,*action)!=actionVtable(base))return SourceNone;
     const auto pad=ptrAt(s,*action+0x60);
     const auto input=pad?ptrAt(s,*pad+PadInput):std::nullopt;
     const auto device=input?ptrAt(s,*input+InputDevice):std::nullopt;
@@ -222,21 +222,78 @@ void RowShow::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t P,co
 
 namespace {
 bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"HUD row",rva,want,n).empty();}
+bool xboxRows(const discovery::Sampler& s){
+#ifndef MUTANT_HANDPROMPT_XBOX_ROWS_STEAM
+    return codepins::buildName(s)=="xbox";
+#else
+    (void)s;return false;
+#endif
+}
+}
+const std::vector<codepins::OnlyPin>& xboxRowPins(){
+    // Inside the Xbox producer (0x28551a0), where the Steam build calls its row helpers: the pointers to a row's
+    // state bytes (+0x4b, +0x49, +0x4a, +0x44, +0x48), the add (the source mode at +0x220, the row compare, the header
+    // copy, +0x48 set and +0x4d cleared), and the clearing of the rows after the last (descriptors {7,-1,0}).
+    static const std::vector<codepins::OnlyPin> pins={
+        {"HUD row state pointers",image::BuildOnly{"xbox",0x28558c1},
+         {0x4d,0x8d,0x78,0x4b,0x49,0x8d,0x48,0x49,0x4c,0x89,0x7c,0x24,0x38,0x49,0x8d,0x50,0x4a,0x48,0x89,0x4c,0x24,0x50,0x4d,0x8d,0x70,0x44}},
+        {"HUD row add",image::BuildOnly{"xbox",0x2855b44},
+         {0x41,0x83,0xb8,0x20,0x02,0x00,0x00,0x00,0x45,0x8b,0xb4,0xb6,0xf4,0x73,0x01,0x00,0x44,0x89,0x75,0x90,0x75,0x61,0x83,0xff,0x08,0x7d,0x5c,0x44,0x39,0x3b,0x75,0x20,0x39,0x73,0x04,0x75,0x1b,0x44,0x39,0x73,0x08,0x75,0x15,0x48,0x8d,0x55,0x94,0x49,0x8b,0xcd,0xe8,-1,-1,-1,-1,0x4c,0x8b,0x44,0x24,0x58,0x84,0xc0,0x75,0x37,0xc5,0xfb,0x10,0x45,0x94,0x8b,0x45,0x9c,0x44,0x89,0x3b,0x89,0x73,0x04,0x44,0x89,0x73,0x08,0xc4,0xc1,0x7b,0x11,0x45,0x00,0xc5,0xfb,0x10,0x45,0xa0,0x41,0x89,0x45,0x08,0x8b,0x45,0xa8,0xc4,0xc1,0x7b,0x11,0x04,0x24,0x41,0x89,0x44,0x24,0x08,0xc6,0x43,0x28,0x01,0xc6,0x43,0x2d,0x00}},
+        {"HUD row clear",image::BuildOnly{"xbox",0x2855d41},
+         {0x48,0x63,0xd7,0x48,0x8b,0xbc,0x24,0xf0,0x1c,0x00,0x00,0x48,0x83,0xfa,0x08,0x7d,0x63,0x49,0x83,0xc0,0x44,0x48,0x8b,0xca,0x48,0xc1,0xe1,0x06,0x49,0x03,0xc8,0x45,0x33,0xc0,0x0f,0x1f,0x40,0x00,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x48,0x8d,0x41,0xe8,0x4c,0x89,0x41,0xdc,0x44,0x89,0x41,0xe4,0x48,0x3b,0xc1,0x74,0x17,0xc6,0x00,0x07,0xc7,0x40,0x04,0xff,0xff,0xff,0xff,0x44,0x89,0x40,0x08,0x48,0x83,0xc0,0x0c,0x48,0x3b,0xc1,0x75,0xe9,0x4c,0x89,0x01,0x48,0xff,0xc2,0x66,0x44,0x89,0x41,0x08,0x4c,0x89,0x41,0x0c,0x4c,0x89,0x41,0x14,0x48,0x83,0xc1,0x40,0x48,0x83,0xfa,0x08}}};
+    return pins;
+}
+namespace xboxrows {
+namespace {
+uint8_t* row(void* A,int i){return static_cast<uint8_t*>(A)+RowsAt+RowStride*uint64_t(i);}
+}
+void add(void* A,int i,const void* header){
+    int32_t mode;std::memcpy(&mode,static_cast<uint8_t*>(A)+ActSpecialMode,4);
+    if(mode!=0||i<0||i>=RowCount)return;
+    uint8_t* r=row(A,i);const auto* h=static_cast<const uint8_t*>(header);
+    // The game's own test: the three ints and both descriptors (a byte, two ints each) are the same: nothing changed.
+    bool same=std::memcmp(r,h,12)==0;
+    for(unsigned d=0;same&&d<2;++d){const unsigned at=RowDesc1+12*d;same=r[at]==h[at]&&std::memcmp(r+at+4,h+at+4,8)==0;}
+    if(same)return;
+    std::memcpy(r,h,0x24);   // token, action, label, both descriptors, as the game's add copies them
+    r[RowActive]=1;r[0x2d]=0;
+}
+void available(void* A,int i,uint8_t v){if(i>=0&&i<RowCount)row(A,i)[RowAvailable]=v;}
+void executed(void* A,int i,uint8_t v){if(i>=0&&i<RowCount)row(A,i)[RowExecuted]=v;}
+void feedback(void* A,int i,uint8_t v){if(i>=0&&i<RowCount)row(A,i)[RowFeedbackAt]=v;}
+void progress(void* A,int i,float v){
+    if(i<0||i>=RowCount)return;
+    float out=0.0f;if(0.0f<=v)out=v<1.0f?v:1.0f;   // the game's: negative (and not-a-number) is 0, above 1 is 1
+    std::memcpy(row(A,i)+RowProgressAt,&out,4);}
+void remove(void* A,int i){
+    if(i<0||i>=RowCount)return;
+    uint8_t* r=row(A,i);
+    std::memset(r,0,8);std::memset(r+8,0,4);
+    for(unsigned d=0;d<2;++d){uint8_t* e=r+RowDesc1+12*d;e[0]=7;const int32_t none=-1,zero=0;std::memcpy(e+4,&none,4);std::memcpy(e+8,&zero,4);}
+    std::memset(r+RowProgressAt,0,8);std::memset(r+0x2c,0,2);std::memset(r+0x30,0,16);   // +0x24 progress..+0x2b, +0x2c, +0x30, +0x38
+}
 }
 std::string checkRowSite(const discovery::Sampler& s,mod::ImageBase base){
     (void)base;
+    const bool xbox=xboxRows(s);
     uint8_t got[12]{};
     if(!codepins::read(s,s.base+RowSite-7,got,12))return "the producer's call site is not readable";
 #ifndef MUTANT_PROMPTLAB_ROW_SITE
     // The game's own bytes (codepins.h: the mod's own call is read as the original; the padding below tells a second install).
-    if(!codepins::differs(s,"producer call site",RowSite-7,RowSiteBytes,12).empty())
+    static const codepins::Pin sitePin{"producer call site",RowSite-7,std::vector<int16_t>(RowSiteBytes,RowSiteBytes+12),
+        {{"xbox",{0x48,0x8b,0x8e,0x20,0x04,0x00,0x00,0xe8,-1,-1,-1,-1}}}};
+    if(!codepins::differs(s,sitePin).empty())
         return "the producer's call site differs from build 13300582 (not the original call)";
     if(!codepins::reaches(s,"producer call",RowSite,1,5,RowProducer).empty())return "the producer's call does not target 0x27d1460";
 #endif
     uint8_t pad[12]{};
-    if(!s.read(s.base+RowStub,pad,12))return "the stub padding is not readable";
+    if(!s.read(xbox?s.base.only(XboxRowStub):s.base+RowStub,pad,12))return "the stub padding is not readable";
     for(uint8_t b:pad)if(b!=0xcc)return "the stub padding is in use";
     if(!bytesAre(s,RowProducer,RowProducerBytes,sizeof RowProducerBytes))return "the producer's first bytes differ from build 13300582";
+    if(xbox){
+        // No row helper functions there: their work is inlined into the producer, where the layout is checked (xboxrows).
+        for(const auto& p:xboxRowPins())if(!codepins::compare(s,p).empty())return "the producer's row code differs: "+codepins::compare(s,p);
+        return {};}
     if(!bytesAre(s,RowAdd,RowAddBytes,sizeof RowAddBytes))return "the row adder's bytes differ from build 13300582";
     if(!bytesAre(s,RowAvail,RowAvailBytes,sizeof RowAvailBytes)||!bytesAre(s,RowExec,RowExecBytes,sizeof RowExecBytes)||!bytesAre(s,RowFeedback,RowFeedbackBytes,sizeof RowFeedbackBytes))
         return "a row state setter's bytes differ from build 13300582";
@@ -245,21 +302,37 @@ std::string checkRowSite(const discovery::Sampler& s,mod::ImageBase base){
     return {};}
 
 const std::array<RowPin,10> RenderPins={{
-    {RowUpdate,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0xc5}},
-    {StringCtor,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
+    {RowUpdate,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0xc5},{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57}},
+    {StringCtor,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66},{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57}},
     {StringRelease,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}},
     {TextSet,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-    {KeyLookup,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
-    {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00}},
-    {KeyEntryCtor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41}},
-    {KeyEntryUpdate,{0x48,0x85,0xd2,0x0f,0x84,0x7c,0x00,0x00,0x00,0x55,0x48,0x83,0xec,0x20,0x48,0x89}},
-    {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00}},
+    {KeyLookup,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},{},true},
+    {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00},{},true},
+    {KeyEntryCtor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41},{},true},
+    {KeyEntryUpdate,{0x48,0x85,0xd2,0x0f,0x84,0x7c,0x00,0x00,0x00,0x55,0x48,0x83,0xec,0x20,0x48,0x89},{},true},
+    {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00},{},true},
     {FadeSet,{0xc5,0xe0,0x57,0xdb,0xc5,0xf8,0x2f,0xd3,0x76,0x3a,0xc5,0xfa,0x10,0x89,0xa8,0x00}}
 }};
+namespace {
+bool onXbox(const discovery::Sampler& s){return codepins::buildName(s)=="xbox";}
+codepins::Pin renderPin(const RowPin& p){
+    codepins::Pin pin{"renderer target",p.rva,std::vector<int16_t>(p.bytes.begin(),p.bytes.end())};
+    if(!p.xbox.empty()||p.noXbox)pin.builds.push_back({"xbox",p.xbox});
+    return pin;}
+}
+bool hasGlyphNatives(const discovery::Sampler& s){
+#ifndef MUTANT_HANDPROMPT_GLYPH_NATIVES
+    return !onXbox(s);
+#else
+    (void)s;return true;
+#endif
+}
 std::string checkRowRenderer(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_RENDER_PIN
-    for(const auto& p:RenderPins)
-        if(!codepins::differs(s,"renderer target",p.rva,p.bytes.data(),p.bytes.size()).empty())return "renderer target "+hex(p.rva)+" differs from build 13300582";
+    for(const auto& p:RenderPins){
+        const auto pin=renderPin(p);
+        if(p.noXbox&&!hasGlyphNatives(s))continue;   // that build's own function for it is not found: not called there
+        if(!codepins::differs(s,pin).empty())return "renderer target "+hex(p.rva)+" differs from build 13300582";}
     const auto slot=rd<uint64_t>(s,base+RowUpdateSlot);
     if(!slot||*slot!=base+RowUpdate)return "the action renderer update slot differs from build 13300582";
 #else
@@ -478,6 +551,7 @@ std::string renderRow(const discovery::Sampler& s,mod::ImageBase base,uint64_t l
             if(!manager||!keyboardTable(s,*manager,table,cap))return "keyboard icon table not ready";
             const auto glyph=ptrAt(s,item+RenderGlyph);
             if(!glyph||!elementType(s,*glyph,base,ImageVtable))return "glyph element not ready";
+            if(!n.key||!n.image)return "the keyboard glyph lookup is not available on this build";
             uint64_t texture=n.key(*manager,keyboardBinding(*key));
 #ifndef MUTANT_PROMPTLAB_KEY_EXTRA
             if(!pointerLike(texture)&&n.extraKey)texture=n.extraKey();
@@ -649,9 +723,10 @@ std::string patchHooks(const discovery::Sampler& s,mod::ImageBase B,uint64_t pro
     if(const auto why=checkRowRenderer(s,B);!why.empty())return why;
     // The renderer's slot, the stub `mov rax, producer; jmp rax` in the padding, then the producer call's target.
     // the call's new rel32 between the places site and stub have in the running build (a mapped build may move them apart)
-    const auto rel=codepatch::rel32(B+RowSite+5,B+RowStub);if(!rel)return "the row stub is out of reach";std::string why;
+    const uint64_t stub=xboxRows(s)?B.only(XboxRowStub):B+RowStub;
+    const auto rel=codepatch::rel32(B+RowSite+5,stub);if(!rel)return "the row stub is out of reach";std::string why;
     if(!group.apply({codepatch::slot("row update slot",B+RowUpdateSlot,renderer),
-                     codepatch::code("row stub",B+RowStub,codepatch::jump(codepatch::Jump::Rax12,B+RowStub,producer)),
+                     codepatch::code("row stub",stub,codepatch::jump(codepatch::Jump::Rax12,stub,producer)),
                      codepatch::code("row call",B+RowSite+1,codepatch::bytesOf(*rel))},why))return why;
     return {};
 }
@@ -735,10 +810,12 @@ RowHook rowHook(const discovery::Sampler& s){
         hookKeycaps=KeycapReport{};
         hookGlyphs=RowGlyphs{};
         renderRefusal="not applied";
+        hookKeyNative=KeycapNative{};hookRenderNative=RowRenderNative{};
+        if(hasGlyphNatives(s)){
         hookKeyNative.construct=[B](KeyEntry& entry,const std::array<uint32_t,4>& binding){
             reinterpret_cast<void(*)(void*,const void*)>(B+KeyEntryCtor)(entry.data(),binding.data());};
         hookKeyNative.update=[B](KeyEntry& entry,uint64_t icon){reinterpret_cast<void(*)(void*,uint64_t)>(B+KeyEntryUpdate)(entry.data(),icon);};
-        hookKeyNative.release=[B](uint64_t* pair){reinterpret_cast<void(*)(uint64_t*)>(B+KeyPairRelease)(pair);};
+        hookKeyNative.release=[B](uint64_t* pair){reinterpret_cast<void(*)(uint64_t*)>(B+KeyPairRelease)(pair);};}
         hookRenderer=reinterpret_cast<Renderer>(B+RowUpdate);
         hookRenderNative.text=[B](uint64_t e,const RowText& text){
             uint64_t handle=0;
@@ -746,10 +823,11 @@ RowHook rowHook(const discovery::Sampler& s){
             reinterpret_cast<void(*)(uint64_t,const uint64_t*)>(B+TextSet)(e,&handle);
             reinterpret_cast<void(*)(uint64_t*)>(B+StringRelease)(&handle);};
         hookRenderNative.nativeText=[B](uint64_t e,uint64_t str){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+TextSet)(e,str);};
+        if(hasGlyphNatives(s)){
         hookRenderNative.key=[&s,B](uint64_t manager,const std::array<uint32_t,4>& descriptor){
             const uint64_t entry=reinterpret_cast<uint64_t(*)(uint64_t,const uint32_t*,uint8_t)>(B+KeyLookup)(manager,descriptor.data(),0);
             return pointerLike(entry)?ptrAt(s,entry+0x18).value_or(0):0;};
-        hookRenderNative.image=[B](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+ImageSet)(e,texture);};
+        hookRenderNative.image=[B](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+ImageSet)(e,texture);};}
         const auto fadeWritable=[](uint64_t e){
             MEMORY_BASIC_INFORMATION m{};const uint64_t at=e+FadeAt;
             return pointerLike(e)&&!(at&3)&&VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)&&m.State==MEM_COMMIT&&
@@ -761,12 +839,21 @@ RowHook rowHook(const discovery::Sampler& s){
         hookRenderNative.restoreFade=[fadeWritable](uint64_t e,const Fade& fade){
             if(!fadeWritable(e))return false;
             std::memcpy(reinterpret_cast<void*>(e+FadeAt),fade.data(),sizeof fade);return true;};
+        if(xboxRows(s)){
+            hookNative.add=[](uint64_t A,int i,const Header& hd){xboxrows::add(reinterpret_cast<void*>(A),i,hd.data());};
+            hookNative.available=[](uint64_t A,int i,uint8_t v){xboxrows::available(reinterpret_cast<void*>(A),i,v);};
+            hookNative.executed=[](uint64_t A,int i,uint8_t v){xboxrows::executed(reinterpret_cast<void*>(A),i,v);};
+            hookNative.feedback=[](uint64_t A,int i,uint8_t v){xboxrows::feedback(reinterpret_cast<void*>(A),i,v);};
+            hookNative.progress=[](uint64_t A,int i,float v){xboxrows::progress(reinterpret_cast<void*>(A),i,v);};
+            hookNative.remove=[](uint64_t A,int i){xboxrows::remove(reinterpret_cast<void*>(A),i);};
+        }else{
         hookNative.add=[B](uint64_t A,int i,const Header& hd){reinterpret_cast<void(*)(void*,int,const void*)>(B+RowAdd)(reinterpret_cast<void*>(A),i,hd.data());};
         hookNative.available=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowAvail)(reinterpret_cast<void*>(A),i,v);};
         hookNative.executed=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowExec)(reinterpret_cast<void*>(A),i,v);};
         hookNative.feedback=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowFeedback)(reinterpret_cast<void*>(A),i,v);};
         hookNative.progress=[B](uint64_t A,int i,float v){reinterpret_cast<void(*)(void*,int,float)>(B+RowProgress)(reinterpret_cast<void*>(A),i,v);};
         hookNative.remove=[B](uint64_t A,int i){reinterpret_cast<void(*)(void*,int)>(B+RowRemove)(reinterpret_cast<void*>(A),i);};
+        }
         hookBoard.store(&board,std::memory_order_release);
         if(const auto why=patchHooks(s,B,reinterpret_cast<uint64_t>(&rowFunction),reinterpret_cast<uint64_t>(&renderFunction),hookPatches());!why.empty()){
             hookBoard.store(nullptr,std::memory_order_release);

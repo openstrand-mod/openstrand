@@ -59,6 +59,7 @@
 // found in the list by its id (re-checked first), and again every time the mod registers the id again.
 //
 // Pure: parse, the block, the Lab state machine on injected calls and a sampler. Windows only: native().
+#include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include "hudrow.h"
@@ -81,6 +82,8 @@ constexpr uint64_t ListCount=0x206a0,ListCapacity=0x206a4,ListArray=0x206a8;
 // The pinned bytes of the two thunks (movzx eax,[rsp+0x30]; mov [rsp+0x30],al; jmp 0x26e9ae0 / jmp 0x26ead80).
 constexpr uint8_t RegisterBytes[]={0x0f,0xb6,0x44,0x24,0x30,0x88,0x44,0x24,0x30,0xe9,0x22,0x2b,0x00,0x00};
 constexpr uint8_t UnregisterBytes[]={0xe9,0xdb,0x37,0x00,0x00};
+// The unregister export as a pin: the Xbox build's own bytes (it loads the player system into rcx, the id stays in edx).
+const codepins::Pin& unregisterPin();
 // The first bytes of the projection gate 0x26ec300 (bool f(const double point[3], float limit, float* max)): mov [rsp+8],rbx; push rdi;
 // sub rsp,0xb0; mov rdi,rcx; vmovaps [rsp+0xa0],xmm6; mov rcx,[rip+...] (the displacement is not pinned).
 constexpr uint8_t ProjectBytes[]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0xf9,0xc5,0xf8,0x29,0xb4,0x24,0xa0,0x00,0x00,0x00,0x48,0x8b,0x0d};
@@ -95,7 +98,7 @@ constexpr uint32_t SpecialId=0x265fb434,MaxSlot=0x4a,MaxLabel=0xe8,SkipLabel=0xb
 constexpr uint64_t BlockAngle=0x38;
 // The player-action object: porter entity E -> controller C = *(E+0x5460) -> player state P = *(C+0x54a0) -> A = *(P+0x828).
 constexpr uint64_t PorterController=0x5460,ControllerState=0x54a0,StateAction=0x828;
-constexpr uint64_t ActionVtable=0x3d82080;
+constexpr uint64_t ActionVtable=ActionVtableRva;   // the pinned build's; the build's own is actionVtable(base) (hudrow.h)
 constexpr uint64_t ActRecord=0xbc8,ActSlot=0xbd0,ActAction=0xbd4,ActSelectCount=0xbf0;
 // The selector's other inputs (research "R1"): S = the player-action object.
 constexpr uint64_t ActController=0x28,ActPorterEntity=0x30,ActContextHolder=0x50,ActPad=0x60,ActCooldown=0xc24;

@@ -6,9 +6,12 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <limits>
 #include <vector>
 #include "../common/test_support.h"
+#include "xboxpins_test.h"
+#include "fakexbox.h"
 using namespace mod::promptlab;
 namespace {
 constexpr uint64_t Image=0x140000000ULL,System=0x30000000ULL,ArrayAt=0x31000000ULL,Porter=0x32000000ULL,Controller=0x33000000ULL,State=0x34000000ULL,Action=0x35000000ULL;
@@ -159,6 +162,19 @@ int main(){
      const Block c=makeBlock({0,0,0},90);std::memcpy(&f,c.data()+0x38,4);CHECK(bitsOf(f)==bitsOf(1.5707964f));
      CHECK(b.size()==0x40);}
     // ---- the pins ----
+    {CHECK(mod::xboxpins::problems({unregisterPin()}).empty());
+     auto img=std::make_unique<mod::fakexbox::Image>();img->put(unregisterPin());
+     CHECK(mod::codepins::differs(img->sampler,unregisterPin()).empty());
+     img->mem[img->build(unregisterPin().rva)]=0xe9;   // the pinned build's first byte is not this build's
+     CHECK(!mod::codepins::differs(img->sampler,unregisterPin()).empty());}
+    // The Xbox build's player-action object has its own vtable (0x4484c98): taken there, refused with the pinned build's place.
+    {auto img=std::make_unique<mod::fakexbox::Image>();const uint64_t at=img->at_;const auto& b=img->sampler.base;
+     auto W=[&](uint64_t a,uint64_t v){for(unsigned i=0;i<8;++i)img->mem[a-at+i]=uint8_t(v>>(8*i));};
+     constexpr uint64_t porter=0x6000000,ctl=0x6100000,st=0x6200000,act=0x6300000;
+     W(at+porter+PorterController,at+ctl);W(at+ctl,b+mod::game::DSPlayerController::Vtable);W(at+ctl+ControllerState,at+st);
+     W(at+st,b+mod::game::DSPlayerState::Vtable);W(at+st+StateAction,at+act);
+     std::string why;W(at+act,at+0x4484c98);CHECK(actionObject(img->sampler,b,at+porter,why)==at+act);
+     W(at+act,b+ActionVtable);CHECK(!actionObject(img->sampler,b,at+porter,why)&&!why.empty());}
     {Rig r;CHECK(check(r.s,Image).empty());
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe8);CHECK(check(r.s,Image).find("register")!=std::string::npos);
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe9);CHECK(check(r.s,Image).empty());
@@ -571,6 +587,55 @@ int main(){
         c=parse("prompt row glyph 1 off S1","S1");CHECK(c&&c->row==RowMode::Glyph&&c->rowIndex==1&&c->glyphOff);
         c=parse("prompt row glyph 0 on S1","S1");CHECK(c&&c->rowIndex==0&&!c->glyphOff);
         for(const char* bad:{"prompt row glyph S1","prompt row glyph 2 off S1","prompt row glyph -1 on S1","prompt row glyph 0 yes S1","prompt row glyph 1 off extra S1","prompt row glyph 0 on S2"})CHECK(!parse(bad,"S1"));
+    }
+    {   // The Xbox build: the producer call, the padding in the stub's place, the row code checked inside the producer, the renderer's own bytes.
+        using Img=mod::fakexbox::Image;
+        std::vector<uint8_t> a(0x400,0);auto A=a.data();
+        auto put=[](Img& img,const std::vector<mod::codepins::OnlyPin>& ps){for(const auto& o:ps)for(size_t i=0;i<o.bytes.size();++i)img.mem[o.at.rva+i]=o.bytes[i]<0?0xcc:uint8_t(o.bytes[i]);};
+        auto make=[&](Img& img,bool withSite=true){
+            if(withSite){img.bytes(img.build(RowSite-7),{0x48,0x8b,0x8e,0x20,0x04,0x00,0x00,0xe8,-1,-1,-1,-1});img.rip(RowSite,1,5,RowProducer);}
+            img.bytes(img.build(RowProducer),std::vector<int16_t>(RowProducerBytes,RowProducerBytes+8));put(img,xboxRowPins());};
+        {auto img=std::make_unique<Img>();make(*img);CHECK(checkRowSite(img->sampler,img->sampler.base).empty());
+         // the padding in use, and every place of the row code changed in any one byte
+         img->mem[XboxRowStub.rva+5]=0x90;CHECK(checkRowSite(img->sampler,img->sampler.base).find("padding")!=std::string::npos);img->mem[XboxRowStub.rva+5]=0xcc;
+         for(const auto& o:xboxRowPins())for(size_t i=0;i<o.bytes.size();++i){
+             if(o.bytes[i]<0){continue;}
+             auto keep=img->mem[o.at.rva+i];img->mem[o.at.rva+i]^=0x21;
+             CHECK(checkRowSite(img->sampler,img->sampler.base).find("row code")!=std::string::npos);img->mem[o.at.rva+i]=keep;}
+         // the call is the original one (the mov before it), and targets the producer
+         img->mem[img->build(RowSite-7)+2]^=1;CHECK(!checkRowSite(img->sampler,img->sampler.base).empty());img->mem[img->build(RowSite-7)+2]^=1;
+         img->rip(RowSite,1,5,RowProducer+0x30);CHECK(!checkRowSite(img->sampler,img->sampler.base).empty());}
+        // The renderer: its own bytes, the five lookup functions left out, the glyph work off
+        {auto img=std::make_unique<Img>();mod::codepins::Table t;
+         for(const auto& rp:RenderPins){
+             mod::codepins::Pin pin{"renderer target",rp.rva,std::vector<int16_t>(rp.bytes.begin(),rp.bytes.end())};
+             if(!rp.xbox.empty()||rp.noXbox)pin.builds.push_back({"xbox",rp.xbox});
+             if(rp.noXbox){CHECK(rp.rva==KeyLookup||rp.rva==ImageSet||rp.rva==KeyEntryCtor||rp.rva==KeyEntryUpdate||rp.rva==KeyPairRelease);continue;}
+             t.push_back(pin);}
+         CHECK(t.size()==5&&mod::xboxpins::problems(t).empty());
+         img->put(t);img->pointer(RowUpdateSlot,RowUpdate);
+         CHECK(checkRowRenderer(img->sampler,img->sampler.base).empty()&&!hasGlyphNatives(img->sampler));
+         img->mem[img->build(RowUpdate)+3]^=1;CHECK(!checkRowRenderer(img->sampler,img->sampler.base).empty());}
+        {World w;auto s=w.sampler();CHECK(hasGlyphNatives(s));}   // the pinned build has them
+        // The rows' own memory writes: what the game's helpers do (a no-op out of range; the producer's source mode refuses an add).
+        {uint8_t head[0x24]={};uint32_t tok=0x4f535201u,act=5,label=9;std::memcpy(head,&tok,4);std::memcpy(head+4,&act,4);std::memcpy(head+8,&label,4);
+         for(unsigned d=0;d<2;++d){head[0xc+12*d]=SourceNone;int32_t f=-1;std::memcpy(head+0x10+12*d,&f,4);}
+         uint8_t* r=A+RowsAt+RowStride*2;
+         xboxrows::add(A,2,head);CHECK(std::memcmp(r,head,0x24)==0&&r[RowActive]==1);
+         r[RowActive]=0;r[0x2d]=7;xboxrows::add(A,2,head);CHECK(r[RowActive]==0&&r[0x2d]==7);   // the same row: nothing changed, nothing dirty
+         head[RowDesc2+4]=3;xboxrows::add(A,2,head);CHECK(r[RowActive]==1&&r[0x2d]==0&&r[RowDesc2+4]==3);   // a changed descriptor: copied
+         head[1]=0x77;uint32_t mode=1;std::memcpy(A+ActSpecialMode,&mode,4);xboxrows::add(A,2,head);CHECK(r[1]!=0x77);mode=0;std::memcpy(A+ActSpecialMode,&mode,4);   // the special source mode
+         xboxrows::add(A,8,head);xboxrows::add(A,-1,head);CHECK(true);
+         xboxrows::available(A,2,1);xboxrows::executed(A,2,1);xboxrows::feedback(A,2,3);CHECK(r[RowAvailable]==1&&r[RowExecuted]==1&&r[RowFeedbackAt]==3);
+         float f;xboxrows::progress(A,2,0.5f);std::memcpy(&f,r+RowProgressAt,4);CHECK(f==0.5f);
+         xboxrows::progress(A,2,7.f);std::memcpy(&f,r+RowProgressAt,4);CHECK(f==1.f);
+         xboxrows::progress(A,2,-1.f);std::memcpy(&f,r+RowProgressAt,4);CHECK(f==0.f);
+         xboxrows::progress(A,2,std::numeric_limits<float>::quiet_NaN());std::memcpy(&f,r+RowProgressAt,4);CHECK(f==0.f);
+         xboxrows::progress(A,9,1.f);xboxrows::available(A,9,1);   // out of range: nothing
+         xboxrows::remove(A,2);
+         bool zero=true;for(unsigned k=0;k<RowStride;++k)if(k<RowDesc1||k>=RowDesc1+24)if(k!=RowDesc1+0&&r[k]!=0)zero=false;CHECK(zero);
+         for(unsigned d=0;d<2;++d){int32_t none,z;std::memcpy(&none,r+RowDesc1+12*d+4,4);std::memcpy(&z,r+RowDesc1+12*d+8,4);CHECK(r[RowDesc1+12*d]==SourceNone&&none==-1&&z==0);}
+         xboxrows::remove(A,8);xboxrows::remove(A,-1);CHECK(true);}
     }
     {   // Every called target and the exact renderer vtable slot must match before installation.
         World w;auto s=w.sampler();

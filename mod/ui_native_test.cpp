@@ -3,7 +3,9 @@
 #define TEST_LABEL "ui_native"
 #include "ui_native.h"
 #include "../common/test_support.h"
+#include "xboxpins_test.h"
 #include <cstring>
+#include <memory>
 using namespace mod::uinative;
 namespace {
 constexpr uint64_t Image=0x140000000ULL;
@@ -59,9 +61,65 @@ void looks(){
     CHECK(textResourceWithStyle(s,Image,H,"infolog")==InfoRes);
     CHECK(textResourceWithStyle(s,Image,H,"none")==0);
 }
+// The Xbox app's build (docs/design/xbox.md): the pins that name its own bytes, the ones it has no function for, the HUD layer
+// slots that take the place of the draw-root helpers, and the stand-in layer they run on.
+void xboxBuildPins(){
+    mod::codepins::Table named;std::vector<const Pin*> absent;
+    for(const auto& p:playerPins()){
+        if(p.builds.empty())continue;
+        if(p.builds[0].bytes.empty())absent.push_back(&p);else named.push_back(p);}
+    CHECK(named.size()==13);
+    CHECK(mod::xboxpins::problems(named).empty());
+    // Code that build has no function for (inlined): not checked there, not found on a build that lacks it by accident.
+    CHECK(absent.size()==5);
+    bool root=false,empty=false,fact=false;
+    for(const auto* p:absent){root=root||p->rva==AddRootRva||p->rva==RemoveRootRva;empty=empty||p->rva==EmptyStringRva;fact=fact||p->rva==FactContextRva||p->rva==SetFactRva;}
+    CHECK(root&&empty&&fact);
+    for(const auto* p:absent){
+        auto img=std::make_unique<mod::fakexbox::Image>();
+        CHECK(checkPinList(img->sampler,img->sampler.base,{*p}).empty());      // left out there
+        World w;auto s=w.sampler();
+        CHECK(!checkPinList(s,Image,{*p}).empty());                              // checked on the pinned build
+        CHECK(!mod::codepins::compare(img->sampler,*p).empty());                 // and refused by the pin's own rule
+    }
+    // A pin with Xbox bytes: the pinned bytes standing in the Xbox image are refused by the list's check too.
+    {
+        auto img=std::make_unique<mod::fakexbox::Image>();img->put(named);
+        CHECK(checkPinList(img->sampler,img->sampler.base,named).empty());
+        auto bad=named.front();bad.builds.clear();img->put(bad);
+        const auto why=checkPinList(img->sampler,img->sampler.base,named);
+        CHECK(!why.empty()&&why.find(bad.name)!=std::string::npos);
+    }
+}
+void xboxLayerSlots(){
+    CHECK(xboxPins().size()==2);
+    {World w;auto s=w.sampler();CHECK(!xboxBuild(s)&&checkXboxPins(s).empty());}   // the pinned build: nothing to check
+    auto img=std::make_unique<mod::fakexbox::Image>();
+    CHECK(xboxBuild(img->sampler));
+    CHECK(!checkXboxPins(img->sampler).empty());                                    // the slots are not there
+    for(const auto& p:xboxPins())for(size_t i=0;i<p.bytes.size();++i)img->mem[p.at.rva+i]=uint8_t(p.bytes[i]);
+    CHECK(checkXboxPins(img->sampler).empty());
+    const auto& second=xboxPins()[1];img->mem[second.at.rva+3]^=0xff;
+    const auto why=checkXboxPins(img->sampler);CHECK(why.find(second.name)!=std::string::npos);
+    // The places are the build's own offsets, not mapped pinned RVAs.
+    CHECK(img->sampler.base.only(XboxLayerAdd)==img->sampler.base.address()+0x325df70);
+    CHECK(img->sampler.base.only(XboxDecideSlot)==img->sampler.base.address()+0x4af9018);
+    {World w;auto s=w.sampler();CHECK(s.base.only(XboxLayerAdd)!=s.base.address()+0x325df70);}
+}
+void standInLayer(){
+    // The HUD layer's add and remove read the canvas at +0x30 and the layer's resource at +0x28, whose +0xb0 is the layer index.
+    XboxLayer l(0x36000000ULL,1);
+    uint64_t resource=0,canvas=0;int32_t index=-1;
+    std::memcpy(&resource,reinterpret_cast<const uint8_t*>(&l)+XboxLayerResource,8);std::memcpy(&canvas,reinterpret_cast<const uint8_t*>(&l)+XboxLayerCanvas,8);
+    CHECK(canvas==0x36000000ULL);
+    CHECK(resource!=0&&resource!=canvas);
+    std::memcpy(&index,reinterpret_cast<const void*>(resource+XboxLayerIndex),4);
+    CHECK(index==1);
+    XboxLayer other(0x37000000ULL,0);std::memcpy(&index,other.resourceBody+XboxLayerIndex,4);CHECK(index==0);
+}
 }
 int main(){
-    pinCheck();listed();boxed();looks();
+    pinCheck();listed();boxed();looks();xboxBuildPins();xboxLayerSlots();standInLayer();
     if(failures){std::fprintf(stderr,"ui_native oracle: %u failures\n",failures);return 1;}
     std::puts("ui_native oracle: PASS");return 0;
 }

@@ -10,7 +10,10 @@ std::string checkCode(mod::ImageBase base,const Read& read){
         std::array<uint8_t,12> got{};
         if(!read(base+c.rva,got.data(),c.size))return std::string("unreadable: ")+c.what;
 #ifndef MUTANT_GROUPFOOTPATHS_CODE
-        if(!std::equal(got.begin(),got.begin()+long(c.size),c.bytes.begin()))return std::string("not this build's code: ")+c.what;
+        for(size_t i=0;i<c.size;++i){
+            // The mapped (Xbox) build has its own bytes for the place: base+rva is the map's place of it.
+            const int16_t want=base.map()?c.xbox[i]:int16_t(c.bytes[i]);
+            if(want>=0&&got[i]!=uint8_t(want))return std::string("not this build's code: ")+c.what;}
 #endif
     }
     return "";

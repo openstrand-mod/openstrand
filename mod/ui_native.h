@@ -8,6 +8,7 @@
 //     DataSource tree, the menu calls, the player's input lock.
 // Each was proven live with the native-UI lab (uiprobe.h), which builds its lab verbs on this file and is not part of the
 // player build. Pure but for calls(), hudTapOn/labTapOn/shutdown (Windows): the readers run on a Sampler.
+#include "codepins.h"
 #include "gamelayout.h"
 #include "discovery.h"
 #include <array>
@@ -53,11 +54,42 @@ constexpr uint64_t LayerResCtorRva=0x3636780,LrChildren=0x68;constexpr size_t La
 constexpr uint64_t TrRefs=0x18,TrSnap=0x28,TrPosition=0x40,TrSize=0x50,TrColor=0x80,TrTypeface=0xc0,TrStyle=0xc8,TrFontSize=0xd0,TrMode=0xe8,TrAlign=0xf8;
 constexpr size_t MaxHudNodes=5000,DefaultHudNodes=1500,MaxHudDepth=32,MaxHudElements=64;
 
-// The first bytes of every function the player build calls here (-1: any byte, a rip displacement).
-struct Pin {uint64_t rva;std::vector<int16_t> bytes;const char* name;};
+// The first bytes of every function the player build calls here (-1: any byte, a rip displacement), and where the Xbox app's
+// build (docs/design/xbox.md) compiled it to other bytes, its own ({"xbox",{...}}). A pin with {"xbox",{}} is code that build
+// does not have as a function (inlined into its callers): checkPinList leaves it out there and the code that needs it
+// there does the same work another way (xboxBuild below).
+using Pin=codepins::Pin;
 const std::vector<Pin>& playerPins();
-// "" or the first pin of `list` whose bytes differ (or cannot be read).
+// "" or the first pin of `list` whose bytes differ (or cannot be read) in the running build; a pin that build has no code for
+// by design is not checked there.
 std::string checkPinList(const discovery::Sampler&,mod::ImageBase base,const std::vector<Pin>& list);
+// The Xbox app's build (codepins::buildName). What its game code does differently, found by reading both builds:
+//  - the HUD's draw-root add and remove are virtual functions 10 and 11 of HUDLayer there (the pinned build's are tail calls into
+//    helpers 0x36fc1b0 and 0x3700820 taking the canvas and the layer index): the same functions run on a stand-in layer object
+//    that holds only the two fields they read, +0x28 (the layer's resource, its index at +0xb0) and +0x30 (the canvas);
+//  - the dialogue box: the OnDecide method slot and the empty-string helper (a plain string of no characters is the same).
+// Places only that build has (image.h BuildOnly: offsets in its own image), with the bytes they must have.
+constexpr image::BuildOnly XboxLayerAdd={"xbox",0x325df70};
+constexpr image::BuildOnly XboxLayerRemove={"xbox",0x325dff0};
+constexpr image::BuildOnly XboxDecideSlot={"xbox",0x4af9018};
+constexpr uint64_t XboxLayerResource=0x28,XboxLayerCanvas=0x30,XboxLayerIndex=0xb0;
+// The stand-in layer object those functions run on: its fields at the offsets above, nothing else.
+struct XboxLayer {
+    alignas(16) uint8_t head[XboxLayerResource]{};uint64_t resource=0,canvas=0;
+    alignas(16) uint8_t resourceBody[XboxLayerIndex+8]{};
+    XboxLayer(uint64_t H,int layer);
+    XboxLayer(const XboxLayer&)=delete;XboxLayer& operator=(const XboxLayer&)=delete;
+};
+const std::vector<codepins::OnlyPin>& xboxPins();
+// "" when the running build's HUD layer slots (above) are the expected code; "" also on any other build.
+std::string checkXboxPins(const discovery::Sampler&);
+bool xboxBuild(const discovery::Sampler&);
+// The HUD draw roots: H's list of `layer` gets `el` / loses it, on either build (Windows).
+void addRoot(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
+void removeRoot(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
+// A string of no characters in the game's string type at `text` (the pinned build's empty-string helper; on the Xbox build the
+// game's own make-from-UTF-16 of an empty string, which hands out the same shared empty string) (Windows).
+void emptyText(const discovery::Sampler&,void* text);
 
 // ---- Readers ----
 // Player 0's controller (the input lock's owner): *(*(P+0x70)+0x330)-0x20; why says what stopped it.

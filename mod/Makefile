@@ -1211,7 +1211,7 @@ GROUPPINGS_SRC = grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nam
 HUDMARKERS_SRC = hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp
 build/grouppings-test: grouppings_test.cpp grouppings.cpp grouppings.h hudmarkers.cpp hudmarkers.h likes.cpp likes.h nametag.cpp nametag.h mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) -pthread grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp -o $@
-build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
+build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h xboxpins_test.h fakexbox.h codepins.h image.h buildmap_xbox.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
 	$(CXX) $(FLAGS) -pthread hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
 MAPICONS_SRC = mapicons_test.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp
 MAPICONS_MUTANTS = MAPICONS_MANY MAPICONS_NAME MAPICONS_NO_REACH MAPICONS_OFF MAPICONS_PLACE MAPICONS_SELF MAPICONS_SPLIT MAPICONS_STUCK MAPICONS_WAIT
@@ -1477,11 +1477,12 @@ BODYLOD_MUTANTS = BODYLOD_FLAP BODYLOD_MARGIN BODYLOD_FORGET BODYLOD_UNKNOWN BOD
 build/bodylod-test: $(BODYLOD_SRC) bodylod.h | build
 	$(CXX) $(FLAGS) $(BODYLOD_SRC) -o $@
 # Footpaths walked together in group play (groupfootpaths.h): the road manager's ask-again byte, the server's read.
-build/groupfootpaths-test: groupfootpaths_test.cpp groupfootpaths.cpp groupfootpaths.h ../world/json.h | build
-	$(CXX) $(FLAGS) -pthread groupfootpaths_test.cpp groupfootpaths.cpp -o $@
+FOOTPATHS_SRC = groupfootpaths_test.cpp groupfootpaths.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+build/groupfootpaths-test: $(FOOTPATHS_SRC) groupfootpaths.h fakexbox.h discovery.h ../world/json.h | build
+	$(CXX) $(FLAGS) -pthread $(FOOTPATHS_SRC) -o $@
 footpaths-test: build/groupfootpaths-test
 	./build/groupfootpaths-test
-	python3 -B mutants.py --sources "groupfootpaths_test.cpp groupfootpaths.cpp" --prefix build/mutant-footpaths- GROUPFOOTPATHS_CODE GROUPFOOTPATHS_STATE GROUPFOOTPATHS_BUSY GROUPFOOTPATHS_FULL GROUPFOOTPATHS_COOLDOWN && echo KILLED 5 footpath mutants
+	python3 -B mutants.py --sources "$(FOOTPATHS_SRC)" --prefix build/mutant-footpaths- GROUPFOOTPATHS_CODE GROUPFOOTPATHS_STATE GROUPFOOTPATHS_BUSY GROUPFOOTPATHS_FULL GROUPFOOTPATHS_COOLDOWN && echo KILLED 5 footpath mutants
 .PHONY: footpaths-test
 bodylod-test: build/bodylod-test
 	./build/bodylod-test
@@ -1848,7 +1849,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 game-thread-test-5: build/hudmarkers-test build/carryplayer-test build/groupevents-test build/freebuild-test
 	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMIES_RIDES && echo KILLED 3 MULE move mutants
 	./build/hudmarkers-test
-	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK HUDMARKERS_AIM_HOOK && echo KILLED 2 HUD markers mutants
+	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK HUDMARKERS_AIM_HOOK HUDMARKERS_STUB_PINNED HUDMARKERS_NO_REACH HUDMARKERS_CAMERA_CHAIN && echo KILLED 5 HUD markers mutants
 	./build/carryplayer-test
 	python3 -B mutants.py --sources "$(CARRYPLAYER_SRC)" --prefix build/mutant-carryplayer- $(CARRYPLAYER_MUTANTS) && echo KILLED 17 carry mutants
 	./build/groupevents-test
@@ -3032,10 +3033,10 @@ PROMPTLAB_MUTANTS += PROMPTLAB_TEXT_UTF16 PROMPTLAB_KEY_DOMAIN PROMPTLAB_RENDER_
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_TAG PROMPTLAB_KEY_REPORT_ONCE PROMPTLAB_ROWS_CAPACITY PROMPTLAB_ROWS_ORDER PROMPTLAB_ROWS_DISTINCT PROMPTLAB_ROWS_OFF PROMPTLAB_ROWS_TEXT
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_RELEASE PROMPTLAB_KEY_EPOCH PROMPTLAB_KEY_RESOURCE_BOUND PROMPTLAB_KEY_PENDING
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_MATCH PROMPTLAB_KEY_REFERENCE PROMPTLAB_KEY_ONCE PROMPTLAB_KEY_EXTRA
-PROMPTLAB_MUTANTS += PROMPTLAB_KEY_DUPLICATE PROMPTLAB_KEY_ALLOC
-PROMPTLAB_MUTANTS += PROMPTLAB_KEY_REPORT_READY
+PROMPTLAB_MUTANTS += PROMPTLAB_KEY_DUPLICATE PROMPTLAB_KEY_ALLOC HANDPROMPT_GLYPH_NATIVES HANDPROMPT_XBOX_ROWS_STEAM
+PROMPTLAB_MUTANTS += PROMPTLAB_KEY_REPORT_READY HANDPROMPT_ACTION_VTABLE
 PROMPTLAB_MUTANTS += PROMPTLAB_GLYPH_DEFAULT PROMPTLAB_GLYPH_OWN PROMPTLAB_GLYPH_IDENTITY PROMPTLAB_GLYPH_CHANGED PROMPTLAB_GLYPH_FINITE PROMPTLAB_GLYPH_SHARED PROMPTLAB_GLYPH_HIDE PROMPTLAB_GLYPH_SECOND PROMPTLAB_GLYPH_RESTORE PROMPTLAB_ROW_REMIND
-build/promptlab-test: $(PROMPTLAB_SRC) promptlab.h hudrow.h discovery.h | build
+build/promptlab-test: $(PROMPTLAB_SRC) promptlab.h hudrow.h discovery.h fakexbox.h xboxpins_test.h | build
 	$(CXX) $(FLAGS) $(PROMPTLAB_SRC) -o $@
 .PHONY: promptlab-test
 promptlab-test: build/promptlab-test
@@ -3046,8 +3047,8 @@ test: promptlab-test
 # The native-UI lab verb (uiprobe.h; lab only): the parser, the text conversion, the pins, the operation-guide resource image,
 # the readers, the timer's life against a fake TimerHUD, the tracker set's element check, the bit diff and the scan.
 UIPROBE_SRC = uiprobe_test.cpp uiprobe.cpp ui_native.cpp discovery.cpp ../core/core.cpp
-UIPROBE_MUTANTS = UIPROBE_GATE UIPROBE_PINS UIPROBE_TEXT UIPROBE_REFCOUNT UIPROBE_TEXTLEN UIPROBE_LISTED UIPROBE_WORLD UIPROBE_TRACKER_VTABLE UIPROBE_DS_CHECK UIPROBE_NODES UIPROBE_DIFF UIPROBE_SCAN_ALIGN UIPROBE_CANVAS UIPROBE_STOCK UIPROBE_HUDCYCLE UIPROBE_HUDREMOVE UIPROBE_BRIDGE_RESTORE UIPROBE_DIALOG_RESTORE UIPROBE_LOCK_END UIPROBE_FADE UIPROBE_FIELDDIFF UIPROBE_FADERATE UIPROBE_CLONE_REMOVE UIPROBE_CONTROL UIPROBE_TIMER_HOLD
-build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h ui_native.h discovery.h localplayer.h gamelayout.h | build
+UIPROBE_MUTANTS = UIPROBE_GATE UIPROBE_PINS UIPROBE_TEXT UIPROBE_REFCOUNT UIPROBE_TEXTLEN UIPROBE_LISTED UIPROBE_WORLD UIPROBE_TRACKER_VTABLE UIPROBE_DS_CHECK UIPROBE_NODES UIPROBE_DIFF UIPROBE_SCAN_ALIGN UIPROBE_CANVAS UIPROBE_STOCK UIPROBE_HUDCYCLE UIPROBE_HUDREMOVE UIPROBE_BRIDGE_RESTORE UIPROBE_DIALOG_RESTORE UIPROBE_LOCK_END UIPROBE_FADE UIPROBE_FIELDDIFF UIPROBE_FADERATE UIPROBE_CLONE_REMOVE UIPROBE_CONTROL UIPROBE_TIMER_HOLD UINATIVE_ABSENT_CHECKED
+build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h ui_native.h discovery.h localplayer.h gamelayout.h fakexbox.h xboxpins_test.h | build
 	$(CXX) $(FLAGS) $(UIPROBE_SRC) -o $@
 .PHONY: uiprobe-test
 uiprobe-test: build/uiprobe-test
@@ -3058,8 +3059,8 @@ test: uiprobe-test
 # The game's UI calls the player build uses (ui_native.h): its pins, the HUD readers (draw roots, the text in our own layer, a
 # text resource by its style) on fake memory.
 UI_NATIVE_SRC = ui_native_test.cpp ui_native.cpp discovery.cpp ../core/core.cpp
-UI_NATIVE_MUTANTS = UINATIVE_PIN_BYTES UINATIVE_STYLE_ANY UINATIVE_TEXT_ROOT UINATIVE_LISTED
-build/ui-native-test: $(UI_NATIVE_SRC) ui_native.h discovery.h localplayer.h gamelayout.h ../common/test_support.h | build
+UI_NATIVE_MUTANTS = UINATIVE_PIN_BYTES UINATIVE_STYLE_ANY UINATIVE_TEXT_ROOT UINATIVE_LISTED UINATIVE_ABSENT_CHECKED UINATIVE_LAYER_SWAP UINATIVE_BUILD_ANY UINATIVE_XBOX_PINS_ANY
+build/ui-native-test: $(UI_NATIVE_SRC) ui_native.h discovery.h localplayer.h gamelayout.h ../common/test_support.h xboxpins_test.h fakexbox.h codepins.h | build
 	$(CXX) $(FLAGS) $(UI_NATIVE_SRC) -o $@
 .PHONY: ui-native-test
 ui-native-test: build/ui-native-test
@@ -3128,8 +3129,8 @@ HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp name
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT_BOUND HANDPROMPT_INPUT_TYPE
-HANDPROMPT_MUTANTS += CODEPATCH_NO_ROLLBACK HANDPROMPT_QWERTY
-build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h codepatch.h codepatch_fake.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
+HANDPROMPT_MUTANTS += CODEPATCH_NO_ROLLBACK HANDPROMPT_QWERTY HANDPROMPT_ACTION_VTABLE
+build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h fakexbox.h codepatch.h codepatch_fake.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(HANDPROMPT_SRC) -o $@
 .PHONY: handprompt-test handover-test
 handprompt-test: build/handprompt-test

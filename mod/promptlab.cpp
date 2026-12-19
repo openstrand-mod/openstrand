@@ -225,11 +225,17 @@ std::string checkProject(const discovery::Sampler& s,mod::ImageBase base){
 #endif
     return {};}
 
+const codepins::Pin& unregisterPin(){
+    static const codepins::Pin pin{"unregister export",UnregisterRva,{0xe9,0xdb,0x37,0x00,0x00},
+        {{"xbox",{0x8b,0xd1,0x48,0x8b,0x0d,-1,-1,-1,-1,0xe9,-1,-1,-1,-1}}}};
+    return pin;}
+
 std::string check(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_PINS
     if(auto why=codepins::differs(s,"register export",RegisterRva,RegisterBytes,sizeof RegisterBytes);!why.empty())
         return why.find("not readable")!=std::string::npos?"the register export is not readable":"the register export's bytes differ from build 13300582";
-    if(auto why=codepins::differs(s,"unregister export",UnregisterRva,UnregisterBytes,sizeof UnregisterBytes);!why.empty())
+    // Xbox: the export loads the player system into rcx itself (the id stays in edx) and jumps to the body.
+    if(auto why=codepins::differs(s,unregisterPin());!why.empty())
         return why.find("not readable")!=std::string::npos?"the unregister export is not readable":"the unregister export's bytes differ from build 13300582";
 #endif
     uint64_t G=0;if(!s.read(base+game::DSPlayerSystem::Slot,&G,8)||!pointerLike(G))return "the player system is not there yet";
@@ -244,7 +250,7 @@ std::optional<uint64_t> actionObject(const discovery::Sampler& s,mod::ImageBase 
     if(!s.read(C+ControllerState,&P,8)||!pointerLike(P)){why="the player state is not readable";return std::nullopt;}
     if(!s.read(P,&vt,8)||vt!=base+game::DSPlayerState::Vtable){why="the player state's vtable is not DSPlayerState's";return std::nullopt;}
     if(!s.read(P+StateAction,&A,8)||!pointerLike(A)){why="the player-action object is not readable";return std::nullopt;}
-    if(!s.read(A,&vt,8)||vt!=base+ActionVtable){why="the player-action object's vtable is not 0x3d82080";return std::nullopt;}
+    if(!s.read(A,&vt,8)||vt!=actionVtable(base)){why="the player-action object's vtable is not the build's";return std::nullopt;}
     return A;}
 
 std::vector<std::string> dumpLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter,const std::vector<uint32_t>& mine){
