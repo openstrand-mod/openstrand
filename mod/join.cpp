@@ -84,7 +84,7 @@ std::string vehiclePlaceWhy(const discovery::Sampler& s){
     if(auto why=codepins::check(s,vehiclePlaceCode());!why.empty())return why;
 #ifndef MUTANT_MOVE_PLACE_NO_REACH
     // the thunk's jump (at +8) lands in the entity teleport, in this build's own place for it
-    return codepins::reaches(s,"vehicle place thunk jump",0x2361c08,1,5,0x235a010);
+    return codepins::reaches(s,"vehicle place thunk jump",PlaceThunkJump,1,5,EntityTeleport);
 #else
     return {};
 #endif

@@ -4,7 +4,8 @@ bt_layout.h), so the raw literals left in the .cpp files and the copies of a lay
 Two counts, each against layout_audit_baseline.json:
   files   per mod/*.cpp (not the *_test.cpp): [addresses, offsets]. An address is a hex literal in the image's range
           (0x1000000 <= value < 0x10000000: a global, vtable or function RVA) that is not a code pin's (`0xRVA,{bytes}`:
-          the pin tables keep their own literals); an offset is a hex literal right after `+` or `-` (address
+          the pin tables keep their own literals) nor another build's own place (image.h `{"xbox",0xRVA}`, BuildOnly:
+          tools/buildmap.py reads the written-out literal, which is no address of the pinned build); an offset is a hex literal right after `+` or `-` (address
           arithmetic, `p+0x88`). Comments and strings do not count. A file not in the baseline starts at 0.
   values  per address the layout headers define: how many times it is written as a literal anywhere else in mod/
           (sources and headers, not tests, not codepins.h). One definition, used by name, is the goal.
@@ -26,6 +27,8 @@ LAYOUT = ('gamelayout.h', 'bt_layout.h')
 IMAGE_LO, IMAGE_HI = 0x1000000, 0x10000000
 _HEX = re.compile(r'(?<![\w.])0[xX][0-9a-fA-F]+(?:[uU]?[lL]{0,2}|[lL]{1,2}[uU]?)\b')
 _PIN = re.compile(r'\s*,\s*\{')
+_BUILD_BEFORE = re.compile(r'\{\s*"(?:xbox|epic)"\s*,\s*$')   # image.h BuildOnly{"xbox",0x...}, looked up in the text with its strings
+_BUILD_AFTER = re.compile(r'\s*\}')
 _OFFSET_BEFORE = re.compile(r'[+-]\s*$')
 
 
@@ -65,7 +68,8 @@ def literals(text):
     out = []
     for m in _HEX.finditer(code):
         value = int(re.sub(r'[uUlL]+$', '', m.group(0)), 16)
-        address = IMAGE_LO <= value < IMAGE_HI and not _PIN.match(code, m.end())
+        only = bool(_BUILD_AFTER.match(code, m.end()) and _BUILD_BEFORE.search(text[max(0, m.start() - 40):m.start()]))
+        address = IMAGE_LO <= value < IMAGE_HI and not only and not _PIN.match(code, m.end())
         offset = not address and value < IMAGE_LO and bool(_OFFSET_BEFORE.search(code[max(0, m.start() - 4):m.start()]))
         out.append((value, address, offset))
     return out

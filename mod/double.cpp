@@ -1181,14 +1181,14 @@ bool partToggleOk(discovery::Sampler& s){for(auto& p:partToggle())if(!codepins::
 using ToggleFn=std::function<void(uint64_t,bool,uint64_t,uint64_t,uint64_t)>;
 ToggleFn partToggleCall(discovery::Sampler& s){
     if(!xboxBuild(s)){
-        auto toggle=reinterpret_cast<void(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t)>(s.base+0x22b8fe0);
+        auto toggle=reinterpret_cast<void(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t)>(s.base+PartToggle);
         return [toggle](uint64_t part,bool on,uint64_t entity,uint64_t model,uint64_t art){toggle(part,on,entity,model,art);};
     }
-    auto child=reinterpret_cast<bool(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t,bool)>(s.base+0x22b8f10);
-    auto parentsShown=reinterpret_cast<bool(*)(uint64_t)>(s.base+0x22b94d0);
+    auto child=reinterpret_cast<bool(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t,bool)>(s.base+PartToggleChild);
+    auto parentsShown=reinterpret_cast<bool(*)(uint64_t)>(s.base+PartParentsShown);
     return [child,parentsShown](uint64_t part,bool on,uint64_t entity,uint64_t model,uint64_t art){
-        auto* flags=reinterpret_cast<uint8_t*>(part+0x2c);const uint64_t parent=*reinterpret_cast<const uint64_t*>(part+0x18);
-        const bool parentOn=parent&&(*reinterpret_cast<const uint8_t*>(parent+0x2c)&1);
+        auto* flags=reinterpret_cast<uint8_t*>(part+PartShown);const uint64_t parent=*reinterpret_cast<const uint64_t*>(part+PartParent);
+        const bool parentOn=parent&&(*reinterpret_cast<const uint8_t*>(parent+PartShown)&1);
         if(partToggleReplay(*flags,on,parent!=0,parentOn,[&]{return parentsShown(parent);}))child(part,on,entity,model,art,false);};
 }
 }

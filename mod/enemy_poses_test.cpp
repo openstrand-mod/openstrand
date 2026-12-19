@@ -1,8 +1,10 @@
 // Moving a MULE (enemy_poses.h): the rotation helpers, whether a MULE rides (enemies.h) and the actor checks of the
 // native move on fake memory.
 #include "enemy_poses.h"
+#include "fakexbox.h"
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <vector>
 #include "../common/test_support.h"
 using namespace mod::enemyposes;
@@ -28,6 +30,15 @@ static void units(){
       CHECK(movable(s,base,good));CHECK(!movable(s,base,other));CHECK(!movable(s,base,dead));CHECK(!movable(s,base,0));CHECK(!movable(s,base,good+1));
       CHECK(!movable(s,base,heap+0x100000));
       q(patched,base+0x2000);put(patched+0x20,&one,1);CHECK(!movable(s,base,patched)); }                 // a vtable without the teleport
+    // The teleport's code on the Xbox app's build: the override's own call reaches the entity teleport there (the base is inlined).
+    { namespace fx=mod::fakexbox;
+      auto with=[](uint64_t callee){auto img=std::make_unique<fx::Image>();
+          img->bytes(img->build(TeleportFunction),{0x40,0x53,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05});
+          img->bytes(img->build(BaseTeleport),{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x48,0x8b,0xd9,0xff,0x50,0x10,0x83});
+          img->pointer(mod::game::DSMuleGameActor::Vtable+TeleportSlot,TeleportFunction);
+          img->rip(MuleTeleportCall,1,5,callee);img->rip(BaseTeleportCall,1,5,EntityTeleport);
+          return checkTeleport(img->sampler);};
+      CHECK(with(EntityTeleport).empty());CHECK(with(BaseTeleport).find("does not call")!=std::string::npos); }
 }
 int main(){
     units();

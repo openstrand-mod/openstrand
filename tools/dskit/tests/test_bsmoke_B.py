@@ -224,24 +224,32 @@ def travel_world(target=7002, move=True, land_off=0.0, cooldown=True, tell=True,
         if tell:
             st['info'].append('Host Sam is travelling to you')
 
+    def show(d):
+        """A dialogue opens with the focus on its first row; the mod's UI state line says which row has it."""
+        st['dialog'], st['focus'] = d, 0
+        w.log(0, 'UI state: common dialogue focus=lst_item_common_dialogue#0' if d else 'UI state: gameplay')
+
     def pad(w, slot, args):
         lines = args[1:]
         text = ' '.join(lines)
         if 'key P ' in text:
-            st['dialog'] = {'up': True, 'body': 'Server Smoke Online now: 2', 'rows': list(rows)}
+            show({'up': True, 'body': 'Server Smoke Online now: 2', 'rows': list(rows)})
             return
+        if 'key RIGHT' in text and st['dialog']:
+            st['focus'] = (st['focus'] + text.count('key RIGHT')) % len(st['dialog']['rows'])
+            w.log(0, f"UI state: common dialogue focus=lst_item_common_dialogue#{st['focus']}")
         if 'tap ESC' in text:
-            st['dialog'] = None
+            show(None)
             return
         if 'key ENTER' in text and st['dialog']:
-            row = st['dialog']['rows'][text.count('key RIGHT')]
+            row = st['dialog']['rows'][st['focus']]
             if row == 'Go to player':
-                st['dialog'] = {'up': True, 'body': 'Travel to Visiting Sam?', 'rows': ['Next player', 'Go', 'Close']}
+                show({'up': True, 'body': 'Travel to Visiting Sam?', 'rows': ['Next player', 'Go', 'Close']})
             elif row == 'Go':
-                st['dialog'] = None
+                show(None)
                 travel_request()
             else:
-                st['dialog'] = None
+                show(None)
     w.on_ds(r'^pad ', pad, slot=0)
     return w
 

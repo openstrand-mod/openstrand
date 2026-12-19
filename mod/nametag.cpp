@@ -231,7 +231,6 @@ Api nativeApi(discovery::Sampler& s){
             {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa,0x48,0x8b,0x09,0x48,0x3b,0x0a,0x74,0x1c}}}},
         {"tag string release",0x191cad0,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}}};
     static codepins::Once checked;checked.require(s,entries,"tag functions");
-    constexpr uint64_t EmptyText=0x4f6cf10;   // the game's shared empty string (the constructor's first load)
     using AppendFn=int32_t(*)(void*,void*);using StrFn=void(*)(void*,const char16_t*);using AssignFn=void(*)(void*,const void*);using ReleaseFn=void(*)(void*);
     auto append=reinterpret_cast<AppendFn>(s.base+entries[0].rva);
     auto make=reinterpret_cast<StrFn>(s.base+entries[1].rva);auto assign=reinterpret_cast<AssignFn>(s.base+entries[2].rva);

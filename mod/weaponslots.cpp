@@ -64,13 +64,13 @@ std::string xboxDestroyWhy(const discovery::Sampler& s){
 #endif
 }
 void destroySlotXbox(uint64_t slot,const XboxDestroy& d){
-    d.records(slot+0x510);
-    d.release(d.read(slot+0x470));
-    d.assets(slot+0x3b0);
+    d.records(slot+SlotRecords);
+    d.release(d.read(slot+SlotBuffer));
+    d.assets(slot+SlotAssets);
 #ifndef MUTANT_WEAPONSLOTS_DESTROY_AMMO
-    d.ammo(slot+0x320);d.ammo(slot+0x308);
+    d.ammo(slot+SlotAmmo);d.ammo(slot+SlotAmmoFirst);
 #endif
-    d.cues(slot+0x2e8);
+    d.cues(slot+SlotCues);
     d.release(d.read(slot+8));
 }
 void destroyChunkXbox(uint64_t chunk,const XboxDestroy& d){for(uint32_t i=0;i<ChunkSlots;++i)destroySlotXbox(chunk+uint64_t(i)*Stride,d);}

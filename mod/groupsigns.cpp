@@ -272,9 +272,9 @@ public:
         reinterpret_cast<void(*)(void*,const char*)>(base_+StringFromC)(rec+0x50,sign.id.c_str());
         {Text creator(base_,sign.creator);uint8_t user[8]{};
          void* id=reinterpret_cast<void*(*)(void*,void*,void*)>(base_+UserFind)(reinterpret_cast<void*>(users),user,&creator.slot);
-         reinterpret_cast<void(*)(void*,void*)>(base_+UserAssign)(rec+0x48,id);reinterpret_cast<void(*)(void*)>(base_+UserDone)(user);}
+         reinterpret_cast<void(*)(void*,void*)>(base_+UserAssign)(rec+RecordUser,id);reinterpret_cast<void(*)(void*)>(base_+UserDone)(user);}
         std::memcpy(rec+0x4c,&sign.area,4);
-        const bool self=xbox_?userIsSelf(rec+0x48):reinterpret_cast<bool(*)(void*)>(base_+UserIsSelf)(rec+0x48);
+        const bool self=xbox_?userIsSelf(rec+RecordUser):reinterpret_cast<bool(*)(void*)>(base_+UserIsSelf)(rec+RecordUser);
         const uint32_t net=self?0:1;std::memcpy(rec+0x74,&net,4);
         rec[0x80]=kind[0];const uint16_t none=0xffff;std::memcpy(rec+0x82,&none,2);rec[0x84]=0x40;
         std::memcpy(rec+8,sign.at.position.data(),24);std::memcpy(rec+0x20,sign.at.rotation.data(),36);

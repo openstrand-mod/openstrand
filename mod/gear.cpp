@@ -606,7 +606,7 @@ const codepins::Table& backpackCalls(){
 }
 bool backpackSignatures(const discovery::Sampler& s){return codepins::check(s,backpackCalls()).empty();}
 void setLink(uint64_t* slot,uint64_t backpack,const std::function<void(uint64_t*)>& unlink,const std::function<void(uint64_t*)>& link){
-    const uint64_t want=backpack?backpack+0x20:0;
+    const uint64_t want=backpack?backpack+BackpackWeakTarget:0;
 #ifndef MUTANT_GEAR_BACKPACK_LINK_SAME
     if(*slot==want)return;
 #endif
@@ -668,7 +668,7 @@ void BackpackRestore::restore(){
     if(!real)return;
 #endif
     uint64_t ref=0;
-    if(q(s_,porter_+PorterBackpack,ref)&&((ref>=0x20&&owns(ref-0x20))||(!ref&&!recent_.empty()))){
+    if(q(s_,porter_+PorterBackpack,ref)&&((ref>=BackpackWeakTarget&&owns(ref-BackpackWeakTarget))||(!ref&&!recent_.empty()))){
 #ifndef MUTANT_GEAR_BACKPACK_SET
         api_.set(porter_,real);note(0);
 #endif

@@ -90,19 +90,19 @@ bool healthy(){std::lock_guard<std::recursive_mutex> guard(lock);return !bad;}
 void shutdown(){std::lock_guard<std::recursive_mutex> guard(lock);demo.restore(memory);movie.restore(memory);request={};vote={};}
 bool open(const discovery::Sampler& s,const Scene& scene){
     if(!thread){thread=GetCurrentThreadId();base=s.base;}
-    if(!allowed(s,scene)||!s.region(s.base+0x3112570,16)||!demoSkipWhy(s).empty())return false;
+    if(!allowed(s,scene)||!s.region(s.base+DemoSkip,16)||!demoSkipWhy(s).empty())return false;
     auto u=ptr(s.base+game::UIHub::Slot),d=object(u,game::UIHub::Vtable)?ptr(u+0x298):0;if(!object(d,DemoClass))return false;
     auto state=mod::cutscene::read(s);uint8_t mode=0;
     // Use the authored fade mode when the reachable skip policy provides it, as native 0x35705b0 does.
     for(auto& p:state.policies)if(p.fade){mode=*p.fade==1?1:*p.fade==2?2:0;break;}
-    reinterpret_cast<void(*)(uint64_t,uint8_t)>(s.base+0x3112570)(d,mode);return true;
+    reinterpret_cast<void(*)(uint64_t,uint8_t)>(s.base+DemoSkip)(d,mode);return true;
 }
 bool skip(const discovery::Sampler& s,const Scene& scene){
-    if(!allowed(s,scene)||!s.region(s.base+0x327b090,9)||!skipWhy(s).empty())return false;
+    if(!allowed(s,scene)||!s.region(s.base+HubSkip,9)||!skipWhy(s).empty())return false;
     auto state=ui::read(s,s.base,false);if(!state.menuKnown||!state.page||(state.pageId!=2&&state.pageId!=5))return false;
     if(state.pageId==5){auto fast=readFast(s);if(!fast.bits||!(*fast.bits&1))return false;}
     auto u=ptr(s.base+game::UIHub::Slot);if(!object(u,game::UIHub::Vtable)||!object(ptr(u+0x2b0),SkipClass))return false;
-    reinterpret_cast<void(*)()>(s.base+0x327b090)();return true;
+    reinterpret_cast<void(*)()>(s.base+HubSkip)();return true;
 }
 #else
 bool sync(const discovery::Sampler&,const State&,bool,Request,const std::function<void()>&){return false;}

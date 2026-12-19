@@ -56,7 +56,7 @@ Levels nativeLevels(discovery::Sampler&);
 // (manager, object) on the pinned build. The Xbox app's build has no such function: its one caller (the terminal's
 // delivery, 0x2cf98e0) has it inlined (the manager's object list, its lock +0x56a5b8, the object's id +0x30 appended
 // to the array +0x56a2a8 through the array's grow 0x1941a80), so there the mod takes the same steps (docs/design/xbox.md).
-constexpr uint64_t QueueFn=0x2c69170,QueueCaller=0x2cf9c52,QueueGrow=0x1941a80,QueueLock=0x56a5b8,QueueArray=0x56a2a8;
+constexpr uint64_t QueueFn=0x2c69170,QueueCaller=0x2cf9c52,QueueGrow=0x1941a80,QueueLock=0x56a5b8,QueueArray=0x56a2a8,PointId=0x30;
 struct QueueOps {
     std::function<bool(uint64_t,void*,size_t)> read;
     std::function<bool(uint64_t,const void*,size_t)> write;

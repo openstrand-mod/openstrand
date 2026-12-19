@@ -67,7 +67,7 @@ const codepins::Table& rowCode();
 // U = *(image+HudGlobal), A = *(U+HudActionSource): eight rows from A+0x20, stride 0x40; A+0x220 is the source mode (non-zero: special).
 constexpr uint64_t HudGlobal=game::UIHub::Slot,HudActionSource=game::UIHub::ActionSource,RowsAt=0x20,RowStride=0x40,ActSpecialMode=0x220;constexpr int RowCount=8;
 // Offsets inside a row: the 0x24-byte header (token, action, label, two 0xc descriptors {source u8, function u32 at +4, style u32 at +8}) then the state.
-constexpr uint64_t RowToken=0x00,RowAction=0x04,RowLabelAt=0x08,RowDesc1=0x0c,RowDesc2=0x18,RowProgressAt=0x24,RowActive=0x28,RowAvailable=0x29,RowExecuted=0x2a,RowFeedbackAt=0x2b;
+constexpr uint64_t RowToken=0x00,RowAction=0x04,RowLabelAt=0x08,RowDesc1=0x0c,RowDesc2=0x18,RowProgressAt=0x24,RowActive=0x28,RowAvailable=0x29,RowExecuted=0x2a,RowFeedbackAt=0x2b,RowShownAt=0x2c,RowTextsAt=0x30;
 // The pad operator P: the producer draws only while *(*(P+0x1158)+0x5369)!=0, and reads the input source from *(*(P+0x1158)+0x3d10)+5 (a null device gives 7).
 constexpr uint64_t PadInput=0x1158,InputDevice=0x3d10,PlayByte=0x5369,InputSourceAt=5;
 // The source byte is EDSInputDeviceType: 0 None, 1 Keyboard_QWERTY, 2 Keyboard_AZERTY, 3..7 gamepads (live 2026-12-03:
@@ -134,6 +134,7 @@ using Fade=std::array<float,2>;
 // so it is absent there by design and the mod does the same work itself (xboxkeys).
 struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;std::vector<int16_t> xbox={};bool noXbox=false;};
 constexpr uint64_t KeyEntryCtor=0x3288ed0,KeyEntryUpdate=0x3297040,KeyPairRelease=0x3289c40;
+constexpr uint64_t IconReferences=0x20,TextureUuid=0x10;   // an input icon's two texture references; a texture resource's UUID
 constexpr uint64_t KeyHelpVtable=0x3e9d108,KeyCodeVtable=0x3e9c410,InputIconVtable=0x3e9c2c8;
 extern const std::array<RowPin,10> RenderPins;
 std::string checkRowRenderer(const discovery::Sampler&,mod::ImageBase base);

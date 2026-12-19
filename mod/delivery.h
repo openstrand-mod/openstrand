@@ -43,7 +43,7 @@ constexpr uint64_t DestinationGetters[3]={0x336b250,0x3366180,0x336d2e0};
 // The completed list's own reset (LeaveDone): the game's free of its data (+0x81528) and the list zeroed (+0x81520, 16 bytes).
 // The Xbox app's build has no such function (its leave 0x34030d0 does those steps inline): leaveDoneSteps() is them, with the
 // allocator's free (null-safe in both builds). LeaveCall: the pinned leave's call of LeaveDone, the place of the inlined steps.
-constexpr uint64_t Free=0x19d5870,CompletedHead=0x81520,CompletedData=0x81528,LeaveCall=0x3403101;
+constexpr uint64_t Free=game::Engine::Free,CompletedHead=0x81520,CompletedData=0x81528,LeaveCall=0x3403101;
 struct LeaveOps {
     std::function<bool(uint64_t,void*,size_t)> read;
     std::function<bool(uint64_t,const void*,size_t)> write;

@@ -252,6 +252,9 @@ private:
 BootsApi nativeBootsApi(discovery::Sampler&);
 // Reads only: the entity the streaming control dresses as the double, 269c560(*global): the reference at +30 minus 0x20
 // (global = image + 7be79b0). 0 when unreadable or empty. The 0x40 report compares it with the double the mod found.
+// An art part (game_offsets.md): its shown flags (bit 0) and its parent part; the game's toggle, the toggle of a child (the
+// Xbox app's build inlines the first into its callers) and the walk up the parents.
+constexpr uint64_t PartShown=0x2c,PartParent=0x18,PartToggle=0x22b8fe0,PartToggleChild=0x22b8f10,PartParentsShown=0x22b94d0;
 constexpr uint64_t StreamingDoubleGlobal=0x7be79b0,StreamingDoubleRef=0x30;
 uint64_t readStreamingDouble(const discovery::Sampler&,uint64_t global);
 // Plan, one call of setArtParts(body, wanted), then dressedLike. True when the body ends dressed like the double.

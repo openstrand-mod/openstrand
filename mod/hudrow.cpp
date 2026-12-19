@@ -292,7 +292,7 @@ void remove(void* A,int i){
     uint8_t* r=row(A,i);
     std::memset(r,0,8);std::memset(r+8,0,4);
     for(unsigned d=0;d<2;++d){uint8_t* e=r+RowDesc1+12*d;e[0]=7;const int32_t none=-1,zero=0;std::memcpy(e+4,&none,4);std::memcpy(e+8,&zero,4);}
-    std::memset(r+RowProgressAt,0,8);std::memset(r+0x2c,0,2);std::memset(r+0x30,0,16);   // +0x24 progress..+0x2b, +0x2c, +0x30, +0x38
+    std::memset(r+RowProgressAt,0,8);std::memset(r+RowShownAt,0,2);std::memset(r+RowTextsAt,0,16);   // +0x24 progress..+0x2b, +0x2c, +0x30, +0x38
 }
 }
 std::string checkRowSite(const discovery::Sampler& s,mod::ImageBase base){
@@ -362,9 +362,9 @@ namespace xboxkeys {
 void update(const Calls& c,KeyEntry& entry,uint64_t icon){
     if(!icon)return;
     for(size_t i=0;i<2;++i){
-        const uint64_t reference=icon+0x20+8*i,object=**reinterpret_cast<const uint64_t* const*>(reference);
+        const uint64_t reference=icon+IconReferences+8*i,object=**reinterpret_cast<const uint64_t* const*>(reference);
 #ifndef MUTANT_XBOXKEYS_EMPTY_REFERENCE
-        if(!object||(!*reinterpret_cast<const uint64_t*>(object+0x10)&&!*reinterpret_cast<const uint64_t*>(object+0x18)))continue;
+        if(!object||(!*reinterpret_cast<const uint64_t*>(object+TextureUuid)&&!*reinterpret_cast<const uint64_t*>(object+TextureUuid+8)))continue;
 #else
         (void)object;
 #endif

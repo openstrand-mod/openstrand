@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 namespace mod::nametag {
+constexpr uint64_t EmptyText=0x4f6cf10;   // the game's shared empty string (a tag constructor's first load)
 struct Api {
     std::function<uint64_t(const std::u16string& name,const std::array<double,3>& at)> create;   // a registered record, or 0
     std::function<void(uint64_t record,const std::array<double,3>& at)> move;

@@ -151,8 +151,8 @@ Step Keeper::step(const std::vector<Zip>& all,const Check& c){
     return s;
 }
 const std::vector<std::array<uint64_t,2>>& linkCalls(const std::string& build){
-    static const std::vector<std::array<uint64_t,2>> pinnedCalls={{0x2ce55fa,0x191c790},{0x2ce560b,0x1b54bd0},{0x2ce5615,0x191c810},{0x2ce58c6,0x191c810},{0x2ce58ec,0x1b3e9d0}};
-    static const std::vector<std::array<uint64_t,2>> xboxCalls={{0x2ce560b,0x1b54bd0},{0x2ce5615,0x191c810},{0x2ce58c6,0x191c810},{0x2ce58ec,0x191c790}};
+    static const std::vector<std::array<uint64_t,2>> pinnedCalls={{LinkTakeCall,WeakTake},{LinkAppendCall,ListAppend},{LinkDropCall,WeakDrop},{UnlinkDropCall,WeakDrop},{UnlinkMoveCall,ListMove}};
+    static const std::vector<std::array<uint64_t,2>> xboxCalls={{LinkAppendCall,ListAppend},{LinkDropCall,WeakDrop},{UnlinkDropCall,WeakDrop},{UnlinkMoveCall,WeakTake}};
 #ifndef MUTANT_ZIPLINES_XBOX_PINNED_CALLS
     if(build=="xbox")return xboxCalls;
 #endif
@@ -173,10 +173,10 @@ Api nativeApi(const discovery::Sampler& s){
     uint64_t slots[3]{};
     if(!s.read(s.base+ObjectClass,slots,sizeof slots)||slots[2]!=s.base+0x2ce5520)throw std::runtime_error("zipline class differs");
     struct Weak { uint64_t target,prev,next; };
-    auto take=reinterpret_cast<void(*)(Weak*)>(s.base+0x191c790);
-    auto drop=reinterpret_cast<void(*)(Weak*)>(s.base+0x191c810);
-    auto append=reinterpret_cast<void(*)(void*,Weak*)>(s.base+0x1b54bd0);
-    auto move=reinterpret_cast<void(*)(Weak*,Weak*,int32_t)>(s.base+0x1b3e9d0);
+    auto take=reinterpret_cast<void(*)(Weak*)>(s.base+WeakTake);
+    auto drop=reinterpret_cast<void(*)(Weak*)>(s.base+WeakDrop);
+    auto append=reinterpret_cast<void(*)(void*,Weak*)>(s.base+ListAppend);
+    auto move=reinterpret_cast<void(*)(Weak*,Weak*,int32_t)>(s.base+ListMove);
     const mod::ImageBase base=s.base;
     // Both ends are ziplines (their two class pointers), and the list is the shape the game keeps.
     auto zipline=[base](uint64_t record){

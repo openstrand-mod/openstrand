@@ -1,6 +1,9 @@
 // The ground under a point (groundz.h) with a fake cast.
 #include "groundz.h"
+#include "fakexbox.h"
+#include "gamelayout.h"
 #include <cstdio>
+#include <memory>
 #include "../common/test_support.h"
 using namespace mod::groundz;
 namespace {
@@ -38,5 +41,16 @@ int main(){
     {uint32_t seen=0;RayCast rc=[&](const Vec3& f,const Vec3&,uint32_t l)->std::optional<std::vector<Hit>>{seen=l;return std::vector<Hit>{{{f[0],f[1],150},1,0}};};
      auto g=groundAt(placesOf(rc,MuleLayer),1,2,152.0);CHECK(g.found&&g.z==150&&seen==MuleLayer);
      CHECK(!placesOf(nullptr,MuleLayer));}
+    // The native cast's code on the Xbox app's build: its own bytes pass, the pinned build's query there is refused.
+    {namespace fx=mod::fakexbox;
+     const std::vector<int16_t> head={0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec};
+     auto with=[&](int16_t frame,bool& layers){auto img=std::make_unique<fx::Image>();
+         auto query=head;query.push_back(frame);img->bytes(img->build(QueryFn),query);
+         img->bytes(img->build(mod::game::Engine::Free),{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc9,0x48,0x85,0xc9});
+         img->bytes(img->build(FilterInfo),{0x8b,0x41,0x58,0x89});
+         img->pointer(FilterVtable,FilterDtor);img->rip(ProjectionCall,1,5,QueryFn);
+         return checkNative(img->sampler,layers);};
+     bool layers=false;CHECK(with(0xd0,layers).empty()&&layers);
+     CHECK(with(0xb0,layers).find("physics query")!=std::string::npos);}
     if(failures)return 1;std::puts("groundz tests passed");return 0;
 }

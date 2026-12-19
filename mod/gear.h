@@ -135,7 +135,7 @@ struct Api {
 // porter+648 (a reference to entity+20). Its prepare-for-removal later unregisters two names on Player 0, by hash.
 // Keep the real worn backpack in those slots only while our copies exist and briefly after queued removal. A world
 // change forgets the old copies. All native calls and this maintenance run on the game thread.
-constexpr uint64_t PorterBackpack=0x648;
+constexpr uint64_t PorterBackpack=0x648,BackpackWeakTarget=0x20;
 constexpr uint32_t BackpackNames[2]={0x0e183ae5,0x04b03cdc};
 constexpr uint64_t BackpackChildren[2]={0x370,0x390};
 // The native calls the backpack restore makes, checked by their bytes (codepins.h): the porter's weak link (unlink, link),

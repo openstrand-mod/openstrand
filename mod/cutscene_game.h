@@ -79,6 +79,9 @@ private:
 // The native bridge owns two instance vtables, never executable patches. All methods except shutdown are game-thread
 // only. The callback returns allow-local-skip after refreshing the planner; false converts this request to a vote.
 namespace native {
+// The game's two skips (game_offsets.md, "Cutscenes"): a demo's (demo, mode), and the story hub's, whose calls reach the hub
+// getter and, in the Xbox app's build by a jump, the function that marks the skip.
+constexpr uint64_t DemoSkip=0x3112570,HubSkip=0x327b090,HubSkipGetterCall=0x327b094,HubSkipJump=0x327b0a4;
 // The game's skip call (the pause menu's skip function: the UI hub's skip object gets its +0x20 bit 2 set, then the hub's
 // pending fields are cleared): "" when this build's function is the one the mod calls, else why not. On the Xbox app's
 // build it is DSUISkipMenuFunction::OnSkip, a call to the hub getter and a jump to a function of its own that marks the object it is

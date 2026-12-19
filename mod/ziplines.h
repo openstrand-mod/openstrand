@@ -33,6 +33,9 @@ constexpr uint64_t ConfigPointer=0x90,Reach=0x4ac;   // the zipline's config, it
 constexpr uint8_t FirstType=21,LastType=23; // Stage, Player and Net zipline (EDSConstructionPointType)
 constexpr unsigned MaxLinks=128;            // a list longer than this is not read (no zipline has so many in reach)
 constexpr float MinReach=1,MaxReach=5000;   // a reach outside this is not believed (the zipline is left out of the check)
+// The game's pieces of link (0x2ce5520) and unlink (0x2ce57f0), and the calls in them (linkCalls).
+constexpr uint64_t WeakTake=0x191c790,WeakDrop=0x191c810,ListAppend=0x1b54bd0,ListMove=0x1b3e9d0;
+constexpr uint64_t LinkTakeCall=0x2ce55fa,LinkAppendCall=0x2ce560b,LinkDropCall=0x2ce5615,UnlinkDropCall=0x2ce58c6,UnlinkMoveCall=0x2ce58ec;
 constexpr uint64_t StepMs=5000;             // one check every 5 s
 constexpr unsigned Looks=2;                 // a pair is repaired once it was found at this many checks running
 constexpr unsigned RepairsPerStep=8,TriesPerPair=3;

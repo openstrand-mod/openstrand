@@ -84,7 +84,7 @@ std::vector<Paver> readPavers(const discovery::Sampler& s,mod::ImageBase base){
     for(auto object:all){
         uint8_t type=0;Paver p;
         if(!object||!s.read(object+0x34,&type,1)||type!=0x24)continue;
-        if(!s.read(object+0x30,&p.id,4)||!s.read(object+0x84,&p.level,4)||!s.read(object+0x210,p.own.data(),sizeof p.own)||!s.read(object+0x248,p.net.data(),sizeof p.net))continue;
+        if(!s.read(object+PointId,&p.id,4)||!s.read(object+0x84,&p.level,4)||!s.read(object+0x210,p.own.data(),sizeof p.own)||!s.read(object+0x248,p.net.data(),sizeof p.net))continue;
         if(!sane(p.own)||!sane(p.net)||p.level>16)continue;
         p.address=object;out.push_back(p);
     }
@@ -100,7 +100,7 @@ int32_t queueSteps(const QueueOps& o,uint64_t manager,uint64_t object){
 #endif
     int32_t id=-1,n=0;
     o.lock(manager+QueueLock,true);
-    if(o.read(object+0x30,&id,4)&&o.read(manager+QueueArray,&n,4)&&n>=0){
+    if(o.read(object+PointId,&id,4)&&o.read(manager+QueueArray,&n,4)&&n>=0){
         // The array's storage for n+1 ids, the id at [n], then the count (the game counts it even without storage).
         const uint64_t data=o.grow(manager+QueueArray,n+1);
         if(data)o.write(data+uint64_t(n)*4,&id,4);

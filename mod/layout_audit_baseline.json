@@ -1,8 +1,8 @@
 {
  "about": "layout_audit.py: counts that may only go down",
  "totals": {
-  "addresses": 435,
-  "offsets": 1044,
+  "addresses": 320,
+  "offsets": 1000,
   "copies": 0
  },
  "files": {
@@ -51,7 +51,7 @@
    27
   ],
   "carts.cpp": [
-   1,
+   0,
    2
   ],
   "casemarkers.cpp": [
@@ -79,7 +79,7 @@
    2
   ],
   "cutscene_native.cpp": [
-   7,
+   5,
    5
   ],
   "debugmenu.cpp": [
@@ -91,15 +91,11 @@
    8
   ],
   "double.cpp": [
-   52,
+   44,
    62
   ],
-  "enemies.cpp": [
-   7,
-   1
-  ],
   "enemy_poses.cpp": [
-   6,
+   0,
    1
   ],
   "enemyanim.cpp": [
@@ -111,23 +107,23 @@
    2
   ],
   "gear.cpp": [
-   4,
-   5
+   0,
+   4
   ],
   "godmode.cpp": [
    1,
    3
   ],
   "groundz.cpp": [
-   4,
+   0,
    3
   ],
   "groupsigns.cpp": [
    19,
-   21
+   19
   ],
   "groupsupply.cpp": [
-   7,
+   6,
    3
   ],
   "groupwear.cpp": [
@@ -151,8 +147,8 @@
    9
   ],
   "hudrow.cpp": [
-   1,
-   30
+   0,
+   29
   ],
   "humanload.cpp": [
    4,
@@ -171,7 +167,7 @@
    5
   ],
   "mapicons.cpp": [
-   13,
+   0,
    6
   ],
   "marker.cpp": [
@@ -183,7 +179,7 @@
    13
   ],
   "mod_runtime_events.cpp": [
-   8,
+   6,
    9
   ],
   "mod_runtime_interface.cpp": [
@@ -191,11 +187,11 @@
    3
   ],
   "mod_runtime_lab.cpp": [
-   22,
+   16,
    29
   ],
   "mod_runtime_network.cpp": [
-   7,
+   6,
    28
   ],
   "mod_runtime_presence.cpp": [
@@ -204,14 +200,14 @@
   ],
   "mod_runtime_registry.cpp": [
    24,
-   98
+   69
   ],
   "mod_runtime_replay.cpp": [
-   10,
+   5,
    4
   ],
   "mod_runtime_social.cpp": [
-   3,
+   1,
    7
   ],
   "mod_runtime_spawn.cpp": [
@@ -227,7 +223,7 @@
    1
   ],
   "mod_runtime_worldlab.cpp": [
-   4,
+   0,
    2
   ],
   "modstatus.cpp": [
@@ -248,7 +244,7 @@
   ],
   "nametag.cpp": [
    0,
-   2
+   1
   ],
   "notice.cpp": [
    0,
@@ -271,7 +267,7 @@
    9
   ],
   "orders.cpp": [
-   17,
+   12,
    27
   ],
   "own_strand.cpp": [
@@ -280,10 +276,10 @@
   ],
   "parked.cpp": [
    6,
-   6
+   5
   ],
   "passenger.cpp": [
-   9,
+   0,
    6
   ],
   "patrolpath.cpp": [
@@ -299,11 +295,11 @@
    6
   ],
   "repguard.cpp": [
-   6,
+   4,
    2
   ],
   "replayhooks.cpp": [
-   8,
+   0,
    4
   ],
   "reptrace.cpp": [
@@ -315,12 +311,12 @@
    11
   ],
   "ride.cpp": [
-   2,
-   6
+   0,
+   4
   ],
   "roads.cpp": [
-   11,
-   37
+   9,
+   36
   ],
   "roadshare.cpp": [
    0,
@@ -372,7 +368,7 @@
   ],
   "structure_social.cpp": [
    14,
-   14
+   13
   ],
   "structures.cpp": [
    0,
@@ -388,14 +384,14 @@
   ],
   "travel.cpp": [
    0,
-   3
+   2
   ],
   "ui.cpp": [
    0,
    3
   ],
   "uiprobe.cpp": [
-   2,
+   0,
    32
   ],
   "unit.cpp": [
@@ -407,7 +403,7 @@
    32
   ],
   "vehicleload.cpp": [
-   6,
+   4,
    0
   ],
   "voidout.cpp": [
@@ -415,14 +411,6 @@
    0
   ],
   "weaponslots.cpp": [
-   1,
-   0
-  ],
-  "weather.cpp": [
-   1,
-   0
-  ],
-  "whaleclamp.cpp": [
    1,
    0
   ],
@@ -436,14 +424,10 @@
   ],
   "worldlab.cpp": [
    0,
-   16
-  ],
-  "worldpost.cpp": [
-   0,
-   1
+   14
   ],
   "ziplines.cpp": [
-   15,
+   1,
    3
   ]
  },

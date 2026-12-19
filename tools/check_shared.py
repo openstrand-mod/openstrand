@@ -68,6 +68,7 @@ TEST_KINDS = {
                       'mod/mstate_test.cpp': 1, 'mod/groupwear_test.cpp': 1, 'mod/labreads_test.cpp': 1,   # fakes of game logic
                       'mod/roads_test.cpp': 1, 'mod/muleat_test.cpp': 1,   # page-backed: unwritten bytes in a page read as zero
                       'mod/vehiclebody_test.cpp': 1, 'mod/weaponslots_test.cpp': 1, 'mod/spawners_test.cpp': 1,
+                      'mod/areachange_test.cpp': 1,   # the request's calls counted, on that test's World
                       'launcher/core_test.cpp': 1,   # a fake HTTP transport, not a memory
                   }),
     # Python tests: the harness lives in tools/servertest.py, tools/testports.py and mod/fakeworld.py.

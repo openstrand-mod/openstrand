@@ -29,6 +29,12 @@ class AuditTest(unittest.TestCase):
                 'static const Table pins={{"lookup",0x23c60b0,{0x48,0x8b}},{0x22fa980,{0x40}}};\n')
         self.assertEqual([x for x in audit.literals(text) if x[1] or x[2]], [])
 
+    def test_a_place_of_another_build_does_not_count(self):
+        own = 'constexpr image::BuildOnly A{"xbox",0x45fce30},B={ "xbox" , 0x54a4dc8 };static const OnlyPin p{"step",{"epic",0x3a68a70},{0xe8}};\n'
+        self.assertEqual([x for x in audit.literals(own) if x[1]], [])
+        for raw in ('f("xbox",0x45fce30);', 'Pair p{"sort",0x45fce30};', 'g({"xbox",0x45fce30,1});', '{"xbox",base+0x45fce30}'):
+            self.assertEqual(sum(1 for _, a, _ in audit.literals(raw) if a), 1, raw)
+
     def test_copies_of_a_layout_global(self):
         with self.tree({'gamelayout.h': LAYOUT, 'a.h': 'constexpr uint64_t Mine=0x7bbb8c0;\n', 'b.cpp': 'f(base+0x7bbb8c0);\n',
                         'b_test.cpp': 'f(0x7bbb8c0);\n', 'codepins.h': '{"x",0x7bbb8c0,{1}}\n'}) as d:

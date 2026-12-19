@@ -34,11 +34,11 @@ namespace mod::devact {
 constexpr uint64_t FlowMgrSlot=0x7c0d6c0,PlayerSystemSlot=game::DSPlayerSystem::Slot,CpMgrSlot=game::DSConstructionPointManager::Slot;
 constexpr uint64_t EntityFlags=game::Entity::Flags,Asleep=0x100,PlayerLife=game::DSPlayerEntity::LifeComponent;
 // The worn boots in the life component ("status"): the item +0x368, the life +0x33C, the maximum +0x334, the spare +0x330.
-constexpr uint64_t BootsItem=0x368,BootsLife=0x33c,BootsMax=0x334,BootsSpare=0x330;
+constexpr uint64_t BootsComponent=0x320,BootsItem=0x368,BootsLife=0x33c,BootsMax=0x334,BootsSpare=0x330;
 // The functions: the flow manager's Faint request (flow, WorldTransform* at, WorldTransform* wake), the player system's wake point
 // (system, WorldTransform* out, u8 1) -> found, the script command GameOver (u8 type, u8 reason, mission, u8, u8), the boots'
 // body SetShoesLifeByRate (status, float rate, 0).
-constexpr uint64_t FaintReq=0x341f3d0,FaintSpot=0x269b150,GameOverCmd=0x33c9a60,GameOverReq=0x341f840,ShoesExport=0x26e7460,ShoesByRate=0x2741860;
+constexpr uint64_t FaintReq=0x341f3d0,ShoesRateCall=0x27418eb,ShoesSetter=0x2741720,FaintSpot=0x269b150,GameOverCmd=0x33c9a60,GameOverReq=0x341f840,ShoesExport=0x26e7460,ShoesByRate=0x2741860;
 // Sam's own faint state calls the wake point and the request: where (RVAs), to prove the globals and callees.
 constexpr uint64_t FaintStatePlayer=0x28566b9,FaintStateSpot=0x28566c8,FaintStateFlow=0x285672d,FaintStateReq=0x285673b;
 // A construction point (the manager's live list: i32 count, pointers): id +0x30, type +0x34, transform +0x468 (position, then 3x3

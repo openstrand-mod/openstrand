@@ -30,11 +30,7 @@ const codepins::Table& getterPins(){
 }
 std::string checkGetter(const discovery::Sampler& s,uint64_t getter){
     for(const auto& p:getterPins())if(p.rva==getter){
-#ifndef MUTANT_VEHICLE_GETTER_SHAPE
         return codepins::differs(s,p);
-#else
-        (void)s;return {};
-#endif
     }
     return "not a known type getter";
 }

@@ -2,6 +2,8 @@
 // its parameter and life components, the engine's god-mode object, the BT drag chain and the pinned code.
 #include "godmode.h"
 #include "rescue.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -194,6 +196,11 @@ void eat(){
      h.tick(s,World::E,ann,a,log);REQUIRE(h.annihilations==2&&logged.back().find("Game Over yes")!=std::string::npos);
      Gate load=ann;load.loading=true;h.tick(s,World::E,load,a,log);
      REQUIRE(!h.isOn()&&h.lastOff=="world changed (load)"&&w.branch()==Branch::Original);}
+    // The Xbox app's build: the same branch with its own distance; the pinned build's bytes there are neither state.
+    {namespace fx=mod::fakexbox;auto img=std::make_unique<fx::Image>();
+     auto lay=[&](const unsigned char* b){for(unsigned i=0;i<6;++i)img->mem[img->build(EatBranch)+i]=b[i];return eatBranch(img->sampler);};
+     REQUIRE(lay(XboxEatOriginal)==Branch::Original&&lay(XboxEatPatched)==Branch::Patched);
+     REQUIRE(lay(EatOriginal)==Branch::Other&&lay(EatPatched)==Branch::Other);}
 }
 void world(){
     // Off at a world change: another porter, a load, or his parameter component replaced; the old memory is not written.

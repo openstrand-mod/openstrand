@@ -26,6 +26,8 @@
 #include <string>
 #include <vector>
 namespace mod::weaponslots {
+// What a slot owns, taken down in this order by the Xbox app's build (its slot destructor, inlined).
+constexpr uint64_t SlotRecords=0x510,SlotBuffer=0x470,SlotAssets=0x3b0,SlotAmmo=0x320,SlotAmmoFirst=0x308,SlotCues=0x2e8;
 constexpr uint64_t SystemSlot=0x7beb0f8,Slots=0x70,Stride=0x530,IdByte=0x12,LockField=0x5d758,TableCount=0x10,TableData=0x18,ParamId=0x20;
 constexpr uint32_t Count=0x120,ChunkSlots=64;
 constexpr uint8_t FreeId=0x5d;

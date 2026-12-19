@@ -51,7 +51,7 @@ struct Held { std::string id; uint8_t owner=0,kind=0; std::array<double,3> posit
 // (an engine string), +0x74 owner, +0x80 kind. `read` is a guarded copy (false: not readable); what cannot be read is
 // left out. The caller holds the manager's lock (+0x68, an SRW lock) shared.
 using Read=std::function<bool(uint64_t,void*,size_t)>;
-constexpr uint64_t ManagerGlobal=0x7c12f10;constexpr uint32_t MaxHeld=1024;
+constexpr uint64_t ManagerGlobal=0x7c12f10,RecordUser=0x48;constexpr uint32_t MaxHeld=1024;
 // The game's routines a sign is made through (groupsigns.cpp), each build's first bytes (the Xbox app's build too:
 // another compile, docs/design/xbox.md); selfPins: the "is it this player" test, a function of its own only in the
 // pinned build (the Xbox build has it inlined, so there the mod tests it: userIsSelf, the same `[user] == 1`).

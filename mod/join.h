@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 namespace mod::join {
+constexpr uint64_t PlaceThunkJump=0x2361c08,EntityTeleport=0x235a010;   // the vehicle place thunk's jump and where it lands
 // A plan, not permission to move Sam. Only Mover acts on it, through the game's player teleport.
 struct Plan { std::array<double,3> position{}; double yaw=0, distance=0; };
 // The local porter as read from the game, game axes (x, y, z up), entity+c8/+e0 layout.

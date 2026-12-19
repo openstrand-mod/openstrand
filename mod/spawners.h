@@ -259,10 +259,11 @@ constexpr uint32_t EndReason=0x3dc0213f;   // 0x2a6cf20(C, id, &reason, 0, 0): i
 // same MsgDsNotify (vtable image+0x3d603f0, built as above) from the engine's send 0x235c990(fight, &message, 1) under the
 // manager's lock C+0xe8, the fight found as 0x2a08960 does it: C+0x88 records of 0x110 bytes at C+0x90, the id at +0x20, the
 // fight at the record's first word minus 0x20.
+constexpr uint64_t EndReasonAt=0x10,EndFirstAt=0x18,EndSecondAt=0x20;   // the end message: its vtable, the reason, two values
 constexpr uint64_t EndNotifySend=0x235c990,EndNotifyVtable=0x3d603f0,FightLock=0xe8,FightCount=0x88,FightArray=0x90,FightStride=0x110,FightId=0x20,FightBack=0x20;
 // The object collection's destructor as a function of its own (its vtable's slot, rdx the collection; 0x19064f0 is inside it on
 // the pinned build, which the Xbox build has split differently).
-constexpr uint64_t CollectionDtor=0x1906220;
+constexpr uint64_t CollectionDtor=0x1906220,CollectionIndexAt=0x08,CollectionIndexBlock=0x10,CollectionCount=0x18,CollectionCapacity=0x1c,CollectionData=0x20;
 constexpr uint32_t EndRelease=7;           // catcherat_end 7 / 107: the fight's catcher actor released (0x22fbd10), its record ended by the game
 constexpr uint32_t CatcherUnitKind=7;      // an actor id is (unit kind << 13) | index; the catcher unit's kind (its vt[+0x38] 0x19be0d0)
 constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cleared spheres are taken out
@@ -724,6 +725,7 @@ constexpr uint64_t MuleConfig=0x60,MuleUnitConfig=0x68,MuleLowLod=0x70,MuleVaria
 constexpr uint64_t ActorUnit=game::GameActor::Unit,ActorLod=game::GameActor::Lod,ActorBody=game::GameActor::EntityWeak,ActorStream=0xb0,ActorConfig=0xb8,ActorUnitConfig=0xc0,ActorVariation=0xc8,ActorPending=0xe58,ActorFlags=0xea4,ActorNoLod=0x1086;
 // The actor manager's loaded / removed objects handlers (a collection holding unit resources), the LOD finish every
 // unit update uses (actor vt[+0x100], then LOD 2 when it returned true) and the MULE actor's vt[+0x100].
+constexpr uint64_t LodStage=0x24;   // the actor's stage after the lod call (2: done)
 constexpr uint64_t ListUnits=0x22facd0,UnlistUnits=0x22fb000,LodFinish=0x22f6e90,MuleBodyCreate=0x2ab4db0;
 // The replay's unload clears the resource's own references (live 2026-11-23: +0x60 and +0x68 read null in the world
 // while every held object was still the same object with only the mod's reference). Each one recorded at the keep

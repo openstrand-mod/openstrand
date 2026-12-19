@@ -1198,9 +1198,9 @@ Native native(const discovery::Sampler& s){
         if(!xboxBuild(*sp)){reinterpret_cast<RemoveFn>(b+TimerRemove)(&holder);return;}
         // The remove function is inlined where it is called there: the same three steps (the hub's timer list at +0x70).
         uint64_t U=0,list=0;
-        if(!holder||!sp->read(b+HubGlobal,&U,8)||!U||!sp->read(U+0x70,&list,8)||!list)return;
+        if(!holder||!sp->read(b+HubGlobal,&U,8)||!U||!sp->read(U+HubTimer,&list,8)||!list)return;
         reinterpret_cast<void(*)(uint64_t,uint64_t*)>(b+TimerListRemove)(list,&holder);
-        *reinterpret_cast<uint8_t*>(list+0x72)=0;};
+        *reinterpret_cast<uint8_t*>(list+ElFlag72)=0;};
     n.timerHold=[](uint64_t e){InterlockedIncrement(reinterpret_cast<volatile LONG*>(e));};
     n.writeF32=[](uint64_t at,float v){
         MEMORY_BASIC_INFORMATION m{};

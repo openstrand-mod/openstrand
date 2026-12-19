@@ -9,6 +9,7 @@
 // once per name. Only the core refuses the whole mod (Core below): without it nothing of the mod can work.
 // Portable: no game, no clock.
 #include "modstatus.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstdint>
 #include <set>
@@ -90,9 +91,8 @@ public:
         return std::any_of(entries_.begin(),entries_.end(),[&](const Entry& e){return e.name==name;});}
     const std::vector<Entry>& entries() const {return entries_;}
     std::string json() const {
-        auto esc=[](const std::string& s){std::string t;for(char c:s){if(c=='"'||c=='\\')t+='\\';if(uint8_t(c)>=0x20)t+=c;}return t;};
         std::string o="[";
-        for(size_t i=0;i<entries_.size();++i)o+=std::string(i?",":"")+"{\"name\":\""+esc(entries_[i].name)+"\",\"why\":\""+esc(entries_[i].why)+"\",\"needs\":\""+esc(entries_[i].needs)+"\"}";
+        for(size_t i=0;i<entries_.size();++i)o+=std::string(i?",":"")+"{\"name\":"+json::quote(entries_[i].name)+",\"why\":"+json::quote(entries_[i].why)+",\"needs\":"+json::quote(entries_[i].needs)+"}";
         return o+"]";}
 private:
     std::vector<Entry> entries_;

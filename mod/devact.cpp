@@ -316,7 +316,7 @@ std::string pins(const discovery::Sampler& s,Group g){
     if(g==Group::Boots&&buildsel::xbox(s)){
         if(ripTarget(s,ShoesExport,1,5)!=ShoesByRate)return "the boots export jumps to another body";
         if(ripTarget(s,ShoesByRate,3,7)!=game::PlayerManager::Slot)return "the boots export reads another player manager";
-        if(ripTarget(s,0x27418eb,0x1c,0x20)!=0x2741720)return "the boots rate jumps to another setter";
+        if(ripTarget(s,ShoesRateCall,0x1c,0x20)!=ShoesSetter)return "the boots rate jumps to another setter";
     }
 #endif
     // The globals and callees the game's own code names: the flow manager and the request of the GameOver command, the player
@@ -399,11 +399,11 @@ static Api callsFor(const discovery::Sampler& s,const Api& supplied,const Boots&
     a.gameOver=[b](int reason){
         reinterpret_cast<void(*)(uint8_t,uint8_t,uint64_t,uint8_t,uint8_t)>(b+GameOverCmd)(1,uint8_t(reason),0,1,0);return true;};
     a.shoes=[b](uint64_t component,float amount){
-        reinterpret_cast<void(*)(uint64_t,float)>(b+0x2741720)(component,amount);return true;};
+        reinterpret_cast<void(*)(uint64_t,float)>(b+ShoesSetter)(component,amount);return true;};
 #endif
 #ifndef MUTANT_DEVACT_XBOX_RATE
     if(a.shoes)a.shoes=[setter=a.shoes,boots](uint64_t status,float rate){
-        return setter(status+0x320,(boots.max+boots.spare)*rate);};
+        return setter(status+BootsComponent,(boots.max+boots.spare)*rate);};
 #else
     (void)boots;
 #endif

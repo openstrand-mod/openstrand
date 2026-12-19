@@ -67,6 +67,8 @@ with tempfile.TemporaryDirectory() as tmp:
         (work/'common').mkdir()
         for f in (ROOT.parent/'common').glob('*.h'):
             (work/'common'/f.name).write_text(f.read_text())
+        (work/'dist').mkdir()
+        (work/'dist'/'sha256.h').write_text((ROOT.parent/'dist'/'sha256.h').read_text())   # image.h's code hash
         for file, before, after in edits:
             path = work/'mod'/file if not file.startswith('..') else work/'core'/Path(file).name
             text = path.read_text()

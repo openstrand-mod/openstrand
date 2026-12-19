@@ -154,7 +154,7 @@ uint8_t iconSource(){return source.load(std::memory_order_relaxed);}
 namespace {
 // The game's code the markers use (build 13300582 RVAs): the call of the HUD's sort in the world-marker producer, the sort, the
 // record adder, the slot assignment, the layer's texture getter, and twelve bytes of padding after the producer for the stub.
-constexpr uint64_t CallSite=0x3096571,Sort=0x30934b0,Add=0x308ea00,Stub=0x309694c,Assign=0x3091090,Shown=0x1dde990,CameraGetterRva=0x3703ab0;
+constexpr uint64_t CallSite=0x3096571,Sort=0x30934b0,Add=0x308ea00,Stub=0x309694c,Assign=0x3091090,Shown=0x1dde990,CameraGetter=0x3703ab0;
 constexpr size_t CameraBytes=0x3c;   // what the readers of the camera use: the place (3 x f64) and the rotation (9 x f32) at +0x18
 }
 const codepins::Table& codePins(){
@@ -176,7 +176,7 @@ const codepins::Table& codePins(){
 // camera). Optional: without it the HUD works and an aimed ping falls back to the porter's place.
 const codepins::Table& cameraPins(){
     static const codepins::Table pins={
-        {"HUD camera getter",CameraGetterRva,{0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f},
+        {"HUD camera getter",CameraGetter,{0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f},
             {{"xbox",{}}}}};   // no function there: its projector (0x3862af0) has the getter inlined (cameraOnXbox below)
     return pins;}
 // The Xbox build's inlined getter, in its projector: menu (rdx) +8, +0xd0, +0x20, each tested; then `call [rax+0x98]`.
@@ -238,7 +238,7 @@ using SortFn=void(*)(void*);using AddFn=void(*)(void*,uint8_t,const float*,void*
 using AssignFn=void(*)(void*,void*,uint8_t);using ShownFn=void*(*)(void*);using CameraFn=bool(*)(void*,void*);
 std::atomic<const Board*> board{nullptr},pings{nullptr},help{nullptr},cases{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
 AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;mod::ImageBase imageBase={};
-constexpr uint64_t CameraGetter=0x3703ab0,MenuInLogic=0x18;
+constexpr uint64_t MenuInLogic=0x18;
 std::atomic<bool> cameraWanted{false};std::array<Camera,8> cameras{};std::atomic<unsigned> cameraCurrent{0};std::atomic<bool> cameraRead{false};
 std::atomic<uint64_t> frames{0},added{0},kept{0},restyled{0},lastLogic{0};
 Restyle restyle;   // the HUD job's own
