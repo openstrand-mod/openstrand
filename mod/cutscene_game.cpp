@@ -263,6 +263,17 @@ void Trigger::tick(const Scene& s,uint64_t now,const Ops& ops){
     if(s.pageReady){if(ops.skip&&ops.skip()){queued_=true;at_=now;}else{waiting_=false;if(attempts_>=limit)pending_=false;}}
 }
 namespace native {
+std::string demoSkipWhy(const discovery::Sampler& s){
+    // The demo page's skip function (demo object, fade mode): the same bytes in both builds, and the same body (it takes the
+    // UI hub by its getter, sets the byte at +0x28, and hands the object to the hub's skip with an id from the player's data).
+    static const mod::codepins::Pin head{"cutscene demo skip function",0x3112570,
+        {0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x48,0x8b,0xf9}};
+#ifndef MUTANT_CUTGAME_DEMO_UNCHECKED
+    return mod::codepins::compare(s,head);
+#else
+    (void)s;return {};
+#endif
+}
 std::string skipWhy(const discovery::Sampler& s){
     using mod::codepins::Pin;
     static const Pin head{"cutscene skip function",0x327b090,{0x48,0x83,0xec,0x28,0xe8,0x07,0x75,0xd9,0xff},
