@@ -182,7 +182,7 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     if(xbox) {
         // The Xbox copy's ds.exe is encrypted on disk (docs/design/xbox.md): its package names the build here, and the mod
         // checks the running game's code before it starts.
-        const auto package=install::xboxPackageOf(o.game);const std::string supported=mod::image::XboxPackage;
+        const auto package=install::xboxPackageOf(o.game);const std::string supported=*mod::image::XboxPackage||!o.direct?mod::image::XboxPackage:mod::image::XboxMappedPackage;
         if(supported.empty())throw std::runtime_error("The Xbox app copy of the game is not supported yet: its game build differs from the Steam and Epic Games Store ones. Use the Steam or Epic copy for co-op.");
         if(package!=supported)throw std::runtime_error("This game version ("+(package.empty()?std::string("unknown"):package)+") is unsupported. "
             "OpenStrand supports the Xbox app's "+supported+". Let the Xbox app finish updating the game, then check for a newer OpenStrand.");

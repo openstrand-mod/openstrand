@@ -22,6 +22,8 @@ inline Known identify(const std::string& sha256) {
 // its encrypted ds.exe (docs/design/xbox.md). None yet: the mod knows the Xbox app's build (another compile, mapped by
 // structure: buildmap_xbox.h), but its features are not yet verified on it, so the launcher and Setup do not offer it.
 inline constexpr const char* XboxPackage="";
+// The package buildmap_xbox.h is made from: what a test start (--dev-direct) accepts while XboxPackage names none.
+inline constexpr const char* XboxMappedPackage="KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0";
 // The store a build belongs to, for the log and the launcher's words ("steam", "epic"; "" for an unknown one).
 inline const char* storeOf(const std::string& sha256) {return identify(sha256).name;}
 }

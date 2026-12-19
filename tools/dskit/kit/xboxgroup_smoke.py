@@ -78,7 +78,9 @@ def prepare(args, env):
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try: return p.wait(timeout=60)
     except subprocess.TimeoutExpired:
-        p.kill(); return 'timeout (an error dialog?)'
+        p.kill()   # only the WSL side: the launcher's own window (this start's session is in its arguments) is closed too
+        ps("Get-CimInstance Win32_Process -Filter \"Name='openstrand.exe'\" | Where-Object { $_.CommandLine -like '*--dev-session %s *' } | ForEach-Object { Stop-Process -Id $_.ProcessId }" % args[args.index('--dev-session') + 1])
+        return 'timeout (an error dialog?)'
 def tree_hash(roots):
     """Every file below the folders, by path and bytes: the Xbox account's real saves."""
     h = hashlib.sha256(); n = 0
