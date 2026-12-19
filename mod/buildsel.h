@@ -11,4 +11,7 @@ inline const char* name(const image::Base& b){const auto* m=b.map();return m&&m-
 inline const char* name(const discovery::Sampler& s){return name(s.base);}
 inline bool xbox(const image::Base& b){return std::strcmp(name(b),"xbox")==0;}
 inline bool xbox(const discovery::Sampler& s){return xbox(s.base);}
+// The mission record lookup 0x333b210 takes the record table (the mission system + 0xa8) on the pinned build and the mission system
+// itself on the Xbox build (whose copy adds the 0xa8 inside): `records` is the pinned build's argument, the result the running build's.
+inline uint64_t missionRecordsThis(const image::Base& b,uint64_t records){return xbox(b)?records-0xa8:records;}
 }

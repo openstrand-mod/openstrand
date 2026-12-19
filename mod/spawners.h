@@ -255,6 +255,14 @@ constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out
 constexpr uint32_t EndOne=2;               // catcherat_end 2 / 102 ID: the end message to that one fight (0x2a6cf20 with its id)
 constexpr uint32_t EndReason=0x3dc0213f;   // 0x2a6cf20(C, id, &reason, 0, 0): id 0 the newest, -1 all
+// The Xbox build's own end message (docs/design/xbox.md): its 0x2a6cf20 is the all-fights case only, so a single fight gets the
+// same MsgDsNotify (vtable image+0x3d603f0, built as above) from the engine's send 0x235c990(fight, &message, 1) under the
+// manager's lock C+0xe8, the fight found as 0x2a08960 does it: C+0x88 records of 0x110 bytes at C+0x90, the id at +0x20, the
+// fight at the record's first word minus 0x20.
+constexpr uint64_t EndNotifySend=0x235c990,EndNotifyVtable=0x3d603f0,FightLock=0xe8,FightCount=0x88,FightArray=0x90,FightStride=0x110,FightId=0x20,FightBack=0x20;
+// The object collection's destructor as a function of its own (its vtable's slot, rdx the collection; 0x19064f0 is inside it on
+// the pinned build, which the Xbox build has split differently).
+constexpr uint64_t CollectionDtor=0x1906220;
 constexpr uint32_t EndRelease=7;           // catcherat_end 7 / 107: the fight's catcher actor released (0x22fbd10), its record ended by the game
 constexpr uint32_t CatcherUnitKind=7;      // an actor id is (unit kind << 13) | index; the catcher unit's kind (its vt[+0x38] 0x19be0d0)
 constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cleared spheres are taken out

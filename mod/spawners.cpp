@@ -1660,9 +1660,22 @@ std::vector<uint8_t> emptyPathStub(uint64_t target){
     for(int i=0;i<8;++i)b.push_back(uint8_t(target>>(8*i)));
     return b;
 }
+namespace detail{const codepins::Table& emptyPathTable(){
+    // The emitter's path sampler (the Xbox build's own function begins differently but takes the same four arguments, the point
+    // count at +0x90, the points at +0x98 and the fifth on the stack as the stub reads them).
+    #ifndef MUTANT_SPAWNERS_PIN_STEAM_BYTES
+    static const codepins::Table t={
+        {"emitter path sampler",PathSample,{0x40,0x53,0x44,0x8b,0x91,0x90,0x00,0x00,0x00,0x45,0x33,0xc0,0x41,0xff,0xca,0x48},
+         {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x10,0x44}}}},
+    };
+#else
+    static const codepins::Table t={{"emitter path sampler",PathSample,{0x40,0x53,0x44,0x8b,0x91,0x90,0x00,0x00,0x00,0x45,0x33,0xc0,0x41,0xff,0xca,0x48}}};
+#endif
+    return t;}}
 std::string emptyPathPins(const discovery::Sampler& s){
-    if(!codepins::differs(s,"emitter path call",PathSampleCall,PathSampleCallBytes.data(),PathSampleCallBytes.size()).empty())return "the emitter path call 0x32d51a3 differs from the pinned image";
-    if(!codepins::differs(s,"emitter path sampler",PathSample,PathSampleBytes.data(),PathSampleBytes.size()).empty())return "the emitter path sampler 0x32d5440 differs from the pinned image";
+    // The call's target is checked where it goes: the call's displacement differs on every build.
+    if(auto why=codepins::direct(s,"emitter path call",PathSampleCall,0xe8,PathSample);!why.empty())return "the emitter path call 0x32d51a3 differs from the pinned image";
+    if(!compareAll(s,emptyPathTable()).empty())return "the emitter path sampler 0x32d5440 differs from the pinned image";
     return {};
 }
 #ifdef _WIN32

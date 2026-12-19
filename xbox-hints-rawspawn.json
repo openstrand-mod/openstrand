@@ -1,0 +1,37 @@
+{
+ "pairs": [
+  {
+   "pinned": "0x22fb000",
+   "build": "0x2362cb0",
+   "why": "Actor manager removed-objects handler: right after the loaded-objects handler pair in both builds; takes the collection (filtered by the locator and unit-resource types) and removes each unit resource from the manager's unit list (+0x440 count, +0x448 array) with the same compaction; the Xbox build reads the manager from its global instead of an argument"
+  },
+  {
+   "pinned": "0x292b820",
+   "build": "0x2a0fd30",
+   "why": "Weapon system removed-objects handler: the unload counterpart of the loaded-objects handler pair, placed right after it in the build; filters the collection to weapon parameters and removes each from the system's table (count at +0x10, array at +0x18) with the same compaction; the Xbox build reads the system from the global that the system's slot maps to"
+  },
+  {
+   "pinned": "0x19d5770",
+   "build": "0x1a25cf0",
+   "why": "Game heap reallocation (pointer, size): same structure as the allocation pair (pointer 0 allocates through the allocator function paired as 0x19d5650, else the same range test of the pointer against the heap pools); the collection and array growth code calls it with the old block and the new size in both builds"
+  },
+  {
+   "pinned": "0x2b914b0",
+   "build": "0x2caf9e0",
+   "why": "Actor registration by kind: same five parameters, the same exclusive lock, and for kind 6 the same short-circuit on a serial already in the table at +0x38 (key at actor+0xc), then the same append to the list at +0x58 and the same keyed insert; every kind-dispatching game actor initialiser calls it in both builds"
+  },
+  {
+   "pinned": "0x2a0e010",
+   "build": "0x2b9f680",
+   "why": "Move helper initialiser: the second slot of the move helper class's table, whose first slot is the paired function 0x29f9960; same prologue (three register saves and a fourth push)"
+  }
+ ],
+ "sites": [
+  {
+   "pinned": "0x22f6e90",
+   "build": "0x2be8525",
+   "size": 31,
+   "why": "LOD finish (actor flag byte at +0x20, then the actor's virtual at +0x100 with a null second argument, and on true the field at +0x24 set to 2): a function in one build, inlined in the other where this is its copy in the MULE actor's update"
+  }
+ ]
+}

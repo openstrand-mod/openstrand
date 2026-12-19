@@ -1,5 +1,6 @@
 #pragma once
 #include "image.h"
+#include "codepins.h"
 // What the parts of spawners.cpp share (spawners.h is the interface): the guarded readers, the pool and unit views,
 // and the helpers one part defines and another uses. Internal to the spawners_*.cpp files.
 #include "spawners.h"
@@ -103,7 +104,50 @@ void higgsPrivateUnitGone(const discovery::Sampler& s,mod::ImageBase b,WarriorOw
 void higgsReleaseOne(const discovery::Sampler& s,mod::ImageBase b,WarriorOwned& o,const HiggsApi& api);
 void higgsReleaseOwned(const discovery::Sampler& s,mod::ImageBase b,HiggsState& state,const HiggsApi& api);
 size_t higgsUnitsWaiting(const discovery::Sampler& s,const HiggsState& state,const HiggsApi& api);
-void check(discovery::Sampler& s,uint64_t rva,std::initializer_list<uint8_t> want,const char* what);
+// The natives' code pins (one table per native set, spawners_native.cpp): the pinned build's bytes, the Xbox build's own where
+// they differ (docs/design/xbox.md); the pins a build has no such code for sit apart (steamOnly) or apart (xboxOnly). Outside
+// _WIN32 too, so the tests can lay them out in a fake image.
+const codepins::Table& catcherPins();
+const codepins::Table& catcherSteamPins();   // the by-id end message: the Xbox build has only the all-fights one
+const codepins::Table& catcherXboxPins();    // what the Xbox build's own by-id end message sends with
+const codepins::Table& mulePins();
+const codepins::Table& warriorPins();
+const codepins::Table& warriorSteamPins();   // the collection's add and destructor, which the Xbox build has inlined or split
+const codepins::Table& warriorXboxPins();    // the destructor's own function there
+const codepins::Table& missionPins();
+const codepins::Table& factPins();
+const codepins::Table& factSteamPins();      // the fact context getter, inlined everywhere on the Xbox build
+const codepins::Table& farPins();
+const codepins::Table& holdPins();
+const codepins::Table& higgsTable();
+const codepins::Table& higgsSteamPins();     // two shapes the Xbox build has inlined
+const codepins::Table& emptyPathTable();     // the emitter path sampler (the call is checked by where it goes)
+// "" when every pin's bytes are where they belong (codepins::compare, no section test: the tests' images have none), else why not.
+std::string compareAll(const discovery::Sampler& s,const codepins::Table& pins);
+// Throws the first pin that does not hold (a table is checked as codepins::check does).
+void check(discovery::Sampler& s,const codepins::Table& pins);
+// What does not hold of a native set's pins on the running build ("" when all hold), and the throw of it.
+std::string catcherProblems(const discovery::Sampler& s);
+std::string mulesProblems(const discovery::Sampler& s);
+std::string warriorProblems(const discovery::Sampler& s);
+std::string missionProblems(const discovery::Sampler& s);
+std::string factProblems(const discovery::Sampler& s);
+std::string farProblems(const discovery::Sampler& s);
+std::string holdProblems(const discovery::Sampler& s);
+void require(const std::string& why);
+// Where the mission record lookup's first argument starts: the pinned build's takes the system's records (system+0xa8), the Xbox
+// build's the system itself (its lookup adds the offset inside).
+uint64_t missionRecords(const image::Base& base,uint64_t system);
+void lodFinishXbox(uint8_t* actor,const std::function<bool(uint8_t*)>& body);
+uint64_t fightById(uint64_t manager,uint32_t id);
+// The end message to one fight as the game builds it (MsgDsNotify, 0x28 bytes: vtable, +0x10 the reason's hash, +0x18 and +0x20
+// the two words), for the Xbox build, which has no by-id end function of its own.
+std::array<uint8_t,0x28> endMessage(uint64_t vtable,uint32_t reason,uint32_t a,uint32_t b);
+// An object collection's add where the Xbox build has inlined it (its vtable +0x18 count, +0x1c capacity, +0x20 data, +0x10
+// cached index, +8 its count): a reference on the object, room by `grow` (old block, bytes -> new block), the object stored, the
+// cached index freed. False when the block could not grow. memory: the collection's own bytes; both callbacks as the game's.
+bool collectionAdd(uint8_t* collection,uint64_t object,const std::function<void(uint64_t)>& addRef,const std::function<void(uint64_t)>& release,
+                   const std::function<uint64_t(uint64_t,size_t)>& grow,const std::function<void(uint64_t)>& freeBlock);
 // The lab's Higgs verbs (spawners_lab.cpp, lab builds only): keep, kept, restore, drop.
 bool higgsLabVerb(Verb);
 void higgsLab(const discovery::Sampler&,mod::ImageBase base,const Command&,HiggsState&,const HiggsApi&,const Log&,const char* name);
