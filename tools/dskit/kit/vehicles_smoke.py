@@ -146,9 +146,16 @@ try:
         if rp2 and rp and math.dist(rp, rp2) > 3: break
     time.sleep(2)
     if shown and real:
-        _, tp2 = entity(1, shown); _, rp2 = entity(0, real)
+        # The two games are read one after the other: compared while the truck still rolls, the places differ by the way
+        # it made between the reads (4 m at 6 m/s). So both are read again until neither moves.
+        last = [None]
+        def at_rest():
+            now = (entity(1, shown)[1], entity(0, real)[1]); prev, last[0] = last[0], now
+            return now if all(now) and prev and all(prev) and all(math.dist(a, b) < 0.1 for a, b in zip(now, prev)) else None
+        rest = until(at_rest, 25, 1); check('trucks_came_to_rest', bool(rest))
+        tp2, rp2 = rest or last[0]
         report['shown_vs_real_after_m'] = round(math.dist(tp2, rp2), 2) if tp2 and rp2 else None
-        check('shown_truck_follows', bool(tp2 and rp2 and math.dist(tp2, rp2) < 3 and math.dist(tp, tp2) > 3))
+        check('shown_truck_follows', bool(tp2 and rp2 and math.dist(tp2, rp2) < 1.5 and math.dist(tp, tp2) > 3))
     time.sleep(3); vp1 = riding_at(1)
     report['visitor_moved_m'] = round(math.dist(vp0, vp1), 2) if vp0 and vp1 else None
     check('visitor_carried', bool(vp0 and vp1 and math.dist(vp0, vp1) > 3))
