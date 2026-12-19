@@ -70,6 +70,7 @@ CARGO_ROW = re.compile(r'^ cargo (?P<index>\d+) mission (?P<mission>[0-9a-f]+) f
                        r'live (?P<live>\d+) kind (?P<kind>\d+) unit (?P<unit>\d+) at (?P<x>[-\w.]+),(?P<y>[-\w.]+),(?P<z>[-\w.]+)', re.M)
 REFUSAL = re.compile(r'^CASES [^\n]*(?:status [45]\d\d|not applied|refused|no record of|unavailable|could not be read)[^\n]*', re.M)
 PLACE_WAIT = 1.5
+FOLLOW = os.environ.get('STORYLEDGER_FOLLOW') == '1'
 COMPLETE_SKIP_S = 600
 SKIP_S, STUCK_S, CALM_S = 300.0, 90.0, 5.0
 ENV = os.environ
@@ -219,6 +220,9 @@ def configure(c, slot):
     # STORYLEDGER_FACTS=0: the group's story facts are read but not set here (a control run for the last stage: a fact of the
     # next order's cutscenes, set in a game that still has the order to finish, makes its story skip them).
     if os.environ.get('STORYLEDGER_FACTS') == '0': c['story_facts_apply'] = False
+    # STORYLEDGER_FOLLOW=1: the players' default. The first holder is taken into the other's cutscenes, sees them to their end and
+    # only then hands in the order he still has open.
+    if FOLLOW: c['cutscene_follow'] = True
 
 
 # -- readers ------------------------------------------------------------------------------------------------------------
@@ -561,6 +565,11 @@ def stage_complete():
     check('server_delivered_unit', got.get('u%d.%d' % (MISSION, unit), {}).get('where') == 'delivered')
     check('server_all_four_delivered', all(got.get('u%d.%d' % (MISSION, u), {}).get('where') == 'delivered' for u in UNITS) or all(
         c.get('where') == 'delivered' for c in feed(o).values()))
+    if FOLLOW:
+        v['holder_followed'] = re.findall(r'^CUTFOLLOW [^\n]*began here[^\n]*', log(h), re.M)[:8]
+        check('holder_followed_a_cutscene', bool(v['holder_followed']))
+        v['holder_follow_screens'] = drive_to_calm(h, limit=COMPLETE_SKIP_S)
+        live.require('holder_calm_after_following', v['holder_follow_screens']['ok'])
     # The first holder: the other delivered the unit, so its arrived copy lies at his destination.
     place(h, *WAIT_AT[:3], WAIT_AT[3])
     seen = {}
