@@ -1,6 +1,7 @@
 // The shared world cargo lab readers on the game thread (worldlab.h; docs/design/world-cargo.md, "Live checks"): the game's
 // memory goes in, log lines come out. Refused in a release build and without puppet_probe. The only write is the W4 tag.
 #include "codepins.h"
+#include "worldcargo.h"
 #include "image.h"
 #include "runtime.h"
 #include "crystals.h"
@@ -40,8 +41,7 @@ namespace mod_runtime {
                 // are the pinned image's, as the other natives are (spawners.cpp check).
                 const wl::Take take=[this](uint64_t actor,uint64_t record)->std::optional<bool>{
 #ifdef _WIN32
-                    static constexpr uint8_t want[16]={0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd};
-                    if(!mod::codepins::differs(*sampler,"mule take",wl::MuleTakeRva,want,sizeof want).empty()){
+                    if(!mod::worldcargo::muleTakeDiffers(*sampler).empty()){
                         note("WCARGO row=gather refused: the MULE take-baggage method 0x2acc050 differs from the pinned image\n");return std::nullopt;}
                     return reinterpret_cast<bool(*)(uint64_t,uint64_t)>(sampler->base+wl::MuleTakeRva)(actor,record);
 #else
@@ -56,14 +56,12 @@ namespace mod_runtime {
                 // The game's own calls, each bound only when its first bytes are the pinned image's (as the other natives are).
                 wl::Move mv;
 #ifdef _WIN32
-                static constexpr uint8_t removeHead[16]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x74,0x24,0x48,0x48,0x8d,0x99,0xa0,0x00},
-                    addHead[16]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x4d},
-                    fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
+                static constexpr uint8_t fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
                 const auto same=[this](uint64_t rva,const uint8_t* want){return mod::codepins::differs(*sampler,"mule goal",rva,want,16).empty();};
                 // The fit test runs under the cargo manager's lock, entered and left as vehicleload does for the running build
                 // (vehicleload::cargoLock: the pinned build's thunks 0x1a03f20 / 0x1943a30, the Xbox build's import slots).
                 const mod::vehicleload::CargoLockFns lock=mod::vehicleload::cargoLock(*sampler);
-                if(lock.enter&&same(wl::RemoveRva,removeHead)&&same(wl::AddRva,addHead)&&same(wl::FitRva,fitHead)){
+                if(lock.enter&&mod::worldcargo::carrierCallsDiffer(*sampler).empty()&&same(wl::FitRva,fitHead)){
                     const mod::ImageBase base=sampler->base;
                     mv.fits=[base,lock](uint64_t record,uint64_t slot){
                         using Fits=bool(*)(uint64_t,uint64_t);

@@ -12,6 +12,7 @@
 #include "worldpost.h"
 #include "worldlab.h"
 #include "codepins.h"
+#include "worldcargo.h"
 #include <chrono>
 
 namespace mod_runtime {
@@ -225,16 +226,14 @@ namespace mod_runtime {
             cases->caseIntoPost=[this](uint32_t index,uint64_t handle,const std::string& carrier)->std::string{
 #ifdef _WIN32
                 uint32_t construction=0;uint8_t kind=0;if(!mod::worldpost::parse(carrier,construction,kind))return "not a post";
-                static constexpr uint8_t removeHead[16]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x74,0x24,0x48,0x48,0x8d,0x99,0xa0,0x00},
-                    addHead[16]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x4d};
-                if(!mod::codepins::differs(*sampler,"carrier remove",mod::worldlab::RemoveRva,removeHead,16).empty()||!mod::codepins::differs(*sampler,"carrier add",mod::worldlab::AddRva,addHead,16).empty())
+                if(!mod::worldcargo::carrierCallsDiffer(*sampler).empty())
                     return "the game's carrier calls differ from the pinned image";
                 const mod::worldpost::Point* post=nullptr;for(auto& p:cases->mulePostPoints)if(p.construction==construction)post=&p;
                 if(!post)return "that post does not stand here";
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return "the cargo manager is not readable";
                 const mod::ImageBase base=sampler->base;mod::worldpost::Calls calls;
-                calls.remove=[base](uint64_t c,uint64_t record,uint8_t k){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+mod::worldlab::RemoveRva)(c,record,k,1,0);};
-                calls.add=[base](uint64_t c,uint8_t k,uint64_t record){return reinterpret_cast<uint8_t(*)(uint64_t,uint32_t,uint64_t,int32_t,uint8_t)>(base+mod::worldlab::AddRva)(c,k,record,1,1)!=0;};
+                calls.remove=[base](uint64_t c,uint64_t record,uint8_t k){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+mod::worldcargo::CarrierRemoveRva)(c,record,k,1,0);};
+                calls.add=[base](uint64_t c,uint8_t k,uint64_t record){return reinterpret_cast<uint8_t(*)(uint64_t,uint32_t,uint64_t,int32_t,uint8_t)>(base+mod::worldcargo::CarrierAddRva)(c,k,record,1,1)!=0;};
                 return mod::worldpost::place(*sampler,manager,index,handle,*post,kind,calls);
 #else
                 (void)index;(void)handle;(void)carrier;return "the post's calls need the game";

@@ -2,6 +2,7 @@
 // handlers that read that verb, each of which parses it once. Moved out of Runtime::tickOnce; the replies and effects are the
 // ones the inline chain gave, in the same order.
 #include "codepins.h"
+#include "worldcargo.h"
 #include "image.h"
 #include "runtime.h"
 #include "runtime_shots.h"
@@ -598,9 +599,8 @@ namespace mod_runtime {
                     // as its hand-to-carrier move does (27eb050): remove 2c50150(carrier, record, 0x4f, 1, 0), insert
                     // 2c7dbd0(carrier, slot, record, 2, 1). The case stays only while the player grips (both mouse buttons).
 #ifdef _WIN32
-                    static const uint8_t removeHead[8]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89},insertHead[8]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57};
                     uint64_t comp=0,vt=0,carrier=0,slots=0,record=0;int32_t count=0;
-                    bool ok=mod::codepins::differs(*sampler,"carrier remove",0x2c50150,removeHead,8).empty()&&mod::codepins::differs(*sampler,"carrier insert",0x2c7dbd0,insertHead,8).empty()
+                    bool ok=mod::worldcargo::carrierCallsDiffer(*sampler).empty()
                         &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     for(int32_t i=0;ok&&i<count&&!record;++i){uint64_t slot=0;uint8_t type=0;int32_t stacks=0;uint64_t arr=0;
@@ -621,9 +621,8 @@ namespace mod_runtime {
                     // Lab: the top N cases of the porter's back onto the nearest attached cart (its one slot, type 0) with
                     // the game's own calls (remove 2c50150 as above, insert 2c7dbd0(cart carrier, 0, record, 2, 1)).
 #ifdef _WIN32
-                    static const uint8_t removeHead[8]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89},insertHead[8]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57};
                     uint64_t comp=0,vt=0,carrier=0,slots=0;int32_t count=0;
-                    bool ok=mod::codepins::differs(*sampler,"carrier remove",0x2c50150,removeHead,8).empty()&&mod::codepins::differs(*sampler,"carrier insert",0x2c7dbd0,insertHead,8).empty()
+                    bool ok=mod::worldcargo::carrierCallsDiffer(*sampler).empty()
                         &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     uint64_t cart=0;double best=1e18;auto here=mod::puppet::transform(anchor.pose).position;

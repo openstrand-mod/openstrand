@@ -33,6 +33,12 @@ std::string verify(const discovery::Sampler&);
 // instructions, 13 or more; empty when the pin has a wildcard).
 const codepins::Pin& createPin();
 const codepins::Pin& generatorPin();
+// The game's carrier calls the mod makes itself: remove(carrier, record, slot type, 1, 0) and add(carrier, slot type, record, 1, 1)
+// (the same arguments on both builds, the fifth on the stack), and the MULE take-baggage method bool(actor, record). Each is
+// bound only when its first bytes are the running build's own (empty when so, else why not).
+constexpr uint64_t CarrierRemoveRva=0x2c50150,CarrierAddRva=0x2c7dbd0,MuleTakeRva=0x2acc050;
+std::string carrierCallsDiffer(const discovery::Sampler&);
+std::string muleTakeDiffers(const discovery::Sampler&);
 std::vector<uint8_t> stolen(const discovery::Sampler&,const codepins::Pin&);
 void set(bool on,const std::set<std::string>&);
 void install(discovery::Sampler&);
