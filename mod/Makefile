@@ -945,7 +945,7 @@ build/structures-test: structures_test.cpp structures.cpp structures.h discovery
 	$(CXX) $(FLAGS) structures_test.cpp structures.cpp discovery.cpp -o $@
 structures-test: build/structures-test
 	./build/structures-test
-	python3 -B mutants.py --sources "structures_test.cpp structures.cpp discovery.cpp" --prefix build/mutant-structures- STRUCTURE_PAIR_RAW && echo KILLED 1 structure table mutant
+	python3 -B mutants.py --sources "structures_test.cpp structures.cpp discovery.cpp" --prefix build/mutant-structures- STRUCTURE_PAIR_RAW STRUCTURE_PAIR_XBOX && echo KILLED 2 structure table mutants
 .PHONY: structures-test
 test: structures-test
 build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build
@@ -1990,7 +1990,7 @@ playerstats-test: build/playerstats-test
 .PHONY: playerstats-test
 test: playerstats-test
 
-TRAVEL_SOURCES := travel_test.cpp travel.cpp serverinfo.cpp playerstats.cpp
+TRAVEL_SOURCES := travel_test.cpp travel.cpp structures.cpp discovery.cpp serverinfo.cpp playerstats.cpp
 build/travel-test: $(TRAVEL_SOURCES) travel.h serverinfo.h structures.h | build
 	$(CXX) $(FLAGS) $(TRAVEL_SOURCES) -o $@
 travel-test: build/travel-test

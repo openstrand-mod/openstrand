@@ -30,6 +30,12 @@ constexpr size_t RecordBytes=0x580;  // read of each record: the fields below an
 // Every record in the pool, from the top slot down to the lowest slot the manager's object list uses (the whole pool
 // when the list cannot be read) in one guarded copy (the image range is [base, base+imageSize)).
 std::vector<Record> readTable(const discovery::Sampler&,uint64_t manager,mod::ImageBase base,uint64_t imageSize);
+// Whether FIRST and SECOND (a pool slot's record +0 and +0x10) are the two class pointers of a construction record; a
+// free slot holds no image pointers. The pinned build lays a class's two tables 0x10 apart, and so does the Epic copy but
+// for one class, which its build map knows. The Xbox app's compile lays them out on their own, another distance for each
+// class (-0x380 to +0x378, read live 2026-12-19 from 224 records of 14 classes), and its map holds only the classes the
+// mod names: there both have to be aligned places in the image, and not the same one.
+bool classPair(mod::ImageBase base,uint64_t imageSize,uint64_t first,uint64_t second);
 // The per-kind data a record's object holds, as its class takes it from a request (the classes' vtable +0x50): a rope's
 // length (+0x560) and direction (+0x540); a bridge's (+0x528), chiral bridge's (+0x590) or jump stand's (+0x580) angle.
 // `record` is the record's first bytes (record = object + 0x18); nothing for other kinds or too few bytes.

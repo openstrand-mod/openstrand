@@ -55,9 +55,14 @@ tokens = [None, None]; sessions = ['', '']; sid = ''; session = 0
 ACCOUNTS = ('hostsam', 'visitsam')
 def save(slot):   # the game asked to save (test command): the count of the server's records it left out, or None
     def lines(): return re.findall(r'SERVERWORLD save: left out (\d+)', log(slot))
-    before = len(lines()); asked_at = log(slot).count('STORY test: asked'); ds(slot, 'cmd', 'puppet.story', 'save', '1')
-    if not until(lambda: log(slot).count('STORY test: asked') > asked_at, 30): return None
-    return until(lambda: lines()[-1] if len(lines()) > before else None, 75, 5)
+    # The game refuses an automatic save for a while after its last one (its save manager's timer, +0x114, in every
+    # build), and it saves by itself too (a porter who sits down): asked again until one is made.
+    before = len(lines())
+    for _ in range(5):
+        asked_at = log(slot).count('STORY test: asked'); ds(slot, 'cmd', 'puppet.story', 'save', '1')
+        if not until(lambda: log(slot).count('STORY test: asked') > asked_at, 30): return None
+        if until(lambda: len(lines()) > before, 30, 3): return lines()[-1]
+    return None
 def configure(i, hide, reach=True):
     global session
     c = json.loads(originals[i]); session = session or c['session']

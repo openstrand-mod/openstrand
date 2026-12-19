@@ -75,6 +75,21 @@ int main(){
         auto t=readTable(sm,manager,base,image);
         CHECK(t.size()==1&&t[0].id==900);
     }
+    {   // The Xbox app's build: each class has its two tables at a distance of its own, and the map names few of them
+        // (live 2026-12-19). A slot whose words are not two places in the image is free, whatever id it still holds.
+        static const mod::image::Run runs[]={{0x3000000,0x3100000,0x8},{0x3000010,0x3100010,0x8}};
+        static const mod::image::Map xbox{"xbox","00",runs,2},other{"other","00",runs,2};
+        const uint64_t at=0x140000000,image=0x8000000;
+        const mod::image::Base base(at,&xbox);
+        CHECK(classPair(base,image,at+0x44c5960,at+0x44c55e0)&&classPair(base,image,at+0x44c9cc0,at+0x44ca038));   // shelter -0x380, bridge +0x378
+        CHECK(classPair(base,image,at+0x3100000,at+0x3100010)&&classPair(base,image,at+0x3100000,at+0x3200000));   // a class the map does name
+        CHECK(!classPair(base,image,at+0x44c5960,0)&&!classPair(base,image,0,at+0x44c55e0)&&!classPair(base,image,at+0x44c5960,at+image));
+        CHECK(!classPair(base,image,at+0x44c5960,at+0x44c5960)&&!classPair(base,image,at+0x44c5960,at+0x44c55e4)&&!classPair(base,image,0x7a5000000000,0x7a5000000010));
+        // Every other build keeps the strict rule.
+        const mod::image::Base strict(at,&other),pinned(at,nullptr);
+        CHECK(!classPair(strict,image,at+0x44c5960,at+0x44c55e0)&&classPair(strict,image,at+0x3100000,at+0x3100010));
+        CHECK(!classPair(pinned,image,at+0x44c5960,at+0x44c55e0)&&classPair(pinned,image,at+0x44c5960,at+0x44c5970));
+    }
     // The porter's matrix (live: rows -0.819,0.574,0 / -0.574,-0.819,0 / 0,0,1) is yaw 145 degrees.
     { auto r=rotation(145*Pi/180,0,0);CHECK(std::fabs(r[0]+.81915)<1e-4&&std::fabs(r[1]-.57358)<1e-4&&std::fabs(r[3]+.57358)<1e-4&&std::fabs(r[4]+.81915)<1e-4&&std::fabs(r[8]-1)<1e-6); }
     if(!failures)std::puts("structure table and rotation checks passed");

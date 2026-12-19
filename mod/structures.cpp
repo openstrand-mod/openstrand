@@ -31,6 +31,21 @@ unsigned window(const discovery::Sampler& s,uint64_t manager){
 }
 float f32(const uint8_t* b,size_t at){float v;std::memcpy(&v,b+at,4);return v;}
 }
+bool classPair(mod::ImageBase base,uint64_t imageSize,uint64_t first,uint64_t second){
+    const auto inImage=[&](uint64_t p){return p>=base&&p<base.address()+imageSize;};
+    if(!inImage(first))return false;
+#ifdef MUTANT_STRUCTURE_PAIR_RAW
+    return second==first+0x10;
+#else
+#ifndef MUTANT_STRUCTURE_PAIR_XBOX
+    if(const auto* map=base.map();map&&map->name&&!std::strcmp(map->name,"xbox"))
+        return inImage(second)&&second!=first&&!((first|second)&7);
+#endif
+    // The two are compared through the build map: the Epic copy's rain shelter has them 0x30 apart (live 2026-12-17), so
+    // its records were not seen and it was built again and again.
+    const uint64_t rva=first-base;return !mod::image::unmapped(rva)&&second-base==rva+0x10;
+#endif
+}
 std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,mod::ImageBase base,uint64_t imageSize){
     std::vector<Record> out;if(!manager)return out;
     // The used part of the pool in one guarded copy (readOnce, as the cargo records): record by record were two system
@@ -45,20 +60,14 @@ std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,mod::
         if(whole)block=table.data()+size_t(n-i)*Stride;
         else if(!s.read(at,one.data(),one.size()))break;
         uint64_t q0,q1,q2;std::memcpy(&q0,block,8);std::memcpy(&q1,block+8,8);std::memcpy(&q2,block+16,8);
-        // A record starts with two of its class's image pointers (+0, +10 = +0 + 0x10). +8 is usually 0, but a structure
+        // A record starts with two of its class's image pointers (+0, +10: classPair). +8 is usually 0, but a structure
         // whose menu the player opened keeps a pointer there afterwards (live 2026-11-14): requiring 0 lost the record, and
-        // the sync took the structure for dismantled. The two are 0x10 apart in the pinned build; another build can keep
-        // them elsewhere (the Epic copy's rain shelter: +0x30, live 2026-12-17, so its records were not seen and it was
-        // built again and again), so the pair is compared through the build map.
-#ifndef MUTANT_STRUCTURE_PAIR_RAW
-        const uint64_t v0=q0-base;const bool pair=!mod::image::unmapped(v0)&&q2-base==v0+0x10;
-#else
-        const bool pair=q2==q0+0x10;
-#endif
+        // the sync took the structure for dismantled.
+        const bool pair=classPair(base,imageSize,q0,q2);
 #ifndef MUTANT_STRUCTURE_MENU
-        (void)q1;if(!(q0>=base&&q0<base.address()+imageSize&&pair))continue;
+        (void)q1;if(!pair)continue;
 #else
-        if(!(q0>=base&&q0<base.address()+imageSize&&q1==0&&pair))continue;
+        if(!(q1==0&&pair))continue;
 #endif
         Record r;std::memcpy(&r.id,block+0x18,4);r.type=block[0x1c];r.category=block[0x1d];r.state=block[0x1e];
         std::memcpy(r.at.position.data(),block+0x28,24);std::memcpy(r.at.rotation.data(),block+0x40,36);

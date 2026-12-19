@@ -23,6 +23,9 @@ int main(){
      std::memcpy(raw.data(),&vt,8);std::memcpy(raw.data()+16,&second,8);std::memcpy(raw.data()+0x18,&id,4);std::memcpy(raw.data()+0x28,g->game.data(),24);
      auto decoded=mod::travel::structures(raw,base,0x1000);CHECK(decoded&&decoded->size()==1&&decoded->front()==g->game);
      const double bad=std::numeric_limits<double>::quiet_NaN();std::memcpy(raw.data()+0x28,&bad,8);CHECK(!mod::travel::structures(raw,base,0x1000));
+     // The Xbox app's build lays a class's two pointers out at another distance (structures.h classPair): still a structure.
+     static const mod::image::Map xbox{"xbox","00",nullptr,0};const uint64_t far=base+0x500;std::memcpy(raw.data()+16,&far,8);std::memcpy(raw.data()+0x28,g->game.data(),24);
+     auto there=mod::travel::structures(raw,mod::ImageBase(base,&xbox),0x1000);CHECK(there&&there->size()==1);CHECK(mod::travel::structures(raw,base,0x1000)->empty());
      raw.pop_back();CHECK(!mod::travel::structures(raw,base,0x1000));}
     CHECK(body(State{},"2").find("\"cases\":-1")!=std::string::npos);
     auto p=landing(*g,{},true);CHECK(p&&p->position==std::array<double,3>({13,31,20}));CHECK(!landing(*g,{},false));CHECK(!landing(*g,{{13,20,30}},true));CHECK(landing(*g,{{113,20,30}},true));

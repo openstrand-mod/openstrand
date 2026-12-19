@@ -29,7 +29,7 @@ std::optional<std::vector<std::array<double,3>>> structures(const std::vector<ui
     for(size_t at=0;at<table.size();at+=mod::structures::Stride){
         uint64_t a=0,b=0;uint32_t id=0;
         std::memcpy(&a,table.data()+at,8);std::memcpy(&b,table.data()+at+16,8);std::memcpy(&id,table.data()+at+0x18,4);
-        if(a<base||a>=base.address()+size||b!=a+0x10||!id)continue;
+        if(!mod::structures::classPair(base,size,a,b)||!id)continue;
         std::array<double,3> p{};std::memcpy(p.data(),table.data()+at+0x28,24);
 #ifndef MUTANT_TRAVEL_TABLE
         for(double v:p)if(!std::isfinite(v))return {};
