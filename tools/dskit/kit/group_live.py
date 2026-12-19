@@ -439,7 +439,7 @@ class Live:
             why = 'not in the world: ' + (self.ui(slot) or 'no UI line')[:200]
         if not why:
             try:
-                vitals = self.reader(slot, 'groupstate.py', 'vitals')
+                vitals = self.runtime.reader(slot, 'groupstate.py', 'vitals')
             except Exception as e:
                 vitals = {}; seen['vitals_error'] = str(e)[-160:]   # unread is said, not judged: the steps below still prove him there
             if vitals.get('dead') or vitals.get('caught'):

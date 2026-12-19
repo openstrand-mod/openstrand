@@ -476,7 +476,10 @@ class Failure(unittest.TestCase):
         live, sent = self.live(), []
         live.wait_ui = lambda slot, pred, secs: ui if pred(ui) else None
         live.ui = lambda slot: ui
-        live.reader = lambda slot, *a: vitals or {}
+        def reader(slot, script, kind):   # the runtime's: a script by name (Live.reader takes a kind of one script)
+            self.assertEqual((script, kind), ('groupstate.py', 'vitals'))
+            return vitals or {}
+        live.runtime = type('Runtime', (), dict(reader=staticmethod(reader)))()
         live.pad_done = lambda slot, lines, timeout: sent.append(lines) or pad
         try:
             live.ready('s0_ready', 0, at=at)
@@ -487,6 +490,7 @@ class Failure(unittest.TestCase):
     def test_ready_waits_for_the_place_and_for_a_standing_sam(self):
         report, sent = self.ready(at=[10.0, -5.5, 90.0])
         self.assertTrue(report['s0_ready'])
+        self.assertNotIn('vitals_error', report['ready']['s0_ready'])
         self.assertEqual(sent, [['wait 20000 until near 10.00 -5.50 3', 'wait 20000 until still 800']])
 
     def test_ready_says_why_not(self):
