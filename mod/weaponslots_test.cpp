@@ -66,7 +66,7 @@ int main(){try{
          w32(0x2a100a0+XboxLockDisp,0x13fc467);w32(0x2a100a0+XboxSetupRel,0xa0ab);w32(0x2a100a0+XboxUnlockDisp,0x13fc3f2);};
      {fx::Image im(sites());image(im);REQUIRE(verify(im.sampler).empty());
       uint64_t lock=0,unlock=0;REQUIRE(xboxImports(im.sampler,lock,unlock));
-      REQUIRE(lock==im.sampler.base+0x3e0c530&&unlock==im.sampler.base+0x3e0c538);}
+      REQUIRE(lock==im.sampler.base.address()+0x3e0c530&&unlock==im.sampler.base.address()+0x3e0c538);}
      // A changed byte of the allocator, the setup or the constructor is refused; so is a lock that is not an import call.
      {fx::Image im(sites());image(im);im.mem[0x2a100a0+0x31]^=1;REQUIRE(verify(im.sampler).find("allocator")!=std::string::npos);}
      {fx::Image im(sites());image(im);im.mem[0x2a1a1e0+3]^=1;REQUIRE(verify(im.sampler).find("setup")!=std::string::npos);}

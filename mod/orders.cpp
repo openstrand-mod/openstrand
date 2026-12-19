@@ -1,5 +1,6 @@
 #include "codepins.h"
 #include "image.h"
+#include "buildsel.h"
 #include "orders.h"
 #include "ordergate.h"
 #include <algorithm>
@@ -256,7 +257,7 @@ bool finishGraphOk(const discovery::Sampler& s){
 }
 uint64_t recordArgument(const discovery::Sampler& s,uint64_t table){
 #ifndef MUTANT_ORDER_RECORD_ARGUMENT
-    return xboxBuild(s)?table-game::DSMissionSystem::Records:table;
+    return mod::buildsel::missionRecordsThis(s.base,table);
 #else
     (void)s;return table;
 #endif

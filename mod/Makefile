@@ -1916,7 +1916,7 @@ game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/ca
 	./build/carts-test
 	for m in CARTS_SCAN_ALWAYS CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES CARTS_SEND_PINNED; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
 	./build/orders-test
-	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK ORDER_XBOX_AS_PINNED ORDER_GOAL_FALLBACK ORDER_RECORD_ARGUMENT ORDER_FINISH_GRAPH_XBOX ORDER_GOAL_BYTES && echo KILLED 16 finish and Xbox mutants
+	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK ORDER_XBOX_AS_PINNED ORDER_GOAL_FALLBACK ORDER_RECORD_ARGUMENT BUILDSEL_RECORDS_TABLE ORDER_FINISH_GRAPH_XBOX ORDER_GOAL_BYTES && echo KILLED 17 finish and Xbox mutants
 	./build/delivery-test
 	python3 -B mutants.py --sources "$(DELIVERY_SRC)" --prefix build/mutant-delivery- $(DELIVERY_MUTANTS) && echo KILLED $(words $(DELIVERY_MUTANTS)) terminal delivery mutants
 	./build/shelfmove-test
