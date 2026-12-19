@@ -56,12 +56,10 @@ namespace mod_runtime {
                 // The game's own calls, each bound only when its first bytes are the pinned image's (as the other natives are).
                 wl::Move mv;
 #ifdef _WIN32
-                static constexpr uint8_t fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
-                const auto same=[this](uint64_t rva,const uint8_t* want){return mod::codepins::differs(*sampler,"mule goal",rva,want,16).empty();};
                 // The fit test runs under the cargo manager's lock, entered and left as vehicleload does for the running build
                 // (vehicleload::cargoLock: the pinned build's thunks 0x1a03f20 / 0x1943a30, the Xbox build's import slots).
                 const mod::vehicleload::CargoLockFns lock=mod::vehicleload::cargoLock(*sampler);
-                if(lock.enter&&mod::worldcargo::carrierCallsDiffer(*sampler).empty()&&same(wl::FitRva,fitHead)){
+                if(lock.enter&&mod::worldcargo::carrierCallsDiffer(*sampler).empty()&&mod::codepins::check(*sampler,wl::fitCode()).empty()){
                     const mod::ImageBase base=sampler->base;
                     mv.fits=[base,lock](uint64_t record,uint64_t slot){
                         using Fits=bool(*)(uint64_t,uint64_t);
