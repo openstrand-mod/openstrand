@@ -55,7 +55,7 @@ Rules rulesOf(const strand::Policy&);
 // `players`: the player's own choice counts. Anything else is the host's rule: `hostDecides` is set.
 playthroughs::Start effectiveStart(const Rules&,playthroughs::Start playerChoice,bool* hostDecides=nullptr);
 // What describe() found: nothing yet (ok, generation 0), a save, or a reason it failed.
-struct Looked {bool ok=false;std::string why;storysave::Meta meta;int64_t next=1;};
+struct Looked {bool ok=false;std::string why;storysave::Meta meta;int64_t next=1;bool hostShared=false;};   // hostShared: the host's launcher says the host plays the group's one shared story (storysave announceStyle)
 playthroughs::Offer offerOf(const Looked&);                     // present only for a complete save the server has
 // The decision for one join.
 struct Plan {
@@ -64,6 +64,7 @@ struct Plan {
     playthroughs::Start start=playthroughs::Start::HostFirst;
     bool hostDecides=false;
     bool serverStory=false;   // the server's own playthrough is the one played (and made when it is not there)
+    bool newTogether=false;   // the host has no save here yet but plays the shared story: a first-time joiner starts the group's new story with the host (no download)
     std::string note;         // a plain sentence for the status line; "" when there is nothing to say
 };
 // `hasOwn`/`mine`/`lastTaken` are those of the server's playthrough (empty when it is not there yet).
@@ -93,6 +94,9 @@ struct Joined {
 // Carries the plan out with the store: finds or makes the server's playthrough, switches to it and takes the host's save
 // (`fetch` downloads it first, so a failed or cancelled download changes nothing). Every failure is a plain sentence in
 // `status` and `start` false; a switch that went wrong is put back. Never starts when the store cannot be used.
+// A playthrough made for a New Game together has the extra field new_together (no host save was taken): later joins treat it as one that
+// took the host's save, so it continues from the player's own save and the host's first upload never replaces it. `lastTaken` for planJoin.
+std::string lastTakenOf(const playthroughs::Store&,const playthroughs::Playthrough&);
 struct JoinTarget {std::string serverId,serverName,hash;saves::Account account;};
 Joined enactJoin(playthroughs::Store&,const Plan&,Answer,const JoinTarget&,Spoof,
                  const std::function<bool(std::string& bytes,std::string& why)>& fetch);

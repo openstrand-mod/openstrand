@@ -171,6 +171,47 @@ static void rules_and_plans() {
     plan=pf::planJoin({"on","host_always"},pt::Start::Mine,true,mine,"aa-1",host);CHECK(plan.act==pf::Plan::Take&&plan.hostDecides&&plan.decision.report&&!plan.note.empty());
 }
 static std::vector<std::string> names(pt::Store& s){std::vector<std::string> v;for(auto& p:s.list())v.push_back(p.name);return v;}
+// A New Game together: the host plays the shared story but has no save on the server yet. A first-time joiner joins the group's playthrough
+// (empty, the same story the host's first save will be); "each our own story" and "my own always" keep the joiner's own.
+static void new_game_together() {
+    Tree t("together");const std::string server="abcdef12345";
+    testsup::write_file(t.account()/"manualsave0"/"checkpoint.dat",save(28,5,"Capital Knot City"));
+    pt::Store s(t.cfg());s.open();CHECK(s.ok());auto first=s.active();
+    pf::Rules rules{"on","players"};auto none=looked(0,"");none.hostShared=true;
+    auto noFetch=[&](std::string&,std::string&){CHECK(false);return false;};
+    auto plan=pf::planJoin(rules,pt::Start::HostFirst,false,{},"",none);
+    CHECK(plan.act==pf::Plan::Mine&&plan.newTogether&&plan.serverStory&&!plan.note.empty());
+    auto own=none;own.hostShared=false;auto ownPlan=pf::planJoin(rules,pt::Start::HostFirst,false,{},"",own);
+    CHECK(!ownPlan.newTogether&&!ownPlan.serverStory);                                                          // "each our own story": the joiner keeps theirs
+    CHECK(!pf::planJoin({"on","mine"},pt::Start::HostFirst,false,{},"",none).newTogether);                      // "my own always"
+    CHECK(!pf::planJoin({"on","players"},pt::Start::Mine,false,{},"",none).newTogether);
+    CHECK(!pf::planJoin({"off","players"},pt::Start::HostFirst,false,{},"",none).newTogether);                  // the server keeps no story save
+    CHECK(pf::planJoin({"on","host_always"},pt::Start::Mine,false,{},"",none).newTogether);                     // the host's rule wins over the player's choice
+    auto saved=looked(1,"Order In Progress: No. 1 \"A\" - 00:10:00");saved.hostShared=true;
+    CHECK(!pf::planJoin(rules,pt::Start::HostFirst,false,{},"",saved).newTogether);                             // the host has a save: the first-time take, as before
+    auto j=pf::enactJoin(s,ownPlan,pf::Answer::Take,T(server),pf::Spoof::None,noFetch);CHECK(j.start&&s.active()==first&&s.list().size()==1);
+    j=pf::enactJoin(s,plan,pf::Answer::Take,T(server),pf::Spoof::None,noFetch);
+    CHECK(j.start&&s.list().size()==2&&s.active()!=first&&j.playthrough==s.active());
+    auto shared=*s.get(s.active());CHECK(shared.kind==pt::Kind::Shared&&shared.serverId==server&&!s.progress(shared.id).known);   // empty: a new story
+    CHECK(s.progress(first).playSeconds==28*3600+5*60+9);                                                       // theirs is untouched
+    {auto story=pf::joinerStory(rules,s.get(s.active()),server);CHECK(story.group&&story.shared);}           // the game plays the group's story at once
+    // a second join before anything was played (host still has no save): the same playthrough, nothing new
+    s.activate(first);
+    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,s.hasProgress(shared.id),s.progress(shared.id),pf::lastTakenOf(s,shared),none),pf::Answer::Take,T(server),pf::Spoof::None,noFetch);
+    CHECK(j.start&&s.active()==shared.id&&s.list().size()==2);
+    // the group played it; the host's first save is the same story: the joiner continues their own, the host's save does not replace it
+    testsup::write_file(t.account()/"manualsave0"/"checkpoint.dat",save(0,40,"Somewhere"));s.refresh(shared.id);CHECK(s.hasProgress(shared.id));
+    auto later=looked(1,"Order In Progress: No. 1 \"A\" - 02:00:00");later.hostShared=true;
+    auto again=pf::planJoin(rules,shared.start,true,s.progress(shared.id),pf::lastTakenOf(s,*s.get(shared.id)),later);
+    CHECK(again.act==pf::Plan::Mine&&!again.newTogether);
+    // a joiner who never played it takes the host's first save into that same playthrough
+    {Tree u("together-idle");pt::Store v(u.cfg());v.open();
+     auto k=pf::enactJoin(v,pf::planJoin(rules,pt::Start::HostFirst,false,{},"",none),pf::Answer::Take,T(server),pf::Spoof::None,noFetch);CHECK(k.start);
+     auto id=v.active();auto laterPlan=pf::planJoin(rules,pt::Start::HostFirst,v.hasProgress(id),v.progress(id),pf::lastTakenOf(v,*v.get(id)),later);
+     CHECK(laterPlan.act==pf::Plan::Take&&laterPlan.serverStory);
+     auto hostSave=save(0,41);auto took=pf::enactJoin(v,laterPlan,pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string& b,std::string&){b=hostSave;return true;});
+     CHECK(took.start&&v.active()==id&&v.progress(id).known);}
+}
 static void enacting() {
     Tree t("join");const std::string server="abcdef12345";
     auto mineSave=save(28,5,"Capital Knot City");testsup::write_file(t.account()/"manualsave0"/"checkpoint.dat",mineSave);
@@ -337,7 +378,7 @@ static void downloading() {
 }
 
 int main(){
-    settings();words();blocker();rules_and_plans();enacting();sharing();downloading();
+    settings();words();blocker();rules_and_plans();enacting();new_game_together();sharing();downloading();
     if(failures){std::fprintf(stderr,"playflow oracle: %u check(s) failed\n",failures);return 1;}
     std::puts("playflow oracle: ok");return 0;
 }

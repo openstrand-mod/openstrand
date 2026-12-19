@@ -29,7 +29,7 @@ std::string read(const std::filesystem::path& p){std::ifstream f(p,std::ios::bin
 bool describe(const strand::Target& t,const Fetch& fetch,Description& out,std::string& why){
     strand::Http h;if(!exchange(t,fetch,"GET","story-save"+query(t),"",h,why))return false;
     Description d;if(!metadata(h.body,d.save)){why="Invalid story checkpoint description.";return false;}
-    try{auto v=json::parseFile(h.body,wire::HeaderBytes);d.nextGeneration=v.get("next_generation").integer();if(v.has("finished"))d.finished=wire::metadata(v.get("finished"));}catch(const std::exception&){return false;}
+    try{auto v=json::parseFile(h.body,wire::HeaderBytes);d.nextGeneration=v.get("next_generation").integer();d.hostShared=v.get("host_shared").boolean();if(v.has("finished"))d.finished=wire::metadata(v.get("finished"));}catch(const std::exception&){return false;}
     if(d.nextGeneration<=d.save.generation||d.nextGeneration<=0){why="Invalid story checkpoint generation.";return false;}
     out=std::move(d);return true;}
 bool describe(const strand::Target& t,const Fetch& fetch,Meta& out,std::string& why){Description d;if(!describe(t,fetch,d,why))return false;out=d.save;return true;}
@@ -92,6 +92,13 @@ bool put(strand::Target t,const Fetch& fetch,const saves::Checkpoint& c,int64_t 
 }
 bool remove(strand::Target t,const Fetch& fetch,std::string& why){strand::Policy p;strand::Http h;return owner::connect(t,fetch,p,why)&&exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),"{\"op\":\"remove\"}",h,why);}
 bool forgetFinished(strand::Target t,const Fetch& fetch,std::string& why){strand::Policy p;strand::Http h;return owner::connect(t,fetch,p,why)&&p.hostFinish&&exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),"{\"op\":\"forget_finished\"}",h,why);}
+bool announceStyle(strand::Target t,const Fetch& fetch,bool shared,std::string& why){
+    strand::Policy p;strand::Http h;if(!owner::connect(t,fetch,p,why))return false;
+    if(p.value("story_save")!="on")return true;
+#ifdef MUTANT_STORYCLIENT_STYLE
+    shared=false;
+#endif
+    return exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),std::string("{\"op\":\"shared_story\",\"shared\":")+(shared?"true":"false")+"}",h,why);}
 std::optional<saves::Checkpoint> Publisher::newestToPublish(const saves::Checkpoint& c,const std::filesystem::path& file,const Meta& server,int64_t now,bool running,bool exit){
     try{
         if(!std::filesystem::is_regular_file(std::filesystem::symlink_status(file))){observed_=false;return {};}

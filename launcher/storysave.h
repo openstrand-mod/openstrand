@@ -24,7 +24,10 @@ Download download(const strand::Target&,const Fetch&,const Meta&,const std::file
 bool put(strand::Target,const Fetch&,const saves::Checkpoint&,int64_t generation,Meta&,std::string& why,const json::Value& coverage={});
 bool remove(strand::Target,const Fetch&,std::string& why);
 bool forgetFinished(strand::Target,const Fetch&,std::string& why);
-struct Description { Meta save;int64_t nextGeneration=1;std::optional<Meta> finished; };
+// The host's launcher tells the server whether the host plays the group's one shared story (true) or each player their own (false), with the
+// owner's key. True also when the server keeps no story save (nothing to tell). A first-time joiner reads it (Description::hostShared).
+bool announceStyle(strand::Target,const Fetch&,bool shared,std::string& why);
+struct Description { Meta save;int64_t nextGeneration=1;std::optional<Meta> finished;bool hostShared=false; };   // hostShared: the host's launcher said the host plays the group's one shared story (announceStyle)
 bool describe(const strand::Target&,const Fetch&,Description&,std::string& why);
 class Publisher {
     std::filesystem::path previous_;uintmax_t size_=0;std::filesystem::file_time_type time_{};std::string hash_;

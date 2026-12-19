@@ -9,12 +9,12 @@
 namespace world::storysave {
 class Store {
     struct Save { Meta meta;std::string bytes; };
-    std::mutex lock_;std::filesystem::path path_,worldPath_;std::vector<Save> kept_;Save pending_;int64_t high_=0;bool available_=true;
+    std::mutex lock_;std::filesystem::path path_,worldPath_;std::vector<Save> kept_;Save pending_;int64_t high_=0;bool available_=true;bool hostShared_=false;   // what the host's launcher said about the host's play style (op shared_story); not kept across a server restart: the launcher says it at every host start
     static Reply reply(int status,const std::string& message){auto v=json::Value::object();v.set("message",message);return {status,v.dump()};}
     Reply state(int64_t now,bool complete) const {auto v=kept_.empty()?document(Meta{},now):document(kept_.front().meta,now);size_t at=pending_.bytes.size();
         for(auto& s:kept_)if(!s.meta.coverage.isNull()){v.set("finished",document(s.meta,now));break;}
         if(at&&int64_t(at)==pending_.meta.size)at-=std::min(at,ChunkBytes); // retry the final chunk after a failed disk commit
-        v.set("complete",complete);v.set("offset",int64_t(complete?0:at));v.set("next_generation",high_+1);return {200,v.dump()};}
+        v.set("host_shared",hostShared_);v.set("complete",complete);v.set("offset",int64_t(complete?0:at));v.set("next_generation",high_+1);return {200,v.dump()};}
     bool persist(const std::vector<Save>& saves,int64_t high){
 #ifdef MUTANT_STORYSAVE_PERSIST
         (void)saves;(void)high;return true;
@@ -85,6 +85,14 @@ public:
 #ifndef MUTANT_STORYSAVE_POLICY
             if(w.policy().storySave!="on")return reply(403,"story saves are switched off");
 #endif
+            if(owner&&in.get("op").string()=="shared_story"){
+                // The host's launcher says whether the host plays the group's one shared story (true) or each player their own (false), so a
+                // first-time joiner can join the group's playthrough before the host has any save here (a New Game together).
+                if(in.get("shared").kind()!=json::Value::Bool)return reply(400,"shared must be true or false");
+#ifndef MUTANT_STORYSAVE_HOSTSTYLE
+                hostShared_=in.get("shared").boolean();
+#endif
+                return state(now,true);}
             if(!owner){
                 if(call=="story-save")return state(now,true);
                 auto number=[](const std::string& s)->int64_t{if(s.empty()||s.size()>19||s.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("number");return std::stoll(s);};

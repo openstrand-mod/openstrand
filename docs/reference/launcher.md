@@ -70,7 +70,11 @@ server) and every game connects to that server alone.
      `openstrand-server.exe` on `P` TCP and UDP (the launcher does not check or modify server firewall rules).
   3. On a keyed server (`identity=keys`), waits up to 10 s for the server to answer and requests a sign-in ticket and
      relay token before writing `mod.json`. With shared story, sends the host's newest save to the server before the
-     game starts, so that a player joining for the first time takes it.
+     game starts, so that a player joining for the first time takes it. It also tells the server whether the host plays the shared
+     story or each player their own (`shared_story`, below the owner operations in the server API), so that a first-time joiner
+     can join the group's playthrough when the host has no save there yet (a New Game together: the joiner's new shared playthrough
+     starts empty, the host's first save is the same story, and the joiner continues their own save afterwards). With "Each our own
+     story", or a start rule of "my own always", the joiner keeps their own story.
   4. Writes `mod.json` and launches the game through Steam.
 - **Joiner:** pastes a `DSG-...` group invite (code, join URL or `openstrand://` link; clipboard is offered
   automatically):

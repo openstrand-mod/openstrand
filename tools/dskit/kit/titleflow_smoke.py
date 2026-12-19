@@ -41,6 +41,12 @@ playthrough of the server and now plays a new shared one of it. Once both are on
 host account and pN, the host's status says leader=1 and the guest's owner_seen=1; then the default scenario. The ending
 stops the launcher's server by its exact path and puts each copy's launcher state back.
 
+`TITLEFLOW_NEWJOIN=1` (with TITLEFLOW_LAUNCHER=1) is a New Game together: s0 has no save first (the empty baseline `nosave` in the
+save baselines folder), so the host's launcher has nothing to share and only tells the server the host plays the shared story.
+Checks: the server's story-save says generation 0 and `host_shared`; the joiner plays a new, EMPTY shared playthrough of the
+server (`new_together`, no title, no host fingerprint) beside its own; both configs story_shared; both games reach the title with
+the flow on, the host leads and the guest sees the owner. The scenario stops there (the host has no save to Continue).
+
 `TITLEFLOW_RELEASE=lab-continue` / `lab-any` keep the older lab-verb scenario (renamed from continue/any): the host sends
 `titleflow gate` (the guest's `titleflow status` reports `directive=gate_load#N`), the guest's pad Continue is refused,
 then `titleflow allow continue` makes the guest's coordinator log the synchronized load and reach the world; `lab-any`
@@ -176,6 +182,13 @@ def newgame_plan():
                               + ('the guest\'s synchronized load' if release == 'lab-continue'
                                  else 'the guest\'s own Continue passes the gate'),
                               'the guest reaches the world']
+        if os.environ.get('TITLEFLOW_LAUNCHER') == '1' and os.environ.get('TITLEFLOW_NEWJOIN') == '1':
+            return {'scenario': {'mode': 'launcher-newjoin', 'config': "the launchers' own configs (s0 --group-host with NO save, s1 a first-time --group-join)",
+                                 'server': 'started by the host launcher: Friends preset, no player keys; no story save, host_shared true',
+                                 'steps': ['s0 has no save (baseline nosave): nothing for the host launcher to share, it only says it plays the shared story',
+                                           'the server has generation 0 and host_shared true',
+                                           'the joiner plays a new, empty shared playthrough of the server (new_together), both configs story_shared',
+                                           'both games on the title with the flow on, the host leader and the guest seeing the owner']}}
         if os.environ.get('TITLEFLOW_LAUNCHER') == '1' and release == 'auto':
             return {'scenario': {'mode': 'launcher', 'config': "the launchers' own configs (s0 --group-host, s1 a first-time --group-join) plus "
                                  + ', '.join(sorted(LAUNCHER_SWITCHES)),
@@ -232,6 +245,9 @@ check, report, ds, log = live.check, live.report, live.ds, live.log
 
 TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
 LAUNCHER = os.environ.get('TITLEFLOW_LAUNCHER') == '1'
+NEWJOIN = os.environ.get('TITLEFLOW_NEWJOIN') == '1'   # with TITLEFLOW_LAUNCHER: the host has no save on the server (a New Game together)
+if NEWJOIN and not LAUNCHER:
+    raise SystemExit('TITLEFLOW_NEWJOIN needs TITLEFLOW_LAUNCHER=1')
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'
 TOGETHER = together_mode()
@@ -967,6 +983,12 @@ def judge_launcher_group(group):
     check('joiner_first_time', bool(server_id) and not any(p.get('server_id') == server_id for p in before.get('playthroughs', [])))
     active = next((p for p in after.get('playthroughs', []) if p.get('id') == after.get('active')), {})
     live.require('joiner_plays_the_groups_story', active.get('kind') == 'shared' and active.get('server_id') == server_id)
+    if NEWJOIN:
+        # A New Game together: the host had no save to share, the joiner still plays the group's playthrough, empty and marked.
+        report['joiner_active_playthrough'] = {k: active.get(k) for k in ('kind', 'server_id', 'new_together', 'title', 'host_fingerprint')}
+        live.require('joiner_playthrough_empty_new_together', active.get('new_together') == '1' and not active.get('host_fingerprint')
+                     and not active.get('title'))
+        check('joiner_has_one_more_playthrough', len(after.get('playthroughs', [])) == len(before.get('playthroughs', [])) + 1)
     return account.group(1) if account else ''
 
 
@@ -1039,7 +1061,7 @@ try:
         import keylessgroup
         import time
         PAIR = keylessgroup.Pair(live, live.mod, live.lab, live.run, 100000 + int(time.time()) % 800000)
-        group = PAIR.start(LAUNCHER_SWITCHES)
+        group = PAIR.start(LAUNCHER_SWITCHES, host_saves=not NEWJOIN)
         host_account = judge_launcher_group(group)
         live.port, live.key = group['port'], group['key']
     else:
@@ -1053,6 +1075,12 @@ try:
         stray = sorted(k for k in TITLE_FLOW_KEYS if k in written)
         report[f'config_title_flow_keys_s{slot}'] = stray
         live.require(f'default_config_s{slot}', written.get('story_shared') is True and not stray)
+    if NEWJOIN:
+        # The server has no save of the host's but knows the host plays the shared story (read as a player reads it).
+        described = live.http('GET', f'/coop/story-save?player=p{CONFIGURED[1].get("player_id")}')
+        report['server_story_save'] = {k: described.get(k) for k in ('generation', 'host_shared', 'next_generation')}
+        live.require('server_has_no_host_save', described.get('generation') == 0)
+        live.require('server_knows_host_shares_story', described.get('host_shared') is True)
     # The server is the friends preset, with the two rules titleflow is gated by explicitly on.
     policy = live.http('GET', '/coop/policy')
     rules = {row.get('key'): row.get('value') for row in policy.get('settings', [])}
@@ -1099,6 +1127,8 @@ try:
         run_newgame()
     elif TOGETHER:
         run_newgame_together()
+    elif NEWJOIN:
+        check('alive', live.alive())   # the group is made and both games are on the title with the flow on: the host has no save to Continue
     elif RELEASE == 'auto':
         run_automatic()
     else:

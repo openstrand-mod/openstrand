@@ -1240,9 +1240,9 @@ class FakePair:
     def __init__(self, live, mod, lab, run, session):
         FakePair.made.append(session)
 
-    def start(self, switches, baseline=('ep3-28h',)):
+    def start(self, switches, baseline=('ep3-28h',), host_saves=True):
         import copy
-        FakePair.switches = dict(switches)
+        FakePair.switches, FakePair.host_saves = dict(switches), host_saves
         return copy.deepcopy(FakePair.group)
 
     def players(self):
@@ -1299,6 +1299,56 @@ class LauncherGroup(unittest.TestCase):
         self.assertEqual(len(FakePair.made), 1)
         self.assertEqual((w.ui(0), w.ui(1)), (WORLD, WORLD))
         self.assertFalse([c for c in w.calls if c[0] == 'setup'], 'the kit server is not used')
+
+    def newjoin(self, *, saved=0, shared=True, change=None, failing=None):
+        """TITLEFLOW_NEWJOIN: the host has no save on the server (a New Game together); the joiner still plays the group's story."""
+        import keylessgroup
+        from unittest import mock
+        def empty(g):
+            g['joiner_after']['playthroughs'][1].update({'new_together': '1', 'title': '', 'host_fingerprint': ''})
+            if change:
+                change(g)
+        group = launcher_group()
+        empty(group)
+        FakePair.group, FakePair.made = group, []
+        FakePair.players_ = [(HOST_ACCOUNT, 'Porter'), ('p555', 'Porter')]
+        w = titleflow_world()
+        w.http_rules.insert(0, ('GET', __import__('re').compile(r'/coop/policy'), lambda w, body, token: {
+            'preset': 'friends', 'settings': [{'key': 'story_save', 'value': 'on'}, {'key': 'cargo', 'value': 'on'},
+                                              {'key': 'identity', 'value': 'none'}]}))
+        w.http_rules.insert(0, ('GET', __import__('re').compile(r'/coop/story-save\?player=p555'), lambda w, body, token: {
+            'generation': saved, 'next_generation': saved + 1, 'host_shared': shared}))
+        with mock.patch.object(keylessgroup, 'Pair', FakePair), \
+                mock.patch.object(keylessgroup, 'wait_players', lambda pair, count, seconds=60: pair.players()):
+            report, code = run_smoke('titleflow', w, env=dict(LAUNCHER_ENV, TITLEFLOW_NEWJOIN='1'))
+        if failing is None:
+            self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
+            for name in ('server_has_no_host_save', 'server_knows_host_shares_story', 'joiner_playthrough_empty_new_together'):
+                self.assertIs(report.get(name), True, name)
+            self.assertIs(FakePair.host_saves, False)
+        else:
+            self.assertEqual(code, 1, (failing, report.get('error')))
+            self.assertIs(report.get(failing), False, (failing, report))
+        return report
+
+    def test_a_new_game_together_joiner_plays_the_groups_empty_playthrough(self):
+        self.newjoin()
+        self.assertEqual(json.loads(subprocess.run([sys.executable, str(KIT / 'titleflow_smoke.py'), 't1', '--plan'], capture_output=True, text=True,
+                                                   env=dict(os.environ, TITLEFLOW_LAUNCHER='1', TITLEFLOW_NEWJOIN='1')).stdout or '{}').get('scenario', {}).get('mode'),
+                         'launcher-newjoin')
+
+    def test_a_new_game_together_fails_without_what_it_needs(self):
+        self.newjoin(saved=3, failing='server_has_no_host_save')                      # the host had a save after all: not this scenario
+        self.newjoin(shared=False, failing='server_knows_host_shares_story')          # the server was never told the host plays the shared story
+        def own(g):
+            g['joiner_after']['active'] = 'own1'
+        self.newjoin(change=own, failing='joiner_plays_the_groups_story')            # the joiner kept their own story
+        def taken(g):
+            g['joiner_after']['playthroughs'][1]['host_fingerprint'] = 'abc'
+        self.newjoin(change=taken, failing='joiner_playthrough_empty_new_together')   # it took a host save
+        def plain(g):
+            g['joiner_after']['playthroughs'][1].pop('new_together')
+        self.newjoin(change=plain, failing='joiner_playthrough_empty_new_together')
 
     def test_the_plan_names_the_launcher_mode(self):
         plan = json.loads(subprocess.run([sys.executable, str(KIT / 'titleflow_smoke.py'), 't1', '--plan'], capture_output=True,

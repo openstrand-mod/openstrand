@@ -66,7 +66,7 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Server owner |  | Opens the controls of the server you host: its players, what waits for your review and its rules. | when clicked | host | In development — not ready for testing |
 | Invite code |  | The code friends paste under Join a friend to join you. Anyone who has it can join, so share it only with people you want. | now | host | none |
 | Copy invite |  | Copies your invite code so you can send it to your friends. | when clicked | me | none |
-| Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time, then continues their own. Your newest save is kept on the server. | only as host | host | none |
+| Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time (with no save of yours on the server yet, a New Game together, they join the group's new story empty), then continues their own. Your newest save is kept on the server. | only as host | host | none |
 | Each our own story |  | This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other. | only as host | host | none |
 | Change playthrough |  | Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save. | when clicked | me | none |
 

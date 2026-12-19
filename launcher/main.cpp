@@ -474,6 +474,10 @@ void hostIdentity(Session& s){
 // launcher looks before the window's sharing rounds have sent it, starts from it the first time (the owner's default) and
 // plays the group's story. The window's rounds go on from there (beginSharing, shareTick). Never in the way of the start.
 void shareBeforeStart(const Session& s){
+    // The server learns the host's play style first (with no save of the host's there yet, a first-time joiner joins the group's playthrough
+    // when the host plays the shared story: a New Game together), then the host's newest save goes up when there is one.
+    try{std::string why;auto t=targetOf(s);if(!storysave::announceStyle(t,strand::transport(t),hostSet.story==pf::Story::Shared,why))diagnostic.Line("host play style not told to the server: "+why);}
+    catch(const std::exception& e){diagnostic.Line(std::string("host play style not told to the server: ")+e.what());}
     if(hostSet.story!=pf::Story::Shared)return;
     storysave::Publisher publisher;std::string resetSeen,covered;pf::PublishResult r;
     try{
@@ -1116,7 +1120,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     if(rule.storySave!="on")return true;                      // the server keeps no story save: the active playthrough carries on
     auto t=targetOf(s);{std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){said="The host's save was not looked at ("+why+"). You start from your own save.";return true;}}
     auto send=strand::transport(t);pf::Looked look;std::optional<storysave::Meta> finished;
-    {storysave::Description d;look.ok=storysave::describe(t,send,d,look.why);if(look.ok){look.meta=d.save;look.next=d.nextGeneration;finished=d.finished;}}
+    {storysave::Description d;look.ok=storysave::describe(t,send,d,look.why);if(look.ok){look.meta=d.save;look.next=d.nextGeneration;look.hostShared=d.hostShared;finished=d.finished;}}
     auto hash=pf::groupHash(s.secret,s.listed.on?s.listed.prefix:std::string());
     bool mismatch=false,adopt=false;auto mine=pf::findShared(*store,rules.server,hash,mismatch,adopt);
     auto spoof=pf::Spoof::None;
@@ -1131,7 +1135,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         auto taken=ff::readTaken([&](const std::string& key){return store->field(mine->id,key);});
         offer=ff::offerAtStart(mine->kind,pf::effectiveStart(rule,mine->start),*finished,taken,rules.server,store->field(mine->id,"finish_host_playthrough"),look.next);
     }
-    auto plan=pf::planJoin(rule,mine?mine->start:pt::Start::HostFirst,hasOwn,hasOwn?store->progress(mine->id):pt::Summary{},mine?mine->hostFingerprint:std::string(),look);
+    auto plan=pf::planJoin(rule,mine?mine->start:pt::Start::HostFirst,hasOwn,hasOwn?store->progress(mine->id):pt::Summary{},mine?pf::lastTakenOf(*store,*mine):std::string(),look);
     // The finished save stands in only where the plan would keep the player's own save under host_first; every plan that takes or
     // asks about the host's save keeps the server's newest one (it is never older than what the player took).
     bool finishedOffer=ff::offerInstead(plan,offer);
