@@ -2,6 +2,7 @@
 // asked to sign in only while its login task is idle, a bounded number of times.
 #include "online.h"
 #include <cstdio>
+#include <vector>
 #include "../common/test_support.h"
 using namespace mod::online;
 int main(){
@@ -41,6 +42,10 @@ int main(){
     CHECK(f.tick(knocked));
     Resumer cap;unsigned resumed=0;for(unsigned i=0;i<3*Resumer::MaxResumes;++i){cap.tick(signedIn);resumed+=cap.tick(knocked);}
     CHECK(resumed==Resumer::MaxResumes);
+    // The Xbox build's token step done without a token: the settings byte, then the sign-in request's step; nothing else moves.
+    std::vector<uint8_t> task(0x400,0xee),settings(0x60,0x11);settings[SettingsOffline]=1;task[TaskStep]=1;
+    skipToken(task.data(),settings.data());CHECK(task[TaskStep]==3&&task[TaskOffline]==1);
+    size_t moved=0;for(size_t i=0;i<task.size();++i)moved+=task[i]!=0xee;CHECK(moved==2);
     if(failures)return 1;
     std::puts("online tests passed");return 0;
 }

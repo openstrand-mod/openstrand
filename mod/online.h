@@ -43,6 +43,13 @@ public:
 private:
     bool signedIn_=false;unsigned resumes_=0;
 };
+// The Xbox app's build: its login task's step 1 (the task's virtual function at +0x50) asks Xbox Live for a token made for the
+// sign-in address. Xbox Live issues none for a private server's address, and the game then goes offline with its error 10000.
+// The group's server needs none (the launcher's address names the player), so for that address the step is done without one:
+// the settings byte copied as the game's does, the token text left as it is (empty), the task at step 3, the sign-in request.
+// A player's Xbox Live token is so never made for, or sent to, a group's server.
+constexpr uint64_t TaskOffline=0x330,TaskStep=0x38,SettingsOffline=0x59;
+void skipToken(uint8_t* task,const uint8_t* settings);
 struct Api {
     std::function<State()> state;
     std::function<bool(const std::string&)> point;   // false: the game's address string is not the one this build has

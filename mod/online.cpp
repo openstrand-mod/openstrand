@@ -35,6 +35,16 @@ bool Resumer::tick(const State& s){
 #endif
     signedIn_=false;++resumes_;return true;   // asked again only after the game reads signed in once more
 }
+void skipToken(uint8_t* task,const uint8_t* settings){
+#ifndef MUTANT_ONLINE_TOKEN_SETTING
+    task[TaskOffline]=settings[SettingsOffline];
+#endif
+#ifndef MUTANT_ONLINE_TOKEN_STEP
+    task[TaskStep]=3;
+#else
+    task[TaskStep]=2;   // the step that waits for Xbox Live's answer
+#endif
+}
 #ifdef _WIN32
 namespace {
 // The game's string assignment (destination, source), and the replacement for both body functions: the body goes
@@ -42,11 +52,18 @@ namespace {
 void(*assignString)(void*,void*)=nullptr;
 bool plainBody(int,void* in,void* out){assignString(out,in);return true;}
 bool same(discovery::Sampler& s,const codepins::Pin& p){return codepins::differs(s,p).empty();}
-// Both body functions become `mov rax, plainBody; jmp rax`, together or not at all.
-bool redirectBoth(uint64_t a,uint64_t b){
+// The Xbox build's places (its login task class, vtable 0x45fcde0; the network settings object's pointer).
+constexpr image::BuildOnly XboxTokenSlot={"xbox",0x45fce30},XboxSettings={"xbox",0x54a4dc8};
+const uint8_t* const* settingsSlot=nullptr;
+void withoutToken(uint8_t* task){skipToken(task,*settingsSlot);}
+// Both body functions become `mov rax, plainBody; jmp rax`, and on the Xbox build the token step's slot becomes withoutToken,
+// all together or not at all. tokenSlot 0: the build has none.
+bool redirectBoth(uint64_t a,uint64_t b,uint64_t tokenSlot,uint64_t tokenStep){
     static codepatch::Group group("online plain bodies");
     const uint64_t to=reinterpret_cast<uint64_t>(&plainBody);
-    std::string why;return group.apply({codepatch::code("read body",a,codepatch::jump(codepatch::Jump::Rax12,a,to)),codepatch::code("write body",b,codepatch::jump(codepatch::Jump::Rax12,b,to))},why);}
+    std::vector<codepatch::Item> items{codepatch::code("read body",a,codepatch::jump(codepatch::Jump::Rax12,a,to)),codepatch::code("write body",b,codepatch::jump(codepatch::Jump::Rax12,b,to))};
+    if(tokenSlot)items.push_back(codepatch::slot("sign-in token step",tokenSlot,reinterpret_cast<uint64_t>(&withoutToken),tokenStep));
+    std::string why;return group.apply(items,why);}
 }
 #endif
 Api nativeApi(discovery::Sampler& s){
@@ -81,6 +98,14 @@ Api nativeApi(discovery::Sampler& s){
     static const codepins::Pin assignPin{"online string assignment",assignRva,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x39,0x48,0x8b,0xf2,0x48,0x8b,0xd9}};
     if(!same(s,readPin)||!same(s,writePin)||!same(s,assignPin))
         throw std::runtime_error("gateway body functions differ");
+    const bool xbox=codepins::buildName(s)=="xbox";
+    static const codepins::OnlyPin tokenPin{"sign-in token step",image::BuildOnly{"xbox",0x3a68a70},
+        {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1,
+         0x48,0x8b,0xe9,0x0f,0xb6,0x48,0x59,0x88,0x8d,0x30,0x03,0x00,0x00}};
+    uint64_t tokenSlot=0,tokenStep=0;
+    if(xbox){
+        if(auto why=codepins::compare(s,tokenPin);!why.empty())throw std::runtime_error(why);
+        tokenSlot=s.base.only(XboxTokenSlot);tokenStep=s.base.only(tokenPin.at);settingsSlot=reinterpret_cast<const uint8_t* const*>(s.base.only(XboxSettings));}
     using RequestFn=void(*)(void*,uint8_t);
     auto request=reinterpret_cast<RequestFn>(s.base+requestRva);auto* sp=&s;const mod::ImageBase base=s.base;
     auto buffer=std::make_shared<std::vector<uint8_t>>();
@@ -100,9 +125,9 @@ Api nativeApi(discovery::Sampler& s){
         uint64_t now=0;if(!sp->read(base+addressSlot,&now,8))return false;
         *reinterpret_cast<uint64_t*>(base+addressSlot)=reinterpret_cast<uint64_t>(buffer->data()+16);
         return true;};
-    a.plain=[base,readRva,writeRva,assignRva]{
+    a.plain=[base,readRva,writeRva,assignRva,tokenSlot,tokenStep]{
         assignString=reinterpret_cast<void(*)(void*,void*)>(base+assignRva);
-        return redirectBoth(base+readRva,base+writeRva);};
+        return redirectBoth(base+readRva,base+writeRva,tokenSlot,tokenStep);};
     a.resume=[sp,base,taskSlot]{
         uint64_t task=0;uint32_t ts=0;uint8_t step=0;
         if(!sp->read(base+taskSlot,&task,8)||!task||!sp->read(task+8,&ts,4)||!sp->read(task+0x38,&step,1)||ts!=3||step!=3)return false;
