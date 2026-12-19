@@ -13,7 +13,8 @@ namespace {
 std::vector<mod::fakexbox::Site> sites(){
     return {{0x2f5a310,0x2f45990,24},{0x2f6f4a0,0x34a3081,24},{0x2f5a678,0x3492277,19},{0x242d660,0x3492333,24},
             {0x2f5a65a,0x3492249,20},{0x2f5a68b,0x349228a,14},{0x2f5a6b2,0x34922b1,25},{0x1c43e24,0x23f9c26,24},
-            {0x1c34496,0x1ca705f,11},{0x1c344b5,0x1ca707c,5}};
+            {0x1c34496,0x1ca705f,11},{0x1c344b5,0x1ca707c,5},
+            {0x2f7c74a,0x34dd7d5,7},{0x2f7c751,0x34dd7e3,4}};
 }
 }
 int main(){
@@ -80,6 +81,14 @@ int main(){
          if(!why.empty())std::printf("xbox: %s\n",why.c_str());
          CHECK(why.empty());}
      CHECK(img.build(0x2f5a310)==0x2f45990&&img.build(0x2f5a65a)==0x3492249);}
+    // SetDriver's NPC bits: the Xbox build puts the hub load between the load of +0x898 and the or, so the pinned bytes are not there.
+    {mod::fakexbox::Image img(sites());
+     const auto& row=mod::drivepins::npcBits()[0];
+     CHECK(row.rva==0x2f7c74a&&img.build(0x2f7c74a)==0x34dd7d5);
+     img.bytes(img.build(row.rva),row.bytes);
+     CHECK(!mod::codepins::compare(img.sampler,row).empty());   // the pinned bytes: refused on Xbox
+     img.put(row);
+     CHECK(mod::codepins::compare(img.sampler,row).empty());}
     // The pinned bytes where the build has its own: refused (the Xbox rows are what is compared there).
     {mod::fakexbox::Image img(sites());
      for(const auto& p:mod::drivepins::controller())img.bytes(img.build(p.rva),p.bytes);

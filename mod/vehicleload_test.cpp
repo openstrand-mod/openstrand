@@ -211,6 +211,11 @@ void xbox(){
     const auto x=mod::vehicleload::lockCalls("xbox"),p=mod::vehicleload::lockCalls("");
     CHECK(!x.thunks&&x.enter==0x3b3a528&&x.leave==0x3b3a538);
     CHECK(p.thunks&&p.enter==0x1a03f20&&p.leave==0x1943a30&&mod::vehicleload::lockThunkPins()[0].rva==p.enter);
+    // The thunks are absent there by design (the import slots are used): their rows are refused on the Xbox build, never matched.
+    for(const auto& row:mod::vehicleload::lockThunkPins()){
+        const std::string why=mod::codepins::compare(img.sampler,row);
+        CHECK(why.find("absent in this game build")!=std::string::npos);}
+    CHECK(mod::vehicleload::lockThunkPins().size()==2&&mod::vehicleload::lockThunkPins()[1].rva==p.leave);
 }
 int main(){
     aiming();carriers();rides();loaded();full();broken();gone();notHis();xbox();

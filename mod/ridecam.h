@@ -22,6 +22,7 @@
 // The design, the four writes, the parameters and the filter detours are from Stranded Together (TrollTaylor/stranded-together
 // @937adbe, native/mod/ride_camera.cpp and docs/real-partner-body.md section 24.15); every site was checked in the RE atlas
 // and in the executable. Everything here is game-free except nativeApi (Windows).
+#include "codepins.h"
 #include "discovery.h"
 #include "puppet.h"
 #include <array>
@@ -31,6 +32,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 namespace mod::ridecam {
 // ---- Game layout (build 13300582) -----------------------------------------------------------------------------------
 constexpr uint64_t ModeVtable=0x3d6f398,ModeWeakVtable=0x3d6f450,AroundVtable=0x3d6f610;   // DSCameraMode, its weak base at +0x20, the Around module
@@ -45,6 +47,16 @@ constexpr uint32_t RequestFlags=0xf;
 constexpr uint64_t VehicleCameraPoint=0xa60,VehicleWheels=0x330,VehicleWheelCount=0x4c0;   // the vehicle: camera point (3 floats), wheel records for the road check
 constexpr uint16_t ParamTruck=0x2b,ParamBike=0x2c,ParamCar=0x2d,ParamTruckRoad=0x2e,ParamBikeRoad=0x2f,ParamCarRoad=0x30;   // the ride camera parameters
 constexpr uint64_t IgnoreParentThunk=0x234a690,CollFilterCall=0x26c8fc1,BuildParentCall=0x2698aeb;   // the call to FilterIgnorePlayer in the camera cast; the call to the parent-ignore thunk (a jmp to IgnoreParent) in the filter build   // see game_offsets.md
+// The Xbox app's build (docs/design/xbox.md) inlines FilterIgnorePlayer into the camera's four filter setups (the call sites
+// below, as image.h BuildOnly places) and the entity-ignore of the filter build into two calls (the filter's append, then the
+// sort): the camera's collision is made the vehicle-aware at those sites instead of at the two functions.
+//   IgnoreWorld     the body the entity-tree thunk (IgnoreEntityTree) jumps to: (world manager, entity, filter, 0); the inline sites call it
+//   FilterAppend    append an entity pointer to the filter's ignore list (+0x18 count, +0x20 items); FilterSort orders the list:
+//                   the pinned build's FilterSort(filter), the Xbox build's (begin, end)
+//   CastFilters     the filters' offsets in the DSCameraMode: +0x1578 (the attach and the first cast), +0x16c8, +0x1730
+constexpr uint64_t IgnoreWorld=0x23f60d0,FilterAppend=0x1c390e0,FilterSort=0x1c47730;
+constexpr uint64_t FilterCount=0x18,FilterItems=0x20,EntityTree=0x38;
+constexpr uint64_t CastFilters[3]={0x1578,0x16c8,0x1730};
 constexpr double MaxPointM=10.0;
 constexpr uint64_t LeadWindowMs=250;
 constexpr uint64_t FeedFreshMs=250;                // the detours act only this long after the last feed
@@ -78,6 +90,19 @@ struct Published {
 bool ignoreTreeFor(const Published&,uint64_t player,bool fromCamera,uint64_t now);
 // The camera filter build for `mode`: add the ridden vehicle as the player's parent for the fed mode.
 bool ignoreParentFor(const Published&,uint64_t mode,uint64_t now);
+// The Xbox build's inline FilterIgnorePlayer: the fed mode whose filter (at one of CastFilters) is `filter`, else 0. The detour then
+// reads the mode's player (ModePlayer) and asks ignoreTreeFor with the camera flag set.
+uint64_t castModeOf(const Published&,uint64_t filter);
+// Add the vehicle's tree to a filter's ignore list as the pinned build's IgnoreParent does (append vehicle+0x38, then order the
+// list). The pinned build has it as one function; the Xbox build as the two calls the camera's filter build makes inline.
+struct ParentOps {
+    bool xbox=false;
+    std::function<void(uint64_t vehicle,uint64_t filter)> whole;                 // the pinned build's IgnoreParent
+    std::function<void(uint64_t filter,uint64_t entry)> append;                  // FilterAppend
+    std::function<void(uint64_t begin,uint64_t end)> sort;                       // the Xbox build's FilterSort
+    std::function<bool(uint64_t at,void* out,size_t n)> read;                    // the game's memory
+};
+bool ignoreParentTree(const ParentOps&,uint64_t vehicle,uint64_t filter);
 
 // ---- The feeder (game thread) ----------------------------------------------------------------------------------------
 struct Api {
@@ -101,6 +126,13 @@ public:
 private:
     uint64_t porter_=0,mode_=0,vehicle_=0,beforeMs_=0;bool active_=false,haveBefore_=false,failed_=false;uint16_t parameter_=0;std::array<double,3> before_{};Counters n_;
 };
+
+// The code the feature rests on: the sites table for a build ("xbox", else the pinned build's), and the whole check of the running
+// build (the table, the camera vtables, the calls the detours depend on). "" when all hold, else the first difference.
+const codepins::Table& sites(const std::string& build);
+std::string verify(const discovery::Sampler&);
+// The Xbox build's four inline call sites (BuildOnly places): the attach and the three filter setups of the collision cast.
+extern const std::vector<codepins::OnlyPin> xboxCastSites;
 
 // Windows only: the pinned sites (refused when the bytes differ) and the two filter detours (installed with the feeder's
 // published state; removed by uninstall()). Throws with the first difference.

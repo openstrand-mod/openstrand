@@ -162,8 +162,8 @@ collide-test: build/collide-test
 .PHONY: collide-test
 test: collide-test
 RIDECAM_SRC = ridecam_test.cpp ridecam.cpp discovery.cpp
-RIDECAM_MUTANTS = RIDECAM_KINDS RIDECAM_SANE RIDECAM_LEAD RIDECAM_FRESH RIDECAM_STOP
-build/ridecam-test: $(RIDECAM_SRC) ridecam.h discovery.h puppet.h codepins.h codepatch.h | build
+RIDECAM_MUTANTS = RIDECAM_KINDS RIDECAM_SANE RIDECAM_LEAD RIDECAM_FRESH RIDECAM_STOP RIDECAM_CAST RIDECAM_PARENT_SORT RIDECAM_PARENT_ORDER RIDECAM_XBOX_TABLE
+build/ridecam-test: $(RIDECAM_SRC) ridecam.h discovery.h puppet.h codepins.h codepatch.h fakexbox.h image.h | build
 	$(CXX) $(FLAGS) $(RIDECAM_SRC) -o $@
 ridecam-test: build/ridecam-test
 	./build/ridecam-test
@@ -986,7 +986,7 @@ build/help-test: help_test.cpp help.cpp help.h discovery.cpp | build
 HANDOVER_SRC = handover_test.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp
 # Cargo loaded onto another player's vehicle (vehicleload.h), against the same server Store.
 VEHICLELOAD_SRC = vehicleload_test.cpp vehicleload.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp
-VEHICLELOAD_MUTANTS = LOAD_REACH LOAD_BLIND LOAD_RECEIVED_EARLY LOAD_RELEASE_EARLY LOAD_ACCEPT_ANY LOAD_RIDDEN_ANY LOAD_SLOT_ZERO VLOAD_LOCK_THUNKS
+VEHICLELOAD_MUTANTS = LOAD_REACH LOAD_BLIND LOAD_RECEIVED_EARLY LOAD_RELEASE_EARLY LOAD_ACCEPT_ANY LOAD_RIDDEN_ANY LOAD_SLOT_ZERO VLOAD_LOCK_THUNKS VLOAD_THUNK_ROWS
 build/vehicleload-test: $(VEHICLELOAD_SRC) vehicleload.h handover.h ../world/handover.h ../world/json.h cargo.h carry_visual.h nametag.h | build
 	$(CXX) $(FLAGS) -pthread $(VEHICLELOAD_SRC) -o $@
 HANDOVER_MUTANTS = HANDOVER_ORDER HANDOVER_REACH HANDOVER_KEEP_VOID HANDOVER_RELEASE_EARLY HANDOVER_RECEIVED_BLIND HANDOVER_GIVE_AGAIN HANDOVER_EQUIPMENT_ANY HANDOVER_EQUIPMENT_HAND HANDOVER_GEAR_OTHER HANDOVER_GEAR_ADOPTED HANDOVER_GEAR_KIND_ZERO
@@ -1343,7 +1343,7 @@ drivewire-test: build/drivewire-test
 	python3 -B mutants.py --sources "$(DRIVEWIRE_SRC)" --prefix build/mutant-drivewire- $(DRIVEWIRE_MUTANTS) && echo KILLED $(words $(DRIVEWIRE_MUTANTS)) drive payload mutants
 test: drivewire-test
 DRIVENATIVE_SRC = drivenative_test.cpp discovery.cpp
-DRIVENATIVE_MUTANTS = DRIVE_STALE_NATIVE DRIVE_MODEL_UNCHECKED DRIVE_XBOX_AS_PINNED DRIVE_ENGINE_STATE DRIVE_ENGINE_FLAGS DRIVE_CONTROLLER_NO_ADDREF
+DRIVENATIVE_MUTANTS = DRIVE_STALE_NATIVE DRIVE_MODEL_UNCHECKED DRIVE_XBOX_AS_PINNED DRIVE_ENGINE_STATE DRIVE_ENGINE_FLAGS DRIVE_CONTROLLER_NO_ADDREF DRIVE_NPC_XBOX
 build/drivenative-test: $(DRIVENATIVE_SRC) drivenative.h drivefollow.h drivepins.h codepins.h fakexbox.h image.h | build
 	$(CXX) $(FLAGS) $(DRIVENATIVE_SRC) -o $@
 .PHONY: drivenative-test

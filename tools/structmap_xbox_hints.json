@@ -525,6 +525,11 @@
    "pinned": "0x19f0360",
    "build": "0x196f0d0",
    "why": "the RTTIObject destructor body: both only store the RTTIObject vtable (paired, 0x3b86610 -> 0x4325980) into the object and return. The pinned build's body takes the object in rcx; its RTTI-registered destructor 0x19208e0 is a thunk that moves rdx into rcx and jumps here, and the Xbox build's 0x196f0d0 (the pair of that thunk) is the same store taking the object in rdx"
+  },
+  {
+   "pinned": "0x23f60d0",
+   "build": "0x2477b10",
+   "why": "the world's entity-ignore body: the entity-tree thunk (paired by identical bytes) ends in a jmp to it in both builds, with the same arguments (world manager, entity, filter, flag byte); both read entity+0x88 and test bit 31 first and take the flag byte as the fourth argument"
   }
  ],
  "sites": [
@@ -1253,6 +1258,24 @@
    "build": "0x2bfe81a",
    "size": 1,
    "why": "MULE pool entries: the registry count (add [rsi+0x5dc0],r15d) is add dword [rbx+0x5dc0],0x100"
+  },
+  {
+   "pinned": "0x26ce300",
+   "build": "0x271558c",
+   "size": 8,
+   "why": "the camera base's Manual copy: vmovups xmm0,[mode+0x630] stored to [mode+0x610] in the same function pair (the base-type switch of the camera mode), the only such load of +0x630 in the build's function"
+  },
+  {
+   "pinned": "0x26c8fb7",
+   "build": "0x271f872",
+   "size": 7,
+   "why": "the camera collision cast loads the mode's player (+0x278) for the filter's ignore: the pinned build passes it to FilterIgnorePlayer, the Xbox build inlines that call (the player's tree root, then the world's entity-ignore with the filter at mode+0x1578), right after the same layer store at +0x1580"
+  },
+  {
+   "pinned": "0x2698add",
+   "build": "0x2717af1",
+   "size": 14,
+   "why": "the camera filter build's parent ignore (the player's parent at +0x70 of the player at mode+0x278): the pinned build calls the entity-ignore function for it, the Xbox build has that function inlined here as the filter's append of parent+0x38 then the sort of the list"
   }
  ]
 }
