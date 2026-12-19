@@ -20,7 +20,7 @@ GameSave folders) are byte-for-byte as before. Restores s0's mod.json; the Xbox 
 DS_XBOX_SOLO=1: the Xbox copy alone with the proxy beside it and a valid start ticket (no server, no s0, no launcher,
 which does not offer the Xbox copy until its features are verified): the ticket and config written here, the package
 started through the shell. Checks the ticket is taken, the proxy runs, the mod names the build (GAME build xbox: its
-code hash and the six start-up signatures passed), the game still runs after DS_XBOX_SOLO_S seconds, and the Xbox saves
+code hash and the six start-up signatures passed), the game still runs DS_XBOX_STAY_S (90) seconds after its save began to load (DS_XBOX_SOLO_S at most to get there), and the Xbox saves
 are unchanged; reports whether it reached the world and what the mod turned off or refused (the first things to port);
 stops the game and the package's launch helper this run started, and closes the Xbox app's crash dialog of this start."""
 import glob, hashlib, json, os, re, shutil, subprocess, sys, time
@@ -192,6 +192,12 @@ except StopIteration:
         # The mod runs in this build (buildmap_xbox.h): it names the build once its code hash and start-up signatures pass.
         check('xbox_build_recognised', bool(until(lambda: 'GAME build xbox' in xbox_log() or xbox_pid not in xbox_pids(), 120)) and 'GAME build xbox' in xbox_log())
         report['in_world_xbox'] = bool(until(lambda: 'AUTO in game' in xbox_log() or xbox_pid not in xbox_pids(), int(os.environ.get('DS_XBOX_SOLO_S', '90'))) and 'AUTO in game' in xbox_log())
+        # `AUTO in game` is the start of the load: stay, so the world loads and the features tick, with a picture on the way.
+        stay = int(os.environ.get('DS_XBOX_STAY_S', '90'))
+        if report['in_world_xbox']:
+            report['stayed_s'] = stay
+            gone = until(lambda: xbox_pid not in xbox_pids(), stay)
+            check('alive_after_stay', not gone)
         report['proxy_log'] = bool(glob.glob(str(DATA / 'redirect-data/redirect-*.log')))
         check('proxy_ran', report['proxy_log'])
         log = xbox_log().splitlines()
