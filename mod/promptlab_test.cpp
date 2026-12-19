@@ -594,7 +594,7 @@ int main(){
         auto put=[](Img& img,const std::vector<mod::codepins::OnlyPin>& ps){for(const auto& o:ps)for(size_t i=0;i<o.bytes.size();++i)img.mem[o.at.rva+i]=o.bytes[i]<0?0xcc:uint8_t(o.bytes[i]);};
         auto make=[&](Img& img,bool withSite=true){
             if(withSite){img.bytes(img.build(RowSite-7),{0x48,0x8b,0x8e,0x20,0x04,0x00,0x00,0xe8,-1,-1,-1,-1});img.rip(RowSite,1,5,RowProducer);}
-            img.bytes(img.build(RowProducer),std::vector<int16_t>(RowProducerBytes,RowProducerBytes+8));put(img,xboxRowPins());};
+            img.bytes(img.build(RowProducer),rowCode()[0].builds[0].bytes);put(img,xboxRowPins());};
         {auto img=std::make_unique<Img>();make(*img);CHECK(checkRowSite(img->sampler,img->sampler.base).empty());
          // the padding in use, and every place of the row code changed in any one byte
          img->mem[XboxRowStub.rva+5]=0x90;CHECK(checkRowSite(img->sampler,img->sampler.base).find("padding")!=std::string::npos);img->mem[XboxRowStub.rva+5]=0xcc;
@@ -602,6 +602,11 @@ int main(){
              if(o.bytes[i]<0){continue;}
              auto keep=img->mem[o.at.rva+i];img->mem[o.at.rva+i]^=0x21;
              CHECK(checkRowSite(img->sampler,img->sampler.base).find("row code")!=std::string::npos);img->mem[o.at.rva+i]=keep;}
+         // the producer's head: the Steam bytes there are refused, the Xbox build's own accepted (above); no helper is pinned on Xbox
+         img->bytes(img->build(RowProducer),std::vector<int16_t>(RowProducerBytes,RowProducerBytes+8));
+         CHECK(checkRowSite(img->sampler,img->sampler.base).find("producer's first bytes")!=std::string::npos);
+         img->bytes(img->build(RowProducer),rowCode()[0].builds[0].bytes);CHECK(checkRowSite(img->sampler,img->sampler.base).empty());
+         for(size_t k=1;k<rowCode().size();++k)CHECK(rowCode()[k].builds.size()==1&&rowCode()[k].builds[0].bytes.empty());
          // the call is the original one (the mov before it), and targets the producer
          img->mem[img->build(RowSite-7)+2]^=1;CHECK(!checkRowSite(img->sampler,img->sampler.base).empty());img->mem[img->build(RowSite-7)+2]^=1;
          img->rip(RowSite,1,5,RowProducer+0x30);CHECK(!checkRowSite(img->sampler,img->sampler.base).empty());}

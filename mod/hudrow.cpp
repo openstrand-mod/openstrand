@@ -220,8 +220,30 @@ void RowShow::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t P,co
     if(!showing_)emit(RowEvent::Showing,"",i);
     showing_=true;index_=i;refused_=nullptr;}
 
+const codepins::Table& rowCode(){
+    // The producer's head differs between the builds. The row helpers exist in the Steam build only: the Xbox build inlines
+    // their work into the producer (xboxRowPins checks that code), so each is absent there by design.
+    static const codepins::Table t{
+        {"row producer",0x27d1460,{0x40,0x55,0x53,0x56,0x48,0x8d,0xac,0x24},
+            {{"xbox",{0x40,0x55,0x53,0x48,0x8d,0xac,0x24,0x38,0xe4,0xff,0xff,0xb8,0xc8,0x1c,0x00,0x00}}}},
+        {"row adder",0x30495b0,{0x40,0x57,0x48,0x83,0xec,0x20,0x83,0xb9,0x20,0x02,0x00,0x00,0x00,0x49,0x8b,0xf8},{{"xbox",{}}}},
+        {"row availability setter",0x3046810,{0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x49,0xc3},{{"xbox",{}}}},
+        {"row executed setter",0x3046830,{0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x4a,0xc3},{{"xbox",{}}}},
+        {"row feedback setter",0x3046850,{0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x4b,0xc3},{{"xbox",{}}}},
+        {"row progress setter",0x3046870,{0x83,0xfa,0x08,0x7d,0x23,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2f,0xc2,0x77,0x0c},{{"xbox",{}}}},
+        {"row remover",0x302fe70,{0x83,0xfa,0x08,0x7d,0x57,0x45,0x33,0xc9,0x48,0x63,0xd2,0x48,0xc1,0xe2,0x06,0x48},{{"xbox",{}}}},
+    };
+    return t;}
 namespace {
-bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n){return codepins::differs(s,"HUD row",rva,want,n).empty();}
+bool pinIs(const discovery::Sampler& s,const char* name){
+    for(const auto& p:rowCode())if(p.name==name){
+#ifndef MUTANT_PROMPTLAB_PRODUCER_STEAM_BYTES
+        return codepins::differs(s,p).empty();
+#else
+        auto q=p;q.builds.clear();return codepins::differs(s,q).empty();
+#endif
+    }
+    return false;}
 bool xboxRows(const discovery::Sampler& s){
 #ifndef MUTANT_HANDPROMPT_XBOX_ROWS_STEAM
     return codepins::buildName(s)=="xbox";
@@ -289,16 +311,16 @@ std::string checkRowSite(const discovery::Sampler& s,mod::ImageBase base){
     uint8_t pad[12]{};
     if(!s.read(xbox?s.base.only(XboxRowStub):s.base+RowStub,pad,12))return "the stub padding is not readable";
     for(uint8_t b:pad)if(b!=0xcc)return "the stub padding is in use";
-    if(!bytesAre(s,RowProducer,RowProducerBytes,sizeof RowProducerBytes))return "the producer's first bytes differ from build 13300582";
+    if(!pinIs(s,"row producer"))return "the producer's first bytes differ from build 13300582";
     if(xbox){
         // No row helper functions there: their work is inlined into the producer, where the layout is checked (xboxrows).
         for(const auto& p:xboxRowPins())if(!codepins::compare(s,p).empty())return "the producer's row code differs: "+codepins::compare(s,p);
         return {};}
-    if(!bytesAre(s,RowAdd,RowAddBytes,sizeof RowAddBytes))return "the row adder's bytes differ from build 13300582";
-    if(!bytesAre(s,RowAvail,RowAvailBytes,sizeof RowAvailBytes)||!bytesAre(s,RowExec,RowExecBytes,sizeof RowExecBytes)||!bytesAre(s,RowFeedback,RowFeedbackBytes,sizeof RowFeedbackBytes))
+    if(!pinIs(s,"row adder"))return "the row adder's bytes differ from build 13300582";
+    if(!pinIs(s,"row availability setter")||!pinIs(s,"row executed setter")||!pinIs(s,"row feedback setter"))
         return "a row state setter's bytes differ from build 13300582";
-    if(!bytesAre(s,RowProgress,RowProgressBytes,sizeof RowProgressBytes))return "the row progress setter's bytes differ from build 13300582";
-    if(!bytesAre(s,RowRemove,RowRemoveBytes,sizeof RowRemoveBytes))return "the row remover's bytes differ from build 13300582";
+    if(!pinIs(s,"row progress setter"))return "the row progress setter's bytes differ from build 13300582";
+    if(!pinIs(s,"row remover"))return "the row remover's bytes differ from build 13300582";
     return {};}
 
 const std::array<RowPin,10> RenderPins={{
