@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "image.h"
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -65,6 +66,15 @@ int main(){
     auto paused=read(s,base,true);
     CHECK(paused.pageId==3&&paused.pageName==name&&paused.pageIdentity[15]==0xaf&&paused.layerA==1);
     CHECK(describe(paused)=="paused flags=PauseMenu page=3:InGamePauseMenuPage phase=0 layers=1/0 world=1 item=unknown");
+    // The Xbox app's build keeps the same slots 16 bytes later; what lies before them there is no page.
+    {   static const mod::image::Run whole[]={{0,0,0x10000000}};static const mod::image::Map xbox{"xbox","",whole,1},epic{"epic","",whole,1};
+        CHECK(pageTable(mod::ImageBase(base,&xbox))==0x1f8&&pageTable(mod::ImageBase(base,&epic))==0x1e8&&pageTable(base)==0x1e8);
+        const auto kept=mem;q(resource+XboxPageTable+8*(PageCount-1),0);q(resource+XboxPageTable-16,0);q(resource+XboxPageTable-8,0);
+        for(unsigned i=0;i<PageCount;++i)q(resource+XboxPageTable+8*i,heap+0x10000+0x100*i);
+        q(resource+XboxPageTable+8*8,page);
+        CHECK(read(s,mod::ImageBase(base,&xbox),true).pageId==8&&read(s,base,true).pageId==10);
+        mem=kept;CHECK(read(s,base,true).pageId==3);
+    }
     // Asked with the focus: a path of one entry and no list is not read.
     CHECK(describe(read(s,base,true,true))=="paused flags=PauseMenu page=3:InGamePauseMenuPage phase=0 layers=1/0 world=1 item=unknown menu=- focus=unknown dialog=unknown");
     CHECK(matches(paused,"page:3")&&matches(paused,"page:InGamePauseMenu")&&matches(paused,"page:InGamePauseMenuPage")&&matches(paused,"paused+page:any")&&!matches(paused,"page:DeviceMenu")&&!matches(paused,"page:none"));

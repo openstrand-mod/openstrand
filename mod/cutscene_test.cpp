@@ -1,4 +1,5 @@
 #include "cutscene.h"
+#include "image.h"
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -47,6 +48,10 @@ int main(){
     Fake f;auto& s=f.sampler;
     auto missing=read(s);CHECK(!missing.ui.flagsKnown&&!missing.requested.known&&!missing.fast.bits&&!missing.master&&!missing.stopMovie);
     f.setup();const auto original=f.bytes;auto good=read(s);CHECK(f.bytes==original);
+    {   // The Xbox app's build: the page slots start 16 bytes later (ui.h), so the same table read there is the same page.
+        static const mod::image::Run whole[]={{0,0,0x10000000}};static const mod::image::Map xbox{"xbox","",whole,1};
+        Fake x;x.setup();x.sampler.base=mod::ImageBase(x.base,&xbox);x.zero(x.menuRes+mod::ui::PageTable,(mod::ui::PageCount+2)*8);
+        x.q(x.menuRes+mod::ui::XboxPageTable+16,x.page);CHECK(read(x.sampler).ui.pageId==2);}
     CHECK(good.ui.flagsKnown&&good.ui.menuKnown&&good.ui.phase==2&&good.ui.layerA==1&&good.ui.pageId==2&&good.ui.pageName=="DemoPauseMenuPage");
     CHECK(good.requested.known&&good.requested.uuid[0]==0xab&&good.current.known&&good.queued.address==f.queuedRes&&good.menuMovie.known);
     CHECK(!good.current.hash&&good.current.name=="movies/intro.bk2"&&good.moviePause==3&&good.stopMovie==1);

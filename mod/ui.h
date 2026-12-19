@@ -7,7 +7,7 @@
 //    (asked for, latched into +8 once a frame). Bits 0..30 carry the names of the game's script enum for them; bits
 //    31.. the names of the second script enum (bit 31 + n).
 //  - the menu: *(image+0x57965f8) (vtable image+0x3bbd988), its resource at +0x20 (vtable image+0x3e67750, 19 page
-//    slots from +0x1e8, in the order of the game's page id enum), its page manager at +0xb0 (vtable image+0x3bc8820,
+//    slots from +0x1e8, +0x1f8 on the Xbox build, in the order of the game's page id enum), its page manager at +0xb0 (vtable image+0x3bc8820,
 //    owner at +8, the open page at +0x10) and its layer manager at +0xb8 (vtable image+0x3bc88d8, two counted lists).
 //    A page is a named resource: 16 identity bytes at +8, the name at +0x20.
 //  - the focus, only while a page is open (game_offsets.md, "The focused element"): the layer manager is the menu's
@@ -32,6 +32,8 @@ constexpr uint64_t MenuVtable=0x3bbd988, MenuResource=0x20, MenuPhase=0x98, Menu
 constexpr uint64_t PagesVtable=0x3bc8820, Owner=0x8, PagesCurrent=0x10;
 constexpr uint64_t LayersVtable=0x3bc88d8, LayerCountA=0x10, LayerArrayA=0x18, LayerCountB=0x20, LayerArrayB=0x28;
 constexpr uint64_t ResourceVtable=0x3e67750, PageTable=0x1e8, PageIdentity=0x8, PageName=0x20;
+constexpr uint64_t XboxPageTable=0x1f8;   // the Xbox app's build: 16 more bytes before the members (dialog.h); the same 19 pages in the same order
+uint64_t pageTable(mod::ImageBase base);
 constexpr unsigned PageCount=19, MaxLayers=64, MaxName=48;
 constexpr uint64_t PathStride=0x18, TagEmbedded=0x40, ModalDialog=0x38;
 constexpr uint64_t TagChildCount=0x20, TagChildren=0x28, TagParent=0x30, TagResource=0x50, ElementName=0x20;

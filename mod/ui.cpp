@@ -122,6 +122,14 @@ int deviceSubPage(const discovery::Sampler& s,mod::ImageBase base){
     return sub;
 }
 }
+uint64_t pageTable(mod::ImageBase base){
+#ifndef MUTANT_UI_XBOX_PAGES
+    if(base.map()&&std::strcmp(base.map()->name,"xbox")==0)return XboxPageTable;
+#else
+    (void)base;
+#endif
+    return PageTable;
+}
 State read(const discovery::Sampler& s,mod::ImageBase base,bool inWorld,bool focus){
     State out;out.inWorld=inWorld;out.focusRead=focus;
     // The state flags.
@@ -160,7 +168,7 @@ State read(const discovery::Sampler& s,mod::ImageBase base,bool inWorld,bool foc
 #ifndef MUTANT_UI_RESOURCE_VTABLE
        &&vtable==base+ResourceVtable
 #endif
-       &&s.read(resource+PageTable,slots.data(),8*PageCount))
+       &&s.read(resource+pageTable(base),slots.data(),8*PageCount))
         for(unsigned i=0;i<PageCount;++i)if(slots[i]==page){out.pageId=int(i);break;}
     out.pageName=pageName(s,page);
     if(!s.read(page+PageIdentity,out.pageIdentity.data(),16))out.pageIdentity.fill(0);

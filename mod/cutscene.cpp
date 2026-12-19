@@ -64,7 +64,7 @@ ui::State screen(const discovery::Sampler& s){
     r.pageName="?";if(!object(s,*page,PageClass))return r;
     r.pageName=name(s,*page,ui::PageName);
     auto res=ptr(s,menu,ui::MenuResource);
-    if(object(s,res,ui::ResourceVtable))if(auto slots=rd<std::array<uint64_t,ui::PageCount>>(s,res,ui::PageTable))
+    if(object(s,res,ui::ResourceVtable))if(auto slots=rd<std::array<uint64_t,ui::PageCount>>(s,res,ui::pageTable(s.base)))
         for(size_t i=0;i<slots->size();++i)if((*slots)[i]==*page){r.pageId=int(i);break;}
     return r;
 }
