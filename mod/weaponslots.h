@@ -18,6 +18,7 @@
 // Overflow slots live in chunks of ChunkSlots made with the slot constructor 0x290b700 (its last call resets the slot:
 // id 0x5d). A chunk is given back (0x290dcf0 per slot, then freed) only when every slot in it is free, under the
 // game's lock, at a world change (trim()). uninstall() puts the original bytes back; chunks with a slot in use stay.
+#include "codepins.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -31,6 +32,13 @@ constexpr uint8_t FreeId=0x5d;
 constexpr uint64_t Allocator=0x2919f50,AllocatorLen=0xbb,InlineSite=0x294765a,InlineFound=0x294766f,InlineResume=0x294765f,
     InlineExhausted=0x294766a,Pad=0x29470f2,LockFn=0x1a03f20,UnlockFn=0x1943a30,SetupFn=0x293a580,CtorFn=0x290b700,DtorFn=0x290dcf0;
 const std::array<uint8_t,AllocatorLen>& allocatorBytes();
+// The Xbox build's allocator: its length, the offsets of its two imported-call displacements and the setup call's rel32.
+constexpr size_t XboxAllocatorLen=188,XboxLockDisp=37,XboxSetupRel=145,XboxUnlockDisp=162;
+const std::vector<int16_t>& xboxAllocatorBytes();
+// The allocator, the setup and the constructor as pins (pinned build bytes, the Xbox build's own).
+const std::vector<mod::codepins::Pin>& pins();
+// The lock and unlock import slots the Xbox allocator calls (false: not the expected call bytes).
+bool xboxImports(const discovery::Sampler&,uint64_t& lock,uint64_t& unlock);
 constexpr std::array<uint8_t,5> InlineBytes{{0x48,0x85,0xdb,0x74,0x0b}};   // test rbx,rbx; je 0x294766a
 // Why the pinned code differs (empty when every byte checked reads as build 13300582).
 std::string verify(const discovery::Sampler&);

@@ -6,6 +6,7 @@
 #include <map>
 #include <stdexcept>
 #include "../common/test_support.h"
+#include "fakexbox.h"
 using namespace mod::weaponslots;
 namespace {
 struct Fake {
@@ -56,5 +57,22 @@ int main(){try{
      REQUIRE(verify(s).empty());
      mem[B+Pad+3]=0x90;REQUIRE(verify(s).find("padding")!=std::string::npos);mem[B+Pad+3]=0xcc;
      mem[B+Allocator+0x31]=0x5e;REQUIRE(verify(s).find("allocator")!=std::string::npos);}
+    // The Xbox build: the allocator (with the lock imports), the setup and the constructor by their own bytes; no inline copy of
+    // the scan is asked for there; the lock and unlock are the two imports the allocator calls.
+    {namespace fx=mod::fakexbox;
+     auto sites=[]{return std::vector<fx::Site>{{Allocator,0x2a100a0,XboxAllocatorLen},{SetupFn,0x2a1a1e0,16},{CtorFn,0x2a19c00,16}};};
+     auto image=[&](fx::Image& im){for(const auto& p:pins())im.put(p);
+         auto w32=[&](uint64_t at,uint32_t v){for(int i=0;i<4;++i)im.mem[at+i]=uint8_t(v>>(8*i));};
+         w32(0x2a100a0+XboxLockDisp,0x13fc467);w32(0x2a100a0+XboxSetupRel,0xa0ab);w32(0x2a100a0+XboxUnlockDisp,0x13fc3f2);};
+     {fx::Image im(sites());image(im);REQUIRE(verify(im.sampler).empty());
+      uint64_t lock=0,unlock=0;REQUIRE(xboxImports(im.sampler,lock,unlock));
+      REQUIRE(lock==im.sampler.base+0x3e0c530&&unlock==im.sampler.base+0x3e0c538);}
+     // A changed byte of the allocator, the setup or the constructor is refused; so is a lock that is not an import call.
+     {fx::Image im(sites());image(im);im.mem[0x2a100a0+0x31]^=1;REQUIRE(verify(im.sampler).find("allocator")!=std::string::npos);}
+     {fx::Image im(sites());image(im);im.mem[0x2a1a1e0+3]^=1;REQUIRE(verify(im.sampler).find("setup")!=std::string::npos);}
+     {fx::Image im(sites());image(im);im.mem[0x2a19c00+5]^=1;REQUIRE(verify(im.sampler).find("constructor")!=std::string::npos);}
+     {fx::Image im(sites());image(im);im.mem[0x2a100a0+XboxLockDisp-1]=0xe8;uint64_t l,u;REQUIRE(!xboxImports(im.sampler,l,u));}
+     // The pinned build's bytes at the Xbox build's allocator are refused (a different compile).
+     {fx::Image im(sites());for(size_t i=0;i<AllocatorLen;++i)im.mem[0x2a100a0+i]=allocatorBytes()[i];REQUIRE(!verify(im.sampler).empty());}}
     std::cout<<"weaponslots tests passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
