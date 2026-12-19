@@ -84,7 +84,7 @@ std::vector<fs::path> accountFolders(const fs::path& tree) {
 #ifdef MUTANT_PT_EPIC_FOLDERS
         if(digits(name)&&(it->is_directory(e)||it->is_symlink(e)))out.push_back(it->path());
 #else
-        if((digits(name)||saves::validEpicId(name))&&(it->is_directory(e)||it->is_symlink(e)))out.push_back(it->path());   // Steam's number, or an Epic id
+        if((digits(name)||saves::validEpicId(name)||saves::validXboxFolder(name))&&(it->is_directory(e)||it->is_symlink(e)))out.push_back(it->path());   // Steam's number, an Epic id, or an Xbox save folder
 #endif
     }
     std::sort(out.begin(),out.end());return out;
@@ -268,20 +268,24 @@ bool relOk(const std::string& r) {   // a path from a journal: inside redirect-d
     return r.rfind("redirect-data/",0)==0||r.rfind("playthroughs/",0)==0;
 #endif
 }
-const std::set<std::string> PatchKeys={"last_played","title","place","play_seconds","saved_at","host_fingerprint","taken_account","taken_epic","taken_crc"};
+const std::set<std::string> PatchKeys={"last_played","title","place","play_seconds","saved_at","host_fingerprint","taken_account","taken_epic","taken_xbox","taken_crc"};
 }
 
-// An account in an index or history record: "account" (the Steam number) or "epic" (the Epic id).
+// An account in an index or history record: "account" (the Steam number), "epic" (the Epic id), or "xbox" and "xbox_user".
 static saves::Account accountOf(const json::Value& v) {
     if(v.get("epic").isString())if(auto a=saves::epicAccount(v.get("epic").string()))return *a;
+    if(v.get("xbox").isString())if(auto a=saves::xboxAccount(v.get("xbox").string(),v.get("xbox_user").string()))return *a;
     return saves::Account(uint32_t(v.get("account").integer()));
 }
 static void setAccount(json::Value& m,const saves::Account& a) {
-    if(a.store==saves::Store::Epic)m.set("epic",a.epic);else m.set("account",int64_t(a.steam));
+    if(a.store==saves::Store::Epic)m.set("epic",a.epic);else if(a.store==saves::Store::Xbox){m.set("xbox",a.xbox);m.set("xbox_user",a.xboxUser);}else m.set("account",int64_t(a.steam));
 }
 // Whether the file a playthrough last took was taken for that account.
 static bool takenBy(const Playthrough& p,const saves::Account& a) {
-    return a.store==saves::Store::Epic?!a.epic.empty()&&p.takenEpic==a.epic:p.takenEpic.empty()&&p.takenAccount==a.steam;
+#ifndef MUTANT_PT_XBOX_TAKEN
+    if(a.store==saves::Store::Xbox)return !a.xbox.empty()&&p.takenXbox==a.xbox;
+#endif
+    return a.store==saves::Store::Epic?!a.epic.empty()&&p.takenEpic==a.epic:p.takenEpic.empty()&&p.takenXbox.empty()&&p.takenAccount==a.steam;
 }
 static void setTaken(json::Value& pt,const saves::Account& a) {
 #ifdef MUTANT_PT_EPIC_TAKEN
@@ -289,6 +293,7 @@ static void setTaken(json::Value& pt,const saves::Account& a) {
 #else
     pt.set("taken_account",int64_t(a.store==saves::Store::Steam?a.steam:0));pt.set("taken_epic",a.store==saves::Store::Epic?a.epic:std::string());
 #endif
+    pt.set("taken_xbox",a.store==saves::Store::Xbox?a.xbox:std::string());
 }
 
 Store::Store(Config c):cfg(std::move(c)) {
@@ -300,7 +305,8 @@ fs::path Store::tree() const {
 #ifdef MUTANT_PT_EPIC_TREE
     return saves::gameFolder(cfg.data/"redirect-data"/"local");
 #else
-    return saves::gameFolder(cfg.data/"redirect-data"/(cfg.epic&&cfg.epic()?"locallow":"local"));
+    saves::Account a;if(cfg.store)a.store=cfg.store();
+    return saves::gameFolder(a.store,saves::coopRoot(a,cfg.data));
 #endif
 }
 fs::path Store::abs(const std::string& r) const {return cfg.data/fs::path(r);}
@@ -336,7 +342,8 @@ static json::Value toJson(const Playthrough& p) {
     o.set("created",p.created);o.set("last_played",p.lastPlayed);
     o.set("title",p.last.title);o.set("place",p.last.place);o.set("play_seconds",p.last.playSeconds);o.set("saved_at",p.last.savedAt);
     o.set("host_fingerprint",p.hostFingerprint);o.set("taken_account",int64_t(p.takenAccount));o.set("taken_crc",int64_t(p.takenCrc));
-    if(!p.takenEpic.empty())o.set("taken_epic",p.takenEpic);
+    if(!p.takenEpic.empty()||o.has("taken_epic"))o.set("taken_epic",p.takenEpic);
+    if(!p.takenXbox.empty()||o.has("taken_xbox"))o.set("taken_xbox",p.takenXbox);
     return o;
 }
 void Store::writeIndex() {
@@ -382,7 +389,7 @@ void Store::loadIndex(const std::string& text_) {
         p.last.known=!p.last.title.empty()||p.last.playSeconds>=0;
         p.hostFingerprint=e.get("host_fingerprint").string().substr(0,64);
         p.takenAccount=uint32_t(e.get("taken_account").integer());p.takenCrc=uint32_t(e.get("taken_crc").integer());
-        p.takenEpic=e.get("taken_epic").string().substr(0,32);
+        p.takenEpic=e.get("taken_epic").string().substr(0,32);p.takenXbox=e.get("taken_xbox").string().substr(0,49);
         p.extra=e;
         read.push_back(std::move(p));
     }
@@ -539,6 +546,7 @@ void Store::apply(const Journal& j) {
             else if(k=="host_fingerprint")p->hostFingerprint=v.string().substr(0,64);
             else if(k=="taken_account")p->takenAccount=uint32_t(v.integer());
             else if(k=="taken_epic")p->takenEpic=v.string().substr(0,32);
+            else if(k=="taken_xbox")p->takenXbox=v.string().substr(0,49);
             else if(k=="taken_crc")p->takenCrc=uint32_t(v.integer());
         }
     }
@@ -847,7 +855,7 @@ TakeResult Store::takeHostSave(const std::string& id,const saves::Account& accou
         json::Value m=json::Value::object(),names=json::Value::array();
         for(auto& f:old)names.push(f.filename().string());
         m.set("format",1);m.set("time",j.time);setAccount(m,account);m.set("reason","before-host-save");
-        m.set("fingerprint_before",p->hostFingerprint);m.set("taken_account_before",int64_t(p->takenAccount));m.set("taken_epic_before",p->takenEpic);m.set("taken_crc_before",int64_t(p->takenCrc));
+        m.set("fingerprint_before",p->hostFingerprint);m.set("taken_account_before",int64_t(p->takenAccount));m.set("taken_epic_before",p->takenEpic);m.set("taken_xbox_before",p->takenXbox);m.set("taken_crc_before",int64_t(p->takenCrc));
         m.set("host_fingerprint",fp);m.set("disposable",disposable);m.set("folders",names);
 #ifndef MUTANT_PT_TAKE_HISTORY
         fs->write(entry/"entry.json",m.dump());
@@ -905,7 +913,7 @@ bool Store::undo(const std::string& id,const saves::Account& account) {
     j.steps.push_back({rel(dir/"entry.json"),rel(dir/"undone.json")});
     json::Value pt=json::Value::object();
     pt.set("host_fingerprint",before.get("fingerprint_before").string());
-    pt.set("taken_account",before.get("taken_account_before").integer());pt.set("taken_epic",before.get("taken_epic_before").string());pt.set("taken_crc",before.get("taken_crc_before").integer());
+    pt.set("taken_account",before.get("taken_account_before").integer());pt.set("taken_epic",before.get("taken_epic_before").string());pt.set("taken_xbox",before.get("taken_xbox_before").string());pt.set("taken_crc",before.get("taken_crc_before").integer());
     j.patch.set(id,pt);
 #ifdef MUTANT_PT_UNDO_NOOP
     return true;

@@ -16,8 +16,22 @@ void atomicWrite(const fs::path& path,const std::string& bytes){
 }
 namespace mod::story {
 namespace saves=launcher::saves;
-Account account(const fs::path& modFolder){
-    auto game=saves::gameFolder(modFolder.parent_path()/"local");
+saves::Store storeOf(mod::ImageBase base){
+    const auto* map=base.map();const std::string name=map&&map->name?map->name:"";
+    return name=="epic"?saves::Store::Epic:name=="xbox"?saves::Store::Xbox:saves::Store::Steam;
+}
+Account account(const fs::path& modFolder,saves::Store store){
+    saves::Account of;of.store=store;
+#ifdef MUTANT_STORY_STORE
+    store=of.store=saves::Store::Steam;
+#endif
+    auto game=saves::gameFolder(store,modFolder.parent_path()/of.root());
+    if(store!=saves::Store::Steam){
+        auto names=store==saves::Store::Epic?saves::epicAccounts(game):saves::xboxFolders(game);
+        if(names.empty())throw std::runtime_error("no account folder in the copy's save tree");
+        if(names.size()!=1)throw std::runtime_error("more than one account folder in the copy's save tree");
+        return {game/names[0],0};
+    }
     auto ids=saves::accounts(game);
     if(ids.empty())throw std::runtime_error("no account folder in the copy's save tree");
     if(ids.size()!=1)throw std::runtime_error("more than one account folder in the copy's save tree");

@@ -34,7 +34,7 @@ int main(int argc,char** argv) {
         launcher::Session me;me.name="Joiner";me.playerId=78;
         auto joiner=launcher::groupJoin(v,0,me);
         std::cout<<"join "<<mod::parseConfig(launcher::config(joiner)).onlineServer<<"\njoinaccount "<<launcher::strand::account(joiner,1234)<<'\n';
-        auto epic=h;epic.epic=true;epic.playerId=79;   // an Epic host: no Steam account to sign in with
+        auto epic=h;epic.noSteam=true;epic.playerId=79;   // an Epic host: no Steam account to sign in with
         std::cout<<"epichost "<<mod::parseConfig(launcher::config(epic)).onlineServer<<"\nepicaccount "<<launcher::strand::account(epic,0)<<'\n';
         auto epicArgs=launcher::worldArguments(epic,argv[4]);   // the account the Epic host's server is told is his game
         for(size_t i=0;i+1<epicArgs.size();++i)if(epicArgs[i]=="--host-account")std::cout<<"epichostaccount "<<epicArgs[i+1]<<'\n';
@@ -186,7 +186,7 @@ int main(int argc,char** argv) {
          auto rules=h;rules.serverTestMode=true;auto t=mod::parseConfig(launcher::config(rules)).testMode;
          require_exit_msg(t.on&&t.materialsKey==0x55&&t.stamina&&t.blood,"the server's rules put every game there in test mode (U, stamina, blood)");}
         require_exit_msg(hc.onlineServer=="http://127.0.0.1:49103/w305419896/auth/ds","the host's game signs in on loopback, as its own account");
-        {auto epic=h;epic.epic=true;epic.playerId=91;
+        {auto epic=h;epic.noSteam=true;epic.playerId=91;
          require_exit_msg(mod::parseConfig(launcher::config(epic)).onlineServer=="http://127.0.0.1:49103/w305419896/k/p91/auth/ds","an Epic host has no Steam account: his game signs in under its own name");
          epic.signInTicket="9f8e7d6c5b4a39281706f5e4d3c2b1a0";
          require_exit_msg(mod::parseConfig(launcher::config(epic)).onlineServer=="http://127.0.0.1:49103/w305419896/t/9f8e7d6c5b4a39281706f5e4d3c2b1a0/auth/ds","on a server that takes keys the ticket names him");}
@@ -221,7 +221,7 @@ int main(int argc,char** argv) {
         auto j=launcher::groupJoin(r.invite,1,me);auto jc=mod::parseConfig(launcher::config(j));
         require_exit_msg(jc.server=="100.70.1.2"&&jc.relay=="100.70.1.2:49103"&&jc.relayKey==hc.relayKey&&jc.session==hc.session&&jc.playerId==77&&jc.slot==3&&jc.nickname=="Fragile"&&jc.others==launcher::GroupOthers,"a joiner's config names the server from the invite");
         require_exit_msg(jc.onlineServer=="http://100.70.1.2:49103/w305419896/auth/ds","a joiner on another PC signs in as its own account");
-        {auto epic=me;epic.epic=true;
+        {auto epic=me;epic.noSteam=true;
          require_exit_msg(mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,epic))).onlineServer=="http://100.70.1.2:49103/w305419896/k/p77/auth/ds","an Epic joiner on another PC signs in under its own name (no Steam account)");}
         require_exit_msg(jc.buildReceived,"a joiner builds other players' structures too");
         {auto off=me;off.buildReceived=false;require_exit_msg(!mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,off))).buildReceived,"a joiner's own setting");}
@@ -261,7 +261,7 @@ int main(int argc,char** argv) {
         {auto steam=h;steam.account=0x12345678;steam.ownerKey=std::string(64,'c');auto sa=launcher::worldArguments(steam,"D");
          require_exit_msg(sa.size()==a.size()+4&&sa[sa.size()-4]=="--owner"&&sa[sa.size()-2]=="--host-account"&&sa.back()=="76561198265685624"
                           &&sa.back()==launcher::strand::account(steam,steam.account),"a Steam host names his game to his server by his Steam id");
-         auto epic=steam;epic.epic=true;epic.account=0;epic.playerId=91;auto ea=launcher::worldArguments(epic,"D");
+         auto epic=steam;epic.noSteam=true;epic.account=0;epic.playerId=91;auto ea=launcher::worldArguments(epic,"D");
          require_exit_msg(ea.back()=="p91"&&ea[ea.size()-2]=="--host-account"&&ea.back()==launcher::strand::account(epic,0),"an Epic host names his game by the name in its address");
          auto unknown=h;unknown.account=0;require_exit_msg(launcher::worldArguments(unknown,"D")==a&&launcher::keylessAccount(unknown).empty(),"no Steam account known: no host account");
          auto local=r.invite;local.route[0]={CI_LAN,{127,0,0,1}};auto lj=launcher::groupJoin(local,0,me);lj.account=0x12345678;
@@ -289,10 +289,11 @@ int main(int argc,char** argv) {
         v.route[0]={CI_LAN,{192,168,1,20}};auto far=launcher::groupJoin(v,0,me);
         require_exit_msg(st::account(far,99)=="76561197960265827"&&st::target(far,99).address=="192.168.1.20","a joiner on another PC is their own Steam account at the server's address");
         {   // a player with no account to name on a no-key server is told in the store's words
-            st::Target steamPlayer,epicPlayer;epicPlayer.epic=true;
+            st::Target steamPlayer,epicPlayer;epicPlayer.noSteam="Epic Games";
             auto sw=st::noAccount(steamPlayer),ew=st::noAccount(epicPlayer),lw=st::noAccount(epicPlayer,false);
             require_exit_msg(sw.find("Start Steam")!=std::string::npos,"a Steam player is told to start Steam");
             require_exit_msg(ew.find("Start Steam")==std::string::npos&&ew.find("keys")!=std::string::npos&&ew.find("Epic")!=std::string::npos,"an Epic player is not told to sign in to Steam, and is told what works");
+            epicPlayer.noSteam="Xbox app";require_exit_msg(st::noAccount(epicPlayer).find("Xbox app copy has none")!=std::string::npos,"an Xbox player reads their own store's name");
             require_exit_msg(lw[0]=='t'&&lw.substr(1)==ew.substr(1),"the same sentence continues a longer one");
         }
         const std::string doc=R"({"format":1,"server":"a1b2c3d4e5f6a7b8","preset":"public","players":{"count":2,"limit":16},"settings":[)"
@@ -735,6 +736,8 @@ int main(int argc,char** argv) {
               =="Local\\KojimaProductions\\DeathStrandingDC\\<steam-account>\\profile account <steam-account> steam_<steam-account> <steam-id> userdata/<steam-account>/1850570","Steam accounts are hidden in the text report");
         require_exit_msg(launcher::redact("LocalLow\\KojimaProductions\\DeathStrandingDC\\0123456789abcdef0123456789ABCDEF\\profile epic_0123456789abcdef0123456789abcdef x_0123456789abcdef0123456789abcdef")
               =="LocalLow\\KojimaProductions\\DeathStrandingDC\\<epic-account>\\profile epic_<epic-account> x_0123456789abcdef0123456789abcdef","Epic accounts are hidden in the text report");
+        require_exit_msg(launcher::redact("systemappdata\\xgs\\000900000123ABCD_00000000000000000000000012abcdef\\profile ms_0123456789abcdef0123456789abcdef xgs\\000900000123abcd_12")
+              =="systemappdata\\xgs\\<xbox-account>\\profile ms_<xbox-account> xgs\\000900000123abcd_12","Xbox accounts are hidden in the text report");
         require_exit_msg(launcher::redact("sessions 12 DS-AB 10.1.2.3 300.1.2.3 x\\users\\")=="sessions 12 DS-AB 10.1.x.x 300.1.2.3 x\\users\\","only real secrets, addresses and names change");
         auto big=launcher::diagnostics(d,std::string(400000,'h'));
         require_exit_msg(big.size()<=launcher::DiagnosticsMax&&big.find("(report shortened)")!=npos&&r.size()<launcher::DiagnosticsMax,"report bounded");

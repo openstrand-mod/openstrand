@@ -3,6 +3,7 @@
 // The one thing this file needs from the launcher (core.cpp there); a program that links the saves alone brings its own.
 namespace launcher { void atomicWrite(const std::filesystem::path&,const std::string&); }
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 #include <stdexcept>
@@ -171,8 +172,22 @@ std::optional<Account> epicAccount(const std::string& id) {
     if(!validEpicId(id))return std::nullopt;
     Account a;a.store=Store::Epic;a.epic=lower(id);return a;
 }
-bool operator==(const Account& a,const Account& b) {return a.store==b.store&&(a.store==Store::Steam?a.steam==b.steam:a.epic==b.epic);}
-std::string Account::folder() const {return store==Store::Steam?std::to_string(steam):epic;}
+static bool hexDigits(const std::string& s,size_t at,size_t n) {
+    if(s.size()<at+n)return false;
+    for(size_t i=at;i<at+n;++i)if(!std::isxdigit(static_cast<unsigned char>(s[i])))return false;
+    return true;
+}
+bool validXboxFolder(const std::string& name) {return name.size()==49&&hexDigits(name,0,16)&&name[16]=='_'&&hexDigits(name,17,32);}
+std::optional<Account> xboxAccount(const std::string& folder,const std::string& user) {
+#ifndef MUTANT_SAVE_XBOX_NAMES
+    if(!validXboxFolder(folder)||user.size()!=35||user.compare(0,3,"ms_")||!hexDigits(user,3,32))return std::nullopt;
+#endif
+    Account a;a.store=Store::Xbox;a.xbox=lower(folder);a.xboxUser=user;return a;
+}
+bool operator==(const Account& a,const Account& b) {
+    return a.store==b.store&&(a.store==Store::Steam?a.steam==b.steam:a.store==Store::Epic?a.epic==b.epic:a.xbox==b.xbox&&a.xboxUser==b.xboxUser);
+}
+std::string Account::folder() const {return store==Store::Steam?std::to_string(steam):store==Store::Epic?epic:xbox;}
 std::string Account::user() const {return userFor(*this);}
 const char* Account::root() const {
 #ifdef MUTANT_SAVE_EPIC_ROOT
@@ -180,11 +195,14 @@ const char* Account::root() const {
 #elif defined(MUTANT_SAVE_STEAM_ROOT)
     return "locallow";
 #else
-    return store==Store::Steam?"local":"locallow";
+    return store==Store::Epic?"locallow":"local";
 #endif
 }
 std::string userFor(const Account& a) {
     if(a.store==Store::Steam)return userForAccount(a.steam);
+#ifndef MUTANT_SAVE_XBOX_USER
+    if(a.store==Store::Xbox)return a.xboxUser;
+#endif
 #ifdef MUTANT_SAVE_EPIC_USER
     return "steam_"+a.epic;
 #else
@@ -198,10 +216,17 @@ fs::path profileRoot(const Account& a,const fs::path& localAppData) {
 fs::path coopRoot(const Account& a,const fs::path& data) {return data/"redirect-data"/a.root();}
 std::string unknownWhy(Store store) {
     return store==Store::Steam?"Your Steam account is not known yet. Start Steam, then try again."
+        :store==Store::Xbox?"Your Xbox saves are not known yet. Start the game once with co-op (Play) so it makes its save folder, then try again."
         :"Your Epic account is not known yet. Start the game once with co-op (Play) so it signs in to Epic and makes its save folder, then try again.";
 }
 
 fs::path gameFolder(const fs::path& local) {return childNoCase(childNoCase(local,"KojimaProductions"),"DeathStrandingDC");}
+fs::path gameFolder(Store store,const fs::path& root) {
+#ifndef MUTANT_SAVE_XBOX_FOLDER
+    if(store==Store::Xbox){auto at=root;for(auto& part:fs::path(XboxSaves))at=childNoCase(at,part.string());return at;}
+#endif
+    (void)store;return gameFolder(root);
+}
 std::vector<uint32_t> accounts(const fs::path& game) {
     std::vector<uint32_t> out;std::error_code ec;
     for(fs::directory_iterator it(game,ec),end;!ec&&it!=end;it.increment(ec)) {
@@ -227,6 +252,23 @@ std::vector<std::string> epicAccounts(const fs::path& game) {
 }
 std::optional<Account> newestEpicAccount(const std::vector<fs::path>& games) {
     for(auto& g:games)for(auto& id:epicAccounts(g))if(auto a=epicAccount(id))return a;
+    return std::nullopt;
+}
+std::vector<std::string> xboxFolders(const fs::path& game) {
+    std::vector<std::string> out;std::error_code ec;
+    for(fs::directory_iterator it(game,ec),end;!ec&&it!=end;it.increment(ec)){auto name=it->path().filename().string();std::error_code e;if(validXboxFolder(name)&&it->is_directory(e))out.push_back(lower(name));}
+    std::sort(out.begin(),out.end());return out;
+}
+std::optional<Account> newestXboxAccount(const std::vector<fs::path>& games) {
+    for(auto& g:games) {
+        std::optional<Account> best;fs::file_time_type when{};
+        for(auto& name:xboxFolders(g)) {
+            auto file=childNoCase(childNoCase(childNoCase(g,name),"profile"),"profile.dat");std::error_code ec;
+            auto t=fs::last_write_time(file,ec);if(ec||(best&&t<=when))continue;
+            try {if(auto a=xboxAccount(name,inspect(readFile(file)).user)){best=a;when=t;}} catch(const std::exception&) {}   // not a save: no account
+        }
+        if(best)return best;
+    }
     return std::nullopt;
 }
 std::optional<Checkpoint> newest(const fs::path& account) {

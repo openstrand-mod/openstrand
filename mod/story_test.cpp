@@ -33,6 +33,15 @@ int main(){
       fs::last_write_time(mine/"autosave0"/"checkpoint.dat",fs::file_time_type::clock::now()+std::chrono::hours(1));
       auto n=newest(acc.folder);CHECK(n&&n->folder=="autosave0"&&n->size==A.size());
       fs::create_directories(game/"777");CHECK(throws([&]{account(modFolder);}));        // two accounts: which one is unknown
+      // The other stores' copies keep theirs elsewhere, and a Steam folder beside them is not theirs.
+      auto xbox=root/"redirect-data"/"local"/"packages"/"kojimaproductionsco.ltd.dsdc_98qq2hk7wynyj"/"systemappdata"/"xgs"/"000900000123abcd_00000000000000000000000012abcdef";
+      auto epic=root/"redirect-data"/"locallow"/"kojimaproductions"/"deathstrandingdc"/"0123456789abcdef0123456789abcdef";
+      CHECK(throws([&]{account(modFolder,saves::Store::Xbox);})&&throws([&]{account(modFolder,saves::Store::Epic);}));
+      fs::create_directories(xbox);fs::create_directories(epic);
+      CHECK(fs::equivalent(account(modFolder,saves::Store::Xbox).folder,xbox)&&fs::equivalent(account(modFolder,saves::Store::Epic).folder,epic));
+      fs::create_directories(xbox.parent_path()/"000900000123abce_00000000000000000000000012abcdef");CHECK(throws([&]{account(modFolder,saves::Store::Xbox);}));
+      const mod::image::Map x{"xbox","00",nullptr,0},e{"epic","00",nullptr,0};
+      CHECK(storeOf(mod::ImageBase(0x140000000,&x))==saves::Store::Xbox&&storeOf(mod::ImageBase(0x140000000,&e))==saves::Store::Epic&&storeOf(mod::ImageBase(0x140000000,nullptr))==saves::Store::Steam);
       fs::remove_all(root); }
     // The game's save state, read-only: no game at the title screen; a pending save and a running request tell "busy".
     { const uint64_t base=0x140000000ull,module=0x20000000,holder=0x30000000,manager=0x40000000;

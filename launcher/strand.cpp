@@ -42,12 +42,12 @@ std::string account(const Session& s,uint32_t steamAccount){
     return steamAccount?std::to_string(76561197960265728ull+steamAccount):std::string();
 }
 // Why a call that names the player has no account to name: a no-key server knows a Steam player by the Steam account,
-// which the Epic copy has none of (the default, a server that knows players by their keys, works with either).
+// which the Epic and Xbox copies have none of (the default, a server that knows players by their keys, works with either).
 std::string noAccount(const Target& t,bool sentence){
 #ifdef MUTANT_STRAND_EPIC_WORDS
     (void)t;std::string text="Your Steam account is not known yet. Start Steam, then try again.";
 #else
-    std::string text=t.epic?"This server knows players by their Steam account, and the Epic Games copy has none. Join a server that knows players by their keys (the default), or ask its owner to turn that on."
+    std::string text=!t.noSteam.empty()?"This server knows players by their Steam account, and the "+t.noSteam+" copy has none. Join a server that knows players by their keys (the default), or ask its owner to turn that on."
                            :"Your Steam account is not known yet. Start Steam, then try again.";
 #endif
     if(!sentence&&!text.empty())text[0]=char(text[0]+32);

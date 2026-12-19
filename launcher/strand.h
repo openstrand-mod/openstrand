@@ -21,7 +21,7 @@ struct Target {
     std::string name;   // the player's name in the launcher: the server shows it, never the Steam name
     bool playJobs=false;      // a queued job needs a run-only token
     bool publishJobs=false;   // explicitly allow the game to publish jobs for this player
-    bool epic=false;          // the game is the Epic Games Store copy: it has no Steam account (the launcher sets this)
+    std::string noSteam;      // the game is a copy without a Steam account: which ("Epic Games", "Xbox app"; the launcher sets this)
 };
 std::string account(const Session&,uint32_t steamAccount);
 Target target(const Session&,uint32_t steamAccount);

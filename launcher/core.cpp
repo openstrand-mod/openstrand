@@ -79,9 +79,10 @@ std::string worldAddress(const Session& s){
     if(s.group==Group::Join&&loopback(s.server))who="/k/p"+std::to_string(s.playerId);
 #endif
 #ifndef MUTANT_GROUP_EPIC_NAMED
-    // The Epic copy, hosting or joining from any PC: a server that does not take keys knows a Steam player by the Steam
-    // account the game signs in with, and the Epic copy has none (its sign-in failed: error 50000, offline mode).
-    if(s.epic)who="/k/p"+std::to_string(s.playerId);
+    // The Epic copy or the Xbox app's, hosting or joining from any PC: a server that does not take keys knows a Steam
+    // player by the Steam account the game signs in with, and these copies have none (Epic's sign-in failed: error 50000,
+    // offline mode; the Xbox app's signs in without a token, mod/online.cpp skipToken).
+    if(s.noSteam)who="/k/p"+std::to_string(s.playerId);
 #endif
 #ifndef MUTANT_GROUP_TICKET
     // A server that takes keys: the ticket the launcher took names the player (never an address anyone can write).
@@ -92,7 +93,7 @@ std::string worldAddress(const Session& s){
 std::string keylessAccount(const Session& s){
     if(s.group==Group::None)return {};
     // The same names as worldAddress gives the game without a ticket: a /k/NAME is that NAME, otherwise the Steam account's id.
-    if((s.group==Group::Join&&loopback(s.server))||s.epic)return playerIdValid(s.playerId)?"p"+std::to_string(s.playerId):std::string();
+    if((s.group==Group::Join&&loopback(s.server))||s.noSteam)return playerIdValid(s.playerId)?"p"+std::to_string(s.playerId):std::string();
     return s.account?std::to_string(76561197960265728ull+s.account):std::string();
 }
 std::string worldName(const std::string& player){
@@ -462,6 +463,14 @@ std::string redact(const std::string& in) {
                 size_t n=std::char_traits<char>::length(lead);if(!startsNoCase(in,i,lead))continue;
                 size_t d=i+n;while(d<in.size()&&std::isxdigit(static_cast<unsigned char>(in[d])))++d;
                 if(d-(i+n)==32){out.append(in,i,n);out+="<epic-account>";i=d;hit=true;break;}
+            }
+            // The Xbox app's copy: its save folder (the player's Xbox number, 16 hex digits, "_" and 32) and the save user, ms_ and 32.
+            auto hex=[&](size_t at,size_t n){size_t d=at;while(d<in.size()&&std::isxdigit(static_cast<unsigned char>(in[d])))++d;return d-at==n;};
+            for(const char* lead:{"xgs\\","xgs/","ms_"}) {
+                size_t n=std::char_traits<char>::length(lead);if(hit||!startsNoCase(in,i,lead))continue;
+                const size_t at=i+n,folder=lead[0]=='x'?17:0;
+                if(folder&&!(hex(at,16)&&at+16<in.size()&&in[at+16]=='_'))continue;
+                if(hex(at+folder,32)){out.append(in,i,n);out+="<xbox-account>";i=at+folder+32;hit=true;}
             }
             if(hit)continue;
         }

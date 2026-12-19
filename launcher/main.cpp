@@ -247,16 +247,21 @@ void showCharacter(){
 void setHelpText(const std::wstring& s){auto c=child(HelpLine);if(c&&text(c)!=s)SetWindowTextW(c,s.c_str());}
 [[maybe_unused]] void helpFor(int page,const std::wstring& s){if(page>=0&&page<Pages){helpTexts[page]=s;if(page==selectedTab)setHelpText(s);}}
 // Where this player's co-op saves are, and whose they are. The account is the one signed in to Steam (the Steam copy's
-// number) or the Epic account id the Epic copy made its save folder for (docs/design/epic.md); without Steam running
+// number), or the one the Epic or Xbox copy made its save folder for (docs/design/epic.md, xbox.md); without Steam running
 // the Steam number is the only account folder the co-op saves (or, failing that, the ordinary saves) have.
-bool epicCopy();
-fs::path coopGame(const saves::Account& a){return saves::gameFolder(saves::coopRoot(a,options.data));}
-fs::path ordinaryGame(const saves::Account& a){return saves::gameFolder(saves::profileRoot(a,known(FOLDERID_LocalAppData)));}
+bool epicCopy();bool xboxCopy();
+fs::path coopGame(const saves::Account& a){return saves::gameFolder(a.store,saves::coopRoot(a,options.data));}
+fs::path ordinaryGame(const saves::Account& a){return saves::gameFolder(a.store,saves::profileRoot(a,known(FOLDERID_LocalAppData)));}
 saves::Account gameAccount(){
     if(epicCopy()) {
         // Nothing is read from the Epic launcher: the game made its save folder on its first start, named by the account id.
         auto none=saves::Account::unknownEpic();
         auto found=saves::newestEpicAccount({coopGame(none),ordinaryGame(none)});
+        return found?*found:none;
+    }
+    if(xboxCopy()) {
+        auto none=saves::Account::unknownXbox();
+        auto found=saves::newestXboxAccount({coopGame(none),ordinaryGame(none)});
         return found?*found:none;
     }
     DWORD value=0,size=sizeof(value);
@@ -265,15 +270,15 @@ saves::Account gameAccount(){
     for(auto& folder:{coopGame(steam),ordinaryGame(steam)}){auto found=saves::accounts(folder);if(found.size()==1)return saves::Account(found[0]);}
     return steam;
 }
-uint32_t steamAccount(){auto a=gameAccount();return a.store==saves::Store::Steam?a.steam:0;}   // the Steam number: 0 for an Epic copy or none
+uint32_t steamAccount(){auto a=gameAccount();return a.store==saves::Store::Steam?a.steam:0;}   // the Steam number: 0 for another store's copy or none
 // The chosen game folder is the Epic Games Store copy (docs/design/epic.md): its saves belong to the Epic account and it
 // signs in to a group server by this install's key.
 bool epicCopy(){try{return install::gameExe(fs::path(gameFolder)).store==install::Store::Epic;}catch(const std::exception& e){launcher::logSwallow("looking at the game folder",e);return false;}}
-// The Xbox app's copy (docs/design/xbox.md): started by the Xbox app; its saves are its own (the launcher's save tools are
-// not made for them yet).
+// The Xbox app's copy (docs/design/xbox.md): started by the Xbox app, with its saves in its package's folder.
 bool xboxCopy(){try{return install::gameExe(fs::path(gameFolder)).store==install::Store::Xbox;}catch(const std::exception& e){launcher::logSwallow("looking at the game folder",e);return false;}}
 const char* storeName(){return epicCopy()?"Epic":xboxCopy()?"Xbox":"Steam";}
-std::string noAccount(){return saves::unknownWhy(epicCopy()?saves::Store::Epic:saves::Store::Steam);}
+saves::Store saveStore(){return epicCopy()?saves::Store::Epic:xboxCopy()?saves::Store::Xbox:saves::Store::Steam;}
+std::string noAccount(){return saves::unknownWhy(saveStore());}
 fs::path coopAccount(){auto a=gameAccount();if(!a.known())throw std::runtime_error(noAccount());return coopGame(a)/a.folder();}
 std::optional<saves::Checkpoint> ownSave(){try{return saves::newest(coopAccount());}catch(const std::exception& e){launcher::logSwallow("reading the own save",e);return std::nullopt;}}
 void importSaves(HWND h){
@@ -439,7 +444,7 @@ void identity(){
     keys=playerKeys(options.data/"player.key");   // made once; on servers that take keys it is this player
 }
 // A group server as this launcher talks to it: the account the game signs in as, and this install's key for signing.
-strand::Target targetOf(const Session& s){auto t=strand::target(s,steamAccount());t.epic=epicCopy();t.keys=&keys;return t;}
+strand::Target targetOf(const Session& s){auto t=strand::target(s,steamAccount());t.noSteam=epicCopy()?"Epic Games":xboxCopy()?"Xbox app":"";t.keys=&keys;return t;}
 // The host's group settings as the server's rule play_style, which a joining launcher reads before it starts the game. Never
 // in the way of the start: an older server, or a call that fails, is said and each player's own settings apply.
 void shareStyle(const Session& s,const strand::Policy& rules){
@@ -495,7 +500,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
 std::string hostGenerationOf(const saves::Account& account){try{return store&&store->ok()&&account.known()?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
 bool loadsHostSave(const saves::Account& account){try{return store&&store->ok()&&account.known()&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
-Session chosenSession(){Session s;auto me=gameAccount();s.account=steamAccount();s.epic=epicCopy();s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
+Session chosenSession(){Session s;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -2421,7 +2426,7 @@ void preview(const std::string& name){
         plan.decision.reason=name=="warn"?"Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).":"The host's save and yours cannot be compared. Which one do you start from?";
         askJoin(plan,"Server 3fa9c2");return;}
     if(name=="spoof"){askSpoof("Anna's server","Anna's server");return;}
-    if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.epic=[]{return epicCopy();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
+    if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
         atomicWrite(options.data/"playthroughs"/"index.json","{not json");store->open();refreshPlayLine();playthroughsView();return;}
     Session s=chosenSession();s.group=Group::Host;s.secret=424242;s.ownerKey=world::identity::hex(keys.pub);strandSession=s;haveStrand=true;render();
     auto t=targetOf(s);auto send=strand::transport(t);
@@ -2924,7 +2929,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(registerOnly){registerHandler(executable);return 0;}
         // Playthroughs: opened before anything reads or changes a save. It finishes or rolls back a change that a crash of the
         // launcher interrupted, and never throws: when it cannot read its file, every change refuses and the game is not started.
-        {pt::Config c;c.data=options.data;c.epic=[]{return epicCopy();};c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
+        {pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
          if(!store->note().empty()){diagnostic.Line("playthroughs: "+store->note());}
          if(!store->error().empty()){diagnostic.Line("playthroughs: "+store->error());}
          refreshPlayLine();}

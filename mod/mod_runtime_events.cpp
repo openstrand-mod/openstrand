@@ -855,7 +855,7 @@ namespace mod_runtime {
         v.room=mod::storyfinish::room(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
         if(v.loaded)v.orders=orderSnap.orders(*sampler,sampler->base,now);
         // A missing or ambiguous account folder only stops the capture of a file: completions are still noted.
-        if(!finishAccount)try{finishAccount=mod::story::account(storyFolder);}catch(const std::exception& e){once(std::string("account:")+e.what(),std::string("cannot find the save folder, completions are kept but nothing is captured: ")+e.what());}
+        if(!finishAccount)try{finishAccount=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));}catch(const std::exception& e){once(std::string("account:")+e.what(),std::string("cannot find the save folder, completions are kept but nothing is captured: ")+e.what());}
         v.account=bool(finishAccount);
         if(finishAccount)v.newest=mod::story::newest(finishAccount->folder);
         auto step=finishHost->tick(v);const auto file=storyFolder/"story-finish-ready.json";
@@ -889,7 +889,7 @@ namespace mod_runtime {
         if(!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand))))return;
         if(!storyTried){
             storyTried=true;
-            try{storyAccount=mod::story::account(storyFolder);}catch(const std::exception& e){note((std::string("STORY saves unavailable: ")+e.what()+"\n").c_str());}
+            try{storyAccount=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));}catch(const std::exception& e){note((std::string("STORY saves unavailable: ")+e.what()+"\n").c_str());}
             try{storySave=mod::story::nativeSave(*sampler);}catch(const std::exception& e){note((std::string("STORY save request unavailable: ")+e.what()+"\n").c_str());}
             try{storyLoad=mod::story::nativeLoad(*sampler);}catch(const std::exception& e){note((std::string("STORY load request unavailable: ")+e.what()+"\n").c_str());}
         }

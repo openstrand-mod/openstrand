@@ -302,11 +302,11 @@ std::optional<fs::path> find(const fs::path& launcherFolder) {
 
 fs::path coopAccount(const fs::path& data,const fs::path& local,const saves::Account& accountId) {
 #ifdef MUTANT_TESTSAVES_ORDINARY
-    (void)data;return saves::gameFolder(saves::profileRoot(accountId,local))/accountId.folder();
+    (void)data;return saves::gameFolder(accountId.store,saves::profileRoot(accountId,local))/accountId.folder();
 #elif defined(MUTANT_TESTSAVES_EPIC_TREE)
     (void)local;return saves::gameFolder(data/"redirect-data"/"local")/accountId.folder();
 #else
-    (void)local;return saves::gameFolder(saves::coopRoot(accountId,data))/accountId.folder();
+    (void)local;return saves::gameFolder(accountId.store,saves::coopRoot(accountId,data))/accountId.folder();
 #endif
 }
 

@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
     if 'saves' in stages:
-        for name in mutants.parallel(save, ['SAVE_LINKS', 'SAVE_RESIGN', 'SAVE_NAMED_OTHER', 'SAVE_PADDING', 'SAVE_TAIL', 'SAVE_EPIC_ID', 'SAVE_EPIC_ROOT', 'SAVE_STEAM_ROOT', 'SAVE_EPIC_USER', 'SAVE_EPIC_NEWEST']):
+        for name in mutants.parallel(save, ['SAVE_LINKS', 'SAVE_RESIGN', 'SAVE_NAMED_OTHER', 'SAVE_PADDING', 'SAVE_TAIL', 'SAVE_EPIC_ID', 'SAVE_EPIC_ROOT', 'SAVE_STEAM_ROOT', 'SAVE_EPIC_USER', 'SAVE_EPIC_NEWEST', 'SAVE_XBOX_NAMES', 'SAVE_XBOX_USER', 'SAVE_XBOX_FOLDER']):
             print('killed', name)
     # Test saves (testsaves.h): the pack against its manifest, checkpoints only, re-signed for the player, the co-op
     # saves moved aside first, never the ordinary saves, never while the game runs.

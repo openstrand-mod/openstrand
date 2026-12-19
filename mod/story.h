@@ -16,10 +16,11 @@ struct Stamp { std::string folder; int64_t time=0; uint64_t size=0;
     bool operator==(const Stamp& o) const {return folder==o.folder&&time==o.time&&size==o.size;} };
 
 // ---- files (the copy's own save tree only) ----
-// The one account folder under <data>/local/KojimaProductions/DeathStrandingDC, where <data> is the folder that holds
-// the mod's folder (the copy's redirected data). Throws when there is none or more than one.
-struct Account { std::filesystem::path folder; uint32_t id=0; };
-Account account(const std::filesystem::path& modFolder);
+// The one account folder of the running copy's store (saves.h gameFolder: each store keeps its own), where <data> is the
+// folder that holds the mod's folder (the copy's redirected data). Throws when there is none or more than one.
+struct Account { std::filesystem::path folder; uint32_t id=0; };   // id: the Steam number, 0 for another store's
+Account account(const std::filesystem::path& modFolder,launcher::saves::Store store=launcher::saves::Store::Steam);
+launcher::saves::Store storeOf(mod::ImageBase);                    // by the running build's map
 std::optional<Stamp> newest(const std::filesystem::path& account);      // stat only
 constexpr uint8_t LoadType=1,LoadSlot=0;               // the game's ESaveGameType Manual, ESaveGameSlot Slot0
 

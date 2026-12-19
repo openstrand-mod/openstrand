@@ -46,7 +46,8 @@ struct Playthrough {
     Summary last;                        // from the newest save the last time this playthrough was looked at
     std::string hostFingerprint;         // of the host save this playthrough last took ("" = none)
     uint32_t takenAccount=0,takenCrc=0;  // the file that was installed (after re-signing): to tell whether it was played on
-    std::string takenEpic;               // ... for an Epic account (its id; takenAccount is 0 then); "" for a Steam account
+    std::string takenEpic;               // ... for an Epic account (its id; takenAccount is 0 then); "" for another account
+    std::string takenXbox;               // ... for an Xbox account (its folder name)
     json::Value extra=json::Value::object();   // the stored object as read: fields this version does not know, kept
 };
 
@@ -81,7 +82,7 @@ struct Config {
     std::filesystem::path data;               // the launcher's data folder: redirect-data/, playthroughs/
     std::function<bool()> gameRunning;        // true or a throw refuse every change to the active saves (required)
     Fs* fs=nullptr;                           // default: the real file system
-    std::function<bool()> epic;               // true: the saves are the Epic copy's (redirect-data\locallow, not local); default false
+    std::function<saves::Store()> store;      // whose copy's saves these are (saves.h gameFolder); default Steam's
     std::function<int64_t()> clock;           // unix seconds; default: now
     std::function<std::string()> newId;       // default: random; the result must be a valid id
 };

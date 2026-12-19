@@ -93,6 +93,27 @@ int main(int argc,char** argv) {
         require_exit_msg(pick&&pick->epic==newer&&pick->store==Store::Epic,"the newest Epic folder is the account, skipping folders that are not there");
         require_exit_msg(!newestEpicAccount({root/"nothing-here"})&&!newestEpicAccount({}),"no Epic folder, no account");
     }
+    {   // the Xbox app's copy (docs/design/xbox.md): the folder and the save user are two names
+        const std::string name="000900000123ABCD_00000000000000000000000012ABCDEF",low="000900000123abcd_00000000000000000000000012abcdef";
+        const std::string user="ms_0123456789abcdef0123456789ABCDEF",other="ms_ffffffffffffffffffffffffffffffff";
+        auto x=xboxAccount(name,user);
+        require_exit_msg(x&&x->store==Store::Xbox&&x->known()&&x->folder()==low&&x->user()==user&&std::string(x->root())=="local","an Xbox account: its folder, and the user its profile names");
+        for(auto bad:{"","000900000123ABCD","000900000123ABCD-00000000000000000000000012ABCDEF","000900000123ABCG_00000000000000000000000012ABCDEF","000900000123ABCD_00000000000000000000000012ABCDEF0","..\\"})
+            require_exit_msg(!xboxAccount(bad,user),"not an Xbox save folder");
+        for(auto bad:{"","ms_","steam_76561198000000000","ms_0123456789abcdef0123456789ABCDE","ms_0123456789abcdef0123456789ABCDEG"})require_exit_msg(!xboxAccount(name,bad),"not an Xbox save user");
+        require_exit_msg(*x!=*xboxAccount(name,other)&&*x!=Account(5)&&!Account::unknownXbox().known()&&unknownWhy(Store::Xbox).find("Xbox")!=std::string::npos,"Xbox accounts and unknown ones");
+        auto tree=root/"xboxroot"/"packages"/"kojimaproductionsco.ltd.dsdc_98qq2hk7wynyj"/"systemappdata"/"xgs";
+        require_exit_msg(gameFolder(Store::Xbox,root/"xboxroot")==tree&&gameFolder(Store::Steam,root/"xboxroot")==gameFolder(root/"xboxroot"),"the package's save folder, lower case in a new co-op tree");
+        const std::string old="0009000001111111_00000000000000000000000012abcdef",bare="0009000002222222_00000000000000000000000012abcdef";
+        testsup::write_file(tree/low/"profile"/"profile.dat",resign(Profile,user));testsup::write_file(tree/old/"profile"/"profile.dat",resign(Profile,other));
+        fs::create_directories(tree/bare/"profile");fs::create_directories(tree/"t");
+        fs::last_write_time(tree/old/"profile"/"profile.dat",fs::file_time_type::clock::now()-std::chrono::hours(5));
+        require_exit_msg(gameFolder(Store::Xbox,root/"xboxroot")==tree&&xboxFolders(tree)==std::vector<std::string>{old,low,bare},"its account folders");
+        auto pick=newestXboxAccount({root/"nothing-here",tree});
+        require_exit_msg(pick&&*pick==*x,"the account of the profile written last");
+        testsup::write_file(tree/low/"profile"/"profile.dat","junk");
+        require_exit_msg(newestXboxAccount({tree})==xboxAccount(old,other)&&!newestXboxAccount({root/"nothing-here"}),"a folder without a readable profile is no account");
+    }
     {   // folders: newest
         auto game=root/"local"/"kojimaproductions"/"deathstrandingdc";auto account=game/"123";
         testsup::write_file(account/"autosave1"/"checkpoint.dat",A);testsup::write_file(account/"manualsave2"/"checkpoint.dat",big(100,2));

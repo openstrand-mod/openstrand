@@ -466,7 +466,7 @@ static void host_saves() {
         const std::string text="0123456789abcdef0123456789abcdef";auto eid=*sv::epicAccount(text);
         auto tree=w.data/"redirect-data"/"locallow"/"kojimaproductions"/"deathstrandingdc";
         testsup::write_file(tree/text/"manualsave0"/"checkpoint.dat",save(10,1));
-        auto c=w.cfg();c.epic=[]{return true;};
+        auto c=w.cfg();c.store=[]{return sv::Store::Epic;};
         Store s(c);s.open();auto A=s.active();
         CHECK(s.ok()&&s.hasProgress(A));   // the active set is the locallow tree
         auto host=save(30,20);auto mine=sv::resign(host,sv::userFor(eid));
@@ -485,6 +485,27 @@ static void host_saves() {
             s.activate(A);CHECK(get(tree/text/"manualsave0"/"checkpoint.dat")==mine);
         }
         CHECK(s.undo(A,eid)&&get(tree/text/"manualsave0"/"checkpoint.dat")==save(10,1)&&s.get(A)->takenEpic.empty()&&!s.stillHostCopy(A,eid));
+    }
+    {   // the Xbox app's copy: its package's folder, signed for the user its profile names (docs/design/xbox.md)
+        World w("xbox");
+        const std::string name="000900000123abcd_00000000000000000000000012abcdef",user="ms_0123456789abcdef0123456789abcdef";auto xid=*sv::xboxAccount(name,user);
+        auto tree=w.data/"redirect-data"/"local"/"packages"/"kojimaproductionsco.ltd.dsdc_98qq2hk7wynyj"/"systemappdata"/"xgs";
+        testsup::write_file(tree/name/"manualsave0"/"checkpoint.dat",save(10,1));
+        auto c=w.cfg();c.store=[]{return sv::Store::Xbox;};
+        Store s(c);s.open();auto A=s.active();CHECK(s.ok()&&s.hasProgress(A));
+        auto host=save(30,20);auto mine=sv::resign(host,user);
+        CHECK(throws([&]{s.takeHostSave(A,sv::Account::unknownXbox(),host);}));
+        CHECK(s.takeHostSave(A,xid,host).outcome==TakeResult::Installed&&get(tree/name/"manualsave0"/"checkpoint.dat")==mine);
+        CHECK(!fs::exists(w.data/"redirect-data"/"local"/"kojimaproductions"));   // nothing lands in the Steam copy's tree
+        {Store again(c);again.open();CHECK(again.stillHostCopy(A,xid)&&!again.stillHostCopy(A,1001)&&again.get(A)->takenXbox==name);}
+        auto h=s.history(A);CHECK(h.size()==1&&h[0].account==xid);
+        {   // switching playthroughs moves the Xbox folder too
+            auto B=s.create("Other",Kind::Own);s.activate(B);
+            CHECK(!fs::exists(tree/name/"manualsave0")&&get(w.data/"playthroughs"/A/"saves"/name/"manualsave0"/"checkpoint.dat")==mine);
+            s.activate(A);CHECK(get(tree/name/"manualsave0"/"checkpoint.dat")==mine);
+        }
+        CHECK(s.undo(A,xid)&&get(tree/name/"manualsave0"/"checkpoint.dat")==save(10,1)&&s.get(A)->takenXbox.empty());
+        {Store again(c);again.open();CHECK(again.get(A)->takenXbox.empty()&&!again.stillHostCopy(A,xid));}
     }
     World w("host");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("Friend",Kind::Shared,"0123456789abcdef");
     auto host=save(30,20);auto mine=sv::resign(host,sv::userForAccount(1001));

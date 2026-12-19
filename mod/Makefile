@@ -1791,7 +1791,7 @@ build/story-test: story_test.cpp story.cpp story.h ../launcher/saves.cpp ../laun
 	$(CXX) $(FLAGS) story_test.cpp story.cpp ../launcher/saves.cpp discovery.cpp ../core/core.cpp -o $@
 # The native save and load requests' functions per build (the Xbox app's bytes, the inlined thunk and request).
 STORY_SRC = story_test.cpp story.cpp ../launcher/saves.cpp discovery.cpp ../core/core.cpp
-STORY_MUTANTS = STORY_XBOX_AS_PINNED STORY_PINNED_ONLY_EVERYWHERE
+STORY_MUTANTS = STORY_STORE STORY_XBOX_AS_PINNED STORY_PINNED_ONLY_EVERYWHERE
 .PHONY: story-test
 story-test: build/story-test
 	./build/story-test
