@@ -1314,6 +1314,36 @@ def with_hand_sites(runs, sites):
     return out + [[sp, sb, sn] for sp, sb, sn, _ in sites]
 
 
+def pin_row(pl, ib, runs, sites, conf, mine, fname, name, rva, want):
+    """A pin's report row: where the aligner places it (site) and its verdict. The build's own bytes (mine, codepins.h
+    Pin::builds) are judged where the header puts the pin (header), the place the mod reads; no bytes (mine == []):
+    absent in this build by design."""
+    r = pl.site(rva, len(want))
+    r.update(file=fname, name=name, rva=rva, n=len(want), confidence=conf.get(r.get('func')))
+    for sp, sb, sn, why in sites:
+        if sp <= rva < sp + sn:
+            r.update(site=sb + (rva - sp), hand=why)
+            if r['verdict'] in ('unplaced', 'differs'):
+                r['verdict'] = 'hand'
+    starts = [x[0] for x in runs]
+    i = bisect.bisect_right(starts, rva) - 1
+    if i >= 0 and rva < runs[i][0] + runs[i][2]:
+        r['header'] = runs[i][1] + rva - runs[i][0]
+    if 'site' in r:
+        got = ib.raw(r['site'], len(want)) or b''
+        r['same_bytes'] = all(w < 0 or w == g for w, g in zip(want, got))
+    if mine == []:
+        r['verdict'] = 'absent'
+    elif mine is not None and 'header' in r:
+        got = ib.raw(r['header'], len(mine)) or b''
+        r['own_bytes'] = len(got) == len(mine) and all(w < 0 or w == g for w, g in zip(mine, got))
+        if r['own_bytes'] and r['verdict'] in ('partial', 'differs', 'hand', 'entry', 'regs', 'unplaced'):
+            r['verdict'] = 'own'
+    elif mine is not None:
+        r['own_bytes'] = False
+    return r
+
+
 def port(a, say):
     """Place every code pin and address literal of mod/ through a match, write the build's map header and the report."""
     import os
@@ -1327,29 +1357,12 @@ def port(a, say):
     pins, literals, unresolved = buildmap.mod_sources(ip.sizeimage, own)
     sites = hand_sites(a.hints)
     conf = {int(k, 16): v['confidence'] for k, v in m['functions'].items()}
-    rows = []
-    for fname, name, rva, want in pins:
-        r = pl.site(rva, len(want))
-        r.update(file=fname, name=name, rva=rva, n=len(want), confidence=conf.get(r.get('func')))
-        for sp, sb, sn, why in sites:
-            if sp <= rva < sp + sn:
-                r.update(site=sb + (rva - sp), hand=why)
-                if r['verdict'] in ('unplaced', 'differs'):
-                    r['verdict'] = 'hand'
-        if 'site' in r:
-            got = ib.raw(r['site'], len(want)) or b''
-            r['same_bytes'] = all(w < 0 or w == g for w, g in zip(want, got))
-            mine = own.get((fname, name, rva), {}).get(a.name)
-            if mine is not None:
-                got = ib.raw(r['site'], len(mine)) or b''
-                r['own_bytes'] = len(got) == len(mine) and all(w < 0 or w == g for w, g in zip(mine, got))
-                if r['own_bytes'] and r['verdict'] in ('partial', 'differs', 'hand', 'entry', 'regs'):
-                    r['verdict'] = 'own'
-        rows.append(r)
     runs, focus = header_runs(pl, f, d, literals, pins, ip, ib)
     runs = with_hand_sites(runs, sites)
     runs, dropped = disjoint(runs)
     say('%d runs (%d dropped on the build side), %d functions aligned by instruction' % (len(runs), dropped, len(focus)))
+    rows = [pin_row(pl, ib, runs, sites, conf, own.get((fname, name, rva), {}).get(a.name), fname, name, rva, want)
+            for fname, name, rva, want in pins]
     sigs = []
     if a.signatures:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mod'))

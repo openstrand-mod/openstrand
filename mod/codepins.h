@@ -21,7 +21,8 @@
 namespace mod::codepins {
 // Another compile's own bytes at a pin's place (the Xbox app's build, docs/design/xbox.md): the same function or
 // instruction, read and compared by hand in both builds, compiled to other bytes (registers, an inlined callee). Chosen
-// by the running map's name (image.h Map::name); the place itself is always the map's (base+rva).
+// by the running map's name (image.h Map::name); the place itself is always the map's (base+rva). No bytes ({"xbox",{}})
+// mark a pin that build has no such code for by design (the Xbox app's build has no Steam API): refused there, always.
 struct BuildBytes {const char* build;std::vector<int16_t> bytes;};
 struct Pin {const char* name;uint64_t rva;std::vector<int16_t> bytes;std::vector<BuildBytes> builds={};};   // -1: any byte
 using Table=std::vector<Pin>;
@@ -107,9 +108,12 @@ inline bool movedDisplacement(const discovery::Sampler& s,const Pin& p,const std
 // displacement), else why not: no place in this build, not readable, or a difference. Not the section test of check().
 inline std::string compare(const discovery::Sampler& s,const Pin& p){
     const auto at=s.base+p.rva;
+    bool own=false;const auto& want=wanted(s,p,own);
+#ifndef MUTANT_CODEPINS_ABSENT_USED
+    if(own&&want.empty())return std::string(p.name)+" ("+hexRva(p.rva)+") is absent in this game build ("+s.base.map()->name+") by design";
+#endif
     // A pin the running build has no place for (image.h): the feature is not for this build (yet).
     if(image::unmapped(at))return std::string(p.name)+" ("+hexRva(p.rva)+") has no place in this game build ("+(s.base.map()?s.base.map()->name:"pinned")+")";
-    bool own=false;const auto& want=wanted(s,p,own);
     std::vector<uint8_t> got(want.size());
     if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+hexRva(p.rva)+") is not readable";
     for(size_t i=0;i<got.size();++i)
@@ -185,13 +189,25 @@ inline std::string direct(const discovery::Sampler& s,const char* name,uint64_t 
 inline std::string check(const discovery::Sampler& s,const Table& pins){
     for(const auto& p:pins){
         const auto at=s.base+p.rva;bool code=false,own=false;
-        if(image::unmapped(at))return compare(s,p);
         const size_t n=wanted(s,p,own).size();
+        if(image::unmapped(at)||(own&&!n))return compare(s,p);
         for(const auto& section:s.sections)
             code|=section.executable&&at>=section.address&&at-section.address<section.size&&n<=section.size-(at-section.address);
         if(!code)return std::string(p.name)+" ("+hexRva(p.rva)+") is not in the game's code";
         if(auto why=compare(s,p);!why.empty())return why;
     }
+    return {};
+}
+// Code only one build has (image.h BuildOnly: an Xbox-only hook site): its bytes, compared as they are, at its own place
+// in that build; on every other build it has no place, and is refused.
+struct OnlyPin {const char* name;image::BuildOnly at;std::vector<int16_t> bytes;};
+inline std::string compare(const discovery::Sampler& s,const OnlyPin& p){
+    const uint64_t at=s.base.only(p.at);
+    if(image::unmapped(at))return std::string(p.name)+" ("+p.at.build+" "+hexRva(p.at.rva)+") is not in this game build";
+    std::vector<uint8_t> got(p.bytes.size());
+    if(!read(s,at,got.data(),got.size()))return std::string(p.name)+" ("+p.at.build+" "+hexRva(p.at.rva)+") is not readable";
+    for(size_t i=0;i<got.size();++i)
+        if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))return std::string(p.name)+" ("+p.at.build+" "+hexRva(p.at.rva)+") differs from its bytes";
     return {};
 }
 // A table proven once per image. verify: "" when it was already proven for this image or is now, else why not (a

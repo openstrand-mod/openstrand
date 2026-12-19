@@ -109,6 +109,17 @@ int main(){
             m.sections={{base+0x2000,0x1000,true}};
             CHECK(check(m,{own}).empty());
             CHECK(check(m,{Pin{"long",0x2010,{0xe8},{{"fake",std::vector<int16_t>(0xfc0,-1)}}}})=="long (0x2010) is not in the game's code");
+            // no bytes for this build: absent by design, refused there (mapped or not, the pinned bytes present or not)
+            CHECK(differs(m,Pin{"steam api",0x2010,{0xe8},{{"fake",{}}}})=="steam api (0x2010) is absent in this game build (fake) by design");
+            CHECK(differs(m,Pin{"steam api",0x2f00,{0xcc},{{"fake",{}}}})=="steam api (0x2f00) is absent in this game build (fake) by design");
+            CHECK(check(m,{Pin{"steam api",0x2010,{0xe8},{{"fake",{}}}}})=="steam api (0x2010) is absent in this game build (fake) by design");
+            CHECK(differs(m,Pin{"steam api",0x2010,{0xe8},{{"other",{}}}}).empty());   // another build's absence: not this one
+            // code only one build has (image.h BuildOnly): its own place in that build, its bytes as they are; none elsewhere
+            CHECK(m.base.only(mod::image::BuildOnly{"fake",0x2050})==base+0x2050);
+            CHECK(mod::image::unmapped(m.base.only(mod::image::BuildOnly{"other",0x2050})));
+            CHECK(compare(m,OnlyPin{"hook",{"fake",0x2050},{0xe8,bc[0],-1,bc[2],bc[3]}}).empty());
+            CHECK(compare(m,OnlyPin{"hook",{"fake",0x2050},{0xe9}})=="hook (fake 0x2050) differs from its bytes");
+            CHECK(compare(m,OnlyPin{"hook",{"other",0x2050},{0xe8}})=="hook (other 0x2050) is not in this game build");
             m.sections.clear();
         }
         // the pinned build (no map): the same calls are the plain sum and the plain compare
@@ -119,6 +130,9 @@ int main(){
         CHECK(reaches(p,"call",0x2010,1,5,0x3020).empty()&&target(p,0x2010,1,5)==0x3020);
         CHECK(differs(p,"call",0x2010,std::vector<int16_t>{0xe8,pc[0],pc[1],pc[2],pc[3]}).empty());
         CHECK(!differs(p,"thunk",0x2030,thunk,sizeof thunk).empty());
+        // the pinned build has no map name: a build-only place is never its, a build's absence never applies to it
+        CHECK(compare(p,OnlyPin{"hook",{"fake",0x2010},{0xe8}})=="hook (fake 0x2010) is not in this game build");
+        CHECK(differs(p,Pin{"steam api",0x2010,{0xe8},{{"fake",{}}}}).empty());
         // the pinned build has no map name: a pin's other-build bytes never apply to it
         CHECK(differs(p,Pin{"own",0x2010,{0xe8,pc[0],pc[1],pc[2],pc[3]},{{"fake",{0x90}}}}).empty());
         CHECK(!differs(p,Pin{"own",0x2010,{0x90},{{"fake",{0xe8}}}}).empty());

@@ -18,6 +18,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace mod::image {
@@ -95,6 +96,10 @@ inline uint64_t toPinned(const Map& m,uint64_t rva) {
 #endif
 }
 
+// An address only one build has (an Xbox-only hook site or service): an offset in that build's own image, not a pinned-
+// build RVA, so no map reaches it and the pinned build has none. Written as BuildOnly{"name",0x...} for the tools
+// (buildmap.py reads it as that build's, not as a pinned-build literal). Base::only gives its address.
+struct BuildOnly { const char* build; uint64_t rva; };
 class Base {
     uint64_t at_=0;const Map* map_=nullptr;
 public:
@@ -121,6 +126,13 @@ public:
         if(!map_)return off;
         if(address<at_)return UnmappedBit|off;
         return toPinned(*map_,off);
+    }
+    // A BuildOnly's address when this is its build, else UnmappedBit|rva.
+    uint64_t only(const BuildOnly& o) const {
+#ifndef MUTANT_IMAGE_ONLY_ANY_BUILD
+        if(!map_||!map_->name||!o.build||std::strcmp(map_->name,o.build)!=0)return UnmappedBit|o.rva;
+#endif
+        return at_+o.rva;
     }
     uint64_t operator+(uint64_t rva) const {return at(rva);}
     friend uint64_t operator+(uint64_t rva,const Base& b) {return b.at(rva);}

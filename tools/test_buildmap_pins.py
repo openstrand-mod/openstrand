@@ -78,6 +78,17 @@ class Pins(unittest.TestCase):
         self.assertEqual(buildmap.pin_builds(ms[1]), {'xbox': [0x40, -1, 0x53], 'epic': [2]})
         self.assertEqual(buildmap.pin_builds(ms[2]), {'xbox': [4]})
 
+    def test_absent_by_design(self):
+        m = next(buildmap._PIN.finditer('{"steam stats",0x30,{0x48,0x8b},{{"xbox",{}}}}'))
+        self.assertEqual((m.group(1), buildmap.pin_builds(m)), ('steam stats', {'xbox': []}))
+
+    def test_build_only_places_are_not_literals(self):
+        code = ('constexpr uint64_t Hook=0x2c00000; constexpr image::BuildOnly XblHook{"xbox",0x26a363f},Svc{ "xbox" , 0x3B7FF70 };\n'
+                'const codepins::OnlyPin p{"hook",image::BuildOnly{"epic",0x1234},{0xe8}}; auto a=0x2b00000+1;')
+        places = []
+        self.assertEqual(buildmap.address_literals(code, 0x8000000, places), [0x2c00000, 0x2b00000])
+        self.assertEqual(places, [('xbox', 0x26a363f), ('xbox', 0x3b7ff70), ('epic', 0x1234)])
+
     def test_real_mod_pins_all_resolve(self):
         root = ROOT/'mod'
         c = buildmap.constants(root, strip)

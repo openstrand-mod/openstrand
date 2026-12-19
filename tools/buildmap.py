@@ -613,12 +613,17 @@ _BYTES = r'(\s*(?:-1|0[xX][0-9a-fA-F]+|\d+)(?:\s*,\s*(?:-1|0[xX][0-9a-fA-F]+|\d+
 # {"name", rva, {bytes}} with, optionally, other builds' own bytes: , {{"build", {bytes}}, ...} (codepins.h Pin::builds)
 _PIN = re.compile(r'\{\s*"([^"]+)"\s*,\s*([^{}",]+?)\s*,\s*\{' + _BYTES + r'\}'
                   r'(?:\s*,\s*\{((?:\s*\{\s*"[^"]+"\s*,\s*\{[^{}]*\}\s*\}\s*,?)+)\s*\})?\s*\}')
-_BUILD = re.compile(r'\{\s*"([^"]+)"\s*,\s*\{' + _BYTES + r'\}\s*\}')
+# a build named with no bytes ({"xbox",{}}): that build has no such code by design (codepins.h refuses the pin there)
+_BUILD = re.compile(r'\{\s*"([^"]+)"\s*,\s*\{(' + _BYTES + r')?\}\s*\}')
+# image.h BuildOnly{"build",0x...}: a place only that build has, an offset in its own image (not a pinned-build literal)
+# (each {"build",0x...} of the statement from the word BuildOnly on: constexpr image::BuildOnly A{"xbox",0x...},B{...};)
+_ONLY_STATEMENT = re.compile(r'\bBuildOnly\b[^;]*')
+_ONLY = re.compile(r'\{\s*"([^"]+)"\s*,\s*0[xX]([0-9a-fA-F]+)\s*\}')
 
 
 def pin_bytes(text):
     """A pin's byte list as written ({0x48,-1,...}): -1 any byte."""
-    return [-1 if x.strip() == '-1' else int(x.strip(), 0) for x in text.split(',') if x.strip()]
+    return [-1 if x.strip() == '-1' else int(x.strip(), 0) for x in (text or '').split(',') if x.strip()]
 
 
 def pin_builds(m):
@@ -734,10 +739,12 @@ def resolve(expr, fname, consts, incs, alias, scopes, depth=0):
     return v if isinstance(v, int) and v >= 0 else None
 
 
-def mod_sources(sizeimage, builds=None):
+def mod_sources(sizeimage, builds=None, only=None):
     """The code pins of mod/ ([(file, name, rva, bytes)]), its address literals ({rva: {files}}, every hex literal in the
     pinned image's range) and the pins whose RVA is not one constant ([(file, name, expression, line)]). builds: a dict
-    filled with {(file, name, rva): {build name: that build's own bytes}} for the pins that name them."""
+    filled with {(file, name, rva): {build name: that build's own bytes}} for the pins that name them (no bytes: absent
+    in that build by design). only: a dict filled with {(build name, offset): {files}}, image.h BuildOnly places, which
+    are not pinned-build literals."""
     root = __import__('pathlib').Path(__file__).resolve().parent.parent / 'mod'
     sys.path.insert(0, str(root))
     from layout_audit import strip
@@ -756,11 +763,25 @@ def mod_sources(sizeimage, builds=None):
                 pins.append((f.name, m.group(1), rva, b))
                 if builds is not None and pin_builds(m):
                     builds[(f.name, m.group(1), rva)] = pin_builds(m)
-        for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', strip(text)):
-            v = int(m.group(1), 16)
-            if 0x1000000 <= v < sizeimage:
-                literals[v].add(f.name)
+        places = []
+        for v in address_literals(strip(text), sizeimage, places):
+            literals[v].add(f.name)
+        for b, v in places:
+            if only is not None:
+                only.setdefault((b, v), set()).add(f.name)
     return pins, literals, unresolved
+
+
+def address_literals(code, sizeimage, places=None):
+    """The hex literals of comment-free source in the pinned image's range; an image.h BuildOnly{"build",0x...} is not
+    one of them, it goes to places as (build, offset)."""
+    def take(s):
+        for m in _ONLY.finditer(s.group(0)):
+            if places is not None:
+                places.append((m.group(1), int(m.group(2), 16)))
+        return _ONLY.sub(' ', s.group(0))
+    code = _ONLY_STATEMENT.sub(take, code)
+    return [v for v in (int(m.group(1), 16) for m in re.finditer(r'(?<![\w.])0[xX]([0-9a-fA-F]+)', code)) if 0x1000000 <= v < sizeimage]
 
 
 def check(a):
@@ -771,8 +792,8 @@ def check(a):
     starts = [r[0] for r in runs]
     byb = sorted(runs, key=lambda r: r[1])          # another compile's map is not in the pinned order on the build side
     bruns, bstarts = byb, [r[1] for r in byb]
-    own = {}
-    pins, literals, unresolved = mod_sources(P.sizeimage, own)
+    own, only = {}, {}
+    pins, literals, unresolved = mod_sources(P.sizeimage, own, only)
     bad = 0
     counts = collections.Counter()
     for f, name, rva, want in pins:
@@ -820,7 +841,10 @@ def check(a):
             continue
         at = to_build(runs, starts, rva)
         mine = own.get((f, name, rva), {}).get(a.name)
-        if at is None:
+        if mine == []:
+            counts['absent in the build by design'] += 1
+            print('absent    %-28s %#x %s (by design)' % (f, rva, name))
+        elif at is None:
             counts['unmapped in the build'] += 1
             print('unmapped  %-28s %#x %s' % (f, rva, name))
         elif mine is not None:
@@ -845,6 +869,13 @@ def check(a):
     print('address literals: %d, unmapped: %d' % (len(literals), len(missing)))
     for v in missing:
         print('  %#x %s' % (v, ' '.join(sorted(literals[v]))))
+    mine = sorted(o for b, o in only if b == a.name)
+    outside = [o for o in mine if not B.section(o)]
+    print('places only this build has: %d, outside its image: %d; only other builds\' places: %d'
+          % (len(mine), len(outside), sum(1 for b, o in only if b != a.name)))
+    for o in outside:
+        bad += 1
+        print('  OUTSIDE %#x %s' % (o, ' '.join(sorted(only[(a.name, o)]))))
     return 1 if bad else 0
 
 
