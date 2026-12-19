@@ -19,6 +19,7 @@ from pathlib import Path
 FAMILY = 'KOJIMAPRODUCTIONSCo.Ltd.DSDC_98qq2hk7wynyj'
 START = 'shell:AppsFolder\\' + FAMILY + '!SubmissionMaster'
 IMAGE = 'ds.exe'
+SAVES = 'redirect-data/local/packages/' + FAMILY.lower() + '/systemappdata/xgs'   # in the data folder (the proxy's LocalAppData)
 KIT = Path(__file__).resolve().parent
 
 
@@ -100,6 +101,34 @@ def ticket_text(env, target, now=None):
     values = {k: env[k] for k in TICKET_KEYS}
     values.update(target=target, expires=str(int(now if now is not None else time.time()) + 120))
     return ''.join(f'{k}={v}\n' for k, v in values.items())
+
+
+def account():
+    """The Xbox copy's save folder in its DATA folder (`xgs/<user>_<title>`, the newest with a profile) and the save user
+    its profile names (`ms_` and 32 hex digits); None, None before its first start. Never the account's real folder."""
+    sys.path.insert(0, str(KIT)); import dsresign
+    for prof in sorted(glob.glob(str(data() / SAVES / '*/profile/profile.dat')), key=os.path.getmtime, reverse=True):
+        head, plain = dsresign.split(Path(prof).read_bytes()); plain = bytearray(plain); dsresign.xor(plain)
+        return Path(prof).parent.parent, dsresign.user_id(plain)
+    return None, None
+
+
+def seed(source, only=None, profile_from=None):
+    """epiccopy.seed for the Xbox copy: the checkpoint folders of baseline folder SOURCE as its data folder's only saves,
+    each re-signed for its save user, and the kit copy PROFILE_FROM's profile. The game's other (empty) slot folders are
+    made again by the game."""
+    sys.path.insert(0, str(KIT)); import epiccopy
+    if pids(): raise SystemExit('the Xbox copy is running: stop it first')
+    folder, user = account()
+    if not folder or not re.fullmatch(r'ms_[0-9a-fA-F]{32}', user or ''):
+        raise SystemExit('the Xbox copy has no account profile yet: start it once to the title screen')
+    names = [n for n in sorted(os.listdir(source)) if epiccopy.SAVE.match(n) and (only is None or n in only.split(','))]
+    if not names: raise SystemExit(f'no checkpoint folders to seed in {source}')
+    if profile_from is not None and epiccopy.steam_profile(profile_from): epiccopy.copy_signed(epiccopy.steam_profile(profile_from), folder / 'profile', user)
+    for f in folder.iterdir():
+        if epiccopy.SAVE.match(f.name): shutil.rmtree(f)
+    for n in names: epiccopy.copy_signed(Path(source) / n, folder / n, user)
+    return names
 
 
 def init(other):

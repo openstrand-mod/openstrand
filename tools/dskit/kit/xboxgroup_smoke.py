@@ -11,7 +11,7 @@ only the player's settings (enforced network, the module allowlist), so the copy
 its save.
 As epicgroup: the checkout's openstrand-server.exe on loopback, the launcher writes both configs (s0 --group-host, the
 Xbox copy --group-join); s0 starts through the kit's gates and reaches the world first. The Xbox copy's save folder is
-seeded with s0's newest checkpoint and profile, re-signed for the Xbox account (XBOX_ACCOUNT below), so both load the
+seeded with s0's newest checkpoint and profile, re-signed for the Xbox account (xboxcopy.seed; its first start ever has none), so both load the
 same place.
 Checks: the Xbox copy's mod names its build (GAME build xbox); its Steam login guard stands down and its achievements
 guard is on; both reach the world; both come online on the relay and each shows the other; both sign in to the shared
@@ -95,17 +95,14 @@ def proxy_log():
     logs = sorted(glob.glob(str(DATA / 'redirect-data/redirect-*.log')), key=os.path.getmtime)
     return Path(logs[-1]).read_bytes().decode('utf-16-le', 'replace') if logs else ''   # the proxy writes UTF-16
 
-def copy_signed(src, to, user):
-    """Every file of src into to, a save block re-signed for user (a file that is not one, a picture or a .cfg, as it is)."""
-    sys.path.insert(0, str(TOOLS)); import dsresign
-    to.mkdir(parents=True, exist_ok=True)
-    for f in src.iterdir():
-        if f.is_file():
-            raw = f.read_bytes()
-            try: raw = dsresign.resign(raw, user)
-            except Exception: pass
-            (to / f.name).write_bytes(raw)
-XBOX_ACCOUNT = None   # set from the first live start (docs/design/xbox.md "Saves")
+def seed_xbox():
+    """The baseline's saves and s0's profile for the Xbox copy, re-signed for its save user (xboxcopy.seed). Its first start
+    ever has no profile to name the user yet: no saves then (said in the report), the next run has them."""
+    sys.path.insert(0, str(TOOLS)); import savebase, xboxcopy
+    os.environ.setdefault('DS_XBOX_GAME', XBOX_WIN); os.environ.setdefault('DS_XBOX_DATA', DATA_WIN)
+    if not xboxcopy.account()[0]: report['xbox_saves_seeded'] = 'none: the Xbox copy has no profile yet'; return
+    name = os.environ.get('DS_XBOX_BASELINE', 'ep3-28h')
+    report['xbox_saves_seeded'] = xboxcopy.seed(savebase.ep1_source('s0') if name == 'ep1' else f'{savebase.BASE}/{name}', profile_from=0)
 
 mod0 = LAB / 's0/redirect-data/mod/mod.json'; original0 = mod0.read_text()
 t_start = None   # when the shell was asked to start the package (Windows local time)
@@ -114,6 +111,7 @@ saves_before = tree_hash(XBOX_SAVES); report['xbox_saves_files'] = saves_before[
 try:
     if xbox_pids(): raise SystemExit('the Xbox copy already runs')
     if not SOLO: subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', os.environ.get('DS_XBOX_BASELINE', 'ep3-28h')], check=True, capture_output=True)
+    seed_xbox()
     for d in ('local', 'locallow', 'roaming', 'documents', 'savedgames', 'profile', 'mod'): (DATA / 'redirect-data' / d).mkdir(parents=True, exist_ok=True)
     shutil.copy(W / 'mod/build/mod.dll', DATA / 'redirect-data/mod/mod.dll')
     if not had_proxy: shutil.copy(W / 'redirect/build/avrt.dll', proxy)

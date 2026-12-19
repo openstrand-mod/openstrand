@@ -2,6 +2,7 @@
 import os
 import pathlib
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -42,6 +43,39 @@ class XboxSlot(unittest.TestCase):
             self.assertFalse(xboxcopy.owns('C:\\coop\\lab\\deathstranding\\s0\\ds.exe'))
             self.assertFalse(xboxcopy.owns(PACKAGE.replace('ds.exe', 'GameLaunchHelper.exe')))
             self.assertFalse(xboxcopy.owns('C:\\Program Files\\WindowsApps\\Other.Game_1.0_x64__abc\\ds.exe'))
+
+    def seeded(self, root, user, only=None):
+        """seed() on a fake data folder: which folders it signed for which user, and the folders left in the account's."""
+        account = root / 'data' / xboxcopy.SAVES / '0009_title'
+        for d in ('profile', 'quicksave1', 'manualsave2', 'transfer'): (account / d).mkdir(parents=True)
+        (account / 'profile/profile.dat').write_bytes(b'p')
+        for d in ('quicksave0', 'manualsave3', 'notes'): (root / 'base' / d).mkdir(parents=True)
+        signed = []
+        import dsresign
+        with mock.patch.object(xboxcopy, 'data', lambda: root / 'data'), mock.patch.object(xboxcopy, 'pids', lambda: []), \
+                mock.patch.object(dsresign, 'split', lambda raw: (b'', raw)), mock.patch.object(dsresign, 'xor', lambda b: None), \
+                mock.patch.object(dsresign, 'user_id', lambda b: user), mock.patch.object(epiccopy, 'steam_profile', lambda n: root / 'steam'), \
+                mock.patch.object(epiccopy, 'copy_signed', lambda src, to, who: signed.append((src.name, to.relative_to(account).as_posix(), who))):
+            names = xboxcopy.seed(root / 'base', only, profile_from=0)
+        return names, signed, sorted(f.name for f in account.iterdir())
+
+    def test_seed_replaces_the_saves_and_signs_for_the_copys_own_user(self):
+        user = 'ms_' + '0b' * 16
+        with tempfile.TemporaryDirectory() as t:
+            names, signed, left = self.seeded(pathlib.Path(t), user)
+        self.assertEqual(names, ['manualsave3', 'quicksave0'])
+        self.assertEqual(signed, [('steam', 'profile', user), ('manualsave3', 'manualsave3', user), ('quicksave0', 'quicksave0', user)])
+        self.assertEqual(left, ['profile', 'transfer'])   # its old checkpoints gone, nothing else
+
+    def test_seed_refuses_another_stores_user_and_an_empty_choice_before_touching_a_save(self):
+        for user, only in (('epic_' + '0b' * 16, None), ('76561190000000000', None), ('ms_' + '0b' * 16, 'quicksave9')):
+            with tempfile.TemporaryDirectory() as t:
+                with self.assertRaises(SystemExit): self.seeded(pathlib.Path(t), user, only)
+                self.assertTrue((pathlib.Path(t) / 'data' / xboxcopy.SAVES / '0009_title/quicksave1').is_dir())
+
+    def test_no_profile_yet_is_no_account(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(xboxcopy, 'data', lambda: pathlib.Path(t)):
+            self.assertEqual(xboxcopy.account(), (None, None))
 
     def test_ticket_holds_the_proxys_keys_the_target_and_two_minutes(self):
         env = {k: 'v-' + k for k in xboxcopy.TICKET_KEYS}
