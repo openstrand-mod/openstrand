@@ -175,6 +175,11 @@ was never recognised; `ui::pageTable`, mutant `UI_XBOX_PAGES`), and `strand` wit
 other players built, 26 of its own uploaded).
 Unknown: the Xbox player's own truck on the Steam player's screen, and structures the Xbox player builds shown to others.
 
+**The player's way in on the Xbox copy (2026-12-20, a v0.4.3 candidate).** Passed, twice: Setup found the Xbox app's copy,
+installed into it, said so in its status and uninstalled again (the game's folder as before); the launcher's Play solo
+started the game through the Xbox app in 8 to 12 seconds; the mod's log named the build `xbox` and the achievement guard
+was on; a player without saves reached the title screen with New Game.
+
 ## Diagnostics exporter, reader and test saves
 
 - **Game-free, Linux (`make test`).**
