@@ -250,7 +250,7 @@ std::optional<uint64_t> actionObject(const discovery::Sampler& s,mod::ImageBase 
     if(!s.read(C+ControllerState,&P,8)||!pointerLike(P)){why="the player state is not readable";return std::nullopt;}
     if(!s.read(P,&vt,8)||vt!=base+game::DSPlayerState::Vtable){why="the player state's vtable is not DSPlayerState's";return std::nullopt;}
     if(!s.read(P+StateAction,&A,8)||!pointerLike(A)){why="the player-action object is not readable";return std::nullopt;}
-    if(!s.read(A,&vt,8)||vt!=base+ActionVtable){why="the player-action object's vtable is not 0x3d82080";return std::nullopt;}
+    if(!s.read(A,&vt,8)||vt!=actionVtable(base)){why="the player-action object's vtable is not the build's";return std::nullopt;}
     return A;}
 
 std::vector<std::string> dumpLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t porter,const std::vector<uint32_t>& mine){

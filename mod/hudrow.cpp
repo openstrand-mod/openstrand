@@ -35,7 +35,7 @@ uint8_t inputSource(const discovery::Sampler& s,mod::ImageBase base,uint64_t por
     if(!state)return SourceNone;
 #endif
     const auto action=ptrAt(s,*state+0x828);
-    if(!action||rd<uint64_t>(s,*action)!=base+0x3d82080)return SourceNone;
+    if(!action||rd<uint64_t>(s,*action)!=actionVtable(base))return SourceNone;
     const auto pad=ptrAt(s,*action+0x60);
     const auto input=pad?ptrAt(s,*pad+PadInput):std::nullopt;
     const auto device=input?ptrAt(s,*input+InputDevice):std::nullopt;

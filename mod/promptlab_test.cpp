@@ -167,6 +167,14 @@ int main(){
      CHECK(mod::codepins::differs(img->sampler,unregisterPin()).empty());
      img->mem[img->build(unregisterPin().rva)]=0xe9;   // the pinned build's first byte is not this build's
      CHECK(!mod::codepins::differs(img->sampler,unregisterPin()).empty());}
+    // The Xbox build's player-action object has its own vtable (0x4484c98): taken there, refused with the pinned build's place.
+    {auto img=std::make_unique<mod::fakexbox::Image>();const uint64_t at=img->at_;const auto& b=img->sampler.base;
+     auto W=[&](uint64_t a,uint64_t v){for(unsigned i=0;i<8;++i)img->mem[a-at+i]=uint8_t(v>>(8*i));};
+     constexpr uint64_t porter=0x6000000,ctl=0x6100000,st=0x6200000,act=0x6300000;
+     W(at+porter+PorterController,at+ctl);W(at+ctl,b+mod::game::DSPlayerController::Vtable);W(at+ctl+ControllerState,at+st);
+     W(at+st,b+mod::game::DSPlayerState::Vtable);W(at+st+StateAction,at+act);
+     std::string why;W(at+act,at+0x4484c98);CHECK(actionObject(img->sampler,b,at+porter,why)==at+act);
+     W(at+act,b+ActionVtable);CHECK(!actionObject(img->sampler,b,at+porter,why)&&!why.empty());}
     {Rig r;CHECK(check(r.s,Image).empty());
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe8);CHECK(check(r.s,Image).find("register")!=std::string::npos);
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe9);CHECK(check(r.s,Image).empty());

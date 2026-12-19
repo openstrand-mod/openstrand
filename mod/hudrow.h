@@ -2,6 +2,7 @@
 // Native action-HUD rows for build 13300582. Shared by the product hand-over prompt and promptlab.
 // Presentation only: no input dispatch, mission notification or cargo calls. Every native target is pinned.
 #include "codepatch.h"
+#include "buildsel.h"
 #include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
@@ -29,6 +30,18 @@ constexpr uint8_t RowSiteBytes[12]={0x48,0x8b,0x8b,0x20,0x04,0x00,0x00,0xe8,0xc0
 // fifteen before the function at 0x28a54b0, and the row helpers are inlined into the producer (checked in place, below; the
 // mod's own writes are xboxrows).
 constexpr image::BuildOnly XboxRowStub={"xbox",0x28a54a4};
+// The player-action object's vtable (the object at the player state's +0x828, 0xca0 bytes on both builds): 0x3d82080 on the pinned
+// build, 0x4484c98 on the Xbox build (31 of the 33 slots with a mapped function hold the mapped function there; its constructor
+// 0x289d620 is the pair of 0x27806f0 and the player state's setup allocates it the same way).
+constexpr uint64_t ActionVtableRva=0x3d82080;
+constexpr image::BuildOnly XboxActionVtable={"xbox",0x4484c98};
+inline uint64_t actionVtable(const image::Base& base){
+#ifndef MUTANT_HANDPROMPT_ACTION_VTABLE
+    return buildsel::xbox(base)?base.only(XboxActionVtable):base+ActionVtableRva;
+#else
+    return base+ActionVtableRva;
+#endif
+}
 constexpr uint8_t RowProducerBytes[8]={0x40,0x55,0x53,0x56,0x48,0x8d,0xac,0x24};
 // The game's row helpers, pinned by their first bytes: 0x30495b0 add(A,i,header24), 0x3046810/30/50 availability/executed/feedback
 // (A,i,u8), 0x3046870 progress (A,i,f32), 0x302fe70 remove (A,i).

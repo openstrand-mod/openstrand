@@ -98,7 +98,7 @@ constexpr uint32_t SpecialId=0x265fb434,MaxSlot=0x4a,MaxLabel=0xe8,SkipLabel=0xb
 constexpr uint64_t BlockAngle=0x38;
 // The player-action object: porter entity E -> controller C = *(E+0x5460) -> player state P = *(C+0x54a0) -> A = *(P+0x828).
 constexpr uint64_t PorterController=0x5460,ControllerState=0x54a0,StateAction=0x828;
-constexpr uint64_t ActionVtable=0x3d82080;
+constexpr uint64_t ActionVtable=ActionVtableRva;   // the pinned build's; the build's own is actionVtable(base) (hudrow.h)
 constexpr uint64_t ActRecord=0xbc8,ActSlot=0xbd0,ActAction=0xbd4,ActSelectCount=0xbf0;
 // The selector's other inputs (research "R1"): S = the player-action object.
 constexpr uint64_t ActController=0x28,ActPorterEntity=0x30,ActContextHolder=0x50,ActPad=0x60,ActCooldown=0xc24;

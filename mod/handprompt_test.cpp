@@ -2,6 +2,7 @@
 #include "handprompt.h"
 #include "codepatch_fake.h"
 #include "config.h"
+#include "fakexbox.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -134,6 +135,14 @@ int main(){
      m.put(st+0x828,act);m.put(act,B+0x3d82080);m.put(act+0x60,P);m.put(P+PadInput,D);m.put(D+InputDevice,Device);m.put(Device+InputSourceAt,uint8_t(1));
      CHECK(inputSource(s,B,porter)==1);m.put(Device+InputSourceAt,uint8_t(3));CHECK(inputSource(s,B,porter)==3);
      m.put(st,B+0x3d82349);CHECK(inputSource(s,B,porter)==SourceNone);}
+    // The Xbox build: the player-action object's vtable is its own (0x4484c98), not the pinned one's place; the rest of the chain is shared.
+    {auto img=std::make_unique<fakexbox::Image>();const uint64_t at=img->at_;const auto& b=img->sampler.base;
+     auto W=[&](uint64_t a,uint64_t v){for(unsigned i=0;i<8;++i)img->mem[a-at+i]=uint8_t(v>>(8*i));};
+     constexpr uint64_t porter=0x6000000,ctl=0x6100000,st=0x6200000,act=0x6300000,pad=0x6400000,inp=0x6500000,dev=0x6600000;
+     W(at+porter+0x5460,at+ctl);W(at+ctl,b+game::DSPlayerController::Vtable);W(at+ctl+0x54a0,at+st);W(at+st,b+game::DSPlayerState::Vtable);
+     W(at+st+0x828,at+act);W(at+act+0x60,at+pad);W(at+pad+PadInput,at+inp);W(at+inp+InputDevice,at+dev);img->mem[dev+InputSourceAt]=3;
+     W(at+act,at+0x4484c98);CHECK(inputSource(img->sampler,b,at+porter)==3);
+     W(at+act,b+ActionVtableRva);CHECK(inputSource(img->sampler,b,at+porter)==SourceNone);}
     // Controller lifecycle uses injected installation/teardown; logs only changes and minute reminders.
     {Prompt p;unsigned installs=0,stops=0;RowHook hook;hook.install=[&](RowBoard&){++installs;return std::string();};hook.uninstall=[&]{++stops;};p.bind(hook);
      Desk clean(1,"x");auto wanted=decide(clean,good(),near,here,1);RowPicture pic;pic.play=true;pic.world=1;
