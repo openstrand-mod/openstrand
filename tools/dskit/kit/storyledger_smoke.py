@@ -569,6 +569,11 @@ def stage_complete():
         v['holder_followed'] = re.findall(r'^CUTFOLLOW [^\n]*began here[^\n]*', log(h), re.M)[:8]
         check('holder_followed_a_cutscene', bool(v['holder_followed']))
         v['holder_follow_screens'] = drive_to_calm(h, limit=COMPLETE_SKIP_S)
+        if not v['holder_follow_screens']['ok']:   # what he sees, and whether it passes by itself
+            v['followed_pictures'] = [live.pictures('followed')]
+            v['holder_later'] = []
+            for _ in range(6): time.sleep(20); v['holder_later'].append(live.ui(h))
+            v['followed_pictures'].append(live.pictures('followed_later'))
         live.require('holder_calm_after_following', v['holder_follow_screens']['ok'])
     # The first holder: the other delivered the unit, so its arrived copy lies at his destination.
     place(h, *WAIT_AT[:3], WAIT_AT[3])
