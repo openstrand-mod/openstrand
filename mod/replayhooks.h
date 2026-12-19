@@ -27,6 +27,14 @@ constexpr size_t Ring=64;
 // One of the four sites: the call (in its caller), the callee, the padding behind code the stub is put into, and the callee's
 // first bytes. The pinned build's pinned-build RVAs; the Xbox build's are its own (image.h BuildOnly), for it inlines
 // the accept's getter and moved the others.
+// The sites' places (pinned-build RVAs; the Xbox build's own build offsets where marked), named here as the layout audit asks.
+namespace at {
+constexpr uint64_t AcceptCall=0x30ee879,AcceptTarget=0x307a4f0,AcceptPad=0x30ee89f,BlackboardCall=0x27677ef,BlackboardTarget=0x273fe10,BlackboardPad=0x27679fe,
+    ScriptCall=0x33c9c45,ScriptTarget=0x333b890,ScriptPad=0x33c9c6e,StartCall=0x33b80bc,StartTarget=0x33b0bc0,StartPad=0x33b8710;
+constexpr uint64_t XboxAcceptCall=0x366ca49,XboxAcceptTarget=0x355af80,XboxAcceptPad=0x366cab4,XboxBlackboardCall=0x28dbe21,XboxBlackboardTarget=0x27c4e60,XboxBlackboardPad=0x28dc401,
+    XboxScriptCall=0x399f19e,XboxScriptTarget=0x3982280,XboxScriptPad=0x399f1c4,XboxStartCall=0x3953e26,XboxStartTarget=0x3953720,XboxStartPad=0x3953fc4;
+constexpr uint64_t MissionFact=0x33acd40,FlagWriter=0x273fe10,RoomRequest=0x3411950,RoomLook=0x2c57cf0;
+}
 struct Place { const char* name; uint64_t call,target,pad; std::vector<int16_t> head; };
 const std::vector<Place>& places(bool xbox);
 std::string verify(const discovery::Sampler&);   // "" when every site of the running build is as expected

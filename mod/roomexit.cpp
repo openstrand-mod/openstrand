@@ -55,13 +55,13 @@ std::string common(const Context& c){
 // clear-Stay calls, and the prepare inline).
 const std::vector<mod::codepins::Pin>& xboxHelpers(){
     static const std::vector<mod::codepins::Pin> v={
-        {"room exit dispatch ready",0x33c4ac0,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1}}}},
-        {"room exit dispatch queued",0x33c4bc0,{},{{"xbox",{0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40}}}},
-        {"room exit flag clearer",0x2dd0040,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20}}}}};
+        {"room exit dispatch ready",ReadyHelper,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1}}}},
+        {"room exit dispatch queued",QueuedHelper,{},{{"xbox",{0x48,0x83,0xec,0x58,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40}}}},
+        {"room exit flag clearer",FlagClearer,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x20}}}}};
     return v;
 }
 const std::vector<mod::codepins::OnlyPin>& xboxPrepareInline(){
-    static const std::vector<mod::codepins::OnlyPin> v={{"room exit prepare inline",{"xbox",0x39d3434},
+    static const std::vector<mod::codepins::OnlyPin> v={{"room exit prepare inline",{"xbox",XboxPrepareInline},
         {0x80,0x78,0x4f,0x00,0x74,0x04,0xc6,0x40,0x4f,0x00,0xc6,0x40,0x4e,0x01}}};
     return v;
 }
@@ -78,7 +78,7 @@ bool signatures(const discovery::Sampler& s,mod::ImageBase base){
         static const uint8_t handler[]={0x48,0x83,0xec,0x38,0x48,0x8b,0x81,0x80,0,0,0,0x4c,0x8b,0xda};
         static const uint8_t replay[]={0x48,0x81,0xf9,0xa0,0x50,0,0,0x77,0x47,0x0f,0x84,0x82,0,0,0};
         return codepins::differs(s,"room exit",RoomHandler,handler,sizeof handler).empty()&&
-               codepins::differs(s,"room exit",0x33cb020,replay,sizeof replay).empty();
+               codepins::differs(s,"room exit",ReplayClassifier,replay,sizeof replay).empty();
     }
     // Prepare's entire function; dispatch and receiver's entry; clear-Stay entry; native replay-id classifier.
     struct Sig {uint64_t at;std::initializer_list<uint8_t> bytes;};
@@ -525,13 +525,13 @@ Api native(mod::ImageBase base){
         a.prepare=[](uint64_t g,bool v){xboxPrepare(reinterpret_cast<uint8_t*>(g),v);};
         a.dispatch=[base](uint64_t r,const Event& e,bool v){
             if(!v)return;
-            void* lock=reinterpret_cast<void*>(r+0x10a0);
+            void* lock=reinterpret_cast<void*>(r+DispatchLock);
             if(!TryEnterCriticalSection(lock))EnterCriticalSection(lock);
-            reinterpret_cast<void(*)(uint64_t,const Event*)>(base+(xboxEventQueued(&e)?0x33c4bc0:0x33c4ac0))(r,&e);
+            reinterpret_cast<void(*)(uint64_t,const Event*)>(base+(xboxEventQueued(&e)?QueuedHelper:ReadyHelper))(r,&e);
             LeaveCriticalSection(lock);};
         a.clearStay=[base](uint64_t,bool v){
             if(v)throw std::runtime_error("roomexit sets Stay only inside the game's own code on this build");
-            reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+0x2dd0040)(*reinterpret_cast<uint64_t*>(base+0x7bf6e88),0x8000000000ULL);};
+            reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+FlagClearer)(*reinterpret_cast<uint64_t*>(base+game::DSGameState::Slot),0x8000000000ULL);};
     }else{
     a.prepare=[base](uint64_t g,bool v){reinterpret_cast<void(*)(uint64_t,bool)>(base+Prepare)(g,v);};
     a.dispatch=[base](uint64_t r,const Event& e,bool v){reinterpret_cast<void(*)(uint64_t,const Event*,bool)>(base+Dispatch)(r,&e,v);};
