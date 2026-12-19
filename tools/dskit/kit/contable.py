@@ -10,9 +10,10 @@ def rd(a,n):
 mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(pid, mods[0])
 mgr=struct.unpack('<Q',rd(base+0x7bf4960,8))[0];blob=rd(mgr,0x570000);print('manager',hex(mgr),'read',hex(len(blob)))
 vt=base+0x3ddd290;found=[]
-for o in range(0,len(blob)-0x60,8):
+# From the table's phase, record by record: on the Xbox app's copy two image pointers alone do not tell a record
+for o in range(0x4d5bd8%0x710,len(blob)-0x710,0x710):
     q0,q1,q2=struct.unpack_from('<QQQ',blob,o)
-    if base<=q0<base+0x10000000 and q2==q0+0x10:   # +8 holds a pointer once the structure menu was opened
+    if imagemap.class_pair(base,q0,q2):   # +8 holds a pointer once the structure menu was opened
         rid,=struct.unpack_from('<I',blob,o+0x18);ty,cat,st=blob[o+0x1c],blob[o+0x1d],blob[o+0x1e];x,y,z=struct.unpack_from('<ddd',blob,o+0x28)
         found.append((o,rid,ty,cat,st,x,y,z,q0-base,blob[o+0x90:o+0x9a].hex(),struct.unpack_from('<Q',blob,o+0x348)[0],struct.unpack_from('<f',blob,o+0xc0)[0],struct.unpack_from('<I',blob,o+0x6c)[0]))
 print('records with the vtable',len(found))

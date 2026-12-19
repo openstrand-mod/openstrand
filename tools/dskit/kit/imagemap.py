@@ -91,6 +91,17 @@ def xbox_map(header=None):
     return _map(header or XBOX_HEADER, 'Xbox')
 
 
+def class_pair(base, first, second, size=0x10000000):
+    """Whether a construction record's +0 and +0x10 (FIRST, SECOND) are its class's two image pointers, the mod's
+    structures::classPair: 0x10 apart (through the build map), but on the Xbox app's copy another distance for each class."""
+    at = int(base)
+    if not at <= first < at + size: return False
+    if isinstance(base, MappedBase) and base.mapping is _maps.get(Path(XBOX_HEADER)):
+        return at <= second < at + size and second != first and not (first | second) & 7
+    rva = first - base
+    return not rva & UNMAPPED and second - base == rva + 0x10
+
+
 def is_xbox(image):
     """An image path of the Xbox app's copy: ds.exe in its package path, or in an XboxGames ...\\Content folder."""
     text = str(image).replace('\\', '/').casefold()

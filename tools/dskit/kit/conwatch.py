@@ -19,7 +19,7 @@ while time.time()-t0<secs:
     blob=rd(mgr+S,0x5c0000-S);cur={}
     for o in range(0,len(blob)-0x710,0x710):
         q0,q1,q2=struct.unpack_from('<QQQ',blob,o)
-        if base<=q0<base+0x10000000 and q2==q0+0x10 and blob[o+0x1c]==typ:   # +8: a pointer once its menu was opened
+        if imagemap.class_pair(base,q0,q2) and blob[o+0x1c]==typ:   # +8: a pointer once its menu was opened
             cur[struct.unpack_from('<I',blob,o+0x18)[0]]=(o,blob[o:o+0x710])
     if known is None:
         if len(blob)<0x90000 or not cur:time.sleep(.2);continue

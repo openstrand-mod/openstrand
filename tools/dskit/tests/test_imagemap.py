@@ -80,6 +80,20 @@ class ImageMap(unittest.TestCase):
             self.assertIsNotNone(real.to_build(rva), hex(rva))
             self.assertEqual(real.to_pinned(real.to_build(rva)), rva)
 
+    def test_class_pair_of_a_construction_record(self):
+        pair = imagemap.class_pair
+        self.assertTrue(pair(LOAD, LOAD + 0x3ddd290, LOAD + 0x3ddd2a0))        # the pinned build: 0x10 apart, nothing else
+        self.assertFalse(pair(LOAD, LOAD + 0x3ddd290, LOAD + 0x3ddd2c0))
+        self.assertFalse(pair(LOAD, 0, 0x10))
+        self.assertTrue(pair(self.base, LOAD + 0x2410, LOAD + 0x2420))         # through a map
+        self.assertFalse(pair(self.base, LOAD + 0x2410, LOAD + 0x2430))
+        self.assertFalse(pair(self.base, LOAD + 0x3000, LOAD + 0x3010))        # a place the map does not hold
+        xbox = imagemap.MappedBase(LOAD, imagemap.xbox_map())                  # live 2026-12-19: -0x380 to +0x378
+        self.assertTrue(pair(xbox, LOAD + 0x44c5960, LOAD + 0x44c55e0))
+        self.assertTrue(pair(xbox, LOAD + 0x44c9cc0, LOAD + 0x44ca038))
+        for second in (0, LOAD + 0x44c5960, LOAD + 0x44c55e4, LOAD + 0x10000000):
+            self.assertFalse(pair(xbox, LOAD + 0x44c5960, second), hex(second))
+
 
 if __name__ == '__main__':
     unittest.main()
