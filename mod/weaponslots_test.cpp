@@ -74,5 +74,22 @@ int main(){try{
      {fx::Image im(sites());image(im);im.mem[0x2a100a0+XboxLockDisp-1]=0xe8;uint64_t l,u;REQUIRE(!xboxImports(im.sampler,l,u));}
      // The pinned build's bytes at the Xbox build's allocator are refused (a different compile).
      {fx::Image im(sites());for(size_t i=0;i<AllocatorLen;++i)im.mem[0x2a100a0+i]=allocatorBytes()[i];REQUIRE(!verify(im.sampler).empty());}}
+    // The Xbox build's slot destruction: its five calls, in its system destructor's order and with its offsets; every slot of a chunk.
+    {XboxDestroy d;std::vector<std::pair<char,uint64_t>> log;const uint64_t slot=0x30000000;
+     std::map<uint64_t,uint64_t> mem{{slot+0x470,0x111},{slot+8,0x222}};
+     d.read=[&](uint64_t a){return mem.at(a);};
+     d.records=[&](uint64_t a){log.push_back({'r',a});};d.assets=[&](uint64_t a){log.push_back({'p',a});};d.ammo=[&](uint64_t a){log.push_back({'a',a});};
+     d.cues=[&](uint64_t a){log.push_back({'c',a});};d.release=[&](uint64_t a){log.push_back({'f',a});};
+     destroySlotXbox(slot,d);
+     const std::vector<std::pair<char,uint64_t>> want={{'r',slot+0x510},{'f',0x111},{'p',slot+0x3b0},{'a',slot+0x320},{'a',slot+0x308},{'c',slot+0x2e8},{'f',0x222}};
+     REQUIRE(log==want);
+     log.clear();mem.clear();for(uint32_t i=0;i<ChunkSlots;++i){const uint64_t sl=slot+uint64_t(i)*Stride;mem[sl+0x470]=1;mem[sl+8]=2;}
+     destroyChunkXbox(slot,d);REQUIRE(log.size()==size_t(ChunkSlots)*want.size()&&log[want.size()].second==slot+Stride+0x510&&log.back().second==2);}
+    // Those five functions are checked by their first bytes where the build has them, and refused otherwise.
+    {namespace fx=mod::fakexbox;
+     auto image=[&](fx::Image& im){for(const auto& p:xboxDestroyPins())im.bytes(p.at.rva,p.bytes);};
+     {fx::Image im;image(im);REQUIRE(xboxDestroyWhy(im.sampler).empty());}
+     for(const auto& p:xboxDestroyPins()){fx::Image im;image(im);im.mem[p.at.rva+2]^=1;REQUIRE(!xboxDestroyWhy(im.sampler).empty());}
+     {fx::Image im;REQUIRE(!xboxDestroyWhy(im.sampler).empty());}}
     std::cout<<"weaponslots tests passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

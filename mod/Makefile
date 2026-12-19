@@ -2898,7 +2898,7 @@ test: arenakinds-test
 
 # The weapon slot overflow pool (weaponslots.h): the pool, the byte checks, the thunk; one mutant per protection.
 WEAPONSLOTS_SRC = weaponslots_test.cpp weaponslots.cpp discovery.cpp
-WEAPONSLOTS_MUTANTS = WEAPONSLOTS_BYTES WEAPONSLOTS_THUNK WEAPONSLOTS_FREEID WEAPONSLOTS_INLINE WEAPONSLOTS_RELEASE WEAPONSLOTS_XBOX_AS_PINNED
+WEAPONSLOTS_MUTANTS = WEAPONSLOTS_BYTES WEAPONSLOTS_THUNK WEAPONSLOTS_FREEID WEAPONSLOTS_INLINE WEAPONSLOTS_RELEASE WEAPONSLOTS_XBOX_AS_PINNED WEAPONSLOTS_DESTROY_PINS WEAPONSLOTS_DESTROY_AMMO
 build/weaponslots-test: $(WEAPONSLOTS_SRC) weaponslots.h discovery.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(WEAPONSLOTS_SRC) -o $@
 weaponslots-test: build/weaponslots-test
