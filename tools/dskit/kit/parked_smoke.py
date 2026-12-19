@@ -112,6 +112,15 @@ def host_in(real):
         r = rides(0)
         if r and r[-1][0] == '2' and r[-1][1] == real: return True
     return False
+def resting(text):
+    """Whether the porter of this log sits: one left alone sits down to rest, and then only gets up for a step."""
+    said = re.findall(r'REST this porter (sits down|is up)', text)
+    return bool(said) and said[-1] == 'sits down'
+def stand_up(slot):
+    for _ in range(3):
+        if not resting(log(slot)): return True
+        ds(slot, 'pad', 'key W 700', 'wait 300'); until(lambda: not resting(log(slot)), 8, 1)
+    return not resting(log(slot))
 def left_ids(): return re.findall(r'PARKED left vehicle \d+ is (y\w+) on the server', log(0))
 SERVER_LOG = lambda: (RUN / 'events.log').read_text(errors='replace') if (RUN / 'events.log').exists() else ''
 try:
@@ -162,6 +171,7 @@ try:
     check('second_copy', bool(copy)); report['copy2'] = copy
     if not copy: raise SystemExit
     p = copy['pos']; ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
+    check('visitor_stands', stand_up(1))   # a porter at rest takes the key for getting up, not for the truck
     for ahead, left in DOORS:
         x, y, heading = door_spot(garage_at, truck_at, p, ahead, left)
         ds(1, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{p[2] + .6:.2f}', f'{heading:.1f}'); time.sleep(4)
