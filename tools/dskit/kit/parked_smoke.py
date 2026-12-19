@@ -19,6 +19,14 @@ tag = base + 'a'
 TRUCK = 0x3e26790
 WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '418.5', None), ('1055.2', '418.5', '35')]
 DOOR = ('1055.2', '418.5', '143.7', '35')   # beside the garage truck's door, on the garage floor
+# Where a porter stands to get in, in the truck's frame (metres ahead of its middle and to its left): the host gets in at the
+# garage from 1 m ahead, 2.5 m to the left. The last is the other side.
+DOORS = ((1.0, 2.5), (1.0, 2.1), (0.5, 2.3), (1.5, 2.3), (1.0, -2.5))
+def door_spot(start, end, at, ahead, left):
+    """(x, y, heading) beside a truck at AT, facing it, AHEAD and LEFT of its middle. It faces the way it drove, straight from START to END."""
+    d = math.hypot(end[0] - start[0], end[1] - start[1]); fx, fy = (end[0] - start[0]) / d, (end[1] - start[1]) / d
+    dx, dy = fx * ahead - fy * left, fy * ahead + fx * left
+    return at[0] + dx, at[1] + dy, math.degrees(math.atan2(-dx, -dy)) % 360
 def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
@@ -128,6 +136,7 @@ try:
         if until(lambda: (lambda r: r and r[-1][0] == '2')(rides(0)), 12): break
     r = rides(0); check('host_in_truck', bool(r) and r[-1][0] == '2'); real = r[-1][1] if r else None
     if not report['host_in_truck']: raise SystemExit
+    _, garage_at = entity(0, real)
     keys(0, 'tap:7C', 'wait:300', 'hold:W:6000', 'wait:4000')
     check('host_got_out', host_out())
     _, truck_at = entity(0, real); report['host_truck_at'] = truck_at
@@ -153,10 +162,11 @@ try:
     check('second_copy', bool(copy)); report['copy2'] = copy
     if not copy: raise SystemExit
     p = copy['pos']; ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
-    for dx, dy in ((2.8, 0), (-2.8, 0), (0, 2.8), (0, -2.8), (2, 2), (-2, -2), (2, -2), (-2, 2)):   # which side the cab's door is on depends on how the host left it
-        ds(1, 'cmd', 'puppet.ride', 'goto', f'{p[0] + dx:.2f}', f'{p[1] + dy:.2f}', f'{p[2] + 1:.2f}'); time.sleep(4)
+    for ahead, left in DOORS:
+        x, y, heading = door_spot(garage_at, truck_at, p, ahead, left)
+        ds(1, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{p[2] + .6:.2f}', f'{heading:.1f}'); time.sleep(4)
         ds(1, 'pad', 'key F 300', 'wait 500'); time.sleep(4)
-        r1 = rides(1); report.setdefault('visitor_tries', []).append([dx, dy, r1[-1] if r1 else None])
+        r1 = rides(1); report.setdefault('visitor_tries', []).append([ahead, left, r1[-1] if r1 else None])
         if r1 and r1[-1][0] == '2' and r1[-1][1] == copy['entity']: break
     r1 = rides(1); check('visitor_in_copy', bool(r1) and r1[-1][0] == '2' and r1[-1][1] == copy['entity'])
     check('take_told', bool(until(lambda: f'took the vehicle {vid2}' in log(1), 10)))
