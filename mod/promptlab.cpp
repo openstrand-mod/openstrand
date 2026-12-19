@@ -225,11 +225,17 @@ std::string checkProject(const discovery::Sampler& s,mod::ImageBase base){
 #endif
     return {};}
 
+const codepins::Pin& unregisterPin(){
+    static const codepins::Pin pin{"unregister export",UnregisterRva,{0xe9,0xdb,0x37,0x00,0x00},
+        {{"xbox",{0x8b,0xd1,0x48,0x8b,0x0d,-1,-1,-1,-1,0xe9,-1,-1,-1,-1}}}};
+    return pin;}
+
 std::string check(const discovery::Sampler& s,mod::ImageBase base){
 #ifndef MUTANT_PROMPTLAB_PINS
     if(auto why=codepins::differs(s,"register export",RegisterRva,RegisterBytes,sizeof RegisterBytes);!why.empty())
         return why.find("not readable")!=std::string::npos?"the register export is not readable":"the register export's bytes differ from build 13300582";
-    if(auto why=codepins::differs(s,"unregister export",UnregisterRva,UnregisterBytes,sizeof UnregisterBytes);!why.empty())
+    // Xbox: the export loads the player system into rcx itself (the id stays in edx) and jumps to the body.
+    if(auto why=codepins::differs(s,unregisterPin());!why.empty())
         return why.find("not readable")!=std::string::npos?"the unregister export is not readable":"the unregister export's bytes differ from build 13300582";
 #endif
     uint64_t G=0;if(!s.read(base+game::DSPlayerSystem::Slot,&G,8)||!pointerLike(G))return "the player system is not there yet";

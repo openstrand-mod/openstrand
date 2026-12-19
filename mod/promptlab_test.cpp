@@ -6,9 +6,11 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <limits>
 #include <vector>
 #include "../common/test_support.h"
+#include "xboxpins_test.h"
 using namespace mod::promptlab;
 namespace {
 constexpr uint64_t Image=0x140000000ULL,System=0x30000000ULL,ArrayAt=0x31000000ULL,Porter=0x32000000ULL,Controller=0x33000000ULL,State=0x34000000ULL,Action=0x35000000ULL;
@@ -159,6 +161,11 @@ int main(){
      const Block c=makeBlock({0,0,0},90);std::memcpy(&f,c.data()+0x38,4);CHECK(bitsOf(f)==bitsOf(1.5707964f));
      CHECK(b.size()==0x40);}
     // ---- the pins ----
+    {CHECK(mod::xboxpins::problems({unregisterPin()}).empty());
+     auto img=std::make_unique<mod::fakexbox::Image>();img->put(unregisterPin());
+     CHECK(mod::codepins::differs(img->sampler,unregisterPin()).empty());
+     img->mem[img->build(unregisterPin().rva)]=0xe9;   // the pinned build's first byte is not this build's
+     CHECK(!mod::codepins::differs(img->sampler,unregisterPin()).empty());}
     {Rig r;CHECK(check(r.s,Image).empty());
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe8);CHECK(check(r.s,Image).find("register")!=std::string::npos);
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe9);CHECK(check(r.s,Image).empty());
