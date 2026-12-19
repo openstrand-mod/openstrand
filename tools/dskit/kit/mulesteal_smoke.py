@@ -609,6 +609,19 @@ def stage_crate():
     report['account_s0'] = state['account']
     state['t0'] = time.monotonic()
     state['mark'] = (len(log(0)), len(log(1)))
+    # Out of the camp again before any rung: the crate was made 5 m from the MULE, and while a porter is within 40 m of the MULE that has
+    # the case it is never taken home (caseledger.h homeClear). With `gather` first and s0 left there, it fought him: delivery came after
+    # 354-479 s instead of 240, and once not in 900 s.
+    live.require('s0_back_at_standoff', goto(0, standoff(camp, S['standoff'])))
+
+
+def porter_to_mule(rows, uuid):
+    """How far a game's porter is from the MULE, from that game's `worldmules` rows (`porter_m`); None when the MULE is not listed."""
+    for row in rows or []:
+        m = re.search(r'porter_m (\d+)', row)
+        if uuid and uuid in row and m:
+            return int(m[1])
+    return None
 
 
 def go_standoff():
@@ -768,6 +781,7 @@ def stage_onmule():
     check('s0_has_no_second_record', not extra)
     OBS['worldmules_s0_on_mule'] = worldmules(0)
     OBS['worldmules_s1_on_mule'] = worldmules(1)
+    OBS['porter_to_mule_m'] = porter_to_mule(OBS['worldmules_s0_on_mule'], state['mule'])
     check('alive_after_steal', live.alive())
 
 
@@ -808,6 +822,9 @@ def stage_deliver():
             break
         time.sleep(max(0.0, S['trail'] - 3))
     OBS['trail'] = trail[-120:]
+    if not reached:   # a porter within 40 m keeps the case on the MULE: said, so the reader need not guess
+        OBS['worldmules_s0_at_timeout'] = worldmules(0)
+        OBS['porter_to_mule_at_timeout_m'] = porter_to_mule(OBS['worldmules_s0_at_timeout'], state['mule'])
     OBS['seconds_to_post'] = first_seen(state['samples'], 'post')
     OBS['places_seen'] = sorted({s['place'] for s in state['samples']})
     # Only this smoke's case: another stolen case (a world item a MULE also carried) may go home in the same minutes (mcs2: c3 went

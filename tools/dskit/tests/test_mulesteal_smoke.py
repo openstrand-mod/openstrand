@@ -191,6 +191,13 @@ class Registration(unittest.TestCase):
         self.assertIn('mulesteal', feature_smoke.FEATURES)
         self.assertIn('mulesteal', feature_smoke.GROUP_BATCH)
 
+    def test_s0_leaves_the_camp_before_any_rung(self):
+        # Left 5 m from the MULE, s0 kept the case from being taken home (live pi2-1: not in 900 s).
+        crate = SOURCE.split('def stage_crate', 1)[1].split('\ndef ', 1)[0]
+        made, back = crate.index("'puppet.cargo', 'create'"), crate.index("live.require('s0_back_at_standoff', goto(0, standoff(")
+        self.assertLess(made, back)
+        self.assertIn("setup=('setup', 'crate')", SOURCE)
+
     def test_no_forced_steal_in_the_scenario(self):
         # No field write, no forced goal anywhere, and the game's own take call (`gather`) only in its own rung, which is reported as
         # `gather`, never as the AI's theft.
