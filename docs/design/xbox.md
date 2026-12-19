@@ -48,9 +48,8 @@ code hash where Epic's holds a file hash; the rest (the map, `scan()`'s refusal 
 The launcher and Setup cannot read the file either. They know the Xbox build by its package: name and version from
 `appxmanifest.xml` (`KOJIMAPRODUCTIONSCo.Ltd.DSDC_1.4.1961.0`), listed in `coop-mod.json` under the build. A new
 version of the package is refused as unsupported until a map is made for it; the mod checks the code itself in any
-case. The supported package is `builds.h`'s `XboxPackage`; it names none until the mod's features are verified on the Xbox
-build (next section), so the launcher refuses the Xbox copy with a message that says so, and Setup lists no Xbox build.
-A test start (`--dev-direct`) accepts the package the map is made from (`XboxMappedPackage`).
+case. The supported package is `builds.h`'s `XboxPackage`, the one `buildmap_xbox.h` is made from; `tools/mod_manifest.py`
+puts it into `coop-mod.json` for Setup.
 
 ## The build
 

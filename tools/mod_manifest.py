@@ -44,14 +44,16 @@ def pinned_hash():
 
 def mapped_builds():
     """The other builds the mod runs in (mod/buildmap_*.h, made by tools/buildmap.py): [(name, sha256, package)]. The
-    package (the Xbox app's, "" for the others) is how Setup knows a build whose executable it cannot read."""
+    package (the Xbox app's, "" for the others) is how Setup knows a build whose executable it cannot read; mod/builds.h
+    names it (<Name>Package), for the launcher too."""
     out = []
+    names = (ROOT / 'mod' / 'builds.h').read_text()
     for header in sorted((ROOT / 'mod').glob('buildmap_*.h')):
         text = header.read_text()
         found = re.findall(r'constexpr const char\* (\w+)Sha256="([0-9a-f]{64})"', text)
         if len(found) != 1:
             raise SystemExit('%s: expected exactly one ...Sha256' % header.name)
-        package = re.findall(r'constexpr const char\* %sPackage="([^"]+)"' % found[0][0], text)
+        package = re.findall(r'constexpr const char\* %sPackage="([^"]+)"' % found[0][0], names + text)
         out.append(found[0] + (package[0] if package else '',))
     return out
 

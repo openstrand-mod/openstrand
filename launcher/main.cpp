@@ -1559,9 +1559,15 @@ std::wstring primaryLabel(){
 // The report for a bug report (core.h `diagnostics`), saved in the co-op data folder. The header is what only the
 // launcher can tell: its version, the game folder, whether its executable is the supported build, the installed parts.
 fs::path saveDiagnostics(){
-    std::error_code ec;fs::path game=gameFolder,exe=game/"ds.exe";
+    std::error_code ec;fs::path game=gameFolder;
     launcher::diagnose::Facts facts;facts.version=COOP_VERSION;facts.gameFolder=utf8(gameFolder);
-    if(fs::is_regular_file(exe,ec)){try{facts.build=fileHash(exe)==mod::discovery::PinnedHash?"supported build 13300582":"another build (unsupported)";}catch(const std::exception& e){facts.build="unreadable";launcher::logSwallow("diagnostics: hashing ds.exe",e);}}
+    try{
+        const auto found=install::gameExe(game);using St=install::Store;
+        if(found.store==St::Xbox){   // its ds.exe is encrypted on disk: the package says the build
+            const auto package=install::xboxPackageOf(game);
+            facts.build=package==mod::image::XboxPackage?"supported build (Xbox app "+package.substr(package.find('_')+1)+")":"another build (unsupported): "+package;
+        }else if(found.store!=St::None)facts.build=!mod::image::identify(fileHash(found.exe)).known?"another build (unsupported)":found.store==St::Epic?"supported build (Epic Games Store 4027081.179)":"supported build 13300582";
+    }catch(const std::exception& e){facts.build="unreadable";launcher::logSwallow("diagnostics: reading the game's build",e);}
     if(!gameFolder.empty()){try{facts.running=gameRunning(game)?"yes":"no";}catch(const std::exception& e){launcher::logSwallow("diagnostics: looking for the game",e);}}
     facts.avrt=fs::is_regular_file(game/"avrt.dll",ec);facts.modDll=fs::is_regular_file(options.data/"redirect-data/mod/mod.dll",ec);facts.savedAt=std::time(nullptr);
     auto file=options.data/("diagnostics-"+std::to_string(std::time(nullptr))+".txt");

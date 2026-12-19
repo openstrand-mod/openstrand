@@ -182,15 +182,15 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     if(xbox) {
         // The Xbox copy's ds.exe is encrypted on disk (docs/design/xbox.md): its package names the build here, and the mod
         // checks the running game's code before it starts.
-        const auto package=install::xboxPackageOf(o.game);const std::string supported=*mod::image::XboxPackage||!o.direct?mod::image::XboxPackage:mod::image::XboxMappedPackage;
-        if(supported.empty())throw std::runtime_error("The Xbox app copy of the game is not supported yet: its game build differs from the Steam and Epic Games Store ones. Use the Steam or Epic copy for co-op.");
+        const auto package=install::xboxPackageOf(o.game);const std::string supported=mod::image::XboxPackage;
         if(package!=supported)throw std::runtime_error("This game version ("+(package.empty()?std::string("unknown"):package)+") is unsupported. "
             "OpenStrand supports the Xbox app's "+supported+". Let the Xbox app finish updating the game, then check for a newer OpenStrand.");
     } else if(!mod::image::identify(fileHash(exe)).known)throw std::runtime_error(epic?"This game build is unsupported. Use the Epic Games Store Director's Cut 4027081.179."
                                                                             :"This game build is unsupported. Use Steam Director's Cut build 13300582.");
     // Steam (or the Epic launcher) starts the copy it has installed: another folder would start without OpenStrand. One
     // that names no folder (registry or manifests unreadable) is not a reason to refuse: the start is tried.
-    if(!o.direct&&!epic)if(auto steam=install::steamStartsElsewhere(o.game,install::findGames(steamRoots(),{}),steamGame());!steam.empty())
+    // The Xbox app starts the one package Windows has registered, whatever Steam has installed beside it.
+    if(!o.direct&&!epic&&!xbox)if(auto steam=install::steamStartsElsewhere(o.game,install::findGames(steamRoots(),{}),steamGame());!steam.empty())
         throw std::runtime_error("Steam starts Death Stranding from "+pathText(steam)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose Steam's folder in Settings and install OpenStrand there.");
     if(!o.direct&&epic)if(auto other=install::steamStartsElsewhere(o.game,install::findEpicGames(epicManifests(),{}),{});!other.empty())
         throw std::runtime_error("The Epic Games Launcher starts Death Stranding from "+pathText(other)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose that folder in Settings and install OpenStrand there.");
