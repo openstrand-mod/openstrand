@@ -1,4 +1,5 @@
 #pragma once
+#include "codepins.h"
 // Bounded, experimental promotion of a vehicle actor requested by this mod. No persistence writes or cleanup.
 #include "parked.h"
 #include "discovery.h"
@@ -18,6 +19,7 @@ struct Calls {
 // A checked span of the pinned build and the Xbox app's build's own bytes at the map's place of it (-1: any byte).
 struct Fingerprint {uint64_t rva;std::vector<uint8_t> bytes;std::vector<int16_t> xbox;};
 const std::vector<Fingerprint>& fingerprints();
+const codepins::Table& fingerprintPins();   // the same as pins (the Xbox app's build's own bytes where its compile differs)
 // The Xbox app's build inlines the LOD promotion (Promote: live byte +0x20, actor vt+0x100, then LOD +0x24 = 2; its copy in
 // the vehicle unit update passes 0 as the second argument): there the mod does those steps itself (promoteLod).
 bool promoteByHand(const std::string& build);

@@ -1,6 +1,8 @@
 // Game-free tests of the actor census (actorcensus.h) in fake memory laid out as build 13300582: the actor manager with units and
 // actors (a bot, a cart, MULEs), the baggage manager's records, and the pinned code and classes.
 #include "actorcensus.h"
+#include "fakexbox.h"
+#include <memory>
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -171,8 +173,15 @@ void texts(){
     REQUIRE(has(t,"skipped tag=x kind=bot why=off (x)")&&has(t,"skipped tag=x kind=cargo why=no baggage manager")&&has(t,"skipped tag=x kind=enemy")&&count(t,"summary")==0);
     for(const auto& l:t)REQUIRE(l.rfind("ACTORCENSUS ",0)==0);
 }
+// The two class getters on the Xbox app's build (the same shape at the map's places, other displacements).
+void xboxGetters(){
+    namespace fx=mod::fakexbox;auto img=std::make_unique<fx::Image>();
+    REQUIRE(getterPins().size()==2);
+    for(const auto& p:getterPins()){img->bytes(img->build(p.rva),{0x48,0x8d,0x05,0x78,0x56,0x00,0x00,0xc3});REQUIRE(mod::codepins::differs(img->sampler,p).empty());
+        img->mem[img->build(p.rva)+7]=0xcc;REQUIRE(!mod::codepins::differs(img->sampler,p).empty());}
+}
 int main(){
-    try{rules();pinning();reading();texts();}
+    try{xboxGetters();rules();pinning();reading();texts();}
     catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
     std::cout<<"actorcensus tests passed\n";return failures?1:0;
 }

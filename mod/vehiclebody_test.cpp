@@ -153,6 +153,12 @@ void xbox(){
         const auto why=codepins::differs(img.sampler,pin);if(!why.empty())std::printf("xbox: %s\n",why.c_str());
         CHECK(why.empty());}
     CHECK(img.build(Promote)==0x34ef529);
+    // the pin table: the Xbox app's own bytes are accepted, the pinned build's are refused where the Xbox build has its own
+    {mod::fakexbox::Image own({{Promote,0x34ef529,24},{0x2f690ba,0x34eb2a0,13}}),steam({{Promote,0x34ef529,24},{0x2f690ba,0x34eb2a0,13}});
+     own.put(fingerprintPins());for(auto p:fingerprintPins()){p.builds.clear();steam.put(p);}
+     CHECK(fingerprintPins().size()==9);
+     for(const auto& p:fingerprintPins()){CHECK(codepins::differs(own.sampler,p).empty());
+         CHECK(codepins::differs(steam.sampler,p).empty()==p.builds.empty());}}
     // promoteLod: a live actor whose vt+0x100 made a body is LOD 2; not live, or no body: untouched.
     alignas(8) uint8_t actor[0x40]{};unsigned calls=0;bool made=true;
     auto create=[&](uint64_t a){++calls;CHECK(a==reinterpret_cast<uint64_t>(actor));return made;};
