@@ -481,6 +481,39 @@ Heard fromEvent(const groupevents::Event& e){
 }
 
 // ---- rules
+int storyOf(const char* name){
+    if(!name)return -1;
+    for(const char* p=name;*p;++p){
+        if(*p!='_')continue;
+        int v=0,k=0;const char* q=p+1;
+        for(;k<5&&*q>='0'&&*q<='9';++q,++k)v=v*10+(*q-'0');
+        if(k==5&&*q=='_')return v;
+    }
+    return -1;
+}
+namespace {constexpr int ApartFrom=1000;}   // from here on the Director's Cut orders, outside the main row
+Reach reachOf(const std::vector<orders::Order>& list){
+    Reach r;r.known=!list.empty();
+    for(auto& o:list){
+        const uint64_t id=o.id;if(!orders::story(o)||!id||id>=2*uint64_t(ApartFrom))continue;
+        const bool done=o.result==orders::Completed;
+        if(done)r.completed.insert(int(id));
+#ifndef MUTANT_FACTS_REACH_SUB
+        if(o.detail!=0)continue;             // a sub order can be done out of turn
+#endif
+        if(id<uint64_t(ApartFrom)&&(done||o.state==orders::Progress))r.furthest=std::max(r.furthest,int(id));
+    }
+    return r;
+}
+bool passed(const Reach& r,int story){
+    if(!r.known||story<=0)return false;
+#ifndef MUTANT_FACTS_REACH_OWN
+    if(story<ApartFrom)return r.furthest>story;
+#else
+    if(story<ApartFrom)return r.furthest>=story;
+#endif
+    return r.completed.count(story)!=0;
+}
 DecideOut decide(const DecideIn& in){
     DecideOut o;
     if(in.srv==in.loc){o.why="equal";return o;}
@@ -493,6 +526,9 @@ DecideOut decide(const DecideIn& in){
     if(in.success&&!falling&&in.missionHere!=0){o.why="a success fact while its mission may be in progress here";return o;}
 #endif
     o.act=Act::Defer;
+#ifndef MUTANT_FACTS_AHEAD
+    if(in.ahead&&in.rising&&!falling){o.why="this game's own story is not past its order yet (set now, the game would skip that part)";return o;}
+#endif
 #ifndef MUTANT_FACTS_FOLLOWED
     if(in.ownerFollowed){o.why="its cutscene is followed here (its own facts wait until it has ended)";return o;}
 #endif
@@ -582,6 +618,7 @@ Step Mirror::step(const Env& env,double now){
                 mv=in.missionHere==0?MissionVerdict::NotInProgress:(in.missionHere==1?MissionVerdict::InProgress:MissionVerdict::Unavailable);
             }
         }
+        in.ahead=f.rising&&s.srv>s.loc&&env.ahead&&env.ahead(i);
         in.ownerFollowed=env.ownerFollowed&&env.ownerFollowed(i);
         in.readerFollowed=env.readerFollowed&&env.readerFollowed(i);
         in.ownerRunning=f.cls==F&&s.srv>s.loc&&env.ownerRunning&&env.ownerRunning(i);

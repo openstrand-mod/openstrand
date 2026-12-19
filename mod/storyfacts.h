@@ -27,6 +27,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::storyfacts {
@@ -131,8 +132,19 @@ constexpr double RetryMs=3000;             // a set that did not read back is ma
 constexpr int RetryMax=3;                  // ... at most this many times per value
 constexpr int SetsPerTick=8;               // at most this many sets in one step
 constexpr int FarBehind=24;                // more rising sets than this at once: this game is far behind the group's story (a fresh save): none is made
+// How far this game's own story is, from its order table. A rising fact says that a piece of the story is over. Set in a game that
+// still has that piece to play, it makes the game skip it: the cutscenes between two orders, and with them the start of the
+// next order (live 2026-12-19: a player who handed in order 10 after a friend had got no cutscenes and no order 20). So a
+// rising fact is set only once this game's story is past its order: a later main order is under way or completed here. The
+// number in a fact's name is the order's record id, and the main orders' ids rise in story order (live order tables).
+// The Director's Cut orders (1010 on) stand apart from that row: their own completion counts.
+struct Reach {bool known=false;int furthest=0;std::set<int> completed;};   // furthest: the highest main order under way or completed
+Reach reachOf(const std::vector<orders::Order>&);
+int storyOf(const char* name);              // the order a fact's name carries (ldfp_00020_progress, ldfp_scn_00600_..., scn_00010_...), -1 none
+bool passed(const Reach&,int story);        // false too when the table is unknown or the fact names no order
 struct DecideIn {
     int cls=C;bool rising=false;bool isInt=false;
+    bool ahead=false;                       // a rising fact of a story piece this game has not passed yet
     int srv=0,loc=0;                        // both known
     bool success=false;int missionHere=-1;  // success: its mission in progress here: 1 yes, 0 no, -1 not known
     bool ownerFollowed=false;               // a row whose own fact (played, finished, force) it is is followed here now, or ended less than a tail ago
@@ -152,6 +164,7 @@ struct Env {
     std::function<Look(int idx)> read;
     std::function<bool(int idx)> ownerFollowed,readerFollowed,ownerRunning,readerBusy;
     std::function<int(int mission)> missionHere;
+    std::function<bool(int idx)> ahead;      // this game's own story is not past the fact's order (Reach); absent: not asked
     // Preferred read-only mission context callback keyed by allow-list fact index; carries the exact verdict and refusal class.
     std::function<MissionVerdict(int idx)> missionCheck;
 };

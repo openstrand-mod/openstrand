@@ -91,6 +91,7 @@ void rules(){
 struct Game {
     Mirror m;std::map<int,int> world;std::set<int> ownerFollowed,readerFollowed,ownerRunning,readerBusy;std::map<int,int> missions;
     bool apply=true,inWorld=true;std::vector<std::string> log;std::vector<int> setOrder;
+    std::optional<Reach> reach;                                               // how far this game's own story is; unset: not asked
     std::map<int,int> putBack;                                                // idx -> value the game's own code puts back after a set
     Step tick(double now){
         Env env;env.inWorld=inWorld;env.apply=apply;
@@ -98,6 +99,7 @@ struct Game {
         env.ownerFollowed=[&](int i){return ownerFollowed.count(i)>0;};env.readerFollowed=[&](int i){return readerFollowed.count(i)>0;};
         env.ownerRunning=[&](int i){return ownerRunning.count(i)>0;};env.readerBusy=[&](int i){return readerBusy.count(i)>0;};
         env.missionHere=[&](int mission){auto f=missions.find(mission);return f==missions.end()?-1:f->second;};
+        if(reach)env.ahead=[&](int i){return !passed(*reach,storyOf(info(i).name));};
         auto s=m.step(env,now);
         for(auto& l:s.log)log.push_back(l);
         for(auto& x:s.set){world[x.idx]=x.value;m.applied(x.idx,true,now);setOrder.push_back(x.idx);}
@@ -190,6 +192,34 @@ void followed(){
     // A network that runs here holds a rising F fact.
     Group r(2);r.games[0].world[f]=1;r.games[1].world[f]=0;r.games[1].ownerRunning={f};r.rounds(20);CHECK(r.games[1].world[f]==0);
     r.games[1].ownerRunning.clear();r.rounds(10);CHECK(r.games[1].world[f]==1);
+}
+// A friend hands in order 10 first (live 2026-12-19): the facts of the cutscenes behind it, and of order 20, rise in the group
+// while this game still has order 10 to finish. Set here, its story skipped them all and order 20 never began.
+void ownStoryFirst(){
+    using mod::orders::Order;
+    auto order=[](uint64_t id,uint16_t state,uint8_t result,uint8_t detail){Order o;o.id=id;o.state=state;o.result=result;o.detail=detail;return o;};
+    const std::vector<Order> open={order(10,4,2,0),order(20,1,1,0),order(30,1,1,0),order(20615,4,4,0),order(601003,4,4,2)};
+    CHECK(storyOf("ldfp_00020_progress")==20&&storyOf("ldfp_scn_00600_demo_pr_01_unload")==600&&storyOf("scn_00010_unload_demo_cs00s00300")==10&&
+          storyOf("ldfp_00590_530_540_560_cleared")==590&&storyOf("ldf_story_progression_int")==-1&&storyOf("ldfp_after_ending")==-1&&storyOf(nullptr)==-1);
+    auto r=reachOf(open);CHECK(r.known&&r.furthest==10&&!passed(r,10)&&!passed(r,20));
+    // Between two orders (10 handed in, its cutscenes playing, 20 not begun) nothing of either is over yet.
+    auto between=open;between[0]=order(10,1,4,0);r=reachOf(between);CHECK(r.completed.count(10)&&!passed(r,10)&&!passed(r,20));
+    auto next=between;next[1]=order(20,4,2,0);r=reachOf(next);CHECK(passed(r,10)&&!passed(r,20));
+    // A sub order taken early says nothing about the main row; the Director's Cut orders count by themselves; no table, no fact.
+    auto sub=open;sub.push_back(order(85,4,2,1));CHECK(!passed(reachOf(sub),10));
+    auto dc=open;dc.push_back(order(1010,1,4,1));CHECK(passed(reachOf(dc),1010)&&!passed(reachOf(dc),1020)&&!passed(reachOf(dc),10));
+    CHECK(!reachOf({}).known&&!passed(reachOf({}),10)&&!passed(reachOf(next),-1));
+    const auto named=[](const char* n){return firstWhere([&](const Info& f){return std::strcmp(f.name,n)==0;});};
+    const int seen=named("ldf_00010_Cs00S00300_AlreadyPlaying"),unload=named("scn_00010_unload_demo_cs00s00300"),later=named("ldfp_00020_play_sqCs01S00100_AlreadyPlayed"),c=firstC();
+    Group g(2);g.games[1].reach=reachOf(open);g.games[1].readerFollowed={c};
+    g.games[0].world[c]=0;g.games[1].world[c]=0;g.rounds(4);g.games[0].world[c]=1;
+    for(int i:{seen,unload,later}){g.games[0].world[i]=1;g.games[1].world[i]=0;}
+    g.rounds(40);
+    for(int i:{seen,unload,later})CHECK(g.held[i].value==1&&g.games[1].world[i]==0);
+    CHECK(g.games[1].world[c]==1);                                                 // a followed cutscene still gets its conditions
+    g.games[1].reach=reachOf(between);g.rounds(40);CHECK(g.games[1].world[seen]==0&&g.games[1].world[later]==0);
+    g.games[1].reach=reachOf(next);g.rounds(40);CHECK(g.games[1].world[seen]==1&&g.games[1].world[unload]==1&&g.games[1].world[later]==0);   // past it: a fact that was missed is made up
+    bool told=false;for(auto& l:g.games[1].log)if(l.find("not past its order yet")!=std::string::npos)told=true;CHECK(told);
 }
 void farBehind(){
     std::vector<int> fs;for(int i=0;i<count()&&int(fs.size())<FarBehind+1;++i)if(info(i).cls==F&&!info(i).isInt)fs.push_back(i);
@@ -663,7 +693,7 @@ static void labSet(){
     CHECK(!parseLabSet((intName+" -1").c_str(),s,why)&&!why.empty());
 }
 int main(){
-    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();guidRead();diagnosis();missionContext();missionMemoryAndEvidence();labSet();
+    list();wire();rules();convergence();sceneConditions();successFacts();followed();ownStoryFirst();farBehind();echoAndPutBack();settled();lostSay();resolver();guidRead();diagnosis();missionContext();missionMemoryAndEvidence();labSet();
     if(failures)std::printf("%d failures\n",failures);else std::printf("storyfacts ok\n");
     return failures?1:0;
 }

@@ -45,6 +45,9 @@ namespace mod_runtime {
                 if(!live&&!tail)continue;
                 if(owner?::st::storycat::MFactOwnedBy(fact,row):(live&&::st::storycat::MFactReadBy(fact,row)))return true;}
             return false;};
+        // A rising fact of a story piece this game still has to play waits (storyfacts.h, Reach).
+        const auto reach=sf::reachOf(inWorld?orderSnap.orders(*sampler,sampler->base,now):std::vector<mod::orders::Order>{});
+        env.ahead=[&](int i){return !sf::passed(reach,sf::storyOf(sf::info(i).name));};
         env.ownerFollowed=[&](int i){return active(i,true);};
         env.readerFollowed=[&](int i){return active(i,false);};
         env.ownerRunning=[&](int i){return active(i,true);};

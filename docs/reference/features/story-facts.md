@@ -33,7 +33,21 @@ holds the value. Scene conditions, the integer and any lowering still need the g
 
 ## Rules in each game (`mod/storyfacts.cpp` `decide`)
 
-Refuse a falling rising fact; refuse a success fact (`_success`, `_cleared`, `mission_success`, `porter_rescued`) unless its verified order record shows it is inactive; wait while the fact's row cutscene is followed here (and 5 s after); set a scene condition only for a followed cutscene that reads it; wait a falling edge while a scene that reads it is busy; set nothing when more than 24 facts differ (a game far behind gets the group's save instead); at most 8 sets per tick; a value the game puts back is set at most 3 times. A game's own changes are said unless they were its own set read back (no echo).
+Let a rising fact wait until this game's own story is past the fact's order (below); refuse a falling rising fact; refuse a success fact (`_success`, `_cleared`, `mission_success`, `porter_rescued`) unless its verified order record shows it is inactive; wait while the fact's row cutscene is followed here (and 5 s after); set a scene condition only for a followed cutscene that reads it; wait a falling edge while a scene that reads it is busy; set nothing when more than 24 facts differ (a game far behind gets the group's save instead); at most 8 sets per tick; a value the game puts back is set at most 3 times. A game's own changes are said unless they were its own set read back (no echo).
+
+## Own story first
+
+A rising fact says that a piece of the story is over. Set in a game that still has that piece to play, it makes the game skip
+it. Live, 2026-12-19, with the writes on: one player handed in order 10, its cutscenes raised ten facts of orders 10 and 20 in the
+group, and they were set in the other game, which still had order 10 open. That player then handed in order 10, got none of the
+cutscenes behind it, and order 20 had not begun a minute later. The same run with `story_facts_apply` off passed: both
+players got the cutscenes and order 20.
+
+So a rising fact is set only once a later main order is under way or completed in this game (`storyfacts.h` `Reach`). The number in
+a fact's name is the order's record id, and the ids of the main orders rise in story order. Sub orders do not count, since
+they can be done out of turn; a Director's Cut order (1010 on) counts by its own completion. A fact that names no order
+(`ldfp_after_ending`, the progression integer) is not set. What the mirror then still does is make up a fact this game
+missed in a part it has already passed. Scene conditions are not affected: a followed cutscene gets them as before.
 
 ## Relation to the checkpoint
 

@@ -22,6 +22,10 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **A catcher fight lost too much of the catcher's health when it was handed to a nearer player:** the damage done
   before the hand-over was taken off a second time. The catcher now keeps the health it had.
+- **A player who finished a story order after a friend could lose the story behind it:** the cutscenes after the order did
+  not play and the next order did not begin, because the friend's "already played" marks had been copied into that
+  player's game too early. A game now takes such a mark only once its own story is past that order. Seen with
+  order 10, with the group's shared cutscenes switched off.
 - **A refused travel to another player says why:** too close to a structure, another region, not on foot or over the
   cargo rule, or a late answer from the server. Before, one message named all of them.
 - **A case MULEs stole comes back to the same place in every game:** another game's own MULE no longer keeps a second
