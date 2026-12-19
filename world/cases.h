@@ -84,7 +84,7 @@ public:
         auto life=json::Value::array();for(auto n:c.life)life.push(n);v.set("life",life);v.set("amount",c.amount);
         v.set("owner",c.owner);v.set("where",c.where);v.set("holder",c.holder);v.set("carrier",c.carrier);
         v.set("x",c.at.x);v.set("y",c.at.y);v.set("z",c.at.z);v.set("yaw",c.at.yaw);v.set("area",c.at.area);
-        v.set("mission",c.mission);v.set("unit",c.unit);v.set("flags",int(c.flags));v.set("type",int(c.type));v.set("by",c.by);v.set("delivered",c.delivered);v.set("dropped",c.dropped);v.set("lease",c.lease);v.set("until",c.until);v.set("made",c.made);v.set("changed",c.changed);v.set("stamp",c.stamp);return v;
+        v.set("mission",c.mission);v.set("unit",c.unit);v.set("flags",int(c.flags));v.set("type",int(c.type));v.set("by",c.by);v.set("custodian",c.custodian);v.set("delivered",c.delivered);v.set("dropped",c.dropped);v.set("lease",c.lease);v.set("until",c.until);v.set("made",c.made);v.set("changed",c.changed);v.set("stamp",c.stamp);return v;
     }
     // A delivered story unit is final for the group, so it outlives the feed's 10 minutes (the unit may be made again by a
     // game that still has the order). Bounded: the oldest beyond UnitsDoneMax go.

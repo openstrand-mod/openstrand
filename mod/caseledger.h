@@ -25,6 +25,7 @@ namespace mod::caseledger {
 // ---- the ledger's answers ------------------------------------------------------------------------------------------
 struct Case {
     std::string id, where, holder, holderName, carrier, owner, lease;   // where: ground, porter, vehicle, cart, shelf, delivered, lost, gone; holderName: the server's name for the holder (shown to players)
+    std::string custodian;   // mule, post: the account whose game reported the MULE (it alone follows and lands the case; empty: nobody now)
     uint32_t hash=0, item=0; float life[2]{}, amount=0;
     std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
     int64_t until=0, changed=0, delivered=0;
@@ -127,7 +128,8 @@ struct Config {
     // round for ever, or never have had it (the camp changed hands). Two minutes after the lab's slowest delivery seen (124 s). A MULE
     // nobody claimed runs in every game near it: a game whose record of it is on that MULE (or its truck) goes first; another waits
     // twice as long (two games sending it to two posts: one is refused).
-    uint64_t homeAfterMs=240000; double homeRange=240, homeClear=40;
+    // On the MULEs' truck the case is taken off at the truck: no porter within truckClear of it (the server's reach for a vehicle).
+    uint64_t homeAfterMs=240000; double homeRange=240, homeClear=40, truckClear=15;
     // A MULE that gathers a ground case runs in every game whose porter is near enough to have it running (a far game may not know
     // the near game's claim): only the game whose porter is nearest the case reports the theft, at once when it runs the MULE, else
     // when the server still says `ground` this long after its own MULE took it (a camp that changed hands). A farther game never
