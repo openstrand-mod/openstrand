@@ -114,7 +114,8 @@ int32_t queueSteps(const QueueOps& o,uint64_t manager,uint64_t object){
 Queue nativeQueue(discovery::Sampler& s){
 #ifdef _WIN32
     if(codepins::buildName(s)!="xbox"){
-        static const codepins::Table pins={{"road queue",QueueFn,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}}};
+        static const codepins::Table pins={{"road queue",QueueFn,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20},
+                                                  {{"xbox",{}}}}};   // inlined at its caller on the Xbox build (below)
         static codepins::Once checked;checked.require(s,pins,"road functions differ");
         auto queue=reinterpret_cast<void(*)(uint64_t,uint64_t)>(s.base+QueueFn);
         return [queue](uint64_t manager,uint64_t object){queue(manager,object);};

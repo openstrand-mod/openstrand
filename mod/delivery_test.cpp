@@ -165,7 +165,11 @@ int main(){
       bool leave=false,call=false,fr=false;for(auto& p:x){leave|=p.rva==LeaveDone;call|=p.rva==LeaveCall;fr|=p.rva==Free;}
       CHECK(!leave&&call&&fr);
       { auto img=std::make_unique<mod::fakexbox::Image>();img->put(x);CHECK(verify(img->sampler).empty()); }
-      { auto img=std::make_unique<mod::fakexbox::Image>();for(auto p:x){p.builds.clear();img->put(p);}CHECK(!verify(img->sampler).empty()); } }
+      { auto img=std::make_unique<mod::fakexbox::Image>();for(auto p:x){p.builds.clear();img->put(p);}CHECK(!verify(img->sampler).empty()); }
+      // the pinned table's LeaveDone pin says by design that the Xbox build has none (an empty xbox member): refused there, never read
+      for(auto& p:pinTable(""))if(p.rva==LeaveDone){
+          bool marked=false;for(auto& b:p.builds)marked|=std::string(b.build)=="xbox"&&b.bytes.empty();CHECK(marked);
+          auto img=std::make_unique<mod::fakexbox::Image>();CHECK(mod::codepins::compare(img->sampler,p).find("absent in this game build")!=std::string::npos);} }
     // ---- LeaveDone's steps: the data freed, the completed list's 16 bytes zeroed
     { std::map<uint64_t,uint8_t> m;const uint64_t ms=0x10000000;uint64_t data=0x7777,freed=1;unsigned frees=0;
       auto put=[&](uint64_t a,const void* p,size_t n){for(size_t i=0;i<n;++i)m[a+i]=static_cast<const uint8_t*>(p)[i];return true;};
