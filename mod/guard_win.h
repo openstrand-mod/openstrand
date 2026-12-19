@@ -7,7 +7,21 @@
 // answers exactly that: an execute fault at address zero whose return address is that call site returns to the
 // caller, as the missing function would have done. Everything else is left to the game and the crash recorder.
 #include <cstdint>
+#include <string>
 namespace mod::guard {
+// Where these guards may be installed: the pinned build and the builds that are its image relinked (Epic), never the Xbox app's build.
+// Every address above is the pinned build's own code, and each answer resumes the game at a place whose registers were read there. The
+// Xbox build (docs/design/xbox.md) is another compile and each is different: its dispatcher of the creation callback (0x22bdee0) has
+// no copy (the callbacks run from 0x23da530 and inside its queue walk, another frame), its queue walk keeps the queue head in rbx and
+// the rep object in rbp where the pinned build has them the other way round (the walk's end writes rbx to both ends of the queue, so
+// "resume at the end with rbp = 0" would store a live node there), and its culling job holds the drawable in rdi, not r14, with other
+// stack slots (the repair reads rsp+0x90..0x100 of the pinned frame). None of the resume places is proven for it: the guard stays off.
+inline bool supportedBuild(mod::ImageBase base){
+#ifndef MUTANT_GUARD_XBOX
+    if(const auto* m=base.map())if(m->name&&std::string(m->name)=="xbox")return false;
+#endif
+    return !image::unmapped(base+0x22bdf1a);   // a build without the dispatcher: no guard
+}
 // Live 2026-11-13: the callback belonged to an object that had been freed (an ArtPartsShaderVariableComponentRep of
 // the partner body, after the player moved far at once): its function pointer read as zero at one call and as heap
 // garbage at the next, 1.7 s later, and that second fault is what stopped the game. So the guard answers an execute
@@ -266,7 +280,7 @@ inline unsigned breakEndlessWalk(){
 }
 // base: the game image. Installed once, ahead of the other handlers.
 inline void install(mod::ImageBase base){
-    if(image::unmapped(base+0x22bdf1a))return;   // a build without the dispatcher this guards (image.h): no guard
+    if(!supportedBuild(base))return;   // the Xbox build, or a build without the dispatcher this guards (image.h): no guard
     imageAt.store(base.address(),std::memory_order_release);
     if(site.exchange(base+0x22bdf1a,std::memory_order_acq_rel))return;
     // The culling guard only on the build whose code it was read from: the two reads and the epilogue it resumes at.

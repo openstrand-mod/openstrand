@@ -1,8 +1,15 @@
 #include "guard_win.h"
 #include <cstdio>
+#include <memory>
+#include "fakexbox.h"
 #include "../common/test_support.h"
 using namespace mod::guard;
 int main(){
+    // The Xbox build: every resume place of these guards is the pinned build's own, so the build is refused even where the map has a
+    // place for the call site (the fake image maps every address), and the pinned build is not.
+    {   auto img=std::make_unique<mod::fakexbox::Image>();
+        CHECK(!supportedBuild(img->sampler.base));
+        CHECK(supportedBuild(mod::ImageBase(0x7ff700000000ull,nullptr)));}
     const uint64_t image=0x7ff700000000ull,end=image+0x8200000,site=image+0x22bdf1a;
     CHECK(matches(0xc0000005u,8,0,0,site,site,image,end));                       // execute fault at zero, returning to the call site
     CHECK(matches(0xc0000005u,8,0x625bdbbd590ull,0x625bdbbd590ull,site,site,image,end));   // the freed callback's garbage

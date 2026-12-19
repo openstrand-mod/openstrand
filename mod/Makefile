@@ -1633,8 +1633,9 @@ ordernames-test: build/ordernames-test
 	./build/ordernames-test
 	python3 -B mutants.py --sources "$(ORDERNAMES_SRC)" --prefix build/mutant-ordernames- $(ORDERNAMES_MUTANTS) && echo KILLED $(words $(ORDERNAMES_MUTANTS)) order names mutants
 test: ordernames-test
-build/guard-test: guard_test.cpp guard_win.h | build
-	$(CXX) $(FLAGS) guard_test.cpp -o $@
+GUARD_SRC = guard_test.cpp discovery.cpp
+build/guard-test: $(GUARD_SRC) guard_win.h fakexbox.h codepins.h | build
+	$(CXX) $(FLAGS) $(GUARD_SRC) -o $@
 TESTMODE_SRC = testmode_test.cpp testmode.cpp vitals.cpp discovery.cpp ../core/core.cpp
 build/testmode-test: $(TESTMODE_SRC) testmode.h cargo.h vitals.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(TESTMODE_SRC) -o $@
@@ -1874,6 +1875,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/others-test
 	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS BODIES_BUDGET BODIES_ACQUIRE_BUDGET BODIES_RELOAD && echo KILLED 25 others mutants
 	./build/guard-test
+	python3 -B mutants.py --sources "$(GUARD_SRC)" --prefix build/mutant-guard- GUARD_XBOX && echo KILLED the Xbox guard mutant
 	./build/mapicons-test
 	./build/groupscan-test
 	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
