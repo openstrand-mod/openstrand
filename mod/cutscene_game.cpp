@@ -271,8 +271,11 @@ std::string skipWhy(const discovery::Sampler& s){
 #ifndef MUTANT_CUTGAME_SKIP_TARGETS
     if(mod::codepins::buildName(s)=="xbox"){
         // The build's own function holds the two calls inline: the UI hub getter, then the jump to the function that marks the skip object.
-        if(auto why=mod::codepins::reaches(s,"cutscene skip: the hub getter call",0x327b094,1,5,0x3012450);!why.empty())return why;
-        if(auto why=mod::codepins::reaches(s,"cutscene skip: the jump to the marking function",0x327b0a4,1,5,0x3030050);!why.empty())return why;
+        if(auto why=mod::codepins::reaches(s,"cutscene skip: the hub getter call",0x327b094,1,5,mod::game::UIHub::Getter);!why.empty())return why;
+        // That function (no pinned-build place: the pinned build marks in the skip function itself) sets bit 2 of the object's byte +0x20.
+        static const mod::codepins::OnlyPin mark{"cutscene skip: the marking function",mod::image::BuildOnly{"xbox",0x38363d0},{0x48,0x83,0xec,0x28,0x80,0x49,0x20,0x02,0xe8}};
+        if(auto why=mod::codepins::compare(s,mark);!why.empty())return why;
+        if(mod::codepins::reachedAddress(s,0x327b0a4,1,5)!=s.base.only(mark.at))return "cutscene skip: the jump (0x327b0a4) does not reach the marking function";
     }
 #endif
     return {};

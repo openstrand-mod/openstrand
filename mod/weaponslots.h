@@ -41,8 +41,7 @@ const std::vector<mod::codepins::Pin>& pins();
 // pinned build's 0x290dcf0 is the same sequence): the record list at slot +0x510 (count, pointer: each record's two strings freed,
 // then the array), the block at +0x470, the two asset paths at +0x3b0 (one call for both), the two ammo slots at +0x320 and +0x308,
 // the cue list at +0x2e8, the block at +0x8. These are the build's own functions (build RVAs, no pinned-build place).
-constexpr mod::image::BuildOnly XboxSlotRecords{"xbox",0x23289e0},XboxSlotAssets{"xbox",0x2a19e50},XboxSlotAmmo{"xbox",0x196b230},
-    XboxSlotCues{"xbox",0x2a2b220},XboxFree{"xbox",0x1a25e10};
+// In the order of XboxDestroy's calls.
 const std::vector<mod::codepins::OnlyPin>& xboxDestroyPins();
 // Whether all five are this build's (their first bytes).
 std::string xboxDestroyWhy(const discovery::Sampler&);

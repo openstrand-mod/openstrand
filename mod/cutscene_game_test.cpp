@@ -191,18 +191,21 @@ void skipCall(){
     using mod::fakexbox::Image;
     const std::vector<int16_t> steam{0x48,0x83,0xec,0x28,0xe8,0x07,0x75,0xd9,0xff};
     const std::vector<int16_t> xbox{0x48,0x83,0xec,0x28,0xe8,0,0,0,0,0x48,0x8b,0x88,0xb0,0x02,0x00,0x00,0x48,0x83,0xc4,0x28,0xe9,0,0,0,0};
-    auto build=[&](bool right,uint64_t jumpTo,bool getterRight,const std::vector<int16_t>& body){
+    const uint64_t mark=0x38363d0;
+    auto build=[&](bool right,uint8_t bit,bool getterRight,const std::vector<int16_t>& body){
         auto img=std::make_unique<Image>(std::vector<mod::fakexbox::Site>{{0x327b090,0x3836b30,0x19}});
         img->bytes(0x3836b30,body);
-        img->rip(0x327b094,1,5,getterRight?0x3012450:0x3012451);
-        img->rip(0x327b0a4,1,5,right?jumpTo:jumpTo+0x10,{0xe9});
+        img->rip(0x327b094,1,5,getterRight?0x30125a0:0x3012450);
+        const uint32_t rel=uint32_t(mark+(right?0:0x10)-0x3836b49);for(unsigned i=0;i<4;++i)img->mem[0x3836b45+i]=uint8_t(rel>>(8*i));
+        img->bytes(mark,{0x48,0x83,0xec,0x28,0x80,0x49,0x20,bit,0xe8});
         return img;};
-    // the build's own function: the getter call and the jump reach the pinned build's functions as the map places them
-    {auto img=build(true,0x3030050,true,xbox);assert(mod::cutscene::native::skipWhy(img->sampler).empty());}
-    {auto img=build(false,0x3030050,true,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // the jump goes elsewhere
-    {auto img=build(true,0x3030050,false,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // another getter
-    {auto img=build(true,0x3030050,true,steam);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}    // the pinned build's bytes are not this build's
-    {auto bad=xbox;bad[12]=0xb8;auto img=build(true,0x3030050,true,bad);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // another object offset
+    // the build's own function: the getter call reaches the hub getter, the jump the marking function
+    {auto img=build(true,2,true,xbox);assert(mod::cutscene::native::skipWhy(img->sampler).empty());}
+    {auto img=build(false,2,true,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // the jump goes elsewhere
+    {auto img=build(true,2,false,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // another getter (the fade object's, the same shape)
+    {auto img=build(true,4,true,xbox);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // the function marks another bit
+    {auto img=build(true,2,true,steam);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}    // the pinned build's bytes are not this build's
+    {auto bad=xbox;bad[12]=0xb8;auto img=build(true,2,true,bad);assert(!mod::cutscene::native::skipWhy(img->sampler).empty());}   // another object offset
     // the pinned build: its own head, no map
     {std::map<uint64_t,uint8_t> mem;const uint64_t at=0x140000000+0x327b090;for(size_t i=0;i<steam.size();++i)mem[at+i]=uint8_t(steam[i]);
      mod::discovery::Sampler s([&](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;},mod::image::Base(0x140000000,nullptr));
