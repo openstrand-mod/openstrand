@@ -30,5 +30,8 @@ CoreArgs coreArgs(Mode);
 // detach 0, its clear detach 1 and the weather global for any W): the mod calls its core there with the wrappers' arguments
 // and detach 0 (a detached influence would be ownerless and saved).
 const codepins::Table& pinTable(const std::string& build);
+// One influence on W at `position` (16-aligned), keyed by `owner` (non-null), never detached, through what pinTable checks
+// on this build. The caller has checked the pins.
+void influence(const discovery::Sampler&,Mode,uint64_t w,const double* position,float radius,float lifetime,void* owner);
 Api nativeApi(discovery::Sampler&);   // Windows; throws when the image differs
 }

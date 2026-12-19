@@ -237,7 +237,7 @@ bool weatherPins(const discovery::Sampler& s){
 #ifdef MUTANT_BTAREA_PINS
     (void)s;return true;
 #else
-    return codepins::check(s,weather::influencePins(s)).empty();   // the wrappers, and on the Xbox build the entry
+    return codepins::check(s,weather::pinTable(codepins::buildName(s))).empty();   // the wrappers, or the Xbox build's core
 #endif
 }
 
@@ -764,7 +764,7 @@ Api nativeApi(discovery::Sampler& s){
         if(!owner||!weatherPins(*sp)||!finite(at)||!std::isfinite(radius)||!std::isfinite(lifetime))return false;
         uint64_t w=0;if(!rd(*sp,b+WeatherStateSlot,w)||!w)return false;
         alignas(16) double pos[4]={at[0],at[1],at[2],0.0};
-        weather::influence(weather::influenceCall(b,weather::Mode::Rain),w,pos,radius,lifetime,reinterpret_cast<void*>(owner));
+        weather::influence(*sp,weather::Mode::Rain,w,pos,radius,lifetime,reinterpret_cast<void*>(owner));
         return true;
     };
     a.poke=[](uint64_t at,const void* from,size_t n){return guardedWrite(at,from,n);};

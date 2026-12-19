@@ -25,7 +25,8 @@ constexpr uint64_t CtorImm=0x2aedc9e,InitImm=0x2afc9c6,RegistrySlot=0x7bfd940;
 // entries, the constructor loop, the registry loop, the group's size (registry +0x5e7c) and the registry count
 // (+0x5dc0). Their allocator, bitmap and registry read the sizes from fields, as on Steam. imm: the immediate's offset.
 struct XboxImm {uint64_t rva;uint8_t imm;bool size;};   // size: the immediate is n*0x40+0x10, else n
-constexpr XboxImm XboxInit[]={{0x2f2769e,1,true},{0x2f276cd,3,false},{0x2f276d3,1,false},{0x2f27708,2,false},{0x2f27735,6,false},{0x2f2773c,6,false}};
+constexpr uint64_t PoolBlockSizeAt=0x2f2769e,PoolCountAt=0x2f276cd,PoolConstructorLoopAt=0x2f276d3,PoolRegistryLoopAt=0x2f27708,PoolGroupSizeAt=0x2f27735,PoolRegistryCountAt=0x2f2773c;
+constexpr XboxImm XboxInit[]={{PoolBlockSizeAt,1,true},{PoolCountAt,3,false},{PoolConstructorLoopAt,1,false},{PoolRegistryLoopAt,2,false},{PoolGroupSizeAt,6,false},{PoolRegistryCountAt,6,false}};
 constexpr uint32_t immFor(const XboxImm& x,uint32_t n){return x.size?n*0x40+0x10:n;}
 bool xbox(const discovery::Sampler&);   // the running build is the Xbox app's
 constexpr uint32_t Default=256,RegistryCapacity=3000,RegistryUsedMeasured=2698,Margin=64;
