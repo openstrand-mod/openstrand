@@ -510,6 +510,11 @@
    "pinned": "0x2b53c20",
    "build": "0x2c4c380",
    "why": "MULE close-combat update: slot 3 (+0x18) of the DSMuleWeaponComponent+0x430 vtable in both (0x3dba370 -> 0x44ab7a0, 12 slots, slot 7 the paired event latch 0x2b459b0 -> 0x2c4ca60); the same body (frame 0x250, owner +0x8 -> +0xa8 slot +0xe0 call, state +0x10 == 5, +0x6e0 index *0x30 into +0x58, flag +0x20)"
+  },
+  {
+   "pinned": "0x234ceb0",
+   "build": "0x23b7ce0",
+   "why": "Entity SetParentAndAttachToHelper body: each build's exported-binding thunk (named by the string Entity_ExportedSetParentAndAttachToHelper, registered next to the neighbouring Entity bindings) jumps to it, and it is that thunk's only caller; same arguments (entity, parent, helper name, flag), same steps (helper name string, set parent call, flag sets bit 0x200 of the entity's +0x88, teleport message sent when the name is not empty and a parent is given)"
   }
  ],
  "sites": [

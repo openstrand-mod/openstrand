@@ -181,6 +181,9 @@ int main(){
         for(const auto& p:pins("xbox",Part::Capsule))CHECK(p.rva!=mod::collide::Disable&&p.rva!=mod::collide::Enable);
         for(const auto& p:pins("xbox",Part::Mover))CHECK(p.rva!=FixedHold&&p.rva!=LetGo);
         CHECK(pins("xbox",Part::Mover).size()==pins("",Part::Mover).size());
+        // the pinned table names the four pins that build has no function for (no bytes there): the checker and the reader see the same
+        size_t none=0;for(const auto part:{Part::Mover,Part::Setters,Part::Capsule})for(const auto& p:pins("",part))for(const auto& b:p.builds)none+=std::string(b.build)=="xbox"&&b.bytes.empty();
+        CHECK(none==4);
     }
     if(failures){std::fprintf(stderr,"passenger oracle: %d failures\n",failures);return 1;}
     std::puts("passenger ok");return 0;

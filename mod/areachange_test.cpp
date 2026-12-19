@@ -204,6 +204,7 @@ void xboxBuild(){
      REQUIRE(!pins(img->sampler).empty());}
     REQUIRE(pinTable("xbox").size()==5&&pinTable("").size()==4&&pinTable("epic").size()==4);
     bool hasRequest=false;for(const auto& p:pinTable("xbox"))hasRequest=hasRequest||p.rva==RequestArea;REQUIRE(!hasRequest);
+    {bool absent=false;for(const auto& p:pinTable(""))if(p.rva==RequestArea)absent=p.builds.size()==1&&p.builds[0].bytes.empty();REQUIRE(absent);}   // the pin says so itself
     REQUIRE(globalLoads("xbox")[0].at==RequestCallerLoad&&globalLoads("")[0].at==RequestArea+RequestAreaLoad);
 }
 // RequestAreaChange's steps (the Xbox app's build): the gate, the switch's arguments, the state set after a granted switch.

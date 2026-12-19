@@ -173,6 +173,11 @@ int main(){
         const auto& x=pins("xbox");
         for(const auto& p:x)CHECK(p.rva!=AddComponentThunk&&p.rva!=Disable&&p.rva!=Enable&&p.rva!=SetVelocity);
         CHECK(x.size()==pins("").size()-4+3);
+        // the pinned table says itself which pins this build has no code for: those four, no bytes; every other kept pin has its own
+        size_t none=0;for(const auto& p:pins(""))for(const auto& b:p.builds)none+=std::string(b.build)=="xbox"&&b.bytes.empty();
+        CHECK(none==4);
+        for(const auto& p:x){bool own=false;for(const auto& b:p.builds)own|=std::string(b.build)=="xbox"&&!b.bytes.empty();
+            if(p.rva==CreateComponent||p.rva==AddComponent||p.rva==Configure||p.rva==AddRemoveWorld||p.rva==HumanoidFilter||p.rva==ListenerFilterThunk||p.rva==HumanoidInit)CHECK(own);}
     }
     {   // the inlined Disable and Enable: the counter, the owner's in-world flag, AddRemoveWorld's argument
         std::map<uint64_t,int64_t> mem;std::vector<std::pair<uint64_t,bool>> adds;

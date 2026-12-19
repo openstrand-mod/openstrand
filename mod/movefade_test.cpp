@@ -97,7 +97,8 @@ void xboxBuild(){
     const auto& x=pins("xbox");
     CHECK(x.size()==6);
     for(const auto& p:x){CHECK(p.rva!=mod::game::ScreenFade::ObjectGetter&&p.rva!=FadeObjectLoad);}
-    size_t own=0;for(const auto& p:x)own+=!p.builds.empty();CHECK(own==5);
+    size_t own=0;for(const auto& p:x)own+=!p.builds.empty();CHECK(own==6);   // every pin of that table has its own bytes, the number lookup too
+    for(const auto& p:pins())if(p.rva==mod::game::ScreenFade::ObjectGetter||p.rva==FadeObjectLoad){CHECK(p.builds.size()==1&&p.builds[0].bytes.empty());}   // absent there by design
     // the bindings' jumps are 5 bytes later in that build, the bodies' loads of the player manager at +9 (the hints place them)
     using mod::fakexbox::Shift;namespace G=mod::game::ScreenFade;
     auto laid=[&](bool corrupt){
