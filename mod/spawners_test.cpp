@@ -12,6 +12,9 @@
 #include <stdexcept>
 #include <sstream>
 #include "../common/test_support.h"
+#include "xboxpins_test.h"
+#include "spawners_internal.h"
+#include <memory>
 using namespace mod::spawners;
 namespace {
 constexpr uint64_t Image=0x140000000ULL,Heap=0x20000000ULL;
@@ -1034,6 +1037,67 @@ int main(){
         World w;auto s=w.sampler();CHECK(!emptyPathPins(s).empty());
         w.write(Image+PathSampleCall,PathSampleCallBytes.data(),5);w.write(Image+PathSample,PathSampleBytes.data(),16);s=w.sampler();CHECK(emptyPathPins(s).empty());
         w.put<uint8_t>(Image+PathSample+3,0x8c);s=w.sampler();CHECK(emptyPathPins(s).find("0x32d5440")!=std::string::npos);}
+    {   // The natives' pins on the Xbox build: each table's own bytes pass there and its pinned bytes are refused; the pins of code the
+        // build has inlined or split sit apart and are refused there; the pinned build's own pins stay for the pinned build.
+        using namespace mod::spawners::detail;
+        for(const auto* t:{&catcherPins(),&catcherXboxPins(),&mulePins(),&warriorPins(),&warriorXboxPins(),&missionPins(),&factPins(),&farPins(),&holdPins(),&higgsTable(),&emptyPathTable()})
+            {CHECK(!t->empty());CHECK(mod::xboxpins::problems(*t).empty());}
+        CHECK(mod::xboxpins::withXbox(catcherPins())>=3&&mod::xboxpins::withXbox(missionPins())==5&&mod::xboxpins::withXbox(warriorPins())>=5);
+        for(const auto* t:{&catcherSteamPins(),&warriorSteamPins(),&factSteamPins(),&higgsSteamPins()})
+            for(const auto& p:*t){
+                CHECK(p.builds.size()==1&&p.builds[0].bytes.empty());
+                auto img=std::make_unique<mod::fakexbox::Image>();auto q=p;q.builds.clear();img->put(q);   // its pinned bytes where the Xbox place is
+                CHECK(!mod::codepins::compare(img->sampler,p).empty());}
+        auto img=std::make_unique<mod::fakexbox::Image>();
+        for(const auto* t:{&catcherPins(),&catcherXboxPins(),&mulePins(),&warriorPins(),&warriorXboxPins(),&missionPins(),&factPins(),&farPins(),&holdPins()})img->put(*t);
+        CHECK(catcherProblems(img->sampler).empty()&&mulesProblems(img->sampler).empty()&&warriorProblems(img->sampler).empty());
+        CHECK(missionProblems(img->sampler).empty()&&factProblems(img->sampler).empty()&&farProblems(img->sampler).empty()&&holdProblems(img->sampler).empty());
+        // The emitter path guard on the Xbox build: its sampler's own bytes and a call that reaches that sampler.
+        auto path=std::make_unique<mod::fakexbox::Image>();path->put(emptyPathTable());path->rip(PathSampleCall,1,5,PathSample);
+        CHECK(emptyPathPins(path->sampler).empty());
+        auto wrong=std::make_unique<mod::fakexbox::Image>();wrong->put(emptyPathTable());wrong->rip(PathSampleCall,1,5,PathSample+0x10);
+        CHECK(!emptyPathPins(wrong->sampler).empty());
+        // The pinned build's sampler bytes at the Xbox place are not that function: refused there.
+        {auto steam=emptyPathTable();for(auto& p:steam)p.builds.clear();
+         auto stand=std::make_unique<mod::fakexbox::Image>();stand->put(steam);stand->rip(PathSampleCall,1,5,PathSample);
+         CHECK(!emptyPathPins(stand->sampler).empty());}
+        // The mission lookup's first argument: the record table on the pinned build, the system itself on the Xbox build.
+        World w;
+        CHECK(missionRecords(w.sampler().base,0x1000)==0x1000+mod::game::DSMissionSystem::Records);
+        CHECK(missionRecords(img->sampler.base,0x1000)==0x1000);
+        // The fight end message: the vtable, the reason hash and the two parameters where the game's message has them.
+        const auto m=endMessage(0x1122334455667788ull,0x3dc0213f,7,9);
+        uint64_t v=0;uint32_t r=0,a1=0,b1=0;std::memcpy(&v,m.data(),8);std::memcpy(&r,m.data()+0x10,4);std::memcpy(&a1,m.data()+0x18,4);std::memcpy(&b1,m.data()+0x20,4);
+        CHECK(m.size()==0x28&&v==0x1122334455667788ull&&r==0x3dc0213f&&a1==7&&b1==9);
+        // The LOD finish done by hand: nothing without the flag byte, +0x24 = 2 only when the actor's virtual says so.
+        {alignas(8) uint8_t actor[0x30]{};int calls=0;
+         lodFinishXbox(actor,[&](uint8_t*){++calls;return true;});CHECK(calls==0&&actor[0x24]==0);
+         actor[0x20]=1;lodFinishXbox(actor,[&](uint8_t*){++calls;return false;});CHECK(calls==1&&actor[0x24]==0);
+         lodFinishXbox(actor,[&](uint8_t*){++calls;return true;});CHECK(calls==2&&actor[0x24]==2);}
+        // The fight with an id: the record's id at +0x20, the fight 0x20 before the record's first pointer; none, or an unset one, is none.
+        {std::vector<uint8_t> records(FightStride*3);auto put=[&](int i,uint32_t id,uint64_t first){std::memcpy(&records[FightStride*i+FightId],&id,4);std::memcpy(&records[FightStride*i],&first,8);};
+         put(0,5,0x9020);put(1,6,0);put(2,7,0xa020);
+         alignas(8) uint8_t manager[0x100]{};const int32_t n=3;const uint64_t array=uint64_t(records.data());
+         std::memcpy(manager+FightCount,&n,4);std::memcpy(manager+FightArray,&array,8);
+         CHECK(fightById(uint64_t(manager),5)==0x9000&&fightById(uint64_t(manager),7)==0xa000);
+         CHECK(fightById(uint64_t(manager),6)==0&&fightById(uint64_t(manager),8)==0);}
+        // The collection add the Xbox build has inline: the reference, the growth, the store, the count, and the stale index freed.
+        {alignas(8) uint8_t c[0x28]{};std::vector<uint64_t> refs,released,freed;std::vector<size_t> grown;size_t have=0;
+         auto add=[&](uint64_t o){return collectionAdd(c,o,[&](uint64_t x){refs.push_back(x);},[&](uint64_t x){released.push_back(x);},
+             [&](uint64_t old,size_t bytes){grown.push_back(bytes);auto* n=new uint64_t[bytes/8]();if(old){std::memcpy(n,reinterpret_cast<void*>(old),have*8);delete[] reinterpret_cast<uint64_t*>(old);}return uint64_t(n);},
+             [&](uint64_t x){freed.push_back(x);});};
+         auto count=[&]{int32_t x;std::memcpy(&x,c+0x18,4);return x;};auto cap=[&]{int32_t x;std::memcpy(&x,c+0x1c,4);return x;};
+         auto at=[&](int i){uint64_t d,x;std::memcpy(&d,c+0x20,8);std::memcpy(&x,reinterpret_cast<void*>(d+8*i),8);return x;};
+         CHECK(add(0x111)&&count()==1&&cap()==3&&at(0)==0x111&&refs==std::vector<uint64_t>{0x111}&&grown==std::vector<size_t>{24});have=1;
+         const uint64_t index=0x4242,stale=5;std::memcpy(c+0x10,&index,8);std::memcpy(c+8,&stale,8);
+         CHECK(add(0x222)&&count()==2&&at(1)==0x222&&at(0)==0x111&&grown.size()==1);have=2;
+         uint64_t i0,i1;std::memcpy(&i0,c+8,8);std::memcpy(&i1,c+0x10,8);CHECK(i0==0&&i1==0&&freed==std::vector<uint64_t>{0x4242});
+         CHECK(add(0x333)&&add(0x444)&&count()==4&&cap()==6&&grown.size()==2&&grown[1]==48&&at(3)==0x444&&at(0)==0x111&&refs.size()==4);
+         uint64_t d;std::memcpy(&d,c+0x20,8);delete[] reinterpret_cast<uint64_t*>(d);
+         // A growth that fails gives the reference back and adds nothing.
+         alignas(8) uint8_t e[0x28]{};std::vector<uint64_t> back;
+         CHECK(!collectionAdd(e,0x555,[](uint64_t){},[&](uint64_t x){back.push_back(x);},[](uint64_t,size_t){return uint64_t(0);},[](uint64_t){})&&back==std::vector<uint64_t>{0x555});}
+    }
     {   // A titan or whale trap's cleanup gives back the kept references of its own type only.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());CHECK(st.kept.size()==1);
