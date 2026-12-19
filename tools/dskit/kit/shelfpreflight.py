@@ -147,7 +147,7 @@ def source_checks(mod):
         post_carrier_type='CarrierMulePost=9' in worldpost.replace(' ', ''),
         post_slots='SlotPrivate=19' in worldpost.replace(' ', '') and 'SlotPublic=20' in worldpost.replace(' ', '') and 'SlotSupply=22' in worldpost.replace(' ', ''),
         baggage_fields='Handle=0x18' in layout.replace(' ', '') and 'CarrierSlot=0x90' in layout.replace(' ', ''),
-        modfeat_abi=bool(re.search(r'#define\s+MODFEAT_ABI\s+2u', abi)),
+        modfeat_abi=bool(re.search(r'#define\s+MODFEAT_ABI\s+3u', abi)),
         locker_pad=bool(locker) and all(PAD_LINE.fullmatch(m) for m in pad_lines(locker)),
         post_pad="key F 9000" in storyplay and "point 0.234 0.803 1500 LMB" in storyplay,
     )

@@ -3,6 +3,13 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.4.3 (not released)
+
+### Fixed
+
+- **A catcher fight lost too much of the catcher's health when it was handed to a nearer player:** the damage done
+  before the hand-over was taken off a second time. The catcher now keeps the health it had.
+
 ## v0.4.2 (2026-12-17, alpha)
 
 Story bosses shared between every game near them and on by default, the shared story starting together from the title
