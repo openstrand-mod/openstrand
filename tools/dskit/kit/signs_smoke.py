@@ -30,7 +30,7 @@ def u(a):
     r = rd(a, 4); return struct.unpack('<I', r)[0] if len(r) == 4 else 0
 def w(a):
     r = rd(a, 2); return struct.unpack('<H', r)[0] if len(r) == 2 else -1
-mods = (ctypes.c_void_p * 1)(); n = ctypes.c_ulong(); psapi.EnumProcessModules(ctypes.c_void_p(h), mods, 8, ctypes.byref(n)); B = mods[0]
+mods = (ctypes.c_void_p * 1)(); n = ctypes.c_ulong(); psapi.EnumProcessModules(ctypes.c_void_p(h), mods, 8, ctypes.byref(n)); B = imagemap.loaded(int(sys.argv[1]), mods[0])
 M = q(B + 0x7c12f10); out = []
 if M:
     count = u(M + 0x28); L = q(M + 0x30)
@@ -91,7 +91,7 @@ def kind_name(value):
     return next((n for v, n in names if v == value), None)
 try:
     for s in ('s0', 's1'): subprocess.run(['python3', str(TOOLS / 'savebase.py'), s, 'ep3-28h'], check=True, capture_output=True)
-    RUN.mkdir(parents=True, exist_ok=True); shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe'); (RUN / 'signs_read.py').write_text(READER)
+    RUN.mkdir(parents=True, exist_ok=True); shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe'); (RUN / 'signs_read.py').write_text('import sys; sys.path.insert(0, %r); import imagemap\n' % win(TOOLS) + READER)
     runtime.spawn(['./openstrand-server.exe', '--port', str(PORT), '--data', 'world.json', '--log', 'events.log', '--trace', 'calls.log', '--prefix', KEY, '--relay-port', str(RPORT), '--relay-key', KEY,
                       '--name', 'Signs', '--policy', 'friends'], cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'server.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
     check('server_listening', bool(until(lambda: 'listening' in (RUN / 'server.out').read_text(), 15, .4)))

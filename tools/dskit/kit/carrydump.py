@@ -1,6 +1,7 @@
 """Native Windows, read-only: the porter's carrier slots, stacks and records. Usage: carrydump.py PID BASE PORTER"""
 import ctypes,struct,sys
-k=ctypes.WinDLL('kernel32');pid=int(sys.argv[1]);B=int(sys.argv[2],16);P=int(sys.argv[3],16);h=k.OpenProcess(0x0410,False,pid)
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
+k=ctypes.WinDLL('kernel32');pid=int(sys.argv[1]);B=imagemap.loaded(pid, int(sys.argv[2], 16));P=int(sys.argv[3],16);h=k.OpenProcess(0x0410,False,pid)
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     return b.raw[:g.value] if k.ReadProcessMemory(h,ctypes.c_void_p(a),b,n,ctypes.byref(g)) else b''

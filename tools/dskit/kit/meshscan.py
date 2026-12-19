@@ -4,7 +4,8 @@ Prints address, position (+b0), model (+10), render object (+48), collision inst
 the two id arrays (+90, +a0), +13c, +158, bytes +15c..+167, +188, +1da. With --dump ADDR.. prints 0x1e0 bytes of each
 as qwords side by side (differences marked). Usage: meshscan.py PID BASE [--near X Y R] [--dump ADDR ADDR..]"""
 import ctypes, ctypes.wintypes as w, struct, sys
-k = ctypes.WinDLL('kernel32', use_last_error=True); pid = int(sys.argv[1]); base = int(sys.argv[2], 16)
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
+k = ctypes.WinDLL('kernel32', use_last_error=True); pid = int(sys.argv[1]); base = imagemap.loaded(pid, int(sys.argv[2], 16))
 h = k.OpenProcess(0x0410, False, pid)
 class MBI(ctypes.Structure):
     _fields_ = [('BaseAddress', ctypes.c_void_p), ('AllocationBase', ctypes.c_void_p), ('AllocationProtect', w.DWORD), ('PartitionId', w.WORD),

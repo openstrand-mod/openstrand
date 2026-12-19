@@ -2,8 +2,9 @@
 colour, sound, seconds, state mask, text when readable) and the entries now in its queue.
 Usage: infolog.py PID BASE [--raw N]   (--raw N dumps the first N items' text resources as qwords)"""
 import ctypes, struct, sys
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-k = ctypes.WinDLL('kernel32'); pid = int(sys.argv[1]); base = int(sys.argv[2], 16); h = k.OpenProcess(0x0410, False, pid)
+k = ctypes.WinDLL('kernel32'); pid = int(sys.argv[1]); base = imagemap.loaded(pid, int(sys.argv[2], 16)); h = k.OpenProcess(0x0410, False, pid)
 k.ReadProcessMemory.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
 def rd(a, n):
     b = ctypes.create_string_buffer(n); g = ctypes.c_size_t()

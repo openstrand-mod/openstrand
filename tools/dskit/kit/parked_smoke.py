@@ -43,7 +43,7 @@ def entity(slot, addr):
 # "Vehicles left by other players").
 ONLINE = r'''
 import ctypes,struct,sys,json
-k=ctypes.WinDLL('kernel32');k.OpenProcess.restype=ctypes.c_void_p;k.ReadProcessMemory.argtypes=[ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t)];h=k.OpenProcess(0x0410,False,int(sys.argv[1]));B=int(sys.argv[2],16)
+k=ctypes.WinDLL('kernel32');k.OpenProcess.restype=ctypes.c_void_p;k.ReadProcessMemory.argtypes=[ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t)];h=k.OpenProcess(0x0410,False,int(sys.argv[1]));sys.path.insert(0,sys.argv[3]);import imagemap;B=imagemap.loaded(int(sys.argv[1]),int(sys.argv[2],16))
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     if not a or not k.ReadProcessMemory(h,ctypes.c_void_p(a),b,n,ctypes.byref(g)) or g.value!=n:raise RuntimeError('vehicle memory unreadable')
@@ -65,7 +65,7 @@ for t in (2,3):
 print(json.dumps(out))
 '''
 def online(slot):
-    r = subprocess.run(PY + ['-c', ONLINE, str(run(slot)['pid']), base_of(slot)], capture_output=True, text=True, timeout=60)
+    r = subprocess.run(PY + ['-c', ONLINE, str(run(slot)['pid']), base_of(slot), win(TOOLS)], capture_output=True, text=True, timeout=60)
     try: return json.loads(r.stdout)
     except Exception as error: raise RuntimeError('online vehicle reader failed: ' + (r.stdout + r.stderr)[-300:]) from error
 def copy_of(slot, vid): return next((v for v in online(slot) if v['id'] == vid), None)

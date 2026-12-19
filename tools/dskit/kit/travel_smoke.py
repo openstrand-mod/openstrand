@@ -5,7 +5,8 @@ Authored game-free; first live run pending. Usage: travel_smoke.py TAG [--dry|--
 player keys, which a warm session's `/k/` server is not.
 
 Two group-play copies (s0 Host Sam travels, s1 Visiting Sam is the destination), ep3-28h, on an openstrand-server with
-`--policy-set identity=keys --policy-set travel=everyone`: the server answers travel only under identity keys (server-api.md;
+`--policy-set identity=keys --policy-set travel=everyone --policy-set travel_cases=1000` (Sam carries cases in that save; the
+rule's default is none): the server answers travel only under identity keys (server-api.md;
 world/travel.cpp: any other identity gives `on:false`, an empty list and 403 on POST), and travel starts at nobody in every
 preset. A name sign-in does not work there, so this smoke is the launcher as in playerkeys_smoke (group_live.start_keys_server):
 a key, ticket, relay token and notice token per player; the copies sign in at `/t/TICKET/auth/ds` and meet at the relay with
@@ -26,8 +27,7 @@ request (status 200) naming s1's keyed relay id, then a second answered 429; the
 refused: HTTP 429`, no second native move and s0 where it stood; both games alive.
 
 Documented assumptions (not confirmed in a running game):
- 1. HOME (1145,295,165) and the point 190 m east of it are open ground where `goto` leaves a porter standing; neither carries
-    cargo (travel_cases is 0: a carried case refuses travel and fails the run at `travel_granted_once`).
+ 1. HOME (1145,295,165) and the point 190 m east of it are open ground where `goto` leaves a porter standing.
  2. The server page's rows are `Next page`, `Close`, `Go to player` (serverinfo.cpp) and the travel dialogue's `Next player`,
     `Go`, `Close` (travel.cpp), read by ui_game.py as the dialogue's first three rows; a key reaches the dialogue about
     2 s after it opens.
@@ -106,7 +106,7 @@ def try_travel(slot):
 
 try:
     live.start_server = live.start_keys_server
-    live.setup(configure, server_args=['--policy-set', 'identity=keys', '--policy-set', 'travel=everyone'])
+    live.setup(configure, server_args=['--policy-set', 'identity=keys', '--policy-set', 'travel=everyone', '--policy-set', 'travel_cases=1000'])
     report['relay_ids'] = [live.passes[s]['relay_id'] for s in (0, 1)]
     live.require('server_page_ready', until(lambda: all('SERVERINFO on: P' in log(s) for s in (0, 1)), 60))
     def on_both():   # what each game's travel status said when last read is kept

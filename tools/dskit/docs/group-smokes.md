@@ -1344,7 +1344,7 @@ driving discovery, store/retrieve pass and both failures) plus `tests/test_garag
 
 Fifteen smokes cover live-test features that had none, all on `group_live.Live` (two copies, `ep3-28h`; `BACKLOG_SMOKES` in
 `feature_smoke.py`; each docstring lists its unconfirmed assumptions): `groupscan`, `groupfootpaths`, `groupvoidouts`,
-`grouptogether`, `travel` (server `identity=keys` and `travel=everyone`; tickets as player keys), `buildsocial`, `playermap`
+`grouptogether`, `travel` (server `identity=keys`, `travel=everyone` and `travel_cases=1000`; tickets as player keys), `buildsocial`, `playermap`
 (with stand-ins, `PLAYERMAP_CROWD`), `playerhud`, `playerstats`, `routepub`, `serverrules` and `dashboard` (owner key in a
 private folder), `bugmarks` (`diag_report.py --align`), `playerkeys` (`identity=keys`; it cannot make the game ask to sign
 in again) and `crowd` (many players: two copies plus stand-ins). Tests: `tests/test_bsmoke_{A..E}.py` run each smoke script

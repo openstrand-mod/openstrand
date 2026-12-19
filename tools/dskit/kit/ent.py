@@ -1,7 +1,8 @@
 """Native Windows, read-only: for each entity address print vtable rva, position (+c8 3xf64), mover (+b0), parent-ish qwords.
 Usage: ent.py PID BASE ADDR..."""
 import ctypes,struct,sys
-k=ctypes.WinDLL('kernel32');pid=int(sys.argv[1]);B=int(sys.argv[2],16);h=k.OpenProcess(0x0410,False,pid)
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imagemap   # a store copy: RVAs through its build map
+k=ctypes.WinDLL('kernel32');pid=int(sys.argv[1]);B=imagemap.loaded(pid, int(sys.argv[2], 16));h=k.OpenProcess(0x0410,False,pid)
 def rd(a,n):
     b=ctypes.create_string_buffer(n);g=ctypes.c_size_t()
     return b.raw[:g.value] if k.ReadProcessMemory(h,ctypes.c_void_p(a),b,n,ctypes.byref(g)) else b''

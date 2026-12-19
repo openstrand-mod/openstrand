@@ -55,7 +55,7 @@ def q(a):
     b=rd(a,8);return struct.unpack('<Q',b)[0] if len(b)==8 else 0
 def i32(a):
     b=rd(a,4);return struct.unpack('<i',b)[0] if len(b)==4 else -1
-mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
+mods=(ctypes.c_void_p*1024)();need=w.DWORD();ps.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=imagemap.loaded(int(sys.argv[1]), mods[0])
 S=q(base+0x7c0aff8);holder=q(S+0x58) if S else 0;M=q(holder) if holder else 0
 T=q(base+0x7c16740);step=(rd(T+0x38,1) or b'\xff')[0] if T else -1
 out={'S':hex(S),'M':hex(M),'found':i32(M+0x50) if M else -1,'queued':i32(M) if M else -1,'signed_in':step==7,'login_step':step,'m46c':(rd(M+0x46c,1) or b'\xff')[0] if M else -1}
@@ -82,7 +82,7 @@ out['item_records']=recs;out['world_records']=mine
 print(json.dumps(out))
 '''
 def memory(slot, item=0):
-    (RUN / 'lostread.py').write_text(READER)
+    (RUN / 'lostread.py').write_text('import sys; sys.path.insert(0, %r); import imagemap\n' % win(TOOLS) + READER)
     r = subprocess.run(PY + [win(RUN / 'lostread.py'), str(run(slot)['pid']), str(item)], capture_output=True, text=True, timeout=120)
     try: return json.loads(r.stdout)
     except Exception: return {'error': (r.stdout + r.stderr)[-300:]}
