@@ -39,6 +39,8 @@ static void xbox(){
     CHECK(checkSite(s,true).empty());                                   // e8 at 0x2dbee62 reaches 0x2f967d0: the sample
     CHECK(!checkSite(s,false).empty());                                 // the pinned build's call is not there
     image(false);CHECK(!checkSite(s,true).empty());                     // the pinned code where the Xbox code is expected
+    image(true);{uint8_t bad=0x6a;m.put(xb+(Site-5)+6,bad);CHECK(!checkSite(s,true).empty());}   // a call that goes elsewhere (the displacement is free in the pin, not in its target)
+    image(true);{uint8_t bad=0x49;m.put(xb+TarSample+1,bad);CHECK(!checkSite(s,true).empty());}   // another sample function
     {const mod::image::Base pb(B,nullptr);mod::discovery::Sampler ps{[&](uint64_t a,void* p,size_t n){return m.read(a,p,n);},pb};
      CHECK(!xboxBuild(ps));}
     // The hook: the sample, 0 inside a published circle (the tick divides it by a constant and tests > 0).

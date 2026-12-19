@@ -47,6 +47,33 @@ const std::vector<mod::codepins::Pin>& pins(){
         r.push_back({"weapon slot constructor",CtorFn,{},{{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x33,0xff,0x48,0x8d,0x41,0x20}}}});
         return r;}();
     return v;}
+const std::vector<mod::codepins::OnlyPin>& xboxDestroyPins(){
+    static const std::vector<mod::codepins::OnlyPin> v={
+        {"weapon slot record list destroy",mod::image::BuildOnly{"xbox",0x23289e0},{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x69,0x08}},
+        {"weapon slot asset paths destroy",mod::image::BuildOnly{"xbox",0x2a19e50},{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x59,0x28}},
+        {"weapon slot ammo destroy",mod::image::BuildOnly{"xbox",0x196b230},{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09}},
+        {"weapon slot cue list destroy",mod::image::BuildOnly{"xbox",0x2a2b220},{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0x69,0x08}},
+        {"memory release",mod::image::BuildOnly{"xbox",0x1a25e10},{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc9,0x48,0x85,0xc9,0x0f,0x84}}};
+    return v;}
+std::string xboxDestroyWhy(const discovery::Sampler& s){
+#ifdef MUTANT_WEAPONSLOTS_DESTROY_PINS
+    (void)s;return {};
+#else
+    for(const auto& p:xboxDestroyPins())if(auto why=mod::codepins::compare(s,p);!why.empty())return why;
+    return {};
+#endif
+}
+void destroySlotXbox(uint64_t slot,const XboxDestroy& d){
+    d.records(slot+0x510);
+    d.release(d.read(slot+0x470));
+    d.assets(slot+0x3b0);
+#ifndef MUTANT_WEAPONSLOTS_DESTROY_AMMO
+    d.ammo(slot+0x320);d.ammo(slot+0x308);
+#endif
+    d.cues(slot+0x2e8);
+    d.release(d.read(slot+8));
+}
+void destroyChunkXbox(uint64_t chunk,const XboxDestroy& d){for(uint32_t i=0;i<ChunkSlots;++i)destroySlotXbox(chunk+uint64_t(i)*Stride,d);}
 bool xboxBuild(const discovery::Sampler& s){
 #ifndef MUTANT_WEAPONSLOTS_XBOX_AS_PINNED
     return mod::codepins::buildName(s)=="xbox";
@@ -142,14 +169,22 @@ std::string text(const Stats& st){
 namespace {
 Pool pool;mod::ImageBase imageBase={};std::atomic<bool> on{false};std::atomic<uint32_t> taken{0};uint8_t* thunkCode=nullptr;
 codepatch::Group patches("weaponslots");
+// The Xbox build's five destroy calls, resolved at install() (0 when not that build's: the chunks are kept).
+bool xboxDestroyOn=false;uint64_t xboxFn[5]{};
+XboxDestroy xboxDestroyCalls(){XboxDestroy d;
+    d.read=[](uint64_t a){return *reinterpret_cast<uint64_t*>(a);};
+    auto call=[](int i){return [i](uint64_t rcx){reinterpret_cast<void(*)(uint64_t)>(xboxFn[i])(rcx);};};
+    d.records=call(0);d.assets=call(1);d.ammo=call(2);d.cues=call(3);d.release=call(4);return d;}
 Ops nativeOps(){Ops o;
     o.id=[](uint64_t sl){return *reinterpret_cast<volatile uint8_t*>(sl+IdByte);};
     o.newChunk=[]()->uint64_t{void* p=codepatch::dataPages(size_t(ChunkSlots)*Stride);if(!p)return 0;
         std::memset(p,0,size_t(ChunkSlots)*Stride);const auto ctor=reinterpret_cast<void(*)(uint64_t)>(imageBase+CtorFn);
         for(uint32_t i=0;i<ChunkSlots;++i)ctor(reinterpret_cast<uint64_t>(p)+uint64_t(i)*Stride);
         return reinterpret_cast<uint64_t>(p);};
-    o.freeChunk=[](uint64_t c){const auto dtor=reinterpret_cast<void(*)(uint64_t)>(imageBase+DtorFn);
-        for(uint32_t i=0;i<ChunkSlots;++i)dtor(c+uint64_t(i)*Stride);codepatch::releasePages(reinterpret_cast<void*>(c));};
+    o.freeChunk=[](uint64_t c){
+        if(xboxDestroyOn){destroyChunkXbox(c,xboxDestroyCalls());}
+        else{const auto dtor=reinterpret_cast<void(*)(uint64_t)>(imageBase+DtorFn);for(uint32_t i=0;i<ChunkSlots;++i)dtor(c+uint64_t(i)*Stride);}
+        codepatch::releasePages(reinterpret_cast<void*>(c));};
     return o;}
 // The pinned build's lock and unlock are functions of the image; the Xbox build's are the imports its allocator calls.
 uint64_t lockSlot=0,unlockSlot=0;
@@ -177,6 +212,10 @@ void install(discovery::Sampler& s){
     if(xboxBuild(s)){
         // Only the allocator: the build has no other scan to hand out a slot (the exhausted case ends in allocate()).
         if(!xboxImports(s,lockSlot,unlockSlot))throw std::runtime_error("the allocator's lock imports are unreadable");
+        // The slot destroy calls: when this build's functions are not the ones read (or not at their places), the chunks are kept.
+        xboxDestroyOn=false;
+        if(xboxDestroyWhy(s).empty()){const auto& at=xboxDestroyPins();   // records, assets, ammo, cues, release
+            for(size_t i=0;i<5;++i)xboxFn[i]=s.base.only(at[i].at);xboxDestroyOn=true;}
         if(!patches.apply({codepatch::code("allocator entry",B+Allocator,jump(Jump::Rax12,B+Allocator,reinterpret_cast<uint64_t>(&allocate)))},why))
             throw std::runtime_error(why);
         on.store(true);return;
@@ -201,8 +240,8 @@ Stats stats(const discovery::Sampler& s){Stats st;st.installed=on.load();uint64_
         st.inlineFree=freeInline(system,o);
         if(on.load()){lock(system);st.capacity=pool.capacity();st.inUse=pool.inUse(o);unlock(system);}}   // job threads grow the pool under that lock
     st.overflowTaken=taken.load();return st;}
-// The Xbox build's slot destructor is not known: its chunks are kept (every slot free, ready for the next use).
-size_t trim(const discovery::Sampler& s){uint64_t system=0;if(!on.load()||lockSlot||!s.readStrict(s.base+SystemSlot,&system,8)||!system||pool.chunks().empty())return 0;
+// The pinned build's slot destructor, or the Xbox build's own five calls (destroySlotXbox); with neither, the chunks are kept.
+size_t trim(const discovery::Sampler& s){uint64_t system=0;if(!on.load()||(lockSlot&&!xboxDestroyOn)||!s.readStrict(s.base+SystemSlot,&system,8)||!system||pool.chunks().empty())return 0;
     lock(system);const auto n=pool.trim(nativeOps());unlock(system);return n;}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the weapon slot overflow needs the game");}

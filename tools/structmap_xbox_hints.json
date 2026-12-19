@@ -640,6 +640,16 @@
    "pinned": "0x3054ac0",
    "build": "0x35720b0",
    "why": "HideOperationGuide(group, flag): with the flag 0 stores group==logic+0x30 into the byte at logic+0x122 unless set, otherwise the same into +0x124; the Xbox body has the logic object inlined (hub +0xa8) and is the one registered as HideOperationGuide."
+  },
+  {
+   "pinned": "0x3485040",
+   "build": "0x3a7c150",
+   "why": "the uploader's queue-for-upload slot (vtable slot 5, +0x28): both builds append the object to the list at uploader +0x58 under the critical section at +0xa0; the Xbox uploader class (vtable 0x45fd5e0, mapped from 0x3edecc8) holds it in the same slot"
+  },
+  {
+   "pinned": "0x3484f80",
+   "build": "0x3a81cf0",
+   "why": "the uploader's re-create queue slot (vtable slot 13, +0x68): both builds call the object's slot 0 and append to the list at uploader +0x78 (a frame register differs); same slot of the same class"
   }
  ],
  "sites": [
@@ -1602,6 +1612,18 @@
    "build": "0x3a9d582",
    "size": 9,
    "why": "The road manager reset sets the ask-again byte pair with the same store (word 0x100 at +0x3610 through rdi), followed by the same 0xffffffff store at +0x3618 and zeroes at +0x3620/+0x3628; the Xbox function also has the same writes to +0x35d0/+0x35d8 before it."
+  },
+  {
+   "pinned": "0x327b090",
+   "build": "0x3836b30",
+   "size": 25,
+   "why": "the skip menu function's skip call: Steam builds call the hub getter, mark the object at hub+0x2b0, then jump on; the Xbox DSUISkipMenuFunction::OnSkip is the same call, the load of hub+0x2b0 and a jump to the marking function"
+  },
+  {
+   "pinned": "0x2634f7f",
+   "build": "0x26d31c3",
+   "size": 5,
+   "why": "PlayerGame teleport's mode-2 call of the entity teleport: both load r8b=1, r9d=0, rdx=the transform, rcx=the player's entity (+0x70), call, then set player+0x16c to 1"
   }
  ]
 }

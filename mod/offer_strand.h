@@ -17,6 +17,7 @@
 // (body; not for climbing ropes, whose "ri" comes from a call), with the map cell the game computes (cell). The game
 // also sends "mt", "rmt", "tags" and "ci" when a record has them; the body made here leaves them out, and "lp" (likes)
 // is an input.
+#include "codepins.h"
 #include "discovery.h"
 #include "own_strand.h"
 #include <array>
@@ -76,6 +77,9 @@ struct Sites { uint64_t upload=QueueUpload,recreate=0x3484f80,queue=0x3485040,sl
 // Empty when the image is the pinned build's: the upload call's and the re-create's code, each unique in the image at
 // its address (the upload call's bytes hold the pointer it reads and the slot it calls). Otherwise why not. Reads only.
 std::string verifyCode(const discovery::Sampler&,const Sites& ={});
+// The table verifyCode checks. The Xbox app's build has its own bytes for the re-create queue (its function is a compile of the
+// same body: the frame register is rbp, rdi holds the object, the upload queue's call is the same); the upload call is the same.
+codepins::Table codePins(const Sites& ={});
 // The uploader as the game's own call finds it ([[image+slot]], the pointer equal to image+global), checked: its class
 // and both queue slots. 0 when any of that differs or cannot be read.
 uint64_t uploader(const discovery::Sampler&,const Sites& ={});

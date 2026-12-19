@@ -37,6 +37,21 @@ constexpr size_t XboxAllocatorLen=188,XboxLockDisp=37,XboxSetupRel=145,XboxUnloc
 const std::vector<int16_t>& xboxAllocatorBytes();
 // The allocator, the setup and the constructor as pins (pinned build bytes, the Xbox build's own).
 const std::vector<mod::codepins::Pin>& pins();
+// The Xbox build gives a slot back with five calls it holds inline in its system's destructor (0x2a0f410, one pass per slot; the
+// pinned build's 0x290dcf0 is the same sequence): the record list at slot +0x510 (count, pointer: each record's two strings freed,
+// then the array), the block at +0x470, the two asset paths at +0x3b0 (one call for both), the two ammo slots at +0x320 and +0x308,
+// the cue list at +0x2e8, the block at +0x8. These are the build's own functions (build RVAs, no pinned-build place).
+// In the order of XboxDestroy's calls.
+const std::vector<mod::codepins::OnlyPin>& xboxDestroyPins();
+// Whether all five are this build's (their first bytes).
+std::string xboxDestroyWhy(const discovery::Sampler&);
+struct XboxDestroy {
+    std::function<uint64_t(uint64_t)> read;                   // the qword at an address (the slot's two pointers)
+    std::function<void(uint64_t)> records,assets,ammo,cues,release;   // the five calls, rcx
+};
+// One slot's destruction in the game's own order; a whole chunk's.
+void destroySlotXbox(uint64_t slot,const XboxDestroy&);
+void destroyChunkXbox(uint64_t chunk,const XboxDestroy&);
 // The lock and unlock import slots the Xbox allocator calls (false: not the expected call bytes).
 bool xboxImports(const discovery::Sampler&,uint64_t& lock,uint64_t& unlock);
 constexpr std::array<uint8_t,5> InlineBytes{{0x48,0x85,0xdb,0x74,0x0b}};   // test rbx,rbx; je 0x294766a

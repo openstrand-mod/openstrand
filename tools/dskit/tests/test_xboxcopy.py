@@ -77,8 +77,38 @@ class XboxSlot(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(xboxcopy, 'data', lambda: pathlib.Path(t)):
             self.assertEqual(xboxcopy.account(), (None, None))
 
+    @staticmethod
+    def env():
+        env = {k: 'C:\\Users\\p\\' + k for k in xboxcopy.TICKET_KEYS}
+        env.update(COOP_MODULE_INSTANCE='C:\\data', COOP_REDIRECT_INSTANCE='C:\\data\\redirect-data', COOP_MODULE_POLICY='allowlist',
+                   COOP_NETWORK_POLICY='enforce', COOP_NETWORK_PEERS='127.0.0.1')
+        return env
+
+    def test_a_ticket_the_proxy_would_refuse_starts_nothing(self):
+        # Seen live: an empty COOP_NETWORK_PEERS made the proxy refuse the ticket, and the game ran on the account's real saves.
+        target = 'C:\\XboxGames\\DSDC\\Content\\ds.exe'
+        self.assertEqual(xboxcopy.ticket_why(xboxcopy.ticket_text(self.env(), target)), '')
+        for key, value in (('COOP_NETWORK_PEERS', ''), ('COOP_REAL_LOCAL', ''), ('COOP_REAL_ROAMING', 'C:\\data\\x'), ('COOP_REAL_DOCUMENTS', 'a\tb'),
+                           ('COOP_REDIRECT_INSTANCE', 'C:\\other\\redirect-data'), ('COOP_NETWORK_POLICY', 'log-only'), ('COOP_MODULE_POLICY', 'off')):
+            with self.assertRaises(SystemExit, msg=key): xboxcopy.ticket_text(dict(self.env(), **{key: value}), target)
+        good = xboxcopy.ticket_text(self.env(), target)
+        for bad in (good[:-1], good + 'OTHER=1\n', good + 'target=x\n', good.replace('expires=', 'expires=x'), good.split('\n', 1)[1], good + '\n'):
+            self.assertNotEqual(xboxcopy.ticket_why(bad), '')
+
+    def test_a_start_that_does_not_take_its_ticket_fails_and_leaves_no_ticket(self):
+        for said, pid in (('4242|taken', 4242), ('4242|stopped', None), ('none|not started', None), ('', None)):
+            with tempfile.TemporaryDirectory() as t:
+                ticket = pathlib.Path(t) / 'launcher-session.ini'; ticket.write_text(xboxcopy.ticket_text(self.env(), 'C:\\g\\ds.exe'))
+                run = lambda cmd, **kw: mock.Mock(stdout='C:\\t.ini\n' if cmd[0] == 'wslpath' else said + '\n')
+                with mock.patch.object(xboxcopy, 'settings', lambda: ('C:\\g', 'C:\\data')), mock.patch.object(xboxcopy, 'pids', lambda: []), \
+                        mock.patch.object(xboxcopy.subprocess, 'run', run):
+                    if pid: self.assertEqual(xboxcopy.start(ticket), pid)
+                    else:
+                        with self.assertRaises(SystemExit): xboxcopy.start(ticket)
+                self.assertFalse(ticket.exists())
+
     def test_ticket_holds_the_proxys_keys_the_target_and_two_minutes(self):
-        env = {k: 'v-' + k for k in xboxcopy.TICKET_KEYS}
+        env = self.env()
         env.update(COOP_VIRTUAL_PAD='1', COOP_BACKGROUND_FPS='2')   # kit switches the release proxy refuses in a ticket
         lines = xboxcopy.ticket_text(env, 'C:\\XboxGames\\DSDC\\Content\\ds.exe', now=1000).splitlines()
         keys = [l.split('=', 1)[0] for l in lines]

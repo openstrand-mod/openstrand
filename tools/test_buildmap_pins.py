@@ -82,6 +82,22 @@ class Pins(unittest.TestCase):
         m = next(buildmap._PIN.finditer('{"steam stats",0x30,{0x48,0x8b},{{"xbox",{}}}}'))
         self.assertEqual((m.group(1), buildmap.pin_builds(m)), ('steam stats', {'xbox': []}))
 
+    def test_build_names_survive_the_stripping(self):
+        from layout_audit import strip
+        text = ('// {"xbox",0x1111111}\nconstexpr image::BuildOnly Hook{"xbox",0x2222222},Slot={"xbox",0x3333333};\n'
+                'const codepins::OnlyPin a{"hook",Hook,{0x48,-1}},b{"call",image::BuildOnly{"xbox",0x4444444},{0xe8}};\n'
+                'static const std::vector<codepins::OnlyPin> v={{"row",{"xbox",0x5555555},{0x90,0x91}}};')
+        code = buildmap.keep_build_names(text, strip(text))
+        self.assertEqual(len(code), len(text))
+        self.assertNotIn('0x1111111', code)
+        places = []
+        self.assertEqual(buildmap.address_literals(code, 0x8000000, places), [])
+        self.assertEqual(sorted(v for _, v in places), [0x2222222, 0x3333333, 0x4444444, 0x5555555])
+        named = buildmap.only_constants(code)
+        self.assertEqual(named, {'Hook': ('xbox', 0x2222222), 'Slot': ('xbox', 0x3333333)})
+        self.assertEqual(buildmap.only_pins(text, named), [('hook', 'xbox', 0x2222222, [0x48, -1]),
+                         ('call', 'xbox', 0x4444444, [0xe8]), ('row', 'xbox', 0x5555555, [0x90, 0x91])])
+
     def test_build_only_places_are_not_literals(self):
         code = ('constexpr uint64_t Hook=0x2c00000; constexpr image::BuildOnly XblHook{"xbox",0x26a363f},Svc{ "xbox" , 0x3B7FF70 };\n'
                 'const codepins::OnlyPin p{"hook",image::BuildOnly{"epic",0x1234},{0xe8}}; auto a=0x2b00000+1;')

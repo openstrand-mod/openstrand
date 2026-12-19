@@ -162,12 +162,22 @@ const unsigned char UploadCode[44]={0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x05
 const unsigned char RecreateCode[40]={0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x02,0x48,0x8b,0xf1,0x48,0x8b,0xca,0x48,
     0x8b,0xfa,0xff,0x10,0x48,0x8d,0x4e,0x38,0x48,0x89,0x44,0x24,0x30,0x48,0x8d,0x54,0x24,0x30,0xe8,0x55};
 }
+codepins::Table codePins(const Sites& m){
+    // Xbox: 0x3a81cf0 in the Xbox app's build (slot 13 of its uploader class), the same body as the pinned re-create queue: it calls
+    // the object's vtable slot 0, then the list's append at +0x38 of the uploader (an rbp frame instead of rsi).
+    std::vector<codepins::BuildBytes> xbox={{"xbox",{0x40,0x55,0x57,0x48,0x83,0xec,0x38,0x48,0x8b,0x02,0x48,0x8b,0xe9,0x48,0x8b,0xca,0x48,0x8b,0xfa,0xff,0x10,
+        0x48,0x8d,0x4d,0x38,0x48,0x89,0x44,0x24,0x20,0x48,0x8d,0x54,0x24,0x20,0xe8,-1,-1,-1,-1}}};
+#ifdef MUTANT_OFFER_XBOX_BYTES
+    xbox.clear();
+#endif
+    return {{"upload call",m.upload,std::vector<int16_t>(UploadCode,UploadCode+sizeof UploadCode)},
+            {"re-create queue",m.recreate,std::vector<int16_t>(RecreateCode,RecreateCode+sizeof RecreateCode),xbox}};
+}
 std::string verifyCode(const discovery::Sampler& s,const Sites& m){
     // Each site's first bytes at its address (codepins.h), not a scan of the whole code section: the executable is
     // pinned by its SHA-256, so where the function starts is known. The table is built from the sites asked about, so
     // it is checked every call (the caller, offer_strand, calls this once).
-    const codepins::Table pins={{"upload call",m.upload,std::vector<int16_t>(UploadCode,UploadCode+sizeof UploadCode)},
-                                {"re-create queue",m.recreate,std::vector<int16_t>(RecreateCode,RecreateCode+sizeof RecreateCode)}};
+    const codepins::Table pins=codePins(m);
 #ifndef MUTANT_OFFER_SIGNATURE
     return codepins::check(s,pins);
 #else

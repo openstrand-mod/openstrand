@@ -263,7 +263,7 @@ handin-windows-test: | build
 	$(MINGW) $(WINFLAGS) -c debugmenu.cpp -o build/handin_debugmenu.win.o
 test: handin-gate-test handin-menu-test
 CUTGAME_SRC = cutscene_game_test.cpp cutscene_game.cpp cutstate.cpp discovery.cpp
-CUTGAME_MUTANTS = CUTGAME_TOGETHER_IN CUTGAME_ROOT_IGNORED CUTGAME_ROOT_ZERO CUTGAME_PERSONAL CUTGAME_DECIDING CUTGAME_BUSY CUTGAME_CONTINUE CUTGAME_SCREEN CUTGAME_DOMAIN CUTGAME_SEGMENT CUTGAME_SETTLE CUTGAME_STORY CUTGAME_POLICY CUTGAME_PAGE CUTGAME_VIEW CUTGAME_VTABLE CUTGAME_RESTORE CUTGAME_REENTRANT CUTGAME_ORIGINAL CUTGAME_ALLOWED CUTGAME_BITS CUTGAME_REQUEST CUTGAME_TRIGGER_ID CUTGAME_TRIGGER_GATE CUTGAME_TRIGGER_TRIES
+CUTGAME_MUTANTS = CUTGAME_TOGETHER_IN CUTGAME_ROOT_IGNORED CUTGAME_ROOT_ZERO CUTGAME_PERSONAL CUTGAME_DECIDING CUTGAME_BUSY CUTGAME_CONTINUE CUTGAME_SCREEN CUTGAME_DOMAIN CUTGAME_SEGMENT CUTGAME_SETTLE CUTGAME_STORY CUTGAME_POLICY CUTGAME_PAGE CUTGAME_VIEW CUTGAME_VTABLE CUTGAME_RESTORE CUTGAME_REENTRANT CUTGAME_ORIGINAL CUTGAME_ALLOWED CUTGAME_BITS CUTGAME_REQUEST CUTGAME_TRIGGER_ID CUTGAME_TRIGGER_GATE CUTGAME_TRIGGER_TRIES CUTGAME_SKIP_TARGETS
 build/cutscene-game-test: $(CUTGAME_SRC) cutscene_game.h cutstate.h | build
 	$(CXX) $(FLAGS) $(CUTGAME_SRC) -o $@
 .PHONY: cutscene-game-test
@@ -1307,7 +1307,9 @@ received-test: build/received-test
 
 # Offering the existing strand to a server (offer_strand.h, config offer_strand): which records and how, one at a time, the
 # game's code and uploader checked; and the game's body.
-build/offer-strand-test: offer_strand_test.cpp offer_strand.cpp offer_strand.h received.cpp received.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
+OFFERSTRAND_SRC = offer_strand_test.cpp offer_strand.cpp received.cpp own_strand.cpp structures.cpp discovery.cpp
+OFFERSTRAND_MUTANTS = OFFER_SIGNATURE OFFER_IDENTITY OFFER_XBOX_BYTES
+build/offer-strand-test: offer_strand_test.cpp offer_strand.cpp offer_strand.h codepins.h fakexbox.h received.cpp received.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) offer_strand_test.cpp offer_strand.cpp received.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
 
 build/carts-test: carts_test.cpp carts.cpp carts.h carry_place.cpp carry_place.h discovery.cpp | build
@@ -1576,7 +1578,7 @@ mstate-test: build/mstate-test
 test: mstate-test
 # Structures in a boss trap's tar (tar.structures sink|spare): which traps spare, the circles, the hook's answer, structstate.
 TARSTRUCTS_SRC = tarstructs_test.cpp tarstructs.cpp mstate.cpp spawnreg.cpp discovery.cpp
-TARSTRUCTS_MUTANTS = TARSTRUCTS_ANY_KIND TARSTRUCTS_DEFAULT_SINK TARSTRUCTS_OUTSIDE TARSTRUCTS_SINK_SPARED TARSTRUCTS_NO_LINGER TARSTRUCTS_TILT_ROW TARSTRUCTS_XBOX_SINK_SPARED TARSTRUCTS_XBOX_AS_PINNED
+TARSTRUCTS_MUTANTS = TARSTRUCTS_ANY_KIND TARSTRUCTS_DEFAULT_SINK TARSTRUCTS_OUTSIDE TARSTRUCTS_SINK_SPARED TARSTRUCTS_NO_LINGER TARSTRUCTS_TILT_ROW TARSTRUCTS_XBOX_SINK_SPARED TARSTRUCTS_XBOX_AS_PINNED TARSTRUCTS_XBOX_ANY_CALL
 build/tarstructs-test: $(TARSTRUCTS_SRC) tarstructs.h mstate.h spawnreg.h spawnkinds.h trapopts.h assets.h discovery.h codepins.h image.h | build
 	$(CXX) $(FLAGS) $(TARSTRUCTS_SRC) -o $@
 .PHONY: tarstructs-test
@@ -1844,6 +1846,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 	./build/body-test
 	./build/online-test
 	./build/offer-strand-test
+	python3 -B mutants.py --sources "$(OFFERSTRAND_SRC)" --prefix build/mutant-offerstrand- $(OFFERSTRAND_MUTANTS)
 	./build/crowd-test
 	$(MAKE) storyboss-test
 	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_POSE CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED CROWD_LOOKS_OFF CROWD_LOOKS_RESEND CROWD_LOOKS_NEEDS_GEAR CROWD_HELD_OFF CROWD_HELD_SEND CROWD_GEARLOOKS_OFF CROWD_GEARLOOKS_SEND CROWD_HELD_BEFORE_GEARLOOKS CROWD_CHARACTER_DROPPED CROWD_CHARACTER_MIXED && echo KILLED 25 crowd mutants
@@ -2901,7 +2904,7 @@ test: arenakinds-test
 
 # The weapon slot overflow pool (weaponslots.h): the pool, the byte checks, the thunk; one mutant per protection.
 WEAPONSLOTS_SRC = weaponslots_test.cpp weaponslots.cpp discovery.cpp
-WEAPONSLOTS_MUTANTS = WEAPONSLOTS_BYTES WEAPONSLOTS_THUNK WEAPONSLOTS_FREEID WEAPONSLOTS_INLINE WEAPONSLOTS_RELEASE WEAPONSLOTS_XBOX_AS_PINNED
+WEAPONSLOTS_MUTANTS = WEAPONSLOTS_BYTES WEAPONSLOTS_THUNK WEAPONSLOTS_FREEID WEAPONSLOTS_INLINE WEAPONSLOTS_RELEASE WEAPONSLOTS_XBOX_AS_PINNED WEAPONSLOTS_DESTROY_PINS WEAPONSLOTS_DESTROY_AMMO
 build/weaponslots-test: $(WEAPONSLOTS_SRC) weaponslots.h discovery.h fakexbox.h | build
 	$(CXX) $(FLAGS) $(WEAPONSLOTS_SRC) -o $@
 weaponslots-test: build/weaponslots-test

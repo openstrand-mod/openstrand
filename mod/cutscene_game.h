@@ -79,6 +79,11 @@ private:
 // The native bridge owns two instance vtables, never executable patches. All methods except shutdown are game-thread
 // only. The callback returns allow-local-skip after refreshing the planner; false converts this request to a vote.
 namespace native {
+// The game's skip call (the pause menu's skip function: the UI hub's skip object gets its +0x20 bit 2 set, then the hub's
+// pending fields are cleared): "" when this build's function is the one the mod calls, else why not. On the Xbox app's
+// build it is DSUISkipMenuFunction::OnSkip, a call to the hub getter and a jump to a function of its own that marks the object it is
+// given and then clears the fields.
+std::string skipWhy(const discovery::Sampler&);
 using Request=std::function<bool()>;
 bool sync(const discovery::Sampler&,const State&,bool needed,Request,const std::function<void()>& vote);
 bool healthy();
