@@ -10,7 +10,9 @@
 // the same way, without a marker) and then sorts. Nothing is made: no marker, entity, mission or save record. The HUD
 // drops records beyond its marker distance and shows at most 256 at once. The call runs in the HUD's own job, not on
 // the game thread: it reads a published picture and does not lock.
+#include "codepins.h"
 #include "discovery.h"
+#include "image.h"
 #include "../common/hash.h"
 #include "mapicons.h"
 #include <array>
@@ -135,6 +137,17 @@ inline bool hookNeeded(bool distant,bool pings,bool watch,bool help,bool jobsMar
     return distant||pings||watch||help||jobsMarked||aim;}
 bool camera(Camera&);   // the latest the hook read since it was last wanted; false: none
 struct Stats {uint64_t frames=0,added=0,kept=0,restyled=0;};   // kept: records the HUD's list took (the adder drops one beyond its kind's distance)
+// The game's code the hook rests on, checked by bytes (this build's own where it compiled differently: the Xbox app's, docs/design/xbox.md),
+// the sort call's target and the free padding for the stub (placed elsewhere in the Xbox build's image); "" or why not.
+constexpr image::BuildOnly XboxStub={"xbox",0x35eff64};
+const codepins::Table& codePins();
+std::string checkCode(const discovery::Sampler&);
+// The camera getter, optional: a function on the pinned build; inlined into the projector on the Xbox build, where the same
+// reads are the mod's own (cameraOnXbox) and the inlined code is checked in place. "" or why not.
+const std::vector<codepins::OnlyPin>& xboxCameraPins();
+std::string checkCamera(const discovery::Sampler&);
+bool cameraOnXbox(void* menu,void* out);   // false: a null link; out gets the camera as the getter fills it (0x3c bytes)
+uint64_t stubAddress(const discovery::Sampler&);
 // Windows: the HUD's sort call through the mod (every byte checked first, nothing changed on a mismatch). Throws when
 // it cannot. board lives as long as the process. Game thread.
 void install(discovery::Sampler&,const Board&);

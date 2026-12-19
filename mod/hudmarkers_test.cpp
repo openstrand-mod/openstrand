@@ -1,11 +1,76 @@
 // Far players as HUD markers (hudmarkers.h), without a game: which of the map's icons become marks (not drawn here,
 // this area, nearest first, at most the limit), their ids, and the board.
 #include "hudmarkers.h"
+#include "fakexbox.h"
+#include "xboxpins_test.h"
 #include <cstdio>
+#include <cstring>
 #include <map>
+#include <memory>
 #include "../common/test_support.h"
 using namespace mod::hudmarkers;
+namespace {
+// Two builds of the hook's code: the pins, the sort call reaching the sort, the free padding for the stub, the inlined camera getter.
+constexpr uint64_t CallSite=0x3096571,Sort=0x30934b0;
+struct Pinned:testsup::Memory {
+    mod::discovery::Sampler sampler() const {return mod::discovery::Sampler(reader(),0x140000000ULL);}
+    void lay(){
+        for(const auto& p:codePins())for(size_t i=0;i<p.bytes.size();++i)put<uint8_t>(0x140000000ULL+p.rva+i,p.bytes[i]<0?uint8_t(0x5a):uint8_t(p.bytes[i]));
+        const int32_t rel=int32_t(int64_t(Sort)-int64_t(CallSite+5));put<int32_t>(0x140000000ULL+CallSite+1,rel);
+        for(unsigned i=0;i<12;++i)put<uint8_t>(0x140000000ULL+0x309694c+i,0xcc);
+    }
+};
+void code(){
+    {   // the pinned build
+        Pinned w;w.lay();auto s=w.sampler();
+        CHECK(checkCode(s).empty()&&stubAddress(s)==s.base+0x309694c);
+        w.put<uint8_t>(0x140000000ULL+0x309694c+3,0x90);CHECK(checkCode(s)=="HUD padding in use");
+        w.put<uint8_t>(0x140000000ULL+0x309694c+3,0xcc);
+        w.put<int32_t>(0x140000000ULL+CallSite+1,0x1234);CHECK(!checkCode(s).empty());   // not the sort's call
+    }
+    {   // the Xbox app's build: its own bytes, the call reaching the sort's place, the padding after its sort
+        mod::codepins::Table t=codePins();
+        CHECK(mod::xboxpins::problems(t).empty()&&mod::xboxpins::withXbox(t)==4);
+        auto img=std::make_unique<mod::fakexbox::Image>();img->put(t);img->rip(CallSite,1,5,Sort);
+        CHECK(checkCode(img->sampler).empty());
+        CHECK(stubAddress(img->sampler)==img->sampler.base.only(XboxStub)&&stubAddress(img->sampler)==img->sampler.base.address()+0x35eff64);
+        img->mem[0x35eff64+5]=0x90;CHECK(checkCode(img->sampler)=="HUD padding in use");img->mem[0x35eff64+5]=0xcc;
+        img->rip(CallSite,1,5,Sort+0x20);CHECK(!checkCode(img->sampler).empty());   // a call that is not the sort's
+        img->rip(CallSite,1,5,Sort);CHECK(checkCode(img->sampler).empty());
+        auto bad=t.front();bad.builds.clear();img->put(bad);CHECK(!checkCode(img->sampler).empty());   // the pinned bytes are not its bytes
+    }
+}
+void camera(){
+    // The pinned build's getter is a function; the Xbox build's is inlined in its projector (BuildOnly places).
+    {Pinned w;auto s=w.sampler();CHECK(!checkCamera(s).empty());}   // nothing readable
+    auto img=std::make_unique<mod::fakexbox::Image>();
+    CHECK(!checkCamera(img->sampler).empty());
+    for(const auto& p:xboxCameraPins())for(size_t i=0;i<p.bytes.size();++i)img->mem[p.at.rva+i]=p.bytes[i]<0?0xcc:uint8_t(p.bytes[i]);
+    CHECK(checkCamera(img->sampler).empty());
+    img->mem[0x3862beb+2]=0x90;CHECK(!checkCamera(img->sampler).empty());
+}
+// The getter's reads on host memory: menu+8, +0xd0, +0x20, the camera's vtable slot 0x98 fills it.
+alignas(16) uint8_t filled[0x60];
+const uint8_t* fakeFill(void* cam,void* scratch,void* zero){(void)cam;(void)scratch;(void)zero;return filled;}
+void cameraRead(){
+    for(unsigned i=0;i<0x60;++i)filled[i]=uint8_t(i+1);
+    void* vtable[0x20]{};vtable[0x98/8]=reinterpret_cast<void*>(&fakeFill);
+    void* camera[1]{vtable};
+    alignas(16) uint8_t menu[0x20]{},linkA[0xe0]{},linkB[0x30]{};
+    auto set=[](uint8_t* at,uint64_t off,const void* p){std::memcpy(at+off,&p,8);};
+    set(menu,8,linkA);set(linkA,0xd0,linkB);set(linkB,0x20,camera);
+    uint8_t out[0x60]{};
+    CHECK(cameraOnXbox(menu,out));
+    CHECK(std::memcmp(out,filled,0x3c)==0&&out[0x3c]==0);   // the place and the rotation, not more
+    set(menu,8,nullptr);CHECK(!cameraOnXbox(menu,out));
+    set(menu,8,linkA);set(linkA,0xd0,nullptr);CHECK(!cameraOnXbox(menu,out));
+    set(linkA,0xd0,linkB);set(linkB,0x20,nullptr);CHECK(!cameraOnXbox(menu,out));
+    set(linkB,0x20,camera);vtable[0x98/8]=nullptr;CHECK(!cameraOnXbox(menu,out));
+    CHECK(!cameraOnXbox(nullptr,out)&&!cameraOnXbox(menu,nullptr));
+}
+}
 int main(){
+    code();camera();cameraRead();
     mod::mapicons::Answer a;a.read=a.on=true;
     for(int i=0;i<5;++i){mod::mapicons::Player p;p.id=std::to_string(5001+i);p.x=100.0*i;p.y=0;p.z=0;p.area=i==4?7:3;a.players.push_back(p);}
     std::swap(a.players[0],a.players[3]);   // listed out of order: 5004 first

@@ -151,9 +151,85 @@ bool setIconSource(uint8_t k){
     source.store(k,std::memory_order_relaxed);if(k!=NoIcon)styled.store(true,std::memory_order_relaxed);return true;
 }
 uint8_t iconSource(){return source.load(std::memory_order_relaxed);}
+namespace {
+// The game's code the markers use (build 13300582 RVAs): the call of the HUD's sort in the world-marker producer, the sort, the
+// record adder, the slot assignment, the layer's texture getter, and twelve bytes of padding after the producer for the stub.
+constexpr uint64_t CallSite=0x3096571,Sort=0x30934b0,Add=0x308ea00,Stub=0x309694c,Assign=0x3091090,Shown=0x1dde990,CameraGetterRva=0x3703ab0;
+constexpr size_t CameraBytes=0x3c;   // what the readers of the camera use: the place (3 x f64) and the rotation (9 x f32) at +0x18
+}
+const codepins::Table& codePins(){
+    // The Xbox app's build (docs/design/xbox.md) compiled each of them to other bytes (read in both builds): the call's argument
+    // is in r13 there (rcx = the list, as the producer's own first argument), the adder keeps rbp/rsi/rdi and has a 0x70 frame, the
+    // slot assignment keeps r13 for r14/r15 and a 0x70 frame, and the texture getter does not spill rbx or keep rdi.
+    static const codepins::Table pins={
+        {"HUD marker sort call",CallSite-3,{0x48,0x8b,0xce,0xe8,0x3a,0xcf,0xff,0xff},{{"xbox",{0x49,0x8b,0xcd,0xe8,-1,-1,-1,-1}}}},
+        {"HUD marker adder",Add,{0x4c,0x89,0x44,0x24,0x18,0x53,0x55,0x56,0x41,0x55,0x41,0x57,0x48,0x83,0xec,0x40},
+            {{"xbox",{0x4c,0x89,0x44,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x70,0xc5,0xf8,0x10,0x41,0x40}}}},
+        {"HUD marker sort",Sort,{0x48,0x89,0x7c,0x24,0x18,0x55,0x48,0x8b,0xec,0x48,0x83,0xec,0x50,0x48,0x8b,0x05}},
+        // The slot assignment (its first test reads the slot's kind at +0xac against 0xaf) and the layer's texture getter.
+        {"HUD slot assignment",Assign,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x58,0x80,0xba,0xac,0x00,0x00,0x00,0xaf},
+            {{"xbox",{0x40,0x53,0x55,0x56,0x57,0x41,0x55,0x48,0x83,0xec,0x70,0x80,0xba,0xac,0x00,0x00,0x00,0xaf,0x41,0x0f,0xb6,0xf8}}}},
+        {"HUD texture getter",Shown,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x33,0xc9,0x89},
+            {{"xbox",{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x48,0x8b,0x18,0x48,0x85,0xdb,0x74,0x2f}}}}};
+    return pins;}
+// The projector's camera getter (menu+8, then +0xd0, then +0x20, each tested for null; then the camera's virtual +0x98 fills the
+// camera). Optional: without it the HUD works and an aimed ping falls back to the porter's place.
+const codepins::Table& cameraPins(){
+    static const codepins::Table pins={
+        {"HUD camera getter",CameraGetterRva,{0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f},
+            {{"xbox",{}}}}};   // no function there: its projector (0x3862af0) has the getter inlined (cameraOnXbox below)
+    return pins;}
+// The Xbox build's inlined getter, in its projector: menu (rdx) +8, +0xd0, +0x20, each tested; then `call [rax+0x98]`.
+const std::vector<codepins::OnlyPin>& xboxCameraPins(){
+    static const std::vector<codepins::OnlyPin> pins={
+        {"HUD camera chain start (menu+8)",image::BuildOnly{"xbox",0x3862b78},{0x48,0x8b,0x4a,0x08}},
+        {"HUD camera chain (+0xd0, +0x20, the camera's vtable)",image::BuildOnly{"xbox",0x3862ba5},
+            {0x48,0x85,0xc9,0x0f,0x84,-1,-1,-1,-1,0x48,0x8b,0x89,0xd0,0x00,0x00,0x00,0x48,0x85,0xc9,0x0f,0x84,-1,-1,-1,-1,0x48,0x8b,0x49,0x20,0x48,0x85,0xc9,0x0f,0x84,-1,-1,-1,-1,0x48,0x8b,0x01}},
+        {"HUD camera fill call (vtable +0x98)",image::BuildOnly{"xbox",0x3862beb},{0xff,0x90,0x98,0x00,0x00,0x00}}};
+    return pins;}
+bool xboxBuild(const discovery::Sampler& s){return codepins::buildName(s)=="xbox";}
+// The twelve padding bytes the jump stub goes in: after the producer on the pinned build, after the sort on the Xbox build.
+uint64_t stubAddress(const discovery::Sampler& s){
+#ifndef MUTANT_HUDMARKERS_STUB_PINNED
+    return xboxBuild(s)?s.base.only(XboxStub):s.base+Stub;
+#else
+    return s.base+Stub;
+#endif
+}
+std::string checkCode(const discovery::Sampler& s){
+    for(const auto& p:codePins())if(auto why=codepins::differs(s,p);!why.empty())return why;
+#ifndef MUTANT_HUDMARKERS_NO_REACH
+    if(auto why=codepins::reaches(s,"HUD marker sort call",CallSite,1,5,Sort);!why.empty())return why;   // the call is the sort's
+#endif
+    uint8_t pad[12]{};
+    if(!s.read(stubAddress(s),pad,12))return "HUD padding unreadable";
+    for(auto x:pad)if(x!=0xcc)return "HUD padding in use";
+    return {};}
+std::string checkCamera(const discovery::Sampler& s){
+    if(xboxBuild(s)){
+        for(const auto& p:xboxCameraPins())if(auto why=codepins::compare(s,p);!why.empty())return why;
+        return {};}
+    for(const auto& p:cameraPins())if(auto why=codepins::differs(s,p);!why.empty())return why;
+    return {};}
+bool cameraOnXbox(void* menu,void* out){
+    auto at=[](const void* p,uint64_t off){void* v=nullptr;std::memcpy(&v,static_cast<const uint8_t*>(p)+off,sizeof v);return v;};
+    if(!menu||!out)return false;
+    void* a=at(menu,8);if(!a)return false;
+#ifndef MUTANT_HUDMARKERS_CAMERA_CHAIN
+    void* b=at(a,0xd0);if(!b)return false;
+#else
+    void* b=at(a,0xd8);if(!b)return false;
+#endif
+    void* cam=at(b,0x20);if(!cam)return false;
+    void* vt=at(cam,0);if(!vt)return false;
+    using Fill=const uint8_t*(*)(void*,void*,void*);
+    alignas(16) uint8_t scratch[0x60]{},zero[16]{};
+    const Fill fill=reinterpret_cast<Fill>(at(vt,0x98));if(!fill)return false;
+    const uint8_t* got=fill(cam,scratch,zero);if(!got)return false;
+    std::memcpy(out,got,CameraBytes);return true;}
 #ifdef _WIN32
 namespace {
-constexpr uint64_t CallSite=0x3096571,Sort=0x30934b0,Add=0x308ea00,Stub=0x309694c,Assign=0x3091090,Shown=0x1dde990,LogicVtable=0x3e53b50;
+constexpr uint64_t LogicVtable=0x3e53b50;
 // The marker HUD logic L: the list at +0x1a3c0, the icon resource at +0x1a358, 256 slots of 0x130 from +0x80. A slot:
 // layer count +0x10 and array +0x18, kind +0xac, id +0xb0, record index +0xbc, state +0xca. A layer's texture binding +0x158.
 constexpr uint64_t ListInLogic=0x1a3c0,IconsInLogic=0x1a358,FirstSlot=0x80,SlotSize=0x130,SlotLayers=0x10,SlotLayerArray=0x18,
@@ -246,28 +322,15 @@ void hook(void* list){
 codepatch::Group patches("hudmarkers");
 }
 void install(discovery::Sampler& s,const Board& b){
-    static const uint8_t site[8]={0x48,0x8b,0xce,0xe8,0x3a,0xcf,0xff,0xff};
-    static const uint8_t addHead[16]={0x4c,0x89,0x44,0x24,0x18,0x53,0x55,0x56,0x41,0x55,0x41,0x57,0x48,0x83,0xec,0x40};
-    static const uint8_t sortHead[16]={0x48,0x89,0x7c,0x24,0x18,0x55,0x48,0x8b,0xec,0x48,0x83,0xec,0x50,0x48,0x8b,0x05};
-    // The slot assignment (its first test reads the slot's kind at +0xac against 0xaf) and the layer's texture getter.
-    static const uint8_t assignHead[20]={0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x58,0x80,0xba,0xac,0x00,0x00,0x00,0xaf};
-    static const uint8_t shownHead[16]={0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x33,0xc9,0x89};
-    // The projector's camera getter: menu+8, then +0xd0, then +0x20 (the camera), each tested for null.
-    static const uint8_t cameraHead[20]={0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f};
-    uint8_t pad[12]{};
-    if(!mod::codepins::differs(s,"HUD marker sort call",CallSite-3,site,8).empty())throw std::runtime_error("HUD marker sort call differs");
-    if(!mod::codepins::differs(s,"HUD marker adder",Add,addHead,16).empty())throw std::runtime_error("HUD marker adder differs");
-    if(!mod::codepins::differs(s,"HUD marker sort",Sort,sortHead,16).empty())throw std::runtime_error("HUD marker sort differs");
-    if(!mod::codepins::differs(s,"HUD slot assignment",Assign,assignHead,20).empty())throw std::runtime_error("HUD slot assignment differs");
-    if(!mod::codepins::differs(s,"HUD texture getter",Shown,shownHead,16).empty())throw std::runtime_error("HUD texture getter differs");
+    if(auto why=checkCode(s);!why.empty())throw std::runtime_error("HUD marker code: "+why);
     // The camera getter is optional: without it the HUD works and an aimed ping falls back to the porter's place.
-    if(mod::codepins::differs(s,"HUD camera getter",CameraGetter,cameraHead,20).empty())cameraOf=reinterpret_cast<CameraFn>(s.base+CameraGetter);
-    if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("HUD padding unreadable");for(auto x:pad)if(x!=0xcc)throw std::runtime_error("HUD padding in use");
+    if(checkCamera(s).empty())cameraOf=xboxBuild(s)?reinterpret_cast<CameraFn>(&cameraOnXbox):reinterpret_cast<CameraFn>(s.base+CameraGetter);
     imageBase=s.base;sort=reinterpret_cast<SortFn>(s.base+Sort);add=reinterpret_cast<AddFn>(s.base+Add);
     assign=reinterpret_cast<AssignFn>(s.base+Assign);shown=reinterpret_cast<ShownFn>(s.base+Shown);board.store(&b,std::memory_order_release);
-    const auto rel=codepatch::rel32(s.base+CallSite+5,s.base+Stub);if(!rel)throw std::runtime_error("HUD code cannot be written");
+    const uint64_t stub=stubAddress(s);
+    const auto rel=codepatch::rel32(s.base+CallSite+5,stub);if(!rel)throw std::runtime_error("HUD code cannot be written");
     std::string why;   // the call's four displacement bytes: one store inside one cache line
-    if(!patches.apply({codepatch::code("HUD stub",s.base+Stub,codepatch::jump(codepatch::Jump::Rax12,s.base+Stub,reinterpret_cast<uint64_t>(hook))),
+    if(!patches.apply({codepatch::code("HUD stub",stub,codepatch::jump(codepatch::Jump::Rax12,stub,reinterpret_cast<uint64_t>(hook))),
         codepatch::code("HUD call",s.base+CallSite+1,codepatch::bytesOf(*rel))},why))throw std::runtime_error(why);
 }
 void attach(const Board& b){pings.store(&b,std::memory_order_release);}

@@ -1210,7 +1210,7 @@ GROUPPINGS_SRC = grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nam
 HUDMARKERS_SRC = hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp
 build/grouppings-test: grouppings_test.cpp grouppings.cpp grouppings.h hudmarkers.cpp hudmarkers.h likes.cpp likes.h nametag.cpp nametag.h mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) -pthread grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp -o $@
-build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
+build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h xboxpins_test.h fakexbox.h codepins.h image.h buildmap_xbox.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
 	$(CXX) $(FLAGS) -pthread hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
 MAPICONS_SRC = mapicons_test.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp
 MAPICONS_MUTANTS = MAPICONS_MANY MAPICONS_NAME MAPICONS_NO_REACH MAPICONS_OFF MAPICONS_PLACE MAPICONS_SELF MAPICONS_SPLIT MAPICONS_STUCK MAPICONS_WAIT
@@ -1817,7 +1817,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 game-thread-test-5: build/hudmarkers-test build/carryplayer-test build/groupevents-test build/freebuild-test
 	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMIES_RIDES && echo KILLED 3 MULE move mutants
 	./build/hudmarkers-test
-	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK HUDMARKERS_AIM_HOOK && echo KILLED 2 HUD markers mutants
+	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK HUDMARKERS_AIM_HOOK HUDMARKERS_STUB_PINNED HUDMARKERS_NO_REACH HUDMARKERS_CAMERA_CHAIN && echo KILLED 5 HUD markers mutants
 	./build/carryplayer-test
 	python3 -B mutants.py --sources "$(CARRYPLAYER_SRC)" --prefix build/mutant-carryplayer- $(CARRYPLAYER_MUTANTS) && echo KILLED 17 carry mutants
 	./build/groupevents-test

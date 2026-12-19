@@ -1,3 +1,20 @@
-{"pairs":[
- {"pinned":"0x364f400","build":"0x3275010","why":"the HUD element factory: both call the resource's virtual +0x70 and +0x28, set the element's owner at +0x28 of the new object, test the HUDText RTTI and append the element to the canvas text list at +0x1f20/+0x1f28 (the Steam jump thunk 0x36fb8b0 is the same function's pair)"}
-],"sites":[]}
+{
+ "pairs": [
+  {
+   "pinned": "0x364f400",
+   "build": "0x3275010",
+   "why": "the HUD element factory: both call the resource's virtual +0x70 and +0x28, set the element's owner at +0x28 of the new object, test the HUDText RTTI and append the element to the canvas text list at +0x1f20/+0x1f28 (the Steam jump thunk 0x36fb8b0 is the same function's pair)"
+  },
+  {
+   "pinned": "0x308ea00",
+   "build": "0x35f0d10",
+   "why": "the HUD world-marker record adder: same six arguments (list, kind byte, position, marker, id, flag), the same 0x40-byte record at list+0x10 and the same switch over the kinds 8..0x32, 0x47..0x4c, 0x59..0x67, 0x97, 0xa3, 0xa4; the distance test through the same helper pair"
+  },
+  {
+   "pinned": "0x3091090",
+   "build": "0x35fe270",
+   "why": "the HUD marker slot assignment: first test reads the slot's kind at +0xac against 0xaf, then the same slot fields (+0x10 layer count, +0x18 layer array, +0xb0 id, +0xbc index) and the icon resource at logic+0x1a358"
+  }
+ ],
+ "sites": []
+}
