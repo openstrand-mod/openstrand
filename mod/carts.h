@@ -27,6 +27,9 @@
 #include <set>
 #include <vector>
 namespace mod::carts {
+// The cart's message send (entity, message, 0): its pinned head, per build.
+constexpr uint64_t SendRva=0x235c990;
+bool sendOk(const discovery::Sampler& s);
 constexpr uint64_t CarrierId=0x38, CarrierFlags=0x88, CarrierEntity=0x20;
 constexpr uint32_t CarrierCart=2, CartUnit=9, Attached=1;
 constexpr unsigned MaxCarriers=4096;
