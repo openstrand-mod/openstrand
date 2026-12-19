@@ -70,6 +70,14 @@ def xbox_pids():
     want = (XBOX_WIN + '\\ds.exe').lower()
     return [int(l.split('|')[0]) for l in out.splitlines() if '|' in l and
             (l.split('|', 1)[1].strip().lower() == want or ('\\windowsapps\\' + FAMILY.split('_')[0].lower()) in l.lower())]
+def start_xbox():
+    """The package started with the ticket in place; a game that does not take it is stopped at once (xboxcopy.start)."""
+    sys.path.insert(0, str(TOOLS)); import xboxcopy
+    os.environ.setdefault('DS_XBOX_GAME', XBOX_WIN); os.environ.setdefault('DS_XBOX_DATA', DATA_WIN)
+    try: pid = xboxcopy.start(TICKET)
+    except SystemExit: check('ticket_taken', False); raise
+    check('xbox_started', True); check('ticket_taken', True)
+    return pid
 def xbox_log():
     logs = sorted(glob.glob(str(DATA / 'redirect-data/mod/mod-*.log')), key=os.path.getmtime)
     return Path(logs[-1]).read_text(errors='replace') if logs else ''
@@ -145,11 +153,7 @@ try:
     check('launcher_wrote_ticket', TICKET.exists())
     if not ok: raise SystemExit
     cX.update(auto_continue=True); tmp = modX.with_suffix('.tmp'); tmp.write_text(json.dumps(cX)); tmp.replace(modX)
-    t_start = ps('Get-Date -Format o').strip(); subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
-    xbox_pid = until(lambda: (xbox_pids() or [None])[0], 120)
-    check('xbox_started', bool(xbox_pid))
-    if not xbox_pid: raise SystemExit
-    check('ticket_taken', bool(until(lambda: not TICKET.exists(), 60)))
+    t_start = ps('Get-Date -Format o').strip(); xbox_pid = start_xbox()
     check('xbox_build_recognised', bool(until(lambda: 'GAME build xbox' in xbox_log(), 120)))
     check('xbox_login_guard_stands_down', 'LOGIN Steam ticket guard off: the xbox copy' in xbox_log())
     check('xbox_achievements_guard_on', bool(until(lambda: 'ACHIEVEMENTS guard ON (Xbox)' in xbox_log(), 60)))
@@ -186,11 +190,7 @@ except StopIteration:
         TICKET.parent.mkdir(parents=True, exist_ok=True)
         TICKET.write_bytes(''.join(f'{k}={v}\n' for k, v in values.items()).encode())
         report['ticket_keys'] = len(values)
-        t_start = ps('Get-Date -Format o').strip(); subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
-        xbox_pid = until(lambda: (xbox_pids() or [None])[0], 120)
-        check('xbox_started', bool(xbox_pid))
-        if not xbox_pid: raise SystemExit
-        check('ticket_taken', bool(until(lambda: not TICKET.exists(), 60)))
+        t_start = ps('Get-Date -Format o').strip(); xbox_pid = start_xbox()
         # The mod runs in this build (buildmap_xbox.h): it names the build once its code hash and start-up signatures pass.
         check('xbox_build_recognised', bool(until(lambda: 'GAME build xbox' in xbox_log() or xbox_pid not in xbox_pids(), 120)) and 'GAME build xbox' in xbox_log())
         report['in_world_xbox'] = bool(until(lambda: 'AUTO in game' in xbox_log() or xbox_pid not in xbox_pids(), int(os.environ.get('DS_XBOX_SOLO_S', '90'))) and 'AUTO in game' in xbox_log())

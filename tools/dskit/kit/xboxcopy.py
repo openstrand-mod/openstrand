@@ -13,7 +13,7 @@ virtual pad and no kit timing switches: it loads its save by itself (auto_contin
 lines (ds.py cmd), never by pad input. `xboxcopy.py init` gives its mod.json the other copy's kit settings once.
 The Xbox copy is not a kit copy: no source verification, no slot gates; its account's real saves (the package's
 SystemAppData and the Xbox GameSave folders) are hashed before a launch and compared at its stop."""
-import glob, hashlib, json, os, re, shutil, subprocess, sys, time
+import base64, glob, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 FAMILY = 'KOJIMAPRODUCTIONSCo.Ltd.DSDC_98qq2hk7wynyj'
@@ -79,7 +79,7 @@ def tree_hash(roots):
     return h.hexdigest(), n
 
 
-def isolation(kit_slot, peers=''):
+def isolation(kit_slot, peers='127.0.0.1'):
     """What the start ticket carries: a kit copy's isolation environment (redirect_support.redirect_env of copy
     KIT_SLOT) pointed at the Xbox data folder, the release proxy's ticket keys only."""
     sys.path.insert(0, str(KIT.parent)); sys.path.insert(0, str(KIT)); import kitenv
@@ -96,11 +96,82 @@ TICKET_KEYS = ('COOP_MODULE_INSTANCE', 'COOP_REDIRECT_INSTANCE', 'COOP_REDIRECT_
                'COOP_REAL_DOCUMENTS', 'COOP_REAL_SAVEDGAMES', 'COOP_MODULE_POLICY', 'COOP_NETWORK_POLICY', 'COOP_NETWORK_PEERS')
 
 
+def ticket_why(text):
+    """"" when the release proxy would take this ticket (redirect/startup_policy.h parse and valid: every key once, none
+    empty, no control character, the redirect folder below the data folder, no real folder inside it), else why not.
+    The proxy stands down for a ticket it refuses and the game then runs unprotected, on the account's real saves."""
+    lines = text.split('\n')
+    if lines.pop() != '' or len(text.encode()) > 16384: return 'no line end after the last line, or longer than 16 KiB'
+    values = {}
+    for line in lines:
+        key, eq, value = line.partition('=')
+        if not eq or not key or not value: return 'an empty line or value: ' + repr(line)
+        if any(ord(c) < 32 or ord(c) == 127 for c in line): return 'a control character: ' + repr(line)
+        if key not in TICKET_KEYS + ('target', 'expires') or key in values: return 'an unknown or repeated key: ' + key
+        values[key] = value
+    missing = [k for k in TICKET_KEYS + ('target', 'expires') if k not in values]
+    if missing: return 'without ' + ', '.join(missing)
+    if not re.fullmatch(r'[0-9]{1,12}', values['expires']): return 'expires is no time'
+    if values['COOP_NETWORK_POLICY'] != 'enforce' or values['COOP_MODULE_POLICY'] != 'allowlist': return 'a policy the release proxy refuses'
+    def path(k): return values[k].replace('/', '\\').rstrip('\\').lower()
+    root = path('COOP_MODULE_INSTANCE')
+    if path('COOP_REDIRECT_INSTANCE') != root + '\\redirect-data': return 'COOP_REDIRECT_INSTANCE is not the data folder\'s redirect-data'
+    for k in ('COOP_REAL_LOCAL', 'COOP_REAL_ROAMING', 'COOP_REAL_DOCUMENTS', 'COOP_REAL_SAVEDGAMES', 'COOP_REDIRECT_STEAM'):
+        if not re.match(r'[a-z]:\\.', path(k)) or (path(k) + '\\').startswith(root + '\\'): return k + ' is no folder outside the data folder'
+    return ''
+
+
 def ticket_text(env, target, now=None):
-    """The launcher's start ticket for TARGET (the Xbox ds.exe, Windows path): the release proxy's keys, two minutes."""
+    """The launcher's start ticket for TARGET (the Xbox ds.exe, Windows path): the release proxy's keys, two minutes.
+    Refused here, before anything starts, when the proxy would not take it."""
     values = {k: env[k] for k in TICKET_KEYS}
     values.update(target=target, expires=str(int(now if now is not None else time.time()) + 120))
-    return ''.join(f'{k}={v}\n' for k, v in values.items())
+    text = ''.join(f'{k}={v}\n' for k, v in values.items())
+    if why := ticket_why(text): raise SystemExit('the Xbox copy is not started: its start ticket holds ' + why)
+    return text
+
+
+# One Windows process starts the package and watches it: a start whose ticket is still there TAKE_MS after the game's process
+# began runs without the proxy, on the account's real saves, and is stopped at once. (A start takes its ticket within about
+# 0.7 s; the game first writes the account's saves about 5 s in, both seen live.)
+TAKE_MS = 2500
+WATCH = r"""
+$ticket='%(ticket)s'; $t0=(Get-Date).AddSeconds(-1); $end=(Get-Date).AddSeconds(120)
+if(-not (Test-Path -LiteralPath $ticket)){ 'none|no ticket'; exit }
+Start-Process explorer.exe '%(start)s'
+while((Get-Date) -lt $end){
+  foreach($p in @(Get-Process ds -ErrorAction SilentlyContinue)){
+    $path=$p.Path; if(-not $path){ continue }
+    if($p.StartTime -lt $t0){ continue }
+    if(-not (($path -like '*\WindowsApps\%(family)s_*\ds.exe') -or ($path -eq '%(game)s\ds.exe'))){ continue }
+    while((Test-Path -LiteralPath $ticket) -and ((Get-Date)-$p.StartTime).TotalMilliseconds -lt %(take)d){ Start-Sleep -Milliseconds 50 }
+    if(Test-Path -LiteralPath $ticket){ Stop-Process -Id $p.Id -Force; "$($p.Id)|stopped"; exit }
+    "$($p.Id)|taken"; exit
+  }
+  Start-Sleep -Milliseconds 100
+}
+'none|not started'
+"""
+
+
+def start(ticket_path):
+    """Start the package through the shell with the start ticket at TICKET_PATH in place: the game's process id. A game that
+    does not take the ticket is stopped within about two seconds and the start fails; the ticket never outlives this call."""
+    game_win = settings()[0]
+    windows = subprocess.run(['wslpath', '-w', str(ticket_path)], capture_output=True, text=True, check=True).stdout.strip()
+    if any("'" in x for x in (windows, game_win)): raise SystemExit('the Xbox copy: a folder name with an apostrophe')
+    if pids(): raise SystemExit('the Xbox copy already runs')
+    if why := ticket_why(Path(ticket_path).read_bytes().decode()): raise SystemExit('the Xbox copy is not started: its start ticket holds ' + why)
+    script = WATCH % dict(ticket=windows, start=START, family=FAMILY.split('_')[0], game=game_win, take=TAKE_MS)
+    try:
+        out = subprocess.run(['powershell.exe', '-NoProfile', '-EncodedCommand', base64.b64encode(script.encode('utf-16-le')).decode()],
+                             capture_output=True, text=True, timeout=180, cwd='/mnt/c').stdout.strip()
+        pid, _, what = out.rpartition('\n')[2].strip().partition('|')
+        if what == 'taken' and pid.isdigit(): return int(pid)
+        if what == 'stopped': raise SystemExit(f'the Xbox copy did not take its start ticket: stopped (pid {pid}); it ran without the proxy for about {TAKE_MS / 1000:g} s')
+        raise SystemExit('the Xbox copy did not start (signed in to the Xbox app?): ' + (out[-200:] or 'no answer'))
+    finally:
+        Path(ticket_path).unlink(missing_ok=True)
 
 
 def account():
@@ -142,7 +213,7 @@ def init(other):
     return target
 
 
-def launch(n, run_file, peers=''):
+def launch(n, run_file, peers='127.0.0.1'):
     """Start the Xbox copy in copy N's place: the checkout's mod.dll in its data folder, the release proxy beside its
     ds.exe, the start ticket, the package through the shell. The run file holds its identity (pid, creation time,
     image) and the hash of the account's real saves, so ds.py's alive and stop work as for a kit copy."""
@@ -166,15 +237,7 @@ def launch(n, run_file, peers=''):
     started = ps('Get-Date -Format o').strip()
     try:
         tmp = t.with_suffix('.tmp'); tmp.write_bytes(ticket_text(isolation(n, peers), game_win + '\\' + IMAGE).encode()); tmp.replace(t)
-        subprocess.run(['explorer.exe', START], cwd='/mnt/c', capture_output=True, timeout=60)
-        deadline = time.time() + 120; pid = None
-        while time.time() < deadline and not pid:
-            found = pids(); pid = found[0] if found else None
-            if not pid: time.sleep(2)
-        if not pid: raise SystemExit('the Xbox copy did not start within 120 s (signed in to the Xbox app?)')
-        deadline = time.time() + 60
-        while t.exists() and time.time() < deadline: time.sleep(1)
-        if t.exists(): raise SystemExit('the Xbox copy did not take its start ticket')
+        pid = start(t)
     except BaseException:
         if t.exists(): t.unlink(missing_ok=True)
         if added and not pids(): proxy.unlink(missing_ok=True)   # nothing started: the Xbox folder as it was
