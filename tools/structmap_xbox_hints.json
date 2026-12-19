@@ -502,11 +502,6 @@
    "why": "Sam's MsgDamage handler: the pinned DSPlayerEntity::OnMsgDamage 0x2759760 is a one-jump thunk to 0x271bc00; the Xbox registers the body itself as DSPlayerEntity::OnMsgDamage (0x27c85c0, RTTI handler): the same 24 instructions (+0x520 damage component, its slot +0xf0 with msg+0x20, tail jump on, else msg+8 = 1)"
   },
   {
-   "pinned": "0x2713fc0",
-   "build": "0x279e280",
-   "why": "slot 23 (+0xb8) of the shell launcher and airplane actor vtables (0x3e032e0 -> 0x44df4a0, 0x3e036f0 -> 0x44dfb30) in both builds; Steam's is a 5-byte jmp to DSGameActor::vfunc_23 0x2dc9210, the Xbox slot holds DSGameActor::vfunc_23 itself (the player actor's slot 23 too)"
-  },
-  {
    "pinned": "0x2b53c20",
    "build": "0x2c4c380",
    "why": "MULE close-combat update: slot 3 (+0x18) of the DSMuleWeaponComponent+0x430 vtable in both (0x3dba370 -> 0x44ab7a0, 12 slots, slot 7 the paired event latch 0x2b459b0 -> 0x2c4ca60); the same body (frame 0x250, owner +0x8 -> +0xa8 slot +0xe0 call, state +0x10 == 5, +0x6e0 index *0x30 into +0x58, flag +0x20)"
