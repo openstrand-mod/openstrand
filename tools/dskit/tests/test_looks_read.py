@@ -245,7 +245,8 @@ class HeadAppearance(unittest.TestCase):
             # The exact pod guard's bounds and component identities.
             self.assertIn(f'ComponentOwner={lr.COMPONENT_OWNER:#x}', gearlook)
             self.assertIn(f'MaxComponents={lr.MAX_COMPONENTS}', gear)
-            self.assertIn(f'InventoryVtable={lr.INVENTORY_VTABLE:#x}', gear)
+            self.assertIn('InventoryVtable=game::DSPlayerInventoryComponent::Vtable', gear)
+            self.assertRegex(layout, rf'namespace DSPlayerInventoryComponent {{\s*constexpr uint64_t Vtable={lr.INVENTORY_VTABLE:#x};')
             self.assertIn(f'Vtable={lr.PARAMS_VTABLE:#x}', layout)
 
 
