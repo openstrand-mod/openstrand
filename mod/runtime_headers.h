@@ -147,6 +147,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "carryplayer.h"
 #include "reptrace.h"
 #include "repguard.h"
+#include "answerguard.h"
 #include "serverworld.h"
 #include "livebuild.h"
 #include "groupsigns.h"

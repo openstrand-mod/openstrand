@@ -285,6 +285,7 @@ mod/mod_runtime_others.cpp               groups bodies
 mod/runtime_others.*                     groups bodies
 mod/mod_runtime_presence.cpp             groups bodies
 mod/mod_runtime_network.cpp              groups server-core
+mod/answerguard.*                        signin
 mod/online.*                             signin
 mod/serverinfo.*                         signin
 mod/offer_strand.*                       strand

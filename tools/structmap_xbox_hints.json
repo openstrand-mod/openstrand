@@ -675,6 +675,16 @@
    "pinned": "0x328f470",
    "build": "0x3861610",
    "why": "the texture handle's set from a reference: the UUID compared with +0x18/+0x20, flags +0x40 |= 6, kind 9 at +8 (an argument on the pinned build, a constant here), then the update call"
+  },
+  {
+   "pinned": "0x19e5b70",
+   "build": "0x1a3cd80",
+   "why": "the online answer reader's object-end handler: slot 2 of its handler table (the only table with a `ret 0` in slot 6 whose `{` `[` `}` `]` handlers count +0x38 up and down), same fields (+0x20 root, +0x28 depth, +0x30 stack, +0x38 skip) used the same way"
+  },
+  {
+   "pinned": "0x19e6000",
+   "build": "0x1a3baa0",
+   "why": "the online answer reader's value handler: slot 5 of its handler table (the only table with a `ret 0` in slot 6 whose `{` `[` `}` `]` handlers count +0x38 up and down), same fields (+0x20 root, +0x28 depth, +0x30 stack, +0x38 skip) used the same way"
   }
  ],
  "sites": [
@@ -1661,6 +1671,12 @@
    "build": "0x2411d02",
    "size": 5,
    "why": "the animation tail's call of the model matrices function: the other build stores a register to the stack between the move of the model into rcx and the call, so the call is 7 bytes further on than the function-relative place"
+  },
+  {
+   "pinned": "0x3ba2f38",
+   "build": "0x4331040",
+   "size": 56,
+   "why": "answerguard: the online answer reader's handler table, 7 slots: destructor, object begin, object end, array begin, array end, value, null; each slot's function read in both builds"
   }
  ]
 }

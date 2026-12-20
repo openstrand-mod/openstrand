@@ -21,6 +21,8 @@ int main() {
     // Bodies: guarded by default; body_rep_guard false runs them unguarded.
     assert(c.bodyRepGuard);
     {auto b=good;b.pop_back();b+=",\"body_rep_guard\":false}";auto u=mod::parseConfig(b);assert(!u.bodyRepGuard);}
+    assert(c.answerGuard);
+    {auto b=good;b.pop_back();b+=",\"answer_guard\":false}";assert(!mod::parseConfig(b).answerGuard);}
     {auto b=good;b.pop_back();b+=",\"body_update_link\":true}";auto u=mod::parseConfig(b);assert(u.bodyRepGuard);}   // a key of a removed feature (0.3.5): loads, does nothing
     // Addresses (the server): loopback or any unicast IPv4 (LAN, VPN, public); never names, 0/8, multicast, reserved or broadcast.
     for(auto a:{"127.0.0.1","192.168.1.20","10.0.0.5","100.101.102.103","8.8.4.4","223.255.255.254"})assert(mod::peerAddress(a));

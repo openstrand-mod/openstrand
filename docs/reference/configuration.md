@@ -180,6 +180,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `character_looks` | bool | true | Looks on a character body: suit colour and exos tint on a porter suit, the rain hood, Sam's head items hidden where the body's own head covers them, the exoskeleton through a carrier body, the name tag at the body's head | [design](../design/character-choice.md#39-settings) |
 | `skeleton_backend` | `auto`, `handlers` or `animate` | `auto` | How a character body's joints are written | [design](../design/character-choice.md#39-settings) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
+| `answer_guard` | bool | true | An online answer the game would crash on is ignored instead; false only to compare | [doc](../../mod/game_offsets.md#online-answers-the-json-reader) |
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |
 | `others_carts` | bool | false | The floating carriers other players tow, shown | [doc](features/vehicles.md#floating-carriers-in-group-play) |
 | `rider_pose` | bool | false | A porter riding along sits in the cab in the game's riding pose | [doc](features/vehicles.md) |

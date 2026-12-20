@@ -304,4 +304,13 @@ static_assert(skeletonOf(0)==0x190&&jointsOf(0)==0x1a0&&jointsOf(1)==0x210,"pose
 }
 namespace Skeleton { constexpr uint64_t JointCount=0x20,Joints=0x28,JointBytes=0x10; }   // Joint: Name +0
 
+// ---- Online answers ---------------------------------------------------------------------------------------------------
+// The handler of the game's JSON reader for gateway answers (no RTTI name; game_offsets.md, "Online answers: the JSON
+// reader"). Depth: entries on the stack of
+// objects being read. Skip: above 0 the events are ignored, and only `{` `[` (+1) and `}` `]` (-1) counted.
+namespace AnswerReader {
+constexpr uint64_t Vtable=0x3ba2f38,ObjectEndSlot=0x10,ValueSlot=0x28;
+constexpr uint64_t Depth=0x28,Skip=0x38;
+}
+
 }

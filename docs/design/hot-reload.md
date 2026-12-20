@@ -253,6 +253,7 @@ named. "Into the DLL" means the patched bytes jump to, call or point at code or 
 |---|---|---|---|
 | `online` gateway detours (two 12-byte jumps) and the auth data slot | Once, with `online_server` | Yes (code; heap buffer) | No |
 | `repguard` handler jump and pad stub | Once, `body_rep_guard` | Yes | No |
+| `answerguard` two slots of the online answer reader's handler table | Once at start-up, `answer_guard` | Yes | No |
 | `reptrace` call redirects and a replaced function | Lab `reptrace 1` | Yes | No |
 | `replayhooks` four call redirects | `group_replays` or lab `replaylog` | Yes | No |
 | `hudmarkers` sort call redirect | Once in the world | Yes | No |

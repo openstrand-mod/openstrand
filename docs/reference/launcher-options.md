@@ -449,6 +449,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `job_arena_preload_metres` | 500 | Strandbox boss arenas; test mode turns them on | not tracked | n/a |
 | `others_weapon` | "" | research or comparison switch | not tracked | n/a |
 | `body_rep_guard` | true | research or comparison switch | not tracked | n/a |
+| `answer_guard` | true | research or comparison switch | not tracked | n/a |
 | `group_boss_higgs` | as `group_bosses` | research readers with game addresses | Experimental 2026-11-23 | n/a |
 | `group_boss_cliff` | as `group_bosses` | research readers with game addresses | Experimental 2026-11-23 | n/a |
 | `group_boss_higgs_unit_rva` | 65190008 ('0x3e2b878') | research readers with game addresses | not tracked | n/a |
@@ -513,7 +514,7 @@ A key the mod does not act on must not look as if it works, so it has no control
 | What | Why |
 |---|---|
 | Lab and research switches (`self_tick`, `lab_godmode`, `mule_actor_pool`, `virtual_pad`, `auto_continue`, `record_animation`, `test_fast_timers`, `discovery*`, `presence_log_max_mib`) | They break or bypass the player build's protections or only serve a test; some are refused in release builds |
-| `group_boss_higgs`, `group_boss_cliff` and their `*_unit_rva` addresses, `others_weapon`, `body_rep_guard`, `job_arena_bosses`, `job_arena_preload_metres`, `debug_menu`, `test_mode.*` | Research readers with game addresses, comparison switches and developer tools; a wrong value crashes or corrupts a game |
+| `group_boss_higgs`, `group_boss_cliff` and their `*_unit_rva` addresses, `others_weapon`, `body_rep_guard`, `answer_guard`, `job_arena_bosses`, `job_arena_preload_metres`, `debug_menu`, `test_mode.*` | Research readers with game addresses, comparison switches and developer tools; a wrong value crashes or corrupts a game |
 | The retired keys of the two-player link (`partner*` except the old names kept in group play, `share_*` except story cases) | Accepted by the mod and ignored since 2026-12-07; the launcher never writes them and offers none as an option |
 | `provider`, `required`, `logging`, `discovery_sha256`, `game_thread`, `puppet_probe`, `server`, `session`, `player_id`, `relay*`, `online_server`, `strand_token` | The launcher's own plumbing: a wrong value is a broken or unsafe session, not a preference |
 | The network policy (`enforce`) and every key that would let a game reach the publisher's service | Rule 3 of AGENTS.md: never weakened by a setting |

@@ -213,6 +213,17 @@ namespace mod_runtime {
             std::ostringstream o;o<<"REPTRACE stack x"<<s.count<<(s.porter?" into THIS PORTER's queue":" into another entity's queue")<<":";
             for(auto a:s.at)if(a)o<<" 0x"<<std::hex<<a<<std::dec;o<<"\n";note(o.str().c_str());}
     }
+    void Runtime::answerGuardStart(){
+        if(!config.answerGuard||!sampler)return;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        try{mod::answerguard::install(*sampler);note("ANSWER guard on: an online answer the game cannot read is ignored\n");}
+        catch(const std::exception& e){note((std::string("ANSWER guard unavailable: ")+e.what()+"\n").c_str());}
+#endif
+    }
+    void Runtime::tickAnswerGuard(){
+        const auto n=mod::answerguard::dropped();if(n==answersDropped)return;
+        answersDropped=n;note(("ANSWER guard: "+std::to_string(n)+" online answers ignored that would have crashed the game\n").c_str());
+    }
     void Runtime::tickRepGuard(uint64_t now){
         if(!config.bodyRepGuard||!sampler)return;
         std::vector<uint64_t> es;

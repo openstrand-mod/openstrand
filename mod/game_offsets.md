@@ -16254,3 +16254,29 @@ back at it, on committed read-write memory. The self view sets it only after the
 lately) and clears it first whenever the body does not; a bit found set while no body stands in is cleared (the partner's repair
 of a lost clear). The cargo menu's figure (`DSPlayerAKukanEntity` in the subspace, the partner's section 15) is a separate
 entity and still shows Sam.
+
+## Online answers: the JSON reader
+
+**Evidence:** static (both builds decompiled), and live crashes at `ds.exe+0x19e6052` in separate runs, the one with a dump
+(2026-12-20) an access violation reading `0xffffffffffffffe0` on a worker thread with depth 0 and no stack.
+`mod/answerguard.cpp` pins the two handlers.
+
+The game reads its gateway's JSON answers with an event reader. Its handler (names in `gamelayout.h` `AnswerReader`) fills one
+object through RTTI and keeps a stack of 0x20-byte entries for the objects it is inside.
+
+| Place | What | Verdict |
+|---|---|---|
+| `0x3ba2f38` | the handler table (only one; Xbox app's build `0x4331040`): destructor, `{` `0x19e6730`, `}` `0x19e5b70`, `[` `0x19e6510`, `]` `0x19e5960`, value `0x19e6000`, null `0x18e9b10` (returns 0) | confirmed: decompiled |
+| handler `+0x20` | the object being filled; `}` hands it over and clears it when the depth is 1 | confirmed: decompiled |
+| handler `+0x28`, `+0x30` | the depth (i32) and the stack's data | confirmed: decompiled |
+| handler `+0x38` | the skip counter (i32): above 0 every event is ignored, `{` and `[` add 1, `}` and `]` take 1 (an object with no matching field) | confirmed: decompiled |
+| `0x19e5b70`, `0x19e6000` | read the entry at depth - 1 with no check that the depth is above 0: the crash | confirmed: decompiled, dump |
+
+The tokenizer gives a value only at the `,` or `}` behind it, so a bare `5` does nothing, and `5,"a":1}` (an answer read from its
+middle) crashes. **Not established:** how a well-formed answer comes to that in normal play. The root is null both before the first
+`{` and after the last `}`, so the reader's state does not tell which of the two it was.
+
+The guard (`answer_guard`, on) puts the mod's functions into the `}` and value slots. With an empty stack they raise the skip
+counter, so the game itself ignores the rest of that answer, and return; the request ends the game's way. **Seen live (2026-12-20, two
+copies, a test server that answered the rankings and wasted cargo calls with `5,"a":1}`):** without the guard both games crashed
+while loading; with it both dropped all 42 such answers (19 and 23), and a whole MULE theft run passed.
