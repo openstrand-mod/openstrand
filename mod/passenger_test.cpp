@@ -53,6 +53,7 @@ int main(){
         Transform v;v.position={100,200,30};v.rotation={0,1,0,-1,0,0,0,0,1};   // right is +y, forward is -x
         const auto t=seats(2,true),b=seats(1,true);
         CHECK(t.size()==1+2*RoofRows&&t[0].up==CabSeat.up&&b.size()==2&&seats(CartKind,true).size()==1&&seats(3,true).empty()&&seats(2).size()==1&&seats(1).size()==1);
+        if(t.size()==1+2*RoofRows&&b.size()==2){   // the rest reads every place
         CHECK(t[1].up==3.09f&&t[2].up==3.09f&&t[3].up==2.94f&&t[6].up==2.75f);   // the roof's own height at each row
         std::vector<std::array<double,3>> on;CHECK(freeSeat(v,t,on)==0);
         for(size_t i=0;i<t.size();++i){CHECK(freeSeat(v,t,on)==i);on.push_back(seatPlace(v,t[i]).position);on.back()[0]+=0.2;}
@@ -65,6 +66,7 @@ int main(){
         {std::vector<Other> full;for(const auto& s:t)full.push_back({1,seatPlace(v,s).position});CHECK(!settle(v,t,t.size()-1,9,full));}
         CHECK(freeSeat(v,b,{seatPlace(v,b[0]).position})==1&&freeSeat(v,b,{{100,200,30}})==0&&freeSeat(v,seats(2),{v.position})==0);
         CHECK(!standing(2,0)&&standing(2,1)&&standing(CartKind,0)&&!standing(1,1)&&!standing(1,0));
+        }
       }
       CHECK(!seat(0)&&!seat(3)&&!box(0)&&!box(3));
       {auto cart=seat(CartKind);CHECK(cart&&cart->place&&cart->up>0.5f&&cart->forward==0&&cart->right==0&&!box(CartKind));}   // standing on another player's carrier
