@@ -469,7 +469,7 @@ namespace mod_runtime {
         (void)t;(void)ground;return false;
 #endif
     }
-    void Runtime::setDownBeside(const std::optional<mod::puppet::Transform>& vehicle,uint8_t kind,const std::optional<mod::puppet::Transform>& here,uint64_t porterEntity){
+    void Runtime::setDownBeside(const std::optional<mod::puppet::Transform>& vehicle,uint8_t kind,const std::optional<mod::puppet::Transform>& here,uint64_t porterEntity,uint64_t now){
         if(!vehicle){note("PASSENGER set-down: no place of the vehicle known\n");return;}
         const auto places=mod::passenger::firmFirst(mod::passenger::setDownPlaces(*vehicle,kind,here),groundFn());
         for(size_t i=0;i<places.size();++i){
@@ -482,12 +482,22 @@ namespace mod_runtime {
                 ++rideCount.setDowns;rideCount.setDownAt={places[i].position[0],places[i].position[1],z};
                 o<<"PASSENGER set down beside the vehicle (place "<<i+1<<" of "<<places.size()<<") at "<<places[i].position[0]<<","<<places[i].position[1]<<","<<z<<" on the ground";
                 if(here)o<<" (they were at "<<here->position[2]<<")";
-                o<<"\n";note(o.str().c_str());return;}
+                o<<"\n";note(o.str().c_str());
+                watchLift(places[i],z,now);return;}
             o<<"PASSENGER set-down place "<<i+1<<": no ground near the vehicle's height (read back "<<z<<", asked "<<places[i].position[2]<<")\n";note(o.str().c_str());
         }
         auto t=mod::passenger::lastResort(*vehicle,kind,here);
         if(movePorter(t,false)){++rideCount.lastResorts;rideCount.setDownAt=t.position;
-            std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"PASSENGER set down beside the vehicle at its own height (no ground found) at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());}
+            std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"PASSENGER set down beside the vehicle at its own height (no ground found) at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());
+            watchLift(t,t.position[2],now);}
+    }
+    // Under a roof the game may lift a porter onto it after the placement (join.h liftedOff): he is put back at `z`.
+    void Runtime::watchLift(const mod::puppet::Transform& place,double z,uint64_t now){
+#ifndef MOD_MUTANT_SETDOWN_LIFTED
+        gotoAsked=place;gotoAsked.position[2]=z;gotoUntil=now+mod::join::GotoWatchMs;liftedWhat="PASSENGER set-down";
+#else
+        (void)place;(void)z;(void)now;
+#endif
     }
     void Runtime::keepSeatHeight(const mod::puppet::Anchor& anchor,const std::optional<mod::puppet::Transform>& here,const std::optional<mod::puppet::Transform>& at,uint8_t kind,uint8_t mover,uint64_t now){
         if(!rider.riding()||!heldSeat||!here||!at){riderHeight.reset();return;}
@@ -520,13 +530,8 @@ namespace mod_runtime {
         auto porter=mod::join::readPorter(*sampler,localNow());if(!porter.readable)return;
         if(!mod::join::liftedOff(gotoAsked.position,porter.position))return;
         gotoUntil=0;
-        std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);o<<"RIDE goto: lifted "<<porter.position[2]-gotoAsked.position[2]<<" m above the asked height";
-#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-        try{if(!gotoExact)gotoExact=mod::join::nativeTeleportExact(*sampler);gotoExact(porter.player,gotoAsked);o<<"; put at the asked height\n";}
-        catch(const std::exception& e){o<<"; left there ("<<e.what()<<")\n";}
-#else
-        o<<"; left there (no game)\n";
-#endif
+        std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);o<<liftedWhat<<": lifted "<<porter.position[2]-gotoAsked.position[2]<<" m above the asked height";
+        o<<(movePorter(gotoAsked,false)?"; put at the asked height\n":"; left there\n");
         note(o.str().c_str());
     }
     void Runtime::tickRide(const mod::puppet::Anchor& anchor,uint64_t now) {
@@ -571,7 +576,7 @@ namespace mod_runtime {
                 double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler,localNow());
                 const bool coords=std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z);
                 if(rideTeleport&&coords&&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
-                    gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;note("RIDE goto done\n");}
+                    gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;liftedWhat="RIDE goto";note("RIDE goto done\n");}
                 else{
                     // Say which guard refused (the bare line left a live run unable to tell a menu from an unreadable porter).
                     std::string why;

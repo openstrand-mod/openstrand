@@ -340,6 +340,8 @@ MOD_API void mod_test_seed_fake_copy(const char* id,int kind,int withEntity) {st
 MOD_API void mod_test_set_ground(double z,double cliffX) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeGround=z;r.fakeCliffX=cliffX;}
 MOD_API void mod_test_set_roof(double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeRoof=z;}
+MOD_API void mod_test_set_rest(int part) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);   // the part of the rest state that runs; -1: he does not rest
+    r.fakeRest=part<0?std::nullopt:std::optional<uint8_t>(uint8_t(part));}
 MOD_API void mod_test_set_save(int job) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeSaveJob.store(job);}   // a prepared save capture job (1) or none (0)
 // The test is the relay socket (crowd.h). One datagram from the relay for the client, and the client's
 // next datagram for the relay (returns its size, 0 when there is nothing).
@@ -676,12 +678,12 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<",\"group_materials\":{\"on\":"<<(r.config.groupMaterials&&r.supplyApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"given\":"<<k.given
           <<",\"repaired\":"<<k.repaired<<",\"level_ups\":"<<k.levelUps<<",\"credits\":"<<k.credits<<",\"players\":"<<r.supply.parties()<<"}";}
         {auto& k=r.rideCount;auto v3=[](const std::array<double,3>& a){std::ostringstream x;x<<std::setprecision(9)<<"["<<a[0]<<","<<a[1]<<","<<a[2]<<"]";return x.str();};
-         o<<",\"rider\":{\"riding\":"<<(r.rider.riding()?"true":"false")<<",\"seated\":"<<(r.riderSeated?"true":"false")<<",\"vehicle_type\":"<<r.riderType
+         o<<",\"rider\":{\"riding\":"<<(r.rider.riding()?"true":"false")<<",\"seated\":"<<(r.riderSeated?"true":"false")<<",\"place\":"<<r.riderPlace<<",\"vehicle_type\":"<<r.riderType
           <<",\"place_seat\":"<<(r.heldSeat?"true":"false")<<",\"seated_count\":"<<k.seated<<",\"stood\":"<<k.stood<<",\"reseats\":"<<k.reseats<<",\"set_downs\":"<<k.setDowns
           <<",\"set_down_tries\":"<<k.setDownTries<<",\"last_resorts\":"<<k.lastResorts<<",\"set_down_at\":"<<v3(k.setDownAt)<<",\"kept_out\":"<<k.keptOut
           <<",\"pushes\":"<<k.pushes<<",\"push_refused\":"<<k.pushRefused<<",\"porter\":"<<v3(r.riderHere)<<",\"vehicles\":"<<(r.fleet?r.fleet->size():0);
 #ifdef MOD_FAKE_NETWORK
-         o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_pack_flags\":"<<int(r.fakePackFlags)<<",\"fake_states\":"<<r.fakeStates<<",\"fake_legs\":"<<r.fakeLegs<<",\"fake_not_solid\":"<<r.fakeNotSolid.size()<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
+         o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_pack_flags\":"<<int(r.fakePackFlags)<<",\"fake_states\":"<<r.fakeStates<<",\"fake_rest\":"<<(r.fakeRest?int(*r.fakeRest):-1)<<",\"fake_legs\":"<<r.fakeLegs<<",\"fake_not_solid\":"<<r.fakeNotSolid.size()<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
 #endif
          o<<"}";}
         {const auto cn=r.collide?r.collide->counters():mod::collide::Counters{};

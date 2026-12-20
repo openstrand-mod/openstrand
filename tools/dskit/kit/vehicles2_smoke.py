@@ -46,6 +46,8 @@ has no established game event that autosaves the seated copy's own game.
 VEHICLES2_KIND=bike runs the F3 bike staging: the host spawns and mounts a debug-menu bike (the F1 bike run's recipe)
 instead of driving the garage truck out; the seat is passenger.h's motorbike seat, Vehicle_Type is 0.0 and the Use
 Vehicle target kind is 1. It needs the native F staging for the boarding check and leaves the push out.
+VEHICLES2_GARAGE=1 (truck) stays inside the garage: the host only rolls a little, and the visitor gets out under its roof, where
+the game may lift a porter onto it after the placement.
 """
 import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -83,7 +85,8 @@ RUN = __import__('kitenv').run_dir(f'v2-{base}')
 tag = base + 'a'
 TICK = float(os.environ.get('VEHICLES2_TICK_S', '0.25'))   # one run inside for 0.197 s, one mod tick at the copies' rate
 HEIGHT_S = float(os.environ.get('VEHICLES2_HEIGHT_S', '1.5'))
-DRIVE_M = float(os.environ.get('VEHICLES2_DRIVE_M', '30'))
+DRIVE_M = float(os.environ.get('VEHICLES2_DRIVE_M') or ('1' if os.environ.get('VEHICLES2_GARAGE') == '1' else '30'))
+HOLD_MS = 600 if os.environ.get('VEHICLES2_GARAGE') == '1' else 3000   # one press of the drive
 PUSH = os.environ.get('VEHICLES2_PUSH', 'try')
 KIND = (os.environ.get('VEHICLES2_KIND') or 'truck').strip()
 NATIVE_PROMPT = os.environ.get('VEHICLES2_NATIVE_PROMPT') == '1'
@@ -97,6 +100,7 @@ NO_ACTOR = 0x1fffff         # mod::rideprompt::NoActor, the pooled display body'
 TRUCK = 0x3e26790
 if PUSH not in ('try', 'required', 'skip'): raise SystemExit('VEHICLES2_PUSH must be try, required or skip')
 if KIND not in ('truck', 'bike'): raise SystemExit('VEHICLES2_KIND must be truck or bike')
+GARAGE = os.environ.get('VEHICLES2_GARAGE') == '1'
 BIKE = KIND == 'bike'
 RIDE_KIND = 1 if BIKE else 2                       # core.h VehicleKind: 2 truck, 1 bike
 VEHICLE_TYPE = 0.0 if BIKE else 1.0                # the porter's Vehicle_Type: 0 bike, 1 truck
@@ -365,7 +369,7 @@ try:
         report['door'] = door
         if not report['host_in_truck']: raise SystemExit
     # A bike runs 60 m in 6 s and ended against the rocks (f3-bike2): a short roll is enough for it to be shown moving.
-    keys(0, 'tap:7C', 'wait:300', 'hold:W:1200' if BIKE else 'hold:W:6000', 'wait:4000')
+    keys(0, 'tap:7C', 'wait:300', 'hold:W:1200' if BIKE else 'hold:W:300' if GARAGE else 'hold:W:6000', 'wait:4000')
     made = until(lambda: re.search(rf'RIDE partner vehicle made kind={RIDE_KIND} entity=(0x[0-9a-f]+)', log(1)), 30)
     check('visitor_shows_truck', bool(made)); shown = made.group(1) if made else None
     if not shown: raise SystemExit
@@ -563,11 +567,11 @@ try:
     mark = len(log(1)); drove = 0.0; held_ms = 0
     gear = 'W'; report['host_gears'] = []; report['host_drove_steps'] = []
     for _ in range(10):
-        keys(0, 'tap:7C', 'wait:300', f'hold:{gear}:3000', 'wait:300'); held_ms += 3000; report['host_gears'].append(gear)
+        keys(0, 'tap:7C', 'wait:300', f'hold:{gear}:{HOLD_MS}', 'wait:300'); held_ms += HOLD_MS; report['host_gears'].append(gear)
         now = truck_of(0, real); before = drove
         drove = math.dist(now['pos'][:2], start[:2]) if now and start else 0.0
         report['host_drove_steps'].append(round(drove, 1))
-        if abs(drove - before) < 1: gear = 'S' if gear == 'W' else 'W'   # against something: the other way
+        if abs(drove - before) < min(1, DRIVE_M): gear = 'S' if gear == 'W' else 'W'   # against something: the other way
         if drove >= DRIVE_M: break
     time.sleep(5)   # rolls to a stop
     report['host_drove_m'] = round(drove, 1); report['host_w_ms'] = held_ms
@@ -680,6 +684,7 @@ try:
     report['released_pose'] = until(lambda: (lambda j: j if stands(j) else None)(joints(1, state['porter'])), 8, .5) or joints(1, state['porter'])
     check('released_stands', stands(report['released_pose']))
     check('released_height_near_truck', -2.5 <= rise <= 2.0)
+    if GARAGE: report['lifted_line'] = (re.findall(r'PASSENGER set-down: lifted [^\n]*', log(1)[mark:]) or [None])[-1]
     free = next((i for i in range(1, len(data)) if data[i][2] == 0 and data[i - 1][2] != 0), None)
     if free is not None:
         t_sd = data[free][0] + 0.1; window = [s for s in data if t_sd <= s[0] <= t_sd + 3]

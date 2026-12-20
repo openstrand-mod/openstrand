@@ -27,7 +27,9 @@ Whether they are above or below is measured from the vehicle's own height (its w
 **Set down on the ground:** each place is tried with the game's ground placement (2 m up and down) and read back: one
 left at the asked height found no ground. Beside the vehicle on their side, then the other side, behind and in front;
 the first that stands within 2.5 m below to 2 m above the vehicle's height is kept, else they are put beside it at the
-vehicle's own height exactly (`PASSENGER set down beside the vehicle (place N of 4) ... on the ground`).
+vehicle's own height exactly (`PASSENGER set down beside the vehicle (place N of 4) ... on the ground`). Under a garage's roof
+the game may lift the rider onto it a moment later: for 3 s a jump above the place is watched for and they are put back
+(`PASSENGER set-down: lifted 19.2 m above the asked height; put at the asked height`; mutant SETDOWN_LIFTED).
 **Solid:** none of these vehicles has collision of its own, so a porter on foot found inside the box of any of them,
 driven or parked, is put just outside its nearest side (`PASSENGER kept out of another
 player's vehicle`). **Driving into one** (`vehicle_push`, off by default, not run live): this porter's own vehicle is
@@ -42,14 +44,24 @@ them) instead of hanging on its side (`PASSENGER seated: ...`, `PASSENGER stands
 game's own wishes to hide the pack and the spare shoes on it (the inventory component's `+0x4c7c`, bits 0 and 1) are set while a
 rider sits in a truck's cab, and the bits the mod set are cleared when they get off (`PASSENGER pack hidden in the cab`, `PASSENGER
 pack shown again`); the other players copy the gear the rider shows, so it goes from their screens too. Not on a bike or a floating
-carrier, and not in the Xbox app's build (mutants PACK_ANY_RIDE, PACK_ONCE, PACK_GAMES_BITS, PACK_STALE). **Really sitting:** the
+carrier (mutants PACK_ANY_RIDE, PACK_ONCE, PACK_GAMES_BITS, PACK_STALE). **Really sitting:** the
 mod holds the rider without the game's riding state, so their on-foot states kept running and replaced the pose: they stood, with
 head and chest out of the cab's roof. Every tick of a seated ride the mod therefore holds off their falling, walking and
 resting and the game's fitting of the legs to the ground, and gives back what it changed when they get off (`PASSENGER sits: ...`,
 `PASSENGER falling, walking and resting are his own again`). Without the last one the rider hung up to 0.6 m too low.
-Not for a floating carrier (its rider stands) and not in the
-Xbox app's build, where the rider still stands (mutants STILL_FALLS, STILL_RESTS, STILL_WALKS, STILL_LEGS, STILL_LEGS_KEPT,
-STILL_ONCE, STILL_GAMES_FLAGS, STILL_STALE, STILL_WALK_ALWAYS). **Riders are not solid:** while a player drives or rides,
+Not for a floating carrier (its rider stands). The Xbox app's build has the same fields read by other code, so that code is
+checked at its own places there (mutants PASSENGER_XBOX_UNCHECKED, STILL_FALLS, STILL_RESTS, STILL_WALKS, STILL_LEGS, STILL_LEGS_KEPT,
+STILL_ONCE, STILL_GAMES_FLAGS, STILL_STALE, STILL_WALK_ALWAYS). **More than one passenger:** a new rider takes the first
+place no other rider is at: a truck has the cab's other seat, then six places to stand on its roof (two abreast, three rows, each row
+at the roof's own height there: 3.09, 2.94 and 2.75 m; mutant PASSENGER_ROOF_FLAT); a bike has the seat
+behind the driver and one more behind it; a floating carrier has one. When every place is taken the last is shared, nobody is
+refused (`PASSENGER place N of M: the ones before it are taken`; mutants PASSENGER_ONE_PLACE, PASSENGER_SEAT_SHARED,
+PASSENGER_TOP_SITS). When two get on at the same moment and pick the same place, the one with the higher player number moves to the
+next free one (`PASSENGER two got on at once: to place N of M`; mutants PASSENGER_BOTH_MOVE, SEAT_STAYS_SHARED). **Resting when the key is
+pressed:** a porter left alone sits down and later sleeps; held at a seat like that he kept the pose, on the ground inside the vehicle.
+So he gets up first, by the requests the game's own rest state makes, and gets on once he is up, about 5 s later (`PASSENGER key:
+resting, getting up first`, `PASSENGER up from the rest`); not up after 15 s, the key is dropped (mutants PASSENGER_RISE_NEVER,
+RISE_FOREVER, RISE_ASLEEP, RISE_AT_ONCE, `fake-rider-rests.so`). **Riders are not solid:** while a player drives or rides,
 their body in everyone else's game, and every piece worn on it, has its collision switched off, and on again when they get off
 (`OTHERS n players in a vehicle: their bodies are not solid here`): inside the cab the body pressed the driver's truck into the
 ground and the worn pieces held it, so it hardly drove (mutants

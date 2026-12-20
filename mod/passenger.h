@@ -34,6 +34,10 @@ constexpr uint64_t FixedHoldVia=0x2743a70,LetGoVia=0x270b360;
 // place's, the inventory update's test of the pack flags, and the player states' reads of the flags StillHold writes.
 enum class Part { Mover, Setters, Capsule, Pack, Still, Solid };
 const codepins::Table& pins(const std::string& build,Part);
+// The Xbox app's build compiled the pack's and the player states' code into other functions, so the map has no place for those
+// pins: the same reads at their own places there, with the same fields. Empty for every other part.
+const std::vector<codepins::OnlyPin>& xboxOnly(Part);
+std::string differs(const discovery::Sampler&,const std::string& build,Part);   // "" when the part's code is as pinned in this build
 struct Look {
     bool permitted=false;          // partner connected, no game event here, this porter on foot
     bool partnerInTruck=false;     // the partner drives a truck and this game shows it
@@ -76,6 +80,21 @@ constexpr uint8_t CartKind=9;
 // at that place like the bike's rider instead of on the side helper.
 constexpr Seat CabSeat{"",0.43f,0.82f,1.94f,true};
 std::optional<Seat> seat(uint8_t vehicleKind,bool seated=false);
+// Every place for riders on one vehicle, the seat above first. With the riding poses on, the next ones stand on the truck's roof
+// (Roof, two abreast, as a porter stands on a carrier) and one more sits behind the bike's passenger. A carrier has one.
+// The roof slopes down to the back: each row's height was measured with rays on the truck in the game.
+constexpr float RoofFirst=-0.9f,RoofStep=0.95f,RoofSide=0.5f,RoofUp[]={3.09f,2.94f,2.75f};constexpr unsigned RoofRows=3;constexpr float BikeThirdBehind=0.55f;
+std::vector<Seat> seats(uint8_t vehicleKind,bool seated=false);
+// The place a new rider takes: the first with no other rider within SeatTaken of it, the last when every one is taken (nobody is
+// refused). `others`: where the other players who ride along are now.
+constexpr double SeatTaken=0.4;
+size_t freeSeat(const Transform& vehicle,const std::vector<Seat>&,const std::vector<std::array<double,3>>& others);
+// Two riders who got on at the same moment chose the same place: for a little while after getting on, the one with the higher player
+// number moves on to the next free one. Nothing when he stays.
+constexpr uint64_t SeatSettleMs=3000;
+struct Other { uint64_t player=0;std::array<double,3> at{}; };
+std::optional<size_t> settle(const Transform& vehicle,const std::vector<Seat>&,size_t place,uint64_t me,const std::vector<Other>& others);
+bool standing(uint8_t vehicleKind,size_t place);   // a place to stand on, not a seat: the pose, pack and states of a carrier's rider
 // The rider's own pose (rider_pose, game_offsets.md "A seated rider"): the game's mount writes these into the porter's
 // own animation records with its player-side setters (0x273f7f0 bools, 0x2741df0 floats, 0x2741c80 one-frame pulses);
 // the mod makes the same calls on getting on and clears Is_Vehicle on getting off, as the riding state's cleanup does.
@@ -210,7 +229,9 @@ private:
 // under the driver's, changing with every bump, and in the driver's game his legs went through the truck's floor and pressed the
 // truck down until it could not drive (live). LegsWeight is how much of it counts; the game's own states set it to 0 the same way.
 constexpr uint64_t StillFlags=0x5b0,StillRead=0x27926e0,WalkingRead=0x27fff90,RestRead=0x28b6179;
-constexpr uint64_t LegsWeight=0x7204,LegsSet=0x27e38c0;   // the weight wished for; the game's setter (component, weight, seconds)
+// The weight now, the one wished for, the seconds left and the whole time (LegsNow follows LegsWeight over them). LegsSet is the game's
+// setter: it writes the wish and both times, and with no time the weight itself; the Xbox app's build has it only inlined.
+constexpr uint64_t LegsNow=0x7200,LegsWeight=0x7204,LegsLeft=0x7208,LegsTime=0x720c,LegsSet=0x27e38c0;
 constexpr unsigned NoFall=34,Walking=42,NoRest=85;
 struct StillApi {
     std::function<uint64_t(uint64_t porter)> find;                          // his parameter component, checked; 0: not read
@@ -219,6 +240,8 @@ struct StillApi {
     std::function<bool(uint64_t porter)> walks;                             // the walking state runs now
     std::function<std::optional<float>(uint64_t params)> legs;               // how much his legs follow the ground, 0..1
     std::function<void(uint64_t params,float weight)> setLegs;               // at once
+    std::function<std::optional<uint8_t>(uint64_t porter)> rests;            // the part of the rest state that runs now; nothing: he does not rest
+    std::function<bool(uint64_t porter,uint8_t part)> restTo;                // asks it for another part, as its own steps do
 };
 class StillHold {
 public:
@@ -227,6 +250,23 @@ public:
     void forget() { porter_=params_=0;fall_=rest_=walk_=false;legs_=0; }
 private:
     uint64_t porter_=0,params_=0;bool fall_=false,rest_=false,walk_=false;float legs_=0;   // legs_: the weight to give back, 0: not changed
+};
+// A porter who rests (sits or sleeps on the ground) when the key to ride along is pressed. Held at a seat he kept that pose, on the
+// ground inside the vehicle (live). So he gets up first, the game's own way: asleep he is asked to sit, sitting to stand up, the two
+// requests the rest state's own steps make (RestStand, RestWake); once the state has ended (about 4.6 s) the key counts.
+constexpr uint64_t RestStand=0x28784ba,RestWake=0x287a93a;
+constexpr uint8_t RestSits=2,RestSleeps=5,RestStands=0x10;
+constexpr uint64_t RiseMs=15000;   // not up by then: the key is dropped
+class Rise {
+public:
+    enum class Say : uint8_t { Nothing, Started, Up, GaveUp };
+    // Every tick on foot: `key` pressed with a vehicle to ride in reach. True: ride along now.
+    bool tick(bool key,uint64_t porter,const StillApi&,uint64_t now);
+    Say say() const { return say_; }   // what this tick changed
+    bool rising() const { return porter_!=0; }
+    void forget() { porter_=until_=0; }
+private:
+    uint64_t porter_=0,until_=0;Say say_=Say::Nothing;
 };
 // Another player's body in THIS game while that player drives or rides: not solid. The body is put inside the vehicle every frame, and
 // its collision (the model's own) pressed this porter's truck into the ground until it hardly drove (live). The game's own switch,
@@ -259,9 +299,9 @@ struct Api {
     // setters differ from the pinned build (the ride itself still works).
     std::function<bool(uint64_t porter,const std::optional<Pose>&)> seated;
     CapsuleApi capsule;
-    PackApi pack;   // empty when the inventory update differs (the Xbox app's build: not looked up there)
+    PackApi pack;   // empty when the inventory update differs
     SolidApi solid; // empty when the switch differs
-    StillApi still; // empty when the player states differ (the Xbox app's build: not looked up there)
+    StillApi still; // empty when the player states differ
     std::function<bool(uint64_t porter,const Transform&)> exactSeat;
 };
 // The follow state (the mover's byte 0x720) of a porter, read only from a live DSPlayerMover: the mover pointer must be a user

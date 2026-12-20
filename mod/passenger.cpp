@@ -52,6 +52,52 @@ std::optional<Seat> seat(uint8_t kind,bool seated){
 #endif
     return std::nullopt;
 }
+std::vector<Seat> seats(uint8_t kind,bool seated){
+    std::vector<Seat> out;const auto first=seat(kind,seated);if(!first)return out;
+    out.push_back(*first);
+    if(!seated)return out;
+#ifndef MUTANT_PASSENGER_ONE_PLACE
+    if(kind==ds::Truck)for(unsigned row=0;row<RoofRows;++row)for(float side:{RoofSide,-RoofSide})
+#ifndef MUTANT_PASSENGER_ROOF_FLAT
+        out.push_back({"",side,RoofFirst-float(row)*RoofStep,RoofUp[row],true});
+#else
+        out.push_back({"",side,RoofFirst-float(row)*RoofStep,RoofUp[0],true});
+#endif
+    if(kind==ds::Motorbike){auto s=*first;s.forward-=BikeThirdBehind;out.push_back(s);}
+#endif
+    return out;
+}
+size_t freeSeat(const Transform& vehicle,const std::vector<Seat>& places,const std::vector<std::array<double,3>>& others){
+    for(size_t i=0;i<places.size();++i){
+        if(!places[i].place)return i;   // held on a helper: its place is the game's
+        const auto at=seatPlace(vehicle,places[i]).position;bool taken=false;
+#ifndef MUTANT_PASSENGER_SEAT_SHARED
+        for(const auto& o:others)taken=taken||std::hypot(std::hypot(o[0]-at[0],o[1]-at[1]),o[2]-at[2])<SeatTaken;
+#endif
+        if(!taken)return i;
+    }
+    return places.empty()?0:places.size()-1;
+}
+std::optional<size_t> settle(const Transform& vehicle,const std::vector<Seat>& places,size_t place,uint64_t me,const std::vector<Other>& others){
+    if(place>=places.size()||!places[place].place)return std::nullopt;
+    const auto at=seatPlace(vehicle,places[place]).position;bool shared=false;std::vector<std::array<double,3>> all;
+    for(const auto& o:others){all.push_back(o.at);
+#ifndef MUTANT_PASSENGER_BOTH_MOVE
+        if(o.player>me)continue;
+#endif
+        shared=shared||std::hypot(std::hypot(o.at[0]-at[0],o.at[1]-at[1]),o.at[2]-at[2])<SeatTaken;}
+    if(!shared)return std::nullopt;
+    const size_t next=freeSeat(vehicle,places,all);
+    if(next==place)return std::nullopt;   // every place is taken
+    return next;
+}
+bool standing(uint8_t kind,size_t place){
+#ifndef MUTANT_PASSENGER_TOP_SITS
+    return kind==CartKind||(kind==ds::Truck&&place>0);
+#else
+    (void)place;return kind==CartKind;
+#endif
+}
 std::optional<Pose> pose(uint8_t kind){
 #ifndef MUTANT_PASSENGER_POSE
     if(kind==ds::Truck)return Pose{1.0f};       // a truck with doors (0x2774483: vtable +0x120 true selects 1.0)
@@ -265,6 +311,31 @@ bool PackHold::release(uint64_t porter,const PackApi& api){
     api.set(inventory,bits,false);
     return true;
 }
+bool Rise::tick(bool key,uint64_t porter,const StillApi& api,uint64_t now){
+    say_=Say::Nothing;
+#ifdef MUTANT_PASSENGER_RISE_NEVER
+    return key;
+#endif
+    if(!porter||!api.rests||!api.restTo||(porter_&&porter!=porter_)){forget();return key;}
+    const auto part=api.rests(porter);
+    if(!rising()){
+        if(!key||!part)return key;
+        porter_=porter;until_=now+RiseMs;say_=Say::Started;
+    }
+    if(!part){forget();say_=Say::Up;return true;}
+#ifndef MUTANT_PASSENGER_RISE_FOREVER
+    if(now>=until_){forget();say_=Say::GaveUp;return false;}
+#endif
+    if(*part==RestSits)api.restTo(porter,RestStands);
+#ifndef MUTANT_PASSENGER_RISE_ASLEEP
+    if(*part==RestSleeps)api.restTo(porter,RestSits);
+#endif
+#ifndef MUTANT_PASSENGER_RISE_AT_ONCE
+    return false;
+#else
+    return key;
+#endif
+}
 bool StillHold::hold(uint64_t porter,const StillApi& api){
     if(!api.find||!api.flag||!api.set||!api.legs||!api.setLegs)return false;
     const auto params=api.find(porter);
@@ -417,16 +488,19 @@ const codepins::Table& steamPins(Part part){
         {"enable capsule",collide::Enable,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0x8a,0xcc,0xfd,0xff},
             {{"xbox",{}}}},
         {"place the seated porter",TeleportCall,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8}}};
-    // movzx edx,[rsi+0x4c7c]; test dl,1; je: the pack's wish to be hidden. Not looked up in the Xbox app's build.
+    // movzx edx,[rsi+0x4c7c]; test dl,1; je: the pack's wish to be hidden. The Xbox app's build: xboxOnly.
     static const codepins::Table pack={
         {"pack flags",PackTest,{0x0f,0xb6,0x96,0x7c,0x4c,0x00,0x00,0xf6,0xc2,0x01,0x74,0x32},{{"xbox",{}}}}};
     // The states' flag test (mov rax,[rcx+50]; mov r8,[rax+428]; .. [r8+4*(i>>5)+5b0]), Is_BasicAction's own read, and the rest
-    // state's question (mov edx,55; mov rcx,rbx). Not looked up in the Xbox app's build.
+    // state's question (mov edx,55; mov rcx,rbx). The Xbox app's build: xboxOnly.
     static const codepins::Table still={
         {"state flags",StillRead,{0x48,0x8b,0x41,0x50,0x4c,0x8b,0x80,0x28,0x04,0x00,0x00,0x4d,0x85,0xc0,0x75,0x03,0x32,0xc0,0xc3,0x8b,0xc2,0x8b,0xca,0x48,0xc1,0xe8,
             0x05,0x83,0xe1,0x1f,0x41,0x8b,0x84,0x80,0xb0,0x05,0x00,0x00,0x0f,0xa3,0xc8},{{"xbox",{}}}},
         {"walking flag",WalkingRead,{0x8b,0x98,0xb4,0x05,0x00,0x00,0x81,0xe3,0x00,0x04,0x00,0x00},{{"xbox",{}}}},
         {"rest flag",RestRead,{0xba,0x55,0x00,0x00,0x00,0x48,0x8b,0xcb,0xe8},{{"xbox",{}}}},
+        // cmp byte [rbx+0x185],1; jne; mov word [rbx+0x10a],0x10; and mov word [rbx+0x10a],2
+        {"rest stands up",RestStand,{0x80,0xbb,0x85,0x01,0x00,0x00,0x01,0x75,0x0b,0x66,0xc7,0x83,0x0a,0x01,0x00,0x00,0x10,0x00},{{"xbox",{}}}},
+        {"rest wakes",RestWake,{0x66,0xc7,0x83,0x0a,0x01,0x00,0x00,0x02,0x00,0xe9},{{"xbox",{}}}},
         {"legs weight",LegsSet,{0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2f,0xc2,0xc5,0xfa,0x11,0x89,0x04,0x72,0x00,0x00,0xc5,0xfa,0x11,0x91,0x0c,0x72,0x00,0x00,0xc5,0xfa,0x11,0x91,0x08,0x72,0x00,0x00,0x72,0x08,0xc5,0xfa,0x11,0x89,0x00,0x72,0x00,0x00,0xc3},{{"xbox",{}}}}};
     // Entity::SetCollisionEnabled, as charbody.cpp pins it.
     static const codepins::Table solid={
@@ -471,6 +545,34 @@ const codepins::Table& pins(const std::string& build,Part part){
 #else
     (void)build;return steamPins(part);
 #endif
+}
+const std::vector<codepins::OnlyPin>& xboxOnly(Part part){
+    static const std::vector<codepins::OnlyPin> none;
+    static const std::vector<codepins::OnlyPin> pack={
+        {"pack flags",image::BuildOnly{"xbox",0x288c056},{0xf6,0x87,0x7c,0x4c,0x00,0x00,0x01,0x74,0x37}}};   // test byte [rdi+0x4c7c],1; je
+    static const std::vector<codepins::OnlyPin> still={
+        {"state flags",image::BuildOnly{"xbox",0x28cd910},{0x48,0x8b,0x41,0x50,0x4c,0x8b,0x80,0x28,0x04,0x00,0x00,0x4d,0x85,0xc0,0x75,0x03,0x32,0xc0,0xc3,0x8b,0xc2,0x8b,0xca,
+            0x48,0xc1,0xe8,0x05,0x83,0xe1,0x1f,0x41,0x8b,0x84,0x80,0xb0,0x05,0x00,0x00,0x0f,0xa3,0xc8}},
+        // the fall state's gate: test byte [rcx+0x5b4],4 (flag 34)
+        {"fall flag",image::BuildOnly{"xbox",0x29245b9},{0xf6,0x81,0xb4,0x05,0x00,0x00,0x04,0x0f,0x85}},
+        // mov ebx,[rax+0x5b4]; ..; and ebx,0x400 (flag 42)
+        {"walking flag",image::BuildOnly{"xbox",0x28b109a},{0x8b,0x98,0xb4,0x05,0x00,0x00,0xc4,0xe3,0x71,0x21,0xfc,0x20,0xc5,0x40,0xc6,0xc7,0x55,0x81,0xe3,0x00,0x04,0x00,0x00}},
+        // the rest state's question: test dword [rcx+0x5b8],0x200000 (flag 85)
+        {"rest flag",image::BuildOnly{"xbox",0x29cc066},{0xf7,0x81,0xb8,0x05,0x00,0x00,0x00,0x00,0x20,0x00,0x75,0x34}},
+        {"rest stands up",image::BuildOnly{"xbox",0x29d126a},{0x80,0xbf,0x85,0x01,0x00,0x00,0x01,0x75,0x0b,0x66,0xc7,0x87,0x0a,0x01,0x00,0x00,0x10,0x00}},
+        {"rest wakes",image::BuildOnly{"xbox",0x29d18d9},{0x66,0xc7,0x87,0x0a,0x01,0x00,0x00,0x02,0x00,0xe9}},
+        // the weight followed: [rbx+0x7204] against [rbx+0x7200], over [rbx+0x7208]
+        {"legs weight",image::BuildOnly{"xbox",0x2823185},{0xc5,0xfa,0x10,0x8b,0x04,0x72,0x00,0x00,0xc5,0xfa,0x10,0x93,0x00,0x72,0x00,0x00,0xc5,0xf8,0x2e,0xca,0x7a,0x02,0x74,0x50,
+            0xc5,0xfa,0x10,0x83,0x08,0x72,0x00,0x00}}};
+    return part==Part::Pack?pack:part==Part::Still?still:none;
+}
+std::string differs(const discovery::Sampler& s,const std::string& build,Part part){
+    const auto& own=xboxOnly(part);
+    if(build!="xbox"||own.empty())return codepins::check(s,pins(build,part));
+#ifndef MUTANT_PASSENGER_XBOX_UNCHECKED
+    for(const auto& p:own)if(auto why=codepins::compare(s,p);!why.empty())return why;
+#endif
+    return {};
 }
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
@@ -532,7 +634,7 @@ Api nativeApi(discovery::Sampler& s){
             setFloat(porter,control::VehicleType,p->vehicleType);setFloat(porter,control::VehicleSeat,0);setFloat(porter,control::TurnHeading,0);
             return true;};
     }
-    if(codepins::check(s,pins(build,Part::Pack)).empty()){
+    if(differs(s,build,Part::Pack).empty()){
         a.pack.find=[&s,base](uint64_t porter){
             uint64_t v=0,inv=0,owner=0;
             return porter&&s.read(porter,&v,8)&&v==base+game::DSPlayerEntity::Vtable&&s.read(porter+game::DSPlayerEntity::InventoryComponent,&inv,8)&&inv
@@ -548,7 +650,7 @@ Api nativeApi(discovery::Sampler& s){
             return (flags&charbody::EntityCollisionFlag)!=0;};
         a.solid.set=[base](uint64_t e,bool on){reinterpret_cast<void(*)(void*,bool)>(base+charbody::SetCollisionEnabled)(reinterpret_cast<void*>(e),on);};
     }
-    if(codepins::check(s,pins(build,Part::Still)).empty()){
+    if(differs(s,build,Part::Still).empty()){
         // The porter's controller, its player state and that one's parameter component (gamelayout.h).
         auto state=[&s,base](uint64_t porter)->uint64_t{
             uint64_t v=0,c=0,p=0,back=0;
@@ -566,7 +668,18 @@ Api nativeApi(discovery::Sampler& s){
             const uint64_t p=state(porter);uint64_t slot=0;uint8_t on=0;
             return p&&s.read(p+game::DSPlayerState::Slots+8*game::DSPlayerState::WalkingSlot,&slot,8)&&slot&&s.read(slot+game::DSPlayerState::SlotRunning,&on,1)&&(on&1);};
         a.still.legs=[&s](uint64_t k)->std::optional<float>{float w=0;if(!s.read(k+LegsWeight,&w,4)||!(w>=0&&w<=1))return std::nullopt;return w;};
-        a.still.setLegs=[base](uint64_t k,float w){reinterpret_cast<void(*)(uint64_t,float,float)>(base+LegsSet)(k,w,0.0f);};
+        a.still.setLegs=[](uint64_t k,float w){   // what the setter writes for no time at all
+            for(const auto& [at,v]:{std::pair{LegsWeight,w},{LegsTime,0.0f},{LegsLeft,0.0f},{LegsNow,w}})std::memcpy(reinterpret_cast<void*>(k+at),&v,4);};
+        auto resting=[&s,state](uint64_t porter)->uint64_t{   // the rest state's slot while it runs
+            const uint64_t p=state(porter);uint64_t slot=0,back=0;uint8_t on=0;
+            return p&&s.read(p+game::DSPlayerState::Slots+8*game::DSPlayerState::RestSlot,&slot,8)&&slot&&s.read(slot+game::DSPlayerState::SlotOwner,&back,8)&&back==p
+                &&s.read(slot+game::DSPlayerState::SlotRunning,&on,1)&&(on&1)?slot:uint64_t(0);};
+        a.still.rests=[&s,resting](uint64_t porter)->std::optional<uint8_t>{
+            const uint64_t slot=resting(porter);uint8_t part=0;
+            if(!slot||!s.read(slot+game::DSPlayerState::RestPart,&part,1))return std::nullopt;return part;};
+        a.still.restTo=[resting](uint64_t porter,uint8_t part){
+            const uint64_t slot=resting(porter);if(!slot)return false;
+            const uint16_t ask=part;std::memcpy(reinterpret_cast<void*>(slot+game::DSPlayerState::RestAsk),&ask,2);return true;};   // the next byte: not forced
     }
     constexpr uint64_t CapsuleRef=collide::SamCapsuleRef,CapsuleBias=collide::WeakBias,CapsuleVtable=collide::CapsuleVtable;
     constexpr uint64_t CapsuleMover=collide::CapMover,CapsuleSlots=collide::CapDisable;

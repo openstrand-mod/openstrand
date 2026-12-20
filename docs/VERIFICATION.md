@@ -766,8 +766,19 @@ stood out through the truck's roof on both screens. Fixed, next record.
 the drive; on both screens nobody came through the roof. The driver's truck did not sink (0.0 m) and drove 58 to 77 m with two
 presses of W in all fifteen runs with the final change; with only the body made not solid it drove 2 to 6 m a press in three of four.
 After getting off the passenger stood again, or crouched again when they had been crouching before they boarded (left idle for about a
-minute, Sam sits down by himself). Bike: four runs, 54 to 60 m with two presses, the passenger's hips at 1.18 m behind the driver's at 1.04 m. Result: passed. Not seen: the Xbox app's build (the rider
-still stands there), a real second PC, and more than one passenger.
+minute, Sam sits down by himself). Bike: four runs, 54 to 60 m with two presses, the passenger's hips at 1.18 m behind the driver's at 1.04 m. Result: passed. Not seen then: the Xbox app's build, a
+real second PC, and more than one passenger (next record).
+
+**2026-12-20, live, the rest of riding along, Episode 3 save.** *Garage:* two runs got off inside a garage; the game lifted the passenger
+19.2 m onto its roof and the mod put them back beside the truck both times. *Two passengers, three copies on one PC:* on the
+truck one sat in the cab and one stood on the roof, on the bike one sat behind the other; no gap to their places over drives of 66 m
+and 46 m, both set down on the ground. Passengers who sat resting when the key was pressed got up first and then boarded. A bike that went
+off a 15 m drop threw its driver off and both passengers were set down beside it. *Xbox app's build as the passenger:* sits in the cab,
+pack hidden, held on the seat over 78 m, hips level with the driver's. *Two real PCs:* the second PC's passenger sat in the cab over 64 m, stayed
+on the seat and stood beside the truck after. Result: passed. More than two passengers, and a sleeping passenger, were only tested without a game.
+**Seen and not fixed:** while the vehicle moves, the driver's game draws a passenger behind their seat by the network's delay (about the
+truck's rear at speed; right again when it stops); and on steep ground a passenger's game can draw the driver above the cab, because the truck
+shown there stands lower on its springs than the real one.
 
 **2026-12-11, live, native Use Vehicle, two copies on one PC.** A garage truck's actor-backed
 follower was attached in the guest's game. The initial position at 2.88 m produced no native offer.

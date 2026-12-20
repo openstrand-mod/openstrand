@@ -936,6 +936,8 @@ struct Runtime final {
     std::array<double,3> seatTarget{};bool seatMoved=false;   // where the held rider was last put, and whether the game took it
     void movePassenger();
     // rider_pose (passenger.h Pose): the game's riding controls are on this porter while he rides along.
+    mod::passenger::Rise rise;   // he rests when the key is pressed: he gets up first (passenger.h Rise)
+    size_t riderPlace=0;uint64_t riderOnAt=0;   // which of the vehicle's places this rider has (passenger.h seats)
     bool riderSeated=false;float riderType=0;mod::passenger::Height riderHeight;
     struct RideCounts { unsigned seated=0,stood=0,reseats=0,setDowns=0,setDownTries=0,lastResorts=0,keptOut=0,pushes=0,pushRefused=0; std::array<double,3> setDownAt{}; };
     RideCounts rideCount;std::array<double,3> riderHere{};uint64_t keptOutOthersAt=0,pushedAt=0;
@@ -949,7 +951,7 @@ struct Runtime final {
     // Set down beside the vehicle with a ground check (passenger.h setDownPlaces): each place with the game's ground
     // placement and read back; the first that stands on ground near the vehicle's height is kept, else the last resort
     // (beside him at the vehicle's own height, exactly).
-    void setDownBeside(const std::optional<mod::puppet::Transform>& vehicle,uint8_t kind,const std::optional<mod::puppet::Transform>& here,uint64_t porterEntity);
+    void setDownBeside(const std::optional<mod::puppet::Transform>& vehicle,uint8_t kind,const std::optional<mod::puppet::Transform>& here,uint64_t porterEntity,uint64_t now);
     // Kept at the seat's height (passenger.h Height): a `place` seat's rider found off it is moved there exactly and held again.
     void keepSeatHeight(const mod::puppet::Anchor& anchor,const std::optional<mod::puppet::Transform>& here,const std::optional<mod::puppet::Transform>& at,uint8_t kind,uint8_t mover,uint64_t now);
     void tickPassenger(const mod::puppet::Anchor& anchor,bool connected,uint64_t now);
@@ -957,8 +959,10 @@ struct Runtime final {
     std::string passengerTest(const std::string& args,const mod::puppet::Anchor& anchor);
     void watchPassenger(const mod::puppet::Anchor& anchor);
     // `goto`: where it asked to be, watched for a while after (join.h liftedOff).
-    mod::puppet::Transform gotoAsked{};uint64_t gotoUntil=0;std::function<void(uint64_t,const mod::puppet::Transform&)> gotoExact;
+    mod::puppet::Transform gotoAsked{};uint64_t gotoUntil=0;
+    const char* liftedWhat="RIDE goto";   // whose move watchGoto is watching, for its line
     void watchGoto(uint64_t now);
+    void watchLift(const mod::puppet::Transform& place,double z,uint64_t now);
     void tickRide(const mod::puppet::Anchor& anchor,uint64_t now);
     // --- What the other players carry, drawn on their bodies (cargo_stack.h): one stack per body, by the player's id
     // (config others_carry: the nearest N others who carry something and whose body wears a copy of the backpack).
@@ -1549,7 +1553,7 @@ struct Runtime final {
     // it), the fake ground placement (ground at one height, none at x >= the cliff), his riding controls, and the
     // vehicles the fleet made here.
     uint8_t fakeRideKind=0,fakeMover=0;std::optional<mod::puppet::Transform> fakeHeld;double fakeRoof=std::nan("");
-    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;uint8_t fakePackFlags=0x44;uint32_t fakeStates=2;float fakeLegs=1;std::set<uint64_t> fakeNotSolid;   // fakeStates: bit 0 no fall, 1 walking, 2 no rest
+    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;uint8_t fakePackFlags=0x44;uint32_t fakeStates=2;float fakeLegs=1;std::optional<uint8_t> fakeRest;std::set<uint64_t> fakeNotSolid;   // fakeStates: bit 0 no fall, 1 walking, 2 no rest
 
     std::map<uint64_t,mod::puppet::Transform> fakeVehicles;uint64_t fakeVehicleNext=0x7000000;
     static constexpr uint64_t FakeOwnVehicle=0x6f00000;
@@ -1614,6 +1618,8 @@ struct Runtime final {
         a.still.walks=[](uint64_t){return true;};
         a.still.legs=[this](uint64_t){return std::optional<float>(fakeLegs);};
         a.still.setLegs=[this](uint64_t,float w){fakeLegs=w;};
+        a.still.rests=[this](uint64_t){return fakeRest;};
+        a.still.restTo=[this](uint64_t,uint8_t part){if(fakeRest)fakeRest=part;return bool(fakeRest);};   // at once; the test ends it
         a.pack.find=[](uint64_t porter){return porter;};
         a.pack.flags=[this](uint64_t){return std::optional<uint8_t>(fakePackFlags);};
         a.pack.set=[this](uint64_t,uint8_t bits,bool on){fakePackFlags=uint8_t(on?fakePackFlags|bits:fakePackFlags&~bits);};

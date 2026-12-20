@@ -57,8 +57,9 @@ namespace DSPlayerController {
 constexpr uint64_t Vtable=0x3d6f488,Controls=0x5370,State=0x54a0;
 }
 // DSPlayerState: back pointer to the porter +0x30, the DSPlayerParamComponent +0x428, the states' slots from +0x820 (one pointer
-// each; a state's byte +8 bit 0: running), the walking state in slot 36.
-namespace DSPlayerState { constexpr uint64_t Vtable=0x3d82348,Owner=0x30,Params=0x428,Slots=0x820,SlotRunning=0x8;constexpr unsigned WalkingSlot=36; }
+// each; a state's byte +8 bit 0: running, +0x50: the DSPlayerState), the walking state in slot 36, the rest state in slot 22 (the part
+// that runs +0x108, the part asked for next +0x10a).
+namespace DSPlayerState { constexpr uint64_t Vtable=0x3d82348,Owner=0x30,Params=0x428,Slots=0x820,SlotRunning=0x8,SlotOwner=0x50,RestPart=0x108,RestAsk=0x10a;constexpr unsigned WalkingSlot=36,RestSlot=22; }
 namespace DSPlayerParamComponent { constexpr uint64_t Vtable=0x3d7cb10; }
 // DSPlayerLifeComponent (+0x54e0): blood +0xc0 of +0xc4, stamina +0x110 of +0x104 (ceiling +0x108).
 namespace DSPlayerLifeComponent {

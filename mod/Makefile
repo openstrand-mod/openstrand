@@ -813,7 +813,15 @@ build/fake-ridecam-never.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDECAM_NEVER -fPIC -shared $(SRC) -o $@
 build/fake-collision-never.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_COLLISION_NEVER -fPIC -shared $(SRC) -o $@
-VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so build/fake-pause-flag.so
+build/fake-setdown-lifted.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SETDOWN_LIFTED -fPIC -shared $(SRC) -o $@
+build/fake-riders-one-place.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PASSENGER_SEAT_SHARED -fPIC -shared $(SRC) -o $@
+build/fake-seat-stays-shared.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SEAT_STAYS_SHARED -fPIC -shared $(SRC) -o $@
+build/fake-rider-rests.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PASSENGER_RISE_NEVER -fPIC -shared $(SRC) -o $@
+VEHICLE_FAKES = build/fake-rider-rests.so build/fake-riders-one-place.so build/fake-seat-stays-shared.so build/fake-rider-stands.so build/fake-setdown-lifted.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so build/fake-pause-flag.so
 # Driven followers (test_drivefollow_group.py must fail on each): no body probe after spawn, dropping valid heard inputs
 # before Follower::push, and keeping a mismatched-kind ydrive copy instead of removing it.
 build/fake-drive-no-body-probe.so: $(SRC) $(HEADERS) | build
@@ -1286,7 +1294,7 @@ build/passenger-test: $(PASSENGER_SRC) passenger.h collide.h codepins.h fakexbox
 	$(CXX) $(FLAGS) $(PASSENGER_SRC) -o $@
 passenger-test: build/passenger-test
 	./build/passenger-test
-	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED PASSENGER_PACK_ANY_RIDE PASSENGER_PACK_ONCE PASSENGER_PACK_GAMES_BITS PASSENGER_PACK_STALE PASSENGER_XBOX_WRONG_TABLE PASSENGER_SOLID_STAYS PASSENGER_SOLID_PIECES PASSENGER_SOLID_NEVER_BACK PASSENGER_SOLID_ANY_BODY PASSENGER_SOLID_STALE PASSENGER_STILL_LEGS PASSENGER_STILL_LEGS_KEPT PASSENGER_STILL_FALLS PASSENGER_STILL_RESTS PASSENGER_STILL_WALKS PASSENGER_STILL_ONCE PASSENGER_STILL_GAMES_FLAGS PASSENGER_STILL_STALE PASSENGER_STILL_WALK_ALWAYS && echo KILLED the passenger Xbox, pack and seat mutants
+	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED PASSENGER_PACK_ANY_RIDE PASSENGER_PACK_ONCE PASSENGER_PACK_GAMES_BITS PASSENGER_PACK_STALE PASSENGER_XBOX_WRONG_TABLE PASSENGER_XBOX_UNCHECKED PASSENGER_ONE_PLACE PASSENGER_ROOF_FLAT PASSENGER_RISE_NEVER PASSENGER_RISE_FOREVER PASSENGER_RISE_ASLEEP PASSENGER_RISE_AT_ONCE PASSENGER_BOTH_MOVE PASSENGER_SEAT_SHARED PASSENGER_TOP_SITS PASSENGER_SOLID_STAYS PASSENGER_SOLID_PIECES PASSENGER_SOLID_NEVER_BACK PASSENGER_SOLID_ANY_BODY PASSENGER_SOLID_STALE PASSENGER_STILL_LEGS PASSENGER_STILL_LEGS_KEPT PASSENGER_STILL_FALLS PASSENGER_STILL_RESTS PASSENGER_STILL_WALKS PASSENGER_STILL_ONCE PASSENGER_STILL_GAMES_FLAGS PASSENGER_STILL_STALE PASSENGER_STILL_WALK_ALWAYS && echo KILLED the passenger Xbox, pack and seat mutants
 .PHONY: passenger-test
 test: passenger-test
 

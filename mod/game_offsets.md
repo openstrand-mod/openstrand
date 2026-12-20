@@ -2448,6 +2448,17 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   player states set it to 0 and back to 1. On the held passenger it read -0.3 to -0.6 and changed with the road (the hips'
   model height was always it plus 0.18); with the weight 0 the hips stood at 0.176 against the driver's 0.179. The driver's own weight
   is 1 with an offset of 0 (why: not found).
+- **The rest state** (slot 22 of the player state's slots, vtable `0x3d829c8`; `slot+0x50` is the DSPlayerState, `slot+8` bit 0:
+  running). The part that runs is the byte `+0x108`, the part asked for next `+0x10a` with `+0x10b` (forced) beside it, applied by
+  `0x2792680`. Part 2 sits, 5 sleeps, 0x10 stands up. The state's own steps ask by `mov word [rbx+0x10a]`: 0x10 at `0x28784c3`
+  (Xbox `0x29d1273`), 2 from asleep at `0x287a93a` (Xbox `0x29d18d9`). Live: after 0x10 the porter stands in about 4.6 s and the slot
+  stops by itself. A porter boarded while resting kept the pose, so the mod asks for these first (passenger.h `Rise`).
+- **The truck's roof** (live, rays down on a standing truck, metres over its own position): 3.09 at 0.9 behind its middle, 2.94 at
+  1.85, 2.75 at 2.8.
+- **The Xbox app's build:** the same fields, read by code compiled into other functions (RVAs there): the flag test `0x28cd910`
+  (same bytes), the fall gate `0x29245b9` (`+0x5b4` bit 2), walking `0x28b109a` (`+0x5b4` bit 10), rest `0x29cc066` (`+0x5b8` bit
+  21), the legs' weight `0x2823185` (`+0x7200..+0x7208`), the pack's wish `0x288c056` (`+0x4c7c`). The weight's setter exists there
+  only inlined, so the mod writes what it writes for no time at all: `+0x7200` and `+0x7204` the weight, `+0x7208` and `+0x720c` 0.
 - **Another player's body is solid for a vehicle (live, 2026-12-20):** the made body (`DSPlayerAKukanEntity`) has the collision flag
   (`+0x88` bit 14). Placed in the cab of the driver's own truck it pressed the truck down by up to 0.7 m, and neither W nor S moved it;
   once the passenger got off, the truck rose and drove at 10 m/s. Its vtable slot `+0xf0` is the plain `Entity::SetCollisionEnabled`
@@ -2466,8 +2477,8 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   found: still at the asked height (within 5 mm) means no hit. The mod tries beside the vehicle on his side, the other
   side, behind and in front, each at the vehicle's height plus 1 m, and keeps the first that stands within 2.5 m below
   to 2 m above the vehicle's height; with none, beside him at the vehicle's own height exactly (passenger.h
-  `setDownPlaces`, `landed`, `lastResort`). Inside a garage the teleport puts him on the roof although the place was right (live:
-  asked 143.63, stood at 163.47). Open. Nothing longer than the game's 2 m probe was found to call.
+  `setDownPlaces`, `landed`, `lastResort`). Inside a garage the game lifts him onto the roof shortly after, although the place was right (live:
+  asked 143.63, stood at 163.47); the mod watches for that for 3 s and puts him back at the place (join.h `liftedOff`). Nothing longer than the game's 2 m probe was found to call.
 - **Other players' vehicles are solid:** none has collision objects (pooled creation, above), so for a porter on foot
   the partner truck's keep-out box now covers every vehicle the fleet shows, parked ones too (othervehicles.h
   `keepOut`, the exact teleport as before). For a porter driving his own vehicle (`vehicle_push`): the vehicle is an

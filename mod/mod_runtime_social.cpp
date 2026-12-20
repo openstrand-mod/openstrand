@@ -1462,6 +1462,12 @@ namespace mod_runtime {
              <<" | takes "<<d.takes.load()<<"/"<<d.takeHits.load();
             note((o.str()+"\n").c_str());
         }
+        if(rider.riding())rise.forget();
+        else{   // he rests: up first, then the key counts (passenger.h Rise)
+            const bool reach=l.permitted&&!l.saveBusy&&l.partnerInTruck&&l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free;
+            using Say=mod::passenger::Rise::Say;auto say=Say::Nothing;
+            if(rise.rising()||(l.key&&reach)){l.key=rise.tick(l.key,anchor.entity,passengerApi.still,now);say=rise.say();}
+            if(say!=Say::Nothing)note(say==Say::Started?"PASSENGER key: resting, getting up first\n":say==Say::Up?"PASSENGER up from the rest\n":"PASSENGER did not get up: not now\n");}
         // From above or below the seat (a roof, a ledge): moved to the vehicle first, or refused (passenger.h board).
         auto boarding=mod::passenger::Board::Hold;std::optional<mod::puppet::Transform> boardTo;
         if(l.key&&!rider.riding()&&seat&&at&&here){
@@ -1479,13 +1485,21 @@ namespace mod_runtime {
             o<<")\n";note(o.str().c_str());}
         switch(rider.tick(l)){
             case mod::passenger::Do::GetOn:{
+                if(chosen&&seat&&at){   // a place nobody sits or stands on yet
+                    const auto places=mod::passenger::seats(chosen->kind,config.riderPose);
+                    std::vector<std::array<double,3>> others;
+                    for(const auto& s:othersShown)if(s.render.state.flags&ds::Passenger)others.push_back(mod::puppet::fromState(s.render.state.position,s.render.state.yaw).position);
+                    riderPlace=mod::passenger::freeSeat(*at,places,others);if(riderPlace<places.size())seat=places[riderPlace];
+                    if(riderPlace)note(("PASSENGER place "+std::to_string(riderPlace+1)+" of "+std::to_string(places.size())+": the ones before it are taken\n").c_str());
+                }else riderPlace=0;
+                const uint8_t riderKind=chosen&&mod::passenger::standing(chosen->kind,riderPlace)?mod::passenger::CartKind:chosen?chosen->kind:uint8_t(0);
                 if(boardTo&&rideTeleport){   // the game's teleport with its ground placement (a dismount first), then the hold
                     auto porter=mod::join::readPorter(*sampler,localNow());
                     try{if(porter.readable){rideTeleport(porter.player,*boardTo);std::ostringstream o;o<<"PASSENGER moved to the vehicle first ("<<std::fixed<<std::setprecision(1)
                         <<here->position[2]-at->position[2]<<" m above the vehicle) to "<<boardTo->position[0]<<","<<boardTo->position[1]<<","<<boardTo->position[2]<<"\n";note(o.str().c_str());}}
                     catch(const std::exception& e){note((std::string("PASSENGER move to the vehicle failed: ")+e.what()+"\n").c_str());}}
                 if(seat&&(seat->place?(at&&passengerApi.hold(anchor.entity,mod::passenger::seatPlace(*at,*seat))):passengerApi.attach(anchor.entity,rider.truck(),*seat))){if(seat->place)heldSeat=*seat;}
-                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){groupRideId=chosen->id;if(at)ridden.see(*at,chosen->kind);riderHeight.reset();note(("PASSENGER on player "+std::to_string(chosen->id/16)+(chosen->kind==ds::Truck?"'s truck\n":chosen->kind==mod::passenger::CartKind?"'s floating carrier\n":"'s bike\n")).c_str());seatRider(anchor.entity,chosen->kind);}
+                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){groupRideId=chosen->id;riderOnAt=now;if(at)ridden.see(*at,chosen->kind);riderHeight.reset();note(("PASSENGER on player "+std::to_string(chosen->id/16)+(chosen->kind==ds::Truck?"'s truck\n":chosen->kind==mod::passenger::CartKind?"'s floating carrier\n":"'s bike\n")).c_str());seatRider(anchor.entity,riderKind);}
                 else{rider.forget();ridden.clear();note("PASSENGER refused by the game\n");}
                 break;}
             case mod::passenger::Do::GetOff:{
@@ -1493,7 +1507,7 @@ namespace mod_runtime {
                 // Set down beside the vehicle (where it is now, else where it last was: a game event or the fleet may
                 // have taken it this tick) on the ground, never where he hung: held up high he would fall from there.
                 if(!at&&ridden.vehicle(at))note("PASSENGER set down beside the vehicle's last place\n");
-                if(rideTeleport)setDownBeside(ridden.vehicle(at),ridden.kind(),here,anchor.entity);
+                if(rideTeleport)setDownBeside(ridden.vehicle(at),ridden.kind(),here,anchor.entity,now);
                 else note("PASSENGER set-down unavailable: no teleport\n");
                 standRider(anchor.entity);
                 ridden.clear();
@@ -1501,10 +1515,20 @@ namespace mod_runtime {
             default:break;
         }
         if(rider.riding()&&at)ridden.see(*at,chosen->kind);
+#ifndef MOD_MUTANT_SEAT_STAYS_SHARED
+        if(rider.riding()&&at&&chosen&&heldSeat&&now<riderOnAt+mod::passenger::SeatSettleMs){   // someone got on at the same moment
+            const auto places=mod::passenger::seats(chosen->kind,config.riderPose);std::vector<mod::passenger::Other> others;
+            for(const auto& s:othersShown)if(s.render.state.flags&ds::Passenger)others.push_back({s.id,mod::puppet::fromState(s.render.state.position,s.render.state.yaw).position});
+            if(const auto next=mod::passenger::settle(*at,places,riderPlace,config.playerId,others)){
+                note(("PASSENGER two got on at once: to place "+std::to_string(*next+1)+" of "+std::to_string(places.size())+"\n").c_str());
+                standRider(anchor.entity);riderPlace=*next;heldSeat=places[*next];riderHeight.reset();
+                seatRider(anchor.entity,mod::passenger::standing(chosen->kind,riderPlace)?mod::passenger::CartKind:chosen->kind);}}
+#endif
         if(!rider.riding()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}
-        else if(mod::passenger::packHidden(ridden.kind(),riderSeated)&&riderPack.hold(anchor.entity,passengerApi.pack))
+        const uint8_t rideKind=mod::passenger::standing(ridden.kind(),riderPlace)?mod::passenger::CartKind:ridden.kind();
+        if(rider.riding()&&mod::passenger::packHidden(rideKind,riderSeated)&&riderPack.hold(anchor.entity,passengerApi.pack))
             note("PASSENGER pack hidden in the cab\n");
-        if(rider.riding()&&riderSeated)keepSeated(anchor.entity,ridden.kind());
+        if(rider.riding()&&riderSeated)keepSeated(anchor.entity,rideKind);
         if(rider.riding()&&here&&now>=riderNotedAt+2000){riderNotedAt=now;std::ostringstream o;o<<"PASSENGER riding at "<<here->position[0]<<","<<here->position[1]<<","<<here->position[2];
             if(heldSeat)o<<" seat at "<<seatTarget[0]<<","<<seatTarget[1]<<","<<seatTarget[2]<<(seatMoved?" (held there)":" (not held: the game's hold is off)");o<<"\n";note(o.str().c_str());}
         if(config.saveGuard&&saveGuardApi){

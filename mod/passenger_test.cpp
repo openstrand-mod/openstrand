@@ -49,6 +49,23 @@ int main(){
       CHECK(bike&&bike->place&&bike->forward<-0.9f&&bike->right==0&&!truck->place);   // held at a place behind the driver
       {Transform v;v.position={10,20,30};v.rotation={0,1,0, -1,0,0, 0,0,1};   // facing -x
        auto p=seatPlace(v,*bike);CHECK(std::fabs(p.position[0]-(10-double(bike->forward)))<1e-6&&std::fabs(p.position[1]-20)<1e-6&&std::fabs(p.position[2]-(30+double(bike->up)))<1e-6&&p.rotation==v.rotation);}
+      {   // more riders than one: each takes the first free place, the last when all are taken; nobody is refused
+        Transform v;v.position={100,200,30};v.rotation={0,1,0,-1,0,0,0,0,1};   // right is +y, forward is -x
+        const auto t=seats(2,true),b=seats(1,true);
+        CHECK(t.size()==1+2*RoofRows&&t[0].up==CabSeat.up&&b.size()==2&&seats(CartKind,true).size()==1&&seats(3,true).empty()&&seats(2).size()==1&&seats(1).size()==1);
+        CHECK(t[1].up==3.09f&&t[2].up==3.09f&&t[3].up==2.94f&&t[6].up==2.75f);   // the roof's own height at each row
+        std::vector<std::array<double,3>> on;CHECK(freeSeat(v,t,on)==0);
+        for(size_t i=0;i<t.size();++i){CHECK(freeSeat(v,t,on)==i);on.push_back(seatPlace(v,t[i]).position);on.back()[0]+=0.2;}
+        CHECK(freeSeat(v,t,on)==t.size()-1);
+        on.erase(on.begin());CHECK(freeSeat(v,t,on)==0);                       // the cab is free again
+        // Two got on at the same moment: the higher number moves to the next free place, the lower one stays.
+        const auto first=seatPlace(v,t[1]).position,cab=seatPlace(v,t[0]).position;
+        CHECK(settle(v,t,1,4,{{1,cab},{3,first}})==size_t(2)&&!settle(v,t,1,3,{{1,cab},{4,first}})&&!settle(v,t,1,4,{{1,cab}})&&!settle(v,t,9,4,{{3,first}}));
+        CHECK(settle(v,t,0,2,{{1,cab},{3,first}})==size_t(2));
+        {std::vector<Other> full;for(const auto& s:t)full.push_back({1,seatPlace(v,s).position});CHECK(!settle(v,t,t.size()-1,9,full));}
+        CHECK(freeSeat(v,b,{seatPlace(v,b[0]).position})==1&&freeSeat(v,b,{{100,200,30}})==0&&freeSeat(v,seats(2),{v.position})==0);
+        CHECK(!standing(2,0)&&standing(2,1)&&standing(CartKind,0)&&!standing(1,1)&&!standing(1,0));
+      }
       CHECK(!seat(0)&&!seat(3)&&!box(0)&&!box(3));
       {auto cart=seat(CartKind);CHECK(cart&&cart->place&&cart->up>0.5f&&cart->forward==0&&cart->right==0&&!box(CartKind));}   // standing on another player's carrier
       CHECK(box(2)&&box(1)&&box(1)->halfRight<box(2)->halfRight&&box(1)->halfForward<box(2)->halfForward);
@@ -214,6 +231,21 @@ int main(){
       put(NoFall,false);CHECK(held.hold(10,api));current=21;writes=0;
       CHECK(!held.release(10,api)&&!writes);                                  // another porter's component (a load): not written
     }
+    {   // the key while he rests: he gets up the game's own way first, then it counts
+      std::optional<uint8_t> part;std::vector<int> asked;StillApi api;
+      api.rests=[&](uint64_t){return part;};api.restTo=[&](uint64_t,uint8_t p){asked.push_back(p);return true;};
+      Rise r;using Say=Rise::Say;
+      CHECK(r.tick(true,10,api,0)&&!r.tick(false,10,api,0)&&r.say()==Say::Nothing&&asked.empty());   // on his feet: at once
+      part=RestSits;CHECK(!r.tick(false,10,api,0)&&!r.rising()&&asked.empty());                      // no key: his rest is his own
+      part=RestSleeps;CHECK(!r.tick(true,10,api,1000)&&r.say()==Say::Started&&r.rising()&&asked==std::vector<int>{RestSits});
+      part=uint8_t(3);CHECK(!r.tick(false,10,api,1100)&&r.say()==Say::Nothing&&asked.size()==1);     // on the way: left alone
+      part=RestSits;CHECK(!r.tick(true,10,api,1200)&&asked==(std::vector<int>{RestSits,RestStands}));
+      part=RestStands;CHECK(!r.tick(false,10,api,5000)&&asked.size()==2);
+      part.reset();CHECK(r.tick(false,10,api,5800)&&r.say()==Say::Up&&!r.rising()&&!r.tick(false,10,api,5900)&&r.say()==Say::Nothing);
+      part=RestStands;CHECK(!r.tick(true,10,api,10000)&&!r.tick(false,10,api,10000+RiseMs-1)&&!r.tick(false,10,api,10000+RiseMs)&&r.say()==Say::GaveUp&&!r.rising());
+      CHECK(!r.tick(true,10,api,50000)&&!r.tick(false,11,api,50001)&&!r.rising());                    // another porter (a load): dropped
+      CHECK(r.tick(true,10,StillApi{},0));                                                           // not readable: as before
+    }
     {   // other players' bodies: not solid while they are in a vehicle, and only what this switched is switched back
       std::map<uint64_t,bool> world{{1,true},{2,true},{3,false}};unsigned writes=0;bool readable=true;
       SolidApi api;
@@ -238,10 +270,17 @@ int main(){
     {   // each part of the Xbox app's build is checked against its own pins, never another part's
         for(Part part:{Part::Pack,Part::Still,Part::Solid})CHECK(pins("xbox",part).front().rva==pins("",part).front().rva&&pins("xbox",part).size()==pins("",part).size());
     }
-    {   // not looked up in the Xbox app's build: refused there, so the pack stays as it is
+    {   // the Xbox app's build has its own places for them: the pinned layout is refused there, its own bytes pass, one other byte does not
         for(Part part:{Part::Pack,Part::Still}){
             auto img=std::make_unique<mod::fakexbox::Image>();img->put(pins("",part));
-            CHECK(!mod::codepins::check(img->sampler,pins("xbox",part)).empty());}
+            CHECK(!mod::codepins::check(img->sampler,pins("xbox",part)).empty()&&!differs(img->sampler,"xbox",part).empty());
+            auto own=std::make_unique<mod::fakexbox::Image>();CHECK(!xboxOnly(part).empty());
+            for(const auto& p:xboxOnly(part))own->bytes(p.at.rva,p.bytes);
+            CHECK(differs(own->sampler,"xbox",part).empty());
+            for(const auto& p:xboxOnly(part)){own->mem[p.at.rva+p.bytes.size()-1]^=1;CHECK(!differs(own->sampler,"xbox",part).empty());own->bytes(p.at.rva,p.bytes);}
+            auto steam=std::make_unique<mod::fakexbox::Image>();steam->put(pins("",part));
+            CHECK(differs(steam->sampler,"",part)==mod::codepins::check(steam->sampler,pins("",part)));}
+        for(Part part:{Part::Mover,Part::Setters,Part::Capsule,Part::Solid})CHECK(xboxOnly(part).empty());
     }
     {   // the Xbox app's build: its own tables pass on an image laid out so; the pinned tables do not, nor its tables on the pinned layout
         using mod::fakexbox::Image;
