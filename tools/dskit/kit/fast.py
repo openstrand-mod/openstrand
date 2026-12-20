@@ -57,6 +57,7 @@ TIMERS = {
     'signals': 'call-out gap 8 s -> 1 s, voice gap 4 s -> 1 s: repeated call-outs are told sooner and more often',
     'pings': 'relay mark every 2 s -> 0.2 s; call-out gaps as signals',
     'orders': 'group orders join settle 15 s -> 3 s, step 1 s -> 0.2 s',
+    'mulesteal': 'a stolen case is taken home after 240 s -> 40 s (the checks of the case on the MULE take about 20 s before that)',
     'groupbt': 'BT settle 10 s -> 1 s',
     'ui': 'chat poll 2 s -> 0.2 s; relay status line every 10 s -> 2 s',
     'strand': 'offer strand settle 20 s -> 1 s, rescan 60 s -> 2 s, timeout 60 s -> 10 s',

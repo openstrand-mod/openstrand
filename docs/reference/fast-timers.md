@@ -201,6 +201,7 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `mod.roadReadMs` | 1000 ms | 200 ms | `mod/mod.cpp:4625` |
 | `mod.voidReadMs` | 1000 ms | 200 ms | `mod/mod.cpp:4666` |
 | `mod.relayStatusLogMs` | 10000 ms | 2000 ms | `mod/mod.cpp:470` |
+| `mod.caseHomeAfterMs` | 240000 ms | 40000 ms | `mod/mod_runtime_cases.cpp` |
 
 ## Game-side timers not changed
 

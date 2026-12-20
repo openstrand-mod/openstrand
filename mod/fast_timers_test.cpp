@@ -6,6 +6,7 @@
 #include "carryplayer.h"
 #include "chat.h"
 #include "config.h"
+#include "caseledger.h"
 #include "fast_timers.h"
 #include "fights.h"
 #include "groupevents.h"
@@ -187,6 +188,8 @@ int main(){
     checkFaster(f.roadReadMs,n.roadReadMs);
     checkFaster(f.voidReadMs,n.voidReadMs);
     checkFaster(f.relayStatusLogMs,n.relayStatusLogMs);
+    checkFaster(f.caseHomeAfterMs,n.caseHomeAfterMs);
+    assert(n.caseHomeAfterMs==mod::caseledger::Config{}.homeAfterMs);   // off: the ledger's own value
 
     // Helper that exercises mod functions under the currently active timer mode.
     auto verifyBehaviour=[](const mod::Timers& t){

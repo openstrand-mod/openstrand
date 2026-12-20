@@ -138,6 +138,7 @@ struct Timers {
     uint64_t roadReadMs=1000;
     uint64_t voidReadMs=1000;
     uint64_t relayStatusLogMs=10000;
+    uint64_t caseHomeAfterMs=240000;   // a MULE keeps a stolen case this long (caseledger::Config::homeAfterMs)
 };
 inline const Timers& normalTimers(){
     static const Timers t{};
@@ -274,7 +275,8 @@ inline const Timers& fastTimers(){
         /*orderReadMs*/ 200,
         /*roadReadMs*/ 200,
         /*voidReadMs*/ 200,
-        /*relayStatusLogMs*/ 2000
+        /*relayStatusLogMs*/ 2000,
+        /*caseHomeAfterMs*/ 40000   // the live check reads the case on the MULE first (about 20 s)
     };
     return t;
 #endif
