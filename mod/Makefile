@@ -1286,8 +1286,9 @@ build/passenger-test: $(PASSENGER_SRC) passenger.h collide.h codepins.h fakexbox
 	$(CXX) $(FLAGS) $(PASSENGER_SRC) -o $@
 passenger-test: build/passenger-test
 	./build/passenger-test
-	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED PASSENGER_PACK_ANY_RIDE PASSENGER_PACK_ONCE PASSENGER_PACK_GAMES_BITS PASSENGER_PACK_STALE && echo KILLED the passenger Xbox and pack mutants
+	python3 -B mutants.py --sources "$(PASSENGER_SRC)" --prefix build/mutant-passenger-xbox- PASSENGER_XBOX_PINNED PASSENGER_PACK_ANY_RIDE PASSENGER_PACK_ONCE PASSENGER_PACK_GAMES_BITS PASSENGER_PACK_STALE PASSENGER_XBOX_WRONG_TABLE PASSENGER_SOLID_STAYS PASSENGER_SOLID_PIECES PASSENGER_SOLID_NEVER_BACK PASSENGER_SOLID_ANY_BODY PASSENGER_SOLID_STALE PASSENGER_STILL_LEGS PASSENGER_STILL_LEGS_KEPT PASSENGER_STILL_FALLS PASSENGER_STILL_RESTS PASSENGER_STILL_WALKS PASSENGER_STILL_ONCE PASSENGER_STILL_GAMES_FLAGS PASSENGER_STILL_STALE PASSENGER_STILL_WALK_ALWAYS && echo KILLED the passenger Xbox, pack and seat mutants
 .PHONY: passenger-test
+test: passenger-test
 
 build/place-test: carry_place_test.cpp carry_place.cpp carry_place.h carry_visual.h structures.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp -o $@

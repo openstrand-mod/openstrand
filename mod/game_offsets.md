@@ -2430,9 +2430,32 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   getting off (key, link, event, the game letting go) `Is_Vehicle` false. The setters' first bytes are checked; the
   ride works without them. The truck's rider is held at the cab's other seat (0.43 m right, 0.82 m ahead, 1.94 m up of
   the truck's origin, where the driver's game holds his body, live 2026-11-13) with the mover's "hold at a place"
-  form, like the bike's. **Unknown until live:** whether the network shows the seated pose while the player's own
-  state is on foot (the mover holds him, the player state is not the riding state), and whether anything else reads
-  `Is_Vehicle` through the record (none found).
+  form, like the bike's.
+- **Why those controls alone did not seat him (live, 2026-12-20):** the player's on-foot states go on under the mover's hold, and each
+  switch between them makes the selector pulse `Action_Rewind`, so the riding pose never plays. Player state = controller
+  `+0x54a0`; its states at `+0x820+8*i`, running when bit 0 of the state's byte `+8` is set; `+0x428` the
+  `DSPlayerParamComponent`. State 15 (fall, start test `0x28d4d10`) and 36 (walking) took turns about three times a second, with nothing
+  under his feet; walking also keeps `Is_BasicAction` on; after about a minute state 22 (rest, `0x28d6860`, gate `0x28b6090`) sat him
+  down on the ground. The component holds one word of wishes per 32 flags from `+0x5b0`, read by `0x27926e0(state, flag)`: 34
+  no fall, 42 walking (set only at the walking state's start, `0x2839172`; read for `Is_BasicAction` at `0x27fff90`), 85 no rest
+  (read at `0x28b6179`). With 34 and 85 set, 42 cleared and the pose entered again, he sits.
+- **Entering the pose:** with `Is_Vehicle`, `Temporary_Bool0` (0x1a) true plays the climb out, false the 2 s climb in;
+  `Temporary_Bool2` (0x1c) true enters the seated pose at once, as the game does for a porter loaded into a vehicle
+  (`0x27749a1..0x27749cc`). `Temporary_Float2`, `4` and `8` left over from another action bend the pose and must be 0.
+- **The legs' fit to the ground:** `0x27c4a10` (after the animation network) lowers the hips until the feet reach the ground, by at
+  most 0.6 m, and writes that offset to the component's `+0x970`. The whole of it is scaled by `+0x7200`, which follows the wish at
+  `+0x7204` over `+0x7208/+0x720c` seconds (`0x2810b3f`); `0x27e38c0(component, weight, seconds)` is the game's setter, and several
+  player states set it to 0 and back to 1. On the held passenger it read -0.3 to -0.6 and changed with the road (the hips'
+  model height was always it plus 0.18); with the weight 0 the hips stood at 0.176 against the driver's 0.179. The driver's own weight
+  is 1 with an offset of 0 (why: not found).
+- **Another player's body is solid for a vehicle (live, 2026-12-20):** the made body (`DSPlayerAKukanEntity`) has the collision flag
+  (`+0x88` bit 14). Placed in the cab of the driver's own truck it pressed the truck down by up to 0.7 m, and neither W nor S moved it;
+  once the passenger got off, the truck rose and drove at 10 m/s. Its vtable slot `+0xf0` is the plain `Entity::SetCollisionEnabled`
+  (`0x234a530`): false clears the flag and destroys the collision, true (refused while `+0x321` is set) sets it and makes it again.
+  Switching off the body alone was not enough: the truck no longer sank, but still hardly drove in three of four runs (2 to 6 m a
+  press). The pieces worn on it are entities of their own with the same flag; only the one on `HLP_Head` held a physics instance,
+  inside the cab now that the rider sits. With the body's whole subtree switched off (21 entities) the truck drove 20 m and then
+  58 to 77 m with two presses in every run. Which shape caught on what was not looked up.
 - **Keeping him at the seat's height:** a `place` seat carries its height (`0x26ca560` takes `+0x7c0` with its z), but
   live a porter held from a roof stayed 9.5 m above the seat (something after the mover, most likely his collision).
   The mod reads him every tick; three ticks off the seat's height by more than 0.75 m once held put him there exactly
@@ -2443,7 +2466,8 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   found: still at the asked height (within 5 mm) means no hit. The mod tries beside the vehicle on his side, the other
   side, behind and in front, each at the vehicle's height plus 1 m, and keeps the first that stands within 2.5 m below
   to 2 m above the vehicle's height; with none, beside him at the vehicle's own height exactly (passenger.h
-  `setDownPlaces`, `landed`, `lastResort`). Nothing longer than the game's 2 m probe was found to call.
+  `setDownPlaces`, `landed`, `lastResort`). Inside a garage the teleport puts him on the roof although the place was right (live:
+  asked 143.63, stood at 163.47). Open. Nothing longer than the game's 2 m probe was found to call.
 - **Other players' vehicles are solid:** none has collision objects (pooled creation, above), so for a porter on foot
   the partner truck's keep-out box now covers every vehicle the fleet shows, parked ones too (othervehicles.h
   `keepOut`, the exact teleport as before). For a porter driving his own vehicle (`vehicle_push`): the vehicle is an

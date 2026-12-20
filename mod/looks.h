@@ -34,7 +34,7 @@ constexpr uint64_t PorterVtable=game::DSPlayerEntity::Vtable,PorterInventory=0x5
 // Text of a head item's resource: the length word before the characters, the resource +0x20 and the component's +0x30; the
 // colour constants' limit byte and hash (checked before any write); the art-parts pointer on the entity.
 constexpr uint64_t TextLength=0xc,ResourceText=0x20,ComponentResource=0x30,SuitLimitRva=0x3d60906,SuitHashRva=0x4be7ba4,EntityArt=0x180;
-constexpr uint64_t InventoryVtable=0x3d81a88,StreamingVtable=0x3d815d8,ComponentOwner=0x48,StreamingVariant=0x74;
+constexpr uint64_t InventoryVtable=game::DSPlayerInventoryComponent::Vtable,StreamingVtable=0x3d815d8,ComponentOwner=0x48,StreamingVariant=0x74;
 // Inventory +4bdc..+4be1: glasses A lens, glasses B lens, glasses A frame, glasses B frame, cap colour, suit colour
 // (restored from the game state at 0x27e70c0; read by 0x284ceb0 and 0x27e7850).
 constexpr uint64_t InventoryOutfit=0x4bdc;

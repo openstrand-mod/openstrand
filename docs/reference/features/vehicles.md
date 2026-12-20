@@ -42,7 +42,18 @@ them) instead of hanging on its side (`PASSENGER seated: ...`, `PASSENGER stands
 game's own wishes to hide the pack and the spare shoes on it (the inventory component's `+0x4c7c`, bits 0 and 1) are set while a
 rider sits in a truck's cab, and the bits the mod set are cleared when they get off (`PASSENGER pack hidden in the cab`, `PASSENGER
 pack shown again`); the other players copy the gear the rider shows, so it goes from their screens too. Not on a bike or a floating
-carrier, and not in the Xbox app's build (mutants PACK_ANY_RIDE, PACK_ONCE, PACK_GAMES_BITS, PACK_STALE). **Kept at the seat's
+carrier, and not in the Xbox app's build (mutants PACK_ANY_RIDE, PACK_ONCE, PACK_GAMES_BITS, PACK_STALE). **Really sitting:** the
+mod holds the rider without the game's riding state, so their on-foot states kept running and replaced the pose: they stood, with
+head and chest out of the cab's roof. Every tick of a seated ride the mod therefore holds off their falling, walking and
+resting and the game's fitting of the legs to the ground, and gives back what it changed when they get off (`PASSENGER sits: ...`,
+`PASSENGER falling, walking and resting are his own again`). Without the last one the rider hung up to 0.6 m too low.
+Not for a floating carrier (its rider stands) and not in the
+Xbox app's build, where the rider still stands (mutants STILL_FALLS, STILL_RESTS, STILL_WALKS, STILL_LEGS, STILL_LEGS_KEPT,
+STILL_ONCE, STILL_GAMES_FLAGS, STILL_STALE, STILL_WALK_ALWAYS). **Riders are not solid:** while a player drives or rides,
+their body in everyone else's game, and every piece worn on it, has its collision switched off, and on again when they get off
+(`OTHERS n players in a vehicle: their bodies are not solid here`): inside the cab the body pressed the driver's truck into the
+ground and the worn pieces held it, so it hardly drove (mutants
+SOLID_STAYS, SOLID_NEVER_BACK, SOLID_ANY_BODY, SOLID_STALE, SOLID_PIECES). **Kept at the seat's
 height:** a rider found more than 0.75 m off their seat's height three ticks running once held is moved onto it exactly
 and held again, at most every 2 s and five times a ride (`PASSENGER back on the seat: ...`). game_offsets.md, "A
 seated rider and solid vehicles". Tests: `passenger_test.cpp` (mutants CAB, POSE, DRIFT, RESEAT_GAP, ONE_SIDE,

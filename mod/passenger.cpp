@@ -1,4 +1,5 @@
 #include "passenger.h"
+#include "charbody.h"
 #include "image.h"
 #include "collide.h"
 #include "gamelayout.h"
@@ -264,6 +265,95 @@ bool PackHold::release(uint64_t porter,const PackApi& api){
     api.set(inventory,bits,false);
     return true;
 }
+bool StillHold::hold(uint64_t porter,const StillApi& api){
+    if(!api.find||!api.flag||!api.set||!api.legs||!api.setLegs)return false;
+    const auto params=api.find(porter);
+    if(!params)return false;
+    if(porter!=porter_||params!=params_)forget();
+    const auto fall=api.flag(params,NoFall),rest=api.flag(params,NoRest),walk=api.flag(params,Walking);const auto legs=api.legs(params);
+    if(!fall||!rest||!walk||!legs)return false;
+    const bool first=!params_;
+    porter_=porter;params_=params;
+    // Every tick: the end of another state clears the first two, and the walking state's start sets the third again.
+#ifndef MUTANT_PASSENGER_STILL_FALLS
+    if(!*fall){fall_=true;api.set(params,NoFall,true);}
+#endif
+#ifndef MUTANT_PASSENGER_STILL_RESTS
+    if(!*rest){rest_=true;api.set(params,NoRest,true);}
+#endif
+#ifndef MUTANT_PASSENGER_STILL_WALKS
+    if(*walk){walk_=true;api.set(params,Walking,false);}
+#endif
+#ifndef MUTANT_PASSENGER_STILL_LEGS
+    if(*legs>0){legs_=*legs;api.setLegs(params,0);}   // a state that starts or ends may set it again
+#endif
+#ifdef MUTANT_PASSENGER_STILL_ONCE
+    return first;
+#else
+    return first||*walk;
+#endif
+}
+bool StillHold::release(uint64_t porter,const StillApi& api){
+    const auto params=params_;
+#ifndef MUTANT_PASSENGER_STILL_GAMES_FLAGS
+    const bool fall=fall_,rest=rest_,walk=walk_;const float legs=legs_;
+#else
+    const bool fall=params!=0,rest=params!=0,walk=params!=0;const float legs=1;
+#endif
+#ifndef MUTANT_PASSENGER_STILL_STALE
+    const bool same=params&&porter==porter_&&api.find&&api.find(porter)==params;
+#else
+    const bool same=params!=0;
+#endif
+    forget();
+    if(!same||!api.set)return false;
+#ifndef MUTANT_PASSENGER_STILL_LEGS_KEPT
+    if(legs>0&&api.setLegs)api.setLegs(params,legs);
+#endif
+    if(fall)api.set(params,NoFall,false);
+    if(rest)api.set(params,NoRest,false);
+    // Only for the walking state, which clears it at its end: in any other it would be left on.
+#ifndef MUTANT_PASSENGER_STILL_WALK_ALWAYS
+    if(walk&&api.walks&&api.walks(porter))api.set(params,Walking,true);
+#else
+    if(walk)api.set(params,Walking,true);
+#endif
+    return fall||rest||walk||legs>0;
+}
+unsigned RiderBodies::tick(const std::vector<Body>& bodies,const SolidApi& api){
+    if(!api.solid||!api.set)return 0;
+    unsigned thrown=0;std::set<uint64_t> live;
+    std::vector<Body> all;
+    for(const auto& b:bodies){
+        if(!b.entity)continue;
+        all.push_back(b);
+#ifndef MUTANT_PASSENGER_SOLID_PIECES
+        if(api.pieces&&(b.inVehicle||!off_.empty()))for(auto e:api.pieces(b.entity))if(e)all.push_back({e,b.inVehicle});
+#endif
+    }
+    for(const auto& b:all){
+        live.insert(b.entity);
+        const auto solid=api.solid(b.entity);
+        if(!solid)continue;
+        if(b.inVehicle){
+#ifndef MUTANT_PASSENGER_SOLID_STAYS
+            if(*solid){off_.insert(b.entity);api.set(b.entity,false);++thrown;}
+#endif
+            continue;}
+#ifndef MUTANT_PASSENGER_SOLID_ANY_BODY
+        if(!off_.erase(b.entity)||*solid)continue;
+#else
+        off_.erase(b.entity);if(*solid)continue;
+#endif
+#ifndef MUTANT_PASSENGER_SOLID_NEVER_BACK
+        api.set(b.entity,true);++thrown;
+#endif
+    }
+#ifndef MUTANT_PASSENGER_SOLID_STALE
+    for(auto it=off_.begin();it!=off_.end();)if(live.count(*it))++it;else it=off_.erase(it);
+#endif
+    return thrown;
+}
 bool CapsuleHold::acquire(uint64_t porter, const CapsuleApi& api) {
     if (!porter || component_ || !api.find || !api.disable || !api.enable) return false;
     const auto component = api.find(porter);
@@ -330,7 +420,19 @@ const codepins::Table& steamPins(Part part){
     // movzx edx,[rsi+0x4c7c]; test dl,1; je: the pack's wish to be hidden. Not looked up in the Xbox app's build.
     static const codepins::Table pack={
         {"pack flags",PackTest,{0x0f,0xb6,0x96,0x7c,0x4c,0x00,0x00,0xf6,0xc2,0x01,0x74,0x32},{{"xbox",{}}}}};
-    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?pack:capsule;
+    // The states' flag test (mov rax,[rcx+50]; mov r8,[rax+428]; .. [r8+4*(i>>5)+5b0]), Is_BasicAction's own read, and the rest
+    // state's question (mov edx,55; mov rcx,rbx). Not looked up in the Xbox app's build.
+    static const codepins::Table still={
+        {"state flags",StillRead,{0x48,0x8b,0x41,0x50,0x4c,0x8b,0x80,0x28,0x04,0x00,0x00,0x4d,0x85,0xc0,0x75,0x03,0x32,0xc0,0xc3,0x8b,0xc2,0x8b,0xca,0x48,0xc1,0xe8,
+            0x05,0x83,0xe1,0x1f,0x41,0x8b,0x84,0x80,0xb0,0x05,0x00,0x00,0x0f,0xa3,0xc8},{{"xbox",{}}}},
+        {"walking flag",WalkingRead,{0x8b,0x98,0xb4,0x05,0x00,0x00,0x81,0xe3,0x00,0x04,0x00,0x00},{{"xbox",{}}}},
+        {"rest flag",RestRead,{0xba,0x55,0x00,0x00,0x00,0x48,0x8b,0xcb,0xe8},{{"xbox",{}}}},
+        {"legs weight",LegsSet,{0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2f,0xc2,0xc5,0xfa,0x11,0x89,0x04,0x72,0x00,0x00,0xc5,0xfa,0x11,0x91,0x0c,0x72,0x00,0x00,0xc5,0xfa,0x11,0x91,0x08,0x72,0x00,0x00,0x72,0x08,0xc5,0xfa,0x11,0x89,0x00,0x72,0x00,0x00,0xc3},{{"xbox",{}}}}};
+    // Entity::SetCollisionEnabled, as charbody.cpp pins it.
+    static const codepins::Table solid={
+        {"set collision enabled",charbody::SetCollisionEnabled,{0x40,0x53,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40,0x48,0x8b,0x81,0x88,0x00,0x00,0x00,
+            0x48,0x8b,0xd9,0x48,0xc1,0xe8,0x0e,0x24,0x01,0x3a,0xc2,0x0f,0x84}}};
+    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?pack:part==Part::Still?still:part==Part::Solid?solid:capsule;
 }
 const codepins::Table& xboxPins(Part part){
     static const codepins::Table mover={
@@ -356,7 +458,11 @@ const codepins::Table& xboxPins(Part part){
         t.push_back({"place the seated porter",TeleportCall,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8},
             {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0x6c,0x24,0xb9}}}});
         return t;}();
+#ifndef MUTANT_PASSENGER_XBOX_WRONG_TABLE
+    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Capsule?capsule:steamPins(part);
+#else
     return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?steamPins(part):capsule;
+#endif
 }
 }
 const codepins::Table& pins(const std::string& build,Part part){
@@ -416,7 +522,10 @@ Api nativeApi(discovery::Sampler& s){
             auto setBool=reinterpret_cast<void(*)(uint64_t,uint32_t,bool)>(base+SetBool);
             auto setFloat=reinterpret_cast<void(*)(uint64_t,uint32_t,float)>(base+SetFloat);   // the value is the third argument: xmm2
             auto pulse=reinterpret_cast<void(*)(uint64_t,uint32_t)>(base+Pulse);
-            if(!p){setBool(porter,control::IsVehicle,false);return true;}   // the riding state's cleanup (0x27e96fb)
+            if(!p){setBool(porter,control::IsVehicle,false);setBool(porter,control::TemporaryBool2,false);return true;}   // the riding state's cleanup (0x27e96fb)
+            if(p->loaded){   // Pose: straight into the seat
+                setBool(porter,control::TemporaryBool0,false);setBool(porter,control::TemporaryBool1,false);setBool(porter,control::TemporaryBool2,true);
+                for(unsigned f=control::TemporaryFloat0;f<=control::TemporaryFloat8;++f)setFloat(porter,f,0);}
             // The mount's order (0x2772ee9..0x2772f05, 0x2774469..0x2774693): Is_Vehicle, the two pulses, the type,
             // the seat and the steering.
             setBool(porter,control::IsVehicle,true);pulse(porter,control::RewindNoInter);pulse(porter,control::ForceUpperReset);
@@ -431,6 +540,33 @@ Api nativeApi(discovery::Sampler& s){
         a.pack.flags=[&s](uint64_t inv)->std::optional<uint8_t>{uint8_t b=0;if(!s.read(inv+PackFlags,&b,1))return std::nullopt;return b;};
         a.pack.set=[](uint64_t inv,uint8_t bits,bool on){auto* b=reinterpret_cast<uint8_t*>(inv+PackFlags);
             if(on)__atomic_fetch_or(b,bits,__ATOMIC_RELAXED);else __atomic_fetch_and(b,uint8_t(~bits),__ATOMIC_RELAXED);};
+    }
+    if(codepins::check(s,pins(build,Part::Solid)).empty()){
+        a.solid.solid=[&s,base](uint64_t e)->std::optional<bool>{
+            uint64_t vt=0,slot=0,flags=0;
+            if(!e||!s.read(e,&vt,8)||!vt||!s.read(vt+charbody::SetCollisionSlot,&slot,8)||slot!=base+charbody::SetCollisionEnabled||!s.read(e+charbody::EntityFlags,&flags,8))return std::nullopt;
+            return (flags&charbody::EntityCollisionFlag)!=0;};
+        a.solid.set=[base](uint64_t e,bool on){reinterpret_cast<void(*)(void*,bool)>(base+charbody::SetCollisionEnabled)(reinterpret_cast<void*>(e),on);};
+    }
+    if(codepins::check(s,pins(build,Part::Still)).empty()){
+        // The porter's controller, its player state and that one's parameter component (gamelayout.h).
+        auto state=[&s,base](uint64_t porter)->uint64_t{
+            uint64_t v=0,c=0,p=0,back=0;
+            return porter&&s.read(porter,&v,8)&&v==base+game::DSPlayerEntity::Vtable&&s.read(porter+game::DSPlayerEntity::Controller,&c,8)&&c
+                &&s.read(c,&v,8)&&v==base+game::DSPlayerController::Vtable&&s.read(c+game::DSPlayerController::State,&p,8)&&p
+                &&s.read(p,&v,8)&&v==base+game::DSPlayerState::Vtable&&s.read(p+game::DSPlayerState::Owner,&back,8)&&back==porter?p:uint64_t(0);};
+        a.still.find=[&s,base,state](uint64_t porter){
+            const uint64_t p=state(porter);uint64_t k=0,v=0;
+            return p&&s.read(p+game::DSPlayerState::Params,&k,8)&&k&&s.read(k,&v,8)&&v==base+game::DSPlayerParamComponent::Vtable?k:uint64_t(0);};
+        a.still.flag=[&s](uint64_t k,unsigned i)->std::optional<bool>{uint32_t w=0;
+            if(!s.read(k+StillFlags+4*(i>>5),&w,4))return std::nullopt;return (w>>(i&31)&1)!=0;};
+        a.still.set=[](uint64_t k,unsigned i,bool on){auto* w=reinterpret_cast<uint32_t*>(k+StillFlags+4*(i>>5));const uint32_t b=1u<<(i&31);
+            if(on)__atomic_fetch_or(w,b,__ATOMIC_RELAXED);else __atomic_fetch_and(w,~b,__ATOMIC_RELAXED);};
+        a.still.walks=[&s,state](uint64_t porter){
+            const uint64_t p=state(porter);uint64_t slot=0;uint8_t on=0;
+            return p&&s.read(p+game::DSPlayerState::Slots+8*game::DSPlayerState::WalkingSlot,&slot,8)&&slot&&s.read(slot+game::DSPlayerState::SlotRunning,&on,1)&&(on&1);};
+        a.still.legs=[&s](uint64_t k)->std::optional<float>{float w=0;if(!s.read(k+LegsWeight,&w,4)||!(w>=0&&w<=1))return std::nullopt;return w;};
+        a.still.setLegs=[base](uint64_t k,float w){reinterpret_cast<void(*)(uint64_t,float,float)>(base+LegsSet)(k,w,0.0f);};
     }
     constexpr uint64_t CapsuleRef=collide::SamCapsuleRef,CapsuleBias=collide::WeakBias,CapsuleVtable=collide::CapsuleVtable;
     constexpr uint64_t CapsuleMover=collide::CapMover,CapsuleSlots=collide::CapDisable;

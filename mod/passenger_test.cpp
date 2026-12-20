@@ -1,6 +1,8 @@
 #include "passenger.h"
 #include "collide.h"
 #include "fakexbox.h"
+#include <array>
+#include <map>
 #include <memory>
 #include "gamelayout.h"
 #include <cstring>
@@ -185,9 +187,61 @@ int main(){
       CHECK(!held.release(10,api)&&!writes&&flags==0x47);                     // another inventory (a load): not written
       flags=0x44;CHECK(held.hold(10,api));current=22;flags=0x44;CHECK(held.hold(10,api)&&held.release(10,api)&&flags==0x44);
     }
+    {   // a seated rider's own states: held off every tick, the pose entered again when he walked, and only the mod's changes given back
+      uint64_t current=20;std::array<uint32_t,8> w{};bool readable=true,walking=true;unsigned writes=0;
+      auto is=[&](unsigned f){return (w[f>>5]>>(f&31)&1)!=0;};
+      auto put=[&](unsigned f,bool on){if(on)w[f>>5]|=1u<<(f&31);else w[f>>5]&=~(1u<<(f&31));};
+      StillApi api;
+      api.find=[&](uint64_t porter){return porter==10?current:uint64_t(0);};
+      api.flag=[&](uint64_t k,unsigned f)->std::optional<bool>{CHECK(k==current);if(!readable)return std::nullopt;return is(f);};
+      api.set=[&](uint64_t k,unsigned f,bool on){CHECK(k==current&&(f==NoFall||f==NoRest||f==Walking));++writes;put(f,on);};
+      api.walks=[&](uint64_t){return walking;};
+      float legs=0.8f;
+      api.legs=[&](uint64_t k)->std::optional<float>{CHECK(k==current);return legs;};
+      api.setLegs=[&](uint64_t k,float v){CHECK(k==current);++writes;legs=v;};
+      put(Walking,true);put(40,true);
+      StillHold held;
+      CHECK(!held.hold(10,StillApi{})&&!held.release(10,api)&&!held.hold(11,api)&&!writes);
+      readable=false;CHECK(!held.hold(10,api)&&!held.release(10,api)&&!writes);readable=true;
+      CHECK(held.hold(10,api)&&is(NoFall)&&is(NoRest)&&!is(Walking)&&is(40)&&legs==0&&writes==4&&!held.hold(10,api)&&writes==4);
+      legs=0.8f;CHECK(!held.hold(10,api)&&legs==0);                          // another state set it again
+      put(NoFall,false);CHECK(!held.hold(10,api)&&is(NoFall));                // another state's end cleared it
+      put(Walking,true);CHECK(held.hold(10,api)&&!is(Walking));               // the walking state started again: the pose again
+      CHECK(held.release(10,api)&&!is(NoFall)&&!is(NoRest)&&is(Walking)&&is(40)&&legs==0.8f&&!held.release(10,api));
+      walking=false;CHECK(held.hold(10,api)&&held.release(10,api)&&!is(Walking)&&!is(NoFall));walking=true;   // another state runs: not left on
+      put(NoFall,true);put(NoRest,true);put(Walking,false);legs=0;writes=0;    // the game set them itself: they stay
+      CHECK(held.hold(10,api)&&!held.release(10,api)&&is(NoFall)&&is(NoRest)&&!is(Walking)&&legs==0&&!writes);
+      put(NoFall,false);CHECK(held.hold(10,api));current=21;writes=0;
+      CHECK(!held.release(10,api)&&!writes);                                  // another porter's component (a load): not written
+    }
+    {   // other players' bodies: not solid while they are in a vehicle, and only what this switched is switched back
+      std::map<uint64_t,bool> world{{1,true},{2,true},{3,false}};unsigned writes=0;bool readable=true;
+      SolidApi api;
+      api.solid=[&](uint64_t e)->std::optional<bool>{CHECK(world.count(e));if(!readable)return std::nullopt;return world[e];};
+      api.set=[&](uint64_t e,bool on){++writes;world[e]=on;};
+      RiderBodies r;
+      CHECK(!r.tick({{1,true}},SolidApi{})&&r.off()==0);
+      readable=false;CHECK(!r.tick({{1,true}},api)&&!writes);readable=true;
+      CHECK(r.tick({{1,true},{2,false},{3,false},{0,true}},api)==1&&!world[1]&&world[2]&&!world[3]&&r.off()==1&&writes==1);
+      CHECK(!r.tick({{1,true},{2,false},{3,false}},api)&&writes==1);
+      world[1]=true;CHECK(r.tick({{1,true}},api)==1&&!world[1]);              // solid again (its model was made again): off again
+      CHECK(r.tick({{1,false},{3,false}},api)==1&&world[1]&&!world[3]&&r.off()==0);
+      CHECK(!r.tick({{3,true}},api)&&!r.tick({{3,false}},api)&&!world[3]);    // a character body was never solid
+      CHECK(r.tick({{2,true}},api)==1&&!r.tick({},api)&&r.off()==0);          // gone: forgotten, never written again
+      world={{1,true},{11,true},{12,false},{13,true},{2,true},{21,true}};     // the pieces worn on each body go with it
+      std::map<uint64_t,std::vector<uint64_t>> worn{{1,{11,12,0}},{2,{21}}};
+      api.pieces=[&](uint64_t e){return worn[e];};
+      CHECK(r.tick({{1,true},{2,false}},api)==2&&!world[1]&&!world[11]&&!world[12]&&world[2]&&world[21]);
+      worn[1].push_back(13);CHECK(r.tick({{1,true},{2,false}},api)==1&&!world[13]);   // put on during the ride
+      CHECK(r.tick({{1,false},{2,false}},api)==3&&world[1]&&world[11]&&!world[12]&&world[13]&&r.off()==0);
+    }
+    {   // each part of the Xbox app's build is checked against its own pins, never another part's
+        for(Part part:{Part::Pack,Part::Still,Part::Solid})CHECK(pins("xbox",part).front().rva==pins("",part).front().rva&&pins("xbox",part).size()==pins("",part).size());
+    }
     {   // not looked up in the Xbox app's build: refused there, so the pack stays as it is
-        auto img=std::make_unique<mod::fakexbox::Image>();img->put(pins("",Part::Pack));
-        CHECK(!mod::codepins::check(img->sampler,pins("xbox",Part::Pack)).empty());
+        for(Part part:{Part::Pack,Part::Still}){
+            auto img=std::make_unique<mod::fakexbox::Image>();img->put(pins("",part));
+            CHECK(!mod::codepins::check(img->sampler,pins("xbox",part)).empty());}
     }
     {   // the Xbox app's build: its own tables pass on an image laid out so; the pinned tables do not, nor its tables on the pinned layout
         using mod::fakexbox::Image;

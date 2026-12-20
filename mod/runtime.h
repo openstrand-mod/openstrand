@@ -927,6 +927,8 @@ struct Runtime final {
     mod::ridecam::Feeder rideCam;mod::ridecam::Published rideCamPub;std::optional<mod::ridecam::Api> rideCamApi;bool rideCamFailed=false;
     bool ridePromptTried=false,ridePromptReady=false;uint64_t ridePromptAt=0;   // the bounded prompt diagnostic's own clock
     mod::passenger::CapsuleHold riderCapsule;
+    mod::passenger::RiderBodies riderBodies; // other players' bodies not solid while they are in a vehicle
+    mod::passenger::StillHold riderStill; // his own player states held off in a seat (passenger.h StillHold)
     mod::passenger::PackHold riderPack;   // the pack hidden in a truck's cab (passenger.h PackFlags)
     mod::saveguard::Published saveGuardPub;std::optional<mod::saveguard::Api> saveGuardApi;bool saveGuardFailed=false;unsigned saveGuardOffs=0,saveGuardRefusals=0;
     // A rider held at a place (the bike): the place follows the display vehicle. Every tick and every frame between.
@@ -939,6 +941,7 @@ struct Runtime final {
     RideCounts rideCount;std::array<double,3> riderHere{};uint64_t keptOutOthersAt=0,pushedAt=0;
     std::function<bool(uint64_t,const mod::puppet::Transform&)> placeVehicle;bool placeVehicleTried=false;
     void seatRider(uint64_t porter,uint8_t kind);
+    void keepSeated(uint64_t porter,uint8_t kind);
     void standRider(uint64_t porter);
     // Moving this porter: the game's player teleport with its ground placement (ground) or exactly. The fake world moves
     // its own porter.
@@ -1546,7 +1549,8 @@ struct Runtime final {
     // it), the fake ground placement (ground at one height, none at x >= the cliff), his riding controls, and the
     // vehicles the fleet made here.
     uint8_t fakeRideKind=0,fakeMover=0;std::optional<mod::puppet::Transform> fakeHeld;double fakeRoof=std::nan("");
-    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;uint8_t fakePackFlags=0x44;
+    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;uint8_t fakePackFlags=0x44;uint32_t fakeStates=2;float fakeLegs=1;std::set<uint64_t> fakeNotSolid;   // fakeStates: bit 0 no fall, 1 walking, 2 no rest
+
     std::map<uint64_t,mod::puppet::Transform> fakeVehicles;uint64_t fakeVehicleNext=0x7000000;
     static constexpr uint64_t FakeOwnVehicle=0x6f00000;
     void fakePlace(const mod::puppet::Transform& t,bool ground){
@@ -1600,6 +1604,16 @@ struct Runtime final {
             fakeMover=mod::passenger::Held;fakeHeld=t;return true;};
         a.release=[this](uint64_t){fakeMover=mod::passenger::Free;fakeHeld.reset();};
         a.seated=[this](uint64_t,const std::optional<mod::passenger::Pose>& p){fakeIsVehicle=bool(p);if(p)fakeVehicleType=p->vehicleType;return true;};
+        auto bit=[](unsigned f){return f==mod::passenger::NoFall?1u:f==mod::passenger::Walking?2u:4u;};
+        a.solid.solid=[this](uint64_t e){return std::optional<bool>(!fakeNotSolid.count(e));};
+        a.solid.set=[this](uint64_t e,bool on){if(on)fakeNotSolid.erase(e);else fakeNotSolid.insert(e);};
+        a.solid.pieces=[](uint64_t e){return std::vector<uint64_t>{e|1ull<<40};};
+        a.still.find=[](uint64_t porter){return porter;};
+        a.still.flag=[this,bit](uint64_t,unsigned f){return std::optional<bool>((fakeStates&bit(f))!=0);};
+        a.still.set=[this,bit](uint64_t,unsigned f,bool on){fakeStates=on?fakeStates|bit(f):fakeStates&~bit(f);};
+        a.still.walks=[](uint64_t){return true;};
+        a.still.legs=[this](uint64_t){return std::optional<float>(fakeLegs);};
+        a.still.setLegs=[this](uint64_t,float w){fakeLegs=w;};
         a.pack.find=[](uint64_t porter){return porter;};
         a.pack.flags=[this](uint64_t){return std::optional<uint8_t>(fakePackFlags);};
         a.pack.set=[this](uint64_t,uint8_t bits,bool on){fakePackFlags=uint8_t(on?fakePackFlags|bits:fakePackFlags&~bits);};

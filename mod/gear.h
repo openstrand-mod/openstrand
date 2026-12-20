@@ -77,7 +77,7 @@ Mat44 jointLocal(const Mat44& offset,const Mat44& joint);
 // own `235d320` dresses it with the body variant's boots. It is not gear (no helper, so the plan leaves it alone): every
 // made body gets a copy of it of its own (double.h, Boots), whatever the gear setting.
 constexpr uint64_t PorterInventory=0x54c8,InventoryBoots=0x4d80,InventoryBootsComponent=0x4d88,ParentOffset=0x70,ComponentOwner=0x48;
-constexpr uint64_t InventoryVtable=0x3d81a88,BootsComponentVtable=0x3d831f0;
+constexpr uint64_t InventoryVtable=game::DSPlayerInventoryComponent::Vtable,BootsComponentVtable=0x3d831f0;
 // The boots entity of that porter, 0 unless every link checks: the inventory's vtable, a plain Entity whose parent is
 // the porter, and the boots component whose owner is that entity.
 uint64_t bootsEntity(const discovery::Sampler&,uint64_t porter);

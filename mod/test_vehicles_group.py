@@ -67,6 +67,8 @@ def vehicles(library,world):
             oracle(r['seated'] and r['fake_is_vehicle'] and r['fake_vehicle_type']==1 and r['vehicle_type']==1 and r['place_seat'],('not seated in the riding pose',r))
             oracle(near(r['porter'],(10.43,20.82,31.94),.1),('not held in the cab',r['porter']))
             oracle(r['fake_pack_flags']==0x47,('the pack is not hidden in the cab',r))
+            oracle(r['fake_states']==5 and r['fake_legs']==0,('his falling, walking and resting are not held off in the seat',r))
+            oracle(run(games,5,lambda:rider(b)['fake_not_solid']==2),('her body and its piece are still solid in the driver\'s game',rider(b)))
             # Bob drives on 20 m: she goes with the truck.
             b.place((10,40,30))
             oracle(run(games,8,lambda:near(rider(a)['porter'],(10.43,40.82,31.94),.1)),('not carried with the truck',rider(a)))
@@ -89,6 +91,8 @@ def vehicles(library,world):
             run(games,.5)
             r=rider(a)
             oracle(r['fake_pack_flags']==0x44,('the pack is not shown again as it was',r))
+            oracle(run(games,5,lambda:rider(b)['fake_not_solid']==0),('her body is not solid again in the driver\'s game',rider(b)))
+            oracle(r['fake_states']==2 and r['fake_legs']==1,('his own states are not given back',r))
             oracle(not r['seated'] and not r['fake_is_vehicle'] and r['stood']==1 and r['fake_mover']==0,('still in the riding pose',r))
             oracle(r['set_down_tries']==2 and r['last_resorts']==0 and near(r['set_down_at'],(7.5,40,30),.05) and near(r['porter'],(7.5,40,30),.05),('not set down on the ground on the other side',r))
             kept=r['kept_out']

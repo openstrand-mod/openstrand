@@ -759,7 +759,15 @@ original saves matched.
 truck, bits 0 and 1 of their inventory's `+0x4c7c` read 1 and their own screen showed no pack; the host's game removed the pack
 and the spare shoes from the visitor's body (`5 pieces kept, 2 removed: HLP_Boot HLP_Backpack`). After getting off the bits read 0 and the
 host's game made both again. Result: passed. Seen in the same pictures, and in one of 2026-12-13: the seated passenger's upper body
-stands out through the truck's roof on both screens. Open.
+stood out through the truck's roof on both screens. Fixed, next record.
+
+**2026-12-20, live, a passenger who really sits, two copies on one PC, Episode 3 save.** Truck: the seated passenger's hips read
+0.18 m over their place and their knees ahead of them, level with the driver's (2.12 m and 2.13 m in the truck's frame), also after
+the drive; on both screens nobody came through the roof. The driver's truck did not sink (0.0 m) and drove 58 to 77 m with two
+presses of W in all fifteen runs with the final change; with only the body made not solid it drove 2 to 6 m a press in three of four.
+After getting off the passenger stood again, or crouched again when they had been crouching before they boarded (left idle for about a
+minute, Sam sits down by himself). Bike: four runs, 54 to 60 m with two presses, the passenger's hips at 1.18 m behind the driver's at 1.04 m. Result: passed. Not seen: the Xbox app's build (the rider
+still stands there), a real second PC, and more than one passenger.
 
 **2026-12-11, live, native Use Vehicle, two copies on one PC.** A garage truck's actor-backed
 follower was attached in the guest's game. The initial position at 2.88 m produced no native offer.

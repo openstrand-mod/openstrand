@@ -253,7 +253,7 @@ namespace mod_runtime {
 #endif
         std::vector<mod::collide::Body> bodies;bodies.reserve(shown.size());
         for(auto& s:shown){
-            mod::collide::Body b;b.key=s.id;b.entity=charBodyOf(s.id)?charBodyOf(s.id):otherBodies->entity(s.id);b.shown=s.visible&&b.entity;b.inVehicle=s.render.state.vehicle!=0;
+            mod::collide::Body b;b.key=s.id;b.entity=charBodyOf(s.id)?charBodyOf(s.id):otherBodies->entity(s.id);b.shown=s.visible&&b.entity;b.inVehicle=s.render.state.vehicle!=0||(s.render.state.flags&(ds::Vehicle|ds::Passenger))!=0;
             if(b.entity){auto p=mod::puppet::readEntityPose(*sampler,b.entity);b.posOk=p.available&&p.coherent;if(b.posOk)b.at=mod::puppet::transform(p).position;}
             bodies.push_back(b);}
         collide->tick(sam,bodies,[this](uint64_t e)->std::optional<mod::puppet::Transform>{auto p=mod::puppet::readEntityPose(*sampler,e);
@@ -327,6 +327,13 @@ namespace mod_runtime {
         // Photo Mode sets the game's event flag too, and the menu makes the porter unreadable (gated), but it keeps the
         // bodies (frozen, as above): they leave for an event or a load only when it is not the pause of Photo Mode (the
         // freeze would otherwise take them away at once).
+        {   // a player in a vehicle: their body is not solid here (passenger.h RiderBodies)
+            std::vector<mod::passenger::RiderBodies::Body> riders;
+            for(const auto& s:shown)riders.push_back({otherBodies->entity(s.id),s.render.state.vehicle!=0||(s.render.state.flags&(ds::Vehicle|ds::Passenger))!=0});
+            if(riderBodies.tick(riders,passengerApi.solid)){
+                const auto riding=std::count_if(riders.begin(),riders.end(),[](const auto& b){return b.entity&&b.inVehicle;});
+                note(("OTHERS "+std::to_string(riding)+" players in a vehicle: their bodies are not solid here ("+std::to_string(riderBodies.off())+" with the pieces they wear)\n").c_str());}
+        }
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         tickCharacters(anchor,event,now);   // character bodies: made, checked and placed; a player drawn as one has their Sam body hidden (Want::goal cleared)
@@ -414,6 +421,7 @@ namespace mod_runtime {
     void Runtime::seatRider(uint64_t porter,uint8_t kind){
         if(!config.riderPose||!passengerApi.seated)return;
         auto p=mod::passenger::pose(kind);if(!p)return;
+        p->loaded=kind!=mod::passenger::CartKind&&passengerApi.still.find;
 #ifndef MOD_MUTANT_RIDER_STANDS
         if(!passengerApi.seated(porter,p))return;
 #endif
@@ -429,7 +437,17 @@ namespace mod_runtime {
         }
         std::ostringstream o;o<<"PASSENGER seated: the game's riding pose (Is_Vehicle, Vehicle_Type "<<p->vehicleType<<")\n";note(o.str().c_str());
     }
+    void Runtime::keepSeated(uint64_t porter,uint8_t kind){
+        // A porter on a carrier stands on it: only the vehicles' seats hold his own states off (passenger.h StillHold).
+        auto p=mod::passenger::pose(kind);
+        if(kind==mod::passenger::CartKind||!p||!passengerApi.seated||!riderStill.hold(porter,passengerApi.still))return;
+        p->loaded=true;
+#ifndef MOD_MUTANT_RIDER_STANDS
+        if(passengerApi.seated(porter,p))noteLimited("rider-still",2000,"PASSENGER sits: his falling, walking and resting are held off");
+#endif
+    }
     void Runtime::standRider(uint64_t porter){
+        if(riderStill.release(porter,passengerApi.still))note("PASSENGER falling, walking and resting are his own again\n");
         if(riderPack.release(porter,passengerApi.pack))note("PASSENGER pack shown again\n");
         if(riderCapsule.release(porter,passengerApi.capsule))note("PASSENGER seat capsule released\n");
         if(!riderSeated)return;

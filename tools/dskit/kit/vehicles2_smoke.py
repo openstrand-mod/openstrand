@@ -146,10 +146,14 @@ def pad(slot, *script):
     done = until(lambda: re.search(r'^PAD script (finished|FAILED)', log(slot)[mark:], re.M), ms / 1000 + 15, 0.5)
     return bool(done) and done.group(1) == 'finished'
 def goto_at(slot, pos, settle=2):
-    """`puppet.ride goto` one copy; the mod answers `RIDE goto done`."""
-    mark = len(log(slot))
-    ds(slot, 'cmd', 'puppet.ride', 'goto', *(f'{v:g}' for v in pos))
-    done = bool(until(lambda: 'RIDE goto done' in log(slot)[mark:], 60))
+    """`puppet.ride goto` one copy; the mod answers `RIDE goto done`, or refuses while the game is still in its arrival event."""
+    done = False; end = time.time() + 60
+    while not done and time.time() < end:
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.ride', 'goto', *(f'{v:g}' for v in pos))
+        until(lambda: re.search(r'RIDE goto (done|refused)', log(slot)[mark:]), max(1, end - time.time()))
+        done = 'RIDE goto done' in log(slot)[mark:]
+        if not done: time.sleep(3)
     time.sleep(settle)
     return done
 def place_at(slot, pos, heading, settle=2):
@@ -178,6 +182,17 @@ def truck_of(slot, entity):
     """The entity's pose, or None when it cannot be read."""
     p = read(slot, entity)['entities'].get(entity)
     return p if p and 'pos' in p else None
+def joints(slot, entity):
+    """The hips' and knees' model-space heights of a body (charjoints.py): standing the hips are near 1 m."""
+    found = runtime.reader(slot, 'charjoints.py', entity, 'B_001_Hips', 'B_101_Leg')['found']
+    return {j['name']: j['at'] for j in found}
+def sits(slot, entity):
+    """The riding pose: the knees ahead of the hips and no higher (standing: under them; resting on the ground: above)."""
+    j = joints(slot, entity); hips = j['JNT_C_B_001_Hips']; knees = [j['JNT_R_B_101_Leg'], j['JNT_L_B_101_Leg']]
+    return dict(hips=hips, knees=knees, ok=all(k[1] - hips[1] > 0.3 and -0.3 < k[2] - hips[2] < 0.05 for k in knees))
+def stands(j):
+    """Both knees well under the hips (sitting, kneeling or crouched at least one is not); rough ground lowers them together."""
+    return all(j['JNT_C_B_001_Hips'][2] - j[k][2] > 0.35 for k in ('JNT_R_B_101_Leg', 'JNT_L_B_101_Leg'))
 def still(slot, entity, secs=15):
     """The entity's pose once two reads 1 s apart agree within 5 cm (the shown truck lags while it is driven)."""
     last = [None]
@@ -361,8 +376,13 @@ try:
     if not truck: raise SystemExit
 
     # 1. Keep-out: placed inside the host's shown vehicle, he is put outside its box within a tick.
+    def newest_shown():   # a moment without the host's samples takes his truck away and makes it again: the one shown now
+        global shown, truck
+        made = re.findall(r'RIDE partner vehicle made kind=\d entity=(0x[0-9a-f]+)', log(1))
+        if made and made[-1] != shown: report['shown_made_again'] = shown = made[-1]; truck = truck_of(1, shown) or truck
     ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
     ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 4.5, 0, 1))); time.sleep(5)
+    newest_shown()
     if "kept out of another player's vehicle" in log(1): time.sleep(11)   # the line is said once every 10 s
     marks = (log(1).count('RIDE place done'), log(1).count("PASSENGER kept out of another player's vehicle"))
     inside = geo.point(truck, 0.3, 1.0, 1.0)
@@ -381,6 +401,13 @@ try:
     check('keepout_ends_outside', bool(poses) and not flags[-1])
 
     # 2. Seated: board within 4.5 m on the cab seat's side.
+    # Left idle for about a minute the game sits him down, and he would crouch again after the ride: up first.
+    crouched = lambda: (re.findall(r'^VITALS known=1 .*crouch=(\d)', log(1), re.M) or ['0'])[-1] == '1'
+    if crouched():
+        for _ in range(3):   # the key toggles: each press gets time to show in the log before the next
+            keys(1, 'tap:7C', 'wait:300', 'tap:C:150', 'wait:500')
+            report['stood_up_first'] = bool(until(lambda: not crouched(), 12, 1))
+            if report['stood_up_first']: break
     ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 2.8, 0, 1))); time.sleep(4)
     if NATIVE_PROMPT:
         # The local actor-backed follower vehicle_drive_apply promotes for the host (F3), not the pooled display body:
@@ -480,6 +507,8 @@ try:
         report['native_why'] = why
         report['rideprompt_diag'] = re.findall(r'RIDEPROMPT [^\n]*', log(1))[-6:]   # isolates an absent game prompt
     if not report['on_truck']: raise SystemExit
+    seated_at = time.time()
+    if native_actor is None: newest_shown()
     check('seated_logged', bool(until(lambda: "PASSENGER seated: the game's riding pose" in log(1), 10, 1)))
     state = until(lambda: (lambda r: r if r['mover_state'] == 2 else None)(read(1, shown)), 10, 1) or read(1, shown)
     truck = state['entities'][shown] if 'pos' in state['entities'][shown] else truck
@@ -504,17 +533,40 @@ try:
         report['gear_at_host'] = changes()[-4:]
         try: report['seated_shot_host'] = ds(0, 'shot', 'seated-host')[-200:]
         except Exception as error: report['seated_shot_host'] = 'failed: ' + str(error)[-200:]
+    if BIKE:
+        try: report['seated_shot_host'] = ds(0, 'shot', 'seated-host')[-200:]
+        except Exception as error: report['seated_shot_host'] = 'failed: ' + str(error)[-200:]
     try: report['seated_shot'] = ds(1, 'shot', 'seated')[-200:]   # for the record: never judged
     except Exception as error: report['seated_shot'] = 'failed: ' + str(error)[-200:]
+
+    # The pose itself, read from his skeleton and the driver's: the flags alone once showed a standing rider (his head and
+    # chest out of the cab's roof).
+    seated_pose = lambda: sits(1, read(1, shown)['porter'])
+    report['seated_pose_joints'] = until(lambda: (lambda p: p if p['ok'] else None)(seated_pose()), 5, .5) or seated_pose()
+    check('seated_pose', report['seated_pose_joints']['ok'])
+    if real:   # both hips in the vehicle's own frame: right, forward, up (a body faces as its vehicle does)
+        def hips_in(slot, entity):
+            r = until(lambda: (lambda v: v if 'rot' in v['entities'].get(entity, {}) else None)(read(slot, entity)), 5, .5)
+            own = geo.local(r['entities'][entity], r['pos']); j = joints(slot, r['porter'])['JNT_C_B_001_Hips']
+            return dict(porter=[round(v, 3) for v in own], hips=[round(a + b, 3) for a, b in zip(own, j)])
+        report['hips_in_vehicle'] = dict(driver=hips_in(0, real), passenger=hips_in(1, shown))
+        level = report['hips_in_vehicle']['passenger']['hips'][2] - report['hips_in_vehicle']['driver']['hips'][2]
+        # His body in the driver's game must not weigh on the truck: legs through its floor once pressed it down until it hardly drove.
+        rest = truck_of(0, real)
+        check('rider_not_solid_at_host', 'their bodies are not solid here' in log(0))
+        if rest and report.get('real_at') and not BIKE:
+            report['truck_sank_m'] = round(report['real_at'][2] - rest['pos'][2], 3); check('truck_not_pressed_down', abs(report['truck_sank_m']) <= 0.1)
+        check('hips_level_with_driver', abs(level - (0.06 if BIKE else 0)) <= 0.1)   # passenger.h BikeUp
 
     # 3. Carried: the host drives 30 m; the rider stays on the seat (the mod's own lines while moving, memory at rest).
     real_pose = truck_of(0, real); start = list(real_pose['pos']) if real_pose else None; rider_start = list(state['pos'])
     mark = len(log(1)); drove = 0.0; held_ms = 0
-    gear = 'W'; report['host_gears'] = []
+    gear = 'W'; report['host_gears'] = []; report['host_drove_steps'] = []
     for _ in range(10):
         keys(0, 'tap:7C', 'wait:300', f'hold:{gear}:3000', 'wait:300'); held_ms += 3000; report['host_gears'].append(gear)
         now = truck_of(0, real); before = drove
         drove = math.dist(now['pos'][:2], start[:2]) if now and start else 0.0
+        report['host_drove_steps'].append(round(drove, 1))
         if abs(drove - before) < 1: gear = 'S' if gear == 'W' else 'W'   # against something: the other way
         if drove >= DRIVE_M: break
     time.sleep(5)   # rolls to a stop
@@ -530,6 +582,8 @@ try:
     report['carried_rest_seat_m'] = round(math.dist(state['pos'], seat), 3); report['rider_moved_m'] = round(math.dist(state['pos'][:2], rider_start[:2]), 1)
     check('carried_rest_on_seat', math.dist(state['pos'], seat) <= 0.3 and state['mover_state'] == 2)
     check('rider_moved_with_truck', math.dist(state['pos'][:2], rider_start[:2]) >= DRIVE_M - 5)
+    time.sleep(max(0, 100 - (time.time() - seated_at)))   # left alone for over a minute, a porter sits down to rest
+    report['carried_pose_joints'] = sits(1, state['porter']); check('carried_pose', report['carried_pose_joints']['ok'])
 
     # 4. Height: placed 6 m above the seat while riding, put back on it.
     mark = log(1).count('PASSENGER back on the seat')
@@ -623,6 +677,8 @@ try:
         check('pack_shown_again', state.get('pack_flags') is not None and not state['pack_flags'] & 3)
         check('pack_back_at_host', bool(until(lambda: any(re.search('to make: .*HLP_Backpack', l) for l in re.findall(r'GEAR player 202 [^\n]*', log(0))), 20, 1)))
     check('released_mover_free', state['mover_state'] == 0)
+    report['released_pose'] = until(lambda: (lambda j: j if stands(j) else None)(joints(1, state['porter'])), 8, .5) or joints(1, state['porter'])
+    check('released_stands', stands(report['released_pose']))
     check('released_height_near_truck', -2.5 <= rise <= 2.0)
     free = next((i for i in range(1, len(data)) if data[i][2] == 0 and data[i - 1][2] != 0), None)
     if free is not None:
