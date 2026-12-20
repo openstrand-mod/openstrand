@@ -487,9 +487,17 @@ class Runtime:
             parallel([lambda slot=slot: attempt(f'ep1_restored_s{slot}', lambda: ep1(slot)) for slot in self.slots])
         order += ['saves_unchanged'] + [f'{n}_s{s}' for s in self.slots for n in ('verify', 'ep1_restored')]
         parallel([lambda: attempt('saves_unchanged', saves), slots])
+        crashed = any(name.startswith('no_fault_records_') and not good for name, good in results.items())
         for _, executable in self.helpers:
+            trace = executable.parent / 'calls.log'
+            if crashed and trace.exists():
+                # A game can crash reading an answer (ds.exe+0x19e6052, its JSON reader): the calls up to then stay beside the server.
+                kept = trace.with_name('calls-crash.log')
+                attempt('trace_kept', lambda trace=trace, kept=kept: trace.replace(kept))
+                if results['trace_kept']:
+                    self.ending['trace_kept'] = str(kept)
             order.append('trace_deleted')
-            attempt('trace_deleted', lambda executable=executable: self._delete_trace(executable.parent / 'calls.log'))
+            attempt('trace_deleted', lambda trace=trace: self._delete_trace(trace))
         for name in dict.fromkeys(order):
             check(name, results.get(name, False))
 

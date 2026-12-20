@@ -616,6 +616,25 @@ class Lifecycle(unittest.TestCase):
             runtime.runfile(1, 'testc').write_text('{}')
             with self.assertRaisesRegex(RuntimeError, 'tag used before'): runtime.ds(1, 'testc', 'launch')
 
+    def test_a_crash_keeps_the_servers_call_log(self):
+        from types import SimpleNamespace
+        for good in (True, False):
+            with self.subTest(good=good), tempfile.TemporaryDirectory() as folder:
+                folder = Path(folder); runtime = self.runtime(folder)
+                trace = folder / 'calls.log'; trace.write_text('1 GET /x  -> 200 {}')
+                runtime.slots = (0,); runtime.warm = None
+                runtime.helpers = [(SimpleNamespace(poll=lambda: 0), folder / 'openstrand-server.exe')]
+                mod = folder / 'm0'; mod.write_text('now'); checks = {}
+                with patch.object(runtime, 'no_faults', return_value=good), \
+                     patch.object(smoke.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '{"ok": true}', '')):
+                    runtime.cleanup([mod], ['original'], checks.__setitem__)
+                self.assertIs(checks['no_fault_records_s0'], good)
+                self.assertTrue(checks['trace_deleted'])
+                self.assertNotIn('trace_kept', checks)
+                self.assertFalse(trace.exists())
+                self.assertEqual((folder / 'calls-crash.log').exists(), not good)
+                self.assertEqual('trace_kept' in runtime.ending, not good)
+
     def test_cleanup_continues_after_stop_failure_and_rejects_old_crash_log(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder); runtime = self.runtime(folder)
