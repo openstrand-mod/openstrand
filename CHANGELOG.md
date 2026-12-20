@@ -3,6 +3,32 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+On `main`, in no download yet. The group's server has to be updated together with the game.
+
+### New
+
+- **More than one passenger:** a truck takes one in the cab and six standing on its roof, a bike two behind the driver. Each
+  rider takes the first free place; nobody is refused. Seen live with two passengers.
+
+### Changed
+
+- **A case set down in the cargo menu reaches the other players at once,** while the menu is still open.
+- **A passenger in a truck's cab wears no pack and no spare shoes there,** on every screen.
+
+### Fixed
+
+- **A truck's passenger sits in the cab** instead of standing out through its roof, also in the Xbox app's copy.
+- **The driver's truck no longer hardly moves** with a passenger aboard.
+- **Getting off inside a garage no longer leaves the passenger on its roof.**
+- **A passenger who was resting gets up before boarding** instead of keeping that pose inside the vehicle.
+
+### Known issues
+
+- While a vehicle moves, its driver sees the passengers trail behind it by the network's delay; on steep ground a passenger can see the
+  driver above the cab.
+
 ## v0.4.3 (2026-12-20, alpha)
 
 The Xbox app (PC Game Pass) copy of the game, experimental; two faults that could stop a friend's story after an order;
