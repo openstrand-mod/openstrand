@@ -152,7 +152,7 @@ void Courier::run(){
             const bool finishing=world::storycases::finishKind(e.kind);if(finishRefused&&finishing)continue;g.unlock();
             Result r;try{r=post_(body(e));}catch(const std::exception&){r=Result{};}
             sent_.fetch_add(1,std::memory_order_relaxed);
-            if(refusals.log(e,r.status))log_("ENEMYSRV "+e.kind+" refused: status "+std::to_string(r.status)+"\n");
+            if(refusals.log(e,r.status))log_("ENEMYSRV "+e.kind+" refused: status "+std::to_string(r.status)+" (key "+std::to_string(e.key)+", value "+std::to_string(e.value)+")\n");
             g.lock();
             const bool unsupported=r.status==400||r.status==404||r.status==405||r.status==501;
             bool policyRefused=false;
