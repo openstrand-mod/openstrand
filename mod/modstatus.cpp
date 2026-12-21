@@ -5,6 +5,13 @@
 #include <cstring>
 
 namespace mod::modstatus {
+// Every Health method holds its own lock for the whole call: the table is read and written from the game thread, the network
+// thread and the status document's reader. (The mutant drops it: the thread test must then lose the table.)
+#ifdef MUTANT_MODSTATUS_NO_LOCK
+#define HEALTH_LOCK (void)0
+#else
+#define HEALTH_LOCK std::lock_guard<std::mutex> g(lock)
+#endif
 const char* stateName(State s){
     switch(s){case State::Off:return "off";case State::On:return "on";case State::Waiting:return "waiting";case State::Unavailable:return "unavailable";case State::Failing:return "failing";}
     return "off";}
@@ -126,7 +133,7 @@ Health::Slot& Health::slot(const std::string& key){
     slots.emplace_back(key,Slot{});return slots.back().second;}
 static std::string join(unsigned n,const std::string& what){
     return what+" ("+std::to_string(n)+(n==1?" time":" times")+" in the last 10 minutes)";}
-void Health::setKeyName(const std::string& name){std::lock_guard<std::mutex> g(lock);keyName=name;}
+void Health::setKeyName(const std::string& name){HEALTH_LOCK;keyName=name;}
 void Health::evaluate(uint64_t now){
     // The declared features first, in order, then any other key that was reported.
     for(auto& f:registry())slot(f.key);
@@ -205,10 +212,10 @@ void Health::evaluate(uint64_t now){
         s.reason=reason;
     }
 }
-void Health::ask(const std::string& key,bool asked,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).asked=asked;evaluate(now);}
-void Health::unavailable(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).unavailableWhy=why;evaluate(now);}
-void Health::available(const std::string& key,uint64_t now){std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.unavailableWhy.clear();s.refused=false;evaluate(now);}
-void Health::refuse(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.unavailableWhy=why;s.refused=true;evaluate(now);}
+void Health::ask(const std::string& key,bool asked,uint64_t now){HEALTH_LOCK;slot(key).asked=asked;evaluate(now);}
+void Health::unavailable(const std::string& key,const std::string& why,uint64_t now){HEALTH_LOCK;slot(key).unavailableWhy=why;evaluate(now);}
+void Health::available(const std::string& key,uint64_t now){HEALTH_LOCK;auto& s=slot(key);s.unavailableWhy.clear();s.refused=false;evaluate(now);}
+void Health::refuse(const std::string& key,const std::string& why,uint64_t now){HEALTH_LOCK;auto& s=slot(key);s.unavailableWhy=why;s.refused=true;evaluate(now);}
 void Health::unsupported(const std::string& key,const std::string& why,uint64_t now){
 #ifdef MOD_FAKE_NETWORK
     // The fake network build deliberately carries no game code, so a feature that cannot install its native calls here is
@@ -218,15 +225,15 @@ void Health::unsupported(const std::string& key,const std::string& why,uint64_t 
     refuse(key,why,now);
 #endif
 }
-void Health::waiting(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).waitingWhy=why;evaluate(now);}
+void Health::waiting(const std::string& key,const std::string& why,uint64_t now){HEALTH_LOCK;slot(key).waitingWhy=why;evaluate(now);}
 void Health::fail(const std::string& key,const std::string& what,uint64_t now){
-    std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.failKind=what;s.failed.push_back(now);
+    HEALTH_LOCK;auto& s=slot(key);s.failKind=what;s.failed.push_back(now);
     if(s.failed.size()>1000)s.failed.erase(s.failed.begin());
     evaluate(now);}
-void Health::nowText(const std::string& key,const std::string& text){std::lock_guard<std::mutex> g(lock);slot(key).now=text;}
-void Health::tick(uint64_t now){std::lock_guard<std::mutex> g(lock);evaluate(now);}
+void Health::nowText(const std::string& key,const std::string& text){HEALTH_LOCK;slot(key).now=text;}
+void Health::tick(uint64_t now){HEALTH_LOCK;evaluate(now);}
 std::vector<Entry> Health::entries(uint64_t now){
-    std::lock_guard<std::mutex> g(lock);evaluate(now);
+    HEALTH_LOCK;evaluate(now);
     std::vector<Entry> out;
     for(auto& kv:slots){
         const Slot& s=kv.second;Entry e;e.key=kv.first;e.title=titleOf(kv.first);e.group=groupOf(kv.first);
@@ -234,7 +241,7 @@ std::vector<Entry> Health::entries(uint64_t now){
         e.state=s.state;e.reason=s.reason;e.now=s.now;e.since=s.since;e.failures=unsigned(s.failed.size());
         out.push_back(std::move(e));}
     return out;}
-std::vector<std::string> Health::takeNotices(){std::lock_guard<std::mutex> g(lock);auto out=std::move(pending);pending.clear();return out;}
+std::vector<std::string> Health::takeNotices(){HEALTH_LOCK;auto out=std::move(pending);pending.clear();return out;}
 
 static std::string escape(const std::string& t){
     std::string o;for(unsigned char c:t){if(c=='"'||c=='\\'){o+='\\';o+=char(c);}else if(c<0x20||c>=0x7f)o+='?';else o+=char(c);}return o;}
