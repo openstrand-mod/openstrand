@@ -24,14 +24,17 @@ struct Api {
 };
 class Tag {
 public:
-    static constexpr unsigned MaxFailures=3;static constexpr size_t MaxName=24;   // refusals in a row before it stops asking (until it is not wanted for a tick)
+    static constexpr unsigned MaxFailures=3;static constexpr size_t MaxName=24;   // refusals in a row before it stops asking (until it is not wanted for a tick, or RetryMs)
+    static constexpr uint64_t RetryMs=5000;   // after MaxFailures it asks again this long later (with a clock given), one try each time
     Tag(Api api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)){}
     // permitted=false or no point: the label goes (and earlier refusals are forgotten). A new name replaces it.
-    void tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour=0);
+    // nowMs: the caller's clock (0: none given, so no timed retry). The HUD's record list can be missing for a while with a label still wanted
+    // (a pause menu, a load): giving up for good then left a player nameless until his body hid.
+    void tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour=0,uint64_t nowMs=0);
     void forget(const char* why);   // the world was replaced: the record goes back to remove(), which checks its list
     uint64_t record() const {return record_;}
 private:
-    Api api_;std::function<void(const std::string&)> log_;uint64_t record_=0;std::u16string name_;unsigned failures_=0;
+    Api api_;std::function<void(const std::string&)> log_;uint64_t record_=0;std::u16string name_;unsigned failures_=0;uint64_t gaveUpAt_=0;
 };
 // Several labels, one per body, by key (the mod uses 0 for the partner and a player's id for another player). They share
 // one Api: each label is a record of its own, made after its body is there, moved with it every tick, removed when the
@@ -56,7 +59,7 @@ public:
     // One game-thread tick with everybody who should have a label now. permitted=false (a game event, the setting
     // off): every label goes. viewer: where this porter is (the labels' axes), for the choice of the nearest; without
     // it the order listed decides. Log lines of key 0 read "TAG ..", of any other key "TAG player <key> ..".
-    void tick(bool permitted,const std::vector<Named>&,const std::array<double,3>* viewer=nullptr);
+    void tick(bool permitted,const std::vector<Named>&,const std::array<double,3>* viewer=nullptr,uint64_t nowMs=0);
     void limit(size_t most){limit_=most;}   // the most records at once; 0: no limit
     void forget(const char* why);   // the world was replaced: every record goes back to remove(), which checks its list
     size_t size() const {return tags_.size();}

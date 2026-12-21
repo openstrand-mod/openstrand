@@ -290,6 +290,10 @@ void labelling(){
     run(1000);CHECK(over(50,u"Porter 50")&&over(200,u"Porter 200")&&hud.creates==2);   // they walk: each label follows its own body
     // A player whose name has not arrived is "Porter".
     {auto shown=s.shown;for(auto& v:shown)v.name.clear();auto l=labels(shown,s.bodies);CHECK(l.size()==2&&l[0].name==u"Porter"&&l[1].name==u"Porter"&&l[0].key!=l[1].key);}
+    // A player with no Sam body here but a character body that stands in for him: his name is over that body, never missing.
+    {auto shown=s.shown;auto ghost=shown.front();ghost.id=999;shown.push_back(ghost);
+     CHECK(labels(shown,s.bodies).size()==2);
+     auto l=labels(shown,s.bodies,[](uint64_t id)->uint64_t{return id==999?0x777:0;});CHECK(l.size()==3&&l.back().key==999&&l.back().body==0x777&&l[0].body==s.bodies.entity(l[0].key));}
     // C goes stale (its body is hidden): its label goes, B's stays; back: a label again.
     c.gated=true;run(2500);CHECK(!tags.record(200)&&over(50,u"Porter 50")&&hud.live.size()==1);
     c.gated=false;run(1500);CHECK(over(200,u"Porter 200")&&hud.live.size()==2);

@@ -57,21 +57,28 @@ std::optional<std::string> Receiver::feed(const ds::CargoEvent& e){
     if(next_==total_){std::string done=pending_;pending_.clear();next_=total_=0;return done;}
     return std::nullopt;
 }
-void Tag::tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour){
+void Tag::tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour,uint64_t nowMs){
     bool want=permitted&&at&&!name.empty();
     if(record_&&(!want||name!=name_)){api_.remove(record_);record_=0;log_("TAG removed\n");}
 #ifndef MUTANT_NAMETAG_GIVEUP_FOREVER
     // Not wanted (the body hidden, a game event or a load, no point): the refusals so far are forgotten, so a label that
     // was refused while the HUD had no record list (a menu, a load) is tried again the next time its body is shown,
     // instead of staying off until the world changes or the player leaves.
-    if(!want&&failures_){if(failures_>=MaxFailures)log_("TAG tried again when shown next\n");failures_=0;}
+    if(!want&&failures_){if(failures_>=MaxFailures)log_("TAG tried again when shown next\n");failures_=0;gaveUpAt_=0;}
 #endif
     if(!want)return;
     for(double x:*at)if(!std::isfinite(x))return;
     if(!record_){
-        if(failures_>=MaxFailures)return;
+        if(failures_>=MaxFailures){
+#ifndef MUTANT_NAMETAG_NO_RETRY
+            if(!(nowMs&&gaveUpAt_&&nowMs>=gaveUpAt_+RetryMs))return;
+            failures_=MaxFailures-1;gaveUpAt_=0;log_("TAG trying again\n");   // one more try: another refusal starts the wait again
+#else
+            return;
+#endif
+        }
         record_=api_.create(name,*at);
-        if(!record_){++failures_;log_(failures_>=MaxFailures?"TAG refused (giving up)\n":"TAG refused\n");return;}
+        if(!record_){++failures_;if(failures_>=MaxFailures)gaveUpAt_=nowMs;log_(failures_>=MaxFailures?"TAG refused (giving up)\n":"TAG refused\n");return;}
         name_=name;log_("TAG shown\n");
 #ifndef MUTANT_COLOURS_TAG
         if(api_.tint)api_.tint(record_,colour);
@@ -89,9 +96,9 @@ void Tag::forget(const char* why){
     // The world was replaced: the record is handed back to the native side, which unregisters it only from a list that
     // is still current (else it is left alone), so no stale label can stay when the game keeps its list across a load.
     if(record_){api_.remove(record_);log_(std::string("TAG dropped (")+why+")\n");}
-    record_=0;failures_=0;
+    record_=0;failures_=0;gaveUpAt_=0;
 }
-void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<double,3>* viewer){
+void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<double,3>* viewer,uint64_t nowMs){
     // A key that is no longer listed (the player left, the partner's body is gone): its label goes with it.
 #ifndef MUTANT_NAMETAG_TAGS_KEEP
     for(auto it=tags_.begin();it!=tags_.end();){
@@ -171,7 +178,7 @@ void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<
                 if(!log)return;
                 log(key&&row.rfind("TAG ",0)==0?"TAG player "+std::to_string(key)+" "+row.substr(4):row);})).first;
         }
-        it->second->tick(show,named[i].name,show?&*at[i]:nullptr,named[i].colour);
+        it->second->tick(show,named[i].name,show?&*at[i]:nullptr,named[i].colour,nowMs);
     }
 }
 void Tags::forget(const char* why){

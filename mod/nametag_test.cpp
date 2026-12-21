@@ -51,6 +51,19 @@ int main(){
         j.tick(true,u"Sam",&p);j.tick(true,u"Sam",&p);j.tick(false,u"Sam",&p);j.tick(true,u"Sam",&p);CHECK(!j.record()&&o.creates==3);
         j.tick(true,u"Sam",&p);CHECK(j.record()&&o.creates==4);
     }
+    // Given up while the label stays wanted (a pause menu: the HUD has no record list for a while, the body stays shown): asks again
+    // RetryMs after the last refusal, once, and again later when that fails too; without a clock it never does.
+    {
+        Hud m;m.refuse=Tag::MaxFailures+1;Tag k(m.api(),[](const std::string&){});uint64_t now=1000;
+        for(int i=0;i<10;++i)k.tick(true,u"Sam",&p,0,now+=100);
+        CHECK(m.creates==Tag::MaxFailures&&!k.record());                          // gave up, and keeps quiet
+        const uint64_t gave=1300;now=gave+Tag::RetryMs-1;   // the third refusal was at 1300k.tick(true,u"Sam",&p,0,now);CHECK(m.creates==Tag::MaxFailures);
+        now=gave+Tag::RetryMs;k.tick(true,u"Sam",&p,0,now);CHECK(m.creates==Tag::MaxFailures+1&&!k.record());   // one more try, refused: waits again
+        k.tick(true,u"Sam",&p,0,now+100);CHECK(m.creates==Tag::MaxFailures+1);
+        k.tick(true,u"Sam",&p,0,now+Tag::RetryMs+10);CHECK(m.creates==Tag::MaxFailures+2&&k.record());          // the list is back: shown
+        Hud q;q.refuse=99;Tag z(q.api(),[](const std::string&){});
+        for(int i=0;i<10;++i)z.tick(true,u"Sam",&p);z.tick(true,u"Sam",&p);CHECK(q.creates==Tag::MaxFailures);   // no clock: as before
+    }
     // Wire: a name in 9-byte chunks round-trips (multibyte characters across chunk edges); long names are cut on a
     // character boundary; an empty name is one event; chunks out of order or a broken run are refused.
     {
