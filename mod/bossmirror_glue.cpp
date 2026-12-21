@@ -24,6 +24,32 @@ Kind kindOf(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs?Kind::Higgs
 Kind otherKind(Kind k){return k==Kind::Cliff?Kind::Higgs:Kind::Cliff;}
 constexpr unsigned DefeatTries=CopyDefeatTries;
 constexpr uint64_t DefeatWaitMs=1000;
+#ifdef _WIN32
+std::mutex damageLock;
+titanfight::DamageStream damage;
+codepatch::Group damagePatch("titan damage");
+using AppendDamage=void(*)(uint64_t,uint64_t,uint8_t);
+AppendDamage appendDamage=nullptr;
+uint64_t stamp();
+void titanAppend(uint64_t comp,uint64_t info,uint8_t part){
+    appendDamage(comp,info,part);
+    std::lock_guard<std::mutex> hold(damageLock);
+    damage.appendedRow(comp,stamp());
+}
+std::string installTitanDamage(discovery::Sampler& s){
+    if(damagePatch.live())return {};
+    const auto call=s.base+titanfight::AppendCall,fn=s.base+titanfight::Append;
+    if(image::unmapped(call)||image::unmapped(fn))return "damage call site unavailable";
+    static auto* thunk=codepatch::arena().put(codepatch::jump(codepatch::Jump::Ind14,0,reinterpret_cast<uint64_t>(&titanAppend)));
+    if(!thunk)return "damage thunk unavailable";
+    appendDamage=reinterpret_cast<AppendDamage>(fn);
+    std::string why;
+    if(!damagePatch.apply({codepatch::code("titan damage append",call,
+        codepatch::jump(codepatch::Jump::Call5,call,reinterpret_cast<uint64_t>(thunk)),
+        codepatch::jump(codepatch::Jump::Call5,call,fn))},why))return why;
+    return {};
+}
+#endif
 }
 bool catcherStillLive(const discovery::Sampler& s,uint64_t entity,uint64_t life,uint64_t vtable,uint32_t actor){
 #ifndef MUTANT_FINISH_CATCHER_IDENTITY
@@ -82,6 +108,12 @@ uint64_t Glue::entityOfCatcher(uint64_t lifeAddress) const {
     return entity;
 }
 bool Glue::titanStrike(const storyboss::Part& p,uint64_t porter,float amount,bool percent){
+#ifdef _WIN32
+    if(percent){
+        std::lock_guard<std::mutex> hold(damageLock);
+        if(!damagePatch.live()||damage.component!=p.titanDamage||damage.visitor||stamp()>=damage.until)return false;
+    }
+#endif
     return ready_&&deliverTitan(s_,ops_,serial_,p,porter,amount,percent,log_);
 }
 bool deliverTitan(const discovery::Sampler& s,const damageapply::Ops& ops,uint32_t& serial,
@@ -105,7 +137,14 @@ bool deliverTitan(const discovery::Sampler& s,const damageapply::Ops& ops,uint32
 #ifdef MUTANT_TITAN_UNSET_PART
     r.part=0xffffffffu;
 #endif
-    const auto result=damageapply::apply(ops,p.titanEntity,porter,credit,r,serial);
+    auto delivery=ops;
+#ifdef _WIN32
+    delivery.noteSynthetic=[&](uint32_t id){
+        std::lock_guard<std::mutex> hold(damageLock);
+        if(damage.component==p.titanDamage&&(percent||damage.visitor))damage.expect(id,amount,stamp());
+    };
+#endif
+    const auto result=damageapply::apply(delivery,p.titanEntity,porter,credit,r,serial);
     log("BOSSMIRROR titan part "+std::to_string(*part)+" porter "+std::to_string(credit)
         +" amount "+std::to_string(amount)+" "+damageapply::text(result.step)+"\n");
     return result.delivered;
@@ -147,8 +186,12 @@ std::string installHunters(discovery::Sampler& s){
 #endif
 bool Glue::stopArena(){
 #ifdef _WIN32
+    {std::lock_guard<std::mutex> hold(damageLock);damage={};}
+    const bool patched=damagePatch.live();
+    if(patched)damagePatch.restore();
     {std::lock_guard<std::mutex> hold(hunterLock);hunters={};}
     if(hunterPatch.live()){hunterPatch.restore();return true;}
+    return patched;
 #endif
     return false;
 }
@@ -193,6 +236,18 @@ void Glue::arenaTick(storyboss::Local& l,const storyboss::StoryBoss& sb,uint64_t
             std::snprintf(line,sizeof line,"BOSSMIRROR titan tar %s centre %.2f %.2f %.2f radius %.2f blend %.3f level %.3f hunters %u\n",
                 mine?"owner":"copy",a.target.centre[0],a.target.centre[1],a.target.centre[2],a.target.radius,a.blend,a.level,unsigned(a.hunters&&hooked));
             log_(line);
+            // The timed event's target can be empty throughout a fight.
+            // Sample the local result separately from the frame being followed.
+            double centre[3]{};float radius=0,height=0;uint64_t manager=0;
+            int phase=-1,huntersUp=-1;
+            if(s_.read(s_.base+game::DSCatcherManager::Slot,&manager,8)&&manager)
+                s_.read(manager+game::DSCatcherManager::Running,&phase,4);
+            if(h)s_.read(h+titanfight::HunterCount,&huntersUp,4);
+            if(s_.read(m+titanfight::LocalCentre,centre,24)&&s_.read(m+titanfight::LocalRadius,&radius,4)&&s_.read(m+titanfight::LocalActivation,&height,4)){
+                std::snprintf(line,sizeof line,"BOSSMIRROR titan local pool %.2f %.2f %.2f radius %.2f activation %.2f start radius %.2f manager phase %d hunter count %d\n",
+                    centre[0],centre[1],centre[2],radius,height,a.start.radius,phase,huntersUp);
+                log_(line);
+            }
         }
         if(mine)for(auto& r:a.requests)if(r.seq>lastRequest_){
             lastRequest_=r.seq;
@@ -545,6 +600,45 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
     beatenHere_=l.defeated;
     if(defeat_.on)sb.holdDefeatQuiet(now);   // this game's boss still stands while it is given the defeat: not a new fight here
     catcherTick(l,sb,now,ownerDefeated);
+#ifdef _WIN32
+    const bool titan=settings_.hits&&l.available&&!l.settling&&!l.dead&&!l.defeated&&!cutscene
+        &&l.kind==ds::broadcast::StoryBossTitan&&sb.kind()==l.kind&&l.parts.size()==1&&storyCopyEntity(l);
+    if(titan&&!titanTried_){
+        titanTried_=true;
+        std::string why;
+        try{why=installTitanDamage(s_);}catch(const std::exception& e){why=e.what();}
+        log_(why.empty()?"BOSSMIRROR titan damage ready\n":"BOSSMIRROR titan damage unavailable: "+why+"\n");
+    }
+    if(damagePatch.live()){
+        float full=0,total=0,missing=0;
+        const bool readable=titan
+            &&s_.read(l.parts.front().address+storyboss::titan::Full-storyboss::titan::Life,&full,4)
+            &&full>0&&std::isfinite(full);
+        const bool copy=readable&&sb.joined()&&storyPoseCopy_==l.parts.front().titanEntity;
+        const bool owner=readable&&sb.role()==storyboss::Role::Owner;
+        titanfight::DamageStream::Receipt receipt;
+        {
+            std::lock_guard<std::mutex> hold(damageLock);
+            const auto at=stamp();
+            damage.select(owner||copy?l.parts.front().titanDamage:0,sb.owner(),sb.fight(),copy,at);
+            receipt=damage.last;damage.last={};
+            missing=damage.missing(at);
+            if(copy)total=damage.take();
+        }
+        if(receipt.serial)log_("BOSSMIRROR titan queued serial "+std::to_string(receipt.serial)
+            +" native "+std::to_string(receipt.native)+" requested "+std::to_string(receipt.requested)
+            +" flags "+std::to_string(receipt.flags)+"\n");
+        if(missing>0){
+            log_("BOSSMIRROR titan no queue entry for "+std::to_string(missing)+(owner?" (guarded writer)\n":" (lab strike)\n"));
+            if(owner)sb.missingTitanDamage(l.parts.front(),100.f*missing/full);
+            else if(copy)sb.noteTitanDamage(100.f*missing/full); // only an explicit lab strike has a pending serial here
+        }
+        if(total>0){
+            sb.noteTitanDamage(100.f*total/full);
+            log_("BOSSMIRROR titan hit captured on the copy: "+std::to_string(total)+" of "+std::to_string(full)+"\n");
+        }
+    }
+#endif
     if(ownerDefeated&&settings_.mirror&&ready_&&engine_){
         // (Also when this game's own cutscene hid the copy: holdUnreadCopy kept it.)
         engine_->leave("the owner's boss was defeated");hook::watch(engineKind_,0);sb.setLifeOwned(false);

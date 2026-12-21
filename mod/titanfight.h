@@ -1,14 +1,106 @@
 #pragma once
-// The titan's terrain pool and the catcher's hunter requests, in game axes.
+// The titan's damage queue, terrain pool and catcher hunter requests, in game axes.
 // Only values travel. The receiving game supplies its own managers and porter.
 #include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <optional>
 #include <vector>
 
 namespace mod::titanfight {
+// OnMsgDamage has already checked the resource, collision and duplicate serial.
+// Wrap its append, leaving the row in place for the caller's effects and notify.
+constexpr uint64_t AppendCall=0x2a26c08,Append=0x29fa4e0;
+struct DamageStream {
+    uint64_t component=0,owner=0,until=0;
+    uint32_t fight=0;
+    bool visitor=false;
+    struct Shot {uint32_t serial=0;float amount=0;uint64_t deadline=0;};
+    std::array<Shot,64> synthetic{},captured{};
+    size_t count=0;
+    struct Receipt {uint32_t serial=0;float native=0,requested=0;uint64_t flags=0;} last;
+    void select(uint64_t comp,uint64_t id,uint32_t number,bool copy,uint64_t now){
+#ifndef MUTANT_TITAN_DAMAGE_SCOPE
+        if(component!=comp||owner!=id||fight!=number||visitor!=copy)*this={};
+#endif
+        component=comp;owner=id;fight=number;visitor=copy;until=now+500;
+    }
+    // OnHit can defer dispatch. Match our own request by its entire serial.
+    void expect(uint32_t serial,float amount,uint64_t now){
+        synthetic[serial%synthetic.size()]={serial,amount,now+1500};
+    }
+    // No accepted row at all. Keep the serial with zero damage so a late
+    // append cannot charge the same request after the fallback.
+    float missing(uint64_t now){
+        float total=0;
+        for(auto& shot:synthetic)if(shot.deadline&&now>=shot.deadline){
+            total+=shot.amount;
+#ifndef MUTANT_TITAN_DAMAGE_LATE
+            shot.amount=0;shot.deadline=0;
+#else
+            shot={};
+#endif
+        }
+        return total;
+    }
+    void appended(uint64_t comp,uint32_t serial,uint64_t flags,float& amount,uint64_t now){
+#ifndef MUTANT_TITAN_DAMAGE_TARGET
+        if(!component||component!=comp)return;
+#else
+        (void)comp;
+#endif
+        auto& shot=synthetic[serial%synthetic.size()];
+#ifndef MUTANT_TITAN_DAMAGE_SERIAL
+        if(serial&&shot.serial==serial){
+#else
+        if(shot.serial){
+#endif
+            last={serial,amount,shot.amount,flags};
+            amount=shot.amount;
+            shot={};
+        }
+#ifndef MUTANT_TITAN_DAMAGE_STALE
+        if(now>=until)return;
+#endif
+        // A continuous attack is integrated with dt by the game. Leave it to
+        // the ordinary observed-loss path, as for a full capture buffer.
+        if(!visitor||!(amount>0&&amount<=1000000))return;
+#ifndef MUTANT_TITAN_DAMAGE_RATE
+        if(flags&0x40)return;
+#endif
+        size_t i=0;
+        while(i<count&&captured[i].serial!=serial)++i;
+        if(i==captured.size())return;
+        if(i==count)captured[count++]={serial,amount};
+        else if(amount>captured[i].amount)captured[i].amount=amount;
+#ifndef MUTANT_TITAN_DAMAGE_ECHO
+        amount=0; // otherwise the next life sample reports this same hit again
+#endif
+    }
+    // The caller reads this same last row. The append can reallocate the
+    // array, so read both fields after it returns. Touch only the amount.
+    void appendedRow(uint64_t comp,uint64_t now){
+        if(!comp||comp!=component)return;
+        int n=0;uint8_t* rows=nullptr;
+        std::memcpy(&n,reinterpret_cast<const void*>(comp+0x50),4);
+        std::memcpy(&rows,reinterpret_cast<const void*>(comp+0x58),sizeof rows);
+        if(n<=0||!rows)return;
+        auto* row=rows+0x60ull*(n-1);
+        uint32_t serial=0;uint64_t flags=0;float amount=0;
+        std::memcpy(&serial,row+0x50,4);
+        std::memcpy(&flags,row+0x48,8);
+        std::memcpy(&amount,row+0x44,4);
+        appended(comp,serial,flags,amount,now);
+        if(std::memcmp(row+0x44,&amount,4))std::memcpy(row+0x44,&amount,4);
+    }
+    float take(){
+        float total=0;
+        for(size_t i=0;i<count;++i)total+=captured[i].amount;
+        count=0;return total;
+    }
+};
 using Point=std::array<double,3>;
 struct Pool {Point centre{};float radius=0,height=0;};
 struct Request {uint32_t seq=0;Point at{};bool flag=false;};
@@ -48,6 +140,8 @@ inline bool valid(const Frame& f){
     return true;
 }
 constexpr uint64_t Environment=0x7bf9a30;
+// The blended pool in use (0x2e4b2a0), and the hunter manager's count of hunters up.
+constexpr uint64_t LocalCentre=0x6a60,LocalRadius=0x6a98,LocalActivation=0x6a9c,HunterCount=0x30;
 // DSWhaleBombComponent's impact calls the catcher's hunter request here.
 constexpr uint64_t HunterCallSite=0x2a9f924;
 inline bool fresh(uint64_t now,uint64_t at){

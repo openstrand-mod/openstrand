@@ -452,7 +452,7 @@ try:
             # Each try records the exact state seen before its F: whether the game offered the icon for this actor,
             # the target's distance/kind, and after the press the game's start counters and any PASSENGER reason.
             tries = []
-            for door, right, forward in (('current', None, None),) + DOORS:
+            for spot, right, forward in (('current', None, None),) + DOORS:
                 if right is None:
                     at_door, heading = None, None
                 else:
@@ -465,7 +465,7 @@ try:
                 pressed = until(lambda: 'PASSENGER board pressed through Use Vehicle' in log(1)[before:], 8, 0.5)
                 joined = until(lambda: 'PASSENGER on player' in log(1)[before:], 8, 0.5)
                 after = rideprompt(log(1))
-                tries.append(dict(door=door, at=at_door and [round(v, 2) for v in at_door], heading=heading and round(heading, 1),
+                tries.append(dict(door=spot, at=at_door and [round(v, 2) for v in at_door], heading=heading and round(heading, 1),
                                   offer=bool(offer), offer_state=offer,
                                   target=offer and offer['target'], refused=(offer and offer['refused']) or (after and after['refused']),
                                   pressed=bool(pressed), joined=bool(joined),

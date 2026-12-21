@@ -928,7 +928,58 @@ static void titanArena(){
         CHECK(hits==int(enabled)&&near(life(a),storyboss::Floor,.01f));
     }
 }
+static void titanCaptured(){
+    titanfight::DamageStream q;
+    uint8_t comp[0x60]{},rows[0xc0]{};auto* data=rows;
+    const auto address=reinterpret_cast<uint64_t>(comp);
+    q.select(address,2,3,true,100);
+    int n=2;uint32_t serial=17;float raw=12;
+    std::memcpy(comp+0x50,&n,4);std::memcpy(comp+0x58,&data,sizeof data);
+    std::memcpy(rows+0x44,&raw,4);std::memcpy(rows+0x60+0x44,&raw,4);
+    std::memcpy(rows+0x60+0x50,&serial,4);
+    q.expect(serial,31,100);q.appendedRow(address,101);
+    CHECK(q.take()==31&&q.last.native==12&&q.missing(2000)==0);
+    CHECK(!std::memcmp(rows+0x44,&raw,4)&&!std::memcmp(rows+0x60+0x50,&serial,4));
+    std::memcpy(&raw,rows+0x60+0x44,4);CHECK(raw==0);
+    q.select(1,2,3,true,100);
+    float d=7;
+    q.appended(2,11,0,d,101);CHECK(d==7);
+    q.appended(1,11,0,d,600);CHECK(d==7);
+    q.appended(1,11,64,d,101);CHECK(d==7&&q.take()==0);
+    q.appended(1,11,0,d,101);CHECK(d==0);
+    q.select(1,2,4,true,102);CHECK(q.take()==0);
+    q.expect(12,500,102);
+    d=15;q.appended(1,76,0,d,103);CHECK(d==0&&q.take()==15);
+    q.appended(1,12,0,d,104);CHECK(d==0&&q.take()==500);
+    q.select(1,2,4,false,105);
+    q.expect(13,300,105);q.appended(1,13,0,d,106);CHECK(d==300&&q.take()==0);
+    d=10;q.appended(1,14,0,d,107);CHECK(d==10&&q.take()==0);
+    q.expect(15,200,110);CHECK(q.missing(1609)==0&&q.missing(1610)==200&&q.missing(1611)==0);
+    q.appended(1,15,0,d,1612);CHECK(d==0);
+
+    Sim sim;storyboss::Settings settings;settings.mirror=settings.hits=true;
+    auto& a=sim.add(1,{2,0,0},settings);auto& b=sim.add(2,{40,0,0},settings);auto& c=sim.add(3,{50,0,0},settings);
+    int hits=0;auto api=a.game.api([&]{return sim.now;});
+    api.titanHit=[&](const storyboss::Part&,float loss){++hits;a.game.hit(0,loss);return true;};
+    a.boss=std::make_unique<storyboss::StoryBoss>(settings,api,[](const std::string&){});
+    sim.run(1000);
+    for(auto* p:{&a,&b,&c}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossTitan,1);}
+    a.read=[&]{auto l=a.game.local(a.at);l.parts[0].titanDamage=1;return l;};
+    sim.run(3000);CHECK(b.boss->joined()&&c.boss->joined());
+    q.select(1,2,5,true,200);
+    d=30;q.appended(1,1,0,d,201);d=50;q.appended(1,1,0,d,202);
+    d=20;q.appended(1,2,0,d,203);
+    b.postsLost=true;b.boss->noteTitanDamage(q.take()/10);CHECK(q.take()==0);
+    c.boss->noteTitanDamage(3);sim.run(350);b.postsLost=false;sim.run(3000);
+    CHECK(hits==2&&a.game.writes==0&&near(life(a),90)&&near(life(b),90)&&near(life(c),90));
+    for(int i=0;i<3;++i){b.boss->noteTitanDamage(.02f);sim.run(400);}
+    CHECK(hits==3&&near(life(a),89.94f,.005f));
+    auto p=a.read().parts.front();
+    b.boss->missingTitanDamage(p,100);CHECK(p.percent>80);
+    a.boss->missingTitanDamage(p,100);CHECK(near(life(a),storyboss::Floor,.001f)&&a.game.writes==1);
+}
 static void titanNativeHealth(){
+    titanCaptured();
     {TitanWorld w;auto l=w.local();
      CHECK(l.inBoss&&l.understood&&l.kind==bc::StoryBossTitan&&l.parts.size()==1&&l.hasBossPos&&std::fabs(l.bossDistance-10)<0.01);
      if(!l.parts.empty()){

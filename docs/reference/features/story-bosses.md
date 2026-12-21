@@ -178,13 +178,15 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   pool’s start and target centres, radii, heights, blend and surface level in running titan states. The visitor
   follows a state for up to 1.5 s. The owner also sends up to eight recent catcher hunter requests. Visitors replay
   each sequence once at the owner’s impact point. The local game chooses the target and moves the hands.
-  If the native call site differs, hunter requests stay local. Whether replay 289 and the story missile both use
-  this impact path is unknown.
-- **Titan hits (In development, 2026-12-22).** With `group_boss_hits`, the owner converts a visitor’s new share of
-  damage to life units and sends a hematic hit through the owner’s porter. The game decides the reaction and
-  actual life loss. The writer remains the fallback for an unavailable attacker or body part, a refused hit,
-  damage over 1,000 units or a hit reaching the floor with `group_boss_hits_lethal` off. A delivered hit never
-  also writes life. The lab command uses the same checks and has no writer fallback.
+  This covers the terrain pool and whale bomb requests only. The titan’s own wave and tentacle grabs stay local.
+  Whether its missile uses this impact path is unknown.
+- **Titan hits (In development, 2026-12-22).** With `group_boss_hits`, a visitor captures discrete weapon damage
+  as the game queues it on the asleep copy. The copy keeps the effects and takes no local life loss for that hit.
+  The visitor adds the damage to its cumulative report. Each visitor has a separate total. The owner sends each
+  new difference through the owner’s porter as a hematic hit. The game applies its scale, cap and phase rules.
+  Continuous damage still uses observed life loss. The guarded writer covers an unavailable hook, attacker or
+  body part, a refused hit, a missing queue entry after 1.5 s, damage over 1,000 units or a hit reaching the floor
+  with `group_boss_hits_lethal` off. See [Titan damage, tar and tentacles](../../../mod/game_offsets.md#titan-damage-tar-and-tentacles-static-2026-12-22).
 - **The copy** (`bossmirror.h`, rules in `bossmirror_rules.h`, layout in `boss_layout.h`). `guestStep` says each tick what to do:
   freeze (`MsgGameActorSequenceOccupied{1}` through `PostToActor`; never on a copy that is hidden or asleep, because the message shows and
   wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release
