@@ -590,9 +590,9 @@ if APPLIER:
 APPLIER_SOLO = APPLIER == 'solo'                     # one player in the fight: the applier must stay unarmed
 APPLIER_FACTOR = 1.0 if APPLIER in ('control', 'solo') else 1.0 / (1.0 + 0.5 * (2 - 1))   # damageScale(2)
 MODE = 'map' if MAP else 'replay' if REPLAY else 'campaign'
-# BOSSES_GODMODE=1 (default for a Higgs or Cliff replay): lab_godmode in both, so the boss's own fire does not end the run
+# BOSSES_GODMODE=1 (default for a Higgs or Cliff replay, and whenever BOSSES_WATCH_S leaves the Sams standing in the fight): lab_godmode in both, so the boss's own fire does not end the run
 # (live 2026-12-15: Higgs shot both Sams during the watch, Game Over in both, the fight handed off and then dropped).
-GODMODE = os.environ.get('BOSSES_GODMODE', '1' if REPLAY and (HIGGS or CLIFF) else '0') == '1'
+GODMODE = os.environ.get('BOSSES_GODMODE', '1' if REPLAY and (HIGGS or CLIFF or float(os.environ.get('BOSSES_WATCH_S', '0')) > 0) else '0') == '1'
 # BOSSES_DEFEAT=1 (replay mode, Cliff or Higgs, after `hits`): the boss driven to its defeat. The owner's life is lowered with
 # the dev aid `storybosshit` to the floor (0.05 %); the last blow is the visitor's `bossstrike` (the game's hit path on
 # its frozen copy, relayed, applied in the owner's game), Higgs once per phase. The defeat is read from both games' state.

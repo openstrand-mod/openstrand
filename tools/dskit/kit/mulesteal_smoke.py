@@ -39,6 +39,9 @@ RESEARCH NOTE (what the real game does, what the kit can drive)
  makes it at once, so every run judges the ledger, the post and the take-back. MULESTEAL_RECIPES=natural (calm,near) asks whether the
  game's AI steals by itself: a chance, so run it several times and count `natural` in the reports (`acted`, `seconds`). A natural run in
  which no MULE took the crate fails with report `outcome` `ai_did_not_act`: the co-op layer was not judged.
+ THE BAIT. MULESTEAL_ITEM=HASH makes the crate of another item (default 0x0782598d, Resins). The camp's baggage radar
+ (0x2ca8850) counts a record only with +0x204 bit 0x80000, which its creation (0x2c843a0) sets for Locked items (+0x3a 0: order
+ and lost cargo, e.g. 0x3d58915b) and decoy cargo (0x1a8b69f4, 0x4e410d1f). Resins are neither: use a Locked item with `natural`.
  THE RECIPE (each rung waits for the record to leave the ground, the first theft ends the ladder; a failed rung costs its wait):
    calm     the crate lies 3 m from the camp's central MULE (made by `create` with s0 5 m west of it, godmode on); s0 then
             stands MULESTEAL_STANDOFF_M (90) from the camp centre, s1 behind him (150): outside every sight rule, so only
@@ -104,11 +107,17 @@ import sys
 import time
 import traceback
 
-RESINS = 0x0782598d   # 125983117
+def item_from(env=os.environ):
+    """The crate's item. A camp's radar counts only Locked items (order and lost cargo; the item's +0x3a is 0) and decoy cargo;
+    Resins, the default, are neither (read live 2026-12-22), so an AI theft is only a fair question with MULESTEAL_ITEM."""
+    return int(env.get('MULESTEAL_ITEM', '0x0782598d'), 0)
+
+
+CRATE_ITEM = item_from()
 Z = '143.63'
 def pickup(count):
     """The pad that picks the crate up, done as soon as Sam carries COUNT of them (pad.h `until`)."""
-    return ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 10000 until carried %d %d' % (RESINS, count)]
+    return ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 10000 until carried %d %d' % (CRATE_ITEM, count)]
 
 
 LIVE_WHERE = ('ground', 'porter', 'vehicle', 'cart', 'shelf', 'lost', 'mule', 'post')   # every `where` but gone and delivered
@@ -435,7 +444,7 @@ def server_cases(slot):
     except Exception as error:
         report['feed_error_s%d' % slot] = str(error)[-160:]
         return None
-    return [x for x in feed.get('cases', []) if x.get('hash') == RESINS and x.get('id') not in base['ids']]
+    return [x for x in feed.get('cases', []) if x.get('hash') == CRATE_ITEM and x.get('id') not in base['ids']]
 
 
 def case_of(slot=1):
@@ -449,7 +458,7 @@ def server_view(cases):
 
 def carried(slot):
     try:
-        return {int(k): v for k, v in runtime.reader(slot, 'groupstate.py', 'carry').items()}.get(RESINS, 0)
+        return {int(k): v for k, v in runtime.reader(slot, 'groupstate.py', 'carry').items()}.get(CRATE_ITEM, 0)
     except Exception:
         return None
 
@@ -515,9 +524,9 @@ def sample(deep=False):
     s['server_carrier'] = c.get('carrier') if c else None
     if deep:
         a, b = census(0), census(1)
-        s['s0_extra'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']])
-        s['s0_total'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS])
-        s['s1_copies'] = None if b is None else len([x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS])
+        s['s0_extra'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == CRATE_ITEM and x['handle'] != state['handle']])
+        s['s0_total'] = None if a is None else len([x for x in new_records(a, base['handles'][0]) if x['hash'] == CRATE_ITEM])
+        s['s1_copies'] = None if b is None else len([x for x in new_records(b, base['handles'][1]) if x['hash'] == CRATE_ITEM])
     state['samples'].append(s)
     return s
 
@@ -549,7 +558,7 @@ def stage_setup():
     base['ids'] = {x['id'] for x in (server_cases(0) or [])}
     for s in (0, 1):
         now = census(s) or []
-        base['handles'][s] = {x['handle'] for x in now if x['hash'] == RESINS}
+        base['handles'][s] = {x['handle'] for x in now if x['hash'] == CRATE_ITEM}
         base['carried'][s] = carried(s) or 0
     report['baseline'] = dict(ids=sorted(base['ids']), handles={'s%d' % s: sorted(hex(h) for h in base['handles'][s]) for s in (0, 1)}, carried=base['carried'])
     OBS['mules_s0'] = [dict(uuid=m['uuid'], at=m['at'], id=m['id'], from_camp=metres(m['at'], camp)) for m in ms.values()][:40]
@@ -581,11 +590,11 @@ def stage_crate():
     place(0, here, 180)
     live.ready('s0_ready_at_the_mule', 0, at=here)
     mark = len(log(0))
-    ds(0, 'cmd', 'puppet.cargo', 'create', str(RESINS))
+    ds(0, 'cmd', 'puppet.cargo', 'create', str(CRATE_ITEM))
     live.require('crate_made_s0', until(lambda: 'CARGO create id=' in log(0)[mark:], 20))
     new = []
     def landed():
-        new[:] = [x for x in new_records(census(0) or [], base['handles'][0]) if x['hash'] == RESINS]
+        new[:] = [x for x in new_records(census(0) or [], base['handles'][0]) if x['hash'] == CRATE_ITEM]
         return len(new) == 1 and new[0]['loc'] == 1
     until(landed, 20, 1)
     live.require('one_new_record_s0', len(new) == 1)
@@ -600,7 +609,7 @@ def stage_crate():
     mine = []
     def s1_copy():
         b = census(1) or []
-        mine[:] = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+        mine[:] = [x for x in new_records(b, base['handles'][1]) if x['hash'] == CRATE_ITEM]
         return len(mine) >= 1
     until(s1_copy, 40, 4)
     check('s1_one_copy_on_the_ground', len(mine) == 1 and mine[0]['loc'] == 1)
@@ -773,11 +782,11 @@ def stage_onmule():
         live.skip('server_says_mule', 'the record was not on the MULE at the first read after the ground')
     time.sleep(8)
     b = census(1) or []
-    copies = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+    copies = [x for x in new_records(b, base['handles'][1]) if x['hash'] == CRATE_ITEM]
     OBS['s1_copies_after_steal'] = copies[:3]
-    check('s1_no_copy_while_mule_holds_it', bool(until(lambda: len([x for x in new_records(census(1) or [], base['handles'][1]) if x['hash'] == RESINS]) == 0, 40, 4)) or not on_now)
+    check('s1_no_copy_while_mule_holds_it', bool(until(lambda: len([x for x in new_records(census(1) or [], base['handles'][1]) if x['hash'] == CRATE_ITEM]) == 0, 40, 4)) or not on_now)
     a = census(0) or []
-    extra = [x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS and x['handle'] != state['handle']]
+    extra = [x for x in new_records(a, base['handles'][0]) if x['hash'] == CRATE_ITEM and x['handle'] != state['handle']]
     check('s0_has_no_second_record', not extra)
     OBS['worldmules_s0_on_mule'] = worldmules(0)
     OBS['worldmules_s1_on_mule'] = worldmules(1)
@@ -790,7 +799,7 @@ def copies_near(slot, at, radius=40):
     rows = census(slot)
     if rows is None:
         return None
-    return [x for x in new_records(rows, base['handles'][slot]) if x['hash'] == RESINS and x['at'] and at and math.dist(x['at'], at) <= radius]
+    return [x for x in new_records(rows, base['handles'][slot]) if x['hash'] == CRATE_ITEM and x['at'] and at and math.dist(x['at'], at) <= radius]
 
 
 def stage_deliver():
@@ -861,7 +870,7 @@ def stage_deliver():
     check('s0_one_record_at_the_post', len(s0) == 1)
     check('s1_shows_the_case_at_the_post', len(s1) == 1)
     state['s1_copy'] = s1[0] if s1 else None
-    s1rows = [p for p in (posts(1) or []) if p['hash'] == RESINS]
+    s1rows = [p for p in (posts(1) or []) if p['hash'] == CRATE_ITEM]
     OBS['s1_post_rows_of_resins'] = [dict(construction=p['construction'], slot=p['slot'], handle=p['handle'], family=p['family']) for p in s1rows]
     # s1's own census names the post (construction, slot) as the server does: the two games name posts alike. Only when its copy
     # is in the post: the game may not take the copy in (mf6: the post's add answered false), and it then lies at the post.
@@ -899,7 +908,7 @@ def stage_back():
     check('server_says_porter', bool(got))
     check('server_holder_is_s1', bool(c) and bool(account1) and c.get('holder') == account1)
     s0 = [0]
-    until(lambda: s0.__setitem__(0, len([x for x in new_records(census(0) or [], base['handles'][0]) if x['hash'] == RESINS])) or s0[0] == 0, 60, 5)
+    until(lambda: s0.__setitem__(0, len([x for x in new_records(census(0) or [], base['handles'][0]) if x['hash'] == CRATE_ITEM])) or s0[0] == 0, 60, 5)
     check('s0_record_goes', s0[0] == 0)
     check('s1_carries_one_more', (carried(1) or 0) == base['carried'][1] + 1)
 
@@ -912,8 +921,8 @@ def stage_end():
     report['server_final'] = live_now
     check('ledger_at_most_one_live_case', len(live_now) <= 1)
     a, b = census(0) or [], census(1) or []
-    all0 = [x for x in new_records(a, base['handles'][0]) if x['hash'] == RESINS]
-    copies1 = [x for x in new_records(b, base['handles'][1]) if x['hash'] == RESINS]
+    all0 = [x for x in new_records(a, base['handles'][0]) if x['hash'] == CRATE_ITEM]
+    copies1 = [x for x in new_records(b, base['handles'][1]) if x['hash'] == CRATE_ITEM]
     check('one_record_in_all_at_the_end', len(all0) + len(copies1) == 1)
     report['trail'] = trail_view()
     mark = state.get('mark') or (0, 0)

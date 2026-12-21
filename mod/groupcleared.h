@@ -63,5 +63,6 @@ struct Memory {
 enum class Put : uint8_t { Done, Unreadable, Full, GrowFailed, WriteFailed };
 const char* putText(Put);
 constexpr int32_t MostSpheres=256;
+constexpr uint64_t ArrayGrow=0x1907990;
 Put append(const Memory&,uint64_t manager,const Sphere&);
 }

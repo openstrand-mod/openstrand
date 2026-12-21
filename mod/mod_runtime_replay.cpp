@@ -518,8 +518,8 @@ namespace mod_runtime {
 #ifdef _WIN32
             // The game's own array grow (0x1907990, the one its append of a cleared sphere calls): only on the build whose bytes are pinned;
             // elsewhere a list without room is left alone and said so.
-            static const mod::codepins::Pin grow{"array grow (cleared list)",0x1907990,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x8b,0xf2,0x48,0x8b,0x79,0x08,0x48,0x8b,0xd9,0x3b,0x51,0x04,0x7f,0x13}};
-            if(mod::codepins::differs(*sampler,grow).empty()){const auto base=sampler->base;clearedGrow=[base](uint64_t list,int32_t count)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,int32_t)>(base+0x1907990)(list,count);};}
+            static const mod::codepins::Pin grow{"array grow (cleared list)",mod::groupcleared::ArrayGrow,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x8b,0xf2,0x48,0x8b,0x79,0x08,0x48,0x8b,0xd9,0x3b,0x51,0x04,0x7f,0x13}};
+            if(mod::codepins::differs(*sampler,grow).empty()){const auto base=sampler->base;clearedGrow=[base](uint64_t list,int32_t count)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,int32_t)>(base+mod::groupcleared::ArrayGrow)(list,count);};}
             else note("CLEARED the game's array grow differs here: a cleared area is written only where the list has room\n");
 #endif
         }
