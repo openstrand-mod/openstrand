@@ -518,6 +518,10 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local& l,uint64_t now)
 #else
         float due=r->damage[i];
 #endif
+        // Keep small weapon hits until their sum crosses the reporting threshold.
+#ifndef MUTANT_TITAN_DAMAGE_SMALL
+        if(kind_==bc::StoryBossTitan&&samePhase&&due<DamageThreshold)continue;
+#endif
         v.damage[i]=std::max(v.damage[i],r->damage[i]);
         if(!samePhase||!(due>=DamageThreshold))continue;
         float was=parts_[i].percent;
@@ -580,6 +584,19 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local& l,uint64_t now)
             parts_[i].stagger=next;++counters_.staggerApplied;
         }
     }
+}
+
+void StoryBoss::noteTitanDamage(float percent){
+    if(joined()&&kind_==bc::StoryBossTitan&&settings_.hits&&mine_.damage.size()==1&&percent>0&&std::isfinite(percent))
+        mine_.damage[0]+=std::min(percent,100.f);
+}
+
+void StoryBoss::missingTitanDamage(Part& p,float percent){
+    if(role_!=Role::Owner||kind_!=bc::StoryBossTitan||!settings_.hits||!p.titanDamage||!api_.hurt
+        ||!(percent>0&&std::isfinite(percent))||p.percent<=Floor)return;
+    p.percent=std::max(Floor,p.percent-percent);
+    api_.hurt(p,p.percent);
+    ++counters_.writes;
 }
 
 void StoryBoss::noteHit(Hit h,uint64_t now){

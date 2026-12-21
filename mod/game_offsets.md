@@ -14305,8 +14305,8 @@ has run in a game.
 - **The hands: the hunter crowd request (read in ds.exe, 2026-11-25).** `0x29b8b50(H, const double* place, float
   radius, bool)`: under H's lock (`+0x128`), with no crowd held (`+0x158`) it makes one (`0x29b9180`, an actor id from
   the actor manager's `vt[+0x40]`) and keeps it at `+0x158`, then queues a world task (`0x29b7460`: a ground cast in the
-  physics world `0x578c140`) that brings it to the place. Its one caller `0x2a9f880` (a BT catch's state: the catch's
-  place at `+0x58` copied to `+0x128`, the porter's to `+0x140`) asks with radius 45 unless a titan's fight runs.
+  physics world `0x578c140`) that brings it to the place. Its one caller `0x2a9f880` (whale bomb impact, place at
+  `+0x58` copied to `+0x128`, the porter's to `+0x140`) asks with radius 45 unless a fight runs in manager phase 3.
   `0x29b99c0(H)` gives the crowd back (the reference at `+0x158` released, message `0x7b6ce2af`); `0x29b9660` (the crowd
   entity's removal) clears the weak reference `H+0x140` when it names that entity. The registry's `hands` (btareas.h
   `handsAt`, `handsRelease`) asks for one crowd at the point and gives it back.
@@ -15536,12 +15536,53 @@ here.
     and posts the message on its target with the entity message post `0x235c990` (also used for `Occupied`). Not known live: what a story-fight phase transition does to the actor
     (likely replaced or kept), whether a `BossBattle` cutscene between phases clears the game-state bit, and the rewards/story fact the
     visitor's game credits when its copy runs the kind-6 death.
-  - **The titan's notify handler** (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a921c0` -> `0x2a2f860`) reads an entity from the
-    message's `+0x68` id and dereferences it without a check: a hematic `0x168` hit with no owner on a visitor's asleep titan copy faulted
+  - **The titan's notify handler** (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a921c0` -> `0x2a2f860`) resolves the model
+    part at `DamageInfo+0x68` through `0x234e200` and dereferences it without a check. A hematic `0x168` hit with no owner or part faulted
     there (a first-chance null read at `+0x2a30013`) and the visitor's game hung 15 s. The whale took the same hit cleanly (90 -> 88.61 %).
 - **Not established:** the yaw convention of a placed copy (the placement error in yaw is not measured); a real weapon's hit point and damage on a copy;
   a multi-phase Higgs's defeat on a visitor's copy (phases 1 and 2, and his kind-6 finish; the mod now follows the owner's phase on the
   copy and mirrors the finish, static and game-free only); the HUD id of Cliff's gauge on a copy (the gauge shows, its value was not read).
+
+### Titan damage, tar and tentacles (static, 2026-12-22)
+
+- `0x2551cb0` changes the AI individual's state byte at `+0x48`. It sends no entity sleep message.
+  The damage component has independent `MsgDamage` and `MsgEntityUpdate` handlers. Neither checks that byte.
+  The visitor's mirror writer refuses to raise life (`titanLifeFor`). A real weapon can therefore reach the damage
+  queue on an AI-asleep copy if it collides. Which posed parts have live collision is unknown.
+- Entity OnHit goes through world slot `+0x40` (`0x357f3d0`), which can defer or discard damage. Slot `+0x38`
+  (`0x3586740` → `0x237a060`) queues a copy in the world's 0xd0-byte records. Return from OnHit proves neither
+  arrival at the titan nor loss of life.
+- `DSCatcherTitanDamageComponent::OnMsgDamage` (`0x2a92280` → `0x2a26320`) takes DamageInfo at message
+  `+0x20` and checks eight serials at component `+0x7f4`. It does not reject porter id zero. With attack resource
+  flags `F` at `+0x90`, `(F & 0x1804008) || params[0x60]` and bit 20 clear take the direct route, subject to
+  the bit-16 ray test. Otherwise positive damage and a hit inside a configured sphere (`+0x8a0`) are required.
+  Invalid physical attacks `0x182/0x18a` have a separate effect. The hematic ids `0xe..0x10` and `0x168..0x16a`
+  with bit 7 set mark the catcher record's `+0x2c` bit 3 independently of queue admission.
+- The table at `+0x720` maps **model index** to **damage part**. Model index 6 need not mean damage part 6.
+  Part 6 has a radius test, part 0 a conditional box test. An unmapped or downgraded part becomes 18,
+  which still counts against main life at rate 1. Append at `0x2a26c08` calls `0x29fa4e0` before notify
+  `0x7b26c430`. Count/data are `+0x50/+0x58`, stride 0x60, part/amount/flags/serial/model at
+  `+0x40/+0x44/+0x48/+0x50/+0x54`. The separate notify append at `0x2a303fe` supplies part 17.
+- `0x298c2e0` and `0x298c710` use DamageInfo amount times multiplier only for flag bit 8. Otherwise
+  `0x298c7e0` uses resource values including BloodDamage and GoldDamage. For bit 7 it can return zero outside
+  Range (`+0x68`) from the source to the hit point. A synthetic grenade places the source at the porter and
+  the hit at the titan root. The resource flags, range and computed amount for a given delivery are runtime data.
+  `0x2a5ec50` integrates bit 6 by frame time, applies part rates, sums maxima by serial, multiplies by
+  `+0x8e0`, caps at `+0x8e4`, subtracts at state `+0x50`, checks phase floors and clears the count.
+- The terrain **target** (`+0x6a30/+0x6a8c`) comes from the timed `DSCatcherTarEventInstance`
+  (`0x2a93ec0` → `0x2e41210`). The strand object controller's rep update `0x2ac7c10` → `0x2e41300`
+  supplies **start** (`+0x69e8/+0x6a78`). `0x2e4b2a0` blends them into `+0x6a60/+0x6a98/+0x6a9c`.
+  A zero target alone says nothing about the current pool. Neither endpoint describes the titan's own wave.
+  `0x2a3be60` builds its ground mesh at component `+0xd58` from resource `+0x28`. `0x2a5d190` follows the
+  body and reads the environment level `+0x6aa0`. Post-skin update `0x2a4f180` checks the local porter against
+  the body and TarWaveParameter (`resource+0x38`) and sends `MsgDSPlayerFloating` with its time and speed.
+- `DSWhaleBombComponent` update `0x2acba50` calls `0x2a9f880`. The skip test uses manager `+0xa0` via
+  `0x2a088d0`, distinct from record type `+0x28`. The titan's missile gate in `0x2a5d190` checks phase
+  `IsHunterMissileEnabled` (`+0x51`), cooldown and hunter manager `+0x30`. A grab alone proves no missile.
+  `DSCatcherTitanTentacleComponent` registers its own `+0x1a20` in hunter manager `+0x50/+0x58` under
+  lock `+0x120` (`0x2a40460`, removal `0x2a51fb0`). Its update `0x2a618d0` schedules `0x2a86a10`.
+  For a shared grab, trace the owner's Combo and Annihilation records against these tentacle entries and
+  relay the attack start, strand and target. Keep local collision and floating checks on each porter.
 
 ## Stranded Together addresses (shots and hostile damage, static)
 

@@ -68,7 +68,7 @@ private:
     uint64_t finishWorld_=0;
     std::unique_ptr<Engine> engine_;Kind engineKind_=Kind::Cliff;uint64_t engineActor_=0,engineEntity_=0;
     struct Defeat {Kind kind=Kind::Cliff;uint64_t actor=0,entity=0,nextAt=0;unsigned tries=0;bool on=false;} defeat_;
-    bool hookTried_=false,arenaTried_=false;
+    bool hookTried_=false,arenaTried_=false,titanTried_=false;
     uint64_t arenaLogAt_=0;
     uint32_t lastRequest_=0;
     bool beatenHere_=false;   // this game's AfterBeatBoss (the copy's defeat ran)

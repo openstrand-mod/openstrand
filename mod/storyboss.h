@@ -314,6 +314,8 @@ public:
     const hostile::DamageLedger& damage() const {return damage_;}
     // A visitor: a hit this game's player landed on its copy (the applier detour captured it); it rides in the next reports.
     void noteHit(Hit,uint64_t now);
+    void noteTitanDamage(float percent);
+    void missingTitanDamage(Part&,float percent);
     // The mirror engine holds the copy's life now: this game's observation of it is not damage, and the owner's life is not written twice.
     void setLifeOwned(bool on){lifeOwned_=on;}
     const OwnerFrame& ownerFrame() const {return frame_;}
