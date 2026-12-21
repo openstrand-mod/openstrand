@@ -8,8 +8,8 @@ game, and a link to the record of that check. For players, server hosts and cont
 
 - Target: DEATH STRANDING DIRECTOR'S CUT on PC, Steam app 1850570, build 13300582. `ds.exe` SHA-256
   `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Other builds are refused.
-- Latest release: [`v0.4.3`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.3) (alpha,
-  2026-12-20).
+- Latest release: [`v0.4.4`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.4) (alpha,
+  2026-12-21).
 - Evidence for every row: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
   Terms: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
@@ -69,7 +69,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-parts"></a><a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
-| <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
+| <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
@@ -161,7 +161,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="partner-animation"></a>Movement and animation of shown players (`partner_animation`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-moves-like-their-porter) |
 | <a id="partner-poses"></a>Down, caught and resting poses (`partner_poses`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#a-downed-or-caught-partner-in-the-games-own) |
 | <a id="others-gear"></a>Gear and carried cargo of other players (`others_gear`, `others_looks`, `others_carry`) | Both | Supported | 2026-12-16 | [record](docs/VERIFICATION.md#other-players-sams-the-baby-in-the-pod) |
-| <a id="others-vehicles"></a>Other players' vehicles, and riding along with J (`others_vehicles`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="others-vehicles"></a>Other players' vehicles, and riding along with J (`others_vehicles`) | Both | Supported | 2026-12-21 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="others-carts"></a>Other players' floating carriers (`others_carts`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#floating-carriers-in-group-play) |
 | <a id="player-map"></a>Other players on the game's map (`player_map`; rule `map`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#other-players-on-the-games-map) |
 | <a id="photo-mode"></a>Photo Mode with other players shown | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |

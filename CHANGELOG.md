@@ -3,9 +3,12 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.4.4 (2026-12-21, alpha)
 
-On `main`, in no download yet. The group's server has to be updated together with the game.
+Other players, your own character and anyone riding in a vehicle now move in every frame your game draws instead of about
+16 times a second; passengers sit in their seat on the driver's screen; a truck takes more than one passenger; and a crash on
+a broken online answer is guarded. Checked with the full game-free test suite and live runs on two game copies, not yet in
+a tester's game. The group's server has to be updated together with the game.
 
 ### New
 
@@ -31,11 +34,14 @@ On `main`, in no download yet. The group's server has to be updated together wit
 - **The driver's truck no longer hardly moves** with a passenger aboard.
 - **Getting off inside a garage no longer leaves the passenger on its roof.**
 - **A passenger who was resting gets up before boarding** instead of keeping that pose inside the vehicle.
+- **A broken online answer no longer crashes the game while it loads.** An answer the game's reader would crash on is
+  ignored instead, and the request ends the game's own way.
 
 ### Known issues
 
-- While a vehicle moves, its driver sees the passengers trail behind it by the network's delay; on steep ground a passenger can see the
-  driver above the cab.
+- Riders were checked live in a truck on fairly flat ground: a bike's riders and steep ground are not seen live yet.
+- MULEs do not always carry stolen cargo all the way home.
+- These changes were checked with game-free tests and live runs on our two game copies, not yet in a tester's game.
 
 ## v0.4.3 (2026-12-20, alpha)
 

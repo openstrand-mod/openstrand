@@ -922,7 +922,7 @@ pillar = "both"
 area = "meeting"
 keys = ["others_vehicles"]
 status = "Supported"
-verified = "2026-11-20"
+verified = "2026-12-21"
 record = "docs/VERIFICATION.md#vehicles-in-group-play"
 next = "none"
 
@@ -1296,7 +1296,7 @@ pillar = "both"
 area = "together"
 keys = ["self_character"]
 status = "Experimental"
-verified = "2026-12-16"
+verified = "2026-12-21"
 record = "docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character"
 next = "live-test"
 task = "Check a clothes change outside a load (the private room's own load, a cutscene, the bike, walking, running and the camera against a wall were checked live on the merged build); then playtesters."
