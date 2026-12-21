@@ -8,6 +8,9 @@ circles at the same time while a reader takes the places of everything from memo
 movement in every frame and one in every third frame are told apart by count, not by eye (kit/smooth_rules.py).
 
 Stages:
+ place     both copies load the save at the same spot, one body inside the other, on a walkway where the camera can face a railing
+           (movement follows the camera): both go to open ground at Lake Knot (1145,295,165, `puppet.ride goto`), and s1 is set down
+           3 m to s0's right, facing his way, so the same circle keeps them 3 m apart. Each place is reported.
  bodies    s0 draws its own player as Fragile and the other player as Sam, s1 the other player as Fragile (the mod logs), with the cases on
            both backs.
  own       in s0, per frame: the player's own character, the backpack on it and every case move as often as the hidden Sam (90 %),
@@ -23,6 +26,8 @@ rate a body moved only by the tick looks smooth. So does a player who did not ru
 from feature_smoke import entry
 entry('smooth', __doc__, __file__)
 import json
+import math
+import re
 import sys
 import time
 import traceback
@@ -37,6 +42,7 @@ check, report, ds, log = live.check, live.report, live.ds, live.log
 PICKS = ('fragile', 'sam')   # s1 is the other player drawn as Sam (s0) and the one who sees a character (s1)
 SECONDS = 4
 OTHER = (202, 201)   # the other copy's player id, as each copy sees it
+OPEN_AT = (1145.0, 295.0, 165.0)   # open ground at Lake Knot (vehdrive_smoke's and the jobs smoke's)
 
 
 def configure(c, slot):
@@ -49,9 +55,57 @@ def other(slot, text):
 
 
 def ready(slot):
+    """The copy draws its own character with its cases (plain Sam: the game's own, nothing logged) and the other player with theirs."""
     text = log(slot)
-    own = PICKS[slot] == 'sam' or bool(rules.body(text))
-    return bool(own and other(slot, text) and rules.cases(text) and rules.cases(text, OTHER[slot]))
+    own = PICKS[slot] == 'sam' or bool(rules.body(text) and rules.cases(text))
+    return bool(own and other(slot, text) and rules.cases(text, OTHER[slot]))
+
+
+def rider(slot):
+    return runtime.reader(slot, 'vehicles2_read.py', 'rider')
+
+
+def where(name):
+    """Each copy's porter place (game axes, metres), into the report under NAME: where a player stood when he did not run."""
+    out = []
+    for slot in (0, 1):
+        try:
+            out.append([round(v, 2) for v in rider(slot)['pos']])
+        except Exception as e:
+            out.append('unread: ' + str(e)[-120:])
+    report.setdefault('where', {})[name] = out
+
+
+def beside(pos, rot, metres):
+    """(x, y, z, heading degrees): METRES to the right of a porter at POS with rotation ROT (rows right, forward, up), facing his way."""
+    right, forward = rot[0:3], rot[3:6]
+    return (pos[0] + right[0] * metres, pos[1] + right[1] * metres, pos[2], math.degrees(math.atan2(forward[1], forward[0])))
+
+
+def goto(slot, at):
+    """puppet.ride goto (the game's own teleport, onto the ground), asked again while the game refuses it; True when done."""
+    for _ in range(4):
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.ride', 'goto', *(f'{v:g}' for v in at))
+        answer = until(lambda: re.search(r'^RIDE goto (done|refused)', log(slot)[mark:], re.M), 60, 0.5)
+        if answer and answer.group(1) == 'done':
+            return True
+        time.sleep(5)
+    return False
+
+
+def place():
+    """Both copies load the save at the same spot, one body inside the other, on a walkway where the camera can face a railing 2 m
+    away (movement follows the camera): both go to open ground, and s1 is set down 3 m to s0's right, facing his way, so running
+    the same circle keeps them 3 m apart."""
+    where('start')
+    check('both_on_open_ground', all(goto(slot, OPEN_AT) for slot in (0, 1)))
+    time.sleep(6)
+    s0 = rider(0)
+    x, y, z, heading = beside(s0['pos'], s0['rot'], 3.0)
+    ds(1, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{z:.2f}', f'{heading:.1f}')
+    time.sleep(4)
+    where('placed')
 
 
 def sample(slot):
@@ -72,6 +126,7 @@ def run_and_sample():
     with ThreadPoolExecutor(2) as pool:
         answers = list(pool.map(sample, (0, 1)))
     live.pictures('running')
+    where('ran')
     time.sleep(3)   # the keys are let go before the next stage
     return answers
 
@@ -86,6 +141,8 @@ def untold(slot, s):
 
 try:
     live.setup(configure)
+    with live.stage('place'):
+        place()
     with live.stage('bodies'):
         for slot in (0, 1):
             check(f's{slot}_draws_both_characters_with_cargo', bool(until(lambda: ready(slot), 90, 1)))
