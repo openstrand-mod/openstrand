@@ -1,5 +1,6 @@
 #include "drivefollow.h"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstring>
 // The pure rules of the driven follower (drivefollow.h). Mutants: MUTANT_DRIVEFOLLOW_* (drivefollow_test.cpp).
@@ -152,6 +153,34 @@ Track::Replay Track::inputsAt(uint64_t ms,double staleMs) const{
 double Track::silentMs(uint64_t ms) const{
     if(frames_.empty()||ms<=frames_.back().t)return 0;
     return double(ms-frames_.back().t);
+}
+// ---------------------------------------------------------------- what is heard
+void HeardStream::add(uint32_t clock,uint64_t heardMs,const Heard& h){
+    if(!have_){have_=true;ext_=int64_t(clock);}
+    else{
+        const int32_t d=int32_t(clock-lastClock_);   // the sender's clock wraps; a small step back is an old datagram
+        if(d<=0&&d>-5000)return;                    // reordered or repeated: the newest stays newest
+        if(d<=-5000){items_.clear();ext_=int64_t(clock);}   // another clock (the sender restarted): start again
+        else ext_+=d;
+    }
+    lastClock_=clock;
+    items_.push_back({ext_,heardMs,h});
+    if(items_.size()>Cap)items_.pop_front();
+}
+std::optional<Heard> HeardStream::at(uint64_t ms,double maxGapMs) const{
+    if(items_.empty())return std::nullopt;
+    // The sender's clock on ours: the quickest datagram of the window arrived after the link's least delay, as the core's clock does it.
+    int64_t offset=INT64_MAX;
+    for(auto& i:items_)offset=std::min(offset,int64_t(i.heard)-i.sent);
+    Heard out;out.kind=items_.back().h.kind;
+    double bi=1e18,bb=1e18;
+    for(auto& i:items_){
+        if(i.h.kind!=out.kind)continue;
+        const double d=std::fabs(double(i.sent+offset)-double(ms));
+        if(i.h.inputs.valid&&d<bi&&d<=maxGapMs){bi=d;out.inputs=i.h.inputs;}
+        if(i.h.haveBody&&d<bb&&d<=maxGapMs){bb=d;out.haveBody=true;out.vel=i.h.vel;out.yawRate=i.h.yawRate;}
+    }
+    return out;
 }
 // ---------------------------------------------------------------- the controller
 void follow(const FollowIn& in,const Gains& g,std::array<double,3>& bias,FollowOut& out){
@@ -407,6 +436,7 @@ Step Follower::step(const Observation& o){
     else if(havePos_)ourSpeed=std::hypot(o.pos[0]-lastPos_[0],o.pos[1]-lastPos_[1])/dt;
     lastPos_=o.pos;havePos_=true;
     const double ownerSpeed=std::hypot(t->vel[0],t->vel[1]);
+    s.bodyRead=o.bodyRead;s.carried=carried;s.ourSpeed=ourSpeed;s.ownerSpeed=ownerSpeed;
     const bool ourStill=ourSpeed<0.2,ownerStill=ownerSpeed<0.2;
     if(ownerStill){if(ownerStillSince_<0)ownerStillSince_=now;}else ownerStillSince_=-1;
     if(ownerStill&&ourStill){if(bothStillSince_<0)bothStillSince_=now;}else{bothStillSince_=-1;rested_=false;restSince_=-1;}

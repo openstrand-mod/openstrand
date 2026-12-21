@@ -15,7 +15,6 @@
 // "ydrive-<player>"), promotes its body when puppet_probe is on, attaches the follower while his inputs arrive and applies its steps.
 namespace mod_runtime {
     namespace {
-        constexpr uint64_t HeardFreshMs=300;   // a heard frame goes into the position frames this long
         constexpr uint64_t SpawnRetryMs=8000;
         constexpr uint64_t SpawnRefusedRetryMs=2000;
         const char* kindLabel(uint8_t k){return k==1?"bike":k==2?"truck":"unknown";}
@@ -49,9 +48,9 @@ namespace mod_runtime {
             if(!d){++driveRefused;continue;}
             ++driveHeard;
             auto& h=driveLast[n.player];
-            h.frame=*d;h.at=now;
-            if(d->inputs.valid){h.inputs=d->inputs;h.inputsAt=now;h.inputsKind=d->kind;}
-            else if(h.inputsKind!=d->kind){h.inputs={};h.inputsAt=0;h.inputsKind=0;}
+            mod::drivefollow::Heard hd;hd.kind=d->kind;hd.inputs=d->inputs;
+            if(d->haveBody){hd.haveBody=true;hd.vel={d->vel[0],d->vel[1],d->vel[2]};hd.yawRate=d->ang[2];}
+            h.stream.add(d->clock,now,hd);h.at=now;
         }
         if(!anchor.entity||event){driveEntities.clear();return;}
         if(now-driveAt<50)return;
@@ -105,8 +104,10 @@ namespace mod_runtime {
                 }
             }
 #endif
-            Observation o;o.now=now;o.play=now>150?now-150:0;o.kind=kind;
-            bool seen=false;for(auto& x:othersShown)if(x.id==it->first)seen=x.connected&&x.visible&&x.render.visible;
+            Observation o;o.now=now;o.kind=kind;
+            bool seen=false;uint32_t shownDelay=0;   // the owner's shown position is the core's sample of this many ms ago (Render::delayMs)
+            for(auto& x:othersShown)if(x.id==it->first){seen=x.connected&&x.visible&&x.render.visible;shownDelay=x.render.delayMs;}
+            o.play=playAt(now,shownDelay);
             const Owner owner=ownerOf(seen,c!=nullptr,kept);o.ownerPresent=owner.present;o.ownerDriving=owner.driving;
             o.local=(localVehicle.riding&&entity&&localVehicle.entity==entity)?Seat::Driver:rider.riding()?Seat::Passenger:Seat::None;
             const bool alive=applyReady&&entity&&driveApi->alive(entity,o.kind);
@@ -120,21 +121,22 @@ namespace mod_runtime {
             const char* inputState="missing";
             if(kept){
                 for(auto& s:othersShown)if(s.id==it->first){
-                    const auto& st=s.render.state;Frame f;f.t=now;
+                    const auto& st=s.render.state;Frame f;f.t=shownAt(now,s.render.delayMs);   // the position is of that time, not of now
                     const auto t=mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles);
                     f.pos=t.position;f.rows=t.rotation;d.kind=st.vehicle;
-                    const auto h=driveLast.find(it->first);   // the owner's own inputs and velocities, when heard lately and for this kind
+                    const auto h=driveLast.find(it->first);   // the owner's own inputs and velocities as SENT at that time (his clock put on ours)
                     if(h!=driveLast.end()){
-                        if(h->second.inputs.valid&&now<h->second.inputsAt+HeardFreshMs&&h->second.inputsKind==st.vehicle){
+                        const auto hd=h->second.stream.at(f.t);
+                        if(!hd||hd->kind!=st.vehicle)inputState="kind_mismatch";
+                        else if(!hd->inputs.valid)inputState=hd->haveBody||now<h->second.at+300?"stale":"invalid";
+                        else{
 #ifndef MOD_MUTANT_DRIVE_DROP_INPUTS
-                            f.inputs=h->second.inputs;
+                            f.inputs=hd->inputs;
 #endif
                             inputState="valid";
-                        }else if(!h->second.inputs.valid){inputState="invalid";}
-                        else if(h->second.inputsKind!=st.vehicle){inputState="kind_mismatch";}
-                        else{inputState="stale";}
-                        if(now<h->second.at+HeardFreshMs&&h->second.frame.kind==st.vehicle&&h->second.frame.haveBody){
-                            f.vel={h->second.frame.vel[0],h->second.frame.vel[1],h->second.frame.vel[2]};f.haveVel=true;f.yawRate=h->second.frame.ang[2];f.haveYaw=true;}}
+                        }
+                        if(hd&&hd->kind==st.vehicle&&hd->haveBody){
+                            f.vel=hd->vel;f.haveVel=true;f.yawRate=hd->yawRate;f.haveYaw=true;}}
                     if(!d.f.push(std::move(f)))++d.pushRejected;}
             }
             const Step s=d.f.step(o);
@@ -211,6 +213,14 @@ namespace mod_runtime {
         if(d.handle<=0||!entity)return;
         if(s.feed)driveApi->feed(d.handle,s.inputs);
         if(s.setVelocity&&driveApi->setVelocity(d.handle,s.v,s.wz))++driveSets;
-        if(s.teleport){mod::drivenative::Transform t;t.position=s.to;t.rotation=s.toRows;if(driveApi->teleport(entity,t))++driveTeleports;}
+        if(s.teleport){
+            mod::drivenative::Transform t;t.position=s.to;t.rotation=s.toRows;const bool done=driveApi->teleport(entity,t);
+            if(done)++driveTeleports;
+            // one line per teleport (at most one every GapMs per follower): why it jumped, and what it could see
+            std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+            o<<"VEHICLE-DRIVE teleport "<<id<<": snap="<<mod::drivefollow::snapName(s.snap)<<" err="<<s.errM<<" m angle="<<s.angDeg<<" deg body_read="<<(s.bodyRead?1:0)
+             <<" carried="<<(s.carried?1:0)<<" speed ours="<<s.ourSpeed<<" owner="<<s.ownerSpeed<<" m/s done="<<(done?1:0)<<"\n";
+            note(o.str().c_str());
+        }
     }
 }
