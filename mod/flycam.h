@@ -69,7 +69,7 @@ struct Command {
 };
 Command parse(const std::string& line,const std::string& stamp);
 // ---- The observer override (native) ----------------------------------------------------------------------------------
-constexpr uint64_t SetObserverRva=0x2642ba0,ClearObserverRva=0x2642a70,GameModuleSlot=0x7be6318;
+constexpr uint64_t SetObserverRva=0x2642ba0,ClearObserverRva=0x2642a70;
 constexpr uint64_t ObserverOn=0x481,ObserverNoSave=0x482,ObserverAt=0x488;
 struct ObserverApi {
     std::function<bool(const Vec3&)> set;          // the game's Set export with this place

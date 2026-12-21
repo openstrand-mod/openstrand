@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Strandbox from the air on one copy, by the player's own buttons: F6 leaves Sam's body, the view flies up and looks down,
+A places checkpoints where the view meets the ground, one is picked up and dragged, taken back, B returns to Sam.
+Usage: probe_strandfly.py TAG [--dry] | --list."""
+from probekit import Probe, OUTDOORS
+
+FLY = r'^(STRANDBOX|FLYCAM|PAD) '
+
+def start(p):
+    p.ride('goto', *OUTDOORS)
+    p.shot('before')
+    p.pad('F6: a new draft, and out of the body', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', bad=r'cannot leave Sam|not flying', capture=FLY, stop=True)
+    p.shot('flying')
+
+def up(p):
+    p.pad('up and look down', 'key E 2500', 'look 0 -1 450', 'wait 1500', capture=FLY)
+    p.command('where the view is', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
+    p.shot('above')
+
+def build(p):
+    p.pad('A: a checkpoint', 'press A 150', 'wait 600', expect=r'^STRANDBOX "put checkpoint', capture=FLY, stop=True)
+    p.pad('on, and another', 'key W 2000', 'press A 150', 'wait 600', expect=r'^STRANDBOX "put checkpoint', capture=FLY)
+    p.shot('two')
+    p.pad('hold A on it and move: a drag', 'hold A 500', 'stick 1 0 1500 A', 'wait 500', expect=r'^STRANDBOX "drag end"', capture=FLY)
+    p.pad('the left stick pressed: undo', 'press LS 150', 'wait 600', expect=r'^STRANDBOX "undo"', capture=FLY)
+    p.pad('area in the hand, placed', 'press RIGHT 150', 'key D 1500', 'press A 150', 'wait 600', expect=r'^STRANDBOX "put area', capture=FLY)
+    p.shot('built')
+
+def back(p):
+    p.pad('B: back to Sam', 'press B 150', 'wait 3000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=FLY, stop=True)
+    p.sleep(3); p.command('Sam after it', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
+    p.shot('back')
+    p.pad('he walks', 'key W 1500', 'wait 500', capture=FLY); p.shot('walks')
+
+STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
+         ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back)]
+def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
+PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
+if __name__ == '__main__': raise SystemExit(PROBE.main())

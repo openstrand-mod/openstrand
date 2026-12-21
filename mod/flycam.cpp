@@ -1,4 +1,5 @@
 #include "flycam.h"
+#include "gamelayout.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -124,10 +125,10 @@ ObserverApi nativeObserver(discovery::Sampler& s){
     if(!mod::codepins::read(s,s.base+SetObserverRva,set,sizeof set)||!mod::codepins::read(s,s.base+ClearObserverRva,clear,sizeof clear))throw std::runtime_error("the observer exports are unreadable");
     auto ripTarget=[](uint64_t at,const uint8_t* rel){int32_t r=0;std::memcpy(&r,rel,4);return at+7+int64_t(r);};
     const uint8_t on[7]={0xc6,0x80,0x81,0x04,0x00,0x00,0x01};
-    if(set[0]!=0x48||set[1]!=0x8b||set[2]!=0x05||ripTarget(SetObserverRva,set+3)!=GameModuleSlot||std::memcmp(set+14,on,7))throw std::runtime_error("SetObserverPositionOverride 0x2642ba0 differs");
-    if(clear[0]!=0x48||clear[1]!=0x83||clear[2]!=0xec||clear[4]!=0x48||clear[5]!=0x8b||clear[6]!=0x05||ripTarget(ClearObserverRva+4,clear+7)!=GameModuleSlot)throw std::runtime_error("ClearObserverPositionOverride 0x2642a70 differs");
+    if(set[0]!=0x48||set[1]!=0x8b||set[2]!=0x05||ripTarget(SetObserverRva,set+3)!=game::GameModule::Slot||std::memcmp(set+14,on,7))throw std::runtime_error("SetObserverPositionOverride 0x2642ba0 differs");
+    if(clear[0]!=0x48||clear[1]!=0x83||clear[2]!=0xec||clear[4]!=0x48||clear[5]!=0x8b||clear[6]!=0x05||ripTarget(ClearObserverRva+4,clear+7)!=game::GameModule::Slot)throw std::runtime_error("ClearObserverPositionOverride 0x2642a70 differs");
     const mod::ImageBase base=s.base;
-    auto module=[base]{uint64_t m=0;std::memcpy(&m,reinterpret_cast<const void*>(base+GameModuleSlot),8);return m;};
+    auto module=[base]{uint64_t m=0;std::memcpy(&m,reinterpret_cast<const void*>(base+game::GameModule::Slot),8);return m;};
     ObserverApi a;
     a.set=[base,module](const Vec3& at){if(!module()||!inWorld(at))return false;alignas(16) double p[3]={at[0],at[1],at[2]};
         reinterpret_cast<void(*)(const double*)>(base+SetObserverRva)(p);return true;};
