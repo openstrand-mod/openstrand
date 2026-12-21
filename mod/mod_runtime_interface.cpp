@@ -635,6 +635,9 @@ namespace mod_runtime {
                  if(!jobHud->show(mod::debugmenu::wide(text.substr(0,cut)),mod::debugmenu::wide(text.substr(cut+1)),place))editorCaption.tick(std::string(),false,now);}
              else if(st.hide&&telopOwner.hide(W::Editor))jobHud->hide();}
          editorUp=editorCaption.up();}
+        // From the air: where the view meets the ground, so the player sees where a thing will go.
+        if(flyEditing&&flyReturn==FlyReturn::No&&flyAim.found&&jobMarksNow.size()<mod::hudmarkers::MaxMarks){
+            mod::hudmarkers::Mark k;k.x=float(flyAim.at.x);k.y=float(flyAim.at.z);k.z=float(flyAim.at.y);k.id=(uint64_t(0x5342)<<48)|1;jobMarksNow.push_back(k);}
         // Its places on the HUD (tickJobs filled the job's own this tick), not during a dry run.
         if(editor->active()&&!editorDry)for(auto& m:editor->marks(flyEditing?mod::jobeditor::Here{true,flyAim.at,true}:here)){
             if(jobMarksNow.size()>=mod::hudmarkers::MaxMarks)break;

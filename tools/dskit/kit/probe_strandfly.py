@@ -18,22 +18,28 @@ def up(p):
     p.shot('above')
 
 def build(p):
-    p.pad('A: a checkpoint', 'press A 150', 'wait 600', expect=r'^STRANDBOX "put checkpoint', capture=FLY, stop=True)
-    p.pad('on, and another', 'key W 2000', 'press A 150', 'wait 600', expect=r'^STRANDBOX "put checkpoint', capture=FLY)
+    p.pad('A: a checkpoint', 'press A 150', 'wait 600', expect=r'^STRANDBOX put checkpoint', capture=FLY, stop=True)
+    p.pad('on, and another', 'key W 2000', 'press A 150', 'wait 600', expect=r'^STRANDBOX put checkpoint', capture=FLY)
     p.shot('two')
-    p.pad('hold A on it and move: a drag', 'hold A 500', 'stick 1 0 1500 A', 'wait 500', expect=r'^STRANDBOX "drag end"', capture=FLY)
-    p.pad('the left stick pressed: undo', 'press LS 150', 'wait 600', expect=r'^STRANDBOX "undo"', capture=FLY)
-    p.pad('area in the hand, placed', 'press RIGHT 150', 'key D 1500', 'press A 150', 'wait 600', expect=r'^STRANDBOX "put area', capture=FLY)
+    p.pad('hold A on it and move: a drag', 'hold A 500', 'stick 1 0 1500 A', 'wait 500', expect=r'^STRANDBOX drag end', capture=FLY)
+    p.pad('the left stick pressed: undo', 'press LS 150', 'wait 600', expect=r'^STRANDBOX undo', capture=FLY)
+    p.pad('area in the hand, placed', 'press RIGHT 150', 'key D 1500', 'press A 150', 'wait 600', expect=r'^STRANDBOX put area', capture=FLY)
     p.shot('built')
 
 def back(p):
     p.pad('B: back to Sam', 'press B 150', 'wait 3000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=FLY, stop=True)
-    p.sleep(3); p.command('Sam after it', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
+    p.sleep(3)
+    p.command('Sam after it', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
     p.shot('back')
     p.pad('he walks', 'key W 1500', 'wait 500', capture=FLY); p.shot('walks')
 
+def play(p):
+    p.pad('F6 again: the same draft from the air', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=FLY)
+    p.pad('START: play it, and back to the same view', 'press START 150', 'wait 14000', expect=r'^STRANDBOX dry run: the countdown', capture=r'^(STRANDBOX|FLYCAM|JOB) ')
+    p.shot('playing')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
-         ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back)]
+         ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('play', 'native', 'play the job from the air', play)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
