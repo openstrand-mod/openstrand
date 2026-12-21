@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## v0.4.4 (2026-12-21, alpha)
+## v0.4.4 (2026-12-22, alpha)
 
 Other players, your own character and anyone riding in a vehicle now move in every frame your game draws instead of about
 16 times a second; passengers sit in their seat on the driver's screen; a truck takes more than one passenger; and a crash on
