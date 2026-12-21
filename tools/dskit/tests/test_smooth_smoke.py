@@ -74,6 +74,18 @@ class Judge(unittest.TestCase):
         upright = answer()
         self.assertFalse(rules.fell(upright['away'], 'own_pack') or rules.fell(upright['other']['away'], 'other_pack'))
 
+    def test_a_short_stumble_is_not_judged(self):
+        # live 2026-12-22 (rel044b): plain Sam stumbled for part of the run: his own backpack p10 0.39 m (median 1.08) in his own game,
+        # and 0.52 m on the other screen, where every part still moved in every frame but swung 0.67 m. One more sample, not a fail.
+        s = answer()
+        s['away']['own_pack'] = dict(median=1.0848, p90=1.1827, p10=.3909)
+        self.assertTrue(rules.fell(s['away'], 'own_pack'))
+        o = answer()
+        o['other']['away']['other_pack'] = dict(median=1.1037, p90=1.198, p10=.5245)
+        self.assertTrue(any(w.startswith('the other player fell or stumbled') for w in rules.judge_other(o)))
+        o['other']['away']['other_pack'] = dict(median=1.1037, p90=1.198, p10=.9735)
+        self.assertFalse(rules.fell(o['other']['away'], 'other_pack'))
+
     def test_a_case_left_behind_fails(self):
         self.assertTrue(any(w.startswith('case_0') for w in rules.judge(answer(case_stuck=True))))
 
