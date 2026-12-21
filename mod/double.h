@@ -387,6 +387,9 @@ public:
     // to sleep where it stands but stays borrowed, so it comes back without a new acquire. Each acquire with walk
     // builds an animation-network instance the game never frees, so a flickering partner must not re-acquire.
     void tick(bool permitted,const Transform* target,double speed=0,uint32_t actions=0,bool hold=false);
+    // Between two ticks (each game frame): a driven double's mover target goes on to target. Nothing else is called; false, and
+    // nothing done, unless it is driving and the game's flags still say it is ours (the next tick decides the rest).
+    bool follow(const Transform& target);
     Stage stage() const {return stage_;}
     const char* name() const;
     uint64_t entity() const {return double_;}
@@ -407,7 +410,7 @@ private:
     void recover(const Anchor& source);
     DoubleApi api_;std::function<void(const std::string&)> record_;
     Stage stage_=Stage::Off;uint64_t player_=0,double_=0,parkedFlags_=0;
-    Transform parked_{},placed_{};
+    Transform parked_{},placed_{},followedFrom_{};bool followed_=false;   // followedFrom_: the target before the last follow (the game may draw one frame behind)
     double speed_=0,steer_=0;uint32_t flags_=0;bool walk_=false,hidEffects_=false,grace_=false;uint64_t original_=0;
     const ds::Animation* mirror_=nullptr;bool fresh_=false,mirrored_=false;
     void animateAll();

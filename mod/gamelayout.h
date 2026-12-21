@@ -34,7 +34,9 @@ namespace Entity {
 constexpr uint64_t Vtable=0x3d04050;
 constexpr uint64_t UUID=0x8,Resource=0x58,Parent=0x70,FirstChild=0x78,NextSibling=0x80,Flags=0x88,
     ComponentCount=0x90,Components=0x98,Mover=0xb0,Model=0xb8,Destructibility=0xc0,Position=0xc8,Rotation=0xe0,
-    Faction=0x178,ActorId=0x314;
+    Faction=0x178,ActorId=0x314,
+    UpdateRate=0x204;                            // a byte, 0..6 = 10/15/30/60/120/144/240 Hz
+constexpr uint64_t SetUpdateRate=0x235f5a0;      // Entity::SetUpdateFrequency(entity, step): the code checked by Runtime::perfCallsUsable
 constexpr uint64_t TransformSize=60;            // position (24) + rotation (36)
 }
 // A component's owning entity (+0x48) and its resource (+0x30).

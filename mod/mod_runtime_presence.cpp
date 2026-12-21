@@ -129,7 +129,7 @@ namespace mod_runtime {
 #ifdef _WIN32
         static const mod::codepins::Table perfPins={
             // Xbox: the rate setter (the entity's +0x204 byte, the world's +0x130 list) with its world call inlined.
-            {"PERF body rate",0x235f5a0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xfa},
+            {"PERF body rate",mod::game::Entity::SetUpdateRate,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xfa},
                 {{"xbox",{0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x30,0x33,0xdb,0x0f,0xb6,0xf2}}}},
             {"PERF body shadow",0x234cfa0,{0x48,0x85,0xc9,0x0f,0x84,0x91,0x00,0x00,0x00}},
             // The least level of detail is set as the game's setter does it (bodylod.h setMinLod): the Xbox app's build has
@@ -171,9 +171,9 @@ namespace mod_runtime {
             const uint64_t e=lk.e;const std::array<double,3>& pos=lk.at;
             bool distant=perfFarMetres<=0;if(!distant&&here){double dx=pos[0]-(*here)[0],dy=pos[1]-(*here)[1],dz=pos[2]-(*here)[2];distant=dx*dx+dy*dy+dz*dz>perfFarMetres*perfFarMetres;}
             auto [it,fresh]=perfApplied.try_emplace(e);auto& a=it->second;
-            if(fresh){uint8_t r=0;if(!sampler->read(e+0x204,&r,1)||r>6){perfApplied.erase(it);continue;}a.ownRate=r;}
+            if(fresh){uint8_t r=0;if(!sampler->read(e+mod::game::Entity::UpdateRate,&r,1)||r>6){perfApplied.erase(it);continue;}a.ownRate=r;}
             const uint8_t rate=distant&&perfRate<=6?perfRate:a.ownRate;
-            if(rate!=a.rate){reinterpret_cast<void(*)(uint64_t,uint8_t)>(sampler->base+0x235f5a0)(e,rate);a.rate=rate;}
+            if(rate!=a.rate){reinterpret_cast<void(*)(uint64_t,uint8_t)>(sampler->base+mod::game::Entity::SetUpdateRate)(e,rate);a.rate=rate;}
             if(rate!=a.ownRate)++slowed;
             {const uint32_t want=distant&&perfMinLod<99?perfMinLod:0;uint64_t r=0,back=0;
              if(want!=a.minLod&&sampler->read(e+0x60,&r,8)&&r&&sampler->read(r+0x80,&back,8)&&back==e){
@@ -349,6 +349,7 @@ namespace mod_runtime {
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         tickCharacters(anchor,event,now);   // character bodies: made, checked and placed; a player drawn as one has their Sam body hidden (Want::goal cleared)
         tickCharLooks(now,anchor.entity,(event||cache.gated)||!anchor.entity,event&&!photoGuard.paused());   // their exo carriers (charlooks.h)
+        othersGlide(anchor,event||cache.gated||!anchor.entity);   // between the ticks: each Sam body goes on along its line (othersFrame)
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         skelAwake=!(event||cache.gated);
         runFeature("skeletonShow",[&]{skeletonShow(now);});   // each body shows its player's own skeleton (skeleton.h)

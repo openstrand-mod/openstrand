@@ -806,12 +806,26 @@ void bodyVariant(){
      OwnBody o(api,[&g](const std::string& r){g.rows.push_back(r);});
      CHECK(make2(o,g.porter)==0x9001&&g.has("variant: unreadable")==1&&g.has("waiting")==0);}
 }
+// Between the ticks the mover target goes on each frame; the game drawing one frame behind is not the game taking it back.
+void follows(){
+    Scene s;auto d=s.make();d.enable();auto t=at(5);
+    CHECK(!d.follow(t)&&s.calls.empty());                                   // parked: not ours to move
+    d.tick(true,&t);const auto calls=s.calls.size();
+    CHECK(d.follow(at(5.1))&&s.mover.position[0]==5.1);s.frame();
+    CHECK(d.follow(at(5.2))&&s.mover.position[0]==5.2&&s.calls.size()==calls);   // no frame drawn after it
+    auto u=at(5.3);d.tick(true,&u);CHECK(d.stage()==Double::Stage::Driving&&s.mover.position[0]==5.3);
+    // two frames behind is not a lag: the game moved it, and the tick yields
+    CHECK(d.follow(at(5.4))&&d.follow(at(5.5)));auto v=at(5.6);d.tick(true,&v);CHECK(d.stage()==Double::Stage::Yielded);
+    // the game's flags: no follow at all
+    Scene g;auto e=g.make();e.enable();e.tick(true,&t);g.flags|=FlagSleeping;const auto m=g.mover.position[0];
+    CHECK(!e.follow(at(7))&&g.mover.position[0]==m);
+}
 int main(){
     guards();
     triggerLiveness();
     lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();bodyVariant();ownBodyRetry();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
-    hold();busy();yields(true);yields(false);identity();unconfirmed();failedRetry();tree();ownParts();conversion();
+    hold();busy();follows();yields(true);yields(false);identity();unconfirmed();failedRetry();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");
     return failures?1:0;
 }

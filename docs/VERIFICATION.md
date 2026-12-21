@@ -1282,6 +1282,37 @@ held the copies from deploy to shutdown, with the deployed build's hash checked 
 > build's hash checked before and after. Not seen: a picture taken right at a change with the camera clear of walls (the pictures of the fixed runs
 > were against a wall or with the camera inside the body); a real terminal outfit change. Result: passed.
 
+> **2026-12-21, live, two copies on one PC, Episode 3 save, Fragile and Deadman with cargo, both running at 54 to 66 frames a second:
+> movements counted from memory (`dskit smoke smooth`).** Two testers' videos showed the own character jerking beside a smooth second
+> backpack. With the bodies moved by the tick alone (a build with `MOD_LIVE_BODIES_TICK_ONLY` defined), a second: the own character 15.0 and
+> 15.4 movements beside 63.0 and 56.2 frames, its backpack and cases 15 to 16, the other player's character 16.2 and 15.8, and Sam's own
+> backpack left unhidden in 50 % and 47 % of the frames: all four checks failed. With the bodies moved in every frame: own character
+> 60.0 of 60.0 and 54.8 of 54.8, the other player's 60.0 and 54.8, backpacks and cases in every frame, Sam's own backpack hidden again in
+> every frame: passed (three runs). The whole character, not only its place: the pose (a hash of its joint matrices) changed 18.5 and
+> 27.5 times a second before, 96 and 67 after (at 84 and 66 frames a second, standing on open ground at Lake Knot).
+> The other players drawn as plain Sam had the same fault: 16 movements a second at 58 and at 97 frames a second, 17 to 19 m away. With
+> their mover target set in every frame and the body updated in every frame: 93.3 of 93.3. Videos of all of it, before and after, were
+> recorded from the game windows for the owner. Not seen: a carried player (still moved by the tick), the Xbox and Epic copies, two PCs.
+
+> **2026-12-21, live, two copies on one PC, Lake Knot, a truck from the debug menu: players in a vehicle.** Fragile drove in circles at
+> about 11 m/s with plain Sam as her passenger. Before (bodies placed in the tick): in her game Sam was 5 to 7 m behind the truck, in his
+> the driver 1.8 to 2 m in front of her seat, both moving 16 times a second. After (`mod/rideseat.h`): both moving in every frame; the
+> passenger in the driver's game 7 to 8 cm from the true cab seat (median, read from memory against the truck's own axes), no frame over
+> 0.5 m in 12 s; the driver as plain Sam in the passenger's game 12 cm (median) with the lead along the truck's velocity, 21 cm without.
+> A first build matched the passenger's seat afresh from each sample and put him on the third roof row for seconds on curves; found in a
+> video and confirmed by three independent reviews of the change, fixed by the height test and the seat kept for the ride (rideseat
+> mutants ANY_HEIGHT, NO_LOCK). The reviews also found the driver check at 6 m instead of its stated limit, a vehicle's path kept across
+> teleports, one torn read dropping a seat, no Photo Mode or world-change guard, and a Sam rider's cases skipped in the tick: all fixed.
+> Videos of the driver's screen, before and after, were recorded for the owner. Not seen: the bike, three or more riders on one truck,
+> the passenger's own screen on video, the Xbox and Epic copies, two PCs. Seen and not from this change: in the passenger's game the copy
+> of the driver's truck is put back on course with jumps of 8 to 14 m (follower teleports), and the driver with it.
+
+> **2026-12-21, live, two copies on one PC, Episode 3 save, Lake Knot: a player drawn as a character slid away standing still.** The
+> lab's videos kept losing the player who played Deadman or Fragile: standing still on open ground, that porter slid 28 m in 16 s (the
+> public build too); the plain-Sam player never moved. Same build and script with `character_gear` off: 0 m, so the own gear's copies on the
+> character pushed their own porter. With every piece worn on the self body switched to not solid (`chargear::SelfUnsolid`): 13 pieces
+> switched, none unread, 0 m in 20 s with `character_gear` on. One run each; not seen: the Xbox copy (its switch is the passenger's).
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe

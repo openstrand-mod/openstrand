@@ -574,6 +574,23 @@ std::string differs(const discovery::Sampler& s,const std::string& build,Part pa
 #endif
     return {};
 }
+SolidApi nativeSolid(discovery::Sampler& s){
+    SolidApi a;
+#ifdef _WIN32
+    const std::string build=codepins::buildName(s)=="xbox"?"xbox":"";
+    mod::ImageBase base=s.base;
+    if(codepins::check(s,pins(build,Part::Solid)).empty()){
+        a.solid=[&s,base](uint64_t e)->std::optional<bool>{
+            uint64_t vt=0,slot=0,flags=0;
+            if(!e||!s.read(e,&vt,8)||!vt||!s.read(vt+charbody::SetCollisionSlot,&slot,8)||slot!=base+charbody::SetCollisionEnabled||!s.read(e+charbody::EntityFlags,&flags,8))return std::nullopt;
+            return (flags&charbody::EntityCollisionFlag)!=0;};
+        a.set=[base](uint64_t e,bool on){reinterpret_cast<void(*)(void*,bool)>(base+charbody::SetCollisionEnabled)(reinterpret_cast<void*>(e),on);};
+    }
+#else
+    (void)s;
+#endif
+    return a;
+}
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
     const bool onXbox=codepins::buildName(s)=="xbox";
@@ -643,13 +660,7 @@ Api nativeApi(discovery::Sampler& s){
         a.pack.set=[](uint64_t inv,uint8_t bits,bool on){auto* b=reinterpret_cast<uint8_t*>(inv+PackFlags);
             if(on)__atomic_fetch_or(b,bits,__ATOMIC_RELAXED);else __atomic_fetch_and(b,uint8_t(~bits),__ATOMIC_RELAXED);};
     }
-    if(codepins::check(s,pins(build,Part::Solid)).empty()){
-        a.solid.solid=[&s,base](uint64_t e)->std::optional<bool>{
-            uint64_t vt=0,slot=0,flags=0;
-            if(!e||!s.read(e,&vt,8)||!vt||!s.read(vt+charbody::SetCollisionSlot,&slot,8)||slot!=base+charbody::SetCollisionEnabled||!s.read(e+charbody::EntityFlags,&flags,8))return std::nullopt;
-            return (flags&charbody::EntityCollisionFlag)!=0;};
-        a.solid.set=[base](uint64_t e,bool on){reinterpret_cast<void(*)(void*,bool)>(base+charbody::SetCollisionEnabled)(reinterpret_cast<void*>(e),on);};
-    }
+    a.solid=nativeSolid(s);
     if(differs(s,build,Part::Still).empty()){
         // The porter's controller, its player state and that one's parameter component (gamelayout.h).
         auto state=[&s,base](uint64_t porter)->uint64_t{

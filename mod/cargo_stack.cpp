@@ -32,6 +32,21 @@ static Transform onAnchor(const Transform& a,const Transform& rel){
     for(int i=0;i<3;++i)for(int j=0;j<3;++j){double v=0;for(int k=0;k<3;++k)v+=double(rel.rotation[size_t(3*i+k)])*a.rotation[size_t(3*k+j)];w.rotation[size_t(3*i+j)]=float(v);}
     return w;
 }
+std::vector<Transform> Stack::where(const Transform& anchor,const std::vector<uint8_t>& volumes) const {
+    if(!exact_)return place(anchor,layout,volumes);
+    std::vector<Transform> at;for(size_t k=0;k<volumes.size()&&k<placed_.size();++k)at.push_back(onAnchor(anchor,placed_[k]));
+    return at;
+}
+void Stack::follow(const Transform& anchor){
+    std::vector<uint8_t> volumes;for(auto& m:meshes_)volumes.push_back(m.volume);
+    const auto at=where(anchor,volumes);
+#ifndef MUTANT_STACK_FOLLOW_FIRST
+    for(size_t k=0;k<meshes_.size()&&k<at.size();++k)
+#else
+    for(size_t k=0;k<meshes_.size()&&k<1;++k)
+#endif
+        api_.place(meshes_[k].mesh,at[k]);   // refused: not the mesh made any more; the next tick drops it
+}
 void Stack::tick(bool permitted,const std::vector<Item>& wanted,const Transform* anchor,const std::vector<Transform>* placed,unsigned* budget){
     if(!permitted||!anchor){if(!meshes_.empty())clear();return;}
 #ifndef MUTANT_STACK_PLACED_LAYOUT
@@ -40,10 +55,7 @@ void Stack::tick(bool permitted,const std::vector<Item>& wanted,const Transform*
     bool exact=false;(void)placed;
 #endif
     std::vector<Item> items(wanted.begin(),wanted.begin()+long(std::min<size_t>(wanted.size(),exact?MaxPlaced:MaxCases)));
-    auto where=[&](const std::vector<uint8_t>& volumes){
-        if(!exact)return place(*anchor,layout,volumes);
-        std::vector<Transform> at;for(size_t k=0;k<volumes.size();++k)at.push_back(onAnchor(*anchor,(*placed)[k]));
-        return at;};
+    exact_=exact;if(exact)placed_=*placed;else placed_.clear();
     // Keep the meshes whose item is still at their place; release from the first change up (top first).
     size_t keep=0;
 #ifndef MUTANT_STACK_EXTRA
@@ -66,13 +78,17 @@ void Stack::tick(bool permitted,const std::vector<Item>& wanted,const Transform*
         if(!known->second||!known->second->model){++failures_;cases_.erase(known);
             log_(failures_>=MaxFailures?"STACK no case model (giving up)\n":"STACK no case model\n");break;}
         std::vector<uint8_t> volumes;for(auto& m:meshes_)volumes.push_back(m.volume);volumes.push_back(known->second->volume);
-        uint64_t m=api_.create(*known->second,where(volumes).back());
+        uint64_t m=api_.create(*known->second,where(*anchor,volumes).back());
         if(!m){++failures_;log_(failures_>=MaxFailures?"STACK case refused (giving up)\n":"STACK case refused\n");break;}
         meshes_.push_back({m,item,known->second->volume});
         if(meshes_.size()==items.size())log_("STACK "+std::to_string(items.size())+" cases on the partner\n");
     }
+    // Which meshes there are, each time that changes, for the kit's smoothness reader (tools/dskit/kit/smooth_read.py).
+    std::vector<uint64_t> now;for(auto& m:meshes_)now.push_back(m.mesh);
+    if(now!=told_&&(now.size()==items.size()||now.size()<told_.size())){told_=now;
+        std::string row="STACK meshes";char at[24];for(auto m:now){std::snprintf(at,sizeof at," %llx",(unsigned long long)m);row+=at;}log_(row+"\n");}
     std::vector<uint8_t> volumes;for(auto& m:meshes_)volumes.push_back(m.volume);
-    auto at=where(volumes);
+    auto at=where(*anchor,volumes);
     for(size_t k=0;k<meshes_.size();++k){
         if(api_.place(meshes_[k].mesh,at[k]))continue;
         // Not the mesh made any more: never released; the ones above it are, and all come back as new meshes.
@@ -83,14 +99,16 @@ void Stack::tick(bool permitted,const std::vector<Item>& wanted,const Transform*
 }
 void Stack::forget(const char* why){
     if(!meshes_.empty())log_("STACK "+std::to_string(meshes_.size())+" cases forgotten ("+why+")\n");
-    meshes_.clear();cases_.clear();failures_=0;
+    if(!told_.empty())log_("STACK meshes\n");
+    meshes_.clear();told_.clear();cases_.clear();failures_=0;
 }
 void Stack::clear(){
 #ifndef MUTANT_STACK_LEAK
     for(auto& m:meshes_)api_.release(m.mesh);
 #endif
     if(!meshes_.empty())log_("STACK "+std::to_string(meshes_.size())+" cases removed\n");
-    meshes_.clear();
+    if(!told_.empty())log_("STACK meshes\n");
+    meshes_.clear();told_.clear();
 }
 void Stacks::tick(const std::vector<Load>& loads){
 #ifndef MUTANT_STACK_SET_KEEP

@@ -28,6 +28,10 @@ struct Runtime::SelfViewState {
     mod::selfview::Why told=mod::selfview::Why::Off;bool toldShown=false,toldHook=false;uint64_t statsAt=0;
     uint64_t sets=0,clears=0,repairs=0,shows=0,published=0,unreadable=0,trips=0,lost=0;
     bool camNear=false;uint64_t camNears=0;                     // the camera is inside the body (selfview.h cameraNear): the body is under the ground; times it went
+    // Between the ticks (selfViewFrame): what the last tick left standing, and the backpack copy's place against the body (for its cases).
+    bool armed=false;uint64_t tickAt=0;std::optional<mod::puppet::Transform> packRel;
+    uint64_t rateEntity=0;                                      // the body whose update rate was set
+    uint64_t frames=0,followed=0;double frameGap=0,frameGapMax=0;   // since the last stats line: frames seen, followed, body-to-Sam distance on screen (metres, sum and largest)
     double gapMax=0;                                            // the largest body-to-Sam distance read at the tick (metres) since the last stats line
 };
 #ifndef _WIN32

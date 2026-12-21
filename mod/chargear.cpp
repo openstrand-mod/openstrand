@@ -265,4 +265,25 @@ void SourceHider::tick(const std::vector<uint64_t>& sources,bool hide,Api& api){
         if(hidden_.insert(e).second)++hides_;else ++rehides_;
     }
 }
+unsigned SelfUnsolid::tick(const std::vector<uint64_t>& pieces,const Api& api){
+    // A piece no longer worn is forgotten (gone with the body or taken off it): nothing is written to it.
+    for(auto it=off_.begin();it!=off_.end();)it=std::find(pieces.begin(),pieces.end(),*it)==pieces.end()?off_.erase(it):std::next(it);
+    if(!api.solid||!api.set)return 0;
+    unsigned thrown=0;
+    for(uint64_t e:pieces){
+        if(!e)continue;
+        const auto solid=api.solid(e);
+        if(!solid){++unread_;continue;}   // not ours to switch: left as it is
+#ifndef MUTANT_CHARGEAR_UNSOLID_ONCE
+        if(!*solid)continue;
+#else
+        if(!*solid||off_.count(e))continue;   // a piece the game made solid again stays solid
+#endif
+#ifndef MUTANT_CHARGEAR_UNSOLID_SKIP
+        api.set(e,false);
+#endif
+        off_.insert(e);++thrown;++switched_;
+    }
+    return thrown;
+}
 }

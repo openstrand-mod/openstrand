@@ -38,6 +38,8 @@ struct CharGearState {
     bool carryKnown=false;
     uint64_t hideUs=0,hideMaxUs=0,hideTicks=0;               // what charGearSelfHide cost while the body stood in (microseconds, summed / worst / ticks)
     mod::chargear::SelfWait wait;unsigned waitsTold=0;      // a new self body's first stand-in waits for its copies
+    mod::chargear::SelfUnsolid unsolid;mod::chargear::SelfUnsolid::Api solid;bool solidTried=false;   // the own gear is never solid (every 250 ms)
+    uint64_t unsolidAt=0;unsigned unsolidTold=0;
 };
 #ifndef _WIN32
 #pragma GCC visibility pop
@@ -57,7 +59,8 @@ bool charGearSelfReady(Runtime&,bool could,uint64_t now);
 bool charGearSelfMasked(Runtime&);
 // The porter's own piece was hidden by charGearSelfHide (it still counts as his shown gear).
 bool charGearHides(Runtime&,uint64_t entity);
-void charGearSelfHide(Runtime&);
+// between: a game frame between two ticks, where the pieces the game has shown again are hidden from the list the tick read.
+void charGearSelfHide(Runtime&,bool between=false);
 // What the porter carries, as the carry read gave it (and where each case sits, when measured): for the cases on the self body's backpack.
 void charGearOwnCarry(Runtime&,const std::optional<mod::carry::Summary>& read,const std::optional<std::vector<mod::carryplace::Placed>>& placed);
 // The cases of the porter's own cargo on the copy of his backpack; the load of the stack with key SelfGearKey (not permitted: none).

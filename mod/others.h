@@ -67,6 +67,7 @@ public:
     void retryNow(){own_.retryNow();drive_.retryNow();}                          // the world was reloaded under the same porter
     void force(unsigned place,unsigned create){if(place)drive_.forceFail(place);if(create){own_.forceRefuse(create);if(entity_)remove();}}   // lab: a made body is removed (the way a body goes away) so that the next creation is the refused one
     bool driving() const {return drive_.stage()==puppet::Double::Stage::Driving;}
+    bool follow(const puppet::Transform& at){return entity_&&drive_.follow(at);}   // between the ticks (Double::follow)
     bool heavy() const {return heavy_;}     // the last tick made a heavy game call
 private:
     std::function<void(uint64_t,uint64_t,uint64_t)> settle_;uint64_t entity_=0,porter_=0,creations_=0;bool heavy_=false;
@@ -91,6 +92,7 @@ public:
     size_t size() const {return bodies_.size();}
     std::vector<uint64_t> keys() const {std::vector<uint64_t> out;out.reserve(bodies_.size());for(const auto& [k,b]:bodies_)out.push_back(k);return out;}
     uint64_t entity(uint64_t key) const {auto it=bodies_.find(key);return it==bodies_.end()?0:it->second->entity();}
+    bool follow(uint64_t key,const puppet::Transform& at){auto it=bodies_.find(key);return it!=bodies_.end()&&it->second->follow(at);}
     size_t made() const {return made_;}           // bodies that exist in the game, as of the last drive()
     size_t driving() const {return driving_;}
     size_t givenUp() const {return givenUp_;}

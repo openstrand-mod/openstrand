@@ -5,6 +5,9 @@
 // Nothing happens unless a player is wanted as a character other than Sam, which with the default settings nobody is.
 #include "runtime_characters.h"
 #include "runtime_others.h"
+#include "runtime_charlooks.h"
+#include "carry_place.h"
+#include "othervehicles.h"
 #include "commands.h"
 #include <cmath>
 namespace mod_runtime {
@@ -45,6 +48,7 @@ uint64_t Runtime::charBodyOf(uint64_t player){
 }
 void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
     auto& st=*charState;
+    st.armed=false;
     takeCharacterCommand();
     auto& wants=othersState->othersPlan.wants;
     std::map<uint64_t,const mod::others::Shown*> byId;
@@ -71,10 +75,10 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
         p.forced=f!=st.forced.end()?f->second:st.forcedAll;
         players.push_back(p);
     }
-    const std::vector<mod::charbody::Want> asked=st.planner.plan(frame,players);
+    std::vector<mod::charbody::Want> asked=st.planner.plan(frame,players);
     bool any=false;for(const auto& a:asked)if(a.id!=characters::SamId)any=true;
     // Nothing is wanted as a character and nothing is made: nothing happens at all.
-    if(!any&&(!st.bodies||st.bodies->size()==0))return;
+    if(!any&&(!st.bodies||st.bodies->size()==0)){st.glides.clear();return;}
     if(!st.bodies&&!st.tried){
         st.tried=true;
         try{
@@ -92,11 +96,220 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     mod::charbody::Context ctx;ctx.now=now;ctx.world=anchor.entity;
     ctx.stopped=(event||cache.gated)||!anchor.entity;
     ctx.event=away;
+#ifndef MOD_LIVE_BODIES_TICK_ONLY
+    // Each body's place of this tick goes on its line, and the body where the line is now; the frames until the next tick go on from there.
+    const double t=double(mod::nowUs())/1000;
+    st.delay.tick(t);const double shownAt=st.delay.shown(t);
+    for(auto& a:asked){
+        const auto s=byId.find(a.player);
+        const bool carried=(carryLink.role()==mod::carryplayer::Role::Carrying||carryLink.role()==mod::carryplayer::Role::Carried)&&carryLink.other()==a.player;
+        const bool riding=s!=byId.end()&&(s->second->render.state.vehicle||(s->second->render.state.flags&(ds::Vehicle|ds::Passenger)));
+        if(a.id==characters::SamId||!a.shown||ctx.stopped||carried){st.glides.erase(a.player);continue;}
+        std::optional<mod::puppet::Transform> seat;
+#ifndef MOD_LIVE_RIDERS_TICK_ONLY   // a live "before" build: riders placed in the tick only
+        if(riding)seat=riderAt(a.player,s->second->render.state,false);
+#endif
+        if(riding&&!seat){st.glides.erase(a.player);continue;}   // no vehicle of theirs drawn here: placed in the tick, as before
+        auto& g=st.glides[a.player];g.ride=riding;
+        if(riding)a.at=*seat;else{g.place.push(t,a.at);a.at=g.place.at(shownAt);}
+        g.packRel=packAgainst(a.player,st.bodies->shownEntity(a.player));}
+    for(auto it=st.glides.begin();it!=st.glides.end();){bool here=false;for(const auto& a:asked)here|=a.player==it->first;if(here)++it;else it=st.glides.erase(it);}
+    st.tickAt=now;st.armed=!ctx.stopped&&!away;
+#endif
     st.bodies->tick(ctx,asked);
+    for(const auto& [player,g]:st.glides)if(const uint64_t e=st.bodies->shownEntity(player))updateEveryFrame(e,st.rated[player],"a player's character");
     // A shown character body: the Sam body of that player is hidden (their goal cleared), and comes back the tick it goes.
     for(auto& w:wants)if(st.bodies->samHidden(w.key)){w.goal=nullptr;w.sample=nullptr;}
     const std::array<size_t,4> state{{st.planner.wanted(),st.planner.chosen(),st.bodies->size(),st.bodies->live()}};
     if(state!=st.noted&&now-st.notedAt>=2000){st.noted=state;st.notedAt=now;
         note(("CHARACTER wanted "+std::to_string(state[0])+" budget "+std::to_string(state[1])+" bodies "+std::to_string(state[2])+" shown "+std::to_string(state[3])+(away?" (an event is on)":"")+"\n").c_str());}
+}
+std::optional<mod::puppet::Transform> Runtime::packAgainst(uint64_t key,uint64_t body){
+    const uint64_t pack=body&&gears&&stacks&&sampler?gears->copyAt(key,"HLP_Backpack"):0;
+    if(!pack)return std::nullopt;
+    const auto b=mod::puppet::readEntityPose(*sampler,body),k=packPose(pack,body);
+    if(!b.available||!b.coherent||!k.available||!k.coherent)return std::nullopt;
+    return mod::carryplace::relative(mod::puppet::transform(b),mod::puppet::transform(k));}
+void Runtime::updateEveryFrame(uint64_t body,uint64_t& done,const char* who){
+    if(!body||body==done||!perfCallsUsable())return;
+    done=body;
+#if defined(_WIN32) && !defined(MOD_LIVE_BODIES_TICK_ONLY)
+    constexpr uint8_t EveryFrame=6;                                // Entity::SetUpdateFrequency's 240 Hz (0..6 = 10/15/30/60/120/144/240)
+    using mod::game::Entity::UpdateRate,mod::game::Entity::SetUpdateRate;
+    uint8_t rate=0;
+    if(sampler->read(body+UpdateRate,&rate,1)&&rate!=EveryFrame){reinterpret_cast<void(*)(uint64_t,uint8_t)>(sampler->base+SetUpdateRate)(body,EveryFrame);
+        note((std::string("CHARACTER ")+who+" updates in every frame (its own rate was step "+std::to_string(int(rate))+" of 6)\n").c_str());}
+#else
+    (void)who;
+#endif
+}
+void Runtime::charactersCases(){
+    auto& st=*charState;
+    if(!st.armed||!stacks||!sampler||!st.bodies||photoGuard.paused())return;
+    for(auto& [player,g]:st.glides){
+        const uint64_t body=st.bodies->shownEntity(player);
+        if(!body||!g.packRel)continue;
+        const auto b=mod::puppet::readEntityPose(*sampler,body);
+        if(b.available&&b.coherent)stacks->follow(player,mod::carryplace::compose(mod::puppet::transform(b),*g.packRel));}
+}
+// Every game frame between two ticks (mod_game_thread_frame; game thread). Nothing is decided: the bodies the tick left shown go on
+// along their lines, with their pose, the carrier of their skeleton and the cases on their back.
+void Runtime::charactersFrame(){
+    auto& st=*charState;
+    if(!st.armed||st.glides.empty()||!sampler||!st.bodies||photoGuard.paused())return;
+    if(mod::nowMs()-st.tickAt>500||mod::puppet::readLocalAnchor(*sampler).entity!=st.porter)return;   // no tick for long, or another world: the next tick decides
+    const double shownAt=st.delay.shown(double(mod::nowUs())/1000);
+    for(auto& [player,g]:st.glides){
+        const uint64_t body=st.bodies->shownEntity(player);
+        if(!body||(!g.ride&&g.place.empty()))continue;
+        mod::puppet::Transform at;
+        if(g.ride){const auto* s=shownOf(player);mod::puppet::Transform exact;const auto seat=s?riderAt(player,s->render.state,false,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
+        else at=g.place.at(shownAt);
+        g.packRel=packAgainst(player,body);
+        if(!st.bodies->follow(player,at))continue;
+        const uint64_t carrier=charCarrierOf(player);
+        auto& looks=*charLooksState;
+        if(carrier&&looks.spawn&&looks.spawn->place&&looks.spawn->alive&&looks.spawn->alive(carrier))looks.spawn->place(carrier,at);
+        if(const auto p=g.pose.at(shownAt);p.a&&g.weight>0){
+            mod::enemypose::Snapshot snap;
+            if(mod::skeleton::toSnapshot(mod::skeleton::blend(*p.a,p.b,p.fraction),body,g.weight,snap)&&characterPoseBoard().publish(body,snap)&&carrier){
+                snap.entity=carrier;characterPoseBoard().publish(carrier,snap);}}
+        if(g.packRel&&stacks)stacks->follow(player,mod::carryplace::compose(at,*g.packRel));}
+}
+// The other players drawn as Sam (others.h): the game's double goes to its mover target in the frame after it is set, so a target
+// set only by the tick moved the body in steps of 50 ms (live 2026-12-21: 16 moves a second at 58 frames a second, 17 m away). Each
+// goal goes on a line instead, the tick drives the body to where the line is now, and othersFrame moves it on in every frame.
+void Runtime::othersGlide(const mod::puppet::Anchor& anchor,bool stopped){
+    auto& st=*othersState;auto& wants=st.othersPlan.wants;
+#ifdef MOD_LIVE_BODIES_TICK_ONLY
+    (void)anchor;(void)stopped;st.glides.clear();st.armed=false;return;
+#endif
+    if(stopped||photoGuard.paused()||!otherBodies){st.glides.clear();st.armed=false;return;}
+    const double t=double(mod::nowUs())/1000;
+    st.delay.tick(t);const double shownAt=st.delay.shown(t);
+    std::set<uint64_t> here;
+    for(auto& w:wants){
+        const auto s=std::find_if(othersShown.begin(),othersShown.end(),[&](const auto& o){return o.id==w.key;});
+        const bool carried=(carryLink.role()==mod::carryplayer::Role::Carrying||carryLink.role()==mod::carryplayer::Role::Carried)&&carryLink.other()==w.key;
+        const bool riding=s!=othersShown.end()&&(s->render.state.vehicle||(s->render.state.flags&(ds::Vehicle|ds::Passenger)));
+        if(!w.goal||w.freeze||w.grace||carried)continue;
+        std::optional<mod::puppet::Transform> seat;
+#ifndef MOD_LIVE_RIDERS_TICK_ONLY   // a live "before" build: riders placed in the tick only
+        if(riding)seat=riderAt(w.key,s->render.state,true);
+#endif
+        if(riding&&!seat)continue;   // no vehicle of theirs drawn here: driven to their place in the tick, as before
+        auto& g=st.glides[w.key];here.insert(w.key);g.ride=riding;
+        if(riding)g.shown=*seat;else{g.place.push(t,*w.goal);g.shown=g.place.at(shownAt);}
+        w.goal=&g.shown;   // the pointer stays valid until drive() returns (others.h Want)
+        const uint64_t body=otherBodies->entity(w.key);
+        g.packRel=packAgainst(w.key,body);
+        updateEveryFrame(body,st.rated[w.key],"a player's Sam body");
+    }
+    for(auto it=st.glides.begin();it!=st.glides.end();)if(here.count(it->first))++it;else it=st.glides.erase(it);
+    for(auto it=st.rated.begin();it!=st.rated.end();)if(here.count(it->first))++it;else it=st.rated.erase(it);
+    st.tickAt=mod::nowMs();st.porter=anchor.entity;st.armed=!st.glides.empty();
+}
+void Runtime::othersFrame(){
+    auto& st=*othersState;
+    if(!st.armed||st.glides.empty()||!sampler||!otherBodies||photoGuard.paused())return;
+    if(mod::nowMs()-st.tickAt>500||mod::puppet::readLocalAnchor(*sampler).entity!=st.porter)return;   // no tick for long, or another world: the next tick decides
+    const double shownAt=st.delay.shown(double(mod::nowUs())/1000);
+    for(auto& [key,g]:st.glides){
+        const uint64_t body=otherBodies->entity(key);
+        if(!body||(!g.ride&&g.place.empty()))continue;
+        mod::puppet::Transform at;
+        if(g.ride){const auto* s=shownOf(key);mod::puppet::Transform exact;const auto seat=s?riderAt(key,s->render.state,true,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
+        else at=g.place.at(shownAt);
+        g.packRel=packAgainst(key,body);
+        if(!otherBodies->follow(key,at))continue;
+        if(g.packRel&&stacks)stacks->follow(key,mod::carryplace::compose(at,*g.packRel));}
+}
+// Other players who ride (rideseat.h). Live 2026-12-21, before: in the driver's game his passenger 5 to 7 m behind the truck, in the
+// passenger's the driver 1.8 m ahead of his seat, both moved 16 times a second beside a truck moved in every frame.
+std::vector<Runtime::RiderVehicle> Runtime::riderVehicles(){
+    std::vector<RiderVehicle> out;
+    if(localVehicle.riding&&localVehicle.entity&&localVehicle.kind&&mod::nowMs()<localVehicle.at+1500)out.push_back({localVehicle.entity,localVehicle.kind,0});   // a read this late: maybe no vehicle there now
+    for(const auto& [player,entity]:driveEntities){const auto d=driveSlots.find(player);if(d!=driveSlots.end()&&d->second.kind)out.push_back({entity,d->second.kind,player});}
+    if(fleet)for(const auto& v:fleet->vehicles())if(v.entity&&v.kind&&!driveEntities.count(v.id))out.push_back({v.entity,v.kind,v.id});
+    return out;}
+const mod::others::Shown* Runtime::shownOf(uint64_t player) const {
+    for(const auto& s:othersShown)if(s.id==player)return &s;
+    return nullptr;}
+void Runtime::meterRider(uint64_t body,const mod::puppet::Transform& exact){
+    const auto p=mod::puppet::readEntityPose(*sampler,body);if(!p.available||!p.coherent)return;
+    double d=0;for(size_t k=0;k<3;++k)d+=(p.position[k]-exact.position[k])*(p.position[k]-exact.position[k]);
+    rideMeter.add(std::sqrt(d));}
+void Runtime::ridersFrame(){
+    if(rideMeter.size()&&mod::nowMs()-rideMeterAt>=10000){
+        rideMeterAt=mod::nowMs();const auto r=rideMeter.take();char b[200];
+        snprintf(b,sizeof b,"RIDERS seat as drawn: %zu frames, median %.1f cm, 90%% %.1f cm, most %.1f cm\n",r.frames,r.median*100,r.p90*100,r.most*100);note(b);
+        const auto m=rideMatch.take();
+        if(m.frames||rideMatchMissed){snprintf(b,sizeof b,"RIDERS passengers' samples to their seat's path: %zu frames, median %.1f cm, 90%% %.1f cm, most %.1f cm, %d not near it\n",m.frames,m.median*100,m.p90*100,m.most*100,rideMatchMissed);note(b);}
+        rideMatchMissed=0;}
+    bool any=false;
+    for(const auto& s:othersShown)any|=s.render.state.vehicle||(s.render.state.flags&(ds::Vehicle|ds::Passenger));
+    // As othersFrame and charactersFrame: nothing while Photo Mode holds the bodies, nor in another world (a reload: the entities read
+    // before may be gone).
+    const uint64_t porter=sampler?mod::puppet::readLocalAnchor(*sampler).entity:0;
+    if(!any||!sampler||photoGuard.paused()||!porter||porter!=ridePorter){rideTracks.clear();riderSeats.clear();riderSamples.clear();rideFrameAt=0;ridePorter=porter;return;}
+    const double t=double(mod::nowUs())/1000;std::set<uint64_t> listed,drawn;
+    if(rideFrameAt>0&&t>rideFrameAt)rideFrameMs=.9*rideFrameMs+.1*std::min(100.,t-rideFrameAt);   // the lead (rideseat::ahead)
+    rideFrameAt=t;
+    for(const auto& v:riderVehicles()){
+        listed.insert(v.entity);
+        const auto p=mod::puppet::readEntityPose(*sampler,v.entity);
+        if(!p.available||!p.coherent)continue;   // kept a while (rideseat::MissedMs): one torn read is no vehicle gone
+        auto& track=rideTracks[v.entity];
+        track.push(t,mod::puppet::transform(p));}
+    for(auto it=rideTracks.begin();it!=rideTracks.end();)
+        if(listed.count(it->first)&&!it->second.empty()&&t-it->second.newestAt()<=mod::rideseat::MissedMs){drawn.insert(it->first);++it;}else it=rideTracks.erase(it);
+    for(auto it=riderSeats.begin();it!=riderSeats.end();){const auto* s=shownOf(it->first);const auto h=it->second.held();
+        if(s&&(s->render.state.flags&ds::Passenger)&&h&&drawn.count(h->vehicle))++it;else{riderSamples.erase(it->first);it=riderSeats.erase(it);}}
+}
+std::optional<mod::puppet::Transform> Runtime::riderAt(uint64_t player,const ds::State& st,bool aheadOne,mod::puppet::Transform* exact){
+    using mod::rideseat::Vec;
+    const bool passenger=(st.flags&ds::Passenger)!=0;
+    const auto p=mod::puppet::fromState(st.position,st.yaw).position;
+    uint64_t in=0;Vec seat{};
+    if(!passenger&&st.vehicle){   // a driver: in his own vehicle as drawn here, where his own game says he sits in it
+        // The follower that copies his drive in every frame comes first; the per-tick display vehicle only without one.
+        const auto f=driveEntities.find(player);
+        const auto slot=driveSlots.find(player);
+        if(f!=driveEntities.end()&&rideTracks.count(f->second)&&slot!=driveSlots.end()&&slot->second.kind==st.vehicle)in=f->second;
+        else for(const auto& v:riderVehicles())if(v.owner==player&&v.kind==st.vehicle&&rideTracks.count(v.entity))in=v.entity;
+        if(!in)return std::nullopt;
+        seat=mod::rideseat::driverSeat(mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles),p);
+        if(seat[0]*seat[0]+seat[1]*seat[1]+seat[2]*seat[2]>mod::rideseat::DriverReachMetres*mod::rideseat::DriverReachMetres)return std::nullopt;
+    }else if(passenger){   // a passenger: the place of a vehicle drawn here that its path brings to where he is
+        auto& seating=riderSeats[player];const auto held=seating.held();
+        const auto last=riderSamples.find(player);const bool fresh=!held||last==riderSamples.end()||last->second!=p;
+        std::vector<mod::rideseat::Found> found;bool heldDrawn=false;
+        const auto placesOf=[&](uint8_t kind){std::vector<Vec> out;for(const auto& s:mod::passenger::seats(kind,config.riderPose))if(s.place)out.push_back({s.right,s.forward,s.up});return out;};
+        for(const auto& v:riderVehicles()){
+            if(v.owner==player)continue;
+            const auto tr=rideTracks.find(v.entity);if(tr==rideTracks.end()||tr->second.empty())continue;
+            const auto seats=placesOf(v.kind);heldDrawn|=held&&held->vehicle==v.entity;
+            if(fresh){const auto m=tr->second.matches(seats,p);
+                for(size_t k=0;k<m.size();++k)if(m[k])found.push_back({v.entity,k,*m[k]});
+                // The meter of the choice itself: how near his sample comes to the path of the seat he has.
+                if(held&&held->vehicle==v.entity&&held->seat<m.size()){if(m[held->seat])rideMatch.add(*m[held->seat]);else ++rideMatchMissed;}}}
+        // A new sample is matched (about 20 a second); the frames between keep what it gave.
+        const auto pick=fresh?seating.pick(found,heldDrawn):heldDrawn?held:std::nullopt;if(!pick)return std::nullopt;
+        riderSamples[player]=p;
+        in=pick->vehicle;
+        for(const auto& v:riderVehicles())if(v.entity==in){const auto seats=placesOf(v.kind);if(pick->seat<seats.size())seat=seats[pick->seat];else return std::nullopt;}
+    }else return std::nullopt;
+    const auto tr=rideTracks.find(in);if(tr==rideTracks.end()||tr->second.empty())return std::nullopt;
+    auto v=tr->second.newest();
+    if(exact)*exact=mod::rideseat::place(v,seat);
+    if(aheadOne)if(const auto vel=tr->second.velocity())v=mod::rideseat::ahead(v,*vel,rideFrameMs);
+    return mod::rideseat::place(v,seat);}
+void Runtime::othersCases(){
+    auto& st=*othersState;
+    if(!st.armed||!stacks||!sampler||!otherBodies||photoGuard.paused())return;
+    for(auto& [key,g]:st.glides){
+        const uint64_t body=otherBodies->entity(key);
+        if(!body||!g.packRel||(!g.ride&&g.place.empty()))continue;
+        stacks->follow(key,mod::carryplace::compose(g.shown,*g.packRel));}
 }
 }  // namespace mod_runtime

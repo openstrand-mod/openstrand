@@ -282,6 +282,23 @@ int main(){
         // A new world: nothing is touched.
         table[1]=true;h.tick({1},true,api);writes.clear();h.forget();h.tick({},false,api);CHECK(writes.empty()&&!table[1]);
     }
+    // ---- the own gear on the self body is never solid: each piece that reads solid is switched off, again when it is solid again
+    {
+        std::map<uint64_t,bool> solid={{11,true},{12,false},{13,true}};   // absent: its class has a switch of its own (unread)
+        std::vector<std::pair<uint64_t,bool>> writes;
+        chargear::SelfUnsolid::Api api;
+        api.solid=[&](uint64_t e)->std::optional<bool>{auto it=solid.find(e);if(it==solid.end())return std::nullopt;return it->second;};
+        api.set=[&](uint64_t e,bool on){writes.push_back({e,on});solid[e]=on;};
+        chargear::SelfUnsolid u;
+        CHECK(u.tick({11,12,13,14,0},api)==2);
+        CHECK((writes==std::vector<std::pair<uint64_t,bool>>{{11,false},{13,false}}));   // only the solid ones, only switched off
+        CHECK(u.off()==2&&u.switched()==2&&u.unread()==1);
+        writes.clear();CHECK(u.tick({11,12,13,14},api)==0&&writes.empty());   // nothing solid: nothing written
+        solid[13]=true;   // the game made one solid again (a respawned volume): switched off again
+        CHECK(u.tick({11,12,13},api)==1&&(writes==std::vector<std::pair<uint64_t,bool>>{{13,false}}));
+        writes.clear();solid[11]=true;CHECK(u.tick({13},api)==0&&writes.empty()&&u.off()==1);   // 11 is no longer worn: forgotten, never written
+        chargear::SelfUnsolid::Api none;CHECK(u.tick({11},none)==0&&writes.empty());   // no switch in this build: nothing
+    }
     // ---- the own gear on the self body through Mirrors: copies under SelfGearKey follow the body, none on a Sam body
     {
         World w;std::map<uint64_t,gear::Site> sites;const uint64_t world=0x5000,selfBody=0x64000000;

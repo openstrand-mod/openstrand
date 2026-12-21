@@ -58,6 +58,9 @@ int main(){
     CHECK(s.shown()==5&&e.releases==before+3&&e.live.count(firstTwo[0])&&e.live.count(firstTwo[1]));
     // Fewer: the top cases go; capped at MaxCases.
     before=e.releases;s.tick(true,I({12,10,11}),&anchor);CHECK(s.shown()==3&&e.live.size()==3&&e.releases==before+2);
+    // The log names the meshes there are, again when some go: the kit's smoothness reader must not go on reading a released one.
+    {std::string want="STACK meshes";char at[24];for(auto& [m,made]:e.live){std::snprintf(at,sizeof at," %llx",(unsigned long long)m);want+=at;}
+     CHECK(log.back()==want+"\n");const auto rows=log.size();s.tick(true,I({12,10,11}),&anchor);CHECK(log.size()==rows);}
     for(int i=0;i<20;++i)s.tick(true,std::vector<Item>(40),&anchor);
     CHECK(s.shown()==Stack::MaxCases);
     // No anchor or not permitted: all released.
@@ -110,6 +113,12 @@ int main(){
       loads[1].placed=std::vector<Transform>(2);(*loads[1].placed)[0].position={0,0,1};(*loads[1].placed)[1].position={0,0,2};
       for(auto& t:*loads[1].placed)t.rotation={1,0,0,0,1,0,0,0,1};
       run(1);{unsigned high=0;for(auto& [m,made]:e3.live)high+=near(made.at.position[0],200)&&(near(made.at.position[2],31)||near(made.at.position[2],32));CHECK(high==2);}
+      // Between two ticks: every case of that body goes with its anchor, as the tick would place it; none is made or released.
+      {const auto c0=e3.creates,r0=e3.releases;Transform moved=anchor;
+       moved.position[0]=250;set.follow(5,moved);moved.position[0]=350;set.follow(9,moved);set.follow(77,moved);
+       CHECK(e3.creates==c0&&e3.releases==r0&&on(200)==0&&on(250)==2&&on(300)==0&&on(350)==4&&on(100)==3);
+       unsigned high=0;for(auto& [m,made]:e3.live)high+=near(made.at.position[0],250)&&(near(made.at.position[2],31)||near(made.at.position[2],32));CHECK(high==2);
+       run(1);CHECK(on(200)==2&&on(300)==4);}
       // Not permitted (hidden, a game event): that body's cases go, the others stay; permitted again: back.
       loads[2].permitted=false;auto before=e3.releases;run(1);CHECK(e3.releases==before+4&&set.shown(9)==0&&set.shown()==5&&set.size()==3);
       loads[2].permitted=true;run(3);CHECK(set.shown(9)==4);

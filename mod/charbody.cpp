@@ -59,6 +59,18 @@ size_t Bodies::live() const {size_t n=0;for(const auto& [p,s]:slots_)n+=s.state=
 State Bodies::state(uint64_t player) const {auto it=slots_.find(player);return it==slots_.end()?State::None:it->second.state;}
 uint64_t Bodies::entity(uint64_t player) const {auto it=slots_.find(player);return it==slots_.end()?0:it->second.entity;}
 uint64_t Bodies::shownEntity(uint64_t player) const {auto it=slots_.find(player);return it!=slots_.end()&&it->second.state==State::Live&&it->second.visible?it->second.entity:0;}
+bool Bodies::follow(uint64_t player,const puppet::Transform& at){
+    auto it=slots_.find(player);
+#ifndef MUTANT_CHARBODY_FOLLOW_HIDDEN
+    if(it==slots_.end()||it->second.state!=State::Live||!it->second.visible||!it->second.entity)return false;
+#else
+    if(it==slots_.end()||!it->second.entity)return false;
+#endif
+#ifndef MUTANT_CHARBODY_FOLLOW_DEAD
+    if(api_.alive&&!api_.alive(it->second.entity))return false;   // the next tick forgets it
+#endif
+    if(!api_.place)return false;
+    api_.place(it->second.entity,at);return true;}
 bool Bodies::samHidden(uint64_t player) const {
 #ifdef MUTANT_CHARBODY_NO_FALLBACK
     return slots_.count(player)!=0||failedPlayers_.count(player)!=0;   // the mutant: a failed or loading body leaves the player without one

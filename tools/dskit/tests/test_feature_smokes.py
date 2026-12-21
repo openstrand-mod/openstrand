@@ -1100,6 +1100,8 @@ class GroupBatch(unittest.TestCase):
                             'pause_wait_does_not_run', 'alive'),
             'gazerhp': ('group_gazer_health', 'gazers_in_both', 'share_other_follows_in_time', 'share_not_counted_twice', 'share_never_raised_s1',
                         'control_s1_stays', 'authority_not_counted_twice', 'alive'),
+            'smooth': ('self_character', 'own_character_moves_in_every_frame_s0', 'other_sam_moves_in_every_frame_s0',
+                       'other_character_moves_in_every_frame_s1', 'alive'),
             'ownlook': ('keep_own_look', 'own_file_holds_the_save_look', 'look_in_memory_is_the_remembered_one', 'control_leaves_the_save_look',
                         'control_file_untouched', 'alive'),
         }

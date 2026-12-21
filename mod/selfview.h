@@ -125,6 +125,21 @@ constexpr double CameraNearM=0.5,CameraFarM=0.7,BodyLowM=0.3,BodyHighM=1.8;
 double cameraGap(const std::array<double,3>& camera,const std::array<double,3>& feet);   // metres; NaN in, NaN out
 bool cameraNear(bool wasNear,double gap);                                                // a NaN gap: not near
 
+// ---- between the ticks --------------------------------------------------------------------------------------------------------
+// The mod's tick runs about 20 times a second; the game draws many more frames, and Sam, his gear and the camera move in every one.
+// So while the body stands in, every game frame between ticks also places it on the porter, publishes his pose, hides the pieces the
+// game has shown again and takes the cargo cases along (Runtime::selfViewFrame). It decides nothing: the tick arms it, and a world
+// that changed, a pause or a tick that stopped coming leaves the body to the next tick.
+struct FrameFacts {
+    bool armed=false;                     // the last tick left the body standing in for Sam, not frozen, the camera outside it
+    bool paused=false;                    // Photo Mode now
+    uint64_t porter=0,porterNow=0;        // the tick's porter and the one that reads now
+    bool posed=false;                     // his transform reads now
+    uint64_t tickAt=0,now=0;              // the last tick and this frame (ms)
+};
+constexpr uint64_t FrameFreshMs=500;
+bool frameFollows(const FrameFacts&);
+
 // ---- The throw guard ------------------------------------------------------------------------------------------------------
 // Sam's world position sampled every tick while the body stands in for him, judged in windows of WindowMs:
 //   shake  the path is ShakeSpeed m/s or faster and the steps jerk ShakeJerks times or more (a step that differs from the one

@@ -651,7 +651,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         stages.enter("gear",mod::nowUs());
         tickGear(anchor,now);
         stages.enter("stack",mod::nowUs());
-        tickStack(anchor);
+        tickStack(anchor);charactersCases();othersCases();
         stages.enter("tag",mod::nowUs());
         tickTag(anchor);
         stages.enter("ride",mod::nowUs());

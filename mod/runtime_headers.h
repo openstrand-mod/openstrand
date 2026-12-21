@@ -83,6 +83,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "roads.h"
 #include "carry_place.h"
 #include "passenger.h"
+#include "rideseat.h"
 #include "collide.h"
 #include "ridecam.h"
 #include "saveguard.h"

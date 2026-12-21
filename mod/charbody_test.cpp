@@ -124,6 +124,14 @@ int main(){
         CHECK(r.g.placed[e].position[0]==11&&r.g.placed[e].position[2]==33);
         const unsigned places=r.g.placeCalls;r.tick(w);CHECK(r.g.placeCalls==places+1);
         CHECK(r.g.collisionCalls==1&&r.g.begins==1);
+        // Between two ticks: only moved, and only while it is shown and the game still has it.
+        {const auto steps=r.g.order.size();puppet::Transform there;there.position={50,60,70};
+         CHECK(r.b.follow(7,there)&&r.g.placed[e].position[0]==50&&r.g.order.size()==steps+1&&!r.b.follow(8,there));
+         w[0].shown=false;r.tick(w);there.position[0]=51;CHECK(!r.b.follow(7,there)&&r.g.placed[e].position[0]==50);
+         w[0].shown=true;r.tick(w);CHECK(r.b.follow(7,there)&&r.g.placed[e].position[0]==51);
+         for(auto& [t,sp]:r.g.spawns)sp.alive=false;
+         there.position[0]=52;CHECK(!r.b.follow(7,there)&&r.g.placed[e].position[0]==51);
+         for(auto& [t,sp]:r.g.spawns)sp.alive=true;}
         // Back to Sam: removed once, the Sam body is back at once.
         w[0].id=Sam;r.tick(w);
         CHECK(r.b.state(7)==State::None&&!r.b.samHidden(7)&&r.g.ends==1&&r.g.doubleReleases==0&&r.g.outstanding()==0);

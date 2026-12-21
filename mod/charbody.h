@@ -116,6 +116,8 @@ public:
     uint64_t entity(uint64_t player) const;
     // The body's entity while it is shown (live and visible: what is posed), else 0.
     uint64_t shownEntity(uint64_t player) const;
+    // Between two ticks: a shown body moved to `at`, nothing else decided. False: that player has no shown body, or the game took it.
+    bool follow(uint64_t player,const puppet::Transform& at);
     size_t size() const {return slots_.size();}
     size_t live() const;
     // Every body removed now (the setting went off).

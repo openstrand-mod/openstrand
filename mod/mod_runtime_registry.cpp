@@ -1567,7 +1567,12 @@ namespace mod_runtime {
                     if(!pb.mismatchTold){pb.mismatchTold=true;std::ostringstream o;o<<"CHARACTER pose: player "<<w.key<<"'s pose does not fit the body (sent layout 0x"<<std::hex<<a->layout<<std::dec<<" of "<<a->joints<<" joints, the body's "<<shape->joints<<"): it stays unposed\n";note(o.str().c_str());}}}
             const float weight=pb.fade.step(have,now);
             mod::enemypose::Snapshot snap;
-            if(weight>0&&pb.last&&mod::skeleton::toSnapshot(*pb.last,e,weight,snap)&&skeletonBoard().publish(e,snap)){p.posed=true;++st.posePublished;}
+            auto drawn=pb.last;
+            if(auto g=st.glides.find(w.key);g!=st.glides.end()){   // between the ticks (charactersFrame): the pose of the time the body is shown at
+                g->second.weight=weight;
+                if(have&&pb.last){const double t=double(mod::nowUs())/1000;g->second.pose.push(t,*pb.last);
+                    if(const auto p=g->second.pose.at(st.delay.shown(t));p.a)drawn=mod::skeleton::blend(*p.a,p.b,p.fraction);}}
+            if(weight>0&&drawn&&mod::skeleton::toSnapshot(*drawn,e,weight,snap)&&skeletonBoard().publish(e,snap)){p.posed=true;++st.posePublished;}
             else skeletonBoard().clear(e);
             // The body's exo carrier (charlooks.h) stands in the same pose: the same snapshot under its own entity.
             if(const uint64_t carrier=charCarrierOf(w.key)){if(p.posed){auto c=snap;c.entity=carrier;skeletonBoard().publish(carrier,c);}else skeletonBoard().clear(carrier);}

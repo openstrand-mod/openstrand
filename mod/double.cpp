@@ -209,8 +209,15 @@ void Double::drive(const Anchor& source,const Transform& target){
 #ifndef MUTANT_DOUBLE_YIELD
     // Anything we did not do means the game is using its double: stop calling, wait until it parks it again.
     // During resume grace after Photo Mode, a still-driven body whose mover has not yet stepped must not false-yield.
+    // Followed between the ticks: the game may not have drawn the last frame's target yet, so the one before it is ours too.
+#ifndef MUTANT_DOUBLE_FOLLOW_LAG
+    const bool ours=atTarget(p,placed_)||(followed_&&atTarget(p,followedFrom_));
+#else
+    const bool ours=atTarget(p,placed_);
+#endif
+    followed_=false;
 #ifndef MUTANT_DOUBLE_GRACE
-    if(!driven(f)||(!grace_&&!atTarget(p,placed_))){restoreNetwork();mirrored_=false;stage_=Stage::Yielded;note("yielded",f,p);return;}
+    if(!driven(f)||(!grace_&&!ours)){restoreNetwork();mirrored_=false;stage_=Stage::Yielded;note("yielded",f,p);return;}
 #else
     if(!driven(f)||!atTarget(p,placed_)){restoreNetwork();mirrored_=false;stage_=Stage::Yielded;note("yielded",f,p);return;}
 #endif
@@ -229,6 +236,13 @@ void Double::drive(const Anchor& source,const Transform& target){
     if(hidEffects_)api_.effects(double_,false);   // keep them hidden as the show propagates
     checkLocal(source);
 }
+bool Double::follow(const Transform& target){
+    if(stage_!=Stage::Driving||!double_)return false;
+#ifndef MUTANT_DOUBLE_FOLLOW_FLAGS
+    if(!driven(api_.flags(double_)))return false;   // the game's again: the next tick yields
+#endif
+    followedFrom_=placed_;followed_=true;placed_=target;api_.anchor(double_,target);return true;
+}
 void Double::release(const Anchor& source,bool force){
     if(api_.find(source.entity)!=double_){forget("double_changed");return;}
     auto f=api_.flags(double_);
@@ -243,7 +257,7 @@ void Double::release(const Anchor& source,bool force){
 #ifndef MUTANT_DOUBLE_PARTS_RELEASE
     if(api_.parts)api_.parts(double_,false);
 #endif
-    auto after=api_.flags(double_);auto p=api_.read(double_);checkLocal(source);placed_=parked_;
+    auto after=api_.flags(double_);auto p=api_.read(double_);checkLocal(source);placed_=parked_;followed_=false;
     note(parked(after)&&atTarget(p,parked_)?"released":"release_unconfirmed",after,p);
     stage_=parked(after)?Stage::Parked:Stage::Failed;if(stage_==Stage::Parked)double_=player_=0;
 }

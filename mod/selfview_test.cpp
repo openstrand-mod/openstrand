@@ -99,6 +99,17 @@ void cameraInside(){
     CHECK(!cameraNear(false,.6)&&cameraNear(true,.6)&&!cameraNear(true,.75));  // the edge: kept near until past CameraFarM
     CHECK(!cameraNear(true,std::nan(""))&&std::isnan(cameraGap({std::nan(""),0,0},feet)));
 }
+// The frames between two ticks: the body follows only what the last tick left standing, in the same world.
+void betweenTicks(){
+    FrameFacts f;f.armed=true;f.porter=f.porterNow=0x1000;f.posed=true;f.tickAt=10000;f.now=10016;
+    CHECK(frameFollows(f));
+    {auto g=f;g.armed=false;CHECK(!frameFollows(g));}             // the tick did not leave it standing in (or the camera is inside)
+    {auto g=f;g.paused=true;CHECK(!frameFollows(g));}             // Photo Mode holds it where it stands
+    {auto g=f;g.porterNow=0x2000;CHECK(!frameFollows(g));}        // a new world: its body is gone
+    {auto g=f;g.porter=g.porterNow=0;CHECK(!frameFollows(g));}
+    {auto g=f;g.posed=false;CHECK(!frameFollows(g));}
+    {auto g=f;g.now=g.tickAt+FrameFreshMs;CHECK(frameFollows(g));g.now++;CHECK(!frameFollows(g));g.now=g.tickAt-1;CHECK(!frameFollows(g));}
+}
 // A walker: position per frame at `fps`, speed m/s along x; `up` m/s up; `wobble` m of a back-and-forth step every frame.
 struct Feed {ThrowGuard g;double ms=0;std::array<double,3> at{0,0,100};unsigned bad=0,judged=0,trips=0;
     ThrowGuard::Verdict worst=ThrowGuard::Verdict::Calm;
@@ -129,7 +140,7 @@ void throwGuard(){
 }
 }
 int main(){
-    gate();ready();mask();cameraInside();throwGuard();
+    gate();ready();mask();cameraInside();betweenTicks();throwGuard();
     if(failures)std::fprintf(stderr,"selfview: %u failures\n",failures);
     return failures?1:0;
 }

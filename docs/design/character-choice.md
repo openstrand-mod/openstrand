@@ -408,6 +408,47 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   keeps it there, visible, while `charpose` latches and fits it, then places it on Sam every tick. Its pose is Sam's own pose
   record of the frame before, published on the board the animate hook reads (the hook is now installed by its first caller,
   so this works in solo play too).
+- **Between the ticks.** The tick runs about 20 times a second; the game draws many more frames, and Sam, his gear and the camera
+  move in each of them. Until 2026-12-21 the body, its pose, the hiding of Sam's own pieces and the cargo cases were done in the tick
+  only, so above 20 frames a second the character jerked, and Sam's own pack (shown again by the game every frame) was drawn smoothly
+  beside it. Now `Runtime::selfViewFrame` does those four things in every game frame between two ticks (`mod_game_thread_frame`). It
+  decides nothing: the tick arms it while the body stands in, and a new world, Photo Mode or a tick that stopped coming leaves the body
+  to the next tick (`selfview::frameFollows`). The cases follow where the pack copy will be, not where the last frame left it. The
+  body's update rate is raised to the game's 240 Hz step (3.5) so that its pose is made in every frame. The stats line counts the
+  frames and how far the body was from Sam in them.
+- **Other players' bodies between the ticks.** They had the same fault: placed and posed in the tick only. Each tick now puts the player's place and pose on a line, and `Runtime::charactersFrame` shows every body a
+  little in the past of it in every game frame ([`mod/glide.h`](../../mod/glide.h): a little more than the longest of the last ticks'
+  distances, 55 to 120 ms), between two places the ticks really gave; the exo carrier and the cargo cases go along. A teleport (over
+  5 m in a tick) is shown at once. A carried player has no line: the body stays placed in the tick with what carries it.
+- **Other players drawn as Sam, too.** The game's double goes to its mover target in the frame after it is set, so a target set only by
+  the tick moved it in the same steps (live 2026-12-21: 16 moves a second at 58 frames a second, 17 m away). `Runtime::othersGlide`
+  puts each goal on the same kind of line before the tick drives the body, and `Runtime::othersFrame` sets the mover target in every
+  frame between (`Double::follow`, which does nothing unless the double is still driven by the mod). The tick's check that the game has
+  not taken the double back accepts the target of one frame before as well, since the game may draw a frame behind. The double is
+  updated by the game at 60 Hz; it is raised to the 240 Hz step like the character bodies.
+- **Riders** ([`mod/rideseat.h`](../../mod/rideseat.h), 2026-12-21). A player in a vehicle was left to the tick: his place is his own
+  game's, 150 to 500 ms old, while the vehicle under him here moves in every frame. Live before: in the driver's game the passenger was
+  5 to 7 m behind the truck, in the passenger's game the driver 1.8 to 2 m ahead of his seat, both moved 16 times a second. Now
+  `Runtime::ridersFrame` reads every vehicle that can carry a rider here (this porter's own, the driven followers, the display
+  vehicles) in every frame, and a rider's body is put in the seat of the vehicle as drawn: a driver where his own sample says he sits
+  in his vehicle, a passenger in the seat that the vehicle's path of the last 2.5 s brings nearest to the place he sent, at his height
+  (within 0.4 m: the roof is 0.8 m or more above the cab), and that seat is kept for the ride once he was within 25 cm of it
+  (`rideseat::Seating`; a rider keeps one place from getting on to getting off). Matched afresh from every late sample, a passenger
+  in the cab was put on the third roof row for seconds while the truck drove a curve (live 2026-12-21): a roof place passes within a
+  metre of where the cab was a moment before. A vehicle's path starts again after a jump (a teleport), and one that is not read for
+  500 ms is dropped with its riders' seats. A Sam body goes to its mover target a frame later, after that frame's vehicle physics, so its target is led along
+  the vehicle's velocity over the last 80 ms by the frame interval (at most 50 ms; Stranded Together leads its riders the same way).
+  Led by the last frame's own step instead, the driver slid 0.5 m to and fro, as the physics moves the truck 1 or 2 steps in a frame.
+  The `RIDERS seat as drawn` log line measures the body against the seat it was given, as each frame draws the vehicle; it cannot
+  see a wrong seat, so a second line measures how near each passenger's samples come to the path of the seat he has. While the
+  truck drives, his samples are mostly over a metre from it (the passenger's game draws its own copy of the truck, which strays
+  from the driver's): the seat is found when he gets on, with the truck standing, and kept. For a character body (placed at once,
+  not a frame later) the line measures a frame of the vehicle's travel, not what is drawn. Live after, at 11 m/s, against the true
+  cab seat: the passenger in the driver's game 7 to 8 cm (median), no frame over 0.5 m in 12 s of circles.
+  No seat found (no vehicle here near him): the tick places him as before.
+- **The check.** `dskit smoke smooth` counts the movements of all of this against the frames drawn, in both copies, and is in the
+  default `dskit prepush` list. One copy plays as Fragile and the other as plain Sam, so it sees its own character, a character and a
+  Sam body. It fails a copy under 40 frames a second, where the fault cannot be seen.
 - **Order.** The bit goes on only after the body stands in (live, on Sam, a hook write since its registration and writes
   within 250 ms); it is cleared first whenever the body stops standing in; a bit found with no body is cleared (the partner's
   repair of a lost clear).
@@ -440,6 +481,12 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   standing in, latching, under the ground with the camera inside, or hidden; they follow its visibility), only the hiding of the porter's own pieces
   follows standing in, and the pod rule follows our bit on the mask. A new body's first stand-in (after a load or a new pick) waits, latched under
   the ground with Sam shown, until its copies are made (`chargear::SelfWait`, at most 12 s, logged as `CHARGEAR own gear: the self body waited`).
+- **The own gear is not solid** (found 2026-12-21). Each copy is the porter's own piece made again from its resource and brings that piece's
+  collision; on the self body it stands where the porter stands and shoved him. A player drawn as Deadman or Fragile who stood still on open
+  ground slid 28 m in 16 s (the public build too); with `character_gear` off, or as Sam, 0 m. Every 250 ms while the copies are wanted, each
+  entity worn on the self body (`gear::snapshot`) that reads solid is switched off with the game's own switch (`chargear::SelfUnsolid`,
+  `passenger::nativeSolid`: Entity::SetCollisionEnabled, as for a rider's body); logged once as `CHARGEAR own gear: N pieces on the self body made
+  not solid`. Live with the fix: 13 pieces switched, 0 unread, 0 m in 20 s.
 ### 3.9 Settings
 
 Player settings go in `mod.json` through the launcher; the server rule is the owner's. Defaults are recommendations; none of

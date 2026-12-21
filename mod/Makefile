@@ -190,7 +190,10 @@ HEADERS += ../common/characters.h character_rules.h charbody.h charplan.h runtim
 # The self view (selfview.h, docs/design/character-choice.md stage 9): the player sees themself as their own character;
 # mod_runtime_selfview.cpp drives it after the other players' bodies.
 SRC += selfview.cpp mod_runtime_selfview.cpp
-HEADERS += selfview.h runtime_selfview.h
+HEADERS += selfview.h runtime_selfview.h glide.h
+# Other players who ride, in the seat of the vehicle drawn here in every frame (rideseat.h).
+SRC += rideseat.cpp
+HEADERS += rideseat.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
@@ -934,6 +937,7 @@ build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp 
 double-test: build/double-test
 	./build/double-test
 	python3 -B mutants.py --sources "double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp" --prefix build/mutant-double-guard- DOUBLE_GUARD DOUBLE_GUARD_LATE DOUBLE_GUARD_STAYS DOUBLE_GUARD_YIELD && echo KILLED 4 stand-in guard mutants
+	python3 -B mutants.py --sources "double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp" --prefix build/mutant-double-follow- DOUBLE_FOLLOW_LAG DOUBLE_FOLLOW_FLAGS && echo KILLED 2 follow mutants
 .PHONY: double-test
 
 build/retry-test: retry_test.cpp retry.h ../common/test_support.h | build
@@ -2596,7 +2600,7 @@ test: charpose-test
 SRC += chargear.cpp mod_runtime_chargear.cpp
 HEADERS += chargear.h runtime_chargear.h
 CHARGEAR_SRC = chargear_test.cpp chargear.cpp gear.cpp ../common/characters.cpp puppet.cpp pose.cpp discovery.cpp
-CHARGEAR_MUTANTS = CHARGEAR_POD_HIDDEN CHARGEAR_SELF_STANDING_ONLY CHARGEAR_SELF_WAIT_SAME_BODY CHARGEAR_SELF_WAIT_AGAIN CHARGEAR_SELF_WAIT_FOREVER CHARGEAR_SELF_WAIT_UNWANTED CHARGEAR_SELF_NO_WAIT GEAR_PLANNED_ALWAYS CHARGEAR_SELF_PACK_ALWAYS CHARGEAR_SELF_NO_RESTORE CHARGEAR_SELF_RESTORE_ALL CHARGEAR_SELF_NO_REHIDE CHARGEAR_SELF_HIDE_UNWORN CHARGEAR_READ_UNCHECKED CHARGEAR_FIT_IGNORED CHARGEAR_OWN_ANY CHARGEAR_JOINT_INDEX CHARGEAR_NO_LOCAL CHARGEAR_SAM_WHILE_SHOWN CHARGEAR_LOADING_SAM CHARGEAR_NEAREST_FIRST CHAR_GEAR_FIT_IGNORED GEAR_PLACE_MISSING_MADE GEAR_PLACE_IGNORED GEAR_BODY_KEPT GEAR_JOINT_LOCAL_NEGATED CHARGEAR_SCALE_UNSET GEAR_OWN_RAW GEAR_OFFSET_SCALE
+CHARGEAR_MUTANTS = CHARGEAR_UNSOLID_SKIP CHARGEAR_UNSOLID_ONCE CHARGEAR_POD_HIDDEN CHARGEAR_SELF_STANDING_ONLY CHARGEAR_SELF_WAIT_SAME_BODY CHARGEAR_SELF_WAIT_AGAIN CHARGEAR_SELF_WAIT_FOREVER CHARGEAR_SELF_WAIT_UNWANTED CHARGEAR_SELF_NO_WAIT GEAR_PLANNED_ALWAYS CHARGEAR_SELF_PACK_ALWAYS CHARGEAR_SELF_NO_RESTORE CHARGEAR_SELF_RESTORE_ALL CHARGEAR_SELF_NO_REHIDE CHARGEAR_SELF_HIDE_UNWORN CHARGEAR_READ_UNCHECKED CHARGEAR_FIT_IGNORED CHARGEAR_OWN_ANY CHARGEAR_JOINT_INDEX CHARGEAR_NO_LOCAL CHARGEAR_SAM_WHILE_SHOWN CHARGEAR_LOADING_SAM CHARGEAR_NEAREST_FIRST CHAR_GEAR_FIT_IGNORED GEAR_PLACE_MISSING_MADE GEAR_PLACE_IGNORED GEAR_BODY_KEPT GEAR_JOINT_LOCAL_NEGATED CHARGEAR_SCALE_UNSET GEAR_OWN_RAW GEAR_OFFSET_SCALE
 build/chargear-test: $(CHARGEAR_SRC) chargear.h gear.h ../common/characters.h puppet.h discovery.h gamelayout.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARGEAR_SRC) -o $@
 chargear-test: build/chargear-test
@@ -3292,7 +3296,7 @@ test: soundsync-test
 # The life of a character body on another player (charbody.h, entityspawn.h): load clock, validation, collision, placement,
 # teardown in every state, the ladder, the world change and the fall back to the Sam body.
 CHARBODY_SRC = charbody_test.cpp charbody.cpp ../common/characters.cpp
-CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK CHARPOSE_DETACH_SKIPPED CHARBODY_REFUSAL_SESSION
+CHARBODY_MUTANTS = CHARBODY_NO_VALIDATE CHARBODY_COLLISION_ON CHARBODY_LEAK_ON_REMOVE CHARBODY_DOUBLE_RELEASE CHARBODY_TIMEOUT_COUNTS_PAUSE CHARBODY_NO_FALLBACK CHARPOSE_DETACH_SKIPPED CHARBODY_REFUSAL_SESSION CHARBODY_FOLLOW_HIDDEN CHARBODY_FOLLOW_DEAD
 build/charbody-test: $(CHARBODY_SRC) charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARBODY_SRC) -o $@
 charbody-test: build/charbody-test
@@ -3329,7 +3333,7 @@ test: charplan-test
 # room, a cutscene, the clothes change and when the game hides him, the hold, the body's readiness, the mask's order and repair,
 # the throw guard.
 SELFVIEW_SRC = selfview_test.cpp selfview.cpp ../common/characters.cpp
-SELFVIEW_MUTANTS = SELFVIEW_SAM_GETS_BODY SELFVIEW_LOAD_SHOWS SELFVIEW_ROOM_SHOWS SELFVIEW_CUTSCENE_SHOWS SELFVIEW_UNKNOWN_OPEN SELFVIEW_CLOTHES_SHOWS SELFVIEW_NO_HOLD SELFVIEW_TRIP_NEVER_SESSION SELFVIEW_READY_UNPOSED SELFVIEW_MASK_BEFORE_BODY SELFVIEW_NO_REPAIR SELFTHROW_NO_SHAKE SELFTHROW_NO_DRAG SELFTHROW_NO_LIFT SELFTHROW_ONE_WINDOW SELFTHROW_JUDGES_EXCLUDED SELFVIEW_CAMERA_NEVER_NEAR SELFVIEW_CAMERA_NO_HYSTERESIS
+SELFVIEW_MUTANTS = SELFVIEW_SAM_GETS_BODY SELFVIEW_LOAD_SHOWS SELFVIEW_ROOM_SHOWS SELFVIEW_CUTSCENE_SHOWS SELFVIEW_UNKNOWN_OPEN SELFVIEW_CLOTHES_SHOWS SELFVIEW_NO_HOLD SELFVIEW_TRIP_NEVER_SESSION SELFVIEW_READY_UNPOSED SELFVIEW_MASK_BEFORE_BODY SELFVIEW_NO_REPAIR SELFTHROW_NO_SHAKE SELFTHROW_NO_DRAG SELFTHROW_NO_LIFT SELFTHROW_ONE_WINDOW SELFTHROW_JUDGES_EXCLUDED SELFVIEW_CAMERA_NEVER_NEAR SELFVIEW_CAMERA_NO_HYSTERESIS SELFVIEW_FRAME_NEVER SELFVIEW_FRAME_UNARMED SELFVIEW_FRAME_PAUSED SELFVIEW_FRAME_OLD_WORLD SELFVIEW_FRAME_STALE
 build/selfview-test: $(SELFVIEW_SRC) selfview.h discovery.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(SELFVIEW_SRC) -o $@
 selfview-test: build/selfview-test
@@ -3337,6 +3341,26 @@ selfview-test: build/selfview-test
 	python3 -B mutants.py --sources "$(SELFVIEW_SRC)" --prefix build/mutant-selfview- $(SELFVIEW_MUTANTS) && echo KILLED $(words $(SELFVIEW_MUTANTS)) selfview mutants
 .PHONY: selfview-test
 test: selfview-test
+# Another player's character between the ticks (glide.h): even steps in every frame at 24 to 144 frames a second, a teleport shown at
+# once, nothing guessed past the newest place, a delay that never stops or turns back the time shown, a turn that stays a rotation.
+GLIDE_MUTANTS = GLIDE_STEPS GLIDE_FLIES GLIDE_DELAY_LEAPS
+build/glide-test: glide_test.cpp glide.h puppet.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) glide_test.cpp -o $@
+glide-test: build/glide-test
+	./build/glide-test
+	python3 -B mutants.py --sources "glide_test.cpp" --prefix build/mutant-glide- $(GLIDE_MUTANTS) && echo KILLED $(words $(GLIDE_MUTANTS)) glide mutants
+.PHONY: glide-test
+test: glide-test
+# A rider in the seat of the vehicle drawn here (rideseat.h): a seat along the vehicle's own axes on a slope, a driver's seat from his
+# own sample, one frame ahead, a passenger's seat found along the vehicle's path (between frames too), nobody matched far off.
+RIDESEAT_MUTANTS = RIDESEAT_NO_AHEAD RIDESEAT_LAST_STEP RIDESEAT_FRAMES_ONLY RIDESEAT_ANY_DISTANCE RIDESEAT_ANY_HEIGHT RIDESEAT_NO_LOCK RIDESEAT_NO_JUMP
+build/rideseat-test: rideseat_test.cpp rideseat.cpp rideseat.h puppet.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) rideseat_test.cpp rideseat.cpp -o $@
+rideseat-test: build/rideseat-test
+	./build/rideseat-test
+	python3 -B mutants.py --sources "rideseat_test.cpp rideseat.cpp" --prefix build/mutant-rideseat- $(RIDESEAT_MUTANTS) && echo KILLED $(words $(RIDESEAT_MUTANTS)) rideseat mutants
+.PHONY: rideseat-test
+test: rideseat-test
 
 # The character pick on the wire (charwire.h, docs/design/character-choice.md section 3.2): the event first in the Gear blob.
 SRC += charwire.cpp

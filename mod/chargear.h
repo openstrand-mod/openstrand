@@ -158,4 +158,23 @@ public:
 private:
     std::set<uint64_t> hidden_;unsigned hides_=0,rehides_=0,restores_=0;
 };
+// The self body's gear is never solid. Each copy gear.h makes is the game's own piece made again from its resource, and it
+// brings that piece's collision with it; on the self body it stands where the porter stands and shoves him: a player drawn
+// as Deadman or Fragile who stood still slid away, 28 m in 16 s on open ground (live 2026-12-21; 0 m with character_gear off,
+// and none as Sam). The game's own switch, Entity::SetCollisionEnabled (charbody.h, as passenger.h's RiderBodies uses it).
+class SelfUnsolid {
+public:
+    struct Api {
+        std::function<std::optional<bool>(uint64_t entity)> solid;   // nothing: not read, or its class has a switch of its own
+        std::function<void(uint64_t entity,bool on)> set;
+    };
+    // pieces: every entity worn on the self body now (its gear copies and what they bring). Each that reads solid is switched
+    // off, again when something turned it back on. Returns how many were switched this tick.
+    unsigned tick(const std::vector<uint64_t>& pieces,const Api&);
+    unsigned switched() const {return switched_;}     // all ticks
+    unsigned unread() const {return unread_;}         // pieces whose collision would not read (their class's own switch): left as they are
+    size_t off() const {return off_.size();}          // the pieces switched off that are still worn
+private:
+    std::set<uint64_t> off_;unsigned switched_=0,unread_=0;
+};
 }

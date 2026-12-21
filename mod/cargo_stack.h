@@ -59,12 +59,17 @@ public:
     static constexpr unsigned MaxPlaced=24;
     void forget(const char* why);   // the world was replaced: the meshes went with it; never call the game
     void clear();                   // releases every mesh
+    // Between two ticks: the cases that exist, moved with their anchor. None is made or released (the next tick does that).
+    void follow(const Transform& anchor);
     size_t shown() const {return meshes_.size();}
     unsigned failures() const {return failures_;}
     Layout layout;
 private:
     struct Mesh{uint64_t mesh=0;Item item;uint8_t volume=1;};
     Api api_;std::function<void(const std::string&)> log_;std::vector<Mesh> meshes_;unsigned failures_=0;
+    std::vector<uint64_t> told_;   // the meshes the log last named
+    std::vector<Transform> placed_;bool exact_=false;   // the last tick's places (exact_), else the layout's columns
+    std::vector<Transform> where(const Transform& anchor,const std::vector<uint8_t>& volumes) const;
     std::map<Item,std::optional<Case>> cases_;   // per item, for this world
 };
 // Several stacks, one per body, by key (the mod uses 0 for the partner and a player's id for another player). They share
@@ -84,6 +89,7 @@ public:
     void tick(const std::vector<Load>&);
     void forget(const char* why);    // the world was replaced: every stack forgets, none calls the game
     void clear();                    // every mesh released, every stack dropped
+    void follow(uint64_t key,const Transform& anchor){auto it=stacks_.find(key);if(it!=stacks_.end())it->second->follow(anchor);}
     Stack* of(uint64_t key){auto it=stacks_.find(key);return it==stacks_.end()?nullptr:it->second.get();}
     size_t size() const {return stacks_.size();}
     std::vector<uint64_t> keys() const {std::vector<uint64_t> k;for(auto& [key,s]:stacks_)k.push_back(key);return k;}

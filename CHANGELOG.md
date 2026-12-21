@@ -19,6 +19,14 @@ On `main`, in no download yet. The group's server has to be updated together wit
 
 ### Fixed
 
+- **Playing as another character is smooth on your own screen.** The character jerked while Sam's own backpack and boots floated along
+  behind it; the character, its gear and its cargo now move in every frame, and Sam's own gear stays hidden.
+- **Other players are smooth on your screen, as Sam or as another character.** They moved about 16 times a second; now they, their
+  gear and their cargo move in every frame your game draws.
+- **Players in a vehicle sit in their seat on your screen and move with it.** A passenger rode 5 to 7 m behind the truck and a driver
+  sat in front of his own; both moved about 16 times a second.
+- **Playing as another character, you no longer slide away when you stand still.** The copy of your own gear that the character
+  wears pushed you; it no longer has a collision of its own.
 - **A truck's passenger sits in the cab** instead of standing out through its roof, also in the Xbox app's copy.
 - **The driver's truck no longer hardly moves** with a passenger aboard.
 - **Getting off inside a garage no longer leaves the passenger on its roof.**

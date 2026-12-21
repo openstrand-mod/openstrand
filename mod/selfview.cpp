@@ -139,6 +139,24 @@ bool cameraNear(bool wasNear,double gap){
 #endif
     return gap<(wasNear?CameraFarM:CameraNearM);}
 
+bool frameFollows(const FrameFacts& f){
+#ifdef MUTANT_SELFVIEW_FRAME_NEVER
+    return false;    // the mutant: the body moves 20 times a second beside a world that moves every frame
+#endif
+#ifndef MUTANT_SELFVIEW_FRAME_UNARMED
+    if(!f.armed)return false;
+#endif
+#ifndef MUTANT_SELFVIEW_FRAME_PAUSED
+    if(f.paused)return false;
+#endif
+#ifndef MUTANT_SELFVIEW_FRAME_OLD_WORLD
+    if(!f.porter||f.porter!=f.porterNow)return false;
+#endif
+#ifndef MUTANT_SELFVIEW_FRAME_STALE
+    if(f.now<f.tickAt||f.now-f.tickAt>FrameFreshMs)return false;
+#endif
+    return f.posed;}
+
 // ---- ThrowGuard ---------------------------------------------------------------------------------------------------------------
 namespace {
 double len(const std::array<double,3>& a){return std::sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]);}

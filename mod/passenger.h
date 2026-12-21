@@ -310,4 +310,6 @@ struct Api {
 // access violation it raises is recorded as a crash. nullopt: not a live mover.
 std::optional<uint8_t> moverState(const discovery::Sampler&,uint64_t porter);
 Api nativeApi(discovery::Sampler&);
+// The collision switch alone (empty when its code differs from the pinned build): also for the own gear on the self body (chargear.h SelfUnsolid).
+SolidApi nativeSolid(discovery::Sampler&);
 }

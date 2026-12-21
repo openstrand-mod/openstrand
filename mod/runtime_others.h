@@ -5,6 +5,8 @@
 // rules are (above crowdStart). Game thread, or the network thread under the runtime lock (relayPoll).
 #include "runtime.h"
 #include "../core/netstats.h"
+#include "glide.h"
+#include <set>
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -25,6 +27,10 @@ struct Runtime::OthersState {
     // and the refusal the player has been told.
     ds::netstats::Counters netPrev;uint64_t netPrevAt=0;std::string linkState;uint64_t linkSince=0,linkWritten=0;ds::broadcast::Refusal refusalTold=ds::broadcast::Refusal::None;
     mod::others::Nearest othersNearest;
+    // Between the ticks (othersFrame, glide.h): each driven Sam body's places, shown a little in the past; Want::goal points at shown
+    // for the tick's drive, and its backpack copy's place against the body moves the cases on its back with it.
+    struct Glide {mod::glide::Places place;mod::puppet::Transform shown{};std::optional<mod::puppet::Transform> packRel;bool ride=false;};   // ride: in a vehicle's seat (rideseat.h), not on the line
+    std::map<uint64_t,Glide> glides;mod::glide::Delay delay;bool armed=false;uint64_t tickAt=0,porter=0;std::map<uint64_t,uint64_t> rated;
 };
 #ifndef _WIN32
 #pragma GCC visibility pop

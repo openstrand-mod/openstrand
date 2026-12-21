@@ -71,7 +71,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('online',['HOST_ANY','PATH_ANY','ASK_BUSY','ASK_FOREVER','ASK_GAP','RESUME_NEVER_SIGNED','RESUME_ANY_STEP','RESUME_FOREVER','TOKEN_SETTING','TOKEN_STEP'],['online_test.cpp','online.cpp','config.cpp','discovery.cpp']),
           ('signals',['SCAN_OWNER','LABEL_GAP'],['signals_test.cpp','signals.cpp','discovery.cpp','../core/core.cpp']),
           ('likes',['GAP','CAP'],['likes_test.cpp','likes.cpp','discovery.cpp','../core/core.cpp']),
-          ('stack',['PLACED_LAYOUT','EXTRA','LEAK','COLUMN','SET_BUDGET','SET_KEEP','SET_MIX','SET_FORGET'],['cargo_stack_test.cpp','cargo_stack.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
+          ('stack',['FOLLOW_FIRST','PLACED_LAYOUT','EXTRA','LEAK','COLUMN','SET_BUDGET','SET_KEEP','SET_MIX','SET_FORGET'],['cargo_stack_test.cpp','cargo_stack.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
           ('ride',['LEAK','IDENTITY','PAINT','RECORD_PINNED','RECORD_FIELDS'],['ride_test.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp'])]
 families.append(('storycases',['WALL','SCOPE','LOADING','SINGLE','MULTI_GOAL'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
 families.append(('story_finish',['REFUSAL','POLICY_REFUSAL'],['groupevents_test.cpp','groupevents.cpp']))

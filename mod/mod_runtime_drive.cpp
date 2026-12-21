@@ -53,9 +53,9 @@ namespace mod_runtime {
             if(d->inputs.valid){h.inputs=d->inputs;h.inputsAt=now;h.inputsKind=d->kind;}
             else if(h.inputsKind!=d->kind){h.inputs={};h.inputsAt=0;h.inputsKind=0;}
         }
-        if(!anchor.entity||event)return;
+        if(!anchor.entity||event){driveEntities.clear();return;}
         if(now-driveAt<50)return;
-        driveAt=now;
+        driveAt=now;driveEntities.clear();   // the followers that follow now, for the riders' seats (rideseat.h)
         driveSay(now);
         if(anchor.entity!=drivePorter){drivePorter=anchor.entity;driveSlots.clear();driveLast.clear();vehicleTackleReset("world changed");}
         std::vector<Candidate> cands;
@@ -143,6 +143,7 @@ namespace mod_runtime {
                 if(!config.vehicleDriveApply&&now>=driveNotedAt+10000){driveNotedAt=now;note("VEHICLE-DRIVE dry run: a follower would attach to another player's vehicle (vehicle_drive_apply is off)\n");}
             }
             if(applyReady&&(s.spawn||s.attach||d.handle>0))driveApply(it->first,d,s,entity,now);
+            if(applyReady&&d.handle>0&&entity&&alive)driveEntities[it->first]=entity;
             const char* copyState=cp==copies.end()?"none":!entity?"actor_no_entity":alive?"entity_live":"entity_wrong_kind";
             const char* detail=!config.vehicleDriveApply?"dry_run":!parkedOk?"parked_api_unavailable":!driveOk?"drive_api_unavailable":
                 d.handle>0?"following":s.attach?"attach_refused":s.spawn?(d.asked?"spawn_asked":"spawn_refused"):

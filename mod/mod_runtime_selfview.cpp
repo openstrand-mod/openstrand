@@ -22,6 +22,8 @@
 #include "cutstate.h"
 #include "double.h"
 #include "skeleton.h"
+#include "carry_place.h"
+#include "chargear.h"
 #include <cmath>
 #include <sstream>
 namespace mod_runtime {
@@ -45,6 +47,29 @@ bool jointNames(mod::discovery::Sampler& s,uint64_t skeleton,uint16_t joints,std
     return true;}
 double gap(const std::array<double,3>& a,const std::array<double,3>& b){return std::sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2]));}
 }
+namespace {
+using SelfState=Runtime::SelfViewState;
+// The porter's own pose of this frame on the board for body `e` (p.posed), and the body's identity for the poser.
+void selfPose(Runtime& r,uint64_t porter,uint64_t e,mod::charpose::Player& p){
+    auto& st=*r.selfState;auto& s=*r.sampler;
+    const auto* samShape=r.poseShape(porter);const auto* bodyShape=r.poseShape(e);
+    uint64_t sm=0,ss=0,sj=0,bm=0,bs=0;
+    if(!samShape||!bodyShape||!modelOf(s,porter,sm,ss,&sj)||!modelOf(s,e,bm,bs))return;
+    p.body.entity=e;p.body.model=bm;p.body.skeleton=bs;p.body.joints=bodyShape->joints;p.sameSkeleton=bs==ss;
+    if(ss!=st.samSkeleton){std::vector<std::string> names;if(jointNames(s,ss,samShape->joints,names)){st.samNames=std::move(names);st.samSkeleton=ss;}}
+    std::vector<float> rec(size_t(samShape->joints)*12);
+    if(bodyShape->layout!=samShape->layout||bodyShape->joints!=samShape->joints||!s.read(sj,rec.data(),rec.size()*sizeof(float))){++st.unreadable;return;}
+    if(auto pose=mod::skeleton::fromRecords(rec.data(),samShape->joints,samShape->layout,samShape->hips,samShape->importance,size_t(1)<<20)){
+        mod::enemypose::Snapshot snap;
+        if(mod::skeleton::toSnapshot(*pose,e,1.0f,snap)&&r.characterPoseBoard().publish(e,snap)){p.posed=true;++st.published;}}}
+// Where the backpack's copy sits against the body, both as the last frame drew them: read before the body is moved.
+void packSeen(Runtime& r){
+    r.selfState->packRel=r.packAgainst(mod::chargear::SelfGearKey,r.selfBodyOf());}
+// The cases go with the body, where it stands now: the copy itself moves only in the game's next update.
+void casesFollow(Runtime& r,const mod::puppet::Transform& at){
+    auto& st=*r.selfState;
+    if(st.packRel&&r.stacks)r.stacks->follow(mod::chargear::SelfGearKey,mod::carryplace::compose(at,*st.packRel));}
+}
 uint64_t Runtime::selfBodyOf() const {
     const auto& st=*selfState;
     return st.onSam&&st.masked&&!st.camNear&&st.bodies?st.bodies->shownEntity(SelfViewState::Key):0;}
@@ -54,14 +79,16 @@ uint64_t Runtime::selfBodyLive() const {
 void Runtime::selfViewDrop(const char* why){
     auto& st=*selfState;
     if(st.masked&&st.api&&st.api->reason){st.api->reason(st.masked,false);++st.clears;}   // checked: a porter that does not read as one is not written
-    st.masked=0;st.onSam=false;st.camNear=false;selfViewWantCamera=false;
+    st.masked=0;st.onSam=false;st.camNear=false;st.armed=false;selfViewWantCamera=false;
     if(st.poser)st.poser->forget();
     if(st.bodies&&st.bodies->size()){st.bodies->clear();note((std::string("SELFVIEW Sam shown again and the body taken away: ")+why+"\n").c_str());}
     st.ready.reset();st.guard.clear();}
 void Runtime::tickSelfView(uint64_t now){
     struct GearGuard{Runtime& r;~GearGuard(){charGearSelfHide(r);}} gearGuard{*this};   // on every way out: the own gear follows selfBodyOf() of the final state
     auto& st=*selfState;
+    st.armed=false;
     if(!sampler)return;
+    packSeen(*this);
     // The own pick, once: the same reading of my_character and the server's rule as the character event others get.
     if(!st.started){st.started=true;
         characters::Rule rule;std::string why;
@@ -156,18 +183,8 @@ void Runtime::tickSelfView(uint64_t now){
     st.onSam=onSam&&body!=0;
     // ---- 4. the pose: the porter's own, for the body's next update
     if(const uint64_t e=st.bodies->entity(SelfViewState::Key);e&&st.bodies->state(SelfViewState::Key)==mod::charbody::State::Live&&hook){
-        const auto* samShape=poseShape(porter);const auto* bodyShape=poseShape(e);
-        uint64_t sm=0,ss=0,sj=0,bm=0,bs=0;
         mod::charpose::Player p;p.player=SelfViewState::Key;p.shown=true;p.armSpreadDeg=characters::fitFor(st.bodies->id(SelfViewState::Key)).arm_spread_deg;
-        if(porter&&anchor.pose.available&&samShape&&bodyShape&&modelOf(*sampler,porter,sm,ss,&sj)&&modelOf(*sampler,e,bm,bs)){
-            p.body.entity=e;p.body.model=bm;p.body.skeleton=bs;p.body.joints=bodyShape->joints;p.sameSkeleton=bs==ss;
-            if(ss!=st.samSkeleton){std::vector<std::string> names;if(jointNames(*sampler,ss,samShape->joints,names)){st.samNames=std::move(names);st.samSkeleton=ss;}}
-            std::vector<float> rec(size_t(samShape->joints)*12);
-            if(bodyShape->layout==samShape->layout&&bodyShape->joints==samShape->joints&&sampler->read(sj,rec.data(),rec.size()*sizeof(float))){
-                if(auto pose=mod::skeleton::fromRecords(rec.data(),samShape->joints,samShape->layout,samShape->hips,samShape->importance,size_t(1)<<20)){
-                    mod::enemypose::Snapshot snap;
-                    if(mod::skeleton::toSnapshot(*pose,e,1.0f,snap)&&characterPoseBoard().publish(e,snap)){p.posed=true;++st.published;}}}
-            else ++st.unreadable;}
+        if(porter&&anchor.pose.available)selfPose(*this,porter,e,p);
         if(!p.posed)characterPoseBoard().clear(e);
         if(!st.poser){
             mod::charpose::Settings cs;cs.poseWaitMs=config.characterPoseWaitMs;cs.params.latchFrames=config.characterLatchFrames;
@@ -223,6 +240,12 @@ void Runtime::tickSelfView(uint64_t now){
                 note((std::string("SELFVIEW Sam is being thrown: the body goes (Sam shown) ")+(session?"for the session":"until a new world loads")+"\n").c_str());
                 health.fail("self_character","your character's body was pushing Sam, so you see yourself as Sam here",mod::nowMs());}}}
     else st.guard.clear();
+    // ---- 7. between the ticks: the body updates in every frame the game draws, and the frames until the next tick follow Sam
+    if(st.bodies->state(SelfViewState::Key)==mod::charbody::State::Live)updateEveryFrame(st.bodies->entity(SelfViewState::Key),st.rateEntity,"your own body");
+    st.tickAt=now;st.armed=standing&&!stopped&&st.masked&&!st.camNear&&body!=0;
+#ifndef MOD_LIVE_BODIES_TICK_ONLY
+    if(st.armed)casesFollow(*this,sam);
+#endif
     // Stage 7's gear on the self body: the copies are made by tickGear (the self wearer, charGearWearers) on the live body (kept while it is hidden
     // or under the ground, chargear::selfGearBody), and a new body waits for them before it stands in (charGearSelfReady above); here, after the
     // body was placed and posed this tick, the porter's own pieces that have a copy are hidden, and shown again the tick the body stops standing in.
@@ -232,7 +255,33 @@ void Runtime::tickSelfView(uint64_t now){
          <<", pose "<<(st.poser?mod::charpose::modeText(st.poser->mode(SelfViewState::Key)):"-")<<", ready "<<int(st.ready.ready(now))
          <<", mask root 0x"<<std::hex<<m.root<<" global 0x"<<m.global<<std::dec<<", sets "<<st.sets<<", clears "<<st.clears<<", repairs "<<st.repairs
          <<", published "<<st.published<<", unreadable "<<st.unreadable<<", gap max "<<st.gapMax<<" m, throw "<<sv::verdictText(st.guard.verdict())<<", trips "<<st.trips<<", camera inside "<<st.camNears
+         <<", frames between ticks "<<st.frames<<" (followed "<<st.followed<<", body from Sam mean "<<(st.frames?st.frameGap/double(st.frames):0)<<" max "<<st.frameGapMax<<" m)"
          <<", clothes "<<(f.clothesKnown?(f.clothesBusy?"busy":"idle"):"?")<<", gs 0x"<<std::hex<<f.gs<<std::dec<<"\n";
-        note(o.str().c_str());st.gapMax=0;}
+        note(o.str().c_str());st.gapMax=0;st.frames=st.followed=0;st.frameGap=st.frameGapMax=0;}
+}
+// Every game frame between two ticks (mod_game_thread_frame; game thread): the tick moves the body about 20 times a second, while
+// the camera and Sam move in every frame. Nothing is decided here (selfview.h FrameFacts): the body goes where Sam stands now, his
+// pose of this frame is published for its next update, his own pieces the game showed again are hidden, the cases go along.
+void Runtime::selfViewFrame(){
+    auto& st=*selfState;
+    if(!st.armed||!sampler||!st.bodies)return;
+    sv::FrameFacts f;f.armed=st.armed;f.paused=photoGuard.paused();f.porter=st.porter;f.tickAt=st.tickAt;f.now=mod::nowMs();
+    const auto anchor=mod::puppet::readLocalAnchor(*sampler);   // read again: the tick's is up to 50 ms old
+    f.porterNow=anchor.entity;f.posed=anchor.pose.available;
+    if(!sv::frameFollows(f))return;
+    const uint64_t body=st.bodies->shownEntity(SelfViewState::Key);
+    if(!body)return;
+    const auto sam=mod::puppet::transform(anchor.pose);
+    ++st.frames;
+    if(const auto was=mod::puppet::readEntityPose(*sampler,body);was.available){   // where the last frame drew the body
+        const double g=gap(mod::puppet::transform(was).position,sam.position);st.frameGap+=g;st.frameGapMax=std::max(st.frameGapMax,g);}
+#ifndef MOD_LIVE_BODIES_TICK_ONLY   // the build of the live "before" run (dskit smoke smooth must fail it): measured, not moved
+    packSeen(*this);
+    if(!st.bodies->follow(SelfViewState::Key,sam))return;
+    ++st.followed;
+    mod::charpose::Player p;selfPose(*this,st.porter,body,p);
+    charGearSelfHide(*this,true);
+    casesFollow(*this,sam);
+#endif
 }
 }  // namespace mod_runtime

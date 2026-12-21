@@ -753,6 +753,24 @@ struct Runtime final {
     struct CharactersState;mod::FeatureState<CharactersState> charState;std::filesystem::path characterCommand;
     void tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
     void takeCharacterCommand();
+    void charactersFrame();                  // every game frame between ticks: the shown character bodies, their poses, carriers and cases go on (glide.h)
+    void charactersCases();                  // after tickStack: their cases go where the body was put this tick
+    void othersGlide(const mod::puppet::Anchor& anchor,bool stopped);   // before otherBodies->drive: each Sam body's goal is its line's place now
+    void othersFrame();                      // every game frame between ticks: the driven Sam bodies and the cases on their back go on (glide.h)
+    void othersCases();                      // after tickStack: their cases go where the body was put this tick
+    // Other players who ride (rideseat.h): the vehicles drawn here (this porter's own, the followers of the others' and their display
+    // vehicles), each one's path as drawn in the last frames, and where a rider sits in one of them now. A passenger's seat, once found,
+    // is kept for the ride while its vehicle is drawn (riderSeats, rideseat::Seating).
+    struct RiderVehicle{uint64_t entity=0;uint8_t kind=0;uint64_t owner=0;};   // owner: whose vehicle it is (0: this porter's own)
+    std::vector<RiderVehicle> riderVehicles();
+    void ridersFrame();                      // every game frame, before the bodies: each vehicle's path goes on
+    std::optional<mod::puppet::Transform> riderAt(uint64_t player,const ds::State& state,bool aheadOne,mod::puppet::Transform* exact=nullptr);
+    void meterRider(uint64_t body,const mod::puppet::Transform& exact);
+    const mod::others::Shown* shownOf(uint64_t player) const;   // that player as this tick's tickOthers left him, or nothing
+    std::map<uint64_t,mod::rideseat::Track> rideTracks;double rideFrameAt=0,rideFrameMs=16;uint64_t ridePorter=0;mod::rideseat::Meter rideMeter,rideMatch;int rideMatchMissed=0;uint64_t rideMeterAt=0;
+    std::map<uint64_t,mod::rideseat::Seating> riderSeats;std::map<uint64_t,mod::rideseat::Vec> riderSamples;std::map<uint64_t,uint64_t> driveEntities;   // driveEntities: player -> his follower while it follows
+    std::optional<mod::puppet::Transform> packAgainst(uint64_t key,uint64_t body);   // the backpack copy that player's body wears, seen from the body, as the last frame drew both
+    void updateEveryFrame(uint64_t body,uint64_t& done,const char* who);             // the game updates that body in every frame it draws (once per body)
     void tickCharacterPoses(uint64_t now);   // poses on the shown character bodies (charpose.h; mod_runtime_registry.cpp, after skeletonShow's own bodies)
     void characterPoseDrop();                // every body out of the animate hook, their board entries cleared
     uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when their Sam body is shown
@@ -772,6 +790,7 @@ struct Runtime final {
     // then); selfBodyLive: while charbody keeps it live, standing in or not (the copies of his gear stay on it, chargear.h SelfWait).
     struct SelfViewState;mod::FeatureState<SelfViewState> selfState;
     void tickSelfView(uint64_t now);
+    void selfViewFrame();                 // every game frame between ticks: the self body, its pose, gear and cases follow Sam
     uint64_t selfBodyOf() const;
     uint64_t selfBodyLive() const;
     void selfViewDrop(const char* why);      // Sam shown again and the self body taken away (shutdown, reload)

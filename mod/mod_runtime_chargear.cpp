@@ -6,6 +6,7 @@
 #include "runtime_chargear.h"
 #include "runtime_selfview.h"
 #include "gamelayout.h"
+#include "passenger.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -156,7 +157,7 @@ void charGearDetach(Runtime& r,uint64_t entity){
     auto& g=state(r);g.models.erase(entity);g.anchors.erase(entity);g.ids.erase(entity);g.keys.erase(entity);g.unread.erase(entity);g.checked.clear();
 }
 bool charGearHides(Runtime& r,uint64_t entity){return state(r).hider.hides(entity);}
-void charGearSelfHide(Runtime& r){
+void charGearSelfHide(Runtime& r,bool between){
     if(!r.gears||!r.sampler)return;
     auto& g=state(r);
     const uint64_t porter=r.gearPorter;
@@ -167,7 +168,7 @@ void charGearSelfHide(Runtime& r){
     // source kept from the plan can be a freed one), by the helpers the copies hang for, twice every ... 100 ms.
     const uint64_t now0=mod::nowMs();
     if(!on){g.sources.clear();g.sourcesAt=0;}
-    else if(now0-g.sourcesAt>=100){
+    else if(!between&&now0-g.sourcesAt>=100){
         g.sourcesAt=now0;g.sources.clear();
         const auto helpers=r.gears->helpers(mod::chargear::SelfGearKey);
         const std::set<std::string> copied(helpers.begin(),helpers.end());
@@ -182,6 +183,20 @@ void charGearSelfHide(Runtime& r){
     const uint64_t t0=mod::nowUs();
     const size_t before=g.hider.hidden();const unsigned rehides=g.hider.rehides(),restores=g.hider.restores();
     g.hider.tick(sources,on&&!sources.empty(),api);
+    // The own gear is never solid (chargear::SelfUnsolid): every piece worn on the self body, every 250 ms while it stands in.
+    if(on&&!between&&mod::nowMs()-g.unsolidAt>=250){
+        g.unsolidAt=mod::nowMs();
+        if(!g.solidTried){g.solidTried=true;
+#ifndef MOD_FAKE_NETWORK
+            try{auto n=mod::passenger::nativeSolid(*r.sampler);g.solid.solid=n.solid;g.solid.set=n.set;}catch(const std::exception&){}
+#endif
+            if(!g.solid.set)r.note("CHARGEAR own gear: the collision switch differs in this build: the copies on the self body stay solid\n");}
+        std::vector<uint64_t> pieces;
+        if(const uint64_t body=charGearSelfBody(r))for(const auto& n:mod::gear::snapshot(*r.sampler,body))pieces.push_back(n.entity);
+        if(g.unsolid.tick(pieces,g.solid)&&g.unsolidTold<20){++g.unsolidTold;
+            r.note(("CHARGEAR own gear: "+std::to_string(g.unsolid.off())+" pieces on the self body made not solid ("+std::to_string(g.unsolid.switched())
+                +" switches so far, "+std::to_string(g.unsolid.unread())+" unread): they no longer push this porter\n").c_str());}
+    }
     if(on){const uint64_t d=mod::nowUs()-t0;g.hideUs+=d;g.hideMaxUs=std::max(g.hideMaxUs,d);++g.hideTicks;}
     const uint64_t now=mod::nowMs();
     if((g.hider.hidden()!=before||g.hider.rehides()!=rehides||g.hider.restores()!=restores)&&now-g.selfNotedAt>=500){g.selfNotedAt=now;
