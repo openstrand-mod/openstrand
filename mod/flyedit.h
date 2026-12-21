@@ -35,7 +35,7 @@ public:
     // items: what can be placed, in the order of the buttons. The empty hand (choose only) comes first by itself.
     explicit Hand(std::vector<Item> items);
     Out step(const Buttons&,const Aim&,const Seen&,uint64_t now);
-    // The flight ended some other way (a menu, a cutscene): a drag under way is finished.
+    // The flight ended, however it did: a drag under way is finished, and what is held now counts for nothing next time.
     std::vector<std::string> stop();
     std::string item() const {return index_?items_[index_-1].id:std::string();}
     void hold(const std::string& id);          // take this item into the hand ("" none)
@@ -43,6 +43,8 @@ public:
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
     std::vector<Item> items_;size_t index_=0;Buttons was_;
+    Buttons held_=all();        // held since before the flight: nothing until let go (the key that starts it also ends it)
+    static Buttons all();
     bool holding_=false,dragging_=false;Point grabbed_,last_;uint64_t dragAt_=0;
     struct Repeat { uint64_t since=0,at=0; } turn_,amount_;
     bool pressed(bool now,bool was,Repeat&,uint64_t t) const;

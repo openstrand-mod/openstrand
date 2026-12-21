@@ -579,7 +579,8 @@ namespace mod_runtime {
 #else
         const bool keyOn=config.strandboxKey!=0&&mod::debugmenu::enabled(config);   // the mutant: the key only beside the debug menu
 #endif
-        if(keyOn&&!flyEditing&&editorEdge.pressed(modKey(config.strandboxKey),now)){
+        const bool openKey=keyOn&&editorEdge.pressed(modKey(config.strandboxKey),now);   // read in flight too: the press that lands is not one that takes off
+        if(openKey&&!flyEditing){
             std::error_code ec;const bool kept=std::filesystem::exists(modFolder/"jobs"/(std::string(mod::jobeditor::Autosave)+".dsjob.json"),ec);
             const std::string open=editor->draft().name.empty()&&!kept?"new":"open last";
 #ifndef MOD_FAKE_NETWORK

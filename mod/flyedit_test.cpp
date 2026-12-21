@@ -6,7 +6,7 @@
 using namespace mod;using flyedit::Aim;using flyedit::Buttons;
 struct Bench {
     jobeditor::Editor e;flyedit::Hand hand{{{"checkpoint","Checkpoint"},{"area","Area"},{"mule","MULE"}}};uint64_t now=1000;size_t refused=0;std::string said;flyedit::Leave left=flyedit::Leave::No;
-    Bench(){jobeditor::Here h;h.known=true;h.at={0,10,0};e.apply("new",h,1);}
+    Bench(){jobeditor::Here h;h.known=true;h.at={0,10,0};e.apply("new",h,1);step({},aim(0,900));}
     Aim aim(double x,double z){Aim a;a.found=true;a.at={x,10,z};a.from={x,60,z-30};scene::Scene s;s.load(e.things());a.thing=s.pick(a.from,a.at,2);return a;}
     flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();for(auto& o:e.things())if(s.chosen&&o.id==e.selected()[0]){s.area=o.kind==scene::Kind::Area;s.size=o.radius;s.count=o.kind==scene::Kind::Enemy?o.count:0;}return s;}
     void step(const Buttons& b,const Aim& a,uint64_t ms=50){now+=ms;auto o=hand.step(b,a,seen(),now);said=o.say;left=o.leave;for(auto& l:o.lines)if(!e.apply(l,{},now).ok)++refused;}
@@ -33,6 +33,10 @@ int main(){
      t.press(&Buttons::remove,t.aim(50,0));CHECK(t.e.draft().objects.size()==1&&t.e.draft().objects[0].spawn.at.x==90);   // what is pointed at, not what was chosen
      t.press(&Buttons::remove,t.aim(200,0));CHECK(t.e.draft().objects.size()==1);
      t.press(&Buttons::prev,t.aim(0,50));CHECK(t.hand.item()=="area");t.press(&Buttons::act,t.aim(0,60));t.press(&Buttons::more,t.aim(0,90));CHECK(t.e.draft().areas.size()==1&&t.e.draft().areas[0].radius==35&&t.refused==0);}
+    // The key that began the flight is still down (live 2026-12-22: F6 landed again in the tick it took off): it counts once let go.
+    {Bench t;t.hand.stop();Buttons key;key.leave=true;for(int i=0;i<5;++i){t.step(key,t.aim(0,900));CHECK(t.left==flyedit::Leave::No);}
+     t.step({},t.aim(0,900));t.step(key,t.aim(0,900));CHECK(t.left==flyedit::Leave::ToSam);t.step(key,t.aim(0,900));CHECK(t.left==flyedit::Leave::No);
+     Buttons turn;turn.right=true;t.hand.stop();t.hand.hold("checkpoint");t.step(turn,t.aim(0,900),1000);t.step(turn,t.aim(0,900),1000);CHECK(t.refused==0&&t.hand.item()=="checkpoint");}
     // No ground under the aim (sky, or not loaded): said, nothing placed. Leaving in a drag ends it; play and leave are told apart.
     {Bench t;t.hand.hold("checkpoint");Aim sky;t.step(Buttons{true},sky);CHECK(!t.said.empty()&&t.e.draft().checkpoints.empty());t.step({},sky);
      t.press(&Buttons::act,t.aim(50,0));Buttons hold;hold.act=true;t.step(hold,t.aim(50,0));t.step(hold,t.aim(60,0));CHECK(t.e.draft().checkpoints[0].at.x==60);

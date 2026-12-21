@@ -2143,7 +2143,7 @@ scene-test: build/scene-test
 test: scene-test
 # Building from the air (flyedit.h): the free camera's buttons as edits, against the real draft.
 FLYEDIT_SRC = flyedit_test.cpp flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-FLYEDIT_MUTANTS = FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN
+FLYEDIT_MUTANTS = FLYEDIT_HELD_COUNTS FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN
 build/flyedit-test: $(FLYEDIT_SRC) flyedit.h jobeditor.h scenejob.h scene.h jobs.h route.h | build
 	$(CXX) $(FLAGS) $(FLYEDIT_SRC) -o $@
 flyedit-test: build/flyedit-test

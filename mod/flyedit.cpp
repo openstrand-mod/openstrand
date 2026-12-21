@@ -18,11 +18,19 @@ bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
 }
 std::vector<std::string> Hand::stop(){
     std::vector<std::string> l;if(dragging_)l.push_back("drag end");
-    holding_=dragging_=false;was_=Buttons();return l;}
-Out Hand::step(const Buttons& b,const Aim& aim,const Seen& seen,uint64_t now){
+    holding_=dragging_=false;was_=Buttons();held_=all();return l;}
+namespace {
+bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::undo,&Buttons::play,&Buttons::leave};
+}
+Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
+Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now){
+    Buttons b=given;
+#ifndef MUTANT_FLYEDIT_HELD_COUNTS
+    for(auto k:Every){held_.*k=held_.*k&&given.*k;if(held_.*k)b.*k=false;}
+#endif
     Out out;const Buttons w=was_;was_=b;
-    if(b.leave&&!w.leave){out.lines=stop();was_=b;out.leave=Leave::ToSam;return out;}
-    if(b.play&&!w.play){out.lines=stop();was_=b;out.leave=Leave::Play;return out;}
+    if(b.leave&&!w.leave){out.lines=stop();out.leave=Leave::ToSam;return out;}
+    if(b.play&&!w.play){out.lines=stop();out.leave=Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
         if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
