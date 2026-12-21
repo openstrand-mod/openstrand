@@ -3,6 +3,10 @@
 #include "modstatus.h"
 #include <cstdio>
 #include <cstring>
+#include <thread>
+#include <atomic>
+#include <set>
+#include <vector>
 #include "../common/test_support.h"
 using namespace mod::modstatus;
 static const Entry* find(const std::vector<Entry>& es,const char* key){for(auto& e:es)if(e.key==key)return &e;return nullptr;}
@@ -256,7 +260,35 @@ static void rendering(){
         CHECK(render(many,0,1,"F5").size()<=MaxPanelRows);
     }
 }
+// The table is used from several threads at once (the game thread, the network thread, the status document's reader), with keys
+// that are declared and keys that are not (a feature that stopped reports under its own name, which grows the table). Each
+// thread must see a whole table: the entries it reads are the declared ones, then the extras, each key once.
+static void threads(){
+    std::atomic<bool> broken{false};
+    for(unsigned round=0;round<60&&!broken;++round){
+        Health h;std::atomic<unsigned> done{0};
+        auto work=[&](unsigned id){
+            for(unsigned i=0;i<60;++i){
+                const std::string own="extra_"+std::to_string(id)+"_"+std::to_string(i);
+                const uint64_t now=1000+i;
+                h.nowText("catch_feed","n "+std::to_string(i));
+                h.fail(own,"x",now);h.nowText(own,"y");h.refuse("own_look","r",now);h.available("own_look",now);
+                h.ask("case_ledger",(i&1)!=0,now);
+                if(i%10==0){
+                    const auto es=h.entries(now);std::set<std::string> seen;
+                    for(auto& e:es)if(!seen.insert(e.key).second)broken=true;
+                    if(es.size()<registry().size())broken=true;
+                    if(h.json(now).find("\"features\"")==std::string::npos)broken=true;
+                    (void)h.takeNotices();}
+            }
+            ++done;};
+        std::vector<std::thread> pool;for(unsigned t=0;t<6;++t)pool.emplace_back(work,t);
+        for(auto& t:pool)t.join();
+        if(done!=6||h.entries(1).size()!=registry().size()+6*60)broken=true;
+    }
+    CHECK(!broken);
+}
 int main(){
-    registryRules();states();refusals();dependencies();failuresWindow();notices();jsonShape();pageBuilding();screen();rendering();
+    registryRules();states();refusals();dependencies();failuresWindow();notices();jsonShape();pageBuilding();screen();rendering();threads();
     if(failures){std::fprintf(stderr,"%u modstatus failures\n",failures);return 1;}
     std::puts("modstatus passed");return 0;}
