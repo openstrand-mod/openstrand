@@ -61,6 +61,19 @@ class Judge(unittest.TestCase):
     def test_a_second_backpack_fails(self):
         self.assertTrue(any("own backpack" in w for w in rules.judge(answer(own_shown=True))))
 
+    def test_a_fallen_sam_is_not_judged(self):
+        # live 2026-12-21 (sm9): s1's Sam stumbled under his load: his own backpack 0.43 m from him (p10 0.32, p90 1.13) in his game, and
+        # 0.39 m from his body on the other screen, where the body moved in fewer frames. Neither jerk nor pass: one more sample.
+        s = answer()
+        s['away']['own_pack'] = dict(median=.4261, p90=1.1277, p10=.3235)
+        self.assertTrue(any(w.startswith('he fell or stumbled') for w in rules.judge(s)))
+        o = answer(other_tick=True)
+        o['other']['away']['other_pack'] = dict(median=.389, p90=1.1434, p10=.3337)
+        self.assertEqual([w for w in rules.judge_other(o) if 'jerks' in w], [])
+        self.assertTrue(any(w.startswith('the other player fell or stumbled') for w in rules.judge_other(o)))
+        upright = answer()
+        self.assertFalse(rules.fell(upright['away'], 'own_pack') or rules.fell(upright['other']['away'], 'other_pack'))
+
     def test_a_case_left_behind_fails(self):
         self.assertTrue(any(w.startswith('case_0') for w in rules.judge(answer(case_stuck=True))))
 

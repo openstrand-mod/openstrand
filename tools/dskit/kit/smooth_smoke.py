@@ -21,13 +21,16 @@ Stages:
            A picture of each copy is taken while they run (for the record, not judged).
  clean     all copies alive, no crash record (the standard ending).
 A copy that draws fewer than 40 frames a second FAILS as `too slow to tell`: the mod's tick runs about 20 times a second, and at that frame
-rate a body moved only by the tick looks smooth. So does a player who did not run. One more sample is taken then; never when something jerked.
+rate a body moved only by the tick looks smooth. So does a player who did not run, and one who fell under his load says nothing (his backpack
+nearer to him than 0.8 m). One more sample is taken then; never when something jerked.
 """
 from feature_smoke import entry
 entry('smooth', __doc__, __file__)
 import json
 import math
+import os
 import re
+import subprocess
 import sys
 import time
 import traceback
@@ -111,8 +114,13 @@ def place():
 def sample(slot):
     text = log(slot)
     porter = runtime.reader(slot, 'groupstate.py', 'porter')
+    raw = os.environ.get('SMOOTH_RAW')   # a folder: every reading of each sample kept there (for looking into a failure)
+    extra = []
+    if raw:
+        path = os.path.join(raw, f'{sys.argv[1]}-s{slot}-{int(time.time())}.json')
+        extra = ['--raw', subprocess.check_output(['wslpath', '-w', path], text=True).strip()]
     answer = runtime.reader(slot, 'smooth_read.py', porter, rules.body(text) or porter, str(SECONDS), *rules.cases(text),
-                          '--other', other(slot, text), *rules.cases(text, OTHER[slot]))
+                          '--other', other(slot, text), *rules.cases(text, OTHER[slot]), *extra)
     after = log(slot)
     answer['let_go'] = (rules.let_go(answer, rules.cases(text), rules.cases(after))
                         + rules.let_go(answer['other'], rules.cases(text, OTHER[slot]), rules.cases(after, OTHER[slot]), 'other_case'))
@@ -136,7 +144,9 @@ def own_wrong(slot, s):
 
 
 def untold(slot, s):
-    return any('too slow to tell' in w or 'did not run' in w or 'stood in for only' in w for w in own_wrong(slot, s) + rules.judge_other(s))
+    """The sample says nothing: too few frames, nobody ran, the character was not standing in, or a Sam fell under his load."""
+    words = ('too slow to tell', 'did not run', 'stood in for only', 'fell or stumbled')
+    return rules.fell(s['away'], 'own_pack') or any(w for w in own_wrong(slot, s) + rules.judge_other(s) if any(x in w for x in words))
 
 
 try:

@@ -1293,6 +1293,13 @@ held the copies from deploy to shutdown, with the deployed build's hash checked 
 > The other players drawn as plain Sam had the same fault: 16 movements a second at 58 and at 97 frames a second, 17 to 19 m away. With
 > their mover target set in every frame and the body updated in every frame: 93.3 of 93.3. Videos of all of it, before and after, were
 > recorded from the game windows for the owner. Not seen: a carried player (still moved by the tick), the Xbox and Epic copies, two PCs.
+>
+> **2026-12-22, the smooth smoke with the other player as plain Sam (s0 Fragile, s1 Sam, both with cargo).** Both copies load the save at
+> one spot on a walkway, where the camera can face a railing and a run stops: the smoke now takes both to open ground at Lake Knot,
+> 3 m apart. Passed: the plain Sam on the other screen, his backpack and his cases in every frame (backpack 0.99 to 1.23 m from his
+> body). The same run on a build with the bodies moved by the tick alone: 16 movements a second beside 83 frames. One run failed with
+> the backpack mostly 0.39 m from the body: that Sam had stumbled under his load, his own backpack 0.43 m from him in his own game too,
+> so the smoke now takes another sample when a Sam falls (`fell or stumbled`).
 
 > **2026-12-21, live, two copies on one PC, Lake Knot, a truck from the debug menu: players in a vehicle.** Fragile drove in circles at
 > about 11 m/s with plain Sam as her passenger. Before (bodies placed in the tick): in her game Sam was 5 to 7 m behind the truck, in his

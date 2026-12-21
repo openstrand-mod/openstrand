@@ -1,6 +1,7 @@
 """Read-only, Windows Python: how often and how far things move in one running copy, read many thousand times a second.
 
-Usage: smooth_read.py PID PORTER BODY SECONDS [MESH..] [--other BODY [MESH..]]
+Usage: smooth_read.py PID PORTER BODY SECONDS [MESH..] [--other BODY [MESH..]] [--raw PATH]
+(--raw: every reading with its time, as JSON, into PATH too: for looking into a failure)
 (hex addresses; MESH: the cargo cases of the log's `STACK .. meshes` line; --other: the character another player is drawn as here)
 Prints one JSON line: for `sam` (the porter's entity), `own_pack` (his own backpack), `body` (the character standing in for him),
 `pack_copy` (the backpack on it) and each `case_N`: moves a second (how many different places were read), and against Sam: the
@@ -116,6 +117,9 @@ def main(argv):
             child, n = q(child + NEXT_SIBLING), n + 1
         return 0
 
+    raw = None
+    if '--raw' in argv:
+        i = argv.index('--raw'); raw = argv[i + 1]; del argv[i:i + 2]
     cut = argv.index('--other') if '--other' in argv else len(argv)
     porter, body, seconds = int(argv[1], 16), int(argv[2], 16), float(argv[3])
     at, gone = dict(sam=porter + POSITION, body=body + POSITION), 0
@@ -146,11 +150,15 @@ def main(argv):
         m = matrices(entity)
         raw = read(m, MATRIX_BYTES * JOINTS) if m else None
         return (hash(raw),) if raw else None
-    rows, start = [], time.perf_counter()
+    rows, times, start = [], [], time.perf_counter()
     while time.perf_counter() - start < seconds:
+        times.append(time.perf_counter() - start)
         places = {n: xyz(a) for n, a in at.items()}
         for n, e in poses.items(): places[n] = pose(e)
         rows.append((places, bool(own) and bool(q(own + FLAGS) & VISIBLE)))
+    if raw:
+        with open(raw, 'w') as f:
+            json.dump(dict(names=list(at), rows=[[round(t, 6), places, shown] for t, (places, shown) in zip(times, rows)]), f)
     print(json.dumps(dict(summary(rows, list(at), seconds), cases_gone=gone)))
 
 
