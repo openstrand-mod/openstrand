@@ -11,14 +11,14 @@ static bool near(double a,double b){return std::fabs(a-b)<0.01;}
 int main(){
     {Scene s;CHECK(s.undo().empty()&&s.redo().empty()&&!s.canUndo());
      const auto a=s.place(thing(Kind::Checkpoint,0,0)),b=s.place(thing(Kind::Enemy,10,0,"mule"));
-     CHECK(a=="o1"&&b=="o2"&&s.size()==2&&s.selected()==std::vector<std::string>{b});
+     CHECK(a=="c1"&&b=="o2"&&s.size()==2&&s.selected()==std::vector<std::string>{b});
      CHECK(s.move({b},{5,0,2})&&near(s.find(b)->at.x,15)&&near(s.find(b)->at.z,2));
      CHECK(!s.move({b},{0,0,0})&&!s.move({"o9"},{1,0,0})&&s.history().size()==3);        // nothing changed: no step
      CHECK(s.undo()=="Moved 1 thing"&&near(s.find(b)->at.x,10)&&s.canRedo());
      CHECK(s.redo()=="Moved 1 thing"&&near(s.find(b)->at.x,15)&&!s.canRedo());
      // A new edit ends what could be done again; a deleted thing's id is never given out again.
      s.undo();CHECK(s.remove({b})&&!s.canRedo()&&!s.find(b)&&s.selected().empty());
-     const auto c=s.place(thing(Kind::Checkpoint,1,1));CHECK(c=="o3");
+     const auto c=s.place(thing(Kind::Checkpoint,1,1));CHECK(c=="c3");
      CHECK(s.undo()=="Placed checkpoint"&&s.undo()=="Deleted 1 thing"&&s.find(b)&&s.find(b)->asset=="mule");}
     // A drag is one step, however many places it went through; a drag back to where it began is none; cancel puts it back.
     {Scene s;const auto a=s.place(thing(Kind::Area,0,0));
@@ -41,14 +41,19 @@ int main(){
      CHECK(s.pick({0,100,0},{1,100,0})==a);s.remove({a});CHECK(s.pick({0,100,0},{1,100,0})==b);s.move({b},{0,0,10});CHECK(s.pick({0,100,0},{1,100,0}).empty()&&s.pick({0,100,0},{0,100,0}).empty());
      CHECK(s.next("")==b&&s.next(b)==back&&s.next(back)==b&&s.next(b,-1)==back&&Scene().next("").empty());
      CHECK(s.selectWithin({-20,0,0},5)==1&&s.selected()[0]==back);}
+    // An area with corners moves and turns whole; a start placed again moves; a loaded list has no steps and frees no number.
+    {Scene s;Object o=thing(Kind::Area,10,10);o.corners={{-5,-5},{5,-5},{0,5}};const auto a=s.place(o);s.move({a},{3,0,0});CHECK(s.find(a)->corners==o.corners);
+     s.turn({a},90);CHECK(near(s.find(a)->corners[0][0],5)&&near(s.find(a)->corners[0][1],-5)&&near(s.find(a)->at.x,13));
+     const auto st=s.place(thing(Kind::Start,0,0));CHECK(st=="start"&&s.place(thing(Kind::Start,7,7))=="start"&&s.size()==2&&near(s.find(st)->at.x,7));
+     Scene t;t.load(s.objects());CHECK(t.objects()==s.objects()&&!t.canUndo()&&t.selected().empty()&&t.place(thing(Kind::Checkpoint,1,1))=="c2");}
     // Another game takes an edit: the same scene, no step of its own undo, and no id used twice.
-    {Scene s,t;s.place(thing(Kind::Checkpoint,1,1));s.place(thing(Kind::Checkpoint,2,2));s.move({"o1"},{4,0,0});for(auto& e:s.history())t.apply(e);
-     CHECK(t.objects()==s.objects()&&!t.canUndo()&&t.place(thing(Kind::Checkpoint,3,3))=="o3");}
+    {Scene s,t;s.place(thing(Kind::Checkpoint,1,1));s.place(thing(Kind::Checkpoint,2,2));s.move({"c1"},{4,0,0});for(auto& e:s.history())t.apply(e);
+     CHECK(t.objects()==s.objects()&&!t.canUndo()&&t.place(thing(Kind::Checkpoint,3,3))=="c3");}
     // Random edits, all taken back and all done again: the same lists, in the same order.
     std::mt19937 r(7);
     for(int round=0;round<200;++round){Scene s;std::vector<std::vector<Object>> states{s.objects()};
         for(int i=0;i<40;++i){const size_t steps=s.history().size();std::vector<std::string> some;for(auto& o:s.objects())if(r()%3==0)some.push_back(o.id);
-            switch(r()%7){case 0:case 1:s.place(thing(Kind(r()%5),double(r()%100),double(r()%100)));break;case 2:s.move(some,{double(r()%9),0,1});break;case 3:s.remove(some);break;
+            switch(r()%7){case 0:case 1:s.place(thing(Kind(2+r()%3),double(r()%100),double(r()%100)));break;case 2:s.move(some,{double(r()%9),0,1});break;case 3:s.remove(some);break;
                 case 4:s.copy(some,{1,0,1});break;case 5:s.turn(some,float(r()%360));break;case 6:s.group(some);break;}
             if(s.history().size()>steps)states.push_back(s.objects());
             else CHECK(s.objects()==states.back());}

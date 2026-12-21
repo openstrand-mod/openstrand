@@ -5,7 +5,7 @@ namespace mod::scene {
 const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy"};return n[size_t(k)];}
 bool Object::operator==(const Object& o) const {
     return id==o.id&&kind==o.kind&&asset==o.asset&&name==o.name&&at.x==o.at.x&&at.y==o.at.y&&at.z==o.at.z&&yaw==o.yaw&&radius==o.radius
-        &&count==o.count&&group==o.group&&options==o.options;}
+        &&count==o.count&&group==o.group&&options==o.options&&behaviour==o.behaviour&&corners==o.corners&&band==o.band&&low==o.low&&high==o.high;}
 float turned(float yaw,float degrees){float v=std::fmod(yaw+degrees,360.f);if(v<0)v+=360.f;return v>=360.f?0.f:v;}
 namespace {
 std::string things(size_t n){return n==1?"1 thing":std::to_string(n)+" things";}
@@ -68,9 +68,18 @@ std::string Scene::redo(){
     ++revision_;auto what=e.what;undo_.push_back(std::move(e));return what;
 }
 void Scene::apply(const Edit& e){for(auto& c:e.changes)put(c,true);++revision_;}
+void Scene::load(std::vector<Object> l){
+    objects_=std::move(l);selected_.clear();undo_.clear();redo_.clear();open_.reset();lastId_=lastGroup_=0;reindex();++revision_;
+    for(auto& o:objects_){lastId_=std::max(lastId_,numberOf(o.id));if(!o.group.empty())lastGroup_=std::max(lastGroup_,numberOf(o.group));}
+}
+namespace {
+std::string idFor(Kind k,uint64_t n){return k==Kind::Start?"start":k==Kind::Finish?"finish":(k==Kind::Checkpoint?"c":k==Kind::Area?"a":"o")+std::to_string(n);}
+}
 std::string Scene::place(Object o){
+    if((o.kind==Kind::Start||o.kind==Kind::Finish)&&find(kindName(o.kind))){   // a job has one of each: it goes there
+        const std::string id=kindName(o.kind);moveTo(id,o.at);selected_={id};return id;}
 #ifndef MUTANT_SCENE_ID_REUSED
-    o.id="o"+std::to_string(++lastId_);
+    o.id=idFor(o.kind,++lastId_);
 #else
     o.id="o"+std::to_string(objects_.size()+1);
 #endif
@@ -102,13 +111,14 @@ bool Scene::turn(const std::vector<std::string>& ids,float degrees){
 #ifndef MUTANT_SCENE_TURN_IN_PLACE
         if(k.size()>1){const double x=o.at.x-cx,z=o.at.z-cz;o.at.x=decltype(o.at.x)(cx+x*c-z*s);o.at.z=decltype(o.at.z)(cz+x*s+z*c);}
 #endif
+        for(auto& k2:o.corners){const double x=k2[0],z=k2[1];k2={x*c-z*s,x*s+z*c};}
         o.yaw=turned(o.yaw,degrees);});
 }
 std::vector<std::string> Scene::copy(const std::vector<std::string>& ids,Point by){
     std::vector<std::string> made;Edit e;std::map<std::string,std::string> groups;
     for(auto& id:known(ids)){Object o=*find(id);
         if(o.kind==Kind::Start||o.kind==Kind::Finish)continue;   // a job has one of each
-        o.id="o"+std::to_string(++lastId_);o.at.x+=by.x;o.at.y+=by.y;o.at.z+=by.z;
+        o.id=idFor(o.kind,++lastId_);o.at.x+=by.x;o.at.y+=by.y;o.at.z+=by.z;
 #ifndef MUTANT_SCENE_COPY_SAME_GROUP
         if(!o.group.empty()){auto& g=groups[o.group];if(g.empty())g="g"+std::to_string(++lastGroup_);o.group=g;}
 #endif

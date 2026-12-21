@@ -1,0 +1,96 @@
+#include "scenejob.h"
+#include <algorithm>
+#include <cmath>
+#include <set>
+namespace mod::scenejob {
+using scene::Kind;
+namespace {
+unsigned whole(float v,unsigned lo,unsigned hi){const float r=std::round(v);return r<float(lo)?lo:r>float(hi)?hi:unsigned(r);}
+template<class L> bool has(const L& l,const std::string& id){for(auto& x:l)if(x.id==id)return true;return false;}
+bool beginning(const jobs::Trigger& t){   // everything there from the start: after 0 s, once, only placing
+    if(t.when.kind!=jobs::WhenKind::After||t.when.seconds||t.when.sinceStage||!t.once||t.who!=jobs::Who::First)return false;
+    for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Spawn)return false;
+    return true;}
+}
+std::vector<scene::Object> objects(const jobs::Job& j){
+    std::vector<scene::Object> v;
+    auto add=[&](Kind k,const std::string& id,const jobs::Point& at,unsigned radius,const std::string& name)->scene::Object&{
+        scene::Object o;o.kind=k;o.id=id;o.at=at;o.radius=float(radius);o.name=name;v.push_back(o);return v.back();};
+    if(!j.start.anywhere)add(Kind::Start,"start",j.start.at,j.start.radius,"");
+    if(j.finish)add(Kind::Finish,"finish",j.finish->at,j.finish->radius,"");
+    for(auto& c:j.checkpoints)add(Kind::Checkpoint,c.id,c.at,c.radius,c.name);
+    for(auto& a:j.areas){
+        if(a.circle){add(Kind::Area,a.id,a.at,a.radius,"");continue;}
+        double x=0,z=0;for(auto& k:a.corners){x+=k[0];z+=k[1];}
+        x/=double(a.corners.size());z/=double(a.corners.size());
+        auto& o=add(Kind::Area,a.id,{x,a.band?(a.low+a.high)/2:j.start.at.y,z},0,"");
+        for(auto& k:a.corners)o.corners.push_back({k[0]-x,k[1]-z});
+        if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
+    for(auto& e:j.objects){auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
+        o.asset=e.spawn.spawn;o.count=e.spawn.count;o.group=e.group;o.behaviour=spawnkinds::behaviourName(e.spawn.behaviour);
+        for(auto& p:e.spawn.options.set){if(p.first=="yaw")o.yaw=float(std::atof(p.second.c_str()));else o.options[p.first]=p.second;}}
+    return v;
+}
+void prune(jobs::Job& j,std::vector<std::string>* removed){
+    using O=jobs::ObjectiveKind;using W=jobs::WhenKind;using A=jobs::ActionKind;
+    auto say=[&](const std::string& s){if(removed)removed->push_back(s);};
+    for(bool again=true;again;){again=false;
+        // Triggers first: what sets them off, then what they do.
+        for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];bool gone=false;
+            if(t.when.kind==W::Enter||t.when.kind==W::Leave)gone=!has(j.areas,t.when.ref);
+            if(t.when.kind==W::Checkpoint)gone=!has(j.checkpoints,t.when.ref);
+            if(t.when.kind==W::StageStart||t.when.kind==W::StageEnd)gone=!has(j.stages,t.when.ref);
+            if(t.when.kind==W::Cleared){gone=true;for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)if(a.kind==A::Spawn)gone=false;}
+            const size_t before=t.actions.size();
+            t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){
+                return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage));}),t.actions.end());
+            again|=t.actions.size()!=before;
+#ifndef MUTANT_SCENEJOB_DANGLING
+            if(gone||t.actions.empty()){if(!beginning(t))say("trigger "+t.id);j.triggers.erase(j.triggers.begin()+long(i));again=true;continue;}
+#else
+            (void)gone;
+#endif
+            ++i;}
+        for(auto& s:j.stages){const size_t before=s.objectives.size();
+            for(auto& o:s.objectives)if(o.kind==O::Reach)o.checkpoints.erase(std::remove_if(o.checkpoints.begin(),o.checkpoints.end(),[&](const std::string& c){return !has(j.checkpoints,c);}),o.checkpoints.end());
+            s.objectives.erase(std::remove_if(s.objectives.begin(),s.objectives.end(),[&](const jobs::Objective& o){
+                switch(o.kind){case O::Reach:return o.checkpoints.empty();case O::Follow:return !j.line;case O::Deliver:return o.to=="finish"?!j.finish:!has(j.checkpoints,o.to);
+                    case O::Survive:return !o.area.empty()&&!has(j.areas,o.area);case O::Hold:return !has(j.areas,o.area);
+                    case O::Defeat:{for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions)if(a.kind==A::Spawn||a.kind==A::BossTrap||a.kind==A::Arena)return false;return true;}
+                    default:return false;}}),s.objectives.end());
+            if(s.objectives.size()!=before){again=true;say("part of stage "+s.id);}}
+        // The last stage stays, empty: the editor says there is nothing to do yet.
+        for(size_t i=0;i<j.stages.size()&&j.stages.size()>1;)if(j.stages[i].objectives.empty()){say("stage "+j.stages[i].id);j.stages.erase(j.stages.begin()+long(i));again=true;}else ++i;}
+}
+jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std::vector<std::string>* removed){
+    jobs::Job j=given;const auto old=j.objects;j.checkpoints.clear();j.areas.clear();j.objects.clear();j.finish.reset();
+    std::set<std::string> placed;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)placed.insert(a.object);
+    std::set<std::string> before;for(auto& o:old)before.insert(o.id);
+    std::vector<std::string> fresh;
+    for(auto& o:l)switch(o.kind){
+        case Kind::Start:j.start.at=o.at;if(o.radius>0)j.start.radius=whole(o.radius,jobs::ZoneMin,jobs::ZoneMax);j.start.anywhere=false;break;
+        case Kind::Finish:j.finish=jobs::Zone{o.at,whole(o.radius,jobs::ZoneMin,jobs::ZoneMax)};break;
+        case Kind::Checkpoint:j.checkpoints.push_back({o.id,o.at,whole(o.radius,jobs::ZoneMin,jobs::ZoneMax),o.name});break;
+        case Kind::Area:{jobs::Area a;a.id=o.id;a.at=o.at;a.circle=o.corners.empty();if(a.circle)a.radius=whole(o.radius,2,jobs::CircleMax);
+            for(auto& k:o.corners)a.corners.push_back({o.at.x+k[0],o.at.z+k[1]});
+            if(o.band){a.band=true;a.low=o.at.y+o.low;a.high=o.at.y+o.high;}
+            j.areas.push_back(a);break;}
+        case Kind::Enemy:{const auto* k=spawnkinds::find(o.asset);if(!k)break;
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;auto& a=e.spawn;a.kind=jobs::ActionKind::Spawn;a.spawn=k->name;a.at=o.at;
+            a.count=std::max(1u,std::min(o.count,std::min(spawnkinds::CountMax,k->limit)));a.spread=whole(o.radius,0,unsigned(spawnkinds::SpreadMax));
+            if(!spawnkinds::behaviourNamed(o.behaviour,a.behaviour)||!spawnkinds::allows(*k,a.behaviour)){
+                for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})if(spawnkinds::allows(*k,b)){a.behaviour=b;break;}}
+            for(auto& p:o.options)trapopts::put(a.options,p.first,p.second);
+            // A facing only for the kinds that have one.
+            if(o.yaw!=0){auto with=a.options;if(trapopts::put(with,"yaw",std::to_string(int(std::lround(o.yaw))%360)).empty()&&trapopts::check(with,a.spawn,a.behaviour).empty()&&trapopts::unbuilt(with,a.spawn,a.behaviour).empty())a.options=with;}
+            if(!before.count(o.id)&&!placed.count(o.id))fresh.push_back(o.id);
+            j.objects.push_back(e);break;}}
+    if(!fresh.empty()){
+        jobs::Trigger* t=nullptr;for(auto& x:j.triggers)if(beginning(x)){t=&x;break;}
+        if(!t){jobs::Trigger n;std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
+            for(unsigned k=1;n.id.empty();++k)if(!ids.count("t"+std::to_string(k)))n.id="t"+std::to_string(k);
+            n.when.kind=jobs::WhenKind::After;j.triggers.push_back(n);t=&j.triggers.back();}
+        for(auto& id:fresh)for(auto& e:j.objects)if(e.id==id){auto a=e.spawn;a.object=id;a.where=jobs::Where::Self;t->actions.push_back(a);}}
+    prune(j,removed);jobs::expand(j);return j;
+}
+}

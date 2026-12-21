@@ -19,6 +19,7 @@
 #include "assets.h"
 #include "jobs.h"
 #include "route.h"
+#include "scene.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -27,7 +28,7 @@
 #include <string>
 #include <vector>
 namespace mod::jobeditor {
-constexpr size_t UndoMax=32;            // edits that can be undone
+constexpr size_t UndoMax=200;           // edits that can be undone
 constexpr uint64_t AutosaveMs=2000;     // the draft is kept on the disk this long after a change, at the latest
 inline constexpr const char* Autosave="autosave";                    // jobs/autosave.dsjob.json: the draft as last edited
 inline constexpr const char* AutosavePrevious="autosave-previous";   // the draft edited before it
@@ -130,6 +131,14 @@ public:
     // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
     Result apply(const std::string& verbAndArgs,const Here&,uint64_t now=0);
     bool load(const std::string& text,std::string* why);   // a document, a DSJ1- string or a DSR1- route: the new draft
+    // ---- The draft as things in the world (scene.h): what the free camera points at, chooses, places and moves ----------
+    // Lines: `put WHAT X Y Z [COUNT]` (WHAT: start, checkpoint, area or a spawn registry kind; X Y Z as every place here: x and z on the
+    // ground, y up), `pick X Y Z X Y Z` (from the camera through a point: chooses what it hits, or nothing),
+    // `pickadd ...` (adds it or takes it out), `sel ID|next|prev|none`, `moveto X Y Z` (what is chosen, its first thing there),
+    // `turn DEGREES`, `dup X Y Z`, `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
+    // of one drag (one step of undo).
+    const std::vector<std::string>& selected() const {return selected_;}
+    std::vector<scene::Object> things() const;
     // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
     // new version. Ignored when another draft is open now (opened, new or forked since the publish was asked).
     void published(const std::string& id,unsigned version,uint64_t draft);
@@ -192,6 +201,7 @@ private:
     Result triggerEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
     Result actionEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
     Result storyEdit(const std::vector<std::string>& w);
+    std::optional<Result> sceneEdit(const std::vector<std::string>& w);   // nullopt: not one of its verbs
     std::string ownStages() const;                      // "" when the draft's stages are its own, else why not
     std::optional<size_t> stageAt(int64_t n) const;     // N the Nth stage (1-based)
     std::optional<size_t> triggerAt(int64_t n) const;   // 0 the last trigger, N the Nth (1-based)
@@ -210,6 +220,7 @@ private:
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
+    std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step
     uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written
 };
 }

@@ -479,6 +479,34 @@ int main(){
      while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Story)x.key(Key::Down,at(0,0),1);
      assert(x.rows().size()==2&&x.rowLine(size_t(jobeditor::Page::Story),0)=="edit story boss-octopus"&&x.rows()[1].text);
      x.key(Key::Enter,at(0,0),1);x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("entry: < 1 >")!=std::string::npos&&x.body(at(0,0)).find("Boss Battle: the first catcher")!=std::string::npos);}
+    // ---- The draft as things in the world (the free camera's edits) -------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);auto ok=[&](const std::string& l){return x.apply(l,at(0,0)).ok;};
+     assert(!ok("moveto 1 2 3")&&!ok("put dragon 1 2 3")&&!ok("put mule 1 2")&&!ok("put mule 1 2 x")&&!ok("put finish 1 2 3"));
+     assert(ok("put checkpoint 50 10 0")&&ok("put checkpoint 100 10 0")&&x.valid()&&x.draft().checkpoints.size()==2&&x.draft().stages[0].objectives[0].checkpoints.size()==2);
+     // Enemies placed with no trigger are there from the start: one trigger for all of them.
+     assert(ok("put mule 60 10 5 3")&&ok("put soldier 70 10 5")&&x.valid()&&x.draft().objects.size()==2&&x.draft().objects[0].spawn.count==3);
+     assert(x.draft().triggers.size()==1&&x.draft().triggers[0].when.kind==jobs::WhenKind::After&&x.draft().triggers[0].actions.size()==2);
+     const auto mule=x.draft().objects[0].id,soldier=x.draft().objects[1].id;assert(x.selected()==std::vector<std::string>{soldier});
+     // Pointed at from above, moved, and taken back in one step though the drag went through many places.
+     assert(ok("pick 60 110 5 60 100 5")&&x.selected()==std::vector<std::string>{mule});
+     assert(ok("drag begin"));for(int i=1;i<=20;++i)assert(ok("moveto "+std::to_string(60+i)+" 10 5"));assert(ok("drag end")&&x.draft().objects[0].spawn.at.x==80&&x.draft().triggers[0].actions[0].at.x==80);
+     assert(ok("undo")&&x.draft().objects[0].spawn.at.x==60&&x.draft().triggers[0].actions[0].at.x==60);
+     assert(ok("pickadd 70 110 5 70 100 5")&&x.selected().size()==2&&ok("group")&&ok("sel none")&&ok("sel "+mule)&&x.selected().size()==2);
+     assert(ok("dup 160 10 5")&&x.draft().objects.size()==4&&x.draft().objects[3].spawn.at.x==170&&x.draft().objects[2].group!=x.draft().objects[0].group&&x.draft().triggers[0].actions.size()==4&&x.valid());
+     assert(ok("del")&&x.draft().objects.size()==2&&x.valid()&&x.selected().empty());
+     assert(ok("sel next")&&x.selected().front()=="start"&&!ok("del")&&ok("moveto 5 10 5")&&x.draft().start.at.x==5&&x.draft().start.radius==10);
+     // Deleting an area takes the trigger it set off with it, and says so; undo brings both back.
+     assert(ok("put area 90 10 0")&&ok("size 40")&&x.draft().areas[0].radius==40);const auto area=x.draft().areas[0].id;
+     assert(ok("message 0 0 0 Careful")&&x.draft().triggers.size()==2&&x.valid());assert(ok("sel "+area));
+     {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("trigger t2")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==1&&x.draft().areas.empty());}
+     assert(ok("undo")&&x.draft().triggers.size()==2&&x.draft().areas.size()==1&&x.valid());
+     // The only checkpoint gone: nothing to do yet, said, not a broken job.
+     while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}
+    // An area with corners keeps its shape and its height band through a move.
+    {jobeditor::Editor x;std::string why;assert(x.load(R"({"format":1,"name":"Poly","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"areas":[{"id":"a1","polygon":[[0,0],[20,0],[20,20],[0,20]],"y":[-5,25]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})",&why));
+     const auto was=x.document();assert(x.apply("sel a1",at(0,0)).ok&&x.apply("moveto 110 10 10",at(0,0)).ok);const auto& a=x.draft().areas[0];
+     assert(a.corners[0][0]==100&&a.corners[2][1]==20&&a.low==-5&&a.high==25);assert(x.apply("undo",at(0,0)).ok&&x.document()==was);}
     // ---- The draft kept on the disk --------------------------------------------------------------------------------------------
     {jobeditor::Editor x;assert(!x.autosave(1)&&!x.apply("open last",at(0,0)).ok);
      x.apply("new",at(0,0),1);assert(!x.autosave(5000));                                   // nothing made yet

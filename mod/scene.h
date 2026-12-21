@@ -12,6 +12,7 @@
 //
 // Pure: no game, no files, no clock. Axes: the presence axes of route.h (x and z on the ground, y up, metres).
 #include "route.h"
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -26,7 +27,7 @@ using Point=route::Point;
 enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy };   // later: Structure, Vehicle, Cargo, Sign
 const char* kindName(Kind);
 struct Object {
-    std::string id;                               // "o1", "o2", ...: never used again in this scene, also not after a delete
+    std::string id;                               // "c1", "a2", "o3", ... ("start", "finish"): a number is never used again in this scene
     Kind kind=Kind::Checkpoint;
     std::string asset;                            // the catalogue's name ("mule", "titan"); "" for the kinds that need none
     std::string name;                             // the player's own name for it, "" none
@@ -35,6 +36,9 @@ struct Object {
     float radius=0;                               // a zone's or area's size; an enemy group's spread
     unsigned count=1;
     std::string group;                            // objects moved together ("g1"), "" none
+    std::string behaviour;                        // an enemy group's: hold, roam, toward
+    std::vector<std::array<double,2>> corners;    // an area with corners: x and z from `at`, so that it moves and turns whole
+    bool band=false;double low=0,high=0;          // ... and its height band, from `at`
     std::map<std::string,std::string> options;    // only those not at their default
     bool operator==(const Object&) const;
     bool operator!=(const Object& o) const {return !(*this==o);}
@@ -49,6 +53,8 @@ public:
     const std::vector<Object>& objects() const {return objects_;}
     const Object* find(const std::string& id) const;
     size_t size() const {return objects_.size();}
+    // Another list of objects: nothing to undo, nothing chosen.
+    void load(std::vector<Object>);
     uint64_t revision() const {return revision_;}         // a new number after every change (autosave, redraw)
     // ---- Edits. Each is one step of undo; "" or false when there was nothing to do (then no step is made). ------------
     std::string place(Object);                            // its id (the object's own is ignored); the new object is selected
@@ -72,6 +78,7 @@ public:
     void apply(const Edit&);
     // ---- Selection ---------------------------------------------------------------------------------------------------
     const std::vector<std::string>& selected() const {return selected_;}
+    void select(const std::vector<std::string>& ids){selected_=known(ids);}
     void select(const std::string& id,bool add=false);    // with its whole group; add: a selected one is taken out again
     void selectNone(){selected_.clear();}
     size_t selectWithin(Point,double metres);             // everything within so many metres on the ground

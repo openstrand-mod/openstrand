@@ -1,4 +1,5 @@
 #include "jobeditor.h"
+#include "scenejob.h"
 #include <algorithm>
 #include <set>
 #include <cmath>
@@ -316,7 +317,7 @@ std::string Editor::dryRunDocument() const {
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
-    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
+    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();selected_.clear();dragging_=false;++draftSerial_;
 }
 void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists){
@@ -752,6 +753,77 @@ Result Editor::storyEdit(const std::vector<std::string>& w){
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return done("story job: "+e->name+"; add rules and triggers on top",Effect::Show);
 }
+std::vector<scene::Object> Editor::things() const {
+    auto v=scenejob::objects(draft_);
+    // A draft that Strandbox manages ends where its line ends: that finish is not a thing of its own.
+    if(managed_)v.erase(std::remove_if(v.begin(),v.end(),[](const scene::Object& o){return o.kind==scene::Kind::Finish;}),v.end());
+    return v;
+}
+std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
+    static const std::set<std::string> verbs{"put","pick","pickadd","sel","moveto","turn","dup","del","size","count","group","ungroup","drag"};
+    const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
+    if(draft_.story)return refuse("a story job has its own places");
+    std::vector<double> n;   // the numbers after the verb (and after WHAT)
+    for(size_t i=v=="put"?2:1;i<w.size();++i){char* e=nullptr;const double d=std::strtod(w[i].c_str(),&e);if(e==w[i].c_str()||*e||!std::isfinite(d)||std::fabs(d)>200000){n.clear();break;}n.push_back(d);}
+    auto at=[&](size_t i){return jobs::Point{n[i],n[i+1],n[i+2]};};
+    scene::Scene s;s.load(things());s.select(selected_);const auto chosen=s.selected();
+    auto said=[&](size_t k){return k==1?std::string("1 thing"):std::to_string(k)+" things";};
+    // ---- Choosing: no change of the draft ----
+    if(v=="pick"||v=="pickadd"){
+        if(n.size()!=6)return refuse(v+" X Y Z X Y Z");
+        const auto id=s.pick(at(0),at(3));s.select(id,v=="pickadd");selected_=s.selected();
+        return done(selected_.empty()?"nothing chosen":id.empty()?said(selected_.size())+" chosen":"chosen: "+id);}
+    if(v=="sel"){
+        if(w.size()!=2)return refuse("sel ID, next, prev or none");
+        const std::string id=w[1]=="next"||w[1]=="prev"?s.next(chosen.empty()?std::string():chosen.front(),w[1]=="next"?1:-1):w[1]=="none"?std::string():w[1];
+        if(w[1]!="none"&&!s.find(id))return refuse(s.size()?"there is no "+id:"nothing is placed yet");
+        s.select(id);selected_=s.selected();return done(selected_.empty()?"nothing chosen":"chosen: "+id);}
+    if(v=="drag"){
+        if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("drag begin or end");
+        dragging_=w[1]=="begin";dragged_=false;return done(dragging_?"moving":"moved");}
+    // ---- Changes ----
+    std::string what;bool changedAny=false;
+    if(v=="put"){
+        if(w.size()<5||(n.size()!=3&&n.size()!=4))return refuse("put WHAT X Y Z [COUNT]");
+        scene::Object o;o.at=at(0);const std::string& k=w[1];
+        if(k=="start"){o.kind=scene::Kind::Start;}
+        else if(k=="checkpoint"){o.kind=scene::Kind::Checkpoint;o.radius=10;o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
+        else if(k=="area"){o.kind=scene::Kind::Area;o.radius=30;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
+        else if(k=="finish")return refuse("the last checkpoint is the finish (or the end of the line)");
+        else{const auto* kind=spawnkinds::find(k);if(!kind)return refuse("there is no "+k+" to place");
+            if(!spawnkinds::ready(*kind))return refuse(k+": not available: "+spawnkinds::refusal(*kind));
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Enemy;o.asset=k;o.radius=float(kind->spread);o.count=1;}
+        if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
+        const auto id=s.place(o);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
+    else{
+        if(chosen.empty())return refuse("choose something first");
+        if(v=="moveto"){if(n.size()!=3)return refuse("moveto X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
+            changedAny=s.move(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});what="moved "+said(chosen.size());}
+        else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));what="turned "+said(chosen.size());}
+        else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
+            const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());}
+        else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
+            if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
+        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty())o.radius=float(n[0]);});what="size "+w[1]+" m";}
+        else if(v=="count"){if(n.size()!=1||n[0]<1||n[0]!=std::floor(n[0])||n[0]>8192)return refuse("count: 1 or more");
+            changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);});what="count "+w[1];}
+        else if(v=="group"){changedAny=s.group(chosen);if(!changedAny)return refuse("choose two or more things to group");what="grouped "+said(chosen.size());}
+        else if(v=="ungroup"){changedAny=s.ungroup(chosen);what="ungrouped";}}
+    if(!changedAny)return done("nothing to change");
+    // One drag is one step of undo, however many places it goes through.
+#ifndef MUTANT_STRANDBOX_DRAG_STEPS
+    if(!dragging_||!dragged_)remember();
+#else
+    remember();
+#endif
+    dragged_=dragging_;
+    std::vector<std::string> removed;const auto finish=draft_.finish;
+    draft_=scenejob::compose(draft_,s.objects(),&removed);if(managed_)draft_.finish=finish;
+    changed();selected_=s.selected();
+    if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
+    return done(what);
+}
 Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     (void)now;
     auto w=words(text);
@@ -792,6 +864,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         return result(done("undone"));}
     // During a dry run the draft stays as it is: what changes it waits; saving, copying and publishing it do not.
     if(dry_&&v!="back"&&v!="save"&&v!="copy"&&v!="publish"&&v!="goto")return result(refuse("a dry run is under way: stop it first (Dry run)"));
+    if(auto r=sceneEdit(w))return result(*r);
     // ---- Job ----
     if(v=="name"||v=="text"){
         const std::string t=rest(w,1);const bool name=v=="name";
@@ -1031,7 +1104,7 @@ bool Editor::load(const std::string& text,std::string* why){
     if(!j){if(why)*why=w;return false;}
     if(recording_){recording_=false;raw_.clear();}
     placing_=false;corners_.clear();
-    draft_=*j;undo_.clear();dry_=false;++draftSerial_;
+    draft_=*j;undo_.clear();selected_.clear();dragging_=false;dry_=false;++draftSerial_;
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
