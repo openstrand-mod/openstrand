@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "../common/fileio.h"
 #include "runtime_arena.h"
 #include "environment.h"
 #include "lostcargo.h"
@@ -246,7 +247,8 @@ namespace mod_runtime {
             if(p.visit&&!fightVisiting()){note(("JOB not posted: "+p.file+" "+p.text+" (this game shows no convoy member's fight)\n").c_str());continue;}
 #endif
             auto line=mod::commands::line(p.text,mod::runStamp());
-            note((commandInbox.post(p.file,line,now)?"JOB posted "+p.file+" "+p.text+"\n":"JOB not posted (the inbox is full or the line bad): "+p.file+" "+p.text+"\n").c_str());}}
+            if(commandInbox.post(p.file,line,now))note(("JOB posted "+p.file+" "+p.text+"\n").c_str());
+            else{note(("JOB not posted (the inbox is full or the line bad): "+p.file+" "+p.text+"\n").c_str());jobGlue->postRefused(p,"the game was busy");}}}
     void Runtime::tickJobs(uint64_t now){
         if(!jobGlue)return;
         auto& g=*jobGlue;
@@ -290,7 +292,7 @@ namespace mod_runtime {
 #else
         if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
 #endif
-        for(auto& n:spawnNews)g.spawnResult(n.first,n.second);spawnNews.clear();
+        for(auto& n:spawnNews)g.spawnResult(n.verb,n.refused,n.key);spawnNews.clear();
         // The titan and whale trap driver's news for the fights it was asked for.
         for(auto& n:arena->arenaNews){using K=mod::bosstrap::News::Kind;   // a load refused for a wanted fight carries its serial (tickArenaTrap)
             if(n.kind==K::Fighting)g.arenaFight(n.serial,true,"");
@@ -442,16 +444,32 @@ namespace mod_runtime {
         for(auto& e:std::filesystem::directory_iterator(modFolder/"jobs",ec)){const auto n=e.path().filename().string();const std::string tail=".dsjob.json";
             if(n.size()>tail.size()&&n.compare(n.size()-tail.size(),tail.size(),tail)==0)v.push_back(n.substr(0,n.size()-tail.size()));}
         std::sort(v.begin(),v.end());return v;}
+    // The old file or the new one, whatever happens in between (common/fileio.h).
     bool Runtime::jobsWrite(const std::string& name,const std::string& text){
         if(modFolder.empty())return false;
-        auto dir=modFolder/"jobs";std::error_code ec;std::filesystem::create_directories(dir,ec);auto file=dir/name;
-#ifdef _WIN32
-        HANDLE h=CreateFileW(file.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(h==INVALID_HANDLE_VALUE)return false;
-        DWORD n=0;bool ok=WriteFile(h,text.data(),DWORD(text.size()),&n,nullptr)&&n==text.size();CloseHandle(h);return ok;
-#else
-        int fd=::open(file.c_str(),O_CREAT|O_TRUNC|O_WRONLY,0600);if(fd<0)return false;
-        bool ok=::write(fd,text.data(),text.size())==ssize_t(text.size());::close(fd);return ok;
-#endif
+        auto dir=modFolder/"jobs";std::error_code ec;std::filesystem::create_directories(dir,ec);std::string why;
+        if(common::replaceFile(dir/name,text,why))return true;
+        note(("JOBS file "+name+" not written: "+why+"\n").c_str());return false;
+    }
+    std::string Runtime::strandboxFile(const std::string& base,uint64_t draft){
+        const auto dir=modFolder/"jobs";
+        editorFile=mod::jobeditor::saveName(base,editorFileOf==draft?editorFile:std::string(),[&](const std::string& f){
+            std::error_code ec;return std::filesystem::exists(dir/(f+".dsjob.json"),ec);});
+        editorFileOf=draft;return editorFile;
+    }
+    // On a thread of its own: the write waits for the disk (and for a virus scanner), which would hold up a frame.
+    void Runtime::strandboxAutosave(uint64_t now){
+        if(editorKept.valid()){
+            if(editorKept.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+            if(const auto why=editorKept.get();!why.empty()){note(("STRANDBOX draft not kept: "+why+"\n").c_str());editor->note("your draft could not be kept on the disk: save it (Share)");}}
+        if(modFolder.empty())return;
+        auto kept=editor->autosave(now);if(!kept)return;
+        const std::string tail=".dsjob.json";const auto dir=modFolder/"jobs",file=dir/(mod::jobeditor::Autosave+tail),before=dir/(mod::jobeditor::AutosavePrevious+tail);
+        editorKept=std::async(std::launch::async,[dir,file,before,k=std::move(*kept)]()->std::string{
+            try{std::error_code ec;std::filesystem::create_directories(dir,ec);std::string why;
+                if(k.first&&std::filesystem::exists(file,ec)){std::filesystem::rename(file,before,ec);if(ec)return "the draft before it could not be moved: "+ec.message();}
+                return common::replaceFile(file,k.text+"\n",why)?std::string():why.empty()?"unknown error":why;}
+            catch(const std::exception& e){return e.what();}});
     }
     bool Runtime::clipboardSet(const std::string& text){
 #ifdef _WIN32
@@ -478,17 +496,18 @@ namespace mod_runtime {
         if(debugPanel&&debugPanel->isOpen())debugPanel->close();}
     void Runtime::strandboxEdit(const std::string& line,uint64_t now){
         if(!editor){note("STRANDBOX refused: strandbox is off\n");return;}
+        if(line.rfind("open last",0)==0)editor->drafts(strandboxDrafts());   // the draft kept on the disk opens again in a new game
         auto r=editor->apply(line,editorHere(),now);
         note(("STRANDBOX "+routeJson(line.substr(0,60))+": "+routeJson(r.line)+"\n").c_str());
         if(!r.ok)return;
         using E=mod::jobeditor::Effect;
         switch(r.effect){
         case E::Show:strandboxShow();break;
-        case E::Save:editor->note(jobsWrite(r.file+".dsjob.json",r.text+"\n")?"written: jobs/"+r.file+".dsjob.json":"not written: the jobs folder is unavailable");editor->drafts(strandboxDrafts());break;
+        case E::Save:{const auto file=strandboxFile(r.file,r.draft);editor->note(jobsWrite(file+".dsjob.json",r.text+"\n")?"written: jobs/"+file+".dsjob.json":"not written: the jobs folder is unavailable");editor->drafts(strandboxDrafts());break;}
         case E::Copy:{const bool clip=clipboardSet(r.text);const bool file=jobsWrite(r.file,r.text+"\n");
             note(("STRANDBOX copied "+r.text+"\n").c_str());editor->note(std::string(clip?"on the clipboard":"not on the clipboard")+(file?", and in jobs/"+r.file:""));break;}
         case E::Publish:{
-            jobsWrite(r.file+".dsjob.json",r.text+"\n");editor->drafts(strandboxDrafts());
+            jobsWrite(strandboxFile(r.file,r.draft)+".dsjob.json",r.text+"\n");editor->drafts(strandboxDrafts());
             if(!jobWorker){strandboxSay("not published: publishing needs the job token (job_token) and online_server");break;}
             if(jobPolicy&&jobPolicy->jobs=="nobody"){strandboxSay("not published: this server takes no jobs (its policy)");break;}
             auto j=mod::jobs::parse(r.text);if(!j){strandboxSay("not published: the draft could not be read back");break;}
@@ -512,7 +531,8 @@ namespace mod_runtime {
             auto file=modFolder/"jobs"/(r.file+".dsjob.json");std::error_code ec;std::string why;
             if(modFolder.empty()||!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax)strandboxSay("not opened: no file jobs/"+r.file+".dsjob.json");
             else if(!editor->load(readConfig(file),&why))strandboxSay("not opened: "+why);
-            else{strandboxSay("opened jobs/"+r.file+".dsjob.json");strandboxShow();}
+            else{if(r.file.rfind("draft-",0)==0){editorFile=r.file;editorFileOf=editor->draftSerial();}
+                strandboxSay(r.file==mod::jobeditor::Autosave?"opened "+editor->draft().name+", as you left it":"opened jobs/"+r.file+".dsjob.json");strandboxShow();}
             break;}
         case E::OpenServer:
             if(!jobWorker){strandboxSay("not opened: a server job needs the job token (job_token) and online_server");break;}
@@ -556,9 +576,12 @@ namespace mod_runtime {
         const bool keyOn=config.strandboxKey!=0&&mod::debugmenu::enabled(config);   // the mutant: the key only beside the debug menu
 #endif
         if(keyOn&&editorEdge.pressed(modKey(config.strandboxKey),now)){
-            if(!strandboxToggle())strandboxEdit(editor->draft().name.empty()?"new":"open last",now);}
+            if(!strandboxToggle()){
+                std::error_code ec;const bool kept=std::filesystem::exists(modFolder/"jobs"/(std::string(mod::jobeditor::Autosave)+".dsjob.json"),ec);
+                strandboxEdit(editor->draft().name.empty()&&!kept?"new":"open last",now);}}
         if(editor->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event or another caption: hidden
         if(editor->recording())editor->sample(here,now);
+        strandboxAutosave(now);
         // The dry run: back to the editor a few seconds after it ends.
         // The dry run at its start: its countdown here (alone and offline), as `puppet.job go` would ask.
         if(editorDry&&now>=editorGoAt+1000)if(const auto* r=jobGlue->runner();r&&r->state()==mod::jobs::State::Ready){

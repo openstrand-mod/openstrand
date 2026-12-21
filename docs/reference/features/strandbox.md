@@ -35,7 +35,11 @@ through the command path and a test driver writes the same ones.
 
 ## Saving, sharing and the dry run
 
-- **Files:** save writes `jobs\draft-NAME.dsjob.json` beside the config (so `puppet.job load draft-NAME` runs it);
+- **Kept by itself:** within 2 s of a change the draft is written to `jobs\autosave.dsjob.json` (on a thread of its own;
+  only while it has no problem, so the last good one stays); the draft worked on before it is `autosave-previous`.
+  In a new game `strandbox_key` (or `edit open last`) opens it again.
+- **Files:** save writes `jobs\draft-NAME.dsjob.json` beside the config (so `puppet.job load draft-NAME` runs it), or
+  `draft-NAME-2` and so on when another draft has that file; a file is replaced in one step (`common/fileio.h`);
   copy puts the `DSJ1-` string on the clipboard, in `jobs\draft-NAME.dsj1.txt` and in the log (`STRANDBOX copied`).
 - **Dry run:** the draft alone (team 1) in the runner, traps included, started with a 5 s countdown once the porter is
   at its start; the editor comes back 3 s after it ends with the result. The draft can be saved, copied and published

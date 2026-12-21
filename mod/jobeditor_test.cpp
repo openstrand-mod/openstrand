@@ -6,6 +6,7 @@
 #include "jobeditor.h"
 #include "jobaction.h"
 #include "commands.h"
+#include <set>
 #include <cassert>
 #include <cstdio>
 #include <string>
@@ -476,6 +477,26 @@ int main(){
      while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Story)x.key(Key::Down,at(0,0),1);
      assert(x.rows().size()==2&&x.rowLine(size_t(jobeditor::Page::Story),0)=="edit story boss-octopus"&&x.rows()[1].text);
      x.key(Key::Enter,at(0,0),1);x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("entry: < 1 >")!=std::string::npos&&x.body(at(0,0)).find("Boss Battle: the first catcher")!=std::string::npos);}
+    // ---- The draft kept on the disk --------------------------------------------------------------------------------------------
+    {jobeditor::Editor x;assert(!x.autosave(1)&&!x.apply("open last",at(0,0)).ok);
+     x.apply("new",at(0,0),1);assert(!x.autosave(5000));                                   // nothing made yet
+     x.apply("cp 10",at(40,0));auto k=x.autosave(5000);assert(k&&k->first&&k->text==x.document()&&!x.autosave(9000));
+     x.apply("cp 10",at(80,0));assert(!x.autosave(5000+jobeditor::AutosaveMs-1));k=x.autosave(5000+jobeditor::AutosaveMs);assert(k&&!k->first&&k->text==x.document());
+     x.apply("undo",at(0,0));k=x.autosave(20000);assert(k&&k->text==x.document());          // an undo is a change
+     // A draft with a problem is not written over the last good one; once mended it is.
+     x.apply("area 10",at(40,0));x.apply("message 0 0 0 Hi",at(0,0));assert(x.valid()&&x.autosave(30000));
+     x.apply("areadel 1",at(0,0));assert(!x.valid()&&!x.autosave(40000));x.apply("undo",at(0,0));assert(x.valid()&&x.autosave(50000));
+     // Closed right after an edit: still kept. It opens in a new game as it was.
+     x.apply("cp 10",at(120,0));x.apply("close",at(0,0));k=x.autosave(60000);assert(k);
+     jobeditor::Editor y;y.drafts({jobeditor::Autosave,"draft-a"});auto r=y.apply("open last",at(0,0));assert(r.ok&&r.effect==jobeditor::Effect::OpenFile&&r.file==jobeditor::Autosave);
+     std::string why;assert(y.load(k->text,&why)&&y.document()==k->text&&!y.autosave(70000));
+     // Another draft's first one says so: the file of the one before is moved aside, not written over.
+     x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));k=x.autosave(80000);assert(k&&k->first);}
+    // Saving never goes over another draft's file; a draft keeps its own.
+    {std::set<std::string> files{"draft-run","draft-run-2","draft-run-x"};auto there=[&](const std::string& f){return files.count(f)!=0;};using jobeditor::saveName;
+     assert(saveName("draft-new","",there)=="draft-new"&&saveName("draft-run","",there)=="draft-run-3");
+     assert(saveName("draft-run","draft-run",there)=="draft-run"&&saveName("draft-run","draft-run-2",there)=="draft-run-2");
+     assert(saveName("draft-run","draft-other",there)=="draft-run-3"&&saveName("draft-run","draft-run-x",there)=="draft-run-3");}   // renamed since
     // ---- The telop's new pages ---------------------------------------------------------------------------------------------------
     {jobeditor::Editor x;x.apply("new",at(0,0),1);
      std::vector<std::string> names;for(unsigned i=0;i<jobeditor::PageCount;++i)names.push_back(jobeditor::pageName(jobeditor::Page(i)));

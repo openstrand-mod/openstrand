@@ -195,7 +195,8 @@ struct Runtime final {
     uint64_t titanBefore(const mod::spawners::Command& c);
     void spawnRefused(const std::string& why);
     void runSpawnerLine(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil,bool queue);
-    std::vector<std::pair<std::string,std::string>> spawnNews;   // what the spawner commands did (verb, refusal or ""), for tickJobs
+    struct SpawnNews {std::string verb,refused;uint32_t key=0;};
+    std::vector<SpawnNews> spawnNews;   // what the spawner commands did (verb, refusal or "", a spawn line's tag), for tickJobs
     // ---- Titan and whale traps (bosstrap.h, docs/reference/features/jobs.md "Titan and whale traps") -----------------
     // The driver runs on the game thread (tickArenaTrap): each step through the lab commands' own guarded code (the
     // arena load's and the spawners' gates, pins and checks; no command lines). The job glue's want is taken in tickJobs
@@ -1490,6 +1491,9 @@ struct Runtime final {
     std::vector<std::string> strandboxDrafts();
     // A file of the mod folder's jobs\, written over.
     bool jobsWrite(const std::string& name,const std::string& text);
+    std::string editorFile;uint64_t editorFileOf=0;   // the file the open draft was opened from or saved in, and the draft it is (draftSerial)
+    std::string strandboxFile(const std::string& base,uint64_t draft);   // where to save a draft: never over another draft's file
+    void strandboxAutosave(uint64_t now);std::future<std::string> editorKept;   // the autosave being written: "" or why it was not
     bool clipboardSet(const std::string& text);
     std::string clipboardGet();
     void strandboxSay(const std::string& line);

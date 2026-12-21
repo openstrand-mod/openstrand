@@ -42,7 +42,7 @@ constexpr double PreloadSlackMetres=100;
 struct ArenaWant { bool on=false,fight=false;std::string boss;jobs::Point at{};uint32_t serial=0;unsigned trigger=0; };
 struct SignalOut { ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
 struct SignalIn { uint64_t source=0;std::string name;ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
-struct Post { std::string file,text;bool visit=false; };  // "VERB ARGS": the poster adds the stamp (commands::line);
+struct Post { std::string file,text;bool visit=false;uint32_t key=0; };  // "VERB ARGS": the poster adds the stamp (commands::line);
                                                            // visit: only while this game shows a fight as a visitor
 struct Mark { jobs::Point at;uint64_t until=0;std::string what; };
 struct Hit { uint64_t source=0;uint32_t serial=0;std::string name;bool battery=false; };   // hostile mode: a shove that passed the gate, for the caller to apply
@@ -126,7 +126,10 @@ public:
     void signal(const SignalIn&,uint64_t now);
     // What a spawner command this job posted did (mod.cpp from the handler: verb "catcherat" or "mulereinforce", the
     // refusal or "" when it ran). A refusal is the trap's message in the info log; the run goes on.
-    void spawnResult(const std::string& verb,const std::string& refused);
+    // key: the trap's (a spawn line's tag), which names the trap exactly; 0: the first one waiting with that verb.
+    void spawnResult(const std::string& verb,const std::string& refused,uint32_t key=0);
+    // A trap's line the caller could not post: the trap did not start.
+    void postRefused(const Post&,const std::string& why);
     size_t trapsOpen() const {return traps_.size();}
     // The spawn traps this game made and has not cleaned up: trigger index and registry tag (spawnreg ownerOfTag), so the
     // caller reads each trap's state into Sample::spawns (the `cleared` trigger, a spawn trap's `defeat`).
@@ -202,10 +205,12 @@ public:
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}
-    void post(const jobaction::Line&,const std::string& what,bool visit=false);
+    void post(const jobaction::Line&,const std::string& what,bool visit=false,uint32_t key=0);
+    std::map<unsigned,std::string> notMade_;   // triggers whose spawn group did not start here, and why: looked at once in the next tick
+    void notMade(unsigned trigger,const std::string& why){notMade_[trigger]=why;}
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
     // stage: the one it fired in (trapStage); key: a MULE trap's; visit: a convoy member's boss trap shown here
-    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0;bool run=false;
+    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0;bool run=false,remote=false;
                   bool all=false,authority=false;std::string owner;bool clearedElsewhere=false;uint64_t clearedAt=0; };   // clearedElsewhere: beaten in a member's game, its copies here given FallMs to fall by their conditions   // all: games=all (one trap in every game: trapsteer); owner: its owner option   // arena: a titan or whale trap (its serial); run: until.after=run (kept to the run's end)
     // A sync=authority trap beaten elsewhere: what has not fallen here FallMs later (its authority's copies left the world
     // without a word on them) is given back, before a silent authority's members would be taken over and woken (3 s).

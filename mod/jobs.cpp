@@ -1242,6 +1242,17 @@ void Runner::trapRefused(unsigned t,const std::string& why,Out& out,const std::s
     if(it->arena)unbeaten_.insert(t);
     watched_.erase(it);out.notes.push_back({"The trap did not start"+(why.empty()?std::string():": "+why)+". "+job_.name+" goes on.",true});
 }
+void Runner::spawnRefused(unsigned t,const std::string& why,Out& out){
+    if(state_!=State::Running||t>=job_.triggers.size()||beaten_.count(t)||!job_.triggers[t].once)return;   // not once: it may come next time
+    if(mode_==Mode::Coop)for(auto id:convoy_.active())if(id!=self_)return;
+#ifndef MUTANT_JOB_SPAWN_REFUSED_WAITS
+    for(size_t s=stage_;s<job_.stages.size();++s){if(job_.stages[s].any)continue;
+        for(auto& o:job_.stages[s].objectives)if(o.kind==ObjectiveKind::Defeat&&o.trigger==job_.triggers[t].id){
+            failedRule_=0xffff;end(State::Failed,"a trap it needs did not start"+(why.empty()?std::string():" ("+why+")"),lastMs_,out);return;}}
+#else
+    (void)why;(void)out;
+#endif
+}
 void Runner::arenaRefused(unsigned t,Out& out){
     if(state_!=State::Suspended||arena_.trigger!=t)return;
     arena_={};state_=State::Running;out.notes.push_back({"The trap did not start: "+job_.name+" goes on.",true});

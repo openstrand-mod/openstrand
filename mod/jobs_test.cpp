@@ -4,6 +4,7 @@
 // then the action kinds to command lines and their gates; story jobs (the catalogue, a boss replay, a standard order) and
 // the job board. Every protection has a mutant (Makefile JOBS_MUTANTS).
 #include "jobs.h"
+#include "commands.h"
 #include "jobaction.h"
 #include "jobrunner.h"
 #include "jobclient.h"
@@ -462,7 +463,15 @@ static void spawnTraps(){
     // The gates: the tier of the kind, a refused kind with its reason, the arenas' switch for a boss kind.
     Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
     {Gate g;Dispatch d;d.action=a;Facts e=f;e.limit=Tier::Enemies;CHECK(g.check(d,e,1000).find("tier")!=std::string::npos);CHECK(g.check(d,f,1000).empty());
-     CHECK(g.check(d,f,2000).find("every 5 s")!=std::string::npos);}
+     CHECK(g.check(d,f,2000).find("every 5 s")!=std::string::npos);
+     // Another group of the kind (another place, or another trigger) is not the same trap: both sides of an ambush come.
+     Dispatch other=d;other.action.at.x+=40;CHECK(g.check(other,f,2000).empty());
+     Dispatch later=d;later.trigger=d.trigger+1;CHECK(g.check(later,f,2000).empty());}
+    // The longest line a job can post (a drawn route of the registry's most points, far coordinates) fits the inbox.
+    {Action r=a;r.spawn="soldier";r.behaviour=mod::spawnkinds::Behaviour::Roam;mod::trapopts::put(r.options,"move.mode","route");mod::trapopts::put(r.options,"move.route","r1");
+     std::vector<Path> ps(1);ps[0].id="r1";for(int i=0;i<512;++i)ps[0].decoded.push_back({-12345.25f+float(i),-1234.25f,-23456.75f});
+     const auto l=mod::jobaction::line(r,0,0xffffff,&ps);CHECK(l);mod::commands::Inbox in;
+     const auto text=mod::commands::line(l->text,"4294967295-0123456789abcdef");CHECK(in.post(l->file,text,0));CHECK(in.take(l->file)==text);}
     {Gate g;Dispatch d;d.action=a;Facts e=f;e.arenaBosses=false;CHECK(g.check(d,e,1000).find("job_arena_bosses")!=std::string::npos);}
     {Gate g;Dispatch d;d.action=a;d.action.spawn="soldier";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;Facts e=f;e.limit=Tier::Enemies;e.arenaBosses=false;CHECK(g.check(d,e,1000).empty());}
     {mod::spawnkinds::testRefusal()={"ghost","test: refused"};   // a refused kind (tests only: every row runs in this build)
@@ -472,6 +481,19 @@ static void spawnTraps(){
     auto sample=[](uint64_t ms,double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
     auto texts=[](std::vector<mod::jobrunner::Post> v){std::vector<std::string> o;for(auto& p:v)o.push_back(p.text);return o;};
     auto find=[](const std::vector<std::string>& v,const std::string& x){for(auto& s:v)if(s.rfind(x,0)==0)return s;return std::string();};
+    // A trap that does not start: a lone run whose stage needs it beaten fails with the reason; not while another of its
+    // groups stands. A refusal names its trap: the second line refused first leaves the first one's trap.
+    {const std::string one="{\"spawn\":{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}}",two=one+",{\"spawn\":{\"kind\":\"soldier\",\"count\":2,\"at\":[1390,200,216]}}";
+     const std::string needs=replaceOnce(replaceOnce(replaceOnce(spawnJob(),one,two),"\"format\":2","\"format\":3"),"{\"id\":\"s1\",\"objectives\":[","{\"id\":\"s1\",\"objectives\":[{\"defeat\":\"t1\"},");
+     for(const std::string mode:{"race","coop"})for(int refusedGroups=0;refusedGroups<=2;++refusedGroups){
+         mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(needs,mode,f,&why));uint64_t ms=1000;std::vector<mod::jobrunner::Post> spawns;
+         for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:g.takePosts())if(p.text.rfind("spawn soldier",0)==0)spawns.push_back(p);}
+         CHECK(spawns.size()==2);if(spawns.size()!=2)continue;
+         CHECK(spawns[0].key&&spawns[1].key&&spawns[0].key!=spawns[1].key&&g.trapsOpen()==2);
+         if(refusedGroups){g.postRefused(spawns[1],"busy");const auto t=g.spawnTraps();CHECK(t.size()==1&&t[0].second==spawns[0].key);}
+         g.spawnResult("spawn",refusedGroups==2?"no ground under the point":"",spawns[0].key);g.takeLines();
+         bool reason=false;for(double x=150.6;x<=152;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& l:g.takeLines())reason|=l.find("a trap it needs did not start (no ground under the point)")!=std::string::npos;}
+         CHECK(g.runner()->state()==(refusedGroups==2?State::Failed:State::Running)&&reason==(refusedGroups==2));}}
     {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
      for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
      const std::string l=find(posts,"spawn soldier 4 1330 216 200 roam spread 6 tag ");CHECK(!l.empty()&&g.trapsOpen()==1);

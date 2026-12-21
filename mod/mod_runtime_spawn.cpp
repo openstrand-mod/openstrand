@@ -482,7 +482,7 @@ namespace mod_runtime {
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));}
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
-        auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
+        auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused,0});};   // for a job's trap (tickJobs)
 #ifdef COOP_RELEASE
         if(mod::spawners::labOnly(c.verb)){log("SPAWN refused: a lab command, not in the player build\n");spawnRefused("a lab command, not in the player build");return;}
 #endif

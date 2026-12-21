@@ -297,6 +297,9 @@ public:
     void abandon(const std::string& why,Out&);
     void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
     void trapRefused(unsigned trigger,const std::string& why,Out&,const std::string& boss="");   // a boss trap's catcher did not come (boss: which arena trap of the trigger): the run goes on
+    // A spawn trap this run set off made nothing here. Alone (or in a race) a run whose stages need it beaten cannot be
+    // finished: it fails with why, instead of waiting for ever. In a convoy another member's game may have made it.
+    void spawnRefused(unsigned trigger,const std::string& why,Out&);
     // A story job's start and end, from the glue: the start refused (the run fails with why), an order under way, its end.
     void storyRefused(const std::string& why,Out&);
     void storyStarted(Out&);

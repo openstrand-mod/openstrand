@@ -167,6 +167,39 @@ def key(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
+def kept(library,world_):
+    """A draft that was never saved is there again in the next game; a second draft of the same name gets its own file."""
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);srv,port,relay,call=server(root)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-Hal')
+            extra={'virtual_pad':True,'jobs':True,'strandbox':True}
+            h=Game(folder,library,'Hal',(0,0,5),4,0,relay,extra);games.append(h)
+            oracle(run(games,4,lambda:sb(h)['on']),'Strandbox not on')
+            edit(games,h,'new');edit(games,h,'name Night run');edit(games,h,'cp 10');edit(games,h,'area 20')
+            file=h.root/'jobs/autosave.dsjob.json'
+            oracle(run(games,6,lambda:file.exists() and json.loads(file.read_text())['name']=='Night run' and len(json.loads(file.read_text())['areas'])==1),('the draft is not kept',h.log()[-600:]))
+            edit(games,h,'save');text=file.read_text()
+            oracle((h.root/'jobs/draft-night-run.dsjob.json').exists(),'not saved')
+            edit(games,h,'save');oracle(not (h.root/'jobs/draft-night-run-2.dsjob.json').exists(),'its own file twice')
+            edit(games,h,'new');edit(games,h,'name Night run');edit(games,h,'cp 12');edit(games,h,'save')
+            oracle((h.root/'jobs/draft-night-run-2.dsjob.json').exists() and len(json.loads((h.root/'jobs/draft-night-run.dsjob.json').read_text())['areas'])==1,'a second draft went over the first')
+            oracle(run(games,6,lambda:(h.root/'jobs/autosave-previous.dsjob.json').exists()),'the draft before it is gone')
+            oracle((h.root/'jobs/autosave-previous.dsjob.json').read_text()==text,'the draft before it is another one')
+            h.close();games.remove(h)
+            i=Game(folder,library,'Ida',(0,0,5),5,0,relay,extra);games.append(i)
+            (i.root/'jobs').mkdir(exist_ok=True);(i.root/'jobs/autosave.dsjob.json').write_text(text)
+            oracle(run(games,4,lambda:sb(i)['on'] and not sb(i)['active']),'Strandbox not idle in the new game')
+            press(games,i)
+            oracle(run(games,3,lambda:sb(i)['active'] and sb(i)['checkpoints']==1 and sb(i)['valid']),('F6 did not open the last draft',sb(i),i.log()[-600:]))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
 def gate(library,world_):
     global world;world=world_
     with tempfile.TemporaryDirectory() as folder:
@@ -231,7 +264,7 @@ def shapes(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(editor=editor,key=key,gate=gate,shapes=shapes)
+PROPERTIES=dict(editor=editor,key=key,gate=gate,shapes=shapes,kept=kept)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())

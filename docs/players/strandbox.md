@@ -267,6 +267,10 @@ the server. A dry run is refused while another job's run is under way.
 
 ## Save, copy and publish
 
+Your draft is kept for you: a few seconds after each change it is on your disk, so a crash or closing the game does not
+lose it. Press **F6** in the next game to carry on. A change that leaves a problem (a line starting with "!") is kept once
+the problem is fixed. **Save draft** gives a draft a file of its own; two drafts with the same name never replace each other.
+
 Strandbox checks the draft after every change, as the server will. While the draft has a problem (for example
 `! trigger t1: area a1 does not exist`, or `nothing to do yet` for a job with no checkpoint and no line), save, copy,
 publish and the dry run are refused.

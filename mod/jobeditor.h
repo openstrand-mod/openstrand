@@ -28,6 +28,12 @@
 #include <vector>
 namespace mod::jobeditor {
 constexpr size_t UndoMax=32;            // edits that can be undone
+constexpr uint64_t AutosaveMs=2000;     // the draft is kept on the disk this long after a change, at the latest
+inline constexpr const char* Autosave="autosave";                    // jobs/autosave.dsjob.json: the draft as last edited
+inline constexpr const char* AutosavePrevious="autosave-previous";   // the draft edited before it
+// The file a draft is saved in: `base` ("draft-NAME"), unless another draft has it. `own`: the file this draft was opened
+// from or saved in ("" none), kept while it is still named so. `exists`: is there a file of this name.
+std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists);
 constexpr double UndoLineMetres=50;     // "rec undo": the last 50 m of the line
 constexpr size_t MarksMax=16;           // places drawn on the HUD while editing, the nearest first
 constexpr size_t RowsShown=8,LogShown=3,LogKept=24,ErrorsShown=2;
@@ -127,6 +133,11 @@ public:
     // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
     // new version. Ignored when another draft is open now (opened, new or forked since the publish was asked).
     void published(const std::string& id,unsigned version,uint64_t draft);
+    // The draft to write to jobs/autosave now, or nullopt: nothing changed since the last one, too soon, or it has a
+    // problem (only a document that opens again is kept, so the last good one stays). `first`: this draft's first one, so
+    // the caller moves the file of the draft before it to AutosavePrevious.
+    struct Kept {std::string text;bool first=false;};
+    std::optional<Kept> autosave(uint64_t now);
     uint64_t draftSerial() const {return draftSerial_;}     // a new number for every new, opened or forked draft
     void dryRunOver(const std::string& line);           // the dry run ended: shown again with its result
     bool dryRun() const {return dry_;}
@@ -199,5 +210,6 @@ private:
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
+    uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written
 };
 }

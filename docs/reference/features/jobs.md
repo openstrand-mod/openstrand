@@ -364,7 +364,11 @@ Gates, checked before posting (the refusal is logged and shown, and the run goes
 - the action's tier is within the server's `job_actions` (and `job_saves` for save-writing ones);
 - the handler is on in this game (`puppet_probe` for the cargo commands; otherwise "off here", as in the menu);
 - the porter is in the world, not in a game event other than the job's own arena, not down;
-- at most one action of a kind every 5 s per game; `arena` once per trigger and runner.
+- at most one action of a kind every 5 s per game; a `spawn` counts by its group (its trigger and place), so one trigger
+  may make several groups of one kind; `arena` once per trigger and runner.
+- a spawn that did not start (refused, or its line not taken) is said with its reason. When nothing of its trigger was
+  made and a stage ahead needs that trap beaten, the run fails with the reason (alone or in a race; in a convoy another
+  member's game may have made it).
 
 **Boss traps** (owner, 2026-11-23) use open-world spawning: `boss_trap` names a boss and a place and goes to the
 spawner's command when the research track adds it; until then a job may carry one, the editor and the parser accept

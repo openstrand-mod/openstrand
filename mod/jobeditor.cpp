@@ -318,7 +318,28 @@ void Editor::fresh(const Here& h){
     managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
 }
 void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
+std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists){
+    auto numbered=[&](const std::string& f){if(f==base)return true;
+        if(f.size()<=base.size()+1||f.compare(0,base.size()+1,base+"-")!=0)return false;
+        return f.find_first_not_of("0123456789",base.size()+1)==std::string::npos;};
+#ifndef MUTANT_STRANDBOX_SAVE_OVER
+    if(!own.empty()&&numbered(own))return own;
+    if(!exists(base))return base;
+    for(unsigned n=2;;++n){const auto f=base+"-"+std::to_string(n);if(!exists(f))return f;}
+#else
+    (void)numbered;(void)own;(void)exists;return base;
+#endif
+}
+std::optional<Editor::Kept> Editor::autosave(uint64_t now){
+    if(draft_.name.empty()||!edits_||revision_==keptRevision_||!valid()||(keptAt_&&now<keptAt_+AutosaveMs))return std::nullopt;
+    Kept k{document(),keptSerial_!=draftSerial_};
+#ifdef MUTANT_STRANDBOX_AUTOSAVE_OVER
+    k.first=false;
+#endif
+    keptRevision_=revision_;keptSerial_=draftSerial_;keptAt_=now;return k;
+}
 void Editor::changed(){
+    ++revision_;
 #ifndef MUTANT_STRANDBOX_STAGES_REBUILT
     if(managed_){
 #else
@@ -749,7 +770,10 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(v=="open"){
         if(w.size()<2)return result(refuse("open what: a draft's name, server ID, paste or a DSJ1 string"));
         if(w[1]=="paste")return result(done("reading the clipboard",Effect::OpenPaste));
-        if(w[1]=="last"){if(draft_.name.empty())return result(refuse("no draft yet: start a new job"));active_=true;shown_=true;return result(done("back to "+draft_.name,Effect::Show));}
+        if(w[1]=="last"){if(draft_.name.empty()){   // none in this game yet: the one kept on the disk, when there is one
+                if(std::find(drafts_.begin(),drafts_.end(),Autosave)==drafts_.end())return result(refuse("no draft yet: start a new job"));
+                Result r=done("opening your last draft",Effect::OpenFile);r.file=Autosave;return result(r);}
+            active_=true;shown_=true;return result(done("back to "+draft_.name,Effect::Show));}
         if(w[1]=="server"){if(w.size()!=3)return result(refuse("open server ID"));Result r=done("asking the server for "+w[2],Effect::OpenServer);r.text=w[2];return result(r);}
         if(w[1].rfind("DSJ1-",0)==0||w[1].rfind("dsj1-",0)==0||w[1].rfind("DSR1-",0)==0){std::string why;
             if(!load(rest(w,1),&why))return result(refuse(why));return result(done("opened "+draft_.name,Effect::Show));}
@@ -760,7 +784,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(!active_)return result(refuse("no draft open: start a new job (edit new)"));
     if(v=="show"){shown_=true;return result(done("shown",Effect::Show));}
     if(v=="hide"){hide();return result(done("hidden (F7 shows it again)",Effect::Hide));}
-    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;return result(done("Strandbox closed; the draft stays until the game ends",Effect::Close));}
+    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;return result(done("Strandbox closed; your draft is kept",Effect::Close));}
     if(v=="undo"){
         if(undo_.empty())return result(refuse("nothing to undo"));
         draft_=undo_.back();undo_.pop_back();
