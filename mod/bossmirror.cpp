@@ -41,6 +41,16 @@ GuestOut Engine::step(const Frame& f,double now,bool shared,bool cutscene,bool c
     in.frozen=frozen_;in.shared=shared;in.realized=v.realized;in.dead=v.dead;in.cutscene=cutscene;in.connected=connected;
     in.frameAgeMs=f.have?f.ageMs:-1;
     if(f.have&&v.realized)in.ownerDistM=dist3(v.pos,f.m.pos);
+    // The owner's Higgs has a phase of his own (0..2); his copy in this game follows it (the game changes the phase by its
+    // script, never from a written life): set the copy's phase to the owner's, as the game's phase setter does.
+    if(kind_==Kind::Higgs&&frozen_&&f.have&&f.bossPhaseKnown&&ops_.setPhase){
+        const int want=phaseToSet(kind_,f.bossPhase,v.phase);
+        if(want>=0&&ops_.setPhase(want)){
+            ++counters_.phases;
+            if(ops_.view)v=ops_.view();
+            log_(std::string("BOSSMIRROR higgs copy phase -> ")+std::to_string(want)+" (the owner's)\n");
+        }
+    }
     in.occupied=v.occupied;
     in.retryWait=now<retryUntil_;
     in.refreezeOk=gate_.ok(now);
@@ -231,6 +241,15 @@ Ops nativeOps(discovery::Sampler& s,Kind kind,uint64_t actor,uint64_t entity){
         uint32_t chk=0;const uint64_t at=actor+(cliff?DSCliffGameActor::Life:DSHiggsGameActor::Life);
         if(!s.read(at,&chk,4)||!std::isfinite(life))return false;
         *reinterpret_cast<volatile float*>(at)=life;return true;};
+    if(!cliff)o.setPhase=[&s,actor](int ph){
+        // The game's phase setter 0x2fe3320 for phases 0..2: the same stores (it touches no other component there).
+        if(ph<0||ph>2)return false;
+        float full=0;if(!s.read(actor+DSHiggsGameActor::PhaseFull+4ull*unsigned(ph),&full,4)||!std::isfinite(full)||!(full>0.f))return false;
+        *reinterpret_cast<volatile uint8_t*>(actor+DSHiggsGameActor::Phase)=uint8_t(ph);
+        *reinterpret_cast<volatile uint8_t*>(actor+DSHiggsGameActor::PhaseRelease)=0;
+        if(ph==0){uint32_t at15c=0;if(s.read(actor+DSHiggsGameActor::PhaseDifficulty,&at15c,4))*reinterpret_cast<volatile uint32_t*>(actor+DSHiggsGameActor::PhaseDifficultyOut)=at15c;}
+        *reinterpret_cast<volatile float*>(actor+DSHiggsGameActor::Life)=full;
+        return true;};
     // The message's constructor and release take it in rcx on the pinned build and in rdx on the Xbox build (bossmirror.h).
     const bool inRdx=msgInRdx(codepins::buildName(s));
     auto callMsg=[inRdx](uint64_t fn,void* msg){

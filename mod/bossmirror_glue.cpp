@@ -220,12 +220,26 @@ std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array
     if(!ready_||!settings_.hits)return nullptr;
     return [this](const storyboss::Part& p,const storyboss::Hit& h,const std::array<double,3>& at){
         if(!p.humanEntity)return false;
-        damageapply::Request r;r.attack=h.attack;r.amount=h.amount;r.part=h.part;r.noOwner=false;
+        // Higgs's phase-2 scripted finish is not damage: the native applier would floor his life at 1 for a normal entry, so
+        // the detour marks the entry kind 6 (only the applier hook can do that) and his game sets the life to 0 and ends him.
+        const bool finish=h.kind==game::BossApplier::HiggsKindSpecial;
+        if(finish){
+            if(!hook::installed()){
+                if(!finishNoHookTold_){finishNoHookTold_=true;log_("BOSSMIRROR a relayed finish was refused: the applier hook is not installed\n");}
+                return false;
+            }
+            // The player's Tarry entry carries no attack (+0x5c is 0): the hit path needs the profile's pinned attack to
+            // reach the same Higgs damage component, and the detour marks that entry kind 6 whatever its damage.
+            hook::finishNext(p.humanEntity,profile(Kind::Higgs).testAttack);
+        }
+        damageapply::Request r;r.attack=finish?profile(Kind::Higgs).testAttack:h.attack;r.amount=h.amount;r.part=h.part;r.noOwner=false;
         // core axes (x, y up, z) to the game's (x, y flat, z up)
         r.point[0]=at[0];r.point[1]=at[2];r.point[2]=at[1];
         auto res=damageapply::apply(ops_,p.humanEntity,0,damageapply::creditId(s_),r,serial_);
+        if(!res.delivered&&finish)hook::cancelFinish();   // nothing was queued: never leave the mark for another entry
         if(!res.delivered&&!applyTold_){applyTold_=true;log_(std::string("BOSSMIRROR a relayed hit was not delivered: ")+damageapply::text(res.step)+"\n");}
-        if(res.delivered)log_("BOSSMIRROR relayed hit applied: attack "+std::to_string(h.attack)+" amount "+std::to_string(h.amount)+"\n");
+        if(res.delivered)log_("BOSSMIRROR relayed hit applied: attack "+std::to_string(h.attack)+" amount "+std::to_string(h.amount)+
+            (finish?" as the phase-2 finish (kind 6)":"")+"\n");
         return res.delivered;};
 }
 std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
@@ -238,6 +252,13 @@ std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
 std::function<bool(const storyboss::Part&)> Glue::finishPart(){
     if(!ready_||!settings_.finish)return nullptr;
     return [this](const storyboss::Part& p){return finishNow(p);};
+}
+bool Glue::strikeFinish(uint64_t entity,uint16_t attack,float amount){
+    if(!hook::installed())return false;
+    hook::finishNext(entity,attack);
+    const bool ok=hit(entity,attack,amount);
+    if(!ok)hook::cancelFinish();
+    return ok;
 }
 bool Glue::finishNow(const storyboss::Part& p){
     // The titan has its own damage component (no catcher base component): not through here.
@@ -343,13 +364,23 @@ void Glue::finishTick(uint64_t now){
             }
             if(copyDefeatLower(v.life,v.maxLife))try{auto o=nativeOps(s_,defeat_.kind,defeat_.actor,defeat_.entity);if(o.writeLife)o.writeLife(CopyDefeatLife);}catch(const std::exception&){}
             const float before=v.life;
+            // Higgs's phase 2 (a multi-phase fight): a normal hit floors his life at 1; his own scripted finish (kind 6) sets
+            // it to 0 and runs the game's death, as the owner's game's ending hit did.
+            const uint8_t fin=copyDefeatKind(defeat_.kind,v.phase);
+            bool finishMarked=false;
+            if(fin==game::BossApplier::HiggsKindSpecial){
+                if(hook::installed()){hook::finishNext(defeat_.entity,profile(defeat_.kind).testAttack);finishMarked=true;}
+                else if(!finishNoHookTold_){finishNoHookTold_=true;log_("BOSSMIRROR the copy's finish was not marked: the applier hook is not installed\n");}
+            }
             const bool landed=hit(defeat_.entity,profile(defeat_.kind).testAttack,HitAmountMax);
+            if(!landed&&finishMarked)hook::cancelFinish();
             const auto a=hook::lastApplier();
             // what the copy was and what its applier did (each try: the game decides; the record says why it did not die)
             char t[256];uint32_t sections=0;
             if(defeat_.kind==Kind::Cliff)s_.read(defeat_.actor+game::DSCliffGameActor::Sections,&sections,4);
-            std::snprintf(t,sizeof t,"BOSSMIRROR copy defeat try %u: life %.1f of %.1f, state %u, flags 0x%x, phase %d, sections %u; hit %s; applier calls %llu raw %.1f out %.1f\n",
+            std::snprintf(t,sizeof t,"BOSSMIRROR copy defeat try %u: life %.1f of %.1f, state %u, flags 0x%x, phase %d, sections %u; hit %s%s; applier calls %llu raw %.1f out %.1f\n",
                 defeat_.tries+1,double(before),double(v.maxLife),unsigned(v.state),unsigned(v.flags),v.phase,unsigned(sections),landed?"delivered":"not delivered",
+                finishMarked?" as the phase-2 finish (kind 6)":"",
                 (unsigned long long)a.calls,double(a.raw),double(a.out));
             log_(t);
             ++defeat_.tries;defeat_.nextAt=now+DefeatWaitMs;
@@ -515,6 +546,7 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
     if(defeat_.on)sb.holdDefeatQuiet(now);   // this game's boss still stands while it is given the defeat: not a new fight here
     catcherTick(l,sb,now,ownerDefeated);
     if(ownerDefeated&&settings_.mirror&&ready_&&engine_){
+        // (Also when this game's own cutscene hid the copy: holdUnreadCopy kept it.)
         engine_->leave("the owner's boss was defeated");hook::watch(engineKind_,0);sb.setLifeOwned(false);
         defeat_=Defeat{engineKind_,engineActor_,engineEntity_,now,0,true};
         log_("BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat\n");
@@ -553,8 +585,12 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
                 if(engine_->frozen()){storyPoseCopy_=entity;storyPoseActor_=actor;}
                 sb.setLifeOwned(engine_->frozen());
                 if(settings_.hits)for(auto& c:hook::take()){
-                    storyboss::Hit h;h.attack=c.attack;h.amount=c.amount;
+                    storyboss::Hit h;h.attack=c.attack;h.amount=c.amount;h.kind=c.hitKind;
+                    // Higgs's Tarry entry carries attack 0; the relay sends the profile's pinned attack so the owner's hit
+                    // path can reach his damage component (the finish is kind 6, its damage is not used).
+                    if(h.kind==game::BossApplier::HiggsKindSpecial&&!h.attack)h.attack=profile(Kind::Higgs).testAttack;
                     log_("BOSSMIRROR hit captured on the copy: attack "+std::to_string(c.attack)+" amount "+std::to_string(c.amount)+
+                         (c.hitKind==game::BossApplier::HiggsKindSpecial?" as the phase-2 finish (kind 6)":"")+
                          (c.hasPoint?" point "+std::to_string(c.point[0])+" "+std::to_string(c.point[1])+" "+std::to_string(c.point[2])+" (boss at "+std::to_string(v.pos[0])+" "+std::to_string(v.pos[2])+" "+std::to_string(v.pos[1])+")":std::string(" no point"))+"\n");
                     if(c.hasPoint&&v.realized)for(unsigned i=0;i<3;++i){
                         // the offset from the boss's root, game axes to the core's (x, z, y)
@@ -564,7 +600,14 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
                 }
             }
         }else if(engine_&&(engine_->frozen()||engine_->defeated())){engine_->leave("the fight is over");hook::watch(engineKind_,0);sb.setLifeOwned(false);}
-    }else if(engine_){engine_->leave("no boss copy here");hook::watch(engineKind_,0);sb.setLifeOwned(false);engine_.reset();}
+    }else if(engine_){
+        // The copy is not readable now. A joined visitor's own cutscene can hide it for a moment: let the engine go but keep
+        // its actor for the owner's defeat, which may arrive meanwhile. Left the fight: forget it.
+        const bool hold=holdUnreadCopy(visiting,human(sb.kind()));
+        if(engine_->frozen()||engine_->defeated()||!hold)engine_->leave("no boss copy here");   // once, not every tick of a cutscene
+        hook::watch(engineKind_,0);sb.setLifeOwned(false);
+        if(!hold)engine_.reset();
+    }
     syncScale(l,sb,now);
 }
 }

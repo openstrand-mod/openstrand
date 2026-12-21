@@ -6,8 +6,9 @@ comes from. OpenStrand's own code is under the [MIT licence](LICENSE).
 ## Stranded Together
 
 [Stranded Together](https://github.com/TrollTaylor/stranded-together) is a DEATH STRANDING co-op mod by TrollTaylor. Its
-author gave permission to reuse their work in OpenStrand. Thank you. The repository has no licence file, so this page is
-the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5, `781ee2a`, release v1.0.9, or `89858fc`, a later commit). Their
+author gave permission to reuse their work in OpenStrand. Thank you. Their repository is under
+the GNU GPLv3 since 2026-12-14; the author's permission covers all of their code, so what is used here is under OpenStrand's MIT licence. This page is
+the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5, `781ee2a`, release v1.0.9, `89858fc`, a later commit, or `05c5d18`, v1.0.15). Their
 launcher says it builds on [Diamond Dogs Together](https://github.com/TrollTaylor/diamond-dogs-together), a co-op mod for
 another game by the same author; the launcher items marked "launcher core" below come from those parts.
 
@@ -131,6 +132,7 @@ server authority and any number of players unless the row says otherwise.
 | research: Wwise exports, Sam's voice path, sentence replay, event mirroring, the Hey call | `docs/audio-research.md`, `native/mod/partner_sound.cpp`, `partner_voice.cpp`, `docs/coop-session.md@937adbe` | [`research/audio.md`](research/audio.md) |
 | research, data: the shared 77-joint skeleton, the MULE networks, Sam's resource split, the cloned-player fault extras, the sleep gate | `docs/game-data-index.md`, `character-catalog.md`, `reverse-engineering.md@937adbe` | [`research/human-bodies.md`](research/human-bodies.md) |
 | research: the Stranded Together addresses of batch 1 (shared boss, story state, area change, timers, delivery), checked statically against this build | `native/mod/*.cpp@937adbe` | [`mod/game_offsets.md`](mod/game_offsets.md), section "Stranded Together addresses (batch 1, static)" |
+| research and design: Higgs's phase byte (`+0x154`: 3 is a one-update reset to the script's initial phase, not a fight phase; the tar phase is phase 2; his applier's kind-6 entry kills only in phase 2), and their shared Higgs's rule of reading the host's phase for the copy's max life while never calling SetPhase or ending the visitor's fight; checked in our atlas, no code taken | `docs/enemy-sync.md`, `native/mod/boss_share.cpp` (`GuestLife`), `native/mod/boss_buff.cpp@05c5d18` | [`mod/game_offsets.md`](mod/game_offsets.md), "How Higgs's phases work" |
 | research and idea: the inventory byte that hides the pack (`+0x4c7c`), used for a passenger in a truck's cab; checked against this build, no code taken | `docs/real-partner-body.md@97fc514` | [`mod/passenger.h`](mod/passenger.h) `PackFlags` |
 | idea: cargo set down in the cargo menu is shown to the others before the menu closes; no code taken | `native/mod/*.cpp@97fc514` | [`mod/caseledger.cpp`](mod/caseledger.cpp) `menuDown` |
 | research: the numbering of Sam's eight body variants (suit, private room clothes, MULE, CDT, naked, casual, beach, skeleton only) and the streaming control's state, worn and wanted bytes, checked against the control's update in this build | `native/mod/room_outfit_rules.hpp@89858fc` | [`mod/double.h`](mod/double.h) (`BodyVariant`, the BODY variant rows) |

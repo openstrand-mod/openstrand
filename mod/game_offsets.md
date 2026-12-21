@@ -15514,12 +15514,34 @@ here.
   - **Higgs, replay 290** has one phase (phase 0, full 12000): a blow at the floor takes him to 0 and the game sets `AfterBeatBoss` (no
     phase 1). His phase-2 finish (`entry+0x68 == 6` in his applier) comes in a `MsgDSHiggsTarryDamage` whose kind the sender sets from
     its own state (`0x2893080` reads its `+0x328`); no Boss Battle replay reaches it, so a multi-phase Higgs defeat is not run.
+  - **How Higgs's phases work (static 2026-12-22).** Checked with Stranded Together's notes (`docs/enemy-sync.md@05c5d18` lines
+    6008, 6020, 6402-6407; `native/mod/boss_share.cpp` `GuestLife`; `native/mod/boss_buff.cpp` line 284), addresses re-checked in our
+    atlas: the phase is his actor's `+0x154` (0..2) and is changed only by the phase setter `0x2fe3320(actor, u8 phase)`: it stores
+    the phase, clears `+0x172`, and sets `+0x158` to the phase's full life (`+0x160`/`+0x164`/`+0x168`; phase 0 also copies `+0x16c`
+    to `+0x15c`); for phases 0..2 that is all it does. Its callers are `0x2fee350` (from
+    `DSHiggsAiActionComponent::OnMsgEntityUpdate` `0x2fdaa70`: enters phase 2 when the object `FUN_14283ec70()` has `+0x336` set)
+    and `DSHiggsGameActor::vfunc_28` `0x2ff0010` (sets the phase to the actor's `+0x188`, then marks `+0x188` 3, when the game-state
+    bit at `[0x7bf6e88+8]` bit 6 is set; a phase of 3 is reset to `DAT_147bff310`, set by
+    `DsHiggsGraphCommand_sExportedSetInitialPhase` `0x2ff1620` and clamped to 0..2 or 0xFF). So **3 is a pending reset that lasts
+    one update, not a fight phase** (Stranded Together round 47); past his last phase at the death it is what our reader sees.
+    **The tar phase is phase 2**: the applier's kind-6 entry (the player's `MsgDSHiggsTarryDamage`) takes the life to 0 only there
+    (Stranded Together's tests too); the mission layer `M00615_vs_higgs_phase3` handles `higgs_is_in_tar`. Stranded Together's
+    shared Higgs does not write the copy's phase, does not call SetPhase and does not end the visitor's Higgs fight (it reads the
+    host's phase for the copy's max life and holds the copy; `docs/enemy-sync.md@05c5d18` 6008, 6020), so the phase follow and
+    the kind-6 finish relay below are ours. `DSHiggsAiActionComponent::OnMsgDsNotify` `0x2fd32f0` sets the
+    phase-2 down latch `+0x174` for a list of notify hashes; `0x2fec2e0` clears it and updates the HUD ratio. The applier `0x2fea2e0`
+    subtracts `entry+0x40` from `+0x158` (never below 0 in phases 0/1), and in phase 2 floors at 1.0 and sets `+0x174` unless the
+    entry's `+0x68` is 6, which sets `+0x158` to 0. A `MsgDSHiggsTarryDamage` (size 0x60) has its kind at message `+0x10`
+    (handler `0x2fd8310` queues a kind-6 entry); the player's sender `0x2893080` is vtable `0x4bd2790` slot 5 (not an RTTI vtable)
+    and posts the message on its target with the entity message post `0x235c990` (also used for `Occupied`). Not known live: what a story-fight phase transition does to the actor
+    (likely replaced or kept), whether a `BossBattle` cutscene between phases clears the game-state bit, and the rewards/story fact the
+    visitor's game credits when its copy runs the kind-6 death.
   - **The titan's notify handler** (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a921c0` -> `0x2a2f860`) reads an entity from the
     message's `+0x68` id and dereferences it without a check: a hematic `0x168` hit with no owner on a visitor's asleep titan copy faulted
     there (a first-chance null read at `+0x2a30013`) and the visitor's game hung 15 s. The whale took the same hit cleanly (90 -> 88.61 %).
 - **Not established:** the yaw convention of a placed copy (the placement error in yaw is not measured); a real weapon's hit point and damage on a copy;
-  a multi-phase Higgs's defeat on a visitor's copy (phases 1 and 2, and his kind-6 finish); the HUD id of Cliff's gauge on a copy (the gauge
-  shows, its value was not read).
+  a multi-phase Higgs's defeat on a visitor's copy (phases 1 and 2, and his kind-6 finish; the mod now follows the owner's phase on the
+  copy and mirrors the finish, static and game-free only); the HUD id of Cliff's gauge on a copy (the gauge shows, its value was not read).
 
 ## Stranded Together addresses (shots and hostile damage, static)
 

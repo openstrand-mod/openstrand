@@ -48,6 +48,9 @@ public:
     void finishTick(uint64_t now);
     // Lab: one hit on `entity` through the game's own path (the copy's applier then sees it like a weapon's hit).
     bool strike(uint64_t entity,uint16_t attack,float amount){return hit(entity,attack,amount);}
+    // Lab: the same hit as Higgs's kind-6 phase-2 finish (the applier detour marks the entry; on a frozen copy it is caught
+    // as a finish and relayed, on a live boss the native applier ends him).
+    bool strikeFinish(uint64_t entity,uint16_t attack,float amount);
     const Engine* engine() const {return engine_.get();}
     bool titanStrike(const storyboss::Part&,uint64_t porter,float amount,bool percent);
     void arenaTick(storyboss::Local&,const storyboss::StoryBoss&,uint64_t now);
@@ -69,7 +72,7 @@ private:
     uint64_t arenaLogAt_=0;
     uint32_t lastRequest_=0;
     bool beatenHere_=false;   // this game's AfterBeatBoss (the copy's defeat ran)
-    bool applyTold_=false;
+    bool applyTold_=false,finishTold_=false,finishNoHookTold_=false;
     ScalePlan scaleLast_;
     // The story catcher's copy in a visitor's game (catchercopy.h): this game's catcher entity it follows with, and the calls.
     void catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated);

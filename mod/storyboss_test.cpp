@@ -249,15 +249,16 @@ static void mirrorWire(){
     storyboss::State nan;nan.kind=bc::StoryBossCliff;nan.lives={50.f};auto nm=aMirror();nm.pos[0]=NAN;nan.mirror=nm;CHECK(storyboss::encode(nan).empty());
     storyboss::State plain;plain.kind=bc::StoryBossCliff;plain.lives={50.f};CHECK(storyboss::encode(plain).size()==18);   // without it: the old size
 }
-static storyboss::Hit aHit(uint32_t seq,uint16_t attack=0x47,float amount=12.5f){
-    storyboss::Hit h;h.seq=seq;h.attack=attack;h.amount=amount;h.part=3;h.offset={0.5f,-1.25f,2.f};return h;
+static storyboss::Hit aHit(uint32_t seq,uint16_t attack=0x47,float amount=12.5f,uint8_t kind=0){
+    storyboss::Hit h;h.seq=seq;h.attack=attack;h.amount=amount;h.part=3;h.offset={0.5f,-1.25f,2.f};h.kind=kind;return h;
 }
 static void hitWire(){
-    storyboss::Report r;r.kind=bc::StoryBossHiggs;r.damage={5.f};r.hits={aHit(7),aHit(8,0x104,40.f)};
+    storyboss::Report r;r.kind=bc::StoryBossHiggs;r.damage={5.f};r.hits={aHit(7),aHit(8,0x104,40.f),aHit(9,0x104,500.f,mod::bossmirror::HitKindHiggsFinish)};
     auto b=storyboss::encode(r);
-    CHECK(!b.empty()&&(b[3]&4)!=0&&b.size()==8+4+1+2*storyboss::HitBytes);
+    CHECK(!b.empty()&&(b[3]&4)!=0&&b.size()==8+4+1+3*storyboss::HitBytes&&storyboss::HitBytes==21);
     auto d=storyboss::decodeReport(b);
-    CHECK(d&&d->hits.size()==2&&d->hits[0]==r.hits[0]&&d->hits[1].attack==0x104&&d->hits[1].amount==40.f&&std::fabs(d->hits[0].offset[1]+1.25f)<0.006f);
+    CHECK(d&&d->hits.size()==3&&d->hits[0]==r.hits[0]&&d->hits[1].attack==0x104&&d->hits[1].amount==40.f&&std::fabs(d->hits[0].offset[1]+1.25f)<0.006f);
+    CHECK(d->hits[2].kind==mod::bossmirror::HitKindHiggsFinish&&d->hits[2].seq==9);
     auto bad=b;bad[8+4]=0;CHECK(!storyboss::decodeReport(bad));                          // 0 hits flagged
     bad=b;bad[8+4]=5;CHECK(!storyboss::decodeReport(bad));                               // more than the ring
     bad=b;bad.pop_back();CHECK(!storyboss::decodeReport(bad));
@@ -266,6 +267,12 @@ static void hitWire(){
     storyboss::Report nan=r;nan.hits[0].amount=NAN;CHECK(storyboss::encode(nan).empty());
     storyboss::Report whale;whale.kind=bc::StoryBossWhale;whale.damage={5.f};whale.hits={aHit(1)};CHECK(storyboss::encode(whale).empty());
     storyboss::Report plain;plain.kind=bc::StoryBossHiggs;plain.damage={5.f};CHECK(storyboss::encode(plain).size()==12);
+    // a hit's kind is 0 or Higgs's kind-6 finish only; a Cliff report or another kind is refused on the wire
+    storyboss::Report cliff;cliff.kind=bc::StoryBossCliff;cliff.damage={5.f};cliff.hits={aHit(1,0x47,1.f,mod::bossmirror::HitKindHiggsFinish)};
+    CHECK(storyboss::encode(cliff).empty());
+    storyboss::Report badKind=r;badKind.hits={aHit(1,0x104,1.f,1)};CHECK(storyboss::encode(badKind).empty());
+    auto badK=b;badK[8+4+1+storyboss::HitBytes*2+20]=1;CHECK(!storyboss::decodeReport(badK));
+    auto cliffWire=b;cliffWire[1]=bc::StoryBossCliff;CHECK(!storyboss::decodeReport(cliffWire));
 }
 static void relayedHits(){
     Sim s;storyboss::Settings humans;humans.cliff=true;
@@ -994,6 +1001,55 @@ static void higgsPhases(){
     visitor.hit(10.f);s.run(1800);CHECK(near(owner.life(),40.f)&&near(visitor.life(),40.f));
 }
 
+// Higgs's scripted finish (kind 6, his phase-2 entry) relayed by a visitor: refused by the lethal guard as damage at the floor,
+// accepted as the finish only in his phase 2, and handed to the owner's game as the finish kind. A finish in another phase
+// is refused. Mutants HIT_UNGATED, PHASE_MIX (gate) and the rules' MIRROR_FINISH.
+static void higgsFinishRelayed(){
+    namespace mb=mod::bossmirror;
+    Sim s;storyboss::Settings humans;humans.higgs=true;
+    auto& own=s.add(10,{3,0,0},humans);auto& vis=s.add(11,{12,0,0},humans);
+    s.run(1000);
+    storyboss::Mirror m;m.poseKnown=true;
+    for(auto* p:{&own,&vis}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossHiggs,1,true,false);p->game.mirror=m;p->game.humanPhase=2;p->game.bossLife=1;}
+    s.run(2500);
+    CHECK(own.boss->role()==storyboss::Role::Owner&&vis.boss->joined());
+    // at the phase-2 floor a normal hit is refused (lethal guard); the finish is accepted and applied with its kind
+    vis.boss->noteHit(aHit(0,0x104,12.5f),s.clock(vis));s.run(800);
+    CHECK(own.game.hitsApplied.empty()&&own.boss->counters().hitsRefused>=1);
+    vis.boss->noteHit(aHit(0,0x104,500.f,mb::HitKindHiggsFinish),s.clock(vis));s.run(800);
+    CHECK(own.game.hitsApplied.size()==1&&own.game.hitsApplied[0].kind==mb::HitKindHiggsFinish&&own.game.hitsApplied[0].attack==0x104);
+    // the finish is refused outside the last phase (and a phase gate still refuses an ordinary hit of another phase)
+    own.game.humanPhase=1;own.game.bossLife=50;
+    vis.boss->noteHit(aHit(0,0x104,500.f,mb::HitKindHiggsFinish),s.clock(vis));s.run(800);
+    CHECK(own.game.hitsApplied.size()==1&&own.boss->counters().hitsRefused>=2);
+    // the visitor's hit queue is what carries the kind across the wire (encode/decode: hitWire above)
+    CHECK(own.boss->counters().hitsApplied==1);
+}
+
+// A cutscene between phases (or a pause) that reads BossBattle off does not end the shared fight: held while the game's
+// flags are still set; then the usual misread grace and close. Mutant SETTLING_DROPS.
+static void settlingHold(){
+    Sim s;storyboss::Settings on;on.higgs=true;
+    auto& own=s.add(1,{0,0,0},on);auto& vis=s.add(2,{5,0,0},on);
+    own.game.setBossPos({0,0,0});vis.game.setBossPos({0,0,0});
+    own.game.start(bc::StoryBossHiggs,1);vis.game.start(bc::StoryBossHiggs,1);
+    s.run(2500);CHECK(own.boss->role()==storyboss::Role::Owner&&vis.boss->joined());
+    // between the phases: a cutscene reads BossBattle off with the cutscene flags set
+    own.read=[&own]{auto l=own.game.local(own.at);l.inBoss=false;l.understood=false;l.settling=true;l.parts.clear();return l;};
+    vis.read=[&vis]{auto l=vis.game.local(vis.at);l.inBoss=false;l.understood=false;l.settling=true;l.parts.clear();return l;};
+    s.run(storyboss::MisreadGraceMs+2000);
+    CHECK(own.boss->role()==storyboss::Role::Owner&&vis.boss->joined()&&own.boss->counters().misreads==0);
+    // play resumes in the next phase: still one fight, hits still shared
+    own.read=nullptr;vis.read=nullptr;vis.game.humanPhase=1;
+    s.run(600);CHECK(own.boss->role()==storyboss::Role::Owner&&vis.boss->joined());
+    own.game.hit(0,10.f);s.run(1000);
+    // the cutscene over and the fight really gone: the misread grace closes it
+    own.read=[&own]{auto l=own.game.local(own.at);l.inBoss=false;l.understood=false;l.settling=false;l.parts.clear();return l;};
+    vis.read=[&vis]{auto l=vis.game.local(vis.at);l.inBoss=false;l.understood=false;l.settling=false;l.parts.clear();return l;};
+    s.run(storyboss::MisreadGraceMs+500);
+    CHECK(own.boss->role()==storyboss::Role::None);
+}
+
 // One look that misses the fight (BossBattle read off, or the boss not read) does not drop it: the owner keeps it and
 // the visitor stays joined; a fight not seen for longer than MisreadGraceMs is left. Mutant MISREAD_DROPS.
 static void misreadGrace(){
@@ -1190,7 +1246,7 @@ int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     humanNativeReaders();higgsActorHealth();titanArena();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
-    mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();humanDefeatInTheEnding();catchFeedConsumer();
+    mirrorWire();hitWire();relayedHits();higgsFinishRelayed();settlingHold();lifeHeldByTheEngine();catcherFinish();humanDefeatInTheEnding();catchFeedConsumer();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

@@ -9,7 +9,7 @@ using namespace mod::bossmirror;
 namespace {
 struct Copy {
     View v;bool freezePosts=true;
-    int occupiedOn=0,occupiedOff=0,places=0,teleports=0,hides=0,shows=0,gauges=0,writes=0,lastGaugeLife=-1,lastGaugeMax=-1;
+    int occupiedOn=0,occupiedOff=0,places=0,teleports=0,hides=0,shows=0,gauges=0,writes=0,phases=0,lastPhase=-1,lastGaugeLife=-1,lastGaugeMax=-1;
     std::array<double,3> lastPlaced{};
     Copy(){v.realized=true;v.life=1000;v.maxLife=1000;v.phase=0;v.pos={0,0,0};}
     Ops ops(){
@@ -20,6 +20,7 @@ struct Copy {
         o.setHidden=[this](bool h){if(h)++hides;else ++shows;v.hidden=h;return true;};
         o.writeLife=[this](float l){++writes;v.life=l;return true;};
         o.postGauge=[this](int l,int m){++gauges;lastGaugeLife=l;lastGaugeMax=m;return true;};
+        o.setPhase=[this](int ph){++phases;lastPhase=ph;v.phase=ph;v.life=1000;v.maxLife=1000;return true;};
         return o;
     }
 };
@@ -45,6 +46,24 @@ void higgsNoGauge(){
     f.bossPhase=3;e.step(f,100,true,false,true);CHECK(e.frozen());                         // the ending: held, not released at once
     for(int t=150;t<=5300;t+=50){f.ageMs=100;e.step(f,t,true,false,true);}
     CHECK(!e.frozen()&&c.occupiedOff==1);                                                   // released after 5 s of a phase not shared
+}
+void higgsPhaseFollow(){
+    Copy c;c.v.phase=0;Engine e(Kind::Higgs,c.ops(),nullptr);
+    auto f=frame(3,50);f.bossPhase=0;    // the owner in phase 0
+    e.step(f,0,true,false,true);          // freeze
+    f.bossPhase=1;f.lifePercent=100;      // the owner enters his second phase (phase 1 of 3)
+    e.step(f,50,true,false,true);
+    CHECK(c.phases==1&&c.lastPhase==1&&c.v.phase==1&&e.counters().phases==1);
+    CHECK(c.writes==1&&std::fabs(c.v.life-1000)<0.01f);   // then the owner's percent of the new phase's full life
+    f.lifePercent=40;e.step(f,100,true,false,true);
+    CHECK(c.phases==1&&std::fabs(c.v.life-400)<0.01f);    // same phase from now on: no repeat
+    f.bossPhase=2;f.lifePercent=100;e.step(f,150,true,false,true);
+    CHECK(c.phases==2&&c.lastPhase==2&&c.v.phase==2);
+    f.bossPhase=3;e.step(f,200,true,false,true);
+    CHECK(c.phases==2&&e.frozen());      // the ending (phase 3): never written; held
+    // Cliff has no phase to follow; a failed phase write leaves the copy as it was
+    Copy d;d.v.phase=0;Engine g(Kind::Higgs,d.ops(),nullptr);g.step(frame(),0,true,false,true);
+    d.v.phase=0;auto h=frame();h.bossPhase=2;g.step(h,50,true,false,true);CHECK(d.phases==1&&d.v.phase==2);
 }
 void hiddenFollow_(){
     Copy c;Engine e(Kind::Cliff,c.ops(),nullptr);
@@ -119,6 +138,6 @@ void xboxBuild(){
     CHECK(msgInRdx("xbox")&&!msgInRdx("")&&!msgInRdx("epic"));
 }
 }
-int main(){xboxBuild();freezeAndPlace();higgsNoGauge();hiddenFollow_();entryRefused();bandDrive();notHolding_();defeatHold();refreeze();releaseShows();
+int main(){xboxBuild();freezeAndPlace();higgsNoGauge();higgsPhaseFollow();hiddenFollow_();entryRefused();bandDrive();notHolding_();defeatHold();refreeze();releaseShows();
     if(failures){std::fprintf(stderr,"bossmirror: %u failure(s)\n",failures);return 1;}
     std::puts("bossmirror: the copy is frozen, placed, held, followed and let go as the rules say");return 0;}

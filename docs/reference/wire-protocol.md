@@ -558,8 +558,9 @@ protected by the mod wire identity because the server offers fights only to matc
 The story boss payloads (`mod/storyboss.h`) carry two optional parts for the human bosses (kinds `113` Higgs and `114` Cliff), both
 inside the opaque payload (the server never reads them, so no server change and no new message type): the owner's State (format
 110) with flags bit 1 appends a 26-byte mirror block (flags, state, a `u32` flags word, three `i32` centimetres, a `u16` yaw, three
-`i16` centimetres a second), and a visitor's Report (format 111) with flags bit 2 appends one count byte (1..4) and that many 20-byte
-hits (`u32` sequence, `u16` attack, `f32` amount, `u32` part, three `i16` centimetre offsets from the boss's root). Both are strict:
+`i16` centimetres a second), and a visitor's Report (format 111) with flags bit 2 appends one count byte (1..4) and that many 21-byte
+hits (`u32` sequence, `u16` attack, `f32` amount, `u32` part, three `i16` centimetre offsets from the boss's root, `u8` kind: 0, or
+6 for Higgs's phase-2 scripted finish). Both are strict:
 a short or long payload, an unknown flag bit, a block on a catcher's payload, a non-finite number or a count out of range is
 dropped and counted as malformed. A payload without the part is unchanged, so an older build of the same wire identity is not told.
 

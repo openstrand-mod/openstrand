@@ -180,6 +180,8 @@ void endToEndHumanScaling(mb::Kind kind){
             Peer* raw=p.get();
             storyboss::Api api;
             api.applyHit=[raw](const storyboss::Part&,const storyboss::Hit& h,const std::array<double,3>&){
+                // As Glue::applyHit: a kind-6 finish marks the next entry for the owner's entity before the hit path runs.
+                if(h.kind==BossApplier::HiggsKindSpecial)mb::hook::finishNext(raw->native->entity,h.attack);
                 return raw->native->deliverViaDamageApply(h.attack,h.amount);
             };
             p->boss=std::make_unique<storyboss::StoryBoss>(s,std::move(api),nullptr);
@@ -236,7 +238,7 @@ void endToEndHumanScaling(mb::Kind kind){
     vis.native->drainUpdate();
     CHECK(vis.native->life==startHp);
     auto caps=mb::hook::take();
-    CHECK(caps.size()==1&&caps[0].kind==kind&&caps[0].attack==atk&&caps[0].amount==mb::HitAmountMax);
+    CHECK(caps.size()==1&&caps[0].kind==kind&&caps[0].attack==atk&&caps[0].amount==mb::HitAmountMax&&caps[0].hitKind==0);
     storyboss::Hit h;h.attack=caps[0].attack;h.amount=caps[0].amount;
     vis.boss->noteHit(h,net.now);
     net.run(kind,true,1200);
@@ -335,6 +337,65 @@ void higgsSpecialAndPhase2Floor(){
     CHECK(higgs.life==0.f&&mb::hook::scaled()==2);
     {const auto r=mb::hook::lastApplier();
      CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.attack==0x104&&near(r.raw,1190.f,0.01f)&&near(r.out,1190.f,0.01f)&&r.targetMatch&&!r.scaled);}
+}
+
+// Higgs's multi-phase finish (kind 6 MsgDSHiggsTarryDamage entry, his phase-2 applier branch): the visitor's frozen copy
+// catches the finish kind (not a normal 0x104 hit), the owner's relayed finish marks the entry so the native applier sets
+// the phase-2 life to 0 instead of flooring at 1, and the copy's own defeat is driven the same way.
+void higgsFinishRelay(){
+    using namespace mod::game;
+    mb::hook::resetState();
+    FakeNativeBoss copy(mb::Kind::Higgs,0xB2000,0xE2000,6000.f);
+    copy.phase=2;copy.life=1;copy.downLatch=1;copy.watched=true;
+    copy.enqueueFromAttack(0x104,BossApplier::HiggsKindSpecial);
+    copy.drainUpdate();
+    CHECK(copy.life==1&&mb::hook::dropped()==1);
+    auto caps=mb::hook::take();
+    CHECK(caps.size()==1&&caps[0].kind==mb::Kind::Higgs&&caps[0].attack==0x104&&caps[0].hitKind==BossApplier::HiggsKindSpecial);
+    {const auto r=mb::hook::lastApplier();CHECK(!r.valid||r.calls==0);}   // a watched drop is captured, not an applier read
+    // The game's own Tarry entry (its handler 0x2fd8310) carries kind 6 and attack 0: captured as the finish too (the relay
+    // then sends the profile's pinned attack, which the owner's hit path needs).
+    copy.enqueueFromAttack(0,BossApplier::HiggsKindSpecial);
+    copy.drainUpdate();
+    auto zero=mb::hook::take();
+    CHECK(zero.size()==1&&zero[0].attack==0&&zero[0].hitKind==BossApplier::HiggsKindSpecial&&copy.life==1);
+    // the owner's game: the relayed finish through the hit path (a normal entry, marked by the detour) ends phase 2
+    FakeNativeBoss owner(mb::Kind::Higgs,0xB3000,0xE3000,6000.f);
+    owner.phase=2;owner.life=1;owner.downLatch=1;
+    mb::hook::finishNext(owner.entity,caps[0].attack);
+    CHECK(owner.deliverViaDamageApply(caps[0].attack,caps[0].amount));
+    owner.drainUpdate();
+    CHECK(owner.life==0.f);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.finish&&r.attack==0x104&&near(r.raw,1190.f,0.01f)&&near(r.out,1190.f,0.01f)&&!r.scaled);}
+    // a normal hit at the phase-2 floor still floors at 1 and sets the down latch (the finish is what ends him)
+    FakeNativeBoss normal(mb::Kind::Higgs,0xB4000,0xE4000,6000.f);
+    normal.phase=2;normal.life=1;
+    normal.enqueueFromAttack(0x104,0);normal.drainUpdate();
+    CHECK(normal.life==1.f&&normal.downLatch==1&&!mb::hook::lastApplier().finish);
+    // the visitor's copy defeat: the marker then the hit through the copy's own applier
+    FakeNativeBoss beat(mb::Kind::Higgs,0xB5000,0xE5000,6000.f);
+    beat.phase=2;beat.life=1;
+    mb::hook::finishNext(beat.entity,0x104);
+    CHECK(beat.deliverViaDamageApply(0x104,500.f));
+    beat.drainUpdate();
+    CHECK(beat.life==0.f&&mb::hook::lastApplier().finish);
+    // a pending finish is consumed by the next entry of that entity; an entry of another attack is not marked
+    FakeNativeBoss other(mb::Kind::Higgs,0xB6000,0xE6000,6000.f);
+    other.phase=2;other.life=500;
+    mb::hook::finishNext(other.entity,0x104);
+    other.enqueueFromAttack(0x106,0);other.drainUpdate();
+    CHECK(other.life<500&&other.life>1&&!mb::hook::lastApplier().finish);
+    other.enqueueFromAttack(0x104,0);other.drainUpdate();
+    CHECK(!mb::hook::lastApplier().finish);
+    // a finish pending on one entity is not applied to another's entry
+    FakeNativeBoss a(mb::Kind::Higgs,0xB7000,0xE7000,6000.f),b(mb::Kind::Higgs,0xB8000,0xE8000,6000.f);
+    a.phase=2;a.life=1;b.phase=2;b.life=500;
+    mb::hook::finishNext(a.entity,0x104);
+    b.enqueueFromAttack(0x104,0);b.drainUpdate();
+    CHECK(b.life==1.f&&b.downLatch==1&&!mb::hook::lastApplier().finish);   // b's normal hit took him to the floor, not to 0
+    a.enqueueFromAttack(0x104,0);a.drainUpdate();
+    CHECK(a.life==0.f&&mb::hook::lastApplier().finish);                    // a's entry still carries his finish
 }
 
 void isolationOwnershipAndBounds(){
@@ -509,6 +570,7 @@ int main(){
     endToEndHumanScaling(mb::Kind::Cliff);
     endToEndHumanScaling(mb::Kind::Higgs);
     higgsSpecialAndPhase2Floor();
+    higgsFinishRelay();
     isolationOwnershipAndBounds();
     xboxBuild();
     unknownBuildPinRefusal();

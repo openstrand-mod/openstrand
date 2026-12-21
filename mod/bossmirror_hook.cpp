@@ -19,6 +19,8 @@ std::atomic<bool> hooked{false};
 std::atomic<uint64_t> watched[2]{{0},{0}};
 std::atomic<uint64_t> scaledTarget[2]{{0},{0}};
 std::atomic<uint32_t> scaledBits[2]{{OneBits},{OneBits}};
+std::atomic<uint64_t> finishEntity{0};
+std::atomic<uint16_t> finishAttack{0};
 std::atomic<uint64_t> droppedCount{0};
 std::atomic<uint64_t> scaledCount{0};
 std::mutex lock;
@@ -81,6 +83,11 @@ void scale(Kind k,uint64_t target,float factor){
     scaledBits[i].store(floatBits(s),std::memory_order_release);
     scaledTarget[i].store(target,std::memory_order_release);
 }
+void finishNext(uint64_t entity,uint16_t attack){
+    finishAttack.store(attack,std::memory_order_release);
+    finishEntity.store(entity,std::memory_order_release);
+}
+void cancelFinish(){finishEntity.store(0,std::memory_order_release);finishAttack.store(0,std::memory_order_release);}
 Action dispatchCliff(uint64_t actualActor,bool watchedMatch,uint8_t* entry){
     if(!entry)return Action::Pass;
     if(watchedMatch){
@@ -119,11 +126,34 @@ Action dispatchCliff(uint64_t actualActor,bool watchedMatch,uint8_t* entry){
 }
 Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry){
     if(!entry)return Action::Pass;
+    // A pending finish for this entity: the next entry it queues is Higgs's kind-6 phase-2 finish (the game's player action
+    // sends it as a MsgDSHiggsTarryDamage entry; a relayed finish and the copy's own defeat arrive as a normal hit entry).
+    bool finishMarked=false;
+    if(actualEntity){
+        const uint64_t want=finishEntity.load(std::memory_order_acquire);
+        if(want&&want==actualEntity){
+            finishEntity.store(0,std::memory_order_release);
+            uint16_t a=0;std::memcpy(&a,entry+BossApplier::HiggsAttack,2);
+            const uint16_t fa=finishAttack.load(std::memory_order_acquire);
+#ifndef MUTANT_APPLIER_FINISH
+            if(fa==0||a==fa){
+                const uint32_t k=BossApplier::HiggsKindSpecial;
+                std::memcpy(entry+BossApplier::HiggsKind,&k,4);
+                finishMarked=true;
+            }
+#endif
+        }
+    }
     if(watchedMatch){
 #ifndef MUTANT_APPLIER_SCALE_WATCHED
-        Captured c;c.kind=Kind::Higgs;float d=0;uint16_t a=0;
+        Captured c;c.kind=Kind::Higgs;float d=0;uint16_t a=0;uint32_t k=0;
         std::memcpy(&d,entry+BossApplier::HiggsDamage,4);std::memcpy(&a,entry+BossApplier::HiggsAttack,2);
-        c.attack=a;c.amount=clampAmount(d);push(c);++droppedCount;return Action::Drop;
+        std::memcpy(&k,entry+BossApplier::HiggsKind,4);
+        c.attack=a;c.amount=clampAmount(d);
+#ifndef MUTANT_APPLIER_CAPTURE_KIND
+        if(k==BossApplier::HiggsKindSpecial)c.hitKind=uint8_t(k);
+#endif
+        push(c);++droppedCount;return Action::Drop;
 #endif
     }
     const uint64_t target=scaledTarget[1].load(std::memory_order_acquire);
@@ -135,7 +165,7 @@ Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry){
 #ifdef COOP_RELEASE
     if(!match)return Action::Pass;
 #endif
-    ApplierRead r;r.valid=true;r.kind=Kind::Higgs;r.targetMatch=match;r.factor=loadScale(1);
+    ApplierRead r;r.valid=true;r.kind=Kind::Higgs;r.targetMatch=match;r.factor=loadScale(1);r.finish=finishMarked;
     std::memcpy(&r.attack,entry+BossApplier::HiggsAttack,2);
     std::memcpy(&r.raw,entry+BossApplier::HiggsDamage,4);r.out=r.raw;
     if(match){
@@ -163,6 +193,7 @@ ApplierRead lastApplier(){std::lock_guard<std::mutex> l(readLock);return lastRea
 void resetState(){
     watched[0].store(0,std::memory_order_release);watched[1].store(0,std::memory_order_release);
     scale(Kind::Cliff,0,1.f);scale(Kind::Higgs,0,1.f);
+    cancelFinish();
     droppedCount.store(0);scaledCount.store(0);
     {std::lock_guard<std::mutex> l(lock);captured.clear();}
     {std::lock_guard<std::mutex> l(readLock);lastRead=ApplierRead{};applierCalls=0;}

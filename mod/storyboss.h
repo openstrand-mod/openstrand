@@ -132,21 +132,23 @@ std::optional<std::pair<uint8_t,Mirror>> decodePlace(const std::vector<uint8_t>&
 // Participant damage report (POST payload, format 111):
 //   0 u8 format(111) | 1 u8 bossKind(110..114) | 2 u8 nParts(1..8) | 3 u8 flags(bit 0: hasStagger, bit 1: alive)
 //   4 u16 distanceDm(65535=unknown) | 6 u8 bossPhase (as in State) | 7 u8 reserved(0)
-//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)] | [u8 nHits(1..4) | nHits*20 bytes (Hit)]
+//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)] | [u8 nHits(1..4) | nHits*21 bytes (Hit)]
 //   (flags bit 2 says the hits are there)
 // A hit a visitor landed on his own copy of a human boss, for the owner's game to apply through its own hit path (Report flags
-// bit 2 appends a count byte and up to HitsMax of these, 20 bytes each): u32 seq | u16 attack | f32 amount | u32 part (0xffffffff
-// none) | 3*i16 the point's offset from the boss's root in cm. The same hit rides in several reports until the owner has taken
-// it (the seq says which it has), so a lost report loses nothing.
+// bit 2 appends a count byte and up to HitsMax of these, 21 bytes each): u32 seq | u16 attack | f32 amount | u32 part (0xffffffff
+// none) | 3*i16 the point's offset from the boss's root in cm | u8 kind (0, or 6: Higgs's phase-2 scripted finish,
+// MsgDSHiggsTarryDamage's entry kind). The same hit rides in several reports until the owner has taken it (the seq says which
+// it has), so a lost report loses nothing.
 struct Hit {
     uint32_t seq=0;
     uint16_t attack=0;
     float amount=0;
     uint32_t part=0xffffffffu;
     std::array<float,3> offset{};          // metres
+    uint8_t kind=0;                        // bossmirror::HitKindHiggsFinish for Higgs's phase-2 finish, else 0
     bool operator==(const Hit&) const;
 };
-constexpr size_t HitsMax=4,HitBytes=20;
+constexpr size_t HitsMax=4,HitBytes=21;
 struct Report {
     uint8_t kind=0;
     bool alive=true;
@@ -447,6 +449,7 @@ public:
     // A human boss's frame the owner posts, and what the game's own hit path was handed (a fake of damageapply.h).
     std::optional<Mirror> mirror;
     float bossLife=-1;
+    uint8_t humanPhase=0;   // the human part's Higgs phase (readLocal's parts[0].humanPhase)
     std::vector<Hit> hitsApplied;
     bool copiesFollow=false;   // Local::copiesFollow
     bool applyOk=true,finishOk=true,lingerOnFinish=false,linger_=false;   // lingerOnFinish: the ended catcher's boss flag stays on (the ending cutscene) with no catcher left (live)

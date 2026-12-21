@@ -118,7 +118,25 @@ void hits(){
     CHECK(copyDefeatDone(Kind::Cliff,true,false,0,true)&&copyDefeatDone(Kind::Higgs,false,false,0,false));
     CHECK(cliffLastSection(0.25f)==3&&cliffLastSection(1.f)==0&&cliffLastSection(0.5f)==1&&cliffLastSection(0.f)==0&&cliffLastSection(NAN)==0&&cliffLastSection(0.01f)==0);
     CHECK(copyDefeatLower(10500.f,14000.f)&&!copyDefeatLower(CopyDefeatLife,14000.f)&&!copyDefeatLower(10.f,0.f));
+    // a copy's death: Higgs's phase 2 needs the game's own kind-6 finish; other phases take a normal hit
+    CHECK(copyDefeatKind(Kind::Higgs,2)==HitKindHiggsFinish&&copyDefeatKind(Kind::Higgs,0)==HitKindNone&&copyDefeatKind(Kind::Higgs,1)==HitKindNone);
+    CHECK(copyDefeatKind(Kind::Cliff,2)==HitKindNone&&copyDefeatKind(Kind::Cliff,0)==HitKindNone);
+    CHECK(holdUnreadCopy(true,true)&&!holdUnreadCopy(true,false)&&!holdUnreadCopy(false,true)&&!holdUnreadCopy(false,false));
+    // the visitor's frozen copy is given the owner's Higgs phase (0..2 only; 3 is the ending, never written)
+    CHECK(phaseToSet(Kind::Higgs,1,0)==1&&phaseToSet(Kind::Higgs,0,2)==0&&phaseToSet(Kind::Higgs,2,1)==2);
+    CHECK(phaseToSet(Kind::Higgs,1,1)==-1&&phaseToSet(Kind::Higgs,3,2)==-1&&phaseToSet(Kind::Higgs,-1,0)==-1&&phaseToSet(Kind::Higgs,1,3)==-1&&phaseToSet(Kind::Higgs,1,-1)==-1);
+    CHECK(phaseToSet(Kind::Cliff,1,0)==-1);
+    // a relayed kind-6 finish: Higgs's phase 2 only, accepted even at the floor (it is the ending, not damage)
+    auto fin=good(Kind::Higgs);fin.finish=true;fin.phase=2;fin.life=1;CHECK(hitGate(fin)==HitR::Applied);
+    fin.phase=1;CHECK(hitGate(fin)==HitR::Finish);
+    fin.phase=0;CHECK(hitGate(fin)==HitR::Finish);
+    fin=good(Kind::Cliff);fin.finish=true;fin.phase=2;CHECK(hitGate(fin)==HitR::Finish);
+    fin=good(Kind::Higgs);fin.finish=true;fin.phase=2;fin.attack=0x47;CHECK(hitGate(fin)==HitR::Attack);   // the attack list still holds
+    fin=good(Kind::Higgs);fin.finish=true;fin.phase=2;fin.attack=0;CHECK(hitGate(fin)==HitR::Attack);      // the player's Tarry entry's 0 is normalised by the relay
+    fin=good(Kind::Higgs);fin.finish=true;fin.phase=2;fin.rateOk=false;CHECK(hitGate(fin)==HitR::Rate);
+    CHECK(finishHit(Kind::Higgs,HitKindHiggsFinish)&&!finishHit(Kind::Cliff,HitKindHiggsFinish)&&!finishHit(Kind::Higgs,0));
     CHECK(profile(Kind::Cliff).gauge&&!profile(Kind::Higgs).gauge&&text(HitR::Lethal)[0]=='l'&&text(Why::Phase)[0]=='a');
+    CHECK(std::string(text(HitR::Finish))=="a finish that is not Higgs's phase 2");
 }
 }
 int main(){entry();frozen();defeat();band_();gates();hits();
