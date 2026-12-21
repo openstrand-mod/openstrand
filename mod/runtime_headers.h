@@ -89,6 +89,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "saveguard.h"
 #include "voidout.h"
 #include "groupvoidouts.h"
+#include "groupcleared.h"
+#include "ownwear.h"
 #include "enemies.h"
 #include "corpse.h"
 #include "baggagegate.h"

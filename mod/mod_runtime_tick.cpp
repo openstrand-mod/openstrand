@@ -160,7 +160,7 @@ namespace mod_runtime {
         Stage("carry"),
         TICK_ROW(tickCarry,Twin,tickCarry(now)),   // what this porter carries, for the other players
         TICK_ROW(tickHeld,Twin,tickHeld(now)),   // what players hold in their hands (others_held)
-        TICK_ROW(tickBoard,Game,tickBoard(now)),TICK_ROW(tickGroupEnemies,Game,tickGroupEnemies(now)),TICK_ROW(tickGroupVoidouts,Game,tickGroupVoidouts(now)),
+        TICK_ROW(tickBoard,Game,tickBoard(now)),TICK_ROW(tickGroupEnemies,Game,tickGroupEnemies(now)),TICK_ROW(tickGroupVoidouts,Game,tickGroupVoidouts(now)),TICK_ROW(tickGroupCleared,Game,tickGroupCleared(now)),
         TICK_ROW(tickGroupOrders,Game,tickGroupOrders(now)),TICK_ROW(tickGroupReplays,Game,tickGroupReplays(now)),TICK_ROW(tickGroupRoads,Game,tickGroupRoads(now)),
         TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),
         TICK_ROW(tickGroupMaterials,Game,tickGroupMaterials(now)),TICK_ROW(tickGroupTogether,Game,tickGroupTogether(now)),
@@ -171,7 +171,7 @@ namespace mod_runtime {
         TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
         TICK_ROW(routeHandKey,Game,routeHandKey(now)),   // H: carrying or the hand-over, before either tick looks at it
         TICK_ROW(tickGroupHandover,Game,tickGroupHandover(now)),TICK_ROW(tickGroupRescue,Game,tickGroupRescue(now)),
-        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickOwnLook,Game,tickOwnLook(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
+        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickOwnLook,Game,tickOwnLook(now)),TICK_ROW(tickOwnWear,Game,tickOwnWear(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
         Stage("online"),TICK_ROW(tickOnline,Game,tickOnline(now)),
         Stage("received"),
         TICK_ROW(tickReceived,Game,tickReceived()),TICK_ROW(tickLiveBuild,Game,tickLiveBuild(now)),TICK_ROW(tickGroupSigns,Game,tickGroupSigns(now)),

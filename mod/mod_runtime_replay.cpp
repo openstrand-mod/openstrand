@@ -333,12 +333,14 @@ namespace mod_runtime {
                 [this](const std::string& s){note(s.c_str());});
             if(config.groupEnemies)note("ENEMYSRV on: MULEs down and camps alarmed are shared through the server\n");
             if(config.groupVoidouts)note("VOIDOUTSRV on: new craters are shared through the server\n");
+            if(clearedOn())note("CLEARED on: a cleared area is shared with the other players of the shared story through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
             {cutvote.hear(a,mod::nowMs());cutvoteGroup.hear(a,double(mod::nowMs()));}
             if(config.groupOrders){if(a.read)storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());
                 std::lock_guard<std::mutex> guard(earlyLock);earlyFinish.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
+            if(clearedOn())clearedReads.push_back(a);
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
             if(config.groupMaterials)supplyReads.push_back(a);
@@ -351,7 +353,7 @@ namespace mod_runtime {
             if(config.groupZiplines)zipReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet
-        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(wearReads);cap(timerReads);cap(cfReads);cap(stepReads);cap(sfReads);cap(ssReads);cap(voidReads);cap(zipReads);
+        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(wearReads);cap(timerReads);cap(cfReads);cap(stepReads);cap(sfReads);cap(ssReads);cap(voidReads);cap(clearedReads);cap(zipReads);
         return enemyCourier.get();
     }
     void Runtime::tickStoryCases(uint64_t now){
@@ -504,6 +506,45 @@ namespace mod_runtime {
         courier->send(std::move(step.say));
         for(auto& name:step.names){auto clean=mod::nametag::fromUtf8(name);if(clean.empty())clean=u"A porter";voidLines.push_back(clean+u" voided out nearby.");}
         if(voidLines.size()>8)voidLines.erase(voidLines.begin(),voidLines.end()-8);
+    }
+    void Runtime::tickGroupCleared(uint64_t now){
+        if(!clearedOn()||!sampler)return;
+        auto* courier=groupCourier();if(!courier)return;
+        groupCleared.hear(std::exchange(clearedReads,{}),now);
+        if(now<groupClearedAt+mod::activeTimers().groupVoidoutsStepMs||!cache.available||cache.gated||inEvent)return;
+        groupClearedAt=now;
+        if(!clearedTried){clearedTried=true;
+            try{clearedArea=mod::voidout::nativeArea(*sampler);}catch(const std::exception& e){note((std::string("CLEARED unavailable: ")+e.what()+"\n").c_str());}
+#ifdef _WIN32
+            // The game's own array grow (0x1907990, the one its append of a cleared sphere calls): only on the build whose bytes are pinned;
+            // elsewhere a list without room is left alone and said so.
+            static const mod::codepins::Pin grow{"array grow (cleared list)",0x1907990,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x8b,0xf2,0x48,0x8b,0x79,0x08,0x48,0x8b,0xd9,0x3b,0x51,0x04,0x7f,0x13}};
+            if(mod::codepins::differs(*sampler,grow).empty()){const auto base=sampler->base;clearedGrow=[base](uint64_t list,int32_t count)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,int32_t)>(base+0x1907990)(list,count);};}
+            else note("CLEARED the game's array grow differs here: a cleared area is written only where the list has room\n");
+#endif
+        }
+        if(!clearedArea)return;
+        auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
+        uint64_t manager=0;if(!sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)||!manager)return;
+        mod::groupcleared::Look look;look.readable=true;look.spheres=mod::spawners::clearedSpheres(*sampler,sampler->base);
+        look.world=anchor.entity^manager;look.area=clearedArea();look.here=mod::puppet::transform(anchor.pose).position;
+        look.quiet=spawnMade.keep.on();                              // a shown copy was sent back: its new spheres are being taken out
+        look.apply=!(fights&&fights->shown());                       // a copy of the owner's fight shown here adds the sphere itself when it ends
+        auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
+        mod::groupcleared::Memory memory;
+        memory.read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
+        memory.write=[&](uint64_t a,const void* p,size_t n){if(!writable(a,n))return false;poke(a,p,n);return true;};
+        memory.grow=clearedGrow;
+        mod::groupcleared::Put why=mod::groupcleared::Put::Done;
+        auto step=groupCleared.step(look,now,[&](const mod::groupcleared::Sphere& s){
+            why=mod::groupcleared::append(memory,manager,s);
+            if(why==mod::groupcleared::Put::Done){
+                std::ostringstream o;o<<"CLEARED a cleared area from another player written here: at "<<int(s[0])<<","<<int(s[1])<<" r "<<int(s[2])<<", "<<int(s[3])<<" s left\n";note(o.str().c_str());return true;}
+            if(now>=clearedRefusedAt+30000){clearedRefusedAt=now;note((std::string("CLEARED a cleared area was not written here: ")+mod::groupcleared::putText(why)+"\n").c_str());}
+            return false;});
+        for(auto& e:step.say){std::ostringstream o;o<<"CLEARED a cleared area appeared here -> server, key "<<e.key<<" at "<<int(e.place[0])<<","<<int(e.place[1])<<" r "<<int(e.data[0])<<"\n";note(o.str().c_str());}
+        for(auto& name:step.names)note(("CLEARED "+name+" cleared an area nearby\n").c_str());
+        courier->send(std::move(step.say));
     }
     void Runtime::tickGroupTogether(uint64_t now){
         if(!config.groupTogether||config.strandToken.empty()||!sampler)return;

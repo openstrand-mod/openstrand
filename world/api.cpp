@@ -1,6 +1,7 @@
 #include <functional>
 #include "api.h"
 #include "voidouts.h"
+#include "clearedareas.h"
 #include "idtag.h"
 #include "storycases.h"
 #include "collection.h"
@@ -427,9 +428,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step","fact","orderclaim","orderhide","setting","subtitle","titleflow"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","cleared","wear","cutscene","timer","cutplan","step","fact","orderclaim","orderhide","setting","subtitle","titleflow"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:kind=="fact"?storyfacts::ValueMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan, step, fact, orderclaim, orderhide, setting, subtitle or titleflow, an integer key, a value 0..1000 (a fact: 0..1000000)");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, cleared, wear, cutscene, timer, cutplan, step, fact, orderclaim, orderhide, setting, subtitle or titleflow, an integer key, a value 0..1000 (a fact: 0..1000000)");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -710,6 +711,13 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     // orders the cargo rule; the others are the enemies' rule.
     if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
+    if(kind=="cleared"){
+        for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
+        for(auto& x:d.get("data").items())data.push_back(x.real(std::nan("")));
+#ifndef MUTANT_CLEARED_PAYLOAD
+        if(!clearedareas::valid(key,value,place,data))return refuse(400,"cleared","a bounded cleared place, radius, seconds left and area are needed");
+#endif
+    }
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
         for(auto& x:d.get("data").items())data.push_back(x.real(std::nan("")));
@@ -860,7 +868,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         if(!orderCategory.empty())e.category=orderCategory;
         if(!orderName.empty())e.name=orderName;}
     if(kind=="order"&&value==1&&e.leader.empty())e.leader=me->id;
-    if(orderKind(kind)||kind=="voidout"){e.place=place;e.data=data;}
+    if(orderKind(kind)||kind=="voidout"||kind=="cleared"){e.place=place;e.data=data;}
     if(kind=="voidout"){dirty_=true;++changes_;}
     if(kind=="supply")e.data=data;
     Value out=Value::object();out.set("format",1);return ok(out);
@@ -1051,9 +1059,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             if(!e.second.name.empty())v.set("name",e.second.name);
             if(auto* player=playerById(e.second.by))v.set("by_name",player->name);   // whose readiness: the server's name for him (the name above is the order's)
         }
-        if(orderKind(kind)||kind=="voidout"){
+        if(orderKind(kind)||kind=="voidout"||kind=="cleared"){
             if(kind=="finishask")if(auto* player=playerById(e.second.by))v.set("name",player->name);   // the server says whose question it is
-            if(kind=="voidout"){if(auto* player=playerById(e.second.by))v.set("name",player->name);}
+            if(kind=="voidout"||kind=="cleared"){if(auto* player=playerById(e.second.by))v.set("name",player->name);}
             else v.set("party",std::get<2>(e.first));
             v.set("age",std::max<int64_t>(0,now-e.second.at));
             if(!e.second.place.empty()){Value p=Value::array();for(double x:e.second.place)p.push(exact(x));v.set("place",p);}

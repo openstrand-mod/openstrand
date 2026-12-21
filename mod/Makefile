@@ -41,7 +41,7 @@ SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
 # Headers mod.dll reads that no list above names (the wire identity, build_id.py, hashes SRC and HEADERS).
 HEADERS += ../common/fileio.h ../common/hash.h ../common/http.h ../common/http_client.h ../common/json.h ../common/random.h ../common/utf8.h ../common/win_include.h ../core/api.h ../core/netstats.h ../world/storysave_format.h
-SRC += storyfinish.cpp ownlook.cpp mod_runtime_ownlook.cpp
+SRC += storyfinish.cpp ownlook.cpp mod_runtime_ownlook.cpp groupcleared.cpp ownwear.cpp
 SRC += drivewire.cpp drivefollow.cpp drivenative.cpp mod_runtime_drive.cpp
 HEADERS += drivewire.h drivefollow.h drivenative.h drivepins.h
 HEADERS += storyfinish.h ../world/storyfinish_format.h
@@ -92,7 +92,7 @@ HEADERS += vehicleextra.h
 SRC += huntertar.cpp
 HEADERS += huntertar.h
 SRC += mulecargo.cpp
-HEADERS += mulecargo.h retry.h ownlook.h enemysep.h
+HEADERS += mulecargo.h retry.h ownlook.h enemysep.h groupcleared.h ../world/clearedareas.h ownwear.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
 MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED MULECARGO_CARRIED_NAME MULECARGO_CARRIER_PTR_IGNORED MULECARGO_POSITION_FALLBACK_IGNORED
 MULECARGO_MUTANTS += MULECARGO_FIX_CLAIMED MULECARGO_FIX_AUTHORITY MULECARGO_FIX_SAME MULECARGO_FIX_DETACHED MULECARGO_REPLACE_DELETE_FIRST
@@ -2351,6 +2351,24 @@ repguard-test: build/repguard-test
 	python3 -B mutants.py --sources "$(REPGUARD_SRC)" --prefix build/mutant-repguard- $(REPGUARD_MUTANTS) && echo KILLED $(words $(REPGUARD_MUTANTS)) rep guard mutants
 .PHONY: repguard-test
 test: reptrace-test repguard-test
+GROUPCLEARED_SRC = groupcleared_test.cpp groupcleared.cpp groupevents.cpp discovery.cpp
+GROUPCLEARED_MUTANTS = GROUPCLEARED_PAYLOAD GROUPCLEARED_LOAD GROUPCLEARED_START GROUPCLEARED_QUIET_SAY GROUPCLEARED_QUIET_APPLY GROUPCLEARED_RULE GROUPCLEARED_AREA GROUPCLEARED_ELAPSED GROUPCLEARED_EXPIRED GROUPCLEARED_TWICE GROUPCLEARED_RETRY GROUPCLEARED_ECHO GROUPCLEARED_BOUNDS GROUPCLEARED_NO_ROOM GROUPCLEARED_READBACK
+build/groupcleared-test: $(GROUPCLEARED_SRC) groupcleared.h groupevents.h bt_layout.h discovery.h ../world/clearedareas.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(GROUPCLEARED_SRC) -o $@
+groupcleared-test: build/groupcleared-test
+	./build/groupcleared-test
+	python3 -B mutants.py --sources "$(GROUPCLEARED_SRC)" --prefix build/mutant-groupcleared- $(GROUPCLEARED_MUTANTS) && echo KILLED $(words $(GROUPCLEARED_MUTANTS)) group cleared mutants
+.PHONY: groupcleared-test
+test: groupcleared-test
+OWNWEAR_SRC = ownwear_test.cpp ownwear.cpp
+OWNWEAR_MUTANTS = OWNWEAR_BUDGET OWNWEAR_TRANSITION OWNWEAR_FOLLOW OWNWEAR_CHANGE OWNWEAR_SETTLED
+build/ownwear-test: $(OWNWEAR_SRC) ownwear.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(OWNWEAR_SRC) -o $@
+ownwear-test: build/ownwear-test
+	./build/ownwear-test
+	python3 -B mutants.py --sources "$(OWNWEAR_SRC)" --prefix build/mutant-ownwear- $(OWNWEAR_MUTANTS) && echo KILLED $(words $(OWNWEAR_MUTANTS)) own wear mutants
+.PHONY: ownwear-test
+test: ownwear-test
 ANSWERGUARD_SRC = answerguard_test.cpp answerguard.cpp discovery.cpp
 ANSWERGUARD_MUTANTS = ANSWERGUARD_NEVER ANSWERGUARD_SKIP ANSWERGUARD_SLOT
 build/answerguard-test: $(ANSWERGUARD_SRC) answerguard.h gamelayout.h codepins.h codepatch.h wrapguard.h xboxpins_test.h fakexbox.h discovery.h | build

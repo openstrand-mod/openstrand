@@ -16121,6 +16121,22 @@ component table; `entity` alone is pose-only and cannot match a component pointe
 `native/mod/enemy_rules.hpp` `Separate`, `SeparateApplies`; their finding: a MULE has no physics capsule, so the local Sam's push on a copy
 is dropped). It reads the MULE actor's life state (+0xea0: 3, 4, 5 are not standing), its flags word (+0x88: bits 0 and 1 hidden, asleep) and
 the sequence word (+0xea4: bit 13 a game sequence holds it), all already used by the enemy puppets. Not run in a game.
+## Catcher cleared spheres: the append, and gazer flag bit 24 (2026-12-22)
+
+**Evidence:** static, in the decompiled C and the pinned Steam executable; not run in a game.
+
+- The catcher manager `C` (`image+0x7bee060`) keeps its cleared spheres at `+0xa8` (count, i32), `+0xac` (capacity, i32), `+0xb0` (data); an entry is 4 floats
+  {x, y, radius, seconds left}, starting at 300. The game appends in `0x2a1c0e0` (events `0x2fc57393` and `0x1fac9c2c`): `0x1907990(list, count+1)` grows the array
+  and returns the data pointer (capacity becomes n+2+n/8), the entry is written, the count rises, and `C+0x204` is set to 1 (no reader found). `group_cleared`
+  (`groupcleared.cpp`) does the same without the flag; `0x1907990` is pinned by its first 29 bytes (`48 89 5c 24 10 48 89 74 24 18 57 48 83 ec 20 8b f2 48 8b 79 08 48 8b d9 3b 51 04 7f 13`).
+  Readers: `0x2a158e0` (command 0 refuses inside a sphere) and the weather.
+- **Gazer flag bit 24 (`actor+0x1b4 & 0x1000000`).** Verified in `DSGazerGameActor::vfunc_28` (`0x2995210`): each update clears the bit, then sets it when
+  `0x2a15b40(C, actor+0x348)` returns 0, which is "the place is inside no eligible catcher territory": under the lock at `C+0x300` it walks the list at `C+0x330` (count) / `C+0x338`
+  (data); a territory counts when its parameter is null or its byte `+0xbb` is 0, and the place passes the sphere test `0x29fb820` (centre `T+0x20`, radius `T+0x80`).
+  The consequence: with bit 20 clear and bit 24 set, and the story state `0x262a860(...)` not 700, a boolean fact lookup (`0x1afcc10`) decides; false jumps over the part that sets bit 19 (`0x80000`).
+  **Not verified** (claims of the earlier audit): that a voidout crater removes the territory from that list (no writer of `C+0x330`/`+0x338` found by displacement search), and that bit 19
+  means "LOD 0 / not materialised". Treat both as unknown.
+
 ## Steam login ticket guard (from Stranded Together)
 
 Addresses taken from Stranded Together (TrollTaylor/stranded-together@781ee2a, native/mod/online_gate.cpp, world_rules.hpp). Same ds.exe: their VA

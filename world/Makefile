@@ -375,6 +375,14 @@ travel-test: build/travel-test
 .PHONY: travel-test
 test: travel-test
 
+CLEARED_SOURCES = clearedareas_test.cpp ../mod/groupcleared.cpp ../mod/groupevents.cpp ../mod/discovery.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/clearedareas-test: $(CLEARED_SOURCES) $(API) stats.h clearedareas.h world.h ../mod/groupcleared.h ../mod/groupevents.h | build
+	$(CXX) $(FLAGS) $(CLEARED_SOURCES) -o $@
+clearedareas-test: build/clearedareas-test
+	./build/clearedareas-test
+test: clearedareas-test
+.PHONY: clearedareas-test
+
 VOIDOUT_SOURCES = voidouts_test.cpp ../mod/groupvoidouts.cpp ../mod/groupevents.cpp ../mod/voidout.cpp ../mod/discovery.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/voidouts-test: $(VOIDOUT_SOURCES) $(API) stats.h voidouts.h world.h ../mod/groupvoidouts.h ../mod/groupevents.h ../mod/voidout.h | build
 	$(CXX) $(FLAGS) $(VOIDOUT_SOURCES) -o $@

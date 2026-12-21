@@ -2044,6 +2044,11 @@ struct Runtime final {
     mod::groupvoidouts::Group groupVoids;std::vector<std::u16string> voidLines;
     std::function<uint32_t()> groupVoidArea;uint64_t groupVoidAt=0;bool groupVoidTried=false;
     void tickGroupVoidouts(uint64_t now);
+    // Cleared areas (groupcleared.h): the sphere a won catcher fight leaves in the list, said to the server and written into the other games.
+    mod::groupcleared::Group groupCleared;std::vector<mod::groupevents::Answer> clearedReads;
+    std::function<uint32_t()> clearedArea;std::function<uint64_t(uint64_t,int32_t)> clearedGrow;uint64_t groupClearedAt=0,clearedRefusedAt=0;bool clearedTried=false;
+    void tickGroupCleared(uint64_t now);
+    bool clearedOn() const {return config.groupCleared&&config.groupEnemies&&config.storyShared;}
     // --- Deliveries made together in group play (together.h): with group_together, a standard order this porter completes
     // with other players near (shown here within 30 m in the last minute) is said to the server with who they were; the
     // server credits those its relay places near, with likes; every game reads its own credits and tells each once.
@@ -2222,6 +2227,8 @@ struct Runtime final {
     void tickBodies(uint64_t now);
     // The player's own look across a start from another player's save (ownlook.h; config keep_own_look): remembered, and put back once.
     void tickOwnLook(uint64_t now);
+    void tickOwnWear(uint64_t now);   // ownwear.h: the porter's own variant and worn gear, a diagnostic for a Sam found without suit and backpack
+    mod::ownwear::Watch ownWear;uint64_t ownWearAt=0,ownWearGearAt=0;mod::ownwear::Sample ownWearGear;
     std::unique_ptr<mod::ownlook::Keeper> ownLook;bool ownLookTried=false;mod::ownlook::Counters ownLookTold;
     bool tickOnce(std::string& err,bool gameContext=false);
     // One feature's part of a tick (a row of the tick's table, or FEATURE, in mod_runtime_tick.cpp), contained: an

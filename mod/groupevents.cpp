@@ -28,7 +28,7 @@ Answer parse(const std::string& text){
             #ifndef MUTANT_GROUPEVENTS_BOSSLIFE
             if(v.kind=="bosslife"){v.key=e.get("key").integer();v.value=e.get("value").integer();if(e.get("key").isInt()&&v.value>=0&&v.value<=1000)a.events.push_back(v);continue;}   // a gazer's life share (bts.h GazerHp, key with the gazer bit) and a boss part's (groupreplay.h)
 #endif
-            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene"&&v.kind!="timer"&&v.kind!="cutplan"&&v.kind!="step"&&v.kind!="fact"&&v.kind!="orderclaim"&&v.kind!="orderhide"&&v.kind!="setting"&&v.kind!="subtitle"&&v.kind!="titleflow")||!e.get("key").isInt()||!e.get("value").isInt())continue;
+            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="cleared"&&v.kind!="wear"&&v.kind!="cutscene"&&v.kind!="timer"&&v.kind!="cutplan"&&v.kind!="step"&&v.kind!="fact"&&v.kind!="orderclaim"&&v.kind!="orderhide"&&v.kind!="setting"&&v.kind!="subtitle"&&v.kind!="titleflow")||!e.get("key").isInt()||!e.get("value").isInt())continue;
             v.key=e.get("key").integer();v.value=e.get("value").integer();
             if(v.kind=="supply"){   // groupsupply.h: whose (party) and twelve counts
                 if(!e.get("party").isInt()||e.get("party").integer()<=0)continue;
@@ -71,8 +71,8 @@ Answer parse(const std::string& text){
                         bool fine=true;for(auto& x:e.get("data").items()){if(!x.isInt()||x.integer()<0||x.integer()>of::SubtitleWordMost)fine=false;else v.data.push_back(double(x.integer()));}
                         if(!fine||v.data[0]>3||v.data[3]>2)continue;}}
             }
-            if(v.kind=="order"||v.kind=="unit"||v.kind=="caseready"||world::storycases::finishKind(v.kind)||v.kind=="voidout"||v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan"||v.kind=="step"){   // cutscene: cutscenevote.h; timer: ordertimers.h
-                if(v.kind!="voidout"&&(!e.get("party").isInt()||e.get("party").integer()<=0))continue;
+            if(v.kind=="order"||v.kind=="unit"||v.kind=="caseready"||world::storycases::finishKind(v.kind)||v.kind=="voidout"||v.kind=="cleared"||v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan"||v.kind=="step"){   // cutscene: cutscenevote.h; timer: ordertimers.h
+                if(v.kind!="voidout"&&v.kind!="cleared"&&(!e.get("party").isInt()||e.get("party").integer()<=0))continue;
                 v.name=e.get("name").string();v.party=e.get("party").integer();v.age=std::max<int64_t>(0,e.get("age").integer());
                 bool fine=true;
                 auto numbers=[&](const char* k,std::vector<double>& out){for(auto& x:e.get(k).items()){const double n=x.real(std::nan(""));if(!std::isfinite(n))fine=false;else out.push_back(n);}};
@@ -110,7 +110,7 @@ std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind
     if(e.kind=="subtitle"&&e.value==1){v.set("text",e.text);v.set("speaker",e.speaker);json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
     if(e.kind=="titleflow"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);return v.dump();}   // the server sets the party and leader
     if(e.kind=="supply"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
-    if(e.party||finishing||e.kind=="voidout"||e.kind=="wear"||e.kind=="cutscene"||e.kind=="timer"||e.kind=="cutplan"){if(e.party&&!finishing&&e.kind!="cutscene"&&e.kind!="timer"&&e.kind!="cutplan")v.set("party",e.party);   // the server sets a cutscene, timer or plan entry's party
+    if(e.party||finishing||e.kind=="voidout"||e.kind=="cleared"||e.kind=="wear"||e.kind=="cutscene"||e.kind=="timer"||e.kind=="cutplan"){if(e.party&&!finishing&&e.kind!="cutscene"&&e.kind!="timer"&&e.kind!="cutplan")v.set("party",e.party);   // the server sets a cutscene, timer or plan entry's party
         auto numbers=[&](const char* k,const std::vector<double>& in){if(in.empty())return;json::Value a=json::Value::array();for(double x:in)a.push(std::floor(x)==x&&std::fabs(x)<9e15?json::Value(int64_t(x)):json::Value(x));v.set(k,a);};
         numbers("place",e.place);numbers("data",e.data);}
     return v.dump();}
