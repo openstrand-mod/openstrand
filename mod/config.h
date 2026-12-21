@@ -156,6 +156,7 @@ struct Config {
     // not yet verified in a live game. Needs group_enemy_authority and game_thread.
     bool groupEnemyNativeDamage=false;
     bool groupGazerHealth=true;             // group_gazer_health: a gazer another player hurt loses the same share of life here (bts.h GazerHp); needs group_enemies
+    bool groupCleared=true;                 // group_cleared: a cleared area (catcher fight won) is written into every other game of the shared story (groupcleared.h); acts with group_enemies and story_shared
     bool groupEnemyVitals=true;             // group_enemy_vitals: a followed MULE's life and stamina are its authority's (enemyhit.h follow); acts on members under the authority scheme (job traps with sync=authority, the camps with group_enemy_authority)
     bool groupEnemyPerceive=true;           // group_enemy_perceive: enemies perceive every Sam's body (perceive.h); inert without group_enemy_authority
     bool groupEnemyPerceiveApply=false;     // group_enemy_perceive_apply: the stimuli for other players' bodies and the removal guard are written to the game (perceive_stim.h); off until proven live

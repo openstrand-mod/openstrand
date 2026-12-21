@@ -203,6 +203,13 @@ Configuration: `group_gazer_authority` (off by default; needs `group_enemy_autho
 following and sleeping run live with two copies on one PC, a hunt or grab with two Sams not run
 ([STATUS.md](../../../STATUS.md#group-enemy-authority-gazers)).
 
+**What keeps this off by default (2026-12-22 audit; the default is unchanged).** Nothing game-free is wrong; what is missing is a live run: (1) a hunt and a
+grab with two Sams in one BT area (the puppet's actor update runs detection phase `+0x1a8`, whose effect on a puppet is unknown); (2) the hand-over with three
+players and release/wake when the owner leaves; (3) breath-hold and the scan are read as false, there is no validated reader; (4) `dskit smoke gazerhp` with and
+without the option; (5) Order 15's BT-area catcher fight with `host_fights` and `join_fights` while it runs. The launcher test asserts the key is never written,
+so the launcher needs a checkbox as well once those pass. A gazer hunt starts through `HuntStart` `0x29b8d60` (pinned in `huntertar.cpp`; Stranded Together's `bt_sense` calls
+the same function when the guest is found).
+
 Every game has the same gazers (the floating BTs) with the same locator UUID, and each game's copy notices its own game's porter
 only. With the option on, each gazer near this porter is a member of the same authority table as the MULEs: the game of the Sam it
 notices runs it awake and native, every other game's copy has its AI asleep and is placed and posed from the authority's
@@ -263,6 +270,27 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
 - **Not done, unknown.** The catchers and the hunters' hands (not followed). Pitch and roll of a puppet (placed upright by heading).
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
+
+## Cleared areas (group_cleared)
+
+Configuration: `group_cleared` (on by default; acts with `group_enemies` and `story_shared`, so only in a group's one shared story). Status: In development,
+built and tested without a game ([STATUS.md](../../../STATUS.md#group-cleared)).
+
+When a catcher is defeated the game leaves a cleared sphere (centre, radius, five minutes): `BringCatcher` refuses inside it and the weather there reads clear.
+A player who was near the fight but whose game had no copy of the catcher showed (a game's copy of it exists only near it) did not get the sphere. Now
+every game that sees a new sphere appear (`DSCatcherManager` `+0xa8` count, `+0xb0` list, entry {x, y, radius, seconds left}) says it once as a server `cleared` world
+event (rule `enemies`, kept 300 s in memory, [server-api.md](../server-api.md)); every other game of the story that does not have a sphere within 3 m
+of it adds one with the time that remains (what was said minus the age, minus the time since it was heard; nothing under 5 s, up to 8 tries).
+
+- **Late joiners.** The server holds the event for 300 s, so a player who joins within five minutes of the fight gets the sphere; one who joins later has nothing
+  to get (the sphere has ended).
+- **Quiet.** A sphere that is already in a save when the world loads is not news. Nothing is said or written while the fight's own shown copy (`host_fights`, `join_fights`)
+  or its 60 s clear-away window is on: that path adds and removes the sphere itself.
+- **The write.** The mod appends one 16-byte entry to the manager's list when there is room; with none it calls the game's own array grow `0x1907990` (code pinned) and
+  reads the new pointer and capacity back. It writes the entry before the count, at most 256 entries, and does not set the manager's flag `+0x204` that the game's own append
+  sets (nothing reads it: unknown). The Xbox build has no pinned grow; there it only writes in place and says when there is no room.
+- **Stranded Together.** Checked (`bt_mirror`, `bt_void`, `bt_sense`, `bt_markers`, `bt_catcher`, v1.0.15): no cleared-sphere sharing there; nothing taken.
+- **Not run in a game.** Whether the sphere keeps the BTs and the catcher away from the player who got it, and the count, are unproven live.
 
 ## A gazer another player hurt (group_gazer_health)
 

@@ -23,6 +23,7 @@
 #include "link_events.h"
 #include "together.h"
 #include "storyfacts.h"
+#include "clearedareas.h"
 #include "orderflags.h"
 #include "board.h"
 #include "cutscenevote.h"
@@ -596,6 +597,9 @@ private:
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
     static int64_t eventKeep(const std::string& kind){
+#ifndef MUTANT_CLEARED_EXPIRES
+        if(kind=="cleared")return clearedareas::KeepSeconds;   // a cleared sphere runs out in the game: so does what the server holds of it
+#endif
 #ifndef MUTANT_VOIDOUT_EXPIRES
         if(kind=="voidout")return INT64_MAX;   // persistent terrain, no invented wall-clock expiry
 #endif

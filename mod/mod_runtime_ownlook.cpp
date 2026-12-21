@@ -59,4 +59,29 @@ namespace mod_runtime {
         health.nowText("own_look",ownLook->mine().valid?"remembered; put back "+std::to_string(c.restores)+(c.restores==1?" time":" times")+" this game":"nothing remembered yet");
 #endif
     }
+    // The porter's own variant and worn gear, written to the log at transitions (ownwear.h). Reads only; nothing is sent or written.
+    void Runtime::tickOwnWear(uint64_t now){
+        if(!sampler||!config.gameThread||now-ownWearAt<1000)return;
+        ownWearAt=now;
+        const auto anchor=anchorNow();
+        mod::ownwear::Sample s;
+        uint64_t manager=0;
+        if(anchor.pose.available&&sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)&&manager)s.world=anchor.entity^manager;
+        s.inEvent=inEvent;s.loading=!inWorldNow();
+        s.settled=!inEvent&&!s.loading&&now-eventOverAt>=mod::activeTimers().gearSettleMs&&anchor.pose.available;
+        if(s.world){
+            if(auto v=mod::puppet::readBodyVariant(*sampler,anchor.entity)){
+                s.variantRead=true;s.worn=v->worn;s.wanted=v->wanted;s.state=v->state;s.suspect=mod::puppet::bodyVariantSuspect(*v);
+                s.variantName=mod::puppet::bodyVariantName(v->worn);}
+            if(s.settled){
+                if(now-ownWearGearAt>=4000||!ownWearGear.gearRead){
+                    ownWearGearAt=now;ownWearGear=mod::ownwear::Sample();
+                    auto nodes=gearNodes(anchor.entity);
+                    ownWearGear.gearRead=true;ownWearGear.pieces=unsigned(mod::gear::worn(nodes,sampler->base).size());
+                    for(auto& n:nodes)if(n.parent<0&&n.vtable==sampler->base+mod::gear::BackpackVtable){ownWearGear.backpack=true;break;}}
+                s.gearRead=ownWearGear.gearRead;s.pieces=ownWearGear.pieces;s.backpack=ownWearGear.backpack;
+            }else ownWearGear=mod::ownwear::Sample();
+        }
+        for(auto& line:ownWear.step(s,now))note((line+"\n").c_str());
+    }
 }

@@ -949,6 +949,25 @@ the control (58 and 61 fires). Both games alive, no fault record, the saves matc
 | Sent shells end with their burst | the same | `sent_shells_burst` |
 | Not yet run | a picture of a real drawn shell in flight, a second PC, WW2 and Vietnam | the carrier and its trail follow the sent arc |
 
+### A catcher's cleared area for every player (`group_cleared`)
+
+Design: [enemies.md](reference/features/enemies.md#cleared-areas-group_cleared). Built and tested without a game; not run live. Checked: the event
+round trip, said once per sphere, a sphere in a save is not news, the server rule and payload (`clearedareas_test`, 2 mutants), the write on a fake manager memory
+with and without room, and 15 mutants (`groupcleared-test`). Both `fake.so` and the MinGW `mod.dll` build.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Far player gets the area | two games in one shared story; one beats a catcher, the other stands 300 m away with no catcher copy | `CLEARED applied` in the other log; `BringCatcher` command 0 refuses there |
+| Late joiner | a third game joins 2 minutes later | it gets the area with about 180 s left |
+| Fight player unchanged | the player who fought | no second sphere within 3 m (list count +1) |
+
+### The porter's own worn gear (`OWNWEAR` log lines)
+
+A diagnostic only, no key and nothing written to the game: the log gets an `OWNWEAR` line at the first look in a world, a new world, a game event or a load beginning and ending,
+5 s and 30 s after those, when the body variant or the worn pieces/backpack change, and a warning (at most 5 per world) while the porter wears no suit or no gear. At most 24
+lines per 10 minutes. It is there for the open case of a Sam found without suit, boots and backpack: the next occurrence names the transition. Tested without a game
+(`ownwear-test`, 5 mutants); not run live.
+
 ### A gazer another player hurt (`group_gazer_health`)
 
 Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). No run in the game yet: the checks below are what the key waits for. `dskit smoke gazerhp TAG` (its `worldbts` line ends `seen N seen_gazer N`: the `bosslife` events read from the server, and those with the gazer bit) runs the first, a control with the key off in the second game, and the repeat with `group_gazer_authority` (a cold run; `GAZERHP_STAGES=share`, `control` or `authority` runs one variant on its own; the hurt there is a poke on s0, whether s0 runs the gazer or follows it; the authority stage judges that s1 follows, not counted twice and never raised).

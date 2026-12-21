@@ -634,6 +634,12 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
     higher generation, or the same generation and a higher sequence (`409` otherwise); the same again keeps it. Cap: 16
     entries/player, a finished one (`0`, `5`) makes room (`429` otherwise); 24 says per 10 s/player (`429`). A kick
     removes the player's entries. Entries of linked servers are not exchanged.
+- `cleared`
+  - Payload: `key` (52-bit hash of the area and the whole-metre x, y), `value: 1`, `place: [x,y,0]`, `data: [radius, seconds left, area]`
+  - Rule: `enemies`
+  - Expiry / persistence: 300 s (memory only; not saved in `world.json`, not exchanged over links)
+  - Special rules: A catcher's cleared sphere (`group_cleared`). `radius` 0 to 2000 m exclusive, `seconds left` 0 to 600, `area` an integer 0 to 65534, finite
+    coordinates below 100000 (`400` otherwise). The read shows `age`; a receiver takes `seconds left - age` as what remains.
 - `voidout`
   - Payload: `key` (52-bit area+cm hash), `value: 1`, `place: [x,y,z]`, `data: [radius, yaw, areaFlags]`
   - Rule: `enemies`

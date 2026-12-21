@@ -61,12 +61,12 @@ constexpr uint64_t HuntStart=0x29b8d60,TarRead=0x29be1f0,FoundHandler=0x29c49d0,
 // "DSCatcherJellyfishManager" J (0x120, vtable 0x3e09388, no RTTI).
 namespace DSCatcherJellyfishManager { constexpr uint64_t Slot=0x7becbc0,Vtable=0x3e09388; }
 // "DSCatcherManager" C (0x4f0, vtable 0x3daf258, no RTTI; ctor 0x29f12c0): fight records +0x88 (count) / +0x90,
-// running +0xa0, cleared +0xa8 / +0xb0, first parameter +0xc0, lock +0xe8, craters +0x280, pending +0x290, crater
+// running +0xa0, cleared +0xa8 (count) / +0xac (capacity) / +0xb0 (data), first parameter +0xc0, lock +0xe8, craters +0x280, pending +0x290, crater
 // resource +0x2a0, counter +0x2a8, dirty +0x2ac, territory lock +0x300, territories +0x308 (count) / +0x310, picked
 // +0x328, eligible +0x330 (count) / +0x338.
 namespace DSCatcherManager {
 constexpr uint64_t Slot=0x7bee060,Vtable=0x3daf258;
-constexpr uint64_t RecordCount=0x88,Records=0x90,Running=0xa0,ClearedCount=0xa8,Cleared=0xb0,FirstParam=0xc0,Lock=0xe8,
+constexpr uint64_t RecordCount=0x88,Records=0x90,Running=0xa0,ClearedCount=0xa8,ClearedCapacity=0xac,Cleared=0xb0,FirstParam=0xc0,Lock=0xe8,
     Craters=0x280,Pending=0x290,CraterResource=0x2a0,CraterCounter=0x2a8,CraterDirty=0x2ac,TerritoryLock=0x300,
     TerritoryCount=0x308,Territories=0x310,Picked=0x328,EligibleCount=0x330,Eligible=0x338;
 }

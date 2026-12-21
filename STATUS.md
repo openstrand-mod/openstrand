@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 39 | 45 | 0 | 84 |
+| [New — please test](#new--please-test) | 0 | 39 | 46 | 0 | 85 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 82 | 75 | 18 | 218 |
+| All | 43 | 82 | 76 | 18 | 219 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -136,6 +136,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-markers"></a>Map markers shared (`group_markers`) | Both | In development | — | [record](docs/VERIFICATION.md#map-markers-shared-in-group-play) |
 | <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | Both | In development (following and sleeping run live, hunts and grabs not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
 | <a id="group-enemy-vitals"></a>A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out (`group_enemy_vitals`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
+| <a id="group-cleared"></a>A catcher's cleared area reaches every player of the shared story, also one who had no copy of the catcher (`group_cleared`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#a-catchers-cleared-area-for-every-player-group_cleared) |
 | <a id="group-gazer-health"></a>A gazer another player hurt loses the same share of life in your game, with no authority option needed (`group_gazer_health`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#a-gazer-another-player-hurt-group_gazer_health) |
 | <a id="group-corpses"></a>A dead MULE's corpse is shared: lying, carried by a porter or gone, in every game (`group_corpses`, `group_corpse_apply`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#a-dead-mules-corpse-shared-group_corpses-group_corpse_apply) |
 | <a id="group-baggage-gate"></a>No cargo moves into a MULE or a MULE post held for another game (`group_baggage_gate`, `group_baggage_gate_apply`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply) |

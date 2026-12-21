@@ -1880,6 +1880,20 @@ test = "Developer test: two players in group play at one MULE camp (the lab verb
 needs = "two-pcs"
 
 [[feature]]
+id = "group-cleared"
+name = "A catcher's cleared area reaches every player of the shared story, also one who had no copy of the catcher"
+pillar = "both"
+area = "enemies"
+keys = ["group_cleared"]
+status = "In development"
+status_note = "built and tested without a game"
+record = "docs/VERIFICATION.md#a-catchers-cleared-area-for-every-player-group_cleared"
+next = "live-test"
+task = "Two or three games in one shared story: beat a catcher in one, check the others have the cleared sphere (a catcher command 0 is refused there) and that the fighter gets no second one."
+test = "Developer test: two players in the shared story, one stands 300 m from the other. Do: the near one beats a catcher. Expect: within seconds the far one's log has `CLEARED applied` and a catcher call is refused where the sphere is."
+needs = "two-pcs"
+
+[[feature]]
 id = "group-gazer-health"
 name = "A gazer another player hurt loses the same share of life in your game, with no authority option needed"
 pillar = "both"
