@@ -449,6 +449,12 @@ static void objects(){
     {Job k=j;k.objects[1].spawn.count=5;expand(k);CHECK(k.triggers[0].actions[1].count==5&&canonical(k).find("\"asset\":\"mule\",\"count\":5")!=std::string::npos);}
     {Job k=j;k.triggers[0].actions[1].count=6;adopt(k);CHECK(k.objects[1].spawn.count==6&&k.objects.size()==2);
      Action fresh=k.triggers[0].actions[1];fresh.object.clear();k.triggers[0].actions.push_back(fresh);adopt(k);CHECK(k.objects.size()==3&&k.objects[2].id=="o1"&&k.triggers[0].actions.back().object=="o1");}
+    // Near: it comes when a runner is within so many metres of it, not before, and once.
+    {const std::string near=replaceOnce(doc(b,"{\"place\":[\"o7\"]}"),"{\"enter\":\"a1\"}","{\"near\":100}");Job k=must(near);CHECK(k.triggers[0].when.metres==100&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"when\":{\"near\":100}")!=std::string::npos);
+     k.objects[0].spawn.at={150,10,0};expand(k);Runner r(k,1,Mode::Race);uint64_t ms=1000;double first=-1;size_t came=0;
+     for(double x=0;x<=120;x+=0.6){Sample s;s.ms=ms+=100;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;Out o;r.feed(s,o);for(auto& d:o.actions)if(d.action.kind==ActionKind::Spawn){++came;if(first<0)first=x;}}
+     CHECK(came==1&&first>=49&&first<=52);
+     CHECK(refusal(replaceOnce(near,"\"near\":100","\"near\":5")).find("20 to 400")!=std::string::npos&&refusal(replaceOnce(near,"{\"place\":[\"o7\"]}","{\"message\":\"x\"}")).find("near needs")!=std::string::npos);}
     // One object placed by two triggers is one object; one that nothing places yet stays in the job, and asks for nothing.
     {Job k=must(replaceOnce(doc(a,"{\"place\":[\"camp\"]}"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}","{\"place\":[\"camp\"],\"where\":\"team\"}"));CHECK(k.objects.size()==1&&k.triggers[1].actions[0].object=="camp"&&canonical(must(canonical(k)))==canonical(k));
      k.triggers[1].actions[0].count=3;adopt(k);CHECK(k.objects[0].spawn.count==3&&k.triggers[0].actions[0].count==3);}

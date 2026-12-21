@@ -933,7 +933,7 @@ runs and boards to the new digest.
 | `stages` | 1..32 `{"id", "any": false, "objectives": [1..8]}` |
 | `finish` | null or `{"at", "radius": 2..50 (10)}` |
 | `restrictions` | at most 16 `{"rule", "on": "fail", "who": "each", …}`: `corridor` (needs `route.must_follow`), `no_vehicles`, `time_limit` (`"seconds"` 1..43200), `min_cases` (`"cases"` 1..40), `no_death`, `no_down`, `no_caught`, `no_fast_travel`; `on: "penalty"` needs `"penalty"` 1..3600 s. Phase 2 rules are refused "not checkable in this build" |
-| `triggers` | at most 64 `{"id", "when", "who": "first", "once": true, "every": 0 or 10..3600, "do": [1..8 actions]}`; `once: false` needs `every` |
+| `triggers` | at most 500 `{"id", "when", "who": "first", "once": true, "every": 0 or 10..3600, "do": [1..8 actions]}`; `once: false` needs `every` |
 | `pvp` | null (shove only), or `actions` listing `shove` and/or `battery`, each once; `friendly_fire` must be false |
 
 Ids (`paths`, `checkpoints`, `areas`, `objects`, `stages`, `triggers`): 1..16 of `a-z 0-9 _ -`, unique across the whole job; `start` and
@@ -947,7 +947,8 @@ registry as `Sample::spawns`; a release or a lifetime's end is not a defeat), `{
 
 `when` (one condition key): `{"enter": area}`, `{"leave": area}`, `{"checkpoint": id}`, `{"stage": id, "at":
 "start"|"end"}`, `{"after": seconds, "since": "start"|"stage"}`, `{"down": true}`, `{"caught": true}`,
-`{"cases_below": 1..40}`, and `{"cleared": trigger id}` (another trigger with a `place`: true once every
+`{"cases_below": 1..40}`, `{"near": 20..400}` (a runner is within so many metres of something the trigger places; Strandbox gives it to
+an enemy placed with no trigger, at 200), and `{"cleared": trigger id}` (another trigger with a `place`: true once every
 group of its traps in this game is beaten, waves and respawns included; the runner takes it only for a trap this run set
 off; a server's replay of a track does not see it).
 

@@ -473,7 +473,7 @@ Result Editor::trigger(jobs::Trigger t,const std::vector<std::string>& w,size_t 
     auto on=number(w[at]),which=number(w[at+1]),sec=number(w[at+2]);
     if(!on||!which||!sec)return refuse("the condition's numbers");
     std::string why;if(!when(t,*on,*which,*sec,why))return refuse(why);
-    if(draft_.triggers.size()>=jobs::TriggersMax)return refuse("at most 64 triggers");
+    if(draft_.triggers.size()>=jobs::TriggersMax)return refuse("at most 500 triggers");
     remember();t.id=nextId('t');t.who=jobs::Who::First;t.once=true;draft_.triggers.push_back(t);changed();
     std::string cond=t.when.kind==jobs::WhenKind::After?"after "+std::to_string(t.when.seconds)+" s":t.when.kind==jobs::WhenKind::CasesBelow?"cases below "+std::to_string(t.when.cases):std::string(onName(unsigned(*on)))+(t.when.ref.empty()?"":" "+t.when.ref);
     return done(t.id+": "+cond+" -> "+jobs::actionName(t.actions.front().kind));
@@ -792,7 +792,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else if(k=="finish")return refuse("the last checkpoint is the finish (or the end of the line)");
         else{const auto* kind=spawnkinds::find(k);if(!kind)return refuse("there is no "+k+" to place");
             if(!spawnkinds::ready(*kind))return refuse(k+": not available: "+spawnkinds::refusal(*kind));
-            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            if(draft_.objects.size()>=jobs::ObjectsMax||draft_.triggers.size()>=jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
             o.kind=scene::Kind::Enemy;o.asset=k;o.radius=float(kind->spread);o.count=1;}
         if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
         const auto id=s.place(o);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
@@ -802,6 +802,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
             changedAny=s.move(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});what="moved "+said(chosen.size());}
         else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));what="turned "+said(chosen.size());}
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
+            if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
             const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
             if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}

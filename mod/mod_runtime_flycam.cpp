@@ -2,7 +2,9 @@
 #include "runtime.h"
 #include "runtime_headers.h"
 #include "assets.h"
+#include "groupsignals.h"
 #include "scene.h"
+#include "testmode.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -206,7 +208,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(!flycamApis.cast)why="the ground cannot be read in this game build";
         else if(!flycamApis.observer.available())why="the world cannot follow the camera in this game build";
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
-        flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;
+        flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand){std::vector<mod::flyedit::Item> items{{"checkpoint","Checkpoint"},{"area","Area"},{"start","Start of the job"}};
             for(size_t i=0;i<mod::assets::count();++i){const auto a=mod::assets::at(i);if(a.refused.empty())items.push_back({a.name,a.name});}
             flyHand=std::make_unique<mod::flyedit::Hand>(std::move(items));flyHand->hold("checkpoint");}
@@ -232,6 +234,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres||to==FlyReturn::Play){flycamView.at={p[0],p[1]-6,p[2]+4};flycamView.yaw=0;flycamView.pitch=0.4;}
         flycamApis.observer.set(flycamView.at);
     }
+    bool Runtime::flyHurt(uint64_t now){
+        if(now<flyBloodAt+250||!sampler)return false;
+        flyBloodAt=now;const auto anchor=anchorNow();if(!anchor.entity)return false;
+        const auto blood=mod::groupsignals::readGauges(*sampler,mod::testmode::statusComponent(*sampler,sampler->base,anchor.entity)).blood;
+        const bool hurt=blood&&flyBlood&&*blood<*flyBlood-0.01f;
+        flyBlood=blood;return hurt;
+    }
     void Runtime::flyTick(uint64_t now){
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
         if(flyReturn!=FlyReturn::No){
@@ -244,6 +253,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             flycamStop(play?"to play the job":"back to Sam");flyPlay=play;
             if(!play)strandboxShow();
             return;}
+        // Someone hurts him while his player is away: back to him at once, with the reason.
+        if(flyHurt(now)){strandboxSay("Sam is being hurt: back to him");note("STRANDBOX Sam lost blood in flight\n");flyBack(FlyReturn::ToSam);return;}
         // Where the middle of the view meets the ground, and what is there.
         const auto a=mod::flycam::aim(flycamApis.cast,flycamView,600);
         flyAim=mod::flyedit::Aim();flyAim.found=a.found;flyAim.from=worldPoint(flycamView.at);

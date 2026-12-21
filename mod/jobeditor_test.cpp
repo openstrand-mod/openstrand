@@ -483,23 +483,23 @@ int main(){
     {jobeditor::Editor x;x.apply("new",at(0,0),1);auto ok=[&](const std::string& l){return x.apply(l,at(0,0)).ok;};
      assert(!ok("moveto 1 2 3")&&!ok("put dragon 1 2 3")&&!ok("put mule 1 2")&&!ok("put mule 1 2 x")&&!ok("put finish 1 2 3"));
      assert(ok("put checkpoint 50 10 0")&&ok("put checkpoint 100 10 0")&&x.valid()&&x.draft().checkpoints.size()==2&&x.draft().stages[0].objectives[0].checkpoints.size()==2);
-     // Enemies placed with no trigger are there from the start: one trigger for all of them.
+     // Enemies placed with no trigger come when a runner is near: a trigger each.
      assert(ok("put mule 60 10 5 3")&&ok("put soldier 70 10 5")&&x.valid()&&x.draft().objects.size()==2&&x.draft().objects[0].spawn.count==3);
-     assert(x.draft().triggers.size()==1&&x.draft().triggers[0].when.kind==jobs::WhenKind::After&&x.draft().triggers[0].actions.size()==2);
+     assert(x.draft().triggers.size()==2&&x.draft().triggers[0].when.kind==jobs::WhenKind::Near&&x.draft().triggers[0].actions.size()==1&&x.draft().triggers[1].actions[0].object==x.draft().objects[1].id);
      const auto mule=x.draft().objects[0].id,soldier=x.draft().objects[1].id;assert(x.selected()==std::vector<std::string>{soldier});
      // Pointed at from above, moved, and taken back in one step though the drag went through many places.
      assert(ok("pick 60 110 5 60 100 5")&&x.selected()==std::vector<std::string>{mule});
      assert(ok("drag begin"));for(int i=1;i<=20;++i)assert(ok("moveto "+std::to_string(60+i)+" 10 5"));assert(ok("drag end")&&x.draft().objects[0].spawn.at.x==80&&x.draft().triggers[0].actions[0].at.x==80);
      assert(ok("undo")&&x.draft().objects[0].spawn.at.x==60&&x.draft().triggers[0].actions[0].at.x==60);
      assert(ok("pickadd 70 110 5 70 100 5")&&x.selected().size()==2&&ok("group")&&ok("sel none")&&ok("sel "+mule)&&x.selected().size()==2);
-     assert(ok("dup 160 10 5")&&x.draft().objects.size()==4&&x.draft().objects[3].spawn.at.x==170&&x.draft().objects[2].group!=x.draft().objects[0].group&&x.draft().triggers[0].actions.size()==4&&x.valid());
-     assert(ok("del")&&x.draft().objects.size()==2&&x.valid()&&x.selected().empty());
+     assert(ok("dup 160 10 5")&&x.draft().objects.size()==4&&x.draft().objects[3].spawn.at.x==170&&x.draft().objects[2].group!=x.draft().objects[0].group&&x.draft().triggers.size()==4&&x.valid());
+     {const auto d=x.apply("del",at(0,0));assert(d.ok&&d.line.find("trigger")==std::string::npos);}assert(x.draft().objects.size()==2&&x.draft().triggers.size()==2&&x.valid()&&x.selected().empty());
      assert(ok("sel next")&&x.selected().front()=="start"&&!ok("del")&&ok("moveto 5 10 5")&&x.draft().start.at.x==5&&x.draft().start.radius==10);
      // Deleting an area takes the trigger it set off with it, and says so; undo brings both back.
      assert(ok("put area 90 10 0")&&ok("size 40")&&x.draft().areas[0].radius==40);const auto area=x.draft().areas[0].id;
-     assert(ok("message 0 0 0 Careful")&&x.draft().triggers.size()==2&&x.valid());assert(ok("sel "+area));
-     {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("trigger t2")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==1&&x.draft().areas.empty());}
-     assert(ok("undo")&&x.draft().triggers.size()==2&&x.draft().areas.size()==1&&x.valid());
+     assert(ok("message 0 0 0 Careful")&&x.draft().triggers.size()==3&&x.valid());assert(ok("sel "+area));
+     {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("trigger t3")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==2&&x.draft().areas.empty());}
+     assert(ok("undo")&&x.draft().triggers.size()==3&&x.draft().areas.size()==1&&x.valid());
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
      {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}

@@ -23,7 +23,7 @@ namespace mod::jobs {
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
 constexpr unsigned Format=4,FormatFirst=1;
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
-constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=64,ActionsMax=8;
+constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
 constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
 constexpr unsigned VersionMax=1000000,TeamMax=32,ZoneMin=2,ZoneMax=50,CircleMax=500,CasesMax=40;
 constexpr unsigned SecondsMax=43200,PenaltyMax=3600,EveryMin=10,RainMin=10,RainMax=600,MarkerMin=5,MarkerMax=600,MulesEastMax=50;
@@ -85,8 +85,11 @@ enum class Rule : uint8_t { Corridor, NoVehicles, TimeLimit, MinCases, NoDeath, 
 const char* ruleName(Rule);
 struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;unsigned seconds=0,cases=0,penalty=0; };
 // Cleared (format 3): every group of a trigger's spawn traps beaten (its waves and respawns too; spawnreg TrapState).
-enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared };
-struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0; };
+enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared, Near };
+// Near: a runner is within `metres` (on the ground) of something this trigger places. What stands far away comes only when
+// someone does: its ground is loaded then, and it is not fighting the wildlife for an hour before.
+struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0,metres=0; };
+constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is loaded for about 600 m around a runner
 // Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
 // a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); a titan or a
 // whale runs through the arena load (bosstrap.h: the boss's arena objects streamed where the porter is, then catcherfar

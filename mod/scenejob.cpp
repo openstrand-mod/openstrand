@@ -7,8 +7,8 @@ using scene::Kind;
 namespace {
 unsigned whole(float v,unsigned lo,unsigned hi){const float r=std::round(v);return r<float(lo)?lo:r>float(hi)?hi:unsigned(r);}
 template<class L> bool has(const L& l,const std::string& id){for(auto& x:l)if(x.id==id)return true;return false;}
-bool beginning(const jobs::Trigger& t){   // everything there from the start: after 0 s, once, only placing
-    if(t.when.kind!=jobs::WhenKind::After||t.when.seconds||t.when.sinceStage||!t.once||t.who!=jobs::Who::First)return false;
+bool byItself(const jobs::Trigger& t){   // made here for things placed with no trigger: they come when a runner is near
+    if(t.when.kind!=jobs::WhenKind::Near||!t.once||t.who!=jobs::Who::First)return false;
     for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Spawn)return false;
     return true;}
 }
@@ -46,7 +46,7 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
                 return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage));}),t.actions.end());
             again|=t.actions.size()!=before;
 #ifndef MUTANT_SCENEJOB_DANGLING
-            if(gone||t.actions.empty()){if(!beginning(t))say("trigger "+t.id);j.triggers.erase(j.triggers.begin()+long(i));again=true;continue;}
+            if(gone||t.actions.empty()){if(!byItself(t))say("trigger "+t.id);j.triggers.erase(j.triggers.begin()+long(i));again=true;continue;}
 #else
             (void)gone;
 #endif
@@ -85,12 +85,13 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(o.yaw!=0){auto with=a.options;if(trapopts::put(with,"yaw",std::to_string(int(std::lround(o.yaw))%360)).empty()&&trapopts::check(with,a.spawn,a.behaviour).empty()&&trapopts::unbuilt(with,a.spawn,a.behaviour).empty())a.options=with;}
             if(!before.count(o.id)&&!placed.count(o.id))fresh.push_back(o.id);
             j.objects.push_back(e);break;}}
-    if(!fresh.empty()){
-        jobs::Trigger* t=nullptr;for(auto& x:j.triggers)if(beginning(x)){t=&x;break;}
-        if(!t){jobs::Trigger n;std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
-            for(unsigned k=1;n.id.empty();++k)if(!ids.count("t"+std::to_string(k)))n.id="t"+std::to_string(k);
-            n.when.kind=jobs::WhenKind::After;j.triggers.push_back(n);t=&j.triggers.back();}
-        for(auto& id:fresh)for(auto& e:j.objects)if(e.id==id){auto a=e.spawn;a.object=id;a.where=jobs::Where::Self;t->actions.push_back(a);}}
+    // One trigger each, so that each comes when a runner is near it, not all at once.
+    std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
+    unsigned k=1;
+    for(auto& id:fresh)for(auto& e:j.objects)if(e.id==id){
+        jobs::Trigger t;for(;t.id.empty();++k)if(!ids.count("t"+std::to_string(k)))t.id="t"+std::to_string(k);
+        t.when.kind=jobs::WhenKind::Near;t.when.metres=jobs::NearDefault;
+        auto a=e.spawn;a.object=id;a.where=jobs::Where::Self;t.actions.push_back(a);j.triggers.push_back(t);}
     prune(j,removed);jobs::expand(j);return j;
 }
 }

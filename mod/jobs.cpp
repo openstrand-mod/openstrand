@@ -129,6 +129,7 @@ When when(const V& v,const std::string& w){
         const V& b=v.members()[0].second;if(!(b.kind()==V::Bool&&b.boolean()))bad(w+": must be true");c.kind=v.has("down")?WhenKind::Down:WhenKind::Caught;}
     else if(v.has("cases_below")){only(v,w,{"cases_below"});c.kind=WhenKind::CasesBelow;c.cases=whole(v.get("cases_below"),w+".cases_below",1,CasesMax);}
     else if(v.has("cleared")){only(v,w,{"cleared"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");}
+    else if(v.has("near")){only(v,w,{"near"});c.kind=WhenKind::Near;c.metres=whole(v.get("near"),w+".near",NearMin,NearMax);}
     else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
     else bad(w+": unknown condition \""+v.members()[0].first+"\"");
     return c;
@@ -364,7 +365,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(r.rule==Rule::Corridor&&!(j.line&&j.line->mustFollow))bad("rule corridor needs a route with must_follow");
                 for(auto& o:j.restrictions)if(o.rule==r.rule)bad(w+" is given twice");
                 j.restrictions.push_back(r);}}
-        if(v.has("triggers")){const V& l=v.get("triggers");if(!l.isArray()||l.items().size()>TriggersMax)bad("triggers: at most 64");
+        if(v.has("triggers")){const V& l=v.get("triggers");if(!l.isArray()||l.items().size()>TriggersMax)bad("triggers: at most 500");
             for(auto& x:l.items()){only(x,"triggers",{"id","when","who","once","every","do"});if(!x.has("id")||!x.has("when")||!x.has("do"))bad("a trigger needs id, when and do");
                 Trigger t;t.id=ident(x.get("id"),"triggers.id");fresh(t.id,"triggers");const std::string w="trigger "+t.id;
                 t.when=when(x.get("when"),w+".when");
@@ -403,6 +404,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
             if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
             if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
+            if(t.when.kind==WhenKind::Near){bool places=false;for(auto& a:t.actions)places|=a.kind==ActionKind::Spawn;if(!places)bad(w+": near needs something it places");}
             if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // another trigger that places something
                 if(t.when.ref==t.id)bad(w+": cleared names its own trigger");
                 for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)spawn|=a.kind==ActionKind::Spawn;
@@ -457,7 +459,8 @@ std::string whenJson(const When& w){
     case WhenKind::Down:return "{\"down\":true}";
     case WhenKind::Caught:return "{\"caught\":true}";
     case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";
-    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+"}";}
+    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+"}";
+    case WhenKind::Near:return "{\"near\":"+u(w.metres)+"}";}
     return "{}";
 }
 std::string actionJson(const Action& a){
@@ -1236,6 +1239,12 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
         case WhenKind::Cleared:for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==w.ref)now=beaten_.count(x)>0;break;
+#ifndef MUTANT_JOB_NEAR_ANYWHERE
+        case WhenKind::Near:if(s.inWorld)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&route::ground(a.at,s.at)<=double(w.metres))now=true;
+            break;
+#else
+        case WhenKind::Near:now=true;break;
+#endif
         }
         const bool edge=now&&!condition_[t];condition_[t]=now;
         if(!edge)continue;

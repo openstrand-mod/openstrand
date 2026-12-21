@@ -11,7 +11,7 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:64,ActionsMax:8,
+const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,NearMin:20,NearMax:400,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
@@ -80,6 +80,7 @@ function when(v,w){
  if(has(v,'down')||has(v,'caught')){only(v,w,['down','caught']);if(n!==1)bad(w+': one condition');if(Object.values(v)[0]!==true)bad(w+': must be true');return {kind:has(v,'down')?'down':'caught'};}
  if(has(v,'cases_below')){only(v,w,['cases_below']);return {kind:'cases_below',cases:whole(v.cases_below,w+'.cases_below',1,L.CasesMax)};}
  if(has(v,'cleared')){only(v,w,['cleared']);return {kind:'cleared',ref:ident(v.cleared,w+'.cleared')};}
+ if(has(v,'near')){only(v,w,['near']);return {kind:'near',metres:whole(v.near,w+'.near',L.NearMin,L.NearMax)};}
  if(has(v,'damage_above'))bad(w+': damage_above is not checkable in this build');
  bad(w+': unknown condition "'+Object.keys(v)[0]+'"');}
 const findKind=name=>SPAWN_KINDS.find(k=>k.name===name);
@@ -216,7 +217,7 @@ function parseValue(v){
    if(name==='corridor'&&!(j.route&&j.route.mustFollow))bad('rule corridor needs a route with must_follow');
    for(const o of j.restrictions)if(o.rule===name)bad(w+' is given twice');
    j.restrictions.push(r);}}
- if(has(v,'triggers')){const l=v.triggers;if(!Array.isArray(l)||l.length>L.TriggersMax)bad('triggers: at most 64');
+ if(has(v,'triggers')){const l=v.triggers;if(!Array.isArray(l)||l.length>L.TriggersMax)bad('triggers: at most 500');
   for(const x of l){only(x,'triggers',['id','when','who','once','every','do']);if(!has(x,'id')||!has(x,'when')||!has(x,'do'))bad('a trigger needs id, when and do');
    const t={id:ident(x.id,'triggers.id'),when:null,who:'first',once:true,every:0,actions:[]};fresh(t.id,'triggers');const w='trigger '+t.id;
    t.when=when(x.when,w+'.when');if(has(x,'who'))t.who=WHO[pick(x.who,w+'.who',WHO)];
@@ -251,6 +252,7 @@ function parseValue(v){
   if(k==='enter'||k==='leave')area(t.when.ref,w);
   if(k==='checkpoint')cp(t.when.ref,w);
   if(k==='stage_start'||k==='stage_end')stage(t.when.ref,w);
+  if(k==='near'&&!t.actions.some(a=>a.kind==='spawn'))bad(w+': near needs something it places');
   if(k==='cleared'){let spawn=false;if(t.when.ref===t.id)bad(w+': cleared names its own trigger');
    for(const x of j.triggers)if(x.id===t.when.ref)for(const a of x.actions)spawn=spawn||a.kind==='spawn';
    if(!spawn)bad(w+': cleared names '+t.when.ref+', which is not a trigger with a spawn');}
@@ -290,6 +292,7 @@ function whenJson(w){
  case 'after':return '{"after":'+w.seconds+',"since":"'+(w.sinceStage?'stage':'start')+'"}';
  case 'down':return '{"down":true}';
  case 'caught':return '{"caught":true}';
+ case 'near':return '{"near":'+w.metres+'}';
  case 'cases_below':return '{"cases_below":'+w.cases+'}';
  case 'cleared':return '{"cleared":'+q(w.ref)+'}';}
  return '{}';}
@@ -688,7 +691,7 @@ const WHENS={
  stage_end:{label:'a stage ends',make:j=>({ref:j.stages.length?j.stages[0].id:''}),ref:'stage'},
  after:{label:'seconds have passed',make:()=>({seconds:30,sinceStage:false})},
  down:{label:'a runner is down',make:()=>({})},caught:{label:'a runner is caught by BTs',make:()=>({})},
- cases_below:{label:'the cases carried fall below',make:()=>({cases:1})},
+ cases_below:{label:'the cases carried fall below',make:()=>({cases:1})},near:{label:'a runner is near what it places',make:()=>({metres:200})},
  cleared:{label:'a spawn trap is cleared',make:j=>({ref:(j.triggers.find(t=>t.actions.some(a=>a.kind==='spawn'))||{id:''}).id}),ref:'spawn'}};
 const OBJECTIVES={
  reach:{label:'Reach checkpoints',make:j=>({checkpoints:j.checkpoints.slice(0,1).map(c=>c.id),order:true,all:false})},
@@ -724,6 +727,7 @@ function whenForm(j,t){
  if(spec.ref==='stage')parts.push(sel(ids(j.stages),w.ref,v=>set(x=>{x.ref=v;})));
  if(spec.ref==='spawn')parts.push(sel(ids(j.triggers.filter(x=>x.id!==t.id&&x.actions.some(a=>a.kind==='spawn'))),w.ref,v=>set(x=>{x.ref=v;})));
  if(w.kind==='after'){parts.push(num(w.seconds,0,L.SecondsMax,v=>set(x=>{x.seconds=v;})),sel([['start','s since the start'],['stage','s since the stage began']],w.sinceStage?'stage':'start',v=>set(x=>{x.sinceStage=v==='stage';})));}
+ if(w.kind==='near')parts.push(num(w.metres,L.NearMin,L.NearMax,v=>set(x=>{x.metres=v;})),h('span',{},' m'));
  if(w.kind==='cases_below')parts.push(num(w.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})));
  return h('div',{},...parts);}
 function objectiveForm(j,st,o,i){
@@ -903,7 +907,7 @@ function triggersPanel(j){
    if(k.actions.length>=L.ActionsMax)return {error:'at most 8 actions in a trigger'};k.actions.push(Object.assign({kind:state.newAction,where:'self'},ACTIONS[state.newAction].make(state.newAction==='stage'?x:mid())));})),
    btn('Delete trigger',()=>done(draft.remove('trigger',t.id))));
   p.push(h('div',{class:'jeitem'},...parts));}
- p.push(btn('Add a trigger',()=>edit(x=>{if(x.triggers.length>=L.TriggersMax)return {error:'at most 64 triggers'};
+ p.push(btn('Add a trigger',()=>edit(x=>{if(x.triggers.length>=L.TriggersMax)return {error:'at most 500 triggers'};
   x.triggers.push({id:E.freshId(x,'t'),when:{kind:'after',seconds:30,sinceStage:false},who:'first',once:true,every:0,actions:[{kind:'message',where:'self',text:'Something is coming.'}]});})));
  return section('triggers','Triggers ('+j.triggers.length+' of '+L.TriggersMax+')',...p);}
 function rulesPanel(j){
