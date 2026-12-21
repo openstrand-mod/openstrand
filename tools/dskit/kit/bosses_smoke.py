@@ -3719,7 +3719,7 @@ def hits():
         elif STRIKE and slot == visitor:   # the game's own hit on the visitor's asleep copy
             before = expected
             ds(slot, 'cmd', 'puppet.cargo', 'bossstrike', '500')
-            landed = until(lambda: (v := first_lives_equal(bosses())) is not None and v < before - .5 and v, 30)
+            landed = until(lambda: (v := first_lives_equal(bosses())) is not None and v < before - (.1 if first['catchers'][0].get('titan') else .5) and v, 30)   # 500 of a titan's 200,000 is 0.25 %
             report['visitor_strike'] = dict(command='bossstrike 500', before=before, after=landed,
                                             lines=re.findall(r'^BOSSMIRROR strike[^\n]*', log(slot)[mark[slot]:], re.M))
             check('visitor_strike_delivered', re.search(r'^BOSSMIRROR strike: delivered', log(slot)[mark[slot]:], re.M))
