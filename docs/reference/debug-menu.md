@@ -103,7 +103,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
 - `puppet.cargo`
   - Verbs: `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`,
     `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID/2000000+ID*10+K`, `gazer 1/2`, `catcher
-    0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain
+    0/1/4/100+N`, `storybosshit 100+N`, `bossstrike AMOUNT [finish]`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain
     S`, `unitlose`, `unit`, `order N/+1e9/+2e9`, `mule
     0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`,
     `replay N`, `replaylog 0/1`, `privateroom 1/2` (0, the direct exit, is refused: it crashed the game twice),

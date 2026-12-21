@@ -38,6 +38,9 @@ struct Ops {
     std::function<bool(bool hidden)> setHidden;                            // vt+0x48
     std::function<bool(float life)> writeLife;
     std::function<bool(int life,int max)> postGauge;                       // Cliff's gauge message
+    // Higgs: give the copy the owner's phase (0..2) as the game's own phase setter 0x2fe3320 does: phase +0x154, the
+    // phase's full life +0x160+4p, +0x172 cleared (+0x15c from +0x16c in phase 0). Null for Cliff.
+    std::function<bool(int phase)> setPhase;
 };
 // The newest frame of the owner's boss.
 struct Frame {
@@ -48,7 +51,7 @@ struct Frame {
     int bossPhase=-1;          // the owner's Higgs phase
     double ageMs=-1;
 };
-struct Counters {uint64_t freezes=0,releases=0,refreezes=0,places=0,teleports=0,lifeWrites=0,gauges=0,hides=0,shows=0,holds=0,defeats=0;};
+struct Counters {uint64_t freezes=0,releases=0,refreezes=0,places=0,teleports=0,lifeWrites=0,gauges=0,hides=0,shows=0,holds=0,defeats=0,phases=0;};
 class Engine {
 public:
     Engine(Kind,Ops,std::function<void(const std::string&)> log);

@@ -50,8 +50,25 @@ inline bool pointUsable(float x,float y,float z){
 }
 inline constexpr float HitAmountMax=500.f;
 inline bool amountOk(float amount){return amount>=0.f&&amount<=HitAmountMax;}
+// The kind the game gives a hit entry only for Higgs's scripted phase-2 finish (MsgDSHiggsTarryDamage kind 6, sent by the
+// player's own action 0x2893080): his applier sets the phase-2 life to 0 for it instead of flooring at 1 (0x2fea2e0).
+inline constexpr uint8_t HitKindNone=0,HitKindHiggsFinish=6;
+inline constexpr bool finishHit(Kind k,uint8_t hitKind){return hitKind==HitKindHiggsFinish&&k==Kind::Higgs;}
 // A phase the copy follows (the unknown phase, negative, is held only by a boss that takes any).
 inline constexpr bool phaseOk(const Profile& p,int phase){return p.maxPhase>=3||(phase>=0&&phase<=p.maxPhase);}
+
+// The Higgs phase a visitor's frozen copy is given to follow the owner's boss (0..2, the phase half of the game's state
+// word; 3 is the ending and is never written). The copy's game does not advance its own phase from a written life: the game
+// changes the phase by its script and the phase setter 0x2fe3320 (actor+0x154, life = the phase's full life). -1: leave it.
+inline constexpr int phaseToSet(Kind k,int ownerPhase,int copyPhase){
+#ifndef MUTANT_MIRROR_PHASE_FOLLOW
+    if(k!=Kind::Higgs)return -1;
+    if(ownerPhase<0||ownerPhase>2||copyPhase<0||copyPhase>2||copyPhase==ownerPhase)return -1;
+    return ownerPhase;
+#else
+    (void)k;(void)ownerPhase;(void)copyPhase;return -1;
+#endif
+}
 
 // ---- Placing (Stranded Together enemy_rules.hpp Band, NotHolding) ----------------------------------------------------------
 enum class Drive : uint8_t { None, Set, Teleport };
@@ -190,6 +207,15 @@ inline constexpr bool copyDefeatDone(Kind k,bool realized,bool dead,int phase,bo
 inline constexpr float CopyDefeatLife=1.f;
 inline constexpr unsigned CopyDefeatTries=40;
 inline constexpr bool copyDefeatLower(float life,float maxLife){return maxLife>0.f&&life>CopyDefeatLife;}
+// The copy's death needs the game's own scripted finish where its normal hit only floors: Higgs's phase 2 (his applier's
+// kind-6 entry, MsgDSHiggsTarryDamage from the player's action). Elsewhere the pinned reference attack's hit ends a phase.
+inline constexpr uint8_t copyDefeatKind(Kind k,int phase){
+#ifndef MUTANT_MIRROR_COPY_FINISH
+    return k==Kind::Higgs&&phase==2?HitKindHiggsFinish:HitKindNone;
+#else
+    (void)k;(void)phase;return HitKindNone;
+#endif
+}
 // Cliff's last section index from his config's share of life per section (0.25: four sections, the last index 3); 0 when unreadable.
 // His life function puts the next section line at max - max*share*(sections+1): at the last index the line is at 0, so a blow kills.
 inline constexpr uint32_t cliffLastSection(float share){
@@ -211,10 +237,11 @@ inline constexpr uint32_t releaseUndoBits(const Profile& p,bool ownerKnown,bool 
     return p.showAfterRelease&&ownerKnown&&ownerHidden?2u:3u;}
 
 // ---- The owner side: the gates for a hit a visitor landed ------------------------------------------------------------------
-enum class HitR : uint8_t { Applied, NotShared, WrongId, Unrealized, Dead, Phase3, Asleep, TooFar, Attack, Values, Rate, Lethal, Failed, Immune, NoChange, Count };
+enum class HitR : uint8_t { Applied, NotShared, WrongId, Unrealized, Dead, Phase3, Asleep, TooFar, Attack, Values, Rate, Lethal, Finish, Failed, Immune, NoChange, Count };
 inline const char* text(HitR r){
     static const char* const k[]={"applied","not shared","not this boss","not realized here","dead","phase 3","asleep or hidden","the point is beyond 8 m of its root",
-        "an attack a hit cannot carry","values out of range","over 10 hits a second","lethal (the target's life <= 1, group_boss_hits_lethal off)","the apply did not deliver",
+        "an attack a hit cannot carry","values out of range","over 10 hits a second","lethal (the target's life <= 1, group_boss_hits_lethal off)",
+        "a finish that is not Higgs's phase 2","the apply did not deliver",
         "immune (its handler drops the hit)","no change (its life did not move)"};
     static_assert(sizeof k/sizeof k[0]==unsigned(HitR::Count),"HitR text");
     return unsigned(r)<unsigned(HitR::Count)?k[unsigned(r)]:"?";
@@ -248,6 +275,7 @@ struct HitIn {
     uint16_t attack=0;
     float amount=0;
     bool rateOk=true,lethalAllowed=false;
+    bool finish=false;         // a kind-6 finish (Higgs's phase-2 special hit)
     float life=0;
 };
 inline HitR hitGate(const HitIn& h){
@@ -265,6 +293,14 @@ inline HitR hitGate(const HitIn& h){
 #endif
     if(!amountOk(h.amount))return HitR::Values;
     if(!h.rateOk)return HitR::Rate;
+#ifndef MUTANT_MIRROR_FINISH
+    if(h.finish){
+        // Higgs's scripted finish exists only in his last story phase (his applier floor is lifted by kind 6 there); it is
+        // the ending, not damage, so the lethal guard (the floor of his phase-2 life) does not refuse it.
+        if(p.kind!=Kind::Higgs||h.phase!=2)return HitR::Finish;
+        return HitR::Applied;
+    }
+#endif
 #ifndef MUTANT_MIRROR_LETHAL
     if(lethalRefused(p,h.lethalAllowed,h.life,h.phase))return HitR::Lethal;
 #endif

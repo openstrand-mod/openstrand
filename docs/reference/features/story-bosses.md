@@ -56,8 +56,9 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   this game's is not applied (status `phase_mismatch`; the report's damage still raises the watermark).
 - **A misread does not drop a fight.** In a fight (owner or visitor), a look that does not see it (`BossBattle` off
   without `AfterBeatBoss`, or a boss that could be read and was not) is waited out for `MisreadGraceMs` (1.5 s, status
-  `misreads`) before the fight is left; nothing is sent or written meanwhile. A refusal, death and a real defeat act at
-  once.
+  `misreads`) before the fight is left; nothing is sent or written meanwhile. A look with the game's loading, setup, pause or
+  cutscene flags and `BossBattle` off is held as a cutscene between phases, not counted as a misread or a leave (test
+  `settlingHold`, mutant `SETTLING_DROPS`). A refusal, death and a real defeat act at once.
 - **The titan (catcher type 3).** It has no catcher base component (live: "active catcher component not found" in the
   Boss Battle replay 289), so the reader looks for its `DSCatcherTitanDamageComponent` (vtable `0x3dac080`, owner
   entity at `+0x48`) and reads the life from that component's state block: `S = *(component+0x880)`, life `S+0x50`,
@@ -178,9 +179,13 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release
   (`Occupied{0}`). Placing is a band: nothing inside 5 cm, a set (`vt+0x10` and `Entity_ExportedSetWorldTransform`) within 2 m,
   the actor teleport (`vt+0x40`) beyond it at most every 500 ms. A copy 10 m off after 3 teleports in 2 s is released and left alone for 5 s.
-  Frames older than 500 ms hold the copy where it is; older than 3 s release it. Higgs's phase 3 (the ending) is held and, after 5 s,
-  released. The hidden flag follows the owner's boss only when the mod hid it. The copy's life is the owner's percent of the phase's full life,
-  never below 1; Cliff's gauge is posted as the game's own life function posts it (`0x2fe9c10`). A frozen copy also shows
+  Frames older than 500 ms hold the copy where it is; older than 3 s release it. Higgs's phase 3 (a one-update reset to the script's
+  initial phase, and what the reader sees past his last phase; Stranded Together's `docs/enemy-sync.md@05c5d18`) is held and, after 5 s,
+  released; Stranded Together's shared Higgs writes neither the copy's phase nor its death, so the follow and the finish are ours. The copy's life is the owner's percent of the phase's full life, never below 1; Cliff's gauge is posted as the game's own life
+  function posts it (`0x2fe9c10`). A frozen Higgs copy follows the owner's phase (`phaseToSet`): when the owner's phase (0..2, his state's
+  phase + 1) differs from the copy's, the copy is given the owner's phase as the game's own phase setter `0x2fe3320` does (phase `+0x154`,
+  the phase's full life from `+0x160 + 4 p`, `+0x172` cleared, `+0x15c` from `+0x16c` in phase 0); phase 3 is never written, and the
+  existing phase gate then applies the owner's percent in the same phase (test `higgsPhaseFollow`, mutant `MIRROR_PHASE_FOLLOW`). A frozen copy also shows
   the owner's Higgs's or Cliff's own pose on the same story pose stream as the catcher (live 2026-12-15, replay 290: about
   500 poses heard and every pose given to the copy's model).
 - **The defeat.** The owner's defeat (Cliff state 2, or the flag) latches a hold: the copy stays frozen and is placed while frames come, hidden once
@@ -191,15 +196,22 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   (`bossmirror_glue.cpp`): each second, the copy's life goes to the floor (1 point) and one hit of the profile's attack goes through the
   game's own hit path, until the game's own death runs (Cliff's state 2, Higgs past his last phase) or this game's `AfterBeatBoss` rises,
   at most 40 tries. Cliff's copy first gets the owner's section count (his `+0x210`, the last section: his life function puts the next
-  section line at `max - max*share*(count+1)`, so a copy whose count never moved would catch every blow at its first line). Meanwhile
-  the visitor's game starts no fight of its own (`holdDefeatQuiet`).
+  section line at `max - max*share*(count+1)`, so a copy whose count never moved would catch every blow at its first line). Higgs's copy
+  in phase 2 needs his scripted finish, not damage: his applier floors a normal hit at 1 life, so the defeat hit is sent as his kind-6
+  entry (`copyDefeatKind`, marked by the applier detour, mutant `MIRROR_COPY_FINISH`). Meanwhile the visitor's game starts no fight of
+  its own (`holdDefeatQuiet`).
 - **The hits** (`group_boss_hits`). While the copy is frozen, the two damage appliers (Cliff `0x2fb6fb0`, Higgs `0x2fea2e0`) of
-  the visitor's game drop the local damage and capture the hit (attack, life damage, point). The hit rides in the visitor's Report (format 111,
-  flag bit 2: a count and up to 4 hits of 20 bytes, each with a sequence number) until it is 3 s old or pushed out; the owner takes each once.
-  The owner gates it (`hitGate`): the attack must be one a hit carries (1..0x18c, not 0x180; Higgs only his own list), the amount at most 500, the
-  point within 8 m of the boss, the boss not dead, asleep, immune or in phase 3, at most 10 hits a second from one visitor, and, unless
-  `group_boss_hits_lethal`, not when the boss's life is at 1 or less. A hit that passes is applied through the game's own path
-  (`damageapply.h`: an attack context, one DamageInfo, the boss's `OnHit`), so the game's damage, stagger and credit rules run. With
+  the visitor's game drop the local damage and capture the hit (attack, life damage, point, and Higgs's entry kind: 6 is his phase-2 scripted
+  finish, `MsgDSHiggsTarryDamage` from the player's action `0x2893080`). The hit rides in the visitor's Report (format 111, flag bit 2:
+  a count and up to 4 hits of 21 bytes, each with a sequence number and a kind byte: 0, or 6 for Higgs's phase-2 finish) until it is 3 s
+  old or pushed out; the owner takes each once. The owner gates it (`hitGate`): the attack must be one a hit carries (1..0x18c, not 0x180;
+  Higgs only his own list), the amount at most 500, the point within 8 m of the boss, the boss not dead, asleep, immune or in phase 3,
+  at most 10 hits a second from one visitor, and, unless `group_boss_hits_lethal`, not when the boss's life is at 1 or less. A kind-6
+  finish is accepted only on Higgs in his phase 2 and skips the lethal guard: it is the ending, not damage (mutant `MIRROR_FINISH`). A hit
+  that passes is applied through the game's own path (`damageapply.h`: an attack context, one DamageInfo, the boss's `OnHit`), so the
+  game's damage, stagger and credit rules run. A relayed finish marks the next applier entry for that Higgs entity as kind 6
+  (`hook::finishNext`), so the owner's own applier sets his phase-2 life to 0 and his game ends him (mutants `APPLIER_FINISH`,
+  `APPLIER_CAPTURE_KIND`); a pending mark is cleared when the hit is not delivered or the entry is not that entity's. With
   `group_boss_scale`, when n >= 2 players share the boss (`damageScale`: 1/(1+0.5(n-1)), floor 0.1), the owner's applier detours
   (`0x2fb6fb0` Cliff `entry+0x00`, `0x2fea2e0` Higgs `entry+0x40`, leaving Higgs phase-2 special `kind == 6` untouched) scale the
   native life-damage entry for the owner's active Cliff or Higgs actor/entity (both bosses ignore `DamageInfo.amount` and derive damage
@@ -211,10 +223,12 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
   attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
   The Titan has the same path but the static check only; it is not different code.
-- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names; for the story catcher, the whale and a BT-area fight's catcher the finishing attack `0x168`, on a visitor's asleep copy too) on this game's own Cliff, Higgs, story catcher, whale or BT-area fight's catcher through the game's hit path. It refuses the titan: a hit with no attacker made his notify handler (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a2f860`) read a null entity (live 2026-12-17, a first-chance fault and a 15 s hang in the visitor's game): on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
-- **Tests.** `bossmirror_rules_test.cpp` (9 mutants, `MIRROR_COPY_DEFEAT_LIFE`: a copy's life of 0 taken as its defeat), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling fake oracle, 8 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
+- **Lab.** `puppet.cargo bossstrike AMOUNT [finish]` makes one hit (the attack the boss's profile names; for the story catcher, the whale and a BT-area fight's catcher the finishing attack `0x168`, on a visitor's asleep copy too) on this game's own Cliff, Higgs, story catcher, whale or BT-area fight's catcher through the game's hit path. `finish` (Higgs only; refused on Cliff) makes the hit his phase-2 kind-6 finish: on a frozen copy the applier captures it as a finish and relays it, on a live Higgs his own game ends him. It refuses the titan: a hit with no attacker made his notify handler (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a2f860`) read a null entity (live 2026-12-17, a first-chance fault and a 15 s hang in the visitor's game): on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N [finish]`), so an acceptance can check the pinned attack's native life damage, the detour's write and a marked kind-6 finish. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
+- **Tests.** `bossmirror_rules_test.cpp` (12 mutants: `MIRROR_COPY_DEFEAT_LIFE`, `MIRROR_PHASE_FOLLOW`, `MIRROR_FINISH`, `MIRROR_COPY_FINISH` for Higgs's phases and kind-6 finish), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling fake oracle, 13 mutants, including `APPLIER_FINISH` and `APPLIER_CAPTURE_KIND`: the finish kind captured, relayed and marked on the owner's entry), `bossmirror_test.cpp` (engine over a fake copy, 8 mutants, `MIRROR_PHASE_FOLLOW`: the copy phase follows the owner's), `damageapply_test.cpp`
   (the DamageInfo sequence over a fake memory, 4 mutants), and the hit, mirror, finish and human-defeat cases of `storyboss_test.cpp`
-  (`STORYBOSS_HUMAN_DEFEAT_DROPPED`: the beaten human boss's fight closed as a type change) and `fights_test.cpp` (`FIGHT_FINISH_OFF`).
+  (`STORYBOSS_HUMAN_DEFEAT_DROPPED`: the beaten human boss's fight closed as a type change; `STORYBOSS_SETTLING_DROPS`: a
+  between-phase cutscene dropping the fight; `higgsFinishRelayed`: a relayed kind-6 finish refused outside phase 2 and applied
+  with its kind in phase 2) and `fights_test.cpp` (`FIGHT_FINISH_OFF`).
 - **Live checks** (1, 2 and 3 run on 2026-12-10, 4 on 2026-12-17 for the Boss Battle replays of Higgs (290, one phase) and Cliff (292); the results are in `mod/game_offsets.md` and `docs/VERIFICATION.md`; 5 and 6 not run; check 2's mapping was disproved: the amount is ignored, the attack decides the damage): (1) a visitor's Cliff freezes on `Occupied{1}`, follows the owner and is released on `Occupied{0}`; (2) a relayed
   applier-level damage through `DamageInfo.amount` takes the same life off the owner's boss as it took in the visitor's game (the mapping
   between the applier's units and the DamageInfo amount is unverified); (3) a hematic `0x168` hit ends a catcher at any life; (4) the

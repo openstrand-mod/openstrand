@@ -527,9 +527,14 @@ namespace mod_runtime {
                     }else row+="no understood story boss ("+l.refusalReason+")";
                     note((row+"\n").c_str());
                 }
-                // "bossstrike AMOUNT": one hit of that life damage (at most 500) on this game's own Cliff, Higgs, story catcher or BT-area fight's catcher through the game's hit path
-                // (the boss copy's lab check: a frozen copy's applier captures it, a live boss takes it as a weapon's).
-                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bossstrike")){
+                // "bossstrike AMOUNT [finish]": one hit of that life damage (at most 500) on this game's own Cliff, Higgs, story catcher or BT-area fight's catcher through the game's hit path
+                // (the boss copy's lab check: a frozen copy's applier captures it, a live boss takes it as a weapon's). "finish" makes a Higgs hit
+                // his phase-2 kind-6 finish (the applier entry marked kind 6: on a frozen copy it is captured as a finish and relayed, on a live
+                // Higgs his own game ends him; refused on anything else).
+                {
+                std::string bt=text;bool finish=false;
+                if(auto at=bt.find(" finish");at!=std::string::npos){finish=true;bt.erase(at,7);}
+                if(auto v=mod::puppet::parseCargoCommand(bt,mod::runStamp(),"bossstrike")){
                     mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
                     humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
                     auto u=mod::ui::read(*sampler,sampler->base,cache.available);
@@ -563,13 +568,21 @@ namespace mod_runtime {
                         const bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,float(std::min<uint32_t>(*v,500)));
                         row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the fight's catcher"+(g->fightCopiesAsleep()?" (an asleep copy)":"");
                     }
+                    else if(finish&&!l.understood)row+="refused: the kind-6 finish is Higgs's phase-2 finish only";
                     else if(!l.understood||l.parts.empty()||!l.parts[0].humanEntity)row+="no human story boss here ("+l.refusalReason+")";
                     else{
                         const auto k=l.kind==ds::broadcast::StoryBossHiggs?mod::bossmirror::Kind::Higgs:mod::bossmirror::Kind::Cliff;
-                        const bool ok=g->strike(l.parts[0].humanEntity,mod::bossmirror::profile(k).testAttack,float(std::min<uint32_t>(*v,500)));
-                        row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to "+mod::storyboss::kindName(l.kind);
+                        const bool asFinish=finish&&k==mod::bossmirror::Kind::Higgs;
+                        if(finish&&!asFinish)row+="refused: the kind-6 finish is Higgs's phase-2 finish only";
+                        else{
+                            const bool ok=asFinish?g->strikeFinish(l.parts[0].humanEntity,mod::bossmirror::profile(k).testAttack,float(std::min<uint32_t>(*v,500)))
+                                                  :g->strike(l.parts[0].humanEntity,mod::bossmirror::profile(k).testAttack,float(std::min<uint32_t>(*v,500)));
+                            row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to "+mod::storyboss::kindName(l.kind)
+                                +(asFinish?" as the phase-2 finish (kind 6)":"");
+                        }
                     }
                     note((row+"\n").c_str());
+                }
                 }
                 // "bossapplier": the last applier entry the detours saw on a boss that is not a watched copy (read only): the
                 // attack, its raw life damage, the detour's output, the armed target and the entry count. A live acceptance
@@ -580,7 +593,7 @@ namespace mod_runtime {
                     else{
                         std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"BOSSAPPLIER "<<mod::bossmirror::profile(r.kind).name
                             <<" attack 0x"<<std::hex<<unsigned(r.attack)<<std::dec<<" raw "<<r.raw<<" out "<<r.out<<" factor "<<r.factor
-                            <<" target "<<(r.targetMatch?"matched":"unarmed")<<" "<<(r.scaled?"scaled":"unchanged")<<" calls "<<r.calls<<"\n";
+                            <<" target "<<(r.targetMatch?"matched":"unarmed")<<" "<<(r.scaled?"scaled":"unchanged")<<" calls "<<r.calls<<(r.finish?" finish":"")<<"\n";
                         note(o.str().c_str());
                     }
                 }

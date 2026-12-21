@@ -31,11 +31,14 @@ constexpr uint8_t StateDead=2;
 }
 // DSCliffDamageComponent (vtable 0x3e2c8e0): actor = [comp+0x60]; the entity's component list finds it.
 namespace DSCliffDamageComponent { constexpr uint64_t Vtable=0x3e2c8e0,Actor=0x60,Hud=0x58,HudId=0x314,HudLock=0x318; }
-// DSHiggsGameActor (vtable 0x3e2b738): phase u8 +0x154 (0..2; 3 is the ending), life +0x158, the full life of phase p at
-// +0x160 + 4p, the phase-2 "down" latch u8 +0x174, flags +0x150 (0x20: Occupied, handler 0x2fd57f0 behind the thunk 0x2ff2a40).
+// DSHiggsGameActor (vtable 0x3e2b738): phase u8 +0x154 (0..2; 3 is a one-update reset to the script's initial phase, and what
+// the reader sees past his last phase), life +0x158, the full life of phase p at +0x160 + 4p, the phase-2 "down" latch u8 +0x174,
+// flags +0x150 (0x20: Occupied, handler 0x2fd57f0 behind the thunk 0x2ff2a40).
 namespace DSHiggsGameActor {
 constexpr uint64_t Vtable=0x3e2b738,UnitVtable=0x3e2b878,SetPlace=0x22f8aa0,Hidden=0x2fc58e0,Sleep=0x2fdd890;
 constexpr uint64_t Phase=0x154,Life=0x158,PhaseFull=0x160,Down=0x174,Flags=0x150;
+// The phase setter 0x2fe3320 clears +0x172 and, in phase 0, copies +0x16c to +0x15c (the phase's difficulty word).
+constexpr uint64_t PhaseRelease=0x172,PhaseDifficulty=0x16c,PhaseDifficultyOut=0x15c;
 constexpr uint32_t Occupied=0x20;
 }
 // The common actor calls: the actor teleport (vt+0x40), Entity_ExportedSetWorldTransform, PostToActor (registry, actor id,

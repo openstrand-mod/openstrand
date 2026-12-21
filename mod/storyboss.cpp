@@ -61,7 +61,7 @@ bool Mirror::operator==(const Mirror& o) const {
         pos==o.pos&&yawCode(yaw)==yawCode(o.yaw)&&vel==o.vel;
 }
 bool Hit::operator==(const Hit& o) const {
-    return seq==o.seq&&attack==o.attack&&floatBits(amount)==floatBits(o.amount)&&part==o.part&&offset==o.offset;
+    return seq==o.seq&&attack==o.attack&&floatBits(amount)==floatBits(o.amount)&&part==o.part&&offset==o.offset&&kind==o.kind;
 }
 namespace {
 void putMirror(std::vector<uint8_t>& b,const Mirror& m){
@@ -180,6 +180,7 @@ std::vector<uint8_t> encode(const Report& r){
         for(auto& h:r.hits){
             if(!(std::isfinite(h.amount)&&h.amount>=0.f&&h.amount<=1.0e6f))return b;
             for(float c:h.offset)if(!std::isfinite(c)||std::fabs(c)>327.0)return b;
+            if(h.kind!=mod::bossmirror::HitKindNone&&!(r.kind==bc::StoryBossHiggs&&h.kind==mod::bossmirror::HitKindHiggsFinish))return b;
         }
     }
     b.reserve(8+4*r.damage.size()*(hasStagger?2:1)+(r.hits.empty()?0:1+HitBytes*r.hits.size()));
@@ -196,6 +197,7 @@ std::vector<uint8_t> encode(const Report& r){
         for(auto& h:r.hits){
             put(b,h.seq,4);put(b,h.attack,2);put(b,floatBits(h.amount),4);put(b,h.part,4);
             for(float c:h.offset)put(b,uint16_t(cms(double(c))),2);
+            b.push_back(h.kind);
         }
     }
     return b;
@@ -231,7 +233,9 @@ std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
             Hit h;h.seq=uint32_t(get(b.data()+o,4));h.attack=uint16_t(get(b.data()+o+4,2));h.amount=bitsFloat(uint32_t(get(b.data()+o+6,4)));
             h.part=uint32_t(get(b.data()+o+10,4));
             for(unsigned k=0;k<3;++k)h.offset[k]=float(sget(b.data()+o+14+2*k,2))/100.f;
+            h.kind=b[o+20];
             if(!(std::isfinite(h.amount)&&h.amount>=0.f&&h.amount<=1.0e6f))return std::nullopt;
+            if(h.kind!=mod::bossmirror::HitKindNone&&!(r.kind==bc::StoryBossHiggs&&h.kind==mod::bossmirror::HitKindHiggsFinish))return std::nullopt;
             r.hits.push_back(h);
         }
     }
@@ -575,6 +579,7 @@ void StoryBoss::takeHits(const Report& r,VisitorInfo& v,uint64_t source,const Lo
         in.attack=h.attack;in.amount=h.amount;
         in.rateOk=v.rate.ok(double(now));
         in.lethalAllowed=settings_.lethal;
+        in.finish=mod::bossmirror::finishHit(in.kind,h.kind);
         in.life=l.bossLife>=0?l.bossLife:1.0e9f;   // unknown: the guard does not refuse what it cannot see
         auto verdict=mb::hitGate(in);
 #ifdef MUTANT_STORYBOSS_HIT_UNGATED
@@ -911,8 +916,17 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
     // In a fight, a look that does not see it (BossBattle off with no AfterBeatBoss, or a boss that could be read and was
     // not) is waited out for MisreadGraceMs before the fight is left. A refusal, death and a real defeat act at once.
     {const bool humanOff=(l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)&&!humanEnabled(settings_,l.kind);
-     const bool unseen=role_!=Role::None&&!humanOff&&!l.dead&&
+     // A cutscene between phases (a human boss has one) or a pause can read BossBattle off while the game still plays the
+     // fight: a look with the loading, setup, pause or cutscene flags is not the fight gone, nor a misread.
+#ifndef MUTANT_STORYBOSS_SETTLING_DROPS
+     const bool settlingHold=!l.inBoss&&!l.defeated&&l.settling;
+     const bool unseen=role_!=Role::None&&!humanOff&&!l.dead&&!settlingHold&&
          ((!l.inBoss&&!l.defeated)||(l.inBoss&&l.available&&l.starting&&!l.understood));   // starting: the boss not read, but readable
+#else
+     const bool settlingHold=false;
+     const bool unseen=role_!=Role::None&&!humanOff&&!l.dead&&
+         ((!l.inBoss&&!l.defeated)||(l.inBoss&&l.available&&l.starting&&!l.understood));
+#endif
 #ifndef MUTANT_STORYBOSS_MISREAD_DROPS
      if(unseen){
          if(!misreadSince_){misreadSince_=now;++counters_.misreads;}
@@ -921,6 +935,11 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
      else misreadSince_=0;
 #else
      (void)unseen;
+#endif
+#ifndef MUTANT_STORYBOSS_SETTLING_DROPS
+     if(role_!=Role::None&&settlingHold){handleNews(l,client,now);return;}   // a cutscene or pause between phases: the fight is held, news still taken
+#else
+     (void)settlingHold;
 #endif
     }
     // The start of this BossBattle, moved on while the game still loads or plays the opening cutscene.
@@ -1270,7 +1289,7 @@ Local readLocal(const discovery::Sampler& s,mod::ImageBase base,const std::array
     const bool higgsFistfight=(uiFlags&ui::bit(34))!=0;
     const bool memoriesOfCliff=(uiFlags&ui::bit(51))!=0;
     const bool settling=(uiFlags&(ui::LoadingMask|ui::PausedMask|ui::CutsceneMask|ui::bit(26)))!=0;   // + Setup
-    l.defeated=afterBeat;
+    l.defeated=afterBeat;l.settling=settling;
 #ifndef MUTANT_STORYBOSS_REPLAY_READ
     if(isReplay&&!acceptReplays)return l;
 #else
@@ -1281,7 +1300,7 @@ Local readLocal(const discovery::Sampler& s,mod::ImageBase base,const std::array
     if(!bossBattle&&!isReplay)return l;
     auto catchers=readStoryCatchers(s,base);
     if(!bossBattle&&catchers.empty()&&!(isReplay&&(higgsFistfight||memoriesOfCliff||ww1||m650Beach)))return l;
-    l.inBoss=true;l.settling=settling;
+    l.inBoss=true;
     if(!catchers.empty()){
         uint8_t chosen=0;
         double minDist=1e18;
@@ -1399,6 +1418,7 @@ Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const 
         Part p;p.address=0x2000+i;p.percent=lives_[i];
         if(hasStagger_&&i<staggers_.size()){p.hasStagger=true;p.stagger=staggers_[i];}
         p.catcherType=kind_==bc::StoryBossWhale?2:kind_==bc::StoryBossTitan?3:0;
+        if(isHumanKind(kind_)){p.humanKind=kind_;p.humanPhase=humanPhase;}
         if(!isHumanKind(kind_))p.catcherId=uint32_t(i+1);
         l.parts.push_back(p);
     }
