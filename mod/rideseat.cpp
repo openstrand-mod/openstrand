@@ -3,6 +3,13 @@
 #include <algorithm>
 #include <limits>
 namespace mod::rideseat {
+bool placedUsable(const std::optional<Transform>& placed){
+#ifndef MUTANT_RIDESEAT_ENTITY_POSE
+    return placed&&placed->position!=Vec{};
+#else
+    (void)placed;return false;
+#endif
+}
 Transform place(const Transform& v,const Vec& l){
     Transform t=v;
     for(size_t k=0;k<3;++k)t.position[k]=v.position[k]+l[0]*double(v.rotation[k])+l[1]*double(v.rotation[3+k])+l[2]*double(v.rotation[6+k]);

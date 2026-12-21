@@ -78,6 +78,11 @@ int main(){
         for(int i=1;i<=10;++i)m.add(i/100.0);m.add(std::nan(""));CHECK(m.size()==10);
         const auto r=m.take();CHECK(r.frames==10&&std::abs(r.most-0.10)<1e-12&&std::abs(r.p90-0.09)<1e-12&&r.median>=0.05&&r.median<=0.06);
         CHECK(m.size()==0);}
+    {   // a fleet display vehicle is read from where the mod put it, not from its entity (which lags it); a vehicle never put is read from its entity
+        std::optional<Transform> none;CHECK(!placedUsable(none));
+        CHECK(!placedUsable(Transform{}));
+        CHECK(placedUsable(vehicle(0,10,0)));
+    }
     if(!failures)std::puts("rideseat ok");
     return failures?1:0;
 }

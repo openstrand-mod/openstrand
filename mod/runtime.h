@@ -761,7 +761,7 @@ struct Runtime final {
     // Other players who ride (rideseat.h): the vehicles drawn here (this porter's own, the followers of the others' and their display
     // vehicles), each one's path as drawn in the last frames, and where a rider sits in one of them now. A passenger's seat, once found,
     // is kept for the ride while its vehicle is drawn (riderSeats, rideseat::Seating).
-    struct RiderVehicle{uint64_t entity=0;uint8_t kind=0;uint64_t owner=0;};   // owner: whose vehicle it is (0: this porter's own)
+    struct RiderVehicle{uint64_t entity=0;uint8_t kind=0;uint64_t owner=0;std::optional<mod::puppet::Transform> placed;};   // owner: whose vehicle it is (0: this porter's own); placed: a fleet display vehicle's playback pose (rideseat.h placedUsable)
     std::vector<RiderVehicle> riderVehicles();
     void ridersFrame();                      // every game frame, before the bodies: each vehicle's path goes on
     std::optional<mod::puppet::Transform> riderAt(uint64_t player,const ds::State& state,bool aheadOne,mod::puppet::Transform* exact=nullptr);
