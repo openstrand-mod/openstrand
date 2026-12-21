@@ -154,6 +154,29 @@ trapopts::Options options(const V& o,const std::string& at){
         else one(m.first,m.second);}
     return out;
 }
+// What an object (or an old spawn action) places; `what`: the field with its kind ("asset", "kind").
+Action spawnOf(const V& p,const std::string& at,const char* what){
+    if(!p.has(what)||!p.has("count")||!p.has("at"))bad(at+" needs "+what+", count and at");
+    Action a;a.kind=ActionKind::Spawn;
+    const V& k=p.get(what);if(!k.isString())bad(at+"."+what+" must be text");
+    const auto* info=spawnkinds::find(k.string());if(!info)bad(at+"."+what+" \""+k.string()+"\" is not a spawn kind");
+        // At most the kind's own ceiling alive at once (spawnkinds.h limit: a ghost 1, gazers 256, a soldier kind 8192).
+#ifndef MUTANT_JOB_SPAWN_LIMIT
+        const unsigned most=std::min(spawnkinds::CountMax,info->limit);
+#else
+        const unsigned most=spawnkinds::CountMax;
+#endif
+        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,most);a.at=point(p.get("at"),at+".at");
+        if(p.has("behaviour")){const V& b=p.get("behaviour");if(!b.isString()||!spawnkinds::behaviourNamed(b.string(),a.behaviour))bad(at+".behaviour must be hold, roam or toward");}
+#ifndef MUTANT_JOB_SPAWN_BEHAVIOUR
+        if(!spawnkinds::allows(*info,a.behaviour))bad(at+": "+a.spawn+" cannot "+spawnkinds::behaviourName(a.behaviour));
+#endif
+        a.spread=whole(p,"spread",at,0,unsigned(spawnkinds::SpreadMax),unsigned(info->spread));
+        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
+        if(p.has("options")){a.options=options(p.get("options"),at+".options");
+            if(auto why=trapopts::check(a.options,a.spawn,a.behaviour);!why.empty())bad(at+".options: "+why);}
+    return a;
+}
 Action action(const V& v,const std::string& w){
     if(!v.isObject()||v.members().empty())bad(w+" must be an action");
     Action a;std::string kind;
@@ -172,25 +195,7 @@ Action action(const V& v,const std::string& w){
         a.boss=BossNames[pick(p.get("boss"),at+".boss",BossNames)];a.at=point(p.get("at"),at+".at");}
     else if(kind=="mule_trap"){a.kind=ActionKind::MuleTrap;only(p,at,{"count","at"});if(!p.has("count")||!p.has("at"))bad(at+" needs count and at");
         a.count=whole(p.get("count"),at+".count",1,MuleTrapMax);a.at=point(p.get("at"),at+".at");}
-    else if(kind=="spawn"){a.kind=ActionKind::Spawn;only(p,at,{"kind","count","at","behaviour","spread","options"});
-        if(!p.has("kind")||!p.has("count")||!p.has("at"))bad(at+" needs kind, count and at");
-        const V& k=p.get("kind");if(!k.isString())bad(at+".kind must be text");
-        const auto* info=spawnkinds::find(k.string());if(!info)bad(at+".kind \""+k.string()+"\" is not a spawn kind");
-        // At most the kind's own ceiling alive at once (spawnkinds.h limit: a ghost 1, gazers 256, a soldier kind 8192).
-#ifndef MUTANT_JOB_SPAWN_LIMIT
-        const unsigned most=std::min(spawnkinds::CountMax,info->limit);
-#else
-        const unsigned most=spawnkinds::CountMax;
-#endif
-        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,most);a.at=point(p.get("at"),at+".at");
-        if(p.has("behaviour")){const V& b=p.get("behaviour");if(!b.isString()||!spawnkinds::behaviourNamed(b.string(),a.behaviour))bad(at+".behaviour must be hold, roam or toward");}
-#ifndef MUTANT_JOB_SPAWN_BEHAVIOUR
-        if(!spawnkinds::allows(*info,a.behaviour))bad(at+": "+a.spawn+" cannot "+spawnkinds::behaviourName(a.behaviour));
-#endif
-        a.spread=whole(p,"spread",at,0,unsigned(spawnkinds::SpreadMax),unsigned(info->spread));
-        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
-        if(p.has("options")){a.options=options(p.get("options"),at+".options");
-            if(auto why=trapopts::check(a.options,a.spawn,a.behaviour);!why.empty())bad(at+".options: "+why);}}
+    else if(kind=="spawn"){only(p,at,{"kind","count","at","behaviour","spread","options"});const auto where=a.where;a=spawnOf(p,at,"kind");a.where=where;}
     else if(kind=="arena"){a.kind=ActionKind::Arena;only(p,at,{"replay"});if(!p.has("replay"))bad(at+" needs replay");a.replay=whole(p.get("replay"),at+".replay",ReplayFirst,ReplayLast);}
     else if(kind=="succeed"||kind=="fail"){a.kind=kind=="succeed"?ActionKind::Succeed:ActionKind::Fail;a.text=text(p,at,MessageMax,false);}
     else if(kind=="stage"){a.kind=ActionKind::Stage;a.stage=ident(p,at);}
@@ -212,6 +217,33 @@ const char* actionName(ActionKind k){static const char* const n[]={"message","ma
 const char* pathModeName(PathMode m){static const char* const n[]={"loop","pingpong","once"};return n[size_t(m)];}
 const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
 
+// ---- Objects and the actions that place them ---------------------------------------------------------------------------
+namespace {
+bool samePlacement(const Action& a,const Action& b){
+    return a.spawn==b.spawn&&a.count==b.count&&a.at.x==b.at.x&&a.at.y==b.at.y&&a.at.z==b.at.z&&a.behaviour==b.behaviour&&a.spread==b.spread&&a.options.set==b.options.set;}
+Object* objectOf(Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return &o;return nullptr;}
+}
+void expand(Job& j){
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(const Object* o=objectOf(j,a.object)){
+        const auto where=a.where;const std::string id=a.object;a=o->spawn;a.where=where;a.object=id;}
+}
+void adopt(Job& j){
+    std::set<std::string> ids;
+    for(auto& x:j.paths)ids.insert(x.id);
+    for(auto& x:j.checkpoints)ids.insert(x.id);
+    for(auto& x:j.areas)ids.insert(x.id);
+    for(auto& x:j.stages)ids.insert(x.id);
+    for(auto& x:j.triggers)ids.insert(x.id);
+    for(auto& x:j.objects)ids.insert(x.id);
+    unsigned n=0;
+    for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind!=ActionKind::Spawn)continue;
+        Object* o=a.object.empty()?nullptr:objectOf(j,a.object);
+        if(o){if(!samePlacement(o->spawn,a)){o->spawn=a;o->spawn.object.clear();o->spawn.where=Where::Self;}continue;}
+        if(a.object.empty()){do a.object="o"+std::to_string(++n);while(ids.count(a.object));}
+        ids.insert(a.object);Object made;made.id=a.object;made.spawn=a;made.spawn.object.clear();made.spawn.where=Where::Self;j.objects.push_back(made);}
+    expand(j);
+}
+
 // ---- The document -----------------------------------------------------------------------------------------------------
 std::optional<Job> parse(const std::string& s,std::string* why){
     try{
@@ -219,11 +251,12 @@ std::optional<Job> parse(const std::string& s,std::string* why){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","stages","finish","restrictions","triggers","pvp"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
-        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 3");
+        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 4");
+        j.format=Format;
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||!jobId(i.string()))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
         j.version=whole(v,"version","the job",1,VersionMax,1);
         if(v.has("author")&&!v.get("author").isNull())j.author=author(v.get("author"),"author");
@@ -301,6 +334,10 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                     if(x.has("y")&&!x.get("y").isNull()){const V& y=x.get("y");if(!y.isArray()||y.items().size()!=2)bad(w+".y is [low, high]");
                         a.band=true;a.low=coordinate(y.items()[0],w+".y");a.high=coordinate(y.items()[1],w+".y");if(a.high<=a.low)bad(w+".y: high must be above low");}}
                 j.areas.push_back(a);}}
+        if(v.has("objects")){const V& l=v.get("objects");if(!l.isArray()||l.items().size()>ObjectsMax)bad("objects: at most 1000");
+            for(auto& x:l.items()){only(x,"objects",{"id","asset","count","at","behaviour","spread","options","name","group"});if(!x.has("id"))bad("an object needs id");
+                Object o;o.id=ident(x.get("id"),"objects.id");fresh(o.id,"objects");const std::string w="object "+o.id;
+                o.spawn=spawnOf(x,w,"asset");o.name=text(x,"name",w,NameMax,true,"");if(x.has("group"))o.group=ident(x.get("group"),w+".group");j.objects.push_back(o);}}
         {const V& l=v.get("stages");if(!l.isArray()||l.items().empty()||l.items().size()>StagesMax)bad("stages: 1 to 32");
             for(auto& x:l.items()){only(x,"stages",{"id","any","objectives"});if(!x.has("id")||!x.has("objectives"))bad("a stage needs id and objectives");
                 Stage st;st.id=ident(x.get("id"),"stages.id");fresh(st.id,"stages");st.any=flag(x,"any","stage "+st.id,false);
@@ -337,13 +374,15 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(t.once&&t.every)bad(w+": every is for once: false");
                 if(!t.once&&!t.every)bad(w+": once: false needs every (10 to 3600 s)");
                 const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
-                for(auto& y:d.items())t.actions.push_back(action(y,w+".do"));
-#ifndef MUTANT_JOB_SPAWN_FORMAT
-                for(auto& a:t.actions)if(a.kind==ActionKind::Spawn&&j.format<SpawnFormat)bad(w+": a spawn action needs format 2");
-#endif
-#ifndef MUTANT_JOB_OPTIONS_FORMAT
-                for(auto& a:t.actions)if(!a.options.empty()&&j.format<OptionsFormat)bad(w+": a spawn's options need format 3");
-#endif
+                for(auto& y:d.items()){
+                    if(!y.isObject()||!y.has("place")){t.actions.push_back(action(y,w+".do"));continue;}
+                    // The objects it places, each as a spawn action of its own.
+                    only(y,w+".do",{"place","where"});const V& l=y.get("place");if(!l.isArray()||l.items().empty())bad(w+".do.place lists objects");
+                    const auto where=y.has("where")?Where(pick(y.get("where"),w+".do.where",WhereNames)):Where::Self;std::set<std::string> once;
+                    for(auto& i:l.items()){const auto id=ident(i,w+".do.place");if(!once.insert(id).second)bad(w+".do.place: "+id+" twice");
+                        const Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
+                        if(!o)bad(w+": object "+id+" does not exist");
+                        Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 j.triggers.push_back(t);}}
         // References.
         auto cp=[&](const std::string& id,const std::string& w){for(auto& c:j.checkpoints)if(c.id==id)return;bad(w+": checkpoint "+id+" does not exist");};
@@ -358,22 +397,22 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
                 for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions){if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;if(a.kind==ActionKind::Spawn)spawn=true;}
-                // A spawn trap's defeat (format 3): every group of it beaten, its waves and respawns too.
-                if(!ok&&spawn&&j.format<OptionsFormat)bad(w+": defeat of a spawn trap needs format 3");
+                // A spawn trap's defeat: every group of it beaten, its waves and respawns too.
                 if(!ok&&!spawn)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap, an arena or a spawn");}}
         for(auto& t:j.triggers){const std::string w="trigger "+t.id;
             if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
             if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
             if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
-            if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // format 3: another trigger with a spawn action
-                if(j.format<OptionsFormat)bad(w+": cleared needs format 3");
+            if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // another trigger that places something
                 if(t.when.ref==t.id)bad(w+": cleared names its own trigger");
                 for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)spawn|=a.kind==ActionKind::Spawn;
                 if(!spawn)bad(w+": cleared names "+t.when.ref+", which is not a trigger with a spawn");}
             for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);
             std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
-        if(!j.paths.empty()&&j.format<OptionsFormat)bad("paths need format 3");
+        {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
+         for(auto& o:j.objects)if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
+        adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
@@ -429,8 +468,7 @@ std::string actionJson(const Action& a){
     case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::MuleTrap:p="{\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+"}";break;
-    case ActionKind::Spawn:p="{\"kind\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
-        +(a.options.empty()?std::string():",\"options\":"+trapopts::json(a.options))+"}";break;
+    case ActionKind::Spawn:break;   // written as `place` (write)
     case ActionKind::Arena:p="{\"replay\":"+u(a.replay)+"}";break;
     case ActionKind::Catcher:case ActionKind::Alarm:p="true";break;
     case ActionKind::MulesTo:p="{\"east\":"+u(a.east)+"}";break;
@@ -438,7 +476,8 @@ std::string actionJson(const Action& a){
     return "{"+k+p+",\"where\":\""+WhereNames[size_t(a.where)]+"\"}";
 }
 // The whole form; `rules`: without name, text, author, forked_from, version; `id`: with the id.
-std::string write(const Job& j,bool rules,bool id){
+std::string write(const Job& given,bool rules,bool id){
+    Job j=given;adopt(j);
     std::string o="{\"format\":"+u(j.format);
     if(id)o+=",\"id\":"+quote(j.id);
     if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
@@ -452,9 +491,9 @@ std::string write(const Job& j,bool rules,bool id){
         for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
         o+="],\"countdown\":"+b(j.start.countdown)+"}";}
     o+=",\"route\":"+(j.line?"{\"points\":"+quote(j.line->points)+",\"width\":"+u(j.line->width)+",\"must_follow\":"+b(j.line->mustFollow)+",\"grace\":"+u(j.line->grace)+"}":std::string("null"));
-    if(j.format>=OptionsFormat){o+=",\"paths\":[";   // format 3 writes its paths, also none; older formats have no field
-        for(size_t i=0;i<j.paths.size();++i){auto& x=j.paths[i];o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"points\":"+quote(x.points)+",\"mode\":\""+pathModeName(x.mode)+"\"}";}
-        o+="]";}
+    o+=",\"paths\":[";
+    for(size_t i=0;i<j.paths.size();++i){auto& x=j.paths[i];o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"points\":"+quote(x.points)+",\"mode\":\""+pathModeName(x.mode)+"\"}";}
+    o+="]";
     o+=",\"checkpoints\":[";
     for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)+"}";}
     o+="],\"areas\":[";
@@ -462,6 +501,15 @@ std::string write(const Job& j,bool rules,bool id){
         if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}}";
         else{o+=",\"polygon\":[";for(size_t k=0;k<a.corners.size();++k)o+=std::string(k?",":"")+"["+num(a.corners[k][0])+","+num(a.corners[k][1])+"]";
             o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+"}";}}
+    o+="],\"objects\":[";
+    for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
+        o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
+          +(a.options.empty()?std::string():",\"options\":"+trapopts::json(a.options));
+#ifndef MUTANT_JOB_OBJECT_NAME_RULES
+        if(!rules)
+#endif
+            o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+        o+="}";}
     o+="],\"stages\":[";
     for(size_t i=0;i<j.stages.size();++i){auto& s=j.stages[i];o+=std::string(i?",":"")+"{\"id\":"+quote(s.id)+",\"any\":"+b(s.any)+",\"objectives\":[";
         for(size_t k=0;k<s.objectives.size();++k){o+=std::string(k?",":"")+objectiveJson(s.objectives[k]);}o+="]}";}
@@ -476,7 +524,13 @@ std::string write(const Job& j,bool rules,bool id){
     o+="],\"triggers\":[";
     for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];
         o+=std::string(i?",":"")+"{\"id\":"+quote(t.id)+",\"when\":"+whenJson(t.when)+",\"who\":\""+WhoNames[size_t(t.who)]+"\",\"once\":"+b(t.once)+",\"every\":"+u(t.every)+",\"do\":[";
-        for(size_t k=0;k<t.actions.size();++k){o+=std::string(k?",":"")+actionJson(t.actions[k]);}o+="]}";}
+        for(size_t k=0;k<t.actions.size();++k){const auto& a=t.actions[k];o+=std::string(k?",":"");
+            if(a.kind!=ActionKind::Spawn){o+=actionJson(a);continue;}
+            // Objects placed one after another, by the same games, are one action; an object placed again begins another.
+            std::set<std::string> once{a.object};o+="{\"place\":["+quote(a.object);
+            while(k+1<t.actions.size()&&t.actions[k+1].kind==ActionKind::Spawn&&t.actions[k+1].where==a.where&&once.insert(t.actions[k+1].object).second){o+=","+quote(t.actions[k+1].object);++k;}
+            o+=std::string("],\"where\":\"")+WhereNames[size_t(a.where)]+"\"}";}
+        o+="]}";}
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}

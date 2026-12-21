@@ -109,7 +109,7 @@ def main(tool, out_path):
     def bad(name, doc):
         case("bad: " + name, doc)
 
-    bad("format 0", put(minimal, ["format"], 0)); bad("format 4", put(minimal, ["format"], 4)); bad("format text", put(minimal, ["format"], "1"))
+    bad("format 0", put(minimal, ["format"], 0)); case("format 4", put(minimal, ["format"], 4)); bad("format 5", put(minimal, ["format"], 5)); bad("format text", put(minimal, ["format"], "1"))
     bad("format fraction", put(minimal, ["format"], 1.5))
     bad("no name", drop(minimal, ["name"])); bad("no stages", drop(minimal, ["stages"])); bad("no start", drop(minimal, ["start"])); bad("no format", drop(minimal, ["format"]))
     bad("unknown field", put(minimal, ["colour"], 1)); bad("unknown nested", put(minimal, ["start", "colour"], 1))
@@ -264,6 +264,20 @@ def main(tool, out_path):
     case("pvp none", put(minimal, ["pvp"], {"actions": []})); case("pvp both", put(minimal, ["pvp"], {"actions": ["battery", "shove"]})); case("pvp null", put(minimal, ["pvp"], None))
     bad("not an object", "[]"); bad("not json", "{"); bad("not json word", "hello"); bad("empty", ""); bad("number", "5")
     bad("too long", json.dumps(put(minimal, ["text"], "t" * 280)) + " " * 66000)
+    ob = lambda l, do: put(put(put(minimal, ["format"], 4), ["objects"], l), ["triggers"], [{"id": "t1", "when": {"after": 1}, "do": do}])
+    camp = {"id": "camp", "asset": "soldier", "count": 4, "at": [1.13, 0, 3], "options": {"weather": "off"}, "name": "North gate", "group": "g1"}
+    two = {"id": "o1", "asset": "mule", "count": 2, "at": [5, 0, 3], "behaviour": "hold", "spread": 3}
+    old = {"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}
+    case("objects", ob([camp, two], [{"place": ["camp", "o1"]}])); case("object unplaced", ob([camp], [{"message": "m"}]))
+    case("object placed team", ob([camp, two], [{"place": ["camp"], "where": "team"}, {"place": ["o1"]}, {"message": "m"}, {"place": ["camp"], "where": "one"}]))
+    case("objects and old spawns", ob([camp, two], [old, {"place": ["camp"]}, old]))
+    case("object placed twice after another", ob([camp], [{"place": ["camp"]}, {"place": ["camp"]}]))
+    bad("place unknown", ob([camp], [{"place": ["nobody"]}])); bad("place twice", ob([camp], [{"place": ["camp", "camp"]}])); bad("place none", ob([camp], [{"place": []}]))
+    bad("place text", ob([camp], [{"place": "camp"}])); bad("place where", ob([camp], [{"place": ["camp"], "where": "here"}])); bad("place and more", ob([camp], [{"place": ["camp"], "message": "m"}]))
+    bad("object twice", ob([camp, camp], [{"message": "m"}])); bad("object reserved", ob([put(camp, ["id"], "start")], [{"message": "m"}])); bad("object no id", ob([drop(camp, ["id"])], [{"message": "m"}]))
+    bad("object asset", ob([put(camp, ["asset"], "dragon")], [{"message": "m"}])); bad("object no asset", ob([drop(camp, ["asset"])], [{"message": "m"}])); bad("object count", ob([put(two, ["count"], 0)], [{"message": "m"}]))
+    bad("object field", ob([put(camp, ["speed"], 3)], [{"message": "m"}])); bad("object group", ob([put(camp, ["group"], "A b")], [{"message": "m"}])); bad("object name", ob([put(camp, ["name"], "n" * 49)], [{"message": "m"}]))
+    bad("object id of a checkpoint", ob([put(camp, ["id"], "c1")], [{"message": "m"}])); bad("objects not a list", put(minimal, ["objects"], {}))
     case("ids across lists", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "checkpoints": [{"id": "a-1_x", "at": [0, 0, 0]}], "areas": [{"id": "a2", "circle": {"at": [0, 0, 0], "radius": 5}}],
                               "stages": [{"id": "s1", "objectives": [{"reach": ["a-1_x"]}]}]})
     bad("id across lists", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "checkpoints": [{"id": "x1", "at": [0, 0, 0]}], "areas": [{"id": "x1", "circle": {"at": [0, 0, 0], "radius": 5}}],

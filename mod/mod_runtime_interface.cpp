@@ -240,7 +240,11 @@ namespace mod_runtime {
             if(!effect.refused.empty()){jobGlue->missed(h,effect.refused);continue;}
             jobGlue->landed(h,effect.before,effect.after);}}
     void Runtime::jobPostLines(uint64_t now){
-        for(auto& p:jobGlue->takePosts()){
+        // A trigger may place hundreds of things: their lines go to the inbox as it empties, in order, with room left for
+        // the menu's. A line the inbox never takes (too long, bad) is refused at once.
+        for(auto& p:jobGlue->takePosts())jobPosts.push_back(std::move(p));
+        while(!jobPosts.empty()&&commandInbox.size()+8<mod::commands::MaxQueued){
+            const auto p=std::move(jobPosts.front());jobPosts.pop_front();
             // A convoy member's boss trap (jobrunner.h "Traps in a convoy"): its cleanup ends the copy this game shows as a
             // visitor, never a fight of its own.
 #ifndef MOD_MUTANT_JOB_VISIT_UNGATED

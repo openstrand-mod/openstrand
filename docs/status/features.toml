@@ -681,7 +681,7 @@ needs = "game"
 
 [[feature]]
 id = "spawn-registry"
-name = "Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files"
+name = "Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `place` and Strandbox's spawn traps; octopus and quad through their arena files"
 pillar = "post-story"
 area = "spawning"
 focus = false
@@ -695,7 +695,7 @@ needs = "game"
 
 [[feature]]
 id = "trap-options"
-name = "Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox)"
+name = "Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (an object's options, Strandbox)"
 pillar = "post-story"
 area = "spawning"
 focus = false

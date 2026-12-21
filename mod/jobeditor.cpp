@@ -1,5 +1,6 @@
 #include "jobeditor.h"
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <sstream>
@@ -360,17 +361,14 @@ void Editor::changed(){
         draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else draft_.finish.reset();}
-    // A spawn trap needs format 2 (jobs.h SpawnFormat), its options or a patrol route format 3; a draft without them keeps
-    // its format (older builds read it).
-#ifndef MUTANT_STRANDBOX_SPAWN_FORMAT
-    for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&draft_.format<jobs::SpawnFormat)draft_.format=jobs::SpawnFormat;
+    // What the menus change is a trigger's action: its object follows (jobs::adopt). An object no trigger places any more
+    // because this change deleted what placed it goes with it; one that was already placed by nothing stays.
+#ifndef MUTANT_STRANDBOX_OBJECT_LEFT
+    if(!undo_.empty()){auto placed=[](const jobs::Job& j){std::set<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if(!a.object.empty())v.insert(a.object);return v;};
+        const auto before=placed(undo_.back()),now=placed(draft_);auto& l=draft_.objects;
+        l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Object& o){return before.count(o.id)&&!now.count(o.id);}),l.end());}
 #endif
-#ifndef MUTANT_STRANDBOX_OPTIONS_FORMAT
-    bool three=!draft_.paths.empty();for(auto& t:draft_.triggers){three|=t.when.kind==jobs::WhenKind::Cleared;for(auto& a:t.actions)three|=!a.options.empty();}
-    for(auto& st:draft_.stages)for(auto& o:st.objectives)if(o.kind==jobs::ObjectiveKind::Defeat)
-        for(auto& t:draft_.triggers)if(t.id==o.trigger)for(auto& a:t.actions)three|=a.kind==jobs::ActionKind::Spawn;
-    if(three&&draft_.format<jobs::OptionsFormat)draft_.format=jobs::OptionsFormat;
-#endif
+    jobs::adopt(draft_);
     errors_=problems(draft_);
     // A draft never published keeps no id: the local id follows the rules (localId), as the parser gives it.
     ++edits_;

@@ -602,6 +602,10 @@ size_t Jobs::restore(const Value& in){
 #endif
         (void)e;++skipped;};
     std::map<std::string,size_t> counts;
+    // A job stored in an older format reads as the present one (mod/jobs.h), so its digest is another: its runs and its
+    // board go over to the new one. "job:digest" as stored -> the digest now.
+    std::map<std::string,std::string> converted;
+    auto now=[&](const std::string& job,const std::string& digest){auto it=converted.find(key(job,digest));return it==converted.end()?digest:it->second;};
     for(const auto& v:in.get("entries").items())try{
         if(next.entries_.size()>=JobsMax)fail(400,"world file: jobs limit");
         fields(v,{"id","account","name","removed","removed_by","runs","versions","likes"});
@@ -612,8 +616,15 @@ size_t Jobs::restore(const Value& in){
         for(const auto& ver:v.get("versions").items()){
             fields(ver,{"job","digest","when","signature"});
             Version x;x.doc=jobdoc::parse(ver.get("job"));x.when=number(ver,"when",0,INT64_MAX);x.signature=str(ver,"signature",1024,true);
+            const auto stored=str(ver,"digest",32);const auto& format=ver.get("job").get("format");
+#ifndef MUTANT_JOB_RESTORE_OLD_FORMAT
+            const bool old=format.isInt()&&format.integer()<x.doc.value.get("format").integer();
+#else
+            const bool old=false;(void)format;
+#endif
+            if(old)converted[key(e.id,stored)]=x.doc.digest;
 #ifndef MUTANT_JOB_RESTORE
-            if(x.doc.digest!=str(ver,"digest",32)||x.doc.value.get("id").string()!=e.id||x.doc.value.get("author").get("key").string()!=e.account||x.doc.value.get("version").integer()!=int64_t(e.versions.size()+1))fail(400,"world file: inconsistent job version");
+            if((!old&&x.doc.digest!=stored)||x.doc.value.get("id").string()!=e.id||x.doc.value.get("author").get("key").string()!=e.account||x.doc.value.get("version").integer()!=int64_t(e.versions.size()+1))fail(400,"world file: inconsistent job version");
 #endif
             e.versions.push_back(x);}
         // Likes: a damaged one or one past JobLikesMax is dropped.
@@ -627,7 +638,7 @@ size_t Jobs::restore(const Value& in){
     }catch(const std::exception& e){skip(e);}
     auto readRun=[&](const Value& v,bool row){
         fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy","score"});
-        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=str(v,"digest",32);r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
+        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=now(r.job,str(v,"digest",32));r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
         r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);
         r.reason=v.get("reason").isString()?v.get("reason").string().substr(0,200):std::string();
         // Trimmed to what the API keeps: the convoy's names (each once, at most JobConvoyMax), the first events, the stamps.
@@ -655,7 +666,8 @@ size_t Jobs::restore(const Value& in){
         auto r=readRun(v,false);if(!next.runs_.emplace(r.id,r).second)fail(400,"world file: duplicate run");
     }catch(const std::exception& e){skip(e);}
     for(const auto& b:in.get("boards").items())try{
-        const auto k=str(b,"key",64);if(next.boards_.count(k)||!b.get("rows").isArray())fail(400,"world file: malformed board");std::set<std::string> seen;
+        const auto stored=str(b,"key",64);const auto colon=stored.find(':');
+        const auto k=colon==std::string::npos?stored:key(stored.substr(0,colon),now(stored.substr(0,colon),stored.substr(colon+1)));if(next.boards_.count(k)||!b.get("rows").isArray())fail(400,"world file: malformed board");std::set<std::string> seen;
         for(const auto& v:b.get("rows").items())try{
             auto r=readRun(v,true);
             if(!r.done||r.outcome!="finished"||(r.verdict!="verified"&&r.verdict!="track-only")||key(r.job,r.digest)!=k||next.boards_[k].size()>=JobBoardMax||!seen.insert(r.account+":"+r.mode).second)fail(400,"world file: inconsistent board");

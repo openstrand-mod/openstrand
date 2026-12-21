@@ -113,11 +113,11 @@ int main(){
     assert(e.apply("boss 4 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="titan"&&e.apply("trigdel 0",at(0,0)).ok);
     assert(e.apply("boss 3 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="whale"&&e.apply("trigdel 0",at(0,0)).ok);
     for(unsigned k=5;k<jobeditor::BossKinds;++k){auto r=e.apply("boss "+std::to_string(k)+" 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("open-world spawner")!=std::string::npos);}
-    // Spawn: any registry kind; six titans holding here, after 60 s: the draft becomes format 2 and stays a valid job.
-    {const auto titan=std::to_string(mod::spawnkinds::indexOf("titan"));assert(e.draft().format==1);
-     assert(e.apply("spawn "+titan+" 6 0 25 3 0 60 0",at(160,4)).ok&&e.valid()&&e.draft().format==2);
+    // Spawn: any registry kind; six titans holding here, after 60 s: the draft gets an object and stays a valid job.
+    {const auto titan=std::to_string(mod::spawnkinds::indexOf("titan"));assert(e.draft().format==4&&e.draft().objects.empty());
+     assert(e.apply("spawn "+titan+" 6 0 25 3 0 60 0",at(160,4)).ok&&e.valid()&&e.draft().objects.size()==1&&e.draft().objects[0].spawn.spawn=="titan");
      auto& a=e.draft().triggers.back().actions[0];assert(a.kind==jobs::ActionKind::Spawn&&a.spawn=="titan"&&a.count==6&&a.behaviour==mod::spawnkinds::Behaviour::Hold&&a.spread==25);
-     assert(e.document().find("\"spawn\":{\"kind\":\"titan\",\"count\":6")!=std::string::npos&&e.apply("trigdel 0",at(0,0)).ok);}
+     assert(e.document().find("\"asset\":\"titan\",\"count\":6")!=std::string::npos&&e.apply("trigdel 0",at(0,0)).ok);}
     {const auto soldier=std::to_string(mod::spawnkinds::indexOf("soldier"));   // spread 0: the kind's own; at checkpoint 2
      assert(e.apply("spawn "+soldier+" 4 1 0 2 1 30 2",at(0,0)).ok&&e.draft().triggers.back().actions[0].spread==6&&std::abs(e.draft().triggers.back().actions[0].at.x-200)<0.5);
      assert(e.apply("trigdel 0",at(0,0)).ok);}
@@ -204,7 +204,7 @@ int main(){
         // Load the paired games/player options together: neither alone is a valid placement.
         auto doc=json::parse(x.document());auto job=jobs::parse(doc.dump());assert(job);
         auto& o=job->triggers.back().actions[0].options;
-        assert(trapopts::put(o,"games","player").empty()&&trapopts::put(o,"player","Old").empty());job->format=3;
+        assert(trapopts::put(o,"games","player").empty()&&trapopts::put(o,"player","Old").empty());
         assert(x.load(jobs::canonical(*job),nullptr));
         const auto line=commands::line("edit spawnopt 0 player "+json::Value(name).dump(),"stamp");
         commands::Inbox inbox;assert(inbox.post("puppet.job",line,1));const auto posted=inbox.take("puppet.job");assert(posted);
@@ -222,9 +222,9 @@ int main(){
     {posted.clear();jobeditor::Editor x([](const std::string& l){posted.push_back(l);return true;});
      assert(x.apply("new",at(0,0),1).ok&&x.apply("cp 10",at(100,0)).ok);
      const auto quad=std::to_string(mod::spawnkinds::indexOf("quad"));
-     assert(x.apply("spawn "+quad+" 2 0 0 3 0 60 0",at(10,4)).ok&&x.draft().format==2);
+     assert(x.apply("spawn "+quad+" 2 0 0 3 0 60 0",at(10,4)).ok&&x.draft().objects.size()==1);
      auto r=x.apply("spawnopt 0 move.radius 25",at(0,0));
-     assert(r.ok&&r.line.find("not built")==std::string::npos&&x.draft().format==3&&x.valid());
+     assert(r.ok&&r.line.find("not built")==std::string::npos&&x.draft().objects[0].spawn.options.set==x.draft().triggers.back().actions[0].options.set&&x.valid());
      assert(x.draft().triggers.back().actions[0].options.get("move.radius")=="25");
      r=x.apply("spawnopt 0 formation 1",at(0,0));assert(r.ok&&r.line.find("not built yet: formation=line")!=std::string::npos);
      assert(x.apply("spawnopt 0 formation -1",at(0,0)).ok&&!x.draft().triggers.back().actions[0].options.has("formation"));
@@ -247,7 +247,7 @@ int main(){
      assert(x.apply("pathmode 1 2",at(0,0)).ok&&x.draft().paths[0].mode==jobs::PathMode::Once);
      r=x.apply("spawnopt 0 move.route 1",at(0,0));assert(r.ok&&r.line.find("not built yet: move.mode=route")!=std::string::npos);
      assert(!x.apply("spawnopt 0 move.mode route",at(0,0)).ok||x.draft().triggers.back().actions[0].options.get("move.route")=="r1");
-     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->format==3&&j->paths.size()==1);
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->paths.size()==1);
       assert(x.document().find("\"move\":{\"radius\":25,\"mode\":\"route\"")==std::string::npos);   // table order: mode, radius, route
       assert(x.document().find("\"move\":{\"mode\":\"route\",\"radius\":25,\"route\":\"r1\"}")!=std::string::npos);}
      assert(!x.apply("pathdel 1",at(0,0)).ok);   // the spawn walks it
@@ -263,7 +263,7 @@ int main(){
      {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat&&o.trigger=="t1";assert(d);}
      assert(x.apply("cp 10",at(150,0)).ok);   // the managed stage is rebuilt: the defeat stays
      {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(d);}
-     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->format==3&&x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos&&x.document().find("{\"cleared\":\"t1\"}")!=std::string::npos);}
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos&&x.document().find("{\"cleared\":\"t1\"}")!=std::string::npos);}
      assert(x.apply("defeat 1",at(0,0)).ok);{bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(!d);}
      assert(!x.apply("defeat 2",at(0,0)).ok);
      // The kind's own ceiling.
@@ -378,8 +378,10 @@ int main(){
      assert(x.apply("actadd boss 1 4 0",at(60,0)).ok&&x.draft().triggers[0].actions[1].boss=="titan"&&x.draft().triggers[0].actions[1].at.x==60);
      assert(x.apply("actadd mule 1 3 0",at(60,0)).ok&&!x.apply("actadd mule 1 9 0",at(0,0)).ok&&!x.apply("actadd mule 1 3 5",at(0,0)).ok);
      {const size_t k=spawnkinds::indexOf("ghost");assert(!x.apply("actadd spawn 1 "+std::to_string(k)+" 2 1 0 0",at(0,0)).ok);   // a ghost: one
-      assert(x.draft().format==1);
-      assert(x.apply("actadd spawn 1 "+std::to_string(k)+" 1 1 0 0",at(70,0)).ok&&x.draft().format>=2&&x.valid());}
+      assert(x.draft().objects.empty());
+      assert(x.apply("actadd spawn 1 "+std::to_string(k)+" 1 1 0 0",at(70,0)).ok&&x.draft().objects.size()==1&&x.valid());
+      // What placed it deleted: the object goes with it; undone, it is back.
+      const auto acts=x.draft().triggers[0].actions.size();assert(x.apply("actdel 1 "+std::to_string(acts),at(0,0)).ok&&x.draft().objects.empty());assert(x.apply("undo",at(0,0)).ok&&x.draft().objects.size()==1&&x.valid());}
      assert(x.apply("defeat 1",at(0,0)).ok&&x.valid());
      assert(x.apply("actdel 1 4",at(0,0)).ok);                                                                // the spawn goes: the defeat with it
      assert(x.valid());
@@ -402,7 +404,7 @@ int main(){
      assert(!x.apply("arena 293 3 0 30",at(0,0)).ok&&!x.apply("arena 200 3 0 30",at(0,0)).ok);               // not verified; no such replay
      {auto r=x.apply("arena 287 3 0 30",at(0,0));assert(r.ok&&r.line.find("job_arena_fallback")!=std::string::npos);}
      assert(x.draft().triggers[0].actions[0].kind==jobs::ActionKind::Arena&&x.draft().triggers[0].actions[0].replay==287&&x.valid());
-     assert(jobs::usesFallback(x.draft())&&x.draft().format==1);
+     assert(jobs::usesFallback(x.draft()));
      assert(x.apply("defeat 1",at(0,0)).ok&&x.valid());                                                       // the finish needs its boss beaten
      assert(x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos);
      assert(x.apply("actadd arena 1 289",at(0,0)).ok&&x.draft().triggers[0].actions.size()==2&&!x.apply("actadd arena 1 293",at(0,0)).ok);

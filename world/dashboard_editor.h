@@ -11,7 +11,7 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:3,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:64,ActionsMax:8,
+const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:64,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
@@ -83,6 +83,30 @@ function when(v,w){
  if(has(v,'damage_above'))bad(w+': damage_above is not checkable in this build');
  bad(w+': unknown condition "'+Object.keys(v)[0]+'"');}
 const findKind=name=>SPAWN_KINDS.find(k=>k.name===name);
+// What an object (or an old spawn action) places; what: the field with its kind ('asset', 'kind').
+function spawnOf(p,at,what){
+ if(!has(p,what)||!has(p,'count')||!has(p,'at'))bad(at+' needs '+what+', count and at');const a={};
+ if(typeof p[what]!=='string')bad(at+'.'+what+' must be text');const info=findKind(p[what]);if(!info)bad(at+'.'+what+' "'+p[what]+'" is not a spawn kind');
+ a.spawn=info.name;a.count=whole(p.count,at+'.count',1,Math.min(L.CountMax,info.limit));a.at=point(p.at,at+'.at');a.behaviour='roam';
+ if(has(p,'behaviour')){if(typeof p.behaviour!=='string'||!BEHAVIOURS.includes(p.behaviour))bad(at+'.behaviour must be hold, roam or toward');a.behaviour=p.behaviour;}
+ if(!(info.behaviours&(1<<BEHAVIOURS.indexOf(a.behaviour))))bad(at+': '+a.spawn+' cannot '+a.behaviour);
+ a.spread=wholeKey(p,'spread',at,0,L.SpreadMax,info.spread);
+ if(a.spawn==='btarea'&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
+ // Options (trapopts.h) are kept as written; the server checks them.
+ if(has(p,'options')){if(!isObj(p.options))bad(at+'.options must be an object');a.options=clone(p.options);}
+ return a;}
+// mod/jobs.cpp expand and adopt: the objects of a job and the spawn actions that place them say the same thing.
+const OBJECT_FIELDS=['spawn','count','at','behaviour','spread','options'];
+const placement=a=>{const o={};for(const k of OBJECT_FIELDS)if(a[k]!==undefined)o[k]=clone(a[k]);return o;};
+function expand(j){for(const t of j.triggers)t.actions=t.actions.map(a=>{const o=a.kind==='spawn'&&j.objects.find(x=>x.id===a.object);
+  return o?Object.assign({kind:'spawn',where:a.where,object:a.object},placement(o)):a;});}
+function adopt(j){const ids=new Set();for(const l of [j.paths,j.checkpoints,j.areas,j.stages,j.triggers,j.objects])for(const x of l)ids.add(x.id);let n=0;
+ for(const t of j.triggers)for(const a of t.actions){if(a.kind!=='spawn')continue;
+  const o=a.object&&j.objects.find(x=>x.id===a.object);
+  if(o){if(JSON.stringify(placement(o))!==JSON.stringify(placement(a))){for(const k of OBJECT_FIELDS)delete o[k];Object.assign(o,placement(a));}continue;}
+  if(!a.object){do a.object='o'+(++n);while(ids.has(a.object));}
+  ids.add(a.object);j.objects.push(Object.assign({id:a.object,name:'',group:''},placement(a)));}
+ expand(j);}
 function action(v,w){
  if(!isObj(v)||Object.keys(v).length===0)bad(w+' must be an action');
  let kind='';for(const m of Object.keys(v))if(m!=='where'){if(kind)bad(w+': one action kind per entry');kind=m;}
@@ -97,26 +121,18 @@ function action(v,w){
  else if(kind==='mules_to'){only(p,at,['east']);if(!has(p,'east'))bad(at+' needs east');a.east=whole(p.east,at+'.east',1,L.MulesEastMax);}
  else if(kind==='boss_trap'){only(p,at,['boss','at']);if(!has(p,'boss')||!has(p,'at'))bad(at+' needs boss and at');a.boss=BOSSES[pick(p.boss,at+'.boss',BOSSES)];a.at=point(p.at,at+'.at');}
  else if(kind==='mule_trap'){only(p,at,['count','at']);if(!has(p,'count')||!has(p,'at'))bad(at+' needs count and at');a.count=whole(p.count,at+'.count',1,L.MuleTrapMax);a.at=point(p.at,at+'.at');}
- else if(kind==='spawn'){only(p,at,['kind','count','at','behaviour','spread','options']);
-  if(!has(p,'kind')||!has(p,'count')||!has(p,'at'))bad(at+' needs kind, count and at');
-  if(typeof p.kind!=='string')bad(at+'.kind must be text');const info=findKind(p.kind);if(!info)bad(at+'.kind "'+p.kind+'" is not a spawn kind');
-  a.spawn=info.name;a.count=whole(p.count,at+'.count',1,Math.min(L.CountMax,info.limit));a.at=point(p.at,at+'.at');a.behaviour='roam';
-  if(has(p,'behaviour')){if(typeof p.behaviour!=='string'||!BEHAVIOURS.includes(p.behaviour))bad(at+'.behaviour must be hold, roam or toward');a.behaviour=p.behaviour;}
-  if(!(info.behaviours&(1<<BEHAVIOURS.indexOf(a.behaviour))))bad(at+': '+a.spawn+' cannot '+a.behaviour);
-  a.spread=wholeKey(p,'spread',at,0,L.SpreadMax,info.spread);
-  if(a.spawn==='btarea'&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
-  // Format 3 options (trapopts.h) are kept as written; the server checks them.
-  if(has(p,'options')){if(!isObj(p.options))bad(at+'.options must be an object');a.options=clone(p.options);}}
+ else if(kind==='spawn'){only(p,at,['kind','count','at','behaviour','spread','options']);Object.assign(a,spawnOf(p,at,'kind'));}
  else if(kind==='arena'){only(p,at,['replay']);if(!has(p,'replay'))bad(at+' needs replay');a.replay=whole(p.replay,at+'.replay',L.ReplayFirst,L.ReplayLast);}
  else if(kind==='stage')a.stage=ident(p,at);
  else bad(w+': unknown action "'+kind+'"');
  return a;}
 function parseValue(v){
- only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','stages','finish','restrictions','triggers','pvp']);
+ only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp']);
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
  const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
-  start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],stages:[],finish:null,restrictions:[],triggers:[]};
- if(j.format<1||j.format>L.Format)bad('format must be 1 to 3');
+  start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
+ if(j.format<1||j.format>L.Format)bad('format must be 1 to 4');
+ j.format=L.Format;
  if(has(v,'id')){if(typeof v.id!=='string'||!jobId(v.id))bad('id must be 12 of a-z and 0-9, or local- and 8 hex digits');j.id=v.id;}
  j.version=wholeKey(v,'version','the job',1,L.VersionMax,1);
  if(has(v,'author')&&v.author!==null)j.author=author(v.author,'author');
@@ -174,6 +190,10 @@ function parseValue(v){
     if(has(x,'y')&&x.y!==null){const y=x.y;if(!Array.isArray(y)||y.length!==2)bad(w+'.y is [low, high]');a.band=true;a.low=coordinate(y[0],w+'.y');a.high=coordinate(y[1],w+'.y');
      if(a.high<=a.low)bad(w+'.y: high must be above low');}}
    j.areas.push(a);}}
+ if(has(v,'objects')){const l=v.objects;if(!Array.isArray(l)||l.length>L.ObjectsMax)bad('objects: at most 1000');
+  for(const x of l){only(x,'objects',['id','asset','count','at','behaviour','spread','options','name','group']);if(!has(x,'id'))bad('an object needs id');
+   const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,o=Object.assign({id,name:'',group:''},spawnOf(x,w,'asset'));
+   o.name=textKey(x,'name',w,L.NameMax,true,'');if(has(x,'group'))o.group=ident(x.group,w+'.group');j.objects.push(o);}}
  {const l=v.stages;if(!Array.isArray(l)||l.length===0||l.length>L.StagesMax)bad('stages: 1 to 32');
   for(const x of l){only(x,'stages',['id','any','objectives']);if(!has(x,'id')||!has(x,'objectives'))bad('a stage needs id and objectives');
    const st={id:ident(x.id,'stages.id'),any:false,objectives:[]};fresh(st.id,'stages');st.any=flag(x,'any','stage '+st.id,false);
@@ -205,9 +225,13 @@ function parseValue(v){
    if(t.once&&t.every)bad(w+': every is for once: false');
    if(!t.once&&!t.every)bad(w+': once: false needs every (10 to 3600 s)');
    const d=x.do;if(!Array.isArray(d)||d.length===0||d.length>L.ActionsMax)bad(w+'.do: 1 to 8 actions');
-   for(const y of d)t.actions.push(action(y,w+'.do'));
-   for(const a of t.actions)if(a.kind==='spawn'&&j.format<2)bad(w+': a spawn action needs format 2');
-   for(const a of t.actions)if(a.options&&Object.keys(a.options).length&&j.format<3)bad(w+": a spawn's options need format 3");
+   for(const y of d){
+    if(!isObj(y)||!has(y,'place')){t.actions.push(action(y,w+'.do'));continue;}
+    only(y,w+'.do',['place','where']);const l=y.place;if(!Array.isArray(l)||l.length===0)bad(w+'.do.place lists objects');
+    const where=has(y,'where')?WHERE[pick(y.where,w+'.do.where',WHERE)]:'self',once=new Set();
+    for(const i of l){const id=ident(i,w+'.do.place');if(once.has(id))bad(w+'.do.place: '+id+' twice');once.add(id);
+     const o=j.objects.find(k=>k.id===id);if(!o)bad(w+': object '+id+' does not exist');
+     t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
    j.triggers.push(t);}}
  const has1=(list,id)=>list.some(c=>c.id===id);
  const cp=(id,w)=>{if(!has1(j.checkpoints,id))bad(w+': checkpoint '+id+' does not exist');};
@@ -222,17 +246,16 @@ function parseValue(v){
   if(o.kind==='story')bad(w+': the story objective is for a story job');
   if(o.kind==='defeat'){let ok=false,spawn=false;
    for(const t of j.triggers)if(t.id===o.trigger)for(const a of t.actions){if(a.kind==='boss_trap'||a.kind==='arena')ok=true;if(a.kind==='spawn')spawn=true;}
-   if(!ok&&spawn&&j.format<3)bad(w+': defeat of a spawn trap needs format 3');
    if(!ok&&!spawn)bad(w+': defeat names '+o.trigger+', which is not a trigger with a boss trap, an arena or a spawn');}}
  for(const t of j.triggers){const w='trigger '+t.id,k=t.when.kind;
   if(k==='enter'||k==='leave')area(t.when.ref,w);
   if(k==='checkpoint')cp(t.when.ref,w);
   if(k==='stage_start'||k==='stage_end')stage(t.when.ref,w);
-  if(k==='cleared'){let spawn=false;if(j.format<3)bad(w+': cleared needs format 3');if(t.when.ref===t.id)bad(w+': cleared names its own trigger');
+  if(k==='cleared'){let spawn=false;if(t.when.ref===t.id)bad(w+': cleared names its own trigger');
    for(const x of j.triggers)if(x.id===t.when.ref)for(const a of x.actions)spawn=spawn||a.kind==='spawn';
    if(!spawn)bad(w+': cleared names '+t.when.ref+', which is not a trigger with a spawn');}
   for(const a of t.actions)if(a.kind==='stage')stage(a.stage,w);}
- if(j.paths.length&&j.format<3)bad('paths need format 3');
+ adopt(j);if(j.objects.length>L.ObjectsMax)bad('objects: at most 1000');
  if(!j.id)j.id=localId(j);
  return j;}
 // The parser's verdict on a document: {job} or {why}.
@@ -278,15 +301,22 @@ function actionJson(a){
  case 'rain':p='{"seconds":'+a.seconds+'}';break;
  case 'boss_trap':p='{"boss":'+q(a.boss)+',"at":'+pt(a.at)+'}';break;
  case 'mule_trap':p='{"count":'+a.count+',"at":'+pt(a.at)+'}';break;
- case 'spawn':p='{"kind":'+q(a.spawn)+',"count":'+a.count+',"at":'+pt(a.at)+',"behaviour":"'+a.behaviour+'","spread":'+a.spread
-   +(a.options&&Object.keys(a.options).length?',"options":'+JSON.stringify(a.options):'')+'}';break;
  case 'arena':p='{"replay":'+a.replay+'}';break;
  case 'catcher':case 'alarm':p='true';break;
  case 'mules_to':p='{"east":'+a.east+'}';break;
  case 'stage':p=q(a.stage);break;}
  return '{'+k+p+',"where":"'+a.where+'"}';}
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
-function write(j,rules,id){
+const objectJson=(o,rules)=>'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+  +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
+  +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
+// Objects placed one after another, by the same games, are one action; an object placed again begins another.
+function actionsJson(l){const out=[];
+ for(let k=0;k<l.length;++k){const a=l[k];if(a.kind!=='spawn'){out.push(actionJson(a));continue;}
+  const ids=[a.object];while(k+1<l.length&&l[k+1].kind==='spawn'&&l[k+1].where===a.where&&!ids.includes(l[k+1].object))ids.push(l[++k].object);
+  out.push('{"place":['+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
+ return out.join(',');}
+function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adopt(j);
  let o='{"format":'+j.format;
  if(id)o+=',"id":'+q(j.id);
  if(!rules){o+=',"version":'+j.version+',"author":'+(j.author?authorJson(j.author):'null');
@@ -296,16 +326,17 @@ function write(j,rules,id){
  o+=',"start":{"at":'+pt(j.start.at)+',"radius":'+j.start.radius+',"cases":'+j.start.cases+',"give":['
   +j.start.give.map(g=>'{"item":'+q(g.item)+',"count":'+g.count+'}').join(',')+'],"countdown":'+j.start.countdown+'}';
  o+=',"route":'+(j.route?'{"points":'+q(j.route.points)+',"width":'+j.route.width+',"must_follow":'+j.route.mustFollow+',"grace":'+j.route.grace+'}':'null');
- if(j.format>=3)o+=',"paths":['+j.paths.map(x=>'{"id":'+q(x.id)+',"points":'+q(x.points)+',"mode":"'+x.mode+'"}').join(',')+']';
+ o+=',"paths":['+j.paths.map(x=>'{"id":'+q(x.id)+',"points":'+q(x.points)+',"mode":"'+x.mode+'"}').join(',')+']';
  o+=',"checkpoints":['+j.checkpoints.map(c=>'{"id":'+q(c.id)+',"at":'+pt(c.at)+',"radius":'+c.radius+',"name":'+q(c.name)+'}').join(',');
  o+='],"areas":['+j.areas.map(a=>a.circle?'{"id":'+q(a.id)+',"circle":{"at":'+pt(a.at)+',"radius":'+a.radius+'}}'
   :'{"id":'+q(a.id)+',"polygon":['+a.corners.map(k=>'['+num(k[0])+','+num(k[1])+']').join(',')+'],"y":'+(a.band?'['+num(a.low)+','+num(a.high)+']':'null')+'}').join(',');
+ o+='],"objects":['+j.objects.map(x=>objectJson(x,rules)).join(',');
  o+='],"stages":['+j.stages.map(s=>'{"id":'+q(s.id)+',"any":'+s.any+',"objectives":['+s.objectives.map(objectiveJson).join(',')+']}').join(',');
  o+='],"finish":'+(j.finish?'{"at":'+pt(j.finish.at)+',"radius":'+j.finish.radius+'}':'null');
  o+=',"restrictions":['+j.restrictions.map(r=>'{"rule":"'+r.rule+'","on":"'+r.on+'","who":"'+(r.team?'team':'each')+'"'
   +(r.rule==='time_limit'?',"seconds":'+r.seconds:'')+(r.rule==='min_cases'?',"cases":'+r.cases:'')+(r.on==='penalty'?',"penalty":'+r.penalty:'')+'}').join(',');
  o+='],"triggers":['+j.triggers.map(t=>'{"id":'+q(t.id)+',"when":'+whenJson(t.when)+',"who":"'+t.who+'","once":'+t.once+',"every":'+t.every+',"do":['
-  +t.actions.map(actionJson).join(',')+']}').join(',');
+  +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
  return o+'}';}
@@ -434,23 +465,12 @@ function policyProblem(j,p){
  if(writesSave(j)&&p.job_saves!=='on')return 'job writes saves; job_saves is off';
  if(usesFallback(j)&&p.job_fallback!=='on')return 'temporary private-room replay fallback is off (job_fallback)';
  return '';}
-function blank(){return {format:1,id:'',version:1,author:null,forkedFrom:null,name:'New job',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
- start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],stages:[],finish:null,restrictions:[],triggers:[]};}
-const allIds=j=>[...j.paths,...j.checkpoints,...j.areas,...j.stages,...j.triggers].map(x=>x.id);
+function blank(){return {format:L.Format,id:'',version:1,author:null,forkedFrom:null,name:'New job',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
+ start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};}
+const allIds=j=>[...j.paths,...j.checkpoints,...j.areas,...j.objects,...j.stages,...j.triggers].map(x=>x.id);
 function freshId(j,prefix){const used=new Set(allIds(j));for(let n=1;;++n)if(!used.has(prefix+n))return prefix+n;}
-// The least format that holds what the draft uses; never lower than the draft's own (a document keeps the format it says).
-function neededFormat(j){
- let f=Math.max(1,j.format||1);
- const spawnOnly=new Set();
- for(const t of j.triggers){const kinds=t.actions.map(a=>a.kind);
-  if(kinds.includes('spawn')){f=Math.max(f,2);if(!kinds.includes('boss_trap')&&!kinds.includes('arena'))spawnOnly.add(t.id);}
-  if(t.actions.some(a=>a.options&&Object.keys(a.options).length))f=Math.max(f,3);
-  if(t.when.kind==='cleared')f=Math.max(f,3);}
- for(const s of j.stages)for(const o of s.objectives)if(o.kind==='defeat'&&spawnOnly.has(o.trigger))f=Math.max(f,3);
- if(j.paths.length)f=3;
- return f;}
 // The draft's document as the parser reads it ({job}), or why it does not read ({why}).
-function check(j){const f=clone(j);f.format=neededFormat(f);if(!f.id||f.id.startsWith('local-'))f.id='local-00000000';return parse(canonical(f));}
+function check(j){const f=clone(j);if(!f.id||f.id.startsWith('local-'))f.id='local-00000000';return parse(canonical(f));}
 // The document to write, copy or upload: the draft checked, with the local id of its rules when it has no other.
 function document(j){const r=check(j);if(r.why)return r;if(!j.id||j.id.startsWith('local-'))r.job.id=localId(r.job);return {job:r.job,text:canonical(r.job)};}
 // ---- Polygons ---------------------------------------------------------------------------------------------------------
@@ -508,6 +528,9 @@ function prune(j){
 class Draft{
  constructor(job){this.job=job||blank();this.history=[];this.polygon=null;this.routePending=[];}
  edit(fn){const copy=clone(this.job),r=fn(copy)||{};if(r.error)return r;
+  // An object goes with the last action that placed it; one that nothing placed before stays.
+  const placed=j=>new Set(j.triggers.flatMap(t=>t.actions.map(x=>x.object||''))),before=placed(this.job),now=placed(copy);
+  copy.objects=copy.objects.filter(o=>!(before.has(o.id)&&!now.has(o.id)));adopt(copy);
   this.history.push(JSON.stringify(this.job));if(this.history.length>64)this.history.shift();this.job=copy;return r;}
  undo(){if(!this.history.length)return false;this.job=JSON.parse(this.history.pop());return true;}
  addCheckpoint(x,y,z,radius,name){return this.edit(j=>{if(j.checkpoints.length>=L.CheckpointsMax)return {error:'at most 200 checkpoints'};
@@ -601,7 +624,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
 return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
- compress,decompress,encodePaste,decodePaste,blank,check,document,neededFormat,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
+ compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
 inline const char* jobEditorUi(){return R"JS('use strict';
@@ -666,7 +689,7 @@ const WHENS={
  after:{label:'seconds have passed',make:()=>({seconds:30,sinceStage:false})},
  down:{label:'a runner is down',make:()=>({})},caught:{label:'a runner is caught by BTs',make:()=>({})},
  cases_below:{label:'the cases carried fall below',make:()=>({cases:1})},
- cleared:{label:'a spawn trap is cleared (format 3)',make:j=>({ref:(j.triggers.find(t=>t.actions.some(a=>a.kind==='spawn'))||{id:''}).id}),ref:'spawn'}};
+ cleared:{label:'a spawn trap is cleared',make:j=>({ref:(j.triggers.find(t=>t.actions.some(a=>a.kind==='spawn'))||{id:''}).id}),ref:'spawn'}};
 const OBJECTIVES={
  reach:{label:'Reach checkpoints',make:j=>({checkpoints:j.checkpoints.slice(0,1).map(c=>c.id),order:true,all:false})},
  follow:{label:'Follow the route',make:()=>({})},

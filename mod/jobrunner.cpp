@@ -250,7 +250,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif
             traps_.push_back(k);
-            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":d.action.kind==jobs::ActionKind::Spawn?"spawn":"mulereinforce",k});if(spawns_.size()>jobs::TriggersMax*jobs::ActionsMax)spawns_.pop_front();}}
+            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":d.action.kind==jobs::ActionKind::Spawn?"spawn":"mulereinforce",k});if(spawns_.size()>8192)spawns_.pop_front();}}
 }
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).

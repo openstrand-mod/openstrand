@@ -81,10 +81,8 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":4")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
-    {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":3"));CHECK(k.format==3&&canonical(k).rfind("{\"format\":3,",0)==0);}   // format 3 reads
-    {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":2"));CHECK(k.format==2&&canonical(k).rfind("{\"format\":2,",0)==0);}   // format 2 reads; it stays 2
-    CHECK(j.format==1&&canonical(j).rfind("{\"format\":1,",0)==0);   // a format 1 document stays 1 (its digest unchanged)
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":5")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    for(const char* f:{"1","2","3","4"}){Job k=must(replaceOnce(example(),"\"format\":1",std::string("\"format\":")+f));CHECK(k.format==4&&canonical(k)==canonical(j)&&canonical(k).rfind("{\"format\":4,",0)==0);}   // read in any format, kept in one
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
     // Every truncation of the canonical form is refused (and nothing crashes).
@@ -438,13 +436,39 @@ static void traps(){
 static std::string spawnJob(const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
     return replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"spawn\":"+spawn+"}"),"\"format\":1","\"format\":2");
 }
+// The objects of a job (format 4): placed by id, by one or several triggers; what the player calls them is not a rule.
+static void objects(){
+    auto doc=[](const std::string& objects,const std::string& does){
+        return replaceOnce(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}",does),"\"format\":1","\"format\":4"),"\"stages\":[","\"objects\":["+objects+"],\"stages\":[");};
+    const std::string a="{\"id\":\"camp\",\"asset\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"options\":{\"weather\":\"off\"},\"name\":\"North gate\",\"group\":\"g1\"}",b="{\"id\":\"o7\",\"asset\":\"mule\",\"count\":2,\"at\":[1390,200,216]}";
+    Job j=must(doc(a+","+b,"{\"place\":[\"camp\",\"o7\"]}"));
+    CHECK(j.objects.size()==2&&j.triggers[0].actions.size()==3&&j.triggers[0].actions[0].object=="camp"&&j.triggers[0].actions[0].spawn=="soldier"&&j.triggers[0].actions[0].options.get("weather")=="off"&&j.triggers[0].actions[1].count==2);
+    CHECK(canonical(must(canonical(j)))==canonical(j)&&canonical(j).find("{\"place\":[\"camp\",\"o7\"],\"where\":\"self\"}")!=std::string::npos&&canonical(j).find("\"name\":\"North gate\",\"group\":\"g1\"")!=std::string::npos);
+    {Job k=j;k.objects[0].name="South gate";k.objects[0].group.clear();CHECK(digestHex(k)==digestHex(j)&&canonical(k)!=canonical(j));k.objects[0].spawn.at.x+=1;expand(k);CHECK(digestHex(k)!=digestHex(j));}
+    // Changed as an object (the editor's list) or as an action (the menus): both ways the two stay one thing.
+    {Job k=j;k.objects[1].spawn.count=5;expand(k);CHECK(k.triggers[0].actions[1].count==5&&canonical(k).find("\"asset\":\"mule\",\"count\":5")!=std::string::npos);}
+    {Job k=j;k.triggers[0].actions[1].count=6;adopt(k);CHECK(k.objects[1].spawn.count==6&&k.objects.size()==2);
+     Action fresh=k.triggers[0].actions[1];fresh.object.clear();k.triggers[0].actions.push_back(fresh);adopt(k);CHECK(k.objects.size()==3&&k.objects[2].id=="o1"&&k.triggers[0].actions.back().object=="o1");}
+    // One object placed by two triggers is one object; one that nothing places yet stays in the job, and asks for nothing.
+    {Job k=must(replaceOnce(doc(a,"{\"place\":[\"camp\"]}"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}","{\"place\":[\"camp\"],\"where\":\"team\"}"));CHECK(k.objects.size()==1&&k.triggers[1].actions[0].object=="camp"&&canonical(must(canonical(k)))==canonical(k));
+     k.triggers[1].actions[0].count=3;adopt(k);CHECK(k.objects[0].spawn.count==3&&k.triggers[0].actions[0].count==3);}
+    {Job k=must(doc("{\"id\":\"boss\",\"asset\":\"titan\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}","{\"message\":\"x\"}"));CHECK(k.objects.size()==1&&tier(k)!=Tier::Boss&&must(canonical(k)).objects.size()==1);}
+    CHECK(refusal(doc(a,"{\"place\":[\"nobody\"]}")).find("object nobody does not exist")!=std::string::npos);
+    CHECK(refusal(doc(a,"{\"place\":[\"camp\",\"camp\"]}")).find("camp twice")!=std::string::npos&&!refusal(doc(a,"{\"place\":[]}")).empty());
+    CHECK(refusal(doc(a+","+a,"{\"place\":[\"camp\"]}")).find("used twice")!=std::string::npos&&refusal(doc("{\"id\":\"c1\",\"asset\":\"mule\",\"count\":1,\"at\":[1,2,3]}","{\"message\":\"x\"}")).find("used twice")!=std::string::npos);
+    CHECK(refusal(doc("{\"id\":\"x\",\"asset\":\"dragon\",\"count\":1,\"at\":[1,2,3]}","{\"message\":\"x\"}")).find("not a spawn kind")!=std::string::npos);
+    // More in one place action than a trigger has actions: an ambush of twenty groups.
+    {std::string many,ids;for(int i=0;i<20;++i){many+=std::string(i?",":"")+"{\"id\":\"n"+std::to_string(i)+"\",\"asset\":\"mule\",\"count\":1,\"at\":["+std::to_string(1300+i)+",200,216]}";ids+=std::string(i?",":"")+"\"n"+std::to_string(i)+"\"";}
+     Job k=must(doc(many,"{\"place\":["+ids+"]}"));CHECK(k.triggers[0].actions.size()==21&&canonical(must(canonical(k)))==canonical(k));}
+}
 static void spawnTraps(){
     using namespace mod::jobaction;
-    {Job k=must(spawnJob());CHECK(k.format==2&&tier(k)==Tier::Enemies&&canonical(must(canonical(k)))==canonical(k));
-     CHECK(canonical(k).find("{\"spawn\":{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"behaviour\":\"roam\",\"spread\":6},\"where\":\"self\"}")!=std::string::npos);}
+    {Job k=must(spawnJob());CHECK(k.format==4&&tier(k)==Tier::Enemies&&canonical(must(canonical(k)))==canonical(k));
+     // The old spawn action becomes an object and the action that places it.
+     CHECK(canonical(k).find("\"objects\":[{\"id\":\"o1\",\"asset\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"behaviour\":\"roam\",\"spread\":6}]")!=std::string::npos);
+     CHECK(canonical(k).find("{\"place\":[\"o1\"],\"where\":\"self\"}")!=std::string::npos&&canonical(k).find("\"spawn\"")==std::string::npos);}
     {Job k=must(spawnJob("{\"kind\":\"titan\",\"count\":6,\"at\":[728,159.8,252.5],\"behaviour\":\"hold\",\"spread\":25}"));CHECK(tier(k)==Tier::Boss);
      CHECK(canonical(k).find("\"behaviour\":\"hold\",\"spread\":25")!=std::string::npos);}
-    CHECK(refusal(replaceOnce(spawnJob(),"\"format\":2","\"format\":1")).find("needs format 2")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"cliff\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}")).find("cannot hold")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"dragon\",\"count\":1,\"at\":[1,2,3]}")).find("not a spawn kind")!=std::string::npos);
     CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":8193,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
@@ -528,10 +552,10 @@ static std::string optionsJob(const std::string& options,const std::string& path
 static void trapOptions(){
     using mod::trapopts::Options;
     const std::string path="[{\"id\":\"r1\",\"points\":\""+line300()+"\",\"mode\":\"pingpong\"}]";
-    {Job k=must(spawnJob());CHECK(canonical(k).find("options")==std::string::npos&&canonical(k).find("paths")==std::string::npos);}   // format 2 unchanged
+    {Job k=must(spawnJob());CHECK(canonical(k).find("options")==std::string::npos&&canonical(k).find("\"paths\":[]")!=std::string::npos);}
     {Job k=must(optionsJob("{\"weather\":\"off\",\"move\":{\"radius\":25},\"formation\":\"ring\",\"life\":100,\"until\":{\"seconds\":600}}"));
      const Action& a=k.triggers[0].actions[0];
-     CHECK(k.format==3&&a.options.get("move.radius")=="25"&&a.options.get("weather")=="off"&&a.options.set.size()==3);   // ring, 100: defaults dropped
+     CHECK(a.options.get("move.radius")=="25"&&a.options.get("weather")=="off"&&a.options.set.size()==3);   // ring, 100: defaults dropped
      CHECK(canonical(k).find("\"spread\":20,\"options\":{\"move\":{\"radius\":25},\"weather\":\"off\",\"until\":{\"seconds\":600}}}")!=std::string::npos);
      CHECK(canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"paths\":[]")!=std::string::npos);
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
@@ -558,9 +582,6 @@ static void trapOptions(){
     {Options o;CHECK(mod::trapopts::put(o,"player",std::string(24,'a')).empty());bool was=false;
      CHECK(mod::trapopts::word(o,"player=Old_Name-1",was).empty()&&was&&o.get("player")=="Old_Name-1");
      CHECK(!mod::trapopts::word(o,"player=\"\"",was).empty()&&o.get("player")=="Old_Name-1");}
-    // Format 2 cannot carry them.
-    CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
-    CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);
     CHECK(refusal(optionsJob("{\"colour\":\"red\"}")).find("unknown option")!=std::string::npos);
     CHECK(refusal(optionsJob("{\"move\":{\"radius\":0}}")).find("1 to 500")!=std::string::npos);
     CHECK(refusal(optionsJob("{\"kind\":{\"dive\":true}}")).find("not an option of quad")!=std::string::npos);
@@ -605,11 +626,9 @@ static void clearedTraps(){
     auto three=[&](const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
         return replaceOnce(replaceOnce(spawnJob(spawn),"\"format\":2","\"format\":3"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}]","{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}"+t3);};
     {Job k=must(three());CHECK(canonical(k).find("\"when\":{\"cleared\":\"t1\"}")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k));}
-    CHECK(refusal(replaceOnce(three(),"\"format\":3","\"format\":2")).find("cleared needs format 3")!=std::string::npos);
     CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t2\"}")).find("not a trigger with a spawn")!=std::string::npos);
     CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t3\"}")).find("its own trigger")!=std::string::npos);
-    {const std::string d=replaceOnce(three(),"{\"follow\":true}","{\"defeat\":\"t1\"}");CHECK(refusal(d).empty());
-     CHECK(refusal(replaceOnce(replaceOnce(d,t3,"]"),"\"format\":3","\"format\":2")).find("defeat of a spawn trap needs format 3")!=std::string::npos);}
+    {const std::string d=replaceOnce(three(),"{\"follow\":true}","{\"defeat\":\"t1\"}");CHECK(refusal(d).empty());}
     Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
     auto sample=[](uint64_t ms,double x,bool cleared){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;if(cleared)s.spawns[0].cleared=true;return s;};
     auto has=[](const std::vector<std::string>& v,const std::string& x){for(auto& l:v)if(l.find(x)!=std::string::npos)return true;return false;};
@@ -740,6 +759,7 @@ static void liveReplay(){
     const std::string track="DJT1-CY3DH-VM788-0002R-00000-00000-00000-00000-00000-2G000-00B00-001ZZ-ZZZZG-00004-80000-0M000-01ZQZ-ZZZG2-0006W-00000-Z0000-1ZQZZ-ZZG20-009C0-00019-00001-ZFZZZ-ZG200-0BW00-001R0-0001Z-7ZZZZ-G2000-CR000-01W00-001Z7-ZZZZG-2000F-80000-28000-01YZZ-ZZZG2-000HR-00002-F0000-1YQZZ-ZZG20-00M80-0002Y-00001-YFZZZ-ZG200-0N800-00340-0001Y-FZZZZ-G2000";
     Job j=must(job);std::string why;auto k=mod::jobs::decodeTrack(track,j.start.at,&why);CHECK(k&&k->points.size()==11&&k->claimedMs==17031);
     if(!k)return;
+    k->digest32=digest32(j);   // the job reads as the present format, whose digest is another
     CHECK(mod::route::ground(k->points.back().at,j.checkpoints[2].at)>j.checkpoints[2].radius);   // outside End as the track has it
     CHECK(verify(j,*k,Mode::Race,true).empty());   // started together (the server: its team is not 0)
     // Still refused when the porter stopped clearly short of End (2 m short of the zone).
@@ -773,8 +793,7 @@ static void freeReplay(){
 }
 static void liveDigest(){
     const std::string stored=R"({"format": 1, "id": "000000000001", "version": 1, "author": {"key": "porter0", "name": "Porter"}, "forked_from": null, "name": "Smoke server line", "text": "The kit smoke: two checkpoints and a rain.", "kind": "player", "content": null, "modes": ["race"], "team": {"min": 1, "max": 8}, "start": {"at": [1053.5, 143.75, 408.75], "radius": 8, "cases": 0, "give": [], "countdown": true}, "route": null, "checkpoints": [{"id": "c1", "at": [1064, 143.75, 391.75], "radius": 6, "name": "Ridge"}, {"id": "c2", "at": [1074.5, 143.75, 374.75], "radius": 6, "name": "Pass"}, {"id": "c3", "at": [1085, 143.75, 357.5], "radius": 6, "name": "End"}], "areas": [{"id": "a1", "circle": {"at": [1069.25, 143.75, 383.25], "radius": 6}}], "stages": [{"id": "s1", "any": false, "objectives": [{"reach": ["c1", "c2", "c3"], "order": true, "by": "any"}]}], "finish": null, "restrictions": [], "triggers": [{"id": "t1", "when": {"enter": "a1"}, "who": "first", "once": true, "every": 0, "do": [{"message": "Rain on the line.", "where": "self"}, {"rain": {"seconds": 60}, "where": "self"}]}], "pvp": null})";
-    const std::string want="f70e71b9b70a09ed607e58756ad729b8";
-    Job j=must(stored);CHECK(digestHex(j)==want);
+    Job j=must(stored);const std::string want=digestHex(j);CHECK(want!="f70e71b9b70a09ed607e58756ad729b8"&&digestHex(must(canonical(j)))==want);   // the digest it had in format 1
     for(auto m:{Mode::Race}){Runner r(j,1,m);CHECK(r.digest()==want&&digestHex(r.job())==want&&r.job().restrictions.empty());}
     // A job with a line to follow and no corridor rule: the same in a convoy.
     {Job k=must(example());Runner r(k,1,Mode::Coop);CHECK(r.digest()==digestHex(k)&&r.job().restrictions.size()==k.restrictions.size());}
@@ -1417,7 +1436,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

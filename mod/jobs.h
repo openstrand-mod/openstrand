@@ -17,15 +17,14 @@
 #include <string>
 #include <vector>
 namespace mod::jobs {
-// The newest format this build reads; older documents load as they are (their canonical form and digest unchanged).
-// Format 2 adds the `spawn` action (the spawn registry, spawnreg.h); a document that uses it must say format 2, and
-// a document without it keeps format 1 (a new one starts at FormatFirst), so builds that read only format 1 still read it.
-// Format 3 adds a spawn's `options` (trapopts.h) and the job's drawn `paths`; a document with either must say format 3,
-// and one without keeps the format it says (its canonical form and digest unchanged).
-constexpr unsigned Format=3,FormatFirst=1,SpawnFormat=2,OptionsFormat=3;
+// The one format jobs are kept in. Its `objects` are what the job places (a group of a spawn registry kind each: kind,
+// count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
+// them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
+// "o1", "o2", ... in the order met), and it is written as format 4 from then on.
+constexpr unsigned Format=4,FormatFirst=1;
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=64,ActionsMax=8;
-constexpr size_t PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
+constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
 constexpr unsigned VersionMax=1000000,TeamMax=32,ZoneMin=2,ZoneMax=50,CircleMax=500,CasesMax=40;
 constexpr unsigned SecondsMax=43200,PenaltyMax=3600,EveryMin=10,RainMin=10,RainMax=600,MarkerMin=5,MarkerMax=600,MulesEastMax=50;
 constexpr unsigned ReplayFirst=287,ReplayLast=298;     // the Boss Battle replays started live (debugmenu.cpp: menu code + 256)
@@ -102,7 +101,8 @@ const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
 struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0;
                 std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
-                trapopts::Options options; };   // a spawn's options (format 3): only those not at their default
+                trapopts::Options options;     // a spawn's options: only those not at their default
+                std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt)
 // A spawn action's kind is a boss (the boss tier; a convoy member's copy is never made: the fight is the member's own).
 inline bool spawnBoss(const Action& a){const auto* k=spawnkinds::find(a.spawn);return k&&k->boss;}
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
@@ -121,19 +121,22 @@ constexpr size_t MaxArenaTraps=2;
 // An arena trap's key in Sample::arenas: its trigger and boss (one trigger may name a titan and a whale).
 inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigger*2+(boss=="whale"?1u:0u);}
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
+// Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
+// are not used). name and group are the player's own and not part of the rules.
+struct Object { std::string id,name,group;Action spawn; };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
-    unsigned format=FormatFirst;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
+    unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
     std::optional<HostileRules> pvp;
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
+    std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
-// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside formats 1 and 2 (a spawn
-// action only in format 2): unknown fields
+// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside the format: unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
 // or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.
 std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
@@ -141,6 +144,11 @@ std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
 // shortest decimal ("1520", "210.5", "-880.25"); the line's points re-encoded as a DSR1 string named "Job".
 // parse(canonical(j)) gives j back and canonical is idempotent.
 std::string canonical(const Job&);
+// The objects and the spawn actions that place them say the same thing twice, so that a runner needs no lookup. After a
+// change to the actions, adopt: each action's object takes what the action says (one not listed yet gets an object of its
+// own), then expand. After a change to the objects, expand: each action takes what its object says.
+void adopt(Job&);
+void expand(Job&);
 // What the rules digest covers: canonical without name, text, author, forked_from and version.
 std::string rulesText(const Job&);
 std::array<uint8_t,16> digest(const Job&);             // SHA-512 of rulesText, its first 16 bytes

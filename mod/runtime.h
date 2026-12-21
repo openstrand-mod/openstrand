@@ -195,6 +195,7 @@ struct Runtime final {
     uint64_t titanBefore(const mod::spawners::Command& c);
     void spawnRefused(const std::string& why);
     void runSpawnerLine(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil,bool queue);
+    std::deque<mod::jobrunner::Post> jobPosts;   // a job's lines waiting for room in the command inbox (jobPostLines)
     struct SpawnNews {std::string verb,refused;uint32_t key=0;};
     std::vector<SpawnNews> spawnNews;   // what the spawner commands did (verb, refusal or "", a spawn line's tag), for tickJobs
     // ---- Titan and whale traps (bosstrap.h, docs/reference/features/jobs.md "Titan and whale traps") -----------------

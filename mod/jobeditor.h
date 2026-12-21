@@ -57,7 +57,7 @@ const char* bossName(unsigned);
 std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can run in this build
 // The spawn kinds (the spawn registry's, spawnkinds.h, in its order): the Traps page's "Spawn" rows take any of them; a
 // kind refused in this build is listed greyed with its reason and its edit is refused. A spawn trap makes the draft
-// format 2 (jobs.h SpawnFormat).
+// (jobs.h Object).
 size_t spawnKinds();                    // the placeable assets (assets.h): the `spawn` line's KIND indexes them
 std::string spawnName(size_t);
 std::string spawnUnavailable(size_t);   // "" when it can run in this build, else why not

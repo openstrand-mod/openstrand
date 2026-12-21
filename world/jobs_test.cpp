@@ -2,6 +2,7 @@
 #include "../mod/jobs.h"
 #include "front.h"
 #include "api.h"
+#include <set>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -128,22 +129,19 @@ static void tokensAndPolicy(){
         d.set("triggers",json::parse(std::string(R"([{"id":"t1","when":{"after":10},"do":[{"spawn":{"kind":")")+kind+R"(","count":6,"at":[10,0,5]}}]}])"));return d;};
     {Server sp;auto st=sp.token("ann");sp.policy("job_actions=enemies");CHECK(sp.call("POST","job-publish",object({{"job",spawned("titan")}}),st).status==403);
      auto soldiers=sp.publish(spawned("soldier"),st);CHECK(!soldiers.get("id").string().empty());
-     const auto doc=world::jobdoc::parse(spawned("soldier"));CHECK(doc.tier=="enemies"&&doc.traps.items().size()==1&&doc.traps.items()[0].string()=="spawn"&&doc.canonical.rfind("{\"format\":2,",0)==0);
-     sp.policy("job_actions=boss");sp.now+=60000;CHECK(!sp.publish(spawned("titan"),st).get("id").string().empty());
-     auto old=spawned("soldier");old.set("format",1);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",old}}),st).status==400);}   // a spawn needs format 2
-    // Trap options (format 3, ../mod/trapopts.h): the server reads them with the same parser, keeps them in the canonical
-    // form and refuses them in a format 2 document.
+     const auto doc=world::jobdoc::parse(spawned("soldier"));CHECK(doc.tier=="enemies"&&doc.traps.items().size()==1&&doc.traps.items()[0].string()=="spawn"&&doc.canonical.rfind("{\"format\":4,",0)==0&&doc.canonical.find("\"asset\":\"soldier\"")!=std::string::npos);
+     sp.policy("job_actions=boss");sp.now+=60000;CHECK(!sp.publish(spawned("titan"),st).get("id").string().empty());}
+    // Trap options (../mod/trapopts.h): the server reads them with the same parser and keeps them in the canonical form.
     {Server sp;auto st=sp.token("ann");sp.policy("job_actions=enemies");
      auto d=document();d.set("format",3);
      d.set("triggers",json::parse(R"([{"id":"t1","when":{"after":10},"do":[{"spawn":{"kind":"soldier","count":6,"at":[10,0,5],"behaviour":"hold","options":{"move":{"radius":12},"life":150}}}]}])"));
-     const auto doc=world::jobdoc::parse(d);CHECK(doc.canonical.rfind("{\"format\":3,",0)==0&&doc.canonical.find("\"options\":{\"move\":{\"radius\":12},\"life\":150}")!=std::string::npos);
-     CHECK(!sp.publish(d,st).get("id").string().empty());
-     auto two=d;two.set("format",2);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",two}}),st).status==400);}
+     const auto doc=world::jobdoc::parse(d);CHECK(doc.canonical.rfind("{\"format\":4,",0)==0&&doc.canonical.find("\"options\":{\"move\":{\"radius\":12},\"life\":150}")!=std::string::npos);
+     CHECK(!sp.publish(d,st).get("id").string().empty());}
     // Publish, fetch and restore the actual stored job document without losing a player's spelling.
     for(const std::string name:{"Ana", "Ana D", "Ana  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
         Server sp;const auto token=sp.token("ann");sp.policy("job_actions=enemies");
         auto job=j::parse(document().dump());CHECK(job);if(!job)continue;
-        job->format=3;j::Trigger t;t.id="t1";t.when.kind=j::WhenKind::After;t.when.seconds=10;
+        j::Trigger t;t.id="t1";t.when.kind=j::WhenKind::After;t.when.seconds=10;
         j::Action a;a.kind=j::ActionKind::Spawn;a.spawn="soldier";a.count=1;a.at={10,0,5};
         CHECK(mod::trapopts::put(a.options,"games","player").empty()&&mod::trapopts::put(a.options,"player",name).empty());
         t.actions.push_back(a);job->triggers.push_back(t);
@@ -195,6 +193,13 @@ static void runsAndReferee(){
     CHECK(s.end(ra,a,trace.text,trace.ms).status==200);r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("likes").integer()==1&&json::parse(r.body).get("place").integer()>0&&json::parse(r.body).get("convoy").items().size()==2);
     World rw;rw.restore(s.w.snapshot());CHECK(!rw.jobAccount(a,false,s.now/1000).empty());
     auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(first(copy.listing(s.w.policy()).get("jobs")).get("runs").integer()==4);
+    // A world file from before format 4: its jobs, their runs and their boards are all there, under the digests they have now.
+    {const std::string want=copy.snapshot().dump();std::string old=want;size_t swaps=0;
+     auto all=[&](const std::string& a,const std::string& b){size_t n=0;for(size_t at=0;(at=old.find(a,at))!=std::string::npos;at+=b.size()){old.replace(at,a.size(),b);++n;}return n;};
+     swaps+=all("{\"format\":4,\"id\"","{\"format\":1,\"id\"");CHECK(swaps>0&&all(",\"objects\":[]","")==swaps&&all(",\"paths\":[]","")==swaps);
+     const auto now=json::parse(want);std::set<std::string> digests;for(const auto& e:now.get("entries").items())for(const auto& v:e.get("versions").items())digests.insert(v.get("digest").string());
+     char c='a';for(const auto& d:digests)CHECK(all(d,std::string(31,'0')+c++)>0);
+     Jobs before;CHECK(before.restore(json::parse(old))==0&&before.snapshot().dump()==want);CHECK(!digests.empty()&&now.get("boards").items().size()>0&&now.get("runs").items().size()>0);}
     data.set("format",2);bool refused=false;try{copy.restore(data);}catch(...){refused=true;}CHECK(refused);
     auto corrupt=s.jobs.snapshot();auto en=corrupt.get("entries").items();auto vs=en[0].get("versions").items();vs[0].set("digest",std::string(32,'f'));auto ver=Value::array();for(const auto& v:vs)ver.push(v);en[0].set("versions",ver);auto entries=Value::array();for(const auto& v:en)entries.push(v);corrupt.set("entries",entries);CHECK(copy.restore(corrupt)>=1&&copy.listing(s.w.policy()).get("jobs").items().empty());   // the damaged entry alone is skipped
 }
