@@ -86,7 +86,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept:
   A trap placed at area 1's centre has the centre's coordinates in the draft. | Matrix: proposed row
 - [ ] **SB-PLACE-004** The player places an item where the camera aims, up to 100 m away, without walking there.
-  Not started (value 3, size L) | no camera-ray read in the mod (groundz casts only a vertical ray) | Depends on:
+  Not started (value 3, size L) | the ray is researched: game_offsets.md "A free camera for the editor": the ground query takes any ray; live fc1 a
+  40-degree ray from the lab's free camera hit 56 m out at the ground height (`puppet.flycam aim`) | Depends on:
   SB-PLACE-001 | Accept: An item placed by aim lands within 2 m of the aimed ground point. | Matrix: needs `aimpoint`
 - [x] **SB-PLACE-005** While a draft is open its places (start, finish, checkpoints, areas, traps; the nearest 16) are
   HUD markers.
@@ -701,8 +702,12 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   shown problem: unknown | Depends on: none | Accept: A trigger on a deleted area makes the draft invalid with the
   reason. | Matrix: yes
 - [ ] **SB-TEST-011** A free camera to look at and place things from above.
-  Needs research (value 2, size L) | the watch camera pushes a camera on the stack (STATUS.md, Watching another player);
-  free movement unknown | Depends on: none | Accept: unknown until researched | Matrix: no
+  Needs research (value 2, size L) | game_offsets.md "A free camera for the editor"; `mod/flycam.*` (lab only,
+  `puppet.flycam`): the watch's pushed camera flown with no body, the world streamed around it with the game's observer
+  override; live fc1/fc2: flight, aim and streaming work to 2 km; Sam's ground leaves beyond ~600 m and the probe holds him
+  in place (within 0.64 m); coming back past that shows the game's loading screen |
+  Depends on: none | Accept: The camera flies 1 km from Sam, the ground under it loads, Sam stays where he stood. |
+  Matrix: no
 
 ## Convoy, race, hostile mode and co-op
 

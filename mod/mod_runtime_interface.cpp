@@ -579,10 +579,16 @@ namespace mod_runtime {
 #else
         const bool keyOn=config.strandboxKey!=0&&mod::debugmenu::enabled(config);   // the mutant: the key only beside the debug menu
 #endif
-        if(keyOn&&editorEdge.pressed(modKey(config.strandboxKey),now)){
-            if(!strandboxToggle()){
-                std::error_code ec;const bool kept=std::filesystem::exists(modFolder/"jobs"/(std::string(mod::jobeditor::Autosave)+".dsjob.json"),ec);
-                strandboxEdit(editor->draft().name.empty()&&!kept?"new":"open last",now);}}
+        if(keyOn&&!flyEditing&&editorEdge.pressed(modKey(config.strandboxKey),now)){
+            std::error_code ec;const bool kept=std::filesystem::exists(modFolder/"jobs"/(std::string(mod::jobeditor::Autosave)+".dsjob.json"),ec);
+            const std::string open=editor->draft().name.empty()&&!kept?"new":"open last";
+#ifndef MOD_FAKE_NETWORK
+            // It leaves Sam's body, to build from the air (flyOpen); the pages of the menu are F7's.
+            if(!editorDry){if(!editor->active())strandboxEdit(open,now);flyWanted=editor->active();}
+#else
+            if(!strandboxToggle())strandboxEdit(open,now);   // the fake world has no camera: the menu
+#endif
+        }
         if(editor->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event or another caption: hidden
         if(editor->recording())editor->sample(here,now);
         strandboxAutosave(now);
@@ -595,7 +601,11 @@ namespace mod_runtime {
                 if(!editorDryEnd)editorDryEnd=now;
                 if(now>=editorDryEnd+3000){
                     const std::string line=!r?"stopped":st==mod::jobs::State::Finished?"finished in "+mod::route::clock(r->result()):st==mod::jobs::State::Failed?"failed: "+r->reason():"abandoned";
-                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=false;editorDryEnd=0;editor->dryRunOver(line);strandboxShow();}}}
+                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=false;editorDryEnd=0;editor->dryRunOver(line);strandboxShow();
+#ifndef MOD_FAKE_NETWORK
+                    if(flyResume)flyWanted=true;   // played from the air: back up to the same view
+#endif
+                }}}
         // Keys while shown: the keyboard (typing on a text row) and the pad's D-pad, A, B, LB, RB.
         const bool shown=editor->shown();
         if(shown&&!editorKeysTaken)editorKeysTaken=editorKeys.take();
@@ -615,7 +625,7 @@ namespace mod_runtime {
         if(!editor->shown()&&editorKeysTaken){editorKeysTaken=false;if(!(chatBox&&chatBox->typing()))editorKeys.give();}
         // The telop, paced as the job's caption (jobrunner.h Caption): hidden before each show, at most one show a second
         // and only on a change (live jb7: shows without hides piled up in the game's telop queue and crashed it).
-        {std::string text;if(editor->shown())text=editor->title()+"\n"+editor->body(here);
+        {std::string text;if(flyEditing)text=flyText();else if(editor->shown())text=editor->title()+"\n"+editor->body(here);
          const auto st=editorCaption.tick(text,false,now);
          if((st.hide||st.show)&&jobHudReady()){
              using W=mod::jobrunner::Telop::Who;
@@ -625,7 +635,7 @@ namespace mod_runtime {
              else if(st.hide&&telopOwner.hide(W::Editor))jobHud->hide();}
          editorUp=editorCaption.up();}
         // Its places on the HUD (tickJobs filled the job's own this tick), not during a dry run.
-        if(editor->active()&&!editorDry)for(auto& m:editor->marks(here)){
+        if(editor->active()&&!editorDry)for(auto& m:editor->marks(flyEditing?mod::jobeditor::Here{true,flyAim.at,true}:here)){
             if(jobMarksNow.size()>=mod::hudmarkers::MaxMarks)break;
             mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
             const uint64_t h=common::fnv1a64(m.what,common::Fnv64ShortBasis);k.id=(uint64_t(0x5342)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}

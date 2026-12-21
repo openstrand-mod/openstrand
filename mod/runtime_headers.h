@@ -128,6 +128,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "playerstats.h"
 #include "travel.h"
 #include "spectate.h"
+#include "flycam.h"
+#include "flyedit.h"
 #include "chat.h"
 #include "colours.h"
 #include "quickchat.h"

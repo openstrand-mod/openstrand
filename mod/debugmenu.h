@@ -18,6 +18,7 @@
 // Pure: no game. The mod gives the actions (catalogue), the hooks and the keys; the telop and the keyboard are its.
 #include "config.h"
 #include "dialog.h"
+#include "pad.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -139,6 +140,7 @@ private:
 // run's stamp. The menu then does what those keys or that choice do.
 struct Scripted {enum class Kind:uint8_t {None,Open,Close,Key,Run} kind=Kind::None;Nav key=Nav::Up;std::string id;std::vector<int64_t> values;};
 Scripted parseScripted(const std::string& text,const std::string& stamp);
+bool nativeGamepad(pad::Gamepad&);        // the same pad whole: buttons, triggers and sticks; false without one
 uint16_t nativePad();                   // the real pad's buttons now (player 1, focused window only); 0 without one
 std::u16string wide(const std::string&);   // ASCII and UTF-8 for the telop; control characters dropped
 }

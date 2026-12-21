@@ -195,7 +195,7 @@ namespace mod_runtime {
         TICK_ROW(tickReplayWatch,Game,tickReplayWatch(now)),
         TICK_ROW(tickPlayerColours,Always,tickPlayerColours()),TICK_ROW(tickServerFailures,Always,tickServerFailures(now)),
         Stage("chat"),TICK_ROW(tickChat,Game,tickChat(now)),TICK_ROW(tickQuickChat,Game,tickQuickChat(now)),
-        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),
+        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),
         Stage("notices"),TICK_ROW(tickNotices,Game,tickNotices(now)),
         Stage("help"),TICK_ROW(tickHelp,Game,tickHelp(now)),
         Stage("enemies"),
@@ -542,6 +542,7 @@ namespace mod_runtime {
         if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
         if(debugPanel){debugPanel->close();if(panelKeysTaken&&panelKeys.give)panelKeys.give();panelKeysTaken=false;}menuOpenNow=false;menuListening=false;
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
+        try{if(flycamCamera&&flycamCamera->held())flycamStop("shutdown");}catch(...){}   // the camera off the stack, the world around Sam again
         spectateStop("shutdown");spectator.reset();
         if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
         if(storyPolicyRead.valid())storyPolicyRead.wait();

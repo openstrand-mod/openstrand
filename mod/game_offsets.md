@@ -16280,3 +16280,44 @@ The guard (`answer_guard`, on) puts the mod's functions into the `}` and value s
 counter, so the game itself ignores the rest of that answer, and return; the request ends the game's way. **Seen live (2026-12-20, two
 copies, a test server that answered the rankings and wasted cargo calls with `5,"a":1}`):** without the guard both games crashed
 while loading; with it both dropped all 42 such answers (19 and 23), and a whole MULE theft run passed.
+
+## A free camera for the editor (Strandbox, research)
+
+**Evidence:** Static in the RE atlas on 2026-12-15 (`code.py c|dis|disp|callers` on the RVAs below; the export bytes read
+from ds.exe), then one live run (`probe labcmd fc1`, Episode 3 save, one copy, lab build with `mod/flycam.*`). Design items:
+`docs/design/strandbox-dream.md` SB-TEST-011 (free camera) and SB-PLACE-004 (place where the camera aims).
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x2642ba0 | `GameModule_sExportedSetObserverPositionOverride(const WorldPosition*)`: `GameModule = *(image+0x7be6318)`; clears the streaming byte `0x7ae90d4`, sets `+0x481` = 1 and copies the place to `+0x488..+0x4a0` (three doubles) | static (bytes pinned in `flycam.cpp`); live fc1: the fields read back as set |
+| 0x2642a70 | `GameModule_sExportedClearObserverPositionOverride()`: zeroes `+0x488..+0x4a0` and `+0x481` | static (bytes pinned); live fc1: read back cleared |
+| 0x263bad0 | the GameModule's per-frame update: the focus is the local player's entity place (`0x23c5060(*(image+0x7bc7568), ..)` `+0x70` -> entity `+0xc8`), replaced by `+0x488` while `+0x481` is set; it goes into the frame parameters (`+0x70`) that `0x263e480` hands to the scene manager's update `0x241bf60` as the streaming focus (see "the scene manager" above: top-level scenes load while the focus is inside their box) | static; live fc1 confirms the effect (below) |
+| 0x262b720, 0x262b7c0 | the same choice as a getter (player place, override wins) and the override alone; used by the load flow (`0x3633640` state 14, `0x32c8ed0`, `0x32c9360`) | static |
+| 0x2640e40, 0x2635da0 | the save writer and loader of the override: written as `+0x481` and the place unless `+0x482` is set (then 0: no override); read back on load | static; `+0x482` is written only by the GameModule constructor (`0x26205d7`) and read only here |
+
+Live fc1 (one copy, Sam standing at 1145 295 149):
+
+- **The camera:** a `FlyoverCameraEntity` pushed on the player's camera stack (the watch's route, `spectate.h`) stayed on top
+  (stack 2) for the whole flight; written every frame (about 150 writes a second), moved 40 m up, 160 m up, then 1.5 km north.
+  Sam did not move while the camera flew (sam_moved 0.00).
+- **The aim:** a ray from the camera 40 degrees down (the ground query `0x1c20ce0` with any from/to, groundz.h) hit at
+  55.9 m, 154.87 m high, and the vertical ground query under that place gave 154.87: an angled ray works.
+- **Streaming without the override:** 1.5 km from Sam the ground under the camera read none for 20 s (not streamed in).
+- **With the override at the camera:** the ground under the camera read 220.29 about 3 s after `observer on`, and Sam's own
+  ground read none at the next status line: he fell (148.9 -> 144.7 -> 108 -> 55 -> 4.9 -> -17), died and woke in the Seam
+  (UI flags PlayerDied, then KnotSpace). The probe's stop path popped its camera, cleared the override and put `+0x482`
+  back (status after: observer off, nosave 0). The world streams around one focus: a camera far away must hold Sam.
+
+Live fc2 (same save and place; Sam put back exactly with the player teleport whenever he is 0.3 m off, every tick, while the
+override is on):
+
+- **How far Sam's ground stays:** with the focus at the camera, the ground under Sam still read 148.79 with the camera 603 m
+  away and none at 1003 m. Within about 600 m nothing needs holding.
+- **The hold works:** out to 2.0 km Sam stayed within 0.64 m of his place (315 put-backs in about 60 s, at most one a tick).
+- **Far away:** the ground under the camera loaded at every step (300, 600, 1000, 2000 m) and an aim from 2 km out hit at
+  130.9 m with the vertical query agreeing (166.66). The picture at 2 km is full detail. Unknown: the vertical query from
+  the sky over the camera's place at 2 km gave 1001.49 (above the camera at 250.8 and the aimed ground at 166.66), a high
+  surface the probe did not identify.
+- **Back to Sam:** clearing the override while Sam's area was unloaded made the game itself show its loading screen
+  (UI flags Loading+SystemPause) while it streamed his area back, then return to play with Sam standing at his place
+  (148.90; ground 148.79). The probe ended its flight at the loading screen (its in-play gate). Saves unchanged at the end.
